@@ -10,7 +10,7 @@
       "entry": ["main.ts"]
     },
     "capabilities/*/*": {
-      "entry": ["*.ts"]
+      "entry": ["*.ts", "example/**/*.ts"]
     },
     "experiments/*": {
       "entry": ["main.ts"]

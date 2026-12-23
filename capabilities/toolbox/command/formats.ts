@@ -1,0 +1,126 @@
+import { globSync, readFileSync } from "node:fs";
+import { dirname, isAbsolute, join, relative, resolve } from "node:path";
+
+import $RefParser from "@apidevtools/json-schema-ref-parser";
+import { Ajv2020 } from "ajv/dist/2020.js";
+import type { DataValidationCxt } from "ajv/dist/types/index.js";
+
+import { refuse } from "./refuse.ts";
+
+// biome-ignore lint/suspicious/noExplicitAny: a JSON Schema may hold anything
+export type Schema = Record<string, any>;
+export type Document = { format: string; version: number };
+export type Formats = Awaited<ReturnType<typeof openFormats>>;
+
+/** A capability may be a link to a folder in another repository, and Node skips links unless told. */
+export const findIn = (root: string, pattern: string): string[] =>
+  globSync(pattern, { cwd: root, followSymlinks: true })
+    .sort((one, other) => one.localeCompare(other, "en"))
+    .map((path) => join(root, path));
+
+/** Follows a JSON Pointer, such as moment in comment.json#/moment. */
+const partOf = (whole: unknown, pointer: string): unknown =>
+  pointer
+    .split("/")
+    .filter(Boolean)
+    .map((word) => word.replaceAll("~1", "/").replaceAll("~0", "~"))
+    .reduce((part, word) => (part as Record<string, unknown> | undefined)?.[word], whole);
+
+/** The toolbox brings its own formats, so a repository without a copy of it can still have settings. */
+const own = findIn(join(import.meta.dirname, "../contract"), "*.schema.json");
+
+/** A format is any contract that fixes its own name and version. */
+export async function openFormats(root: string) {
+  const schemas = new Map<string, Schema>();
+  const problems: string[] = [];
+  const found = findIn(root, "{capabilities,experiments}/*/contract/*.schema.json");
+  for (const path of [...found, ...own]) {
+    try {
+      const schema: Schema = await $RefParser.dereference(path, { resolve: { http: false } });
+      const { format, version } = schema["properties"] ?? {};
+      const name = `${format?.const}/${version?.const}`;
+      const isKnown = schemas.has(name);
+      if (isKnown && !own.includes(path)) {
+        refuse(`Another contract already describes ${name}.`);
+      }
+      if (format?.const && version?.const && !isKnown) {
+        schemas.set(name, schema);
+      }
+    } catch (error) {
+      problems.push(`Left out ${path}: ${(error as Error).message}`);
+    }
+  }
+  const ajv = new Ajv2020({ allErrors: true, allowUnionTypes: true });
+  /** What happens to every text that the contract marks with "path": true. */
+  let movePath = (path: string): string => path;
+  ajv.addKeyword({
+    keyword: "path",
+    type: "string",
+    modifying: true,
+    validate: (_isPath: boolean, path: string, _schema: unknown, at?: DataValidationCxt) => {
+      if (at) {
+        at.parentData[at.parentDataProperty] = movePath(path);
+      }
+      return true;
+    },
+  });
+
+  function schemaOf(name: string): Schema {
+    return (
+      schemas.get(name) ??
+      refuse(`No contract describes ${name}. Known: ${[...schemas.keys()].join(", ")}.`)
+    );
+  }
+
+  function check(document: Document | undefined, name: string, source: string): void {
+    const found = `${document?.format}/${document?.version}`;
+    if (found !== name) {
+      refuse(`${source} is ${found}, but ${name} is needed.`);
+    }
+    if (!ajv.validate(schemaOf(name), document)) {
+      refuse(`${source} is not valid ${name}: ${ajv.errorsText(ajv.errors, { dataVar: "file" })}.`);
+    }
+  }
+
+  function withPaths(document: Document, name: string, move: (path: string) => string): Document {
+    const moved = structuredClone(document);
+    movePath = move;
+    try {
+      ajv.validate(schemaOf(name), moved);
+    } finally {
+      movePath = (path) => path;
+    }
+    return moved;
+  }
+
+  /** The other direction of open: paths are written from the folder the file will be in. */
+  function forFile(document: Document, name: string, file: string): Document {
+    const folder = dirname(file);
+    return withPaths(document, name, (path) => (isAbsolute(path) ? relative(folder, path) : path));
+  }
+
+  function open(path: string, name: string): Document {
+    const [place = "", pointer = ""] = path.split("#/");
+    const file = resolve(place);
+    try {
+      const document = partOf(JSON.parse(readFileSync(file, "utf8")), pointer) as Document;
+      check(document, name, path);
+      return withPaths(document, name, (path) => resolve(dirname(file), path));
+    } catch (error) {
+      return refuse(`Could not read ${name}. ${(error as Error).message}`);
+    }
+  }
+
+  /** A path as given, or one that another file holds: pick.json#/picked/0/file. */
+  function pathAt(text: string): string {
+    const [place = "", pointer] = text.split("#/");
+    if (!pointer) {
+      return resolve(text);
+    }
+    const { format, version }: Document = JSON.parse(readFileSync(resolve(place), "utf8"));
+    const path = partOf(open(place, `${format}/${version}`), pointer);
+    return typeof path === "string" ? path : refuse(`${text} is not a path.`);
+  }
+
+  return { problems, schemaOf, check, open, pathAt, forFile };
+}

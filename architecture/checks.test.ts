@@ -93,7 +93,7 @@ function commit(root: string): void {
   askGit(root, ...author, "commit", ...quietly, "--message", "feat: try");
 }
 
-before(() => {
+before(async () => {
   mkdirSync(good);
   askGit(good, "init", "--quiet");
   makeGame(good, {
@@ -115,7 +115,7 @@ before(() => {
     experiment,
   });
   addTool(good, "counting");
-  generate(good);
+  await generate(good);
   lock(good);
 });
 
@@ -124,25 +124,29 @@ after(() => {
   rmSync(elsewhere, { recursive: true, force: true });
 });
 
-async function inspectAfter(spoil: (root: string) => void, parent = workshop): Promise<string> {
+async function inspectAfter(
+  spoil: (root: string) => void | Promise<void>,
+  parent = workshop,
+): Promise<string> {
   count += 1;
   const root = join(parent, `case-${count}`);
   cpSync(good, root, { recursive: true });
-  spoil(root);
+  await spoil(root);
   const report = new Report();
   await inspect(root, report);
   return report.problems.map(({ where, what, fix }) => `${where} ${what}. ${fix}`).join("\n");
 }
 
-const refuses = (name: string, message: RegExp, spoil: (root: string) => void): void => {
+type Spoil = Parameters<typeof inspectAfter>[0];
+const refuses = (name: string, message: RegExp, spoil: Spoil): void => {
   test(name, async () => assert.match(await inspectAfter(spoil), message));
 };
 
 const accepts = (name: string, change: (root: string) => void, parent = workshop): void => {
   test(name, async () => {
-    const problems = await inspectAfter((root) => {
+    const problems = await inspectAfter(async (root) => {
       change(root);
-      generate(root);
+      await generate(root);
       lock(root);
     }, parent);
     assert.equal(problems, "");
@@ -447,6 +451,48 @@ refuses("tools that need each other", /needs itself: counting -> timing -> count
     dependencies: { "@melodic-software/timing": "*" },
   });
 });
+
+const usesType = (root: string): void => {
+  put(root, `${tool}/contract/count.schema.json`, {
+    title: "Count",
+    type: "object",
+    required: ["count"],
+    properties: { count: { type: "number", description: "How many there are." } },
+  });
+  put(
+    root,
+    `${tool}/typescript/index.ts`,
+    'import type { Count } from "./generated/count.ts";\n\nexport const next = ({ count }: Count): number => count + 1;\n',
+  );
+};
+const madeType = `${tool}/typescript/generated/count.ts`;
+test("a type is made from the format that a tool imports it from", async () => {
+  await inspectAfter(async (root) => {
+    usesType(root);
+    await generate(root);
+    assert.match(readText(root, madeType), /How many there are\.[\s\S]*count: number;/);
+  });
+});
+accepts("a tool with a type made from its format", usesType);
+refuses("a type that was never made", /generated\/count\.ts does not match what it is/, usesType);
+refuses(
+  "a type that is older than its format",
+  /generated\/count\.ts does not match/,
+  async (root) => {
+    usesType(root);
+    await generate(root);
+    change(root, `${tool}/contract/count.schema.json`, (text) => text.replace("many", "few"));
+  },
+);
+refuses(
+  "a type that nobody imports any more",
+  /generated\/count\.ts is made from/,
+  async (root) => {
+    usesType(root);
+    await generate(root);
+    put(root, `${tool}/typescript/index.ts`, "export const next = 1;\n");
+  },
+);
 
 const record = "experiments/boats/experiment.json";
 refuses(

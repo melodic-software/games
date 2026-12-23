@@ -31,4 +31,4 @@ Never name the private game here: not in a file, a commit message or a pull requ
 
 ## Use a shared tool in it
 
-A private game uses a shared tool as a package: a file attached to a release, asked for by its address. Its lock file keeps the fingerprint, so the game never gets another version by surprise. The command that packs a tool comes with the first tool.
+A private game uses a shared tool as a package: a file attached to a release, asked for by its address. Its lock file keeps the fingerprint, so the game never gets another version by surprise. No command packs a tool yet, and nothing is released. Until then, a private game can only run the tools from a copy of this repository beside it: `npm run toolbox -- --root ../<name>`, or `mcp` after that for an agent.

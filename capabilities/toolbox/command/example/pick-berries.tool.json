@@ -1,0 +1,14 @@
+{
+  "$schema": "../../contract/tool.schema.json",
+  "summary": "Keep only the berries of one color",
+  "input": {
+    "type": "object",
+    "required": ["basket", "color"],
+    "properties": {
+      "basket": { "description": "Every berry.", "reads": "basket/1" },
+      "color": { "description": "The color to keep.", "type": "string" }
+    }
+  },
+  "saysNo": { "properties": { "berries": { "maxItems": 0 } } },
+  "writes": "basket/1"
+}

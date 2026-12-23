@@ -1,0 +1,22 @@
+{
+  "$schema": "./tool.schema.json",
+  "version": 1,
+  "summary": "Keep only the berries of one color",
+  "input": {
+    "type": "object",
+    "required": ["basket", "color"],
+    "properties": {
+      "basket": { "description": "Every berry.", "reads": "basket/1" },
+      "color": { "description": "The color to keep.", "type": "string" }
+    }
+  },
+  "settings": {
+    "rounding": {
+      "description": "What happens to half a berry.",
+      "adapters": "./rounding",
+      "default": "down"
+    }
+  },
+  "saysNo": { "properties": { "berries": { "maxItems": 0 } } },
+  "writes": "basket/1"
+}

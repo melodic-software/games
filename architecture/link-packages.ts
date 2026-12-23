@@ -10,10 +10,13 @@ import { isAbsolute, join, relative, resolve, sep } from "node:path";
 
 /**
  * Gives a clean copy its own node_modules. Without it, Node looks further up, and a shared tool is then
- * the original, with files that the copy lacks.
+ * the original, with files that the copy lacks. A folder that needs another version of a package than
+ * the rest has its own node_modules, which npm put beside its package.json.
  */
-export function linkPackages(root: string, copy: string): void {
-  linkFolder({ root: resolve(root), copy: resolve(copy), folder: "node_modules" });
+export function linkPackages(root: string, copy: string, folders: readonly string[]): void {
+  for (const folder of ["", ...folders]) {
+    linkFolder({ root: resolve(root), copy: resolve(copy), folder: join(folder, "node_modules") });
+  }
 }
 
 interface Place {
@@ -44,7 +47,7 @@ function targetOf({ root, copy, folder }: Place): string {
   const target = resolve(path, "..", linkOf(path));
   const inside = relative(root, target);
   const isOurs =
-    !inside.startsWith("..") && !isAbsolute(inside) && inside.split(sep)[0] !== "node_modules";
+    !inside.startsWith("..") && !isAbsolute(inside) && !inside.split(sep).includes("node_modules");
   return isOurs ? join(copy, inside) : target;
 }
 

@@ -1,0 +1,5 @@
+{
+  "format": "settings",
+  "version": 1,
+  "settings": { "rounding": "up" }
+}
