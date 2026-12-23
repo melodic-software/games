@@ -3,8 +3,8 @@
 /**
  * A browser key name, such as Space, ArrowRight, KeyW, a or Control+z.
  */
-export type Key = string;
-export type Milliseconds = number;
+type Key = string;
+type Milliseconds = number;
 /**
  * Click with the left mouse button.
  *
@@ -18,7 +18,7 @@ export type Place = string | [number, number];
  * @minItems 2
  * @maxItems 2
  */
-export type Place1 = string | [number, number];
+type Place1 = string | [number, number];
 
 /**
  * What a person would do on a page, in order. Each step has exactly one action.
