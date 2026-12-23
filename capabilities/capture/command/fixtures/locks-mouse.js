@@ -5,6 +5,7 @@ document.querySelector("#lock").addEventListener("click", () => {
   document.body.requestPointerLock();
 });
 document.addEventListener("pointerlockchange", () => {
-  document.querySelector("#locked").hidden = document.pointerLockElement !== document.body;
+  const isLocked = document.pointerLockElement === document.body;
+  document.querySelector("#locked").hidden = !isLocked;
+  document.querySelector("#released").hidden = isLocked;
 });
-addEventListener("keydown", () => document.exitPointerLock());

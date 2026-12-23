@@ -109,7 +109,8 @@ describe("a page in a real browser", { concurrency: 3, ...withChromium }, () => 
         { click: "#lock" },
         { waitFor: "#locked" },
         { press: "Escape" },
-        { picture: "free-again" },
+        { waitFor: "#released" },
+        { picture: "paused" },
       ),
     });
     assert.deepEqual(errors, []);

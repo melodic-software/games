@@ -1,6 +1,7 @@
 /**
  * Runs inside the page, before its own code. Chrome on Windows confines the real mouse of the whole
- * computer when a page locks it, even without a visible window. The page is told that it has the lock.
+ * computer when a page locks it, even without a visible window. The page is told that it has the lock,
+ * and that Escape ends it, as in a real browser.
  */
 export function pretendPointerLock(): void {
   let lockedElement: Element | null = null;
@@ -16,9 +17,16 @@ export function pretendPointerLock(): void {
     change(this);
     return Promise.resolve();
   };
-  Document.prototype.exitPointerLock = () => {
+  const release = () => {
     if (lockedElement) {
       change(null);
     }
   };
+  Document.prototype.exitPointerLock = release;
+  const releaseOnEscape = ({ key }: KeyboardEvent) => {
+    if (key === "Escape") {
+      release();
+    }
+  };
+  addEventListener("keydown", releaseOnEscape, { capture: true });
 }
