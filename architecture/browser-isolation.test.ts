@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, rmSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import test from "node:test";
 import { runInNewContext } from "node:vm";
 
@@ -9,7 +9,9 @@ import {
   createIsolatedProfileDir,
   pointerLockGuardScript,
 } from "./browser-isolation.ts";
-import { house } from "./repository.ts";
+import { checkBrowserAutomation } from "./checks/browser-automation.ts";
+import { Report } from "./report.ts";
+import { house, type Repository } from "./repository.ts";
 
 test("browserLaunchOptions enforces headless mode, isolated user-data-dir, and pointer-lock guard", () => {
   const profileDir = join(house, ".work", "sample-browser-profile");
@@ -98,4 +100,144 @@ test("pointerLockGuardScript stubs Element.prototype.requestPointerLock without 
   doc.exitPointerLock();
   assert.equal(nativeCalls, 0);
   assert.equal(doc.pointerLockElement, null);
+});
+
+function checkScript(relativePath: string, content: string): string {
+  const scratch = join(house, ".work");
+  mkdirSync(scratch, { recursive: true });
+  const root = mkdtempSync(join(scratch, "browser-check-"));
+  try {
+    const full = join(root, relativePath);
+    mkdirSync(dirname(full), { recursive: true });
+    writeFileSync(full, content);
+    const report = new Report();
+    checkBrowserAutomation({ root, files: [relativePath] } as Repository, report);
+    return report.problems.map(({ where, what, fix }) => `${where} ${what}. ${fix}`).join("\n");
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+}
+
+test("checkBrowserAutomation refuses headed launches, missing guards, host profiles, and variable fixed profiles", () => {
+  assert.match(
+    checkScript(
+      "games/kites/capture.ts",
+      [
+        'import { chromium } from "playwright";',
+        "const browser = await chromium.launch({ headless: false });",
+        "const context = await browser.newContext();",
+        "await context.addInitScript(() => { Element.prototype.requestPointerLock = () => Promise.resolve(); });",
+      ].join("\n"),
+    ),
+    /launches a visible browser window by default/,
+  );
+
+  assert.match(
+    checkScript(
+      "games/kites/capture.ts",
+      [
+        'import { chromium } from "playwright";',
+        "const browser = await chromium.launch({ headless: true });",
+        "await browser.close();",
+      ].join("\n"),
+    ),
+    /automates a browser without guarding Element\.prototype\.requestPointerLock/,
+  );
+
+  assert.match(
+    checkScript(
+      "games/kites/capture.ts",
+      [
+        'import { chromium } from "playwright";',
+        "const browser = await chromium.launch({ headless: true });",
+        "const page = await browser.newPage();",
+        "await page.evaluate(() => document.body.requestPointerLock());",
+        "await browser.close();",
+      ].join("\n"),
+    ),
+    /automates a browser without guarding Element\.prototype\.requestPointerLock/,
+  );
+
+  assert.match(
+    checkScript(
+      "games/kites/capture.sh",
+      [
+        "#!/usr/bin/env bash",
+        'profile=$(mktemp -d "$TMPDIR/shot-XXXXXX")',
+        `trap 'rm -rf "$profile"' EXIT`,
+        "# Page init stubs requestPointerLock before capture.",
+        'chromium --headless=new --user-data-dir="$profile" http://127.0.0.1:4173',
+      ].join("\n"),
+    ),
+    /automates a browser without guarding Element\.prototype\.requestPointerLock/,
+  );
+
+  assert.match(
+    checkScript(
+      "games/kites/capture.ts",
+      [
+        'import { chromium } from "playwright";',
+        'const profile = ".config/google-chrome";',
+        "const context = await chromium.launchPersistentContext(profile, { headless: true });",
+        "await context.addInitScript(() => { Element.prototype.requestPointerLock = () => Promise.resolve(); });",
+      ].join("\n"),
+    ),
+    /points browser automation at a host browser profile/,
+  );
+
+  assert.match(
+    checkScript(
+      "games/kites/capture.ts",
+      [
+        'import { chromium } from "playwright";',
+        'const profile = ".work/shared-profile";',
+        "const context = await chromium.launchPersistentContext(profile, { headless: true });",
+        "await context.addInitScript(() => {",
+        "  Element.prototype.requestPointerLock = () => Promise.resolve();",
+        "});",
+        "await context.close();",
+      ].join("\n"),
+    ),
+    /passes a persistent profile path to launchPersistentContext without a recognized per-run temporary directory/,
+  );
+
+  assert.match(
+    checkScript("games/kites/capture.sh", "#!/usr/bin/env bash\nchromium http://127.0.0.1:4173\n"),
+    /launches a browser binary without --headless/,
+  );
+});
+
+test("checkBrowserAutomation accepts isolated headless Playwright and CDP-guarded shell scripts", () => {
+  assert.equal(
+    checkScript(
+      "games/kites/capture.ts",
+      [
+        'import { mkdtempSync } from "node:fs";',
+        'import { tmpdir } from "node:os";',
+        'import { join } from "node:path";',
+        'import { chromium } from "playwright";',
+        'const profileDir = mkdtempSync(join(tmpdir(), "shot-"));',
+        "const context = await chromium.launchPersistentContext(profileDir, { headless: true });",
+        "await context.addInitScript(() => {",
+        "  Element.prototype.requestPointerLock = () => Promise.resolve();",
+        "});",
+        "await context.close();",
+      ].join("\n"),
+    ),
+    "",
+  );
+
+  assert.equal(
+    checkScript(
+      "games/kites/capture.sh",
+      [
+        "#!/usr/bin/env bash",
+        'profile=$(mktemp -d "$TMPDIR/shot-XXXXXX")',
+        `trap 'rm -rf "$profile"' EXIT`,
+        'chromium --headless=new --user-data-dir="$profile" --remote-debugging-port=9222 http://127.0.0.1:4173 &',
+        `cdp_send '{"method":"Page.addScriptToEvaluateOnNewDocument","params":{"source":"Element.prototype.requestPointerLock = () => Promise.resolve();"}}'`,
+      ].join("\n"),
+    ),
+    "",
+  );
 });
