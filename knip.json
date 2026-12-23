@@ -1,7 +1,10 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
-  "ignoreBinaries": ["gitleaks", "unzip", "vite"],
+  "ignoreBinaries": ["bwrap", "gitleaks", "unzip", "vite"],
   "ignoreDependencies": ["vite"],
+  "ignoreIssues": {
+    "**/generated/**": ["types"]
+  },
   "workspaces": {
     ".": {
       "entry": ["architecture/*.ts"]
@@ -11,6 +14,9 @@
     },
     "capabilities/*/*": {
       "entry": ["*.ts", "example/**/*.ts"]
+    },
+    "capabilities/capture/command": {
+      "entry": ["*.ts", "browsers/*.ts", "fixtures/*.js"]
     },
     "experiments/*": {
       "entry": ["main.ts"]

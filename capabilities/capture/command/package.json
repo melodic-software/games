@@ -1,0 +1,16 @@
+{
+  "name": "@melodic-software/capture-command",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test",
+    "test:windows-chrome": "node --test windows-chrome.on-windows.ts"
+  },
+  "dependencies": {
+    "playwright-core": "1.66.1"
+  },
+  "devDependencies": {
+    "@melodic-software/toolbox-command": "*"
+  }
+}

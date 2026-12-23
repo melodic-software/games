@@ -1,0 +1,10 @@
+import type { Browser } from "playwright-core";
+
+/** What each file in browsers/ exports. Its name is the value of the setting. */
+export interface BrowserAdapter {
+  readonly name: string;
+  /** Refuse to run in software, where people choose this browser for its real graphics. */
+  readonly needsGraphicsCard: boolean;
+  /** Hand over each clean-up before waiting for anything. It runs after success, failure and interruption alike. */
+  readonly open: (cleanUp: AsyncDisposableStack) => Promise<Browser>;
+}

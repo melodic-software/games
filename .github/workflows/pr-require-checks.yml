@@ -47,6 +47,8 @@ jobs:
         run: npm run tests
       - name: Fetch engines
         run: npm run engines
+      - name: Fetch the browser that shared tools are tested with
+        run: npx playwright-core install --no-shell chromium
       - name: Check everything
         run: npm run check
 

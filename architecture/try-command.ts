@@ -7,6 +7,12 @@ const nothingRan = /\btests 0\b|no tests? (?:found|ran)|collected 0 items/i;
 const saysHowMany =
   /\btests:?\s+[1-9]|\b[1-9]\d* (?:\w+ )?(?:tests?|passed|passing|ok)\b|passed:\s+[1-9]/i;
 
+/** Such as "skipped 2", "2 skipped" or "Skipped: 2". */
+const saysLeftOut =
+  /\b(?:skipped|todo|ignored|disabled):?\s+[1-9]\d*\b|\b[1-9]\d* (?:\w+ )?(?:skipped|todo|ignored|disabled)\b/i;
+/** Node writes the reason behind a test that it left out. */
+const reasonLeftOut = /(?:\([\d.]+ms\) #|# (?:SKIP|TODO)) (?!(?:SKIP|TODO)$)(.+)$/;
+
 export interface Command {
   readonly words: string[];
   readonly mustNotSay?: readonly string[];
@@ -69,13 +75,32 @@ export function tryCommand(command: Command, place: Place, report: Report): bool
     );
     return false;
   }
-  if (isTest && !lines.some((line) => saysHowMany.test(line))) {
+  if (isTest) {
+    nameWhatWasNotTested(lines, { spoken, owner: place.owner }, report);
+  }
+  return true;
+}
+
+function nameWhatWasNotTested(
+  lines: string[],
+  { spoken, owner }: { spoken: string; owner: string },
+  report: Report,
+): void {
+  if (!lines.some((line) => saysHowMany.test(line))) {
     report.cannotCheck(
-      place.owner,
+      owner,
       `Whether "${spoken}" tests anything. It ended well, but did not say how many tests passed`,
     );
   }
-  return true;
+  const counts = lines.filter((line) => saysLeftOut.test(line));
+  if (counts.length > 0) {
+    const reasons = lines.flatMap((line) => reasonLeftOut.exec(line)?.[1] ?? []);
+    const told = [...counts.map((line) => line.replace(/^\W+/, "")), ...reasons];
+    report.cannotCheck(
+      owner,
+      `What some tests of "${spoken}" would show. They did not run: ${[...new Set(told)].slice(0, 5).join(". ")}`,
+    );
+  }
 }
 
 /** The lines around the first one that names an error, without the inner workings of the program. */

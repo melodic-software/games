@@ -1,0 +1,55 @@
+{
+  "$schema": "../../toolbox/contract/tool.schema.json",
+  "summary": "Open a web page in a real browser, do what is asked, and take pictures",
+  "input": {
+    "type": "object",
+    "required": ["url", "folder"],
+    "properties": {
+      "url": {
+        "type": "string",
+        "pattern": "^https?://",
+        "description": "The page, with http:// or https://. A file on disk needs a local server first."
+      },
+      "folder": {
+        "type": "string",
+        "path": true,
+        "description": "Where the pictures go. Made if missing, and pictures of the same name are replaced. Captures that run at the same time need a folder each."
+      },
+      "steps": {
+        "description": "What to do on the page, in order. Left out, the page is only looked at. The file looks like {\"format\": \"page-steps\", \"version\": 1, \"steps\": [{\"click\": \"#play\"}, {\"hold\": {\"key\": \"ArrowRight\", \"milliseconds\": 800}}, {\"picture\": \"after-run\"}]}. The other actions are press, type, drag, wait and waitFor. A place is a CSS selector, or [across, down] as shares of the page. Each picture step saves one picture at each size. Without any, there is one at the end. Every action is explained in capabilities/capture/contract/page-steps.schema.json.",
+        "reads": "page-steps/1"
+      },
+      "size": {
+        "type": "string",
+        "pattern": "^[1-9][0-9]*x[1-9][0-9]*(,[1-9][0-9]*x[1-9][0-9]*)*$",
+        "description": "Width x height of the page, with commas between several, such as 1920x1080,390x844.",
+        "default": "1920x1080"
+      },
+      "wait": {
+        "type": "integer",
+        "minimum": 0,
+        "description": "Milliseconds between loading and the first step.",
+        "default": 1500
+      },
+      "patience": {
+        "type": "integer",
+        "minimum": 1,
+        "description": "Seconds to wait for a server that is still starting, for the page to load, and for each step to become possible.",
+        "default": 10
+      }
+    }
+  },
+  "settings": {
+    "browser": {
+      "description": "local-chromium runs on this computer, often drawn in software: right for layout, not for 3D looks or speed. windows-chrome is Chrome on Windows, started from WSL and drawn by the graphics card.",
+      "adapters": "./browsers",
+      "default": "local-chromium"
+    }
+  },
+  "saysNo": {
+    "properties": {
+      "errors": { "minItems": 1 }
+    }
+  },
+  "writes": "captured/1"
+}
