@@ -189,6 +189,23 @@ test("every piece of a tool is tested in its own language, or named", () => {
   assert.match(gaps, /wind\/partly .*did not run: skipped 1\. todo 1\. No browser here/);
 });
 
+test("a tool with tests that its capability.json does not run is refused", () => {
+  const problemsWhen = (command: object, file = "wind.test.ts"): string =>
+    openAfter({
+      spoil: (game) => {
+        const tool = join(game, "../../capabilities/wind");
+        put(tool, "capability.json", JSON.stringify({ pieces: { command } }));
+        put(tool, `command/${file}`, 'import test from "node:test";\ntest("blows", () => {});\n');
+      },
+    }).problems;
+  assert.match(
+    problemsWhen({ notTested: "Later" }),
+    /capabilities\/wind\/command has tests that nothing runs: wind\.test\.ts/,
+  );
+  assert.equal(problemsWhen({ test: ["node", "--test"] }), "");
+  assert.equal(problemsWhen({ notTested: "Later" }, "wind.test.json"), "");
+});
+
 test("a tool finds the browsers of this computer, although its settings stay in the copy", () => {
   const { problems } = openAfter({
     spoil: (game) => {
