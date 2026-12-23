@@ -21,7 +21,6 @@ jobs:
       pull-requests: read
     uses: melodic-software/ci-workflows/.github/workflows/run-checks.yml@main
     with:
-      runner: ubuntu-24.04
       options-json: '{"managed-files-guard":true}'
       filters: |
         workflows:
@@ -29,7 +28,7 @@ jobs:
 
   check-games:
     name: Check Games
-    runs-on: ubuntu-24.04
+    runs-on: ${{ vars.RUNNER_ROLE_LIGHT || 'ubuntu-24.04' }}
     timeout-minutes: 10
     steps:
       - name: Check out repository
@@ -60,7 +59,6 @@ jobs:
       contents: read
     uses: melodic-software/ci-workflows/.github/workflows/pr-audit-workflows.yml@main
     with:
-      runner: ubuntu-24.04
       paths: .
       fail-on-severity: low
 
@@ -71,7 +69,7 @@ jobs:
       - run-checks
       - check-games
       - pr-audit-workflows
-    runs-on: ubuntu-slim
+    runs-on: ${{ vars.RUNNER_ROLE_LIGHT || 'ubuntu-24.04' }}
     timeout-minutes: 3
     permissions:
       contents: read
