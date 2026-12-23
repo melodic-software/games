@@ -76,7 +76,7 @@ function checkPiece(
     report.refuse(
       folder,
       `is not named in ${manifest}, so nobody would notice when its tests fail`,
-      `Add "${host}" to "pieces", with the command that tests it, or with "notTested" and the reason`,
+      `Add "${host}" to "pieces", with the command that tests it, or, if it has no tests, with "notTested" and the reason`,
     );
   }
   const files = filesIn(repository, folder);
