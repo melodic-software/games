@@ -1,4 +1,4 @@
-import { cpSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 
 import { house, listFiles } from "./repository.ts";
@@ -44,7 +44,18 @@ export function makeGame(root: string, { folder, engine, mayBeSold, experiment }
 /** Gives an empty repository what npm and Git need. Files that are there already stay. */
 export function preparePrivateRepository(root: string): void {
   if (!existsSync(join(root, "package.json"))) {
-    cpSync(join(house, "architecture/private-repository"), root, { recursive: true });
-    renameSync(join(root, "gitignore.txt"), join(root, ".gitignore"));
+    const template = join(house, "architecture/private-repository");
+    copyFileSync(join(template, "package.json"), join(root, "package.json"));
+    addLines(join(root, ".gitignore"), readFileSync(join(template, "gitignore.txt"), "utf8"));
+  }
+}
+
+function addLines(path: string, wanted: string): void {
+  const present = existsSync(path) ? readFileSync(path, "utf8") : "";
+  const lines = present.split(/\r?\n/);
+  const absent = wanted.split("\n").filter((line) => line && !lines.includes(line));
+  if (absent.length > 0) {
+    const gap = present === "" || present.endsWith("\n") ? "" : "\n";
+    writeFileSync(path, `${present}${gap}${absent.join("\n")}\n`);
   }
 }

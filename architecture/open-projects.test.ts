@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import test from "node:test";
 
@@ -95,6 +95,29 @@ test("a failing test counts, even when nothing here can open the engine", () => 
 test("a test command that tests nothing is named", () => {
   const spoil = (game: string): void => setTest(game, ["node", "--version"]);
   assert.match(openAfter({ spoil }).gaps, /games\/kites Whether "node --version" tests anything/);
+});
+
+function useTool(game: string, leftOut: string): void {
+  const root = join(game, "../..");
+  const tool = join(root, "capabilities/wind/typescript");
+  const manifest = { name: "@try/wind", type: "module", exports: "./wind.ts" };
+  const pieces = { typescript: { notTested: "The game tests it" } };
+  put(root, "capabilities/wind/capability.json", JSON.stringify({ pieces }));
+  put(tool, "package.json", JSON.stringify(manifest));
+  put(tool, "wind.ts", 'export { strength } from "./strength.ts";\n');
+  put(tool, "strength.ts", "export const strength = 3;\n");
+  put(tool, ".gitignore", leftOut);
+  mkdirSync(join(root, "node_modules/@try"), { recursive: true });
+  symlinkSync("../../capabilities/wind/typescript", join(root, "node_modules/@try/wind"));
+  put(root, ".gitignore", "node_modules\n");
+  put(game, "play/wind.test.ts", 'import "@try/wind";\n');
+}
+
+test("a shared tool is used from the clean copy, so a file that Git leaves out is missed", () => {
+  const good = openAfter({ spoil: (game) => useTool(game, "") });
+  assert.doesNotMatch(good.problems, /games\/kites fails/);
+  const bad = openAfter({ spoil: (game) => useTool(game, "strength.ts\n") });
+  assert.match(bad.problems, /games\/kites fails: "npm test"[\s\S]*strength\.ts/);
 });
 
 test("a page without a build step opens", () => {

@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test, { after } from "node:test";
 
 import { inspect } from "./inspect.ts";
+import { preparePrivateRepository } from "./make-game.ts";
 import { Report } from "./report.ts";
 import { house } from "./repository.ts";
 import { askGit, run } from "./run.ts";
@@ -30,6 +31,14 @@ test("a game that may be sold starts in a private repository", async () => {
   const report = new Report();
   await inspect(outside, report);
   assert.deepEqual(report.problems, []);
+});
+
+test("a repository that is made ready keeps what its .gitignore leaves out", () => {
+  const root = mkdtempSync(join(outside, "kept-"));
+  writeFileSync(join(root, ".gitignore"), "/.env\ndist/\n/private-notes/");
+  preparePrivateRepository(root);
+  const lines = readFileSync(join(root, ".gitignore"), "utf8").trimEnd().split("\n");
+  assert.deepEqual(lines, ["/.env", "dist/", "/private-notes/", "node_modules", ".work/"]);
 });
 
 for (const [name, words, message] of [

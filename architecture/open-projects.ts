@@ -2,6 +2,7 @@ import { cpSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 
 import { findProgram, type Needs } from "./engine-program.ts";
+import { linkPackages } from "./link-packages.ts";
 import { makeGame } from "./make-game.ts";
 import type { Report } from "./report.ts";
 import { type Home, type Repository, readJson } from "./repository.ts";
@@ -53,6 +54,7 @@ function inCleanCopy<Result>(
   const copy = mkdtempSync(join(scratch, "clean-copy-"));
   try {
     copyFiles(repository, copy, folder);
+    linkPackages(repository.root, copy);
     return work(copy);
   } finally {
     rmSync(copy, { recursive: true, force: true });
