@@ -1,5 +1,6 @@
 import { checkAssets } from "./checks/assets.ts";
 import { checkBorrowing } from "./checks/borrowing.ts";
+import { checkBrowserAutomation } from "./checks/browser-automation.ts";
 import { checkCapabilities } from "./checks/capabilities.ts";
 import { checkExperiments } from "./checks/experiments.ts";
 import { checkFormats } from "./checks/formats.ts";
@@ -29,6 +30,7 @@ export async function inspect(root: string, report: Report): Promise<Repository 
   checkProjects(repository, report);
   checkPlayRules(repository, report);
   checkBorrowing(repository, report);
+  checkBrowserAutomation(repository, report);
   checkPackages(repository, report);
   checkCapabilities(repository, report);
   checkExperiments(repository, report);

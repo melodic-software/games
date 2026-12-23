@@ -890,6 +890,53 @@ accepts("settings and words that only talk about passwords", (root) => {
   put(root, "games/kites/words/es.json", { password: "Contraseña", secret: "behind-waterfall" });
 });
 
+refuses(
+  "an asset record with a placeholder owner",
+  /uses a placeholder "unknown" for who made it/,
+  (root) =>
+    change(root, `${light}.license`, (text) =>
+      text.replace("SPDX-FileCopyrightText: Melodic Software", "SPDX-FileCopyrightText: unknown"),
+    ),
+);
+refuses(
+  "an asset record with an external URL marked as LicenseRef-Not-Chosen",
+  /came from a web address, but uses LicenseRef-Not-Chosen/,
+  (root) =>
+    change(root, `${light}.license`, (text) =>
+      text.replace(
+        "madeFrom: Three circles, no other source",
+        "madeFrom: https://example.com/a.svg",
+      ),
+    ),
+);
+accepts("a third-party web asset with a real redistributable license and maker", (root) =>
+  change(root, `${light}.license`, (text) =>
+    text
+      .replace(
+        "SPDX-FileCopyrightText: Melodic Software",
+        "SPDX-FileCopyrightText: Open Art Studio",
+      )
+      .replace("SPDX-License-Identifier: LicenseRef-Not-Chosen", "SPDX-License-Identifier: CC0-1.0")
+      .replace("madeFrom: Three circles, no other source", "madeFrom: https://example.com/a.svg"),
+  ),
+);
+refuses(
+  "an asset record admitting commercial-game extraction",
+  /records provenance that indicates a ripped or extracted commercial asset/,
+  (root) =>
+    change(root, `${light}.license`, (text) =>
+      text
+        .replace(
+          "SPDX-License-Identifier: LicenseRef-Not-Chosen",
+          "SPDX-License-Identifier: CC0-1.0",
+        )
+        .replace(
+          "madeFrom: Three circles, no other source",
+          "madeFrom: ripped from a console title",
+        ),
+    ),
+);
+
 test("the real command ends with an error when it refuses something", async () => {
   const root = join(workshop, "refused");
   cpSync(good, root, { recursive: true });
