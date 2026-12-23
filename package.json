@@ -1,0 +1,32 @@
+{
+  "name": "@melodic-software/games",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": "^24"
+  },
+  "workspaces": [
+    "architecture/engines/*/starter",
+    "capabilities/*/*",
+    "games/*",
+    "experiments/*"
+  ],
+  "scripts": {
+    "prepare": "lefthook install",
+    "check": "node architecture/check.ts",
+    "engines": "node architecture/engine-program.ts",
+    "generate": "node architecture/generate.ts",
+    "list": "node architecture/list.ts",
+    "new": "node architecture/new-game.ts",
+    "record": "node architecture/record-asset.ts",
+    "start": "node architecture/start-game.ts",
+    "tests": "node --test --test-reporter=dot \"architecture/*.test.ts\""
+  },
+  "devDependencies": {
+    "@types/node": "26.6.12",
+    "ajv": "8.20.0",
+    "gltf-validator": "2.0.0-dev.3.10",
+    "lefthook": "2.3.3",
+    "typescript": "7.1.2"
+  }
+}

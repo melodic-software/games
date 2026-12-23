@@ -1,0 +1,67 @@
+{
+  "forbidden": [
+    {
+      "what": "a signing key",
+      "files": [
+        "*.pfx",
+        "*.p12",
+        "*.p8",
+        "*.jks",
+        "*.key",
+        "*.keystore",
+        "*.mobileprovision",
+        "id_rsa*",
+        "id_ed25519*"
+      ],
+      "fix": "Delete it, and make a new key if it was ever committed. Keep keys outside every repository"
+    },
+    {
+      "what": "a file of sign-ins and private settings",
+      "files": [".env", ".env.*"],
+      "fix": "Keep it outside the repository, and list the names of the settings, without values, in the README"
+    },
+    {
+      "what": "a sign-in for a store",
+      "files": ["config.vdf", "ssfn*"],
+      "fix": "Delete it, and sign out everywhere if it was ever committed"
+    },
+    {
+      "what": "a store's kit",
+      "files": [
+        "steam_api*",
+        "isteam*.h",
+        "steamclient*",
+        "steamworks*",
+        "eossdk*",
+        "galaxy*.dll",
+        "steamworks*/**",
+        "eos-sdk*/**"
+      ],
+      "words": ["Valve Corporation, All rights reserved", "Valve Confidential", "class ISteam"],
+      "fix": "Stores do not let everybody pass their kit on. Delete it, and write in the game's README where to download it"
+    },
+    {
+      "what": "a console's kit",
+      "files": ["*.nsp", "*.nca", "*.xvc"],
+      "fix": "Console kits are secret by contract. A game for a console lives in a private repository"
+    },
+    {
+      "what": "an archive, and no check can look inside it",
+      "files": ["*.zip", "*.7z", "*.rar", "*.tar", "*.gz", "*.tgz"],
+      "fix": "Unpack it and commit what the game needs. Builds belong in a release"
+    },
+    {
+      "what": "something that may not be passed on",
+      "words": [
+        "do not redistribute",
+        "do not distribute",
+        "not for redistribution",
+        "not for distribution",
+        "may not be redistributed",
+        "redistribution is prohibited",
+        "redistribution is not permitted"
+      ],
+      "fix": "Take it out, and write in the game's README where to get it. If it is yours, change that line"
+    }
+  ]
+}

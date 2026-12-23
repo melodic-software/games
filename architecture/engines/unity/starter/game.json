@@ -1,0 +1,10 @@
+{
+  "$schema": "../../games/game.schema.json",
+  "title": "NewGameName",
+  "summary": "Say what the player does",
+  "engine": "unity",
+  "engineVersion": "6000.3.0f1",
+  "start": ["{program}", "-projectPath", "."],
+  "places": [{ "kind": "download" }],
+  "mayBeSold": false
+}

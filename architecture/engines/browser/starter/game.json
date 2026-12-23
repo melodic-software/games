@@ -1,0 +1,10 @@
+{
+  "$schema": "../../games/game.schema.json",
+  "title": "NewGameName",
+  "summary": "Steer the ring to the light. The light moves when you reach it",
+  "engine": "browser",
+  "start": ["npm", "run", "play"],
+  "test": ["npm", "test"],
+  "places": [{ "kind": "browser" }],
+  "mayBeSold": false
+}

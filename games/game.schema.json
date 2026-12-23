@@ -1,0 +1,74 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Game",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["title", "summary", "engine", "start", "places", "mayBeSold"],
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1
+    },
+    "summary": {
+      "type": "string",
+      "minLength": 1,
+      "description": "What the player does, in one line."
+    },
+    "engine": {
+      "type": "string",
+      "description": "The name of a folder in architecture/engines. A game without an engine says none."
+    },
+    "engineVersion": {
+      "type": "string",
+      "description": "The exact version the game was last opened with. Leave it out when the engine has none."
+    },
+    "start": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string"
+      },
+      "description": "The command that starts it, run in the game's folder. {program} stands for the engine."
+    },
+    "test": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string"
+      },
+      "description": "The command that tests its rules. It must end with an error code when a test fails."
+    },
+    "places": {
+      "type": "array",
+      "minItems": 1,
+      "description": "Where people can play it.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["kind"],
+        "properties": {
+          "kind": {
+            "enum": ["browser", "download", "store"]
+          },
+          "name": {
+            "type": "string",
+            "description": "Which store or site, in its own words."
+          }
+        }
+      }
+    },
+    "mayBeSold": {
+      "type": "boolean",
+      "description": "False means everybody may keep a copy for good. Not sure counts as true."
+    },
+    "largestFileMegabytes": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "maximum": 50,
+      "description": "Raises the size limit for this game only. GitHub warns above 50."
+    }
+  }
+}

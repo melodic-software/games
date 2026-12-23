@@ -1,0 +1,38 @@
+[default.extend-words]
+LOD = "LOD"
+
+[files]
+extend-exclude = ["vendor/"]
+
+# From here on: made from architecture/engines by npm run generate
+
+# Godot
+[type.godot]
+extend-glob = ["*.tscn", "*.tres", "*.import", "*.uid"]
+extend-ignore-re = [
+  '\buid://[a-z0-9]+',
+  '\bid="[^"]*"',
+  '\b(?:Ext|Sub)Resource\("[^"]*"\)',
+  '\bPackedByteArray\("[^"]*"\)',
+  '\.godot/imported/\S+',
+]
+
+# Unity
+[type.unity]
+extend-glob = ["*.unity", "*.prefab", "*.asset", "*.mat", "*.anim", "*.controller", "*.meta"]
+extend-ignore-re = ['(?m)^\s*(?:- )?\w+:', '\bguid: [0-9a-f]{32}\b']
+
+[type.unity-code]
+extend-glob = ["*.cs"]
+
+[type.unity-code.extend-identifiers]
+MonoBehaviour = "MonoBehaviour"
+NetworkBehaviour = "NetworkBehaviour"
+StateMachineBehaviour = "StateMachineBehaviour"
+
+# Unreal
+[type.unreal]
+extend-glob = ["*.uproject", "*.uplugin", "*.usf", "*.ush"]
+
+[type.unreal.extend-words]
+UE = "UE"

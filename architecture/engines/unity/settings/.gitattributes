@@ -1,0 +1,3 @@
+*.meta             linguist-generated
+LightingData.asset binary
+NavMesh*.asset     binary

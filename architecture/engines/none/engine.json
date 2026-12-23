@@ -1,0 +1,17 @@
+{
+  "$schema": "../engine.schema.json",
+  "name": "None",
+  "namesInCode": [],
+  "project": {
+    "file": "game.json",
+    "mustMatch": "\"start\"",
+    "example": "\"start\": [\"cargo\", \"run\"]",
+    "provesEngine": false
+  },
+  "leftovers": [],
+  "rules": [],
+  "open": [],
+  "notChecked": [
+    "Whether it opens. A game without an engine starts in its own way, and only its own test can prove anything"
+  ]
+}

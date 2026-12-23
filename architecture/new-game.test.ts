@@ -1,0 +1,69 @@
+import assert from "node:assert/strict";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import test, { after } from "node:test";
+
+import { inspect } from "./inspect.ts";
+import { preparePrivateRepository } from "./make-game.ts";
+import { Report } from "./report.ts";
+import { house } from "./repository.ts";
+import { askGit, run } from "./run.ts";
+
+mkdirSync(join(house, ".work"), { recursive: true });
+const inside = mkdtempSync(join(house, ".work", "new-game-"));
+const outside = mkdtempSync(join(tmpdir(), "new-game-"));
+askGit(inside, "init", "--quiet");
+askGit(outside, "init", "--quiet");
+after(() => {
+  rmSync(inside, { recursive: true, force: true });
+  rmSync(outside, { recursive: true, force: true });
+});
+
+const start = (...words: string[]) =>
+  run("node", [join(house, "architecture/new-game.ts"), ...words], { cwd: house });
+const harbor = ["games/harbor-for-this-test", "--engine", "godot"];
+
+test("a game that may be sold starts in a private repository", async () => {
+  const { status, output } = start(...harbor, "--may-be-sold", "yes", "--root", outside);
+  assert.equal(status, 0);
+  assert.match(output, /NOT CHECKED: Whether only you can read/);
+  const report = new Report();
+  await inspect(outside, report);
+  assert.deepEqual(report.problems, []);
+});
+
+test("a repository that is made ready keeps what its .gitignore leaves out", () => {
+  const root = mkdtempSync(join(outside, "kept-"));
+  writeFileSync(join(root, ".gitignore"), "/.env\ndist/\n/private-notes/");
+  preparePrivateRepository(root);
+  const lines = readFileSync(join(root, ".gitignore"), "utf8").trimEnd().split("\n");
+  assert.deepEqual(lines, ["/.env", "dist/", "/private-notes/", "node_modules", ".work/"]);
+});
+
+for (const [name, words, message] of [
+  ["for sale, in this repository", ["--may-be-sold", "yes"], /Everybody can read this/],
+  ["in a folder of this repository", ["--root", inside], /inside this repository or a copy/],
+  ["in a folder without Git", ["--root", tmpdir()], /is no repository of its own/],
+  ["without an answer", [], /Not sure counts as yes/],
+] as const) {
+  test(`a game ${name} is refused`, () => {
+    const { status, errors } = start(...harbor, ...words);
+    assert.equal(status, 2);
+    assert.match(errors, message);
+  });
+}
+
+test("a name that the checks would refuse is refused at once", () => {
+  assert.match(start("games/rock-and-roll", "--engine", "godot").errors, /hides two ideas/);
+});
+
+test("every command explains itself", () => {
+  for (const name of ["check", "list", "new-game", "record-asset", "start-game", "generate"]) {
+    const command = [join(house, "architecture", `${name}.ts`)];
+    const { status, output } = run("node", [...command, "--help"], { cwd: house });
+    assert.equal(status, 0, name);
+    assert.match(output, /npm (?:run|start)/, name);
+    assert.equal(run("node", [...command, "--nonsense"], { cwd: house }).status, 2, name);
+  }
+});

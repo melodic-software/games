@@ -1,0 +1,11 @@
+{
+  "$schema": "../../games/game.schema.json",
+  "title": "NewGameName",
+  "summary": "Steer the ring to the light. The light moves when you reach it",
+  "engine": "godot",
+  "engineVersion": "4.8.stable",
+  "start": ["{program}", "--path", "."],
+  "test": ["{program}", "--headless", "--path", ".", "--script", "res://play/play_test.gd"],
+  "places": [{ "kind": "download" }],
+  "mayBeSold": false
+}

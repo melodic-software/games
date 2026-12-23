@@ -1,0 +1,90 @@
+{
+  "$schema": "../engine.schema.json",
+  "name": "Godot",
+  "namesInCode": ["Godot", "GDScript"],
+  "project": {
+    "file": "project.godot",
+    "mustMatch": "config_version=5[\\s\\S]*config/features=PackedStringArray\\(\"(\\d+\\.\\d+)\"",
+    "example": "config/features=PackedStringArray(\"4.8\")",
+    "provesEngine": true
+  },
+  "leftovers": [".godot/", "builds/"],
+  "toolFile": "plugin.cfg",
+  "rules": [
+    {
+      "files": ["**/*_rules.gd"],
+      "comments": "#.*",
+      "mustHave": [
+        {
+          "pattern": "^extends RefCounted$",
+          "because": "Rules run without a scene. Start the file with: extends RefCounted"
+        }
+      ],
+      "mayNotUse": [
+        {
+          "pattern": "(?<!\\.)\\b(randi|randf|randi_range|randf_range|randfn|randomize|rand_from_seed)\\b|\\.(pick_random|shuffle|randomize)\\b",
+          "because": "It gives different luck each time. Use a RandomNumberGenerator with a seed"
+        },
+        {
+          "pattern": "\\b(Time|OS|Input|Engine|DisplayServer|ProjectSettings)\\.",
+          "because": "Rules count ticks and know no computer. Hand the value in from the scene"
+        }
+      ],
+      "imports": {
+        "pattern": "(?:load\\(|extends )\"([^\"]+)\"",
+        "allowed": "_rules\\.gd$"
+      }
+    },
+    {
+      "files": ["**/*{_rules,Rules}.cs"],
+      "comments": "//.*|/\\*[\\s\\S]*?\\*/",
+      "mayNotUse": [
+        {
+          "pattern": "\\bnew (System\\.)?Random\\s*\\(\\s*\\)|\\bRandom\\.Shared\\b|\\bGD\\.Rand\\w*|\\bGuid\\.NewGuid\\b",
+          "because": "It gives different luck each time. Use new System.Random(seed)"
+        },
+        {
+          "pattern": "\\b(DateTime|DateTimeOffset|Stopwatch|Environment|Time|OS)\\.",
+          "because": "Rules count ticks. The caller says when a tick has passed"
+        }
+      ]
+    }
+  ],
+  "neverPublish": [
+    {
+      "what": "a file with passwords for signing a build",
+      "files": ["export_credentials.cfg"],
+      "fix": "Delete it, and make new passwords if it was ever committed"
+    },
+    {
+      "what": "a packed game, and no check can look inside it",
+      "files": ["*.pck"],
+      "fix": "Commit the files it was made from. Builds belong in a release"
+    }
+  ],
+  "versionCheck": ["{program}", "--version"],
+  "downloads": {
+    "4.8.stable": {
+      "linux-x64": {
+        "address": "https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_linux.x86_64.zip",
+        "sha512": "3b56f9fe8f0ea24c9af9ed820d6f7897664aef4aa0fba5fa8cfc2ed6022782bba1a7a1ca69b940e680b0e942b3e154c651db1609c9eb9c96f31f2fad8352193b",
+        "program": "Godot_v4.8-stable_linux.x86_64"
+      }
+    }
+  },
+  "open": [
+    {
+      "command": ["{program}", "--headless", "--path", ".", "--import"],
+      "mustNotSay": ["ERROR:"]
+    },
+    {
+      "command": ["{program}", "--headless", "--path", ".", "--quit-after", "30"],
+      "mustNotSay": ["ERROR:"]
+    }
+  ],
+  "othersCode": ["addons"],
+  "blockedWhen": ["\"_sock == -1\" is true"],
+  "notChecked": [
+    "How the game looks, how smoothly it runs, and what its first half second does not load. It is opened without a picture"
+  ]
+}

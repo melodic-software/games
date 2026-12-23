@@ -1,0 +1,22 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "ignoreBinaries": ["gitleaks", "unzip", "vite"],
+  "ignoreDependencies": ["vite"],
+  "workspaces": {
+    ".": {
+      "entry": ["architecture/*.ts"]
+    },
+    "architecture/engines/*/starter": {
+      "entry": ["main.ts"]
+    },
+    "capabilities/*/*": {
+      "entry": ["*.ts"]
+    },
+    "experiments/*": {
+      "entry": ["main.ts"]
+    },
+    "games/*": {
+      "entry": ["main.ts"]
+    }
+  }
+}

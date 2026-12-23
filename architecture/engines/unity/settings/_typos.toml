@@ -1,0 +1,11 @@
+[type.unity]
+extend-glob = ["*.unity", "*.prefab", "*.asset", "*.mat", "*.anim", "*.controller", "*.meta"]
+extend-ignore-re = ['(?m)^\s*(?:- )?\w+:', '\bguid: [0-9a-f]{32}\b']
+
+[type.unity-code]
+extend-glob = ["*.cs"]
+
+[type.unity-code.extend-identifiers]
+MonoBehaviour = "MonoBehaviour"
+NetworkBehaviour = "NetworkBehaviour"
+StateMachineBehaviour = "StateMachineBehaviour"

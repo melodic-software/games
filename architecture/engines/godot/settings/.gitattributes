@@ -1,0 +1,4 @@
+*.scn    binary
+*.res    binary
+*.import linguist-generated
+*.uid    linguist-generated
