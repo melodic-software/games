@@ -1,7 +1,8 @@
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 
 import { readCommandLine } from "./command-line.ts";
+import { contractTypes } from "./contract-types.ts";
 import { house, openRepository, type Repository } from "./repository.ts";
 
 const settingsFiles = [".editorconfig", ".gitattributes", "_typos.toml"];
@@ -19,19 +20,25 @@ function joinSettings(repository: Repository, name: string): string {
   return `${[byHand, marker, ...parts].join("\n\n")}\n`;
 }
 
-export function generatedFiles(repository: Repository): Map<string, string> {
-  return new Map(settingsFiles.map((name) => [name, joinSettings(repository, name)] as const));
+export async function generatedFiles(repository: Repository): Promise<Map<string, string>> {
+  const settings = settingsFiles.map((name) => [name, joinSettings(repository, name)] as const);
+  return new Map([...settings, ...(await contractTypes(repository))]);
 }
 
-export function generate(root: string): void {
-  for (const [path, text] of generatedFiles(openRepository(root))) {
+export async function generate(root: string): Promise<void> {
+  for (const [path, text] of await generatedFiles(openRepository(root))) {
+    mkdirSync(dirname(join(root, path)), { recursive: true });
     writeFileSync(join(root, path), text);
   }
 }
 
 if (import.meta.main) {
-  const help =
-    "Writes the settings of every engine into the files at the top.\n\n  npm run generate\n";
+  const help = `Writes what is made from other files: the settings of every engine at the top, and
+the TypeScript types of every format that a tool imports from ./generated/<format>.ts.
+
+  npm run generate
+  npm run generate -- --root <a private repository>
+`;
   const { values } = readCommandLine({ root: { type: "string", default: house } }, help);
-  generate(values.root);
+  await generate(values.root);
 }

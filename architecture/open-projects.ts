@@ -1,4 +1,4 @@
-import { cpSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 
 import { findProgram, type Needs } from "./engine-program.ts";
@@ -54,7 +54,9 @@ function inCleanCopy<Result>(
   const copy = mkdtempSync(join(scratch, "clean-copy-"));
   try {
     copyFiles(repository, copy, folder);
-    linkPackages(repository.root, copy);
+    const packages = repository.packages.map((one) => one.folder);
+    const copied = packages.filter((path) => existsSync(join(copy, path)));
+    linkPackages(repository.root, copy, copied);
     return work(copy);
   } finally {
     rmSync(copy, { recursive: true, force: true });

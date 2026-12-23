@@ -76,7 +76,7 @@ function refusal(root: string, folder: string): string | undefined {
   return undefined;
 }
 
-function start(): void {
+async function start(): Promise<void> {
   const root = resolve(values.root);
   const [folder = ""] = positionals;
   const problem = refusal(root, folder);
@@ -97,7 +97,7 @@ function start(): void {
     mayBeSold: values["may-be-sold"] === "yes",
     experiment: isExperiment ? { question, measure, stopRule } : undefined,
   });
-  generate(root);
+  await generate(root);
   const install = existsSync(join(root, folder, "package.json"))
     ? `\n  npm install${isPrivate ? ` --prefix ${values.root}` : ""}`
     : "";
@@ -109,4 +109,4 @@ function start(): void {
   );
 }
 
-start();
+await start();

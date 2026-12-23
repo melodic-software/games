@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Basket",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "version", "berries"],
+  "properties": {
+    "format": { "const": "basket" },
+    "version": { "const": 1 },
+    "picture": { "type": "string", "path": true, "description": "What it looks like." },
+    "berries": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["color", "count"],
+        "properties": {
+          "color": { "type": "string" },
+          "count": { "type": "number", "minimum": 0 }
+        }
+      }
+    }
+  }
+}

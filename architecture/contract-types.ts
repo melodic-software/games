@@ -1,0 +1,59 @@
+import { basename, dirname, join } from "node:path";
+
+import { compileFromFile } from "json-schema-to-typescript";
+
+import { filesIn, matches, type Repository, readText } from "./repository.ts";
+
+const marker = "// @generated from";
+const importedType = /\bfrom "((?:\.\.?\/)+generated\/([^"/]+)\.ts)"/g;
+
+const codeIn = (repository: Repository): string[] =>
+  [...repository.pieces, ...repository.homes.filter(({ kind }) => kind === "experiment")]
+    .flatMap(({ folder }) => filesIn(repository, folder))
+    .filter((path) => path.endsWith(".ts"));
+
+/** Two capabilities may use the same word, so the contract beside the code comes first. */
+function contractFor({ files }: Repository, path: string, name: string): string | undefined {
+  const own = path.split("/").slice(0, 2).join("/");
+  const contracts = files.filter((file) =>
+    matches(file, [`{capabilities,experiments}/*/contract/${name}.schema.json`]),
+  );
+  return contracts.find((file) => file.startsWith(`${own}/`)) ?? contracts[0];
+}
+
+/** A tool gets the type of a format by importing it from ./generated/<format>.ts. */
+export async function contractTypes(repository: Repository): Promise<Map<string, string>> {
+  const wanted = new Map<string, string>();
+  for (const path of codeIn(repository)) {
+    for (const [, address = "", name = ""] of readText(repository.root, path).matchAll(
+      importedType,
+    )) {
+      const contract = contractFor(repository, path, name);
+      if (contract) {
+        wanted.set(join(dirname(path), address), contract);
+      }
+    }
+  }
+  const types = [...wanted].map(
+    async ([path, contract]) =>
+      [
+        path,
+        await compileFromFile(join(repository.root, contract), {
+          bannerComment: `${marker} ${contract} by npm run generate`,
+          cwd: join(repository.root, dirname(contract)),
+          $refOptions: { resolve: { http: false } },
+          style: { printWidth: 100 },
+        }),
+      ] as const,
+  );
+  return new Map(await Promise.all(types));
+}
+
+/** Types that were made once, and that nobody imports any more or whose format is gone. */
+export const forgottenTypes = (repository: Repository, current: Map<string, string>): string[] =>
+  codeIn(repository).filter(
+    (path) =>
+      basename(dirname(path)) === "generated" &&
+      !current.has(path) &&
+      readText(repository.root, path).startsWith(marker),
+  );

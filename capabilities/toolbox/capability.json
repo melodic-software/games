@@ -1,0 +1,12 @@
+{
+  "$schema": "../capability.schema.json",
+  "summary": "Find a command by what you want to do, and run it",
+  "useWhen": [
+    "You are about to write a script",
+    "You want to give an agent every tool at once, over MCP",
+    "You want to make a tool, or connect two"
+  ],
+  "pieces": {
+    "command": { "test": ["node", "--test"] }
+  }
+}

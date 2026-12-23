@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Settings",
+  "description": "Choices that replace built-in defaults. A repository, a game and a person may each have one, in settings.json.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "version", "settings"],
+  "properties": {
+    "format": { "const": "settings" },
+    "version": { "const": 1 },
+    "settings": { "type": "object", "description": "Each value, by the name of its setting." }
+  }
+}

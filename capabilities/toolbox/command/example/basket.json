@@ -1,0 +1,6 @@
+{
+  "format": "basket",
+  "version": 1,
+  "picture": "pictures/basket.png",
+  "berries": [{ "color": "red", "count": 7 }, { "color": "blue", "count": 4 }]
+}

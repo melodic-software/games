@@ -120,6 +120,37 @@ test("a shared tool is used from the clean copy, so a file that Git leaves out i
   assert.match(bad.problems, /games\/kites fails: "npm test"[\s\S]*strength\.ts/);
 });
 
+test("a tool that needs another version of a package than the rest is tested with its own", () => {
+  const { problems } = openAfter({
+    spoil: (game) => {
+      const root = join(game, "../..");
+      const tool = "capabilities/wind/command";
+      const test = ["node", "--test"];
+      put(root, ".gitignore", "node_modules\n");
+      put(
+        root,
+        "capabilities/wind/capability.json",
+        JSON.stringify({ pieces: { command: { test } } }),
+      );
+      put(root, `${tool}/package.json`, JSON.stringify({ name: "@try/wind", type: "module" }));
+      for (const [folder, version] of [
+        ["", 1],
+        [`${tool}/`, 2],
+      ]) {
+        const manifest = JSON.stringify({ name: "gust", exports: "./gust.js" });
+        put(root, `${folder}node_modules/gust/package.json`, manifest);
+        put(root, `${folder}node_modules/gust/gust.js`, `exports.version = ${version};\n`);
+      }
+      put(
+        root,
+        `${tool}/wind.test.js`,
+        'import assert from "node:assert";\nimport gust from "gust";\nassert.equal(gust.version, 2);\n',
+      );
+    },
+  });
+  assert.doesNotMatch(problems, /capabilities\/wind/);
+});
+
 test("a page without a build step opens", () => {
   const spoil = (game: string): void => {
     rmSync(join(game, "package.json"));

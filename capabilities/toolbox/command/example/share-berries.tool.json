@@ -1,0 +1,20 @@
+{
+  "$schema": "../../contract/tool.schema.json",
+  "summary": "Divide the berries between people, and answer with the share of one",
+  "input": {
+    "type": "object",
+    "required": ["basket", "people"],
+    "properties": {
+      "basket": { "description": "Every berry.", "reads": "basket/1" },
+      "people": { "description": "How many people share.", "type": "integer", "minimum": 1 }
+    }
+  },
+  "settings": {
+    "rounding": {
+      "description": "What happens to a part of a berry.",
+      "adapters": "./rounding",
+      "default": "down"
+    }
+  },
+  "writes": "basket/1"
+}

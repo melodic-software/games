@@ -5,7 +5,7 @@ Shared game tools, experiments and games, for any engine. Everybody can read thi
 - A game that may ever be sold never enters here, not even as a first try. Not sure counts as may be sold. See `docs/public-or-private.md`.
 - Nobody there to ask? Start the game in a private repository beside this one. It can become public later, never the other way round.
 - To start a game or an experiment, run `npm run new`. To run one, `npm start -- games/<name>`.
-- What only one game needs stays in that game. Before you write something that sounds general, look at `npm run list`.
+- What only one game needs stays in that game. Before you write something that sounds general, look at `npm run list`, and before you write a script, at `npm run toolbox`.
 - Before you finish, run `npm run check`. When it refuses something, do what its `Fix:` line says. Never loosen a check to get through.
 - `NOT CHECKED` is part of the result. Repeat those lines in your report, and look at what they name yourself.
 - Two branches that both changed `package-lock.json`: take the one from `main`, then run `npm install`.

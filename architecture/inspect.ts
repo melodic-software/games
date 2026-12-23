@@ -34,7 +34,7 @@ export async function inspect(root: string, report: Report): Promise<Repository 
   checkExperiments(repository, report);
   checkPublishing(repository, report);
   checkHistory(repository, report);
-  checkGenerated(repository, report);
+  await checkGenerated(repository, report);
   checkReferences(repository, report);
   await checkAssets(repository, report);
   return repository;
