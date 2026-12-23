@@ -46,7 +46,7 @@ function checkTwin({ folder, name }: Package, packages: Package[], report: Repor
 }
 
 function checkScripts({ folder, manifest }: Package, report: Report): void {
-  const script = runOnInstall.find((name) => manifest.scripts?.[name]);
+  const script = runOnInstall.find((name) => manifest["scripts"]?.[name]);
   if (script) {
     report.refuse(
       `${folder}/package.json`,
@@ -122,7 +122,7 @@ function checkLock(
 ): void {
   const entry = locked[folder];
   const isCurrent =
-    locked[`node_modules/${name}`]?.resolved === folder &&
+    locked[`node_modules/${name}`]?.["resolved"] === folder &&
     kinds.every((kind) => isDeepStrictEqual(entry?.[kind] ?? {}, manifest[kind] ?? {}));
   if (!isCurrent) {
     report.refuse(

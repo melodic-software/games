@@ -45,11 +45,11 @@ async function testChecks(): Promise<void> {
 function namePlainGaps(): void {
   report.cannotCheck(
     "Every file",
-    "Style, spelling and lint. Run Checks looks at those on GitHub, and the commit hook at style and spelling",
+    "Style, spelling and lint. Run Checks looks at those on GitHub, and the commit hook looks at the files you commit",
   );
   if (!isPublic(root)) {
     report.cannotCheck(root, "Whether only you can read this repository. GitHub shows it");
-  } else if (!process.env.CI && !isHookInstalled(root)) {
+  } else if (!process.env["CI"] && !isHookInstalled(root)) {
     report.cannotCheck(
       "This computer",
       "Whether a commit is looked at before it is made. The hook is missing. Run: npx lefthook install",
