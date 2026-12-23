@@ -102,21 +102,27 @@ test("pointerLockGuardScript stubs Element.prototype.requestPointerLock without 
   assert.equal(doc.pointerLockElement, null);
 });
 
-function checkScript(relativePath: string, content: string): string {
+function checkScripts(files: Readonly<Record<string, string>>): string {
   const scratch = join(house, ".work");
   mkdirSync(scratch, { recursive: true });
   const root = mkdtempSync(join(scratch, "browser-check-"));
   try {
-    const full = join(root, relativePath);
-    mkdirSync(dirname(full), { recursive: true });
-    writeFileSync(full, content);
+    const paths = Object.keys(files);
+    for (const [relativePath, content] of Object.entries(files)) {
+      const full = join(root, relativePath);
+      mkdirSync(dirname(full), { recursive: true });
+      writeFileSync(full, content);
+    }
     const report = new Report();
-    checkBrowserAutomation({ root, files: [relativePath] } as Repository, report);
+    checkBrowserAutomation({ root, files: paths } as Repository, report);
     return report.problems.map(({ where, what, fix }) => `${where} ${what}. ${fix}`).join("\n");
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
 }
+
+const checkScript = (relativePath: string, content: string): string =>
+  checkScripts({ [relativePath]: content });
 
 test("checkBrowserAutomation refuses headed launches, missing guards, host profiles, and variable fixed profiles", () => {
   assert.match(
@@ -205,6 +211,14 @@ test("checkBrowserAutomation refuses headed launches, missing guards, host profi
     checkScript("games/kites/capture.sh", "#!/usr/bin/env bash\nchromium http://127.0.0.1:4173\n"),
     /launches a browser binary without --headless/,
   );
+
+  assert.match(
+    checkScript(
+      "games/kites/capture.ts",
+      'import { spawn } from "node:child_process";\nspawn("chromium", ["http://127.0.0.1:4173"]);\n',
+    ),
+    /launches a browser binary without --headless/,
+  );
 });
 
 test("checkBrowserAutomation accepts isolated headless Playwright and CDP-guarded shell scripts", () => {
@@ -239,5 +253,45 @@ test("checkBrowserAutomation accepts isolated headless Playwright and CDP-guarde
       ].join("\n"),
     ),
     "",
+  );
+});
+
+test("checkBrowserAutomation understands split capture packages while still refusing unguarded page owners", () => {
+  const guardModule =
+    "export function pretendPointerLock() { Element.prototype.requestPointerLock = () => Promise.resolve(); }\n";
+  const guardedCapture =
+    'import { pretendPointerLock } from "./pretend-pointer-lock.ts";\nexport async function run(browser) { const ctx = await browser.newContext(); await ctx.addInitScript(pretendPointerLock); }\n';
+  const adapter =
+    'import { chromium } from "playwright-core";\nexport const open = () => chromium.launch({ channel: "chromium" });\n';
+
+  assert.equal(
+    checkScripts({
+      "capabilities/capture/command/package.json": '{"name":"@melodic-software/capture"}',
+      "capabilities/capture/command/browsers/local-chromium.ts": adapter,
+      "capabilities/capture/command/page-capture.ts": guardedCapture,
+      "capabilities/capture/command/pretend-pointer-lock.ts": guardModule,
+    }),
+    "",
+  );
+
+  assert.match(
+    checkScripts({
+      "capabilities/capture/command/package.json": '{"name":"@melodic-software/capture"}',
+      "capabilities/capture/command/browsers/local-chromium.ts": adapter,
+      "capabilities/capture/command/page-capture.ts":
+        "export async function run(browser) { const ctx = await browser.newContext(); await ctx.addInitScript(() => {}); }\n",
+    }),
+    /automates a browser without guarding Element\.prototype\.requestPointerLock/,
+  );
+
+  assert.match(
+    checkScripts({
+      "capabilities/capture/command/package.json": '{"name":"@melodic-software/capture"}',
+      "capabilities/capture/command/page-capture.ts": guardedCapture,
+      "capabilities/capture/command/pretend-pointer-lock.ts": guardModule,
+      "capabilities/capture/command/unguarded.ts":
+        'import { chromium } from "playwright-core";\nconst b = await chromium.launch({ headless: true });\nawait b.newPage();\n',
+    }),
+    /unguarded\.ts automates a browser without guarding Element\.prototype\.requestPointerLock/,
   );
 });

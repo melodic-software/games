@@ -1,18 +1,24 @@
+import { dirname } from "node:path";
+
 import { hostBrowserProfilePattern } from "../browser-isolation.ts";
 import type { Report } from "../report.ts";
 import { isText, matches, type Repository, readText } from "../repository.ts";
 
 const scriptFile = /\.(?:[cm]?[tj]sx?|sh|bash|zsh|ps1|py)$/i;
 const hashCommentScript = /\.(?:sh|bash|zsh|ps1|py)$/i;
+const shellScriptFile = /\.(?:sh|bash|zsh|ps1)$/i;
+const nonProductionScript = /(?:^|\/)fixtures\/|\.(?:test|spec)\.[cm]?[tj]sx?$/i;
 const skippedFiles = [
   "architecture/browser-isolation.ts",
   "architecture/checks/browser-automation.ts",
   "architecture/*.test.ts",
 ];
-const driverPattern =
-  /\b(?:playwright|puppeteer)\b|\.launchPersistentContext\s*\(|\b(?:chromium|firefox|webkit)\.launch\s*\(/i;
-const directBrowserBinary =
-  /\b(?:google-chrome|chromium(?:-browser)?|chrome\.exe|msedge(?:\.exe)?)\b/i;
+const driverLaunchPattern = /\.launch(?:PersistentContext|Server)?\s*\(|\bconnectOverCDP\s*\(/;
+const browserBinaryToken =
+  /(?<![A-Za-z0-9_-])(?:google-chrome|chromium(?:-browser)?|chrome\.exe|msedge(?:\.exe)?)(?![A-Za-z0-9_-])/i;
+const processSpawnPattern =
+  /\b(?:spawn|spawnSync|execFile|execFileSync|exec|execSync|subprocess\.(?:run|Popen|call|check_call))\s*\(/g;
+const ownsPageOrContextPattern = /\.(?:newPage|newContext|launchPersistentContext)\s*\(/;
 const prePageHookPattern =
   /\b(?:addInitScript|evaluateOnNewDocument|addScriptToEvaluateOnNewDocument)\b/;
 const pointerLockStubPattern =
@@ -21,22 +27,94 @@ const helperLaunchOptionsPattern = /\bbrowserLaunchOptions\s*\(/;
 const tempDirCreatorPattern =
   /\b(?:mkdtemp|mkdtempSync|createIsolatedProfileDir|TemporaryDirectory)\b|\bmktemp\s+-d\b/;
 
+interface PackageGuardState {
+  readonly hasStub: boolean;
+  readonly hasHook: boolean;
+}
+
 /** Automated browser scripts must run headless, isolated from host profiles, with pointer lock stubbed. */
 export function checkBrowserAutomation(repository: Repository, report: Report): void {
+  const packageRoots = collectPackageRoots(repository.files);
+  const codeByPath = readScriptCodes(repository);
+  const guardByPackage = indexPackageGuards(codeByPath, packageRoots);
+
+  for (const [path, code] of codeByPath) {
+    const usesDriver = driverLaunchPattern.test(code);
+    const usesBinary = !usesDriver && isDirectBrowserBinaryLaunch(path, code);
+    if (!usesDriver && !usesBinary) {
+      continue;
+    }
+    const pkgGuard = guardByPackage.get(findPackageRoot(path, packageRoots));
+    checkHeadless(path, code, usesBinary, report);
+    checkProfileIsolation(path, code, usesBinary, report);
+    checkPointerLockGuard(path, code, pkgGuard, report);
+  }
+}
+
+function collectPackageRoots(files: readonly string[]): Set<string> {
+  const roots = new Set<string>();
+  for (const path of files) {
+    if (path.endsWith("/package.json")) {
+      roots.add(dirname(path));
+    }
+  }
+  return roots;
+}
+
+function findPackageRoot(path: string, packageRoots: ReadonlySet<string>): string {
+  let current = dirname(path);
+  while (current !== "." && current !== "/") {
+    if (packageRoots.has(current)) {
+      return current;
+    }
+    const parent = dirname(current);
+    if (parent === current) {
+      break;
+    }
+    current = parent;
+  }
+  return dirname(path);
+}
+
+function readScriptCodes(repository: Repository): Map<string, string> {
+  const codes = new Map<string, string>();
   for (const path of repository.files) {
     if (!scriptFile.test(path) || matches(path, skippedFiles) || !isText(repository.root, path)) {
       continue;
     }
-    const code = stripComments(path, readText(repository.root, path));
-    const usesDriver = driverPattern.test(code);
-    const usesBinary = !usesDriver && directBrowserBinary.test(code);
-    if (!usesDriver && !usesBinary) {
+    codes.set(path, stripComments(path, readText(repository.root, path)));
+  }
+  return codes;
+}
+
+function indexPackageGuards(
+  codeByPath: ReadonlyMap<string, string>,
+  packageRoots: ReadonlySet<string>,
+): Map<string, PackageGuardState> {
+  const guards = new Map<string, PackageGuardState>();
+  for (const [path, code] of codeByPath) {
+    if (nonProductionScript.test(path)) {
       continue;
     }
-    checkHeadless(path, code, usesBinary, report);
-    checkProfileIsolation(path, code, usesBinary, report);
-    checkPointerLockGuard(path, code, report);
+    const pkg = findPackageRoot(path, packageRoots);
+    const previous = guards.get(pkg) ?? { hasStub: false, hasHook: false };
+    const hasStub =
+      previous.hasStub ||
+      pointerLockStubPattern.test(code) ||
+      helperLaunchOptionsPattern.test(code);
+    const hasHook = previous.hasHook || prePageHookPattern.test(code);
+    guards.set(pkg, { hasStub, hasHook });
   }
+  return guards;
+}
+
+function isDirectBrowserBinaryLaunch(path: string, code: string): boolean {
+  if (shellScriptFile.test(path)) {
+    return browserBinaryToken.test(code);
+  }
+  return extractFirstCallArgs(code, processSpawnPattern).some((arg) =>
+    browserBinaryToken.test(arg),
+  );
 }
 
 function stripComments(path: string, text: string): string {
@@ -177,11 +255,18 @@ function checkProfileIsolation(
   }
 }
 
-function checkPointerLockGuard(path: string, code: string, report: Report): void {
-  const hasStub =
-    prePageHookPattern.test(code) &&
-    (pointerLockStubPattern.test(code) || helperLaunchOptionsPattern.test(code));
-  if (!hasStub) {
+function checkPointerLockGuard(
+  path: string,
+  code: string,
+  pkgGuard: PackageGuardState | undefined,
+  report: Report,
+): void {
+  const fileHasStub = pointerLockStubPattern.test(code) || helperLaunchOptionsPattern.test(code);
+  const fileInstallsGuard =
+    prePageHookPattern.test(code) && (fileHasStub || Boolean(pkgGuard?.hasStub));
+  const delegatesToGuardedPackage =
+    !ownsPageOrContextPattern.test(code) && Boolean(pkgGuard?.hasHook && pkgGuard.hasStub);
+  if (!fileInstallsGuard && !delegatesToGuardedPackage) {
     report.refuse(
       path,
       "automates a browser without guarding Element.prototype.requestPointerLock",
