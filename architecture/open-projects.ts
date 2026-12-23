@@ -157,7 +157,7 @@ function refuseIdleTests(
   report: Report,
 ): void {
   const tests = filesIn(repository, folder).filter((path) =>
-    matches(path, ["capabilities/**/*.test.*"]),
+    matches(path, ["capabilities/**/*.test.{cjs,mjs,js,cts,mts,ts}"]),
   );
   if (tests.length > 0) {
     report.refuse(
