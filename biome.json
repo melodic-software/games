@@ -6,5 +6,24 @@
     "enabled": true,
     "clientKind": "git",
     "useIgnoreFile": true
-  }
+  },
+  "overrides": [
+    {
+      "includes": [
+        "architecture/engines/browser/**",
+        "capabilities/capture/command/fixtures/**/*.js",
+        "capabilities/capture/command/frame-times.ts",
+        "capabilities/capture/command/pretend-pointer-lock.ts",
+        "experiments/**",
+        "games/**"
+      ],
+      "linter": {
+        "rules": {
+          "suspicious": {
+            "noConsole": { "level": "error", "options": { "allow": [] } }
+          }
+        }
+      }
+    }
+  ]
 }
