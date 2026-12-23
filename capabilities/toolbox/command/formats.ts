@@ -18,11 +18,18 @@ export const findIn = (root: string, pattern: string): string[] =>
     .sort((one, other) => one.localeCompare(other, "en"))
     .map((path) => join(root, path));
 
-/** Follows a JSON Pointer, such as moment in comment.json#/moment. */
+/** Takes lunch.json#/basket apart into the file and the JSON Pointer to a part of it. */
+function placeOf(text: string): { file: string; pointer?: string } {
+  const start = text.indexOf("#/");
+  return start < 0
+    ? { file: resolve(text) }
+    : { file: resolve(text.slice(0, start)), pointer: text.slice(start + 2) };
+}
+
+/** Follows a JSON Pointer. An empty word counts, because a name in JSON may be empty. */
 const partOf = (whole: unknown, pointer: string): unknown =>
   pointer
     .split("/")
-    .filter(Boolean)
     .map((word) => word.replaceAll("~1", "/").replaceAll("~0", "~"))
     .reduce((part, word) => (part as Record<string, unknown> | undefined)?.[word], whole);
 
@@ -100,10 +107,10 @@ export async function openFormats(root: string) {
   }
 
   function open(path: string, name: string): Document {
-    const [place = "", pointer = ""] = path.split("#/");
-    const file = resolve(place);
+    const { file, pointer } = placeOf(path);
     try {
-      const document = partOf(JSON.parse(readFileSync(file, "utf8")), pointer) as Document;
+      const whole: unknown = JSON.parse(readFileSync(file, "utf8"));
+      const document = (pointer === undefined ? whole : partOf(whole, pointer)) as Document;
       check(document, name, path);
       return withPaths(document, name, (path) => resolve(dirname(file), path));
     } catch (error) {
@@ -113,12 +120,12 @@ export async function openFormats(root: string) {
 
   /** A path as given, or one that another file holds: pick.json#/picked/0/file. */
   function pathAt(text: string): string {
-    const [place = "", pointer] = text.split("#/");
-    if (!pointer) {
-      return resolve(text);
+    const { file, pointer } = placeOf(text);
+    if (pointer === undefined) {
+      return file;
     }
-    const { format, version }: Document = JSON.parse(readFileSync(resolve(place), "utf8"));
-    const path = partOf(open(place, `${format}/${version}`), pointer);
+    const { format, version }: Document = JSON.parse(readFileSync(file, "utf8"));
+    const path = partOf(open(file, `${format}/${version}`), pointer);
     return typeof path === "string" ? path : refuse(`${text} is not a path.`);
   }
 

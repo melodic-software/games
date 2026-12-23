@@ -151,6 +151,19 @@ test("a tool that is linked from another repository is found too", async () => {
   assert.deepEqual(countsIn(answer), [1, 0]);
 });
 
+test("a tool takes a part of a file, also when the name of that part is empty", async () => {
+  const whole = JSON.parse(readFileSync(basket, "utf8"));
+  const few = { ...whole, berries: [{ color: "red", count: 1 }] };
+  const lunch = join(scratch, "lunch.json");
+  writeFileSync(lunch, JSON.stringify({ basket: { ...whole, "": few }, "a/b": few }));
+  const { call } = await openToolbox(shared);
+  const picked = async (place: string) =>
+    countsIn(await call("pick-berries", { basket: `${lunch}#/${place}`, color: "red" }));
+  assert.deepEqual(await picked("basket/"), [1]);
+  assert.deepEqual(await picked("a~1b"), [1]);
+  await assert.rejects(picked("dinner"), /is undefined\/undefined, but basket\/1 is needed/);
+});
+
 test("an answer that means no is still given, and a shell can tell it apart", () => {
   const { stdout, status } = shell(
     ...[shared, "pick-berries", "--basket", basket, "--color", "green", "--json"],
