@@ -3,7 +3,8 @@
 Shared game tools, experiments, and games that are free for everybody to see. Any engine or none, 2D or 3D, with their pictures, sounds and models.
 
 ```sh
-npm ci            # also installs the commit hook, which looks at files before they can leave this computer
+npm ci            # installs the packages
+npm run prepare   # installs the commit hook, which looks at files before they can leave this computer
 npm run engines   # fetches the engines that can be fetched, into .work/
 npx playwright-core install chromium    # the browser that shared tools are tested with
 npm run check     # looks at every file, checks types, tests the tools, opens every project it can

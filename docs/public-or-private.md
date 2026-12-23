@@ -20,7 +20,7 @@ If an experiment here turns out to be worth selling, start a private repository 
 
 No check can know whether a record is true, whether a text or a picture gives away something personal, or whether code outside `vendor/` was copied.
 
-The checks run before each commit, in the hook that `npm ci` installs. On GitHub they run after the push, when the files are already public.
+The checks run before each commit, in the hook that `npm run prepare` installs. On GitHub they run after the push, when the files are already public.
 
 ## Start a private game
 
