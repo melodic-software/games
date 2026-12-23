@@ -474,6 +474,28 @@ test("a type is made from the format that a tool imports it from", async () => {
     assert.match(readText(root, madeType), /How many there are\.[\s\S]*count: number;/);
   });
 });
+test("the helper types of a format are exported only when somebody imports them", async () => {
+  await inspectAfter(async (root) => {
+    usesType(root);
+    put(root, `${tool}/contract/count.schema.json`, {
+      title: "Count",
+      type: "object",
+      required: ["count"],
+      properties: { count: { $ref: "#/$defs/amount" }, last: { $ref: "#/$defs/moment" } },
+      $defs: { amount: { type: "number" }, moment: { type: "string" } },
+    });
+    put(
+      root,
+      `${tool}/typescript/last.ts`,
+      'import { type Count as Counted, type Moment } from "./generated/count.ts";\n\nexport const last = (counted: Counted): Moment | undefined => counted.last;\n',
+    );
+    await generate(root);
+    const made = readText(root, madeType);
+    assert.match(made, /^export interface Count /m);
+    assert.match(made, /^export type Moment /m);
+    assert.match(made, /^type Amount /m);
+  });
+});
 accepts("a tool with a type made from its format", usesType);
 refuses("a type that was never made", /generated\/count\.ts does not match what it is/, usesType);
 refuses(

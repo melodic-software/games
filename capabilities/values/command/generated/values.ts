@@ -1,6 +1,6 @@
 // @generated from capabilities/values/contract/values.schema.json by npm run generate
 
-export type Value = {
+type Value = {
   kind: "number" | "switch" | "choice" | "color";
   label: string;
   group: string;
@@ -26,7 +26,7 @@ export type Value = {
    */
   restart?: boolean;
 };
-export type Setting = number | boolean | string;
+type Setting = number | boolean | string;
 
 /**
  * Everything a person may change while something runs, with its value now.
