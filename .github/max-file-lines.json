@@ -1,0 +1,41 @@
+{
+  "schemaVersion": 1,
+  "excludeGlobs": [
+    {
+      "glob": "**/*.gltf",
+      "reason": "A shape is a list of numbers"
+    },
+    {
+      "glob": "**/*.obj",
+      "reason": "A shape is a list of numbers"
+    },
+    {
+      "glob": "**/*.usda",
+      "reason": "A shape is a list of numbers"
+    },
+    {
+      "glob": "**/*.svg",
+      "reason": "A drawing is a list of numbers"
+    },
+    {
+      "glob": "**/*.tscn",
+      "reason": "Written by the engine"
+    },
+    {
+      "glob": "**/*.tres",
+      "reason": "Written by the engine"
+    },
+    {
+      "glob": "**/*.unity",
+      "reason": "Written by the engine"
+    },
+    {
+      "glob": "**/*.prefab",
+      "reason": "Written by the engine"
+    },
+    {
+      "glob": "**/*.asset",
+      "reason": "Written by the engine"
+    }
+  ]
+}

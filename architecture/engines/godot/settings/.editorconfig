@@ -1,0 +1,8 @@
+[*.{gd,gdshader,gdshaderinc}]
+indent_style = tab
+
+[*.{tscn,tres,import,godot,uid,scn,res}]
+charset = unset
+indent_style = unset
+insert_final_newline = unset
+trim_trailing_whitespace = unset

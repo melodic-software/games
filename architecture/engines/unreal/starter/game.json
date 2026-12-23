@@ -1,0 +1,10 @@
+{
+  "$schema": "../../games/game.schema.json",
+  "title": "NewGameName",
+  "summary": "Say what the player does",
+  "engine": "unreal",
+  "engineVersion": "5.9",
+  "start": ["{program}", "NewGameName.uproject", "-game"],
+  "places": [{ "kind": "download" }],
+  "mayBeSold": false
+}

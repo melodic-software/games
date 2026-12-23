@@ -1,0 +1,136 @@
+import assert from "node:assert/strict";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import test from "node:test";
+
+import { checkTypes } from "./check-types.ts";
+import { makeGame } from "./make-game.ts";
+import { openProjects, testTools } from "./open-projects.ts";
+import { Report } from "./report.ts";
+import { house, openRepository, readJson } from "./repository.ts";
+import { askGit } from "./run.ts";
+
+mkdirSync(join(house, ".work"), { recursive: true });
+
+interface Change {
+  readonly engine?: string;
+  readonly spoil: (game: string) => void;
+}
+
+/** Everything the full check does with a game, apart from looking at its files. */
+function openAfter({ engine = "browser", spoil }: Change): { problems: string; gaps: string } {
+  const root = mkdtempSync(join(house, ".work", "open-test-"));
+  try {
+    askGit(root, "init", "--quiet");
+    makeGame(root, { folder: "games/kites", engine, mayBeSold: false });
+    spoil(join(root, "games/kites"));
+    const report = new Report();
+    const repository = openRepository(root);
+    checkTypes(repository, report);
+    testTools(repository, report);
+    openProjects(repository, report, []);
+    return {
+      problems: report.problems.map(({ where, what }) => `${where} ${what}`).join("\n"),
+      gaps: [...report.gaps].map(([why, places]) => `${places.join(", ")} ${why}`).join("\n"),
+    };
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+}
+
+function put(game: string, path: string, text: string): void {
+  mkdirSync(dirname(join(game, path)), { recursive: true });
+  writeFileSync(join(game, path), text);
+}
+
+const setTest = (game: string, words: string[]): void =>
+  put(game, "game.json", JSON.stringify({ ...readJson(game, "game.json"), test: words }));
+
+test("a good game opens", () => {
+  const { problems, gaps } = openAfter({ spoil: () => {} });
+  assert.equal(problems, "");
+  assert.doesNotMatch(gaps, /tests anything/);
+});
+
+for (const [name, message, spoil] of [
+  [
+    "a game that lacks a file it uses",
+    /play\.picture\.ts/,
+    (game: string) => rmSync(join(game, "play/play.picture.ts")),
+  ],
+  [
+    "a file that Git leaves out",
+    /fails:[\s\S]*light\.svg/,
+    (game: string) => put(game, ".gitignore", "/dist/\n/art/\n"),
+  ],
+  [
+    "a game whose own tests fail",
+    /fails: "npm test"/,
+    (game: string) => put(game, "play/wind.test.ts", 'throw new Error("No wind");\n'),
+  ],
+  [
+    "a game that changes itself when it is opened",
+    /changes when it is opened: .*index\.html/,
+    (game: string) => put(game, ".gitignore", "/node_modules/\n"),
+  ],
+  [
+    "a game whose tests were deleted",
+    /fails: "npm test" [\s\S]*tests 0/,
+    (game: string) => rmSync(join(game, "play/play.test.ts")),
+  ],
+  [
+    "a value of the wrong type",
+    /Types do not fit in 1 places:\s+games\/kites\/wind\.ts/,
+    (game: string) => put(game, "wind.ts", 'export const wind: number = "strong";\n'),
+  ],
+] as const) {
+  test(name, () => assert.match(openAfter({ spoil }).problems, message));
+}
+
+test("a failing test counts, even when nothing here can open the engine", () => {
+  const spoil = (game: string): void => setTest(game, ["node", "-e", "process.exit(1)"]);
+  assert.match(openAfter({ engine: "unity", spoil }).problems, /games\/kites fails:/);
+});
+
+test("a test command that tests nothing is named", () => {
+  const spoil = (game: string): void => setTest(game, ["node", "--version"]);
+  assert.match(openAfter({ spoil }).gaps, /games\/kites Whether "node --version" tests anything/);
+});
+
+test("a page without a build step opens", () => {
+  const spoil = (game: string): void => {
+    rmSync(join(game, "package.json"));
+    setTest(game, ["node", "--test"]);
+  };
+  assert.equal(openAfter({ spoil }).problems, "");
+});
+
+test("every piece of a tool is tested in its own language, or named", () => {
+  const { problems, gaps } = openAfter({
+    spoil: (game) => {
+      const tool = join(game, "../../capabilities/wind");
+      const pieces = {
+        failing: { test: ["node", "-e", "process.exit(1)"] },
+        absent: { test: ["no-such-program"] },
+        shaders: { notTested: "It needs a graphics card" },
+      };
+      put(tool, "capability.json", JSON.stringify({ pieces }));
+      for (const piece of Object.keys(pieces)) {
+        put(tool, `${piece}/wind.txt`, "Wind\n");
+      }
+    },
+  });
+  assert.match(problems, /wind\/failing fails/);
+  assert.match(gaps, /wind\/absent "no-such-program"\. no-such-program is not on this computer/);
+  assert.match(gaps, /wind\/shaders Whether it works\. It needs a graphics card/);
+});
+
+test("a tool with a folder that its capability.json does not name", () => {
+  const { gaps } = openAfter({
+    spoil: (game) => {
+      put(game, "../../capabilities/scale/capability.json", '{ "pieces": {} }');
+      put(game, "../../capabilities/scale/python/test_size.py", "");
+    },
+  });
+  assert.match(gaps, /capabilities\/scale\/python Whether it works/);
+});

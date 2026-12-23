@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Experiment",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["question", "measure", "stopRule"],
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "question": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The one thing this tries to find out."
+    },
+    "measure": {
+      "type": "string",
+      "minLength": 1,
+      "description": "What will be counted as an answer."
+    },
+    "stopRule": {
+      "type": "string",
+      "minLength": 1,
+      "description": "When to stop, whatever the answer."
+    },
+    "ending": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "verdict", "lesson"],
+      "description": "Missing while the experiment is running.",
+      "properties": {
+        "kind": {
+          "enum": ["answered", "kept as a tool", "became a game", "thrown away"],
+          "description": "Only an answered experiment may still hold its code."
+        },
+        "verdict": {
+          "enum": ["yes", "partly", "no", "no answer"],
+          "description": "The answer to the question."
+        },
+        "lesson": {
+          "type": "string",
+          "minLength": 1,
+          "description": "What the next person should know."
+        },
+        "movedTo": {
+          "type": "string",
+          "pattern": "^(capabilities/[a-z0-9-]+|games/[a-z0-9-]+|a private repository)$",
+          "description": "Where the tool or the game lives now."
+        },
+        "lastCommit": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{7,40}$",
+          "description": "The last commit on main that still holds the code."
+        }
+      }
+    }
+  }
+}

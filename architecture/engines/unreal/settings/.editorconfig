@@ -1,0 +1,11 @@
+[*.{uproject,uplugin,usf,ush}]
+indent_style = tab
+
+[*.{uproject,uplugin}]
+insert_final_newline = unset
+
+[*.{uasset,umap,ubulk,uexp}]
+charset = unset
+indent_style = unset
+insert_final_newline = unset
+trim_trailing_whitespace = unset

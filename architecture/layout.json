@@ -1,0 +1,29 @@
+{
+  "rootFolders": [".github", "architecture", "capabilities", "docs", "experiments", "games"],
+  "rootFiles": [
+    ".*",
+    "*.{json,jsonc,toml,yaml,yml}",
+    "{AGENTS,CLAUDE,README}.md",
+    "{CHANGELOG,CODE_OF_CONDUCT,CONTRIBUTING,REVIEW,SECURITY}.md",
+    "{LICENSE,NOTICE}*"
+  ],
+  "wordsBannedInNames": [
+    "and",
+    "common",
+    "helper",
+    "helpers",
+    "misc",
+    "or",
+    "shared",
+    "util",
+    "utils"
+  ],
+  "largestFileMegabytes": 10,
+  "foldersForCodeOthersWrote": ["vendor"],
+  "longFiles": [
+    { "glob": "**/*.gltf", "reason": "A shape is a list of numbers" },
+    { "glob": "**/*.obj", "reason": "A shape is a list of numbers" },
+    { "glob": "**/*.usda", "reason": "A shape is a list of numbers" },
+    { "glob": "**/*.svg", "reason": "A drawing is a list of numbers" }
+  ]
+}

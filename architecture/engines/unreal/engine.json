@@ -1,0 +1,75 @@
+{
+  "$schema": "../engine.schema.json",
+  "name": "Unreal",
+  "namesInCode": ["Unreal", "UObject", "AActor", "FVector"],
+  "project": {
+    "file": "*.uproject",
+    "mustMatch": "\"EngineAssociation\": \"(\\d+\\.\\d+)\"",
+    "example": "\"EngineAssociation\": \"5.9\"",
+    "isJson": true,
+    "provesEngine": true
+  },
+  "leftovers": [
+    "Binaries/",
+    "DerivedDataCache/",
+    "Intermediate/",
+    "Saved/",
+    "Plugins/*/Binaries/",
+    "Plugins/*/Intermediate/"
+  ],
+  "linksToolsFrom": ["*.uproject"],
+  "toolFile": "*.uplugin",
+  "rules": [
+    {
+      "files": ["Source/*Rules/*.Build.cs"],
+      "mustHave": [
+        {
+          "pattern": "^(?![\\s\\S]*DependencyModuleNames[\\s\\S]*\"(?!Core\"|\\w*Rules\")\\w+\")",
+          "because": "Rules may depend only on Core and on other modules whose names end in Rules"
+        }
+      ]
+    },
+    {
+      "files": ["Source/*Rules/**/*.{h,cpp}"],
+      "comments": "//.*|/\\*[\\s\\S]*?\\*/",
+      "mayNotUse": [
+        {
+          "pattern": "\\bFMath::(S?Rand|FRand|RandRange|FRandRange|RandBool|RandHelper|VRand)\\w*|\\b(std::)?(rand|random_device)\\b",
+          "because": "It gives different luck each time. Use an FRandomStream with a seed"
+        },
+        {
+          "pattern": "\\b(FDateTime|FPlatformTime|FApp)::",
+          "because": "Rules count ticks. The caller says when a tick has passed"
+        }
+      ]
+    }
+  ],
+  "neverPublish": [
+    {
+      "what": "the source of the engine",
+      "files": ["Engine/Source/**", "Engine/Build/**", "Engine/Plugins/**"],
+      "words": ["Copyright Epic Games, Inc. All Rights Reserved"],
+      "fix": "Delete it. A game needs only its own code. If the engine wrote this line at the top of a file that is yours, replace the line"
+    },
+    {
+      "what": "something bought in the engine's store",
+      "files": ["Content/Fab/**", "Content/Megascans/**", "Content/StarterContent/**"],
+      "fix": "Its terms do not let you pass it on alone. Keep it out, and write in the game's README where to get it"
+    },
+    {
+      "what": "a packed game, and no check can look inside it",
+      "files": ["*.pak", "*.utoc", "*.ucas"],
+      "fix": "Commit the files it was made from. Builds belong in a release"
+    },
+    {
+      "what": "a console's kit",
+      "files": ["Platforms/PS*/**", "Platforms/Switch*/**", "Platforms/XSX/**", "Platforms/XB*/**"],
+      "fix": "Console kits are secret by contract. A game for a console lives in a private repository"
+    }
+  ],
+  "open": [],
+  "notChecked": [
+    "Whether the project opens, runs or builds. Nobody has opened a project from this starter in Unreal, and no check here can"
+  ],
+  "othersCode": ["ThirdParty"]
+}

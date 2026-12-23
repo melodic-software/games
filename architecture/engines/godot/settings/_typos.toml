@@ -1,0 +1,9 @@
+[type.godot]
+extend-glob = ["*.tscn", "*.tres", "*.import", "*.uid"]
+extend-ignore-re = [
+  '\buid://[a-z0-9]+',
+  '\bid="[^"]*"',
+  '\b(?:Ext|Sub)Resource\("[^"]*"\)',
+  '\bPackedByteArray\("[^"]*"\)',
+  '\.godot/imported/\S+',
+]

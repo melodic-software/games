@@ -1,0 +1,16 @@
+/Binaries/
+/DerivedDataCache/
+/Intermediate/
+/Saved/
+/Build/*
+!/Build/*/
+/Build/*/**
+!/Build/**/*.ico
+/Plugins/**/Binaries/
+/Plugins/**/Intermediate/
+/*.sln
+/*.slnx
+/*.code-workspace
+.vs/
+.vsconfig
+*_BuiltData.uasset

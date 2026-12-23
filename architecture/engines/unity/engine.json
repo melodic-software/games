@@ -1,0 +1,76 @@
+{
+  "$schema": "../engine.schema.json",
+  "name": "Unity",
+  "namesInCode": ["Unity"],
+  "project": {
+    "file": "ProjectSettings/ProjectVersion.txt",
+    "mustMatch": "^m_EditorVersion: (\\d+\\.\\d+\\.\\d+[a-z]\\d+)\\s*$",
+    "example": "m_EditorVersion: 6000.3.0f1",
+    "provesEngine": true
+  },
+  "leftovers": [
+    "Library/",
+    "Temp/",
+    "Logs/",
+    "obj/",
+    "Build/",
+    "Builds/",
+    "UserSettings/",
+    "MemoryCaptures/",
+    "Recordings/"
+  ],
+  "linksToolsFrom": ["Packages/manifest.json"],
+  "toolFile": "package.json",
+  "longFiles": ["**/*.unity", "**/*.prefab", "**/*.asset"],
+  "rules": [
+    {
+      "files": ["**/*.Rules.asmdef"],
+      "mustHave": [
+        {
+          "pattern": "\"noEngineReferences\": true",
+          "because": "Rules are compiled without the engine. Add: \"noEngineReferences\": true"
+        }
+      ]
+    },
+    {
+      "files": ["**/Rules/**/*.cs", "**/*Rules.cs"],
+      "comments": "//.*|/\\*[\\s\\S]*?\\*/",
+      "mayNotUse": [
+        {
+          "pattern": "\\bUnity(Engine|Editor)\\b",
+          "because": "Rules are compiled without the engine. Hand the value in from outside"
+        },
+        {
+          "pattern": "\\bnew (System\\.)?Random\\s*\\(\\s*\\)|\\bRandom\\.(Shared|value|Range|insideUnit\\w*)|\\bGuid\\.NewGuid\\b",
+          "because": "It gives different luck each time. Use new System.Random(seed)"
+        },
+        {
+          "pattern": "\\b(DateTime|DateTimeOffset|Stopwatch|Environment)\\.",
+          "because": "Rules count ticks. The caller says when a tick has passed"
+        }
+      ]
+    }
+  ],
+  "neverPublish": [
+    {
+      "what": "the source of the engine",
+      "words": ["Unity_Reference_Only_License"],
+      "fix": "Delete it. It may be read, but not passed on"
+    },
+    {
+      "what": "something bought in the engine's store",
+      "words": ["AssetOrigin:"],
+      "fix": "Its terms do not let you pass it on alone. Keep it out, and write in the game's README where to get it"
+    },
+    {
+      "what": "a packed set of assets, and no check can look inside it",
+      "files": ["*.unitypackage"],
+      "fix": "Unpack it and commit what the game needs"
+    }
+  ],
+  "open": [],
+  "notChecked": [
+    "Whether the project opens, runs or builds. Nobody has opened a project from this starter in Unity, and no check here can"
+  ],
+  "othersCode": ["Assets/Plugins"]
+}

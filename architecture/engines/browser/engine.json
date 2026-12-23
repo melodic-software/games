@@ -1,0 +1,57 @@
+{
+  "$schema": "../engine.schema.json",
+  "name": "Browser",
+  "namesInCode": [],
+  "project": {
+    "file": "index.html",
+    "mustMatch": "<script\\b",
+    "example": "<script type=\"module\" src=\"./main.ts\"></script>",
+    "provesEngine": false
+  },
+  "leftovers": ["dist/", "node_modules/"],
+  "rules": [
+    {
+      "files": ["**/*.rules.{ts,mts,js,mjs}"],
+      "comments": "//.*|/\\*[\\s\\S]*?\\*/",
+      "mayNotUse": [
+        {
+          "pattern": "\\bMath\\b(?!\\.(abs|ceil|floor|max|min|round|sign|sqrt|trunc|PI)\\b)",
+          "because": "Math.random differs each time, and browsers disagree about sin, pow and their relatives. Draw luck from chance.rules.ts. Safe parts of Math: abs, ceil, floor, max, min, round, sign, sqrt, trunc, PI"
+        },
+        {
+          "pattern": "\\*\\*",
+          "because": "Browsers disagree about powers. Multiply instead"
+        },
+        {
+          "pattern": "(?<![.\\w])(crypto|globalThis|self|eval|Function|require)\\b|\\bimport\\s*\\(",
+          "because": "It opens a side door to luck, time or the page"
+        },
+        {
+          "pattern": "(?<![.\\w])(Date|Temporal|performance|setTimeout|setInterval|setImmediate|queueMicrotask|requestAnimationFrame)\\b",
+          "because": "Rules count ticks. The caller says when a tick has passed"
+        },
+        {
+          "pattern": "(?<![.\\w])(window|document|navigator|localStorage|sessionStorage|indexedDB|fetch|process|console)\\b",
+          "because": "Rules run without a page. Hand the value in from main.ts"
+        },
+        {
+          "pattern": "(?<![.\\w])Intl\\b|\\.toLocale\\w+",
+          "because": "It gives another answer on a computer with another language"
+        }
+      ],
+      "imports": {
+        "pattern": "(?:from|import)\\s*[\"']([^\"']+)[\"']",
+        "allowed": "^\\.{1,2}/.+\\.(rules\\.[mc]?[tj]s|json)$"
+      }
+    }
+  ],
+  "open": [
+    {
+      "command": ["npm", "run", "build", "--if-present"],
+      "mustNotSay": ["doesn't exist at build time"]
+    }
+  ],
+  "notChecked": [
+    "Whether the page starts without errors and looks right. Open it with npm start and look"
+  ]
+}

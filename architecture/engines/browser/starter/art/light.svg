@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="68" height="68" viewBox="0 0 68 68">
+  <title>Light</title>
+  <circle cx="34" cy="34" r="32" fill="#f2b950" fill-opacity="0.2"/>
+  <circle cx="34" cy="34" r="20" fill="#f2b950" fill-opacity="0.4"/>
+  <circle cx="34" cy="34" r="9" fill="#ffe9bd"/>
+</svg>

@@ -1,0 +1,184 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Engine",
+  "description": "Everything the checks know about one engine. To add an engine, add one folder like this, then run npm run generate.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["name", "namesInCode", "project", "leftovers", "rules", "open", "notChecked"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "name": { "type": "string" },
+    "namesInCode": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Words that shared code may not say, because they tie it to this engine."
+    },
+    "project": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["file", "mustMatch", "example", "provesEngine"],
+      "properties": {
+        "file": {
+          "type": "string",
+          "description": "The file that makes a folder a project of this engine."
+        },
+        "mustMatch": {
+          "type": "string",
+          "description": "A pattern every healthy file has. Its first group, if any, is the engine's version."
+        },
+        "example": {
+          "type": "string",
+          "description": "A line that matches, to show in a message."
+        },
+        "isJson": { "type": "boolean" },
+        "provesEngine": {
+          "type": "boolean",
+          "description": "False when projects of other engines may hold this file too."
+        }
+      }
+    },
+    "leftovers": {
+      "type": "array",
+      "items": { "type": "string", "pattern": "/$" },
+      "description": "Folders the engine makes again by itself. Never committed."
+    },
+    "linksToolsFrom": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Project files in which this engine names a tool by its path."
+    },
+    "toolFile": {
+      "type": "string",
+      "description": "The file that makes a folder an add-on for this engine."
+    },
+    "othersCode": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Folders in which games keep code that somebody else wrote. Everything in them needs its license."
+    },
+    "longFiles": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Files the engine writes, of any length."
+    },
+    "rules": {
+      "type": "array",
+      "description": "Which files hold a game's rules, and what they may not use.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["files"],
+        "properties": {
+          "files": {
+            "type": "array",
+            "minItems": 1,
+            "items": { "type": "string" }
+          },
+          "comments": {
+            "type": "string",
+            "description": "A pattern for comments, which are not checked."
+          },
+          "mayNotUse": { "$ref": "#/$defs/patterns" },
+          "mustHave": { "$ref": "#/$defs/patterns" },
+          "imports": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["pattern", "allowed"],
+            "properties": {
+              "pattern": {
+                "type": "string",
+                "description": "Its first group is what is imported."
+              },
+              "allowed": { "type": "string" }
+            }
+          }
+        }
+      }
+    },
+    "neverPublish": { "$ref": "#/$defs/forbidden" },
+    "versionCheck": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "A command that prints the engine's version."
+    },
+    "downloads": {
+      "type": "object",
+      "description": "By version, then by computer, such as linux-x64.",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["address", "sha512", "program"],
+          "properties": {
+            "address": { "type": "string", "pattern": "^https://" },
+            "sha512": { "type": "string", "pattern": "^[0-9a-f]{128}$" },
+            "program": {
+              "type": "string",
+              "description": "The file to start, inside the archive. For a download that is no archive, any name."
+            }
+          }
+        }
+      }
+    },
+    "open": {
+      "type": "array",
+      "description": "Commands that prove a project opens, run in a clean copy. {program} stands for the engine.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["command"],
+        "properties": {
+          "command": {
+            "type": "array",
+            "minItems": 1,
+            "items": { "type": "string" }
+          },
+          "mustNotSay": { "type": "array", "items": { "type": "string" } }
+        }
+      }
+    },
+    "blockedWhen": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "What the engine says when the computer stops it, and not the game. An agent's sandbox often does."
+    },
+    "notChecked": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "What no check here proves. Printed at the end of every run. Required when open is empty."
+    }
+  },
+  "$defs": {
+    "patterns": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["pattern", "because"],
+        "properties": {
+          "pattern": { "type": "string" },
+          "because": { "type": "string" }
+        }
+      }
+    },
+    "forbidden": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["what", "fix"],
+        "properties": {
+          "what": { "type": "string" },
+          "files": { "type": "array", "items": { "type": "string" } },
+          "words": {
+            "type": "array",
+            "items": { "type": "string" },
+            "description": "Text found inside such files."
+          },
+          "fix": { "type": "string" }
+        }
+      }
+    }
+  }
+}

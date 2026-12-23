@@ -1,0 +1,14 @@
+{
+  "name": "@melodic-software/new-game-name",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "play": "vite",
+    "build": "vite build",
+    "test": "node --test"
+  },
+  "devDependencies": {
+    "vite": "8.4.5"
+  }
+}
