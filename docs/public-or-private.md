@@ -15,6 +15,7 @@ If an experiment here turns out to be worth selling, start a private repository 
 - Every game here must say `"mayBeSold": false`. No setting switches this off. No check can know whether the answer is honest.
 - Store kits, console kits, engine source, signing keys, bought assets and archives are refused by name, and some by the words inside.
 - Every picture, sound, model and font needs a record beside it: who made it, from what, and what may be done with it. Only licenses that let everybody pass the file on are allowed. Code from somebody else needs its license too, if it lies in `vendor/` or where the engine keeps add-ons.
+- Third-party assets must come from verified original makers with a clear redistributable license — never ripped or extracted from commercial games, never using placeholder provenance, and never fetched against a site's `robots.txt` or automated-fetch policy.
 - Commits that were not pushed yet are looked at as well, because a push publishes every one of them.
 
 No check can know whether a record is true, whether a text or a picture gives away something personal, or whether code outside `vendor/` was copied.

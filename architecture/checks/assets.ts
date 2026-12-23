@@ -11,6 +11,24 @@ import { isText, type Repository, readText } from "../repository.ts";
 
 const megabyte = 1_000_000;
 const shortestAnswer = 3;
+const provenanceFields = ["SPDX-FileCopyrightText", "madeWith", "madeFrom"] as const;
+const placeholderAnswers = new Set([
+  "unknown",
+  "n/a",
+  "na",
+  "none",
+  "tbd",
+  "todo",
+  "various",
+  "internet",
+  "web",
+  "google",
+  "downloaded",
+  "found online",
+]);
+const externalUrl = /^https?:\/\//i;
+const rippedProvenance =
+  /\b(?:ripped|game\s+rip|extracted\s+from\s+(?:a\s+)?commercial|datamin(?:ed|ing))\b/i;
 const kindOf = (path: string): string => extname(path).slice(1).toLowerCase();
 export const recordOf = (path: string): string => `${path}.license`;
 export const hashOf = (root: string, path: string): string =>
@@ -122,6 +140,41 @@ function checkRecord({ root, files }: Repository, path: string, report: Report):
       path,
       "has changed since its record was written",
       `${again}, and say how it was changed`,
+    );
+  }
+  checkProvenance(path, { record, again, values }, report);
+}
+
+function checkProvenance(
+  path: string,
+  { record, again, values }: { record: string; again: string; values: Map<string, string> },
+  report: Report,
+): void {
+  for (const field of provenanceFields) {
+    const answer = (values.get(field) ?? "").trim();
+    if (placeholderAnswers.has(answer.toLowerCase())) {
+      report.refuse(
+        record,
+        `uses a placeholder "${answer}" for ${recordFields[field]} (${field})`,
+        `${again}, naming the real maker, tool, and upstream source`,
+      );
+    }
+  }
+  const license = values.get("SPDX-License-Identifier") ?? "";
+  const madeFrom = (values.get("madeFrom") ?? "").trim();
+  const madeWith = (values.get("madeWith") ?? "").trim();
+  if (externalUrl.test(madeFrom) && license === "LicenseRef-Not-Chosen") {
+    report.refuse(
+      path,
+      "came from a web address, but uses LicenseRef-Not-Chosen (reserved for our own files)",
+      "Record the file's real redistributable license (such as CC0-1.0, CC-BY-4.0, OFL-1.1 or MIT), or remove the file",
+    );
+  }
+  if (rippedProvenance.test(madeFrom) || rippedProvenance.test(madeWith)) {
+    report.refuse(
+      path,
+      "records provenance that indicates a ripped or extracted commercial asset",
+      "Remove the asset and use only files from verified original makers with a clear redistributable license",
     );
   }
 }

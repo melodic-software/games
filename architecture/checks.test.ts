@@ -808,6 +808,139 @@ accepts("settings and words that only talk about passwords", (root) => {
   put(root, "games/kites/words/es.json", { password: "Contraseña", secret: "behind-waterfall" });
 });
 
+refuses(
+  "an asset record with a placeholder owner",
+  /uses a placeholder "unknown" for who made it/,
+  (root) =>
+    change(root, `${light}.license`, (text) =>
+      text.replace("SPDX-FileCopyrightText: Melodic Software", "SPDX-FileCopyrightText: unknown"),
+    ),
+);
+refuses(
+  "an asset record with an external URL marked as LicenseRef-Not-Chosen",
+  /came from a web address, but uses LicenseRef-Not-Chosen/,
+  (root) =>
+    change(root, `${light}.license`, (text) =>
+      text.replace(
+        "madeFrom: Three circles, no other source",
+        "madeFrom: https://example.com/a.svg",
+      ),
+    ),
+);
+accepts("a third-party web asset with a real redistributable license and maker", (root) =>
+  change(root, `${light}.license`, (text) =>
+    text
+      .replace(
+        "SPDX-FileCopyrightText: Melodic Software",
+        "SPDX-FileCopyrightText: Open Art Studio",
+      )
+      .replace("SPDX-License-Identifier: LicenseRef-Not-Chosen", "SPDX-License-Identifier: CC0-1.0")
+      .replace("madeFrom: Three circles, no other source", "madeFrom: https://example.com/a.svg"),
+  ),
+);
+refuses(
+  "an asset record admitting commercial-game extraction",
+  /records provenance that indicates a ripped or extracted commercial asset/,
+  (root) =>
+    change(root, `${light}.license`, (text) =>
+      text
+        .replace(
+          "SPDX-License-Identifier: LicenseRef-Not-Chosen",
+          "SPDX-License-Identifier: CC0-1.0",
+        )
+        .replace(
+          "madeFrom: Three circles, no other source",
+          "madeFrom: ripped from a console title",
+        ),
+    ),
+);
+
+refuses(
+  "a browser automation script that launches headed by default",
+  /launches a visible browser window by default/,
+  (root) =>
+    put(
+      root,
+      "games/kites/capture.ts",
+      [
+        'import { chromium } from "playwright";',
+        "const browser = await chromium.launch({ headless: false });",
+        "const context = await browser.newContext();",
+        "await context.addInitScript(() => { Element.prototype.requestPointerLock = () => Promise.resolve(); });",
+      ].join("\n"),
+    ),
+);
+refuses(
+  "a browser automation script without a requestPointerLock guard",
+  /automates a browser without guarding Element\.prototype\.requestPointerLock/,
+  (root) =>
+    put(
+      root,
+      "games/kites/capture.ts",
+      [
+        'import { chromium } from "playwright";',
+        "const browser = await chromium.launch({ headless: true });",
+        "await browser.close();",
+      ].join("\n"),
+    ),
+);
+refuses(
+  "a browser automation script pointing at a host Chrome profile",
+  /points browser automation at a host browser profile/,
+  (root) =>
+    put(
+      root,
+      "games/kites/capture.ts",
+      [
+        'import { chromium } from "playwright";',
+        'const profile = ".config/google-chrome";',
+        "const context = await chromium.launchPersistentContext(profile, { headless: true });",
+        "await context.addInitScript(() => { Element.prototype.requestPointerLock = () => Promise.resolve(); });",
+      ].join("\n"),
+    ),
+);
+refuses(
+  "a direct chromium launch missing --headless and --user-data-dir",
+  /launches a browser binary without --headless/,
+  (root) =>
+    put(root, "games/kites/capture.sh", "#!/usr/bin/env bash\nchromium http://127.0.0.1:4173\n"),
+);
+accepts("an isolated headless Playwright script with a requestPointerLock guard", (root) => {
+  merge(root, "games/kites/package.json", {
+    devDependencies: { playwright: "1.52.0", vite: "8.4.5" },
+  });
+  lock(root);
+  put(
+    root,
+    "games/kites/capture.ts",
+    [
+      'import { mkdtempSync } from "node:fs";',
+      'import { tmpdir } from "node:os";',
+      'import { join } from "node:path";',
+      'import { chromium } from "playwright";',
+      'const profileDir = mkdtempSync(join(tmpdir(), "shot-"));',
+      "const context = await chromium.launchPersistentContext(profileDir, { headless: true });",
+      "await context.addInitScript(() => {",
+      "  Element.prototype.requestPointerLock = () => Promise.resolve();",
+      "});",
+      "await context.close();",
+    ].join("\n"),
+  );
+});
+accepts("an isolated headless Chromium shell capture with a requestPointerLock guard", (root) =>
+  put(
+    root,
+    "games/kites/capture.sh",
+    [
+      "#!/usr/bin/env bash",
+      'profile=$(mktemp -d "$TMPDIR/shot-XXXXXX")',
+      `trap 'rm -rf "$profile"' EXIT`,
+      "# Page init stubs requestPointerLock before capture.",
+      'chromium --headless=new --user-data-dir="$profile" http://127.0.0.1:4173',
+    ].join("\n"),
+  ),
+);
+
 test("the real command ends with an error when it refuses something", async () => {
   const root = join(workshop, "refused");
   cpSync(good, root, { recursive: true });
