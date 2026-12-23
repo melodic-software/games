@@ -1,0 +1,24 @@
+{
+  "format": "compared-pictures",
+  "version": 1,
+  "same": false,
+  "pictures": [
+    {
+      "name": "start-1280x720.png",
+      "result": "same",
+      "dots": null,
+      "place": null
+    },
+    {
+      "name": "start-1920x1080.png",
+      "result": "changed",
+      "dots": 96,
+      "place": {
+        "left": 640,
+        "top": 480,
+        "width": 2,
+        "height": 48
+      }
+    }
+  ]
+}

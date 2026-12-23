@@ -13,7 +13,7 @@ function sizeOf(picture: string): string {
   return `${header.readUInt32BE(0)}x${header.readUInt32BE(4)}`;
 }
 
-describe("a page in a real browser", { concurrency: 3, ...withChromium }, () => {
+describe("a page in a real browser", { concurrency: 5, ...withChromium }, () => {
   test("each picture step gives one picture at each size", async () => {
     const folder = join(scratch, "sizes");
     const { pictures, frameMilliseconds, errors } = await tryPage("playground.html", {
@@ -39,6 +39,54 @@ describe("a page in a real browser", { concurrency: 3, ...withChromium }, () => 
     assert.ok(frameMilliseconds.middle <= frameMilliseconds.slowest);
   });
 
+  for (const [how, card, together] of [
+    ["together when drawn in software", undefined, 2],
+    ["one after another with a graphics card", "Example Graphics 1000", 1],
+  ] as const) {
+    test(`sizes are taken ${how}`, async () => {
+      let most = 0;
+      const gpu = {
+        devices: [{ deviceString: card ?? "" }],
+        featureStatus: { gpu_compositing: "enabled" },
+        auxAttributes: { glRenderer: card ?? "SwiftShader" },
+      };
+      const watched: BrowserAdapter = {
+        ...chromium,
+        open: async (cleanUp) => {
+          const browser = await chromium.open(cleanUp);
+          const { newContext } = browser;
+          const session = { send: async () => ({ gpu }), detach: async () => {} };
+          return Object.assign(browser, {
+            newBrowserCDPSession: async () => session,
+            newContext: async (...given: Parameters<typeof newContext>) => {
+              const context = await newContext.apply(browser, given);
+              most = Math.max(most, browser.contexts().length);
+              return context;
+            },
+          });
+        },
+      };
+      await tryPage("playground.html", { browser: watched, size: "640x480,800x600" });
+      assert.equal(most, together);
+    });
+  }
+
+  test("a size that fails does not stop the others, and all keep their order", async () => {
+    const { errors, pictures } = await tryPage("wide-only.html", {
+      patience: 1,
+      size: "800x600,640x480,900x500",
+      steps: stepsFrom({ click: "#wide" }, { picture: "wide" }),
+    });
+    assert.deepEqual(
+      pictures.map(({ size }) => size),
+      ["800x600", "900x500"],
+    );
+    assert.equal(errors.length, 3);
+    assert.match(errors[0] ?? "", /^800 wide at /);
+    assert.match(errors[1] ?? "", /^Step 1 \{"click":"#wide"\} failed at 640x480/);
+    assert.match(errors[2] ?? "", /^900 wide at /);
+  });
+
   test("the first step waits for as long as asked", async () => {
     const { errors } = await tryPage("slow-start.html", {
       wait: 1_200,
@@ -48,8 +96,8 @@ describe("a page in a real browser", { concurrency: 3, ...withChromium }, () => 
   });
 
   test("errors of the page are told once each, with their place", async () => {
-    const { errors, pictures } = await tryPage("broken.html");
-    assert.equal(pictures.length, 1);
+    const { errors, pictures } = await tryPage("broken.html", { size: "640x480,800x600" });
+    assert.equal(pictures.length, 2);
     assert.equal(errors.length, 2);
     assert.match(errors.join("\n"), /404.*missing\.png/);
     assert.match(errors.join("\n"), /The ship has no engine at .*broken\.js:3/);

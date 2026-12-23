@@ -58,7 +58,7 @@
       "type": ["object", "null"],
       "additionalProperties": false,
       "required": ["middle", "slowestOnePercent", "slowest"],
-      "description": "From the first step on, over all sizes, for at least two seconds. Loading and saving pictures do not count. Never shorter than one refresh of the screen. Null when nothing could be measured.",
+      "description": "From the first step on, over all sizes, for at least two seconds at each. Drawn in software, the sizes run at the same time. Loading and saving pictures do not count. Never shorter than one refresh of the screen. Null when nothing could be measured.",
       "properties": {
         "middle": {
           "type": "number"

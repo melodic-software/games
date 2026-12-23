@@ -1,0 +1,116 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+
+import { PNG } from "pngjs";
+
+import { wrongRequest } from "./failures.ts";
+import type { ComparedPictures } from "./generated/compared-pictures.ts";
+
+export interface Given {
+  readonly before: readonly string[];
+  readonly after: string;
+}
+type Compared = ComparedPictures["pictures"][number];
+interface Difference {
+  readonly result: "changed" | "resized";
+  readonly dots: number | null;
+  readonly place: Compared["place"];
+}
+interface Picture {
+  readonly bytes: Buffer;
+  readonly image: () => PNG;
+}
+
+const channels = [0, 1, 2, 3] as const;
+const nothingToMeasure = { dots: null, place: null };
+
+function openPicture(file: string): Picture {
+  const bytes = readFileSync(file);
+  let image: PNG | undefined;
+  return {
+    bytes,
+    image: () => {
+      image ??= PNG.sync.read(bytes, { skipRescale: true });
+      return image;
+    },
+  };
+}
+
+function findDifference(one: Picture, other: Picture): Difference | undefined {
+  if (one.bytes.equals(other.bytes)) {
+    return;
+  }
+  const { width, height, data } = one.image();
+  const { width: otherWidth, height: otherHeight, data: otherData } = other.image();
+  if (width !== otherWidth || height !== otherHeight) {
+    return { result: "resized", ...nothingToMeasure };
+  }
+  let dots = 0;
+  let [left, top, right, bottom] = [width, height, 0, 0];
+  for (let dot = 0; dot < width * height; dot++) {
+    const at = dot * channels.length;
+    if (channels.some((channel) => data[at + channel] !== otherData[at + channel])) {
+      const across = dot % width;
+      const down = Math.floor(dot / width);
+      dots += 1;
+      left = Math.min(left, across);
+      right = Math.max(right, across);
+      top = Math.min(top, down);
+      bottom = down;
+    }
+  }
+  const place = { left, top, width: right - left + 1, height: bottom - top + 1 };
+  return dots > 0 ? { result: "changed", dots, place } : undefined;
+}
+
+function neverCameTwice(pictures: readonly Picture[]): boolean {
+  const different = pictures.filter(
+    (picture, index) =>
+      !pictures.slice(0, index).some((earlier) => !findDifference(earlier, picture)),
+  );
+  return pictures.length > 1 && different.length === pictures.length;
+}
+
+function compare(before: readonly Picture[], after: Picture): Omit<Compared, "name"> {
+  if (neverCameTwice(before)) {
+    return { result: "moving", ...nothingToMeasure };
+  }
+  const differences = before.map((picture) => findDifference(picture, after));
+  if (differences.includes(undefined)) {
+    return { result: "same", ...nothingToMeasure };
+  }
+  const [nearest] = differences
+    .filter((difference) => difference !== undefined)
+    .toSorted(
+      (a, b) => (a.dots ?? Number.POSITIVE_INFINITY) - (b.dots ?? Number.POSITIVE_INFINITY),
+    );
+  return nearest ?? { result: "new", ...nothingToMeasure };
+}
+
+function openFolder(folder: string): Map<string, Picture> {
+  const names = readdirSync(folder).filter((name) => name.toLowerCase().endsWith(".png"));
+  if (names.length === 0) {
+    throw wrongRequest(`There are no PNG pictures in ${folder}.`);
+  }
+  return new Map(names.toSorted().map((name) => [name, openPicture(join(folder, name))]));
+}
+
+export function run({ before, after }: Given): ComparedPictures {
+  const earlier = before.map(openFolder);
+  const later = openFolder(after);
+  const names = new Set([...earlier, later].flatMap((folder) => [...folder.keys()]));
+  const pictures = [...names].map((name): Compared => {
+    const picture = later.get(name);
+    const known = earlier.flatMap((folder) => folder.get(name) ?? []);
+    return {
+      name,
+      ...(picture ? compare(known, picture) : { result: "gone", ...nothingToMeasure }),
+    };
+  });
+  return {
+    format: "compared-pictures",
+    version: 1,
+    same: pictures.every(({ result }) => result === "same"),
+    pictures,
+  };
+}
