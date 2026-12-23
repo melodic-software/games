@@ -33,7 +33,7 @@ From code: `const { call } = await openToolbox(root)` from `tools.ts`, then `awa
 | Joint | Rule |
 | --- | --- |
 | Tool to tool | Never import one. Save an answer with `--save-to`, and give its path to the next tool. A tool that needs another while it works asks for it by name: `await call("pick-berries", { basket: path, color })`. |
-| Files | Each starts with `format` and `version`. Its contract is a `contract/<format>.schema.json` that fixes both with `const`, in a capability or an experiment. |
+| Files | Each starts with `format` and `version`. Its contract is a `contract/<format>.schema.json` that fixes both with `const`, in a capability or an experiment. It may point at other contracts, but may not contain itself. |
 | Reading | `"reads": "basket/1"` on an argument takes a path. The file is checked, and `run` gets its content. |
 | Paths inside a file | Mark them `"path": true` in the contract. In the file they are written from its own folder, so a folder can move. `run` gets full paths and answers with full paths. |
 | A part of a file | `lunch.json#/basket` gives a tool only that part, as a JSON Pointer. It must be a whole format of its own. |
@@ -48,4 +48,4 @@ For the type of a format, import it from `./generated/<format>.ts` and run `npm 
 
 To add a package, write its exact version into the `package.json` beside your tool, and run `npm install`.
 
-Tools are found in `capabilities/<name>/<piece>/` and `experiments/<name>/`, also when such a folder is a link to another place. A tool with a mistake in its description is named and left out, and the others still work.
+Tools are found in `capabilities/<name>/<piece>/` and `experiments/<name>/`, also when such a folder is a link to another place. A tool with a mistake in its description, or in the contract of a format it uses, is named and left out, and the others still work. The names are on standard error, which an agent over MCP may not see. If a tool is missing there, run `npm run toolbox`.

@@ -36,33 +36,18 @@ const partOf = (whole: unknown, pointer: string): unknown =>
 /** The toolbox brings its own formats, so a repository without a copy of it can still have settings. */
 const own = findIn(join(import.meta.dirname, "../contract"), "*.schema.json");
 
+/** Never the web. A contract that contains itself is refused, because it cannot be written out in full. */
+const onlyFiles = { resolve: { http: false }, dereference: { circular: false } } as const;
+
 /** A format is any contract that fixes its own name and version. */
 export async function openFormats(root: string) {
-  const schemas = new Map<string, Schema>();
-  const problems: string[] = [];
-  const found = findIn(root, "{capabilities,experiments}/*/contract/*.schema.json");
-  for (const path of [...found, ...own]) {
-    try {
-      const schema: Schema = await $RefParser.dereference(path, { resolve: { http: false } });
-      const { format, version } = schema["properties"] ?? {};
-      const name = `${format?.const}/${version?.const}`;
-      const isKnown = schemas.has(name);
-      if (isKnown && !own.includes(path)) {
-        refuse(`Another contract already describes ${name}.`);
-      }
-      if (format?.const && version?.const && !isKnown) {
-        schemas.set(name, schema);
-      }
-    } catch (error) {
-      problems.push(`Left out ${path}: ${(error as Error).message}`);
-    }
-  }
   const ajv = new Ajv2020({ allErrors: true, allowUnionTypes: true });
   /** What happens to every text that the contract marks with "path": true. */
   let movePath = (path: string): string => path;
   ajv.addKeyword({
     keyword: "path",
     type: "string",
+    metaSchema: { const: true },
     modifying: true,
     validate: (_isPath: boolean, path: string, _schema: unknown, at?: DataValidationCxt) => {
       if (at) {
@@ -71,6 +56,27 @@ export async function openFormats(root: string) {
       return true;
     },
   });
+
+  const schemas = new Map<string, Schema>();
+  const problems: string[] = [];
+  const found = findIn(root, "{capabilities,experiments}/*/contract/*.schema.json");
+  for (const path of [...found, ...own]) {
+    try {
+      const schema: Schema = await $RefParser.dereference(path, onlyFiles);
+      const { format, version } = schema["properties"] ?? {};
+      const name = `${format?.const}/${version?.const}`;
+      const isKnown = schemas.has(name);
+      if (isKnown && !own.includes(path)) {
+        refuse(`Another contract already describes ${name}.`);
+      }
+      if (format?.const && version?.const && !isKnown) {
+        ajv.compile(schema);
+        schemas.set(name, schema);
+      }
+    } catch (error) {
+      problems.push(`Left out ${path}: ${(error as Error).message}`);
+    }
+  }
 
   function schemaOf(name: string): Schema {
     return (

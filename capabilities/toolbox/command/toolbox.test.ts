@@ -62,11 +62,28 @@ test("a shell chains two tools through a file, and paths inside it still lead to
   assert.equal(share.picture, join(berries, "pictures/basket.png"));
 });
 
-test("an MCP client chains the same tools through a file", async () => {
+/** Gives an agent's connection to the tools, and everything that was said on standard error. */
+async function overMcp(
+  root: string,
+  use: (client: Client, warnings: () => string) => Promise<void>,
+): Promise<void> {
   const client = new Client({ name: "test", version: "0.0.0" });
-  const [command, args] = [process.execPath, door(shared, "mcp")];
-  await client.connect(new StdioClientTransport({ command, args, env }));
+  const [command, args] = [process.execPath, door(root, "mcp")];
+  const transport = new StdioClientTransport({ command, args, env, stderr: "pipe" });
+  let warnings = "";
+  transport.stderr?.on("data", (text) => {
+    warnings += text;
+  });
+  await client.connect(transport);
   try {
+    await use(client, () => warnings);
+  } finally {
+    await client.close();
+  }
+}
+
+test("an MCP client chains the same tools through a file", () =>
+  overMcp(shared, async (client) => {
     const { tools } = await client.listTools();
     assert.deepEqual(
       tools.map(({ name, outputSchema }) => [name, Boolean(outputSchema)]),
@@ -88,10 +105,7 @@ test("an MCP client chains the same tools through a file", async () => {
     });
     assert.equal(wrong.isError, true);
     assert.match(JSON.stringify(wrong.content), /is settings\/1, but basket\/1 is needed/);
-  } finally {
-    await client.close();
-  }
-});
+  }));
 
 test("a later setting wins: default, repository, game, person, command", async () => {
   const root = newRepository("settings");
@@ -180,20 +194,88 @@ test("a wrong argument is named before the tool runs", () => {
   assert.match(shell(shared, ...words).stderr, /Choose from: down, exact, up/);
 });
 
-test("one broken tool is named, and the others still work", async () => {
+test("each broken tool is named and left out, and the others still work through both doors", async () => {
   const root = newRepository("broken");
   const home = join(root, "experiments/berries");
   const card = JSON.parse(readFileSync(join(contract, "tool.example.json"), "utf8"));
   const describe = (name: string, change: object): void =>
     writeFileSync(join(home, `${name}.tool.json`), JSON.stringify({ ...card, ...change }));
+  const takes = (argument: object, more = {}) => ({
+    input: { type: "object", properties: { thing: argument }, ...more },
+  });
+  const setting = (schema: object) => ({
+    settings: { how: { description: "How it is done.", ...schema } },
+  });
+  const format = (name: string, thing: object, more = {}): void =>
+    writeFileSync(
+      join(home, `contract/${name}.schema.json`),
+      JSON.stringify({
+        type: "object",
+        properties: { format: { const: name }, version: { const: 1 }, thing },
+        ...more,
+      }),
+    );
+  const node = { $ref: "#/$defs/node" };
+  format("wholenumber", { type: "wholenumber" });
+  format("tree", node, {
+    $defs: { node: { type: "object", properties: { branches: { type: "array", items: node } } } },
+  });
+  mkdirSync(join(home, "empty"));
+  const broken: Record<string, [change: object, reason: RegExp]> = {
+    "later-version": [{ version: 2 }, /\/version/],
+    "writes-no-format": [{ writes: "basket" }, /\/writes/],
+    "writes-unknown": [{ writes: "lunch/1" }, /No contract describes lunch\/1/],
+    "writes-broken": [{ writes: "wholenumber/1" }, /No contract describes wholenumber\/1/],
+    "writes-itself": [{ writes: "tree/1" }, /No contract describes tree\/1/],
+    "reads-unknown": [takes({ reads: "lunch/1" }), /No contract describes lunch\/1/],
+    "reads-deep": [takes({ type: "array", items: { reads: "lunch/1" } }), /describes lunch\/1/],
+    "word-misspelled": [takes({ read: "basket/1" }), /unknown keyword: "read"/],
+    "type-misspelled": [takes({ type: "wholenumber" }), /thing\/type must be equal to one of/],
+    "path-refused": [takes({ type: "string", path: false }), /"path" value is invalid/],
+    "required-unknown": [takes({ type: "string" }, { required: ["thin"] }), /"thin" is required/],
+    "no-folder": [setting({ adapters: "./nowhere", default: "a" }), /no adapter in .+nowhere/],
+    "no-adapter": [setting({ adapters: "./empty", default: "a" }), /no adapter in .+empty/],
+    "default-unknown": [setting({ adapters: "./rounding", default: "a" }), /defaults\/how must/],
+    "default-type": [setting({ type: "number", default: "a" }), /defaults\/how must be number/],
+    "no-misspelled": [{ saysNo: { parts: {} } }, /unknown keyword: "parts"/],
+    mcp: [{}, /Give the tool another name/],
+  };
   describe("good", {});
-  describe("later", { version: 2 });
-  describe("wrong", { writes: "basket" });
-  const toolbox = await openToolbox(root);
-  assert.deepEqual([...toolbox.tools.keys()], ["good", "pick-berries", "share-berries"]);
-  assert.equal(toolbox.problems.length, 2);
-  assert.match(toolbox.problems.join("\n"), /later\.tool\.json: \/version/);
-  assert.match(toolbox.problems.join("\n"), /wrong\.tool\.json: \/writes/);
+  const choice = { anyOf: [{ required: ["thing"] }, { required: ["game"] }], $defs: { node: {} } };
+  describe("good-choice", takes({ ...node, default: "a" }, choice));
+  for (const [name, [change]] of Object.entries(broken)) {
+    describe(name, change);
+  }
+  const working = ["good-choice", "good", "pick-berries", "share-berries"];
+
+  const { tools, problems } = await openToolbox(root);
+  assert.deepEqual([...tools.keys()], working);
+  const about = (file: string) => problems.filter((line) => line.includes(file)).join("\n");
+  for (const [name, [, reason]] of Object.entries(broken)) {
+    assert.match(about(`/${name}.tool.json: `), reason);
+  }
+  assert.match(about("/wholenumber.schema.json: "), /thing\/type must be equal to one of/);
+  assert.match(about("/tree.schema.json: "), /Circular/);
+  assert.equal(problems.length, Object.keys(broken).length + 2);
+
+  const { stdout, stderr } = shell(root);
+  assert.match(stdout, /^good /m);
+  assert.doesNotMatch(stdout, /^(reads|writes|type|word)-/m);
+  assert.equal(stderr, `${problems.join("\n")}\n`);
+
+  await overMcp(root, async (client, warnings) => {
+    const offered = await client.listTools();
+    assert.deepEqual(
+      offered.tools.map(({ name }) => name),
+      working,
+    );
+    const answer = await client.callTool({
+      name: "pick-berries",
+      arguments: { basket, color: "red" },
+    });
+    assert.deepEqual(countsIn(answer.structuredContent), [7]);
+    assert.equal(warnings(), stderr);
+  });
 });
 
 test("a tool asks another one for help by its name", async () => {
