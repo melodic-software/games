@@ -35,7 +35,7 @@
           "notTested": {
             "type": "string",
             "minLength": 1,
-            "description": "Why no command can test it. Printed at the end of every run."
+            "description": "What the command does not test, or why there is none. Printed at the end of every run."
           }
         }
       }

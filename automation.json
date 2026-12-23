@@ -7,7 +7,7 @@
     "tokenBrokerRunner": "ubuntu-slim"
   },
   "checks": {
-    "languages": ["typescript", "javascript", "markdown", "yaml"],
+    "languages": ["typescript", "javascript", "powershell", "markdown", "yaml"],
     "codeql": {
       "languages": ["actions", "javascript-typescript"]
     },

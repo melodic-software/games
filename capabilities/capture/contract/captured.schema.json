@@ -1,0 +1,90 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Captured",
+  "description": "What was seen on a page in a real browser.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "format",
+    "version",
+    "url",
+    "browser",
+    "graphicsCard",
+    "pictures",
+    "frameMilliseconds",
+    "errors",
+    "warnings"
+  ],
+  "properties": {
+    "format": {
+      "const": "captured"
+    },
+    "version": {
+      "const": 1
+    },
+    "url": {
+      "type": "string"
+    },
+    "browser": {
+      "type": "string"
+    },
+    "graphicsCard": {
+      "type": ["string", "null"],
+      "description": "Null when the page was drawn in software."
+    },
+    "pictures": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["file", "size", "step"],
+        "properties": {
+          "file": {
+            "type": "string",
+            "path": true
+          },
+          "size": {
+            "type": "string",
+            "description": "Width x height, such as 1920x1080."
+          },
+          "step": {
+            "type": ["string", "null"],
+            "description": "The name that the step gave it. Null for the one picture of a page without picture steps."
+          }
+        }
+      }
+    },
+    "frameMilliseconds": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "required": ["middle", "slowestOnePercent", "slowest"],
+      "description": "From the first step on, over all sizes, for at least two seconds. Loading and saving pictures do not count. Never shorter than one refresh of the screen. Null when nothing could be measured.",
+      "properties": {
+        "middle": {
+          "type": "number"
+        },
+        "slowestOnePercent": {
+          "type": "number",
+          "description": "99 of 100 frames were at least as fast."
+        },
+        "slowest": {
+          "type": "number"
+        }
+      }
+    },
+    "errors": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "What went wrong on the page. Empty is good."
+    },
+    "warnings": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "What limits the pictures and numbers, or could not be cleaned up afterwards."
+    }
+  }
+}

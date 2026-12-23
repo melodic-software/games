@@ -1,0 +1,21 @@
+{
+  "format": "captured",
+  "version": 1,
+  "url": "http://localhost:5173",
+  "browser": "windows-chrome",
+  "graphicsCard": "Example Graphics 1000",
+  "pictures": [
+    {
+      "file": "home/1920x1080.png",
+      "size": "1920x1080",
+      "step": null
+    }
+  ],
+  "frameMilliseconds": {
+    "middle": 4.2,
+    "slowestOnePercent": 8.3,
+    "slowest": 16.7
+  },
+  "errors": [],
+  "warnings": []
+}
