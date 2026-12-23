@@ -5,7 +5,8 @@ import { compileFromFile } from "json-schema-to-typescript";
 import { filesIn, matches, type Repository, readText } from "./repository.ts";
 
 const marker = "// @generated from";
-const importedType = /\bfrom "((?:\.\.?\/)+generated\/([^"/]+)\.ts)"/g;
+const importedType = /\{([^{}]*)\}\s*from "((?:\.\.?\/)+generated\/([^"/]+)\.ts)"/g;
+const exportedName = /^export (?=(?:type|interface) (\w+))/gm;
 
 const codeIn = (repository: Repository): string[] =>
   [...repository.pieces, ...repository.homes.filter(({ kind }) => kind === "experiment")]
@@ -21,29 +22,50 @@ function contractFor({ files }: Repository, path: string, name: string): string 
   return contracts.find((file) => file.startsWith(`${own}/`)) ?? contracts[0];
 }
 
+const namesIn = (list: string): string[] =>
+  list
+    .split(",")
+    .map(
+      (name) =>
+        name
+          .trim()
+          .replace(/^type\s+/, "")
+          .split(/\s+as\s+/)[0] ?? "",
+    )
+    .filter(Boolean);
+
+/** The helper types of a format stay inside its file until somebody imports them. */
+const exportOnly = (code: string, names: Set<string>): string =>
+  code.replace(exportedName, (found, name: string) => (names.has(name) ? found : ""));
+
 /** A tool gets the type of a format by importing it from ./generated/<format>.ts. */
 export async function contractTypes(repository: Repository): Promise<Map<string, string>> {
-  const wanted = new Map<string, string>();
+  const wanted = new Map<string, { contract: string; names: Set<string> }>();
   for (const path of codeIn(repository)) {
-    for (const [, address = "", name = ""] of readText(repository.root, path).matchAll(
+    for (const [, list = "", address = "", name = ""] of readText(repository.root, path).matchAll(
       importedType,
     )) {
       const contract = contractFor(repository, path, name);
       if (contract) {
-        wanted.set(join(dirname(path), address), contract);
+        const file = join(dirname(path), address);
+        const names = wanted.get(file)?.names ?? new Set<string>();
+        wanted.set(file, { contract, names: names.union(new Set(namesIn(list))) });
       }
     }
   }
   const types = [...wanted].map(
-    async ([path, contract]) =>
+    async ([path, { contract, names }]) =>
       [
         path,
-        await compileFromFile(join(repository.root, contract), {
-          bannerComment: `${marker} ${contract} by npm run generate`,
-          cwd: join(repository.root, dirname(contract)),
-          $refOptions: { resolve: { http: false } },
-          style: { printWidth: 100 },
-        }),
+        exportOnly(
+          await compileFromFile(join(repository.root, contract), {
+            bannerComment: `${marker} ${contract} by npm run generate`,
+            cwd: join(repository.root, dirname(contract)),
+            $refOptions: { resolve: { http: false } },
+            style: { printWidth: 100 },
+          }),
+          names,
+        ),
       ] as const,
   );
   return new Map(await Promise.all(types));
