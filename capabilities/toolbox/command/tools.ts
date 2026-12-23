@@ -57,7 +57,7 @@ const adaptersIn = (folder: string): string[] =>
 function withoutOurKeywords(schema: Schema, folder: string): Takes {
   return JSON.parse(JSON.stringify(schema), (_key, node) => {
     const { reads, adapters, path, ...rest } = node ?? {};
-    if (path === true) {
+    if (typeof path === "boolean") {
       return rest;
     }
     if (typeof reads === "string") {
