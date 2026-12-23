@@ -6,7 +6,14 @@ import { findProgram, type Needs } from "./engine-program.ts";
 import { linkPackages } from "./link-packages.ts";
 import { makeGame } from "./make-game.ts";
 import type { Report } from "./report.ts";
-import { type Home, type Repository, readJson } from "./repository.ts";
+import {
+  filesIn,
+  type Home,
+  matches,
+  type Piece,
+  type Repository,
+  readJson,
+} from "./repository.ts";
 import { askGit } from "./run.ts";
 import { type Command, tryCommand } from "./try-command.ts";
 
@@ -117,10 +124,12 @@ export function testTools(repository: Repository, report: Report): string[] {
   const { root, pieces } = repository;
   return inCleanCopy(repository, "capabilities", (copy) =>
     pieces
-      .filter(({ folder, capability, host }) => {
+      .filter((piece) => {
+        const { folder, capability, host } = piece;
         const manifest = readJson(root, `capabilities/${capability}/capability.json`);
         const { test, notTested, engineVersion } = manifest.pieces[host] ?? {};
         if (!test) {
+          refuseIdleTests(repository, piece, report);
           const reason = notTested ?? "Its capability.json does not say how to test it";
           report.cannotCheck(folder, `Whether it works. ${reason}`);
           return false;
@@ -140,6 +149,23 @@ export function testTools(repository: Repository, report: Report): string[] {
       })
       .map(({ folder }) => folder),
   );
+}
+
+function refuseIdleTests(
+  repository: Repository,
+  { folder, capability, host }: Piece,
+  report: Report,
+): void {
+  const tests = filesIn(repository, folder).filter((path) =>
+    matches(path, ["capabilities/**/*.test.*"]),
+  );
+  if (tests.length > 0) {
+    report.refuse(
+      folder,
+      `has tests that nothing runs: ${tests.map((path) => path.slice(folder.length + 1)).join(", ")}`,
+      `In capabilities/${capability}/capability.json, add the command that runs them as "test" under "${host}". Do not delete or rename them, and "notTested" is not enough`,
+    );
+  }
 }
 
 /** Engines leave settings in a person's own folders. Here they stay inside the copy. */
