@@ -15,10 +15,16 @@
     "values": {
       "type": "object",
       "description": "Each value by its id, in the order to show them.",
+      "propertyNames": { "$ref": "#/$defs/id" },
       "additionalProperties": { "$ref": "#/$defs/value" }
     }
   },
   "$defs": {
+    "id": {
+      "type": "string",
+      "pattern": "[^0-9]",
+      "description": "Never digits only. JavaScript moves such names to the front, and the order would be lost."
+    },
     "setting": { "type": ["number", "boolean", "string"] },
     "value": {
       "type": "object",

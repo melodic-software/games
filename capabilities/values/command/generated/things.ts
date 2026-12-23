@@ -24,6 +24,8 @@ export interface Things {
       place?: [number, ...number[]];
       /**
        * Ids of the values that shape it, the strongest first.
+       *
+       * Items: Never digits only. JavaScript moves such names to the front, and the order would be lost.
        */
       values: string[];
       /**
