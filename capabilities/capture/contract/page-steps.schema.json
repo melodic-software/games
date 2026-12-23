@@ -1,0 +1,105 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "PageSteps",
+  "description": "What a person would do on a page, in order. Each step has exactly one action.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "version", "steps"],
+  "properties": {
+    "format": {
+      "const": "page-steps"
+    },
+    "version": {
+      "const": 1
+    },
+    "steps": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "minProperties": 1,
+        "maxProperties": 1,
+        "properties": {
+          "press": {
+            "$ref": "#/$defs/key",
+            "description": "Tap a key."
+          },
+          "hold": {
+            "type": "object",
+            "description": "Keep a key down for a while.",
+            "additionalProperties": false,
+            "required": ["key", "milliseconds"],
+            "properties": {
+              "key": {
+                "$ref": "#/$defs/key"
+              },
+              "milliseconds": {
+                "$ref": "#/$defs/milliseconds"
+              }
+            }
+          },
+          "click": {
+            "$ref": "#/$defs/place",
+            "description": "Click with the left mouse button."
+          },
+          "drag": {
+            "type": "object",
+            "description": "Press the left mouse button at one place, move, then let go at another.",
+            "additionalProperties": false,
+            "required": ["from", "to"],
+            "properties": {
+              "from": {
+                "$ref": "#/$defs/place"
+              },
+              "to": {
+                "$ref": "#/$defs/place"
+              }
+            }
+          },
+          "type": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Type text into whatever has focus."
+          },
+          "wait": {
+            "$ref": "#/$defs/milliseconds",
+            "description": "Do nothing for a while."
+          },
+          "waitFor": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Wait until something that matches this CSS selector can be seen. Safer than a fixed wait."
+          },
+          "picture": {
+            "type": "string",
+            "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+            "description": "Save a picture under this name: small letters, digits and hyphens. Each name is used once."
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "key": {
+      "type": "string",
+      "minLength": 1,
+      "description": "A browser key name, such as Space, ArrowRight, KeyW, a or Control+z."
+    },
+    "milliseconds": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "place": {
+      "description": "A CSS selector, or [across, down] as shares of the picture: [0.5, 0.5] is the middle at every size.",
+      "type": ["string", "array"],
+      "minLength": 1,
+      "minItems": 2,
+      "maxItems": 2,
+      "items": {
+        "type": "number",
+        "minimum": 0,
+        "maximum": 1
+      }
+    }
+  }
+}

@@ -1,0 +1,39 @@
+{
+  "format": "page-steps",
+  "version": 1,
+  "steps": [
+    {
+      "click": "#play"
+    },
+    {
+      "wait": 500
+    },
+    {
+      "hold": {
+        "key": "ArrowRight",
+        "milliseconds": 800
+      }
+    },
+    {
+      "press": "Space"
+    },
+    {
+      "waitFor": "#play"
+    },
+    {
+      "picture": "after-jump"
+    },
+    {
+      "drag": {
+        "from": [0.2, 0.5],
+        "to": [0.8, 0.5]
+      }
+    },
+    {
+      "type": "hello"
+    },
+    {
+      "picture": "after-drag"
+    }
+  ]
+}

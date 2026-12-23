@@ -1,4 +1,5 @@
 import { cpSync, existsSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { homedir } from "node:os";
 import { basename, dirname, join } from "node:path";
 
 import { findProgram, type Needs } from "./engine-program.ts";
@@ -124,6 +125,9 @@ export function testTools(repository: Repository, report: Report): string[] {
           report.cannotCheck(folder, `Whether it works. ${reason}`);
           return false;
         }
+        if (notTested) {
+          report.cannotCheck(folder, `A part that no automatic test covers. ${notTested}`);
+        }
         const blockedWhen = repository.engines.get(host)?.blockedWhen ?? [];
         const command = { words: test, blockedWhen, isTest: true };
         const program = programFor([command], { engine: host, engineVersion });
@@ -142,7 +146,21 @@ export function testTools(repository: Repository, report: Report): string[] {
 function settingsInside(copy: string): Record<string, string> {
   const folder = join(copy, ".work/engine-settings");
   const names = ["XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME", "APPDATA", "LOCALAPPDATA"];
-  return Object.fromEntries(names.map((name) => [name, folder]));
+  return {
+    ...Object.fromEntries(names.map((name) => [name, folder])),
+    PLAYWRIGHT_BROWSERS_PATH: browsersFolder(),
+  };
+}
+
+/** Browsers are not settings, but Playwright looks for them in the same places: https://playwright.dev/docs/browsers */
+function browsersFolder(): string {
+  const { PLAYWRIGHT_BROWSERS_PATH, XDG_CACHE_HOME, LOCALAPPDATA } = process.env;
+  const caches: Partial<Record<NodeJS.Platform, string>> = {
+    darwin: join(homedir(), "Library/Caches"),
+    win32: LOCALAPPDATA || join(homedir(), "AppData/Local"),
+  };
+  const cache = caches[process.platform] ?? (XDG_CACHE_HOME || join(homedir(), ".cache"));
+  return PLAYWRIGHT_BROWSERS_PATH || join(cache, "ms-playwright");
 }
 
 function isUnchanged({ folder }: Home, copy: string, report: Report): boolean {

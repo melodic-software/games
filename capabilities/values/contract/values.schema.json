@@ -1,0 +1,86 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Values",
+  "description": "Everything a person may change while something runs, with its value now.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "version", "subject", "values"],
+  "properties": {
+    "format": { "const": "values" },
+    "version": { "const": 1 },
+    "subject": {
+      "type": "string",
+      "description": "What they belong to: a game, a character, a sound."
+    },
+    "values": {
+      "type": "object",
+      "description": "Each value by its id, in the order to show them.",
+      "propertyNames": { "$ref": "#/$defs/id" },
+      "additionalProperties": { "$ref": "#/$defs/value" }
+    }
+  },
+  "$defs": {
+    "id": {
+      "type": "string",
+      "pattern": "[^0-9]",
+      "description": "Never digits only. JavaScript moves such names to the front, and the order would be lost."
+    },
+    "setting": { "type": ["number", "boolean", "string"] },
+    "value": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "label", "group", "start", "now"],
+      "properties": {
+        "kind": { "enum": ["number", "switch", "choice", "color"] },
+        "label": { "type": "string" },
+        "group": { "type": "string" },
+        "help": { "type": "string" },
+        "start": { "$ref": "#/$defs/setting" },
+        "now": { "$ref": "#/$defs/setting" },
+        "min": { "type": "number" },
+        "max": { "type": "number" },
+        "step": { "type": "number", "exclusiveMinimum": 0, "description": "Counted from min." },
+        "unit": { "type": "string", "description": "Empty when it has none." },
+        "options": { "type": "array", "minItems": 1, "items": { "type": "string" } },
+        "restart": {
+          "type": "boolean",
+          "description": "True when a change waits for the next run."
+        }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "kind": { "const": "number" } } },
+          "then": {
+            "required": ["min", "max", "step", "unit"],
+            "properties": { "start": { "type": "number" }, "now": { "type": "number" } }
+          }
+        },
+        {
+          "if": { "properties": { "kind": { "const": "switch" } } },
+          "then": { "properties": { "start": { "type": "boolean" }, "now": { "type": "boolean" } } }
+        },
+        {
+          "if": { "properties": { "kind": { "const": "choice" } } },
+          "then": {
+            "required": ["options"],
+            "properties": { "start": { "type": "string" }, "now": { "type": "string" } }
+          }
+        },
+        {
+          "if": { "properties": { "kind": { "const": "color" } } },
+          "then": {
+            "properties": {
+              "start": { "$ref": "#/$defs/color" },
+              "now": { "$ref": "#/$defs/color" }
+            }
+          }
+        }
+      ]
+    },
+    "color": {
+      "type": "string",
+      "pattern": "^#[0-9a-f]{6}$",
+      "description": "Red, green and blue, two digits each."
+    }
+  }
+}

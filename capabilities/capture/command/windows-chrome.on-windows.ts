@@ -1,0 +1,112 @@
+import assert from "node:assert/strict";
+import { execFileSync, spawn } from "node:child_process";
+import { existsSync, readdirSync } from "node:fs";
+import { join } from "node:path";
+import { test } from "node:test";
+import { setTimeout as pause } from "node:timers/promises";
+
+import type { BrowserAdapter } from "./browser-adapter.ts";
+import * as windowsChrome from "./browsers/windows-chrome.ts";
+import {
+  address,
+  newRepository,
+  scratch,
+  stepsFrom,
+  toolbox,
+  tryPage,
+  waitUntil,
+} from "./fixtures/try-page.ts";
+
+/** Started by hand, because it opens Chrome on Windows and takes the graphics card. */
+const windows = windowsChrome.findWindows();
+const browser: BrowserAdapter = windowsChrome;
+
+/** Windows does not delete the folder of a running Chrome, so no folder also means no browser. */
+const findLeftovers = (processId: number | undefined): string[] =>
+  readdirSync(windows.temporaryFolder).filter((name) => name.startsWith(`capture-${processId}-`));
+
+test("Windows Chrome draws with the graphics card and says which", async () => {
+  const { graphicsCard, warnings, errors } = await tryPage("playground.html", { browser });
+  assert.ok(graphicsCard);
+  assert.deepEqual([warnings, errors], [[], []]);
+});
+
+test("a page that locks the mouse does not confine the real one", async () => {
+  const readLimits = () =>
+    execFileSync(
+      windows.powershell,
+      [
+        "-NoProfile",
+        "-Command",
+        "Add-Type -AssemblyName System.Windows.Forms; [Windows.Forms.Cursor]::Clip.ToString()",
+      ],
+      { cwd: windows.home, encoding: "utf8" },
+    );
+  const before = readLimits();
+  const locked = tryPage("locks-mouse.html", {
+    browser,
+    steps: stepsFrom({ click: "#lock" }, { waitFor: "#locked" }, { wait: 4_000 }),
+  });
+  let isDone = false;
+  const finished = locked.finally(() => {
+    isDone = true;
+  });
+  while (!isDone) {
+    assert.equal(readLimits(), before);
+    await pause(100);
+  }
+  assert.deepEqual((await finished).errors, []);
+});
+
+test("a Chrome that closes at once is explained, and leaves nothing behind", async () => {
+  const closing = {
+    ...browser,
+    open: (cleanUp: AsyncDisposableStack) => windowsChrome.open(cleanUp, "where.exe"),
+  };
+  await assert.rejects(tryPage("playground.html", { browser: closing }), {
+    message: /Chrome closed before it was ready/,
+    exitCode: 3,
+  });
+  assert.deepEqual(findLeftovers(process.pid), []);
+});
+
+test("a start that fails late leaves nothing behind", async () => {
+  let whileRunning: string[] = [];
+  const failing: BrowserAdapter = {
+    ...browser,
+    open: async (cleanUp) => {
+      await browser.open(cleanUp);
+      whileRunning = findLeftovers(process.pid);
+      throw new Error("Failed after the browser was running");
+    },
+  };
+  for (let round = 0; round < 5; round++) {
+    await assert.rejects(tryPage("playground.html", { browser: failing }), {
+      message: "Failed after the browser was running",
+    });
+    assert.equal(whileRunning.length, 1);
+    assert.deepEqual(findLeftovers(process.pid), []);
+  }
+});
+
+test("a capture that is killed outright while its page is busy takes its browser with it", async () => {
+  const words = ["--url", `${address}/broken.html`, "--folder", scratch, "--wait", "60000"];
+  const child = spawn(
+    process.execPath,
+    [toolbox, "--root", newRepository(), "capture", ...words, "--browser", windowsChrome.name],
+    { stdio: "ignore" },
+  );
+  await waitUntil(() => findLeftovers(child.pid).length === 1);
+  await pause(2_000);
+  child.kill("SIGKILL");
+  await waitUntil(() => findLeftovers(child.pid).length === 0);
+});
+
+test("a short capture starts and ends inside a long one", async () => {
+  const folder = join(scratch, "long");
+  const long = tryPage("playground.html", { browser, folder, wait: 6_000 });
+  await pause(1_500);
+  const short = await tryPage("playground.html", { browser, folder: join(scratch, "short") });
+  assert.deepEqual([short.errors, (await long).errors], [[], []]);
+  assert.ok(existsSync(join(folder, "640x480.png")));
+});

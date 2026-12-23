@@ -1,0 +1,40 @@
+{
+  "format": "values",
+  "version": 1,
+  "subject": "kites",
+  "values": {
+    "windSpeed": {
+      "kind": "number",
+      "label": "Wind speed",
+      "group": "Wind",
+      "start": 9,
+      "now": 9,
+      "min": 2,
+      "max": 20,
+      "step": 0.1,
+      "unit": "m/s"
+    },
+    "billow": {
+      "kind": "number",
+      "label": "Sail softness",
+      "group": "Kites",
+      "help": "How far the cloth fills and ripples.",
+      "start": 45,
+      "now": 45,
+      "min": 0,
+      "max": 100,
+      "step": 5,
+      "unit": "%"
+    },
+    "tails": {
+      "kind": "choice",
+      "label": "Tails",
+      "group": "Kites",
+      "start": "ribbon",
+      "now": "ribbon",
+      "options": ["ribbon", "rope"],
+      "restart": true
+    },
+    "gusts": { "kind": "switch", "label": "Gusts", "group": "Wind", "start": true, "now": true }
+  }
+}

@@ -167,16 +167,40 @@ test("every piece of a tool is tested in its own language, or named", () => {
         failing: { test: ["node", "-e", "process.exit(1)"] },
         absent: { test: ["no-such-program"] },
         shaders: { notTested: "It needs a graphics card" },
+        partly: { test: ["node", "--test"], notTested: "Storms need a real coast" },
       };
       put(tool, "capability.json", JSON.stringify({ pieces }));
       for (const piece of Object.keys(pieces)) {
         put(tool, `${piece}/wind.txt`, "Wind\n");
       }
+      const tests = [
+        'import test from "node:test";',
+        'test("blows", () => {});',
+        'test("is seen", { skip: "No browser here" }, () => {});',
+        'test("is heard", { todo: true });',
+      ];
+      put(tool, "partly/wind.test.mjs", tests.join("\n"));
     },
   });
   assert.match(problems, /wind\/failing fails/);
   assert.match(gaps, /wind\/absent "no-such-program"\. no-such-program is not on this computer/);
   assert.match(gaps, /wind\/shaders Whether it works\. It needs a graphics card/);
+  assert.match(gaps, /wind\/partly A part that no automatic test covers\. Storms need/);
+  assert.match(gaps, /wind\/partly .*did not run: skipped 1\. todo 1\. No browser here/);
+});
+
+test("a tool finds the browsers of this computer, although its settings stay in the copy", () => {
+  const { problems } = openAfter({
+    spoil: (game) => {
+      const tool = join(game, "../../capabilities/wind");
+      const code =
+        'const { PLAYWRIGHT_BROWSERS_PATH: browsers = "", XDG_CACHE_HOME: cache } = process.env;\nprocess.exit(cache && browsers && !browsers.startsWith(cache) ? 0 : 1);\n';
+      const pieces = { command: { test: ["node", "look.mjs"] } };
+      put(tool, "capability.json", JSON.stringify({ pieces }));
+      put(tool, "command/look.mjs", code);
+    },
+  });
+  assert.doesNotMatch(problems, /capabilities\/wind/);
 });
 
 test("a tool with a folder that its capability.json does not name", () => {

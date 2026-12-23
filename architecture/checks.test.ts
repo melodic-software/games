@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import test, { after, before } from "node:test";
 
+import { checkCopies } from "./checks/copies.ts";
 import { checkProjects } from "./checks/projects.ts";
 import { whatIsPersonal } from "./checks/publishing.ts";
 import { checkSecrets } from "./checks/secrets.ts";
@@ -473,6 +474,28 @@ test("a type is made from the format that a tool imports it from", async () => {
     assert.match(readText(root, madeType), /How many there are\.[\s\S]*count: number;/);
   });
 });
+test("the helper types of a format are exported only when somebody imports them", async () => {
+  await inspectAfter(async (root) => {
+    usesType(root);
+    put(root, `${tool}/contract/count.schema.json`, {
+      title: "Count",
+      type: "object",
+      required: ["count"],
+      properties: { count: { $ref: "#/$defs/amount" }, last: { $ref: "#/$defs/moment" } },
+      $defs: { amount: { type: "number" }, moment: { type: "string" } },
+    });
+    put(
+      root,
+      `${tool}/typescript/last.ts`,
+      'import { type Count as Counted, type Moment } from "./generated/count.ts";\n\nexport const last = (counted: Counted): Moment | undefined => counted.last;\n',
+    );
+    await generate(root);
+    const made = readText(root, madeType);
+    assert.match(made, /^export interface Count /m);
+    assert.match(made, /^export type Moment /m);
+    assert.match(made, /^type Amount /m);
+  });
+});
 accepts("a tool with a type made from its format", usesType);
 refuses("a type that was never made", /generated\/count\.ts does not match what it is/, usesType);
 refuses(
@@ -749,6 +772,65 @@ test("a secret", { skip: noScanner }, () => {
   checkSecrets(openRepository(root), report);
   const found = report.problems.map(({ where, what }) => `${where} ${what}`).join();
   assert.match(found, /wind\.ts:1 holds what looks like a secret/);
+});
+
+const copied = Array.from(
+  { length: 40 },
+  (_, step) => `export const add${step} = (a: number) => a + ${step};`,
+);
+function copiesAfter(spoil: (root: string) => void, spoilLater = (_root: string): void => {}) {
+  count += 1;
+  const root = join(workshop, `copies-${count}`);
+  cpSync(good, root, { recursive: true });
+  spoil(root);
+  const repository = openRepository(root);
+  spoilLater(root);
+  const report = new Report();
+  checkCopies(repository, report);
+  return report.problems.map(({ where, what, fix }) => `${where} ${what}. ${fix}`).join("\n");
+}
+const putCopies = (root: string, ...paths: string[]): void => {
+  for (const path of paths) {
+    put(root, path, `${copied.join("\n")}\n`);
+  }
+};
+test("code that two tools hold twice", () => {
+  const problems = copiesAfter((root) => {
+    putCopies(root, `${tool}/typescript/add.ts`, "capabilities/timing/typescript/add.ts");
+    put(root, ".jscpd.json", { ignore: ["**/*"] });
+  });
+  assert.match(
+    problems,
+    /^capabilities\/counting\/typescript\/add\.ts:1 holds the same 40 lines as capabilities\/timing\/typescript\/add\.ts:1.*Keep them in one place/,
+  );
+});
+test("code that may be there twice, and data that looks alike", () => {
+  const problems = copiesAfter((root) => {
+    putCopies(
+      root,
+      `${tool}/typescript/add.ts`,
+      `${tool}/typescript/generated/add.ts`,
+      `${tool}/typescript/vendor/add.ts`,
+      "architecture/engines/browser/starter/add.ts",
+      "games/kites/add.ts",
+      "experiments/boats/add.ts",
+    );
+    for (const name of ["add.tool.json", "take.tool.json", "add.example.json", "package.json"]) {
+      put(root, `${tool}/command/${name}`, { ...copied });
+    }
+  });
+  assert.equal(problems, "");
+});
+test("a repository without shared code has no copies of it", () => {
+  const problems = copiesAfter((root) => rmSync(join(root, "capabilities"), { recursive: true }));
+  assert.equal(problems, "");
+});
+test("a search for copies that fails is not one that found nothing", () => {
+  const problems = copiesAfter(
+    () => {},
+    (root) => rmSync(join(root, "capabilities"), { recursive: true }),
+  );
+  assert.match(problems, /could not be looked for, because jscpd failed: Error: .* capabilities/);
 });
 
 refuses("a picture hidden in code", /picture, a sound or a font is hidden inside text/, (root) =>
