@@ -753,7 +753,7 @@ test("a secret", { skip: noScanner }, () => {
 });
 
 const copied = Array.from(
-  { length: 12 },
+  { length: 40 },
   (_, step) => `export const add${step} = (a: number) => a + ${step};`,
 );
 function copiesAfter(spoil: (root: string) => void, spoilLater = (_root: string): void => {}) {
@@ -779,11 +779,11 @@ test("code that two tools hold twice", () => {
   });
   assert.match(
     problems,
-    /^capabilities\/counting\/typescript\/add\.ts:1 holds the same 12 lines as capabilities\/timing\/typescript\/add\.ts:1.*Keep them in one place/,
+    /^capabilities\/counting\/typescript\/add\.ts:1 holds the same 40 lines as capabilities\/timing\/typescript\/add\.ts:1.*Keep them in one place/,
   );
 });
-test("code that may be there twice", () => {
-  const problems = copiesAfter((root) =>
+test("code that may be there twice, and data that looks alike", () => {
+  const problems = copiesAfter((root) => {
     putCopies(
       root,
       `${tool}/typescript/add.ts`,
@@ -792,8 +792,11 @@ test("code that may be there twice", () => {
       "architecture/engines/browser/starter/add.ts",
       "games/kites/add.ts",
       "experiments/boats/add.ts",
-    ),
-  );
+    );
+    for (const name of ["add.tool.json", "take.tool.json", "add.example.json", "package.json"]) {
+      put(root, `${tool}/command/${name}`, { ...copied });
+    }
+  });
   assert.equal(problems, "");
 });
 test("a repository without shared code has no copies of it", () => {
