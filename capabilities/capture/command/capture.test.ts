@@ -116,14 +116,20 @@ describe("a page in a real browser", { concurrency: 3, ...withChromium }, () => 
     assert.equal(pictures.length, 1);
   });
 
-  test("drawing in software is a warning, or refused where a graphics card is the point", async (t) => {
-    const { graphicsCard, warnings } = await tryPage("playground.html");
-    if (graphicsCard) {
-      return t.skip("Chromium draws with a graphics card here");
-    }
+  test("drawing in software is a warning, or refused where a graphics card is the point", async () => {
+    const inSoftware: BrowserAdapter = {
+      ...chromium,
+      open: async (cleanUp) => {
+        const browser = await chromium.open(cleanUp);
+        const session = { send: async () => ({ gpu: { devices: [] } }), detach: async () => {} };
+        return Object.assign(browser, { newBrowserCDPSession: async () => session });
+      },
+    };
+    const { graphicsCard, warnings } = await tryPage("playground.html", { browser: inSoftware });
+    assert.equal(graphicsCard, null);
     assert.match(warnings.join(), /Drawn in software/);
     const folder = join(scratch, "refused");
-    const browser = { ...chromium, needsGraphicsCard: true };
+    const browser = { ...inSoftware, needsGraphicsCard: true };
     await assert.rejects(tryPage("playground.html", { folder, browser }), {
       message: /is drawing in software/,
       exitCode: 3,
