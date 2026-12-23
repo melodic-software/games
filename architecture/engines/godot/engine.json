@@ -10,7 +10,6 @@
   },
   "leftovers": [".godot/", "builds/"],
   "toolFile": "plugin.cfg",
-  "longFiles": ["**/*.tscn", "**/*.tres"],
   "rules": [
     {
       "files": ["**/*_rules.gd"],

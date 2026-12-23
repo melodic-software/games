@@ -21,7 +21,6 @@
   ],
   "linksToolsFrom": ["Packages/manifest.json"],
   "toolFile": "package.json",
-  "longFiles": ["**/*.unity", "**/*.prefab", "**/*.asset"],
   "rules": [
     {
       "files": ["**/*.Rules.asmdef"],

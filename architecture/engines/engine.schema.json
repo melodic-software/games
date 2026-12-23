@@ -56,11 +56,6 @@
       "items": { "type": "string" },
       "description": "Folders in which games keep code that somebody else wrote. Everything in them needs its license."
     },
-    "longFiles": {
-      "type": "array",
-      "items": { "type": "string" },
-      "description": "Files the engine writes, of any length."
-    },
     "rules": {
       "type": "array",
       "description": "Which files hold a game's rules, and what they may not use.",

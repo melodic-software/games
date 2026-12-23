@@ -19,11 +19,5 @@
     "utils"
   ],
   "largestFileMegabytes": 10,
-  "foldersForCodeOthersWrote": ["vendor"],
-  "longFiles": [
-    { "glob": "**/*.gltf", "reason": "A shape is a list of numbers" },
-    { "glob": "**/*.obj", "reason": "A shape is a list of numbers" },
-    { "glob": "**/*.usda", "reason": "A shape is a list of numbers" },
-    { "glob": "**/*.svg", "reason": "A drawing is a list of numbers" }
-  ]
+  "foldersForCodeOthersWrote": ["vendor"]
 }

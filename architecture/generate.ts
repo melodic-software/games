@@ -1,13 +1,11 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 
 import { readCommandLine } from "./command-line.ts";
-import layout from "./layout.json" with { type: "json" };
 import { house, openRepository, type Repository } from "./repository.ts";
 
 const settingsFiles = [".editorconfig", ".gitattributes", "_typos.toml"];
 const marker = "# From here on: made from architecture/engines by npm run generate";
-const engineReason = "Written by the engine";
 
 /** The part above the marker is written by hand and stays as it is. */
 function joinSettings(repository: Repository, name: string): string {
@@ -21,27 +19,12 @@ function joinSettings(repository: Repository, name: string): string {
   return `${[byHand, marker, ...parts].join("\n\n")}\n`;
 }
 
-function listLongFiles({ engines }: Repository): string {
-  const written = [...engines.values()].flatMap((engine) =>
-    (engine.longFiles ?? []).map((glob) => ({ glob, reason: engineReason })),
-  );
-  const document = {
-    schemaVersion: 1,
-    excludeGlobs: [...layout.longFiles, ...written],
-  };
-  return `${JSON.stringify(document, null, 2)}\n`;
-}
-
 export function generatedFiles(repository: Repository): Map<string, string> {
-  return new Map([
-    [".github/max-file-lines.json", listLongFiles(repository)],
-    ...settingsFiles.map((name) => [name, joinSettings(repository, name)] as const),
-  ]);
+  return new Map(settingsFiles.map((name) => [name, joinSettings(repository, name)] as const));
 }
 
 export function generate(root: string): void {
   for (const [path, text] of generatedFiles(openRepository(root))) {
-    mkdirSync(dirname(join(root, path)), { recursive: true });
     writeFileSync(join(root, path), text);
   }
 }

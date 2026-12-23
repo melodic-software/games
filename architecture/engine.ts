@@ -13,7 +13,6 @@ export interface Engine {
   readonly linksToolsFrom?: string[];
   readonly toolFile?: string;
   readonly othersCode?: string[];
-  readonly longFiles?: string[];
   readonly rules: PlayRule[];
   readonly neverPublish?: Forbidden[];
   readonly versionCheck?: string[];
