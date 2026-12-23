@@ -1,0 +1,14 @@
+{
+  "format": "things",
+  "version": 1,
+  "subject": "kites",
+  "things": {
+    "moth": {
+      "name": "Moth kite",
+      "place": [4.2, 11.5],
+      "values": ["billow", "windSpeed"],
+      "facts": { "speed": 7.1, "tangled": false }
+    },
+    "sun": { "name": "Sun", "place": [-20, 30], "values": [] }
+  }
+}

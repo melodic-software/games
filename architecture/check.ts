@@ -1,6 +1,7 @@
 import { realpathSync } from "node:fs";
 
 import { checkTypes } from "./check-types.ts";
+import { checkCopies } from "./checks/copies.ts";
 import { checkSecrets } from "./checks/secrets.ts";
 import { readCommandLine } from "./command-line.ts";
 import { inspect } from "./inspect.ts";
@@ -60,6 +61,7 @@ function namePlainGaps(): void {
 const repository = await inspect(root, report);
 if (repository) {
   checkSecrets(repository, report);
+  checkCopies(repository, report);
   namePlainGaps();
   say(`${repository.files.length} files looked at`);
 }

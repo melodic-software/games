@@ -1,0 +1,14 @@
+{
+  "path": ["architecture", "capabilities"],
+  "ignore": [
+    "architecture/engines/*/starter/**",
+    "**/generated/**",
+    "**/vendor/**",
+    "**/*.{example,tool}.json",
+    "**/{capability,package}.json",
+    "**/*LICENSE*",
+    "**/*.svg"
+  ],
+  "minLines": 5,
+  "minTokens": 50
+}

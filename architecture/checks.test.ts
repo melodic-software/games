@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import test, { after, before } from "node:test";
 
+import { checkCopies } from "./checks/copies.ts";
 import { checkProjects } from "./checks/projects.ts";
 import { whatIsPersonal } from "./checks/publishing.ts";
 import { checkSecrets } from "./checks/secrets.ts";
@@ -749,6 +750,62 @@ test("a secret", { skip: noScanner }, () => {
   checkSecrets(openRepository(root), report);
   const found = report.problems.map(({ where, what }) => `${where} ${what}`).join();
   assert.match(found, /wind\.ts:1 holds what looks like a secret/);
+});
+
+const copied = Array.from(
+  { length: 12 },
+  (_, step) => `export const add${step} = (a: number) => a + ${step};`,
+);
+function copiesAfter(spoil: (root: string) => void, spoilLater = (_root: string): void => {}) {
+  count += 1;
+  const root = join(workshop, `copies-${count}`);
+  cpSync(good, root, { recursive: true });
+  spoil(root);
+  const repository = openRepository(root);
+  spoilLater(root);
+  const report = new Report();
+  checkCopies(repository, report);
+  return report.problems.map(({ where, what, fix }) => `${where} ${what}. ${fix}`).join("\n");
+}
+const putCopies = (root: string, ...paths: string[]): void => {
+  for (const path of paths) {
+    put(root, path, `${copied.join("\n")}\n`);
+  }
+};
+test("code that two tools hold twice", () => {
+  const problems = copiesAfter((root) => {
+    putCopies(root, `${tool}/typescript/add.ts`, "capabilities/timing/typescript/add.ts");
+    put(root, ".jscpd.json", { ignore: ["**/*"] });
+  });
+  assert.match(
+    problems,
+    /^capabilities\/counting\/typescript\/add\.ts:1 holds the same 12 lines as capabilities\/timing\/typescript\/add\.ts:1.*Keep them in one place/,
+  );
+});
+test("code that may be there twice", () => {
+  const problems = copiesAfter((root) =>
+    putCopies(
+      root,
+      `${tool}/typescript/add.ts`,
+      `${tool}/typescript/generated/add.ts`,
+      `${tool}/typescript/vendor/add.ts`,
+      "architecture/engines/browser/starter/add.ts",
+      "games/kites/add.ts",
+      "experiments/boats/add.ts",
+    ),
+  );
+  assert.equal(problems, "");
+});
+test("a repository without shared code has no copies of it", () => {
+  const problems = copiesAfter((root) => rmSync(join(root, "capabilities"), { recursive: true }));
+  assert.equal(problems, "");
+});
+test("a search for copies that fails is not one that found nothing", () => {
+  const problems = copiesAfter(
+    () => {},
+    (root) => rmSync(join(root, "capabilities"), { recursive: true }),
+  );
+  assert.match(problems, /could not be looked for, because jscpd failed: Error: .* capabilities/);
 });
 
 refuses("a picture hidden in code", /picture, a sound or a font is hidden inside text/, (root) =>
