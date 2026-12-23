@@ -90,7 +90,7 @@ export function askGit(cwd: string, ...words: string[]): string {
 
 export function isOnThisComputer(program: string): boolean {
   const endings = process.platform === "win32" ? [".exe", ".cmd", ".bat"] : [""];
-  return (process.env.PATH ?? "")
+  return (process.env["PATH"] ?? "")
     .split(delimiter)
     .some((folder) => endings.some((ending) => existsSync(join(folder, `${program}${ending}`))));
 }

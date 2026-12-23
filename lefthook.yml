@@ -15,9 +15,6 @@ remotes:
 
 pre-commit:
   parallel: true
-  # Without a biome.json, this job refuses every commit. Run Checks holds the same rules.
-  # Delete these lines when biome.json arrives.
-  exclude_tags: [biome]
   commands:
     look-at-files:
       run: npm run --silent check -- --files-only

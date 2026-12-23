@@ -32,15 +32,15 @@ const formats = [
 function explain(error: ErrorObject): string {
   const place = error.instancePath === "" ? "It" : `"${error.instancePath.slice(1)}"`;
   if (error.keyword === "required") {
-    const name = error.params.missingProperty;
-    const meaning = error.parentSchema?.properties?.[name]?.description;
+    const name = error.params["missingProperty"];
+    const meaning = error.parentSchema?.["properties"]?.[name]?.description;
     return `${place} needs "${name}"${meaning ? `. ${meaning.replace(/\.$/, "")}` : ""}`;
   }
   if (error.keyword === "additionalProperties") {
-    return `${place} has a field nobody reads: "${error.params.additionalProperty}"`;
+    return `${place} has a field nobody reads: "${error.params["additionalProperty"]}"`;
   }
   if (error.keyword === "enum") {
-    return `${place} must be one of: ${error.params.allowedValues.join(", ")}`;
+    return `${place} must be one of: ${error.params["allowedValues"].join(", ")}`;
   }
   return `${place} ${error.message}`;
 }

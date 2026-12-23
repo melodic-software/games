@@ -46,7 +46,7 @@ function listCapabilities({ root, homes, packages, capabilities }: Repository): 
     const users = packages.filter(
       ({ folder, manifest }) =>
         homes.some((home) => home.folder === folder) &&
-        own.some((one) => manifest.dependencies?.[one.name]),
+        own.some((one) => manifest["dependencies"]?.[one.name]),
     );
     const usedBy = users.map(({ folder }) => basename(folder)).join(", ");
     return [name, summary, useWhen.join("; "), Object.keys(pieces).join(", "), usedBy];
