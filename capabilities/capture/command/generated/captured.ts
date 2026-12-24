@@ -24,7 +24,7 @@ export interface Captured {
     step: string | null;
   }[];
   /**
-   * From the first step on, over all sizes, for at least two seconds. Loading and saving pictures do not count. Never shorter than one refresh of the screen. Null when nothing could be measured.
+   * From the first step on, over all sizes, for at least two seconds at each. Drawn in software, the sizes run at the same time. Loading and saving pictures do not count. Never shorter than one refresh of the screen. Null when nothing could be measured.
    */
   frameMilliseconds: {
     middle: number;

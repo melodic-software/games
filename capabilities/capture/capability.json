@@ -8,7 +8,8 @@
     "You are about to write a Playwright or Puppeteer script, or look for a headless browser",
     "WebGL, WebGPU or three.js must be drawn by the real graphics card, also from WSL",
     "A page is blank or broken, so you need its console errors",
-    "You want to compare how a layout looks at several window sizes"
+    "You want to compare how a layout looks at several window sizes",
+    "You changed code and must prove that a page still looks the same in every dot, or find what changed"
   ],
   "pieces": {
     "command": {

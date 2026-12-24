@@ -34,6 +34,12 @@ export async function open(cleanUp: AsyncDisposableStack): Promise<Browser> {
   if (!executablePath) {
     throw missingHere(`Chromium is not installed here. Run: ${installer} install chromium`);
   }
+  cleanUp.defer(() =>
+    launching.then(
+      (browser) => browser.close(),
+      () => undefined,
+    ),
+  );
   const launching = chromium.launch({
     channel: "chromium",
     executablePath,
@@ -41,12 +47,6 @@ export async function open(cleanUp: AsyncDisposableStack): Promise<Browser> {
     handleSIGTERM: false,
     handleSIGHUP: false,
   });
-  cleanUp.defer(() =>
-    launching.then(
-      (browser) => browser.close(),
-      () => undefined,
-    ),
-  );
   try {
     return await launching;
   } catch (error) {

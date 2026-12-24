@@ -6,13 +6,16 @@ import { stripVTControlCharacters } from "node:util";
 import type { Browser, ConsoleMessage, Page } from "playwright-core";
 
 import { blockedBySandbox, Failure } from "./failures.ts";
-import { recordFrames, summarizeFrames, takeFrameTimes } from "./frame-times.ts";
+import { failWhenFrozen, recordFrames, summarizeFrames, takeFrameTimes } from "./frame-times.ts";
 import type { Captured } from "./generated/captured.ts";
+import { savesOnServer, startServer } from "./page-server.ts";
 import { pretendPointerLock } from "./pretend-pointer-lock.ts";
 import { performStep, type Step } from "./steps.ts";
 
 export interface CaptureRequest {
   readonly url: string;
+  /** Starts the server of the page. Left out, the page is served already. */
+  readonly serve: string | undefined;
   readonly folder: string;
   /** Width x height, each once. */
   readonly sizes: readonly string[];
@@ -25,6 +28,13 @@ interface Findings {
   readonly pictures: Captured["pictures"];
   readonly frameTimes: number[];
   readonly errors: Set<string>;
+}
+export interface Surroundings {
+  /** Sizes taken together each need their own, because all pages of a browser share its clipboard. */
+  readonly openBrowser: () => Promise<Browser>;
+  readonly cleanUp: AsyncDisposableStack;
+  /** Never with a graphics card. Sizes that share one slow each other down, and frame times would lie. */
+  readonly sizesTogether: boolean;
 }
 
 const shortestMeasurementMilliseconds = 2_000;
@@ -146,40 +156,85 @@ async function captureAtSize(
 
   await openPage(page, url);
   await page.waitForTimeout(waitMilliseconds);
-  await measurement.drop();
+  const frozen = failWhenFrozen(page, patienceMilliseconds);
+  const unlessFrozen = <Result>(work: Promise<Result>) => Promise.race([work, frozen]);
+  await unlessFrozen(measurement.drop());
   for (const [index, step] of steps.entries()) {
-    await performStep(page, step, savePicture).catch((error) => {
+    await unlessFrozen(performStep(page, step, savePicture)).catch((error) => {
       throw new Error(
         `Step ${index + 1} ${JSON.stringify(step)} failed at ${size}. ${readMessage(error)}`,
       );
     });
   }
-  await measurement.keepUntilLongEnough();
+  await unlessFrozen(measurement.keepUntilLongEnough());
   if (!steps.some(({ picture }) => picture)) {
-    await savePicture(null);
+    await unlessFrozen(savePicture(null));
   }
   findings.frameTimes.push(...measurement.frameTimes);
 }
 
-/** What goes wrong on the page is part of the answer. What stops the browser is not. */
-export async function capturePage(
-  browser: Browser,
+async function captureSize(
+  size: string,
   request: CaptureRequest,
-): Promise<Pick<Captured, "pictures" | "frameMilliseconds" | "errors">> {
+  openBrowser: () => Promise<Browser>,
+): Promise<Findings> {
+  const browser = await openBrowser();
   const findings: Findings = { pictures: [], frameTimes: [], errors: new Set() };
-  for (const size of request.sizes) {
-    try {
-      await captureAtSize(browser, size, { request, findings });
-    } catch (error) {
-      if (error instanceof Failure || !browser.isConnected()) {
-        throw error;
-      }
-      findings.errors.add(readMessage(error));
+  try {
+    await captureAtSize(browser, size, { request, findings });
+  } catch (error) {
+    if (error instanceof Failure || !browser.isConnected()) {
+      throw error;
     }
+    findings.errors.add(readMessage(error));
   }
+  return findings;
+}
+
+const answerInOrder = <Item, Result>(
+  items: readonly Item[],
+  { together, act }: { together: boolean; act: (item: Item) => Promise<Result> },
+): Promise<Result[]> =>
+  together ? Promise.all(items.map(act)) : Array.fromAsync(items, (item) => act(item));
+
+async function captureFromOneServer(
+  request: CaptureRequest,
+  { openBrowser, cleanUp, sizesTogether }: Surroundings,
+): Promise<Findings[]> {
+  const captureFrom = (url: string) =>
+    answerInOrder(request.sizes, {
+      together: sizesTogether,
+      act: (size) => captureSize(size, { ...request, url }, openBrowser),
+    });
+  const { serve } = request;
+  if (serve === undefined) {
+    return captureFrom(request.url);
+  }
+  await using server = await startServer({ ...request, serve }, cleanUp);
+  const findings = (await server.waitUntilReady()) ? await captureFrom(server.url) : [];
+  const problem = server.describeProblem();
+  const fromServer = { pictures: [], frameTimes: [], errors: new Set(problem ? [problem] : []) };
+  return [fromServer, ...findings].map((found) => ({
+    ...found,
+    errors: new Set([...found.errors].map(server.withoutPort)),
+  }));
+}
+
+export async function capturePage(
+  request: CaptureRequest,
+  surroundings: Surroundings,
+): Promise<Pick<Captured, "pictures" | "frameMilliseconds" | "errors">> {
+  const requests = savesOnServer(request.serve)
+    ? request.sizes.map((size) => ({ ...request, sizes: [size] }))
+    : [request];
+  const answers = await answerInOrder(requests, {
+    together: surroundings.sizesTogether,
+    act: (each) => captureFromOneServer(each, surroundings),
+  });
+  const findings = answers.flat();
   return {
-    pictures: findings.pictures,
-    frameMilliseconds: summarizeFrames(findings.frameTimes),
-    errors: [...findings.errors],
+    pictures: findings.flatMap(({ pictures }) => pictures),
+    frameMilliseconds: summarizeFrames(findings.flatMap(({ frameTimes }) => frameTimes)),
+    errors: [...new Set(findings.flatMap(({ errors }) => [...errors]))],
   };
 }

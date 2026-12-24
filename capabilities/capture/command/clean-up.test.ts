@@ -45,6 +45,13 @@ test("a start that fails late leaves no browser and no folder behind", withChrom
   assert.deepEqual(findLeftovers(), []);
 });
 
+test("a capture that was stopped opens no more browsers", withChromium, async () => {
+  const cleanUp = new AsyncDisposableStack();
+  await cleanUp.disposeAsync();
+  await assert.rejects(async () => chromium.open(cleanUp), ReferenceError);
+  assert.deepEqual(findLeftovers(), []);
+});
+
 for (const [signal, exitCode] of [
   ["SIGINT", 130],
   ["SIGTERM", 143],

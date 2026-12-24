@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, test } from "node:test";
 
-import type { Page } from "playwright-core";
+import type { Browser, Page } from "playwright-core";
 
 import type { BrowserAdapter } from "./browser-adapter.ts";
 import { chromium, scratch, stepsFrom, tryPage, withChromium } from "./fixtures/try-page.ts";
@@ -39,6 +39,74 @@ describe("a page in a real browser", { concurrency: 3, ...withChromium }, () => 
     assert.ok(frameMilliseconds.middle <= frameMilliseconds.slowest);
   });
 
+  for (const [how, card, together] of [
+    ["together when drawn in software", undefined, 2],
+    ["one after another with a graphics card", "Example Graphics 1000", 1],
+  ] as const) {
+    test(`sizes are taken ${how}`, async () => {
+      const browsers: Browser[] = [];
+      let most = 0;
+      const gpu = {
+        devices: [{ deviceString: card ?? "" }],
+        featureStatus: { gpu_compositing: "enabled" },
+        auxAttributes: { glRenderer: card ?? "SwiftShader" },
+      };
+      const watched: BrowserAdapter = {
+        ...chromium,
+        open: async (cleanUp) => {
+          const browser = await chromium.open(cleanUp);
+          browsers.push(browser);
+          const { newContext } = browser;
+          const session = { send: async () => ({ gpu }), detach: async () => {} };
+          return Object.assign(browser, {
+            newBrowserCDPSession: async () => session,
+            newContext: async (...given: Parameters<typeof newContext>) => {
+              const context = await newContext.apply(browser, given);
+              most = Math.max(most, browsers.flatMap((each) => each.contexts()).length);
+              return context;
+            },
+          });
+        },
+      };
+      await tryPage("playground.html", { browser: watched, size: "640x480,800x600" });
+      assert.equal(most, together);
+    });
+  }
+
+  test("no size pastes what another one copied", async () => {
+    const { errors, pictures } = await tryPage("clipboard.html", {
+      browser: chromium,
+      size: "640x480,800x600,900x500",
+      steps: stepsFrom(
+        { click: "#from" },
+        { press: "Control+c" },
+        { wait: 500 },
+        { click: "#to" },
+        { press: "Control+v" },
+        { waitFor: "#pasted" },
+        { picture: "pasted" },
+      ),
+    });
+    assert.deepEqual(errors, []);
+    assert.equal(pictures.length, 3);
+  });
+
+  test("a size that fails does not stop the others, and all keep their order", async () => {
+    const { errors, pictures } = await tryPage("wide-only.html", {
+      patience: 4,
+      size: "800x600,640x480,900x500",
+      steps: stepsFrom({ click: "#wide" }, { picture: "wide" }),
+    });
+    assert.deepEqual(
+      pictures.map(({ size }) => size),
+      ["800x600", "900x500"],
+    );
+    assert.equal(errors.length, 3);
+    assert.match(errors[0] ?? "", /^800 wide at /);
+    assert.match(errors[1] ?? "", /^Step 1 \{"click":"#wide"\} failed at 640x480/);
+    assert.match(errors[2] ?? "", /^900 wide at /);
+  });
+
   test("the first step waits for as long as asked", async () => {
     const { errors } = await tryPage("slow-start.html", {
       wait: 1_200,
@@ -48,11 +116,12 @@ describe("a page in a real browser", { concurrency: 3, ...withChromium }, () => 
   });
 
   test("errors of the page are told once each, with their place", async () => {
-    const { errors, pictures } = await tryPage("broken.html");
-    assert.equal(pictures.length, 1);
-    assert.equal(errors.length, 2);
+    const { errors, pictures } = await tryPage("broken.html", { size: "640x480,800x600" });
+    assert.equal(pictures.length, 2);
+    assert.equal(errors.length, 3);
     assert.match(errors.join("\n"), /404.*missing\.png/);
     assert.match(errors.join("\n"), /The ship has no engine at .*broken\.js:3/);
+    assert.match(errors.join("\n"), /The wing fell off late at .*broken\.js/);
   });
 
   for (const [what, page, different, reason] of [
@@ -62,7 +131,14 @@ describe("a page in a real browser", { concurrency: 3, ...withChromium }, () => 
       { url: "http://localhost:1/", patience: 1 },
       /Could not open http:\/\/localhost:1\//,
     ],
-    ["freezes", "stuck.html", { patience: 2 }, /The page stopped answering/],
+    ["freezes", "stuck.html", { patience: 2 }, /^The page stopped answering/],
+    ["freezes after an answer", "stuck.html#after-an-answer", { patience: 1 }, /^The page stopped/],
+    [
+      "freezes at a key",
+      "stuck.html#at-a-key",
+      { patience: 1, steps: stepsFrom({ press: "a" }) },
+      /^Step 1 \{"press":"a"\} failed at 640x480. The page stopped answering/,
+    ],
     [
       "lacks what a step needs",
       "playground.html",

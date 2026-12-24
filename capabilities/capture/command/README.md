@@ -9,7 +9,19 @@ npm run toolbox -- capture --url http://localhost:5173 --folder .work/pictures
 
 Look at the pictures it names, and read `errors` and `warnings`. With `errors`, the exit code is 1. Only what the steps reach is seen, measured and checked: a page with several views needs steps that open each. The parts of the answer are explained in `../contract/captured.schema.json`, and every step in `../contract/page-steps.schema.json`, each with an example beside it.
 
-On a computer with WSL, make Chrome on Windows the choice for all its captures: write `"browser": "windows-chrome"` into the settings of the person. [How tools fit together](../../toolbox/command/README.md) says where they are.
+When nothing serves the page yet, let capture do it, on a free port. With `{data}` in the command, each size gets its own server and an empty folder for what it saves:
+
+```sh
+npm run toolbox -- capture --serve "node serve.ts --port {port} --saved {data}" --url "http://localhost:{port}/" --size 1920x1080,390x844 --folder .work/pictures
+```
+
+To prove that a change cannot be seen, take the pictures before and after it, and compare them in every dot. Take those before it more than once, because even a page that stands still can vary. Give each take a new folder, because a capture that fails leaves older pictures where they are:
+
+```sh
+npm run toolbox -- compare-pictures --before .work/first --before .work/second --after .work/changed
+```
+
+On a computer with WSL, make Chrome on Windows the choice for all its captures: write `"browser": "windows-chrome"` into the settings of the person. [How tools fit together](../../toolbox/command/README.md) says where they are. For a page without 3D, `--browser local-chromium` is then the quicker choice, because it takes all sizes together.
 
 The rest of this file is for changing the tool.
 
@@ -19,6 +31,15 @@ Add one file to `browsers/` that exports what `browser-adapter.ts` asks for. The
 
 - Hand each clean-up to `cleanUp` before waiting for anything. It runs after success, failure and interruption alike, and no failure in it can hide the first one.
 - Set `needsGraphicsCard` if people choose this browser for its real graphics. It then refuses to run in software instead of misleading them.
+
+## The page's own server
+
+- **It lives no longer than capture**, whatever ends capture. `sh` runs the command beside a guard that waits for its input to close and then stops the whole group. That also happens after `kill -9`. A program that leaves the group, such as a daemon, is not stopped, and capture does not wait for it.
+- **It is stopped by force**, as [Playwright's test runner](https://playwright.dev/docs/test-webserver) does unless told otherwise. What it saved is deleted anyway.
+- **It counts as ready when it answers**, with any status. An end before that is an error of the page, with the last words of the server. Later, only an exit code other than 0 is one, because some servers end when their page is done.
+- **Without `{data}`, one server serves all sizes.** Some servers refuse to run twice for one project, such as [Vite](https://vite.dev/guide/cli) since it has process locks. If one already runs, capture its address with `--url` alone.
+- **It works in a shell only.** `--serve` runs any command, so MCP does not offer it. Whoever lets an agent use `capture` in a shell without asking allows that too.
+- **Errors say `{port}`** where the number was, or each size would seem to have an error of its own.
 
 ## Chrome on Windows, from WSL
 
@@ -40,6 +61,14 @@ No automatic test starts it, because it takes the graphics card of whoever works
 
 ## Choices that look odd
 
+- **Sizes are taken together only when drawn in software.** They share the processors then, and frame times mean nothing anyway. With a graphics card they would slow each other down, so they wait for each other. Each page keeps its full time either way, because errors are caught during it.
+- **Sizes taken together each get a browser of their own.** All pages of one browser share its clipboard, so one size would paste what another one copied. They would also wait for each other to draw 3D. One more browser starts in a tenth of a second.
+- **An error of the page is part of the answer**, so a size that fails does not stop the others. Only what stops the browser ends the capture.
+- **A page is asked now and then whether it still answers.** Playwright presses keys and moves the mouse without a time limit, so a game that loops forever at a key would never end a capture. It is asked once for each `--patience`, because every question costs the page time.
+- **No picture is "nearly the same".** `compare-pictures` has no tolerance. Whoever wants one has to look.
+- **A picture that was cut off is refused**, such as one from a full disk. Two of them can be equal and still show nothing.
+- **A page that never gives the same picture twice is `moving`**, even if one of its pictures returns. Such pictures tell nothing about the next one.
+- **Bytes are compared before dots**, because reading a PNG takes far longer.
 - **The graphics card is Chrome's own answer**, not a guess from the page. A page can ask for a card that did not draw it.
 - **Software drawing is also a warning.** Another program can pass `warnings` on without knowing what a graphics card is.
 - **Pages only believe that they lock the mouse.** Chrome on Windows would confine the real one, even without a visible window.
@@ -49,4 +78,4 @@ No automatic test starts it, because it takes the graphics card of whoever works
 
 ## Known limit
 
-`kill -9` on a capture with `local-chromium` stops the browser, but leaves Playwright's folder in the temporary folder.
+`kill -9` on a capture stops the browser and the server, but leaves their folders in the temporary folder.

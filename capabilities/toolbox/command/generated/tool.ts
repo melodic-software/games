@@ -14,7 +14,7 @@ export interface ToolCard {
    */
   summary: string;
   /**
-   * JSON Schema of what goes in. A property with "reads": "<format>/<version>" takes a path: the file is checked, and run gets its content. A property with "path": true takes the path of any file, or a place in a JSON file that holds one, such as pick.json#/picked/0/file.
+   * JSON Schema of what goes in. A property with "reads": "<format>/<version>" takes a path: the file is checked, and run gets its content. A property with "path": true takes the path of any file, or a place in a JSON file that holds one, such as pick.json#/picked/0/file. A property with "shellOnly": true, such as one that runs a command, is not offered over MCP.
    */
   input: {
     type: "object";

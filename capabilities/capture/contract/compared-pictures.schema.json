@@ -1,0 +1,62 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ComparedPictures",
+  "description": "Whether pictures are the same in every dot, with no allowance for small differences.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "version", "same", "pictures"],
+  "properties": {
+    "format": {
+      "const": "compared-pictures"
+    },
+    "version": {
+      "const": 1
+    },
+    "same": {
+      "type": "boolean",
+      "description": "True only if every picture is there before and after, and each result is same."
+    },
+    "pictures": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "result", "dots", "place"],
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "The name of the file, which is the same before and after."
+          },
+          "result": {
+            "enum": ["same", "changed", "resized", "moving", "gone", "new"],
+            "description": "moving: every picture before was another one, so nothing can be said. Hold the page still, or take more. gone: only there before. new: only there after."
+          },
+          "dots": {
+            "type": ["integer", "null"],
+            "description": "How many dots changed. Null unless the result is changed. With several pictures before, the most similar one counts."
+          },
+          "place": {
+            "type": ["object", "null"],
+            "additionalProperties": false,
+            "required": ["left", "top", "width", "height"],
+            "description": "The smallest box around the changed dots, in dots of the picture. Null unless the result is changed.",
+            "properties": {
+              "left": {
+                "type": "integer"
+              },
+              "top": {
+                "type": "integer"
+              },
+              "width": {
+                "type": "integer"
+              },
+              "height": {
+                "type": "integer"
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

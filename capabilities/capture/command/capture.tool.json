@@ -8,7 +8,12 @@
       "url": {
         "type": "string",
         "pattern": "^https?://",
-        "description": "The page, with http:// or https://. A file on disk needs a local server first."
+        "description": "The page, with http:// or https://. A file on disk needs a local server first, such as the one of --serve."
+      },
+      "serve": {
+        "type": "string",
+        "shellOnly": true,
+        "description": "The command that serves the page, if nothing serves it yet, such as \"node serve.ts --port {port} --saved {data}\" with --url http://localhost:{port}/. {port} becomes a free port. With {data}, each size gets its own server, and {data} is its empty folder, so nothing saved at one size appears at another. Without it, one server serves all sizes. Capture waits until it answers, and stops it with all that it started. Runs in sh, in the current folder."
       },
       "folder": {
         "type": "string",
@@ -22,7 +27,7 @@
       "size": {
         "type": "string",
         "pattern": "^[1-9][0-9]*x[1-9][0-9]*(,[1-9][0-9]*x[1-9][0-9]*)*$",
-        "description": "Width x height of the page, with commas between several, such as 1920x1080,390x844.",
+        "description": "Width x height of the page, with commas between several, such as 1920x1080,390x844. Name all in one call: drawn in software, they are taken at the same time. If the page saves things on its server, use --serve with {data}, or they get mixed.",
         "default": "1920x1080"
       },
       "wait": {
@@ -34,7 +39,7 @@
       "patience": {
         "type": "integer",
         "minimum": 1,
-        "description": "Seconds to wait for a server that is still starting, for the page to load, and for each step to become possible.",
+        "description": "Seconds to wait for a server that is still starting, for the page to load, and for each step to become possible. A page that stays silent for as long is reported as stuck.",
         "default": 10
       }
     }

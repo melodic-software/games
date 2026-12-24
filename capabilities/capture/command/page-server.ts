@@ -1,0 +1,142 @@
+import { spawn } from "node:child_process";
+import { once } from "node:events";
+import { mkdtempSync, rmSync } from "node:fs";
+import { type AddressInfo, createServer } from "node:net";
+import { constants, tmpdir } from "node:os";
+import { join } from "node:path";
+import { setTimeout as pause } from "node:timers/promises";
+import { stripVTControlCharacters } from "node:util";
+
+import { wrongRequest } from "./failures.ts";
+
+const askedEveryMilliseconds = 50;
+const rememberedCharacters = 1_000;
+
+const endGroupWhenInputCloses = "{ cat <&3; kill -s KILL 0; } >/dev/null 2>&1 & exec 3<&-";
+
+/** Then each size needs a server of its own, or it would see what another one saved. */
+export const savesOnServer = (serve: string | undefined): boolean =>
+  serve?.includes("{data}") ?? false;
+
+/** The rules about --serve that a JSON Schema cannot express. */
+export function refuseWithoutPort(url: string, serve: string | undefined): void {
+  if (serve !== undefined && !(serve.includes("{port}") && url.includes("{port}"))) {
+    throw wrongRequest(
+      "With --serve, write {port} in the command and in --url. Capture finds a free port for each server.",
+    );
+  }
+  if (serve === undefined && url.includes("{port}")) {
+    throw wrongRequest("{port} in --url needs --serve, the command that starts the server.");
+  }
+}
+
+/** A program that serves a page is often started at the same moment as this one. */
+export async function waitForAnswer(url: string, signal: AbortSignal): Promise<boolean> {
+  while (!signal.aborted) {
+    try {
+      const { body } = await fetch(url, { signal });
+      await body?.cancel();
+      return true;
+    } catch {
+      await pause(askedEveryMilliseconds);
+    }
+  }
+  return false;
+}
+
+async function findFreePort(): Promise<number> {
+  const probe = createServer();
+  await once(probe.listen(0), "listening");
+  const { port } = probe.address() as AddressInfo;
+  probe.close();
+  return port;
+}
+
+export interface PageServer extends AsyncDisposable {
+  /** The address with the port of this server. */
+  readonly url: string;
+  readonly waitUntilReady: () => Promise<boolean>;
+  /** Undefined if it answered, and then stayed or ended as planned. */
+  readonly describeProblem: () => string | undefined;
+  /** The port differs each time, and would make one error look like several. */
+  readonly withoutPort: (error: string) => string;
+}
+
+interface End {
+  readonly how: string;
+  readonly planned: boolean;
+}
+
+function describeEnd(code: number | null, signal: NodeJS.Signals | null): End {
+  const shellSaw = Object.entries(constants.signals).find(([, number]) => code === 128 + number);
+  const by = signal ?? shellSaw?.[0];
+  return { how: by ? `by ${by}` : `with exit code ${code}`, planned: code === 0 };
+}
+
+export async function startServer(
+  {
+    url,
+    serve,
+    patienceMilliseconds,
+  }: { url: string; serve: string; patienceMilliseconds: number },
+  cleanUp: AsyncDisposableStack,
+): Promise<PageServer> {
+  const port = String(await findFreePort());
+  let stop = async () => {};
+  cleanUp.defer(() => stop());
+
+  const data = mkdtempSync(join(tmpdir(), "capture-data-"));
+  const command = serve.replaceAll("{port}", port).replaceAll("{data}", data);
+  const child = spawn("sh", ["-c", `${endGroupWhenInputCloses}\n${command}`], {
+    detached: true,
+    stdio: ["ignore", "pipe", "pipe", "pipe"],
+  });
+  let output = "";
+  for (const stream of [child.stdout, child.stderr]) {
+    stream?.on("data", (text) => {
+      output = `${output}${text}`.slice(-rememberedCharacters);
+    });
+  }
+  let end: End | undefined;
+  const ended = new AbortController();
+  const ending = once(child, "exit")
+    .then(
+      ([code, signal]) => describeEnd(code, signal),
+      ({ message }: Error) => ({ how: `before it began: ${message}`, planned: false }),
+    )
+    .then((how) => {
+      end = how;
+      ended.abort();
+    });
+  stop = async () => {
+    for (const pipe of child.stdio) {
+      pipe?.destroy();
+    }
+    await ending;
+    rmSync(data, { recursive: true, force: true, maxRetries: 10 });
+  };
+
+  const ownUrl = url.replaceAll("{port}", port);
+  let isReady = false;
+  const describeProblem = () => {
+    if (isReady && (!end || end.planned)) {
+      return;
+    }
+    const what = end
+      ? `ended ${end.how} ${isReady ? "during the capture" : "before it answered"}`
+      : `did not answer at ${url} within ${patienceMilliseconds / 1000} seconds`;
+    return `The server ${what}. It said: ${stripVTControlCharacters(output).trim() || "nothing"}`;
+  };
+  return {
+    url: ownUrl,
+    waitUntilReady: async () => {
+      const patience = AbortSignal.timeout(patienceMilliseconds);
+      const answers = await waitForAnswer(ownUrl, AbortSignal.any([patience, ended.signal]));
+      isReady = answers && !end;
+      return isReady;
+    },
+    describeProblem,
+    withoutPort: (error) => error.replaceAll(`:${port}`, ":{port}"),
+    [Symbol.asyncDispose]: () => stop(),
+  };
+}
