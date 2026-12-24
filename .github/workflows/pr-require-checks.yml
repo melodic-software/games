@@ -22,9 +22,7 @@ jobs:
     uses: melodic-software/ci-workflows/.github/workflows/run-checks.yml@main
     with:
       options-json: '{"managed-files-guard":true}'
-      filters: |
-        workflows:
-          .github/**
+      run-zizmor: true
 
   check-games:
     name: Check Games
@@ -51,24 +49,12 @@ jobs:
       - name: Check everything
         run: npm run check
 
-  pr-audit-workflows:
-    name: PR Audit Workflows
-    needs: run-checks
-    if: ${{ !cancelled() && needs.run-checks.result != 'skipped' && !contains(needs.run-checks.outputs.results, '"workflows":"false"') }}
-    permissions:
-      contents: read
-    uses: melodic-software/ci-workflows/.github/workflows/pr-audit-workflows.yml@main
-    with:
-      paths: .
-      fail-on-severity: low
-
   ci-status:
     name: CI Status
     if: ${{ !cancelled() }}
     needs:
       - run-checks
       - check-games
-      - pr-audit-workflows
     runs-on: ${{ vars.RUNNER_ROLE_LIGHT || 'ubuntu-24.04' }}
     timeout-minutes: 3
     permissions:
@@ -77,11 +63,4 @@ jobs:
       - name: Aggregate lane results
         uses: melodic-software/ci-workflows/.github/actions/pr-require-checks/report-ci-status@main
         with:
-          options-json: |
-            {
-              "needs-status": ${{ toJSON(needs) }},
-              "scope-job": "run-checks",
-              "scope-map": {
-                "pr-audit-workflows": "workflows"
-              }
-            }
+          results: ${{ toJSON(needs) }}
