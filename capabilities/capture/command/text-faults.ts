@@ -1,5 +1,6 @@
-export type FaultKind =
-  "cut" | "spill" | "overlap" | "covered" | "lonely-word" | "split-word" | "loose-word";
+import type { CheckedText } from "./generated/checked-text.ts";
+
+type FaultKind = CheckedText["faults"][number]["kind"];
 
 export interface TextFault {
   readonly kind: FaultKind;
@@ -65,14 +66,10 @@ export function findTextFaults(): TextFault[] {
       yield here;
     }
   }
-  const isIn = (node: Element, outer: Element): boolean => {
-    for (const one of upFrom(node)) {
-      if (one === outer) {
-        return true;
-      }
-    }
-    return false;
-  };
+  const isIn = (node: Element, outer: Element): boolean =>
+    upFrom(node).some((one) => one === outer);
+  const buttonAround = (node: Element): Element | undefined =>
+    upFrom(node).find((one) => one.matches("button, a, label, [role=button]"));
 
   const roots: (Document | ShadowRoot)[] = [document];
   const everything: Element[] = [];
@@ -87,7 +84,7 @@ export function findTextFaults(): TextFault[] {
   const dialog = everything.filter((node) => node.matches("dialog:modal")).at(-1);
 
   const isSeen = (node: Element): boolean => {
-    const withBox = [...upFrom(node)].find((one) => styleOf(one).display !== "contents") ?? node;
+    const withBox = upFrom(node).find((one) => styleOf(one).display !== "contents") ?? node;
     return (
       withBox.checkVisibility({ opacityProperty: true, visibilityProperty: true }) &&
       (!dialog || isIn(node, dialog))
@@ -159,6 +156,7 @@ export function findTextFaults(): TextFault[] {
       bottom: y + node.clientHeight * down,
     };
   };
+  const windowBox: Box = { left: 0, top: 0, right: innerWidth, bottom: innerHeight };
   const shared = (one: Box, other: Box): Box => ({
     left: Math.max(one.left, other.left),
     right: Math.min(one.right, other.right),
@@ -166,6 +164,10 @@ export function findTextFaults(): TextFault[] {
     bottom: Math.min(one.bottom, other.bottom),
   });
   const least = ({ left, right, top, bottom }: Box): number => Math.min(right - left, bottom - top);
+  const middleOf = ({ left, right, top, bottom }: Box): [number, number] => [
+    (left + right) / 2,
+    (top + bottom) / 2,
+  ];
   const outOf = (inner: Box, outer: Box) => ({
     across: Math.max(outer.left - inner.left, inner.right - outer.right),
     down: Math.max(outer.top - inner.top, inner.bottom - outer.bottom),
@@ -251,7 +253,7 @@ export function findTextFaults(): TextFault[] {
         const text = walker.currentNode as Text;
         const holder = above(text);
         if (/\S/.test(text.data) && isRead(holder)) {
-          const block = [...upFrom(holder)].find((one) => !isInline(one)) ?? holder;
+          const block = upFrom(holder).find((one) => !isInline(one)) ?? holder;
           texts.set(block, [...(texts.get(block) ?? []), text]);
         }
       }
@@ -284,7 +286,7 @@ export function findTextFaults(): TextFault[] {
     !(/[-\u00ad/\u2013\u2014]/.test(word) || breaksInsideWords.test(word));
 
   const isToBeTranslated = (node: Element): boolean =>
-    ![...upFrom(node)].some((one) => one.getAttribute("translate") === "no");
+    !upFrom(node).some((one) => one.getAttribute("translate") === "no");
   const joined = (texts: readonly Text[]): string => texts.map(({ data }) => data.trim()).join(" ");
 
   const readAll = (): Said[] =>
@@ -297,7 +299,7 @@ export function findTextFaults(): TextFault[] {
         toTranslate: joined(texts.filter((text) => isToBeTranslated(above(text) as Element))),
         lines: linesOf(words.flatMap(({ boxes }) => boxes)),
         tornWithoutDash: words.filter(isTornWithoutDash).map(({ word }) => word),
-        roller: [...upFrom(node)].find(isRolling),
+        roller: upFrom(node).find(isRolling),
       };
     });
 
@@ -320,7 +322,7 @@ export function findTextFaults(): TextFault[] {
       judge(insideOf(outer));
     }
     canRollDown ||= document.documentElement.scrollHeight > innerHeight + slack;
-    judge({ left: 0, top: 0, right: innerWidth, bottom: innerHeight });
+    judge(windowBox);
     if (off > slack) {
       say("cut", { node, text, pixels: off });
     }
@@ -353,7 +355,7 @@ export function findTextFaults(): TextFault[] {
   }
 
   function findPastKey({ node, text, lines }: Said): void {
-    const button = [...upFrom(node)].find((one) => one.matches("button, a, label, [role=button]"));
+    const button = buttonAround(node);
     for (const drawn of button?.parentElement?.children ?? []) {
       const isKeyBesideWords =
         drawn !== button && styleOf(drawn).position === "absolute" && !drawn.textContent;
@@ -366,7 +368,7 @@ export function findTextFaults(): TextFault[] {
         ...lines
           .filter((line) => {
             const both = shared(line, box);
-            const [x, y] = [(both.left + both.right) / 2, (both.top + both.bottom) / 2];
+            const [x, y] = middleOf(both);
             return least(both) > (line.bottom - line.top) / 2 && !hiderAt(node, x, y);
           })
           .map((line) => outOf(line, box).across),
@@ -404,7 +406,7 @@ export function findTextFaults(): TextFault[] {
     return undefined;
   }
   function inView(node: Element, box: Box): Box {
-    let seen = shared(box, { left: 0, top: 0, right: innerWidth, bottom: innerHeight });
+    let seen = shared(box, windowBox);
     for (const outer of hidingBoxesOf(node)) {
       seen = shared(seen, insideOf(outer));
     }
@@ -412,10 +414,10 @@ export function findTextFaults(): TextFault[] {
   }
 
   const opensForMoment = (node: Element): boolean =>
-    [...upFrom(node)].some((one) => one.matches("dialog, [popover], [role=menu], [role=tooltip]"));
+    upFrom(node).some((one) => one.matches("dialog, [popover], [role=menu], [role=tooltip]"));
 
   function findCovered({ node, text, lines, roller }: Said): void {
-    const button = [...upFrom(node)].find((one) => one.matches("button, a, label, [role=button]"));
+    const button = buttonAround(node);
     const boxes = button ? [...lines, button.getBoundingClientRect()] : lines;
     for (const box of boxes) {
       const seen = inView(node, box);
@@ -444,7 +446,7 @@ export function findTextFaults(): TextFault[] {
   }
 
   const isStuck = (node: Element): boolean =>
-    [...upFrom(node)].some((one) => styleOf(one).position === "sticky");
+    upFrom(node).some((one) => styleOf(one).position === "sticky");
 
   const reachablePart = (node: Element, box: Box): Box =>
     [...hidingBoxesOf(node)]
@@ -457,12 +459,13 @@ export function findTextFaults(): TextFault[] {
   function overlapOf(one: Said, other: Said): Box | undefined {
     const area = one.lines
       .flatMap((line) => other.lines.map((second) => shared(line, second)))
+      .filter((box) => least(box) > 2 * slack)
       .map((box) => reachablePart(one.node, reachablePart(other.node, box)))
       .find((box) => least(box) > 2 * slack);
     if (!area || staysWhileListRolls(one, other)) {
       return undefined;
     }
-    const [x, y] = [(area.left + area.right) / 2, (area.top + area.bottom) / 2];
+    const [x, y] = middleOf(area);
     const isInWindow = least(inView(one.node, area)) > 0;
     const isOneHidden = isInWindow && (hiderAt(one.node, x, y) || hiderAt(other.node, x, y));
     return isOneHidden ? undefined : area;
@@ -493,8 +496,15 @@ export function findTextFaults(): TextFault[] {
       if (!pen || !words || hasNoWords || isWrittenIn || !isSeen(field)) {
         continue;
       }
-      const { fontWeight, fontSize, fontFamily, letterSpacing, wordSpacing } = styleOf(field);
-      const { paddingLeft, paddingRight } = styleOf(field);
+      const {
+        fontWeight,
+        fontSize,
+        fontFamily,
+        letterSpacing,
+        wordSpacing,
+        paddingLeft,
+        paddingRight,
+      } = styleOf(field);
       Object.assign(pen, {
         font: `${fontWeight} ${fontSize} ${fontFamily}`,
         letterSpacing,
