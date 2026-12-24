@@ -17,7 +17,7 @@ const password =
   /(?:password|passwd|client_?secret|secret_?key|api_?key|access_?token)["']?\s*[=:]\s*["']?(?![$<{])(?=[^\s"',]*\d)[^\s"',]{6,}/i;
 const mergeMark = /^(?:<{7}|>{7}) /m;
 const cameraMarks = ["Exif\0\0", "eXIf", "EXIF"];
-/** How a camera announces the place, in both byte orders. */
+/** How a camera announces the place, in both byte orders. magic-id: allow bytes of an Exif tag */
 const placeTags = ["2588040001000000", "8825000400000001"].map((tag) =>
   Buffer.from(tag, "hex").toString("latin1"),
 );
