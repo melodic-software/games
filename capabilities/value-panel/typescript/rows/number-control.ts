@@ -52,7 +52,7 @@ export function numberControl(book: ValueBook, spot: Spot): Control {
     nodes: [written.node, slide.node],
     under: [written.trouble],
     show(now, other) {
-      slide.show(Number(now));
+      slide.show(Number(now), Number(book.valueOf(spot).start));
       slide.mark(other?.letter ?? "", other && Number(other.setting));
       written.show();
     },

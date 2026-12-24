@@ -52,17 +52,12 @@ export function valueRow(screen: PartsScreen, { book, spot, hasEnds = false }: G
   screen.wear(rowStyles);
   const value = book.valueOf(spot);
   const control = controlFor(book, spot);
-  const words = word("value.putBack", {
-    name: value.label,
-    setting: readSetting(value, value.start),
-  });
+  const old = document.createTextNode("");
   const back = make(
     "button",
     {
       type: "button",
       class: "row-back figures",
-      title: words,
-      "aria-label": words,
       onclick: ({ detail }: MouseEvent) => {
         const isFromKeyboard = detail === 0;
         book.reset(spot);
@@ -72,7 +67,7 @@ export function valueRow(screen: PartsScreen, { book, spot, hasEnds = false }: G
       },
     },
     icon("undo"),
-    oldNumber(value),
+    old,
   );
   const node = make(
     "div",
@@ -90,11 +85,23 @@ export function valueRow(screen: PartsScreen, { book, spot, hasEnds = false }: G
       book.reset(spot);
     }
   });
+  function showStart(): void {
+    const kept = book.valueOf(spot);
+    const setting = readSetting(kept, kept.start);
+    const words = word("value.putBack", { name: kept.label, setting });
+    if (back.title !== words) {
+      back.title = words;
+      back.setAttribute("aria-label", words);
+      old.data = oldNumber(kept);
+    }
+  }
+  showStart();
   return {
     node,
     spot,
     fold: () => control.fold?.() ?? false,
     show() {
+      showStart();
       const isDifferent = book.isDifferent(spot);
       const letter = otherSlot[book.activeOf(spot.subject)];
       node.classList.toggle("changed", book.isChanged(spot));
