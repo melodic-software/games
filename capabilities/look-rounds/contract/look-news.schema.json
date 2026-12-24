@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "LookNews",
+  "description": "What a look-round puts into the data of news/1. The names are look.answered, look.finished, and look.closed when the page is no longer served.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["round", "answered", "of", "isFinished", "file"],
+  "properties": {
+    "round": { "type": "string", "description": "Id of the round." },
+    "question": { "type": "string", "description": "Id of the question." },
+    "option": { "type": "string", "description": "Id of the option." },
+    "verdict": { "enum": ["yes", "almost", "no", null] },
+    "answered": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Options with a verdict, in the whole round."
+    },
+    "of": { "type": "integer", "minimum": 0, "description": "Options that ask for one." },
+    "isFinished": { "type": "boolean" },
+    "file": {
+      "type": "string",
+      "description": "The look-answer, which has everything that was said."
+    }
+  }
+}

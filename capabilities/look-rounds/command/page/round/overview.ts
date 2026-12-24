@@ -1,0 +1,108 @@
+import { cap, make, say, setWords, softEnd } from "@melodic-software/screen-parts";
+
+import { hasBegun, type LookAnswer, type Place } from "../answer/answer.ts";
+import { fitRows, fitTiles } from "../options/fit-tiles.ts";
+import { optionTile } from "../options/option-tile.ts";
+import { word } from "../words/own.ts";
+import { progressIn } from "./places.ts";
+import { everyOption, type Plan, type PlannedQuestion } from "./plan.ts";
+
+interface Given {
+  readonly plan: Plan;
+  readonly go: (place: Place) => void;
+  readonly goToQuestion: (question: string) => void;
+  readonly begin: () => void;
+}
+
+const listOf = (lines: readonly string[]): HTMLElement =>
+  make("ul", {}, ...lines.map((line) => make("li", {}, line)));
+
+function openMore(lines: readonly string[]): HTMLElement {
+  const more = make(
+    "details",
+    { class: "later" },
+    make("summary", {}, word("overview.more")),
+    listOf(lines),
+  );
+  more.addEventListener("toggle", () => {
+    if (more.open) {
+      more.scrollIntoView({ block: "nearest" });
+    }
+  });
+  return more;
+}
+
+function wordsBefore({ title, purpose, before, more }: Plan, only?: PlannedQuestion): HTMLElement {
+  const words = make(
+    "div",
+    { class: "before-words" },
+    make("h1", {}, only?.question ?? title),
+    purpose ? make("p", { class: "purpose" }, purpose) : undefined,
+    only?.moment ? make("p", { class: "lead" }, only.moment) : undefined,
+    ...(before.length > 0 ? [make("h2", {}, word("overview.before")), listOf(before)] : []),
+    more.length > 0 ? openMore(more) : undefined,
+  );
+  softEnd(words);
+  return words;
+}
+
+/** Where a round begins: what a person must know, and every question with its pictures. */
+export function openOverview({ plan, go, goToQuestion, begin }: Given) {
+  const only = plan.questions.length === 1 ? plan.questions[0] : undefined;
+  const preparing = make("p", { class: "getting-ready", role: "status" });
+  const questions = make("div", { class: "questions" });
+  const list = make("div", { class: "questions-place" }, questions);
+  softEnd(list);
+  const most = Math.max(...plan.questions.map(({ options }) => options.length));
+  const fit = only
+    ? fitTiles({ place: list, tiles: questions })
+    : fitRows({ place: list, tiles: questions }, { rows: plan.questions.length, most });
+  const beginKey = cap({ words: "", shortcut: word("key.enter") }, begin, "go");
+  const node = make(
+    "article",
+    { class: `overview takes-hands${only ? " is-one" : ""}`, tabindex: "-1" },
+    make(
+      "section",
+      { class: "before" },
+      wordsBefore(plan, only),
+      make("div", { class: "begin" }, beginKey),
+      preparing,
+    ),
+    list,
+  );
+  const tilesOf = (question: PlannedQuestion, answer: LookAnswer, wide: string): HTMLElement[] =>
+    everyOption({ questions: [question] }).map((one) => optionTile(one, { answer, go, wide }));
+  const rowOf = (question: PlannedQuestion, index: number, answer: LookAnswer): HTMLElement =>
+    make(
+      "section",
+      { class: "question-row" },
+      make(
+        "header",
+        {},
+        make(
+          "button",
+          { type: "button", class: "question-name", onclick: () => goToQuestion(question.id) },
+          word("overview.question", { number: index + 1, question: question.question }),
+        ),
+        make(
+          "span",
+          { class: "question-count" },
+          word("round.answered", progressIn([question], answer)),
+        ),
+      ),
+      make("div", { class: "tiles" }, ...tilesOf(question, answer, "18vw")),
+    );
+  return {
+    node,
+    show(answer: LookAnswer): void {
+      setWords(beginKey, word(hasBegun(answer) ? "overview.goOn" : "overview.begin"));
+      questions.replaceChildren(
+        ...(only
+          ? tilesOf(only, answer, "32vw")
+          : plan.questions.map((question, index) => rowOf(question, index, answer))),
+      );
+      fit();
+    },
+    showPreparing: (words: string | undefined): void => say(preparing, words ?? ""),
+  };
+}

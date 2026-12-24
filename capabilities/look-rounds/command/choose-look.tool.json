@@ -1,0 +1,40 @@
+{
+  "$schema": "../../toolbox/contract/tool.schema.json",
+  "summary": "Open the page of a look-round: pictures beside the running game, and answers with words and spots",
+  "input": {
+    "type": "object",
+    "required": ["round"],
+    "properties": {
+      "round": {
+        "reads": "look-round/1",
+        "shellOnly": true,
+        "description": "The questions, the options and their pictures. It can name the command that starts the game."
+      },
+      "practice": {
+        "type": "boolean",
+        "default": false,
+        "description": "Never touch the real answers. Every opening of the page starts anew, and nothing is kept at the end."
+      },
+      "beginWith": {
+        "reads": "look-answer/1",
+        "description": "For practice only: answers that every opening starts with."
+      },
+      "port": {
+        "type": "integer",
+        "minimum": 1024,
+        "maximum": 65535,
+        "default": 4450,
+        "description": "Where the page is served, on this computer only. The browser keeps unsent words for this port, so stay with one."
+      }
+    }
+  },
+  "settings": {
+    "by": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9 -]*$",
+      "default": "owner",
+      "description": "Whose answers these are, as a role. Never a name."
+    }
+  },
+  "writes": "news/1"
+}

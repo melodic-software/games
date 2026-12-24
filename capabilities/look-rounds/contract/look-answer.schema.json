@@ -1,0 +1,91 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "LookAnswer",
+  "description": "What a person said in one look-round. The page writes it after every change, and the next round is made from it.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "format",
+    "version",
+    "round",
+    "title",
+    "by",
+    "changedAt",
+    "isFinished",
+    "questions",
+    "words"
+  ],
+  "properties": {
+    "format": { "const": "look-answer" },
+    "version": { "const": 1 },
+    "round": { "type": "string", "description": "Id of the look-round." },
+    "title": { "type": "string" },
+    "by": { "type": "string", "description": "A role, such as owner or player. Never a name." },
+    "changedAt": { "type": "integer", "minimum": 0, "description": "Milliseconds since 1970." },
+    "isFinished": {
+      "type": "boolean",
+      "description": "The person said that this is all. Every later change turns it back."
+    },
+    "questions": { "type": "array", "items": { "$ref": "#/$defs/question" } },
+    "words": { "type": "string", "description": "About the whole round." },
+    "notes": { "description": "Anything for the people and agents who build it. Never shown." }
+  },
+  "$defs": {
+    "question": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "question", "options"],
+      "properties": {
+        "id": { "type": "string" },
+        "question": { "type": "string" },
+        "options": { "type": "array", "items": { "$ref": "#/$defs/option" } }
+      }
+    },
+    "option": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "verdict", "words", "keep", "wasPlayed", "spots"],
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "verdict": {
+          "enum": ["yes", "almost", "no", null],
+          "description": "yes: it goes on as it is. almost: it goes on and is repaired. no: it is left out, except for what is kept from it."
+        },
+        "words": { "type": "string" },
+        "keep": {
+          "type": "string",
+          "description": "What the next round takes over from this option, whatever the verdict is."
+        },
+        "wasPlayed": {
+          "type": "boolean",
+          "description": "Tried in the running game, and not only seen."
+        },
+        "spots": { "type": "array", "items": { "$ref": "#/$defs/spot" } }
+      }
+    },
+    "spot": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "file", "shows", "point", "means", "words"],
+      "properties": {
+        "id": { "type": "integer", "minimum": 1 },
+        "file": { "type": "string", "path": true, "description": "The picture, film or sound." },
+        "shows": { "type": "string", "description": "What the page called it." },
+        "point": {
+          "type": "array",
+          "items": { "type": "number", "minimum": 0, "maximum": 100 },
+          "minItems": 2,
+          "maxItems": 2,
+          "description": "Right and down, in percent of the whole file."
+        },
+        "seconds": { "type": "number", "minimum": 0, "description": "When, in a film or a sound." },
+        "means": {
+          "enum": ["keep", "change", null],
+          "description": "keep: the next round takes it over, whatever the verdict is. change: it is wrong here."
+        },
+        "words": { "type": "string" }
+      }
+    }
+  }
+}

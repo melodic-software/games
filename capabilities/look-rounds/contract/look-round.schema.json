@@ -1,0 +1,358 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "LookRound",
+  "description": "One round of questions about how something should look, move or sound. A game brings this file and its pictures. The page that asks is made from it.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "version", "id", "title", "answers", "questions"],
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "format": {
+      "const": "look-round"
+    },
+    "version": {
+      "const": 1
+    },
+    "id": {
+      "$ref": "#/$defs/id",
+      "description": "Names the file with the answers. Another round needs another id."
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 60,
+      "description": "The person reads it first, such as: Frog Hop, round 1."
+    },
+    "answers": {
+      "type": "string",
+      "path": true,
+      "description": "Folder for the answers, from the folder of this file. It is made when it is needed."
+    },
+    "purpose": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100,
+      "description": "What the person does here, in one line under the title, such as: Say Yes, Almost or No to each kind of water. Several can get a Yes."
+    },
+    "before": {
+      "type": "array",
+      "maxItems": 5,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 200
+      },
+      "description": "What the person must know before the first question, one sentence or two each. What is only a drawing, what is not finished, what does not count."
+    },
+    "more": {
+      "type": "array",
+      "maxItems": 5,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 200
+      },
+      "description": "What is good to know but not needed to begin. The page shows it when somebody asks for more."
+    },
+    "crop": {
+      "$ref": "#/$defs/piece",
+      "description": "The part of every picture that the page shows, when the rest must not be judged. A picture can have a part of its own."
+    },
+    "game": {
+      "$ref": "#/$defs/game"
+    },
+    "questions": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/question"
+      }
+    },
+    "notes": {
+      "$ref": "#/$defs/notes"
+    }
+  },
+  "$defs": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]{0,59}$"
+    },
+    "notes": {
+      "description": "Anything for the people and agents who build it. Never shown."
+    },
+    "share": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "piece": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["left", "top", "width", "height"],
+      "description": "In shares of the whole picture, from 0 to 1.",
+      "properties": {
+        "left": {
+          "$ref": "#/$defs/share"
+        },
+        "top": {
+          "$ref": "#/$defs/share"
+        },
+        "width": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 1
+        },
+        "height": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 1
+        }
+      }
+    },
+    "game": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "address"],
+      "description": "The running game beside the pictures. It must answer look-talk/1. Left out, the round has pictures, films and sounds only.",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "address": {
+          "type": "string",
+          "pattern": "^http://(localhost|127\\.0\\.0\\.1):([0-9]+|\\{port\\})/",
+          "description": "Where the game answers on this computer. {port} is the free port that the command of serve gets."
+        },
+        "serve": {
+          "type": "string",
+          "pattern": "\\{port\\}",
+          "description": "The command that starts the server of the game, as for --serve of capture. It is stopped again with the page. Left out, the game must run already."
+        },
+        "folder": {
+          "type": "string",
+          "path": true,
+          "description": "Where that command runs. Left out, the current folder."
+        },
+        "keys": {
+          "type": "array",
+          "description": "The keys of the game, for the list of keys. The numbers and Esc belong to the page, also while the game is played.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["shown", "does"],
+            "properties": {
+              "shown": {
+                "type": "string",
+                "maxLength": 20
+              },
+              "does": {
+                "type": "string",
+                "maxLength": 80
+              }
+            }
+          }
+        },
+        "commands": {
+          "type": "array",
+          "maxItems": 3,
+          "description": "What the page can press for the person while the game is played, such as starting again.",
+          "items": {
+            "$ref": "#/$defs/command"
+          }
+        }
+      }
+    },
+    "command": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "words"],
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "The game gets this word."
+        },
+        "words": {
+          "type": "string",
+          "maxLength": 24
+        },
+        "key": {
+          "type": "string",
+          "maxLength": 6,
+          "description": "The same key in the game."
+        }
+      }
+    },
+    "question": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "question", "asks", "options"],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "question": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "description": "What is asked, in one line."
+        },
+        "asks": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "The same for one option, so that Yes, Almost and No answer it, such as: Should the water look like this?"
+        },
+        "moment": {
+          "type": "string",
+          "maxLength": 320,
+          "description": "Where to look, and what is the same in every option."
+        },
+        "whilePlaying": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 320,
+          "description": "What stands above the running game in the place of moment: who the person is there, how to steer, and to what end. Better one line than two."
+        },
+        "startsAt": {
+          "type": "string",
+          "description": "The moment at which the game begins for this question, in a word that the game knows."
+        },
+        "closeUp": {
+          "$ref": "#/$defs/piece",
+          "description": "The part of the pictures that the question is about. Small pictures show only this, and one key comes closer to it."
+        },
+        "moments": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 3,
+          "description": "When every option is shown at more than one moment. The person changes between them.",
+          "items": {
+            "$ref": "#/$defs/moment"
+          }
+        },
+        "options": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 9,
+          "description": "Each has a number key, so there are nine at most.",
+          "items": {
+            "$ref": "#/$defs/option"
+          }
+        },
+        "notes": {
+          "$ref": "#/$defs/notes"
+        }
+      }
+    },
+    "moment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name"],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 14
+        }
+      }
+    },
+    "option": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "about", "shows"],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 28
+        },
+        "about": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 320,
+          "description": "What it is and how to recognize it."
+        },
+        "aboutAt": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 320
+          },
+          "propertyNames": {
+            "$ref": "#/$defs/id"
+          },
+          "description": "What to say in its place at one of the moments of the question, when other things are seen there. The key is the id of the moment."
+        },
+        "doubt": {
+          "type": "string",
+          "maxLength": 180,
+          "description": "What could go wrong with it, said before anybody chooses."
+        },
+        "isToday": {
+          "const": true,
+          "description": "How it is now. Nobody is asked whether to choose it, and one key shows it in the place of another."
+        },
+        "variant": {
+          "description": "What the game is told to show this option. Any JSON value that the game knows. Left out, the option cannot be played."
+        },
+        "shows": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 9,
+          "description": "The first three of one moment are seen, the first one first.",
+          "items": {
+            "$ref": "#/$defs/show"
+          }
+        },
+        "notes": {
+          "$ref": "#/$defs/notes"
+        }
+      }
+    },
+    "show": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "file"],
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 28,
+          "description": "What the person reads on it, such as: Drawn, the goal."
+        },
+        "file": {
+          "type": "string",
+          "path": true,
+          "pattern": "\\.(png|jpe?g|webp|mp4|webm|mp3|ogg|wav|flac)$",
+          "description": "A picture, a film or a sound."
+        },
+        "moment": {
+          "$ref": "#/$defs/id",
+          "description": "One of the moments of the question. Left out, it is seen at every moment."
+        },
+        "isLive": {
+          "const": true,
+          "description": "Taken from the running game. The key that starts the game stands on it."
+        },
+        "hasSound": {
+          "const": true,
+          "description": "A film that can be heard."
+        },
+        "crop": {
+          "$ref": "#/$defs/piece"
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,213 @@
+.options {
+  display: flex;
+  gap: calc(0.5 * var(--u));
+}
+.option {
+  position: relative;
+  flex: none;
+  width: calc(4.25 * var(--u));
+  height: calc(2.4 * var(--u));
+  border-radius: calc(0.1875 * var(--u));
+  background: var(--groove-dark);
+}
+.option[disabled] {
+  opacity: 0.4;
+  cursor: default;
+}
+.small-picture {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  object-fit: cover;
+}
+.small-sound {
+  display: grid;
+  place-items: center;
+  background: var(--key);
+  color: var(--changed);
+}
+.small-sound .icon {
+  width: 30%;
+  height: auto;
+}
+.option[aria-current="true"] {
+  outline: calc(0.15625 * var(--u)) solid var(--on-paint);
+  outline-offset: calc(0.0625 * var(--u));
+}
+.option b {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  min-width: calc(1.125 * var(--u));
+  padding: calc(0.0625 * var(--u)) calc(0.25 * var(--u));
+  border-radius: 0 calc(0.1875 * var(--u)) 0 calc(0.1875 * var(--u));
+  background: var(--slot);
+  font-size: calc(0.875 * var(--u));
+  font-weight: 760;
+  line-height: 1.1;
+  text-align: center;
+}
+[data-verdict="yes"] {
+  --verdict: var(--best);
+}
+[data-verdict="almost"] {
+  --verdict: var(--usable);
+}
+[data-verdict="no"] {
+  --verdict: var(--alarm-edge);
+}
+.sign {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: calc(1.25 * var(--u));
+  height: calc(1.25 * var(--u));
+  border-radius: 50%;
+  background: var(--verdict);
+  color: var(--on-mark);
+}
+.sign[data-verdict=""] {
+  display: none;
+}
+.sign .icon {
+  width: calc(0.8125 * var(--u));
+  height: calc(0.8125 * var(--u));
+  stroke-width: 2.2;
+}
+.option .sign {
+  position: absolute;
+  top: calc(-0.3125 * var(--u));
+  right: calc(-0.3125 * var(--u));
+  box-shadow: 0 0 0 calc(0.125 * var(--u)) var(--paint);
+  animation: land var(--settle) var(--press);
+}
+@keyframes land {
+  from {
+    scale: 2.2;
+    opacity: 0;
+  }
+}
+
+.tile {
+  display: grid;
+  gap: calc(0.4375 * var(--u));
+  width: 100%;
+  min-width: 0;
+}
+.tile-picture {
+  position: relative;
+  display: block;
+}
+.tile-picture small {
+  position: absolute;
+  left: 0;
+  top: 0;
+  padding: calc(0.125 * var(--u)) calc(0.5 * var(--u));
+  border-radius: var(--round) 0;
+  background: var(--glass);
+  color: var(--on-glass);
+  font-size: max(12px, calc(0.8125 * var(--u)));
+  font-weight: 700;
+  line-height: 1.4;
+}
+.tile .small-picture {
+  aspect-ratio: 16 / 9;
+  height: auto;
+  border-radius: var(--round);
+  background: var(--key);
+}
+.tile:hover .small-picture {
+  outline: calc(0.1875 * var(--u)) solid var(--on-ground);
+}
+.option:not([disabled]):hover .small-picture {
+  filter: brightness(1.12);
+}
+.tile-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: calc(0.25 * var(--u)) calc(0.5 * var(--u));
+  line-height: 1.2;
+}
+.tile-name kbd {
+  box-shadow: inset 0 0 0 1px var(--ground-line);
+}
+.tile-name b {
+  flex: 1 1 auto;
+  font-weight: 700;
+  text-wrap: balance;
+}
+.verdict-sign {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 0.4em;
+  font-weight: 700;
+}
+
+.beside {
+  display: grid;
+  grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
+  gap: calc(1 * var(--u));
+  padding: calc(1.125 * var(--u)) calc(1.25 * var(--u)) calc(0.875 * var(--u));
+}
+.beside header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: calc(2.5 * var(--u));
+}
+.beside h1 {
+  font-size: calc(2.25 * var(--u));
+}
+.beside-words {
+  display: grid;
+  gap: calc(0.5 * var(--u));
+  max-width: calc(62 * var(--u));
+}
+.beside-keys {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: calc(1 * var(--u));
+}
+.beside-keys:has(.moments:not([hidden])) {
+  flex-direction: column-reverse;
+  align-items: flex-end;
+  gap: calc(0.625 * var(--u));
+}
+.beside-keys .cap.go {
+  min-height: calc(2.75 * var(--u));
+  font-size: calc(1.125 * var(--u));
+}
+.beside-tiles {
+  display: grid;
+  grid-template-columns: repeat(var(--columns, 2), var(--tile, 30vw));
+  gap: calc(1 * var(--u));
+  place-content: center;
+  min-height: 0;
+}
+.beside-tiles .tile-name {
+  flex-wrap: nowrap;
+  font-size: calc(1.125 * var(--u));
+}
+.beside-tiles .tile-name b {
+  flex: none;
+}
+
+@container frame (max-width: 84em) {
+  .options {
+    order: 1;
+    flex: 1 0 100%;
+  }
+}
+@container frame (max-width: 64em) {
+  .beside {
+    overflow: auto;
+  }
+  .beside header {
+    flex-wrap: wrap;
+    gap: calc(1 * var(--u));
+  }
+}

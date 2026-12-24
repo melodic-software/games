@@ -1,0 +1,28 @@
+{
+  "format": "page-steps",
+  "version": 1,
+  "steps": [
+    { "picture": "flat-noon" },
+    { "press": "l" },
+    { "wait": 300 },
+    { "picture": "ripples-noon" },
+    { "press": "l" },
+    { "wait": 300 },
+    { "picture": "ripples-dusk" },
+    { "press": "l" },
+    { "wait": 300 },
+    { "picture": "glints-noon" },
+    { "press": "l" },
+    { "wait": 300 },
+    { "picture": "glints-dusk" },
+    { "press": "l" },
+    { "wait": 300 },
+    { "picture": "flat-dusk" },
+    { "press": "l" },
+    { "wait": 300 },
+    { "picture": "orange" },
+    { "press": "l" },
+    { "wait": 300 },
+    { "picture": "spotted" }
+  ]
+}

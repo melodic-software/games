@@ -1,0 +1,78 @@
+import type { LookAnswer, Option, Question, Spot } from "../../generated/look-answer.ts";
+
+export type { LookAnswer, Spot };
+export type AnsweredOption = Option;
+export type AnsweredQuestion = Question;
+export type Verdict = NonNullable<Option["verdict"]>;
+export type Meaning = NonNullable<Spot["means"]>;
+export const verdicts: readonly Verdict[] = ["yes", "almost", "no"];
+export const meanings: readonly Meaning[] = ["keep", "change"];
+
+/** One option of one question. */
+export interface Place {
+  readonly question: string;
+  readonly option: string;
+}
+export const isSamePlace = (one: Place, other: Place): boolean =>
+  one.question === other.question && one.option === other.option;
+
+interface Asked {
+  readonly id: string;
+  readonly title: string;
+  readonly questions: readonly {
+    readonly id: string;
+    readonly question: string;
+    readonly options: readonly { readonly id: string; readonly name: string }[];
+  }[];
+}
+
+const nothingSaid = { verdict: null, words: "", keep: "", wasPlayed: false } as const;
+
+/**
+ * A place for everything that is asked, with what was said before. What the round no longer asks
+ * stays too: nobody loses a sentence because a file was changed.
+ */
+export function answerTo(round: Asked, by: string, before: LookAnswer | null): LookAnswer {
+  const questions = round.questions.map(({ id, question, options }): Question => {
+    const said = before?.questions.find((one) => one.id === id);
+    const asked = options.map(({ id: own, name }): Option => {
+      const old = said?.options.find((one) => one.id === own);
+      return { ...nothingSaid, spots: [], ...old, id: own, name };
+    });
+    const others = said?.options.filter((one) => !options.some((own) => own.id === one.id)) ?? [];
+    return { id, question, options: [...asked, ...others] };
+  });
+  const others =
+    before?.questions.filter((one) => !round.questions.some(({ id }) => id === one.id)) ?? [];
+  return {
+    format: "look-answer",
+    version: 1,
+    round: round.id,
+    title: round.title,
+    by,
+    changedAt: before?.changedAt ?? 0,
+    isFinished: before?.isFinished ?? false,
+    questions: [...questions, ...others],
+    words: before?.words ?? "",
+    ...(before?.notes !== undefined && { notes: before.notes }),
+  };
+}
+
+export const optionIn = (answer: LookAnswer, place: Place): Option | undefined =>
+  answer.questions
+    .find(({ id }) => id === place.question)
+    ?.options.find(({ id }) => id === place.option);
+
+export const optionsOf = (answer: LookAnswer): Option[] =>
+  answer.questions.flatMap(({ options }) => options);
+
+/** A spot that says nothing helps nobody in the next round. */
+export const isSaid = ({ words, means }: Spot): boolean => words.trim() !== "" || means !== null;
+
+/** Whether anything was said at all. */
+export const hasBegun = (answer: LookAnswer): boolean =>
+  answer.words !== "" ||
+  optionsOf(answer).some(
+    ({ verdict, words, keep, spots }) =>
+      verdict !== null || words !== "" || keep !== "" || spots.length > 0,
+  );

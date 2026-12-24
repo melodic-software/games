@@ -1,0 +1,158 @@
+import { type ChildProcess, spawn } from "node:child_process";
+import { once } from "node:events";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { type AddressInfo, createServer } from "node:net";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { after } from "node:test";
+import { fileURLToPath } from "node:url";
+
+import { searchForWorkspaceRoot } from "vite";
+
+import type { LookAnswer } from "../generated/look-answer.ts";
+import type { LookNews } from "../generated/look-news.ts";
+import type { LookRound } from "../generated/look-round.ts";
+import type { News } from "../generated/news.ts";
+import { type AnsweredOption, optionIn } from "../page/answer/answer.ts";
+import { type Color, paintPicture } from "./paint-picture.ts";
+import { smallRound } from "./small-round.ts";
+
+const repository = searchForWorkspaceRoot(import.meta.dirname);
+const toolbox = fileURLToPath(import.meta.resolve("@melodic-software/toolbox-command/toolbox.ts"));
+const patienceMilliseconds = 15_000;
+
+const colors: Readonly<Record<string, Color>> = {
+  today: [40, 90, 200],
+  ripples: [120, 200, 220],
+  glints: [180, 180, 190],
+  orange: [230, 120, 40],
+  spotted: [220, 200, 60],
+};
+
+export type HeardNews = News & { readonly data: LookNews };
+
+export async function freePort(): Promise<number> {
+  const server = createServer().listen(0, "127.0.0.1");
+  await once(server, "listening");
+  const { port } = server.address() as AddressInfo;
+  server.close();
+  await once(server, "close");
+  return port;
+}
+
+async function until(isTrue: () => boolean, what: () => string): Promise<void> {
+  const end = Date.now() + patienceMilliseconds;
+  while (!isTrue()) {
+    if (Date.now() > end) {
+      throw new Error(`It did not happen: ${what()}`);
+    }
+    await new Promise((done) => setTimeout(done, 25));
+  }
+}
+
+/** A folder with a round, and the real command that opens it. Gone afterwards. */
+export function openPracticeRound(round: LookRound = smallRound()) {
+  const folder = mkdtempSync(join(tmpdir(), "look-rounds-"));
+  const roundFile = join(folder, "round.json");
+  const answerFile = join(folder, "answers", `${round.id}.json`);
+  mkdirSync(join(folder, "pictures"));
+  for (const [name, color] of Object.entries(colors)) {
+    const file = join(folder, "pictures", `${name}.png`);
+    writeFileSync(
+      file,
+      paintPicture({ width: 64, height: 36 }, () => color),
+    );
+  }
+  writeFileSync(roundFile, JSON.stringify(round));
+
+  let program: ChildProcess | undefined;
+  let said = "";
+  let trouble = "";
+  let port: string | undefined;
+
+  async function start(...more: readonly string[]): Promise<string> {
+    port ??= String(await freePort());
+    trouble = "";
+    const words = ["choose-look", "--round", roundFile, "--port", port, "--json", ...more];
+    const started = spawn(process.execPath, [toolbox, "--root", repository, ...words], {
+      cwd: folder,
+      env: { ...process.env, XDG_CONFIG_HOME: join(folder, "no-settings") },
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    program = started;
+    started.stdout.on("data", (piece) => {
+      said += piece;
+    });
+    started.stderr.on("data", (piece) => {
+      trouble += piece;
+    });
+    await until(
+      () => trouble.includes("Ctrl+C") || started.exitCode !== null,
+      () => "the page opens",
+    );
+    if (started.exitCode !== null) {
+      throw new Error(trouble);
+    }
+    return /http:\S+/.exec(trouble)?.[0] ?? "";
+  }
+  async function stop(): Promise<void> {
+    if (program && program.exitCode === null) {
+      const ended = once(program, "exit");
+      program.kill("SIGTERM");
+      await ended;
+    }
+  }
+  after(async () => {
+    await stop();
+    rmSync(folder, { recursive: true, force: true });
+  });
+  const news = (): HeardNews[] =>
+    said
+      .split("\n")
+      .filter(Boolean)
+      .map((line) => JSON.parse(line));
+  const answer = (): LookAnswer | undefined => {
+    try {
+      return JSON.parse(readFileSync(answerFile, "utf8"));
+    } catch {
+      return undefined;
+    }
+  };
+  return {
+    folder,
+    answerFile,
+    start,
+    stop,
+    news,
+    answer,
+    verdicts: (): Record<string, string> =>
+      Object.fromEntries(
+        (answer()?.questions ?? []).flatMap(({ id: question, options }) =>
+          options.flatMap(({ id, verdict }) => (verdict ? [[`${question}/${id}`, verdict]] : [])),
+        ),
+      ),
+    put(file: string, content: string): void {
+      mkdirSync(dirname(file), { recursive: true });
+      writeFileSync(file, content);
+    },
+    saved(place: string, isRight: (own: AnsweredOption) => boolean): Promise<void> {
+      const [question = "", option = ""] = place.split("/");
+      const own = (): AnsweredOption | undefined => {
+        const now = answer();
+        return now && optionIn(now, { question, option });
+      };
+      return until(
+        () => {
+          const now = own();
+          return now !== undefined && isRight(now);
+        },
+        () => `${place} is saved. The file has ${JSON.stringify(own())}`,
+      );
+    },
+    heard: (isRight: (one: HeardNews) => boolean): Promise<void> =>
+      until(
+        () => news().some(isRight),
+        () => `this news. Heard so far: ${said}`,
+      ),
+  };
+}

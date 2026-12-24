@@ -1,0 +1,99 @@
+import { type Saving, saving } from "@melodic-software/screen-parts";
+
+import type { Opening, Plan, Sent } from "../round/plan.ts";
+import { answerTo, type LookAnswer } from "./answer.ts";
+import { type KeptDraft, openDrafts, passingShelf, sortDrafts } from "./drafts.ts";
+import { takenOver } from "./taken-over.ts";
+
+const pauseMilliseconds = 300;
+
+export type Trouble =
+  { readonly kind: "unreachable"; readonly error: unknown } | { readonly kind: "taken over" };
+
+const post = (address: string, content: unknown, signal?: AbortSignal): Promise<Response> =>
+  fetch(address, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(content),
+    ...(signal && { signal }),
+  });
+
+async function refuseTrouble(response: Response): Promise<Response> {
+  if (!response.ok) {
+    throw new Error(await response.text());
+  }
+  return response;
+}
+
+export interface AnswerSaving {
+  readonly node: HTMLElement;
+  readonly plan: Plan;
+  /** How the round stands when this page is opened. */
+  readonly start: LookAnswer;
+  /** What other windows could not save, and the file does not say. Newest first. */
+  readonly toAsk: readonly KeptDraft[];
+  save(answer: LookAnswer): void;
+  /** The person took this draft or dropped it. */
+  settle(draft: KeptDraft): void;
+}
+
+/** Sends each change to the file. What could not be sent stays in the browser, also when the page is closed. */
+export async function openAnswerSaving(
+  tell: (trouble: Trouble | undefined) => void,
+): Promise<AnswerSaving> {
+  const opened = await refuseTrouble(await post("/opening", {}));
+  const { visit, plan, answer: found }: Opening = await opened.json();
+  const answer = answerTo(plan, plan.by, found);
+  const drafts = openDrafts(plan.isPractice ? passingShelf() : localStorage, plan.id);
+  const place = drafts.placeOf(visit);
+  const knows = new Set([answer.changedAt]);
+  let newest = answer.changedAt;
+  let isTakenOver = false;
+
+  const saver: Saving<LookAnswer> = saving({
+    async send(content, signal) {
+      knows.add(content.changedAt);
+      const sent: Sent = { visit, knows: [...knows], answer: content };
+      try {
+        const response = await post("/answer", sent, signal);
+        if (response.status === takenOver) {
+          isTakenOver = true;
+          saver.node.hidden = true;
+          tell({ kind: "taken over" });
+          return;
+        }
+        await refuseTrouble(response);
+      } catch (error) {
+        tell({ kind: "unreachable", error });
+        throw error;
+      }
+      if (newest === content.changedAt) {
+        drafts.drop(place);
+      }
+      tell(undefined);
+    },
+  });
+  const save = (content: LookAnswer): void => {
+    newest = content.changedAt;
+    drafts.keep(place, { knows: [...knows], answer: content });
+    if (!isTakenOver) {
+      saver.give(content, pauseMilliseconds);
+    }
+  };
+
+  const { goesOn, toAsk, done } = sortDrafts(drafts.all(), answer);
+  if (goesOn) {
+    save(goesOn.answer);
+  }
+  for (const old of [...done, ...(goesOn ? [goesOn] : [])]) {
+    drafts.drop(old.place);
+  }
+  return {
+    node: saver.node,
+    plan,
+    start: goesOn?.answer ?? answer,
+    toAsk,
+    save,
+    settle: (draft) => drafts.drop(draft.place),
+  };
+}
