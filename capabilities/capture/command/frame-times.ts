@@ -22,14 +22,24 @@ export function recordFrames(context: BrowserContext): Promise<unknown> {
   return context.addInitScript(recordFrameStarts);
 }
 
+function explainSilence(error: unknown): never {
+  throw error instanceof errors.TimeoutError
+    ? new Error("The page stopped answering. Look for a loop that never ends.")
+    : error;
+}
+
+/** Playwright presses keys, moves the mouse and reads values without a time limit. Asking seldom keeps frame times true. */
+export async function failWhenFrozen(page: Page, patienceMilliseconds: number): Promise<never> {
+  while (true) {
+    await page.waitForTimeout(patienceMilliseconds);
+    await page.waitForFunction(() => true).catch(explainSilence);
+  }
+}
+
 export async function takeFrameTimes(page: Page): Promise<number[]> {
   const taken = await page
     .waitForFunction(() => window.captureFrameStarts?.splice(0), undefined, { polling: 50 })
-    .catch((error) => {
-      throw error instanceof errors.TimeoutError
-        ? new Error("The page stopped answering. Look for a loop that never ends.")
-        : error;
-    });
+    .catch(explainSilence);
   const starts = (await taken.jsonValue()) ?? [];
   return starts.slice(1).map((start, index) => start - (starts[index] ?? start));
 }

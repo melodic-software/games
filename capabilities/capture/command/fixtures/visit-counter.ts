@@ -22,8 +22,7 @@ const server = createServer(({ url }, response) => {
   }
   const visits = readdirSync(data).length;
   writeFileSync(join(data, `visit-${visits}`), "");
-  const breaks = fault === "page breaks" || visits > 1;
-  const script = breaks ? `throw new Error("${visits} came before")` : "";
+  const script = visits > 1 ? `throw new Error("${visits} came before")` : "";
   response.writeHead(200, { "content-type": "text/html" });
   response.end(`<!doctype html><title>Counter</title><p>Saved</p><script>${script}</script>`);
   if (visits > 0 && fault === "ends halfway") {

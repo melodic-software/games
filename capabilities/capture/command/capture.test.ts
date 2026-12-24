@@ -13,7 +13,7 @@ function sizeOf(picture: string): string {
   return `${header.readUInt32BE(0)}x${header.readUInt32BE(4)}`;
 }
 
-describe("a page in a real browser", { concurrency: 5, ...withChromium }, () => {
+describe("a page in a real browser", { concurrency: 3, ...withChromium }, () => {
   test("each picture step gives one picture at each size", async () => {
     const folder = join(scratch, "sizes");
     const { pictures, frameMilliseconds, errors } = await tryPage("playground.html", {
@@ -110,7 +110,14 @@ describe("a page in a real browser", { concurrency: 5, ...withChromium }, () => 
       { url: "http://localhost:1/", patience: 1 },
       /Could not open http:\/\/localhost:1\//,
     ],
-    ["freezes", "stuck.html", { patience: 2 }, /The page stopped answering/],
+    ["freezes", "stuck.html", { patience: 2 }, /^The page stopped answering/],
+    ["freezes after an answer", "stuck.html#after-an-answer", { patience: 1 }, /^The page stopped/],
+    [
+      "freezes at a key",
+      "stuck.html#at-a-key",
+      { patience: 1, steps: stepsFrom({ press: "a" }) },
+      /^Step 1 \{"press":"a"\} failed at 640x480. The page stopped answering/,
+    ],
     [
       "lacks what a step needs",
       "playground.html",

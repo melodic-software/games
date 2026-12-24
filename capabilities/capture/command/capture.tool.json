@@ -38,7 +38,7 @@
       "patience": {
         "type": "integer",
         "minimum": 1,
-        "description": "Seconds to wait for a server that is still starting, for the page to load, and for each step to become possible.",
+        "description": "Seconds to wait for a server that is still starting, for the page to load, and for each step to become possible. A page that stays silent for as long is reported as stuck.",
         "default": 10
       }
     }

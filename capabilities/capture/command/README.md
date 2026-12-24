@@ -62,6 +62,7 @@ No automatic test starts it, because it takes the graphics card of whoever works
 
 - **Sizes are taken together only when drawn in software.** They share the processors then, and frame times mean nothing anyway. With a graphics card they would slow each other down, so they wait for each other. Each page keeps its full time either way, because errors are caught during it.
 - **An error of the page is part of the answer**, so a size that fails does not stop the others. Only what stops the browser ends the capture.
+- **A page is asked now and then whether it still answers.** Playwright presses keys and moves the mouse without a time limit, so a game that loops forever at a key would never end a capture. It is asked once for each `--patience`, because every question costs the page time.
 - **No picture is "nearly the same".** `compare-pictures` has no tolerance. Whoever wants one has to look.
 - **A page that never gives the same picture twice is `moving`**, even if one of its pictures returns. Such pictures tell nothing about the next one.
 - **Bytes are compared before dots**, because reading a PNG takes far longer.

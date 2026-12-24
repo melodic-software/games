@@ -6,7 +6,7 @@ import { stripVTControlCharacters } from "node:util";
 import type { Browser, ConsoleMessage, Page } from "playwright-core";
 
 import { blockedBySandbox, Failure } from "./failures.ts";
-import { recordFrames, summarizeFrames, takeFrameTimes } from "./frame-times.ts";
+import { failWhenFrozen, recordFrames, summarizeFrames, takeFrameTimes } from "./frame-times.ts";
 import type { Captured } from "./generated/captured.ts";
 import { savesOnServer, startServer } from "./page-server.ts";
 import { pretendPointerLock } from "./pretend-pointer-lock.ts";
@@ -155,17 +155,19 @@ async function captureAtSize(
 
   await openPage(page, url);
   await page.waitForTimeout(waitMilliseconds);
-  await measurement.drop();
+  const frozen = failWhenFrozen(page, patienceMilliseconds);
+  const unlessFrozen = <Result>(work: Promise<Result>) => Promise.race([work, frozen]);
+  await unlessFrozen(measurement.drop());
   for (const [index, step] of steps.entries()) {
-    await performStep(page, step, savePicture).catch((error) => {
+    await unlessFrozen(performStep(page, step, savePicture)).catch((error) => {
       throw new Error(
         `Step ${index + 1} ${JSON.stringify(step)} failed at ${size}. ${readMessage(error)}`,
       );
     });
   }
-  await measurement.keepUntilLongEnough();
+  await unlessFrozen(measurement.keepUntilLongEnough());
   if (!steps.some(({ picture }) => picture)) {
-    await savePicture(null);
+    await unlessFrozen(savePicture(null));
   }
   findings.frameTimes.push(...measurement.frameTimes);
 }
