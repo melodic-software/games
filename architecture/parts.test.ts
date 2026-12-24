@@ -1,20 +1,20 @@
 import assert from "node:assert/strict";
 import { cpSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
-import { dirname, join, relative } from "node:path";
+import { join, relative } from "node:path";
 import test from "node:test";
 
 import { realUsers } from "./checks/uses.ts";
-import { looseWordsIn } from "./loose-words.ts";
 import { makeGame } from "./make-game.ts";
-import { openRepository } from "./repository.ts";
-import { askGit } from "./run.ts";
-import { addTool, commit, merge, put, tryChecks } from "./try-checks.ts";
+import { house, openRepository, readJson, readText } from "./repository.ts";
+import { addCommand, addTool, merge, put, tryChecks } from "./try-checks.ts";
 
-const { accepts, refuses, reportAfter, good, workshop, elsewhere } = tryChecks((root) => {
-  makeGame(root, { folder: "games/kites", engine: "browser", mayBeSold: false });
-  makeGame(root, { folder: "games/lamps", engine: "browser", mayBeSold: false });
-  addTool(root, "counting");
-});
+const { accepts, refuses, inspectAfter, reportAfter, good, workshop, elsewhere } = tryChecks(
+  (root) => {
+    makeGame(root, { folder: "games/kites", engine: "browser", mayBeSold: false });
+    makeGame(root, { folder: "games/lamps", engine: "browser", mayBeSold: false });
+    addTool(root, "counting");
+  },
+);
 const part = "capabilities/counting";
 
 refuses(
@@ -35,16 +35,6 @@ accepts("files that share a third, and a circle in code that others wrote", (roo
   put(root, "games/kites/vendor/knot/LICENSE", "MIT\n");
 });
 
-const addCommand = (root: string, manifest: object): void => {
-  const folder = "capabilities/timing/command";
-  put(root, "capabilities/timing/capability.json", {
-    summary: "Times",
-    useWhen: ["You time"],
-    pieces: { command: { test: ["node", "--test"] } },
-  });
-  put(root, `${folder}/package.json`, { name: "@melodic-software/timing-command", ...manifest });
-  put(root, `${folder}/clock.ts`, "export const clock = 1;\n");
-};
 const usesClock = (root: string): void =>
   merge(root, `${part}/typescript/package.json`, {
     devDependencies: { "@melodic-software/timing-command": "*" },
@@ -59,19 +49,42 @@ refuses(
   "a command that others use, with every file open to them",
   /timing\/command\/package\.json is used by capabilities\/counting\/typescript, and has no door/,
   (root) => {
-    addCommand(root, {});
+    addCommand(root);
     usesClock(root);
   },
 );
 accepts("a command that nobody uses, and a library that offers one more file", (root) => {
-  addCommand(root, {});
+  addCommand(root);
   merge(root, `${part}/typescript/package.json`, {
     exports: { ".": "./index.ts", "./colors.json": "./colors.json" },
   });
 });
+refuses(
+  "a star in a door that lets out code",
+  /typescript\/package\.json has a star in its door, so \.\/\S+\.ts can be imported/,
+  (root) =>
+    merge(root, `${part}/typescript/package.json`, {
+      exports: { ".": "./index.ts", "./*": [{ types: null, default: "./*" }] },
+    }),
+);
+accepts("a star in a door that lets out only pictures", (root) => {
+  merge(root, `${part}/typescript/package.json`, {
+    exports: { ".": "./index.ts", "./pictures/*": "./pictures/*" },
+  });
+  put(root, `${part}/typescript/pictures/dot.json`, { size: 1 });
+});
 accepts("a command that says what others may use", (root) => {
   addCommand(root, { exports: { "./clock.ts": "./clock.ts" } });
   usesClock(root);
+});
+accepts("an add-on for an engine, which has its own names and no door", (root) => {
+  const ignored = "unity/starter/.gitignore";
+  put(root, `${part}/unity/.gitignore`, readText(house, `architecture/engines/${ignored}`));
+  merge(root, `${part}/capability.json`, {
+    pieces: { typescript: { test: ["node", "--test"] }, unity: { notTested: "It is a try" } },
+  });
+  put(root, `${part}/unity/package.json`, { name: "com.melodic-software.counting" });
+  put(root, `${part}/unity/count.test.cs`, '// Reads "../contract/count.example.json"\n');
 });
 refuses(
   "a part that is read behind its door",
@@ -93,6 +106,27 @@ refuses(
 accepts("a name that only sounds like it, and any name inside a game", (root) => {
   put(root, `${part}/typescript/keep.ts`, "export const orderOfSand = 1;\n");
   put(root, "games/kites/keep.ts", twoJobs);
+});
+accepts("the same words in a comment and in a text", (root) =>
+  put(
+    root,
+    `${part}/typescript/keep.ts`,
+    '// Takes a function or a number, and a type and a size\nexport const say = "a class or an enum";\n',
+  ),
+);
+accepts("the same name in code that others wrote, or that was made from a format", (root) => {
+  put(root, `${part}/typescript/vendor/knot/keep.ts`, twoJobs);
+  put(root, `${part}/typescript/vendor/knot/LICENSE`, "MIT\n");
+  put(root, `${part}/contract/keep.schema.json`, {
+    title: ["Load", "Or", "Save"].join(""),
+    type: "object",
+  });
+  put(root, `${part}/contract/keep.example.json`, {});
+  put(
+    root,
+    `${part}/typescript/kept.ts`,
+    'export type { LoadOrSave } from "./generated/keep.ts";\n',
+  );
 });
 
 const usesPart = (root: string, folder: string): void => {
@@ -139,170 +173,119 @@ test("a part with one use is named at the end of every run", async () => {
     [part],
   );
 });
-test("two pieces of one part are one use", () => {
+const usersAfter = (change: (root: string) => void): string[] => {
   const root = mkdtempSync(join(workshop, "uses-"));
   cpSync(good, root, { recursive: true });
-  for (const piece of ["typescript", "three"]) {
-    put(root, `capabilities/flags/${piece}/index.ts`, 'import "@melodic-software/counting";\n');
-  }
-  assert.deepEqual(realUsers(openRepository(root), "counting"), ["capabilities/flags"]);
-});
-
-const inPage = (line: string): string =>
-  `export function show(node: HTMLElement): void {\n  ${line}\n}\n`;
-refuses(
-  "words of a library in its code, without a file of words anywhere",
-  /show\.ts:2 says "Press a part" to people, in the code\. Move the text to .*typescript\/words\/en\.json/,
-  (root) => put(root, `${part}/typescript/show.ts`, inPage('node.textContent = "Press a part";')),
-);
-refuses("words that a page only imports", /names\.ts:1 says "Nothing yet\."/, (root) => {
-  addCommand(root, {});
-  put(
-    root,
-    "capabilities/timing/command/page.ts",
-    `import { empty } from "./names.ts";\n${inPage("node.append(empty);")}`,
-  );
-  put(root, "capabilities/timing/command/names.ts", 'export const empty = "Nothing yet.";\n');
-});
-accepts(
-  "what a command says to whoever started it, and what an error says to a builder",
-  (root) => {
-    addCommand(root, {});
-    put(root, "capabilities/timing/command/say.ts", 'export const missing = "Give it a file.";\n');
-    put(root, `${part}/typescript/show.ts`, inPage('throw new Error("Give it a node");'));
-  },
-);
-test("words are told apart from what is for the program", () => {
-  for (const [code, text] of [
-    ['make("p", {}, "Press a part");', "Press a part"],
-    ['node.title = "values";', "values"],
-    ['node.setAttribute("title", "off");', "off"],
-    ['make("input", { "aria-label": "name" });', "name"],
-    ['node.innerHTML = "<p>Press a part</p>";', "Press a part"],
-    ['node.innerHTML = `<i class="lamp" title="on"></i>`;', "on"],
-    ["say(`$" + "{count} are left over`);", "0 are left over"],
-    ['throw new RangeError("Give a number");', "Give a number"],
-    ['node.innerHTML = `<path d="M3 8.4l3.2 3.2" class="line"/>`;', undefined],
-    ['node.className = "head of page";', undefined],
-    ['node.setAttribute("class", "head of page");', undefined],
-    ['cap(close, "small latch");', undefined],
-    ['import { a } from "./Some file.ts";', undefined],
-    ['if (event.key === "Escape") close();', undefined],
-    ['node.querySelector("dialog button of it");', undefined],
-    ['const context = canvas.getContext("webgpu") ?? "WebGPU";', undefined],
-    ['word("views.title");', undefined],
-  ] as const) {
-    const found = looseWordsIn("some.ts", code).map((one) => one.text);
-    assert.deepEqual(found, text === undefined ? [] : [text], code);
-  }
-});
-
-const nameList = (root: string, path: string): void => {
-  askGit(root, "config", "games.privateWords", path);
+  change(root);
+  return realUsers(openRepository(root), "counting");
 };
-const keepPrivate = (root: string, list = "# Not told yet\n\nPaper Moon\nAda Marble\n"): void => {
-  const folder = mkdtempSync(join(dirname(root), "list-"));
-  put(folder, "words.txt", list);
-  nameList(root, join(folder, "words.txt"));
-};
-for (const [name, text] of [
-  ["as it is written", "// As in paper moon, but smaller"],
-  ["in the name of something", "export const isPaperMoonOpen = true;"],
-  ["in an address", 'export const from = "paper-moon/tide";'],
-  ["in capitals", "export const PAPER_MOON = 1;"],
+const asksForPart = 'import "@melodic-software/counting";\n';
+test("two pieces of one part are one use", () => {
+  const users = usersAfter((root) => {
+    put(root, "capabilities/flags/typescript/index.ts", asksForPart);
+    put(root, "capabilities/flags/three/index.ts", asksForPart);
+  });
+  assert.deepEqual(users, ["capabilities/flags"]);
+});
+for (const [name, path, text] of [
+  ["through another file of its door", "wind.ts", 'import "@melodic-software/counting/more.ts";\n'],
+  ["in a page's own look", "wind.css", '@import "@melodic-software/counting/look.css";\n'],
+  ["by its folder, as an engine does", "wind.cfg", "path=capabilities/counting/godot\n"],
 ] as const) {
-  refuses(
-    `a private name ${name}`,
-    /tide\.ts says what must stay private: line 3 of your list/,
-    (root) => {
-      keepPrivate(root);
-      put(root, "games/kites/tide.ts", `${text}\n`);
-    },
-  );
+  test(`a use ${name} counts`, () => {
+    assert.deepEqual(
+      usersAfter((root) => put(root, `games/kites/${path}`, text)),
+      ["games/kites"],
+    );
+  });
 }
-refuses(
-  "a private name as the name of a file",
-  /^The name of a file .* line 4 of your list/,
-  (root) => {
-    keepPrivate(root);
-    put(root, "games/kites/ada-marble.ts", "export {};\n");
-  },
-);
-refuses("a private name in the name of a branch", /The branch says what must stay/, (root) => {
-  keepPrivate(root);
-  commit(root);
-  askGit(root, "switch", "--quiet", "--create", "feat/paper-moon");
-});
-refuses("a private name in a message", /The message of commit \w+ says.*Do not push/, (root) => {
-  keepPrivate(root);
-  commit(root, "feat: lights\n\nFor Paper Moon.");
-});
-refuses("a private name that a later commit takes out", /A file in commit \w{8} says/, (root) => {
-  keepPrivate(root);
-  put(root, "games/kites/tide.ts", "// Paper Moon\n");
-  commit(root);
-  put(root, "games/kites/tide.ts", "// Something\n");
-  commit(root);
-});
-refuses("a list inside this repository", /The list of private words lies inside this/, (root) => {
-  put(root, "docs/words.txt", "Paper Moon\n");
-  nameList(root, join(root, "docs/words.txt"));
-});
-refuses(
-  "a list that is gone",
-  /could not be looked for: .* names a file that is not there/,
-  (root) => nameList(root, join(root, "../gone.txt")),
-);
-refuses("a list without words", /The list of private words is empty/, (root) =>
-  keepPrivate(root, "# None\n"),
-);
-accepts("words that only look like a private name", (root) => {
-  keepPrivate(root);
-  put(
-    root,
-    "games/kites/tide.ts",
-    '// Newspaper moons, and Ada marbles\nexport const p = "paper";\n',
-  );
-});
-accepts(
-  "a private name in a private repository",
-  (root) => {
-    keepPrivate(root);
-    put(root, "games/kites/tide.ts", "// Paper Moon\n");
-  },
-  elsewhere,
-);
-test("a computer without a list says that nobody looked", async () => {
-  const { gaps } = await reportAfter((root) => nameList(root, ""));
-  assert.match([...gaps.keys()].join(), /a name is in here that must stay private\. .* no list/);
-});
+for (const [name, path, text] of [
+  ["in a starter", "architecture/engines/browser/starter/count.ts", asksForPart],
+  ["in a fixture", "games/kites/fixtures/count.ts", asksForPart],
+  ["in a file for people", "games/kites/wind.md", '"@melodic-software/counting"\n'],
+  ["that is only a comment", "games/kites/wind.ts", '// Like "@melodic-software/counting"\n'],
+  [
+    "of a part with a longer name",
+    "games/kites/wind.ts",
+    'import "@melodic-software/counting-up";\n',
+  ],
+  ["of its own tests", "capabilities/counting/three/index.ts", asksForPart],
+] as const) {
+  test(`a use ${name} does not count`, () => {
+    assert.deepEqual(
+      usersAfter((root) => put(root, path, text)),
+      [],
+    );
+  });
+}
 
+const pathFromKites = (root: string, path: string): string =>
+  relative(join(root, "games/kites"), join(root, path));
 const linkPart = (root: string, path = "capabilities/counting/typescript"): void => {
   const copy = join(root, "../copy");
   mkdirSync(copy, { recursive: true });
   cpSync(join(good, "capabilities"), join(copy, "capabilities"), { recursive: true });
   put(copy, "architecture/check.ts", "");
   rmSync(join(root, "capabilities"), { recursive: true });
-  const target = relative(join(root, "games/kites"), join(copy, path));
   merge(root, "games/kites/package.json", {
-    dependencies: { "@melodic-software/counting": `file:${target}` },
+    dependencies: {
+      "@melodic-software/counting": `file:${pathFromKites(root, `../copy/${path}`)}`,
+    },
   });
   put(root, "games/kites/count.ts", 'export { next } from "@melodic-software/counting";\n');
 };
-accepts("a private game that links a part", (root) => linkPart(root), elsewhere);
-refuses("a public game that links a part by its path", /reaches outside its own folder/, (root) =>
-  linkPart(root),
+const letServerRead = (root: string, path: string): void =>
+  put(root, "games/kites/vite.config.ts", `export default ["${pathFromKites(root, path)}"];\n`);
+accepts(
+  "a private game that links a part, and lets its server read the copy",
+  (root) => {
+    linkPart(root);
+    letServerRead(root, "../copy");
+  },
+  elsewhere,
+);
+test("a private game that names a linked part by its path outside its package.json", async () => {
+  const told = await inspectAfter((root) => {
+    linkPart(root);
+    const target = pathFromKites(root, "../copy/capabilities/counting/typescript");
+    put(root, "games/kites/wind.json", { part: target });
+  }, elsewhere);
+  assert.match(told, /wind\.json reaches outside its own folder/);
+});
+refuses(
+  "a public game that links a part by its path",
+  /reaches outside its own folder: \.\.[\s\S]*asks for @melodic-software\/counting, which is no tool/,
+  (root) => linkPart(root),
+);
+refuses(
+  "a public game that lets its server read a copy",
+  /vite\.config\.ts reaches outside/,
+  (root) => {
+    linkPart(root);
+    letServerRead(root, "../copy");
+  },
 );
 test("a private game that links a part and goes around its door, or links something else", async () => {
-  const { problems } = await reportAfter((root) => {
+  const told = await inspectAfter((root) => {
     linkPart(root, "capabilities/counting");
-    put(
-      root,
-      "games/kites/wind.ts",
-      'import "../../../copy/capabilities/counting/typescript/a.ts";\n',
-    );
+    const copy = pathFromKites(root, "../copy");
+    put(root, "games/kites/wind.ts", `import "${copy}/capabilities/counting/typescript/a.ts";\n`);
+    put(root, "games/kites/wind.json", { copy });
+    letServerRead(root, "../other");
   }, elsewhere);
-  const told = problems.map(({ where, what, fix }) => `${where} ${what}. ${fix}`).join("\n");
   assert.match(told, /asks for @melodic-software\/counting, which is no tool/);
   assert.match(told, /wind\.ts reaches outside .* npm install \.\.\/copy\/capabilities\/counting/);
+  assert.match(told, /wind\.json reaches outside/);
+  assert.match(told, /vite\.config\.ts reaches outside its own folder: \S+\/other/);
+});
+test("a private game that links a part under another name", async () => {
+  const told = await inspectAfter((root) => {
+    linkPart(root);
+    const { dependencies } = readJson(root, "games/kites/package.json");
+    const path = dependencies["@melodic-software/counting"];
+    merge(root, "games/kites/package.json", {
+      dependencies: { "@melodic-software/numbers": path },
+    });
+  }, elsewhere);
+  assert.match(told, /asks for @melodic-software\/numbers, which is no tool/);
 });

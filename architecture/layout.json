@@ -1,5 +1,13 @@
 {
-  "rootFolders": [".github", "architecture", "capabilities", "docs", "experiments", "games"],
+  "rootFolders": [
+    ".github",
+    ".lefthook",
+    "architecture",
+    "capabilities",
+    "docs",
+    "experiments",
+    "games"
+  ],
   "rootFiles": [
     ".*",
     "*.{json,jsonc,toml,yaml,yml}",

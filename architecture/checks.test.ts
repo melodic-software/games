@@ -636,6 +636,16 @@ refuses(
   twoCommits((root) => put(root, "games/kites/kit.h", ["Valve", "Confidential"].join(" "))),
 );
 refuses(
+  "a packed file that a later commit only gives another name",
+  /kit\.zip in commit \w{8} looks like .*Do not push/,
+  (root) => {
+    put(root, "games/kites/kit.zip", "kit\n");
+    commit(root);
+    askGit(root, "mv", "games/kites/kit.zip", "games/kites/kit.txt");
+    commit(root);
+  },
+);
+refuses(
   "a large file that a later commit deletes",
   /film\.mp4 in commit \w{8} is 11\.0 MB/,
   twoCommits((root) => put(root, "games/kites/film.mp4", Buffer.alloc(11_000_000))),

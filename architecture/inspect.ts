@@ -18,17 +18,22 @@ import { checkPublishing } from "./checks/publishing.ts";
 import { checkReferences } from "./checks/references.ts";
 import { checkUses } from "./checks/uses.ts";
 import { checkWords } from "./checks/words.ts";
+import type { Outgoing } from "./outgoing.ts";
 import type { Report } from "./report.ts";
 import { listFiles, openRepository, type Repository } from "./repository.ts";
 
 /** Every check that only reads files. Stops early when a file others depend on is broken. */
-export async function inspect(root: string, report: Report): Promise<Repository | undefined> {
+export async function inspect(
+  root: string,
+  report: Report,
+  outgoing?: Outgoing,
+): Promise<Repository | undefined> {
   const files = listFiles(root);
   checkFormats(files, root, report);
   if (report.problems.length > 0) {
     return undefined;
   }
-  const repository = openRepository(root);
+  const repository = openRepository(root, outgoing);
   checkLayout(repository, report);
   if (report.problems.length > 0) {
     return undefined;

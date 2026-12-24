@@ -1,3 +1,4 @@
+import { isCode } from "../imports.ts";
 import type { Report } from "../report.ts";
 import {
   filesIn,
@@ -31,10 +32,11 @@ const nameOfPiece = ({ capability, host }: Piece): string =>
   `${scope}${capability}${host === "typescript" ? "" : `-${host}`}`;
 
 function checkDoor(
-  { packages }: Repository,
+  repository: Repository,
   { piece, own }: { piece: Piece; own: Package },
   report: Report,
 ): void {
+  const { packages } = repository;
   const path = `${piece.folder}/package.json`;
   const name = nameOfPiece(piece);
   const door: unknown = own.manifest["exports"];
@@ -47,6 +49,14 @@ function checkDoor(
       path,
       "has another door than the rest, or none",
       `Write "exports": "${library}", and offer there what others may use`,
+    );
+  }
+  const inside = codeBehindStar(repository, own);
+  if (inside) {
+    report.refuse(
+      path,
+      `has a star in its door, so ${inside} can be imported, and so can any code that comes later`,
+      'Name each file of code that others may use in "exports". A star is for files such as pictures',
     );
   }
   const user = packages.find(
@@ -62,6 +72,19 @@ function checkDoor(
     );
   }
 }
+
+function codeBehindStar(repository: Repository, { folder, manifest }: Package): string | undefined {
+  const stars = addressesIn(manifest["exports"])
+    .filter((address) => address.includes("*"))
+    .map((address) => new RegExp(`^${address.split("*").map(RegExp.escape).join(".*")}$`));
+  return filesIn(repository, folder)
+    .filter(isCode)
+    .map((path) => `.${path.slice(folder.length)}`)
+    .find((path) => stars.some((star) => star.test(path)));
+}
+
+const addressesIn = (door: unknown): string[] =>
+  typeof door === "string" ? [door] : Object.values(door ?? {}).flatMap(addressesIn);
 
 function checkBackDoors(repository: Repository, folder: string, report: Report): void {
   for (const path of filesIn(repository, folder)) {

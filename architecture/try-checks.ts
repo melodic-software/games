@@ -6,6 +6,7 @@ import test, { after, before } from "node:test";
 
 import { generate } from "./generate.ts";
 import { inspect } from "./inspect.ts";
+import { hiderFor } from "./private-words.ts";
 import { Report } from "./report.ts";
 import { house, openRepository, readText } from "./repository.ts";
 import { askGit } from "./run.ts";
@@ -36,7 +37,7 @@ export function tryChecks(makeGood: Change) {
     const root = mkdtempSync(join(parent, "case-"));
     cpSync(good, root, { recursive: true });
     await change(root);
-    const report = new Report();
+    const report = new Report(hiderFor(root));
     await inspect(root, report);
     return report;
   }
@@ -105,6 +106,19 @@ export function addTool(root: string, name: string): void {
     `${folder}/typescript/count.test.ts`,
     'test("It lost count.", () => read("../contract/count.example.json"));\n',
   );
+}
+
+export function addCommand(root: string, manifest: object = {}): void {
+  put(root, "capabilities/timing/capability.json", {
+    summary: "Times",
+    useWhen: ["You time"],
+    pieces: { command: { test: ["node", "--test"] } },
+  });
+  put(root, "capabilities/timing/command/package.json", {
+    name: "@melodic-software/timing-command",
+    ...manifest,
+  });
+  put(root, "capabilities/timing/command/clock.ts", "export const clock = 1;\n");
 }
 
 function writeLockFile(root: string): void {

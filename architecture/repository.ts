@@ -12,6 +12,7 @@ import { basename, dirname, isAbsolute, join, matchesGlob, relative, resolve } f
 
 import type { Engine } from "./engine.ts";
 import layout from "./layout.json" with { type: "json" };
+import { type Outgoing, whatIsCheckedOut } from "./outgoing.ts";
 import { askGit } from "./run.ts";
 
 export const house = realpathSync(join(import.meta.dirname, ".."));
@@ -61,6 +62,7 @@ export interface Repository {
   readonly pieces: Piece[];
   readonly packages: Package[];
   readonly everyoneCanRead: boolean;
+  readonly outgoing: Outgoing;
 }
 
 export const readText = (root: string, path: string): string =>
@@ -97,15 +99,17 @@ export const filesIn = (repository: Repository, folder: string): string[] =>
 export function isPublic(root: string): boolean {
   const path = relative(house, realpathSync(root));
   const isInside = !path.startsWith("..") && !isAbsolute(path);
-  return isInside || existsSync(join(root, "architecture/check.ts"));
+  return isInside || isCopy(root);
 }
+
+export const isCopy = (root: string): boolean => existsSync(join(root, "architecture/check.ts"));
 
 /** Which shared part lies in this folder, when a private repository asks for it by its path in a copy of this one. */
 export function sharedPartIn(folder: string): { name: string; host: string } | undefined {
   const copy = resolve(folder, "../../..");
   const isPart =
     basename(resolve(folder, "../..")) === "capabilities" &&
-    existsSync(join(copy, "architecture/check.ts")) &&
+    isCopy(copy) &&
     existsSync(join(folder, "package.json"));
   return isPart
     ? { name: readJson(folder, "package.json").name, host: basename(folder) }
@@ -150,7 +154,7 @@ function readHomes(root: string, files: string[], engines: Map<string, Engine>):
   );
 }
 
-export function openRepository(root: string): Repository {
+export function openRepository(root: string, outgoing = whatIsCheckedOut(root)): Repository {
   const files = listFiles(root);
   const engines = readEngines();
   const homes = readHomes(root, files, engines);
@@ -176,5 +180,6 @@ export function openRepository(root: string): Repository {
       basename(path),
     ),
     everyoneCanRead: isPublic(root),
+    outgoing,
   };
 }

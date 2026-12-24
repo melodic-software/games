@@ -3,6 +3,7 @@ import { basename, dirname, join } from "node:path";
 import type { Report } from "../report.ts";
 import {
   filesIn,
+  isCopy,
   isText,
   matches,
   type Repository,
@@ -40,6 +41,7 @@ export function checkBorrowing(repository: Repository, report: Report): void {
 }
 
 const manifests = ["package.json", "package-lock.json"];
+const settingsOfServer = "vite.config.ts";
 
 interface File {
   readonly owner: Owner;
@@ -53,6 +55,7 @@ function checkPaths(
   report: Report,
 ): void {
   const linksParts = !everyoneCanRead && manifests.includes(basename(path));
+  const opensCopy = !everyoneCanRead && basename(path) === settingsOfServer;
   const linksTools = matches(path.slice(owner.folder.length + 1), owner.linksToolsFrom);
   for (const [, target = ""] of text.matchAll(/["'`(:=\s]((?:\.\/)?\.\.\/[^"'`)\s,]*)/g)) {
     const reached = join(dirname(path), target);
@@ -61,7 +64,8 @@ function checkPaths(
       reached.endsWith(".schema.json") ||
       (!owner.isHome && reached.startsWith(join(dirname(owner.folder), "contract"))) ||
       (linksTools && reached.startsWith("capabilities/")) ||
-      (linksParts && sharedPartIn(join(root, reached)));
+      (linksParts && sharedPartIn(join(root, reached))) ||
+      (opensCopy && isCopy(join(root, reached)));
     if (!allowed) {
       report.refuse(path, `reaches outside its own folder: ${target}`, instead(owner, reached));
     }

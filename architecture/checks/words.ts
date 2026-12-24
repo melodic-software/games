@@ -1,5 +1,5 @@
 import { isCode, linksBetween } from "../imports.ts";
-import { type LooseWord, looseWordsIn } from "../loose-words.ts";
+import { type LooseWord, looseWordsIn, looseWordsInPage } from "../loose-words.ts";
 import type { Report } from "../report.ts";
 import {
   filesIn,
@@ -12,7 +12,8 @@ import {
 
 const usesPage =
   /\b(?:textContent|innerHTML|innerText|createElement|querySelector|getElementById|HTML\w*Element)\b/;
-const notShown = ["**/generated/**", "**/fixtures/**", "**/example/**", "**/*.{spec,test}.*"];
+const isPage = (path: string): boolean => /\.html?$/.test(path);
+const notShown = ["**/fixtures/**", "**/example/**", "**/*.{spec,test}.*"];
 
 /**
  * Every part is held to this, not only those that have a file of words already. What a command says to
@@ -32,9 +33,10 @@ export function checkWords(repository: Repository, report: Report): void {
 }
 
 function looseWords(repository: Repository, { folder, host }: Piece) {
-  const code = filesIn(repository, folder).filter(
-    (path) => isCode(path) && !matches(path, notShown) && !isOthersCode(path),
+  const files = filesIn(repository, folder).filter(
+    (path) => !matches(path, notShown) && !isOthersCode(path),
   );
+  const code = files.filter(isCode);
   const read = (path: string): string => readText(repository.root, path);
   const isLibrary = host !== "command";
   const onPage = filesReachedByPages(code, read);
@@ -42,13 +44,13 @@ function looseWords(repository: Repository, { folder, host }: Piece) {
     kind === "sure"
       ? isLibrary || onPage.has(path)
       : onPage.has(path) && !(isLibrary && kind === "error");
-  return code
-    .filter((path) => isLibrary || onPage.has(path))
-    .flatMap((path) =>
-      looseWordsIn(path, read(path))
-        .filter(({ kind }) => isShown(path, kind))
-        .map(({ line, text }) => ({ path, line, text })),
-    );
+  const inPages = files
+    .filter(isPage)
+    .flatMap((path) => looseWordsInPage(read(path)).map((word) => ({ path, ...word })));
+  const inCode = code
+    .flatMap((path) => looseWordsIn(path, read(path)).map((word) => ({ path, ...word })))
+    .filter(({ path, kind }) => isShown(path, kind));
+  return [...inPages, ...inCode];
 }
 
 function filesReachedByPages(code: string[], read: (path: string) => string): Set<string> {

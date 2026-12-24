@@ -1,3 +1,4 @@
+import { importsIn, isCode } from "../imports.ts";
 import type { Report } from "../report.ts";
 import { filesIn, isText, matches, type Repository, readJson, readText } from "../repository.ts";
 
@@ -54,7 +55,16 @@ export function realUsers(repository: Repository, name: string): string[] {
   const { homes, packages, pieces, root } = repository;
   const own = `capabilities/${name}/`;
   const names = packages.filter(({ folder }) => folder.startsWith(own)).map((one) => one.name);
-  const marks = [own, ...names.map((one) => `"${one}"`)];
+  const isAskedForIn = (path: string): boolean => {
+    const text = readText(root, path);
+    return isCode(path)
+      ? importsIn(text).some(({ address }) =>
+          names.some((one) => `${address}/`.startsWith(`${one}/`)),
+        )
+      : [own, ...names.flatMap((one) => [`"${one}"`, `"${one}/`])].some((mark) =>
+          text.includes(mark),
+        );
+  };
   const others = [
     ...homes
       .filter(({ kind }) => kind !== "starter")
@@ -65,10 +75,7 @@ export function realUsers(repository: Repository, name: string): string[] {
     const proof = filesIn(repository, folder).filter(
       (path) => !matches(path, proofless) && isText(root, path),
     );
-    return (
-      proof.some((path) => marks.some((mark) => readText(root, path).includes(mark))) &&
-      promisedTests(repository, folder).length === 0
-    );
+    return proof.some(isAskedForIn) && promisedTests(repository, folder).length === 0;
   });
   return [...new Set(users.map(({ owner }) => owner))];
 }
