@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { setTimeout as wait } from "node:timers/promises";
 
-import { run } from "./run.ts";
+import { isHookInstalled, run, runBeside } from "./run.ts";
 
 function isRunning(id: number): boolean {
   try {
@@ -42,4 +42,19 @@ test("a time limit changes nothing for a program that ends", () => {
   assert.equal(bad.status, 7);
   const absent = run("no-such-program", [], { cwd, seconds: 20 });
   assert.equal(absent.isMissing, true);
+});
+
+test("a program that cannot start beside the others is told with its reason", async () => {
+  const { status, output } = await runBeside("no-such-program", [], tmpdir());
+  assert.notEqual(status, 0);
+  assert.match(output, /no-such-program ENOENT/);
+});
+
+test("a folder without Git has no hook", () => {
+  const cwd = mkdtempSync(join(tmpdir(), "no-git-"));
+  try {
+    assert.equal(isHookInstalled(cwd), false);
+  } finally {
+    rmSync(cwd, { recursive: true, force: true });
+  }
 });

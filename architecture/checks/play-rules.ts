@@ -33,9 +33,13 @@ interface RulesFile {
   readonly code: string;
 }
 
+const quotedText = /"(?:\\.|[^"\\\n])*"|(?<!\w)'(?:\\.|[^'\\\n])*'|`(?:\\[\s\S]|[^`\\])*`/;
+
 const withoutComments = (text: string, comments: string | undefined): string =>
   comments
-    ? text.replace(new RegExp(comments, "g"), (comment) => comment.replace(/[^\n]/g, " "))
+    ? text.replace(new RegExp(`(${quotedText.source})|${comments}`, "g"), (match, quoted) =>
+        quoted ? match : match.replace(/[^\n]/g, " "),
+      )
     : text;
 
 function checkUses(path: string, { rule, code }: RulesFile, report: Report): void {

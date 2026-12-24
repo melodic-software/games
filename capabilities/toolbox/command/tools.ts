@@ -58,6 +58,8 @@ const everyToolTakes = {
   game: { type: "string", description: "Folder of the game whose settings.json counts." },
   saveTo: { type: "string", description: "Save the answer here, and answer with the path only." },
 };
+/** Flags that a shell keeps for itself, so no tool may use them. */
+export const doorOptions = { help: { type: "boolean" }, json: { type: "boolean" } } as const;
 
 const adaptersIn = (folder: string): string[] =>
   findIn(folder, "*.ts")
@@ -164,7 +166,8 @@ function readTool(
   }
   const parts = [card.input.properties, card.settings ?? {}, everyToolTakes];
   const names = parts.flatMap((part) => Object.keys(part));
-  const twice = names.find((word, index) => names.indexOf(word) !== index);
+  const taken = [...names, ...Object.keys(doorOptions)];
+  const twice = taken.find((word, index) => taken.indexOf(word) !== index);
   if (twice) {
     refuse(`"${twice}" is named twice, or is an argument that every tool has.`);
   }

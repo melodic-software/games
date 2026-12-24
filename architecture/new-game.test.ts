@@ -9,6 +9,7 @@ import { preparePrivateRepository } from "./make-game.ts";
 import { Report } from "./report.ts";
 import { house } from "./repository.ts";
 import { askGit, run } from "./run.ts";
+import { put } from "./try-checks.ts";
 
 mkdirSync(join(house, ".work"), { recursive: true });
 const inside = mkdtempSync(join(house, ".work", "new-game-"));
@@ -56,6 +57,18 @@ for (const [name, words, message] of [
 
 test("a name that the checks would refuse is refused at once", () => {
   assert.match(start("games/rock-and-roll", "--engine", "godot").errors, /hides two ideas/);
+});
+
+test("a start command that holds the engine inside a word needs the engine too", () => {
+  put(outside, "games/pier/game.json", {
+    engine: "unity",
+    engineVersion: "0",
+    start: ["node", "--title={program}", "--version"],
+  });
+  const words = [join(house, "architecture/start-game.ts"), "games/pier", "--root", outside];
+  const { status, errors } = run("node", words, { cwd: house });
+  assert.equal(status, 3);
+  assert.match(errors, /Cannot start it: unity 0 is not on this computer/);
 });
 
 test("every command explains itself", () => {

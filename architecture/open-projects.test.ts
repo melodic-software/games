@@ -1,14 +1,15 @@
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
 
 import { checkTypes } from "./check-types.ts";
+import { keepEngine } from "./engine-program.ts";
 import { makeGame } from "./make-game.ts";
 import { openProjects, testTools } from "./open-projects.ts";
 import { Report } from "./report.ts";
 import { house, openRepository } from "./repository.ts";
-import { askGit } from "./run.ts";
+import { askGit, run } from "./run.ts";
 import { merge, put } from "./try-checks.ts";
 
 mkdirSync(join(house, ".work"), { recursive: true });
@@ -217,4 +218,22 @@ test("a tool with a folder that its capability.json does not name", () => {
     },
   });
   assert.match(gaps, /capabilities\/scale\/python Whether it works/);
+});
+
+test("an engine that was only partly unpacked is not kept", () => {
+  const root = mkdtempSync(join(house, ".work", "engine-test-"));
+  try {
+    put(root, "made/program", "An engine\n");
+    put(root, "made/world", Buffer.alloc(200_000));
+    run("tar", ["-cf", "engine.tar", "-C", "made", "program", "world"], { cwd: root });
+    const whole = readFileSync(join(root, "engine.tar"));
+    const download = { address: "https://example.org/engine.tar", program: "program" };
+    const home = join(root, "engine");
+    assert.throws(() => keepEngine(whole.subarray(0, 50_000), download, home), /could not unpack/);
+    assert.equal(existsSync(home), false);
+    keepEngine(whole, download, home);
+    assert.equal(readFileSync(join(home, "program"), "utf8"), "An engine\n");
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });

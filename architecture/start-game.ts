@@ -16,7 +16,8 @@ function startGame(): number {
     return 2;
   }
   const game: Game = readJson(cwd, "game.json");
-  const found = game.start.includes("{program}") ? findProgram(game) : { program: "" };
+  const needsEngine = game.start.some((word) => word.includes("{program}"));
+  const found = needsEngine ? findProgram(game) : { program: "" };
   if ("missing" in found) {
     process.stderr.write(`Cannot start it: ${found.missing}.\n`);
     return 3;

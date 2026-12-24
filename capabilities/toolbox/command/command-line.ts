@@ -1,7 +1,7 @@
 import { inspect, parseArgs } from "node:util";
 
 import { refuse } from "./refuse.ts";
-import type { Argument, Given, Tool, Toolbox } from "./tools.ts";
+import { type Argument, doorOptions, type Given, type Tool, type Toolbox } from "./tools.ts";
 
 const flagOf = (name: string): string =>
   name.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`);
@@ -56,7 +56,6 @@ function readFlags(tool: Tool, args: string[]): Flags {
         { type: type === "boolean" ? "boolean" : "string", multiple: type === "array" },
       ] as const,
   );
-  const doorOptions = { help: { type: "boolean" }, json: { type: "boolean" } } as const;
   try {
     return parseArgs({
       args,

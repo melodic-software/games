@@ -1,7 +1,7 @@
 import { type StdioOptions, spawn, spawnSync } from "node:child_process";
 import { closeSync, existsSync, mkdtempSync, openSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { delimiter, join } from "node:path";
+import { delimiter, join, resolve } from "node:path";
 
 export interface Outcome {
   readonly status: number | null;
@@ -69,13 +69,15 @@ export function run(program: string, words: string[], place: Place): Outcome {
 export function runBeside(program: string, words: string[], cwd: string) {
   const listeners = openListeners();
   const child = spawn(program, words, { cwd, stdio: listeners.stdio });
-  return new Promise<{ status: number | null; output: string }>((resolve) => {
-    const end = (status: number | null): void => {
+  let failure = "";
+  child.on("error", (error) => {
+    failure = `${error.message}\n`;
+  });
+  return new Promise<{ status: number | null; output: string }>((settle) => {
+    child.on("close", (status) => {
       const { output, errors } = listeners.read();
-      resolve({ status, output: `${output}${errors}` });
-    };
-    child.on("error", () => end(null));
-    child.on("close", end);
+      settle({ status, output: `${output}${errors}${failure}` });
+    });
   });
 }
 
@@ -96,6 +98,7 @@ export function isOnThisComputer(program: string): boolean {
 }
 
 export function isHookInstalled(root: string): boolean {
-  const { output } = run("git", ["rev-parse", "--git-path", "hooks/pre-commit"], { cwd: root });
-  return existsSync(join(root, output.trim())) || existsSync(output.trim());
+  const words = ["rev-parse", "--git-path", "hooks/pre-commit"];
+  const { status, output } = run("git", words, { cwd: root });
+  return status === 0 && existsSync(resolve(root, output.trim()));
 }

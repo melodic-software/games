@@ -181,6 +181,7 @@ for (const [name, line] of Object.entries({
   "a clock through a side door": "export const now = self.Date.now();",
   "the language of the computer": "export const shown = (1.5).toLocaleString();",
   "the page": "export const wide = window.innerWidth;",
+  "random behind an address": 'export const luck = ["https://example.org", Math.random()];',
 })) {
   refuses(
     `rules that use ${name}`,
@@ -222,6 +223,23 @@ refuses("Unreal rules that need the engine", /may depend only on Core/, (root) =
     root,
     "games/tides/Source/TideRules/TideRules.Build.cs",
     'PublicDependencyModuleNames.AddRange(new string[] { "Core", "Engine" });',
+  ),
+);
+const buildFile = (modules: string) => (root: string) =>
+  put(
+    root,
+    "games/tides/Source/TideRules/TideRules.Build.cs",
+    `public class TideRules : ModuleRules\n{\n  public TideRules(ReadOnlyTargetRules Target) : base(Target)\n  {\n${modules}\n  }\n}\n`,
+  );
+refuses(
+  "Unreal rules that need the engine, in a file of many lines",
+  /may depend only on Core/,
+  buildFile('    PublicDependencyModuleNames.AddRange(new string[] { "Core", "Engine" });'),
+);
+accepts(
+  "Unreal rules that name the engine only in a comment",
+  buildFile(
+    '    PublicDependencyModuleNames.Add("Core");\n    // PublicDependencyModuleNames.Add("Engine");',
   ),
 );
 accepts(

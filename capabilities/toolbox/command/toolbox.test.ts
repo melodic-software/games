@@ -256,6 +256,10 @@ test("each broken tool is named and left out, and the others still work through 
     "type-misspelled": [takes({ type: "wholenumber" }), /thing\/type must be equal to one of/],
     "path-refused": [takes({ type: "string", path: false }), /"path" value is invalid/],
     "required-unknown": [takes({ type: "string" }, { required: ["thin"] }), /"thin" is required/],
+    "flag-taken": [
+      { input: { type: "object", properties: { json: { type: "string" } } } },
+      /"json" is named twice, or is an argument that every tool has/,
+    ],
     "no-folder": [setting({ adapters: "./nowhere", default: "a" }), /no adapter in .+nowhere/],
     "no-adapter": [setting({ adapters: "./empty", default: "a" }), /no adapter in .+empty/],
     "default-unknown": [setting({ adapters: "./rounding", default: "a" }), /defaults\/how must/],
