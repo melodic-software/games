@@ -81,12 +81,11 @@ test(
     assert.deepEqual([seen.before, seen.after], ["hidden", "visible"], "nothing is seen undressed");
     assert.deepEqual(seen.own, ["blue", "7px"]);
     assert.deepEqual(seen.words, ["rgb(246, 250, 245)", "block", true]);
-    assert.deepEqual(
-      seen.letters,
-      ["Screen Words loaded", "Screen Figures loaded", "Screen Figures loaded"].map((one) =>
-        one.replace(/^(Screen \w+)/, '"$1"'),
-      ),
-    );
+    assert.deepEqual(seen.letters, [
+      '"Screen Words" loaded',
+      '"Screen Figures" loaded',
+      '"Screen Figures" loaded',
+    ]);
   },
 );
 

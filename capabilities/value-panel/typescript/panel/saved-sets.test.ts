@@ -43,14 +43,17 @@ async function turnTo(page: Page, digit: string): Promise<void> {
   await page.keyboard.type(digit);
   await page.keyboard.press("Enter");
 }
+async function saveAs(page: Page, digit: string, name: string): Promise<void> {
+  await turnTo(page, digit);
+  await page.keyboard.press("Control+s");
+  await page.getByLabel("Name of this set").fill(name);
+  await page.keyboard.press("Enter");
+}
 
 test("a set is saved under a name, and comes back from the server", inBrowser, async (t) => {
   const { page, sent } = await openShelf(t);
   const [sheet, setA] = [page.getByRole("dialog"), page.locator(".set-a")];
-  await turnTo(page, "8");
-  await page.keyboard.press("Control+s");
-  await page.getByLabel("Name of this set").fill("Gale");
-  await page.keyboard.press("Enter");
+  await saveAs(page, "8", "Gale");
   await sheet.waitFor({ state: "hidden" });
   assert.equal(sent.length, 1);
   assert.equal(sent[0]?.path, "/sets/Stapler");
@@ -112,10 +115,7 @@ test("A value changed while a slow server saved could not be saved.", inBrowser,
   const { page, sent } = shelf;
   const { promise, resolve } = Promise.withResolvers<void>();
   shelf.answersAfter = promise;
-  await turnTo(page, "8");
-  await page.keyboard.press("Control+s");
-  await page.getByLabel("Name of this set").fill("Gale");
-  await page.keyboard.press("Enter");
+  await saveAs(page, "8", "Gale");
   await page.getByRole("dialog").getByText("Saving").waitFor();
   await page.keyboard.press("Escape");
   await turnTo(page, "3");

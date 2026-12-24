@@ -5,7 +5,12 @@ import { kites, paint } from "../example/lists.ts";
 import { digits, helpOf, shortUnit, type Values } from "./value.ts";
 import { ValueBook } from "./value-book.ts";
 
-const wind = { subject: "kites", id: "windSpeed" };
+const at = (id: string) => ({ subject: "kites", id });
+const wind = at("windSpeed");
+const setA = (book: ValueBook): unknown[] => [
+  book.nameOf("kites", "A"),
+  book.isUnsaved("kites", "A"),
+];
 
 test("A slow drag filled the history with a hundred steps.", () => {
   const book = new ValueBook([kites]);
@@ -34,8 +39,8 @@ test("a user of the panel hears a whole values file, for every kind of value", (
   const heard: Values[] = [];
   book.onChange((subject) => heard.push(book.valuesOf(subject)));
   book.set(wind, 12);
-  book.set({ subject: "kites", id: "gusts" }, false);
-  book.set({ subject: "kites", id: "tails" }, "rope");
+  book.set(at("gusts"), false);
+  book.set(at("tails"), "rope");
   book.set({ subject: "paint", id: "sail" }, "#123456");
   const [, , last, color] = heard;
   assert.deepEqual(
@@ -78,13 +83,11 @@ test("numbers and units are written as a person reads them", () => {
   assert.equal(helpOf(tails), "It takes effect the next time this starts.");
 });
 
-const at = (id: string) => ({ subject: "kites", id });
-
 test("taking one change back leaves the others, and all back is exactly the start", () => {
   const book = new ValueBook([kites]);
   const start = book.settingsOf("kites");
   const before = Date.now();
-  book.set(at("windSpeed"), 12);
+  book.set(wind, 12);
   book.settle();
   book.by = "player";
   book.set(at("billow"), 80);
@@ -101,14 +104,14 @@ test("taking one change back leaves the others, and all back is exactly the star
     ],
   );
   assert.ok(changes.every((change) => change.at >= before && change.at <= Date.now()));
-  book.reset(at("windSpeed"));
+  book.reset(wind);
   assert.deepEqual(
     book.changed("kites").map(({ id }) => id),
     ["billow", "gusts"],
   );
   assert.equal(book.history.last, "Wind speed", "taking back is a change that can be undone");
   book.goTo(book.history.place - 1);
-  assert.equal(book.now(at("windSpeed")), 12);
+  assert.equal(book.now(wind), 12);
   book.resetMany("kites", ["windSpeed", "billow", "gusts"]);
   assert.deepEqual(book.settingsOf("kites"), start);
   assert.equal(book.history.last, "3 put back");
@@ -118,13 +121,13 @@ test("taking one change back leaves the others, and all back is exactly the star
 
 test("after values are kept, back means back to them", () => {
   const book = new ValueBook([kites]);
-  book.set(at("windSpeed"), 12);
+  book.set(wind, 12);
   book.startHere("kites");
   assert.deepEqual(book.changed("kites"), []);
-  book.set(at("windSpeed"), 15);
+  book.set(wind, 15);
   assert.equal(book.changed("kites")[0]?.from, 12);
-  book.reset(at("windSpeed"));
-  assert.equal(book.now(at("windSpeed")), 12);
+  book.reset(wind);
+  assert.equal(book.now(wind), 12);
   assert.equal(kites.values.windSpeed.start, 9, "the file that was given stays as it was");
 });
 
@@ -145,10 +148,9 @@ test("A saved set gave the game a number past the end of its range.", () => {
 
 test("Undo and redo took the name from a set that was saved.", () => {
   const book = new ValueBook([kites]);
-  const seen = (): unknown[] => [book.nameOf("kites", "A"), book.isUnsaved("kites")];
   const goBy = (steps: number): unknown[] => {
     book.goTo(book.history.place + steps);
-    return seen();
+    return setA(book);
   };
   book.set(wind, 12);
   book.keepAs("kites", "Gale");
@@ -167,30 +169,29 @@ test("Undo and redo took the name from a set that was saved.", () => {
 
 test("A slow save called values saved that were changed after it was sent.", () => {
   const book = new ValueBook([kites]);
-  const seen = (): unknown[] => [book.nameOf("kites", "A"), book.isUnsaved("kites", "A")];
   book.set(wind, 12);
   const gale = book.sending("kites");
   book.set(wind, 15);
   book.keepAs("kites", "Gale", gale);
-  assert.deepEqual(seen(), ["Gale", true]);
+  assert.deepEqual(setA(book), ["Gale", true]);
   book.goTo(1);
-  assert.deepEqual(seen(), ["Gale", false], "what was sent is saved");
+  assert.deepEqual(setA(book), ["Gale", false], "what was sent is saved");
   book.goTo(2);
-  assert.deepEqual(seen(), ["Gale", true]);
+  assert.deepEqual(setA(book), ["Gale", true]);
 
   const storm = book.sending("kites");
   book.goTo(0);
   book.keepAs("kites", "Storm", storm);
-  assert.deepEqual(seen(), ["", false], "undone before the answer came");
+  assert.deepEqual(setA(book), ["", false], "undone before the answer came");
   book.goTo(2);
-  assert.deepEqual(seen(), ["Storm", false]);
+  assert.deepEqual(setA(book), ["Storm", false]);
 
   const breeze = book.sending("kites");
   book.load("kites", { name: "Calm", settings: { windSpeed: 2 } });
   book.activate("kites", "B");
   book.keepAs("kites", "Breeze", breeze);
-  assert.deepEqual(seen(), ["Calm", false], "another set was put there meanwhile");
+  assert.deepEqual(setA(book), ["Calm", false], "another set was put there meanwhile");
   assert.equal(book.nameOf("kites", "B"), "", "the set in use now was not the one sent");
   book.goTo(2);
-  assert.deepEqual(seen(), ["Breeze", false]);
+  assert.deepEqual(setA(book), ["Breeze", false]);
 });

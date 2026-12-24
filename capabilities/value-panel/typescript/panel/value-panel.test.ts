@@ -14,8 +14,8 @@ async function compareKites(t: TestContext): Promise<Page> {
 const boxes = (page: Page, selector: string) =>
   page.locator(selector).evaluateAll((all) =>
     all.map((one) => {
-      const { right, height } = one.getBoundingClientRect();
-      return { right, height };
+      const { left, right, height } = one.getBoundingClientRect();
+      return { left, right, height };
     }),
   );
 
@@ -161,9 +161,7 @@ test(
 
 test("a game can turn the panel, and hears where it stands", inBrowser, async (t) => {
   const page = await openPanel(t, { count: 2 });
-  const [left] = await page
-    .locator(".value-panel")
-    .evaluateAll((all) => all.map((one) => one.getBoundingClientRect().left));
+  const [box] = await boxes(page, ".value-panel");
   const seen = await page.evaluate(() => {
     const panel: import("./value-panel.ts").ValuePanel = Reflect.get(globalThis, "panel");
     const happened: string[] = Reflect.get(globalThis, "happened");
@@ -182,7 +180,7 @@ test("a game can turn the panel, and hears where it stands", inBrowser, async (t
       after(() => panel.open()),
     ];
   });
-  const wide = 1366 - (left ?? 0);
+  const wide = 1366 - (box?.left ?? 0);
   assert.ok(wide > 200, `${wide} pixels`);
   assert.deepEqual(seen, [
     ["Toaster", "A", wide, "arranged"],

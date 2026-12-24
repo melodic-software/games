@@ -115,8 +115,8 @@ test("skipped sets can be asked again without losing the others", () => {
 test("pictures are as large as the screen allows, and never leave it", () => {
   const space = { gap: 10, number: 60 };
   const wide = { width: 1920, height: 1080 };
-  const layoutOf = (count: number, shape: number) =>
-    arrange(Array<number>(count).fill(shape), wide, space);
+  const layoutOf = (count: number, shape: number, room = wide) =>
+    arrange(Array<number>(count).fill(shape), room, space);
   assert.equal(layoutOf(3, 2 / 3).columns, 3, "tall pictures stand in one row");
   assert.equal(layoutOf(2, 3 / 2).columns, 2);
   assert.equal(layoutOf(3, 3 / 2).columns, 2, "wide ones would be small in one row");
@@ -124,11 +124,7 @@ test("pictures are as large as the screen allows, and never leave it", () => {
   for (const room of [wide, { width: 1280, height: 720 }, { width: 900, height: 1400 }]) {
     for (const count of [1, 2, 3, 4, 5]) {
       for (const shape of [2 / 3, 1, 3 / 2, 16 / 9]) {
-        const { columns, number, width, height } = arrange(
-          Array<number>(count).fill(shape),
-          room,
-          space,
-        );
+        const { columns, number, width, height } = layoutOf(count, shape, room);
         const beside = number === "beside" ? space.number : 0;
         const rows = Math.ceil(count / columns);
         assert.ok(columns * (width + beside) + (columns + 1) * space.gap <= room.width);
@@ -203,9 +199,10 @@ test("sets are grouped by what the keys said, not by a made-up score", () => {
   assert.equal(likingOf({ ...revealed({ ink: 1, chalk: 0 }), state: "skipped" }), "skipped");
 });
 
+const room = { width: 1600, height: 850 };
+const space = spaceIn({ width: 1600, height: 900 });
+
 test("a number stays nearest to its own picture, and pictures stay in the middle", () => {
-  const room = { width: 1600, height: 850 };
-  const space = spaceIn({ width: 1600, height: 900 });
   const three = arrange([1.5, 1.5, 1.5], room, space);
   assert.deepEqual([three.columns, three.number], [2, "beside"]);
   assert.equal(cellOf(three, space).width, three.width + 2 * space.number, "as wide on both sides");
@@ -215,16 +212,11 @@ test("a number stays nearest to its own picture, and pictures stay in the middle
 
 test("the guide lies in free corners, and takes room only where there are none", () => {
   const corner = { width: 250, height: 130 };
-  const isFree = (count: number, height = 850): boolean => {
-    const room = { width: 1600, height };
-    const space = spaceIn({ width: 1600, height: 900 });
+  const isFree = (count: number): boolean => {
     const shapes = Array.from({ length: count }, () => 1.5);
     return hasFreeCorners(count, arrange(shapes, room, space), { room, space, corner });
   };
-  assert.deepEqual(
-    [1, 2, 3, 4, 6].map((count) => isFree(count)),
-    [false, true, true, false, false],
-  );
+  assert.deepEqual([1, 2, 3, 4, 6].map(isFree), [false, true, true, false, false]);
 });
 
 test("A picture alone came late, and nothing said that X means no.", () => {
