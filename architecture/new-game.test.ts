@@ -66,7 +66,8 @@ test("a start command that holds the engine inside a word needs the engine too",
     start: ["node", "--title={program}", "--version"],
   });
   const words = [join(house, "architecture/start-game.ts"), "games/pier", "--root", outside];
-  const { status, errors } = run("node", words, { cwd: house });
+  const env = { ...process.env, ENGINE_UNITY: undefined };
+  const { status, errors } = run("node", words, { cwd: house, env });
   assert.equal(status, 3);
   assert.match(errors, /Cannot start it: unity 0 is not on this computer/);
 });

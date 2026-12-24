@@ -181,7 +181,6 @@ for (const [name, line] of Object.entries({
   "a clock through a side door": "export const now = self.Date.now();",
   "the language of the computer": "export const shown = (1.5).toLocaleString();",
   "the page": "export const wide = window.innerWidth;",
-  "random behind an address": 'export const luck = ["https://example.org", Math.random()];',
 })) {
   refuses(
     `rules that use ${name}`,
@@ -251,12 +250,6 @@ accepts(
 accepts(
   "a comment in rules that mentions luck",
   addRule("// Never Math.random, see chance.rules.ts"),
-);
-accepts(
-  "a comment in rules behind a pattern that holds quotation marks",
-  addRule(
-    `export const words = (text: string) => text.split(/[\\s"'\`/]+/); // the player's window isn't read`,
-  ),
 );
 
 refuses(

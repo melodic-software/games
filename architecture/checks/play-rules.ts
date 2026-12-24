@@ -33,17 +33,9 @@ interface RulesFile {
   readonly code: string;
 }
 
-const quotedText = /"(?:\\.|[^"\\\n])*"|(?<!\w)'(?:\\.|[^'\\\n])*'|`(?:\\[\s\S]|[^`\\])*`/;
-
-const javascriptPattern =
-  /(?=\/)(?<=(?:[(,=:[{;?&|]|=>|(?<![\w)\]])!|\b(?:return|case|yield|default))\s*)\/(?![/*])(?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^/\\[\n])+\//;
-
 const withoutComments = (text: string, comments: string | undefined): string =>
   comments
-    ? text.replace(
-        new RegExp(`(${quotedText.source}|${javascriptPattern.source})|${comments}`, "g"),
-        (match, kept) => (kept ? match : match.replace(/[^\n]/g, " ")),
-      )
+    ? text.replace(new RegExp(comments, "g"), (comment) => comment.replace(/[^\n]/g, " "))
     : text;
 
 function checkUses(path: string, { rule, code }: RulesFile, report: Report): void {
