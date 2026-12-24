@@ -75,10 +75,11 @@ export function pagesFrom({ folder, start, packages = {}, allows = {} }: Pages):
       return undefined;
     }
     const type = typeOfFile(file);
-    if (extname(file) === ".ts") {
+    const ending = extname(file).toLowerCase();
+    if (ending === ".ts") {
       return pageWith(stripTypeScriptTypes(await readFile(file, "utf8")), type, rulesWith());
     }
-    return extname(file) === ".html" && imports.size > 0
+    return ending === ".html" && imports.size > 0
       ? withPackages(await readFile(file, "utf8"), name, type)
       : new LocalFile(file, { "content-type": type, "content-security-policy": rulesWith() });
   };

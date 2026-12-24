@@ -118,6 +118,13 @@ describe("the files of a page", withNetwork, async () => {
     }
   });
 
+  test("A file name that ends in capitals was sent as it is on the disk.", async () => {
+    put("page/KITES.TS", "export const kites: number = 2;");
+    put("page/KITES.HTML", '<script type="module" src="KITES.TS"></script>');
+    assert.match((await ask(address, "/KITES.TS")).text, /^export const kites {9}= 2;$/);
+    assert.match((await ask(address, "/KITES.HTML")).text, /^<script type="importmap">/);
+  });
+
   test("The files of one package were looked for in another, whose name begins the same.", async () => {
     const entries = ["lamp", "lamp/oil/burner"].map((name, at) => {
       put(`${at}/package.json`, "{}");
