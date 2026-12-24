@@ -14,6 +14,9 @@ updates:
         - "@modelcontextprotocol/*"
     commit-message:
       prefix: build
+    ignore:
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
     # A dependency joins the first group it matches, so a major update falls through to the last group:
     # https://docs.github.com/en/code-security/reference/supply-chain-security/dependabot-options-reference
     groups:
