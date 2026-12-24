@@ -2,6 +2,7 @@
   "format": "values",
   "version": 1,
   "subject": "kites",
+  "name": "Kites in the wind",
   "values": {
     "windSpeed": {
       "kind": "number",
@@ -19,6 +20,8 @@
       "label": "Sail softness",
       "group": "Kites",
       "help": "How far the cloth fills and ripples.",
+      "less": "Flat as a board",
+      "more": "Full and soft",
       "start": 45,
       "now": 45,
       "min": 0,
@@ -33,6 +36,7 @@
       "start": "ribbon",
       "now": "ribbon",
       "options": ["ribbon", "rope"],
+      "optionWords": ["Ribbon", "Knotted rope"],
       "restart": true
     },
     "gusts": { "kind": "switch", "label": "Gusts", "group": "Wind", "start": true, "now": true }
