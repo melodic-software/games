@@ -79,13 +79,8 @@ jobs:
         with:
           options-json: |
             {
-              "needs-status": {
-                "run-checks": ${{ toJSON(needs.run-checks.result) }},
-                "check-games": ${{ toJSON(needs.check-games.result) }},
-                "pr-audit-workflows": ${{ toJSON(needs.pr-audit-workflows.result) }}
-              },
+              "needs-status": ${{ toJSON(needs) }},
               "scope-job": "run-checks",
-              "scope-outputs": ${{ needs.run-checks.outputs.results }},
               "scope-map": {
                 "pr-audit-workflows": "workflows"
               }
