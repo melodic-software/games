@@ -21,24 +21,25 @@ test("a Chromium that cannot start is explained in one line", () => {
   );
 });
 
+const captureWords = (url: string): string[] => [
+  toolbox,
+  "--root",
+  newRepository(),
+  "capture",
+  "--url",
+  url,
+  "--folder",
+  scratch,
+  "--patience",
+  "1",
+];
+
 /** A process of its own, because Playwright reads the setting only once. */
 test("without a Chromium, the command that installs it is told", () => {
-  const { status, stderr } = spawnSync(
-    process.execPath,
-    [
-      toolbox,
-      "--root",
-      newRepository(),
-      "capture",
-      "--url",
-      address,
-      "--folder",
-      scratch,
-      "--patience",
-      "1",
-    ],
-    { encoding: "utf8", env: { ...process.env, PLAYWRIGHT_BROWSERS_PATH: scratch } },
-  );
+  const { status, stderr } = spawnSync(process.execPath, captureWords(address), {
+    encoding: "utf8",
+    env: { ...process.env, PLAYWRIGHT_BROWSERS_PATH: scratch },
+  });
   assert.equal(status, 3);
   assert.match(stderr, /not installed here\. Run: cd ".+" && npx playwright-core install chromium/);
 });
@@ -48,10 +49,9 @@ const canMakeSandbox = spawnSync("bwrap", [...withoutNetwork, "true"]).status ==
 const inSandbox = { skip: withChromium.skip || (!canMakeSandbox && "bwrap cannot start here") };
 
 test("a sandbox without a network is named as the reason", inSandbox, () => {
-  const words = ["--url", "http://localhost:1", "--folder", scratch, "--patience", "1"];
   const { status, stderr } = spawnSync(
     "bwrap",
-    [...withoutNetwork, process.execPath, toolbox, "--root", newRepository(), "capture", ...words],
+    [...withoutNetwork, process.execPath, ...captureWords("http://localhost:1")],
     { encoding: "utf8", env: { ...process.env, XDG_CONFIG_HOME: join(scratch, "nobody") } },
   );
   assert.equal(status, 3);

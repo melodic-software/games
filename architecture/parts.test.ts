@@ -129,8 +129,10 @@ accepts("the same name in code that others wrote, or that was made from a format
   );
 });
 
-const usesPart = (root: string, folder: string): void => {
-  merge(root, `${folder}/package.json`, { dependencies: { "@melodic-software/counting": "*" } });
+const usesPart = (root: string, folder: string, version = "*"): void => {
+  merge(root, `${folder}/package.json`, {
+    dependencies: { "@melodic-software/counting": version },
+  });
   put(root, `${folder}/count.ts`, 'export { next } from "@melodic-software/counting";\n');
 };
 const unproven = (root: string): void =>
@@ -227,12 +229,7 @@ const linkPart = (root: string, path = "capabilities/counting/typescript"): void
   cpSync(join(good, "capabilities"), join(copy, "capabilities"), { recursive: true });
   put(copy, "architecture/check.ts", "");
   rmSync(join(root, "capabilities"), { recursive: true });
-  merge(root, "games/kites/package.json", {
-    dependencies: {
-      "@melodic-software/counting": `file:${pathFromKites(root, `../copy/${path}`)}`,
-    },
-  });
-  put(root, "games/kites/count.ts", 'export { next } from "@melodic-software/counting";\n');
+  usesPart(root, "games/kites", `file:${pathFromKites(root, `../copy/${path}`)}`);
 };
 const letServerRead = (root: string, path: string): void =>
   put(root, "games/kites/vite.config.ts", `export default ["${pathFromKites(root, path)}"];\n`);
