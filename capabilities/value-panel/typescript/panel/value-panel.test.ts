@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test, { type TestContext } from "node:test";
 
+import type { PartsScreen } from "@melodic-software/screen-parts";
 import type { Page } from "playwright-core";
 
 import { inBrowser, openPage, openPanel } from "../example/open-example.ts";
@@ -158,6 +159,50 @@ test(
     assert.equal(await page.locator(".set-a").getAttribute("aria-pressed"), "true");
   },
 );
+
+test("The other set stayed when the browser took the touch away.", inBrowser, async (t) => {
+  const page = await compareKites(t);
+  await page.getByRole("radio", { name: "Knotted rope" }).click();
+  const hold = page.locator(".set-keys .cap").first();
+  await hold.dispatchEvent("pointerdown");
+  await page.locator(".set-b[aria-pressed=true]").waitFor();
+  await hold.dispatchEvent("pointercancel");
+  await page.locator(".set-a[aria-pressed=true]").waitFor();
+  const now = page.locator(".row [aria-checked=true]", { hasText: /Ribbon|Knotted rope/ });
+  assert.equal(await now.textContent(), "Knotted rope");
+});
+
+test("Undo by key left a value among the changed ones.", inBrowser, async (t) => {
+  const page = await openPanel(t, { count: 1 });
+  await page.getByRole("slider", { name: "Value 1", exact: true }).focus();
+  await page.keyboard.type("7");
+  await page.keyboard.press("Enter");
+  await page.locator(".finder .cap").click();
+  assert.ok(await page.locator(".list-empty").isHidden());
+  await page.keyboard.press("Control+z");
+  await page.locator(".list-empty").waitFor();
+});
+
+test("A row of its own showed the start from before startHere.", inBrowser, async (t) => {
+  const page = await openPanel(t, { count: 1 });
+  const seen = await page.evaluate(() => {
+    const panel: import("./value-panel.ts").ValuePanel = Reflect.get(globalThis, "panel");
+    const parts: typeof import("../index.ts") & { screen: PartsScreen } = Reflect.get(
+      globalThis,
+      "parts",
+    );
+    const spot = { subject: "Stapler", id: "Value 1" };
+    const book = new parts.ValueBook([panel.valuesOf("Stapler")]);
+    const { node, show } = parts.valueRow(parts.screen, { book, spot });
+    book.onChange(show);
+    book.set(spot, 8);
+    book.startHere("Stapler");
+    const back = node.querySelector<HTMLElement>(".row-back");
+    const notch = node.querySelector<HTMLElement>(".fader-start");
+    return [back?.title, back?.textContent, notch?.style.left];
+  });
+  assert.deepEqual(seen, ["Put Value 1 back to 8", "8", "80%"]);
+});
 
 test("a game can turn the panel, and hears where it stands", inBrowser, async (t) => {
   const page = await openPanel(t, { count: 2 });

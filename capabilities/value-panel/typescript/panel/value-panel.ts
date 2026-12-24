@@ -308,14 +308,6 @@ export function openValuePanel(screen: PartsScreen, given: Given): ValuePanel {
     }
   }
 
-  function goBy(steps: number): void {
-    const subject = book.goTo(book.history.place + steps);
-    const isElsewhere = subject !== undefined && subject !== state.subject;
-    if (isElsewhere) {
-      turnTo(subject);
-    }
-  }
-
   book.onChange((subject) => {
     changed(book.valuesOf(subject));
     if (isOpen()) {
@@ -337,7 +329,7 @@ export function openValuePanel(screen: PartsScreen, given: Given): ValuePanel {
       find.focus();
     },
     stepBack,
-    goBy,
+    goBy: history.goBy,
     save: sheet && (() => book.isUnsaved(state.subject) && sheet.open()),
     compare: toggleCompare,
     peek: tray.peek,

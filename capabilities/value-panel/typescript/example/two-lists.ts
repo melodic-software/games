@@ -1,5 +1,11 @@
 import { openScreen } from "@melodic-software/screen-parts";
-import { openValuePanel, savedSets, type Values } from "@melodic-software/value-panel";
+import {
+  openValuePanel,
+  savedSets,
+  ValueBook,
+  type Values,
+  valueRow,
+} from "@melodic-software/value-panel";
 
 const count = Number(new URLSearchParams(location.search).get("count"));
 const labels = Array.from({ length: count }, (_, index) => `Value ${index + 1}`);
@@ -25,4 +31,4 @@ const panel = openValuePanel(screen, {
 screen.listen(panel.keys);
 await screen.ready;
 panel.open();
-Object.assign(globalThis, { happened, panel });
+Object.assign(globalThis, { happened, panel, parts: { screen, ValueBook, valueRow } });

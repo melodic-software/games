@@ -4,8 +4,12 @@ import type { ValueBook } from "../book/value-book.ts";
 import { word } from "../words/own.ts";
 import type { PanelPiece } from "./panel-parts.ts";
 
+interface HistoryBar extends PanelPiece {
+  goBy(steps: number): void;
+}
+
 /** Every change is one rib on a wheel. Turning it goes back and forth through them. */
-export function historyBar(book: ValueBook, touched: (subject: string) => void): PanelPiece {
+export function historyBar(book: ValueBook, touched: (subject: string) => void): HistoryBar {
   let turned = 0;
   const go = (place: number): void => {
     const subject = book.goTo(place);
@@ -13,10 +17,9 @@ export function historyBar(book: ValueBook, touched: (subject: string) => void):
       touched(subject);
     }
   };
-  const undo = quietKey({ words: "", icon: "undo" }, () => go(book.history.place - 1));
-  const redo = quietKey({ words: "", icon: "redo", name: word("history.redo") }, () =>
-    go(book.history.place + 1),
-  );
+  const goBy = (steps: number): void => go(book.history.place + steps);
+  const undo = quietKey({ words: "", icon: "undo" }, () => goBy(-1));
+  const redo = quietKey({ words: "", icon: "redo", name: word("history.redo") }, () => goBy(1));
   const undoWords = make("span", { class: "history-undone" });
   undo.append(undoWords);
   undo.classList.add("history-undo");
@@ -66,5 +69,5 @@ export function historyBar(book: ValueBook, touched: (subject: string) => void):
       marks: [{ at: 0, words: word("history.start") }],
     });
   }
-  return { node, show };
+  return { node, show, goBy };
 }

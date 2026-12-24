@@ -14,7 +14,8 @@ interface Given {
 }
 export interface Fader {
   readonly node: HTMLElement;
-  show(value: number): void;
+  /** A start that is given is the one from here on. */
+  show(value: number, start?: number): void;
   /** Goes to the nearest step and tells it, as if a hand had moved the cap there. */
   move(value: number): void;
   /** A second mark on the same scale, for the other set. */
@@ -28,14 +29,14 @@ const arrowShare = 0.01;
 const pageShare = 0.1;
 
 export function fader(given: Given): Fader {
-  const { scale, start, read, change, settle, look } = given;
+  const { scale, read, change, settle, look } = given;
   const { min, max, step } = scale;
   const shareOf = (value: number): number => (clamp(value, min, max) - min) / (max - min);
-  let now = given.now;
+  let { now, start } = given;
   const lit = make("span", { class: "fader-lit" });
   const cap = make("span", { class: "fader-cap" });
   const other = make("span", { class: "fader-mark", hidden: true });
-  const notch = make("span", { class: "fader-start", hidden: start === undefined });
+  const notch = make("span", { class: "fader-start" });
   const run = make("div", { class: "fader-run" }, lit, notch, other, cap);
   const node = make(
     "div",
@@ -49,14 +50,14 @@ export function fader(given: Given): Fader {
     },
     run,
   );
-  if (start !== undefined) {
-    notch.style.left = `${shareOf(start) * 100}%`;
-  }
 
-  function show(value: number): void {
+  function show(value: number, nextStart = start): void {
     now = value;
+    start = nextStart;
     const share = shareOf(value);
     const from = shareOf(start ?? value);
+    notch.hidden = start === undefined;
+    notch.style.left = `${from * 100}%`;
     run.style.setProperty("--at", String(share));
     lit.style.left = `${Math.min(from, share) * 100}%`;
     lit.style.width = `${Math.abs(share - from) * 100}%`;

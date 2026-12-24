@@ -92,7 +92,13 @@ export function compareTray({ state, store, keys, showBoth }: Given): CompareTra
   );
   look.addEventListener("pointerdown", () => {
     peek(true);
-    addEventListener("pointerup", () => peek(false), { once: true, capture: true });
+    const letGo = (): void => {
+      removeEventListener("pointerup", letGo, true);
+      removeEventListener("pointercancel", letGo, true);
+      peek(false);
+    };
+    addEventListener("pointerup", letGo, true);
+    addEventListener("pointercancel", letGo, true);
   });
   look.addEventListener("keydown", ({ key }) => {
     if (key === " " || key === "Enter") {
