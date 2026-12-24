@@ -14,5 +14,15 @@
   },
   "conventions": {
     "standardsRepository": "melodic-software/standards"
+  },
+  "stages": {
+    "pull-request-unblocking": {
+      "enabled": false
+    }
+  },
+  "capabilities": {
+    "recover-red-main": {
+      "enabled": false
+    }
   }
 }
