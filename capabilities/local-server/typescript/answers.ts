@@ -22,11 +22,13 @@ export interface Asked {
 /** Gives a Response, a file from fileAt(), or anything else, which is sent as JSON. Undefined says that nothing is there. */
 export type Answer = (asked: Asked) => unknown;
 
+export const methods = ["GET", "POST", "PUT"] as const;
+
 /**
  * An address that ends in a slash takes all that lies below it, and the longest one wins. A GET must
  * change nothing, because a link on any site can ask for it. It answers HEAD as well.
  */
-export type Answers = Readonly<Record<`${"GET" | "POST" | "PUT"} /${string}`, Answer>>;
+export type Answers = Readonly<Record<`${(typeof methods)[number]} /${string}`, Answer>>;
 
 export interface Given {
   readonly answers: Answers;

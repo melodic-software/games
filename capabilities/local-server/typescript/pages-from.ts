@@ -52,7 +52,7 @@ export function pagesFrom({ folder, start, packages = {}, allows = {} }: Pages):
       .join("; ");
   }
 
-  function withPackages(page: string, name: string): Response {
+  function withPackages(page: string, name: string, type: string): Response {
     const up = name.split("/").map((_, depth) => (depth === 0 ? "." : ".."));
     const map = JSON.stringify({
       imports: Object.fromEntries(
@@ -64,7 +64,7 @@ export function pagesFrom({ folder, start, packages = {}, allows = {} }: Pages):
       /<script\b/,
       (first) => `<script type="importmap">${map}</script>\n    ${first}`,
     );
-    return pageWith(content, "text/html; charset=utf-8", rulesWith(`'sha256-${mark}'`));
+    return pageWith(content, type, rulesWith(`'sha256-${mark}'`));
   }
 
   return async ({ rest }) => {
@@ -79,7 +79,7 @@ export function pagesFrom({ folder, start, packages = {}, allows = {} }: Pages):
       return pageWith(stripTypeScriptTypes(await readFile(file, "utf8")), type, rulesWith());
     }
     return extname(file) === ".html" && imports.size > 0
-      ? withPackages(await readFile(file, "utf8"), name)
+      ? withPackages(await readFile(file, "utf8"), name, type)
       : new LocalFile(file, { "content-type": type, "content-security-policy": rulesWith() });
   };
 }

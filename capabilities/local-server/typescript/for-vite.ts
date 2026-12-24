@@ -1,6 +1,6 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 
-import { findAnswer, type Given, placeIn, sendAnswer } from "./answers.ts";
+import { findAnswer, type Given, methods, placeIn, sendAnswer } from "./answers.ts";
 
 interface Server {
   readonly middlewares: {
@@ -19,10 +19,10 @@ export interface VitePlugin {
 
 /** The same answers under the same rules, for a page that Vite serves. All other addresses stay with Vite. */
 export function forVite(name: string, given: Given): VitePlugin {
-  const isOurs = ({ url = "" }: IncomingMessage): boolean =>
-    ["GET", "POST", "PUT"].some((method) =>
-      findAnswer(given.answers, `${method} ${placeIn(url).path}`),
-    );
+  const isOurs = ({ url = "" }: IncomingMessage): boolean => {
+    const { path } = placeIn(url);
+    return methods.some((method) => findAnswer(given.answers, `${method} ${path}`));
+  };
   const use = ({ middlewares }: Server): void => {
     middlewares.use((request, response, next) => {
       if (isOurs(request)) {

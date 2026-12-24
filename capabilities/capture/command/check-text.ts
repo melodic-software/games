@@ -20,7 +20,6 @@ type Fault = CheckedText["faults"][number];
 interface CheckedVisit extends Visit {
   readonly faults: Fault[];
   readonly pictures: string[];
-  readonly moments: string[];
 }
 
 const mostOpenPages = 4;
@@ -64,20 +63,21 @@ export async function run(given: Given): Promise<CheckedText> {
   const request = await prepareRequest(asked);
   const visits = [...new Set(size.split(","))].flatMap((one) =>
     combinationsOf(variants).map(
-      (variant): CheckedVisit => ({ size: one, variant, faults: [], pictures: [], moments: [] }),
+      (variant): CheckedVisit => ({ size: one, variant, faults: [], pictures: [] }),
     ),
   );
 
+  let moments = 0;
   async function checkMoments(
     { page, name, performSteps }: OpenPage,
     visit: CheckedVisit,
   ): Promise<void> {
-    const { faults, pictures, moments } = visit;
+    const { faults, pictures } = visit;
     const check = async (moment: string): Promise<void> => {
       await page.waitForTimeout(comesToRestMilliseconds);
       const found = await page.evaluate(findTextFaults);
       const seen = `${moment} ${name}`;
-      moments.push(seen);
+      moments += 1;
       faults.push(...found.map((fault) => ({ ...fault, seen: [seen] })));
       if (folder !== undefined && found.length > 0) {
         const file = join(folder, `${moment}-${fileNameOf(visit, visits)}.png`);
@@ -103,7 +103,7 @@ export async function run(given: Given): Promise<CheckedText> {
       version: 1,
       url: request.url,
       browser: browser.name,
-      moments: visits.flatMap(({ moments }) => moments).length,
+      moments,
       faults: mergeRepeated(visits.flatMap(({ faults }) => faults)),
       pictures: visits.flatMap(({ pictures }) => pictures),
       errors,
