@@ -1,0 +1,50 @@
+import type { IncomingMessage } from "node:http";
+
+import { Refusal } from "./refusal.ts";
+import words from "./words/en.json" with { type: "json" };
+
+type Request = Pick<IncomingMessage, "headers" | "method" | "socket">;
+
+const ownNames = ["localhost", "127.0.0.1", "[::1]"];
+const thisComputer = /^(?:::ffff:)?127\.|^::1$/;
+
+export const isReading = ({ method }: Pick<Request, "method">): boolean =>
+  method === "GET" || method === "HEAD";
+
+/** The one place that decides who gets an answer. */
+export function refuseStrangers(request: Request, isOpenToAll: boolean): void {
+  if (!isFromHere(request) || !isUnderOurName(request)) {
+    throw new Refusal(words.notOurPage, 403);
+  }
+  if (isReading(request)) {
+    if (!isOpenToAll && !mayRead(request)) {
+      throw new Refusal(words.notOurPage, 403);
+    }
+  } else if (!mayAct(request)) {
+    throw new Refusal(words.notAllowed, 403);
+  } else if (!isJson(request)) {
+    throw new Refusal(words.notJson, 415);
+  }
+}
+
+const isFromHere = ({ socket }: Request): boolean => thisComputer.test(socket.remoteAddress ?? "");
+
+const isUnderOurName = ({ headers, socket }: Request): boolean =>
+  ownNames.some((name) => headers.host === `${name}:${socket.localPort}`);
+
+function mayRead({ headers }: Request): boolean {
+  const from = headers["sec-fetch-site"] ?? "none";
+  const isLink =
+    headers["sec-fetch-mode"] === "navigate" && headers["sec-fetch-dest"] === "document";
+  const isOwn = headers.origin === undefined || headers.origin === ownOrigin(headers);
+  return isLink || (isOwn && (from === "same-origin" || from === "none"));
+}
+
+const mayAct = ({ headers }: Request): boolean =>
+  headers.origin === ownOrigin(headers) &&
+  (headers["sec-fetch-site"] ?? "same-origin") === "same-origin";
+
+const ownOrigin = ({ host }: Request["headers"]): string => `http://${host}`;
+
+const isJson = ({ headers }: Request): boolean =>
+  headers["content-type"]?.split(";")[0]?.trim().toLowerCase() === "application/json";

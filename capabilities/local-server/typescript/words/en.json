@@ -1,0 +1,16 @@
+{
+  "notOurPage": "Open the page itself.",
+  "notAllowed": "Only this page may do that.",
+  "notJson": "Send this as JSON, with the content type application/json.",
+  "unreadable": "That could not be read.",
+  "tooLong": "This is too long to send.",
+  "nothingHere": "There is nothing here.",
+  "nothingSent": "Nothing was sent to keep.",
+  "badName": "Use letters, digits and spaces in the name.",
+  "longName": "This name is too long. Use at most {most} characters.",
+  "failed": "This did not work. The reason stands where this was started.",
+  "noError": "An answer threw something that is no error.",
+  "noRefusal": "A refusal has a status from 400 to 599, not {status}.",
+  "startBelow": "The start page has to lie directly in the folder of the page, not at {start}.",
+  "portTaken": "Something runs at port {port} already. Open it, or choose another port."
+}

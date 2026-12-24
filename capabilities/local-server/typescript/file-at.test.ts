@@ -1,0 +1,125 @@
+import assert from "node:assert/strict";
+import { appendFileSync, chmodSync, truncateSync, utimesSync, writeFileSync } from "node:fs";
+import { readFile } from "node:fs/promises";
+import { connect } from "node:net";
+import { join } from "node:path";
+import test, { describe } from "node:test";
+
+import { ask, newFolder, serve, withNetwork } from "./fixtures/ask.ts";
+import { fileAt } from "./index.ts";
+
+const plain = "text/plain; charset=utf-8";
+const folder = newFolder();
+const files = new Map<string, string>();
+function put(name: string, content: string): string {
+  const path = join(folder, name);
+  writeFileSync(path, content);
+  files.set(name, path);
+  return path;
+}
+
+describe("one file", withNetwork, async () => {
+  put("film.webm", "0123456789");
+  const { address } = await serve({ "GET /": ({ rest }) => fileAt(files.get(rest)) });
+
+  test("Nobody could jump to a place in a film.", async () => {
+    const parts: [string, number, string, string | undefined][] = [
+      ["bytes=2-5", 206, "2345", "bytes 2-5/10"],
+      ["bytes=7-", 206, "789", "bytes 7-9/10"],
+      ["bytes=-3", 206, "789", "bytes 7-9/10"],
+      ["bytes=-99", 206, "0123456789", "bytes 0-9/10"],
+      ["bytes=8-99", 206, "89", "bytes 8-9/10"],
+      ["bytes=10-", 416, "", "bytes */10"],
+      ["bytes=5-2", 416, "", "bytes */10"],
+      ["bytes=0-1,4-5", 200, "0123456789", undefined],
+      ["lines=1-2", 200, "0123456789", undefined],
+    ];
+    for (const [range, status, text, told] of parts) {
+      const answer = await ask(address, "/film.webm", { headers: { range } });
+      assert.deepEqual(
+        [answer.status, answer.text, answer.headers["content-range"]],
+        [status, text, told],
+        range,
+      );
+      assert.equal(Number(answer.headers["content-length"] ?? 0), text.length);
+    }
+    const { headers } = await ask(address, "/film.webm");
+    assert.deepEqual([headers["accept-ranges"], headers["content-type"]], ["bytes", "video/webm"]);
+  });
+
+  test("a file that did not change is not sent again, and one that did is", async () => {
+    put("map.png", "old");
+    const { headers } = await ask(address, "/map.png");
+    const mark = { "if-none-match": String(headers.etag) };
+    assert.deepEqual(
+      [(await ask(address, "/map.png", { headers: mark })).status, headers["cache-control"]],
+      [304, "private, no-cache"],
+    );
+    const goesOn = { range: "bytes=1-", "if-range": String(headers.etag) };
+    assert.equal((await ask(address, "/map.png", { headers: goesOn })).text, "ld");
+    const changed = put("map.png", "new");
+    utimesSync(changed, 1, 1);
+    assert.equal((await ask(address, "/map.png", { headers: mark })).text, "new");
+    assert.equal((await ask(address, "/map.png", { headers: goesOn })).text, "new");
+  });
+
+  test("A page inside somebody's folder ran as if it were ours.", async () => {
+    const types = {
+      "page.html": plain,
+      "script.js": plain,
+      "notes.md": plain,
+      "facts.json": plain,
+      "drawing.svg": "image/svg+xml",
+      "photo.PNG": "image/png",
+      unknown: "application/octet-stream",
+    };
+    for (const [name, type] of Object.entries(types)) {
+      put(name, "<script>1</script>");
+      const { headers } = await ask(address, `/${name}`);
+      assert.equal(headers["content-type"], type);
+      assert.match(headers["content-security-policy"] as string, /default-src 'none'.*sandbox/);
+    }
+  });
+
+  test("A film that was still being made arrived longer than it was told.", async () => {
+    const film = put("growing.webm", "");
+    const size = 30_000_000;
+    truncateSync(film, size);
+    const { port, host } = new URL(address);
+    const line = connect(Number(port), "127.0.0.1");
+    line.write(`GET /growing.webm HTTP/1.1\r\nHost: ${host}\r\nConnection: close\r\n\r\n`);
+    let bytes = 0;
+    for await (const piece of line) {
+      if (bytes === 0) {
+        appendFileSync(film, "x".repeat(100));
+        bytes -= piece.indexOf("\r\n\r\n") + 4;
+      }
+      bytes += piece.length;
+    }
+    assert.equal(bytes, size);
+  });
+
+  test("A file that may not be opened ended the line without a word.", async (context) => {
+    chmodSync(put("closed.png", "1"), 0);
+    if (await readFile(files.get("closed.png") as string).then(Boolean, () => false)) {
+      context.skip("Whoever runs this may open every file");
+      return;
+    }
+    const warned = context.mock.method(process, "emitWarning", () => undefined);
+    const closed = await ask(address, "/closed.png");
+    assert.deepEqual([closed.status, closed.headers["content-type"]], [500, plain]);
+    assert.match(closed.text, /did not work/);
+    assert.match(String(warned.mock.calls[0]?.arguments[0]), /EACCES/);
+  });
+
+  test("an empty file, a folder and a missing file", async () => {
+    put("empty.txt", "");
+    const empty = await ask(address, "/empty.txt");
+    assert.deepEqual([empty.status, empty.text], [200, ""]);
+    files.set("folder", folder);
+    files.set("gone.png", join(folder, "gone.png"));
+    assert.equal((await ask(address, "/folder")).status, 404);
+    assert.equal((await ask(address, "/gone.png")).status, 404);
+    assert.equal((await ask(address, "/missing.png")).status, 404);
+  });
+});
