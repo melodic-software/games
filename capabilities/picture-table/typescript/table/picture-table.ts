@@ -12,8 +12,9 @@ const styles = new URL("./table.css", import.meta.url).href;
 
 interface Given {
   readonly looking: Looking;
-  readonly choose: (name: string) => void;
+  readonly choose: (name: string, spot: Spot) => void;
   readonly matched: () => void;
+  readonly isBare?: boolean;
 }
 export interface Shown {
   /** Names of the pictures to show, in order. */
@@ -49,6 +50,7 @@ export class PictureTable {
 
   constructor(given: Given) {
     this.#given = given;
+    this.node.classList.toggle("bare", given.isBare ?? false);
     given.looking.screen.wear(styles);
     given.looking.onChange((look) => {
       const isNear = look.zoom > nearFrom;
@@ -98,6 +100,11 @@ export class PictureTable {
   /** Whether the pictures are looked at from so near that their windows take all the room. */
   get isNear(): boolean {
     return this.#isNear;
+  }
+
+  /** Where a spot of a picture is in the window of the browser now. Undefined if it is not seen. */
+  placeOf(name: string, spot: Spot): Spot | undefined {
+    return this.#seen.find((pane) => pane.name === name)?.placeOf(spot);
   }
 
   get lens(): Lens {
@@ -189,7 +196,7 @@ export class PictureTable {
         if (this.#waiting.includes(clicked.name)) {
           this.#take(clicked, spot);
         } else {
-          this.#given.choose(clicked.name);
+          this.#given.choose(clicked.name, spot);
         }
       },
     });

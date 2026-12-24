@@ -37,12 +37,13 @@ after(() => anotherSite.close());
 interface Asked {
   readonly picture: string;
   readonly look?: string;
+  readonly bare?: string;
 }
 const addressOf = (picture: string): string =>
   `http://127.0.0.1:${(anotherSite.address() as AddressInfo).port}/${picture}`;
-function openPicture(t: TestContext, { picture, look = "" }: Asked): Promise<Page> {
+function openPicture(t: TestContext, { picture, ...asked }: Asked): Promise<Page> {
   const address = addressOf(picture);
-  const page = `example/one-picture.html?${new URLSearchParams({ address, look })}`;
+  const page = `example/one-picture.html?${new URLSearchParams({ address, ...asked })}`;
   return openPage(t, { width: 1366, height: 768, page });
 }
 const sizes = (page: Page): Promise<number[]> =>
@@ -126,6 +127,53 @@ test(
     await page.locator(".pane").hover();
     await page.mouse.wheel(0, -400);
     assert.deepEqual(await ask(), [700, true], "close up, a picture takes all the room");
+  },
+);
+
+test("a page can put a pin on the spot that was clicked, also close up", inBrowser, async (t) => {
+  const page = await openPicture(t, { picture: "open.svg", bare: "yes" });
+  assert.ok(await page.locator(".pane figcaption").isHidden(), "nothing covers the picture");
+  await page.evaluate(() => Reflect.get(globalThis, "looking").put({ x: 0.3, y: 0.3, zoom: 3 }));
+  const box = (await page.locator(".pane").boundingBox()) as DOMRect;
+  const hand = { x: Math.round(box.x + box.width / 3), y: Math.round(box.y + box.height / 4) };
+  await page.mouse.click(hand.x, hand.y);
+  const [pin, beside] = await page.evaluate(() => {
+    const table: import("./picture-table.ts").PictureTable = Reflect.get(globalThis, "table");
+    const { x, y } = Reflect.get(globalThis, "spot");
+    const pinned = table.placeOf("A", { x, y });
+    return [
+      pinned && [Math.round(pinned.x), Math.round(pinned.y)],
+      table.placeOf("A", { x: 1, y }),
+    ];
+  });
+  assert.deepEqual(pin, [hand.x, hand.y]);
+  assert.equal(beside, undefined, "a spot that is not seen has no place");
+});
+
+test(
+  "a picture comes in the copy that fits, and in a larger one close up",
+  inBrowser,
+  async (t) => {
+    const page = await openPicture(t, { picture: "open.svg" });
+    await page.evaluate((address) => {
+      const table: import("./picture-table.ts").PictureTable = Reflect.get(globalThis, "table");
+      const copies = [600, 4000].map((width) => ({ address: `${address}?width=${width}`, width }));
+      table.hang("copies", [{ name: "A", address, width: 400, height: 600, copies }]);
+      table.show({ names: ["A"], marks: new Map() });
+    }, addressOf("open.svg"));
+    const fetched: string[] = [];
+    page.on("request", (request) => fetched.push(new URL(request.url()).search));
+    const image = await page.locator(".pane img").elementHandle();
+    const shown = (width: number) =>
+      page.waitForFunction(
+        ([seen, end]) => (seen as HTMLImageElement).currentSrc.endsWith(end as string),
+        [image, `width=${width}`],
+      );
+    await shown(600);
+    await page.locator(".pane").hover();
+    await page.mouse.wheel(0, -1200);
+    await shown(4000);
+    assert.equal(fetched.at(-1), "?width=4000");
   },
 );
 

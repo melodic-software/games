@@ -10,7 +10,11 @@ const screen = openScreen({
 const looking = new Looking(screen);
 const table = new PictureTable({
   looking,
-  choose: (name) => table.show({ names: ["A"], chosen: name, marks: new Map() }),
+  isBare: asked.has("bare"),
+  choose(name, spot) {
+    table.show({ names: ["A"], chosen: name, marks: new Map() });
+    Object.assign(globalThis, { spot });
+  },
   matched: () => undefined,
 });
 screen.add(table.node);

@@ -70,6 +70,9 @@
   box-shadow: 0 calc(0.125 * var(--u)) calc(0.375 * var(--u)) var(--shade);
   pointer-events: none;
 }
+.table.bare figcaption {
+  display: none;
+}
 .pane figcaption b {
   min-width: calc(2.25 * var(--u));
   font-size: calc(1.375 * var(--u));
