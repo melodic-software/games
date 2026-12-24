@@ -25,6 +25,7 @@
         "capabilities/capture/command/fixtures/**/*.js",
         "capabilities/capture/command/frame-times.ts",
         "capabilities/capture/command/pretend-pointer-lock.ts",
+        "capabilities/capture/command/text-faults.ts",
         "experiments/**",
         "games/**"
       ],

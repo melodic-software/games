@@ -19,6 +19,9 @@ export function refuseRepeatedNames(steps: readonly Step[]): void {
   }
 }
 
+export const savesPictures = (steps: readonly Step[]): boolean =>
+  steps.some(({ picture }) => picture);
+
 async function locate(page: Page, place: Place): Promise<Point> {
   if (Array.isArray(place)) {
     const { width, height } = page.viewportSize() ?? { width: 0, height: 0 };

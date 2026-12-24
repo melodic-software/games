@@ -5,6 +5,7 @@ import $RefParser from "@apidevtools/json-schema-ref-parser";
 import { Ajv2020 } from "ajv/dist/2020.js";
 import type { DataValidationCxt, FuncKeywordDefinition } from "ajv/dist/types/index.js";
 
+import { describeErrors } from "./describe-errors.ts";
 import { refuse } from "./refuse.ts";
 
 // biome-ignore lint/suspicious/noExplicitAny: a JSON Schema may hold anything
@@ -64,7 +65,7 @@ export const replacing = (
 
 /** A format is any contract that fixes its own name and version. */
 export async function openFormats(root: string) {
-  const ajv = new Ajv2020({ allErrors: true, allowUnionTypes: true });
+  const ajv = new Ajv2020({ allErrors: true, allowUnionTypes: true, verbose: true });
   /** What happens to every text that the contract marks with "path": true. */
   let movePath = (path: string): string => path;
   ajv.addKeyword(replacing("path", { const: true }, () => (path) => movePath(path)));
@@ -103,7 +104,7 @@ export async function openFormats(root: string) {
       refuse(`${source} is ${found}, but ${name} is needed.`);
     }
     if (!ajv.validate(schemaOf(name), document)) {
-      refuse(`${source} is not valid ${name}: ${ajv.errorsText(ajv.errors, { dataVar: "file" })}.`);
+      refuse(`${source} is not valid ${name}: ${describeErrors(ajv.errors, "file")}.`);
     }
   }
 

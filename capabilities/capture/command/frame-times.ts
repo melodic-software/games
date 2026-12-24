@@ -1,4 +1,4 @@
-import { type BrowserContext, errors, type Page } from "playwright-core";
+import { errors, type Page } from "playwright-core";
 
 import type { Captured } from "./generated/captured.ts";
 
@@ -18,8 +18,8 @@ function recordFrameStarts(): void {
   window.captureFrameStarts = starts;
 }
 
-export function recordFrames(context: BrowserContext): Promise<unknown> {
-  return context.addInitScript(recordFrameStarts);
+export function recordFrames(page: Page): Promise<unknown> {
+  return page.addInitScript(recordFrameStarts);
 }
 
 function explainSilence(error: unknown): never {

@@ -12,6 +12,10 @@
       "type": "string",
       "description": "What they belong to: a game, a character, a sound."
     },
+    "name": {
+      "type": "string",
+      "description": "What a person reads for the subject. Left out, the subject itself."
+    },
     "values": {
       "type": "object",
       "description": "Each value by its id, in the order to show them.",
@@ -34,14 +38,29 @@
         "kind": { "enum": ["number", "switch", "choice", "color"] },
         "label": { "type": "string" },
         "group": { "type": "string" },
-        "help": { "type": "string" },
+        "help": { "type": "string", "description": "What a person sees it do, in one sentence." },
+        "less": {
+          "type": "string",
+          "description": "What is seen when it goes down, in a few words. It stands at the low end."
+        },
+        "more": { "type": "string", "description": "The same for going up, at the high end." },
         "start": { "$ref": "#/$defs/setting" },
         "now": { "$ref": "#/$defs/setting" },
         "min": { "type": "number" },
         "max": { "type": "number" },
         "step": { "type": "number", "exclusiveMinimum": 0, "description": "Counted from min." },
         "unit": { "type": "string", "description": "Empty when it has none." },
+        "sign": {
+          "type": "string",
+          "description": "The unit as short as it fits in a row, such as ° for degrees. It is the same in every language."
+        },
         "options": { "type": "array", "minItems": 1, "items": { "type": "string" } },
+        "optionWords": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string" },
+          "description": "What a person reads for each option, in the same order. Left out, the option itself."
+        },
         "restart": {
           "type": "boolean",
           "description": "True when a change waits for the next run."

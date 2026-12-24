@@ -1,0 +1,27 @@
+{
+  "format": "checked-text",
+  "version": 1,
+  "url": "http://localhost:5173",
+  "browser": "local-chromium",
+  "moments": 16,
+  "faults": [
+    {
+      "kind": "cut",
+      "text": "Save these values",
+      "where": "footer > div.panel-foot > button.cap",
+      "pixels": 12,
+      "seen": ["menu 1280x720 letters=largest"]
+    },
+    {
+      "kind": "covered",
+      "text": "Close",
+      "where": "header > button.close",
+      "other": "body > div.toast",
+      "pixels": 20,
+      "seen": ["menu 1280x720 letters=largest"]
+    }
+  ],
+  "pictures": ["pictures/menu-1280x720-letters-largest.png"],
+  "errors": [],
+  "warnings": []
+}
