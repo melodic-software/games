@@ -71,7 +71,7 @@ Every file finds the others by `new URL(…, import.meta.url)`, so there is no l
 
 ## Testing a page
 
-`onScreen(folder)` in `@melodic-software/screen-parts/on-screen.ts` opens the pages of a package in a browser without a window, also those of a repository beside this one. An error on a page is an error of the test that opened it, and the page closes with that test:
+`onScreen(folder)` in `@melodic-software/screen-parts/on-screen.ts` opens the pages of a package in a browser without a window, also those of a repository beside this one. An error on a page is an error of the test that opened it, and the page closes with that test. A page that a command serves is opened by its whole address, as `page`:
 
 ```ts
 const { inBrowser, openPage } = await onScreen(`${import.meta.dirname}/..`);

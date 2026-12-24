@@ -86,7 +86,8 @@ export async function onScreen(folder: string) {
     await tab.addInitScript(() => {
       Element.prototype.requestPointerLock = async () => undefined;
     });
-    await tab.goto(`http://localhost:${(site.address() as AddressInfo).port}/${page}`);
+    const own = `http://localhost:${(site.address() as AddressInfo).port}/`;
+    await tab.goto(new URL(page, own).href);
     return tab;
   }
   return { inBrowser: { skip: obstacle() }, openPage };
