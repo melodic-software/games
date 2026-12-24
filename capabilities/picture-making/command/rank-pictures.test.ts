@@ -42,6 +42,10 @@ function roundOf(name: string, makers: readonly string[], kind = "place"): Pictu
   return { ...round, name, brief: { ...round.brief, kind }, pictures };
 }
 const three = roundOf("three-1", ["ink", "chalk", "clay"]);
+const readRanking = (folder: string, name: string): PictureRanking =>
+  JSON.parse(readFileSync(join(folder, `${name}.test.json`), "utf8"));
+const total = (makers: Reveal["makers"], key: "favorites" | "shown"): number =>
+  makers.reduce((sum, maker) => sum + maker[key], 0);
 const makerIn = (path = ""): string => readFileSync(path, "utf8");
 
 function openTable(name: string, rounds: readonly PictureRound[] = [three]) {
@@ -49,21 +53,20 @@ function openTable(name: string, rounds: readonly PictureRound[] = [three]) {
   const table = openRankingTable({ rounds, rankings, by: "test" });
   const { visit, sets } = table.visit();
   let turn = 0;
-  const idOf = (maker: string, set: number): string =>
-    sets[set]?.pictures.find(({ id }) => makerIn(table.pictureOf(id)) === maker)?.id ?? "";
+  const idOf = (maker: string): string =>
+    sets[0]?.pictures.find(({ id }) => makerIn(table.pictureOf(id)) === maker)?.id ?? "";
   const answerWith = (makers: string[], ending: Answer["ending"] = null): Answer => ({
     presses: makers.map((maker) => ({
-      picture: idOf(maker, 0),
+      picture: idOf(maker),
       favorite: maker === "chalk",
     })),
     ending,
   });
-  const save = (answer: Answer, set = 0): void => {
+  const save = (answer: Answer): void => {
     turn += 1;
-    table.save({ visit, turn, changed: [{ set, answer, at: turn }] });
+    table.save({ visit, turn, changed: [{ set: 0, answer, at: turn }] });
   };
-  const read = (round = "three-1"): PictureRanking =>
-    JSON.parse(readFileSync(join(rankings, `${round}.test.json`), "utf8"));
+  const read = (): PictureRanking => readRanking(rankings, "three-1");
   return { table, visit, sets, rankings, answerWith, save, read };
 }
 
@@ -167,14 +170,8 @@ test("the page shows the same count of makers as the program gives at the end", 
   table.save({ visit, turn: 1, changed });
   const { makers } = table.reveal();
   assert.deepEqual(makers, table.tally().makers);
-  assert.equal(
-    makers.reduce((sum, { favorites }) => sum + favorites, 0),
-    2,
-  );
-  assert.equal(
-    makers.reduce((sum, { shown }) => sum + shown, 0),
-    5,
-  );
+  assert.equal(total(makers, "favorites"), 2);
+  assert.equal(total(makers, "shown"), 5);
 });
 
 async function openPage(context: TestContext, rounds: readonly PictureRound[], rankings: string) {
@@ -274,28 +271,23 @@ test(
     assert.deepEqual(errors, []);
     const { rankings: counted, makers } = await ending;
     assert.equal(counted, 3);
-    assert.equal(
-      makers.reduce((sum, { shown }) => sum + shown, 0),
-      6,
-    );
-    const read = (name: string): PictureRanking =>
-      JSON.parse(readFileSync(join(rankings, `${name}.test.json`), "utf8"));
+    assert.equal(total(makers, "shown"), 6);
     assert.deepEqual(
-      read("lantern-1").ranked.map(({ favorite }) => favorite),
+      readRanking(rankings, "lantern-1").ranked.map(({ favorite }) => favorite),
       [false, true, false],
     );
-    assert.equal(read("lantern-2").refused.length, 2);
-    assert.equal(read("lantern-3").ranked.length, 1);
+    assert.equal(readRanking(rankings, "lantern-2").refused.length, 2);
+    assert.equal(readRanking(rankings, "lantern-3").ranked.length, 1);
   },
 );
 
 test("Two pictures by one maker were taken for one.", () => {
   const twice = roundOf("twice-1", ["ink", "chalk"]);
   const pictures = twice.pictures.map((picture) => ({ ...picture, maker: "ink" }));
-  const { table, sets, visit, rankings } = openTable("own", [{ ...twice, pictures }]);
+  const { table, sets, save, rankings } = openTable("own", [{ ...twice, pictures }]);
   const [first = "", second = ""] = sets[0]?.pictures.map(({ id }) => id) ?? [];
   const answer: Answer = { presses: [{ picture: second, favorite: false }], ending: null };
-  table.save({ visit, turn: 1, changed: [{ set: 0, answer, at: 1 }] });
+  save(answer);
   assert.deepEqual(
     table.reveal().sets[0]?.pictures.map(({ id, place }) => [id, place]),
     [

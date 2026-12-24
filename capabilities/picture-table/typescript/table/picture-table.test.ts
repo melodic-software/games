@@ -146,12 +146,10 @@ test("A picture that was added to a known set was not on the table.", inBrowser,
         return `${file}${before.includes(pane) ? " as before" : ""}`;
       });
     }, pictures);
-  const [open, closed] = ["open.svg", "closed.svg"].map((name) => addressOf(name));
-  assert.deepEqual(await hang({ A: open ?? "", B: closed ?? "" }), [
-    "open.svg as before",
-    "closed.svg",
-  ]);
-  assert.deepEqual(await hang({ A: closed ?? "" }), ["closed.svg"], "another file for A");
+  const open = addressOf("open.svg");
+  const closed = addressOf("closed.svg");
+  assert.deepEqual(await hang({ A: open, B: closed }), ["open.svg as before", "closed.svg"]);
+  assert.deepEqual(await hang({ A: closed }), ["closed.svg"], "another file for A");
 });
 
 test("a lens that turns things lets a drag turn them from afar", inBrowser, async (t) => {

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { existsSync, mkdtempSync, readFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import test, { type TestContext } from "node:test";
 
@@ -16,13 +16,9 @@ const order = (): Order => ({
 });
 
 function codexMakes(context: TestContext, pictures: number) {
-  process.env["PRETEND_PICTURES"] = `${pictures}`;
-  context.after(() => {
-    delete process.env["PRETEND_PICTURES"];
-  });
-  return onlyPrograms(context, {
+  const programs = onlyPrograms(context, {
     codex: (words) => {
-      const { mkdirSync, writeFileSync } = process.getBuiltinModule("node:fs");
+      const { mkdirSync, readFileSync, writeFileSync } = process.getBuiltinModule("node:fs");
       if (words[0] === "login") {
         return "Logged in using ChatGPT";
       }
@@ -31,7 +27,8 @@ function codexMakes(context: TestContext, pictures: number) {
       }
       const folder = `${process.env["CODEX_HOME"]}/generated_images/thread-1`;
       mkdirSync(folder, { recursive: true });
-      for (let index = 0; index < Number(process.env["PRETEND_PICTURES"]); index += 1) {
+      const count = Number(readFileSync(`${process.env["HOME"]}/pictures`, "utf8"));
+      for (let index = 0; index < count; index += 1) {
         writeFileSync(`${folder}/${index}.png`, "a lantern");
       }
       return [
@@ -41,6 +38,8 @@ function codexMakes(context: TestContext, pictures: number) {
       ].join("\n");
     },
   });
+  writeFileSync(join(programs.home, "pictures"), `${pictures}`);
+  return programs;
 }
 
 test("the picture is taken, and Codex keeps no copy", async (context) => {

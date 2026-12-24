@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import test, { type TestContext } from "node:test";
 
@@ -16,15 +16,11 @@ const order = (): Order => ({
 });
 
 function antigravitySays(context: TestContext, limits: string) {
-  process.env["PRETEND_LIMITS"] = limits;
-  context.after(() => {
-    delete process.env["PRETEND_LIMITS"];
-  });
-  return onlyPrograms(context, {
+  const programs = onlyPrograms(context, {
     agy: (words) => {
-      const { mkdirSync, writeFileSync } = process.getBuiltinModule("node:fs");
+      const { mkdirSync, readFileSync, writeFileSync } = process.getBuiltinModule("node:fs");
       if (words[0] === "usage") {
-        return process.env["PRETEND_LIMITS"] ?? "";
+        return readFileSync(`${process.env["HOME"]}/limits`, "utf8");
       }
       if (words[0] === "--version") {
         return "1.2.3";
@@ -37,6 +33,8 @@ function antigravitySays(context: TestContext, limits: string) {
       return `{"conversation_id": "${conversation}"}`;
     },
   });
+  writeFileSync(join(programs.home, "limits"), limits);
+  return programs;
 }
 const limitsWith = (weekly: object, hourly: object): string =>
   JSON.stringify({
