@@ -11,6 +11,7 @@ import * as localChromium from "../browsers/local-chromium.ts";
 import { type Given, run } from "../capture.ts";
 import type { Captured } from "../generated/captured.ts";
 import type { PageSteps } from "../generated/page-steps.ts";
+import { findNewestChromium } from "../newest-chromium.ts";
 import type { Step } from "../steps.ts";
 import { serveFixtures } from "./serve.ts";
 
@@ -33,7 +34,7 @@ function findObstacle(): string | false {
   if (noNetwork) {
     return noNetwork;
   }
-  return localChromium.findNewestInstalled()
+  return findNewestChromium()
     ? false
     : "Chromium is not installed here. Run: npx playwright-core install chromium";
 }
