@@ -29,6 +29,9 @@ export interface OpenPage {
 }
 export type Look = (open: OpenPage) => Promise<void>;
 
+export const nameOf = ({ size, variant }: Visit): string =>
+  [size, ...variant.map((pair) => pair.join("="))].join(" ");
+
 const readMessage = (error: unknown) => stripVTControlCharacters((error as Error).message).trim();
 
 function hasNoNetwork(): boolean {
@@ -104,7 +107,7 @@ export async function visitPage(
   { steps, waitMilliseconds, patienceMilliseconds, prepare }: VisitOrders,
   look: Look,
 ): Promise<string[]> {
-  const name = [visit.size, ...visit.variant.map((pair) => pair.join("="))].join(" ");
+  const name = nameOf(visit);
   const errors: string[] = [];
   let performing = "";
   try {

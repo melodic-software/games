@@ -27,7 +27,7 @@ To find words that are cut off, leave their box, lie over each other or were nev
 npm run toolbox -- check-text --url http://localhost:5173 --steps every-view.steps.json --variants "letters=normal,largest&language=en,en-XA" --folder .work/faults
 ```
 
-It checks the words at each picture step, and with `--folder` it takes a picture only where it found a fault. Each fault is told once, with every moment in which it was seen. No faults does not mean that all is well in what it cannot judge:
+It checks the words at each picture step, and with `--folder` it takes a picture only where it found a fault. When two values would give the same file name, such as `a/b` and `a-b`, the later one ends in `~2`. Each fault is told once, with every moment in which it was seen. No faults does not mean that all is well in what it cannot judge:
 
 - Words that a page paints into a canvas. Look at pictures of those.
 - Words in an `iframe`. Check the address of the frame by itself.

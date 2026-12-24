@@ -2,7 +2,7 @@ import { join } from "node:path";
 
 import type { BrowserAdapter } from "./browser-adapter.ts";
 import type { CheckedText } from "./generated/checked-text.ts";
-import type { OpenPage, Visit } from "./page-visit.ts";
+import { nameOf, type OpenPage, type Visit } from "./page-visit.ts";
 import { savesPictures } from "./steps.ts";
 import { findTextFaults } from "./text-faults.ts";
 import { type GivenVisits, prepareRequest, visitAll } from "./visit-all.ts";
@@ -37,6 +37,13 @@ export function combinationsOf(variants: string): Visit["variant"][] {
   return all;
 }
 
+function fileNameOf(visit: Visit, visits: readonly Visit[]): string {
+  const plain = (one: Visit) => nameOf(one).replaceAll(/[^\p{L}\p{M}\p{N}_.-]/gu, "-");
+  const own = plain(visit);
+  const earlier = visits.slice(0, visits.indexOf(visit)).filter((one) => plain(one) === own);
+  return earlier.length === 0 ? own : `${own}~${earlier.length + 1}`;
+}
+
 function mergeRepeated(found: readonly Fault[]): Fault[] {
   const known = new Map<string, Fault>();
   for (const fault of found) {
@@ -63,8 +70,9 @@ export async function run(given: Given): Promise<CheckedText> {
 
   async function checkMoments(
     { page, name, performSteps }: OpenPage,
-    { faults, pictures, moments }: CheckedVisit,
+    visit: CheckedVisit,
   ): Promise<void> {
+    const { faults, pictures, moments } = visit;
     const check = async (moment: string): Promise<void> => {
       await page.waitForTimeout(comesToRestMilliseconds);
       const found = await page.evaluate(findTextFaults);
@@ -72,7 +80,7 @@ export async function run(given: Given): Promise<CheckedText> {
       moments.push(seen);
       faults.push(...found.map((fault) => ({ ...fault, seen: [seen] })));
       if (folder !== undefined && found.length > 0) {
-        const file = join(folder, `${seen.replaceAll(/[^\p{L}\p{M}\p{N}_.-]/gu, "-")}.png`);
+        const file = join(folder, `${moment}-${fileNameOf(visit, visits)}.png`);
         writePicture(file, await page.screenshot(), startedAt);
         pictures.push(file);
       }

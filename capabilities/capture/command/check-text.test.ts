@@ -117,16 +117,18 @@ describe("the words of a page in a real browser", { concurrency: 3, ...withChrom
     );
   });
 
-  test("each variant gets a picture of its own, in every script", async () => {
+  test("each variant gets a picture of its own, in every script and with every sign", async () => {
     const { errors, pictures } = await check("words-over-scene.html", {
       size: "700x400",
       folder: join(scratch, "scripts"),
-      variants: "name=ä,ö,कि,की",
+      variants: "name=ä,ö,कि,की,a/b,a-b,a-b/2",
     });
     assert.deepEqual(errors, []);
     assert.deepEqual(
       pictures.map((file) => basename(file)),
-      ["ä", "ö", "कि", "की"].map((name) => `open-700x400-name-${name}.png`),
+      ["ä", "ö", "कि", "की", "a-b", "a-b~2", "a-b-2"].map(
+        (name) => `open-700x400-name-${name}.png`,
+      ),
     );
   });
 

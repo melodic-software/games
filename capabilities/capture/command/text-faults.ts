@@ -40,6 +40,7 @@ export function findTextFaults(): TextFault[] {
   interface Said {
     readonly node: Element;
     readonly text: string;
+    readonly toTranslate: string;
     readonly lines: readonly Line[];
     readonly tornWithoutDash: readonly string[];
     readonly roller: Element | undefined;
@@ -282,13 +283,18 @@ export function findTextFaults(): TextFault[] {
     new Set(boxes.map(({ top }) => Math.round(top))).size > 1 &&
     !(/[-\u00ad/\u2013\u2014]/.test(word) || breaksInsideWords.test(word));
 
+  const isToBeTranslated = (node: Element): boolean =>
+    ![...upFrom(node)].some((one) => one.getAttribute("translate") === "no");
+  const joined = (texts: readonly Text[]): string => texts.map(({ data }) => data.trim()).join(" ");
+
   const readAll = (): Said[] =>
     [...textsByBlock()].map(([node, texts]) => {
       const { down } = scaleOf(node);
       const words = texts.flatMap((text) => wordsIn(text, down));
       return {
         node,
-        text: texts.map(({ data }) => data.trim()).join(" "),
+        text: joined(texts),
+        toTranslate: joined(texts.filter((text) => isToBeTranslated(above(text) as Element))),
         lines: linesOf(words.flatMap(({ boxes }) => boxes)),
         tornWithoutDash: words.filter(isTornWithoutDash).map(({ word }) => word),
         roller: [...upFrom(node)].find(isRolling),
@@ -511,18 +517,19 @@ export function findTextFaults(): TextFault[] {
     const colorCode = /#[0-9a-f]{3,8}\b/gi;
     return /\p{L}{2}/u.test(rest.replaceAll(colorCode, " "));
   }
-  const isToBeTranslated = (node: Element): boolean =>
-    ![...upFrom(node)].some((one) => one.getAttribute("translate") === "no");
 
   function findLoose(all: readonly Said[]): void {
-    const spoken = everything
-      .filter(isSeen)
-      .flatMap((node) =>
-        spokenAttributes.map((name) => ({ node, name, text: node.getAttribute(name) ?? "" })),
-      );
-    for (const { node, text, name } of [...all.map((said) => ({ ...said, name: "" })), ...spoken]) {
-      if (hasWordsOutsideBrackets(text) && isToBeTranslated(node)) {
-        say("loose-word", { node, text: name ? `${name}: ${text}` : text });
+    for (const { node, text, toTranslate } of all) {
+      if (hasWordsOutsideBrackets(toTranslate)) {
+        say("loose-word", { node, text });
+      }
+    }
+    for (const node of everything.filter((one) => isSeen(one) && isToBeTranslated(one))) {
+      for (const name of spokenAttributes) {
+        const text = node.getAttribute(name) ?? "";
+        if (hasWordsOutsideBrackets(text)) {
+          say("loose-word", { node, text: `${name}: ${text}` });
+        }
       }
     }
   }
