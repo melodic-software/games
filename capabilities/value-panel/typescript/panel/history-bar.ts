@@ -1,4 +1,4 @@
-import { make, quietKey, say, wheel } from "@melodic-software/screen-parts";
+import { clamp, make, quietKey, say, wheel } from "@melodic-software/screen-parts";
 
 import type { ValueBook } from "../book/value-book.ts";
 import { word } from "../words/own.ts";
@@ -29,7 +29,7 @@ export function historyBar(book: ValueBook, touched: (subject: string) => void):
     look: "small",
     turn(ribs) {
       const { place, count } = book.history;
-      turned = Math.max(-place, Math.min(count - place, turned + ribs));
+      turned = clamp(turned + ribs, -place, count - place);
       const whole = Math.trunc(turned);
       turned -= whole;
       if (whole === 0) {

@@ -77,13 +77,13 @@ function valueGroup(book: ValueBook, name: string, rows: readonly Row[]): Group 
 
 /** All values of one subject, in the groups its file names. */
 export function groupsOf(screen: PartsScreen, book: ValueBook, subject: string): readonly Group[] {
-  const named = new Map<string, Row[]>();
-  for (const id of book.idsOf(subject)) {
-    const { group } = book.valueOf({ subject, id });
-    named.set(group, [
-      ...(named.get(group) ?? []),
-      valueRow(screen, { book, spot: { subject, id } }),
-    ]);
-  }
-  return [...named].map(([name, rows]) => valueGroup(book, name, rows));
+  const spots = book.idsOf(subject).map((id) => ({ subject, id }));
+  const named = Map.groupBy(spots, (spot) => book.valueOf(spot).group);
+  return [...named].map(([name, own]) =>
+    valueGroup(
+      book,
+      name,
+      own.map((spot) => valueRow(screen, { book, spot })),
+    ),
+  );
 }

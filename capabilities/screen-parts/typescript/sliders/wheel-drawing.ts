@@ -1,4 +1,4 @@
-import { tokenOf, unitOf } from "../look/now.ts";
+import { unitOf } from "../look/now.ts";
 
 /** Where a wheel stands now, how far it can go, and which ribs stand out. */
 export interface Shown {
@@ -134,7 +134,8 @@ export function paintWheel(drawn: Drawn): void {
   canvas.width = Math.round(width * sharp);
   canvas.height = Math.round(height * sharp);
   pen.scale(sharp, sharp);
-  const color = (name: string): string => tokenOf(node, name);
+  const look = getComputedStyle(node);
+  const color = (name: string): string => look.getPropertyValue(`--${name}`).trim();
   const paper: Paper = { ...drawn, pen, width, height, unit: unitOf(node) / 16, color };
   paintSurface(paper);
   paintRibs(paper);

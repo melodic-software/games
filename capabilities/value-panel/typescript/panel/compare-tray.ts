@@ -1,6 +1,6 @@
 import { cap, make, openMenu, say, setLatched, setWords } from "@melodic-software/screen-parts";
 
-import { otherSlot, type Slot } from "../book/value-book.ts";
+import { otherSlot, type Slot, settingsIn } from "../book/value-book.ts";
 import { word } from "../words/own.ts";
 import type { PanelPiece, PanelState, SavedSet, SetStore } from "./panel-parts.ts";
 
@@ -49,7 +49,7 @@ export function compareTray({ state, store, keys, showBoth }: Given): CompareTra
       ...(saved?.map(({ name, values }) => ({
         words: name,
         note: word("sets.saved"),
-        choose: put(() => book.load(subject, { name, settings: settingsIn(values.values) })),
+        choose: put(() => book.load(subject, { name, settings: settingsIn(values) })),
       })) ?? [{ words: word("sets.notRead"), choose: () => undefined }]),
     ]);
   }
@@ -169,6 +169,3 @@ export function compareTray({ state, store, keys, showBoth }: Given): CompareTra
     },
   };
 }
-
-const settingsIn = <Now>(values: Readonly<Record<string, { readonly now: Now }>>) =>
-  Object.fromEntries(Object.entries(values).map(([id, { now }]) => [id, now]));

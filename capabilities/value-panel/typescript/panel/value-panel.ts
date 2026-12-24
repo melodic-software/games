@@ -10,6 +10,7 @@ import {
   placeBeside,
   quietKey,
   say,
+  setLatched,
   unitOf,
   windowBox,
 } from "@melodic-software/screen-parts";
@@ -204,7 +205,7 @@ export function openValuePanel(screen: PartsScreen, given: Given): ValuePanel {
       piece.show();
     }
     tray.node.hidden = !isComparing;
-    compare.setAttribute("aria-pressed", String(isComparing));
+    setLatched(compare, isComparing);
     everything.hidden = part === undefined;
     save.disabled = !book.isUnsaved(subject);
     explain();

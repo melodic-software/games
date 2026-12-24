@@ -1,3 +1,4 @@
+import { Drawing } from "../screen/drawing.ts";
 import { make } from "../screen/element.ts";
 import { followDrag } from "./drag.ts";
 import { clamp } from "./scale.ts";
@@ -31,18 +32,8 @@ export function wheel({ name, ribsAcross, turn, settle, keys, look }: Given): Wh
     make("span", { class: "wheel-needle" }),
   );
   let shown: Shown = { place: 0, first: 0, last: 0, words: "" };
-  let isDue = false;
-
-  const paint = (): void => {
-    isDue = false;
-    paintWheel({ node, canvas, ribsAcross, shown });
-  };
-  const repaint = (): void => {
-    if (!isDue) {
-      isDue = true;
-      requestAnimationFrame(paint);
-    }
-  };
+  const drawing = new Drawing(() => paintWheel({ node, canvas, ribsAcross, shown }));
+  const repaint = (): void => drawing.wish();
 
   followDrag(node, {
     move: (pixelsRight) => turn((-pixelsRight / node.clientWidth) * ribsAcross),

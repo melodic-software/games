@@ -19,6 +19,7 @@ interface Given {
 }
 interface Found {
   readonly subject: string;
+  readonly way: HTMLElement;
   readonly name: HTMLElement;
   readonly none: HTMLElement;
 }
@@ -51,7 +52,6 @@ export function valueList(
   );
   const node = make("div", { class: "value-list" });
   softEnd(node);
-  const ways = new Map<string, HTMLElement>();
   function wayTo(subject: string): HTMLElement {
     const go = (): void => {
       const [spot] = foundOf(subject);
@@ -59,7 +59,7 @@ export function valueList(
         goTo(spot);
       }
     };
-    const way = cap(
+    return cap(
       {
         words: word("values.goThere"),
         name: word("values.goTo", { subject: book.titleOf(subject) }),
@@ -67,23 +67,17 @@ export function valueList(
       go,
       "small",
     );
-    ways.set(subject, way);
-    return way;
   }
-  const found: readonly Found[] = book.subjects.map((subject) => ({
-    subject,
-    name: make(
-      "div",
-      { class: "list-owner" },
-      make("h3", {}, book.titleOf(subject)),
-      wayTo(subject),
-    ),
-    none: make(
-      "p",
-      { class: "list-none" },
-      word("values.nothingFor", { subject: book.titleOf(subject) }),
-    ),
-  }));
+  const found: readonly Found[] = book.subjects.map((subject) => {
+    const title = book.titleOf(subject);
+    const way = wayTo(subject);
+    return {
+      subject,
+      way,
+      name: make("div", { class: "list-owner" }, make("h3", {}, title), way),
+      none: make("p", { class: "list-none" }, word("values.nothingFor", { subject: title })),
+    };
+  });
   let kept: ReadonlySet<Row> | undefined;
   let laidOut = "";
 
@@ -93,7 +87,7 @@ export function valueList(
     return ready;
   }
   const foundOf = (subject: string): Spot[] =>
-    groups(subject)
+    (known.get(subject) ?? [])
       .flatMap(({ rows }) => rows)
       .filter((row) => kept?.has(row))
       .map(({ spot }) => spot);
@@ -134,10 +128,10 @@ export function valueList(
     for (const group of subjectsHere().flatMap(groups)) {
       group.show(kept);
     }
-    for (const { subject, name, none } of found) {
+    for (const { subject, way, name, none } of found) {
       const isFound = foundOf(subject).length > 0;
       name.hidden = !isFound;
-      ways.get(subject)?.toggleAttribute("hidden", subject === state.subject);
+      way.hidden = subject === state.subject;
       none.hidden = isFound || subject !== state.subject || kept?.size === 0;
     }
     if (first) {
@@ -150,10 +144,10 @@ export function valueList(
     );
   }
 
-  const rowAt = (target: EventTarget | null): Row | undefined =>
-    target instanceof Element
-      ? rowsHere().find((one) => one.node === target.closest(".row"))
-      : undefined;
+  const rowAt = (target: EventTarget | null): Row | undefined => {
+    const near = target instanceof Element ? target.closest(".row") : null;
+    return near ? rowsHere().find((one) => one.node === near) : undefined;
+  };
   for (const kind of ["pointerover", "focusin"]) {
     node.addEventListener(kind, ({ target }) => {
       const row = rowAt(target);
