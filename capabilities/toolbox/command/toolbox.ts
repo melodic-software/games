@@ -2,7 +2,6 @@ import { existsSync } from "node:fs";
 import { join, resolve } from "node:path";
 
 import { commandLine } from "./command-line.ts";
-import { serveMcp } from "./mcp-server.ts";
 import { refuse } from "./refuse.ts";
 import { openToolbox, type Toolbox } from "./tools.ts";
 
@@ -44,6 +43,7 @@ async function answer(words: string[]): Promise<void> {
     process.stdout.write(`${text}\n`);
     process.exitCode = isNo ? 1 : 0;
   } else if (wanted === "mcp" && rest.length === 0) {
+    const { serveMcp } = await import("./mcp-server.ts");
     serveMcp(toolbox);
   } else if (wanted === "mcp") {
     process.stdout.write(mcpUsage(root));

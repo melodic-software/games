@@ -3,7 +3,7 @@ import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 
 import $RefParser from "@apidevtools/json-schema-ref-parser";
 import { Ajv2020 } from "ajv/dist/2020.js";
-import type { DataValidationCxt } from "ajv/dist/types/index.js";
+import type { DataValidationCxt, FuncKeywordDefinition } from "ajv/dist/types/index.js";
 
 import { refuse } from "./refuse.ts";
 
@@ -39,23 +39,35 @@ const own = findIn(join(import.meta.dirname, "../contract"), "*.schema.json");
 /** Never the web. A contract that contains itself is refused, because it cannot be written out in full. */
 const onlyFiles = { resolve: { http: false }, dereference: { circular: false } } as const;
 
+type Replacement = (text: string) => unknown;
+
+/** A keyword that replaces the text it sits on. */
+export const replacing = (
+  keyword: string,
+  metaSchema: Schema,
+  replacementFor: (word: string) => Replacement,
+): FuncKeywordDefinition => ({
+  keyword,
+  type: "string",
+  metaSchema,
+  modifying: true,
+  compile: (word: string) => {
+    const replacement = replacementFor(word);
+    return (text: string, at?: DataValidationCxt) => {
+      if (at) {
+        at.parentData[at.parentDataProperty] = replacement(text);
+      }
+      return true;
+    };
+  },
+});
+
 /** A format is any contract that fixes its own name and version. */
 export async function openFormats(root: string) {
   const ajv = new Ajv2020({ allErrors: true, allowUnionTypes: true });
   /** What happens to every text that the contract marks with "path": true. */
   let movePath = (path: string): string => path;
-  ajv.addKeyword({
-    keyword: "path",
-    type: "string",
-    metaSchema: { const: true },
-    modifying: true,
-    compile: () => (path: string, at?: DataValidationCxt) => {
-      if (at) {
-        at.parentData[at.parentDataProperty] = movePath(path);
-      }
-      return true;
-    },
-  });
+  ajv.addKeyword(replacing("path", { const: true }, () => (path) => movePath(path)));
 
   const schemas = new Map<string, Schema>();
   const problems: string[] = [];

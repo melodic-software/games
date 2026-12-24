@@ -21,7 +21,7 @@ interface Picture {
   readonly image: () => PNG;
 }
 
-const channels = [0, 1, 2, 3] as const;
+const channelsPerDot = 4;
 const nothingToMeasure = { dots: null, place: null };
 const endOfEachPng = Buffer.from("0000000049454e44ae426082", "hex");
 
@@ -52,8 +52,13 @@ function findDifference(one: Picture, other: Picture): Difference | undefined {
   let dots = 0;
   let [left, top, right, bottom] = [width, height, 0, 0];
   for (let dot = 0; dot < width * height; dot++) {
-    const at = dot * channels.length;
-    if (channels.some((channel) => data[at + channel] !== otherData[at + channel])) {
+    const at = dot * channelsPerDot;
+    if (
+      data[at] !== otherData[at] ||
+      data[at + 1] !== otherData[at + 1] ||
+      data[at + 2] !== otherData[at + 2] ||
+      data[at + 3] !== otherData[at + 3]
+    ) {
       const across = dot % width;
       const down = Math.floor(dot / width);
       dots += 1;
