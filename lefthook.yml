@@ -14,3 +14,8 @@ pre-commit:
   commands:
     look-at-files:
       run: npm run --silent check -- --files-only
+
+pre-push:
+  commands:
+    look-at-files:
+      run: npm run --silent check -- --files-only

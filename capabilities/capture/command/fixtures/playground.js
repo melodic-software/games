@@ -13,12 +13,15 @@ addEventListener("pointerdown", ({ clientX, clientY }) => {
   downAt.pointer = { clientX, clientY, moves: 0 };
 });
 addEventListener("pointermove", () => {
-  if (downAt.pointer) downAt.pointer.moves += 1;
+  if (downAt.pointer) {
+    downAt.pointer.moves += 1;
+  }
 });
 addEventListener("pointerup", ({ clientX, clientY }) => {
   const { clientX: fromX, clientY: fromY, moves } = downAt.pointer;
-  if (moves > 0)
+  if (moves > 0) {
     received.push({ draggedFrom: [fromX, fromY], draggedTo: [clientX, clientY], moves });
+  }
   downAt.pointer = undefined;
 });
 document

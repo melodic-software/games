@@ -3,7 +3,7 @@ import { basename, join } from "node:path";
 
 import layout from "../layout.json" with { type: "json" };
 import type { Report } from "../report.ts";
-import { homeFolders, matches, type Repository } from "../repository.ts";
+import { homeFolders, isOthersCode, matches, type Repository } from "../repository.ts";
 
 const manifests: Record<string, string> = {
   capabilities: "capability.json",
@@ -112,12 +112,15 @@ function checkCapitals({ files }: Repository, report: Report): void {
   }
 }
 
-export const bannedWord = (name: string): string | undefined =>
+export const bannedWord = (
+  name: string,
+  banned: readonly string[] = layout.wordsBannedInNames,
+): string | undefined =>
   name
     .replace(/([a-z])([A-Z])/g, "$1-$2")
     .toLowerCase()
     .split(/[^a-z]+/)
-    .find((word) => layout.wordsBannedInNames.includes(word));
+    .find((word) => banned.includes(word));
 
 /** Shared folders answer to everybody. Inside a game, only the game decides, and add-ons keep their names. */
 function checkNames({ files }: Repository, report: Report): void {
@@ -125,8 +128,7 @@ function checkNames({ files }: Repository, report: Report): void {
     const parts = path.split("/");
     const depth = /^(games|experiments)\//.test(path) ? 2 : parts.length;
     const isOurs = /^(architecture|capabilities|experiments|games)\//.test(path);
-    const isBorrowed = parts.some((part) => layout.foldersForCodeOthersWrote.includes(part));
-    return isOurs && !isBorrowed
+    return isOurs && !isOthersCode(path)
       ? parts.slice(0, depth).map((_part, index) => parts.slice(0, index + 1).join("/"))
       : [];
   });

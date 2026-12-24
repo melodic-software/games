@@ -33,8 +33,7 @@ function whatIsWrong(repository: Repository, file: OldFile, list: Forbidden[]): 
   if (megabytes > limit) {
     return `is ${megabytes.toFixed(1)} MB, and the limit is ${limit} MB`;
   }
-  const words = ["cat-file", "blob", id];
-  const { output: bytes } = run("git", words, { cwd: repository.root, encoding: "latin1" });
+  const bytes = readOldFile(repository.root, id);
   const isGame = repository.everyoneCanRead && /(^|\/)game\.json$/.test(path);
   if (isGame && /"mayBeSold"\s*:\s*true/.test(bytes)) {
     return "said that the game may be sold";
@@ -45,8 +44,11 @@ function whatIsWrong(repository: Repository, file: OldFile, list: Forbidden[]): 
 export const hasCommits = (root: string): boolean =>
   run("git", ["rev-parse", "--verify", "--quiet", "HEAD"], { cwd: root }).status === 0;
 
+export const readOldFile = (root: string, id: string): string =>
+  run("git", ["cat-file", "blob", id], { cwd: root, encoding: "latin1" }).output;
+
 /** What commits that were not pushed yet hold, apart from the files as they are now. */
-function olderFiles(root: string): OldFile[] {
+export function olderFiles(root: string): OldFile[] {
   if (!hasCommits(root)) {
     return [];
   }

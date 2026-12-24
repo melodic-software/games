@@ -8,9 +8,10 @@ import {
   readSync,
   realpathSync,
 } from "node:fs";
-import { basename, dirname, isAbsolute, join, matchesGlob, relative } from "node:path";
+import { basename, dirname, isAbsolute, join, matchesGlob, relative, resolve } from "node:path";
 
 import type { Engine } from "./engine.ts";
+import layout from "./layout.json" with { type: "json" };
 import { askGit } from "./run.ts";
 
 export const house = realpathSync(join(import.meta.dirname, ".."));
@@ -86,6 +87,9 @@ export const matches = (path: string, patterns: readonly string[] = []): boolean
     matchesGlob(showHidden(path.toLowerCase()), showHidden(pattern.toLowerCase())),
   );
 
+export const isOthersCode = (path: string): boolean =>
+  path.split("/").some((part) => layout.foldersForCodeOthersWrote.includes(part));
+
 export const filesIn = (repository: Repository, folder: string): string[] =>
   repository.files.filter((path) => path.startsWith(`${folder}/`));
 
@@ -94,6 +98,18 @@ export function isPublic(root: string): boolean {
   const path = relative(house, realpathSync(root));
   const isInside = !path.startsWith("..") && !isAbsolute(path);
   return isInside || existsSync(join(root, "architecture/check.ts"));
+}
+
+/** Which shared part lies in this folder, when a private repository asks for it by its path in a copy of this one. */
+export function sharedPartIn(folder: string): { name: string; host: string } | undefined {
+  const copy = resolve(folder, "../../..");
+  const isPart =
+    basename(resolve(folder, "../..")) === "capabilities" &&
+    existsSync(join(copy, "architecture/check.ts")) &&
+    existsSync(join(folder, "package.json"));
+  return isPart
+    ? { name: readJson(folder, "package.json").name, host: basename(folder) }
+    : undefined;
 }
 
 export function listFiles(root: string): string[] {

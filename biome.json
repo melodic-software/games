@@ -7,10 +7,21 @@
     "clientKind": "git",
     "useIgnoreFile": true
   },
+  "linter": {
+    "rules": {
+      "complexity": {
+        "useMaxParams": { "level": "error", "options": { "max": 3 } }
+      },
+      "style": {
+        "useBlockStatements": "error"
+      }
+    }
+  },
   "overrides": [
     {
       "includes": [
         "architecture/engines/browser/**",
+        "capabilities/*/{three,typescript}/**",
         "capabilities/capture/command/fixtures/**/*.js",
         "capabilities/capture/command/frame-times.ts",
         "capabilities/capture/command/pretend-pointer-lock.ts",

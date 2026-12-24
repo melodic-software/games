@@ -1,6 +1,8 @@
 import { isBuiltin } from "node:module";
+import { resolve } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 
+import { importsIn, isCode } from "../imports.ts";
 import type { Report } from "../report.ts";
 import {
   filesIn,
@@ -10,12 +12,11 @@ import {
   readJson,
   readText,
   scope,
+  sharedPartIn,
 } from "../repository.ts";
 
 const kinds = ["dependencies", "devDependencies", "peerDependencies", "optionalDependencies"];
 const runOnInstall = ["preinstall", "install", "postinstall", "prepare"];
-const importedName =
-  /(?:^|;)[^\S\n]*(?:import\s*|(?:import|export|\})[^"'\n]*\bfrom\s*)["']([^"'\n]+)["']|\b(?:import|require)\(\s*["']([^"'\n]+)["']/gm;
 
 /** What npm knows about games and tools has to agree with what they really use. */
 export function checkPackages(repository: Repository, report: Report): void {
@@ -65,7 +66,9 @@ function checkAsked(repository: Repository, one: Package, report: Report): void 
   const own = pieces.find(({ folder }) => folder === one.folder);
   for (const [name, version] of askedBy(one)) {
     const folder = packages.find((other) => other.name === name)?.folder;
-    const tool = pieces.find((piece) => piece.folder === folder);
+    const tool =
+      pieces.find((piece) => piece.folder === folder) ??
+      partLinkedByPath(repository, { one, name, version });
     if (homes.some((home) => home.folder === folder)) {
       report.refuse(
         path,
@@ -76,7 +79,7 @@ function checkAsked(repository: Repository, one: Package, report: Report): void 
       report.refuse(
         path,
         `asks for ${name}, which is no tool in capabilities/. npm would look for a stranger's package of that name`,
-        "Correct the name, or give the full address of a released file",
+        `Correct the name. A private repository links the part: npm install <this repository>/capabilities/<part>/typescript --workspace ${one.folder}`,
       );
     } else if (!own && tool?.host === "command") {
       report.refuse(
@@ -94,14 +97,24 @@ function checkAsked(repository: Repository, one: Package, report: Report): void 
   }
 }
 
+function partLinkedByPath(
+  { root, everyoneCanRead }: Repository,
+  { one, name, version }: { one: Package; name: string; version: string },
+) {
+  if (everyoneCanRead || !version.startsWith("file:")) {
+    return undefined;
+  }
+  const part = sharedPartIn(resolve(root, one.folder, version.slice("file:".length)));
+  return part?.name === name ? part : undefined;
+}
+
 /** The clean copy finds packages that a neighbor asked for, so what is imported is compared by name. */
 function checkImports(repository: Repository, one: Package, report: Report): void {
   const known = new Set([one.name, ...askedBy(one).keys()]);
-  const code = filesIn(repository, one.folder).filter((path) => /\.[cm]?[jt]sx?$/.test(path));
+  const code = filesIn(repository, one.folder).filter(isCode);
   for (const path of code) {
     const text = readText(repository.root, path);
-    for (const { index, 1: first, 2: second } of text.matchAll(importedName)) {
-      const address = first ?? second ?? "";
+    for (const { address, index } of importsIn(text)) {
       const [name = ""] = /^(?:@[^/]+\/)?[^/]+/.exec(address) ?? [];
       const isPackage = !/^[./#~]|^@\/|:/.test(address) && !isBuiltin(address);
       if (isPackage && !known.has(name)) {

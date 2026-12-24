@@ -64,6 +64,11 @@ if (repository) {
   checkCopies(repository, report);
   namePlainGaps();
   say(`${repository.files.length} files looked at`);
+} else {
+  report.cannotCheck(
+    "Everything else",
+    "What the other checks would find. They trust the files named above, so they wait until those are right",
+  );
 }
 if (repository && !values["files-only"]) {
   if (checkTypes(repository, report)) {

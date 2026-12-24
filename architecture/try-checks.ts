@@ -1,0 +1,123 @@
+import assert from "node:assert/strict";
+import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import test, { after, before } from "node:test";
+
+import { generate } from "./generate.ts";
+import { inspect } from "./inspect.ts";
+import { Report } from "./report.ts";
+import { house, openRepository, readText } from "./repository.ts";
+import { askGit } from "./run.ts";
+
+type Change = (root: string) => void | Promise<void>;
+
+/** Makes one good repository, and for each test a copy of it that is changed first. */
+export function tryChecks(makeGood: Change) {
+  const scratch = join(house, ".work");
+  mkdirSync(scratch, { recursive: true });
+  const workshop = mkdtempSync(join(scratch, "checks-"));
+  const good = join(workshop, "good");
+  const elsewhere = mkdtempSync(join(tmpdir(), "private-game-"));
+
+  before(async () => {
+    mkdirSync(good);
+    askGit(good, "init", "--quiet");
+    await makeGood(good);
+    await generate(good);
+    writeLockFile(good);
+  });
+  after(() => {
+    rmSync(workshop, { recursive: true, force: true });
+    rmSync(elsewhere, { recursive: true, force: true });
+  });
+
+  async function reportAfter(change: Change, parent = workshop): Promise<Report> {
+    const root = mkdtempSync(join(parent, "case-"));
+    cpSync(good, root, { recursive: true });
+    await change(root);
+    const report = new Report();
+    await inspect(root, report);
+    return report;
+  }
+
+  async function inspectAfter(spoil: Change, parent = workshop): Promise<string> {
+    const { problems } = await reportAfter(spoil, parent);
+    return problems.map(({ where, what, fix }) => `${where} ${what}. ${fix}`).join("\n");
+  }
+
+  const refuses = (name: string, message: RegExp, spoil: Change): void => {
+    test(name, async () => assert.match(await inspectAfter(spoil), message));
+  };
+
+  const accepts = (name: string, change: Change, parent = workshop): void => {
+    test(name, async () => {
+      const problems = await inspectAfter(async (root) => {
+        await change(root);
+        await generate(root);
+        writeLockFile(root);
+      }, parent);
+      assert.equal(problems, "");
+    });
+  };
+
+  return { accepts, refuses, inspectAfter, reportAfter, good, workshop, elsewhere };
+}
+
+type Content = string | Buffer | object;
+
+export function put(root: string, path: string, content: Content): void {
+  mkdirSync(dirname(join(root, path)), { recursive: true });
+  const isReady = typeof content === "string" || Buffer.isBuffer(content);
+  writeFileSync(join(root, path), isReady ? content : `${JSON.stringify(content, null, 2)}\n`);
+}
+
+export const change = (root: string, path: string, edit: (text: string) => string): void =>
+  put(root, path, edit(readText(root, path)));
+
+export const merge = (root: string, path: string, more: object): void =>
+  put(root, path, { ...JSON.parse(readText(root, path)), ...more });
+
+export function addTool(root: string, name: string): void {
+  const folder = `capabilities/${name}`;
+  put(root, `${folder}/capability.json`, {
+    summary: "Counts",
+    useWhen: ["You count"],
+    provenBy: "One game in a private repository",
+    pieces: { typescript: { test: ["node", "--test"] } },
+  });
+  put(root, `${folder}/contract/count.schema.json`, {
+    type: "object",
+    required: ["count"],
+  });
+  put(root, `${folder}/contract/count.example.json`, { count: 3 });
+  put(root, `${folder}/typescript/package.json`, {
+    name: `@melodic-software/${name}`,
+    exports: "./index.ts",
+  });
+  put(
+    root,
+    `${folder}/typescript/index.ts`,
+    "export const next = (count: number): number => count + 1;\n",
+  );
+  put(
+    root,
+    `${folder}/typescript/count.test.ts`,
+    'test("It lost count.", () => read("../contract/count.example.json"));\n',
+  );
+}
+
+function writeLockFile(root: string): void {
+  const packages = openRepository(root).packages.flatMap(({ folder, name, manifest }) => [
+    [folder, manifest],
+    [`node_modules/${name}`, { resolved: folder, link: true }],
+  ]);
+  put(root, "package-lock.json", { packages: Object.fromEntries(packages) });
+}
+
+export function commit(root: string, message = "feat: try"): void {
+  askGit(root, "add", "--all");
+  const author = ["-c", "user.name=Ada", "-c", "user.email=ada@example.com"];
+  const quietly = ["--quiet", "--no-verify", "--no-gpg-sign"];
+  askGit(root, ...author, "commit", ...quietly, "--message", message);
+}

@@ -1,5 +1,4 @@
-import { basename } from "node:path";
-
+import { realUsers } from "./checks/uses.ts";
 import { readCommandLine } from "./command-line.ts";
 import { house, openRepository, type Repository, readJson } from "./repository.ts";
 
@@ -39,16 +38,12 @@ function listExperiments({ root, homes }: Repository): string {
   return table("Experiments", header, rows);
 }
 
-function listCapabilities({ root, homes, packages, capabilities }: Repository): string {
-  const rows = capabilities.map((name) => {
-    const { summary, useWhen, pieces } = readJson(root, `capabilities/${name}/capability.json`);
-    const own = packages.filter(({ folder }) => folder.startsWith(`capabilities/${name}/`));
-    const users = packages.filter(
-      ({ folder, manifest }) =>
-        homes.some((home) => home.folder === folder) &&
-        own.some((one) => manifest["dependencies"]?.[one.name]),
-    );
-    const usedBy = users.map(({ folder }) => basename(folder)).join(", ");
+function listCapabilities(repository: Repository): string {
+  const rows = repository.capabilities.map((name) => {
+    const path = `capabilities/${name}/capability.json`;
+    const { summary, useWhen, pieces, provenBy } = readJson(repository.root, path);
+    const users = realUsers(repository, name);
+    const usedBy = [...users, users.length < 2 && provenBy].filter(Boolean).join(", ");
     return [name, summary, useWhen.join("; "), Object.keys(pieces).join(", "), usedBy];
   });
   const header = ["Capability", "For", "Use it when", "Pieces", "Used by"];

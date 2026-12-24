@@ -16,6 +16,7 @@ What it cannot do is printed as `NOT CHECKED`. Nobody has opened the Unity and U
 | --- | --- |
 | See every game, experiment and shared tool | `npm run list` |
 | Find a tool for a job, or run one | `npm run toolbox` |
+| Bring in a part that games share | Read [how a part arrives](capabilities/README.md#how-a-part-arrives) |
 | Make a tool, or connect two | Read [how tools fit together](capabilities/toolbox/command/README.md) |
 | Play or change a game | `npm start -- games/<name>` |
 | Start a game or an experiment | `npm run new` |

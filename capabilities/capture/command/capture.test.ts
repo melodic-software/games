@@ -163,7 +163,7 @@ describe("a page in a real browser", { concurrency: 3, ...withChromium }, () => 
           await this.evaluate(async (milliseconds) => {
             await new Promise(requestAnimationFrame);
             const end = performance.now() + milliseconds;
-            while (performance.now() < end);
+            while (performance.now() < end) {}
           }, stall);
           return screenshot.call(this);
         });

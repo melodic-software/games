@@ -18,7 +18,7 @@ const browserBinaryToken =
   /(?<![A-Za-z0-9_-])(?:google-chrome|chromium(?:-browser)?|chrome\.exe|msedge(?:\.exe)?)(?![A-Za-z0-9_-])/i;
 const processSpawnPattern =
   /\b(?:spawn|spawnSync|execFile|execFileSync|exec|execSync|subprocess\.(?:run|Popen|call|check_call))\s*\(/g;
-const ownsPageOrContextPattern = /\.(?:newPage|newContext|launchPersistentContext)\s*\(/;
+const ownsPagePattern = /\.(?:newPage|newContext|launchPersistentContext)\s*\(/;
 const prePageHookPattern =
   /\b(?:addInitScript|evaluateOnNewDocument|addScriptToEvaluateOnNewDocument)\b/;
 const pointerLockStubPattern =
@@ -30,6 +30,13 @@ const tempDirCreatorPattern =
 interface PackageGuardState {
   readonly hasStub: boolean;
   readonly hasHook: boolean;
+}
+
+interface BrowserScript {
+  readonly path: string;
+  readonly code: string;
+  readonly usesBinary: boolean;
+  readonly pkgGuard: PackageGuardState | undefined;
 }
 
 /** Automated browser scripts must run headless, isolated from host profiles, with pointer lock stubbed. */
@@ -45,9 +52,10 @@ export function checkBrowserAutomation(repository: Repository, report: Report): 
       continue;
     }
     const pkgGuard = guardByPackage.get(findPackageRoot(path, packageRoots));
-    checkHeadless(path, code, usesBinary, report);
-    checkProfileIsolation(path, code, usesBinary, report);
-    checkPointerLockGuard(path, code, pkgGuard, report);
+    const script: BrowserScript = { path, code, usesBinary, pkgGuard };
+    checkHeadless(script, report);
+    checkProfileIsolation(script, report);
+    checkPointerLockGuard(script, report);
   }
 }
 
@@ -129,7 +137,7 @@ function stripComments(path: string, text: string): string {
   );
 }
 
-function checkHeadless(path: string, code: string, usesBinary: boolean, report: Report): void {
+function checkHeadless({ path, code, usesBinary }: BrowserScript, report: Report): void {
   if (/\bheadless\s*:\s*false\b/.test(code)) {
     report.refuse(
       path,
@@ -225,12 +233,7 @@ function isTempDirBackedArg(arg: string, code: string): boolean {
   return assignments.length > 0 && assignments.every((rhs) => tempDirCreatorPattern.test(rhs));
 }
 
-function checkProfileIsolation(
-  path: string,
-  code: string,
-  usesBinary: boolean,
-  report: Report,
-): void {
+function checkProfileIsolation({ path, code, usesBinary }: BrowserScript, report: Report): void {
   if (hostBrowserProfilePattern.test(code)) {
     report.refuse(
       path,
@@ -255,17 +258,12 @@ function checkProfileIsolation(
   }
 }
 
-function checkPointerLockGuard(
-  path: string,
-  code: string,
-  pkgGuard: PackageGuardState | undefined,
-  report: Report,
-): void {
+function checkPointerLockGuard({ path, code, pkgGuard }: BrowserScript, report: Report): void {
   const fileHasStub = pointerLockStubPattern.test(code) || helperLaunchOptionsPattern.test(code);
   const fileInstallsGuard =
     prePageHookPattern.test(code) && (fileHasStub || Boolean(pkgGuard?.hasStub));
   const delegatesToGuardedPackage =
-    !ownsPageOrContextPattern.test(code) && Boolean(pkgGuard?.hasHook && pkgGuard.hasStub);
+    !ownsPagePattern.test(code) && Boolean(pkgGuard?.hasHook && pkgGuard.hasStub);
   if (!fileInstallsGuard && !delegatesToGuardedPackage) {
     report.refuse(
       path,
