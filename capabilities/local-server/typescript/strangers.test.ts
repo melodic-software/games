@@ -35,9 +35,9 @@ describe("somebody else in the same browser", withNetwork, () => {
     const strangers: Record<string, string>[] = [
       { origin: "http://elsewhere.example" },
       { origin: "http://localhost:1" },
-      { origin: `http://127.0.0.1:${port}` },
-      { origin: `https://localhost:${port}` },
-      { origin: `http://localhost:${port}.elsewhere.example` },
+      { origin: `http://localhost:${port}` },
+      { origin: `https://127.0.0.1:${port}` },
+      { origin: `http://127.0.0.1:${port}.elsewhere.example` },
       { origin: "null" },
       { origin: "" },
       { "sec-fetch-site": "same-site" },
@@ -176,21 +176,24 @@ describe("another name for this computer", withNetwork, () => {
       context.diagnostic("This computer has no network, so only the rule itself was tried.");
     }
     assert.ok(address);
-    const from = (remoteAddress: string) => () =>
-      refuseStrangers(
-        {
-          method: "GET",
-          headers: { host: "localhost:80" },
-          socket: { remoteAddress, localPort: 80 } as never,
-        },
-        false,
-      );
+    const from =
+      (remoteAddress: string, name = "localhost") =>
+      () =>
+        refuseStrangers(
+          {
+            method: "GET",
+            headers: { host: `${name}:80` },
+            socket: { remoteAddress, localPort: 80 } as never,
+          },
+          false,
+        );
     for (const stranger of ["192.168.1.7", "10.127.0.1", "::ffff:10.0.0.1", "fe80::1", ""]) {
       assert.throws(from(stranger), Refusal, stranger);
     }
     for (const here of ["127.0.0.1", "127.0.0.53", "::1", "::ffff:127.0.0.1"]) {
       assert.doesNotThrow(from(here), here);
     }
+    assert.doesNotThrow(from("::1", "[::1]"), "Vite can listen there");
   });
 });
 
@@ -216,6 +219,15 @@ describe("a file that all may read", withNetwork, () => {
 
 describe("too much", withNetwork, () => {
   const large = (size: number): string => JSON.stringify("x".repeat(size));
+
+  test("two million bytes fit, unless somebody says otherwise", async () => {
+    const { address } = await serve({ "POST /act": () => "done" });
+    const statuses = [1_999_998, 1_999_999].map(async (size) => {
+      const { status } = await ask(address, "/act", { ...own(address), body: large(size) });
+      return status;
+    });
+    assert.deepEqual(await Promise.all(statuses), [200, 413]);
+  });
 
   test("A page sent more than fits, and learned no reason.", async () => {
     const { address, did } = await openCounter();

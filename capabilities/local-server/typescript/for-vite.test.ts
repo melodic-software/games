@@ -12,6 +12,8 @@ test("A game in Vite saved what any other page sent.", withNetwork, async (conte
   const sets = jsonFolder(join(newFolder(), "sets"));
   const keepsSets = forVite("keeps-sets", {
     answers: {
+      "GET /only-read": () => "read",
+      "PUT /only-kept": () => "kept",
       "GET /sets/": () => sets.names(),
       "POST /sets/": async ({ rest, sent }) => {
         await sets.write(rest, sent);
@@ -55,8 +57,11 @@ test("A game in Vite saved what any other page sent.", withNetwork, async (conte
     assert.equal((await post("calm", { ...own, origin: "http://localhost:1" })).status, 403);
     assert.equal((await post("calm", { "content-type": "text/plain" })).status, 403);
     assert.equal((await post("..%2Fcalm", own)).status, 404);
-    assert.equal((await post("a%3Ab", own)).status, 400);
+    assert.equal((await post("a%2Bb", own)).status, 400);
     assert.equal((await post("Low%20light", own)).text, '["Low light"]');
+    assert.equal((await ask(address, "/only-read")).text, '"read"');
+    const put = { method: "PUT", headers: own, body: "{}" };
+    assert.equal((await ask(address, "/only-kept", put)).text, '"kept"');
     const { headers, text } = await ask(address, "/inside/deep.html");
     assert.match(text, /Deeper/, "all else stays with Vite");
     assert.equal(headers["content-security-policy"], undefined);

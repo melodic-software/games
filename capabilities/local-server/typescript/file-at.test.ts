@@ -1,17 +1,26 @@
 import assert from "node:assert/strict";
-import { utimesSync, writeFileSync } from "node:fs";
+import { appendFileSync, chmodSync, truncateSync, utimesSync, writeFileSync } from "node:fs";
+import { readFile } from "node:fs/promises";
+import { connect } from "node:net";
 import { join } from "node:path";
 import test, { describe } from "node:test";
 
 import { ask, newFolder, serve, withNetwork } from "./fixtures/ask.ts";
 import { fileAt } from "./index.ts";
 
+const plain = "text/plain; charset=utf-8";
 const folder = newFolder();
-const put = (name: string, content: string): void => writeFileSync(join(folder, name), content);
+const files = new Map<string, string>();
+function put(name: string, content: string): string {
+  const path = join(folder, name);
+  writeFileSync(path, content);
+  files.set(name, path);
+  return path;
+}
 
 describe("one file", withNetwork, async () => {
   put("film.webm", "0123456789");
-  const { address } = await serve({ "GET /": ({ rest }) => fileAt(join(folder, rest)) });
+  const { address } = await serve({ "GET /": ({ rest }) => fileAt(files.get(rest)) });
 
   test("Nobody could jump to a place in a film.", async () => {
     const parts: [string, number, string, string | undefined][] = [
@@ -48,18 +57,18 @@ describe("one file", withNetwork, async () => {
     );
     const goesOn = { range: "bytes=1-", "if-range": String(headers.etag) };
     assert.equal((await ask(address, "/map.png", { headers: goesOn })).text, "ld");
-    put("map.png", "new");
-    utimesSync(join(folder, "map.png"), 1, 1);
+    const changed = put("map.png", "new");
+    utimesSync(changed, 1, 1);
     assert.equal((await ask(address, "/map.png", { headers: mark })).text, "new");
     assert.equal((await ask(address, "/map.png", { headers: goesOn })).text, "new");
   });
 
   test("A page inside somebody's folder ran as if it were ours.", async () => {
     const types = {
-      "page.html": "text/plain; charset=utf-8",
-      "script.js": "text/plain; charset=utf-8",
-      "notes.md": "text/plain; charset=utf-8",
-      "facts.json": "text/plain; charset=utf-8",
+      "page.html": plain,
+      "script.js": plain,
+      "notes.md": plain,
+      "facts.json": plain,
       "drawing.svg": "image/svg+xml",
       "photo.PNG": "image/png",
       unknown: "application/octet-stream",
@@ -72,11 +81,45 @@ describe("one file", withNetwork, async () => {
     }
   });
 
+  test("A film that was still being made arrived longer than it was told.", async () => {
+    const film = put("growing.webm", "");
+    const size = 30_000_000;
+    truncateSync(film, size);
+    const { port, host } = new URL(address);
+    const line = connect(Number(port), "127.0.0.1");
+    line.write(`GET /growing.webm HTTP/1.1\r\nHost: ${host}\r\nConnection: close\r\n\r\n`);
+    let bytes = 0;
+    for await (const piece of line) {
+      if (bytes === 0) {
+        appendFileSync(film, "x".repeat(100));
+        bytes -= piece.indexOf("\r\n\r\n") + 4;
+      }
+      bytes += piece.length;
+    }
+    assert.equal(bytes, size);
+  });
+
+  test("A file that may not be opened ended the line without a word.", async (context) => {
+    chmodSync(put("closed.png", "1"), 0);
+    if (await readFile(files.get("closed.png") as string).then(Boolean, () => false)) {
+      context.skip("Whoever runs this may open every file");
+      return;
+    }
+    const warned = context.mock.method(process, "emitWarning", () => undefined);
+    const closed = await ask(address, "/closed.png");
+    assert.deepEqual([closed.status, closed.headers["content-type"]], [500, plain]);
+    assert.match(closed.text, /did not work/);
+    assert.match(String(warned.mock.calls[0]?.arguments[0]), /EACCES/);
+  });
+
   test("an empty file, a folder and a missing file", async () => {
     put("empty.txt", "");
     const empty = await ask(address, "/empty.txt");
     assert.deepEqual([empty.status, empty.text], [200, ""]);
-    assert.equal((await ask(address, "/")).status, 404);
+    files.set("folder", folder);
+    files.set("gone.png", join(folder, "gone.png"));
+    assert.equal((await ask(address, "/folder")).status, 404);
+    assert.equal((await ask(address, "/gone.png")).status, 404);
     assert.equal((await ask(address, "/missing.png")).status, 404);
   });
 });

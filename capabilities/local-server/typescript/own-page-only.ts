@@ -8,12 +8,15 @@ type Request = Pick<IncomingMessage, "headers" | "method" | "socket">;
 const ownNames = ["localhost", "127.0.0.1", "[::1]"];
 const thisComputer = /^(?:::ffff:)?127\.|^::1$/;
 
+export const isReading = ({ method }: Pick<Request, "method">): boolean =>
+  method === "GET" || method === "HEAD";
+
 /** The one place that decides who gets an answer. */
 export function refuseStrangers(request: Request, isOpenToAll: boolean): void {
   if (!isFromHere(request) || !isUnderOurName(request)) {
     throw new Refusal(words.notOurPage, 403);
   }
-  if (request.method === "GET") {
+  if (isReading(request)) {
     if (!isOpenToAll && !mayRead(request)) {
       throw new Refusal(words.notOurPage, 403);
     }

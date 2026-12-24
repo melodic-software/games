@@ -31,7 +31,6 @@ describe("the files of a page", withNetwork, async () => {
     put("page-beside/other.html");
     put("page/.hidden/keys.json");
     put("page/.env.json");
-    put("page/notes.unknown");
     symlinkSync(join(above, "outside.html"), join(folder, "link.html"));
     symlinkSync(join(above, "outside"), join(folder, "linked"), "junction");
     symlinkSync(join(above, "page-beside"), join(folder, "beside"), "junction");
@@ -49,6 +48,7 @@ describe("the files of a page", withNetwork, async () => {
       "/../page-beside/other.html",
       "/packages/a-package/../outside.html",
       "/packages/a-package/..%2foutside.html",
+      "/packages/a-package/source/..%2f..%2f..%2foutside.html",
       "/guests/..%2f..%2foutside.html",
       `/${join(above, "outside.html")}`,
       `/${encodeURIComponent(join(above, "outside.html"))}`,
@@ -58,7 +58,6 @@ describe("the files of a page", withNetwork, async () => {
       "/beside/other.html",
       "/.hidden/keys.json",
       "/.env.json",
-      "/notes.unknown",
       "/start.html%00.png",
       "/start.html/",
       "/inside",
@@ -73,12 +72,31 @@ describe("the files of a page", withNetwork, async () => {
     assert.equal((await ask(address, "/inside/deep.html")).status, 200);
   });
 
-  test("a browser gets JavaScript for TypeScript, line by line the same", async () => {
+  test("each kind of file arrives, and an unknown one says so", async () => {
+    const types = {
+      "horse.glb": "model/gltf-binary",
+      "rules.wasm": "application/wasm",
+      "icon.ico": "image/vnd.microsoft.icon",
+      "steps.unknown": "application/octet-stream",
+    };
+    for (const [name, type] of Object.entries(types)) {
+      put(`page/${name}`, "content");
+      const { status, headers, text } = await ask(address, `/${name}`);
+      assert.deepEqual([status, headers["content-type"], text], [200, type, "content"]);
+    }
+  });
+
+  test("a browser gets JavaScript for TypeScript, line by line the same", async (context) => {
     const { headers, text } = await ask(address, "/start.ts");
+    assert.match(String(headers["content-security-policy"]), /default-src 'none'/);
     assert.match(headers["content-type"] ?? "", /^text\/javascript/);
     assert.match(text, /\nconst kites {9}= doubled\(2\);\n/);
     const inPackage = await ask(address, "/packages/a-package/doubled.ts");
     assert.match(inPackage.text, /export const doubled/);
+    const warned = context.mock.method(process, "emitWarning", () => undefined);
+    put("page/kinds.ts", "enum Kind { Kite }");
+    assert.equal((await ask(address, "/kinds.ts")).status, 500);
+    assert.match(String(warned.mock.calls[0]?.arguments[0]), /enum is not supported/);
   });
 
   test("a page finds a package by its name, from any depth", async () => {
@@ -86,9 +104,25 @@ describe("the files of a page", withNetwork, async () => {
       const { text, headers } = await ask(address, path);
       const map = JSON.parse(/<script type="importmap">(.*?)<\/script>/.exec(text)?.[1] ?? "{}");
       const entry = new URL(map.imports["a-package"], new URL(path, address)).pathname;
-      assert.equal(entry, "/packages/a-package/entry.ts", path);
+      assert.equal(entry, "/packages/a-package/source/entry.ts", path);
       assert.equal((await ask(address, entry)).status, 200);
       assert.match(String(headers["content-security-policy"]), /script-src 'self' 'sha256-/);
+    }
+  });
+
+  test("The files of one package were looked for in another, whose name begins the same.", async () => {
+    const entries = ["lamp", "lamp/oil/burner"].map((name, at) => {
+      put(`${at}/package.json`, "{}");
+      put(`${at}/entry.js`, name);
+      return [name, pathToFileURL(join(above, `${at}/entry.js`)).href] as const;
+    });
+    for (const inOrder of [entries, entries.toReversed()]) {
+      const { address: lamps } = await serve({
+        "GET /": pagesFrom({ folder, start: "start.html", packages: Object.fromEntries(inOrder) }),
+      });
+      for (const [name] of inOrder) {
+        assert.equal((await ask(lamps, `/packages/${name}/entry.js`)).text, name);
+      }
     }
   });
 

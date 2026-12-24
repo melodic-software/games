@@ -48,15 +48,15 @@ describe("in a real browser", withNetwork, () => {
   });
 
   before(async () => {
-    const shown = newFolder();
+    const dot = join(newFolder(), "dot.svg");
     const drawing = `<svg xmlns="http://www.w3.org/2000/svg" width="9" height="9"><rect width="9" height="9"/>
       <script>fetch("/act", { method: "POST", headers: { "content-type": "application/json" }, body: '"by a drawing"' })</script></svg>`;
-    writeFileSync(join(shown, "dot.svg"), drawing);
+    writeFileSync(dot, drawing);
     const { address } = await serve({
       "GET /": pagesFrom(putSmallPage(newFolder())),
       "GET /secret": () => ({ secret: "harbor" }),
       "GET /secret.css": () => new Response("b {}", { headers: { "content-type": "text/css" } }),
-      "GET /shown/": ({ rest }) => fileAt(join(shown, rest)),
+      "GET /shown/dot.svg": () => fileAt(dot),
       "POST /act": ({ sent }) => did.push(sent),
       "PUT /act": ({ sent }) => did.push(sent),
       "POST /kites": ({ sent }) => did.push(sent),
@@ -86,6 +86,6 @@ describe("in a real browser", withNetwork, () => {
       return;
     }
     assert.deepEqual(errors, []);
-    assert.deepEqual(did, [{ kites: 4 }]);
+    assert.deepEqual(did, [{ kites: 4, isLoadedOnce: true }]);
   });
 });

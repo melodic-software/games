@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
-import { once } from "node:events";
+import { EventEmitter, once } from "node:events";
 import { join } from "node:path";
 import test, { describe } from "node:test";
+import { setTimeout } from "node:timers/promises";
 
 import { ask, ownPage, serve, withNetwork } from "./fixtures/ask.ts";
-import { fileAt, Refusal, serveLocally } from "./index.ts";
+import { type Answer, fileAt, Refusal, serveLocally } from "./index.ts";
 
 describe("answers", withNetwork, () => {
   test("the longest address wins, and one with a slash takes what lies below", async () => {
@@ -29,8 +30,9 @@ describe("answers", withNetwork, () => {
   test("An answer looked outside its folder, because the rest of an address led there.", async () => {
     const rests: string[] = [];
     const { address } = await serve({ "GET /files/": ({ rest }) => rests.push(rest) });
-    const out = ["..%2fkeys", "%2e%2e%2fkeys", "a/..%2f..%2fkeys", "..%5ckeys", "a%00.png", "%zz"];
-    for (const rest of out) {
+    const climbing = ["..%2fkeys", "%2e%2e%2fkeys", "a/..%2f..%2fkeys", "..%5ckeys"];
+    const beginningElsewhere = ["/etc/keys", "%2fetc%2fkeys", "C:/keys", "c%3a%2fkeys", "C:keys"];
+    for (const rest of [...climbing, ...beginningElsewhere, "a%00.png", "%zz"]) {
       assert.equal((await ask(address, `/files/${rest}`)).status, 404, rest);
     }
     assert.equal((await ask(address, "/files/a..b/...")).status, 200);
@@ -65,6 +67,58 @@ describe("answers", withNetwork, () => {
     assert.equal((await ask(address, "/echo", { ...post, body: "{" })).status, 400);
   });
 
+  test("HEAD was refused where GET works.", async () => {
+    let isLeft = false;
+    const news = new ReadableStream({
+      cancel: () => {
+        isLeft = true;
+      },
+    });
+    const { address } = await serve({
+      "GET /value": () => ({ width: 12 }),
+      "GET /file": () => fileAt(join(import.meta.dirname, "index.ts")),
+      "GET /news": () => new Response(news),
+    });
+    const head = { method: "HEAD" };
+    for (const path of ["/value", "/file"]) {
+      const [got, told] = [await ask(address, path), await ask(address, path, head)];
+      assert.deepEqual([told.status, told.text], [200, ""]);
+      assert.equal(told.headers["content-type"], got.headers["content-type"]);
+      assert.equal(told.headers["content-length"], got.headers["content-length"]);
+    }
+    assert.equal((await ask(address, "/news", head)).status, 200);
+    assert.equal(isLeft, true);
+    const stranger = { ...head, headers: { "sec-fetch-site": "cross-site" } };
+    assert.equal((await ask(address, "/value", stranger)).status, 403);
+  });
+
+  test("One bad answer ended the whole program.", async (context) => {
+    const { address } = await serve({
+      "GET /nothing": () => Promise.reject(),
+      "GET /words": () => Promise.reject("a kite"),
+      "GET /status": () => {
+        throw new Refusal("The map is still drying.", 1_000);
+      },
+      "GET /response": () => Response.error(),
+      "GET /value": () => 1n,
+      "GET /good": () => "good",
+    });
+    const warned = context.mock.method(process, "emitWarning", () => undefined);
+    const reasons = {
+      "/nothing": /threw something/,
+      "/words": /a kite/,
+      "/status": /not 1000/,
+      "/response": /RangeError/,
+      "/value": /BigInt/,
+    };
+    for (const [at, [path, reason]] of Object.entries(reasons).entries()) {
+      const { status, headers } = await ask(address, path);
+      assert.deepEqual([status, headers["content-type"]], [500, "text/plain; charset=utf-8"]);
+      assert.match(String(warned.mock.calls[at]?.arguments[0]), reason);
+    }
+    assert.equal((await ask(address, "/good")).status, 200);
+  });
+
   test("The reason of a fault told a page where a file lies.", async (context) => {
     const { address } = await serve({
       "GET /no": () => {
@@ -80,7 +134,8 @@ describe("answers", withNetwork, () => {
     const fault = await ask(address, "/fault");
     assert.equal(fault.status, 500);
     assert.doesNotMatch(fault.text, /harbor/);
-    assert.match(String(warned.mock.calls[0]?.arguments[0]), /secret-harbor/);
+    const reason = String(warned.mock.calls[0]?.arguments[0]);
+    assert.match(reason, /secret-harbor\n.*serve-locally\.test\.ts:\d+/);
   });
 
   test("what comes back runs nothing, unless its answer says so itself", async () => {
@@ -95,12 +150,18 @@ describe("answers", withNetwork, () => {
     assert.equal(headers["x-content-type-options"], "nosniff");
     assert.equal(headers["x-frame-options"], "DENY");
     assert.equal(headers["cross-origin-resource-policy"], "same-origin");
+    assert.equal(headers["cross-origin-opener-policy"], "same-origin");
     assert.equal(headers["cache-control"], "no-store");
     assert.equal((await ask(address, "/own")).headers["content-security-policy"], rules);
   });
 });
 
 describe("beginning and end", withNetwork, () => {
+  test("Another program at [::1] and the same port was opened instead.", async () => {
+    const { address } = await serve({});
+    assert.equal(new URL(address).hostname, "127.0.0.1");
+  });
+
   test("A second program at the same port ended without a reason.", async () => {
     const { address } = await serve({});
     const port = Number(new URL(address).port);
@@ -116,7 +177,7 @@ describe("beginning and end", withNetwork, () => {
       answers: {
         "POST /finish": async () => {
           finished.resolve();
-          await new Promise((resolve) => setTimeout(resolve, 50));
+          await setTimeout(50);
           return { isFinished: true };
         },
       },
@@ -155,18 +216,49 @@ describe("beginning and end", withNetwork, () => {
     assert.equal(isLeft, true);
   });
 
-  test("Somebody who left in the middle of a film was reported as a fault.", async (context) => {
+  test("Somebody who left early was reported as a fault.", async (context) => {
     const warned = context.mock.method(process, "emitWarning", () => undefined);
-    const { address } = await serve({
-      "GET /film": () => fileAt(process.execPath),
-      "GET /fixture": () => fileAt(join(import.meta.dirname, "index.ts")),
+    const visits = new EventEmitter();
+    const slowly =
+      (answer: Answer): Answer =>
+      async (asked) => {
+        visits.emit("arrived");
+        await once(visits, "left");
+        return answer(asked);
+      };
+    let isNewsLeft = false;
+    const news = new ReadableStream({
+      cancel: () => {
+        isNewsLeft = true;
+      },
     });
-    const leaving = new AbortController();
-    const film = await fetch(`${address}film`, { signal: leaving.signal });
-    leaving.abort();
-    await film.arrayBuffer().catch(() => undefined);
-    await once(process, "nothing", { signal: AbortSignal.timeout(100) }).catch(() => undefined);
-    assert.equal(warned.mock.callCount(), 0);
-    assert.equal((await ask(address, "/fixture")).status, 200);
+    const film = () => fileAt(process.execPath);
+    const { address } = await serve({
+      "GET /film": film,
+      "GET /slow/film": slowly(film),
+      "GET /slow/value": slowly(() => ({ width: 12 })),
+      "GET /slow/news": slowly(() => new Response(news)),
+      "GET /slow/fault": slowly(() => {
+        throw new Error("The lamp is broken.");
+      }),
+    });
+    async function visitShortly(path: string): Promise<void> {
+      const visit = new AbortController();
+      const arrived = once(visits, "arrived");
+      const asking = fetch(`${address}${path}`, { signal: visit.signal });
+      await Promise.race([asking, arrived]);
+      visit.abort();
+      await asking.then((answer) => answer.arrayBuffer()).catch(() => undefined);
+      await setTimeout(50);
+      visits.emit("left");
+      await setTimeout(50);
+    }
+    for (const path of ["film", "slow/film", "slow/value", "slow/news"]) {
+      await visitShortly(path);
+      assert.equal(warned.mock.callCount(), 0, path);
+    }
+    assert.equal(isNewsLeft, true);
+    await visitShortly("slow/fault");
+    assert.match(String(warned.mock.calls[0]?.arguments[0]), /The lamp is broken/);
   });
 });

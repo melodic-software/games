@@ -5,13 +5,17 @@ import type { AddressInfo } from "node:net";
 import { type Given, sendAnswer } from "./answers.ts";
 import words from "./words/en.json" with { type: "json" };
 
-/** Ends when it is disposed of. Answers that are on their way still arrive. */
+/** Ends when it is disposed of. Answers that are on their way get one more second to arrive. */
 export interface LocalServer extends AsyncDisposable {
-  /** What a person opens, such as http://localhost:4440/. */
+  /**
+   * What a person opens, such as http://127.0.0.1:4440/. It does not say localhost, because a
+   * browser may take that for [::1], and there the same port can belong to another program.
+   */
   readonly address: string;
 }
 
 const patienceMilliseconds = 1_000;
+const host = "127.0.0.1";
 
 /** Serves this computer and nobody else, until it is disposed of. Port 0 takes any free one. */
 export async function serveLocally({
@@ -24,7 +28,7 @@ export async function serveLocally({
     response.once("close", () => open.delete(response));
     void sendAnswer(given, request, response);
   });
-  server.listen(port, "127.0.0.1");
+  server.listen(port, host);
   try {
     await once(server, "listening");
   } catch (error) {
@@ -33,7 +37,7 @@ export async function serveLocally({
       : error;
   }
   return {
-    address: `http://localhost:${(server.address() as AddressInfo).port}/`,
+    address: `http://${host}:${(server.address() as AddressInfo).port}/`,
     async [Symbol.asyncDispose]() {
       const ended = once(server, "close");
       server.close();

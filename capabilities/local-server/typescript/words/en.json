@@ -5,7 +5,11 @@
   "unreadable": "That could not be read.",
   "tooLong": "This is too long to send.",
   "nothingHere": "There is nothing here.",
+  "nothingSent": "Nothing was sent to keep.",
   "badName": "Use letters, digits and spaces in the name.",
+  "longName": "This name is too long. Use at most {most} characters.",
   "failed": "This did not work. The reason stands where this was started.",
+  "noError": "An answer threw something that is no error.",
+  "noRefusal": "A refusal has a status from 400 to 599, not {status}.",
   "portTaken": "Something runs at port {port} already. Open it, or choose another port."
 }

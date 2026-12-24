@@ -1,15 +1,18 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { Readable } from "node:stream";
-import { pipeline } from "node:stream/promises";
 import type { ReadableStream } from "node:stream/web";
+import { inspect } from "node:util";
 
-import { LocalFile, sendFile } from "./file-at.ts";
-import { refuseStrangers } from "./own-page-only.ts";
+import { LocalFile, pour, sendFile } from "./file-at.ts";
+import { isReading, refuseStrangers } from "./own-page-only.ts";
 import { Refusal } from "./refusal.ts";
 import words from "./words/en.json" with { type: "json" };
 
 export interface Asked {
-  /** What follows the address: "3/a" if /pictures/3/a was asked for at "GET /pictures/". It never leads out of a folder. */
+  /**
+   * What follows the address: "3/a" if /pictures/3/a was asked for at "GET /pictures/". Joined to a
+   * folder or resolved in it, it stays inside. A link on the disk can still lead out from there.
+   */
   readonly rest: string;
   readonly query: URLSearchParams;
   /** The JSON that came with it, not looked at yet. */
@@ -21,7 +24,7 @@ export type Answer = (asked: Asked) => unknown;
 
 /**
  * An address that ends in a slash takes all that lies below it, and the longest one wins. A GET must
- * change nothing, because a link on any site can ask for it.
+ * change nothing, because a link on any site can ask for it. It answers HEAD as well.
  */
 export type Answers = Readonly<Record<`${"GET" | "POST" | "PUT"} /${string}`, Answer>>;
 
@@ -52,7 +55,7 @@ export async function sendAnswer(
     response.setHeaders(runningNothing);
     await send(await answerTo(given, request, response), request, response);
   } catch (error) {
-    tellProblem(error as NodeJS.ErrnoException, request, response);
+    tellProblem(error, request, response);
   }
 }
 
@@ -74,24 +77,25 @@ async function answerTo(
   response: ServerResponse,
 ): Promise<unknown> {
   const { path, query, isPlace } = placeIn(request.url ?? "");
-  const isReading = request.method === "GET";
+  const isToRead = isReading(request);
   const isOpen = openToAll.includes(path);
   refuseStrangers(request, isOpen);
   if (isOpen) {
     response.setHeader("access-control-allow-origin", "*");
     response.setHeader("cross-origin-resource-policy", "cross-origin");
   }
-  const found = isPlace ? findAnswer(answers, `${request.method} ${path}`) : undefined;
+  const method = isToRead ? "GET" : request.method;
+  const found = isPlace ? findAnswer(answers, `${method} ${path}`) : undefined;
   return found?.answer({
     rest: found.rest,
     query,
-    sent: isReading ? undefined : await readSent(request, largestBytes),
+    sent: isToRead ? undefined : await readSent(request, largestBytes),
   });
 }
 
-const leadsOut = /(?:^|\/)\.\.(?:\/|$)|[\\\0]/;
+const leadsOut = /\/\/|\/\.\.(?:\/|$)|\/[a-z]:|[\\\0]/i;
 
-/** An address that is broken, or that climbs out of a folder, is no place at all. */
+/** An address that is broken, or that leads out of a folder, is no place at all. */
 export function placeIn(url: string) {
   const [before = "", ...after] = url.split("?");
   const query = new URLSearchParams(after.join("?"));
@@ -138,26 +142,31 @@ async function send(
     answered instanceof Response ? answered : Response.json(answered);
   response.statusCode = status;
   response.setHeaders(headers);
-  await pipeline(body ? Readable.fromWeb(body as ReadableStream) : [], response);
-}
-
-function tellProblem(
-  error: NodeJS.ErrnoException,
-  request: IncomingMessage,
-  response: ServerResponse,
-): void {
-  const hasLeftEarly = error.code === "ERR_STREAM_PREMATURE_CLOSE";
-  if (hasLeftEarly) {
+  if (!body || request.method === "HEAD") {
+    await body?.cancel();
+    response.end();
     return;
   }
+  await pour(Readable.fromWeb(body as ReadableStream), response);
+}
+
+function tellProblem(thrown: unknown, request: IncomingMessage, response: ServerResponse): void {
+  const error: NodeJS.ErrnoException =
+    thrown instanceof Error ? thrown : new Error(words.noError, { cause: thrown });
+  const hasLeft = response.destroyed;
   const isRefusal = error instanceof Refusal;
-  if (!isRefusal) {
-    process.emitWarning(error);
+  const isOnlyLeaving = hasLeft && error.code === "ERR_STREAM_PREMATURE_CLOSE";
+  if (!(isRefusal || isOnlyLeaving)) {
+    process.emitWarning(inspect(error));
   }
-  if (response.headersSent) {
+  if (hasLeft || response.headersSent) {
     response.destroy();
     return;
   }
+  for (const name of response.getHeaderNames()) {
+    response.removeHeader(name);
+  }
+  response.setHeaders(runningNothing);
   const isStillSending = !request.complete;
   if (isStillSending) {
     response.setHeader("connection", "close");

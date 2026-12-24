@@ -1,7 +1,9 @@
+import { once } from "node:events";
 import { createReadStream } from "node:fs";
 import { stat } from "node:fs/promises";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { extname } from "node:path";
+import type { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 
 import { Refusal } from "./refusal.ts";
@@ -9,34 +11,47 @@ import words from "./words/en.json" with { type: "json" };
 
 const text = "text/plain; charset=utf-8";
 const typeOf: Readonly<Record<string, string>> = {
+  ".avif": "image/avif",
   ".css": "text/css; charset=utf-8",
+  ".csv": "text/csv; charset=utf-8",
   ".flac": "audio/flac",
   ".gif": "image/gif",
+  ".glb": "model/gltf-binary",
+  ".gltf": "model/gltf+json",
   ".html": "text/html; charset=utf-8",
+  ".ico": "image/vnd.microsoft.icon",
   ".jpeg": "image/jpeg",
   ".jpg": "image/jpeg",
   ".js": "text/javascript; charset=utf-8",
   ".json": "application/json",
+  ".m4a": "audio/mp4",
+  ".map": "application/json",
   ".md": text,
   ".mjs": "text/javascript; charset=utf-8",
   ".mp3": "audio/mpeg",
   ".mp4": "video/mp4",
   ".ogg": "audio/ogg",
+  ".opus": "audio/ogg",
+  ".otf": "font/otf",
   ".png": "image/png",
   ".sh": text,
   ".svg": "image/svg+xml",
   ".toml": text,
   ".ts": "text/javascript; charset=utf-8",
+  ".ttf": "font/ttf",
   ".txt": text,
+  ".wasm": "application/wasm",
   ".wav": "audio/wav",
   ".webm": "video/webm",
   ".webp": "image/webp",
+  ".woff": "font/woff",
   ".woff2": "font/woff2",
   ".yaml": text,
   ".yml": text,
 };
 
-export const typeOfFile = (path: string): string | undefined => typeOf[extname(path).toLowerCase()];
+export const typeOfFile = (path: string): string =>
+  typeOf[extname(path).toLowerCase()] ?? "application/octet-stream";
 
 export class LocalFile {
   readonly path: string;
@@ -50,10 +65,15 @@ export class LocalFile {
 
 /**
  * Any file of this computer, to look at or listen to. A page or a program is shown as text and never
- * runs, or it could act as our own page. Whoever calls this decides which file it is: never the address.
+ * runs, or it could act as our own page. A hidden file and a link are shown like any other, so take
+ * the path from a list of your own, films.get(rest), and never from the address. Without a path,
+ * nothing is there.
  */
-export function fileAt(path: string): LocalFile {
-  const type = typeOfFile(path) ?? "application/octet-stream";
+export function fileAt(path: string | undefined): LocalFile | undefined {
+  if (path === undefined) {
+    return undefined;
+  }
+  const type = typeOfFile(path);
   return new LocalFile(path, { "content-type": /^text|json$/.test(type) ? text : type });
 }
 
@@ -74,17 +94,35 @@ export async function sendFile(
     response.writeHead(304).end();
     return;
   }
+  const isHead = request.method === "HEAD";
   const hasChanged = (request.headers["if-range"] ?? mark) !== mark;
-  const part = hasChanged ? undefined : partOf(request.headers.range, size);
-  if (part && part.start > part.end) {
+  const part = isHead || hasChanged ? undefined : partOf(request.headers.range, size);
+  const { start, end } = part ?? { start: 0, end: size - 1 };
+  if (part && start > end) {
     response.writeHead(416, { "content-range": `bytes */${size}` }).end();
     return;
   }
-  response.setHeader("content-length", part ? part.end - part.start + 1 : size);
+  response.setHeader("content-length", end - start + 1);
   if (part) {
-    response.writeHead(206, { "content-range": `bytes ${part.start}-${part.end}/${size}` });
+    response.statusCode = 206;
+    response.setHeader("content-range", `bytes ${start}-${end}/${size}`);
   }
-  await pipeline(createReadStream(path, part), response);
+  if (isHead || size === 0) {
+    response.end();
+    return;
+  }
+  const content = createReadStream(path, { start, end });
+  await once(content, "open");
+  await pour(content, response);
+}
+
+/** Node leaves the source open if whoever asked has left already. */
+export async function pour(source: Readable, response: ServerResponse): Promise<void> {
+  if (response.destroyed) {
+    source.destroy();
+    return;
+  }
+  await pipeline(source, response);
 }
 
 function partOf(range = "", size: number): { start: number; end: number } | undefined {
