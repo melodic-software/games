@@ -36,6 +36,18 @@ const findProcesses = (words: string): string[] =>
   spawnSync("pgrep", ["-f", "--", words], { encoding: "utf8" }).stdout.split("\n").filter(Boolean);
 const findServers = (folder: string): string[] => findProcesses(`${folder}/capture-data-`);
 
+test("a server starts in the folder that it was given", withNetwork, async () => {
+  const folder = newTemporaryFolder("home-of-server");
+  const serve = `pwd >&2; test {port} && exit 3`;
+  await using cleanUp = new AsyncDisposableStack();
+  const server = await startServer(
+    { url, serve, patienceMilliseconds: 10_000, startsIn: folder },
+    cleanUp,
+  );
+  assert.equal(await server.waitUntilReady(), false);
+  assert.ok(server.describeProblem()?.endsWith(`It said: ${folder}`));
+});
+
 async function describeAfter(
   serve: string,
   act: (server: PageServer) => Promise<unknown> = async () => {},
