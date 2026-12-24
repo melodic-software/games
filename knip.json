@@ -1,7 +1,6 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
-  "ignoreBinaries": ["bwrap", "gitleaks", "unzip", "vite"],
-  "ignoreDependencies": ["vite"],
+  "ignoreBinaries": ["bwrap"],
   "workspaces": {
     ".": {
       "entry": ["architecture/*.ts"]
