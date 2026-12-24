@@ -17,10 +17,13 @@ const withoutShellOnly = ({ takes, shellOnly }: Tool): Takes => ({
   ),
 });
 
+const needsShell = ({ takes, shellOnly }: Tool): boolean =>
+  shellOnly.some((name) => takes.required?.includes(name));
+
 export function serveMcp({ tools, schemaOf, call }: Toolbox): void {
   serveStdio(() => {
     const server = new McpServer({ name: "toolbox", version: manifest.version });
-    for (const tool of tools.values()) {
+    for (const tool of tools.values().filter((one) => !needsShell(one))) {
       const { name, summary, writes } = tool;
       const answers = { type: "object" as const, anyOf: [schemaOf(writes), saved] };
       server.registerTool(

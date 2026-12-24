@@ -35,7 +35,7 @@ From code: `const { call } = await openToolbox(root)` from `tools.ts`, then `awa
 | Tool to tool | Never import one. Save an answer with `--save-to`, and give its path to the next tool. A tool that needs another while it works asks for it by name: `await call("pick-berries", { basket: path, color })`. |
 | Files | Each starts with `format` and `version`. Its contract is a `contract/<format>.schema.json` that fixes both with `const`, in a capability or an experiment. It may point at other contracts, but may not contain itself. |
 | Reading | `"reads": "basket/1"` on an argument takes a path. The file is checked, and `run` gets its content. |
-| An argument that runs a command | Mark it `"shellOnly": true`. It works in a shell and from code, and is refused over MCP: there, whoever allows the tool would allow every command. |
+| An argument that runs a command | Mark it `"shellOnly": true`. It works in a shell and from code, and is refused over MCP: there, whoever allows the tool would allow every command. A tool that needs such an argument is not offered over MCP at all. |
 | Paths inside a file | Mark them `"path": true` in the contract. In the file they are written from its own folder, so a folder can move. `run` gets full paths and answers with full paths. |
 | A part of a file | `lunch.json#/basket` gives a tool only that part, as a JSON Pointer. It must be a whole format of its own. |
 | Settings | Tool, then repository, game (`--game <folder>`), person, command. The last one wins. The middle three are `settings.json` files, as in `../contract/settings.example.json`. The person's is in `~/.config/toolbox/`. |
@@ -43,7 +43,7 @@ From code: `const { call } = await openToolbox(root)` from `tools.ts`, then `awa
 | Pictures and other big files | Write them where an argument says, and answer with their paths. |
 | Saying no | `"saysNo"` is a JSON Schema of an answer that means no, such as `{ "properties": { "passed": { "const": false } } }`. The answer is still given, and the exit code is 1. |
 | Failing | Throw an error that says what to do next. Add `exitCode: 3` to it when something is missing on this computer. |
-| News while it works | `tell({ format, version, text, … })`, for a tool that runs long, such as a page that somebody answers. It has a contract, like a file. A shell prints one line at once: the text, or with `--json` all of it, and then the answer in one line too. MCP gets only the answer, and so does a tool that asked for this one. |
+| News while it works | `tell({ format: "news", version: 1, id, name, at, from, text, … })`, for a tool that runs long, such as a page that somebody answers. Every tool uses [this one format](../contract/news.schema.json), and puts what is its own into `data`. A shell prints one line at once: the text, or with `--json` all of it, and then the answer in one line too. MCP gets only the answer, and so does a tool that asked for this one. |
 | Printing | Standard error only. Standard output belongs to the news and the answer. |
 
 For the type of a format, import it from `./generated/<format>.ts` and run `npm run generate`. `npm run check` refuses a type that is older than its format.

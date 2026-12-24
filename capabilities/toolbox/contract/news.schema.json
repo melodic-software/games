@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "News",
+  "description": "Something that happened, told to a program that waits. Every tool says it in this one format, so whoever waits has to read only this.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "version", "id", "name", "at", "from", "text"],
+  "properties": {
+    "format": { "const": "news" },
+    "version": { "const": 1 },
+    "id": { "type": "string", "minLength": 1, "description": "No other news has it." },
+    "name": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]*(\\.[a-z][a-z0-9-]*)+$",
+      "description": "What happened: first what it is about, then the verb, such as comment.left."
+    },
+    "at": { "type": "integer", "minimum": 0, "description": "Milliseconds since 1970." },
+    "from": { "type": "string", "minLength": 1, "description": "The tool that says it." },
+    "to": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Whom it is for. Left out, it is for everybody who waits."
+    },
+    "answers": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The id of the news that this one answers."
+    },
+    "text": {
+      "type": "string",
+      "minLength": 1,
+      "description": "All of it in one line, for a person or an agent."
+    },
+    "data": {
+      "description": "What belongs to this name. The part that says it describes it. It says where to look, and does not repeat a whole file."
+    }
+  }
+}

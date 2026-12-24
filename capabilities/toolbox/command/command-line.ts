@@ -1,14 +1,8 @@
 import { inspect, parseArgs } from "node:util";
 
+import type { News } from "./generated/news.ts";
 import { refuse } from "./refuse.ts";
-import {
-  type Argument,
-  doorOptions,
-  type Given,
-  type News,
-  type Tool,
-  type Toolbox,
-} from "./tools.ts";
+import { type Argument, doorOptions, type Given, type Tool, type Toolbox } from "./tools.ts";
 
 const flagOf = (name: string): string =>
   name.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`);
