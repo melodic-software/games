@@ -1,0 +1,65 @@
+import { send } from "./ask-program.ts";
+import type { ChangedSet, Saving } from "./messages.ts";
+import { word } from "./words.ts";
+
+const millisecondsBetweenTries = 1000;
+
+/** Sends each change at once. While the program cannot be reached, it keeps the changes and tries again. */
+export function openSaving(visit: string, tell: (problem: string) => void) {
+  const waiting = new Map<number, ChangedSet>();
+  const onTheWay = new Map<number, ChangedSet>();
+  let turn = 0;
+  let running: Promise<void> | undefined;
+
+  const sendOnTheWay = (isLast = false): Promise<Response | undefined> => {
+    turn += 1;
+    const message: Saving = { visit, turn, changed: [...onTheWay.values()] };
+    return send("rankings", message, isLast).catch(() => undefined);
+  };
+
+  function takeWaiting(): void {
+    for (const [set, change] of waiting) {
+      onTheWay.set(set, change);
+    }
+    waiting.clear();
+  }
+
+  async function sendAll(): Promise<void> {
+    while (waiting.size > 0 || onTheWay.size > 0) {
+      takeWaiting();
+      const answer = await sendOnTheWay();
+      if (answer?.ok) {
+        onTheWay.clear();
+        tell("");
+      } else if (answer) {
+        tell(word("trouble.notSaved", { reason: await answer.text() }));
+        return;
+      } else {
+        tell(word("trouble.stopped"));
+        await new Promise((resolve) => setTimeout(resolve, millisecondsBetweenTries));
+      }
+    }
+  }
+
+  function start(): Promise<void> {
+    running ??= sendAll().finally(() => {
+      running = undefined;
+    });
+    return running;
+  }
+
+  addEventListener("pagehide", () => {
+    takeWaiting();
+    if (onTheWay.size > 0) {
+      void sendOnTheWay(true);
+    }
+  });
+
+  return {
+    save(change: ChangedSet): void {
+      waiting.set(change.set, change);
+      void start();
+    },
+    settled: (): Promise<void> => running ?? Promise.resolve(),
+  };
+}

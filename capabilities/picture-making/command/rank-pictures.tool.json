@@ -1,0 +1,35 @@
+{
+  "$schema": "../../toolbox/contract/tool.schema.json",
+  "summary": "Open a page where a person ranks pictures by gut feeling, one key for each",
+  "input": {
+    "type": "object",
+    "required": ["rounds", "rankings"],
+    "properties": {
+      "rounds": {
+        "type": "array",
+        "minItems": 1,
+        "items": { "type": "string", "reads": "picture-round/2" },
+        "description": "The rounds to rank, in this order. Repeat for each round.json."
+      },
+      "rankings": {
+        "type": "string",
+        "path": true,
+        "description": "Folder for the rankings, one file for each round. Rounds already ranked there are not asked again."
+      },
+      "by": {
+        "type": "string",
+        "pattern": "^[a-z]+(-[a-z]+)*$",
+        "description": "Whose rankings these are, as a role: owner, friend or test. Never a name.",
+        "default": "owner"
+      },
+      "port": {
+        "type": "integer",
+        "minimum": 1024,
+        "maximum": 65535,
+        "description": "Where the page is served, on this computer only.",
+        "default": 4620
+      }
+    }
+  },
+  "writes": "picture-tally/2"
+}

@@ -1,0 +1,16 @@
+{
+  "$schema": "../capability.schema.json",
+  "summary": "Ask several picture makers at once, pick without knowing who made which",
+  "useWhen": [
+    "You need concept art, a texture or a reference picture",
+    "You have a picture and want others made after it, or one made from several",
+    "Somebody should choose between pictures without knowing who made them",
+    "You want to know which maker suits which kind of picture"
+  ],
+  "pieces": {
+    "command": {
+      "test": ["node", "--test"],
+      "notTested": "The three makers themselves, because a picture costs usage and needs a login. The tests put stand-in programs in their place. Ask for one picture with make-pictures after a new version of codex, agy or claude"
+    }
+  }
+}

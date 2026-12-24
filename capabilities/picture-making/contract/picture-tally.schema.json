@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "PictureTally",
+  "description": "Rankings of one person added up, by kind of picture and by maker.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "version", "by", "rankings", "kinds", "makers"],
+  "properties": {
+    "format": { "const": "picture-tally" },
+    "version": { "const": 2 },
+    "by": { "type": "string", "description": "Whose rankings were counted." },
+    "rankings": { "type": "integer", "minimum": 0, "description": "How many were done." },
+    "kinds": {
+      "type": "array",
+      "description": "The most liked kind first: most favorites, then fewest refused.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["kind", "rankings", "shown", "favorites", "refused", "makers"],
+        "properties": {
+          "kind": { "type": "string", "description": "Kind of picture, as the briefs name it." },
+          "rankings": { "type": "integer", "minimum": 1 },
+          "shown": { "type": "integer", "minimum": 1, "description": "Pictures, by any maker." },
+          "favorites": { "type": "integer", "minimum": 0 },
+          "refused": { "type": "integer", "minimum": 0 },
+          "makers": { "type": "array", "items": { "$ref": "#/$defs/score" } }
+        }
+      }
+    },
+    "makers": {
+      "type": "array",
+      "description": "The best maker first: most first places, then most second places and so on, then fewest refused.",
+      "items": { "$ref": "#/$defs/score" }
+    }
+  },
+  "$defs": {
+    "score": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["maker", "shown", "alone", "places", "refused", "favorites"],
+      "properties": {
+        "maker": { "type": "string" },
+        "shown": { "type": "integer", "minimum": 1 },
+        "alone": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "How many of its pictures were kept in sets where no other maker took part. They get no place, because a maker cannot win against itself."
+        },
+        "places": {
+          "type": "array",
+          "items": { "type": "integer", "minimum": 0 },
+          "description": "How often it came first, second, third and so on."
+        },
+        "refused": { "type": "integer", "minimum": 0 },
+        "favorites": { "type": "integer", "minimum": 0 }
+      }
+    }
+  }
+}

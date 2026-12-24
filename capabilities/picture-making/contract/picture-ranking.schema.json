@@ -1,0 +1,55 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "PictureRanking",
+  "description": "How one person ranked the pictures of one round, by gut feeling. A first reaction, not a judgment with reasons.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "version", "round", "kind", "by", "at", "state", "ranked", "refused"],
+  "properties": {
+    "format": { "const": "picture-ranking" },
+    "version": { "const": 2 },
+    "round": { "type": "string", "minLength": 1, "description": "Name of the round." },
+    "kind": { "type": "string", "description": "Kind of picture, from the round's brief." },
+    "by": {
+      "type": "string",
+      "minLength": 1,
+      "description": "A role, such as owner, friend or test. Never a name."
+    },
+    "at": {
+      "type": "string",
+      "minLength": 1,
+      "description": "When the last key was pressed, as an ISO 8601 time. Rankings are undone from the newest back."
+    },
+    "state": {
+      "enum": ["done", "skipped", "begun"],
+      "description": "Only a ranking that is done counts. In the other two, ranked holds what was pressed so far."
+    },
+    "ranked": {
+      "type": "array",
+      "description": "The best one first. With nothing refused, the last of several fell into place by itself, so nobody said that it is good enough.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["maker", "file", "favorite"],
+        "properties": {
+          "maker": { "type": "string" },
+          "file": { "type": "string", "path": true, "description": "The picture itself." },
+          "favorite": { "type": "boolean" }
+        }
+      }
+    },
+    "refused": {
+      "type": "array",
+      "description": "Pictures that are not good enough. They have no order among themselves.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["maker", "file"],
+        "properties": {
+          "maker": { "type": "string" },
+          "file": { "type": "string", "path": true, "description": "The picture itself." }
+        }
+      }
+    }
+  }
+}

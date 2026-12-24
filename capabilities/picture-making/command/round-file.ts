@@ -1,0 +1,77 @@
+import { mkdir } from "node:fs/promises";
+import { join, relative } from "node:path";
+
+import type { PictureRound } from "./generated/picture-round.ts";
+import { writeWhole } from "./whole-file.ts";
+
+export type Picture = PictureRound["pictures"][number];
+type Missing = PictureRound["missing"][number];
+
+const mostPictures = 9;
+
+export function refuseTooMany(name: string, pictures: number): void {
+  if (pictures > mostPictures) {
+    throw new Error(
+      `${name} has ${pictures} pictures, but a round can have only ${mostPictures}, one for each number key. Ask fewer makers, or each for fewer pictures.`,
+    );
+  }
+}
+
+/** Making a folder fails when it exists, so no round ever replaces another. */
+export async function claimFolder(folder: string, name: string): Promise<string> {
+  await mkdir(folder, { recursive: true });
+  for (let number = 1; ; number += 1) {
+    try {
+      await mkdir(join(folder, `${name}-${number}`));
+      return `${name}-${number}`;
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "EEXIST") {
+        throw error;
+      }
+    }
+  }
+}
+
+function withRelativePaths(round: PictureRound, folder: string): PictureRound {
+  const from = (path: string): string => relative(folder, path);
+  const { references, pictures } = round;
+  return {
+    ...round,
+    ...(references && { references: references.map(from) }),
+    pictures: pictures.map(({ source, ...picture }) => ({
+      ...picture,
+      file: from(picture.file),
+      ...(source && { source: from(source) }),
+    })),
+  };
+}
+
+/** Saves the round after every answer, so that a stop loses no picture that is there. Takes and gives full paths. */
+export function openRound(folder: string, facts: Omit<PictureRound, "pictures" | "missing">) {
+  const pictures = new Map<number, Picture>();
+  const missing: Missing[] = [];
+
+  const now = (): PictureRound => ({
+    ...facts,
+    pictures: [...pictures].sort(([a], [b]) => a - b).map(([, picture]) => picture),
+    missing,
+  });
+  const save = (): void => writeWhole(join(folder, "round.json"), withRelativePaths(now(), folder));
+
+  save();
+  return {
+    now,
+    add(place: number, picture: Picture): void {
+      pictures.set(place, picture);
+      save();
+    },
+    miss(one: Missing): boolean {
+      const isKnown = missing.some(({ maker, why }) => maker === one.maker && why === one.why);
+      if (!isKnown) {
+        missing.push(one);
+        save();
+      }
+      return !isKnown;
+    },
+  };
+}

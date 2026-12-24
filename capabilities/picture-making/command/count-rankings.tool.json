@@ -1,0 +1,23 @@
+{
+  "$schema": "../../toolbox/contract/tool.schema.json",
+  "summary": "Add up rankings over time, by kind of picture and by maker",
+  "input": {
+    "type": "object",
+    "required": ["rankings"],
+    "properties": {
+      "rankings": {
+        "type": "array",
+        "minItems": 1,
+        "items": { "type": "string", "reads": "picture-ranking/2" },
+        "description": "Repeat for each ranking."
+      },
+      "by": {
+        "type": "string",
+        "pattern": "^[a-z]+(-[a-z]+)*$",
+        "description": "Whose rankings these are, as a role: owner, friend or test. Never a name.",
+        "default": "owner"
+      }
+    }
+  },
+  "writes": "picture-tally/2"
+}

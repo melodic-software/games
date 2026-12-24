@@ -1,0 +1,19 @@
+{
+  "name": "@melodic-software/picture-making-command",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@melodic-software/local-server": "*",
+    "@melodic-software/screen-parts": "*",
+    "@melodic-software/words": "*",
+    "image-size": "2.4.0"
+  },
+  "devDependencies": {
+    "@melodic-software/capture-command": "*",
+    "@melodic-software/toolbox-command": "*"
+  }
+}
