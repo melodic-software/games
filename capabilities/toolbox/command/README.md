@@ -3,7 +3,7 @@
 One tool is two files side by side, in a piece of a capability or in an experiment:
 
 - `<name>.tool.json`: what it does, takes and writes. The format is `../contract/tool.schema.json`.
-- `<name>.ts`: `export function run(given, { call })`. It gets every argument and setting in one object and returns the answer. It may be `async`.
+- `<name>.ts`: `export function run(given, { call, tell })`. It gets every argument and setting in one object and returns the answer. It may be `async`.
 
 That is all. The command, its `--help` and `--json`, and the MCP tool are made from the first file. To start, copy a tool from [`example/`](example/): two small tools that share a format, with a setting that chooses between files.
 
@@ -43,7 +43,8 @@ From code: `const { call } = await openToolbox(root)` from `tools.ts`, then `awa
 | Pictures and other big files | Write them where an argument says, and answer with their paths. |
 | Saying no | `"saysNo"` is a JSON Schema of an answer that means no, such as `{ "properties": { "passed": { "const": false } } }`. The answer is still given, and the exit code is 1. |
 | Failing | Throw an error that says what to do next. Add `exitCode: 3` to it when something is missing on this computer. |
-| Printing | Standard error only. Standard output belongs to the answer. |
+| News while it works | `tell({ format, version, text, … })`, for a tool that runs long, such as a page that somebody answers. It has a contract, like a file. A shell prints one line at once: the text, or with `--json` all of it, and then the answer in one line too. MCP gets only the answer, and so does a tool that asked for this one. |
+| Printing | Standard error only. Standard output belongs to the news and the answer. |
 
 For the type of a format, import it from `./generated/<format>.ts` and run `npm run generate`. `npm run check` refuses a type that is older than its format.
 

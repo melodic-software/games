@@ -4,6 +4,7 @@ import { basename, dirname, join, resolve } from "node:path";
 
 import { Ajv2020 } from "ajv/dist/2020.js";
 
+import { describeErrors } from "./describe-errors.ts";
 import {
   type Document,
   type Formats,
@@ -48,9 +49,12 @@ interface FoundTool extends Tool {
   readonly settings: readonly string[];
   readonly saysNo: (answer: Document) => boolean;
 }
-/** What run gets beside its arguments: any other tool, by name. */
+/** What run gets beside its arguments, together with tell: any other tool, by name. */
 export type Call = (name: string, given: Given) => Promise<Answer>;
 export type Answer = Document | { readonly savedTo: string };
+/** Something that happened while a tool still works. A door that can show it at once does so. */
+export type News = Document & { readonly text: string };
+export type Tell = (news: News) => void;
 export type Toolbox = Awaited<ReturnType<typeof openToolbox>>;
 
 const require = createRequire(import.meta.url);
@@ -89,7 +93,7 @@ function withoutOurKeywords(schema: Schema, folder: string): Takes {
  * files hold, and names by adapters. A mistake in the schema is refused before anybody uses the tool.
  */
 function openChecker(formats: Formats) {
-  const ajv = new Ajv2020({ strictTypes: false, useDefaults: true });
+  const ajv = new Ajv2020({ strictTypes: false, useDefaults: true, verbose: true });
   /** Of the tool that is being read. Its adapters are found from here. */
   let folder = "";
   ajv.addKeyword({ keyword: "shellOnly", metaSchema: { const: true } });
@@ -118,7 +122,7 @@ function openChecker(formats: Formats) {
     const isRight = ajv.compile(schema);
     return (given) => {
       if (!isRight(given)) {
-        refuse(`Wrong arguments: ${ajv.errorsText(isRight.errors, { dataVar: "arguments" })}.`);
+        refuse(`Wrong arguments: ${describeErrors(isRight.errors, "arguments")}.`);
       }
     };
   };
@@ -132,7 +136,7 @@ function save(document: Document, file: string): string {
 }
 
 /** One for all, because making one takes longer than anything it does. */
-const plain = new Ajv2020({ strictTypes: false });
+const plain = new Ajv2020({ strictTypes: false, verbose: true });
 
 const checkCard = plain.compile<ToolCard>(
   JSON.parse(readFileSync(join(import.meta.dirname, "../contract/tool.schema.json"), "utf8")),
@@ -146,7 +150,7 @@ function checkDefaults({ $defs = {}, properties }: Takes): void {
       .map(([name, schema]) => [name, schema.default]),
   );
   if (!plain.validate({ $defs, properties }, defaults)) {
-    refuse(`Wrong default: ${plain.errorsText(plain.errors, { dataVar: "defaults" })}.`);
+    refuse(`Wrong default: ${describeErrors(plain.errors, "defaults")}.`);
   }
 }
 
@@ -157,7 +161,7 @@ function readTool(
 ): FoundTool {
   const card: unknown = JSON.parse(readFileSync(path, "utf8"));
   if (!checkCard(card)) {
-    return refuse(checkCard.errors?.map((e) => `${e.instancePath} ${e.message}`).join(", ") ?? "");
+    return refuse(describeErrors(checkCard.errors, ""));
   }
   formats.schemaOf(card.writes);
   const name = basename(path, ".tool.json");
@@ -218,14 +222,25 @@ export async function openToolbox(folder: string) {
 
   const call: Call = async (name, given) => (await carryOut(name, given)).answer;
 
-  async function carryOut(name: string, given: Given): Promise<{ answer: Answer; isNo: boolean }> {
+  async function carryOut(
+    name: string,
+    given: Given,
+    show: Tell = () => undefined,
+  ): Promise<{ answer: Answer; isNo: boolean }> {
     const { path, prepare, writes, saysNo } = find(name);
     const layers = layersFor(name, given["game"] as string | undefined);
     const all: Given = Object.assign({}, ...layers.map(({ settings }) => settings), given);
     prepare(all);
     const { saveTo, ...rest } = all;
     const { run } = await import(path.replace(/\.tool\.json$/, ".ts"));
-    const document: Document = await run(rest, { call });
+    const tell: Tell = (news) => {
+      formats.check(news, `${news.format}/${news.version}`, `The news of ${name}`);
+      if (typeof news.text !== "string") {
+        refuse(`The news of ${name} has no "text", the line that a person reads.`);
+      }
+      show(news);
+    };
+    const document: Document = await run(rest, { call, tell });
     formats.check(document, writes, `The answer of ${name}`);
     const isNo = saysNo(document);
     if (!saveTo) {

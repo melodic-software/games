@@ -1,7 +1,14 @@
 import { inspect, parseArgs } from "node:util";
 
 import { refuse } from "./refuse.ts";
-import { type Argument, doorOptions, type Given, type Tool, type Toolbox } from "./tools.ts";
+import {
+  type Argument,
+  doorOptions,
+  type Given,
+  type News,
+  type Tool,
+  type Toolbox,
+} from "./tools.ts";
 
 const flagOf = (name: string): string =>
   name.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`);
@@ -70,16 +77,25 @@ function readFlags(tool: Tool, args: string[]): Flags {
 /** Node cuts long lists and texts short, and an answer must never lose a part in silence. */
 const everything = { depth: null, maxArrayLength: null, maxStringLength: null };
 
-interface Printed {
-  readonly text: string;
-  readonly isNo: boolean;
+interface Asked {
+  readonly toolbox: Toolbox;
+  readonly tool: Tool;
+  readonly print: (text: string) => void;
 }
 
-export async function commandLine(toolbox: Toolbox, tool: Tool, args: string[]): Promise<Printed> {
+/**
+ * Prints news as soon as it is told, one line each. With --json the answer after it is one line too, so
+ * whoever listens can read every line alone. Says whether the answer means no.
+ */
+export async function commandLine(
+  args: string[],
+  { toolbox, tool, print }: Asked,
+): Promise<boolean> {
   const flags = readFlags(tool, args);
   const { help: wantsHelp, json: wantsJson, game } = flags;
   if (wantsHelp) {
-    return { text: help(toolbox, tool, game as string | undefined), isNo: false };
+    print(help(toolbox, tool, game as string | undefined));
+    return false;
   }
   const given: Given = {};
   for (const [name, schema] of Object.entries(tool.takes.properties)) {
@@ -91,7 +107,11 @@ export async function commandLine(toolbox: Toolbox, tool: Tool, args: string[]):
       given[name] = fromText(value, schema, flag);
     }
   }
-  const { answer, isNo } = await toolbox.carryOut(tool.name, given);
-  const text = wantsJson ? JSON.stringify(answer, null, 2) : inspect(answer, everything);
-  return { text, isNo };
+  let indent = 2;
+  const { answer, isNo } = await toolbox.carryOut(tool.name, given, (news: News) => {
+    indent = 0;
+    print(wantsJson ? JSON.stringify(news) : news.text.replaceAll(/\s+/g, " "));
+  });
+  print(wantsJson ? JSON.stringify(answer, null, indent) : inspect(answer, everything));
+  return isNo;
 }

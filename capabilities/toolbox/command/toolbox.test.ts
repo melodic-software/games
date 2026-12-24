@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import {
   cpSync,
   mkdirSync,
@@ -215,6 +215,81 @@ test("a wrong argument is named before the tool runs", () => {
   assert.match(few.stderr, /must have required property 'people'/);
   const words = ["share-berries", "--basket", basket, "--people", "2", "--rounding", "sideways"];
   assert.match(shell(shared, ...words).stderr, /Choose from: down, exact, up/);
+});
+
+test("what is wrong in a file is named, with what would be right", async () => {
+  const wrong = join(scratch, "wrong-basket.json");
+  const document = { format: "basket", version: 1, berries: [{ colors: "red", count: 1 }] };
+  writeFileSync(wrong, JSON.stringify(document));
+  const { call } = await openToolbox(shared);
+  await assert.rejects(call("pick-berries", { basket: wrong, color: "red" }), {
+    message: /berries\/0 must have required property 'color'; .*: "colors" \(known: color, count\)/,
+    exitCode: 2,
+  });
+});
+
+function newToolThatWaitsForListener(name: string, news: object): string {
+  const root = newRepository(name);
+  const home = join(root, "experiments/berries");
+  const card = {
+    summary: "Watch the bush until somebody comes",
+    input: { type: "object", properties: {} },
+    writes: "basket/1",
+  };
+  const basketOf = { format: "basket", version: 1, berries: [] };
+  writeFileSync(join(home, "watch-bush.tool.json"), JSON.stringify(card));
+  writeFileSync(
+    join(home, "contract/bush-news.schema.json"),
+    JSON.stringify({
+      type: "object",
+      required: ["ripe"],
+      properties: { format: { const: "bush-news" }, version: { const: 1 }, ripe: {}, text: {} },
+    }),
+  );
+  writeFileSync(
+    join(home, "watch-bush.ts"),
+    `export async function run(_given, { tell }) {
+      tell(${JSON.stringify({ format: "bush-news", version: 1, ...news })});
+      await new Promise((heard) => process.stdin.once("data", heard));
+      process.stdin.pause();
+      return ${JSON.stringify(basketOf)};
+    }`,
+  );
+  return root;
+}
+
+test("news is heard while the tool still works, one line each", async () => {
+  const root = newToolThatWaitsForListener("news", { ripe: 3, text: "Three berries\nare ripe" });
+  const listen = async (...flags: string[]): Promise<string> => {
+    const child = spawn(process.execPath, door(root, "watch-bush", ...flags), {
+      env,
+      timeout: 10_000,
+    });
+    let heard = "";
+    for await (const piece of child.stdout.setEncoding("utf8")) {
+      if (heard === "") {
+        child.stdin.end("I heard it");
+      }
+      heard += piece;
+    }
+    return heard;
+  };
+  assert.match(await listen(), /^Three berries are ripe\n\{ format: 'basket'/);
+  const lines = (await listen("--json")).trimEnd().split("\n");
+  assert.deepEqual(
+    lines.map((line) => JSON.parse(line).format),
+    ["bush-news", "basket"],
+  );
+});
+
+test("news that nobody could read is refused", async () => {
+  for (const [name, news, reason] of [
+    ["not-in-its-format", { text: "Ripe" }, /The news of watch-bush is not valid bush-news\/1/],
+    ["without-words", { ripe: 3 }, /The news of watch-bush has no "text"/],
+  ] as const) {
+    const { call } = await openToolbox(newToolThatWaitsForListener(name, news));
+    await assert.rejects(call("watch-bush", {}), { message: reason, exitCode: 2 });
+  }
 });
 
 test("each broken tool is named and left out, and the others still work through both doors", async () => {

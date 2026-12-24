@@ -39,9 +39,10 @@ async function answer(words: string[]): Promise<void> {
   }
   const tool = toolbox.tools.get(wanted);
   if (tool) {
-    const { text, isNo } = await commandLine(toolbox, tool, rest);
-    process.stdout.write(`${text}\n`);
-    process.exitCode = isNo ? 1 : 0;
+    const print = (text: string): void => {
+      process.stdout.write(`${text}\n`);
+    };
+    process.exitCode = (await commandLine(rest, { toolbox, tool, print })) ? 1 : 0;
   } else if (wanted === "mcp" && rest.length === 0) {
     const { serveMcp } = await import("./mcp-server.ts");
     serveMcp(toolbox);
