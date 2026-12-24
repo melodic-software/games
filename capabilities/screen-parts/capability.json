@@ -1,0 +1,13 @@
+{
+  "$schema": "../capability.schema.json",
+  "summary": "Keys, sliders, a loading cover and one look for everything a person opens",
+  "useWhen": [
+    "A page or a tool needs buttons, sliders, a menu, a list of its keys or a place to write",
+    "Something must lie over a running game and disturb neither its styles nor its keys",
+    "A scene loads slowly, or its first pictures jump",
+    "A canvas, a diagram or a page in a single file needs the colors and letters of the rest"
+  ],
+  "pieces": {
+    "typescript": { "test": ["node", "--test"] }
+  }
+}

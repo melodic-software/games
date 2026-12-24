@@ -1,0 +1,21 @@
+{
+  "name": "@melodic-software/value-panel",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": "./index.ts",
+  "scripts": {
+    "example": "vite example",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@melodic-software/screen-parts": "*",
+    "@melodic-software/words": "*",
+    "culori": "4.0.2"
+  },
+  "devDependencies": {
+    "@types/culori": "4.0.1",
+    "playwright-core": "1.66.1",
+    "vite": "8.4.5"
+  }
+}

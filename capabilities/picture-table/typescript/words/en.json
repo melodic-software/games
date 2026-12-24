@@ -1,0 +1,17 @@
+{
+  "lens.picture": "Picture",
+  "lens.picture.help": "The picture as it was made.",
+  "lens.squint": "Squint",
+  "lens.squint.help": "Only the large light and dark shapes. A strong picture still reads.",
+  "lens.outline": "Outline",
+  "lens.outline.help": "Only the outer shape. A strong figure is still somebody.",
+  "lens.repeat": "Repeat",
+  "lens.repeat.help": "Four copies side by side. Look for a line down or across the middle.",
+
+  "pictures.title": "Pictures",
+  "pictures.one": "Picture {$name}",
+  "pictures.loading": "Loading the picture",
+  "pictures.notLoaded": "This picture did not load.",
+  "pictures.again": "Try again",
+  "pictures.noLens": "{$lens} cannot be shown for this picture."
+}

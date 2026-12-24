@@ -1,0 +1,194 @@
+import assert from "node:assert/strict";
+import test, { type TestContext } from "node:test";
+
+import type { Page } from "playwright-core";
+
+import { inBrowser, openPage, openPanel } from "../example/open-example.ts";
+
+async function compareKites(t: TestContext): Promise<Page> {
+  const page = await openPage(t, { width: 1366, height: 768 });
+  await page.keyboard.press("v");
+  await page.keyboard.press("b");
+  return page;
+}
+const boxes = (page: Page, selector: string) =>
+  page.locator(selector).evaluateAll((all) =>
+    all.map((one) => {
+      const { right, height } = one.getBoundingClientRect();
+      return { right, height };
+    }),
+  );
+
+test("The right edges differed where the list had a scrollbar.", inBrowser, async (t) => {
+  for (const [width, height] of [
+    [1366, 768],
+    [3840, 2160],
+  ] as const) {
+    const page = await openPanel(t, { width, height, count: 60 });
+    const list = page.locator(".value-list");
+    assert.ok(await list.evaluate((one) => one.scrollHeight > one.clientHeight), "the list rolls");
+    const edges = await Promise.all(
+      [".value-list > *", ".value-help", ".finder", ".value-panel > .lever"].map((one) =>
+        boxes(page, one),
+      ),
+    );
+    const right = edges.flat().flatMap((one) => (one.height > 0 ? [one.right] : []));
+    assert.ok(right.length >= 4);
+    const apart = Math.max(...right) - Math.min(...right);
+    assert.ok(apart < 1, `${apart} pixels apart at ${width} wide`);
+  }
+});
+
+test("A panel with three values was as high as the window.", inBrowser, async (t) => {
+  const page = await openPanel(t, { width: 1920, height: 1080, count: 3 });
+  const [panel] = await boxes(page, ".value-panel");
+  assert.ok((panel?.height ?? 1080) < 700, `${panel?.height} pixels`);
+});
+
+test("A value that was found in another list could not be reached.", inBrowser, async (t) => {
+  const page = await openPanel(t, { count: 3 });
+  await page.locator(".finder input").fill("crumbs");
+  await page.getByRole("button", { name: "Go to Toaster" }).click();
+  await page.locator(".lever [aria-checked=true]", { hasText: "Toaster" }).waitFor();
+  assert.equal(await page.locator(".finder input").inputValue(), "", "the search is over");
+  assert.ok(await page.locator(".value-list").getByText("Crumbs").first().isVisible());
+});
+
+test(
+  "a number that is typed goes to the nearest step, and one key takes it back",
+  inBrowser,
+  async (t) => {
+    const page = await openPanel(t, { count: 1 });
+    const slider = page.getByRole("slider", { name: "Value 1", exact: true });
+    const number = page.getByLabel("Value 1 in numbers");
+    await slider.focus();
+    await page.keyboard.type("7.4");
+    await page.keyboard.press("Enter");
+    assert.equal(await slider.getAttribute("aria-valuenow"), "7");
+    assert.equal(await number.inputValue(), "7");
+    await page.keyboard.press("Control+z");
+    await page.waitForFunction(() => {
+      const root = document.querySelector("[data-screen]")?.shadowRoot;
+      return root?.querySelector(".row .fader")?.getAttribute("aria-valuenow") === "5";
+    });
+    await number.fill("99");
+    await page.keyboard.press("Enter");
+    assert.ok(await page.getByRole("alert").getByText("Give a number from 0 to 10.").isVisible());
+    assert.equal(await slider.getAttribute("aria-valuenow"), "5");
+  },
+);
+
+test("One digit on a slider was shown, and not taken.", inBrowser, async (t) => {
+  const page = await openPanel(t, { count: 2 });
+  const [first, second] = ["Value 1", "Value 2"].map((name) =>
+    page.getByRole("slider", { name, exact: true }),
+  );
+  await first?.focus();
+  await page.keyboard.type("7");
+  await page.keyboard.press("Enter");
+  assert.equal(await first?.getAttribute("aria-valuenow"), "7");
+  await second?.focus();
+  await page.keyboard.type("8");
+  await page.keyboard.press("Tab");
+  assert.equal(await second?.getAttribute("aria-valuenow"), "8");
+  await second?.focus();
+  await page.keyboard.type("3");
+  await page.keyboard.press("Escape");
+  assert.equal(await second?.getAttribute("aria-valuenow"), "8", "Esc takes nothing");
+  assert.equal(await page.getByLabel("Value 2 in numbers").inputValue(), "8");
+});
+
+test(
+  "The first time it was opened, the panel stood there without the styles of its rows.",
+  inBrowser,
+  async (t) => {
+    const page = await openPanel(t, { count: 3 });
+    await page.route("**/rows.css*", async (route) => {
+      await new Promise((done) => setTimeout(done, 600));
+      await route.continue();
+    });
+    await page.reload({ waitUntil: "commit" });
+    const first = await page.waitForFunction(() => {
+      const root = document.querySelector("[data-screen]")?.shadowRoot;
+      const row = root?.querySelector(".value-panel:not([hidden]) .row");
+      return row && getComputedStyle(row).display;
+    });
+    assert.equal(await first.jsonValue(), "grid");
+  },
+);
+
+test("A long list did not say what the other set has.", inBrowser, async (t) => {
+  const page = await compareKites(t);
+  await page.getByRole("button", { name: "Cloth: Nylon" }).click();
+  await page.getByRole("menuitem", { name: "Rice paper" }).click();
+  await page.locator(".row-list[data-other=B]").click();
+  const row = page.getByRole("menuitem", { name: "Nylon" });
+  assert.equal(await row.locator("small").textContent(), "B");
+});
+
+test("the other set is seen for as long as its key is down", inBrowser, async (t) => {
+  const page = await compareKites(t);
+  await page.getByRole("radio", { name: "Knotted rope" }).click();
+  const now = page.locator(".row [aria-checked=true]", { hasText: /Ribbon|Knotted rope/ });
+  await page.keyboard.down("x");
+  await now.getByText("Ribbon").waitFor();
+  assert.equal(await now.textContent(), "Ribbon");
+  await page.keyboard.up("x");
+  await now.getByText("Knotted rope").waitFor();
+  assert.equal(await now.textContent(), "Knotted rope");
+});
+
+test(
+  "Undo while the other set was looked at left the person in that set.",
+  inBrowser,
+  async (t) => {
+    const page = await compareKites(t);
+    await page.getByRole("radio", { name: "Knotted rope" }).click();
+    await page.getByRole("radio", { name: "Off" }).click();
+    await page.keyboard.down("x");
+    await page.locator(".set-b[aria-pressed=true]").waitFor();
+    await page.keyboard.press("Control+z");
+    await page.locator(".set-a[aria-pressed=true]").waitFor();
+    await page.keyboard.up("x");
+    await page.evaluate(async () => {
+      for (let frame = 0; frame < 2; frame += 1) {
+        await new Promise((drawn) => requestAnimationFrame(drawn));
+      }
+    });
+    assert.equal(await page.locator(".set-a").getAttribute("aria-pressed"), "true");
+  },
+);
+
+test("a game can turn the panel, and hears where it stands", inBrowser, async (t) => {
+  const page = await openPanel(t, { count: 2 });
+  const [left] = await page
+    .locator(".value-panel")
+    .evaluateAll((all) => all.map((one) => one.getBoundingClientRect().left));
+  const seen = await page.evaluate(() => {
+    const panel: import("./value-panel.ts").ValuePanel = Reflect.get(globalThis, "panel");
+    const happened: string[] = Reflect.get(globalThis, "happened");
+    const after = (act: () => void) => {
+      happened.length = 0;
+      act();
+      return [panel.subject, panel.slot, panel.covers, happened.join()];
+    };
+    const box = { left: 300, right: 400, top: 300, bottom: 400 };
+    const part = { title: "One", subject: "Stapler", ids: ["Value 1"] };
+    return [
+      after(() => panel.turnTo("Toaster")),
+      after(() => panel.use("Toaster", "B")),
+      after(() => panel.close()),
+      after(() => panel.showPart(part, [box])),
+      after(() => panel.open()),
+    ];
+  });
+  const wide = 1366 - (left ?? 0);
+  assert.ok(wide > 200, `${wide} pixels`);
+  assert.deepEqual(seen, [
+    ["Toaster", "A", wide, "arranged"],
+    ["Toaster", "B", wide, "Toaster"],
+    ["Toaster", "B", 0, "arranged"],
+    ["Stapler", "A", 0, "arranged"],
+    ["Stapler", "A", wide, "arranged"],
+  ]);
+});

@@ -1,0 +1,378 @@
+import { word } from "../words/own.ts";
+import { fitting, type Setting, type Value, type Values } from "./value.ts";
+
+export type Slot = "A" | "B";
+export type Settings = Readonly<Record<string, Setting>>;
+export interface Spot {
+  readonly subject: string;
+  readonly id: string;
+}
+/** A value that is not where it began, however many drags led there. */
+export interface Changed {
+  readonly id: string;
+  readonly from: Setting;
+  readonly to: Setting;
+  /** A role, never a name. */
+  readonly by: string;
+  /** Milliseconds since 1970. */
+  readonly at: number;
+}
+interface Pages {
+  list: Values;
+  readonly kept: Map<string, Settings>;
+  readonly sets: Record<Slot, { name: string; settings: Settings }>;
+  active: Slot;
+}
+interface Change {
+  readonly subject: string;
+  readonly slot: Slot;
+  readonly words: string;
+  readonly from: Settings;
+  to: Settings;
+  readonly names: { before: string; after: string };
+}
+
+export interface History {
+  readonly place: number;
+  readonly count: number;
+  /** What going back would undo, and what going forward would do again. */
+  readonly last: string;
+  readonly next: string;
+}
+
+const startName = "";
+export const otherSlot: Readonly<Record<Slot, Slot>> = { A: "B", B: "A" };
+
+const startOf = ({ values }: Values): Settings =>
+  Object.fromEntries(Object.entries(values).map(([id, { start }]) => [id, start]));
+
+/** Two sets of settings for each subject, and every change made to them, in order. */
+export class ValueBook {
+  /** The role of whoever has the values in hand now, such as "player". */
+  by = "";
+  readonly #pages = new Map<string, Pages>();
+  readonly #changes: Change[] = [];
+  #place = 0;
+  #open: { readonly key: string; readonly change: Change } | undefined;
+  readonly #listeners: ((subject: string) => void)[] = [];
+  /** By subject: who touched which value last. The one touched last stands last. */
+  readonly #touched = new Map<string, Map<string, { by: string; at: number }>>();
+
+  constructor(lists: readonly Values[]) {
+    for (const list of lists) {
+      const settings = Object.fromEntries(
+        Object.entries(list.values).map(([id, { now }]) => [id, now]),
+      );
+      this.#pages.set(list.subject, {
+        list,
+        active: "A",
+        kept: new Map([[startName, startOf(list)]]),
+        sets: { A: { name: startName, settings }, B: { name: startName, settings } },
+      });
+    }
+  }
+
+  onChange(listener: (subject: string) => void): void {
+    this.#listeners.push(listener);
+  }
+
+  get subjects(): string[] {
+    return [...this.#pages.keys()];
+  }
+
+  #pagesOf(subject: string): Pages {
+    const pages = this.#pages.get(subject);
+    if (!pages) {
+      throw new Error(`There are no values for "${subject}".`);
+    }
+    return pages;
+  }
+
+  listOf(subject: string): Values {
+    return this.#pagesOf(subject).list;
+  }
+
+  /** What a person reads for a subject. */
+  titleOf(subject: string): string {
+    return this.listOf(subject).name ?? subject;
+  }
+
+  valueOf({ subject, id }: Spot): Value {
+    const value = this.listOf(subject).values[id];
+    if (!value) {
+      throw new Error(`${subject} has no value "${id}".`);
+    }
+    return value;
+  }
+
+  /** The values file of one subject, with the settings of one set. */
+  valuesOf(subject: string, slot = this.activeOf(subject)): Values {
+    const { list } = this.#pagesOf(subject);
+    const settings = this.settingsOf(subject, slot);
+    return {
+      ...list,
+      values: Object.fromEntries(
+        Object.entries(list.values).map(([id, value]) => [
+          id,
+          { ...value, now: settings[id] ?? value.now },
+        ]),
+      ),
+    };
+  }
+
+  activeOf(subject: string): Slot {
+    return this.#pagesOf(subject).active;
+  }
+
+  settingsOf(subject: string, slot = this.activeOf(subject)): Settings {
+    return this.#pagesOf(subject).sets[slot].settings;
+  }
+
+  nameOf(subject: string, slot: Slot): string {
+    return this.#pagesOf(subject).sets[slot].name;
+  }
+
+  /** Whether a set differs from what was saved under its name. */
+  isUnsaved(subject: string, slot = this.activeOf(subject)): boolean {
+    const { sets, kept } = this.#pagesOf(subject);
+    const { name, settings } = sets[slot];
+    const before = kept.get(name) ?? {};
+    return Object.keys(settings).some((id) => settings[id] !== before[id]);
+  }
+
+  now({ subject, id }: Spot): Setting {
+    return this.settingsOf(subject)[id] as Setting;
+  }
+
+  other({ subject, id }: Spot): Setting {
+    return this.settingsOf(subject, otherSlot[this.activeOf(subject)])[id] as Setting;
+  }
+
+  isChanged(spot: Spot): boolean {
+    return this.now(spot) !== this.valueOf(spot).start;
+  }
+
+  isDifferent(spot: Spot): boolean {
+    return this.now(spot) !== this.other(spot);
+  }
+
+  idsOf(subject: string, wanted: (spot: Spot) => boolean = () => true): string[] {
+    return Object.keys(this.listOf(subject).values).filter((id) => wanted({ subject, id }));
+  }
+
+  /** One line for each value that is not at its start, in the order they were last touched. */
+  changed(subject: string): readonly Changed[] {
+    const touched = this.#touched.get(subject) ?? new Map<string, { by: string; at: number }>();
+    const order = [...touched.keys()];
+    const placeOf = (id: string): number => order.indexOf(id);
+    return this.idsOf(subject, (spot) => this.isChanged(spot))
+      .toSorted((one, other) => placeOf(one) - placeOf(other))
+      .map((id) => ({
+        id,
+        from: this.valueOf({ subject, id }).start,
+        to: this.now({ subject, id }),
+        by: touched.get(id)?.by ?? this.by,
+        at: touched.get(id)?.at ?? 0,
+      }));
+  }
+
+  /** Moves one value. Calls in a row on the same value are one change until settle. */
+  set(spot: Spot, to: Setting): void {
+    const { subject, id } = spot;
+    const from = this.now(spot);
+    if (from === to) {
+      return;
+    }
+    const slot = this.activeOf(subject);
+    const key = `${subject} ${slot} ${id}`;
+    if (this.#open?.key === key) {
+      this.#open.change.to = { [id]: to };
+      this.#write(subject, slot, { [id]: to });
+    } else {
+      const change = this.#record({
+        subject,
+        words: this.valueOf(spot).label,
+        to: { [id]: to },
+      });
+      this.#open = change && { key, change };
+    }
+  }
+
+  settle(): void {
+    const change = this.#open?.change;
+    this.#open = undefined;
+    const isBack =
+      change && Object.keys(change.to).every((id) => change.to[id] === change.from[id]);
+    if (isBack) {
+      this.#changes.pop();
+      this.#place = this.#changes.length;
+      this.#tell(change.subject);
+    }
+  }
+
+  reset({ subject, id }: Spot): void {
+    this.settle();
+    this.set({ subject, id }, this.valueOf({ subject, id }).start);
+    this.settle();
+  }
+
+  /** Puts several values back as one change. The others stay as they are. */
+  resetMany(subject: string, ids: readonly string[]): void {
+    this.settle();
+    const to = Object.fromEntries(ids.map((id) => [id, this.valueOf({ subject, id }).start]));
+    this.#record({ subject, words: word("history.putBack", { count: ids.length }), to });
+  }
+
+  /** The values as they are now were kept: from here on, back means back to these. */
+  startHere(subject: string): void {
+    this.settle();
+    const pages = this.#pagesOf(subject);
+    const now = this.settingsOf(subject);
+    const values = Object.entries(pages.list.values).map(([id, value]) => [
+      id,
+      { ...value, start: now[id] ?? value.start },
+    ]);
+    pages.list = { ...pages.list, values: Object.fromEntries(values) };
+    pages.kept.set(startName, now);
+    this.#touched.delete(subject);
+    this.#tell(subject);
+  }
+
+  /** Puts a whole set into the active slot, as one change. What fits no value here is left out. */
+  load(subject: string, { name, settings }: { name: string; settings: Settings }): void {
+    this.settle();
+    const to: Record<string, Setting> = {};
+    for (const [id, value] of Object.entries(this.listOf(subject).values)) {
+      const setting = fitting(value, settings[id]);
+      if (setting !== undefined) {
+        to[id] = setting;
+      }
+    }
+    this.#pagesOf(subject).kept.set(name, { ...this.settingsOf(subject), ...to });
+    this.#record({
+      subject,
+      words: word("history.set", { name: name || word("sets.start") }),
+      to,
+      name,
+    });
+  }
+
+  loadStart(subject: string): void {
+    this.load(subject, { name: startName, settings: startOf(this.listOf(subject)) });
+  }
+
+  /** Makes the other slot the same as the one in use. */
+  copyToOther(subject: string): void {
+    const settings = this.settingsOf(subject);
+    const slot = this.activeOf(subject);
+    this.settle();
+    this.activate(subject, otherSlot[slot]);
+    this.#record({
+      subject,
+      words: word("history.copy", { set: slot }),
+      to: settings,
+      name: this.nameOf(subject, slot),
+    });
+    this.activate(subject, slot);
+  }
+
+  activate(subject: string, slot: Slot): void {
+    this.settle();
+    this.#pagesOf(subject).active = slot;
+    this.#tell(subject);
+  }
+
+  /** The set in use was saved under this name. */
+  keepAs(subject: string, name: string): void {
+    this.settle();
+    this.#pagesOf(subject).kept.set(name, this.settingsOf(subject));
+    this.#rename(subject, name);
+    this.#tell(subject);
+  }
+
+  #rename(subject: string, name: string): void {
+    const slot = this.activeOf(subject);
+    this.#pagesOf(subject).sets[slot].name = name;
+    const isHere = (change: Change): boolean => change.subject === subject && change.slot === slot;
+    const last = this.#changes.slice(0, this.#place).findLast(isHere);
+    const next = this.#changes.slice(this.#place).find(isHere);
+    if (last) {
+      last.names.after = name;
+    }
+    if (next) {
+      next.names.before = name;
+    }
+  }
+
+  get history(): History {
+    return {
+      place: this.#place,
+      count: this.#changes.length,
+      last: this.#changes[this.#place - 1]?.words ?? "",
+      next: this.#changes[this.#place]?.words ?? "",
+    };
+  }
+
+  /** Goes back or forward to a place in the history. Answers with the subject it touched last. */
+  goTo(place: number): string | undefined {
+    this.settle();
+    const target = Math.max(0, Math.min(this.#changes.length, place));
+    let touched: string | undefined;
+    while (this.#place !== target) {
+      const isBack = target < this.#place;
+      const change = this.#changes[isBack ? this.#place - 1 : this.#place] as Change;
+      this.#place += isBack ? -1 : 1;
+      const pages = this.#pagesOf(change.subject);
+      pages.active = change.slot;
+      pages.sets[change.slot].name = change.names[isBack ? "before" : "after"];
+      this.#write(change.subject, change.slot, isBack ? change.from : change.to);
+      touched = change.subject;
+    }
+    return touched;
+  }
+
+  #record(given: { subject: string; words: string; to: Settings; name?: string }) {
+    const { subject, words, to } = given;
+    const slot = this.activeOf(subject);
+    const before = this.settingsOf(subject, slot);
+    const moved = Object.keys(to).filter((id) => to[id] !== before[id]);
+    const name = this.nameOf(subject, slot);
+    const names = { before: name, after: given.name ?? name };
+    if (moved.length === 0) {
+      this.#rename(subject, names.after);
+      this.#tell(subject);
+      return undefined;
+    }
+    this.#pagesOf(subject).sets[slot].name = names.after;
+    const change: Change = {
+      subject,
+      slot,
+      words,
+      from: Object.fromEntries(moved.map((id) => [id, before[id] as Setting])),
+      to: Object.fromEntries(moved.map((id) => [id, to[id] as Setting])),
+      names,
+    };
+    this.#changes.splice(this.#place, Number.POSITIVE_INFINITY, change);
+    this.#place = this.#changes.length;
+    this.#write(subject, slot, change.to);
+    return change;
+  }
+
+  #write(subject: string, slot: Slot, settings: Settings): void {
+    const set = this.#pagesOf(subject).sets[slot];
+    set.settings = { ...set.settings, ...settings };
+    const touched = this.#touched.get(subject) ?? new Map<string, { by: string; at: number }>();
+    for (const id of Object.keys(settings)) {
+      touched.delete(id);
+      touched.set(id, { by: this.by, at: Date.now() });
+    }
+    this.#touched.set(subject, touched);
+    this.#tell(subject);
+  }
+
+  #tell(subject: string): void {
+    for (const listener of this.#listeners) {
+      listener(subject);
+    }
+  }
+}

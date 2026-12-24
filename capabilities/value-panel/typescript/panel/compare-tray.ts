@@ -1,0 +1,174 @@
+import { cap, make, openMenu, say, setLatched, setWords } from "@melodic-software/screen-parts";
+
+import { otherSlot, type Slot } from "../book/value-book.ts";
+import { word } from "../words/own.ts";
+import type { PanelPiece, PanelState, SavedSet, SetStore } from "./panel-parts.ts";
+
+interface Given {
+  readonly state: PanelState;
+  readonly store: SetStore | undefined;
+  readonly keys: { readonly other: string; readonly both: string };
+  readonly showBoth: ((subject: string, isOn: boolean) => void) | undefined;
+}
+export interface CompareTray extends PanelPiece {
+  /** Shows the other set for as long as this is on. */
+  peek(isHeld: boolean): void;
+  toggleBoth(): void;
+  endBoth(): void;
+}
+const slots: readonly Slot[] = ["A", "B"];
+
+/** Two sets of values in two slots. One is in use, the other waits to be compared. */
+export function compareTray({ state, store, keys, showBoth }: Given): CompareTray {
+  const { book } = state;
+  let bothOf: string | undefined;
+  let beforePeek: { readonly subject: string; readonly slot: Slot } | undefined;
+
+  async function savedSets(subject: string): Promise<readonly SavedSet[] | undefined> {
+    try {
+      return (await store?.list(subject)) ?? [];
+    } catch {
+      return undefined;
+    }
+  }
+  async function offerSets(slot: Slot, beside: HTMLElement): Promise<void> {
+    const { subject } = state;
+    const put = (load: () => void) => () => {
+      const inUse = book.activeOf(subject);
+      book.activate(subject, slot);
+      load();
+      book.activate(subject, inUse);
+    };
+    const saved = await savedSets(subject);
+    openMenu(beside, word("sets.set", { set: slot }), [
+      {
+        words: word("sets.start"),
+        note: word("sets.asItBegan"),
+        choose: put(() => book.loadStart(subject)),
+      },
+      ...(saved?.map(({ name, values }) => ({
+        words: name,
+        note: word("sets.saved"),
+        choose: put(() => book.load(subject, { name, settings: settingsIn(values.values) })),
+      })) ?? [{ words: word("sets.notRead"), choose: () => undefined }]),
+    ]);
+  }
+
+  const rows = slots.map((slot) => {
+    const name = make("span", { class: "set-name" });
+    const edited = make("span", { class: "set-edited" }, word("sets.edited"));
+    const use = cap({ words: "" }, () => book.activate(state.subject, slot), "small");
+    use.classList.add("set", `set-${slot.toLowerCase()}`);
+    use.append(make("b", {}, slot), make("span", { class: "set-words" }, name, edited));
+    const more = cap(
+      { words: "", icon: "down", name: word("sets.putAnother", { set: slot }) },
+      () => void offerSets(slot, more),
+      "small",
+    );
+    more.classList.add("set-more");
+    more.setAttribute("aria-haspopup", "menu");
+    return { slot, name, edited, use, row: make("div", { class: "set-slot" }, use, more) };
+  });
+
+  function peek(isHeld: boolean): void {
+    if (isHeld === (beforePeek !== undefined)) {
+      return;
+    }
+    look.classList.toggle("down", isHeld);
+    if (beforePeek) {
+      const { subject, slot } = beforePeek;
+      beforePeek = undefined;
+      book.activate(subject, slot);
+    } else {
+      const { subject } = state;
+      beforePeek = { subject, slot: book.activeOf(subject) };
+      book.activate(subject, otherSlot[beforePeek.slot]);
+    }
+  }
+  const look = cap(
+    { words: word("sets.hold", { set: otherSlot.A }), shortcut: keys.other.toUpperCase() },
+    () => undefined,
+    "small",
+  );
+  look.addEventListener("pointerdown", () => {
+    peek(true);
+    addEventListener("pointerup", () => peek(false), { once: true, capture: true });
+  });
+  look.addEventListener("keydown", ({ key }) => {
+    if (key === " " || key === "Enter") {
+      peek(true);
+    }
+  });
+  look.addEventListener("keyup", () => peek(false));
+  look.addEventListener("blur", () => peek(false));
+
+  const copy = cap(
+    { words: word("sets.copyTo", { set: otherSlot.A }) },
+    () => book.copyToOther(state.subject),
+    "small",
+  );
+  const both = cap(
+    { words: word("sets.sideBySide"), shortcut: keys.both.toUpperCase() },
+    toggleBoth,
+    "small",
+    "latch",
+  );
+
+  function toggleBoth(): void {
+    if (bothOf) {
+      endBoth();
+    } else if (showBoth) {
+      bothOf = state.subject;
+      showBoth(bothOf, true);
+    }
+    setLatched(both, bothOf !== undefined);
+  }
+  function endBoth(): void {
+    if (bothOf) {
+      showBoth?.(bothOf, false);
+      bothOf = undefined;
+      setLatched(both, false);
+    }
+  }
+  setLatched(both, false);
+  const same = make("p", { class: "sets-same", role: "status" });
+
+  return {
+    node: make(
+      "div",
+      { class: "sets", role: "group", "aria-label": word("sets.compareTwo") },
+      same,
+      make("div", { class: "set-slots" }, ...rows.map(({ row }) => row)),
+      make("div", { class: "set-keys" }, look, showBoth ? both : undefined, copy),
+    ),
+    peek,
+    toggleBoth,
+    endBoth,
+    show(): void {
+      const { subject } = state;
+      const active = book.activeOf(subject);
+      for (const { slot, name, edited, use } of rows) {
+        const own = book.nameOf(subject, slot);
+        const called = own || word("sets.start");
+        name.classList.toggle("set-start", own === "");
+        name.translate = own === "";
+        setLatched(use, slot === active);
+        say(name, called);
+        use.title = called;
+        edited.hidden = !book.isUnsaved(subject, slot);
+      }
+      const isSame = book.idsOf(subject, (spot) => book.isDifferent(spot)).length === 0;
+      if (!beforePeek) {
+        setWords(look, word("sets.hold", { set: otherSlot[active] }));
+        setWords(copy, word("sets.copyTo", { set: otherSlot[active] }));
+        say(same, isSame ? word("sets.same", { set: active }) : "");
+        same.hidden = !isSame;
+      }
+      look.disabled = isSame && !beforePeek;
+      copy.disabled = isSame;
+    },
+  };
+}
+
+const settingsIn = <Now>(values: Readonly<Record<string, { readonly now: Now }>>) =>
+  Object.fromEntries(Object.entries(values).map(([id, { now }]) => [id, now]));

@@ -1,0 +1,24 @@
+canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.day {
+  position: absolute;
+  top: calc(0.75 * var(--u));
+  left: calc(0.75 * var(--u));
+  width: calc(18 * var(--u));
+  padding: calc(0.875 * var(--u));
+  border-radius: calc(0.5 * var(--u));
+}
+.day > p {
+  min-height: 1.4em;
+  color: var(--on-paint-soft);
+  font-size: var(--small);
+}
+.bar {
+  position: absolute;
+  bottom: calc(0.75 * var(--u));
+  left: calc(0.75 * var(--u));
+}

@@ -1,0 +1,10 @@
+{
+  "name": "@melodic-software/words",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": "./index.ts",
+  "scripts": {
+    "test": "node --test"
+  }
+}

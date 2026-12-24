@@ -1,0 +1,129 @@
+.fader {
+  height: calc(1.75 * var(--u));
+  padding: 0 calc(0.5 * var(--u));
+  border-radius: var(--round);
+  touch-action: none;
+  cursor: pointer;
+  outline-offset: 0;
+}
+.fader.small {
+  height: calc(1.375 * var(--u));
+}
+.fader-run {
+  position: relative;
+  height: 100%;
+  --at: 0;
+}
+.fader-run::before {
+  content: "";
+  position: absolute;
+  left: calc(-0.5 * var(--u));
+  right: calc(-0.5 * var(--u));
+  top: calc(50% - calc(0.1875 * var(--u)));
+  height: calc(0.375 * var(--u));
+  border-radius: calc(0.1875 * var(--u));
+  background: var(--slot);
+  box-shadow: 0 1px 0 var(--groove-lit);
+}
+.fader-lit {
+  position: absolute;
+  top: calc(50% - calc(0.125 * var(--u)));
+  height: calc(0.25 * var(--u));
+  border-radius: calc(0.125 * var(--u));
+  background: var(--changed);
+}
+.tinted .fader-run::before {
+  height: calc(0.875 * var(--u));
+  top: calc(50% - calc(0.4375 * var(--u)));
+  border-radius: calc(0.1875 * var(--u));
+  background: var(--tint);
+  box-shadow: inset 0 0 0 1px var(--shade);
+}
+.tinted .fader-lit {
+  display: none;
+}
+.fader-start {
+  position: absolute;
+  bottom: calc(0.0625 * var(--u));
+  width: calc(0.125 * var(--u));
+  height: calc(0.3125 * var(--u));
+  margin-left: calc(-0.0625 * var(--u));
+  background: var(--on-paint-soft);
+}
+.fader-cap {
+  position: absolute;
+  left: calc(var(--at) * 100%);
+  top: calc(50% - calc(0.6875 * var(--u)));
+  width: calc(0.9375 * var(--u));
+  height: calc(1.25 * var(--u));
+  margin-left: calc(-0.46875 * var(--u));
+  border-radius: calc(0.1875 * var(--u));
+  cursor: grab;
+  background:
+    linear-gradient(90deg, transparent 43%, var(--on-sheet) 43% 57%, transparent 57%), var(--cap);
+  box-shadow:
+    inset 0 1px 0 var(--cap-shine),
+    0 calc(0.125 * var(--u)) 0 var(--cap-side),
+    0 calc(0.25 * var(--u)) calc(0.375 * var(--u)) var(--shade);
+}
+.fader:hover .fader-cap {
+  background-color: var(--cap-lit);
+}
+.fader.held .fader-cap {
+  cursor: grabbing;
+  transform: translateY(1px);
+  box-shadow:
+    0 1px 0 var(--cap-side),
+    0 1px calc(0.25 * var(--u)) var(--shade-deep);
+  background-color: var(--cap-lit);
+}
+.fader-mark {
+  position: absolute;
+  top: calc(50% - calc(0.4375 * var(--u)));
+}
+.fader-mark::after {
+  position: absolute;
+  left: calc(-0.4375 * var(--u));
+}
+
+.wheel {
+  position: relative;
+  height: calc(2.25 * var(--u));
+  border-radius: var(--round);
+  box-shadow:
+    0 0 0 calc(0.1875 * var(--u)) var(--slot),
+    0 calc(calc(0.1875 * var(--u)) + 1px) 0 var(--groove-lit);
+  cursor: grab;
+  touch-action: none;
+}
+.wheel.small {
+  height: calc(1.5 * var(--u));
+}
+.wheel.held {
+  cursor: grabbing;
+}
+.wheel canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: var(--round);
+}
+.wheel-needle {
+  position: absolute;
+  left: calc(50% - 1px);
+  top: calc(-0.25 * var(--u));
+  bottom: calc(-0.25 * var(--u));
+  width: 2px;
+  background: var(--needle);
+  box-shadow: 0 0 0 1px var(--shade-deep);
+  pointer-events: none;
+}
+.wheel-needle::before {
+  content: "";
+  position: absolute;
+  left: calc(-0.25 * var(--u));
+  top: calc(-0.125 * var(--u));
+  border: calc(calc(0.25 * var(--u)) + 1px) solid transparent;
+  border-top: calc(0.4375 * var(--u)) solid var(--needle);
+  border-bottom: 0;
+}

@@ -1,0 +1,26 @@
+{
+  "name": "@melodic-software/screen-parts",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./index.ts",
+    "./colors.json": "./look/colors.json",
+    "./look-text.ts": "./look-text.ts",
+    "./on-screen.ts": "./opening-pages/on-screen.ts"
+  },
+  "scripts": {
+    "example": "vite example",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@melodic-software/words": "*"
+  },
+  "devDependencies": {
+    "@melodic-software/capture-command": "*",
+    "@types/culori": "4.0.1",
+    "culori": "4.0.2",
+    "playwright-core": "1.66.1",
+    "vite": "8.4.5"
+  }
+}

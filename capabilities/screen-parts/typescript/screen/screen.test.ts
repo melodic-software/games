@@ -1,0 +1,211 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+
+import { heardAfter, inBrowser, openExample } from "../example/open-example.ts";
+
+test("A pressed key stood lower than the keys beside it.", inBrowser, async (t) => {
+  const page = await openExample(t);
+  const keys = await page.evaluate(async () => {
+    const parts: typeof import("../index.ts") = Reflect.get(globalThis, "parts");
+    const { cap, make, openScreen, setLatched } = parts;
+    const screen = openScreen({ name: "test" });
+    const all = ["One", "Two", "Three"].map((words) => cap({ words }, () => undefined));
+    setLatched(all[1] as HTMLElement, true);
+    all[2]?.classList.add("down");
+    screen.add(make("div", { style: "display: flex; gap: 8px; padding: 20px" }, ...all));
+    await screen.ready;
+    return all.map((one) => {
+      const { top, bottom } = one.getBoundingClientRect();
+      return { place: [top, bottom], face: getComputedStyle(one).backgroundColor };
+    });
+  });
+  const [first, pressed, down] = keys;
+  assert.deepEqual([pressed?.place, down?.place], [first?.place, first?.place]);
+  assert.notEqual(first?.face, pressed?.face, "it is seen that it is pressed");
+});
+
+test("Letters of the shortcuts were too small to read.", inBrowser, async (t) => {
+  const page = await openExample(t);
+  const key = await page
+    .locator(".cap kbd")
+    .first()
+    .evaluate((one) => {
+      const { width, height } = one.getBoundingClientRect();
+      return { size: Number.parseFloat(getComputedStyle(one).fontSize), width, height };
+    });
+  assert.ok(key.size >= 12 && key.width >= 18 && key.height >= 18, JSON.stringify(key));
+});
+
+test("a key that is held steers on, and switches the lamp only once", inBrowser, async (t) => {
+  const page = await openExample(t);
+  const lamp = page.getByRole("button", { name: "Lamp" });
+  const wheel = page.getByRole("slider", { name: "Direction of the light" });
+  const turned = async (): Promise<number> => Number(await wheel.getAttribute("aria-valuenow"));
+  const before = await turned();
+  for (const key of ["Space", "ArrowRight"]) {
+    await page.keyboard.down(key);
+    await page.keyboard.down(key);
+    await page.keyboard.down(key);
+    await page.keyboard.up(key);
+  }
+  assert.equal(await lamp.getAttribute("aria-pressed"), "false");
+  assert.equal(await turned(), before + 3);
+});
+
+test(
+  "what a page says about a color or a size wins, and its own styles never get in",
+  inBrowser,
+  async (t) => {
+    const page = await openExample(t);
+    const seen = await page.evaluate(async () => {
+      const parts: typeof import("../index.ts") = Reflect.get(globalThis, "parts");
+      const { make, openScreen, tokenOf } = parts;
+      document.head.append(
+        make("style", {}, "div, p { color: red; display: none; font-size: 99px }"),
+      );
+      const styles = `data:text/css,${encodeURIComponent(":host { --paint: blue; --lift: 7px }")}`;
+      const screen = openScreen({ name: "test", styles: [styles] });
+      const words = make("p", {}, "Read me");
+      screen.add(words);
+      const before = getComputedStyle(words).visibility;
+      await screen.ready;
+      const now = getComputedStyle(words);
+      return {
+        before,
+        after: now.visibility,
+        own: [tokenOf(words, "paint"), tokenOf(words, "lift")],
+        words: [now.color, now.display, Number.parseFloat(now.fontSize) < 30],
+        letters: [...document.fonts].map(({ family, status }) => `${family} ${status}`),
+      };
+    });
+    assert.deepEqual([seen.before, seen.after], ["hidden", "visible"], "nothing is seen undressed");
+    assert.deepEqual(seen.own, ["blue", "7px"]);
+    assert.deepEqual(seen.words, ["rgb(246, 250, 245)", "block", true]);
+    assert.deepEqual(
+      seen.letters,
+      ["Screen Words loaded", "Screen Figures loaded", "Screen Figures loaded"].map((one) =>
+        one.replace(/^(Screen \w+)/, '"$1"'),
+      ),
+    );
+  },
+);
+
+test("Larger letters failed where the browser keeps nothing.", inBrowser, async (t) => {
+  const page = await openExample(t);
+  await page.evaluate(() => localStorage.setItem("screen-parts", "null"));
+  await page.reload();
+  const seen = await page.evaluate(async () => {
+    const { openScreen }: typeof import("../index.ts") = await import(
+      `${location.origin}/index.ts`
+    );
+    const { comfort, host } = openScreen({ name: "test" });
+    const before = comfort.size;
+    const isClosed = (): never => {
+      throw new Error("The storage is closed.");
+    };
+    Object.defineProperty(globalThis, "localStorage", { get: isClosed });
+    let resized = 0;
+    addEventListener("resize", () => {
+      resized += 1;
+    });
+    comfort.setSize("large");
+    return {
+      sizes: [before, comfort.size, openScreen({ name: "next" }).comfort.size],
+      larger: host.style.getPropertyValue("--larger"),
+      resized,
+    };
+  });
+  assert.deepEqual(seen, { sizes: ["normal", "large", "large"], larger: "1.15", resized: 1 });
+});
+
+test("a hidden screen rests, and one that is removed leaves nothing", inBrowser, async (t) => {
+  const page = await openExample(t);
+  await page.evaluate(async () => {
+    const { openScreen }: typeof import("../index.ts") = Reflect.get(globalThis, "parts");
+    const screen = openScreen({ name: "test" });
+    const heard: string[] = Reflect.get(globalThis, "heard");
+    const press = (): unknown => heard.push("test");
+    screen.listen([{ keys: ["t"], shown: "T", does: "", group: "", press }]);
+    screen.keepKeys(true);
+    const drawing = screen.drawing(() => heard.push("painted"));
+    await screen.ready;
+    Object.assign(globalThis, { drawing, tried: screen });
+  });
+  const after = async (doing: "hide" | "show" | "remove") => {
+    const isShown = await page.evaluate(async (what) => {
+      Reflect.get(globalThis, "tried")[what]();
+      Reflect.get(globalThis, "drawing").wish();
+      for (let frame = 0; frame < 2; frame += 1) {
+        await new Promise((drawn) => requestAnimationFrame(drawn));
+      }
+      return Reflect.get(globalThis, "tried").isShown;
+    }, doing);
+    return [isShown, ...(await heardAfter(page, "t"))];
+  };
+  assert.deepEqual(await after("hide"), [false, "test"]);
+  assert.deepEqual(await after("show"), [true, "painted", "test"]);
+  assert.deepEqual(await after("remove"), [false, "t"]);
+  assert.equal(await page.locator("[data-screen=test]").count(), 0);
+});
+
+test("Loading failed, and the page never heard a key again.", inBrowser, async (t) => {
+  const page = await openExample(t);
+  await page.evaluate(async () => {
+    const { curtain, openScreen }: typeof import("../index.ts") = Reflect.get(globalThis, "parts");
+    const screen = openScreen({ name: "test" });
+    screen.add(curtain({ title: "Harbor" }).node);
+    Object.assign(globalThis, { tried: screen });
+  });
+  assert.deepEqual(await heardAfter(page, "w"), [], "it keeps them while it hides the page");
+  await page.evaluate(() => Reflect.get(globalThis, "tried").remove());
+  assert.deepEqual(await heardAfter(page, "a"), ["a"]);
+});
+
+test("a screen on top covers one that was opened later", inBrowser, async (t) => {
+  const page = await openExample(t);
+  const topmost = await page.evaluate(async () => {
+    const { make, openScreen }: typeof import("../index.ts") = Reflect.get(globalThis, "parts");
+    const top = openScreen({ name: "top", isOnTop: true });
+    const below = openScreen({ name: "below" });
+    for (const screen of [top, below]) {
+      screen.add(make("div", { style: "position: absolute; inset: 0", class: "takes-hands" }));
+      await screen.ready;
+    }
+    return document.elementFromPoint(50, 50)?.getAttribute("data-screen");
+  });
+  assert.equal(topmost, "top");
+});
+
+test("long words stand under each other only where a lever is too narrow", inBrowser, async (t) => {
+  const page = await openExample(t);
+  const rows = await page.evaluate(async () => {
+    const { lever, make, openScreen }: typeof import("../index.ts") = Reflect.get(
+      globalThis,
+      "parts",
+    );
+    const screen = openScreen({ name: "test" });
+    const words = lever({
+      name: "Weather",
+      options: [
+        { value: "clear", words: "Clear" },
+        { value: "storm", words: "Thunderstorms" },
+      ],
+      now: "clear",
+      choose: () => undefined,
+      look: "roomy",
+    });
+    const place = make("div", { style: "width: 600px" }, words.node);
+    screen.add(place);
+    await screen.ready;
+    const count = (): number =>
+      new Set(
+        [...words.node.querySelectorAll("button")].map((one) => one.getBoundingClientRect().top),
+      ).size;
+    words.show("storm");
+    const wide = count();
+    place.style.width = "150px";
+    dispatchEvent(new Event("resize"));
+    return [wide, count()];
+  });
+  assert.deepEqual(rows, [1, 2]);
+});

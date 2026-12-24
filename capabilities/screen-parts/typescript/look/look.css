@@ -1,0 +1,21 @@
+:host {
+  --words: "Screen Words", sans-serif;
+  --figures: "Screen Figures", sans-serif;
+
+  --u: calc(clamp(14px, min(0.62vw + 4.1px, 1.1vh + 4.12px), 32px) * var(--larger, 1));
+  --small: calc(0.8125 * var(--u));
+  --body: calc(0.9375 * var(--u));
+  --large: calc(1.1875 * var(--u));
+  --title: calc(1.375 * var(--u));
+  --letters-apart: 0.01em;
+  --words-apart: 0.06em;
+  --key-letters: max(12px, 0.75 * var(--u));
+
+  --round: calc(0.3125 * var(--u));
+  --lift: calc(0.1875 * var(--u));
+  --afloat: inset 0 1px 0 var(--paint-shine), 0 calc(0.25 * var(--u)) var(--u) var(--shade);
+
+  --quick: 90ms;
+  --settle: 200ms;
+  --press: cubic-bezier(0.2, 0.9, 0.3, 1);
+}

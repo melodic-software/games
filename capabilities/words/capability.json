@@ -1,0 +1,12 @@
+{
+  "$schema": "../capability.schema.json",
+  "summary": "Everything a person reads, kept in files, one for each language",
+  "useWhen": [
+    "A page, a game or another part shows words to a person",
+    "Words must change without touching code, or come in a second language",
+    "You want to see whether longer words would still fit on the screen"
+  ],
+  "pieces": {
+    "typescript": { "test": ["node", "--test"] }
+  }
+}

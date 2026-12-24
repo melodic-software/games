@@ -1,0 +1,71 @@
+import type { Looking } from "../looking/looking.ts";
+import type { Pane } from "./pane.ts";
+
+interface Doing {
+  readonly looking: Looking;
+  readonly point: (pane: Pane, spot: ReturnType<Pane["spotAt"]> | undefined) => void;
+  readonly click: (pane: Pane, spot: ReturnType<Pane["spotAt"]>) => void;
+}
+
+const shortestDrag = 4;
+const closer = 3;
+
+const isOnButton = ({ target }: Event): boolean =>
+  target instanceof Element && target.closest("button") !== null;
+
+/** What a hand does on one picture: point, click, drag, turn the wheel. */
+export function listenToPicture(pane: Pane, { looking, point, click }: Doing): void {
+  const { node } = pane;
+  node.addEventListener("pointermove", (event) =>
+    point(pane, pane.sharedSpotAt(event.clientX, event.clientY)),
+  );
+  node.addEventListener("pointerleave", () => point(pane, undefined));
+  node.addEventListener(
+    "wheel",
+    (event) => {
+      event.preventDefault();
+      const by = Math.exp(event.deltaY * -0.0018);
+      looking.zoomAt(by, pane.sharedSpotAt(event.clientX, event.clientY));
+    },
+    { passive: false },
+  );
+  node.addEventListener("dblclick", (event) => {
+    if (isOnButton(event)) {
+      return;
+    }
+    if (looking.isWhole) {
+      looking.zoomAt(closer, pane.sharedSpotAt(event.clientX, event.clientY));
+    } else {
+      looking.showWhole();
+    }
+  });
+  node.addEventListener("pointerdown", (event) => {
+    if (event.button !== 0 || isOnButton(event)) {
+      return;
+    }
+    node.setPointerCapture(event.pointerId);
+    const start = looking.goal;
+    let isDragged = false;
+    const move = (moved: PointerEvent): void => {
+      const [right, down] = [moved.clientX - event.clientX, moved.clientY - event.clientY];
+      isDragged ||= Math.hypot(right, down) > shortestDrag;
+      if (isDragged && (start.zoom > 1 || looking.isLoose)) {
+        const share = pane.shareOf(right, down);
+        node.classList.add("held");
+        looking.put({ x: start.x - share.x, y: start.y - share.y, zoom: start.zoom });
+      }
+    };
+    const release = (): void => {
+      node.classList.remove("held");
+      node.removeEventListener("pointermove", move);
+      node.removeEventListener("pointerup", release);
+      node.removeEventListener("pointercancel", release);
+      if (!isDragged) {
+        click(pane, pane.spotAt(event.clientX, event.clientY));
+      }
+    };
+    node.addEventListener("pointermove", move);
+    node.addEventListener("pointerup", release);
+    node.addEventListener("pointercancel", release);
+  });
+}

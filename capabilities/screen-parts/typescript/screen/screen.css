@@ -1,0 +1,189 @@
+/* The page can style this one element, and what it says would go down to everything inside. */
+/* biome-ignore-start lint/complexity/noImportantStyles: false-positive: nothing else wins over the page that holds a shadow root */
+:host {
+  all: initial !important;
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: 2147482000 !important;
+  display: block !important;
+  pointer-events: none !important;
+  container: screen / size !important;
+  font: 500 var(--u) / 1.4 var(--words) !important;
+  font-stretch: 97% !important;
+  letter-spacing: var(--letters-apart) !important;
+  word-spacing: var(--words-apart) !important;
+  color: var(--on-paint) !important;
+  -webkit-font-smoothing: antialiased !important;
+}
+:host([data-on-top]) {
+  z-index: 2147483000 !important;
+}
+:host([hidden]) {
+  display: none !important;
+}
+/* biome-ignore-end lint/complexity/noImportantStyles: false-positive: nothing else wins over the page that holds a shadow root */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+* {
+  margin: 0;
+  scrollbar-width: thin;
+  scrollbar-color: var(--paint-shine) transparent;
+}
+[hidden] {
+  /* biome-ignore lint/complexity/noImportantStyles: false-positive: hidden has to win over every part that says how it is laid out */
+  display: none !important;
+}
+.takes-hands,
+.sheet {
+  pointer-events: auto;
+}
+button,
+input,
+textarea {
+  font: inherit;
+  font-stretch: inherit;
+  letter-spacing: inherit;
+  word-spacing: inherit;
+  color: inherit;
+}
+button {
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: inherit;
+  cursor: pointer;
+}
+h1,
+h2,
+h3 {
+  font-size: inherit;
+  font-weight: 700;
+  letter-spacing: 0;
+  word-spacing: 0;
+}
+p,
+dd,
+.title {
+  text-wrap: pretty;
+}
+a {
+  color: inherit;
+}
+.figures {
+  font-family: var(--figures);
+  font-stretch: 100%;
+  font-variant-numeric: tabular-nums;
+}
+.title {
+  font-size: var(--title);
+  line-height: 1.1;
+  font-weight: 760;
+  font-stretch: 112%;
+  letter-spacing: -0.014em;
+  word-spacing: 0;
+}
+.panel {
+  background: linear-gradient(var(--paint-lit), var(--paint) calc(3 * var(--u)));
+  box-shadow: inset 0 1px 0 var(--paint-shine);
+}
+.glass {
+  background: var(--glass);
+  color: var(--on-glass);
+  border-radius: var(--round);
+  box-shadow:
+    inset 0 1px 3px var(--shade-deep),
+    0 1px 0 var(--groove-lit);
+}
+:focus-visible {
+  outline: calc(0.1875 * var(--u)) solid var(--focus);
+  outline-offset: calc(0.125 * var(--u));
+}
+.sheet :focus-visible {
+  outline-color: var(--sheet-focus);
+}
+.message {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  gap: calc(0.75 * var(--u));
+  place-content: center;
+  justify-items: center;
+  padding: calc(2 * var(--u));
+  background: var(--paint);
+  text-align: center;
+  pointer-events: auto;
+}
+.message p {
+  max-width: calc(34 * var(--u));
+  color: var(--on-paint-soft);
+}
+/* biome-ignore-start lint/complexity/noImportantStyles: false-positive: what a person asks for has to win over every part and page */
+:host([data-movement="less"]) *,
+:host([data-movement="less"]) *::before,
+:host([data-movement="less"]) *::after {
+  transition-duration: 0s !important;
+  animation-duration: 0s !important;
+  animation-iteration-count: 1 !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0s !important;
+    animation-duration: 0s !important;
+    animation-iteration-count: 1 !important;
+  }
+}
+/* biome-ignore-end lint/complexity/noImportantStyles: false-positive: what a person asks for has to win over every part and page */
+
+.notice {
+  padding: calc(0.4375 * var(--u)) calc(0.75 * var(--u));
+  border-radius: var(--round);
+  background: var(--glass);
+  color: var(--on-glass);
+  font-size: var(--body);
+}
+.sheet {
+  background: var(--sheet);
+  color: var(--on-sheet);
+  border: 0;
+  border-radius: calc(0.5 * var(--u));
+  box-shadow:
+    0 calc(1.25 * var(--u)) calc(3 * var(--u)) var(--shade-deep),
+    0 calc(0.125 * var(--u)) calc(0.375 * var(--u)) var(--shade);
+}
+dialog.sheet {
+  margin: auto;
+}
+dialog::backdrop {
+  background: var(--curtain);
+}
+[data-other]::after {
+  content: attr(data-other);
+  width: calc(0.875 * var(--u));
+  height: calc(0.875 * var(--u));
+  border-radius: 50%;
+  background: var(--other);
+  color: var(--on-mark);
+  font: 760 calc(0.625 * var(--u)) / calc(0.875 * var(--u)) var(--words);
+  text-align: center;
+}
+.bar {
+  display: flex;
+  align-items: center;
+  gap: calc(0.125 * var(--u));
+  padding: calc(0.25 * var(--u));
+  border-radius: calc(0.5 * var(--u));
+  box-shadow: var(--afloat);
+}
+.bar hr {
+  width: 1px;
+  height: calc(1.25 * var(--u));
+  margin: 0 calc(0.25 * var(--u));
+  border: 0;
+  background: var(--groove-dark);
+  box-shadow: 1px 0 0 var(--groove-lit);
+}

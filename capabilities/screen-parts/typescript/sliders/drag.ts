@@ -1,0 +1,41 @@
+import { focusedIn } from "../screen/inside.ts";
+
+interface Hand {
+  readonly take?: (event: PointerEvent) => void;
+  readonly move: (pixelsRight: number, event: PointerEvent) => void;
+  readonly release: () => void;
+}
+
+/** Follows a hand until it lets go. Then the page has the keyboard again, unless it was here before. */
+export function followDrag(node: HTMLElement, { take, move, release }: Hand): void {
+  node.addEventListener("pointerdown", (event) => {
+    if (event.button !== 0) {
+      return;
+    }
+    event.preventDefault();
+    const hadKeyboard = focusedIn(node) === node;
+    node.focus({ preventScroll: true });
+    node.setPointerCapture(event.pointerId);
+    node.classList.add("held");
+    let last = event.clientX;
+    take?.(event);
+    const follow = (moved: PointerEvent): void => {
+      const pixelsRight = moved.clientX - last;
+      last = moved.clientX;
+      move(pixelsRight, moved);
+    };
+    const letGo = (): void => {
+      node.classList.remove("held");
+      node.removeEventListener("pointermove", follow);
+      node.removeEventListener("pointerup", letGo);
+      node.removeEventListener("pointercancel", letGo);
+      if (!hadKeyboard) {
+        node.blur();
+      }
+      release();
+    };
+    node.addEventListener("pointermove", follow);
+    node.addEventListener("pointerup", letGo);
+    node.addEventListener("pointercancel", letGo);
+  });
+}
