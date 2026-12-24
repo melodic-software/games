@@ -15,8 +15,11 @@ export interface Outcome {
   readonly refused: readonly string[];
 }
 
+export const leftOf = (pictures: readonly string[], presses: readonly Press[]): string[] =>
+  pictures.filter((id) => presses.every(({ picture }) => picture !== id));
+
 export function outcomeOf(pictures: readonly string[], { presses, ending }: Answer): Outcome {
-  const left = pictures.filter((id) => presses.every(({ picture }) => picture !== id));
+  const left = leftOf(pictures, presses);
   if (ending === "skip") {
     return { state: "skipped", ranked: presses, refused: [] };
   }

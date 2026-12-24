@@ -4,7 +4,7 @@ import { word } from "../words/own.ts";
 import type { Framed, Layer, Lens } from "./lens.ts";
 import { outlineOf } from "./outline.ts";
 
-const put = (node: HTMLElement, { left, top, wide, high }: Framed): void => {
+export const placeFramed = (node: HTMLElement, { left, top, wide, high }: Framed): void => {
   Object.assign(node.style, {
     width: `${wide}px`,
     height: `${high}px`,
@@ -15,7 +15,7 @@ const put = (node: HTMLElement, { left, top, wide, high }: Framed): void => {
 async function outlineLayer(image: HTMLImageElement): Promise<Layer> {
   await image.decode();
   const node = outlineOf(image);
-  return { node, draw: (framed) => put(node, framed) };
+  return { node, draw: (framed) => placeFramed(node, framed) };
 }
 
 function tiles(image: HTMLImageElement): Layer {

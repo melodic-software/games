@@ -46,9 +46,13 @@ export function verdictOn(
   random: () => number = Math.random,
 ): Verdict {
   const rest = restOf(sets);
-  const [maker = "", ...others] = sets.flatMap(makersOf);
-  if (countDifferent([maker, ...others]) === 1) {
-    return { headline: word("verdict.oneMaker", { maker: nameOf(maker) }), proof: "", rest };
+  const makers = sets.flatMap(makersOf);
+  if (countDifferent(makers) <= 1) {
+    return {
+      headline: word("verdict.oneMaker", { maker: nameOf(makers[0] ?? "") }),
+      proof: "",
+      rest,
+    };
   }
   const contests = sets.filter((set) => countDifferent(makersOf(set)) > 1);
   if (contests.length === 0) {
@@ -65,8 +69,8 @@ export function verdictOn(
   const leaders = [...wins].filter(([, won]) => won.length === most).map(([one]) => nameOf(one));
   const filling = { wins: most, sets: setsInWords(decided.length) };
   if (leaders.length > 1) {
-    const makers = new Intl.ListFormat(languageNow(), { type: "conjunction" }).format(leaders);
-    const proof = word("verdict.tieProof", { ...filling, makers });
+    const tied = new Intl.ListFormat(languageNow(), { type: "conjunction" }).format(leaders);
+    const proof = word("verdict.tieProof", { ...filling, makers: tied });
     return { headline: word("verdict.tie"), proof, rest };
   }
   const share = shareByLuck(decided.map(makersOf), most, random);

@@ -1,4 +1,4 @@
-import { type Answer, outcomeOf, type Press } from "./answer.ts";
+import { type Answer, leftOf, outcomeOf, type Press } from "./answer.ts";
 
 export interface StartingSet {
   readonly pictures: readonly string[];
@@ -6,10 +6,8 @@ export interface StartingSet {
   /** When it was last answered, in milliseconds. */
   readonly at: number;
 }
-type Step = { readonly set: number } & (
-  | { readonly press: Press }
-  | { readonly ending: "none-left" | "skip" }
-);
+type Ending = NonNullable<Answer["ending"]>;
+type Step = { readonly set: number } & ({ readonly press: Press } | { readonly ending: Ending });
 
 const stepsOf = ({ answer }: StartingSet, set: number): Step[] => [
   ...answer.presses.map((press) => ({ set, press })),
@@ -47,13 +45,13 @@ export function openSession(sets: readonly StartingSet[]) {
     answerOf,
     current: () => current,
     press(press: Press): number | undefined {
-      const isFree =
-        current !== undefined &&
-        sets[current]?.pictures.includes(press.picture) &&
-        answerOf(current).presses.every(({ picture }) => picture !== press.picture);
-      return isFree && current !== undefined ? add({ set: current, press }) : undefined;
+      if (current === undefined) {
+        return undefined;
+      }
+      const left = leftOf(sets[current]?.pictures ?? [], answerOf(current).presses);
+      return left.includes(press.picture) ? add({ set: current, press }) : undefined;
     },
-    end(ending: "none-left" | "skip"): number | undefined {
+    end(ending: Ending): number | undefined {
       return current === undefined ? undefined : add({ set: current, ending });
     },
     refuseFallen(set: number): number {

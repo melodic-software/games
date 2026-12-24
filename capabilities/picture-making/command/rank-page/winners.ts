@@ -27,7 +27,6 @@ export function openWinners(sets: number) {
     { class: "winners", "aria-label": word("strip.winners") },
     ...cells.map((cell) => cell.node),
   );
-  node.style.setProperty("--sets", `${sets}`);
 
   return {
     node,

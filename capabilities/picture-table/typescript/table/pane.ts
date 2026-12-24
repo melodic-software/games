@@ -1,7 +1,7 @@
 import { cap, clamp, type IconName, icon, make, say } from "@melodic-software/screen-parts";
 
 import type { Framed, Layer, Lens } from "../lenses/lens.ts";
-import { plainLens } from "../lenses/lenses.ts";
+import { placeFramed, plainLens } from "../lenses/lenses.ts";
 import type { Look, Spot } from "../looking/looking.ts";
 import { word } from "../words/own.ts";
 import type { Place } from "./arrange.ts";
@@ -45,7 +45,7 @@ export class Pane {
   #place: Place = { left: 0, top: 0, width: 1, height: 1 };
   #look: Look = { ...middle, zoom: 1 };
   /** The spot that must be in the middle when everyone looks at the same thing. */
-  matched: Spot = middle;
+  matched: Spot | undefined;
 
   constructor({ name, address }: ComparedPicture) {
     this.name = name;
@@ -155,12 +155,7 @@ export class Pane {
       this.#layer.draw(framed);
       return;
     }
-    const { left, top, wide, high } = framed;
-    Object.assign(this.#image.style, {
-      width: `${wide}px`,
-      height: `${high}px`,
-      transform: `translate(${left}px, ${top}px)`,
-    });
+    placeFramed(this.#image, framed);
   }
 
   /** How far the picture moves, from 0 to 1, when the hand moves this far. */
@@ -172,14 +167,15 @@ export class Pane {
   /** How far this picture is shifted, so that the matched spot comes to the middle. */
   get #shift(): Spot {
     const share = clamp((this.#look.zoom - 1) / (exactFromZoom - 1), 0, 1);
-    return { x: (this.matched.x - 0.5) * share, y: (this.matched.y - 0.5) * share };
+    const { x, y } = this.matched ?? middle;
+    return { x: (x - 0.5) * share, y: (y - 0.5) * share };
   }
 
   #framed(): Framed {
     const { width, height, picture = this.#place } = this.#place;
     const { x, y, zoom } = this.#look;
     const [wide, high] = [picture.width * zoom, picture.height * zoom];
-    const isMatched = this.matched !== middle;
+    const isMatched = this.matched !== undefined;
     const keep = (spot: number, share: number): number => {
       if (isMatched) {
         return spot;
@@ -223,9 +219,5 @@ export class Pane {
       const [right, down] = [left + (shared.x + x) * wide, top + (shared.y + y) * high];
       this.#cross.style.transform = `translate(${right}px, ${down}px)`;
     }
-  }
-
-  forgetMatch(): void {
-    this.matched = middle;
   }
 }

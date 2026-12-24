@@ -249,7 +249,7 @@ function obeyOnSet(command: Command, set: number, at: number): void {
 
 function obeyWaiting(): void {
   while (isSeen && trouble.hidden && waitingUntilSeen.length > 0) {
-    const [next] = waitingUntilSeen.splice(0, 1);
+    const next = waitingUntilSeen.shift();
     const set = session.current();
     if (!next || obeyLate(next.command, next.at)) {
       continue;

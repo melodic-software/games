@@ -1,10 +1,10 @@
-import type { Looking } from "../looking/looking.ts";
+import type { Looking, Spot } from "../looking/looking.ts";
 import type { Pane } from "./pane.ts";
 
 interface Doing {
   readonly looking: Looking;
-  readonly point: (pane: Pane, spot: ReturnType<Pane["spotAt"]> | undefined) => void;
-  readonly click: (pane: Pane, spot: ReturnType<Pane["spotAt"]>) => void;
+  readonly point: (pane: Pane, spot: Spot | undefined) => void;
+  readonly click: (pane: Pane, spot: Spot) => void;
 }
 
 const shortestDrag = 4;

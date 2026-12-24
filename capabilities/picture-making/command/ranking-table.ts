@@ -10,7 +10,7 @@ import { type Answer, answerFrom, outcomeOf } from "./rank-page/answer.ts";
 import type { ChangedSet, Opening, Reveal, RevealedSet, Saving } from "./rank-page/messages.ts";
 import { word } from "./rank-page/words.ts";
 import { openRankingFiles } from "./ranking-files.ts";
-import { refuseTooMany } from "./round-file.ts";
+import { type Picture, refuseTooMany } from "./round-file.ts";
 import { tallyOf } from "./tally.ts";
 
 interface Given {
@@ -18,16 +18,15 @@ interface Given {
   readonly rankings: string;
   readonly by: string;
 }
-type Picture = PictureRound["pictures"][number] & { readonly id: string };
-type DealtSet = { readonly round: PictureRound; readonly pictures: readonly Picture[] };
+type DealtPicture = Picture & { readonly id: string };
+type DealtSet = { readonly round: PictureRound; readonly pictures: readonly DealtPicture[] };
 
 const afterAllPlaces = 1000;
 
 function dealAtRandom(round: PictureRound): DealtSet {
   const pictures = round.pictures.map((picture) => ({ ...picture, id: randomUUID() }));
   for (let last = pictures.length - 1; last > 0; last -= 1) {
-    const [taken] = pictures.splice(randomInt(last + 1), 1);
-    pictures.push(...(taken ? [taken] : []));
+    pictures.push(...pictures.splice(randomInt(last + 1), 1));
   }
   return { round, pictures };
 }
@@ -60,8 +59,9 @@ export function openRankingTable({ rounds, rankings, by }: Given) {
   );
   const newest = { visit: "", turn: 0 };
 
-  function answerOf({ round, pictures }: DealtSet): Answer {
-    const saved = files.read(round.name);
+  const readSaved = ({ round }: DealtSet): PictureRanking | undefined => files.read(round.name);
+
+  function answerOf({ round, pictures }: DealtSet, saved: PictureRanking | undefined): Answer {
     if (!saved) {
       return { presses: [], ending: null };
     }
@@ -80,7 +80,9 @@ export function openRankingTable({ rounds, rankings, by }: Given) {
       refused: saved.refused.map(({ file }) => idOf(file)),
     });
   }
-  sets.forEach(answerOf);
+  for (const set of sets) {
+    answerOf(set, readSaved(set));
+  }
 
   function rankingFrom({ set, answer, at }: ChangedSet): PictureRanking {
     const { round, pictures } = sets[set] ?? { pictures: [] };
@@ -109,8 +111,10 @@ export function openRankingTable({ rounds, rankings, by }: Given) {
     };
   }
 
-  function revealSet({ round, pictures }: DealtSet): RevealedSet {
-    const saved = files.read(round.name);
+  function revealSet(
+    { round, pictures }: DealtSet,
+    saved: PictureRanking | undefined,
+  ): RevealedSet {
     const ranked = saved?.ranked ?? [];
     return {
       name: round.name,
@@ -135,11 +139,14 @@ export function openRankingTable({ rounds, rankings, by }: Given) {
       Object.assign(newest, { visit: randomUUID(), turn: 0 });
       return {
         visit: newest.visit,
-        sets: sets.map((set) => ({
-          pictures: set.pictures.map(({ id, width, height }) => ({ id, shape: width / height })),
-          answer: answerOf(set),
-          at: Date.parse(files.read(set.round.name)?.at ?? "") || 0,
-        })),
+        sets: sets.map((set) => {
+          const saved = readSaved(set);
+          return {
+            pictures: set.pictures.map(({ id, width, height }) => ({ id, shape: width / height })),
+            answer: answerOf(set, saved),
+            at: Date.parse(saved?.at ?? "") || 0,
+          };
+        }),
       };
     },
     pictureOf: (id: string): string | undefined => pictureById.get(id)?.file,
@@ -161,11 +168,18 @@ export function openRankingTable({ rounds, rankings, by }: Given) {
     },
     tally,
     reveal(): Reveal {
-      const revealed = sets.map(revealSet);
+      const saved = sets.map(readSaved);
+      const revealed = sets.map((set, index) => revealSet(set, saved[index]));
       if (revealed.some(({ state }) => state === "begun")) {
         throw new Refusal(word("refusal.notAnswered"));
       }
-      return { sets: revealed, makers: tally().makers };
+      return {
+        sets: revealed,
+        makers: tallyOf(
+          saved.flatMap((one) => one ?? []),
+          by,
+        ).makers,
+      };
     },
   };
 }
