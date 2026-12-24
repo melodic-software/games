@@ -34,6 +34,41 @@ test("browserLaunchOptions refuses empty paths and host browser profile paths", 
   assert.throws(() => browserLaunchOptions(".config/chromium"), /host browser profile/);
 });
 
+const refusedWindowsFolders = [
+  "AppData/Local/Google/Chrome/User Data",
+  "AppData/Local/Google/Chrome Beta/User Data",
+  "AppData/Local/Google/Chrome Dev/User Data",
+  "AppData/Local/Google/Chrome SxS/User Data",
+  "AppData/Local/Microsoft/Edge/User Data",
+  "AppData/Local/Microsoft/Edge Beta/User Data",
+  "AppData/Local/Microsoft/Edge Dev/User Data",
+  "AppData/Local/Microsoft/Edge SxS/User Data",
+  "AppData/Local/Chromium/User Data",
+];
+
+function spellingsOf(folder: string): string[] {
+  return [folder, `${folder}/Default`]
+    .flatMap((path) => [path, path.toLowerCase(), path.toUpperCase()])
+    .flatMap((path) => [path, path.replaceAll("/", "\\")]);
+}
+
+for (const folder of refusedWindowsFolders) {
+  test(`browserLaunchOptions refuses ${folder}`, () => {
+    for (const profileDir of spellingsOf(folder)) {
+      assert.throws(() => browserLaunchOptions(profileDir), {
+        message: `Refusing to use a host browser profile directory for automation: ${profileDir}`,
+      });
+    }
+  });
+}
+
+test("browserLaunchOptions accepts the Windows folder of Chrome for Testing", () => {
+  for (const profileDir of spellingsOf("AppData/Local/Google/Chrome for Testing/User Data")) {
+    const { args } = browserLaunchOptions(profileDir);
+    assert.ok(args.includes(`--user-data-dir=${profileDir}`));
+  }
+});
+
 test("createIsolatedProfileDir creates unique per-run directories under baseDir and cleans up", () => {
   const baseDir = join(house, ".work", "browser-isolation-test");
   mkdirSync(baseDir, { recursive: true });
