@@ -30,7 +30,7 @@ const tickLength = 1000 / ticksPerSecond;
 let previous = performance.now();
 let waiting = 0;
 
-function drawFrame(now: number): void {
+const drawFrame = (now: number): void => {
   waiting += Math.min(now - previous, 250);
   previous = now;
   while (waiting >= tickLength) {
@@ -40,10 +40,8 @@ function drawFrame(now: number): void {
       down: direction("ArrowUp", "ArrowDown"),
     });
   }
-  if (pen && reached) {
-    drawPlay(pen, play, light);
-    reached.textContent = String(play.reached);
-  }
+  drawPlay(pen, play, light);
+  reached.textContent = String(play.reached);
   requestAnimationFrame(drawFrame);
-}
+};
 requestAnimationFrame(drawFrame);
