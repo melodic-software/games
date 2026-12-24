@@ -60,7 +60,7 @@ await once(process, "SIGINT");
 | A site that lets its own name point to this computer | Refused, because `Host` has to be our own name and port |
 | A form on another site | Refused twice: by where it comes from, and because it is not JSON |
 | An address that leads out of a folder, such as `/films/../keys` or `/films//etc/keys` | There is nothing here |
-| In a folder of `pagesFrom`: a hidden file, or a link on the disk that leads out | There is nothing here |
+| In a folder of `pagesFrom`: a hidden file, or a link on the disk that leads to one or out of the folder | There is nothing here |
 | More than `largestBytes`, 2 MB if you say nothing | Refused, and never held in memory |
 | A page or a drawing with a script that `fileAt` shows | Shown, but nothing in it runs |
 

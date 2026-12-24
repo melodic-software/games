@@ -11,5 +11,6 @@
   "failed": "This did not work. The reason stands where this was started.",
   "noError": "An answer threw something that is no error.",
   "noRefusal": "A refusal has a status from 400 to 599, not {status}.",
+  "startBelow": "The start page has to lie directly in the folder of the page, not at {start}.",
   "portTaken": "Something runs at port {port} already. Open it, or choose another port."
 }

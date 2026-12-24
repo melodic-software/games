@@ -34,6 +34,8 @@ describe("the files of a page", withNetwork, async () => {
     symlinkSync(join(above, "outside.html"), join(folder, "link.html"));
     symlinkSync(join(above, "outside"), join(folder, "linked"), "junction");
     symlinkSync(join(above, "page-beside"), join(folder, "beside"), "junction");
+    symlinkSync(join(folder, ".env.json"), join(folder, "seen.json"));
+    symlinkSync(join(folder, ".hidden"), join(folder, "seen"), "junction");
     const tries = [
       "/../outside.html",
       "/%2e%2e/outside.html",
@@ -58,6 +60,8 @@ describe("the files of a page", withNetwork, async () => {
       "/beside/other.html",
       "/.hidden/keys.json",
       "/.env.json",
+      "/seen.json",
+      "/seen/keys.json",
       "/start.html%00.png",
       "/start.html/",
       "/inside",
@@ -70,6 +74,10 @@ describe("the files of a page", withNetwork, async () => {
       assert.doesNotMatch(text, /harbor/, path);
     }
     assert.equal((await ask(address, "/inside/deep.html")).status, 200);
+  });
+
+  test("A start page in a folder below opened, and nothing that it loads was found.", () => {
+    assert.throws(() => pagesFrom({ folder, start: "inside/deep.html" }), /not at inside\/deep/);
   });
 
   test("each kind of file arrives, and an unknown one says so", async () => {

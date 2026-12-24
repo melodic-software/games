@@ -1,16 +1,17 @@
 import { createHash } from "node:crypto";
 import { readFile, realpath } from "node:fs/promises";
 import { findPackageJSON, stripTypeScriptTypes } from "node:module";
-import { dirname, extname, join, relative, sep } from "node:path";
+import { basename, dirname, extname, join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import type { Answer } from "./answers.ts";
 import { LocalFile, typeOfFile } from "./file-at.ts";
+import words from "./words/en.json" with { type: "json" };
 
 export interface Pages {
   /** The folder of the page. Our page can ask for every file in it, except hidden ones. */
   readonly folder: string;
-  /** The page behind the bare address, such as "home.html". */
+  /** The page behind the bare address, such as "home.html". It lies directly in the folder, or what it loads would not be found. */
   readonly start: string;
   /**
    * Each name that the page or one of its packages imports, and the file behind it:
@@ -36,6 +37,9 @@ const usual: Readonly<Record<string, readonly string[]>> = {
 
 /** Answers with the files of a page. TypeScript is sent as JavaScript, and packages are found by their names. */
 export function pagesFrom({ folder, start, packages = {}, allows = {} }: Pages): Answer {
+  if (basename(start) !== start) {
+    throw new RangeError(words.startBelow.replace("{start}", start));
+  }
   const { homes, imports } = placesOf(packages);
 
   function rulesWith(...scripts: readonly string[]): string {
@@ -102,11 +106,14 @@ const pageWith = (content: string, type: string, rules: string): Response =>
   });
 
 async function fileIn(folder: string, name: string): Promise<string | undefined> {
-  const isHidden = name.split("/").some((part) => part === "" || part.startsWith("."));
-  if (isHidden) {
+  if (isHidden(name.split("/"))) {
     return undefined;
   }
   const home = await realpath(folder);
   const file = await realpath(join(folder, name)).catch(() => undefined);
-  return file?.startsWith(home + sep) ? file : undefined;
+  const isInside = file?.startsWith(home + sep) && !isHidden(relative(home, file).split(sep));
+  return isInside ? file : undefined;
 }
+
+const isHidden = (parts: readonly string[]): boolean =>
+  parts.some((part) => part === "" || part.startsWith("."));
