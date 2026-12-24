@@ -17,6 +17,10 @@ const example = (name: string) =>
 const values: Values = example("values");
 const colors: Values = example("values.color");
 const things: Things = example("things");
+const mothShapedBy = (ids: string[]): Things => ({
+  ...things,
+  things: { moth: { name: "Moth kite", values: ids } },
+});
 
 const scratch = mkdtempSync(join(tmpdir(), "narrow-values-test-"));
 after(() => rmSync(scratch, { recursive: true }));
@@ -37,10 +41,7 @@ async function askToolbox({ ids, shapedBy }: { ids: string[]; shapedBy: string[]
       ...values,
       values: Object.fromEntries(ids.map((id) => [id, billow])),
     }),
-    things: file("things.json", {
-      ...things,
-      things: { moth: { name: "Moth kite", values: shapedBy } },
-    }),
+    things: file("things.json", mothShapedBy(shapedBy)),
     thing: "moth",
   })) as Values;
 }
@@ -60,8 +61,7 @@ test("keeps nothing for a thing that no value shapes", () => {
 });
 
 test("keeps a color as it is now, and the one it started with", () => {
-  const painted: Things = { ...things, things: { moth: { name: "Moth kite", values: ["sail"] } } };
-  assert.deepEqual(run({ values: colors, things: painted, thing: "moth" }), colors);
+  assert.deepEqual(run({ values: colors, things: mothShapedBy(["sail"]), thing: "moth" }), colors);
 });
 
 test("a thing that does not exist is refused with the names of those that do", () => {
@@ -95,9 +95,8 @@ for (const inherited of ["constructor", "toString", "__proto__"]) {
       () => run({ values, things, thing: inherited }),
       /No thing is called .*Known: moth/,
     );
-    const shaped: Things = { ...things, things: { moth: { name: "Moth", values: [inherited] } } };
     assert.throws(
-      () => run({ values, things: shaped, thing: "moth" }),
+      () => run({ values, things: mothShapedBy([inherited]), thing: "moth" }),
       /moth is shaped by .*not among the values/,
     );
   });

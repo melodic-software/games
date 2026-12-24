@@ -13,6 +13,11 @@ function sizeOf(picture: string): string {
   return `${header.readUInt32BE(0)}x${header.readUInt32BE(4)}`;
 }
 
+function reportGraphics(browser: Browser, gpu: object): Browser {
+  const session = { send: async () => ({ gpu }), detach: async () => {} };
+  return Object.assign(browser, { newBrowserCDPSession: async () => session });
+}
+
 describe("a page in a real browser", { concurrency: 3, ...withChromium }, () => {
   test("each picture step gives one picture at each size", async () => {
     const folder = join(scratch, "sizes");
@@ -57,9 +62,7 @@ describe("a page in a real browser", { concurrency: 3, ...withChromium }, () => 
           const browser = await chromium.open(cleanUp);
           browsers.push(browser);
           const { newContext } = browser;
-          const session = { send: async () => ({ gpu }), detach: async () => {} };
-          return Object.assign(browser, {
-            newBrowserCDPSession: async () => session,
+          return Object.assign(reportGraphics(browser, gpu), {
             newContext: async (...given: Parameters<typeof newContext>) => {
               const context = await newContext.apply(browser, given);
               most = Math.max(most, browsers.flatMap((each) => each.contexts()).length);
@@ -196,11 +199,7 @@ describe("a page in a real browser", { concurrency: 3, ...withChromium }, () => 
   test("drawing in software is a warning, or refused where a graphics card is the point", async () => {
     const inSoftware: BrowserAdapter = {
       ...chromium,
-      open: async (cleanUp) => {
-        const browser = await chromium.open(cleanUp);
-        const session = { send: async () => ({ gpu: { devices: [] } }), detach: async () => {} };
-        return Object.assign(browser, { newBrowserCDPSession: async () => session });
-      },
+      open: async (cleanUp) => reportGraphics(await chromium.open(cleanUp), { devices: [] }),
     };
     const { graphicsCard, warnings } = await tryPage("playground.html", { browser: inSoftware });
     assert.equal(graphicsCard, null);

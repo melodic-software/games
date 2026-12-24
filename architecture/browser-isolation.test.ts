@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { existsSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { join } from "node:path";
 import test from "node:test";
 import { runInNewContext } from "node:vm";
 
@@ -12,6 +12,7 @@ import {
 import { checkBrowserAutomation } from "./checks/browser-automation.ts";
 import { Report } from "./report.ts";
 import { house, type Repository } from "./repository.ts";
+import { put } from "./try-checks.ts";
 
 test("browserLaunchOptions enforces headless mode, isolated user-data-dir, and pointer-lock guard", () => {
   const profileDir = join(house, ".work", "sample-browser-profile");
@@ -107,156 +108,142 @@ function checkScripts(files: Readonly<Record<string, string>>): string {
   mkdirSync(scratch, { recursive: true });
   const root = mkdtempSync(join(scratch, "browser-check-"));
   try {
-    const paths = Object.keys(files);
     for (const [relativePath, content] of Object.entries(files)) {
-      const full = join(root, relativePath);
-      mkdirSync(dirname(full), { recursive: true });
-      writeFileSync(full, content);
+      put(root, relativePath, content);
     }
     const report = new Report();
-    checkBrowserAutomation({ root, files: paths } as Repository, report);
+    checkBrowserAutomation({ root, files: Object.keys(files) } as Repository, report);
     return report.problems.map(({ where, what, fix }) => `${where} ${what}. ${fix}`).join("\n");
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
 }
 
-const checkScript = (relativePath: string, content: string): string =>
-  checkScripts({ [relativePath]: content });
+const checkScript = (relativePath: string, lines: readonly string[]): string =>
+  checkScripts({ [relativePath]: lines.join("\n") });
+
+const importsPlaywright = 'import { chromium } from "playwright";';
+const guardInOneLine =
+  "await context.addInitScript(() => { Element.prototype.requestPointerLock = () => Promise.resolve(); });";
+const guardInThreeLines = [
+  "await context.addInitScript(() => {",
+  "  Element.prototype.requestPointerLock = () => Promise.resolve();",
+  "});",
+];
 
 test("checkBrowserAutomation refuses headed launches, missing guards, host profiles, and variable fixed profiles", () => {
   assert.match(
-    checkScript(
-      "games/kites/capture.ts",
-      [
-        'import { chromium } from "playwright";',
-        "const browser = await chromium.launch({ headless: false });",
-        "const context = await browser.newContext();",
-        "await context.addInitScript(() => { Element.prototype.requestPointerLock = () => Promise.resolve(); });",
-      ].join("\n"),
-    ),
+    checkScript("games/kites/capture.ts", [
+      importsPlaywright,
+      "const browser = await chromium.launch({ headless: false });",
+      "const context = await browser.newContext();",
+      guardInOneLine,
+    ]),
     /launches a visible browser window by default/,
   );
 
   assert.match(
-    checkScript(
-      "games/kites/capture.ts",
-      [
-        'import { chromium } from "playwright";',
-        "const browser = await chromium.launch({ headless: true });",
-        "await browser.close();",
-      ].join("\n"),
-    ),
+    checkScript("games/kites/capture.ts", [
+      importsPlaywright,
+      "const browser = await chromium.launch({ headless: true });",
+      "await browser.close();",
+    ]),
     /automates a browser without guarding Element\.prototype\.requestPointerLock/,
   );
 
   assert.match(
-    checkScript(
-      "games/kites/capture.ts",
-      [
-        'import { chromium } from "playwright";',
-        "const browser = await chromium.launch({ headless: true });",
-        "const page = await browser.newPage();",
-        "await page.evaluate(() => document.body.requestPointerLock());",
-        "await browser.close();",
-      ].join("\n"),
-    ),
+    checkScript("games/kites/capture.ts", [
+      importsPlaywright,
+      "const browser = await chromium.launch({ headless: true });",
+      "const page = await browser.newPage();",
+      "await page.evaluate(() => document.body.requestPointerLock());",
+      "await browser.close();",
+    ]),
     /automates a browser without guarding Element\.prototype\.requestPointerLock/,
   );
 
   assert.match(
-    checkScript(
-      "games/kites/capture.sh",
-      [
-        "#!/usr/bin/env bash",
-        'profile=$(mktemp -d "$TMPDIR/shot-XXXXXX")',
-        `trap 'rm -rf "$profile"' EXIT`,
-        "# Page init stubs requestPointerLock before capture.",
-        'chromium --headless=new --user-data-dir="$profile" http://127.0.0.1:4173',
-      ].join("\n"),
-    ),
+    checkScript("games/kites/capture.sh", [
+      "#!/usr/bin/env bash",
+      'profile=$(mktemp -d "$TMPDIR/shot-XXXXXX")',
+      `trap 'rm -rf "$profile"' EXIT`,
+      "# Page init stubs requestPointerLock before capture.",
+      'chromium --headless=new --user-data-dir="$profile" http://127.0.0.1:4173',
+    ]),
     /automates a browser without guarding Element\.prototype\.requestPointerLock/,
   );
 
   assert.match(
-    checkScript(
-      "games/kites/capture.ts",
-      [
-        'import { chromium } from "playwright";',
-        'const profile = ".config/google-chrome";',
-        "const context = await chromium.launchPersistentContext(profile, { headless: true });",
-        "await context.addInitScript(() => { Element.prototype.requestPointerLock = () => Promise.resolve(); });",
-      ].join("\n"),
-    ),
+    checkScript("games/kites/capture.ts", [
+      importsPlaywright,
+      'const profile = ".config/google-chrome";',
+      "const context = await chromium.launchPersistentContext(profile, { headless: true });",
+      guardInOneLine,
+    ]),
     /points browser automation at a host browser profile/,
   );
 
   assert.match(
-    checkScript(
-      "games/kites/capture.ts",
-      [
-        'import { chromium } from "playwright";',
-        'const profile = ".work/shared-profile";',
-        "const context = await chromium.launchPersistentContext(profile, { headless: true });",
-        "await context.addInitScript(() => {",
-        "  Element.prototype.requestPointerLock = () => Promise.resolve();",
-        "});",
-        "await context.close();",
-      ].join("\n"),
-    ),
+    checkScript("games/kites/capture.ts", [
+      importsPlaywright,
+      'const profile = ".work/shared-profile";',
+      "const context = await chromium.launchPersistentContext(profile, { headless: true });",
+      ...guardInThreeLines,
+      "await context.close();",
+    ]),
     /passes a persistent profile path to launchPersistentContext without a recognized per-run temporary directory/,
   );
 
   assert.match(
-    checkScript("games/kites/capture.sh", "#!/usr/bin/env bash\nchromium http://127.0.0.1:4173\n"),
+    checkScript("games/kites/capture.sh", [
+      "#!/usr/bin/env bash",
+      "chromium http://127.0.0.1:4173",
+      "",
+    ]),
     /launches a browser binary without --headless/,
   );
 
   assert.match(
-    checkScript(
-      "games/kites/capture.ts",
-      'import { spawn } from "node:child_process";\nspawn("chromium", ["http://127.0.0.1:4173"]);\n',
-    ),
+    checkScript("games/kites/capture.ts", [
+      'import { spawn } from "node:child_process";',
+      'spawn("chromium", ["http://127.0.0.1:4173"]);',
+      "",
+    ]),
     /launches a browser binary without --headless/,
   );
 });
 
 test("checkBrowserAutomation accepts isolated headless Playwright and CDP-guarded shell scripts", () => {
   assert.equal(
-    checkScript(
-      "games/kites/capture.ts",
-      [
-        'import { mkdtempSync } from "node:fs";',
-        'import { tmpdir } from "node:os";',
-        'import { join } from "node:path";',
-        'import { chromium } from "playwright";',
-        'const profileDir = mkdtempSync(join(tmpdir(), "shot-"));',
-        "const context = await chromium.launchPersistentContext(profileDir, { headless: true });",
-        "await context.addInitScript(() => {",
-        "  Element.prototype.requestPointerLock = () => Promise.resolve();",
-        "});",
-        "await context.close();",
-      ].join("\n"),
-    ),
+    checkScript("games/kites/capture.ts", [
+      'import { mkdtempSync } from "node:fs";',
+      'import { tmpdir } from "node:os";',
+      'import { join } from "node:path";',
+      importsPlaywright,
+      'const profileDir = mkdtempSync(join(tmpdir(), "shot-"));',
+      "const context = await chromium.launchPersistentContext(profileDir, { headless: true });",
+      ...guardInThreeLines,
+      "await context.close();",
+    ]),
     "",
   );
 
   assert.equal(
-    checkScript(
-      "games/kites/capture.sh",
-      [
-        "#!/usr/bin/env bash",
-        'profile=$(mktemp -d "$TMPDIR/shot-XXXXXX")',
-        `trap 'rm -rf "$profile"' EXIT`,
-        'chromium --headless=new --user-data-dir="$profile" --remote-debugging-port=9222 http://127.0.0.1:4173 &',
-        `cdp_send '{"method":"Page.addScriptToEvaluateOnNewDocument","params":{"source":"Element.prototype.requestPointerLock = () => Promise.resolve();"}}'`,
-      ].join("\n"),
-    ),
+    checkScript("games/kites/capture.sh", [
+      "#!/usr/bin/env bash",
+      'profile=$(mktemp -d "$TMPDIR/shot-XXXXXX")',
+      `trap 'rm -rf "$profile"' EXIT`,
+      'chromium --headless=new --user-data-dir="$profile" --remote-debugging-port=9222 http://127.0.0.1:4173 &',
+      `cdp_send '{"method":"Page.addScriptToEvaluateOnNewDocument","params":{"source":"Element.prototype.requestPointerLock = () => Promise.resolve();"}}'`,
+    ]),
     "",
   );
 });
 
 test("checkBrowserAutomation understands split capture packages while still refusing unguarded page owners", () => {
+  const captureManifest = {
+    "capabilities/capture/command/package.json": '{"name":"@melodic-software/capture"}',
+  };
   const guardModule =
     "export function pretendPointerLock() { Element.prototype.requestPointerLock = () => Promise.resolve(); }\n";
   const guardedCapture =
@@ -266,7 +253,7 @@ test("checkBrowserAutomation understands split capture packages while still refu
 
   assert.equal(
     checkScripts({
-      "capabilities/capture/command/package.json": '{"name":"@melodic-software/capture"}',
+      ...captureManifest,
       "capabilities/capture/command/browsers/local-chromium.ts": adapter,
       "capabilities/capture/command/page-capture.ts": guardedCapture,
       "capabilities/capture/command/pretend-pointer-lock.ts": guardModule,
@@ -276,7 +263,7 @@ test("checkBrowserAutomation understands split capture packages while still refu
 
   assert.match(
     checkScripts({
-      "capabilities/capture/command/package.json": '{"name":"@melodic-software/capture"}',
+      ...captureManifest,
       "capabilities/capture/command/browsers/local-chromium.ts": adapter,
       "capabilities/capture/command/page-capture.ts":
         "export async function run(browser) { const ctx = await browser.newContext(); await ctx.addInitScript(() => {}); }\n",
@@ -286,7 +273,7 @@ test("checkBrowserAutomation understands split capture packages while still refu
 
   assert.match(
     checkScripts({
-      "capabilities/capture/command/package.json": '{"name":"@melodic-software/capture"}',
+      ...captureManifest,
       "capabilities/capture/command/page-capture.ts": guardedCapture,
       "capabilities/capture/command/pretend-pointer-lock.ts": guardModule,
       "capabilities/capture/command/unguarded.ts":

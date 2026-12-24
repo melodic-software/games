@@ -8,10 +8,9 @@ import { checkProjects } from "./checks/projects.ts";
 import { whatIsPersonal } from "./checks/publishing.ts";
 import { checkSecrets } from "./checks/secrets.ts";
 import { generate } from "./generate.ts";
-import { inspect } from "./inspect.ts";
 import { makeGame } from "./make-game.ts";
 import { Report } from "./report.ts";
-import { house, openRepository, readText } from "./repository.ts";
+import { house, openRepository, type Repository, readText } from "./repository.ts";
 import { askGit, isOnThisComputer, run } from "./run.ts";
 import { addTool, change, commit, merge, put, tryChecks } from "./try-checks.ts";
 
@@ -28,19 +27,21 @@ const ending = {
 };
 const picture = Buffer.from("89504e470d0a1a0a0000000d49484452", "hex");
 
-const { accepts, refuses, good, workshop, elsewhere, inspectAfter } = tryChecks((root) => {
-  makeGame(root, { folder: "games/kites", engine: "browser", mayBeSold: false });
-  makeGame(root, { folder: "games/lamps", engine: "godot", mayBeSold: false });
-  makeGame(root, { folder: "games/orchard", engine: "unity", mayBeSold: false });
-  makeGame(root, { folder: "games/tides", engine: "unreal", mayBeSold: false });
-  makeGame(root, {
-    folder: "experiments/boats",
-    engine: "browser",
-    mayBeSold: false,
-    experiment,
-  });
-  addTool(root, "counting");
-});
+const { accepts, refuses, good, workshop, elsewhere, inspectAfter, reportAfter } = tryChecks(
+  (root) => {
+    makeGame(root, { folder: "games/kites", engine: "browser", mayBeSold: false });
+    makeGame(root, { folder: "games/lamps", engine: "godot", mayBeSold: false });
+    makeGame(root, { folder: "games/orchard", engine: "unity", mayBeSold: false });
+    makeGame(root, { folder: "games/tides", engine: "unreal", mayBeSold: false });
+    makeGame(root, {
+      folder: "experiments/boats",
+      engine: "browser",
+      mayBeSold: false,
+      experiment,
+    });
+    addTool(root, "counting");
+  },
+);
 
 accepts("a repository with four engines, an experiment and a tool is good", () => {});
 
@@ -292,10 +293,7 @@ accepts("a tool that uses an everyday word", (root) =>
   put(
     root,
     `${tool}/typescript/next.ts`,
-    "// Unreal numbers bring no unity to a community\nexport const next = 1;\n".replace(
-      "Unreal",
-      "Strange",
-    ),
+    "// Strange numbers bring no unity to a community\nexport const next = 1;\n",
   ),
 );
 refuses("a tool that treats one engine differently", /names one: Unity/, (root) =>
@@ -465,6 +463,12 @@ accepts("an answered experiment that is kept to look at", (root) =>
 );
 
 const light = "games/kites/art/light.svg";
+const editRecord =
+  (...edits: [from: string | RegExp, to: string][]) =>
+  (root: string): void =>
+    change(root, `${light}.license`, (text) =>
+      edits.reduce((edited, [from, to]) => edited.replace(from, to), text),
+    );
 refuses("a picture without a record", /does not say who made it, from what/, (root) =>
   put(root, "games/kites/art/kite.png", picture),
 );
@@ -490,24 +494,22 @@ refuses("a record without a picture", /describes a file that is gone/, (root) =>
 refuses(
   "a record that leaves out who made it",
   /does not say who made it, or who owns it/,
-  (root) =>
-    change(root, `${light}.license`, (text) => text.replace(/^SPDX-FileCopyrightText.*\n/, "")),
+  editRecord([/^SPDX-FileCopyrightText.*\n/, ""]),
 );
 refuses(
   "a license that forbids passing it on",
   /has the license "LicenseRef-Fab-Standard", which is not on the list/,
-  (root) =>
-    change(root, `${light}.license`, (text) =>
-      text.replace("LicenseRef-Not-Chosen", "LicenseRef-Fab-Standard"),
-    ),
+  editRecord(["LicenseRef-Not-Chosen", "LicenseRef-Fab-Standard"]),
 );
 refuses(
   "a web page saved as a picture",
   /is named \.png, but holds text: a failed download/,
   (root) => put(root, "games/kites/art/kite.png", "<html>"),
 );
-refuses("a record that says next to nothing", /does not say who made it, or who owns it/, (root) =>
-  change(root, `${light}.license`, (text) => text.replace(/Text: .*/, "Text: x")),
+refuses(
+  "a record that says next to nothing",
+  /does not say who made it, or who owns it/,
+  editRecord([/Text: .*/, "Text: x"]),
 );
 refuses("movement without a record", /run\.bvh does not say who made it/, (root) =>
   put(root, "games/kites/art/run.bvh", "HIERARCHY\n"),
@@ -656,47 +658,45 @@ refuses(
   twoCommits((root) => merge(root, "games/kites/game.json", { mayBeSold: true })),
 );
 
+function problemsOf(
+  check: (repository: Repository, report: Report) => void,
+  spoil: (root: string) => void,
+  spoilLater = (_root: string): void => {},
+): string {
+  const root = mkdtempSync(join(workshop, "one-check-"));
+  cpSync(good, root, { recursive: true });
+  spoil(root);
+  const repository = openRepository(root);
+  spoilLater(root);
+  const report = new Report();
+  check(repository, report);
+  return report.problems.map(({ where, what, fix }) => `${where} ${what}. ${fix}`).join("\n");
+}
+
 const noScanner = !isOnThisComputer("gitleaks") && "gitleaks is not on this computer";
 test("a scanner that fails is not a scanner that found nothing", { skip: noScanner }, () => {
-  const root = join(workshop, "broken-scanner");
-  cpSync(good, root, { recursive: true });
-  put(root, ".gitleaks.toml", "[broken");
-  const report = new Report();
-  checkSecrets(openRepository(root), report);
-  assert.match(report.problems.map(({ what }) => what).join(), /because gitleaks failed/);
+  const problems = problemsOf(checkSecrets, (root) => put(root, ".gitleaks.toml", "[broken"));
+  assert.match(problems, /because gitleaks failed/);
 });
 test("a secret", { skip: noScanner }, () => {
-  const root = join(workshop, "secret");
-  cpSync(good, root, { recursive: true });
   const token = ["ghp", "wWPw5k4aXcaT4fNP0UcnZwJUVFk6LO0pINUx"].join("_");
-  put(root, "games/kites/wind.ts", `const token = "${token}";\n`);
-  const report = new Report();
-  checkSecrets(openRepository(root), report);
-  const found = report.problems.map(({ where, what }) => `${where} ${what}`).join();
-  assert.match(found, /wind\.ts:1 holds what looks like a secret/);
+  const problems = problemsOf(checkSecrets, (root) =>
+    put(root, "games/kites/wind.ts", `const token = "${token}";\n`),
+  );
+  assert.match(problems, /wind\.ts:1 holds what looks like a secret/);
 });
 
 const copied = Array.from(
   { length: 40 },
   (_, step) => `export const add${step} = (a: number) => a + ${step};`,
 );
-function copiesAfter(spoil: (root: string) => void, spoilLater = (_root: string): void => {}) {
-  const root = mkdtempSync(join(workshop, "copies-"));
-  cpSync(good, root, { recursive: true });
-  spoil(root);
-  const repository = openRepository(root);
-  spoilLater(root);
-  const report = new Report();
-  checkCopies(repository, report);
-  return report.problems.map(({ where, what, fix }) => `${where} ${what}. ${fix}`).join("\n");
-}
 const putCopies = (root: string, ...paths: string[]): void => {
   for (const path of paths) {
     put(root, path, `${copied.join("\n")}\n`);
   }
 };
 test("code that two tools hold twice", () => {
-  const problems = copiesAfter((root) => {
+  const problems = problemsOf(checkCopies, (root) => {
     putCopies(root, `${tool}/typescript/add.ts`, "capabilities/timing/typescript/add.ts");
     put(root, ".jscpd.json", { ignore: ["**/*"] });
   });
@@ -706,7 +706,7 @@ test("code that two tools hold twice", () => {
   );
 });
 test("code that may be there twice, and data that looks alike", () => {
-  const problems = copiesAfter((root) => {
+  const problems = problemsOf(checkCopies, (root) => {
     putCopies(
       root,
       `${tool}/typescript/add.ts`,
@@ -723,11 +723,14 @@ test("code that may be there twice, and data that looks alike", () => {
   assert.equal(problems, "");
 });
 test("a repository without shared code has no copies of it", () => {
-  const problems = copiesAfter((root) => rmSync(join(root, "capabilities"), { recursive: true }));
+  const problems = problemsOf(checkCopies, (root) =>
+    rmSync(join(root, "capabilities"), { recursive: true }),
+  );
   assert.equal(problems, "");
 });
 test("a search for copies that fails is not one that found nothing", () => {
-  const problems = copiesAfter(
+  const problems = problemsOf(
+    checkCopies,
     () => {},
     (root) => rmSync(join(root, "capabilities"), { recursive: true }),
   );
@@ -770,14 +773,8 @@ test("an engine that checks nothing and does not say so", () => {
 });
 
 test("a game without rules says that nobody can repeat its runs", async () => {
-  const root = join(workshop, "no-rules");
-  cpSync(good, root, { recursive: true });
-  const report = new Report();
-  await inspect(root, report);
-  assert.match(
-    JSON.stringify([...report.gaps]),
-    /Whether the same run can be repeated.*games\/orchard/,
-  );
+  const { gaps } = await reportAfter(() => {});
+  assert.match(JSON.stringify([...gaps]), /Whether the same run can be repeated.*games\/orchard/);
 });
 
 refuses("a password in settings", /sets a password or a key/, (root) =>
@@ -791,51 +788,34 @@ accepts("settings and words that only talk about passwords", (root) => {
   put(root, "games/kites/words/es.json", { password: "Contraseña", secret: "behind-waterfall" });
 });
 
+const recordOwner = "SPDX-FileCopyrightText: Melodic Software";
+const recordLicense = "SPDX-License-Identifier: LicenseRef-Not-Chosen";
+const recordSource = "madeFrom: Three circles, no other source";
 refuses(
   "an asset record with a placeholder owner",
   /uses a placeholder "unknown" for who made it/,
-  (root) =>
-    change(root, `${light}.license`, (text) =>
-      text.replace("SPDX-FileCopyrightText: Melodic Software", "SPDX-FileCopyrightText: unknown"),
-    ),
+  editRecord([recordOwner, "SPDX-FileCopyrightText: unknown"]),
 );
 refuses(
   "an asset record with an external URL marked as LicenseRef-Not-Chosen",
   /came from a web address, but uses LicenseRef-Not-Chosen/,
-  (root) =>
-    change(root, `${light}.license`, (text) =>
-      text.replace(
-        "madeFrom: Three circles, no other source",
-        "madeFrom: https://example.com/a.svg",
-      ),
-    ),
+  editRecord([recordSource, "madeFrom: https://example.com/a.svg"]),
 );
-accepts("a third-party web asset with a real redistributable license and maker", (root) =>
-  change(root, `${light}.license`, (text) =>
-    text
-      .replace(
-        "SPDX-FileCopyrightText: Melodic Software",
-        "SPDX-FileCopyrightText: Open Art Studio",
-      )
-      .replace("SPDX-License-Identifier: LicenseRef-Not-Chosen", "SPDX-License-Identifier: CC0-1.0")
-      .replace("madeFrom: Three circles, no other source", "madeFrom: https://example.com/a.svg"),
+accepts(
+  "a third-party web asset with a real redistributable license and maker",
+  editRecord(
+    [recordOwner, "SPDX-FileCopyrightText: Open Art Studio"],
+    [recordLicense, "SPDX-License-Identifier: CC0-1.0"],
+    [recordSource, "madeFrom: https://example.com/a.svg"],
   ),
 );
 refuses(
   "an asset record admitting commercial-game extraction",
   /records provenance that indicates a ripped or extracted commercial asset/,
-  (root) =>
-    change(root, `${light}.license`, (text) =>
-      text
-        .replace(
-          "SPDX-License-Identifier: LicenseRef-Not-Chosen",
-          "SPDX-License-Identifier: CC0-1.0",
-        )
-        .replace(
-          "madeFrom: Three circles, no other source",
-          "madeFrom: ripped from a console title",
-        ),
-    ),
+  editRecord(
+    [recordLicense, "SPDX-License-Identifier: CC0-1.0"],
+    [recordSource, "madeFrom: ripped from a console title"],
+  ),
 );
 
 test("the real command ends with an error when it refuses something", async () => {
