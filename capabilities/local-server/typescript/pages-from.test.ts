@@ -1,0 +1,106 @@
+import assert from "node:assert/strict";
+import { mkdirSync, symlinkSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import test, { describe } from "node:test";
+import { pathToFileURL } from "node:url";
+
+import { ask, newFolder, serve, withNetwork } from "./fixtures/ask.ts";
+import { putSmallPage } from "./fixtures/small-page.ts";
+import { pagesFrom } from "./index.ts";
+
+const above = newFolder();
+const page = putSmallPage(above);
+const { folder } = page;
+function put(name: string, content = "secret harbor"): void {
+  mkdirSync(dirname(join(above, name)), { recursive: true });
+  writeFileSync(join(above, name), content);
+}
+describe("the files of a page", withNetwork, async () => {
+  const { address } = await serve({
+    "GET /": pagesFrom(page),
+    "GET /guests/": pagesFrom({
+      folder,
+      start: "start.html",
+      allows: { "frame-src": ["http://localhost:4000"], "media-src": ["blob:"] },
+    }),
+  });
+
+  test("An address led out of the folder.", async () => {
+    put("outside.html");
+    put("outside/inner.html");
+    put("page-beside/other.html");
+    put("page/.hidden/keys.json");
+    put("page/.env.json");
+    put("page/notes.unknown");
+    symlinkSync(join(above, "outside.html"), join(folder, "link.html"));
+    symlinkSync(join(above, "outside"), join(folder, "linked"), "junction");
+    symlinkSync(join(above, "page-beside"), join(folder, "beside"), "junction");
+    const tries = [
+      "/../outside.html",
+      "/%2e%2e/outside.html",
+      "/..%2foutside.html",
+      "/..%2Foutside.html",
+      "/%2e%2e%2foutside.html",
+      "/%252e%252e%252foutside.html",
+      "/..%5coutside.html",
+      "/..\\outside.html",
+      "/inside/..%2f..%2foutside.html",
+      "/inside/../../outside.html",
+      "/../page-beside/other.html",
+      "/packages/a-package/../outside.html",
+      "/packages/a-package/..%2foutside.html",
+      "/guests/..%2f..%2foutside.html",
+      `/${join(above, "outside.html")}`,
+      `/${encodeURIComponent(join(above, "outside.html"))}`,
+      `/${encodeURIComponent(pathToFileURL(join(above, "outside.html")).href)}`,
+      "/link.html",
+      "/linked/inner.html",
+      "/beside/other.html",
+      "/.hidden/keys.json",
+      "/.env.json",
+      "/notes.unknown",
+      "/start.html%00.png",
+      "/start.html/",
+      "/inside",
+      "/inside/",
+      "/%zz",
+    ];
+    for (const path of tries) {
+      const { status, text } = await ask(address, path);
+      assert.equal(status, 404, path);
+      assert.doesNotMatch(text, /harbor/, path);
+    }
+    assert.equal((await ask(address, "/inside/deep.html")).status, 200);
+  });
+
+  test("a browser gets JavaScript for TypeScript, line by line the same", async () => {
+    const { headers, text } = await ask(address, "/start.ts");
+    assert.match(headers["content-type"] ?? "", /^text\/javascript/);
+    assert.match(text, /\nconst kites {9}= doubled\(2\);\n/);
+    const inPackage = await ask(address, "/packages/a-package/doubled.ts");
+    assert.match(inPackage.text, /export const doubled/);
+  });
+
+  test("a page finds a package by its name, from any depth", async () => {
+    for (const path of ["/", "/inside/deep.html"]) {
+      const { text, headers } = await ask(address, path);
+      const map = JSON.parse(/<script type="importmap">(.*?)<\/script>/.exec(text)?.[1] ?? "{}");
+      const entry = new URL(map.imports["a-package"], new URL(path, address)).pathname;
+      assert.equal(entry, "/packages/a-package/entry.ts", path);
+      assert.equal((await ask(address, entry)).status, 200);
+      assert.match(String(headers["content-security-policy"]), /script-src 'self' 'sha256-/);
+    }
+  });
+
+  test("a page may do more only where somebody said so", async () => {
+    const rules = async (path: string) =>
+      String((await ask(address, path)).headers["content-security-policy"]).split("; ");
+    const usual = await rules("/");
+    assert.ok(usual.includes("connect-src 'self'"));
+    assert.ok(usual.includes("frame-ancestors 'none'"));
+    assert.ok(!usual.some((rule) => rule.startsWith("frame-src")));
+    const more = await rules("/guests/");
+    assert.ok(more.includes("frame-src http://localhost:4000"));
+    assert.ok(more.includes("media-src 'self' blob:"));
+  });
+});

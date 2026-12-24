@@ -1,0 +1,14 @@
+{
+  "$schema": "../capability.schema.json",
+  "summary": "Serve pages and keep what they send, for this computer only",
+  "useWhen": [
+    "A command opens a page of its own, and the page sends something back",
+    "You are about to write createServer(), or a Vite plugin that takes what a page sends",
+    "Another web page in the same browser must not read or change anything on this computer",
+    "A page shows a film, a sound or a picture whose file lies in another folder"
+  ],
+  "provenBy": "Two tools in a private repository, whose own tests pass on it",
+  "pieces": {
+    "typescript": { "test": ["node", "--test"] }
+  }
+}

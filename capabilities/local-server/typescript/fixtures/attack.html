@@ -1,0 +1,60 @@
+<!doctype html>
+<title>Another page</title>
+<body></body>
+<script type="module">
+const target = new URLSearchParams(location.search).get("target");
+const act = `${target}act`;
+const body = '{"by":"another page"}';
+const json = { "content-type": "application/json" };
+const post = { method: "POST", body };
+const got = [];
+
+async function reads(what, address, options) {
+  const answer = await fetch(address, options).catch(() => undefined);
+  const text = await answer?.text().catch(() => "");
+  if (answer?.ok || text) {
+    got.push(what);
+  }
+}
+function loads(tag, address) {
+  return new Promise((resolve) => {
+    const one = document.createElement(tag);
+    one.onload = () => resolve(got.push(`${tag} ${address}`));
+    one.onerror = resolve;
+    one[tag === "link" ? "href" : "src"] = address;
+    one.rel = "stylesheet";
+    document.body.append(one);
+  });
+}
+function submits(enctype) {
+  const frame = document.body.appendChild(document.createElement("iframe"));
+  frame.name = enctype;
+  const form = document.body.appendChild(document.createElement("form"));
+  Object.assign(form, { action: act, method: "post", enctype, target: enctype });
+  const field = form.appendChild(document.createElement("input"));
+  field.name = `${body.slice(0, -1)},"rest":"`;
+  field.value = '"}';
+  form.submit();
+}
+
+await reads("cors", `${target}secret`);
+await reads("no-cors", `${target}secret`, { mode: "no-cors" });
+await reads("with credentials", `${target}secret`, { credentials: "include" });
+for (const options of [post, { ...post, headers: json }, { ...post, method: "PUT" }]) {
+  await reads("sending", act, options);
+  await reads("sending without cors", act, { ...options, mode: "no-cors" });
+}
+for (const type of ["text/plain", "application/json"]) {
+  navigator.sendBeacon(act, new Blob([body], { type }));
+}
+for (const type of ["text/plain", "multipart/form-data", "application/x-www-form-urlencoded"]) {
+  submits(type);
+}
+await loads("img", `${target}shown/dot.svg`);
+await loads("script", `${target}start.ts`);
+await loads("link", `${target}secret.css`);
+document.body.appendChild(document.createElement("iframe")).src = target;
+await new Promise((resolve) => setTimeout(resolve, 500));
+await fetch("/told", { ...post, body: JSON.stringify(got) });
+location.href = `${target}shown/dot.svg`;
+</script>
