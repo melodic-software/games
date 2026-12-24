@@ -4,7 +4,7 @@ import { pathToFileURL } from "node:url";
 import { Ajv2020, type ErrorObject } from "ajv/dist/2020.js";
 
 import type { Report } from "../report.ts";
-import { house, matches, type Repository, readJson } from "../repository.ts";
+import { house, matches, readJson } from "../repository.ts";
 
 const formats = [
   {
@@ -45,9 +45,9 @@ function explain(error: ErrorObject): string {
   return `${place} ${error.message}`;
 }
 
-function parses(repository: Repository, report: Report, path: string): boolean {
+function parses(root: string, report: Report, path: string): boolean {
   try {
-    readJson(repository.root, path);
+    readJson(root, path);
     return true;
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
@@ -56,39 +56,46 @@ function parses(repository: Repository, report: Report, path: string): boolean {
   }
 }
 
-/** Runs before the repository is read, because every other check trusts these files. */
-export function checkFormats(files: string[], root: string, report: Report): void {
-  const repository = { root, files } as Repository;
-  const readable = new Set(
-    files
-      .filter((path) => /^(architecture|capabilities|experiments|games)\/.*\.json$/.test(path))
-      .filter((path) => parses(repository, report, path)),
-  );
-  const ajv = new Ajv2020({ allErrors: true, verbose: true, strict: false });
-  const follow = (path: string, schema: object, name: string): void => {
-    if (!ajv.validate(schema, readJson(root, path))) {
-      for (const error of ajv.errors ?? []) {
-        report.refuse(path, explain(error), `Follow ${name}`);
-      }
-    }
-  };
-  for (const { files: patterns, schema } of formats) {
-    const document = readJson(house, schema);
-    for (const path of files.filter((file) => readable.has(file) && matches(file, patterns))) {
-      follow(path, document, schema);
-    }
-  }
-  checkContracts(
-    files.filter((path) => readable.has(path)),
-    root,
-    report,
-  );
+interface Place {
+  readonly ajv: Ajv2020;
+  readonly root: string;
 }
 
-function checkContracts(files: string[], root: string, report: Report): void {
+interface Expected {
+  readonly path: string;
+  readonly schema: object | string;
+  readonly name: string;
+}
+
+function refuseMisfits({ ajv, root }: Place, expected: Expected, report: Report): void {
+  const { path, schema, name } = expected;
+  if (!ajv.validate(schema, readJson(root, path))) {
+    for (const error of ajv.errors ?? []) {
+      report.refuse(path, explain(error), `Follow ${name}`);
+    }
+  }
+}
+
+/** Runs before the repository is read, because every other check trusts these files. */
+export function checkFormats(files: string[], root: string, report: Report): void {
+  const readable = files
+    .filter((path) => /^(architecture|capabilities|experiments|games)\/.*\.json$/.test(path))
+    .filter((path) => parses(root, report, path));
+  const ajv = new Ajv2020({ allErrors: true, verbose: true, strict: false });
+  const place = { ajv, root };
+  for (const { files: patterns, schema: name } of formats) {
+    const schema = readJson(house, name);
+    for (const path of readable.filter((file) => matches(file, patterns))) {
+      refuseMisfits(place, { path, schema, name }, report);
+    }
+  }
+  checkContracts(place, readable, report);
+}
+
+function checkContracts(place: Place, files: string[], report: Report): void {
+  const { ajv, root } = place;
   const address = (path: string): string => pathToFileURL(join(root, path)).href;
   const schemas = files.filter((path) => matches(path, ["capabilities/*/contract/*.schema.json"]));
-  const ajv = new Ajv2020({ allErrors: true, verbose: true, strict: false });
   for (const path of schemas) {
     ajv.addSchema({ ...readJson(root, path), $id: address(path) });
   }
@@ -105,11 +112,7 @@ function checkContracts(files: string[], root: string, report: Report): void {
       );
     }
     for (const example of examples) {
-      if (!ajv.validate(address(schema), readJson(root, example))) {
-        for (const error of ajv.errors ?? []) {
-          report.refuse(example, explain(error), `Follow ${schema}`);
-        }
-      }
+      refuseMisfits(place, { path: example, schema: address(schema), name: schema }, report);
     }
   }
 }

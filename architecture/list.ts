@@ -1,6 +1,6 @@
 import { realUsers } from "./checks/uses.ts";
 import { readCommandLine } from "./command-line.ts";
-import { house, openRepository, type Repository, readJson } from "./repository.ts";
+import { house, openRepository, type Repository, readCapability, readJson } from "./repository.ts";
 
 const help = `Lists every game, experiment and shared tool.
 
@@ -40,8 +40,7 @@ function listExperiments({ root, homes }: Repository): string {
 
 function listCapabilities(repository: Repository): string {
   const rows = repository.capabilities.map((name) => {
-    const path = `capabilities/${name}/capability.json`;
-    const { summary, useWhen, pieces, provenBy } = readJson(repository.root, path);
+    const { summary, useWhen, pieces, provenBy } = readCapability(repository.root, name);
     const users = realUsers(repository, name);
     const usedBy = [...users, users.length < 2 && provenBy].filter(Boolean).join(", ");
     return [name, summary, useWhen.join("; "), Object.keys(pieces).join(", "), usedBy];

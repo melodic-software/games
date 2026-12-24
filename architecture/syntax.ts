@@ -20,8 +20,9 @@ export const nodesIn = (path: string, code: string): Generator<Place> =>
 
 function* walk({ node, parents }: Place): Generator<Place> {
   yield { node, parents };
+  const above = [...parents, node];
   for (const child of Object.values(node).flat().filter(isNode)) {
-    yield* walk({ node: child, parents: [...parents, node] });
+    yield* walk({ node: child, parents: above });
   }
 }
 

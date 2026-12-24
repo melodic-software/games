@@ -5,7 +5,7 @@ import type { Forbidden } from "../engine.ts";
 import layout from "../layout.json" with { type: "json" };
 import forbidden from "../never-publish.json" with { type: "json" };
 import type { Report } from "../report.ts";
-import { filesIn, isText, matches, type Repository, readJson } from "../repository.ts";
+import { filesIn, isBinary, matches, type Repository, readJson } from "../repository.ts";
 
 const personalFolder =
   /(?<![\w.])\/(?:home|Users)\/(?!runner\b|shared\b|Public\b)\w[\w.-]*|\\(?:home|Users)\\{1,2}(?!Public\b)\w[\w.-]*|\/mnt\/[a-z]\/\w[\w.-]*/i;
@@ -35,7 +35,7 @@ export function checkPublishing(repository: Repository, report: Report): void {
     const problems = [
       whatIsForbidden(path, { bytes, list }),
       whatIsPersonal(path, bytes),
-      isText(repository.root, path) ? whatIsHidden(repository, path, bytes) : undefined,
+      isBinary(bytes) ? undefined : whatIsHidden(repository, path, bytes),
     ];
     for (const problem of problems) {
       if (problem) {
@@ -75,8 +75,8 @@ export function whatIsForbidden(
 
 export function whatIsPersonal(path: string, bytes: string): Reason | undefined {
   const content = readable(bytes);
-  const isBinary = bytes.slice(0, 8000).includes("\0");
-  const folder = personalFolder.exec(content) ?? (isBinary ? null : driveFolder.exec(content));
+  const binary = isBinary(bytes);
+  const folder = personalFolder.exec(content) ?? (binary ? null : driveFolder.exec(content));
   if (folder) {
     return {
       what: `names a folder that exists on one computer only: ${folder[0]}`,
@@ -89,7 +89,7 @@ export function whatIsPersonal(path: string, bytes: string): Reason | undefined 
       fix: "Take it out, and let each computer hand it in. If it was ever pushed, make a new one",
     };
   }
-  if (isBinary && saysWhere(bytes)) {
+  if (binary && saysWhere(bytes)) {
     return {
       what: "says where it was taken: cameras and phones write the place into the file",
       fix: "Take that out, for example with ImageMagick: magick <file> -strip <file>. Then record it again",
@@ -125,9 +125,7 @@ function whatIsHidden({ files }: Repository, path: string, content: string): Rea
 
 /** Code that somebody else wrote needs its license as much as a picture does. */
 function checkOthersCode(repository: Repository, report: Report): void {
-  const { homes, pieces, engines } = repository;
-  const owners = [...homes, ...pieces.map((one) => ({ ...one, engine: engines.get(one.host) }))];
-  for (const { folder, engine } of owners) {
+  for (const { folder, engine } of [...repository.homes, ...repository.pieces]) {
     const names = [...layout.foldersForCodeOthersWrote, ...(engine?.othersCode ?? [])];
     const inside = new RegExp(`^(.*/(?:${names.join("|")}))/([^/]+)`);
     const files = filesIn(repository, folder);

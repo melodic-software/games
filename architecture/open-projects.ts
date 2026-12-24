@@ -1,4 +1,4 @@
-import { cpSync, existsSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { cpSync, existsSync, rmSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, join } from "node:path";
 
@@ -9,9 +9,11 @@ import type { Report } from "./report.ts";
 import {
   filesIn,
   type Home,
+  makeScratchFolder,
   matches,
   type Piece,
   type Repository,
+  readCapability,
   readJson,
 } from "./repository.ts";
 import { askGit } from "./run.ts";
@@ -36,14 +38,11 @@ function openProject(repository: Repository, home: Home, report: Report): boolea
   if (!engine || (engine.open.length === 0 && !game?.test)) {
     return false;
   }
-  return inCleanCopy(repository, kind === "starter" ? "capabilities" : folder, (copy) => {
-    const target = kind === "starter" ? `games/try-${basename(dirname(folder))}` : folder;
-    if (kind === "starter") {
-      makeGame(copy, {
-        folder: target,
-        engine: basename(dirname(folder)),
-        mayBeSold: false,
-      });
+  const starterOf = kind === "starter" ? basename(dirname(folder)) : undefined;
+  const target = starterOf ? `games/try-${starterOf}` : folder;
+  return inCleanCopy(repository, starterOf ? "capabilities" : folder, (copy) => {
+    if (starterOf) {
+      makeGame(copy, { folder: target, engine: starterOf, mayBeSold: false });
     }
     askGit(copy, "init", "--quiet");
     askGit(copy, "add", "--all");
@@ -57,9 +56,7 @@ function inCleanCopy<Result>(
   folder: string,
   work: (copy: string) => Result,
 ): Result {
-  const scratch = join(repository.root, ".work");
-  mkdirSync(scratch, { recursive: true });
-  const copy = mkdtempSync(join(scratch, "clean-copy-"));
+  const copy = makeScratchFolder(repository.root, "clean-copy-");
   try {
     copyFiles(repository, copy, folder);
     const packages = repository.packages.map((one) => one.folder);
@@ -125,9 +122,9 @@ export function testTools(repository: Repository, report: Report): string[] {
   return inCleanCopy(repository, "capabilities", (copy) =>
     pieces
       .filter((piece) => {
-        const { folder, capability, host } = piece;
-        const manifest = readJson(root, `capabilities/${capability}/capability.json`);
-        const { test, notTested, engineVersion } = manifest.pieces[host] ?? {};
+        const { folder, capability, host, engine } = piece;
+        const { test, notTested, engineVersion } =
+          readCapability(root, capability).pieces[host] ?? {};
         if (!test) {
           refuseIdleTests(repository, piece, report);
           const reason = notTested ?? "Its capability.json does not say how to test it";
@@ -137,7 +134,7 @@ export function testTools(repository: Repository, report: Report): string[] {
         if (notTested) {
           report.cannotCheck(folder, `A part that no automatic test covers. ${notTested}`);
         }
-        const blockedWhen = repository.engines.get(host)?.blockedWhen ?? [];
+        const blockedWhen = engine?.blockedWhen ?? [];
         const command = { words: test, blockedWhen, isTest: true };
         const program = programFor([command], { engine: host, engineVersion });
         if ("missing" in program) {

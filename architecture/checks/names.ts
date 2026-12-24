@@ -18,7 +18,10 @@ export function checkNamesInCode(repository: Repository, report: Report): void {
   for (const path of shared) {
     const text = readText(root, path);
     for (const { node } of nodesIn(path, text)) {
-      const name = givesName.test(node.type) ? nameOf(node["id"]) : "";
+      if (!givesName.test(node.type)) {
+        continue;
+      }
+      const name = nameOf(node["id"]);
       const word = bannedWord(name, ["and", "or"]);
       if (word) {
         report.refuse(

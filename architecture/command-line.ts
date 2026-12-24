@@ -5,17 +5,14 @@ export function readCommandLine<Options extends ParseArgsOptionsConfig>(
   options: Options,
   help: string,
 ) {
-  try {
-    const read = parseArgs({ allowPositionals: true, options });
-    if (!process.argv.includes("--help")) {
-      return read;
-    }
-  } catch (error) {
-    if (!process.argv.includes("--help")) {
-      process.stderr.write(`${error instanceof Error ? error.message : String(error)}\n\n${help}`);
-      process.exit(2);
-    }
+  if (process.argv.includes("--help")) {
+    process.stdout.write(help);
+    process.exit(0);
   }
-  process.stdout.write(help);
-  process.exit(0);
+  try {
+    return parseArgs({ allowPositionals: true, options });
+  } catch (error) {
+    process.stderr.write(`${error instanceof Error ? error.message : String(error)}\n\n${help}`);
+    process.exit(2);
+  }
 }

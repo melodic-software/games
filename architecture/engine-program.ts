@@ -2,14 +2,17 @@ import { createHash } from "node:crypto";
 import { chmodSync, existsSync, mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 
-import { type Game, house, openRepository, readEngines } from "./repository.ts";
+import { house, openRepository, readEngines } from "./repository.ts";
 import { run } from "./run.ts";
 
 const computer = `${process.platform}-${process.arch}`;
 const settingFor = (engine: string): string =>
   `ENGINE_${engine.toUpperCase().replaceAll("-", "_")}`;
 /** What it takes to find an engine. */
-export type Needs = Pick<Game, "engine" | "engineVersion">;
+export interface Needs {
+  readonly engine: string;
+  readonly engineVersion?: string | undefined;
+}
 
 const homeOf = ({ engine, engineVersion }: Needs): string =>
   join(house, ".work/engines", `${engine}-${engineVersion}`);

@@ -19,7 +19,7 @@ const findsFolderOfPackage =
 export function checkDoors(repository: Repository, report: Report): void {
   for (const piece of repository.pieces) {
     const own = repository.packages.find(({ folder }) => folder === piece.folder);
-    if (own && !repository.engines.has(piece.host)) {
+    if (own && !piece.engine) {
       checkDoor(repository, { piece, own }, report);
     }
   }

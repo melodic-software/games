@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, realpathSync } from "node:fs";
-import { isAbsolute, relative } from "node:path";
+import { isAbsolute } from "node:path";
 
-import { isPublic } from "./repository.ts";
+import { isInside, isPublic } from "./repository.ts";
 import { run } from "./run.ts";
 
 const setting = "games.privateWords";
@@ -26,8 +26,7 @@ export function readPrivateWords(root: string): PrivateWords {
   if (!isAbsolute(path) || !existsSync(path)) {
     return { kind: "broken", what: `${setting} names a file that is not there` };
   }
-  const place = relative(realpathSync(root), realpathSync(path));
-  if (!place.startsWith("..") && !isAbsolute(place)) {
+  if (isInside(realpathSync(root), realpathSync(path))) {
     return { kind: "broken", what: "The list of private words lies inside this repository" };
   }
   const words = readFileSync(path, "utf8")

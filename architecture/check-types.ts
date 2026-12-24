@@ -1,8 +1,8 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import type { Report } from "./report.ts";
-import { house, type Repository } from "./repository.ts";
+import { house, makeScratchFolder, type Repository } from "./repository.ts";
 import { run } from "./run.ts";
 
 /** The same settings for every repository, so a private game is not checked less than a public one. */
@@ -11,9 +11,7 @@ export function checkTypes({ root, files }: Repository, report: Report): boolean
   if (code.length === 0) {
     return false;
   }
-  const scratch = join(root, ".work");
-  mkdirSync(scratch, { recursive: true });
-  const folder = mkdtempSync(join(scratch, "types-"));
+  const folder = makeScratchFolder(root, "types-");
   const settings = {
     extends: join(house, "tsconfig.json"),
     compilerOptions: { typeRoots: [join(house, "node_modules/@types")] },
