@@ -243,8 +243,20 @@ accepts(
   ),
 );
 accepts(
+  "Unreal rules that name a folder after their modules",
+  buildFile(
+    '    PublicDependencyModuleNames.AddRange(new string[] { "Core" });\n    PublicIncludePaths.Add(Path.Combine(ModuleDirectory, "Public"));',
+  ),
+);
+accepts(
   "a comment in rules that mentions luck",
   addRule("// Never Math.random, see chance.rules.ts"),
+);
+accepts(
+  "a comment in rules behind a pattern that holds quotation marks",
+  addRule(
+    `export const words = (text: string) => text.split(/[\\s"'\`/]+/); // the player's window isn't read`,
+  ),
 );
 
 refuses(

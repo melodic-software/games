@@ -35,10 +35,14 @@ interface RulesFile {
 
 const quotedText = /"(?:\\.|[^"\\\n])*"|(?<!\w)'(?:\\.|[^'\\\n])*'|`(?:\\[\s\S]|[^`\\])*`/;
 
+const javascriptPattern =
+  /(?=\/)(?<=(?:[(,=:[{;?&|]|=>|(?<![\w)\]])!|\b(?:return|case|yield|default))\s*)\/(?![/*])(?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^/\\[\n])+\//;
+
 const withoutComments = (text: string, comments: string | undefined): string =>
   comments
-    ? text.replace(new RegExp(`(${quotedText.source})|${comments}`, "g"), (match, quoted) =>
-        quoted ? match : match.replace(/[^\n]/g, " "),
+    ? text.replace(
+        new RegExp(`(${quotedText.source}|${javascriptPattern.source})|${comments}`, "g"),
+        (match, kept) => (kept ? match : match.replace(/[^\n]/g, " ")),
       )
     : text;
 
