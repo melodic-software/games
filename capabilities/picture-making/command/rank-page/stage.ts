@@ -1,7 +1,7 @@
 import { make, say } from "@melodic-software/screen-parts";
 
 import type { Answer } from "./answer.ts";
-import { type Arrangement, arrange, cellOf, type Room, type Space } from "./arrange.ts";
+import { type Arrangement, arrange, cellOf, meanShape, type Room, type Space } from "./arrange.ts";
 import { pictureAddress } from "./ask-program.ts";
 import { heart } from "./heart.ts";
 import type { Opening } from "./messages.ts";
@@ -49,8 +49,7 @@ export function openStage(sets: readonly Pictures[], press: (number: number) => 
       spaceNow(),
     );
 
-  function fit(set: number, element: HTMLElement): void {
-    const room = roomFor(set);
+  function fit(set: number, element: HTMLElement, room: Room): void {
     const space = spaceNow();
     const arrangement = arrangementIn(set, room);
     const { columns, number, width, height } = arrangement;
@@ -69,7 +68,7 @@ export function openStage(sets: readonly Pictures[], press: (number: number) => 
   }
 
   function drawPicture({ id, shape }: Pictures[number], index: number, all: Pictures): Shown {
-    const usual = all.reduce((sum, one) => sum + one.shape, 0) / all.length;
+    const usual = meanShape(all.map((one) => one.shape));
     const fills = Math.abs(shape / usual - 1) < samenessOfShapes;
     const image = make("img", {
       src: pictureAddress(id),
@@ -105,7 +104,7 @@ export function openStage(sets: readonly Pictures[], press: (number: number) => 
     const element = make("div", { class: "layer" }, row);
     const seen = Promise.all(pictures.map(({ image }) => image.decode().catch(() => undefined)));
     const layer = { element, pictures, seen };
-    fit(set, element);
+    fit(set, element, roomFor(set));
     node.append(element);
     layers.set(set, layer);
     return layer;
@@ -189,8 +188,9 @@ export function openStage(sets: readonly Pictures[], press: (number: number) => 
     },
     fitAll(room: (set: number) => Room): void {
       roomFor = room;
-      for (const [set, { element }] of layers) {
-        fit(set, element);
+      const rooms = [...layers].map(([set, { element }]) => ({ set, element, room: room(set) }));
+      for (const { set, element, room: own } of rooms) {
+        fit(set, element, own);
       }
     },
   };

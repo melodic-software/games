@@ -129,7 +129,6 @@ export class PictureTable {
 
   startMatching(): void {
     this.stopMatching();
-    this.#given.looking.startAgain();
     this.#waiting = [...this.#shown.names];
     this.#aim = middle;
     this.node.dataset["matching"] = "";
@@ -140,7 +139,7 @@ export class PictureTable {
     delete this.node.dataset["matching"];
     delete this.node.dataset["matched"];
     for (const pane of this.#panes) {
-      pane.forgetMatch();
+      pane.matched = undefined;
       pane.cross(undefined);
     }
     this.#given.looking.startAgain();
@@ -227,7 +226,9 @@ export class PictureTable {
     }
     const { chosen, marks } = this.#shown;
     const panes = this.#seen;
-    const old = new Map(panes.map(({ node }) => [node, node.getBoundingClientRect()]));
+    const old = new Map(
+      (isGliding ? panes : []).map(({ node }) => [node, node.getBoundingClientRect()]),
+    );
     const isSame =
       this.node.childElementCount === panes.length &&
       panes.every(({ node }, index) => node === this.node.children[index]);
@@ -242,17 +243,16 @@ export class PictureTable {
         pane.put(place);
         pane.say(pane.name === chosen, marks.get(pane.name));
         pane.look(this.#given.looking.now);
-        if (isGliding) {
-          this.#glide(pane.node, old.get(pane.node));
-        }
       }
     });
+    for (const [node, from] of old) {
+      this.#glide(node, from);
+    }
   }
 
-  #glide(node: HTMLElement, from: DOMRect | undefined): void {
+  #glide(node: HTMLElement, from: DOMRect): void {
     const to = node.getBoundingClientRect();
-    const isMoved =
-      from && (Math.abs(from.left - to.left) > 1 || Math.abs(from.width - to.width) > 1);
+    const isMoved = Math.abs(from.left - to.left) > 1 || Math.abs(from.width - to.width) > 1;
     if (!isMoved || !from.width || isStill(node)) {
       return;
     }

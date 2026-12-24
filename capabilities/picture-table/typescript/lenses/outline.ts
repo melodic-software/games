@@ -17,16 +17,6 @@ const apart = (data: Uint8ClampedArray, one: number, other: number): number =>
   Math.abs((data[one * 4 + 1] ?? 0) - (data[other * 4 + 1] ?? 0)) +
   Math.abs((data[one * 4 + 2] ?? 0) - (data[other * 4 + 2] ?? 0));
 
-function neighborsOf(index: number, { width, count }: Dots): readonly number[] {
-  const x = index % width;
-  return [
-    x > 0 ? index - 1 : -1,
-    x < width - 1 ? index + 1 : -1,
-    index - width,
-    index + width,
-  ].filter((next) => next >= 0 && next < count);
-}
-
 const isStartOfFlood = (index: number, { data, width, count }: Dots): boolean =>
   index < width ||
   index % width === 0 ||
@@ -34,7 +24,7 @@ const isStartOfFlood = (index: number, { data, width, count }: Dots): boolean =>
   (index >= count - width && apart(data, 0, index) < nearEdge);
 
 function backdropOf(dots: Dots): Uint8Array {
-  const { data, count } = dots;
+  const { data, width, count } = dots;
   const isBackdrop = new Uint8Array(count);
   const waiting = new Int32Array(count);
   let last = 0;
@@ -43,6 +33,12 @@ function backdropOf(dots: Dots): Uint8Array {
     waiting[last] = index;
     last += 1;
   };
+  const visit = (from: number, next: number): void => {
+    const isFree = isBackdrop[next] === 0;
+    if (isFree && apart(data, from, next) < nearNeighbor && apart(data, 0, next) < nearEdge) {
+      take(next);
+    }
+  };
   for (let index = 0; index < count; index += 1) {
     if (isStartOfFlood(index, dots)) {
       take(index);
@@ -50,11 +46,18 @@ function backdropOf(dots: Dots): Uint8Array {
   }
   for (let first = 0; first < last; first += 1) {
     const index = waiting[first] ?? 0;
-    for (const next of neighborsOf(index, dots)) {
-      const isLikeBoth = apart(data, index, next) < nearNeighbor && apart(data, 0, next) < nearEdge;
-      if (isBackdrop[next] === 0 && isLikeBoth) {
-        take(next);
-      }
+    const x = index % width;
+    if (x > 0) {
+      visit(index, index - 1);
+    }
+    if (x < width - 1) {
+      visit(index, index + 1);
+    }
+    if (index >= width) {
+      visit(index, index - width);
+    }
+    if (index + width < count) {
+      visit(index, index + width);
     }
   }
   return isBackdrop;

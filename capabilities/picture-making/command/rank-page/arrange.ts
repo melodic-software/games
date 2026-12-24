@@ -23,10 +23,13 @@ export function cellOf({ number, width, height }: Arrangement, space: Space): Ro
     : { width, height: height + space.number };
 }
 
+export const meanShape = (shapes: readonly number[]): number =>
+  shapes.reduce((sum, one) => sum + one, 0) / shapes.length;
+
 /** The largest equal size for some pictures, with room for a number at each. A shape is width by height. */
 export function arrange(shapes: readonly number[], room: Room, space: Space): Arrangement {
   const count = shapes.length;
-  const shape = shapes.reduce((sum, one) => sum + one, 0) / count;
+  const shape = meanShape(shapes);
 
   function sizeFor(columns: number, number: "below" | "beside"): Arrangement {
     const rows = Math.ceil(count / columns);

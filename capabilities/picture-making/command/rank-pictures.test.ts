@@ -18,7 +18,7 @@ import type { Captured } from "./generated/captured.ts";
 import type { PictureRanking } from "./generated/picture-ranking.ts";
 import type { PictureRound } from "./generated/picture-round.ts";
 import type { Answer } from "./rank-page/answer.ts";
-import type { Opening, Reveal } from "./rank-page/messages.ts";
+import type { ChangedSet, Opening, Reveal } from "./rank-page/messages.ts";
 import { word } from "./rank-page/words.ts";
 import { run as rankPictures } from "./rank-pictures.ts";
 import { openRankingTable } from "./ranking-table.ts";
@@ -155,6 +155,26 @@ test("rounds that would lose something are refused before the page opens", () =>
   mkdirSync(join(home, "refused"));
   writeFileSync(join(home, "refused/three-1.test.json"), '{"format": "picture-pick"}');
   assert.throws(() => open([three]), /is no picture-ranking\/2/);
+});
+
+test("the page shows the same count of makers as the program gives at the end", () => {
+  const { table, visit, sets } = openTable("counted", [three, roundOf("two-1", ["ink", "clay"])]);
+  const changed = sets.map(({ pictures }, set) => ({
+    set,
+    answer: { presses: [{ picture: pictures[0]?.id ?? "", favorite: true }], ending: "none-left" },
+    at: set + 1,
+  })) satisfies ChangedSet[];
+  table.save({ visit, turn: 1, changed });
+  const { makers } = table.reveal();
+  assert.deepEqual(makers, table.tally().makers);
+  assert.equal(
+    makers.reduce((sum, { favorites }) => sum + favorites, 0),
+    2,
+  );
+  assert.equal(
+    makers.reduce((sum, { shown }) => sum + shown, 0),
+    5,
+  );
 });
 
 async function openPage(context: TestContext, rounds: readonly PictureRound[], rankings: string) {

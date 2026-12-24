@@ -93,9 +93,11 @@ export async function run(given: Given, doors: Doors): Promise<PictureRound> {
   await refuseUnreadable(references);
   const name = await claimFolder(folder, brief.name);
   const roundFolder = join(folder, name);
-  const facts = { format: "picture-round", version: 2, name, brief } as const;
   const round = openRound(roundFolder, {
-    ...facts,
+    format: "picture-round",
+    version: 2,
+    name,
+    brief,
     ...(references.length > 0 ? { references: [...references] } : {}),
   });
   const asks = makers.flatMap((maker) =>
@@ -123,12 +125,13 @@ export async function run(given: Given, doors: Doors): Promise<PictureRound> {
     }
   }
   await Promise.all(asks.map(askFor));
-  const { pictures, missing } = round.now();
+  const made = round.now();
+  const { pictures, missing } = made;
   if (pictures.length === 0) {
     await rm(roundFolder, { recursive: true });
     const reasons = missing.map(({ maker, why }) => `${maker}: ${why}`).join("\n");
     const isAllMissing = errors.every((error) => error instanceof MissingHere);
     throw new (isAllMissing ? MissingHere : Error)(`No maker gave a picture.\n${reasons}`);
   }
-  return round.now();
+  return made;
 }

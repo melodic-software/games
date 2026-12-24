@@ -41,13 +41,6 @@ export function openSaving(visit: string, tell: (problem: string) => void) {
     }
   }
 
-  function start(): Promise<void> {
-    running ??= sendAll().finally(() => {
-      running = undefined;
-    });
-    return running;
-  }
-
   addEventListener("pagehide", () => {
     takeWaiting();
     if (onTheWay.size > 0) {
@@ -58,7 +51,9 @@ export function openSaving(visit: string, tell: (problem: string) => void) {
   return {
     save(change: ChangedSet): void {
       waiting.set(change.set, change);
-      void start();
+      running ??= sendAll().finally(() => {
+        running = undefined;
+      });
     },
     settled: (): Promise<void> => running ?? Promise.resolve(),
   };

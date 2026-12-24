@@ -1,4 +1,4 @@
-import type { Press } from "./answer.ts";
+import { leftOf, type Press } from "./answer.ts";
 import type { Command } from "./keys.ts";
 
 /** The picture that fell into place by itself when its set was finished. */
@@ -15,7 +15,7 @@ export function fallenNumber(
   pictures: readonly string[],
   presses: readonly Press[],
 ): number | undefined {
-  const left = pictures.filter((id) => presses.every(({ picture }) => picture !== id));
+  const left = leftOf(pictures, presses);
   const [last] = left;
   return left.length === 1 && last ? pictures.indexOf(last) + 1 : undefined;
 }

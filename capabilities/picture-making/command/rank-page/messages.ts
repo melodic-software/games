@@ -1,4 +1,4 @@
-import type { Answer } from "./answer.ts";
+import type { Answer, Outcome } from "./answer.ts";
 
 /** What the page and the program behind it say to each other. Makers appear only in Reveal. */
 export interface Opening {
@@ -32,7 +32,7 @@ export interface RevealedPicture {
 }
 export interface RevealedSet {
   readonly name: string;
-  readonly state: "done" | "skipped" | "begun";
+  readonly state: Outcome["state"];
   readonly pictures: readonly RevealedPicture[];
 }
 export interface Score {
