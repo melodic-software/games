@@ -1,7 +1,7 @@
+import { notPushed } from "../outgoing.ts";
 import type { Report } from "../report.ts";
 import type { Repository } from "../repository.ts";
 import { run } from "../run.ts";
-import { hasCommits } from "./history.ts";
 
 interface Finding {
   readonly File: string;
@@ -10,10 +10,9 @@ interface Finding {
   readonly Commit: string;
 }
 
-const notPushed = ["--log-opts=HEAD --not --remotes"];
 const foundSomething = 3;
 
-export function checkSecrets({ root, files }: Repository, report: Report): void {
+export function checkSecrets({ root, files, outgoing }: Repository, report: Report): void {
   const inFiles = scan(root, ["dir", "."], report);
   if (!inFiles) {
     return;
@@ -26,7 +25,8 @@ export function checkSecrets({ root, files }: Repository, report: Report): void 
       "Take it out. If it was ever pushed, make a new one, because the old one is public for good",
     );
   }
-  const inCommits = hasCommits(root) ? scan(root, ["git", ".", ...notPushed], report) : [];
+  const commits = `--log-opts=${notPushed(outgoing).join(" ")}`;
+  const inCommits = outgoing.tips.length > 0 ? scan(root, ["git", ".", commits], report) : [];
   for (const { File, RuleID, Commit } of inCommits ?? []) {
     if (!present.some((finding) => finding.File === File && finding.RuleID === RuleID)) {
       report.refuse(

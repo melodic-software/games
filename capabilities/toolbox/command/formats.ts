@@ -49,7 +49,7 @@ export async function openFormats(root: string) {
     type: "string",
     metaSchema: { const: true },
     modifying: true,
-    validate: (_isPath: boolean, path: string, _schema: unknown, at?: DataValidationCxt) => {
+    compile: () => (path: string, at?: DataValidationCxt) => {
       if (at) {
         at.parentData[at.parentDataProperty] = movePath(path);
       }

@@ -13,10 +13,15 @@
       "items": { "type": "string" },
       "description": "When somebody should reach for it."
     },
+    "provenBy": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Needed by a library with fewer than two real uses here: who uses it, and which use comes next. A game in a private repository counts, and is never named. Printed at the end of every run."
+    },
     "pieces": {
       "type": "object",
       "minProperties": 1,
-      "description": "One entry for each folder beside this file, except contract. A folder is called command for a program, after an engine when it fits only that one, or else after its language, such as typescript, csharp or shaders.",
+      "description": "One entry for each folder beside this file, except contract. A folder is called command for a program, after an engine or a drawing library when it fits only that one, such as three, or else after its language, such as typescript, csharp or shaders.",
       "additionalProperties": {
         "type": "object",
         "additionalProperties": false,

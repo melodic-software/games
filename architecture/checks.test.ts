@@ -1,8 +1,7 @@
 import assert from "node:assert/strict";
-import { cpSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
-import test, { after, before } from "node:test";
+import { cpSync, mkdtempSync, rmSync, symlinkSync } from "node:fs";
+import { join } from "node:path";
+import test from "node:test";
 
 import { checkCopies } from "./checks/copies.ts";
 import { checkProjects } from "./checks/projects.ts";
@@ -14,16 +13,8 @@ import { makeGame } from "./make-game.ts";
 import { Report } from "./report.ts";
 import { house, openRepository, readText } from "./repository.ts";
 import { askGit, isOnThisComputer, run } from "./run.ts";
+import { addTool, change, commit, merge, put, tryChecks } from "./try-checks.ts";
 
-const scratch = join(house, ".work");
-mkdirSync(scratch, { recursive: true });
-const workshop = mkdtempSync(join(scratch, "checks-"));
-const good = join(workshop, "good");
-/** Outside this repository, as a private one is. */
-const elsewhere = mkdtempSync(join(tmpdir(), "private-game-"));
-let count = 0;
-
-const picture = Buffer.from("89504e470d0a1a0a0000000d49484452", "hex");
 const experiment = {
   question: "Is it fun?",
   measure: "Second runs",
@@ -35,124 +26,21 @@ const ending = {
   lesson: "Too slow",
   lastCommit: "0123abc",
 };
+const picture = Buffer.from("89504e470d0a1a0a0000000d49484452", "hex");
 
-type Content = string | Buffer | object;
-
-function put(root: string, path: string, content: Content): void {
-  mkdirSync(dirname(join(root, path)), { recursive: true });
-  const isReady = typeof content === "string" || Buffer.isBuffer(content);
-  writeFileSync(join(root, path), isReady ? content : `${JSON.stringify(content, null, 2)}\n`);
-}
-
-const change = (root: string, path: string, edit: (text: string) => string): void =>
-  put(root, path, edit(readText(root, path)));
-
-const merge = (root: string, path: string, more: object): void =>
-  put(root, path, { ...JSON.parse(readText(root, path)), ...more });
-
-function addTool(root: string, name: string): void {
-  const folder = `capabilities/${name}`;
-  put(root, `${folder}/capability.json`, {
-    summary: "Counts",
-    useWhen: ["You count"],
-    pieces: { typescript: { test: ["node", "--test"] } },
-  });
-  put(root, `${folder}/contract/count.schema.json`, {
-    type: "object",
-    required: ["count"],
-  });
-  put(root, `${folder}/contract/count.example.json`, { count: 3 });
-  put(root, `${folder}/typescript/package.json`, {
-    name: `@melodic-software/${name}`,
-    exports: "./index.ts",
-  });
-  put(
-    root,
-    `${folder}/typescript/index.ts`,
-    "export const next = (count: number): number => count + 1;\n",
-  );
-  put(
-    root,
-    `${folder}/typescript/count.test.ts`,
-    'test("It lost count.", () => read("../contract/count.example.json"));\n',
-  );
-}
-
-/** What npm install would write down. */
-function lock(root: string): void {
-  const packages = openRepository(root).packages.flatMap(({ folder, name, manifest }) => [
-    [folder, manifest],
-    [`node_modules/${name}`, { resolved: folder, link: true }],
-  ]);
-  put(root, "package-lock.json", { packages: Object.fromEntries(packages) });
-}
-
-function commit(root: string): void {
-  askGit(root, "add", "--all");
-  const author = ["-c", "user.name=Ada", "-c", "user.email=ada@example.com"];
-  const quietly = ["--quiet", "--no-verify", "--no-gpg-sign"];
-  askGit(root, ...author, "commit", ...quietly, "--message", "feat: try");
-}
-
-before(async () => {
-  mkdirSync(good);
-  askGit(good, "init", "--quiet");
-  makeGame(good, {
-    folder: "games/kites",
-    engine: "browser",
-    mayBeSold: false,
-  });
-  makeGame(good, { folder: "games/lamps", engine: "godot", mayBeSold: false });
-  makeGame(good, {
-    folder: "games/orchard",
-    engine: "unity",
-    mayBeSold: false,
-  });
-  makeGame(good, { folder: "games/tides", engine: "unreal", mayBeSold: false });
-  makeGame(good, {
+const { accepts, refuses, good, workshop, elsewhere, inspectAfter } = tryChecks((root) => {
+  makeGame(root, { folder: "games/kites", engine: "browser", mayBeSold: false });
+  makeGame(root, { folder: "games/lamps", engine: "godot", mayBeSold: false });
+  makeGame(root, { folder: "games/orchard", engine: "unity", mayBeSold: false });
+  makeGame(root, { folder: "games/tides", engine: "unreal", mayBeSold: false });
+  makeGame(root, {
     folder: "experiments/boats",
     engine: "browser",
     mayBeSold: false,
     experiment,
   });
-  addTool(good, "counting");
-  await generate(good);
-  lock(good);
+  addTool(root, "counting");
 });
-
-after(() => {
-  rmSync(workshop, { recursive: true, force: true });
-  rmSync(elsewhere, { recursive: true, force: true });
-});
-
-async function inspectAfter(
-  spoil: (root: string) => void | Promise<void>,
-  parent = workshop,
-): Promise<string> {
-  count += 1;
-  const root = join(parent, `case-${count}`);
-  cpSync(good, root, { recursive: true });
-  await spoil(root);
-  const report = new Report();
-  await inspect(root, report);
-  return report.problems.map(({ where, what, fix }) => `${where} ${what}. ${fix}`).join("\n");
-}
-
-type Spoil = Parameters<typeof inspectAfter>[0];
-const refuses = (name: string, message: RegExp, spoil: Spoil): void => {
-  test(name, async () => assert.match(await inspectAfter(spoil), message));
-};
-
-const accepts = (name: string, change: (root: string) => void, parent = workshop): void => {
-  test(name, async () => {
-    const problems = await inspectAfter(async (root) => {
-      change(root);
-      await generate(root);
-      lock(root);
-    }, parent);
-    assert.equal(problems, "");
-  });
-};
 
 accepts("a repository with four engines, an experiment and a tool is good", () => {});
 
@@ -299,6 +187,10 @@ for (const [name, line] of Object.entries({
     addRule(line),
   );
 }
+accepts(
+  "rules that multiply whole numbers, which every browser does alike",
+  addRule("export const mixed = (seed: number): number => Math.imul(seed, 48_271);"),
+);
 refuses("luck in rules written in JavaScript", /wind\.rules\.js:1 uses "Math"/, (root) =>
   put(root, "games/kites/play/wind.rules.js", "export const wind = () => Math.random();"),
 );
@@ -744,6 +636,16 @@ refuses(
   twoCommits((root) => put(root, "games/kites/kit.h", ["Valve", "Confidential"].join(" "))),
 );
 refuses(
+  "a packed file that a later commit only gives another name",
+  /kit\.zip in commit \w{8} looks like .*Do not push/,
+  (root) => {
+    put(root, "games/kites/kit.zip", "kit\n");
+    commit(root);
+    askGit(root, "mv", "games/kites/kit.zip", "games/kites/kit.txt");
+    commit(root);
+  },
+);
+refuses(
   "a large file that a later commit deletes",
   /film\.mp4 in commit \w{8} is 11\.0 MB/,
   twoCommits((root) => put(root, "games/kites/film.mp4", Buffer.alloc(11_000_000))),
@@ -779,8 +681,7 @@ const copied = Array.from(
   (_, step) => `export const add${step} = (a: number) => a + ${step};`,
 );
 function copiesAfter(spoil: (root: string) => void, spoilLater = (_root: string): void => {}) {
-  count += 1;
-  const root = join(workshop, `copies-${count}`);
+  const root = mkdtempSync(join(workshop, "copies-"));
   cpSync(good, root, { recursive: true });
   spoil(root);
   const repository = openRepository(root);
@@ -944,6 +845,7 @@ test("the real command ends with an error when it refuses something", async () =
   assert.equal(run("node", command, { cwd: house }).status, 0);
   put(root, "brief.txt", "Call Ada");
   const { status, output } = run("node", command, { cwd: house });
+  assert.match(output, /NOT CHECKED\n {2}What the other checks would find/);
   assert.match(output, /REFUSED: 1 to correct/);
   assert.equal(status, 1);
 });

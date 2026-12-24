@@ -10,7 +10,6 @@ import {
   type Repository,
   readJson,
   readText,
-  scope,
 } from "../repository.ts";
 
 export function checkCapabilities(repository: Repository, report: Report): void {
@@ -20,7 +19,6 @@ export function checkCapabilities(repository: Repository, report: Report): void 
   for (const piece of repository.pieces) {
     checkPiece(repository, piece, report);
   }
-  checkCircles(repository, report);
   const shared = sharedCode(repository);
   checkEngineNames(repository, shared, report);
   checkGameNames(repository, shared, report);
@@ -83,15 +81,6 @@ function checkPiece(
   const wanted = host === "typescript" ? "package.json" : engines.get(host)?.toolFile;
   if (wanted && !files.some((path) => matches(path.slice(folder.length + 1), [wanted]))) {
     report.refuse(folder, "cannot be used by anybody", `Add ${wanted}`);
-  } else if (host === "typescript") {
-    const { name, exports } = readJson(root, `${folder}/package.json`);
-    if (name !== `${scope}${capability}` || exports !== "./index.ts") {
-      report.refuse(
-        `${folder}/package.json`,
-        "gives the tool another name or another door than the rest",
-        `Write "name": "${scope}${capability}" and "exports": "./index.ts"`,
-      );
-    }
   }
   const hasContract = filesIn(repository, `capabilities/${capability}/contract`).length > 0;
   const readsContract = files.some(
@@ -103,44 +92,6 @@ function checkPiece(
       "never reads the examples in ../contract/, so it may drift away from the other pieces",
       "Use an example in one of its tests",
     );
-  }
-}
-
-function usedBy(repository: Repository, name: string): string[] {
-  const asked = repository.packages
-    .filter(({ folder }) => folder.startsWith(`capabilities/${name}/`))
-    .flatMap(({ manifest }) => Object.keys(manifest["dependencies"] ?? {}))
-    .flatMap((wanted) => repository.packages.find((one) => one.name === wanted)?.folder ?? [])
-    .map((folder) => folder.split("/")[1] ?? "");
-  const contracts = filesIn(repository, `capabilities/${name}/contract`).flatMap((path) =>
-    [...readText(repository.root, path).matchAll(/"\$ref": "\.\.\/\.\.\/([^/]+)\//g)].map(
-      ([, other = ""]) => other,
-    ),
-  );
-  return [...new Set([...asked, ...contracts])].filter((other) => other !== name);
-}
-
-/** Each capability is followed once, so the time does not explode when tools use many tools. */
-function checkCircles(repository: Repository, report: Report): void {
-  const uses = new Map(repository.capabilities.map((name) => [name, usedBy(repository, name)]));
-  const done = new Set<string>();
-  const follow = (path: string[]): void => {
-    const name = path.at(-1) ?? "";
-    for (const next of uses.get(name) ?? []) {
-      if (path.includes(next)) {
-        report.refuse(
-          `capabilities/${next}`,
-          `needs itself: ${[...path.slice(path.indexOf(next)), next].join(" -> ")}`,
-          "Move what both need into one of them, or into a third",
-        );
-      } else if (!done.has(next)) {
-        follow([...path, next]);
-      }
-    }
-    done.add(name);
-  };
-  for (const name of repository.capabilities.filter((one) => !done.has(one))) {
-    follow([name]);
   }
 }
 

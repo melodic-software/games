@@ -3,6 +3,10 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
+  "exports": {
+    "./tools.ts": "./tools.ts",
+    "./toolbox.ts": "./toolbox.ts"
+  },
   "scripts": {
     "test": "node --test"
   },

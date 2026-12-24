@@ -1,5 +1,5 @@
 const freeze = () => {
-  while (true);
+  while (true) {}
 };
 const { hash } = location;
 if (hash === "#at-a-key") {

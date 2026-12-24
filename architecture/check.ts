@@ -1,4 +1,5 @@
 import { realpathSync } from "node:fs";
+import { text } from "node:stream/consumers";
 
 import { checkTypes } from "./check-types.ts";
 import { checkCopies } from "./checks/copies.ts";
@@ -6,6 +7,8 @@ import { checkSecrets } from "./checks/secrets.ts";
 import { readCommandLine } from "./command-line.ts";
 import { inspect } from "./inspect.ts";
 import { openProjects, testTools } from "./open-projects.ts";
+import { readPush } from "./outgoing.ts";
+import { hiderFor } from "./private-words.ts";
 import { Report } from "./report.ts";
 import { house, isPublic } from "./repository.ts";
 import { isHookInstalled, runBeside } from "./run.ts";
@@ -16,21 +19,24 @@ const help = `Looks at every file, checks types, runs every test and opens every
   npm run check -- --files-only                    only looks at files, in about a second
   npm run check -- games/<name>                    opens only that game
   npm run check -- --root <a private repository>   checks another repository in the same way
+  npm run check -- --files-only --before-push      for the hook: Git tells it which branches will be pushed
 `;
 const { values, positionals } = readCommandLine(
   {
     root: { type: "string", default: house },
     "files-only": { type: "boolean", default: false },
+    "before-push": { type: "boolean", default: false },
   },
   help,
 );
 const root = realpathSync(values.root);
-const report = new Report();
+const hide = hiderFor(root);
+const report = new Report(hide);
 const started = Date.now();
 
-const say = (text: string): void => {
+const say = (news: string): void => {
   const seconds = ((Date.now() - started) / 1000).toFixed(1);
-  process.stdout.write(`${seconds.padStart(6)} s  ${text}\n`);
+  process.stdout.write(`${seconds.padStart(6)} s  ${hide(news)}\n`);
 };
 
 async function testChecks(): Promise<void> {
@@ -58,12 +64,18 @@ function namePlainGaps(): void {
   }
 }
 
-const repository = await inspect(root, report);
+const told = values["before-push"] ? await text(process.stdin) : "";
+const repository = await inspect(root, report, told ? readPush(told) : undefined);
 if (repository) {
   checkSecrets(repository, report);
   checkCopies(repository, report);
   namePlainGaps();
   say(`${repository.files.length} files looked at`);
+} else {
+  report.cannotCheck(
+    "Everything else",
+    "What the other checks would find. They trust the files named above, so they wait until those are right",
+  );
 }
 if (repository && !values["files-only"]) {
   if (checkTypes(repository, report)) {

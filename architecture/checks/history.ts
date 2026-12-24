@@ -1,4 +1,5 @@
 import type { Forbidden } from "../engine.ts";
+import { notPushed } from "../outgoing.ts";
 import type { Report } from "../report.ts";
 import type { Repository } from "../repository.ts";
 import { askGit, run } from "../run.ts";
@@ -15,7 +16,7 @@ interface OldFile {
 /** A push publishes every commit, not only the last one. */
 export function checkHistory(repository: Repository, report: Report): void {
   const list = forbiddenIn(repository);
-  for (const file of olderFiles(repository.root)) {
+  for (const file of olderFiles(repository)) {
     const what = whatIsWrong(repository, file, list);
     if (what) {
       report.refuse(
@@ -33,8 +34,7 @@ function whatIsWrong(repository: Repository, file: OldFile, list: Forbidden[]): 
   if (megabytes > limit) {
     return `is ${megabytes.toFixed(1)} MB, and the limit is ${limit} MB`;
   }
-  const words = ["cat-file", "blob", id];
-  const { output: bytes } = run("git", words, { cwd: repository.root, encoding: "latin1" });
+  const bytes = readOldFile(repository.root, id);
   const isGame = repository.everyoneCanRead && /(^|\/)game\.json$/.test(path);
   if (isGame && /"mayBeSold"\s*:\s*true/.test(bytes)) {
     return "said that the game may be sold";
@@ -42,27 +42,42 @@ function whatIsWrong(repository: Repository, file: OldFile, list: Forbidden[]): 
   return (whatIsForbidden(path, { bytes, list }) ?? whatIsPersonal(path, bytes))?.what;
 }
 
-export const hasCommits = (root: string): boolean =>
-  run("git", ["rev-parse", "--verify", "--quiet", "HEAD"], { cwd: root }).status === 0;
+export const readOldFile = (root: string, id: string): string =>
+  run("git", ["cat-file", "blob", id], { cwd: root, encoding: "latin1" }).output;
 
-/** What commits that were not pushed yet hold, apart from the files as they are now. */
-function olderFiles(root: string): OldFile[] {
-  if (!hasCommits(root)) {
+const keyOf = ({ id, path }: Pick<OldFile, "id" | "path">): string => `${id} ${path}`;
+
+/**
+ * What a push would publish beside the files as they are now. A file that only got another name counts
+ * under its old one too, because that name goes along.
+ */
+export function olderFiles({ root, outgoing }: Repository): OldFile[] {
+  if (outgoing.tips.length === 0) {
     return [];
   }
+  const commits = askGit(root, "rev-list", "--boundary", ...notPushed(outgoing))
+    .split("\n")
+    .filter(Boolean);
+  const isPublished = (commit: string): boolean => commit.startsWith("-");
+  const published = commits.filter(isPublished).flatMap((commit) => filesOf(root, commit.slice(1)));
+  const seen = new Set([...filesNow(root), ...published].map(keyOf));
+  return commits
+    .filter((commit) => !isPublished(commit))
+    .flatMap((commit) =>
+      filesOf(root, commit).filter((file) => {
+        const isNew = !seen.has(keyOf(file));
+        seen.add(keyOf(file));
+        return isNew;
+      }),
+    );
+}
+
+function filesNow(root: string): Pick<OldFile, "id" | "path">[] {
   const changed = new Set(askGit(root, "ls-files", "-z", "--modified").split("\0"));
-  const now = askGit(root, "ls-files", "-z", "--stage")
+  return askGit(root, "ls-files", "-z", "--stage")
     .split("\0")
-    .map((line) => ({ id: line.split(" ")[1] ?? "", path: line.slice(line.indexOf("\t") + 1) }));
-  const seen = new Set(now.filter(({ path }) => !changed.has(path)).map(({ id }) => id));
-  const commits = askGit(root, "rev-list", "HEAD", "--not", "--remotes").split("\n");
-  return commits.filter(Boolean).flatMap((commit) =>
-    filesOf(root, commit).filter(({ id }) => {
-      const isNew = !seen.has(id);
-      seen.add(id);
-      return isNew;
-    }),
-  );
+    .map((line) => ({ id: line.split(" ")[1] ?? "", path: line.slice(line.indexOf("\t") + 1) }))
+    .filter(({ path }) => !changed.has(path));
 }
 
 const filesOf = (root: string, commit: string): OldFile[] =>

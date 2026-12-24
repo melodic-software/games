@@ -41,7 +41,7 @@ function folderWith(pictures: Record<string, Buffer>): string {
 const onePicture = (picture: PNG, how = {}): string =>
   folderWith({ "a.png": PNG.sync.write(picture, how) });
 const change =
-  (left: number, top: number, channel = 0, by = 1): Change =>
+  (left: number, top: number, { channel = 0, by = 1 } = {}): Change =>
   ({ data }) => {
     const at = (top * width + left) * 4 + channel;
     data[at] = (data[at] ?? 0) ^ by;
@@ -56,11 +56,11 @@ const moveOneDot =
 test("ten small changes and ten other ways to save the same dots are all told apart", () => {
   const changes: Change[] = [
     change(0, 0),
-    change(39, 0, 1),
-    change(0, 29, 2),
+    change(39, 0, { channel: 1 }),
+    change(0, 29, { channel: 2 }),
     change(39, 29),
-    change(20, 15, 3),
-    change(7, 3, 0, 128),
+    change(20, 15, { channel: 3 }),
+    change(7, 3, { by: 128 }),
     moveOneDot({ left: 0, top: 0 }, 1),
     moveOneDot({ left: 5, top: 5 }, 8),
     moveOneDot({ left: 30, top: 20 }, 9),
@@ -86,7 +86,7 @@ test("ten small changes and ten other ways to save the same dots are all told ap
 test("a change is told with its place and its number of dots", () => {
   const twoDots: Change = (picture) => {
     change(3, 4)(picture);
-    change(10, 6, 2)(picture);
+    change(10, 6, { channel: 2 })(picture);
   };
   const { pictures } = run({ before: [onePicture(draw())], after: onePicture(draw(twoDots)) });
   assert.deepEqual(pictures, [
