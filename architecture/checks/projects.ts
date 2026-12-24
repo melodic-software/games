@@ -1,6 +1,14 @@
 import type { Engine } from "../engine.ts";
 import type { Report } from "../report.ts";
-import { filesIn, type Home, matches, type Repository, readJson, readText } from "../repository.ts";
+import {
+  filesIn,
+  filesMatching,
+  type Home,
+  matches,
+  type Repository,
+  readJson,
+  readText,
+} from "../repository.ts";
 import { isOnThisComputer, run } from "../run.ts";
 
 export function checkProjects(repository: Repository, report: Report): void {
@@ -28,8 +36,7 @@ export function checkProjects(repository: Repository, report: Report): void {
       checkLeftovers(repository, { folder: home.folder, engine: home.engine }, report);
     }
   }
-  for (const { folder, host } of repository.pieces) {
-    const engine = repository.engines.get(host);
+  for (const { folder, engine } of repository.pieces) {
     if (engine) {
       checkLeftovers(repository, { folder, engine }, report);
     }
@@ -37,9 +44,7 @@ export function checkProjects(repository: Repository, report: Report): void {
 }
 
 const projectFiles = (repository: Repository, folder: string, engine: Engine): string[] =>
-  filesIn(repository, folder).filter((path) =>
-    matches(path.slice(folder.length + 1), [engine.project.file]),
-  );
+  filesMatching(repository, folder, [engine.project.file]);
 
 function checkOtherEngines(repository: Repository, home: Home, report: Report): void {
   for (const [id, engine] of repository.engines) {
@@ -128,11 +133,8 @@ interface Place {
 }
 
 function checkLeftovers(repository: Repository, { folder, engine }: Place, report: Report): void {
-  const files = filesIn(repository, folder).map((path) =>
-    path.slice(folder.length + 1).toLowerCase(),
-  );
   for (const leftover of engine.leftovers) {
-    const count = files.filter((path) => matches(path, [`${leftover.toLowerCase()}**`])).length;
+    const count = filesMatching(repository, folder, [`${leftover}**`]).length;
     if (count > 0) {
       report.refuse(
         `${folder}/${leftover}`,

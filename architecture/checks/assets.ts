@@ -31,10 +31,8 @@ const rippedProvenance =
   /\b(?:ripped|game\s+rip|extracted\s+from\s+(?:a\s+)?commercial|datamin(?:ed|ing))\b/i;
 const kindOf = (path: string): string => extname(path).slice(1).toLowerCase();
 export const recordOf = (path: string): string => `${path}.license`;
-export const hashOf = (root: string, path: string): string =>
-  createHash("sha256")
-    .update(readFileSync(join(root, path)))
-    .digest("hex");
+export const hashOf = (file: string): string =>
+  createHash("sha256").update(readFileSync(file)).digest("hex");
 
 export const recordFields = {
   "SPDX-FileCopyrightText": "who made it, or who owns it",
@@ -135,7 +133,7 @@ function checkRecord({ root, files }: Repository, path: string, report: Report):
       `Use one of: ${Object.keys(records.howMade).join(", ")}`,
     );
   }
-  if (values.get("sha256") !== hashOf(root, path)) {
+  if (values.get("sha256") !== hashOf(join(root, path))) {
     report.refuse(
       path,
       "has changed since its record was written",
@@ -151,7 +149,7 @@ function checkProvenance(
   report: Report,
 ): void {
   for (const field of provenanceFields) {
-    const answer = (values.get(field) ?? "").trim();
+    const answer = values.get(field) ?? "";
     if (placeholderAnswers.has(answer.toLowerCase())) {
       report.refuse(
         record,
@@ -161,8 +159,8 @@ function checkProvenance(
     }
   }
   const license = values.get("SPDX-License-Identifier") ?? "";
-  const madeFrom = (values.get("madeFrom") ?? "").trim();
-  const madeWith = (values.get("madeWith") ?? "").trim();
+  const madeFrom = values.get("madeFrom") ?? "";
+  const madeWith = values.get("madeWith") ?? "";
   if (externalUrl.test(madeFrom) && license === "LicenseRef-Not-Chosen") {
     report.refuse(
       path,

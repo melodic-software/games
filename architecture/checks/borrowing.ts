@@ -2,14 +2,13 @@ import { basename, dirname, join } from "node:path";
 
 import type { Report } from "../report.ts";
 import {
-  filesIn,
   isCopy,
-  isText,
   matches,
   type Repository,
   readText,
   scope,
   sharedPartIn,
+  textFilesIn,
 } from "../repository.ts";
 
 interface Owner {
@@ -29,10 +28,7 @@ export function checkBorrowing(repository: Repository, report: Report): void {
     ...repository.pieces.map(({ folder }) => ({ folder, isHome: false, linksToolsFrom: [] })),
   ];
   for (const owner of owners) {
-    const files = filesIn(repository, owner.folder).filter(
-      (path) => !/\.(md|license)$/.test(path) && isText(repository.root, path),
-    );
-    for (const path of files) {
+    for (const path of textFilesIn(repository, owner.folder)) {
       const text = readText(repository.root, path);
       checkPaths(repository, { owner, path, text }, report);
       checkMentions(repository, { owner, path, text }, report);

@@ -1,5 +1,5 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { relative, resolve } from "node:path";
+import { resolve } from "node:path";
 
 import records from "./asset-records.json" with { type: "json" };
 import { hashOf, recordFields, recordOf } from "./checks/assets.ts";
@@ -52,7 +52,7 @@ function writeRecord(path: string): boolean {
     digitalSourceType: values.how,
     madeWith: values["made-with"],
     madeFrom: values["made-from"],
-    sha256: hashOf("/", relative("/", place)),
+    sha256: hashOf(place),
   };
   const fields = Object.keys(recordFields).map(
     (field) => [field, given[field] ?? kept(field)] as const,

@@ -8,16 +8,14 @@ import { generate } from "./generate.ts";
 import { inspect } from "./inspect.ts";
 import { hiderFor } from "./private-words.ts";
 import { Report } from "./report.ts";
-import { house, openRepository, readText } from "./repository.ts";
+import { house, makeScratchFolder, openRepository, readText } from "./repository.ts";
 import { askGit } from "./run.ts";
 
 type Change = (root: string) => void | Promise<void>;
 
 /** Makes one good repository, and for each test a copy of it that is changed first. */
 export function tryChecks(makeGood: Change) {
-  const scratch = join(house, ".work");
-  mkdirSync(scratch, { recursive: true });
-  const workshop = mkdtempSync(join(scratch, "checks-"));
+  const workshop = makeScratchFolder(house, "checks-");
   const good = join(workshop, "good");
   const elsewhere = mkdtempSync(join(tmpdir(), "private-game-"));
 

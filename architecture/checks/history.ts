@@ -1,5 +1,5 @@
 import type { Forbidden } from "../engine.ts";
-import { notPushed } from "../outgoing.ts";
+import { howToTakeOutOfHistory, notPushed, placeInHistory } from "../outgoing.ts";
 import type { Report } from "../report.ts";
 import type { Repository } from "../repository.ts";
 import { askGit, run } from "../run.ts";
@@ -20,9 +20,9 @@ export function checkHistory(repository: Repository, report: Report): void {
     const what = whatIsWrong(repository, file, list);
     if (what) {
       report.refuse(
-        `${file.path} in commit ${file.commit.slice(0, 8)}`,
+        placeInHistory(file.path, file.commit),
         `${what}. Deleting it later does not take it out of the history`,
-        "Do not push. Make the commits again without it, for example with: git reset --soft origin/main",
+        howToTakeOutOfHistory,
       );
     }
   }
@@ -47,11 +47,19 @@ export const readOldFile = (root: string, id: string): string =>
 
 const keyOf = ({ id, path }: Pick<OldFile, "id" | "path">): string => `${id} ${path}`;
 
+const alreadyFound = new WeakMap<Repository, OldFile[]>();
+
 /**
  * What a push would publish beside the files as they are now. A file that only got another name counts
  * under its old one too, because that name goes along.
  */
-export function olderFiles({ root, outgoing }: Repository): OldFile[] {
+export function olderFiles(repository: Repository): OldFile[] {
+  const found = alreadyFound.get(repository) ?? findOlderFiles(repository);
+  alreadyFound.set(repository, found);
+  return found;
+}
+
+function findOlderFiles({ root, outgoing }: Repository): OldFile[] {
   if (outgoing.tips.length === 0) {
     return [];
   }

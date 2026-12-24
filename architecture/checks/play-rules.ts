@@ -1,13 +1,15 @@
 import type { PlayRule } from "../engine.ts";
 import type { Report } from "../report.ts";
-import { filesIn, lineOf, matches, type Repository, readText } from "../repository.ts";
+import { filesMatching, lineOf, type Repository, readText } from "../repository.ts";
 
 /** Rules must give the same run for the same seed, on every computer. */
 export function checkPlayRules(repository: Repository, report: Report): void {
   for (const { folder, engine } of repository.homes) {
-    const patterns = engine?.rules.flatMap((rule) => rule.files) ?? [];
-    const own = filesIn(repository, folder).map((path) => path.slice(folder.length + 1));
-    if (engine && !own.some((path) => matches(path, patterns))) {
+    if (!engine) {
+      continue;
+    }
+    const patterns = engine.rules.flatMap((rule) => rule.files);
+    if (filesMatching(repository, folder, patterns).length === 0) {
       report.cannotCheck(
         folder,
         patterns[0]
@@ -15,11 +17,8 @@ export function checkPlayRules(repository: Repository, report: Report): void {
           : "Whether the same run can be repeated. Nothing here knows which files hold its rules",
       );
     }
-    for (const rule of engine?.rules ?? []) {
-      const files = filesIn(repository, folder).filter((path) =>
-        matches(path.slice(folder.length + 1), rule.files),
-      );
-      for (const path of files) {
+    for (const rule of engine.rules) {
+      for (const path of filesMatching(repository, folder, rule.files)) {
         const code = withoutComments(readText(repository.root, path), rule.comments);
         checkUses(path, { rule, code }, report);
         checkNeeds(path, { rule, code }, report);

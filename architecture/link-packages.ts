@@ -6,7 +6,9 @@ import {
   realpathSync,
   symlinkSync,
 } from "node:fs";
-import { isAbsolute, join, relative, resolve, sep } from "node:path";
+import { join, relative, resolve, sep } from "node:path";
+
+import { isInside } from "./repository.ts";
 
 /**
  * Gives a clean copy its own node_modules. Without it, Node looks further up, and a shared tool is then
@@ -46,8 +48,7 @@ function targetOf({ root, copy, folder }: Place): string {
   const path = join(root, folder);
   const target = resolve(path, "..", linkOf(path));
   const inside = relative(root, target);
-  const isOurs =
-    !inside.startsWith("..") && !isAbsolute(inside) && !inside.split(sep).includes("node_modules");
+  const isOurs = isInside(root, target) && !inside.split(sep).includes("node_modules");
   return isOurs ? join(copy, inside) : target;
 }
 

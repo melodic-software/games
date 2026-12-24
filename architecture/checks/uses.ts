@@ -1,6 +1,13 @@
 import { importsIn, isCode } from "../imports.ts";
 import type { Report } from "../report.ts";
-import { filesIn, isText, matches, type Repository, readJson, readText } from "../repository.ts";
+import {
+  filesIn,
+  isText,
+  matches,
+  type Repository,
+  readCapability,
+  readText,
+} from "../repository.ts";
 
 const promisedTest = /\b(?:describe|it|suite|test)\.todo\(|\btodo:\s*(?:true\b|["'`])/;
 const proofless = [
@@ -25,8 +32,11 @@ export function checkUses(repository: Repository, report: Report): void {
     const isLibrary = repository.pieces.some(
       ({ capability, host }) => capability === name && host !== "command",
     );
-    const users = isLibrary ? realUsers(repository, name) : [];
-    if (isLibrary && users.length < 2) {
+    if (!isLibrary) {
+      continue;
+    }
+    const users = realUsers(repository, name);
+    if (users.length < 2) {
       sayHowFewUse(repository, { name, users }, report);
     }
   }
@@ -38,7 +48,7 @@ function sayHowFewUse(
   report: Report,
 ): void {
   const folder = `capabilities/${name}`;
-  const { provenBy } = readJson(root, `${folder}/capability.json`);
+  const { provenBy } = readCapability(root, name);
   if (provenBy) {
     report.cannotCheck(folder, `Whether it fits a second real use. Proven by: ${provenBy}`);
     return;

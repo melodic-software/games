@@ -60,13 +60,7 @@ export function checkBrowserAutomation(repository: Repository, report: Report): 
 }
 
 function collectPackageRoots(files: readonly string[]): Set<string> {
-  const roots = new Set<string>();
-  for (const path of files) {
-    if (path.endsWith("/package.json")) {
-      roots.add(dirname(path));
-    }
-  }
-  return roots;
+  return new Set(files.filter((path) => path.endsWith("/package.json")).map(dirname));
 }
 
 function findPackageRoot(path: string, packageRoots: ReadonlySet<string>): string {
@@ -75,11 +69,7 @@ function findPackageRoot(path: string, packageRoots: ReadonlySet<string>): strin
     if (packageRoots.has(current)) {
       return current;
     }
-    const parent = dirname(current);
-    if (parent === current) {
-      break;
-    }
-    current = parent;
+    current = dirname(current);
   }
   return dirname(path);
 }
@@ -95,6 +85,11 @@ function readScriptCodes(repository: Repository): Map<string, string> {
   return codes;
 }
 
+const guardIn = (code: string): PackageGuardState => ({
+  hasStub: pointerLockStubPattern.test(code) || helperLaunchOptionsPattern.test(code),
+  hasHook: prePageHookPattern.test(code),
+});
+
 function indexPackageGuards(
   codeByPath: ReadonlyMap<string, string>,
   packageRoots: ReadonlySet<string>,
@@ -105,13 +100,12 @@ function indexPackageGuards(
       continue;
     }
     const pkg = findPackageRoot(path, packageRoots);
-    const previous = guards.get(pkg) ?? { hasStub: false, hasHook: false };
-    const hasStub =
-      previous.hasStub ||
-      pointerLockStubPattern.test(code) ||
-      helperLaunchOptionsPattern.test(code);
-    const hasHook = previous.hasHook || prePageHookPattern.test(code);
-    guards.set(pkg, { hasStub, hasHook });
+    const previous = guards.get(pkg);
+    const { hasStub, hasHook } = guardIn(code);
+    guards.set(pkg, {
+      hasStub: hasStub || Boolean(previous?.hasStub),
+      hasHook: hasHook || Boolean(previous?.hasHook),
+    });
   }
   return guards;
 }
@@ -211,25 +205,17 @@ function isTempDirBackedArg(arg: string, code: string): boolean {
     return false;
   }
   const ident = refMatch[1];
-  const assignments: string[] = [];
   const directAssign = new RegExp(
     `(?:\\b(?:const|let|var)\\s+${ident}\\b|(?:^|[;\\n])\\s*${ident})\\s*=\\s*([^\\n;]+(?:\\n\\s+[^\\n;]+)*)`,
     "gm",
   );
-  for (const match of code.matchAll(directAssign)) {
-    if (match[1]) {
-      assignments.push(match[1]);
-    }
-  }
   const destructureAssign = new RegExp(
     `\\b(?:const|let|var)\\s*\\{[^}]*\\b${ident}\\b[^}]*\\}\\s*=\\s*([^\\n;]+(?:\\n\\s+[^\\n;]+)*)`,
     "gm",
   );
-  for (const match of code.matchAll(destructureAssign)) {
-    if (match[1]) {
-      assignments.push(match[1]);
-    }
-  }
+  const assignments = [directAssign, destructureAssign].flatMap((pattern) =>
+    [...code.matchAll(pattern)].map(([, value = ""]) => value),
+  );
   return assignments.length > 0 && assignments.every((rhs) => tempDirCreatorPattern.test(rhs));
 }
 
@@ -259,9 +245,8 @@ function checkProfileIsolation({ path, code, usesBinary }: BrowserScript, report
 }
 
 function checkPointerLockGuard({ path, code, pkgGuard }: BrowserScript, report: Report): void {
-  const fileHasStub = pointerLockStubPattern.test(code) || helperLaunchOptionsPattern.test(code);
-  const fileInstallsGuard =
-    prePageHookPattern.test(code) && (fileHasStub || Boolean(pkgGuard?.hasStub));
+  const { hasStub, hasHook } = guardIn(code);
+  const fileInstallsGuard = hasHook && (hasStub || Boolean(pkgGuard?.hasStub));
   const delegatesToGuardedPackage =
     !ownsPagePattern.test(code) && Boolean(pkgGuard?.hasHook && pkgGuard.hasStub);
   if (!fileInstallsGuard && !delegatesToGuardedPackage) {

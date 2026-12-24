@@ -2,6 +2,8 @@ import {
   closeSync,
   existsSync,
   lstatSync,
+  mkdirSync,
+  mkdtempSync,
   openSync,
   readdirSync,
   readFileSync,
@@ -38,11 +40,22 @@ export interface Home {
   readonly engine: Engine | undefined;
 }
 
+interface Capability {
+  readonly summary: string;
+  readonly useWhen: string[];
+  readonly provenBy?: string;
+  readonly pieces: Record<
+    string,
+    { readonly test?: string[]; readonly engineVersion?: string; readonly notTested?: string }
+  >;
+}
+
 /** One part of a capability: its command, its library, or its add-on for one engine. */
 export interface Piece {
   readonly folder: string;
   readonly capability: string;
   readonly host: string;
+  readonly engine: Engine | undefined;
 }
 
 /** A game, an experiment or a piece that npm knows by a name. */
@@ -68,15 +81,22 @@ export interface Repository {
 export const readText = (root: string, path: string): string =>
   readFileSync(join(root, path), "utf8");
 export const readJson = (root: string, path: string) => JSON.parse(readText(root, path));
+export const readCapability = (root: string, name: string): Capability =>
+  readJson(root, `capabilities/${name}/capability.json`);
+
+const lengthOfStart = 8000;
 
 /** Git decides the same way: a zero byte near the start means that a file is not text. */
 export function isText(root: string, path: string): boolean {
-  const start = Buffer.alloc(8000);
+  const start = Buffer.alloc(lengthOfStart);
   const file = openSync(join(root, path), "r");
   const length = readSync(file, start);
   closeSync(file);
   return !start.subarray(0, length).includes(0);
 }
+
+/** The same question for a file that was already read as latin1, where each byte is one letter. */
+export const isBinary = (bytes: string): boolean => bytes.slice(0, lengthOfStart).includes("\0");
 
 export const lineOf = (text: string, index: number): number =>
   text.slice(0, index).split("\n").length;
@@ -95,11 +115,35 @@ export const isOthersCode = (path: string): boolean =>
 export const filesIn = (repository: Repository, folder: string): string[] =>
   repository.files.filter((path) => path.startsWith(`${folder}/`));
 
+/** The patterns count from inside the folder. */
+export const filesMatching = (
+  repository: Repository,
+  folder: string,
+  patterns: readonly string[],
+): string[] =>
+  filesIn(repository, folder).filter((path) => matches(path.slice(folder.length + 1), patterns));
+
+/** The code and data of a folder, which may name other files. */
+export const textFilesIn = (repository: Repository, folder: string): string[] =>
+  filesIn(repository, folder).filter(
+    (path) => !/\.(md|license)$/.test(path) && isText(repository.root, path),
+  );
+
+export function isInside(folder: string, path: string): boolean {
+  const place = relative(folder, path);
+  return !place.startsWith("..") && !isAbsolute(place);
+}
+
+/** Whoever asks for the folder also removes it. */
+export function makeScratchFolder(root: string, prefix: string): string {
+  const scratch = join(root, ".work");
+  mkdirSync(scratch, { recursive: true });
+  return mkdtempSync(join(scratch, prefix));
+}
+
 /** This repository and every copy of it are public. Any other one is taken for somebody's private repository. */
 export function isPublic(root: string): boolean {
-  const path = relative(house, realpathSync(root));
-  const isInside = !path.startsWith("..") && !isAbsolute(path);
-  return isInside || isCopy(root);
+  return isInside(house, realpathSync(root)) || isCopy(root);
 }
 
 export const isCopy = (root: string): boolean => existsSync(join(root, "architecture/check.ts"));
@@ -162,6 +206,7 @@ export function openRepository(root: string, outgoing = whatIsCheckedOut(root)):
     folder,
     capability: basename(dirname(folder)),
     host: basename(folder),
+    engine: engines.get(basename(folder)),
   }));
   const packages = [...homes, ...pieces]
     .filter(({ folder }) => files.includes(`${folder}/package.json`))

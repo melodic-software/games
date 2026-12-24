@@ -3,12 +3,13 @@ import { basename } from "node:path";
 import type { Report } from "../report.ts";
 import {
   filesIn,
+  filesMatching,
   isText,
   lineOf,
   matches,
   type Piece,
   type Repository,
-  readJson,
+  readCapability,
   readText,
 } from "../repository.ts";
 
@@ -44,7 +45,7 @@ function checkContents(repository: Repository, name: string, report: Report): vo
     }
   }
   const pieces = repository.pieces.filter(({ capability }) => capability === name);
-  for (const host of Object.keys(readJson(repository.root, `${folder}/capability.json`).pieces)) {
+  for (const host of Object.keys(readCapability(repository.root, name).pieces)) {
     if (!pieces.some((piece) => piece.host === host)) {
       report.refuse(
         `${folder}/capability.json`,
@@ -65,25 +66,23 @@ function checkContents(repository: Repository, name: string, report: Report): vo
 
 function checkPiece(
   repository: Repository,
-  { folder, host, capability }: Piece,
+  { folder, host, capability, engine }: Piece,
   report: Report,
 ): void {
-  const { root, engines } = repository;
-  const manifest = `capabilities/${capability}/capability.json`;
-  if (!readJson(root, manifest).pieces[host]) {
+  const { root } = repository;
+  if (!readCapability(root, capability).pieces[host]) {
     report.refuse(
       folder,
-      `is not named in ${manifest}, so nobody would notice when its tests fail`,
+      `is not named in capabilities/${capability}/capability.json, so nobody would notice when its tests fail`,
       `Add "${host}" to "pieces", with the command that tests it, or, if it has no tests, with "notTested" and the reason`,
     );
   }
-  const files = filesIn(repository, folder);
-  const wanted = host === "typescript" ? "package.json" : engines.get(host)?.toolFile;
-  if (wanted && !files.some((path) => matches(path.slice(folder.length + 1), [wanted]))) {
+  const wanted = host === "typescript" ? "package.json" : engine?.toolFile;
+  if (wanted && filesMatching(repository, folder, [wanted]).length === 0) {
     report.refuse(folder, "cannot be used by anybody", `Add ${wanted}`);
   }
   const hasContract = filesIn(repository, `capabilities/${capability}/contract`).length > 0;
-  const readsContract = files.some(
+  const readsContract = filesIn(repository, folder).some(
     (path) => isText(root, path) && readText(root, path).includes("../contract/"),
   );
   if (hasContract && !readsContract) {
@@ -95,7 +94,12 @@ function checkPiece(
   }
 }
 
-function sharedCode({ root, files, engines }: Repository): string[] {
+interface File {
+  readonly path: string;
+  readonly text: string;
+}
+
+function sharedCode({ root, files, engines }: Repository): File[] {
   const notShared = [
     "architecture/engines/**",
     "architecture/*.test.ts",
@@ -103,21 +107,26 @@ function sharedCode({ root, files, engines }: Repository): string[] {
     "capabilities/*/capability.json",
     ...[...engines.keys()].map((id) => `capabilities/*/${id}/**`),
   ];
-  return files.filter(
-    (path) =>
-      matches(path, ["architecture/**", "capabilities/**"]) &&
-      !matches(path, notShared) &&
-      isText(root, path),
-  );
+  return files
+    .filter(
+      (path) =>
+        matches(path, ["architecture/**", "capabilities/**"]) &&
+        !matches(path, notShared) &&
+        isText(root, path),
+    )
+    .map((path) => ({ path, text: readText(root, path) }));
 }
 
-function checkEngineNames(repository: Repository, shared: string[], report: Report): void {
-  for (const [id, engine] of repository.engines) {
+function checkEngineNames({ engines }: Repository, shared: File[], report: Report): void {
+  for (const [id, engine] of engines) {
+    if (engine.namesInCode.length === 0) {
+      continue;
+    }
     const inSmallLetters = `["'\`/_]${id}|(?<![A-Za-z])${id}["'\`/_A-Z]`;
     const names = [...engine.namesInCode, `\\b${id.toUpperCase()}_`, inSmallLetters];
-    for (const path of engine.namesInCode.length > 0 ? shared : []) {
-      const text = readText(repository.root, path);
-      const found = new RegExp(names.join("|")).exec(text);
+    const pattern = new RegExp(names.join("|"));
+    for (const { path, text } of shared) {
+      const found = pattern.exec(text);
       if (found) {
         report.refuse(
           `${path}:${lineOf(text, found.index)}`,
@@ -130,10 +139,10 @@ function checkEngineNames(repository: Repository, shared: string[], report: Repo
 }
 
 /** Games are often called by an everyday word, so only a line that also speaks of a game counts. */
-function checkGameNames({ root, homes }: Repository, shared: string[], report: Report): void {
+function checkGameNames({ homes }: Repository, shared: File[], report: Report): void {
   const games = homes.filter(({ kind }) => kind !== "starter").map(({ folder }) => folder);
-  for (const path of shared) {
-    for (const [index, line] of readText(root, path).split("\n").entries()) {
+  for (const { path, text } of shared) {
+    for (const [index, line] of text.split("\n").entries()) {
       const known = games.find((folder) =>
         ['"', "'", "`"].some((mark) => line.includes(`${mark}${basename(folder)}${mark}`)),
       );
