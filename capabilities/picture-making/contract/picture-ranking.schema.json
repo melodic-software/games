@@ -4,12 +4,12 @@
   "description": "How one person ranked the pictures of one round, by gut feeling. A first reaction, not a judgment with reasons.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["format", "version", "round", "style", "by", "at", "state", "ranked", "refused"],
+  "required": ["format", "version", "round", "kind", "by", "at", "state", "ranked", "refused"],
   "properties": {
     "format": { "const": "picture-ranking" },
-    "version": { "const": 1 },
+    "version": { "const": 2 },
     "round": { "type": "string", "minLength": 1, "description": "Name of the round." },
-    "style": { "type": "string", "description": "Kind of picture, from the round's brief." },
+    "kind": { "type": "string", "description": "Kind of picture, from the round's brief." },
     "by": {
       "type": "string",
       "minLength": 1,

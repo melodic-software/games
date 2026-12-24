@@ -46,7 +46,6 @@ export function openSession(sets: readonly StartingSet[]) {
   return {
     answerOf,
     current: () => current,
-    answered: () => sets.filter((_set, index) => stateOf(index) !== "begun").length,
     press(press: Press): number | undefined {
       const isFree =
         current !== undefined &&

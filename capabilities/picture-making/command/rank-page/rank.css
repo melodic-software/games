@@ -8,6 +8,7 @@
   --first: var(--usable);
   --second: #dfe5e4;
   --third: #dc9a68;
+  --no-contest: #9a9a9a;
   --heart: #ff7a5e;
   --heart-on-place: #b3260d;
 
@@ -246,6 +247,9 @@
 }
 [data-place="2"] {
   --place: var(--second);
+}
+[data-place="alone"] {
+  --place: var(--no-contest);
 }
 .tag {
   position: absolute;

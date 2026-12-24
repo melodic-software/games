@@ -111,6 +111,9 @@ test("A maker that cannot look at a picture was treated as if it had.", async (c
   context.mock.method(console, "error", () => {});
   const folder = folderFor("references");
   const references = [folderFor("sky.png"), folderFor("shadows.png")];
+  for (const path of references) {
+    writeFileSync(path, drawingOf("reference"));
+  }
   orders.length = 0;
   const looking = [fakeMaker("blind", 0), fakeMaker("ink", 2)];
   const { missing } = await make({ ...usual, folder, makers: looking, references }, doors);
@@ -125,6 +128,22 @@ test("A maker that cannot look at a picture was treated as if it had.", async (c
   const saved = readRound(folder, "brass-orchard-1");
   const above = join("..", "..");
   assert.deepEqual(saved.references, [join(above, "sky.png"), join(above, "shadows.png")]);
+});
+
+test("A mistyped reference used up a subscription, and the round named it as seen.", async () => {
+  const folder = folderFor("mistyped");
+  const sky = folderFor("seen.png");
+  const notes = folderFor("notes.json");
+  writeFileSync(sky, drawingOf("sky"));
+  writeFileSync(notes, "{}");
+  orders.length = 0;
+  for (const wrong of [folderFor("no-such-picture.png"), notes]) {
+    const asking = make({ ...usual, folder, references: [sky, wrong] }, doors);
+    await assert.rejects(asking, ({ message }) =>
+      message.includes(`The reference ${wrong} cannot`),
+    );
+  }
+  assert.deepEqual([orders, existsSync(folder)], [[], false]);
 });
 
 test("A program that never ended kept everybody waiting.", async (context) => {

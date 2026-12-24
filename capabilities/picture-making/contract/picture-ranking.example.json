@@ -1,8 +1,8 @@
 {
   "format": "picture-ranking",
-  "version": 1,
+  "version": 2,
   "round": "brass-orchard-1",
-  "style": "place",
+  "kind": "place",
   "by": "test",
   "at": "2026-12-22T22:15:04.120Z",
   "state": "done",

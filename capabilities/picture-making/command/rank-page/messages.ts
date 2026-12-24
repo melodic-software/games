@@ -38,6 +38,8 @@ export interface RevealedSet {
 export interface Score {
   readonly maker: string;
   readonly shown: number;
+  /** Kept where no other maker took part. That is no place. */
+  readonly alone: number;
   readonly places: readonly number[];
   readonly refused: number;
   readonly favorites: number;

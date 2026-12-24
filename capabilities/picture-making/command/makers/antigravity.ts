@@ -15,11 +15,16 @@ interface Limits {
     readonly data?: {
       readonly groups?: readonly {
         readonly name: string;
-        readonly buckets: readonly { readonly name: string; readonly remaining_fraction: number }[];
+        readonly buckets: readonly {
+          readonly name: string;
+          readonly remaining_fraction?: unknown;
+        }[];
       }[];
     };
   };
 }
+
+const isAnyLeft = (fraction: unknown): boolean => typeof fraction === "number" && fraction > 0;
 
 const isPicture = (file: string): boolean => /\.(jpe?g|png|webp)$/i.test(file);
 
@@ -32,9 +37,11 @@ async function refuseWhenPaid(order: Order): Promise<void> {
       "Antigravity does not say how much of a subscription is left, so a picture could cost money. Run: agy login",
     );
   }
-  const empty = limits.find(({ remaining_fraction }) => remaining_fraction <= 0);
+  const empty = limits.find(({ remaining_fraction }) => !isAnyLeft(remaining_fraction));
   if (empty) {
-    throw new OutOfUsage(`Nothing is left: ${empty.name}.`);
+    throw new OutOfUsage(
+      `Antigravity reports nothing left for ${empty.name}, so a picture could cost money.`,
+    );
   }
 }
 

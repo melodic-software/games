@@ -28,10 +28,10 @@ export function openRankingFiles(folder: string, by: string) {
         return undefined;
       }
       const ranking = jsonFrom(readFileSync(path, "utf8")) as PictureRanking | undefined;
-      if (ranking?.format === "picture-ranking" && ranking.version === 1) {
+      if (ranking?.format === "picture-ranking" && ranking.version === 2) {
         return withPaths(ranking, (file) => resolve(folder, file));
       }
-      throw new Error(`${path} is not a ranking. Move it away, or choose another folder.`);
+      throw new Error(`${path} is no picture-ranking/2. Move it away, or choose another folder.`);
     },
     write(ranking: PictureRanking): void {
       writeWhole(

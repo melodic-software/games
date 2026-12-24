@@ -74,8 +74,22 @@ function headlineFor(maker: string, error: Error): string {
   return error instanceof MissingHere ? `Going on without ${maker}.` : `${maker} failed.`;
 }
 
+async function refuseUnreadable(references: readonly string[]): Promise<void> {
+  for (const path of references) {
+    try {
+      await imageSizeFromFile(path);
+    } catch (error) {
+      const why = (error as Error).message;
+      throw new Error(`The reference ${path} cannot be read as a picture: ${why}`, {
+        cause: error,
+      });
+    }
+  }
+}
+
 export async function run(given: Given, doors: Doors): Promise<PictureRound> {
   const { brief, folder, references = [], makers, picturesEach } = given;
+  await refuseUnreadable(references);
   const name = await claimFolder(folder, brief.name);
   const roundFolder = join(folder, name);
   const facts = { format: "picture-round", version: 2, name, brief } as const;

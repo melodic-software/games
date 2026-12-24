@@ -8,21 +8,32 @@ import { type Liking, likingOf, likings, verdictOn } from "./verdict.ts";
 import { nameOf, placeName, word } from "./words.ts";
 
 interface Part {
-  readonly place: number;
+  readonly place: number | "alone";
   readonly count: number;
 }
 
+const partName = (place: Part["place"]): string =>
+  place === "alone" ? word("result.alone") : placeName(place);
+
+function partsOf({ places, alone, refused }: Score): Part[] {
+  const parts: Part[] = [
+    ...places.map((count, index) => ({ place: index + 1, count })),
+    { place: "alone", count: alone },
+    { place: 0, count: refused },
+  ];
+  return parts.filter(({ count }) => count > 0);
+}
+
 function drawPart({ place, count }: Part): HTMLElement {
-  const title = word("result.part", { place: placeName(place), count });
+  const title = word("result.part", { place: partName(place), count });
   const part = make("span", { "data-place": place, title }, `${count}`);
   part.style.flexGrow = `${count}`;
   return part;
 }
 
-function drawMaker({ maker, places, refused, favorites, shown }: Score, most: number): HTMLElement {
-  const ranked = places.map((count, index) => ({ place: index + 1, count }));
-  const drawn = [...ranked, { place: 0, count: refused }].filter(({ count }) => count > 0);
-  const parts = make("span", { class: "parts" }, ...drawn.map(drawPart));
+function drawMaker(score: Score, most: number): HTMLElement {
+  const { maker, favorites, shown } = score;
+  const parts = make("span", { class: "parts" }, ...partsOf(score).map(drawPart));
   parts.style.width = `${(shown / most) * 100}%`;
   return make(
     "div",
@@ -43,12 +54,15 @@ function drawMaker({ maker, places, refused, favorites, shown }: Score, most: nu
 
 function drawBarKey(makers: readonly Score[]): HTMLElement[] {
   const places = Math.max(0, ...makers.map((score) => score.places.length));
-  const isAnyRefused = makers.some(({ refused }) => refused > 0);
-  const entries = [
+  const drawn = new Set(makers.flatMap(partsOf).map(({ place }) => place));
+  const inOrder = [
     ...Array.from({ length: places }, (_none, index) => index + 1),
-    ...(isAnyRefused ? [0] : []),
-  ];
-  return entries.map((place) => make("li", { "data-place": place }, placeName(place)));
+    "alone",
+    0,
+  ] as const;
+  return inOrder
+    .filter((place) => drawn.has(place))
+    .map((place) => make("li", { "data-place": place }, partName(place)));
 }
 
 function drawPicture(

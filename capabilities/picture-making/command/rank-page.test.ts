@@ -3,6 +3,7 @@ import test from "node:test";
 
 import { type Answer, answerFrom, outcomeOf } from "./rank-page/answer.ts";
 import { arrange, cellOf, hasFreeCorners } from "./rank-page/arrange.ts";
+import { explainsKeys } from "./rank-page/explained-sets.ts";
 import { fallenNumber, lateMeaning } from "./rank-page/late-key.ts";
 import { shareByLuck } from "./rank-page/luck.ts";
 import type { RevealedSet } from "./rank-page/messages.ts";
@@ -59,12 +60,12 @@ test("every key can be undone, back to the first", () => {
   assert.deepEqual([press("b"), press("b"), press("d")], [0, undefined, undefined]);
   assert.deepEqual([press("a"), session.current()], [0, 1]);
   assert.deepEqual([session.end("skip"), session.current()], [1, 2]);
-  assert.deepEqual([press("f"), session.current(), session.answered()], [2, undefined, 3]);
+  assert.deepEqual([press("f"), session.current()], [2, undefined]);
   assert.deepEqual([session.undo(), session.current()], [2, 2]);
   assert.deepEqual([session.undo(), session.current()], [1, 1]);
   assert.deepEqual([session.undo(), session.current()], [0, 0]);
   assert.deepEqual(session.answerOf(0), answer(["b"]));
-  assert.deepEqual([session.undo(), session.undo(), session.answered()], [0, undefined, 0]);
+  assert.deepEqual([session.undo(), session.undo(), session.current()], [0, undefined, 0]);
 });
 
 test("a key pressed by habit after a set is finished never touches the next set", () => {
@@ -107,7 +108,8 @@ test("skipped sets can be asked again without losing the others", () => {
   ]);
   assert.equal(session.current(), undefined);
   assert.deepEqual(session.askSkippedAgain(), [1]);
-  assert.deepEqual([session.current(), session.answered()], [1, 1]);
+  assert.equal(session.current(), 1);
+  assert.deepEqual(session.answerOf(0), answer(["a"]));
 });
 
 test("pictures are as large as the screen allows, and never leave it", () => {
@@ -185,6 +187,14 @@ test("A maker won against itself.", () => {
   assert.equal(headline, "Ink came first in 1 of 1 set.");
 });
 
+test("A skipped set counted as a win.", () => {
+  const skipped: RevealedSet = { ...revealed({ ink: 1, chalk: 0 }), state: "skipped" };
+  const { headline, rest } = verdictOn([skipped, revealed({ chalk: 1, ink: 2 }), skipped]);
+  assert.equal(headline, "Chalk came first in 1 of 1 set.");
+  assert.equal(rest, "You skipped 2 sets.");
+  assert.equal(verdictOn([skipped]).headline, "No maker came first.");
+});
+
 test("sets are grouped by what the keys said, not by a made-up score", () => {
   assert.equal(likingOf(revealed({ ink: 1, chalk: 2 }, "chalk")), "favorite");
   assert.equal(likingOf(revealed({ ink: 1, chalk: 2 })), "kept");
@@ -215,6 +225,18 @@ test("the guide lies in free corners, and takes room only where there are none",
     [1, 2, 3, 4, 6].map((count) => isFree(count)),
     [false, true, true, false, false],
   );
+});
+
+test("A picture alone came late, and nothing said that X means no.", () => {
+  const explained = (...counts: number[]) => {
+    const sets = counts.map((pictures) => ({ pictures, wasOpen: true }));
+    return sets.map((_set, index) => explainsKeys(index, sets));
+  };
+  assert.deepEqual(explained(3, 2, 3, 1, 3), [true, true, true, true, false]);
+  assert.deepEqual(explained(1, 1, 1, 1, 2), [true, true, true, false, true]);
+  const answeredBefore = { pictures: 3, wasOpen: false };
+  const sets = [...Array(4).fill(answeredBefore), { pictures: 3, wasOpen: true }];
+  assert.equal(explainsKeys(4, sets), true, "whoever comes back sees the keys again");
 });
 
 test("the page asks one question at a time, and names places in words", () => {

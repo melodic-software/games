@@ -34,7 +34,7 @@ test("the drawing is kept beside its photograph, and Claude gets no tool", async
   assert.equal(words.at(-1), "");
 });
 
-test("Claude can read a copy of each picture, and nothing else", async (context) => {
+test("Claude gets a copy of each picture, and no tool but the one that reads", async (context) => {
   const { asked } = onlyPrograms(context, { claude: claudeDraws });
   const reference = join(scratch, "sky.jpg");
   writeFileSync(reference, "a sky");

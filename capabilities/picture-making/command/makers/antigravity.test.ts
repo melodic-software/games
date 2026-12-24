@@ -38,7 +38,7 @@ function antigravitySays(context: TestContext, limits: string) {
     },
   });
 }
-const limitsWith = (weekly: number, hourly: number): string =>
+const limitsWith = (weekly: object, hourly: object): string =>
   JSON.stringify({
     command: {
       data: {
@@ -47,18 +47,19 @@ const limitsWith = (weekly: number, hourly: number): string =>
           {
             name: "Gemini Models",
             buckets: [
-              { name: "Weekly Limit Remaining", remaining_fraction: weekly },
-              { name: "Five Hour Limit Remaining", remaining_fraction: hourly },
+              { name: "Weekly Limit Remaining", ...weekly },
+              { name: "Five Hour Limit Remaining", ...hourly },
             ],
           },
         ],
       },
     },
   });
+const left = (remaining_fraction: unknown): object => ({ remaining_fraction });
 const isAsked = (asked: string[][]): boolean => asked.some(([first]) => first === "--print");
 
 test("the picture is found among what the conversation left", async (context) => {
-  const { asked } = antigravitySays(context, limitsWith(0.2, 1));
+  const { asked } = antigravitySays(context, limitsWith(left(0.2), left(1)));
   const { file, origin } = await make(order());
   assert.equal(readFileSync(file, "utf8"), "a lantern");
   assert.equal(basename(file), "picture.jpg");
@@ -68,13 +69,16 @@ test("the picture is found among what the conversation left", async (context) =>
 });
 
 test("Antigravity went on with paid credits when the subscription was used up.", async (context) => {
-  const { asked } = antigravitySays(context, limitsWith(0.2, 0));
-  await assert.rejects(make(order()), (error) => {
-    assert.ok(error instanceof OutOfUsage);
-    assert.match(error.message, /Five Hour Limit Remaining/);
-    return true;
-  });
-  assert.equal(isAsked(asked("agy")), false);
+  const nothingSure = [left(0), left(-1), left(null), left("0.5"), {}, { remainingFraction: 0.5 }];
+  for (const hourly of nothingSure) {
+    const { asked } = antigravitySays(context, limitsWith(left(0.2), hourly));
+    await assert.rejects(make(order()), (error) => {
+      assert.ok(error instanceof OutOfUsage, `${error}`);
+      assert.match(error.message, /nothing left for Five Hour Limit Remaining/);
+      return true;
+    });
+    assert.equal(isAsked(asked("agy")), false, JSON.stringify(hourly));
+  }
 });
 
 test("a computer that does not say what is left is not asked for a picture", async (context) => {

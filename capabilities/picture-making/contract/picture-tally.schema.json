@@ -4,21 +4,21 @@
   "description": "Rankings of one person added up, by kind of picture and by maker.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["format", "version", "by", "rankings", "styles", "makers"],
+  "required": ["format", "version", "by", "rankings", "kinds", "makers"],
   "properties": {
     "format": { "const": "picture-tally" },
-    "version": { "const": 1 },
+    "version": { "const": 2 },
     "by": { "type": "string", "description": "Whose rankings were counted." },
     "rankings": { "type": "integer", "minimum": 0, "description": "How many were done." },
-    "styles": {
+    "kinds": {
       "type": "array",
-      "description": "The most liked style first: most favorites, then fewest refused.",
+      "description": "The most liked kind first: most favorites, then fewest refused.",
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["style", "rankings", "shown", "favorites", "refused", "makers"],
+        "required": ["kind", "rankings", "shown", "favorites", "refused", "makers"],
         "properties": {
-          "style": { "type": "string" },
+          "kind": { "type": "string", "description": "Kind of picture, as the briefs name it." },
           "rankings": { "type": "integer", "minimum": 1 },
           "shown": { "type": "integer", "minimum": 1, "description": "Pictures, by any maker." },
           "favorites": { "type": "integer", "minimum": 0 },
@@ -44,7 +44,7 @@
         "alone": {
           "type": "integer",
           "minimum": 0,
-          "description": "How often it was the only picture and was not refused. That is no first place."
+          "description": "How many of its pictures were kept in sets where no other maker took part. They get no place, because a maker cannot win against itself."
         },
         "places": {
           "type": "array",

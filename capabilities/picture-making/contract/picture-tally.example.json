@@ -1,11 +1,11 @@
 {
   "format": "picture-tally",
-  "version": 1,
+  "version": 2,
   "by": "test",
   "rankings": 1,
-  "styles": [
+  "kinds": [
     {
-      "style": "place",
+      "kind": "place",
       "rankings": 1,
       "shown": 3,
       "favorites": 1,

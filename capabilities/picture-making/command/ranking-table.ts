@@ -3,7 +3,6 @@ import { existsSync } from "node:fs";
 
 import { Refusal } from "@melodic-software/local-server";
 
-import { run as countRankings } from "./count-rankings.ts";
 import type { PictureRanking } from "./generated/picture-ranking.ts";
 import type { PictureRound } from "./generated/picture-round.ts";
 import type { PictureTally } from "./generated/picture-tally.ts";
@@ -11,6 +10,7 @@ import { type Answer, answerFrom, outcomeOf } from "./rank-page/answer.ts";
 import type { ChangedSet, Opening, Reveal, RevealedSet, Saving } from "./rank-page/messages.ts";
 import { word } from "./rank-page/words.ts";
 import { openRankingFiles } from "./ranking-files.ts";
+import { tallyOf } from "./tally.ts";
 
 interface Given {
   readonly rounds: readonly PictureRound[];
@@ -94,9 +94,9 @@ export function openRankingTable({ rounds, rankings, by }: Given) {
     };
     return {
       format: "picture-ranking",
-      version: 1,
+      version: 2,
       round: round.name,
-      style: round.brief.kind,
+      kind: round.brief.kind,
       by,
       at: new Date(at).toISOString(),
       state,
@@ -121,7 +121,10 @@ export function openRankingTable({ rounds, rankings, by }: Given) {
   }
 
   const tally = (): PictureTally =>
-    countRankings({ rankings: filled.flatMap(({ name }) => files.read(name) ?? []), by });
+    tallyOf(
+      filled.flatMap(({ name }) => files.read(name) ?? []),
+      by,
+    );
 
   return {
     visit(): Opening {

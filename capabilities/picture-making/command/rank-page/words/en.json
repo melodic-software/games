@@ -58,6 +58,7 @@
   "result.limits": "Each set was ranked once, in a moment, by one person. Another picture by the same maker could have changed the winner.",
   "result.order": "The sets you liked most come first. Inside a group they are equal, because you never compared one set with another. The last picture of a set fell into place by itself, so last does not mean that you found it good.",
   "result.favorites": "Favorites",
+  "result.alone": "No other maker",
   "result.part": "{$place}: {$count}",
   "group.favorite": "With a favorite",
   "group.kept": "Nothing rejected",

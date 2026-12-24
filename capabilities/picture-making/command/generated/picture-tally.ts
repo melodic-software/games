@@ -5,7 +5,7 @@
  */
 export interface PictureTally {
   format: "picture-tally";
-  version: 1;
+  version: 2;
   /**
    * Whose rankings were counted.
    */
@@ -15,10 +15,13 @@ export interface PictureTally {
    */
   rankings: number;
   /**
-   * The most liked style first: most favorites, then fewest refused.
+   * The most liked kind first: most favorites, then fewest refused.
    */
-  styles: {
-    style: string;
+  kinds: {
+    /**
+     * Kind of picture, as the briefs name it.
+     */
+    kind: string;
     rankings: number;
     /**
      * Pictures, by any maker.
@@ -37,7 +40,7 @@ interface Score {
   maker: string;
   shown: number;
   /**
-   * How often it was the only picture and was not refused. That is no first place.
+   * How many of its pictures were kept in sets where no other maker took part. They get no place, because a maker cannot win against itself.
    */
   alone: number;
   /**

@@ -82,8 +82,8 @@ test("every key is on disk at once, and undoing all of them leaves no file", () 
   save(answerWith(["chalk"]));
   assert.deepEqual([read().state, read().ranked.length], ["begun", 1]);
   save(answerWith(["chalk", "clay"]));
-  const { state, style, ranked, refused } = read();
-  assert.deepEqual([state, style, refused], ["done", "place", []]);
+  const { state, kind, ranked, refused } = read();
+  assert.deepEqual([state, kind, refused], ["done", "place", []]);
   assert.deepEqual(
     ranked.map(({ maker, favorite }) => [maker, favorite]),
     [
@@ -145,7 +145,7 @@ test("rounds that would lose something are refused before the page opens", () =>
   assert.throws(() => open([{ ...three, pictures: [] }]), /None of these rounds/);
   mkdirSync(join(home, "refused"));
   writeFileSync(join(home, "refused/three-1.test.json"), '{"format": "picture-pick"}');
-  assert.throws(() => open([three]), /is not a ranking/);
+  assert.throws(() => open([three]), /is no picture-ranking\/2/);
 });
 
 async function openPage(context: TestContext, rounds: readonly PictureRound[], rankings: string) {
@@ -193,9 +193,9 @@ test("the page is served, saves, shows the makers at the end and ends with the c
   );
   assert.equal(shown[1]?.pictures[0]?.maker, winner);
   assert.equal((await post("finish", {})).status, 200);
-  const { styles, makers } = await ending;
+  const { kinds, makers } = await ending;
   assert.deepEqual(
-    styles.map(({ style, favorites, refused }) => [style, favorites, refused]),
+    kinds.map(({ kind, favorites, refused }) => [kind, favorites, refused]),
     [
       ["still life", 1, 0],
       ["place", 0, 3],
@@ -286,12 +286,12 @@ test("Two pictures by one maker were taken for one.", () => {
 test("rankings add up over time, for one person, and only when they are done", () => {
   const wood: PictureRanking = {
     ...ranking,
-    style: "wood",
+    kind: "wood",
     ranked: ranking.ranked.toReversed(),
     refused: [],
   };
   const alone: PictureRanking = { ...ranking, ranked: ranking.ranked.slice(1), refused: [] };
-  const { rankings, styles, makers } = countRankings({
+  const { rankings, kinds, makers } = countRankings({
     rankings: [
       ranking,
       wood,
@@ -319,10 +319,36 @@ test("rankings add up over time, for one person, and only when they are done", (
     ],
   );
   assert.deepEqual(
-    styles.map(({ style, rankings, shown, refused }) => [style, rankings, shown, refused]),
+    kinds.map(({ kind, rankings, shown, refused }) => [kind, rankings, shown, refused]),
     [
       ["wood", 1, 2, 0],
       ["place", 2, 4, 1],
+    ],
+  );
+});
+
+test("A maker asked three times at once overtook the others by winning against itself.", () => {
+  const own = (maker: string) => ({ maker, file: `${maker}.png` });
+  const byInk = [own("ink"), own("ink")].map((one) => ({ ...one, favorite: false }));
+  const { makers } = countRankings({
+    rankings: [
+      { ...ranking, ranked: byInk, refused: [own("ink")] },
+      { ...ranking, ranked: byInk.slice(1), refused: [own("chalk")] },
+      { ...ranking, ranked: [{ ...own("chalk"), favorite: false }, ...byInk], refused: [] },
+    ],
+    by: "test",
+  });
+  assert.deepEqual(
+    makers.map(({ maker, shown, alone, places, refused }) => [
+      maker,
+      shown,
+      alone,
+      places,
+      refused,
+    ]),
+    [
+      ["ink", 6, 2, [1, 1, 1], 1],
+      ["chalk", 2, 0, [1], 1],
     ],
   );
 });

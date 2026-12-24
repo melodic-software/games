@@ -5,7 +5,7 @@
  */
 export interface PictureRanking {
   format: "picture-ranking";
-  version: 1;
+  version: 2;
   /**
    * Name of the round.
    */
@@ -13,7 +13,7 @@ export interface PictureRanking {
   /**
    * Kind of picture, from the round's brief.
    */
-  style: string;
+  kind: string;
   /**
    * A role, such as owner, friend or test. Never a name.
    */

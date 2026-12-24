@@ -3,6 +3,7 @@ import { languageNow } from "@melodic-software/words";
 
 import { type Outcome, outcomeOf } from "./answer.ts";
 import { askResult, send } from "./ask-program.ts";
+import { explainsKeys } from "./explained-sets.ts";
 import { openGuide } from "./guide.ts";
 import { type Command, commandFrom } from "./keys.ts";
 import { type Fallen, fallenNumber, lateMeaning } from "./late-key.ts";
@@ -14,8 +15,6 @@ import { openStage } from "./stage.ts";
 import { openStrip } from "./strip.ts";
 import { openWinners } from "./winners.ts";
 import { questionFor, word } from "./words.ts";
-
-const setsWithGuide = 3;
 
 const screen = openScreen({
   name: "rank-pictures",
@@ -60,14 +59,14 @@ let isChoosingFavorite = false;
 let settling = Promise.resolve();
 let guideWish: boolean | undefined;
 let lastSaved = Math.max(0, ...sets.map(({ at }) => at));
-const guideEnds = session.answered() + setsWithGuide;
 
-const hasGuide = (set: number): boolean => {
-  const setsUntilThen = Math.max(0, set - (session.current() ?? set));
-  return guideWish ?? session.answered() + setsUntilThen < guideEnds;
-};
-const roomFor = (set: number) => guide.roomFor(set, hasGuide(set));
 const outcomeFor = (set: number): Outcome => outcomeOf(idsOf(set), session.answerOf(set));
+const setsToAsk = sets.map(({ pictures }, index) => ({
+  pictures: pictures.length,
+  wasOpen: outcomeFor(index).state === "begun",
+}));
+const hasGuide = (set: number): boolean => guideWish ?? explainsKeys(set, setsToAsk);
+const roomFor = (set: number) => guide.roomFor(set, hasGuide(set));
 
 function drawMarks(set: number): void {
   const answer = session.answerOf(set);

@@ -54,7 +54,9 @@ export function verdictOn(
   if (contests.length === 0) {
     return { headline: word("verdict.noContest"), proof: "", rest };
   }
-  const decided = contests.filter(({ pictures }) => pictures[0]?.place === 1);
+  const decided = contests.filter(
+    ({ state, pictures }) => state === "done" && pictures[0]?.place === 1,
+  );
   const wins = Map.groupBy(decided, ({ pictures }) => pictures[0]?.maker ?? "");
   const most = Math.max(0, ...[...wins.values()].map(({ length }) => length));
   if (most === 0) {

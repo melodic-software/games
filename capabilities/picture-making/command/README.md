@@ -21,7 +21,7 @@ npm run toolbox -- count-rankings --rankings .work/rankings/paper-lantern-1.owne
 
 The pictures of one brief are a round. `rank-pictures` opens a page for one or many rounds: a number key for each picture, the best first. Every key is saved at once, so the page can be closed and opened again. It says who made what only when every round is answered. `count-rankings` adds up the rankings of many days.
 
-- **After other pictures:** `--references sky.png --references shadows.png`. Let the words say what to take from picture 1 and from picture 2. It also takes a place in a file, so the best picture of a ranking is `--references .work/rankings/paper-lantern-1.owner.json#/ranked/0/file`, and the second best ends in `#/ranked/1/file`. With both, you get one picture made from two.
+- **After other pictures:** `--references sky.png --references shadows.png`. Let the words say what to take from picture 1 and from picture 2. It also takes a place in a file, so the best picture of a ranking is `--references .work/rankings/paper-lantern-1.owner.json#/ranked/0/file`, and the second best ends in `#/ranked/1/file`. With both, you get one picture made from two. If one of them cannot be read as a picture, nobody is asked.
 - **Look at a picture before you give it away.** A reference goes to the company behind each maker.
 - **Another try** is the same command again. It makes a new round, and never touches an old one.
 
@@ -35,7 +35,7 @@ The pictures of one brief are a round. `rank-pictures` opens a page for one or m
 
 **One of them is enough.** A maker whose program is missing is passed over, and the round says so. With a single maker, ask it several times, or there is nothing to choose from: `--pictures-each 3`. To keep that, or to choose who is asked, write it into the [settings](../../toolbox/command/README.md).
 
-**A picture uses up a part of your subscription, and must never send a bill.** Every maker first checks how its program is signed in, and refuses if that costs money. No API key reaches a program. One thing cannot be seen from here: an account that buys more by itself when the subscription is used up. If you do not want that, switch it off in the account.
+**A picture uses up a part of your subscription, and must never send a bill.** Every maker first checks how its program is signed in, and refuses if that costs money. Antigravity must also report something left for each of its limits, and a missing number counts as nothing, because it may leave out a 0. No API key reaches a program. One thing cannot be seen from here: an account that buys more by itself when the subscription is used up. If you do not want that, switch it off in the account.
 
 **An SVG is code.** `make-pictures` looks at it as an image, where it can run no script and load nothing. Opened by itself in a browser, it could, so look into the file before you put it into a page.
 
@@ -58,4 +58,4 @@ To add a maker, add one file to [`makers/`](makers/). [`maker.ts`](maker.ts) say
 
 - **It is a first reaction**, not a judgment with reasons. The last picture of a round falls into place by itself, so last does not mean good.
 - **A lead can be luck.** The page deals the first places at random 5000 times, and says how often a lead as large as the real one comes out.
-- **A round where one maker made everything** is no contest, and the page names no winner.
+- **A round where one maker made everything** is no contest. The page names no winner, and its pictures get no places in the count.

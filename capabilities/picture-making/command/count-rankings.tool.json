@@ -8,7 +8,7 @@
       "rankings": {
         "type": "array",
         "minItems": 1,
-        "items": { "type": "string", "reads": "picture-ranking/1" },
+        "items": { "type": "string", "reads": "picture-ranking/2" },
         "description": "Repeat for each ranking."
       },
       "by": {
@@ -19,5 +19,5 @@
       }
     }
   },
-  "writes": "picture-tally/1"
+  "writes": "picture-tally/2"
 }
