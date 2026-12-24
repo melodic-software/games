@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>What lies over words because it is meant to</title>
+    <link rel="icon" href="data:,">
+    <style>
+    body {
+      margin: 20px;
+      font: 16px / 1.4 sans-serif;
+    }
+    section {
+      position: relative;
+      display: flex;
+      gap: 60px;
+      height: 80px;
+    }
+    .cut {
+      width: 100px;
+      overflow: hidden;
+      white-space: nowrap;
+    }
+    [role="menu"] {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 160px;
+      background: #ddd;
+    }
+    .rolls {
+      width: 160px;
+      height: 60px;
+      overflow-y: auto;
+    }
+    .rolls b {
+      position: sticky;
+      top: 0;
+      display: block;
+    }
+    .solid b {
+      width: 40px;
+      background: #ddd;
+    }
+    p {
+      margin: 0;
+    }
+    </style>
+  </head>
+  <body>
+    <section>
+      <div class="cut">Cut, but nobody reads it under a dialog</div>
+      <input id="field" size="8" value="Cut until somebody writes here">
+      <button type="button" id="open-dialog">Ask</button>
+    </section>
+    <section>
+      <button type="button" id="open-menu">Everything that can be done</button>
+      <div role="menu" hidden>Only this</div>
+    </section>
+    <section>
+      <div class="rolls">
+        <b>Head to see through</b>
+        <p>First line</p>
+        <p>Second line</p>
+        <p>Third line</p>
+        <p>Fourth line</p>
+      </div>
+      <div class="rolls solid">
+        <b>Head</b>
+        <p>First line</p>
+        <p>Second line</p>
+        <p>Third line</p>
+        <p>Fourth line</p>
+      </div>
+    </section>
+    <dialog><button type="button" autofocus>Yes</button></dialog>
+    <script type="module">
+    const find = (selector) => document.querySelector(selector);
+    find("#open-menu").onclick = () => {
+      find("[role=menu]").hidden = false;
+    };
+    find("#open-dialog").onclick = () => find("dialog").showModal();
+    for (const list of document.querySelectorAll(".rolls")) {
+      list.scrollTop = 30;
+    }
+    </script>
+  </body>
+</html>

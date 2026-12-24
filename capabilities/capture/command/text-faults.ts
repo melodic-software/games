@@ -20,6 +20,8 @@ export function findTextFaults(): TextFault[] {
   const slack = 1;
   const languageForTests = "en-XA";
   const spokenAttributes = ["aria-label", "aria-valuetext", "title", "placeholder", "alt"];
+  const breaksInsideWords =
+    /[\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}\p{sc=Hangul}\p{sc=Thai}\p{sc=Lao}\p{sc=Khmer}\p{sc=Myanmar}]/u;
   const faults: TextFault[] = [];
 
   interface Box {
@@ -49,7 +51,7 @@ export function findTextFaults(): TextFault[] {
     styles.set(node, style);
     return style;
   }
-  const above = (node: Element): Element | undefined => {
+  const above = (node: Element | Text): Element | undefined => {
     const root = node.getRootNode();
     return (
       node.assignedSlot ??
@@ -72,18 +74,24 @@ export function findTextFaults(): TextFault[] {
   };
 
   const roots: (Document | ShadowRoot)[] = [document];
+  const everything: Element[] = [];
   for (const root of roots) {
     for (const node of root.querySelectorAll("*")) {
+      everything.push(node);
       if (node.shadowRoot) {
         roots.push(node.shadowRoot);
       }
     }
   }
-  const dialog = roots.flatMap((root) => [...root.querySelectorAll("dialog:modal")]).at(-1);
+  const dialog = everything.filter((node) => node.matches("dialog:modal")).at(-1);
 
-  const isSeen = (node: Element): boolean =>
-    node.checkVisibility({ opacityProperty: true, visibilityProperty: true }) &&
-    (!dialog || isIn(node, dialog));
+  const isSeen = (node: Element): boolean => {
+    const withBox = [...upFrom(node)].find((one) => styleOf(one).display !== "contents") ?? node;
+    return (
+      withBox.checkVisibility({ opacityProperty: true, visibilityProperty: true }) &&
+      (!dialog || isIn(node, dialog))
+    );
+  };
 
   const describe = (node: Element): string =>
     [...upFrom(node)]
@@ -130,10 +138,25 @@ export function findTextFaults(): TextFault[] {
       Number.parseFloat(borderTopWidth) + Number.parseFloat(borderLeftWidth) > 0
     );
   };
+  const scaleOf = (node: Element): { readonly across: number; readonly down: number } => {
+    const { width, height } = node.getBoundingClientRect();
+    const { offsetWidth = node.clientWidth, offsetHeight = node.clientHeight } =
+      node as Partial<HTMLElement>;
+    return {
+      across: offsetWidth > 0 ? width / offsetWidth : 1,
+      down: offsetHeight > 0 ? height / offsetHeight : 1,
+    };
+  };
   const insideOf = (node: Element): Box => {
     const { left, top } = node.getBoundingClientRect();
-    const [x, y] = [left + node.clientLeft, top + node.clientTop];
-    return { left: x, right: x + node.clientWidth, top: y, bottom: y + node.clientHeight };
+    const { across, down } = scaleOf(node);
+    const [x, y] = [left + node.clientLeft * across, top + node.clientTop * down];
+    return {
+      left: x,
+      right: x + node.clientWidth * across,
+      top: y,
+      bottom: y + node.clientHeight * down,
+    };
   };
   const shared = (one: Box, other: Box): Box => ({
     left: Math.max(one.left, other.left),
@@ -146,6 +169,30 @@ export function findTextFaults(): TextFault[] {
     across: Math.max(outer.left - inner.left, inner.right - outer.right),
     down: Math.max(outer.top - inner.top, inner.bottom - outer.bottom),
   });
+
+  const hasGradientToSeeThrough = (node: Element): boolean =>
+    styleOf(node)
+      .backgroundImage.split(/, (?=[\w-]*(?:gradient|url|image-set)\()/)
+      .every((layer) =>
+        (layer.match(/\w+\([^()]*\)/g) ?? []).some((color) => alphaOf(color) < 0.5),
+      );
+  const isLookedThrough = (node: Element): boolean => {
+    const { width, height } = visualViewport as VisualViewport;
+    const beside = outOf(
+      { left: 0, top: 0, right: width, bottom: height },
+      node.getBoundingClientRect(),
+    );
+    const { backgroundColor, opacity, pointerEvents } = styleOf(node);
+    return (
+      Math.max(beside.across, beside.down) <= slack &&
+      (Number(opacity) < 0.5 ||
+        (alphaOf(backgroundColor) < 0.5 &&
+          (node.localName === "canvas" ||
+            pointerEvents === "none" ||
+            hasGradientToSeeThrough(node))))
+    );
+  };
+  const lookedThrough = new Set(everything.filter(isLookedThrough));
 
   const isInline = (node: Element): boolean =>
     ["inline", "contents"].includes(styleOf(node).display);
@@ -176,8 +223,8 @@ export function findTextFaults(): TextFault[] {
     }
   }
 
-  function wordsIn(text: Text): Word[] {
-    const size = Number.parseFloat(styleOf(text.parentElement as Element).fontSize);
+  function wordsIn(text: Text, scale: number): Word[] {
+    const size = Number.parseFloat(styleOf(above(text) as Element).fontSize) * scale;
     const range = document.createRange();
     return [...text.data.matchAll(/\S+/gu)].map((match) => {
       range.setStart(text, match.index);
@@ -190,8 +237,8 @@ export function findTextFaults(): TextFault[] {
     });
   }
 
-  const isRead = (holder: Element | null): holder is Element =>
-    holder !== null &&
+  const isRead = (holder: Element | undefined): holder is Element =>
+    holder !== undefined &&
     !/^(script|style|title|noscript|option|textarea)$/.test(holder.localName) &&
     isSeen(holder);
 
@@ -201,7 +248,7 @@ export function findTextFaults(): TextFault[] {
       const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
       while (walker.nextNode()) {
         const text = walker.currentNode as Text;
-        const holder = text.parentElement;
+        const holder = above(text);
         if (/\S/.test(text.data) && isRead(holder)) {
           const block = [...upFrom(holder)].find((one) => !isInline(one)) ?? holder;
           texts.set(block, [...(texts.get(block) ?? []), text]);
@@ -233,11 +280,12 @@ export function findTextFaults(): TextFault[] {
 
   const isTornWithoutDash = ({ word, boxes }: Word): boolean =>
     new Set(boxes.map(({ top }) => Math.round(top))).size > 1 &&
-    !/[-\u00ad/\u2013\u2014]/.test(word);
+    !(/[-\u00ad/\u2013\u2014]/.test(word) || breaksInsideWords.test(word));
 
   const readAll = (): Said[] =>
     [...textsByBlock()].map(([node, texts]) => {
-      const words = texts.flatMap(wordsIn);
+      const { down } = scaleOf(node);
+      const words = texts.flatMap((text) => wordsIn(text, down));
       return {
         node,
         text: texts.map(({ data }) => data.trim()).join(" "),
@@ -248,8 +296,9 @@ export function findTextFaults(): TextFault[] {
     });
 
   const isOnlySpoken = ({ node, lines }: Said): boolean =>
-    [...hidingBoxesOf(node)].some((outer) => least(insideOf(outer)) <= slack) ||
-    lines.every(({ right, bottom }) => right < -innerWidth || bottom < -innerHeight);
+    [...hidingBoxesOf(node)].some(
+      ({ clientWidth, clientHeight }) => Math.min(clientWidth, clientHeight) <= slack,
+    ) || lines.every(({ right, bottom }) => right < -innerWidth || bottom < -innerHeight);
 
   function findCut({ node, text, lines }: Said): void {
     let canRollDown = false;
@@ -325,7 +374,8 @@ export function findTextFaults(): TextFault[] {
 
   function findLonely({ node, text, lines }: Said): void {
     const hasRoomForTwo = lines.some(({ words }) => words > 1);
-    if (hasRoomForTwo && lines.length > 1 && lines.at(-1)?.words === 1) {
+    const endsWithOne = lines.length > 1 && lines.at(-1)?.words === 1;
+    if (hasRoomForTwo && endsWithOne && !breaksInsideWords.test(text)) {
       say("lonely-word", { node, text });
     }
   }
@@ -341,7 +391,7 @@ export function findTextFaults(): TextFault[] {
       if (isIn(one, node) || isIn(node, one)) {
         return undefined;
       }
-      if (isSolid(one)) {
+      if (isSolid(one) && !lookedThrough.has(one)) {
         return one;
       }
     }
@@ -430,7 +480,7 @@ export function findTextFaults(): TextFault[] {
 
   function findCutFields(): void {
     const pen = document.createElement("canvas").getContext("2d");
-    for (const field of roots.flatMap((root) => [...root.querySelectorAll("input")])) {
+    for (const field of everything.filter((node) => node instanceof HTMLInputElement)) {
       const words = field.value || field.placeholder;
       const hasNoWords = /^(checkbox|radio|range|color)$/.test(field.type);
       const isWrittenIn = field.matches(":focus");
@@ -465,8 +515,7 @@ export function findTextFaults(): TextFault[] {
     ![...upFrom(node)].some((one) => one.getAttribute("translate") === "no");
 
   function findLoose(all: readonly Said[]): void {
-    const spoken = roots
-      .flatMap((root) => [...root.querySelectorAll("*")])
+    const spoken = everything
       .filter(isSeen)
       .flatMap((node) =>
         spokenAttributes.map((name) => ({ node, name, text: node.getAttribute(name) ?? "" })),

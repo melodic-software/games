@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>Words with the brackets of the language for tests, and without</title>
+    <link rel="icon" href="data:,">
+  </head>
+  <body>
+    <p>[Ŝàvéd [three] tîmés]</p>
+    <p translate="no">The name of a person</p>
+    <p>#ff8800</p>
+    <p>Nobody translated this</p>
+    <button type="button" aria-label="[Ĉlôsé]">x</button>
+    <button type="button" aria-label="Close">x</button>
+    <script type="module">
+    document.documentElement.lang = new URLSearchParams(location.search).get("language");
+    </script>
+  </body>
+</html>

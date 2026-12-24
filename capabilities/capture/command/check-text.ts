@@ -72,7 +72,7 @@ export async function run(given: Given): Promise<CheckedText> {
       moments.push(seen);
       faults.push(...found.map((fault) => ({ ...fault, seen: [seen] })));
       if (folder !== undefined && found.length > 0) {
-        const file = join(folder, `${seen.replaceAll(/[^\w.-]/g, "-")}.png`);
+        const file = join(folder, `${seen.replaceAll(/[^\p{L}\p{M}\p{N}_.-]/gu, "-")}.png`);
         writePicture(file, await page.screenshot(), startedAt);
         pictures.push(file);
       }

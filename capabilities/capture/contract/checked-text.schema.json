@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "CheckedText",
-  "description": "Every fault that was measured in the words of a page. Words that are drawn on a canvas are not among them.",
+  "description": "Every fault that was measured in the words of a page. Not judged are words on a canvas or in an iframe, and those under a picture that fills the window and takes the clicks.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -27,7 +27,7 @@
     },
     "faults": {
       "type": "array",
-      "description": "Empty is good. The same fault at several moments is one entry, and the most frequent comes first.",
+      "description": "Empty is good, for all that is judged. The same fault at several moments is one entry, and the most frequent comes first.",
       "items": {
         "type": "object",
         "additionalProperties": false,
@@ -43,7 +43,7 @@
               "split-word",
               "loose-word"
             ],
-            "description": "cut: ends behind an edge. spill: leaves its box, and can still be read. overlap: words over words. covered: something lies over a part of it. lonely-word: a last line of one word. split-word: torn apart between two lines. loose-word: outside of the brackets that a page in en-XA puts around all it takes from its files of words."
+            "description": "cut: ends behind an edge. spill: leaves its box, and can still be read. overlap: words over words. covered: something lies over a part of it. lonely-word: a last line of one word. split-word: torn apart between two lines. Neither is judged in scripts whose lines may end inside a word, such as Chinese. loose-word: outside of the brackets that a page in en-XA puts around all it takes from its files of words."
           },
           "text": {
             "type": "string",

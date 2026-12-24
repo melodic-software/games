@@ -63,13 +63,15 @@
       width: 60px;
       overflow-wrap: anywhere;
     }
-    .rolls {
-      height: 60px;
-      overflow-y: auto;
+    .half {
+      transform: scale(0.5);
     }
-    .rolls b {
-      position: sticky;
-      top: 0;
+    .larger {
+      transform: scale(1.5);
+      transform-origin: 0 0;
+    }
+    .zoomed {
+      zoom: 1.5;
     }
     .spoken {
       position: absolute;
@@ -87,6 +89,10 @@
       width: 160px;
       margin-top: 30px;
     }
+    .hides i.fixed {
+      position: fixed;
+      right: 0;
+    }
     </style>
   </head>
   <body>
@@ -99,7 +105,8 @@
     <section style="gap: 150px;">
       <div class="box spill bad">These words leave the box they are in</div>
       <div class="box spill">These stay</div>
-      <shadow-box></shadow-box>
+      <shadow-box>Handed to a component</shadow-box>
+      <shadow-words class="box cut bad"></shadow-words>
     </section>
     <section>
       <div class="over bad"><span>One word</span><span>Another</span></div>
@@ -112,31 +119,47 @@
       <div class="lonely" style="width: 150px;">The last line has two of them</div>
       <div class="torn bad">Extraordinarily</div>
       <div class="torn">Short</div>
+      <div class="torn">Well-known</div>
       <div class="keyed bad"><i></i><button type="button">Longer than its key</button></div>
       <div class="keyed"><i></i><button type="button">On its key</button></div>
-      <div class="rolls">
-        <b>Head</b>
-        <p>First</p>
-        <p>Second</p>
-        <p>Third</p>
-      </div>
     </section>
     <section>
       <div><span class="spoken">Extraordinarily long words for a screen reader</span></div>
       <div class="hides">In its box <i>Placed freely, so nothing hides it</i></div>
+      <div class="hides">In its box <i class="fixed">Fixed to the window</i></div>
       <div><span class="cut">No box hides words in a line</span></div>
     </section>
+    <section style="gap: 150px;">
+      <div class="box cut half bad">Too long, although it is small</div>
+      <div class="box cut larger">These all fit well</div>
+      <div class="box cut zoomed">These all fit well</div>
+      <div class="larger">
+        <span class="spoken">For a screen reader</span>
+        <div class="cut bad" style="height: 17px;">Cut from below</div>
+      </div>
+    </section>
+    <section>
+      <div lang="zh">这一段文字比盒子宽，所以会自动换行。 中文</div>
+      <div lang="ja">この文は箱より長いので、自動的に折り返されます。 はい</div>
+      <div lang="ko">이 문장은 상자보다 길어서 자동으로넘어갑니다. 네</div>
+      <div lang="th">ข้อความนี้ยาวกว่ากล่องจึงขึ้นบรรทัดใหม่เอง ใช่</div>
+    </section>
     <script type="module">
-    customElements.define(
-      "shadow-box",
-      class extends HTMLElement {
-        connectedCallback() {
-          this.attachShadow({ mode: "open" }).innerHTML =
-            '<div class="inside bad" style="width:60px;overflow:hidden;white-space:nowrap">Cut in a component</div>';
-        }
-      },
-    );
-    document.documentElement.lang = new URLSearchParams(location.search).get("language") ?? "en";
+    const narrow = 'class="inside bad" style="width:60px;overflow:hidden;white-space:nowrap"';
+    const insides = {
+      "shadow-box": `<div ${narrow}>Cut in a component</div><div ${narrow}><slot></slot></div>`,
+      "shadow-words": "Words without an element of their own",
+    };
+    for (const [name, inside] of Object.entries(insides)) {
+      customElements.define(
+        name,
+        class extends HTMLElement {
+          connectedCallback() {
+            this.attachShadow({ mode: "open" }).innerHTML = inside;
+          }
+        },
+      );
+    }
     </script>
   </body>
 </html>

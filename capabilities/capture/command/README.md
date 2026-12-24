@@ -27,7 +27,11 @@ To find words that are cut off, leave their box, lie over each other or were nev
 npm run toolbox -- check-text --url http://localhost:5173 --steps every-view.steps.json --variants "letters=normal,largest&language=en,en-XA" --folder .work/faults
 ```
 
-It checks the words at each picture step, and with `--folder` it takes a picture only where it found a fault. Each fault is told once, with every moment in which it was seen. Words that a page paints into a canvas are not found, so look at pictures of those.
+It checks the words at each picture step, and with `--folder` it takes a picture only where it found a fault. Each fault is told once, with every moment in which it was seen. No faults does not mean that all is well in what it cannot judge:
+
+- Words that a page paints into a canvas. Look at pictures of those.
+- Words in an `iframe`. Check the address of the frame by itself.
+- Words under a picture that fills the window and takes the clicks. It counts as solid, so they count as hidden, and nothing is said when they lie over each other.
 
 On a computer with WSL, make Chrome on Windows the choice for all its captures: write `"browser": "windows-chrome"` into the settings of the person. [How tools fit together](../../toolbox/command/README.md) says where they are. For a page without 3D, `--browser local-chromium` is then the quicker choice, because it takes all sizes together.
 
@@ -68,8 +72,11 @@ No automatic test starts it, because it takes the graphics card of whoever works
 
 - **Sizes are taken together only when drawn in software.** They share the processors then, and frame times mean nothing anyway. With a graphics card they would slow each other down, so they wait for each other. Each page keeps its full time either way, because errors are caught during it.
 - **Sizes taken together each get a browser of their own.** All pages of one browser share its clipboard, so one size would paste what another one copied. They would also wait for each other to draw 3D. One more browser starts in a tenth of a second.
-- **`check-text` opens four pages at once, even with a graphics card.** It measures no times, and a full check can be a hundred moments. A heavy page then needs longer to load, so its `--patience` is longer than that of `capture`.
+- **`check-text` opens four pages at once, even with a graphics card.** It measures no times, and a full check can be a hundred moments. A heavy page then needs longer to load, so its `--patience` is longer than that of `capture`. The four then share one browser and its clipboard, so steps that copy and paste belong into a run with one size and one variant, or with `--browser local-chromium`.
 - **`check-text` waits a third of a second before each check**, so that what slides or fades has come to rest.
+- **`check-text` measures in dots of the window.** `getBoundingClientRect` counts `transform` and `zoom`, but `offsetWidth`, `clientWidth` and `fontSize` leave them out and are multiplied first.
+- **`check-text` looks through mist, sparks and dark rims.** That is a layer over the whole window that is faint, or that has no solid color and is a canvas, a gradient with a see-through color or a picture that lets clicks through. A smaller one counts as solid.
+- **`check-text` expects no whole words in Chinese, Japanese, Korean, Thai, Lao, Khmer and Burmese.** [Their lines may end where no space is](https://www.w3.org/International/articles/typography/linebreak), so `split-word` and `lonely-word` say nothing about them.
 - **`check-text` passes over what is meant**: a head that stays while its list rolls under it, a menu that opens over the page, the page under an open dialog, and a field that somebody writes in.
 - **`check-text` passes over words that only screen readers get**: in a box of one dot, or more than a whole window out of sight. A box that can be rolled sideways still counts as cutting its words, because nobody rolls sideways to read one.
 - **An error of the page is part of the answer**, so a size that fails does not stop the others. Only what stops the browser ends the capture.

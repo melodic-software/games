@@ -36,8 +36,12 @@ describe("the words of a page in a real browser", { concurrency: 3, ...withChrom
       new Set([
         "covered: Half hidden",
         "cut: A hint that is longer than its field",
+        "cut: Cut from below",
         "cut: Cut in a component",
+        "cut: Handed to a component",
         "cut: These words are longer than the box",
+        "cut: Too long, although it is small",
+        "cut: Words without an element of their own",
         "lonely-word: The last line has one alone",
         "overlap: One word / Another",
         "spill: Longer than its key",
@@ -45,7 +49,7 @@ describe("the words of a page in a real browser", { concurrency: 3, ...withChrom
         "split-word: Extraordinarily",
       ]),
     );
-    assert.equal(faults.length, 9);
+    assert.equal(faults.length, 13);
     assert.ok(faults.every(({ where }) => where.includes("bad")));
     assert.deepEqual(
       new Map(faults.flatMap(({ text, other }) => (other ? [[text, other]] : []))),
@@ -65,10 +69,65 @@ describe("the words of a page in a real browser", { concurrency: 3, ...withChrom
     );
   });
 
+  test("what is meant to lie over words is no fault, and nothing under a dialog is one", async () => {
+    const { faults, errors } = await check("text-passed-over.html", {
+      steps: stepsFrom(
+        { picture: "start" },
+        { click: "#field" },
+        { picture: "writes" },
+        { click: "#open-menu" },
+        { picture: "menu" },
+        { click: "#open-dialog" },
+        { picture: "dialog" },
+      ),
+    });
+    assert.deepEqual(errors, []);
+    assert.deepEqual(
+      faults.map(({ kind, text, seen }) => [kind, text, seen]),
+      [
+        [
+          "cut",
+          "Cut, but nobody reads it under a dialog",
+          ["start 1280x720", "writes 1280x720", "menu 1280x720"],
+        ],
+        ["cut", "Cut until somebody writes here", ["start 1280x720", "menu 1280x720"]],
+      ],
+    );
+  });
+
+  test("words are judged through a layer over the window, unless it hides them", async () => {
+    const { faults } = await check("text-under-layer.html", {
+      variants: "layer=none,rim,mist,night,sparks,curtain,panel,patch,picture",
+    });
+    assert.deepEqual(
+      faults.map(({ kind, seen }) => [kind, seen.map((moment) => moment.split("=")[1])]),
+      [["overlap", ["none", "rim", "mist", "night", "sparks"]]],
+    );
+  });
+
   test("in the language for tests, words that nobody translated are found", async () => {
-    const { faults } = await check("text-faults.html", { variants: "language=en-XA" });
-    assert.ok(faults.some(({ kind, text }) => kind === "loose-word" && text === "Short"));
-    assert.ok(faults.every(({ seen }) => seen.join() === "open 1280x720 language=en-XA"));
+    const { faults } = await check("text-in-brackets.html", { variants: "language=en,en-XA" });
+    assert.deepEqual(
+      faults.map(({ kind, text, seen }) => [kind, text, seen]),
+      ["Nobody translated this", "aria-label: Close"].map((text) => [
+        "loose-word",
+        text,
+        ["open 1280x720 language=en-XA"],
+      ]),
+    );
+  });
+
+  test("each variant gets a picture of its own, in every script", async () => {
+    const { errors, pictures } = await check("words-over-scene.html", {
+      size: "700x400",
+      folder: join(scratch, "scripts"),
+      variants: "name=ä,ö,कि,की",
+    });
+    assert.deepEqual(errors, []);
+    assert.deepEqual(
+      pictures.map((file) => basename(file)),
+      ["ä", "ö", "कि", "की"].map((name) => `open-700x400-name-${name}.png`),
+    );
   });
 
   test("a fault that comes back is told once, with a picture of each moment", async () => {
@@ -79,7 +138,7 @@ describe("the words of a page in a real browser", { concurrency: 3, ...withChrom
       variants: "way=to/and fro",
     });
     assert.equal(moments, 2);
-    assert.equal(faults.length, 9);
+    assert.equal(faults.length, 13);
     const way = "1280x720 way=to/and fro";
     assert.ok(faults.every(({ seen }) => seen.join() === `first ${way},second ${way}`));
     assert.deepEqual(
