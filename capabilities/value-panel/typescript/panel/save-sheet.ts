@@ -53,9 +53,10 @@ export function saveSheet(state: PanelState, store: SetStore) {
     say(told, word("save.saving"));
     told.classList.remove("problem");
     try {
+      const sent = book.sending(subject);
       const set = { name, values: book.valuesOf(subject) };
       await withinTime({ milliseconds }, () => store.save(subject, set));
-      book.keepAs(subject, name);
+      book.keepAs(subject, name, sent);
       say(told, word("save.saved"));
       setTimeout(() => node.close(), closesAfter);
     } catch (error) {

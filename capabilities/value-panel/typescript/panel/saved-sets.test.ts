@@ -14,6 +14,7 @@ interface Shelf {
   readonly page: Page;
   readonly sent: { readonly path: string; readonly set: string }[];
   refusal?: Answer;
+  answersAfter?: Promise<void>;
 }
 
 async function openShelf(t: TestContext): Promise<Shelf> {
@@ -30,6 +31,7 @@ async function openShelf(t: TestContext): Promise<Shelf> {
       assert.equal(request.headers()["content-type"], "application/json");
       shelf.sent.push({ path, set: request.postData() ?? "" });
     }
+    await shelf.answersAfter;
     const kept = shelf.sent.filter((one) => one.path === path).map(({ set }) => JSON.parse(set));
     await route.fulfill({ json: kept });
   });
@@ -103,4 +105,25 @@ test("sets that cannot be read are told, and the start is still offered", inBrow
   await page.getByRole("menuitem", { name: "Start" }).click();
   await page.locator(".set-a").getByText("edited").waitFor({ state: "hidden" });
   assert.equal(await valueOne(page).getAttribute("aria-valuenow"), "5");
+});
+
+test("A value changed while a slow server saved could not be saved.", inBrowser, async (t) => {
+  const shelf = await openShelf(t);
+  const { page, sent } = shelf;
+  const { promise, resolve } = Promise.withResolvers<void>();
+  shelf.answersAfter = promise;
+  await turnTo(page, "8");
+  await page.keyboard.press("Control+s");
+  await page.getByLabel("Name of this set").fill("Gale");
+  await page.keyboard.press("Enter");
+  await page.getByRole("dialog").getByText("Saving").waitFor();
+  await page.keyboard.press("Escape");
+  await turnTo(page, "3");
+  await page.keyboard.press("b");
+  resolve();
+  const setA = page.locator(".set-a");
+  await setA.getByText("Gale").waitFor();
+  await setA.getByText("edited").waitFor();
+  assert.equal(JSON.parse(sent[0]?.set ?? "{}").values.values["Value 1"].now, 8);
+  assert.ok(await page.getByRole("button", { name: "Save" }).isEnabled());
 });

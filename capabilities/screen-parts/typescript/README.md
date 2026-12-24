@@ -19,6 +19,7 @@ await screen.ready;
 - **A screen is a shadow root over the page.** Neither can disturb the styles or the keys of the other. A click goes through to the page, except on an element with the class `takes-hands`.
 - **A held key acts once.** Only an action with `repeats: true` goes on while its key is down.
 - **`keepKeys(true)`** gives every key to one screen, such as a question that has to be answered first. When several screens ask for it, the last one has the keys.
+- **While a sheet or a menu is open,** no screen takes its keys, unless one of them keeps all keys.
 - **`styles` are for this screen alone.** They come last, so they win. A part of another package brings its own with `screen.wear(address)`.
 - **A person chooses** the size of the letters and the amount of movement in the sheet of keys, for all screens of the page. `?letters=largest` in the address shows a page in that size and remembers nothing.
 - **A wheel** says how many steps it was turned, and shows nothing by itself: answer with `show`.

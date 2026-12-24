@@ -76,3 +76,26 @@ test("The left arrow on a lever without a choice passed over the last.", inBrows
   });
   assert.deepEqual(chosen, ["c", "a"]);
 });
+
+test("Behind an open sheet, another screen still took the keys.", inBrowser, async (t) => {
+  const page = await openExample(t);
+  await page.evaluate(async () => {
+    const { openScreen }: typeof import("../index.ts") = Reflect.get(globalThis, "parts");
+    const behind = openScreen({ name: "behind" });
+    const press = (): unknown => Reflect.get(globalThis, "heard").push("behind");
+    behind.listen([{ keys: ["v", "Escape"], shown: "", does: "", group: "", press }]);
+    Object.assign(globalThis, { behind });
+  });
+  const sheet = page.getByRole("dialog");
+  assert.deepEqual(await heardAfter(page, "v"), ["behind"]);
+  await page.keyboard.press("k");
+  await sheet.waitFor();
+  assert.ok(!(await heardAfter(page, "v", "Escape")).includes("behind"));
+  await sheet.waitFor({ state: "hidden" });
+  assert.deepEqual(await heardAfter(page, "v"), ["behind"]);
+
+  await page.keyboard.press("k");
+  await sheet.waitFor();
+  await page.evaluate(() => Reflect.get(globalThis, "behind").keepKeys(true));
+  assert.deepEqual(await heardAfter(page, "v"), ["behind"], "a screen that keeps all keys does");
+});

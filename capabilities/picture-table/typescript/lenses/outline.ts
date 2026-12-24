@@ -27,8 +27,11 @@ function neighborsOf(index: number, { width, count }: Dots): readonly number[] {
   ].filter((next) => next >= 0 && next < count);
 }
 
-const isStartOfFlood = (index: number, { width }: Dots): boolean =>
-  index < width || index % width === 0 || index % width === width - 1;
+const isStartOfFlood = (index: number, { data, width, count }: Dots): boolean =>
+  index < width ||
+  index % width === 0 ||
+  index % width === width - 1 ||
+  (index >= count - width && apart(data, 0, index) < nearEdge);
 
 function backdropOf(dots: Dots): Uint8Array {
   const { data, count } = dots;

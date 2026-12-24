@@ -17,13 +17,17 @@ async function openTable(t: TestContext): Promise<Page> {
 
 const drawing = `<svg xmlns="http://www.w3.org/2000/svg" width="400" height="600">
   <rect width="400" height="600" fill="#d8dcd0"/><circle cx="200" cy="300" r="90" fill="#223"/></svg>`;
+const legs = drawing.replace(
+  /<circle.*\/>/,
+  '<path d="M80 600V200H320V600H240V300H160V600Z" fill="#223"/>',
+);
 let isDown = false;
 const anotherSite = createServer(({ url }, response) => {
-  if (url === "/open.svg") {
+  if (url !== "/closed.svg") {
     response.setHeader("access-control-allow-origin", "*");
   }
   response.writeHead(isDown ? 503 : 200, { "content-type": "image/svg+xml" });
-  response.end(isDown ? "" : drawing);
+  response.end(isDown ? "" : url === "/legs.svg" ? legs : drawing);
 });
 if (!inBrowser.skip) {
   await once(anotherSite.listen(0, "127.0.0.1"), "listening");
@@ -224,3 +228,16 @@ test(
     }
   },
 );
+
+test("The gap between two legs that reach the lower edge was filled.", inBrowser, async (t) => {
+  const page = await openPicture(t, { picture: "legs.svg", look: "--cap: white; --slot: black" });
+  const reds = await page.locator(".pane canvas").evaluate((canvas: HTMLCanvasElement) => {
+    const pen = canvas.getContext("2d");
+    const places = { besideLegs: [40, 500], gap: [200, 500], leg: [120, 500], foot: [120, 599] };
+    return Object.entries(places).map(([name, [x = 0, y = 0]]) => [
+      name,
+      pen?.getImageData(x, y, 1, 1).data[0],
+    ]);
+  });
+  assert.deepEqual(Object.fromEntries(reds), { besideLegs: 255, gap: 255, leg: 0, foot: 0 });
+});

@@ -15,7 +15,7 @@ table.show({ names: ["A", "B"], chosen: "B", marks: new Map() });
 
 `npm run example --workspace capabilities/picture-table/typescript` opens a page to try it on.
 
-- **A lens** shows something else in the place of every picture: `table.wear(outlineLens)`. A `Lens` of your own draws a layer over the picture.
+- **A lens** shows something else in the place of every picture: `table.wear(outlineLens)`. A `Lens` of your own draws a layer over the picture. The outline takes for backdrop what an edge can reach. A figure may be cut off by the lower edge, so there only what looks like the backdrop counts.
 - **`hang` keeps what was loaded** under the name of a set. Hang the set again with other pictures, and only the new ones are loaded.
 - **Tables that share one `Looking`** are looked at in the same place at once.
 - **`startMatching`** asks for the same thing in every picture, such as an eye, and then lays all of them on it. `matched` is called after every one. Without a mouse, `aimBy` moves a ring over the picture that is asked for, and `takeAim` takes the spot under it.

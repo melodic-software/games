@@ -164,3 +164,33 @@ test("Undo and redo took the name from a set that was saved.", () => {
   assert.deepEqual(goBy(-1), ["", false]);
   assert.deepEqual(goBy(1), ["Same", false], "also when a set was loaded that changes nothing");
 });
+
+test("A slow save called values saved that were changed after it was sent.", () => {
+  const book = new ValueBook([kites]);
+  const seen = (): unknown[] => [book.nameOf("kites", "A"), book.isUnsaved("kites", "A")];
+  book.set(wind, 12);
+  const gale = book.sending("kites");
+  book.set(wind, 15);
+  book.keepAs("kites", "Gale", gale);
+  assert.deepEqual(seen(), ["Gale", true]);
+  book.goTo(1);
+  assert.deepEqual(seen(), ["Gale", false], "what was sent is saved");
+  book.goTo(2);
+  assert.deepEqual(seen(), ["Gale", true]);
+
+  const storm = book.sending("kites");
+  book.goTo(0);
+  book.keepAs("kites", "Storm", storm);
+  assert.deepEqual(seen(), ["", false], "undone before the answer came");
+  book.goTo(2);
+  assert.deepEqual(seen(), ["Storm", false]);
+
+  const breeze = book.sending("kites");
+  book.load("kites", { name: "Calm", settings: { windSpeed: 2 } });
+  book.activate("kites", "B");
+  book.keepAs("kites", "Breeze", breeze);
+  assert.deepEqual(seen(), ["Calm", false], "another set was put there meanwhile");
+  assert.equal(book.nameOf("kites", "B"), "", "the set in use now was not the one sent");
+  book.goTo(2);
+  assert.deepEqual(seen(), ["Breeze", false]);
+});

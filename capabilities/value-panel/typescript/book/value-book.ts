@@ -31,6 +31,12 @@ interface Change {
   to: Settings;
   readonly names: { before: string; after: string };
 }
+interface Sent {
+  readonly slot: Slot;
+  readonly settings: Settings;
+  readonly lastBefore: Change | undefined;
+  readonly nextThen: Change | undefined;
+}
 
 export interface History {
   readonly place: number;
@@ -282,25 +288,57 @@ export class ValueBook {
     this.#tell(subject);
   }
 
-  /** The set in use was saved under this name. */
-  keepAs(subject: string, name: string): void {
+  /** The set in use now, for keepAs. Values may change until the answer comes. */
+  sending(subject: string): Sent {
     this.settle();
-    this.#pagesOf(subject).kept.set(name, this.settingsOf(subject));
-    this.#rename(subject, name);
+    const slot = this.activeOf(subject);
+    const { done, ahead } = this.#changesOf(subject, slot);
+    return {
+      slot,
+      settings: this.settingsOf(subject),
+      lastBefore: done.at(-1),
+      nextThen: ahead[0],
+    };
+  }
+
+  /** What was sent is saved under this name. Left out, that is the set in use now. */
+  keepAs(subject: string, name: string, sent = this.sending(subject)): void {
+    this.#pagesOf(subject).kept.set(name, sent.settings);
+    this.#rename(subject, name, sent);
     this.#tell(subject);
   }
 
-  #rename(subject: string, name: string): void {
-    const slot = this.activeOf(subject);
-    this.#pagesOf(subject).sets[slot].name = name;
+  #changesOf(subject: string, slot: Slot): { done: Change[]; ahead: Change[] } {
     const isHere = (change: Change): boolean => change.subject === subject && change.slot === slot;
-    const last = this.#changes.slice(0, this.#place).findLast(isHere);
-    const next = this.#changes.slice(this.#place).find(isHere);
-    if (last) {
-      last.names.after = name;
+    return {
+      done: this.#changes.slice(0, this.#place).filter(isHere),
+      ahead: this.#changes.slice(this.#place).filter(isHere),
+    };
+  }
+
+  #rename(subject: string, name: string, { slot, lastBefore, nextThen }: Sent): void {
+    const { done, ahead } = this.#changesOf(subject, slot);
+    const all = [...done, ...ahead];
+    if (lastBefore && !all.includes(lastBefore)) {
+      return;
     }
-    if (next) {
-      next.names.before = name;
+    const later = lastBefore ? all.slice(all.indexOf(lastBefore) + 1) : all;
+    const isMadeSinceSending = later[0] !== nextThen;
+    const named = [lastBefore];
+    if (lastBefore) {
+      lastBefore.names.after = name;
+    }
+    for (const change of later) {
+      const isSameSet = change.names.before === change.names.after;
+      change.names.before = name;
+      if (!isMadeSinceSending || !isSameSet) {
+        break;
+      }
+      change.names.after = name;
+      named.push(change);
+    }
+    if (named.includes(done.at(-1))) {
+      this.#pagesOf(subject).sets[slot].name = name;
     }
   }
 
@@ -339,7 +377,7 @@ export class ValueBook {
     const name = this.nameOf(subject, slot);
     const names = { before: name, after: given.name ?? name };
     if (moved.length === 0) {
-      this.#rename(subject, names.after);
+      this.#rename(subject, names.after, this.sending(subject));
       this.#tell(subject);
       return undefined;
     }

@@ -29,12 +29,20 @@ const openSheet = "dialog[open], .menu";
 const listeners = new Set<Listener>();
 const keepers = new Set<ShadowRoot>();
 
+const seenScreens = (): (ShadowRoot | null)[] =>
+  [...document.querySelectorAll("[data-screen]:not([hidden])")].map(({ shadowRoot }) => shadowRoot);
+
 function hear(event: KeyboardEvent): void {
   const keeper = [...keepers].at(-1);
   if (keeper && !event.composedPath().includes(keeper)) {
     event.stopImmediatePropagation();
   }
-  [...listeners].some(({ root, takes }) => (!keeper || root === keeper) && takes(event));
+  const isUnderSheet = (keeper ? [keeper] : seenScreens()).some((root) =>
+    root?.querySelector(openSheet),
+  );
+  if (!isUnderSheet) {
+    [...listeners].some(({ root, takes }) => (!keeper || root === keeper) && takes(event));
+  }
 }
 const startHearing = (): void => addEventListener("keydown", hear, { capture: true });
 
@@ -65,7 +73,7 @@ export function listenForKeys(root: ShadowRoot, actions: readonly KeyAction[]): 
     takes(event) {
       const [target] = event.composedPath();
       const action = actionFor(event, holderOf(target), actions);
-      if (!action || event.altKey || root.querySelector(openSheet)) {
+      if (!action || event.altKey) {
         return false;
       }
       event.preventDefault();
