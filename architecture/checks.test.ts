@@ -224,6 +224,29 @@ refuses("Unreal rules that need the engine", /may depend only on Core/, (root) =
     'PublicDependencyModuleNames.AddRange(new string[] { "Core", "Engine" });',
   ),
 );
+const buildFile = (modules: string) => (root: string) =>
+  put(
+    root,
+    "games/tides/Source/TideRules/TideRules.Build.cs",
+    `public class TideRules : ModuleRules\n{\n  public TideRules(ReadOnlyTargetRules Target) : base(Target)\n  {\n${modules}\n  }\n}\n`,
+  );
+refuses(
+  "Unreal rules that need the engine, in a file of many lines",
+  /may depend only on Core/,
+  buildFile('    PublicDependencyModuleNames.AddRange(new string[] { "Core", "Engine" });'),
+);
+accepts(
+  "Unreal rules that name the engine only in a comment",
+  buildFile(
+    '    PublicDependencyModuleNames.Add("Core");\n    // PublicDependencyModuleNames.Add("Engine");',
+  ),
+);
+accepts(
+  "Unreal rules that name a folder after their modules",
+  buildFile(
+    '    PublicDependencyModuleNames.AddRange(new string[] { "Core" });\n    PublicIncludePaths.Add(Path.Combine(ModuleDirectory, "Public"));',
+  ),
+);
 accepts(
   "a comment in rules that mentions luck",
   addRule("// Never Math.random, see chance.rules.ts"),

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { cpSync, mkdtempSync, openSync, readFileSync } from "node:fs";
+import { closeSync, cpSync, mkdtempSync, openSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import test from "node:test";
 
@@ -143,10 +143,10 @@ function checkBeforePush(root: string, told: string): string {
   put(root, ".git/told", told);
   const heard = join(root, ".git/heard");
   const words = ["architecture/check.ts", "--root", root, "--files-only", "--before-push"];
-  spawnSync(process.execPath, words, {
-    cwd: house,
-    stdio: [openSync(join(root, ".git/told"), "r"), openSync(heard, "w"), "inherit"],
-  });
+  const [input, output] = [openSync(join(root, ".git/told"), "r"), openSync(heard, "w")];
+  spawnSync(process.execPath, words, { cwd: house, stdio: [input, output, "inherit"] });
+  closeSync(input);
+  closeSync(output);
   return readFileSync(heard, "utf8");
 }
 test("a push is held to the branches it sends, and not to the one that is checked out", () => {

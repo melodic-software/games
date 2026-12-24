@@ -22,9 +22,10 @@
   "rules": [
     {
       "files": ["Source/*Rules/*.Build.cs"],
+      "comments": "//.*|/\\*[\\s\\S]*?\\*/",
       "mustHave": [
         {
-          "pattern": "^(?![\\s\\S]*DependencyModuleNames[\\s\\S]*\"(?!Core\"|\\w*Rules\")\\w+\")",
+          "pattern": "(?<![\\s\\S])(?![\\s\\S]*DependencyModuleNames[^;]*\"(?!Core\"|\\w*Rules\")\\w+\")",
           "because": "Rules may depend only on Core and on other modules whose names end in Rules"
         }
       ]

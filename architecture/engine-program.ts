@@ -54,8 +54,7 @@ async function fetchEngine(game: Needs): Promise<string> {
     return `${name}: no download is known for ${computer}`;
   }
   const home = homeOf(game);
-  const program = join(home, download.program);
-  if (existsSync(program)) {
+  if (existsSync(join(home, download.program))) {
     return `${name}: ready`;
   }
   const response = await fetch(download.address);
@@ -63,13 +62,26 @@ async function fetchEngine(game: Needs): Promise<string> {
   if (createHash("sha512").update(bytes).digest("hex") !== download.sha512) {
     throw new Error(`${download.address} is not the file we expect. Nothing was kept.`);
   }
-  rmSync(home, { recursive: true, force: true });
-  mkdirSync(home, { recursive: true });
-  const archive = join(home, basename(new URL(download.address).pathname));
-  writeFileSync(archive, bytes);
-  unpack(archive, home, program);
-  chmodSync(program, 0o755);
+  keepEngine(bytes, download, home);
   return `${name}: downloaded`;
+}
+
+interface Download {
+  readonly address: string;
+  readonly program: string;
+}
+
+/** The folder gets its name last, so an engine that was only partly unpacked never looks ready. */
+export function keepEngine(bytes: Buffer, { address, program }: Download, home: string): void {
+  const unfinished = `${home}.unfinished`;
+  rmSync(unfinished, { recursive: true, force: true });
+  mkdirSync(unfinished, { recursive: true });
+  const archive = join(unfinished, basename(new URL(address).pathname));
+  writeFileSync(archive, bytes);
+  unpack(archive, unfinished, join(unfinished, program));
+  chmodSync(join(unfinished, program), 0o755);
+  rmSync(home, { recursive: true, force: true });
+  renameSync(unfinished, home);
 }
 
 /** Some engines come as an archive, others as the program itself. */
