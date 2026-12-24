@@ -27,10 +27,7 @@ The rest of this file is for changing the tool.
 
 ## Adding a browser
 
-Add one file to `browsers/` that exports what `browser-adapter.ts` asks for. The setting, its help and the checks follow by themselves.
-
-- Hand each clean-up to `cleanUp` before waiting for anything. It runs after success, failure and interruption alike, and no failure in it can hide the first one.
-- Set `needsGraphicsCard` if people choose this browser for its real graphics. It then refuses to run in software instead of misleading them.
+Add one file to `browsers/` that exports what `browser-adapter.ts` asks for. The setting, its help and the checks follow by themselves. A clean-up that fails cannot hide the first failure.
 
 ## The page's own server
 
@@ -78,4 +75,4 @@ No automatic test starts it, because it takes the graphics card of whoever works
 
 ## Known limit
 
-`kill -9` on a capture stops the browser and the server, but leaves their folders in the temporary folder.
+`kill -9` on a capture stops the browser and the server, but leaves the folders of the server and of `local-chromium` in the temporary folder.
