@@ -4,7 +4,7 @@ function holderOf(target: EventTarget | undefined): Holder {
   if (!(target instanceof HTMLElement)) {
     return "nothing";
   }
-  const role = target.getAttribute("role") ?? "";
+  const role = target.getAttribute("role");
   const isTyping =
     target.isContentEditable ||
     target instanceof HTMLTextAreaElement ||
@@ -13,8 +13,11 @@ function holderOf(target: EventTarget | undefined): Holder {
   if (isTyping) {
     return "writing";
   }
-  if (role === "slider" || role === "radio") {
-    return role === "slider" ? "slider" : "choice";
+  if (role === "slider") {
+    return "slider";
+  }
+  if (role === "radio") {
+    return "choice";
   }
   return target instanceof HTMLButtonElement || target instanceof HTMLAnchorElement
     ? "button"

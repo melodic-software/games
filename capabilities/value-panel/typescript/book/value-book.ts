@@ -31,6 +31,10 @@ interface Change {
   to: Settings;
   readonly names: { before: string; after: string };
 }
+interface Touch {
+  readonly by: string;
+  readonly at: number;
+}
 interface Sent {
   readonly slot: Slot;
   readonly settings: Settings;
@@ -49,6 +53,8 @@ export interface History {
 const startName = "";
 export const otherSlot: Readonly<Record<Slot, Slot>> = { A: "B", B: "A" };
 
+export const settingsIn = ({ values }: Values): Settings =>
+  Object.fromEntries(Object.entries(values).map(([id, { now }]) => [id, now]));
 const startOf = ({ values }: Values): Settings =>
   Object.fromEntries(Object.entries(values).map(([id, { start }]) => [id, start]));
 
@@ -62,13 +68,11 @@ export class ValueBook {
   #open: { readonly key: string; readonly change: Change } | undefined;
   readonly #listeners: ((subject: string) => void)[] = [];
   /** By subject: who touched which value last. The one touched last stands last. */
-  readonly #touched = new Map<string, Map<string, { by: string; at: number }>>();
+  readonly #touched = new Map<string, Map<string, Touch>>();
 
   constructor(lists: readonly Values[]) {
     for (const list of lists) {
-      const settings = Object.fromEntries(
-        Object.entries(list.values).map(([id, { now }]) => [id, now]),
-      );
+      const settings = settingsIn(list);
       this.#pages.set(list.subject, {
         list,
         active: "A",
@@ -168,8 +172,8 @@ export class ValueBook {
 
   /** One line for each value that is not at its start, in the order they were last touched. */
   changed(subject: string): readonly Changed[] {
-    const touched = this.#touched.get(subject) ?? new Map<string, { by: string; at: number }>();
-    const order = [...touched.keys()];
+    const touched = this.#touched.get(subject);
+    const order = [...(touched?.keys() ?? [])];
     const placeOf = (id: string): number => order.indexOf(id);
     return this.idsOf(subject, (spot) => this.isChanged(spot))
       .toSorted((one, other) => placeOf(one) - placeOf(other))
@@ -177,8 +181,8 @@ export class ValueBook {
         id,
         from: this.valueOf({ subject, id }).start,
         to: this.now({ subject, id }),
-        by: touched.get(id)?.by ?? this.by,
-        at: touched.get(id)?.at ?? 0,
+        by: touched?.get(id)?.by ?? this.by,
+        at: touched?.get(id)?.at ?? 0,
       }));
   }
 
@@ -399,7 +403,7 @@ export class ValueBook {
   #write(subject: string, slot: Slot, settings: Settings): void {
     const set = this.#pagesOf(subject).sets[slot];
     set.settings = { ...set.settings, ...settings };
-    const touched = this.#touched.get(subject) ?? new Map<string, { by: string; at: number }>();
+    const touched = this.#touched.get(subject) ?? new Map<string, Touch>();
     for (const id of Object.keys(settings)) {
       touched.delete(id);
       touched.set(id, { by: this.by, at: Date.now() });

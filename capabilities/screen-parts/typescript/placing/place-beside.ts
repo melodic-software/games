@@ -24,10 +24,19 @@ interface Placed {
   readonly hidden: number;
 }
 
+interface Stretch {
+  readonly from: number;
+  readonly to: number;
+  readonly gap: number;
+}
+
 const firstMatters = 4;
 
 const shared = (from: number, to: number, [start, end]: readonly [number, number]): number =>
   Math.max(0, Math.min(to, end) - Math.max(from, start));
+
+const fitIn = (at: number, size: number, { from, to, gap }: Stretch): number =>
+  clamp(at, from + gap, Math.max(from + gap, to - size - gap));
 
 const areaOf = ({ left, right, top, bottom }: Box): number =>
   Math.max(1, (right - left) * (bottom - top));
@@ -44,10 +53,8 @@ export const windowBox = (): Box => ({ left: 0, top: 0, right: innerWidth, botto
 export function besidePlace({ width, height }: Card, { things, room, gap }: Surroundings): Placed {
   const [first] = things;
   const inside = (left: number, top: number): Box => {
-    const [x, y] = [
-      clamp(left, room.left + gap, Math.max(room.left + gap, room.right - width - gap)),
-      clamp(top, room.top + gap, Math.max(room.top + gap, room.bottom - height - gap)),
-    ];
+    const x = fitIn(left, width, { from: room.left, to: room.right, gap });
+    const y = fitIn(top, height, { from: room.top, to: room.bottom, gap });
     return { left: x, right: x + width, top: y, bottom: y + height };
   };
   const sides = things.flatMap(({ left, right }) => [right + gap, left - gap - width]);
@@ -82,6 +89,6 @@ export function placeBeside(node: HTMLElement, around: Surroundings): number {
 
 /** A card that grew stays on its side of the thing, and moves up only as far as it must. */
 export function keepInside(node: HTMLElement, { room, gap }: Omit<Surroundings, "things">): void {
-  const lowest = Math.max(room.top + gap, room.bottom - node.offsetHeight - gap);
-  node.style.top = `${Math.round(clamp(node.offsetTop, room.top + gap, lowest))}px`;
+  const stretch = { from: room.top, to: room.bottom, gap };
+  node.style.top = `${Math.round(fitIn(node.offsetTop, node.offsetHeight, stretch))}px`;
 }

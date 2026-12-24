@@ -59,7 +59,7 @@
 .finder-field .icon {
   position: absolute;
   left: calc(0.625 * var(--u));
-  top: calc(50% - calc(0.5 * var(--u)));
+  top: calc(50% - 0.5 * var(--u));
   color: var(--on-cap-soft);
   pointer-events: none;
 }
@@ -156,9 +156,6 @@
   justify-content: space-between;
   gap: calc(0.5 * var(--u));
   padding: calc(1 * var(--u)) 0 calc(0.625 * var(--u));
-}
-.list-owner[hidden] {
-  display: none;
 }
 .list-owner h3 {
   font-size: var(--title);

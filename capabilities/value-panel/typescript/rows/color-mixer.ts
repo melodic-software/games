@@ -72,10 +72,12 @@ export function colorMixer({ name, known, change, settle }: Given): ColorMixer {
   }
   const faders: readonly {
     readonly part: keyof Mix;
+    readonly words: string;
     readonly max: number;
     readonly fader: Fader;
   }[] = parts.map(({ part, words, max }) => ({
     part,
+    words,
     max,
     fader: fader({
       name: `${name}: ${words}`,
@@ -144,8 +146,8 @@ export function colorMixer({ name, known, change, settle }: Given): ColorMixer {
     node: make(
       "div",
       { class: "mixer" },
-      ...faders.map(({ fader: one }, index) =>
-        make("div", { class: "mixer-row" }, make("span", {}, parts[index]?.words ?? ""), one.node),
+      ...faders.map(({ words, fader: one }) =>
+        make("div", { class: "mixer-row" }, make("span", {}, words), one.node),
       ),
       make("div", { class: "mixer-foot" }, swatches, canPick ? drop : undefined),
     ),
@@ -153,8 +155,8 @@ export function colorMixer({ name, known, change, settle }: Given): ColorMixer {
       if (color !== sent) {
         sent = color;
         mix = asMix(color, mix);
+        paint();
       }
-      paint();
       offer();
     },
   };

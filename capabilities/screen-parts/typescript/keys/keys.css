@@ -51,7 +51,7 @@ kbd {
   box-shadow:
     inset 0 1px 0 var(--cap-shine),
     0 var(--lift) 0 var(--side),
-    0 calc(var(--lift) + calc(0.1875 * var(--u))) calc(0.4375 * var(--u)) var(--shade);
+    0 calc(var(--lift) + 0.1875 * var(--u)) calc(0.4375 * var(--u)) var(--shade);
   font-weight: 680;
   line-height: 1.05;
   white-space: nowrap;
@@ -176,7 +176,7 @@ kbd {
   display: grid;
   grid-template-columns: repeat(var(--stops), 1fr);
   padding: var(--rim);
-  border-radius: calc(var(--round) + calc(0.1875 * var(--u)));
+  border-radius: calc(var(--round) + 0.1875 * var(--u));
   background: var(--slot);
   box-shadow:
     inset 0 calc(0.125 * var(--u)) calc(0.25 * var(--u)) var(--shade-deep),
@@ -314,9 +314,7 @@ kbd {
   margin-bottom: calc(1 * var(--u));
 }
 .key-help h2 {
-  font-size: var(--title);
   font-stretch: 114%;
-  font-weight: 760;
 }
 .key-help-groups {
   columns: calc(16 * var(--u));

@@ -32,6 +32,7 @@ const steps: Readonly<Record<string, number>> = {
 export function lever<Value extends string>(given: Given<Value>): Lever<Value> {
   const { name, options, choose, look } = given;
   let now = given.now;
+  const placeOf = (value: Value): number => options.findIndex((option) => option.value === value);
   const cap = make("span", { class: "lever-cap" });
   const notes = options.map(() => make("small", { hidden: true }));
   const stops = options.map(({ value, words }, index) =>
@@ -53,7 +54,7 @@ export function lever<Value extends string>(given: Given<Value>): Lever<Value> {
 
   function show(value: Value): void {
     now = value;
-    const place = options.findIndex((option) => option.value === value);
+    const place = placeOf(value);
     node.style.setProperty("--stop", String(Math.max(0, place)));
     node.classList.toggle("unset", place < 0);
     stops.forEach((stop, index) => {
@@ -73,7 +74,7 @@ export function lever<Value extends string>(given: Given<Value>): Lever<Value> {
     if (step) {
       event.preventDefault();
       event.stopPropagation();
-      const place = options.findIndex((option) => option.value === now);
+      const place = placeOf(now);
       const from = place < 0 && step < 0 ? 0 : place;
       const next = (from + step + options.length) % options.length;
       stops[next]?.focus();
@@ -85,7 +86,7 @@ export function lever<Value extends string>(given: Given<Value>): Lever<Value> {
     node,
     show,
     note(value, words) {
-      const note = notes[options.findIndex((option) => option.value === value)];
+      const note = notes[placeOf(value)];
       if (note && note.textContent !== words) {
         note.textContent = words;
         note.hidden = words === "";
@@ -94,7 +95,7 @@ export function lever<Value extends string>(given: Given<Value>): Lever<Value> {
     },
     mark(letter, value) {
       stops.forEach((stop, index) => {
-        if (options[index]?.value === value && value !== undefined) {
+        if (options[index]?.value === value) {
           stop.dataset["other"] = letter;
         } else {
           delete stop.dataset["other"];

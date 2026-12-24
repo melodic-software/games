@@ -15,15 +15,9 @@ interface Given {
 /** Every key on this screen in one sheet, with the size of the letters and the amount of movement. */
 export function keyHelp({ actions, comfort, also = [] }: Given) {
   const close = (): void => node.close();
-  const groups = new Map<string, HTMLElement[]>();
-  const row = (group: string, shown: string, does: string): void => {
-    const rows = groups.get(group) ?? [];
-    rows.push(make("div", {}, make("dt", {}, make("kbd", {}, shown)), make("dd", {}, does)));
-    groups.set(group, rows);
-  };
-  for (const { group, shown, does } of [...actions, ...also]) {
-    row(group, shown, does);
-  }
+  const groups = Map.groupBy([...actions, ...also], ({ group }) => group);
+  const row = ({ shown, does }: HelpRow): HTMLElement =>
+    make("div", {}, make("dt", {}, make("kbd", {}, shown)), make("dd", {}, does));
   const size = lever({
     name: word("comfort.sizeOfLetters"),
     now: comfort.size,
@@ -56,7 +50,7 @@ export function keyHelp({ actions, comfort, also = [] }: Given) {
       "div",
       { class: "key-help-groups" },
       ...[...groups].map(([name, rows]) =>
-        make("section", {}, make("h3", {}, name), make("dl", {}, ...rows)),
+        make("section", {}, make("h3", {}, name), make("dl", {}, ...rows.map(row))),
       ),
     ),
     make(
