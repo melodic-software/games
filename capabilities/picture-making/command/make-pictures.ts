@@ -8,7 +8,7 @@ import { imageSizeFromFile } from "image-size/fromFile";
 import type { PictureBrief } from "./generated/picture-brief.ts";
 import type { PictureRound } from "./generated/picture-round.ts";
 import { type Doors, type Maker, MissingHere, OutOfUsage } from "./maker.ts";
-import { claimFolder, openRound, type Picture } from "./round-file.ts";
+import { claimFolder, openRound, type Picture, refuseTooMany } from "./round-file.ts";
 
 interface Given {
   readonly brief: PictureBrief;
@@ -89,6 +89,7 @@ async function refuseUnreadable(references: readonly string[]): Promise<void> {
 
 export async function run(given: Given, doors: Doors): Promise<PictureRound> {
   const { brief, folder, references = [], makers, picturesEach } = given;
+  refuseTooMany(brief.name, makers.length * picturesEach);
   await refuseUnreadable(references);
   const name = await claimFolder(folder, brief.name);
   const roundFolder = join(folder, name);

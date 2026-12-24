@@ -12,7 +12,9 @@ interface Said {
 const withoutApiKeys = (): NodeJS.ProcessEnv =>
   Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.endsWith("_API_KEY")));
 
-/** Runs the program of a maker in the folder of its order, and stops it with the order. */
+const graceMs = 3000;
+
+/** Runs the program of a maker in the folder of its order. When the order stops, it answers only once the program has ended. */
 export async function runProgram(
   program: string,
   args: readonly string[],
@@ -24,20 +26,22 @@ export async function runProgram(
     env: withoutApiKeys(),
     stdio: ["ignore", "pipe", "pipe"],
   });
+  const closed = once(child, "close");
   const stop = (): void => {
     child.kill();
+    const force = setTimeout(() => child.kill("SIGKILL"), graceMs);
+    child.once("close", () => clearTimeout(force));
     child.stdout.destroy();
     child.stderr.destroy();
   };
   signal.addEventListener("abort", stop, { once: true });
   try {
-    const [stdout, stderr] = await Promise.all([
-      text(child.stdout),
-      text(child.stderr),
-      once(child, "close"),
-    ]);
+    const [stdout, stderr] = await Promise.all([text(child.stdout), text(child.stderr), closed]);
     return { stdout, stderr };
   } catch (error) {
+    if (signal.aborted) {
+      await closed.catch(() => undefined);
+    }
     signal.throwIfAborted();
     if ((error as NodeJS.ErrnoException).code === "ENOENT") {
       throw new MissingHere(`${program} is not installed here.`);

@@ -77,6 +77,15 @@ test("the page cannot tell who made a picture, and the order changes", () => {
   assert.equal(new Set(firsts).size, 3);
 });
 
+test("a round with more pictures than number keys is refused before anybody ranks it", () => {
+  const makers = Array.from({ length: 10 }, (_none, index) => `maker-${index}`);
+  assert.throws(
+    () => openTable("ten", [roundOf("ten-1", makers)]),
+    /^Error: ten-1 has 10 pictures/,
+  );
+  assert.equal(openTable("nine", [roundOf("nine-1", makers.slice(1))]).sets[0]?.pictures.length, 9);
+});
+
 test("every key is on disk at once, and undoing all of them leaves no file", () => {
   const { answerWith, save, read, rankings } = openTable("saved");
   save(answerWith(["chalk"]));

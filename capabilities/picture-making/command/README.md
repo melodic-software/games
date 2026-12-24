@@ -19,7 +19,7 @@ npm run toolbox -- rank-pictures --rounds .work/rounds/paper-lantern-1/round.jso
 npm run toolbox -- count-rankings --rankings .work/rankings/paper-lantern-1.owner.json
 ```
 
-The pictures of one brief are a round. `rank-pictures` opens a page for one or many rounds: a number key for each picture, the best first. Every key is saved at once, so the page can be closed and opened again. It says who made what only when every round is answered. `count-rankings` adds up the rankings of many days.
+The pictures of one brief are a round, and a round has at most nine, one for each number key. `rank-pictures` opens a page for one or many rounds: a number key for each picture, the best first. Every key is saved at once, so the page can be closed and opened again. It says who made what only when every round is answered. `count-rankings` adds up the rankings of many days.
 
 - **After other pictures:** `--references sky.png --references shadows.png`. Let the words say what to take from picture 1 and from picture 2. It also takes a place in a file, so the best picture of a ranking is `--references .work/rankings/paper-lantern-1.owner.json#/ranked/0/file`, and the second best ends in `#/ranked/1/file`. With both, you get one picture made from two. If one of them cannot be read as a picture, nobody is asked.
 - **Look at a picture before you give it away.** A reference goes to the company behind each maker.
@@ -33,7 +33,7 @@ The pictures of one brief are a round. `rank-pictures` opens a page for one or m
 | `antigravity` | [Antigravity](https://antigravity.google), signed in with Google | A painted picture |
 | `claude-drawing` | [Claude Code](https://code.claude.com), signed in with a Claude subscription | A drawing in code, as a picture and as an SVG that you can change. Needs the browser of [capture](../../capture/command/README.md) |
 
-**One of them is enough.** A maker whose program is missing is passed over, and the round says so. With a single maker, ask it several times, or there is nothing to choose from: `--pictures-each 3`. To keep that, or to choose who is asked, write it into the [settings](../../toolbox/command/README.md).
+**One of them is enough.** A maker whose program is missing is passed over, and the round says so. With a single maker, ask it several times, or there is nothing to choose from: `--pictures-each 3`. For more, name it, because three makers with three each already fill a round: `--makers codex --pictures-each 6`. To keep that, or to choose who is asked, write it into the [settings](../../toolbox/command/README.md).
 
 **A picture uses up a part of your subscription, and must never send a bill.** Every maker first checks how its program is signed in, and refuses if that costs money. Antigravity must also report something left for each of its limits, and a missing number counts as nothing, because it may leave out a 0. No API key reaches a program. One thing cannot be seen from here: an account that buys more by itself when the subscription is used up. If you do not want that, switch it off in the account.
 

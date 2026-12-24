@@ -10,6 +10,7 @@ import { type Answer, answerFrom, outcomeOf } from "./rank-page/answer.ts";
 import type { ChangedSet, Opening, Reveal, RevealedSet, Saving } from "./rank-page/messages.ts";
 import { word } from "./rank-page/words.ts";
 import { openRankingFiles } from "./ranking-files.ts";
+import { refuseTooMany } from "./round-file.ts";
 import { tallyOf } from "./tally.ts";
 
 interface Given {
@@ -34,6 +35,9 @@ function dealAtRandom(round: PictureRound): DealtSet {
 function checkRounds(rounds: readonly PictureRound[]): void {
   if (rounds.length === 0) {
     throw new Error("None of these rounds has a picture.");
+  }
+  for (const { name, pictures } of rounds) {
+    refuseTooMany(name, pictures.length);
   }
   const names = rounds.map(({ name }) => name);
   const twice = names.find((name, index) => names.indexOf(name) !== index);

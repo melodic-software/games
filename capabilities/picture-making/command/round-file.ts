@@ -7,6 +7,16 @@ import { writeWhole } from "./whole-file.ts";
 export type Picture = PictureRound["pictures"][number];
 type Missing = PictureRound["missing"][number];
 
+const mostPictures = 9;
+
+export function refuseTooMany(name: string, pictures: number): void {
+  if (pictures > mostPictures) {
+    throw new Error(
+      `${name} has ${pictures} pictures, but a round can have only ${mostPictures}, one for each number key. Ask fewer makers, or each for fewer pictures.`,
+    );
+  }
+}
+
 /** Making a folder fails when it exists, so no round ever replaces another. */
 export async function claimFolder(folder: string, name: string): Promise<string> {
   await mkdir(folder, { recursive: true });

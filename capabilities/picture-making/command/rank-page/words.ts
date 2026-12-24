@@ -7,7 +7,7 @@ export const word = wordsFrom({ en }, { folder: "rank-page/words" });
 
 const firstPlaces = ["place.none", "place.1", "place.2", "place.3"] as const;
 
-/** Place 0 has no place. A set never has as many as 21 pictures. */
+/** Place 0 has no place. A set has at most nine pictures. */
 export const placeName = (place: number): string =>
   word(firstPlaces[place] ?? "place.later", { place });
 

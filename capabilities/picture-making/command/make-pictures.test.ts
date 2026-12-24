@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { existsSync, globSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import test from "node:test";
+import { setTimeout as wait } from "node:timers/promises";
 
 import { onlyPrograms, scratch } from "./fixtures/only-programs.ts";
 import { claudeDraws, drawingOf, photographing } from "./fixtures/pretend-claude.ts";
@@ -161,6 +162,42 @@ test("A program that never ended kept everybody waiting.", async (context) => {
   const given = { ...usual, folder: folderFor("endless"), makers: [claudeDrawing], patience: 0.5 };
   await assert.rejects(make(given, photographing), /nothing within 0.5 seconds, and was stopped/);
   assert.ok(Date.now() - started < 5_000);
+});
+
+test("A program that ignored the stop went on unseen.", { timeout: 20_000 }, async (context) => {
+  const { home } = onlyPrograms(context, {
+    stubborn: () => {
+      process.on("SIGTERM", () => {});
+      setTimeout(() => {}, 15_000);
+      const { writeFileSync } = process.getBuiltinModule("node:fs");
+      writeFileSync(`${process.env["HOME"]}/ready`, `${process.pid}`);
+      return "";
+    },
+  });
+  const ready = join(home, "ready");
+  const stopping = new AbortController();
+  const order = { workFolder: scratch, signal: stopping.signal };
+  const stopped = assert.rejects(runProgram("stubborn", [], order), /Time is up/);
+  while (!existsSync(ready) || readFileSync(ready, "utf8") === "") {
+    await wait(20, undefined, { signal: context.signal });
+  }
+  stopping.abort(new Error("Time is up."));
+  await stopped;
+  assert.throws(() => process.kill(Number(readFileSync(ready, "utf8")), 0), { code: "ESRCH" });
+});
+
+test("The tenth picture had no key, and typing 12 ranked pictures 1 and 2.", async (context) => {
+  context.mock.method(console, "error", () => {});
+  const folder = folderFor("too-many");
+  orders.length = 0;
+  await assert.rejects(make({ ...usual, folder, picturesEach: 5 }, doors), {
+    message: /^brass-orchard has 10 pictures, but a round can have only 9/,
+  });
+  assert.deepEqual([orders, existsSync(folder)], [[], false], "nobody was asked");
+  const [ink] = makers;
+  assert.ok(ink);
+  const { pictures } = await make({ ...usual, folder, makers: [ink], picturesEach: 9 }, doors);
+  assert.equal(pictures.length, 9);
 });
 
 test("A key turned a subscription into a bill.", async (context) => {
