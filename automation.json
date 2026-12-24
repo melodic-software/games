@@ -11,5 +11,8 @@
     "staticAnalysis": {
       "mode": "enforcing"
     }
+  },
+  "conventions": {
+    "standardsRepository": "melodic-software/standards"
   }
 }
