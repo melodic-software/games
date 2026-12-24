@@ -107,6 +107,29 @@ test("an MCP client chains the same tools through a file", () =>
     assert.match(JSON.stringify(wrong.content), /is settings\/1, but basket\/1 is needed/);
   }));
 
+test("an argument that runs a command works in a shell, and is refused over MCP", async () => {
+  const root = newRepository("shell-only");
+  const card = join(root, "experiments/berries/pick-berries.tool.json");
+  const described = JSON.parse(readFileSync(card, "utf8"));
+  described.input.properties.serve = { type: "string", shellOnly: true };
+  writeFileSync(card, JSON.stringify(described));
+  const picks = { basket, color: "red" };
+  const words = ["--basket", basket, "--color", "red", "--serve", "true", "--json"];
+  assert.deepEqual(countsIn(JSON.parse(shell(root, "pick-berries", ...words).stdout)), [7]);
+  await overMcp(root, async (client) => {
+    const { tools } = await client.listTools();
+    assert.doesNotMatch(JSON.stringify(tools), /serve|shellOnly/);
+    const allowed = await client.callTool({ name: "pick-berries", arguments: picks });
+    assert.deepEqual(countsIn(allowed.structuredContent), [7]);
+    const refused = await client.callTool({
+      name: "pick-berries",
+      arguments: { ...picks, serve: "true" },
+    });
+    assert.equal(refused.isError, true);
+    assert.match(JSON.stringify(refused.content), /additional|unrecognized/i);
+  });
+});
+
 test("a later setting wins: default, repository, game, person, command", async () => {
   const root = newRepository("settings");
   const example = JSON.parse(readFileSync(join(contract, "settings.example.json"), "utf8"));

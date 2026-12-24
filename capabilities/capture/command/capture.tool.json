@@ -12,6 +12,7 @@
       },
       "serve": {
         "type": "string",
+        "shellOnly": true,
         "description": "The command that serves the page, if nothing serves it yet, such as \"node serve.ts --port {port} --saved {data}\" with --url http://localhost:{port}/. {port} becomes a free port. With {data}, each size gets its own server, and {data} is its empty folder, so nothing saved at one size appears at another. Without it, one server serves all sizes. Capture waits until it answers, and stops it with all that it started. Runs in sh, in the current folder."
       },
       "folder": {

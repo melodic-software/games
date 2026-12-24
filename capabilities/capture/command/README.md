@@ -38,6 +38,7 @@ Add one file to `browsers/` that exports what `browser-adapter.ts` asks for. The
 - **It is stopped by force**, as [Playwright's test runner](https://playwright.dev/docs/test-webserver) does unless told otherwise. What it saved is deleted anyway.
 - **It counts as ready when it answers**, with any status. An end before that is an error of the page, with the last words of the server. Later, only an exit code other than 0 is one, because some servers end when their page is done.
 - **Without `{data}`, one server serves all sizes.** Some servers refuse to run twice for one project, such as [Vite](https://vite.dev/guide/cli) since it has process locks. If one already runs, capture its address with `--url` alone.
+- **It works in a shell only.** `--serve` runs any command, so MCP does not offer it. Whoever lets an agent use `capture` in a shell without asking allows that too.
 - **Errors say `{port}`** where the number was, or each size would seem to have an error of its own.
 
 ## Chrome on Windows, from WSL

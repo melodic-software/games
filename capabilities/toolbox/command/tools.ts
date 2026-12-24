@@ -32,6 +32,8 @@ export interface Tool {
   readonly writes: string;
   /** Plain JSON Schema of every argument. Each door is made from this. */
   readonly takes: Takes;
+  /** Arguments that run a command. A person at a shell could run it anyway, an agent over MCP could not. */
+  readonly shellOnly: readonly string[];
 }
 interface FoundTool extends Tool {
   readonly path: string;
@@ -56,11 +58,11 @@ const adaptersIn = (folder: string): string[] =>
     .filter((path) => !path.endsWith(".test.ts"))
     .map((path) => basename(path, ".ts"));
 
-/** Our three keywords in words that any JSON Schema reader understands. */
+/** Our four keywords in words that any JSON Schema reader understands. */
 function withoutOurKeywords(schema: Schema, folder: string): Takes {
   return JSON.parse(JSON.stringify(schema), (_key, node) => {
-    const { reads, adapters, path, ...rest } = node ?? {};
-    if (typeof path === "boolean") {
+    const { reads, adapters, path, shellOnly, ...rest } = node ?? {};
+    if (path === true || shellOnly === true) {
       return rest;
     }
     if (typeof reads === "string") {
@@ -84,6 +86,7 @@ function openChecker(formats: Formats) {
   const ajv = new Ajv2020({ strictTypes: false, useDefaults: true });
   /** Of the tool that is being read. Its adapters are found from here. */
   let folder = "";
+  ajv.addKeyword({ keyword: "shellOnly", metaSchema: { const: true } });
   const replacing = (
     keyword: string,
     metaSchema: Schema,
@@ -188,8 +191,9 @@ function readTool(
   const takes = withoutOurKeywords(schema, dirname(path));
   checkDefaults(takes);
   const settings = Object.keys(card.settings ?? {});
+  const shellOnly = names.filter((word) => properties[word].shellOnly);
   const saysNo = card.saysNo ? plain.compile(card.saysNo) : () => false;
-  return { name, summary, writes, takes, path, prepare, settings, saysNo };
+  return { name, summary, writes, takes, shellOnly, path, prepare, settings, saysNo };
 }
 
 export async function openToolbox(folder: string) {
