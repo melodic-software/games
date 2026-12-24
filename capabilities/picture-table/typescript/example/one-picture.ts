@@ -1,0 +1,22 @@
+import { Looking, outlineLens, PictureTable } from "@melodic-software/picture-table";
+import { openScreen } from "@melodic-software/screen-parts";
+
+const asked = new URLSearchParams(location.search);
+const styles = `.table { position: absolute; inset: 0 } :host { ${asked.get("look") ?? ""} }`;
+const screen = openScreen({
+  name: "one-picture",
+  styles: [`data:text/css,${encodeURIComponent(styles)}`],
+});
+const looking = new Looking(screen);
+const table = new PictureTable({
+  looking,
+  choose: (name) => table.show({ names: ["A"], chosen: name, marks: new Map() }),
+  matched: () => undefined,
+});
+screen.add(table.node);
+await screen.ready;
+const address = asked.get("address") ?? "";
+table.hang("one", [{ name: "A", address, width: 400, height: 600 }]);
+table.show({ names: ["A"], marks: new Map() });
+table.wear(outlineLens);
+Object.assign(globalThis, { looking, table });

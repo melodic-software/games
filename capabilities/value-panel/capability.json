@@ -1,0 +1,13 @@
+{
+  "$schema": "../capability.schema.json",
+  "summary": "Change any list of values while a game runs, compare two sets, take it back",
+  "useWhen": [
+    "Somebody should find out by trying which numbers, colors and switches feel right",
+    "A list in the values format needs controls that a person understands",
+    "One part of a scene is chosen, and only the values that shape it should show beside it"
+  ],
+  "provenBy": "Pages of a private repository, where a person shapes figures and stages with it. The panel over a running game comes next",
+  "pieces": {
+    "typescript": { "test": ["node", "--test"] }
+  }
+}

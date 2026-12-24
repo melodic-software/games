@@ -1,0 +1,72 @@
+// @generated from capabilities/values/contract/values.schema.json by npm run generate
+
+type Value = {
+  kind: "number" | "switch" | "choice" | "color";
+  label: string;
+  group: string;
+  /**
+   * What a person sees it do, in one sentence.
+   */
+  help?: string;
+  /**
+   * What is seen when it goes down, in a few words. It stands at the low end.
+   */
+  less?: string;
+  /**
+   * The same for going up, at the high end.
+   */
+  more?: string;
+  start: Setting;
+  now: Setting;
+  min?: number;
+  max?: number;
+  /**
+   * Counted from min.
+   */
+  step?: number;
+  /**
+   * Empty when it has none.
+   */
+  unit?: string;
+  /**
+   * The unit as short as it fits in a row, such as ° for degrees. It is the same in every language.
+   */
+  sign?: string;
+  /**
+   * @minItems 1
+   */
+  options?: [string, ...string[]];
+  /**
+   * What a person reads for each option, in the same order. Left out, the option itself.
+   *
+   * @minItems 1
+   */
+  optionWords?: [string, ...string[]];
+  /**
+   * True when a change waits for the next run.
+   */
+  restart?: boolean;
+};
+type Setting = number | boolean | string;
+
+/**
+ * Everything a person may change while something runs, with its value now.
+ */
+export interface Values {
+  format: "values";
+  version: 1;
+  /**
+   * What they belong to: a game, a character, a sound.
+   */
+  subject: string;
+  /**
+   * What a person reads for the subject. Left out, the subject itself.
+   */
+  name?: string;
+  /**
+   * Each value by its id, in the order to show them.
+   */
+  values: {
+    [k: string]: Value;
+  };
+}

@@ -1,0 +1,19 @@
+{
+  "name": "@melodic-software/picture-table",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": "./index.ts",
+  "scripts": {
+    "example": "vite example",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@melodic-software/screen-parts": "*",
+    "@melodic-software/words": "*"
+  },
+  "devDependencies": {
+    "playwright-core": "1.66.1",
+    "vite": "8.4.5"
+  }
+}

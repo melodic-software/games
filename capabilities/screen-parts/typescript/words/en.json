@@ -1,0 +1,27 @@
+{
+  "keys.title": "Keys",
+  "keys.close": "Close",
+  "keys.escape": "Esc",
+
+  "comfort.letters": "Letters",
+  "comfort.sizeOfLetters": "Size of the letters",
+  "comfort.normal": "Normal",
+  "comfort.large": "Large",
+  "comfort.largest": "Largest",
+  "comfort.movement": "Movement",
+  "comfort.movementOnScreen": "Movement on the screen",
+  "comfort.less": "Less",
+
+  "saving.saving": "Saving",
+  "saving.saved": "Saved",
+  "saving.failed": "Not saved. Trying again.",
+
+  "drafts.notKept": "This browser cannot keep your words, because its storage is full or closed. Send them before you close this page.",
+
+  "trouble.noAnswer": "The program behind this page does not answer. Start it again.",
+  "trouble.diskFull": "The disk is full. Make some room.",
+  "trouble.locked": "This place is locked: {$place}. Allow writing there.",
+  "trouble.folderLocked": "This place is locked: the folder. Allow writing there.",
+  "trouble.tookTooLong": "No answer came within {$seconds} seconds.",
+  "trouble.unknown": "Something went wrong, and nothing says what."
+}

@@ -1,0 +1,59 @@
+.controls,
+.log {
+  position: absolute;
+  top: calc(1 * var(--u));
+  width: calc(21 * var(--u));
+  padding: calc(1.25 * var(--u));
+  border-radius: calc(0.5 * var(--u));
+}
+.controls {
+  left: calc(1 * var(--u));
+  display: grid;
+  gap: calc(1.125 * var(--u));
+}
+.controls label,
+.log h3 {
+  display: grid;
+  gap: calc(0.375 * var(--u));
+  color: var(--on-paint-soft);
+  font-size: var(--body);
+}
+.row {
+  display: flex;
+  align-items: center;
+  gap: calc(0.75 * var(--u));
+}
+.log {
+  right: calc(1 * var(--u));
+  bottom: calc(1 * var(--u));
+  display: grid;
+  grid-template-rows: auto 1fr auto auto;
+  gap: calc(0.75 * var(--u));
+}
+.ships {
+  min-height: 0;
+  padding: calc(0.5 * var(--u)) calc(0.75 * var(--u));
+  overflow-y: auto;
+  list-style: none;
+}
+.ships[data-more] {
+  mask-image: linear-gradient(black calc(100% - 3 * var(--u)), transparent);
+}
+.ships li {
+  display: flex;
+  justify-content: space-between;
+  padding: calc(0.375 * var(--u)) 0;
+}
+.bar {
+  position: absolute;
+  bottom: calc(1 * var(--u));
+  left: calc(1 * var(--u));
+}
+.card {
+  position: absolute;
+  width: calc(17 * var(--u));
+  padding: calc(1 * var(--u));
+}
+.card .row {
+  margin-top: calc(0.75 * var(--u));
+}

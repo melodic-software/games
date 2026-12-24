@@ -1,0 +1,64 @@
+.curtain {
+  position: absolute;
+  z-index: 20;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  background: var(--paint);
+  color: var(--on-paint-soft);
+  --solid-but-drawn: 0.999;
+  opacity: var(--solid-but-drawn);
+  transition:
+    opacity calc(2 * var(--settle)) var(--settle),
+    visibility 0s calc(3 * var(--settle));
+}
+.curtain.up {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+.curtain > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.curtain-words {
+  display: grid;
+  gap: calc(0.875 * var(--u));
+}
+.curtain-words h2 {
+  color: var(--on-paint);
+  font-size: calc(2.5 * var(--u));
+}
+.curtain.with-still {
+  place-content: end center;
+}
+.with-still > .curtain-words {
+  position: relative;
+  gap: calc(0.625 * var(--u));
+  margin-bottom: calc(1 * var(--u));
+  padding: calc(1 * var(--u)) calc(1.25 * var(--u));
+  border-radius: calc(0.5 * var(--u));
+  background: var(--paint);
+  box-shadow: var(--afloat);
+}
+.with-still h2 {
+  font-size: var(--title);
+}
+.progress {
+  width: calc(26 * var(--u));
+  height: calc(0.5 * var(--u));
+  border-radius: var(--round);
+  background: var(--slot);
+  overflow: hidden;
+}
+.progress i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--cap);
+  transform: scaleX(var(--done, 0));
+  transform-origin: left;
+}

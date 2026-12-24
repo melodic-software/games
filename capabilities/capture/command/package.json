@@ -3,6 +3,9 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
+  "exports": {
+    "./newest-chromium.ts": "./newest-chromium.ts"
+  },
   "scripts": {
     "test": "node --test",
     "test:windows-chrome": "node --test windows-chrome.on-windows.ts"

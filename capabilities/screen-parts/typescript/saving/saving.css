@@ -1,0 +1,92 @@
+.field {
+  width: 100%;
+  padding: calc(0.5625 * var(--u)) calc(0.75 * var(--u));
+  border: 0;
+  border-radius: var(--round);
+  resize: none;
+  background: var(--cap-lit);
+  color: var(--on-sheet);
+  box-shadow:
+    inset 0 calc(0.125 * var(--u)) calc(0.1875 * var(--u)) var(--shade),
+    0 1px 0 var(--groove-lit);
+  font-size: calc(1 * var(--u));
+  line-height: 1.35;
+  font-weight: 500;
+}
+.field:hover {
+  background: var(--cap-lit);
+}
+.field:focus {
+  outline: calc(0.1875 * var(--u)) solid var(--other);
+  outline-offset: 0;
+  background: var(--cap-lit);
+}
+.field[data-draft] {
+  field-sizing: content;
+  min-height: calc(var(--rows, 1) * 1lh + 2 * 0.5625 * var(--u));
+  max-height: 40vh;
+  overflow-y: auto;
+}
+.field::placeholder {
+  color: var(--on-cap-soft);
+  opacity: 1;
+}
+.field[disabled] {
+  background: none;
+  color: var(--on-cap-off);
+}
+.field[aria-invalid="true"] {
+  outline: calc(0.1875 * var(--u)) solid var(--alarm-edge);
+}
+
+.saving {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(0.5 * var(--u));
+  min-height: calc(1.25 * var(--u));
+  font-size: calc(0.875 * var(--u));
+  font-weight: 600;
+  white-space: nowrap;
+}
+.saving .lamp {
+  width: calc(0.5625 * var(--u));
+  height: calc(0.5625 * var(--u));
+  border-radius: 50%;
+  background: var(--lamp-off);
+}
+.saving[data-state="empty"] {
+  visibility: hidden;
+}
+.saving[data-state="saving"] .lamp {
+  background: var(--usable);
+  animation: blink 500ms steps(2, jump-none) infinite alternate;
+}
+.saving[data-state="saved"] .lamp {
+  background: var(--best);
+}
+.saving[data-state="failed"] {
+  color: var(--on-alarm);
+}
+.saving[data-state="failed"] .lamp {
+  background: var(--alarm-edge);
+  border-radius: 1px;
+  transform: rotate(45deg);
+}
+@keyframes blink {
+  from {
+    opacity: 0.35;
+  }
+}
+
+.sheet .field {
+  box-shadow: inset 0 0 0 1px var(--sheet-edge);
+  background: var(--cap-lit);
+}
+.sheet .field:focus {
+  outline-color: var(--on-sheet);
+  outline-width: calc(0.125 * var(--u));
+}
+.sheet .saving[data-state="failed"],
+.sheet .problem {
+  color: var(--sheet-alarm);
+}
