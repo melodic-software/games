@@ -7,6 +7,17 @@ import { setTimeout } from "node:timers/promises";
 import { ask, ownPage, serve, withNetwork } from "./fixtures/ask.ts";
 import { type Answer, fileAt, Refusal, serveLocally } from "./index.ts";
 
+function openNews(source: UnderlyingDefaultSource = {}) {
+  let isLeft = false;
+  const news = new ReadableStream({
+    ...source,
+    cancel: () => {
+      isLeft = true;
+    },
+  });
+  return { news, isLeft: () => isLeft };
+}
+
 describe("answers", withNetwork, () => {
   test("the longest address wins, and one with a slash takes what lies below", async () => {
     const say =
@@ -68,12 +79,7 @@ describe("answers", withNetwork, () => {
   });
 
   test("HEAD was refused where GET works.", async () => {
-    let isLeft = false;
-    const news = new ReadableStream({
-      cancel: () => {
-        isLeft = true;
-      },
-    });
+    const { news, isLeft } = openNews();
     const { address } = await serve({
       "GET /value": () => ({ width: 12 }),
       "GET /file": () => fileAt(join(import.meta.dirname, "index.ts")),
@@ -87,7 +93,7 @@ describe("answers", withNetwork, () => {
       assert.equal(told.headers["content-length"], got.headers["content-length"]);
     }
     assert.equal((await ask(address, "/news", head)).status, 200);
-    assert.equal(isLeft, true);
+    assert.equal(isLeft(), true);
     const stranger = { ...head, headers: { "sec-fetch-site": "cross-site" } };
     assert.equal((await ask(address, "/value", stranger)).status, 403);
   });
@@ -192,20 +198,14 @@ describe("beginning and end", withNetwork, () => {
   });
 
   test("A page that listens for news kept the program from ending.", async () => {
-    let isLeft = false;
+    const { news: endless, isLeft } = openNews({
+      start: (line) => line.enqueue(new TextEncoder().encode("data: first\n\n")),
+    });
     const server = await serveLocally({
       port: 0,
       answers: {
         "GET /news": () =>
-          new Response(
-            new ReadableStream({
-              start: (line) => line.enqueue(new TextEncoder().encode("data: first\n\n")),
-              cancel: () => {
-                isLeft = true;
-              },
-            }),
-            { headers: { "content-type": "text/event-stream" } },
-          ),
+          new Response(endless, { headers: { "content-type": "text/event-stream" } }),
       },
     });
     const news = await fetch(`${server.address}news`);
@@ -213,7 +213,7 @@ describe("beginning and end", withNetwork, () => {
     assert.match(new TextDecoder().decode((await reader?.read())?.value), /first/);
     await server[Symbol.asyncDispose]();
     await assert.rejects(async () => reader?.read());
-    assert.equal(isLeft, true);
+    assert.equal(isLeft(), true);
   });
 
   test("Somebody who left early was reported as a fault.", async (context) => {
@@ -226,12 +226,7 @@ describe("beginning and end", withNetwork, () => {
         await once(visits, "left");
         return answer(asked);
       };
-    let isNewsLeft = false;
-    const news = new ReadableStream({
-      cancel: () => {
-        isNewsLeft = true;
-      },
-    });
+    const { news, isLeft } = openNews();
     const film = () => fileAt(process.execPath);
     const { address } = await serve({
       "GET /film": film,
@@ -257,7 +252,7 @@ describe("beginning and end", withNetwork, () => {
       await visitShortly(path);
       assert.equal(warned.mock.callCount(), 0, path);
     }
-    assert.equal(isNewsLeft, true);
+    assert.equal(isLeft(), true);
     await visitShortly("slow/fault");
     assert.match(String(warned.mock.calls[0]?.arguments[0]), /The lamp is broken/);
   });

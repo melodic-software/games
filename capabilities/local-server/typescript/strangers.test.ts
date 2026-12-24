@@ -114,11 +114,11 @@ describe("somebody else in the same browser", withNetwork, () => {
   test("Nothing says whether an address exists here.", async () => {
     const { address } = await openCounter();
     const headers = { "sec-fetch-site": "cross-site" };
-    const [real, invented, broken] = await Promise.all(
+    const answers = await Promise.all(
       ["/secret", "/nothing", "/%zz"].map((path) => ask(address, path, { headers })),
     );
     assert.deepEqual(
-      [real, invented, broken].map((one) => [one?.status, one?.text]),
+      answers.map(({ status, text }) => [status, text]),
       Array(3).fill([403, "Open the page itself."]),
     );
   });
