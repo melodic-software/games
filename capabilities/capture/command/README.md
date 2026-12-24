@@ -21,6 +21,14 @@ To prove that a change cannot be seen, take the pictures before and after it, an
 npm run toolbox -- compare-pictures --before .work/first --before .work/second --after .work/changed
 ```
 
+To find words that are cut off, leave their box, lie over each other or were never translated, let the same steps run in every size and with everything that the address can say:
+
+```sh
+npm run toolbox -- check-text --url http://localhost:5173 --steps every-view.steps.json --variants "letters=normal,largest&language=en,en-XA" --folder .work/faults
+```
+
+It checks the words at each picture step, and with `--folder` it takes a picture only where it found a fault. Each fault is told once, with every moment in which it was seen. Words that a page paints into a canvas are not found, so look at pictures of those.
+
 On a computer with WSL, make Chrome on Windows the choice for all its captures: write `"browser": "windows-chrome"` into the settings of the person. [How tools fit together](../../toolbox/command/README.md) says where they are. For a page without 3D, `--browser local-chromium` is then the quicker choice, because it takes all sizes together.
 
 The rest of this file is for changing the tool.
@@ -60,6 +68,10 @@ No automatic test starts it, because it takes the graphics card of whoever works
 
 - **Sizes are taken together only when drawn in software.** They share the processors then, and frame times mean nothing anyway. With a graphics card they would slow each other down, so they wait for each other. Each page keeps its full time either way, because errors are caught during it.
 - **Sizes taken together each get a browser of their own.** All pages of one browser share its clipboard, so one size would paste what another one copied. They would also wait for each other to draw 3D. One more browser starts in a tenth of a second.
+- **`check-text` opens four pages at once, even with a graphics card.** It measures no times, and a full check can be a hundred moments. A heavy page then needs longer to load, so its `--patience` is longer than that of `capture`.
+- **`check-text` waits a third of a second before each check**, so that what slides or fades has come to rest.
+- **`check-text` passes over what is meant**: a head that stays while its list rolls under it, a menu that opens over the page, the page under an open dialog, and a field that somebody writes in.
+- **`check-text` passes over words that only screen readers get**: in a box of one dot, or more than a whole window out of sight. A box that can be rolled sideways still counts as cutting its words, because nobody rolls sideways to read one.
 - **An error of the page is part of the answer**, so a size that fails does not stop the others. Only what stops the browser ends the capture.
 - **A page is asked now and then whether it still answers.** Playwright presses keys and moves the mouse without a time limit, so a game that loops forever at a key would never end a capture. It is asked once for each `--patience`, because every question costs the page time.
 - **No picture is "nearly the same".** `compare-pictures` has no tolerance. Whoever wants one has to look.
@@ -69,6 +81,7 @@ No automatic test starts it, because it takes the graphics card of whoever works
 - **The graphics card is Chrome's own answer**, not a guess from the page. A page can ask for a card that did not draw it.
 - **Software drawing is also a warning.** Another program can pass `warnings` on without knowing what a graphics card is.
 - **Pages only believe that they lock the mouse.** Chrome on Windows would confine the real one, even without a visible window.
+- **A missing `/favicon.ico` is no error.** Browsers ask for it on their own, so such a page is not broken.
 - **Taps last 80 milliseconds.** A game that checks keys once a frame would miss an instant one.
 - **The newest installed Chromium is used**, even if Playwright expects another one. That saves a download.
 - **Interrupts are handled here, not by Playwright**, whose own handling leaves a Chromium folder behind.

@@ -43,7 +43,8 @@ export const withChromium = { skip: findObstacle() };
 export const chromium: BrowserAdapter = localChromium;
 
 let opening: ReturnType<BrowserAdapter["open"]> | undefined;
-const chromiumForAll: BrowserAdapter = {
+/** One browser for all tests of a file, closed at its end. */
+export const chromiumForAll: BrowserAdapter = {
   ...chromium,
   open: () => {
     opening ??= chromium.open(untilTheEnd);
@@ -57,7 +58,7 @@ export const stepsFrom = (...steps: Step[]): PageSteps => ({
   steps,
 });
 
-/** Captures a page of this folder, with whatever the test wants to be different. All share one browser. */
+/** Captures a page of this folder, with whatever the test wants to be different. */
 export const tryPage = (page: string, different: Partial<Given> = {}): Promise<Captured> =>
   run({
     url: `${address}/${page}`,

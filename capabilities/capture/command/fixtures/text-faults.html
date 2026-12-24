@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>One of each fault, and beside it the same without the fault</title>
+    <link rel="icon" href="data:,">
+    <style>
+    body {
+      margin: 20px;
+      font: 16px / 1.4 sans-serif;
+    }
+    section {
+      display: flex;
+      gap: 60px;
+      height: 80px;
+    }
+    section > * {
+      position: relative;
+      width: 160px;
+    }
+    .box {
+      height: 30px;
+      background: #ddd;
+      white-space: nowrap;
+    }
+    .cut {
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .over span {
+      position: absolute;
+      left: 0;
+      top: 0;
+    }
+    .apart span + span {
+      top: 30px;
+    }
+    .covered i,
+    .beside i {
+      position: absolute;
+      inset: 0 0 0 40px;
+      background: #333;
+    }
+    .beside i {
+      left: 130px;
+    }
+    .keyed {
+      white-space: nowrap;
+    }
+    .keyed i {
+      position: absolute;
+      inset: 0 60px 0 0;
+      background: #ddd;
+    }
+    .keyed button {
+      position: relative;
+      padding: 0;
+      border: 0;
+      background: none;
+      font: inherit;
+    }
+    .torn {
+      width: 60px;
+      overflow-wrap: anywhere;
+    }
+    .rolls {
+      height: 60px;
+      overflow-y: auto;
+    }
+    .rolls b {
+      position: sticky;
+      top: 0;
+    }
+    .spoken {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+    }
+    .hides {
+      position: static;
+      height: 20px;
+      overflow: hidden;
+    }
+    .hides i {
+      position: absolute;
+      width: 160px;
+      margin-top: 30px;
+    }
+    </style>
+  </head>
+  <body>
+    <section>
+      <div class="box cut bad">These words are longer than the box</div>
+      <div class="box cut">These fit</div>
+      <input class="field bad" placeholder="A hint that is longer than its field">
+      <input class="field" placeholder="Short hint">
+    </section>
+    <section style="gap: 150px;">
+      <div class="box spill bad">These words leave the box they are in</div>
+      <div class="box spill">These stay</div>
+      <shadow-box></shadow-box>
+    </section>
+    <section>
+      <div class="over bad"><span>One word</span><span>Another</span></div>
+      <div class="over apart"><span>One word</span><span>Another</span></div>
+      <div class="covered bad"><button type="button">Half hidden</button><i></i></div>
+      <div class="beside"><button type="button">In sight</button><i></i></div>
+    </section>
+    <section>
+      <div class="lonely bad" style="width: 190px;">The last line has one alone</div>
+      <div class="lonely" style="width: 150px;">The last line has two of them</div>
+      <div class="torn bad">Extraordinarily</div>
+      <div class="torn">Short</div>
+      <div class="keyed bad"><i></i><button type="button">Longer than its key</button></div>
+      <div class="keyed"><i></i><button type="button">On its key</button></div>
+      <div class="rolls">
+        <b>Head</b>
+        <p>First</p>
+        <p>Second</p>
+        <p>Third</p>
+      </div>
+    </section>
+    <section>
+      <div><span class="spoken">Extraordinarily long words for a screen reader</span></div>
+      <div class="hides">In its box <i>Placed freely, so nothing hides it</i></div>
+      <div><span class="cut">No box hides words in a line</span></div>
+    </section>
+    <script type="module">
+    customElements.define(
+      "shadow-box",
+      class extends HTMLElement {
+        connectedCallback() {
+          this.attachShadow({ mode: "open" }).innerHTML =
+            '<div class="inside bad" style="width:60px;overflow:hidden;white-space:nowrap">Cut in a component</div>';
+        }
+      },
+    );
+    document.documentElement.lang = new URLSearchParams(location.search).get("language") ?? "en";
+    </script>
+  </body>
+</html>

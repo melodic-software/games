@@ -1,0 +1,88 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "CheckedText",
+  "description": "Every fault that was measured in the words of a page. Words that are drawn on a canvas are not among them.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "format",
+    "version",
+    "url",
+    "browser",
+    "moments",
+    "faults",
+    "pictures",
+    "errors",
+    "warnings"
+  ],
+  "properties": {
+    "format": { "const": "checked-text" },
+    "version": { "const": 1 },
+    "url": { "type": "string" },
+    "browser": { "type": "string" },
+    "moments": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "How often the words were checked: picture steps times sizes times variants."
+    },
+    "faults": {
+      "type": "array",
+      "description": "Empty is good. The same fault at several moments is one entry, and the most frequent comes first.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["kind", "text", "where", "pixels", "seen"],
+        "properties": {
+          "kind": {
+            "enum": [
+              "cut",
+              "spill",
+              "overlap",
+              "covered",
+              "lonely-word",
+              "split-word",
+              "loose-word"
+            ],
+            "description": "cut: ends behind an edge. spill: leaves its box, and can still be read. overlap: words over words. covered: something lies over a part of it. lonely-word: a last line of one word. split-word: torn apart between two lines. loose-word: outside of the brackets that a page in en-XA puts around all it takes from its files of words."
+          },
+          "text": {
+            "type": "string",
+            "description": "The words. For an overlap, those of both elements, with a slash between them."
+          },
+          "where": {
+            "type": "string",
+            "description": "The element, and what it stands in, as CSS names them."
+          },
+          "other": {
+            "type": "string",
+            "description": "The second element of the fault: what covers the words, whose words they lie over, or what they run past. Left out where only one element is part of it."
+          },
+          "pixels": {
+            "type": "number",
+            "description": "The most that it was off. 0 when that is no question of pixels."
+          },
+          "seen": {
+            "type": "array",
+            "items": { "type": "string" },
+            "description": "The picture step, the size and the variants, such as menu 1280x720 letters=largest. Without a picture step, it is called open."
+          }
+        }
+      }
+    },
+    "pictures": {
+      "type": "array",
+      "items": { "type": "string", "path": true },
+      "description": "Of every moment with a fault, named after it. Empty when no folder was given."
+    },
+    "errors": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Steps that failed and errors of the page. What follows such a step was not checked."
+    },
+    "warnings": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "What could not be cleaned up afterwards."
+    }
+  }
+}

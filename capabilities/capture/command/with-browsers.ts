@@ -1,0 +1,49 @@
+import type { Browser } from "playwright-core";
+
+import type { BrowserAdapter } from "./browser-adapter.ts";
+import { cleanUpWarnings, failWhenInterrupted, tellAll } from "./failures.ts";
+import { findGraphicsCard } from "./graphics-card.ts";
+
+export interface Browsers {
+  /** Null when the pages are drawn in software. */
+  readonly graphicsCard: string | null;
+  /**
+   * Pages that are open together each need their own, because all pages of a browser share its clipboard.
+   * With a graphics card, all share one.
+   */
+  readonly openBrowser: () => Promise<Browser>;
+  readonly cleanUp: AsyncDisposableStack;
+}
+
+async function openBrowsers(
+  adapter: BrowserAdapter,
+  cleanUp: AsyncDisposableStack,
+): Promise<Browsers> {
+  const browser = await adapter.open(cleanUp);
+  const graphicsCard = await findGraphicsCard(browser);
+  const unused = [browser];
+  const openBrowser = async () =>
+    graphicsCard ? browser : (unused.pop() ?? (await adapter.open(cleanUp)));
+  return { graphicsCard, openBrowser, cleanUp };
+}
+
+/** Closes every browser at the end, whatever ends it. If only that fails, the answer gets a warning. */
+export async function withBrowsers<Answer extends { readonly warnings: readonly string[] }>(
+  adapter: BrowserAdapter,
+  act: (browsers: Browsers) => Promise<Answer>,
+): Promise<Answer> {
+  let answer: Answer | undefined;
+  try {
+    await using cleanUp = new AsyncDisposableStack();
+    answer = await Promise.race([
+      failWhenInterrupted(cleanUp),
+      openBrowsers(adapter, cleanUp).then(act),
+    ]);
+  } catch (error) {
+    if (!answer) {
+      throw tellAll(error);
+    }
+    return { ...answer, warnings: [...answer.warnings, ...cleanUpWarnings(error)] };
+  }
+  return answer;
+}

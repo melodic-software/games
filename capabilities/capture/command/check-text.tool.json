@@ -1,0 +1,66 @@
+{
+  "$schema": "../../toolbox/contract/tool.schema.json",
+  "summary": "Find words on a page that are cut off, spill out, lie over each other or were never translated",
+  "input": {
+    "type": "object",
+    "required": ["url"],
+    "properties": {
+      "url": {
+        "type": "string",
+        "pattern": "^https?://",
+        "description": "The page, with http:// or https://. A file on disk needs a local server first, such as the one of --serve."
+      },
+      "serve": {
+        "type": "string",
+        "shellOnly": true,
+        "description": "The command that serves the page, if nothing serves it yet, as for capture: \"node serve.ts --port {port} --saved {data}\" with --url http://localhost:{port}/. With {data}, each combination of size and variants gets its own server."
+      },
+      "steps": {
+        "description": "The same steps as for capture. The words are checked at each picture step, so give one for every menu, card and sheet. Left out, only the page as it opens is checked.",
+        "reads": "page-steps/1"
+      },
+      "size": {
+        "type": "string",
+        "pattern": "^[1-9][0-9]*x[1-9][0-9]*(,[1-9][0-9]*x[1-9][0-9]*)*$",
+        "description": "Width x height of the page, with commas between several.",
+        "default": "1280x720,1366x768,1920x1080,3840x2160"
+      },
+      "variants": {
+        "type": "string",
+        "description": "Names that go into the address, each with what it may be. The page is checked with every combination, such as letters=normal,largest&language=en,en-XA. With <html lang=\"en-XA\">, a page puts every sentence of its files of words in brackets, and what stands outside of them was never translated.",
+        "default": ""
+      },
+      "wait": {
+        "type": "integer",
+        "minimum": 0,
+        "description": "Milliseconds between loading and the first step.",
+        "default": 1500
+      },
+      "patience": {
+        "type": "integer",
+        "minimum": 1,
+        "description": "Seconds to wait for a server that is still starting, for the page to load, and for each step to become possible. A page that stays silent for as long is reported as stuck. It is longer than for capture, because four pages at a time share this computer.",
+        "default": 45
+      },
+      "folder": {
+        "type": "string",
+        "path": true,
+        "description": "Where pictures of the moments with a fault go. Left out, none are taken."
+      }
+    }
+  },
+  "settings": {
+    "browser": {
+      "description": "local-chromium runs on this computer. windows-chrome is Chrome on Windows, started from WSL. A page without letters of its own takes those of the computer, so check it where people will read it.",
+      "adapters": "./browsers",
+      "default": "local-chromium"
+    }
+  },
+  "saysNo": {
+    "anyOf": [
+      { "properties": { "faults": { "minItems": 1 } } },
+      { "properties": { "errors": { "minItems": 1 } } }
+    ]
+  },
+  "writes": "checked-text/1"
+}
