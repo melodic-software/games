@@ -1,0 +1,81 @@
+{
+  "title.ranking": "Rank pictures",
+  "title.result": "Who made what",
+
+  "question.only": "Do you like it?",
+  "question.onlyFavorite": "A favorite?",
+  "question.first": "Which do you like best?",
+  "question.next": "Which is next best?",
+  "question.firstFavorite": "Best, and a favorite?",
+  "question.nextFavorite": "Next, and a favorite?",
+
+  "place.1": "1st",
+  "place.2": "2nd",
+  "place.3": "3rd",
+  "place.later": "{$place}th",
+  "place.none": "Rejected",
+
+  "strip.winners": "Your winner of each set",
+  "strip.count": "{$set} of {$sets}",
+  "strip.keys": "Keys",
+  "strip.back": "Back to the last set",
+  "strip.finish": "Finish",
+
+  "key.space": "Space",
+  "key.backspace": "Backspace",
+  "key.enter": "Enter",
+
+  "guide.rank": "Rank, best first",
+  "guide.reject": "Reject the rest",
+  "guide.like": "Yes",
+  "guide.dislike": "No",
+  "guide.favorite": "Mark as a favorite",
+  "guide.skip": "Skip",
+  "guide.undo": "Undo",
+
+  "picture.unnamed": "Picture {$number}",
+  "picture.by": "By {$maker}",
+
+  "sets.one": "{$count} set",
+  "sets.many": "{$count} sets",
+
+  "verdict.leads": "{$maker} came first in {$wins} of {$sets}.",
+  "verdict.tie": "No maker leads.",
+  "verdict.tieProof": "{$makers} each came first in {$wins} of {$sets}.",
+  "verdict.noWinner": "No maker came first.",
+  "verdict.noContest": "No set had pictures by two makers.",
+  "verdict.oneMaker": "All of these are by {$maker}.",
+  "verdict.luck": "If all makers were equally good, luck alone would still give one of them {$wins} or more first places {$odds}.",
+  "verdict.refused": "Nothing was good enough in {$sets}.",
+  "verdict.skipped": "You skipped {$sets}.",
+  "odds.nearlyAlways": "almost every time",
+  "odds.often": "about {$times} times in 100",
+  "odds.seldom": "about once in 100 times or less",
+  "meaning.nothing": "So this says almost nothing about the makers yet.",
+  "meaning.hint": "So take the lead as a hint.",
+  "meaning.real": "So the lead is probably real, but only for subjects like these.",
+
+  "result.limits": "Each set was ranked once, in a moment, by one person. Another picture by the same maker could have changed the winner.",
+  "result.order": "The sets you liked most come first. Inside a group they are equal, because you never compared one set with another. The last picture of a set fell into place by itself, so last does not mean that you found it good.",
+  "result.favorites": "Favorites",
+  "result.part": "{$place}: {$count}",
+  "group.favorite": "With a favorite",
+  "group.kept": "Nothing rejected",
+  "group.partly": "Some rejected",
+  "group.refused": "Nothing good enough",
+  "group.skipped": "Skipped",
+  "result.askAgain": "Rank the skipped ones",
+
+  "end.finished": "Finished",
+  "end.saved": "Your rankings are saved, and these are your winners. You can close this page.",
+  "end.stopped": "The program behind this page has stopped",
+  "end.savedBefore": "Your rankings were saved before that. Start it again to finish.",
+  "end.tryAgain": "Try again",
+
+  "trouble.notSaved": "Not saved. {$reason}",
+  "trouble.stopped": "Your last key is not saved, because the program behind this page has stopped. Start it again, then load this page again.",
+
+  "refusal.strangePicture": "These pictures do not belong together. Load the page again.",
+  "refusal.olderPage": "This page is not the newest one. Load it again to go on from the last saved key.",
+  "refusal.notAnswered": "The makers are told when every set is answered."
+}

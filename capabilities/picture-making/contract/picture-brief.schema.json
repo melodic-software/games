@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "PictureBrief",
+  "description": "What every maker is asked for, in the same words.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "version", "name", "kind", "shape", "words"],
+  "properties": {
+    "format": { "const": "picture-brief" },
+    "version": { "const": 1 },
+    "name": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+      "description": "What the picture shows, in small letters, digits and hyphens."
+    },
+    "kind": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Kind of picture, such as character, place or material. Rankings are counted by it, so use the same word every time."
+    },
+    "shape": {
+      "type": "string",
+      "pattern": "^[1-9][0-9]*:[1-9][0-9]*$",
+      "description": "Width to height, such as 3:2."
+    },
+    "words": { "type": "string", "minLength": 1 }
+  }
+}

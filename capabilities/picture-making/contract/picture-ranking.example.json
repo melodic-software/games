@@ -1,0 +1,14 @@
+{
+  "format": "picture-ranking",
+  "version": 1,
+  "round": "brass-orchard-1",
+  "style": "place",
+  "by": "test",
+  "at": "2026-12-22T22:15:04.120Z",
+  "state": "done",
+  "ranked": [
+    { "maker": "chalk", "file": "../rounds/brass-orchard-1/chalk.jpg", "favorite": true },
+    { "maker": "ink", "file": "../rounds/brass-orchard-1/ink.png", "favorite": false }
+  ],
+  "refused": [{ "maker": "wax", "file": "../rounds/brass-orchard-1/wax.png" }]
+}

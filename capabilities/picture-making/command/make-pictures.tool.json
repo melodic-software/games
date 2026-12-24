@@ -1,0 +1,48 @@
+{
+  "$schema": "../../toolbox/contract/tool.schema.json",
+  "summary": "Give one brief to every picture maker at once",
+  "input": {
+    "type": "object",
+    "required": ["brief", "folder"],
+    "properties": {
+      "brief": {
+        "description": "What to make.",
+        "reads": "picture-brief/1"
+      },
+      "folder": {
+        "type": "string",
+        "path": true,
+        "description": "Where rounds are kept. Each gets a new folder in it, so nothing is replaced."
+      },
+      "references": {
+        "type": "array",
+        "items": { "type": "string", "path": true },
+        "description": "Pictures that every maker looks at first. Repeat for each. The words of the brief say what to take from picture 1, picture 2 and so on."
+      }
+    }
+  },
+  "settings": {
+    "makers": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": { "type": "string", "adapters": "./makers" },
+      "description": "Who is asked, all at once. One whose program is not installed is passed over.",
+      "default": ["codex", "antigravity", "claude-drawing"]
+    },
+    "picturesEach": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9,
+      "description": "How often each maker is asked. With a single maker, ask for several, or there is nothing to choose from.",
+      "default": 1
+    },
+    "patience": {
+      "type": "integer",
+      "minimum": 10,
+      "description": "Seconds before a maker is stopped.",
+      "default": 600
+    }
+  },
+  "writes": "picture-round/2"
+}

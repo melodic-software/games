@@ -7,7 +7,7 @@
     "Another web page in the same browser must not read or change anything on this computer",
     "A page shows a film, a sound or a picture whose file lies in another folder"
   ],
-  "provenBy": "Nobody builds on it yet. Tried in a copy of a private repository: three tools passed their own tests on serveLocally, pagesFrom, fileAt, Refusal and PUT, and a helper that keeps sets of values ran in Vite on forVite and jsonFolder. Those tools come first, then the helper",
+  "provenBy": "The page of picture-making. Tried in a copy of a private repository as well: three tools passed their own tests on serveLocally, pagesFrom, fileAt, Refusal and PUT, and a helper that keeps sets of values ran in Vite on forVite and jsonFolder",
   "pieces": {
     "typescript": { "test": ["node", "--test"] }
   }

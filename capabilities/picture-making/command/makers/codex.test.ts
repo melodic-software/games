@@ -1,0 +1,74 @@
+import assert from "node:assert/strict";
+import { existsSync, mkdtempSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import test, { type TestContext } from "node:test";
+
+import { onlyPrograms, scratch } from "../fixtures/only-programs.ts";
+import { type Order, OutOfUsage } from "../maker.ts";
+import { make } from "./codex.ts";
+
+const order = (): Order => ({
+  words: "A paper lantern",
+  shape: "3:2",
+  references: ["/pictures/sky.png", "/pictures/shadows.png"],
+  workFolder: mkdtempSync(join(scratch, "codex-")),
+  signal: AbortSignal.timeout(10_000),
+});
+
+function codexMakes(context: TestContext, pictures: number) {
+  process.env["PRETEND_PICTURES"] = `${pictures}`;
+  context.after(() => {
+    delete process.env["PRETEND_PICTURES"];
+  });
+  return onlyPrograms(context, {
+    codex: (words) => {
+      const { mkdirSync, writeFileSync } = process.getBuiltinModule("node:fs");
+      if (words[0] === "login") {
+        return "Logged in using ChatGPT";
+      }
+      if (words[0] === "--version") {
+        return "codex-cli 1.2.3";
+      }
+      const folder = `${process.env["CODEX_HOME"]}/generated_images/thread-1`;
+      mkdirSync(folder, { recursive: true });
+      for (let index = 0; index < Number(process.env["PRETEND_PICTURES"]); index += 1) {
+        writeFileSync(`${folder}/${index}.png`, "a lantern");
+      }
+      return [
+        "This line is no event.",
+        '{"type":"thread.started","thread_id":"thread-1"}',
+        '{"type":"item.completed","item":{"text":"You have hit your usage limit."}}',
+      ].join("\n");
+    },
+  });
+}
+
+test("the picture is taken, and Codex keeps no copy", async (context) => {
+  const { home, asked } = codexMakes(context, 1);
+  const { file, origin } = await make(order());
+  assert.equal(readFileSync(file, "utf8"), "a lantern");
+  assert.equal(origin, "codex-cli 1.2.3, built-in image tool, ChatGPT subscription");
+  assert.equal(existsSync(join(home, ".codex/generated_images/thread-1")), false);
+  const [exec = []] = asked("codex").filter(([first]) => first === "exec");
+  assert.deepEqual(exec.slice(1, 5), [
+    "--image",
+    "/pictures/sky.png",
+    "--image",
+    "/pictures/shadows.png",
+  ]);
+});
+
+test("without a picture, the reason is what Codex said", async (context) => {
+  codexMakes(context, 0);
+  await assert.rejects(make(order()), (error) => {
+    assert.ok(error instanceof OutOfUsage);
+    assert.match(error.message, /hit your usage limit/);
+    return true;
+  });
+});
+
+test("Codex made a picture for an API key, and that cost money.", async (context) => {
+  const { asked } = onlyPrograms(context, { codex: () => "Logged in using an API key" });
+  await assert.rejects(make(order()), { message: /Run: codex login/, exitCode: 3 });
+  assert.deepEqual(asked("codex"), [["login", "status"]]);
+});

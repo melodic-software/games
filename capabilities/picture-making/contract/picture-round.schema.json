@@ -1,0 +1,67 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "PictureRound",
+  "description": "One brief, and what the makers made of it. Saved as round.json beside its pictures.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "version", "name", "brief", "pictures", "missing"],
+  "properties": {
+    "format": { "const": "picture-round" },
+    "version": { "const": 2 },
+    "name": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+      "description": "Name of the brief with a number. Also the name of its folder."
+    },
+    "brief": { "$ref": "picture-brief.schema.json" },
+    "references": {
+      "type": "array",
+      "items": { "type": "string", "path": true },
+      "description": "Pictures that every maker was given to look at, in this order."
+    },
+    "pictures": { "type": "array", "items": { "$ref": "#/$defs/picture" } },
+    "missing": {
+      "type": "array",
+      "description": "Makers that gave less than they were asked for, each reason once.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["maker", "why", "outOfUsage"],
+        "properties": {
+          "maker": { "type": "string" },
+          "why": { "type": "string" },
+          "outOfUsage": { "type": "boolean" }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "picture": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["maker", "file", "width", "height", "origin", "terms", "seconds"],
+      "properties": {
+        "maker": { "type": "string" },
+        "file": { "type": "string", "path": true },
+        "source": {
+          "type": "string",
+          "path": true,
+          "description": "What the picture was made from, when that can be edited."
+        },
+        "width": { "type": "integer", "minimum": 1 },
+        "height": { "type": "integer", "minimum": 1 },
+        "origin": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Program, version and kind of account."
+        },
+        "terms": {
+          "type": "string",
+          "minLength": 1,
+          "description": "What the terms of the maker say about using it."
+        },
+        "seconds": { "type": "integer", "minimum": 0, "description": "How long it took." }
+      }
+    }
+  }
+}

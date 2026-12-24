@@ -1,0 +1,25 @@
+{
+  "format": "picture-tally",
+  "version": 1,
+  "by": "test",
+  "rankings": 1,
+  "styles": [
+    {
+      "style": "place",
+      "rankings": 1,
+      "shown": 3,
+      "favorites": 1,
+      "refused": 1,
+      "makers": [
+        { "maker": "chalk", "shown": 1, "alone": 0, "places": [1], "refused": 0, "favorites": 1 },
+        { "maker": "ink", "shown": 1, "alone": 0, "places": [0, 1], "refused": 0, "favorites": 0 },
+        { "maker": "wax", "shown": 1, "alone": 0, "places": [], "refused": 1, "favorites": 0 }
+      ]
+    }
+  ],
+  "makers": [
+    { "maker": "chalk", "shown": 1, "alone": 0, "places": [1], "refused": 0, "favorites": 1 },
+    { "maker": "ink", "shown": 1, "alone": 0, "places": [0, 1], "refused": 0, "favorites": 0 },
+    { "maker": "wax", "shown": 1, "alone": 0, "places": [], "refused": 1, "favorites": 0 }
+  ]
+}

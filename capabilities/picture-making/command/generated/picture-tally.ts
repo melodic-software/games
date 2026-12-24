@@ -1,0 +1,49 @@
+// @generated from capabilities/picture-making/contract/picture-tally.schema.json by npm run generate
+
+/**
+ * Rankings of one person added up, by kind of picture and by maker.
+ */
+export interface PictureTally {
+  format: "picture-tally";
+  version: 1;
+  /**
+   * Whose rankings were counted.
+   */
+  by: string;
+  /**
+   * How many were done.
+   */
+  rankings: number;
+  /**
+   * The most liked style first: most favorites, then fewest refused.
+   */
+  styles: {
+    style: string;
+    rankings: number;
+    /**
+     * Pictures, by any maker.
+     */
+    shown: number;
+    favorites: number;
+    refused: number;
+    makers: Score[];
+  }[];
+  /**
+   * The best maker first: most first places, then most second places and so on, then fewest refused.
+   */
+  makers: Score[];
+}
+interface Score {
+  maker: string;
+  shown: number;
+  /**
+   * How often it was the only picture and was not refused. That is no first place.
+   */
+  alone: number;
+  /**
+   * How often it came first, second, third and so on.
+   */
+  places: number[];
+  refused: number;
+  favorites: number;
+}
