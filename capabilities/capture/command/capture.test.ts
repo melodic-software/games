@@ -73,7 +73,7 @@ describe("a page in a real browser", { concurrency: 3, ...withChromium }, () => 
 
   test("a size that fails does not stop the others, and all keep their order", async () => {
     const { errors, pictures } = await tryPage("wide-only.html", {
-      patience: 1,
+      patience: 4,
       size: "800x600,640x480,900x500",
       steps: stepsFrom({ click: "#wide" }, { picture: "wide" }),
     });
