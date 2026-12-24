@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync } from "node:fs";
+import { readdirSync, readFileSync, realpathSync } from "node:fs";
 import { join } from "node:path";
 
 import { PNG } from "pngjs";
@@ -23,9 +23,13 @@ interface Picture {
 
 const channels = [0, 1, 2, 3] as const;
 const nothingToMeasure = { dots: null, place: null };
+const endOfEachPng = Buffer.from("0000000049454e44ae426082", "hex");
 
 function openPicture(file: string): Picture {
   const bytes = readFileSync(file);
+  if (!bytes.includes(endOfEachPng)) {
+    throw wrongRequest(`${file} is not a whole PNG picture. Take it again.`);
+  }
   let image: PNG | undefined;
   return {
     bytes,
@@ -96,6 +100,9 @@ function openFolder(folder: string): Map<string, Picture> {
 }
 
 export function run({ before, after }: Given): ComparedPictures {
+  if (before.some((folder) => realpathSync(folder) === realpathSync(after))) {
+    throw wrongRequest(`${after} is named before and after the change. Take the pictures again.`);
+  }
   const earlier = before.map(openFolder);
   const later = openFolder(after);
   const names = new Set([...earlier, later].flatMap((folder) => [...folder.keys()]));

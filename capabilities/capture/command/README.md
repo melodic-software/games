@@ -15,7 +15,7 @@ When nothing serves the page yet, let capture do it, on a free port. With `{data
 npm run toolbox -- capture --serve "node serve.ts --port {port} --saved {data}" --url "http://localhost:{port}/" --size 1920x1080,390x844 --folder .work/pictures
 ```
 
-To prove that a change cannot be seen, take the pictures before and after it, and compare them in every dot. Take those before it more than once, because even a page that stands still can vary:
+To prove that a change cannot be seen, take the pictures before and after it, and compare them in every dot. Take those before it more than once, because even a page that stands still can vary. Give each take a new folder, because a capture that fails leaves older pictures where they are:
 
 ```sh
 npm run toolbox -- compare-pictures --before .work/first --before .work/second --after .work/changed
@@ -34,7 +34,7 @@ Add one file to `browsers/` that exports what `browser-adapter.ts` asks for. The
 
 ## The page's own server
 
-- **It lives no longer than capture**, whatever ends capture. `sh` runs the command beside a guard that waits for its input to close and then stops the whole group. That also happens after `kill -9`. A program that leaves the group, such as a daemon, is not stopped.
+- **It lives no longer than capture**, whatever ends capture. `sh` runs the command beside a guard that waits for its input to close and then stops the whole group. That also happens after `kill -9`. A program that leaves the group, such as a daemon, is not stopped, and capture does not wait for it.
 - **It is stopped by force**, as [Playwright's test runner](https://playwright.dev/docs/test-webserver) does unless told otherwise. What it saved is deleted anyway.
 - **It counts as ready when it answers**, with any status. An end before that is an error of the page, with the last words of the server. Later, only an exit code other than 0 is one, because some servers end when their page is done.
 - **Without `{data}`, one server serves all sizes.** Some servers refuse to run twice for one project, such as [Vite](https://vite.dev/guide/cli) since it has process locks. If one already runs, capture its address with `--url` alone.
@@ -61,9 +61,11 @@ No automatic test starts it, because it takes the graphics card of whoever works
 ## Choices that look odd
 
 - **Sizes are taken together only when drawn in software.** They share the processors then, and frame times mean nothing anyway. With a graphics card they would slow each other down, so they wait for each other. Each page keeps its full time either way, because errors are caught during it.
+- **Sizes taken together each get a browser of their own.** All pages of one browser share its clipboard, so one size would paste what another one copied. They would also wait for each other to draw 3D. One more browser starts in a tenth of a second.
 - **An error of the page is part of the answer**, so a size that fails does not stop the others. Only what stops the browser ends the capture.
 - **A page is asked now and then whether it still answers.** Playwright presses keys and moves the mouse without a time limit, so a game that loops forever at a key would never end a capture. It is asked once for each `--patience`, because every question costs the page time.
 - **No picture is "nearly the same".** `compare-pictures` has no tolerance. Whoever wants one has to look.
+- **A picture that was cut off is refused**, such as one from a full disk. Two of them can be equal and still show nothing.
 - **A page that never gives the same picture twice is `moving`**, even if one of its pictures returns. Such pictures tell nothing about the next one.
 - **Bytes are compared before dots**, because reading a PNG takes far longer.
 - **The graphics card is Chrome's own answer**, not a guess from the page. A page can ask for a card that did not draw it.

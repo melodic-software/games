@@ -124,20 +124,39 @@ test("a picture that is missing, added or of another size is never the same", ()
 });
 
 test("a page that varies by itself may give any picture it gave before, and no other", () => {
-  const usual = onePicture(draw());
-  const rare = onePicture(draw(change(1, 1)));
-  const before = [usual, usual, rare];
-  assert.equal(run({ before, after: rare }).same, true);
+  const takeUsual = () => onePicture(draw());
+  const takeRare = () => onePicture(draw(change(1, 1)));
+  const before = [takeUsual(), takeUsual(), takeRare()];
+  assert.equal(run({ before, after: takeRare() }).same, true);
   const { same, pictures } = run({ before, after: onePicture(draw(change(1, 2))) });
   assert.equal(same, false);
   assert.equal(pictures[0]?.dots, 1);
 });
 
 test("a page that never gives the same picture twice is refused, even when one of them returns", () => {
-  const before = [1, 2, 3].map((left) => onePicture(draw(change(left, 0))));
-  const { same, pictures } = run({ before, after: before[1] ?? "" });
+  const take = (left: number) => onePicture(draw(change(left, 0)));
+  const { same, pictures } = run({ before: [1, 2, 3].map(take), after: take(2) });
   assert.equal(same, false);
   assert.equal(pictures[0]?.result, "moving");
+});
+
+test("a picture that was cut off by a full disk proves nothing, even when nothing differs", () => {
+  const drawn = PNG.sync.write(draw());
+  for (const bytes of [Buffer.alloc(0), drawn.subarray(0, 100), drawn.subarray(0, -4)]) {
+    const [first, second] = [folderWith({ "a.png": bytes }), folderWith({ "a.png": bytes })];
+    assert.throws(() => run({ before: [first], after: second }), {
+      message: /a\.png is not a whole PNG picture/,
+      exitCode: 2,
+    });
+  }
+});
+
+test("a folder is never compared with itself", () => {
+  const drawn = onePicture(draw());
+  assert.throws(() => run({ before: [onePicture(draw()), drawn], after: `${drawn}/.` }), {
+    message: /before and after the change/,
+    exitCode: 2,
+  });
 });
 
 test("a shell gets an answer in the format, and a no as the exit code", async () => {
@@ -146,7 +165,7 @@ test("a shell gets an answer in the format, and a no as the exit code", async ()
   const [first, second] = example.pictures;
   assert.deepEqual([first?.result, second?.result], ["same", "changed"]);
   for (const [other, isNo] of [
-    [drawn, false],
+    [onePicture(draw()), false],
     [onePicture(draw(change(0, 0))), true],
   ] as const) {
     const answer = await carryOut("compare-pictures", { before: [drawn], after: other });

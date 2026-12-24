@@ -35,13 +35,16 @@ async function captureWith(
       `${adapter.name} is drawing in software, so its pictures and speed would mislead. Make the graphics card available, or choose another --browser if software is good enough.`,
     );
   }
+  const unused = [browser];
+  const openBrowser = async () =>
+    graphicsCard ? browser : (unused.pop() ?? (await adapter.open(cleanUp)));
   return {
     format: "captured",
     version: 1,
     url: request.url,
     browser: adapter.name,
     graphicsCard,
-    ...(await capturePage(request, { browser, cleanUp, sizesTogether: !graphicsCard })),
+    ...(await capturePage(request, { openBrowser, cleanUp, sizesTogether: !graphicsCard })),
     warnings: graphicsCard ? [] : [softwareWarning],
   };
 }

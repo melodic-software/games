@@ -14,7 +14,7 @@
       "after": {
         "type": "string",
         "path": true,
-        "description": "The folder with the new pictures. Those with the same file name are compared."
+        "description": "The folder with the new pictures. Those with the same file name are compared. Take them into a new folder, because a capture that fails leaves older pictures where they are."
       }
     }
   },

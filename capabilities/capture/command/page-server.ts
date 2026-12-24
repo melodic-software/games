@@ -109,7 +109,9 @@ export async function startServer(
       ended.abort();
     });
   stop = async () => {
-    child.stdio[3]?.destroy();
+    for (const pipe of child.stdio) {
+      pipe?.destroy();
+    }
     await ending;
     rmSync(data, { recursive: true, force: true, maxRetries: 10 });
   };

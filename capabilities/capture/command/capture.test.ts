@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, test } from "node:test";
 
-import type { Page } from "playwright-core";
+import type { Browser, Page } from "playwright-core";
 
 import type { BrowserAdapter } from "./browser-adapter.ts";
 import { chromium, scratch, stepsFrom, tryPage, withChromium } from "./fixtures/try-page.ts";
@@ -44,6 +44,7 @@ describe("a page in a real browser", { concurrency: 3, ...withChromium }, () => 
     ["one after another with a graphics card", "Example Graphics 1000", 1],
   ] as const) {
     test(`sizes are taken ${how}`, async () => {
+      const browsers: Browser[] = [];
       let most = 0;
       const gpu = {
         devices: [{ deviceString: card ?? "" }],
@@ -54,13 +55,14 @@ describe("a page in a real browser", { concurrency: 3, ...withChromium }, () => 
         ...chromium,
         open: async (cleanUp) => {
           const browser = await chromium.open(cleanUp);
+          browsers.push(browser);
           const { newContext } = browser;
           const session = { send: async () => ({ gpu }), detach: async () => {} };
           return Object.assign(browser, {
             newBrowserCDPSession: async () => session,
             newContext: async (...given: Parameters<typeof newContext>) => {
               const context = await newContext.apply(browser, given);
-              most = Math.max(most, browser.contexts().length);
+              most = Math.max(most, browsers.flatMap((each) => each.contexts()).length);
               return context;
             },
           });
@@ -70,6 +72,24 @@ describe("a page in a real browser", { concurrency: 3, ...withChromium }, () => 
       assert.equal(most, together);
     });
   }
+
+  test("no size pastes what another one copied", async () => {
+    const { errors, pictures } = await tryPage("clipboard.html", {
+      browser: chromium,
+      size: "640x480,800x600,900x500",
+      steps: stepsFrom(
+        { click: "#from" },
+        { press: "Control+c" },
+        { wait: 500 },
+        { click: "#to" },
+        { press: "Control+v" },
+        { waitFor: "#pasted" },
+        { picture: "pasted" },
+      ),
+    });
+    assert.deepEqual(errors, []);
+    assert.equal(pictures.length, 3);
+  });
 
   test("a size that fails does not stop the others, and all keep their order", async () => {
     const { errors, pictures } = await tryPage("wide-only.html", {
@@ -98,9 +118,10 @@ describe("a page in a real browser", { concurrency: 3, ...withChromium }, () => 
   test("errors of the page are told once each, with their place", async () => {
     const { errors, pictures } = await tryPage("broken.html", { size: "640x480,800x600" });
     assert.equal(pictures.length, 2);
-    assert.equal(errors.length, 2);
+    assert.equal(errors.length, 3);
     assert.match(errors.join("\n"), /404.*missing\.png/);
     assert.match(errors.join("\n"), /The ship has no engine at .*broken\.js:3/);
+    assert.match(errors.join("\n"), /The wing fell off late at .*broken\.js/);
   });
 
   for (const [what, page, different, reason] of [

@@ -57,8 +57,8 @@ test("a server that ends early is told, with its own words", withNetwork, async 
 });
 
 test("a server that never answers is told, with its own words", withNetwork, async () => {
-  const problem = await describeAfter(serveWith("never answers"), undefined, 1_000);
-  assert.match(problem ?? "", /did not answer at \S+{port}\/ within 1 .*Still drawing/s);
+  const problem = await describeAfter(serveWith("never answers"), undefined, 3_000);
+  assert.match(problem ?? "", /did not answer at \S+{port}\/ within 3 .*Still drawing/s);
 });
 
 test("a server that ends halfway is told, with its own words", withNetwork, async () => {
@@ -82,6 +82,27 @@ test("a server that ends as planned is no problem", withNetwork, async () => {
 test("a server may start others, and they end with it", withNetwork, async () => {
   const both = `sh -c '${serveWith("never answers")}' & sh -c '${serveWith()}'`;
   assert.equal(await describeAfter(both, visit), undefined);
+});
+
+test("a server that leaves its group does not hold up what started it", withNetwork, async () => {
+  const own = newTemporaryFolder("left-its-group");
+  const leave = `require("node:child_process").spawn(process.argv[1], process.argv.slice(2), { detached: true, stdio: "inherit" })`;
+  const serve = `"${process.execPath}" -e '${leave}' ${serveWith()}`;
+  const start = `
+    const { startServer } = await import(${JSON.stringify(import.meta.resolve("./page-server.ts"))});
+    const given = { url: "${url}", serve: process.env.SERVE, patienceMilliseconds: 10_000 };
+    await using server = await startServer(given, new AsyncDisposableStack());
+    process.exitCode = (await server.waitUntilReady()) ? 0 : 1;`;
+  const { status } = spawnSync(process.execPath, ["--input-type=module", "-e", start], {
+    env: { ...process.env, TMPDIR: own, SERVE: serve },
+    timeout: 15_000,
+  });
+  const left = findServers(own);
+  for (const id of left) {
+    process.kill(Number(id));
+  }
+  assert.equal(status, 0);
+  assert.equal(left.length, 1);
 });
 
 describe("a capture that brings its own server", { concurrency: 2, ...withChromium }, () => {

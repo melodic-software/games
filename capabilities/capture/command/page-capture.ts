@@ -30,7 +30,8 @@ interface Findings {
   readonly errors: Set<string>;
 }
 export interface Surroundings {
-  readonly browser: Browser;
+  /** Sizes taken together each need their own, because all pages of a browser share its clipboard. */
+  readonly openBrowser: () => Promise<Browser>;
   readonly cleanUp: AsyncDisposableStack;
   /** Never with a graphics card. Sizes that share one slow each other down, and frame times would lie. */
   readonly sizesTogether: boolean;
@@ -175,8 +176,9 @@ async function captureAtSize(
 async function captureSize(
   size: string,
   request: CaptureRequest,
-  browser: Browser,
+  openBrowser: () => Promise<Browser>,
 ): Promise<Findings> {
+  const browser = await openBrowser();
   const findings: Findings = { pictures: [], frameTimes: [], errors: new Set() };
   try {
     await captureAtSize(browser, size, { request, findings });
@@ -197,12 +199,12 @@ const answerInOrder = <Item, Result>(
 
 async function captureFromOneServer(
   request: CaptureRequest,
-  { browser, cleanUp, sizesTogether }: Surroundings,
+  { openBrowser, cleanUp, sizesTogether }: Surroundings,
 ): Promise<Findings[]> {
   const captureFrom = (url: string) =>
     answerInOrder(request.sizes, {
       together: sizesTogether,
-      act: (size) => captureSize(size, { ...request, url }, browser),
+      act: (size) => captureSize(size, { ...request, url }, openBrowser),
     });
   const { serve } = request;
   if (serve === undefined) {
