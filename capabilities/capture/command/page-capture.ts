@@ -27,7 +27,7 @@ export interface CaptureRequest {
 interface Findings {
   readonly pictures: Captured["pictures"];
   readonly frameTimes: number[];
-  readonly errors: Set<string>;
+  readonly errors: string[];
 }
 export interface Surroundings {
   /** Sizes taken together each need their own, because all pages of a browser share its clipboard. */
@@ -95,11 +95,11 @@ async function openPage(page: Page, url: string): Promise<void> {
   }
 }
 
-function listenForErrors(page: Page, errors: Set<string>): void {
-  page.on("pageerror", (error) => errors.add(describePageError(error)));
+function listenForErrors(page: Page, errors: string[]): void {
+  page.on("pageerror", (error) => errors.push(describePageError(error)));
   page.on("console", (message) => {
     if (message.type() === "error" && !concernsDefaultIcon(message)) {
-      errors.add(describeConsoleError(message));
+      errors.push(describeConsoleError(message));
     }
   });
 }
@@ -179,14 +179,14 @@ async function captureSize(
   openBrowser: () => Promise<Browser>,
 ): Promise<Findings> {
   const browser = await openBrowser();
-  const findings: Findings = { pictures: [], frameTimes: [], errors: new Set() };
+  const findings: Findings = { pictures: [], frameTimes: [], errors: [] };
   try {
     await captureAtSize(browser, size, { request, findings });
   } catch (error) {
     if (error instanceof Failure || !browser.isConnected()) {
       throw error;
     }
-    findings.errors.add(readMessage(error));
+    findings.errors.push(readMessage(error));
   }
   return findings;
 }
@@ -213,10 +213,10 @@ async function captureFromOneServer(
   await using server = await startServer({ ...request, serve }, cleanUp);
   const findings = (await server.waitUntilReady()) ? await captureFrom(server.url) : [];
   const problem = server.describeProblem();
-  const fromServer = { pictures: [], frameTimes: [], errors: new Set(problem ? [problem] : []) };
+  const fromServer = { pictures: [], frameTimes: [], errors: problem ? [problem] : [] };
   return [fromServer, ...findings].map((found) => ({
     ...found,
-    errors: new Set([...found.errors].map(server.withoutPort)),
+    errors: found.errors.map(server.withoutPort),
   }));
 }
 
@@ -235,6 +235,6 @@ export async function capturePage(
   return {
     pictures: findings.flatMap(({ pictures }) => pictures),
     frameMilliseconds: summarizeFrames(findings.flatMap(({ frameTimes }) => frameTimes)),
-    errors: [...new Set(findings.flatMap(({ errors }) => [...errors]))],
+    errors: [...new Set(findings.flatMap(({ errors }) => errors))],
   };
 }

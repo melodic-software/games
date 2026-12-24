@@ -3,9 +3,15 @@ import { createRequire } from "node:module";
 import { basename, dirname, join, resolve } from "node:path";
 
 import { Ajv2020 } from "ajv/dist/2020.js";
-import type { DataValidationCxt } from "ajv/dist/types/index.js";
 
-import { type Document, type Formats, findIn, openFormats, type Schema } from "./formats.ts";
+import {
+  type Document,
+  type Formats,
+  findIn,
+  openFormats,
+  replacing,
+  type Schema,
+} from "./formats.ts";
 import type { ToolCard } from "./generated/tool.ts";
 import { refuse } from "./refuse.ts";
 import { type Layer, settingsLayers } from "./settings.ts";
@@ -76,8 +82,6 @@ function withoutOurKeywords(schema: Schema, folder: string): Takes {
   });
 }
 
-type Replacement = (text: string) => unknown;
-
 /**
  * Turns the schema of a tool into a check of its arguments, which also replaces paths by what the
  * files hold, and names by adapters. A mistake in the schema is refused before anybody uses the tool.
@@ -87,42 +91,26 @@ function openChecker(formats: Formats) {
   /** Of the tool that is being read. Its adapters are found from here. */
   let folder = "";
   ajv.addKeyword({ keyword: "shellOnly", metaSchema: { const: true } });
-  const replacing = (
-    keyword: string,
-    metaSchema: Schema,
-    replacementFor: (word: string) => Replacement,
-  ) =>
-    ajv.addKeyword({
-      keyword,
-      type: "string",
-      metaSchema,
-      modifying: true,
-      compile: (word: string) => {
-        const replacement = replacementFor(word);
-        return (text: string, at?: DataValidationCxt) => {
-          if (at) {
-            at.parentData[at.parentDataProperty] = replacement(text);
-          }
-          return true;
-        };
-      },
-    });
-  replacing("reads", { type: "string" }, (format) => {
-    formats.schemaOf(format);
-    return (path) => formats.open(path, format);
-  });
-  replacing("path", { const: true }, () => formats.pathAt);
-  replacing("adapters", { type: "string" }, (home) => {
-    const place = join(folder, home);
-    const names = adaptersIn(place);
-    if (names.length === 0) {
-      refuse(`There is no adapter in ${place}.`);
-    }
-    return (name) =>
-      names.includes(name)
-        ? require(join(place, `${name}.ts`))
-        : refuse(`There is no "${name}" here. Choose from: ${names.join(", ")}.`);
-  });
+  ajv.addKeyword(
+    replacing("reads", { type: "string" }, (format) => {
+      formats.schemaOf(format);
+      return (path) => formats.open(path, format);
+    }),
+  );
+  ajv.addKeyword(replacing("path", { const: true }, () => formats.pathAt));
+  ajv.addKeyword(
+    replacing("adapters", { type: "string" }, (home) => {
+      const place = join(folder, home);
+      const names = adaptersIn(place);
+      if (names.length === 0) {
+        refuse(`There is no adapter in ${place}.`);
+      }
+      return (name) =>
+        names.includes(name)
+          ? require(join(place, `${name}.ts`))
+          : refuse(`There is no "${name}" here. Choose from: ${names.join(", ")}.`);
+    }),
+  );
   return (schema: Schema, home: string): FoundTool["prepare"] => {
     folder = home;
     const isRight = ajv.compile(schema);

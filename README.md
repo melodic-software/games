@@ -24,6 +24,6 @@ What it cannot do is printed as `NOT CHECKED`. Nobody has opened the Unity and U
 | Add code that somebody else wrote | Put it in `vendor/`, or where the engine keeps add-ons, with its license |
 | Make a game you may sell one day | Read [public or private](docs/public-or-private.md) first |
 | Teach the checks a new engine | Copy a folder in `architecture/engines/`, change it, then `npm run generate` |
-| End an experiment | Add `ending` to its `experiment.json`. The schema beside it explains the four ways |
+| End an experiment | Add `ending` to its `experiment.json`. [Its schema](experiments/experiment.schema.json) lists the four ways |
 
 No license is chosen yet, so nobody else may use what is here.
