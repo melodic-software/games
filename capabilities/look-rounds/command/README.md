@@ -76,7 +76,7 @@ The game must allow to be shown in a frame. One that [local-server](../../local-
 
 **Close stays close.** Two options can only be compared at the same spot. So whoever came closer stays there until another question.
 
-**Nothing said is lost.** The file is written after every change, and `<round>.history.jsonl` has every state that ever was. What could not be sent stays in the browser. An older window cannot write over a newer one. Undo takes back a choice and keeps the words.
+**Nothing said is lost.** The file is written after every change, and `<round>.history.jsonl` has every state that ever was. What could not be sent stays in the browser. The last page says that all is saved, so it comes only when the file has everything. Until then the page stays and says what is wrong. An older window cannot write over a newer one. Undo takes back a choice and keeps the words.
 
 ## Not there yet
 

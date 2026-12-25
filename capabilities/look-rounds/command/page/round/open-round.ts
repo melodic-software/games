@@ -43,7 +43,7 @@ export async function openRound({ screen, saver, trouble }: Given): Promise<void
   let place = places.begin;
   let moment: string | undefined;
   let view: View = "start";
-  let hasEnded = false;
+  let ending: HTMLElement | undefined;
   let gettingReady: string | undefined;
   const now = (): PlacedOption => places.at(place);
 
@@ -316,18 +316,27 @@ export async function openRound({ screen, saver, trouble }: Given): Promise<void
 
   function finish(): void {
     session.write((answer) => Object.assign(answer, { isFinished: true }));
-    showEnding();
+    void endOnceSaved();
+  }
+  async function endOnceSaved(): Promise<void> {
+    const before = view;
+    await saver.allSaved();
+    if (session.now.isFinished && view === before && !ending) {
+      showEnding();
+    }
   }
   function showEnding(): void {
-    const ending = endingOf(plan, session.now, () => {
-      ending.remove();
-      hasEnded = false;
-      page.hidden = false;
+    ending = endingOf(plan, session.now, () => {
+      leaveEnding();
       show(plan.questions.length > 1 ? "start" : "result");
     });
-    hasEnded = true;
     page.hidden = true;
     frame.append(ending);
+  }
+  function leaveEnding(): void {
+    ending?.remove();
+    ending = undefined;
+    page.hidden = false;
   }
 
   const actions = keyTable(
@@ -352,12 +361,12 @@ export async function openRound({ screen, saver, trouble }: Given): Promise<void
       help: () => help.open(),
     },
     () => ({
-      isAnswering: view === "answering" && !hasEnded,
+      isAnswering: view === "answering" && !ending,
       isPlaying: view === "playing",
-      isFinished: hasEnded,
+      isFinished: ending !== undefined,
       canUndo: session.canUndo,
       canPlay: now().option.canBePlayed,
-      canGoBack: !hasEnded && (spots.isOpen || (view !== "answering" && view !== "start")),
+      canGoBack: !ending && (spots.isOpen || (view !== "answering" && view !== "start")),
       hasMoments:
         now().question.moments.length > 0 && (view === "beside" || hasMoments(now().option)),
       hasToday: wall.hasToday,
@@ -371,7 +380,7 @@ export async function openRound({ screen, saver, trouble }: Given): Promise<void
   enter(place);
   show("start");
   if (session.now.isFinished) {
-    showEnding();
+    void endOnceSaved();
   }
 
   for (const draft of saver.toAsk) {
@@ -379,6 +388,7 @@ export async function openRound({ screen, saver, trouble }: Given): Promise<void
     const choice = isNews ? await askAboutDraft(draft, session.now, screen.add) : "drop";
     if (choice === "take") {
       session.choose(place, (answer) => Object.assign(answer, takeDraft(draft.answer, answer)));
+      leaveEnding();
       show(view);
     }
     if (choice !== "later") {

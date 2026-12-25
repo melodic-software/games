@@ -33,6 +33,8 @@ export interface AnswerSaving {
   /** What other windows could not save, and the file does not say. Newest first. */
   readonly toAsk: readonly KeptDraft[];
   save(answer: LookAnswer): void;
+  /** Waits until the file has all that was said here. In a window that was taken over, it never does. */
+  allSaved(): Promise<void>;
   /** The person took this draft or dropped it. */
   settle(draft: KeptDraft): void;
 }
@@ -49,6 +51,7 @@ export async function openAnswerSaving(
   const knows = new Set([answer.changedAt]);
   let newest = answer.changedAt;
   let isTakenOver = false;
+  let unsaved: PromiseWithResolvers<void> | undefined;
 
   const saver: Saving<LookAnswer> = saving({
     async send(content, signal) {
@@ -69,15 +72,18 @@ export async function openAnswerSaving(
       }
       if (newest === content.changedAt) {
         drafts.drop(place);
+        unsaved?.resolve();
+        unsaved = undefined;
       }
       tell(undefined);
     },
   });
   const save = (content: LookAnswer): void => {
     newest = content.changedAt;
+    unsaved ??= Promise.withResolvers();
     drafts.keep(place, { knows: [...knows], answer: content });
     if (!isTakenOver) {
-      saver.give(content, pauseMilliseconds);
+      saver.give(content, content.isFinished ? 0 : pauseMilliseconds);
     }
   };
 
@@ -94,6 +100,7 @@ export async function openAnswerSaving(
     start: goesOn?.answer ?? answer,
     toAsk,
     save,
+    allSaved: () => unsaved?.promise ?? Promise.resolve(),
     settle: (draft) => drafts.drop(draft.place),
   };
 }

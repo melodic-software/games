@@ -178,6 +178,7 @@ test("A round could not have more than nine questions.", inBrowser, async (t) =>
   await page.keyboard.press("r");
   await page.getByText("Still open: 58.").waitFor();
   await page.getByRole("button", { name: "Finish this round" }).click();
+  await page.getByText("This round is finished").waitFor();
   const [change] = await boxesOf(page, ".ending-words .cap");
   assert.ok(change && change.bottom <= 720, "the last page fits, with 30 lines");
 });
