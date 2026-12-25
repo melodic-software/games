@@ -6,10 +6,18 @@ import type { Page } from "playwright-core";
 
 import { openRound } from "./fixtures/ask-page.ts";
 import { inBrowser, openRoundPage, press } from "./fixtures/open-round.ts";
-import { freePort, openPracticeRound } from "./fixtures/practice-round.ts";
+import { freePort, openPracticeRound, type PracticeRound } from "./fixtures/practice-round.ts";
 import { gameProgram, smallRound, withGame } from "./fixtures/small-round.ts";
+import { optionIn } from "./page/answer/answer.ts";
 
 const [opensMenu, closesMenu] = ["[", "]"];
+const withSlowRipples = {
+  game: { ...withGame.game, serve: `${withGame.game.serve} ripples` },
+};
+const wasPlayed = (round: PracticeRound, option: string): boolean | undefined => {
+  const answer = round.answer();
+  return answer && optionIn(answer, { question: "water", option })?.wasPlayed;
+};
 const viewOf = (page: Page) => page.locator(".round").getAttribute("data-view");
 async function startPlaying(t: TestContext): Promise<Page> {
   const { page } = await openRoundPage(t, smallRound(withGame));
@@ -85,12 +93,15 @@ test("Options were seen and played at one moment only.", inBrowser, async (t) =>
 
 test("A game that did not start left the page waiting without a reason.", inBrowser, async (t) => {
   const serve = "echo 'The frogs are wet on {port}.' >&2; exit 3";
-  const { page } = await openRoundPage(t, smallRound({ game: { ...withGame.game, serve } }));
+  const { round, page } = await openRoundPage(t, smallRound({ game: { ...withGame.game, serve } }));
   await press(page, "2 p");
   await page.getByText(/^Frog Hop did not start\..*The frogs are wet/).waitFor();
   await page.keyboard.press("Escape");
   await page.getByRole("heading", { name: "Ripples" }).waitFor();
   assert.equal(await viewOf(page), "answering");
+  await page.keyboard.press("y");
+  await round.saved("water/ripples", ({ verdict }) => verdict === "yes");
+  assert.equal(wasPlayed(round, "ripples"), false);
 });
 
 test("A game that runs already is played, and goes on after the page", inBrowser, async (t) => {
@@ -177,4 +188,28 @@ test("Escape ended the playing while something was open in the game.", inBrowser
   await page.locator(".play.there").waitFor();
   await page.keyboard.press("Escape");
   await page.getByRole("heading", { name: "Ripples" }).waitFor();
+});
+
+test("A game that was left while it prepared began behind the pictures.", inBrowser, async (t) => {
+  const { round, page } = await openRoundPage(t, smallRound(withSlowRipples));
+  await press(page, "2 p");
+  const game = page.frameLocator("iframe");
+  await game.getByText("prepares ripples").waitFor({ state: "attached" });
+  await page.keyboard.press("Escape");
+  await game.locator("#done").getByText("ripples").waitFor({ state: "attached" });
+  assert.equal(await game.locator("#does").textContent(), "rests");
+  await press(page, "y 3");
+  await page.getByRole("heading", { name: "Glints" }).waitFor();
+  await round.saved("water/ripples", ({ verdict }) => verdict === "yes");
+  assert.equal(wasPlayed(round, "ripples"), false);
+});
+
+test("A slow variant took the place of the one that was chosen after it.", inBrowser, async (t) => {
+  const { page } = await openRoundPage(t, smallRound(withSlowRipples));
+  await press(page, "3 p");
+  await page.locator(".play.there").waitFor();
+  await press(page, "2 3");
+  const game = page.frameLocator("iframe");
+  await game.locator("#done").getByText("glints ripples glints").waitFor({ state: "attached" });
+  assert.equal(await game.locator("#does").textContent(), 'goes on as {"water":"glints"}');
 });

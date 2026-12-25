@@ -1,14 +1,28 @@
 import { createServer } from "node:http";
 
-const page = `<!doctype html><title>Frog Hop</title><p id="does">nothing</p><p id="keys"></p>
+const [, , port, slowWater = ""] = process.argv;
+
+const page = `<!doctype html><title>Frog Hop</title><p id="does">nothing</p><p id="keys"></p><p id="done"></p>
 <script type="module">
   const { answerLookRound } = await import(new URLSearchParams(location.search).get("look-round"));
-  const [does, keys] = document.querySelectorAll("p");
+  const [does, keys, done] = document.querySelectorAll("p");
   const tell = (words) => { does.textContent = words; };
+  const prepare = async ({ water }) => {
+    if (water === "${slowWater}") {
+      tell("prepares " + water);
+      await new Promise((ready) => setTimeout(ready, 800));
+    }
+    done.textContent += water + " ";
+  };
   const talk = answerLookRound({
-    begin: (variant, startsAt, moment = "any moment") =>
-      tell("begins " + JSON.stringify(variant) + " at " + startsAt + ", " + moment),
-    change: (variant) => tell("goes on as " + JSON.stringify(variant)),
+    begin: async (variant, startsAt, moment = "any moment") => {
+      await prepare(variant);
+      tell("begins " + JSON.stringify(variant) + " at " + startsAt + ", " + moment);
+    },
+    change: async (variant) => {
+      await prepare(variant);
+      tell("goes on as " + JSON.stringify(variant));
+    },
     press: (command) => tell("obeys " + command),
     rest: () => tell("rests"),
   });
@@ -28,4 +42,4 @@ const page = `<!doctype html><title>Frog Hop</title><p id="does">nothing</p><p i
 
 createServer((_request, response) => {
   response.setHeader("content-type", "text/html").end(page);
-}).listen(Number(process.argv[2]), "127.0.0.1");
+}).listen(Number(port), "127.0.0.1");

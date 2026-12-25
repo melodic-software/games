@@ -1,7 +1,12 @@
 import type { LookTalk } from "../generated/look-talk.ts";
 import type { FromGame, ToGame } from "./game/talk.ts";
 
-/** What a game does for the page of a look-round. Every part of it may take its time. */
+type ToShow = Extract<ToGame, { says: "begin" | "change" }>;
+
+/**
+ * What a game does for the page of a look-round. Every part of it may take its time: begin and
+ * change never run at the same time.
+ */
 export interface AnsweringGame {
   /**
    * Plays this variant from startsAt, with sound. moment is the id of the picture that was looked
@@ -12,7 +17,10 @@ export interface AnsweringGame {
   change(variant: unknown): unknown;
   /** Does one of the commands in the round file. */
   press?(command: string): unknown;
-  /** Nobody sees the game now, so it is silent and draws as little as it can. */
+  /**
+   * Nobody sees the game now, so it is silent and draws as little as it can. While begin or change
+   * still runs, it is called at once, and again after them.
+   */
   rest?(): unknown;
 }
 
@@ -49,6 +57,8 @@ function isWriting(event: KeyboardEvent): boolean {
 export function answerLookRound(game: AnsweringGame) {
   let keys: readonly string[] = [];
   let isEscapeTaken = false;
+  let rests = 0;
+  let showing = Promise.resolve();
 
   async function shown(turn: number): Promise<void> {
     for (let frame = 0; frame < framesUntilShown; frame += 1) {
@@ -56,21 +66,36 @@ export function answerLookRound(game: AnsweringGame) {
     }
     say({ says: "shown", turn });
   }
-  async function answer(asked: ToGame): Promise<void> {
+  async function show(asked: ToShow, restsBefore: number): Promise<void> {
+    if (rests > restsBefore) {
+      return;
+    }
     if (asked.says === "begin") {
       keys = asked.keys;
       await game.begin(asked.variant, asked.startsAt, asked.moment);
-      focus();
-      await shown(asked.turn);
-    } else if (asked.says === "change") {
-      await game.change(asked.variant);
-      await shown(asked.turn);
-    } else if (asked.says === "press") {
-      await game.press?.(asked.command);
     } else {
+      await game.change(asked.variant);
+    }
+    if (rests > restsBefore) {
+      await game.rest?.();
+      return;
+    }
+    if (asked.says === "begin") {
+      focus();
+    }
+    void shown(asked.turn);
+  }
+  async function answer(asked: ToGame): Promise<void> {
+    if (asked.says === "press") {
+      await game.press?.(asked.command);
+    } else if (asked.says === "rest") {
+      rests += 1;
       keys = [];
       isEscapeTaken = false;
       await game.rest?.();
+    } else {
+      const restsBefore = rests;
+      showing = showing.then(() => show(asked, restsBefore)).catch(sayFailed);
     }
   }
   addEventListener("message", ({ source, origin, data }) => {

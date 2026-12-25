@@ -9,6 +9,7 @@ interface Given {
   readonly game: PlannedGame;
   readonly pressed: (key: string) => void;
   readonly escapeTaken: (isTaken: boolean) => void;
+  readonly played: () => void;
   readonly preparing: (words: string | undefined) => void;
 }
 interface Wanted {
@@ -57,7 +58,7 @@ function wordsOf({ done, words }: Extract<FromGame, { says: "loading" }>): strin
  * Runs the real game in the place of the pictures. It is prepared while the pictures are looked at:
  * it has computed everything, but it draws nothing and makes no sound until it is seen.
  */
-export function openPlay({ game, pressed, escapeTaken, preparing }: Given) {
+export function openPlay({ game, pressed, escapeTaken, played, preparing }: Given) {
   const words = make("span");
   const notice = make("p", { class: "starting", role: "status" }, make("i"), words);
   const still = make("img", { alt: "" });
@@ -125,6 +126,7 @@ export function openPlay({ game, pressed, escapeTaken, preparing }: Given) {
       if (wanted && message.turn === turn) {
         node.classList.add("there");
         frame?.focus();
+        played();
       }
     },
     escape: ({ isTaken }) => escapeTaken(isTaken),

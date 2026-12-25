@@ -53,7 +53,7 @@ A game in another engine can answer without that file. The messages are in `../c
 | The game | So that |
 | --- | --- |
 | says `ready` only when everything is loaded, also what later variants need | playing begins at once |
-| makes no sound and draws nothing after `rest` | nobody hears a game that is not seen |
+| makes no sound and draws nothing after `rest`, also when it was still beginning | nobody hears a game that is not seen |
 | changes the variant without starting again | two looks can be compared at the same place |
 | **must** call `escape(true)` whenever Esc would close something of its own, such as a menu, and `escape(false)` when nothing is open. After `rest` nothing counts as open, so call it again when playing begins | Esc closes that first. Without the call, Esc leads the person out of the game, and the thing is still open when they come back |
 | keeps at `rest` what the person had set | playing the same option again goes on where they were |

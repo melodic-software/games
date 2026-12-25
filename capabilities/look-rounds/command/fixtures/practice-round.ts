@@ -50,6 +50,8 @@ async function until(isTrue: () => boolean, what: () => string): Promise<void> {
   }
 }
 
+export type PracticeRound = ReturnType<typeof openPracticeRound>;
+
 /** A folder with a round, and the real command that opens it. Gone afterwards. */
 export function openPracticeRound(round: LookRound = smallRound()) {
   const folder = mkdtempSync(join(tmpdir(), "look-rounds-"));

@@ -88,6 +88,7 @@ export async function openRound({ screen, saver, trouble }: Given): Promise<void
       game: plan.game,
       pressed: (key) => (key === "Escape" ? stopPlaying() : showNumber(Number(key))),
       escapeTaken: (isTaken) => strip.escape(isTaken),
+      played: notePlayed,
       preparing(words) {
         gettingReady = words;
         showPreparing();
@@ -185,7 +186,6 @@ export async function openRound({ screen, saver, trouble }: Given): Promise<void
     if (option.canBePlayed) {
       place = at;
       game?.change(option);
-      notePlayed();
       draw();
     }
   }
@@ -302,7 +302,6 @@ export async function openRound({ screen, saver, trouble }: Given): Promise<void
       { question, option, moment },
       still && copyAt(still, innerWidth * devicePixelRatio),
     );
-    notePlayed();
   }
   function notePlayed(): void {
     if (!optionIn(session.now, place)?.wasPlayed) {
