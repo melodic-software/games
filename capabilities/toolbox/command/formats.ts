@@ -70,8 +70,11 @@ export const replacing = (
   },
 });
 
-/** A format is any contract that fixes its own name and version. */
-export async function openFormats(root: string) {
+/**
+ * A format is any contract that fixes its own name and version. Compiling a contract is the slow part, so
+ * without checksEach it waits until somebody needs the format.
+ */
+export async function openFormats(root: string, { checksEach }: { checksEach: boolean }) {
   const ajv = new Ajv2020({ allErrors: true, allowUnionTypes: true, verbose: true });
   /** What happens to every text that the contract marks with "path": true. */
   let movePath = (path: string): string => path;
@@ -90,7 +93,9 @@ export async function openFormats(root: string) {
         refuse(`Another contract already describes ${name}.`);
       }
       if (format?.const && version?.const && !isKnown) {
-        ajv.compile(schema);
+        if (checksEach) {
+          ajv.compile(schema);
+        }
         schemas.set(name, schema);
       }
     } catch (error) {
@@ -99,10 +104,15 @@ export async function openFormats(root: string) {
   }
 
   function schemaOf(name: string): Schema {
-    return (
+    const schema =
       schemas.get(name) ??
-      refuse(`No contract describes ${name}. Known: ${[...schemas.keys()].join(", ")}.`)
-    );
+      refuse(`No contract describes ${name}. Known: ${[...schemas.keys()].join(", ")}.`);
+    try {
+      ajv.compile(schema);
+    } catch (error) {
+      refuse(`The contract of ${name} is wrong: ${(error as Error).message}`);
+    }
+    return schema;
   }
 
   function check(document: Document | undefined, name: string, source: string): void {
