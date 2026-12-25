@@ -32,6 +32,10 @@ export async function press(page: Page, keys: string): Promise<void> {
   }
 }
 
+/** Which part of the round is seen now. */
+export const viewOf = (page: Page): Promise<string | null> =>
+  page.locator(".round").getAttribute("data-view");
+
 /** A second window beside the first one. Both share what the browser keeps. */
 export async function openBeside(page: Page): Promise<Page> {
   const [second] = await Promise.all([

@@ -78,8 +78,11 @@ export function openPlay({ game, pressed, escapeTaken, played, preparing }: Give
     clearTimeout(patience);
     state = "failed";
     preparing(undefined);
-    node.classList.remove("there");
     node.classList.add("failed");
+    if (node.classList.contains("there")) {
+      node.classList.remove("there");
+      frame?.blur();
+    }
     say(words, word("game.failed", { game: game.name, reason }));
   }
   function wait(): void {
