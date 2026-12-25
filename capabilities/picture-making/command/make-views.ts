@@ -8,7 +8,7 @@ import { inTurns } from "./in-turns.ts";
 import { type Doors, type Maker, type MakerSettings, MissingHere } from "./maker.ts";
 import { openMirror } from "./mirror.ts";
 import { askMaker, headlineFor, modelFor, refuseBlind, refuseUnreadable } from "./one-ask.ts";
-import { beginTry, triesOf, type ViewTry } from "./try-files.ts";
+import { beginTry, type ViewTry } from "./try-files.ts";
 import { planView, type ViewPlan } from "./view-plan.ts";
 
 interface Given extends MakerSettings {
@@ -53,8 +53,8 @@ export async function run(given: Given, doors: Doors): Promise<ViewTries> {
       ...(given.because ? { because: given.because } : {}),
       pictures,
     });
-    if ((await triesOf(folder, view)).length >= mostTries) {
-      return attempt.refused(`${maker.name} has already made ${mostTries} pictures of it.`);
+    if (!(await attempt.reserve(mostTries))) {
+      return attempt.refused(`${maker.name} has already used up its ${mostTries} tries for it.`);
     }
     try {
       const references = await Promise.all(

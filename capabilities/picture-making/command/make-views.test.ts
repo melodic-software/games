@@ -281,7 +281,7 @@ test("A try was replaced, or there was no end of them.", async (context) => {
     await make({ ...usual, mostTries: 3 }, doors);
   }
   const { tries } = await make({ ...usual, mostTries: 3 }, doors);
-  assert.match(tries[0]?.why ?? "", /already made 3 pictures/);
+  assert.match(tries[0]?.why ?? "", /used up its 3 tries/);
   assert.equal(asked.length, 2);
   assert.deepEqual(files(), [
     "front.try-1.png",
@@ -303,6 +303,16 @@ test("Two that painted the same view at once took the same number.", async (cont
     const card = cardIn(folder, basename(file, ".svg"));
     assert.equal(card.made.sha256, sha256(readFileSync(join(folder, file), "utf8")));
   }
+});
+
+test("Two that asked at once got more pictures than one view may have.", async (context) => {
+  const { asked, usual, files } = studio(context, "together-at-the-limit", () => wait(50));
+  const answers = await Promise.all([1, 2, 3].map(() => make({ ...usual, mostTries: 2 }, doors)));
+  const tries = answers.flatMap((answer) => answer.tries);
+  assert.equal(asked.length, 2);
+  assert.deepEqual(tries.flatMap(({ made }) => made?.try ?? []).sort(), [1, 2]);
+  assert.equal(tries.filter(({ why }) => /used up its 2 tries/.test(why ?? "")).length, 1);
+  assert.equal(files().length, 4);
 });
 
 test("An answer without a picture used up a try, or was forgotten.", async (context) => {

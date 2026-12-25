@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { readdir, readFile, writeFile } from "node:fs/promises";
+import { readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join, relative } from "node:path";
 
 import type { ViewTries } from "./generated/view-tries.ts";
@@ -17,8 +17,7 @@ const sha256Of = async (file: string): Promise<string> =>
     .update(await readFile(file))
     .digest("hex");
 
-/** The numbers of the pictures that are there, also of those without a card. */
-export async function triesOf(folder: string, view: string): Promise<number[]> {
+async function takenNumbers(folder: string, view: string): Promise<number[]> {
   const start = `${view}.try-`;
   const numbers = (await readdir(folder))
     .filter((file) => file.startsWith(start))
@@ -61,21 +60,30 @@ export async function beginTry(folder: string, asked: Asked) {
   };
   const contentOf = (one: ViewTry): string => `${JSON.stringify(forFile(one, folder), null, 2)}\n`;
   let number = 0;
+  let isAnswered = false;
   const cardFile = (): string => join(folder, `${view}.try-${number}.json`);
 
   return {
-    async claimPlace(): Promise<string> {
+    async reserve(mostTries: number): Promise<boolean> {
       for (;;) {
-        number = Math.max(0, ...(await triesOf(folder, view))) + 1;
+        const tries = await takenNumbers(folder, view);
+        if (tries.length >= mostTries) {
+          return false;
+        }
+        number = Math.max(0, ...tries) + 1;
         try {
           await writeFile(cardFile(), contentOf(card), { flag: "wx" });
-          return join(folder, `${view}.try-${number}`);
+          return true;
         } catch (error) {
           if (!isTaken(error)) {
             throw error;
           }
         }
       }
+    },
+    claimPlace(): Promise<string> {
+      isAnswered = true;
+      return Promise.resolve(join(folder, `${view}.try-${number}`));
     },
     async made(picture: Picture, weekLeft?: number): Promise<ViewTry> {
       const sha256 = await sha256Of(picture.file);
@@ -87,14 +95,17 @@ export async function beginTry(folder: string, asked: Asked) {
     refused: (why: string): ViewTry => ({ ...card, why }),
     async failed(error: Error): Promise<ViewTry> {
       const failure = { ...card, why: error.message };
-      if (number > 0) {
+      if (isAnswered) {
         writeWhole(cardFile(), forFile(failure, folder));
-      } else if (!(error instanceof OutOfUsage || error instanceof MissingHere)) {
+        return failure;
+      }
+      if (!(error instanceof OutOfUsage || error instanceof MissingHere)) {
         const when = card.at.replaceAll(/[:.]/g, "-");
         await writeFile(join(folder, `${view}.no-picture-${when}.json`), contentOf(failure), {
           flag: "wx",
         });
       }
+      await rm(cardFile());
       return failure;
     },
   };
