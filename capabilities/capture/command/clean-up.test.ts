@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
-import { mkdirSync, readdirSync, readFileSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { setTimeout as pause } from "node:timers/promises";
@@ -104,6 +104,21 @@ test(
     assert.notDeepEqual(readFileSync(picture), ofFirst);
   },
 );
+
+test("a full disk leaves the older picture whole", () => {
+  const picture = join(scratch, "older.png");
+  writeFileSync(picture, "older");
+  const write = `
+    const { writePicture } = await import("./write-picture.ts");
+    writePicture(process.env.PICTURE, Buffer.alloc(5_000), Date.now() + 1_000);`;
+  const inLittleSpace = `ulimit -f 1; exec "$0" --input-type=module -e "$1"`;
+  const { status } = spawnSync("sh", ["-c", inLittleSpace, process.execPath, write], {
+    cwd: import.meta.dirname,
+    env: { ...process.env, PICTURE: picture },
+  });
+  assert.notEqual(status, 0);
+  assert.equal(readFileSync(picture, "utf8"), "older");
+});
 
 function failToCleanUp(cleanUp: AsyncDisposableStack): void {
   cleanUp.defer(() => {

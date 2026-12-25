@@ -12,7 +12,7 @@ export interface Layer {
 
 /** Later layers win. The built-in defaults come before these, and the command after them. */
 export function settingsLayers(formats: Formats, root: string, game?: string): Layer[] {
-  const personal = process.env["XDG_CONFIG_HOME"] ?? join(homedir(), ".config");
+  const personal = process.env["XDG_CONFIG_HOME"] || join(homedir(), ".config");
   const homes = [root, ...(game ? [game] : []), join(personal, "toolbox")];
   return homes
     .map((home) => join(home, "settings.json"))

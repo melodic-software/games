@@ -83,6 +83,33 @@ test("ten small changes and ten other ways to save the same dots are all told ap
   );
 });
 
+const stripesInOneBit = [
+  "iVBORw0KGgoAAAANSUhEUgAAAAgAAAABAQAAAADLe9LuAAAACklEQVR4nGNYBQAArACrZgvkawAAAABJRU5ErkJggg==",
+  "iVBORw0KGgoAAAANSUhEUgAAAAgAAAABAQMAAADZzn0AAAAABlBMVEUAAAD///+l2Z/dAAAACklEQVR4nGNYBQAArACrZgvkawAAAABJRU5ErkJggg==",
+].map((text) => Buffer.from(text, "base64"));
+
+function stripes(bitDepth: 8 | 16, black = 0): Buffer {
+  const line = new PNG({ width: 8, height: 1 });
+  const most = 2 ** bitDepth - 1;
+  const values = Array.from({ length: 32 }, (_, at) => (at % 4 === 3 || at % 8 < 4 ? most : black));
+  line.data = Buffer.from((bitDepth === 8 ? Uint8Array : Uint16Array).from(values).buffer);
+  return PNG.sync.write(line, { bitDepth });
+}
+
+test("the same dots with more or fewer bits for each are the same, and no other dots are", () => {
+  const compare = (before: Buffer, after: Buffer): boolean =>
+    run({ before: [folderWith({ "a.png": before })], after: folderWith({ "a.png": after }) }).same;
+  const ways = [stripes(8), stripes(16), ...stripesInOneBit];
+  for (const before of ways) {
+    assert.deepEqual(
+      ways.map((after) => compare(before, after)),
+      ways.map(() => true),
+    );
+    assert.equal(compare(before, stripes(16, 1)), false);
+    assert.equal(compare(before, stripes(8, 1)), false);
+  }
+});
+
 test("a change is told with its place and its number of dots", () => {
   const twoDots: Change = (picture) => {
     change(3, 4)(picture);
@@ -142,7 +169,12 @@ test("a page that never gives the same picture twice is refused, even when one o
 
 test("a picture that was cut off by a full disk proves nothing, even when nothing differs", () => {
   const drawn = PNG.sync.write(draw());
-  for (const bytes of [Buffer.alloc(0), drawn.subarray(0, 100), drawn.subarray(0, -4)]) {
+  const endInside = Buffer.concat([
+    drawn.subarray(0, 100),
+    drawn.subarray(-12),
+    drawn.subarray(100, -4),
+  ]);
+  for (const bytes of [Buffer.alloc(0), drawn.subarray(0, 100), drawn.subarray(0, -4), endInside]) {
     const [first, second] = [folderWith({ "a.png": bytes }), folderWith({ "a.png": bytes })];
     assert.throws(() => run({ before: [first], after: second }), {
       message: /a\.png is not a whole PNG picture/,
@@ -162,13 +194,14 @@ test("a folder is never compared with itself", () => {
 test("a shell gets an answer in the format, and a no as the exit code", async () => {
   const { carryOut } = await openToolbox(newRepository());
   const drawn = onePicture(draw());
+  const before = Object.freeze([drawn]);
   const [first, second] = example.pictures;
   assert.deepEqual([first?.result, second?.result], ["same", "changed"]);
   for (const [other, isNo] of [
     [onePicture(draw()), false],
     [onePicture(draw(change(0, 0))), true],
   ] as const) {
-    const answer = await carryOut("compare-pictures", { before: [drawn], after: other });
+    const answer = await carryOut("compare-pictures", { before, after: other });
     assert.equal(answer.isNo, isNo);
   }
   const empty = mkdtempSync(join(scratch, "empty-"));

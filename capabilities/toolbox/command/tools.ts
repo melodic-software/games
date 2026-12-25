@@ -1,6 +1,7 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { basename, dirname, join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 
 import { Ajv2020 } from "ajv/dist/2020.js";
 
@@ -104,8 +105,8 @@ function openChecker(formats: Formats) {
     }),
   );
   ajv.addKeyword(replacing("path", { const: true }, () => formats.pathAt));
-  ajv.addKeyword(
-    replacing("adapters", { type: "string" }, (home) => {
+  ajv.addKeyword({
+    ...replacing("adapters", { type: "string" }, (home) => {
       const place = join(folder, home);
       const names = adaptersIn(place);
       if (names.length === 0) {
@@ -116,7 +117,8 @@ function openChecker(formats: Formats) {
           ? require(join(place, `${name}.ts`))
           : refuse(`There is no "${name}" here. Choose from: ${names.join(", ")}.`);
     }),
-  );
+    type: [],
+  });
   return (schema: Schema, home: string): FoundTool["prepare"] => {
     folder = home;
     const isRight = ajv.compile(schema);
@@ -228,11 +230,13 @@ export async function openToolbox(folder: string) {
     show: Tell = () => undefined,
   ): Promise<{ answer: Answer; isNo: boolean }> {
     const { path, prepare, writes, saysNo } = find(name);
-    const layers = layersFor(name, given["game"] as string | undefined);
-    const all: Given = Object.assign({}, ...layers.map(({ settings }) => settings), given);
+    const { game } = given;
+    const layers = layersFor(name, typeof game === "string" ? game : undefined);
+    const settings = layers.map((layer) => layer.settings);
+    const all: Given = structuredClone(Object.assign({}, ...settings, given));
     prepare(all);
     const { saveTo, ...rest } = all;
-    const { run } = await import(path.replace(/\.tool\.json$/, ".ts"));
+    const { run } = await import(pathToFileURL(path.replace(/\.tool\.json$/, ".ts")).href);
     const tell: Tell = (news) => {
       formats.check(news, `${news.format}/${news.version}`, `The news of ${name}`);
       if (typeof news.text !== "string") {

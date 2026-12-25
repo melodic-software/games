@@ -1,4 +1,4 @@
-import { mkdirSync, statSync, writeFileSync } from "node:fs";
+import { mkdirSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 
 /** Two captures that share a folder would otherwise both report success, and one would show the other's page. */
@@ -10,5 +10,6 @@ export function writePicture(file: string, image: Buffer, startedAt: number): vo
     );
   }
   mkdirSync(dirname(file), { recursive: true });
-  writeFileSync(file, image);
+  writeFileSync(`${file}.${process.pid}`, image);
+  renameSync(`${file}.${process.pid}`, file);
 }
