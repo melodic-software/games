@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { spawn, spawnSync } from "node:child_process";
+import { type ChildProcessWithoutNullStreams, spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
 import {
   cpSync,
@@ -11,7 +11,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, isAbsolute, join } from "node:path";
+import { basename, dirname, isAbsolute, join } from "node:path";
 import test, { after } from "node:test";
 import { setTimeout as pause } from "node:timers/promises";
 
@@ -444,6 +444,21 @@ test("each broken tool is named and left out, and the others still work through 
   assert.doesNotMatch(stdout, /^(reads|writes|type|word)-/m);
   assert.equal(stderr, `${problems.join("\n")}\n`);
 
+  const picked = shell(root, "pick-berries", "--basket", basket, "--color", "red", "--json");
+  assert.deepEqual([picked.status, countsIn(JSON.parse(picked.stdout))], [0, [7]]);
+  assert.equal(picked.stderr, `${about("/tree.schema.json: ")}\n`);
+  const called: Record<string, RegExp | undefined> = {
+    "writes-broken": /The contract of wholenumber\/1 is wrong: .*\/thing\/type must/,
+    "reads-deep": broken["reads-deep"]?.[1],
+    "default-type": broken["default-type"]?.[1],
+  };
+  for (const [name, reason = /never/] of Object.entries(called)) {
+    const refused = shell(root, name);
+    assert.equal(refused.status, 2);
+    assert.match(refused.stderr, reason);
+    assert.match(refused.stderr, new RegExp(`Nothing is called "${name}"`));
+  }
+
   await overMcp(root, async (client, warnings) => {
     const offered = await client.listTools();
     assert.deepEqual(
@@ -457,6 +472,73 @@ test("each broken tool is named and left out, and the others still work through 
     assert.deepEqual(countsIn(answer.structuredContent), [7]);
     assert.equal(warnings(), stderr);
   });
+});
+
+async function talkTo(words: string[], act: (child: ChildProcessWithoutNullStreams) => void) {
+  const child = spawn(process.execPath, words, { env, timeout: 20_000 });
+  let complaint = "";
+  child.stderr.setEncoding("utf8").on("data", (piece) => {
+    complaint += piece;
+  });
+  act(child);
+  const [status] = await once(child, "close");
+  return { status, complaint };
+}
+
+test("a reader that leaves early, such as head, gets no error", async () => {
+  for (const words of [[], ["share-berries", "--help"], ["mcp", "--help"]]) {
+    const gone = await talkTo(door(shared, ...words), ({ stdout }) => stdout.destroy());
+    assert.deepEqual(gone, { status: 0, complaint: "" }, words.join(" "));
+  }
+  const unread = await talkTo(door(shared, "nothing-like-it"), ({ stderr }) => stderr.destroy());
+  assert.equal(unread.status, 2);
+});
+
+test("a tool whose listener left still finishes its work and cleans up", async () => {
+  const root = newToolThatWaitsForListener("listener-left", ripened);
+  const cleaned = join(root, "cleaned.json");
+  writeFileSync(
+    join(root, "experiments/berries/watch-bush.ts"),
+    `import { writeFileSync } from "node:fs";
+    import { setTimeout as pause } from "node:timers/promises";
+    export async function run(_given, { tell }) {
+      let told = 0;
+      try {
+        for (; told < 4; told += 1) {
+          tell(${JSON.stringify(ripened)});
+          await pause(200);
+        }
+        return { format: "basket", version: 1, berries: [] };
+      } finally {
+        writeFileSync(${JSON.stringify(cleaned)}, String(told));
+      }
+    }`,
+  );
+  const heard = await talkTo(door(root, "watch-bush", "--json"), ({ stdout }) => {
+    stdout.once("data", () => stdout.destroy());
+  });
+  assert.deepEqual(heard, { status: 0, complaint: "" });
+  assert.equal(readFileSync(cleaned, "utf8"), "4");
+});
+
+test("packages that are missing, also after an install that broke off, are named with a command to paste", () => {
+  const home = join(scratch, "fresh clone");
+  const toolbox = join(home, "capabilities/toolbox");
+  cpSync(join(here, ".."), toolbox, {
+    recursive: true,
+    filter: (path) => basename(path) !== "node_modules",
+  });
+  cpSync(join(here, "../../capability.schema.json"), join(toolbox, "../capability.schema.json"));
+  writeFileSync(join(home, "package.json"), "{}");
+  const words = [join(toolbox, "command/toolbox.ts"), "--root", shared];
+  const sentence = `The packages of the toolbox are missing. Run: npm ci --prefix "${home}"\n`;
+  const start = () => {
+    const { status, stderr } = spawnSync(process.execPath, words, { encoding: "utf8", env });
+    return { status, stderr };
+  };
+  assert.deepEqual(start(), { status: 3, stderr: sentence });
+  mkdirSync(join(home, "node_modules"));
+  assert.deepEqual(start(), { status: 3, stderr: sentence });
 });
 
 test("a tool asks another one for help by its name", async () => {
@@ -478,6 +560,12 @@ test("a tool asks another one for help by its name", async () => {
   );
   const { call } = await openToolbox(root);
   assert.deepEqual(countsIn(await call("pick-blue", { basket })), [4]);
+  const words = ["pick-blue", "--basket", basket, "--json"];
+  assert.deepEqual(countsIn(JSON.parse(shell(root, ...words).stdout)), [4]);
+  writeFileSync(join(home, "pick-berries.tool.json"), JSON.stringify({ ...card, writes: "jam/1" }));
+  const { status, stderr } = shell(root, ...words);
+  assert.equal(status, 2);
+  assert.match(stderr, /no tool called pick-berries\.\nLeft out .+: No contract describes jam\/1/);
 });
 
 test("a tool only for a shell is listed and works there, and is not offered over MCP", async () => {

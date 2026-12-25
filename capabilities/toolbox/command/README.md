@@ -46,11 +46,11 @@ From code: `const { call } = await openToolbox(root)` from `tools.ts`, then `awa
 | Pictures and other big files | Write them where an argument says, and answer with their paths. |
 | Saying no | `"saysNo"` is a JSON Schema of an answer that means no, such as `{ "properties": { "passed": { "const": false } } }`. The answer is still given, and the exit code is 1. |
 | Failing | Throw an error that says what to do next. Add `exitCode: 3` to it when something is missing on this computer. |
-| News while it works | `tell({ format: "news", version: 1, id, name, at, from, text, … })`, for a tool that runs long, such as a page that somebody answers. Every tool uses [this one format](../contract/news.schema.json), and puts what is its own into `data`. A shell prints one line at once: the text, or with `--json` all of it, and then the answer in one line too. MCP gets only the answer, and so does a tool that asked for this one. |
+| News while it works | `tell({ format: "news", version: 1, id, name, at, from, text, … })`, for a tool that runs long, such as a page that somebody answers. Every tool uses [this one format](../contract/news.schema.json), and puts what is its own into `data`. A shell prints one line at once: the text, or with `--json` all of it, and then the answer in one line too. The tool also finishes when its listener has gone, such as `head`. MCP gets only the answer, and so does a tool that asked for this one. |
 | Printing | Standard error only. Standard output belongs to the news and the answer. |
 
 For the type of a format, import it from `./generated/<format>.ts` and run `npm run generate`. `npm run check` refuses a type that is older than its format.
 
 To add a package, write its exact version into the `package.json` beside your tool, and run `npm install`.
 
-Tools are found in `capabilities/<name>/<piece>/` and `experiments/<name>/`, also when such a folder is a link to another place. A tool with a mistake in its description, or in the contract of a format it uses, is named and left out, and the others still work. The names are on standard error, which an agent over MCP may not see. If a tool is missing there, run `npm run toolbox`.
+Tools are found in `capabilities/<name>/<piece>/` and `experiments/<name>/`, also when such a folder is a link to another place. A tool with a mistake in its description, or in the contract of a format it uses, is named and left out, and the others still work. The names are on standard error, which an agent over MCP may not see. If a tool is missing there, run `npm run toolbox`. The list and MCP check every tool. A call checks only its own, and those it asks for help, so it starts faster.

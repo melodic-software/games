@@ -231,9 +231,10 @@ function readProgram(path: string): Program | undefined {
   };
 }
 
-export async function openToolbox(folder: string) {
+/** With only, no more than the tool of that name is read, and others when it asks for them, so the start is faster. */
+export async function openToolbox(folder: string, { only }: { only?: string } = {}) {
   const root = resolve(folder);
-  const formats = await openFormats(root);
+  const formats = await openFormats(root, { checksEach: only === undefined });
   const checker = openChecker(formats);
   const tools = new Map<string, FoundTool>();
   const programs = new Map<string, Program>();
@@ -241,11 +242,11 @@ export async function openToolbox(folder: string) {
   const problems = [...formats.problems];
 
   function addEach<Found extends { readonly name: string }>(
-    pattern: string,
+    paths: string[],
     known: Map<string, Found>,
     read: (path: string) => Found | undefined,
   ): void {
-    for (const path of findIn(root, pattern)) {
+    for (const path of paths) {
       try {
         const found = read(path);
         if (found) {
@@ -267,12 +268,25 @@ export async function openToolbox(folder: string) {
     }
   }
 
-  addEach("{capabilities/*/*,experiments/*}/*.tool.json", tools, (path) =>
-    readTool(path, formats, checker),
-  );
-  addEach("capabilities/*/capability.json", programs, readProgram);
+  const cards = findIn(root, "{capabilities/*/*,experiments/*}/*.tool.json");
+  const read = (path: string): FoundTool => readTool(path, formats, checker);
+  const toolsCalled = (name: string): string[] =>
+    cards.filter((path) => basename(path) === `${name}.tool.json`);
+  const capabilities = findIn(root, "capabilities/*/capability.json");
+  const isWanted = (path: string): boolean =>
+    only === undefined || basename(dirname(path)) === only;
 
-  const find = (name: string) => tools.get(name) ?? refuse(`There is no tool called ${name}.`);
+  addEach(only === undefined ? cards : toolsCalled(only), tools, read);
+  addEach(capabilities.filter(isWanted), programs, readProgram);
+
+  function find(name: string): FoundTool {
+    const before = problems.length;
+    if (only !== undefined && !tools.has(name)) {
+      addEach(toolsCalled(name), tools, read);
+    }
+    const reasons = problems.slice(before);
+    return tools.get(name) ?? refuse([`There is no tool called ${name}.`, ...reasons].join("\n"));
+  }
 
   function layersFor(name: string, game?: string): Layer[] {
     const known = new Set(find(name).settings);

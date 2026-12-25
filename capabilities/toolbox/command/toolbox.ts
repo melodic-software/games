@@ -1,12 +1,12 @@
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { existsSync } from "node:fs";
+import { findPackageJSON } from "node:module";
 import { constants } from "node:os";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 
-import { commandLine } from "./command-line.ts";
 import { refuse } from "./refuse.ts";
-import { openToolbox, type Program, type Toolbox } from "./tools.ts";
+import type { Program, Toolbox } from "./tools.ts";
 
 const usage = `
 After the same command, write:
@@ -82,27 +82,55 @@ async function runProgram({ name, start }: Program, words: string[]): Promise<nu
   }
 }
 
+async function withPackages<Part>(part: Promise<Part>): Promise<Part> {
+  try {
+    return await part;
+  } catch (error) {
+    if (!(error as NodeJS.ErrnoException).code?.endsWith("MODULE_NOT_FOUND")) {
+      throw error;
+    }
+    const home = dirname(findPackageJSON("..", import.meta.url) ?? ".");
+    const message = `The packages of the toolbox are missing. Run: npm ci --prefix "${home}"`;
+    throw Object.assign(new Error(message), { exitCode: 3 });
+  }
+}
+
+function letReaderLeave(error: NodeJS.ErrnoException): void {
+  if (error.code !== "EPIPE") {
+    throw error;
+  }
+}
+
+const needsEveryTool = ["", "--help", "mcp"];
+
 async function answer(words: string[]): Promise<void> {
   const [root = "", wanted = "", ...rest] =
     words[0] === "--root" ? words.slice(1) : [".", ...words];
+  const isServing = wanted === "mcp" && rest.length === 0;
+  if (!isServing) {
+    process.stdout.on("error", letReaderLeave);
+    process.stderr.on("error", letReaderLeave);
+  }
   if (!existsSync(root)) {
     refuse(`There is no folder "${root}". Write --root <folder> before the name of a tool.`);
   }
-  const toolbox = await openToolbox(root);
+  const { openToolbox } = await withPackages(import("./tools.ts"));
+  const toolbox = await openToolbox(root, needsEveryTool.includes(wanted) ? {} : { only: wanted });
   for (const problem of toolbox.problems) {
     process.stderr.write(`${problem}\n`);
   }
   const tool = toolbox.tools.get(wanted);
   const program = toolbox.programs.get(wanted);
   if (tool) {
+    const { commandLine } = await import("./command-line.ts");
     const print = (text: string): void => {
       process.stdout.write(`${text}\n`);
     };
     process.exitCode = (await commandLine(rest, { toolbox, tool, print })) ? 1 : 0;
   } else if (program) {
     process.exitCode = await runProgram(program, rest);
-  } else if (wanted === "mcp" && rest.length === 0) {
-    const { serveMcp } = await import("./mcp-server.ts");
+  } else if (isServing) {
+    const { serveMcp } = await withPackages(import("./mcp-server.ts"));
     serveMcp(toolbox);
   } else if (wanted === "mcp") {
     process.stdout.write(mcpUsage(root));
