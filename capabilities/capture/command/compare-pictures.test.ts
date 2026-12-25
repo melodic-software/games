@@ -87,6 +87,10 @@ const stripesInOneBit = [
   "iVBORw0KGgoAAAANSUhEUgAAAAgAAAABAQAAAADLe9LuAAAACklEQVR4nGNYBQAArACrZgvkawAAAABJRU5ErkJggg==",
   "iVBORw0KGgoAAAANSUhEUgAAAAgAAAABAQMAAADZzn0AAAAABlBMVEUAAAD///+l2Z/dAAAACklEQVR4nGNYBQAArACrZgvkawAAAABJRU5ErkJggg==",
 ].map((text) => Buffer.from(text, "base64"));
+const stripesWithSuggestedPalette = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAgAAAABEAIAAAA88qRXAAAABlBMVEUAAAD///+l2Z/dAAAAEElEQVR42mP4DwYMYEAMGwCRuxfp+oRoBAAAAABJRU5ErkJggg==",
+  "base64",
+);
 
 function stripes(bitDepth: 8 | 16, black = 0): Buffer {
   const line = new PNG({ width: 8, height: 1 });
@@ -99,7 +103,7 @@ function stripes(bitDepth: 8 | 16, black = 0): Buffer {
 test("the same dots with more or fewer bits for each are the same, and no other dots are", () => {
   const compare = (before: Buffer, after: Buffer): boolean =>
     run({ before: [folderWith({ "a.png": before })], after: folderWith({ "a.png": after }) }).same;
-  const ways = [stripes(8), stripes(16), ...stripesInOneBit];
+  const ways = [stripes(8), stripes(16), ...stripesInOneBit, stripesWithSuggestedPalette];
   for (const before of ways) {
     assert.deepEqual(
       ways.map((after) => compare(before, after)),

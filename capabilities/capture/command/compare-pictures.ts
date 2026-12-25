@@ -40,8 +40,9 @@ function openPicture(file: string): Picture {
   };
 }
 
-const stepIn16Bits = ({ palette, depth }: PNGWithMetadata): number =>
-  65_535 / (palette ? 255 : 2 ** depth - 1);
+const colorsFromPalette = 3;
+const stepIn16Bits = ({ colorType, depth }: PNGWithMetadata): number =>
+  65_535 / (colorType === colorsFromPalette ? 255 : 2 ** depth - 1);
 
 function findDifference(one: Picture, other: Picture): Difference | undefined {
   if (one.bytes.equals(other.bytes)) {

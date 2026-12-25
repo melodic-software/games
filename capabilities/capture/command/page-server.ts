@@ -12,7 +12,7 @@ import { wrongRequest } from "./failures.ts";
 const askedEveryMilliseconds = 50;
 const rememberedCharacters = 1_000;
 
-const dataWithoutQuotes = /(?<![^\s=])\{data\}(?!\S)/g;
+const piecesOfCommand = /\\.|"(?:\\.|[^"\\])*"|'[^']*'|\{data\}/gs;
 
 const endGroupWhenInputCloses = "{ cat <&3; kill -s KILL 0; } >/dev/null 2>&1 & exec 3<&-";
 
@@ -90,7 +90,7 @@ export async function startServer(
   const data = mkdtempSync(join(tmpdir(), "capture-data-"));
   const command = serve
     .replaceAll("{port}", port)
-    .replaceAll(dataWithoutQuotes, '"{data}"')
+    .replaceAll(piecesOfCommand, (part) => (part === "{data}" ? '"{data}"' : part))
     .replaceAll("{data}", data);
   const child = spawn("sh", ["-c", `${endGroupWhenInputCloses}\n${command}`], {
     detached: true,

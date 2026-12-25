@@ -93,6 +93,13 @@ test("the folder for what is saved is one word, also without quotes", withNetwor
   }
 });
 
+test("the folder is one word beside other text, and quotes keep their meaning", async () => {
+  const words = String.raw`{data} {data}/map \'{data} 'in {data} now' "in {data} now" "\"{data}"`;
+  const problem = await describeAfter(`(printf '<%s>' ${words}); exit 3`);
+  const said = problem?.replaceAll(/\/[^<>\s]*path with spaces\/capture-data-\w+/g, "{data}") ?? "";
+  assert.match(said, /: <{data}><{data}\/map><'{data}><in {data} now><in {data} now><"{data}>$/);
+});
+
 test("a server may start others, and they end with it", withNetwork, async () => {
   const both = `sh -c '${serveWith("never answers")}' & sh -c '${serveWith()}'`;
   assert.equal(await describeAfter(both, visit), undefined);
