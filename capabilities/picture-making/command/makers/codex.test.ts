@@ -11,6 +11,8 @@ const order = (): Order => ({
   words: "A paper lantern",
   shape: "3:2",
   references: ["/pictures/sky.png", "/pictures/shadows.png"],
+  weekMustStay: 0,
+  forget: false,
   workFolder: mkdtempSync(join(scratch, "codex-")),
   signal: AbortSignal.timeout(10_000),
 });
@@ -55,6 +57,22 @@ test("the picture is taken, and Codex keeps no copy", async (context) => {
     "--image",
     "/pictures/shadows.png",
   ]);
+});
+
+test("Codex took another model than the one that was asked for.", async (context) => {
+  const { asked } = codexMakes(context, 1);
+  await make(order());
+  await make({ ...order(), model: "pretend-3" });
+  const models = asked("codex")
+    .filter(([first]) => first === "exec")
+    .map((words) => words.slice(words.indexOf("--model"))[1]);
+  assert.equal(models[1], "pretend-3");
+  assert.equal(
+    asked("codex")
+      .flat()
+      .filter((word) => word === "--model").length,
+    1,
+  );
 });
 
 test("without a picture, the reason is what Codex said", async (context) => {

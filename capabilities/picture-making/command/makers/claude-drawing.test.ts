@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
 
@@ -15,6 +15,8 @@ const order = (references: string[] = []): Order => ({
   words: "A paper lantern",
   shape: "3:2",
   references,
+  weekMustStay: 0,
+  forget: false,
   workFolder: mkdtempSync(join(scratch, "claude-")),
   signal: AbortSignal.timeout(60_000),
 });
@@ -34,16 +36,17 @@ test("the drawing is kept beside its photograph, and Claude gets no tool", async
   assert.equal(words.at(-1), "");
 });
 
-test("Claude gets a copy of each picture, and no tool but the one that reads", async (context) => {
+test("Claude looks at each picture, with no tool but the one that reads", async (context) => {
   const { asked } = onlyPrograms(context, { claude: claudeDraws });
-  const reference = join(scratch, "sky.jpg");
-  writeFileSync(reference, "a sky");
-  const own = order([reference]);
+  const own = { ...order(["/pictures/sky.jpg", "/pictures/sea.png"]), model: "pretend-3" };
   await make(own, photographing);
-  assert.equal(readFileSync(join(own.workFolder, "picture-1.jpg"), "utf8"), "a sky");
   const [, words = []] = asked("claude");
-  assert.match(words[1] ?? "", /^First look at these pictures, in this order: picture-1\.jpg\./);
-  assert.equal(words.at(-1), "Read");
+  assert.match(
+    words[1] ?? "",
+    /^First look at these pictures, in this order: sky\.jpg, sea\.png\./,
+  );
+  assert.equal(words[words.indexOf("--tools") + 1], "Read");
+  assert.equal(words[words.indexOf("--model") + 1], "pretend-3");
 });
 
 test("a drawing is not lost when the browser fails once", async (context) => {

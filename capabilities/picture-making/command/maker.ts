@@ -1,10 +1,23 @@
+/** What a person chose for the makers. A maker leaves out what does not concern it. */
+export interface MakerSettings {
+  /** The model of each maker, by the name of the maker. One that is not named chooses itself. */
+  readonly models: Readonly<Record<string, string>>;
+  /** Percent of a weekly allowance that no picture may touch. */
+  readonly weekMustStay: number;
+  /** Whether a maker also deletes the conversation that it began for a picture. */
+  readonly forget: boolean;
+}
+
 export interface Order {
   readonly words: string;
   /** Width to height, such as 3:2. */
   readonly shape: string;
-  /** Pictures to look at, in the order that the words count them. */
+  /** Pictures to look at, in the order that the words count them. They lie in the work folder. */
   readonly references: readonly string[];
-  /** Empty, and deleted afterwards. */
+  readonly model?: string;
+  readonly weekMustStay: number;
+  readonly forget: boolean;
+  /** Holds the references and nothing else, and is deleted afterwards. */
   readonly workFolder: string;
   /** Stop when this says so. */
   readonly signal: AbortSignal;
@@ -18,7 +31,13 @@ export interface Made {
   readonly origin: string;
   /** What the terms of the maker say about using the picture. */
   readonly terms: string;
+  /** Percent of the week that was left before, when the program says it. */
+  readonly weekLeft?: number;
 }
+
+/** Every maker says the shape in the same words, because an option alone is not always followed. */
+export const wordsWithShape = ({ words, shape }: Pick<Order, "words" | "shape">): string =>
+  `Image shape: exactly ${shape}.\n\n${words}`;
 
 /** Any other tool, by name. */
 export interface Doors {

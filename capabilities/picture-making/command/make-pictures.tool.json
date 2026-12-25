@@ -16,7 +16,10 @@
       },
       "references": {
         "type": "array",
-        "items": { "type": "string", "path": true },
+        "items": {
+          "type": "string",
+          "path": true
+        },
         "description": "Pictures that every maker looks at first. Repeat for each. The words of the brief say what to take from picture 1, picture 2 and so on."
       }
     }
@@ -26,7 +29,10 @@
       "type": "array",
       "minItems": 1,
       "uniqueItems": true,
-      "items": { "type": "string", "adapters": "./makers" },
+      "items": {
+        "type": "string",
+        "adapters": "./makers"
+      },
       "description": "Who is asked, all at once. One whose program is not installed is passed over.",
       "default": ["codex", "antigravity", "claude-drawing"]
     },
@@ -42,6 +48,27 @@
       "minimum": 10,
       "description": "Seconds before a maker is stopped.",
       "default": 600
+    },
+    "models": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 1
+      },
+      "description": "The model of each maker by name, such as {\"codex\": \"<model>\"}. One that is left out chooses itself.",
+      "default": {}
+    },
+    "weekMustStay": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 100,
+      "description": "Percent of a weekly allowance that has to stay for other work. Only antigravity says how much is left.",
+      "default": 0
+    },
+    "forget": {
+      "type": "boolean",
+      "description": "Delete the conversation that antigravity keeps for a picture, with its copies. The others keep none.",
+      "default": false
     }
   },
   "writes": "picture-round/2"

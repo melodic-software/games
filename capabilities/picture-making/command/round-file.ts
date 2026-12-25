@@ -1,5 +1,6 @@
 import { mkdir } from "node:fs/promises";
 import { join, relative } from "node:path";
+import { isDeepStrictEqual } from "node:util";
 
 import type { PictureRound } from "./generated/picture-round.ts";
 import { writeWhole } from "./whole-file.ts";
@@ -49,12 +50,12 @@ function withRelativePaths(round: PictureRound, folder: string): PictureRound {
 /** Saves the round after every answer, so that a stop loses no picture that is there. Takes and gives full paths. */
 export function openRound(folder: string, facts: Omit<PictureRound, "pictures" | "missing">) {
   const pictures = new Map<number, Picture>();
-  const missing: Missing[] = [];
+  const missing: { readonly place: number; readonly one: Missing }[] = [];
 
   const now = (): PictureRound => ({
     ...facts,
     pictures: [...pictures].sort(([a], [b]) => a - b).map(([, picture]) => picture),
-    missing,
+    missing: missing.toSorted((a, b) => a.place - b.place).map(({ one }) => one),
   });
   const save = (): void => writeWhole(join(folder, "round.json"), withRelativePaths(now(), folder));
 
@@ -65,10 +66,10 @@ export function openRound(folder: string, facts: Omit<PictureRound, "pictures" |
       pictures.set(place, picture);
       save();
     },
-    miss(one: Missing): boolean {
-      const isKnown = missing.some(({ maker, why }) => maker === one.maker && why === one.why);
+    miss(place: number, one: Missing): boolean {
+      const isKnown = missing.some((other) => isDeepStrictEqual(other.one, one));
       if (!isKnown) {
-        missing.push(one);
+        missing.push({ place, one });
         save();
       }
       return !isKnown;

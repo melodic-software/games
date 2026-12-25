@@ -1,0 +1,117 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ViewsBrief",
+  "description": "Named views, and the subjects that can be shown in them. All names are small letters, digits and hyphens.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "version", "views", "subjects"],
+  "properties": {
+    "format": {
+      "const": "views-brief"
+    },
+    "version": {
+      "const": 1
+    },
+    "words": {
+      "$ref": "#/$defs/words",
+      "description": "Words that every view may use."
+    },
+    "views": {
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": {
+        "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/view"
+      }
+    },
+    "subjects": {
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": {
+        "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/subject"
+      }
+    }
+  },
+  "$defs": {
+    "words": {
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+      },
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "view": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["words"],
+      "properties": {
+        "words": {
+          "type": "string",
+          "minLength": 1,
+          "description": "What the maker is told. {name} stands for the words with that name, of the subject first and then of all."
+        },
+        "shape": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]*:[1-9][0-9]*$",
+          "description": "Width to height, such as 3:2. Left out, it is that of the subject."
+        },
+        "pictures": {
+          "type": "array",
+          "description": "Pictures that go along, in the order that the words count them.",
+          "items": {
+            "$ref": "#/$defs/shown"
+          }
+        }
+      }
+    },
+    "shown": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name"],
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Name of a picture of the subject, or of a chosen view."
+        },
+        "mirrored": {
+          "type": "boolean",
+          "description": "Whether left and right change places first."
+        }
+      }
+    },
+    "subject": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["shape"],
+      "properties": {
+        "shape": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]*:[1-9][0-9]*$",
+          "description": "Width to height, such as 3:2."
+        },
+        "words": {
+          "$ref": "#/$defs/words",
+          "description": "What is said only of this subject."
+        },
+        "pictures": {
+          "type": "object",
+          "propertyNames": {
+            "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+          },
+          "additionalProperties": {
+            "type": "string",
+            "path": true
+          },
+          "description": "Files by name."
+        }
+      }
+    }
+  }
+}

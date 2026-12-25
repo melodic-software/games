@@ -1,0 +1,102 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ViewTry",
+  "description": "What a maker was asked for one view, and what came of it. Saved beside the picture.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "version", "subject", "view", "maker", "shape", "words", "pictures", "at"],
+  "properties": {
+    "format": {
+      "const": "view-try"
+    },
+    "version": {
+      "const": 1
+    },
+    "subject": {
+      "type": "string"
+    },
+    "view": {
+      "type": "string"
+    },
+    "maker": {
+      "type": "string"
+    },
+    "model": {
+      "type": "string",
+      "description": "Left out when the maker chose itself."
+    },
+    "shape": {
+      "type": "string",
+      "pattern": "^[1-9][0-9]*:[1-9][0-9]*$",
+      "description": "Width to height, such as 3:2."
+    },
+    "words": {
+      "type": "string",
+      "minLength": 1,
+      "description": "With every name filled in."
+    },
+    "pictures": {
+      "type": "array",
+      "description": "What the maker was given to look at, in this order.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "file", "sha256", "mirrored"],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "file": {
+            "type": "string",
+            "path": true
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "description": "Of the file, before it was mirrored."
+          },
+          "mirrored": {
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    "because": {
+      "type": "string",
+      "description": "What was wrong with the try before."
+    },
+    "at": {
+      "type": "string",
+      "description": "When it was asked."
+    },
+    "made": {
+      "type": "object",
+      "description": "Left out when there is no picture.",
+      "additionalProperties": false,
+      "required": ["try", "picture", "sha256"],
+      "properties": {
+        "try": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "picture": {
+          "$ref": "picture-round.schema.json#/$defs/picture"
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "weekLeft": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100,
+          "description": "Percent of the weekly allowance that was left before, when the program says it."
+        }
+      }
+    },
+    "why": {
+      "type": "string",
+      "description": "Why there is no picture."
+    }
+  }
+}

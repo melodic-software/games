@@ -1,0 +1,68 @@
+{
+  "format": "views-brief",
+  "version": 1,
+  "words": {
+    "look": "Keep the shapes and colors of image 1.",
+    "page": "One plain gray ground, nothing cut off. No text."
+  },
+  "views": {
+    "front": {
+      "words": "Image 1 shows a thing. Draw it exactly from the front. {look} It is {thing}. {page}",
+      "pictures": [
+        {
+          "name": "original"
+        }
+      ]
+    },
+    "left": {
+      "words": "Image 2 is the front of the thing in image 1. Draw it exactly from its left side. {look} {page}",
+      "pictures": [
+        {
+          "name": "original"
+        },
+        {
+          "name": "front"
+        }
+      ]
+    },
+    "right": {
+      "words": "Image 2 is the left side of the thing in image 1, mirrored. Repeat it, and change only this: {swap}. {look} {page}",
+      "pictures": [
+        {
+          "name": "original"
+        },
+        {
+          "name": "left",
+          "mirrored": true
+        }
+      ]
+    },
+    "parts": {
+      "shape": "3:2",
+      "words": "Draw only the parts of {thing}, side by side: {parts}. {page}"
+    }
+  },
+  "subjects": {
+    "tin-kettle": {
+      "shape": "1:1",
+      "words": {
+        "thing": "a dented tin kettle",
+        "swap": "the dent is on the other side",
+        "parts": "lid, handle, spout"
+      },
+      "pictures": {
+        "original": "tin-kettle.png"
+      }
+    },
+    "paper-boat": {
+      "shape": "4:3",
+      "words": {
+        "thing": "a folded paper boat",
+        "parts": "hull, sail"
+      },
+      "pictures": {
+        "original": "paper-boat.png"
+      }
+    }
+  }
+}

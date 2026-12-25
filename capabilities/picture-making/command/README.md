@@ -22,8 +22,44 @@ npm run toolbox -- count-rankings --rankings .work/rankings/paper-lantern-1.owne
 The pictures of one brief are a round, and a round has at most nine, one for each number key. `rank-pictures` opens a page for one or many rounds: a number key for each picture, the best first. Every key is saved at once, so the page can be closed and opened again. It says who made what only when every round is answered. `count-rankings` adds up the rankings of many days.
 
 - **After other pictures:** `--references sky.png --references shadows.png`. Let the words say what to take from picture 1 and from picture 2. It also takes a place in a file, so the best picture of a ranking is `--references .work/rankings/paper-lantern-1.owner.json#/ranked/0/file`, and the second best ends in `#/ranked/1/file`. With both, you get one picture made from two. If one of them cannot be read as a picture, nobody is asked.
-- **Look at a picture before you give it away.** A reference goes to the company behind each maker.
+- **Look at a picture before you give it away.** A reference goes to the company behind each maker. Its name and its folder do not: the maker gets a copy called `image-1`, `image-2` and so on.
 - **Another try** is the same command again. It makes a new round, and never touches an old one.
+
+## Several views of one subject
+
+`make-views` asks one maker for named views, such as the pages of a model sheet. The brief says once what holds for every view, and for each view which pictures go along:
+
+```json
+{
+  "format": "views-brief",
+  "version": 1,
+  "words": { "page": "One plain gray ground. No text." },
+  "views": {
+    "front": { "words": "Draw {thing} of image 1 from the front. {page}", "pictures": [{ "name": "original" }] },
+    "right": {
+      "words": "Image 2 is the left side of {thing} in image 1, mirrored. Repeat it. {page}",
+      "pictures": [{ "name": "original" }, { "name": "left", "mirrored": true }]
+    }
+  },
+  "subjects": {
+    "tin-kettle": {
+      "shape": "1:1",
+      "words": { "thing": "the kettle" },
+      "pictures": { "original": "tin-kettle.png" }
+    }
+  }
+}
+```
+
+```sh
+npm run toolbox -- make-views --brief kettle.json --subject tin-kettle --views front --maker codex --folder .work/views
+npm run toolbox -- make-views --brief kettle.json --subject tin-kettle --views right --maker codex --folder .work/views --chosen chosen.json
+```
+
+- **Pictures go along by name.** `--pictures '{"left": "left.png"}'` counts first, for this time only. Then come the tries you chose, in a [chosen-views](../contract/chosen-views.example.json) file, and then the pictures of the brief. Mirroring needs [ImageMagick](https://imagemagick.org), and is done before anybody is asked.
+- **A gap is refused before anybody is asked:** a word, a view or a picture that is missing, a picture that cannot be mirrored, or more pictures than the maker looks at.
+- **Every try stays,** as `<subject>/<maker>/<view>.try-1.png` with a card beside it: the words and pictures that were sent, by whom it was made, and when. To correct one, run the command again with `--add "<what to change>"`, which is sent, and `--because "<what was wrong>"`, which is only written down. After `--most-tries` tries of a view it stops. A try counts from the moment the maker is asked, also when the command is stopped before the answer: its card then has neither `made` nor `why`, and may be deleted. An answer without a picture is no try. What the maker said then stands in `<view>.no-picture-<time>.json`.
+- **The exit code is 1** when a view got no picture. It is 3 when none did because the program of the maker is missing or not signed in, or when ImageMagick is needed and missing.
 
 ## The makers
 
@@ -35,9 +71,15 @@ The pictures of one brief are a round, and a round has at most nine, one for eac
 
 **One of them is enough.** A maker whose program is missing is passed over, and the round says so. With a single maker, ask it several times, or there is nothing to choose from: `--pictures-each 3`. For more, name it, because three makers with three each already fill a round: `--makers codex --pictures-each 6`. To keep that, or to choose who is asked, write it into the [settings](../../toolbox/command/README.md).
 
-**A picture uses up a part of your subscription, and must never send a bill.** Every maker first checks how its program is signed in, and refuses if that costs money. Antigravity must also report something left for each of its limits, and a missing number counts as nothing, because it may leave out a 0. No API key reaches a program. One thing cannot be seen from here: an account that buys more by itself when the subscription is used up. If you do not want that, switch it off in the account.
+**A picture uses up a part of your subscription, and must never send a bill.** Every maker first checks how its program is signed in, and refuses if that costs money. Antigravity must also report something left for each of its limits, and a missing number counts as nothing, because it may leave out a 0. Only the variables that a program needs reach it, so no API key does, and neither does the name of your project. One thing cannot be seen from here: an account that buys more by itself when the subscription is used up. If you do not want that, switch it off in the account.
 
-**An SVG is code.** `make-pictures` looks at it as an image, where it can run no script and load nothing. Opened by itself in a browser, it could, so look into the file before you put it into a page.
+**Three settings hold for every maker,** in `make-pictures` and in `make-views`:
+
+- `models` names the model of each maker, such as `--models '{"codex": "<model>"}'`. One that is left out chooses itself.
+- `weekMustStay` is the percent of a weekly allowance that has to stay for other work. Only Antigravity says how much is left, so the others do not follow it. `make-views` begins with 12, `make-pictures` with 0.
+- `forget` deletes the conversation that Antigravity keeps for a picture, with those of its helpers and no others. It is on in `make-views` and off in `make-pictures`. When Antigravity is stopped before it answers, nobody knows its conversation, and it stays. Codex and Claude keep none.
+
+**An SVG is code.** `make-pictures` and `make-views` look at it as an image, where it can run no script and load nothing. Opened by itself in a browser, it could, so look into the file before you put it into a page.
 
 To add a maker, add one file to [`makers/`](makers/). [`maker.ts`](maker.ts) says what it exports. Nothing else has to change: `--makers` takes the name of the file.
 

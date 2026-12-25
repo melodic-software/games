@@ -1,0 +1,10 @@
+{
+  "format": "chosen-views",
+  "version": 1,
+  "subjects": {
+    "tin-kettle": {
+      "front": "tin-kettle/ink/front.try-2.png",
+      "left": "tin-kettle/ink/left.try-1.png"
+    }
+  }
+}
