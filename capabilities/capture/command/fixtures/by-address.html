@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>By address</title>
+    <link rel="icon" href="data:,">
+  </head>
+  <body>
+    <p id="drawn" hidden></p>
+    <script>
+    const asked = new URLSearchParams(location.search);
+    const drawn = document.querySelector("#drawn");
+    drawn.textContent = `Turned by ${asked.get("turn") ?? 0}`;
+    drawn.hidden = asked.has("unfinished");
+    if (asked.has("broken")) {
+      throw new Error("The mast is broken");
+    }
+    </script>
+  </body>
+</html>

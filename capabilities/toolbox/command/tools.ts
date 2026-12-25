@@ -41,8 +41,16 @@ export interface Tool {
   readonly writes: string;
   /** Plain JSON Schema of every argument. Each door is made from this. */
   readonly takes: Takes;
+  /** The whole tool is not offered over MCP. */
+  readonly shellOnly: boolean;
   /** Arguments that run a command. A person at a shell could run it anyway, an agent over MCP could not. */
-  readonly shellOnly: readonly string[];
+  readonly shellOnlyArguments: readonly string[];
+}
+/** What a capability starts itself, with a command line of its own. */
+export interface Program {
+  readonly name: string;
+  readonly summary: string;
+  readonly start: readonly string[];
 }
 interface FoundTool extends Tool {
   readonly path: string;
@@ -141,6 +149,15 @@ const checkCard = plain.compile<ToolCard>(
   JSON.parse(readFileSync(join(import.meta.dirname, "../contract/tool.schema.json"), "utf8")),
 );
 
+const { summary, start } = JSON.parse(
+  readFileSync(join(import.meta.dirname, "../../capability.schema.json"), "utf8"),
+).properties;
+const checkProgram = plain.compile<Omit<Program, "name">>({
+  type: "object",
+  required: ["summary", "start"],
+  properties: { summary, start },
+});
+
 /** Whoever uses the tool did not write its defaults, and could not mend them. */
 function checkDefaults({ $defs = {}, properties }: Takes): void {
   const defaults = Object.fromEntries(
@@ -164,9 +181,6 @@ function readTool(
   }
   formats.schemaOf(card.writes);
   const name = basename(path, ".tool.json");
-  if (name === "mcp") {
-    refuse(`"mcp" is the word that starts the tools for an agent. Give the tool another name.`);
-  }
   const parts = [card.input.properties, card.settings ?? {}, everyToolTakes];
   const names = parts.flatMap((part) => Object.keys(part));
   const taken = [...names, ...Object.keys(doorOptions)];
@@ -180,14 +194,41 @@ function readTool(
   }
   const properties = Object.assign({}, ...parts);
   const schema = { ...card.input, additionalProperties: false, properties };
-  const { summary, writes } = card;
+  const { summary, writes, shellOnly = false } = card;
   const prepare = checker(schema, dirname(path));
   const takes = withoutOurKeywords(schema, dirname(path));
   checkDefaults(takes);
   const settings = Object.keys(card.settings ?? {});
-  const shellOnly = names.filter((word) => properties[word].shellOnly);
+  const shellOnlyArguments = names.filter((word) => properties[word].shellOnly);
   const saysNo = card.saysNo ? plain.compile(card.saysNo) : () => false;
-  return { name, summary, writes, takes, shellOnly, path, prepare, settings, saysNo };
+  return {
+    name,
+    summary,
+    writes,
+    takes,
+    shellOnly,
+    shellOnlyArguments,
+    path,
+    prepare,
+    settings,
+    saysNo,
+  };
+}
+
+function readProgram(path: string): Program | undefined {
+  const card: unknown = JSON.parse(readFileSync(path, "utf8"));
+  if (!Object.hasOwn(card ?? {}, "start")) {
+    return;
+  }
+  if (!checkProgram(card)) {
+    return refuse(describeErrors(checkProgram.errors, ""));
+  }
+  const home = dirname(path);
+  return {
+    name: basename(home),
+    summary: card.summary,
+    start: card.start.map((word) => (word.startsWith("command/") ? join(home, word) : word)),
+  };
 }
 
 export async function openToolbox(folder: string) {
@@ -195,19 +236,41 @@ export async function openToolbox(folder: string) {
   const formats = await openFormats(root);
   const checker = openChecker(formats);
   const tools = new Map<string, FoundTool>();
+  const programs = new Map<string, Program>();
   /** What had to be left out. One broken tool must not stop the others. */
   const problems = [...formats.problems];
-  for (const path of findIn(root, "{capabilities/*/*,experiments/*}/*.tool.json")) {
-    try {
-      const tool = readTool(path, formats, checker);
-      if (tools.has(tool.name)) {
-        refuse(`Another tool is already called ${tool.name}.`);
+
+  function addEach<Found extends { readonly name: string }>(
+    pattern: string,
+    known: Map<string, Found>,
+    read: (path: string) => Found | undefined,
+  ): void {
+    for (const path of findIn(root, pattern)) {
+      try {
+        const found = read(path);
+        if (found) {
+          refuseTakenName(found.name);
+          known.set(found.name, found);
+        }
+      } catch (error) {
+        problems.push(`Left out ${path}: ${(error as Error).message}`);
       }
-      tools.set(tool.name, tool);
-    } catch (error) {
-      problems.push(`Left out ${path}: ${(error as Error).message}`);
     }
   }
+
+  function refuseTakenName(name: string): void {
+    if (name === "mcp") {
+      refuse(`"mcp" is the word that starts the tools for an agent. Give the tool another name.`);
+    }
+    if (tools.has(name) || programs.has(name)) {
+      refuse(`Another tool is already called ${name}.`);
+    }
+  }
+
+  addEach("{capabilities/*/*,experiments/*}/*.tool.json", tools, (path) =>
+    readTool(path, formats, checker),
+  );
+  addEach("capabilities/*/capability.json", programs, readProgram);
 
   const find = (name: string) => tools.get(name) ?? refuse(`There is no tool called ${name}.`);
 
@@ -248,5 +311,5 @@ export async function openToolbox(folder: string) {
     return { answer: { savedTo: save(formats.forFile(document, writes, file), file) }, isNo };
   }
 
-  return { tools, problems, schemaOf: formats.schemaOf, layersFor, call, carryOut };
+  return { tools, programs, problems, schemaOf: formats.schemaOf, layersFor, call, carryOut };
 }

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
+import { once } from "node:events";
 import {
   cpSync,
   mkdirSync,
@@ -12,6 +13,7 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, isAbsolute, join } from "node:path";
 import test, { after } from "node:test";
+import { setTimeout as pause } from "node:timers/promises";
 
 import { Client } from "@modelcontextprotocol/client";
 import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
@@ -476,4 +478,243 @@ test("a tool asks another one for help by its name", async () => {
   );
   const { call } = await openToolbox(root);
   assert.deepEqual(countsIn(await call("pick-blue", { basket })), [4]);
+});
+
+test("a tool only for a shell is listed and works there, and is not offered over MCP", async () => {
+  const root = newRepository("whole-tool");
+  const card = join(root, "experiments/berries/pick-berries.tool.json");
+  const described = JSON.parse(readFileSync(card, "utf8"));
+  writeFileSync(card, JSON.stringify({ ...described, shellOnly: true }));
+  assert.match(shell(root).stdout, /^pick-berries /m);
+  const words = ["pick-berries", "--basket", basket, "--color", "red", "--json"];
+  assert.deepEqual(countsIn(JSON.parse(shell(root, ...words).stdout)), [7]);
+  await overMcp(root, async (client) => {
+    const { tools } = await client.listTools();
+    assert.deepEqual(
+      tools.map(({ name }) => name),
+      ["share-berries"],
+    );
+    await assert.rejects(
+      client.callTool({ name: "pick-berries", arguments: { basket, color: "red" } }),
+      /pick-berries/,
+    );
+  });
+});
+
+function addProgram(
+  root: string,
+  name: string,
+  { start, code = "" }: { start: unknown; code?: string },
+) {
+  const home = join(root, "capabilities", name);
+  mkdirSync(join(home, "command"), { recursive: true });
+  const card = { summary: `Cook ${name}`, prevents: ["Burnt fruit."], start };
+  writeFileSync(join(home, "capability.json"), JSON.stringify(card));
+  writeFileSync(join(home, "command/cook.mjs"), code);
+  return home;
+}
+const startCook = [process.execPath, "command/cook.mjs", "command"];
+
+test("a program of a capability gets its words as they are, and its exit code comes back", async () => {
+  const root = newRepository("program");
+  const code = `console.log(JSON.stringify([process.cwd(), ...process.argv.slice(1)]));
+    process.exitCode = 7;`;
+  const home = addProgram(root, "jam", { start: startCook, code });
+  assert.match(shell(root).stdout, /^jam +Cook jam$/m);
+  const { stdout, status } = shell(root, "jam", "--help", "a b", "command/pot", "--json");
+  const words = ["command", "--help", "a b", "command/pot", "--json"];
+  assert.deepEqual(JSON.parse(stdout), [process.cwd(), join(home, "command/cook.mjs"), ...words]);
+  assert.equal(status, 7);
+  await overMcp(root, async (client) => {
+    const { tools } = await client.listTools();
+    assert.ok(!tools.some(({ name }) => name === "jam"));
+  });
+});
+
+test("a program that cannot be started is named, and the others still work", async () => {
+  const root = newRepository("broken-programs");
+  addProgram(root, "jam", { start: startCook });
+  addProgram(root, "missing", { start: ["no-such-program-anywhere"] });
+  addProgram(root, "empty", { start: [] });
+  addProgram(root, "sentence", { start: "node command/cook.mjs" });
+  addProgram(root, "share-berries", { start: startCook });
+  addProgram(root, "mcp", { start: startCook });
+  writeFileSync(join(addProgram(root, "torn", { start: startCook }), "capability.json"), "{");
+  const { tools, programs, problems } = await openToolbox(root);
+  assert.deepEqual([...tools.keys()], ["pick-berries", "share-berries"]);
+  assert.deepEqual([...programs.keys()], ["jam", "missing"]);
+  for (const [name, reason] of [
+    ["empty", /\/start must NOT have fewer than 1 items/],
+    ["sentence", /\/start must be array/],
+    ["share-berries", /Another tool is already called share-berries/],
+    ["mcp", /Give the tool another name/],
+    ["torn", /JSON/],
+  ] as const) {
+    const about = problems.find((line) => line.includes(`/${name}/capability.json: `));
+    assert.match(about ?? "", reason);
+  }
+  assert.equal(problems.length, 5);
+  assert.equal(shell(root, "jam").status, 0);
+  const missing = shell(root, "missing");
+  assert.equal(missing.status, 3);
+  assert.match(missing.stderr, /Could not start missing\. .*no-such-program-anywhere/);
+});
+
+const isRunning = (id: number): boolean => {
+  try {
+    return process.kill(id, 0);
+  } catch {
+    return false;
+  }
+};
+
+async function staysRunning(id: number): Promise<boolean> {
+  const patience = AbortSignal.timeout(2000);
+  while (isRunning(id) && !patience.aborted) {
+    await pause(20);
+  }
+  return isRunning(id);
+}
+
+const openInTerminal =
+  "import os, pty, sys; sys.exit(os.waitstatus_to_exitcode(pty.spawn(sys.argv[1:])))";
+const doors = {
+  alone: (words: string[]) =>
+    spawn(process.execPath, words, { env, stdio: ["pipe", "pipe", "inherit"] }),
+  "in a group": (words: string[]) =>
+    spawn(process.execPath, words, { env, stdio: ["pipe", "pipe", "inherit"], detached: true }),
+  "in a terminal": (words: string[]) => {
+    return spawn("python3", ["-Ic", openInTerminal, process.execPath, ...words], {
+      env,
+      stdio: ["pipe", "pipe", "inherit"],
+    });
+  },
+};
+const onLinux = {
+  skip:
+    process.platform !== "linux" && "Only Linux has this /proc, and Windows has no such terminal",
+};
+
+interface Started {
+  readonly door: ReturnType<(typeof doors)["alone"]>;
+  readonly toolbox: number;
+  readonly program: number;
+  readonly helper: number;
+}
+
+async function tryProgram(
+  code: string,
+  { through = "alone" }: { through?: keyof typeof doors },
+  act: (started: Started) => unknown,
+) {
+  const root = mkdtempSync(join(scratch, "program-"));
+  const waiting = `import { spawn } from "node:child_process";
+    const helper = spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)"], { stdio: "ignore" });
+    console.log(["started", process.ppid, process.pid, helper.pid].join(" "));
+    setInterval(() => {}, 1000);`;
+  addProgram(root, "jam", { start: startCook, code: `${code}\n${waiting}` });
+  const opened = doors[through](door(root, "jam"));
+  let said = "";
+  const closed = once(opened, "close");
+  const started = Promise.withResolvers<number[]>();
+  opened.stdout.setEncoding("utf8").on("data", (text) => {
+    said += text;
+    const ids = /started (\d+) (\d+) (\d+)\r?\n/.exec(said);
+    if (ids) {
+      started.resolve(ids.slice(1).map(Number));
+    }
+  });
+  const [toolbox = 0, program = 0, helper = 0] = await Promise.race([
+    started.promise,
+    closed.then(() => assert.fail(`The program did not start: ${said}`)),
+  ]);
+  try {
+    await act({ door: opened, toolbox, program, helper });
+    const [status] = await Promise.race([closed, pause(10_000, ["it still runs"], { ref: false })]);
+    const left = { program: await staysRunning(program), helper: await staysRunning(helper) };
+    return { status, heard: said.match(/clean\w*/g), left };
+  } finally {
+    for (const id of [toolbox, program, helper].filter(isRunning)) {
+      process.kill(id, "SIGKILL");
+    }
+  }
+}
+const nothing = { program: false, helper: false };
+
+const cleaningUpAfter = (signal: NodeJS.Signals): string => `process.on("${signal}", () => {
+  console.log("cleaning");
+  setTimeout(() => { console.log("clean"); process.exit(5); }, 400);
+});`;
+const heardOnce = { status: 5, heard: ["cleaning", "clean"], left: nothing };
+
+for (const signal of ["SIGINT", "SIGTERM", "SIGHUP", "SIGQUIT"] as const) {
+  const code = cleaningUpAfter(signal);
+  for (const through of ["alone", "in a terminal"] as const) {
+    const options = through === "alone" ? {} : onLinux;
+    test(`a program hears a ${signal} that only the toolbox got, ${through}`, options, async () => {
+      const send = ({ toolbox }: Started) => process.kill(toolbox, signal);
+      assert.deepEqual(await tryProgram(code, { through }, send), heardOnce);
+    });
+  }
+
+  test(`a program hears a ${signal} to the whole group of the toolbox once`, async () => {
+    const send = async ({ toolbox }: Started) => {
+      process.kill(toolbox, "SIGSTOP");
+      process.kill(-toolbox, signal);
+      await pause(100);
+      process.kill(toolbox, "SIGCONT");
+    };
+    assert.deepEqual(await tryProgram(code, { through: "in a group" }, send), heardOnce);
+  });
+}
+
+test("a program hears Ctrl+C in a terminal once", onLinux, async () => {
+  const press = ({ door }: Started) => door.stdin.write("\x03");
+  const code = cleaningUpAfter("SIGINT");
+  assert.deepEqual(await tryProgram(code, { through: "in a terminal" }, press), heardOnce);
+});
+
+test("a program hears that its terminal has another size", async () => {
+  const send = ({ toolbox }: Started) => process.kill(toolbox, "SIGWINCH");
+  const { heard } = await tryProgram(cleaningUpAfter("SIGWINCH"), {}, send);
+  assert.deepEqual(heard, heardOnce.heard);
+});
+
+test("a program stops and goes on together with the toolbox", onLinux, async () => {
+  const seen: string[] = [];
+  const stateOf = (id: number) => /\) (\w)/.exec(readFileSync(`/proc/${id}/stat`, "utf8"))?.[1];
+  await tryProgram("", {}, async ({ toolbox, program, helper }) => {
+    const ids = [toolbox, program, helper];
+    const waitUntil = async (isStopped: boolean) => {
+      const patience = AbortSignal.timeout(5000);
+      while (!patience.aborted && ids.some((id) => (stateOf(id) === "T") !== isStopped)) {
+        await pause(20);
+      }
+      seen.push(ids.map((id) => (stateOf(id) === "T" ? "stopped" : "going")).join(" "));
+    };
+    process.kill(toolbox, "SIGTSTP");
+    await waitUntil(true);
+    process.kill(toolbox, "SIGCONT");
+    await waitUntil(false);
+    process.kill(toolbox, "SIGTERM");
+  });
+  assert.deepEqual(seen, ["stopped stopped stopped", "going going going"]);
+});
+
+test("a program that a signal ended gives the exit code that a shell would give", async () => {
+  const send = ({ toolbox }: Started) => process.kill(toolbox, "SIGTERM");
+  assert.deepEqual(await tryProgram("", {}, send), { status: 143, heard: null, left: nothing });
+});
+
+test("what a program left running ends after it", async () => {
+  const code = 'process.on("SIGUSR2", () => process.exit(4));';
+  const send = ({ program }: Started) => process.kill(program, "SIGUSR2");
+  assert.deepEqual(await tryProgram(code, {}, send), { status: 4, heard: null, left: nothing });
+});
+
+test("a program does not outlive a toolbox that was killed, also when it does not listen", async () => {
+  for (const code of ["", 'process.on("SIGTERM", () => {});']) {
+    const send = ({ toolbox }: Started) => process.kill(toolbox, "SIGKILL");
+    assert.deepEqual((await tryProgram(code, {}, send)).left, nothing);
+  }
 });

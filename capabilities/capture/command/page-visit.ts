@@ -81,6 +81,22 @@ function addressOf(url: string, { variant }: Visit): string {
   return address.href;
 }
 
+function withoutHash(text: string): string {
+  const address = new URL(text);
+  address.hash = "";
+  return address.href;
+}
+
+export function withoutVariant(error: string, url: string, visit: Visit): string {
+  if (visit.variant.length === 0) {
+    return error;
+  }
+  const opened = RegExp.escape(withoutHash(addressOf(url, visit)));
+  return error
+    .replaceAll(new RegExp(`${opened}(?![\\w%&=+-])`, "g"), () => withoutHash(url))
+    .replaceAll(nameOf(visit), visit.size);
+}
+
 async function openAddress(page: Page, address: string): Promise<void> {
   try {
     await page.goto(address);

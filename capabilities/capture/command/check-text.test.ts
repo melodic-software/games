@@ -152,7 +152,7 @@ describe("the words of a page in a real browser", { concurrency: 3, ...withChrom
 
   test("an error in every variant is told once, and a failed step with its variant", async () => {
     const { errors, moments } = await check("broken.html", {
-      patience: 1,
+      patience: 5,
       variants: "letters=normal,largest",
       steps: stepsFrom({ picture: "start" }, { click: "#missing" }, { picture: "never" }),
     });

@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "PageVariants",
+  "description": "The same page in several states, each with a name. Each is opened as a new page. Only the clipboard and what the page saves on its server can reach the next one.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "version", "variants"],
+  "properties": {
+    "format": {
+      "const": "page-variants"
+    },
+    "version": {
+      "const": 1
+    },
+    "variants": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/variant"
+      }
+    }
+  },
+  "$defs": {
+    "variant": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name"],
+      "properties": {
+        "name": {
+          "type": "string",
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+          "description": "Goes into the names of its pictures: small letters, digits and hyphens. Each name is used once."
+        },
+        "address": {
+          "type": "string",
+          "pattern": "^[^#/?&=]+(=[^#&]*)?(&[^#/?&=]+(=[^#&]*)?)*$",
+          "description": "Names with values that are added to the query of the page's address, such as turn=90&hide=hat,coat. Each name is used once and replaces a value of the same name. Nothing else is taken: no path, no # and no ? at the start. They arrive as URLSearchParams writes them, so a name alone gets a = and a comma becomes %2C. Left out, the address stays as it is."
+        }
+      }
+    }
+  }
+}

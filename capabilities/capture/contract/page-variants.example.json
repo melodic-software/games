@@ -1,0 +1,17 @@
+{
+  "format": "page-variants",
+  "version": 1,
+  "variants": [
+    {
+      "name": "front"
+    },
+    {
+      "name": "left-without-hat",
+      "address": "turn=90&hide=hat"
+    },
+    {
+      "name": "back-at-night",
+      "address": "turn=180&light=night"
+    }
+  ]
+}
