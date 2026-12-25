@@ -1,0 +1,10 @@
+{
+  "format": "look-talk",
+  "version": 1,
+  "says": "begin",
+  "variant": { "water": "ripples" },
+  "startsAt": "rapids",
+  "moment": "dusk",
+  "turn": 1,
+  "keys": ["1", "2", "Escape"]
+}

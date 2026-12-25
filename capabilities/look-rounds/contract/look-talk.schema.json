@@ -1,0 +1,172 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "LookTalk",
+  "description": "One message between the page of a look-round and the running game. In a browser both are windows, and window.postMessage carries it. Any other way that carries JSON will do.",
+  "type": "object",
+  "required": ["format", "version", "says"],
+  "properties": {
+    "format": { "const": "look-talk" },
+    "version": { "const": 1 }
+  },
+  "oneOf": [
+    { "$ref": "#/$defs/begin" },
+    { "$ref": "#/$defs/change" },
+    { "$ref": "#/$defs/press" },
+    { "$ref": "#/$defs/rest" },
+    { "$ref": "#/$defs/loading" },
+    { "$ref": "#/$defs/ready" },
+    { "$ref": "#/$defs/shown" },
+    { "$ref": "#/$defs/key" },
+    { "$ref": "#/$defs/escape" },
+    { "$ref": "#/$defs/failed" }
+  ],
+  "$defs": {
+    "turn": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Counts what the page asked for. An answer names the same number, so a late one is not taken for a new one."
+    },
+    "variant": { "description": "The variant of the option, exactly as the round file has it." },
+    "begin": {
+      "title": "Begin",
+      "description": "From the page: begin to play this variant, at this moment, with sound. Answer with shown.",
+      "type": "object",
+      "required": ["format", "version", "says", "variant", "turn", "keys"],
+      "properties": {
+        "format": { "const": "look-talk" },
+        "version": { "const": 1 },
+        "says": { "const": "begin" },
+        "variant": { "$ref": "#/$defs/variant" },
+        "startsAt": { "type": "string" },
+        "moment": {
+          "type": "string",
+          "description": "The id of the moment whose picture the person looked at. A game that can begin there does so."
+        },
+        "turn": { "$ref": "#/$defs/turn" },
+        "keys": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Keys that belong to the page now, as KeyboardEvent.key names them. The game hands them over with key, and does nothing else with them. Digits that somebody types into a field stay there."
+        }
+      },
+      "additionalProperties": false
+    },
+    "change": {
+      "title": "Change",
+      "description": "From the page: go on where you are, but as this variant. Answer with shown.",
+      "type": "object",
+      "required": ["format", "version", "says", "variant", "turn"],
+      "properties": {
+        "format": { "const": "look-talk" },
+        "version": { "const": 1 },
+        "says": { "const": "change" },
+        "variant": { "$ref": "#/$defs/variant" },
+        "turn": { "$ref": "#/$defs/turn" }
+      },
+      "additionalProperties": false
+    },
+    "press": {
+      "title": "Press",
+      "description": "From the page: do one of the commands that the round file names.",
+      "type": "object",
+      "required": ["format", "version", "says", "command"],
+      "properties": {
+        "format": { "const": "look-talk" },
+        "version": { "const": 1 },
+        "says": { "const": "press" },
+        "command": { "type": "string" }
+      },
+      "additionalProperties": false
+    },
+    "rest": {
+      "title": "Rest",
+      "description": "From the page: nobody sees you now. Stay loaded, make no sound, and draw as little as you can.",
+      "type": "object",
+      "required": ["format", "version", "says"],
+      "properties": {
+        "format": { "const": "look-talk" },
+        "version": { "const": 1 },
+        "says": { "const": "rest" }
+      },
+      "additionalProperties": false
+    },
+    "loading": {
+      "title": "Loading",
+      "description": "From the game: how far it is, when it takes longer than a second. As often as something changes.",
+      "type": "object",
+      "required": ["format", "version", "says"],
+      "properties": {
+        "format": { "const": "look-talk" },
+        "version": { "const": 1 },
+        "says": { "const": "loading" },
+        "done": { "type": "number", "minimum": 0, "maximum": 1 },
+        "words": { "type": "string", "maxLength": 80 }
+      },
+      "additionalProperties": false
+    },
+    "ready": {
+      "title": "Ready",
+      "description": "From the game: begin will be answered at once.",
+      "type": "object",
+      "required": ["format", "version", "says"],
+      "properties": {
+        "format": { "const": "look-talk" },
+        "version": { "const": 1 },
+        "says": { "const": "ready" }
+      },
+      "additionalProperties": false
+    },
+    "shown": {
+      "title": "Shown",
+      "description": "From the game: what was asked for in this turn is on the screen now.",
+      "type": "object",
+      "required": ["format", "version", "says", "turn"],
+      "properties": {
+        "format": { "const": "look-talk" },
+        "version": { "const": 1 },
+        "says": { "const": "shown" },
+        "turn": { "$ref": "#/$defs/turn" }
+      },
+      "additionalProperties": false
+    },
+    "key": {
+      "title": "Key",
+      "description": "From the game: the person pressed a key that belongs to the page.",
+      "type": "object",
+      "required": ["format", "version", "says", "key"],
+      "properties": {
+        "format": { "const": "look-talk" },
+        "version": { "const": 1 },
+        "says": { "const": "key" },
+        "key": { "type": "string" }
+      },
+      "additionalProperties": false
+    },
+    "escape": {
+      "title": "Escape",
+      "description": "From the game: whether Escape closes something in the game now. Until it says the opposite, the page does not promise that Escape leads back. Left out, Escape always belongs to the page.",
+      "type": "object",
+      "required": ["format", "version", "says", "isTaken"],
+      "properties": {
+        "format": { "const": "look-talk" },
+        "version": { "const": 1 },
+        "says": { "const": "escape" },
+        "isTaken": { "type": "boolean" }
+      },
+      "additionalProperties": false
+    },
+    "failed": {
+      "title": "Failed",
+      "description": "From the game: it cannot start. The person reads the words.",
+      "type": "object",
+      "required": ["format", "version", "says", "words"],
+      "properties": {
+        "format": { "const": "look-talk" },
+        "version": { "const": 1 },
+        "says": { "const": "failed" },
+        "words": { "type": "string", "maxLength": 300 }
+      },
+      "additionalProperties": false
+    }
+  }
+}

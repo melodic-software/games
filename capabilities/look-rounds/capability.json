@@ -1,0 +1,13 @@
+{
+  "$schema": "../capability.schema.json",
+  "summary": "Ask how a game should look or sound: options beside the running game, answers",
+  "useWhen": [
+    "A person should choose between looks, pictures, films or sounds before one is built",
+    "Options should be tried in the running game, and changed while it is played",
+    "The next round needs what somebody liked in an option that got a No",
+    "An agent that waits for an answer should hear it at once"
+  ],
+  "pieces": {
+    "command": { "test": ["node", "--test"] }
+  }
+}

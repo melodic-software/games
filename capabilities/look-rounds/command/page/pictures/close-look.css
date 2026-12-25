@@ -1,0 +1,8 @@
+.close-look {
+  --all-wide: calc(var(--near) * var(--part-wide));
+  border-radius: var(--round);
+  background: var(--seen, none) no-repeat var(--key);
+  background-size: var(--all-wide) auto;
+  background-position: calc(50% - (var(--across) - 0.5) * var(--all-wide))
+    calc(50% - (var(--down) - 0.5) * var(--all-wide) / var(--shape));
+}

@@ -1,0 +1,12 @@
+{
+  "format": "news",
+  "version": 1,
+  "id": "0b8f6c1e-6d0f-4c55-9a53-0f4a2f9a3c11",
+  "name": "bush.ripened",
+  "at": 1790000000000,
+  "from": "watch-bush",
+  "to": "whoever-picks",
+  "answers": "5d0c2c0e-3f0e-4f55-8f0b-9d7f4a1b2c3d",
+  "text": "Three berries are ripe on the bush at the gate.",
+  "data": { "bush": "gate", "ripe": 3 }
+}

@@ -1,0 +1,62 @@
+import { existsSync } from "node:fs";
+
+import type { LookRound, Option, Question } from "./generated/look-round.ts";
+
+const portWord = "{port}";
+
+/** What a contract cannot say: names that are given twice, moments and files that are not there. */
+export function mistakesIn({ game, questions }: LookRound): string[] {
+  return [
+    ...(game && game.address.includes(portWord) !== (game.serve !== undefined)
+      ? [`The address of the game has ${portWord} exactly when serve names a command that gets it.`]
+      : []),
+    ...twiceIn(questions, "as the id of a question"),
+    ...questions.flatMap(mistakesInQuestion),
+  ];
+}
+
+function mistakesInQuestion(question: Question): string[] {
+  const { id, options } = question;
+  const hasTwoToday = options.filter(({ isToday }) => isToday).length > 1;
+  return [
+    ...twiceIn(options, `as the id of an option in question ${id}`),
+    ...(hasTwoToday ? [`Only one option of question ${id} can be how it is today.`] : []),
+    ...options.flatMap((option) => mistakesInOption(question, option)),
+  ];
+}
+
+function mistakesInOption({ id, moments }: Question, option: Option): string[] {
+  const where = `in option ${option.id} of question ${id}`;
+  const known: readonly string[] = moments?.map((moment) => moment.id) ?? [];
+  const isUnknown = (moment: string | undefined): boolean =>
+    moment !== undefined && !known.includes(moment);
+  const { shows, aboutAt = {} } = option;
+  return [
+    ...shows
+      .filter(({ moment }) => isUnknown(moment))
+      .map(
+        ({ moment }) => `The question has no moment “${moment}”, but a picture ${where} names it.`,
+      ),
+    ...shows
+      .filter(({ file }) => !existsSync(file))
+      .map(({ file }) => `${file} is not there. It is named ${where}.`),
+    ...Object.keys(aboutAt)
+      .filter(isUnknown)
+      .map((moment) => `The question has no moment “${moment}”, but words ${where} name it.`),
+    ...(known.length > 0 ? known : [undefined]).flatMap((moment) => {
+      const seen = shows.filter((show) => show.moment === undefined || show.moment === moment);
+      return seen.length > 0
+        ? twiceIn(
+            seen.map(({ name }) => ({ id: name })),
+            where,
+          )
+        : [`Nothing is seen at the moment “${moment}” ${where}.`];
+    }),
+  ];
+}
+
+function twiceIn(all: readonly { readonly id: string }[], where: string): string[] {
+  const ids = all.map(({ id }) => id);
+  const twice = new Set(ids.filter((id, index) => ids.indexOf(id) !== index));
+  return [...twice].map((id) => `“${id}” is there twice ${where}.`);
+}

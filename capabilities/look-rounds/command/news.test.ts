@@ -1,0 +1,92 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { test } from "node:test";
+import { setTimeout as pause } from "node:timers/promises";
+
+import { plannedOption, plannedQuestion, planWith } from "./fixtures/planned.ts";
+import type { LookNews } from "./generated/look-news.ts";
+import type { News } from "./generated/news.ts";
+import { openNews } from "./news.ts";
+import { answerTo, type LookAnswer, optionIn } from "./page/answer/answer.ts";
+
+const ripples = { question: "water", option: "ripples" };
+const plan = planWith(
+  plannedQuestion([
+    plannedOption("today", { isToday: true }),
+    plannedOption("ripples", { name: "Ripples" }),
+    plannedOption("glints", { name: "Glints" }),
+  ]),
+);
+
+function listen(rest: number) {
+  const heard: News[] = [];
+  const file = "/answers/frog-1.json";
+  const news = openNews({ plan, file, pauseMilliseconds: rest, tell: (one) => heard.push(one) });
+  const start = answerTo(plan, "owner", null);
+  news.begin(start);
+  return { heard, news, start };
+}
+function changed(answer: LookAnswer, own: object): LookAnswer {
+  const next = structuredClone(answer);
+  Object.assign(optionIn(next, ripples) ?? {}, own);
+  return next;
+}
+
+test("Every letter that somebody typed was told as news.", async () => {
+  const { heard, news, start } = listen(40);
+  news.hear(changed(start, { words: "Too" }));
+  news.hear(changed(start, { words: "Too many rings." }));
+  assert.equal(heard.length, 0);
+  await pause(80);
+  assert.deepEqual(
+    heard.map(({ text }) => text),
+    ["Ripples, no answer yet. “Too many rings.” (What does the water look like? 0 of 2 answered)"],
+  );
+});
+
+test("A choice is told at once, with the words that were still resting", () => {
+  const { heard, news, start } = listen(60_000);
+  const words = changed(start, { words: "Too many rings.", keep: "The outer one." });
+  news.hear(words);
+  news.hear(changed(words, { verdict: "no" }));
+  const [first, ...others] = heard;
+  assert.deepEqual([first?.name, others], ["look.answered", []]);
+  assert.match(first?.text ?? "", /^Ripples: No\. “Too many rings\.” Keep: “The outer one\.”/);
+  const example = JSON.parse(
+    readFileSync(join(import.meta.dirname, "../contract/look-news.example.json"), "utf8"),
+  ) as LookNews;
+  assert.deepEqual(Object.keys(first?.data ?? {}), Object.keys(example));
+  assert.deepEqual(first?.data, {
+    ...ripples,
+    round: "frog-1",
+    verdict: "no",
+    answered: 1,
+    of: 2,
+    isFinished: false,
+    file: "/answers/frog-1.json",
+  });
+});
+
+test("Words that were still resting are told before the end, and nothing is told twice", () => {
+  const { heard, news, start } = listen(60_000);
+  const words = changed(start, { words: "Too many rings." });
+  news.hear(words);
+  news.hear({ ...words, isFinished: true, words: "The frogs are too small." });
+  assert.deepEqual(
+    heard.map(({ name }) => name),
+    ["look.answered", "look.answered", "look.finished"],
+  );
+  const last = news.close();
+  assert.equal(heard.length, 3);
+  assert.equal(last.text, "Frog Hop, round 1 is closed, finished, 0 of 2 answered.");
+});
+
+test("What was said on another day is not told again", () => {
+  const { heard, news, start } = listen(60_000);
+  const before = changed(start, { verdict: "yes", words: "This one." });
+  news.begin(before);
+  news.hear(changed(before, { wasPlayed: true }));
+  news.close();
+  assert.deepEqual(heard, []);
+});

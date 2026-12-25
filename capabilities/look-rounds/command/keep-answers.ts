@@ -1,0 +1,105 @@
+import { appendFile, mkdir, readFile, rm } from "node:fs/promises";
+import { join } from "node:path";
+
+import { jsonFolder, Refusal } from "@melodic-software/local-server";
+import { Ajv2020 } from "ajv/dist/2020.js";
+
+import type { LookAnswer } from "./generated/look-answer.ts";
+import { takenOver } from "./page/answer/taken-over.ts";
+import type { Sent } from "./page/round/plan.ts";
+import words from "./words/en.json" with { type: "json" };
+
+interface Given {
+  readonly folder: string;
+  readonly round: string;
+  readonly everyOpeningStartsWith?: LookAnswer | null;
+  readonly opened?: (answer: LookAnswer | null) => void;
+  readonly saved?: (answer: LookAnswer) => void;
+}
+export type Answers = ReturnType<typeof keepAnswers>;
+
+const contract = join(import.meta.dirname, "../contract/look-answer.schema.json");
+const isAnswer = new Ajv2020({ strict: false }).compile<LookAnswer>(
+  JSON.parse(await readFile(contract, "utf8")),
+);
+
+const numbersIn = (sent: unknown): readonly number[] =>
+  Array.isArray(sent) ? sent.filter((one) => typeof one === "number") : [];
+
+function openedSent(sent: unknown): Sent {
+  const { visit, knows, answer } = Object(sent);
+  if (typeof visit !== "number" || !isAnswer(answer)) {
+    throw new Refusal(words.noAnswer);
+  }
+  return { visit, knows: numbersIn(knows), answer };
+}
+
+/**
+ * Keeps the answer to a round in two files. `<round>.json` is how it stands now.
+ * `<round>.history.jsonl` has every state that was ever sent, so nothing said is lost. What an
+ * older window sent is only there, marked as refused.
+ */
+export function keepAnswers({ folder, round, everyOpeningStartsWith, opened, saved }: Given) {
+  const kept = jsonFolder(folder);
+  let visit = 0;
+  let turn: Promise<unknown> = Promise.resolve();
+
+  function inTurn<Done>(work: () => Promise<Done>): Promise<Done> {
+    const mine = turn.then(work);
+    turn = mine.catch(() => undefined);
+    return mine;
+  }
+  async function read(): Promise<LookAnswer | null> {
+    const answer = await kept.read(round).catch(() => "unreadable");
+    if (answer === undefined || isAnswer(answer)) {
+      return answer ?? null;
+    }
+    const file = join(folder, `${round}.json`);
+    throw new Refusal(words.unreadable.replace("{file}", file), 500);
+  }
+  async function note(answer: LookAnswer, isRefused: boolean): Promise<void> {
+    await mkdir(folder, { recursive: true });
+    const savedAt = new Date().toISOString();
+    const state = { savedAt, ...(isRefused && { refused: true }), answer };
+    await appendFile(join(folder, `${round}.history.jsonl`), `${JSON.stringify(state)}\n`);
+  }
+  async function write(answer: LookAnswer): Promise<void> {
+    await note(answer, false);
+    await kept.write(round, answer);
+  }
+  async function startAnew(): Promise<void> {
+    await rm(folder, { recursive: true, force: true });
+    if (everyOpeningStartsWith) {
+      await write(everyOpeningStartsWith);
+    }
+  }
+
+  return {
+    open: () =>
+      inTurn(async () => {
+        if (everyOpeningStartsWith !== undefined) {
+          await startAnew();
+        }
+        const answer = await read();
+        visit = Math.max(Date.now(), visit + 1);
+        opened?.(answer);
+        return { visit, answer };
+      }),
+
+    save: (sent: unknown) =>
+      inTurn(async () => {
+        const { visit: from, knows, answer } = openedSent(sent);
+        if (answer.round !== round) {
+          throw new Refusal(words.anotherRound);
+        }
+        const before = await read();
+        if (from < visit || (before && !knows.includes(before.changedAt))) {
+          await note(answer, true);
+          throw new Refusal(words.openedElsewhere, takenOver);
+        }
+        await write(answer);
+        visit = Math.max(visit, from);
+        saved?.(answer);
+      }),
+  };
+}

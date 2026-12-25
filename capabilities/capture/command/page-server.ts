@@ -75,12 +75,15 @@ function describeEnd(code: number | null, signal: NodeJS.Signals | null): End {
   return { how: by ? `by ${by}` : `with exit code ${code}`, planned: code === 0 };
 }
 
+interface Given {
+  readonly url: string;
+  readonly serve: string;
+  readonly patienceMilliseconds: number;
+  readonly startsIn?: string | undefined;
+}
+
 export async function startServer(
-  {
-    url,
-    serve,
-    patienceMilliseconds,
-  }: { url: string; serve: string; patienceMilliseconds: number },
+  { url, serve, patienceMilliseconds, startsIn }: Given,
   cleanUp: AsyncDisposableStack,
 ): Promise<PageServer> {
   const port = String(await findFreePort());
@@ -93,6 +96,7 @@ export async function startServer(
     .replaceAll(piecesOfCommand, (part) => (part === "{data}" ? '"{data}"' : part))
     .replaceAll("{data}", data);
   const child = spawn("sh", ["-c", `${endGroupWhenInputCloses}\n${command}`], {
+    cwd: startsIn,
     detached: true,
     stdio: ["ignore", "pipe", "pipe", "pipe"],
   });

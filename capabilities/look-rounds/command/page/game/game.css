@@ -1,0 +1,63 @@
+.playing {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+}
+.where-to-look {
+  padding: calc(0.5 * var(--u)) calc(1.25 * var(--u));
+  background: var(--glass);
+  color: var(--on-glass);
+  line-height: 1.35;
+  text-wrap: balance;
+}
+.play {
+  position: relative;
+  grid-row: 2;
+  background: var(--key);
+}
+.play :is(img, iframe) {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  object-fit: cover;
+}
+.starting {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  translate: -50% -50%;
+  display: flex;
+  align-items: center;
+  gap: calc(0.875 * var(--u));
+  width: max-content;
+  max-width: calc(44 * var(--u));
+  padding: calc(1 * var(--u)) calc(1.375 * var(--u));
+  border-radius: calc(0.5 * var(--u));
+  background: var(--glass);
+  color: var(--on-glass);
+  font-size: calc(1.1875 * var(--u));
+  font-weight: 640;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.starting i {
+  flex: none;
+  width: calc(1.25 * var(--u));
+  height: calc(1.25 * var(--u));
+  border: calc(0.1875 * var(--u)) solid var(--on-glass-soft);
+  border-top-color: transparent;
+  border-radius: 50%;
+  animation: turn 900ms linear infinite;
+}
+.failed .starting i {
+  display: none;
+}
+@keyframes turn {
+  to {
+    rotate: 1turn;
+  }
+}
+.play.there :is(img, .starting) {
+  display: none;
+}

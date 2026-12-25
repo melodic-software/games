@@ -12,6 +12,8 @@ export interface ComparedPicture {
   readonly address: string;
   readonly width: number;
   readonly height: number;
+  /** The same picture in other sizes, in pixels across. The one that fits how large it is seen is shown. */
+  readonly copies?: readonly { readonly address: string; readonly width: number }[];
 }
 /** What is written on a picture beside its name. */
 export interface Mark {
@@ -23,6 +25,7 @@ export interface Mark {
 
 const exactFromZoom = 1.6;
 const middle: Spot = { x: 0.5, y: 0.5 };
+const restMilliseconds = 160;
 
 function isFromAnotherSite(address: string): boolean {
   const { origin, protocol } = new URL(address, document.baseURI);
@@ -44,13 +47,18 @@ export class Pane {
   #layer: Layer | undefined;
   #place: Place = { left: 0, top: 0, width: 1, height: 1 };
   #look: Look = { ...middle, zoom: 1 };
+  #resting: ReturnType<typeof setTimeout> | undefined;
   /** The spot that must be in the middle when everyone looks at the same thing. */
   matched: Spot | undefined;
 
-  constructor({ name, address }: ComparedPicture) {
+  constructor({ name, address, copies = [] }: ComparedPicture) {
     this.name = name;
     this.#address = address;
-    this.#image = make("img", { alt: word("pictures.one", { name }), draggable: "false" });
+    this.#image = make("img", {
+      alt: word("pictures.one", { name }),
+      draggable: "false",
+      srcset: copies.map((copy) => `${copy.address} ${copy.width}w`).join(", ") || undefined,
+    });
     this.#trouble = make(
       "div",
       { class: "pane-trouble", hidden: true },
@@ -155,7 +163,24 @@ export class Pane {
       this.#layer.draw(framed);
       return;
     }
+    this.#fetchCopyFor(framed.wide);
     placeFramed(this.#image, framed);
+  }
+
+  #fetchCopyFor(wide: number): void {
+    const image = this.#image;
+    const sizes = `${Math.ceil(wide)}px`;
+    clearTimeout(this.#resting);
+    if (image.srcset && image.sizes !== sizes && this.node.isConnected) {
+      const askFor = (): void => {
+        image.sizes = sizes;
+      };
+      if (image.sizes) {
+        this.#resting = setTimeout(askFor, restMilliseconds);
+      } else {
+        askFor();
+      }
+    }
   }
 
   /** How far the picture moves, from 0 to 1, when the hand moves this far. */
@@ -208,6 +233,15 @@ export class Pane {
     const spot = this.spotAt(x, y);
     const { x: right, y: down } = this.#shift;
     return { x: spot.x - right, y: spot.y - down };
+  }
+
+  /** The other way of spotAt: where a spot of this picture is. Undefined if it is not seen. */
+  placeOf({ x, y }: Spot): Spot | undefined {
+    const box = this.node.getBoundingClientRect();
+    const { left, top, wide, high, width, height } = this.#framed();
+    const [right, down] = [left + x * wide, top + y * high];
+    const isSeen = right >= 0 && right <= width && down >= 0 && down <= height;
+    return isSeen ? { x: box.left + right, y: box.top + down } : undefined;
   }
 
   /** Shows the spot that is under the mouse in another picture. */

@@ -1,0 +1,62 @@
+{
+  "format": "look-round",
+  "version": 1,
+  "id": "frog-hop-1",
+  "title": "Frog Hop, round 1",
+  "answers": "answers",
+  "purpose": "Choose how the water should look: 1 question, 1 new option.",
+  "before": [
+    "The drawings show the goal. The pictures named “In the game” show how far it is now.",
+    "Only the water counts here."
+  ],
+  "more": ["The frog itself comes in the next round."],
+  "game": {
+    "name": "Frog Hop",
+    "address": "http://localhost:{port}/",
+    "serve": "npm start -- --port {port}",
+    "folder": "../game",
+    "keys": [{ "shown": "A D", "does": "Lean to the left and right" }],
+    "commands": [{ "id": "restart", "words": "Start again", "key": "B" }]
+  },
+  "questions": [
+    {
+      "id": "water",
+      "question": "What does the water look like?",
+      "asks": "Should the water look like this?",
+      "moment": "Look at the water around the frog, then hop to the far bank. Only the water changes.",
+      "whilePlaying": "You are the frog. Hop with Space, and reach the far bank.",
+      "startsAt": "rapids",
+      "closeUp": { "left": 0.3, "top": 0.4, "width": 0.4, "height": 0.4 },
+      "moments": [{ "id": "noon", "name": "Noon" }, { "id": "dusk", "name": "Dusk" }],
+      "options": [
+        {
+          "id": "today",
+          "name": "Without this change",
+          "about": "Flat blue, as it is now.",
+          "isToday": true,
+          "variant": { "water": "flat" },
+          "shows": [{ "name": "In the game", "file": "pictures/flat.png", "isLive": true }]
+        },
+        {
+          "id": "ripples",
+          "name": "Ripples",
+          "about": "Pale rings run out from every leaf.",
+          "aboutAt": { "dusk": "The rings take the color of the sky." },
+          "doubt": "Many rings can hide the frog.",
+          "variant": { "water": "ripples" },
+          "shows": [
+            { "name": "Drawn, the goal", "file": "pictures/ripples-noon.png", "moment": "noon" },
+            {
+              "name": "In the game",
+              "file": "pictures/ripples-noon-live.png",
+              "moment": "noon",
+              "isLive": true
+            },
+            { "name": "Drawn, the goal", "file": "pictures/ripples-dusk.png", "moment": "dusk" }
+          ],
+          "notes": { "inTheGame": "Six rings for each leaf, moved by the clock of the rules." }
+        }
+      ]
+    }
+  ]
+}

@@ -16,7 +16,7 @@ import test, { after } from "node:test";
 import { Client } from "@modelcontextprotocol/client";
 import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 
-import { openToolbox } from "./tools.ts";
+import { type Given, openToolbox } from "./tools.ts";
 
 const here = import.meta.dirname;
 const contract = join(here, "../contract");
@@ -113,12 +113,15 @@ test("an argument that runs a command works in a shell, and is refused over MCP"
   const described = JSON.parse(readFileSync(card, "utf8"));
   described.input.properties.serve = { type: "string", shellOnly: true };
   writeFileSync(card, JSON.stringify(described));
+  described.input.required.push("serve");
+  writeFileSync(card.replace("pick-berries", "buy-berries"), JSON.stringify(described));
   const picks = { basket, color: "red" };
   const words = ["--basket", basket, "--color", "red", "--serve", "true", "--json"];
   assert.deepEqual(countsIn(JSON.parse(shell(root, "pick-berries", ...words).stdout)), [7]);
   await overMcp(root, async (client) => {
     const { tools } = await client.listTools();
     assert.doesNotMatch(JSON.stringify(tools), /serve|shellOnly/);
+    assert.ok(!tools.some(({ name }) => name === "buy-berries"), "nobody could call it there");
     const allowed = await client.callTool({ name: "pick-berries", arguments: picks });
     assert.deepEqual(countsIn(allowed.structuredContent), [7]);
     const refused = await client.callTool({
@@ -302,7 +305,9 @@ test("what is wrong in a file is named, with what would be right", async () => {
   });
 });
 
-function newToolThatWaitsForListener(name: string, news: object): string {
+const ripened: Given = JSON.parse(readFileSync(join(contract, "news.example.json"), "utf8"));
+
+function newToolThatWaitsForListener(name: string, news: Given): string {
   const root = newRepository(name);
   const home = join(root, "experiments/berries");
   const card = {
@@ -313,17 +318,9 @@ function newToolThatWaitsForListener(name: string, news: object): string {
   const basketOf = { format: "basket", version: 1, berries: [] };
   writeFileSync(join(home, "watch-bush.tool.json"), JSON.stringify(card));
   writeFileSync(
-    join(home, "contract/bush-news.schema.json"),
-    JSON.stringify({
-      type: "object",
-      required: ["ripe"],
-      properties: { format: { const: "bush-news" }, version: { const: 1 }, ripe: {}, text: {} },
-    }),
-  );
-  writeFileSync(
     join(home, "watch-bush.ts"),
     `export async function run(_given, { tell }) {
-      tell(${JSON.stringify({ format: "bush-news", version: 1, ...news })});
+      tell(${JSON.stringify(news)});
       await new Promise((heard) => process.stdin.once("data", heard));
       process.stdin.pause();
       return ${JSON.stringify(basketOf)};
@@ -333,7 +330,8 @@ function newToolThatWaitsForListener(name: string, news: object): string {
 }
 
 test("news is heard while the tool still works, one line each", async () => {
-  const root = newToolThatWaitsForListener("news", { ripe: 3, text: "Three berries\nare ripe" });
+  const text = "Three berries\nare ripe";
+  const root = newToolThatWaitsForListener("news", { ...ripened, text });
   const listen = async (...flags: string[]): Promise<string> => {
     const child = spawn(process.execPath, door(root, "watch-bush", ...flags), {
       env,
@@ -349,20 +347,25 @@ test("news is heard while the tool still works, one line each", async () => {
     return heard;
   };
   assert.match(await listen(), /^Three berries are ripe\n\{ format: 'basket'/);
-  const lines = (await listen("--json")).trimEnd().split("\n");
-  assert.deepEqual(
-    lines.map((line) => JSON.parse(line).format),
-    ["bush-news", "basket"],
-  );
+  const [first = "", last = "", ...more] = (await listen("--json")).trimEnd().split("\n");
+  assert.deepEqual(JSON.parse(first), { ...ripened, text });
+  assert.equal(JSON.parse(last).format, "basket");
+  assert.deepEqual(more, []);
 });
 
-test("news that nobody could read is refused", async () => {
-  for (const [name, news, reason] of [
-    ["not-in-its-format", { text: "Ripe" }, /The news of watch-bush is not valid bush-news\/1/],
-    ["without-words", { ripe: 3 }, /The news of watch-bush has no "text"/],
+test("news that is not in the one format of news is refused", async () => {
+  const { text: _text, ...silent } = ripened;
+  for (const [name, news, message] of [
+    [
+      "another-format",
+      { ...ripened, format: "bush-news" },
+      /^The news of watch-bush is bush-news\/1/,
+    ],
+    ["without-words", silent, /^The news of watch-bush .* required property 'text'/],
+    ["beside-data", { ...ripened, ripe: 3 }, /^The news of watch-bush .*"ripe"/],
   ] as const) {
-    const { call } = await openToolbox(newToolThatWaitsForListener(name, news));
-    await assert.rejects(call("watch-bush", {}), { message: reason, exitCode: 2 });
+    const { call } = await openToolbox(newToolThatWaitsForListener(name, news as Given));
+    await assert.rejects(call("watch-bush", {}), { message });
   }
 });
 

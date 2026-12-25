@@ -14,6 +14,7 @@ import {
   replacing,
   type Schema,
 } from "./formats.ts";
+import type { News } from "./generated/news.ts";
 import type { ToolCard } from "./generated/tool.ts";
 import { refuse } from "./refuse.ts";
 import { type Layer, settingsLayers } from "./settings.ts";
@@ -53,8 +54,7 @@ interface FoundTool extends Tool {
 /** What run gets beside its arguments, together with tell: any other tool, by name. */
 export type Call = (name: string, given: Given) => Promise<Answer>;
 export type Answer = Document | { readonly savedTo: string };
-/** Something that happened while a tool still works. A door that can show it at once does so. */
-export type News = Document & { readonly text: string };
+/** Tells what happened while a tool still works. A door that can show it at once does so. */
 export type Tell = (news: News) => void;
 export type Toolbox = Awaited<ReturnType<typeof openToolbox>>;
 
@@ -75,9 +75,6 @@ const adaptersIn = (folder: string): string[] =>
 function withoutOurKeywords(schema: Schema, folder: string): Takes {
   return JSON.parse(JSON.stringify(schema), (_key, node) => {
     const { reads, adapters, path, shellOnly, ...rest } = node ?? {};
-    if (typeof (path ?? shellOnly) === "boolean") {
-      return rest;
-    }
     if (typeof reads === "string") {
       const description = [rest.description, `Path of a ${reads} file.`].filter(Boolean).join(" ");
       return { ...rest, type: "string", description };
@@ -85,7 +82,7 @@ function withoutOurKeywords(schema: Schema, folder: string): Takes {
     if (typeof adapters === "string") {
       return { ...rest, type: "string", enum: adaptersIn(join(folder, adapters)) };
     }
-    return node;
+    return typeof (path ?? shellOnly) === "boolean" ? rest : node;
   });
 }
 
@@ -238,10 +235,7 @@ export async function openToolbox(folder: string) {
     const { saveTo, ...rest } = all;
     const { run } = await import(pathToFileURL(path.replace(/\.tool\.json$/, ".ts")).href);
     const tell: Tell = (news) => {
-      formats.check(news, `${news.format}/${news.version}`, `The news of ${name}`);
-      if (typeof news.text !== "string") {
-        refuse(`The news of ${name} has no "text", the line that a person reads.`);
-      }
+      formats.check(news, "news/1", `The news of ${name}`);
       show(news);
     };
     const document: Document = await run(rest, { call, tell });

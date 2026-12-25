@@ -1,0 +1,36 @@
+{
+  "format": "look-answer",
+  "version": 1,
+  "round": "frog-hop-1",
+  "title": "Frog Hop, round 1",
+  "by": "owner",
+  "changedAt": 1790000000000,
+  "isFinished": true,
+  "questions": [
+    {
+      "id": "water",
+      "question": "What does the water look like?",
+      "options": [
+        {
+          "id": "ripples",
+          "name": "Ripples",
+          "verdict": "almost",
+          "words": "Too many rings.\nI lose the frog.",
+          "keep": "The rings, but only around the leaf it lands on.",
+          "wasPlayed": true,
+          "spots": [
+            {
+              "id": 1,
+              "file": "../pictures/ripples-noon.png",
+              "shows": "Drawn, the goal",
+              "point": [42.5, 61],
+              "means": "keep",
+              "words": "This edge."
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "words": ""
+}

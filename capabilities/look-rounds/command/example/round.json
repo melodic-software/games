@@ -1,0 +1,134 @@
+{
+  "format": "look-round",
+  "version": 1,
+  "id": "frog-hop-1",
+  "title": "Frog Hop, round 1",
+  "answers": ".work/answers",
+  "purpose": "Choose the water and the frog. Say Yes, Almost or No to each option. Several can get a Yes.",
+  "before": [
+    "Every picture here is taken from the running game.",
+    "The leaves stay as they are, so look past them."
+  ],
+  "more": ["The banks and the leaves come in the next round."],
+  "game": {
+    "name": "Frog Hop",
+    "address": "http://localhost:{port}/",
+    "serve": "npx --no-install vite example/frog-hop --port {port} --strictPort",
+    "folder": "..",
+    "keys": [
+      { "shown": "Space", "does": "Hop to the next row" },
+      { "shown": "A D", "does": "Lean to the left and right" }
+    ],
+    "commands": [{ "id": "restart", "words": "Start again", "key": "B" }]
+  },
+  "questions": [
+    {
+      "id": "water",
+      "question": "What does the water look like?",
+      "asks": "Should the water look like this?",
+      "moment": "Look at the water between the leaves. Can you still find the frog at once?",
+      "whilePlaying": "You are the frog. Hop with Space, lean with A and D, and reach the far bank.",
+      "closeUp": { "left": 0.32, "top": 0.55, "width": 0.36, "height": 0.4 },
+      "moments": [{ "id": "noon", "name": "Noon" }, { "id": "dusk", "name": "Dusk" }],
+      "options": [
+        {
+          "id": "today",
+          "name": "Without this change",
+          "about": "Flat color, darker in the middle.",
+          "isToday": true,
+          "variant": { "water": "flat" },
+          "shows": [
+            {
+              "name": "In the game",
+              "file": ".work/flat-noon-1600x900.png",
+              "moment": "noon",
+              "isLive": true
+            },
+            {
+              "name": "In the game",
+              "file": ".work/flat-dusk-1600x900.png",
+              "moment": "dusk",
+              "isLive": true
+            }
+          ]
+        },
+        {
+          "id": "ripples",
+          "name": "Ripples",
+          "about": "Pale rings run out from every leaf and show where it drifts.",
+          "aboutAt": { "dusk": "The rings take the warm color of the evening sky." },
+          "doubt": "Many rings can hide the small frog.",
+          "variant": { "water": "ripples" },
+          "shows": [
+            {
+              "name": "In the game",
+              "file": ".work/ripples-noon-1600x900.png",
+              "moment": "noon",
+              "isLive": true
+            },
+            {
+              "name": "In the game",
+              "file": ".work/ripples-dusk-1600x900.png",
+              "moment": "dusk",
+              "isLive": true
+            }
+          ]
+        },
+        {
+          "id": "glints",
+          "name": "Glints",
+          "about": "Short lights come and go all over the stream.",
+          "variant": { "water": "glints" },
+          "shows": [
+            {
+              "name": "In the game",
+              "file": ".work/glints-noon-1600x900.png",
+              "moment": "noon",
+              "isLive": true
+            },
+            {
+              "name": "In the game",
+              "file": ".work/glints-dusk-1600x900.png",
+              "moment": "dusk",
+              "isLive": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "frog",
+      "question": "Which frog?",
+      "asks": "Should the frog look like this?",
+      "moment": "Look only at the frog. Does it stand out from all the green around it?",
+      "startsAt": "middle",
+      "closeUp": { "left": 0.4, "top": 0.8, "width": 0.2, "height": 0.2 },
+      "options": [
+        {
+          "id": "moss",
+          "name": "Moss",
+          "about": "Green, as most people think of a frog.",
+          "doubt": "It is close to the green of the leaves and the banks.",
+          "variant": { "water": "ripples", "frog": "moss" },
+          "shows": [
+            { "name": "In the game", "file": ".work/ripples-noon-1600x900.png", "isLive": true }
+          ]
+        },
+        {
+          "id": "orange",
+          "name": "Orange",
+          "about": "The warmest color in the picture, and seen from afar.",
+          "variant": { "water": "ripples", "frog": "orange" },
+          "shows": [{ "name": "In the game", "file": ".work/orange-1600x900.png", "isLive": true }]
+        },
+        {
+          "id": "spotted",
+          "name": "Spotted",
+          "about": "Yellow with dark spots, like a small tiger.",
+          "variant": { "water": "ripples", "frog": "spotted" },
+          "shows": [{ "name": "In the game", "file": ".work/spotted-1600x900.png", "isLive": true }]
+        }
+      ]
+    }
+  ]
+}

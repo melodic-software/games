@@ -1,0 +1,24 @@
+{
+  "name": "@melodic-software/look-rounds-command",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "example": "npm run --silent example:pictures && cd \"$npm_config_local_prefix\" && npm run --silent toolbox -- choose-look --round capabilities/look-rounds/command/example/round.json --practice",
+    "example:pictures": "cd \"$npm_config_local_prefix\" && npm run --silent toolbox -- capture --serve \"npx --no-install vite capabilities/look-rounds/command/example/frog-hop --port {port} --strictPort\" --url http://localhost:{port}/ --steps capabilities/look-rounds/command/example/pictures.steps.json --folder capabilities/look-rounds/command/example/.work --size 1600x900",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@melodic-software/capture-command": "*",
+    "@melodic-software/local-server": "*",
+    "@melodic-software/picture-table": "*",
+    "@melodic-software/screen-parts": "*",
+    "@melodic-software/words": "*",
+    "ajv": "8.20.0"
+  },
+  "devDependencies": {
+    "@melodic-software/toolbox-command": "*",
+    "playwright-core": "1.66.1",
+    "vite": "8.4.5"
+  }
+}

@@ -1,0 +1,177 @@
+.round {
+  --under: calc(2.75 * var(--page));
+  --answer: calc(30 * var(--page));
+  --wide: min(
+    calc((100vw - 3 * var(--gap)) / 2),
+    calc(((100vh - var(--strip) - var(--told) - 3 * var(--gap)) / 2 - var(--under)) * 16 / 9)
+  );
+  --high: calc(var(--wide) * 9 / 16 + var(--under));
+}
+.stage {
+  display: grid;
+  grid-template:
+    max-content max-content
+    / var(--wide) minmax(var(--wide), calc(37 * var(--u)));
+  gap: var(--gap);
+  padding: var(--gap) 0;
+  place-content: safe center;
+  overflow: auto;
+}
+.stage[data-pictures="2"] > .answer {
+  grid-area: 1 / 2 / 3 / 3;
+}
+.stage[data-pictures="2"] > .cell-2 {
+  grid-area: 2 / 1;
+}
+.stage[data-pictures="1"] {
+  --wide: min(
+    calc((100vw - 3 * var(--gap)) * 0.64),
+    calc(100vw - 3 * var(--gap) - 1 * var(--u) - var(--answer)),
+    calc((100vh - var(--strip) - var(--told) - 2 * var(--gap) - var(--under)) * 16 / 9)
+  );
+  --high: calc(var(--wide) * 9 / 16 + var(--under));
+  grid-template: max-content / var(--wide) minmax(
+      var(--answer),
+      calc(100vw - 3 * var(--gap) - 1 * var(--u) - var(--wide))
+    );
+}
+.cell {
+  position: relative;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) var(--under);
+  width: var(--wide);
+  height: var(--high);
+  border-radius: calc(0.25 * var(--u));
+  overflow: clip;
+}
+.cell .table {
+  --table-lit: var(--key);
+  background: none;
+  cursor: crosshair;
+}
+.cell[data-compared] .table {
+  filter: brightness(0.85);
+  transition: filter var(--settle);
+}
+.cell[data-compared]:hover .table {
+  filter: none;
+}
+.under-picture {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: calc(0.75 * var(--u));
+  min-width: 0;
+  padding: 0 calc(0.375 * var(--u)) 0 calc(0.75 * var(--u));
+  background: var(--ground-lit);
+}
+.picture-name {
+  flex: none;
+  max-width: 60%;
+  text-wrap: balance;
+  font-weight: 700;
+  line-height: 1.15;
+}
+.picture-keys {
+  display: flex;
+  align-items: center;
+  gap: calc(0.375 * var(--u));
+  min-width: 0;
+}
+.picture-keys .quiet {
+  line-height: 1.1;
+  text-align: end;
+  text-wrap: balance;
+}
+.picture-keys .cap {
+  min-height: calc(2.125 * var(--u));
+  margin-bottom: var(--lift);
+  font-size: calc(1.0625 * var(--u));
+}
+.preparing {
+  flex: 1;
+  color: var(--on-paint-soft);
+  font-size: max(12px, calc(0.8125 * var(--u)));
+  line-height: 1.2;
+  text-align: right;
+  text-wrap: balance;
+}
+
+.player {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) calc(2.75 * var(--u));
+  min-height: 0;
+  background: var(--key);
+}
+.player-screen {
+  position: relative;
+  min-height: 0;
+  cursor: crosshair;
+}
+.player-screen :is(video, canvas) {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.player-wave {
+  color: var(--changed);
+}
+.player-needle {
+  position: absolute;
+  inset: 0 auto 0 calc(var(--done, 0) * 100%);
+  width: calc(0.125 * var(--u));
+  background: var(--focus);
+}
+.player-bar {
+  display: flex;
+  align-items: center;
+  gap: calc(0.75 * var(--u));
+  padding: 0 calc(0.625 * var(--u));
+  background: var(--glass);
+  color: var(--on-glass);
+}
+.player-bar .cap.square {
+  width: calc(1.875 * var(--u));
+  min-height: calc(1.875 * var(--u));
+}
+.player-run {
+  flex: 1;
+  min-width: 0;
+  accent-color: var(--changed);
+  cursor: pointer;
+}
+.player-time {
+  font-size: calc(0.875 * var(--u));
+  white-space: nowrap;
+}
+
+@container frame (max-width: 84em) {
+  .round {
+    --wide: calc((100vw - 3 * var(--gap) - 1 * var(--u)) / 2);
+  }
+  .stage {
+    grid-template: max-content max-content / repeat(2, var(--wide));
+    place-content: safe start safe center;
+  }
+}
+@container frame (max-width: 56em) {
+  .round {
+    --wide: calc(100vw - 2 * var(--gap) - 1 * var(--u));
+  }
+  .stage,
+  .stage[data-pictures="1"] {
+    grid-template: none / var(--wide);
+    grid-auto-rows: max-content;
+  }
+  .stage > .answer,
+  .stage[data-pictures="2"] > :is(.answer, .cell-2) {
+    grid-area: auto;
+  }
+  .cell-2 {
+    order: 1;
+  }
+  .cell-3 {
+    order: 2;
+  }
+}
