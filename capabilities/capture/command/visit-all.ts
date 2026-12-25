@@ -2,7 +2,13 @@ import type { Browser } from "playwright-core";
 
 import type { PageSteps } from "./generated/page-steps.ts";
 import { refuseWithoutPort, savesOnServer, startServer, waitForAnswer } from "./page-server.ts";
-import { type OpenPage, type Visit, type VisitOrders, visitPage } from "./page-visit.ts";
+import {
+  type OpenPage,
+  type Visit,
+  type VisitOrders,
+  visitPage,
+  withoutVariant,
+} from "./page-visit.ts";
 import { refuseRepeatedNames } from "./steps.ts";
 import type { Browsers } from "./with-browsers.ts";
 
@@ -19,7 +25,11 @@ export interface VisitRequest extends VisitOrders {
   /** Starts the server of the page. Left out, the page is served already. */
   readonly serve: string | undefined;
 }
-interface Plan<Planned extends Visit> {
+export interface NamedVisit extends Visit {
+  /** What people call this variant. Its errors begin with it. */
+  readonly name?: string;
+}
+interface Plan<Planned extends NamedVisit> {
   readonly request: VisitRequest;
   readonly browsers: Browsers;
   readonly mostOpenPages: number;
@@ -57,8 +67,21 @@ function serverFor({ serve, ...request }: VisitRequest, cleanUp: AsyncDisposable
   };
 }
 
+function tellOnce(visits: readonly NamedVisit[], errors: readonly string[][]): string[] {
+  const seenIn = new Map<string, Set<string>>();
+  for (const [index, { name }] of visits.entries()) {
+    for (const error of errors[index] ?? []) {
+      seenIn.set(error, new Set([...(seenIn.get(error) ?? []), name ?? []].flat()));
+    }
+  }
+  const everyName = new Set(visits.flatMap(({ name }) => name ?? []));
+  return [...seenIn].map(([error, names]) =>
+    names.size === everyName.size ? error : `${[...names].join(", ")}: ${error}`,
+  );
+}
+
 /** Visits a page once for each entry. Answers with all errors in the order of the visits, each once. */
-export async function visitAll<Planned extends Visit>(
+export async function visitAll<Planned extends NamedVisit>(
   visits: readonly Planned[],
   { request, browsers, mostOpenPages, look }: Plan<Planned>,
 ): Promise<string[]> {
@@ -73,13 +96,16 @@ export async function visitAll<Planned extends Visit>(
         const [index, visit] = next;
         errors[index] = await serveOne(async (url) => {
           browser ??= await browsers.openBrowser();
-          return visitPage({ browser, url, visit }, request, (open) => look(open, visit));
+          const found = await visitPage({ browser, url, visit }, request, (open) =>
+            look(open, visit),
+          );
+          return visit.name ? found.map((error) => withoutVariant(error, url, visit)) : found;
         });
       }
     };
     const together = Math.min(mostOpenPages, visits.length);
     await Promise.all(Array.from({ length: together }, visitOneByOne));
-    return errors.flat();
+    return tellOnce(visits, errors);
   }
 
   const errors = savesOnServer(request.serve)

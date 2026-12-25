@@ -13,7 +13,7 @@
       "serve": {
         "type": "string",
         "shellOnly": true,
-        "description": "The command that serves the page, if nothing serves it yet, such as \"node serve.ts --port {port} --saved {data}\" with --url http://localhost:{port}/. {port} becomes a free port. With {data}, each size gets its own server, and {data} is its empty folder, so nothing saved at one size appears at another. Without it, one server serves all sizes. Capture waits until it answers, and stops it with all that it started. Runs in sh, in the current folder."
+        "description": "The command that serves the page, if nothing serves it yet, such as \"node serve.ts --port {port} --saved {data}\" with --url http://localhost:{port}/. {port} becomes a free port. With {data}, each size of each variant gets its own server, and {data} is its empty folder, so nothing saved in one appears in another. Without it, one server serves all. Capture waits until it answers, and stops it with all that it started. Runs in sh, in the current folder."
       },
       "folder": {
         "type": "string",
@@ -21,8 +21,12 @@
         "description": "Where the pictures go. Made if missing, and pictures of the same name are replaced. Captures that run at the same time need a folder each."
       },
       "steps": {
-        "description": "What to do on the page, in order. Left out, the page is only looked at. The file looks like {\"format\": \"page-steps\", \"version\": 1, \"steps\": [{\"click\": \"#play\"}, {\"hold\": {\"key\": \"ArrowRight\", \"milliseconds\": 800}}, {\"picture\": \"after-run\"}]}. The other actions are press, type, drag, wait and waitFor. A place is a CSS selector, or [across, down] as shares of the page. Each picture step saves one picture at each size. Without any, there is one at the end. Every action is explained in capabilities/capture/contract/page-steps.schema.json.",
+        "description": "What to do on the page, in order. Left out, the page is only looked at. The file looks like {\"format\": \"page-steps\", \"version\": 1, \"steps\": [{\"click\": \"#play\"}, {\"hold\": {\"key\": \"ArrowRight\", \"milliseconds\": 800}}, {\"picture\": \"after-run\"}]}. The other actions are press, type, drag, wait and waitFor. A place is a CSS selector, or [across, down] as shares of the page. Each picture step saves one picture at each size and in each variant. Without any, there is one at the end. Every action is explained in capabilities/capture/contract/page-steps.schema.json.",
         "reads": "page-steps/1"
+      },
+      "variants": {
+        "description": "The same page in several states, all in one call and one start of the browser. The file looks like {\"format\": \"page-variants\", \"version\": 1, \"variants\": [{\"name\": \"front\"}, {\"name\": \"left\", \"address\": \"turn=90&hide=hat,coat\"}, {\"name\": \"at-night\", \"address\": \"light=night\"}]}. The address holds names with values for the query of the page's address, each name once, and nothing else. Each variant is a new page, does the same steps, and has its name at the end of the names of its pictures. When the page says that it is drawn, begin the steps with a waitFor for that sign and set --wait 0. A state that only keys can reach needs steps, not a variant. One that fails is named in the errors, and the others go on.",
+        "reads": "page-variants/1"
       },
       "size": {
         "type": "string",

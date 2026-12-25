@@ -4,9 +4,10 @@ import type { Page } from "playwright-core";
 
 import { recordFrames, summarizeFrames, takeFrameTimes } from "./frame-times.ts";
 import type { Captured } from "./generated/captured.ts";
-import type { OpenPage, Visit } from "./page-visit.ts";
+import type { Variant } from "./generated/page-variants.ts";
+import type { OpenPage } from "./page-visit.ts";
 import { savesPictures } from "./steps.ts";
-import { type VisitRequest, visitAll } from "./visit-all.ts";
+import { type NamedVisit, type VisitRequest, visitAll } from "./visit-all.ts";
 import type { Browsers } from "./with-browsers.ts";
 import { writePicture } from "./write-picture.ts";
 
@@ -14,9 +15,11 @@ export interface CaptureRequest extends VisitRequest {
   readonly folder: string;
   /** Width x height, each once. */
   readonly sizes: readonly string[];
+  /** Left out, the page is taken as it opens. */
+  readonly variants: readonly Variant[] | undefined;
   readonly startedAt: number;
 }
-interface VisitAtSize extends Visit {
+interface CapturedVisit extends NamedVisit {
   readonly pictures: Captured["pictures"];
   readonly frameTimes: number[];
 }
@@ -50,17 +53,17 @@ class Measurement {
   }
 }
 
-async function captureAtSize(
+async function captureVisit(
   { page, performSteps }: OpenPage,
-  { size, pictures, frameTimes }: VisitAtSize,
+  { size, name, pictures, frameTimes }: CapturedVisit,
   { folder, steps, startedAt }: CaptureRequest,
 ): Promise<void> {
   const measurement = new Measurement(page);
   const savePicture = async (step: string | null) => {
     await measurement.keep();
-    const file = join(folder, step ? `${step}-${size}.png` : `${size}.png`);
+    const file = join(folder, `${[step ?? [], size, name ?? []].flat().join("-")}.png`);
     writePicture(file, await page.screenshot(), startedAt);
-    pictures.push({ file, size, step });
+    pictures.push({ file, size, step, ...(name && { variant: name }) });
     await measurement.drop();
   };
 
@@ -73,18 +76,29 @@ async function captureAtSize(
   frameTimes.push(...measurement.frameTimes);
 }
 
+function visitsOf({ sizes, variants }: CaptureRequest): CapturedVisit[] {
+  const asked: readonly Partial<Variant>[] = variants ?? [{}];
+  return sizes.flatMap((size) =>
+    asked.map(({ name, address }) => ({
+      size,
+      ...(name && { name }),
+      variant: [...new URLSearchParams(address)],
+      pictures: [],
+      frameTimes: [],
+    })),
+  );
+}
+
 export async function capturePage(
   request: CaptureRequest,
   browsers: Browsers,
 ): Promise<Pick<Captured, "pictures" | "frameMilliseconds" | "errors">> {
-  const visits = request.sizes.map(
-    (size): VisitAtSize => ({ size, variant: [], pictures: [], frameTimes: [] }),
-  );
+  const visits = visitsOf(request);
   const errors = await visitAll(visits, {
     request: { ...request, prepare: recordFrames },
     browsers,
-    mostOpenPages: browsers.graphicsCard ? 1 : visits.length,
-    look: (open, visit) => captureAtSize(open, visit, request),
+    mostOpenPages: browsers.graphicsCard ? 1 : request.sizes.length,
+    look: (open, visit) => captureVisit(open, visit, request),
   });
   return {
     pictures: visits.flatMap(({ pictures }) => pictures),

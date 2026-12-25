@@ -16,11 +16,15 @@ const root = newRepository();
 const folder = join(scratch, "door");
 const page = { url: `${address}/playground.html`, folder };
 
-function stepsFile(name: string, steps: object[]): string {
+function saveAs(name: string, content: object): string {
   const file = join(scratch, `${name}.json`);
-  writeFileSync(file, JSON.stringify({ format: "page-steps", version: 1, steps }));
+  writeFileSync(file, JSON.stringify(content));
   return file;
 }
+const stepsFile = (name: string, steps: object[]): string =>
+  saveAs(name, { format: "page-steps", version: 1, steps });
+const variantsFile = (name: string, variants: object[]): string =>
+  saveAs(name, { format: "page-variants", version: 1, variants });
 
 test("a mistake is refused before a browser starts", async () => {
   const { call, problems } = await openToolbox(root);
@@ -33,6 +37,27 @@ test("a mistake is refused before a browser starts", async () => {
     [{ steps: stepsFile("two", [{ press: "a", wait: 5 }]) }, /NOT have more than 1/],
     [{ steps: stepsFile("pixels", [{ click: [500, 300] }]) }, /click\/0 must be <= 1/],
     [{ steps: stepsFile("folder", [{ picture: "up/menu" }]) }, /picture must match pattern/],
+    [{ variants: variantsFile("none", []) }, /variants must NOT have fewer than 1/],
+    [{ variants: variantsFile("spaces", [{ name: "Far left" }]) }, /name must match pattern/],
+    [
+      { variants: variantsFile("twice", [{ name: "left" }, { name: "left", address: "turn=9" }]) },
+      /Two variants are called "left"/,
+    ],
+    [
+      { variants: variantsFile("keys", [{ name: "night", press: ["KeyN"] }]) },
+      /variants\/0 must NOT have additional/,
+    ],
+    ...["#/menu", "turn=9#/menu", "/menu", "menu?turn=9", "?turn=9", "turn=9&"].map(
+      (added) =>
+        [
+          { variants: variantsFile("not-values", [{ name: "menu", address: added }]) },
+          /address must match pattern/,
+        ] as const,
+    ),
+    [
+      { variants: variantsFile("two-values", [{ name: "bare", address: "hide=a&turn=9&hide=b" }]) },
+      /The address of the variant "bare" gives "hide" two values/,
+    ],
   ] as const) {
     await assert.rejects(call("capture", { ...page, ...different }), {
       message: reason,
@@ -63,6 +88,20 @@ test("a shell gets a file with paths to the pictures", withChromium, async () =>
   const captured = JSON.parse(readFileSync(answer, "utf8"));
   assert.equal(captured.pictures[0].file, "640x480.png");
   assert.equal(captured.browser, "local-chromium");
+});
+
+test("a shell gets a picture of each variant", withChromium, async () => {
+  const answer = join(folder, "variants.json");
+  const variants = variantsFile("sides", [{ name: "front" }, { name: "left", address: "turn=90" }]);
+  const { status, stderr } = await capture(
+    "playground.html",
+    ...["--variants", variants, "--save-to", answer],
+  );
+  assert.deepEqual([status, stderr], [0, ""]);
+  assert.deepEqual(JSON.parse(readFileSync(answer, "utf8")).pictures, [
+    { file: "640x480-front.png", size: "640x480", step: null, variant: "front" },
+    { file: "640x480-left.png", size: "640x480", step: null, variant: "left" },
+  ]);
 });
 
 test("a shell can tell a page with errors by the exit code", withChromium, async () => {

@@ -9,11 +9,19 @@ npm run toolbox -- capture --url http://localhost:5173 --folder .work/pictures
 
 Look at the pictures it names, and read `errors` and `warnings`. With `errors`, the exit code is 1. Only what the steps reach is seen, measured and checked: a page with several views needs steps that open each. The parts of the answer are explained in `../contract/captured.schema.json`, and every step in `../contract/page-steps.schema.json`, each with an example beside it.
 
-When nothing serves the page yet, let capture do it, on a free port. With `{data}` in the command, each size gets its own server and an empty folder for what it saves:
+When nothing serves the page yet, let capture do it, on a free port. With `{data}` in the command, each size of each variant gets its own server and an empty folder for what it saves:
 
 ```sh
 npm run toolbox -- capture --serve "node serve.ts --port {port} --saved {data}" --url "http://localhost:{port}/" --size 1920x1080,390x844 --folder .work/pictures
 ```
+
+To see a page in many states, such as a figure from every side, name them all in one call. The browser starts once, and whoever takes turns at a graphics card needs one turn for all. `../contract/page-variants.example.json` shows the file:
+
+```sh
+npm run toolbox -- capture --url http://localhost:5173 --variants sides.variants.json --steps when-drawn.steps.json --wait 0 --folder .work/sides
+```
+
+Each variant is a new page at its own address and does the same steps. Begin these with a `waitFor` for the sign with which the page says that it is drawn. A variant whose sign never comes is named in `errors`, and the others are taken.
 
 To prove that a change cannot be seen, take the pictures before and after it, and compare them in every dot. Take those before it more than once, because even a page that stands still can vary. Give each take a new folder, because a capture that fails leaves older pictures where they are:
 
@@ -46,10 +54,10 @@ Add one file to `browsers/` that exports what `browser-adapter.ts` asks for. The
 - **It lives no longer than capture**, whatever ends capture. `sh` runs the command beside a guard that waits for its input to close and then stops the whole group. That also happens after `kill -9`. A program that leaves the group, such as a daemon, is not stopped, and capture does not wait for it.
 - **It is stopped by force**, as [Playwright's test runner](https://playwright.dev/docs/test-webserver) does unless told otherwise. What it saved is deleted anyway. If that fails, the answer has a warning.
 - **It counts as ready when it answers**, with any status. An end before that is an error of the page, with the last words of the server. Later, only an exit code other than 0 is one, because some servers end when their page is done.
-- **Without `{data}`, one server serves all sizes.** Some servers refuse to run twice for one project, such as [Vite](https://vite.dev/guide/cli) since it has process locks. If one already runs, capture its address with `--url` alone.
+- **Without `{data}`, one server serves all sizes and variants.** Some servers refuse to run twice for one project, such as [Vite](https://vite.dev/guide/cli) since it has process locks. If one already runs, capture its address with `--url` alone.
 - **`{data}` needs no quotes**, even when the path of the temporary folder has a space. In a command that is itself in quotes, as after `sh -c`, it needs quotes of its own.
 - **It works in a shell only.** `--serve` runs any command, so MCP does not offer it. Whoever lets an agent use `capture` in a shell without asking allows that too.
-- **Errors say `{port}`** where the number was, or each size would seem to have an error of its own.
+- **Errors say `{port}`** where the number was, or each size and variant would seem to have an error of its own.
 
 ## Chrome on Windows, from WSL
 
@@ -72,7 +80,8 @@ No automatic test starts it, because it takes the graphics card of whoever works
 ## Choices that look odd
 
 - **Sizes are taken together only when drawn in software.** They share the processors then, and frame times mean nothing anyway. With a graphics card they would slow each other down, so they wait for each other. Each page keeps its full time either way, because errors are caught during it.
-- **Sizes taken together each get a browser of their own.** All pages of one browser share its clipboard, so one size would paste what another one copied. They would also wait for each other to draw 3D. One more browser starts in a tenth of a second.
+- **Sizes taken together each get a browser of their own.** All pages of one browser share its clipboard, so one size would paste what another one copied. They would also wait for each other to draw 3D. One more browser starts in a tenth of a second. The variants of a page wait for each other, so there are never more browsers than sizes. Only the clipboard and what the page saves on its server can reach the next one.
+- **`--variants` takes a file here and a list of values in `check-text`.** That one checks every combination. A picture needs a name that somebody chose, and its values may hold commas.
 - **`check-text` opens four pages at once, even with a graphics card.** It measures no times, and a full check can be a hundred moments. A heavy page then needs longer to load, so its `--patience` is longer than that of `capture`. The four then share one browser and its clipboard, so steps that copy and paste belong into a run with one size and one variant, or with `--browser local-chromium`.
 - **`check-text` waits a third of a second before each check**, so that what slides or fades has come to rest.
 - **`check-text` measures in dots of the window.** `getBoundingClientRect` counts `transform` and `zoom`, but `offsetWidth`, `clientWidth` and `fontSize` leave them out and are multiplied first.
@@ -80,7 +89,7 @@ No automatic test starts it, because it takes the graphics card of whoever works
 - **`check-text` expects no whole words in Chinese, Japanese, Korean, Thai, Lao, Khmer and Burmese.** [Their lines may end where no space is](https://www.w3.org/International/articles/typography/linebreak), so `split-word` and `lonely-word` say nothing about them.
 - **`check-text` passes over what is meant**: a head that stays while its list rolls under it, a menu that opens over the page, the page under an open dialog, and a field that somebody writes in.
 - **`check-text` passes over words that only screen readers get**: in a box of one dot, or more than a whole window out of sight. A box that can be rolled sideways still counts as cutting its words, because nobody rolls sideways to read one.
-- **An error of the page is part of the answer**, so a size that fails does not stop the others. Only what stops the browser ends the capture.
+- **An error of the page is part of the answer**, so a size or variant that fails does not stop the others. Only what stops the browser ends the capture.
 - **A page is asked now and then whether it still answers.** Playwright presses keys and moves the mouse without a time limit, so a game that loops forever at a key would never end a capture. It is asked once for each `--patience`, because every question costs the page time.
 - **No picture is "nearly the same".** `compare-pictures` has no tolerance. Whoever wants one has to look.
 - **A picture that was cut off is refused**, such as one from a full disk. Two of them can be equal and still show nothing.

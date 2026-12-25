@@ -7,11 +7,18 @@ import type { Browser, Page } from "playwright-core";
 
 import type { BrowserAdapter } from "./browser-adapter.ts";
 import { chromium, scratch, stepsFrom, tryPage, withChromium } from "./fixtures/try-page.ts";
+import type { PageVariants } from "./generated/page-variants.ts";
 
 function sizeOf(picture: string): string {
   const header = readFileSync(picture).subarray(16, 24);
   return `${header.readUInt32BE(0)}x${header.readUInt32BE(4)}`;
 }
+
+const variantsFrom = (...variants: PageVariants["variants"]): PageVariants => ({
+  format: "page-variants",
+  version: 1,
+  variants,
+});
 
 function reportGraphics(browser: Browser, gpu: object): Browser {
   const session = { send: async () => ({ gpu }), detach: async () => {} };
@@ -110,6 +117,116 @@ describe("a page in a real browser", { concurrency: 3, ...withChromium }, () => 
     assert.match(errors[2] ?? "", /^900 wide at /);
   });
 
+  test("all variants are taken in one start of the browser, each as a page of its own", async () => {
+    const folder = join(scratch, "variants");
+    const addresses: string[] = [];
+    let starts = 0;
+    const watched: BrowserAdapter = {
+      ...chromium,
+      open: async (cleanUp) => {
+        starts += 1;
+        const browser = await chromium.open(cleanUp);
+        const { newContext } = browser;
+        return Object.assign(reportGraphics(browser, { devices: [] }), {
+          newContext: async (...given: Parameters<typeof newContext>) => {
+            const context = await newContext.apply(browser, given);
+            context.on("page", (page) =>
+              page.on("framenavigated", (frame) => addresses.push(frame.url())),
+            );
+            return context;
+          },
+        });
+      },
+    };
+    const { pictures, errors } = await tryPage("by-address.html?light=noon", {
+      browser: watched,
+      folder,
+      steps: stepsFrom({ picture: "shown" }),
+      variants: variantsFrom(
+        { name: "front" },
+        { name: "left", address: "turn=90&hide=hat,coat&light=dusk" },
+        { name: "front-again" },
+      ),
+    });
+    assert.deepEqual(errors, []);
+    assert.equal(starts, 1);
+    assert.deepEqual(
+      addresses.map((each) => [...new URL(each).searchParams]),
+      [
+        [["light", "noon"]],
+        [
+          ["light", "dusk"],
+          ["turn", "90"],
+          ["hide", "hat,coat"],
+        ],
+        [["light", "noon"]],
+      ],
+    );
+    assert.deepEqual(
+      pictures,
+      ["front", "left", "front-again"].map((variant) => ({
+        file: join(folder, `shown-640x480-${variant}.png`),
+        size: "640x480",
+        step: "shown",
+        variant,
+      })),
+    );
+    const [front, left, again] = pictures.map(({ file }) => readFileSync(file).toString("hex"));
+    assert.equal(front, again);
+    assert.notEqual(front, left, "The address did not reach the page");
+  });
+
+  test("a variant whose sign never comes is named, and the others are taken", async () => {
+    const { pictures, errors } = await tryPage("by-address.html", {
+      patience: 6,
+      steps: stepsFrom({ waitFor: "#drawn" }),
+      variants: variantsFrom(
+        { name: "front" },
+        { name: "never", address: "unfinished=yes" },
+        { name: "left", address: "turn=90" },
+      ),
+    });
+    assert.deepEqual(
+      pictures.map(({ variant }) => variant),
+      ["front", "left"],
+    );
+    assert.equal(errors.length, 1);
+    assert.match(errors[0] ?? "", /^never: Step 1 \{"waitFor":"#drawn"\} failed at 640x480\. /);
+  });
+
+  test("an error says which variants have it, unless all have it", async () => {
+    const { errors } = await tryPage("by-address.html", {
+      variants: variantsFrom(
+        { name: "one", address: "turn=1&broken=yes" },
+        { name: "two", address: "turn=2" },
+        { name: "three", address: "turn=3&broken=yes" },
+      ),
+    });
+    assert.equal(errors.length, 1);
+    assert.match(
+      errors[0] ?? "",
+      /^one, three: The mast is broken at \S+by-address\.html:\d+:\d+$/,
+    );
+  });
+
+  test("an error of all variants is told once, whatever their addresses", async () => {
+    const { errors } = await tryPage("by-address.html?broken=yes", {
+      patience: 5,
+      steps: stepsFrom({ waitFor: "#missing" }),
+      variants: variantsFrom(
+        { name: "front" },
+        { name: "left", address: "turn=90&hide=hat,coat" },
+        { name: "right", address: "turn=270" },
+      ),
+    });
+    assert.equal(errors.length, 2);
+    assert.match(
+      errors[0] ?? "",
+      /^The mast is broken at \S+by-address\.html\?broken=yes:\d+:\d+$/,
+    );
+    assert.match(errors[1] ?? "", /^Step 1 \{"waitFor":"#missing"\} failed at 640x480\. /);
+  });
+
   test("the first step waits for as long as asked", async () => {
     const { errors } = await tryPage("slow-start.html", {
       wait: 1_200,
@@ -139,13 +256,13 @@ describe("a page in a real browser", { concurrency: 3, ...withChromium }, () => 
     [
       "freezes at a key",
       "stuck.html#at-a-key",
-      { patience: 1, steps: stepsFrom({ press: "a" }) },
+      { patience: 5, steps: stepsFrom({ press: "a" }) },
       /^Step 1 \{"press":"a"\} failed at 640x480. The page stopped answering/,
     ],
     [
       "lacks what a step needs",
       "playground.html",
-      { patience: 1, steps: stepsFrom({ click: "#missing" }) },
+      { patience: 5, steps: stepsFrom({ click: "#missing" }) },
       /Step 1 \{"click":"#missing"\} failed at 640x480/,
     ],
   ] as const) {

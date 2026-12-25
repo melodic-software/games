@@ -2,6 +2,7 @@ import type { Page } from "playwright-core";
 
 import { wrongRequest } from "./failures.ts";
 import type { PageSteps, Place } from "./generated/page-steps.ts";
+import { firstRepeated } from "./repeated.ts";
 
 export type Step = PageSteps["steps"][number];
 type Point = { x: number; y: number };
@@ -12,8 +13,7 @@ const dragMoveMilliseconds = 16;
 
 /** The one rule about steps that a JSON Schema cannot express. */
 export function refuseRepeatedNames(steps: readonly Step[]): void {
-  const names = steps.flatMap(({ picture }) => picture ?? []);
-  const repeated = names.find((name, index) => names.indexOf(name) !== index);
+  const repeated = firstRepeated(steps.flatMap(({ picture }) => picture ?? []));
   if (repeated) {
     throw wrongRequest(`The steps save two pictures called "${repeated}". Give each its own name.`);
   }
