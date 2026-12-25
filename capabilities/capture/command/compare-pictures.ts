@@ -42,7 +42,7 @@ function openPicture(file: string): Picture {
 
 const colorsFromPalette = 3;
 const stepIn16Bits = ({ colorType, depth }: PNGWithMetadata): number =>
-  65_535 / (colorType === colorsFromPalette ? 255 : 2 ** depth - 1);
+  65_535 / (Number(colorType) === colorsFromPalette ? 255 : 2 ** depth - 1);
 
 function findDifference(one: Picture, other: Picture): Difference | undefined {
   if (one.bytes.equals(other.bytes)) {
