@@ -213,3 +213,25 @@ test("A slow variant took the place of the one that was chosen after it.", inBro
   await game.locator("#done").getByText("glints ripples glints").waitFor({ state: "attached" });
   assert.equal(await game.locator("#does").textContent(), 'goes on as {"water":"glints"}');
 });
+
+test("A variant that failed looked like the one before it.", inBrowser, async (t) => {
+  const [water, frog] = smallRound().questions;
+  const [today, ripples, glints] = water.options;
+  const options = [today, ripples, { ...glints, variant: { water: "missing" } }];
+  const { round, page } = await openRoundPage(
+    t,
+    smallRound({ ...withGame, questions: [{ ...water, options }, frog] }),
+  );
+  await press(page, "2 p");
+  await page.locator(".play.there").waitFor();
+  await page.keyboard.press("3");
+  await page.getByText("Nobody painted this water.").waitFor();
+  await page.keyboard.press("2");
+  await page.locator(".play.there").waitFor();
+  assert.equal(await page.getByText("Nobody painted this water.").isVisible(), false);
+  await page.keyboard.press("Escape");
+  await page.getByRole("heading", { name: "Ripples" }).waitFor();
+  await page.keyboard.press("y");
+  await round.saved("water/ripples", ({ verdict }) => verdict === "yes");
+  assert.deepEqual([wasPlayed(round, "ripples"), wasPlayed(round, "glints")], [true, false]);
+});

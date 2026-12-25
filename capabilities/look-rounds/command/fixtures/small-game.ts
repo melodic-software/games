@@ -12,6 +12,9 @@ const page = `<!doctype html><title>Frog Hop</title><p id="does">nothing</p><p i
       tell("prepares " + water);
       await new Promise((ready) => setTimeout(ready, 800));
     }
+    if (water === "missing") {
+      throw new Error("Nobody painted this water.");
+    }
     done.textContent += water + " ";
   };
   const talk = answerLookRound({

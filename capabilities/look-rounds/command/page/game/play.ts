@@ -78,6 +78,7 @@ export function openPlay({ game, pressed, escapeTaken, played, preparing }: Give
     clearTimeout(patience);
     state = "failed";
     preparing(undefined);
+    node.classList.remove("there");
     node.classList.add("failed");
     say(words, word("game.failed", { game: game.name, reason }));
   }
@@ -207,6 +208,8 @@ export function openPlay({ game, pressed, escapeTaken, played, preparing }: Give
         frame?.focus();
       } else if (state === "ready") {
         begin();
+      } else {
+        void load();
       }
     },
     press(command: string): void {
