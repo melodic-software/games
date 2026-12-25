@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
-import { mkdirSync, readdirSync } from "node:fs";
-import { join } from "node:path";
+import { chmodSync, globSync, mkdirSync, readdirSync, rmSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { describe, test } from "node:test";
 import { setTimeout as pause } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
@@ -24,7 +24,7 @@ function newTemporaryFolder(name: string): string {
   mkdirSync(folder);
   return folder;
 }
-const temporary = newTemporaryFolder("servers");
+const temporary = newTemporaryFolder("path with spaces");
 process.env["TMPDIR"] = temporary;
 
 const url = "http://localhost:{port}/";
@@ -79,6 +79,27 @@ test("a server that ends as planned is no problem", withNetwork, async () => {
   assert.equal(problem, undefined);
 });
 
+test("a page that sets a cookie and leads back to itself is an answer", withNetwork, async () => {
+  assert.equal(await describeAfter(serveWith("wants a cookie")), undefined);
+});
+
+test("the folder for what is saved is one word, also without quotes", withNetwork, async () => {
+  for (const words of ["--data {data}", "--data={data}", '"--data={data}"']) {
+    const serve = serveWith().replace('--data "{data}"', words);
+    const problem = await describeAfter(serve, async (server) => {
+      assert.match(await visit(server), /Saved/);
+    });
+    assert.equal(problem, undefined);
+  }
+});
+
+test("the folder is one word beside other text, and quotes keep their meaning", async () => {
+  const words = String.raw`{data} {data}/map \'{data} 'in {data} now' "in {data} now" "\"{data}"`;
+  const problem = await describeAfter(`(printf '<%s>' ${words}); exit 3`);
+  const said = problem?.replaceAll(/\/[^<>\s]*path with spaces\/capture-data-\w+/g, "{data}") ?? "";
+  assert.match(said, /: <{data}><{data}\/map><'{data}><in {data} now><in {data} now><"{data}>$/);
+});
+
 test("a server may start others, and they end with it", withNetwork, async () => {
   const both = `sh -c '${serveWith("never answers")}' & sh -c '${serveWith()}'`;
   assert.equal(await describeAfter(both, visit), undefined);
@@ -128,6 +149,22 @@ describe("a capture that brings its own server", { concurrency: 2, ...withChromi
     assert.deepEqual(pictures, []);
     assert.equal(errors.length, 1);
     assert.match(errors[0] ?? "", /^The server ended/);
+  });
+
+  test("what a server saved and nobody may delete is a warning, not the end", async (test) => {
+    test.after(() => {
+      for (const folder of globSync(join(temporary, "capture-data-*/locked"))) {
+        chmodSync(folder, 0o700);
+        rmSync(dirname(folder), { recursive: true });
+      }
+    });
+    const lock = `mkdir -p "{data}/visits" "{data}/locked/map" && chmod a-w "{data}/locked"`;
+    const serve = `${lock} && ${serveWith().replace("{data}", "{data}/visits")}`;
+    const { errors, pictures, warnings } = await tryServer(serve);
+    assert.deepEqual(errors, []);
+    assert.equal(pictures.length, 2);
+    const told = warnings.filter((warning) => /afterwards failed\..*capture-data-/.test(warning));
+    assert.equal(told.length, 2);
   });
 
   for (const signal of ["SIGTERM", "SIGKILL"] as const) {

@@ -15,7 +15,11 @@ const { port, data, fault } = values;
 if (fault === "ends early") {
   throw new Error("There is no map to load");
 }
-const server = createServer(({ url }, response) => {
+const server = createServer(({ url, headers }, response) => {
+  if (fault === "wants a cookie" && !headers.cookie) {
+    response.writeHead(302, { location: "/", "set-cookie": "known=yes" }).end();
+    return;
+  }
   if (url !== "/") {
     response.writeHead(204).end();
     return;

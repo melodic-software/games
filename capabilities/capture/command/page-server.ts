@@ -12,6 +12,8 @@ import { wrongRequest } from "./failures.ts";
 const askedEveryMilliseconds = 50;
 const rememberedCharacters = 1_000;
 
+const piecesOfCommand = /\\.|"(?:\\.|[^"\\])*"|'[^']*'|\{data\}/gs;
+
 const endGroupWhenInputCloses = "{ cat <&3; kill -s KILL 0; } >/dev/null 2>&1 & exec 3<&-";
 
 /** Then each size needs a server of its own, or it would see what another one saved. */
@@ -34,7 +36,7 @@ export function refuseWithoutPort(url: string, serve: string | undefined): void 
 export async function waitForAnswer(url: string, signal: AbortSignal): Promise<boolean> {
   while (!signal.aborted) {
     try {
-      const { body } = await fetch(url, { signal });
+      const { body } = await fetch(url, { signal, redirect: "manual" });
       await body?.cancel();
       return true;
     } catch {
@@ -86,7 +88,10 @@ export async function startServer(
   cleanUp.defer(() => stop());
 
   const data = mkdtempSync(join(tmpdir(), "capture-data-"));
-  const command = serve.replaceAll("{port}", port).replaceAll("{data}", data);
+  const command = serve
+    .replaceAll("{port}", port)
+    .replaceAll(piecesOfCommand, (part) => (part === "{data}" ? '"{data}"' : part))
+    .replaceAll("{data}", data);
   const child = spawn("sh", ["-c", `${endGroupWhenInputCloses}\n${command}`], {
     detached: true,
     stdio: ["ignore", "pipe", "pipe", "pipe"],
@@ -137,6 +142,6 @@ export async function startServer(
     },
     describeProblem,
     withoutPort: (error) => error.replaceAll(`:${port}`, ":{port}"),
-    [Symbol.asyncDispose]: () => stop(),
+    [Symbol.asyncDispose]: () => stop().catch(() => undefined),
   };
 }

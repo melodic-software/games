@@ -1,4 +1,4 @@
-import { globSync, readFileSync } from "node:fs";
+import { existsSync, globSync, readFileSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 
 import $RefParser from "@apidevtools/json-schema-ref-parser";
@@ -19,9 +19,12 @@ export const findIn = (root: string, pattern: string): string[] =>
     .sort((one, other) => one.localeCompare(other, "en"))
     .map((path) => join(root, path));
 
-/** Takes lunch.json#/basket apart into the file and the JSON Pointer to a part of it. */
+/** Takes lunch.json#/basket apart into the file and the JSON Pointer to a part of it. The # of a folder, such as C#/, starts no part. */
 function placeOf(text: string): { file: string; pointer?: string } {
-  const start = text.indexOf("#/");
+  let start = text.indexOf("#/");
+  while (start >= 0 && existsSync(text.slice(0, start + 1))) {
+    start = text.indexOf("#/", start + 1);
+  }
   return start < 0
     ? { file: resolve(text) }
     : { file: resolve(text.slice(0, start)), pointer: text.slice(start + 2) };
@@ -32,7 +35,11 @@ const partOf = (whole: unknown, pointer: string): unknown =>
   pointer
     .split("/")
     .map((word) => word.replaceAll("~1", "/").replaceAll("~0", "~"))
-    .reduce((part, word) => (part as Record<string, unknown> | undefined)?.[word], whole);
+    .reduce(
+      (part, word) =>
+        Object.hasOwn(part ?? {}, word) ? (part as Record<string, unknown>)[word] : undefined,
+      whole,
+    );
 
 /** The toolbox brings its own formats, so a repository without a copy of it can still have settings. */
 const own = findIn(join(import.meta.dirname, "../contract"), "*.schema.json");
@@ -137,14 +144,22 @@ export async function openFormats(root: string) {
     }
   }
 
+  function formatOf(file: string): string {
+    try {
+      const { format, version }: Document = JSON.parse(readFileSync(file, "utf8"));
+      return `${format}/${version}`;
+    } catch (error) {
+      return refuse(`Could not read ${file}. ${(error as Error).message}`);
+    }
+  }
+
   /** A path as given, or one that another file holds: pick.json#/picked/0/file. */
   function pathAt(text: string): string {
     const { file, pointer } = placeOf(text);
     if (pointer === undefined) {
       return file;
     }
-    const { format, version }: Document = JSON.parse(readFileSync(file, "utf8"));
-    const path = partOf(open(file, `${format}/${version}`), pointer);
+    const path = partOf(open(file, formatOf(file)), pointer);
     return typeof path === "string" ? path : refuse(`${text} is not a path.`);
   }
 

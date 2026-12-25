@@ -159,6 +159,24 @@ test("a later setting wins: default, repository, game, person, command", async (
   }
 });
 
+test("an empty XDG_CONFIG_HOME counts as none, so no folder that happens to be here is read", () => {
+  const root = newRepository("no-config-home");
+  for (const [folder, rounding] of [
+    ["toolbox", "up"],
+    [".config/toolbox", "exact"],
+  ] as const) {
+    mkdirSync(join(root, folder), { recursive: true });
+    const settings = { format: "settings", version: 1, settings: { rounding } };
+    writeFileSync(join(root, folder, "settings.json"), JSON.stringify(settings));
+  }
+  const { stdout } = spawnSync(process.execPath, door(root, "share-berries", "--help"), {
+    encoding: "utf8",
+    cwd: root,
+    env: { ...env, XDG_CONFIG_HOME: "", HOME: root },
+  });
+  assert.match(stdout, /Now "exact", from .+\.config.toolbox.settings\.json/);
+});
+
 test("a list names every tool, so that nobody writes a script twice", () => {
   const { stdout, status } = shell(shared);
   assert.equal(status, 0);
@@ -201,6 +219,47 @@ test("a tool takes a part of a file, also when the name of that part is empty", 
   await assert.rejects(picked("dinner"), /is undefined\/undefined, but basket\/1 is needed/);
 });
 
+test("a folder may have # and % in its name", async () => {
+  const root = newRepository("C#/50%20off");
+  const { call } = await openToolbox(root);
+  assert.deepEqual(countsIn(await call("pick-berries", { basket, color: "red" })), [7]);
+  const home = join(root, "experiments/berries");
+  const inside = join(home, "basket.json");
+  assert.deepEqual(countsIn(await call("pick-berries", { basket: inside, color: "red" })), [7]);
+  const lunch = join(home, "lunch.json");
+  writeFileSync(lunch, JSON.stringify({ basket: JSON.parse(readFileSync(basket, "utf8")) }));
+  const part = await call("pick-berries", { basket: `${lunch}#/basket`, color: "red" });
+  assert.deepEqual(countsIn(part), [7]);
+});
+
+test("a path in a file that is missing, broken or without it is refused", async () => {
+  const root = newRepository("paths");
+  const card = {
+    summary: "Look at a picture",
+    input: { type: "object", properties: { picture: { type: "string", path: true } } },
+    writes: "basket/1",
+  };
+  writeFileSync(join(root, "experiments/berries/look.tool.json"), JSON.stringify(card));
+  writeFileSync(
+    join(root, "experiments/berries/look.ts"),
+    'export const run = ({ picture }) => ({ format: "basket", version: 1, picture, berries: [] });\n',
+  );
+  const { call } = await openToolbox(root);
+  const { picture } = (await call("look", { picture: `${basket}#/picture` })) as {
+    picture?: string;
+  };
+  assert.equal(picture, join(berries, "pictures/basket.png"));
+  const [missing, broken] = [join(scratch, "missing.json"), join(scratch, "broken.json")];
+  writeFileSync(broken, "{");
+  for (const [place, message] of [
+    [`${missing}#/picture`, /^Could not read .*missing\.json/],
+    [`${broken}#/picture`, /^Could not read .*broken\.json/],
+    [`${basket}#/constructor/name`, /is not a path/],
+  ] as const) {
+    await assert.rejects(call("look", { picture: place }), { message, exitCode: 2 });
+  }
+});
+
 test("an answer that means no is still given, and a shell can tell it apart", () => {
   const { stdout, status } = shell(
     ...[shared, "pick-berries", "--basket", basket, "--color", "green", "--json"],
@@ -215,6 +274,21 @@ test("a wrong argument is named before the tool runs", () => {
   assert.match(few.stderr, /must have required property 'people'/);
   const words = ["share-berries", "--basket", basket, "--people", "2", "--rounding", "sideways"];
   assert.match(shell(shared, ...words).stderr, /Choose from: down, exact, up/);
+});
+
+test("a number where a name belongs is refused like a wrong name", async () => {
+  const root = newRepository("numbers");
+  const { call } = await openToolbox(root);
+  await assert.rejects(call("share-berries", { basket, people: 2, game: 42 }), {
+    message: /arguments\/game must be string/,
+    exitCode: 2,
+  });
+  const settings = { format: "settings", version: 1, settings: { rounding: 42 } };
+  writeFileSync(join(root, "settings.json"), JSON.stringify(settings));
+  await assert.rejects(call("share-berries", { basket, people: 2 }), {
+    message: /There is no "42" here\. Choose from: down, exact, up/,
+    exitCode: 2,
+  });
 });
 
 test("what is wrong in a file is named, with what would be right", async () => {

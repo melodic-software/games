@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync, realpathSync } from "node:fs";
 import { join } from "node:path";
 
-import { PNG } from "pngjs";
+import { PNG, type PNGWithMetadata } from "pngjs";
 
 import { wrongRequest } from "./failures.ts";
 import type { ComparedPictures } from "./generated/compared-pictures.ts";
@@ -18,7 +18,7 @@ interface Difference {
 }
 interface Picture {
   readonly bytes: Buffer;
-  readonly image: () => PNG;
+  readonly image: () => PNGWithMetadata;
 }
 
 const channelsPerDot = 4;
@@ -27,10 +27,10 @@ const endOfEachPng = Buffer.from("0000000049454e44ae426082", "hex");
 
 function openPicture(file: string): Picture {
   const bytes = readFileSync(file);
-  if (!bytes.includes(endOfEachPng)) {
+  if (!bytes.subarray(-endOfEachPng.length).equals(endOfEachPng)) {
     throw wrongRequest(`${file} is not a whole PNG picture. Take it again.`);
   }
-  let image: PNG | undefined;
+  let image: PNGWithMetadata | undefined;
   return {
     bytes,
     image: () => {
@@ -40,25 +40,28 @@ function openPicture(file: string): Picture {
   };
 }
 
+const colorsFromPalette = 3;
+const stepIn16Bits = ({ colorType, depth }: PNGWithMetadata): number =>
+  65_535 / (Number(colorType) === colorsFromPalette ? 255 : 2 ** depth - 1);
+
 function findDifference(one: Picture, other: Picture): Difference | undefined {
   if (one.bytes.equals(other.bytes)) {
     return;
   }
-  const { width, height, data } = one.image();
-  const { width: otherWidth, height: otherHeight, data: otherData } = other.image();
+  const [image, otherImage] = [one.image(), other.image()];
+  const { width, height, data } = image;
+  const { width: otherWidth, height: otherHeight, data: otherData } = otherImage;
   if (width !== otherWidth || height !== otherHeight) {
     return { result: "resized", ...nothingToMeasure };
   }
+  const [step, otherStep] = [stepIn16Bits(image), stepIn16Bits(otherImage)];
+  const differsAt = (at: number): boolean =>
+    (data[at] ?? 0) * step !== (otherData[at] ?? 0) * otherStep;
   let dots = 0;
   let [left, top, right, bottom] = [width, height, 0, 0];
   for (let dot = 0; dot < width * height; dot++) {
     const at = dot * channelsPerDot;
-    if (
-      data[at] !== otherData[at] ||
-      data[at + 1] !== otherData[at + 1] ||
-      data[at + 2] !== otherData[at + 2] ||
-      data[at + 3] !== otherData[at + 3]
-    ) {
+    if (differsAt(at) || differsAt(at + 1) || differsAt(at + 2) || differsAt(at + 3)) {
       const across = dot % width;
       const down = Math.floor(dot / width);
       dots += 1;

@@ -49,6 +49,6 @@ export function summarizeFrames(frameTimes: readonly number[]): Captured["frameM
     return null;
   }
   const sorted = frameTimes.toSorted((a, b) => a - b);
-  const at = (share: number) => Number(sorted[Math.floor((sorted.length - 1) * share)]?.toFixed(2));
+  const at = (share: number) => Number(sorted[Math.ceil(sorted.length * share) - 1]?.toFixed(2));
   return { middle: at(0.5), slowestOnePercent: at(0.99), slowest: at(1) };
 }

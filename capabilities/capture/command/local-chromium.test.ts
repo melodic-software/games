@@ -44,6 +44,24 @@ test("without a Chromium, the command that installs it is told", () => {
   assert.match(stderr, /not installed here\. Run: cd ".+" && npx playwright-core install chromium/);
 });
 
+test("another version is found in a folder that is itself called like a version", () => {
+  const find = `
+    const { chromium } = await import("playwright-core");
+    const { mkdirSync, writeFileSync } = await import("node:fs");
+    const { dirname } = await import("node:path");
+    const other = chromium.executablePath().replace(/chromium-\\d+(?!.*chromium-\\d)/, "chromium-7");
+    mkdirSync(dirname(other), { recursive: true });
+    writeFileSync(other, "");
+    const { findNewestChromium } = await import("./newest-chromium.ts");
+    process.exitCode = findNewestChromium() === other ? 0 : 1;`;
+  const { status, stderr } = spawnSync(process.execPath, ["--input-type=module", "-e", find], {
+    encoding: "utf8",
+    cwd: import.meta.dirname,
+    env: { ...process.env, PLAYWRIGHT_BROWSERS_PATH: join(scratch, "chromium-1") },
+  });
+  assert.equal(status, 0, stderr);
+});
+
 const withoutNetwork = ["--dev-bind", "/", "/", "--unshare-net"];
 const canMakeSandbox = spawnSync("bwrap", [...withoutNetwork, "true"]).status === 0;
 const inSandbox = { skip: withChromium.skip || (!canMakeSandbox && "bwrap cannot start here") };

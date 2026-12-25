@@ -44,9 +44,10 @@ Add one file to `browsers/` that exports what `browser-adapter.ts` asks for. The
 ## The page's own server
 
 - **It lives no longer than capture**, whatever ends capture. `sh` runs the command beside a guard that waits for its input to close and then stops the whole group. That also happens after `kill -9`. A program that leaves the group, such as a daemon, is not stopped, and capture does not wait for it.
-- **It is stopped by force**, as [Playwright's test runner](https://playwright.dev/docs/test-webserver) does unless told otherwise. What it saved is deleted anyway.
+- **It is stopped by force**, as [Playwright's test runner](https://playwright.dev/docs/test-webserver) does unless told otherwise. What it saved is deleted anyway. If that fails, the answer has a warning.
 - **It counts as ready when it answers**, with any status. An end before that is an error of the page, with the last words of the server. Later, only an exit code other than 0 is one, because some servers end when their page is done.
 - **Without `{data}`, one server serves all sizes.** Some servers refuse to run twice for one project, such as [Vite](https://vite.dev/guide/cli) since it has process locks. If one already runs, capture its address with `--url` alone.
+- **`{data}` needs no quotes**, even when the path of the temporary folder has a space. In a command that is itself in quotes, as after `sh -c`, it needs quotes of its own.
 - **It works in a shell only.** `--serve` runs any command, so MCP does not offer it. Whoever lets an agent use `capture` in a shell without asking allows that too.
 - **Errors say `{port}`** where the number was, or each size would seem to have an error of its own.
 
