@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { existsSync, globSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
-import { basename, join } from "node:path";
+import { basename, join, relative } from "node:path";
 import test from "node:test";
 import { setTimeout as wait } from "node:timers/promises";
 
@@ -22,11 +22,13 @@ const brief: PictureBrief = JSON.parse(
 const folderFor = (name: string): string => join(scratch, name);
 
 const orders: Order[] = [];
+const seen: [maker: string, pictures: string[]][] = [];
 const fakeMaker = (name: string, looksAt = 3): Maker => ({
   name,
   looksAt,
   async make(order) {
     orders.push(order);
+    seen.push([name, order.references.map((path) => readFileSync(path, "utf8"))]);
     const file = join(order.workFolder, "any.svg");
     writeFileSync(file, drawingOf(name));
     return { file, origin: "A test", terms: "A test" };
@@ -40,7 +42,8 @@ const empty: Maker = {
   },
 };
 const makers = [fakeMaker("ink"), fakeMaker("chalk")];
-const usual = { brief, makers, picturesEach: 1, patience: 10 };
+const settings = { models: { ink: "ink-2" }, weekMustStay: 0, forget: false };
+const usual = { brief, makers, picturesEach: 1, patience: 10, ...settings };
 const doors = { call: () => Promise.reject(new Error("These makers need no tool.")) };
 const readRound = (folder: string, name: string): PictureRound =>
   JSON.parse(readFileSync(join(folder, name, "round.json"), "utf8"));
@@ -80,6 +83,28 @@ test("A maker ran out of usage and nobody noticed.", async (context) => {
   assert.throws(() => refuseWith("You've hit your usage limit"), OutOfUsage);
 });
 
+test("The missing makers were named in the order of luck.", async (context) => {
+  const secondWasMissed = Promise.withResolvers<void>();
+  context.mock.method(console, "error", (words: string) => {
+    if (words.includes("Nothing left")) {
+      secondWasMissed.resolve();
+    }
+  });
+  const slow: Maker = {
+    ...{ name: "wax", looksAt: 3 },
+    async make() {
+      await secondWasMissed.promise;
+      throw new Error("It melted.");
+    },
+  };
+  const given = { ...usual, folder: folderFor("in-order"), makers: [slow, empty, ...makers] };
+  const { missing } = await make(given, doors);
+  assert.deepEqual(
+    missing.map(({ maker }) => maker),
+    ["wax", "clay"],
+  );
+});
+
 test("Somebody with one program got nothing, or had nothing to choose from.", async (context) => {
   context.mock.method(console, "error", () => {});
   onlyPrograms(context, { claude: claudeDraws });
@@ -113,15 +138,12 @@ test("A maker that cannot look at a picture was treated as if it had.", async (c
   const folder = folderFor("references");
   const references = [folderFor("sky.png"), folderFor("shadows.png")];
   for (const path of references) {
-    writeFileSync(path, drawingOf("reference"));
+    writeFileSync(path, drawingOf(basename(path)));
   }
-  orders.length = 0;
+  seen.length = 0;
   const looking = [fakeMaker("blind", 0), fakeMaker("ink", 2)];
   const { missing } = await make({ ...usual, folder, makers: looking, references }, doors);
-  assert.deepEqual(
-    orders.map((order) => order.references),
-    [references],
-  );
+  assert.deepEqual(seen, [["ink", references.map((path) => drawingOf(basename(path)))]]);
   assert.deepEqual(
     missing.map(({ maker, why }) => [maker, why]),
     [["blind", "It cannot look at 2 pictures, only at 0. It was not asked."]],
@@ -200,16 +222,46 @@ test("The tenth picture had no key, and typing 12 ranked pictures 1 and 2.", asy
   assert.equal(pictures.length, 9);
 });
 
+test("The makers were told the names of files and folders, or not the settings.", async () => {
+  const sky = folderFor("the-secret-sky.png");
+  writeFileSync(sky, drawingOf("sky"));
+  orders.length = 0;
+  const chosen = { weekMustStay: 12, forget: true };
+  await make({ ...usual, ...chosen, folder: folderFor("names"), references: [sky] }, doors);
+  orders.sort((one, other) => Number(!one.model) - Number(!other.model));
+  assert.deepEqual(
+    orders.map(({ workFolder, references, model, weekMustStay, forget }) => [
+      references.map((path) => relative(workFolder, path)),
+      model,
+      { weekMustStay, forget },
+    ]),
+    [
+      [["image-1.png"], "ink-2", chosen],
+      [["image-1.png"], undefined, chosen],
+    ],
+  );
+});
+
 test("A key turned a subscription into a bill.", async (context) => {
   onlyPrograms(context, { show: () => Object.keys(process.env).join("\n") });
-  process.env["PRETEND_API_KEY"] = "a key";
+  const paid = ["PRETEND_API_KEY", "PRETEND_CREDENTIALS", "PRETEND_AUTH_TOKEN", "INIT_CWD"];
+  const before = paid.map((name) => [name, process.env[name]] as const);
+  for (const name of paid) {
+    process.env[name] = "a key, or the name of a project";
+  }
   context.after(() => {
-    delete process.env["PRETEND_API_KEY"];
+    for (const [name, value] of before) {
+      if (value === undefined) {
+        delete process.env[name];
+      } else {
+        process.env[name] = value;
+      }
+    }
   });
   const order = { workFolder: scratch, signal: AbortSignal.timeout(10_000) };
   const { stdout } = await runProgram("show", [], order);
   assert.match(stdout, /^PATH$/m);
-  assert.doesNotMatch(stdout, /API_KEY/);
+  assert.doesNotMatch(stdout, /PRETEND|INIT_CWD/);
 });
 
 test("a maker is called like its file, so a round names the one that was asked for", async () => {

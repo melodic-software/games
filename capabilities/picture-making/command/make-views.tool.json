@@ -1,0 +1,110 @@
+{
+  "$schema": "../../toolbox/contract/tool.schema.json",
+  "summary": "Ask one picture maker for named views of one subject, and keep every try",
+  "input": {
+    "type": "object",
+    "required": ["brief", "subject", "views", "maker", "folder"],
+    "properties": {
+      "brief": {
+        "description": "The words, the shape and the pictures of each view.",
+        "reads": "views-brief/1"
+      },
+      "subject": {
+        "type": "string",
+        "description": "One subject of the brief."
+      },
+      "views": {
+        "type": "array",
+        "minItems": 1,
+        "uniqueItems": true,
+        "items": {
+          "type": "string"
+        },
+        "description": "Views of the brief. Repeat for each."
+      },
+      "maker": {
+        "type": "string",
+        "adapters": "./makers",
+        "description": "Who is asked."
+      },
+      "folder": {
+        "type": "string",
+        "path": true,
+        "description": "Where tries are kept, as <subject>/<maker>/<view>.try-<number>. No file is ever replaced."
+      },
+      "chosen": {
+        "description": "Tries that were chosen, for the views that show them to the maker. They count before the pictures of the brief.",
+        "reads": "chosen-views/1"
+      },
+      "pictures": {
+        "type": "object",
+        "additionalProperties": {
+          "type": "string",
+          "path": true
+        },
+        "description": "Pictures for this time only, by name, such as {\"front\": \"front.png\"}. They count before all others."
+      },
+      "add": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Words that go to the end this time, such as what to correct."
+      },
+      "because": {
+        "type": "string",
+        "minLength": 1,
+        "description": "What was wrong with the last try. It is written down, and not sent."
+      }
+    }
+  },
+  "settings": {
+    "mostTries": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "How many pictures one maker may make of one view. An answer without a picture does not count.",
+      "default": 4
+    },
+    "atOnce": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "How many views are asked for at the same time.",
+      "default": 3
+    },
+    "patience": {
+      "type": "integer",
+      "minimum": 10,
+      "description": "Seconds before a maker is stopped.",
+      "default": 900
+    },
+    "models": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 1
+      },
+      "description": "The model of each maker by name, such as {\"codex\": \"<model>\"}. One that is left out chooses itself.",
+      "default": {}
+    },
+    "weekMustStay": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 100,
+      "description": "Percent of a weekly allowance that has to stay for other work. Only antigravity says how much is left.",
+      "default": 12
+    },
+    "forget": {
+      "type": "boolean",
+      "description": "Delete the conversation that antigravity keeps for a picture, with its copies. The others keep none.",
+      "default": true
+    }
+  },
+  "saysNo": {
+    "properties": {
+      "tries": {
+        "contains": {
+          "required": ["why"]
+        }
+      }
+    }
+  },
+  "writes": "view-tries/1"
+}

@@ -1,5 +1,5 @@
-import { copyFile, mkdir, writeFile } from "node:fs/promises";
-import { extname, join } from "node:path";
+import { mkdir, writeFile } from "node:fs/promises";
+import { basename, join } from "node:path";
 
 import { pagesFrom, serveLocally } from "@melodic-software/local-server";
 
@@ -29,36 +29,27 @@ async function refuseWhenPaid(order: Order): Promise<void> {
   }
 }
 
-function copyReferences({ references, workFolder }: Order): Promise<string[]> {
-  return Promise.all(
-    references.map(async (path, index) => {
-      const copy = `picture-${index + 1}${extname(path)}`;
-      await copyFile(path, join(workFolder, copy));
-      return copy;
-    }),
-  );
-}
-
-function taskFor({ words, shape }: Order, copies: readonly string[]): string {
+function taskFor({ words, shape, references }: Order): string {
   const { width, height } = sizeOf(shape);
-  const looking =
-    copies.length > 0 ? `First look at these pictures, in this order: ${copies.join(", ")}.\n` : "";
+  const names = references.map((path) => basename(path)).join(", ");
+  const looking = names ? `First look at these pictures, in this order: ${names}.\n` : "";
   return `${looking}Draw the picture described below as one SVG file. Use viewBox="0 0 ${width} ${height}", width="${width}" and height="${height}". Take care over silhouette, light, depth and surface. Gradients, patterns, masks and filters are fine. Use no script, no outside file and no text element. Answer with the SVG source and nothing else.
 
 ${words}`;
 }
 
 async function draw(order: Order): Promise<{ svg: string; models: string }> {
-  const copies = await copyReferences(order);
+  const { references, model } = order;
   const { stdout, stderr } = await runProgram(
     "claude",
     [
-      ...["--print", taskFor(order, copies)],
+      ...["--print", taskFor(order)],
       ...["--output-format", "json"],
       "--safe-mode",
       "--strict-mcp-config",
       "--no-session-persistence",
-      ...["--tools", copies.length > 0 ? "Read" : ""],
+      ...["--tools", references.length > 0 ? "Read" : ""],
+      ...(model ? ["--model", model] : []),
     ],
     order,
   );

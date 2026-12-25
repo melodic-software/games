@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ChosenViews",
+  "description": "Which picture was chosen for each view of a subject. Keep one file for each maker whose pictures should go together.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "version", "subjects"],
+  "properties": {
+    "format": {
+      "const": "chosen-views"
+    },
+    "version": {
+      "const": 1
+    },
+    "subjects": {
+      "type": "object",
+      "description": "The names of the subjects, and in each the files by the names of the views.",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": {
+          "type": "string",
+          "path": true
+        }
+      }
+    }
+  }
+}

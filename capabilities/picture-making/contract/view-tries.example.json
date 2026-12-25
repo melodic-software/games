@@ -1,0 +1,56 @@
+{
+  "format": "view-tries",
+  "version": 1,
+  "tries": [
+    {
+      "format": "view-try",
+      "version": 1,
+      "subject": "tin-kettle",
+      "view": "left",
+      "maker": "ink",
+      "shape": "1:1",
+      "words": "Image 2 is the front of the thing in image 1. Draw it exactly from its left side.",
+      "pictures": [
+        {
+          "name": "original",
+          "file": "../../tin-kettle.png",
+          "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+          "mirrored": false
+        },
+        {
+          "name": "front",
+          "file": "front.try-2.png",
+          "sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+          "mirrored": false
+        }
+      ],
+      "because": "The spout was too long.",
+      "at": "2026-12-25T08:00:00.000Z",
+      "made": {
+        "try": 1,
+        "picture": {
+          "maker": "ink",
+          "file": "left.try-1.png",
+          "width": 1024,
+          "height": 1024,
+          "origin": "Example, no real maker",
+          "terms": "Example",
+          "seconds": 35
+        },
+        "sha256": "2222222222222222222222222222222222222222222222222222222222222222"
+      }
+    },
+    {
+      "format": "view-try",
+      "version": 1,
+      "subject": "tin-kettle",
+      "view": "parts",
+      "maker": "ink",
+      "shape": "3:2",
+      "words": "Draw only the parts of a dented tin kettle, side by side: lid, handle, spout.",
+      "pictures": [],
+      "at": "2026-12-25T08:00:00.000Z",
+      "why": "It gave nothing within 900 seconds, and was stopped."
+    }
+  ]
+}

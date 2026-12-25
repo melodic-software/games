@@ -1,0 +1,90 @@
+// @generated from capabilities/picture-making/contract/view-tries.schema.json by npm run generate
+
+/**
+ * One try for each view that was asked for, in that order.
+ */
+export interface ViewTries {
+  format: "view-tries";
+  version: 1;
+  tries: ViewTry[];
+}
+/**
+ * What a maker was asked for one view, and what came of it. Saved beside the picture.
+ */
+interface ViewTry {
+  format: "view-try";
+  version: 1;
+  subject: string;
+  view: string;
+  maker: string;
+  /**
+   * Left out when the maker chose itself.
+   */
+  model?: string;
+  /**
+   * Width to height, such as 3:2.
+   */
+  shape: string;
+  /**
+   * With every name filled in.
+   */
+  words: string;
+  /**
+   * What the maker was given to look at, in this order.
+   */
+  pictures: {
+    name: string;
+    file: string;
+    /**
+     * Of the file, before it was mirrored.
+     */
+    sha256: string;
+    mirrored: boolean;
+  }[];
+  /**
+   * What was wrong with the try before.
+   */
+  because?: string;
+  /**
+   * When it was asked.
+   */
+  at: string;
+  /**
+   * Left out when there is no picture.
+   */
+  made?: {
+    try: number;
+    picture: Picture;
+    sha256: string;
+    /**
+     * Percent of the weekly allowance that was left before, when the program says it.
+     */
+    weekLeft?: number;
+  };
+  /**
+   * Why there is no picture.
+   */
+  why?: string;
+}
+interface Picture {
+  maker: string;
+  file: string;
+  /**
+   * What the picture was made from, when that can be edited.
+   */
+  source?: string;
+  width: number;
+  height: number;
+  /**
+   * Program, version and kind of account.
+   */
+  origin: string;
+  /**
+   * What the terms of the maker say about using it.
+   */
+  terms: string;
+  /**
+   * How long it took.
+   */
+  seconds: number;
+}

@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ViewTries",
+  "description": "One try for each view that was asked for, in that order.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "version", "tries"],
+  "properties": {
+    "format": {
+      "const": "view-tries"
+    },
+    "version": {
+      "const": 1
+    },
+    "tries": {
+      "type": "array",
+      "items": {
+        "$ref": "view-try.schema.json"
+      }
+    }
+  }
+}

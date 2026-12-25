@@ -3,7 +3,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 
 import { jsonFrom } from "../json-from.ts";
-import { type Made, MissingHere, type Order } from "../maker.ts";
+import { type Made, MissingHere, type Order, wordsWithShape } from "../maker.ts";
 import { refuseWith, runProgram } from "../run-program.ts";
 
 export const name = "codex";
@@ -43,9 +43,9 @@ async function refuseWhenPaid(order: Order): Promise<void> {
 }
 
 export async function make(order: Order): Promise<Made> {
-  const { words, shape, references, workFolder } = order;
+  const { references, model, workFolder } = order;
   await refuseWhenPaid(order);
-  await writeFile(join(workFolder, "prompt.txt"), `Image shape: exactly ${shape}.\n\n${words}`);
+  await writeFile(join(workFolder, "prompt.txt"), wordsWithShape(order));
   const version = (await runProgram("codex", ["--version"], order)).stdout.trim();
   const { stdout, stderr } = await runProgram(
     "codex",
@@ -59,6 +59,7 @@ export async function make(order: Order): Promise<Made> {
       "--skip-git-repo-check",
       ...["--sandbox", "read-only"],
       ...["--effort", "low"],
+      ...(model ? ["--model", model] : []),
       task,
     ],
     order,
