@@ -177,6 +177,27 @@ test(
   },
 );
 
+test("A picture with copies was loaded again and again while it rested.", inBrowser, async (t) => {
+  const page = await openPicture(t, { picture: "open.svg" });
+  const loads = await page.evaluate(async (address) => {
+    const table: import("./picture-table.ts").PictureTable = Reflect.get(globalThis, "table");
+    const copies = [{ address: `${address}?width=600`, width: 600 }];
+    table.hang("copies", [{ name: "A", address, width: 400, height: 600, copies }]);
+    table.show({ names: ["A"], marks: new Map() });
+    let count = 0;
+    table.node.addEventListener("load", () => (count += 1), { capture: true });
+    const pause = (milliseconds: number) => new Promise((done) => setTimeout(done, milliseconds));
+    while (count === 0) {
+      await pause(20);
+    }
+    await pause(1000);
+    const settled = count;
+    await pause(1000);
+    return count - settled;
+  }, addressOf("open.svg"));
+  assert.equal(loads, 0);
+});
+
 test("A picture that was added to a known set was not on the table.", inBrowser, async (t) => {
   const page = await openPicture(t, { picture: "open.svg" });
   const hang = (pictures: Readonly<Record<string, string>>): Promise<string[]> =>

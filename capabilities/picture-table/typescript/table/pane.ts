@@ -169,10 +169,11 @@ export class Pane {
 
   #fetchCopyFor(wide: number): void {
     const image = this.#image;
+    const sizes = `${Math.ceil(wide)}px`;
     clearTimeout(this.#resting);
-    if (image.srcset && this.node.isConnected) {
+    if (image.srcset && image.sizes !== sizes && this.node.isConnected) {
       const askFor = (): void => {
-        image.sizes = `${Math.ceil(wide)}px`;
+        image.sizes = sizes;
       };
       if (image.sizes) {
         this.#resting = setTimeout(askFor, restMilliseconds);
