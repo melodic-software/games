@@ -39,6 +39,10 @@ export interface ToolCard {
     [k: string]: unknown;
   };
   /**
+   * For a whole tool that is of no use without its news, or that no agent may start by itself. It is not offered over MCP.
+   */
+  shellOnly?: true;
+  /**
    * Format and version of the answer, such as values/1.
    */
   writes: string;

@@ -28,6 +28,10 @@
       "type": "object",
       "description": "JSON Schema of an answer that means no, such as a failed check. The answer is still given, and a shell gets exit code 1."
     },
+    "shellOnly": {
+      "const": true,
+      "description": "For a whole tool that is of no use without its news, or that no agent may start by itself. It is not offered over MCP."
+    },
     "writes": {
       "type": "string",
       "pattern": "^[a-z][a-z0-9-]*/[1-9][0-9]*$",

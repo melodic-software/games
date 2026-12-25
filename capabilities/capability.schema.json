@@ -18,6 +18,12 @@
       "minLength": 1,
       "description": "Needed by a library with fewer than two real uses here: who uses it, and which use comes next. A game in a private repository counts, and is never named. Printed at the end of every run."
     },
+    "start": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "type": "string", "minLength": 1 },
+      "description": "For a program with a command line of its own: the command that starts it, such as [\"node\", \"command/bake.ts\"]. The toolbox lists it under the name of this folder and hands on every word. A word that begins with command/ is a path from this folder."
+    },
     "pieces": {
       "type": "object",
       "minProperties": 1,

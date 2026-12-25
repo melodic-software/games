@@ -1,9 +1,12 @@
+import { spawn } from "node:child_process";
+import { once } from "node:events";
 import { existsSync } from "node:fs";
+import { constants } from "node:os";
 import { join, resolve } from "node:path";
 
 import { commandLine } from "./command-line.ts";
 import { refuse } from "./refuse.ts";
-import { openToolbox, type Toolbox } from "./tools.ts";
+import { openToolbox, type Program, type Toolbox } from "./tools.ts";
 
 const usage = `
 After the same command, write:
@@ -18,13 +21,62 @@ It waits for an agent on standard input. Let the agent start it with:
   node "${import.meta.filename}" --root "${resolve(root)}" mcp
 `;
 
-function list({ tools }: Toolbox): string {
+function list({ tools, programs }: Toolbox): string {
   const rows = [
-    ...[...tools.values()].map(({ name, summary }) => [name, summary] as const),
+    ...[...tools.values(), ...programs.values()].map(
+      ({ name, summary }) => [name, summary] as const,
+    ),
     ["mcp", "Offer the tools to an agent over MCP"] as const,
   ];
   const width = Math.max(...rows.map(([name]) => name.length));
   return `${rows.map(([name, summary]) => `${name.padEnd(width)}  ${summary}\n`).join("")}${usage}`;
+}
+
+const endGroupOnceInputCloses =
+  'read -r _; kill -s TERM -- "-$1" && sleep 3 && kill -s KILL -- "-$1"';
+
+const handedOn = ["SIGINT", "SIGTERM", "SIGHUP", "SIGQUIT", "SIGWINCH", "SIGCONT"] as const;
+
+function tellGroupIfReachable(group: number, signal: NodeJS.Signals): void {
+  try {
+    process.kill(-group, signal);
+  } catch {
+    return;
+  }
+}
+
+function handOnSignals(group: number): void {
+  for (const signal of handedOn) {
+    process.on(signal, () => tellGroupIfReachable(group, signal));
+  }
+  process.on("SIGTSTP", () => {
+    tellGroupIfReachable(group, "SIGSTOP");
+    process.kill(process.pid, "SIGSTOP");
+  });
+}
+
+async function runProgram({ name, start }: Program, words: string[]): Promise<number> {
+  const [command = "", ...args] = start;
+  const child = spawn(command, [...args, ...words], {
+    detached: process.platform !== "win32",
+    stdio: "inherit",
+  });
+  if (child.pid) {
+    handOnSignals(child.pid);
+  }
+  const watcher = spawn("sh", ["-c", endGroupOnceInputCloses, "sh", String(child.pid)], {
+    detached: true,
+    stdio: ["pipe", "ignore", "ignore"],
+  }).on("error", () => undefined);
+  try {
+    await once(child, "exit");
+    return child.exitCode ?? 128 + constants.signals[child.signalCode ?? "SIGKILL"];
+  } catch (error) {
+    const message = `Could not start ${name}. ${(error as Error).message}`;
+    throw Object.assign(new Error(message), { exitCode: 3 });
+  } finally {
+    watcher.kill();
+  }
 }
 
 async function answer(words: string[]): Promise<void> {
@@ -38,11 +90,14 @@ async function answer(words: string[]): Promise<void> {
     process.stderr.write(`${problem}\n`);
   }
   const tool = toolbox.tools.get(wanted);
+  const program = toolbox.programs.get(wanted);
   if (tool) {
     const print = (text: string): void => {
       process.stdout.write(`${text}\n`);
     };
     process.exitCode = (await commandLine(rest, { toolbox, tool, print })) ? 1 : 0;
+  } else if (program) {
+    process.exitCode = await runProgram(program, rest);
   } else if (wanted === "mcp" && rest.length === 0) {
     const { serveMcp } = await import("./mcp-server.ts");
     serveMcp(toolbox);

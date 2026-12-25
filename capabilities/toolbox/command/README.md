@@ -7,6 +7,8 @@ One tool is two files side by side, in a piece of a capability or in an experime
 
 That is all. The command, its `--help` and `--json`, and the MCP tool are made from the first file. To start, copy a tool from [`example/`](example/): two small tools that share a format, with a setting that chooses between files.
 
+A program that has a command line of its own needs neither. Write the command that starts it into `"start"` in the `capability.json` of its capability. The toolbox then lists it under the name of the capability, hands on every word, and ends with its exit code. When the toolbox is stopped, the program is stopped too, and hears each signal once, so it can clean up. It runs in a session of its own: it can read from the terminal and write to it, but cannot open `/dev/tty`. It is not offered over MCP. The toolbox reads only `"summary"` and `"start"` there, so another repository may describe its capabilities in its own way.
+
 ## Use a tool
 
 ```sh
@@ -36,6 +38,7 @@ From code: `const { call } = await openToolbox(root)` from `tools.ts`, then `awa
 | Files | Each starts with `format` and `version`. Its contract is a `contract/<format>.schema.json` that fixes both with `const`, in a capability or an experiment. It may point at other contracts, but may not contain itself. |
 | Reading | `"reads": "basket/1"` on an argument takes a path. The file is checked, and `run` gets its content. |
 | An argument that runs a command | Mark it `"shellOnly": true`. It works in a shell and from code, and is refused over MCP: there, whoever allows the tool would allow every command. A tool that needs such an argument is not offered over MCP at all. |
+| A tool only for a shell | `"shellOnly": true` beside `"summary"` keeps the whole tool away from MCP. It is for a tool that is of no use without its news, such as one that keeps something open and says where. |
 | Paths inside a file | Mark them `"path": true` in the contract. In the file they are written from its own folder, so a folder can move. `run` gets full paths and answers with full paths. |
 | A part of a file | `lunch.json#/basket` gives a tool only that part, as a JSON Pointer. It must be a whole format of its own. |
 | Settings | Tool, then repository, game (`--game <folder>`), person, command. The last one wins. The middle three are `settings.json` files, as in `../contract/settings.example.json`. The person's is in `~/.config/toolbox/`. |

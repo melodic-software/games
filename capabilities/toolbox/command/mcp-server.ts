@@ -10,15 +10,15 @@ const saved = {
   properties: { savedTo: { type: "string" } },
 };
 
-const withoutShellOnly = ({ takes, shellOnly }: Tool): Takes => ({
+const withoutShellOnlyArguments = ({ takes, shellOnlyArguments }: Tool): Takes => ({
   ...takes,
   properties: Object.fromEntries(
-    Object.entries(takes.properties).filter(([name]) => !shellOnly.includes(name)),
+    Object.entries(takes.properties).filter(([name]) => !shellOnlyArguments.includes(name)),
   ),
 });
 
-const needsShell = ({ takes, shellOnly }: Tool): boolean =>
-  shellOnly.some((name) => takes.required?.includes(name));
+const needsShell = ({ takes, shellOnly, shellOnlyArguments }: Tool): boolean =>
+  shellOnly || shellOnlyArguments.some((name) => takes.required?.includes(name));
 
 export function serveMcp({ tools, schemaOf, call }: Toolbox): void {
   serveStdio(() => {
@@ -30,7 +30,7 @@ export function serveMcp({ tools, schemaOf, call }: Toolbox): void {
         name,
         {
           description: `${summary}. Answers with ${writes}.`,
-          inputSchema: fromJsonSchema<Given>(withoutShellOnly(tool)),
+          inputSchema: fromJsonSchema<Given>(withoutShellOnlyArguments(tool)),
           outputSchema: fromJsonSchema<Given>(answers),
         },
         async (given) => {
