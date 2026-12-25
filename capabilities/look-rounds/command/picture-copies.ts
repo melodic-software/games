@@ -22,7 +22,7 @@ const kinds: Readonly<Record<string, string>> = {
   png: "png",
   webp: "webp",
 };
-const program = "magick";
+export const imageMagick = "magick";
 const qualityWithoutTraces = "96";
 const mostAtOnce = 6;
 
@@ -36,7 +36,7 @@ async function run(
   const output = to ? await open(to, "w") : undefined;
   try {
     const { promise, resolve } = Promise.withResolvers<string | undefined>();
-    const child = spawn(program, args, {
+    const child = spawn(imageMagick, args, {
       stdio: [input?.fd ?? "ignore", output?.fd ?? "pipe", "ignore"],
     });
     let said = "";

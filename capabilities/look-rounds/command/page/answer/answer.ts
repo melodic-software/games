@@ -2,7 +2,6 @@ import type { LookAnswer, Option, Question, Spot } from "../../generated/look-an
 
 export type { LookAnswer, Spot };
 export type AnsweredOption = Option;
-export type AnsweredQuestion = Question;
 export type Verdict = NonNullable<Option["verdict"]>;
 export type Meaning = NonNullable<Spot["means"]>;
 export const verdicts: readonly Verdict[] = ["yes", "almost", "no"];

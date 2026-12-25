@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { after, test } from "node:test";
 
 import { paintPicture } from "./fixtures/paint-picture.ts";
-import { openPictureCopies, widthsUpTo } from "./picture-copies.ts";
+import { imageMagick, openPictureCopies, widthsUpTo } from "./picture-copies.ts";
 
 const folder = mkdtempSync(join(tmpdir(), "look-copies-"));
 after(() => rmSync(folder, { recursive: true, force: true }));
@@ -15,7 +15,7 @@ const withImageMagick = {
   skip: (await copies.canMake()) ? false : "ImageMagick is not on this computer",
 };
 const measure = (file: string | undefined, what: string): number[] =>
-  spawnSync("magick", [file ?? "", "-format", what, "info:"], { encoding: "utf8" })
+  spawnSync(imageMagick, [file ?? "", "-format", what, "info:"], { encoding: "utf8" })
     .stdout.split(" ")
     .map(Number);
 

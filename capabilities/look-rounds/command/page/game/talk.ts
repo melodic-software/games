@@ -17,14 +17,9 @@ export type ToGame = WithVariant<Begin> | WithVariant<Change> | Plain<Press> | P
 export type FromGame =
   Plain<Loading> | Plain<Ready> | Plain<Shown> | Plain<Key> | Plain<Escape> | Plain<Failed>;
 
-/** The word in the address of the game that says where its side of the talk is found. */
-export const talkWord = "look-round";
+const talkWord = "look-round";
 
-/**
- * The same server under the other name of this computer. A browser gives another name a process of
- * its own, so a game that computes for seconds when it starts cannot freeze the page.
- */
-export function twinOf(address: string): string | undefined {
+function twinOf(address: string): string | undefined {
   const twin = new URL(address);
   const other = { "127.0.0.1": "localhost", localhost: "127.0.0.1" }[twin.hostname];
   if (!other) {

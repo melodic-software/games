@@ -5,7 +5,6 @@ interface Step {
   readonly before: LookAnswer;
   readonly at: Place;
 }
-export type Session = ReturnType<typeof openSession>;
 
 const mostSteps = 100;
 
