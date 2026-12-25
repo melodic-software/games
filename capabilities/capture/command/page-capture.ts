@@ -2,10 +2,12 @@ import { join } from "node:path";
 
 import type { Page } from "playwright-core";
 
+import { wrongRequest } from "./failures.ts";
 import { recordFrames, summarizeFrames, takeFrameTimes } from "./frame-times.ts";
 import type { Captured } from "./generated/captured.ts";
 import type { Variant } from "./generated/page-variants.ts";
 import type { OpenPage } from "./page-visit.ts";
+import { firstRepeated } from "./repeated.ts";
 import { savesPictures } from "./steps.ts";
 import { type NamedVisit, type VisitRequest, visitAll } from "./visit-all.ts";
 import type { Browsers } from "./with-browsers.ts";
@@ -53,15 +55,19 @@ class Measurement {
   }
 }
 
+const pictureName = (step: string | null, { size, name }: CapturedVisit): string =>
+  `${[step ?? [], size, name ?? []].flat().join("-")}.png`;
+
 async function captureVisit(
   { page, performSteps }: OpenPage,
-  { size, name, pictures, frameTimes }: CapturedVisit,
+  visit: CapturedVisit,
   { folder, steps, startedAt }: CaptureRequest,
 ): Promise<void> {
+  const { size, name, pictures, frameTimes } = visit;
   const measurement = new Measurement(page);
   const savePicture = async (step: string | null) => {
     await measurement.keep();
-    const file = join(folder, `${[step ?? [], size, name ?? []].flat().join("-")}.png`);
+    const file = join(folder, pictureName(step, visit));
     writePicture(file, await page.screenshot(), startedAt);
     pictures.push({ file, size, step, ...(name && { variant: name }) });
     await measurement.drop();
@@ -87,6 +93,20 @@ function visitsOf({ sizes, variants }: CaptureRequest): CapturedVisit[] {
       frameTimes: [],
     })),
   );
+}
+
+export function refuseSharedNames(request: CaptureRequest): void {
+  const steps = savesPictures(request.steps)
+    ? request.steps.flatMap(({ picture }) => picture ?? [])
+    : [null];
+  const repeated = firstRepeated(
+    visitsOf(request).flatMap((visit) => steps.map((step) => pictureName(step, visit))),
+  );
+  if (repeated) {
+    throw wrongRequest(
+      `Two pictures would both be called "${repeated}". Rename a step or a variant.`,
+    );
+  }
 }
 
 export async function capturePage(

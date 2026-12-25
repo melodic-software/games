@@ -2,7 +2,7 @@ import type { BrowserAdapter } from "./browser-adapter.ts";
 import { missingHere, wrongRequest } from "./failures.ts";
 import type { Captured } from "./generated/captured.ts";
 import type { PageVariants } from "./generated/page-variants.ts";
-import { capturePage } from "./page-capture.ts";
+import { capturePage, refuseSharedNames } from "./page-capture.ts";
 import { firstRepeated } from "./repeated.ts";
 import { type GivenVisits, prepareRequest } from "./visit-all.ts";
 import { withBrowsers } from "./with-browsers.ts";
@@ -46,6 +46,7 @@ export async function run(given: Given): Promise<Captured> {
     variants: variants?.variants,
     startedAt,
   };
+  refuseSharedNames(request);
   return withBrowsers(browser, async (browsers): Promise<Captured> => {
     const { graphicsCard } = browsers;
     if (browser.needsGraphicsCard && !graphicsCard) {

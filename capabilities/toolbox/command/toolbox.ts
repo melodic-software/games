@@ -37,6 +37,14 @@ const endGroupOnceInputCloses =
 
 const handedOn = ["SIGINT", "SIGTERM", "SIGHUP", "SIGQUIT", "SIGWINCH", "SIGCONT"] as const;
 
+function endGroupWithThisProcess(group: number): void {
+  const watcher = spawn("sh", ["-c", endGroupOnceInputCloses, "sh", String(group)], {
+    detached: true,
+    stdio: ["pipe", "ignore", "ignore"],
+  }).on("error", () => undefined);
+  watcher.unref();
+}
+
 function tellGroupIfReachable(group: number, signal: NodeJS.Signals): void {
   try {
     process.kill(-group, signal);
@@ -63,19 +71,14 @@ async function runProgram({ name, start }: Program, words: string[]): Promise<nu
   });
   if (child.pid) {
     handOnSignals(child.pid);
+    endGroupWithThisProcess(child.pid);
   }
-  const watcher = spawn("sh", ["-c", endGroupOnceInputCloses, "sh", String(child.pid)], {
-    detached: true,
-    stdio: ["pipe", "ignore", "ignore"],
-  }).on("error", () => undefined);
   try {
     await once(child, "exit");
     return child.exitCode ?? 128 + constants.signals[child.signalCode ?? "SIGKILL"];
   } catch (error) {
     const message = `Could not start ${name}. ${(error as Error).message}`;
     throw Object.assign(new Error(message), { exitCode: 3 });
-  } finally {
-    watcher.kill();
   }
 }
 

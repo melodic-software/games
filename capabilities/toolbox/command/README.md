@@ -7,7 +7,7 @@ One tool is two files side by side, in a piece of a capability or in an experime
 
 That is all. The command, its `--help` and `--json`, and the MCP tool are made from the first file. To start, copy a tool from [`example/`](example/): two small tools that share a format, with a setting that chooses between files.
 
-A program that has a command line of its own needs neither. Write the command that starts it into `"start"` in the `capability.json` of its capability. The toolbox then lists it under the name of the capability, hands on every word, and ends with its exit code. When the toolbox is stopped, the program is stopped too, and hears each signal once, so it can clean up. It runs in a session of its own: it can read from the terminal and write to it, but cannot open `/dev/tty`. It is not offered over MCP. The toolbox reads only `"summary"` and `"start"` there, so another repository may describe its capabilities in its own way.
+A program that has a command line of its own needs neither. Write the command that starts it into `"start"` in the `capability.json` of its capability. The toolbox then lists it under the name of the capability, hands on every word, and ends with its exit code. When the toolbox is stopped, the program is stopped too, and hears each signal once, so it can clean up. What it started and left running ends after it. It runs in a session of its own: it can read from the terminal and write to it, but cannot open `/dev/tty`. It is not offered over MCP. The toolbox reads only `"summary"` and `"start"` there, so another repository may describe its capabilities in its own way.
 
 ## Use a tool
 

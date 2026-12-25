@@ -55,6 +55,14 @@ test("a mistake is refused before a browser starts", async () => {
         ] as const,
     ),
     [
+      {
+        steps: stepsFile("sizes", [{ picture: "a" }, { picture: "a-640x480-b" }]),
+        variants: variantsFile("sizes-too", [{ name: "b-640x480-c" }, { name: "c" }]),
+        size: "640x480",
+      },
+      /Two pictures would both be called "a-640x480-b-640x480-c\.png"/,
+    ],
+    [
       { variants: variantsFile("two-values", [{ name: "bare", address: "hide=a&turn=9&hide=b" }]) },
       /The address of the variant "bare" gives "hide" two values/,
     ],

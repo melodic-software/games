@@ -576,21 +576,23 @@ async function staysRunning(id: number): Promise<boolean> {
   return isRunning(id);
 }
 
+const openInTerminal =
+  "import os, pty, sys; sys.exit(os.waitstatus_to_exitcode(pty.spawn(sys.argv[1:])))";
 const doors = {
   alone: (words: string[]) =>
     spawn(process.execPath, words, { env, stdio: ["pipe", "pipe", "inherit"] }),
   "in a group": (words: string[]) =>
     spawn(process.execPath, words, { env, stdio: ["pipe", "pipe", "inherit"], detached: true }),
   "in a terminal": (words: string[]) => {
-    const command = [process.execPath, ...words].map((word) => `'${word}'`).join(" ");
-    return spawn("script", ["-qec", `exec ${command}`, "/dev/null"], {
+    return spawn("python3", ["-Ic", openInTerminal, process.execPath, ...words], {
       env,
       stdio: ["pipe", "pipe", "inherit"],
     });
   },
 };
 const onLinux = {
-  skip: process.platform !== "linux" && "Only Linux has this script and this /proc",
+  skip:
+    process.platform !== "linux" && "Only Linux has this /proc, and Windows has no such terminal",
 };
 
 interface Started {
@@ -702,6 +704,12 @@ test("a program stops and goes on together with the toolbox", onLinux, async () 
 test("a program that a signal ended gives the exit code that a shell would give", async () => {
   const send = ({ toolbox }: Started) => process.kill(toolbox, "SIGTERM");
   assert.deepEqual(await tryProgram("", {}, send), { status: 143, heard: null, left: nothing });
+});
+
+test("what a program left running ends after it", async () => {
+  const code = 'process.on("SIGUSR2", () => process.exit(4));';
+  const send = ({ program }: Started) => process.kill(program, "SIGUSR2");
+  assert.deepEqual(await tryProgram(code, {}, send), { status: 4, heard: null, left: nothing });
 });
 
 test("a program does not outlive a toolbox that was killed, also when it does not listen", async () => {
