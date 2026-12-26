@@ -28,9 +28,10 @@ await once(process, "SIGINT");
 ```
 
 - **In a game that Vite serves,** the same answers are a plugin: `plugins: [forVite("keeps-films", { answers })]`. Do not switch on `https` there, or every save is refused. A browser trusts this computer without it.
+- **In a server that already runs,** `sendAnswer({ answers }, request, response)` answers the requests that you hand to it.
 - **The page sends JSON** and says so: `headers: { "content-type": "application/json" }`. Look at `sent` before you use it.
 - **To say no in words for the person,** throw a `Refusal`. The page gets the words as plain text. Of any other error it learns nothing, and the reason stands where the program was started, as a warning of Node.
-- **`jsonFolder` keeps one file for each name.** The page may choose the name, which can never be a path, and nothing else. `read` gives undefined if nothing was kept. `write` replaces the file in one step, so nobody ever reads half of it, and refuses to keep nothing.
+- **`jsonFolder` keeps one file for each name.** The page may choose the name, which can never be a path, and nothing else. `read` gives undefined if nothing was kept. `write` replaces the file in one step, so nobody ever reads half of it, and refuses to keep nothing. `within` gives a folder in the folder, under a name of the same kind.
 - **A GET must change nothing.** A link on any site can ask for it.
 - **`openToAll`** names what the pages of other servers may read as well. Never name something private there.
 

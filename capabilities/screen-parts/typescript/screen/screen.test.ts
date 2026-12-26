@@ -117,6 +117,26 @@ test("Larger letters failed where the browser keeps nothing.", inBrowser, async 
   assert.deepEqual(seen, { sizes: ["normal", "large", "large"], larger: "1.15", resized: 1 });
 });
 
+test("One lost style sheet left a screen without its look.", inBrowser, async (t) => {
+  const page = await openExample(t);
+  let asked = 0;
+  await page.route("**/lost-once.css", async (route) => {
+    asked += 1;
+    await (asked === 1
+      ? route.abort()
+      : route.fulfill({ contentType: "text/css", body: ".late { width: 7px }" }));
+  });
+  const width = await page.evaluate(async () => {
+    const { make, openScreen }: typeof import("../index.ts") = Reflect.get(globalThis, "parts");
+    const screen = openScreen({ name: "test", styles: [`${location.origin}/lost-once.css`] });
+    const late = make("div", { class: "late" });
+    screen.add(late);
+    await screen.ready;
+    return late.offsetWidth;
+  });
+  assert.deepEqual({ asked, width }, { asked: 2, width: 7 });
+});
+
 test("a hidden screen rests, and one that is removed leaves nothing", inBrowser, async (t) => {
   const page = await openExample(t);
   await page.evaluate(async () => {

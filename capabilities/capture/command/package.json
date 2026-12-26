@@ -9,7 +9,7 @@
   },
   "scripts": {
     "test": "node --test",
-    "test:windows-chrome": "node --test windows-chrome.on-windows.ts"
+    "test:windows": "node --test windows-browsers.on-windows.ts"
   },
   "dependencies": {
     "playwright-core": "1.66.1",

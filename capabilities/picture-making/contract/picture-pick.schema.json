@@ -1,0 +1,86 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "PicturePick",
+  "description": "What one person chose from one round, and what to keep from each choice.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "version", "round", "kind", "by", "picked", "passedOver"],
+  "properties": {
+    "format": {
+      "const": "picture-pick"
+    },
+    "version": {
+      "const": 1
+    },
+    "round": {
+      "type": "string",
+      "description": "Name of the round."
+    },
+    "kind": {
+      "type": "string",
+      "description": "Kind of picture, from its brief."
+    },
+    "by": {
+      "type": "string",
+      "minLength": 1,
+      "description": "A role, such as owner, friend or test. Never a name."
+    },
+    "picked": {
+      "type": "array",
+      "description": "The pictures worth using, the best one first. Empty when nothing was good enough.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["maker", "file", "keep"],
+        "properties": {
+          "maker": {
+            "type": "string"
+          },
+          "file": {
+            "type": "string",
+            "path": true,
+            "description": "The picture itself."
+          },
+          "keep": {
+            "type": "string",
+            "description": "What works in it. May be empty."
+          }
+        }
+      }
+    },
+    "passedOver": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Makers whose picture was shown and not picked, once for each picture."
+    },
+    "disliked": {
+      "type": "array",
+      "description": "Why a picture was passed over, when the person said so.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["maker", "why"],
+        "properties": {
+          "maker": {
+            "type": "string"
+          },
+          "file": {
+            "type": "string",
+            "path": true,
+            "description": "The picture itself. Older picks do not say it."
+          },
+          "why": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "remark": {
+      "type": "string",
+      "description": "Anything about the round as a whole."
+    }
+  }
+}

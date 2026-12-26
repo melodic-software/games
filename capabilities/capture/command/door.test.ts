@@ -32,7 +32,10 @@ test("a mistake is refused before a browser starts", async () => {
   for (const [different, reason] of [
     [{ url: "localhost:5173" }, /url must match pattern/],
     [{ size: "wide" }, /size must match pattern/],
-    [{ browser: "netscape" }, /Choose from: local-chromium, windows-chrome/],
+    [
+      { browser: "netscape" },
+      /Choose from: linux-webkit, local-chromium, windows-chrome, windows-edge, windows-firefox/,
+    ],
     [{ steps: stepsFile("unknown", [{ tap: "x" }]) }, /steps\/0 must NOT have additional/],
     [{ steps: stepsFile("two", [{ press: "a", wait: 5 }]) }, /NOT have more than 1/],
     [{ steps: stepsFile("pixels", [{ click: [500, 300] }]) }, /click\/0 must be <= 1/],
@@ -120,7 +123,7 @@ test("a shell can tell a page with errors by the exit code", withChromium, async
 
 test("each browser calls itself what the setting calls it", async () => {
   const files = globSync(join(import.meta.dirname, "browsers/*.ts"));
-  assert.equal(files.length, 2);
+  assert.equal(files.length, 5);
   for (const file of files) {
     assert.equal((await import(file)).name, basename(file, ".ts"));
   }

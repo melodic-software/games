@@ -44,6 +44,18 @@
           "description": "What is seen when it goes down, in a few words. It stands at the low end."
         },
         "more": { "type": "string", "description": "The same for going up, at the high end." },
+        "when": {
+          "type": "string",
+          "description": "Completes the sentence: It counts … For a value that does nothing most of the time."
+        },
+        "changes": {
+          "enum": ["movement", "look", "sound", "limit", "chance"],
+          "description": "How its effect can be shown. A look and a sound never change the rules."
+        },
+        "tells": {
+          "type": "string",
+          "description": "Name of the fact of a thing in which its effect shows best, as in things."
+        },
         "start": { "$ref": "#/$defs/setting" },
         "now": { "$ref": "#/$defs/setting" },
         "min": { "type": "number" },

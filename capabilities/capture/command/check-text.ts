@@ -3,6 +3,7 @@ import { join } from "node:path";
 import type { BrowserAdapter } from "./browser-adapter.ts";
 import type { CheckedText } from "./generated/checked-text.ts";
 import { nameOf, type OpenPage, type Visit } from "./page-visit.ts";
+import { comeToRest } from "./rest.ts";
 import { savesPictures } from "./steps.ts";
 import { findTextFaults } from "./text-faults.ts";
 import { type GivenVisits, prepareRequest, visitAll } from "./visit-all.ts";
@@ -23,7 +24,6 @@ interface CheckedVisit extends Visit {
 }
 
 const mostOpenPages = 4;
-const comesToRestMilliseconds = 350;
 
 /** Every combination, so letters=a,b&language=c,d gives four. */
 export function combinationsOf(variants: string): Visit["variant"][] {
@@ -74,7 +74,7 @@ export async function run(given: Given): Promise<CheckedText> {
   ): Promise<void> {
     const { faults, pictures } = visit;
     const check = async (moment: string): Promise<void> => {
-      await page.waitForTimeout(comesToRestMilliseconds);
+      await comeToRest(page);
       const found = await page.evaluate(findTextFaults);
       const seen = `${moment} ${name}`;
       moments += 1;

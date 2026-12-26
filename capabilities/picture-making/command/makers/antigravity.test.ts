@@ -13,6 +13,7 @@ const order = (): Order => ({
   references: ["/pictures/sky.png"],
   weekMustStay: 0,
   forget: false,
+  looks: 0,
   workFolder: mkdtempSync(join(scratch, "antigravity-")),
   signal: AbortSignal.timeout(10_000),
 });

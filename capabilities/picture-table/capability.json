@@ -5,7 +5,6 @@
     "A person chooses between versions of one picture, and has to come closer to all of them",
     "You want to know whether a picture still reads small, as an outline, or repeated as a tile"
   ],
-  "provenBy": "Two tools of a private repository, where a person picks between pictures and gives a verdict on each",
   "pieces": {
     "typescript": { "test": ["node", "--test"] }
   }

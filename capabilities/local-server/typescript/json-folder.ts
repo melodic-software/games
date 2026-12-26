@@ -18,19 +18,28 @@ function objectionTo(name: string): string | undefined {
     : undefined;
 }
 
+interface JsonFolder {
+  names(): Promise<string[]>;
+  read(name: string): Promise<unknown>;
+  write(name: string, content: unknown): Promise<void>;
+  within(name: string): JsonFolder;
+}
+
 /** Keeps what a page sends, one JSON file for each name. The page may choose the name, and nothing else. */
-export function jsonFolder(folder: string) {
-  function fileOf(name: string): string {
+export function jsonFolder(folder: string): JsonFolder {
+  function placeOf(name: string): string {
     const composed = name.normalize("NFC");
     const objection = objectionTo(composed);
     if (objection) {
       throw new Refusal(objection);
     }
-    return join(folder, composed + ending);
+    return join(folder, composed);
   }
+  const fileOf = (name: string): string => placeOf(name) + ending;
 
   return {
-    async names(): Promise<string[]> {
+    within: (name) => jsonFolder(placeOf(name)),
+    async names() {
       const files = await readdir(folder).catch(ifMissing([] as string[]));
       return files
         .filter((file) => file.endsWith(ending))
@@ -38,11 +47,11 @@ export function jsonFolder(folder: string) {
         .filter((name) => !objectionTo(name))
         .toSorted();
     },
-    async read(name: string): Promise<unknown> {
+    async read(name) {
       const text = await readFile(fileOf(name), "utf8").catch(ifMissing(undefined));
       return text === undefined ? undefined : JSON.parse(text);
     },
-    async write(name: string, content: unknown): Promise<void> {
+    async write(name, content) {
       const file = fileOf(name);
       const text = JSON.stringify(content, null, 2);
       if (text === undefined) {

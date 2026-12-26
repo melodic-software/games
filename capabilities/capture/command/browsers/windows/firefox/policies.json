@@ -1,0 +1,12 @@
+{
+  "policies": {
+    "DisableAppUpdate": true,
+    "BackgroundAppUpdate": false,
+    "DisableLaunchOnLogin": true,
+    "DisableTelemetry": true,
+    "DisableDefaultBrowserAgent": true,
+    "DisableFirefoxStudies": true,
+    "DontCheckDefaultBrowser": true,
+    "ExtensionUpdate": false
+  }
+}

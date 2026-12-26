@@ -1,0 +1,12 @@
+{
+  "format": "changes",
+  "version": 1,
+  "subject": "kites",
+  "at": "2026-12-23T14:35:00Z",
+  "by": "owner",
+  "why": "kept",
+  "changes": [
+    { "value": "windSpeed", "from": 9, "to": 11.9, "by": "friend", "at": "2026-12-23T14:20:00Z" },
+    { "value": "gusts", "from": true, "to": false, "by": "owner", "at": "2026-12-23T14:32:00Z" }
+  ]
+}

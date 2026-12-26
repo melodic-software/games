@@ -1,7 +1,8 @@
 import { existsSync, globSync, readFileSync } from "node:fs";
+import { readFile } from "node:fs/promises";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 
-import $RefParser from "@apidevtools/json-schema-ref-parser";
+import $RefParser, { type ParserOptions } from "@apidevtools/json-schema-ref-parser";
 import { Ajv2020 } from "ajv/dist/2020.js";
 import type { DataValidationCxt, FuncKeywordDefinition } from "ajv/dist/types/index.js";
 
@@ -43,23 +44,41 @@ const partOf = (whole: unknown, pointer: string): unknown =>
 
 /** The toolbox brings its own formats, so a repository without a copy of it can still have settings. */
 const own = findIn(join(import.meta.dirname, "../contract"), "*.schema.json");
+const webAddress = "https://raw.githubusercontent.com/melodic-software/games/main/";
+const contractsIn = (root: string): string[] =>
+  findIn(root, "{capabilities,experiments}/*/contract/*.schema.json");
 
-/** Never the web. A contract that contains itself is refused, because it cannot be written out in full. */
-const onlyFiles = { resolve: { http: false }, dereference: { circular: false } } as const;
+interface Reach {
+  readonly checksEach: boolean;
+  readonly beside?: string | undefined;
+}
+
+const onlyFiles = (beside: string | undefined) =>
+  ({
+    resolve: {
+      http: false,
+      beside: {
+        order: 1,
+        canRead: ({ url }) => beside !== undefined && url.startsWith(webAddress),
+        read: ({ url }) => readFile(join(beside ?? "", url.slice(webAddress.length)), "utf8"),
+      },
+    },
+    dereference: { circular: false },
+  }) satisfies ParserOptions;
 
 type Replacement = (text: string) => unknown;
 
 /** A keyword that replaces the text it sits on. */
-export const replacing = (
+export const replacing = <Word = string>(
   keyword: string,
   metaSchema: Schema,
-  replacementFor: (word: string) => Replacement,
+  replacementFor: (word: Word) => Replacement,
 ): FuncKeywordDefinition => ({
   keyword,
   type: "string",
   metaSchema,
   modifying: true,
-  compile: (word: string) => {
+  compile: (word: Word) => {
     const replacement = replacementFor(word);
     return (text: string, at?: DataValidationCxt) => {
       if (at) {
@@ -74,7 +93,7 @@ export const replacing = (
  * A format is any contract that fixes its own name and version. Compiling a contract is the slow part, so
  * without checksEach it waits until somebody needs the format.
  */
-export async function openFormats(root: string, { checksEach }: { checksEach: boolean }) {
+export async function openFormats(root: string, { checksEach, beside }: Reach) {
   const ajv = new Ajv2020({ allErrors: true, allowUnionTypes: true, verbose: true });
   /** What happens to every text that the contract marks with "path": true. */
   let movePath = (path: string): string => path;
@@ -82,14 +101,15 @@ export async function openFormats(root: string, { checksEach }: { checksEach: bo
 
   const schemas = new Map<string, Schema>();
   const problems: string[] = [];
-  const found = findIn(root, "{capabilities,experiments}/*/contract/*.schema.json");
-  for (const path of [...found, ...own]) {
+  const found = contractsIn(root);
+  const others = [...(beside ? contractsIn(beside) : []), ...own];
+  for (const path of new Set([...found, ...others])) {
     try {
-      const schema: Schema = await $RefParser.dereference(path, onlyFiles);
-      const { format, version } = schema["properties"] ?? {};
+      const schema: Schema = await $RefParser.dereference(path, onlyFiles(beside));
+      const { properties: { format, version } = {} } = schema;
       const name = `${format?.const}/${version?.const}`;
       const isKnown = schemas.has(name);
-      if (isKnown && !own.includes(path)) {
+      if (isKnown && found.includes(path)) {
         refuse(`Another contract already describes ${name}.`);
       }
       if (format?.const && version?.const && !isKnown) {
@@ -142,15 +162,18 @@ export async function openFormats(root: string, { checksEach }: { checksEach: bo
     return withPaths(document, name, (path) => (isAbsolute(path) ? relative(folder, path) : path));
   }
 
-  function open(path: string, name: string): Document {
+  function open(path: string, ...names: readonly string[]): Document {
     const { file, pointer } = placeOf(path);
+    const [today = ""] = names;
     try {
       const whole: unknown = JSON.parse(readFileSync(file, "utf8"));
       const document = (pointer === undefined ? whole : partOf(whole, pointer)) as Document;
+      const found = `${document?.format}/${document?.version}`;
+      const name = names.includes(found) ? found : today;
       check(document, name, path);
       return withPaths(document, name, (path) => resolve(dirname(file), path));
     } catch (error) {
-      return refuse(`Could not read ${name}. ${(error as Error).message}`);
+      return refuse(`Could not read ${today}. ${(error as Error).message}`);
     }
   }
 

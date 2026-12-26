@@ -4,10 +4,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
 
+import { openPictureCopies } from "@melodic-software/picture-copies";
+
 import { paintPicture } from "./fixtures/paint-picture.ts";
 import { smallRound } from "./fixtures/small-round.ts";
 import type { LookRound } from "./generated/look-round.ts";
-import { openPictureCopies } from "./picture-copies.ts";
 import { planOf } from "./plan-round.ts";
 import { mistakesIn } from "./round-mistakes.ts";
 

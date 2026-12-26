@@ -30,3 +30,19 @@ export async function findGraphicsCard(browser: Browser): Promise<string | null>
   await session.detach();
   return nameGraphicsCard(gpu as GraphicsReport);
 }
+
+function describeOwnCard(): string | undefined {
+  const pen = document.createElement("canvas").getContext("webgl2");
+  return pen?.getParameter(pen.RENDERER);
+}
+
+/** Only what a page is told, which is often the family of the card. For browsers that answer nobody else. */
+export async function askPageForGraphicsCard(browser: Browser): Promise<string | null> {
+  const page = await browser.newPage();
+  try {
+    const renderer = await page.evaluate(describeOwnCard);
+    return renderer && !softwareRenderers.test(renderer) ? renderer : null;
+  } finally {
+    await page.close();
+  }
+}

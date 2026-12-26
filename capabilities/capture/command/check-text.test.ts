@@ -61,6 +61,11 @@ describe("the words of a page in a real browser", { concurrency: 3, ...withChrom
     );
   });
 
+  test("Words that were still arriving were called cut off.", async () => {
+    const { faults, errors } = await check("moving-text.html", { wait: 0 });
+    assert.deepEqual([faults, errors], [[], []]);
+  });
+
   test("words over a scene are judged by the window, not by the empty page under them", async () => {
     const { faults } = await check("words-over-scene.html", { size: "1280x720,700x400" });
     assert.deepEqual(

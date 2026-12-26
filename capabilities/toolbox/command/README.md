@@ -19,7 +19,7 @@ npm run toolbox -- --root <folder>       # the tools of another repository
 npm run toolbox -- mcp --help            # how an agent starts the same tools over MCP
 ```
 
-With `npm run`, relative paths start at the top of this repository.
+With `npm run`, relative paths start at the top of this repository. `--beside <folder>` after `--root` names a repository whose tools and formats count too, so nobody needs a copy of them. Where both have a tool of one name, the one in `--root` counts.
 
 | Exit code | Meaning |
 | --- | --- |
@@ -28,15 +28,15 @@ With `npm run`, relative paths start at the top of this repository.
 | 2 | The request was wrong. The message says what to do instead |
 | 3 | Something is missing on this computer |
 
-From code: `const { call } = await openToolbox(root)` from `tools.ts`, then `await call(name, given)`. The shell and MCP are two doors to the same `tools` and `call`, and a third door would use them too.
+From code: `const { call } = await openToolbox(root, { beside })` from `tools.ts`, then `await call(name, given)`. The shell and MCP are two doors to the same `tools` and `call`, and a third door would use them too.
 
 ## Make one, or connect two
 
 | Joint | Rule |
 | --- | --- |
 | Tool to tool | Never import one. Save an answer with `--save-to`, and give its path to the next tool. A tool that needs another while it works asks for it by name: `await call("pick-berries", { basket: path, color })`. |
-| Files | Each starts with `format` and `version`. Its contract is a `contract/<format>.schema.json` that fixes both with `const`, in a capability or an experiment. It may point at other contracts, but may not contain itself. |
-| Reading | `"reads": "basket/1"` on an argument takes a path. The file is checked, and `run` gets its content. |
+| Files | Each starts with `format` and `version`. Its contract is a `contract/<format>.schema.json` that fixes both with `const`, in a capability or an experiment. It may point at other contracts, but may not contain itself. One of the repository named by `--beside` is pointed at by its web address, such as `https://raw.githubusercontent.com/melodic-software/games/main/capabilities/values/contract/values.schema.json`. It is read from the disk, never from the web. |
+| Reading | `"reads": "basket/1"` on an argument takes a path. The file is checked, and `run` gets its content. `"reads": ["basket/2", "basket/1"]` takes older files too, and `run` looks at their `version`. |
 | An argument that runs a command | Mark it `"shellOnly": true`. It works in a shell and from code, and is refused over MCP: there, whoever allows the tool would allow every command. A tool that needs such an argument is not offered over MCP at all. |
 | A tool only for a shell | `"shellOnly": true` beside `"summary"` keeps the whole tool away from MCP. It is for a tool that is of no use without its news, such as one that keeps something open and says where. |
 | Paths inside a file | Mark them `"path": true` in the contract. In the file they are written from its own folder, so a folder can move. `run` gets full paths and answers with full paths. |

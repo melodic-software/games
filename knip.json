@@ -12,13 +12,13 @@
       "entry": ["*.ts", "example/**/*.ts"]
     },
     "capabilities/capture/command": {
-      "entry": ["*.ts", "browsers/*.ts", "fixtures/*.js"]
+      "entry": ["*.ts", "browsers/*.ts", "browsers/windows/firefox/*.{js,ts}", "fixtures/*.js"]
     },
     "capabilities/look-rounds/command": {
       "entry": ["*.ts", "example/**/*.ts", "page/main.ts", "page/in-game.ts"]
     },
     "capabilities/picture-making/command": {
-      "entry": ["*.ts", "makers/*.ts", "rank-page/rank.ts"]
+      "entry": ["*.ts", "makers/*.ts", "pick-page/choose.ts", "rank-page/rank.ts"]
     },
     "experiments/*": {
       "entry": ["main.ts"]

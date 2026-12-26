@@ -5,11 +5,23 @@ import { make } from "./element.ts";
 
 const sheetLink = (href: string): HTMLLinkElement => make("link", { rel: "stylesheet", href });
 
+const triesAgainAfterMilliseconds = [300, 1500, 4000];
+
 const loaded = (link: HTMLLinkElement): Promise<void> =>
   new Promise((resolve, reject) => {
+    const { href } = link;
+    const waits = triesAgainAfterMilliseconds.entries();
     link.addEventListener("load", () => resolve(), { once: true });
-    link.addEventListener("error", () => reject(new Error(`${link.href} did not load.`)), {
-      once: true,
+    link.addEventListener("error", () => {
+      const { value } = waits.next();
+      if (!value) {
+        reject(new Error(`${href} did not load.`));
+        return;
+      }
+      const [tried, wait] = value;
+      setTimeout(() => {
+        link.href = `${href}#again-${tried + 1}`;
+      }, wait);
     });
   });
 

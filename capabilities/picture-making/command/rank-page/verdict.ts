@@ -10,7 +10,8 @@ interface Verdict {
   readonly rest: string;
 }
 
-function oddsInWords(share: number): string {
+/** How often that is, for a sentence that ends with it. */
+export function oddsInWords(share: number): string {
   const times = Math.round(share * 100);
   if (times > 98) {
     return word("odds.nearlyAlways");
@@ -18,7 +19,8 @@ function oddsInWords(share: number): string {
   return times > 1 ? word("odds.often", { times }) : word("odds.seldom");
 }
 
-function meaningOf(share: number): string {
+/** What such a share says about the makers, as a sentence. */
+export function meaningOf(share: number): string {
   if (share > 0.2) {
     return word("meaning.nothing");
   }

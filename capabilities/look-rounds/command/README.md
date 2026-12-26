@@ -33,7 +33,7 @@ Files that are missing, names given twice and moments that do not exist are name
 
 ## Let the game answer
 
-Leave out `game`, and the round is pictures only. With it, `serve` is the command that starts the game. `{port}` becomes a free port, in the command and in the address. The command runs in a shell, so open only rounds that you trust.
+Leave out `game`, and the round is pictures only. With it, `serve` is the command that starts the game. `{port}` becomes a free port, in the command and in the address. The command runs in a shell, so open only rounds that you trust. Older rounds say `start`, with the program and its words one by one. They open as before.
 
 Give every option a `variant`. It can be any JSON, and only the game reads it. The page adds `look-round=<address>` to the address of the game. At that address is the file that does the talking:
 

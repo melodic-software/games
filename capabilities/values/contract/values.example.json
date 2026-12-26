@@ -22,6 +22,8 @@
       "help": "How far the cloth fills and ripples.",
       "less": "Flat as a board",
       "more": "Full and soft",
+      "when": "while the wind blows",
+      "changes": "look",
       "start": 45,
       "now": 45,
       "min": 0,

@@ -11,6 +11,7 @@
   "dependencies": {
     "@melodic-software/capture-command": "*",
     "@melodic-software/local-server": "*",
+    "@melodic-software/picture-copies": "*",
     "@melodic-software/picture-table": "*",
     "@melodic-software/screen-parts": "*",
     "@melodic-software/words": "*",

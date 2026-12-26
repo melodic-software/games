@@ -16,6 +16,18 @@ type Value = {
    * The same for going up, at the high end.
    */
   more?: string;
+  /**
+   * Completes the sentence: It counts … For a value that does nothing most of the time.
+   */
+  when?: string;
+  /**
+   * How its effect can be shown. A look and a sound never change the rules.
+   */
+  changes?: "movement" | "look" | "sound" | "limit" | "chance";
+  /**
+   * Name of the fact of a thing in which its effect shows best, as in things.
+   */
+  tells?: string;
   start: Setting;
   now: Setting;
   min?: number;

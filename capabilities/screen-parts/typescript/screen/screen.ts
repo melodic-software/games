@@ -1,5 +1,6 @@
 import type { KeyAction } from "../keys/key-actions.ts";
 import { keepKeysIn, listenForKeys } from "../keys/listen-for-keys.ts";
+import { openTips } from "../keys/tips.ts";
 import { type Comfort, comfort, keepComfortable } from "../look/comfort.ts";
 import { Drawing } from "./drawing.ts";
 import { make } from "./element.ts";
@@ -73,6 +74,7 @@ export function openScreen({ name, styles = [], isOnTop = false }: Given): Parts
     host.addEventListener(kind, (event) => event.stopPropagation());
   }
   root.addEventListener("click", giveKeyboardBack);
+  endings.push(openTips(root));
   host.style.visibility = "hidden";
   const uncover = (): void => {
     host.style.visibility = "";

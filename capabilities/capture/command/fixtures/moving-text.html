@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>Words that fit once they have arrived, beside a wheel that never stops</title>
+    <link rel="icon" href="data:,">
+    <style>
+    @keyframes widen {
+      from {
+        width: 40px;
+      }
+    }
+    @keyframes turn {
+      to {
+        rotate: 1turn;
+      }
+    }
+    .arrives {
+      width: 400px;
+      overflow: hidden;
+      white-space: nowrap;
+      animation: widen 1500ms steps(1, end);
+    }
+    .wheel {
+      width: 20px;
+      height: 20px;
+      animation: turn 1s linear infinite;
+    }
+    </style>
+  </head>
+  <body>
+    <div class="arrives">These words fit at the end</div>
+    <late-box></late-box>
+    <div class="wheel"></div>
+    <script type="module">
+    customElements.define(
+      "late-box",
+      class extends HTMLElement {
+        connectedCallback() {
+          const shadow = this.attachShadow({ mode: "open" });
+          shadow.innerHTML =
+            '<div style="width:400px;overflow:hidden;white-space:nowrap">These fit in a component</div>';
+          shadow.firstChild.animate([{ width: "40px" }, { width: "40px" }], 2200);
+        }
+      },
+    );
+    </script>
+  </body>
+</html>

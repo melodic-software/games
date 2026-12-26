@@ -2,7 +2,6 @@ import type { Browser } from "playwright-core";
 
 import type { BrowserAdapter } from "./browser-adapter.ts";
 import { cleanUpWarnings, failWhenInterrupted, tellAll } from "./failures.ts";
-import { findGraphicsCard } from "./graphics-card.ts";
 
 export interface Browsers {
   /** Null when the pages are drawn in software. */
@@ -20,7 +19,7 @@ async function openBrowsers(
   cleanUp: AsyncDisposableStack,
 ): Promise<Browsers> {
   const browser = await adapter.open(cleanUp);
-  const graphicsCard = await findGraphicsCard(browser);
+  const graphicsCard = await adapter.findGraphicsCard(browser);
   const unused = [browser];
   const openBrowser = async () =>
     graphicsCard ? browser : (unused.pop() ?? (await adapter.open(cleanUp)));

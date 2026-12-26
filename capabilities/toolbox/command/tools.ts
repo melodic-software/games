@@ -79,12 +79,21 @@ const adaptersIn = (folder: string): string[] =>
     .filter((path) => !path.endsWith(".test.ts"))
     .map((path) => basename(path, ".ts"));
 
+const formatNames = {
+  type: ["string", "array"],
+  items: { type: "string" },
+  minItems: 1,
+} as const;
+
 /** Our four keywords in words that any JSON Schema reader understands. */
 function withoutOurKeywords(schema: Schema, folder: string): Takes {
   return JSON.parse(JSON.stringify(schema), (_key, node) => {
     const { reads, adapters, path, shellOnly, ...rest } = node ?? {};
-    if (typeof reads === "string") {
-      const description = [rest.description, `Path of a ${reads} file.`].filter(Boolean).join(" ");
+    if (typeof reads === "string" || Array.isArray(reads)) {
+      const formats = [reads].flat().join(" or ");
+      const description = [rest.description, `Path of a ${formats} file.`]
+        .filter(Boolean)
+        .join(" ");
       return { ...rest, type: "string", description };
     }
     if (typeof adapters === "string") {
@@ -104,9 +113,10 @@ function openChecker(formats: Formats) {
   let folder = "";
   ajv.addKeyword({ keyword: "shellOnly", metaSchema: { const: true } });
   ajv.addKeyword(
-    replacing("reads", { type: "string" }, (format) => {
-      formats.schemaOf(format);
-      return (path) => formats.open(path, format);
+    replacing("reads", formatNames, (wanted: string | readonly string[]) => {
+      const names = [wanted].flat();
+      names.forEach(formats.schemaOf);
+      return (path) => formats.open(path, ...names);
     }),
   );
   ajv.addKeyword(replacing("path", { const: true }, () => formats.pathAt));
@@ -232,9 +242,12 @@ function readProgram(path: string): Program | undefined {
 }
 
 /** With only, no more than the tool of that name is read, and others when it asks for them, so the start is faster. */
-export async function openToolbox(folder: string, { only }: { only?: string } = {}) {
+export async function openToolbox(
+  folder: string,
+  { only, beside }: { only?: string | undefined; beside?: string | undefined } = {},
+) {
   const root = resolve(folder);
-  const formats = await openFormats(root, { checksEach: only === undefined });
+  const formats = await openFormats(root, { checksEach: only === undefined, beside });
   const checker = openChecker(formats);
   const tools = new Map<string, FoundTool>();
   const programs = new Map<string, Program>();
@@ -268,11 +281,17 @@ export async function openToolbox(folder: string, { only }: { only?: string } = 
     }
   }
 
-  const cards = findIn(root, "{capabilities/*/*,experiments/*}/*.tool.json");
+  const inBoth = (pattern: string, nameOf: (path: string) => string): string[] => {
+    const here = findIn(root, pattern);
+    const names = new Set(here.map(nameOf));
+    const there = beside ? findIn(resolve(beside), pattern) : [];
+    return [...here, ...there.filter((path) => !names.has(nameOf(path)))];
+  };
+  const cards = inBoth("{capabilities/*/*,experiments/*}/*.tool.json", (path) => basename(path));
   const read = (path: string): FoundTool => readTool(path, formats, checker);
   const toolsCalled = (name: string): string[] =>
     cards.filter((path) => basename(path) === `${name}.tool.json`);
-  const capabilities = findIn(root, "capabilities/*/capability.json");
+  const capabilities = inBoth("capabilities/*/capability.json", (path) => basename(dirname(path)));
   const isWanted = (path: string): boolean =>
     only === undefined || basename(dirname(path)) === only;
 

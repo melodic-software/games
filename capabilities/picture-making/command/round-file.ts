@@ -3,12 +3,11 @@ import { join, relative } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 
 import type { PictureRound } from "./generated/picture-round.ts";
+import { mostPictures } from "./pick-page/messages.ts";
 import { writeWhole } from "./whole-file.ts";
 
 export type Picture = PictureRound["pictures"][number];
 type Missing = PictureRound["missing"][number];
-
-const mostPictures = 9;
 
 export function refuseTooMany(name: string, pictures: number): void {
   if (pictures > mostPictures) {
@@ -47,9 +46,13 @@ function withRelativePaths(round: PictureRound, folder: string): PictureRound {
   };
 }
 
+type Facts = Omit<PictureRound, "pictures" | "missing"> & {
+  readonly pictures?: readonly Picture[];
+};
+
 /** Saves the round after every answer, so that a stop loses no picture that is there. Takes and gives full paths. */
-export function openRound(folder: string, facts: Omit<PictureRound, "pictures" | "missing">) {
-  const pictures = new Map<number, Picture>();
+export function openRound(folder: string, { pictures: before = [], ...facts }: Facts) {
+  const pictures = new Map(before.map((picture, index) => [index - before.length, picture]));
   const missing: { readonly place: number; readonly one: Missing }[] = [];
 
   const now = (): PictureRound => ({

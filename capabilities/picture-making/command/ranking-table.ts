@@ -1,16 +1,17 @@
-import { randomInt, randomUUID } from "node:crypto";
-import { existsSync } from "node:fs";
+import { randomUUID } from "node:crypto";
 
 import { Refusal } from "@melodic-software/local-server";
 
 import type { PictureRanking } from "./generated/picture-ranking.ts";
 import type { PictureRound } from "./generated/picture-round.ts";
 import type { PictureTally } from "./generated/picture-tally.ts";
+import { inRandomOrder } from "./random-order.ts";
 import { type Answer, answerFrom, outcomeOf } from "./rank-page/answer.ts";
 import type { ChangedSet, Opening, Reveal, RevealedSet, Saving } from "./rank-page/messages.ts";
 import { word } from "./rank-page/words.ts";
 import { openRankingFiles } from "./ranking-files.ts";
-import { type Picture, refuseTooMany } from "./round-file.ts";
+import type { Picture } from "./round-file.ts";
+import { roundsToShow } from "./shown-rounds.ts";
 import { tallyOf } from "./tally.ts";
 
 interface Given {
@@ -23,35 +24,13 @@ type DealtSet = { readonly round: PictureRound; readonly pictures: readonly Deal
 
 const afterAllPlaces = 1000;
 
-function dealAtRandom(round: PictureRound): DealtSet {
-  const pictures = round.pictures.map((picture) => ({ ...picture, id: randomUUID() }));
-  for (let last = pictures.length - 1; last > 0; last -= 1) {
-    pictures.push(...pictures.splice(randomInt(last + 1), 1));
-  }
-  return { round, pictures };
-}
-
-function checkRounds(rounds: readonly PictureRound[]): void {
-  if (rounds.length === 0) {
-    throw new Error("None of these rounds has a picture.");
-  }
-  for (const { name, pictures } of rounds) {
-    refuseTooMany(name, pictures.length);
-  }
-  const names = rounds.map(({ name }) => name);
-  const twice = names.find((name, index) => names.indexOf(name) !== index);
-  if (twice) {
-    throw new Error(`Two rounds are called ${twice}, so they would share one file. Leave one out.`);
-  }
-  const lost = rounds.flatMap(({ pictures }) => pictures).find(({ file }) => !existsSync(file));
-  if (lost) {
-    throw new Error(`There is no picture ${lost.file}.`);
-  }
-}
+const dealAtRandom = (round: PictureRound): DealtSet => ({
+  round,
+  pictures: inRandomOrder(round.pictures).map((picture) => ({ ...picture, id: randomUUID() })),
+});
 
 export function openRankingTable({ rounds, rankings, by }: Given) {
-  const filled = rounds.filter(({ pictures }) => pictures.length > 0);
-  checkRounds(filled);
+  const filled = roundsToShow(rounds);
   const sets = filled.map(dealAtRandom);
   const files = openRankingFiles(rankings, by);
   const pictureById = new Map(

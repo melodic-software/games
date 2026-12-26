@@ -11,6 +11,13 @@
   --words-apart: 0.06em;
   --key-letters: max(12px, 0.75 * var(--u));
 
+  --space-hair: calc(0.125 * var(--u));
+  --space-tight: calc(0.25 * var(--u));
+  --space-near: calc(0.5 * var(--u));
+  --space: calc(0.75 * var(--u));
+  --space-wide: var(--u);
+  --space-far: calc(1.5 * var(--u));
+
   --round: calc(0.3125 * var(--u));
   --lift: calc(0.1875 * var(--u));
   --afloat: inset 0 1px 0 var(--paint-shine), 0 calc(0.25 * var(--u)) var(--u) var(--shade);

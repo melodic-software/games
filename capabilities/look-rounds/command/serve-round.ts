@@ -1,11 +1,11 @@
 import { join } from "node:path";
 
 import { fileAt, type LocalServer, pagesFrom, serveLocally } from "@melodic-software/local-server";
+import type { PictureCopies } from "@melodic-software/picture-copies";
 
 import type { RunningGame } from "./game-server.ts";
 import type { Answers } from "./keep-answers.ts";
 import type { Opening, Plan } from "./page/round/plan.ts";
-import type { PictureCopies } from "./picture-copies.ts";
 import type { ShowFile } from "./plan-round.ts";
 
 interface Given {

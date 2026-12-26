@@ -26,7 +26,7 @@
 }
 .curtain-words {
   display: grid;
-  gap: calc(0.875 * var(--u));
+  gap: var(--space);
 }
 .curtain-words h2 {
   color: var(--on-paint);
@@ -37,9 +37,9 @@
 }
 .with-still > .curtain-words {
   position: relative;
-  gap: calc(0.625 * var(--u));
-  margin-bottom: calc(1 * var(--u));
-  padding: calc(1 * var(--u)) calc(1.25 * var(--u));
+  gap: var(--space);
+  margin-bottom: var(--space-wide);
+  padding: var(--space-wide) var(--space-far);
   border-radius: calc(0.5 * var(--u));
   background: var(--paint);
   box-shadow: var(--afloat);

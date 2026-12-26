@@ -1,0 +1,23 @@
+import assert from "node:assert/strict";
+import type { TestContext } from "node:test";
+
+/** Starts a tool that opens a page, and gives what a browser would do there. The page is finished after the test in any case. */
+export async function openPage<Result>(
+  context: TestContext,
+  start: (port: number) => Promise<Result>,
+) {
+  const said = Promise.withResolvers<string>();
+  context.mock.method(console, "error", (words: string) => said.resolve(words));
+  const ending = start(0);
+  const address = /http:\S+/.exec(await Promise.race([said.promise, ending.then(String)]))?.[0];
+  assert.ok(address);
+  const get = (path: string): Promise<Response> => fetch(new URL(path, address));
+  const post = (path: string, body: unknown): Promise<Response> =>
+    fetch(new URL(path, address), {
+      method: "POST",
+      headers: { "content-type": "application/json", origin: new URL(address).origin },
+      body: JSON.stringify(body),
+    });
+  context.after(() => post("finish", {}).catch(() => undefined));
+  return { address, ending, get, post };
+}

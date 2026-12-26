@@ -36,6 +36,7 @@
   /* biome-ignore lint/complexity/noImportantStyles: false-positive: hidden has to win over every part that says how it is laid out */
   display: none !important;
 }
+:where(button, input, textarea, select, label, summary, a[href], [tabindex]),
 .takes-hands,
 .sheet {
   pointer-events: auto;
@@ -89,6 +90,17 @@ a {
   background: linear-gradient(var(--paint-lit), var(--paint) calc(3 * var(--u)));
   box-shadow: inset 0 1px 0 var(--paint-shine);
 }
+.tray {
+  display: grid;
+  min-height: 0;
+  padding: var(--space);
+  border-radius: var(--round);
+  background: var(--table);
+  color: var(--on-paint);
+  box-shadow:
+    0 0 0 1px var(--lamp-off),
+    0 calc(0.25 * var(--u)) var(--u) var(--shade-deep);
+}
 .glass {
   background: var(--glass);
   color: var(--on-glass);
@@ -108,10 +120,10 @@ a {
   position: absolute;
   inset: 0;
   display: grid;
-  gap: calc(0.75 * var(--u));
+  gap: var(--space);
   place-content: center;
   justify-items: center;
-  padding: calc(2 * var(--u));
+  padding: var(--space-far);
   background: var(--paint);
   text-align: center;
   pointer-events: auto;
@@ -140,7 +152,7 @@ a {
 /* biome-ignore-end lint/complexity/noImportantStyles: false-positive: what a person asks for has to win over every part and page */
 
 .notice {
-  padding: calc(0.4375 * var(--u)) calc(0.75 * var(--u));
+  padding: var(--space-near) var(--space);
   border-radius: var(--round);
   background: var(--glass);
   color: var(--on-glass);
@@ -174,15 +186,15 @@ dialog::backdrop {
 .bar {
   display: flex;
   align-items: center;
-  gap: calc(0.125 * var(--u));
-  padding: calc(0.25 * var(--u));
+  gap: var(--space-hair);
+  padding: var(--space-tight);
   border-radius: calc(0.5 * var(--u));
   box-shadow: var(--afloat);
 }
 .bar hr {
   width: 1px;
   height: calc(1.25 * var(--u));
-  margin: 0 calc(0.25 * var(--u));
+  margin: 0 var(--space-tight);
   border: 0;
   background: var(--groove-dark);
   box-shadow: 1px 0 0 var(--groove-lit);

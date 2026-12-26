@@ -10,10 +10,12 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import test, { after, type TestContext } from "node:test";
+import test, { after } from "node:test";
 
 import { run as countRankings } from "./count-rankings.ts";
+import { coloredRound } from "./fixtures/colored-rounds.ts";
 import { call, withChromium } from "./fixtures/in-browser.ts";
+import { openPage } from "./fixtures/open-page.ts";
 import type { Captured } from "./generated/captured.ts";
 import type { PictureRanking } from "./generated/picture-ranking.ts";
 import type { PictureRound } from "./generated/picture-round.ts";
@@ -157,7 +159,7 @@ test("rounds that would lose something are refused before the page opens", () =>
   assert.throws(() => open([{ ...three, pictures: [] }]), /None of these rounds/);
   mkdirSync(join(home, "refused"));
   writeFileSync(join(home, "refused/three-1.test.json"), '{"format": "picture-pick"}');
-  assert.throws(() => open([three]), /is no picture-ranking\/2/);
+  assert.throws(() => open([three]), /is no picture-ranking\. /);
 });
 
 test("the page shows the same count of makers as the program gives at the end", () => {
@@ -174,26 +176,11 @@ test("the page shows the same count of makers as the program gives at the end", 
   assert.equal(total(makers, "shown"), 5);
 });
 
-async function openPage(context: TestContext, rounds: readonly PictureRound[], rankings: string) {
-  const said = Promise.withResolvers<string>();
-  context.mock.method(console, "error", (words: string) => said.resolve(words));
-  const ending = rankPictures({ rounds, rankings, by: "test", port: 0 });
-  const address = /http:\S+/.exec(await Promise.race([said.promise, ending.then(String)]))?.[0];
-  assert.ok(address);
-  const post = (path: string, body: unknown): Promise<Response> =>
-    fetch(new URL(path, address), {
-      method: "POST",
-      headers: { "content-type": "application/json", origin: new URL(address).origin },
-      body: JSON.stringify(body),
-    });
-  context.after(() => post("finish", {}).catch(() => undefined));
-  return { address, ending, post };
-}
-
 test("the page is served, saves, shows the makers at the end and ends with the count", async (context) => {
   const pair = roundOf("pair-1", ["ink", "chalk"], "still life");
-  const { address, ending, post } = await openPage(context, [three, pair], join(home, "served"));
-  const get = (path: string) => fetch(new URL(path, address));
+  const { get, ending, post } = await openPage(context, (port) =>
+    rankPictures({ rounds: [three, pair], rankings: join(home, "served"), by: "test", port }),
+  );
   assert.match(await (await get("")).text(), /rank\.ts/);
   assert.equal((await get("..%2Frank-pictures.ts")).status, 404);
   assert.equal((await get("visits")).status, 404, "a link on another site opens no visit");
@@ -234,21 +221,16 @@ test(
   "a person ranks with the keys, sees who made what, and finishes",
   withChromium,
   async (context) => {
-    const colors = ["teal", "peru", "plum"];
-    const drawn = (name: string, count: number): PictureRound => {
-      const made = roundOf(
-        name,
-        colors.slice(0, count).map((color) => `by-${color}`),
-      );
-      for (const [index, { file }] of made.pictures.entries()) {
-        const drawing = `<svg xmlns="http://www.w3.org/2000/svg" width="600" height="400"><rect width="600" height="400" fill="${colors[index]}"/></svg>`;
-        writeFileSync(file, drawing);
-      }
-      return made;
-    };
-    const rounds = [drawn("lantern-1", 3), drawn("lantern-2", 2), drawn("lantern-3", 1)];
+    const colors = { "by-teal": "teal", "by-peru": "peru" };
+    const rounds = [
+      coloredRound("lantern-1", { ...colors, "by-plum": "plum" }),
+      coloredRound("lantern-2", colors),
+      coloredRound("lantern-3", { "by-teal": "teal" }),
+    ];
     const rankings = join(home, "by-hand");
-    const { address, ending } = await openPage(context, rounds, rankings);
+    const { address, ending } = await openPage(context, (port) =>
+      rankPictures({ rounds, rankings, by: "test", port }),
+    );
     const steps = join(home, "steps.json");
     const press = (...keys: string[]) => keys.map((key) => ({ press: key }));
     writeFileSync(

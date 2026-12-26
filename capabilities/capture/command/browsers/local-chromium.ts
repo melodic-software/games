@@ -1,14 +1,14 @@
-import { dirname } from "node:path";
-
 import { type Browser, chromium } from "playwright-core";
 
 import { blockedBySandbox, type Failure, missingHere } from "../failures.ts";
+import { findGraphicsCard } from "../graphics-card.ts";
+import { installer } from "../installer.ts";
 import { findNewestChromium } from "../newest-chromium.ts";
+import { launchSwept } from "../swept-folder.ts";
 
 export const name = "local-chromium";
 export const needsGraphicsCard = false;
-
-const installer = `cd "${dirname(import.meta.dirname)}" && npx playwright-core`;
+export { findGraphicsCard };
 
 export function explainFailedStart(log: string): Failure {
   const missingLibrary = /loading shared libraries: ([^:\s]+)/.exec(log)?.[1];
@@ -26,19 +26,7 @@ export async function open(cleanUp: AsyncDisposableStack): Promise<Browser> {
   if (!executablePath) {
     throw missingHere(`Chromium is not installed here. Run: ${installer} install chromium`);
   }
-  cleanUp.defer(() =>
-    launching.then(
-      (browser) => browser.close(),
-      () => undefined,
-    ),
-  );
-  const launching = chromium.launch({
-    channel: "chromium",
-    executablePath,
-    handleSIGINT: false,
-    handleSIGTERM: false,
-    handleSIGHUP: false,
-  });
+  const launching = launchSwept(chromium, { channel: "chromium", executablePath }, cleanUp);
   try {
     return await launching;
   } catch (error) {

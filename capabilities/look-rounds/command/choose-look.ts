@@ -2,14 +2,16 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 
+import { openPictureCopies } from "@melodic-software/picture-copies";
+
 import { startGame } from "./game-server.ts";
 import type { LookAnswer } from "./generated/look-answer.ts";
 import type { LookRound } from "./generated/look-round.ts";
 import type { News } from "./generated/news.ts";
 import { keepAnswers } from "./keep-answers.ts";
 import { openNews } from "./news.ts";
+import { inNewWords } from "./older-round.ts";
 import { answerTo } from "./page/answer/answer.ts";
-import { openPictureCopies } from "./picture-copies.ts";
 import { planOf } from "./plan-round.ts";
 import { serveRound } from "./serve-round.ts";
 
@@ -43,7 +45,8 @@ function withFilesSeenFrom(folder: string, answer: LookAnswer): LookAnswer {
 }
 
 export async function run(given: Given, { tell }: Doors): Promise<News> {
-  const { round, practice: isPractice, beginWith, by, port } = given;
+  const { practice: isPractice, beginWith, by, port } = given;
+  const round = inNewWords(given.round);
   if (beginWith && !isPractice) {
     throw Object.assign(
       new Error(

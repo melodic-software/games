@@ -1,0 +1,9 @@
+{
+  "format": "checked-link",
+  "version": 1,
+  "link": "http://localhost:4310",
+  "browser": "local-chromium",
+  "picture": "1920x1080.png",
+  "errors": [],
+  "warnings": []
+}

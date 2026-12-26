@@ -12,6 +12,13 @@ export interface PictureRound {
   name: string;
   brief: PictureBrief;
   /**
+   * When the picks of another round were joined into one picture: that round, and the words that asked for it in place of those of the brief.
+   */
+  combines?: {
+    round: string;
+    words: string;
+  };
+  /**
    * Pictures that every maker was given to look at, in this order.
    */
   references?: string[];
