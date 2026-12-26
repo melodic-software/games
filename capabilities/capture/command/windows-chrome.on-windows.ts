@@ -110,3 +110,15 @@ test("a short capture starts and ends inside a long one", async () => {
   assert.deepEqual([short.errors, (await long).errors], [[], []]);
   assert.ok(existsSync(join(folder, "640x480.png")));
 });
+
+test("a download arrives and leaves no folder on the drive", async () => {
+  const strayFolder = `/mnt/c${windows.temporaryFolder}`;
+  assert.equal(existsSync(strayFolder), false, `${strayFolder} was there before`);
+  await using cleanUp = new AsyncDisposableStack();
+  const chrome = await windowsChrome.open(cleanUp);
+  const page = await chrome.newPage();
+  await page.setContent('<a download="note.txt" href="data:text/plain,hello">Save</a>');
+  const [download] = await Promise.all([page.waitForEvent("download"), page.click("a")]);
+  assert.equal(await download.failure(), null);
+  assert.equal(existsSync(strayFolder), false);
+});

@@ -161,6 +161,6 @@ export async function open(cleanUp: AsyncDisposableStack, chrome = ""): Promise<
   const { port, debuggerPath } = await waitForDebugger(folder, runChrome(run, chrome, cleanUp));
   const relayPort = await openRelay(run, port, cleanUp);
   return chromium.connectOverCDP(`ws://127.0.0.1:${relayPort}${debuggerPath}`, {
-    artifactsDir: join(folder, "artifacts"),
+    artifactsDir: convertPath("-w", join(folder, "artifacts")),
   });
 }
