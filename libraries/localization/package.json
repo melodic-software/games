@@ -8,6 +8,6 @@
     "./message.ts": "./core/message-format.ts"
   },
   "scripts": {
-    "test": "node --test"
+    "test": "node --test --test-concurrency=4"
   }
 }

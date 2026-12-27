@@ -6,7 +6,7 @@
   "exports": "./browser/index.ts",
   "scripts": {
     "example": "vite browser/examples",
-    "test": "node --test"
+    "test": "node --test --test-concurrency=4"
   },
   "dependencies": {
     "@melodic-software/design-system": "*",
