@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "CheckedLink",
+  "description": "Whether an address can be given to somebody.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "version", "browser", "errors", "warnings"],
+  "properties": {
+    "format": { "const": "checked-link" },
+    "version": { "const": 1 },
+    "link": { "type": "string", "description": "Only there when nothing is broken." },
+    "browser": { "type": "string" },
+    "picture": {
+      "type": "string",
+      "path": true,
+      "description": "The page once it was ready, or when the wait was over. Missing when it could not be opened."
+    },
+    "errors": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Page errors, files that did not come, console errors, or a page that never got ready. Empty is good."
+    },
+    "warnings": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "What could not be cleaned up afterwards."
+    }
+  }
+}

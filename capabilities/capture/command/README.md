@@ -41,7 +41,13 @@ It checks the words at each picture step, and with `--folder` it takes a picture
 - Words in an `iframe`. Check the address of the frame by itself.
 - Words under a picture that fills the window and takes the clicks. It counts as solid, so they count as hidden, and nothing is said when they lie over each other.
 
-On a computer with WSL, make Chrome on Windows the choice for all its captures: write `"browser": "windows-chrome"` into the settings of the person. [How tools fit together](../../toolbox/command/README.md) says where they are. For a page without 3D, `--browser local-chromium` is then the quicker choice, because it takes all sizes together.
+Before you give somebody a link, let the page prove that it opens. The answer has a `link` only when no file was missing and nothing went wrong until the page was ready:
+
+```sh
+npm run toolbox -- check-link --url http://localhost:5173 --folder .work/link
+```
+
+On a computer with WSL, make Chrome on Windows the choice for all its captures: write `"browser": "windows-chrome"` into the settings of the person. [How tools fit together](../../toolbox/command/README.md) says where they are. For a page without 3D, `--browser local-chromium` is then the quicker choice, because it takes all sizes together. What must also work elsewhere is looked at with `windows-edge`, `windows-firefox` and `linux-webkit`.
 
 The rest of this file is for changing the tool.
 
@@ -59,23 +65,31 @@ Add one file to `browsers/` that exports what `browser-adapter.ts` asks for. The
 - **It works in a shell only.** `--serve` runs any command, so MCP does not offer it. Whoever lets an agent use `capture` in a shell without asking allows that too.
 - **Errors say `{port}`** where the number was, or each size and variant would seem to have an error of its own.
 
-## Chrome on Windows, from WSL
+## A browser on Windows, from WSL
 
-Chrome only accepts debugger connections from its own computer, and WSL counts as another one. Two small scripts on the Windows side solve this.
+A browser only accepts debugger connections from its own computer, and WSL counts as another one. Two small scripts on the Windows side solve this.
 
 - `relay.ps1` carries the connection over its input and output. It may die at any moment.
-- `run-chrome.ps1` owns Chrome's life. Chrome runs for as long as the script's input stays open. When capture ends for any reason, even `kill -9`, the input closes, and the script stops the process it started and deletes its folder. It never searches for Chrome processes, so it cannot stop someone else's.
+- `run-chromium.ps1` owns the life of Chrome or Edge, and `run-firefox.ps1` that of Firefox. The browser runs for as long as the script's input stays open. When capture ends for any reason, even `kill -9`, the input closes, and the script stops the process it started and deletes its folder. It never searches for processes, so it cannot stop someone else's.
 
-Keep them apart. WSL ends a Windows program at once when it writes to a reader that is gone. A script that did both jobs died that way before cleaning up, and Chrome lived on. For the same reason `run-chrome.ps1` prints only when something fails.
+Keep them apart. WSL ends a Windows program at once when it writes to a reader that is gone. A script that did both jobs died that way before cleaning up, and Chrome lived on. For the same reason the owner prints only when something fails.
 
-Each run has its own folder and profile, and Chrome picks its own free port, so runs cannot meet. The scripts are copied into that folder because PowerShell refuses unsigned scripts from a network path, which is how Windows sees WSL files.
+Each run has its own folder and profile, and the browser picks its own free port, so runs cannot meet. The scripts are copied into that folder because PowerShell refuses unsigned scripts from a network path, which is how Windows sees WSL files.
 
-Chrome writes in two places outside its profile, which it shares with the person's own Chrome:
+A browser writes in places outside its profile, which it shares with the person's own:
 
-- The lists of recent things in the taskbar. `jump-lists.ps1` puts them back. It searches each file for the name of this run, at odd and even places and with one or two bytes for each letter, because Windows writes both.
-- Checksums of settings in the registry, under the name of the profile. The usual name, `Default`, is the person's own, so captures use `Agents` and delete that key.
+- The lists of recent things in the taskbar, and the links in the Start menu. `shell-files.ps1` puts them back. It searches each file for the name of this run, at odd and even places and with one or two bytes for each letter, because Windows writes both.
+- Checksums of settings in the registry, under the name of the profile. The usual name, `Default`, is the person's own, so captures use `Agents` and delete that key. Edge also leaves marks beside it, and those that are new go.
 
-No automatic test starts it, because it takes the graphics card of whoever works at that computer. After a change, run `npm run test:windows-chrome --workspace capabilities/capture/command` there.
+Firefox needs more:
+
+- **It is a copy without its updater,** so the installed one is only read. One runs at a time, because two could not tell whose notes in Windows to remove.
+- **It runs on a desktop that nobody sees.** Without any window it would not draw with the graphics card.
+- **The relay has the same port number.** Firefox refuses a connection that names another one.
+- **`announce-address.ts` is started in its place,** because Playwright only drives a Firefox that it started itself.
+- **Its dots are those of the page.** Otherwise it follows the scale of the Windows screen without telling the page.
+
+No automatic test starts them, because they take the graphics card of whoever works at that computer. After a change, run `npm run test:windows --workspace capabilities/capture/command` there.
 
 ## Choices that look odd
 
@@ -83,7 +97,8 @@ No automatic test starts it, because it takes the graphics card of whoever works
 - **Sizes taken together each get a browser of their own.** All pages of one browser share its clipboard, so one size would paste what another one copied. They would also wait for each other to draw 3D. One more browser starts in a tenth of a second. The variants of a page wait for each other, so there are never more browsers than sizes. Only the clipboard and what the page saves on its server can reach the next one.
 - **`--variants` takes a file here and a list of values in `check-text`.** That one checks every combination. A picture needs a name that somebody chose, and its values may hold commas.
 - **`check-text` opens four pages at once, even with a graphics card.** It measures no times, and a full check can be a hundred moments. A heavy page then needs longer to load, so its `--patience` is longer than that of `capture`. The four then share one browser and its clipboard, so steps that copy and paste belong into a run with one size and one variant, or with `--browser local-chromium`.
-- **`check-text` waits a third of a second before each check**, so that what slides or fades has come to rest.
+- **`check-text` waits a third of a second before each check**, and then for all that slides or fades to arrive, at most five seconds. What never ends, such as a wheel that turns, is not waited for.
+- **`check-link` calls a page ready when nothing has been loading for a second.** A stream that stays open, such as news from a server or a film, does not count. A page that goes on building after that needs a sign, with `--ready`.
 - **`check-text` measures in dots of the window.** `getBoundingClientRect` counts `transform` and `zoom`, but `offsetWidth`, `clientWidth` and `fontSize` leave them out and are multiplied first.
 - **`check-text` looks through mist, sparks and dark rims.** That is a layer over the whole window that is faint, or that has no solid color and is a canvas, a gradient with a see-through color or a picture that lets clicks through. A smaller one counts as solid.
 - **`check-text` expects no whole words in Chinese, Japanese, Korean, Thai, Lao, Khmer and Burmese.** [Their lines may end where no space is](https://www.w3.org/International/articles/typography/linebreak), so `split-word` and `lonely-word` say nothing about them.
@@ -95,14 +110,11 @@ No automatic test starts it, because it takes the graphics card of whoever works
 - **A picture that was cut off is refused**, such as one from a full disk. Two of them can be equal and still show nothing.
 - **A page that never gives the same picture twice is `moving`**, even if one of its pictures returns. Such pictures tell nothing about the next one.
 - **Bytes are compared before dots**, because reading a PNG takes far longer.
-- **The graphics card is Chrome's own answer**, not a guess from the page. A page can ask for a card that did not draw it.
+- **The graphics card is the browser's own answer** in Chrome and Edge, not a guess from the page. A page can ask for a card that did not draw it. Firefox tells only its pages, and only the family of the card. WebKit tells nobody, so it counts as software.
 - **Software drawing is also a warning.** Another program can pass `warnings` on without knowing what a graphics card is.
 - **Pages only believe that they lock the mouse.** Chrome on Windows would confine the real one, even without a visible window.
 - **A missing `/favicon.ico` is no error.** Browsers ask for it on their own, so such a page is not broken.
 - **Taps last 80 milliseconds.** A game that checks keys once a frame would miss an instant one.
 - **The newest installed Chromium is used**, even if Playwright expects another one. That saves a download.
 - **Interrupts are handled here, not by Playwright**, whose own handling leaves a Chromium folder behind.
-
-## Known limit
-
-`kill -9` on a capture stops the browser and the server, but leaves the folders of the server and of `local-chromium` in the temporary folder.
+- **A browser of this computer keeps its files in one folder**, and a small shell beside it waits for capture to end. So even after `kill -9` that folder is gone within a few seconds, like the one that `{data}` stands for. The shell sweeps several times, because a browser that is still dying may write once more. The folder has a short name, because Chromium puts a socket into it, and the path of a socket has room for about a hundred letters. Playwright takes that folder from the environment of the process, so browsers start one after the other.

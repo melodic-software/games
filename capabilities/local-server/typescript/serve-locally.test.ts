@@ -1,11 +1,13 @@
 import assert from "node:assert/strict";
 import { EventEmitter, once } from "node:events";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import { join } from "node:path";
 import test, { describe } from "node:test";
 import { setTimeout } from "node:timers/promises";
 
 import { ask, ownPage, serve, withNetwork } from "./fixtures/ask.ts";
-import { type Answer, fileAt, Refusal, serveLocally } from "./index.ts";
+import { type Answer, fileAt, Refusal, sendAnswer, serveLocally } from "./index.ts";
 
 function openNews(source: UnderlyingDefaultSource = {}) {
   let isLeft = false;
@@ -19,6 +21,26 @@ function openNews(source: UnderlyingDefaultSource = {}) {
 }
 
 describe("answers", withNetwork, () => {
+  test("a server that already runs hands on what it does not answer itself, under the same rules", async (t) => {
+    const answers = { "GET /kites/": ({ rest }: { rest: string }) => ({ rest }) };
+    const server = createServer((request, response) => {
+      if (request.url === "/own") {
+        response.end("own");
+      } else {
+        void sendAnswer({ answers }, request, response);
+      }
+    }).listen(0, "127.0.0.1");
+    t.after(() => server.close());
+    await once(server, "listening");
+    const { port } = server.address() as AddressInfo;
+    const address = `http://127.0.0.1:${port}/`;
+    assert.equal((await ask(address, "/own")).text, "own");
+    assert.equal((await ask(address, "/kites/red")).text, '{"rest":"red"}');
+    assert.equal((await ask(address, "/lamp")).status, 404);
+    const stranger = { "sec-fetch-site": "cross-site" };
+    assert.equal((await ask(address, "/kites/red", { headers: stranger })).status, 403);
+  });
+
   test("the longest address wins, and one with a slash takes what lies below", async () => {
     const say =
       (name: string) =>

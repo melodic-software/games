@@ -1,0 +1,25 @@
+.letters {
+  position: absolute;
+  inset: auto 0 calc(2 * var(--u));
+  display: grid;
+  gap: var(--space);
+  width: min(calc(40 * var(--u)), 92vw);
+  margin: auto;
+  padding: var(--space-far);
+  border-radius: var(--round);
+}
+.arrived {
+  display: grid;
+  gap: var(--space-near);
+  padding: var(--space);
+  list-style: none;
+}
+.arrived li {
+  display: flex;
+  align-items: center;
+  gap: var(--space);
+}
+.arrived img {
+  height: calc(3 * var(--u));
+  border-radius: var(--round);
+}

@@ -27,7 +27,7 @@ after(() => rmSync(scratch, { recursive: true }));
 
 /** Nobody's own settings may change what these tests see. */
 const env = { ...process.env, XDG_CONFIG_HOME: join(scratch, "person") };
-process.env["XDG_CONFIG_HOME"] = env.XDG_CONFIG_HOME;
+Object.assign(process.env, { XDG_CONFIG_HOME: env.XDG_CONFIG_HOME });
 
 /** A repository with the two tools of the example, and nothing else. */
 function newRepository(name: string): string {
@@ -222,6 +222,125 @@ test("a tool takes a part of a file, also when the name of that part is empty", 
   assert.deepEqual(await picked("basket/"), [1]);
   assert.deepEqual(await picked("a~1b"), [1]);
   await assert.rejects(picked("dinner"), /is undefined\/undefined, but basket\/1 is needed/);
+});
+
+test("A file from before a new version of its format could not be read any more.", async () => {
+  const root = join(scratch, "older");
+  const [contracts, command] = ["contract", "command"].map((name) => {
+    const folder = join(root, "capabilities/lunch", name);
+    mkdirSync(folder, { recursive: true });
+    return folder;
+  });
+  const put = (folder: string | undefined, name: string, content: object): string => {
+    const path = join(folder ?? root, name);
+    writeFileSync(path, JSON.stringify(content));
+    return path;
+  };
+  for (const [version, dish] of [
+    [1, "food"],
+    [2, "dish"],
+  ] as const) {
+    put(contracts, `lunch-${version}.schema.json`, {
+      type: "object",
+      required: [dish],
+      properties: { format: { const: "lunch" }, version: { const: version } },
+    });
+  }
+  put(command, "eat.tool.json", {
+    summary: "Eat",
+    input: { type: "object", properties: { lunch: { reads: ["lunch/2", "lunch/1"] } } },
+    writes: "lunch/2",
+  });
+  writeFileSync(
+    join(command ?? root, "eat.ts"),
+    'export const run = ({ lunch }) => ({ format: "lunch", version: 2, dish: lunch.dish ?? lunch.food });\n',
+  );
+  const { call, problems, tools } = await openToolbox(root);
+  assert.deepEqual(problems, []);
+  assert.match(JSON.stringify(tools.get("eat")?.takes), /"Path of a lunch\/2 or lunch\/1 file\."/);
+  const eat = async (lunch: object) =>
+    ((await call("eat", { lunch: put(root, "lunch.json", lunch) })) as { dish?: string }).dish;
+  assert.equal(await eat({ format: "lunch", version: 1, food: "soup" }), "soup");
+  assert.equal(await eat({ format: "lunch", version: 2, dish: "rice" }), "rice");
+  await assert.rejects(eat({ format: "lunch", version: 1, dish: "rice" }), /not valid lunch\/1/);
+  await assert.rejects(eat({ format: "lunch", version: 3 }), /is lunch\/3, but lunch\/2 is needed/);
+  const both = put(root, "both.json", { "": { format: "lunch", version: 1, food: "peas" } });
+  assert.deepEqual(await call("eat", { lunch: `${both}#/` }), {
+    format: "lunch",
+    version: 2,
+    dish: "peas",
+  });
+});
+
+test("a repository uses the tools and formats of another one, and its own come first", async () => {
+  const [root, other] = [join(scratch, "borrowing"), newRepository("lending")];
+  const put = (path: string, content: string | object): void => {
+    mkdirSync(dirname(join(root, path)), { recursive: true });
+    writeFileSync(
+      join(root, path),
+      typeof content === "string" ? content : JSON.stringify(content),
+    );
+  };
+  const home = "https://raw.githubusercontent.com/melodic-software/games/main/experiments/berries";
+  const sum = (name: string) => ({
+    type: "object",
+    required: [name],
+    properties: {
+      format: { const: "sum" },
+      version: { const: 1 },
+      [name]: { $ref: `${home}/contract/basket.schema.json#/properties/berries` },
+    },
+  });
+  put("../lending/experiments/berries/contract/sum.schema.json", sum("theirs"));
+  put("capabilities/sums/contract/sum.schema.json", sum("ours"));
+  put("capabilities/sums/command/add.tool.json", {
+    summary: "Add",
+    input: { type: "object", properties: { basket: { reads: "basket/1" }, color: {} } },
+    writes: "sum/1",
+  });
+  put(
+    "capabilities/sums/command/add.ts",
+    `export const run = ({ basket, color = "blue" }) =>
+      ({ format: "sum", version: 1, ours: [{ ...basket.berries[0], color }] });\n`,
+  );
+  const { call, problems } = await openToolbox(root, { beside: other });
+  assert.deepEqual(problems, []);
+  assert.deepEqual(await call("add", { basket }), {
+    format: "sum",
+    version: 1,
+    ours: [{ color: "blue", count: 7 }],
+  });
+  await assert.rejects(call("add", { basket, color: 1 }), /ours\S+color/);
+  const alone = (await openToolbox(root)).problems;
+  assert.match(alone.join("\n"), /Unable to resolve .*\n.*No contract describes sum\/1/);
+
+  put("experiments/berries/share-berries.tool.json", {
+    summary: "Our own way to share",
+    input: { type: "object", properties: {} },
+    writes: "sum/1",
+  });
+  put("experiments/berries/share-berries.ts", 'export const run = (_, { call }) => call("add");\n');
+  const both = await openToolbox(root, { beside: other });
+  assert.deepEqual([...both.tools.keys()], ["add", "share-berries", "pick-berries"]);
+  assert.equal(both.tools.get("share-berries")?.summary, "Our own way to share");
+  assert.deepEqual(both.problems, []);
+  const picked = shell(
+    root,
+    "--beside",
+    other,
+    "pick-berries",
+    "--basket",
+    basket,
+    "--color",
+    "red",
+  );
+  assert.equal(picked.status, 0, picked.stderr);
+
+  const asked = ["add", "--basket", basket, "--json"];
+  assert.equal(shell(root, "--beside", other, ...asked).status, 0);
+  assert.match(shell(root, "--beside", other, "mcp", "--help").stdout, /--beside ".*lending" mcp/);
+  const nowhere = shell(root, "--beside", join(scratch, "nowhere"), ...asked);
+  assert.deepEqual([nowhere.status, nowhere.stderr.includes("Write --beside <folder>")], [2, true]);
 });
 
 test("a folder may have # and % in its name", async () => {

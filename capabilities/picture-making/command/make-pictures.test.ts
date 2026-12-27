@@ -1,18 +1,21 @@
 import assert from "node:assert/strict";
 import { existsSync, globSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
-import { basename, join, relative } from "node:path";
+import { basename, join, relative, resolve } from "node:path";
 import test from "node:test";
 import { setTimeout as wait } from "node:timers/promises";
 
+import { run as combine } from "./combine-pictures.ts";
 import { onlyPrograms, scratch } from "./fixtures/only-programs.ts";
 import { claudeDraws, drawingOf, photographing } from "./fixtures/pretend-claude.ts";
 import type { PictureBrief } from "./generated/picture-brief.ts";
+import type { PicturePick } from "./generated/picture-pick.ts";
 import type { PictureRound } from "./generated/picture-round.ts";
 import { run as make } from "./make-pictures.ts";
 import { type Maker, type Order, OutOfUsage } from "./maker.ts";
 import * as antigravity from "./makers/antigravity.ts";
 import * as claudeDrawing from "./makers/claude-drawing.ts";
 import * as codex from "./makers/codex.ts";
+import { openRound } from "./round-file.ts";
 import { refuseWith, runProgram } from "./run-program.ts";
 
 const contract = join(import.meta.dirname, "../contract");
@@ -42,7 +45,7 @@ const empty: Maker = {
   },
 };
 const makers = [fakeMaker("ink"), fakeMaker("chalk")];
-const settings = { models: { ink: "ink-2" }, weekMustStay: 0, forget: false };
+const settings = { models: { ink: "ink-2" }, weekMustStay: 0, forget: false, looks: 0 };
 const usual = { brief, makers, picturesEach: 1, patience: 10, ...settings };
 const doors = { call: () => Promise.reject(new Error("These makers need no tool.")) };
 const readRound = (folder: string, name: string): PictureRound =>
@@ -273,4 +276,55 @@ test("a maker is called like its file, so a round names the one that was asked f
     assert.equal(maker.name, basename(file, ".ts"));
   }
   assert.ok(existsSync(join(contract, "picture-round.example.json")));
+});
+
+test("picked pictures are joined in their order, and only those of their own round", async (context) => {
+  context.mock.method(console, "error", () => {});
+  const folder = folderFor("joined");
+  const round = await make({ ...usual, folder }, doors);
+  const [ink, chalk] = round.pictures;
+  assert.ok(ink && chalk);
+  const pick: PicturePick = {
+    ...{ format: "picture-pick", version: 1, by: "test" },
+    ...{ round: round.name, kind: brief.kind, passedOver: [], remark: "More wind." },
+    picked: [
+      { maker: chalk.maker, file: chalk.file, keep: "The long shadows" },
+      { maker: ink.maker, file: ink.file, keep: "" },
+    ],
+  };
+  seen.length = 0;
+  const joined = await combine({ ...usual, round, pick, folder }, doors);
+  const { combines, brief: ownBrief, references } = readRound(folder, joined.name);
+  assert.equal(combines?.round, round.name);
+  assert.match(
+    combines?.words ?? "",
+    /picture 1: The long shadows[\s\S]+picture 2: what works best[\s\S]+More wind\.[\s\S]+No text\.$/,
+  );
+  assert.deepEqual(ownBrief, brief);
+  assert.deepEqual(
+    references?.map((file) => resolve(folder, joined.name, file)),
+    ["chalk.svg", "ink.svg"].map((file) => resolve(folder, round.name, file)),
+  );
+  assert.deepEqual(seen[0]?.[1], [drawingOf("chalk"), drawingOf("ink")]);
+  assert.equal(orders.at(-1)?.words, combines?.words);
+  const join = (changed: Partial<PicturePick>) =>
+    combine({ ...usual, round, folder, pick: { ...pick, ...changed } }, doors);
+  await assert.rejects(join({ round: "other-1" }), /is about other-1/);
+  await assert.rejects(join({ picked: pick.picked.slice(1) }), /needs 2 picked pictures/);
+  const strange = { maker: "wax", file: "wax.svg", keep: "" };
+  await assert.rejects(join({ picked: [...pick.picked, strange] }), /has no picture wax\.svg/);
+});
+
+test("a round that is taken up again keeps the pictures that it has", async (context) => {
+  context.mock.method(console, "error", () => {});
+  const folder = folderFor("again");
+  const { missing: _none, ...begun } = await make({ ...usual, folder }, doors);
+  const [ink, chalk] = begun.pictures;
+  assert.ok(ink && chalk);
+  const round = openRound(join(folder, begun.name), { ...begun, pictures: [ink] });
+  round.add(0, chalk);
+  assert.deepEqual(
+    readRound(folder, begun.name).pictures.map(({ file }) => file),
+    ["ink.svg", "chalk.svg"],
+  );
 });

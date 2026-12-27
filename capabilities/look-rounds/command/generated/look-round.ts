@@ -85,6 +85,19 @@ export interface Game {
    */
   folder?: string;
   /**
+   * @deprecated
+   * How older rounds name the command and its folder. They open as before. Write serve and folder instead.
+   */
+  start?: {
+    /**
+     * The program and its words, one by one.
+     *
+     * @minItems 1
+     */
+    run: [string, ...string[]];
+    folder?: string;
+  };
+  /**
    * The keys of the game, for the list of keys. The numbers and Esc belong to the page, also while the game is played.
    */
   keys?: {

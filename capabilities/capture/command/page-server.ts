@@ -1,13 +1,12 @@
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { mkdtempSync, rmSync } from "node:fs";
 import { type AddressInfo, createServer } from "node:net";
-import { constants, tmpdir } from "node:os";
-import { join } from "node:path";
+import { constants } from "node:os";
 import { setTimeout as pause } from "node:timers/promises";
 import { stripVTControlCharacters } from "node:util";
 
 import { wrongRequest } from "./failures.ts";
+import { makeSweptFolder } from "./swept-folder.ts";
 
 const askedEveryMilliseconds = 50;
 const rememberedCharacters = 1_000;
@@ -90,11 +89,11 @@ export async function startServer(
   let stop = async () => {};
   cleanUp.defer(() => stop());
 
-  const data = mkdtempSync(join(tmpdir(), "capture-data-"));
+  const data = savesOnServer(serve) ? makeSweptFolder("capture-data-") : undefined;
   const command = serve
     .replaceAll("{port}", port)
     .replaceAll(piecesOfCommand, (part) => (part === "{data}" ? '"{data}"' : part))
-    .replaceAll("{data}", data);
+    .replaceAll("{data}", data?.folder ?? "");
   const child = spawn("sh", ["-c", `${endGroupWhenInputCloses}\n${command}`], {
     cwd: startsIn,
     detached: true,
@@ -122,7 +121,7 @@ export async function startServer(
       pipe?.destroy();
     }
     await ending;
-    rmSync(data, { recursive: true, force: true, maxRetries: 10 });
+    await data?.remove();
   };
 
   const ownUrl = url.replaceAll("{port}", port);

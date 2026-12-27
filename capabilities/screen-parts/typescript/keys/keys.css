@@ -4,7 +4,7 @@ kbd {
   place-content: center;
   min-width: 1.6667em;
   height: 1.6667em;
-  padding: 0 0.3333em;
+  padding: 0 var(--space-tight);
   border-radius: 0.25em;
   box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 45%, transparent);
   font: 700 var(--key-letters) / 1 var(--words);
@@ -42,9 +42,9 @@ kbd {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: calc(0.5 * var(--u));
+  gap: var(--space-near);
   min-height: calc(2.25 * var(--u));
-  padding: 0 calc(0.875 * var(--u));
+  padding: 0 var(--space);
   border-radius: var(--round);
   color: var(--on-sheet);
   background: var(--cap);
@@ -55,6 +55,7 @@ kbd {
   font-weight: 680;
   line-height: 1.05;
   white-space: nowrap;
+  text-decoration: none;
   user-select: none;
   transition:
     transform var(--quick) var(--press),
@@ -74,7 +75,7 @@ kbd {
 }
 .cap.small {
   min-height: calc(1.875 * var(--u));
-  padding: 0 calc(0.6875 * var(--u));
+  padding: 0 var(--space);
   font-size: calc(0.875 * var(--u));
 }
 .cap.square {
@@ -150,9 +151,9 @@ kbd {
 .quiet {
   display: inline-flex;
   align-items: center;
-  gap: calc(0.375 * var(--u));
+  gap: var(--space-near);
   min-height: calc(1.875 * var(--u));
-  padding: 0 calc(0.5 * var(--u));
+  padding: 0 var(--space-near);
   border-radius: var(--round);
   color: var(--on-paint);
   font-size: calc(0.875 * var(--u));
@@ -168,6 +169,29 @@ kbd {
 .quiet[disabled] {
   color: var(--on-cap-off);
   cursor: default;
+}
+.quiet.to-usual {
+  color: var(--changed);
+}
+.to-usual[disabled] {
+  visibility: hidden;
+}
+
+:host {
+  --count: var(--usable);
+}
+.count-badge {
+  flex: none;
+  justify-self: start;
+  min-width: 1.6em;
+  padding: 0 var(--space-tight);
+  border-radius: 1em;
+  background: var(--count);
+  color: var(--on-mark);
+  font-size: max(11px, 0.75 * var(--u));
+  font-weight: 760;
+  line-height: 1.5;
+  text-align: center;
 }
 
 .lever {
@@ -188,7 +212,7 @@ kbd {
 .lever button {
   position: relative;
   min-height: calc(1.875 * var(--u));
-  padding: 0 calc(0.6875 * var(--u));
+  padding: 0 var(--space);
   border-radius: var(--round);
   color: var(--on-paint-soft);
   font-weight: 640;
@@ -230,7 +254,7 @@ kbd {
 }
 .lever small {
   display: block;
-  margin-top: calc(0.1875 * var(--u));
+  margin-top: var(--space-hair);
   color: var(--changed);
   font-size: calc(0.75 * var(--u));
   font-weight: 600;
@@ -277,16 +301,16 @@ kbd {
   min-width: calc(16 * var(--u));
   max-height: 60vh;
   overflow: auto;
-  padding: calc(0.375 * var(--u));
+  padding: var(--space-near);
 }
 .menu-row {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: calc(1 * var(--u));
+  gap: var(--space-wide);
   width: 100%;
   min-height: calc(2.25 * var(--u));
-  padding: 0 calc(0.75 * var(--u));
+  padding: 0 var(--space);
   border-radius: var(--round);
   font-weight: 620;
 }
@@ -304,42 +328,42 @@ kbd {
 .key-help {
   width: min(calc(62 * var(--u)), 92vw);
   max-height: 90vh;
-  padding: calc(1.5 * var(--u)) calc(1.75 * var(--u)) calc(1.75 * var(--u));
+  padding: var(--space-far);
   overflow: auto;
 }
 .key-help header {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: calc(1 * var(--u));
+  margin-bottom: var(--space-wide);
 }
 .key-help h2 {
   font-stretch: 114%;
 }
 .key-help-groups {
   columns: calc(16 * var(--u));
-  column-gap: calc(2.25 * var(--u));
+  column-gap: var(--space-far);
 }
 .key-help section {
   break-inside: avoid;
-  padding-bottom: calc(1.25 * var(--u));
+  padding-bottom: var(--space-far);
 }
 .key-help h3 {
   font-size: calc(1 * var(--u));
-  margin-bottom: calc(0.375 * var(--u));
+  margin-bottom: var(--space-tight);
 }
 .key-help dl div {
   display: grid;
   grid-template-columns: calc(6.5 * var(--u)) 1fr;
-  gap: calc(0.75 * var(--u));
+  gap: var(--space);
   align-items: baseline;
-  padding: calc(0.3125 * var(--u)) 0;
+  padding: var(--space-tight) 0;
   border-top: 1px solid var(--sheet-line);
 }
 .key-help dt kbd {
   height: auto;
   min-height: 1.6667em;
-  padding-block: 0.25em;
+  padding-block: var(--space-tight);
   font-size: max(12px, 0.875 * var(--u));
   text-align: center;
   text-wrap: balance;
@@ -347,7 +371,13 @@ kbd {
 .key-help footer {
   display: flex;
   flex-wrap: wrap;
-  gap: calc(1.25 * var(--u)) calc(2.25 * var(--u));
-  padding-top: calc(0.875 * var(--u));
+  gap: var(--space-far);
+  padding-top: var(--space);
   border-top: 1px solid var(--sheet-line);
+}
+
+@media (hover: none) and (pointer: coarse) {
+  button > kbd {
+    display: none;
+  }
 }

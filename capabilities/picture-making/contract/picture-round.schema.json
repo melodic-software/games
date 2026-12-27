@@ -14,6 +14,16 @@
       "description": "Name of the brief with a number. Also the name of its folder."
     },
     "brief": { "$ref": "picture-brief.schema.json" },
+    "combines": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["round", "words"],
+      "description": "When the picks of another round were joined into one picture: that round, and the words that asked for it in place of those of the brief.",
+      "properties": {
+        "round": { "type": "string", "minLength": 1 },
+        "words": { "type": "string", "minLength": 1 }
+      }
+    },
     "references": {
       "type": "array",
       "items": { "type": "string", "path": true },

@@ -1,0 +1,117 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "PictureRoundOne",
+  "description": "How rounds were kept at first. They open as before, and nobody writes them any more.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "version", "name", "brief", "sent", "pictures", "missing"],
+  "properties": {
+    "format": {
+      "const": "picture-round"
+    },
+    "version": {
+      "const": 1
+    },
+    "name": {
+      "$ref": "picture-round.schema.json#/properties/name"
+    },
+    "brief": {
+      "$ref": "picture-brief.schema.json"
+    },
+    "sent": {
+      "type": "string",
+      "description": "The exact words every maker was given."
+    },
+    "combines": {
+      "type": "string",
+      "description": "Name of the round whose picks were combined."
+    },
+    "scene": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "words"],
+      "description": "What the picture shows, apart from how it looks. Only when the brief kept the two apart.",
+      "properties": {
+        "kind": {
+          "type": "string"
+        },
+        "words": {
+          "type": "string"
+        }
+      }
+    },
+    "references": {
+      "type": "array",
+      "description": "Pictures every maker was given to look at, in the order the words count them.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["file", "sha256"],
+        "properties": {
+          "file": {
+            "type": "string",
+            "path": true
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          }
+        }
+      }
+    },
+    "pictures": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/picture"
+      }
+    },
+    "missing": {
+      "$ref": "picture-round.schema.json#/properties/missing"
+    }
+  },
+  "$defs": {
+    "picture": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["maker", "file", "sha256", "width", "height", "origin", "seconds"],
+      "patternProperties": {
+        "^licen[^s]eNotes$": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "properties": {
+        "maker": {
+          "$ref": "picture-round.schema.json#/$defs/picture/properties/maker"
+        },
+        "file": {
+          "$ref": "picture-round.schema.json#/$defs/picture/properties/file"
+        },
+        "source": {
+          "$ref": "picture-round.schema.json#/$defs/picture/properties/source"
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "width": {
+          "$ref": "picture-round.schema.json#/$defs/picture/properties/width"
+        },
+        "height": {
+          "$ref": "picture-round.schema.json#/$defs/picture/properties/height"
+        },
+        "origin": {
+          "$ref": "picture-round.schema.json#/$defs/picture/properties/origin"
+        },
+        "licenseNotes": {
+          "type": "string",
+          "minLength": 1,
+          "description": "What the maker's terms say about using it. Older rounds spell it in the British way."
+        },
+        "seconds": {
+          "$ref": "picture-round.schema.json#/$defs/picture/properties/seconds"
+        }
+      }
+    }
+  }
+}

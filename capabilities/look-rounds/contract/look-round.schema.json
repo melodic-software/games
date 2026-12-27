@@ -137,6 +137,27 @@
           "path": true,
           "description": "Where that command runs. Left out, the current folder."
         },
+        "start": {
+          "type": "object",
+          "deprecated": true,
+          "additionalProperties": false,
+          "required": ["run"],
+          "description": "How older rounds name the command and its folder. They open as before. Write serve and folder instead.",
+          "properties": {
+            "run": {
+              "type": "array",
+              "minItems": 1,
+              "description": "The program and its words, one by one.",
+              "items": {
+                "type": "string"
+              }
+            },
+            "folder": {
+              "type": "string",
+              "path": true
+            }
+          }
+        },
         "keys": {
           "type": "array",
           "description": "The keys of the game, for the list of keys. The numbers and Esc belong to the page, also while the game is played.",

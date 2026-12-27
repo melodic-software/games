@@ -1,0 +1,15 @@
+{
+  "pictures.add": "Add pictures",
+  "pictures.addHow": "Add pictures: choose them, paste them, or drop them here",
+  "pictures.leaveOut": "Leave this picture out",
+  "pictures.kinds": "Only PNG, JPEG and WebP pictures can go with it.",
+  "pictures.most": "At most {$most} pictures fit here.",
+  "pictures.alone": "Look at the picture.",
+
+  "letters.left": "Letters left: {$count}",
+  "letters.over": "Too long by {$count}, at most {$most} letters. Nothing is lost.",
+
+  "send": "Send",
+  "send.sending": "Sending…",
+  "send.failed": "Not sent. Everything is still here. Please try again."
+}

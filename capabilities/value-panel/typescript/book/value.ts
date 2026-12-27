@@ -48,7 +48,7 @@ export function fitting(value: Value, setting: unknown): Setting | undefined {
   return kind === "color" ? asHex(setting) : options?.find((option) => option === setting);
 }
 
-const withUnit = (number: string, unit = ""): string =>
+export const withUnit = (number: string, unit = ""): string =>
   unit === "" || unit.startsWith("°") ? `${number}${unit}` : `${number} ${unit}`;
 
 const mostPlaces = 2;

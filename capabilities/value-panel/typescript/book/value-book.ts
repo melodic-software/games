@@ -186,6 +186,11 @@ export class ValueBook {
       }));
   }
 
+  /** Who changed what and when, as a run before this one kept it. Load its settings first. */
+  remember(subject: string, changes: readonly Changed[]): void {
+    this.#touched.set(subject, new Map(changes.map(({ id, by, at }) => [id, { by, at }])));
+  }
+
   /** Moves one value. Calls in a row on the same value are one change until settle. */
   set(spot: Spot, to: Setting): void {
     const { subject, id } = spot;

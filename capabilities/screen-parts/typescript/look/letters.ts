@@ -5,7 +5,7 @@ interface Letters {
   readonly stretch: string;
 }
 
-export const letters: readonly Letters[] = [
+const letters: readonly Letters[] = [
   {
     font: "Screen Words",
     file: new URL("./fonts/archivo.woff2", import.meta.url),
@@ -25,6 +25,23 @@ export const letters: readonly Letters[] = [
     stretch: "100%",
   },
 ];
+
+/** The letters as rules for a style sheet, for a picture of a page or a page in a single file. */
+export const letterRules = (
+  addressOf: (file: URL) => string = ({ href }) => href,
+  fonts: readonly string[] = letters.map(({ font }) => font),
+): string =>
+  letters
+    .filter(({ font }) => fonts.includes(font))
+    .map(
+      ({ font, file, weight, stretch }) => `@font-face {
+  font-family: "${font}";
+  src: url("${addressOf(file)}") format("woff2");
+  font-weight: ${weight};
+  font-stretch: ${stretch};
+}`,
+    )
+    .join("\n");
 
 let loading: Promise<void> | undefined;
 

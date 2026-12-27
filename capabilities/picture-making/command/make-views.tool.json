@@ -95,6 +95,12 @@
       "type": "boolean",
       "description": "Delete the conversation that antigravity keeps for a picture, with its copies. The others keep none.",
       "default": true
+    },
+    "looks": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "How often claude-redrawing looks at its own picture and draws it again. Each look takes minutes, so give more patience too.",
+      "default": 3
     }
   },
   "saysNo": {

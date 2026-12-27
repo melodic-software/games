@@ -1,6 +1,6 @@
 .field {
   width: 100%;
-  padding: calc(0.5625 * var(--u)) calc(0.75 * var(--u));
+  padding: var(--space-near) var(--space);
   border: 0;
   border-radius: var(--round);
   resize: none;
@@ -42,7 +42,7 @@
 .saving {
   display: inline-flex;
   align-items: center;
-  gap: calc(0.5 * var(--u));
+  gap: var(--space-near);
   min-height: calc(1.25 * var(--u));
   font-size: calc(0.875 * var(--u));
   font-weight: 600;

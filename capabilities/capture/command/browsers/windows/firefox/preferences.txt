@@ -1,0 +1,12 @@
+user_pref("app.update.disabledForTesting", true);
+user_pref("browser.shell.checkDefaultBrowser", false);
+user_pref("browser.startup.page", 0);
+user_pref("browser.aboutwelcome.enabled", false);
+user_pref("datareporting.policy.dataSubmissionEnabled", false);
+user_pref("toolkit.telemetry.enabled", false);
+user_pref("media.volume_scale", "0.0");
+user_pref("widget.windows.window_occlusion_tracking.enabled", false);
+user_pref("alerts.useSystemBackend", false);
+user_pref("browser.privateWindowSeparation.enabled", false);
+user_pref("browser.taskbar.lists.enabled", false);
+user_pref("layout.css.devPixelsPerPx", "1.0");

@@ -63,7 +63,7 @@ const copiesOf = (references: readonly string[], folder: string): Promise<string
 /** Asks one maker for one picture, and never replaces a file. */
 export async function askMaker(ask: Ask, doors: Doors): Promise<Answer> {
   const { maker, words, shape, patience, claimPlace } = ask;
-  const { weekMustStay, forget } = ask.settings;
+  const { weekMustStay, forget, looks } = ask.settings;
   refuseBlind(maker, ask.references.length);
   const model = modelFor(maker, ask.settings);
   const workFolder = await mkdtemp(join(tmpdir(), "picture-"));
@@ -71,7 +71,7 @@ export async function askMaker(ask: Ask, doors: Doors): Promise<Answer> {
   const started = Date.now();
   try {
     const references = await copiesOf(ask.references, workFolder);
-    const asked = { words, shape, references, weekMustStay, forget, workFolder, signal };
+    const asked = { words, shape, references, weekMustStay, forget, looks, workFolder, signal };
     const order: Order = { ...asked, ...(model ? { model } : {}) };
     const { file, source, origin, terms, weekLeft } = await maker.make(order, doors);
     const { width, height } = await imageSizeFromFile(file);

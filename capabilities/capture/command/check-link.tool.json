@@ -1,0 +1,51 @@
+{
+  "$schema": "../../toolbox/contract/tool.schema.json",
+  "summary": "Open an address, wait until the page is ready, and give the link only when nothing is broken",
+  "input": {
+    "type": "object",
+    "required": ["url", "folder"],
+    "properties": {
+      "url": {
+        "type": "string",
+        "pattern": "^https?://",
+        "description": "The address that somebody will open. Its server must run already."
+      },
+      "folder": {
+        "type": "string",
+        "path": true,
+        "description": "Where the one picture goes. Made if missing."
+      },
+      "ready": {
+        "type": "string",
+        "description": "A CSS selector that is on the page only once it is ready, such as html[data-ready]. Left out, ready is when nothing has been loading for a second. A page that builds a scene after loading needs it."
+      },
+      "size": {
+        "type": "string",
+        "pattern": "^[1-9][0-9]*x[1-9][0-9]*$",
+        "description": "Width x height of the page.",
+        "default": "1920x1080"
+      },
+      "patience": {
+        "type": "integer",
+        "minimum": 1,
+        "description": "Seconds to wait for the server, and then for the page to be ready.",
+        "default": 30
+      }
+    }
+  },
+  "settings": {
+    "browser": {
+      "description": "local-chromium runs on this computer, often drawn in software: right for layout, not for 3D looks or speed. The three of Windows are started from WSL and drawn by the graphics card: windows-chrome, windows-edge and windows-firefox. linux-webkit has the engine of Safari, but is not Safari: right for layout only.",
+      "adapters": "./browsers",
+      "default": "local-chromium"
+    }
+  },
+  "saysNo": {
+    "properties": {
+      "errors": {
+        "minItems": 1
+      }
+    }
+  },
+  "writes": "checked-link/1"
+}

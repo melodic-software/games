@@ -1,3 +1,4 @@
+import { rememberWords } from "./known-words.ts";
 import { type Piece, piecesOf } from "./message.ts";
 import { asTestLanguage, testLanguage } from "./test-language.ts";
 
@@ -23,8 +24,8 @@ function languagesFor(language: string): string[] {
 /**
  * The words of one folder, from its files. English has them all, so a wrong id does not compile. A
  * text that no language has is shown as its id between marks, so that somebody sees it. A text that
- * cannot be read is shown as it stands, also between marks, and the browser reports its file. The
- * rest of the page goes on.
+ * cannot be read is shown as it stands, also between marks, and the browser or Node reports its
+ * file. The rest goes on.
  */
 export function wordsFrom<Id extends string>(
   files: { readonly en: Table<Id> } & Readonly<Record<string, Partial<Table<Id>>>>,
@@ -48,15 +49,28 @@ export function wordsFrom<Id extends string>(
       return [`‹${text}›`];
     }
   }
-  return (id, filling = {}) => {
+  function piecesOnce(id: Id): readonly Piece[] {
     const pieces = known.get(id) ?? piecesFor(id);
     known.set(id, pieces);
-    return pieces
+    return pieces;
+  }
+  rememberWords({
+    folder,
+    ids: Object.keys(files.en),
+    piecesOf: (id) => piecesOnce(id as Id),
+  });
+  return (id, filling = {}) =>
+    piecesOnce(id)
       .map((piece) =>
         typeof piece === "string" ? piece : String(filling[piece.name] ?? `{$${piece.name}}`),
       )
       .join("");
-  };
 }
 
-const report = (trouble: Error): void => globalThis.reportError?.(trouble);
+function report(trouble: Error): void {
+  if (globalThis.reportError) {
+    globalThis.reportError(trouble);
+  } else {
+    globalThis.process?.emitWarning(trouble);
+  }
+}

@@ -12,13 +12,17 @@ const usage = `
 After the same command, write:
   <name> --help           to see what a tool takes and answers with
   --root <folder> <name>  to use the tools of another repository
+  --beside <folder>       after --root: a repository whose tools and formats count too
 How to make a tool: ${join(import.meta.dirname, "README.md")}
 `;
 
-const mcpUsage = (root: string): string => `mcp: Offer the tools to an agent over MCP
+const mcpUsage = ({
+  root,
+  beside,
+}: ReturnType<typeof takePlaces>): string => `mcp: Offer the tools to an agent over MCP
 
 It waits for an agent on standard input. Let the agent start it with:
-  node "${import.meta.filename}" --root "${resolve(root)}" mcp
+  node "${import.meta.filename}" --root "${resolve(root)}"${beside ? ` --beside "${resolve(beside)}"` : ""} mcp
 `;
 
 function list({ tools, programs }: Toolbox): string {
@@ -103,19 +107,32 @@ function letReaderLeave(error: NodeJS.ErrnoException): void {
 
 const needsEveryTool = ["", "--help", "mcp"];
 
+function takePlaces(words: string[]) {
+  const folderAfter = (flag: string): string | undefined => {
+    if (words[0] !== flag) {
+      return undefined;
+    }
+    const [, folder = ""] = words.splice(0, 2);
+    return existsSync(folder)
+      ? folder
+      : refuse(`There is no folder "${folder}". Write ${flag} <folder> before the name of a tool.`);
+  };
+  return { root: folderAfter("--root") ?? ".", beside: folderAfter("--beside") };
+}
+
 async function answer(words: string[]): Promise<void> {
-  const [root = "", wanted = "", ...rest] =
-    words[0] === "--root" ? words.slice(1) : [".", ...words];
+  const places = takePlaces(words);
+  const [wanted = "", ...rest] = words;
   const isServing = wanted === "mcp" && rest.length === 0;
   if (!isServing) {
     process.stdout.on("error", letReaderLeave);
     process.stderr.on("error", letReaderLeave);
   }
-  if (!existsSync(root)) {
-    refuse(`There is no folder "${root}". Write --root <folder> before the name of a tool.`);
-  }
   const { openToolbox } = await withPackages(import("./tools.ts"));
-  const toolbox = await openToolbox(root, needsEveryTool.includes(wanted) ? {} : { only: wanted });
+  const toolbox = await openToolbox(places.root, {
+    beside: places.beside,
+    only: needsEveryTool.includes(wanted) ? undefined : wanted,
+  });
   for (const problem of toolbox.problems) {
     process.stderr.write(`${problem}\n`);
   }
@@ -133,7 +150,7 @@ async function answer(words: string[]): Promise<void> {
     const { serveMcp } = await withPackages(import("./mcp-server.ts"));
     serveMcp(toolbox);
   } else if (wanted === "mcp") {
-    process.stdout.write(mcpUsage(root));
+    process.stdout.write(mcpUsage(places));
   } else if (["", "--help"].includes(wanted)) {
     process.stdout.write(list(toolbox));
   } else {

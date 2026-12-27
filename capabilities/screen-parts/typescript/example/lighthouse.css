@@ -12,9 +12,13 @@
   gap: calc(1.125 * var(--u));
 }
 .controls label,
-.log h3 {
+.named {
   display: grid;
   gap: calc(0.375 * var(--u));
+}
+.controls label,
+.named,
+.log h3 {
   color: var(--on-paint-soft);
   font-size: var(--body);
 }

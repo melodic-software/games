@@ -3,12 +3,14 @@ import { join } from "node:path";
 import { fileAt, pagesFrom, serveLocally } from "@melodic-software/local-server";
 
 import type { PictureRound } from "./generated/picture-round.ts";
+import type { PictureRoundOne } from "./generated/picture-round-1.ts";
 import type { PictureTally } from "./generated/picture-tally.ts";
+import { roundOfToday } from "./older-files.ts";
 import type { Saving } from "./rank-page/messages.ts";
 import { openRankingTable } from "./ranking-table.ts";
 
 interface Given {
-  readonly rounds: readonly PictureRound[];
+  readonly rounds: readonly (PictureRound | PictureRoundOne)[];
   readonly rankings: string;
   readonly by: string;
   readonly port: number;
@@ -19,8 +21,8 @@ const packages = {
   "@melodic-software/words": import.meta.resolve("@melodic-software/words"),
 };
 
-export async function run({ port, ...given }: Given): Promise<PictureTally> {
-  const table = openRankingTable(given);
+export async function run({ port, rounds, ...given }: Given): Promise<PictureTally> {
+  const table = openRankingTable({ ...given, rounds: rounds.map(roundOfToday) });
   const finished = Promise.withResolvers<PictureTally>();
   const folder = join(import.meta.dirname, "rank-page");
   await using server = await serveLocally({

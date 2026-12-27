@@ -48,6 +48,7 @@ const runningNothing = new Map([
   ["x-frame-options", "DENY"],
 ]);
 
+/** One request, answered under the same rules, for a server of Node that also has answers of its own. */
 export async function sendAnswer(
   given: Given,
   request: IncomingMessage,

@@ -2,8 +2,8 @@ import {
   type Box,
   cap,
   clamp,
+  countBadge,
   curtain,
-  fader,
   frames,
   icon,
   isStill,
@@ -21,6 +21,7 @@ import {
   saving,
   say,
   setLatched,
+  slider,
   softEnd,
   tokenOf,
   unitOf,
@@ -43,12 +44,13 @@ const night = screen.drawing(() => {
   paintNight(canvas, lamp, { color, unit: unitOf(screen.host) });
 });
 
-const strength = fader({
+const strength = slider({
   name: "Strength of the light",
   scale: { min: 0, max: 100, step: 1 },
   now: lamp.strength,
-  start: 50,
+  usual: 50,
   read: (value) => `${value} percent`,
+  backName: "Usual strength",
   change: (value) => {
     lamp.strength = value;
     night.wish();
@@ -127,6 +129,9 @@ const ships = make(
 );
 softEnd(ships);
 
+const passedBy = countBadge();
+passedBy.show(passed.length);
+
 const more = cap({ words: "Signals", icon: "down" }, () =>
   openMenu(more, "Signals", [
     { words: "Two short", note: "Come closer", choose: () => say(answer, "Two short.") },
@@ -171,7 +176,7 @@ const controls = make(
     light,
     cap({ words: "", icon: "reset", name: "Middle" }, middle, "square"),
   ),
-  make("label", {}, "Strength", strength.node),
+  make("div", { class: "named" }, "Strength", strength.node),
   make("label", {}, "Direction", turning.node),
   make("label", {}, "Weather", weather.node),
 );
@@ -181,7 +186,7 @@ function middle(): void {
 const log = make(
   "section",
   { class: "log panel takes-hands", "aria-label": "Ships" },
-  make("h3", {}, "Ships of this week"),
+  make("h3", { class: "row" }, "Ships of this week", passedBy.node),
   ships,
   note,
   make("div", { class: "row" }, keeper.node, trouble),

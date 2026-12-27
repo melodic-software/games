@@ -52,11 +52,13 @@ test("what this small reader does not know is told with its file, and only that 
     assert.match(told.pop() ?? "", /^office\/stapler\/words\/en\.json, "text": Only/);
   }
   Reflect.deleteProperty(globalThis, "reportError");
-  assert.equal(
-    wordsFrom({ en: { text: "{{x}}" } })("text"),
-    "‹{{x}}›",
-    "also where nobody listens",
-  );
+});
+
+test("A command that wrote a broken text said nothing about it.", (t) => {
+  const told = t.mock.method(process, "emitWarning", () => undefined);
+  const files = { en: { text: "{{x}}" } };
+  assert.equal(wordsFrom(files, { folder: "stapler/words" })("text"), "‹{{x}}›");
+  assert.match(String(told.mock.calls[0]?.arguments[0]), /stapler\/words\/en\.json, "text": Only/);
 });
 
 test("the test language is longer, has accents and brackets, and keeps what is filled in", () => {

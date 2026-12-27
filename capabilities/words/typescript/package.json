@@ -3,7 +3,10 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "exports": "./index.ts",
+  "exports": {
+    ".": "./index.ts",
+    "./message.ts": "./message.ts"
+  },
   "scripts": {
     "test": "node --test"
   }

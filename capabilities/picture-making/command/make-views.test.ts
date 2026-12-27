@@ -67,7 +67,7 @@ function studio(context: TestContext, name: string, answer?: (order: Order) => P
       folder: join(home, "tries"),
     },
     ...{ mostTries: 4, atOnce: 3, patience: 10 },
-    ...{ models: { ink: "ink-2" }, weekMustStay: 12, forget: true },
+    ...{ models: { ink: "ink-2" }, weekMustStay: 12, forget: true, looks: 0 },
   };
   const folder = join(home, "tries", "tin-kettle", "ink");
   return {

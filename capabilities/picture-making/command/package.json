@@ -3,11 +3,18 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
+  "exports": {
+    "./ask-for-picks.ts": "./ask-for-picks.ts",
+    "./asking.ts": "./asking.ts",
+    "./rankings.ts": "./rankings.ts",
+    "./rounds.ts": "./rounds.ts"
+  },
   "scripts": {
     "test": "node --test"
   },
   "dependencies": {
     "@melodic-software/local-server": "*",
+    "@melodic-software/picture-table": "*",
     "@melodic-software/screen-parts": "*",
     "@melodic-software/words": "*",
     "image-size": "2.4.0"

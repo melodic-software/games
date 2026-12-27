@@ -19,6 +19,14 @@ test("what is kept under a name comes back, and the last one counts", async () =
   assert.equal(readFileSync(join(folder, "Low light.json"), "utf8"), '{\n  "lamp": 2\n}\n');
 });
 
+test("a folder in the folder keeps its own files", async () => {
+  const folder = newFolder();
+  const sets = jsonFolder(folder);
+  await sets.within("Kite 2").write("calm", { lamp: 1 });
+  assert.deepEqual(await sets.within("Kite 2").names(), ["calm"]);
+  assert.deepEqual([await sets.names(), readdirSync(folder)], [[], ["Kite 2"]]);
+});
+
 test("An empty message wiped out what was kept.", async () => {
   const sets = jsonFolder(newFolder());
   await sets.write("calm", { lamp: 1 });
@@ -41,6 +49,7 @@ test("A name that a page had chosen led to another folder.", async () => {
   for (const name of names) {
     await assert.rejects(sets.write(name, 1), Refusal, name);
     await assert.rejects(sets.read(name), Refusal, name);
+    assert.throws(() => sets.within(name), Refusal, name);
   }
   assert.deepEqual(readdirSync(folder), []);
 });

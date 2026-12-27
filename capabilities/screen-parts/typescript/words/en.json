@@ -3,6 +3,9 @@
   "keys.close": "Close",
   "keys.escape": "Esc",
 
+  "zoom.larger": "Larger",
+  "zoom.smaller": "Smaller",
+
   "comfort.letters": "Letters",
   "comfort.sizeOfLetters": "Size of the letters",
   "comfort.normal": "Normal",

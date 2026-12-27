@@ -18,7 +18,7 @@
       "entry": ["*.ts", "example/**/*.ts", "page/main.ts", "page/in-game.ts"]
     },
     "capabilities/picture-making/command": {
-      "entry": ["*.ts", "makers/*.ts", "rank-page/rank.ts"]
+      "entry": ["*.ts", "makers/*.ts", "pick-page/choose.ts", "rank-page/rank.ts"]
     },
     "experiments/*": {
       "entry": ["main.ts"]

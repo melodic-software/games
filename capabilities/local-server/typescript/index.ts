@@ -1,4 +1,4 @@
-export type { Answer, Answers, Asked } from "./answers.ts";
+export { type Answer, type Answers, type Asked, sendAnswer } from "./answers.ts";
 export { fileAt } from "./file-at.ts";
 export { forVite, type VitePlugin } from "./for-vite.ts";
 export { jsonFolder } from "./json-folder.ts";

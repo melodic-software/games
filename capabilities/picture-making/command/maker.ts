@@ -6,6 +6,8 @@ export interface MakerSettings {
   readonly weekMustStay: number;
   /** Whether a maker also deletes the conversation that it began for a picture. */
   readonly forget: boolean;
+  /** How often a maker that looks at its own picture does so, and makes it again. */
+  readonly looks: number;
 }
 
 export interface Order {
@@ -17,6 +19,7 @@ export interface Order {
   readonly model?: string;
   readonly weekMustStay: number;
   readonly forget: boolean;
+  readonly looks: number;
   /** Holds the references and nothing else, and is deleted afterwards. */
   readonly workFolder: string;
   /** Stop when this says so. */

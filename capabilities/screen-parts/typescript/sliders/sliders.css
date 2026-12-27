@@ -1,6 +1,6 @@
 .fader {
   height: calc(1.75 * var(--u));
-  padding: 0 calc(0.5 * var(--u));
+  padding: 0 var(--space-near);
   border-radius: var(--round);
   touch-action: none;
   cursor: pointer;
@@ -126,4 +126,14 @@
   border: calc(0.25 * var(--u) + 1px) solid transparent;
   border-top: calc(0.4375 * var(--u)) solid var(--needle);
   border-bottom: 0;
+}
+
+.slider {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(calc(4 * var(--u)), auto) auto;
+  align-items: center;
+  gap: var(--space-near);
+}
+.slider-value {
+  text-align: end;
 }

@@ -17,6 +17,7 @@ const order = (references: string[] = []): Order => ({
   references,
   weekMustStay: 0,
   forget: false,
+  looks: 0,
   workFolder: mkdtempSync(join(scratch, "claude-")),
   signal: AbortSignal.timeout(60_000),
 });

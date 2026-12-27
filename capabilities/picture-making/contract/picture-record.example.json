@@ -1,0 +1,16 @@
+{
+  "format": "picture-record",
+  "version": 1,
+  "by": "test",
+  "rows": [
+    {
+      "kind": "place",
+      "maker": "ink",
+      "shown": 1,
+      "picked": 1,
+      "best": 1,
+      "kept": ["The long shadows between the trees."],
+      "disliked": []
+    }
+  ]
+}

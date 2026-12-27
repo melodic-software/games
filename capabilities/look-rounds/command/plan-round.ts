@@ -1,5 +1,7 @@
 import { extname, relative } from "node:path";
 
+import { type PictureCopies, type Size, widthsUpTo } from "@melodic-software/picture-copies";
+
 import type { LookRound, Option, Question, Show } from "./generated/look-round.ts";
 import type {
   Piece,
@@ -8,7 +10,6 @@ import type {
   PlannedQuestion,
   PlannedShow,
 } from "./page/round/plan.ts";
-import { type PictureCopies, type Size, widthsUpTo } from "./picture-copies.ts";
 import { mistakesIn } from "./round-mistakes.ts";
 
 interface Given {

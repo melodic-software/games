@@ -1,18 +1,19 @@
 import { make, say } from "../screen/element.ts";
-import { type IconName, icon } from "./icon.ts";
+import { type IconName, icon, type OwnIcon } from "./icon.ts";
 
 interface CapFace {
   readonly words: string;
   readonly shortcut?: string;
-  readonly icon?: IconName;
+  readonly icon?: IconName | OwnIcon;
   readonly name?: string;
+  readonly class?: string;
 }
 
 type CapLook = "small" | "square" | "go" | "latch";
 
 /** A pale cap that stands on the panel. Pressing it does something at once. */
 export function cap(
-  { words, shortcut, icon: picture, name }: CapFace,
+  { words, shortcut, icon: picture, name, class: own = "" }: CapFace,
   press: () => void,
   ...looks: readonly CapLook[]
 ): HTMLButtonElement {
@@ -20,7 +21,7 @@ export function cap(
     "button",
     {
       type: "button",
-      class: ["cap", ...looks].join(" "),
+      class: ["cap", ...looks, own].join(" ").trim(),
       "aria-label": name,
       title: name,
       onclick: press,
@@ -38,12 +39,18 @@ export function setWords(node: HTMLButtonElement, words: string): void {
 
 /** A flat key for looking around. It lies lower than a cap, which decides something. */
 export function quietKey(
-  { words, shortcut, icon: picture, name }: CapFace,
+  { words, shortcut, icon: picture, name, class: own = "" }: CapFace,
   press: () => void,
 ): HTMLButtonElement {
   return make(
     "button",
-    { type: "button", class: "quiet", "aria-label": name, title: name, onclick: press },
+    {
+      type: "button",
+      class: `quiet ${own}`.trim(),
+      "aria-label": name,
+      title: name,
+      onclick: press,
+    },
     picture && icon(picture),
     words || undefined,
     shortcut ? make("kbd", {}, shortcut) : undefined,

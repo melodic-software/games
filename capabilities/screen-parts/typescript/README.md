@@ -23,8 +23,14 @@ await screen.ready;
 - **`styles` are for this screen alone.** They come last, so they win. A part of another package brings its own with `screen.wear(address)`.
 - **A person chooses** the size of the letters and the amount of movement in the sheet of keys, for all screens of the page. `?letters=largest` in the address shows a page in that size and remembers nothing.
 - **A wheel** says how many steps it was turned, and shows nothing by itself: answer with `show`.
-- **`cap` takes looks** after its press: `small`, `square`, `go` for the one that most people came for, and `latch` for one that stays down, with `setLatched`. `setWords` changes its words.
+- **`cap` takes looks** after its press: `small`, `square`, `go` for the one that most people came for, and `latch` for one that stays down, with `setLatched`. `setWords` changes its words. A key that the page places itself takes classes of its own as `class`, beside `words`.
 - **A lever, a fader and a wheel** take `look: "small"` for a row with other things. A lever with long words takes `look: "roomy"`, and puts them under each other where it is too narrow. Call its `show` once it can be seen, because only then it can measure.
+
+- **`slider`** is a fader with its value beside it, and a key that goes back to the usual one. `settle` is told once the hand lets go. `usualKey` is that key alone. Put neither into a `label`, because a click on the words would press the key.
+- **A tip comes by itself** for everything that has a `title`: its words, and the shortcut that stands on it. It does not come when they stand there already.
+- **`icon` and `cap` take a drawing** that only one page has as `{ name, lines }`, beside the names they know.
+- **`staysInView(node)`** holds something still while two fingers enlarge the page, and `seeWholeAgain()` shows the whole page again. `openZoomPlace()` shows a picture or a plan whole, and larger on request.
+- **On a phone** the keys show no shortcuts. `hasTouchKeys()` says whether somebody writes on the glass, and `isEnterToSend(event)` whether Enter ends what was written or begins a new line.
 
 ## Classes
 
@@ -34,6 +40,7 @@ A page may put these on elements of its own, and may place and size the node tha
 | --- | --- |
 | `panel` | The painted plate that keys stand on |
 | `sheet` | Pale paper, for a card or a `dialog` |
+| `tray` | A dark field that holds what belongs together |
 | `glass` | A dark window for figures and lists |
 | `bar` | A row of keys. An `hr` parts them |
 | `title`, `figures` | Large words. Numbers that stand under each other |
@@ -56,7 +63,7 @@ The colors are data, in [`colors.json`](look/colors.json): `import colors from "
 }
 ```
 
-Every size is a share of `--u`, the size of ordinary letters: 14 pixels in a small window, 16 at 1920 by 1080, 28 at 3840 by 2160.
+Everything keeps one of six distances: `--space-hair`, `--space-tight`, `--space-near`, `--space`, `--space-wide` and `--space-far`. Every size is a share of `--u`, the size of ordinary letters: 14 pixels in a small window, 16 at 1920 by 1080, 28 at 3840 by 2160.
 
 `tokenOf(node, "paint")` reads a name of the look for a canvas. A test measures whether every word can be read on what is behind it, by the contrast that [WCAG 2.2](https://www.w3.org/TR/WCAG22/#contrast-minimum) asks for.
 
