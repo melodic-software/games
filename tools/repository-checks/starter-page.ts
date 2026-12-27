@@ -17,7 +17,6 @@ const SETTLE_AFTER_LOAD_MS = 250;
 const STEERING_KEY = "ArrowRight";
 const STEERING_MS = 300;
 const SETTLE_AFTER_STEERING_MS = 100;
-const CANCELED_REQUEST = "net::ERR_ABORTED";
 
 export interface CheckSummary {
   readonly name: string;
@@ -113,10 +112,7 @@ function collectErrors(page: Page, errors: PageErrors): void {
     }
   });
   page.on("requestfailed", (request) => {
-    const reason = request.failure()?.errorText ?? "loading failed";
-    if (reason !== CANCELED_REQUEST) {
-      errors.network.push(reason);
-    }
+    errors.network.push(request.failure()?.errorText ?? "loading failed");
   });
 }
 

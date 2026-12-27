@@ -71,6 +71,27 @@ function isProcessRunningNonZombie(pid: number): boolean {
   return true;
 }
 
+test("a request of the starter that the browser gives up fails the check", async () => {
+  const page = {
+    on: (event: string, tell: (request: object) => void) => {
+      if (event === "requestfailed") {
+        tell({ failure: () => ({ errorText: "net::ERR_ABORTED" }) });
+      }
+    },
+    goto: () => Promise.resolve(null),
+    evaluate: () => Promise.resolve({}),
+    screenshot: () => Promise.resolve(),
+    keyboard: { down: () => Promise.resolve(), up: () => Promise.resolve() },
+  };
+  type Open = NonNullable<Parameters<typeof checkStarterPage>[0]["open"]>;
+  const browser = { newContext: async () => ({ newPage: async () => page }) };
+  const open = async () => browser as unknown as Awaited<ReturnType<Open>>;
+  const checks = await checkStarterPage({ baseUrl: "http://starter", evidenceDir: "", open });
+  const runtime = checks.find(({ name }) => name === "browser-runtime-clean");
+  assert.equal(runtime?.ok, false);
+  assert.match(runtime.detail, /networkErrors=2/u);
+});
+
 test("a page that never answers ends the check, and its browser is closed", {
   timeout: 10_000,
 }, async () => {
