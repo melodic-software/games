@@ -1,8 +1,9 @@
 import { cap, make, openMenu, say, setLatched, setWords } from "@melodic-software/screen-parts";
 
-import { otherSlot, type Slot, settingsIn } from "../book/value-book.ts";
+import { otherSlot, type Slot, settingsIn, titleOfSet } from "../book/value-book.ts";
 import { word } from "../words/own.ts";
-import type { PanelPiece, PanelState, SavedSet, SetStore } from "./panel-parts.ts";
+import type { PanelPiece, PanelState } from "./panel-parts.ts";
+import type { SavedSet, SetStore } from "./preset-store.ts";
 
 interface Given {
   readonly state: PanelState;
@@ -42,7 +43,7 @@ export function compareTray({ state, store, keys, showBoth }: Given): CompareTra
     const saved = await savedSets(subject);
     openMenu(beside, word("sets.set", { set: slot }), [
       {
-        words: word("sets.start"),
+        words: titleOfSet(),
         note: word("sets.asItBegan"),
         choose: put(() => book.loadStart(subject)),
       },
@@ -155,7 +156,7 @@ export function compareTray({ state, store, keys, showBoth }: Given): CompareTra
       const active = book.activeOf(subject);
       for (const { slot, name, edited, use } of rows) {
         const own = book.nameOf(subject, slot);
-        const called = own || word("sets.start");
+        const called = titleOfSet(own);
         name.classList.toggle("set-start", own === "");
         name.translate = own === "";
         setLatched(use, slot === active);

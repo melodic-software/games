@@ -1,5 +1,5 @@
 import type { Values } from "../generated/values.ts";
-import { word } from "../words/own.ts";
+import { word } from "./words/own.ts";
 
 export type { Values };
 export type Value = Values["values"][string];

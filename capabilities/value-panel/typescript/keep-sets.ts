@@ -1,6 +1,6 @@
 import { type Answers, jsonFolder, Refusal } from "@melodic-software/local-server";
 
-import type { SavedSet } from "./panel/panel-parts.ts";
+import type { SavedSet } from "./panel/preset-store.ts";
 import { word } from "./words/own.ts";
 
 /** What savedSets asks the server of the page for. Each set is a file, in one folder for each subject. */

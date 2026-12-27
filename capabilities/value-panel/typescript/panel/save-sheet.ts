@@ -1,14 +1,19 @@
 import { cap, make, reasonOf, say, withinTime } from "@melodic-software/screen-parts";
 
+import type { ValueBook } from "../book/value-book.ts";
 import { word } from "../words/own.ts";
-import type { PanelState, SetStore } from "./panel-parts.ts";
+import type { SetStore } from "./preset-store.ts";
 
 const milliseconds = 8000;
 const closesAfter = 500;
 
+interface Given {
+  readonly book: ValueBook;
+  readonly subjectNow: () => string;
+}
+
 /** Asks for a name and saves the set in use under it. The words stay when saving fails. */
-export function saveSheet(state: PanelState, store: SetStore) {
-  const { book } = state;
+export function saveSheet({ book, subjectNow }: Given, store: SetStore) {
   const input = make("input", { class: "field", "aria-label": word("save.name") });
   const told = make("p", { class: "save-told", role: "status" });
   const save = cap(
@@ -47,7 +52,7 @@ export function saveSheet(state: PanelState, store: SetStore) {
   node.addEventListener("keydown", (event) => event.stopPropagation());
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
-    const { subject } = state;
+    const subject = subjectNow();
     const name = input.value.trim();
     save.disabled = true;
     say(told, word("save.saving"));
@@ -68,7 +73,7 @@ export function saveSheet(state: PanelState, store: SetStore) {
   return {
     node,
     open(): void {
-      const { subject } = state;
+      const subject = subjectNow();
       say(title, word("save.titleOf", { subject: book.titleOf(subject) }));
       input.value = book.nameOf(subject, book.activeOf(subject));
       check();

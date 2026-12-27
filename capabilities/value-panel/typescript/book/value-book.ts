@@ -1,5 +1,5 @@
-import { word } from "../words/own.ts";
 import { fitting, type Setting, type Value, type Values } from "./value.ts";
+import { word } from "./words/own.ts";
 
 export type Slot = "A" | "B";
 export type Settings = Readonly<Record<string, Setting>>;
@@ -51,6 +51,9 @@ export interface History {
 }
 
 const startName = "";
+/** What a person reads for a set. The one that the values began with has no name of its own. */
+export const titleOfSet = (name = startName): string => name || word("sets.start");
+
 export const otherSlot: Readonly<Record<Slot, Slot>> = { A: "B", B: "A" };
 
 export const settingsIn = ({ values }: Values): Settings =>
@@ -266,7 +269,7 @@ export class ValueBook {
     this.#pagesOf(subject).kept.set(name, { ...this.settingsOf(subject), ...to });
     this.#record({
       subject,
-      words: word("history.set", { name: name || word("sets.start") }),
+      words: word("history.set", { name: titleOfSet(name) }),
       to,
       name,
     });

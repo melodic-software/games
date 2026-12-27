@@ -1,4 +1,4 @@
-import type { Values } from "@melodic-software/value-panel";
+import type { Values } from "../book/value.ts";
 
 export const kites = {
   format: "values",
