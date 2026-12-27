@@ -103,6 +103,21 @@ refuses("one package that reaches into another by its path", /read\.ts reaches o
   addWholeTool(root, "flags");
   put(root, `${whole}/node/read.ts`, 'import "../../counting/typescript/index.ts";\n');
 });
+const cardWithAdapters = (root: string): void => {
+  const folder = addWholeTool(root, "flags");
+  put(root, `${folder}/commands/wave.tool.json`, {
+    settings: { count: { adapters: "../../counting/typescript/counters" } },
+  });
+};
+accepts("a tool whose adapters lie in a package that it asks for", (root) => {
+  cardWithAdapters(root);
+  merge(root, `${whole}/package.json`, { dependencies: { "@melodic-software/counting": "*" } });
+});
+refuses(
+  "a tool whose adapters lie in a package that it does not ask for",
+  /wave\.tool\.json reaches outside its own folder/,
+  cardWithAdapters,
+);
 refuses("a loose file at the top of a package", /flags\/notes\.txt lies loose/, (root) => {
   addWholeTool(root, "flags");
   put(root, `${whole}/notes.txt`, "Wave\n");

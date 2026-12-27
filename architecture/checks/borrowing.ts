@@ -47,11 +47,23 @@ interface File {
   readonly text: string;
 }
 
-function checkPaths(
-  { root, everyoneCanRead }: Repository,
-  { owner, path, text }: File,
-  report: Report,
-): void {
+function isAdapterAskedFor(
+  { packages }: Repository,
+  { owner, path }: File,
+  reached: string,
+): boolean {
+  const own = packages.find(({ folder }) => folder === owner.folder);
+  const other = packages.find(({ folder }) => reached.startsWith(`${folder}/`));
+  return (
+    path.endsWith(".tool.json") &&
+    other !== undefined &&
+    own?.manifest["dependencies"]?.[other.name] !== undefined
+  );
+}
+
+function checkPaths(repository: Repository, file: File, report: Report): void {
+  const { root, everyoneCanRead } = repository;
+  const { owner, path, text } = file;
   const linksParts = !everyoneCanRead && manifests.includes(basename(path));
   const opensCopy = !everyoneCanRead && basename(path) === settingsOfServer;
   const linksTools = matches(path.slice(owner.folder.length + 1), owner.linksToolsFrom);
@@ -62,6 +74,7 @@ function checkPaths(
       reached.endsWith(".schema.json") ||
       (!owner.isHome && reached.startsWith(join(dirname(owner.folder), "contract"))) ||
       (linksTools && reached.startsWith("capabilities/")) ||
+      isAdapterAskedFor(repository, file, reached) ||
       (linksParts && sharedPartIn(join(root, reached))) ||
       (opensCopy && isCopy(join(root, reached)));
     if (!allowed) {
