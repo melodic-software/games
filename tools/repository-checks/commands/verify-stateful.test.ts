@@ -1,16 +1,13 @@
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import process from "node:process";
 import test from "node:test";
 
-import {
-  runBrowserVerification,
-  startStarterServer,
-  verifyHttpContracts,
-} from "./verify-stateful.ts";
+import { checkStarterPage } from "../starter-page.ts";
+import { startStarterServer, verifyHttpContracts } from "./verify-stateful.ts";
 
 test("starter stateful verification server serves stripped TypeScript, HTML, and SVG", async () => {
   const starterDir = path.resolve(import.meta.dirname, "..", "create-game", "templates", "browser");
@@ -74,57 +71,60 @@ function isProcessRunningNonZombie(pid: number): boolean {
   return true;
 }
 
-test("a browser that starts and then never answers ends the check, and leaves nothing behind", {
-  skip: process.platform === "win32",
+test("a page that never answers ends the check, and its browser is closed", {
   timeout: 10_000,
-}, async (context) => {
-  const sandboxDir = fs.mkdtempSync(path.join(os.tmpdir(), "verify-stateful-silent-"));
-  const profilesBefore = process.env["TMPDIR"];
-  process.env["TMPDIR"] = path.join(sandboxDir, "tmp");
-  context.after(() => {
-    if (profilesBefore === undefined) {
-      delete process.env["TMPDIR"];
-    } else {
-      process.env["TMPDIR"] = profilesBefore;
-    }
-    fs.rmSync(sandboxDir, { recursive: true, force: true });
+}, async () => {
+  let isClosed = false;
+  const silentPage = {
+    on: () => undefined,
+    goto: () => Promise.resolve(null),
+    evaluate: () => new Promise(() => undefined),
+  };
+  const silentBrowser = { newContext: async () => ({ newPage: async () => silentPage }) };
+  type Open = NonNullable<Parameters<typeof checkStarterPage>[0]["open"]>;
+  const open = async (cleanUp: AsyncDisposableStack) => {
+    cleanUp.defer(() => {
+      isClosed = true;
+    });
+    return silentBrowser as unknown as Awaited<ReturnType<Open>>;
+  };
+  const check = checkStarterPage({
+    baseUrl: "http://127.0.0.1:1",
+    evidenceDir: os.tmpdir(),
+    open,
+    limitMilliseconds: 500,
   });
-  const pidFile = path.join(sandboxDir, "silent-chrome.pid");
-  const silentChrome = path.join(sandboxDir, "silent-chrome.cjs");
-  fs.writeFileSync(
-    silentChrome,
-    `#!${process.execPath}
-require("node:fs").writeFileSync(${JSON.stringify(pidFile)}, String(process.pid));
-const server = require("node:http").createServer(() => {});
-server.listen(0, "127.0.0.1", () => {
-  console.error("DevTools listening on ws://127.0.0.1:" + server.address().port + "/devtools");
-});
-`,
-    { mode: 0o755 },
-  );
-  await assert.rejects(
-    runBrowserVerification({
-      baseUrl: "http://127.0.0.1:1",
-      chromeBin: silentChrome,
-      evidenceDir: sandboxDir,
-      limitMilliseconds: 1_500,
-    }),
-    /not done after 1\.5 seconds/u,
-  );
-  assert.equal(isProcessRunningNonZombie(Number(fs.readFileSync(pidFile, "utf8"))), false);
-  assert.deepEqual(fs.readdirSync(path.join(sandboxDir, "tmp")), []);
+  await assert.rejects(check, /not done after 0\.5 seconds/u);
+  assert.equal(isClosed, true);
 });
 
-test("SIGTERM during Chromium startup terminates the browser child and removes its isolated profile", {
+const chromiumIn = (folder: string): string =>
+  execFileSync(
+    process.execPath,
+    [
+      "--input-type=module",
+      "--eval",
+      'const { chromium } = await import("playwright-core"); console.log(chromium.executablePath());',
+    ],
+    {
+      cwd: import.meta.dirname,
+      encoding: "utf8",
+      env: { ...process.env, PLAYWRIGHT_BROWSERS_PATH: folder },
+    },
+  ).trim();
+
+test("SIGTERM during Chromium startup leaves no browser and no profile behind", {
   skip: process.platform === "win32",
 }, async () => {
   const sandboxDir = fs.mkdtempSync(path.join(os.tmpdir(), "verify-stateful-sigterm-"));
   const tempProfilesRoot = path.join(sandboxDir, "tmp");
   const evidenceDir = path.join(sandboxDir, "evidence");
   const pidFile = path.join(sandboxDir, "fake-chrome.pid");
-  const fakeChrome = path.join(sandboxDir, "fake-chrome.sh");
+  const browsersRoot = path.join(sandboxDir, "browsers");
+  const fakeChrome = chromiumIn(browsersRoot);
   fs.mkdirSync(tempProfilesRoot, { recursive: true });
-  fs.writeFileSync(fakeChrome, `#!/bin/sh\necho $$ > "${pidFile}"\nexec sleep 30\n`, {
+  fs.mkdirSync(path.dirname(fakeChrome), { recursive: true });
+  fs.writeFileSync(fakeChrome, `#!/bin/sh\necho $$ > "${pidFile}"\nexec sleep 2\n`, {
     mode: 0o755,
   });
 
@@ -134,7 +134,7 @@ test("SIGTERM during Chromium startup terminates the browser child and removes i
     cwd: repoRoot,
     env: {
       ...process.env,
-      CHROME_BIN: fakeChrome,
+      PLAYWRIGHT_BROWSERS_PATH: browsersRoot,
       TMPDIR: tempProfilesRoot,
       STATEFUL_VERIFY_EVIDENCE_DIR: evidenceDir,
     },
@@ -172,10 +172,7 @@ test("SIGTERM during Chromium startup terminates the browser child and removes i
     }
     assert.equal(childAlive, false, "fake Chromium child process survived SIGTERM");
 
-    const remainingProfiles = fs
-      .readdirSync(tempProfilesRoot)
-      .filter((entry) => entry.startsWith("browser-profile-"));
-    assert.deepEqual(remainingProfiles, []);
+    assert.deepEqual(fs.readdirSync(tempProfilesRoot), []);
   } finally {
     if (verifier.exitCode === null && !verifier.killed) {
       verifier.kill("SIGKILL");

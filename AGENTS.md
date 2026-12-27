@@ -10,7 +10,7 @@ Shared game tools, experiments and games, for any engine. Everybody can read thi
 - Design each thing as a small block that any game could take, also when only one game wants it now: one job, nothing about a game inside, and what differs is handed in, such as words, colors, numbers and rules. What is special about a game plugs in from that game. If there is no time to build it so, still cut it so, and say what is missing.
 - An agent can use each block without a screen: a command starts it, and its state can be read as text.
 - Before you finish, run `npm run check`. Repeat any `NOT CHECKED` lines in your report, and check what they name yourself.
-- For automated browser runs, use `tools/repository-checks/checks/browser-isolation.ts` (headless, temp profile, pointer-lock stub) and clean up browser processes on exit.
+- For automated browser runs, use `libraries/browser-launcher` (headless, temp profile, pointer-lock stub, clean-up on exit).
 - Before adding any third-party asset, verify the original maker's provenance (not just a repackager's license tag) and respect site `robots.txt` and automated-fetch rules; record it with `npm run record -- <file>`.
 - Two branches that both changed `package-lock.json`: take the one from `main`, then run `npm install`.
 - Report two verdicts apart: whether it works, and whether it looks good. Say what was adopted, what was written by hand and what is faked.
