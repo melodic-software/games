@@ -16,7 +16,7 @@
     "provenBy": {
       "type": "string",
       "minLength": 1,
-      "description": "Needed by a library with fewer than two real uses here: who uses it, and which use comes next. A game in a private repository counts, and is never named. Printed at the end of every run."
+      "description": "Who uses it outside of this repository. A game in a private repository counts, and is never named."
     },
     "start": {
       "type": "array",

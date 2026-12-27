@@ -1,13 +1,6 @@
 import { importsIn, isCode } from "../imports.ts";
 import type { Report } from "../report.ts";
-import {
-  filesIn,
-  isText,
-  matches,
-  type Repository,
-  readCapability,
-  readText,
-} from "../repository.ts";
+import { filesIn, isText, matches, type Repository, readText } from "../repository.ts";
 
 const promisedTest = /\b(?:describe|it|suite|test)\.todo\(|\btodo:\s*(?:true\b|["'`])/;
 const proofless = [
@@ -17,7 +10,7 @@ const proofless = [
   "**/fixtures/**",
 ];
 
-/** A part is general because two uses agree on it, not because somebody hopes so. */
+/** A part may be shared with one use or none. What it promises to test must be tested. */
 export function checkUses(repository: Repository, report: Report): void {
   for (const { folder } of repository.pieces) {
     for (const path of promisedTests(repository, folder)) {
@@ -28,36 +21,6 @@ export function checkUses(repository: Repository, report: Report): void {
       );
     }
   }
-  for (const name of repository.capabilities) {
-    const isLibrary = repository.pieces.some(
-      ({ capability, host }) => capability === name && host !== "command",
-    );
-    if (!isLibrary) {
-      continue;
-    }
-    const users = realUsers(repository, name);
-    if (users.length < 2) {
-      sayHowFewUse(repository, { name, users }, report);
-    }
-  }
-}
-
-function sayHowFewUse(
-  { root }: Repository,
-  { name, users }: { name: string; users: string[] },
-  report: Report,
-): void {
-  const folder = `capabilities/${name}`;
-  const { provenBy } = readCapability(root, name);
-  if (provenBy) {
-    report.cannotCheck(folder, `Whether it fits a second real use. Proven by: ${provenBy}`);
-    return;
-  }
-  report.refuse(
-    folder,
-    `has ${users.length === 0 ? "no real use" : `only one real use, ${users[0]},`} and does not say so`,
-    'Keep it inside the one that uses it. If more uses are in private repositories, or the next one is known, say it in "provenBy" in capability.json. Never name a private game',
-  );
 }
 
 /** Which games, experiments and other parts build on this part. A starter, a test, and whoever only promises tests do not count. */
