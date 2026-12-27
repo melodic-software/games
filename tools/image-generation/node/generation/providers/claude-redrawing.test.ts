@@ -6,9 +6,11 @@ import test, { type TestContext } from "node:test";
 import { onlyPrograms, scratch } from "../../fixtures/only-programs.ts";
 import { drawingOf, photographing } from "../../fixtures/pretend-claude.ts";
 import type { Order } from "../provider.ts";
+import { askMaker, patienceFor } from "../request-image.ts";
+import * as claudeRedrawing from "./claude-redrawing.ts";
 import { make } from "./claude-redrawing.ts";
 
-const order = (looks: number): Order => ({
+const order = (looks: number, deadline?: number): Order => ({
   words: "A paper lantern",
   shape: "3:2",
   references: [],
@@ -17,6 +19,7 @@ const order = (looks: number): Order => ({
   looks,
   workFolder: mkdtempSync(join(scratch, "claude-")),
   signal: AbortSignal.timeout(60_000),
+  ...(deadline === undefined ? {} : { deadline }),
 });
 
 function claudeSays(context: TestContext, answers: readonly string[]) {
@@ -89,4 +92,42 @@ test("a redrawing stops when it is content, and keeps the last drawing that load
       isLoud,
     );
   }
+});
+
+test("each redrawing look names its turn and remaining seconds, and askMaker scales patience per pass", async (context) => {
+  context.mock.method(console, "error", () => {});
+  const settings = { models: {}, weekMustStay: 0, forget: false, looks: 3 };
+  assert.equal(patienceFor(claudeRedrawing, 600, settings), 2400);
+
+  const { tasks } = claudeSays(context, [
+    drawingOf("one"),
+    `- Fix proportions\n${drawingOf("two")}`,
+    `- Sharpen highlights\n${drawingOf("three")}`,
+  ]);
+  const deadline = Date.now() + 180_000;
+  await make(order(2, deadline), photographing);
+  const prompts = tasks().map(([, task]) => task ?? "");
+  assert.doesNotMatch(prompts[0] ?? "", /This is look /);
+  assert.match(prompts[1] ?? "", /This is look 1 of 2; about (17[5-9]|180) seconds remain\./);
+  assert.match(prompts[2] ?? "", /This is look 2 of 2; about (17[5-9]|180) seconds remain\./);
+
+  const { tasks: askedTasks } = claudeSays(context, [
+    drawingOf("one"),
+    `- Refine edges\n${drawingOf("two")}`,
+  ]);
+  const place = join(mkdtempSync(join(scratch, "scaled-")), "out");
+  await askMaker(
+    {
+      maker: claudeRedrawing,
+      words: "A paper lantern",
+      shape: "3:2",
+      references: [],
+      settings: { models: {}, weekMustStay: 0, forget: false, looks: 1 },
+      patience: 600,
+      claimPlace: () => Promise.resolve(place),
+    },
+    photographing,
+  );
+  const scaledPrompt = askedTasks()[1]?.[1] ?? "";
+  assert.match(scaledPrompt, /This is look 1 of 1; about 1(19[0-9]|200) seconds remain\./);
 });
