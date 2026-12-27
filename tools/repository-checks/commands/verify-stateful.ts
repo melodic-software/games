@@ -415,6 +415,43 @@ function terminateChild(proc: ChildProcess | null): void {
   }
 }
 
+async function reapChild(proc: ChildProcess | null, timeoutMs = 1_000): Promise<void> {
+  if (!proc) {
+    return;
+  }
+  const alreadyExited = proc.exitCode !== null || proc.signalCode !== null;
+  if (alreadyExited) {
+    proc.stdout?.destroy();
+    proc.stderr?.destroy();
+    return;
+  }
+  const exited = new Promise<void>((resolve) => {
+    const timer = setTimeout(resolve, timeoutMs);
+    timer.unref();
+    proc.once("exit", () => {
+      clearTimeout(timer);
+      resolve();
+    });
+  });
+  terminateChild(proc);
+  await exited;
+}
+
+function removeProfileSafely(profile: {
+  readonly dir: string;
+  readonly cleanup: () => void;
+}): void {
+  try {
+    fs.rmSync(profile.dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
+  } catch {
+    try {
+      profile.cleanup();
+    } catch {
+      void 0;
+    }
+  }
+}
+
 async function waitForDebugPort(proc: ChildProcess): Promise<number> {
   return new Promise<number>((resolve, reject) => {
     let stderrBuf = "";
@@ -422,6 +459,10 @@ async function waitForDebugPort(proc: ChildProcess): Promise<number> {
       terminateChild(proc);
       reject(new Error(`Timed out waiting for Chromium DevTools port: ${stderrBuf}`));
     }, CHROME_START_TIMEOUT_MS);
+    proc.once("error", (error) => {
+      clearTimeout(timer);
+      reject(new Error(`Failed to spawn Chromium: ${error.message}`));
+    });
     proc.stderr?.on("data", (chunk: Buffer) => {
       stderrBuf += chunk.toString("utf8");
       const match = /DevTools listening on ws:\/\/127\.0\.0\.1:(\d+)\//u.exec(stderrBuf);
@@ -469,12 +510,19 @@ async function connectPageSession(debugPort: number, initScript: string): Promis
   return cdp;
 }
 
-async function measureStarterCanvas(cdp: CdpSession): Promise<CanvasMetrics> {
+async function measureStarterCanvas(
+  cdp: CdpSession,
+  viewportWidth: number,
+): Promise<CanvasMetrics> {
   return cdp.evaluate<CanvasMetrics>(`(async () => {
     await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
     const canvas = document.querySelector("canvas");
     const output = document.querySelector("output");
-    const docOverflow = Math.max(0, document.documentElement.scrollWidth - window.innerWidth);
+    const docOverflow = Math.max(
+      0,
+      document.documentElement.scrollWidth - ${viewportWidth},
+      document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
     const pointerLockGuarded =
       typeof Element !== "undefined" &&
       String(Element.prototype.requestPointerLock).includes("Promise.resolve");
@@ -529,7 +577,8 @@ async function runBrowserVerification(params: {
   let proc: ChildProcess | null = null;
   let cdp: CdpSession | null = null;
   let cleanedUp = false;
-  const cleanup = (): void => {
+  let signalHandling = false;
+  const cleanupSync = (): void => {
     if (cleanedUp) {
       return;
     }
@@ -540,18 +589,36 @@ async function runBrowserVerification(params: {
       void 0;
     }
     terminateChild(proc);
-    profile.cleanup();
+    removeProfileSafely(profile);
+  };
+  const cleanupAsync = async (): Promise<void> => {
+    if (cleanedUp) {
+      return;
+    }
+    cleanedUp = true;
+    try {
+      cdp?.close();
+    } catch {
+      void 0;
+    }
+    await reapChild(proc);
+    removeProfileSafely(profile);
   };
   const terminationSignals: readonly NodeJS.Signals[] = ["SIGINT", "SIGTERM", "SIGHUP"];
   const handleSignal = (signal: NodeJS.Signals): void => {
-    cleanup();
+    if (signalHandling) {
+      return;
+    }
+    signalHandling = true;
     const exitCode = signal === "SIGINT" ? 130 : signal === "SIGTERM" ? 143 : 129;
-    process.exit(exitCode);
+    void cleanupAsync().finally(() => {
+      process.exit(exitCode);
+    });
   };
   for (const signal of terminationSignals) {
     process.once(signal, handleSignal);
   }
-  process.once("exit", cleanup);
+  process.once("exit", cleanupSync);
   const pageErrors: string[] = [];
   const consoleErrors: string[] = [];
   const networkErrors: string[] = [];
@@ -571,6 +638,12 @@ async function runBrowserVerification(params: {
         consoleErrors.push("console.error");
       }
     });
+    cdp.on("Log.entryAdded", (event) => {
+      const entry = isPlainRecord(event.entry) ? event.entry : {};
+      if (entry.level === "error") {
+        consoleErrors.push(String(entry.text ?? "browser log error"));
+      }
+    });
     cdp.on("Network.responseReceived", (event) => {
       const response = isPlainRecord(event.response) ? event.response : {};
       const status = typeof response.status === "number" ? response.status : 0;
@@ -578,10 +651,16 @@ async function runBrowserVerification(params: {
         networkErrors.push(`${status} ${String(response.url ?? "")}`);
       }
     });
+    cdp.on("Network.loadingFailed", (event) => {
+      if (event.canceled === true) {
+        return;
+      }
+      networkErrors.push(String(event.errorText ?? "loading failed"));
+    });
 
     await cdp.setViewport(DESKTOP_VIEWPORT);
     await cdp.navigate(`${params.baseUrl}/`);
-    const beforeSteer = await measureStarterCanvas(cdp);
+    const beforeSteer = await measureStarterCanvas(cdp, DESKTOP_VIEWPORT.width);
     await cdp.screenshot(path.join(params.evidenceDir, "starter-desktop-1280.png"));
 
     await cdp.send("Input.dispatchKeyEvent", {
@@ -596,11 +675,11 @@ async function runBrowserVerification(params: {
       code: "ArrowRight",
     });
     await sleep(100);
-    const afterSteer = await measureStarterCanvas(cdp);
+    const afterSteer = await measureStarterCanvas(cdp, DESKTOP_VIEWPORT.width);
 
     await cdp.setViewport(MOBILE_VIEWPORT);
     await cdp.navigate(`${params.baseUrl}/`);
-    const mobile = await measureStarterCanvas(cdp);
+    const mobile = await measureStarterCanvas(cdp, MOBILE_VIEWPORT.width);
     await cdp.screenshot(path.join(params.evidenceDir, "starter-mobile-390.png"));
 
     return [
@@ -635,16 +714,15 @@ async function runBrowserVerification(params: {
     for (const signal of terminationSignals) {
       process.off(signal, handleSignal);
     }
-    process.off("exit", cleanup);
-    cleanup();
+    process.off("exit", cleanupSync);
+    await cleanupAsync();
   }
 }
 
 async function main(): Promise<void> {
-  const evidenceDir = path.resolve(
-    process.env.STATEFUL_VERIFY_EVIDENCE_DIR ||
-      path.join(os.tmpdir(), "games-stateful-verification"),
-  );
+  const evidenceDir = process.env.STATEFUL_VERIFY_EVIDENCE_DIR
+    ? path.resolve(process.env.STATEFUL_VERIFY_EVIDENCE_DIR)
+    : fs.mkdtempSync(path.join(os.tmpdir(), "games-stateful-verification-"));
   const chromeBin = resolveChromiumBinary();
   if (!chromeBin && process.env.STATEFUL_VERIFY_IN_CONTAINER !== "1") {
     const dockerBin = resolveCommandPath("docker");
@@ -679,6 +757,7 @@ async function main(): Promise<void> {
     for (const check of checks) {
       process.stdout.write(`${check.ok ? "PASS" : "FAIL"} ${check.name}: ${check.detail}\n`);
     }
+    process.stdout.write(`EVIDENCE ${evidenceDir}\n`);
     if (failed.length > 0) {
       process.exit(1);
     }

@@ -8,7 +8,7 @@ import test from "node:test";
 
 import { startStarterServer, verifyHttpContracts } from "./verify-stateful.ts";
 
-test("starter stateful verification server serves stripped TypeScript, HTML, and SVG while rejecting traversal", async () => {
+test("starter stateful verification server serves stripped TypeScript, HTML, and SVG", async () => {
   const starterDir = path.resolve(import.meta.dirname, "..", "create-game", "templates", "browser");
   const server = await startStarterServer(starterDir);
   try {
@@ -22,13 +22,53 @@ test("starter stateful verification server serves stripped TypeScript, HTML, and
     const jsText = await mainJs.text();
     assert.match(jsText, /requestAnimationFrame/u);
     assert.doesNotMatch(jsText, /: void\b/u);
-
-    const traversal = await fetch(`${server.baseUrl}/..%2f..%2f..%2fpackage.json`);
-    assert.equal(traversal.status, 404);
   } finally {
     await server.close();
   }
 });
+
+test("starter server rejects symlinks escaping its root while serving normal files", {
+  skip: process.platform === "win32",
+}, async () => {
+  const sandboxDir = fs.mkdtempSync(path.join(os.tmpdir(), "verify-stateful-root-"));
+  const rootDir = path.join(sandboxDir, "root");
+  const outsideFile = path.join(sandboxDir, "secret.txt");
+  fs.mkdirSync(rootDir, { recursive: true });
+  fs.writeFileSync(path.join(rootDir, "index.html"), "<!doctype html><p>ok</p>", "utf8");
+  fs.writeFileSync(outsideFile, "outside", "utf8");
+  fs.symlinkSync(outsideFile, path.join(rootDir, "escape.txt"));
+
+  const server = await startStarterServer(rootDir);
+  try {
+    const okRes = await fetch(`${server.baseUrl}/index.html`);
+    assert.equal(okRes.status, 200);
+    assert.match(await okRes.text(), /<p>ok<\/p>/u);
+
+    const escapeRes = await fetch(`${server.baseUrl}/escape.txt`);
+    assert.equal(escapeRes.status, 404);
+  } finally {
+    await server.close();
+    fs.rmSync(sandboxDir, { recursive: true, force: true });
+  }
+});
+
+function isProcessRunningNonZombie(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+  } catch {
+    return false;
+  }
+  if (process.platform === "linux") {
+    try {
+      const stat = fs.readFileSync(`/proc/${pid}/stat`, "utf8");
+      const state = stat.slice(stat.lastIndexOf(")") + 2, stat.lastIndexOf(")") + 3);
+      return state !== "Z";
+    } catch {
+      return false;
+    }
+  }
+  return true;
+}
 
 test("SIGTERM during Chromium startup terminates the browser child and removes its isolated profile", {
   skip: process.platform === "win32",
@@ -79,13 +119,11 @@ test("SIGTERM during Chromium startup terminates the browser child and removes i
 
     let childAlive = true;
     for (let attempt = 0; attempt < 20; attempt += 1) {
-      try {
-        process.kill(fakePid, 0);
-        await new Promise((resolve) => setTimeout(resolve, 25));
-      } catch {
+      if (!isProcessRunningNonZombie(fakePid)) {
         childAlive = false;
         break;
       }
+      await new Promise((resolve) => setTimeout(resolve, 25));
     }
     assert.equal(childAlive, false, "fake Chromium child process survived SIGTERM");
 
