@@ -4,7 +4,6 @@ import { availableParallelism } from "node:os";
 const DEFAULT_LIMIT = 4;
 const LEFT_FOR_THE_RUNNER = 1;
 
-/** Never more than Node would start itself: https://nodejs.org/api/cli.html#--test-concurrency */
 export function testConcurrency(
   configured: string | undefined,
   available: number = availableParallelism(),
