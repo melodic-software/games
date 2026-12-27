@@ -3,6 +3,11 @@
   "schemaVersion": 1,
   "checks": {
     "languages": ["typescript", "javascript", "powershell", "markdown", "yaml"],
+    "affectedTestCommand": "npm run tests && npm run check -- --files-only",
+    "statefulVerification": {
+      "mode": "web",
+      "command": "node tools/repository-checks/commands/verify-stateful.ts"
+    },
     "staticAnalysis": {
       "mode": "enforcing"
     }
@@ -12,7 +17,7 @@
   },
   "stages": {
     "work-implementation": {
-      "enabled": false
+      "enabled": true
     },
     "pull-request-unblocking": {
       "enabled": false
@@ -26,6 +31,17 @@
     "research": {
       "enabled": true,
       "allowedEffects": ["read-only", "comment", "label", "issue-write"]
+    },
+    "implement-work-item": {
+      "enabled": true,
+      "allowedEffects": [
+        "read-only",
+        "comment",
+        "label",
+        "issue-write",
+        "branch-push",
+        "pull-request-write"
+      ]
     },
     "ad-hoc-agent": {
       "enabled": true,
