@@ -4,11 +4,25 @@ import test from "node:test";
 
 import { nodeTestFlags, testConcurrency } from "./run-tests.ts";
 
-test("defaults to at most four concurrent test workers", () => {
+test("defaults to at most four concurrent test workers, and to no more than Node would start", () => {
   assert.equal(testConcurrency(undefined, 24), 4);
   assert.equal(testConcurrency("", 8), 4);
-  assert.equal(testConcurrency("  ", 2), 2);
-  assert.equal(testConcurrency(undefined, 0), 1);
+  assert.equal(testConcurrency("  ", 4), 3);
+  assert.equal(testConcurrency(undefined, 2), 1);
+  assert.equal(testConcurrency(undefined, 1), 1);
+});
+
+test("a setting of this computer changes no answer that was asked for without it", (context) => {
+  const before = process.env["NODE_TEST_CONCURRENCY"];
+  context.after(() => {
+    if (before === undefined) {
+      delete process.env["NODE_TEST_CONCURRENCY"];
+    } else {
+      process.env["NODE_TEST_CONCURRENCY"] = before;
+    }
+  });
+  process.env["NODE_TEST_CONCURRENCY"] = "2";
+  assert.equal(testConcurrency(undefined, 24), 4);
 });
 
 test("accepts positive integer NODE_TEST_CONCURRENCY overrides", () => {
