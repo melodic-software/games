@@ -14,7 +14,7 @@
     "name": "Frog Hop",
     "address": "http://localhost:{port}/",
     "serve": "npx --no-install vite node/examples/frog-hop --port {port} --strictPort",
-    "folder": "..",
+    "folder": "../..",
     "keys": [
       { "shown": "Space", "does": "Hop to the next row" },
       { "shown": "A D", "does": "Lean to the left and right" }
