@@ -138,14 +138,24 @@ const innerWorkings = /^\s+at |^> /;
 const passedTest = /^\s*(?:✔|ok \d)/;
 const failedTests = /^✖ failing tests:/;
 const namesAnError = /error|could not|cannot|not ok|✖|failed/i;
-const mostLinesTold = 12;
+const mostLinesOfCause = 6;
+const mostLinesOfSummary = 12;
 
-/** The lines from the first one that names an error, without the inner workings of the program. */
+/** The first lines that name an error, and what a list of failed tests adds, without the inner workings. */
 function explain(lines: string[]): string[] {
   const told = lines.filter(
     (line) => line.trim() !== "" && !innerWorkings.test(line) && !passedTest.test(line),
   );
   const summary = told.findIndex((line) => failedTests.test(line));
-  const first = summary >= 0 ? summary : told.findIndex((line) => namesAnError.test(line));
-  return told.slice(Math.max(first, 0), Math.max(first, 0) + mostLinesTold);
+  const first = Math.max(
+    told.findIndex((line) => namesAnError.test(line)),
+    0,
+  );
+  if (summary < 0) {
+    return told.slice(first, first + mostLinesOfCause);
+  }
+  return [
+    ...told.slice(first, Math.min(first + mostLinesOfCause, summary)),
+    ...told.slice(summary, summary + mostLinesOfSummary),
+  ];
 }
