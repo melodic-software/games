@@ -24,6 +24,8 @@ export interface Order {
   readonly workFolder: string;
   /** Stop when this says so. */
   readonly signal: AbortSignal;
+  /** Epoch milliseconds when the signal will abort, when known. */
+  readonly deadline?: number;
 }
 
 export interface Made {
@@ -56,6 +58,8 @@ export interface Maker {
   readonly name: string;
   /** The most pictures it can be given to look at. 0 when it takes only words. */
   readonly looksAt: number;
+  /** How many sequential passes this maker runs for these settings, when more than one. */
+  readonly passesFor?: (settings: MakerSettings) => number;
   make(order: Order, doors: Doors): Promise<Made>;
 }
 
