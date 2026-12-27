@@ -24,6 +24,18 @@ export interface ToolShard {
   readonly total: number;
 }
 
+/** What games and experiments may build on, so a change here can break any of them. */
+export const foldersInEveryCopy = ["libraries", "tools"];
+
+/** One part of the pieces, by the names of their folders. All parts together are all pieces. */
+export const piecesOfShard = <Tested extends Pick<Piece, "folder">>(
+  pieces: readonly Tested[],
+  { index, total }: ToolShard,
+): Tested[] =>
+  pieces
+    .toSorted((one, other) => one.folder.localeCompare(other.folder))
+    .filter((_, place) => place % total === index - 1);
+
 /** Opens every project the way a newcomer would: from a clean copy, with nothing made before. */
 export function openProjects(repository: Repository, report: Report, only: string[]): string[] {
   const homes = repository.homes.filter(
@@ -94,7 +106,8 @@ async function inCleanCopyAsync<Result>(
 function copyFiles({ root, files }: Repository, copy: string, folder: string): void {
   const wanted = files.filter(
     (path) =>
-      !path.includes("/") || /^(?:libraries|tools)\//.test(path) || path.startsWith(`${folder}/`),
+      !path.includes("/") ||
+      [...foldersInEveryCopy, folder].some((copied) => path.startsWith(`${copied}/`)),
   );
   for (const path of wanted) {
     cpSync(join(root, path), join(copy, path), { recursive: true });
@@ -178,14 +191,7 @@ export async function testTools(
   report: Report,
   shard?: ToolShard,
 ): Promise<string[]> {
-  const ordered = repository.pieces
-    .map((piece, index) => ({ piece, index }))
-    .sort((a, b) => a.piece.folder.localeCompare(b.piece.folder));
-  const pieces = shard
-    ? ordered
-        .filter((_, index) => index % shard.total === shard.index - 1)
-        .map(({ piece }) => piece)
-    : repository.pieces;
+  const pieces = shard ? piecesOfShard(repository.pieces, shard) : repository.pieces;
   return inCleanCopyAsync(repository, "libraries", async (copy) => {
     const passed = new Array<boolean>(pieces.length).fill(false);
     const workers = shard ? 1 : Math.max(1, Math.min(2, pieces.length, availableParallelism()));
