@@ -65,6 +65,23 @@ Add one file to `browsers/` that exports what `browser-adapter.ts` asks for. The
 - **It works in a shell only.** `--serve` runs any command, so MCP does not offer it. Whoever lets an agent use `capture` in a shell without asking allows that too.
 - **Errors say `{port}`** where the number was, or each size and variant would seem to have an error of its own.
 
+## For a program of your own
+
+`@melodic-software/capture-command` has a door for each thing that another program may need:
+
+| Door | What it is for |
+| --- | --- |
+| `browsers.ts` | Drive a page yourself, for longer than a list of steps can: `browserNamed` opens each browser that `--browser` knows |
+| `newest-chromium.ts` | Find the Chromium that `local-chromium` uses, for a test that starts its own |
+| `page-server.ts` | Start the server of a page, and stop it again |
+
+```ts
+await using cleanUp = new AsyncDisposableStack();
+const browser = await (await browserNamed("local-chromium")).open(cleanUp);
+```
+
+What comes back is a [Browser of Playwright](https://playwright.dev/docs/api/class-browser). It closes with `cleanUp`. A signal ends the program without that, unless the program listens for it.
+
 ## A browser on Windows, from WSL
 
 A browser only accepts debugger connections from its own computer, and WSL counts as another one. Two small scripts on the Windows side solve this.

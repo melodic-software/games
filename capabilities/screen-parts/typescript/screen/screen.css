@@ -3,10 +3,12 @@
 :host {
   all: initial !important;
   position: fixed !important;
-  inset: 0 !important;
+  inset: var(--screen-inset) !important;
+  height: var(--screen-height) !important;
   z-index: 2147482000 !important;
   display: block !important;
-  pointer-events: none !important;
+  background: var(--screen-behind) !important;
+  pointer-events: var(--screen-hands) !important;
   container: screen / size !important;
   font: 500 var(--u) / 1.4 var(--words) !important;
   font-stretch: 97% !important;

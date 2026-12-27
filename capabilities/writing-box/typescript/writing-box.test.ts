@@ -65,6 +65,41 @@ test("When sending failed, the words and pictures were gone.", inBrowser, async 
   assert.equal(await page.evaluate("sent.length"), 2, "what is too long is not sent");
 });
 
+test("a page gives the keys for pictures its own words and mark", inBrowser, async (t) => {
+  const page = await openBox(t);
+  await page.evaluate(async () => {
+    const { openScreen } = await import(`${location.origin}/@id/@melodic-software/screen-parts`);
+    const { openWritingBox, writingLook }: typeof import("./index.ts") = await import(
+      `${location.origin}/index.ts`
+    );
+    const box = openWritingBox({
+      name: "Your reply",
+      letters: 40,
+      pictures: { most: 2, mostBytes: 300_000, longestSide: 100 },
+      pictureSigns: { addHow: "Paste with the paste key", leaveOut: "x" },
+    });
+    const screen = openScreen({ name: "own-signs" });
+    screen.wear(writingLook);
+    screen.add(box.node);
+    const canvas = document.createElement("canvas");
+    canvas.getContext("2d");
+    const picture = await new Promise<Blob | null>((done) => {
+      canvas.toBlob(done);
+    });
+    box.put({ words: "", pictures: picture ? [picture] : [] });
+    await screen.ready;
+  });
+  const own = page.locator("[data-screen=own-signs]");
+  const add = own.getByRole("button", { name: "Add pictures" });
+  await add.hover();
+  await own.getByText("Paste with the paste key").waitFor();
+  const leaveOut = own.getByRole("button", { name: "Leave this picture out" });
+  assert.equal(await leaveOut.textContent(), "x");
+  assert.equal(await leaveOut.locator(".icon").count(), 0);
+  const isDressed = await own.locator(".writing").evaluate((box) => getComputedStyle(box).display);
+  assert.equal(isDressed, "grid", "a box that came before its screen looks like any other");
+});
+
 test("A letter arrived twice, because its answer was lost.", inBrowser, async (t) => {
   const page = await openBox(t);
   const pictures = picturesOf(page);

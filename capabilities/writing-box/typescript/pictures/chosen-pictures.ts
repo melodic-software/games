@@ -2,13 +2,14 @@ import { icon, make } from "@melodic-software/screen-parts";
 
 import { word } from "../words/own.ts";
 import { hearFiles } from "./arriving-files.ts";
-import type { PictureLimits } from "./limits.ts";
+import type { PictureLimits, PictureSigns } from "./limits.ts";
 import { chosenKinds, pictureFrom } from "./small-picture.ts";
 
 interface Given {
   readonly box: HTMLElement;
   readonly field: HTMLElement;
   readonly limits: PictureLimits;
+  readonly signs: PictureSigns;
   readonly tell: (words: string) => void;
   readonly changed: () => void;
 }
@@ -29,7 +30,7 @@ interface Shown {
 }
 
 export function choosePictures(given: Given): ChosenPictures {
-  const { box, field, limits, tell, changed } = given;
+  const { box, field, limits, signs, tell, changed } = given;
   const shown = make("div", { class: "writing-pictures" });
   let chosen: readonly Shown[] = [];
   let reading: Promise<void> = Promise.resolve();
@@ -46,7 +47,9 @@ export function choosePictures(given: Given): ChosenPictures {
         onclick: () => leaveOut(picture),
       },
       make("img", { src: address, alt: "" }),
-      icon("close"),
+      signs.leaveOut === undefined
+        ? icon("close")
+        : make("span", { class: "writing-sign", "aria-hidden": "true" }, signs.leaveOut),
     );
   function put(next: readonly Blob[]): void {
     for (const { picture, address } of chosen) {
@@ -111,7 +114,7 @@ export function choosePictures(given: Given): ChosenPictures {
     {
       type: "button",
       class: "writing-add",
-      title: word("pictures.addHow"),
+      title: signs.addHow ?? word("pictures.addHow"),
       "aria-label": word("pictures.add"),
       onclick: () => files.click(),
     },

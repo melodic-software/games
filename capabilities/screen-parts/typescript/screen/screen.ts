@@ -11,6 +11,7 @@ interface Given {
   readonly name: string;
   readonly styles?: readonly string[];
   readonly isOnTop?: boolean;
+  readonly hearsInTurn?: boolean;
 }
 
 /** A layer of parts over a page. Neither can disturb the styles or the keys of the other. */
@@ -62,7 +63,8 @@ function giveKeyboardBack(event: Event): void {
   }
 }
 
-export function openScreen({ name, styles = [], isOnTop = false }: Given): PartsScreen {
+export function openScreen(given: Given): PartsScreen {
+  const { name, styles = [], isOnTop = false, hearsInTurn = false } = given;
   const host = make("div", { "data-screen": name, "data-on-top": isOnTop });
   const root = host.attachShadow({ mode: "open" });
   const drawings: Drawing[] = [];
@@ -107,13 +109,13 @@ export function openScreen({ name, styles = [], isOnTop = false }: Given): Parts
       return drawing;
     },
     listen(actions) {
-      const quiet = listenForKeys(root, actions);
+      const quiet = listenForKeys({ root, hearsInTurn, actions });
       endings.push(quiet);
       return quiet;
     },
     keepKeys(isKept) {
       giveKeysBack?.();
-      giveKeysBack = isKept ? keepKeysIn(root) : undefined;
+      giveKeysBack = isKept ? keepKeysIn(root, hearsInTurn) : undefined;
     },
     show: () => tell(true),
     hide: () => tell(false),

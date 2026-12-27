@@ -6,6 +6,7 @@
   "exports": {
     "./ask-for-picks.ts": "./ask-for-picks.ts",
     "./asking.ts": "./asking.ts",
+    "./rank-strip.css": "./rank-page/strip.css",
     "./rankings.ts": "./rankings.ts",
     "./rounds.ts": "./rounds.ts"
   },

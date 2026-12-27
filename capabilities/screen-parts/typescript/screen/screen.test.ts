@@ -89,6 +89,32 @@ test(
   },
 );
 
+test("a page says where the host stands and whether it takes clicks", inBrowser, async (t) => {
+  const page = await openExample(t);
+  const seen = await page.evaluate(async () => {
+    const { openScreen }: typeof import("../index.ts") = Reflect.get(globalThis, "parts");
+    const rule =
+      ":host { --screen-hands: auto; --screen-behind: blue; inset: 50px; pointer-events: all }";
+    const styles = [`data:text/css,${encodeURIComponent(rule)}`];
+    const { host, ready } = openScreen({ name: "test", styles });
+    host.style.setProperty("--screen-inset", "10px 0 auto");
+    host.style.setProperty("--screen-height", "120px");
+    await ready;
+    const { top, height } = host.getBoundingClientRect();
+    const { pointerEvents, backgroundColor } = getComputedStyle(host);
+    const { host: usual, ready: isUsualReady } = openScreen({ name: "usual" });
+    await isUsualReady;
+    return {
+      own: { top, height, pointerEvents, backgroundColor },
+      usual: [usual.clientHeight === innerHeight, getComputedStyle(usual).pointerEvents],
+    };
+  });
+  assert.deepEqual(seen, {
+    own: { top: 10, height: 120, pointerEvents: "auto", backgroundColor: "rgb(0, 0, 255)" },
+    usual: [true, "none"],
+  });
+});
+
 test("Larger letters failed where the browser keeps nothing.", inBrowser, async (t) => {
   const page = await openExample(t);
   await page.evaluate(() => localStorage.setItem("screen-parts", "null"));

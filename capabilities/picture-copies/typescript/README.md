@@ -21,7 +21,8 @@ await using server = await serveLocally({
 });
 ```
 
-- **`copyOf` gives the copy that is at least as wide** as was asked for, out of a few widths, so that a page asks for each only once. `widthsUpTo` names these widths, for a `srcset`. Width 0 asks for the largest one. Nothing is ever enlarged.
+- **`copyOf` gives the copy that is at least as wide** as was asked for, out of a few widths, so that a page asks for each only once. `copies.widthsUpTo(own)` names these widths, for a `srcset`. Width 0 asks for the largest one. Nothing is ever enlarged.
+- **Your own widths and quality:** `openPictureCopies(folder, { widths: [480, 960], quality: 88 })`.
 - **A piece** is given in shares of the picture: `{ left: 0.5, top: 0, width: 0.5, height: 1 }` is its right half.
 - **A picture that was changed** gets new copies.
 - **It needs [ImageMagick](https://imagemagick.org).** Without it, `canMake` says no, and `sizeOf` and `copyOf` give nothing. Show the picture itself then.

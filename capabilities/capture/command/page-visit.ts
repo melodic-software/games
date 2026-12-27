@@ -5,7 +5,6 @@ import type { Browser, ConsoleMessage, Page } from "playwright-core";
 
 import { blockedBySandbox, Failure } from "./failures.ts";
 import { failWhenFrozen } from "./frame-times.ts";
-import { pretendPointerLock } from "./pretend-pointer-lock.ts";
 import { performStep, type Step } from "./steps.ts";
 
 export interface Visit {
@@ -130,7 +129,6 @@ export async function visitPage(
     const [width = 0, height = 0] = visit.size.split("x").map(Number);
     await using context = await browser.newContext({ viewport: { width, height } });
     context.setDefaultTimeout(patienceMilliseconds);
-    await context.addInitScript(pretendPointerLock);
     const page = await context.newPage();
     await prepare?.(page);
     listenForErrors(page, errors);

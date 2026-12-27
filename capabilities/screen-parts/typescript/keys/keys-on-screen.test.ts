@@ -100,6 +100,50 @@ test("Behind an open sheet, another screen still took the keys.", inBrowser, asy
   assert.deepEqual(await heardAfter(page, "v"), ["behind"], "a screen that keeps all keys does");
 });
 
+test("a screen may keep its keys beside the sheet of another one", inBrowser, async (t) => {
+  const page = await openExample(t);
+  await page.evaluate(async () => {
+    const { openScreen }: typeof import("../index.ts") = Reflect.get(globalThis, "parts");
+    const beside = openScreen({ name: "beside", hearsInTurn: true });
+    const press = (): unknown => Reflect.get(globalThis, "heard").push("beside");
+    beside.listen([{ keys: ["v"], shown: "", does: "", group: "", press }]);
+    Object.assign(globalThis, { beside });
+  });
+  await page.keyboard.press("k");
+  await page.getByRole("dialog").waitFor();
+  assert.deepEqual(await heardAfter(page, "v"), ["beside"]);
+  await page.evaluate(() => {
+    const own = document.createElement("dialog");
+    Reflect.get(globalThis, "beside").add(own);
+    own.show();
+  });
+  assert.ok(!(await heardAfter(page, "v")).includes("beside"), "its own sheet stops them");
+});
+
+test(
+  "Enter in the sheet of another part began a new line, because a screen kept all keys.",
+  inBrowser,
+  async (t) => {
+    const page = await openExample(t);
+    await page.evaluate(async () => {
+      const { openScreen }: typeof import("../index.ts") = Reflect.get(globalThis, "parts");
+      const hearAs = (name: string): void =>
+        addEventListener("keydown", () => Reflect.get(globalThis, "heard").push(name), true);
+      const keeper = openScreen({ name: "keeper", hearsInTurn: true });
+      hearAs("before");
+      keeper.keepKeys(true);
+      hearAs("after");
+      const press = (): unknown => Reflect.get(globalThis, "heard").push("keeper");
+      keeper.listen([{ keys: ["v"], shown: "", does: "", group: "", press }]);
+      Object.assign(globalThis, { keeper });
+    });
+    assert.deepEqual(await heardAfter(page, "v"), ["before", "keeper"]);
+    assert.deepEqual(await heardAfter(page, "q"), ["before"]);
+    await page.evaluate(() => Reflect.get(globalThis, "keeper").keepKeys(false));
+    assert.deepEqual(await heardAfter(page, "q"), ["before", "after", "q"]);
+  },
+);
+
 test(
   "A page wrote its own class into the look of a key, and a typing error there went unseen.",
   inBrowser,

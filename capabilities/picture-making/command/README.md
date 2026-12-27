@@ -110,6 +110,7 @@ To add a maker, add one file to [`makers/`](makers/). [`maker.ts`](maker.ts) say
 | `rounds.ts` | Keep pictures as a round, or take one up again with `openRound` |
 | `rankings.ts` | Read rankings, and say with `shareByLuck` how much of a lead could be luck |
 | `ask-for-picks.ts` | Open the page of `choose-pictures`, with ways of looking of your own |
+| `rank-strip.css` | The strip with your picks at the upper edge, for a page that ranks something else: `import.meta.resolve("@melodic-software/picture-making-command/rank-strip.css")` among the styles of its screen. The page sets `--first`, `--second` and `--third` |
 
 A way of looking is a [lens](../../picture-table/typescript/README.md). Put yours into a module that exports `lensesFor`, which is given the kind of a picture and the usual lenses:
 

@@ -20,6 +20,7 @@ await screen.ready;
 - **A held key acts once.** Only an action with `repeats: true` goes on while its key is down.
 - **`keepKeys(true)`** gives every key to one screen, such as a question that has to be answered first. When several screens ask for it, the last one has the keys.
 - **While a sheet or a menu is open,** no screen takes its keys, unless one of them keeps all keys.
+- **`hearsInTurn: true`** is for a page with more listeners of its own. Such a screen hears a key when its turn comes, in the order in which everybody began to listen, also while it keeps all keys. The sheet of another screen does not stop it.
 - **`styles` are for this screen alone.** They come last, so they win. A part of another package brings its own with `screen.wear(address)`.
 - **A person chooses** the size of the letters and the amount of movement in the sheet of keys, for all screens of the page. `?letters=largest` in the address shows a page in that size and remembers nothing.
 - **A wheel** says how many steps it was turned, and shows nothing by itself: answer with `show`.
@@ -64,6 +65,10 @@ The colors are data, in [`colors.json`](look/colors.json): `import colors from "
 ```
 
 Everything keeps one of six distances: `--space-hair`, `--space-tight`, `--space-near`, `--space`, `--space-wide` and `--space-far`. Every size is a share of `--u`, the size of ordinary letters: 14 pixels in a small window, 16 at 1920 by 1080, 28 at 3840 by 2160.
+
+Two more names shape a lever: `--lever-rim` is the room around its buttons, and `--lever-inset` how far its cap stays from the edge. `--raised` is the shadow of a key that is not pressed.
+
+The host of a screen covers the window and lets every click through. No rule of the page can change that by accident, so there are names for it as well: `--screen-inset` and `--screen-height` say where it stands, such as above the keyboard of a phone, `--screen-behind` is its background, and `--screen-hands: auto` takes all clicks.
 
 `tokenOf(node, "paint")` reads a name of the look for a canvas. A test measures whether every word can be read on what is behind it, by the contrast that [WCAG 2.2](https://www.w3.org/TR/WCAG22/#contrast-minimum) asks for.
 

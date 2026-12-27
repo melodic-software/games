@@ -7,4 +7,5 @@ export {
   type WritingBox,
   type Written,
   wordsOf,
+  writingLook,
 } from "./writing-box.ts";
