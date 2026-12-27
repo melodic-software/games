@@ -1,11 +1,11 @@
 {
-  "path": ["architecture", "capabilities"],
+  "path": ["libraries", "tools"],
   "ignore": [
-    "architecture/engines/*/starter/**",
+    "tools/repository-checks/create-game/templates/*/**",
     "**/generated/**",
     "**/vendor/**",
     "**/*.{example,tool}.json",
-    "**/{capability,package}.json",
+    "**/{module,package}.json",
     "**/*LICENSE*",
     "**/*.svg"
   ],

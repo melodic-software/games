@@ -1,0 +1,14 @@
+{
+  "name": "@melodic-software/local-web-server",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": "./node/index.ts",
+  "scripts": {
+    "test": "node --test"
+  },
+  "devDependencies": {
+    "@melodic-software/command-runner": "*",
+    "vite": "8.4.5"
+  }
+}

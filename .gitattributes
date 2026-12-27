@@ -65,7 +65,7 @@ Migrations/*.cs     linguist-generated
 *.wav   binary
 *.webm  binary
 
-# From here on: made from architecture/engines by npm run generate
+# From here on: made from tools/repository-checks/engines by npm run generate
 
 # Godot
 *.scn    binary

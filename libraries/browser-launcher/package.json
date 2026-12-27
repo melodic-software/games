@@ -1,0 +1,27 @@
+{
+  "name": "@melodic-software/browser-launcher",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./node/index.ts",
+    "./browser-adapter.ts": "./node/browser-adapter.ts",
+    "./browsers.ts": "./node/browsers.ts",
+    "./browsers/linux-webkit.ts": "./node/browsers/linux-webkit.ts",
+    "./browsers/local-chromium.ts": "./node/browsers/local-chromium.ts",
+    "./browsers/windows-chrome.ts": "./node/browsers/windows-chrome.ts",
+    "./browsers/windows-edge.ts": "./node/browsers/windows-edge.ts",
+    "./browsers/windows-firefox.ts": "./node/browsers/windows-firefox.ts",
+    "./command-error.ts": "./node/command-error.ts",
+    "./fake-pointer-lock.ts": "./node/fake-pointer-lock.ts",
+    "./newest-chromium.ts": "./node/newest-chromium.ts",
+    "./temporary-folder.ts": "./node/temporary-folder.ts",
+    "./windows-host.ts": "./node/browsers/windows-host/launcher.ts"
+  },
+  "scripts": {
+    "test": "node --test"
+  },
+  "dependencies": {
+    "playwright-core": "1.66.1"
+  }
+}

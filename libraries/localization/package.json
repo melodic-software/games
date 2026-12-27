@@ -1,0 +1,13 @@
+{
+  "name": "@melodic-software/localization",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./core/index.ts",
+    "./message.ts": "./core/message-format.ts"
+  },
+  "scripts": {
+    "test": "node --test"
+  }
+}

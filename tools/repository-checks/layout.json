@@ -1,0 +1,25 @@
+{
+  "rootFolders": [".github", ".lefthook", "docs", "experiments", "games", "libraries", "tools"],
+
+  "foldersOfPackages": ["browser", "commands", "core", "node"],
+  "rootFiles": [
+    ".*",
+    "*.{json,jsonc,toml,yaml,yml}",
+    "{AGENTS,CLAUDE,README}.md",
+    "{CHANGELOG,CODE_OF_CONDUCT,CONTRIBUTING,REVIEW,SECURITY}.md",
+    "{LICENSE,NOTICE}*"
+  ],
+  "wordsBannedInNames": [
+    "and",
+    "common",
+    "helper",
+    "helpers",
+    "misc",
+    "or",
+    "shared",
+    "util",
+    "utils"
+  ],
+  "largestFileMegabytes": 10,
+  "foldersForCodeOthersWrote": ["vendor"]
+}

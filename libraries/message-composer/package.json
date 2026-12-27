@@ -1,0 +1,19 @@
+{
+  "name": "@melodic-software/message-composer",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": "./browser/index.ts",
+  "scripts": {
+    "example": "vite browser/examples",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@melodic-software/design-system": "*",
+    "@melodic-software/localization": "*"
+  },
+  "devDependencies": {
+    "playwright-core": "1.66.1",
+    "vite": "8.4.5"
+  }
+}

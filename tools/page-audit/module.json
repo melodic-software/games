@@ -1,0 +1,22 @@
+{
+  "$schema": "../repository-checks/schemas/module.schema.json",
+  "summary": "See a web page in a real browser: pictures, speed, errors, faulty text, links",
+  "useWhen": [
+    "You want a screenshot of a page, an app, a game or a localhost site, to look at it yourself",
+    "You want to know if a game or animation is smooth, slow or dropping frames (fps, performance)",
+    "You need to click, drag, type or hold keys to reach a moment in a game, then see it",
+    "You are about to write a Playwright or Puppeteer script, or look for a headless browser",
+    "WebGL, WebGPU or three.js must be drawn by the real graphics card, also from WSL",
+    "A page is blank or broken, so you need its console errors",
+    "You want to compare how a layout looks at several window sizes",
+    "You are about to give somebody a link, and want to know first that nothing behind it is broken",
+    "Text may be cut off, overlap or stay untranslated in some window size, letter size or language",
+    "You changed code and must prove that a page still looks the same in every dot, or find what changed"
+  ],
+  "pieces": {
+    "command": {
+      "test": ["node", "--test"],
+      "notTested": "The browsers of Windows, because their tests start them there and use the graphics card. On a computer with WSL, Chrome, Edge and Firefox, run: npm run test:windows --workspace tools/page-audit. The browser linux-webkit is only tested where WebKit is installed."
+    }
+  }
+}

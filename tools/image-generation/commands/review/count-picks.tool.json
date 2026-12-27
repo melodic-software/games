@@ -1,0 +1,26 @@
+{
+  "$schema": "https://raw.githubusercontent.com/melodic-software/games/main/tools/command-runner/schemas/tool.schema.json",
+  "summary": "Count how often each maker was picked, by kind of picture",
+  "input": {
+    "type": "object",
+    "required": ["picks"],
+    "properties": {
+      "picks": {
+        "type": "array",
+        "minItems": 1,
+        "items": {
+          "type": "string",
+          "reads": "picture-pick/1"
+        },
+        "description": "Repeat for each pick."
+      },
+      "by": {
+        "type": "string",
+        "pattern": "^[a-z]+(-[a-z]+)*$",
+        "description": "Whose picks these are, as a role: owner, friend or test. Never a name.",
+        "default": "owner"
+      }
+    }
+  },
+  "writes": "picture-record/1"
+}

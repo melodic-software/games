@@ -11,5 +11,5 @@
     "target": "esnext",
     "types": ["node"]
   },
-  "include": ["architecture", "capabilities", "games", "experiments"]
+  "include": ["experiments", "games", "libraries", "tools"]
 }

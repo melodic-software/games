@@ -1,0 +1,26 @@
+{
+  "name": "@melodic-software/tuning-panel",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./browser/index.ts",
+    "./keep-sets.ts": "./node/preset-handler.ts"
+  },
+  "scripts": {
+    "example": "vite browser/examples",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@melodic-software/local-web-server": "*",
+    "@melodic-software/design-system": "*",
+    "@melodic-software/localization": "*",
+    "culori": "4.0.2",
+    "@melodic-software/tuning-values": "*"
+  },
+  "devDependencies": {
+    "@types/culori": "4.0.1",
+    "playwright-core": "1.66.1",
+    "vite": "8.4.5"
+  }
+}

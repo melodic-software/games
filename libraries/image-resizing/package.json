@@ -1,0 +1,10 @@
+{
+  "name": "@melodic-software/image-resizing",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": "./node/index.ts",
+  "scripts": {
+    "test": "node --test"
+  }
+}
