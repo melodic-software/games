@@ -11,7 +11,7 @@ export interface Given extends GivenVisits {
   readonly folder: string;
   readonly size: string;
   readonly variants?: PageVariants;
-  /** The file in ./browsers/ that the setting names. */
+  /** The adapter that the setting names. */
   readonly browser: BrowserAdapter;
 }
 

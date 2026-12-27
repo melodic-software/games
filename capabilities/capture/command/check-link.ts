@@ -15,7 +15,7 @@ export interface Given {
   readonly ready?: string;
   readonly size: string;
   readonly patience: number;
-  /** The file in ./browsers/ that the setting names. */
+  /** The adapter that the setting names. */
   readonly browser: BrowserAdapter;
 }
 
