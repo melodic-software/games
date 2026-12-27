@@ -94,7 +94,7 @@ npm run toolbox -- make-views --brief kettle.json --subject tin-kettle --views r
 - `models` names the model of each maker, such as `--models '{"codex": "<model>"}'`. One that is left out chooses itself.
 - `weekMustStay` is the percent of a weekly allowance that has to stay for other work. Only Antigravity says how much is left, so the others do not follow it. `make-views` begins with 12, the others with 0.
 - `forget` deletes the conversation that Antigravity keeps for a picture, with those of its helpers and no others. It is on in `make-views` and off in the others. When Antigravity is stopped before it answers, nobody knows its conversation, and it stays. Codex and Claude keep none.
-- `looks` is how often `claude-redrawing` looks at its own picture. Each look takes minutes and counts against `patience`, so give more of that too.
+- `looks` is how often `claude-redrawing` looks at its own picture. Each look takes minutes, so it adds `patience` once more to the time by itself.
 
 **An SVG is code.** `make-pictures` and `make-views` look at it as an image, where it can run no script and load nothing. Opened by itself in a browser, it could, so look into the file before you put it into a page.
 

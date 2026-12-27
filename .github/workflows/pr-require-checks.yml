@@ -40,9 +40,11 @@ jobs:
           package-lock.json
           tsconfig.json
           biome.json
+          .github/standards/tsconfig/**
           .github/workflows/pr-require-checks.yml
         engines:
-          tools/repository-checks/**
+          tools/**
+          libraries/**
           games/**
           experiments/**
           package.json

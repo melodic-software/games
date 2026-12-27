@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import test from "node:test";
 
 import { checkTypes } from "../check-types.ts";
@@ -10,7 +10,7 @@ import { Report } from "../report.ts";
 import { house, openRepository } from "../repository.ts";
 import { askGit, run } from "../run.ts";
 import { merge, put } from "../try-checks.ts";
-import { openProjects, testTools } from "./open-projects.ts";
+import { foldersInEveryCopy, openProjects, piecesOfShard, testTools } from "./open-projects.ts";
 
 mkdirSync(join(house, ".work"), { recursive: true });
 
@@ -232,6 +232,42 @@ test("a tool with a folder that its module.json does not name", async () => {
     },
   });
   assert.match(gaps, /libraries\/scale\/python Whether it works/);
+});
+
+test("the shards of the tool tests together hold every piece once", () => {
+  const folders = ["libraries/wind", "tools/scale", "libraries/kite", "tools/anchor", "tools/buoy"];
+  const pieces = folders.map((folder) => ({ folder }));
+  for (const total of [1, 2, 3, folders.length + 1]) {
+    const held = Array.from({ length: total }, (_, index) =>
+      piecesOfShard(pieces, { index: index + 1, total }).map(({ folder }) => folder),
+    ).flat();
+    assert.deepEqual(new Set(held), new Set(folders), `${total} shards`);
+    assert.equal(held.length, folders.length, `${total} shards`);
+  }
+});
+
+const workflow = readFileSync(join(house, ".github/workflows/pr-require-checks.yml"), "utf8");
+function pathsOfFilter(name: string): string[] {
+  const lines = workflow.split("\n").map((line) => line.trim());
+  const below = lines.slice(lines.indexOf(`${name}:`) + 1);
+  return below.slice(
+    0,
+    below.findIndex((line) => line === "" || line.endsWith(":")),
+  );
+}
+
+test("a change in anything that a clean copy holds opens the projects again", () => {
+  const paths = pathsOfFilter("engines");
+  for (const folder of [...foldersInEveryCopy, "games", "experiments"]) {
+    assert.ok(paths.includes(`${folder}/**`), `${folder}/** is not in: ${paths.join(" ")}`);
+  }
+});
+
+test("a change in the rules for types checks the types again", () => {
+  const { extends: base } = JSON.parse(readFileSync(join(house, "tsconfig.json"), "utf8"));
+  const folder = dirname(join(base)).replaceAll("\\", "/");
+  const paths = pathsOfFilter("code");
+  assert.ok(paths.includes(`${folder}/**`), `${folder}/** is not in: ${paths.join(" ")}`);
 });
 
 test("an engine that was only partly unpacked is not kept", () => {

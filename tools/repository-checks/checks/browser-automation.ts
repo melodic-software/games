@@ -143,7 +143,7 @@ function checkHeadless({ path, code, usesBinary }: BrowserScript, report: Report
     report.refuse(
       path,
       "launches a browser binary without --headless",
-      "Pass --headless=new (or use browserLaunchOptions from tools/repository-checks/checks/browser-isolation.ts) so automated runs stay headless",
+      "Pass --headless=new (or start it with libraries/browser-launcher) so automated runs stay headless",
     );
   }
 }
@@ -239,7 +239,7 @@ function checkProfileIsolation({ path, code, usesBinary }: BrowserScript, report
     report.refuse(
       path,
       "passes a persistent profile path to launchPersistentContext without a recognized per-run temporary directory",
-      "Create a fresh per-run temp folder with mkdtempSync, mkdtemp, or createIsolatedProfileDir (respecting TMPDIR or .work/) and remove it on exit",
+      "Create a fresh per-run temp folder with mkdtempSync or mkdtemp (respecting TMPDIR or .work/) and remove it on exit, or start the browser with libraries/browser-launcher",
     );
   }
 }
@@ -253,7 +253,7 @@ function checkPointerLockGuard({ path, code, pkgGuard }: BrowserScript, report: 
     report.refuse(
       path,
       "automates a browser without guarding Element.prototype.requestPointerLock",
-      "Stub Element.prototype.requestPointerLock in addInitScript or evaluateOnNewDocument (or use pointerLockGuardScript from tools/repository-checks/checks/browser-isolation.ts) so automated runs cannot lock the host cursor",
+      "Stub Element.prototype.requestPointerLock in addInitScript or evaluateOnNewDocument (or open the browser with browserNamed from libraries/browser-launcher, which does it) so automated runs cannot lock the host cursor",
     );
   }
 }

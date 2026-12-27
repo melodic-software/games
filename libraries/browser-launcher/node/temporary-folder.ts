@@ -1,4 +1,4 @@
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { mkdtempSync } from "node:fs";
 import { rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -37,6 +37,7 @@ export function makeSweptFolder(prefix: string): SweptFolder {
 }
 
 const browserFiles = "c-";
+const BROWSER_START_LIMIT_MS = 30_000;
 
 let earlierStart: Promise<unknown> = Promise.resolve();
 
@@ -56,6 +57,17 @@ async function startWithin<Started>(folder: string, start: () => Promise<Started
   }
 }
 
+function endBrowserStartingIn(folder: string): void {
+  const { stdout } = spawnSync("pgrep", ["-f", "--", folder], { encoding: "utf8" });
+  for (const pid of (stdout ?? "").split("\n").filter(Boolean)) {
+    try {
+      process.kill(-Number(pid), "SIGKILL");
+    } catch {
+      // Why: only the browser itself leads a group, and it can end between the search and this line.
+    }
+  }
+}
+
 /** Starts a browser of this computer. The clean-up closes it and removes all its files. */
 export function launchSwept(
   kind: BrowserType,
@@ -63,7 +75,11 @@ export function launchSwept(
   cleanUp: AsyncDisposableStack,
 ): Promise<Browser> {
   let removeFolder = async (): Promise<void> => undefined;
+  let startingIn: string | undefined;
   cleanUp.defer(async () => {
+    if (startingIn !== undefined) {
+      endBrowserStartingIn(startingIn);
+    }
     const browser = await launching.catch(() => undefined);
     await browser?.close();
     await removeFolder();
@@ -71,14 +87,18 @@ export function launchSwept(
   const launching = earlierStart.then(() => {
     const { folder, remove } = makeSweptFolder(browserFiles);
     removeFolder = remove;
+    startingIn = folder;
     return startWithin(folder, () =>
       kind.launch({
+        timeout: BROWSER_START_LIMIT_MS,
         ...options,
         handleSIGINT: false,
         handleSIGTERM: false,
         handleSIGHUP: false,
       }),
-    );
+    ).finally(() => {
+      startingIn = undefined;
+    });
   });
   earlierStart = launching.catch(() => undefined);
   return launching;

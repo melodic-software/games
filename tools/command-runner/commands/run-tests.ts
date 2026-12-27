@@ -2,15 +2,16 @@ import { spawnSync } from "node:child_process";
 import { availableParallelism } from "node:os";
 
 const DEFAULT_LIMIT = 4;
+const LEFT_FOR_THE_RUNNER = 1;
 
-/** Bounds `node --test` worker fan-out to avoid saturating multi-core hosts: https://nodejs.org/api/cli.html#--test-concurrency */
+/** Never more than Node would start itself: https://nodejs.org/api/cli.html#--test-concurrency */
 export function testConcurrency(
-  configured: string | undefined = process.env.NODE_TEST_CONCURRENCY,
+  configured: string | undefined,
   available: number = availableParallelism(),
 ): number {
   const value = configured?.trim();
   if (!value) {
-    return Math.min(DEFAULT_LIMIT, Math.max(1, available));
+    return Math.min(DEFAULT_LIMIT, Math.max(1, available - LEFT_FOR_THE_RUNNER));
   }
   if (!/^[1-9]\d*$/.test(value)) {
     throw new RangeError(
@@ -20,6 +21,8 @@ export function testConcurrency(
   return Number(value);
 }
 
+const limitOfThisComputer = (): number => testConcurrency(process.env.NODE_TEST_CONCURRENCY);
+
 function hasExplicitLimit(flags: readonly string[]): boolean {
   return flags.some(
     (flag) => flag === "--test-concurrency" || flag.startsWith("--test-concurrency="),
@@ -28,7 +31,7 @@ function hasExplicitLimit(flags: readonly string[]): boolean {
 
 export function nodeTestFlags(
   rawFlags: readonly string[],
-  limit: number = testConcurrency(),
+  limit: number = limitOfThisComputer(),
 ): string[] {
   const normalized = rawFlags[0] === "--test" ? rawFlags.slice(1) : rawFlags;
   return hasExplicitLimit(normalized)
@@ -39,7 +42,7 @@ export function nodeTestFlags(
 if (import.meta.main) {
   let limit: number;
   try {
-    limit = testConcurrency();
+    limit = limitOfThisComputer();
   } catch (error) {
     process.stderr.write(`${error instanceof Error ? error.message : String(error)}\n`);
     process.exit(2);
