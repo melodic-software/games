@@ -16,11 +16,36 @@
     "standardsRepository": "melodic-software/standards"
   },
   "stages": {
+    "exploration": {
+      "enabled": true
+    },
+    "research": {
+      "enabled": true
+    },
+    "ad-hoc": {
+      "enabled": true
+    },
+    "work-implementation": {
+      "enabled": false
+    },
     "pull-request-unblocking": {
       "enabled": false
     }
   },
   "capabilities": {
+    "explore": {
+      "enabled": true,
+      "allowedEffects": ["read-only", "comment", "label", "issue-write"]
+    },
+    "research": {
+      "enabled": true,
+      "allowedEffects": ["read-only", "comment", "label", "issue-write"]
+    },
+    "ad-hoc-agent": {
+      "enabled": true,
+      "allowedEffects": ["read-only", "comment", "label", "branch-push", "pull-request-write"],
+      "allowedPrefetchHosts": ["vite.dev"]
+    },
     "recover-red-main": {
       "enabled": false
     }
