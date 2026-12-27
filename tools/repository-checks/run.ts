@@ -41,28 +41,52 @@ function openListeners(encoding: BufferEncoding = "utf8") {
   };
 }
 
-/** Every outside program starts here, with its input closed, because some sandboxes forbid opening one. */
-export function run(program: string, words: string[], place: Place): Outcome {
+function prepareRun(program: string, words: string[], place: Place) {
   const { cwd, seconds, env, encoding } = place;
   const listeners = openListeners(encoding);
   const [first, all] = seconds
     ? [process.execPath, [limiter, listeners.reasonFile, String(seconds), program, ...words]]
     : [program, words];
-  const { status, error } = spawnSync(first, all, {
-    cwd,
-    env: env ?? process.env,
-    stdio: listeners.stdio,
-  });
+  return { first, all, cwd, env: env ?? process.env, listeners };
+}
+
+function finalizeOutcome(
+  status: number | null,
+  spawnCode: string | undefined,
+  listeners: ReturnType<typeof openListeners>,
+): Outcome {
   const written = existsSync(listeners.reasonFile)
     ? readFileSync(listeners.reasonFile, "utf8")
     : "";
-  const reason = error && "code" in error ? error.code : written;
+  const reason = spawnCode ?? written;
   return {
     status,
     ...listeners.read(),
     isMissing: reason === "ENOENT",
     isTooSlow: reason === "ETIMEDOUT",
   };
+}
+
+/** Every outside program starts here, with its input closed, because some sandboxes forbid opening one. */
+export function run(program: string, words: string[], place: Place): Outcome {
+  const { first, all, cwd, env, listeners } = prepareRun(program, words, place);
+  const { status, error } = spawnSync(first, all, { cwd, env, stdio: listeners.stdio });
+  const spawnCode =
+    error && "code" in error && typeof error.code === "string" ? error.code : undefined;
+  return finalizeOutcome(status, spawnCode, listeners);
+}
+
+/** Async sibling of `run` so independent clean-copy suites execute concurrently. */
+export function runAsync(program: string, words: string[], place: Place): Promise<Outcome> {
+  const { first, all, cwd, env, listeners } = prepareRun(program, words, place);
+  return new Promise<Outcome>((settle) => {
+    let spawnCode: string | undefined;
+    const child = spawn(first, all, { cwd, env, stdio: listeners.stdio });
+    child.on("error", (error: NodeJS.ErrnoException) => {
+      spawnCode = error.code;
+    });
+    child.on("close", (status) => settle(finalizeOutcome(status, spawnCode, listeners)));
+  });
 }
 
 /** Works while something else goes on. */

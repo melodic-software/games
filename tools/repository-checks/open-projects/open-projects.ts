@@ -1,5 +1,5 @@
 import { cpSync, existsSync, rmSync } from "node:fs";
-import { homedir } from "node:os";
+import { availableParallelism, homedir } from "node:os";
 import { basename, join } from "node:path";
 
 import { makeGame } from "../create-game/make-game.ts";
@@ -17,7 +17,12 @@ import {
 } from "../repository.ts";
 import { askGit } from "../run.ts";
 import { linkPackages } from "./link-packages.ts";
-import { type Command, tryCommand } from "./try-command.ts";
+import { type Command, tryCommand, tryCommandAsync } from "./try-command.ts";
+
+export interface ToolShard {
+  readonly index: number;
+  readonly total: number;
+}
 
 /** Opens every project the way a newcomer would: from a clean copy, with nothing made before. */
 export function openProjects(repository: Repository, report: Report, only: string[]): string[] {
@@ -50,19 +55,37 @@ function openProject(repository: Repository, home: Home, report: Report): boolea
   });
 }
 
+function prepareCleanCopy(repository: Repository, folder: string): string {
+  const copy = makeScratchFolder(repository.root, "clean-copy-");
+  copyFiles(repository, copy, folder);
+  const packages = repository.packages.map((one) => one.folder);
+  const copied = packages.filter((path) => existsSync(join(copy, path)));
+  linkPackages(repository.root, copy, copied);
+  return copy;
+}
+
 /** Only files that Git holds or would add, so what lies around on one computer cannot help. */
 function inCleanCopy<Result>(
   repository: Repository,
   folder: string,
   work: (copy: string) => Result,
 ): Result {
-  const copy = makeScratchFolder(repository.root, "clean-copy-");
+  const copy = prepareCleanCopy(repository, folder);
   try {
-    copyFiles(repository, copy, folder);
-    const packages = repository.packages.map((one) => one.folder);
-    const copied = packages.filter((path) => existsSync(join(copy, path)));
-    linkPackages(repository.root, copy, copied);
     return work(copy);
+  } finally {
+    rmSync(copy, { recursive: true, force: true });
+  }
+}
+
+async function inCleanCopyAsync<Result>(
+  repository: Repository,
+  folder: string,
+  work: (copy: string) => Promise<Result>,
+): Promise<Result> {
+  const copy = prepareCleanCopy(repository, folder);
+  try {
+    return await work(copy);
   } finally {
     rmSync(copy, { recursive: true, force: true });
   }
@@ -116,36 +139,72 @@ const programFor = (commands: Command[], needs: Needs) =>
     ? findProgram(needs)
     : { program: "" };
 
+async function testPiece(
+  { repository, copy }: { readonly repository: Repository; readonly copy: string },
+  piece: Piece,
+  report: Report,
+): Promise<boolean> {
+  const { folder, capability, host, engine } = piece;
+  const { test, notTested, engineVersion } =
+    readCapability(repository.root, capability).pieces[host] ?? {};
+  if (!test) {
+    refuseIdleTests(repository, piece, report);
+    const reason = notTested ?? "Its module.json does not say how to test it";
+    report.cannotCheck(folder, `Whether it works. ${reason}`);
+    return false;
+  }
+  if (notTested) {
+    report.cannotCheck(folder, `A part that no automatic test covers. ${notTested}`);
+  }
+  const blockedWhen = engine?.blockedWhen ?? [];
+  const command = { words: test, blockedWhen, isTest: true };
+  const program = programFor([command], { engine: host, engineVersion });
+  if ("missing" in program) {
+    report.cannotCheck(folder, `Whether its tests pass. ${program.missing}`);
+    return false;
+  }
+  const slug = `${capability.replaceAll("/", "-")}-${host}`;
+  const place = {
+    owner: folder,
+    cwd: join(copy, folder),
+    settings: settingsInside(copy, slug),
+  };
+  return tryCommandAsync(command, { ...place, ...program }, report);
+}
+
 /** Every piece of a shared tool brings its own test, in whatever language it is written. */
-export function testTools(repository: Repository, report: Report): string[] {
-  const { root, pieces } = repository;
-  return inCleanCopy(repository, "libraries", (copy) =>
-    pieces
-      .filter((piece) => {
-        const { folder, capability, host, engine } = piece;
-        const { test, notTested, engineVersion } =
-          readCapability(root, capability).pieces[host] ?? {};
-        if (!test) {
-          refuseIdleTests(repository, piece, report);
-          const reason = notTested ?? "Its module.json does not say how to test it";
-          report.cannotCheck(folder, `Whether it works. ${reason}`);
-          return false;
+export async function testTools(
+  repository: Repository,
+  report: Report,
+  shard?: ToolShard,
+): Promise<string[]> {
+  const ordered = repository.pieces
+    .map((piece, index) => ({ piece, index }))
+    .sort((a, b) => a.piece.folder.localeCompare(b.piece.folder));
+  const pieces = shard
+    ? ordered
+        .filter((_, index) => index % shard.total === shard.index - 1)
+        .map(({ piece }) => piece)
+    : repository.pieces;
+  return inCleanCopyAsync(repository, "libraries", async (copy) => {
+    const passed = new Array<boolean>(pieces.length).fill(false);
+    const workers = shard ? 1 : Math.max(1, Math.min(2, pieces.length, availableParallelism()));
+    let next = 0;
+
+    async function runWorker(): Promise<void> {
+      while (next < pieces.length) {
+        const index = next;
+        next += 1;
+        const piece = pieces[index];
+        if (piece) {
+          passed[index] = await testPiece({ repository, copy }, piece, report);
         }
-        if (notTested) {
-          report.cannotCheck(folder, `A part that no automatic test covers. ${notTested}`);
-        }
-        const blockedWhen = engine?.blockedWhen ?? [];
-        const command = { words: test, blockedWhen, isTest: true };
-        const program = programFor([command], { engine: host, engineVersion });
-        if ("missing" in program) {
-          report.cannotCheck(folder, `Whether its tests pass. ${program.missing}`);
-          return false;
-        }
-        const place = { owner: folder, cwd: join(copy, folder), settings: settingsInside(copy) };
-        return tryCommand(command, { ...place, ...program }, report);
-      })
-      .map(({ folder }) => folder),
-  );
+      }
+    }
+
+    await Promise.all(Array.from({ length: workers }, () => runWorker()));
+    return pieces.filter((_, index) => passed[index]).map(({ folder }) => folder);
+  });
 }
 
 function refuseIdleTests(
@@ -166,8 +225,10 @@ function refuseIdleTests(
 }
 
 /** Engines leave settings in a person's own folders. Here they stay inside the copy. */
-function settingsInside(copy: string): Record<string, string> {
-  const folder = join(copy, ".work/engine-settings");
+function settingsInside(copy: string, subdir = ""): Record<string, string> {
+  const folder = subdir
+    ? join(copy, ".work/engine-settings", subdir)
+    : join(copy, ".work/engine-settings");
   const names = ["XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME", "APPDATA", "LOCALAPPDATA"];
   return {
     ...Object.fromEntries(names.map((name) => [name, folder])),
