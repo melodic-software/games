@@ -1,11 +1,6 @@
 {
   "$schema": "https://raw.githubusercontent.com/melodic-software/ci-workflows/main/schemas/v1/automation.schema.json",
   "schemaVersion": 1,
-  "compute": {
-    "agentRunner": "ubuntu-24.04",
-    "controlRunner": "ubuntu-slim",
-    "tokenBrokerRunner": "ubuntu-slim"
-  },
   "checks": {
     "languages": ["typescript", "javascript", "powershell", "markdown", "yaml"],
     "staticAnalysis": {
@@ -16,15 +11,6 @@
     "standardsRepository": "melodic-software/standards"
   },
   "stages": {
-    "exploration": {
-      "enabled": true
-    },
-    "research": {
-      "enabled": true
-    },
-    "ad-hoc": {
-      "enabled": true
-    },
     "work-implementation": {
       "enabled": false
     },
