@@ -11,7 +11,7 @@ export const name = "windows-firefox";
 export const needsGraphicsCard = true;
 export const findGraphicsCard = askPageForGraphicsCard;
 
-const title = "Firefox";
+const brand = "Firefox";
 const startLimitSeconds = 60;
 const preferences = "preferences.txt";
 const nameInProfile = "user.js";
@@ -29,7 +29,7 @@ export async function open(cleanUp: AsyncDisposableStack): Promise<Browser> {
   renameSync(join(run.folder, preferences), join(profile, nameInProfile));
   const owner = startOwner(
     run,
-    { title, file: "run-firefox.ps1", given: ["-File", "firefox.exe", "-Title", title] },
+    { brand, file: "run-firefox.ps1", given: ["-File", "firefox.exe", "-Title", brand] },
     cleanUp,
   );
   const port = await waitForAddress(owner, join(profile, "WebDriverBiDiServer.json"), {

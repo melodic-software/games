@@ -8,6 +8,7 @@ import { test } from "node:test";
 
 import { openToolbox } from "@melodic-software/toolbox-command/tools.ts";
 
+import card from "./capture.tool.json" with { type: "json" };
 import { address, newRepository, scratch, toolbox, withChromium } from "./fixtures/try-page.ts";
 
 /** Nobody's own settings may change what these tests see. */
@@ -122,9 +123,10 @@ test("a shell can tell a page with errors by the exit code", withChromium, async
 });
 
 test("each browser calls itself what the setting calls it", async () => {
-  const files = globSync(join(import.meta.dirname, "browsers/*.ts"));
+  const home = join(import.meta.dirname, card.settings.browser.adapters);
+  const files = globSync("*.ts", { cwd: home });
   assert.equal(files.length, 5);
   for (const file of files) {
-    assert.equal((await import(file)).name, basename(file, ".ts"));
+    assert.equal((await import(join(home, file))).name, basename(file, ".ts"));
   }
 });
