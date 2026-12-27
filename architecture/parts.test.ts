@@ -135,52 +135,36 @@ const usesPart = (root: string, folder: string, version = "*"): void => {
   });
   put(root, `${folder}/count.ts`, 'export { next } from "@melodic-software/counting";\n');
 };
-const unproven = (root: string): void =>
-  merge(root, `${part}/capability.json`, { provenBy: undefined });
-refuses("a part that nobody uses", /counting has no real use and does not say so/, unproven);
-refuses(
-  "a part with one use that keeps quiet about it",
-  /has only one real use, games\/kites, and does not say so/,
-  (root) => {
-    unproven(root);
-    usesPart(root, "games/kites");
-  },
+accepts("a part that nobody uses yet", (root) =>
+  merge(root, `${part}/capability.json`, { provenBy: undefined }),
 );
-accepts("a part with two uses", (root) => {
-  unproven(root);
-  usesPart(root, "games/kites");
-  usesPart(root, "games/lamps");
-});
-refuses("a use that is only a stand-in", /has only one real use, games\/kites/, (root) => {
-  unproven(root);
-  usesPart(root, "games/kites");
-  usesPart(root, "games/lamps");
-  put(root, "games/lamps/lamp.test.ts", 'test.todo("goes out");\n');
-});
-refuses("a use that is only asked for, or only in a test", /has no real use/, (root) => {
-  unproven(root);
-  usesPart(root, "games/kites");
-  rmSync(join(root, "games/kites/count.ts"));
-  usesPart(root, "games/lamps");
-  rmSync(join(root, "games/lamps/count.ts"));
-  put(root, "games/lamps/count.test.ts", 'import { next } from "@melodic-software/counting";\n');
-});
 refuses("a part with a test that is only promised", /promises a test that does not exist/, (root) =>
   put(root, `${part}/typescript/more.test.ts`, 'test("counts down", { todo: true }, () => {});\n'),
 );
-test("a part with one use is named at the end of every run", async () => {
-  const { gaps } = await reportAfter(() => {});
-  assert.deepEqual(
-    gaps.get("Whether it fits a second real use. Proven by: One game in a private repository"),
-    [part],
-  );
-});
 const usersAfter = (change: (root: string) => void): string[] => {
   const root = mkdtempSync(join(workshop, "uses-"));
   cpSync(good, root, { recursive: true });
   change(root);
   return realUsers(openRepository(root), "counting");
 };
+test("a game that only promises its test is no use", () => {
+  const users = usersAfter((root) => {
+    usesPart(root, "games/kites");
+    usesPart(root, "games/lamps");
+    put(root, "games/lamps/lamp.test.ts", 'test.todo("goes out");\n');
+  });
+  assert.deepEqual(users, ["games/kites"]);
+});
+test("a use that is only asked for, or only in a test, is none", () => {
+  const users = usersAfter((root) => {
+    usesPart(root, "games/kites");
+    rmSync(join(root, "games/kites/count.ts"));
+    usesPart(root, "games/lamps");
+    rmSync(join(root, "games/lamps/count.ts"));
+    put(root, "games/lamps/count.test.ts", 'import { next } from "@melodic-software/counting";\n');
+  });
+  assert.deepEqual(users, []);
+});
 const asksForPart = 'import "@melodic-software/counting";\n';
 test("two pieces of one part are one use", () => {
   const users = usersAfter((root) => {

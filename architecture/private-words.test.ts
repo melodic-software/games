@@ -131,11 +131,11 @@ test("no check prints the word, only the line of the list", async () => {
     keepPrivate(root);
     put(root, "games/kites/paper-moon.ts", 'import "./paper-moon.ts";\n// Paper Moon\n');
     addTool(root, "paper-moon");
-    merge(root, "capabilities/paper-moon/capability.json", { provenBy: "Paper Moon" });
+    merge(root, "games/kites/game.json", { start: ["paper-moon"] });
   });
   const printed = JSON.stringify([problems, [...gaps]]);
   assert.match(printed, /imports itself: games\/kites\/\[line 3 of your list\]/);
-  assert.match(printed, /Proven by: \[line 3 of your list\]/);
+  assert.match([...gaps.keys()].join("\n"), /Whether it starts\. "\[line 3 of your list\]" is not/);
   assert.doesNotMatch(printed, /paper.?moon/i);
 });
 
