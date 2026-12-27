@@ -1,4 +1,5 @@
-import type { Looking, Spot } from "../looking/looking.ts";
+import type { Spot } from "../lenses/lens.ts";
+import type { Looking } from "../looking/looking.ts";
 import type { Pane } from "./pane.ts";
 
 interface Doing {

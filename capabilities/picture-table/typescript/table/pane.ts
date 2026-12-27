@@ -1,8 +1,7 @@
 import { cap, clamp, type IconName, icon, make, say } from "@melodic-software/screen-parts";
 
-import type { Framed, Layer, Lens } from "../lenses/lens.ts";
+import type { Framed, Layer, Lens, Look, Spot } from "../lenses/lens.ts";
 import { placeFramed, plainLens } from "../lenses/lenses.ts";
-import type { Look, Spot } from "../looking/looking.ts";
 import { word } from "../words/own.ts";
 import type { Place } from "./arrange.ts";
 
