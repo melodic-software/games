@@ -1,5 +1,6 @@
 import { mkdirSync, renameSync } from "node:fs";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 
 import { type Browser, firefox } from "playwright-core";
 
@@ -12,8 +13,9 @@ export const findGraphicsCard = askPageForGraphicsCard;
 
 const title = "Firefox";
 const startLimitSeconds = 60;
-const settings = "user.js";
-const files = ["run-firefox.ps1", "hidden-desktop.cs", "policies.json", settings];
+const preferences = "preferences.txt";
+const nameInProfile = "user.js";
+const files = ["run-firefox.ps1", "hidden-desktop.cs", "policies.json", preferences];
 
 const readPort = (text: string): string | undefined => /"ws_port":\s*(\d+)/.exec(text)?.[1];
 
@@ -24,7 +26,7 @@ export async function open(cleanUp: AsyncDisposableStack): Promise<Browser> {
   );
   const profile = join(run.folder, "profile");
   mkdirSync(profile);
-  renameSync(join(run.folder, settings), join(profile, settings));
+  renameSync(join(run.folder, preferences), join(profile, nameInProfile));
   const owner = startOwner(
     run,
     { title, file: "run-firefox.ps1", given: ["-File", "firefox.exe", "-Title", title] },
@@ -37,7 +39,7 @@ export async function open(cleanUp: AsyncDisposableStack): Promise<Browser> {
   await openRelay(run, { browserPort: port, ownPort: Number(port) }, cleanUp);
   const browser = await firefox.launch({
     channel: "moz-firefox",
-    executablePath: join(import.meta.dirname, "windows/firefox/announce-address.ts"),
+    executablePath: fileURLToPath(import.meta.resolve("./windows/firefox/announce-address.ts")),
     env: { ...process.env, FIREFOX_PORT: port },
     handleSIGINT: false,
     handleSIGTERM: false,

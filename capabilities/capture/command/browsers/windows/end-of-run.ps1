@@ -12,6 +12,9 @@ function Wait-End {
 }
 
 function Remove-RunFolder {
+    [CmdletBinding(SupportsShouldProcess)]
+    param()
+    if (-not $PSCmdlet.ShouldProcess($PSScriptRoot, 'Remove')) { return }
     for ($attempt = 1; Test-Path $PSScriptRoot; $attempt++) {
         try { Remove-Item $PSScriptRoot -Recurse -Force }
         catch {

@@ -22,7 +22,7 @@ import {
 
 import { pictureAddress, savePick } from "./ask-program.ts";
 import { askedFor } from "./asked-for.ts";
-import { dropDraft, keepDraft } from "./drafts.ts";
+import { dropDraft, hasDraft, keepDraft } from "./drafts.ts";
 import { judgeRow } from "./judge-row.ts";
 import { bestOf, isFinished, Judging, judgmentOf, type Round } from "./judging.ts";
 import { lookingTools } from "./looking-tools.ts";
@@ -116,6 +116,9 @@ function openHonor(rounds: readonly Round[], over: () => void) {
 export function picking({ screen, drafts, rounds, lensesFor, showNames }: Given): HTMLElement {
   const keeping = openKeeping(drafts);
   const judging = new Judging(rounds, keeping.keep);
+  for (const round of judging.rounds.filter((one) => hasDraft(drafts, one))) {
+    keeping.keep(round);
+  }
   const honor = openHonor(judging.rounds, showPictures);
   const troubleWords = make("p");
   const trouble = make(

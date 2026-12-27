@@ -178,3 +178,32 @@ test(
     assert.equal(readdirSync(picks).length, 2);
   },
 );
+
+test(
+  "Verdicts that came back after a page was loaded again were never saved.",
+  withChromium,
+  async (context) => {
+    const picks = join(scratch, "came-back");
+    const { address, ending } = await openPage(context, (port) =>
+      askForPicks({
+        ...{ rounds: [pair], picks, by: "test", port },
+        lenses: { module: import.meta.resolve("./fixtures/unsaved-judgment.ts") },
+      }),
+    );
+    const steps = join(scratch, "came-back.json");
+    const wayOut = [{ press: "Enter" }, { waitFor: ".names img" }, { press: "Enter" }];
+    writeFileSync(
+      steps,
+      JSON.stringify({
+        format: "page-steps",
+        version: 1,
+        steps: [{ waitFor: ".decided" }, ...wayOut, { waitFor: ".ending" }],
+      }),
+    );
+    const given = { url: address, folder: join(scratch, "came-back-seen"), steps, size: "900x600" };
+    const { errors } = (await call("capture", given)) as Captured;
+    assert.deepEqual(errors, []);
+    await ending;
+    assert.equal(readPick(picks, pair.name).picked.length, 1);
+  },
+);

@@ -12,7 +12,7 @@
       "entry": ["*.ts", "example/**/*.ts"]
     },
     "capabilities/capture/command": {
-      "entry": ["*.ts", "browsers/*.ts", "browsers/windows/firefox/*.{js,ts}", "fixtures/*.js"]
+      "entry": ["*.ts", "browsers/*.ts", "fixtures/*.js"]
     },
     "capabilities/look-rounds/command": {
       "entry": ["*.ts", "example/**/*.ts", "page/main.ts", "page/in-game.ts"]

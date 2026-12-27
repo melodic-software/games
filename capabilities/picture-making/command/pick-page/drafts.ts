@@ -24,6 +24,10 @@ export function dropDraft(drafts: Pick<Drafts, "dropDraft">, saved: Unfinished):
   drafts.dropDraft(keyOf(saved), wordsOf(saved));
 }
 
+/** Whether something was said about the round that was never saved. */
+export const hasDraft = (drafts: Pick<Drafts, "draftOf">, round: Unfinished): boolean =>
+  drafts.draftOf(keyOf(round)) !== "";
+
 /** The round with what was said about it and never saved. */
 export function withDraft(drafts: Pick<Drafts, "draftOf">, round: RoundToJudge): RoundToJudge {
   const kept = drafts.draftOf(keyOf(round));
