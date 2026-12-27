@@ -19,7 +19,7 @@
     "./windows-host.ts": "./node/browsers/windows-host/launcher.ts"
   },
   "scripts": {
-    "test": "node --test"
+    "test": "node --test --test-concurrency=4"
   },
   "dependencies": {
     "playwright-core": "1.66.1"

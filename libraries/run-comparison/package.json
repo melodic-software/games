@@ -7,7 +7,7 @@
     ".": "./core/index.ts"
   },
   "scripts": {
-    "test": "node --test"
+    "test": "node --test --test-concurrency=4"
   },
   "dependencies": {
     "@melodic-software/tuning-values": "*"

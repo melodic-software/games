@@ -1,3 +1,5 @@
+import { nodeTestFlags } from "@melodic-software/command-runner/run-tests.ts";
+
 import type { Report } from "../report.ts";
 import { type Outcome, run, runAsync } from "../run.ts";
 
@@ -29,9 +31,13 @@ export interface Place {
 }
 
 function commandSpec(command: Command, place: Place) {
-  const [first = "", ...parameters] = command.words.map((word) =>
+  const [first = "", ...rawParameters] = command.words.map((word) =>
     word.replace("{program}", place.program),
   );
+  const parameters =
+    first === "node" && rawParameters[0] === "--test"
+      ? nodeTestFlags(rawParameters.slice(1))
+      : rawParameters;
   const env = {
     ...process.env,
     NODE_TEST_CONTEXT: undefined,

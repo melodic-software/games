@@ -4,11 +4,12 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./run-tests.ts": "./commands/run-tests.ts",
     "./tools.ts": "./node/tools.ts",
     "./toolbox.ts": "./commands/toolbox.ts"
   },
   "scripts": {
-    "test": "node --test"
+    "test": "node --test --test-concurrency=4"
   },
   "dependencies": {
     "@apidevtools/json-schema-ref-parser": "16.1.8",

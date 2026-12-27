@@ -14,7 +14,7 @@
   },
   "scripts": {
     "example": "vite browser/examples",
-    "test": "node --test"
+    "test": "node --test --test-concurrency=4"
   },
   "dependencies": {
     "@melodic-software/localization": "*"

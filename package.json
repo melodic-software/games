@@ -22,7 +22,7 @@
     "record": "node tools/repository-checks/commands/record-asset.ts",
     "start": "node tools/repository-checks/commands/start-game.ts",
     "toolbox": "node tools/command-runner/commands/toolbox.ts",
-    "tests": "node --test --test-reporter=dot \"tools/repository-checks/**/*.test.ts\""
+    "tests": "node tools/command-runner/commands/run-tests.ts --test --test-reporter=dot \"tools/repository-checks/**/*.test.ts\""
   },
   "devDependencies": {
     "@types/node": "24.19.5",
