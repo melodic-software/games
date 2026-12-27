@@ -51,6 +51,18 @@ const doors = { call: () => Promise.reject(new Error("These makers need no tool.
 const readRound = (folder: string, name: string): PictureRound =>
   JSON.parse(readFileSync(join(folder, name, "round.json"), "utf8"));
 
+test("every command that asks a maker says the same about its time and its looks", () => {
+  const folder = join(import.meta.dirname, "..");
+  const cards = globSync("*/*.tool.json", { cwd: folder })
+    .map((path) => JSON.parse(readFileSync(join(folder, path), "utf8")).settings)
+    .filter((asked) => asked?.looks);
+  assert.ok(cards.length > 1);
+  for (const setting of ["patience", "looks"]) {
+    const told = new Set(cards.map((card) => card[setting].description));
+    assert.equal(told.size, 1, [...told].join("\n"));
+  }
+});
+
 test("A picture was replaced and its prompt was lost.", async (context) => {
   context.mock.method(console, "error", () => {});
   const folder = folderFor("twice");
