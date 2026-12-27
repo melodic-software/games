@@ -253,7 +253,7 @@ function checkPointerLockGuard({ path, code, pkgGuard }: BrowserScript, report: 
     report.refuse(
       path,
       "automates a browser without guarding Element.prototype.requestPointerLock",
-      "Stub Element.prototype.requestPointerLock in addInitScript or evaluateOnNewDocument (or use keepRealMouseFree from libraries/browser-launcher) so automated runs cannot lock the host cursor",
+      "Stub Element.prototype.requestPointerLock in addInitScript or evaluateOnNewDocument (or open the browser with browserNamed from libraries/browser-launcher, which does it) so automated runs cannot lock the host cursor",
     );
   }
 }
