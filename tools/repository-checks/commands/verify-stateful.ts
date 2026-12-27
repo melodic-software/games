@@ -652,7 +652,7 @@ async function runBrowserVerification(params: {
       }
     });
     cdp.on("Network.loadingFailed", (event) => {
-      if (event.canceled === true) {
+      if (typeof event.canceled === "boolean" && event.canceled) {
         return;
       }
       networkErrors.push(String(event.errorText ?? "loading failed"));

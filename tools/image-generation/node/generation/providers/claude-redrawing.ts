@@ -10,16 +10,27 @@ import {
   refuseWhenPaid,
   terms,
 } from "../claude-draws.ts";
-import type { Doors, Made, Order } from "../provider.ts";
+import type { Doors, Made, MakerSettings, Order } from "../provider.ts";
 import { refuseWith } from "../run-program.ts";
 
 export const name = "claude-redrawing";
 export { looksAt } from "../claude-draws.ts";
+export const passesFor = ({ looks }: Pick<MakerSettings, "looks">): number =>
+  1 + Math.max(0, looks);
 
 const content = "NOTHING TO CHANGE";
 
-const taskFor = (order: Order): string =>
+const remainingSeconds = (deadline: number | undefined): number | undefined =>
+  deadline === undefined ? undefined : Math.max(0, Math.round((deadline - Date.now()) / 1000));
+
+const paceFor = (look: number, looks: number, secondsLeft: number | undefined): string => {
+  const time = secondsLeft === undefined ? "" : `; about ${secondsLeft} seconds remain`;
+  return `This is look ${look} of ${looks}${time}.`;
+};
+
+const taskFor = (order: Order, look: number, secondsLeft: number | undefined): string =>
   `drawing.png is a photograph of a picture that you drew from the brief below, and drawing.svg is its source. You have not seen the photograph before.
+${paceFor(look, order.looks, secondsLeft)}
 Look at the photograph first, beside the brief, and judge it strictly. Then read the source.
 Name what is wrong, the worst first: what the brief asks for and the picture lacks, what cannot be recognized, what is broken, out of proportion or clumsy. Write one line for each, starting with "- ".
 Then draw the picture again so that this is put right. Keep what works. Start from nothing when the structure itself is wrong. ${drawingRules(order)}
@@ -57,7 +68,10 @@ export async function make(order: Order, doors: Doors): Promise<Made> {
     const look = findings.length + 1;
     console.error(`${name} looks at its picture, ${look} of ${looks}.`);
     try {
-      const { svg, words } = await askClaude(taskFor(order), { order, mayRead: true });
+      const { svg, words } = await askClaude(
+        taskFor(order, look, remainingSeconds(order.deadline)),
+        { order, mayRead: true },
+      );
       if (svg) {
         drawing = await show(svg, look);
       } else if (words.includes(content)) {

@@ -3,6 +3,7 @@
   "schemaVersion": 1,
   "checks": {
     "languages": ["typescript", "javascript", "powershell", "markdown", "yaml"],
+    "prePrCommand": "bash tools/repository-checks/commands/pre-pr-check.sh",
     "affectedTestCommand": "npm run tests && npm run check -- --files-only",
     "statefulVerification": {
       "mode": "web",

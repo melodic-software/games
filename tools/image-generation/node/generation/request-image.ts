@@ -30,6 +30,10 @@ interface Answer {
 export const modelFor = ({ name }: Maker, { models }: MakerSettings): string | undefined =>
   Object.hasOwn(models, name) ? models[name] : undefined;
 
+/** Total seconds allowed for a maker, scaling per pass for multi-pass makers. */
+export const patienceFor = (maker: Maker, patience: number, settings: MakerSettings): number =>
+  patience * (maker.passesFor ? Math.max(1, maker.passesFor(settings)) : 1);
+
 export function refuseBlind({ looksAt }: Maker, pictures: number): void {
   if (pictures > looksAt) {
     throw new Error(
@@ -67,11 +71,23 @@ export async function askMaker(ask: Ask, doors: Doors): Promise<Answer> {
   refuseBlind(maker, ask.references.length);
   const model = modelFor(maker, ask.settings);
   const workFolder = await mkdtemp(join(tmpdir(), "picture-"));
-  const signal = AbortSignal.timeout(patience * 1000);
+  const limit = patienceFor(maker, patience, ask.settings);
   const started = Date.now();
+  const deadline = started + limit * 1000;
+  const signal = AbortSignal.timeout(limit * 1000);
   try {
     const references = await copiesOf(ask.references, workFolder);
-    const asked = { words, shape, references, weekMustStay, forget, looks, workFolder, signal };
+    const asked = {
+      words,
+      shape,
+      references,
+      weekMustStay,
+      forget,
+      looks,
+      workFolder,
+      signal,
+      deadline,
+    };
     const order: Order = { ...asked, ...(model ? { model } : {}) };
     const { file, source, origin, terms, weekLeft } = await maker.make(order, doors);
     const { width, height } = await imageSizeFromFile(file);
@@ -95,7 +111,7 @@ export async function askMaker(ask: Ask, doors: Doors): Promise<Answer> {
     return { picture, ...(weekLeft === undefined ? {} : { weekLeft }) };
   } catch (error) {
     throw signal.aborted
-      ? new Error(`It gave nothing within ${patience} seconds, and was stopped.`, { cause: error })
+      ? new Error(`It gave nothing within ${limit} seconds, and was stopped.`, { cause: error })
       : error;
   } finally {
     await rm(workFolder, { recursive: true, force: true });
