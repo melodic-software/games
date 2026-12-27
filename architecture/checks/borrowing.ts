@@ -49,13 +49,15 @@ interface File {
 
 function isAdapterAskedFor(
   { packages }: Repository,
-  { owner, path }: File,
-  reached: string,
+  { owner, path, text }: File,
+  target: string,
 ): boolean {
+  const reached = join(dirname(path), target);
   const own = packages.find(({ folder }) => folder === owner.folder);
   const other = packages.find(({ folder }) => reached.startsWith(`${folder}/`));
   return (
     path.endsWith(".tool.json") &&
+    text.includes(`"adapters": "${target}"`) &&
     other !== undefined &&
     own?.manifest["dependencies"]?.[other.name] !== undefined
   );
@@ -74,7 +76,7 @@ function checkPaths(repository: Repository, file: File, report: Report): void {
       reached.endsWith(".schema.json") ||
       (!owner.isHome && reached.startsWith(join(dirname(owner.folder), "contract"))) ||
       (linksTools && reached.startsWith("capabilities/")) ||
-      isAdapterAskedFor(repository, file, reached) ||
+      isAdapterAskedFor(repository, file, target) ||
       (linksParts && sharedPartIn(join(root, reached))) ||
       (opensCopy && isCopy(join(root, reached)));
     if (!allowed) {

@@ -118,23 +118,35 @@ refuses(
   /wave\.tool\.json reaches outside its own folder/,
   cardWithAdapters,
 );
+refuses(
+  "a tool that takes anything but adapters from a package that it asks for",
+  /wave\.tool\.json reaches outside its own folder/,
+  (root) => {
+    cardWithAdapters(root);
+    merge(root, `${whole}/package.json`, { dependencies: { "@melodic-software/counting": "*" } });
+    merge(root, `${whole}/commands/wave.tool.json`, {
+      settings: { count: { file: "../../counting/typescript/index.ts" } },
+    });
+  },
+);
 refuses("a loose file at the top of a package", /flags\/notes\.txt lies loose/, (root) => {
   addWholeTool(root, "flags");
   put(root, `${whole}/notes.txt`, "Wave\n");
 });
-refuses("a README at the top, where no package lies", /README\.md lies loose/, (root) =>
-  put(root, `${part}/README.md`, "# Counts\n"),
-);
+refuses("a README at the top, where no package lies", /flags\/README\.md lies loose/, (root) => {
+  addWholeTool(root, "flags");
+  rmSync(join(root, whole, "package.json"));
+});
 refuses("a folder of a package that says no place", /flags\/things is not named in/, (root) => {
   addWholeTool(root, "flags");
   put(root, `${whole}/things/one.ts`, "export const one = 1;\n");
 });
 refuses(
-  "a package whose door is in no folder of its own",
+  "a package whose door is no index of its folders",
   /flags\/package\.json has another door .* Write "exports": "\.\/browser\/index\.ts" or /,
   (root) => {
     addWholeTool(root, "flags");
-    merge(root, `${whole}/package.json`, { exports: "./index.ts" });
+    merge(root, `${whole}/package.json`, { exports: "./node/read.ts" });
   },
 );
 refuses("a package under another name", /Write "name": "@melodic-software\/flags"/, (root) => {
