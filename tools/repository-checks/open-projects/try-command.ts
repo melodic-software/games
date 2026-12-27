@@ -134,9 +134,18 @@ function nameWhatWasNotTested(
   }
 }
 
-/** The lines around the first one that names an error, without the inner workings of the program. */
+const innerWorkings = /^\s+at |^> /;
+const passedTest = /^\s*(?:✔|ok \d)/;
+const failedTests = /^✖ failing tests:/;
+const namesAnError = /error|could not|cannot|not ok|✖|failed/i;
+const mostLinesTold = 12;
+
+/** The lines from the first one that names an error, without the inner workings of the program. */
 function explain(lines: string[]): string[] {
-  const told = lines.filter((line) => line.trim() !== "" && !/^\s+at |^> /.test(line));
-  const first = told.findIndex((line) => /error|could not|cannot|not ok|✖|failed/i.test(line));
-  return told.slice(Math.max(first, 0), Math.max(first, 0) + 6);
+  const told = lines.filter(
+    (line) => line.trim() !== "" && !innerWorkings.test(line) && !passedTest.test(line),
+  );
+  const summary = told.findIndex((line) => failedTests.test(line));
+  const first = summary >= 0 ? summary : told.findIndex((line) => namesAnError.test(line));
+  return told.slice(Math.max(first, 0), Math.max(first, 0) + mostLinesTold);
 }
