@@ -397,8 +397,21 @@ function terminateChild(proc: ChildProcess | null): void {
   }
   proc.stdout?.destroy();
   proc.stderr?.destroy();
-  if (proc.exitCode === null && !proc.killed) {
+  if (proc.exitCode !== null || proc.killed) {
+    return;
+  }
+  if (process.platform !== "win32" && typeof proc.pid === "number") {
+    try {
+      process.kill(-proc.pid, "SIGKILL");
+      return;
+    } catch {
+      void 0;
+    }
+  }
+  try {
     proc.kill("SIGKILL");
+  } catch {
+    void 0;
   }
 }
 
@@ -515,12 +528,37 @@ async function runBrowserVerification(params: {
   ]);
   let proc: ChildProcess | null = null;
   let cdp: CdpSession | null = null;
+  let cleanedUp = false;
+  const cleanup = (): void => {
+    if (cleanedUp) {
+      return;
+    }
+    cleanedUp = true;
+    try {
+      cdp?.close();
+    } catch {
+      void 0;
+    }
+    terminateChild(proc);
+    profile.cleanup();
+  };
+  const terminationSignals: readonly NodeJS.Signals[] = ["SIGINT", "SIGTERM", "SIGHUP"];
+  const handleSignal = (signal: NodeJS.Signals): void => {
+    cleanup();
+    const exitCode = signal === "SIGINT" ? 130 : signal === "SIGTERM" ? 143 : 129;
+    process.exit(exitCode);
+  };
+  for (const signal of terminationSignals) {
+    process.once(signal, handleSignal);
+  }
+  process.once("exit", cleanup);
   const pageErrors: string[] = [];
   const consoleErrors: string[] = [];
   const networkErrors: string[] = [];
   try {
     proc = spawn(params.chromeBin, [...launch.args, "about:blank"], {
       stdio: ["ignore", "pipe", "pipe"],
+      detached: process.platform !== "win32",
     });
     const debugPort = await waitForDebugPort(proc);
     cdp = await connectPageSession(debugPort, launch.initScript);
@@ -594,9 +632,11 @@ async function runBrowserVerification(params: {
       },
     ];
   } finally {
-    cdp?.close();
-    terminateChild(proc);
-    profile.cleanup();
+    for (const signal of terminationSignals) {
+      process.off(signal, handleSignal);
+    }
+    process.off("exit", cleanup);
+    cleanup();
   }
 }
 
