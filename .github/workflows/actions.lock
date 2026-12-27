@@ -4,6 +4,7 @@
 version: 'v0.0.3'
 workflows:
     '.github/workflows/maintenance-scan-codeql.yml': []
+    '.github/workflows/on-preview-deploy.yml': []
     '.github/workflows/on-pull-request-review.yml': []
     '.github/workflows/on-pull-request-unblock.yml': []
     '.github/workflows/on-red-main-recovery.yml': []
@@ -26,6 +27,6 @@ dependencies:
         repo_id: 189476904
     'melodic-software/ci-workflows@main':
         ref: 'main'
-        commit: 'sha1-2d2452e42aabaf55c768f51890413b3f9205626b'
+        commit: 'sha1-592918f0bb4b91da1455e87d6e7d0ce80ce5034e'
         owner_id: 58273638
         repo_id: 1277198087
