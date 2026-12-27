@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync } from "node:fs";
+import { findPackageJSON } from "node:module";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname, join, relative, sep } from "node:path";
 import { after } from "node:test";
 import { setTimeout as pause } from "node:timers/promises";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 import type { BrowserAdapter } from "../browser-adapter.ts";
 import * as localChromium from "../browsers/local-chromium.ts";
@@ -71,12 +72,35 @@ export const tryPage = (page: string, different: Partial<Given> = {}): Promise<C
     ...different,
   });
 
-/** A repository that has only this tool, so that a test can ask for it as everybody else does. */
+function manifestOf(specifier: string, from: string): string {
+  const path = findPackageJSON(specifier, from);
+  assert.ok(path, `${specifier} has no package.json`);
+  return realpathSync(path);
+}
+
+function partsOfThisTool(): { top: string; parts: ReadonlySet<string> } {
+  const manifest = manifestOf(".", import.meta.url);
+  const top = dirname(manifestOf("..", pathToFileURL(manifest).href));
+  const { name, dependencies } = JSON.parse(readFileSync(manifest, "utf8"));
+  const scope = name.slice(0, name.indexOf("/") + 1);
+  const ours = Object.keys(dependencies)
+    .filter((one) => one.startsWith(scope))
+    .map((one) => manifestOf(one, import.meta.url));
+  const partOf = (path: string): string => relative(top, path).split(sep).slice(0, 2).join(sep);
+  return { top, parts: new Set([manifest, ...ours].map(partOf)) };
+}
+
+/**
+ * A repository that has only this tool and the parts of ours that it asks for, each at its real
+ * place, so that a test can ask for the tool as everybody else does.
+ */
 export function newRepository(): string {
   const root = mkdtempSync(join(scratch, "repository-"));
-  mkdirSync(join(root, "capabilities"));
-  const capability = dirname(dirname(import.meta.dirname));
-  symlinkSync(capability, join(root, "capabilities/capture"), "junction");
+  const { top, parts } = partsOfThisTool();
+  for (const part of parts) {
+    mkdirSync(join(root, dirname(part)), { recursive: true });
+    symlinkSync(join(top, part), join(root, part), "junction");
+  }
   return root;
 }
 

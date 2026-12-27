@@ -52,7 +52,7 @@ test("another version is found in a folder that is itself called like a version"
     const other = chromium.executablePath().replace(/chromium-\\d+(?!.*chromium-\\d)/, "chromium-7");
     mkdirSync(dirname(other), { recursive: true });
     writeFileSync(other, "");
-    const { findNewestChromium } = await import("./newest-chromium.ts");
+    const { findNewestChromium } = await import(${JSON.stringify(import.meta.resolve("./newest-chromium.ts"))});
     process.exitCode = findNewestChromium() === other ? 0 : 1;`;
   const { status, stderr } = spawnSync(process.execPath, ["--input-type=module", "-e", find], {
     encoding: "utf8",
