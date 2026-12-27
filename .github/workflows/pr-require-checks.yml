@@ -23,9 +23,36 @@ jobs:
     with:
       options-json: '{"managed-files-guard":true}'
 
-  check-games:
-    name: Check Games
-    runs-on: ${{ vars.RUNNER_ROLE_LIGHT || 'ubuntu-24.04' }}
+  detect-games-changes:
+    name: Detect Games Changes
+    permissions:
+      contents: read
+      pull-requests: read
+    uses: melodic-software/ci-workflows/.github/workflows/pr-require-checks-detect-changes.yml@main
+    with:
+      filters: |
+        code:
+          tools/**
+          libraries/**
+          experiments/**
+          games/**
+          package.json
+          package-lock.json
+          tsconfig.json
+          biome.json
+          .github/workflows/pr-require-checks.yml
+        engines:
+          tools/repository-checks/**
+          games/**
+          experiments/**
+          package.json
+          package-lock.json
+          tsconfig.json
+          .github/workflows/pr-require-checks.yml
+
+  check-architecture:
+    name: Check Architecture
+    runs-on: ubuntu-24.04-arm
     timeout-minutes: 10
     steps:
       - name: Check out repository
@@ -39,27 +66,105 @@ jobs:
           cache: npm
       - name: Install packages
         run: npm ci --ignore-scripts
-      - name: Test the checks
-        run: npm run tests
-      - name: Fetch engines
-        run: npm run engines
+      - parallel:
+          - name: Test the checks
+            run: npm run tests
+          - name: Check files
+            run: node tools/repository-checks/commands/check.ts --files-only
+
+  check-capabilities:
+    name: Check Capabilities (${{ matrix.shard }}/2)
+    needs: [detect-games-changes]
+    if: ${{ !cancelled() && !contains(needs.detect-games-changes.outputs.results, '"code":"false"') }}
+    runs-on: ${{ vars.RUNNER_ROLE_BUILD || 'ubuntu-24.04' }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - parallel:
+          - name: Set up Node
+            uses: actions/setup-node@v7
+            with:
+              node-version-file: package.json
+              cache: npm
+          - name: Cache the Playwright browser
+            id: playwright-cache
+            uses: actions/cache@v6
+            with:
+              path: ~/.cache/ms-playwright
+              key: playwright-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('package-lock.json') }}
+      - name: Install packages
+        run: npm ci --ignore-scripts
       - name: Fetch the browser that shared tools are tested with
+        if: ${{ steps.playwright-cache.outputs.cache-hit != 'true' }}
         run: npx playwright-core install --no-shell chromium
-      - name: Check everything
-        run: npm run check
+      - name: Test shared capability tools
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: node tools/repository-checks/commands/check.ts --skip-self-tests --only tools --tool-shard "$SHARD/2"
+
+  check-engines:
+    name: Check Engines
+    needs: [detect-games-changes]
+    if: ${{ !cancelled() && !contains(needs.detect-games-changes.outputs.results, '"engines":"false"') }}
+    runs-on: ${{ vars.RUNNER_ROLE_LIGHT || 'ubuntu-24.04' }}
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - parallel:
+          - name: Set up Node
+            uses: actions/setup-node@v7
+            with:
+              node-version-file: package.json
+              cache: npm
+          - name: Cache downloaded engines
+            id: engines-cache
+            uses: actions/cache@v6
+            with:
+              path: .work/engines
+              key: engines-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('tools/repository-checks/engines/**/engine.json') }}
+      - name: Install packages
+        run: npm ci --ignore-scripts
+      - name: Fetch engines
+        if: ${{ steps.engines-cache.outputs.cache-hit != 'true' }}
+        run: npm run engines
+      - name: Open projects from clean copies
+        run: node tools/repository-checks/commands/check.ts --skip-self-tests --only projects
 
   ci-status:
     name: CI Status
-    if: ${{ !cancelled() }}
+    if: always()
     needs:
       - run-checks
-      - check-games
-    runs-on: ${{ vars.RUNNER_ROLE_LIGHT || 'ubuntu-24.04' }}
+      - detect-games-changes
+      - check-architecture
+      - check-capabilities
+      - check-engines
+    runs-on: ${{ vars.RUNNER_ROLE_LIGHT || 'ubuntu-slim' }}
     timeout-minutes: 3
+    cache-mode: none
     permissions:
       contents: read
     steps:
       - name: Aggregate lane results
         uses: melodic-software/ci-workflows/.github/actions/pr-require-checks/report-ci-status@main
         with:
-          results: ${{ toJSON(needs) }}
+          options-json: |
+            {
+              "needs-status": ${{ toJSON(needs) }},
+              "scope-job": "detect-games-changes",
+              "scope-outputs": ${{ needs.detect-games-changes.outputs.results || '{}' }},
+              "scope-map": {
+                "check-capabilities": "code",
+                "check-engines": "engines"
+              }
+            }

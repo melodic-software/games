@@ -17,6 +17,10 @@ const help = `Looks at every file, checks types, runs every test and opens every
 
   npm run check
   npm run check -- --files-only                    only looks at files, in about a second
+  npm run check -- --skip-self-tests               skips re-running repository-checks tests
+  npm run check -- --only tools                    runs only shared tool/library tests
+  npm run check -- --only projects                 runs only game/starter clean-copy checks
+  npm run check -- --tool-shard 1/2                runs one shard of shared tool/library tests
   npm run check -- games/<name>                    opens only that game
   npm run check -- --root <a private repository>   checks another repository in the same way
   npm run check -- --files-only --before-push      for the hook: Git tells it which branches will be pushed
@@ -26,9 +30,33 @@ const { values, positionals } = readCommandLine(
     root: { type: "string", default: house },
     "files-only": { type: "boolean", default: false },
     "before-push": { type: "boolean", default: false },
+    "skip-self-tests": { type: "boolean", default: false },
+    only: { type: "string", default: "" },
+    "tool-shard": { type: "string", default: "" },
   },
   help,
 );
+if (values.only !== "" && values.only !== "tools" && values.only !== "projects") {
+  process.stderr.write(
+    `Unknown --only target "${values.only}" (expected "tools" or "projects").\n`,
+  );
+  process.exit(2);
+}
+const toolShard = (() => {
+  if (values["tool-shard"] === "") {
+    return undefined;
+  }
+  const [, indexText, totalText] = /^(\d+)\/(\d+)$/.exec(values["tool-shard"]) ?? [];
+  const index = Number(indexText);
+  const total = Number(totalText);
+  if (!index || !total || index > total) {
+    process.stderr.write(
+      `Invalid --tool-shard "${values["tool-shard"]}" (expected <index>/<total>, e.g. 1/2).\n`,
+    );
+    process.exit(2);
+  }
+  return { index, total };
+})();
 const root = realpathSync(values.root);
 const hide = hiderFor(root);
 const report = new Report(hide);
@@ -78,14 +106,21 @@ if (repository) {
   );
 }
 if (repository && !values["files-only"]) {
-  if (checkTypes(repository, report)) {
-    say("Types fit");
+  if (values.only === "" || values.only === "tools") {
+    if (checkTypes(repository, report)) {
+      say("Types fit");
+    }
   }
-  const testing = root === house ? testChecks() : undefined;
-  say(`Shared tools tested: ${testTools(repository, report).join(", ") || "none"}`);
-  say(
-    `Opened from a clean copy: ${openProjects(repository, report, positionals).join(", ") || "none"}`,
-  );
+  const testing = root === house && !values["skip-self-tests"] ? testChecks() : undefined;
+  if (values.only === "" || values.only === "tools") {
+    const tested = await testTools(repository, report, toolShard);
+    say(`Shared tools tested: ${tested.join(", ") || "none"}`);
+  }
+  if (values.only === "" || values.only === "projects") {
+    say(
+      `Opened from a clean copy: ${openProjects(repository, report, positionals).join(", ") || "none"}`,
+    );
+  }
   await testing;
 }
 report.print();

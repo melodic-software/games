@@ -20,7 +20,10 @@ interface Change {
 }
 
 /** Everything the full check does with a game, apart from looking at its files. */
-function openAfter({ engine = "browser", spoil }: Change): { problems: string; gaps: string } {
+async function openAfter({
+  engine = "browser",
+  spoil,
+}: Change): Promise<{ problems: string; gaps: string }> {
   const root = mkdtempSync(join(house, ".work", "open-test-"));
   try {
     askGit(root, "init", "--quiet");
@@ -29,7 +32,7 @@ function openAfter({ engine = "browser", spoil }: Change): { problems: string; g
     const report = new Report();
     const repository = openRepository(root);
     checkTypes(repository, report);
-    testTools(repository, report);
+    await testTools(repository, report);
     openProjects(repository, report, []);
     return {
       problems: report.problems.map(({ where, what }) => `${where} ${what}`).join("\n"),
@@ -42,8 +45,8 @@ function openAfter({ engine = "browser", spoil }: Change): { problems: string; g
 
 const setTest = (game: string, words: string[]): void => merge(game, "game.json", { test: words });
 
-test("a good game opens", () => {
-  const { problems, gaps } = openAfter({ spoil: () => {} });
+test("a good game opens", async () => {
+  const { problems, gaps } = await openAfter({ spoil: () => {} });
   assert.equal(problems, "");
   assert.doesNotMatch(gaps, /tests anything/);
 });
@@ -80,17 +83,20 @@ for (const [name, message, spoil] of [
     (game: string) => put(game, "wind.ts", 'export const wind: number = "strong";\n'),
   ],
 ] as const) {
-  test(name, () => assert.match(openAfter({ spoil }).problems, message));
+  test(name, async () => assert.match((await openAfter({ spoil })).problems, message));
 }
 
-test("a failing test counts, even when nothing here can open the engine", () => {
+test("a failing test counts, even when nothing here can open the engine", async () => {
   const spoil = (game: string): void => setTest(game, ["node", "-e", "process.exit(1)"]);
-  assert.match(openAfter({ engine: "unity", spoil }).problems, /games\/kites fails:/);
+  assert.match((await openAfter({ engine: "unity", spoil })).problems, /games\/kites fails:/);
 });
 
-test("a test command that tests nothing is named", () => {
+test("a test command that tests nothing is named", async () => {
   const spoil = (game: string): void => setTest(game, ["node", "--version"]);
-  assert.match(openAfter({ spoil }).gaps, /games\/kites Whether "node --version" tests anything/);
+  assert.match(
+    (await openAfter({ spoil })).gaps,
+    /games\/kites Whether "node --version" tests anything/,
+  );
 });
 
 function useTool(game: string, root: string, leftOut: string): void {
@@ -108,15 +114,15 @@ function useTool(game: string, root: string, leftOut: string): void {
   put(game, "simulation/wind.test.ts", 'import "@try/wind";\n');
 }
 
-test("a shared tool is used from the clean copy, so a file that Git leaves out is missed", () => {
-  const good = openAfter({ spoil: (game, root) => useTool(game, root, "") });
+test("a shared tool is used from the clean copy, so a file that Git leaves out is missed", async () => {
+  const good = await openAfter({ spoil: (game, root) => useTool(game, root, "") });
   assert.doesNotMatch(good.problems, /games\/kites fails/);
-  const bad = openAfter({ spoil: (game, root) => useTool(game, root, "strength.ts\n") });
+  const bad = await openAfter({ spoil: (game, root) => useTool(game, root, "strength.ts\n") });
   assert.match(bad.problems, /games\/kites fails: "npm test"[\s\S]*strength\.ts/);
 });
 
-test("a tool that needs another version of a package than the rest is tested with its own", () => {
-  const { problems } = openAfter({
+test("a tool that needs another version of a package than the rest is tested with its own", async () => {
+  const { problems } = await openAfter({
     spoil: (_game, root) => {
       const tool = "libraries/wind";
       const test = ["node", "--test"];
@@ -141,16 +147,16 @@ test("a tool that needs another version of a package than the rest is tested wit
   assert.doesNotMatch(problems, /libraries\/wind/);
 });
 
-test("a page without a build step opens", () => {
+test("a page without a build step opens", async () => {
   const spoil = (game: string): void => {
     rmSync(join(game, "package.json"));
     setTest(game, ["node", "--test"]);
   };
-  assert.equal(openAfter({ spoil }).problems, "");
+  assert.equal((await openAfter({ spoil })).problems, "");
 });
 
-test("every piece of a tool is tested in its own language, or named", () => {
-  const { problems, gaps } = openAfter({
+test("every piece of a tool is tested in its own language, or named", async () => {
+  const { problems, gaps } = await openAfter({
     spoil: (_game, root) => {
       const tool = join(root, "libraries/wind");
       const pieces = {
@@ -179,26 +185,32 @@ test("every piece of a tool is tested in its own language, or named", () => {
   assert.match(gaps, /wind\/partly .*did not run: skipped 1\. todo 1\. No browser here/);
 });
 
-test("a tool with tests that its module.json does not run is refused", () => {
-  const problemsWhen = (command: object, file = "wind.test.ts"): string =>
-    openAfter({
-      spoil: (_game, root) => {
-        const tool = join(root, "libraries/wind");
-        put(tool, "module.json", { pieces: { command } });
-        put(tool, "package.json", { name: "@try/wind" });
-        put(tool, `commands/${file}`, 'import test from "node:test";\ntest("blows", () => {});\n');
-      },
-    }).problems;
+test("a tool with tests that its module.json does not run is refused", async () => {
+  const problemsWhen = async (command: object, file = "wind.test.ts"): Promise<string> =>
+    (
+      await openAfter({
+        spoil: (_game, root) => {
+          const tool = join(root, "libraries/wind");
+          put(tool, "module.json", { pieces: { command } });
+          put(tool, "package.json", { name: "@try/wind" });
+          put(
+            tool,
+            `commands/${file}`,
+            'import test from "node:test";\ntest("blows", () => {});\n',
+          );
+        },
+      })
+    ).problems;
   assert.match(
-    problemsWhen({ notTested: "Later" }),
+    await problemsWhen({ notTested: "Later" }),
     /libraries\/wind has tests that nothing runs: commands\/wind\.test\.ts/,
   );
-  assert.equal(problemsWhen({ test: ["node", "--test"] }), "");
-  assert.equal(problemsWhen({ notTested: "Later" }, "wind.test.json"), "");
+  assert.equal(await problemsWhen({ test: ["node", "--test"] }), "");
+  assert.equal(await problemsWhen({ notTested: "Later" }, "wind.test.json"), "");
 });
 
-test("a tool finds the browsers of this computer, although its settings stay in the copy", () => {
-  const { problems } = openAfter({
+test("a tool finds the browsers of this computer, although its settings stay in the copy", async () => {
+  const { problems } = await openAfter({
     spoil: (_game, root) => {
       const tool = join(root, "libraries/wind");
       const code =
@@ -212,8 +224,8 @@ test("a tool finds the browsers of this computer, although its settings stay in 
   assert.doesNotMatch(problems, /libraries\/wind/);
 });
 
-test("a tool with a folder that its module.json does not name", () => {
-  const { gaps } = openAfter({
+test("a tool with a folder that its module.json does not name", async () => {
+  const { gaps } = await openAfter({
     spoil: (_game, root) => {
       put(root, "libraries/scale/module.json", { pieces: {} });
       put(root, "libraries/scale/python/test_size.py", "");

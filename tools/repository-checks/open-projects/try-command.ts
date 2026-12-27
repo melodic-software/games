@@ -1,7 +1,7 @@
 import type { Report } from "../report.ts";
-import { run } from "../run.ts";
+import { type Outcome, run, runAsync } from "../run.ts";
 
-const patience = 60;
+const patience = 120;
 const nothingRan = /\btests 0\b|no tests? (?:found|ran)|collected 0 items/i;
 /** How test programs in many languages say how much they did. */
 const saysHowMany =
@@ -28,20 +28,27 @@ export interface Place {
   readonly settings?: Record<string, string>;
 }
 
-/** Runs one command of a game or a tool. False when it failed or could not run. */
-export function tryCommand(command: Command, place: Place, report: Report): boolean {
+function commandSpec(command: Command, place: Place) {
+  const [first = "", ...parameters] = command.words.map((word) =>
+    word.replace("{program}", place.program),
+  );
+  const env = {
+    ...process.env,
+    NODE_TEST_CONTEXT: undefined,
+    npm_config_loglevel: undefined,
+    ...place.settings,
+  };
+  return { first, parameters, env };
+}
+
+function recordOutcome(
+  outcome: Outcome,
+  context: { readonly command: Command; readonly place: Place; readonly first: string },
+  report: Report,
+): boolean {
+  const { command, place, first } = context;
   const { words, mustNotSay = [], blockedWhen = [], isTest = false } = command;
-  const [first = "", ...parameters] = words.map((word) => word.replace("{program}", place.program));
-  const { status, output, errors, isMissing, isTooSlow } = run(first, parameters, {
-    cwd: place.cwd,
-    seconds: patience,
-    env: {
-      ...process.env,
-      NODE_TEST_CONTEXT: undefined,
-      npm_config_loglevel: undefined,
-      ...place.settings,
-    },
-  });
+  const { status, output, errors, isMissing, isTooSlow } = outcome;
   const spoken = words.join(" ");
   if (isMissing) {
     report.cannotCheck(place.owner, `"${spoken}". ${first} is not on this computer`);
@@ -79,6 +86,24 @@ export function tryCommand(command: Command, place: Place, report: Report): bool
     nameWhatWasNotTested(lines, { spoken, owner: place.owner }, report);
   }
   return true;
+}
+
+/** Runs one command of a game or a tool. False when it failed or could not run. */
+export function tryCommand(command: Command, place: Place, report: Report): boolean {
+  const { first, parameters, env } = commandSpec(command, place);
+  const outcome = run(first, parameters, { cwd: place.cwd, seconds: patience, env });
+  return recordOutcome(outcome, { command, place, first }, report);
+}
+
+/** Runs one command asynchronously so independent suites execute in parallel. */
+export async function tryCommandAsync(
+  command: Command,
+  place: Place,
+  report: Report,
+): Promise<boolean> {
+  const { first, parameters, env } = commandSpec(command, place);
+  const outcome = await runAsync(first, parameters, { cwd: place.cwd, seconds: patience, env });
+  return recordOutcome(outcome, { command, place, first }, report);
 }
 
 function nameWhatWasNotTested(
