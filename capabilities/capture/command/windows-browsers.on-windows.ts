@@ -64,6 +64,14 @@ test("a page that locks the mouse does not confine the real one", async () => {
   assert.deepEqual((await finished).errors, []);
 });
 
+test("Chrome says how much memory its processes have for themselves", async () => {
+  await using cleanUp = new AsyncDisposableStack();
+  const session = await (await windowsChrome.open(cleanUp)).newBrowserCDPSession();
+  const { processInfo } = await session.send("SystemInfo.getProcessInfo");
+  const all = processInfo.map(({ id }) => id);
+  assert.ok((await windowsChrome.readProcessMegabytes(all)) > 1);
+});
+
 test("a Chrome that closes at once is explained, and leaves nothing behind", async () => {
   const closing = {
     ...browser,

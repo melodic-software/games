@@ -4,6 +4,7 @@ import { type Browser, chromium } from "playwright-core";
 
 import type { BrowserAdapter } from "../../browser-adapter.ts";
 import { findGraphicsCard } from "../../graphics-card.ts";
+import { readProcessMegabytes } from "./processes.ts";
 import { convertPath, openRelay, openRun, startOwner, waitForAddress } from "./run.ts";
 
 const ownerScript = "run-chromium.ps1";
@@ -14,7 +15,7 @@ interface Installed {
   readonly title: string;
   readonly file: string;
 }
-interface WindowsChromium extends BrowserAdapter {
+interface WindowsChromium extends Required<BrowserAdapter> {
   readonly open: (cleanUp: AsyncDisposableStack, program?: string) => Promise<Browser>;
 }
 
@@ -28,6 +29,7 @@ export const windowsChromium = ({ name, title, file }: Installed): WindowsChromi
   name,
   needsGraphicsCard: true,
   findGraphicsCard,
+  readProcessMegabytes,
   async open(cleanUp, program) {
     const run = openRun([ownerScript], cleanUp);
     const given = ["-File", file, "-Title", title, ...(program ? ["-Program", program] : [])];

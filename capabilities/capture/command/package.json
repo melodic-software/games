@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./browsers.ts": "./browsers.ts",
     "./newest-chromium.ts": "./newest-chromium.ts",
     "./page-server.ts": "./page-server.ts"
   },

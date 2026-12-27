@@ -2,6 +2,7 @@ import type { Browser } from "playwright-core";
 
 import type { BrowserAdapter } from "./browser-adapter.ts";
 import { cleanUpWarnings, failWhenInterrupted, tellAll } from "./failures.ts";
+import { keepRealMouseFree } from "./pretend-pointer-lock.ts";
 
 export interface Browsers {
   /** Null when the pages are drawn in software. */
@@ -18,11 +19,11 @@ async function openBrowsers(
   adapter: BrowserAdapter,
   cleanUp: AsyncDisposableStack,
 ): Promise<Browsers> {
-  const browser = await adapter.open(cleanUp);
+  const openOne = async () => keepRealMouseFree(await adapter.open(cleanUp));
+  const browser = await openOne();
   const graphicsCard = await adapter.findGraphicsCard(browser);
   const unused = [browser];
-  const openBrowser = async () =>
-    graphicsCard ? browser : (unused.pop() ?? (await adapter.open(cleanUp)));
+  const openBrowser = async () => (graphicsCard ? browser : (unused.pop() ?? (await openOne())));
   return { graphicsCard, openBrowser, cleanUp };
 }
 

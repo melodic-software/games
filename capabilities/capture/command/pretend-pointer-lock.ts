@@ -1,9 +1,6 @@
-/**
- * Runs inside the page, before its own code. Chrome on Windows confines the real mouse of the whole
- * computer when a page locks it, even without a visible window. The page is told that it has the lock,
- * and that Escape ends it, as in a real browser.
- */
-export function pretendPointerLock(): void {
+import type { Browser } from "playwright-core";
+
+function pretendPointerLock(): void {
   let lockedElement: Element | null = null;
   const change = (element: Element | null) => {
     lockedElement = element;
@@ -29,4 +26,25 @@ export function pretendPointerLock(): void {
     }
   };
   addEventListener("keydown", releaseOnEscape, { capture: true });
+}
+
+const withFreeMouse = new WeakSet<Browser>();
+
+/**
+ * Every page of this browser only believes that it locks the mouse, and that Escape ends it. Chrome on
+ * Windows confines the real mouse of the whole computer when a page locks it, even without a visible window.
+ */
+export async function keepRealMouseFree(browser: Browser): Promise<Browser> {
+  if (withFreeMouse.has(browser)) {
+    return browser;
+  }
+  withFreeMouse.add(browser);
+  const openContext = browser.newContext.bind(browser);
+  browser.newContext = async (options) => {
+    const context = await openContext(options);
+    await context.addInitScript(pretendPointerLock);
+    return context;
+  };
+  await Promise.all(browser.contexts().map((context) => context.addInitScript(pretendPointerLock)));
+  return browser;
 }
