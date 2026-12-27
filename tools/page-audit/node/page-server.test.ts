@@ -63,34 +63,6 @@ async function describeAfter(
 
 const visit = (server: PageServer) => fetch(server.url).then((response) => response.text());
 
-test("a server that ends early is told, with its own words", withNetwork, async () => {
-  const problem = await describeAfter(serveWith("ends early"));
-  assert.match(problem ?? "", /ended with exit code 1 before it answered.*no map/s);
-});
-
-test("a server that never answers is told, with its own words", withNetwork, async () => {
-  const problem = await describeAfter(serveWith("never answers"), undefined, 3_000);
-  assert.match(problem ?? "", /did not answer at \S+{port}\/ within 3 .*Still drawing/s);
-});
-
-test("a server that ends halfway is told, with its own words", withNetwork, async () => {
-  const problem = await describeAfter(serveWith("ends halfway"), async (server) => {
-    await visit(server);
-    await waitUntil(() => server.describeProblem() !== undefined);
-  });
-  assert.match(problem ?? "", /ended with exit code 7 during the capture.*The map is gone/s);
-});
-
-test("a server that ends as planned is no problem", withNetwork, async () => {
-  const problem = await describeAfter(serveWith("ends as planned"), async (server) => {
-    await visit(server);
-    const itself = `visit-counter.ts --port ${new URL(server.url).port} `;
-    await waitUntil(() => findProcesses(itself).length === 0);
-    await pause(100);
-  });
-  assert.equal(problem, undefined);
-});
-
 test("a page that sets a cookie and leads back to itself is an answer", withNetwork, async () => {
   assert.equal(await describeAfter(serveWith("wants a cookie")), undefined);
 });
@@ -138,64 +110,96 @@ test("a server that leaves its group does not hold up what started it", withNetw
   assert.equal(left.length, 1);
 });
 
-describe("a capture that brings its own server", { concurrency: 2, ...withChromium }, () => {
-  const tryServer = (serve: string, different: Partial<Given> = {}) =>
-    tryPage("", { url, serve, size: "640x480,800x600", ...different });
-
-  test("with {data}, each size gets a server of its own, with nothing saved yet", async () => {
-    const { errors, pictures } = await tryServer(serveWith());
-    assert.deepEqual(errors, []);
-    assert.equal(pictures.length, 2);
-  });
-
-  test("without {data}, one server gets the visits of all sizes", async () => {
-    const serve = serveWith().replace("{data}", newTemporaryFolder("saved-by-one-server"));
-    const { errors, pictures } = await tryServer(serve);
-    assert.equal(pictures.length, 2);
-    assert.equal(errors.length, 1, "a second server would bring one more visit");
-    assert.match(errors[0] ?? "", /^2 came before at http:\/\/localhost:\{port\}\//);
-  });
-
-  test("what is wrong with the server is told once for all sizes", async () => {
-    const { errors, pictures } = await tryServer(serveWith("ends early"));
-    assert.deepEqual(pictures, []);
-    assert.equal(errors.length, 1);
-    assert.match(errors[0] ?? "", /^The server ended/);
-  });
-
-  test("what a server saved and nobody may delete is a warning, not the end", async (test) => {
-    test.after(() => {
-      for (const folder of globSync(join(temporary, "capture-data-*/locked"))) {
-        chmodSync(folder, 0o700);
-        rmSync(dirname(folder), { recursive: true });
-      }
+describe("servers that each wait for something else", { concurrency: 2 }, () => {
+  describe("a server that has a fault", { concurrency: 4, ...withNetwork }, () => {
+    test("a server that ends early is told, with its own words", async () => {
+      const problem = await describeAfter(serveWith("ends early"));
+      assert.match(problem ?? "", /ended with exit code 1 before it answered.*no map/s);
     });
-    const lock = `mkdir -p "{data}/visits" "{data}/locked/map" && chmod a-w "{data}/locked"`;
-    const serve = `${lock} && ${serveWith().replace("{data}", "{data}/visits")}`;
-    const { errors, pictures, warnings } = await tryServer(serve);
-    assert.deepEqual(errors, []);
-    assert.equal(pictures.length, 2);
-    const told = warnings.filter((warning) => /afterwards failed\..*capture-data-/.test(warning));
-    assert.equal(told.length, 2);
+
+    test("a server that never answers is told, with its own words", async () => {
+      const problem = await describeAfter(serveWith("never answers"), undefined, 3_000);
+      assert.match(problem ?? "", /did not answer at \S+{port}\/ within 3 .*Still drawing/s);
+    });
+
+    test("a server that ends halfway is told, with its own words", async () => {
+      const problem = await describeAfter(serveWith("ends halfway"), async (server) => {
+        await visit(server);
+        await waitUntil(() => server.describeProblem() !== undefined);
+      });
+      assert.match(problem ?? "", /ended with exit code 7 during the capture.*The map is gone/s);
+    });
+
+    test("a server that ends as planned is no problem", async () => {
+      const problem = await describeAfter(serveWith("ends as planned"), async (server) => {
+        await visit(server);
+        const itself = `visit-counter.ts --port ${new URL(server.url).port} `;
+        await waitUntil(() => findProcesses(itself).length === 0);
+        await pause(100);
+      });
+      assert.equal(problem, undefined);
+    });
   });
 
-  for (const signal of ["SIGTERM", "SIGKILL"] as const) {
-    test(`a capture that gets ${signal} takes the server with it`, async () => {
-      const own = newTemporaryFolder(signal);
-      const words = ["--root", newRepository(), "capture", "--url", url, "--serve", serveWith()];
-      const child = spawn(
-        process.execPath,
-        [toolbox, ...words, "--folder", join(own, "pictures"), "--wait", "60000"],
-        { stdio: "ignore", env: { ...process.env, TMPDIR: own } },
-      );
-      const ended = once(child, "close");
-      await waitUntil(() => findServers(own).length > 0);
-      child.kill(signal);
-      await ended;
-      await waitUntil(() => findServers(own).length === 0);
-      assert.deepEqual(findServers(own), []);
+  describe("a capture that brings its own server", { concurrency: 5, ...withChromium }, () => {
+    const tryServer = (serve: string, different: Partial<Given> = {}) =>
+      tryPage("", { url, serve, size: "640x480,800x600", ...different });
+
+    test("with {data}, each size gets a server of its own, with nothing saved yet", async () => {
+      const { errors, pictures } = await tryServer(serveWith());
+      assert.deepEqual(errors, []);
+      assert.equal(pictures.length, 2);
     });
-  }
+
+    test("without {data}, one server gets the visits of all sizes", async () => {
+      const serve = serveWith().replace("{data}", newTemporaryFolder("saved-by-one-server"));
+      const { errors, pictures } = await tryServer(serve);
+      assert.equal(pictures.length, 2);
+      assert.equal(errors.length, 1, "a second server would bring one more visit");
+      assert.match(errors[0] ?? "", /^2 came before at http:\/\/localhost:\{port\}\//);
+    });
+
+    test("what is wrong with the server is told once for all sizes", async () => {
+      const { errors, pictures } = await tryServer(serveWith("ends early"));
+      assert.deepEqual(pictures, []);
+      assert.equal(errors.length, 1);
+      assert.match(errors[0] ?? "", /^The server ended/);
+    });
+
+    test("what a server saved and nobody may delete is a warning, not the end", async (test) => {
+      test.after(() => {
+        for (const folder of globSync(join(temporary, "capture-data-*/locked"))) {
+          chmodSync(folder, 0o700);
+          rmSync(dirname(folder), { recursive: true });
+        }
+      });
+      const lock = `mkdir -p "{data}/visits" "{data}/locked/map" && chmod a-w "{data}/locked"`;
+      const serve = `${lock} && ${serveWith().replace("{data}", "{data}/visits")}`;
+      const { errors, pictures, warnings } = await tryServer(serve);
+      assert.deepEqual(errors, []);
+      assert.equal(pictures.length, 2);
+      const told = warnings.filter((warning) => /afterwards failed\..*capture-data-/.test(warning));
+      assert.equal(told.length, 2);
+    });
+
+    for (const signal of ["SIGTERM", "SIGKILL"] as const) {
+      test(`a capture that gets ${signal} takes the server with it`, async () => {
+        const own = newTemporaryFolder(signal);
+        const words = ["--root", newRepository(), "capture", "--url", url, "--serve", serveWith()];
+        const child = spawn(
+          process.execPath,
+          [toolbox, ...words, "--folder", join(own, "pictures"), "--wait", "60000"],
+          { stdio: "ignore", env: { ...process.env, TMPDIR: own } },
+        );
+        const ended = once(child, "close");
+        await waitUntil(() => findServers(own).length > 0);
+        child.kill(signal);
+        await ended;
+        await waitUntil(() => findServers(own).length === 0);
+        assert.deepEqual(findServers(own), []);
+      });
+    }
+  });
 });
 
 test("none of these servers is left, and nothing that they saved", withNetwork, () => {

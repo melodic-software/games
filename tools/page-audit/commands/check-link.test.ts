@@ -62,7 +62,7 @@ const faults = {
   "/nowhere": /404.*nowhere/,
 };
 
-describe("a link that somebody will open", { concurrency: 3, ...withChromium }, () => {
+describe("a link that somebody will open", { concurrency: 10, ...withChromium }, () => {
   test("a page without a fault gives its link and one picture", async () => {
     const { link, picture, errors } = await check("/good");
     assert.deepEqual(errors, []);
@@ -72,8 +72,11 @@ describe("a link that somebody will open", { concurrency: 3, ...withChromium }, 
 
   test("a page that says when it is ready is waited for", async () => {
     const ready = "html[data-ready]";
-    assert.equal((await check("/late", { ready })).link, `${address}/late`);
-    const never = await check("/good", { ready, patience: 3 });
+    const [late, never] = await Promise.all([
+      check("/late", { ready }),
+      check("/good", { ready, folder: join(scratch, "links/never"), patience: 3 }),
+    ]);
+    assert.equal(late.link, `${address}/late`);
     assert.equal(never.link, undefined);
     assert.match(never.errors.join(), /not ready after 3 seconds/);
   });

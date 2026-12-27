@@ -10,6 +10,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import type { BrowserAdapter } from "@melodic-software/browser-launcher/browser-adapter.ts";
 import * as localChromium from "@melodic-software/browser-launcher/browsers/local-chromium.ts";
 import { findNewestChromium } from "@melodic-software/browser-launcher/newest-chromium.ts";
+import type { Browser } from "playwright-core";
 
 import { type Given, run } from "../../commands/capture.ts";
 import type { Captured } from "../generated/captured.ts";
@@ -55,13 +56,24 @@ export const chromiumForAll: BrowserAdapter = {
   },
 };
 
+type Different = Partial<Pick<Browser, "newBrowserCDPSession" | "newContext">>;
+
+/** The browser for all, as one test sees it: with something else in it, and without the pages of the other tests. */
+export const chromiumWith = (differenceFrom: (browser: Browser) => Different): BrowserAdapter => ({
+  ...chromium,
+  open: async (cleanUp) => {
+    const browser = await chromiumForAll.open(cleanUp);
+    return Object.assign(Object.create(browser), { contexts: () => [] }, differenceFrom(browser));
+  },
+});
+
 export const stepsFrom = (...steps: Step[]): PageSteps => ({
   format: "page-steps",
   version: 1,
   steps,
 });
 
-/** Captures a page of this folder, with whatever the test wants to be different. */
+/** Captures a page of this folder without measuring it for long, and with whatever the test wants to be different. */
 export const tryPage = (page: string, different: Partial<Given> = {}): Promise<Captured> =>
   run({
     url: `${address}/${page}`,
@@ -70,6 +82,7 @@ export const tryPage = (page: string, different: Partial<Given> = {}): Promise<C
     wait: 0,
     patience: 10,
     browser: chromiumForAll,
+    measureMilliseconds: 100,
     ...different,
   });
 

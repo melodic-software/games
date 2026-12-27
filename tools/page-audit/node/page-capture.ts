@@ -19,6 +19,8 @@ export interface CaptureRequest extends VisitRequest {
   readonly sizes: readonly string[];
   /** Left out, the page is taken as it opens. */
   readonly variants: readonly Variant[] | undefined;
+  /** Each visit lasts at least this long after its steps began, so that there are frames to measure. */
+  readonly measureMilliseconds: number;
   readonly startedAt: number;
 }
 interface CapturedVisit extends NamedVisit {
@@ -26,15 +28,15 @@ interface CapturedVisit extends NamedVisit {
   readonly frameTimes: number[];
 }
 
-const shortestMeasurementMilliseconds = 2_000;
-
 /** Reads the frames before each picture and drops them after it, because saving one makes the page stutter. */
 class Measurement {
   readonly frameTimes: number[] = [];
   readonly #page: Page;
+  readonly #shortestMilliseconds: number;
 
-  constructor(page: Page) {
+  constructor(page: Page, shortestMilliseconds: number) {
     this.#page = page;
+    this.#shortestMilliseconds = shortestMilliseconds;
   }
 
   async drop(): Promise<void> {
@@ -48,8 +50,8 @@ class Measurement {
   async keepUntilLongEnough(): Promise<void> {
     await this.keep();
     const measured = this.frameTimes.reduce((total, time) => total + time, 0);
-    if (measured < shortestMeasurementMilliseconds) {
-      await this.#page.waitForTimeout(shortestMeasurementMilliseconds - measured);
+    if (measured < this.#shortestMilliseconds) {
+      await this.#page.waitForTimeout(this.#shortestMilliseconds - measured);
       await this.keep();
     }
   }
@@ -61,10 +63,10 @@ const pictureName = (step: string | null, { size, name }: CapturedVisit): string
 async function captureVisit(
   { page, performSteps }: OpenPage,
   visit: CapturedVisit,
-  { folder, steps, startedAt }: CaptureRequest,
+  { folder, steps, measureMilliseconds, startedAt }: CaptureRequest,
 ): Promise<void> {
   const { size, name, pictures, frameTimes } = visit;
-  const measurement = new Measurement(page);
+  const measurement = new Measurement(page, measureMilliseconds);
   const savePicture = async (step: string | null) => {
     await measurement.keep();
     const file = join(folder, pictureName(step, visit));

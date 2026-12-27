@@ -4,7 +4,7 @@ import { once } from "node:events";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { text } from "node:stream/consumers";
-import { test } from "node:test";
+import { describe, test } from "node:test";
 
 import { browserNames } from "@melodic-software/browser-launcher/browsers.ts";
 import { openToolbox } from "@melodic-software/command-runner/tools.ts";
@@ -87,9 +87,9 @@ test("a mistake is refused before a browser starts", async () => {
 });
 
 /** Not spawnSync, because this process also serves the page. */
-async function capture(name: string, ...words: string[]) {
+async function capture(name: string, into: string, ...words: string[]) {
   const child = spawn(process.execPath, [
-    ...[toolbox, "--root", root, "capture", "--folder", folder, "--size", "640x480"],
+    ...[toolbox, "--root", root, "capture", "--folder", into, "--size", "640x480"],
     ...["--url", `${address}/${name}`, "--wait", "0", ...words],
   ]);
   const [stdout, stderr, [status]] = await Promise.all([
@@ -100,33 +100,41 @@ async function capture(name: string, ...words: string[]) {
   return { status, stdout, stderr };
 }
 
-test("a shell gets a file with paths to the pictures", withChromium, async () => {
-  const answer = join(folder, "captured.json");
-  const { status, stderr } = await capture("playground.html", "--save-to", answer);
-  assert.deepEqual([status, stderr], [0, ""]);
-  const captured = JSON.parse(readFileSync(answer, "utf8"));
-  assert.equal(captured.pictures[0].file, "640x480.png");
-  assert.equal(captured.browser, "local-chromium");
-});
+describe("a shell that asks for a capture", { concurrency: 3, ...withChromium }, () => {
+  test("a shell gets a file with paths to the pictures", async () => {
+    const into = join(scratch, "one-picture");
+    const answer = join(into, "captured.json");
+    const { status, stderr } = await capture("playground.html", into, "--save-to", answer);
+    assert.deepEqual([status, stderr], [0, ""]);
+    const captured = JSON.parse(readFileSync(answer, "utf8"));
+    assert.equal(captured.pictures[0].file, "640x480.png");
+    assert.equal(captured.browser, "local-chromium");
+  });
 
-test("a shell gets a picture of each variant", withChromium, async () => {
-  const answer = join(folder, "variants.json");
-  const variants = variantsFile("sides", [{ name: "front" }, { name: "left", address: "turn=90" }]);
-  const { status, stderr } = await capture(
-    "playground.html",
-    ...["--variants", variants, "--save-to", answer],
-  );
-  assert.deepEqual([status, stderr], [0, ""]);
-  assert.deepEqual(JSON.parse(readFileSync(answer, "utf8")).pictures, [
-    { file: "640x480-front.png", size: "640x480", step: null, variant: "front" },
-    { file: "640x480-left.png", size: "640x480", step: null, variant: "left" },
-  ]);
-});
+  test("a shell gets a picture of each variant", async () => {
+    const into = join(scratch, "variants");
+    const answer = join(into, "captured.json");
+    const variants = variantsFile("sides", [
+      { name: "front" },
+      { name: "left", address: "turn=90" },
+    ]);
+    const { status, stderr } = await capture(
+      "playground.html",
+      into,
+      ...["--variants", variants, "--save-to", answer],
+    );
+    assert.deepEqual([status, stderr], [0, ""]);
+    assert.deepEqual(JSON.parse(readFileSync(answer, "utf8")).pictures, [
+      { file: "640x480-front.png", size: "640x480", step: null, variant: "front" },
+      { file: "640x480-left.png", size: "640x480", step: null, variant: "left" },
+    ]);
+  });
 
-test("a shell can tell a page with errors by the exit code", withChromium, async () => {
-  const { status, stdout } = await capture("broken.html", "--json");
-  assert.equal(status, 1);
-  assert.match(JSON.parse(stdout).errors.join(), /The ship has no engine/);
+  test("a shell can tell a page with errors by the exit code", async () => {
+    const { status, stdout } = await capture("broken.html", join(scratch, "broken"), "--json");
+    assert.equal(status, 1);
+    assert.match(JSON.parse(stdout).errors.join(), /The ship has no engine/);
+  });
 });
 
 test("each browser calls itself what the setting calls it", async () => {

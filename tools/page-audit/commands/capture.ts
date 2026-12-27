@@ -14,6 +14,8 @@ export interface Given extends GivenVisits {
   readonly variants?: PageVariants;
   /** The adapter that the setting names. */
   readonly browser: BrowserAdapter;
+  /** Left out, it is the two seconds that the format of the answer promises. */
+  readonly measureMilliseconds?: number | undefined;
 }
 
 const softwareWarning =
@@ -35,7 +37,7 @@ function refuseRepetitions({ variants }: PageVariants): void {
 }
 
 export async function run(given: Given): Promise<Captured> {
-  const { folder, size, variants, browser, ...asked } = given;
+  const { folder, size, variants, browser, measureMilliseconds = 2_000, ...asked } = given;
   const startedAt = Date.now();
   if (variants) {
     refuseRepetitions(variants);
@@ -45,6 +47,7 @@ export async function run(given: Given): Promise<Captured> {
     folder,
     sizes: [...new Set(size.split(","))],
     variants: variants?.variants,
+    measureMilliseconds,
     startedAt,
   };
   refuseSharedNames(request);

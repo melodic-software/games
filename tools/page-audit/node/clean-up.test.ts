@@ -11,6 +11,7 @@ import type { BrowserAdapter } from "@melodic-software/browser-launcher/browser-
 import {
   address,
   chromium,
+  chromiumForAll,
   newRepository,
   scratch,
   stepsFrom,
@@ -89,7 +90,7 @@ test(
       ...chromium,
       open: async (cleanUp) => {
         await first.promise;
-        return chromium.open(cleanUp);
+        return chromiumForAll.open(cleanUp);
       },
     };
     const long = tryPage("playground.html", { ...start, browser: late });
@@ -110,14 +111,15 @@ test("a full disk leaves the older picture whole", () => {
   const picture = join(scratch, "older.png");
   writeFileSync(picture, "older");
   const write = `
-    const { writePicture } = await import("./write-picture.ts");
+    const { writePicture } = await import("./write-screenshot.ts");
     writePicture(process.env.PICTURE, Buffer.alloc(5_000), Date.now() + 1_000);`;
   const inLittleSpace = `ulimit -f 1; exec "$0" --input-type=module -e "$1"`;
-  const { status } = spawnSync("sh", ["-c", inLittleSpace, process.execPath, write], {
+  const { stderr } = spawnSync("sh", ["-c", inLittleSpace, process.execPath, write], {
     cwd: import.meta.dirname,
+    encoding: "utf8",
     env: { ...process.env, PICTURE: picture },
   });
-  assert.notEqual(status, 0);
+  assert.match(stderr, /EFBIG/);
   assert.equal(readFileSync(picture, "utf8"), "older");
 });
 
@@ -150,7 +152,7 @@ test("a clean-up that fails does not hide a finished capture", withChromium, asy
     ...chromium,
     open: (cleanUp) => {
       failToCleanUp(cleanUp);
-      return chromium.open(cleanUp);
+      return chromiumForAll.open(cleanUp);
     },
   };
   const { pictures, warnings } = await tryPage("playground.html", { browser: locked });

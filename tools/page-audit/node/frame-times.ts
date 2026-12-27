@@ -1,3 +1,5 @@
+import { setTimeout as waitFor } from "node:timers/promises";
+
 import { errors, type Page } from "playwright-core";
 
 import type { Captured } from "./generated/captured.ts";
@@ -22,17 +24,31 @@ export function recordFrames(page: Page): Promise<unknown> {
   return page.addInitScript(recordFrameStarts);
 }
 
+const silence = () => new Error("The page stopped answering. Look for a loop that never ends.");
+
 function explainSilence(error: unknown): never {
-  throw error instanceof errors.TimeoutError
-    ? new Error("The page stopped answering. Look for a loop that never ends.")
-    : error;
+  throw error instanceof errors.TimeoutError ? silence() : error;
 }
+
+async function answerWithin(page: Page, milliseconds: number): Promise<void> {
+  const limit = new AbortController();
+  const passed = waitFor(milliseconds, undefined, limit).then(() => {
+    throw silence();
+  });
+  try {
+    await Promise.race([page.waitForFunction(() => true).catch(explainSilence), passed]);
+  } finally {
+    limit.abort();
+  }
+}
+
+const pauseInPatience = 1 / 4;
 
 /** Playwright presses keys, moves the mouse and reads values without a time limit. Asking seldom keeps frame times true. */
 export async function failWhenFrozen(page: Page, patienceMilliseconds: number): Promise<never> {
   while (true) {
-    await page.waitForTimeout(patienceMilliseconds);
-    await page.waitForFunction(() => true).catch(explainSilence);
+    await page.waitForTimeout(patienceMilliseconds * pauseInPatience);
+    await answerWithin(page, patienceMilliseconds);
   }
 }
 

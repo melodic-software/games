@@ -26,7 +26,7 @@ const check = (page: string, different: Partial<Given> = {}) =>
     ...different,
   });
 
-describe("the words of a page in a real browser", { concurrency: 3, ...withChromium }, () => {
+describe("the words of a page in a real browser", { concurrency: 5, ...withChromium }, () => {
   test("each fault is found, and nothing beside it", async () => {
     const { faults, errors, moments, pictures } = await check("text-faults.html");
     assert.deepEqual([errors, moments, pictures], [[], 1, []]);
@@ -157,7 +157,7 @@ describe("the words of a page in a real browser", { concurrency: 3, ...withChrom
 
   test("an error in every variant is told once, and a failed step with its variant", async () => {
     const { errors, moments } = await check("broken.html", {
-      patience: 5,
+      patience: 3,
       variants: "letters=normal,largest",
       steps: stepsFrom({ picture: "start" }, { click: "#missing" }, { picture: "never" }),
     });
