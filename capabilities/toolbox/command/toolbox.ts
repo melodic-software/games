@@ -4,6 +4,7 @@ import { existsSync } from "node:fs";
 import { findPackageJSON } from "node:module";
 import { constants } from "node:os";
 import { dirname, join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 
 import { refuse } from "./refuse.ts";
 import type { Program, Toolbox } from "./tools.ts";
@@ -93,7 +94,8 @@ async function withPackages<Part>(part: Promise<Part>): Promise<Part> {
     if (!(error as NodeJS.ErrnoException).code?.endsWith("MODULE_NOT_FOUND")) {
       throw error;
     }
-    const home = dirname(findPackageJSON("..", import.meta.url) ?? ".");
+    const own = findPackageJSON(".", import.meta.url) ?? import.meta.filename;
+    const home = dirname(findPackageJSON("..", pathToFileURL(own)) ?? ".");
     const message = `The packages of the toolbox are missing. Run: npm ci --prefix "${home}"`;
     throw Object.assign(new Error(message), { exitCode: 3 });
   }
