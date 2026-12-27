@@ -34,10 +34,6 @@
   "values.notFound": "No value is called \"{$words}\".",
   "values.noneChanged": "Nothing is changed.",
 
-  "value.on": "On",
-  "value.off": "Off",
-  "value.range": "From {$least} to {$most}.",
-  "value.waits": "It takes effect the next time this starts.",
   "value.inNumbers": "{$name} in numbers",
   "value.outOfRange": "Give a number from {$least} to {$most}.",
   "value.putBack": "Put {$name} back to {$setting}",
@@ -57,9 +53,6 @@
   "history.place": "{$place} of {$count}",
   "history.theStart": "The start",
   "history.start": "Start",
-  "history.putBack": "{$count} put back",
-  "history.set": "Set \"{$name}\"",
-  "history.copy": "Copy of {$set}",
 
   "changes.byOwner": "the owner",
   "changes.byFriend": "a friend",
@@ -81,7 +74,6 @@
 
   "sets.compare": "Compare",
   "sets.compareTwo": "Compare two sets",
-  "sets.start": "Start",
   "sets.set": "Set {$set}",
   "sets.saved": "Saved",
   "sets.asItBegan": "As it began",

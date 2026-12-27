@@ -1,5 +1,5 @@
 import { word } from "../words/own.ts";
-import type { SavedSet, SetStore } from "./panel-parts.ts";
+import type { SavedSet, SetStore } from "./preset-store.ts";
 
 const longestName = 40;
 const addressOf = (subject: string): string => `/sets/${encodeURIComponent(subject)}`;

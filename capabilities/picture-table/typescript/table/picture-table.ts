@@ -1,8 +1,8 @@
 import { clamp, isStill, make, tokenOf, unitOf } from "@melodic-software/screen-parts";
 
-import type { Lens } from "../lenses/lens.ts";
+import type { Lens, Spot } from "../lenses/lens.ts";
 import { plainLens } from "../lenses/lenses.ts";
-import type { Looking, Spot } from "../looking/looking.ts";
+import type { Looking } from "../looking/looking.ts";
 import { word } from "../words/own.ts";
 import { arrange, type Place, type Room } from "./arrange.ts";
 import { type ComparedPicture, type Mark, Pane } from "./pane.ts";

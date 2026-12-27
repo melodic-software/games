@@ -12,7 +12,7 @@ const startLimitSeconds = 20;
 
 interface Installed {
   readonly name: string;
-  readonly title: string;
+  readonly brand: string;
   readonly file: string;
 }
 interface WindowsChromium extends Required<BrowserAdapter> {
@@ -25,15 +25,15 @@ function readAddress(text: string): { port: string; path: string } | undefined {
 }
 
 /** Chrome on Windows, or a browser that is built from the same source. */
-export const windowsChromium = ({ name, title, file }: Installed): WindowsChromium => ({
+export const windowsChromium = ({ name, brand, file }: Installed): WindowsChromium => ({
   name,
   needsGraphicsCard: true,
   findGraphicsCard,
   readProcessMegabytes,
   async open(cleanUp, program) {
     const run = openRun([ownerScript], cleanUp);
-    const given = ["-File", file, "-Title", title, ...(program ? ["-Program", program] : [])];
-    const owner = startOwner(run, { title, file: ownerScript, given }, cleanUp);
+    const given = ["-File", file, "-Title", brand, ...(program ? ["-Program", program] : [])];
+    const owner = startOwner(run, { brand, file: ownerScript, given }, cleanUp);
     const { port, path } = await waitForAddress(
       owner,
       join(run.folder, "profile", "DevToolsActivePort"),

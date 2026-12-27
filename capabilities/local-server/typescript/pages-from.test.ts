@@ -76,6 +76,30 @@ describe("the files of a page", withNetwork, async () => {
     assert.equal((await ask(address, "/inside/deep.html")).status, 200);
   });
 
+  test("a folder beside the page has an address of its own, and nothing leads out of it", async () => {
+    put("core/wind.ts", "export const wind: number = 3;");
+    put("core/.keys.json");
+    symlinkSync(join(above, "outside.html"), join(above, "core/link.html"));
+    const { address: withCore } = await serve({
+      "GET /": pagesFrom({ ...page, folders: { core: join(above, "core") } }),
+    });
+    const asked = new URL("inside/../../core/wind.ts", withCore).pathname;
+    assert.match((await ask(withCore, asked)).text, /^export const wind {9}= 3;$/);
+    assert.equal((await ask(withCore, "/start.ts")).status, 200);
+    assert.equal((await ask(withCore, "/packages/a-package/doubled.ts")).status, 200);
+    for (const path of [
+      "/core/..%2foutside.html",
+      "/core/.keys.json",
+      "/core/link.html",
+      "/core/",
+    ]) {
+      const { status, text } = await ask(withCore, path);
+      assert.equal(status, 404, path);
+      assert.doesNotMatch(text, /harbor/, path);
+    }
+    assert.equal((await ask(address, "/core/wind.ts")).status, 404);
+  });
+
   test("A start page in a folder below opened, and nothing that it loads was found.", () => {
     assert.throws(() => pagesFrom({ folder, start: "inside/deep.html" }), /not at inside\/deep/);
   });

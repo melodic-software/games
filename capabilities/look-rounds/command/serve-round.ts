@@ -1,4 +1,5 @@
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 
 import { fileAt, type LocalServer, pagesFrom, serveLocally } from "@melodic-software/local-server";
 import type { PictureCopies } from "@melodic-software/picture-copies";
@@ -18,6 +19,7 @@ interface Given {
 }
 
 const forTheGame = "/in-game.ts";
+const core = fileURLToPath(new URL(".", import.meta.resolve("./page/round/plan.ts")));
 
 function originsOf({ address }: RunningGame): readonly string[] {
   const { port } = new URL(address);
@@ -52,6 +54,7 @@ export function serveRound({
       "GET /": pagesFrom({
         folder: join(import.meta.dirname, "page"),
         start: "choose-look.html",
+        folders: { core },
         packages: {
           "@melodic-software/picture-table": import.meta.resolve("@melodic-software/picture-table"),
           "@melodic-software/screen-parts": import.meta.resolve("@melodic-software/screen-parts"),

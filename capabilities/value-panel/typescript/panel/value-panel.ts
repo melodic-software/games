@@ -23,7 +23,8 @@ import { compareTray } from "./compare-tray.ts";
 import { finder } from "./finder.ts";
 import { historyBar } from "./history-bar.ts";
 import { onOneValue, type PanelKeys, panelKeys, usualKeys } from "./panel-keys.ts";
-import type { PanelState, SetStore, ShapedPart } from "./panel-parts.ts";
+import type { PanelState, ShapedPart } from "./panel-parts.ts";
+import type { SetStore } from "./preset-store.ts";
 import { saveSheet } from "./save-sheet.ts";
 import { valueList } from "./value-list.ts";
 
@@ -129,7 +130,7 @@ export function openValuePanel(screen: PartsScreen, given: Given): ValuePanel {
     "small",
     "latch",
   );
-  const sheet = store && saveSheet(state, store);
+  const sheet = store && saveSheet({ book, subjectNow: () => state.subject }, store);
   const save = cap(
     { words: word("save.save"), shortcut: word("key.control", { key: "S" }) },
     () => sheet?.open(),

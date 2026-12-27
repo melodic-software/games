@@ -4,7 +4,6 @@ import { basename } from "node:path";
 
 import { Refusal } from "@melodic-software/local-server";
 
-import { run as countPicks } from "./count-picks.ts";
 import type { PicturePick } from "./generated/picture-pick.ts";
 import type { PictureRecord } from "./generated/picture-record.ts";
 import type { PictureRound } from "./generated/picture-round.ts";
@@ -23,6 +22,7 @@ import { inRandomOrder } from "./random-order.ts";
 import { nameOf } from "./rank-page/words.ts";
 import type { Picture } from "./round-file.ts";
 import { roundsToShow } from "./shown-rounds.ts";
+import { tallyPicks } from "./tally-picks.ts";
 
 interface Given {
   readonly rounds: readonly PictureRound[];
@@ -173,6 +173,6 @@ export function openPickingTable({ rounds, picks, by }: Given) {
       }
       files.write(pickFrom(one, judgment, by));
     },
-    record: (): PictureRecord => countPicks({ picks: savedPicks(), by }),
+    record: (): PictureRecord => tallyPicks({ picks: savedPicks(), by }),
   };
 }

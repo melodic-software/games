@@ -3,6 +3,7 @@ import { basename, dirname, join } from "node:path";
 import type { Report } from "../report.ts";
 import {
   isCopy,
+  isOfFormats,
   matches,
   type Repository,
   readText,
@@ -28,7 +29,8 @@ export function checkBorrowing(repository: Repository, report: Report): void {
     ...repository.pieces.map(({ folder }) => ({ folder, isHome: false, linksToolsFrom: [] })),
   ];
   for (const owner of owners) {
-    for (const path of textFilesIn(repository, owner.folder)) {
+    const paths = textFilesIn(repository, owner.folder);
+    for (const path of paths.filter((one) => owner.isHome || !isOfFormats(one))) {
       const text = readText(repository.root, path);
       checkPaths(repository, { owner, path, text }, report);
       checkMentions(repository, { owner, path, text }, report);
@@ -45,11 +47,25 @@ interface File {
   readonly text: string;
 }
 
-function checkPaths(
-  { root, everyoneCanRead }: Repository,
+function isAdapterAskedFor(
+  { packages }: Repository,
   { owner, path, text }: File,
-  report: Report,
-): void {
+  target: string,
+): boolean {
+  const reached = join(dirname(path), target);
+  const own = packages.find(({ folder }) => folder === owner.folder);
+  const other = packages.find(({ folder }) => reached.startsWith(`${folder}/`));
+  return (
+    path.endsWith(".tool.json") &&
+    text.includes(`"adapters": "${target}"`) &&
+    other !== undefined &&
+    own?.manifest["dependencies"]?.[other.name] !== undefined
+  );
+}
+
+function checkPaths(repository: Repository, file: File, report: Report): void {
+  const { root, everyoneCanRead } = repository;
+  const { owner, path, text } = file;
   const linksParts = !everyoneCanRead && manifests.includes(basename(path));
   const opensCopy = !everyoneCanRead && basename(path) === settingsOfServer;
   const linksTools = matches(path.slice(owner.folder.length + 1), owner.linksToolsFrom);
@@ -60,6 +76,7 @@ function checkPaths(
       reached.endsWith(".schema.json") ||
       (!owner.isHome && reached.startsWith(join(dirname(owner.folder), "contract"))) ||
       (linksTools && reached.startsWith("capabilities/")) ||
+      isAdapterAskedFor(repository, file, target) ||
       (linksParts && sharedPartIn(join(root, reached))) ||
       (opensCopy && isCopy(join(root, reached)));
     if (!allowed) {

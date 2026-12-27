@@ -1,4 +1,4 @@
-import { join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 
 import { Ajv2020, type ErrorObject } from "ajv/dist/2020.js";
@@ -100,15 +100,18 @@ function checkContracts(place: Place, files: string[], report: Report): void {
     ajv.addSchema({ ...readJson(root, path), $id: address(path) });
   }
   for (const schema of schemas) {
-    const stem = schema.replace(".schema.json", "");
+    const name = basename(schema, ".schema.json");
+    const beside = `${dirname(schema)}/${name}.`;
+    const below = `${dirname(schema)}/examples/${name}.`;
     const examples = files.filter(
-      (path) => path.startsWith(`${stem}.`) && path.endsWith("example.json"),
+      (path) =>
+        (path.startsWith(beside) || path.startsWith(below)) && path.endsWith("example.json"),
     );
     if (examples.length === 0) {
       report.refuse(
         schema,
         "has no example",
-        `Add ${stem}.example.json, and use it in the tests of every piece`,
+        `Add ${below}example.json, and use it in the tests of every piece`,
       );
     }
     for (const example of examples) {

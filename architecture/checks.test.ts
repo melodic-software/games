@@ -12,7 +12,7 @@ import { makeGame } from "./make-game.ts";
 import { Report } from "./report.ts";
 import { house, openRepository, type Repository, readText } from "./repository.ts";
 import { askGit, isOnThisComputer, run } from "./run.ts";
-import { addTool, change, commit, merge, put, tryChecks } from "./try-checks.ts";
+import { addTool, addWholeTool, change, commit, merge, put, tryChecks } from "./try-checks.ts";
 
 const experiment = {
   question: "Is it fun?",
@@ -353,6 +353,16 @@ refuses(
 refuses("an example that breaks its own format", /count\.example\.json It needs "count"/, (root) =>
   put(root, `${tool}/contract/count.example.json`, {}),
 );
+accepts("the examples of a format in a folder of their own", (root) => {
+  rmSync(join(root, `${tool}/contract/count.example.json`));
+  put(root, `${tool}/contract/examples/count.example.json`, { count: 3 });
+  put(root, `${tool}/contract/examples/count.most.example.json`, { count: 9 });
+});
+refuses(
+  "an example in a folder of its own that breaks its format",
+  /examples\/count\.most\.example\.json It needs "count"/,
+  (root) => put(root, `${tool}/contract/examples/count.most.example.json`, {}),
+);
 refuses("a format without an example", /has no example/, (root) =>
   rmSync(join(root, `${tool}/contract/count.example.json`)),
 );
@@ -385,6 +395,16 @@ test("a type is made from the format that a tool imports it from", async () => {
     usesType(root);
     await generate(root);
     assert.match(readText(root, madeType), /How many there are\.[\s\S]*count: number;/);
+  });
+});
+test("a type is made for a folder that others take it from", async () => {
+  await inspectAfter(async (root) => {
+    const folder = addWholeTool(root, "flags");
+    await generate(root);
+    assert.match(
+      readText(root, `${folder}/core/generated/wave.ts`),
+      /^export interface Wave [\s\S]*height: number;/m,
+    );
   });
 });
 test("the helper types of a format are exported only when somebody imports them", async () => {

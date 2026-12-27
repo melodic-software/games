@@ -14,7 +14,7 @@ export interface Given extends GivenVisits {
   readonly size: string;
   readonly variants: string;
   readonly folder?: string;
-  /** The file in ./browsers/ that the setting names. */
+  /** The adapter that the setting names. */
   readonly browser: BrowserAdapter;
 }
 type Fault = CheckedText["faults"][number];

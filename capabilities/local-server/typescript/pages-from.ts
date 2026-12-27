@@ -14,6 +14,11 @@ export interface Pages {
   /** The page behind the bare address, such as "home.html". It lies directly in the folder, or what it loads would not be found. */
   readonly start: string;
   /**
+   * More folders, each under its own name: { core: "/games/kites/core" }. A page at the bare address
+   * then finds what it imports by its path from a folder core beside its own.
+   */
+  readonly folders?: Readonly<Record<string, string>>;
+  /**
    * Each name that the page or one of its packages imports, and the file behind it:
    * { three: import.meta.resolve("three") }. Our page can ask for every file of these packages.
    */
@@ -36,11 +41,19 @@ const usual: Readonly<Record<string, readonly string[]>> = {
 };
 
 /** Answers with the files of a page. TypeScript is sent as JavaScript, and packages are found by their names. */
-export function pagesFrom({ folder, start, packages = {}, allows = {} }: Pages): Answer {
+export function pagesFrom({
+  folder,
+  start,
+  folders = {},
+  packages = {},
+  allows = {},
+}: Pages): Answer {
   if (basename(start) !== start) {
     throw new RangeError(words.startBelow.replace("{start}", start));
   }
-  const { homes, imports } = placesOf(packages);
+  const { homes: ofPackages, imports } = placesOf(packages);
+  const further = Object.entries(folders).map(([name, home]) => [home, `${name}/`] as const);
+  const homes = [...further, ...ofPackages];
 
   function rulesWith(...scripts: readonly string[]): string {
     const added: Pages["allows"] = {

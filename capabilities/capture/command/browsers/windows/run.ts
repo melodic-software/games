@@ -82,15 +82,15 @@ function startScript(
 
 /** The script on the Windows side that a browser lives and ends with. */
 export interface Owner {
-  readonly title: string;
+  readonly brand: string;
   readonly hasEnded: () => boolean;
   readonly readComplaint: () => string;
 }
 
-/** `title` is what people call the browser. */
+/** `brand` is what people call the browser. */
 export function startOwner(
   run: Run,
-  { title, ...script }: Script & { readonly title: string },
+  { brand, ...script }: Script & { readonly brand: string },
   cleanUp: AsyncDisposableStack,
 ): Owner {
   const owner = startScript(run, script);
@@ -106,12 +106,12 @@ export function startOwner(
     if (owner.exitCode !== 0) {
       throw new Failure(
         1,
-        `${title} on Windows may still be running from ${run.folder}. Close it, then delete that folder. ${complaint}`,
+        `${brand} on Windows may still be running from ${run.folder}. Close it, then delete that folder. ${complaint}`,
       );
     }
   });
   return {
-    title,
+    brand,
     hasEnded: () => owner.exitCode !== null || owner.signalCode !== null,
     readComplaint: () => complaint.trim(),
   };
@@ -127,7 +127,7 @@ function readIfThere(file: string): string {
 
 /** Waits for a file in which the browser says where it listens. Windows tells WSL of no change, so it is read again and again. */
 export async function waitForAddress<Address>(
-  { title, hasEnded, readComplaint }: Owner,
+  { brand, hasEnded, readComplaint }: Owner,
   file: string,
   { seconds, read }: { seconds: number; read: (text: string) => Address | undefined },
 ): Promise<Address> {
@@ -139,12 +139,12 @@ export async function waitForAddress<Address>(
     }
     if (hasEnded()) {
       throw missingHere(
-        `${title} on Windows closed before it was ready. ${readComplaint()}`.trim(),
+        `${brand} on Windows closed before it was ready. ${readComplaint()}`.trim(),
       );
     }
     await pause(askedEveryMilliseconds);
   }
-  throw missingHere(`${title} on Windows was not ready within ${seconds} seconds.`);
+  throw missingHere(`${brand} on Windows was not ready within ${seconds} seconds.`);
 }
 
 /** A browser only accepts a debugger from its own computer, and WSL counts as another one. */

@@ -1,5 +1,12 @@
-import type { Look } from "../looking/looking.ts";
-
+/** A place in a picture, from 0 to 1 across and down. */
+export interface Spot {
+  readonly x: number;
+  readonly y: number;
+}
+/** Where everyone looks, and how far in. */
+export interface Look extends Spot {
+  readonly zoom: number;
+}
 /** A window on the table, and where in it the whole picture is now. All in pixels. */
 export interface Framed {
   readonly width: number;

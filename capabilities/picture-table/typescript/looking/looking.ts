@@ -1,14 +1,6 @@
 import { clamp, isStill, type PartsScreen } from "@melodic-software/screen-parts";
 
-/** A place in a picture, from 0 to 1 across and down. */
-export interface Spot {
-  readonly x: number;
-  readonly y: number;
-}
-/** Where everyone looks, and how far in. */
-export interface Look extends Spot {
-  readonly zoom: number;
-}
+import type { Look, Spot } from "../lenses/lens.ts";
 
 export const closest = 8;
 const whole: Look = { x: 0.5, y: 0.5, zoom: 1 };

@@ -6,7 +6,7 @@ import test from "node:test";
 import { realUsers } from "./checks/uses.ts";
 import { makeGame } from "./make-game.ts";
 import { house, openRepository, readJson, readText } from "./repository.ts";
-import { addCommand, addTool, merge, put, tryChecks } from "./try-checks.ts";
+import { addCommand, addTool, addWholeTool, merge, put, tryChecks } from "./try-checks.ts";
 
 const { accepts, refuses, inspectAfter, good, workshop, elsewhere } = tryChecks((root) => {
   makeGame(root, { folder: "games/kites", engine: "browser", mayBeSold: false });
@@ -95,6 +95,73 @@ refuses(
     ),
 );
 
+accepts("a tool that is one package, whose folders import from each other", (root) => {
+  addWholeTool(root, "flags");
+});
+const whole = "capabilities/flags";
+refuses("one package that reaches into another by its path", /read\.ts reaches outside/, (root) => {
+  addWholeTool(root, "flags");
+  put(root, `${whole}/node/read.ts`, 'import "../../counting/typescript/index.ts";\n');
+});
+const cardWithAdapters = (root: string): void => {
+  const folder = addWholeTool(root, "flags");
+  put(root, `${folder}/commands/wave.tool.json`, {
+    settings: { count: { adapters: "../../counting/typescript/counters" } },
+  });
+};
+accepts("a tool whose adapters lie in a package that it asks for", (root) => {
+  cardWithAdapters(root);
+  merge(root, `${whole}/package.json`, { dependencies: { "@melodic-software/counting": "*" } });
+});
+refuses(
+  "a tool whose adapters lie in a package that it does not ask for",
+  /wave\.tool\.json reaches outside its own folder/,
+  cardWithAdapters,
+);
+refuses(
+  "a tool that takes anything but adapters from a package that it asks for",
+  /wave\.tool\.json reaches outside its own folder/,
+  (root) => {
+    cardWithAdapters(root);
+    merge(root, `${whole}/package.json`, { dependencies: { "@melodic-software/counting": "*" } });
+    merge(root, `${whole}/commands/wave.tool.json`, {
+      settings: { count: { file: "../../counting/typescript/index.ts" } },
+    });
+  },
+);
+refuses("a loose file at the top of a package", /flags\/notes\.txt lies loose/, (root) => {
+  addWholeTool(root, "flags");
+  put(root, `${whole}/notes.txt`, "Wave\n");
+});
+refuses("a README at the top, where no package lies", /flags\/README\.md lies loose/, (root) => {
+  addWholeTool(root, "flags");
+  rmSync(join(root, whole, "package.json"));
+});
+refuses("a folder of a package that says no place", /flags\/things is not named in/, (root) => {
+  addWholeTool(root, "flags");
+  put(root, `${whole}/things/one.ts`, "export const one = 1;\n");
+});
+refuses(
+  "a package whose door is no index of its folders",
+  /flags\/package\.json has another door .* Write "exports": "\.\/browser\/index\.ts" or /,
+  (root) => {
+    addWholeTool(root, "flags");
+    merge(root, `${whole}/package.json`, { exports: "./node/read.ts" });
+  },
+);
+refuses("a package under another name", /Write "name": "@melodic-software\/flags"/, (root) => {
+  addWholeTool(root, "flags");
+  merge(root, `${whole}/package.json`, { name: "@melodic-software/flags-command" });
+});
+refuses("an engine in the folder of a package for browsers", /but names one: Godot/, (root) => {
+  addWholeTool(root, "flags");
+  put(root, `${whole}/browser/pole.ts`, 'export const made = "Godot";\n');
+});
+refuses("a package without its capability.json", /flags\/ has no capability\.json/, (root) => {
+  addWholeTool(root, "flags");
+  rmSync(join(root, whole, "capability.json"));
+});
+
 const twoJobs = `export function ${["load", "Or", "Save"].join("")}(): void {}\n`;
 refuses(
   "a name in shared code that hides two jobs",
@@ -171,6 +238,14 @@ test("two pieces of one part are one use", () => {
   });
   assert.deepEqual(users, ["capabilities/flags"]);
 });
+test("one package has the uses of others, and not its own", () => {
+  const root = mkdtempSync(join(workshop, "uses-"));
+  cpSync(good, root, { recursive: true });
+  addWholeTool(root, "flags");
+  put(root, `${whole}/node/own.ts`, 'import "@melodic-software/flags";\n');
+  put(root, "games/kites/wave.ts", 'import "@melodic-software/flags";\n');
+  assert.deepEqual(realUsers(openRepository(root), "flags"), ["games/kites"]);
+});
 for (const [name, path, text] of [
   ["through another file of its door", "wind.ts", 'import "@melodic-software/counting/more.ts";\n'],
   ["in a page's own look", "wind.css", '@import "@melodic-software/counting/look.css";\n'],
@@ -220,6 +295,20 @@ accepts(
   (root) => {
     linkPart(root);
     letServerRead(root, "../copy");
+  },
+  elsewhere,
+);
+accepts(
+  "a private game that links a part whose package lies at its top",
+  (root) => {
+    linkPart(root);
+    addWholeTool(join(root, "../copy"), "flags");
+    merge(root, "games/kites/package.json", {
+      dependencies: {
+        "@melodic-software/flags": `file:${pathFromKites(root, `../copy/${whole}`)}`,
+      },
+    });
+    put(root, "games/kites/count.ts", 'export { highest } from "@melodic-software/flags";\n');
   },
   elsewhere,
 );
