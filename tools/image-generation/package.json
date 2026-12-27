@@ -1,0 +1,27 @@
+{
+  "name": "@melodic-software/image-generation",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./ask-for-picks.ts": "./node/review/ask-for-picks.ts",
+    "./asking.ts": "./node/generation/providers.ts",
+    "./rank-strip.css": "./browser/ranking/header.css",
+    "./rankings.ts": "./node/ranking/rankings.ts",
+    "./rounds.ts": "./node/candidates/rounds.ts"
+  },
+  "scripts": {
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@melodic-software/local-web-server": "*",
+    "@melodic-software/image-comparison": "*",
+    "@melodic-software/design-system": "*",
+    "@melodic-software/localization": "*",
+    "image-size": "2.4.0"
+  },
+  "devDependencies": {
+    "@melodic-software/command-runner": "*",
+    "@melodic-software/browser-launcher": "*"
+  }
+}

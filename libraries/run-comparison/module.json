@@ -1,0 +1,14 @@
+{
+  "$schema": "../../tools/repository-checks/schemas/module.schema.json",
+  "summary": "Compare two runs of a game, and find the moment where a changed value shows",
+  "useWhen": [
+    "Somebody asks what a changed value did",
+    "Two changed values should be told apart, or found to work on each other"
+  ],
+  "provenBy": "A page of a private repository",
+  "pieces": {
+    "typescript": {
+      "test": ["node", "--test"]
+    }
+  }
+}

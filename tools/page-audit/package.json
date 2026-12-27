@@ -1,0 +1,22 @@
+{
+  "name": "@melodic-software/page-audit",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./page-server.ts": "./node/page-server.ts"
+  },
+  "scripts": {
+    "test": "node --test --test-concurrency=3",
+    "test:windows": "node --test node/windows-browsers.on-windows.ts"
+  },
+  "dependencies": {
+    "playwright-core": "1.66.1",
+    "pngjs": "7.0.0",
+    "@melodic-software/browser-launcher": "*"
+  },
+  "devDependencies": {
+    "@melodic-software/command-runner": "*",
+    "@types/pngjs": "6.0.5"
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "$schema": "../../tools/repository-checks/schemas/module.schema.json",
+  "summary": "Find a browser on this computer, start it, and clean up behind it",
+  "useWhen": [
+    "A program or a test has to look at a page in a real browser",
+    "A browser of Windows should be started from WSL",
+    "A page that is tested must not take hold of the real mouse"
+  ],
+  "pieces": {
+    "typescript": {
+      "test": ["node", "--test"],
+      "notTested": "Starting a browser. The tests of tools/page-audit do that, and those of Windows run only there: npm run test:windows --workspace tools/page-audit"
+    }
+  }
+}

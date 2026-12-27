@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "PictureRankingOne",
+  "description": "How rankings were kept at first. They count as before, and nobody writes them any more.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "version", "round", "style", "by", "at", "state", "ranked", "refused"],
+  "properties": {
+    "format": {
+      "const": "picture-ranking"
+    },
+    "version": {
+      "const": 1
+    },
+    "round": {
+      "$ref": "image-ranking.schema.json#/properties/round"
+    },
+    "style": {
+      "type": "string",
+      "description": "Kind of picture, from the round's brief."
+    },
+    "by": {
+      "$ref": "image-ranking.schema.json#/properties/by"
+    },
+    "at": {
+      "$ref": "image-ranking.schema.json#/properties/at"
+    },
+    "state": {
+      "$ref": "image-ranking.schema.json#/properties/state"
+    },
+    "ranked": {
+      "$ref": "image-ranking.schema.json#/properties/ranked"
+    },
+    "refused": {
+      "$ref": "image-ranking.schema.json#/properties/refused"
+    }
+  }
+}

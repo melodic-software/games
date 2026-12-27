@@ -19,7 +19,7 @@
     },
     "engine": {
       "type": "string",
-      "description": "The name of a folder in architecture/engines. A game without an engine says none."
+      "description": "The name of a folder in tools/repository-checks/engines. A game without an engine says none."
     },
     "engineVersion": {
       "type": "string",

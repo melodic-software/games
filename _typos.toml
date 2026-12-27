@@ -4,7 +4,7 @@ LOD = "LOD"
 [files]
 extend-exclude = ["vendor/"]
 
-# From here on: made from architecture/engines by npm run generate
+# From here on: made from tools/repository-checks/engines by npm run generate
 
 # Godot
 [type.godot]

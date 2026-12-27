@@ -6,22 +6,23 @@
     "node": "^24"
   },
   "workspaces": [
-    "architecture/engines/*/starter",
-    "capabilities/*/*",
+    "tools/repository-checks/create-game/templates/*",
+    "libraries/*",
+    "tools/*",
     "games/*",
     "experiments/*"
   ],
   "scripts": {
     "prepare": "lefthook install",
-    "check": "node architecture/check.ts",
-    "engines": "node architecture/engine-program.ts",
-    "generate": "node architecture/generate.ts",
-    "list": "node architecture/list.ts",
-    "new": "node architecture/new-game.ts",
-    "record": "node architecture/record-asset.ts",
-    "start": "node architecture/start-game.ts",
-    "toolbox": "node capabilities/toolbox/command/toolbox.ts",
-    "tests": "node --test --test-reporter=dot \"architecture/*.test.ts\""
+    "check": "node tools/repository-checks/commands/check.ts",
+    "engines": "node tools/repository-checks/engine-program.ts",
+    "generate": "node tools/repository-checks/generate.ts",
+    "list": "node tools/repository-checks/commands/list.ts",
+    "new": "node tools/repository-checks/create-game/create-game.ts",
+    "record": "node tools/repository-checks/commands/record-asset.ts",
+    "start": "node tools/repository-checks/commands/start-game.ts",
+    "toolbox": "node tools/command-runner/commands/toolbox.ts",
+    "tests": "node --test --test-reporter=dot \"tools/repository-checks/**/*.test.ts\""
   },
   "devDependencies": {
     "@types/node": "24.19.5",

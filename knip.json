@@ -3,25 +3,7 @@
   "ignoreBinaries": ["bwrap"],
   "workspaces": {
     ".": {
-      "entry": [
-        "architecture/*.ts",
-        "tools/repository-checks/{*,{checks,commands,create-game,open-projects}/*}.ts"
-      ]
-    },
-    "architecture/engines/*/starter": {
-      "entry": ["main.ts"]
-    },
-    "capabilities/*/*": {
-      "entry": ["*.ts", "example/**/*.ts"]
-    },
-    "capabilities/capture/command": {
-      "entry": ["*.ts", "browsers/*.ts", "fixtures/*.js"]
-    },
-    "capabilities/look-rounds/command": {
-      "entry": ["*.ts", "example/**/*.ts", "page/main.ts", "page/in-game.ts"]
-    },
-    "capabilities/picture-making/command": {
-      "entry": ["*.ts", "makers/*.ts", "pick-page/choose.ts", "rank-page/rank.ts"]
+      "entry": ["tools/repository-checks/{*,{checks,commands,create-game,open-projects}/*}.ts"]
     },
     "tools/repository-checks/create-game/templates/*": {
       "entry": ["main.ts"]

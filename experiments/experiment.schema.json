@@ -44,7 +44,7 @@
         },
         "movedTo": {
           "type": "string",
-          "pattern": "^(capabilities/[a-z0-9-]+|games/[a-z0-9-]+|a private repository)$",
+          "pattern": "^((?:libraries|tools)/[a-z0-9-]+|games/[a-z0-9-]+|a private repository)$",
           "description": "Where the tool or the game lives now."
         },
         "lastCommit": {

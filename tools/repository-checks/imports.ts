@@ -1,0 +1,49 @@
+import { dirname, join } from "node:path";
+
+import type { Package } from "./repository.ts";
+
+const imported =
+  /(?:^|;)[^\S\n]*(?:import\s*|(?:import|export|\})[^"'\n]*\bfrom\s*)["']([^"'\n]+)["']|\b(?:import|require)\(\s*["']([^"'\n]+)["']/gm;
+const endings = ["", ".ts", ".tsx", ".js", ".mjs", "/index.ts", "/index.js"];
+
+export interface Import {
+  readonly address: string;
+  readonly index: number;
+}
+
+export const isCode = (path: string): boolean => /\.[cm]?[jt]sx?$/.test(path);
+
+export const importsIn = (code: string): Import[] =>
+  [...code.matchAll(imported)].map(({ index, 1: first, 2: second }) => ({
+    address: first ?? second ?? "",
+    index,
+  }));
+
+/** Which of these files each one imports by its path, or by a name such as "#rules.ts" from the "imports" of its package. */
+export function linksBetween(
+  files: readonly string[],
+  read: (path: string) => string,
+  packages: readonly Package[],
+): Map<string, string[]> {
+  const known = new Set(files);
+  const targetOf = (from: string, address: string): string | undefined => {
+    if (address.startsWith(".")) {
+      return join(dirname(from), address);
+    }
+    const own = packages.find(({ folder }) => from.startsWith(`${folder}/`));
+    const named = own?.manifest["imports"]?.[address];
+    return own && named ? join(own.folder, named) : undefined;
+  };
+  const find = (from: string, address: string): string[] => {
+    const target = targetOf(from, address);
+    return endings.map((ending) => target + ending).filter((path) => known.has(path));
+  };
+  return new Map(
+    files.map((path) => [
+      path,
+      importsIn(read(path)).flatMap(({ address }) =>
+        /^[.#]/.test(address) ? find(path, address).slice(0, 1) : [],
+      ),
+    ]),
+  );
+}

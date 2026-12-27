@@ -37,7 +37,7 @@ Never name the private game here: not in a file, a commit message or a pull requ
 The private repository lies beside a copy of this one, and the game links the parts it needs. In the private repository:
 
 ```sh
-npm install ../games/capabilities/<part>/typescript --workspace games/<game>
+npm install ../games/libraries/<part> --workspace games/<game>
 ```
 
 The game then imports `@melodic-software/<part>`, with its types. Nothing is built, packed or published. If this copy was never installed, run `npm ci` in it first, because a part finds its own packages here.

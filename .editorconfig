@@ -62,7 +62,7 @@ indent_style = unset
 insert_final_newline = unset
 trim_trailing_whitespace = unset
 
-# From here on: made from architecture/engines by npm run generate
+# From here on: made from tools/repository-checks/engines by npm run generate
 
 # Godot
 [*.{gd,gdshader,gdshaderinc}]

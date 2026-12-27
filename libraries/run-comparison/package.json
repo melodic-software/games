@@ -1,0 +1,15 @@
+{
+  "name": "@melodic-software/run-comparison",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./core/index.ts"
+  },
+  "scripts": {
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@melodic-software/tuning-values": "*"
+  }
+}

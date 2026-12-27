@@ -1,0 +1,24 @@
+{
+  "name": "@melodic-software/tuning-values",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test"
+  },
+  "devDependencies": {
+    "@melodic-software/command-runner": "*"
+  },
+  "exports": {
+    ".": "./core/index.ts",
+    "./changes-file.ts": "./core/changes-file.ts",
+    "./fixture-values.ts": "./core/fixtures/fixture-values.ts",
+    "./value-interaction.ts": "./core/value-interaction.ts",
+    "./value-store.ts": "./core/value-store.ts",
+    "./value.ts": "./core/value.ts",
+    "./package.json": "./package.json"
+  },
+  "dependencies": {
+    "@melodic-software/localization": "*"
+  }
+}
