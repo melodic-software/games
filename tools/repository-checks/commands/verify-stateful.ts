@@ -26,6 +26,7 @@ const EXPECTED_CANVAS_HEIGHT = 600;
 const MIN_DISTINCT_CANVAS_COLORS = 2;
 const CHROME_START_TIMEOUT_MS = 15_000;
 const PAGE_LOAD_TIMEOUT_MS = 3_000;
+const BROWSER_CHECK_LIMIT_MS = 60_000;
 
 const MIME_BY_EXT: Readonly<Record<string, string>> = Object.freeze({
   ".html": "text/html; charset=utf-8",
@@ -64,6 +65,18 @@ function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => {
     setTimeout(resolve, ms);
   });
+}
+
+async function withinLimit<Result>(work: Promise<Result>, milliseconds: number): Promise<Result> {
+  const { promise: late, reject } = Promise.withResolvers<never>();
+  const timer = setTimeout(() => {
+    reject(new Error(`The browser check was not done after ${milliseconds / 1_000} seconds.`));
+  }, milliseconds);
+  try {
+    return await Promise.race([work, late]);
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 function isPlainRecord(value: unknown): value is Record<string, unknown> {
@@ -560,10 +573,11 @@ async function measureStarterCanvas(
   })()`);
 }
 
-async function runBrowserVerification(params: {
+export async function runBrowserVerification(params: {
   readonly baseUrl: string;
   readonly chromeBin: string;
   readonly evidenceDir: string;
+  readonly limitMilliseconds?: number;
 }): Promise<CheckSummary[]> {
   const profile = createIsolatedProfileDir();
   const launch = browserLaunchOptions(profile.dir, [
@@ -622,7 +636,7 @@ async function runBrowserVerification(params: {
   const pageErrors: string[] = [];
   const consoleErrors: string[] = [];
   const networkErrors: string[] = [];
-  try {
+  const checkStarter = async (): Promise<CheckSummary[]> => {
     proc = spawn(params.chromeBin, [...launch.args, "about:blank"], {
       stdio: ["ignore", "pipe", "pipe"],
       detached: process.platform !== "win32",
@@ -710,6 +724,9 @@ async function runBrowserVerification(params: {
         detail: `pageErrors=${pageErrors.length} consoleErrors=${consoleErrors.length} networkErrors=${networkErrors.length}`,
       },
     ];
+  };
+  try {
+    return await withinLimit(checkStarter(), params.limitMilliseconds ?? BROWSER_CHECK_LIMIT_MS);
   } finally {
     for (const signal of terminationSignals) {
       process.off(signal, handleSignal);

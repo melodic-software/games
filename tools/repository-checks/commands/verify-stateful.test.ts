@@ -6,7 +6,11 @@ import path from "node:path";
 import process from "node:process";
 import test from "node:test";
 
-import { startStarterServer, verifyHttpContracts } from "./verify-stateful.ts";
+import {
+  runBrowserVerification,
+  startStarterServer,
+  verifyHttpContracts,
+} from "./verify-stateful.ts";
 
 test("starter stateful verification server serves stripped TypeScript, HTML, and SVG", async () => {
   const starterDir = path.resolve(import.meta.dirname, "..", "create-game", "templates", "browser");
@@ -69,6 +73,47 @@ function isProcessRunningNonZombie(pid: number): boolean {
   }
   return true;
 }
+
+test("a browser that starts and then never answers ends the check, and leaves nothing behind", {
+  skip: process.platform === "win32",
+  timeout: 10_000,
+}, async (context) => {
+  const sandboxDir = fs.mkdtempSync(path.join(os.tmpdir(), "verify-stateful-silent-"));
+  const profilesBefore = process.env["TMPDIR"];
+  process.env["TMPDIR"] = path.join(sandboxDir, "tmp");
+  context.after(() => {
+    if (profilesBefore === undefined) {
+      delete process.env["TMPDIR"];
+    } else {
+      process.env["TMPDIR"] = profilesBefore;
+    }
+    fs.rmSync(sandboxDir, { recursive: true, force: true });
+  });
+  const pidFile = path.join(sandboxDir, "silent-chrome.pid");
+  const silentChrome = path.join(sandboxDir, "silent-chrome.cjs");
+  fs.writeFileSync(
+    silentChrome,
+    `#!${process.execPath}
+require("node:fs").writeFileSync(${JSON.stringify(pidFile)}, String(process.pid));
+const server = require("node:http").createServer(() => {});
+server.listen(0, "127.0.0.1", () => {
+  console.error("DevTools listening on ws://127.0.0.1:" + server.address().port + "/devtools");
+});
+`,
+    { mode: 0o755 },
+  );
+  await assert.rejects(
+    runBrowserVerification({
+      baseUrl: "http://127.0.0.1:1",
+      chromeBin: silentChrome,
+      evidenceDir: sandboxDir,
+      limitMilliseconds: 1_500,
+    }),
+    /not done after 1\.5 seconds/u,
+  );
+  assert.equal(isProcessRunningNonZombie(Number(fs.readFileSync(pidFile, "utf8"))), false);
+  assert.deepEqual(fs.readdirSync(path.join(sandboxDir, "tmp")), []);
+});
 
 test("SIGTERM during Chromium startup terminates the browser child and removes its isolated profile", {
   skip: process.platform === "win32",
