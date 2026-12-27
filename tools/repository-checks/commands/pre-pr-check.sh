@@ -11,7 +11,9 @@ if [[ -z "$sh_list" ]]; then
 fi
 mapfile -t sh_files <<<"$sh_list"
 for f in "${sh_files[@]}"; do
-  [[ -f "$f" ]] && bash -n "$f"
+  if [[ -f "$f" ]]; then
+    bash -n "$f"
+  fi
 done
 
 node -e '
@@ -22,8 +24,12 @@ const files = execFileSync("git", ["ls-files", "*.json"], { encoding: "utf8" })
   .split("\n")
   .filter(Boolean);
 for (const file of files) {
-  if (fs.existsSync(file)) {
+  if (!fs.existsSync(file)) continue;
+  try {
     JSON.parse(fs.readFileSync(file, "utf8"));
+  } catch (error) {
+    console.error("pre-pr-check: invalid JSON in " + file + ": " + error.message);
+    process.exitCode = 1;
   }
 }
 '
