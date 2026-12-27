@@ -24,6 +24,8 @@ screen.add(box.node);
 - **Pictures are drawn anew** before they are sent: within `longestSide` and `mostBytes`, and without the place and time that a phone writes into them. Without `pictures` the box takes none. `drawSmall` does the same for a drawing of your own.
 - **`draft`** says where words are kept that were begun, such as `keepDrafts` of [screen-parts](../../screen-parts/typescript/README.md).
 - **Enter sends,** and Shift with Enter begins a new line. On a phone Enter begins a new line, and only the key sends. `staysAfterSending` leaves the keyboard in the field for whoever goes on writing.
+- **A box before its screen?** Leave `screen` out, and let the screen `wear(writingLook)` once it is there.
+- **`pictureSigns`** gives the keys for pictures words and a mark of your own, such as the keys that paste on the computers of your people.
 - **Several keys** may send to different places. `send` does it from a key of your own, and `beside` puts your own things into the row.
 - **`--writing-key` and `--writing-apart`** say how high the keys are, and how far apart things lie.
 

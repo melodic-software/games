@@ -22,6 +22,14 @@
   --lift: calc(0.1875 * var(--u));
   --afloat: inset 0 1px 0 var(--paint-shine), 0 calc(0.25 * var(--u)) var(--u) var(--shade);
 
+  --lever-rim: calc(0.1875 * var(--u));
+  --lever-inset: var(--lever-rim);
+
+  --screen-inset: 0;
+  --screen-height: auto;
+  --screen-behind: none;
+  --screen-hands: none;
+
   --quick: 90ms;
   --settle: 200ms;
   --press: cubic-bezier(0.2, 0.9, 0.3, 1);

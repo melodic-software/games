@@ -18,7 +18,7 @@ import { questionFor, word } from "./words.ts";
 
 const screen = openScreen({
   name: "rank-pictures",
-  styles: [new URL("./rank.css", import.meta.url).href],
+  styles: ["./strip.css", "./rank.css"].map((file) => new URL(file, import.meta.url).href),
 });
 const { visit, sets }: Opening = await (await send("visits", {})).json();
 const idsOf = (set: number): string[] => sets[set]?.pictures.map(({ id }) => id) ?? [];

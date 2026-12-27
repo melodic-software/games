@@ -63,17 +63,23 @@
   height: 100%;
   object-fit: cover;
 }
-.writing-drop .icon {
+.writing-drop :is(.icon, .writing-sign) {
   position: absolute;
   top: 2px;
   right: 2px;
-  width: 1.3em;
-  height: 1.3em;
   border-radius: var(--round);
   background: var(--glass);
   color: var(--on-glass);
 }
-.writing-drop:hover .icon {
+.writing-drop .icon {
+  width: 1.3em;
+  height: 1.3em;
+}
+.writing-sign {
+  padding: 0 0.35em;
+  line-height: 1.3;
+}
+.writing-drop:hover :is(.icon, .writing-sign) {
   background: var(--usable);
   color: var(--on-mark);
 }

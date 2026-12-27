@@ -9,19 +9,20 @@ import {
 import { attempts, type Deliver, type Written } from "./attempts.ts";
 import { countLetters } from "./letters-left.ts";
 import { choosePictures } from "./pictures/chosen-pictures.ts";
-import type { PictureLimits } from "./pictures/limits.ts";
+import type { PictureLimits, PictureSigns } from "./pictures/limits.ts";
 import { typingIn, withoutSent } from "./typing.ts";
 import { word } from "./words/own.ts";
 
 export type { Deliver, Written };
 
 interface Given {
-  readonly screen: Pick<PartsScreen, "wear">;
+  readonly screen?: Pick<PartsScreen, "wear">;
   readonly name: string;
   readonly hint?: string;
   readonly letters: number;
   readonly draft?: { read(): string; keep(words: string): void };
   readonly pictures?: PictureLimits | undefined;
+  readonly pictureSigns?: PictureSigns;
   readonly keys?: readonly { readonly words?: string; readonly deliver: Deliver }[];
   readonly beside?: readonly Node[];
   readonly staysAfterSending?: boolean;
@@ -42,7 +43,8 @@ export interface WritingBox {
   focus(): void;
 }
 
-const styles = new URL("./writing-box.css", import.meta.url).href;
+/** The styles of the box, for a page that makes one before it has a screen: `screen.wear(writingLook)`. */
+export const writingLook = new URL("./writing-box.css", import.meta.url).href;
 
 /** What to say when nothing says why it did not arrive. */
 export const notSent = word("send.failed");
@@ -53,7 +55,7 @@ export const wordsOf = ({ words, pictures }: Written): string =>
 /** A field that grows with its words, takes pictures, and keeps everything until it has arrived. */
 export function openWritingBox(given: Given): WritingBox {
   const { screen, name, hint = name, draft, keys = [], beside = [], changed } = given;
-  screen.wear(styles);
+  screen?.wear(writingLook);
   const field = make("textarea", {
     class: "writing-field",
     rows: 1,
@@ -70,6 +72,7 @@ export function openWritingBox(given: Given): WritingBox {
       box: node,
       field,
       limits: given.pictures,
+      signs: given.pictureSigns ?? {},
       tell,
       changed: () => changed?.(),
     });

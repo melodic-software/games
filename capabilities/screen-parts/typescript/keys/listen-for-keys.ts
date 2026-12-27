@@ -26,44 +26,83 @@ function holderOf(target: EventTarget | undefined): Holder {
 
 interface Listener {
   readonly root: ShadowRoot;
+  readonly hearsInTurn: boolean;
   readonly takes: (event: KeyboardEvent) => boolean;
 }
 const openSheet = "dialog[open], .menu";
 const listeners = new Set<Listener>();
-const keepers = new Set<ShadowRoot>();
+const keepers = new Map<ShadowRoot, { readonly hearsInTurn: boolean }>();
 
 const seenScreens = (): (ShadowRoot | null)[] =>
   [...document.querySelectorAll("[data-screen]:not([hidden])")].map(({ shadowRoot }) => shadowRoot);
+const hasSheet = (root: ShadowRoot | null): boolean => Boolean(root?.querySelector(openSheet));
 
-function hear(event: KeyboardEvent): void {
-  const keeper = [...keepers].at(-1);
-  if (keeper && !event.composedPath().includes(keeper)) {
+function offer(event: KeyboardEvent, asked: Iterable<Listener>): void {
+  const [keeper] = [...keepers.keys()].slice(-1);
+  const isUnderSheet = (keeper ? [keeper] : seenScreens()).some(hasSheet);
+  [...asked].some(({ root, hearsInTurn, takes }) => {
+    const isResting = hearsInTurn ? hasSheet(root) : isUnderSheet;
+    return !isResting && (!keeper || root === keeper) && takes(event);
+  });
+}
+const allOf = (which: (listener: Listener) => boolean): Listener[] => [...listeners].filter(which);
+
+function stopOutside(event: KeyboardEvent, keeper: ShadowRoot): void {
+  if (!event.composedPath().includes(keeper)) {
     event.stopImmediatePropagation();
   }
-  const isUnderSheet = (keeper ? [keeper] : seenScreens()).some((root) =>
-    root?.querySelector(openSheet),
-  );
-  if (!isUnderSheet) {
-    [...listeners].some(({ root, takes }) => (!keeper || root === keeper) && takes(event));
+}
+function hear(event: KeyboardEvent): void {
+  const [last] = [...keepers].slice(-1);
+  if (last && !last[1].hearsInTurn) {
+    stopOutside(event, last[0]);
   }
+  offer(
+    event,
+    allOf(({ hearsInTurn }) => !hearsInTurn),
+  );
 }
 const startHearing = (): void => addEventListener("keydown", hear, { capture: true });
 
+function stopInTurn(root: ShadowRoot, signal: AbortSignal): void {
+  const hearLast = (event: KeyboardEvent): void => {
+    if ([...keepers.keys()].at(-1) === root) {
+      offer(
+        event,
+        allOf((listener) => listener.root === root),
+      );
+      stopOutside(event, root);
+    }
+  };
+  addEventListener("keydown", hearLast, { capture: true, signal });
+}
+
 /**
  * Gives every key to one screen. The page and the other screens hear none until this is over. When
- * several screens ask for this, the last one has the keys, and then the one before it.
+ * several screens ask for this, the last one has the keys, and then the one before it. In turn,
+ * whoever began to listen before this still hears a key first.
  */
-export function keepKeysIn(root: ShadowRoot): () => void {
-  startHearing();
+export function keepKeysIn(root: ShadowRoot, hearsInTurn: boolean): () => void {
+  const over = new AbortController();
+  if (hearsInTurn) {
+    stopInTurn(root, over.signal);
+  } else {
+    startHearing();
+  }
   keepers.delete(root);
-  keepers.add(root);
+  keepers.set(root, { hearsInTurn });
   return () => {
+    over.abort();
     keepers.delete(root);
   };
 }
 
+interface Hearing extends Pick<Listener, "root" | "hearsInTurn"> {
+  readonly actions: readonly KeyAction[];
+}
+
 /** Takes these keys before the page or the game under it hears them, and leaves all others alone. */
-export function listenForKeys(root: ShadowRoot, actions: readonly KeyAction[]): () => void {
+export function listenForKeys({ root, hearsInTurn, actions }: Hearing): () => void {
   const over = new AbortController();
   const { signal } = over;
   let held: { readonly key: string; readonly letGo: () => void } | undefined;
@@ -73,6 +112,7 @@ export function listenForKeys(root: ShadowRoot, actions: readonly KeyAction[]): 
   };
   const listener: Listener = {
     root,
+    hearsInTurn,
     takes(event) {
       const [target] = event.composedPath();
       const action = actionFor(event, holderOf(target), actions);
@@ -91,7 +131,11 @@ export function listenForKeys(root: ShadowRoot, actions: readonly KeyAction[]): 
       return true;
     },
   };
-  startHearing();
+  if (hearsInTurn) {
+    addEventListener("keydown", (event) => offer(event, [listener]), { capture: true, signal });
+  } else {
+    startHearing();
+  }
   listeners.add(listener);
   addEventListener(
     "keyup",

@@ -1,0 +1,46 @@
+[data-place] {
+  --place: var(--third);
+}
+[data-place="1"] {
+  --place: var(--first);
+}
+[data-place="2"] {
+  --place: var(--second);
+}
+
+.strip {
+  display: flex;
+  align-items: center;
+  gap: calc(1 * var(--u));
+  height: calc(3.5 * var(--u));
+  padding: 0 calc(0.75 * var(--u)) 0 calc(1.25 * var(--u));
+}
+.winner[aria-current] {
+  outline: calc(0.15625 * var(--u)) solid var(--on-paint);
+  outline-offset: calc(0.0625 * var(--u));
+}
+.winner:is([data-state="skipped"], [data-state="none"])::before,
+.winner[data-state="none"]::after {
+  content: "";
+  grid-area: 1 / 1;
+  width: 34%;
+  height: calc(0.125 * var(--u));
+  border-radius: 1px;
+  background: var(--on-paint-soft);
+}
+.winner[data-state="none"]::before {
+  rotate: 45deg;
+}
+.winner[data-state="none"]::after {
+  rotate: -45deg;
+}
+
+.bar-key li::before {
+  content: "";
+  display: inline-block;
+  width: 0.75em;
+  height: 0.75em;
+  margin-right: 0.45em;
+  border-radius: 2px;
+  background: var(--place);
+}
