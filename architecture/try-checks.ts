@@ -106,6 +106,42 @@ export function addTool(root: string, name: string): void {
   );
 }
 
+/** The same kind of tool as one package, whose folders only say where the code runs. */
+export function addWholeTool(root: string, name: string): string {
+  const folder = `capabilities/${name}`;
+  put(root, `${folder}/capability.json`, {
+    summary: "Waves",
+    useWhen: ["You wave"],
+    provenBy: "One game in a private repository",
+    pieces: { typescript: { test: ["node", "--test"] } },
+  });
+  put(root, `${folder}/package.json`, {
+    name: `@melodic-software/${name}`,
+    exports: "./core/index.ts",
+  });
+  put(root, `${folder}/README.md`, "# Waves\n");
+  put(root, `${folder}/contract/wave.schema.json`, {
+    title: "Wave",
+    type: "object",
+    required: ["height"],
+    properties: { height: { type: "number" } },
+  });
+  put(root, `${folder}/contract/examples/wave.example.json`, { height: 3 });
+  put(root, `${folder}/core/index.ts`, "export const highest = 9;\n");
+  put(root, `${folder}/node/read.ts`, 'export { highest } from "../core/index.ts";\n');
+  put(
+    root,
+    `${folder}/commands/wave.ts`,
+    'import type { Wave } from "../core/generated/wave.ts";\nimport { highest } from "../node/read.ts";\n\nexport const wave: Wave = { height: highest };\n',
+  );
+  put(
+    root,
+    `${folder}/commands/wave.test.ts`,
+    'test("It sank.", () => read("../contract/examples/wave.example.json"));\n',
+  );
+  return folder;
+}
+
 export function addCommand(root: string, manifest: object = {}): void {
   put(root, "capabilities/timing/capability.json", {
     summary: "Times",

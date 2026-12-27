@@ -45,6 +45,7 @@ accepts("words in a test, in an example and in code that others wrote", (root) =
   for (const path of [
     "fixtures/show.ts",
     "example/show.ts",
+    "browser/examples/show.ts",
     "show.test.ts",
     "vendor/knot/show.ts",
   ]) {

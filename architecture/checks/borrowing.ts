@@ -3,6 +3,7 @@ import { basename, dirname, join } from "node:path";
 import type { Report } from "../report.ts";
 import {
   isCopy,
+  isOfFormats,
   matches,
   type Repository,
   readText,
@@ -28,7 +29,8 @@ export function checkBorrowing(repository: Repository, report: Report): void {
     ...repository.pieces.map(({ folder }) => ({ folder, isHome: false, linksToolsFrom: [] })),
   ];
   for (const owner of owners) {
-    for (const path of textFilesIn(repository, owner.folder)) {
+    const paths = textFilesIn(repository, owner.folder);
+    for (const path of paths.filter((one) => owner.isHome || !isOfFormats(one))) {
       const text = readText(repository.root, path);
       checkPaths(repository, { owner, path, text }, report);
       checkMentions(repository, { owner, path, text }, report);

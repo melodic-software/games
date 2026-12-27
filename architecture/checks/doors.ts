@@ -1,8 +1,10 @@
 import { isCode } from "../imports.ts";
+import layout from "../layout.json" with { type: "json" };
 import type { Report } from "../report.ts";
 import {
   filesIn,
   isText,
+  isWholeCapability,
   lineOf,
   type Package,
   type Piece,
@@ -12,6 +14,7 @@ import {
 } from "../repository.ts";
 
 const library = "./index.ts";
+const doorsOfWhole = layout.foldersOfPackages.map((folder) => `./${folder}/index.ts`);
 const findsFolderOfPackage =
   /\bdirname\(\s*(?:fileURLToPath\(\s*)?(?:import\.meta|require)\.resolve\(/;
 
@@ -28,8 +31,8 @@ export function checkDoors(repository: Repository, report: Report): void {
   }
 }
 
-const nameOfPiece = ({ capability, host }: Piece): string =>
-  `${scope}${capability}${host === "typescript" ? "" : `-${host}`}`;
+const nameOfPiece = ({ folder, capability, host }: Piece): string =>
+  `${scope}${capability}${host === "typescript" || isWholeCapability(folder) ? "" : `-${host}`}`;
 
 function checkDoor(
   repository: Repository,
@@ -44,11 +47,12 @@ function checkDoor(
   if (own.name !== name) {
     report.refuse(path, `has the name ${own.name}`, `Write "name": "${name}", as every part does`);
   }
-  if (piece.host !== "command" && main !== library) {
+  const doors = isWholeCapability(piece.folder) ? doorsOfWhole : [library];
+  if (piece.host !== "command" && !doors.some((one) => one === main)) {
     report.refuse(
       path,
       "has another door than the rest, or none",
-      `Write "exports": "${library}", and offer there what others may use`,
+      `Write "exports": "${doors.join('" or "')}", and offer there what others may use`,
     );
   }
   const inside = codeBehindStar(repository, own);

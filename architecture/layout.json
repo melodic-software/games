@@ -8,6 +8,7 @@
     "experiments",
     "games"
   ],
+  "foldersOfPackages": ["browser", "commands", "core", "node"],
   "rootFiles": [
     ".*",
     "*.{json,jsonc,toml,yaml,yml}",

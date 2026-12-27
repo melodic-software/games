@@ -5,7 +5,7 @@ import { compileFromFile } from "json-schema-to-typescript";
 import { filesIn, matches, type Repository, readText } from "./repository.ts";
 
 const marker = "// @generated from";
-const importedType = /\{([^{}]*)\}\s*from "((?:\.\.?\/)+generated\/([^"/]+)\.ts)"/g;
+const importedType = /\{([^{}]*)\}\s*from "(\.\.?\/(?:[^"/]+\/)*generated\/([^"/]+)\.ts)"/g;
 const exportedName = /^export (?=(?:type|interface) (\w+))/gm;
 
 const codeIn = (repository: Repository): string[] =>

@@ -25,7 +25,7 @@ export function checkCircles(repository: Repository, report: Report): void {
 
 function usedBy(repository: Repository, name: string): string[] {
   const asked = repository.packages
-    .filter(({ folder }) => folder.startsWith(`capabilities/${name}/`))
+    .filter(({ folder }) => `${folder}/`.startsWith(`capabilities/${name}/`))
     .flatMap(({ manifest }) => Object.keys(manifest["dependencies"] ?? {}))
     .flatMap((wanted) => repository.packages.find((one) => one.name === wanted)?.folder ?? [])
     .map((folder) => folder.split("/")[1] ?? "");

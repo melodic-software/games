@@ -1,9 +1,11 @@
 import { basename } from "node:path";
 
+import layout from "../layout.json" with { type: "json" };
 import type { Report } from "../report.ts";
 import {
   filesIn,
   filesMatching,
+  isOfFormats,
   isText,
   lineOf,
   matches,
@@ -12,6 +14,9 @@ import {
   readCapability,
   readText,
 } from "../repository.ts";
+
+const manifest = "capability.json";
+const besidePackage = [manifest, "package.json", "README.md"];
 
 export function checkCapabilities(repository: Repository, report: Report): void {
   for (const name of repository.capabilities) {
@@ -27,13 +32,15 @@ export function checkCapabilities(repository: Repository, report: Report): void 
 
 function checkContents(repository: Repository, name: string, report: Report): void {
   const folder = `capabilities/${name}`;
+  const isPackage = repository.files.includes(`${folder}/package.json`);
+  const atTop = isPackage ? besidePackage : [manifest];
   for (const path of filesIn(repository, folder)) {
     const [first = "", ...rest] = path.slice(folder.length + 1).split("/");
-    if (rest.length === 0 && first !== "capability.json") {
+    if (rest.length === 0 && !atTop.includes(first)) {
       report.refuse(
         path,
         "lies loose in a capability",
-        "Move it into the piece that uses it, such as command, typescript, or a folder named after an engine",
+        "Move it into the folder that uses it, such as commands, core, node, browser, or one named after an engine",
       );
     }
     if (first === "contract" && !/\.(schema|example)\.json$/.test(path)) {
@@ -83,7 +90,8 @@ function checkPiece(
   }
   const hasContract = filesIn(repository, `capabilities/${capability}/contract`).length > 0;
   const readsContract = filesIn(repository, folder).some(
-    (path) => isText(root, path) && readText(root, path).includes("../contract/"),
+    (path) =>
+      !isOfFormats(path) && isText(root, path) && readText(root, path).includes("../contract/"),
   );
   if (hasContract && !readsContract) {
     report.refuse(
@@ -105,7 +113,9 @@ function sharedCode({ root, files, engines }: Repository): File[] {
     "architecture/*.test.ts",
     "capabilities/README.md",
     "capabilities/*/capability.json",
-    ...[...engines.keys()].map((id) => `capabilities/*/${id}/**`),
+    ...[...engines.keys()]
+      .filter((id) => !layout.foldersOfPackages.includes(id))
+      .map((id) => `capabilities/*/${id}/**`),
   ];
   return files
     .filter(

@@ -27,7 +27,9 @@ export function checkUses(repository: Repository, report: Report): void {
 export function realUsers(repository: Repository, name: string): string[] {
   const { homes, packages, pieces, root } = repository;
   const own = `capabilities/${name}/`;
-  const names = packages.filter(({ folder }) => folder.startsWith(own)).map((one) => one.name);
+  const names = packages
+    .filter(({ folder }) => `${folder}/`.startsWith(own))
+    .map((one) => one.name);
   const isAskedForIn = (path: string): boolean => {
     const text = readText(root, path);
     return isCode(path)
@@ -43,7 +45,7 @@ export function realUsers(repository: Repository, name: string): string[] {
       .filter(({ kind }) => kind !== "starter")
       .map(({ folder }) => ({ folder, owner: folder })),
     ...pieces.map(({ folder, capability }) => ({ folder, owner: `capabilities/${capability}` })),
-  ].filter(({ folder }) => !folder.startsWith(own));
+  ].filter(({ folder }) => !`${folder}/`.startsWith(own));
   const users = others.filter(({ folder }) => {
     const proof = filesIn(repository, folder).filter(
       (path) => !matches(path, proofless) && isText(root, path),

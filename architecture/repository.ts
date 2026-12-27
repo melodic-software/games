@@ -10,7 +10,7 @@ import {
   readSync,
   realpathSync,
 } from "node:fs";
-import { basename, dirname, isAbsolute, join, matchesGlob, relative, resolve } from "node:path";
+import { basename, isAbsolute, join, matchesGlob, relative, resolve, sep } from "node:path";
 
 import type { Engine } from "./engine.ts";
 import layout from "./layout.json" with { type: "json" };
@@ -50,10 +50,15 @@ interface Capability {
   >;
 }
 
-/** One part of a capability: its command, its library, or its add-on for one engine. */
+/**
+ * One part of a capability: its command, its library, or its add-on for one engine. Where the
+ * package.json lies beside the capability.json, the whole capability is one package, and its folders
+ * only say where the code runs.
+ */
 export interface Piece {
   readonly folder: string;
   readonly capability: string;
+  /** "command" for a program, "typescript" for a library, else the engine or language. */
   readonly host: string;
   readonly engine: Engine | undefined;
 }
@@ -150,13 +155,12 @@ export const isCopy = (root: string): boolean => existsSync(join(root, "architec
 
 /** Which shared part lies in this folder, when a private repository asks for it by its path in a copy of this one. */
 export function sharedPartIn(folder: string): { name: string; host: string } | undefined {
-  const copy = resolve(folder, "../../..");
-  const isPart =
-    basename(resolve(folder, "../..")) === "capabilities" &&
-    isCopy(copy) &&
-    existsSync(join(folder, "package.json"));
-  return isPart
-    ? { name: readJson(folder, "package.json").name, host: basename(folder) }
+  const copy = ["../..", "../../.."].map((up) => resolve(folder, up)).find(isCopy);
+  const path = copy === undefined ? "" : relative(copy, folder).replaceAll(sep, "/");
+  return copy !== undefined &&
+    path.startsWith("capabilities/") &&
+    existsSync(join(folder, "package.json"))
+    ? { name: readJson(folder, "package.json").name, host: hostOf(copy, path) }
     : undefined;
 }
 
@@ -179,7 +183,45 @@ export const homeFolders = {
   experiment: /^experiments\/[^/]+(?=\/)/,
   starter: /^architecture\/engines\/[^/]+\/starter(?=\/)/,
 };
-const pieceFolder = /^capabilities\/[^/]+\/(?!contract\/)[^/]+(?=\/)/;
+const capabilityFolder = /^capabilities\/[^/]+(?=\/)/;
+const formatsFolder = "contract";
+
+export const isWholeCapability = (folder: string): boolean => folder.split("/").length === 2;
+export const isOfFormats = (path: string): boolean => path.split("/")[2] === formatsFolder;
+
+function hostOf(root: string, folder: string): string {
+  const name = basename(folder);
+  if (!isWholeCapability(folder)) {
+    return name;
+  }
+  const isLibrary =
+    existsSync(join(root, folder, "capability.json")) &&
+    "typescript" in readCapability(root, name).pieces;
+  return isLibrary ? "typescript" : "command";
+}
+
+function pieceFolderOf(files: ReadonlySet<string>, path: string): string[] {
+  const [capability] = capabilityFolder.exec(path) ?? [];
+  if (capability === undefined || isOfFormats(path)) {
+    return [];
+  }
+  const [first = "", ...rest] = path.slice(capability.length + 1).split("/");
+  const isOfWhole = rest.length === 0 || layout.foldersOfPackages.includes(first);
+  if (isOfWhole && files.has(`${capability}/package.json`)) {
+    return [capability];
+  }
+  return rest.length === 0 ? [] : [`${capability}/${first}`];
+}
+
+function readPieces(root: string, files: string[], engines: Map<string, Engine>): Piece[] {
+  const known = new Set(files);
+  const folders = new Set(files.flatMap((path) => pieceFolderOf(known, path)));
+  return [...folders].map((folder) => {
+    const host = hostOf(root, folder);
+    const capability = folder.split("/")[1] ?? "";
+    return { folder, capability, host, engine: engines.get(host) };
+  });
+}
 
 const foldersThatMatch = (files: string[], pattern: RegExp): string[] => [
   ...new Set(files.flatMap((path) => pattern.exec(path)?.[0] ?? [])),
@@ -202,12 +244,7 @@ export function openRepository(root: string, outgoing = whatIsCheckedOut(root)):
   const files = listFiles(root);
   const engines = readEngines();
   const homes = readHomes(root, files, engines);
-  const pieces = foldersThatMatch(files, pieceFolder).map((folder) => ({
-    folder,
-    capability: basename(dirname(folder)),
-    host: basename(folder),
-    engine: engines.get(basename(folder)),
-  }));
+  const pieces = readPieces(root, files, engines);
   const packages = [...homes, ...pieces]
     .filter(({ folder }) => files.includes(`${folder}/package.json`))
     .map(({ folder }) => {
@@ -221,9 +258,7 @@ export function openRepository(root: string, outgoing = whatIsCheckedOut(root)):
     homes,
     pieces,
     packages,
-    capabilities: foldersThatMatch(files, /^capabilities\/[^/]+(?=\/)/).map((path) =>
-      basename(path),
-    ),
+    capabilities: foldersThatMatch(files, capabilityFolder).map((path) => basename(path)),
     everyoneCanRead: isPublic(root),
     outgoing,
   };
