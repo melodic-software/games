@@ -20,7 +20,15 @@ interface Part {
 
 const whole: Piece = { left: 0, top: 0, width: 1, height: 1 };
 
-const offered = [160, 240, 320, 480, 640, 960, 1280, 1920, 2560, 3840] as const;
+/** What copies are made: how wide, and how good. */
+export interface CopySettings {
+  /** Widths in dots, from narrow to wide. */
+  readonly widths?: readonly number[];
+  /** From 1 to 100. More keeps more of the picture, and makes larger files. */
+  readonly quality?: number;
+}
+
+const usualWidths = [160, 240, 320, 480, 640, 960, 1280, 1920, 2560, 3840] as const;
 const kinds: Readonly<Record<string, string>> = {
   jpeg: "jpeg",
   jpg: "jpeg",
@@ -28,7 +36,7 @@ const kinds: Readonly<Record<string, string>> = {
   webp: "webp",
 };
 export const imageMagick = "magick";
-const qualityWithoutTraces = "96";
+const qualityWithoutTraces = 96;
 const mostAtOnce = 6;
 
 const kindOf = (file: string): string => kinds[extname(file).slice(1).toLowerCase()] ?? "png";
@@ -57,20 +65,22 @@ async function run(
   }
 }
 
-/** Widths of the copies of a picture that is this wide. Nothing gets sharper by enlarging it. */
-export const widthsUpTo = (own: number): readonly number[] => [
-  ...offered.filter((width) => width < own),
-  own,
-];
-
 /**
  * Smaller copies and pieces of pictures, made with a good filter when the page asks for them. When a
  * browser shows only a piece of a large picture, it picks single pixels, and every edge is jagged.
  */
-export function openPictureCopies(folder: string) {
+export function openPictureCopies(
+  folder: string,
+  { widths = usualWidths, quality = qualityWithoutTraces }: CopySettings = {},
+) {
   const made = new Map<string, Promise<string | undefined>>();
   const waiting: (() => void)[] = [];
   let busy = 0;
+
+  const widthsUpTo = (own: number): readonly number[] => [
+    ...widths.filter((width) => width < own),
+    own,
+  ];
 
   async function inTurn<Done>(work: () => Promise<Done>): Promise<Done> {
     while (busy >= mostAtOnce) {
@@ -92,6 +102,9 @@ export function openPictureCopies(folder: string) {
   }
 
   return {
+    /** Widths of the copies of a picture that is this wide. Nothing gets sharper by enlarging it. */
+    widthsUpTo,
+
     canMake: async (): Promise<boolean> => (await run(["-version"])) !== undefined,
 
     sizeOf: (file: string): Promise<Size | undefined> =>
@@ -118,8 +131,7 @@ export function openPictureCopies(folder: string) {
       const shrink = ["-crop", cut, "+repage", "-filter", "Lanczos", "-resize", `${asked}x`];
       const name = `${made.size}.webp`;
       const copy =
-        made.get(key) ??
-        inTurn(() => make([...shrink, "-quality", qualityWithoutTraces], file, name));
+        made.get(key) ?? inTurn(() => make([...shrink, "-quality", `${quality}`], file, name));
       made.set(key, copy);
       return copy;
     },

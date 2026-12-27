@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
 
-import { imageMagick, openPictureCopies, type Size, widthsUpTo } from "./picture-copies.ts";
+import { imageMagick, openPictureCopies, type Size } from "./picture-copies.ts";
 
 const folder = mkdtempSync(join(tmpdir(), "picture-copies-"));
 after(() => rmSync(folder, { recursive: true, force: true }));
@@ -77,6 +77,24 @@ test("A picture that was changed kept showing its old copy.", withImageMagick, a
 });
 
 test("Copies never enlarge a picture, and end with its own size", () => {
-  assert.deepEqual(widthsUpTo(700), [160, 240, 320, 480, 640, 700]);
-  assert.deepEqual(widthsUpTo(100), [100]);
+  assert.deepEqual(copies.widthsUpTo(700), [160, 240, 320, 480, 640, 700]);
+  assert.deepEqual(copies.widthsUpTo(100), [100]);
 });
+
+test(
+  "A page that named its own widths and quality got the usual ones.",
+  withImageMagick,
+  async () => {
+    const file = join(folder, "noise.png");
+    const size = { width: 900, height: 450 };
+    paint(file, size, "+noise", "Random");
+    const bytesOf = async (quality: number): Promise<number> => {
+      const own = openPictureCopies(join(folder, `quality-${quality}`), { widths: [300], quality });
+      assert.deepEqual(own.widthsUpTo(size.width), [300, 900]);
+      const copy = (await own.copyOf({ file, size }, 200)) ?? "";
+      assert.deepEqual(measure(copy, "%w"), [300]);
+      return statSync(copy).size;
+    };
+    assert.ok((await bytesOf(20)) < (await bytesOf(90)) / 2);
+  },
+);

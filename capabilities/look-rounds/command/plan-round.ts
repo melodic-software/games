@@ -1,6 +1,6 @@
 import { extname, relative } from "node:path";
 
-import { type PictureCopies, type Size, widthsUpTo } from "@melodic-software/picture-copies";
+import type { PictureCopies, Size } from "@melodic-software/picture-copies";
 
 import type { LookRound, Option, Question, Show } from "./generated/look-round.ts";
 import type {
@@ -63,7 +63,7 @@ export async function planOf(round: LookRound, { by, folder, isPractice, copies 
       kind,
       file: relative(folder, file),
       address: `/shows/${number}`,
-      widths: size ? widthsUpTo(Math.round(size.width * piece.width)) : [],
+      widths: size ? copies.widthsUpTo(Math.round(size.width * piece.width)) : [],
       shape: size ? (size.width * piece.width) / (size.height * piece.height) : usualShape,
       piece,
       ...(moment !== undefined && { moment }),
