@@ -25,12 +25,14 @@
     "tests": "node tools/command-runner/commands/run-tests.ts --test --test-reporter=dot \"tools/repository-checks/**/*.test.ts\""
   },
   "devDependencies": {
+    "@melodic-software/browser-launcher": "*",
     "@types/node": "24.19.5",
     "ajv": "8.20.0",
     "gltf-validator": "2.0.0-dev.3.10",
     "jscpd": "5.4.4",
     "json-schema-to-typescript": "16.0.0",
     "lefthook": "2.3.3",
+    "playwright-core": "1.66.1",
     "typescript": "7.1.2",
     "vite": "8.4.5"
   }

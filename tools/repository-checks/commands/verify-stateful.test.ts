@@ -115,6 +115,7 @@ const chromiumIn = (folder: string): string =>
 
 test("SIGTERM during Chromium startup leaves no browser and no profile behind", {
   skip: process.platform === "win32",
+  timeout: 10_000,
 }, async () => {
   const sandboxDir = fs.mkdtempSync(path.join(os.tmpdir(), "verify-stateful-sigterm-"));
   const tempProfilesRoot = path.join(sandboxDir, "tmp");
@@ -124,7 +125,7 @@ test("SIGTERM during Chromium startup leaves no browser and no profile behind", 
   const fakeChrome = chromiumIn(browsersRoot);
   fs.mkdirSync(tempProfilesRoot, { recursive: true });
   fs.mkdirSync(path.dirname(fakeChrome), { recursive: true });
-  fs.writeFileSync(fakeChrome, `#!/bin/sh\necho $$ > "${pidFile}"\nexec sleep 2\n`, {
+  fs.writeFileSync(fakeChrome, `#!/bin/sh\necho $$ > "${pidFile}"\nsleep 30\nexit 1\n`, {
     mode: 0o755,
   });
 
