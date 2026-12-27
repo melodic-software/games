@@ -8,13 +8,11 @@ import { makeGame } from "./make-game.ts";
 import { house, openRepository, readJson, readText } from "./repository.ts";
 import { addCommand, addTool, merge, put, tryChecks } from "./try-checks.ts";
 
-const { accepts, refuses, inspectAfter, reportAfter, good, workshop, elsewhere } = tryChecks(
-  (root) => {
-    makeGame(root, { folder: "games/kites", engine: "browser", mayBeSold: false });
-    makeGame(root, { folder: "games/lamps", engine: "browser", mayBeSold: false });
-    addTool(root, "counting");
-  },
-);
+const { accepts, refuses, inspectAfter, good, workshop, elsewhere } = tryChecks((root) => {
+  makeGame(root, { folder: "games/kites", engine: "browser", mayBeSold: false });
+  makeGame(root, { folder: "games/lamps", engine: "browser", mayBeSold: false });
+  addTool(root, "counting");
+});
 const part = "capabilities/counting";
 
 refuses(
