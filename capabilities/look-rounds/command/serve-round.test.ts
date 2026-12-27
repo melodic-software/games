@@ -28,12 +28,19 @@ test("What is no answer to this round is refused, with the reason", async () => 
 test("Only the page, its pictures and the file for the game can be fetched", async () => {
   const statusOf = async (path: string) => (await fetch(`${home}${path}`)).status;
   assert.deepEqual(
-    await Promise.all(["", "main.ts", "shows/0", "in-game.ts"].map(statusOf)),
-    [200, 200, 200, 200],
+    await Promise.all(["", "main.ts", "core/plan.ts", "shows/0", "in-game.ts"].map(statusOf)),
+    [200, 200, 200, 200, 200],
   );
   assert.deepEqual(
-    await Promise.all(["shows/99", "..%2fchoose-look.ts", "%2e%2e/keep-answers.ts"].map(statusOf)),
-    [404, 404, 404],
+    await Promise.all(
+      [
+        "shows/99",
+        "..%2fchoose-look.ts",
+        "%2e%2e/keep-answers.ts",
+        "core/..%2f..%2fkeep-answers.ts",
+      ].map(statusOf),
+    ),
+    [404, 404, 404, 404],
   );
   const forGame = await fetch(`${home}in-game.ts`, { headers: { "sec-fetch-site": "same-site" } });
   assert.deepEqual(

@@ -37,9 +37,10 @@ await once(process, "SIGINT");
 
 ## The files of a page
 
-`pagesFrom` serves every file in the folder of the page, except hidden ones.
+`pagesFrom` serves every file in the folder of the page and in the folders that you add, except hidden ones.
 
 - **TypeScript arrives as JavaScript.** Its types are taken out and nothing is built. What needs building, such as an `enum`, fails, and the reason stands where the program was started.
+- **More folders have an address of their own.** With `folders: { core: join(here, "core") }`, a page at the bare address finds what it imports as `../core/wind.ts`.
 - **Packages are found by their names.** Name each one that the page imports, and each one that those packages import:
 
   ```ts
