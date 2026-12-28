@@ -17,9 +17,8 @@ export interface TextFault {
  * Looks at every word that can be seen now, also inside components. It runs in the page, so it can use
  * nothing from outside. It measures boxes and never compares pictures, so it needs no graphics card.
  */
-export function findTextFaults(): TextFault[] {
+export function findTextFaults(testLanguage: string): TextFault[] {
   const slack = 1;
-  const languageForTests = "en-XA";
   const spokenAttributes = ["aria-label", "aria-valuetext", "title", "placeholder", "alt"];
   const breaksInsideWords =
     /[\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}\p{sc=Hangul}\p{sc=Thai}\p{sc=Lao}\p{sc=Khmer}\p{sc=Myanmar}]/u;
@@ -564,7 +563,7 @@ export function findTextFaults(): TextFault[] {
     }
     findOverlaps(seen);
     findCutFields();
-    if (document.documentElement.lang === languageForTests) {
+    if (document.documentElement.lang === testLanguage) {
       findLoose(all);
     }
   } finally {

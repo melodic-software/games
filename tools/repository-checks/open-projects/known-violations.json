@@ -29,9 +29,6 @@
   "libraries/design-system/browser/timeout.ts": {
     "unnamedNumbers": 1
   },
-  "libraries/localization/core/pseudolocale.ts": {
-    "copiedFacts": 1
-  },
   "libraries/tuning-panel/browser/changes/change-list.ts": {
     "unnamedNumbers": 2
   },
@@ -85,7 +82,7 @@
   },
   "tools/page-audit/node/text-faults.ts": {
     "unnamedNumbers": 14,
-    "copiedFacts": 2
+    "copiedFacts": 1
   },
   "tools/page-audit/node/windows-browsers.on-windows.ts": {
     "unnamedNumbers": 4
