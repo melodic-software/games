@@ -59,7 +59,7 @@ test(
     const page = await openExample(t);
     const seen = await page.evaluate(async () => {
       const parts: typeof import("../index.ts") = Reflect.get(globalThis, "parts");
-      const { make, openScreen, tokenOf } = parts;
+      const { cap, make, openScreen, quietKey, tokenOf } = parts;
       document.head.append(
         make("style", {}, "div, p { color: red; display: none; font-size: 99px }"),
       );
@@ -75,12 +75,19 @@ test(
         after: now.visibility,
         own: [tokenOf(words, "paint"), tokenOf(words, "lift")],
         words: [now.color, now.display, Number.parseFloat(now.fontSize) < 30],
+        keys: [
+          cap({ words: "Ring", class: "last" }, () => undefined, "small", "go").matches(
+            ".cap.small.go.last",
+          ),
+          quietKey({ words: "Ring", class: "last" }, () => undefined).matches(".quiet.last"),
+        ],
         letters: [...document.fonts].map(({ family, status }) => `${family} ${status}`),
       };
     });
     assert.deepEqual([seen.before, seen.after], ["hidden", "visible"], "nothing is seen undressed");
     assert.deepEqual(seen.own, ["blue", "7px"]);
     assert.deepEqual(seen.words, ["rgb(246, 250, 245)", "block", true]);
+    assert.deepEqual(seen.keys, [true, true], "the class of a page stands beside the look");
     assert.deepEqual(seen.letters, [
       '"Screen Words" loaded',
       '"Screen Figures" loaded',

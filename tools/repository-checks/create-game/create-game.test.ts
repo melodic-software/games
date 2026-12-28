@@ -79,6 +79,26 @@ test("a start command that holds the engine inside a word needs the engine too",
   assert.match(errors, /Cannot start it: unity 0 is not on this computer/);
 });
 
+test("the browser starter starts, shows its count, and goes on", async (t) => {
+  t.mock.method(Date, "now", () => 7);
+  const asked: FrameRequestCallback[] = [];
+  const count = { textContent: "" };
+  const nothing = (): void => undefined;
+  const pen = { fillRect: nothing, beginPath: nothing, arc: nothing, stroke: nothing };
+  Object.assign(globalThis, {
+    Image: class {},
+    addEventListener: nothing,
+    document: {
+      querySelector: (name: string) => (name === "canvas" ? { getContext: () => pen } : count),
+    },
+    requestAnimationFrame: (frame: FrameRequestCallback) => asked.push(frame),
+  });
+  await import("./templates/browser/main.ts");
+  asked.shift()?.(performance.now() + 100);
+  assert.equal(count.textContent, "0");
+  assert.equal(asked.length, 1, "it asks for the next frame");
+});
+
 test("every command explains itself", () => {
   for (const name of [
     "commands/check",

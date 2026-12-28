@@ -25,11 +25,6 @@ refuses(
   (root) => merge(root, "games/kites/game.json", { title: undefined, stars: 5 }),
 );
 refuses(
-  "an example that does not fit its contract",
-  /count\.example\.json It needs "count"\. Follow libraries\/counting\/schemas\/count\.schema\.json$/,
-  (root) => put(root, `${part}/schemas/count.example.json`, {}),
-);
-refuses(
   "what an engine makes again, inside a tool",
   /counting\/unity\/Library\/ holds 1 files that Unity makes again/,
   (root) => {

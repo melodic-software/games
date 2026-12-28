@@ -143,22 +143,3 @@ test(
     assert.deepEqual(await heardAfter(page, "q"), ["before", "after", "q"]);
   },
 );
-
-test(
-  "A page wrote its own class into the look of a key, and a typing error there went unseen.",
-  inBrowser,
-  async (t) => {
-    const page = await openExample(t);
-    const classes = await page.evaluate(() => {
-      const { cap, quietKey }: typeof import("../index.ts") = Reflect.get(globalThis, "parts");
-      const press = (): void => undefined;
-      return [
-        cap({ words: "Ring" }, press),
-        cap({ words: "Ring", class: "last" }, press, "small", "go"),
-        quietKey({ words: "Ring" }, press),
-        quietKey({ words: "Ring", class: "last" }, press),
-      ].map((key) => key.className);
-    });
-    assert.deepEqual(classes, ["cap", "cap small go last", "quiet", "quiet last"]);
-  },
-);
