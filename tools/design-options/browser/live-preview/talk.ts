@@ -10,6 +10,7 @@ import type {
   Rest,
   Shown,
 } from "../../core/generated/design-round-message.ts";
+import { inGameAddress } from "../../core/plan.ts";
 
 type Plain<Message> = Omit<Message, "format" | "version">;
 type WithVariant<Message> = Omit<Plain<Message>, "variant"> & { readonly variant: unknown };
@@ -39,6 +40,6 @@ export function placesOf(game: string, page: string): string[] {
 /** The address of the game, which also tells it who asks. Everything else in it stays. */
 export function withTalk(game: string, page: string): string {
   const address = new URL(game);
-  address.searchParams.append("look-round", new URL("/in-game.ts", page).href);
+  address.searchParams.append("look-round", new URL(inGameAddress, page).href);
   return address.href;
 }

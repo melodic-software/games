@@ -2,7 +2,7 @@ import { cap, clamp, icon, isStill, make, say, setLatched } from "@melodic-softw
 
 import type { PlannedShow } from "../../core/plan.ts";
 import { word } from "../strings.ts";
-import { type Point, shareOf } from "./piece.ts";
+import { inTenths, type Point, shareOf } from "./piece.ts";
 import { drawPeaks, peaksOf } from "./waveform.ts";
 
 interface Heard {
@@ -15,11 +15,11 @@ interface Given {
 }
 
 const middle = 0.5;
-const inTenths = (seconds: number): number => Math.round(seconds * 10) / 10;
+const secondsPerMinute = 60;
 
 export function timeOf(seconds: number): string {
   const whole = Math.max(0, Math.floor(seconds));
-  return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, "0")}`;
+  return `${Math.floor(whole / secondsPerMinute)}:${String(whole % secondsPerMinute).padStart(2, "0")}`;
 }
 
 function boxOf(screen: HTMLElement, media: HTMLMediaElement | undefined): DOMRect {

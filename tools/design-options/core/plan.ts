@@ -74,6 +74,7 @@ export interface Sent {
   readonly knows: readonly number[];
   readonly answer: DesignAnswer;
 }
+export const inGameAddress = "/in-game.ts";
 /** How it goes with the server of the game. */
 export interface GameState {
   readonly isStarting: boolean;

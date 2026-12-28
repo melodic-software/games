@@ -1,4 +1,5 @@
 import { appendFile, mkdir, readFile, rm } from "node:fs/promises";
+import { constants } from "node:http2";
 import { join } from "node:path";
 
 import { withTodaysNames } from "@melodic-software/command-runtime/format-names.ts";
@@ -19,6 +20,7 @@ interface Given {
 }
 export type Answers = ReturnType<typeof keepAnswers>;
 
+const { HTTP_STATUS_INTERNAL_SERVER_ERROR: ownFault } = constants;
 const contract = join(import.meta.dirname, "../schemas/design-answer.schema.json");
 const isAnswer = new Ajv2020({ strict: false }).compile<DesignAnswer>(
   JSON.parse(await readFile(contract, "utf8")),
@@ -57,7 +59,7 @@ export function keepAnswers({ folder, round, everyOpeningStartsWith, opened, sav
       return answer ?? null;
     }
     const file = join(folder, `${round}.json`);
-    throw new Refusal(words.unreadable.replace("{file}", file), 500);
+    throw new Refusal(words.unreadable.replace("{file}", file), ownFault);
   }
   async function note(answer: DesignAnswer, isRefused: boolean): Promise<void> {
     await mkdir(folder, { recursive: true });

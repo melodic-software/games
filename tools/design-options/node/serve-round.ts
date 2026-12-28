@@ -9,7 +9,7 @@ import {
   serveLocally,
 } from "@melodic-software/local-web-server";
 
-import type { Opening, Plan } from "../core/plan.ts";
+import { inGameAddress, type Opening, type Plan } from "../core/plan.ts";
 import type { Answers } from "./answer-files.ts";
 import type { ShowFile } from "./plan-round.ts";
 import type { RunningGame } from "./start-game.ts";
@@ -23,7 +23,6 @@ interface Given {
   readonly port: number;
 }
 
-const forTheGame = "/in-game.ts";
 const core = fileURLToPath(new URL(".", import.meta.resolve("../core/plan.ts")));
 
 function originsOf({ address }: RunningGame): readonly string[] {
@@ -54,7 +53,7 @@ export function serveRound({
 
   return serveLocally({
     port,
-    openToAll: [forTheGame],
+    openToAll: [inGameAddress],
     answers: {
       "GET /": pagesFrom({
         folder: join(import.meta.dirname, "../browser"),
