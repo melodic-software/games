@@ -21,7 +21,7 @@
       "enabled": true
     },
     "pull-request-unblocking": {
-      "enabled": false
+      "enabled": true
     }
   },
   "capabilities": {
