@@ -14,7 +14,7 @@
     "test": "node --test --test-concurrency=4"
   },
   "dependencies": {
-    "@melodic-software/command-runner": "*",
+    "@melodic-software/command-runtime": "*",
     "@melodic-software/local-web-server": "*",
     "@melodic-software/image-comparison": "*",
     "@melodic-software/design-system": "*",
@@ -22,6 +22,7 @@
     "image-size": "2.4.0"
   },
   "devDependencies": {
+    "@melodic-software/browser-fixtures": "*",
     "@melodic-software/browser-launcher": "*"
   }
 }

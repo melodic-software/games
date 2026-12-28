@@ -22,10 +22,8 @@ const ownsPagePattern = /\.(?:newPage|newContext|launchPersistentContext)\s*\(/;
 const prePageHookPattern =
   /\b(?:addInitScript|evaluateOnNewDocument|addScriptToEvaluateOnNewDocument)\b/;
 const pointerLockStubPattern =
-  /\bpointerLockGuardScript\b|\brequestPointerLock\s*=(?!=)|Object\.defineProperty\s*\([^;]*?["'`]requestPointerLock["'`]/;
-const helperLaunchOptionsPattern = /\bbrowserLaunchOptions\s*\(/;
-const tempDirCreatorPattern =
-  /\b(?:mkdtemp|mkdtempSync|createIsolatedProfileDir|TemporaryDirectory)\b|\bmktemp\s+-d\b/;
+  /\baddInitScript\s*\(\s*pretendPointerLock\b|\brequestPointerLock\s*=(?!=)|Object\.defineProperty\s*\([^;]*?["'`]requestPointerLock["'`]/;
+const tempDirCreatorPattern = /\b(?:mkdtemp|mkdtempSync|TemporaryDirectory)\b|\bmktemp\s+-d\b/;
 
 interface PackageGuardState {
   readonly hasStub: boolean;
@@ -86,7 +84,7 @@ function readScriptCodes(repository: Repository): Map<string, string> {
 }
 
 const guardIn = (code: string): PackageGuardState => ({
-  hasStub: pointerLockStubPattern.test(code) || helperLaunchOptionsPattern.test(code),
+  hasStub: pointerLockStubPattern.test(code),
   hasHook: prePageHookPattern.test(code),
 });
 

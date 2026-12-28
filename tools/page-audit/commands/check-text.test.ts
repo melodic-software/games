@@ -3,7 +3,7 @@ import { existsSync } from "node:fs";
 import { basename, join } from "node:path";
 import { describe, test } from "node:test";
 
-import { openToolbox } from "@melodic-software/command-runner/tools.ts";
+import { openToolbox } from "@melodic-software/command-runtime";
 
 import {
   address,
@@ -170,7 +170,7 @@ describe("the words of a page in a real browser", { concurrency: 5, ...withChrom
   });
 
   test("whoever asks through the toolbox gets a no with each fault", async () => {
-    process.env["XDG_CONFIG_HOME"] = join(scratch, "nobody");
+    process.env.XDG_CONFIG_HOME = join(scratch, "nobody");
     const { carryOut } = await openToolbox(newRepository());
     const asked = { url: `${address}/text-faults.html`, size: "1280x720", wait: 0 };
     assert.equal((await carryOut("check-text", asked)).isNo, true);

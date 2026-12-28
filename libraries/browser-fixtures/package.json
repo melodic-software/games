@@ -1,0 +1,17 @@
+{
+  "name": "@melodic-software/browser-fixtures",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./node/index.ts"
+  },
+  "scripts": {
+    "test": "node --test --test-concurrency=4"
+  },
+  "dependencies": {
+    "@melodic-software/browser-launcher": "*",
+    "playwright-core": "1.66.1",
+    "vite": "8.4.5"
+  }
+}

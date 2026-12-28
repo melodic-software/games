@@ -4,26 +4,9 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import test, { after } from "node:test";
 
-import { onScreen } from "./fixture-browser.ts";
+import { onScreen } from "@melodic-software/browser-fixtures";
 
 const part = dirname(import.meta.dirname);
-const { inBrowser, openPage } = await onScreen(join(part, "browser"));
-
-test("An error on a page was put down to another test.", inBrowser, async () => {
-  const ends: (() => Promise<void>)[] = [];
-  const page = await openPage({ after: (tidy) => ends.push(tidy) }, { width: 640, height: 480 });
-  const broken = page.waitForEvent("pageerror");
-  await page.evaluate(() => {
-    setTimeout(() => {
-      throw new Error("The lamp is broken.");
-    });
-  });
-  await broken;
-  const [end] = ends;
-  await assert.rejects(end?.() ?? Promise.resolve(), /The lamp is broken\./);
-  assert.ok(page.isClosed());
-});
-
 const besideThis = mkdtempSync(join(tmpdir(), "repository-beside-"));
 after(() => rmSync(besideThis, { recursive: true, force: true }));
 const packages = join(besideThis, "node_modules/@melodic-software");

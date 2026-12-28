@@ -1,5 +1,5 @@
 {
-  "$schema": "https://raw.githubusercontent.com/melodic-software/games/main/tools/command-runner/schemas/tool.schema.json",
+  "$schema": "https://raw.githubusercontent.com/melodic-software/games/main/libraries/command-runtime/schemas/tool.schema.json",
   "summary": "Open the page of a design round: pictures beside the running game, and answers with words and spots",
   "input": {
     "type": "object",

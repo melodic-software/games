@@ -27,7 +27,7 @@ A library or a tool is one package. Its folders say where the code runs: `core/`
 | See every game, experiment and shared tool | `npm run list` |
 | Find a tool for a job, or run one | `npm run toolbox` |
 | Bring in a part that games share | Add a folder in `libraries/` with `module.json` and `package.json`, then `npm install`, `npm run generate`, `npm run check` |
-| Make a tool, or connect two | Copy `tools/command-runner/node/examples/` and follow `tools/command-runner/schemas/tool.schema.json` |
+| Make a tool, or connect two | Copy `tools/command-runner/node/examples/` and follow `libraries/command-runtime/schemas/tool.schema.json` |
 | Play or change a game | `npm start -- games/<name>` |
 | Start a game or an experiment | `npm run new` |
 | Add a picture, sound, model or font | Put it in the game, then `npm run record -- <file>` |

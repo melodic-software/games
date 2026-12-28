@@ -4,19 +4,18 @@ import { existsSync } from "node:fs";
 import { findPackageJSON } from "node:module";
 import { constants } from "node:os";
 import { dirname, join, resolve } from "node:path";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
-import { refuse } from "../node/command-error.ts";
-import type { Program, Toolbox } from "../node/tools.ts";
+import type { Program, Toolbox } from "@melodic-software/command-runtime";
 
-const usage = `
+const usage = () => `
 After the same command, write:
   <name> --help           to see what a tool takes and answers with
   --root <folder> <name>  to use the tools of another repository
   --beside <folder>       after --root: a repository whose tools and formats count too
 Settings order: tool default, repository settings.json, --game <folder>, ~/.config/toolbox/settings.json, command flags.
 Exit codes: 0 done, 1 answer is no or failed, 2 wrong request, 3 missing on this computer.
-How to make a tool: ${join(import.meta.dirname, "../schemas/tool.schema.json")} and ${join(import.meta.dirname, "../node/examples")}
+How to make a tool: ${fileURLToPath(import.meta.resolve("@melodic-software/command-runtime/tool.schema.json"))} and ${join(import.meta.dirname, "../node/examples")}
 `;
 
 const mcpUsage = ({
@@ -36,7 +35,7 @@ function list({ tools, programs }: Toolbox): string {
     ["mcp", "Offer the tools to an agent over MCP"] as const,
   ];
   const width = Math.max(...rows.map(([name]) => name.length));
-  return `${rows.map(([name, summary]) => `${name.padEnd(width)}  ${summary}\n`).join("")}${usage}`;
+  return `${rows.map(([name, summary]) => `${name.padEnd(width)}  ${summary}\n`).join("")}${usage()}`;
 }
 
 const endGroupOnceInputCloses =
@@ -111,7 +110,7 @@ function letReaderLeave(error: NodeJS.ErrnoException): void {
 
 const needsEveryTool = ["", "--help", "mcp"];
 
-function takePlaces(words: string[]) {
+function takePlaces(words: string[], refuse: (message: string) => never) {
   const folderAfter = (flag: string): string | undefined => {
     if (words[0] !== flag) {
       return undefined;
@@ -125,14 +124,14 @@ function takePlaces(words: string[]) {
 }
 
 async function answer(words: string[]): Promise<void> {
-  const places = takePlaces(words);
+  const { openToolbox, refuse } = await withPackages(import("@melodic-software/command-runtime"));
+  const places = takePlaces(words, refuse);
   const [wanted = "", ...rest] = words;
   const isServing = wanted === "mcp" && rest.length === 0;
   if (!isServing) {
     process.stdout.on("error", letReaderLeave);
     process.stderr.on("error", letReaderLeave);
   }
-  const { openToolbox } = await withPackages(import("../node/tools.ts"));
   const toolbox = await openToolbox(places.root, {
     beside: places.beside,
     only: needsEveryTool.includes(wanted) ? undefined : wanted,
@@ -151,7 +150,9 @@ async function answer(words: string[]): Promise<void> {
   } else if (program) {
     process.exitCode = await runProgram(program, rest);
   } else if (isServing) {
-    const { serveMcp } = await withPackages(import("../node/mcp-server.ts"));
+    const { serveMcp } = await withPackages(
+      import("@melodic-software/command-runtime/mcp-server.ts"),
+    );
     serveMcp(toolbox);
   } else if (wanted === "mcp") {
     process.stdout.write(mcpUsage(places));

@@ -2,12 +2,19 @@ import { dirname, join } from "node:path";
 
 import { isCode, linksBetween } from "../imports.ts";
 import type { Report } from "../report.ts";
-import { filesIn, isOthersCode, type Repository, readText } from "../repository.ts";
+import { type CodeFiles, filesIn, isOthersCode, type Repository, readText } from "../repository.ts";
+
+type Dependencies = CodeFiles & Pick<Repository, "capabilities" | "packages">;
 
 /** What needs itself, on any way round, cannot be changed or taken out alone. */
-export function checkCircles(repository: Repository, report: Report): void {
+export function checkCircles(
+  repository: Dependencies,
+  report: Report,
+  { includeDevDependencies = false }: { readonly includeDevDependencies?: boolean } = {},
+): void {
   const { capabilities, files, packages, root } = repository;
-  const parts = new Map(capabilities.map((name) => [name, usedBy(repository, name)]));
+  const kinds = includeDevDependencies ? ["dependencies", "devDependencies"] : ["dependencies"];
+  const parts = new Map(capabilities.map((name) => [name, usedBy(repository, name, kinds)]));
   for (const circle of circlesIn(parts)) {
     report.refuse(
       circle[0] ?? "",
@@ -28,10 +35,10 @@ export function checkCircles(repository: Repository, report: Report): void {
 
 const moduleOf = (path: string): string => path.split("/").slice(0, 2).join("/");
 
-function usedBy(repository: Repository, name: string): string[] {
+function usedBy(repository: Dependencies, name: string, kinds: readonly string[]): string[] {
   const asked = repository.packages
     .filter(({ folder }) => `${folder}/`.startsWith(`${name}/`))
-    .flatMap(({ manifest }) => Object.keys(manifest["dependencies"] ?? {}))
+    .flatMap(({ manifest }) => kinds.flatMap((kind) => Object.keys(manifest[kind] ?? {})))
     .flatMap((wanted) => repository.packages.find((one) => one.name === wanted)?.folder ?? [])
     .map(moduleOf);
   const contracts = filesIn(repository, `${name}/schemas`).flatMap((path) =>

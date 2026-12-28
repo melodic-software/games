@@ -1,8 +1,14 @@
 import { inspect, parseArgs } from "node:util";
 
-import { refuse } from "../node/command-error.ts";
-import type { ToolEvent } from "../node/generated/tool-event.ts";
-import { type Argument, doorOptions, type Given, type Tool, type Toolbox } from "../node/tools.ts";
+import {
+  type Argument,
+  doorOptions,
+  type Given,
+  refuse,
+  type Tool,
+  type Toolbox,
+  type ToolEvent,
+} from "@melodic-software/command-runtime";
 
 const flagOf = (name: string): string =>
   name.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`);

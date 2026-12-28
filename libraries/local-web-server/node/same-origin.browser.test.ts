@@ -7,7 +7,7 @@ import { dirname, join } from "node:path";
 import { json } from "node:stream/consumers";
 import test, { after, before, describe } from "node:test";
 
-import { openToolbox } from "@melodic-software/command-runner/tools.ts";
+import { openToolbox } from "@melodic-software/command-runtime";
 
 import { newFolder, serve, withNetwork } from "./fixtures/ask.ts";
 import { putSmallPage } from "./fixtures/small-page.ts";

@@ -14,14 +14,18 @@ import { tmpdir } from "node:os";
 import { basename, dirname, isAbsolute, join } from "node:path";
 import test, { after } from "node:test";
 import { setTimeout as pause } from "node:timers/promises";
+import { fileURLToPath } from "node:url";
 
+import { type Given, openToolbox } from "@melodic-software/command-runtime";
 import { Client } from "@modelcontextprotocol/client";
 import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 
-import { type Given, openToolbox } from "../node/tools.ts";
-
 const here = import.meta.dirname;
-const contract = join(here, "../schemas");
+const exampleOf = (name: string): string =>
+  fileURLToPath(import.meta.resolve(`@melodic-software/command-runtime/${name}.example.json`));
+const toolSchema = fileURLToPath(
+  import.meta.resolve("@melodic-software/command-runtime/tool.schema.json"),
+);
 const scratch = mkdtempSync(join(tmpdir(), "toolbox-test-"));
 after(() => rmSync(scratch, { recursive: true }));
 
@@ -103,7 +107,7 @@ test("an MCP client chains the same tools through a file", () =>
     assert.deepEqual(countsIn(answer.structuredContent), [3.5]);
     const wrong = await client.callTool({
       name: "share-berries",
-      arguments: { basket: join(contract, "examples/settings.example.json"), people: 2 },
+      arguments: { basket: exampleOf("settings"), people: 2 },
     });
     assert.equal(wrong.isError, true);
     assert.match(JSON.stringify(wrong.content), /is settings\/1, but basket\/1 is needed/);
@@ -137,9 +141,7 @@ test("an argument that runs a command works in a shell, and is refused over MCP"
 
 test("a later setting wins: default, repository, game, person, command", async () => {
   const root = newRepository("settings");
-  const example = JSON.parse(
-    readFileSync(join(contract, "examples/settings.example.json"), "utf8"),
-  );
+  const example = JSON.parse(readFileSync(exampleOf("settings"), "utf8"));
   const settle = (folder: string, rounding: string): string => {
     mkdirSync(folder, { recursive: true });
     const settings = { ...example, settings: { rounding } };
@@ -206,6 +208,8 @@ test("a tool that is linked from another repository is found too", async () => {
   symlinkSync(berries, join(root, "experiments/berries"), "junction");
   mkdirSync(join(root, "tools"));
   symlinkSync(join(here, ".."), join(root, "tools/command-runner"), "junction");
+  mkdirSync(join(root, "libraries/command-runtime/schemas"), { recursive: true });
+  symlinkSync(toolSchema, join(root, "libraries/command-runtime/schemas/tool.schema.json"));
   const toolbox = await openToolbox(root);
   assert.deepEqual(toolbox.problems, []);
   assert.deepEqual([...toolbox.tools.keys()], ["pick-berries", "share-berries"]);
@@ -233,7 +237,7 @@ test("a setting chooses between what another package offers, and nothing behind 
   name("@orchard/ways/rounding");
   const { call, problems, tools } = await openToolbox(root);
   assert.deepEqual(problems, []);
-  const setting = tools.get("share-berries")?.takes.properties["rounding"];
+  const setting = tools.get("share-berries")?.takes.properties.rounding;
   assert.deepEqual(setting?.enum, ["down", "up"]);
   const share = (rounding: string) => call("share-berries", { basket, people: 2, rounding });
   assert.deepEqual(countsIn(await share("up")), [4, 2]);
@@ -459,9 +463,7 @@ test("what is wrong in a file is named, with what would be right", async () => {
   });
 });
 
-const ripened: Given = JSON.parse(
-  readFileSync(join(contract, "examples/tool-event.example.json"), "utf8"),
-);
+const ripened: Given = JSON.parse(readFileSync(exampleOf("tool-event"), "utf8"));
 
 function newToolThatWaitsForListener(name: string, event: Given): string {
   const root = newRepository(name);
@@ -528,7 +530,7 @@ test("an event that is not in the one format of events is refused", async () => 
 test("each broken tool is named and left out, and the others still work through both doors", async () => {
   const root = newRepository("broken");
   const home = join(root, "experiments/berries");
-  const card = JSON.parse(readFileSync(join(contract, "examples/tool.example.json"), "utf8"));
+  const card = JSON.parse(readFileSync(exampleOf("tool"), "utf8"));
   const describe = (name: string, change: object): void =>
     writeFileSync(join(home, `${name}.tool.json`), JSON.stringify({ ...card, ...change }));
   const takes = (argument: object, more = {}) => ({
@@ -683,10 +685,6 @@ test("packages that are missing, also after an install that broke off, are named
     recursive: true,
     filter: (path) => basename(path) !== "node_modules",
   });
-  cpSync(
-    join(here, "../../repository-checks/schemas/module.schema.json"),
-    join(toolbox, "../repository-checks/schemas/module.schema.json"),
-  );
   writeFileSync(join(home, "package.json"), "{}");
   const words = [join(toolbox, "commands/toolbox.ts"), "--root", shared];
   const sentence = `The packages of the toolbox are missing. Run: npm ci --prefix "${home}"\n`;

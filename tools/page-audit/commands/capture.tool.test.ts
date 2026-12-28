@@ -7,7 +7,7 @@ import { text } from "node:stream/consumers";
 import { describe, test } from "node:test";
 
 import { browserNames } from "@melodic-software/browser-launcher/browsers.ts";
-import { openToolbox } from "@melodic-software/command-runner/tools.ts";
+import { openToolbox } from "@melodic-software/command-runtime";
 
 import {
   address,
@@ -19,7 +19,7 @@ import {
 import card from "./capture.tool.json" with { type: "json" };
 
 /** Nobody's own settings may change what these tests see. */
-process.env["XDG_CONFIG_HOME"] = join(scratch, "nobody");
+process.env.XDG_CONFIG_HOME = join(scratch, "nobody");
 const root = newRepository();
 const folder = join(scratch, "door");
 const page = { url: `${address}/playground.html`, folder };
@@ -139,7 +139,7 @@ describe("a shell that asks for a capture", { concurrency: 3, ...withChromium },
 
 test("each browser calls itself what the setting calls it", async () => {
   const { tools } = await openToolbox(root);
-  const offered = tools.get("capture")?.takes.properties["browser"]?.enum ?? [];
+  const offered = tools.get("capture")?.takes.properties.browser?.enum ?? [];
   assert.equal(offered.length, 5);
   assert.deepEqual(offered, browserNames(), "each file of a browser needs a door");
   for (const name of offered) {

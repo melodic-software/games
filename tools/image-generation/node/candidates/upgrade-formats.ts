@@ -1,4 +1,4 @@
-import { withTodaysNames } from "@melodic-software/command-runner/format-names.ts";
+import { withTodaysNames } from "@melodic-software/command-runtime/format-names.ts";
 
 import type { ImageRanking } from "../generated/image-ranking.ts";
 import type { ImageRankingOne } from "../generated/image-ranking-v1.ts";

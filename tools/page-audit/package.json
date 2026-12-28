@@ -17,6 +17,7 @@
   },
   "devDependencies": {
     "@melodic-software/command-runner": "*",
-    "@types/pngjs": "6.0.5"
+    "@types/pngjs": "6.0.5",
+    "@melodic-software/command-runtime": "*"
   }
 }

@@ -1,38 +1,13 @@
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
-import { runInNewContext } from "node:vm";
 
 import { Report } from "../report.ts";
 import { house, type Repository } from "../repository.ts";
 import { put } from "../try-checks.ts";
 import { checkBrowserAutomation } from "./browser-automation.ts";
-import {
-  browserLaunchOptions,
-  createIsolatedProfileDir,
-  pointerLockGuardScript,
-} from "./browser-isolation.ts";
-
-test("browserLaunchOptions enforces headless mode, isolated user-data-dir, and pointer-lock guard", () => {
-  const profileDir = join(house, ".work", "sample-browser-profile");
-  const options = browserLaunchOptions(profileDir, ["--disable-gpu"]);
-  assert.equal(options.headless, true);
-  assert.ok(options.args.includes("--headless=new"));
-  assert.ok(options.args.includes(`--user-data-dir=${profileDir}`));
-  assert.ok(options.args.includes("--disable-gpu"));
-  assert.match(options.initScript, /requestPointerLock/);
-});
-
-test("browserLaunchOptions refuses empty paths and host browser profile paths", () => {
-  assert.throws(() => browserLaunchOptions(""), /non-empty path/);
-  assert.throws(
-    () => browserLaunchOptions("AppData/Local/Google/Chrome/User Data"),
-    /host browser profile/,
-  );
-  assert.throws(() => browserLaunchOptions(".config/google-chrome"), /host browser profile/);
-  assert.throws(() => browserLaunchOptions(".config/chromium"), /host browser profile/);
-});
+import { hostBrowserProfilePattern } from "./browser-isolation.ts";
 
 const refusedWindowsFolders = [
   "AppData/Local/Google/Chrome/User Data",
@@ -52,90 +27,18 @@ function spellingsOf(folder: string): string[] {
     .flatMap((path) => [path, path.replaceAll("/", "\\")]);
 }
 
-for (const folder of refusedWindowsFolders) {
-  test(`browserLaunchOptions refuses ${folder}`, () => {
+for (const folder of [...refusedWindowsFolders, ".config/google-chrome", ".config/chromium"]) {
+  test(`hostBrowserProfilePattern matches ${folder}`, () => {
     for (const profileDir of spellingsOf(folder)) {
-      assert.throws(() => browserLaunchOptions(profileDir), {
-        message: `Refusing to use a host browser profile directory for automation: ${profileDir}`,
-      });
+      assert.match(profileDir, hostBrowserProfilePattern);
     }
   });
 }
 
-test("browserLaunchOptions accepts the Windows folder of Chrome for Testing", () => {
+test("hostBrowserProfilePattern leaves the Windows folder of Chrome for Testing alone", () => {
   for (const profileDir of spellingsOf("AppData/Local/Google/Chrome for Testing/User Data")) {
-    const { args } = browserLaunchOptions(profileDir);
-    assert.ok(args.includes(`--user-data-dir=${profileDir}`));
+    assert.doesNotMatch(profileDir, hostBrowserProfilePattern);
   }
-});
-
-test("createIsolatedProfileDir creates unique per-run directories under baseDir and cleans up", () => {
-  const baseDir = join(house, ".work", "browser-isolation-test");
-  mkdirSync(baseDir, { recursive: true });
-  try {
-    const first = createIsolatedProfileDir(baseDir);
-    const second = createIsolatedProfileDir(baseDir);
-    assert.notEqual(first.dir, second.dir);
-    assert.ok(first.dir.startsWith(baseDir));
-    assert.ok(existsSync(first.dir));
-    assert.ok(existsSync(second.dir));
-    first.cleanup();
-    second.cleanup();
-    assert.equal(existsSync(first.dir), false);
-    assert.equal(existsSync(second.dir), false);
-  } finally {
-    rmSync(baseDir, { recursive: true, force: true });
-  }
-});
-
-test("createIsolatedProfileDir respects TMPDIR when baseDir is omitted", () => {
-  const customTmp = join(house, ".work", "browser-isolation-tmpdir");
-  mkdirSync(customTmp, { recursive: true });
-  const previousTmpDir = process.env["TMPDIR"];
-  process.env["TMPDIR"] = customTmp;
-  try {
-    const profile = createIsolatedProfileDir();
-    assert.ok(profile.dir.startsWith(customTmp));
-    assert.ok(existsSync(profile.dir));
-    profile.cleanup();
-    assert.equal(existsSync(profile.dir), false);
-  } finally {
-    if (previousTmpDir === undefined) {
-      delete process.env["TMPDIR"];
-    } else {
-      process.env["TMPDIR"] = previousTmpDir;
-    }
-    rmSync(customTmp, { recursive: true, force: true });
-  }
-});
-
-test("pointerLockGuardScript stubs Element.prototype.requestPointerLock without invoking native lock", async () => {
-  let nativeCalls = 0;
-  class FakeElement {
-    requestPointerLock(): Promise<void> {
-      nativeCalls += 1;
-      return Promise.resolve();
-    }
-  }
-  class FakeDocument {
-    get pointerLockElement(): unknown {
-      return "native-element";
-    }
-    exitPointerLock(): void {
-      nativeCalls += 1;
-    }
-  }
-  const sandbox = {
-    Element: FakeElement,
-    Document: FakeDocument,
-  };
-  runInNewContext(pointerLockGuardScript, sandbox);
-  const element = new FakeElement();
-  const doc = new FakeDocument();
-  await element.requestPointerLock();
-  doc.exitPointerLock();
-  assert.equal(nativeCalls, 0);
-  assert.equal(doc.pointerLockElement, null);
 });
 
 function checkScripts(files: Readonly<Record<string, string>>): string {
@@ -275,6 +178,18 @@ test("checkBrowserAutomation accepts isolated headless Playwright and CDP-guarde
   );
 });
 
+test("importing the shared pointer lock guard alone does not install it", () => {
+  const check = (script: string) =>
+    checkScript("libraries/fixtures/node/open.ts", [
+      'import { pretendPointerLock } from "@melodic-software/browser-launcher/fake-pointer-lock.ts";',
+      "const browser = await chromium.launch();",
+      "const page = await browser.newPage();",
+      `await page.addInitScript(${script});`,
+    ]);
+  assert.equal(check("pretendPointerLock"), "");
+  assert.match(check("() => {}"), /without guarding/);
+});
+
 test("checkBrowserAutomation understands split capture packages while still refusing unguarded page owners", () => {
   const captureManifest = {
     "capabilities/capture/package.json": '{"name":"@melodic-software/capture"}',
@@ -291,7 +206,7 @@ test("checkBrowserAutomation understands split capture packages while still refu
       ...captureManifest,
       "capabilities/capture/commands/browsers/local-chromium.ts": adapter,
       "capabilities/capture/commands/page-capture.ts": guardedCapture,
-      "capabilities/capture/commands/pretend-pointer-lock.ts": guardModule,
+      "capabilities/capture/commands/fake-pointer-lock.ts": guardModule,
     }),
     "",
   );
@@ -310,7 +225,7 @@ test("checkBrowserAutomation understands split capture packages while still refu
     checkScripts({
       ...captureManifest,
       "capabilities/capture/commands/page-capture.ts": guardedCapture,
-      "capabilities/capture/commands/pretend-pointer-lock.ts": guardModule,
+      "capabilities/capture/commands/fake-pointer-lock.ts": guardModule,
       "capabilities/capture/commands/unguarded.ts":
         'import { chromium } from "playwright-core";\nconst b = await chromium.launch({ headless: true });\nawait b.newPage();\n',
     }),
