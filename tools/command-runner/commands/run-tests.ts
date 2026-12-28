@@ -3,6 +3,7 @@ import { availableParallelism } from "node:os";
 
 const DEFAULT_LIMIT = 4;
 const LEFT_FOR_THE_RUNNER = 1;
+const WRONG_REQUEST = 2;
 
 export function testConcurrency(
   configured: string | undefined,
@@ -44,7 +45,7 @@ if (import.meta.main) {
     limit = limitOfThisComputer();
   } catch (error) {
     process.stderr.write(`${error instanceof Error ? error.message : String(error)}\n`);
-    process.exit(2);
+    process.exit(WRONG_REQUEST);
   }
   const outcome = spawnSync(process.execPath, nodeTestFlags(process.argv.slice(2), limit), {
     stdio: "inherit",

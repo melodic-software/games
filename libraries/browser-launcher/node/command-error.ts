@@ -10,8 +10,16 @@ export class Failure extends Error {
   }
 }
 
-export const wrongRequest = (message: string): Failure => new Failure(2, message);
-export const missingHere = (message: string): Failure => new Failure(3, message);
+const exitCodes = { wrongRequest: 2, missingHere: 3, beforeSignals: 128 };
+
+export const wrongRequest = (message: string): Failure =>
+  new Failure(exitCodes.wrongRequest, message);
+export const missingHere = (message: string): Failure =>
+  new Failure(exitCodes.missingHere, message);
+
+/** A shell ends with this exit code when a signal stopped its program. */
+export const exitCodeAfter = (signal: NodeJS.Signals): number =>
+  exitCodes.beforeSignals + constants.signals[signal];
 
 export const blockedBySandbox = (obstacle: string, evidence: string): Failure =>
   missingHere(
@@ -22,8 +30,7 @@ export const blockedBySandbox = (obstacle: string, evidence: string): Failure =>
 export function failWhenInterrupted(cleanUp: AsyncDisposableStack): Promise<never> {
   return new Promise((_, reject) => {
     for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"] as const) {
-      const fail = () =>
-        reject(new Failure(128 + constants.signals[signal], `Stopped by ${signal}.`));
+      const fail = () => reject(new Failure(exitCodeAfter(signal), `Stopped by ${signal}.`));
       process.on(signal, fail);
       cleanUp.defer(() => {
         process.off(signal, fail);
