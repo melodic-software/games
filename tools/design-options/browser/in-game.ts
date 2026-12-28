@@ -131,6 +131,3 @@ export function answerDesignRound(game: AnsweringGame) {
     failed: sayFailed,
   };
 }
-
-/** Games already call it by this name. */
-export const answerLookRound = answerDesignRound;
