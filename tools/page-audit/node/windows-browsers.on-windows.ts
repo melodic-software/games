@@ -26,6 +26,10 @@ import {
 /** Started by hand, because it opens browsers on Windows and takes the graphics card. */
 const windows = findWindows();
 const browser: BrowserAdapter = windowsChrome;
+const askedEveryMilliseconds = 100;
+const roundsToTry = 5;
+const untilPageIsBusyMilliseconds = 2_000;
+const untilLongCaptureRunsMilliseconds = 1_500;
 
 /** Windows does not delete the folder of a running browser, so no folder also means no browser. */
 const findLeftovers = (processId: number | undefined): string[] =>
@@ -62,7 +66,7 @@ test("a page that locks the mouse does not confine the real one", async () => {
   });
   while (!isDone) {
     assert.equal(readLimits(), before);
-    await pause(100);
+    await pause(askedEveryMilliseconds);
   }
   assert.deepEqual((await finished).errors, []);
 });
@@ -97,7 +101,7 @@ test("a start that fails late leaves nothing behind", async () => {
       throw new Error("Failed after the browser was running");
     },
   };
-  for (let round = 0; round < 5; round++) {
+  for (let round = 0; round < roundsToTry; round++) {
     await assert.rejects(tryPage("playground.html", { browser: failing }), {
       message: "Failed after the browser was running",
     });
@@ -114,7 +118,7 @@ test("a capture that is killed outright while its page is busy takes its browser
     { stdio: "ignore" },
   );
   await waitUntil(() => findLeftovers(child.pid).length === 1);
-  await pause(2_000);
+  await pause(untilPageIsBusyMilliseconds);
   child.kill("SIGKILL");
   await waitUntil(() => findLeftovers(child.pid).length === 0);
 });
@@ -122,7 +126,7 @@ test("a capture that is killed outright while its page is busy takes its browser
 test("a short capture starts and ends inside a long one", async () => {
   const folder = join(scratch, "long");
   const long = tryPage("playground.html", { browser, folder, wait: 6_000 });
-  await pause(1_500);
+  await pause(untilLongCaptureRunsMilliseconds);
   const short = await tryPage("playground.html", { browser, folder: join(scratch, "short") });
   assert.deepEqual([short.errors, (await long).errors], [[], []]);
   assert.ok(existsSync(join(folder, "640x480.png")));

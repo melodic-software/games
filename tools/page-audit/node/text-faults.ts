@@ -13,13 +13,22 @@ export interface TextFault {
   readonly pixels: number;
 }
 
+interface Translation {
+  readonly testLanguage: string;
+  readonly wordPattern: RegExp;
+}
+
 /**
  * Looks at every word that can be seen now, also inside components. It runs in the page, so it can use
- * nothing from outside. It measures boxes and never compares pictures, so it needs no graphics card.
+ * nothing from outside but what it is given. It measures boxes and never compares pictures, so it needs no graphics card.
  */
-export function findTextFaults(): TextFault[] {
+export function findTextFaults({ testLanguage, wordPattern }: Translation): TextFault[] {
   const slack = 1;
-  const languageForTests = "en-XA";
+  const levelsDescribed = 3;
+  const wholeInPercent = 100;
+  const leastSolidAlpha = 0.5;
+  const sharesAcross = [0.04, 0.27, 0.5, 0.73, 0.96];
+  const sharesDown = [0.1, 0.5, 0.9];
   const spokenAttributes = ["aria-label", "aria-valuetext", "title", "placeholder", "alt"];
   const breaksInsideWords =
     /[\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}\p{sc=Hangul}\p{sc=Thai}\p{sc=Lao}\p{sc=Khmer}\p{sc=Myanmar}]/u;
@@ -93,7 +102,7 @@ export function findTextFaults(): TextFault[] {
 
   const describe = (node: Element): string =>
     [...upFrom(node)]
-      .slice(0, 3)
+      .slice(0, levelsDescribed)
       .map((one) => [one.localName, ...one.classList].join("."))
       .reverse()
       .join(" > ");
@@ -117,13 +126,15 @@ export function findTextFaults(): TextFault[] {
 
   const alphaOf = (color: string): number => {
     const [, alpha] = /(?:\/|,[^,]+,[^,]+,)\s*([\d.]+%?)\)$/.exec(color) ?? [];
-    return alpha === undefined ? 1 : Number.parseFloat(alpha) / (alpha.endsWith("%") ? 100 : 1);
+    return alpha === undefined
+      ? 1
+      : Number.parseFloat(alpha) / (alpha.endsWith("%") ? wholeInPercent : 1);
   };
   const isSolid = (node: Element): boolean => {
     const { backgroundColor, backgroundImage } = styleOf(node);
     return (
       ["img", "canvas", "video"].includes(node.localName) ||
-      alphaOf(backgroundColor) >= 0.5 ||
+      alphaOf(backgroundColor) >= leastSolidAlpha ||
       backgroundImage !== "none"
     );
   };
@@ -177,7 +188,7 @@ export function findTextFaults(): TextFault[] {
     styleOf(node)
       .backgroundImage.split(/, (?=[\w-]*(?:gradient|url|image-set)\()/)
       .every((layer) =>
-        (layer.match(/\w+\([^()]*\)/g) ?? []).some((color) => alphaOf(color) < 0.5),
+        (layer.match(/\w+\([^()]*\)/g) ?? []).some((color) => alphaOf(color) < leastSolidAlpha),
       );
   const isLookedThrough = (node: Element): boolean => {
     const { width, height } = visualViewport as VisualViewport;
@@ -188,8 +199,8 @@ export function findTextFaults(): TextFault[] {
     const { backgroundColor, opacity, pointerEvents } = styleOf(node);
     return (
       Math.max(beside.across, beside.down) <= slack &&
-      (Number(opacity) < 0.5 ||
-        (alphaOf(backgroundColor) < 0.5 &&
+      (Number(opacity) < leastSolidAlpha ||
+        (alphaOf(backgroundColor) < leastSolidAlpha &&
           (node.localName === "canvas" ||
             pointerEvents === "none" ||
             hasGradientToSeeThrough(node))))
@@ -424,8 +435,8 @@ export function findTextFaults(): TextFault[] {
       if (least(seen) <= 2 * slack) {
         continue;
       }
-      const hiders = [0.04, 0.27, 0.5, 0.73, 0.96].flatMap((across) =>
-        [0.1, 0.5, 0.9].map((down) =>
+      const hiders = sharesAcross.flatMap((across) =>
+        sharesDown.map((down) =>
           hiderAt(
             button ?? node,
             seen.left + (seen.right - seen.left) * across,
@@ -525,7 +536,7 @@ export function findTextFaults(): TextFault[] {
       rest = rest.replaceAll(/\[[^[\]]*\]/g, " ");
     }
     const colorCode = /#[0-9a-f]{3,8}\b/gi;
-    return /\p{L}{2}/u.test(rest.replaceAll(colorCode, " "));
+    return wordPattern.test(rest.replaceAll(colorCode, " "));
   }
 
   function findLoose(all: readonly Said[]): void {
@@ -564,7 +575,7 @@ export function findTextFaults(): TextFault[] {
     }
     findOverlaps(seen);
     findCutFields();
-    if (document.documentElement.lang === languageForTests) {
+    if (document.documentElement.lang === testLanguage) {
       findLoose(all);
     }
   } finally {

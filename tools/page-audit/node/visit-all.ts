@@ -1,7 +1,13 @@
 import type { Browser } from "playwright-core";
 
 import type { PageSteps } from "./generated/page-steps.ts";
-import { refuseWithoutPort, savesOnServer, startServer, waitForAnswer } from "./page-server.ts";
+import {
+  refuseWithoutPort,
+  savesOnServer,
+  secondMilliseconds,
+  startServer,
+  waitForAnswer,
+} from "./page-server.ts";
 import {
   type OpenPage,
   type Visit,
@@ -36,8 +42,6 @@ interface Plan<Planned extends NamedVisit> {
   readonly look: (open: OpenPage, visit: Planned) => Promise<void>;
 }
 type Serve = (whileServed: (url: string) => Promise<string[]>) => Promise<string[]>;
-
-const secondMilliseconds = 1000;
 
 export async function prepareRequest(given: GivenVisits): Promise<VisitRequest> {
   const { url, serve, steps, wait, patience } = given;

@@ -13,7 +13,8 @@
   "dependencies": {
     "playwright-core": "1.66.1",
     "pngjs": "7.0.0",
-    "@melodic-software/browser-launcher": "*"
+    "@melodic-software/browser-launcher": "*",
+    "@melodic-software/localization": "*"
   },
   "devDependencies": {
     "@melodic-software/command-runner": "*",

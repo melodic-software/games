@@ -60,11 +60,17 @@ export async function takeFrameTimes(page: Page): Promise<number[]> {
   return starts.slice(1).map((start, index) => start - (starts[index] ?? start));
 }
 
+const shareAsFast = { middle: 0.5, slowestOnePercent: 0.99, slowest: 1 };
+
 export function summarizeFrames(frameTimes: readonly number[]): Captured["frameMilliseconds"] {
   if (frameTimes.length === 0) {
     return null;
   }
   const sorted = frameTimes.toSorted((a, b) => a - b);
   const at = (share: number) => Number(sorted[Math.ceil(sorted.length * share) - 1]?.toFixed(2));
-  return { middle: at(0.5), slowestOnePercent: at(0.99), slowest: at(1) };
+  return {
+    middle: at(shareAsFast.middle),
+    slowestOnePercent: at(shareAsFast.slowestOnePercent),
+    slowest: at(shareAsFast.slowest),
+  };
 }

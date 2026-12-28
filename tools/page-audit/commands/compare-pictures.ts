@@ -22,6 +22,7 @@ interface Picture {
 }
 
 const channelsPerDot = 4;
+const channel = { red: 0, green: 1, blue: 2, alpha: 3 };
 const nothingToMeasure = { dots: null, place: null };
 const endOfEachPng = Buffer.from("0000000049454e44ae426082", "hex");
 
@@ -41,8 +42,12 @@ function openPicture(file: string): Picture {
 }
 
 const colorsFromPalette = 3;
+const bitsInPalette = 8;
+const bitsOfFinestPng = 16;
+const largestIn = (bits: number): number => 2 ** bits - 1;
 const stepIn16Bits = ({ colorType, depth }: PNGWithMetadata): number =>
-  65_535 / (Number(colorType) === colorsFromPalette ? 255 : 2 ** depth - 1);
+  largestIn(bitsOfFinestPng) /
+  largestIn(Number(colorType) === colorsFromPalette ? bitsInPalette : depth);
 
 function findDifference(one: Picture, other: Picture): Difference | undefined {
   if (one.bytes.equals(other.bytes)) {
@@ -61,7 +66,12 @@ function findDifference(one: Picture, other: Picture): Difference | undefined {
   let [left, top, right, bottom] = [width, height, 0, 0];
   for (let dot = 0; dot < width * height; dot++) {
     const at = dot * channelsPerDot;
-    if (differsAt(at) || differsAt(at + 1) || differsAt(at + 2) || differsAt(at + 3)) {
+    if (
+      differsAt(at + channel.red) ||
+      differsAt(at + channel.green) ||
+      differsAt(at + channel.blue) ||
+      differsAt(at + channel.alpha)
+    ) {
       const across = dot % width;
       const down = Math.floor(dot / width);
       dots += 1;
