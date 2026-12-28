@@ -14,8 +14,10 @@ type Extension = Part & { readonly extends: string };
 const isPart = (value: unknown): value is Part =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 const takesAdapters = (node: unknown): boolean =>
-  isPart(node) &&
-  (typeof node["adapters"] === "string" || Object.values(node).some((part) => takesAdapters(part)));
+  typeof node === "object" &&
+  node !== null &&
+  ((isPart(node) && typeof node["adapters"] === "string") ||
+    Object.values(node).some((part) => takesAdapters(part)));
 const readJson = (path: string): unknown => JSON.parse(readFileSync(path, "utf8"));
 const schemaNamed = (name: string): Part =>
   readJson(join(import.meta.dirname, `../schemas/${name}.schema.json`)) as Part;
