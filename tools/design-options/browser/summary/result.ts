@@ -4,7 +4,7 @@ import { type DesignAnswer, optionIn, type Place } from "../../core/answer.ts";
 import { askedOptions, type Plan, type PlannedQuestion } from "../../core/plan.ts";
 import { spokenIn } from "../answer/answer-text.ts";
 import { putWords, wordsField } from "../answer/text-area.ts";
-import { shareOf } from "../media/piece.ts";
+import { middleSpot, shareOf } from "../media/piece.ts";
 import { closeLook } from "../media/zoomed-image.ts";
 import { optionTile } from "../options/option-tile.ts";
 import { word } from "../strings.ts";
@@ -18,6 +18,7 @@ interface Given {
 }
 
 const [wholeInUnits, nearInUnits] = [6, 24];
+const fewestColumns = 2;
 const [mostColumnsAlone, mostColumns] = [3, 4];
 
 function foldedWords(spoken: string) {
@@ -43,7 +44,7 @@ function foldedWords(spoken: string) {
 function nearLook({ show, spot }: Kept, unit: number): HTMLElement {
   const near = closeLook("span", "kept-near");
   const wide = (spot ? nearInUnits : wholeInUnits) * unit;
-  near.show({ show, spot: show && spot ? shareOf(spot.point, show.piece) : [0.5, 0.5], wide });
+  near.show({ show, spot: show && spot ? shareOf(spot.point, show.piece) : middleSpot, wide });
   near.node.classList.toggle("whole", !spot);
   return near.node;
 }
@@ -99,7 +100,10 @@ export function openResult({ plan, go, write, finish }: Given) {
     });
     const tiles = make("div", { class: "said-tiles" }, ...cards);
     const most = isAlone ? mostColumnsAlone : mostColumns;
-    tiles.style.setProperty("--columns", String(Math.min(most, Math.max(2, cards.length))));
+    tiles.style.setProperty(
+      "--columns",
+      String(Math.min(most, Math.max(fewestColumns, cards.length))),
+    );
     return make(
       "section",
       { class: "said-question" },

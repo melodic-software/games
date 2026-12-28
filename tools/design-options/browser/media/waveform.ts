@@ -1,5 +1,8 @@
 const wide = 480;
 const samplesPerSecond = 22_050;
+const quietestFullHeight = 0.01;
+const heightOfLoudest = 0.8;
+const widthOfBar = 0.6;
 
 /** How loud a sound is along its way, for a drawing of it. */
 export async function peaksOf(address: string): Promise<Float32Array> {
@@ -22,11 +25,11 @@ export function drawPeaks(canvas: HTMLCanvasElement, peaks: Float32Array): void 
   if (!pen) {
     return;
   }
-  const loudest = Math.max(0.01, ...peaks);
+  const loudest = Math.max(quietestFullHeight, ...peaks);
   const step = canvas.width / peaks.length;
   pen.fillStyle = getComputedStyle(canvas).color;
   peaks.forEach((peak, index) => {
-    const high = Math.max(1, (peak / loudest) * canvas.height * 0.8);
-    pen.fillRect(index * step, (canvas.height - high) / 2, Math.max(1, step * 0.6), high);
+    const high = Math.max(1, (peak / loudest) * canvas.height * heightOfLoudest);
+    pen.fillRect(index * step, (canvas.height - high) / 2, Math.max(1, step * widthOfBar), high);
   });
 }

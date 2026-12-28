@@ -3,7 +3,7 @@ import { cap, make, say, setLatched, unitOf } from "@melodic-software/design-sys
 import { type Meaning, meanings, type Spot } from "../../core/answer.ts";
 import type { Wall } from "../media/image-viewer.ts";
 import { timeOf } from "../media/media-player.ts";
-import { shareOf } from "../media/piece.ts";
+import { middleSpot, shareOf } from "../media/piece.ts";
 import { closeLook } from "../media/zoomed-image.ts";
 import { word } from "../strings.ts";
 
@@ -116,7 +116,7 @@ export function openSpots({ wall, panel, write, mean, remove, turned }: Given) {
     const show = wall.showOf(file);
     const hasPicture = near.show({
       show,
-      spot: show ? shareOf(point, show.piece) : [0.5, 0.5],
+      spot: show ? shareOf(point, show.piece) : middleSpot,
       wide: nearInUnits * unitOf(card),
     });
     near.node.classList.toggle("a-time", !hasPicture);

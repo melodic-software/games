@@ -1,6 +1,7 @@
 import { make, reasonOf, say } from "@melodic-software/design-system";
 
 import type { PlannedGame, PlannedOption, PlannedQuestion } from "../../core/plan.ts";
+import { wholeInPercent } from "../media/piece.ts";
 import { word } from "../strings.ts";
 import { findGame, pause } from "./find-game.ts";
 import { type FromGame, type ToGame, withTalk } from "./talk.ts";
@@ -23,6 +24,7 @@ const longestSilenceMilliseconds = 30_000;
 const restAfterOpeningMilliseconds = 1500;
 const quietMilliseconds = 700;
 const longestQuietMilliseconds = 6000;
+const betweenListeningMilliseconds = 50;
 
 async function painted(): Promise<void> {
   await new Promise(requestAnimationFrame);
@@ -40,7 +42,7 @@ function listenForQuiet() {
   return async (): Promise<void> => {
     const end = performance.now() + longestQuietMilliseconds;
     while (performance.now() < Math.min(end, last + quietMilliseconds)) {
-      await pause(50);
+      await pause(betweenListeningMilliseconds);
     }
   };
 }
@@ -48,7 +50,7 @@ function listenForQuiet() {
 function wordsOf({ done, words }: Extract<FromGame, { says: "loading" }>): string {
   return [
     words ? word("game.doing", { words }) : "",
-    done === undefined ? "" : word("game.share", { percent: Math.round(done * 100) }),
+    done === undefined ? "" : word("game.share", { percent: Math.round(done * wholeInPercent) }),
   ]
     .filter(Boolean)
     .join(" ");
