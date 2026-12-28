@@ -90,6 +90,11 @@ refuses(
     commit(root);
   },
 );
+refuses("a clone without the history to compare the list with", /lacks its history/, (root) => {
+  onMain(root);
+  askGit(root, "update-ref", "-d", "refs/remotes/origin/main");
+  askGit(root, "remote", "add", "origin", "https://example.com/games.git");
+});
 accepts("removing a fault and its allowance together", (root) => {
   onMain(root);
   put(root, fly, "export const gust = 37;");
