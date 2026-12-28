@@ -6,7 +6,8 @@
   "exports": {
     ".": "./browser/index.ts",
     "./colors.json": "./browser/theme/colors.json",
-    "./look-text.ts": "./node/css-bundle.ts"
+    "./look-text.ts": "./node/css-bundle.ts",
+    "./packing.ts": "./browser/placement/packing.ts"
   },
   "imports": {
     "#open-example.ts": "./node/open-example.ts"

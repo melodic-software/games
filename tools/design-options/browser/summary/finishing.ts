@@ -14,10 +14,11 @@ interface Given {
 
 /** The last page. It says that all is saved, so it comes only when the file has everything. */
 export function openFinishing({ saver, session, page, hang, viewNow, goOn }: Given) {
-  let ending: HTMLElement | undefined;
+  let ending: ReturnType<typeof endingOf> | undefined;
 
   function leave(): void {
-    ending?.remove();
+    ending?.dispose();
+    ending?.node.remove();
     ending = undefined;
     page.hidden = false;
   }
@@ -27,7 +28,7 @@ export function openFinishing({ saver, session, page, hang, viewNow, goOn }: Giv
       goOn();
     });
     page.hidden = true;
-    hang(ending);
+    hang(ending.node);
   }
   async function endOnceSaved(): Promise<void> {
     const before = viewNow();

@@ -1,4 +1,5 @@
 import { unitOf } from "@melodic-software/design-system";
+import { bestOf, equalPart, oneUpTo } from "@melodic-software/design-system/packing.ts";
 
 interface Room {
   readonly width: number;
@@ -22,11 +23,10 @@ export function tilesIn(
 ): { readonly columns: number; readonly wide: number } {
   const wideAt = (columns: number): number => {
     const rows = Math.ceil(count / columns);
-    const high = (height - (rows - 1) * gap) / rows - name;
-    return Math.min((width - (columns - 1) * gap) / columns, high * usualShape);
+    const high = equalPart(height, rows, gap) - name;
+    return Math.min(equalPart(width, columns, gap), high * usualShape);
   };
-  const every = Array.from({ length: count }, (_, index) => index + 1);
-  const columns = every.reduce((best, one) => (wideAt(one) > wideAt(best) ? one : best), 1);
+  const columns = count > 0 ? bestOf(oneUpTo(count), wideAt) : 1;
   return { columns, wide: Math.floor(wideAt(columns)) };
 }
 
@@ -43,8 +43,8 @@ export function rowTilesIn(
   { gap, name, title, between }: RowSizes,
 ): number {
   const inSight = Math.min(rows, mostRowsInSight);
-  const high = (height - (inSight - 1) * between) / inSight - title - name;
-  return Math.floor(Math.min((width - (most - 1) * gap) / most, high * usualShape));
+  const high = equalPart(height, inSight, between) - title - name;
+  return Math.floor(Math.min(equalPart(width, most, gap), high * usualShape));
 }
 
 type Lay = (room: Room, unit: number, smallest: number) => void;
