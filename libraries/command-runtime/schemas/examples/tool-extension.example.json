@@ -1,0 +1,9 @@
+{
+  "$schema": "../tool-extension.schema.json",
+  "extends": "@orchard/cards/pick-berries.tool.json",
+  "summary": "Keep only the red berries",
+  "input": {
+    "required": ["basket"],
+    "properties": { "color": { "default": "red" } }
+  }
+}

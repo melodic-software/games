@@ -36,7 +36,7 @@ export function checkBorrowing(repository: Repository, report: Report): void {
     for (const path of paths.filter((one) => owner.isHome || !isOfFormats(one))) {
       const text = readText(repository.root, path);
       checkPaths(repository, { owner, path, text }, report);
-      checkAdaptersAreAskedFor(repository, { owner, path, text }, report);
+      checkCardsAskForPackages(repository, { owner, path, text }, report);
       checkMentions(repository, { owner, path, text }, report);
     }
   }
@@ -52,22 +52,22 @@ interface File {
   readonly text: string;
 }
 
-function checkAdaptersAreAskedFor(
+function checkCardsAskForPackages(
   { packages }: Repository,
   { owner, path, text }: File,
   report: Report,
 ): void {
   const own = packages.find(({ folder }) => folder === owner.folder);
   const addresses = path.endsWith(".tool.json")
-    ? text.matchAll(/"adapters"\s*:\s*"([^."][^"]*)"/g)
+    ? text.matchAll(/"(adapters|extends)"\s*:\s*"([^."][^"]*)"/g)
     : [];
-  for (const [, address = ""] of addresses) {
+  for (const [, word = "", address = ""] of addresses) {
     const name = address.split("/").slice(0, scopedNameParts).join("/");
     if (!name.startsWith(scope) || own?.manifest["dependencies"]?.[name] === undefined) {
       report.refuse(
         path,
-        `takes its adapters from ${address}, which is no library or tool of ours that its package.json asks for`,
-        `Keep them in a folder beside the card, or run: npm install ${name} --workspace ${owner.folder}`,
+        `takes its ${word === "extends" ? "card" : word} from ${address}, which is no library or tool of ours that its package.json asks for`,
+        `Keep it beside the card, or run: npm install ${name} --workspace ${owner.folder}`,
       );
     }
   }

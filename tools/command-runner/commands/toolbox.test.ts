@@ -248,6 +248,56 @@ test("a setting chooses between what another package offers, and nothing behind 
   assert.match(closed.problems.join(), /There is no adapter in @orchard\/ways\/node/);
 });
 
+test("a tool extends the card of another package, and says only what differs", async () => {
+  const root = newRepository("extends");
+  const home = join(root, "experiments/berries");
+  const orchard = join(root, "libraries/orchard");
+  mkdirSync(orchard, { recursive: true });
+  const whole = JSON.parse(readFileSync(join(home, "pick-berries.tool.json"), "utf8"));
+  writeFileSync(join(orchard, "pick.json"), JSON.stringify(whole));
+  writeFileSync(join(orchard, "part.json"), JSON.stringify({ extends: "", summary: "Half" }));
+  const doors = { "./pick-berries.tool.json": "./pick.json", "./part.tool.json": "./part.json" };
+  writeFileSync(
+    join(orchard, "package.json"),
+    JSON.stringify({ name: "@orchard/cards", exports: doors }),
+  );
+  mkdirSync(join(root, "node_modules/@orchard"), { recursive: true });
+  symlinkSync(orchard, join(root, "node_modules/@orchard/cards"), "junction");
+  const example = JSON.parse(readFileSync(exampleOf("tool-extension"), "utf8"));
+  const extend = (name: string, change: object): void => {
+    writeFileSync(join(home, `${name}.tool.json`), JSON.stringify({ ...example, ...change }));
+    cpSync(join(home, "pick-berries.ts"), join(home, `${name}.ts`));
+  };
+  const broken: Record<string, [change: object, reason: RegExp]> = {
+    "same-again": [{ writes: whole.writes }, /\/writes says the same as the card it extends/],
+    "half-a-card": [
+      { extends: "@orchard/cards/part.tool.json" },
+      /part\.tool\.json is no whole card/,
+    ],
+    "by-its-path": [{ extends: "./pick-berries.tool.json" }, /\/extends/],
+    "behind-doors": [{ extends: "@orchard/cards/pack.tool.json" }, /pack\.tool\.json/],
+    "wrong-together": [{ writes: "basket" }, /\/writes/],
+  };
+  extend("pick-red", {});
+  for (const [name, [change]] of Object.entries(broken)) {
+    extend(name, change);
+  }
+
+  const { call, problems, tools } = await openToolbox(root);
+  const tool = tools.get("pick-red");
+  assert.equal(tool?.summary, example.summary);
+  assert.equal(tool?.writes, whole.writes);
+  assert.equal(tool?.takes.properties.color?.description, whole.input.properties.color.description);
+  assert.deepEqual(
+    await call("pick-red", { basket }),
+    await call("pick-berries", { basket, color: "red" }),
+  );
+  for (const [name, [, reason]] of Object.entries(broken)) {
+    assert.match(problems.filter((line) => line.includes(`/${name}.tool.json: `)).join(), reason);
+  }
+  assert.equal(problems.length, Object.keys(broken).length);
+});
+
 test("a tool takes a part of a file, also when the name of that part is empty", async () => {
   const whole = JSON.parse(readFileSync(basket, "utf8"));
   const few = { ...whole, berries: [{ color: "red", count: 1 }] };
