@@ -84,6 +84,22 @@ describe("a page in a real browser", { concurrency: 4, ...withChromium }, () => 
     assert.match(errors[0] ?? "", /^Could not open \S+playground\.html\..*ERR_CONNECTION_REFUSED/);
   });
 
+  test("an interruption after a refusal does not hide the refusal", async () => {
+    const messages = ["net::ERR_CONNECTION_REFUSED at the port"];
+    const browser = chromiumWith((real) =>
+      watchContexts(real, (context) =>
+        context.on("page", (page) => {
+          page.goto = async () => {
+            throw new Error(messages.shift() ?? "is interrupted by another navigation");
+          };
+        }),
+      ),
+    );
+    const { errors } = await tryPage("playground.html", { browser, patience: 1 });
+    assert.equal(errors.length, 1);
+    assert.match(errors[0] ?? "", /^Could not open .*ERR_CONNECTION_REFUSED at the port$/);
+  });
+
   test("a size that fails does not stop the others, and all keep their order", async () => {
     const { errors, pictures } = await tryPage("wide-only.html", {
       patience: 6,
