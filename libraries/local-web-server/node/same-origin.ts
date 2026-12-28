@@ -1,4 +1,5 @@
 import type { IncomingMessage } from "node:http";
+import { constants as http } from "node:http2";
 
 import { Refusal } from "./http-error.ts";
 import words from "./local-web-server.en.json" with { type: "json" };
@@ -14,16 +15,16 @@ export const isReading = ({ method }: Pick<Request, "method">): boolean =>
 /** The one place that decides who gets an answer. */
 export function refuseStrangers(request: Request, isOpenToAll: boolean): void {
   if (!isFromHere(request) || !isUnderOurName(request)) {
-    throw new Refusal(words.notOurPage, 403);
+    throw new Refusal(words.notOurPage, http.HTTP_STATUS_FORBIDDEN);
   }
   if (isReading(request)) {
     if (!isOpenToAll && !mayRead(request)) {
-      throw new Refusal(words.notOurPage, 403);
+      throw new Refusal(words.notOurPage, http.HTTP_STATUS_FORBIDDEN);
     }
   } else if (!mayAct(request)) {
-    throw new Refusal(words.notAllowed, 403);
+    throw new Refusal(words.notAllowed, http.HTTP_STATUS_FORBIDDEN);
   } else if (!isJson(request)) {
-    throw new Refusal(words.notJson, 415);
+    throw new Refusal(words.notJson, http.HTTP_STATUS_UNSUPPORTED_MEDIA_TYPE);
   }
 }
 

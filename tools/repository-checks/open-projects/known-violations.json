@@ -47,18 +47,6 @@
   "libraries/image-comparison/browser/view-modes/silhouette.ts": {
     "unnamedNumbers": 9
   },
-  "libraries/local-web-server/node/file-at.ts": {
-    "unnamedNumbers": 4
-  },
-  "libraries/local-web-server/node/http-error.ts": {
-    "unnamedNumbers": 2
-  },
-  "libraries/local-web-server/node/request-handler.ts": {
-    "unnamedNumbers": 3
-  },
-  "libraries/local-web-server/node/same-origin.ts": {
-    "unnamedNumbers": 4
-  },
   "libraries/localization/core/pseudolocale.ts": {
     "copiedFacts": 1
   },

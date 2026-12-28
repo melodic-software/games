@@ -1,4 +1,5 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
+import { constants as http } from "node:http2";
 import { Readable } from "node:stream";
 import type { ReadableStream } from "node:stream/web";
 import { inspect } from "node:util";
@@ -126,7 +127,7 @@ async function readSent(request: IncomingMessage, largestBytes: number): Promise
   } catch {
     throw new Refusal(words.unreadable);
   }
-  throw new Refusal(words.tooLong, 413);
+  throw new Refusal(words.tooLong, http.HTTP_STATUS_PAYLOAD_TOO_LARGE);
 }
 
 async function send(
@@ -135,7 +136,7 @@ async function send(
   response: ServerResponse,
 ): Promise<void> {
   if (answered === undefined) {
-    throw new Refusal(words.nothingHere, 404);
+    throw new Refusal(words.nothingHere, http.HTTP_STATUS_NOT_FOUND);
   }
   if (answered instanceof LocalFile) {
     await sendFile(answered, request, response);
@@ -175,6 +176,6 @@ function tellProblem(thrown: unknown, request: IncomingMessage, response: Server
     response.setHeader("connection", "close");
   }
   response.setHeader("content-type", "text/plain; charset=utf-8");
-  response.statusCode = isRefusal ? error.status : 500;
+  response.statusCode = isRefusal ? error.status : http.HTTP_STATUS_INTERNAL_SERVER_ERROR;
   response.end(isRefusal ? error.message : words.failed);
 }
