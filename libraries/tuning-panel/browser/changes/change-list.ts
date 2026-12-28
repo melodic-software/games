@@ -23,6 +23,7 @@ const knownRoles = new Map([
   ["agent", word("changes.byAgent")],
 ]);
 const fewestPutBackTogether = 2;
+const both = 2;
 const timeOf = (at: number): string =>
   new Date(at).toLocaleTimeString(languageNow(), {
     hour: "2-digit",
@@ -132,7 +133,7 @@ export function changeList(
       all.hidden = changes.length < fewestPutBackTogether;
       say(
         allWords,
-        changes.length === fewestPutBackTogether
+        changes.length === both
           ? word("changes.bothBack")
           : word("changes.allBack", { count: changes.length }),
       );
