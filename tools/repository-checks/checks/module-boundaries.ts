@@ -18,6 +18,9 @@ interface Owner {
   readonly linksToolsFrom: string[];
 }
 
+export const shareThroughLibrary =
+  "Move the part both need to libraries/ and import it by its package name";
+
 /** Games, experiments and tools stay apart: they meet only through tools with a name. */
 export function checkBorrowing(repository: Repository, report: Report): void {
   const owners: Owner[] = [
@@ -41,6 +44,7 @@ export function checkBorrowing(repository: Repository, report: Report): void {
 
 const manifests = ["package.json", "package-lock.json"];
 const settingsOfServer = "vite.config.ts";
+const scopedNameParts = 2;
 
 interface File {
   readonly owner: Owner;
@@ -58,7 +62,7 @@ function checkAdaptersAreAskedFor(
     ? text.matchAll(/"adapters"\s*:\s*"([^."][^"]*)"/g)
     : [];
   for (const [, address = ""] of addresses) {
-    const name = address.split("/").slice(0, 2).join("/");
+    const name = address.split("/").slice(0, scopedNameParts).join("/");
     if (!name.startsWith(scope) || own?.manifest["dependencies"]?.[name] === undefined) {
       report.refuse(
         path,
@@ -93,7 +97,7 @@ function checkPaths(repository: Repository, file: File, report: Report): void {
 function instead({ folder }: Owner, reached: string): string {
   const [, before = "", home = "", part] = /^(.*?)\b(libraries|tools)\/([^/]+)/.exec(reached) ?? [];
   if (!part) {
-    return "Copy what you need into this folder. When two games need it, move it to libraries/";
+    return shareThroughLibrary;
   }
   return before === ""
     ? `Ask for the tool by its name in package.json, such as "${scope}${part}": "*"`
@@ -103,11 +107,7 @@ function instead({ folder }: Owner, reached: string): string {
 function checkMentions(repository: Repository, { owner, path, text }: File, report: Report): void {
   for (const { folder } of repository.homes) {
     if (folder !== owner.folder && text.includes(`${folder}/`)) {
-      report.refuse(
-        path,
-        `uses ${folder}`,
-        "Copy what you need. Every game and experiment must be free to change or disappear",
-      );
+      report.refuse(path, `uses ${folder}`, shareThroughLibrary);
     }
   }
 }

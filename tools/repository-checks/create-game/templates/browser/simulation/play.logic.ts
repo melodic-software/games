@@ -1,4 +1,4 @@
-import { type Chance, drawChance } from "./random.logic.ts";
+import { type Chance, drawChance, stateCount } from "./random.logic.ts";
 
 export const ticksPerSecond = 120;
 export const field = { width: 800, height: 600 };
@@ -30,7 +30,7 @@ function placeLight(chance: Chance): Place {
 }
 
 export function beginPlay(seed: number): Play {
-  const chance = { state: seed % 4_294_967_296 };
+  const chance = { state: seed % stateCount };
   return {
     chance,
     ring: { x: field.width / 2, y: field.height / 2 },

@@ -1,5 +1,5 @@
 import { lineOf } from "./repository.ts";
-import { type Node, nameOf, nodesIn, type Place } from "./syntax-tree.ts";
+import { type Node, nameOf, nodesIn, type Place, textOf } from "./syntax-tree.ts";
 
 export interface LooseWord {
   readonly line: number;
@@ -39,6 +39,7 @@ function partSeenByPeople(text: string): string {
   return withoutSigns([...attributes, between].join(" "));
 }
 
+const shortestPhrase = 3;
 function readsLikeWords(text: string): boolean {
   const words = text.trim().split(/\s+/);
   const isTitle = /^\P{L}*\p{Lu}\p{Ll}/u.test(text);
@@ -47,21 +48,10 @@ function readsLikeWords(text: string): boolean {
     timeZones.has(text) ||
     namesOfFonts.test(text);
   const arePlain = words.every((word) => /^["'(]?[\p{L}\p{N}'’]+[.,:;!?)"']*$/u.test(word));
-  return (isTitle && !isNameOfProgram) || (words.length > 2 && arePlain && /\p{L}{3}/u.test(text));
-}
-
-function textOf(node: Node): string {
-  if (node.type === "Literal" && typeof node["value"] === "string") {
-    return node["value"];
-  }
-  if (node.type === "JSXText") {
-    return String(node["value"]);
-  }
-  if (node.type === "TemplateLiteral") {
-    const pieces = node["quasis"] as { value: { cooked: string } }[];
-    return pieces.map(({ value }) => value.cooked).join("0");
-  }
-  return "";
+  return (
+    (isTitle && !isNameOfProgram) ||
+    (words.length >= shortestPhrase && arePlain && /\p{L}{3}/u.test(text))
+  );
 }
 
 type Use = "read" | "thrown" | "unread" | "unknown";
@@ -136,7 +126,10 @@ const hasWord = (text: string): boolean => /\p{L}{2}/u.test(text);
 /** Finds the words in one file of code that a person may read, and that belong in a file of words. */
 export function looseWordsIn(path: string, code: string): LooseWord[] {
   return [...nodesIn(path, code)].flatMap((place) => {
-    const text = partSeenByPeople(textOf(place.node));
+    const { node } = place;
+    const text = partSeenByPeople(
+      node.type === "JSXText" ? String(node.value) : (textOf(node, "0") ?? ""),
+    );
     const kind = hasWord(text) ? kindOf(text, useOf(place)) : undefined;
     return kind ? [{ line: lineOf(code, place.node.start), text, kind }] : [];
   });

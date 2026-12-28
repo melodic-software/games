@@ -1,14 +1,9 @@
 import { importsIn, isCode } from "../imports.ts";
 import type { Report } from "../report.ts";
-import { filesIn, isText, matches, type Repository, readText } from "../repository.ts";
+import { filesIn, isText, matches, type Repository, readText, testFiles } from "../repository.ts";
 
 const promisedTest = /\b(?:describe|it|suite|test)\.todo\(|\btodo:\s*(?:true\b|["'`])/;
-const proofless = [
-  "**/*.{license,md}",
-  "**/{package,package-lock}.json",
-  "**/*.{spec,test}.*",
-  "**/fixtures/**",
-];
+const proofless = ["**/*.{license,md}", "**/{package,package-lock}.json", ...testFiles];
 
 /** A part may be shared with one use or none. What it promises to test must be tested. */
 export function checkUses(repository: Repository, report: Report): void {

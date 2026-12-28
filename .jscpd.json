@@ -1,5 +1,5 @@
 {
-  "path": ["libraries", "tools"],
+  "path": ["experiments", "games", "libraries", "tools"],
   "ignore": [
     "tools/repository-checks/create-game/templates/*/**",
     "**/generated/**",

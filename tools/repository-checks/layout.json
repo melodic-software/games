@@ -21,5 +21,14 @@
     "utils"
   ],
   "largestFileMegabytes": 10,
+  "smallestCopy": 10,
+  "namedValues": {
+    "shortestPattern": 6,
+    "shortestNumber": 5,
+    "shortestList": 3,
+    "shortestText": 5,
+    "lowestPort": 1025,
+    "highestPort": 65534
+  },
   "foldersForCodeOthersWrote": ["vendor"]
 }

@@ -9,6 +9,7 @@ import { whatIsPersonal } from "./checks/publishing.ts";
 import { checkSecrets } from "./checks/secrets.ts";
 import { makeGame } from "./create-game/make-game.ts";
 import { generate } from "./generate.ts";
+import { list } from "./open-projects/known-violations.ts";
 import { Report } from "./report.ts";
 import { house, listFiles, openRepository, type Repository, readText } from "./repository.ts";
 import { askGit, isOnThisComputer, run } from "./run.ts";
@@ -33,12 +34,17 @@ const { accepts, refuses, good, workshop, elsewhere, inspectAfter, reportAfter }
     makeGame(root, { folder: "games/lamps", engine: "godot", mayBeSold: false });
     makeGame(root, { folder: "games/orchard", engine: "unity", mayBeSold: false });
     makeGame(root, { folder: "games/tides", engine: "unreal", mayBeSold: false });
-    makeGame(root, {
-      folder: "experiments/boats",
-      engine: "browser",
+    put(root, "experiments/boats/experiment.json", experiment);
+    put(root, "experiments/boats/game.json", {
+      title: "Boats",
+      summary: "Float",
+      engine: "none",
+      start: ["node", "float.ts"],
+      places: [{ kind: "download" }],
       mayBeSold: false,
-      experiment,
     });
+    put(root, "experiments/boats/float.ts", "export const afloat = true;");
+    put(root, "experiments/boats/package.json", { name: "@melodic-software/boats" });
     addTool(root, "counting");
   },
 );
@@ -193,7 +199,7 @@ for (const [name, line] of Object.entries({
 }
 accepts(
   "rules that multiply whole numbers, which every browser does alike",
-  addRule("export const mixed = (seed: number): number => Math.imul(seed, 48_271);"),
+  addRule("const factor = 48_271; export const mixed = (seed: number) => Math.imul(seed, factor);"),
 );
 refuses("luck in rules written in JavaScript", /wind\.logic\.js:1 uses "Math"/, (root) =>
   put(root, "games/kites/simulation/wind.logic.js", "export const wind = () => Math.random();"),
@@ -754,6 +760,66 @@ test("code that two tools hold twice", () => {
     /^libraries\/counting\/core\/add\.ts:1 holds the same 40 lines as tools\/timing\/core\/add\.ts:1.*Keep them in one place/,
   );
 });
+test("a game and an experiment cannot hold the same code", () => {
+  const problems = problemsOf(checkCopies, (root) => {
+    const short = copied.slice(0, 6).join("\n");
+    put(root, "games/kites/add.ts", short);
+    put(root, "experiments/boats/add.ts", short);
+  });
+  assert.match(problems, /experiments\/boats\/add.ts:1 .*6 lines.*games\/kites\/add.ts:1/);
+});
+test("short code lines count once each even where runs overlap", () => {
+  const wind = "games/kites/wind.ts";
+  const waves = "experiments/boats/waves.ts";
+  const short = Array.from({ length: 11 }, (_, at) => `run${at}();`);
+  const problems = problemsOf(checkCopies, (root) => {
+    put(root, wind, short.join("\n"));
+    put(root, waves, short.join("\n// next\n\n  "));
+    put(root, list, { [wind]: { copiedLines: 11 }, [waves]: { copiedLines: 11 } });
+  });
+  assert.equal(problems, "");
+});
+test("a private game cannot copy the public code it uses", () => {
+  const root = mkdtempSync(join(elsewhere, "copies-"));
+  askGit(root, "init", "--quiet");
+  const original = "tools/repository-checks/report.ts";
+  put(root, "games/kites/report.ts", readText(house, original));
+  const report = new Report();
+  checkCopies(openRepository(root), report);
+  assert.equal(report.problems.length, 1);
+  assert.match(report.problems[0]?.what ?? "", /public tools\/repository-checks\/report.ts/);
+});
+test("a repository with its own layout can run just the three code checks", () => {
+  const root = mkdtempSync(join(elsewhere, "code-"));
+  askGit(root, "init", "--quiet");
+  const command = (name: string, ...words: string[]) =>
+    run(
+      "node",
+      [join(house, `tools/repository-checks/commands/${name}.ts`), "--root", root, ...words],
+      { cwd: house },
+    );
+  const one = "games/paper-moon/wing.ts";
+  const other = "experiments/boats/sail.ts";
+  const body = [
+    "const mark = /fold-here/;",
+    "lift(37);",
+    ...Array.from({ length: 8 }, (_, step) => `fold${step}();`),
+  ].join("\n");
+  put(root, one, body);
+  put(root, other, body);
+  const refused = command("check", "--only", "code");
+  assert.equal(refused.status, 1);
+  assert.match(refused.output, /37 beside argument 1/);
+  assert.match(refused.output, /pattern \/fold-here\//);
+  assert.match(refused.output, /same 10 lines/);
+  const counts = command("values-left", "--counts");
+  assert.equal(counts.status, 0);
+  const perFile = { unnamedNumbers: 1, copiedFacts: 1, copiedLines: 10 };
+  assert.deepEqual(JSON.parse(counts.output), { [one]: perFile, [other]: perFile });
+  put(root, list, JSON.parse(counts.output));
+  const accepted = command("check", "--only", "code");
+  assert.equal(accepted.status, 0, accepted.output);
+});
 test("code that may be there twice, and data that looks alike", () => {
   const problems = problemsOf(checkCopies, (root) => {
     putCopies(
@@ -762,8 +828,8 @@ test("code that may be there twice, and data that looks alike", () => {
       `${tool}/core/generated/add.ts`,
       `${tool}/core/vendor/add.ts`,
       "tools/repository-checks/create-game/templates/browser/add.ts",
-      "games/kites/add.ts",
-      "experiments/boats/add.ts",
+      "games/kites/vendor/add.ts",
+      "experiments/boats/generated/add.ts",
     );
     for (const name of ["add.tool.json", "take.tool.json", "add.example.json", "package.json"]) {
       put(root, `${tool}/commands/${name}`, { ...copied });
@@ -771,7 +837,7 @@ test("code that may be there twice, and data that looks alike", () => {
   });
   assert.equal(problems, "");
 });
-test("a repository without shared code has no copies of it", () => {
+test("a game and an experiment that share no code", () => {
   const problems = problemsOf(checkCopies, (root) =>
     rmSync(join(root, "libraries"), { recursive: true }),
   );

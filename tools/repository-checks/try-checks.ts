@@ -8,13 +8,22 @@ import { generate } from "./generate.ts";
 import { inspect } from "./inspect.ts";
 import { hiderFor } from "./private-words.ts";
 import { Report } from "./report.ts";
-import { house, makeScratchFolder, openRepository, readText } from "./repository.ts";
+import {
+  house,
+  makeScratchFolder,
+  openRepository,
+  type Repository,
+  readText,
+} from "./repository.ts";
 import { askGit } from "./run.ts";
 
 type Change = (root: string) => void | Promise<void>;
 
 /** Makes one good repository, and for each test a copy of it that is changed first. */
-export function tryChecks(makeGood: Change) {
+export function tryChecks(
+  makeGood: Change,
+  check?: (repository: Repository, report: Report) => void,
+) {
   const workshop = makeScratchFolder(house, "checks-");
   const good = join(workshop, "good");
   const elsewhere = mkdtempSync(join(tmpdir(), "private-game-"));
@@ -36,7 +45,11 @@ export function tryChecks(makeGood: Change) {
     cpSync(good, root, { recursive: true });
     await change(root);
     const report = new Report(hiderFor(root));
-    await inspect(root, report);
+    if (check) {
+      check(openRepository(root), report);
+    } else {
+      await inspect(root, report);
+    }
     return report;
   }
 

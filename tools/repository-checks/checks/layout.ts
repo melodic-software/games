@@ -3,7 +3,15 @@ import { basename, join } from "node:path";
 
 import layout from "../layout.json" with { type: "json" };
 import type { Report } from "../report.ts";
-import { homeFolders, isOthersCode, matches, type Repository } from "../repository.ts";
+import {
+  type CodeFiles,
+  homeFolders,
+  isOthersCode,
+  matches,
+  packageDepth,
+  type Repository,
+  wordsOf,
+} from "../repository.ts";
 
 const manifests: Record<string, string> = {
   experiments: "experiment.json",
@@ -19,8 +27,12 @@ export function checkLayout(repository: Repository, report: Report): void {
   checkStrayProjects(repository, report);
   checkCapitals(repository, report);
   checkNames(repository, report);
-  for (const path of repository.files) {
-    if (!lstatSync(join(repository.root, path)).isFile()) {
+  checkLinks(repository, report);
+}
+
+export function checkLinks({ root, files }: CodeFiles, report: Report): void {
+  for (const path of files) {
+    if (!lstatSync(join(root, path)).isFile()) {
       report.refuse(
         path,
         "is a link or another repository, and the checks cannot look behind it",
@@ -59,7 +71,7 @@ function checkFolders({ files }: Repository, report: Report): void {
       .filter((path) => path.startsWith(`${home}/`))
       .map((path) => path.split("/"));
     for (const folder of new Set(
-      inside.filter((parts) => parts.length > 2).map((parts) => parts[1]),
+      inside.filter((parts) => parts.length > packageDepth).map((parts) => parts[1]),
     )) {
       const isPickedFromList = `${home}/${folder}` !== folderOfTheChecks;
       if (isPickedFromList && !files.includes(`${home}/${folder}/${manifest}`)) {
@@ -70,7 +82,7 @@ function checkFolders({ files }: Repository, report: Report): void {
         );
       }
     }
-    for (const [, name = ""] of inside.filter((parts) => parts.length === 2)) {
+    for (const [, name = ""] of inside.filter((parts) => parts.length === packageDepth)) {
       if (!name.endsWith(".schema.json")) {
         report.refuse(
           `${home}/${name}`,
@@ -118,18 +130,13 @@ function checkCapitals({ files }: Repository, report: Report): void {
 export const bannedWord = (
   name: string,
   banned: readonly string[] = layout.wordsBannedInNames,
-): string | undefined =>
-  name
-    .replace(/([a-z])([A-Z])/g, "$1-$2")
-    .toLowerCase()
-    .split(/[^a-z]+/)
-    .find((word) => banned.includes(word));
+): string | undefined => wordsOf(name).find((word) => banned.includes(word));
 
 /** Shared folders answer to everybody. Inside a game, only the game decides, and add-ons keep their names. */
 function checkNames({ files }: Repository, report: Report): void {
   const names = files.flatMap((path) => {
     const parts = path.split("/");
-    const depth = /^(games|experiments)\//.test(path) ? 2 : parts.length;
+    const depth = /^(games|experiments)\//.test(path) ? packageDepth : parts.length;
     const isOurs = /^(experiments|games|libraries|tools)\//.test(path);
     return isOurs && !isOthersCode(path)
       ? parts.slice(0, depth).map((_part, index) => parts.slice(0, index + 1).join("/"))

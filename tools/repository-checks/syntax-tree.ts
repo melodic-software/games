@@ -12,11 +12,27 @@ export interface Place {
   readonly parents: readonly Node[];
 }
 
-const isNode = (value: unknown): value is Node =>
+export const isNode = (value: unknown): value is Node =>
   typeof value === "object" && value !== null && "type" in value && typeof value.type === "string";
 
+export function parseCode(path: string, code: string) {
+  const { program, comments } = parseSync(path, code);
+  return { nodes: walk({ node: program as unknown as Node, parents: [] }), comments };
+}
+
 export const nodesIn = (path: string, code: string): Generator<Place> =>
-  walk({ node: parseSync(path, code).program as unknown as Node, parents: [] });
+  parseCode(path, code).nodes;
+
+export function textOf(node: Node, interpolation?: string): string | undefined {
+  if (node.type === "TemplateLiteral") {
+    const pieces = node["quasis"] as { value: { cooked: string | null } }[];
+    if (interpolation === undefined) {
+      return pieces.length === 1 ? (pieces[0]?.value.cooked ?? undefined) : undefined;
+    }
+    return pieces.map(({ value }) => value.cooked).join(interpolation);
+  }
+  return node.type === "Literal" && typeof node["value"] === "string" ? node["value"] : undefined;
+}
 
 function* walk({ node, parents }: Place): Generator<Place> {
   yield { node, parents };

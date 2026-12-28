@@ -14,6 +14,7 @@ import {
   scope,
   sharedPartIn,
 } from "../repository.ts";
+import { shareThroughLibrary } from "./module-boundaries.ts";
 
 const kinds = ["dependencies", "devDependencies", "peerDependencies", "optionalDependencies"];
 const runOnInstall = ["preinstall", "install", "postinstall", "prepare"];
@@ -60,20 +61,25 @@ function checkScripts({ folder, manifest }: Package, report: Report): void {
 const askedBy = ({ manifest }: Package): Map<string, string> =>
   new Map(kinds.flatMap((kind) => Object.entries(manifest[kind] ?? {})));
 
+const ownerOf = ({ homes, packages }: Repository, name: string) => {
+  const folder = packages.find((one) => one.name === name)?.folder;
+  return { folder, isGame: homes.some((home) => home.folder === folder) };
+};
+
 function checkAsked(repository: Repository, one: Package, report: Report): void {
-  const { pieces, packages, engines, homes } = repository;
+  const { pieces, engines } = repository;
   const path = `${one.folder}/package.json`;
   const own = pieces.find(({ folder }) => folder === one.folder);
   for (const [name, version] of askedBy(one)) {
-    const folder = packages.find((other) => other.name === name)?.folder;
+    const { folder, isGame } = ownerOf(repository, name);
     const tool =
       pieces.find((piece) => piece.folder === folder) ??
       partLinkedByPath(repository, { one, name, version });
-    if (homes.some((home) => home.folder === folder)) {
+    if (isGame) {
       report.refuse(
         path,
         `asks for ${name}, which is no tool, but the game in ${folder}`,
-        "Copy what you need. Every game and experiment must be free to change or disappear",
+        shareThroughLibrary,
       );
     } else if (!tool && name.startsWith(scope) && !version.startsWith("https://")) {
       report.refuse(
@@ -121,7 +127,9 @@ function checkImports(repository: Repository, one: Package, report: Report): voi
         report.refuse(
           `${path}:${lineOf(text, index)}`,
           `uses ${name}, which its package.json does not ask for. It would break as soon as the game that asks for it is gone`,
-          `Run: npm install ${name} --workspace ${one.folder}. If it is a game, copy what you need instead`,
+          ownerOf(repository, name).isGame
+            ? shareThroughLibrary
+            : `Run: npm install ${name} --workspace ${one.folder}`,
         );
       }
     }

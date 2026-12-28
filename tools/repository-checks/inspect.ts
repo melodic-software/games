@@ -8,7 +8,7 @@ import { checkGenerated } from "./checks/generated.ts";
 import { checkWords } from "./checks/hardcoded-strings.ts";
 import { checkHistory } from "./checks/history.ts";
 import { checkNamesInCode } from "./checks/identifiers.ts";
-import { checkLayout } from "./checks/layout.ts";
+import { checkLayout, checkLinks } from "./checks/layout.ts";
 import { checkBorrowing } from "./checks/module-boundaries.ts";
 import { checkCapabilities } from "./checks/modules.ts";
 import { checkDoors } from "./checks/package-exports.ts";
@@ -20,7 +20,20 @@ import { checkFormats } from "./checks/schemas.ts";
 import { checkUses } from "./checks/uses.ts";
 import type { Outgoing } from "./outgoing-commits.ts";
 import type { Report } from "./report.ts";
-import { listFiles, openRepository, type Repository } from "./repository.ts";
+import {
+  type CodeFiles,
+  isPublic,
+  listFiles,
+  openRepository,
+  type Repository,
+} from "./repository.ts";
+
+/** A repository with its own layout can still use the code checks. */
+export function openCode(root: string, report: Report): CodeFiles | undefined {
+  const repository = { root, files: listFiles(root), everyoneCanRead: isPublic(root) };
+  checkLinks(repository, report);
+  return report.problems.length ? undefined : repository;
+}
 
 /** Every check that only reads files. Stops early when a file others depend on is broken. */
 export async function inspect(
