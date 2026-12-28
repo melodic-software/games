@@ -1,10 +1,4 @@
 {
-  "libraries/browser-launcher/node/browsers/local-chromium.ts": {
-    "copiedFacts": 1
-  },
-  "libraries/browser-launcher/node/command-error.ts": {
-    "unnamedNumbers": 3
-  },
   "libraries/design-system/browser/controls/menu.ts": {
     "unnamedNumbers": 4
   },
@@ -92,9 +86,6 @@
   "libraries/tuning-values/core/value.ts": {
     "unnamedNumbers": 1
   },
-  "tools/command-runner/commands/run-tests.ts": {
-    "unnamedNumbers": 1
-  },
   "tools/design-options/browser/answer/annotations.ts": {
     "unnamedNumbers": 2
   },
@@ -168,7 +159,7 @@
     "unnamedNumbers": 2
   },
   "tools/page-audit/node/page-server.ts": {
-    "unnamedNumbers": 2
+    "unnamedNumbers": 1
   },
   "tools/page-audit/node/text-faults.ts": {
     "unnamedNumbers": 14,
@@ -246,7 +237,6 @@
     "unnamedNumbers": 1
   },
   "tools/repository-checks/starter-page.ts": {
-    "unnamedNumbers": 2,
-    "copiedFacts": 1
+    "unnamedNumbers": 2
   }
 }

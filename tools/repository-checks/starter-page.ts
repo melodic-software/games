@@ -2,6 +2,7 @@ import path from "node:path";
 import { setTimeout as pause } from "node:timers/promises";
 
 import { type BrowserAdapter, browserNamed } from "@melodic-software/browser-launcher";
+import { name as localChromium } from "@melodic-software/browser-launcher/browsers/local-chromium.ts";
 import { failWhenInterrupted, tellAll } from "@melodic-software/browser-launcher/command-error.ts";
 
 type Browser = Awaited<ReturnType<BrowserAdapter["open"]>>;
@@ -192,7 +193,7 @@ async function lookAtStarter(
 export async function checkStarterPage(wanted: Wanted): Promise<CheckSummary[]> {
   try {
     await using cleanUp = new AsyncDisposableStack();
-    const open = wanted.open ?? (await browserNamed("local-chromium")).open;
+    const open = wanted.open ?? (await browserNamed(localChromium)).open;
     return await withinLimit(
       Promise.race([
         failWhenInterrupted(cleanUp),

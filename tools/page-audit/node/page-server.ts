@@ -5,7 +5,7 @@ import { constants } from "node:os";
 import { setTimeout as pause } from "node:timers/promises";
 import { stripVTControlCharacters } from "node:util";
 
-import { wrongRequest } from "@melodic-software/browser-launcher/command-error.ts";
+import { exitCodeAfter, wrongRequest } from "@melodic-software/browser-launcher/command-error.ts";
 import { makeSweptFolder } from "@melodic-software/browser-launcher/temporary-folder.ts";
 
 const askedEveryMilliseconds = 50;
@@ -69,8 +69,8 @@ interface End {
 }
 
 function describeEnd(code: number | null, signal: NodeJS.Signals | null): End {
-  const shellSaw = Object.entries(constants.signals).find(([, number]) => code === 128 + number);
-  const by = signal ?? shellSaw?.[0];
+  const signals = Object.keys(constants.signals) as NodeJS.Signals[];
+  const by = signal ?? signals.find((one) => code === exitCodeAfter(one));
   return { how: by ? `by ${by}` : `with exit code ${code}`, planned: code === 0 };
 }
 
