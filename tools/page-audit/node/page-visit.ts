@@ -99,20 +99,25 @@ export function withoutVariant(error: string, url: string, visit: Visit): string
 }
 
 const triedEveryMilliseconds = 50;
-// Why: Chromium's own page about a refused connection can also interrupt the next try.
-const refusedConnection = /CONNECTION_REFUSED|interrupted by another navigation to "chrome-error:/;
+const refused = /CONNECTION_REFUSED/;
+const interrupted = /interrupted by another navigation/;
 
 // Why: Windows reaches a port that was just opened in WSL up to a second later than WSL does.
 async function goOnceReached(page: Page, address: string, patience: AbortSignal): Promise<void> {
+  let refusal: unknown;
   for (;;) {
     try {
       await page.goto(address);
       return;
     } catch (error) {
-      const mayBeReachedLater =
-        refusedConnection.test(readMessage(error)) && (await answers(address, patience));
-      if (!mayBeReachedLater) {
+      const message = readMessage(error);
+      // Why: the browser's own page about a refusal can interrupt the next try, and hide the cause.
+      refusal = refused.test(message) ? error : interrupted.test(message) && refusal;
+      if (!refusal) {
         throw error;
+      }
+      if (!(await answers(address, patience))) {
+        throw refusal;
       }
       await pause(triedEveryMilliseconds);
     }
