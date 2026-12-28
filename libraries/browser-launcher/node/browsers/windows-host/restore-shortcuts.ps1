@@ -4,6 +4,9 @@ param(
     [string]$RunName = (Split-Path $PSScriptRoot -Leaf)
 )
 
+$script:shellBasePath = $BasePath
+$script:shellStatePath = $StatePath
+$script:shellRunName = $RunName
 $anyRun = 'capture-\d+-\w+'
 $shellMutexName = 'Local\AgentBrowserShellFiles'
 $shellMutexMilliseconds = 30000
@@ -22,17 +25,20 @@ function Invoke-ShellTurn {
 }
 
 # Why: owners can finish in either order, so the baseline must outlive the first owner's run folder.
-function Update-RunState {
+function Invoke-RunState {
     param([string]$Path, [scriptblock]$Change, [switch]$Leaving)
+    $stateFile = $Path
+    $applyChange = $Change
+    $isLeaving = $Leaving.IsPresent
     Invoke-ShellTurn {
-        $state = if ([IO.File]::Exists($Path)) {
-            ConvertFrom-Json -InputObject ([IO.File]::ReadAllText($Path)) -AsHashtable
+        $state = if ([IO.File]::Exists($stateFile)) {
+            ConvertFrom-Json -InputObject ([IO.File]::ReadAllText($stateFile)) -AsHashtable
         } else { @{ Runs = @{} } }
 
-        if ($Leaving) {
-            if (-not $state.Runs.Contains($RunName)) { return }
-            $state.Runs.Remove($RunName)
-            & $Change $state
+        if ($isLeaving) {
+            if (-not $state.Runs.Contains($script:shellRunName)) { return }
+            $state.Runs.Remove($script:shellRunName)
+            & $applyChange $state
         } else {
             # Why: a killed owner cannot unregister, so prune dead PIDs to avoid carrying stale snapshots.
             foreach ($name in @($state.Runs.Keys)) {
@@ -40,16 +46,16 @@ function Update-RunState {
                     $state.Runs.Remove($name)
                 }
             }
-            & $Change $state
-            $state.Runs[$RunName] = $PID
+            & $applyChange $state
+            $state.Runs[$script:shellRunName] = $PID
         }
         if ($state.Runs.Count -eq 0) {
-            [IO.File]::Delete($Path)
+            [IO.File]::Delete($stateFile)
         } else {
             # Why: atomic write-and-move ensures an abandoned mutex leaves the next owner a complete snapshot.
-            $pending = "$Path.new"
+            $pending = "$stateFile.new"
             [IO.File]::WriteAllText($pending, (ConvertTo-Json $state -Compress))
-            [IO.File]::Move($pending, $Path, $true)
+            [IO.File]::Move($pending, $stateFile, $true)
         }
     }
 }
@@ -60,7 +66,7 @@ function Get-ShellFile {
         'Start Menu\Programs' = '*Firefox*.lnk'
     }
     foreach ($folder in $folders.Keys) {
-        try { [IO.Directory]::GetFiles((Join-Path $BasePath $folder), $folders[$folder]) }
+        try { [IO.Directory]::GetFiles((Join-Path $script:shellBasePath $folder), $folders[$folder]) }
         catch [IO.DirectoryNotFoundException] { continue }
     }
 }
@@ -80,7 +86,7 @@ function Read-ShellFile {
 }
 
 function Save-ShellFile {
-    Update-RunState $StatePath {
+    Invoke-RunState $script:shellStatePath {
         param($state)
         $first = $state.Runs.Count -eq 0
         if ($first) { $state.Files = @{} }
@@ -97,9 +103,9 @@ function Save-ShellFile {
 }
 
 function Restore-ShellFile {
-    Update-RunState $StatePath -Leaving -Change {
+    Invoke-RunState $script:shellStatePath -Leaving -Change {
         param($state)
-        $own = [regex]::Escape($RunName)
+        $own = [regex]::Escape($script:shellRunName)
         foreach ($file in Get-ShellFile) {
             $bytes = Read-ShellFile $file
             if ($null -eq $bytes -or -not (Test-Mention $bytes $own)) { continue }

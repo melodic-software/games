@@ -11,24 +11,24 @@ function Get-ProfileName {
     "$profilePrefix-$safe"
 }
 
-function Get-EdgeMarks {
+function Get-EdgeMark {
     if (Test-Path -LiteralPath $edgeMarks) {
         (Get-Item -LiteralPath $edgeMarks).GetValueNames()
     }
 }
 
-function Save-EdgeMarks {
-    Update-RunState "$StatePath.edge" {
+function Save-EdgeMark {
+    Invoke-RunState "$script:shellStatePath.edge" {
         param($state)
-        if ($state.Runs.Count -eq 0) { $state.Marks = @(Get-EdgeMarks) }
+        if ($state.Runs.Count -eq 0) { $state.Marks = @(Get-EdgeMark) }
     }
 }
 
-function Restore-EdgeMarks {
-    Update-RunState "$StatePath.edge" -Leaving -Change {
+function Restore-EdgeMark {
+    Invoke-RunState "$script:shellStatePath.edge" -Leaving -Change {
         param($state)
         if ($state.Runs.Count -eq 0) {
-            Get-EdgeMarks | Where-Object { $_ -notin $state.Marks } |
+            Get-EdgeMark | Where-Object { $_ -notin $state.Marks } |
                 ForEach-Object { Remove-ItemProperty -LiteralPath $edgeMarks -Name $_ }
         }
     }
@@ -48,7 +48,7 @@ if (-not $Program) { $Program = Find-Program $File $Title }
 . (Join-Path $PSScriptRoot 'end-of-run.ps1')
 Save-ShellFile
 try {
-    if ($isEdge) { Save-EdgeMarks }
+    if ($isEdge) { Save-EdgeMark }
     $env:TEMP = $env:TMP = (New-Item -ItemType Directory -Force (Join-Path $PSScriptRoot 'temporary')).FullName
 
     $browser = Start-Process -FilePath $Program -PassThru -ArgumentList @(
@@ -65,7 +65,7 @@ try {
     Wait-End $browser
 } finally {
     try {
-        if ($isEdge) { Restore-EdgeMarks }
+        if ($isEdge) { Restore-EdgeMark }
         foreach ($maker in 'Google\Chrome', 'Microsoft\Edge') {
             Remove-Item -LiteralPath "HKCU:\Software\$maker\PreferenceMACs\$profileName" -Recurse -ErrorAction SilentlyContinue
         }
