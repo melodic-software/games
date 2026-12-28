@@ -40,9 +40,10 @@ writeFileSync(
     writes: "basket/1",
   }),
 );
-const pickAloud = `export const run = ({ basket }) => {
-  const { trace } = globalThis[Symbol.for("opentelemetry.js.api.1")];
+const pickAloud = `import { trace } from ${JSON.stringify(import.meta.resolve("@opentelemetry/api"))};
+export const run = ({ basket }) => {
   trace.getTracer("orchard").startSpan(basket).end();
+  trace.getActiveSpan().setAttribute("basket", basket).recordException(new Error(basket));
   return { format: "basket", version: 1, berries: [] };
 };`;
 writeFileSync(join(berries, "pick-aloud.ts"), pickAloud);
@@ -134,13 +135,14 @@ test("no argument is recorded, also when an error quotes it", () => {
   assert.doesNotMatch(readText(), /plum/);
 });
 
-test("spans that a tool or its libraries tell are left out", () => {
-  const { shell, readSpans } = openHome("aloud");
+test("what a tool or its libraries tell is left out, also when they add it to the call", () => {
+  const { shell, readSpans, readText } = openHome("aloud");
   assert.equal(shell("pick-aloud", "--basket", "plum").status, 0);
   assert.deepEqual(
     readSpans().map(({ name }) => name),
     ["pick-aloud"],
   );
+  assert.doesNotMatch(readText(), /plum/);
 });
 
 test("over MCP the calls are recorded, without their arguments", async () => {
