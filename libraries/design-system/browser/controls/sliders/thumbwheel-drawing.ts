@@ -1,3 +1,4 @@
+import { percentOf } from "../../scale.ts";
 import { unitOf } from "../../theme/computed-style.ts";
 
 /** Where a wheel stands now, how far it can go, and which ribs stand out. */
@@ -39,7 +40,27 @@ const shadeOverTheRims = [
   { at: 0.82, name: "wheel-edge", strength: 0 },
   { at: 1, name: "wheel-edge", strength: 0.8 },
 ];
+const drawnPixelsPerUnit = 16;
+const mostDotsPerPixel = 3;
 const unitsFromNeedle = 6;
+const quarterTurn = Math.PI / 2;
+
+const ribs = {
+  inset: 0.2,
+  units: 2.4,
+  thinnestPixels: 0.7,
+  strength: { inside: 0.85, outside: 0.16 },
+  shine: { width: 0.4, strength: 0.7 },
+};
+const marks = {
+  letterUnits: 12,
+  letterMiddle: 0.52,
+  plate: { top: 0.16, height: 0.68, unitsAroundWords: 8 },
+  line: { top: 0.1, height: 0.8, units: 5 },
+  farFromMiddle: 0.26,
+  first: 0.06,
+  last: 0.94,
+};
 
 /** Whether a word is far enough from the needle in the middle that none of its letters are hidden. */
 export const isClearOfNeedle = ({
@@ -50,9 +71,12 @@ export const isClearOfNeedle = ({
 }: Pick<Paper, "width" | "unit"> & { readonly x: number; readonly wide: number }): boolean =>
   Math.abs(x - width / 2) >= wide / 2 + unitsFromNeedle * unit;
 
-function placeOnWheel(at: number, { shown, ribsAcross, width }: Paper): number | undefined {
-  const angle = ((at - shown.place) / ribsAcross) * 2;
-  return Math.abs(angle) < Math.PI / 2 ? (width / 2) * (1 + Math.sin(angle)) : undefined;
+const angleOf = (at: number, { shown, ribsAcross }: Paper): number =>
+  ((at - shown.place) / ribsAcross) * 2;
+
+function placeOnWheel(at: number, paper: Paper): number | undefined {
+  const angle = angleOf(at, paper);
+  return Math.abs(angle) < quarterTurn ? (paper.width / 2) * (1 + Math.sin(angle)) : undefined;
 }
 
 function paintSurface({ pen, width, height, color }: Paper): void {
@@ -67,20 +91,20 @@ function paintSurface({ pen, width, height, color }: Paper): void {
 function paintRibs(paper: Paper): void {
   const { pen, height, unit, color, ribsAcross, shown } = paper;
   const [rib, shine] = [color("wheel-rib"), color("wheel-top")];
-  const inset = height * 0.2;
-  const reach = Math.ceil((ribsAcross * Math.PI) / 4);
+  const inset = height * ribs.inset;
+  const reach = Math.ceil((ribsAcross * quarterTurn) / 2);
   for (let step = Math.ceil(shown.place - reach); step <= shown.place + reach; step += 1) {
     const x = placeOnWheel(step, paper);
     if (x !== undefined) {
       const isInside = step >= shown.first && step <= shown.last;
-      const turned = Math.cos(((step - shown.place) / ribsAcross) * 2);
-      const thick = Math.max(0.7, 2.4 * unit * turned);
-      pen.globalAlpha = isInside ? 0.85 : 0.16;
+      const turned = Math.cos(angleOf(step, paper));
+      const thick = Math.max(ribs.thinnestPixels, ribs.units * unit * turned);
+      pen.globalAlpha = isInside ? ribs.strength.inside : ribs.strength.outside;
       pen.fillStyle = rib;
       pen.fillRect(x - thick / 2, inset, thick, height - inset * 2);
-      pen.globalAlpha *= 0.7;
+      pen.globalAlpha *= ribs.shine.strength;
       pen.fillStyle = shine;
-      pen.fillRect(x + thick / 2, inset, thick * 0.4, height - inset * 2);
+      pen.fillRect(x + thick / 2, inset, thick * ribs.shine.width, height - inset * 2);
     }
   }
   pen.globalAlpha = 1;
@@ -88,27 +112,29 @@ function paintRibs(paper: Paper): void {
 
 function paintMark(paper: Paper, x: number, words = ""): void {
   const { pen, width, height, unit, color } = paper;
+  const { plate, line, letterMiddle, farFromMiddle } = marks;
   const [rib, shine] = [color("wheel-rib"), color("wheel-top")];
-  const isFar = Math.abs(x / width - 0.5) > 0.26;
-  const wide = words ? pen.measureText(words).width + 8 * unit : 0;
+  const isFar = Math.abs(x / width - 0.5) > farFromMiddle;
+  const wide = words ? pen.measureText(words).width + plate.unitsAroundWords * unit : 0;
   pen.fillStyle = isFar ? rib : shine;
   if (words && isClearOfNeedle({ x, wide, width, unit })) {
-    pen.fillRect(x - wide / 2, height * 0.16, wide, height * 0.68);
+    pen.fillRect(x - wide / 2, height * plate.top, wide, height * plate.height);
     pen.fillStyle = isFar ? shine : rib;
-    pen.fillText(words, x, height * 0.52);
+    pen.fillText(words, x, height * letterMiddle);
   } else {
-    pen.fillRect(x - 2.5 * unit, height * 0.1, 5 * unit, height * 0.8);
+    const thick = line.units * unit;
+    pen.fillRect(x - thick / 2, height * line.top, thick, height * line.height);
   }
 }
 
 function paintMarks(paper: Paper): void {
   const { pen, width, unit, color, shown } = paper;
-  pen.font = `680 ${12 * unit}px ${color("words")}`;
+  pen.font = `680 ${marks.letterUnits * unit}px ${color("words")}`;
   pen.textAlign = "center";
   pen.textBaseline = "middle";
   for (const { at, words } of shown.marks ?? []) {
     const x = placeOnWheel(at, paper);
-    if (x !== undefined && x >= width * 0.06 && x <= width * 0.94) {
+    if (x !== undefined && x >= width * marks.first && x <= width * marks.last) {
       paintMark(paper, x, words);
     }
   }
@@ -117,7 +143,7 @@ function paintMarks(paper: Paper): void {
 function paintRims({ pen, width, height, color }: Paper): void {
   const rims = pen.createLinearGradient(0, 0, 0, height);
   for (const { at, name, strength } of shadeOverTheRims) {
-    rims.addColorStop(at, `color-mix(in srgb, ${color(name)} ${strength * 100}%, transparent)`);
+    rims.addColorStop(at, `color-mix(in srgb, ${color(name)} ${percentOf(strength)}, transparent)`);
   }
   pen.fillStyle = rims;
   pen.fillRect(0, 0, width, height);
@@ -130,13 +156,20 @@ export function paintWheel(drawn: Drawn): void {
   if (!pen || !width) {
     return;
   }
-  const sharp = Math.min(3, devicePixelRatio);
+  const sharp = Math.min(mostDotsPerPixel, devicePixelRatio);
   canvas.width = Math.round(width * sharp);
   canvas.height = Math.round(height * sharp);
   pen.scale(sharp, sharp);
   const look = getComputedStyle(node);
   const color = (name: string): string => look.getPropertyValue(`--${name}`).trim();
-  const paper: Paper = { ...drawn, pen, width, height, unit: unitOf(node) / 16, color };
+  const paper: Paper = {
+    ...drawn,
+    pen,
+    width,
+    height,
+    unit: unitOf(node) / drawnPixelsPerUnit,
+    color,
+  };
   paintSurface(paper);
   paintRibs(paper);
   paintMarks(paper);

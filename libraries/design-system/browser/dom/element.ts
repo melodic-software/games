@@ -2,6 +2,8 @@ type Child = Node | string | undefined;
 type Handler = (event: never) => void;
 type Given = Readonly<Record<string, string | number | boolean | Handler | undefined>>;
 
+const listens = "on";
+
 /** Makes one element. A property that starts with "on" listens; undefined and false are left out. */
 export function make<Tag extends keyof HTMLElementTagNameMap>(
   tag: Tag,
@@ -11,7 +13,7 @@ export function make<Tag extends keyof HTMLElementTagNameMap>(
   const node = document.createElement(tag);
   for (const [name, value] of Object.entries(given)) {
     if (typeof value === "function") {
-      node.addEventListener(name.slice(2), value as unknown as EventListener);
+      node.addEventListener(name.slice(listens.length), value as unknown as EventListener);
     } else if (typeof value === "boolean") {
       node.toggleAttribute(name, value);
     } else if (value !== undefined) {
