@@ -65,9 +65,6 @@
   "libraries/tuning-panel/browser/value-editors/color-picker.ts": {
     "unnamedNumbers": 6
   },
-  "libraries/tuning-values/core/value.ts": {
-    "unnamedNumbers": 1
-  },
   "tools/design-options/browser/answer/annotations.ts": {
     "unnamedNumbers": 2
   },

@@ -21,13 +21,13 @@ function wordOfOption({ options, optionWords }: Value, setting: Setting): string
   return optionWords?.[place] ?? String(setting);
 }
 
-const hex = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i;
+const hex = /^#?(?:(?<short>[0-9a-f]{3})|(?<full>[0-9a-f]{6}))$/i;
 
 /** A written color as the values format has it: #fc0 is #ffcc00. */
 export function asHex(text: string): string | undefined {
-  const [, digits = ""] = hex.exec(text.trim()) ?? [];
-  const full = digits.length === 3 ? [...digits].map((digit) => digit + digit).join("") : digits;
-  return full ? `#${full.toLowerCase()}` : undefined;
+  const { short = "", full = "" } = hex.exec(text.trim())?.groups ?? {};
+  const digits = full || [...short].map((digit) => digit + digit).join("");
+  return digits ? `#${digits.toLowerCase()}` : undefined;
 }
 
 /**
