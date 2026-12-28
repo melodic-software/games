@@ -1,8 +1,12 @@
+import { existsSync } from "node:fs";
+import { join } from "node:path";
+
 import type { Report } from "../report.ts";
 import type { Repository } from "../repository.ts";
 import { run } from "../run.ts";
 
 const foundSomething = 1;
+const knipMissing = "Whether a file, an export or a dependency is unused. Run: npm install";
 
 /** Off unless asked for: another repository may have no knip settings of its own. */
 export function checkDeadCode(
@@ -11,19 +15,28 @@ export function checkDeadCode(
   {
     enabled = false,
     runProgram = run,
-  }: { readonly enabled?: boolean; readonly runProgram?: typeof run } = {},
+    hasBinary = existsSync,
+  }: {
+    readonly enabled?: boolean;
+    readonly runProgram?: typeof run;
+    readonly hasBinary?: (path: string) => boolean;
+  } = {},
 ): void {
   if (!enabled) {
     return;
   }
-  const { status, output, errors, isMissing } = runProgram("knip", ["--no-progress"], {
-    cwd: root,
-  });
+  const knipEntry = join(root, "node_modules", "knip", "bin", "knip.js");
+  if (!hasBinary(knipEntry)) {
+    report.cannotCheck("Every file", knipMissing);
+    return;
+  }
+  const { status, output, errors, isMissing } = runProgram(
+    process.execPath,
+    [knipEntry, "--no-progress"],
+    { cwd: root },
+  );
   if (isMissing) {
-    report.cannotCheck(
-      "Every file",
-      "Whether a file, an export or a dependency is unused. knip is not on this computer",
-    );
+    report.cannotCheck("Every file", knipMissing);
   } else if (status === foundSomething) {
     report.refuse(
       "Dead code",
