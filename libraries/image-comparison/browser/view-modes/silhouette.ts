@@ -3,6 +3,8 @@ import { tokenOf } from "@melodic-software/design-system";
 const tallest = 1024;
 const nearNeighbor = 9;
 const nearEdge = 70;
+const channelsPerDot = 4;
+const opaque = 255;
 const paper = "cap";
 const ink = "slot";
 
@@ -13,9 +15,9 @@ interface Dots {
 }
 
 const apart = (data: Uint8ClampedArray, one: number, other: number): number =>
-  Math.abs((data[one * 4] ?? 0) - (data[other * 4] ?? 0)) +
-  Math.abs((data[one * 4 + 1] ?? 0) - (data[other * 4 + 1] ?? 0)) +
-  Math.abs((data[one * 4 + 2] ?? 0) - (data[other * 4 + 2] ?? 0));
+  Math.abs((data[one * channelsPerDot] ?? 0) - (data[other * channelsPerDot] ?? 0)) +
+  Math.abs((data[one * channelsPerDot + 1] ?? 0) - (data[other * channelsPerDot + 1] ?? 0)) +
+  Math.abs((data[one * channelsPerDot + 2] ?? 0) - (data[other * channelsPerDot + 2] ?? 0));
 
 const isStartOfFlood = (index: number, { data, width, count }: Dots): boolean =>
   index < width ||
@@ -82,8 +84,8 @@ export function outlineOf(picture: HTMLImageElement): HTMLCanvasElement {
   const { data } = image;
   const isBackdrop = backdropOf({ data, width, count: width * height });
   for (let index = 0; index < isBackdrop.length; index += 1) {
-    data.set(isBackdrop[index] ? light : dark, index * 4);
-    data[index * 4 + 3] = 255;
+    data.set(isBackdrop[index] ? light : dark, index * channelsPerDot);
+    data[index * channelsPerDot + 3] = opaque;
   }
   pen.putImageData(image, 0, 0);
   return canvas;

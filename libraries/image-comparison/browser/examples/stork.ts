@@ -14,6 +14,12 @@ const versions: Readonly<Record<string, Paints>> = {
   C: { backdrop: "#24333d", feathers: "#8fa8a6", beak: "#f0c65a", bend: 1 },
 };
 
+const fullTurn = 2 * Math.PI;
+const legsWide = 12;
+const neck = { wide: 44, lowerAcross: 400, upperAcross: 380, leastCurve: 40, curvePerBend: 130 };
+const head = { x: 410, y: 180, halfWide: 52, halfHigh: 34 };
+const eye = { x: 424, y: 172, radius: 8 };
+
 function paintStork({ backdrop, feathers, beak, bend }: Paints): string {
   const canvas = document.createElement("canvas");
   Object.assign(canvas, { width, height });
@@ -27,21 +33,22 @@ function paintStork({ backdrop, feathers, beak, bend }: Paints): string {
   pen.lineJoin = "round";
   pen.fillStyle = backdrop;
   pen.fillRect(0, 0, width, height);
-  const out = 40 + 130 * bend;
-  stroke(feathers, 12, "M330 640V850l40 12M390 640V880l44 12");
-  stroke(feathers, 44, `M400 480C${400 + out} 400 ${380 - out} 300 400 190`);
+  const curve = neck.leastCurve + neck.curvePerBend * bend;
+  stroke(feathers, legsWide, "M330 640V850l40 12M390 640V880l44 12");
+  const [lower, upper] = [neck.lowerAcross + curve, neck.upperAcross - curve];
+  stroke(feathers, neck.wide, `M400 480C${lower} 400 ${upper} 300 400 190`);
   pen.fillStyle = feathers;
   pen.fill(
     new Path2D("M470 470C520 560 420 690 300 680 210 670 150 740 120 760 130 600 260 420 470 470Z"),
   );
   pen.beginPath();
-  pen.ellipse(410, 180, 52, 34, 0, 0, 7);
+  pen.ellipse(head.x, head.y, head.halfWide, head.halfHigh, 0, 0, fullTurn);
   pen.fill();
   pen.fillStyle = beak;
   pen.fill(new Path2D("M448 160L620 196 446 204Z"));
   pen.fillStyle = backdrop;
   pen.beginPath();
-  pen.arc(424, 172, 8, 0, 7);
+  pen.arc(eye.x, eye.y, eye.radius, 0, fullTurn);
   pen.fill();
   return canvas.toDataURL();
 }

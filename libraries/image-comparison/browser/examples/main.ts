@@ -22,6 +22,7 @@ const verdicts: readonly Mark[] = [
 ];
 const marks = new Map<string, Mark>([["B", verdicts[0] as Mark]]);
 const aimStep = 0.01;
+const closerBy = 2;
 let chosen = "B";
 
 const looking = new Looking(screen);
@@ -59,7 +60,7 @@ const bar = make(
     ),
   ),
   make("hr"),
-  quietKey({ words: "Closer", icon: "search" }, () => looking.zoomAt(2)),
+  quietKey({ words: "Closer", icon: "search" }, () => looking.zoomAt(closerBy)),
   quietKey({ words: "Whole", icon: "back" }, () => looking.showWhole()),
   quietKey({ words: "Same spot", shortcut: "M", icon: "spot" }, startMatching),
   help,

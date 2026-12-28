@@ -10,6 +10,7 @@ interface Doing {
 
 const shortestDrag = 4;
 const closer = 3;
+const zoomPerWheelPixel = -0.0018;
 
 const isOnButton = ({ target }: Event): boolean =>
   target instanceof Element && target.closest("button") !== null;
@@ -25,7 +26,7 @@ export function listenToPicture(pane: Pane, { looking, point, click }: Doing): v
     "wheel",
     (event) => {
       event.preventDefault();
-      const by = Math.exp(event.deltaY * -0.0018);
+      const by = Math.exp(event.deltaY * zoomPerWheelPixel);
       looking.zoomAt(by, pane.sharedSpotAt(event.clientX, event.clientY));
     },
     { passive: false },
