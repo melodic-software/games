@@ -62,7 +62,7 @@ export async function inspect(
   checkCapabilities(repository, report);
   checkCircles(repository, report, { includeDevDependencies: root === house });
   checkDoors(repository, report);
-  checkNamesInCode(repository, report);
+  checkNamesInCode(repository, report, { banRoleSuffixes: root === house });
   checkUses(repository, report);
   checkWords(repository, report);
   checkExperiments(repository, report);

@@ -19,13 +19,13 @@ const give = (page: Page, how: "drop" | "paste", kind = "image/png"): Promise<bo
       const blob = await new Promise<Blob | null>((done) => {
         canvas.toBlob(done);
       });
-      const data = new DataTransfer();
-      data.items.add(new File([blob ?? ""], "a", { type }));
+      const transfer = new DataTransfer();
+      transfer.items.add(new File([blob ?? ""], "a", { type }));
       const about = { bubbles: true, composed: true, cancelable: true };
       const event =
         way === "drop"
-          ? new DragEvent("drop", { ...about, dataTransfer: data })
-          : new ClipboardEvent("paste", { ...about, clipboardData: data });
+          ? new DragEvent("drop", { ...about, dataTransfer: transfer })
+          : new ClipboardEvent("paste", { ...about, clipboardData: transfer });
       field.dispatchEvent(event);
       return event.defaultPrevented;
     },

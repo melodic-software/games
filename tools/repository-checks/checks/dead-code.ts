@@ -1,0 +1,53 @@
+import { existsSync } from "node:fs";
+import { join } from "node:path";
+
+import type { Report } from "../report.ts";
+import type { Repository } from "../repository.ts";
+import { run } from "../run.ts";
+
+const foundSomething = 1;
+const knipMissing = "Whether a file, an export or a dependency is unused. Run: npm install";
+
+/** Off unless asked for: another repository may have no knip settings of its own. */
+export function checkDeadCode(
+  { root }: Pick<Repository, "root">,
+  report: Report,
+  {
+    enabled = false,
+    runProgram = run,
+    hasBinary = existsSync,
+  }: {
+    readonly enabled?: boolean;
+    readonly runProgram?: typeof run;
+    readonly hasBinary?: (path: string) => boolean;
+  } = {},
+): void {
+  if (!enabled) {
+    return;
+  }
+  const knipEntry = join(root, "node_modules", "knip", "bin", "knip.js");
+  if (!hasBinary(knipEntry)) {
+    report.cannotCheck("Every file", knipMissing);
+    return;
+  }
+  const { status, output, errors, isMissing } = runProgram(
+    process.execPath,
+    [knipEntry, "--no-progress"],
+    { cwd: root },
+  );
+  if (isMissing) {
+    report.cannotCheck("Every file", knipMissing);
+  } else if (status === foundSomething) {
+    report.refuse(
+      "Dead code",
+      `is what knip found:\n${output.trim()}`,
+      "Delete what nothing uses. If something does use it, name that entry in knip.json",
+    );
+  } else if (status !== 0) {
+    report.refuse(
+      "Dead code",
+      `could not be looked for, because knip failed: ${errors.trim().split("\n").at(-1)}`,
+      "Correct what it names, often knip.json or a package that is not installed",
+    );
+  }
+}

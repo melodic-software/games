@@ -89,11 +89,11 @@ export async function startServer(
   let stop = async () => {};
   cleanUp.defer(() => stop());
 
-  const data = savesOnServer(serve) ? makeSweptFolder("capture-data-") : undefined;
+  const saved = savesOnServer(serve) ? makeSweptFolder("capture-data-") : undefined;
   const command = serve
     .replaceAll("{port}", port)
     .replaceAll(piecesOfCommand, (part) => (part === "{data}" ? '"{data}"' : part))
-    .replaceAll("{data}", data?.folder ?? "");
+    .replaceAll("{data}", saved?.folder ?? "");
   const child = spawn("sh", ["-c", `${endGroupWhenInputCloses}\n${command}`], {
     cwd: startsIn,
     detached: true,
@@ -121,7 +121,7 @@ export async function startServer(
       pipe?.destroy();
     }
     await ending;
-    await data?.remove();
+    await saved?.remove();
   };
 
   const ownUrl = url.replaceAll("{port}", port);

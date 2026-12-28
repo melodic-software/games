@@ -3,6 +3,7 @@ import { availableParallelism } from "node:os";
 import { text } from "node:stream/consumers";
 
 import { checkTypes } from "../check-types.ts";
+import { checkDeadCode } from "../checks/dead-code.ts";
 import { checkCopies } from "../checks/duplicate-code.ts";
 import { checkNamedValues } from "../checks/named-values.ts";
 import { checkSecrets } from "../checks/secrets.ts";
@@ -105,6 +106,7 @@ const repository = codeOnly
 const code = codeOnly ? openCode(root, report) : repository;
 if (repository) {
   checkSecrets(repository, report);
+  checkDeadCode(repository, report, { enabled: root === house });
   namePlainGaps();
 }
 if (code) {

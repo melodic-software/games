@@ -102,10 +102,10 @@ export function whatIsPersonal(path: string, bytes: string): Reason | undefined 
 
 function saysWhere(bytes: string): boolean {
   const starts = cameraMarks.map((mark) => bytes.indexOf(mark)).filter((start) => start >= 0);
-  const cameraData = starts.map((start) => bytes.slice(start, start + 65_536));
+  const cameraBlocks = starts.map((start) => bytes.slice(start, start + 65_536));
   return (
     placeInWords.test(bytes) ||
-    cameraData.some((data) => placeTags.some((tag) => data.includes(tag)))
+    cameraBlocks.some((block) => placeTags.some((tag) => block.includes(tag)))
   );
 }
 
