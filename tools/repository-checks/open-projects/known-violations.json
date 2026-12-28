@@ -29,21 +29,6 @@
   "libraries/design-system/browser/timeout.ts": {
     "unnamedNumbers": 1
   },
-  "libraries/tuning-panel/browser/changes/change-list.ts": {
-    "unnamedNumbers": 2
-  },
-  "libraries/tuning-panel/browser/examples/changes.ts": {
-    "unnamedNumbers": 5
-  },
-  "libraries/tuning-panel/browser/examples/kite-drawing.ts": {
-    "unnamedNumbers": 39
-  },
-  "libraries/tuning-panel/browser/examples/main.ts": {
-    "unnamedNumbers": 4
-  },
-  "libraries/tuning-panel/browser/value-editors/color-picker.ts": {
-    "unnamedNumbers": 6
-  },
   "tools/design-options/browser/answer/annotations.ts": {
     "unnamedNumbers": 2
   },
