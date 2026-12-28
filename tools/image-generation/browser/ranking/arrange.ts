@@ -1,4 +1,4 @@
-import { bestOf, equalPart, oneUpTo } from "@melodic-software/design-system/packing.ts";
+import { bestOf, equalPart, oneUpTo } from "@melodic-software/design-system";
 
 export interface Room {
   readonly width: number;
