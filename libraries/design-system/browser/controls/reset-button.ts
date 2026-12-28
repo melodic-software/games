@@ -12,7 +12,10 @@ export interface UsualKey {
   show(isUsual: boolean): void;
 }
 
-/** Puts something back as it usually is. It can be seen only while it is not. */
+/**
+ * Puts something back as it usually is. It can be seen only while it is not.
+ * Not inside a `label`: a click on its words would press it.
+ */
 export function usualKey({ name, words = "", back, focusAfter }: Given): UsualKey {
   const node = quietKey({ words, icon: "reset", name, class: "to-usual" }, () => {
     const hadKeyboard = focusedIn(node) === node;

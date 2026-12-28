@@ -17,7 +17,10 @@ export interface VitePlugin {
   configurePreviewServer(server: Server): void;
 }
 
-/** The same answers under the same rules, for a page that Vite serves. All other addresses stay with Vite. */
+/**
+ * The same answers under the same rules, for a page that Vite serves. All other addresses stay with Vite.
+ * Leave Vite's `https` off: with it, every save is refused.
+ */
 export function forVite(name: string, given: Given): VitePlugin {
   const isOurs = ({ url = "" }: IncomingMessage): boolean => {
     const { path } = placeIn(url);

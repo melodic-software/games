@@ -54,6 +54,9 @@ refuses("a game with no game.json", /games\/new\/ has no game\.json/, (root) =>
 refuses("a loose file between games", /games\/notes\.txt belongs to no folder/, (root) =>
   put(root, "games/notes.txt", ""),
 );
+refuses("a README between libraries", /libraries\/README\.md belongs to no folder/, (root) =>
+  put(root, "libraries/README.md", "# Libraries\n"),
+);
 refuses("a tool with a name that hides two jobs", /"utils" in its name/, (root) =>
   put(root, "libraries/counting/core/utils.ts", ""),
 );

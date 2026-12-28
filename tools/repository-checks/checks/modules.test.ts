@@ -168,9 +168,9 @@ refuses("a loose file at the top of a package", /flags\/notes\.txt lies loose/, 
   addWholeTool(root, "flags");
   put(root, `${whole}/notes.txt`, "Wave\n");
 });
-refuses("a README at the top, where no package lies", /flags\/README\.md lies loose/, (root) => {
+refuses("a README at the top of a capability", /flags\/README\.md lies loose/, (root) => {
   addWholeTool(root, "flags");
-  rmSync(join(root, whole, "package.json"));
+  put(root, `${whole}/README.md`, "# Waves\n");
 });
 refuses("a folder of a package that says no place", /flags\/things is not named in/, (root) => {
   addWholeTool(root, "flags");

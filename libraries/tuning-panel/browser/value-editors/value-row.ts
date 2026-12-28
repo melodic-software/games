@@ -51,7 +51,11 @@ interface Given {
   readonly hasEnds?: boolean;
 }
 
-/** One value: its name, its control, and a key that puts it back once it was changed. */
+/**
+ * One value: its name, its control, and a key that puts it back once it was changed.
+ * Make it before you wait for `screen.ready`, or it shows without its styles for a moment.
+ * It doesn't follow the book by itself: call `show()` at the start and from `book.onChange`.
+ */
 export function valueRow(screen: PartsScreen, { book, spot, hasEnds = false }: Given): Row {
   screen.wear(rowStyles);
   const value = book.valueOf(spot);

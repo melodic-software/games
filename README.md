@@ -18,7 +18,7 @@ What it cannot do is printed as `NOT CHECKED`. Nobody has opened the Unity and U
 | `libraries/` | What games and tools build on, such as controls, sliders for values, or a small web server |
 | `tools/` | What people and agents start: they look at pages, make pictures or show choices. `tools/command-runner/` starts them |
 | `tools/repository-checks/` | What looks at this repository, and the starters for new games |
-| `docs/` | What may be public here |
+| `docs/adr/` | Decisions that code cannot show |
 
 A library or a tool is one package. Its folders say where the code runs: `core/` anywhere, `browser/` in a page, `node/` on a computer, `commands/` from a shell. `schemas/` holds its file formats.
 
@@ -26,14 +26,47 @@ A library or a tool is one package. Its folders say where the code runs: `core/`
 | --- | --- |
 | See every game, experiment and shared tool | `npm run list` |
 | Find a tool for a job, or run one | `npm run toolbox` |
-| Bring in a part that games share | Read [how a part arrives](libraries/README.md#how-a-part-arrives) |
-| Make a tool, or connect two | Read [how tools fit together](tools/command-runner/README.md) |
+| Bring in a part that games share | Add a folder in `libraries/` with `module.json` and `package.json`, then `npm install`, `npm run generate`, `npm run check` |
+| Make a tool, or connect two | Copy `tools/command-runner/node/examples/` and follow `tools/command-runner/schemas/tool.schema.json` |
 | Play or change a game | `npm start -- games/<name>` |
 | Start a game or an experiment | `npm run new` |
 | Add a picture, sound, model or font | Put it in the game, then `npm run record -- <file>` |
 | Add code that somebody else wrote | Put it in `vendor/`, or where the engine keeps add-ons, with its license |
-| Make a game you may sell one day | Read [public or private](docs/public-or-private.md) first |
+| Make a game you may sell one day | Start a private repository beside this one (see [Private games](#private-games)) |
 | Teach the checks a new engine | Copy a folder in `tools/repository-checks/engines/`, change it, then `npm run generate` |
 | End an experiment | Add `ending` to its `experiment.json`. [Its schema](experiments/experiment.schema.json) lists the four ways |
+
+## Private games
+
+A game that may be sold — or one you are not sure about — starts in its own private repository beside this one:
+
+```sh
+git init ../<name>
+npm run new -- games/<name> --engine <engine> --may-be-sold yes --root ../<name>
+npm run check -- --root ../<name>   # a fresh private repository has no hooks or CI yet
+```
+
+Link a shared library from a sibling checkout (run `npm ci` here first if needed). A `git pull` here updates the linked game; pin a version with `git worktree add ../games-for-<game> <commit>` and link that worktree. Anyone cloning the private repository needs this repository beside it:
+
+```sh
+npm install ../games/libraries/<part> --workspace games/<game>
+```
+
+Browser games linking a sibling checkout need `vite.config.ts` to allow the sibling path and avoid bundling two copies of `three`:
+
+```ts
+import { defineConfig, searchForWorkspaceRoot } from "vite";
+
+export default defineConfig({
+  resolve: { dedupe: ["three"] },
+  server: { fs: { allow: [searchForWorkspaceRoot(process.cwd()), "../../../games"] } },
+});
+```
+
+Run shared tools from this repository (omit `--root`; pass game paths as `../<name>/...`):
+
+```sh
+npm run toolbox -- <tool> --game ../<name>/games/<game>
+```
 
 No license is chosen yet, so nobody else may use what is here.

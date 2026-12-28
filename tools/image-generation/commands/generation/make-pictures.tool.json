@@ -20,7 +20,7 @@
           "type": "string",
           "path": true
         },
-        "description": "Pictures that every maker looks at first. Repeat for each. The words of the brief say what to take from picture 1, picture 2 and so on."
+        "description": "Pictures that every maker looks at first. Repeat for each (JSON Pointers work, such as ranking.json#/ranked/0/file). Sent to each maker's provider as image-1, image-2 without file names. The words of the brief say what to take from picture 1, picture 2 and so on."
       }
     }
   },

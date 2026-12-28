@@ -51,8 +51,9 @@ function isWriting(event: KeyboardEvent): boolean {
 }
 
 /**
- * For the game: answers the page of a look-round in look-talk/1. The README beside it says how a
- * game loads it from the page. It changes nothing by itself, and needs nothing else.
+ * For the game: answers the page of a look-round in look-talk/1. Load it from the `look-round`
+ * query parameter only after checking its hostname is 127.0.0.1 or localhost (see
+ * node/examples/frog-hop/main.ts). It changes nothing by itself, and needs nothing else.
  */
 export function answerLookRound(game: AnsweringGame) {
   let keys: readonly string[] = [];

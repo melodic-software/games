@@ -97,7 +97,7 @@ function instead({ folder }: Owner, reached: string): string {
   }
   return before === ""
     ? `Ask for the tool by its name in package.json, such as "${scope}${part}": "*"`
-    : `Link the tool and import it by its name: npm install ${before}${home}/${part} --workspace ${folder}. See docs/public-or-private.md`;
+    : `Link the tool and import it by its name: npm install ${before}${home}/${part} --workspace ${folder}. See README.md`;
 }
 
 function checkMentions(repository: Repository, { owner, path, text }: File, report: Report): void {

@@ -14,8 +14,9 @@ const help = `Starts a game, or an experiment with one question.
   npm run new -- games/<name> --engine <engine> --may-be-sold no
   npm run new -- experiments/<name> --engine <engine> --may-be-sold no \\
     --question "..." --measure "..." --stop-rule "..."
-  npm run new -- games/<name> --engine <engine> --may-be-sold yes --root <a private repository>
+  npm run new -- games/<name> --engine <engine> --may-be-sold yes --root ../<name>
 
+For a private game, run git init ../<name> first, then check it with npm run check -- --root ../<name> (a fresh private repository has no hooks or CI yet).
 Engines with a starter: ${engines.join(", ")}
 For anything else, make the folder yourself. games/game.schema.json says what goes into its game.json.
 `;
@@ -68,7 +69,7 @@ function refusal(root: string, folder: string): string | undefined {
     return "Say --may-be-sold no, or --may-be-sold yes. Not sure counts as yes: a public copy can never be called back.\n";
   }
   if (mayBeSold === "yes" && isPublic(root)) {
-    return "Everybody can read this repository, so a game that may be sold cannot start here.\nMake a private repository beside this one with: git init ../<name>\nThen add: --root ../<name>. See docs/public-or-private.md\n";
+    return "Everybody can read this repository, so a game that may be sold cannot start here.\nMake a private repository beside this one with: git init ../<name>\nThen add: --root ../<name>. See README.md\n";
   }
   if (folder.startsWith("experiments/") && !(question && measure && stopRule)) {
     return "An experiment needs --question, --measure and --stop-rule before it starts.\n";

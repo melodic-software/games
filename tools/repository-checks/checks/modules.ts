@@ -16,7 +16,7 @@ import {
 } from "../repository.ts";
 
 const manifest = "module.json";
-const besidePackage = [manifest, "package.json", "README.md"];
+const besidePackage = [manifest, "package.json"];
 
 export function checkCapabilities(repository: Repository, report: Report): void {
   for (const name of repository.capabilities) {
@@ -111,7 +111,6 @@ function sharedCode({ root, files, engines }: Repository): File[] {
   const notShared = [
     "tools/repository-checks/{create-game/templates,engines}/**",
     "tools/repository-checks/**/*.test.ts",
-    "libraries/README.md",
     "{libraries,tools}/*/module.json",
     ...[...engines.keys()]
       .filter((id) => !layout.foldersOfPackages.includes(id))
