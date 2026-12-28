@@ -1,8 +1,12 @@
 import { word } from "./strings.ts";
 
+const millisecondsPerSecond = 1000;
+
 export class TookTooLong extends Error {
   constructor(milliseconds: number) {
-    super(word("trouble.tookTooLong", { seconds: Math.round(milliseconds / 1000) }));
+    super(
+      word("trouble.tookTooLong", { seconds: Math.round(milliseconds / millisecondsPerSecond) }),
+    );
   }
 }
 

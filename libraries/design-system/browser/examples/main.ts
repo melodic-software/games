@@ -30,7 +30,12 @@ import {
   withinTime,
 } from "@melodic-software/design-system";
 
-import { paintNight, shipBox } from "./night.ts";
+import { lastStep, paintNight, shipBox } from "./night.ts";
+
+const typingPauseMilliseconds = 400;
+const stepsOfTheCover = 6;
+const firstHour = 19;
+const hoursOfADay = 24;
 
 const canvas = document.querySelector("canvas") as HTMLCanvasElement;
 const styles = new URL("./page.css", import.meta.url).href;
@@ -69,7 +74,7 @@ const weather = lever({
   },
 });
 const turnBy = (steps: number): void => {
-  lamp.turn = clamp(lamp.turn + steps, 0, 40);
+  lamp.turn = clamp(lamp.turn + steps, 0, lastStep);
   showTurn();
   night.wish();
 };
@@ -83,11 +88,11 @@ const showTurn = (): void =>
   turning.show({
     place: lamp.turn,
     first: 0,
-    last: 40,
-    words: `Step ${Math.round(lamp.turn)} of 40`,
+    last: lastStep,
+    words: `Step ${Math.round(lamp.turn)} of ${lastStep}`,
     marks: [
       { at: 0, words: "West" },
-      { at: 40, words: "East" },
+      { at: lastStep, words: "East" },
     ],
   });
 
@@ -110,14 +115,14 @@ const note = drafts.draftField("log", {
   "aria-label": "Log",
   placeholder: "Write a line",
 });
-note.addEventListener("input", () => keeper.give(note.value, 400));
+note.addEventListener("input", () => keeper.give(note.value, typingPauseMilliseconds));
 
 const names = ["Tern", "Gannet", "Puffin", "Curlew", "Avocet", "Dunlin", "Knot", "Plover"];
 const nights = ["Monday", "Tuesday", "Wednesday"];
 const passed = nights.flatMap((night, late) =>
   names.map((name, index) => ({
     words: `${name}, ${night}`,
-    time: `${(19 + late + index) % 24}:15`,
+    time: `${(firstHour + late + index) % hoursOfADay}:15`,
   })),
 );
 const ships = make(
@@ -181,7 +186,7 @@ const controls = make(
   make("label", {}, "Weather", weather.node),
 );
 function middle(): void {
-  turnBy(20 - lamp.turn);
+  turnBy(lastStep / 2 - lamp.turn);
 }
 const log = make(
   "section",
@@ -215,9 +220,9 @@ await screen.ready;
 showTurn();
 layOut();
 addEventListener("resize", layOut);
-const steps = isStill(screen.host) ? 1 : 6;
+const steps = isStill(screen.host) ? 1 : stepsOfTheCover;
 for (let step = 1; step <= steps; step += 1) {
   await cover.tell("Lighting the lamp", step / steps);
 }
-await frames(2);
+await frames();
 cover.rise();

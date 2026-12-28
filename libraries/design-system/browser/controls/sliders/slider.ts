@@ -1,5 +1,5 @@
 import { make } from "../../dom/element.ts";
-import { clamp, type Scale, snapTo } from "../../scale.ts";
+import { clamp, percentOf, type Scale, snapTo } from "../../scale.ts";
 import { followDrag } from "./drag.ts";
 
 interface Given {
@@ -57,10 +57,10 @@ export function fader(given: Given): Fader {
     const share = shareOf(value);
     const from = shareOf(start ?? value);
     notch.hidden = start === undefined;
-    notch.style.left = `${from * 100}%`;
+    notch.style.left = percentOf(from);
     run.style.setProperty("--at", String(share));
-    lit.style.left = `${Math.min(from, share) * 100}%`;
-    lit.style.width = `${Math.abs(share - from) * 100}%`;
+    lit.style.left = percentOf(Math.min(from, share));
+    lit.style.width = percentOf(Math.abs(share - from));
     node.setAttribute("aria-valuenow", String(value));
     node.setAttribute("aria-valuetext", read(value));
   }
@@ -129,7 +129,7 @@ export function fader(given: Given): Fader {
       other.hidden = value === undefined;
       if (value !== undefined) {
         other.dataset["other"] = letter;
-        other.style.left = `${shareOf(value) * 100}%`;
+        other.style.left = percentOf(shareOf(value));
       }
     },
     tint(colors) {

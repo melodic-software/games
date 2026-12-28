@@ -1,34 +1,4 @@
 {
-  "libraries/design-system/browser/controls/menu.ts": {
-    "unnamedNumbers": 4
-  },
-  "libraries/design-system/browser/controls/sliders/slider.ts": {
-    "unnamedNumbers": 4
-  },
-  "libraries/design-system/browser/controls/sliders/thumbwheel-drawing.ts": {
-    "unnamedNumbers": 23
-  },
-  "libraries/design-system/browser/controls/sliders/thumbwheel.ts": {
-    "unnamedNumbers": 3
-  },
-  "libraries/design-system/browser/dom/element.ts": {
-    "unnamedNumbers": 1
-  },
-  "libraries/design-system/browser/examples/main.ts": {
-    "unnamedNumbers": 7
-  },
-  "libraries/design-system/browser/examples/night.ts": {
-    "unnamedNumbers": 15
-  },
-  "libraries/design-system/browser/loading-screen/loading-screen.ts": {
-    "unnamedNumbers": 1
-  },
-  "libraries/design-system/browser/scroll-fade.ts": {
-    "unnamedNumbers": 1
-  },
-  "libraries/design-system/browser/timeout.ts": {
-    "unnamedNumbers": 1
-  },
   "tools/design-options/browser/answer/annotations.ts": {
     "unnamedNumbers": 2
   },

@@ -1,8 +1,10 @@
+const pixelsThatCountAsTheEnd = 2;
+
 /** Lets a list fade out at the bottom while there is more of it, so no row looks cut off. */
 export function softEnd(node: HTMLElement): () => void {
   const look = (): void => {
     const below = node.scrollHeight - node.clientHeight - node.scrollTop;
-    node.toggleAttribute("data-more", below > 2);
+    node.toggleAttribute("data-more", below > pixelsThatCountAsTheEnd);
   };
   const over = new AbortController();
   node.addEventListener("scroll", look, { passive: true, signal: over.signal });

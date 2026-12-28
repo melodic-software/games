@@ -12,8 +12,10 @@ export interface Curtain {
   rise(): void;
 }
 
+const framesUntilSeen = 2;
+
 /** Waits for so many frames, so that the browser and the graphics card really do their work. */
-export async function frames(count: number): Promise<void> {
+export async function frames(count = framesUntilSeen): Promise<void> {
   for (let one = 0; one < count; one += 1) {
     await new Promise((done) => requestAnimationFrame(done));
   }
@@ -61,7 +63,7 @@ export function curtain({ title, still }: Given): Curtain {
     async tell(now, done) {
       say(words, now);
       progress.style.setProperty("--done", String(done));
-      await frames(2);
+      await frames();
     },
     rise() {
       if (!node.classList.contains("up")) {

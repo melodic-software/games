@@ -4,6 +4,9 @@ import { clamp } from "../../scale.ts";
 import { followDrag } from "./drag.ts";
 import { paintWheel, type Shown } from "./thumbwheel-drawing.ts";
 
+const scrolledPixelsPerRib = 50;
+const mostScrolledAtOnce = 100;
+
 interface Given {
   readonly name: string;
   readonly ribsAcross: number;
@@ -50,7 +53,8 @@ export function wheel({ name, ribsAcross, turn, settle, keys, look }: Given): Wh
     "wheel",
     (event) => {
       event.preventDefault();
-      turn(clamp(event.deltaY || event.deltaX, -100, 100) / 50);
+      const scrolled = event.deltaY || event.deltaX;
+      turn(clamp(scrolled, -mostScrolledAtOnce, mostScrolledAtOnce) / scrolledPixelsPerRib);
       settle?.();
     },
     { passive: false, signal },

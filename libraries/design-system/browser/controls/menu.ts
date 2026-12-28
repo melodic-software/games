@@ -7,6 +7,8 @@ export interface MenuRow {
   readonly choose: () => void;
 }
 
+const pixelsFromTheKey = 6;
+const pixelsFromTheEdge = 8;
 const closings = new WeakMap<HTMLElement, () => void>();
 
 /**
@@ -72,9 +74,12 @@ export function openMenu(beside: HTMLElement, name: string, rows: readonly MenuR
   rootOf(beside).append(node);
   closings.set(beside, close);
   const box = beside.getBoundingClientRect();
-  const isLow = box.bottom + node.offsetHeight > innerHeight - 8;
-  node.style.left = `${Math.min(box.left, innerWidth - node.offsetWidth - 8)}px`;
-  node.style.top = `${isLow ? box.top - node.offsetHeight - 6 : box.bottom + 6}px`;
+  const isLow = box.bottom + node.offsetHeight > innerHeight - pixelsFromTheEdge;
+  node.style.left = `${Math.min(box.left, innerWidth - node.offsetWidth - pixelsFromTheEdge)}px`;
+  const top = isLow
+    ? box.top - node.offsetHeight - pixelsFromTheKey
+    : box.bottom + pixelsFromTheKey;
+  node.style.top = `${top}px`;
   beside.setAttribute("aria-expanded", "true");
   addEventListener("pointerdown", leave, true);
   keys[0]?.focus();
