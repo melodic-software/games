@@ -23,6 +23,7 @@ export interface ChosenPictures {
   all(): Promise<readonly Blob[]>;
   put(pictures: readonly Blob[]): void;
   drop(pictures: readonly Blob[]): void;
+  dispose(): void;
 }
 interface Shown {
   readonly picture: Blob;
@@ -97,7 +98,6 @@ export function choosePictures(given: Given): ChosenPictures {
     }
   }
 
-  hearFiles({ box, field, take });
   const files = make("input", {
     type: "file",
     multiple: true,
@@ -133,5 +133,6 @@ export function choosePictures(given: Given): ChosenPictures {
     },
     put,
     drop: (gone) => put(pictures().filter((one) => !gone.includes(one))),
+    dispose: hearFiles({ box, field, take }),
   };
 }

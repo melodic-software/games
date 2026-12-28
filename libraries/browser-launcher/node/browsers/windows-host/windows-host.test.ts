@@ -43,7 +43,7 @@ test("only the last Edge owner can remove PrefsEnclave values", () => {
 });
 
 const limitMilliseconds = 30_000;
-const shellBinary = (process.env["PATH"] ?? "")
+const shellBinary = (process.env.PATH ?? "")
   .split(delimiter)
   .flatMap((dir) => ["pwsh", "pwsh.exe"].map((name) => join(dir, name)))
   .find((candidate) => existsSync(candidate));
@@ -174,6 +174,13 @@ test("a second process recovers the clean jump list", requiresPowerShell, (t) =>
     $second = @'
       $ErrorActionPreference = 'Stop'
       ${loadShell}
+      # Why: on Unix, separate PowerShell processes can report different ticks for the same start.
+      if (-not $IsWindows) {
+        $state = ConvertFrom-Json ([IO.File]::ReadAllText($env:SHELL_STATE)) -AsHashtable
+        $first = $state.Runs.'capture-11-first'
+        $first.Started = (Get-Process -Id $first.Pid).StartTime.ToUniversalTime().Ticks
+        [IO.File]::WriteAllText($env:SHELL_STATE, (ConvertTo-Json $state))
+      }
       ${startSecond}
       Restore-ShellFile
 '@
@@ -197,6 +204,21 @@ test("the first owner can leave before the second restores", requiresPowerShell,
     Restore-ShellFile
     if (-not [IO.File]::Exists($env:JUMP_LIST)) { throw 'Lost the user file' }
     $script:shellRunName = 'capture-22-second'
+    Restore-ShellFile
+  `);
+  assert.deepEqual(readFileSync(list), clean);
+  assert.equal(existsSync(state), false);
+});
+
+test("a reused PID cannot keep a dead owner registered", requiresPowerShell, (t) => {
+  const { execute, state, list } = fixture(t);
+  writeFileSync(list, clean);
+  execute(`
+    $started = (Get-Process -Id $PID).StartTime.ToUniversalTime().Ticks
+    $stale = @{ Pid = $PID; Started = $started - 1 }
+    $baseline = @{ Runs = @{ stale = $stale }; Files = @{} }
+    [IO.File]::WriteAllText($env:SHELL_STATE, (ConvertTo-Json $baseline))
+    ${startFirst}
     Restore-ShellFile
   `);
   assert.deepEqual(readFileSync(list), clean);

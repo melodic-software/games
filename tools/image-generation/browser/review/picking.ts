@@ -73,6 +73,7 @@ function openKeeping(drafts: Drafts) {
   const keeper = saving<undefined>({ send: sendAll });
   return {
     node: keeper.node,
+    dispose: () => keeper.dispose(),
     sendAll,
     showFor(round: Round): void {
       keeper.node.hidden = !isFinished(round) && keeper.state !== "failed";
@@ -325,6 +326,7 @@ export function picking({ screen, drafts, rounds, lensesFor, showNames }: Given)
   return {
     node: page,
     dispose(): void {
+      keeping.dispose();
       honor.end();
       stopLooking();
       stopKeys();

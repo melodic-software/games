@@ -41,6 +41,7 @@ export interface WritingBox {
   tell(words: string): void;
   rename(name: string, hint?: string): void;
   focus(): void;
+  dispose(): void;
 }
 
 /** The styles of the box, for a page that makes one before it has a screen: `screen.wear(writingLook)`. */
@@ -187,5 +188,6 @@ export function openWritingBox(given: Given): WritingBox {
       field.ariaLabel = next;
     },
     focus: () => field.focus(),
+    dispose: () => chosen?.dispose(),
   };
 }

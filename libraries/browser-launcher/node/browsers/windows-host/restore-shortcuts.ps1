@@ -37,16 +37,20 @@ function Invoke-RunState {
         if ($isLeaving) {
             if (-not $state.Runs.Contains($script:shellRunName)) { return }
             $state.Runs.Remove($script:shellRunName)
-            & $applyChange $state
-        } else {
-            # Why: a killed owner cannot unregister, so prune dead PIDs to avoid carrying stale snapshots.
-            foreach ($name in @($state.Runs.Keys)) {
-                if (-not (Get-Process -Id $state.Runs[$name] -ErrorAction SilentlyContinue)) {
-                    $state.Runs.Remove($name)
-                }
+        }
+        foreach ($name in @($state.Runs.Keys)) {
+            $run = $state.Runs[$name]
+            $started = if ($run.Pid) { (Get-Process -Id $run.Pid -ErrorAction SilentlyContinue).StartTime }
+            if (-not $started -or $started.ToUniversalTime().Ticks -ne $run.Started) {
+                $state.Runs.Remove($name)
             }
-            & $applyChange $state
-            $state.Runs[$script:shellRunName] = $PID
+        }
+        & $applyChange $state
+        if (-not $isLeaving) {
+            $state.Runs[$script:shellRunName] = @{
+                Pid = $PID
+                Started = (Get-Process -Id $PID).StartTime.ToUniversalTime().Ticks
+            }
         }
         if ($state.Runs.Count -eq 0) {
             [IO.File]::Delete($stateFile)
