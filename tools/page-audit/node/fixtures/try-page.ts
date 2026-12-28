@@ -18,6 +18,9 @@ import type { PageSteps } from "../generated/page-steps.ts";
 import type { Step } from "../steps.ts";
 import { serveFixtures } from "./serve.ts";
 
+// Why: what a test does with the toolbox is no call that a person wants to find in the records.
+process.env["OTEL_SDK_DISABLED"] = "true";
+
 /** Everything that one test file makes, deleted at its end. */
 export const scratch = mkdtempSync(join(tmpdir(), "capture-test-"));
 const site = await serveFixtures().catch(() => undefined);

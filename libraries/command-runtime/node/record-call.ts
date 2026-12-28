@@ -2,7 +2,6 @@ import { basename } from "node:path";
 
 import { SpanStatusCode, trace } from "@opentelemetry/api";
 
-/** The name under which calls are told, apart from the spans of other libraries. */
 export const tracerName = "@melodic-software/command-runtime";
 const failedExit = 1;
 const bytesPerKibibyte = 1024;
@@ -24,12 +23,8 @@ function outcomeOf(error: unknown): Outcome {
   return { exitCode, errorType: code ?? name };
 }
 
-/**
- * Tells one span per call, as in https://opentelemetry.io/docs/specs/semconv/cli/cli-spans/, but named
- * after the tool. `toolbox.memory.peak` is the most memory in bytes that this process has had so far,
- * without the programs that it started. It is left out unless the work `runsHere`, in this process.
- * The program that calls decides where spans go.
- */
+// Why: nobody here knows the memory of a program with a process of its own, so only work that runsHere
+// gets toolbox.memory.peak: the most bytes this process has had so far.
 export function recordCall<Answer>(call: Call<Answer>): Promise<Answer> {
   const { name, act, exitCodeOf, runsHere } = call;
   // Why: a tracer taken before the provider is set stays silent when npm installed the API twice.

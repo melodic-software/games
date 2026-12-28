@@ -7,7 +7,6 @@ const dayMilliseconds = 24 * 60 * 60 * 1000;
 const lengthOfDate = "2026-12-28".length;
 const onlyOwner = { folder: 0o700, file: 0o600 };
 
-/** The switch of https://opentelemetry.io/docs/specs/otel/configuration/sdk-environment-variables/. */
 export const isRecording = (): boolean => process.env.OTEL_SDK_DISABLED?.toLowerCase() !== "true";
 
 export const recordsFolder = (): string =>
@@ -16,7 +15,6 @@ export const recordsFolder = (): string =>
 const nameOfDay = (time: number): string =>
   `${new Date(time).toISOString().slice(0, lengthOfDate)}.jsonl`;
 
-/** Adds one line to the file of today. The first line of a day also deletes the files that are too old. */
 export function addRecord(line: string, now = Date.now()): void {
   const folder = recordsFolder();
   const today = join(folder, nameOfDay(now));

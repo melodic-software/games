@@ -8,7 +8,6 @@ import { SimpleSpanProcessor, type SpanExporter, TracerProvider } from "@opentel
 
 import { addRecord } from "./call-records.ts";
 
-/** One line per span, as in https://opentelemetry.io/docs/specs/otel/protocol/file-exporter/. */
 function openExporter(): SpanExporter {
   let hasComplained = false;
   return {
@@ -32,7 +31,6 @@ function openExporter(): SpanExporter {
   };
 }
 
-/** From here on every call is recorded, and one that another call makes points to that one. */
 export function startRecording(): void {
   const provider = new TracerProvider({
     resource: defaultResource().merge(resourceFromAttributes({ "service.name": "toolbox" })),

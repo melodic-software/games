@@ -78,7 +78,11 @@ export function openPracticeRound(round: DesignRound = smallRound()) {
     const words = ["choose-look", "--round", roundFile, "--port", port, "--json", ...more];
     const started = spawn(process.execPath, [toolbox, "--root", repository, ...words], {
       cwd: folder,
-      env: { ...process.env, XDG_CONFIG_HOME: join(folder, "no-settings") },
+      env: {
+        ...process.env,
+        XDG_CONFIG_HOME: join(folder, "no-settings"),
+        OTEL_SDK_DISABLED: "true",
+      },
       stdio: ["ignore", "pipe", "pipe"],
     });
     program = started;

@@ -756,8 +756,11 @@ test("packages that are missing, also after an install that broke off, are named
   writeFileSync(join(home, "package.json"), "{}");
   const words = [join(toolbox, "commands/toolbox.ts"), "--root", shared];
   const sentence = `The packages of the toolbox are missing. Run: npm ci --prefix "${home}"\n`;
-  const start = () => {
-    const { status, stderr } = spawnSync(process.execPath, words, { encoding: "utf8", env });
+  const start = (different = {}) => {
+    const { status, stderr } = spawnSync(process.execPath, words, {
+      encoding: "utf8",
+      env: { ...env, ...different },
+    });
     return { status, stderr };
   };
   assert.deepEqual(start(), { status: 3, stderr: sentence });
@@ -773,7 +776,9 @@ test("packages that are missing, also after an install that broke off, are named
   const root = newRepository("missing-process-group");
   addProgram(root, "jam", { start: startCook });
   words.splice(2, 1, root, "jam");
-  assert.deepEqual(start(), { status: 3, stderr: sentence });
+  assert.deepEqual(start(), { status: 3, stderr: sentence }, "without what records calls");
+  const withoutGroup = start({ OTEL_SDK_DISABLED: "true" });
+  assert.deepEqual(withoutGroup, { status: 3, stderr: sentence }, "without process-group");
 });
 
 test("a tool asks another one for help by its name", async () => {
