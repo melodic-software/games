@@ -5,7 +5,7 @@
   "rootFiles": [
     ".*",
     "*.{json,jsonc,toml,yaml,yml}",
-    "{AGENTS,CLAUDE,README}.md",
+    "{AGENTS,CLAUDE,GLOSSARY,README}.md",
     "{CHANGELOG,CODE_OF_CONDUCT,CONTRIBUTING,REVIEW,SECURITY}.md",
     "{LICENSE,NOTICE}*"
   ],
@@ -19,6 +19,14 @@
     "shared",
     "util",
     "utils"
+  ],
+  "roleSuffixesBannedInNames": [
+    "coordinator",
+    "data",
+    "info",
+    "manager",
+    "object",
+    "processor"
   ],
   "largestFileMegabytes": 10,
   "smallestCopy": 10,

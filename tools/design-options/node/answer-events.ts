@@ -98,21 +98,21 @@ export function openEvents({
     const [before, option] = [at(told, place), at(now, place)];
     if (option && said(option) !== (before ? said(before) : nothing)) {
       const question = plan.questions.find(({ id }) => id === place.question)?.question;
-      const data = dataNow({ ...place, verdict: option.verdict });
-      const text = `${sentenceOf(option, before)} (${question} ${countIn(data)})`;
-      tell(eventOf("answered", text, data));
+      const round = dataNow({ ...place, verdict: option.verdict });
+      const text = `${sentenceOf(option, before)} (${question} ${countIn(round)})`;
+      tell(eventOf("answered", text, round));
     }
   }
   function tellChanges(): void {
     clearTimeout(timer);
     places.forEach(tellOption);
-    const data = dataNow();
+    const round = dataNow();
     if (now?.words.trim() && now.words !== told?.words) {
-      tell(eventOf("answered", `About the whole round: ${quoted(now.words)}`, data));
+      tell(eventOf("answered", `About the whole round: ${quoted(now.words)}`, round));
     }
     if (now?.isFinished && !told?.isFinished) {
-      const text = `${plan.title} is finished, ${countIn(data)}. All of it: ${file}`;
-      tell(eventOf("finished", text, data));
+      const text = `${plan.title} is finished, ${countIn(round)}. All of it: ${file}`;
+      tell(eventOf("finished", text, round));
     }
     told = now;
   }
@@ -141,9 +141,9 @@ export function openEvents({
       if (now) {
         tellChanges();
       }
-      const data = dataNow();
-      const state = data.isFinished ? "finished" : "not finished";
-      return eventOf("closed", `${plan.title} is closed, ${state}, ${countIn(data)}.`, data);
+      const round = dataNow();
+      const state = round.isFinished ? "finished" : "not finished";
+      return eventOf("closed", `${plan.title} is closed, ${state}, ${countIn(round)}.`, round);
     },
   };
 }
