@@ -9,6 +9,7 @@ import {
   readFileSync,
   readSync,
   realpathSync,
+  type Stats,
 } from "node:fs";
 import { basename, isAbsolute, join, matchesGlob, relative, resolve, sep } from "node:path";
 
@@ -166,11 +167,21 @@ export function sharedPartIn(folder: string): { name: string; host: string } | u
     : undefined;
 }
 
-export function listFiles(root: string): string[] {
+export function listFiles(
+  root: string,
+  statOf: (file: string) => Pick<Stats, "isCharacterDevice"> | undefined = (file) =>
+    lstatSync(file, { throwIfNoEntry: false }),
+): string[] {
   const options = ["-z", "--cached", "--others", "--exclude-standard", "--deduplicate"];
   return askGit(root, "ls-files", ...options)
     .split("\0")
-    .filter((path) => path !== "" && lstatSync(join(root, path), { throwIfNoEntry: false }))
+    .filter((path) => {
+      if (path === "") {
+        return false;
+      }
+      const stat = statOf(join(root, path));
+      return stat !== undefined && !stat.isCharacterDevice();
+    })
     .sort();
 }
 

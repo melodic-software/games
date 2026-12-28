@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { cpSync, mkdtempSync, rmSync, symlinkSync } from "node:fs";
+import { cpSync, lstatSync, mkdtempSync, rmSync, symlinkSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
 
@@ -10,7 +10,7 @@ import { checkSecrets } from "./checks/secrets.ts";
 import { makeGame } from "./create-game/make-game.ts";
 import { generate } from "./generate.ts";
 import { Report } from "./report.ts";
-import { house, openRepository, type Repository, readText } from "./repository.ts";
+import { house, listFiles, openRepository, type Repository, readText } from "./repository.ts";
 import { askGit, isOnThisComputer, run } from "./run.ts";
 import { addTool, addWholeTool, change, commit, merge, put, tryChecks } from "./try-checks.ts";
 
@@ -879,4 +879,24 @@ test("the real command ends with an error when it refuses something", async () =
   assert.match(output, /NOT CHECKED\n {2}What the other checks would find/);
   assert.match(output, /REFUSED: 1 to correct/);
   assert.equal(status, 1);
+});
+
+test("listFiles skips sandbox character devices while keeping regular files and links", () => {
+  const root = mkdtempSync(join(workshop, "char-device-"));
+  cpSync(good, root, { recursive: true });
+  put(root, ".env", "");
+  put(root, "games/kites/note.txt", "ok\n");
+  symlinkSync("../lamps", join(root, "games/kites/lamps"));
+  const maskedPath = join(root, ".env");
+  const charDeviceStat =
+    process.platform === "win32" ? { isCharacterDevice: () => true } : lstatSync("/dev/null");
+  const files = listFiles(root, (file: string) =>
+    file === maskedPath ? charDeviceStat : lstatSync(file, { throwIfNoEntry: false }),
+  );
+  assert.ok(!files.includes(".env"), "character-device bind mount should be skipped");
+  assert.ok(files.includes("games/kites/note.txt"), "regular files should stay listed");
+  assert.ok(
+    files.includes("games/kites/lamps"),
+    "symlinks must stay listed so layout refuses them",
+  );
 });
