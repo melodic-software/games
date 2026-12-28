@@ -26,11 +26,18 @@ interface Layer {
 const setsAhead = 3;
 const setsBehind = 1;
 const samenessOfShapes = 0.01;
+const windowInUnits = { width: 16, height: 9 };
+const gapInUnits = 0.2;
+const numberInUnits = 0.68;
+const smallestNumberInPixels = 44;
 
 /** Everything grows with the window. */
 export function spaceIn({ width, height }: Room): Space {
-  const unit = Math.min(width / 16, height / 9);
-  return { gap: Math.round(unit * 0.2), number: Math.round(Math.max(44, unit * 0.68)) };
+  const unit = Math.min(width / windowInUnits.width, height / windowInUnits.height);
+  return {
+    gap: Math.round(unit * gapInUnits),
+    number: Math.round(Math.max(smallestNumberInPixels, unit * numberInUnits)),
+  };
 }
 export const spaceNow = (): Space => spaceIn({ width: innerWidth, height: innerHeight });
 

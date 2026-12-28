@@ -1,6 +1,6 @@
 import { copyFile, readdir, rm } from "node:fs/promises";
 import { homedir } from "node:os";
-import { extname, join } from "node:path";
+import { basename, extname, join } from "node:path";
 
 import { jsonFrom } from "../../json-from.ts";
 import { type Made, MissingHere, type Order, OutOfUsage, wordsWithShape } from "../provider.ts";
@@ -24,6 +24,8 @@ interface Limits {
 
 const conversations = join(".gemini", "antigravity-cli", "brain");
 const cleaningMs = 60_000;
+const wholeInPercent = 100;
+const helperEnding = ".json";
 
 const leftOf = ({ remaining_fraction }: Limit): number =>
   typeof remaining_fraction === "number" ? remaining_fraction : 0;
@@ -62,8 +64,8 @@ function refuseBelow(mustStay: number, week: Limit | undefined): number | undefi
     return;
   }
   const left = leftOf(week);
-  const percent = Number((left * 100).toFixed(1));
-  if (left < mustStay / 100) {
+  const percent = Number((left * wholeInPercent).toFixed(1));
+  if (left < mustStay / wholeInPercent) {
     throw new OutOfUsage(
       `Antigravity has ${percent}% of the week left, and ${mustStay}% of it has to stay.`,
     );
@@ -76,7 +78,9 @@ async function forget(conversation: string, order: Order): Promise<void> {
   const helpers = await readdir(join(home, conversation, ".system_generated", "subagents")).catch(
     () => [],
   );
-  const begun = helpers.filter((file) => file.endsWith(".json")).map((file) => file.slice(0, -5));
+  const begun = helpers
+    .filter((file) => file.endsWith(helperEnding))
+    .map((file) => basename(file, helperEnding));
   const all = [conversation, ...begun.filter(isConversation)];
   const signal = AbortSignal.timeout(cleaningMs);
   try {

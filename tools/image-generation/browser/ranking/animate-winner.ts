@@ -1,4 +1,5 @@
 const milliseconds = 240;
+const sinkingMilliseconds = 0.6 * milliseconds;
 const quickThenSoft = "cubic-bezier(0.2, 0.9, 0.3, 1)";
 
 /** The winner flies to its place in the row of winners, and all others sink away. */
@@ -16,7 +17,7 @@ export function settle(
         { opacity: 1, transform: "none" },
         { opacity: 0, transform: "translateY(3%) scale(0.94)" },
       ],
-      { duration: milliseconds * 0.6, easing: "ease-out", fill: "forwards" },
+      { duration: sinkingMilliseconds, easing: "ease-out", fill: "forwards" },
     ),
   );
   if (!winner || !isRowSeen) {

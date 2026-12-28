@@ -7,6 +7,8 @@ import type { ImageRoundOne } from "../generated/image-round-v1.ts";
 
 type OldPicture = ImageRoundOne["pictures"][number];
 
+const roundVersion: ImageRound["version"] = 2;
+const rankingVersion: ImageRanking["version"] = 2;
 const notesOnTerms = /^licen[cs]eNotes$/;
 
 function pictureOfToday({ sha256: _mark, ...old }: OldPicture): ImageRound["pictures"][number] {
@@ -22,12 +24,12 @@ function pictureOfToday({ sha256: _mark, ...old }: OldPicture): ImageRound["pict
 /** A round as rounds are written today. Its scene, and the marks of its files, stay in the older file. */
 export function roundOfToday(kept: ImageRound | ImageRoundOne): ImageRound {
   const round = withTodaysNames(kept);
-  if (round.version === 2) {
+  if (round.version === roundVersion) {
     return round;
   }
   const { format, name, brief, combines, sent, references, pictures, missing } = round;
   return {
-    ...{ format, version: 2, name, brief, missing },
+    ...{ format, version: roundVersion, name, brief, missing },
     ...(combines && { combines: { round: combines, words: sent } }),
     ...(references && { references: references.map(({ file }) => file) }),
     pictures: pictures.map(pictureOfToday),
@@ -37,9 +39,9 @@ export function roundOfToday(kept: ImageRound | ImageRoundOne): ImageRound {
 /** A ranking as rankings are written today. The older ones called the kind of picture its style. */
 export function rankingOfToday(kept: ImageRanking | ImageRankingOne): ImageRanking {
   const ranking = withTodaysNames(kept);
-  if (ranking.version === 2) {
+  if (ranking.version === rankingVersion) {
     return ranking;
   }
   const { style, ...same } = ranking;
-  return { ...same, version: 2, kind: style };
+  return { ...same, version: rankingVersion, kind: style };
 }

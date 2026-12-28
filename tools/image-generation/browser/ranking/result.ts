@@ -12,6 +12,8 @@ interface Part {
   readonly count: number;
 }
 
+const wholeInPercent = 100;
+
 const partName = (place: Part["place"]): string =>
   place === "alone" ? word("result.alone") : placeName(place);
 
@@ -34,7 +36,7 @@ function drawPart({ place, count }: Part): HTMLElement {
 function drawMaker(score: Score, most: number): HTMLElement {
   const { maker, favorites, shown } = score;
   const parts = make("span", { class: "parts" }, ...partsOf(score).map(drawPart));
-  parts.style.width = `${(shown / most) * 100}%`;
+  parts.style.width = `${(shown / most) * wholeInPercent}%`;
   return make(
     "div",
     { class: "maker" },

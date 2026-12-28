@@ -40,6 +40,8 @@ export interface Made {
   readonly weekLeft?: number;
 }
 
+export const millisecondsPerSecond = 1000;
+
 /** Every maker says the shape in the same words, because an option alone is not always followed. */
 export const wordsWithShape = ({ words, shape }: Pick<Order, "words" | "shape">): string =>
   `Image shape: exactly ${shape}.\n\n${words}`;
