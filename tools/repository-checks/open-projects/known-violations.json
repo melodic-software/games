@@ -119,15 +119,6 @@
   "tools/design-options/node/answer-files.ts": {
     "unnamedNumbers": 1
   },
-  "tools/design-options/node/examples/frog-hop/main.ts": {
-    "unnamedNumbers": 2
-  },
-  "tools/design-options/node/examples/frog-hop/paint.ts": {
-    "unnamedNumbers": 89
-  },
-  "tools/design-options/node/examples/frog-hop/rules.ts": {
-    "unnamedNumbers": 11
-  },
   "tools/design-options/node/serve-round.ts": {
     "copiedFacts": 1
   },
