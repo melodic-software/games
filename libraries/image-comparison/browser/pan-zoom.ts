@@ -36,8 +36,15 @@ export class Looking {
     return this.#goal;
   }
 
-  onChange(listener: (look: Look) => void): void {
+  /** Answers with a way to stop hearing of it. */
+  onChange(listener: (look: Look) => void): () => void {
     this.#listeners.push(listener);
+    return () => {
+      const place = this.#listeners.indexOf(listener);
+      if (place >= 0) {
+        this.#listeners.splice(place, 1);
+      }
+    };
   }
 
   /** Follows the hand at once. */

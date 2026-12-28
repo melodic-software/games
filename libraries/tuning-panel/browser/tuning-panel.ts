@@ -66,6 +66,8 @@ export interface ValuePanel {
   showPart(part: ShapedPart, things: readonly [Box, ...Box[]]): void;
   use(subject: string, slot: Slot): void;
   valuesOf(subject: string, slot?: Slot): Values;
+  /** Stops watching sizes and hands. The nodes stay where they are. */
+  dispose(): void;
 }
 
 const cardGapInUnits = 1;
@@ -173,7 +175,8 @@ export function openValuePanel(screen: PartsScreen, given: Given): ValuePanel {
       keepInside(node, standing());
     }
   };
-  new ResizeObserver(keepGrowingCardInside).observe(node);
+  const seen = new ResizeObserver(keepGrowingCardInside);
+  seen.observe(node);
   const drawing = screen.drawing(show);
   const standing = () => ({ room: room(), gap: cardGapInUnits * unitOf(node) });
 
@@ -366,5 +369,11 @@ export function openValuePanel(screen: PartsScreen, given: Given): ValuePanel {
       book.activate(subject, slot);
     },
     valuesOf: (subject, slot) => book.valuesOf(subject, slot),
+    dispose() {
+      seen.disconnect();
+      subjects.dispose();
+      list.dispose();
+      history.dispose();
+    },
   };
 }

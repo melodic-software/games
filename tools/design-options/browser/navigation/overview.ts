@@ -32,7 +32,7 @@ function openMore(lines: readonly string[]): HTMLElement {
   return more;
 }
 
-function wordsBefore({ title, purpose, before, more }: Plan, only?: PlannedQuestion): HTMLElement {
+function wordsBefore({ title, purpose, before, more }: Plan, only?: PlannedQuestion) {
   const words = make(
     "div",
     { class: "before-words" },
@@ -42,8 +42,7 @@ function wordsBefore({ title, purpose, before, more }: Plan, only?: PlannedQuest
     ...(before.length > 0 ? [make("h2", {}, word("overview.before")), listOf(before)] : []),
     more.length > 0 ? openMore(more) : undefined,
   );
-  softEnd(words);
-  return words;
+  return { words, dispose: softEnd(words) };
 }
 
 /** Where a round begins: what a person must know, and every question with its pictures. */
@@ -52,11 +51,12 @@ export function openOverview({ plan, go, goToQuestion, begin }: Given) {
   const preparing = make("p", { class: "getting-ready", role: "status" });
   const questions = make("div", { class: "questions" });
   const list = make("div", { class: "questions-place" }, questions);
-  softEnd(list);
+  const stopList = softEnd(list);
   const most = Math.max(...plan.questions.map(({ options }) => options.length));
-  const fit = only
+  const fitting = only
     ? fitTiles({ place: list, tiles: questions })
     : fitRows({ place: list, tiles: questions }, { rows: plan.questions.length, most });
+  const before = wordsBefore(plan, only);
   const beginKey = cap({ words: "", shortcut: word("key.enter") }, begin, "go");
   const node = make(
     "article",
@@ -64,7 +64,7 @@ export function openOverview({ plan, go, goToQuestion, begin }: Given) {
     make(
       "section",
       { class: "before" },
-      wordsBefore(plan, only),
+      before.words,
       make("div", { class: "begin" }, beginKey),
       preparing,
     ),
@@ -94,6 +94,11 @@ export function openOverview({ plan, go, goToQuestion, begin }: Given) {
     );
   return {
     node,
+    dispose(): void {
+      before.dispose();
+      stopList();
+      fitting.dispose();
+    },
     show(answer: LookAnswer): void {
       setWords(beginKey, word(hasBegun(answer) ? "overview.goOn" : "overview.begin"));
       questions.replaceChildren(
@@ -101,7 +106,7 @@ export function openOverview({ plan, go, goToQuestion, begin }: Given) {
           ? tilesOf(only, answer, "32vw")
           : plan.questions.map((question, index) => rowOf(question, index, answer))),
       );
-      fit();
+      fitting.fit();
     },
     showPreparing: (words: string | undefined): void => say(preparing, words ?? ""),
   };

@@ -49,10 +49,11 @@ export function openBeside({ go, showMoment, next }: Given) {
     wordsPlace.style.translate = `${left}px 0`;
     keysPlace.style.translate = `${-Math.min(free - left, inward)}px 0`;
   };
-  const fit = fitTiles({ place: tiles, tiles, laid: align });
+  const fitting = fitTiles({ place: tiles, tiles, laid: align });
 
   return {
     node,
+    dispose: fitting.dispose,
     show({ question, answer, moment, nextWords }: Shown): void {
       say(title, question.question);
       say(lead, question.moment);
@@ -63,7 +64,7 @@ export function openBeside({ go, showMoment, next }: Given) {
           optionTile(one, { answer, go, moment, wide: "50vw" }),
         ),
       );
-      fit();
+      fitting.fit();
     },
   };
 }

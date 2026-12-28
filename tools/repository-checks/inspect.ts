@@ -11,6 +11,7 @@ import { checkNamesInCode } from "./checks/identifiers.ts";
 import { checkLayout, checkLinks } from "./checks/layout.ts";
 import { checkBorrowing } from "./checks/module-boundaries.ts";
 import { checkCapabilities } from "./checks/modules.ts";
+import { checkObservers } from "./checks/observers.ts";
 import { checkDoors } from "./checks/package-exports.ts";
 import { checkPackages } from "./checks/packages.ts";
 import { checkPrivateWords } from "./checks/private-words.ts";
@@ -55,6 +56,7 @@ export async function inspect(
   checkPlayRules(repository, report);
   checkBorrowing(repository, report);
   checkBrowserAutomation(repository, report);
+  checkObservers(repository, report);
   checkPackages(repository, report);
   checkCapabilities(repository, report);
   checkCircles(repository, report);

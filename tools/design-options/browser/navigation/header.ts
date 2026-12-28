@@ -33,9 +33,11 @@ function openHeading() {
     node.classList.remove("is-long");
     node.classList.toggle("is-long", node.scrollWidth > node.clientWidth);
   };
-  new ResizeObserver(fit).observe(node);
+  const seen = new ResizeObserver(fit);
+  seen.observe(node);
   return {
     node,
+    dispose: () => seen.disconnect(),
     show(words: string): void {
       say(node, words);
       node.title = words;
@@ -113,6 +115,7 @@ export function openStrip({ plan, goToQuestion, ...given }: Given) {
 
   return {
     node,
+    dispose: heading.dispose,
     escape: (isTaken: boolean): void => {
       backKey.classList.toggle("no-shortcuts", isTaken);
     },

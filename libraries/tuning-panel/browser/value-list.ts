@@ -24,6 +24,7 @@ interface Found {
   readonly none: HTMLElement;
 }
 interface ValueList extends PanelPiece {
+  dispose(): void;
   seek(): void;
   goToFirst(): void;
   readonly held: Spot | undefined;
@@ -51,7 +52,7 @@ export function valueList(
     ),
   );
   const node = make("div", { class: "value-list" });
-  softEnd(node);
+  const dispose = softEnd(node);
   function wayTo(subject: string): HTMLElement {
     const go = (): void => {
       const [spot] = foundOf(subject);
@@ -159,6 +160,7 @@ export function valueList(
 
   return {
     node,
+    dispose,
     show,
     seek() {
       kept = choose();

@@ -6,6 +6,8 @@ const millisecondsBetweenTries = 1000;
 
 /** Sends each change at once. While the program cannot be reached, it keeps the changes and tries again. */
 export function openSaving(visit: string, tell: (problem: string) => void) {
+  const over = new AbortController();
+  const { signal } = over;
   const waiting = new Map<number, ChangedSet>();
   const onTheWay = new Map<number, ChangedSet>();
   let turn = 0;
@@ -25,9 +27,12 @@ export function openSaving(visit: string, tell: (problem: string) => void) {
   }
 
   async function sendAll(): Promise<void> {
-    while (waiting.size > 0 || onTheWay.size > 0) {
+    while (!signal.aborted && (waiting.size > 0 || onTheWay.size > 0)) {
       takeWaiting();
       const answer = await sendOnTheWay();
+      if (signal.aborted) {
+        return;
+      }
       if (answer?.ok) {
         onTheWay.clear();
         tell("");
@@ -35,18 +40,29 @@ export function openSaving(visit: string, tell: (problem: string) => void) {
         tell(word("trouble.notSaved", { reason: await answer.text() }));
         return;
       } else {
-        tell(word("trouble.stopped"));
-        await new Promise((resolve) => setTimeout(resolve, millisecondsBetweenTries));
+        await new Promise<void>((resolve) => {
+          const timer = setTimeout(resolve, millisecondsBetweenTries);
+          signal.onabort = () => {
+            clearTimeout(timer);
+            resolve();
+          };
+          tell(word("trouble.stopped"));
+        });
+        signal.onabort = null;
       }
     }
   }
 
-  addEventListener("pagehide", () => {
-    takeWaiting();
-    if (onTheWay.size > 0) {
-      void sendOnTheWay(true);
-    }
-  });
+  addEventListener(
+    "pagehide",
+    () => {
+      takeWaiting();
+      if (onTheWay.size > 0) {
+        void sendOnTheWay(true);
+      }
+    },
+    { signal },
+  );
 
   return {
     save(change: ChangedSet): void {
@@ -55,6 +71,7 @@ export function openSaving(visit: string, tell: (problem: string) => void) {
         running = undefined;
       });
     },
+    dispose: (): void => over.abort(),
     settled: (): Promise<void> => running ?? Promise.resolve(),
   };
 }

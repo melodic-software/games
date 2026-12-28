@@ -73,6 +73,7 @@ function openKeeping(drafts: Drafts) {
   const keeper = saving<undefined>({ send: sendAll });
   return {
     node: keeper.node,
+    dispose: () => keeper.dispose(),
     sendAll,
     showFor(round: Round): void {
       keeper.node.hidden = !isFinished(round) && keeper.state !== "failed";
@@ -113,7 +114,7 @@ function openHonor(rounds: readonly Round[], over: () => void) {
   };
 }
 
-export function picking({ screen, drafts, rounds, lensesFor, showNames }: Given): HTMLElement {
+export function picking({ screen, drafts, rounds, lensesFor, showNames }: Given) {
   const keeping = openKeeping(drafts);
   const judging = new Judging(rounds, keeping.keep);
   for (const round of judging.rounds.filter((one) => hasDraft(drafts, one))) {
@@ -165,7 +166,7 @@ export function picking({ screen, drafts, rounds, lensesFor, showNames }: Given)
   let onTable: Round | undefined;
   let shown: Shown = { names: [], marks: new Map() };
   let wasNear = false;
-  looking.onChange(() => {
+  const stopLooking = looking.onChange(() => {
     if (table.isNear !== wasNear) {
       wasNear = table.isNear;
       fitWords();
@@ -288,7 +289,7 @@ export function picking({ screen, drafts, rounds, lensesFor, showNames }: Given)
     ...keys,
     { keys: ["?"], shown: "?", does: word("keys.choose.keys"), group, press: help.open },
   ];
-  screen.listen(
+  const stopKeys = screen.listen(
     all.map((action) => ({
       ...action,
       isReady: () => page.isConnected && (action.isReady?.() ?? true),
@@ -300,7 +301,8 @@ export function picking({ screen, drafts, rounds, lensesFor, showNames }: Given)
   );
   back.hidden = true;
   const middle = make("div", { class: "middle" }, table.node, asked.whole, told, trouble, back);
-  new ResizeObserver(fitWords).observe(middle);
+  const seen = new ResizeObserver(fitWords);
+  seen.observe(middle);
   const lookRow = make("div", { class: "look-row" }, asked.line, tools.node);
   const page = make(
     "main",
@@ -321,5 +323,16 @@ export function picking({ screen, drafts, rounds, lensesFor, showNames }: Given)
   );
   judging.onChange(show);
   queueMicrotask(show);
-  return page;
+  return {
+    node: page,
+    dispose(): void {
+      keeping.dispose();
+      honor.end();
+      stopLooking();
+      stopKeys();
+      seen.disconnect();
+      table.dispose();
+      tools.dispose();
+    },
+  };
 }

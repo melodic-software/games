@@ -13,6 +13,7 @@ export interface ZoomPlace {
   readonly keys: readonly HTMLElement[];
   /** The size is that of the content itself, before it is made to fit. */
   show(content: HTMLElement, size: Size): void;
+  dispose(): void;
 }
 
 const timesWhole = [1, 1.5, 2.25, 3.5, 5];
@@ -49,7 +50,12 @@ export function openZoomPlace(): ZoomPlace {
     step = clamp(step + by, 0, timesWhole.length - 1);
     draw();
   }
-  new ResizeObserver(() => requestAnimationFrame(draw)).observe(node);
+  let frame = 0;
+  const seen = new ResizeObserver(() => {
+    cancelAnimationFrame(frame);
+    frame = requestAnimationFrame(draw);
+  });
+  seen.observe(node);
   return {
     node,
     keys: [smaller, larger],
@@ -58,6 +64,10 @@ export function openZoomPlace(): ZoomPlace {
       step = 0;
       sheet.replaceChildren(content);
       draw();
+    },
+    dispose() {
+      seen.disconnect();
+      cancelAnimationFrame(frame);
     },
   };
 }

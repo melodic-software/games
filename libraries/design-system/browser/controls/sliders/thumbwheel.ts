@@ -15,6 +15,7 @@ interface Given {
 export interface Wheel {
   readonly node: HTMLElement;
   show(shown: Shown): void;
+  dispose(): void;
 }
 
 /** An edge-on ribbed wheel under a needle. One rib is one step of whatever it turns. */
@@ -33,9 +34,15 @@ export function wheel({ name, ribsAcross, turn, settle, keys, look }: Given): Wh
   );
   let shown: Shown = { place: 0, first: 0, last: 0, words: "" };
   const drawing = new Drawing(() => paintWheel({ node, canvas, ribsAcross, shown }));
-  const repaint = (): void => drawing.wish();
+  const over = new AbortController();
+  const { signal } = over;
+  const repaint = (): void => {
+    if (!signal.aborted) {
+      drawing.wish();
+    }
+  };
 
-  followDrag(node, {
+  const stopDrag = followDrag(node, {
     move: (pixelsRight) => turn((-pixelsRight / node.clientWidth) * ribsAcross),
     release: () => settle?.(),
   });
@@ -46,18 +53,23 @@ export function wheel({ name, ribsAcross, turn, settle, keys, look }: Given): Wh
       turn(clamp(event.deltaY || event.deltaX, -100, 100) / 50);
       settle?.();
     },
-    { passive: false },
+    { passive: false, signal },
   );
-  node.addEventListener("keydown", (event) => {
-    const by = keys[event.key];
-    if (by !== undefined) {
-      event.preventDefault();
-      event.stopPropagation();
-      turn(by);
-      settle?.();
-    }
-  });
-  new ResizeObserver(repaint).observe(node);
+  node.addEventListener(
+    "keydown",
+    (event) => {
+      const by = keys[event.key];
+      if (by !== undefined) {
+        event.preventDefault();
+        event.stopPropagation();
+        turn(by);
+        settle?.();
+      }
+    },
+    { signal },
+  );
+  const seen = new ResizeObserver(repaint);
+  seen.observe(node);
   document.fonts.ready.then(repaint);
 
   return {
@@ -69,6 +81,11 @@ export function wheel({ name, ribsAcross, turn, settle, keys, look }: Given): Wh
       node.setAttribute("aria-valuenow", String(Number(next.place.toFixed(2))));
       node.setAttribute("aria-valuetext", next.words);
       repaint();
+    },
+    dispose() {
+      over.abort();
+      stopDrag();
+      seen.disconnect();
     },
   };
 }

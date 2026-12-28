@@ -180,6 +180,11 @@ export function openViews(given: Given) {
 
   return {
     page,
+    dispose(): void {
+      for (const part of [wall, strip, overview, beside, result]) {
+        part.dispose();
+      }
+    },
     get now(): View {
       return view;
     },
