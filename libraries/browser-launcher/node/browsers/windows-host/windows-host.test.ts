@@ -1,0 +1,239 @@
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { randomUUID } from "node:crypto";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import test, { type TestContext } from "node:test";
+
+const folder = import.meta.dirname;
+const chromium = readFileSync(join(folder, "run-chromium.ps1"), "utf8");
+const shortcuts = readFileSync(join(folder, "restore-shortcuts.ps1"), "utf8");
+
+test("Chromium uses its run's profile for launch and registry cleanup", () => {
+  assert.doesNotMatch(chromium, /\$profileName\s*=\s*['"]Agents['"]|--profile-directory=Agents/i);
+  assert.match(chromium, /\$profilePrefix\s*=\s*'Agents'/);
+  assert.match(chromium, /function Get-ProfileName[^}]*Split-Path \$RunFolder -Leaf/);
+  assert.match(chromium, /"\$profilePrefix-\$safe"/);
+  assert.match(chromium, /\$profileName\s*=\s*Get-ProfileName \$PSScriptRoot/);
+  assert.match(chromium, /--profile-directory=\$profileName/);
+  assert.match(chromium, /PreferenceMACs\\\$profileName/);
+});
+
+test("the named mutex covers shared state even after abandonment", () => {
+  assert.match(shortcuts, /\$shellMutexName = '[^']+'/);
+  assert.match(shortcuts, /\$shellMutexMilliseconds = [1-9]\d+/);
+  assert.match(shortcuts, /\[Threading\.Mutex\]::new\(\$false, \$shellMutexName\)/);
+  assert.match(shortcuts, /\.WaitOne\(\$shellMutexMilliseconds\)/);
+  assert.match(shortcuts, /catch \[Threading\.AbandonedMutexException\]/);
+  assert.match(shortcuts, /finally\s*\{\s*\$mutex\.ReleaseMutex\(\)/);
+  assert.match(shortcuts, /finally\s*\{\s*\$mutex\.Dispose\(\)/);
+  assert.match(shortcuts, /function Update-RunState[^}]*Invoke-ShellTurn/);
+});
+
+test("only the last Edge owner can remove PrefsEnclave values", () => {
+  assert.match(chromium, /if \(\$isEdge\) \{ Save-EdgeMarks \}/);
+  assert.match(chromium, /finally\s*\{\s*try\s*\{\s*if \(\$isEdge\) \{ Restore-EdgeMarks \}/);
+  const removal = /Remove-ItemProperty\b/g;
+  assert.equal([...chromium.matchAll(removal)].length, 1);
+  assert.match(
+    chromium,
+    /function Restore-EdgeMarks[^}]*Update-RunState [^}]*-Leaving[^}]*if \(\$state\.Runs\.Count -eq 0\)[\s\S]*?Remove-ItemProperty -LiteralPath \$edgeMarks/,
+  );
+});
+
+const limitMilliseconds = 30_000;
+function run(script: string, env = process.env) {
+  return spawnSync(
+    "pwsh",
+    ["-NoProfile", "-Command", `$ErrorActionPreference = 'Stop'\n${script}`],
+    {
+      cwd: folder,
+      encoding: "utf8",
+      env,
+      timeout: limitMilliseconds,
+    },
+  );
+}
+
+function output(result: ReturnType<typeof run>): string {
+  if (result.error) {
+    throw result.error;
+  }
+  assert.equal(result.status, 0, result.stderr);
+  return result.stdout.trim();
+}
+
+const parsed = run(`
+  foreach ($script in 'run-chromium.ps1', 'restore-shortcuts.ps1') {
+    $errors = $null
+    [void][Management.Automation.Language.Parser]::ParseFile(
+      (Resolve-Path $script).Path, [ref]$null, [ref]$errors)
+    if ($errors) { throw ($errors -join [Environment]::NewLine) }
+  }
+`);
+const absent = (parsed.error as NodeJS.ErrnoException | undefined)?.code === "ENOENT";
+const requiresPowerShell = { skip: absent && "pwsh is absent from PATH" };
+
+function loadChromium(): string {
+  assert.match(chromium, /if \(\$MyInvocation.InvocationName -eq '\.'\) \{ return \}/);
+  return ". ./run-chromium.ps1";
+}
+
+test("PowerShell parses both Windows host scripts", requiresPowerShell, () => {
+  output(parsed);
+});
+
+test("the sanitized leaf keeps distinct registry names", requiresPowerShell, () => {
+  const names = output(
+    run(`
+      ${loadChromium()}
+      Get-ProfileName 'parent folder/capture-42-first'
+      Get-ProfileName 'parent folder/capture-42-second'
+      Get-ProfileName 'parent folder/capture-42-a b'
+      Get-ProfileName 'parent folder/capture-42-a?b'
+      Get-ProfileName 'parent folder/capture-42-FIRST'
+    `),
+  ).split(/\r?\n/);
+  assert.equal(names.length, 5);
+  assert.equal(names[0], "Agents-capture-42-first");
+  for (const name of names) {
+    assert.match(name, /^Agents-[a-z0-9_-]+$/i);
+  }
+  assert.equal(new Set(names.map((name) => name.toLowerCase())).size, names.length);
+});
+
+function fixture(t: TestContext) {
+  const root = mkdtempSync(join(tmpdir(), "shell-files-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const base = join(root, "Microsoft", "Windows");
+  const jumps = join(base, "Recent", "CustomDestinations");
+  mkdirSync(jumps, { recursive: true });
+  const state = join(root, "baseline.json");
+  const env = {
+    ...process.env,
+    APPDATA: root,
+    LOCALAPPDATA: root,
+    SHELL_BASE: base,
+    SHELL_STATE: state,
+    SHELL_MUTEX: `AgentBrowserTest-${randomUUID()}`,
+    JUMP_LIST: join(jumps, "user.customDestinations-ms"),
+  };
+  const execute = (code: string): string => output(run(`${loadShell}\n${code}`, env));
+  return { execute, state, list: env.JUMP_LIST, jumps };
+}
+
+const loadShell = `
+  . ./restore-shortcuts.ps1 -BasePath $env:SHELL_BASE -StatePath $env:SHELL_STATE
+  $shellMutexName = $env:SHELL_MUTEX
+`;
+
+test("another process can enter only after the shell turn ends", requiresPowerShell, (t) => {
+  const { execute } = fixture(t);
+  const result = execute(`
+    $probe = @'
+      $ErrorActionPreference = 'Stop'
+      ${loadShell}
+      $shellMutexMilliseconds = 0
+      try { Invoke-ShellTurn { 'entered' } }
+      catch {
+        if ($_.Exception.Message -notlike 'No turn*') { throw }
+        'blocked'
+      }
+'@
+    Invoke-ShellTurn { & pwsh -NoProfile -Command $probe }
+    & pwsh -NoProfile -Command $probe
+  `);
+  assert.deepEqual(result.split(/\r?\n/), ["blocked", "entered"]);
+});
+
+const clean = Buffer.from([0, 255, 1, 42, 0]);
+const startFirst = String.raw`
+  $runName = 'capture-11-first'
+  Save-ShellFile
+  [IO.File]::WriteAllText($env:JUMP_LIST, 'runs\capture-11-first\profile')
+`;
+const startSecond = String.raw`
+  $runName = 'capture-22-second'
+  Save-ShellFile
+  $path = [Text.Encoding]::Unicode.GetBytes('runs\capture-22-second\profile')
+  [IO.File]::WriteAllBytes($env:JUMP_LIST, [byte[]]@(0xff) + $path)
+`;
+
+test("a second process recovers the clean jump list", requiresPowerShell, (t) => {
+  const { execute, state, list } = fixture(t);
+  writeFileSync(list, clean);
+  const saved = execute(`
+    ${startFirst}
+    $second = @'
+      $ErrorActionPreference = 'Stop'
+      ${loadShell}
+      ${startSecond}
+      Restore-ShellFile
+'@
+    & pwsh -NoProfile -Command $second
+    if ($LASTEXITCODE) { throw 'Second owner failed' }
+    [Convert]::ToBase64String([IO.File]::ReadAllBytes($env:JUMP_LIST))
+    Restore-ShellFile
+  `);
+  assert.equal(saved, clean.toString("base64"));
+  assert.deepEqual(readFileSync(list), clean);
+  assert.equal(existsSync(state), false);
+});
+
+test("the first owner can leave before the second restores", requiresPowerShell, (t) => {
+  const { execute, state, list } = fixture(t);
+  writeFileSync(list, clean);
+  execute(`
+    ${startFirst}
+    ${startSecond}
+    $runName = 'capture-11-first'
+    Restore-ShellFile
+    if (-not [IO.File]::Exists($env:JUMP_LIST)) { throw 'Lost the user file' }
+    $runName = 'capture-22-second'
+    Restore-ShellFile
+  `);
+  assert.deepEqual(readFileSync(list), clean);
+  assert.equal(existsSync(state), false);
+});
+
+test("only a new jump list from this run can be deleted", requiresPowerShell, (t) => {
+  const { execute, list, jumps } = fixture(t);
+  const created = join(jumps, "new");
+  const unrelated = join(jumps, "unrelated");
+  const similar = join(jumps, "similar");
+  writeFileSync(list, String.raw`runs\capture-33-older\profile`);
+  writeFileSync(unrelated, clean);
+  execute(`
+    ${startFirst}
+    [IO.File]::Copy($env:JUMP_LIST, (Join-Path (Split-Path $env:JUMP_LIST) 'new'))
+    $similar = Join-Path (Split-Path $env:JUMP_LIST) 'similar'
+    [IO.File]::WriteAllText($similar, 'runs\\capture-11-firstNext\\profile')
+    Restore-ShellFile
+  `);
+  assert.equal(existsSync(list), true);
+  assert.equal(existsSync(created), false);
+  assert.equal(existsSync(similar), true);
+  assert.deepEqual(readFileSync(unrelated), clean);
+});
+
+test("overlapping Edge owners leave each other's marks alone", requiresPowerShell, (t) => {
+  const { execute } = fixture(t);
+  const removed = execute(`
+    ${loadChromium()}
+    function Get-EdgeMarks { $script:marks }
+    function Remove-ItemProperty { param($LiteralPath, $Name) $Name }
+    $runName = 'capture-11-first'
+    $marks = @('original')
+    Save-EdgeMarks
+    $marks += 'first'
+    $runName = 'capture-22-second'
+    Save-EdgeMarks
+    $marks += 'second'
+    $runName = 'capture-11-first'
+    if (Restore-EdgeMarks) { throw 'Removed a mark while Edge was active' }
+    $runName = 'capture-22-second'
+    Restore-EdgeMarks
+  `);
+  assert.deepEqual(removed.split(/\r?\n/), ["first", "second"]);
+});

@@ -3,7 +3,7 @@
  * Measuring asks the browser for a layout, so it is done only for new words, a new size of the
  * window, and a lever that was not seen before.
  */
-export function stacking(lever: HTMLElement): (now: { readonly hasNewWords: boolean }) => void {
+export function stacking(lever: HTMLElement) {
   let isMeasured = false;
   const fit = ({ hasNewWords }: { readonly hasNewWords: boolean }): void => {
     isMeasured &&= !hasNewWords;
@@ -17,6 +17,7 @@ export function stacking(lever: HTMLElement): (now: { readonly hasNewWords: bool
     );
     lever.classList.toggle("stacked", isTight);
   };
-  addEventListener("resize", () => fit({ hasNewWords: true }));
-  return fit;
+  const over = new AbortController();
+  addEventListener("resize", () => fit({ hasNewWords: true }), { signal: over.signal });
+  return { fit, dispose: () => over.abort() };
 }

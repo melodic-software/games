@@ -20,7 +20,7 @@ interface Given {
 const [wholeInUnits, nearInUnits] = [6, 24];
 const [mostColumnsAlone, mostColumns] = [3, 4];
 
-function foldedWords(spoken: string): HTMLElement {
+function foldedWords(spoken: string) {
   const text = make("p", { class: "said-text" }, spoken);
   const more = make("button", { type: "button", class: "more", hidden: true });
   const place = make("div", { class: "said-more" }, text, more);
@@ -35,8 +35,9 @@ function foldedWords(spoken: string): HTMLElement {
     isOpen = !isOpen;
     look();
   });
-  new ResizeObserver(look).observe(place);
-  return place;
+  const seen = new ResizeObserver(look);
+  seen.observe(place);
+  return { node: place, dispose: () => seen.disconnect() };
 }
 
 function nearLook({ show, spot }: Kept, unit: number): HTMLElement {
@@ -52,7 +53,18 @@ export function openResult({ plan, go, write, finish }: Given) {
   const isAlone = plan.questions.length === 1;
   const said = make("div", { class: "all-said" });
   const saidPlace = make("div", { class: "said-place" }, said);
-  softEnd(saidPlace);
+  const stopSaid = softEnd(saidPlace);
+  const folded: ReturnType<typeof foldedWords>[] = [];
+  const forgetFolded = (): void => {
+    for (const one of folded.splice(0)) {
+      one.dispose();
+    }
+  };
+  const fold = (spoken: string): HTMLElement => {
+    const one = foldedWords(spoken);
+    folded.push(one);
+    return one.node;
+  };
   const field = wordsField(
     { "aria-label": word("result.elseName"), placeholder: word("result.ask") },
     write,
@@ -82,7 +94,7 @@ export function openResult({ plan, go, write, finish }: Given) {
         "div",
         { class: "said", "data-verdict": own?.verdict ?? "" },
         optionTile(one, { answer, go, wide: "24vw", saysOpen: true }),
-        spoken ? foldedWords(spoken) : undefined,
+        spoken ? fold(spoken) : undefined,
       );
     });
     const tiles = make("div", { class: "said-tiles" }, ...cards);
@@ -125,7 +137,12 @@ export function openResult({ plan, go, write, finish }: Given) {
 
   return {
     node,
+    dispose(): void {
+      forgetFolded();
+      stopSaid();
+    },
     show(answer: LookAnswer): void {
+      forgetFolded();
       putWords(field, answer.words);
       said.replaceChildren(
         make("h1", {}, word("result.title")),

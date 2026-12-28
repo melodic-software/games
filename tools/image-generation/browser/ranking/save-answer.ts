@@ -41,12 +41,17 @@ export function openSaving(visit: string, tell: (problem: string) => void) {
     }
   }
 
-  addEventListener("pagehide", () => {
-    takeWaiting();
-    if (onTheWay.size > 0) {
-      void sendOnTheWay(true);
-    }
-  });
+  const over = new AbortController();
+  addEventListener(
+    "pagehide",
+    () => {
+      takeWaiting();
+      if (onTheWay.size > 0) {
+        void sendOnTheWay(true);
+      }
+    },
+    { signal: over.signal },
+  );
 
   return {
     save(change: ChangedSet): void {
@@ -55,6 +60,7 @@ export function openSaving(visit: string, tell: (problem: string) => void) {
         running = undefined;
       });
     },
+    dispose: (): void => over.abort(),
     settled: (): Promise<void> => running ?? Promise.resolve(),
   };
 }

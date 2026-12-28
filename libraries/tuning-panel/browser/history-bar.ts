@@ -6,6 +6,7 @@ import { word } from "./strings.ts";
 
 interface HistoryBar extends PanelPiece {
   goBy(steps: number): void;
+  dispose(): void;
 }
 
 /** Every change is one rib on a wheel. Turning it goes back and forth through them. */
@@ -69,5 +70,5 @@ export function historyBar(book: ValueBook, touched: (subject: string) => void):
       marks: [{ at: 0, words: word("history.start") }],
     });
   }
-  return { node, show, goBy };
+  return { node, show, goBy, dispose: () => past.dispose() };
 }

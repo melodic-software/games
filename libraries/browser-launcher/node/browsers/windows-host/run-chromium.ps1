@@ -1,8 +1,45 @@
-param([Parameter(Mandatory)][string]$File, [Parameter(Mandatory)][string]$Title, [string]$Program)
+param([string]$File, [string]$Title, [string]$Program)
 
+$profilePrefix = 'Agents'
+$edgeMarks = 'HKCU:\Software\Microsoft\Edge\PrefsEnclave'
+
+function Get-ProfileName {
+    param([string]$RunFolder)
+    $leaf = Split-Path $RunFolder -Leaf
+    # Why: Windows registry keys are case-insensitive; hex-escaping keeps case and punctuation distinct.
+    $safe = $leaf -creplace '[^a-z0-9-]', { '_{0:x4}' -f [int][char]$_.Value }
+    "$profilePrefix-$safe"
+}
+
+function Get-EdgeMarks {
+    if (Test-Path -LiteralPath $edgeMarks) {
+        (Get-Item -LiteralPath $edgeMarks).GetValueNames()
+    }
+}
+
+function Save-EdgeMarks {
+    Update-RunState "$StatePath.edge" {
+        param($state)
+        if ($state.Runs.Count -eq 0) { $state.Marks = @(Get-EdgeMarks) }
+    }
+}
+
+function Restore-EdgeMarks {
+    Update-RunState "$StatePath.edge" -Leaving -Change {
+        param($state)
+        if ($state.Runs.Count -eq 0) {
+            Get-EdgeMarks | Where-Object { $_ -notin $state.Marks } |
+                ForEach-Object { Remove-ItemProperty -LiteralPath $edgeMarks -Name $_ }
+        }
+    }
+}
+
+if ($MyInvocation.InvocationName -eq '.') { return }
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
-$profileName = 'Agents'
+if (-not $File -or -not $Title) { throw 'File and Title are required.' }
+$profileName = Get-ProfileName $PSScriptRoot
+$isEdge = $File -eq 'msedge.exe'
 
 . (Join-Path $PSScriptRoot 'find-program.ps1')
 if (-not $Program) { $Program = Find-Program $File $Title }
@@ -10,31 +47,30 @@ if (-not $Program) { $Program = Find-Program $File $Title }
 . (Join-Path $PSScriptRoot 'restore-shortcuts.ps1')
 . (Join-Path $PSScriptRoot 'end-of-run.ps1')
 Save-ShellFile
-$edgeMarks = 'HKCU:\Software\Microsoft\Edge\PrefsEnclave'
-$marksBefore = (Get-Item $edgeMarks -ErrorAction SilentlyContinue)?.GetValueNames()
+try {
+    if ($isEdge) { Save-EdgeMarks }
+    $env:TEMP = $env:TMP = (New-Item -ItemType Directory -Force (Join-Path $PSScriptRoot 'temporary')).FullName
 
-$env:TEMP = $env:TMP = (New-Item -ItemType Directory -Force (Join-Path $PSScriptRoot 'temporary')).FullName
-
-$browser = Start-Process -FilePath $Program -PassThru -ArgumentList @(
-    '--headless=new'
-    '--remote-debugging-port=0'
-    "--user-data-dir=`"$(Join-Path $PSScriptRoot 'profile')`""
-    "--profile-directory=$profileName"
-    '--no-first-run'
-    '--disable-component-update'
-    '--disable-background-networking'
-    '--mute-audio'
-    'about:blank'
-)
-
-Wait-End $browser
-Restore-ShellFile
-foreach ($maker in 'Google\Chrome', 'Microsoft\Edge') {
-    Remove-Item "HKCU:\Software\$maker\PreferenceMACs\$profileName" -Recurse -ErrorAction SilentlyContinue
-}
-if ($File -eq 'msedge.exe') {
-    (Get-Item $edgeMarks -ErrorAction SilentlyContinue)?.GetValueNames() |
-        Where-Object { $_ -notin $marksBefore } |
-        ForEach-Object { Remove-ItemProperty -LiteralPath $edgeMarks -Name $_ }
+    $browser = Start-Process -FilePath $Program -PassThru -ArgumentList @(
+        '--headless=new'
+        '--remote-debugging-port=0'
+        "--user-data-dir=`"$(Join-Path $PSScriptRoot 'profile')`""
+        "--profile-directory=$profileName"
+        '--no-first-run'
+        '--disable-component-update'
+        '--disable-background-networking'
+        '--mute-audio'
+        'about:blank'
+    )
+    Wait-End $browser
+} finally {
+    try {
+        if ($isEdge) { Restore-EdgeMarks }
+        foreach ($maker in 'Google\Chrome', 'Microsoft\Edge') {
+            Remove-Item -LiteralPath "HKCU:\Software\$maker\PreferenceMACs\$profileName" -Recurse -ErrorAction SilentlyContinue
+        }
+    } finally {
+        Restore-ShellFile
+    }
 }
 Remove-RunFolder
