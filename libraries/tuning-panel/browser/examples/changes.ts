@@ -7,7 +7,7 @@ const styles = new URL("./changes.css", import.meta.url).href;
 const screen = openScreen({ name: "changes", styles: [styles] });
 const book = new ValueBook([kites]);
 const cameWith = book.settingsOf(subject);
-const lastTime = Date.UTC(2026, 11, 24, 18, 30);
+const lastTime = Date.parse("2026-12-24T18:30Z");
 book.load(subject, { name: "Last time", settings: { windSpeed: 12, gusts: false } });
 book.remember(subject, [
   { id: "windSpeed", from: 9, to: 12, by: "friend", at: lastTime },

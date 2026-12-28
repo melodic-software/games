@@ -27,7 +27,9 @@ async function colorFromScreenUnlessEscaped(): Promise<string | undefined> {
   }
 }
 
+const highest: Mix = { hue: 360, strength: 100, light: 100 };
 const strongest = 0.32;
+const faintestWithHue = 0.004;
 const stops = 13;
 useMode(modeRgb);
 const toOklch = useMode(modeOklch);
@@ -35,7 +37,12 @@ const toOklch = useMode(modeOklch);
 const asColor = ({ hue, strength, light }: Mix): string =>
   formatHex(
     clampChroma(
-      { mode: "oklch", l: light / 100, c: (strength / 100) * strongest, h: hue },
+      {
+        mode: "oklch",
+        l: light / highest.light,
+        c: (strength / highest.strength) * strongest,
+        h: hue,
+      },
       "oklch",
     ),
   );
@@ -43,9 +50,9 @@ const asColor = ({ hue, strength, light }: Mix): string =>
 function asMix(color: string, before: Mix): Mix {
   const { l = 0, c = 0, h } = toOklch(color) ?? {};
   return {
-    hue: h === undefined || c < 0.004 ? before.hue : h,
-    strength: Math.min(100, (c / strongest) * 100),
-    light: l * 100,
+    hue: h === undefined || c < faintestWithHue ? before.hue : h,
+    strength: Math.min(highest.strength, (c / strongest) * highest.strength),
+    light: l * highest.light,
   };
 }
 
@@ -59,9 +66,9 @@ export function colorMixer({ name, known, change, settle }: Given): ColorMixer {
   let mix: Mix = { hue: 30, strength: 50, light: 50 };
   let sent = "";
   const parts = [
-    { part: "hue", words: word("color.hue"), max: 360 },
-    { part: "strength", words: word("color.strength"), max: 100 },
-    { part: "light", words: word("color.light"), max: 100 },
+    { part: "hue", words: word("color.hue"), max: highest.hue },
+    { part: "strength", words: word("color.strength"), max: highest.strength },
+    { part: "light", words: word("color.light"), max: highest.light },
   ] as const;
 
   function give(next: Mix): void {

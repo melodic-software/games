@@ -11,6 +11,8 @@ import { kites, paint, sky } from "@melodic-software/tuning-values/fixture-value
 
 import { kiteBox, paintKite, paintSky, settingsOf } from "./kite-drawing.ts";
 
+const shareAcrossWindow = { alone: 0.36, setA: 0.22, setB: 0.5 };
+
 const canvas = make("canvas");
 const styles = new URL("./page.css", import.meta.url).href;
 const screen = openScreen({ name: "kites", styles: [styles] });
@@ -25,10 +27,10 @@ const picture = screen.drawing(() => {
   const settings = (slot?: "A" | "B") =>
     settingsOf(panel.valuesOf("kites", slot), panel.valuesOf("paint", slot));
   if (isBoth) {
-    paintKite(pen, settings("A"), 0.22);
-    paintKite(pen, settings("B"), 0.5);
+    paintKite(pen, settings("A"), shareAcrossWindow.setA);
+    paintKite(pen, settings("B"), shareAcrossWindow.setB);
   } else {
-    paintKite(pen, settings(), 0.36);
+    paintKite(pen, settings(), shareAcrossWindow.alone);
   }
 });
 
@@ -65,7 +67,7 @@ day.onChange(showDay);
 const help = keyHelp({ actions: panel.keys, comfort: screen.comfort, also: panel.also });
 const showTails = (): void =>
   panel.showPart({ title: "Sail and tail", subject: "kites", ids: ["billow", "tails"] }, [
-    kiteBox(0.36),
+    kiteBox(shareAcrossWindow.alone),
   ]);
 const bar = make(
   "div",
