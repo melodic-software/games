@@ -67,7 +67,8 @@ try {
     try {
         if ($isEdge) { Restore-EdgeMark }
         foreach ($maker in 'Google\Chrome', 'Microsoft\Edge') {
-            Remove-Item -LiteralPath "HKCU:\Software\$maker\PreferenceMACs\$profileName" -Recurse -ErrorAction SilentlyContinue
+            $macKey = "HKCU:\Software\$maker\PreferenceMACs\$profileName"
+            Remove-Item -LiteralPath $macKey -Recurse -ErrorAction SilentlyContinue
         }
     } finally {
         Restore-ShellFile

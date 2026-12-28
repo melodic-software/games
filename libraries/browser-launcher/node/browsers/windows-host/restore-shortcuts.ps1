@@ -20,8 +20,7 @@ function Invoke-ShellTurn {
         if (-not $isHeld) { throw "No turn at the shell files within $shellMutexMilliseconds ms." }
         try { & $Work }
         finally { $mutex.ReleaseMutex() }
-    }
-    finally { $mutex.Dispose() }
+    } finally { $mutex.Dispose() }
 }
 
 # Why: owners can finish in either order, so the baseline must outlive the first owner's run folder.
