@@ -26,6 +26,10 @@ test("a number without a name is found where it stands", () => {
     ["f(Math.PI / 3, Math.PI + 4);", [3, 4]],
     ["argv.slice(3);", [3]],
     ["names.slice(2);", [2]],
+    ["f(asked ?? 280);", [280]],
+    ["new Set([200, 204]);", [200, 204]],
+    ["f((a * Math.PI) / 180);", [180]],
+    ['f(path.split("/").slice(0, 2));', [2]],
   ] as const) {
     assert.deepEqual(numbersIn(source), values, source);
   }
@@ -44,6 +48,9 @@ test("a name counts wherever it stands", () => {
     "const corners = [[...first, 0.3], [, 0.4]];",
     "f(-0.5 * a, a * -2, 0.5 - a, 180 / Math.PI, -Math.PI * 2);",
     "Number.parseInt(text, 16); JSON.stringify(all, null, 2); n.toFixed(4);",
+    'n.toString(16).padStart(8, "0"); process.argv.slice(2);',
+    "draw({ width: 0.4 });",
+    "f(0, a - 1);",
   ]) {
     assert.deepEqual(numbersIn(source), [], source);
   }
