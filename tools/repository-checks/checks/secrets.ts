@@ -12,7 +12,9 @@ interface Finding {
 
 const foundSomething = 3;
 
-export function checkSecrets({ root, files, outgoing }: Repository, report: Report): void {
+type Scanned = Pick<Repository, "root" | "files" | "outgoing">;
+
+export function checkSecrets({ root, files, outgoing }: Scanned, report: Report): void {
   const inFiles = scan(root, ["dir", "."], report);
   if (!inFiles) {
     return;
