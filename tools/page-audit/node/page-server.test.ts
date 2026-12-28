@@ -130,6 +130,11 @@ describe("servers that each wait for something else", { concurrency: 2 }, () => 
       assert.match(problem ?? "", /ended with exit code 7 during the capture.*The map is gone/s);
     });
 
+    test("a server whose shell reports a signal is told with the name of the signal", async () => {
+      const problem = await describeAfter("(exit 143)");
+      assert.match(problem ?? "", /ended by SIGTERM before it answered/);
+    });
+
     test("a server that ends as planned is no problem", async () => {
       const problem = await describeAfter(serveWith("ends as planned"), async (server) => {
         await visit(server);
