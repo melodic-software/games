@@ -21,8 +21,16 @@ export interface Search {
   readonly fix: string;
 }
 
-function before(root: string): Known | undefined {
+function before(root: string, report: Report): Known | undefined {
   const { status, output } = run("git", ["merge-base", "HEAD", "origin/main"], { cwd: root });
+  if (status !== 0 && askGit(root, "rev-parse", "--is-shallow-repository").trim() === "true") {
+    report.refuse(
+      list,
+      "can't be compared with main in a clone without history",
+      "Fetch it: git fetch --unshallow origin. In a workflow, give the checkout fetch-depth: 0",
+    );
+    return undefined;
+  }
   const commits = status === 0 ? [output.trim(), "HEAD"] : ["HEAD"];
   for (const commit of commits) {
     const version = `${commit}:${list}`;
@@ -66,7 +74,7 @@ function readKnown({ root, files }: CodeFiles, report: Report): Known {
     report.refuse(list, "needs a list of files", "Give each file its counts");
     return {};
   }
-  const old = before(root);
+  const old = before(root, report);
   const valid: Known = Object.create(null);
   for (const [path, counts] of Object.entries(known)) {
     if (!isRecord(counts) || !Object.keys(counts).length) {
