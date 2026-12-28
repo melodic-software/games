@@ -352,8 +352,10 @@ refuses(
   /index\.ts:1 is shared, but knows one game: games\/kites/,
   (root) => put(root, `${tool}/core/index.ts`, 'export const isWindy = game === "kites";\n'),
 );
-refuses("an example that breaks its own format", /count\.example\.json It needs "count"/, (root) =>
-  put(root, `${tool}/schemas/count.example.json`, {}),
+refuses(
+  "an example that breaks its own format",
+  /count\.example\.json It needs "count"\. Follow libraries\/counting\/schemas\/count\.schema\.json$/,
+  (root) => put(root, `${tool}/schemas/count.example.json`, {}),
 );
 accepts("the examples of a format in a folder of their own", (root) => {
   rmSync(join(root, `${tool}/schemas/count.example.json`));

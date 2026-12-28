@@ -75,7 +75,7 @@ jobs:
             run: node tools/repository-checks/commands/check.ts --files-only
 
   check-capabilities:
-    name: Check Capabilities (${{ matrix.shard }}/2)
+    name: Check Capabilities (${{ matrix.shard }}/4)
     needs: [detect-games-changes]
     if: ${{ !cancelled() && !contains(needs.detect-games-changes.outputs.results, '"code":"false"') }}
     runs-on: ${{ vars.RUNNER_ROLE_BUILD || 'ubuntu-24.04' }}
@@ -83,7 +83,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2]
+        shard: [1, 2, 3, 4]
     steps:
       - name: Check out repository
         uses: actions/checkout@v7
@@ -109,7 +109,7 @@ jobs:
       - name: Test shared capability tools
         env:
           SHARD: ${{ matrix.shard }}
-        run: node tools/repository-checks/commands/check.ts --skip-self-tests --only tools --tool-shard "$SHARD/2"
+        run: node tools/repository-checks/commands/check.ts --skip-self-tests --only tools --tool-shard "$SHARD/4"
 
   check-engines:
     name: Check Engines

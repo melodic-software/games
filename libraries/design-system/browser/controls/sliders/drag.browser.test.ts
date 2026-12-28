@@ -16,4 +16,13 @@ test("After a wheel was turned, the game under it heard no key.", inBrowser, asy
   await wheel.focus();
   await wheel.click();
   assert.ok(await wheel.evaluate((one) => one.matches(":focus")), "who had the keyboard keeps it");
+
+  const picture = (): Promise<string> =>
+    wheel.locator("canvas").evaluate(async (canvas: HTMLCanvasElement) => {
+      await new Promise((painted) => requestAnimationFrame(() => requestAnimationFrame(painted)));
+      return canvas.toDataURL();
+    });
+  const before = await picture();
+  await page.keyboard.press("ArrowLeft");
+  assert.notEqual(await picture(), before, "its ribs are painted where it stands now");
 });

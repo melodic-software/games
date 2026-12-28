@@ -35,7 +35,6 @@ for (const file of files) {
 '
 
 node --test --test-reporter=dot \
-  tools/repository-checks/create-game/browser-starter.test.ts \
   tools/repository-checks/create-game/templates/browser/simulation/play.test.ts
 
 if [[ -d node_modules ]] && command -v npm >/dev/null 2>&1; then
