@@ -70,7 +70,7 @@ export function lookingTools({ table, looking, counted, tell }: Given) {
   const match = cap({ words: word("look.match"), shortcut: "M" }, toggleMatching, "small");
   match.title = word("look.match.help");
 
-  looking.onChange(({ zoom: near }) => {
+  const stopLooking = looking.onChange(({ zoom: near }) => {
     const times = near.toFixed(1);
     say(zoomWords, `${times}×`);
     whole.disabled = looking.isWhole;
@@ -216,6 +216,11 @@ export function lookingTools({ table, looking, counted, tell }: Given) {
       match,
       make("div", { class: "zoom" }, zoom.node, zoomWords, whole),
     ),
+    dispose(): void {
+      clearTimeout(fading);
+      stopLooking();
+      zoom.dispose();
+    },
     matchingKeys,
     keys,
     showMatching,

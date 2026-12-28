@@ -15,6 +15,7 @@ interface Given<Value extends string> {
 export interface Lever<Value extends string> {
   readonly node: HTMLElement;
   show(value: Value): void;
+  dispose(): void;
   /** A few small words under one of the choices. */
   note(value: Value, words: string): void;
   /** A small letter on the word that the other set has chosen. */
@@ -50,7 +51,7 @@ export function lever<Value extends string>(given: Given<Value>): Lever<Value> {
     ...stops,
   );
   node.style.setProperty("--stops", String(options.length));
-  const fit = look === "roomy" ? stacking(node) : undefined;
+  const layout = look === "roomy" ? stacking(node) : undefined;
 
   function show(value: Value): void {
     now = value;
@@ -61,7 +62,7 @@ export function lever<Value extends string>(given: Given<Value>): Lever<Value> {
       stop.setAttribute("aria-checked", String(index === place));
       stop.tabIndex = index === Math.max(0, place) ? 0 : -1;
     });
-    fit?.({ hasNewWords: false });
+    layout?.fit({ hasNewWords: false });
   }
   function pick(value: Value): void {
     if (value !== now) {
@@ -85,12 +86,13 @@ export function lever<Value extends string>(given: Given<Value>): Lever<Value> {
   return {
     node,
     show,
+    dispose: () => layout?.dispose(),
     note(value, words) {
       const note = notes[placeOf(value)];
       if (note && note.textContent !== words) {
         note.textContent = words;
         note.hidden = words === "";
-        fit?.({ hasNewWords: true });
+        layout?.fit({ hasNewWords: true });
       }
     },
     mark(letter, value) {

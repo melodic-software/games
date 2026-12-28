@@ -12,7 +12,7 @@ const fieldOf = (page: Page) => page.getByRole("textbox", { name: "Your idea" })
 const keyOf = (page: Page) => page.getByRole("button", { name: "Send" });
 const picturesOf = (page: Page) => page.getByRole("button", { name: "Leave this picture out" });
 
-const give = (page: Page, how: "drop" | "paste", kind = "image/png"): Promise<void> =>
+const give = (page: Page, how: "drop" | "paste", kind = "image/png"): Promise<boolean> =>
   fieldOf(page).evaluate(
     async (field, [way, type]) => {
       const canvas = document.createElement("canvas");
@@ -23,14 +23,22 @@ const give = (page: Page, how: "drop" | "paste", kind = "image/png"): Promise<vo
       const data = new DataTransfer();
       data.items.add(new File([blob ?? ""], "a", { type }));
       const about = { bubbles: true, composed: true, cancelable: true };
-      field.dispatchEvent(
+      const event =
         way === "drop"
           ? new DragEvent("drop", { ...about, dataTransfer: data })
-          : new ClipboardEvent("paste", { ...about, clipboardData: data }),
-      );
+          : new ClipboardEvent("paste", { ...about, clipboardData: data });
+      field.dispatchEvent(event);
+      return event.defaultPrevented;
     },
     [how, kind] as const,
   );
+
+test("a disposed writing box stops handling pasted files", inBrowser, async (t) => {
+  const page = await openBox(t);
+  assert.equal(await give(page, "paste"), true);
+  await page.evaluate("box.dispose()");
+  assert.equal(await give(page, "paste"), false);
+});
 
 test("When sending failed, the words and pictures were gone.", inBrowser, async (t) => {
   const page = await openBox(t);

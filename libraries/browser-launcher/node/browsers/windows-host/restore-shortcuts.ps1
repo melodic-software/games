@@ -1,14 +1,85 @@
-$runName = Split-Path $PSScriptRoot -Leaf
-$anyRun = '\\capture-\d+-\w+\\'
-$places = "$env:APPDATA\Microsoft\Windows"
-$shellFiles = "$places\Recent\CustomDestinations\*", "$places\Start Menu\Programs\*Firefox*.lnk"
+param(
+    [string]$BasePath = "$env:APPDATA\Microsoft\Windows",
+    [string]$StatePath = "$env:LOCALAPPDATA\AgentBrowserShell.json",
+    [string]$RunName = (Split-Path $PSScriptRoot -Leaf)
+)
+
+$script:shellBasePath = $BasePath
+$script:shellStatePath = $StatePath
+$script:shellRunName = $RunName
+$anyRun = 'capture-\d+-\w+'
+$shellMutexName = 'Local\AgentBrowserShellFiles'
+$shellMutexMilliseconds = 30000
+
+function Invoke-ShellTurn {
+    param([scriptblock]$Work)
+    $mutex = [Threading.Mutex]::new($false, $shellMutexName)
+    try {
+        try { $isHeld = $mutex.WaitOne($shellMutexMilliseconds) }
+        catch [Threading.AbandonedMutexException] { $isHeld = $true }
+        if (-not $isHeld) { throw "No turn at the shell files within $shellMutexMilliseconds ms." }
+        try { & $Work }
+        finally { $mutex.ReleaseMutex() }
+    } finally { $mutex.Dispose() }
+}
+
+# Why: owners can finish in either order, so the baseline must outlive the first owner's run folder.
+function Invoke-RunState {
+    param([string]$Path, [scriptblock]$Change, [switch]$Leaving)
+    $stateFile = $Path
+    $applyChange = $Change
+    $isLeaving = $Leaving.IsPresent
+    Invoke-ShellTurn {
+        $state = if ([IO.File]::Exists($stateFile)) {
+            ConvertFrom-Json -InputObject ([IO.File]::ReadAllText($stateFile)) -AsHashtable
+        } else { @{ Runs = @{} } }
+
+        if ($isLeaving) {
+            if (-not $state.Runs.Contains($script:shellRunName)) { return }
+            $state.Runs.Remove($script:shellRunName)
+        }
+        foreach ($name in @($state.Runs.Keys)) {
+            $run = $state.Runs[$name]
+            $started = if ($run.Pid) { (Get-Process -Id $run.Pid -ErrorAction SilentlyContinue).StartTime }
+            if (-not $started -or $started.ToUniversalTime().Ticks -ne $run.Started) {
+                $state.Runs.Remove($name)
+            }
+        }
+        & $applyChange $state
+        if (-not $isLeaving) {
+            $state.Runs[$script:shellRunName] = @{
+                Pid = $PID
+                Started = (Get-Process -Id $PID).StartTime.ToUniversalTime().Ticks
+            }
+        }
+        if ($state.Runs.Count -eq 0) {
+            [IO.File]::Delete($stateFile)
+        } else {
+            # Why: atomic write-and-move ensures an abandoned mutex leaves the next owner a complete snapshot.
+            $pending = "$stateFile.new"
+            [IO.File]::WriteAllText($pending, (ConvertTo-Json $state -Compress))
+            [IO.File]::Move($pending, $stateFile, $true)
+        }
+    }
+}
+
+function Get-ShellFile {
+    $folders = @{
+        'Recent\CustomDestinations' = '*'
+        'Start Menu\Programs' = '*Firefox*.lnk'
+    }
+    foreach ($folder in $folders.Keys) {
+        try { [IO.Directory]::GetFiles((Join-Path $script:shellBasePath $folder), $folders[$folder]) }
+        catch [IO.DirectoryNotFoundException] { continue }
+    }
+}
 
 function Test-Mention {
     param([byte[]]$Bytes, [string]$Pattern)
     $utf16 = [Text.Encoding]::Unicode
     $shifted = $utf16.GetString($Bytes, [Math]::Min(1, $Bytes.Length), [Math]::Max(0, $Bytes.Length - 1))
     $readings = $utf16.GetString($Bytes), $shifted, [Text.Encoding]::Latin1.GetString($Bytes)
-    @($readings -match $Pattern).Count -gt 0
+    @($readings -match "(?<![\w-])$Pattern(?![\w-])").Count -gt 0
 }
 
 function Read-ShellFile {
@@ -18,21 +89,34 @@ function Read-ShellFile {
 }
 
 function Save-ShellFile {
-    $script:savedFiles = @{}
-    foreach ($file in Get-Item $shellFiles -ErrorAction SilentlyContinue) {
-        $bytes = Read-ShellFile $file.FullName
-        if ($null -eq $bytes) { continue }
-        if (-not (Test-Mention $bytes $anyRun)) { $script:savedFiles[$file.FullName] = $bytes }
+    Invoke-RunState $script:shellStatePath {
+        param($state)
+        $first = $state.Runs.Count -eq 0
+        if ($first) { $state.Files = @{} }
+        foreach ($file in Get-ShellFile) {
+            $bytes = Read-ShellFile $file
+            if ($null -ne $bytes -and -not (Test-Mention $bytes $anyRun)) {
+                $state.Files[$file] = [Convert]::ToBase64String($bytes)
+            } elseif ($first) {
+                # Why: a pre-existing file with no clean copy is still the user's file and must not be deleted.
+                $state.Files[$file] = $null
+            }
+        }
     }
 }
 
 function Restore-ShellFile {
-    foreach ($file in Get-Item $shellFiles -ErrorAction SilentlyContinue) {
-        $bytes = Read-ShellFile $file.FullName
-        if ($null -eq $bytes) { continue }
-        if (-not (Test-Mention $bytes ([regex]::Escape($runName)))) { continue }
-        $saved = $script:savedFiles[$file.FullName]
-        if ($null -eq $saved) { [IO.File]::Delete($file.FullName) }
-        else { [IO.File]::WriteAllBytes($file.FullName, $saved) }
+    Invoke-RunState $script:shellStatePath -Leaving -Change {
+        param($state)
+        $own = [regex]::Escape($script:shellRunName)
+        foreach ($file in Get-ShellFile) {
+            $bytes = Read-ShellFile $file
+            if ($null -eq $bytes -or -not (Test-Mention $bytes $own)) { continue }
+            if (-not $state.Files.Contains($file)) {
+                [IO.File]::Delete($file)
+            } elseif ($null -ne $state.Files[$file]) {
+                [IO.File]::WriteAllBytes($file, [Convert]::FromBase64String($state.Files[$file]))
+            }
+        }
     }
 }

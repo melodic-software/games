@@ -31,4 +31,4 @@ const box = openWritingBox({
 });
 screen.add(box.node);
 await screen.ready;
-Object.assign(globalThis, { sent, ids, holding, kept: () => kept });
+Object.assign(globalThis, { box, sent, ids, holding, kept: () => kept });

@@ -125,13 +125,21 @@ export function openWall({ screen, play, clicked, moved }: Given) {
     todayKey.hidden = swapped < 0;
   }
 
-  looking.onChange(moved);
+  const stopLooking = looking.onChange(moved);
   const watch = new ResizeObserver(moved);
   for (const cell of cells) {
     watch.observe(cell);
   }
   return {
     cells,
+    dispose(): void {
+      stopLooking();
+      watch.disconnect();
+      for (const { table, player } of places) {
+        table.dispose();
+        player.dispose();
+      }
+    },
     show(next: PlannedQuestion, option: PlannedOption, moment: string | undefined): void {
       const kept = question?.id === next.id && !looking.isWhole ? looking.goal : undefined;
       question = next;

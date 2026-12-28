@@ -138,6 +138,9 @@ function draw(): void {
 }
 
 async function finish(): Promise<void> {
+  isSeen = false;
+  await saving.settled();
+  saving.dispose();
   const answer = await send("finish", {}).catch(() => undefined);
   const isDone = answer?.ok ?? false;
   document.title = word(isDone ? "end.finished" : "end.stopped");
@@ -275,7 +278,7 @@ addEventListener(
   "keydown",
   (event) => {
     const command = isForButton(event) ? undefined : commandFrom(event);
-    if (!command) {
+    if (!command || !page.isConnected) {
       return;
     }
     if (session.current() !== undefined && [" ", "Backspace"].includes(event.key)) {

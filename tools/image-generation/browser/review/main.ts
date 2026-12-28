@@ -16,6 +16,7 @@ const screen = openScreen({
 });
 const drafts = keepDrafts("choose-pictures ");
 let page: HTMLElement | undefined;
+let judging: ReturnType<typeof picking> | undefined;
 
 function put(next: HTMLElement, title: string): void {
   document.title = title;
@@ -41,6 +42,7 @@ function putTrouble(title: string, words: string): void {
 async function end(rounds: readonly NamedRound[]): Promise<void> {
   const last = await ending(rounds);
   try {
+    judging?.dispose();
     await finish();
   } catch {
     putTrouble(word("trouble.stopped"), word("trouble.savedBefore"));
@@ -57,12 +59,14 @@ async function showNames(): Promise<void> {
     rounds,
     back: () => {
       stopListening();
+      names.dispose();
       if (judged) {
         put(judged, word("title.picking"));
       }
     },
     finish: () => {
       stopListening();
+      names.dispose();
       void end(rounds);
     },
   });
@@ -77,7 +81,8 @@ try {
   const lensesFor = await openLenses(lenses);
   await screen.ready;
   const judged = rounds.map((round) => withDraft(drafts, round));
-  put(picking({ screen, drafts, rounds: judged, lensesFor, showNames }), word("title.picking"));
+  judging = picking({ screen, drafts, rounds: judged, lensesFor, showNames });
+  put(judging.node, word("title.picking"));
 } catch (error) {
   putTrouble(word("trouble.notRead"), word("trouble.startAgain", { reason: reasonOf(error) }));
 }

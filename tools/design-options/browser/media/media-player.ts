@@ -59,6 +59,15 @@ export function openPlayer({ clicked }: Given) {
   );
   let show: PlannedShow | undefined;
   let media: HTMLMediaElement | undefined;
+  let waveSize: ResizeObserver | undefined;
+  let openings = 0;
+
+  // Why: peaks resolve asynchronously, so bumping openings ignores stale loads after reopen/dispose.
+  function forgetWave(): void {
+    openings += 1;
+    waveSize?.disconnect();
+    waveSize = undefined;
+  }
 
   const lengthNow = (): number => (media && Number.isFinite(media.duration) ? media.duration : 0);
   function start(): void {
@@ -117,8 +126,14 @@ export function openPlayer({ clicked }: Given) {
   function hangSound(sound: HTMLMediaElement, address: string): void {
     const canvas = make("canvas", { class: "player-wave" });
     screen.replaceChildren(canvas, make("span", { class: "player-needle" }), sound);
+    const opening = openings;
     peaksOf(address)
-      .then((peaks) => new ResizeObserver(() => drawPeaks(canvas, peaks)).observe(canvas))
+      .then((peaks) => {
+        if (opening === openings) {
+          waveSize = new ResizeObserver(() => drawPeaks(canvas, peaks));
+          waveSize.observe(canvas);
+        }
+      })
       .catch(() => undefined);
   }
   function open({ kind, address, hasSound }: PlannedShow): void {
@@ -153,6 +168,7 @@ export function openPlayer({ clicked }: Given) {
       if (next?.address === show?.address) {
         return;
       }
+      forgetWave();
       media?.pause();
       media = undefined;
       show = next;
@@ -161,6 +177,10 @@ export function openPlayer({ clicked }: Given) {
       }
     },
     silence: () => media?.pause(),
+    dispose(): void {
+      forgetWave();
+      media?.pause();
+    },
     goTo(file: string, seconds: number): void {
       if (media && show?.file === file) {
         media.pause();

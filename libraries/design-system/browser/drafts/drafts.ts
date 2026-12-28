@@ -11,8 +11,8 @@ export interface Drafts {
   dropDraft(key: string, words: string): void;
   /** A place to write about one thing. It opens with what was begun there, and keeps every letter. */
   draftField(key: string, given: Readonly<Record<string, string | number>>): HTMLTextAreaElement;
-  /** Tells when words were begun or are gone, also when another window of this browser did it. */
-  watchDrafts(changed: () => void): void;
+  /** Tells when words were begun or are gone, also across windows; returns a teardown function. */
+  watchDrafts(changed: () => void): () => void;
 }
 
 /**
@@ -110,6 +110,15 @@ export function keepDrafts(
     watchDrafts(changed) {
       watchers.push(changed);
       addEventListener("storage", hearOtherWindows);
+      return () => {
+        const place = watchers.indexOf(changed);
+        if (place >= 0) {
+          watchers.splice(place, 1);
+        }
+        if (watchers.length === 0) {
+          removeEventListener("storage", hearOtherWindows);
+        }
+      };
     },
   };
 }

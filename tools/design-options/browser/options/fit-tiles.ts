@@ -49,7 +49,12 @@ export function rowTilesIn(
 
 type Lay = (room: Room, unit: number, smallest: number) => void;
 
-function onRoom(place: HTMLElement, lay: Lay): () => void {
+export interface Fitting {
+  fit(): void;
+  dispose(): void;
+}
+
+function onRoom(place: HTMLElement, lay: Lay): Fitting {
   const measure = (): boolean => {
     const unit = unitOf(place);
     const high = place.clientHeight;
@@ -69,8 +74,9 @@ function onRoom(place: HTMLElement, lay: Lay): () => void {
       tries += 1;
     }
   };
-  new ResizeObserver(fit).observe(place);
-  return fit;
+  const seen = new ResizeObserver(fit);
+  seen.observe(place);
+  return { fit, dispose: () => seen.disconnect() };
 }
 
 interface Tiles {
@@ -80,7 +86,7 @@ interface Tiles {
 }
 
 /** Keeps tiles as large as their place allows, whatever its size is. Without room they scroll. */
-export const fitTiles = ({ place, tiles, laid }: Tiles): (() => void) =>
+export const fitTiles = ({ place, tiles, laid }: Tiles): Fitting =>
   onRoom(place, (room, unit, smallest) => {
     if (tiles.childElementCount > 0) {
       const size = { gap: gapInUnits * unit, name: nameInUnits * unit };
@@ -96,7 +102,7 @@ export const fitTiles = ({ place, tiles, laid }: Tiles): (() => void) =>
 export const fitRows = (
   { place, tiles }: Tiles,
   size: { readonly rows: number; readonly most: number },
-): (() => void) =>
+): Fitting =>
   onRoom(place, (room, unit, smallest) => {
     const wide = rowTilesIn(room, size, {
       gap: gapInUnits * unit,

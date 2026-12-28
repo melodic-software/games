@@ -40,6 +40,7 @@ export class PictureTable {
   });
   readonly #given: Given;
   readonly #known = new Map<string, readonly Pane[]>();
+  readonly #stops: (() => void)[] = [];
   #panes: readonly Pane[] = [];
   #sizes = new Map<string, Room>();
   #shown: Shown = { names: [], marks: new Map() };
@@ -52,7 +53,7 @@ export class PictureTable {
     this.#given = given;
     this.node.classList.toggle("bare", given.isBare ?? false);
     given.looking.screen.wear(styles);
-    given.looking.onChange((look) => {
+    const stopLooking = given.looking.onChange((look) => {
       const isNear = look.zoom > nearFrom;
       if (isNear !== this.#isNear) {
         this.#isNear = isNear;
@@ -66,7 +67,15 @@ export class PictureTable {
         pane.look(look);
       }
     });
-    new ResizeObserver(() => this.#lay(false)).observe(this.node);
+    const seen = new ResizeObserver(() => this.#lay(false));
+    seen.observe(this.node);
+    this.#stops.push(stopLooking, () => seen.disconnect());
+  }
+
+  dispose(): void {
+    for (const stop of this.#stops.splice(0)) {
+      stop();
+    }
   }
 
   /**

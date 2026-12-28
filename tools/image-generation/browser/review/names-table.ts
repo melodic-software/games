@@ -87,9 +87,10 @@ export function namesTable({ rounds, back, finish }: Given) {
     make("table", {}, head, make("tbody", {}, ...rounds.map((round) => drawRound(round, makers)))),
   );
   scroll.style.setProperty("--makers", `${makers.length}`);
-  new ResizeObserver(() => {
+  const seen = new ResizeObserver(() => {
     scroll.style.setProperty("--head", `${head.offsetHeight}px`);
-  }).observe(head);
+  });
+  seen.observe(head);
   const group = word("title.names");
   const [enterKey, escapeKey] = [word("key.enter"), word("key.escape")];
   const keys: readonly KeyAction[] = [
@@ -115,6 +116,7 @@ export function namesTable({ rounds, back, finish }: Given) {
       scroll,
     ),
     keys,
+    dispose: () => seen.disconnect(),
     focus: (): void => scroll.focus({ preventScroll: true }),
   };
 }

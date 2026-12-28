@@ -12,6 +12,8 @@ export interface Saving<Content> {
   readonly state: SavingState;
   /** Saves this soon. A newer one replaces an older one that is still waiting. */
   give(content: Content, wait?: number): void;
+  /** Drops what waits, and no longer holds the page back. */
+  dispose(): void;
 }
 
 const again = 2500;
@@ -69,14 +71,21 @@ export function saving<Content>({ send, told }: Given<Content>): Saving<Content>
       isBusy = false;
       waiting ??= { content };
       show("failed");
-      timer = window.setTimeout(run, again);
+      if (!over.signal.aborted) {
+        timer = window.setTimeout(run, again);
+      }
     }
   }
-  addEventListener("beforeunload", (event) => {
-    if (waiting || isBusy) {
-      event.preventDefault();
-    }
-  });
+  const over = new AbortController();
+  addEventListener(
+    "beforeunload",
+    (event) => {
+      if (waiting || isBusy) {
+        event.preventDefault();
+      }
+    },
+    { signal: over.signal },
+  );
   show("empty");
   return {
     node,
@@ -87,6 +96,11 @@ export function saving<Content>({ send, told }: Given<Content>): Saving<Content>
       waiting = { content };
       clearTimeout(timer);
       timer = window.setTimeout(run, wait);
+    },
+    dispose() {
+      over.abort();
+      waiting = undefined;
+      clearTimeout(timer);
     },
   };
 }
