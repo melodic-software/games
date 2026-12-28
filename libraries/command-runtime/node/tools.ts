@@ -8,7 +8,6 @@ import { adaptersAt } from "./adapters.ts";
 import { refuse } from "./command-error.ts";
 import { describeErrors } from "./describe-errors.ts";
 import { withTodaysNames } from "./format-names.ts";
-import type { ToolCard } from "./generated/tool.ts";
 import type { ToolEvent } from "./generated/tool-event.ts";
 import {
   type Document,
@@ -19,6 +18,7 @@ import {
   type Schema,
 } from "./schema-validation.ts";
 import { type Layer, settingsLayers } from "./settings.ts";
+import { readCard } from "./tool-card.ts";
 
 export type Given = Record<string, unknown>;
 
@@ -136,10 +136,6 @@ function save(document: Document, file: string): string {
 // Why: creating an Ajv instance per tool costs more than running the checks.
 const plain = new Ajv2020({ strictTypes: false, verbose: true });
 
-const checkCard = plain.compile<ToolCard>(
-  JSON.parse(readFileSync(join(import.meta.dirname, "../schemas/tool.schema.json"), "utf8")),
-);
-
 const checkProgram = plain.compile<Omit<Program, "name">>(
   JSON.parse(readFileSync(join(import.meta.dirname, "../schemas/program.schema.json"), "utf8")),
 );
@@ -160,10 +156,7 @@ function readTool(
   formats: Formats,
   checker: ReturnType<typeof openChecker>,
 ): FoundTool {
-  const card: unknown = JSON.parse(readFileSync(path, "utf8"));
-  if (!checkCard(card)) {
-    return refuse(describeErrors(checkCard.errors, ""));
-  }
+  const card = readCard(path);
   formats.schemaOf(card.writes);
   const name = basename(path, ".tool.json");
   const parts = [card.input.properties, card.settings ?? {}, everyToolTakes];

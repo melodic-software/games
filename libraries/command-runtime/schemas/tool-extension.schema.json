@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ToolCardExtension",
+  "description": "A <name>.tool.json that builds on the card of another package. It says only what differs: objects are merged, and any other value replaces the one of that card. Together they must be a card as tool.schema.json describes it.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["extends", "summary"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "extends": {
+      "type": "string",
+      "pattern": "^@[a-z0-9-]+/[a-z0-9-]+/[a-z0-9/-]+\\.tool\\.json$",
+      "description": "The card to build on: <package>/<name>.tool.json, as that package offers it in its exports. That card must be a whole one."
+    },
+    "summary": { "type": "string", "maxLength": 120, "description": "One job, in one sentence." },
+    "input": { "type": "object" },
+    "settings": { "type": "object" },
+    "saysNo": { "type": "object" },
+    "shellOnly": { "const": true },
+    "writes": { "type": "string" }
+  }
+}

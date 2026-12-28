@@ -145,6 +145,21 @@ refuses(
     merge(root, `${whole}/package.json`, { dependencies: { "@orchard/ways": "1.0.0" } });
   },
 );
+const cardThatExtends = (root: string): void => {
+  const folder = addWholeTool(root, "flags");
+  put(root, `${folder}/commands/wave.tool.json`, {
+    extends: "@melodic-software/counting/count.tool.json",
+  });
+};
+accepts("a tool that extends the card of a package that it asks for", (root) => {
+  cardThatExtends(root);
+  merge(root, `${whole}/package.json`, { dependencies: { "@melodic-software/counting": "*" } });
+});
+refuses(
+  "a tool that extends the card of a package that it does not ask for",
+  /wave\.tool\.json takes its card from @melodic-software\/counting\/count\.tool\.json, which is no/,
+  cardThatExtends,
+);
 refuses(
   "a tool that names adapters of a package by their path, also when it asks for that package",
   /wave\.tool\.json reaches outside its own folder/,

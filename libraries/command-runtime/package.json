@@ -10,6 +10,7 @@
     "./tool.schema.json": "./schemas/tool.schema.json",
     "./settings.example.json": "./schemas/examples/settings.example.json",
     "./tool-event.example.json": "./schemas/examples/tool-event.example.json",
+    "./tool-extension.example.json": "./schemas/examples/tool-extension.example.json",
     "./tool.example.json": "./schemas/examples/tool.example.json"
   },
   "scripts": {
