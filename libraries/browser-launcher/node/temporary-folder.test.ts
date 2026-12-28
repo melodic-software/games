@@ -26,7 +26,6 @@ async function until(holds: () => boolean): Promise<void> {
   }
 }
 
-/** Stands in for a browser and notes the folder that it was started in. */
 function fakeKind(start: (folder: string) => Promise<Browser>) {
   const seen = { folder: "" };
   const launch = () => {

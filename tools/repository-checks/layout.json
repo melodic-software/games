@@ -20,14 +20,7 @@
     "util",
     "utils"
   ],
-  "roleSuffixesBannedInNames": [
-    "coordinator",
-    "data",
-    "info",
-    "manager",
-    "object",
-    "processor"
-  ],
+  "roleSuffixesBannedInNames": ["coordinator", "data", "info", "manager", "object", "processor"],
   "largestFileMegabytes": 10,
   "smallestCopy": 10,
   "namedValues": {

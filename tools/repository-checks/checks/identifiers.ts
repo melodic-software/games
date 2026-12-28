@@ -1,6 +1,13 @@
 import layout from "../layout.json" with { type: "json" };
 import type { Report } from "../report.ts";
-import { isOthersCode, lineOf, matches, type Repository, readText, wordsOf } from "../repository.ts";
+import {
+  isOthersCode,
+  lineOf,
+  matches,
+  type Repository,
+  readText,
+  wordsOf,
+} from "../repository.ts";
 import { nameOf, nodesIn } from "../syntax-tree.ts";
 import { bannedWord } from "./layout.ts";
 

@@ -16,10 +16,11 @@ for (const [ending, body, expected] of [
     t.after(() => rmSync(scratch, { recursive: true, force: true }));
     const fixture = JSON.stringify(import.meta.resolve("./fixture-browser.ts"));
     const folder = JSON.stringify(join(import.meta.dirname, "fixtures/lamp"));
-    const script = `import test from "node:test";
+    const script = `import assert from "node:assert/strict";
+import test from "node:test";
 import { onScreen } from ${fixture};
-await onScreen(${folder});
-test("inner", () => { ${body} });`;
+const screen = await onScreen(${folder});
+test("inner", () => { assert.equal(typeof screen.openPage, "function"); ${body} });`;
     const env: NodeJS.ProcessEnv = { ...process.env, TMPDIR: scratch, TMP: scratch, TEMP: scratch };
     delete env["NODE_TEST_CONTEXT"];
     const { status, signal } = spawnSync(
