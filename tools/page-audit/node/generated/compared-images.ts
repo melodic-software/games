@@ -3,8 +3,8 @@
 /**
  * Whether pictures are the same in every dot, with no allowance for small differences.
  */
-export interface ComparedPictures {
-  format: "compared-pictures";
+export interface ComparedImages {
+  format: "compared-images";
   version: 1;
   /**
    * True only if every picture is there before and after, and each result is same.

@@ -1,6 +1,6 @@
 import { make } from "@melodic-software/design-system";
 
-import type { LookAnswer } from "../../core/answer.ts";
+import type { DesignAnswer } from "../../core/answer.ts";
 import { progressIn } from "../../core/navigation.ts";
 import type { Plan } from "../../core/plan.ts";
 import { word } from "../strings.ts";
@@ -21,7 +21,7 @@ export function openSteps({ questions }: Plan, go: (question: string) => void) {
       { class: "steps", "aria-label": word("strip.questions") },
       ...steps.map(({ node }) => node),
     ),
-    show(answer: LookAnswer, current: string | undefined): void {
+    show(answer: DesignAnswer, current: string | undefined): void {
       steps.forEach(({ question, node }, index) => {
         const progress = progressIn([question], answer);
         const { done, of } = progress;

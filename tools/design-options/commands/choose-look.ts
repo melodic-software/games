@@ -5,10 +5,10 @@ import { join, relative } from "node:path";
 import { openPictureCopies } from "@melodic-software/image-resizing";
 
 import { answerTo } from "../core/answer.ts";
-import type { LookAnswer } from "../core/generated/design-answer.ts";
-import type { LookRound } from "../core/generated/design-round.ts";
-import type { News } from "../core/generated/tool-event.ts";
-import { openNews } from "../node/answer-events.ts";
+import type { DesignAnswer } from "../core/generated/design-answer.ts";
+import type { DesignRound } from "../core/generated/design-round.ts";
+import type { ToolEvent } from "../core/generated/tool-event.ts";
+import { openEvents } from "../node/answer-events.ts";
 import { keepAnswers } from "../node/answer-files.ts";
 import { planOf } from "../node/plan-round.ts";
 import { serveRound } from "../node/serve-round.ts";
@@ -16,14 +16,14 @@ import { startGame } from "../node/start-game.ts";
 import { inNewWords } from "../node/upgrade-round.ts";
 
 interface Given {
-  readonly round: LookRound;
+  readonly round: DesignRound;
   readonly practice: boolean;
-  readonly beginWith?: LookAnswer;
+  readonly beginWith?: DesignAnswer;
   readonly by: string;
   readonly port: number;
 }
 interface Doors {
-  readonly tell: (news: News) => void;
+  readonly tell: (event: ToolEvent) => void;
 }
 
 function untilStopped(): Promise<void> {
@@ -34,7 +34,7 @@ function untilStopped(): Promise<void> {
   return promise;
 }
 
-function withFilesSeenFrom(folder: string, answer: LookAnswer): LookAnswer {
+function withFilesSeenFrom(folder: string, answer: DesignAnswer): DesignAnswer {
   const moved = structuredClone(answer);
   for (const { spots } of moved.questions.flatMap(({ options }) => options)) {
     for (const spot of spots) {
@@ -44,7 +44,7 @@ function withFilesSeenFrom(folder: string, answer: LookAnswer): LookAnswer {
   return moved;
 }
 
-export async function run(given: Given, { tell }: Doors): Promise<News> {
+export async function run(given: Given, { tell }: Doors): Promise<ToolEvent> {
   const { practice: isPractice, beginWith, by, port } = given;
   const round = inNewWords(given.round);
   if (beginWith && !isPractice) {
@@ -57,7 +57,7 @@ export async function run(given: Given, { tell }: Doors): Promise<News> {
   }
   const stopped = untilStopped();
   await using cleanUp = new AsyncDisposableStack();
-  const passing = await mkdtemp(join(tmpdir(), "look-round-"));
+  const passing = await mkdtemp(join(tmpdir(), "design-round-"));
   cleanUp.defer(() => rm(passing, { recursive: true, force: true }));
   const copies = openPictureCopies(join(passing, "pictures"));
   cleanUp.defer(copies.done);
@@ -65,13 +65,13 @@ export async function run(given: Given, { tell }: Doors): Promise<News> {
   const folder = isPractice ? join(passing, "answers") : round.answers;
   const { plan, shows } = await planOf(round, { by, folder, isPractice, copies });
   const start = beginWith ? withFilesSeenFrom(folder, beginWith) : null;
-  const news = openNews({ plan, file: join(folder, `${round.id}.json`), tell });
+  const events = openEvents({ plan, file: join(folder, `${round.id}.json`), tell });
   const answers = keepAnswers({
     folder,
     round: round.id,
     ...(isPractice && { everyOpeningStartsWith: start }),
-    opened: (answer) => news.begin(answerTo(plan, by, answer)),
-    saved: news.hear,
+    opened: (answer) => events.begin(answerTo(plan, by, answer)),
+    saved: events.hear,
   });
   const game = round.game && (await startGame(round.game, cleanUp));
   {
@@ -80,5 +80,5 @@ export async function run(given: Given, { tell }: Doors): Promise<News> {
     console.error(`Open ${server.address} (${kind}). Ctrl+C ends it.`);
     await stopped;
   }
-  return news.close();
+  return events.close();
 }

@@ -4,13 +4,13 @@ import { join } from "node:path";
 import { wrongRequest } from "@melodic-software/browser-launcher/command-error.ts";
 import { PNG, type PNGWithMetadata } from "pngjs";
 
-import type { ComparedPictures } from "../node/generated/compared-images.ts";
+import type { ComparedImages } from "../node/generated/compared-images.ts";
 
 export interface Given {
   readonly before: readonly string[];
   readonly after: string;
 }
-type Compared = ComparedPictures["pictures"][number];
+type Compared = ComparedImages["pictures"][number];
 interface Difference {
   readonly result: "changed" | "resized";
   readonly dots: number | null;
@@ -107,7 +107,7 @@ function openFolder(folder: string): Map<string, Picture> {
   return new Map(names.toSorted().map((name) => [name, openPicture(join(folder, name))]));
 }
 
-export function run({ before, after }: Given): ComparedPictures {
+export function run({ before, after }: Given): ComparedImages {
   if (before.some((folder) => realpathSync(folder) === realpathSync(after))) {
     throw wrongRequest(`${after} is named before and after the change. Take the pictures again.`);
   }
@@ -123,7 +123,7 @@ export function run({ before, after }: Given): ComparedPictures {
     };
   });
   return {
-    format: "compared-pictures",
+    format: "compared-images",
     version: 1,
     same: pictures.every(({ result }) => result === "same"),
     pictures,

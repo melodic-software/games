@@ -1,6 +1,6 @@
-import type { LookAnswer, Option, Question, Spot } from "./generated/design-answer.ts";
+import type { DesignAnswer, Option, Question, Spot } from "./generated/design-answer.ts";
 
-export type { LookAnswer, Spot };
+export type { DesignAnswer, Spot };
 export type AnsweredOption = Option;
 export type Verdict = NonNullable<Option["verdict"]>;
 export type Meaning = NonNullable<Spot["means"]>;
@@ -31,7 +31,7 @@ const nothingSaid = { verdict: null, words: "", keep: "", wasPlayed: false } as 
  * A place for everything that is asked, with what was said before. What the round no longer asks
  * stays too: nobody loses a sentence because a file was changed.
  */
-export function answerTo(round: Asked, by: string, before: LookAnswer | null): LookAnswer {
+export function answerTo(round: Asked, by: string, before: DesignAnswer | null): DesignAnswer {
   const questions = round.questions.map(({ id, question, options }): Question => {
     const said = before?.questions.find((one) => one.id === id);
     const asked = options.map(({ id: own, name }): Option => {
@@ -44,7 +44,7 @@ export function answerTo(round: Asked, by: string, before: LookAnswer | null): L
   const others =
     before?.questions.filter((one) => !round.questions.some(({ id }) => id === one.id)) ?? [];
   return {
-    format: "look-answer",
+    format: "design-answer",
     version: 1,
     round: round.id,
     title: round.title,
@@ -57,19 +57,19 @@ export function answerTo(round: Asked, by: string, before: LookAnswer | null): L
   };
 }
 
-export const optionIn = (answer: LookAnswer, place: Place): Option | undefined =>
+export const optionIn = (answer: DesignAnswer, place: Place): Option | undefined =>
   answer.questions
     .find(({ id }) => id === place.question)
     ?.options.find(({ id }) => id === place.option);
 
-export const optionsOf = (answer: LookAnswer): Option[] =>
+export const optionsOf = (answer: DesignAnswer): Option[] =>
   answer.questions.flatMap(({ options }) => options);
 
 /** A spot that says nothing helps nobody in the next round. */
 export const isSaid = ({ words, means }: Spot): boolean => words.trim() !== "" || means !== null;
 
 /** Whether anything was said at all. */
-export const hasBegun = (answer: LookAnswer): boolean =>
+export const hasBegun = (answer: DesignAnswer): boolean =>
   answer.words !== "" ||
   optionsOf(answer).some(
     ({ verdict, words, keep, spots }) =>

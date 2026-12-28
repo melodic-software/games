@@ -83,7 +83,7 @@
   "game.starting": "{$game} is starting. {$now}",
   "game.meanwhile": "You can go on here in the meantime.",
   "game.failed": "{$game} did not start. {$reason}",
-  "game.noSign": "It gives no sign. It may not answer look-talk/1, or it hangs.",
+  "game.noSign": "It gives no sign. It may not answer design-round-message/1, or it hangs.",
   "game.noAnswer": "Nothing answers at {$address}",
   "game.programEnded": "The program behind this page has ended. Start it again.",
   "game.doing": "{$words}.",

@@ -7,8 +7,9 @@ import { Ajv2020 } from "ajv/dist/2020.js";
 import { adaptersAt } from "./adapters.ts";
 import { refuse } from "./command-error.ts";
 import { describeErrors } from "./describe-errors.ts";
+import { withTodaysNames } from "./format-names.ts";
 import type { ToolCard } from "./generated/tool.ts";
-import type { News } from "./generated/tool-event.ts";
+import type { ToolEvent } from "./generated/tool-event.ts";
 import {
   type Document,
   type Formats,
@@ -63,7 +64,7 @@ interface FoundTool extends Tool {
 export type Call = (name: string, given: Given) => Promise<Answer>;
 export type Answer = Document | { readonly savedTo: string };
 /** Tells what happened while a tool still works. A door that can show it at once does so. */
-export type Tell = (news: News) => void;
+export type Tell = (event: ToolEvent) => void;
 export type Toolbox = Awaited<ReturnType<typeof openToolbox>>;
 
 const everyToolTakes = {
@@ -329,11 +330,12 @@ export async function openToolbox(
     prepare(all);
     const { saveTo, ...rest } = all;
     const { run } = await import(pathToFileURL(path.replace(/\.tool\.json$/, ".ts")).href);
-    const tell: Tell = (news) => {
-      formats.check(news, "news/1", `The news of ${name}`);
-      show(news);
+    const tell: Tell = (event) => {
+      const current = withTodaysNames(event);
+      formats.check(current, "tool-event/1", `The event of ${name}`);
+      show(current);
     };
-    const document: Document = await run(rest, { call, tell });
+    const document: Document = withTodaysNames(await run(rest, { call, tell }));
     formats.check(document, writes, `The answer of ${name}`);
     const isNo = saysNo(document);
     if (!saveTo) {

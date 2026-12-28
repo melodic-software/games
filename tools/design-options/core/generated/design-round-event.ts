@@ -1,9 +1,9 @@
 // @generated from tools/design-options/schemas/design-round-event.schema.json by npm run generate
 
 /**
- * What a look-round puts into the data of news/1. The names are look.answered, look.finished, and look.closed when the page is no longer served.
+ * What a design round puts into the data of tool-event/1. The names are look.answered, look.finished, and look.closed when the page is no longer served.
  */
-export interface LookNews {
+export interface DesignRoundEvent {
   /**
    * Id of the round.
    */
@@ -27,7 +27,7 @@ export interface LookNews {
   of: number;
   isFinished: boolean;
   /**
-   * The look-answer, which has everything that was said.
+   * The design-answer, which has everything that was said.
    */
   file: string;
 }

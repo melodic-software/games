@@ -1,6 +1,6 @@
 import { make } from "@melodic-software/design-system";
 
-import { type LookAnswer, optionIn, type Place } from "../../core/answer.ts";
+import { type DesignAnswer, optionIn, type Place } from "../../core/answer.ts";
 import { everyOption, faceOf, type PlacedOption, type PlannedQuestion } from "../../core/plan.ts";
 import { word } from "../strings.ts";
 import { verdictSign } from "./option-tile.ts";
@@ -8,7 +8,7 @@ import { smallPicture } from "./thumbnail.ts";
 
 interface Shown {
   readonly question: PlannedQuestion;
-  readonly answer: LookAnswer;
+  readonly answer: DesignAnswer;
   readonly current: string | undefined;
   readonly isPlaying: boolean;
 }

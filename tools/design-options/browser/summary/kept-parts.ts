@@ -1,5 +1,5 @@
 import {
-  type LookAnswer,
+  type DesignAnswer,
   optionIn,
   type Place,
   type Spot,
@@ -34,7 +34,7 @@ const rank: Readonly<Record<Verdict | "open" | "today", number>> = {
 };
 
 /** The options of a question, the wanted ones first. How it is today comes last. */
-export function rankedIn(question: PlannedQuestion, answer: LookAnswer): readonly PlacedOption[] {
+export function rankedIn(question: PlannedQuestion, answer: DesignAnswer): readonly PlacedOption[] {
   const rankOf = ({ option, place }: PlacedOption): number =>
     rank[option.isToday ? "today" : (optionIn(answer, place)?.verdict ?? "open")];
   return everyOption({ questions: [question] }).toSorted(
@@ -42,7 +42,7 @@ export function rankedIn(question: PlannedQuestion, answer: LookAnswer): readonl
   );
 }
 
-export const keptIn = (plan: Plan, answer: LookAnswer): readonly Kept[] =>
+export const keptIn = (plan: Plan, answer: DesignAnswer): readonly Kept[] =>
   everyOption(plan).flatMap(({ option, place }): Kept[] => {
     const { keep = "", spots = [] } = optionIn(answer, place) ?? {};
     const from = option.name;

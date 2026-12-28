@@ -1,7 +1,7 @@
 import {
   type AnsweredOption,
+  type DesignAnswer,
   isSaid,
-  type LookAnswer,
   type Meaning,
   optionIn,
   optionsOf,
@@ -44,5 +44,5 @@ export const removeSpot = (id: number): Edit =>
 export const dropSilentSpot = (id: number): Edit =>
   inSpots((spots) => spots.filter((spot) => spot.id !== id || isSaid(spot)));
 
-export const hasSilentSpot = (answer: LookAnswer, id: number): boolean =>
+export const hasSilentSpot = (answer: DesignAnswer, id: number): boolean =>
   optionsOf(answer).some(({ spots }) => spots.some((spot) => spot.id === id && !isSaid(spot)));

@@ -2,7 +2,7 @@ import { extname, relative } from "node:path";
 
 import type { PictureCopies, Size } from "@melodic-software/image-resizing";
 
-import type { LookRound, Option, Question, Show } from "../core/generated/design-round.ts";
+import type { DesignRound, Option, Question, Show } from "../core/generated/design-round.ts";
 import type { Piece, Plan, PlannedOption, PlannedQuestion, PlannedShow } from "../core/plan.ts";
 import { mistakesIn } from "./round-mistakes.ts";
 
@@ -33,7 +33,7 @@ const whole: Piece = { left: 0, top: 0, width: 1, height: 1 };
 const usualShape = 16 / 9;
 
 /** The round as the page gets it, with an address for every picture. */
-export async function planOf(round: LookRound, { by, folder, isPractice, copies }: Given) {
+export async function planOf(round: DesignRound, { by, folder, isPractice, copies }: Given) {
   const mistakes = mistakesIn(round);
   if (mistakes.length > 0) {
     const all = `This round cannot be shown yet.\n${mistakes.join("\n")}`;

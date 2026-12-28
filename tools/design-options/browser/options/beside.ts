@@ -1,6 +1,6 @@
 import { cap, make, say, setWords } from "@melodic-software/design-system";
 
-import type { LookAnswer, Place } from "../../core/answer.ts";
+import type { DesignAnswer, Place } from "../../core/answer.ts";
 import { everyOption, type PlannedQuestion } from "../../core/plan.ts";
 import { word } from "../strings.ts";
 import { fitTiles } from "./fit-tiles.ts";
@@ -14,7 +14,7 @@ interface Given {
 }
 interface Shown {
   readonly question: PlannedQuestion;
-  readonly answer: LookAnswer;
+  readonly answer: DesignAnswer;
   readonly moment: string | undefined;
   readonly nextWords: string;
 }

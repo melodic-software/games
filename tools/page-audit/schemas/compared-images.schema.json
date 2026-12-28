@@ -1,13 +1,13 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "ComparedPictures",
+  "title": "ComparedImages",
   "description": "Whether pictures are the same in every dot, with no allowance for small differences.",
   "type": "object",
   "additionalProperties": false,
   "required": ["format", "version", "same", "pictures"],
   "properties": {
     "format": {
-      "const": "compared-pictures"
+      "const": "compared-images"
     },
     "version": {
       "const": 1

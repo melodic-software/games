@@ -111,7 +111,7 @@
     "unnamedNumbers": 2
   },
   "tools/design-options/browser/live-preview/talk.ts": {
-    "copiedFacts": 2
+    "copiedFacts": 1
   },
   "tools/design-options/browser/media/media-player.ts": {
     "unnamedNumbers": 4
@@ -129,8 +129,7 @@
     "unnamedNumbers": 1
   },
   "tools/design-options/node/examples/frog-hop/main.ts": {
-    "unnamedNumbers": 2,
-    "copiedFacts": 1
+    "unnamedNumbers": 2
   },
   "tools/design-options/node/examples/frog-hop/paint.ts": {
     "unnamedNumbers": 89

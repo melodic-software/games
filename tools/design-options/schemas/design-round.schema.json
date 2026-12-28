@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "LookRound",
+  "title": "DesignRound",
   "description": "One round of questions about how something should look, move or sound. A game brings this file and its pictures. The page that asks is made from it.",
   "type": "object",
   "additionalProperties": false,
@@ -10,7 +10,7 @@
       "type": "string"
     },
     "format": {
-      "const": "look-round"
+      "const": "design-round"
     },
     "version": {
       "const": 1
@@ -115,7 +115,7 @@
       "type": "object",
       "additionalProperties": false,
       "required": ["name", "address"],
-      "description": "The running game beside the pictures. It must answer look-talk/1. Left out, the round has pictures, films and sounds only.",
+      "description": "The running game beside the pictures. It must answer design-round-message/1. Left out, the round has pictures, films and sounds only.",
       "properties": {
         "name": {
           "type": "string",

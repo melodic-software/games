@@ -3,11 +3,11 @@
 /**
  * Something that happened, told to a program that waits. Every tool says it in this one format, so whoever waits has to read only this.
  */
-export interface News {
-  format: "news";
+export interface ToolEvent {
+  format: "tool-event";
   version: 1;
   /**
-   * No other news has it.
+   * No other event has it.
    */
   id: string;
   /**
@@ -27,7 +27,7 @@ export interface News {
    */
   to?: string;
   /**
-   * The id of the news that this one answers.
+   * The id of the event that this one answers.
    */
   answers?: string;
   /**

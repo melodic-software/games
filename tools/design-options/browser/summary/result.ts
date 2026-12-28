@@ -1,6 +1,6 @@
 import { cap, make, say, softEnd, unitOf } from "@melodic-software/design-system";
 
-import { type LookAnswer, optionIn, type Place } from "../../core/answer.ts";
+import { type DesignAnswer, optionIn, type Place } from "../../core/answer.ts";
 import { askedOptions, type Plan, type PlannedQuestion } from "../../core/plan.ts";
 import { spokenIn } from "../answer/answer-text.ts";
 import { putWords, wordsField } from "../answer/text-area.ts";
@@ -86,7 +86,7 @@ export function openResult({ plan, go, write, finish }: Given) {
     ),
   );
 
-  function rowOf(question: PlannedQuestion, answer: LookAnswer): HTMLElement {
+  function rowOf(question: PlannedQuestion, answer: DesignAnswer): HTMLElement {
     const cards = rankedIn(question, answer).map((one) => {
       const own = optionIn(answer, one.place);
       const spoken = own ? spokenIn(own) : "";
@@ -119,7 +119,7 @@ export function openResult({ plan, go, write, finish }: Given) {
         make("span", { class: "kept-from" }, word("result.from", { name: one.from })),
       ),
     );
-  function showOpen(answer: LookAnswer): void {
+  function showOpen(answer: DesignAnswer): void {
     const all = askedOptions(plan).filter(({ place }) => !optionIn(answer, place)?.verdict);
     const [first] = all;
     open.hidden = !first;
@@ -141,7 +141,7 @@ export function openResult({ plan, go, write, finish }: Given) {
       forgetFolded();
       stopSaid();
     },
-    show(answer: LookAnswer): void {
+    show(answer: DesignAnswer): void {
       forgetFolded();
       putWords(field, answer.words);
       said.replaceChildren(

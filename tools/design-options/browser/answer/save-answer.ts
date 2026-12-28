@@ -1,6 +1,6 @@
 import { type Saving, saving } from "@melodic-software/design-system";
 
-import { answerTo, type LookAnswer } from "../../core/answer.ts";
+import { answerTo, type DesignAnswer } from "../../core/answer.ts";
 import { takenOver } from "../../core/conflict-status.ts";
 import type { Opening, Plan, Sent } from "../../core/plan.ts";
 import { type KeptDraft, openDrafts, passingShelf, sortDrafts } from "./drafts.ts";
@@ -29,10 +29,10 @@ export interface AnswerSaving {
   readonly node: HTMLElement;
   readonly plan: Plan;
   /** How the round stands when this page is opened. */
-  readonly start: LookAnswer;
+  readonly start: DesignAnswer;
   /** What other windows could not save, and the file does not say. Newest first. */
   readonly toAsk: readonly KeptDraft[];
-  save(answer: LookAnswer): void;
+  save(answer: DesignAnswer): void;
   /** Waits until the file has all that was said here. In a window that was taken over, it never does. */
   allSaved(): Promise<void>;
   /** The person took this draft or dropped it. */
@@ -53,7 +53,7 @@ export async function openAnswerSaving(
   let isTakenOver = false;
   let unsaved: PromiseWithResolvers<void> | undefined;
 
-  const saver: Saving<LookAnswer> = saving({
+  const saver: Saving<DesignAnswer> = saving({
     async send(content, signal) {
       knows.add(content.changedAt);
       const sent: Sent = { visit, knows: [...knows], answer: content };
@@ -78,7 +78,7 @@ export async function openAnswerSaving(
       tell(undefined);
     },
   });
-  const save = (content: LookAnswer): void => {
+  const save = (content: DesignAnswer): void => {
     newest = content.changedAt;
     unsaved ??= Promise.withResolvers();
     drafts.keep(place, { knows: [...knows], answer: content });

@@ -6,7 +6,7 @@ import { after, test } from "node:test";
 
 import { answerTo, optionsOf } from "../core/answer.ts";
 import { takenOver } from "../core/conflict-status.ts";
-import type { LookAnswer } from "../core/generated/design-answer.ts";
+import type { DesignAnswer } from "../core/generated/design-answer.ts";
 import { keepAnswers } from "./answer-files.ts";
 import { smallRound } from "./fixtures/small-round.ts";
 
@@ -14,11 +14,11 @@ const round = "frog-1";
 const folders: string[] = [];
 after(() => Promise.all(folders.map((folder) => rm(folder, { recursive: true }))));
 async function newFolder(): Promise<string> {
-  const folder = await mkdtemp(join(tmpdir(), "look-answers-"));
+  const folder = await mkdtemp(join(tmpdir(), "design-answers-"));
   folders.push(folder);
   return folder;
 }
-const said = (changedAt: number, words = ""): LookAnswer => ({
+const said = (changedAt: number, words = ""): DesignAnswer => ({
   ...answerTo(smallRound(), "owner", null),
   changedAt,
   words,
@@ -56,7 +56,7 @@ test("An older window or an unreadable answer changed the file.", async () => {
   await answers.save({ visit, knows: [0], answer: said(500, "Newer words.") });
   const late = { visit: old.visit, knows: [0], answer: said(900, "From the old window.") };
   await assert.rejects(answers.save(late), { status: takenOver });
-  const broken = { format: "something" } as unknown as LookAnswer;
+  const broken = { format: "something" } as unknown as DesignAnswer;
   await assert.rejects(answers.save({ visit, knows: [0, 500], answer: broken }));
   const foreign = { ...said(901), round: "another-1" };
   await assert.rejects(answers.save({ visit, knows: [0, 500], answer: foreign }));

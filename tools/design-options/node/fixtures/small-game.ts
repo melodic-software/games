@@ -4,7 +4,7 @@ const [, , port, slowWater = ""] = process.argv;
 
 const page = `<!doctype html><title>Frog Hop</title><p id="does">nothing</p><p id="keys"></p><p id="done"></p>
 <script type="module">
-  const { answerLookRound } = await import(new URLSearchParams(location.search).get("look-round"));
+  const { answerDesignRound } = await import(new URLSearchParams(location.search).get("look-round"));
   const [does, keys, done] = document.querySelectorAll("p");
   const tell = (words) => { does.textContent = words; };
   const prepare = async ({ water }) => {
@@ -17,7 +17,7 @@ const page = `<!doctype html><title>Frog Hop</title><p id="does">nothing</p><p i
     }
     done.textContent += water + " ";
   };
-  const talk = answerLookRound({
+  const talk = answerDesignRound({
     begin: async (variant, startsAt, moment = "any moment") => {
       await prepare(variant);
       tell("begins " + JSON.stringify(variant) + " at " + startsAt + ", " + moment);

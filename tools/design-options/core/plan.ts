@@ -1,4 +1,4 @@
-import type { LookAnswer, Place } from "./answer.ts";
+import type { DesignAnswer, Place } from "./answer.ts";
 import type { Game, Piece } from "./generated/design-round.ts";
 
 export type { Piece };
@@ -65,14 +65,14 @@ export interface Plan {
 export interface Opening {
   readonly visit: number;
   readonly plan: Plan;
-  readonly answer: LookAnswer | null;
+  readonly answer: DesignAnswer | null;
 }
 /** What the page sends after each change. */
 export interface Sent {
   readonly visit: number;
   /** The states of the file that the page has seen or written, by the time of their last change. */
   readonly knows: readonly number[];
-  readonly answer: LookAnswer;
+  readonly answer: DesignAnswer;
 }
 /** How it goes with the server of the game. */
 export interface GameState {

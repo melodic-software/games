@@ -1,1 +1,7 @@
-{ "format": "look-talk", "version": 1, "says": "change", "variant": { "water": "flat" }, "turn": 2 }
+{
+  "format": "design-round-message",
+  "version": 1,
+  "says": "change",
+  "variant": { "water": "flat" },
+  "turn": 2
+}

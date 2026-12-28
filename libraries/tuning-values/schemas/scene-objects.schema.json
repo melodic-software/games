@@ -1,12 +1,12 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "Things",
+  "title": "SceneObjects",
   "description": "What a person can point at, and the values that shape each thing.",
   "type": "object",
   "additionalProperties": false,
   "required": ["format", "version", "subject", "things"],
   "properties": {
-    "format": { "const": "things" },
+    "format": { "const": "scene-objects" },
     "version": { "const": 1 },
     "subject": { "type": "string", "description": "What they belong to: a game, a character." },
     "things": {

@@ -3,8 +3,8 @@
 /**
  * What a person can point at, and the values that shape each thing.
  */
-export interface Things {
-  format: "things";
+export interface SceneObjects {
+  format: "scene-objects";
   version: 1;
   /**
    * What they belong to: a game, a character.

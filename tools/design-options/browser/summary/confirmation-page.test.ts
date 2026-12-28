@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import type { LookAnswer, Verdict } from "../../core/answer.ts";
+import type { DesignAnswer, Verdict } from "../../core/answer.ts";
 import { plannedOption, plannedQuestion } from "../../node/fixtures/prepared-round.ts";
 import { picturesOf, sentenceFor } from "./confirmation-page.ts";
 
@@ -9,9 +9,9 @@ const water = plannedQuestion([
   ...["a", "b", "c", "d"].map((id) => plannedOption(id)),
   plannedOption("today", { isToday: true }),
 ]);
-const answerWith = (verdicts: Readonly<Record<string, Verdict>>): LookAnswer => {
+const answerWith = (verdicts: Readonly<Record<string, Verdict>>): DesignAnswer => {
   const options = Object.entries(verdicts).map(([id, verdict]) => ({ id, verdict }));
-  return { questions: [{ id: "water", options }] } as unknown as LookAnswer;
+  return { questions: [{ id: "water", options }] } as unknown as DesignAnswer;
 };
 const seenWith = (verdicts: Readonly<Record<string, Verdict>>): readonly string[] =>
   picturesOf([water], answerWith(verdicts)).map(({ option: { id } }) => id);

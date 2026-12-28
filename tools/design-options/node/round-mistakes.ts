@@ -1,11 +1,11 @@
 import { existsSync } from "node:fs";
 
-import type { LookRound, Option, Question } from "../core/generated/design-round.ts";
+import type { DesignRound, Option, Question } from "../core/generated/design-round.ts";
 
 const portWord = "{port}";
 
 /** What a contract cannot say: names that are given twice, moments and files that are not there. */
-export function mistakesIn({ game, questions }: LookRound): string[] {
+export function mistakesIn({ game, questions }: DesignRound): string[] {
   return [
     ...(game && game.address.includes(portWord) !== (game.serve !== undefined)
       ? [`The address of the game has ${portWord} exactly when serve names a command that gets it.`]

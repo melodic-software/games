@@ -53,8 +53,8 @@ const isFromHere = (address: string): boolean =>
 const answering = new URLSearchParams(location.search).get("look-round");
 
 if (answering && isFromHere(answering)) {
-  const { answerLookRound }: typeof import("#in-game.ts") = await import(answering);
-  const talk = answerLookRound({
+  const { answerDesignRound }: typeof import("#in-game.ts") = await import(answering);
+  const talk = answerDesignRound({
     begin(variant, startsAt, moment) {
       look = { ...usual, time: moment === "dusk" ? "dusk" : "noon", ...Object(variant) };
       isResting = false;

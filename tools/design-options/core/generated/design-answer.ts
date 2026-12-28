@@ -1,13 +1,13 @@
 // @generated from tools/design-options/schemas/design-answer.schema.json by npm run generate
 
 /**
- * What a person said in one look-round. The page writes it after every change, and the next round is made from it.
+ * What a person said in one design round. The page writes it after every change, and the next round is made from it.
  */
-export interface LookAnswer {
-  format: "look-answer";
+export interface DesignAnswer {
+  format: "design-answer";
   version: 1;
   /**
-   * Id of the look-round.
+   * Id of the design round.
    */
   round: string;
   title: string;

@@ -4,10 +4,10 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { setTimeout as pause } from "node:timers/promises";
 
-import { answerTo, type LookAnswer, optionIn } from "../core/answer.ts";
-import type { LookNews } from "../core/generated/design-round-event.ts";
-import type { News } from "../core/generated/tool-event.ts";
-import { openNews } from "./answer-events.ts";
+import { answerTo, type DesignAnswer, optionIn } from "../core/answer.ts";
+import type { DesignRoundEvent } from "../core/generated/design-round-event.ts";
+import type { ToolEvent } from "../core/generated/tool-event.ts";
+import { openEvents } from "./answer-events.ts";
 import { plannedOption, plannedQuestion, planWith } from "./fixtures/prepared-round.ts";
 
 const ripples = { question: "water", option: "ripples" };
@@ -20,23 +20,24 @@ const plan = planWith(
 );
 
 function listen(rest: number) {
-  const heard: News[] = [];
+  const heard: ToolEvent[] = [];
   const file = "/answers/frog-1.json";
-  const news = openNews({ plan, file, pauseMilliseconds: rest, tell: (one) => heard.push(one) });
+  const tell = (one: ToolEvent) => heard.push(one);
+  const events = openEvents({ plan, file, pauseMilliseconds: rest, tell });
   const start = answerTo(plan, "owner", null);
-  news.begin(start);
-  return { heard, news, start };
+  events.begin(start);
+  return { heard, events, start };
 }
-function changed(answer: LookAnswer, own: object): LookAnswer {
+function changed(answer: DesignAnswer, own: object): DesignAnswer {
   const next = structuredClone(answer);
   Object.assign(optionIn(next, ripples) ?? {}, own);
   return next;
 }
 
-test("Every letter that somebody typed was told as news.", async () => {
-  const { heard, news, start } = listen(40);
-  news.hear(changed(start, { words: "Too" }));
-  news.hear(changed(start, { words: "Too many rings." }));
+test("Every letter that somebody typed was told as events.", async () => {
+  const { heard, events, start } = listen(40);
+  events.hear(changed(start, { words: "Too" }));
+  events.hear(changed(start, { words: "Too many rings." }));
   assert.equal(heard.length, 0);
   await pause(80);
   assert.deepEqual(
@@ -46,10 +47,10 @@ test("Every letter that somebody typed was told as news.", async () => {
 });
 
 test("A choice is told at once, with the words that were still resting", () => {
-  const { heard, news, start } = listen(60_000);
+  const { heard, events, start } = listen(60_000);
   const words = changed(start, { words: "Too many rings.", keep: "The outer one." });
-  news.hear(words);
-  news.hear(changed(words, { verdict: "no" }));
+  events.hear(words);
+  events.hear(changed(words, { verdict: "no" }));
   const [first, ...others] = heard;
   assert.deepEqual([first?.name, others], ["look.answered", []]);
   assert.match(first?.text ?? "", /^Ripples: No\. “Too many rings\.” Keep: “The outer one\.”/);
@@ -58,7 +59,7 @@ test("A choice is told at once, with the words that were still resting", () => {
       join(import.meta.dirname, "../schemas/examples/design-round-event.example.json"),
       "utf8",
     ),
-  ) as LookNews;
+  ) as DesignRoundEvent;
   assert.deepEqual(Object.keys(first?.data ?? {}), Object.keys(example));
   assert.deepEqual(first?.data, {
     ...ripples,
@@ -72,24 +73,24 @@ test("A choice is told at once, with the words that were still resting", () => {
 });
 
 test("Words that were still resting are told before the end, and nothing is told twice", () => {
-  const { heard, news, start } = listen(60_000);
+  const { heard, events, start } = listen(60_000);
   const words = changed(start, { words: "Too many rings." });
-  news.hear(words);
-  news.hear({ ...words, isFinished: true, words: "The frogs are too small." });
+  events.hear(words);
+  events.hear({ ...words, isFinished: true, words: "The frogs are too small." });
   assert.deepEqual(
     heard.map(({ name }) => name),
     ["look.answered", "look.answered", "look.finished"],
   );
-  const last = news.close();
+  const last = events.close();
   assert.equal(heard.length, 3);
   assert.equal(last.text, "Frog Hop, round 1 is closed, finished, 0 of 2 answered.");
 });
 
 test("What was said on another day is not told again", () => {
-  const { heard, news, start } = listen(60_000);
+  const { heard, events, start } = listen(60_000);
   const before = changed(start, { verdict: "yes", words: "This one." });
-  news.begin(before);
-  news.hear(changed(before, { wasPlayed: true }));
-  news.close();
+  events.begin(before);
+  events.hear(changed(before, { wasPlayed: true }));
+  events.close();
   assert.deepEqual(heard, []);
 });

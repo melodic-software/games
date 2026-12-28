@@ -4,7 +4,7 @@ import { test } from "node:test";
 import {
   type AnsweredOption,
   answerTo,
-  type LookAnswer,
+  type DesignAnswer,
   optionIn,
   type Spot,
 } from "../../core/answer.ts";
@@ -13,8 +13,8 @@ import { openDrafts, passingShelf, sortDrafts } from "./drafts.ts";
 import { takeDraft, unsavedIn } from "./merge-draft.ts";
 
 const place = { question: "water", option: "ripples" };
-const ripples = (answer: LookAnswer): AnsweredOption => optionIn(answer, place) as AnsweredOption;
-function said(changedAt: number, own: Partial<AnsweredOption> = {}): LookAnswer {
+const ripples = (answer: DesignAnswer): AnsweredOption => optionIn(answer, place) as AnsweredOption;
+function said(changedAt: number, own: Partial<AnsweredOption> = {}): DesignAnswer {
   const answer = { ...answerTo(smallRound(), "owner", null), changedAt };
   Object.assign(ripples(answer), own);
   return answer;

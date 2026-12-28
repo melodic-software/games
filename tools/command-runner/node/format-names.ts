@@ -9,6 +9,12 @@ const renamed: ReadonlyMap<unknown, string> = new Map([
   ["view-tries", "multi-view-attempts"],
   ["views-brief", "multi-view-brief"],
   ["chosen-views", "multi-view-selection"],
+  ["things", "scene-objects"],
+  ["news", "tool-event"],
+  ["look-answer", "design-answer"],
+  ["look-talk", "design-round-message"],
+  ["look-round", "design-round"],
+  ["compared-pictures", "compared-images"],
 ]);
 
 /** A document, and every document inside it, under the format names of today. Older files stay readable. */
