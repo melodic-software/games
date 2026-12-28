@@ -26,6 +26,7 @@ function standInPage(t: TestContext, more: Record<string, unknown> = {}) {
     readonly style = { setProperty: (): void => undefined };
     readonly classList = { toggle: (): void => undefined, add: (): void => undefined };
     readonly append = (): void => undefined;
+    readonly remove = (): void => undefined;
     readonly replaceChildren = (): void => undefined;
     readonly setAttribute = (): void => undefined;
     readonly getRootNode = (): Part => this;
@@ -65,6 +66,56 @@ function standInPage(t: TestContext, more: Record<string, unknown> = {}) {
   const live = (): number => observers.filter((one) => one.isLive).length;
   return { observers, live, part: () => new Part() as unknown as HTMLElement };
 }
+
+const oneQuestion = {
+  id: "round",
+  title: "Round",
+  questions: [
+    { id: "q", question: "Which?", options: [{ id: "a", name: "A", shows: [], isToday: false }] },
+  ],
+};
+
+test("the page guards the newest answer through a failed save and the lamp's retry", async (t) => {
+  const page = new EventTarget();
+  const canLeave = () => page.dispatchEvent(new Event("beforeunload", { cancelable: true }));
+  const sent: number[] = [];
+  const plan = { ...oneQuestion, by: "test", isPractice: true };
+  standInPage(t, {
+    addEventListener: page.addEventListener.bind(page),
+    fetch: async (path: string, { body }: RequestInit) => {
+      if (path === "/opening") {
+        return Response.json({ visit: 1, plan, answer: null });
+      }
+      sent.push(JSON.parse(String(body)).answer.changedAt);
+      if (sent.length === 1) {
+        throw new Error("offline");
+      }
+      return new Response();
+    },
+  });
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const { openAnswerSaving } = await import("./answer/save-answer.ts");
+  const saver = await openAnswerSaving(() => undefined);
+  assert.ok(canLeave());
+  saver.save({ ...saver.start, changedAt: 1 });
+  saver.save({ ...saver.start, changedAt: 2 });
+  assert.ok(!canLeave());
+  t.mock.timers.tick(300);
+  assert.equal(saver.node.dataset.state, "saving");
+  await settled();
+  assert.equal(saver.node.dataset.state, "failed");
+  t.mock.timers.tick(2499);
+  assert.deepEqual(sent, [2]);
+  assert.ok(!canLeave());
+  t.mock.timers.tick(1);
+  await saver.allSaved();
+  assert.deepEqual(sent, [2, 2]);
+  assert.equal(saver.node.dataset.state, "failed");
+  t.mock.timers.tick(260);
+  await settled();
+  assert.equal(saver.node.dataset.state, "saved");
+  assert.ok(canLeave());
+});
 
 test("fitted tiles stop watching their place after teardown", async (t) => {
   const { live, part } = standInPage(t);
@@ -115,12 +166,7 @@ test("the result page ends its watches before it is drawn again, and on teardown
   const { live } = standInPage(t);
   const { openResult } = await import("./summary/result.ts");
   const { answerTo } = await import("../core/answer.ts");
-  const options = [{ id: "a", name: "A", shows: [], isToday: false }];
-  const plan = {
-    id: "round",
-    title: "Round",
-    questions: [{ id: "q", question: "Which?", options }],
-  } as unknown as Parameters<typeof openResult>[0]["plan"];
+  const plan = oneQuestion as unknown as Parameters<typeof openResult>[0]["plan"];
   const answer = answerTo(plan, "someone", null);
   Object.assign(answer.questions[0]?.options[0] ?? {}, { words: "Too dark" });
   const nothing = (): void => undefined;
@@ -132,5 +178,25 @@ test("the result page ends its watches before it is drawn again, and on teardown
   result.show(answer);
   assert.equal(live(), drawn, "drawing again does not pile watches up");
   result.dispose();
+  assert.equal(live(), 0);
+});
+
+test("the last page ends its watches when a person goes back to change the answer", async (t) => {
+  const { live } = standInPage(t);
+  const { openFinishing } = await import("./summary/finishing.ts");
+  const { answerTo } = await import("../core/answer.ts");
+  const plan = oneQuestion as unknown as Parameters<typeof openFinishing>[0]["saver"]["plan"];
+  const answer = { ...answerTo(plan, "someone", null), isFinished: true };
+  const finishing = openFinishing({
+    saver: { plan, allSaved: async () => undefined },
+    session: { now: answer } as Parameters<typeof openFinishing>[0]["session"],
+    page: { hidden: false } as HTMLElement,
+    hang: () => undefined,
+    viewNow: () => "result",
+    goOn: () => undefined,
+  });
+  await finishing.endOnceSaved();
+  assert.ok(live() > 0);
+  finishing.leave();
   assert.equal(live(), 0);
 });

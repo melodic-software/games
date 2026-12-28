@@ -8,13 +8,16 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 import type { Program, Toolbox } from "@melodic-software/command-runtime";
 
+const missingHereExit = 3;
+const signalExitBase = 128;
+
 const usage = () => `
 After the same command, write:
   <name> --help           to see what a tool takes and answers with
   --root <folder> <name>  to use the tools of another repository
   --beside <folder>       after --root: a repository whose tools and formats count too
 Settings order: tool default, repository settings.json, --game <folder>, ~/.config/toolbox/settings.json, command flags.
-Exit codes: 0 done, 1 answer is no or failed, 2 wrong request, 3 missing on this computer.
+Exit codes: 0 done, 1 answer is no or failed, 2 wrong request, ${missingHereExit} missing on this computer.
 How to make a tool: ${fileURLToPath(import.meta.resolve("@melodic-software/command-runtime/tool.schema.json"))} and ${join(import.meta.dirname, "../node/examples")}
 `;
 
@@ -51,40 +54,30 @@ function endGroupWithThisProcess(group: number): void {
   watcher.unref();
 }
 
-function tellGroupIfReachable(group: number, signal: NodeJS.Signals): void {
-  try {
-    process.kill(-group, signal);
-  } catch {
-    return;
-  }
-}
-
-function handOnSignals(group: number): void {
+function handOnSignals(forward: (signal: NodeJS.Signals) => void): void {
   for (const signal of handedOn) {
-    process.on(signal, () => tellGroupIfReachable(group, signal));
+    process.on(signal, () => forward(signal));
   }
   process.on("SIGTSTP", () => {
-    tellGroupIfReachable(group, "SIGSTOP");
+    forward("SIGSTOP");
     process.kill(process.pid, "SIGSTOP");
   });
 }
 
 async function runProgram({ name, start }: Program, words: string[]): Promise<number> {
+  const { detached, signalGroup } = await withPackages(import("@melodic-software/process-group"));
   const [command = "", ...args] = start;
-  const child = spawn(command, [...args, ...words], {
-    detached: process.platform !== "win32",
-    stdio: "inherit",
-  });
+  const child = spawn(command, [...args, ...words], { detached, stdio: "inherit" });
   if (child.pid) {
-    handOnSignals(child.pid);
+    handOnSignals((signal) => signalGroup(child.pid, signal));
     endGroupWithThisProcess(child.pid);
   }
   try {
     await once(child, "exit");
-    return child.exitCode ?? 128 + constants.signals[child.signalCode ?? "SIGKILL"];
+    return child.exitCode ?? signalExitBase + constants.signals[child.signalCode ?? "SIGKILL"];
   } catch (error) {
     const message = `Could not start ${name}. ${(error as Error).message}`;
-    throw Object.assign(new Error(message), { exitCode: 3 });
+    throw Object.assign(new Error(message), { exitCode: missingHereExit });
   }
 }
 
@@ -98,7 +91,7 @@ async function withPackages<Part>(part: Promise<Part>): Promise<Part> {
     const own = findPackageJSON(".", import.meta.url) ?? import.meta.filename;
     const home = dirname(findPackageJSON("..", pathToFileURL(own)) ?? ".");
     const message = `The packages of the toolbox are missing. Run: npm ci --prefix "${home}"`;
-    throw Object.assign(new Error(message), { exitCode: 3 });
+    throw Object.assign(new Error(message), { exitCode: missingHereExit });
   }
 }
 
@@ -115,7 +108,8 @@ function takePlaces(words: string[], refuse: (message: string) => never) {
     if (words[0] !== flag) {
       return undefined;
     }
-    const [, folder = ""] = words.splice(0, 2);
+    words.shift();
+    const folder = words.shift() ?? "";
     return existsSync(folder)
       ? folder
       : refuse(`There is no folder "${folder}". Write ${flag} <folder> before the name of a tool.`);

@@ -1,3 +1,5 @@
+import { saveQueue } from "@melodic-software/design-system";
+
 import { send } from "./api-client.ts";
 import type { ChangedSet, Saving } from "./messages.ts";
 import { word } from "./strings.ts";
@@ -6,72 +8,34 @@ const millisecondsBetweenTries = 1000;
 
 /** Sends each change at once. While the program cannot be reached, it keeps the changes and tries again. */
 export function openSaving(visit: string, tell: (problem: string) => void) {
-  const over = new AbortController();
-  const { signal } = over;
-  const waiting = new Map<number, ChangedSet>();
-  const onTheWay = new Map<number, ChangedSet>();
   let turn = 0;
-  let running: Promise<void> | undefined;
-
-  const sendOnTheWay = (isLast = false): Promise<Response | undefined> => {
+  const post = (changed: readonly ChangedSet[], keepalive = false): Promise<Response> => {
     turn += 1;
-    const message: Saving = { visit, turn, changed: [...onTheWay.values()] };
-    return send("rankings", message, isLast).catch(() => undefined);
+    const message: Saving = { visit, turn, changed };
+    return send("rankings", message, keepalive);
   };
-
-  function takeWaiting(): void {
-    for (const [set, change] of waiting) {
-      onTheWay.set(set, change);
-    }
-    waiting.clear();
-  }
-
-  async function sendAll(): Promise<void> {
-    while (!signal.aborted && (waiting.size > 0 || onTheWay.size > 0)) {
-      takeWaiting();
-      const answer = await sendOnTheWay();
-      if (signal.aborted) {
-        return;
+  const queue = saveQueue<ChangedSet>({
+    keyOf: (change) => change.set,
+    retryMilliseconds: millisecondsBetweenTries,
+    retrying: () => tell(word("trouble.stopped")),
+    async send(changed, signal) {
+      const answer = await post(changed);
+      const problem = answer.ok ? "" : await answer.text().catch(() => answer.statusText);
+      if (!signal.aborted) {
+        tell(answer.ok ? "" : word("trouble.notSaved", { reason: problem }));
       }
-      if (answer?.ok) {
-        onTheWay.clear();
-        tell("");
-      } else if (answer) {
-        tell(word("trouble.notSaved", { reason: await answer.text() }));
-        return;
-      } else {
-        await new Promise<void>((resolve) => {
-          const timer = setTimeout(resolve, millisecondsBetweenTries);
-          signal.onabort = () => {
-            clearTimeout(timer);
-            resolve();
-          };
-          tell(word("trouble.stopped"));
-        });
-        signal.onabort = null;
-      }
-    }
-  }
+      return answer.ok ? "saved" : "stop";
+    },
+  });
 
   addEventListener(
     "pagehide",
-    () => {
-      takeWaiting();
-      if (onTheWay.size > 0) {
-        void sendOnTheWay(true);
-      }
-    },
-    { signal },
+    () =>
+      queue.flush((changed) => {
+        void post(changed, true).catch(() => undefined);
+      }),
+    { signal: queue.signal },
   );
 
-  return {
-    save(change: ChangedSet): void {
-      waiting.set(change.set, change);
-      running ??= sendAll().finally(() => {
-        running = undefined;
-      });
-    },
-    dispose: (): void => over.abort(),
-    settled: (): Promise<void> => running ?? Promise.resolve(),
-  };
+  return { save: queue.give, dispose: queue.dispose, settled: queue.settled };
 }

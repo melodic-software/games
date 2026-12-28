@@ -22,6 +22,7 @@
     "test": "node --test --test-concurrency=4"
   },
   "dependencies": {
+    "@melodic-software/process-group": "*",
     "playwright-core": "1.66.1"
   }
 }

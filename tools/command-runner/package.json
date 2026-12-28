@@ -11,7 +11,8 @@
     "test": "node --test --test-concurrency=4"
   },
   "dependencies": {
-    "@melodic-software/command-runtime": "*"
+    "@melodic-software/command-runtime": "*",
+    "@melodic-software/process-group": "*"
   },
   "devDependencies": {
     "@modelcontextprotocol/client": "2.6.0"

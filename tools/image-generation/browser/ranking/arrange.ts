@@ -1,3 +1,5 @@
+import { bestOf, equalPart, oneUpTo } from "@melodic-software/design-system";
+
 export interface Room {
   readonly width: number;
   readonly height: number;
@@ -33,8 +35,8 @@ export function arrange(shapes: readonly number[], room: Room, space: Space): Ar
 
   function sizeFor(columns: number, number: "below" | "beside"): Arrangement {
     const rows = Math.ceil(count / columns);
-    const cellWidth = (room.width - space.gap * (columns + 1)) / columns;
-    const cellHeight = (room.height - space.gap * (rows + 1)) / rows;
+    const cellWidth = equalPart(room.width - 2 * space.gap, columns, space.gap);
+    const cellHeight = equalPart(room.height - 2 * space.gap, rows, space.gap);
     const pictureWidth = cellWidth - (number === "beside" ? 2 * space.number : 0);
     const pictureHeight = cellHeight - (number === "below" ? space.number : 0);
     const width = Math.max(1, Math.min(pictureWidth, pictureHeight * shape));
@@ -43,9 +45,11 @@ export function arrange(shapes: readonly number[], room: Room, space: Space): Ar
   const worthOf = ({ columns, width, height }: Arrangement): number =>
     width * height * (columns === count ? gainNeededForRows : 1);
 
-  return shapes
-    .flatMap((_shape, index) => [sizeFor(index + 1, "below"), sizeFor(index + 1, "beside")])
-    .reduce((best, one) => (worthOf(one) > worthOf(best) ? one : best));
+  const choices = oneUpTo(count).flatMap((columns) => [
+    sizeFor(columns, "below"),
+    sizeFor(columns, "beside"),
+  ]);
+  return bestOf(choices, worthOf);
 }
 
 /** Whether something of this size fits in both lower corners, beside the last row or under it. */

@@ -34,7 +34,11 @@ export function picturesOf(questions: readonly PlannedQuestion[], answer: Design
   return best.slice(0, mostPictures);
 }
 
-export function endingOf(plan: Plan, answer: DesignAnswer, change: () => void): HTMLElement {
+export function endingOf(
+  plan: Plan,
+  answer: DesignAnswer,
+  change: () => void,
+): { readonly node: HTMLElement; readonly dispose: () => void } {
   const seen = picturesOf(plan.questions, answer);
   const hasMany = plan.questions.length > 1;
   const pictures = seen.map(({ option, verdict }) =>
@@ -54,8 +58,8 @@ export function endingOf(plan: Plan, answer: DesignAnswer, change: () => void): 
     ),
   );
   const said = make("div", { class: "ending-lines" }, ...lines);
-  softEnd(said);
-  return make(
+  const dispose = softEnd(said);
+  const node = make(
     "main",
     { class: "ending takes-hands" },
     make("div", { class: "ending-pictures", "data-count": String(seen.length) }, ...pictures),
@@ -80,4 +84,5 @@ export function endingOf(plan: Plan, answer: DesignAnswer, change: () => void): 
       cap({ words: word("ending.change") }, change),
     ),
   );
+  return { node, dispose };
 }

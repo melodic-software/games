@@ -1,0 +1,10 @@
+{
+  "name": "@melodic-software/process-group",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": "./node/index.ts",
+  "scripts": {
+    "test": "node --test --test-concurrency=4"
+  }
+}

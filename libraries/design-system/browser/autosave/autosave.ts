@@ -1,6 +1,7 @@
 import { make, say } from "../dom/element.ts";
 import { word } from "../strings.ts";
 import { withinTime } from "../timeout.ts";
+import { saveQueue } from "./save-queue.ts";
 
 type SavingState = "empty" | "saving" | "saved" | "failed";
 interface Given<Content> {
@@ -36,55 +37,36 @@ export function saving<Content>({ send, told }: Given<Content>): Saving<Content>
     text,
   );
   let state: SavingState = "empty";
-  let waiting: { content: Content } | undefined;
-  let timer = 0;
-  let isBusy = false;
 
   function show(next: SavingState): void {
     state = next;
-    node.dataset["state"] = next;
+    node.dataset.state = next;
     say(text, words[next]);
     told?.(next);
   }
-  async function run(): Promise<void> {
-    if (isBusy || !waiting) {
-      return;
-    }
-    const { content } = waiting;
-    waiting = undefined;
-    isBusy = true;
-    if (state !== "failed") {
-      show("saving");
-    }
-    try {
+  const queue = saveQueue<Content>({
+    retryMilliseconds: again,
+    retrying: () => show("failed"),
+    drained: () => show("saved"),
+    async send([content]) {
+      if (state !== "failed") {
+        show("saving");
+      }
       await Promise.all([
         withinTime({ milliseconds: longestWait }, (signal) => send(content, signal)),
         new Promise((done) => setTimeout(done, shortestSaving)),
       ]);
-      isBusy = false;
-      if (waiting) {
-        void run();
-      } else {
-        show("saved");
-      }
-    } catch {
-      isBusy = false;
-      waiting ??= { content };
-      show("failed");
-      if (!over.signal.aborted) {
-        timer = window.setTimeout(run, again);
-      }
-    }
-  }
-  const over = new AbortController();
+      return "saved";
+    },
+  });
   addEventListener(
     "beforeunload",
     (event) => {
-      if (waiting || isBusy) {
+      if (queue.pending) {
         event.preventDefault();
       }
     },
-    { signal: over.signal },
+    { signal: queue.signal },
   );
   show("empty");
   return {
@@ -92,15 +74,7 @@ export function saving<Content>({ send, told }: Given<Content>): Saving<Content>
     get state() {
       return state;
     },
-    give(content, wait = 0) {
-      waiting = { content };
-      clearTimeout(timer);
-      timer = window.setTimeout(run, wait);
-    },
-    dispose() {
-      over.abort();
-      waiting = undefined;
-      clearTimeout(timer);
-    },
+    give: (content, wait = 0) => queue.give(content, wait),
+    dispose: queue.dispose,
   };
 }

@@ -1,3 +1,5 @@
+import { bestOf, equalPart, oneUpTo, withoutGaps } from "@melodic-software/design-system";
+
 export interface Room {
   readonly width: number;
   readonly height: number;
@@ -17,6 +19,7 @@ interface Wanted {
 }
 
 const evenIsEnoughFrom = 0.55;
+const fewestForColumns = 3;
 
 const sizeOf = ({ width, height }: Room): number => width * height;
 const sum = (numbers: readonly number[]): number => numbers.reduce((all, one) => all + one, 0);
@@ -33,10 +36,9 @@ function cutIntoRows(count: number, rows: number): number[][] {
 function inRows({ room, aspects, gap }: Wanted, count: number): Place[] {
   const rows = cutIntoRows(aspects.length, count);
   const aspectsIn = (row: readonly number[]): number[] => row.map((index) => aspects[index] ?? 1);
-  const free = (length: number, parts: number): number => length - gap * (parts - 1);
   const height = Math.min(
-    free(room.height, count) / count,
-    ...rows.map((row) => free(room.width, row.length) / sum(aspectsIn(row))),
+    equalPart(room.height, count, gap),
+    ...rows.map((row) => withoutGaps(room.width, row.length, gap) / sum(aspectsIn(row))),
   );
   const top = (room.height - height * count - gap * (count - 1)) / 2;
   return rows.flatMap((row, place) => {
@@ -50,7 +52,7 @@ function inRows({ room, aspects, gap }: Wanted, count: number): Place[] {
 }
 
 function inFullWindows({ room, aspects, gap }: Wanted): Place[] {
-  const width = (room.width - gap * (aspects.length - 1)) / aspects.length;
+  const width = equalPart(room.width, aspects.length, gap);
   const { height } = room;
   return aspects.map((aspect, index) => {
     const tall = Math.min(height, width / aspect);
@@ -69,7 +71,7 @@ function bigBesideColumns(columns: number, { room, aspects, gap, chosen }: Wante
   const others = aspects.filter((_, index) => index !== chosen);
   const rows = Math.ceil(others.length / columns);
   const widest = Math.max(...others);
-  const smallAt = (big: number): number => (big - gap * (rows - 1)) / rows;
+  const smallAt = (big: number): number => equalPart(big, rows, gap);
   const widthAt = (big: number): number =>
     big * (aspects[chosen] ?? 1) + columns * (gap + smallAt(big) * widest);
   const slope = (aspects[chosen] ?? 1) + (columns * widest) / rows;
@@ -109,10 +111,11 @@ export function arrange(wanted: Wanted): Place[] {
     return inFullWindows(wanted);
   }
   const sizeAt = (places: readonly Place[]): number => sizeOf(places[Math.max(0, chosen)] as Place);
-  const [even = []] = aspects
-    .map((_, index) => inRows(wanted, index + 1))
-    .toSorted((one, other) => sizeAt(other) - sizeAt(one));
-  if (chosen < 0 || aspects.length < 3) {
+  const even = bestOf(
+    oneUpTo(aspects.length).map((rows) => inRows(wanted, rows)),
+    sizeAt,
+  );
+  if (chosen < 0 || aspects.length < fewestForColumns) {
     return even;
   }
   const big = oneBig(wanted);

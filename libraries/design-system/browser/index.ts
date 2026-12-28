@@ -1,4 +1,5 @@
 export { type Saving, saving } from "./autosave/autosave.ts";
+export { saveQueue } from "./autosave/save-queue.ts";
 export { cap, quietKey, setLatched, setWords } from "./controls/button.ts";
 export { type CountBadge, countBadge } from "./controls/count-badge.ts";
 export { type IconName, icon, type OwnIcon } from "./controls/icon.ts";
@@ -17,6 +18,7 @@ export type { KeyAction } from "./keyboard-shortcuts/key-actions.ts";
 export { type HelpRow, keyHelp } from "./keyboard-shortcuts/key-help.ts";
 export { curtain, frames } from "./loading-screen/loading-screen.ts";
 export { openScreen, type PartsScreen } from "./overlay/overlay.ts";
+export { bestOf, equalPart, oneUpTo, withoutGaps } from "./placement/packing.ts";
 export { type Box, keepInside, placeBeside, windowBox } from "./placement/place-beside.ts";
 export { clamp } from "./scale.ts";
 export { softEnd } from "./scroll-fade.ts";
