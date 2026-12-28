@@ -1,6 +1,6 @@
 import { cap, make, say, setWords, softEnd } from "@melodic-software/design-system";
 
-import { hasBegun, type DesignAnswer, type Place } from "../../core/answer.ts";
+import { type DesignAnswer, hasBegun, type Place } from "../../core/answer.ts";
 import { progressIn } from "../../core/navigation.ts";
 import { everyOption, type Plan, type PlannedQuestion } from "../../core/plan.ts";
 import { fitRows, fitTiles } from "../options/fit-tiles.ts";

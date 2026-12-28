@@ -1,4 +1,4 @@
-import type { Game, DesignRound } from "../core/generated/design-round.ts";
+import type { DesignRound, Game } from "../core/generated/design-round.ts";
 
 const plainWord = /^[\w@%+=:,./{}-]+$/;
 const quoted = (word: string): string =>

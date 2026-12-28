@@ -3,8 +3,8 @@ import { randomUUID } from "node:crypto";
 import { word } from "../browser/strings.ts";
 import {
   type AnsweredOption,
-  isSaid,
   type DesignAnswer,
+  isSaid,
   optionIn,
   type Place,
 } from "../core/answer.ts";
@@ -51,7 +51,12 @@ const said = ({ verdict, words, keep, spots }: AnsweredOption): string =>
 const nothing = JSON.stringify([null, "", "", []]);
 
 /** Tells what a person said, one line for each option. A choice is told at once, words when they rest. */
-export function openEvents({ plan, file, tell, pauseMilliseconds = usualPauseMilliseconds }: Given) {
+export function openEvents({
+  plan,
+  file,
+  tell,
+  pauseMilliseconds = usualPauseMilliseconds,
+}: Given) {
   let told: DesignAnswer | undefined;
   let now: DesignAnswer | undefined;
   let timer: NodeJS.Timeout | undefined;

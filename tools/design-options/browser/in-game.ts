@@ -1,5 +1,3 @@
-import type * as FormatNames from "@melodic-software/command-runner/format-names.ts";
-
 import type { DesignRoundMessage } from "../core/generated/design-round-message.ts";
 import type { FromGame, ToGame } from "./live-preview/talk.ts";
 
@@ -27,10 +25,6 @@ export interface AnsweringGame {
 }
 
 const page = new URL(import.meta.url).origin;
-// A game has no import map for this file, so the table is asked for by its address at the page.
-const { withTodaysNames }: typeof FormatNames = await import(
-  new URL("format-names.ts", import.meta.url).href
-);
 const framesUntilShown = 3;
 const mostLettersInReason = 300;
 const numberKey = /^(?:Digit|Numpad)(\d)$/;
@@ -106,8 +100,7 @@ export function answerDesignRound(game: AnsweringGame) {
     }
   }
   addEventListener("message", ({ source, origin, data }) => {
-    const { format } = withTodaysNames({ format: data?.format });
-    if (source === parent && origin === page && format === "design-round-message") {
+    if (source === parent && origin === page && data?.format === "design-round-message") {
       answer(data).catch(sayFailed);
     }
   });

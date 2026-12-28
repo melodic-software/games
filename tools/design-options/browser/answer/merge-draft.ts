@@ -1,7 +1,7 @@
 import {
   type AnsweredOption,
-  isSaid,
   type DesignAnswer,
+  isSaid,
   optionIn,
   type Spot,
 } from "../../core/answer.ts";

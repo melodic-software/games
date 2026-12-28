@@ -1,7 +1,5 @@
-import { readFile } from "node:fs/promises";
-import { stripTypeScriptTypes } from "node:module";
 import { join } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
 
 import type { PictureCopies } from "@melodic-software/image-resizing";
 import {
@@ -26,10 +24,6 @@ interface Given {
 }
 
 const forTheGame = "/in-game.ts";
-const namesForTheGame = "/format-names.ts";
-const namesFile = fileURLToPath(
-  import.meta.resolve("@melodic-software/command-runner/format-names.ts"),
-);
 const core = fileURLToPath(new URL(".", import.meta.resolve("../core/plan.ts")));
 
 function originsOf({ address }: RunningGame): readonly string[] {
@@ -60,7 +54,7 @@ export function serveRound({
 
   return serveLocally({
     port,
-    openToAll: [forTheGame, namesForTheGame],
+    openToAll: [forTheGame],
     answers: {
       "GET /": pagesFrom({
         folder: join(import.meta.dirname, "../browser"),
@@ -72,14 +66,9 @@ export function serveRound({
           ),
           "@melodic-software/design-system": import.meta.resolve("@melodic-software/design-system"),
           "@melodic-software/localization": import.meta.resolve("@melodic-software/localization"),
-          "@melodic-software/command-runner/format-names.ts": pathToFileURL(namesFile).href,
         },
         allows: { "frame-src": origins, "connect-src": origins },
       }),
-      [`GET ${namesForTheGame}`]: async () =>
-        new Response(stripTypeScriptTypes(await readFile(namesFile, "utf8")), {
-          headers: { "content-type": "text/javascript; charset=utf-8" },
-        }),
       "GET /shows/": async ({ rest, query }) => fileAt(await fileOf(shows[Number(rest)], query)),
       "GET /game": () => game?.state(),
       "POST /opening": async (): Promise<Opening> => ({

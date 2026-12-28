@@ -1,4 +1,4 @@
-import { isSamePlace, type DesignAnswer, optionIn, type Place } from "./answer.ts";
+import { type DesignAnswer, isSamePlace, optionIn, type Place } from "./answer.ts";
 import { askedOptions, everyOption, type PlacedOption, type Plan } from "./plan.ts";
 
 /** What comes next. "words" asks for the answer to the option that is seen, because nothing else is open. */

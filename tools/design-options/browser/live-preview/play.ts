@@ -1,4 +1,3 @@
-import { withTodaysNames } from "@melodic-software/command-runner/format-names.ts";
 import { make, reasonOf, say } from "@melodic-software/design-system";
 
 import type { PlannedGame, PlannedOption, PlannedQuestion } from "../../core/plan.ts";
@@ -149,8 +148,7 @@ export function openPlay({ game, pressed, escapeTaken, played, preparing }: Give
     "message",
     ({ source, origin: from, data }: MessageEvent<Message | undefined>) => {
       const isGame = frame && source === frame.contentWindow && from === origin;
-      const { format } = withTodaysNames({ format: data?.format });
-      const isTalking = isGame && format === "design-round-message";
+      const isTalking = isGame && data?.format === "design-round-message";
       if (data && isTalking && Object.hasOwn(answers, data.says)) {
         answers[data.says](data as never);
       }
