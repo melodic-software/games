@@ -29,6 +29,7 @@ const ribsPerKey = 3;
 const ribsToTheEnd = 99;
 const zoomMarks = [1, 2, 4, 8];
 const nearer = 1.35;
+const besideEachOther = 2;
 const helpMilliseconds = 3000;
 const panStep = 0.12;
 const aimStep = 0.02;
@@ -236,7 +237,9 @@ export function lookingTools({ table, looking, counted, tell }: Given) {
       wanted = pictures;
       counts = [
         { value: "1", words: word("look.one") },
-        ...(pictures > 2 ? [{ value: "2", words: word("look.two") }] : []),
+        ...(pictures > besideEachOther
+          ? [{ value: `${besideEachOther}`, words: word("look.two") }]
+          : []),
         ...(pictures > 1 ? [{ value: `${pictures}`, words: word("look.all") }] : []),
       ];
       countLever = lever({

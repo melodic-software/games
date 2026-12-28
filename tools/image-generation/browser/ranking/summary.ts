@@ -10,10 +10,15 @@ interface Verdict {
   readonly rest: string;
 }
 
+const triesInOdds = 100;
+const mostTimesInWords = 98;
+const luckIsLikelyAbove = 0.2;
+const luckIsPossibleAbove = 0.05;
+
 /** How often that is, for a sentence that ends with it. */
 export function oddsInWords(share: number): string {
-  const times = Math.round(share * 100);
-  if (times > 98) {
+  const times = Math.round(share * triesInOdds);
+  if (times > mostTimesInWords) {
     return word("odds.nearlyAlways");
   }
   return times > 1 ? word("odds.often", { times }) : word("odds.seldom");
@@ -21,10 +26,10 @@ export function oddsInWords(share: number): string {
 
 /** What such a share says about the makers, as a sentence. */
 export function meaningOf(share: number): string {
-  if (share > 0.2) {
+  if (share > luckIsLikelyAbove) {
     return word("meaning.nothing");
   }
-  return word(share > 0.05 ? "meaning.hint" : "meaning.real");
+  return word(share > luckIsPossibleAbove ? "meaning.hint" : "meaning.real");
 }
 
 const setsInWords = (count: number): string =>

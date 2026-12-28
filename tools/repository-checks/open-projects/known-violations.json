@@ -131,36 +131,6 @@
   "tools/design-options/node/serve-round.ts": {
     "copiedFacts": 1
   },
-  "tools/image-generation/browser/ranking/animate-winner.ts": {
-    "unnamedNumbers": 1
-  },
-  "tools/image-generation/browser/ranking/result.ts": {
-    "unnamedNumbers": 1
-  },
-  "tools/image-generation/browser/ranking/stage.ts": {
-    "unnamedNumbers": 5
-  },
-  "tools/image-generation/browser/ranking/summary.ts": {
-    "unnamedNumbers": 4
-  },
-  "tools/image-generation/browser/review/prompt-panel.ts": {
-    "unnamedNumbers": 1
-  },
-  "tools/image-generation/browser/review/view-controls.ts": {
-    "unnamedNumbers": 1
-  },
-  "tools/image-generation/node/candidates/upgrade-formats.ts": {
-    "unnamedNumbers": 2
-  },
-  "tools/image-generation/node/generation/providers/antigravity.ts": {
-    "unnamedNumbers": 3
-  },
-  "tools/image-generation/node/generation/providers/claude-redrawing.ts": {
-    "unnamedNumbers": 1
-  },
-  "tools/image-generation/node/generation/request-image.ts": {
-    "unnamedNumbers": 3
-  },
   "tools/page-audit/commands/compare-pictures.ts": {
     "unnamedNumbers": 4
   },

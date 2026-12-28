@@ -11,6 +11,7 @@ import {
   type Maker,
   type MakerSettings,
   MissingHere,
+  millisecondsPerSecond,
   type Order,
   OutOfUsage,
 } from "./provider.ts";
@@ -73,8 +74,8 @@ export async function askMaker(ask: Ask, doors: Doors): Promise<Answer> {
   const workFolder = await mkdtemp(join(tmpdir(), "picture-"));
   const limit = patienceFor(maker, patience, ask.settings);
   const started = Date.now();
-  const deadline = started + limit * 1000;
-  const signal = AbortSignal.timeout(limit * 1000);
+  const deadline = started + limit * millisecondsPerSecond;
+  const signal = AbortSignal.timeout(limit * millisecondsPerSecond);
   try {
     const references = await copiesOf(ask.references, workFolder);
     const asked = {
@@ -91,7 +92,7 @@ export async function askMaker(ask: Ask, doors: Doors): Promise<Answer> {
     const order: Order = { ...asked, ...(model ? { model } : {}) };
     const { file, source, origin, terms, weekLeft } = await maker.make(order, doors);
     const { width, height } = await imageSizeFromFile(file);
-    const seconds = Math.round((Date.now() - started) / 1000);
+    const seconds = Math.round((Date.now() - started) / millisecondsPerSecond);
     const place = await claimPlace();
     const keep = async (path: string): Promise<string> => {
       const kept = `${place}${extname(path)}`;

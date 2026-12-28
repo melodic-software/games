@@ -10,7 +10,13 @@ import {
   refuseWhenPaid,
   terms,
 } from "../claude-draws.ts";
-import type { Doors, Made, MakerSettings, Order } from "../provider.ts";
+import {
+  type Doors,
+  type Made,
+  type MakerSettings,
+  millisecondsPerSecond,
+  type Order,
+} from "../provider.ts";
 import { refuseWith } from "../run-program.ts";
 
 export const name = "claude-redrawing";
@@ -21,7 +27,9 @@ export const passesFor = ({ looks }: Pick<MakerSettings, "looks">): number =>
 const content = "NOTHING TO CHANGE";
 
 const remainingSeconds = (deadline: number | undefined): number | undefined =>
-  deadline === undefined ? undefined : Math.max(0, Math.round((deadline - Date.now()) / 1000));
+  deadline === undefined
+    ? undefined
+    : Math.max(0, Math.round((deadline - Date.now()) / millisecondsPerSecond));
 
 const paceFor = (look: number, looks: number, secondsLeft: number | undefined): string => {
   const time = secondsLeft === undefined ? "" : `; about ${secondsLeft} seconds remain`;

@@ -4,12 +4,12 @@ import { sentencesOf } from "@melodic-software/localization";
 import type { Round } from "./session.ts";
 import { roundWords, word } from "./strings.ts";
 
-function everyoneWords(count: number): string {
-  if (count === 1) {
-    return word("asked.one");
-  }
-  return count === 2 ? word("asked.both") : word("asked.all", { count });
-}
+const askedInWords: Readonly<Record<number, Parameters<typeof word>[0]>> = {
+  1: "asked.one",
+  2: "asked.both",
+};
+const everyoneWords = (count: number): string =>
+  word(askedInWords[count] ?? "asked.all", { count });
 
 /** The words of the brief: their beginning in one line, all of them where there is room, and a sheet to read them on. */
 export function askedFor() {
