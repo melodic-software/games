@@ -31,16 +31,23 @@ export function refuseWithoutPort(url: string, serve: string | undefined): void 
   }
 }
 
+export async function answers(url: string, signal: AbortSignal): Promise<boolean> {
+  try {
+    const { body } = await fetch(url, { signal, redirect: "manual" });
+    await body?.cancel();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** A program that serves a page is often started at the same moment as this one. */
 export async function waitForAnswer(url: string, signal: AbortSignal): Promise<boolean> {
   while (!signal.aborted) {
-    try {
-      const { body } = await fetch(url, { signal, redirect: "manual" });
-      await body?.cancel();
+    if (await answers(url, signal)) {
       return true;
-    } catch {
-      await pause(askedEveryMilliseconds);
     }
+    await pause(askedEveryMilliseconds);
   }
   return false;
 }
@@ -139,8 +146,8 @@ export async function startServer(
     url: ownUrl,
     waitUntilReady: async () => {
       const patience = AbortSignal.timeout(patienceMilliseconds);
-      const answers = await waitForAnswer(ownUrl, AbortSignal.any([patience, ended.signal]));
-      isReady = answers && !end;
+      const hasAnswered = await waitForAnswer(ownUrl, AbortSignal.any([patience, ended.signal]));
+      isReady = hasAnswered && !end;
       return isReady;
     },
     describeProblem,
