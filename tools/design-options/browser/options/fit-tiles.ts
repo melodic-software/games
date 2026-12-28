@@ -22,7 +22,7 @@ export function tilesIn(
 ): { readonly columns: number; readonly wide: number } {
   const wideAt = (columns: number): number => {
     const rows = Math.ceil(count / columns);
-    const high = equalPart(height, rows, gap) - name;
+    const high = equalPart(height, rows, gap) + name;
     return Math.min(equalPart(width, columns, gap), high * usualShape);
   };
   const columns = count > 0 ? bestOf(oneUpTo(count), wideAt) : 1;
