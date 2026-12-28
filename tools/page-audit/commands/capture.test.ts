@@ -31,13 +31,25 @@ const reportGraphics = (gpu: object) => ({
     ({ send: async () => ({ gpu }), detach: async () => {} }) as unknown as CDPSession,
 });
 
-const watchContexts = (browser: Browser, see: (context: BrowserContext) => void) => ({
+const watchContexts = (browser: Browser, see: (context: BrowserContext) => unknown) => ({
   newContext: async (...given: Parameters<Browser["newContext"]>) => {
     const context = await browser.newContext(...given);
-    see(context);
+    await see(context);
     return context;
   },
 });
+
+// Why: Windows reaches a port that WSL just opened a little later than WSL itself.
+const reachingLate = (refusals: number) =>
+  chromiumWith((browser) => {
+    let left = refusals;
+    return watchContexts(browser, (context) =>
+      context.route("**/playground.html", (route) => {
+        left -= 1;
+        return left < 0 ? route.continue() : route.abort("connectionrefused");
+      }),
+    );
+  });
 
 describe("a page in a real browser", { concurrency: 4, ...withChromium }, () => {
   test("an error of all variants is told once, whatever their addresses", async () => {
@@ -56,6 +68,20 @@ describe("a page in a real browser", { concurrency: 4, ...withChromium }, () => 
       /^The mast is broken at \S+query-string\.html\?broken=yes:\d+:\d+$/,
     );
     assert.match(errors[1] ?? "", /^Step 1 \{"waitFor":"#missing"\} failed at 640x480\. /);
+  });
+
+  test("a browser that reaches the server later than this computer does is waited for", async () => {
+    const { errors, pictures } = await tryPage("playground.html", { browser: reachingLate(3) });
+    assert.deepEqual(errors, []);
+    assert.equal(pictures.length, 1);
+  });
+
+  test("a browser that never reaches the server is told when patience ends", async () => {
+    const browser = reachingLate(Number.POSITIVE_INFINITY);
+    const { errors, pictures } = await tryPage("playground.html", { browser, patience: 1 });
+    assert.deepEqual(pictures, []);
+    assert.equal(errors.length, 1);
+    assert.match(errors[0] ?? "", /^Could not open \S+playground\.html\..*ERR_CONNECTION_REFUSED/);
   });
 
   test("a size that fails does not stop the others, and all keep their order", async () => {

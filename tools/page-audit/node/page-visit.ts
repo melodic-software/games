@@ -1,10 +1,12 @@
 import { networkInterfaces } from "node:os";
+import { setTimeout as pause } from "node:timers/promises";
 import { stripVTControlCharacters } from "node:util";
 
 import { blockedBySandbox, Failure } from "@melodic-software/browser-launcher/command-error.ts";
 import type { Browser, ConsoleMessage, Page } from "playwright-core";
 
 import { failWhenFrozen } from "./frame-times.ts";
+import { answers } from "./page-server.ts";
 import { performStep, type Step } from "./steps.ts";
 
 export interface Visit {
@@ -96,9 +98,34 @@ export function withoutVariant(error: string, url: string, visit: Visit): string
     .replaceAll(nameOf(visit), visit.size);
 }
 
-async function openAddress(page: Page, address: string): Promise<void> {
+const triedEveryMilliseconds = 50;
+// Why: Chromium's own page about a refused connection can also interrupt the next try.
+const refusedConnection = /CONNECTION_REFUSED|interrupted by another navigation to "chrome-error:/;
+
+// Why: Windows reaches a port that was just opened in WSL up to a second later than WSL does.
+async function goOnceReached(page: Page, address: string, patience: AbortSignal): Promise<void> {
+  for (;;) {
+    try {
+      await page.goto(address);
+      return;
+    } catch (error) {
+      const mayBeReachedLater =
+        refusedConnection.test(readMessage(error)) && (await answers(address, patience));
+      if (!mayBeReachedLater) {
+        throw error;
+      }
+      await pause(triedEveryMilliseconds);
+    }
+  }
+}
+
+async function openAddress(
+  page: Page,
+  address: string,
+  patienceMilliseconds: number,
+): Promise<void> {
   try {
-    await page.goto(address);
+    await goOnceReached(page, address, AbortSignal.timeout(patienceMilliseconds));
   } catch (error) {
     const reason = readMessage(error).split("\n")[0] ?? "";
     if (hasNoNetwork()) {
@@ -132,7 +159,7 @@ export async function visitPage(
     const page = await context.newPage();
     await prepare?.(page);
     listenForErrors(page, errors);
-    await openAddress(page, addressOf(url, visit));
+    await openAddress(page, addressOf(url, visit), patienceMilliseconds);
     await page.waitForTimeout(waitMilliseconds);
     const performSteps: OpenPage["performSteps"] = async (savePicture) => {
       for (const [index, step] of steps.entries()) {
