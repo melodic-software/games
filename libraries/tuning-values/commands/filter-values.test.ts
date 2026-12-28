@@ -6,7 +6,7 @@ import test, { after } from "node:test";
 
 import { openToolbox } from "@melodic-software/command-runner/tools.ts";
 
-import type { Things } from "./generated/scene-objects.ts";
+import type { SceneObjects } from "./generated/scene-objects.ts";
 import type { Values } from "./generated/values.ts";
 import { run } from "./narrow-values.ts";
 
@@ -16,8 +16,8 @@ const example = (name: string) =>
   );
 const values: Values = example("values");
 const colors: Values = example("values.color");
-const things: Things = example("scene-objects");
-const mothShapedBy = (ids: string[]): Things => ({
+const things: SceneObjects = example("scene-objects");
+const mothShapedBy = (ids: string[]): SceneObjects => ({
   ...things,
   things: { moth: { name: "Moth kite", values: ids } },
 });
@@ -26,7 +26,13 @@ const scratch = mkdtempSync(join(tmpdir(), "narrow-values-test-"));
 after(() => rmSync(scratch, { recursive: true }));
 
 /** Asks through the toolbox, which also checks both files against their formats. */
-async function askToolbox({ ids, shapedBy }: { ids: string[]; shapedBy: string[] }) {
+interface Asked {
+  ids: string[];
+  shapedBy: string[];
+  format?: string;
+}
+
+async function askToolbox({ ids, shapedBy, format = "scene-objects" }: Asked) {
   const root = mkdtempSync(join(scratch, "repository-"));
   mkdirSync(join(root, "libraries"));
   symlinkSync(dirname(import.meta.dirname), join(root, "libraries/tuning-values"), "junction");
@@ -41,7 +47,7 @@ async function askToolbox({ ids, shapedBy }: { ids: string[]; shapedBy: string[]
       ...values,
       values: Object.fromEntries(ids.map((id) => [id, billow])),
     }),
-    things: file("things.json", mothShapedBy(shapedBy)),
+    things: file("things.json", { ...mothShapedBy(shapedBy), format }),
     thing: "moth",
   })) as Values;
 }
@@ -79,7 +85,7 @@ test("an id of digits only is refused in both formats, because it would lose its
   );
   await assert.rejects(
     askToolbox({ ids: ["a"], shapedBy: ["a", "1"] }),
-    /things\/1.*must match pattern/,
+    /scene-objects\/1.*must match pattern/,
   );
 });
 
@@ -101,3 +107,10 @@ for (const inherited of ["constructor", "toString", "__proto__"]) {
     );
   });
 }
+
+test("a things document of before is read as scene objects", async () => {
+  const asked = { ids: ["billow", "windSpeed"], shapedBy: ["billow"] };
+  const before = await askToolbox({ ...asked, format: "things" });
+  assert.deepEqual(before, await askToolbox({ ...asked, format: "scene-objects" }));
+  assert.deepEqual(Object.keys(before.values), ["billow"]);
+});

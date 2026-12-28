@@ -1,12 +1,12 @@
 {
   "$schema": "https://raw.githubusercontent.com/melodic-software/games/main/tools/command-runner/schemas/tool.schema.json",
-  "summary": "Open the page of a look-round: pictures beside the running game, and answers with words and spots",
+  "summary": "Open the page of a design round: pictures beside the running game, and answers with words and spots",
   "input": {
     "type": "object",
     "required": ["round"],
     "properties": {
       "round": {
-        "reads": "look-round/1",
+        "reads": "design-round/1",
         "shellOnly": true,
         "description": "The questions, the options and their pictures. Runs until Ctrl+C, printing one line per event. It can name the command that starts the game; open only rounds you trust."
       },
@@ -16,7 +16,7 @@
         "description": "Never touch the real answers. Every opening of the page starts anew, and nothing is kept at the end."
       },
       "beginWith": {
-        "reads": "look-answer/1",
+        "reads": "design-answer/1",
         "description": "For practice only: answers that every opening starts with."
       },
       "port": {
@@ -36,5 +36,5 @@
       "description": "Whose answers these are, as a role. Never a name."
     }
   },
-  "writes": "news/1"
+  "writes": "tool-event/1"
 }

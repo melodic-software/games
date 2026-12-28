@@ -17,8 +17,6 @@ export type ToGame = WithVariant<Begin> | WithVariant<Change> | Plain<Press> | P
 export type FromGame =
   Plain<Loading> | Plain<Ready> | Plain<Shown> | Plain<Key> | Plain<Escape> | Plain<Failed>;
 
-const talkWord = "look-round";
-
 function twinOf(address: string): string | undefined {
   const twin = new URL(address);
   const other = { "127.0.0.1": "localhost", localhost: "127.0.0.1" }[twin.hostname];
@@ -41,6 +39,6 @@ export function placesOf(game: string, page: string): string[] {
 /** The address of the game, which also tells it who asks. Everything else in it stays. */
 export function withTalk(game: string, page: string): string {
   const address = new URL(game);
-  address.searchParams.append(talkWord, new URL("/in-game.ts", page).href);
+  address.searchParams.append("look-round", new URL("/in-game.ts", page).href);
   return address.href;
 }

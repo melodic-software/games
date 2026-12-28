@@ -1,6 +1,6 @@
 import { cap, make, say, setWords, softEnd } from "@melodic-software/design-system";
 
-import { hasBegun, type LookAnswer, type Place } from "../../core/answer.ts";
+import { hasBegun, type DesignAnswer, type Place } from "../../core/answer.ts";
 import { progressIn } from "../../core/navigation.ts";
 import { everyOption, type Plan, type PlannedQuestion } from "../../core/plan.ts";
 import { fitRows, fitTiles } from "../options/fit-tiles.ts";
@@ -70,9 +70,9 @@ export function openOverview({ plan, go, goToQuestion, begin }: Given) {
     ),
     list,
   );
-  const tilesOf = (question: PlannedQuestion, answer: LookAnswer, wide: string): HTMLElement[] =>
+  const tilesOf = (question: PlannedQuestion, answer: DesignAnswer, wide: string): HTMLElement[] =>
     everyOption({ questions: [question] }).map((one) => optionTile(one, { answer, go, wide }));
-  const rowOf = (question: PlannedQuestion, index: number, answer: LookAnswer): HTMLElement =>
+  const rowOf = (question: PlannedQuestion, index: number, answer: DesignAnswer): HTMLElement =>
     make(
       "section",
       { class: "question-row" },
@@ -99,7 +99,7 @@ export function openOverview({ plan, go, goToQuestion, begin }: Given) {
       stopList();
       fitting.dispose();
     },
-    show(answer: LookAnswer): void {
+    show(answer: DesignAnswer): void {
       setWords(beginKey, word(hasBegun(answer) ? "overview.goOn" : "overview.begin"));
       questions.replaceChildren(
         ...(only

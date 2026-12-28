@@ -4,7 +4,7 @@ import { test } from "node:test";
 import {
   type AnsweredOption,
   answerTo,
-  type LookAnswer,
+  type DesignAnswer,
   optionIn,
   type Spot,
 } from "../../core/answer.ts";
@@ -13,7 +13,7 @@ import { dropSilentSpot, hasSilentSpot, inOption, turnMeaning } from "./edits.ts
 import { openSession } from "./session.ts";
 
 const place = { question: "water", option: "ripples" };
-const ripples = (answer: LookAnswer): AnsweredOption => optionIn(answer, place) as AnsweredOption;
+const ripples = (answer: DesignAnswer): AnsweredOption => optionIn(answer, place) as AnsweredOption;
 const open = () => openSession(answerTo(smallRound(), "owner", null), () => undefined);
 const spot = (file: string, words: string): Spot => ({
   id: 1,

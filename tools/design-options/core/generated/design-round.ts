@@ -6,9 +6,9 @@ type Id = string;
 /**
  * One round of questions about how something should look, move or sound. A game brings this file and its pictures. The page that asks is made from it.
  */
-export interface LookRound {
+export interface DesignRound {
   $schema?: string;
-  format: "look-round";
+  format: "design-round";
   version: 1;
   /**
    * Names the file with the answers. Another round needs another id.
@@ -68,7 +68,7 @@ export interface Piece {
   height: number;
 }
 /**
- * The running game beside the pictures. It must answer look-talk/1. Left out, the round has pictures, films and sounds only.
+ * The running game beside the pictures. It must answer design-round-message/1. Left out, the round has pictures, films and sounds only.
  */
 export interface Game {
   name: string;

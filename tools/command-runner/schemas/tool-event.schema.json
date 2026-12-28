@@ -1,14 +1,14 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "News",
+  "title": "ToolEvent",
   "description": "Something that happened, told to a program that waits. Every tool says it in this one format, so whoever waits has to read only this.",
   "type": "object",
   "additionalProperties": false,
   "required": ["format", "version", "id", "name", "at", "from", "text"],
   "properties": {
-    "format": { "const": "news" },
+    "format": { "const": "tool-event" },
     "version": { "const": 1 },
-    "id": { "type": "string", "minLength": 1, "description": "No other news has it." },
+    "id": { "type": "string", "minLength": 1, "description": "No other event has it." },
     "name": {
       "type": "string",
       "pattern": "^[a-z][a-z0-9-]*(\\.[a-z][a-z0-9-]*)+$",
@@ -24,7 +24,7 @@
     "answers": {
       "type": "string",
       "minLength": 1,
-      "description": "The id of the news that this one answers."
+      "description": "The id of the event that this one answers."
     },
     "text": {
       "type": "string",

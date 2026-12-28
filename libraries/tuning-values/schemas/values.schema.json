@@ -54,7 +54,7 @@
         },
         "tells": {
           "type": "string",
-          "description": "Name of the fact of a thing in which its effect shows best, as in things."
+          "description": "Name of the fact of a thing in which its effect shows best, as in scene-objects."
         },
         "start": { "$ref": "#/$defs/setting" },
         "now": { "$ref": "#/$defs/setting" },

@@ -1,7 +1,7 @@
 import { cap, make } from "@melodic-software/design-system";
 import { languageNow } from "@melodic-software/localization";
 
-import type { LookAnswer } from "../../core/answer.ts";
+import type { DesignAnswer } from "../../core/answer.ts";
 import { word } from "../strings.ts";
 import { type Draft, type Unsaved, unsavedIn } from "./merge-draft.ts";
 
@@ -21,7 +21,7 @@ const rowOf = ({ where, said, saved }: Unsaved): HTMLElement =>
 /** Shows what another window could not save, and waits until the person says what to do with it. */
 export function askAboutDraft(
   { answer }: Draft,
-  saved: LookAnswer,
+  saved: DesignAnswer,
   hang: (sheet: HTMLElement) => void,
 ): Promise<Choice> {
   const { promise, resolve } = Promise.withResolvers<Choice>();

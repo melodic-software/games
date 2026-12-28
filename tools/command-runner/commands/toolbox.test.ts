@@ -463,7 +463,7 @@ const ripened: Given = JSON.parse(
   readFileSync(join(contract, "examples/tool-event.example.json"), "utf8"),
 );
 
-function newToolThatWaitsForListener(name: string, news: Given): string {
+function newToolThatWaitsForListener(name: string, event: Given): string {
   const root = newRepository(name);
   const home = join(root, "experiments/berries");
   const card = {
@@ -476,7 +476,7 @@ function newToolThatWaitsForListener(name: string, news: Given): string {
   writeFileSync(
     join(home, "watch-bush.ts"),
     `export async function run(_given, { tell }) {
-      tell(${JSON.stringify(news)});
+      tell(${JSON.stringify(event)});
       await new Promise((heard) => process.stdin.once("data", heard));
       process.stdin.pause();
       return ${JSON.stringify(basketOf)};
@@ -485,9 +485,9 @@ function newToolThatWaitsForListener(name: string, news: Given): string {
   return root;
 }
 
-test("news is heard while the tool still works, one line each", async () => {
+test("events are heard while the tool still works, one line each", async () => {
   const text = "Three berries\nare ripe";
-  const root = newToolThatWaitsForListener("news", { ...ripened, text });
+  const root = newToolThatWaitsForListener("events", { ...ripened, text });
   const listen = async (...flags: string[]): Promise<string> => {
     const child = spawn(process.execPath, door(root, "watch-bush", ...flags), {
       env,
@@ -509,18 +509,18 @@ test("news is heard while the tool still works, one line each", async () => {
   assert.deepEqual(more, []);
 });
 
-test("news that is not in the one format of news is refused", async () => {
+test("an event that is not in the one format of events is refused", async () => {
   const { text: _text, ...silent } = ripened;
-  for (const [name, news, message] of [
+  for (const [name, event, message] of [
     [
       "another-format",
-      { ...ripened, format: "bush-news" },
-      /^The news of watch-bush is bush-news\/1/,
+      { ...ripened, format: "bush-event" },
+      /^The event of watch-bush is bush-event\/1/,
     ],
-    ["without-words", silent, /^The news of watch-bush .* required property 'text'/],
-    ["beside-data", { ...ripened, ripe: 3 }, /^The news of watch-bush .*"ripe"/],
+    ["without-words", silent, /^The event of watch-bush .* required property 'text'/],
+    ["beside-data", { ...ripened, ripe: 3 }, /^The event of watch-bush .*"ripe"/],
   ] as const) {
-    const { call } = await openToolbox(newToolThatWaitsForListener(name, news as Given));
+    const { call } = await openToolbox(newToolThatWaitsForListener(name, event as Given));
     await assert.rejects(call("watch-bush", {}), { message });
   }
 });
@@ -963,4 +963,32 @@ test("a program does not outlive a toolbox that was killed, also when it does no
     const send = ({ toolbox }: Started) => process.kill(toolbox, "SIGKILL");
     assert.deepEqual((await tryProgram(code, {}, send)).left, nothing);
   }
+});
+
+test("an event of before is told and answered under the name of today", async () => {
+  const carriedOut = async (format: string) => {
+    const root = newRepository(`event-${format}`);
+    const home = join(root, "experiments/berries");
+    const card = {
+      summary: "Say what was seen",
+      input: { type: "object", properties: {} },
+      writes: "tool-event/1",
+    };
+    const event = JSON.stringify({ ...ripened, format });
+    writeFileSync(join(home, "see-bush.tool.json"), JSON.stringify(card));
+    writeFileSync(
+      join(home, "see-bush.ts"),
+      `export async function run(_given, { tell }) {
+        tell(${event});
+        return ${event};
+      }`,
+    );
+    const heard: unknown[] = [];
+    const { carryOut } = await openToolbox(root);
+    const { answer } = await carryOut("see-bush", {}, (told) => heard.push(told));
+    return { heard, answer };
+  };
+  const before = await carriedOut("news");
+  assert.deepEqual(before, await carriedOut("tool-event"));
+  assert.deepEqual(before.heard, [{ ...ripened, format: "tool-event" }]);
 });

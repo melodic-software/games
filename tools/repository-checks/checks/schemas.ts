@@ -76,6 +76,32 @@ function refuseMisfits({ ajv, root }: Place, expected: Expected, report: Report)
   }
 }
 
+interface Contract {
+  readonly properties?: { readonly format?: { readonly const?: string; readonly enum?: string[] } };
+  readonly allOf?: readonly Contract[];
+  readonly anyOf?: readonly Contract[];
+  readonly oneOf?: readonly Contract[];
+}
+
+/** Every format a document of this contract may name. A part inside it may have its own. */
+function formatsOf({ properties, allOf = [], anyOf = [], oneOf = [] }: Contract): string[] {
+  const { const: only, enum: several = [] } = properties?.format ?? {};
+  const own = only === undefined ? several : [only, ...several];
+  return [...own, ...[...allOf, ...anyOf, ...oneOf].flatMap(formatsOf)];
+}
+
+function checkFormatName(root: string, schema: string, report: Report): void {
+  const name = basename(schema, ".schema.json").replace(/-v\d+$/, "");
+  const others = new Set(formatsOf(readJson(root, schema)).filter((format) => format !== name));
+  for (const other of others) {
+    report.refuse(
+      schema,
+      `calls its format "${other}", but the file is named for "${name}"`,
+      `Use "${name}" as the format, or rename the file`,
+    );
+  }
+}
+
 /** Runs before the repository is read, because every other check trusts these files. */
 export function checkFormats(files: string[], root: string, report: Report): void {
   const readable = files
@@ -102,6 +128,7 @@ function checkContracts(place: Place, files: string[], report: Report): void {
     ajv.addSchema({ ...readJson(root, path), $id: address(path) });
   }
   for (const schema of schemas) {
+    checkFormatName(root, schema, report);
     const name = basename(schema, ".schema.json");
     const beside = `${dirname(schema)}/${name}.`;
     const below = `${dirname(schema)}/examples/${name}.`;

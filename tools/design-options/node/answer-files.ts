@@ -1,25 +1,26 @@
 import { appendFile, mkdir, readFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 
+import { withTodaysNames } from "@melodic-software/command-runner/format-names.ts";
 import { jsonFolder, Refusal } from "@melodic-software/local-web-server";
 import { Ajv2020 } from "ajv/dist/2020.js";
 
 import { takenOver } from "../core/conflict-status.ts";
-import type { LookAnswer } from "../core/generated/design-answer.ts";
+import type { DesignAnswer } from "../core/generated/design-answer.ts";
 import type { Sent } from "../core/plan.ts";
 import words from "./design-options.en.json" with { type: "json" };
 
 interface Given {
   readonly folder: string;
   readonly round: string;
-  readonly everyOpeningStartsWith?: LookAnswer | null;
-  readonly opened?: (answer: LookAnswer | null) => void;
-  readonly saved?: (answer: LookAnswer) => void;
+  readonly everyOpeningStartsWith?: DesignAnswer | null;
+  readonly opened?: (answer: DesignAnswer | null) => void;
+  readonly saved?: (answer: DesignAnswer) => void;
 }
 export type Answers = ReturnType<typeof keepAnswers>;
 
 const contract = join(import.meta.dirname, "../schemas/design-answer.schema.json");
-const isAnswer = new Ajv2020({ strict: false }).compile<LookAnswer>(
+const isAnswer = new Ajv2020({ strict: false }).compile<DesignAnswer>(
   JSON.parse(await readFile(contract, "utf8")),
 );
 
@@ -27,7 +28,8 @@ const numbersIn = (sent: unknown): readonly number[] =>
   Array.isArray(sent) ? sent.filter((one) => typeof one === "number") : [];
 
 function openedSent(sent: unknown): Sent {
-  const { visit, knows, answer } = Object(sent);
+  const { visit, knows, answer: asSent } = Object(sent);
+  const answer = withTodaysNames(asSent);
   if (typeof visit !== "number" || !isAnswer(answer)) {
     throw new Refusal(words.noAnswer);
   }
@@ -49,21 +51,21 @@ export function keepAnswers({ folder, round, everyOpeningStartsWith, opened, sav
     turn = mine.catch(() => undefined);
     return mine;
   }
-  async function read(): Promise<LookAnswer | null> {
-    const answer = await kept.read(round).catch(() => "unreadable");
+  async function read(): Promise<DesignAnswer | null> {
+    const answer = withTodaysNames(await kept.read(round).catch(() => "unreadable"));
     if (answer === undefined || isAnswer(answer)) {
       return answer ?? null;
     }
     const file = join(folder, `${round}.json`);
     throw new Refusal(words.unreadable.replace("{file}", file), 500);
   }
-  async function note(answer: LookAnswer, isRefused: boolean): Promise<void> {
+  async function note(answer: DesignAnswer, isRefused: boolean): Promise<void> {
     await mkdir(folder, { recursive: true });
     const savedAt = new Date().toISOString();
     const state = { savedAt, ...(isRefused && { refused: true }), answer };
     await appendFile(join(folder, `${round}.history.jsonl`), `${JSON.stringify(state)}\n`);
   }
-  async function write(answer: LookAnswer): Promise<void> {
+  async function write(answer: DesignAnswer): Promise<void> {
     await note(answer, false);
     await kept.write(round, answer);
   }

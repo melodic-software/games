@@ -1,7 +1,7 @@
 import { inspect, parseArgs } from "node:util";
 
 import { refuse } from "../node/command-error.ts";
-import type { News } from "../node/generated/tool-event.ts";
+import type { ToolEvent } from "../node/generated/tool-event.ts";
 import { type Argument, doorOptions, type Given, type Tool, type Toolbox } from "../node/tools.ts";
 
 const flagOf = (name: string): string =>
@@ -78,7 +78,8 @@ interface Asked {
 }
 
 /**
- * Prints news as soon as it is told, one line each. With --json the answer after it is one line too, so
+ * Prints events as soon as they are told, one line each. With --json the answer after it is one line
+ * too, so
  * whoever listens can read every line alone. Says whether the answer means no.
  */
 export async function commandLine(
@@ -102,9 +103,9 @@ export async function commandLine(
     }
   }
   let indent = 2;
-  const { answer, isNo } = await toolbox.carryOut(tool.name, given, (news: News) => {
+  const { answer, isNo } = await toolbox.carryOut(tool.name, given, (event: ToolEvent) => {
     indent = 0;
-    print(wantsJson ? JSON.stringify(news) : news.text.replaceAll(/\s+/g, " "));
+    print(wantsJson ? JSON.stringify(event) : event.text.replaceAll(/\s+/g, " "));
   });
   print(wantsJson ? JSON.stringify(answer, null, indent) : inspect(answer, everything));
   return isNo;

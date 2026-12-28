@@ -1,6 +1,6 @@
 import { icon, make } from "@melodic-software/design-system";
 
-import { type LookAnswer, optionIn, type Place, type Verdict } from "../../core/answer.ts";
+import { type DesignAnswer, optionIn, type Place, type Verdict } from "../../core/answer.ts";
 import { markOf } from "../../core/marks.ts";
 import {
   faceOf,
@@ -12,7 +12,7 @@ import { word } from "../strings.ts";
 import { smallPicture } from "./thumbnail.ts";
 
 interface Look {
-  readonly answer: LookAnswer;
+  readonly answer: DesignAnswer;
   readonly go: (place: Place) => void;
   readonly wide: string;
   readonly moment?: string | undefined;

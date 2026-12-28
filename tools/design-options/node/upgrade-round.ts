@@ -1,4 +1,4 @@
-import type { Game, LookRound } from "../core/generated/design-round.ts";
+import type { Game, DesignRound } from "../core/generated/design-round.ts";
 
 const plainWord = /^[\w@%+=:,./{}-]+$/;
 const quoted = (word: string): string =>
@@ -16,5 +16,5 @@ function withServe({ start, ...game }: Game): Game {
 }
 
 /** An older round, whose game says start, as a round of today. */
-export const inNewWords = ({ game, ...round }: LookRound): LookRound =>
+export const inNewWords = ({ game, ...round }: DesignRound): DesignRound =>
   game ? { ...round, game: withServe(game) } : round;

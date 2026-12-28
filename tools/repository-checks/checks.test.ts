@@ -390,6 +390,32 @@ refuses(
   },
 );
 
+refuses(
+  "a format that is not named for its file",
+  /count\.schema\.json calls its format "tally", but the file is named for "count"/,
+  (root) =>
+    merge(root, `${tool}/schemas/count.schema.json`, {
+      properties: { format: { const: "tally" } },
+    }),
+);
+refuses(
+  "one format among several that is not named for its file",
+  /calls its format "tally", but the file is named for "count"/,
+  (root) =>
+    merge(root, `${tool}/schemas/count.schema.json`, {
+      oneOf: [{ properties: { format: { enum: ["count", "tally"] } } }],
+    }),
+);
+accepts("an older version of a format, and a part with a format of its own", (root) => {
+  put(root, `${tool}/schemas/count-v1.schema.json`, {
+    properties: {
+      format: { const: "count" },
+      picture: { properties: { format: { enum: ["png"] } } },
+    },
+  });
+  put(root, `${tool}/schemas/count-v1.example.json`, {});
+});
+
 const usesType = (root: string): void => {
   put(root, `${tool}/schemas/count.schema.json`, {
     title: "Count",

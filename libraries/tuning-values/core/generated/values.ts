@@ -25,7 +25,7 @@ type Value = {
    */
   changes?: "movement" | "look" | "sound" | "limit" | "chance";
   /**
-   * Name of the fact of a thing in which its effect shows best, as in things.
+   * Name of the fact of a thing in which its effect shows best, as in scene-objects.
    */
   tells?: string;
   start: Setting;

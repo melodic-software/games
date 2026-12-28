@@ -39,7 +39,7 @@ export interface ToolCard {
     [k: string]: unknown;
   };
   /**
-   * For a whole tool that is of no use without its news, or that no agent may start by itself. It is not offered over MCP.
+   * For a whole tool that is of no use without its events, or that no agent may start by itself. It is not offered over MCP.
    */
   shellOnly?: true;
   /**

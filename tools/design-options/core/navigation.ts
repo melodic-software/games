@@ -1,4 +1,4 @@
-import { isSamePlace, type LookAnswer, optionIn, type Place } from "./answer.ts";
+import { isSamePlace, type DesignAnswer, optionIn, type Place } from "./answer.ts";
 import { askedOptions, everyOption, type PlacedOption, type Plan } from "./plan.ts";
 
 /** What comes next. "words" asks for the answer to the option that is seen, because nothing else is open. */
@@ -11,14 +11,14 @@ export type Step =
 export type StepFrom = "start" | "beside" | "answering";
 
 /** How much of these questions has an answer. */
-export function progressIn(questions: Plan["questions"], answer: LookAnswer) {
+export function progressIn(questions: Plan["questions"], answer: DesignAnswer) {
   const asked = askedOptions({ questions });
   const done = asked.filter(({ place }) => optionIn(answer, place)?.verdict);
   return { done: done.length, of: asked.length };
 }
 
 /** Every place of a round, and the way from one to another. */
-export function openPlaces(plan: Plan, answerNow: () => LookAnswer) {
+export function openPlaces(plan: Plan, answerNow: () => DesignAnswer) {
   const every = everyOption(plan);
   const [first] = every as readonly [PlacedOption];
 

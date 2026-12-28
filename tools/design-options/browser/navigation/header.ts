@@ -1,6 +1,6 @@
 import { cap, make, quietKey, say } from "@melodic-software/design-system";
 
-import type { LookAnswer, Place } from "../../core/answer.ts";
+import type { DesignAnswer, Place } from "../../core/answer.ts";
 import { pageKey } from "../../core/marks.ts";
 import { progressIn } from "../../core/navigation.ts";
 import type { Plan, PlannedQuestion } from "../../core/plan.ts";
@@ -23,7 +23,7 @@ interface Given {
 interface Shown {
   readonly question: PlannedQuestion;
   readonly option: string;
-  readonly answer: LookAnswer;
+  readonly answer: DesignAnswer;
   readonly view: View;
 }
 

@@ -1,3 +1,4 @@
+import { withTodaysNames } from "@melodic-software/command-runner/format-names.ts";
 import { make, reasonOf, say } from "@melodic-software/design-system";
 
 import type { PlannedGame, PlannedOption, PlannedQuestion } from "../../core/plan.ts";
@@ -72,7 +73,8 @@ export function openPlay({ game, pressed, escapeTaken, played, preparing }: Give
   let patience = 0;
 
   function tell(message: ToGame): void {
-    frame?.contentWindow?.postMessage({ format: "look-talk", version: 1, ...message }, origin);
+    const whole = { format: "design-round-message", version: 1, ...message };
+    frame?.contentWindow?.postMessage(whole, origin);
   }
   function fail(reason: string): void {
     clearTimeout(patience);
@@ -147,7 +149,9 @@ export function openPlay({ game, pressed, escapeTaken, played, preparing }: Give
     "message",
     ({ source, origin: from, data }: MessageEvent<Message | undefined>) => {
       const isGame = frame && source === frame.contentWindow && from === origin;
-      if (isGame && data?.format === "look-talk" && Object.hasOwn(answers, data.says)) {
+      const { format } = withTodaysNames({ format: data?.format });
+      const isTalking = isGame && format === "design-round-message";
+      if (data && isTalking && Object.hasOwn(answers, data.says)) {
         answers[data.says](data as never);
       }
     },

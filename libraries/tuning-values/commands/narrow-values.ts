@@ -1,9 +1,9 @@
-import type { Things } from "./generated/scene-objects.ts";
+import type { SceneObjects } from "./generated/scene-objects.ts";
 import type { Values } from "./generated/values.ts";
 
 interface Given {
   readonly values: Values;
-  readonly things: Things;
+  readonly things: SceneObjects;
   readonly thing: string;
 }
 

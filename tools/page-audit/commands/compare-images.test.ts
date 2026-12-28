@@ -1,17 +1,18 @@
 import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { after, test } from "node:test";
 
+import { openFormats } from "@melodic-software/command-runner/schema-validation.ts";
 import { openToolbox } from "@melodic-software/command-runner/tools.ts";
 import { PNG } from "pngjs";
 
 import { newRepository } from "../node/fixtures/try-page.ts";
-import type { ComparedPictures } from "../node/generated/compared-images.ts";
+import type { ComparedImages } from "../node/generated/compared-images.ts";
 import { run } from "./compare-pictures.ts";
 
-const example: ComparedPictures = JSON.parse(
+const example: ComparedImages = JSON.parse(
   readFileSync(
     join(import.meta.dirname, "../schemas/examples/compared-images.example.json"),
     "utf8",
@@ -216,4 +217,18 @@ test("a shell gets an answer in the format, and a no as the exit code", async ()
     message: /no PNG pictures in/,
     exitCode: 2,
   });
+});
+
+test("compared-pictures/1 loads as compared-images/1", async () => {
+  const repository = dirname(dirname(dirname(import.meta.dirname)));
+  const formats = await openFormats(repository, { checksEach: false });
+  const saved = (name: string, document: object): string => {
+    const file = join(scratch, name);
+    writeFileSync(file, JSON.stringify(document));
+    return file;
+  };
+  const older = saved("older.json", { ...example, format: "compared-pictures" });
+  const opened = formats.open(older, "compared-images/1");
+  assert.equal(opened.format, "compared-images");
+  assert.deepEqual(opened, formats.open(saved("newer.json", example), "compared-images/1"));
 });

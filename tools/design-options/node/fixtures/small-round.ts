@@ -1,6 +1,6 @@
 import { fileURLToPath } from "node:url";
 
-import type { LookRound } from "../../core/generated/design-round.ts";
+import type { DesignRound } from "../../core/generated/design-round.ts";
 
 const show = (file: string) => ({ name: "Drawn", file: `pictures/${file}.png` });
 
@@ -8,8 +8,8 @@ const show = (file: string) => ({ name: "Drawn", file: `pictures/${file}.png` })
  * Two questions about a game with a frog. The first can also be played. A test may give anything
  * that a round file could have, also what is wrong.
  */
-export const smallRound = (more: object = {}): LookRound => ({
-  format: "look-round",
+export const smallRound = (more: object = {}): DesignRound => ({
+  format: "design-round",
   version: 1,
   id: "frog-1",
   title: "Frog Hop, round 1",
@@ -71,10 +71,10 @@ export const withGame = {
     keys: [{ shown: "A D", does: "Lean to the left and right" }],
     commands: [{ id: "restart", words: "Start again", key: "B" }],
   },
-} satisfies Partial<LookRound>;
+} satisfies Partial<DesignRound>;
 
 /** So many questions in one round. */
-export function longRound(count: number): LookRound {
+export function longRound(count: number): DesignRound {
   const { questions, ...round } = smallRound();
   const [, frog] = questions;
   return {
@@ -84,5 +84,5 @@ export function longRound(count: number): LookRound {
       id: `frog-${index + 1}`,
       question: `Which frog lives in pool ${index + 1}?`,
     })),
-  } as LookRound;
+  } as DesignRound;
 }

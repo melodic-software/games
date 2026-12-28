@@ -1,7 +1,7 @@
 import {
   type AnsweredOption,
   isSaid,
-  type LookAnswer,
+  type DesignAnswer,
   optionIn,
   type Spot,
 } from "../../core/answer.ts";
@@ -13,7 +13,7 @@ import { lastSpotIn } from "./session.ts";
 export interface Draft {
   /** The states of the file that this draft was written on, by the time of their last change. */
   readonly knows: readonly number[];
-  readonly answer: LookAnswer;
+  readonly answer: DesignAnswer;
 }
 /** One thing in a draft that the file does not have. */
 export interface Unsaved {
@@ -67,7 +67,7 @@ function unsavedOf(draft: AnsweredOption, saved: AnsweredOption | undefined): Un
 }
 
 /** Everything a draft says that the saved answer does not say. */
-export function unsavedIn(draft: LookAnswer, saved: LookAnswer): Unsaved[] {
+export function unsavedIn(draft: DesignAnswer, saved: DesignAnswer): Unsaved[] {
   const options = draft.questions.flatMap(({ id, options: every }) =>
     every.flatMap((own) => unsavedOf(own, optionIn(saved, { question: id, option: own.id }))),
   );
@@ -77,7 +77,7 @@ export function unsavedIn(draft: LookAnswer, saved: LookAnswer): Unsaved[] {
 }
 
 /** Puts a draft into the saved answer. Saved words stay, and the words of the draft stand below them. */
-export function takeDraft(draft: LookAnswer, saved: LookAnswer): LookAnswer {
+export function takeDraft(draft: DesignAnswer, saved: DesignAnswer): DesignAnswer {
   const answer = structuredClone(saved);
   let last = lastSpotIn(answer);
 

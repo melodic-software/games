@@ -6,7 +6,7 @@
     "required": ["values", "things", "thing"],
     "properties": {
       "values": { "description": "Everything that can be changed.", "reads": "values/1" },
-      "things": { "description": "Everything that can be clicked.", "reads": "things/1" },
+      "things": { "description": "Everything that can be clicked.", "reads": "scene-objects/1" },
       "thing": { "description": "Id of one of the things.", "type": "string" }
     }
   },

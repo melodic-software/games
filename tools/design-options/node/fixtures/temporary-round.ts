@@ -10,10 +10,10 @@ import { fileURLToPath } from "node:url";
 import { searchForWorkspaceRoot } from "vite";
 
 import { type AnsweredOption, optionIn } from "../../core/answer.ts";
-import type { LookAnswer } from "../../core/generated/design-answer.ts";
-import type { LookRound } from "../../core/generated/design-round.ts";
-import type { LookNews } from "../../core/generated/design-round-event.ts";
-import type { News } from "../../core/generated/tool-event.ts";
+import type { DesignAnswer } from "../../core/generated/design-answer.ts";
+import type { DesignRound } from "../../core/generated/design-round.ts";
+import type { DesignRoundEvent } from "../../core/generated/design-round-event.ts";
+import type { ToolEvent } from "../../core/generated/tool-event.ts";
 import { type Color, paintPicture } from "./paint-image.ts";
 import { smallRound } from "./small-round.ts";
 
@@ -29,7 +29,7 @@ const colors: Readonly<Record<string, Color>> = {
   spotted: [220, 200, 60],
 };
 
-export type HeardNews = News & { readonly data: LookNews };
+export type HeardEvent = ToolEvent & { readonly data: DesignRoundEvent };
 
 export async function freePort(): Promise<number> {
   const server = createServer().listen(0, "127.0.0.1");
@@ -53,8 +53,8 @@ async function until(isTrue: () => boolean, what: () => string): Promise<void> {
 export type PracticeRound = ReturnType<typeof openPracticeRound>;
 
 /** A folder with a round, and the real command that opens it. Gone afterwards. */
-export function openPracticeRound(round: LookRound = smallRound()) {
-  const folder = mkdtempSync(join(tmpdir(), "look-rounds-"));
+export function openPracticeRound(round: DesignRound = smallRound()) {
+  const folder = mkdtempSync(join(tmpdir(), "design-rounds-"));
   const roundFile = join(folder, "round.json");
   const answerFile = join(folder, "answers", `${round.id}.json`);
   mkdirSync(join(folder, "pictures"));
@@ -108,12 +108,12 @@ export function openPracticeRound(round: LookRound = smallRound()) {
     await stop();
     rmSync(folder, { recursive: true, force: true });
   });
-  const news = (): HeardNews[] =>
+  const events = (): HeardEvent[] =>
     said
       .split("\n")
       .filter(Boolean)
       .map((line) => JSON.parse(line));
-  const answer = (): LookAnswer | undefined => {
+  const answer = (): DesignAnswer | undefined => {
     try {
       return JSON.parse(readFileSync(answerFile, "utf8"));
     } catch {
@@ -125,7 +125,7 @@ export function openPracticeRound(round: LookRound = smallRound()) {
     answerFile,
     start,
     stop,
-    news,
+    events,
     answer,
     verdicts: (): Record<string, string> =>
       Object.fromEntries(
@@ -151,10 +151,10 @@ export function openPracticeRound(round: LookRound = smallRound()) {
         () => `${place} is saved. The file has ${JSON.stringify(own())}`,
       );
     },
-    heard: (isRight: (one: HeardNews) => boolean): Promise<void> =>
+    heard: (isRight: (one: HeardEvent) => boolean): Promise<void> =>
       until(
-        () => news().some(isRight),
-        () => `this news. Heard so far: ${said}`,
+        () => events().some(isRight),
+        () => `this event. Heard so far: ${said}`,
       ),
   };
 }

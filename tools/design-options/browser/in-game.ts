@@ -1,10 +1,12 @@
-import type { LookTalk } from "../core/generated/design-round-message.ts";
+import type * as FormatNames from "@melodic-software/command-runner/format-names.ts";
+
+import type { DesignRoundMessage } from "../core/generated/design-round-message.ts";
 import type { FromGame, ToGame } from "./live-preview/talk.ts";
 
 type ToShow = Extract<ToGame, { says: "begin" | "change" }>;
 
 /**
- * What a game does for the page of a look-round. Every part of it may take its time: begin and
+ * What a game does for the page of a design round. Every part of it may take its time: begin and
  * change never run at the same time.
  */
 export interface AnsweringGame {
@@ -25,13 +27,17 @@ export interface AnsweringGame {
 }
 
 const page = new URL(import.meta.url).origin;
+// A game has no import map for this file, so the table is asked for by its address at the page.
+const { withTodaysNames }: typeof FormatNames = await import(
+  new URL("format-names.ts", import.meta.url).href
+);
 const framesUntilShown = 3;
 const mostLettersInReason = 300;
 const numberKey = /^(?:Digit|Numpad)(\d)$/;
 const takesNoLetters = /^(?:button|checkbox|color|file|image|radio|range|reset|submit)$/;
 
 function say(message: FromGame): void {
-  const whole: LookTalk = { format: "look-talk", version: 1, ...message };
+  const whole: DesignRoundMessage = { format: "design-round-message", version: 1, ...message };
   parent.postMessage(whole, page);
 }
 const sayFailed = (reason: unknown): void => {
@@ -51,11 +57,11 @@ function isWriting(event: KeyboardEvent): boolean {
 }
 
 /**
- * For the game: answers the page of a look-round in look-talk/1. Load it from the `look-round`
- * query parameter only after checking its hostname is 127.0.0.1 or localhost (see
+ * For the game: answers the page of a design round in design-round-message/1. Load it from the
+ * `look-round` query parameter only after checking its hostname is 127.0.0.1 or localhost (see
  * node/examples/frog-hop/main.ts). It changes nothing by itself, and needs nothing else.
  */
-export function answerLookRound(game: AnsweringGame) {
+export function answerDesignRound(game: AnsweringGame) {
   let keys: readonly string[] = [];
   let isEscapeTaken = false;
   let rests = 0;
@@ -100,7 +106,8 @@ export function answerLookRound(game: AnsweringGame) {
     }
   }
   addEventListener("message", ({ source, origin, data }) => {
-    if (source === parent && origin === page && data?.format === "look-talk") {
+    const { format } = withTodaysNames({ format: data?.format });
+    if (source === parent && origin === page && format === "design-round-message") {
       answer(data).catch(sayFailed);
     }
   });
@@ -131,3 +138,6 @@ export function answerLookRound(game: AnsweringGame) {
     failed: sayFailed,
   };
 }
+
+/** Games already call it by this name. */
+export const answerLookRound = answerDesignRound;

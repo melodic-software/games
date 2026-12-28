@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "LookAnswer",
-  "description": "What a person said in one look-round. The page writes it after every change, and the next round is made from it.",
+  "title": "DesignAnswer",
+  "description": "What a person said in one design round. The page writes it after every change, and the next round is made from it.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -16,9 +16,9 @@
     "words"
   ],
   "properties": {
-    "format": { "const": "look-answer" },
+    "format": { "const": "design-answer" },
     "version": { "const": 1 },
-    "round": { "type": "string", "description": "Id of the look-round." },
+    "round": { "type": "string", "description": "Id of the design round." },
     "title": { "type": "string" },
     "by": { "type": "string", "description": "A role, such as owner or player. Never a name." },
     "changedAt": { "type": "integer", "minimum": 0, "description": "Milliseconds since 1970." },

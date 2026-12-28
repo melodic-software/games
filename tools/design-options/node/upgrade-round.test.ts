@@ -3,14 +3,14 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
-import type { LookRound } from "../core/generated/design-round.ts";
+import type { DesignRound } from "../core/generated/design-round.ts";
 import { openRound } from "./fixtures/fake-page.ts";
 import { gameProgram, smallRound, withGame } from "./fixtures/small-round.ts";
 import { openPracticeRound } from "./fixtures/temporary-round.ts";
 import { mistakesIn } from "./round-mistakes.ts";
 import { inNewWords } from "./upgrade-round.ts";
 
-const older: LookRound = JSON.parse(
+const older: DesignRound = JSON.parse(
   readFileSync(
     new URL("../schemas/examples/design-round.older.example.json", import.meta.url),
     "utf8",

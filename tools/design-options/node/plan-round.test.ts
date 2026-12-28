@@ -6,7 +6,7 @@ import { after, test } from "node:test";
 
 import { openPictureCopies } from "@melodic-software/image-resizing";
 
-import type { LookRound } from "../core/generated/design-round.ts";
+import type { DesignRound } from "../core/generated/design-round.ts";
 import { paintPicture } from "./fixtures/paint-image.ts";
 import { smallRound } from "./fixtures/small-round.ts";
 import { planOf } from "./plan-round.ts";
@@ -25,7 +25,7 @@ const given = {
   isPractice: false,
   copies: openPictureCopies(join(folder, "copies")),
 };
-const example: LookRound = JSON.parse(
+const example: DesignRound = JSON.parse(
   readFileSync(join(import.meta.dirname, "../schemas/examples/design-round.example.json"), "utf8"),
 );
 
@@ -69,7 +69,7 @@ test("Only options with a variant can be played, and only when the round has a g
   const round = smallRound({
     questions: [{ id: "q", question: "Which?", asks: "This?", options }],
   });
-  const canPlay = async (one: LookRound): Promise<readonly boolean[]> => {
+  const canPlay = async (one: DesignRound): Promise<readonly boolean[]> => {
     const { plan } = await planOf(one, given);
     return plan.questions[0]?.options.map(({ canBePlayed }) => canBePlayed) ?? [];
   };

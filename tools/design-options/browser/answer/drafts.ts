@@ -1,4 +1,4 @@
-import type { LookAnswer } from "../../core/answer.ts";
+import type { DesignAnswer } from "../../core/answer.ts";
 import { type Draft, unsavedIn } from "./merge-draft.ts";
 
 export type Shelf = Pick<Storage, "getItem" | "setItem" | "removeItem" | "key" | "length">;
@@ -66,7 +66,7 @@ export interface Sorted {
 }
 
 /** What to do with the drafts, now that the file says this. A saved word is never replaced here. */
-export function sortDrafts(drafts: readonly KeptDraft[], saved: LookAnswer): Sorted {
+export function sortDrafts(drafts: readonly KeptDraft[], saved: DesignAnswer): Sorted {
   const goesOn = drafts.find(({ knows }) => knows.includes(saved.changedAt));
   const now = goesOn?.answer ?? saved;
   const others = drafts.filter((draft) => draft !== goesOn);

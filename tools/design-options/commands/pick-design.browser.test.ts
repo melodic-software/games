@@ -18,7 +18,7 @@ test("What a person said was heard only when the page was closed.", inBrowser, a
   await page.getByRole("button", { name: "Begin" }).click();
   await press(page, "2 n");
   await round.heard(({ data }) => data.option === "ripples" && data.verdict === "no");
-  const [first] = round.news();
+  const [first] = round.events();
   assert.deepEqual([first?.name, first?.data.answered, first?.data.of], ["look.answered", 1, 4]);
   assert.equal(first?.data.file, round.answerFile);
 
@@ -33,7 +33,7 @@ test("What a person said was heard only when the page was closed.", inBrowser, a
   assert.equal(round.answer()?.isFinished, true);
   await round.stop();
   assert.deepEqual(
-    round.news().map(({ name }) => name),
+    round.events().map(({ name }) => name),
     ["look.answered", "look.answered", "look.finished", "look.closed"],
   );
 });

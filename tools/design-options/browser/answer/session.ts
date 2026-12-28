@@ -1,24 +1,30 @@
-import { type LookAnswer, optionIn, optionsOf, type Place, type Spot } from "../../core/answer.ts";
+import {
+  type DesignAnswer,
+  optionIn,
+  optionsOf,
+  type Place,
+  type Spot,
+} from "../../core/answer.ts";
 
-export type Edit = (answer: LookAnswer) => void;
+export type Edit = (answer: DesignAnswer) => void;
 interface Step {
-  readonly before: LookAnswer;
+  readonly before: DesignAnswer;
   readonly at: Place;
 }
 
 const mostSteps = 100;
 
 /** The answer as it stands, and the way back through the choices that led there. */
-export function openSession(start: LookAnswer, changed: (answer: LookAnswer) => void) {
+export function openSession(start: DesignAnswer, changed: (answer: DesignAnswer) => void) {
   let answer = start;
   const steps: Step[] = [];
 
-  function take(next: LookAnswer): void {
+  function take(next: DesignAnswer): void {
     answer = { ...next, changedAt: Math.max(Date.now(), answer.changedAt + 1) };
     changed(answer);
   }
   return {
-    get now(): LookAnswer {
+    get now(): DesignAnswer {
       return answer;
     },
     choose(at: Place, edit: Edit): void {
@@ -45,7 +51,7 @@ export function openSession(start: LookAnswer, changed: (answer: LookAnswer) => 
   };
 }
 
-function withWordsOf(before: LookAnswer, now: LookAnswer): LookAnswer {
+function withWordsOf(before: DesignAnswer, now: DesignAnswer): DesignAnswer {
   const back = structuredClone(before);
   back.words = now.words;
   back.isFinished = false;
@@ -67,10 +73,10 @@ function withWordsOf(before: LookAnswer, now: LookAnswer): LookAnswer {
 const isSameSpot = (one: Spot, other: Spot): boolean =>
   one.id === other.id && one.file === other.file && String(one.point) === String(other.point);
 
-export const lastSpotIn = (answer: LookAnswer): number =>
+export const lastSpotIn = (answer: DesignAnswer): number =>
   Math.max(0, ...optionsOf(answer).flatMap(({ spots }) => spots.map(({ id }) => id)));
 
-function keepNewerSpots(back: LookAnswer, now: LookAnswer): void {
+function keepNewerSpots(back: DesignAnswer, now: DesignAnswer): void {
   let last = lastSpotIn(back);
   for (const question of back.questions) {
     for (const option of question.options) {
