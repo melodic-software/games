@@ -5,6 +5,8 @@ import type { Report } from "./report.ts";
 import { house, makeScratchFolder, type Repository } from "./repository.ts";
 import { run } from "./run.ts";
 
+const mostLinesTold = 10;
+
 /** The same settings for every repository, so a private game is not checked less than a public one. */
 export function checkTypes({ root, files }: Repository, report: Report): boolean {
   const code = files.filter((path) => /\.[cm]?tsx?$/.test(path));
@@ -27,7 +29,7 @@ export function checkTypes({ root, files }: Repository, report: Report): boolean
     const lines = `${output}${errors}`.split("\n").filter((line) => /^\S/.test(line));
     report.refuse(
       "Types",
-      `do not fit in ${lines.length} places:\n    ${lines.slice(0, 10).join("\n    ")}`,
+      `do not fit in ${lines.length} places:\n    ${lines.slice(0, mostLinesTold).join("\n    ")}`,
       "Correct them. In a fresh copy, run npm install first",
     );
   }

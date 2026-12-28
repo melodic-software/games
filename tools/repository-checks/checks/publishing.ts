@@ -100,9 +100,11 @@ export function whatIsPersonal(path: string, bytes: string): Reason | undefined 
   return undefined;
 }
 
+const longestCameraBlock = 65_536;
+
 function saysWhere(bytes: string): boolean {
   const starts = cameraMarks.map((mark) => bytes.indexOf(mark)).filter((start) => start >= 0);
-  const cameraBlocks = starts.map((start) => bytes.slice(start, start + 65_536));
+  const cameraBlocks = starts.map((start) => bytes.slice(start, start + longestCameraBlock));
   return (
     placeInWords.test(bytes) ||
     cameraBlocks.some((block) => placeTags.some((tag) => block.includes(tag)))
@@ -155,8 +157,10 @@ function checkOthersCode(repository: Repository, report: Report): void {
   }
 }
 
+export const gameFile = /(^|\/)game\.json$/;
+
 function checkMayBeSold({ root, files }: Repository, report: Report): void {
-  for (const path of files.filter((one) => /(^|\/)game\.json$/.test(one))) {
+  for (const path of files.filter((one) => gameFile.test(one))) {
     if (readJson(root, path).mayBeSold) {
       report.refuse(
         path,

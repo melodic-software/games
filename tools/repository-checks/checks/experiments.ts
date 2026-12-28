@@ -1,10 +1,10 @@
 import { dirname } from "node:path";
 
 import type { Report } from "../report.ts";
-import { filesIn, type Repository, readJson } from "../repository.ts";
+import { filesIn, type Repository, readJson, sharedFolder } from "../repository.ts";
 
 const homesOfEndings = new Map([
-  ["kept as a tool", { pattern: /^(?:libraries|tools)\//, example: "libraries/wind" }],
+  ["kept as a tool", { pattern: sharedFolder, example: "libraries/wind" }],
   ["became a game", { pattern: /^(games\/|a private repository$)/, example: "games/kites" }],
 ]);
 

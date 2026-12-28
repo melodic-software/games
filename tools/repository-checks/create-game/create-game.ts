@@ -2,7 +2,7 @@ import { existsSync, realpathSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
 
 import { bannedWord } from "../checks/layout.ts";
-import { readCommandLine } from "../command-line.ts";
+import { exitCodes, readCommandLine } from "../command-line.ts";
 import { generate } from "../generate.ts";
 import { house, isPublic, readEngines } from "../repository.ts";
 import { run } from "../run.ts";
@@ -83,7 +83,7 @@ async function start(): Promise<void> {
   const problem = refusal(root, folder);
   if (problem) {
     process.stderr.write(problem);
-    process.exitCode = 2;
+    process.exitCode = exitCodes.wrongRequest;
     return;
   }
   const isPrivate = !isPublic(root);

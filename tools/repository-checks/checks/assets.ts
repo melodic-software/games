@@ -9,7 +9,7 @@ import layout from "../layout.json" with { type: "json" };
 import type { Report } from "../report.ts";
 import { isText, type Repository, readText } from "../repository.ts";
 
-const megabyte = 1_000_000;
+export const megabyte = 1_000_000;
 const shortestAnswer = 3;
 const provenanceFields = ["SPDX-FileCopyrightText", "madeWith", "madeFrom"] as const;
 const placeholderAnswers = new Set([
@@ -34,6 +34,7 @@ export const recordOf = (path: string): string => `${path}.license`;
 export const hashOf = (file: string): string =>
   createHash("sha256").update(readFileSync(file)).digest("hex");
 
+export const afterField = ": ";
 export const recordFields = {
   "SPDX-FileCopyrightText": "who made it, or who owns it",
   "SPDX-License-Identifier": "what others may do with it",
@@ -102,10 +103,10 @@ function checkRecord({ root, files }: Repository, path: string, report: Report):
   }
   const lines = readText(root, record)
     .split("\n")
-    .map(
-      (line) =>
-        [line.slice(0, line.indexOf(": ")), line.slice(line.indexOf(": ") + 2).trim()] as const,
-    );
+    .map((line) => {
+      const end = line.indexOf(afterField);
+      return [line.slice(0, end), line.slice(end + afterField.length).trim()] as const;
+    });
   const values = new Map(lines);
   const missing = Object.entries(recordFields).filter(
     ([field]) => (values.get(field) ?? "").length < shortestAnswer,

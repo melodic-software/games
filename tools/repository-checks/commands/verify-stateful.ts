@@ -1,6 +1,7 @@
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import http from "node:http";
+import { constants } from "node:http2";
 import { stripTypeScriptTypes } from "node:module";
 import os from "node:os";
 import path from "node:path";
@@ -57,13 +58,15 @@ export async function startStarterServer(starterDir: string): Promise<{
   const server = http.createServer((req, res) => {
     const pathname = new URL(req.url ?? "/", "http://127.0.0.1").pathname;
     if (pathname === "/favicon.ico") {
-      res.writeHead(204);
+      res.writeHead(constants.HTTP_STATUS_NO_CONTENT);
       res.end();
       return;
     }
     const assetPath = resolveContainedAsset(rootReal, pathname);
     if (!assetPath) {
-      res.writeHead(404, { "content-type": "text/plain; charset=utf-8" });
+      res.writeHead(constants.HTTP_STATUS_NOT_FOUND, {
+        "content-type": "text/plain; charset=utf-8",
+      });
       res.end("Not Found");
       return;
     }
@@ -71,7 +74,7 @@ export async function startStarterServer(starterDir: string): Promise<{
     const contentType = MIME_BY_EXT[ext] ?? "application/octet-stream";
     const raw = fs.readFileSync(assetPath);
     const body = ext === ".ts" ? stripTypeScriptTypes(raw.toString("utf8")) : raw;
-    res.writeHead(200, {
+    res.writeHead(constants.HTTP_STATUS_OK, {
       "content-type": contentType,
       "cache-control": "no-cache",
       "x-content-type-options": "nosniff",
@@ -113,7 +116,10 @@ export async function verifyHttpContracts(baseUrl: string): Promise<CheckSummary
     const nosniff = res.headers.get("x-content-type-options") ?? "";
     checks.push({
       name,
-      ok: res.status === 200 && contentType.includes(expectedType) && nosniff === "nosniff",
+      ok:
+        res.status === constants.HTTP_STATUS_OK &&
+        contentType.includes(expectedType) &&
+        nosniff === "nosniff",
       detail: `status=${res.status} type=${contentType}`,
     });
   }

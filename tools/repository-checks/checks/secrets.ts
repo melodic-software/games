@@ -1,4 +1,4 @@
-import { notPushed } from "../outgoing-commits.ts";
+import { howToTakeOutOfHistory, notPushed, placeInHistory } from "../outgoing-commits.ts";
 import type { Report } from "../report.ts";
 import type { Repository } from "../repository.ts";
 import { run } from "../run.ts";
@@ -30,9 +30,9 @@ export function checkSecrets({ root, files, outgoing }: Repository, report: Repo
   for (const { File, RuleID, Commit } of inCommits ?? []) {
     if (!present.some((finding) => finding.File === File && finding.RuleID === RuleID)) {
       report.refuse(
-        `${File} in commit ${Commit.slice(0, 8)}`,
+        placeInHistory(File, Commit),
         `held what looks like a secret (${RuleID}). Deleting it later does not take it out of the history`,
-        "Do not push. Make the commits again without it, for example with: git reset --soft origin/main",
+        howToTakeOutOfHistory,
       );
     }
   }

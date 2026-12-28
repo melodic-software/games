@@ -169,13 +169,13 @@ export function isPublic(root: string): boolean {
 export const isCopy = (root: string): boolean =>
   existsSync(join(root, "tools/repository-checks/commands/check.ts"));
 
+export const sharedFolder = /^(?:libraries|tools)\//;
+
 /** Which shared part lies in this folder, when a private repository asks for it by its path in a copy of this one. */
 export function sharedPartIn(folder: string): { name: string; host: string } | undefined {
   const copy = ["../..", "../../.."].map((up) => resolve(folder, up)).find(isCopy);
   const path = copy === undefined ? "" : relative(copy, folder).replaceAll(sep, "/");
-  return copy !== undefined &&
-    /^(?:libraries|tools)\//.test(path) &&
-    existsSync(join(folder, "package.json"))
+  return copy !== undefined && sharedFolder.test(path) && existsSync(join(folder, "package.json"))
     ? { name: readJson(folder, "package.json").name, host: hostOf(copy, path) }
     : undefined;
 }
@@ -213,6 +213,8 @@ const capabilityFolder = /^(?:libraries|tools)\/(?!repository-checks\/)[^/]+(?=\
 const formatsFolder = "schemas";
 
 export const packageDepth = 2;
+export const packageFolderOf = (path: string): string =>
+  path.split("/").slice(0, packageDepth).join("/");
 export const isWholeCapability = (folder: string): boolean =>
   folder.split("/").length === packageDepth;
 export const isOfFormats = (path: string): boolean =>
@@ -247,7 +249,7 @@ function readPieces(root: string, files: string[], engines: Map<string, Engine>)
   const folders = new Set(files.flatMap((path) => pieceFolderOf(known, path)));
   return [...folders].map((folder) => {
     const host = hostOf(root, folder);
-    const capability = folder.split("/").slice(0, packageDepth).join("/");
+    const capability = packageFolderOf(folder);
     return { folder, capability, host, engine: engines.get(host) };
   });
 }

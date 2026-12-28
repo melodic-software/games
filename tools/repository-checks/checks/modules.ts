@@ -10,6 +10,7 @@ import {
   lineOf,
   matches,
   type Piece,
+  packageFolderOf,
   type Repository,
   readCapability,
   readText,
@@ -138,7 +139,7 @@ function checkEngineNames({ engines }: Repository, shared: File[], report: Repor
         report.refuse(
           `${path}:${lineOf(text, found.index)}`,
           `is shared by every engine, but names one: ${engine.name}`,
-          `Move that part to ${path.startsWith("tools/repository-checks/") ? `tools/repository-checks/engines/${id}/engine.json` : `${path.split("/").slice(0, 2).join("/")}/${id}/`}, and keep only what is true for all`,
+          `Move that part to ${path.startsWith("tools/repository-checks/") ? `tools/repository-checks/engines/${id}/engine.json` : `${packageFolderOf(path)}/${id}/`}, and keep only what is true for all`,
         );
       }
     }

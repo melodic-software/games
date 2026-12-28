@@ -18,6 +18,7 @@ interface Place {
   readonly encoding?: "utf8" | "latin1";
 }
 
+export const millisecondsPerSecond = 1000;
 const limiter = join(import.meta.dirname, "run-with-timeout.ts");
 
 /** Files instead of pipes: in the sandboxes of some agents, what a program says into a pipe is lost. */
