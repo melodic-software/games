@@ -1,5 +1,5 @@
 import { type Look, paint } from "./paint.ts";
-import { leavesAt, openStream } from "./rules.ts";
+import { leavesAt, middleRow, openStream } from "./rules.ts";
 
 const canvas = document.querySelector<HTMLCanvasElement>("#stream");
 const brush = canvas?.getContext("2d");
@@ -14,11 +14,12 @@ let isResting = false;
 let last = performance.now();
 
 const longestStepInSeconds = 0.05;
+const millisecondsPerSecond = 1000;
 
 requestAnimationFrame(function next(now) {
   if (!isResting) {
     const lean = Number(held.has("KeyD")) - Number(held.has("KeyA"));
-    stream.step(Math.min(longestStepInSeconds, (now - last) / 1000), lean);
+    stream.step(Math.min(longestStepInSeconds, (now - last) / millisecondsPerSecond), lean);
     paint(brush, { time: stream.time, leaves: leavesAt(stream.time), frog: stream.frog }, look);
   }
   last = now;
@@ -58,7 +59,7 @@ if (answering && isFromHere(answering)) {
     begin(variant, startsAt, moment) {
       look = { ...usual, time: moment === "dusk" ? "dusk" : "noon", ...Object(variant) };
       isResting = false;
-      stream.begin(startsAt === "middle" ? 3 : 0);
+      stream.begin(startsAt === "middle" ? middleRow : 0);
     },
     change(variant) {
       look = { ...usual, time: look.time, ...Object(variant) };

@@ -3,9 +3,15 @@
 export const size = { width: 1600, height: 900 };
 export const bank = 120;
 const rows = 5;
+export const middleRow = Math.ceil(rows / 2);
 const rowHeight = (size.height - 2 * bank) / rows;
-const lap = size.width + 400;
+const outOfSight = 200;
+const lap = size.width + 2 * outOfSight;
 const leavesInRow = 5;
+const rowShift = 130;
+const drift = { slowest: 50, perRow: 14 };
+const leafSizes = { smallest: 62, count: 5, growth: 5, stride: 7 };
+const edge = 40;
 const seconds = { hop: 0.35, splash: 0.9 };
 const leanSpeed = 260;
 
@@ -25,14 +31,17 @@ export interface Frog {
 }
 
 const downOf = (row: number): number => size.height - bank - (row - 0.5) * rowHeight;
-const speedOf = (row: number): number => (row % 2 === 0 ? -1 : 1) * (50 + row * 14);
+const speedOf = (row: number): number =>
+  (row % 2 === 0 ? -1 : 1) * (drift.slowest + row * drift.perRow);
 
 export const leavesAt = (time: number): Leaf[] =>
   Array.from({ length: rows * leavesInRow }, (_, index) => {
     const row = 1 + (index % rows);
-    const place = Math.floor(index / rows) * (lap / leavesInRow) + row * 130;
+    const place = Math.floor(index / rows) * (lap / leavesInRow) + row * rowShift;
     const across = (((place + time * speedOf(row)) % lap) + lap) % lap;
-    return { row, across: across - 200, down: downOf(row), radius: 62 + ((index * 7) % 5) * 5 };
+    const { smallest, count, growth, stride } = leafSizes;
+    const radius = smallest + ((index * stride) % count) * growth;
+    return { row, across: across - outOfSight, down: downOf(row), radius };
   });
 
 export function openStream() {
@@ -93,11 +102,15 @@ export function openStream() {
     step(passed: number, lean: number): void {
       time += passed;
       since += passed;
-      across = Math.min(size.width - 40, Math.max(40, across + lean * leanSpeed * passed));
+      across = Math.min(size.width - edge, Math.max(edge, across + lean * leanSpeed * passed));
       if (doing === "sits" && !isOnLand()) {
         across += speedOf(row) * passed;
         const leaf = leafNear(across);
-        if (!leaf || Math.abs(leaf.across - across) > leaf.radius || across > size.width - 41) {
+        if (
+          !leaf ||
+          Math.abs(leaf.across - across) > leaf.radius ||
+          across > size.width - edge - 1
+        ) {
           land();
         }
       } else if (doing === "hops" && since > seconds.hop) {
