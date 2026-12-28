@@ -3,6 +3,7 @@
 # Docs: https://gh.io/actions-lockfile
 version: 'v0.0.3'
 workflows:
+    '.github/workflows/maintenance-check-links-online.yml': []
     '.github/workflows/maintenance-scan-codeql.yml': []
     '.github/workflows/on-ad-hoc-agent.yml': []
     '.github/workflows/on-command-label.yml': []
@@ -37,6 +38,6 @@ dependencies:
         repo_id: 189476904
     'melodic-software/ci-workflows@main':
         ref: 'main'
-        commit: 'sha1-59c33f4448576386c914c88415a487bcae7fefce'
+        commit: 'sha1-e347f36b07f8b61b99d96f74e95181454c40a1d5'
         owner_id: 58273638
         repo_id: 1277198087
