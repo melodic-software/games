@@ -1,3 +1,5 @@
+// Why: run by hand (test:windows), because it takes the graphics card of whoever works at that computer.
+
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import { existsSync, readdirSync } from "node:fs";

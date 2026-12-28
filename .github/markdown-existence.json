@@ -1,0 +1,10 @@
+{
+  "$schema": "https://raw.githubusercontent.com/melodic-software/standards/main/components/markdown-existence/repository-config.schema.json",
+  "schemaVersion": 1,
+  "allow": [
+    {
+      "glob": "tools/repository-checks/create-game/templates/**",
+      "reason": "A command copies these into a new game."
+    }
+  ]
+}

@@ -21,7 +21,10 @@ export interface Slider {
   show(value: number): void;
 }
 
-/** A fader with its value beside it, and a key that goes back to the usual one. */
+/**
+ * A fader with its value beside it, and a key that goes back to the usual one.
+ * Not inside a `label`: a click on its words would press the key.
+ */
 export function slider(given: Given): Slider {
   const { name, scale, usual, read, backName, change, settle } = given;
   let { now } = given;

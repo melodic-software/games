@@ -71,7 +71,7 @@ function checkFolders({ files }: Repository, report: Report): void {
       }
     }
     for (const [, name = ""] of inside.filter((parts) => parts.length === 2)) {
-      if (name !== "README.md" && !name.endsWith(".schema.json")) {
+      if (!name.endsWith(".schema.json")) {
         report.refuse(
           `${home}/${name}`,
           "belongs to no folder",

@@ -119,7 +119,6 @@ export function addWholeTool(root: string, name: string): string {
     name: `@melodic-software/${name}`,
     exports: "./core/index.ts",
   });
-  put(root, `${folder}/README.md`, "# Waves\n");
   put(root, `${folder}/schemas/wave.schema.json`, {
     title: "Wave",
     type: "object",

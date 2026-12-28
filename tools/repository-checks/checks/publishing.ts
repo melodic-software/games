@@ -161,7 +161,7 @@ function checkMayBeSold({ root, files }: Repository, report: Report): void {
       report.refuse(
         path,
         "may be sold one day, and everybody can read this repository",
-        "Move it to a private repository before you commit it. docs/public-or-private.md says how",
+        "Move it to a private repository before you commit it. README.md says how",
       );
     }
   }

@@ -14,7 +14,9 @@ After the same command, write:
   <name> --help           to see what a tool takes and answers with
   --root <folder> <name>  to use the tools of another repository
   --beside <folder>       after --root: a repository whose tools and formats count too
-How to make a tool: ${join(import.meta.dirname, "../README.md")}
+Settings order: tool default, repository settings.json, --game <folder>, ~/.config/toolbox/settings.json, command flags.
+Exit codes: 0 done, 1 answer is no or failed, 2 wrong request, 3 missing on this computer.
+How to make a tool: ${join(import.meta.dirname, "../schemas/tool.schema.json")} and ${join(import.meta.dirname, "../node/examples")}
 `;
 
 const mcpUsage = ({

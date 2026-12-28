@@ -16,7 +16,7 @@
         "description": "The command that serves the page, if nothing serves it yet, as for capture: \"node serve.ts --port {port} --saved {data}\" with --url http://localhost:{port}/. With {data}, each combination of size and variants gets its own server."
       },
       "steps": {
-        "description": "The same steps as for capture. The words are checked at each picture step, so give one for every menu, card and sheet. Left out, only the page as it opens is checked.",
+        "description": "The same steps as for capture. The words are checked at each picture step, so give one for every menu, card and sheet. Left out, only the page as it opens is checked. Does not inspect canvas text, iframes, or text under a full-screen click-catching image.",
         "reads": "page-steps/1"
       },
       "size": {
