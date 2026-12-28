@@ -27,11 +27,12 @@ const direction = (less: string, more: string): number =>
 
 const play = beginPlay(Date.now());
 const tickLength = 1000 / ticksPerSecond;
+const maxFrameMs = 250;
 let previous = performance.now();
 let waiting = 0;
 
 const drawFrame = (now: number): void => {
-  waiting += Math.min(now - previous, 250);
+  waiting += Math.min(now - previous, maxFrameMs);
   previous = now;
   while (waiting >= tickLength) {
     waiting -= tickLength;

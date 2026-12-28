@@ -1,11 +1,13 @@
 import { realpathSync } from "node:fs";
+import { availableParallelism } from "node:os";
 import { text } from "node:stream/consumers";
 
 import { checkTypes } from "../check-types.ts";
 import { checkCopies } from "../checks/duplicate-code.ts";
+import { checkNamedValues } from "../checks/named-values.ts";
 import { checkSecrets } from "../checks/secrets.ts";
 import { readCommandLine } from "../command-line.ts";
-import { inspect } from "../inspect.ts";
+import { inspect, openCode } from "../inspect.ts";
 import { openProjects, testTools } from "../open-projects/open-projects.ts";
 import { readPush } from "../outgoing-commits.ts";
 import { hiderFor } from "../private-words.ts";
@@ -16,7 +18,8 @@ import { isHookInstalled, runBeside } from "../run.ts";
 const help = `Looks at every file, checks types, runs every test and opens every project.
 
   npm run check
-  npm run check -- --files-only                    only looks at files, in about a second
+  npm run check -- --files-only                    only looks at files
+  npm run check -- --only code --root <folder>     only checks unnamed numbers, repeated facts and copied code
   npm run check -- --skip-self-tests               skips re-running repository-checks tests
   npm run check -- --only tools                    runs only shared tool/library tests
   npm run check -- --only projects                 runs only game/starter clean-copy checks
@@ -36,11 +39,13 @@ const { values, positionals } = readCommandLine(
   },
   help,
 );
-if (values.only !== "" && values.only !== "tools" && values.only !== "projects") {
+const codeOnly = values.only === "code";
+const wrongRequest = 2;
+if (!codeOnly && values.only !== "" && values.only !== "tools" && values.only !== "projects") {
   process.stderr.write(
-    `Unknown --only target "${values.only}" (expected "tools" or "projects").\n`,
+    `Unknown --only target "${values.only}" (expected "code", "tools" or "projects").\n`,
   );
-  process.exit(2);
+  process.exit(wrongRequest);
 }
 const toolShard = (() => {
   if (values["tool-shard"] === "") {
@@ -53,7 +58,7 @@ const toolShard = (() => {
     process.stderr.write(
       `Invalid --tool-shard "${values["tool-shard"]}" (expected <index>/<total>, e.g. 1/2).\n`,
     );
-    process.exit(2);
+    process.exit(wrongRequest);
   }
   return { index, total };
 })();
@@ -61,9 +66,10 @@ const root = realpathSync(values.root);
 const hide = hiderFor(root);
 const report = new Report(hide);
 const started = Date.now();
+const millisecondsPerSecond = 1000;
 
 const say = (news: string): void => {
-  const seconds = ((Date.now() - started) / 1000).toFixed(1);
+  const seconds = ((Date.now() - started) / millisecondsPerSecond).toFixed(1);
   process.stdout.write(`${seconds.padStart(6)} s  ${hide(news)}\n`);
 };
 
@@ -93,12 +99,18 @@ function namePlainGaps(): void {
 }
 
 const told = values["before-push"] ? await text(process.stdin) : "";
-const repository = await inspect(root, report, told ? readPush(told) : undefined);
+const repository = codeOnly
+  ? undefined
+  : await inspect(root, report, told ? readPush(told) : undefined);
+const code = codeOnly ? openCode(root, report) : repository;
 if (repository) {
   checkSecrets(repository, report);
-  checkCopies(repository, report);
   namePlainGaps();
-  say(`${repository.files.length} files looked at`);
+}
+if (code) {
+  checkNamedValues(code, report);
+  checkCopies(code, report);
+  say(`${code.files.length} files looked at`);
 } else {
   report.cannotCheck(
     "Everything else",
@@ -112,6 +124,9 @@ if (repository && !values["files-only"]) {
     }
   }
   const testing = root === house && !values["skip-self-tests"] ? testChecks() : undefined;
+  if (availableParallelism() === 1) {
+    await testing;
+  }
   if (values.only === "" || values.only === "tools") {
     const tested = await testTools(repository, report, toolShard);
     say(`Shared tools tested: ${tested.join(", ") || "none"}`);

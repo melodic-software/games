@@ -85,6 +85,8 @@ export interface Repository {
   readonly outgoing: Outgoing;
 }
 
+export type CodeFiles = Pick<Repository, "root" | "files" | "everyoneCanRead">;
+
 export const readText = (root: string, path: string): string =>
   readFileSync(join(root, path), "utf8");
 export const readJson = (root: string, path: string) => JSON.parse(readText(root, path));
@@ -119,7 +121,18 @@ export const matches = (path: string, patterns: readonly string[] = []): boolean
 export const isOthersCode = (path: string): boolean =>
   path.split("/").some((part) => layout.foldersForCodeOthersWrote.includes(part));
 
-export const filesIn = (repository: Repository, folder: string): string[] =>
+export const testFiles = ["**/*.{spec,test}.*", "**/fixtures/**"];
+const outsideSource = [...testFiles, "**/fixture-*", "**/generated/**"];
+export const isHandwritten = (path: string): boolean =>
+  !isOthersCode(path) && !matches(path, outsideSource);
+
+export const wordsOf = (name: string): string[] =>
+  name
+    .replace(/([a-z])([A-Z])/g, "$1-$2")
+    .toLowerCase()
+    .split(/[^a-z]+/);
+
+export const filesIn = (repository: CodeFiles, folder: string): string[] =>
   repository.files.filter((path) => path.startsWith(`${folder}/`));
 
 /** The patterns count from inside the folder. */
@@ -199,8 +212,11 @@ export const homeFolders = {
 const capabilityFolder = /^(?:libraries|tools)\/(?!repository-checks\/)[^/]+(?=\/)/;
 const formatsFolder = "schemas";
 
-export const isWholeCapability = (folder: string): boolean => folder.split("/").length === 2;
-export const isOfFormats = (path: string): boolean => path.split("/")[2] === formatsFolder;
+export const packageDepth = 2;
+export const isWholeCapability = (folder: string): boolean =>
+  folder.split("/").length === packageDepth;
+export const isOfFormats = (path: string): boolean =>
+  path.split("/")[packageDepth] === formatsFolder;
 
 function hostOf(root: string, folder: string): string {
   const name = basename(folder);
@@ -231,7 +247,7 @@ function readPieces(root: string, files: string[], engines: Map<string, Engine>)
   const folders = new Set(files.flatMap((path) => pieceFolderOf(known, path)));
   return [...folders].map((folder) => {
     const host = hostOf(root, folder);
-    const capability = folder.split("/").slice(0, 2).join("/");
+    const capability = folder.split("/").slice(0, packageDepth).join("/");
     return { folder, capability, host, engine: engines.get(host) };
   });
 }

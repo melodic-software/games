@@ -10,12 +10,13 @@ import {
   type Piece,
   type Repository,
   readText,
+  testFiles,
 } from "../repository.ts";
 
 const usesPage =
   /\b(?:textContent|innerHTML|innerText|createElement|querySelector|getElementById|HTML\w*Element)\b/;
 const isPage = (path: string): boolean => /\.html?$/.test(path);
-const notShown = ["**/fixtures/**", "**/{example,examples}/**", "**/*.{spec,test}.*"];
+const notShown = [...testFiles, "**/{example,examples}/**"];
 
 /**
  * Every part is held to this, not only those that have a file of words already. What a command says to

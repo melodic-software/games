@@ -105,6 +105,7 @@ test("every command explains itself", () => {
     "commands/list",
     "commands/record-asset",
     "commands/start-game",
+    "commands/values-left",
     "create-game/create-game",
     "generate",
   ]) {

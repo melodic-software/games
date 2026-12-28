@@ -1,0 +1,265 @@
+{
+  "libraries/browser-launcher/node/browsers/local-chromium.ts": {
+    "copiedFacts": 1
+  },
+  "libraries/browser-launcher/node/command-error.ts": {
+    "unnamedNumbers": 3
+  },
+  "libraries/design-system/browser/controls/menu.ts": {
+    "unnamedNumbers": 4
+  },
+  "libraries/design-system/browser/controls/sliders/slider.ts": {
+    "unnamedNumbers": 4
+  },
+  "libraries/design-system/browser/controls/sliders/thumbwheel-drawing.ts": {
+    "unnamedNumbers": 23
+  },
+  "libraries/design-system/browser/controls/sliders/thumbwheel.ts": {
+    "unnamedNumbers": 3
+  },
+  "libraries/design-system/browser/dom/element.ts": {
+    "unnamedNumbers": 1
+  },
+  "libraries/design-system/browser/examples/main.ts": {
+    "unnamedNumbers": 7
+  },
+  "libraries/design-system/browser/examples/night.ts": {
+    "unnamedNumbers": 15
+  },
+  "libraries/design-system/browser/loading-screen/loading-screen.ts": {
+    "unnamedNumbers": 1
+  },
+  "libraries/design-system/browser/scroll-fade.ts": {
+    "unnamedNumbers": 1
+  },
+  "libraries/design-system/browser/timeout.ts": {
+    "unnamedNumbers": 1
+  },
+  "libraries/image-comparison/browser/arrange.ts": {
+    "unnamedNumbers": 1
+  },
+  "libraries/image-comparison/browser/examples/index.html": {
+    "copiedLines": 10
+  },
+  "libraries/image-comparison/browser/examples/main.ts": {
+    "unnamedNumbers": 1
+  },
+  "libraries/image-comparison/browser/examples/stork.ts": {
+    "unnamedNumbers": 15
+  },
+  "libraries/image-comparison/browser/pan-zoom.ts": {
+    "unnamedNumbers": 2
+  },
+  "libraries/image-comparison/browser/pane-gestures.ts": {
+    "unnamedNumbers": 1
+  },
+  "libraries/image-comparison/browser/pane.ts": {
+    "unnamedNumbers": 3
+  },
+  "libraries/image-comparison/browser/view-modes/silhouette.ts": {
+    "unnamedNumbers": 9
+  },
+  "libraries/local-web-server/node/file-at.ts": {
+    "unnamedNumbers": 4
+  },
+  "libraries/local-web-server/node/http-error.ts": {
+    "unnamedNumbers": 2
+  },
+  "libraries/local-web-server/node/request-handler.ts": {
+    "unnamedNumbers": 3
+  },
+  "libraries/local-web-server/node/same-origin.ts": {
+    "unnamedNumbers": 4
+  },
+  "libraries/localization/core/pseudolocale.ts": {
+    "copiedFacts": 1
+  },
+  "libraries/tuning-panel/browser/changes/change-list.ts": {
+    "unnamedNumbers": 2
+  },
+  "libraries/tuning-panel/browser/examples/changes.ts": {
+    "unnamedNumbers": 5
+  },
+  "libraries/tuning-panel/browser/examples/index.html": {
+    "copiedLines": 10
+  },
+  "libraries/tuning-panel/browser/examples/kite-drawing.ts": {
+    "unnamedNumbers": 39
+  },
+  "libraries/tuning-panel/browser/examples/main.ts": {
+    "unnamedNumbers": 4
+  },
+  "libraries/tuning-panel/browser/value-editors/color-picker.ts": {
+    "unnamedNumbers": 6
+  },
+  "libraries/tuning-values/core/value.ts": {
+    "unnamedNumbers": 1
+  },
+  "tools/command-runner/commands/run-tests.ts": {
+    "unnamedNumbers": 1
+  },
+  "tools/command-runner/commands/toolbox.ts": {
+    "unnamedNumbers": 2
+  },
+  "tools/command-runner/node/schema-validation.ts": {
+    "unnamedNumbers": 1
+  },
+  "tools/design-options/browser/answer/annotations.ts": {
+    "unnamedNumbers": 2
+  },
+  "tools/design-options/browser/live-preview/play.ts": {
+    "unnamedNumbers": 2
+  },
+  "tools/design-options/browser/live-preview/talk.ts": {
+    "copiedFacts": 2
+  },
+  "tools/design-options/browser/media/media-player.ts": {
+    "unnamedNumbers": 4
+  },
+  "tools/design-options/browser/media/piece.ts": {
+    "unnamedNumbers": 4
+  },
+  "tools/design-options/browser/media/waveform.ts": {
+    "unnamedNumbers": 3
+  },
+  "tools/design-options/browser/summary/result.ts": {
+    "unnamedNumbers": 3
+  },
+  "tools/design-options/node/answer-files.ts": {
+    "unnamedNumbers": 1
+  },
+  "tools/design-options/node/examples/frog-hop/main.ts": {
+    "unnamedNumbers": 2,
+    "copiedFacts": 1
+  },
+  "tools/design-options/node/examples/frog-hop/paint.ts": {
+    "unnamedNumbers": 89
+  },
+  "tools/design-options/node/examples/frog-hop/rules.ts": {
+    "unnamedNumbers": 11
+  },
+  "tools/design-options/node/serve-round.ts": {
+    "copiedFacts": 1
+  },
+  "tools/image-generation/browser/ranking/animate-winner.ts": {
+    "unnamedNumbers": 1
+  },
+  "tools/image-generation/browser/ranking/result.ts": {
+    "unnamedNumbers": 1
+  },
+  "tools/image-generation/browser/ranking/stage.ts": {
+    "unnamedNumbers": 5
+  },
+  "tools/image-generation/browser/ranking/summary.ts": {
+    "unnamedNumbers": 4
+  },
+  "tools/image-generation/browser/review/prompt-panel.ts": {
+    "unnamedNumbers": 1
+  },
+  "tools/image-generation/browser/review/view-controls.ts": {
+    "unnamedNumbers": 1
+  },
+  "tools/image-generation/node/candidates/upgrade-formats.ts": {
+    "unnamedNumbers": 2
+  },
+  "tools/image-generation/node/generation/providers/antigravity.ts": {
+    "unnamedNumbers": 3
+  },
+  "tools/image-generation/node/generation/providers/claude-redrawing.ts": {
+    "unnamedNumbers": 1
+  },
+  "tools/image-generation/node/generation/request-image.ts": {
+    "unnamedNumbers": 3
+  },
+  "tools/page-audit/commands/compare-pictures.ts": {
+    "unnamedNumbers": 4
+  },
+  "tools/page-audit/node/frame-times.ts": {
+    "unnamedNumbers": 2
+  },
+  "tools/page-audit/node/page-server.ts": {
+    "unnamedNumbers": 2
+  },
+  "tools/page-audit/node/text-faults.ts": {
+    "unnamedNumbers": 14,
+    "copiedFacts": 2
+  },
+  "tools/page-audit/node/windows-browsers.on-windows.ts": {
+    "unnamedNumbers": 4
+  },
+  "tools/repository-checks/check-types.ts": {
+    "unnamedNumbers": 1
+  },
+  "tools/repository-checks/checks/assets.ts": {
+    "unnamedNumbers": 1
+  },
+  "tools/repository-checks/checks/circular-dependencies.ts": {
+    "unnamedNumbers": 1
+  },
+  "tools/repository-checks/checks/experiments.ts": {
+    "copiedFacts": 1
+  },
+  "tools/repository-checks/checks/history.ts": {
+    "unnamedNumbers": 1,
+    "copiedFacts": 1
+  },
+  "tools/repository-checks/checks/module-boundaries.ts": {
+    "copiedFacts": 1
+  },
+  "tools/repository-checks/checks/modules.ts": {
+    "unnamedNumbers": 1
+  },
+  "tools/repository-checks/checks/publishing.ts": {
+    "unnamedNumbers": 1,
+    "copiedFacts": 1
+  },
+  "tools/repository-checks/checks/secrets.ts": {
+    "unnamedNumbers": 1
+  },
+  "tools/repository-checks/command-line.ts": {
+    "unnamedNumbers": 1
+  },
+  "tools/repository-checks/commands/list.ts": {
+    "unnamedNumbers": 1
+  },
+  "tools/repository-checks/commands/record-asset.ts": {
+    "unnamedNumbers": 4
+  },
+  "tools/repository-checks/commands/start-game.ts": {
+    "unnamedNumbers": 3
+  },
+  "tools/repository-checks/commands/verify-stateful.ts": {
+    "unnamedNumbers": 4
+  },
+  "tools/repository-checks/create-game/create-game.ts": {
+    "unnamedNumbers": 1
+  },
+  "tools/repository-checks/engine-program.ts": {
+    "unnamedNumbers": 1
+  },
+  "tools/repository-checks/hardcoded-strings.ts": {
+    "copiedFacts": 1
+  },
+  "tools/repository-checks/open-projects/open-projects.ts": {
+    "unnamedNumbers": 1
+  },
+  "tools/repository-checks/open-projects/try-command.ts": {
+    "unnamedNumbers": 2
+  },
+  "tools/repository-checks/outgoing-commits.ts": {
+    "unnamedNumbers": 1
+  },
+  "tools/repository-checks/repository.ts": {
+    "copiedFacts": 1
+  },
+  "tools/repository-checks/run-with-timeout.ts": {
+    "unnamedNumbers": 1
+  },
+  "tools/repository-checks/schema-types.ts": {
+    "unnamedNumbers": 1
+  },
+  "tools/repository-checks/starter-page.ts": {
+    "unnamedNumbers": 2,
+    "copiedFacts": 1
+  }
+}
