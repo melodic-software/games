@@ -4,12 +4,12 @@ import { join, relative } from "node:path";
 
 import { writeWhole } from "../atomic-write.ts";
 import type { Picture } from "../candidates/round-file.ts";
-import type { ViewTries } from "../generated/multi-view-attempts.ts";
+import type { MultiViewAttempts } from "../generated/multi-view-attempts.ts";
 import { MissingHere, OutOfUsage } from "../generation/provider.ts";
 import type { ViewPlan } from "./view-plan.ts";
 
-export type ViewTry = ViewTries["tries"][number];
-type Asked = Omit<ViewTry, "format" | "version" | "at" | "pictures" | "made" | "why"> &
+export type MultiViewAttempt = MultiViewAttempts["tries"][number];
+type Asked = Omit<MultiViewAttempt, "format" | "version" | "at" | "pictures" | "made" | "why"> &
   Pick<ViewPlan, "pictures">;
 
 const sha256Of = async (file: string): Promise<string> =>
@@ -25,7 +25,7 @@ async function takenNumbers(folder: string, view: string): Promise<number[]> {
   return [...new Set(numbers)].filter((number) => number > 0);
 }
 
-function forFile(card: ViewTry, folder: string): ViewTry {
+function forFile(card: MultiViewAttempt, folder: string): MultiViewAttempt {
   const from = (path: string): string => relative(folder, path);
   const { pictures, made } = card;
   return {
@@ -46,11 +46,11 @@ function forFile(card: ViewTry, folder: string): ViewTry {
 
 const isTaken = (error: unknown): boolean => (error as NodeJS.ErrnoException).code === "EEXIST";
 
-/** The files of one try. Takes and gives full paths. */
-export async function beginTry(folder: string, asked: Asked) {
+/** The files of one attempt. Takes and gives full paths. */
+export async function beginAttempt(folder: string, asked: Asked) {
   const { view } = asked;
-  const card: ViewTry = {
-    format: "view-try",
+  const card: MultiViewAttempt = {
+    format: "multi-view-attempt",
     version: 1,
     ...asked,
     pictures: await Promise.all(
@@ -58,7 +58,8 @@ export async function beginTry(folder: string, asked: Asked) {
     ),
     at: new Date().toISOString(),
   };
-  const contentOf = (one: ViewTry): string => `${JSON.stringify(forFile(one, folder), null, 2)}\n`;
+  const contentOf = (one: MultiViewAttempt): string =>
+    `${JSON.stringify(forFile(one, folder), null, 2)}\n`;
   let number = 0;
   let isAnswered = false;
   const cardFile = (): string => join(folder, `${view}.try-${number}.json`);
@@ -85,15 +86,15 @@ export async function beginTry(folder: string, asked: Asked) {
       isAnswered = true;
       return Promise.resolve(join(folder, `${view}.try-${number}`));
     },
-    async made(picture: Picture, weekLeft?: number): Promise<ViewTry> {
+    async made(picture: Picture, weekLeft?: number): Promise<MultiViewAttempt> {
       const sha256 = await sha256Of(picture.file);
       const left = weekLeft === undefined ? {} : { weekLeft };
       const kept = { ...card, made: { try: number, picture, sha256, ...left } };
       writeWhole(cardFile(), forFile(kept, folder));
       return kept;
     },
-    refused: (why: string): ViewTry => ({ ...card, why }),
-    async failed(error: Error): Promise<ViewTry> {
+    refused: (why: string): MultiViewAttempt => ({ ...card, why }),
+    async failed(error: Error): Promise<MultiViewAttempt> {
       const failure = { ...card, why: error.message };
       if (isAnswered) {
         writeWhole(cardFile(), forFile(failure, folder));

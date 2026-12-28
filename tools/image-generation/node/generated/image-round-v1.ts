@@ -12,14 +12,14 @@ type Missing = {
 /**
  * How rounds were kept at first. They open as before, and nobody writes them any more.
  */
-export interface PictureRoundOne {
-  format: "picture-round";
+export interface ImageRoundOne {
+  format: "image-round";
   version: 1;
   /**
    * Name of the brief with a number. Also the name of its folder.
    */
   name: string;
-  brief: PictureBrief;
+  brief: ImageBrief;
   /**
    * The exact words every maker was given.
    */
@@ -48,8 +48,8 @@ export interface PictureRoundOne {
 /**
  * What every maker is asked for, in the same words.
  */
-interface PictureBrief {
-  format: "picture-brief";
+interface ImageBrief {
+  format: "image-brief";
   version: 1;
   /**
    * What the picture shows, in small letters, digits and hyphens.

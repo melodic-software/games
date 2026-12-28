@@ -1,12 +1,12 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "PictureBrief",
+  "title": "ImageBrief",
   "description": "What every maker is asked for, in the same words.",
   "type": "object",
   "additionalProperties": false,
   "required": ["format", "version", "name", "kind", "shape", "words"],
   "properties": {
-    "format": { "const": "picture-brief" },
+    "format": { "const": "image-brief" },
     "version": { "const": 1 },
     "name": {
       "type": "string",

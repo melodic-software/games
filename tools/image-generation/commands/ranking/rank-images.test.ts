@@ -19,8 +19,8 @@ import { coloredRound } from "../../node/fixtures/colored-rounds.ts";
 import { openPage } from "../../node/fixtures/fake-page.ts";
 import { call, withChromium } from "../../node/fixtures/in-browser.ts";
 import type { Captured } from "../../node/generated/captured.ts";
-import type { PictureRanking } from "../../node/generated/image-ranking.ts";
-import type { PictureRound } from "../../node/generated/image-round.ts";
+import type { ImageRanking } from "../../node/generated/image-ranking.ts";
+import type { ImageRound } from "../../node/generated/image-round.ts";
 import { openRankingTable } from "../../node/ranking/ranking-session.ts";
 import { run as countRankings } from "./count-rankings.ts";
 import { run as rankPictures } from "./rank-pictures.ts";
@@ -29,30 +29,30 @@ const example = (name: string) =>
   JSON.parse(
     readFileSync(join(import.meta.dirname, `../../schemas/examples/${name}.example.json`), "utf8"),
   );
-const round: PictureRound = example("image-round");
-const ranking: PictureRanking = example("image-ranking");
+const round: ImageRound = example("image-round");
+const ranking: ImageRanking = example("image-ranking");
 
 const home = mkdtempSync(join(tmpdir(), "rank-pictures-"));
 after(() => rmSync(home, { recursive: true, force: true }));
 
-function roundOf(name: string, makers: readonly string[], kind = "place"): PictureRound {
+function roundOf(name: string, makers: readonly string[], kind = "place"): ImageRound {
   const folder = join(home, "rounds", name);
   mkdirSync(folder, { recursive: true });
   const pictures = makers.map((maker) => {
     const file = join(folder, `${maker}.png`);
     writeFileSync(file, maker);
-    return { ...round.pictures[0], maker, file } as PictureRound["pictures"][number];
+    return { ...round.pictures[0], maker, file } as ImageRound["pictures"][number];
   });
   return { ...round, name, brief: { ...round.brief, kind }, pictures };
 }
 const three = roundOf("three-1", ["ink", "chalk", "clay"]);
-const readRanking = (folder: string, name: string): PictureRanking =>
+const readRanking = (folder: string, name: string): ImageRanking =>
   JSON.parse(readFileSync(join(folder, `${name}.test.json`), "utf8"));
 const total = (makers: Reveal["makers"], key: "favorites" | "shown"): number =>
   makers.reduce((sum, maker) => sum + maker[key], 0);
 const makerIn = (path = ""): string => readFileSync(path, "utf8");
 
-function openTable(name: string, rounds: readonly PictureRound[] = [three]) {
+function openTable(name: string, rounds: readonly ImageRound[] = [three]) {
   const rankings = join(home, name);
   const table = openRankingTable({ rounds, rankings, by: "test" });
   const { visit, sets } = table.visit();
@@ -70,7 +70,7 @@ function openTable(name: string, rounds: readonly PictureRound[] = [three]) {
     turn += 1;
     table.save({ visit, turn, changed: [{ set: 0, answer, at: turn }] });
   };
-  const read = (): PictureRanking => readRanking(rankings, "three-1");
+  const read = (): ImageRanking => readRanking(rankings, "three-1");
   return { table, visit, sets, rankings, answerWith, save, read };
 }
 
@@ -153,15 +153,15 @@ test("pictures that do not belong to a set are refused", () => {
 });
 
 test("rounds that would lose something are refused before the page opens", () => {
-  const open = (rounds: PictureRound[]) =>
+  const open = (rounds: ImageRound[]) =>
     openRankingTable({ rounds, rankings: join(home, "refused"), by: "test" });
   const lost = { ...three, name: "lost-1", pictures: round.pictures };
   assert.throws(() => open([three, three]), /share one file/);
   assert.throws(() => open([lost]), /There is no picture/);
   assert.throws(() => open([{ ...three, pictures: [] }]), /None of these rounds/);
   mkdirSync(join(home, "refused"));
-  writeFileSync(join(home, "refused/three-1.test.json"), '{"format": "picture-pick"}');
-  assert.throws(() => open([three]), /is no picture-ranking\. /);
+  writeFileSync(join(home, "refused/three-1.test.json"), '{"format": "image-pick"}');
+  assert.throws(() => open([three]), /is no image-ranking\. /);
 });
 
 test("the page shows the same count of makers as the program gives at the end", () => {
@@ -289,13 +289,13 @@ test("Two pictures by one maker were taken for one.", () => {
 });
 
 test("rankings add up over time, for one person, and only when they are done", () => {
-  const wood: PictureRanking = {
+  const wood: ImageRanking = {
     ...ranking,
     kind: "wood",
     ranked: ranking.ranked.toReversed(),
     refused: [],
   };
-  const alone: PictureRanking = { ...ranking, ranked: ranking.ranked.slice(1), refused: [] };
+  const alone: ImageRanking = { ...ranking, ranked: ranking.ranked.slice(1), refused: [] };
   const { rankings, kinds, makers } = countRankings({
     rankings: [
       ranking,

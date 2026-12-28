@@ -1,13 +1,15 @@
-import type { PictureRanking } from "../generated/image-ranking.ts";
-import type { PictureRankingOne } from "../generated/image-ranking-v1.ts";
-import type { PictureRound } from "../generated/image-round.ts";
-import type { PictureRoundOne } from "../generated/image-round-v1.ts";
+import { withTodaysNames } from "@melodic-software/command-runner/format-names.ts";
 
-type OldPicture = PictureRoundOne["pictures"][number];
+import type { ImageRanking } from "../generated/image-ranking.ts";
+import type { ImageRankingOne } from "../generated/image-ranking-v1.ts";
+import type { ImageRound } from "../generated/image-round.ts";
+import type { ImageRoundOne } from "../generated/image-round-v1.ts";
+
+type OldPicture = ImageRoundOne["pictures"][number];
 
 const notesOnTerms = /^licen[cs]eNotes$/;
 
-function pictureOfToday({ sha256: _mark, ...old }: OldPicture): PictureRound["pictures"][number] {
+function pictureOfToday({ sha256: _mark, ...old }: OldPicture): ImageRound["pictures"][number] {
   const { maker, file, source, width, height, origin, seconds } = old;
   const [, terms = "Not written down"] =
     Object.entries(old).find(([name]) => notesOnTerms.test(name)) ?? [];
@@ -18,7 +20,8 @@ function pictureOfToday({ sha256: _mark, ...old }: OldPicture): PictureRound["pi
 }
 
 /** A round as rounds are written today. Its scene, and the marks of its files, stay in the older file. */
-export function roundOfToday(round: PictureRound | PictureRoundOne): PictureRound {
+export function roundOfToday(kept: ImageRound | ImageRoundOne): ImageRound {
+  const round = withTodaysNames(kept);
   if (round.version === 2) {
     return round;
   }
@@ -32,7 +35,8 @@ export function roundOfToday(round: PictureRound | PictureRoundOne): PictureRoun
 }
 
 /** A ranking as rankings are written today. The older ones called the kind of picture its style. */
-export function rankingOfToday(ranking: PictureRanking | PictureRankingOne): PictureRanking {
+export function rankingOfToday(kept: ImageRanking | ImageRankingOne): ImageRanking {
+  const ranking = withTodaysNames(kept);
   if (ranking.version === 2) {
     return ranking;
   }

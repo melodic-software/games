@@ -3,8 +3,8 @@
 /**
  * What every maker is asked for, in the same words.
  */
-export interface PictureBrief {
-  format: "picture-brief";
+export interface ImageBrief {
+  format: "image-brief";
   version: 1;
   /**
    * What the picture shows, in small letters, digits and hyphens.

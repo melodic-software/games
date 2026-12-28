@@ -10,7 +10,7 @@
         "minItems": 1,
         "items": {
           "type": "string",
-          "reads": ["picture-round/2", "picture-round/1"]
+          "reads": ["image-round/2", "image-round/1"]
         },
         "description": "The rounds to show, in this order. Repeat for each round.json."
       },
@@ -34,5 +34,5 @@
       }
     }
   },
-  "writes": "picture-record/1"
+  "writes": "image-pick-tally/1"
 }

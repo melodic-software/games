@@ -3,8 +3,8 @@
 /**
  * Named views, and the subjects that can be shown in them. All names are small letters, digits and hyphens.
  */
-export interface ViewsBrief {
-  format: "views-brief";
+export interface MultiViewBrief {
+  format: "multi-view-brief";
   version: 1;
   words?: Words;
   views: {
@@ -36,7 +36,7 @@ interface View {
 }
 interface Shown {
   /**
-   * Name of a picture of the subject, or of a chosen view.
+   * Name of a picture of the subject, or of a view in the multi-view selection.
    */
   name: string;
   /**

@@ -3,8 +3,8 @@
 /**
  * How often each maker was picked, by kind of picture.
  */
-export interface PictureRecord {
-  format: "picture-record";
+export interface ImagePickTally {
+  format: "image-pick-tally";
   version: 1;
   /**
    * Whose picks were counted.

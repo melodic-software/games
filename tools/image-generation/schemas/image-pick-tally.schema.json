@@ -1,12 +1,12 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "PictureRecord",
+  "title": "ImagePickTally",
   "description": "How often each maker was picked, by kind of picture.",
   "type": "object",
   "additionalProperties": false,
   "required": ["format", "version", "by", "rows"],
   "properties": {
-    "format": { "const": "picture-record" },
+    "format": { "const": "image-pick-tally" },
     "version": { "const": 1 },
     "by": { "type": "string", "description": "Whose picks were counted." },
     "rows": {

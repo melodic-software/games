@@ -1,12 +1,12 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "PictureRound",
+  "title": "ImageRound",
   "description": "One brief, and what the makers made of it. Saved as round.json beside its pictures.",
   "type": "object",
   "additionalProperties": false,
   "required": ["format", "version", "name", "brief", "pictures", "missing"],
   "properties": {
-    "format": { "const": "picture-round" },
+    "format": { "const": "image-round" },
     "version": { "const": 2 },
     "name": {
       "type": "string",

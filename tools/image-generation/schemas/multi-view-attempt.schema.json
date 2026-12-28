@@ -1,13 +1,13 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "ViewTry",
+  "title": "MultiViewAttempt",
   "description": "What a maker was asked for one view, and what came of it. Saved beside the picture.",
   "type": "object",
   "additionalProperties": false,
   "required": ["format", "version", "subject", "view", "maker", "shape", "words", "pictures", "at"],
   "properties": {
     "format": {
-      "const": "view-try"
+      "const": "multi-view-attempt"
     },
     "version": {
       "const": 1
@@ -63,7 +63,7 @@
     },
     "because": {
       "type": "string",
-      "description": "What was wrong with the try before."
+      "description": "What was wrong with the attempt before."
     },
     "at": {
       "type": "string",

@@ -1,12 +1,12 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "PictureTally",
+  "title": "ImageRankingTally",
   "description": "Rankings of one person added up, by kind of picture and by maker.",
   "type": "object",
   "additionalProperties": false,
   "required": ["format", "version", "by", "rankings", "kinds", "makers"],
   "properties": {
-    "format": { "const": "picture-tally" },
+    "format": { "const": "image-ranking-tally" },
     "version": { "const": 2 },
     "by": { "type": "string", "description": "Whose rankings were counted." },
     "rankings": { "type": "integer", "minimum": 0, "description": "How many were done." },

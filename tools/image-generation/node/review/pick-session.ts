@@ -17,20 +17,20 @@ import {
 import { word } from "../../browser/review/strings.ts";
 import type { Picture } from "../candidates/round-file.ts";
 import { roundsToShow } from "../candidates/shown-rounds.ts";
-import type { PicturePick } from "../generated/image-pick.ts";
-import type { PictureRecord } from "../generated/image-pick-tally.ts";
-import type { PictureRound } from "../generated/image-round.ts";
+import type { ImagePick } from "../generated/image-pick.ts";
+import type { ImagePickTally } from "../generated/image-pick-tally.ts";
+import type { ImageRound } from "../generated/image-round.ts";
 import { inRandomOrder } from "../random-order.ts";
 import { tallyPicks } from "./count-picks.ts";
 import { openPickFiles } from "./pick-files.ts";
 
 interface Given {
-  readonly rounds: readonly PictureRound[];
+  readonly rounds: readonly ImageRound[];
   readonly picks: string;
   readonly by: string;
 }
 type DealtPicture = Picture & { readonly mark: string };
-type DealtRound = { readonly round: PictureRound; readonly pictures: readonly DealtPicture[] };
+type DealtRound = { readonly round: ImageRound; readonly pictures: readonly DealtPicture[] };
 
 const markLength = 16;
 
@@ -41,7 +41,7 @@ const markOf = (round: string, file: string): string =>
     .digest("hex")
     .slice(0, markLength);
 
-const dealAtRandom = (round: PictureRound): DealtRound => ({
+const dealAtRandom = (round: ImageRound): DealtRound => ({
   round,
   pictures: inRandomOrder(round.pictures).map((picture) => ({
     ...picture,
@@ -49,14 +49,14 @@ const dealAtRandom = (round: PictureRound): DealtRound => ({
   })),
 });
 
-const subjectOf = ({ name, brief }: PictureRound): Subject => ({
+const subjectOf = ({ name, brief }: ImageRound): Subject => ({
   kind: brief.kind,
   kindInWords: nameOf(brief.kind),
   subject: nameOf(brief.name),
   number: Number(name.slice(brief.name.length + 1)) || 1,
 });
 
-function judgedOf({ mark, file }: DealtPicture, pick: PicturePick | undefined): Judged {
+function judgedOf({ mark, file }: DealtPicture, pick: ImagePick | undefined): Judged {
   if (!pick) {
     return { mark, note: "" };
   }
@@ -69,7 +69,7 @@ function judgedOf({ mark, file }: DealtPicture, pick: PicturePick | undefined): 
   return { mark, verdict: "no", note: why ?? "" };
 }
 
-function pickFrom({ round, pictures }: DealtRound, judgment: Judgment, by: string): PicturePick {
+function pickFrom({ round, pictures }: DealtRound, judgment: Judgment, by: string): ImagePick {
   const judged = pictures.map(({ mark, maker, file }) => {
     const { verdict, note = "" } = judgment.pictures.find((one) => one.mark === mark) ?? {};
     return { maker, file, verdict, note: note.trim() };
@@ -90,7 +90,7 @@ function pickFrom({ round, pictures }: DealtRound, judgment: Judgment, by: strin
   );
   const remark = judgment.remark.trim();
   return {
-    format: "picture-pick",
+    format: "image-pick",
     version: 1,
     round: round.name,
     kind: round.brief.kind,
@@ -102,7 +102,7 @@ function pickFrom({ round, pictures }: DealtRound, judgment: Judgment, by: strin
   };
 }
 
-function refuseStrange({ round, pictures }: DealtRound, { picked }: PicturePick): void {
+function refuseStrange({ round, pictures }: DealtRound, { picked }: ImagePick): void {
   const strange = picked.find(({ file }) => pictures.every((one) => one.file !== file));
   if (strange) {
     throw new Error(
@@ -124,7 +124,7 @@ export function openPickingTable({ rounds, picks, by }: Given) {
       refuseStrange(one, pick);
     }
   }
-  function savedPicks(): PicturePick[] {
+  function savedPicks(): ImagePick[] {
     const saved = dealt.flatMap(({ round }) => files.read(round.name) ?? []);
     if (saved.length < dealt.length) {
       throw new Refusal(word("refusal.notAllPicked"));
@@ -173,6 +173,6 @@ export function openPickingTable({ rounds, picks, by }: Given) {
       }
       files.write(pickFrom(one, judgment, by));
     },
-    record: (): PictureRecord => tallyPicks({ picks: savedPicks(), by }),
+    pickTally: (): ImagePickTally => tallyPicks({ picks: savedPicks(), by }),
   };
 }

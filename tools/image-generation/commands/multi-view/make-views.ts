@@ -1,9 +1,9 @@
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 
-import type { ViewTries } from "../../node/generated/multi-view-attempts.ts";
-import type { ViewsBrief } from "../../node/generated/multi-view-brief.ts";
-import type { ChosenViews } from "../../node/generated/multi-view-selection.ts";
+import type { MultiViewAttempts } from "../../node/generated/multi-view-attempts.ts";
+import type { MultiViewBrief } from "../../node/generated/multi-view-brief.ts";
+import type { MultiViewSelection } from "../../node/generated/multi-view-selection.ts";
 import {
   type Doors,
   type Maker,
@@ -17,18 +17,18 @@ import {
   refuseBlind,
   refuseUnreadable,
 } from "../../node/generation/request-image.ts";
-import { beginTry, type ViewTry } from "../../node/multi-view/attempt-files.ts";
+import { beginAttempt, type MultiViewAttempt } from "../../node/multi-view/attempt-files.ts";
 import { inTurns } from "../../node/multi-view/map-concurrently.ts";
 import { openMirror } from "../../node/multi-view/mirror.ts";
 import { planView, type ViewPlan } from "../../node/multi-view/view-plan.ts";
 
 interface Given extends MakerSettings {
-  readonly brief: ViewsBrief;
+  readonly brief: MultiViewBrief;
   readonly subject: string;
   readonly views: readonly string[];
   readonly maker: Maker;
   readonly folder: string;
-  readonly chosen?: ChosenViews;
+  readonly chosen?: MultiViewSelection;
   readonly pictures?: Readonly<Record<string, string>>;
   readonly add?: string;
   readonly because?: string;
@@ -37,7 +37,7 @@ interface Given extends MakerSettings {
   readonly patience: number;
 }
 
-export async function run(given: Given, doors: Doors): Promise<ViewTries> {
+export async function run(given: Given, doors: Doors): Promise<MultiViewAttempts> {
   const { subject, maker, mostTries, atOnce, patience } = given;
   const plans = given.views.map((view) => planView(view, given));
   for (const { pictures } of plans) {
@@ -55,17 +55,17 @@ export async function run(given: Given, doors: Doors): Promise<ViewTries> {
   await mkdir(folder, { recursive: true });
   const errors: Error[] = [];
 
-  async function askFor(plan: ViewPlan): Promise<ViewTry> {
+  async function askFor(plan: ViewPlan): Promise<MultiViewAttempt> {
     const { view, words, shape, pictures } = plan;
     const model = modelFor(maker, given);
-    const attempt = await beginTry(folder, {
+    const attempt = await beginAttempt(folder, {
       ...{ subject, view, maker: maker.name, shape, words },
       ...(model ? { model } : {}),
       ...(given.because ? { because: given.because } : {}),
       pictures,
     });
     if (!(await attempt.reserve(mostTries))) {
-      return attempt.refused(`${maker.name} has already used up its ${mostTries} tries for it.`);
+      return attempt.refused(`${maker.name} has already used up its ${mostTries} attempts for it.`);
     }
     try {
       const references = await Promise.all(
@@ -92,5 +92,5 @@ export async function run(given: Given, doors: Doors): Promise<ViewTries> {
     const reasons = tries.map(({ view, why }) => `${view}: ${why}`).join("\n");
     throw new MissingHere(`No view got a picture.\n${reasons}`);
   }
-  return { format: "view-tries", version: 1, tries };
+  return { format: "multi-view-attempts", version: 1, tries };
 }

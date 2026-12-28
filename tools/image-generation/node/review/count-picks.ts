@@ -1,14 +1,14 @@
-import type { PicturePick } from "../generated/image-pick.ts";
-import type { PictureRecord } from "../generated/image-pick-tally.ts";
+import type { ImagePick } from "../generated/image-pick.ts";
+import type { ImagePickTally } from "../generated/image-pick-tally.ts";
 
 export interface PicksToCount {
-  readonly picks: readonly PicturePick[];
+  readonly picks: readonly ImagePick[];
   readonly by: string;
 }
-type Row = PictureRecord["rows"][number];
+type Row = ImagePickTally["rows"][number];
 
 /** Adds up what one person picked. */
-export function tallyPicks({ picks, by }: PicksToCount): PictureRecord {
+export function tallyPicks({ picks, by }: PicksToCount): ImagePickTally {
   const rows = new Map<string, Row>();
   function rowOf(kind: string, maker: string): Row {
     const key = JSON.stringify([kind, maker]);
@@ -39,5 +39,5 @@ export function tallyPicks({ picks, by }: PicksToCount): PictureRecord {
       b.picked - a.picked ||
       a.maker.localeCompare(b.maker),
   );
-  return { format: "picture-record", version: 1, by, rows: sorted };
+  return { format: "image-pick-tally", version: 1, by, rows: sorted };
 }

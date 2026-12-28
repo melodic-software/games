@@ -3,8 +3,8 @@
 /**
  * What one person chose from one round, and what to keep from each choice.
  */
-export interface PicturePick {
-  format: "picture-pick";
+export interface ImagePick {
+  format: "image-pick";
   version: 1;
   /**
    * Name of the round.

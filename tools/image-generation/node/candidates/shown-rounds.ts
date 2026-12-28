@@ -1,10 +1,10 @@
 import { existsSync } from "node:fs";
 
-import type { PictureRound } from "../generated/image-round.ts";
+import type { ImageRound } from "../generated/image-round.ts";
 import { refuseTooMany } from "./round-file.ts";
 
 /** The rounds that have a picture. Refuses what a page could not show, or could not keep an answer about. */
-export function roundsToShow(rounds: readonly PictureRound[]): PictureRound[] {
+export function roundsToShow(rounds: readonly ImageRound[]): ImageRound[] {
   const filled = rounds.filter(({ pictures }) => pictures.length > 0);
   if (filled.length === 0) {
     throw new Error("None of these rounds has a picture.");

@@ -5,16 +5,16 @@ import { join, resolve } from "node:path";
 import test, { after } from "node:test";
 
 import { run as countRankings } from "../../commands/ranking/count-rankings.ts";
-import type { PictureRankingOne } from "../generated/image-ranking-v1.ts";
-import type { PictureRoundOne } from "../generated/image-round-v1.ts";
+import type { ImageRankingOne } from "../generated/image-ranking-v1.ts";
+import type { ImageRoundOne } from "../generated/image-round-v1.ts";
 import { openRankingTable } from "../ranking/ranking-session.ts";
 import { rankingOfToday, roundOfToday } from "./upgrade-formats.ts";
 
 const contract = join(import.meta.dirname, "../../schemas");
 const example = (name: string) =>
   JSON.parse(readFileSync(join(contract, "examples", `${name}.example.json`), "utf8"));
-const oldRound: PictureRoundOne = example("image-round-v1");
-const oldRanking: PictureRankingOne = example("image-ranking-v1");
+const oldRound: ImageRoundOne = example("image-round-v1");
+const oldRanking: ImageRankingOne = example("image-ranking-v1");
 
 const { $defs: parts } = JSON.parse(
   readFileSync(join(contract, "image-round-v1.schema.json"), "utf8"),

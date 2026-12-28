@@ -13,24 +13,24 @@ import type {
 import { word } from "../../browser/ranking/strings.ts";
 import type { Picture } from "../candidates/round-file.ts";
 import { roundsToShow } from "../candidates/shown-rounds.ts";
-import type { PictureRanking } from "../generated/image-ranking.ts";
-import type { PictureTally } from "../generated/image-ranking-tally.ts";
-import type { PictureRound } from "../generated/image-round.ts";
+import type { ImageRanking } from "../generated/image-ranking.ts";
+import type { ImageRankingTally } from "../generated/image-ranking-tally.ts";
+import type { ImageRound } from "../generated/image-round.ts";
 import { inRandomOrder } from "../random-order.ts";
 import { openRankingFiles } from "./ranking-files.ts";
 import { tallyOf } from "./tally.ts";
 
 interface Given {
-  readonly rounds: readonly PictureRound[];
+  readonly rounds: readonly ImageRound[];
   readonly rankings: string;
   readonly by: string;
 }
 type DealtPicture = Picture & { readonly id: string };
-type DealtSet = { readonly round: PictureRound; readonly pictures: readonly DealtPicture[] };
+type DealtSet = { readonly round: ImageRound; readonly pictures: readonly DealtPicture[] };
 
 const afterAllPlaces = 1000;
 
-const dealAtRandom = (round: PictureRound): DealtSet => ({
+const dealAtRandom = (round: ImageRound): DealtSet => ({
   round,
   pictures: inRandomOrder(round.pictures).map((picture) => ({ ...picture, id: randomUUID() })),
 });
@@ -44,9 +44,9 @@ export function openRankingTable({ rounds, rankings, by }: Given) {
   );
   const newest = { visit: "", turn: 0 };
 
-  const readSaved = ({ round }: DealtSet): PictureRanking | undefined => files.read(round.name);
+  const readSaved = ({ round }: DealtSet): ImageRanking | undefined => files.read(round.name);
 
-  function answerOf({ round, pictures }: DealtSet, saved: PictureRanking | undefined): Answer {
+  function answerOf({ round, pictures }: DealtSet, saved: ImageRanking | undefined): Answer {
     if (!saved) {
       return { presses: [], ending: null };
     }
@@ -69,7 +69,7 @@ export function openRankingTable({ rounds, rankings, by }: Given) {
     answerOf(set, readSaved(set));
   }
 
-  function rankingFrom({ set, answer, at }: ChangedSet): PictureRanking {
+  function rankingFrom({ set, answer, at }: ChangedSet): ImageRanking {
     const { round, pictures } = sets[set] ?? { pictures: [] };
     const ids = pictures.map(({ id }) => id);
     const pressed = answer.presses.map(({ picture }) => picture);
@@ -84,7 +84,7 @@ export function openRankingTable({ rounds, rankings, by }: Given) {
       return { maker, file };
     };
     return {
-      format: "picture-ranking",
+      format: "image-ranking",
       version: 2,
       round: round.name,
       kind: round.brief.kind,
@@ -96,10 +96,7 @@ export function openRankingTable({ rounds, rankings, by }: Given) {
     };
   }
 
-  function revealSet(
-    { round, pictures }: DealtSet,
-    saved: PictureRanking | undefined,
-  ): RevealedSet {
+  function revealSet({ round, pictures }: DealtSet, saved: ImageRanking | undefined): RevealedSet {
     const ranked = saved?.ranked ?? [];
     return {
       name: round.name,
@@ -113,7 +110,7 @@ export function openRankingTable({ rounds, rankings, by }: Given) {
     };
   }
 
-  const tally = (): PictureTally =>
+  const tally = (): ImageRankingTally =>
     tallyOf(
       filled.flatMap(({ name }) => files.read(name) ?? []),
       by,

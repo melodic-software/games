@@ -4,13 +4,13 @@ import { fileAt, pagesFrom, serveLocally } from "@melodic-software/local-web-ser
 
 import type { Saving } from "../../browser/ranking/messages.ts";
 import { roundOfToday } from "../../node/candidates/upgrade-formats.ts";
-import type { PictureTally } from "../../node/generated/image-ranking-tally.ts";
-import type { PictureRound } from "../../node/generated/image-round.ts";
-import type { PictureRoundOne } from "../../node/generated/image-round-v1.ts";
+import type { ImageRankingTally } from "../../node/generated/image-ranking-tally.ts";
+import type { ImageRound } from "../../node/generated/image-round.ts";
+import type { ImageRoundOne } from "../../node/generated/image-round-v1.ts";
 import { openRankingTable } from "../../node/ranking/ranking-session.ts";
 
 interface Given {
-  readonly rounds: readonly (PictureRound | PictureRoundOne)[];
+  readonly rounds: readonly (ImageRound | ImageRoundOne)[];
   readonly rankings: string;
   readonly by: string;
   readonly port: number;
@@ -21,9 +21,9 @@ const packages = {
   "@melodic-software/localization": import.meta.resolve("@melodic-software/localization"),
 };
 
-export async function run({ port, rounds, ...given }: Given): Promise<PictureTally> {
+export async function run({ port, rounds, ...given }: Given): Promise<ImageRankingTally> {
   const table = openRankingTable({ ...given, rounds: rounds.map(roundOfToday) });
-  const finished = Promise.withResolvers<PictureTally>();
+  const finished = Promise.withResolvers<ImageRankingTally>();
   const folder = join(import.meta.dirname, "../../browser/ranking");
   await using server = await serveLocally({
     port,

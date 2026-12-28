@@ -1,9 +1,9 @@
 {
-  "format": "view-tries",
+  "format": "multi-view-attempts",
   "version": 1,
   "tries": [
     {
-      "format": "view-try",
+      "format": "multi-view-attempt",
       "version": 1,
       "subject": "tin-kettle",
       "view": "left",
@@ -41,7 +41,7 @@
       }
     },
     {
-      "format": "view-try",
+      "format": "multi-view-attempt",
       "version": 1,
       "subject": "tin-kettle",
       "view": "parts",
