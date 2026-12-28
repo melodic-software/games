@@ -14,7 +14,6 @@ import { findPackageJSON } from "node:module";
 import { tmpdir } from "node:os";
 import { basename, dirname, isAbsolute, join } from "node:path";
 import test, { after } from "node:test";
-import { setTimeout as pause } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 
 import { type Given, openToolbox } from "@melodic-software/command-runtime";
