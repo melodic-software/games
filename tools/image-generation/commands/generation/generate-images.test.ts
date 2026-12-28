@@ -7,9 +7,9 @@ import { setTimeout as wait } from "node:timers/promises";
 import { openRound } from "../../node/candidates/round-file.ts";
 import { onlyPrograms, scratch } from "../../node/fixtures/only-programs.ts";
 import { claudeDraws, drawingOf, photographing } from "../../node/fixtures/pretend-claude.ts";
-import type { PictureBrief } from "../../node/generated/image-brief.ts";
-import type { PicturePick } from "../../node/generated/image-pick.ts";
-import type { PictureRound } from "../../node/generated/image-round.ts";
+import type { ImageBrief } from "../../node/generated/image-brief.ts";
+import type { ImagePick } from "../../node/generated/image-pick.ts";
+import type { ImageRound } from "../../node/generated/image-round.ts";
 import { type Maker, type Order, OutOfUsage } from "../../node/generation/provider.ts";
 import * as antigravity from "../../node/generation/providers/antigravity.ts";
 import * as claudeDrawing from "../../node/generation/providers/claude-drawing.ts";
@@ -19,7 +19,7 @@ import { run as combine } from "./combine-pictures.ts";
 import { run as make } from "./make-pictures.ts";
 
 const contract = join(import.meta.dirname, "../../schemas");
-const brief: PictureBrief = JSON.parse(
+const brief: ImageBrief = JSON.parse(
   readFileSync(join(contract, "examples/image-brief.example.json"), "utf8"),
 );
 const folderFor = (name: string): string => join(scratch, name);
@@ -48,7 +48,7 @@ const makers = [fakeMaker("ink"), fakeMaker("chalk")];
 const settings = { models: { ink: "ink-2" }, weekMustStay: 0, forget: false, looks: 0 };
 const usual = { brief, makers, picturesEach: 1, patience: 10, ...settings };
 const doors = { call: () => Promise.reject(new Error("These makers need no tool.")) };
-const readRound = (folder: string, name: string): PictureRound =>
+const readRound = (folder: string, name: string): ImageRound =>
   JSON.parse(readFileSync(join(folder, name, "round.json"), "utf8"));
 
 test("every command that asks a maker says the same about its time and its looks", () => {
@@ -296,8 +296,8 @@ test("picked pictures are joined in their order, and only those of their own rou
   const round = await make({ ...usual, folder }, doors);
   const [ink, chalk] = round.pictures;
   assert.ok(ink && chalk);
-  const pick: PicturePick = {
-    ...{ format: "picture-pick", version: 1, by: "test" },
+  const pick: ImagePick = {
+    ...{ format: "image-pick", version: 1, by: "test" },
     ...{ round: round.name, kind: brief.kind, passedOver: [], remark: "More wind." },
     picked: [
       { maker: chalk.maker, file: chalk.file, keep: "The long shadows" },
@@ -319,7 +319,7 @@ test("picked pictures are joined in their order, and only those of their own rou
   );
   assert.deepEqual(seen[0]?.[1], [drawingOf("chalk"), drawingOf("ink")]);
   assert.equal(orders.at(-1)?.words, combines?.words);
-  const join = (changed: Partial<PicturePick>) =>
+  const join = (changed: Partial<ImagePick>) =>
     combine({ ...usual, round, folder, pick: { ...pick, ...changed } }, doors);
   await assert.rejects(join({ round: "other-1" }), /is about other-1/);
   await assert.rejects(join({ picked: pick.picked.slice(1) }), /needs 2 picked pictures/);

@@ -2,8 +2,8 @@ import { rm } from "node:fs/promises";
 import { join } from "node:path";
 
 import { claimFolder, openRound, refuseTooMany } from "../candidates/round-file.ts";
-import type { PictureBrief } from "../generated/image-brief.ts";
-import type { PictureRound } from "../generated/image-round.ts";
+import type { ImageBrief } from "../generated/image-brief.ts";
+import type { ImageRound } from "../generated/image-round.ts";
 import { type Doors, type Maker, type MakerSettings, MissingHere, OutOfUsage } from "./provider.ts";
 import { askMaker, headlineFor, refuseUnreadable } from "./request-image.ts";
 
@@ -13,10 +13,10 @@ export interface RoundSettings extends MakerSettings {
   readonly patience: number;
 }
 interface Wanted extends RoundSettings {
-  readonly brief: PictureBrief;
+  readonly brief: ImageBrief;
   readonly folder: string;
   readonly references?: readonly string[];
-  readonly combines?: PictureRound["combines"];
+  readonly combines?: ImageRound["combines"];
 }
 interface Ask {
   readonly maker: Maker;
@@ -24,14 +24,14 @@ interface Ask {
 }
 
 /** Asks every maker for the same picture at once, and keeps what they give as a new round. */
-export async function askRound(wanted: Wanted, doors: Doors): Promise<PictureRound> {
+export async function askRound(wanted: Wanted, doors: Doors): Promise<ImageRound> {
   const { brief, folder, references = [], combines, makers, picturesEach, patience } = wanted;
   refuseTooMany(brief.name, makers.length * picturesEach);
   await refuseUnreadable(references);
   const name = await claimFolder(folder, brief.name);
   const roundFolder = join(folder, name);
   const round = openRound(roundFolder, {
-    format: "picture-round",
+    format: "image-round",
     version: 2,
     name,
     brief,

@@ -1,13 +1,13 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "PicturePick",
+  "title": "ImagePick",
   "description": "What one person chose from one round, and what to keep from each choice.",
   "type": "object",
   "additionalProperties": false,
   "required": ["format", "version", "round", "kind", "by", "picked", "passedOver"],
   "properties": {
     "format": {
-      "const": "picture-pick"
+      "const": "image-pick"
     },
     "version": {
       "const": 1

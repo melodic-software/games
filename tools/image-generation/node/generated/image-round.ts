@@ -3,14 +3,14 @@
 /**
  * One brief, and what the makers made of it. Saved as round.json beside its pictures.
  */
-export interface PictureRound {
-  format: "picture-round";
+export interface ImageRound {
+  format: "image-round";
   version: 2;
   /**
    * Name of the brief with a number. Also the name of its folder.
    */
   name: string;
-  brief: PictureBrief;
+  brief: ImageBrief;
   /**
    * When the picks of another round were joined into one picture: that round, and the words that asked for it in place of those of the brief.
    */
@@ -35,8 +35,8 @@ export interface PictureRound {
 /**
  * What every maker is asked for, in the same words.
  */
-interface PictureBrief {
-  format: "picture-brief";
+interface ImageBrief {
+  format: "image-brief";
   version: 1;
   /**
    * What the picture shows, in small letters, digits and hyphens.

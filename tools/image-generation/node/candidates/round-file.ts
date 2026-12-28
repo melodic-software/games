@@ -2,12 +2,14 @@ import { mkdir } from "node:fs/promises";
 import { join, relative } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 
+import { withTodaysNames } from "@melodic-software/command-runner/format-names.ts";
+
 import { mostPictures } from "../../browser/review/messages.ts";
 import { writeWhole } from "../atomic-write.ts";
-import type { PictureRound } from "../generated/image-round.ts";
+import type { ImageRound } from "../generated/image-round.ts";
 
-export type Picture = PictureRound["pictures"][number];
-type Missing = PictureRound["missing"][number];
+export type Picture = ImageRound["pictures"][number];
+type Missing = ImageRound["missing"][number];
 
 export function refuseTooMany(name: string, pictures: number): void {
   if (pictures > mostPictures) {
@@ -32,7 +34,7 @@ export async function claimFolder(folder: string, name: string): Promise<string>
   }
 }
 
-function withRelativePaths(round: PictureRound, folder: string): PictureRound {
+function withRelativePaths(round: ImageRound, folder: string): ImageRound {
   const from = (path: string): string => relative(folder, path);
   const { references, pictures } = round;
   return {
@@ -46,17 +48,18 @@ function withRelativePaths(round: PictureRound, folder: string): PictureRound {
   };
 }
 
-type Facts = Omit<PictureRound, "pictures" | "missing"> & {
+type Facts = Omit<ImageRound, "pictures" | "missing"> & {
   readonly pictures?: readonly Picture[];
 };
 
 /** Saves the round after every answer, so that a stop loses no picture that is there. Takes and gives full paths. */
 export function openRound(folder: string, { pictures: before = [], ...facts }: Facts) {
+  const today = withTodaysNames(facts);
   const pictures = new Map(before.map((picture, index) => [index - before.length, picture]));
   const missing: { readonly place: number; readonly one: Missing }[] = [];
 
-  const now = (): PictureRound => ({
-    ...facts,
+  const now = (): ImageRound => ({
+    ...today,
     pictures: [...pictures].sort(([a], [b]) => a - b).map(([, picture]) => picture),
     missing: missing.toSorted((a, b) => a.place - b.place).map(({ one }) => one),
   });

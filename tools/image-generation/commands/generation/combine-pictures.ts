@@ -1,19 +1,19 @@
 import { roundOfToday } from "../../node/candidates/upgrade-formats.ts";
-import type { PicturePick } from "../../node/generated/image-pick.ts";
-import type { PictureRound } from "../../node/generated/image-round.ts";
-import type { PictureRoundOne } from "../../node/generated/image-round-v1.ts";
+import type { ImagePick } from "../../node/generated/image-pick.ts";
+import type { ImageRound } from "../../node/generated/image-round.ts";
+import type { ImageRoundOne } from "../../node/generated/image-round-v1.ts";
 import { askRound, type RoundSettings } from "../../node/generation/generate-round.ts";
 import type { Doors } from "../../node/generation/provider.ts";
 
 interface Given extends RoundSettings {
-  readonly round: PictureRound | PictureRoundOne;
-  readonly pick: PicturePick;
+  readonly round: ImageRound | ImageRoundOne;
+  readonly pick: ImagePick;
   readonly folder: string;
 }
 
 const fewest = 2;
 
-function wordsFor({ brief }: PictureRound, { picked, remark }: PicturePick): string {
+function wordsFor({ brief }: ImageRound, { picked, remark }: ImagePick): string {
   const wishes = picked.map(
     ({ keep }, index) => `Keep from picture ${index + 1}: ${keep || "what works best"}`,
   );
@@ -29,7 +29,7 @@ function wordsFor({ brief }: PictureRound, { picked, remark }: PicturePick): str
 export async function run(
   { round: kept, pick, folder, ...settings }: Given,
   doors: Doors,
-): Promise<PictureRound> {
+): Promise<ImageRound> {
   const round = roundOfToday(kept);
   const { picked } = pick;
   if (pick.round !== round.name) {

@@ -1,10 +1,10 @@
-import type { ViewsBrief } from "../generated/multi-view-brief.ts";
-import type { ChosenViews } from "../generated/multi-view-selection.ts";
+import type { MultiViewBrief } from "../generated/multi-view-brief.ts";
+import type { MultiViewSelection } from "../generated/multi-view-selection.ts";
 
 interface Sources {
-  readonly brief: ViewsBrief;
+  readonly brief: MultiViewBrief;
   readonly subject: string;
-  readonly chosen?: ChosenViews;
+  readonly chosen?: MultiViewSelection;
   readonly pictures?: Readonly<Record<string, string>>;
   readonly add?: string;
 }
@@ -55,7 +55,7 @@ export function planView(view: string, sources: Sources): ViewPlan {
       file:
         find(name, files) ??
         refuse(
-          `The view ${view} needs the picture ${name} of ${subject}. Name it in the brief, among the chosen views, or with --pictures.`,
+          `The view ${view} needs the picture ${name} of ${subject}. Name it in the brief, in the multi-view selection, or with --pictures.`,
         ),
       mirrored,
     })),

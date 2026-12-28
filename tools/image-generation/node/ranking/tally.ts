@@ -1,7 +1,7 @@
-import type { PictureRanking } from "../generated/image-ranking.ts";
-import type { PictureTally } from "../generated/image-ranking-tally.ts";
+import type { ImageRanking } from "../generated/image-ranking.ts";
+import type { ImageRankingTally } from "../generated/image-ranking-tally.ts";
 
-type Score = PictureTally["makers"][number];
+type Score = ImageRankingTally["makers"][number];
 
 function scoreOf(scores: Map<string, Score>, maker: string): Score {
   const score = scores.get(maker) ?? {
@@ -23,7 +23,7 @@ function addPlace(score: Score, place: number): void {
   score.places[place] = (score.places[place] ?? 0) + 1;
 }
 
-function addRanking(scores: Map<string, Score>, { ranked, refused }: PictureRanking): void {
+function addRanking(scores: Map<string, Score>, { ranked, refused }: ImageRanking): void {
   const makers = new Set([...ranked, ...refused].map(({ maker }) => maker));
   for (const [place, { maker, favorite }] of ranked.entries()) {
     const score = scoreOf(scores, maker);
@@ -53,7 +53,7 @@ function compareScores(a: Score, b: Score): number {
   return a.refused - b.refused || a.maker.localeCompare(b.maker);
 }
 
-function scoresFrom(rankings: readonly PictureRanking[]): Score[] {
+function scoresFrom(rankings: readonly ImageRanking[]): Score[] {
   const scores = new Map<string, Score>();
   for (const ranking of rankings) {
     addRanking(scores, ranking);
@@ -65,7 +65,7 @@ const sumOf = (scores: readonly Score[], part: "shown" | "refused" | "favorites"
   scores.reduce((sum, score) => sum + score[part], 0);
 
 /** Adds up what one person ranked, and only rankings that are done. */
-export function tallyOf(rankings: readonly PictureRanking[], by: string): PictureTally {
+export function tallyOf(rankings: readonly ImageRanking[], by: string): ImageRankingTally {
   const counted = rankings.filter((ranking) => ranking.by === by && ranking.state === "done");
   const kinds = [...Map.groupBy(counted, ({ kind }) => kind)].map(([kind, own]) => {
     const makers = scoresFrom(own);
@@ -85,7 +85,7 @@ export function tallyOf(rankings: readonly PictureRanking[], by: string): Pictur
       a.kind.localeCompare(b.kind),
   );
   return {
-    format: "picture-tally",
+    format: "image-ranking-tally",
     version: 2,
     by,
     rankings: counted.length,

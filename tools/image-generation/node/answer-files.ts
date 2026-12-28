@@ -1,6 +1,8 @@
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 
+import { withTodaysNames } from "@melodic-software/command-runner/format-names.ts";
+
 import { writeWhole } from "./atomic-write.ts";
 import { jsonFrom } from "./json-from.ts";
 
@@ -28,7 +30,7 @@ export function openAnswerFiles<Answer extends { readonly round: string }>({
       if (!existsSync(path)) {
         return undefined;
       }
-      const kept = jsonFrom(readFileSync(path, "utf8"));
+      const kept = withTodaysNames(jsonFrom(readFileSync(path, "utf8")));
       const answer = kept?.["format"] === format ? understand(kept) : undefined;
       if (!answer) {
         throw new Error(`${path} is no ${format}. Move it away, or choose another folder.`);

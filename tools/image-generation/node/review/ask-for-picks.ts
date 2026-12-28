@@ -5,9 +5,9 @@ import { fileAt, pagesFrom, serveLocally } from "@melodic-software/local-web-ser
 
 import type { Judgment, Opening } from "../../browser/review/messages.ts";
 import { roundOfToday } from "../candidates/upgrade-formats.ts";
-import type { PictureRecord } from "../generated/image-pick-tally.ts";
-import type { PictureRound } from "../generated/image-round.ts";
-import type { PictureRoundOne } from "../generated/image-round-v1.ts";
+import type { ImagePickTally } from "../generated/image-pick-tally.ts";
+import type { ImageRound } from "../generated/image-round.ts";
+import type { ImageRoundOne } from "../generated/image-round-v1.ts";
 import { openPickingTable } from "./pick-session.ts";
 
 export type { LensesFor } from "../../browser/review/lenses.ts";
@@ -20,7 +20,7 @@ export interface OwnLenses {
   readonly packages?: Readonly<Record<string, string>>;
 }
 interface Wanted {
-  readonly rounds: readonly (PictureRound | PictureRoundOne)[];
+  readonly rounds: readonly (ImageRound | ImageRoundOne)[];
   readonly picks: string;
   readonly by: string;
   readonly port: number;
@@ -39,9 +39,9 @@ export async function askForPicks({
   rounds,
   lenses,
   ...given
-}: Wanted): Promise<PictureRecord> {
+}: Wanted): Promise<ImagePickTally> {
   const table = openPickingTable({ ...given, rounds: rounds.map(roundOfToday) });
-  const finished = Promise.withResolvers<PictureRecord>();
+  const finished = Promise.withResolvers<ImagePickTally>();
   const start = "index.html";
   const module = lenses && fileURLToPath(lenses.module);
   const pages = pagesFrom({
@@ -67,7 +67,7 @@ export async function askForPicks({
         return { isSaved: true };
       },
       "POST /finish": () => {
-        finished.resolve(table.record());
+        finished.resolve(table.pickTally());
         return { isFinished: true };
       },
     },

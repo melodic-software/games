@@ -3,8 +3,8 @@
 /**
  * How one person ranked the pictures of one round, by gut feeling. A first reaction, not a judgment with reasons.
  */
-export interface PictureRanking {
-  format: "picture-ranking";
+export interface ImageRanking {
+  format: "image-ranking";
   version: 2;
   /**
    * Name of the round.

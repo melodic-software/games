@@ -7,7 +7,7 @@
     "properties": {
       "brief": {
         "description": "What to make.",
-        "reads": "picture-brief/1"
+        "reads": "image-brief/1"
       },
       "folder": {
         "type": "string",
@@ -77,5 +77,5 @@
       "default": 3
     }
   },
-  "writes": "picture-round/2"
+  "writes": "image-round/2"
 }

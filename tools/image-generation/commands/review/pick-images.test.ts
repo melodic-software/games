@@ -10,15 +10,15 @@ import { openPage } from "../../node/fixtures/fake-page.ts";
 import { call, withChromium } from "../../node/fixtures/in-browser.ts";
 import { scratch } from "../../node/fixtures/only-programs.ts";
 import type { Captured } from "../../node/generated/captured.ts";
-import type { PicturePick } from "../../node/generated/image-pick.ts";
-import type { PictureRound } from "../../node/generated/image-round.ts";
+import type { ImagePick } from "../../node/generated/image-pick.ts";
+import type { ImageRound } from "../../node/generated/image-round.ts";
 import { askForPicks } from "../../node/review/ask-for-picks.ts";
 import { openPickingTable } from "../../node/review/pick-session.ts";
 
 const pair = coloredRound("brass-orchard-1", { ink: "teal", chalk: "peru" });
-const readPick = (folder: string, round: string): PicturePick =>
+const readPick = (folder: string, round: string): ImagePick =>
   JSON.parse(readFileSync(join(folder, `${round}.test.json`), "utf8"));
-const openTable = (picks: string, rounds: readonly PictureRound[] = [pair]) =>
+const openTable = (picks: string, rounds: readonly ImageRound[] = [pair]) =>
   openPickingTable({ rounds, picks: join(scratch, picks), by: "test" });
 const makerIn = (path = ""): string => basename(path, ".svg");
 
@@ -65,7 +65,7 @@ test("Two pictures by one maker were taken for one.", () => {
     new Map(again.show()[0]?.pictures.map(({ mark, verdict, note }) => [mark, [verdict, note]])),
     new Map(pictures.map(({ mark, verdict, note }) => [mark, [verdict, note]])),
   );
-  assert.deepEqual(again.record().rows, [
+  assert.deepEqual(again.pickTally().rows, [
     {
       ...{ kind: "place", maker: "ink", shown: 2, picked: 1, best: 1 },
       ...{ kept: ["The light"], disliked: ["The trees"] },

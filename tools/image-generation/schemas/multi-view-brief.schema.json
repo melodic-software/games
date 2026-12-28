@@ -1,13 +1,13 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "ViewsBrief",
+  "title": "MultiViewBrief",
   "description": "Named views, and the subjects that can be shown in them. All names are small letters, digits and hyphens.",
   "type": "object",
   "additionalProperties": false,
   "required": ["format", "version", "views", "subjects"],
   "properties": {
     "format": {
-      "const": "views-brief"
+      "const": "multi-view-brief"
     },
     "version": {
       "const": 1
@@ -78,7 +78,7 @@
       "properties": {
         "name": {
           "type": "string",
-          "description": "Name of a picture of the subject, or of a chosen view."
+          "description": "Name of a picture of the subject, or of a view in the multi-view selection."
         },
         "mirrored": {
           "type": "boolean",

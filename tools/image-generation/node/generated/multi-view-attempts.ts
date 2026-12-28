@@ -1,18 +1,18 @@
 // @generated from tools/image-generation/schemas/multi-view-attempts.schema.json by npm run generate
 
 /**
- * One try for each view that was asked for, in that order.
+ * One attempt for each view that was asked for, in that order.
  */
-export interface ViewTries {
-  format: "view-tries";
+export interface MultiViewAttempts {
+  format: "multi-view-attempts";
   version: 1;
-  tries: ViewTry[];
+  tries: MultiViewAttempt[];
 }
 /**
  * What a maker was asked for one view, and what came of it. Saved beside the picture.
  */
-interface ViewTry {
-  format: "view-try";
+interface MultiViewAttempt {
+  format: "multi-view-attempt";
   version: 1;
   subject: string;
   view: string;
@@ -42,7 +42,7 @@ interface ViewTry {
     mirrored: boolean;
   }[];
   /**
-   * What was wrong with the try before.
+   * What was wrong with the attempt before.
    */
   because?: string;
   /**

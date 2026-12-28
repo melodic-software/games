@@ -1,13 +1,13 @@
 {
   "$schema": "https://raw.githubusercontent.com/melodic-software/games/main/tools/command-runner/schemas/tool.schema.json",
-  "summary": "Ask one picture maker for named views of one subject, and keep every try",
+  "summary": "Ask one picture maker for named views of one subject, and keep every attempt",
   "input": {
     "type": "object",
     "required": ["brief", "subject", "views", "maker", "folder"],
     "properties": {
       "brief": {
         "description": "The words, the shape and the pictures of each view.",
-        "reads": "views-brief/1"
+        "reads": "multi-view-brief/1"
       },
       "subject": {
         "type": "string",
@@ -30,11 +30,11 @@
       "folder": {
         "type": "string",
         "path": true,
-        "description": "Where tries are kept, as <subject>/<maker>/<view>.try-<number>. No file is ever replaced."
+        "description": "Where attempts are kept, as <subject>/<maker>/<view>.try-<number>. No file is ever replaced."
       },
       "chosen": {
-        "description": "Tries that were chosen, for the views that show them to the maker. They count before the pictures of the brief.",
-        "reads": "chosen-views/1"
+        "description": "Attempts that were chosen, for the views that show them to the maker. They count before the pictures of the brief.",
+        "reads": "multi-view-selection/1"
       },
       "pictures": {
         "type": "object",
@@ -52,7 +52,7 @@
       "because": {
         "type": "string",
         "minLength": 1,
-        "description": "What was wrong with the last try. It is written down, and not sent."
+        "description": "What was wrong with the last attempt. It is written down, and not sent."
       }
     }
   },
@@ -112,5 +112,5 @@
       }
     }
   },
-  "writes": "view-tries/1"
+  "writes": "multi-view-attempts/1"
 }

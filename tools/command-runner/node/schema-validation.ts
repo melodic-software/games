@@ -8,6 +8,7 @@ import type { DataValidationCxt, FuncKeywordDefinition } from "ajv/dist/types/in
 
 import { refuse } from "./command-error.ts";
 import { describeErrors } from "./describe-errors.ts";
+import { withTodaysNames } from "./format-names.ts";
 
 // biome-ignore lint/suspicious/noExplicitAny: a JSON Schema may hold anything
 export type Schema = Record<string, any>;
@@ -167,7 +168,8 @@ export async function openFormats(root: string, { checksEach, beside }: Reach) {
     const [today = ""] = names;
     try {
       const whole: unknown = JSON.parse(readFileSync(file, "utf8"));
-      const document = (pointer === undefined ? whole : partOf(whole, pointer)) as Document;
+      const part = pointer === undefined ? whole : partOf(whole, pointer);
+      const document = withTodaysNames(part) as Document;
       const found = `${document?.format}/${document?.version}`;
       const name = names.includes(found) ? found : today;
       check(document, name, path);
@@ -179,7 +181,9 @@ export async function openFormats(root: string, { checksEach, beside }: Reach) {
 
   function formatOf(file: string): string {
     try {
-      const { format, version }: Document = JSON.parse(readFileSync(file, "utf8"));
+      const { format, version }: Document = withTodaysNames(
+        JSON.parse(readFileSync(file, "utf8")),
+      );
       return `${format}/${version}`;
     } catch (error) {
       return refuse(`Could not read ${file}. ${(error as Error).message}`);

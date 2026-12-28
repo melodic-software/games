@@ -4,7 +4,9 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./format-names.ts": "./node/format-names.ts",
     "./run-tests.ts": "./commands/run-tests.ts",
+    "./schema-validation.ts": "./node/schema-validation.ts",
     "./tools.ts": "./node/tools.ts",
     "./toolbox.ts": "./commands/toolbox.ts"
   },

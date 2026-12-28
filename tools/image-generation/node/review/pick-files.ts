@@ -1,9 +1,9 @@
 import { openAnswerFiles } from "../answer-files.ts";
-import type { PicturePick } from "../generated/image-pick.ts";
+import type { ImagePick } from "../generated/image-pick.ts";
 
-const known: PicturePick["version"] = 1;
+const known: ImagePick["version"] = 1;
 
-const withPaths = (pick: PicturePick, move: (path: string) => string): PicturePick => ({
+const withPaths = (pick: ImagePick, move: (path: string) => string): ImagePick => ({
   ...pick,
   picked: pick.picked.map((one) => ({ ...one, file: move(one.file) })),
   ...(pick.disliked && {
@@ -16,11 +16,11 @@ const withPaths = (pick: PicturePick, move: (path: string) => string): PicturePi
 
 /** One file for each round. Takes and gives full paths. */
 export const openPickFiles = (folder: string, by: string) =>
-  openAnswerFiles<PicturePick>({
+  openAnswerFiles<ImagePick>({
     folder,
     by,
-    format: "picture-pick",
+    format: "image-pick",
     understand: (kept) =>
-      kept["version"] === known ? (kept as unknown as PicturePick) : undefined,
+      kept["version"] === known ? (kept as unknown as ImagePick) : undefined,
     withPaths,
   });

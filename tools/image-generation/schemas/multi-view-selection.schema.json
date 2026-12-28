@@ -1,13 +1,13 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "ChosenViews",
+  "title": "MultiViewSelection",
   "description": "Which picture was chosen for each view of a subject. Keep one file for each maker whose pictures should go together.",
   "type": "object",
   "additionalProperties": false,
   "required": ["format", "version", "subjects"],
   "properties": {
     "format": {
-      "const": "chosen-views"
+      "const": "multi-view-selection"
     },
     "version": {
       "const": 1

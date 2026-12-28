@@ -8,9 +8,9 @@ import { setTimeout as wait } from "node:timers/promises";
 import { call } from "../../node/fixtures/in-browser.ts";
 import { onlyPrograms, scratch } from "../../node/fixtures/only-programs.ts";
 import { drawingOf } from "../../node/fixtures/pretend-claude.ts";
-import type { ViewTries } from "../../node/generated/multi-view-attempts.ts";
-import type { ViewsBrief } from "../../node/generated/multi-view-brief.ts";
-import type { ChosenViews } from "../../node/generated/multi-view-selection.ts";
+import type { MultiViewAttempts } from "../../node/generated/multi-view-attempts.ts";
+import type { MultiViewBrief } from "../../node/generated/multi-view-brief.ts";
+import type { MultiViewSelection } from "../../node/generated/multi-view-selection.ts";
 import { type Maker, MissingHere, type Order, OutOfUsage } from "../../node/generation/provider.ts";
 import * as codex from "../../node/generation/providers/codex.ts";
 import { run as make } from "./make-views.ts";
@@ -35,12 +35,12 @@ function studio(context: TestContext, name: string, answer?: (order: Order) => P
     writeFileSync(join(home, file), drawingOf(file));
     return join(home, file);
   };
-  const brief = example<ViewsBrief>("multi-view-brief");
+  const brief = example<MultiViewBrief>("multi-view-brief");
   for (const [subject, about] of Object.entries(brief.subjects)) {
     about.pictures = { original: picture(`${subject}.png`) };
   }
-  const chosen: ChosenViews = {
-    ...example<ChosenViews>("multi-view-selection"),
+  const chosen: MultiViewSelection = {
+    ...example<MultiViewSelection>("multi-view-selection"),
     subjects: {
       "tin-kettle": { front: picture("chosen/front.png"), left: picture("chosen/left.png") },
     },
@@ -132,7 +132,7 @@ test("A view was asked for with a word, a shape or a picture of another.", async
 
 test("The words of all won over those of the subject.", async (context) => {
   const { asked, usual } = studio(context, "own-words");
-  const brief: ViewsBrief = {
+  const brief: MultiViewBrief = {
     ...usual.brief,
     words: { ground: "a gray ground", light: "soft light" },
     views: { front: { words: "On {ground}, in {light}." } },
@@ -281,7 +281,7 @@ test("A try was replaced, or there was no end of them.", async (context) => {
     await make({ ...usual, mostTries: 3 }, doors);
   }
   const { tries } = await make({ ...usual, mostTries: 3 }, doors);
-  assert.match(tries[0]?.why ?? "", /used up its 3 tries/);
+  assert.match(tries[0]?.why ?? "", /used up its 3 attempts/);
   assert.equal(asked.length, 2);
   assert.deepEqual(files(), [
     "front.try-1.png",
@@ -311,7 +311,7 @@ test("Two that asked at once got more pictures than one view may have.", async (
   const tries = answers.flatMap((answer) => answer.tries);
   assert.equal(asked.length, 2);
   assert.deepEqual(tries.flatMap(({ made }) => made?.try ?? []).sort(), [1, 2]);
-  assert.equal(tries.filter(({ why }) => /used up its 2 tries/.test(why ?? "")).length, 1);
+  assert.equal(tries.filter(({ why }) => /used up its 2 attempts/.test(why ?? "")).length, 1);
   assert.equal(files().length, 4);
 });
 
@@ -398,14 +398,14 @@ test("From a shell or an agent, the files of a brief were looked for in the wron
     writeFileSync(join(home, name), JSON.stringify(content));
     return join(home, name);
   };
-  const brief = example<ViewsBrief>("multi-view-brief");
+  const brief = example<MultiViewBrief>("multi-view-brief");
   const front = { front: "chosen/front.png" };
   const answer = (await call("make-views", {
     brief: save("brief.json", brief),
     chosen: save("chosen.json", { ...usual.chosen, subjects: { "tin-kettle": front } }),
     ...{ subject: "tin-kettle", views: ["left"], maker: codex.name, folder: join(home, "tries") },
     models: { codex: "pretend-3" },
-  })) as ViewTries;
+  })) as MultiViewAttempts;
   const [one] = answer.tries;
   assert.equal(one?.made?.picture.file, join(home, "tries/tin-kettle/codex/left.try-1.png"));
   assert.deepEqual(

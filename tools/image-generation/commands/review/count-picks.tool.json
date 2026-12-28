@@ -10,7 +10,7 @@
         "minItems": 1,
         "items": {
           "type": "string",
-          "reads": "picture-pick/1"
+          "reads": "image-pick/1"
         },
         "description": "Repeat for each pick."
       },
@@ -22,5 +22,5 @@
       }
     }
   },
-  "writes": "picture-record/1"
+  "writes": "image-pick-tally/1"
 }

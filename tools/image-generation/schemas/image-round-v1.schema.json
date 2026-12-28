@@ -1,13 +1,13 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "PictureRoundOne",
+  "title": "ImageRoundOne",
   "description": "How rounds were kept at first. They open as before, and nobody writes them any more.",
   "type": "object",
   "additionalProperties": false,
   "required": ["format", "version", "name", "brief", "sent", "pictures", "missing"],
   "properties": {
     "format": {
-      "const": "picture-round"
+      "const": "image-round"
     },
     "version": {
       "const": 1

@@ -3,8 +3,8 @@
 /**
  * Rankings of one person added up, by kind of picture and by maker.
  */
-export interface PictureTally {
-  format: "picture-tally";
+export interface ImageRankingTally {
+  format: "image-ranking-tally";
   version: 2;
   /**
    * Whose rankings were counted.

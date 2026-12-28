@@ -1,13 +1,13 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "PictureRankingOne",
+  "title": "ImageRankingOne",
   "description": "How rankings were kept at first. They count as before, and nobody writes them any more.",
   "type": "object",
   "additionalProperties": false,
   "required": ["format", "version", "round", "style", "by", "at", "state", "ranked", "refused"],
   "properties": {
     "format": {
-      "const": "picture-ranking"
+      "const": "image-ranking"
     },
     "version": {
       "const": 1

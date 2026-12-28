@@ -1,13 +1,13 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "ViewTries",
-  "description": "One try for each view that was asked for, in that order.",
+  "title": "MultiViewAttempts",
+  "description": "One attempt for each view that was asked for, in that order.",
   "type": "object",
   "additionalProperties": false,
   "required": ["format", "version", "tries"],
   "properties": {
     "format": {
-      "const": "view-tries"
+      "const": "multi-view-attempts"
     },
     "version": {
       "const": 1

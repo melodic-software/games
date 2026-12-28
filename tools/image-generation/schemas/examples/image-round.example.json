@@ -1,9 +1,9 @@
 {
-  "format": "picture-round",
+  "format": "image-round",
   "version": 2,
   "name": "brass-orchard-1",
   "brief": {
-    "format": "picture-brief",
+    "format": "image-brief",
     "version": 1,
     "name": "brass-orchard",
     "kind": "place",

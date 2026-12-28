@@ -25,8 +25,8 @@ type Refused = {
 /**
  * How rankings were kept at first. They count as before, and nobody writes them any more.
  */
-export interface PictureRankingOne {
-  format: "picture-ranking";
+export interface ImageRankingOne {
+  format: "image-ranking";
   version: 1;
   /**
    * Name of the round.
