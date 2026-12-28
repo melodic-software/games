@@ -13,6 +13,11 @@ type Extension = Part & { readonly extends: string };
 
 const isPart = (value: unknown): value is Part =>
   typeof value === "object" && value !== null && !Array.isArray(value);
+const takesAdapters = (node: unknown): boolean =>
+  typeof node === "object" &&
+  node !== null &&
+  ((isPart(node) && typeof node["adapters"] === "string") ||
+    Object.values(node).some((part) => takesAdapters(part)));
 const readJson = (path: string): unknown => JSON.parse(readFileSync(path, "utf8"));
 const schemaNamed = (name: string): Part =>
   readJson(join(import.meta.dirname, `../schemas/${name}.schema.json`)) as Part;
@@ -43,6 +48,11 @@ function withBase(card: Part, folder: string): unknown {
   const base = readJson(createRequire(join(realpathSync(folder), "/")).resolve(address));
   if (!checkCard(base)) {
     return refuse(`${address} is no whole card: ${describeErrors(checkCard.errors, "")}`);
+  }
+  if (takesAdapters({ ...base })) {
+    return refuse(
+      `${address} takes adapters from a place only it can find, so none can extend it.`,
+    );
   }
   return merged({ ...base }, own);
 }

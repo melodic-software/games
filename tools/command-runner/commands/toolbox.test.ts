@@ -256,7 +256,16 @@ test("a tool extends the card of another package, and says only what differs", a
   const whole = JSON.parse(readFileSync(join(home, "pick-berries.tool.json"), "utf8"));
   writeFileSync(join(orchard, "pick.json"), JSON.stringify(whole));
   writeFileSync(join(orchard, "part.json"), JSON.stringify({ extends: "", summary: "Half" }));
-  const doors = { "./pick-berries.tool.json": "./pick.json", "./part.tool.json": "./part.json" };
+  cpSync(join(home, "share-berries.tool.json"), join(orchard, "share.json"));
+  const eitherWay = { description: "How", default: "up", anyOf: [{ adapters: "./rounding" }] };
+  const choice = { ...whole, settings: { rounding: eitherWay } };
+  writeFileSync(join(orchard, "choice.json"), JSON.stringify(choice));
+  const doors = {
+    "./share.tool.json": "./share.json",
+    "./choice.tool.json": "./choice.json",
+    "./pick-berries.tool.json": "./pick.json",
+    "./part.tool.json": "./part.json",
+  };
   writeFileSync(
     join(orchard, "package.json"),
     JSON.stringify({ name: "@orchard/cards", exports: doors }),
@@ -273,6 +282,11 @@ test("a tool extends the card of another package, and says only what differs", a
     "half-a-card": [
       { extends: "@orchard/cards/part.tool.json" },
       /part\.tool\.json is no whole card/,
+    ],
+    "with-adapters": [{ extends: "@orchard/cards/share.tool.json" }, /takes adapters from a place/],
+    "with-a-choice": [
+      { extends: "@orchard/cards/choice.tool.json" },
+      /takes adapters from a place/,
     ],
     "by-its-path": [{ extends: "./pick-berries.tool.json" }, /\/extends/],
     "behind-doors": [{ extends: "@orchard/cards/pack.tool.json" }, /pack\.tool\.json/],
