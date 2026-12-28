@@ -25,28 +25,11 @@
     }
   },
   "capabilities": {
-    "explore": {
-      "enabled": true,
-      "allowedEffects": ["read-only", "comment", "label", "issue-write"]
-    },
-    "research": {
-      "enabled": true,
-      "allowedEffects": ["read-only", "comment", "label", "issue-write"]
-    },
-    "implement-work-item": {
-      "enabled": true,
-      "allowedEffects": [
-        "read-only",
-        "comment",
-        "label",
-        "issue-write",
-        "branch-push",
-        "pull-request-write"
-      ]
-    },
+    "explore": { "enabled": true },
+    "research": { "enabled": true },
+    "implement-work-item": { "enabled": true },
     "ad-hoc-agent": {
       "enabled": true,
-      "allowedEffects": ["read-only", "comment", "label", "branch-push", "pull-request-write"],
       "allowedPrefetchHosts": ["vite.dev"]
     },
     "recover-red-main": {
