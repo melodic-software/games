@@ -11,7 +11,6 @@ import { rankingOfToday, roundOfToday } from "./candidates/upgrade-formats.ts";
 import { openRankingFiles } from "./ranking/ranking-files.ts";
 import { openPickFiles } from "./review/pick-files.ts";
 
-/** Old name, name of today, version, and the example that holds such a document. */
 const renamed = [
   ["picture-brief", "image-brief", 1, "image-brief"],
   ["picture-record", "image-pick-tally", 1, "image-pick-tally"],
@@ -38,7 +37,6 @@ after(() => rmSync(home, { recursive: true, force: true }));
 const textOf = (example: string): string =>
   readFileSync(join(import.meta.dirname, `../schemas/examples/${example}.example.json`), "utf8");
 
-/** The text as it was written before the rename, with the documents inside it. */
 const asWrittenBefore = (text: string): string =>
   renamed.reduce((older, [old, today]) => older.replaceAll(`"${today}"`, `"${old}"`), text);
 
@@ -63,11 +61,17 @@ for (const [old, today, version, example] of renamed) {
 test("a path held by an older file is found", () => {
   const newer = saved("pointed.json", textOf("image-pick"));
   const older = saved("pointed.old.json", asWrittenBefore(textOf("image-pick")));
-  assert.equal(formats.pathAt(`${older}#/picked/0/file`), formats.pathAt(`${newer}#/picked/0/file`));
+  assert.equal(
+    formats.pathAt(`${older}#/picked/0/file`),
+    formats.pathAt(`${newer}#/picked/0/file`),
+  );
 });
 
-/** What the files of one round give back for a text, read from a folder of its own. */
-function keptBy(open: typeof openPickFiles | typeof openRankingFiles, folder: string, text: string) {
+function keptBy(
+  open: typeof openPickFiles | typeof openRankingFiles,
+  folder: string,
+  text: string,
+) {
   const { round, by } = JSON.parse(text);
   saved(join(folder, `${round}.${by}.json`), text);
   return open(join(home, folder), by).read(round);
