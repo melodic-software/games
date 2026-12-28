@@ -2,6 +2,7 @@ import { once } from "node:events";
 import { createReadStream } from "node:fs";
 import { stat } from "node:fs/promises";
 import type { IncomingMessage, ServerResponse } from "node:http";
+import { constants as http } from "node:http2";
 import { extname } from "node:path";
 import type { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
@@ -84,14 +85,14 @@ export async function sendFile(
 ): Promise<void> {
   const found = await stat(path).catch(() => undefined);
   if (!found?.isFile()) {
-    throw new Refusal(words.nothingHere, 404);
+    throw new Refusal(words.nothingHere, http.HTTP_STATUS_NOT_FOUND);
   }
   const { size, mtimeMs } = found;
   const mark = `"${size}-${mtimeMs}"`;
   const known = { "accept-ranges": "bytes", "cache-control": "private, no-cache", etag: mark };
   response.setHeaders(new Map(Object.entries({ ...headers, ...known })));
   if (request.headers["if-none-match"] === mark) {
-    response.writeHead(304).end();
+    response.writeHead(http.HTTP_STATUS_NOT_MODIFIED).end();
     return;
   }
   const isHead = request.method === "HEAD";
@@ -99,12 +100,14 @@ export async function sendFile(
   const part = isHead || hasChanged ? undefined : partOf(request.headers.range, size);
   const { start, end } = part ?? { start: 0, end: size - 1 };
   if (part && start > end) {
-    response.writeHead(416, { "content-range": `bytes */${size}` }).end();
+    response
+      .writeHead(http.HTTP_STATUS_RANGE_NOT_SATISFIABLE, { "content-range": `bytes */${size}` })
+      .end();
     return;
   }
   response.setHeader("content-length", end - start + 1);
   if (part) {
-    response.statusCode = 206;
+    response.statusCode = http.HTTP_STATUS_PARTIAL_CONTENT;
     response.setHeader("content-range", `bytes ${start}-${end}/${size}`);
   }
   if (isHead || size === 0) {
