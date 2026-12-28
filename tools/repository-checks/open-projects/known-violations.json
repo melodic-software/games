@@ -29,9 +29,6 @@
   "libraries/design-system/browser/timeout.ts": {
     "unnamedNumbers": 1
   },
-  "libraries/localization/core/pseudolocale.ts": {
-    "copiedFacts": 1
-  },
   "libraries/tuning-panel/browser/changes/change-list.ts": {
     "unnamedNumbers": 2
   },
@@ -76,22 +73,6 @@
   },
   "tools/design-options/node/serve-round.ts": {
     "copiedFacts": 1
-  },
-  "tools/page-audit/commands/compare-pictures.ts": {
-    "unnamedNumbers": 4
-  },
-  "tools/page-audit/node/frame-times.ts": {
-    "unnamedNumbers": 2
-  },
-  "tools/page-audit/node/page-server.ts": {
-    "unnamedNumbers": 1
-  },
-  "tools/page-audit/node/text-faults.ts": {
-    "unnamedNumbers": 14,
-    "copiedFacts": 2
-  },
-  "tools/page-audit/node/windows-browsers.on-windows.ts": {
-    "unnamedNumbers": 4
   },
   "tools/repository-checks/check-types.ts": {
     "unnamedNumbers": 1
@@ -142,9 +123,6 @@
   },
   "tools/repository-checks/engine-program.ts": {
     "unnamedNumbers": 1
-  },
-  "tools/repository-checks/hardcoded-strings.ts": {
-    "copiedFacts": 1
   },
   "tools/repository-checks/open-projects/open-projects.ts": {
     "unnamedNumbers": 1

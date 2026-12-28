@@ -1,3 +1,5 @@
+import { wordPattern } from "@melodic-software/localization";
+
 import { lineOf } from "./repository.ts";
 import { type Node, nameOf, nodesIn, type Place, textOf } from "./syntax-tree.ts";
 
@@ -121,7 +123,7 @@ function kindOf(text: string, use: Use): LooseWord["kind"] | undefined {
   return use === "unknown" && readsLikeWords(text) && !keyName.test(text) ? "likely" : undefined;
 }
 
-const hasWord = (text: string): boolean => /\p{L}{2}/u.test(text);
+const hasWord = (text: string): boolean => wordPattern.test(text);
 
 /** Finds the words in one file of code that a person may read, and that belong in a file of words. */
 export function looseWordsIn(path: string, code: string): LooseWord[] {

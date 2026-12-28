@@ -8,6 +8,7 @@ import { stripVTControlCharacters } from "node:util";
 import { exitCodeAfter, wrongRequest } from "@melodic-software/browser-launcher/command-error.ts";
 import { makeSweptFolder } from "@melodic-software/browser-launcher/temporary-folder.ts";
 
+export const secondMilliseconds = 1000;
 const askedEveryMilliseconds = 50;
 const rememberedCharacters = 1_000;
 
@@ -139,7 +140,7 @@ export async function startServer(
     }
     const what = end
       ? `ended ${end.how} ${isReady ? "during the capture" : "before it answered"}`
-      : `did not answer at ${url} within ${patienceMilliseconds / 1000} seconds`;
+      : `did not answer at ${url} within ${patienceMilliseconds / secondMilliseconds} seconds`;
     return `The server ${what}. It said: ${stripVTControlCharacters(output).trim() || "nothing"}`;
   };
   return {

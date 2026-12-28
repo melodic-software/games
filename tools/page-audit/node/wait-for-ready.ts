@@ -1,7 +1,8 @@
 import type { Page, Request } from "playwright-core";
 
+import { secondMilliseconds } from "./page-server.ts";
+
 const quietMilliseconds = 1000;
-const secondMilliseconds = 1000;
 const openEnded = new Set(["eventsource", "websocket", "media"]);
 
 /** Settled when the page is ready, and refused with a sentence when that takes too long. */

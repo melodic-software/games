@@ -27,6 +27,7 @@
   },
   "devDependencies": {
     "@melodic-software/browser-launcher": "*",
+    "@melodic-software/localization": "*",
     "@melodic-software/process-group": "*",
     "@types/node": "24.19.5",
     "ajv": "8.20.0",

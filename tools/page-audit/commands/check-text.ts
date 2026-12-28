@@ -1,6 +1,7 @@
 import { join } from "node:path";
 
 import type { BrowserAdapter } from "@melodic-software/browser-launcher/browser-adapter.ts";
+import { testLanguage, wordPattern } from "@melodic-software/localization";
 
 import type { CheckedText } from "../node/generated/checked-text.ts";
 import { nameOf, type OpenPage, type Visit } from "../node/page-visit.ts";
@@ -76,7 +77,7 @@ export async function run(given: Given): Promise<CheckedText> {
     const { faults, pictures } = visit;
     const check = async (moment: string): Promise<void> => {
       await comeToRest(page);
-      const found = await page.evaluate(findTextFaults);
+      const found = await page.evaluate(findTextFaults, { testLanguage, wordPattern });
       const seen = `${moment} ${name}`;
       moments += 1;
       faults.push(...found.map((fault) => ({ ...fault, seen: [seen] })));
