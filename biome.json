@@ -1,7 +1,10 @@
 {
   "$schema": "https://biomejs.dev/schemas/2.6.11/schema.json",
   "root": true,
-  "extends": ["./.github/standards/biome/biome.json"],
+  "extends": [
+    "./.github/standards/biome/biome.json",
+    "./.github/standards/biome/biome-complexity.json"
+  ],
   "vcs": {
     "enabled": true,
     "clientKind": "git",

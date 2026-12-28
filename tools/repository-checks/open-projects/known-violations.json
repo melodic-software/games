@@ -35,9 +35,6 @@
   "libraries/design-system/browser/timeout.ts": {
     "unnamedNumbers": 1
   },
-  "libraries/image-comparison/browser/arrange.ts": {
-    "unnamedNumbers": 1
-  },
   "libraries/image-comparison/browser/examples/index.html": {
     "copiedLines": 10
   },
@@ -97,9 +94,6 @@
   },
   "tools/command-runner/commands/run-tests.ts": {
     "unnamedNumbers": 1
-  },
-  "tools/command-runner/commands/toolbox.ts": {
-    "unnamedNumbers": 2
   },
   "tools/design-options/browser/answer/annotations.ts": {
     "unnamedNumbers": 2
@@ -247,9 +241,6 @@
   },
   "tools/repository-checks/repository.ts": {
     "copiedFacts": 1
-  },
-  "tools/repository-checks/run-with-timeout.ts": {
-    "unnamedNumbers": 1
   },
   "tools/repository-checks/schema-types.ts": {
     "unnamedNumbers": 1

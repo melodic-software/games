@@ -1,4 +1,5 @@
 export { type Saving, saving } from "./autosave/autosave.ts";
+export { saveQueue } from "./autosave/save-queue.ts";
 export { cap, quietKey, setLatched, setWords } from "./controls/button.ts";
 export { type CountBadge, countBadge } from "./controls/count-badge.ts";
 export { type IconName, icon, type OwnIcon } from "./controls/icon.ts";

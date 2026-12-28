@@ -24,6 +24,7 @@ interface Wanted {
 }
 
 const evenIsEnoughFrom = 0.55;
+const fewestForColumns = 3;
 
 const sizeOf = ({ width, height }: Room): number => width * height;
 const sum = (numbers: readonly number[]): number => numbers.reduce((all, one) => all + one, 0);
@@ -41,7 +42,7 @@ function inRows({ room, aspects, gap }: Wanted, count: number): Place[] {
   const rows = cutIntoRows(aspects.length, count);
   const aspectsIn = (row: readonly number[]): number[] => row.map((index) => aspects[index] ?? 1);
   const height = Math.min(
-    withoutGaps(room.height, count, gap) / count,
+    equalPart(room.height, count, gap),
     ...rows.map((row) => withoutGaps(room.width, row.length, gap) / sum(aspectsIn(row))),
   );
   const top = (room.height - height * count - gap * (count - 1)) / 2;
@@ -75,7 +76,7 @@ function bigBesideColumns(columns: number, { room, aspects, gap, chosen }: Wante
   const others = aspects.filter((_, index) => index !== chosen);
   const rows = Math.ceil(others.length / columns);
   const widest = Math.max(...others);
-  const smallAt = (big: number): number => (big - gap * (rows - 1)) / rows;
+  const smallAt = (big: number): number => equalPart(big, rows, gap);
   const widthAt = (big: number): number =>
     big * (aspects[chosen] ?? 1) + columns * (gap + smallAt(big) * widest);
   const slope = (aspects[chosen] ?? 1) + (columns * widest) / rows;
@@ -119,7 +120,7 @@ export function arrange(wanted: Wanted): Place[] {
     oneUpTo(aspects.length).map((rows) => inRows(wanted, rows)),
     sizeAt,
   );
-  if (chosen < 0 || aspects.length < 3) {
+  if (chosen < 0 || aspects.length < fewestForColumns) {
     return even;
   }
   const big = oneBig(wanted);

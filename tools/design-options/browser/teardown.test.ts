@@ -75,6 +75,48 @@ const oneQuestion = {
   ],
 };
 
+test("the page guards the newest answer through a failed save and the lamp's retry", async (t) => {
+  const page = new EventTarget();
+  const canLeave = () => page.dispatchEvent(new Event("beforeunload", { cancelable: true }));
+  const sent: number[] = [];
+  const plan = { ...oneQuestion, by: "test", isPractice: true };
+  standInPage(t, {
+    addEventListener: page.addEventListener.bind(page),
+    fetch: async (path: string, { body }: RequestInit) => {
+      if (path === "/opening") {
+        return Response.json({ visit: 1, plan, answer: null });
+      }
+      sent.push(JSON.parse(String(body)).answer.changedAt);
+      if (sent.length === 1) {
+        throw new Error("offline");
+      }
+      return new Response();
+    },
+  });
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const { openAnswerSaving } = await import("./answer/save-answer.ts");
+  const saver = await openAnswerSaving(() => undefined);
+  assert.ok(canLeave());
+  saver.save({ ...saver.start, changedAt: 1 });
+  saver.save({ ...saver.start, changedAt: 2 });
+  assert.ok(!canLeave());
+  t.mock.timers.tick(300);
+  assert.equal(saver.node.dataset.state, "saving");
+  await settled();
+  assert.equal(saver.node.dataset.state, "failed");
+  t.mock.timers.tick(2499);
+  assert.deepEqual(sent, [2]);
+  assert.ok(!canLeave());
+  t.mock.timers.tick(1);
+  await saver.allSaved();
+  assert.deepEqual(sent, [2, 2]);
+  assert.equal(saver.node.dataset.state, "failed");
+  t.mock.timers.tick(260);
+  await settled();
+  assert.equal(saver.node.dataset.state, "saved");
+  assert.ok(canLeave());
+});
+
 test("fitted tiles stop watching their place after teardown", async (t) => {
   const { live, part } = standInPage(t);
   const { fitTiles } = await import("./options/fit-tiles.ts");

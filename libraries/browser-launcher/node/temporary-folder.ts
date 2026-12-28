@@ -4,6 +4,7 @@ import { rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { signalGroup } from "@melodic-software/process-group";
 import type { Browser, BrowserType, LaunchOptions } from "playwright-core";
 
 const sweepWhenInputCloses =
@@ -42,17 +43,17 @@ const BROWSER_START_LIMIT_MS = 30_000;
 let earlierStart: Promise<unknown> = Promise.resolve();
 
 async function startWithin<Started>(folder: string, start: () => Promise<Started>) {
-  const usual = process.env["TMPDIR"];
+  const usual = process.env.TMPDIR;
   outside = tmpdir();
-  process.env["TMPDIR"] = folder;
+  process.env.TMPDIR = folder;
   try {
     return await start();
   } finally {
     outside = undefined;
     if (usual === undefined) {
-      delete process.env["TMPDIR"];
+      delete process.env.TMPDIR;
     } else {
-      process.env["TMPDIR"] = usual;
+      process.env.TMPDIR = usual;
     }
   }
 }
@@ -60,11 +61,7 @@ async function startWithin<Started>(folder: string, start: () => Promise<Started
 function endBrowserStartingIn(folder: string): void {
   const { stdout } = spawnSync("pgrep", ["-f", "--", folder], { encoding: "utf8" });
   for (const pid of (stdout ?? "").split("\n").filter(Boolean)) {
-    try {
-      process.kill(-Number(pid), "SIGKILL");
-    } catch {
-      // Why: only the browser itself leads a group, and it can end between the search and this line.
-    }
+    signalGroup(Number(pid), "SIGKILL");
   }
 }
 
