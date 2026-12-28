@@ -1,0 +1,11 @@
+{
+  "$schema": "../../tools/repository-checks/schemas/module.schema.json",
+  "summary": "Find tools and validate their inputs, events and answers",
+  "useWhen": [
+    "A program has to run the tools of a repository itself",
+    "An agent should get tools over MCP"
+  ],
+  "pieces": {
+    "typescript": { "test": ["node", "--test"] }
+  }
+}

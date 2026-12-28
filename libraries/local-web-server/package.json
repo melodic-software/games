@@ -8,7 +8,7 @@
     "test": "node --test --test-concurrency=4"
   },
   "devDependencies": {
-    "@melodic-software/command-runner": "*",
-    "vite": "8.4.5"
+    "vite": "8.4.5",
+    "@melodic-software/command-runtime": "*"
   }
 }

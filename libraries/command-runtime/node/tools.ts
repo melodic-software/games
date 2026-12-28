@@ -21,7 +21,7 @@ import {
 import { type Layer, settingsLayers } from "./settings.ts";
 
 export type Given = Record<string, unknown>;
-/** What a door needs to know about one argument. */
+
 export interface Argument {
   readonly type: string;
   readonly description?: string;
@@ -33,21 +33,17 @@ export interface Takes {
   readonly type: "object";
   readonly required?: readonly string[];
   readonly properties: Readonly<Record<string, Argument>>;
-  /** Parts that the properties point at with $ref. */
   readonly $defs?: Schema;
 }
 export interface Tool {
   readonly name: string;
   readonly summary: string;
   readonly writes: string;
-  /** Plain JSON Schema of every argument. Each door is made from this. */
   readonly takes: Takes;
-  /** The whole tool is not offered over MCP. */
   readonly shellOnly: boolean;
-  /** Arguments that run a command. A person at a shell could run it anyway, an agent over MCP could not. */
+  // Why: MCP clients must not gain access to shell commands through tool arguments.
   readonly shellOnlyArguments: readonly string[];
 }
-/** What a capability starts itself, with a command line of its own. */
 export interface Program {
   readonly name: string;
   readonly summary: string;
@@ -55,15 +51,13 @@ export interface Program {
 }
 interface FoundTool extends Tool {
   readonly path: string;
-  /** Refuses wrong arguments, and turns the others into what run needs. */
   readonly prepare: (given: Given) => void;
   readonly settings: readonly string[];
   readonly saysNo: (answer: Document) => boolean;
 }
-/** What run gets beside its arguments, together with tell: any other tool, by name. */
+
 export type Call = (name: string, given: Given) => Promise<Answer>;
 export type Answer = Document | { readonly savedTo: string };
-/** Tells what happened while a tool still works. A door that can show it at once does so. */
 export type Tell = (event: ToolEvent) => void;
 export type Toolbox = Awaited<ReturnType<typeof openToolbox>>;
 
@@ -71,7 +65,6 @@ const everyToolTakes = {
   game: { type: "string", description: "Folder of the game whose settings.json counts." },
   saveTo: { type: "string", description: "Save the answer here, and answer with the path only." },
 };
-/** Flags that a shell keeps for itself, so no tool may use them. */
 export const doorOptions = { help: { type: "boolean" }, json: { type: "boolean" } } as const;
 
 const formatNames = {
@@ -80,7 +73,6 @@ const formatNames = {
   minItems: 1,
 } as const;
 
-/** Our four keywords in words that any JSON Schema reader understands. */
 function withoutOurKeywords(schema: Schema, folder: string): Takes {
   return JSON.parse(JSON.stringify(schema), (_key, node) => {
     const { reads, adapters, path, shellOnly, ...rest } = node ?? {};
@@ -98,13 +90,8 @@ function withoutOurKeywords(schema: Schema, folder: string): Takes {
   });
 }
 
-/**
- * Turns the schema of a tool into a check of its arguments, which also replaces paths by what the
- * files hold, and names by adapters. A mistake in the schema is refused before anybody uses the tool.
- */
 function openChecker(formats: Formats) {
   const ajv = new Ajv2020({ strictTypes: false, useDefaults: true, verbose: true });
-  /** Of the tool that is being read. Its adapters are found from here. */
   let folder = "";
   ajv.addKeyword({ keyword: "shellOnly", metaSchema: { const: true } });
   ajv.addKeyword(
@@ -146,26 +133,17 @@ function save(document: Document, file: string): string {
   return file;
 }
 
-/** One for all, because making one takes longer than anything it does. */
+// Why: creating an Ajv instance per tool costs more than running the checks.
 const plain = new Ajv2020({ strictTypes: false, verbose: true });
 
 const checkCard = plain.compile<ToolCard>(
   JSON.parse(readFileSync(join(import.meta.dirname, "../schemas/tool.schema.json"), "utf8")),
 );
 
-const { summary, start } = JSON.parse(
-  readFileSync(
-    join(import.meta.dirname, "../../repository-checks/schemas/module.schema.json"),
-    "utf8",
-  ),
-).properties;
-const checkProgram = plain.compile<Omit<Program, "name">>({
-  type: "object",
-  required: ["summary", "start"],
-  properties: { summary, start },
-});
+const checkProgram = plain.compile<Omit<Program, "name">>(
+  JSON.parse(readFileSync(join(import.meta.dirname, "../schemas/program.schema.json"), "utf8")),
+);
 
-/** Whoever uses the tool did not write its defaults, and could not mend them. */
 function checkDefaults({ $defs = {}, properties }: Takes): void {
   const defaults = Object.fromEntries(
     Object.entries(properties)
@@ -238,7 +216,6 @@ function readProgram(path: string): Program | undefined {
   };
 }
 
-/** With only, no more than the tool of that name is read, and others when it asks for them, so the start is faster. */
 export async function openToolbox(
   folder: string,
   { only, beside }: { only?: string | undefined; beside?: string | undefined } = {},
@@ -248,7 +225,7 @@ export async function openToolbox(
   const checker = openChecker(formats);
   const tools = new Map<string, FoundTool>();
   const programs = new Map<string, Program>();
-  /** What had to be left out. One broken tool must not stop the others. */
+  // Why: one broken tool must not prevent the others from running.
   const problems = [...formats.problems];
 
   function addEach<Found extends { readonly name: string }>(

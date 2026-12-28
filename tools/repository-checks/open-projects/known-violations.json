@@ -101,9 +101,6 @@
   "tools/command-runner/commands/toolbox.ts": {
     "unnamedNumbers": 2
   },
-  "tools/command-runner/node/schema-validation.ts": {
-    "unnamedNumbers": 1
-  },
   "tools/design-options/browser/answer/annotations.ts": {
     "unnamedNumbers": 2
   },

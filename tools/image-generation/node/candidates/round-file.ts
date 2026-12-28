@@ -2,7 +2,7 @@ import { mkdir } from "node:fs/promises";
 import { join, relative } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 
-import { withTodaysNames } from "@melodic-software/command-runner/format-names.ts";
+import { withTodaysNames } from "@melodic-software/command-runtime/format-names.ts";
 
 import { mostPictures } from "../../browser/review/messages.ts";
 import { writeWhole } from "../atomic-write.ts";

@@ -4,8 +4,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { after, test } from "node:test";
 
-import { openFormats } from "@melodic-software/command-runner/schema-validation.ts";
-import { openToolbox } from "@melodic-software/command-runner/tools.ts";
+import { openFormats, openToolbox } from "@melodic-software/command-runtime";
 import { PNG } from "pngjs";
 
 import { newRepository } from "../node/fixtures/try-page.ts";

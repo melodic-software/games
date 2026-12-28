@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import test, { after } from "node:test";
 
-import { openToolbox } from "@melodic-software/command-runner/tools.ts";
+import { openToolbox } from "@melodic-software/command-runtime";
 
 import type { SceneObjects } from "./generated/scene-objects.ts";
 import type { Values } from "./generated/values.ts";

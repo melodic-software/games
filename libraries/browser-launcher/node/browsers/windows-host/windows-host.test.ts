@@ -210,6 +210,29 @@ test("the first owner can leave before the second restores", requiresPowerShell,
   assert.equal(existsSync(state), false);
 });
 
+test("after a crash only dirty jump lists keep their baseline", requiresPowerShell, (t) => {
+  const { execute, state, list, jumps } = fixture(t);
+  const edited = join(jumps, "edited");
+  const removed = join(jumps, "removed");
+  for (const file of [list, edited, removed]) {
+    writeFileSync(file, clean);
+  }
+  execute(startFirst);
+  writeFileSync(edited, "user edit");
+  rmSync(removed);
+  execute(`
+    ${startSecond}
+    foreach ($name in 'edited', 'removed') {
+      [IO.File]::Copy($env:JUMP_LIST, (Join-Path (Split-Path $env:JUMP_LIST) $name), $true)
+    }
+    Restore-ShellFile
+  `);
+  assert.deepEqual(readFileSync(list), clean);
+  assert.equal(readFileSync(edited, "utf8"), "user edit");
+  assert.equal(existsSync(removed), false);
+  assert.equal(existsSync(state), false);
+});
+
 test("a reused PID cannot keep a dead owner registered", requiresPowerShell, (t) => {
   const { execute, state, list } = fixture(t);
   writeFileSync(list, clean);
@@ -245,12 +268,40 @@ test("only a new jump list from this run can be deleted", requiresPowerShell, (t
   assert.deepEqual(readFileSync(unrelated), clean);
 });
 
+const edgeRegistry = `
+  ${loadChromium()}
+  function Get-EdgeMark { $script:marks }
+  function Remove-ItemProperty { param($LiteralPath, $Name) $Name }
+`;
+
+test(
+  "after a crash the next Edge owner preserves marks added before it started",
+  requiresPowerShell,
+  (t) => {
+    const { execute, state } = fixture(t);
+    execute(`
+    ${edgeRegistry}
+    $script:shellRunName = 'capture-11-first'
+    $marks = @('original')
+    Save-EdgeMark
+  `);
+    const removed = execute(`
+    ${edgeRegistry}
+    $script:shellRunName = 'capture-22-second'
+    $marks = @('original', 'first', 'user-after-crash')
+    Save-EdgeMark
+    $marks += 'second'
+    Restore-EdgeMark
+  `);
+    assert.deepEqual(removed.split(/\r?\n/), ["second"]);
+    assert.equal(existsSync(`${state}.edge`), false);
+  },
+);
+
 test("overlapping Edge owners leave each other's marks alone", requiresPowerShell, (t) => {
   const { execute } = fixture(t);
   const removed = execute(`
-    ${loadChromium()}
-    function Get-EdgeMark { $script:marks }
-    function Remove-ItemProperty { param($LiteralPath, $Name) $Name }
+    ${edgeRegistry}
     $script:shellRunName = 'capture-11-first'
     $marks = @('original')
     Save-EdgeMark

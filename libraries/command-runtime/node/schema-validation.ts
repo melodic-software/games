@@ -3,36 +3,37 @@ import { readFile } from "node:fs/promises";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 
 import $RefParser, { type ParserOptions } from "@apidevtools/json-schema-ref-parser";
-import { Ajv2020 } from "ajv/dist/2020.js";
+import { Ajv2020, type SchemaObject } from "ajv/dist/2020.js";
 import type { DataValidationCxt, FuncKeywordDefinition } from "ajv/dist/types/index.js";
 
 import { refuse } from "./command-error.ts";
 import { describeErrors } from "./describe-errors.ts";
 import { withTodaysNames } from "./format-names.ts";
 
-// biome-ignore lint/suspicious/noExplicitAny: a JSON Schema may hold anything
-export type Schema = Record<string, any>;
+export type Schema = SchemaObject;
 export type Document = { format: string; version: number };
 export type Formats = Awaited<ReturnType<typeof openFormats>>;
 
-/** A capability may be a link to a folder in another repository, and Node skips links unless told. */
+// Why: shared packages may be linked from another repository.
 export const findIn = (root: string, pattern: string): string[] =>
   globSync(pattern, { cwd: root, followSymlinks: true })
     .sort((one, other) => one.localeCompare(other, "en"))
     .map((path) => join(root, path));
 
-/** Takes lunch.json#/basket apart into the file and the JSON Pointer to a part of it. The # of a folder, such as C#/, starts no part. */
+const pointerStart = "#/";
+
+// Why: a folder such as C#/ also contains the start of a JSON Pointer.
 function placeOf(text: string): { file: string; pointer?: string } {
-  let start = text.indexOf("#/");
+  let start = text.indexOf(pointerStart);
   while (start >= 0 && existsSync(text.slice(0, start + 1))) {
-    start = text.indexOf("#/", start + 1);
+    start = text.indexOf(pointerStart, start + 1);
   }
   return start < 0
     ? { file: resolve(text) }
-    : { file: resolve(text.slice(0, start)), pointer: text.slice(start + 2) };
+    : { file: resolve(text.slice(0, start)), pointer: text.slice(start + pointerStart.length) };
 }
 
-/** Follows a JSON Pointer. An empty word counts, because a name in JSON may be empty. */
+// Why: an empty JSON property name is a valid pointer segment.
 const partOf = (whole: unknown, pointer: string): unknown =>
   pointer
     .split("/")
@@ -43,7 +44,7 @@ const partOf = (whole: unknown, pointer: string): unknown =>
       whole,
     );
 
-/** The toolbox brings its own formats, so a repository without a copy of it can still have settings. */
+// Why: a repository without its own schemas can still use toolbox settings and events.
 const own = findIn(join(import.meta.dirname, "../schemas"), "*.schema.json");
 const webAddress = "https://raw.githubusercontent.com/melodic-software/games/main/";
 const contractsIn = (root: string): string[] =>
@@ -69,7 +70,6 @@ const onlyFiles = (beside: string | undefined) =>
 
 type Replacement = (text: string) => unknown;
 
-/** A keyword that replaces the text it sits on. */
 export const replacing = <Word = string>(
   keyword: string,
   metaSchema: Schema,
@@ -90,13 +90,9 @@ export const replacing = <Word = string>(
   },
 });
 
-/**
- * A format is any contract that fixes its own name and version. Compiling a contract is the slow part, so
- * without checksEach it waits until somebody needs the format.
- */
+// Why: compiling every schema slows down commands that only need one format.
 export async function openFormats(root: string, { checksEach, beside }: Reach) {
   const ajv = new Ajv2020({ allErrors: true, allowUnionTypes: true, verbose: true });
-  /** What happens to every text that the contract marks with "path": true. */
   let movePath = (path: string): string => path;
   ajv.addKeyword(replacing("path", { const: true }, () => (path) => movePath(path)));
 
@@ -157,7 +153,6 @@ export async function openFormats(root: string, { checksEach, beside }: Reach) {
     return moved;
   }
 
-  /** The other direction of open: paths are written from the folder the file will be in. */
   function forFile(document: Document, name: string, file: string): Document {
     const folder = dirname(file);
     return withPaths(document, name, (path) => (isAbsolute(path) ? relative(folder, path) : path));
@@ -188,7 +183,6 @@ export async function openFormats(root: string, { checksEach, beside }: Reach) {
     }
   }
 
-  /** A path as given, or one that another file holds: pick.json#/picked/0/file. */
   function pathAt(text: string): string {
     const { file, pointer } = placeOf(text);
     if (pointer === undefined) {

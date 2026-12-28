@@ -1,4 +1,4 @@
-// @generated from tools/command-runner/schemas/settings.schema.json by npm run generate
+// @generated from libraries/command-runtime/schemas/settings.schema.json by npm run generate
 
 /**
  * Choices that replace built-in defaults. A repository, a game and a person may each have one, in settings.json.

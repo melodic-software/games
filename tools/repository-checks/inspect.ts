@@ -23,6 +23,7 @@ import type { Outgoing } from "./outgoing-commits.ts";
 import type { Report } from "./report.ts";
 import {
   type CodeFiles,
+  house,
   isPublic,
   listFiles,
   openRepository,
@@ -59,7 +60,7 @@ export async function inspect(
   checkObservers(repository, report);
   checkPackages(repository, report);
   checkCapabilities(repository, report);
-  checkCircles(repository, report);
+  checkCircles(repository, report, { includeDevDependencies: root === house });
   checkDoors(repository, report);
   checkNamesInCode(repository, report);
   checkUses(repository, report);

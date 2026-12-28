@@ -1,7 +1,7 @@
 import { appendFile, mkdir, readFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 
-import { withTodaysNames } from "@melodic-software/command-runner/format-names.ts";
+import { withTodaysNames } from "@melodic-software/command-runtime/format-names.ts";
 import { jsonFolder, Refusal } from "@melodic-software/local-web-server";
 import { Ajv2020 } from "ajv/dist/2020.js";
 

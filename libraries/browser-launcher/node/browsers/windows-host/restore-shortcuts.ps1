@@ -92,14 +92,18 @@ function Save-ShellFile {
     Invoke-RunState $script:shellStatePath {
         param($state)
         $first = $state.Runs.Count -eq 0
-        if ($first) { $state.Files = @{} }
+        if ($first) {
+            $previous = $state.Files ?? @{}
+            $state.Files = @{}
+        }
         foreach ($file in Get-ShellFile) {
             $bytes = Read-ShellFile $file
-            if ($null -ne $bytes -and -not (Test-Mention $bytes $anyRun)) {
+            if ($null -eq $bytes) { continue }
+            if (-not (Test-Mention $bytes $anyRun)) {
                 $state.Files[$file] = [Convert]::ToBase64String($bytes)
             } elseif ($first) {
-                # Why: a pre-existing file with no clean copy is still the user's file and must not be deleted.
-                $state.Files[$file] = $null
+                # Why: a crashed owner may hold the only clean copy. Null protects an unknown file from deletion.
+                $state.Files[$file] = $previous[$file]
             }
         }
     }

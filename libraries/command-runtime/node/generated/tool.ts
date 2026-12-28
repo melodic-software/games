@@ -1,4 +1,4 @@
-// @generated from tools/command-runner/schemas/tool.schema.json by npm run generate
+// @generated from libraries/command-runtime/schemas/tool.schema.json by npm run generate
 
 /**
  * <name>.tool.json describes one tool. <name>.ts beside it exports run, which gets every argument in one object and returns the answer.

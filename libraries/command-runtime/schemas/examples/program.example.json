@@ -1,0 +1,4 @@
+{
+  "summary": "Bake what lies on the tray",
+  "start": ["node", "commands/bake.ts"]
+}

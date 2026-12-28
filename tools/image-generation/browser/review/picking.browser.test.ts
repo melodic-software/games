@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { onScreen } from "@melodic-software/design-system/on-screen.ts";
+import { onScreen } from "@melodic-software/browser-fixtures";
 
 const { inBrowser, openPage } = await onScreen(import.meta.dirname);
 

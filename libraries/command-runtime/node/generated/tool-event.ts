@@ -1,4 +1,4 @@
-// @generated from tools/command-runner/schemas/tool-event.schema.json by npm run generate
+// @generated from libraries/command-runtime/schemas/tool-event.schema.json by npm run generate
 
 /**
  * Something that happened, told to a program that waits. Every tool says it in this one format, so whoever waits has to read only this.

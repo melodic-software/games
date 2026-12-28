@@ -1,8 +1,6 @@
 import type { TestContext } from "node:test";
 
-import type { Page } from "playwright-core";
-
-import { onScreen } from "./fixture-browser.ts";
+import { onScreen, type Page } from "@melodic-software/browser-fixtures";
 
 export const { inBrowser, openPage } = await onScreen(`${import.meta.dirname}/../browser`);
 

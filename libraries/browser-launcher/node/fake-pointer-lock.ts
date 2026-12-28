@@ -1,6 +1,7 @@
 import type { Browser } from "playwright-core";
 
-function pretendPointerLock(): void {
+// Why: Playwright sends only the function body to the page, without its module scope.
+export function pretendPointerLock(): void {
   let lockedElement: Element | null = null;
   const change = (element: Element | null) => {
     lockedElement = element;

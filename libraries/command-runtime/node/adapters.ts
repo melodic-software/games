@@ -10,11 +10,7 @@ export interface Adapters {
   readonly load: (name: string) => unknown;
 }
 
-/**
- * The files of a folder beside a card, such as "./makers", or what another package offers below an
- * address, such as "@melodic-software/browser-launcher/browsers". Node finds that package from the
- * card, as it does for an import, and opens only what stands in its "exports".
- */
+// Why: a linked tool must resolve adapters from its own package, even in another repository.
 export function adaptersAt(folder: string, home: string): Adapters {
   const here = join(realpathSync(folder), "/");
   const require = createRequire(here);

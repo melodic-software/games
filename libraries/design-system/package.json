@@ -6,8 +6,7 @@
   "exports": {
     ".": "./browser/index.ts",
     "./colors.json": "./browser/theme/colors.json",
-    "./look-text.ts": "./node/css-bundle.ts",
-    "./on-screen.ts": "./node/fixture-browser.ts"
+    "./look-text.ts": "./node/css-bundle.ts"
   },
   "imports": {
     "#open-example.ts": "./node/open-example.ts"
@@ -22,8 +21,6 @@
   "devDependencies": {
     "@types/culori": "4.0.1",
     "culori": "4.0.2",
-    "playwright-core": "1.66.1",
-    "vite": "8.4.5",
-    "@melodic-software/browser-launcher": "*"
+    "@melodic-software/browser-fixtures": "*"
   }
 }

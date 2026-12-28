@@ -1,7 +1,6 @@
 import type { TestContext } from "node:test";
 
-import { onScreen } from "@melodic-software/design-system/on-screen.ts";
-import type { Page } from "playwright-core";
+import { onScreen, type Page } from "@melodic-software/browser-fixtures";
 
 export const { inBrowser, openPage } = await onScreen(`${import.meta.dirname}/..`);
 

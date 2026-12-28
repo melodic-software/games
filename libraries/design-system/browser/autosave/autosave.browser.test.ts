@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test, { type TestContext } from "node:test";
 
-import type { Page } from "playwright-core";
+import type { Page } from "@melodic-software/browser-fixtures";
 
 import { inBrowser, openExample } from "#open-example.ts";
 

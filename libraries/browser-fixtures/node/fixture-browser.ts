@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after } from "node:test";
 
+import { pretendPointerLock } from "@melodic-software/browser-launcher/fake-pointer-lock.ts";
 import { findNewestChromium } from "@melodic-software/browser-launcher/newest-chromium.ts";
 import { type Browser, chromium, type Page } from "playwright-core";
 import { createServer, searchForWorkspaceRoot } from "vite";
@@ -21,12 +22,6 @@ interface OneTest {
 const patienceMilliseconds = 10_000;
 const newestChromium = findNewestChromium();
 
-/**
- * Pages of a package in a real browser without a window, for the tests of whoever builds on the
- * parts, also in a repository beside this one. A test that has no browser or no network is left out,
- * and says why. A page closes with the test that opened it, and an error on it is an error of that
- * test.
- */
 export async function onScreen(folder: string) {
   const untilTheEnd = new AsyncDisposableStack();
   after(() => untilTheEnd.disposeAsync());
@@ -74,6 +69,7 @@ export async function onScreen(folder: string) {
     }
     const viewport = { width, height };
     const tab = await (await browser).newPage({ viewport, reducedMotion: "reduce" });
+    // Why: concurrent tests share a browser, so page errors must fail only the test that opened the tab.
     const errors: Error[] = [];
     tab.on("pageerror", (error) => errors.push(error));
     test.after(async () => {
@@ -83,9 +79,7 @@ export async function onScreen(folder: string) {
       }
     });
     tab.setDefaultTimeout(patienceMilliseconds);
-    await tab.addInitScript(() => {
-      Element.prototype.requestPointerLock = async () => undefined;
-    });
+    await tab.addInitScript(pretendPointerLock);
     const own = `http://localhost:${(site.address() as AddressInfo).port}/`;
     await tab.goto(new URL(page, own).href);
     return tab;

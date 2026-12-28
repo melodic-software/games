@@ -13,7 +13,7 @@
     "@melodic-software/localization": "*"
   },
   "devDependencies": {
-    "playwright-core": "1.66.1",
+    "@melodic-software/browser-fixtures": "*",
     "vite": "8.4.5"
   }
 }

@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import test, { after } from "node:test";
 
-import { openFormats } from "@melodic-software/command-runner/schema-validation.ts";
+import { openFormats } from "@melodic-software/command-runtime";
 
 import { keepAnswers } from "./answer-files.ts";
 
