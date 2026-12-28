@@ -2,7 +2,7 @@ import { basename, dirname, join } from "node:path";
 
 import { compileFromFile } from "json-schema-to-typescript";
 
-import { filesIn, matches, type Repository, readText } from "./repository.ts";
+import { filesIn, matches, packageFolderOf, type Repository, readText } from "./repository.ts";
 
 const marker = "// @generated from";
 const importedType = /\{([^{}]*)\}\s*from "(\.\.?\/(?:[^"/]+\/)*generated\/([^"/]+)\.ts)"/g;
@@ -15,7 +15,7 @@ const codeIn = (repository: Repository): string[] =>
 
 /** Two capabilities may use the same word, so the contract beside the code comes first. */
 function contractFor({ files }: Repository, path: string, name: string): string | undefined {
-  const own = path.split("/").slice(0, 2).join("/");
+  const own = packageFolderOf(path);
   const contracts = files.filter((file) =>
     matches(file, [`{experiments,libraries,tools}/*/schemas/${name}.schema.json`]),
   );

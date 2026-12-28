@@ -185,6 +185,8 @@ async function testPiece(
   return tryCommandAsync(command, { ...place, ...program }, report);
 }
 
+const mostWorkers = 2;
+
 /** Every piece of a shared tool brings its own test, in whatever language it is written. */
 export async function testTools(
   repository: Repository,
@@ -194,7 +196,9 @@ export async function testTools(
   const pieces = shard ? piecesOfShard(repository.pieces, shard) : repository.pieces;
   return inCleanCopyAsync(repository, "libraries", async (copy) => {
     const passed = new Array<boolean>(pieces.length).fill(false);
-    const workers = shard ? 1 : Math.max(1, Math.min(2, pieces.length, availableParallelism()));
+    const workers = shard
+      ? 1
+      : Math.max(1, Math.min(mostWorkers, pieces.length, availableParallelism()));
     let next = 0;
 
     async function runWorker(): Promise<void> {

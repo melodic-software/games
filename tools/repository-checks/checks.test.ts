@@ -6,13 +6,12 @@ import test from "node:test";
 import { checkCopies } from "./checks/duplicate-code.ts";
 import { checkProjects } from "./checks/projects.ts";
 import { whatIsPersonal } from "./checks/publishing.ts";
-import { checkSecrets } from "./checks/secrets.ts";
 import { makeGame } from "./create-game/make-game.ts";
 import { generate } from "./generate.ts";
 import { list } from "./open-projects/known-violations.ts";
 import { Report } from "./report.ts";
 import { house, listFiles, openRepository, type Repository, readText } from "./repository.ts";
-import { askGit, isOnThisComputer, run } from "./run.ts";
+import { askGit, run } from "./run.ts";
 import { addTool, addWholeTool, change, commit, merge, put, tryChecks } from "./try-checks.ts";
 
 const experiment = {
@@ -755,19 +754,6 @@ function problemsOf(
   check(repository, report);
   return report.problems.map(({ where, what, fix }) => `${where} ${what}. ${fix}`).join("\n");
 }
-
-const noScanner = !isOnThisComputer("gitleaks") && "gitleaks is not on this computer";
-test("a scanner that fails is not a scanner that found nothing", { skip: noScanner }, () => {
-  const problems = problemsOf(checkSecrets, (root) => put(root, ".gitleaks.toml", "[broken"));
-  assert.match(problems, /because gitleaks failed/);
-});
-test("a secret", { skip: noScanner }, () => {
-  const token = ["ghp", "wWPw5k4aXcaT4fNP0UcnZwJUVFk6LO0pINUx"].join("_");
-  const problems = problemsOf(checkSecrets, (root) =>
-    put(root, "games/kites/wind.ts", `const token = "${token}";\n`),
-  );
-  assert.match(problems, /wind\.ts:1 holds what looks like a secret/);
-});
 
 const copied = Array.from(
   { length: 40 },

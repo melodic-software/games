@@ -7,14 +7,14 @@ import { checkDeadCode } from "../checks/dead-code.ts";
 import { checkCopies } from "../checks/duplicate-code.ts";
 import { checkNamedValues } from "../checks/named-values.ts";
 import { checkSecrets } from "../checks/secrets.ts";
-import { readCommandLine } from "../command-line.ts";
+import { exitCodes, readCommandLine } from "../command-line.ts";
 import { inspect, openCode } from "../inspect.ts";
 import { openProjects, testTools } from "../open-projects/open-projects.ts";
 import { readPush } from "../outgoing-commits.ts";
 import { hiderFor } from "../private-words.ts";
 import { Report } from "../report.ts";
 import { house, isPublic } from "../repository.ts";
-import { isHookInstalled, runBeside } from "../run.ts";
+import { isHookInstalled, millisecondsPerSecond, runBeside } from "../run.ts";
 
 const help = `Looks at every file, checks types, runs every test and opens every project.
 
@@ -41,12 +41,11 @@ const { values, positionals } = readCommandLine(
   help,
 );
 const codeOnly = values.only === "code";
-const wrongRequest = 2;
 if (!codeOnly && values.only !== "" && values.only !== "tools" && values.only !== "projects") {
   process.stderr.write(
     `Unknown --only target "${values.only}" (expected "code", "tools" or "projects").\n`,
   );
-  process.exit(wrongRequest);
+  process.exit(exitCodes.wrongRequest);
 }
 const toolShard = (() => {
   if (values["tool-shard"] === "") {
@@ -59,7 +58,7 @@ const toolShard = (() => {
     process.stderr.write(
       `Invalid --tool-shard "${values["tool-shard"]}" (expected <index>/<total>, e.g. 1/2).\n`,
     );
-    process.exit(wrongRequest);
+    process.exit(exitCodes.wrongRequest);
   }
   return { index, total };
 })();
@@ -67,7 +66,6 @@ const root = realpathSync(values.root);
 const hide = hiderFor(root);
 const report = new Report(hide);
 const started = Date.now();
-const millisecondsPerSecond = 1000;
 
 const say = (news: string): void => {
   const seconds = ((Date.now() - started) / millisecondsPerSecond).toFixed(1);

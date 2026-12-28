@@ -30,8 +30,9 @@ export function readPush(told: string): Outgoing {
 /** Says to Git which commits are meant: those that no server has yet. */
 export const notPushed = ({ tips }: Outgoing): string[] => [...tips, "--not", "--remotes"];
 
+const lengthOfShortCommit = 8;
 export const placeInHistory = (path: string, commit: string): string =>
-  `${path} in commit ${commit.slice(0, 8)}`;
+  `${path} in commit ${commit.slice(0, lengthOfShortCommit)}`;
 
 export const howToTakeOutOfHistory =
   "Do not push. Make the commits again without it, for example with: git reset --soft origin/main";

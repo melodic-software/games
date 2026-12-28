@@ -1,3 +1,4 @@
+import { constants } from "node:http2";
 import path from "node:path";
 import { setTimeout as pause } from "node:timers/promises";
 
@@ -5,9 +6,12 @@ import { type BrowserAdapter, browserNamed } from "@melodic-software/browser-lau
 import { name as localChromium } from "@melodic-software/browser-launcher/browsers/local-chromium.ts";
 import { failWhenInterrupted, tellAll } from "@melodic-software/browser-launcher/command-error.ts";
 
+import { millisecondsPerSecond } from "./run.ts";
+
 type Browser = Awaited<ReturnType<BrowserAdapter["open"]>>;
 type Page = Awaited<ReturnType<Browser["newPage"]>>;
 
+const { HTTP_STATUS_BAD_REQUEST: firstErrorStatus } = constants;
 const DESKTOP_VIEWPORT = { width: 1280, height: 720 };
 const MOBILE_VIEWPORT = { width: 390, height: 844 };
 const EXPECTED_CANVAS_WIDTH = 800;
@@ -38,7 +42,11 @@ interface CanvasMetrics {
 async function withinLimit<Result>(work: Promise<Result>, milliseconds: number): Promise<Result> {
   const { promise: late, reject } = Promise.withResolvers<never>();
   const timer = setTimeout(() => {
-    reject(new Error(`The browser check was not done after ${milliseconds / 1_000} seconds.`));
+    reject(
+      new Error(
+        `The browser check was not done after ${milliseconds / millisecondsPerSecond} seconds.`,
+      ),
+    );
   }, milliseconds);
   try {
     return await Promise.race([work, late]);
@@ -108,7 +116,7 @@ function collectErrors(page: Page, errors: PageErrors): void {
     }
   });
   page.on("response", (response) => {
-    if (response.status() >= 400) {
+    if (response.status() >= firstErrorStatus) {
       errors.network.push(`${response.status()} ${response.url()}`);
     }
   });

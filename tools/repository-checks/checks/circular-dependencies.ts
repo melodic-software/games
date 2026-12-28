@@ -2,7 +2,14 @@ import { dirname, join } from "node:path";
 
 import { isCode, linksBetween } from "../imports.ts";
 import type { Report } from "../report.ts";
-import { type CodeFiles, filesIn, isOthersCode, type Repository, readText } from "../repository.ts";
+import {
+  type CodeFiles,
+  filesIn,
+  isOthersCode,
+  packageFolderOf,
+  type Repository,
+  readText,
+} from "../repository.ts";
 
 type Dependencies = CodeFiles & Pick<Repository, "capabilities" | "packages">;
 
@@ -33,17 +40,15 @@ export function checkCircles(
   }
 }
 
-const moduleOf = (path: string): string => path.split("/").slice(0, 2).join("/");
-
 function usedBy(repository: Dependencies, name: string, kinds: readonly string[]): string[] {
   const asked = repository.packages
     .filter(({ folder }) => `${folder}/`.startsWith(`${name}/`))
     .flatMap(({ manifest }) => kinds.flatMap((kind) => Object.keys(manifest[kind] ?? {})))
     .flatMap((wanted) => repository.packages.find((one) => one.name === wanted)?.folder ?? [])
-    .map(moduleOf);
+    .map(packageFolderOf);
   const contracts = filesIn(repository, `${name}/schemas`).flatMap((path) =>
     [...readText(repository.root, path).matchAll(/"\$ref": "(\.\.\/[^"#]+)/g)].map(
-      ([, other = ""]) => moduleOf(join(dirname(path), other)),
+      ([, other = ""]) => packageFolderOf(join(dirname(path), other)),
     ),
   );
   return [...new Set([...asked, ...contracts])].filter((other) => other !== name);

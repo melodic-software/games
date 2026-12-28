@@ -71,6 +71,8 @@ interface Download {
   readonly program: string;
 }
 
+const mayBeRunByAll = 0o755;
+
 /** The folder gets its name last, so an engine that was only partly unpacked never looks ready. */
 export function keepEngine(bytes: Buffer, { address, program }: Download, home: string): void {
   const unfinished = `${home}.unfinished`;
@@ -79,7 +81,7 @@ export function keepEngine(bytes: Buffer, { address, program }: Download, home: 
   const archive = join(unfinished, basename(new URL(address).pathname));
   writeFileSync(archive, bytes);
   unpack(archive, unfinished, join(unfinished, program));
-  chmodSync(join(unfinished, program), 0o755);
+  chmodSync(join(unfinished, program), mayBeRunByAll);
   rmSync(home, { recursive: true, force: true });
   renameSync(unfinished, home);
 }

@@ -40,11 +40,15 @@ function listExperiments({ root, homes }: Repository): string {
   return table("Experiments", header, rows);
 }
 
+const usersThatProveIt = 2;
+
 function listCapabilities(repository: Repository): string {
   const rows = repository.capabilities.map((name) => {
     const { summary, useWhen, pieces, provenBy } = readCapability(repository.root, name);
     const users = realUsers(repository, name);
-    const usedBy = [...users, users.length < 2 && provenBy].filter(Boolean).join(", ");
+    const usedBy = [...users, users.length < usersThatProveIt && provenBy]
+      .filter(Boolean)
+      .join(", ");
     return [basename(name), summary, useWhen.join("; "), Object.keys(pieces).join(", "), usedBy];
   });
   const header = ["Capability", "For", "Use it when", "Pieces", "Used by"];

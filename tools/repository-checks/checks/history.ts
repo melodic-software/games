@@ -3,8 +3,8 @@ import { howToTakeOutOfHistory, notPushed, placeInHistory } from "../outgoing-co
 import type { Report } from "../report.ts";
 import type { Repository } from "../repository.ts";
 import { askGit, run } from "../run.ts";
-import { sizeLimit } from "./assets.ts";
-import { forbiddenIn, whatIsForbidden, whatIsPersonal } from "./publishing.ts";
+import { megabyte, sizeLimit } from "./assets.ts";
+import { forbiddenIn, gameFile, whatIsForbidden, whatIsPersonal } from "./publishing.ts";
 
 interface OldFile {
   readonly path: string;
@@ -35,7 +35,7 @@ function whatIsWrong(repository: Repository, file: OldFile, list: Forbidden[]): 
     return `is ${megabytes.toFixed(1)} MB, and the limit is ${limit} MB`;
   }
   const bytes = readOldFile(repository.root, id);
-  const isGame = repository.everyoneCanRead && /(^|\/)game\.json$/.test(path);
+  const isGame = repository.everyoneCanRead && gameFile.test(path);
   if (isGame && /"mayBeSold"\s*:\s*true/.test(bytes)) {
     return "said that the game may be sold";
   }
@@ -94,5 +94,5 @@ const filesOf = (root: string, commit: string): OldFile[] =>
     .flatMap((line) => {
       const [, id = "", size = "", path = ""] =
         /^\d+ blob (\w+)\s+(\d+)\t([\s\S]+)$/.exec(line) ?? [];
-      return id ? [{ path, id, commit, megabytes: Number(size) / 1_000_000 }] : [];
+      return id ? [{ path, id, commit, megabytes: Number(size) / megabyte }] : [];
     });

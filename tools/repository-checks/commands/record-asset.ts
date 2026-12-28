@@ -2,8 +2,8 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 
 import records from "../asset-policy.json" with { type: "json" };
-import { hashOf, recordFields, recordOf } from "../checks/assets.ts";
-import { readCommandLine } from "../command-line.ts";
+import { afterField, hashOf, recordFields, recordOf } from "../checks/assets.ts";
+import { exitCodes, readCommandLine } from "../command-line.ts";
 
 const list = (choices: Record<string, string>): string =>
   Object.entries(choices)
@@ -44,8 +44,8 @@ function writeRecord(path: string): boolean {
   const kept = (field: string): string | undefined =>
     older
       .split("\n")
-      .find((line) => line.startsWith(`${field}: `))
-      ?.slice(field.length + 2);
+      .find((line) => line.startsWith(`${field}${afterField}`))
+      ?.slice(field.length + afterField.length);
   const given: Record<string, string | undefined> = {
     "SPDX-FileCopyrightText": values.owner,
     "SPDX-License-Identifier": values.license,
@@ -62,20 +62,23 @@ function writeRecord(path: string): boolean {
     process.stderr.write(`${path}: still missing ${missing.join(", ")}.\n\n${help}`);
     return false;
   }
-  writeFileSync(record, `${fields.map(([field, value]) => `${field}: ${value}`).join("\n")}\n`);
+  writeFileSync(
+    record,
+    `${fields.map(([field, value]) => `${field}${afterField}${value}`).join("\n")}\n`,
+  );
   process.stdout.write(`Wrote ${recordOf(path)}\n`);
   return true;
 }
 
 if (positionals.length === 0) {
   process.stderr.write(help);
-  process.exitCode = 2;
+  process.exitCode = exitCodes.wrongRequest;
 }
 for (const path of positionals) {
   if (!existsSync(resolve(path))) {
     process.stderr.write(`${path} does not exist.\n`);
-    process.exitCode = 2;
+    process.exitCode = exitCodes.wrongRequest;
   } else if (!writeRecord(path)) {
-    process.exitCode = 2;
+    process.exitCode = exitCodes.wrongRequest;
   }
 }

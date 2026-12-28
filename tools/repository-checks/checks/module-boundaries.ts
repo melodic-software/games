@@ -8,6 +8,7 @@ import {
   type Repository,
   readText,
   scope,
+  sharedFolder,
   sharedPartIn,
   textFilesIn,
 } from "../repository.ts";
@@ -85,7 +86,7 @@ function checkPaths(repository: Repository, file: File, report: Report): void {
       `${reached}/`.startsWith(`${owner.folder}/`) ||
       reached.endsWith(".schema.json") ||
       (!owner.isHome && reached.startsWith(join(dirname(owner.folder), "schemas"))) ||
-      (linksTools && /^(?:libraries|tools)\//.test(reached)) ||
+      (linksTools && sharedFolder.test(reached)) ||
       (linksParts && sharedPartIn(join(root, reached))) ||
       (opensCopy && isCopy(join(root, reached)));
     if (!allowed) {

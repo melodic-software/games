@@ -4,6 +4,8 @@ import type { Report } from "../report.ts";
 import { type Outcome, run, runAsync } from "../run.ts";
 
 const patience = 120;
+const mostBadLines = 5;
+const mostReasonsLeftOut = 5;
 const nothingRan = /\btests 0\b|no tests? (?:found|ran)|collected 0 items/i;
 /** How test programs in many languages say how much they did. */
 const saysHowMany =
@@ -80,7 +82,7 @@ function recordOutcome(
     (line) => mustNotSay.some((part) => line.includes(part)) || (isTest && nothingRan.test(line)),
   );
   if (status !== 0 || bad.length > 0) {
-    const reason = bad.length > 0 ? [...new Set(bad)].slice(0, 5) : explain(lines);
+    const reason = bad.length > 0 ? [...new Set(bad)].slice(0, mostBadLines) : explain(lines);
     report.refuse(
       place.owner,
       `fails: "${spoken}" ended with ${status} and said:\n    ${reason.join("\n    ").trim() || "nothing"}`,
@@ -129,7 +131,7 @@ function nameWhatWasNotTested(
     const told = [...counts.map((line) => line.replace(/^\W+/, "")), ...reasons];
     report.cannotCheck(
       owner,
-      `What some tests of "${spoken}" would show. They did not run: ${[...new Set(told)].slice(0, 5).join(". ")}`,
+      `What some tests of "${spoken}" would show. They did not run: ${[...new Set(told)].slice(0, mostReasonsLeftOut).join(". ")}`,
     );
   }
 }
