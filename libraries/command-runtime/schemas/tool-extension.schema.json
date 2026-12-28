@@ -10,7 +10,7 @@
     "extends": {
       "type": "string",
       "pattern": "^@[a-z0-9-]+/[a-z0-9-]+/[a-z0-9/-]+\\.tool\\.json$",
-      "description": "The card to build on: <package>/<name>.tool.json, as that package offers it in its exports. That card must be a whole one."
+      "description": "The card to build on: <package>/<name>.tool.json, as that package offers it in its exports. That card must be a whole one, and take no adapters."
     },
     "summary": { "type": "string", "maxLength": 120, "description": "One job, in one sentence." },
     "input": { "type": "object" },
