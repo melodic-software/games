@@ -29,24 +29,6 @@
   "libraries/design-system/browser/timeout.ts": {
     "unnamedNumbers": 1
   },
-  "libraries/image-comparison/browser/examples/main.ts": {
-    "unnamedNumbers": 1
-  },
-  "libraries/image-comparison/browser/examples/stork.ts": {
-    "unnamedNumbers": 15
-  },
-  "libraries/image-comparison/browser/pan-zoom.ts": {
-    "unnamedNumbers": 2
-  },
-  "libraries/image-comparison/browser/pane-gestures.ts": {
-    "unnamedNumbers": 1
-  },
-  "libraries/image-comparison/browser/pane.ts": {
-    "unnamedNumbers": 3
-  },
-  "libraries/image-comparison/browser/view-modes/silhouette.ts": {
-    "unnamedNumbers": 9
-  },
   "libraries/localization/core/pseudolocale.ts": {
     "copiedFacts": 1
   },

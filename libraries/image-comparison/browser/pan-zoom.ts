@@ -6,6 +6,8 @@ export const closest = 8;
 const whole: Look = { x: 0.5, y: 0.5, zoom: 1 };
 const pace = 0.3;
 const nearEnough = 0.0008;
+const stillWholeBelow = 1.001;
+const zoomLikeOneShift = 10;
 
 function kept({ x, y, zoom }: Look, isLoose: boolean): Look {
   const near = clamp(zoom, 1, closest);
@@ -80,7 +82,7 @@ export class Looking {
   }
 
   get isWhole(): boolean {
-    return this.#goal.zoom < 1.001;
+    return this.#goal.zoom < stillWholeBelow;
   }
 
   showWhole(): void {
@@ -95,7 +97,9 @@ export class Looking {
   readonly #glide = (): void => {
     const [now, goal] = [this.#now, this.#goal];
     const away =
-      Math.abs(goal.x - now.x) + Math.abs(goal.y - now.y) + Math.abs(goal.zoom - now.zoom) / 10;
+      Math.abs(goal.x - now.x) +
+      Math.abs(goal.y - now.y) +
+      Math.abs(goal.zoom - now.zoom) / zoomLikeOneShift;
     const share = away < nearEnough ? 1 : pace;
     this.#now = {
       x: now.x + (goal.x - now.x) * share,

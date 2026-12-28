@@ -23,7 +23,9 @@ export interface Mark {
 }
 
 const exactFromZoom = 1.6;
-const middle: Spot = { x: 0.5, y: 0.5 };
+const center = 0.5;
+const middle: Spot = { x: center, y: center };
+const softShareOfWidth = 0.018;
 const restMilliseconds = 160;
 
 function isFromAnotherSite(address: string): boolean {
@@ -108,7 +110,7 @@ export class Pane {
     for (const side of ["left", "top", "width", "height"] as const) {
       this.node.style[side] = `${place[side]}px`;
     }
-    this.node.style.setProperty("--soft", `${place.width * 0.018}px`);
+    this.node.style.setProperty("--soft", `${place.width * softShareOfWidth}px`);
   }
 
   say(isChosen: boolean, mark: Mark | undefined): void {
@@ -192,7 +194,7 @@ export class Pane {
   get #shift(): Spot {
     const share = clamp((this.#look.zoom - 1) / (exactFromZoom - 1), 0, 1);
     const { x, y } = this.matched ?? middle;
-    return { x: (x - 0.5) * share, y: (y - 0.5) * share };
+    return { x: (x - center) * share, y: (y - center) * share };
   }
 
   #framed(): Framed {
@@ -204,7 +206,7 @@ export class Pane {
       if (isMatched) {
         return spot;
       }
-      return share >= 0.5 ? 0.5 : clamp(spot, share, 1 - share);
+      return share >= center ? center : clamp(spot, share, 1 - share);
     };
     const { x: right, y: down } = this.#shift;
     const across = keep(x + right, width / wide / 2);
