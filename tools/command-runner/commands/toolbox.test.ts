@@ -23,6 +23,9 @@ import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 const here = import.meta.dirname;
 const exampleOf = (name: string): string =>
   fileURLToPath(import.meta.resolve(`@melodic-software/command-runtime/${name}.example.json`));
+const toolSchema = fileURLToPath(
+  import.meta.resolve("@melodic-software/command-runtime/tool.schema.json"),
+);
 const scratch = mkdtempSync(join(tmpdir(), "toolbox-test-"));
 after(() => rmSync(scratch, { recursive: true }));
 
@@ -205,6 +208,8 @@ test("a tool that is linked from another repository is found too", async () => {
   symlinkSync(berries, join(root, "experiments/berries"), "junction");
   mkdirSync(join(root, "tools"));
   symlinkSync(join(here, ".."), join(root, "tools/command-runner"), "junction");
+  mkdirSync(join(root, "libraries/command-runtime/schemas"), { recursive: true });
+  symlinkSync(toolSchema, join(root, "libraries/command-runtime/schemas/tool.schema.json"));
   const toolbox = await openToolbox(root);
   assert.deepEqual(toolbox.problems, []);
   assert.deepEqual([...toolbox.tools.keys()], ["pick-berries", "share-berries"]);
