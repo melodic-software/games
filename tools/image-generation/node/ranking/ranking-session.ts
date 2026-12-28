@@ -96,10 +96,7 @@ export function openRankingTable({ rounds, rankings, by }: Given) {
     };
   }
 
-  function revealSet(
-    { round, pictures }: DealtSet,
-    saved: ImageRanking | undefined,
-  ): RevealedSet {
+  function revealSet({ round, pictures }: DealtSet, saved: ImageRanking | undefined): RevealedSet {
     const ranked = saved?.ranked ?? [];
     return {
       name: round.name,

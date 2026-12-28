@@ -58,7 +58,8 @@ export async function beginAttempt(folder: string, asked: Asked) {
     ),
     at: new Date().toISOString(),
   };
-  const contentOf = (one: MultiViewAttempt): string => `${JSON.stringify(forFile(one, folder), null, 2)}\n`;
+  const contentOf = (one: MultiViewAttempt): string =>
+    `${JSON.stringify(forFile(one, folder), null, 2)}\n`;
   let number = 0;
   let isAnswered = false;
   const cardFile = (): string => join(folder, `${view}.try-${number}.json`);

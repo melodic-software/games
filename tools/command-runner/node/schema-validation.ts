@@ -181,9 +181,7 @@ export async function openFormats(root: string, { checksEach, beside }: Reach) {
 
   function formatOf(file: string): string {
     try {
-      const { format, version }: Document = withTodaysNames(
-        JSON.parse(readFileSync(file, "utf8")),
-      );
+      const { format, version }: Document = withTodaysNames(JSON.parse(readFileSync(file, "utf8")));
       return `${format}/${version}`;
     } catch (error) {
       return refuse(`Could not read ${file}. ${(error as Error).message}`);

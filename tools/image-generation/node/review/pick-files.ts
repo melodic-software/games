@@ -20,7 +20,6 @@ export const openPickFiles = (folder: string, by: string) =>
     folder,
     by,
     format: "image-pick",
-    understand: (kept) =>
-      kept["version"] === known ? (kept as unknown as ImagePick) : undefined,
+    understand: (kept) => (kept["version"] === known ? (kept as unknown as ImagePick) : undefined),
     withPaths,
   });

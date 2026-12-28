@@ -3,10 +3,7 @@ import { rankingOfToday } from "../candidates/upgrade-formats.ts";
 import type { ImageRanking } from "../generated/image-ranking.ts";
 import type { ImageRankingOne } from "../generated/image-ranking-v1.ts";
 
-const known: readonly unknown[] = [1, 2] satisfies (
-  | ImageRanking
-  | ImageRankingOne
-)["version"][];
+const known: readonly unknown[] = [1, 2] satisfies (ImageRanking | ImageRankingOne)["version"][];
 
 function withPaths(ranking: ImageRanking, move: (path: string) => string): ImageRanking {
   const moved = <Picture extends { file: string }>(picture: Picture): Picture => ({
