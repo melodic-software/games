@@ -23,11 +23,11 @@ export interface Search {
 
 function before(root: string, report: Report): Known | undefined {
   const { status, output } = run("git", ["merge-base", "HEAD", "origin/main"], { cwd: root });
-  if (status !== 0 && askGit(root, "rev-parse", "--is-shallow-repository").trim() === "true") {
+  if (status !== 0 && askGit(root, "remote").trim() !== "") {
     report.refuse(
       list,
-      "can't be compared with main in a clone without history",
-      "Fetch it: git fetch --unshallow origin. In a workflow, give the checkout fetch-depth: 0",
+      "can't be compared with main, because this clone lacks its history",
+      "Fetch it: git fetch --unshallow origin && git fetch origin main:refs/remotes/origin/main. In a workflow, give the checkout fetch-depth: 0",
     );
     return undefined;
   }

@@ -90,10 +90,10 @@ refuses(
     commit(root);
   },
 );
-refuses("a clone without the history to compare the list with", /without history/, (root) => {
+refuses("a clone without the history to compare the list with", /lacks its history/, (root) => {
   onMain(root);
   askGit(root, "update-ref", "-d", "refs/remotes/origin/main");
-  put(root, join(".git", "shallow"), askGit(root, "rev-parse", "HEAD"));
+  askGit(root, "remote", "add", "origin", "https://example.com/games.git");
 });
 accepts("removing a fault and its allowance together", (root) => {
   onMain(root);
