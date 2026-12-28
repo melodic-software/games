@@ -11,7 +11,11 @@ const here = import.meta.dirname;
 const scratch = mkdtempSync(join(tmpdir(), "toolbox-signals-"));
 after(() => rmSync(scratch, { recursive: true, force: true }));
 
-const env = { ...process.env, XDG_CONFIG_HOME: join(scratch, "person") };
+const env = {
+  ...process.env,
+  XDG_CONFIG_HOME: join(scratch, "person"),
+  XDG_STATE_HOME: join(scratch, "state"),
+};
 const startCook = [process.execPath, "commands/cook.mjs", "commands"];
 const door = (root: string, ...words: string[]): string[] => [
   join(here, "toolbox.ts"),

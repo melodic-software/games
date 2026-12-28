@@ -8,6 +8,8 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 import type { Program, Toolbox } from "@melodic-software/command-runtime";
 
+import { isRecording, keptDays, recordsFolder } from "../node/call-records.ts";
+
 const missingHereExit = 3;
 const signalExitBase = 128;
 
@@ -18,6 +20,7 @@ After the same command, write:
   --beside <folder>       after --root: a repository whose tools and formats count too
 Settings order: tool default, repository settings.json, --game <folder>, ~/.config/toolbox/settings.json, command flags.
 Exit codes: 0 done, 1 answer is no or failed, 2 wrong request, ${missingHereExit} missing on this computer.
+Each call is recorded in ${recordsFolder()}, without its arguments, for ${keptDays} days. OTEL_SDK_DISABLED=true turns that off.
 How to make a tool: ${fileURLToPath(import.meta.resolve("@melodic-software/command-runtime/tool.schema.json"))} and ${join(import.meta.dirname, "../node/examples")}
 `;
 
@@ -118,13 +121,19 @@ function takePlaces(words: string[], refuse: (message: string) => never) {
 }
 
 async function answer(words: string[]): Promise<void> {
-  const { openToolbox, refuse } = await withPackages(import("@melodic-software/command-runtime"));
+  const { openToolbox, recordCall, refuse } = await withPackages(
+    import("@melodic-software/command-runtime"),
+  );
   const places = takePlaces(words, refuse);
   const [wanted = "", ...rest] = words;
   const isServing = wanted === "mcp" && rest.length === 0;
   if (!isServing) {
     process.stdout.on("error", letReaderLeave);
     process.stderr.on("error", letReaderLeave);
+  }
+  if (isRecording()) {
+    const { startRecording } = await withPackages(import("../node/call-exporter.ts"));
+    startRecording();
   }
   const toolbox = await openToolbox(places.root, {
     beside: places.beside,
@@ -142,7 +151,12 @@ async function answer(words: string[]): Promise<void> {
     };
     process.exitCode = (await commandLine(rest, { toolbox, tool, print })) ? 1 : 0;
   } else if (program) {
-    process.exitCode = await runProgram(program, rest);
+    process.exitCode = await recordCall({
+      name: program.name,
+      act: () => runProgram(program, rest),
+      exitCodeOf: (exitCode) => exitCode,
+      runsHere: false,
+    });
   } else if (isServing) {
     const { serveMcp } = await withPackages(
       import("@melodic-software/command-runtime/mcp-server.ts"),

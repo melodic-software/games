@@ -30,7 +30,11 @@ const scratch = mkdtempSync(join(tmpdir(), "toolbox-test-"));
 after(() => rmSync(scratch, { recursive: true }));
 
 /** Nobody's own settings may change what these tests see. */
-const env = { ...process.env, XDG_CONFIG_HOME: join(scratch, "person") };
+const env = {
+  ...process.env,
+  XDG_CONFIG_HOME: join(scratch, "person"),
+  XDG_STATE_HOME: join(scratch, "state"),
+};
 Object.assign(process.env, { XDG_CONFIG_HOME: env.XDG_CONFIG_HOME });
 
 /** A repository with the two tools of the example, and nothing else. */

@@ -9,6 +9,7 @@ import { refuse } from "./command-error.ts";
 import { describeErrors } from "./describe-errors.ts";
 import { withTodaysNames } from "./format-names.ts";
 import type { ToolEvent } from "./generated/tool-event.ts";
+import { recordCall } from "./record-call.ts";
 import {
   type Document,
   type Formats,
@@ -58,6 +59,10 @@ interface FoundTool extends Tool {
 
 export type Call = (name: string, given: Given) => Promise<Answer>;
 export type Answer = Document | { readonly savedTo: string };
+interface Outcome {
+  readonly answer: Answer;
+  readonly isNo: boolean;
+}
 export type Tell = (event: ToolEvent) => void;
 export type Toolbox = Awaited<ReturnType<typeof openToolbox>>;
 
@@ -291,8 +296,18 @@ export async function openToolbox(
     name: string,
     given: Given,
     show: Tell = () => undefined,
-  ): Promise<{ answer: Answer; isNo: boolean }> {
-    const { path, prepare, writes, saysNo } = find(name);
+  ): Promise<Outcome> {
+    const tool = find(name);
+    return recordCall({
+      name,
+      act: () => runTool(tool, given, show),
+      exitCodeOf: ({ isNo }) => Number(isNo),
+      runsHere: true,
+    });
+  }
+
+  async function runTool(tool: FoundTool, given: Given, show: Tell): Promise<Outcome> {
+    const { name, path, prepare, writes, saysNo } = tool;
     const { game } = given;
     const layers = layersFor(name, typeof game === "string" ? game : undefined);
     const settings = layers.map((layer) => layer.settings);
