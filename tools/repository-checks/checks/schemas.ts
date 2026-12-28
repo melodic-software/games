@@ -83,7 +83,6 @@ interface Contract {
   readonly oneOf?: readonly Contract[];
 }
 
-/** Every format a document of this contract may name. A part inside it may have its own. */
 function formatsOf({ properties, allOf = [], anyOf = [], oneOf = [] }: Contract): string[] {
   const { const: only, enum: several = [] } = properties?.format ?? {};
   const own = only === undefined ? several : [only, ...several];

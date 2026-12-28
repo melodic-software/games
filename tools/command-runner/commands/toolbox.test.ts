@@ -965,30 +965,31 @@ test("a program does not outlive a toolbox that was killed, also when it does no
   }
 });
 
-test("an event of before is told and answered under the name of today", async () => {
-  const carriedOut = async (format: string) => {
-    const root = newRepository(`event-${format}`);
-    const home = join(root, "experiments/berries");
-    const card = {
-      summary: "Say what was seen",
-      input: { type: "object", properties: {} },
-      writes: "tool-event/1",
-    };
-    const event = JSON.stringify({ ...ripened, format });
-    writeFileSync(join(home, "see-bush.tool.json"), JSON.stringify(card));
-    writeFileSync(
-      join(home, "see-bush.ts"),
-      `export async function run(_given, { tell }) {
-        tell(${event});
-        return ${event};
-      }`,
-    );
-    const heard: unknown[] = [];
-    const { carryOut } = await openToolbox(root);
-    const { answer } = await carryOut("see-bush", {}, (told) => heard.push(told));
-    return { heard, answer };
+async function carryOutEvent(format: string) {
+  const root = newRepository(`event-${format}`);
+  const home = join(root, "experiments/berries");
+  const card = {
+    summary: "Say what was seen",
+    input: { type: "object", properties: {} },
+    writes: "tool-event/1",
   };
-  const before = await carriedOut("news");
-  assert.deepEqual(before, await carriedOut("tool-event"));
+  const event = JSON.stringify({ ...ripened, format });
+  writeFileSync(join(home, "see-bush.tool.json"), JSON.stringify(card));
+  writeFileSync(
+    join(home, "see-bush.ts"),
+    `export async function run(_given, { tell }) {
+      tell(${event});
+      return ${event};
+    }`,
+  );
+  const heard: unknown[] = [];
+  const { carryOut } = await openToolbox(root);
+  const { answer } = await carryOut("see-bush", {}, (told) => heard.push(told));
+  return { heard, answer };
+}
+
+test("an event of before is told and answered under the name of today", async () => {
+  const before = await carryOutEvent("news");
+  assert.deepEqual(before, await carryOutEvent("tool-event"));
   assert.deepEqual(before.heard, [{ ...ripened, format: "tool-event" }]);
 });
