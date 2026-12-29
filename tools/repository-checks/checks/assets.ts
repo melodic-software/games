@@ -94,7 +94,11 @@ function checkSize(repository: Repository, path: string, report: Report): void {
   }
 }
 
-function checkRecord({ root, files }: Repository, path: string, report: Report): void {
+function checkRecord(
+  { root, files, everyoneCanRead }: Repository,
+  path: string,
+  report: Report,
+): void {
   const record = recordOf(path);
   const again = `Run: npm run record -- "${path}"`;
   if (!files.includes(record)) {
@@ -125,6 +129,13 @@ function checkRecord({ root, files }: Repository, path: string, report: Report):
       path,
       `has the license "${license}", which is not on the list of what may be here: ${Object.keys(records.licenses).join(", ")}`,
       "Take it out, and write in the game's README where to get it. A license that lets everybody pass the file on can join tools/repository-checks/asset-policy.json",
+    );
+  }
+  if (everyoneCanRead && license === "LicenseRef-Not-Chosen") {
+    report.refuse(
+      path,
+      "uses LicenseRef-Not-Chosen, which is only for private repositories",
+      `If it is ours, run: npm run record -- "${path}" --license MIT. If it is not, record its real license, or remove the file`,
     );
   }
   if (!Object.hasOwn(records.howMade, values.get("digitalSourceType") ?? "")) {

@@ -3,6 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
+  "license": "MIT",
   "exports": {
     "./run-tests.ts": "./commands/run-tests.ts",
     "./toolbox.ts": "./commands/toolbox.ts"

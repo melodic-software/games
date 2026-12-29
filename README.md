@@ -70,4 +70,6 @@ Run shared tools from this repository (omit `--root`; pass game paths as `../<na
 npm run toolbox -- <tool> --game ../<name>/games/<game>
 ```
 
-No license is chosen yet, so nobody else may use what is here.
+## License
+
+Everything here is under the [MIT license](LICENSE), except the fonts in `libraries/design-system/browser/theme/fonts/`, which stay under the SIL Open Font License 1.1. The full license texts lie beside the fonts.

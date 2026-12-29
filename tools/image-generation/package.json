@@ -3,6 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
+  "license": "MIT",
   "exports": {
     "./ask-for-picks.ts": "./node/review/ask-for-picks.ts",
     "./choose-pictures.tool.json": "./commands/review/choose-pictures.tool.json",
