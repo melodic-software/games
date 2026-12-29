@@ -1,0 +1,150 @@
+name: CI
+
+on:
+  workflow_call:
+    outputs:
+      jobs:
+        description: Result and outputs of every job, as JSON in the shape of the `needs` context.
+        value: ${{ toJSON(jobs) }}
+      results:
+        description: Output `results` of the job `detect-games-changes`.
+        value: ${{ jobs.detect-games-changes.outputs.results }}
+
+permissions: {}
+
+jobs:
+  run-checks:
+    name: Run Checks
+    permissions:
+      contents: read
+      pull-requests: read
+    uses: melodic-software/ci-workflows/.github/workflows/run-checks.yml@v1
+    with:
+      options-json: '{"managed-files-guard":true}'
+
+  detect-games-changes:
+    name: Detect Games Changes
+    permissions:
+      contents: read
+      pull-requests: read
+    uses: melodic-software/ci-workflows/.github/workflows/pr-require-checks-detect-changes.yml@v1
+    with:
+      filters: |
+        code:
+          tools/**
+          libraries/**
+          experiments/**
+          games/**
+          package.json
+          package-lock.json
+          tsconfig.json
+          biome.json
+          .github/standards/tsconfig/**
+          .github/workflows/pr-require-checks.yml
+          .github/workflows/_ci.yml
+        engines:
+          tools/**
+          libraries/**
+          games/**
+          experiments/**
+          package.json
+          package-lock.json
+          tsconfig.json
+          .github/workflows/pr-require-checks.yml
+          .github/workflows/_ci.yml
+  check-architecture:
+    name: Check Architecture
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: package.json
+          cache: npm
+      - name: Install packages
+        run: npm ci --ignore-scripts
+      - parallel:
+          - name: Test the checks
+            run: npm run tests
+          - name: Check files
+            run: node tools/repository-checks/commands/check.ts --files-only
+
+  check-capabilities:
+    name: Check Capabilities (${{ matrix.shard }}/4)
+    needs: [detect-games-changes]
+    if: ${{ !cancelled() && !contains(needs.detect-games-changes.outputs.results, '"code":"false"') }}
+    runs-on: ${{ vars.RUNNER_ROLE_BUILD || 'ubuntu-24.04' }}
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: package.json
+          cache: npm
+      - name: Cache the Playwright browser
+        id: playwright-cache
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('package-lock.json') }}
+      - name: Install packages
+        run: npm ci --ignore-scripts
+      - name: Fetch the browser that shared tools are tested with
+        if: ${{ steps.playwright-cache.outputs.cache-hit != 'true' }}
+        run: npx playwright-core install --no-shell chromium
+      - name: Test shared capability tools
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: node tools/repository-checks/commands/check.ts --skip-self-tests --only tools --tool-shard "$SHARD/4"
+
+  check-engines:
+    name: Check Engines
+    needs: [detect-games-changes]
+    if: ${{ !cancelled() && !contains(needs.detect-games-changes.outputs.results, '"engines":"false"') }}
+    runs-on: ${{ vars.RUNNER_ROLE_LIGHT || 'ubuntu-24.04' }}
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: package.json
+          cache: npm
+      - name: Cache downloaded engines
+        id: engines-cache
+        uses: actions/cache@v6
+        with:
+          path: .work/engines
+          key: engines-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('tools/repository-checks/engines/**/engine.json') }}
+      - name: Install packages
+        run: npm ci --ignore-scripts
+      - name: Fetch engines
+        if: ${{ steps.engines-cache.outputs.cache-hit != 'true' }}
+        run: npm run engines
+      - name: Open projects from clean copies
+        run: node tools/repository-checks/commands/check.ts --skip-self-tests --only projects

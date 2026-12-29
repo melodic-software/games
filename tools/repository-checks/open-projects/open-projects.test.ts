@@ -246,7 +246,7 @@ test("the shards of the tool tests together hold every piece once", () => {
   }
 });
 
-const workflow = readFileSync(join(house, ".github/workflows/pr-require-checks.yml"), "utf8");
+const workflow = readFileSync(join(house, ".github/workflows/_ci.yml"), "utf8");
 function pathsOfFilter(name: string): string[] {
   const lines = workflow.split("\n").map((line) => line.trim());
   const below = lines.slice(lines.indexOf(`${name}:`) + 1);
