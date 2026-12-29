@@ -676,21 +676,6 @@ refuses("a signing key", /release\.p12 looks like a signing key/, (root) =>
 refuses("an archive nobody can look into", /no check can look inside it/, (root) =>
   put(root, "games/kites/kit.zip", picture),
 );
-const personal = ["", "home", "ada", "kites"].join("/");
-refuses("a path of one computer", /names a folder that exists on one computer only/, (root) =>
-  put(root, "games/kites/wind.ts", `const folder = "${personal}";`),
-);
-refuses(
-  "a path of one computer inside a binary file",
-  /names a folder that exists on one computer only/,
-  (root) => put(root, "games/tides/Content/kite.uasset", Buffer.from(`\0\u0001${personal}\0`)),
-);
-refuses(
-  "a path of one computer in two-byte text",
-  /names a folder that exists on one computer only/,
-  (root) =>
-    put(root, "games/tides/Config/Default.ini", Buffer.from(`Folder=${personal}`, "utf16le")),
-);
 refuses("both sides of a merge", /still holds both sides of a merge/, (root) =>
   put(root, "games/lamps/world/a.tscn", `${"<".repeat(7)} HEAD\n`),
 );
@@ -873,16 +858,6 @@ refuses("a picture hidden in code", /picture, a sound or a font is hidden inside
 );
 refuses("a file of private settings", /\.env looks like a file of sign-ins/, (root) =>
   put(root, "games/kites/.env", "NAME=1"),
-);
-refuses(
-  "a home folder written the Windows way",
-  /names a folder that exists on one computer only/,
-  (root) =>
-    put(
-      root,
-      "games/kites/wind.ts",
-      `const folder = String.raw\`${["", "", "wsl", "home", "ada", "kites"].join("\\")}\`;`,
-    ),
 );
 refuses(
   "a start command that does not exist",

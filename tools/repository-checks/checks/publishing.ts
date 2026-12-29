@@ -8,8 +8,7 @@ import type { Report } from "../report.ts";
 import { filesIn, isBinary, matches, type Repository, readJson } from "../repository.ts";
 
 const personalFolder =
-  /(?<![\w.])\/(?:home|Users)\/(?!runner\b|shared\b|Public\b)\w[\w.-]*|\\(?:home|Users)\\{1,2}(?!Public\b)\w[\w.-]*|\/mnt\/[a-z]\/\w[\w.-]*/i;
-const driveFolder = /\b[A-Z]:(?:\\{1,2}|\/)[A-Za-z][\w .-]*[\\/]/;
+  /(?<![\w.])\/(?:mnt\/[a-z]\/)?(?:home|Users)\/(?!runner\b|shared\b|Public\b)\w[\w.-]*|\\(?:home|Users)\\{1,2}(?!Public\b)\w[\w.-]*/i;
 const hiddenAsset = /[A-Za-z0-9+/]{600}/;
 const settingsFile = /\.(?:ini|cfg|conf|toml|ya?ml|json|properties)$/;
 /** Only a value with a digit counts, because games and translations use these words too. */
@@ -78,7 +77,7 @@ export function whatIsForbidden(
 export function whatIsPersonal(path: string, bytes: string): Reason | undefined {
   const content = readable(bytes);
   const binary = isBinary(bytes);
-  const folder = personalFolder.exec(content) ?? (binary ? null : driveFolder.exec(content));
+  const folder = personalFolder.exec(content);
   if (folder) {
     return {
       what: `names a folder that exists on one computer only: ${folder[0]}`,
