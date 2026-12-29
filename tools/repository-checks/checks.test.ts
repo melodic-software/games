@@ -729,31 +729,24 @@ refuses(
 test("a repository with its own layout can run just the code checks", () => {
   const root = mkdtempSync(join(elsewhere, "code-"));
   askGit(root, "init", "--quiet");
-  const command = (name: string, ...words: string[]) =>
+  const checkCode = () =>
     run(
       "node",
-      [join(house, `tools/repository-checks/commands/${name}.ts`), "--root", root, ...words],
+      [join(house, "tools/repository-checks/commands/check.ts"), "--root", root, "--only", "code"],
       { cwd: house },
     );
   const one = "games/paper-moon/wing.ts";
   const other = "experiments/boats/sail.ts";
-  const body = [
-    "const usualPort = 4730;",
-    "lift(37);",
-    ...Array.from({ length: 8 }, (_, step) => `fold${step}();`),
-  ].join("\n");
-  put(root, one, body);
-  put(root, other, body);
-  const refused = command("check", "--only", "code");
+  const body = Array.from({ length: 10 }, (_, step) => `fold${step}();`).join("\n");
+  put(root, one, `${body}\nconst usualPort = 4730;`);
+  put(root, other, `${body}\n\nopen({ port: 4730 });`);
+  const refused = checkCode();
   assert.equal(refused.status, 1);
   assert.match(refused.output, /port 4730/);
   assert.match(refused.output, /same 10 lines/);
-  const counts = command("values-left", "--counts");
-  assert.equal(counts.status, 0);
-  const perFile = { copiedFacts: 1, copiedLines: 10 };
-  assert.deepEqual(JSON.parse(counts.output), { [one]: perFile, [other]: perFile });
-  put(root, list, JSON.parse(counts.output));
-  const accepted = command("check", "--only", "code");
+  put(root, other, body);
+  put(root, list, { [one]: { copiedLines: 10 }, [other]: { copiedLines: 10 } });
+  const accepted = checkCode();
   assert.equal(accepted.status, 0, accepted.output);
 });
 refuses("a picture hidden in code", /picture, a sound or a font is hidden inside text/, (root) =>

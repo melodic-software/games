@@ -15,13 +15,8 @@ export interface Place {
 export const isNode = (value: unknown): value is Node =>
   typeof value === "object" && value !== null && "type" in value && typeof value.type === "string";
 
-export function parseCode(path: string, code: string) {
-  const { program, comments } = parseSync(path, code);
-  return { nodes: walk({ node: program as unknown as Node, parents: [] }), comments };
-}
-
 export const nodesIn = (path: string, code: string): Generator<Place> =>
-  parseCode(path, code).nodes;
+  walk({ node: parseSync(path, code).program as unknown as Node, parents: [] });
 
 export function textOf(node: Node, interpolation?: string): string | undefined {
   if (node.type === "TemplateLiteral") {
