@@ -16,80 +16,81 @@ const { accepts, refuses, elsewhere } = tryChecks((root) => {
 }, checkNamedValues);
 const fold = "libraries/folding/core/fold.ts";
 const fly = "experiments/paper/fly.ts";
+const land = "experiments/paper/land.ts";
 
-refuses("an unnamed number in an experiment", /fly\.ts:2 .*37 beside \*/, (root) =>
-  put(root, fly, "export function speed(wind) {\n  return wind * 37;\n}"),
-);
-accepts(
-  "a named number and an index in a private repository",
-  (root) => put(root, fly, "const gust = 37; export const speed = (wind) => wind[3] * gust;"),
-  elsewhere,
-);
-refuses("a pattern copied into a second file", /fold\.ts:1 .*pattern .*fly\.ts:1/, (root) => {
-  put(root, fold, "export const shape = /fold-here/g;");
-  put(root, fly, "export const mark = /fold-here/;");
+const claim = "export const usualPort = 4730;";
+
+accepts("unnamed numbers and repeated texts, which a reviewer can list", (root) => {
+  put(root, fold, 'export const shape = /fold-here/g; export const door = "/door"; lift(37);');
+  put(root, fly, 'export const mark = /fold-here/; open("/door"); lift(37);');
 });
-accepts("a pattern used twice in its own file", (root) =>
-  put(root, fold, "export const shape = /fold-here/g; export const mark = /fold-here/;"),
-);
+refuses("a port that two files claim", /fold\.ts:1 .*port 4730.*fly\.ts:1/, (root) => {
+  put(root, fold, claim);
+  put(root, fly, claim);
+});
 refuses("a port in a script that code already claimed", /port 4730.*package\.json/, (root) => {
-  put(root, fold, "export const usualPort = 4730;");
+  put(root, fold, claim);
   put(root, "package.json", { scripts: { play: "vite --port=4730" } });
 });
-accepts("numbers in tests, fixtures and generated code", (root) => {
+accepts("ports in tests, fixtures and generated code", (root) => {
+  put(root, fold, claim);
   for (const path of [
     "throw.test.ts",
     "fixtures/plane.ts",
+    "test/plane.ts",
+    "test-support/plane.ts",
     "fixture-throw.js",
     "generated/throw.ts",
   ]) {
-    put(root, `experiments/paper/${path}`, "launch(37);");
+    put(root, `experiments/paper/${path}`, claim);
   }
 });
 
-const known = { [fly]: { unnamedNumbers: 1 } };
-const flight = "export const turn = (wind) => wind * 37;";
+const known = { [fold]: { copiedFacts: 1 }, [fly]: { copiedFacts: 1 } };
+const claimTwice = (root: string): void => {
+  put(root, fold, claim);
+  put(root, fly, claim);
+};
 
 accepts(
   "the private repository keeps its own counts",
   (root) => {
-    put(root, fly, flight);
+    claimTwice(root);
     put(root, list, known);
   },
   elsewhere,
 );
 refuses("a second fault in a listed file", /2 here, 1 known/, (root) => {
-  put(root, fly, `${flight}\nlaunch(73);`);
+  put(root, fold, `${claim} export const nextPort = 4731;`);
+  put(root, fly, `${claim} export const nextPort = 4731;`);
   put(root, list, known);
 });
-refuses("using one file's allowance in another", /fold\.ts:1 .*37 beside/, (root) => {
-  put(root, fold, flight);
+refuses("using one file's allowance in another", /land\.ts:1 .*port 4730/, (root) => {
+  put(root, fold, claim);
+  put(root, land, claim);
   put(root, list, known);
 });
-refuses("a leftover allowance for a deleted file", /0 of 1 left.*Remove unnamedNumbers/, (root) =>
+refuses("a leftover allowance for a deleted file", /0 of 1 left.*Remove copiedFacts/, (root) =>
   put(root, list, known),
 );
 refuses("a list with a nonnumeric allowance", /bad count/, (root) =>
-  put(root, list, { [fly]: { unnamedNumbers: "many" } }),
+  put(root, list, { [fly]: { copiedFacts: "many" } }),
 );
 
 function onMain(root: string): void {
-  put(root, fly, flight);
+  claimTwice(root);
   put(root, list, known);
   commit(root);
   askGit(root, "update-ref", "refs/remotes/origin/main", "HEAD");
 }
 
-refuses(
-  "raising the count in the same commit as the new fault",
-  /raises unnamedNumbers/,
-  (root) => {
-    onMain(root);
-    put(root, fly, `${flight}\nlaunch(73);`);
-    put(root, list, { [fly]: { unnamedNumbers: 2 } });
-    commit(root);
-  },
-);
+refuses("raising the count in the same commit as the new fault", /raises copiedFacts/, (root) => {
+  onMain(root);
+  put(root, fly, `${claim} export const nextPort = 4731;`);
+  put(root, fold, `${claim} export const nextPort = 4731;`);
+  put(root, list, { [fold]: { copiedFacts: 2 }, [fly]: { copiedFacts: 2 } });
+  commit(root);
+});
 refuses("a clone without the history to compare the list with", /lacks its history/, (root) => {
   onMain(root);
   askGit(root, "update-ref", "-d", "refs/remotes/origin/main");
@@ -97,22 +98,21 @@ refuses("a clone without the history to compare the list with", /lacks its histo
 });
 accepts("removing a fault and its allowance together", (root) => {
   onMain(root);
-  put(root, fly, "export const gust = 37;");
+  put(root, fly, "export {};");
   put(root, list, {});
 });
-const land = "experiments/paper/land.ts";
 accepts("a file that moved takes its allowance along", (root) => {
   onMain(root);
   rmSync(join(root, fly));
-  put(root, land, flight);
-  put(root, list, { [land]: { unnamedNumbers: 1 } });
+  put(root, land, claim);
+  put(root, list, { [fold]: { copiedFacts: 1 }, [land]: { copiedFacts: 1 } });
 });
 refuses(
   "an allowance for a new file beside the old one",
-  /raises unnamedNumbers for .*land/,
+  /raises copiedFacts for .*land/,
   (root) => {
     onMain(root);
-    put(root, land, flight);
-    put(root, list, { ...known, [land]: { unnamedNumbers: 1 } });
+    put(root, land, claim);
+    put(root, list, { ...known, [land]: { copiedFacts: 1 } });
   },
 );

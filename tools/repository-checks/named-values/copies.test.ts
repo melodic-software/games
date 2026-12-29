@@ -10,23 +10,26 @@ const copies = (one: string, other = one) =>
     ...valuesIn("games/kites/press.ts", other).facts,
   ]);
 
-test("a pattern, a long number and a port cannot be copied between games", () => {
+test("a port cannot be claimed twice, and a pattern or a long number is printed only", () => {
   const source = "const usualPort = 4735; f(16777619); name.match(/^[a-z]{4,20}$/);";
   assert.deepEqual(
-    copies(source)
-      .filter(({ refused }) => refused)
-      .map(({ name }) => name),
-    ["port 4735", "number 16777619", "pattern /^[a-z]{4,20}$/"],
+    copies(source).map(({ name, refused }) => [name, refused]),
+    [
+      ["constant usualport = 4735", false],
+      ["port 4735", true],
+      ["number 16777619", false],
+      ["pattern /^[a-z]{4,20}$/", false],
+    ],
   );
 });
 
-test("an address needs one home when at least one file names it", () => {
+test("an address is printed when at least one file names it", () => {
   const use = 'open("/door");';
   assert.deepEqual(copies(use), []);
   for (const named of ['const door = "/door";', 'const ways = { door: "/door" } as const;']) {
     const matches = copies(use + named, use);
     assert.equal(matches.length, 1);
-    assert.equal(matches[0]?.refused, true);
+    assert.equal(matches[0]?.refused, false);
     assert.equal(matches[0]?.places.length, 2);
   }
 });

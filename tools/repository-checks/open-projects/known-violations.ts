@@ -3,7 +3,7 @@ import { type CodeFiles, readJson } from "../repository.ts";
 import { askGit, run } from "../run.ts";
 
 export const list = "tools/repository-checks/open-projects/known-violations.json";
-const checks = ["unnamedNumbers", "copiedFacts", "copiedLines"];
+const checks = ["copiedFacts", "copiedLines"];
 type Check = (typeof checks)[number];
 type Counts = Partial<Record<Check, number>>;
 type Known = Record<string, Counts>;

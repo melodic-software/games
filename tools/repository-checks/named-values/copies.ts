@@ -1,7 +1,7 @@
 import type { Kind } from "./facts.ts";
 import type { FactPlace } from "./values.ts";
 
-const onlyPrinted: readonly Kind[] = ["constant", "file name", "list"];
+const refusedKind: Kind = "port";
 const needsConstant: readonly Kind[] = ["address or key", "file name"];
 
 export function copiesIn(facts: FactPlace[]) {
@@ -13,7 +13,7 @@ export function copiesIn(facts: FactPlace[]) {
     if (needsConstant.includes(first.kind) && !places.some(({ isConstant }) => isConstant)) {
       return [];
     }
-    return [{ name, places, refused: !onlyPrinted.includes(first.kind) }];
+    return [{ name, places, refused: first.kind === refusedKind }];
   });
 }
 

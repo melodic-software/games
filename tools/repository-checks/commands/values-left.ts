@@ -1,7 +1,7 @@
 import { realpathSync } from "node:fs";
 
 import { copiesOfCode } from "../checks/duplicate-code.ts";
-import { namedValues } from "../checks/named-values.ts";
+import { copiedFacts } from "../checks/named-values.ts";
 import { readCommandLine } from "../command-line.ts";
 import { openCode } from "../inspect.ts";
 import { copiesIn, locations } from "../named-values/copies.ts";
@@ -18,8 +18,8 @@ const help = `Shows what still needs a name or a single home. Add --root <folder
   npm run values-left -- <folder>     unnamed numbers by file or folder
   npm run values-left -- <file>       numbers with their lines
   npm run values-left -- --methods    functions that cite the method their numbers come from
-  npm run values-left -- --copies     repeated facts, including those only listed
-  npm run values-left -- --counts     current counts for all three checks, as JSON
+  npm run values-left -- --copies     repeated facts, and which of them are refused
+  npm run values-left -- --counts     current counts of what the checks refuse, as JSON
 `;
 
 const { values, positionals } = readCommandLine(
@@ -43,7 +43,7 @@ const found = readValues(repository);
 
 const linesToPrint = (): string[] => {
   if (values.counts) {
-    const searches = [...namedValues(found), copiesOfCode(repository, report)];
+    const searches = [copiedFacts(found), copiesOfCode(repository, report)];
     if (report.problems.length) {
       report.print();
       process.exitCode = 1;

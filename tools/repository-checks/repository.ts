@@ -121,7 +121,7 @@ export const matches = (path: string, patterns: readonly string[] = []): boolean
 export const isOthersCode = (path: string): boolean =>
   path.split("/").some((part) => layout.foldersForCodeOthersWrote.includes(part));
 
-export const testFiles = ["**/*.{spec,test}.*", "**/fixtures/**"];
+export const testFiles = ["**/*.{spec,test}.*", "**/{fixtures,test,test-support}/**"];
 const outsideSource = [...testFiles, "**/fixture-*", "**/generated/**"];
 export const isHandwritten = (path: string): boolean =>
   !isOthersCode(path) && !matches(path, outsideSource);

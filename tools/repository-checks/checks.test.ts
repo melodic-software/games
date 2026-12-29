@@ -790,7 +790,7 @@ test("a private game cannot copy the public code it uses", () => {
   assert.equal(report.problems.length, 1);
   assert.match(report.problems[0]?.what ?? "", /public tools\/repository-checks\/report.ts/);
 });
-test("a repository with its own layout can run just the three code checks", () => {
+test("a repository with its own layout can run just the code checks", () => {
   const root = mkdtempSync(join(elsewhere, "code-"));
   askGit(root, "init", "--quiet");
   const command = (name: string, ...words: string[]) =>
@@ -802,7 +802,7 @@ test("a repository with its own layout can run just the three code checks", () =
   const one = "games/paper-moon/wing.ts";
   const other = "experiments/boats/sail.ts";
   const body = [
-    "const mark = /fold-here/;",
+    "const usualPort = 4730;",
     "lift(37);",
     ...Array.from({ length: 8 }, (_, step) => `fold${step}();`),
   ].join("\n");
@@ -810,12 +810,11 @@ test("a repository with its own layout can run just the three code checks", () =
   put(root, other, body);
   const refused = command("check", "--only", "code");
   assert.equal(refused.status, 1);
-  assert.match(refused.output, /37 beside argument 1/);
-  assert.match(refused.output, /pattern \/fold-here\//);
+  assert.match(refused.output, /port 4730/);
   assert.match(refused.output, /same 10 lines/);
   const counts = command("values-left", "--counts");
   assert.equal(counts.status, 0);
-  const perFile = { unnamedNumbers: 1, copiedFacts: 1, copiedLines: 10 };
+  const perFile = { copiedFacts: 1, copiedLines: 10 };
   assert.deepEqual(JSON.parse(counts.output), { [one]: perFile, [other]: perFile });
   put(root, list, JSON.parse(counts.output));
   const accepted = command("check", "--only", "code");

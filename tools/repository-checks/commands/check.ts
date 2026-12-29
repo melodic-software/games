@@ -20,7 +20,7 @@ const help = `Looks at every file, checks types, runs every test and opens every
 
   npm run check
   npm run check -- --files-only                    only looks at files
-  npm run check -- --only code --root <folder>     only checks unnamed numbers, repeated facts and copied code
+  npm run check -- --only code --root <folder>     only checks repeated ports and copied code
   npm run check -- --skip-self-tests               skips re-running repository-checks tests
   npm run check -- --only tools                    runs only shared tool/library tests
   npm run check -- --only projects                 runs only game/starter clean-copy checks
