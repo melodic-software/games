@@ -65,7 +65,8 @@ test("no other program gets the port of a server by chance", withNetwork, async 
 
   const other = createServer();
   cleanUp.defer(() => void other.close());
-  await once(other.listen(port + 1), "listening");
+  const takenAnyway = () => undefined;
+  await once(other.listen(port + 1), "listening").catch(takenAnyway);
   assert.notEqual(await findPort(), port + 1);
 });
 
