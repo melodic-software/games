@@ -18,6 +18,7 @@ export type ToGame = WithVariant<Begin> | WithVariant<Change> | Plain<Press> | P
 export type FromGame =
   Plain<Loading> | Plain<Ready> | Plain<Shown> | Plain<Key> | Plain<Escape> | Plain<Failed>;
 
+// Why: Alternate loopback host isolates game shader compilation into its own browser process so the review page stays responsive.
 function twinOf(address: string): string | undefined {
   const twin = new URL(address);
   const other = { "127.0.0.1": "localhost", localhost: "127.0.0.1" }[twin.hostname];
