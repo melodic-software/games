@@ -545,6 +545,8 @@ accepts("an answered experiment that is kept to look at", (root) =>
 );
 
 const light = "games/kites/art/light.svg";
+const recordLicense = "SPDX-License-Identifier: MIT";
+const notLicensed = "SPDX-License-Identifier: LicenseRef-Not-Chosen";
 const editRecord =
   (...edits: [from: string | RegExp, to: string][]) =>
   (root: string): void =>
@@ -581,7 +583,7 @@ refuses(
 refuses(
   "a license that forbids passing it on",
   /has the license "LicenseRef-Fab-Standard", which is not on the list/,
-  editRecord(["LicenseRef-Not-Chosen", "LicenseRef-Fab-Standard"]),
+  editRecord([recordLicense, "SPDX-License-Identifier: LicenseRef-Fab-Standard"]),
 );
 refuses(
   "a web page saved as a picture",
@@ -918,7 +920,6 @@ accepts("settings and words that only talk about passwords", (root) => {
 });
 
 const recordOwner = "SPDX-FileCopyrightText: Melodic Software";
-const recordLicense = "SPDX-License-Identifier: LicenseRef-Not-Chosen";
 const recordSource = "madeFrom: Three circles, no other source";
 refuses(
   "an asset record with a placeholder owner",
@@ -928,7 +929,17 @@ refuses(
 refuses(
   "an asset record with an external URL marked as LicenseRef-Not-Chosen",
   /came from a web address, but uses LicenseRef-Not-Chosen/,
-  editRecord([recordSource, "madeFrom: https://example.com/a.svg"]),
+  editRecord([recordLicense, notLicensed], [recordSource, "madeFrom: https://example.com/a.svg"]),
+);
+refuses(
+  "our own picture without a license where everybody can read it",
+  /uses LicenseRef-Not-Chosen, which is only for private repositories/,
+  editRecord([recordLicense, notLicensed]),
+);
+accepts(
+  "our own picture without a license in a private repository",
+  editRecord([recordLicense, notLicensed]),
+  elsewhere,
 );
 accepts(
   "a third-party web asset with a real redistributable license and maker",
