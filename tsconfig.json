@@ -7,9 +7,15 @@
     "module": "esnext",
     "moduleResolution": "bundler",
     "noEmit": true,
+    "paths": {
+      "@melodic-software/harness-registrar": ["./packages/harness-registrar/src/index.ts"],
+      "@melodic-software/mcp-skills": ["./packages/mcp-skills/src/index.ts"],
+      "@melodic-software/mcp-skills/sdk": ["./packages/mcp-skills/src/sdk-adapter.ts"]
+    },
     "skipLibCheck": true,
     "target": "esnext",
     "types": ["node"]
   },
-  "include": ["experiments", "games", "libraries", "tools"]
+  "include": ["experiments", "games", "libraries", "packages", "servers", "tools"],
+  "exclude": ["**/node_modules", "**/dist"]
 }

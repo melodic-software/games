@@ -1,0 +1,944 @@
+import { writesAcrossDatabases } from "../../kernel/policy/cross-database.mjs";
+import { REMOTE_REFUSALS, tokenizeOrRefuse } from "../../kernel/policy/statement.mjs";
+import {
+  isName,
+  isPunct,
+  isVariable,
+  isWord,
+  readName,
+  skipExpression,
+  skipGroup,
+} from "../../kernel/policy/tokens.mjs";
+import { compareCodeUnits } from "../../kernel/policy/values.mjs";
+
+const GO_PAGE =
+  "https://learn.microsoft.com/en-us/sql/t-sql/language-elements/sql-server-utilities-statements-go";
+const SQLCMD_COMMANDS_PAGE = "https://learn.microsoft.com/en-us/sql/tools/sqlcmd/sqlcmd-commands";
+const PARITY = "parity with the static refusals of the script tier this server replaces";
+
+export const SCRIPT_RULES = Object.freeze({
+  "script-bom": Object.freeze({
+    reason: "the script starts with a byte order mark; send UTF-8 text without one",
+    basis: "script input is UTF-8 with no byte order mark",
+  }),
+  "script-not-utf8": Object.freeze({
+    reason: "the script holds text that has no UTF-8 form",
+    basis: "script input is UTF-8; a lone surrogate has no UTF-8 encoding",
+  }),
+  "script-bidi-control": Object.freeze({
+    reason:
+      "the script holds a Unicode bidirectional control character, which can make the text a reviewer approves read differently from the text that runs",
+    basis:
+      "https://nvd.nist.gov/vuln/detail/CVE-2021-42574; https://www.unicode.org/reports/tr9/ (explicit directional formatting characters)",
+  }),
+  "script-too-large": Object.freeze({
+    reason: "the script is larger than the size cap configured for scripts",
+    basis: "the cap counts UTF-8 bytes",
+  }),
+  "script-empty": Object.freeze({ reason: "the script holds no statement", basis: "judgment" }),
+  "script-unterminated": Object.freeze({
+    reason: "a string literal, delimited identifier or block comment is never closed",
+    basis: "judgment: a split that cannot tell where text ends could send a separator inside it",
+  }),
+  "go-count": Object.freeze({
+    reason: "GO with a count is not supported; write the batch out each time it should run",
+    basis: `${GO_PAGE} (GO [count]); refusing rather than repeating the batch is judgment`,
+  }),
+  "go-line": Object.freeze({
+    reason: "a GO line may hold only GO and comments",
+    basis: `${GO_PAGE} (a statement cannot share the GO line; no semicolon after GO); refusing is judgment`,
+  }),
+  "sqlcmd-command": Object.freeze({
+    reason:
+      "a line starting with a colon is a sqlcmd command, and this server runs no sqlcmd commands",
+    basis: `${SQLCMD_COMMANDS_PAGE}; refusing is judgment`,
+  }),
+  "sqlcmd-variable": Object.freeze({
+    reason: "a sqlcmd scripting variable $(name) is not substituted by this server",
+    basis: `${SQLCMD_COMMANDS_PAGE} (:Setvar); refusing is judgment`,
+  }),
+  "script-unreadable": Object.freeze({
+    reason: "the batch holds text this server and SQL Server may read differently",
+    basis: "judgment: the strict kernel lexer",
+  }),
+  "four-part-name": Object.freeze({
+    reason: "a four-part name reaches a linked server",
+    basis: "script tier static refusals: four-part names",
+  }),
+  "remote-rowset": Object.freeze({
+    reason: "a remote rowset function reaches outside the registered server",
+    basis: "script tier static refusals: the OPENROWSET family",
+  }),
+  "external-rest": Object.freeze({
+    reason: "sp_invoke_external_rest_endpoint sends data to an outside endpoint",
+    basis:
+      "script tier static refusals: external REST; https://learn.microsoft.com/en-us/sql/relational-databases/system-stored-procedures/sp-invoke-external-rest-endpoint-transact-sql",
+  }),
+  "system-procedure": Object.freeze({
+    reason:
+      "EXECUTE of a system or extended procedure, or of a procedure named by a variable, is not allowed",
+    basis: `script tier static refusals: EXECUTE of system or extended procedures; ${GO_PAGE} (a call that is the first statement may omit EXECUTE); the SP_, XP_ and SYS matching and the variable refusal are judgment`,
+  }),
+  "cross-database-call": Object.freeze({
+    reason:
+      "a call to a procedure named with a database part is not allowed; the module check reads the target database only",
+    basis:
+      "judgment: the module check never reads a procedure another database holds, so a three-part call could reach transaction control it did not see; a three-part name of the target database is refused too",
+  }),
+  "cross-database-write": Object.freeze({
+    reason:
+      "a write or DDL on an object named with a database part, a sequence value drawn from one, or a synonym, view or inline function over one, is not allowed; the module check reads the target database only",
+    basis:
+      "judgment: the module check never reads the triggers another database holds, so a write or DDL there could fire transaction control it did not see, and a sequence value survives the rollback (https://learn.microsoft.com/sql/t-sql/functions/next-value-for-transact-sql); " +
+      "targets are what INSERT, UPDATE, DELETE, MERGE, INTO, TRUNCATE TABLE and BULK INSERT name, what CREATE, ALTER or DROP TABLE, EXTERNAL TABLE, SEQUENCE or QUEUE names, " +
+      "the table after ON in an INDEX, STATISTICS or TRIGGER statement, what UPDATE STATISTICS names, what CREATE SYNONYM names after FOR, the sequence after NEXT VALUE FOR, " +
+      "the queue a RECEIVE reads, and the table DBCC CHECKIDENT names, inside a string too; an undelimited reserved word is never a target; " +
+      "a one-part target that is a common table expression over a name with a database part, or over another such expression, counts; " +
+      "an UPDATE or DELETE target also counts when it is the alias of such a name, of such an expression or of a derived table holding either, or the exposed name of such a name written with no alias, in its own query scope, " +
+      "the alias read past a call's arguments, an old-style hint, FOR SYSTEM_TIME and WITH hints, and an unreserved word that may start a statement counted as both alias and exposed name; " +
+      "a subquery, derived table or common table expression body is its own scope; after a FOR SYSTEM_TIME clause it cannot read, every UPDATE or DELETE target of that scope counts; " +
+      "a statement ends at a semicolon, before a top-level INSERT, UPDATE, DELETE or MERGE that starts one, and before a top-level SELECT, DECLARE, PRINT, IF, EXEC, RETURN or RAISERROR after an UPDATE or DELETE, and a doubtful boundary joins two statements; " +
+      "names compare upper-cased without trailing spaces; " +
+      "a view, anywhere in the batch and inside CREATE SCHEMA too, or an inline table-valued function whose definition reads a table source with a database part is refused, since a later batch can write through it; " +
+      "any table source of three or more parts counts, so a three-part name of the target database and a method called on a column in a FROM or APPLY entry are refused too",
+  }),
+  "not-in-transaction": Object.freeze({
+    reason: "a statement that cannot run inside a user transaction is not allowed",
+    basis: [
+      "https://learn.microsoft.com/sql/t-sql/statements/alter-database-transact-sql#remarks",
+      "https://learn.microsoft.com/sql/t-sql/statements/create-database-transact-sql#remarks",
+      "https://learn.microsoft.com/sql/t-sql/statements/drop-database-transact-sql#limitations",
+      "https://learn.microsoft.com/sql/t-sql/statements/backup-transact-sql#remarks",
+      "https://learn.microsoft.com/sql/relational-databases/backup-restore/restore-a-differential-database-backup-sql-server",
+      "https://learn.microsoft.com/sql/t-sql/language-elements/reconfigure-transact-sql#remarks",
+    ].join(" "),
+  }),
+  "use-database": Object.freeze({
+    reason: "USE is not allowed; a script runs in the database it targets",
+    basis: PARITY,
+  }),
+  "dynamic-sql": Object.freeze({
+    reason: "EXECUTE of a string (dynamic SQL) is not allowed",
+    basis: PARITY,
+  }),
+  "while-goto": Object.freeze({ reason: "WHILE and GOTO are not allowed", basis: PARITY }),
+  "commit-without-begin": Object.freeze({
+    reason: "COMMIT without BEGIN TRAN",
+    basis: `${PARITY}: counted over the whole script, a COMMIT beyond the BEGIN TRAN count would commit the server's own transaction`,
+  }),
+  "distributed-transaction": Object.freeze({
+    reason: "BEGIN DISTRIBUTED TRANSACTION is not allowed",
+    basis: PARITY,
+  }),
+  "statement-after-transaction-end": Object.freeze({
+    reason:
+      "after COMMIT or ROLLBACK, only RAISERROR, THROW, PRINT, COMMIT and ROLLBACK may follow in that batch",
+    basis: `${PARITY}: after the script's own COMMIT or ROLLBACK, later statements could run outside the server transaction (https://learn.microsoft.com/sql/t-sql/language-elements/begin-transaction-transact-sql#remarks); an allow-list, so a statement no list names is refused; BEGIN, END, ELSE and IF are read as structure around allowed statements only; a later batch is not sent when the batch before it left @@TRANCOUNT below the runner's levels`,
+  }),
+  "module-transaction-control": Object.freeze({
+    reason: "transaction control in a module body",
+    basis: `${PARITY}: a module the script creates could later run its own COMMIT or ROLLBACK inside the server transaction`,
+  }),
+  "implicit-transactions": Object.freeze({
+    reason:
+      "SET IMPLICIT_TRANSACTIONS ON and SET ANSI_DEFAULTS ON are not allowed; both turn implicit transactions on",
+    basis:
+      "https://learn.microsoft.com/sql/t-sql/statements/set-implicit-transactions-transact-sql#remarks",
+  }),
+  impersonation: Object.freeze({
+    reason:
+      "switching the security context (EXECUTE AS LOGIN or USER, SETUSER) outside a module body is not allowed",
+    basis: "a script runs as the configured write principal and does not change who it runs as",
+  }),
+  "server-operation": Object.freeze({
+    reason: "a statement that acts on the server or reads outside data is not allowed",
+    basis:
+      "SHUTDOWN, KILL, BULK INSERT and external data sources, tables and file formats reach past the target database",
+  }),
+  dbcc: Object.freeze({
+    reason:
+      "only allow-listed read and check DBCC commands are allowed, without the CLEAR or REPAIR_ options",
+    basis:
+      "allow-list: CHECKIDENT, CHECKCONSTRAINTS, SHOW_STATISTICS, CHECKDB, CHECKTABLE, CHECKALLOC, CHECKCATALOG, USEROPTIONS, OPENTRAN, INPUTBUFFER, SQLPERF; " +
+      "SQLPERF CLEAR resets server-wide statistics, which no rollback restores (https://learn.microsoft.com/sql/t-sql/database-console-commands/dbcc-sqlperf-transact-sql); " +
+      "REPAIR_ options need single-user mode and can lose data (https://learn.microsoft.com/sql/t-sql/database-console-commands/dbcc-checkdb-transact-sql), so refusing them is judgment; " +
+      "CHECKIDENT RESEED is rolled back with the dry run (container suite); CHECKIDENT of a variable is refused, since the table it names cannot be read (judgment)",
+  }),
+});
+
+const BIDI_CONTROL = /\p{Bidi_Control}/u;
+
+function refuseScript(rule, { batch, line, keyword } = {}) {
+  const base = SCRIPT_RULES[rule].reason;
+  return {
+    ok: false,
+    rule,
+    reason: keyword === undefined ? base : `${base} (${keyword})`,
+    ...(batch === undefined ? {} : { batch }),
+    ...(line === undefined ? {} : { line }),
+  };
+}
+
+function validateScriptHeader(text, maxBytes) {
+  if (!Number.isSafeInteger(maxBytes) || maxBytes <= 0) {
+    throw new TypeError("splitScript needs maxBytes as a positive integer");
+  }
+  if (typeof text !== "string") {
+    throw new TypeError("splitScript needs the script text as a string");
+  }
+  if (text.startsWith("\ufeff")) {
+    return refuseScript("script-bom", { batch: 0 });
+  }
+  if (!text.isWellFormed()) {
+    return refuseScript("script-not-utf8", { batch: 0 });
+  }
+  if (BIDI_CONTROL.test(text)) {
+    return refuseScript("script-bidi-control", { batch: 0 });
+  }
+  if (new TextEncoder().encode(text).length > maxBytes) {
+    return refuseScript("script-too-large", { batch: 0 });
+  }
+  return undefined;
+}
+
+function stepBlockComment(c, next, state) {
+  if (c === "/" && next === "*") {
+    state.depth += 1;
+    return 1;
+  }
+  if (c === "*" && next === "/") {
+    state.depth -= 1;
+    if (state.depth === 0) {
+      state.mode = "code";
+    }
+    return 1;
+  }
+  return 0;
+}
+
+function quoteCloser(c) {
+  if (c === "'") {
+    return "'";
+  }
+  if (c === "[") {
+    return "]";
+  }
+  if (c === '"') {
+    return '"';
+  }
+  return undefined;
+}
+
+function stepCodeChar(c, next, lineNo, state) {
+  if (c === "-" && next === "-") {
+    return { stop: true };
+  }
+  if (c === "/" && next === "*") {
+    state.mode = "block";
+    state.depth = 1;
+    state.openedAt = lineNo;
+    return { advance: 1, append: " ", content: false };
+  }
+  if (c === "$" && next === "(") {
+    return { refusal: "sqlcmd-variable" };
+  }
+  const close = quoteCloser(c);
+  if (close !== undefined) {
+    state.mode = close;
+    state.openedAt = lineNo;
+  }
+  return { advance: 0, append: c, content: !/\s/u.test(c) };
+}
+
+function stepQuotedChar(c, next, state) {
+  if (c !== state.mode) {
+    return { extra: "", advance: 0 };
+  }
+  if (next === state.mode) {
+    return { extra: c, advance: 1 };
+  }
+  state.mode = "code";
+  return { extra: "", advance: 0 };
+}
+
+function scanLineChar(c, next, lineNo, state) {
+  if (state.mode === "block") {
+    return { advance: stepBlockComment(c, next, state), append: "", content: false };
+  }
+  if (state.mode === "code") {
+    return stepCodeChar(c, next, lineNo, state);
+  }
+  const quoted = stepQuotedChar(c, next, state);
+  return { advance: quoted.advance, append: quoted.extra + c, content: !/\s/u.test(c) };
+}
+
+function scanScriptLine(text, lineStart, lineEnd, lineNo, state) {
+  let residue = "";
+  let lineHasContent = false;
+  for (let i = lineStart; i < lineEnd; i += 1) {
+    const step = scanLineChar(text[i], text[i + 1], lineNo, state);
+    if ("stop" in step) {
+      break;
+    }
+    if ("refusal" in step) {
+      return { refusal: step.refusal };
+    }
+    residue += step.append;
+    if (step.content) {
+      lineHasContent = true;
+    }
+    i += step.advance;
+  }
+  return { residue, lineHasContent };
+}
+
+function classifyGoLine(words, startedInCode, mode, where) {
+  if (!startedInCode || !/^go(?![\p{L}\p{N}_@#$])/iu.test(words)) {
+    return { separator: false };
+  }
+  if (/^go\s+[0-9]/iu.test(words)) {
+    return { refusal: refuseScript("go-count", where) };
+  }
+  if (words.length > 2 || mode !== "code") {
+    return { refusal: refuseScript("go-line", where) };
+  }
+  return { separator: true };
+}
+
+function processScriptLine(text, lineStart, lineEnd, lineNo, ctx) {
+  const where = { batch: ctx.batches.length + 1, line: lineNo };
+  const startedInCode = ctx.state.mode === "code";
+  if (startedInCode && text.slice(lineStart, lineEnd).trimStart().startsWith(":")) {
+    return refuseScript("sqlcmd-command", where);
+  }
+  const scanned = scanScriptLine(text, lineStart, lineEnd, lineNo, ctx.state);
+  if ("refusal" in scanned) {
+    return refuseScript(scanned.refusal, where);
+  }
+  const go = classifyGoLine(scanned.residue.trim(), startedInCode, ctx.state.mode, where);
+  if ("refusal" in go) {
+    return go.refusal;
+  }
+  if (go.separator) {
+    if (ctx.batchContentLines > 0) {
+      ctx.batches.push({ text: text.slice(ctx.batchStart, lineStart), line: ctx.batchLine });
+    }
+    ctx.batchStart = lineEnd + 1;
+    ctx.batchLine = lineNo + 1;
+    ctx.batchContentLines = 0;
+  } else if (scanned.lineHasContent) {
+    ctx.batchContentLines += 1;
+  }
+  return undefined;
+}
+
+export function splitScript(text, { maxBytes } = {}) {
+  const headerRefusal = validateScriptHeader(text, maxBytes);
+  if (headerRefusal !== undefined) {
+    return headerRefusal;
+  }
+
+  const ctx = {
+    batches: [],
+    state: { mode: "code", depth: 0, openedAt: 0 },
+    batchStart: 0,
+    batchLine: 1,
+    batchContentLines: 0,
+  };
+
+  let lineStart = 0;
+  for (let lineNo = 1; lineStart <= text.length; lineNo += 1) {
+    const newline = text.indexOf("\n", lineStart);
+    const lineEnd = newline === -1 ? text.length : newline;
+    const refusal = processScriptLine(text, lineStart, lineEnd, lineNo, ctx);
+    if (refusal !== undefined) {
+      return refusal;
+    }
+    lineStart = lineEnd + 1;
+  }
+
+  if (ctx.state.mode !== "code") {
+    return refuseScript("script-unterminated", {
+      batch: ctx.batches.length + 1,
+      line: ctx.state.openedAt,
+    });
+  }
+  if (ctx.batchContentLines > 0) {
+    ctx.batches.push({ text: text.slice(ctx.batchStart), line: ctx.batchLine });
+  }
+  if (ctx.batches.length === 0) {
+    return refuseScript("script-empty", { batch: 0 });
+  }
+  return { ok: true, batches: ctx.batches };
+}
+
+function isSystemProcedure(parts) {
+  const last = parts.at(-1) ?? "";
+  return last.startsWith("SP_") || last.startsWith("XP_") || parts.at(-2) === "SYS";
+}
+
+const REMOTE_WORDS = REMOTE_REFUSALS.map(([word]) => word);
+const NOT_IN_TRANSACTION = ["BACKUP", "RESTORE", "RECONFIGURE"];
+const MODULE_KINDS = ["PROC", "PROCEDURE", "FUNCTION", "TRIGGER"];
+const DBCC_ALLOWED = [
+  "CHECKIDENT",
+  "CHECKCONSTRAINTS",
+  "SHOW_STATISTICS",
+  "CHECKDB",
+  "CHECKTABLE",
+  "CHECKALLOC",
+  "CHECKCATALOG",
+  "USEROPTIONS",
+  "OPENTRAN",
+  "INPUTBUFFER",
+  "SQLPERF",
+];
+const isStateOption = (t) =>
+  t?.kind === "word" && (t.value === "CLEAR" || t.value.startsWith("REPAIR_"));
+const TRANSACTION_END = ["COMMIT", "ROLLBACK"];
+const TRAN = ["TRAN", "TRANSACTION"];
+const IMPLICIT_ON = ["IMPLICIT_TRANSACTIONS", "ANSI_DEFAULTS"];
+const AFTER_END = ["RAISERROR", "THROW", "PRINT", ...TRANSACTION_END];
+const NAMED_WORDS = [
+  ...AFTER_END,
+  "END",
+  "BEGIN",
+  "ELSE",
+  "IF",
+  "ADD",
+  "ALTER",
+  "BACKUP",
+  "BREAK",
+  "BULK",
+  "CHECKPOINT",
+  "CLOSE",
+  "CONTINUE",
+  "CONVERSATION",
+  "CREATE",
+  "DBCC",
+  "DEALLOCATE",
+  "DECLARE",
+  "DELETE",
+  "DENY",
+  "DIALOG",
+  "DISABLE",
+  "DROP",
+  "ENABLE",
+  "EXEC",
+  "EXECUTE",
+  "FETCH",
+  "FROM",
+  "GET",
+  "GOTO",
+  "GRANT",
+  "INSERT",
+  "INTO",
+  "KILL",
+  "MERGE",
+  "MOVE",
+  "NEXT",
+  "OPEN",
+  "RECEIVE",
+  "RECONFIGURE",
+  "RESTORE",
+  "RETURN",
+  "REVERT",
+  "REVOKE",
+  "SAVE",
+  "SELECT",
+  "SEND",
+  "SET",
+  "SETUSER",
+  "SHUTDOWN",
+  "TRAN",
+  "TRANSACTION",
+  "TRUNCATE",
+  "UPDATE",
+  "UPDATETEXT",
+  "USE",
+  "WAITFOR",
+  "WHILE",
+  "WITH",
+  "WRITETEXT",
+];
+const RAISERROR_OPTIONS = ["LOG", "NOWAIT", "SETERROR"];
+
+const tokenName = (t) =>
+  t.kind === "word" && NAMED_WORDS.includes(t.value)
+    ? t.value
+    : t.kind === "word" || t.kind === "ident"
+      ? "name"
+      : t.kind;
+
+function stepTransactionEnd(tokens, i) {
+  const t = tokens[i];
+  let j = i + 1;
+  if (isWord(tokens[j], "WORK")) {
+    j += 1;
+  } else if (isWord(tokens[j], ...TRAN)) {
+    j += 1;
+    const name = tokens[j];
+    const isTranName =
+      name?.kind === "ident" || (name?.kind === "word" && !NAMED_WORDS.includes(name.value));
+    if (isTranName) {
+      j += 1;
+    }
+  }
+  return t.value === "COMMIT" && isWord(tokens[j], "WITH") && isPunct(tokens[j + 1], "(")
+    ? skipGroup(tokens, j + 1)
+    : { next: j };
+}
+
+function stepRaiserror(tokens, i) {
+  const t = tokens[i];
+  const group = isPunct(tokens[i + 1], "(") ? skipGroup(tokens, i + 1) : { bad: t };
+  if (!("next" in group) || !isWord(tokens[group.next], "WITH")) {
+    return group;
+  }
+  let j = group.next + 1;
+  while (isWord(tokens[j], ...RAISERROR_OPTIONS) && isPunct(tokens[j + 1], ",")) {
+    j += 2;
+  }
+  return isWord(tokens[j], ...RAISERROR_OPTIONS) ? { next: j + 1 } : { bad: tokens[j] ?? t };
+}
+
+function throwArgumentEnd(tokens, j) {
+  if (isWord(tokens[j], "N") && tokens[j + 1]?.kind === "string") {
+    return j + 2;
+  }
+  if (["number", "string"].includes(tokens[j]?.kind) || isVariable(tokens[j])) {
+    return j + 1;
+  }
+  return -1;
+}
+
+function stepThrow(tokens, i) {
+  const t = tokens[i];
+  const first = throwArgumentEnd(tokens, i + 1);
+  if (first === -1) {
+    return { next: i + 1 };
+  }
+  const second = isPunct(tokens[first], ",") ? throwArgumentEnd(tokens, first + 1) : -1;
+  const third =
+    second !== -1 && isPunct(tokens[second], ",") ? throwArgumentEnd(tokens, second + 1) : -1;
+  return third === -1 ? { bad: t } : { next: third };
+}
+
+function stepAfterEnd(tokens, i) {
+  const t = tokens[i];
+  if (isPunct(t, ";") || isWord(t, "ELSE")) {
+    return { next: i + 1 };
+  }
+  if (isWord(t, ...TRANSACTION_END)) {
+    return stepTransactionEnd(tokens, i);
+  }
+  if (isWord(t, "RAISERROR")) {
+    return stepRaiserror(tokens, i);
+  }
+  if (isWord(t, "THROW")) {
+    return stepThrow(tokens, i);
+  }
+  if (isWord(t, "PRINT", "IF")) {
+    return skipExpression(tokens, i + 1);
+  }
+  if (isWord(t, "BEGIN", "END")) {
+    return { next: isWord(tokens[i + 1], "TRY", "CATCH") ? i + 2 : i + 1 };
+  }
+  return { bad: t };
+}
+
+function afterEndRefusal(tokens, start) {
+  let i = start;
+  while (i < tokens.length) {
+    const step = stepAfterEnd(tokens, i);
+    if ("bad" in step) {
+      return step.bad;
+    }
+    i = step.next;
+  }
+  return undefined;
+}
+
+const firstStatement = (tokens) => {
+  let i = 0;
+  while (isPunct(tokens[i], ";")) {
+    i += 1;
+  }
+  return i;
+};
+
+function createdKindAt(tokens) {
+  const i = firstStatement(tokens);
+  if (
+    isWord(tokens[i], "CREATE") &&
+    isWord(tokens[i + 1], "OR") &&
+    isWord(tokens[i + 2], "ALTER")
+  ) {
+    return i + 3;
+  }
+  return isWord(tokens[i], "CREATE", "ALTER") ? i + 1 : tokens.length;
+}
+
+function bodyStart(tokens) {
+  const i = createdKindAt(tokens);
+  if (!isWord(tokens[i], ...MODULE_KINDS)) {
+    return tokens.length;
+  }
+  const as = tokens.findIndex((t, j) => j > i && isWord(t, "AS"));
+  return as === -1 ? tokens.length : as + 1;
+}
+
+function isSystemSynonymAt(tokens, i) {
+  if (!isWord(tokens[i], "CREATE") || !isWord(tokens[i + 1], "SYNONYM")) {
+    return false;
+  }
+  let target = i + 2;
+  while (target < tokens.length && !isWord(tokens[target], "FOR")) {
+    target += 1;
+  }
+  return target === tokens.length || isSystemProcedure(readName(tokens, target + 1));
+}
+
+const execTarget = (tokens, i) =>
+  isVariable(tokens[i + 1]) && isPunct(tokens[i + 2], "=") ? i + 3 : i + 1;
+
+function isSystemExecAt(tokens, i) {
+  if (!isWord(tokens[i], "EXEC", "EXECUTE")) {
+    return false;
+  }
+  const target = execTarget(tokens, i);
+  return isVariable(tokens[target]) || isSystemProcedure(readName(tokens, target));
+}
+
+function matchSystemProcedure(tokens) {
+  if (isSystemProcedure(readName(tokens, firstStatement(tokens)))) {
+    return true;
+  }
+  for (let i = 0; i < tokens.length; i += 1) {
+    if (isSystemSynonymAt(tokens, i) || isSystemExecAt(tokens, i)) {
+      return true;
+    }
+  }
+  return undefined;
+}
+
+function findDbccWithOption(tokens, start, command) {
+  if (!isWord(tokens[start], "WITH")) {
+    return undefined;
+  }
+  for (let j = start + 1; tokens[j]?.kind === "word" || isPunct(tokens[j], ","); j += 1) {
+    if (isStateOption(tokens[j])) {
+      return `${command} ${tokens[j].value}`;
+    }
+  }
+  return undefined;
+}
+
+function matchDbccAt(tokens, i) {
+  if (!isWord(tokens[i + 1], ...DBCC_ALLOWED)) {
+    return true;
+  }
+  const command = tokens[i + 1].value;
+  if (command === "CHECKIDENT" && isPunct(tokens[i + 2], "(") && isVariable(tokens[i + 3])) {
+    return "CHECKIDENT of a variable";
+  }
+  let j = i + 2;
+  if (isPunct(tokens[j], "(")) {
+    const group = skipGroup(tokens, j);
+    if ("bad" in group) {
+      return true;
+    }
+    const option = tokens.slice(j, group.next).find(isStateOption);
+    if (option !== undefined) {
+      return `${command} ${option.value}`;
+    }
+    j = group.next;
+  }
+  return findDbccWithOption(tokens, j, command);
+}
+
+function matchDbcc(tokens) {
+  for (let i = 0; i < tokens.length; i += 1) {
+    if (!isWord(tokens[i], "DBCC")) {
+      continue;
+    }
+    const found = matchDbccAt(tokens, i);
+    if (found !== undefined) {
+      return found;
+    }
+  }
+  return undefined;
+}
+
+const BATCH_RULES = [
+  [
+    "four-part-name",
+    (tokens) =>
+      tokens.some((_t, i) => !isPunct(tokens[i - 1], ".") && readName(tokens, i).length >= 4),
+  ],
+  ["remote-rowset", (tokens) => tokens.find((t) => isWord(t, ...REMOTE_WORDS))?.value],
+  [
+    "external-rest",
+    (tokens) =>
+      tokens.some((t) => isName(t) && t.value.toUpperCase() === "SP_INVOKE_EXTERNAL_REST_ENDPOINT"),
+  ],
+  ["system-procedure", matchSystemProcedure],
+  ["cross-database-call", (tokens) => callNames(tokens).some((parts) => parts.length >= 3)],
+  ["cross-database-write", (tokens) => writesAcrossDatabases(tokens)],
+  [
+    "not-in-transaction",
+    (tokens) => {
+      for (let i = 0; i < tokens.length; i += 1) {
+        if (isWord(tokens[i], ...NOT_IN_TRANSACTION)) {
+          return tokens[i].value;
+        }
+        if (isWord(tokens[i], "ALTER", "CREATE", "DROP") && isWord(tokens[i + 1], "DATABASE")) {
+          return `${tokens[i].value} DATABASE`;
+        }
+      }
+      return undefined;
+    },
+  ],
+  ["use-database", (tokens) => tokens.some((t) => isWord(t, "USE"))],
+  [
+    "dynamic-sql",
+    (tokens) => tokens.some((t, i) => isWord(t, "EXEC", "EXECUTE") && isPunct(tokens[i + 1], "(")),
+  ],
+  ["while-goto", (tokens) => tokens.find((t) => isWord(t, "WHILE", "GOTO"))?.value],
+  [
+    "distributed-transaction",
+    (tokens) => tokens.some((t, i) => isWord(t, "BEGIN") && isWord(tokens[i + 1], "DISTRIBUTED")),
+  ],
+  [
+    "commit-without-begin",
+    (tokens, count) => {
+      const end = bodyStart(tokens);
+      for (let i = 0; i < end; i += 1) {
+        if (isWord(tokens[i], "BEGIN") && isWord(tokens[i + 1], ...TRAN)) {
+          count.begins += 1;
+        }
+        if (isWord(tokens[i], "COMMIT")) {
+          count.commits += 1;
+          if (count.commits > count.begins) {
+            return true;
+          }
+        }
+      }
+      return undefined;
+    },
+  ],
+  [
+    "statement-after-transaction-end",
+    (tokens) => {
+      const end = bodyStart(tokens);
+      const from = tokens.findIndex((t, i) => i < end && isWord(t, ...TRANSACTION_END));
+      if (from === -1) {
+        return undefined;
+      }
+      const bad = afterEndRefusal(tokens, from);
+      return bad === undefined ? undefined : `${tokenName(bad)} after ${tokens[from].value}`;
+    },
+  ],
+  [
+    "module-transaction-control",
+    (tokens) => {
+      const start = bodyStart(tokens);
+      return tokens.some((_t, i) => i >= start && transactionControlAt(tokens, i) !== undefined);
+    },
+  ],
+  [
+    "implicit-transactions",
+    (tokens) => {
+      const end = bodyStart(tokens);
+      for (let i = 0; i < end; i += 1) {
+        if (!isWord(tokens[i], "SET")) {
+          continue;
+        }
+        const options = [];
+        let j = i + 1;
+        while (tokens[j]?.kind === "word") {
+          options.push(tokens[j].value);
+          j += 1;
+          if (!isPunct(tokens[j], ",")) {
+            break;
+          }
+          j += 1;
+        }
+        const option = options.find((name) => IMPLICIT_ON.includes(name));
+        if (option !== undefined && isWord(tokens[j], "ON")) {
+          return `SET ${option} ON`;
+        }
+      }
+      return undefined;
+    },
+  ],
+  [
+    "impersonation",
+    (tokens) => {
+      if (tokens.some((t) => isWord(t, "SETUSER"))) {
+        return "SETUSER";
+      }
+      const end = bodyStart(tokens);
+      for (let i = 0; i < end; i += 1) {
+        if (
+          isWord(tokens[i], "EXEC", "EXECUTE") &&
+          isWord(tokens[i + 1], "AS") &&
+          isWord(tokens[i + 2], "LOGIN", "USER")
+        ) {
+          return `EXECUTE AS ${tokens[i + 2].value}`;
+        }
+      }
+      return undefined;
+    },
+  ],
+  [
+    "server-operation",
+    (tokens) => {
+      for (let i = 0; i < tokens.length; i += 1) {
+        const [t, next] = [tokens[i], tokens[i + 1]];
+        if (isWord(t, "SHUTDOWN", "KILL")) {
+          return t.value;
+        }
+        if (isWord(t, "BULK") && isWord(next, "INSERT")) {
+          return "BULK INSERT";
+        }
+        if (
+          isWord(t, "CREATE", "ALTER") &&
+          isWord(next, "EXTERNAL") &&
+          isWord(tokens[i + 2], "DATA", "TABLE", "FILE")
+        ) {
+          return `${t.value} EXTERNAL ${tokens[i + 2].value}`;
+        }
+      }
+      return undefined;
+    },
+  ],
+  ["dbcc", matchDbcc],
+];
+
+export function checkScript(text, options) {
+  const split = splitScript(text, options);
+  if (!split.ok) {
+    return split;
+  }
+  const count = { begins: 0, commits: 0 };
+  for (const [index, { text: batchText, line }] of split.batches.entries()) {
+    const where = { batch: index + 1, line };
+    const tokenized = tokenizeOrRefuse(batchText, { strict: true });
+    if ("refusal" in tokenized) {
+      return {
+        ...refuseScript("script-unreadable", where),
+        reason: `${SCRIPT_RULES["script-unreadable"].reason}: ${tokenized.refusal.reason}`,
+      };
+    }
+    const { tokens } = tokenized;
+    for (const [rule, match] of BATCH_RULES) {
+      const found = match(tokens, count);
+      if (found) {
+        return refuseScript(rule, {
+          ...where,
+          ...(typeof found === "string" ? { keyword: found } : {}),
+        });
+      }
+    }
+  }
+  return split;
+}
+
+function callNames(tokens) {
+  const calls = [];
+  if (!isWord(tokens[firstStatement(tokens)], ...NAMED_WORDS)) {
+    calls.push(readName(tokens, firstStatement(tokens)));
+  }
+  for (let i = 0; i < tokens.length; i += 1) {
+    if (!isWord(tokens[i], "EXEC", "EXECUTE") || isWord(tokens[i + 1], "AS")) {
+      continue;
+    }
+    calls.push(readName(tokens, execTarget(tokens, i)));
+  }
+  return calls.filter((parts) => parts.length > 0 && parts.at(-1) !== "");
+}
+
+export function calledProcedures(batches, { strict = true } = {}) {
+  const names = new Set();
+  for (const { text } of batches) {
+    const tokenized = tokenizeOrRefuse(text, { strict });
+    const tokens = "tokens" in tokenized ? tokenized.tokens : [];
+    for (const parts of callNames(tokens)) {
+      names.add(parts.at(-1));
+    }
+  }
+  return [...names].sort(compareCodeUnits);
+}
+
+export function createdProcedures(batches) {
+  const names = new Set();
+  for (const { text } of batches) {
+    const { tokens } = tokenizeOrRefuse(text, { strict: true });
+    for (let i = 0; i < tokens.length; i += 1) {
+      if (isWord(tokens[i], "CREATE", "ALTER") && isWord(tokens[i + 1], "PROC", "PROCEDURE")) {
+        names.add(readName(tokens, i + 2).at(-1));
+      }
+    }
+  }
+  names.delete(undefined);
+  return [...names].sort(compareCodeUnits);
+}
+
+export function commitCount(batches) {
+  let commits = 0;
+  for (const { text } of batches) {
+    commits += tokenizeOrRefuse(text, { strict: true }).tokens.filter((t) =>
+      isWord(t, "COMMIT"),
+    ).length;
+  }
+  return commits;
+}
+
+function transactionControlAt(tokens, i) {
+  if (isWord(tokens[i], ...TRANSACTION_END)) {
+    return tokens[i].value;
+  }
+  if (isWord(tokens[i], "BEGIN") && isWord(tokens[i + 1], ...TRAN, "DISTRIBUTED")) {
+    return `BEGIN ${tokens[i + 1].value}`;
+  }
+  if (isWord(tokens[i], "SAVE") && isWord(tokens[i + 1], ...TRAN)) {
+    return `SAVE ${tokens[i + 1].value}`;
+  }
+  return undefined;
+}
+
+function matchModuleControlAt(tokens, i) {
+  const control = transactionControlAt(tokens, i);
+  if (control !== undefined) {
+    return control;
+  }
+  if (isWord(tokens[i], "EXEC", "EXECUTE")) {
+    const target = execTarget(tokens, i);
+    if (isPunct(tokens[target], "(") || isVariable(tokens[target])) {
+      return "dynamic SQL";
+    }
+  }
+  return undefined;
+}
+
+export function moduleTransactionControl(definition) {
+  if (typeof definition !== "string" || definition.trim() === "") {
+    return "a definition this login cannot read";
+  }
+  const tokenized = tokenizeOrRefuse(definition);
+  if ("refusal" in tokenized) {
+    return "an unreadable definition";
+  }
+  const { tokens } = tokenized;
+  for (let i = 0; i < tokens.length; i += 1) {
+    const found = matchModuleControlAt(tokens, i);
+    if (found !== undefined) {
+      return found;
+    }
+  }
+  if (callNames(tokens).some((parts) => parts.length >= 3)) {
+    return "a cross-database call";
+  }
+  return undefined;
+}

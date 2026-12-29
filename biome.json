@@ -25,7 +25,9 @@
         "libraries/browser-launcher/node/fake-pointer-lock.ts",
         "tools/page-audit/node/text-faults.ts",
         "experiments/**",
-        "games/**"
+        "games/**",
+        "{packages,servers}/**",
+        "scripts/**"
       ],
       "linter": {
         "rules": {
