@@ -23,6 +23,9 @@ function* fragments(repository: CodeFiles, report: Report): Generator<Copy> {
     return;
   }
   for (const { firstFile, secondFile } of pairs) {
+    if (firstFile.name === secondFile.name) {
+      continue;
+    }
     yield fragment(firstFile, secondFile);
     yield fragment(secondFile, firstFile);
   }
