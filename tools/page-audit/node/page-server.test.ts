@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
-import { chmodSync, globSync, mkdirSync, readdirSync, rmSync } from "node:fs";
+import { chmodSync, globSync, mkdirSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { createServer } from "node:net";
 import { dirname, join } from "node:path";
 import { describe, test } from "node:test";
 import { setTimeout as pause } from "node:timers/promises";
@@ -46,6 +47,26 @@ test("a server starts in the folder that it was given", withNetwork, async () =>
   );
   assert.equal(await server.waitUntilReady(), false);
   assert.ok(server.describeProblem()?.endsWith(`It said: ${folder}`));
+});
+
+test("no other program gets the port of a server by chance", withNetwork, async () => {
+  await using cleanUp = new AsyncDisposableStack();
+  const findPort = async () => {
+    const server = await startServer(
+      { url, serve: "true {port}", patienceMilliseconds: 1 },
+      cleanUp,
+    );
+    return Number(new URL(server.url).port);
+  };
+  const range = readFileSync("/proc/sys/net/ipv4/ip_local_port_range", "utf8");
+  const [firstAutomatic = 0] = range.split(/\s/).map(Number);
+  const port = await findPort();
+  assert.ok(port < firstAutomatic);
+
+  const other = createServer();
+  cleanUp.defer(() => void other.close());
+  await once(other.listen(port + 1), "listening");
+  assert.notEqual(await findPort(), port + 1);
 });
 
 async function describeAfter(

@@ -1,6 +1,7 @@
 import { spawn } from "node:child_process";
+import { randomInt } from "node:crypto";
 import { once } from "node:events";
-import { type AddressInfo, createServer } from "node:net";
+import { createServer } from "node:net";
 import { constants } from "node:os";
 import { setTimeout as pause } from "node:timers/promises";
 import { stripVTControlCharacters } from "node:util";
@@ -53,12 +54,25 @@ export async function waitForAnswer(url: string, signal: AbortSignal): Promise<b
   return false;
 }
 
-async function findFreePort(): Promise<number> {
+const firstPort = 20_000;
+const firstPortGivenByLinux = 32_768;
+let nextPort = randomInt(firstPort, firstPortGivenByLinux);
+
+async function findPortNotGivenByLinux(): Promise<number> {
+  const port = nextPort;
+  nextPort = port + 1 < firstPortGivenByLinux ? port + 1 : firstPort;
   const probe = createServer();
-  await once(probe.listen(0), "listening");
-  const { port } = probe.address() as AddressInfo;
-  probe.close();
-  return port;
+  try {
+    await once(probe.listen(port), "listening");
+    return port;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "EADDRINUSE") {
+      throw error;
+    }
+  } finally {
+    probe.close();
+  }
+  return findPortNotGivenByLinux();
 }
 
 export interface PageServer extends AsyncDisposable {
@@ -93,7 +107,7 @@ export async function startServer(
   { url, serve, patienceMilliseconds, startsIn }: Given,
   cleanUp: AsyncDisposableStack,
 ): Promise<PageServer> {
-  const port = String(await findFreePort());
+  const port = String(await findPortNotGivenByLinux());
   let stop = async () => {};
   cleanUp.defer(() => stop());
 
