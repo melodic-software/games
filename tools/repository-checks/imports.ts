@@ -13,7 +13,8 @@ export interface Import {
   readonly isTypeOnly: boolean;
 }
 
-const typeStatement = /(?:^|[;\n])[^\S\n]*(?:import|export)\s+type\s[^;"']*\bfrom\s*$/;
+const typeStatement =
+  /(?:^|[;\n])[^\S\n]*(?:import|export)\s+type(?![\w$]|\s*(?:,|from\s*$))[^;"']*\bfrom\s*$/;
 
 export const isCode = (path: string): boolean => /\.[cm]?[jt]sx?$/.test(path);
 
