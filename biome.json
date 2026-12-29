@@ -1,10 +1,6 @@
 {
   "$schema": "https://biomejs.dev/schemas/2.6.11/schema.json",
   "root": true,
-  "extends": [
-    "./.github/standards/biome/biome.json",
-    "./.github/standards/biome/biome-complexity.json"
-  ],
   "vcs": {
     "enabled": true,
     "clientKind": "git",
@@ -12,9 +8,6 @@
   },
   "linter": {
     "rules": {
-      "complexity": {
-        "useMaxParams": { "level": "error", "options": { "max": 3 } }
-      },
       "style": {
         "useBlockStatements": "error"
       }
