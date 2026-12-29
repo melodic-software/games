@@ -1,5 +1,5 @@
 {
-  "$schema": "https://raw.githubusercontent.com/melodic-software/games/main/libraries/command-runtime/schemas/tool.schema.json",
+  "$schema": "https://raw.githubusercontent.com/melodic-software/tools/main/libraries/command-runtime/schemas/tool.schema.json",
   "summary": "Find words on a page that are cut off, spill out, lie over each other or were never translated",
   "input": {
     "type": "object",

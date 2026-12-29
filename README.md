@@ -1,6 +1,6 @@
-# games
+# tools
 
-Shared game tools, experiments, and games that are free for everybody to see. Any engine or none, 2D or 3D, with their pictures, sounds and models.
+Shared tools and libraries, including the starters and engine checks for games. There is also room for experiments, and for games that are free for everybody to see. Any engine or none, 2D or 3D, with their pictures, sounds and models.
 
 ```sh
 npm ci            # installs the packages
@@ -47,10 +47,10 @@ npm run new -- games/<name> --engine <engine> --may-be-sold yes --root ../<name>
 npm run check -- --root ../<name>   # a fresh private repository has no hooks or CI yet
 ```
 
-Link a shared library from a sibling checkout (run `npm ci` here first if needed). A `git pull` here updates the linked game; pin a version with `git worktree add ../games-for-<game> <commit>` and link that worktree. Anyone cloning the private repository needs this repository beside it:
+Link a shared library from a sibling checkout (run `npm ci` here first if needed). A `git pull` here updates the linked game; pin a version with `git worktree add ../tools-for-<game> <commit>` and link that worktree. Anyone cloning the private repository needs this repository beside it:
 
 ```sh
-npm install ../games/libraries/<part> --workspace games/<game>
+npm install ../tools/libraries/<part> --workspace games/<game>
 ```
 
 Browser games linking a sibling checkout need `vite.config.ts` to allow the sibling path and avoid bundling two copies of `three`:
@@ -60,7 +60,7 @@ import { defineConfig, searchForWorkspaceRoot } from "vite";
 
 export default defineConfig({
   resolve: { dedupe: ["three"] },
-  server: { fs: { allow: [searchForWorkspaceRoot(process.cwd()), "../../../games"] } },
+  server: { fs: { allow: [searchForWorkspaceRoot(process.cwd()), "../../../tools"] } },
 });
 ```
 
