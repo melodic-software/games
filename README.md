@@ -18,7 +18,6 @@ What it cannot do is printed as `NOT CHECKED`. Nobody has opened the Unity and U
 | `libraries/` | What games and tools build on, such as controls, sliders for values, or a small web server |
 | `tools/` | What people and agents start: they look at pages, make pictures or show choices. `tools/command-runner/` starts them |
 | `tools/repository-checks/` | What looks at this repository, and the starters for new games |
-| `docs/adr/` | Decisions that code cannot show |
 
 A library or a tool is one package. Its folders say where the code runs: `core/` anywhere, `browser/` in a page, `node/` on a computer, `commands/` from a shell. `schemas/` holds its file formats.
 
