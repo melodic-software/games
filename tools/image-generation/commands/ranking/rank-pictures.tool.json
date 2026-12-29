@@ -1,5 +1,5 @@
 {
-  "$schema": "https://raw.githubusercontent.com/melodic-software/games/main/libraries/command-runtime/schemas/tool.schema.json",
+  "$schema": "https://raw.githubusercontent.com/melodic-software/tools/main/libraries/command-runtime/schemas/tool.schema.json",
   "summary": "Open a page where a person ranks pictures by gut feeling, one key for each",
   "input": {
     "type": "object",

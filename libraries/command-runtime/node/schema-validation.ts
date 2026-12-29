@@ -46,7 +46,7 @@ const partOf = (whole: unknown, pointer: string): unknown =>
 
 // Why: a repository without its own schemas can still use toolbox settings and events.
 const own = findIn(join(import.meta.dirname, "../schemas"), "*.schema.json");
-const webAddress = "https://raw.githubusercontent.com/melodic-software/games/main/";
+const webAddress = "https://raw.githubusercontent.com/melodic-software/tools/main/";
 const contractsIn = (root: string): string[] =>
   findIn(root, "{experiments,libraries,tools}/*/schemas/*.schema.json");
 

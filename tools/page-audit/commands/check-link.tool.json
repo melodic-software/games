@@ -1,5 +1,5 @@
 {
-  "$schema": "https://raw.githubusercontent.com/melodic-software/games/main/libraries/command-runtime/schemas/tool.schema.json",
+  "$schema": "https://raw.githubusercontent.com/melodic-software/tools/main/libraries/command-runtime/schemas/tool.schema.json",
   "summary": "Open an address, wait until the page is ready, and give the link only when nothing is broken",
   "input": {
     "type": "object",

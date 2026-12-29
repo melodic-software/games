@@ -382,7 +382,7 @@ test("a repository uses the tools and formats of another one, and its own come f
       typeof content === "string" ? content : JSON.stringify(content),
     );
   };
-  const home = "https://raw.githubusercontent.com/melodic-software/games/main/experiments/berries";
+  const home = "https://raw.githubusercontent.com/melodic-software/tools/main/experiments/berries";
   const sum = (name: string) => ({
     type: "object",
     required: [name],
