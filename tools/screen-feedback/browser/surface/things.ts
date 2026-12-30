@@ -29,10 +29,17 @@ export function showsNothing(element: Element): boolean {
   );
 }
 
+// Why: such a layer only takes the clicks, and the person does not see it.
+const isEmptyLayer = (element: Element): boolean =>
+  element.childElementCount === 0 &&
+  !element.matches("input, select, textarea") &&
+  showsNothing(element);
+
 /** What a person means who points there. */
 export function thingAt({ x, y }: Point, host: Element): Element | undefined {
   const all = document.elementsFromPoint(x, y).filter((one) => one !== host);
-  const [first] = all;
+  const seen = all.find((one) => !isEmptyLayer(one));
+  const first = seen && all[0] && !seen.contains(all[0]) ? seen : all[0];
   // Why: a film often lies beneath a layer that only takes the clicks.
   const film = all.find((one) => one instanceof HTMLVideoElement);
   if (!first || (film && all.slice(0, all.indexOf(film)).every(showsNothing))) {
@@ -59,6 +66,15 @@ const common = (one: Sides, other: Sides): number =>
   });
 
 const boxOf = (element: Element): DOMRect => element.getBoundingClientRect();
+// Why: a paragraph is as wide as the page, and who draws around its words does not draw around all of it.
+function boxesOf(element: Element): DOMRect[] {
+  if (!hasOwnText(element)) {
+    return [boxOf(element)];
+  }
+  const words = new Range();
+  words.selectNodeContents(element);
+  return [boxOf(element), words.getBoundingClientRect()];
+}
 const mostCovered = 8;
 const slack = 2;
 
@@ -84,16 +100,19 @@ interface Touched {
 }
 function touchedIn(element: Element, box: DOMRect, host: Element): Touched[] {
   const own = boxOf(element);
-  const both = common(own, box);
-  if (element === host || (areaOf(own) > 0 && both === 0)) {
+  if (element === host || (areaOf(own) > 0 && common(own, box) === 0)) {
     return [];
   }
+  const parts = boxesOf(element).map((one) => ({
+    own: areaOf(one),
+    both: common(one, box),
+  }));
   const children = element.matches(drawn) ? [] : [...element.children];
   return [
     {
       element,
-      share: both / (areaOf(own) + areaOf(box) - both),
-      inside: both / (areaOf(own) || 1),
+      share: Math.max(...parts.map((part) => part.both / (part.own + areaOf(box) - part.both))),
+      inside: Math.max(...parts.map((part) => part.both / (part.own || 1))),
     },
     ...children.flatMap((child) => touchedIn(child, box, host)),
   ];

@@ -347,6 +347,48 @@ suite("marks", { concurrency: 4 }, () => {
     assert.match(about, /^an arrow from #row-2, .+ to #row-25, /);
   });
 
+  test("a rectangle around words is about their paragraph", inBrowser, async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const { page, person, run } = await stageWith(
+      cleanUp,
+      `<h1>Bays</h1><p id="first">Bay one is free</p><p id="second">Bay two is free</p>`,
+    );
+    const { x, y, height } = (await page.locator("#second").boundingBox()) ?? assert.fail();
+    await useTool(page, person, "Point");
+    await byMouse(
+      page,
+      [
+        { x: x - 4, y: y - 4 },
+        { x: x + 160, y: y + height + 4 },
+      ],
+      nowhere,
+    );
+    await person.press("Send now");
+    await person.seesNoLonger("Add");
+    const { about } = await lastSent(run);
+    assert.match(about, /around #second$/);
+    assert.doesNotMatch(about, /\[/);
+  });
+
+  test("a click means what the person sees there", inBrowser, async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const { page, person, run } = await stageWith(
+      cleanUp,
+      `<style>:disabled { pointer-events: none }</style><button id="pay" disabled>Pay</button>
+      <div style="position: relative"><p id="under">Under a layer</p><a href="#" style="position: absolute; inset: 0"></a></div>`,
+    );
+    for (const selector of ["#pay", "#under"]) {
+      await comment(page, person, selector);
+    }
+    await person.press("Send all");
+    await person.sees("Sent");
+    const { comments } = (await run(["comments"])).answer;
+    assert.deepEqual(
+      comments.map(({ about }: Told) => about),
+      ['#pay, "[Pay]"', '#under, "[Under a layer]"'],
+    );
+  });
+
   test("a mark goes with a thing that a script moves in an animation", inBrowser, async () => {
     await using cleanUp = new AsyncDisposableStack();
     const { page, person } = await stageWith(cleanUp, cards);

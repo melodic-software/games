@@ -4,9 +4,10 @@ import type { Comment, Spot } from "./generated/feedback-log.ts";
 import { readSelectors, type Selectors } from "./selectors.ts";
 import { kindOf } from "./shapes.ts";
 
-function thingOf(selectors: Selectors | undefined): string {
+function thingOf(selectors: Selectors | undefined, isAllOfIt = true): string {
   const { path, quote, name } = readSelectors(selectors);
-  const said = quote ? `"${quote.prefix ?? ""}[${quote.exact}]${quote.suffix ?? ""}"` : undefined;
+  const exact = isAllOfIt ? `[${quote?.exact}]` : quote?.exact;
+  const said = quote ? `"${quote.prefix ?? ""}${exact}${quote.suffix ?? ""}"` : undefined;
   return [path, said, name].filter(Boolean).join(", ") || "the whole page";
 }
 
@@ -15,7 +16,8 @@ function markedOn({ selector, "sf:covers": covers }: Spot): string {
   const drawn = shape ? `a ${kindOf(shape)} in ` : "";
   const around = covers ? ` around ${covers.join(" and ")}` : "";
   const time = seconds === undefined ? "" : ` at ${seconds} s`;
-  return `${drawn}${thingOf(selector)}${around}${time}`;
+  // Why: only what lies in the drawing is meant then, and the words are of all that is around it.
+  return `${drawn}${thingOf(selector, covers === undefined)}${around}${time}`;
 }
 
 function aboutSpot(comment: Comment, spot: Spot): string {
