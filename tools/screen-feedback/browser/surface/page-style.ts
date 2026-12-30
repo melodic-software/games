@@ -184,20 +184,10 @@ function styleOn({ ground, isPlain, painter }: Canvas, declared: Declared): Page
   };
 }
 
-function withAllAround(element: Element | undefined): Element[] {
-  const all = new Set<Element>([document.documentElement, document.body].filter(Boolean));
-  for (let at = element; at; at = at.parentElement ?? undefined) {
-    all.add(at);
-  }
-  return [...all];
-}
-
 export interface Reading extends Seen {
   readonly style: PageStyle;
   /** The page wrote down for the tool how it looks. */
   readonly isDeclared: boolean;
-  /** Whatever changes the look of these may change the look of the page. */
-  readonly owners: readonly Element[];
 }
 /** How the page looks now. It only reads, so the page cannot notice. */
 export function readPageStyle(host: Element): Reading {
@@ -211,7 +201,6 @@ export function readPageStyle(host: Element): Reading {
   const painter = owner === root ? (body ?? root) : owner;
   return {
     ...seen,
-    owners: withAllAround(seen.ground?.owner),
     isDeclared: Object.keys(declared).length > 0,
     style: {
       ...(getComputedStyle(root).direction === "rtl" && { isFromRight: true }),
@@ -231,7 +220,7 @@ interface Watched {
   readonly signal: AbortSignal;
 }
 /** Calls when the page may look different from before. On a page that stands still nothing runs. */
-export function watchPageStyle(changed: () => void, { tool, signal }: Watched) {
+export function watchPageStyle(changed: () => void, { tool, signal }: Watched): void {
   let frame: number | undefined;
   let rest: ReturnType<typeof setTimeout> | undefined;
   let last = -restMilliseconds;
@@ -251,7 +240,14 @@ export function watchPageStyle(changed: () => void, { tool, signal }: Watched) {
       }, wait);
     }
   }
+  // Why: an app can draw itself long after the page has loaded, and any element in it can carry the theme.
   const changes = new MutationObserver(soon);
+  changes.observe(document, {
+    subtree: true,
+    childList: true,
+    attributes: true,
+    characterData: true,
+  });
   matchMedia("(prefers-color-scheme: dark)").addEventListener("change", soon, {
     signal,
   });
@@ -268,21 +264,4 @@ export function watchPageStyle(changed: () => void, { tool, signal }: Watched) {
       cancelAnimationFrame(frame);
     }
   });
-  return {
-    follow(owners: readonly Element[]): void {
-      changes.disconnect();
-      for (const owner of owners) {
-        changes.observe(owner, { attributes: true });
-      }
-      if (document.head) {
-        const all = {
-          childList: true,
-          subtree: true,
-          characterData: true,
-          attributes: true,
-        };
-        changes.observe(document.head, all);
-      }
-    },
-  };
 }

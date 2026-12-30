@@ -267,6 +267,10 @@
   .desk:has(.settings:not([hidden])) {
     max-height: calc(100vh - 24px);
   }
+  /* Why: there is no room for both. The editor and its words are back when the menu closes. */
+  .desk:has(.settings:not([hidden])) ~ .editor {
+    visibility: hidden;
+  }
 }
 .writing:not(:has(.writing-says :not(:empty))) .writing-foot {
   display: none;

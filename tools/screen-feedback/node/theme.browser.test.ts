@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { writeFileSync } from "node:fs";
 import { test } from "node:test";
+import { setTimeout } from "node:timers/promises";
 
 import { findNewestChromium } from "@melodic-software/browser-launcher/newest-chromium.ts";
 import type { Page } from "playwright-core";
@@ -22,6 +23,7 @@ interface Worn {
   readonly font: string;
   readonly size: number;
   readonly isOwn: boolean;
+  readonly isOnTheLeft: boolean;
 }
 const wornBy = (person: Person): Promise<Worn> =>
   person.look((root) => {
@@ -33,6 +35,8 @@ const wornBy = (person: Person): Promise<Worn> =>
       font: fontFamily,
       size: Number.parseFloat(fontSize),
       isOwn: fontFamily.startsWith('"Screen Words"'),
+      isOnTheLeft:
+        (root.querySelector(".desk")?.getBoundingClientRect().left ?? 0) < innerWidth / 2,
     };
   });
 const wornAtLast = (person: Person, wanted: Partial<Worn>): Promise<Partial<Worn>> =>
@@ -92,11 +96,66 @@ test("the tool looks like the page, whatever way the page takes to change", inBr
       { ...isDark, font: ownFont },
     ],
     ["nothing is wanted any more", () => wish(personFile, {}), { ...isDark, isOwn: false }],
+    [
+      "it reads from the right",
+      () => page.evaluate(() => document.documentElement.setAttribute("dir", "rtl")),
+      { isOnTheLeft: true },
+    ],
   ];
   for (const [what, change, wanted] of steps) {
     await change();
     assert.deepEqual(await wornAtLast(person, wanted), wanted, what);
   }
+});
+
+test("an app that draws itself late, and turns dark later, is followed", inBrowser, async () => {
+  await using cleanUp = new AsyncDisposableStack();
+  const { open } = await openLoop(cleanUp);
+  const page = await open("/next");
+  const person = await personAt(page);
+  const steps = [
+    ["", isLight],
+    ["position: fixed; inset: 0; background: #101418; color: #eee", isDark],
+    ["position: fixed; inset: 0", isLight],
+    ["position: fixed; inset: 0; background: #101418; color: #eee", isDark],
+  ] as const;
+  for (const [style, wanted] of steps) {
+    // Why: what was read last must not be on its way any more, or it would take this change with it.
+    await setTimeout(300);
+    await page.evaluate((text) => {
+      const app = document.querySelector("main") ?? document.createElement("main");
+      app.style.cssText = text;
+      if (!app.isConnected) {
+        document.body.append(app);
+      }
+    }, style);
+    assert.deepEqual(await wornAtLast(person, wanted), wanted, style);
+  }
+});
+
+test("a page that changes in every frame is read a few times in a second", inBrowser, async () => {
+  await using cleanUp = new AsyncDisposableStack();
+  const { open } = await openLoop(cleanUp);
+  const person = await personAt(await open("/next"));
+  const looks = await person.look(
+    (root) =>
+      new Promise<number>((done) => {
+        const seen = new Set<string>();
+        let frames = 0;
+        function next(): void {
+          frames += 1;
+          document.body.style.background = `rgb(${4 * frames}, 0, 0)`;
+          seen.add(getComputedStyle(root.host).getPropertyValue("--paint"));
+          if (frames < 40) {
+            requestAnimationFrame(next);
+          } else {
+            done(seen.size);
+          }
+        }
+        next();
+      }),
+  );
+  assert.ok(looks > 1 && looks < 10, String(looks));
 });
 
 test(
@@ -170,8 +229,6 @@ test("at every end of the settings all can be read and reached", inBrowser, asyn
   for (const { width, isInMenu, ...settings } of ends) {
     await page.setViewportSize({ width, height: 760 });
     if (isInMenu !== isMenuOpen) {
-      await page.keyboard.press("Enter");
-      await person.seesNoLonger("Add");
       await person.press("Settings");
       isMenuOpen = isInMenu;
     }
