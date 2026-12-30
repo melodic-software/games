@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, realpathSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
@@ -61,5 +61,10 @@ test("started through npm, the folder of the caller counts", () => {
   const caller = mkdtempSync(join(folder, "caller-"));
   const storeOf = (from?: string): string => JSON.parse(run(["comments"], "", from).stdout).store;
   assert.notEqual(storeOf(caller), storeOf());
-  assert.equal(readFileSync(join(storeOf(caller), "about.txt"), "utf8"), realpathSync(caller));
+  assert.equal(storeOf(folder), storeOf());
+});
+
+test("a question leaves nothing behind", () => {
+  run(["comments"]);
+  assert.equal(existsSync(join(folder, "state")), false);
 });

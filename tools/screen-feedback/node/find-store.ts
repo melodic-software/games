@@ -17,6 +17,7 @@ export interface Store {
   readonly facts: string;
   readonly notes: string;
 }
+const nameOfAbout = "about.txt";
 const lettersOfHash = 16;
 const privateFolder = 0o700;
 
@@ -44,12 +45,17 @@ function rootOf(folder: string): string {
 
 /** One for each working copy, whichever of its folders the command was given in. */
 export function findStore(callerFolder: string): Store {
-  const root = rootOf(callerFolder);
-  const hash = createHash("sha256").update(root).digest("hex").slice(0, lettersOfHash);
-  const store = storeIn(join(allStores(), hash));
-  mkdirSync(store.folder, { recursive: true, mode: privateFolder });
-  writeFileSync(join(store.folder, "about.txt"), root);
-  return store;
+  const hash = createHash("sha256").update(rootOf(callerFolder)).digest("hex");
+  return storeIn(join(allStores(), hash.slice(0, lettersOfHash)));
+}
+
+/** Makes the folder, and writes down which working copy it is about. */
+export function makeStore({ folder }: Store, callerFolder: string): void {
+  mkdirSync(folder, { recursive: true, mode: privateFolder });
+  const about = join(folder, nameOfAbout);
+  if (!existsSync(about)) {
+    writeFileSync(about, rootOf(callerFolder));
+  }
 }
 
 export function knownStores(): {
@@ -61,7 +67,7 @@ export function knownStores(): {
   }
   return readdirSync(allStores()).flatMap((name) => {
     const store = storeIn(join(allStores(), name));
-    const about = join(store.folder, "about.txt");
+    const about = join(store.folder, nameOfAbout);
     return existsSync(about) ? [{ store, about: readFileSync(about, "utf8") }] : [];
   });
 }

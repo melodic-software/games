@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { type TestContext, test } from "node:test";
 
-import { findStore } from "./find-store.ts";
+import { findStore, makeStore } from "./find-store.ts";
 
 function makeFolders(t: TestContext): string {
   const folder = mkdtempSync(join(tmpdir(), "store-"));
@@ -35,6 +35,8 @@ test("a working copy has one store, whichever of its folders asks", (t) => {
 });
 
 test("only the owner can look into a store", (t) => {
-  const store = findStore(join(makeFolders(t), "first"));
+  const caller = join(makeFolders(t), "first");
+  const store = findStore(caller);
+  makeStore(store, caller);
   assert.equal(statSync(store.folder).mode & 0o077, 0);
 });

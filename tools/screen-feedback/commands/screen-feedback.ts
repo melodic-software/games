@@ -6,7 +6,7 @@ import { parseArgs } from "node:util";
 
 import type { Some } from "../core/annotation.ts";
 import { callProcess, startProcess } from "../node/call-process.ts";
-import { findStore, knownStores, type Store, storeIn } from "../node/find-store.ts";
+import { findStore, knownStores, makeStore, type Store, storeIn } from "../node/find-store.ts";
 import { exitCodes, type Request, type Response, refusal, type Said } from "../node/requests.ts";
 
 const statuses = ["working", "done", "declined", "question"] as const;
@@ -175,6 +175,7 @@ async function run(store: Store, request: Request): Promise<Response> {
     return response;
   }
   if (request.word === "open") {
+    makeStore(store, callerFolder);
     if ((await startProcess(store)) === "taken") {
       return refusal("Another command is opening this session right now. Run the same again.");
     }
