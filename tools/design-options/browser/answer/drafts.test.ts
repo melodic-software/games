@@ -164,3 +164,15 @@ test("Words counted as saved when they only stood inside another word.", () => {
   assert.equal(ripples(takeDraft(saved, draft)).words, "red\nbored");
   assert.equal(ripples(takeDraft(draft, saved)).keep, "Not this. The ring.");
 });
+
+test("Sentences in another order counted as saved.", () => {
+  const draft = said(900, { words: "Move left. Then right. Move left." });
+  const saved = said(500, { words: "Then right. Move left." });
+  assert.equal(unsavedIn(draft, saved).length, 1);
+  assert.equal(ripples(takeDraft(draft, saved)).words, "Move left. Then right. Move left.");
+  const turned = said(500, { words: "Move left. Now. Then right." });
+  assert.equal(
+    ripples(takeDraft(saved, turned)).words,
+    "Move left. Now. Then right.\nThen right. Move left.",
+  );
+});

@@ -29,8 +29,11 @@ const sentencesOf = (words: string): string[] =>
   Array.from(sentences.segment(words), ({ segment }) => segment.trim()).filter(Boolean);
 
 function isIn(some: string, all: string): boolean {
-  const said = new Set(sentencesOf(all));
-  return sentencesOf(some).every((one) => said.has(one));
+  const [part, whole] = [sentencesOf(some), sentencesOf(all)];
+  return (
+    part.length === 0 ||
+    whole.some((_, from) => part.every((one, index) => whole[from + index] === one))
+  );
 }
 
 function bothOf(saved: string, unsaved: string): string {
