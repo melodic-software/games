@@ -33,6 +33,67 @@
           }
         }
       }
+    },
+    {
+      "includes": ["{libraries,tools}/*/core/**", "!**/*.{spec,test}.*"],
+      "linter": {
+        "rules": {
+          "correctness": { "noNodejsModules": "error" },
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["../**/{browser,commands,node}/**"],
+                    "message": "Code in core/ runs anywhere, so it imports nothing from browser/, commands/ or node/. Move the shared part into core/, or let the caller pass in what only a browser or a computer has."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["**/slices/*/*"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["../*/**", "!../../**", "**/slices/**"],
+                    "message": "A slice never imports another slice, so that each can change or go alone. Move what both need beside slices/."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["**/slices/*/*/*"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["../../*/**", "**/slices/**"],
+                    "message": "A slice never imports another slice, so that each can change or go alone. Move what both need beside slices/."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
     }
   ]
 }

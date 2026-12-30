@@ -66,11 +66,3 @@ Every refusal carries a `next` step: read the message and do that step.
 ## Related
 
 - No sql-server registration is available, or a call reports that the config is invalid: the setup skill.
-
-## Gotchas
-
-- A read that leaves out `database` runs in the default database when the environment has one,
-  so a table the person meant in another database comes back as an invalid object or as the
-  wrong rows. Name the database.
-- Databases matched by a pattern are not listed one by one. `describe_environments` shows the
-  pattern; the concrete name has to come from the person or from data already read.

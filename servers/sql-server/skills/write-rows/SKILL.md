@@ -57,10 +57,3 @@ disable-model-invocation: false
 ## Related
 
 - No sql-server registration is available, or a call reports that the config is invalid: the setup skill.
-
-## Gotchas
-
-- A sequence of `write` calls is not one transaction. When a later call fails, the earlier ones
-  have already committed; a change that must land whole belongs in a script.
-- Leaving out `database` on an environment with several databases or a pattern is refused for a
-  write, even where a read without it would run in the default database.

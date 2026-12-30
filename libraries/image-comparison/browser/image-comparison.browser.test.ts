@@ -40,10 +40,12 @@ interface Asked {
 }
 const addressOf = (picture: string): string =>
   `http://127.0.0.1:${(anotherSite.address() as AddressInfo).port}/${picture}`;
-function openPicture(t: TestContext, { picture, ...asked }: Asked): Promise<Page> {
-  const address = addressOf(picture);
-  const page = `fixtures/one-image.html?${new URLSearchParams({ address, ...asked })}`;
-  return openPage(t, { width: 1366, height: 768, page });
+async function openPicture(t: TestContext, { picture, ...asked }: Asked): Promise<Page> {
+  const address = `fixtures/one-image.html?${new URLSearchParams({ ...asked })}`;
+  const page = await openPage(t, { width: 1366, height: 768, page: address });
+  await page.waitForFunction(() => Reflect.has(globalThis, "showPicture"));
+  await page.evaluate((one) => Reflect.get(globalThis, "showPicture")(one), addressOf(picture));
+  return page;
 }
 const sizes = (page: Page): Promise<number[]> =>
   page

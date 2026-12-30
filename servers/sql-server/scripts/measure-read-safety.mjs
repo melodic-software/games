@@ -92,14 +92,26 @@ function prepareOldArm(root, ref) {
     stdio: ["pipe", "ignore", "pipe"],
   });
   runNpm(root, ["ci"]);
+  // Why: the fetch asks Git whether its folder is ignored.
+  execFileSync("git", ["init", "--quiet", root]);
+  runNpm(root, ["run", "--if-present", "--script-shell=bash", "shared-files"], {
+    STANDARDS_DIR: process.env.STANDARDS_DIR ?? standardsCheckout(top),
+  });
   runNpm(root, ["run", "build"]);
 }
 
-function runNpm(cwd, args) {
+function standardsCheckout(repository) {
+  const folder = "info/lefthook-remotes/standards-main";
+  const args = ["-C", repository, "rev-parse", "--path-format=absolute", "--git-path", folder];
+  return execFileSync("git", args, { encoding: "utf8" }).trim();
+}
+
+function runNpm(cwd, args, settings = {}) {
   // npm is a .cmd shim on Windows: https://nodejs.org/api/child_process.html#spawning-bat-and-cmd-files-on-windows
   const windows = process.platform === "win32";
   execFileSync(windows ? `npm ${args.join(" ")}` : "npm", windows ? [] : args, {
     cwd,
+    env: { ...process.env, ...settings },
     shell: windows,
     timeout: NPM_TIMEOUT_MS,
     stdio: ["ignore", 2, "inherit"],

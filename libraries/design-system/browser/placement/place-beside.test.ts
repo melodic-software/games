@@ -19,6 +19,16 @@ test("The card of a coat covered the coat, the person beside it and the keys bel
   assert.ok(top >= 16 && top + card.height <= 584);
 });
 
+test("In a narrow window the card lay over the bar at the bottom, so a press on the bar hit the card.", () => {
+  const phone = { left: 0, top: 0, right: 360, bottom: 740 };
+  const card = { width: 296, height: 123 };
+  const key = { left: 189, right: 337, top: 90, bottom: 156 };
+  const bar = { left: 0, right: 360, top: 690, bottom: 740 };
+  const { top, hidden } = besidePlace(card, { things: [key, bar], room: phone, gap: 8 });
+  assert.equal(hidden, 0);
+  assert.equal(top, key.bottom + 8);
+});
+
 test("a card says so when it cannot help hiding a thing", () => {
   const filled = { left: 0, right: 1000, top: 0, bottom: 600 };
   const card = { width: 400, height: 600 };

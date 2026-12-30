@@ -1,0 +1,26 @@
+{
+  "name": "@melodic-software/github-cli",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Runs the GitHub CLI and reads its answers: arguments and output, HTTP responses, rate limits, pull request and workflow run states, and one diagnostic error format.",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "files": [
+    "dist"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc --noEmit -p tsconfig.test.json",
+    "test": "node --test 'src/*.test.ts'"
+  },
+  "dependencies": {}
+}

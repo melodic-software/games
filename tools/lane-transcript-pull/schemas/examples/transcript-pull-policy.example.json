@@ -1,0 +1,12 @@
+{
+  "format": "transcript-pull-policy",
+  "version": 1,
+  "artifactPrefix": "lane-transcript-",
+  "maxArchiveBytes": 67108864,
+  "maxPlaintextBytes": 268435456,
+  "defaultKeyEnvVar": "LANE_TRANSCRIPT_PRIVATE_KEY",
+  "defaultKeyPathEnvVar": "LANE_TRANSCRIPT_KEY_FILE",
+  "xdgKeyRelativePath": "lane-transcript-pull/private.pem",
+  "listLimit": 25,
+  "commandTimeoutMs": 60000
+}

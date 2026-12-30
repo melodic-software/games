@@ -127,35 +127,7 @@ Credentials resolve lazily, on the first connection that needs them, and a resol
 in memory for the process. One helper per reference runs at a time, and concurrent calls share
 it; a call whose own budget runs out stops waiting without ending the shared fetch.
 
-The helper runs with no shell. The loader refuses a first element that is not an absolute path,
-an argv element that looks like a password pair or a connection string, and a password-named flag
-carrying a value, whether after `=` or `:` or as the next element: arguments name where the value
-lives, never the value. A password-named flag starts with `-`, `--` or `/` and its name ends in
-`password`, `passwd`, `pwd` or `passphrase` after any prefix (`--db-password`, `--dbPassword`,
-`/TargetPassword`, `-SqlPassword`), or in `pass` alone or after a `-` or `_` (`--sa-pass`), so
-`--bypass` and `--compass` pass. The next element counts as its value only when one follows and
-does not start with `-` (nor, after a `/` flag, with `/`), so `--no-password --host h` passes and
-a value starting with `-` is not caught. A short `-p` or `-P` with `=` or `:` attached (`-p=x`) is
-refused for any helper. A bare short flag counts only for a client known to take the password
-there, named by argv[0]'s base name in any case with `.exe`, `.cmd`, `.sh` or `.bat` removed:
-`sqlcmd`, `bcp` and `osql` take `-P` with the value attached or as the next element; the MySQL and
-MariaDB clients (`mysql`, `mysqldump`, `mysqladmin`, `mysqlsh`, `mysqlimport`, `mysqlcheck`,
-`mariadb`, `mariadb-dump`, `mariadb-admin`) take `-p` with the value attached only (`-pX`), since a
-bare `-p` prompts, as does their bare `--password`, so the next element after either is not its
-value. So `-p 1433` passes for any other helper. A value shaped `env:NAME` or `file:PATH` names a
-location and passes. The check reads flag names in the configured argv only: a wrapper command
-(`sh -c '...'`, `cmd /c ...`, `env ...`) is not scanned, and a value passed another way is not
-caught. argv is visible to other local users (in a process list), so keep secrets out of it: name
-an `env:` or `file:` location, or use a helper that reads its own store. On Windows a `.bat` or
-`.cmd` target, or any target holding a `:` past its drive or share root (an NTFS stream such as
-`x.cmd::$DATA`), is refused before anything runs: point the reference at an executable, or at a
-script run by an absolute `node` or `pwsh` path. The helper's stdin is closed, so it must never
-prompt; it runs in a new directory only the server's user can reach (mode 0700 on POSIX), made
-under the system temporary directory on first use and removed when the server stops, outside the
-project. Before each helper starts the server checks the directory again (a directory, not a link,
-and on POSIX owned by the server's user with mode 0700) and, when it is gone or fails a check,
-makes a fresh one; its environment holds only the path, profile and system-root variables plus the
-names `allowedEnv` lists, never the server's other credential variables.
+The helper runs with no shell. `src/kernel/config/secret-ref.mjs` requires an absolute executable path in `argv[0]` and refuses literal passwords, connection strings, or password-named flags carrying inline values (`env:NAME` and `file:PATH` locators pass). The check inspects configured `argv` only—wrapper commands (`sh -c`, `cmd /c`, `env`) are not scanned, and `argv` is visible to other local users in process lists, so keep secrets out of `argv` and read from an environment variable, file, or secret store instead. On Windows, `.bat`/`.cmd` targets and NTFS alternate data streams (`:` past the drive/share root) are refused; point at an executable or absolute `node`/`pwsh` path. The helper runs with closed stdin in a private temp directory (`0700` on POSIX, verified before each run) with only PATH/profile/system-root plus `allowedEnv` variables (never other credential variables).
 
 ### Secret command exit-code contract
 
@@ -171,42 +143,7 @@ write diagnostics there. A failure names the reference's config pointer, an erro
 example `secret-command-exit`, `secret-command-timeout` or `secret-command-batch`), the exit code
 or signal and whether it timed out; it never holds an argv element or any helper output.
 
-Every resolved password is registered with one redactor that every output passes through before
-it is written: each tool result, error and JSON-RPC message on stdout, and each stderr line. It
-removes the value in its raw, JSON-escaped, URL, base64 and other encoded forms everywhere. The
-unregistered backstop described below, which also removes the value of any password in
-connection-string, JSON, command-line or URL text, applies to everything except query results: a
-tool's success result (query rows and columns, `list_objects`, `describe_object` and every other
-success result) loses only registered values, so a cell holding `password: open the link`,
-`pwd: /tmp` or `Server=x;Password=y` comes back unchanged. Refusals, errors (driver error text
-included), stderr lines and other protocol messages take the backstop too. A value under four characters
-is removed only where a whole message or a whole JSON string equals it, since as a substring it
-would rewrite ordinary text everywhere; at its first sign-in the server writes one stderr warning per principal
-naming the password's config pointer, saying it is shorter than 4 characters and masked only where
-it appears on its own (never the value). Use a longer password. The unregistered backstop errs
-toward redaction, since over-matching costs only readability while a miss leaks a password. A
-password key is `password`, `passwd`, `pwd` or `passphrase` in any case, not followed by a letter
-or digit, and preceded by the start, any character that is not a letter or digit (`--password`,
-`--db-password`, `_password`, `SA_PASSWORD`), a camelCase boundary (`dbPassword`, `AdminPwd`,
-`DBPassword`) or, written all in capitals, a capital letter (`PGPASSWORD`, `ADMINPWD`);
-`passwordHint`, `mypwd` and `compassword` are not keys (`COMPASSWORD` and `MYPWD` are), and a key
-with no separator ("reset your password today") is left alone. A `key=value` pair is rewritten
-anywhere, and a JSON member whose key ends in a password key (`{"dbPassword":"x"}`) has its string
-value rewritten. A key followed by a quote and a colon (`"password": x`, `'password': 'x'`, an
-escaped `{\"password\":\"x\"}`) loses its quoted value or its bare scalar (a number becomes the
-quoted marker); an object or array value stays. A `key: value` pair loses its whole value up to
-`;` or the line end where the key ends the line's first word; anywhere else it loses a quoted value
-(`"a b c"`, `'a b c'` or an escaped `\"a b c\"`, quotes kept) or the next run of characters other
-than whitespace, `;`, `"` and `\`, whatever follows. A dash flag ending in a password key followed
-by blanks (`--password x`, `--db-password x`, `-pwd x`) loses a value that does not start with
-`-`. Later on the same line as `sqlcmd`, `bcp` or `osql`, `-P x` and `-Px` lose `x`; later on the
-same line as a MySQL or MariaDB client's name, `-pX` loses `X`. A URL loses its password up to the last
-`@` before the next `/` or blank: a raw `@` in the password is covered, but a password with an unescaped
-`/` or blank (`mssql://sa:a/b@host`) stays readable. Prose in an error or a stderr line can match too:
-"your password: open the link" becomes "your password: [redacted] the link", and `pwd: /tmp` loses
-`/tmp`. A login name is never registered, so a `SUSER_SNAME()` result stays readable. The backstop is a
-heuristic: it misses XML elements (`<password>x</password>`), YAML block scalars and any other shape not
-listed here. A registered value is always removed, whatever its shape.
+Every resolved password is registered with one redactor (`src/kernel/policy/redactor.mjs`) that scrubs raw, JSON-escaped, URL, base64, and other encoded forms from every stdout JSON-RPC message and stderr line. An unregistered pattern backstop (connection strings, JSON/key-value pairs, CLI flags, URLs) also applies to refusals, errors, and stderr—never to tool success results (query rows/columns, `list_objects`, `describe_object`) so ordinary data cells stay intact. Values under 4 characters are masked only as exact whole strings (with one stderr warning per principal; use longer passwords), and login names are never registered so `SUSER_SNAME()` stays readable. The backstop is a heuristic (it misses XML elements, YAML block scalars, and URL passwords with unescaped `/` or spaces); registered values are always removed regardless of shape.
 
 Residual risks: a descendant that leaves the helper's process tree (on POSIX one that calls
 `setsid` or `setpgid`; on Windows one that breaks away from the job or is orphaned before the kill
