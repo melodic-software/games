@@ -33,7 +33,7 @@ const leftOf = ({ remaining_fraction }: Limit): number =>
 const isPicture = (file: string): boolean => /\.(jpe?g|png|webp)$/i.test(file);
 const isConversation = (word: string): boolean => /^[0-9a-f]+(-[0-9a-f]+){4}$/i.test(word);
 
-async function refuseWhenPaid(order: Order): Promise<number | undefined> {
+async function refuseWhenPaid(order: Order): Promise<void> {
   const { stdout } = await runProgram("agy", ["usage", "--json"], order);
   const { command }: Limits = jsonFrom(stdout) ?? {};
   const limits = command?.data?.groups?.find((group) => group.name === "Gemini Models")?.buckets;
@@ -48,13 +48,13 @@ async function refuseWhenPaid(order: Order): Promise<number | undefined> {
       `Antigravity reports nothing left for ${empty.name}, so a picture could cost money.`,
     );
   }
-  return refuseBelow(
+  refuseBelow(
     order.weekMustStay,
     limits.find((limit) => /weekly/i.test(limit.name)),
   );
 }
 
-function refuseBelow(mustStay: number, week: Limit | undefined): number | undefined {
+function refuseBelow(mustStay: number, week: Limit | undefined): void {
   if (!week) {
     if (mustStay > 0) {
       throw new Error(
@@ -64,13 +64,12 @@ function refuseBelow(mustStay: number, week: Limit | undefined): number | undefi
     return;
   }
   const left = leftOf(week);
-  const percent = Number((left * wholeInPercent).toFixed(1));
   if (left < mustStay / wholeInPercent) {
+    const percent = Number((left * wholeInPercent).toFixed(1));
     throw new OutOfUsage(
       `Antigravity has ${percent}% of the week left, and ${mustStay}% of it has to stay.`,
     );
   }
-  return percent;
 }
 
 async function forget(conversation: string, order: Order): Promise<void> {
@@ -107,7 +106,7 @@ async function takePicture(conversation: string, order: Order, said: string): Pr
 
 export async function make(order: Order): Promise<Made> {
   const { shape, references, model } = order;
-  const weekLeft = await refuseWhenPaid(order);
+  await refuseWhenPaid(order);
   const version = (await runProgram("agy", ["--version"], order)).stdout.trim();
   const pictures =
     references.length > 0 ? ` ImagePaths, in this order: ${references.join(", ")}.` : "";
@@ -133,7 +132,6 @@ export async function make(order: Order): Promise<Made> {
       origin: `Antigravity ${version}, generate_image, Google subscription`,
       terms:
         "Google's terms say it will not claim ownership of what you generate: https://policies.google.com/terms",
-      ...(weekLeft === undefined ? {} : { weekLeft }),
     };
   } finally {
     if (order.forget) {
