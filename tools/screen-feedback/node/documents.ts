@@ -125,7 +125,7 @@ export async function putToolInto(
     }
   }
 
-  async function answer(from: OpenDocument, request: number, done: Promise<void>): Promise<void> {
+  async function answer(from: OpenDocument, request: string, done: Promise<void>): Promise<void> {
     let outcome: Outcome = { isDone: true };
     try {
       await done;
@@ -140,10 +140,7 @@ export async function putToolInto(
         process.stderr.write(`${String(error)}\n`);
       }
     }
-    // Why: a newer tool in the same document counts its requests from the start.
-    if (!from.end.signal.aborted) {
-      void tell(from, { type: "outcome", request, outcome });
-    }
+    void tell(from, { type: "outcome", request, outcome });
   }
 
   function tellFrame(to: OpenDocument, scope: FramesAround | undefined): void {
