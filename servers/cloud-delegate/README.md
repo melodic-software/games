@@ -167,6 +167,8 @@ The reader checks page totals against distinct records and compares dependency a
 
 A wait listens for live events (`gh event listen`) and reads the state again after each event, and every 90 seconds in case one was missed. A run without a pull request has no live events. In that case, or when events are unavailable, the wait checks every `runCheckIntervalSeconds`. Reading a pull request costs 1 point of the hourly GraphQL limit per 100 checks. Reading a run that has not changed is free, but an active run changes often.
 
+GitHub keeps at most 100 event subscriptions for an account, each for 24 hours. `gh event listen` reuses one with the same pull request and events. A wait without `events` deletes its subscription once the pull request is merged or closed. Before that it stays, because other waits may share it. At the limit, these waits check every `runCheckIntervalSeconds`, but a wait with `events` fails.
+
 The result says how the change was seen (`observedBy`) and, if live events failed, why (`fallbackReason`). If the wait finished but the follow-up read failed, `statusError` holds the reason. When GitHub's rate limit is used up, a wait pauses until the reset time, or stops with an error if the limit would outlast it.
 
 Without `timeoutSeconds` (CLI: `--timeout`), a wait lasts [`DEFAULT_WAIT_SECONDS`](src/core-types.ts). A timed-out wait returns `timedOut: true`; call again to keep waiting. Set your harness's tool timeout above the longest wait you use, because some stop a tool call after 60 seconds by default.

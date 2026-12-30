@@ -2,12 +2,14 @@ import { setTimeout as delay } from "node:timers/promises";
 
 import { CloudDelegateError } from "./errors.ts";
 import { formatGhFailure, type GhRunner, parseExternalJson } from "./gh-cli-transport.ts";
+import { releaseSubscriptions } from "./gh-event-subscriptions.ts";
 import type { ReadRequest, UnavailableReading } from "./gh-http-response.ts";
 import { isStateDelayed, readPrProgress, settlePr } from "./gh-pr-progress.ts";
 import { isRunCompleted, type RunStatusReading, readRunStatus } from "./gh-run-status.ts";
 import type {
   ClockPort,
   GitHubPort,
+  PrOutcome,
   PrProgress,
   PrWaitResult,
   RunSummary,
@@ -27,6 +29,7 @@ const WATCHED_EVENTS = [
   "com.github.pull_request.merge_conflict.v1",
   "com.github.pull_request.review.submitted.v1",
 ];
+const FINAL_OUTCOMES: ReadonlySet<PrOutcome | undefined> = new Set(["merged", "closed"]);
 const MISSED_EVENT_RECHECK_SECONDS = 90;
 const MAX_CONSECUTIVE_FAILURES = 3;
 const UNTIMED_LIMIT_BASE_DELAY_MS = 60_000;
@@ -48,6 +51,9 @@ type ListenResult =
   | { readonly outcome: "event"; readonly event: unknown }
   | { readonly outcome: "timeout" }
   | { readonly outcome: "unavailable"; readonly detail: string };
+
+const pullRequestUrl = (repository: string, prNumber: number) =>
+  `https://github.com/${repository}/pull/${prNumber}`;
 
 async function listenOnce(
   runner: GhRunner,
@@ -153,7 +159,7 @@ function createChangeWaiter(
     const remainingMs = () => Math.max(0, wait.deadlineMs - clock.now());
     if (fallbackReason === undefined && wait.prNumber !== undefined) {
       const heard = await listenOnce(runner, {
-        resourceUrl: `https://github.com/${target.repository}/pull/${wait.prNumber}`,
+        resourceUrl: pullRequestUrl(target.repository, wait.prNumber),
         events: WATCHED_EVENTS,
         timeoutSeconds: Math.min(
           MISSED_EVENT_RECHECK_SECONDS,
@@ -292,7 +298,15 @@ export function createGhChangeWaiter(
         read: createPrReader(runner, { repository, prNumber }),
         isDone: (pr) => settlePr(pr) !== undefined,
       });
-      return { ...waited, outcome: pullRequest && settlePr(pullRequest), pullRequest };
+      const outcome = pullRequest && settlePr(pullRequest);
+      // Why: waits for the same pull request share one subscription, so it goes only when nobody needs it.
+      if (FINAL_OUTCOMES.has(outcome)) {
+        await releaseSubscriptions(runner, {
+          resourceUrl: pullRequestUrl(repository, prNumber),
+          events: WATCHED_EVENTS,
+        });
+      }
+      return { ...waited, outcome, pullRequest };
     },
   };
 }

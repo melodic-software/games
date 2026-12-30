@@ -64,7 +64,28 @@ function pr(more: object = {}, checks: readonly object[] = [], nextPage?: string
   return graphql({ data: { repository: { pullRequest } } });
 }
 
-function harness(reads: readonly ExecResult[], listens: readonly ExecResult[] = [], readMs = 0) {
+const PR_URL = "https://github.com/acme/demo-app/pull/42";
+const WATCHED = [
+  "com.github.pull_request.check_suite.status.changed.v1",
+  "com.github.pull_request.head.changed.v1",
+  "com.github.pull_request.merge_conflict.v1",
+  "com.github.pull_request.review.submitted.v1",
+  "com.github.pull_request.state.changed.v1",
+];
+
+const subscriptionList = (stdout: string, exitCode = 0): ExecResult => ({
+  stdout,
+  stderr: "",
+  exitCode,
+});
+
+function harness(
+  reads: readonly ExecResult[],
+  listens: readonly ExecResult[] = [],
+  readMs = 0,
+  subscriptions = subscriptionList("[]"),
+) {
+  const deleted: (string | undefined)[] = [];
   const queries: string[][] = [];
   const readTimeouts: number[] = [];
   const listened: string[][] = [];
@@ -74,6 +95,12 @@ function harness(reads: readonly ExecResult[], listens: readonly ExecResult[] = 
   const port = createGhGitHubPort({
     exec: {
       async execFile(_cmd, args, { timeoutMs }) {
+        if (args[1] === "subscription") {
+          if (args[2] === "delete") {
+            deleted.push(args[3]);
+          }
+          return subscriptions;
+        }
         const isListen = args[0] === "event";
         if (!isListen) {
           readTimeouts.push(timeoutMs);
@@ -94,6 +121,7 @@ function harness(reads: readonly ExecResult[], listens: readonly ExecResult[] = 
     },
   });
   return {
+    deleted,
     queries,
     readTimeouts,
     listened,
@@ -119,6 +147,37 @@ describe("waiting for a pull request", () => {
     assert.equal(h.queries.length, 3);
     assert.deepEqual(h.sleeps, []);
   });
+
+  const listed = subscriptionList(
+    JSON.stringify([
+      { id: "sub_ours", resourceUrl: PR_URL, eventTypes: WATCHED },
+      { id: "sub_other_events", resourceUrl: PR_URL, eventTypes: WATCHED.slice(1) },
+      { id: "sub_other_pr", resourceUrl: `${PR_URL}0`, eventTypes: WATCHED },
+    ]),
+  );
+
+  for (const [state, reading, expected] of [
+    ["merged", pr({ state: "MERGED" }), ["sub_ours"]],
+    ["closed", pr({ state: "CLOSED" }), ["sub_ours"]],
+    ["still open", pr({ mergeStateStatus: "DIRTY" }), []],
+  ] as const) {
+    it(`deletes ${expected.length} subscriptions when the pull request is ${state}`, async () => {
+      const h = harness([reading], [], 0, listed);
+      await h.wait();
+      assert.deepEqual(h.deleted, expected);
+    });
+  }
+
+  for (const [problem, answer] of [
+    ["refused", subscriptionList("", 1)],
+    ["unreadable", subscriptionList("{")],
+  ] as const) {
+    it(`reports the merge when the subscription list is ${problem}`, async () => {
+      const h = harness([pr({ state: "MERGED" })], [], 0, answer);
+      assert.equal((await h.wait()).outcome, "merged");
+      assert.deepEqual(h.deleted, []);
+    });
+  }
 
   const removed = { nodes: [{ createdAt: "2026-01-01T11:00:00Z", reason: "failed_checks" }] };
   const settled: readonly [string, string, ExecResult][] = [
