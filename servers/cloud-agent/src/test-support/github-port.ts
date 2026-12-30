@@ -89,21 +89,6 @@ export function createFakeGitHub(
         url: `https://github.com/${req.repository}/pull/${req.prNumber}`,
       };
     },
-    async listIssueArtifacts() {
-      return [{ kind: "issue", id: "1", name: "explore.md" }];
-    },
-    async viewIssueArtifact() {
-      return "# Explore";
-    },
-    async listPrArtifacts() {
-      return [{ kind: "pr", id: "2", name: "report.md" }];
-    },
-    async viewPrArtifact() {
-      return "# Report";
-    },
-    async listRunArtifacts() {
-      return [{ kind: "run", id: "3", name: "bundle" }];
-    },
     async cancelRun(req) {
       calls.push(`gh.cancel:${req.runId}`);
     },

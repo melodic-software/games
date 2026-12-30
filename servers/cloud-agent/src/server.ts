@@ -28,7 +28,6 @@ import {
   type CloudAgentService,
   type CreateCloudAgentServiceOptions,
   createCloudAgentService,
-  DEFAULT_ARTIFACT_MAX_CHARS,
 } from "./core.ts";
 import { type BoundedRunKind, MAX_PROMPT_CHARS } from "./dispatch-context.ts";
 import { DISPATCH_TOOL_NAME } from "./placement-policy.ts";
@@ -43,10 +42,10 @@ const TASK_BRIEF =
   "The whole brief, because the agent sees nothing of this conversation: the goal and why it matters, what to leave alone, a check that passes or fails, and what to return.";
 const SERVER_INSTRUCTIONS =
   "Starts, checks and cancels agents that run in GitHub Actions, on allowlisted repositories. " +
-  "Exposes read-only status and artifact tools by default. " +
+  "Exposes read-only status tools by default. " +
   "Tools that start a run in one fixed mode appear when the config enables them; " +
   "call describe_cloud_target first to see whether a repository can take one. " +
-  "To wait for a run or its pull request, use github-wait. " +
+  "To wait for a run or its pull request, use github-wait. To read artifacts, use the GitHub CLI. " +
   `Workflow dispatch, issue delegation, and run cancellation require --${ALLOW_DISPATCH_OPTION}, and ` +
   `irreversible run deletion requires explicit --${ALLOW_DELETE_OPTION}.`;
 
@@ -237,65 +236,6 @@ export function createCloudAgentServer(options: CreateCloudAgentServerOptions): 
         },
         ({ repository, kind, id }) =>
           runTool((service) => service.getStatus({ repository, kind, id })),
-      );
-
-      server.registerTool(
-        "list_cloud_artifacts",
-        {
-          description:
-            "Lists structured artifacts attached to an issue, pull request, or Actions workflow run.",
-          inputSchema: {
-            repository: RepositorySchema,
-            kind: TargetKindSchema.describe("Target resource kind: issue, pr, or run."),
-            id: z
-              .number()
-              .int()
-              .positive()
-              .describe("Issue number, PR number, or workflow run ID."),
-          },
-          annotations: READ_ONLY_ANNOTATIONS,
-        },
-        ({ repository, kind, id }) =>
-          runTool((service) => service.listArtifacts({ repository, kind, id })),
-      );
-
-      server.registerTool(
-        "fetch_cloud_artifact",
-        {
-          description:
-            "Reads the text content of an issue artifact, pull request artifact, or Actions workflow run artifact (via local console when reachable, with automatic gh zip fallback).",
-          inputSchema: {
-            repository: RepositorySchema,
-            kind: TargetKindSchema.describe("Target resource kind: issue, pr, or run."),
-            id: z
-              .number()
-              .int()
-              .positive()
-              .describe("Issue number, PR number, or workflow run ID."),
-            artifactId: z
-              .number()
-              .int()
-              .positive()
-              .describe("Artifact number (for issue/pr) or artifact ID (for run)."),
-            entry: z
-              .string()
-              .optional()
-              .describe("Optional zip entry path when reading an Actions run artifact."),
-            maxChars: z
-              .number()
-              .int()
-              .positive()
-              .optional()
-              .describe(
-                `Maximum characters to return before truncating with metadata and steering guidance (default: ${DEFAULT_ARTIFACT_MAX_CHARS}).`,
-              ),
-          },
-          annotations: READ_ONLY_ANNOTATIONS,
-        },
-        ({ repository, kind, id, artifactId, entry, maxChars }) =>
-          runTool((service) =>
-            service.fetchArtifact({ repository, kind, id, artifactId, entry, maxChars }),
-          ),
       );
 
       if (allowDispatch) {
@@ -505,7 +445,7 @@ export function createCloudAgentDescriptor(
     ...(options.env === undefined ? {} : { env: options.env }),
     description: hasMutations
       ? "Cloud agent MCP server with opt-in dispatch, issue delegation, and run control."
-      : "Cloud agent MCP server for inspection and artifacts, plus any fixed-mode start tools its config enables.",
+      : "Cloud agent MCP server for inspection, plus any fixed-mode start tools its config enables.",
     capabilities: resolveCloudAgentCapabilities(options, hasMutations),
   });
 }

@@ -41,8 +41,6 @@ function createRecordingConsole() {
     dispatchWorkflow: record("dispatch", { workflowRunId: 9, via: "console" as const }),
     cancelRun: record("cancel", undefined),
     deleteRun: record("delete", undefined),
-    listRunArtifacts: record("list", []),
-    fetchRunArtifactText: record("fetch", ""),
   };
   return { port, calls };
 }

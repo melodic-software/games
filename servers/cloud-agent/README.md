@@ -1,13 +1,10 @@
 # `@melodic-software/cloud-agent-mcp`
 
-Starts, checks and cancels agents that run in GitHub Actions, and reads their artifacts. A JSON CLI (`cloud-agent`) and an MCP stdio server (`cloud-agent-mcp`) share one core (`src/core.ts`). To wait for a run or its pull request, use [`github-wait`](../github-wait/README.md). Read-only by default; dispatch/cancel requires `--allow-dispatch` (`CLOUD_AGENT_DISPATCH_ENABLED=true`) and irreversible run deletion requires `--allow-delete` (`CLOUD_AGENT_DELETE_ENABLED=true`, plus `--confirm` on the CLI). Both opt-ins require ADR 0008 interactive approval. Run `cloud-agent --help` for CLI usage and exit codes.
+Starts, checks and cancels agents that run in GitHub Actions. A JSON CLI (`cloud-agent`) and an MCP stdio server (`cloud-agent-mcp`) share one core (`src/core.ts`). To wait for a run or its pull request, use [`github-wait`](../github-wait/README.md). To read artifacts, use the [GitHub CLI](#reading-artifacts). Read-only by default; dispatch/cancel requires `--allow-dispatch` (`CLOUD_AGENT_DISPATCH_ENABLED=true`) and irreversible run deletion requires `--allow-delete` (`CLOUD_AGENT_DELETE_ENABLED=true`, plus `--confirm` on the CLI). Both opt-ins require ADR 0008 interactive approval. Run `cloud-agent --help` for CLI usage and exit codes.
 
 ## Prerequisites
 
 - **Standard `gh` CLI** (authenticated): required for workflow dispatch, issue/PR/run status, native Sub-Issues GraphQL mutations, and run cancel/delete.
-- **Optional GitHub CLI preview/extension capabilities** (actionable errors are returned when absent):
-  - `artifacts` / `fetch-artifact` with `--kind issue`: requires GitHub CLI with `gh issue artifact` support.
-  - `artifacts` / `fetch-artifact` with `--kind pr`: requires the `github/gh-pr-artifact` extension (`gh extension install github/gh-pr-artifact`).
 
 ## Configuration
 
@@ -41,7 +38,7 @@ Set `CLOUD_AGENT_CONFIG=/var/configs/cloud-agent.json` (or place a file at `$XDG
 ```
 
 - `allowedWorkflows` defaults to `[]` (fail-closed) when omitted or set to `[]`, gating explicit workflow dispatches (`dispatch` and `delegate --workflow`). `delegate --trigger-label` applies repository labels to the created issue. `allowedWorkflows` does not cover them, but the rules in [Refusals](#refusals) do.
-- `consoleUrl` is optional and restricted to loopback origins (`127.0.0.1`, `localhost`, `[::1]`) with no embedded credentials. By default (`consoleWriteRouting: "direct-github"`), workflow dispatch and run cancellation/deletion run directly through `gh` without depending on the console, while run artifact reads use the console when reachable and fall back to `gh`. Set `consoleWriteRouting: "console-first"` to route writes through the console with automatic `gh` fallback on unreachable or pre-dispatch failures; `consoleProbeTimeoutMs` (250–10000, default 1500) caps the `/api/session` probe timeout.
+- `consoleUrl` is optional and restricted to loopback origins (`127.0.0.1`, `localhost`, `[::1]`) with no embedded credentials. By default (`consoleWriteRouting: "direct-github"`), workflow dispatch and run cancellation/deletion run directly through `gh`, and the console is not used. Set `consoleWriteRouting: "console-first"` to route writes through the console with automatic `gh` fallback on unreachable or pre-dispatch failures; `consoleProbeTimeoutMs` (250–10000, default 1500) caps the `/api/session` probe timeout.
 - `readonlyRun`, `draftPrRun`, `factsCommand`, `apiReserve` and `publicStartsEnabled` are described under [Starting runs](#starting-runs).
 - An unknown top-level key gives a warning on stderr. An unknown key inside `readonlyRun` or `draftPrRun` is an error.
 - The MCP server reads the config once, at startup. Restart it after a change. The CLI reads it on every call.
@@ -133,6 +130,11 @@ A refused call starts and creates nothing. It returns `POLICY_DENIED` with every
 - The run count inspects the newest 30 runs of the workflow (failing closed with `STATE_UNKNOWN` if all 30 are active below the configured limit). Per-repository limits exclude a listed run only when its `[mode=<mode>]` tag names a recognized mode of the other kind (runs started by this process always use their recorded kind); untagged runs and runs with other modes (such as `[mode=pr]`) count conservatively toward both per-repository limits and `maxActiveTotal`. Workflows using per-mode counting must put `[mode=<mode>]` in `run-name` ahead of any caller-supplied text.
 - One MCP server makes the starts on a repository one at a time. It also counts a run it started until GitHub lists it, for up to two minutes: GitHub does not say how late its list can be, and a run that never appears must not hold its place for long. A start without a clear answer counts for the same two minutes. One that GitHub refused, or that was never sent, does not count.
 - These limits hold only within one server process. Starts from other processes and machines, including separate CLI calls, can still pass them together, in any number. The limit across them is a `concurrency` group in your workflow.
+
+## Reading artifacts
+
+- **Run:** `gh run download <run> -R <owner>/<repo> -n <name>`. For an artifact uploaded with `archive: false`, use `gh api repos/<owner>/<repo>/actions/artifacts/<id>/zip > <file>`, which returns the plain file. `gh api repos/<owner>/<repo>/actions/runs/<run>/artifacts` lists the names and IDs.
+- **Issue or pull request:** `gh issue artifact` and the extension `gh pr-artifact`.
 
 ## Multi-Harness Registration
 

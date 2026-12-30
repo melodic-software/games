@@ -4,7 +4,6 @@ import {
   DiagnosticError,
   formatDiagnosticError,
   nodeExecPort,
-  type ResourceKind,
 } from "@melodic-software/github-cli";
 
 import {
@@ -17,12 +16,10 @@ import { createHttpConsolePort } from "./console-port.ts";
 import {
   type CloudAgentService,
   type CreateCloudAgentServiceOptions,
-  DEFAULT_ARTIFACT_MAX_CHARS,
   DEFAULT_REF,
 } from "./core-types.ts";
 import {
   assertValidRef,
-  formatArtifactTruncationGuidance,
   injectIssueNumberInput,
   planDelegateDispatch,
   sanitizeInputs,
@@ -50,22 +47,18 @@ import type {
   GitHubPort,
 } from "./port-types.ts";
 
-export {
-  type CloudAgentService,
-  type CloudRunActionInput,
-  type CloudStatusResult,
-  type CloudTargetsSummary,
-  type CreateCloudAgentServiceOptions,
-  DEFAULT_ARTIFACT_MAX_CHARS,
-  type DelegateCloudIssueInput,
-  type DelegateCloudIssueResult,
-  type DispatchCloudWorkflowInput,
-  type FetchCloudArtifactInput,
-  type FetchCloudArtifactResult,
-  type GetCloudStatusInput,
-  type ListCloudArtifactsInput,
-  type StartCloudRunInput,
-  type StartCloudRunResult,
+export type {
+  CloudAgentService,
+  CloudRunActionInput,
+  CloudStatusResult,
+  CloudTargetsSummary,
+  CreateCloudAgentServiceOptions,
+  DelegateCloudIssueInput,
+  DelegateCloudIssueResult,
+  DispatchCloudWorkflowInput,
+  GetCloudStatusInput,
+  StartCloudRunInput,
+  StartCloudRunResult,
 } from "./core-types.ts";
 
 const UNKNOWN_RUN_NOTE = "The run started but its ID is unknown. Do not start it again.";
@@ -73,7 +66,6 @@ const ORG_START_QUEUE_KEY = "__org__";
 
 async function withConsoleFallback<T>(options: {
   readonly consolePort: ConsolePort | undefined;
-  readonly mutating?: boolean | undefined;
   readonly runConsole: (port: ConsolePort) => Promise<T>;
   readonly runGitHub: () => Promise<T>;
 }): Promise<{
@@ -87,7 +79,7 @@ async function withConsoleFallback<T>(options: {
   try {
     return { value: await options.runConsole(options.consolePort), transport: "console" };
   } catch (error) {
-    if (!isConsoleUnreachableError(error, { mutating: options.mutating })) {
+    if (!isConsoleUnreachableError(error)) {
       throw error;
     }
     return {
@@ -96,68 +88,6 @@ async function withConsoleFallback<T>(options: {
       fallbackReason: describeConsoleFallbackReason(error),
     };
   }
-}
-
-async function readRawArtifactContent(options: {
-  readonly repository: string;
-  readonly kind: ResourceKind;
-  readonly id: number;
-  readonly artifactId: number;
-  readonly entry: string | undefined;
-  readonly github: GitHubPort;
-  readonly consolePort: ConsolePort | undefined;
-}): Promise<{
-  readonly content: string;
-  readonly transport: CloudAgentTransport;
-  readonly fallbackReason?: string | undefined;
-}> {
-  if (options.kind === "issue") {
-    const content = await options.github.viewIssueArtifact({
-      repository: options.repository,
-      issueNumber: options.id,
-      artifactNumber: options.artifactId,
-    });
-    return { content, transport: "github" };
-  }
-  if (options.kind === "pr") {
-    const content = await options.github.viewPrArtifact({
-      repository: options.repository,
-      prNumber: options.id,
-      artifactNumber: options.artifactId,
-    });
-    return { content, transport: "github" };
-  }
-  const fetchViaGitHub = async (): Promise<string> => {
-    if (typeof options.github.fetchRunArtifactText !== "function") {
-      throw new CloudAgentError(
-        "PRECONDITION_FAILED",
-        "Fetching Actions run artifact content requires consoleUrl or GitHub run-artifact download support.",
-        `Download directly via "gh run download ${options.id} -R ${options.repository}", configure loopback consoleUrl, or read issue/pr artifacts.`,
-      );
-    }
-    return options.github.fetchRunArtifactText({
-      repository: options.repository,
-      runId: options.id,
-      artifactId: options.artifactId,
-      entry: options.entry,
-    });
-  };
-  const resolved = await withConsoleFallback({
-    consolePort: options.consolePort,
-    runConsole: (port) =>
-      port.fetchRunArtifactText({
-        repository: options.repository,
-        runId: options.id,
-        artifactId: options.artifactId,
-        entry: options.entry,
-      }),
-    runGitHub: fetchViaGitHub,
-  });
-  return {
-    content: resolved.value,
-    transport: resolved.transport,
-    ...(resolved.fallbackReason === undefined ? {} : { fallbackReason: resolved.fallbackReason }),
-  };
 }
 
 export function createCloudAgentService(
@@ -205,7 +135,6 @@ export function createCloudAgentService(
   }): Promise<DispatchWorkflowResult> {
     const resolved = await withConsoleFallback({
       consolePort: writeConsolePort,
-      mutating: true,
       runConsole: (port) => port.dispatchWorkflow(request),
       runGitHub: () => github.dispatchWorkflow(request),
     });
@@ -413,79 +342,12 @@ export function createCloudAgentService(
       }
     },
 
-    async listArtifacts(input) {
-      const repository = assertRepositoryAllowed(config, input.repository);
-      const id = assertPositiveInt(input.id, `${input.kind} id`);
-      switch (input.kind) {
-        case "issue":
-          return github.listIssueArtifacts({ repository, issueNumber: id });
-        case "pr":
-          return github.listPrArtifacts({ repository, prNumber: id });
-        case "run": {
-          const resolved = await withConsoleFallback({
-            consolePort,
-            runConsole: (port) => port.listRunArtifacts({ repository, runId: id }),
-            runGitHub: () => github.listRunArtifacts({ repository, runId: id }),
-          });
-          return resolved.value;
-        }
-      }
-    },
-
-    async fetchArtifact(input) {
-      const repository = assertRepositoryAllowed(config, input.repository);
-      const id = assertPositiveInt(input.id, `${input.kind} id`);
-      const artifactId = assertPositiveInt(input.artifactId, "artifactId");
-      const maxChars =
-        input.maxChars === undefined
-          ? DEFAULT_ARTIFACT_MAX_CHARS
-          : assertPositiveInt(input.maxChars, "maxChars");
-      const raw = await readRawArtifactContent({
-        repository,
-        kind: input.kind,
-        id,
-        artifactId,
-        entry: input.entry,
-        github,
-        consolePort,
-      });
-      const totalChars = raw.content.length;
-      const totalBytes = Buffer.byteLength(raw.content, "utf8");
-      const truncated = totalChars > maxChars;
-      const content = truncated ? raw.content.slice(0, maxChars) : raw.content;
-      const guidance = truncated
-        ? formatArtifactTruncationGuidance({
-            repository,
-            kind: input.kind,
-            id,
-            maxChars,
-            totalChars,
-            totalBytes,
-          })
-        : undefined;
-      return {
-        repository,
-        kind: input.kind,
-        id,
-        artifactId,
-        content,
-        truncated,
-        totalChars,
-        totalBytes,
-        maxChars,
-        transport: raw.transport,
-        ...(raw.fallbackReason === undefined ? {} : { fallbackReason: raw.fallbackReason }),
-        ...(guidance === undefined ? {} : { guidance }),
-      };
-    },
-
     async cancelRun(input) {
       const repository = assertRepositoryAllowed(config, input.repository);
       const runId = assertPositiveInt(input.runId, "runId");
       gate.authorizeCancel(repository);
       const resolved = await withConsoleFallback({
         consolePort: writeConsolePort,
-        mutating: true,
         runConsole: (port) => port.cancelRun({ repository, runId }),
         runGitHub: () => github.cancelRun({ repository, runId }),
       });
@@ -507,7 +369,6 @@ export function createCloudAgentService(
       gate.authorizeDelete(repository);
       const resolved = await withConsoleFallback({
         consolePort: writeConsolePort,
-        mutating: true,
         runConsole: (port) => port.deleteRun({ repository, runId }),
         runGitHub: () => github.deleteRun({ repository, runId }),
       });

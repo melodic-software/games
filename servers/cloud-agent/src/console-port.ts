@@ -236,45 +236,5 @@ export function createHttpConsolePort(options: {
         );
       }
     },
-
-    async listRunArtifacts(request) {
-      const token = await fetchCsrfToken();
-      const endpoint = `/api/runs/${request.repository}/${request.runId}/artifacts`;
-      const res = await fetchWithTimeout(endpoint, { headers: { "x-console-token": token } });
-      if (!res.ok) {
-        throw new CloudAgentError(
-          "UPSTREAM_FAILED",
-          `Console list artifacts failed with HTTP ${res.status}.`,
-        );
-      }
-      const doc = await parseResponseJson(res, endpoint, requestTimeoutMs, false);
-      const raw = Array.isArray(doc.artifacts)
-        ? (doc.artifacts as readonly Record<string, unknown>[])
-        : [];
-      return raw.map((a) => ({
-        kind: "run" as const,
-        id: String(a.id ?? ""),
-        name: asString(a.name),
-        sizeInBytes: asNumber(a.sizeInBytes),
-        updatedAt: asString(a.updatedAt) || undefined,
-      }));
-    },
-
-    async fetchRunArtifactText(request) {
-      const token = await fetchCsrfToken();
-      const query =
-        request.entry !== undefined && request.entry !== ""
-          ? `?entry=${encodeURIComponent(request.entry)}`
-          : "";
-      const endpoint = `/api/runs/${request.repository}/${request.runId}/artifacts/${request.artifactId}/media${query}`;
-      const res = await fetchWithTimeout(endpoint, { headers: { "x-console-token": token } });
-      if (!res.ok) {
-        throw new CloudAgentError(
-          "UPSTREAM_FAILED",
-          `Console artifact media failed with HTTP ${res.status}.`,
-        );
-      }
-      return readResponseText(res, endpoint, requestTimeoutMs, false);
-    },
   };
 }

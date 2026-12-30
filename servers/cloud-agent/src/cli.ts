@@ -78,8 +78,6 @@ Commands:
                  [--context-repo <o/r> ...] [--prefetch-url <https-url> ...]
                  [--no-issue-number-input] [--issue-number-key <key>]
   status         --repo <o/r> --kind <issue|pr|run> --id <num>
-  artifacts      --repo <o/r> --kind <issue|pr|run> --id <num>
-  fetch-artifact --repo <o/r> --kind <issue|pr|run> --id <num> --artifact <num> [--entry <path>] [--max-chars <num>]
   cancel         --repo <o/r> --run <num>
   delete         --repo <o/r> --run <num> --confirm   (IRREVERSIBLE: permanently deletes run logs & artifacts)
 `;
@@ -138,17 +136,6 @@ const ALLOWED_FLAGS_BY_COMMAND: Readonly<Record<string, ReadonlySet<string>>> = 
     "issue-number-key",
   ]),
   status: new Set(["config", "help", "repo", "kind", "id"]),
-  artifacts: new Set(["config", "help", "repo", "kind", "id"]),
-  "fetch-artifact": new Set([
-    "config",
-    "help",
-    "repo",
-    "kind",
-    "id",
-    "artifact",
-    "entry",
-    "max-chars",
-  ]),
   cancel: new Set(["config", "help", ALLOW_DISPATCH_OPTION, "repo", "run"]),
   delete: new Set(["config", "help", ALLOW_DELETE_OPTION, "repo", "run", "confirm"]),
 });
@@ -404,25 +391,6 @@ async function executeCommand(
         kind: requireKind(flags),
         id: parseIntFlag(requireString(flags, "id"), "id"),
       });
-
-    case "artifacts":
-      return service.listArtifacts({
-        repository: requireString(flags, "repo"),
-        kind: requireKind(flags),
-        id: parseIntFlag(requireString(flags, "id"), "id"),
-      });
-
-    case "fetch-artifact": {
-      const maxCharsRaw = flags.singles.get("max-chars");
-      return service.fetchArtifact({
-        repository: requireString(flags, "repo"),
-        kind: requireKind(flags),
-        id: parseIntFlag(requireString(flags, "id"), "id"),
-        artifactId: parseIntFlag(requireString(flags, "artifact"), "artifact"),
-        entry: flags.singles.get("entry"),
-        maxChars: maxCharsRaw === undefined ? undefined : parseIntFlag(maxCharsRaw, "max-chars"),
-      });
-    }
 
     case "cancel":
       return service.cancelRun({

@@ -103,11 +103,7 @@ function isReadOnlyNetworkFailure(error: object, code: string): boolean {
   return name === "TimeoutError";
 }
 
-export function isConsoleUnreachableError(
-  error: unknown,
-  options?: { readonly mutating?: boolean | undefined },
-): boolean {
-  const mutating = Boolean(options?.mutating);
+export function isConsoleUnreachableError(error: unknown, mayHaveEffect = true): boolean {
   if (error instanceof DiagnosticError) {
     if (error instanceof CloudAgentError && error.unreachable) {
       return true;
@@ -115,7 +111,7 @@ export function isConsoleUnreachableError(
     if (error.cause === undefined) {
       return false;
     }
-    return isConsoleUnreachableError(error.cause, { mutating: error.noEffect ? false : mutating });
+    return isConsoleUnreachableError(error.cause, mayHaveEffect && !error.noEffect);
   }
   if (typeof error !== "object" || error === null) {
     return false;
@@ -124,7 +120,7 @@ export function isConsoleUnreachableError(
   if (PRE_CONNECT_UNREACHABLE_CODES.has(code)) {
     return true;
   }
-  return !mutating && isReadOnlyNetworkFailure(error, code);
+  return !mayHaveEffect && isReadOnlyNetworkFailure(error, code);
 }
 
 export function describeConsoleFallbackReason(error: unknown): string {

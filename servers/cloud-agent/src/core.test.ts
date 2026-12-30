@@ -3,7 +3,7 @@ import { describe, it } from "node:test";
 
 import { CloudAgentError, createCloudAgentService } from "./core.ts";
 import { toUnsentError } from "./errors.ts";
-import type { ConsolePort, GitHubPort } from "./port-types.ts";
+import type { ConsolePort } from "./port-types.ts";
 import { TEST_CONFIG, TEST_REF } from "./test-support/config.ts";
 import { createFakeGitHub } from "./test-support/github-port.ts";
 
@@ -53,7 +53,7 @@ describe("createCloudAgentService", () => {
     ]);
   });
 
-  it("routes dispatch, cancel, delete, and run artifact reads through ConsolePort", async () => {
+  it("routes dispatch, cancel and delete through ConsolePort", async () => {
     const { port, calls } = createFakeGitHub();
     const consoleCalls: string[] = [];
     const consolePort: ConsolePort = {
@@ -67,14 +67,6 @@ describe("createCloudAgentService", () => {
       async deleteRun(req) {
         consoleCalls.push(`console.delete:${req.runId}`);
       },
-      async listRunArtifacts(req) {
-        consoleCalls.push(`console.listArtifacts:${req.runId}`);
-        return [{ kind: "run", id: "55", name: "agent-output" }];
-      },
-      async fetchRunArtifactText(req) {
-        consoleCalls.push(`console.fetchArtifact:${req.artifactId}:${req.entry ?? ""}`);
-        return "console artifact content";
-      },
     };
 
     const service = createCloudAgentService({
@@ -87,53 +79,18 @@ describe("createCloudAgentService", () => {
       repository: "acme/demo-app",
       workflow: "on-ad-hoc-agent.yml",
     });
-    await service.listArtifacts({ repository: "acme/demo-app", kind: "run", id: 9001 });
-    await service.fetchArtifact({
-      repository: "acme/demo-app",
-      kind: "run",
-      id: 9001,
-      artifactId: 55,
-      entry: "report.md",
-    });
     await service.cancelRun({ repository: "acme/demo-app", runId: 9001 });
     await service.deleteRun({ repository: "acme/demo-app", runId: 9001 });
     assert.deepEqual(consoleCalls, [
       "console.dispatch:on-ad-hoc-agent.yml",
-      "console.listArtifacts:9001",
-      "console.fetchArtifact:55:report.md",
       "console.cancel:9001",
       "console.delete:9001",
     ]);
     assert.deepEqual(calls, []);
   });
 
-  it("includes gh run download fallback hint when fetching run artifact without ConsolePort or GitHub binary download", async () => {
-    const { port } = createFakeGitHub();
-    const service = createCloudAgentService({ config: TEST_CONFIG, ...OPT_INS, github: port });
-    await assert.rejects(
-      () =>
-        service.fetchArtifact({
-          repository: "acme/demo-app",
-          kind: "run",
-          id: 4001,
-          artifactId: 99,
-        }),
-      (err: unknown) =>
-        err instanceof CloudAgentError &&
-        err.code === "PRECONDITION_FAILED" &&
-        (err.hint ?? "").includes("gh run download 4001 -R acme/demo-app"),
-    );
-  });
-
   it("degrades transparently to gh-fallback on console connection errors across all console-backed operations", async () => {
     const { port, calls } = createFakeGitHub();
-    const ghWithFetch: GitHubPort = {
-      ...port,
-      async fetchRunArtifactText(req) {
-        calls.push(`gh.fetchRunArtifact:${req.runId}:${req.artifactId}:${req.entry ?? ""}`);
-        return '{"ok":true}';
-      },
-    };
     const econnRefused = Object.assign(new TypeError("fetch failed"), {
       cause: Object.assign(new Error("connect ECONNREFUSED 127.0.0.1:43110"), {
         code: "ECONNREFUSED",
@@ -149,18 +106,12 @@ describe("createCloudAgentService", () => {
       async deleteRun() {
         throw econnRefused;
       },
-      async listRunArtifacts() {
-        throw econnRefused;
-      },
-      async fetchRunArtifactText() {
-        throw econnRefused;
-      },
     };
 
     const service = createCloudAgentService({
       config: { ...TEST_CONFIG, consoleWriteRouting: "console-first" },
       ...OPT_INS,
-      github: ghWithFetch,
+      github: port,
       console: unreachableConsole,
     });
 
@@ -172,24 +123,6 @@ describe("createCloudAgentService", () => {
     assert.equal(dispatched.transport, "gh-fallback");
     assert.match(dispatched.fallbackReason ?? "", /ECONNREFUSED/);
 
-    const listed = await service.listArtifacts({
-      repository: "acme/demo-app",
-      kind: "run",
-      id: 4001,
-    });
-    assert.equal(listed[0]?.id, "3");
-
-    const fetched = await service.fetchArtifact({
-      repository: "acme/demo-app",
-      kind: "run",
-      id: 4001,
-      artifactId: 3,
-      entry: "summary.json",
-    });
-    assert.equal(fetched.content, '{"ok":true}');
-    assert.equal(fetched.transport, "gh-fallback");
-    assert.match(fetched.fallbackReason ?? "", /ECONNREFUSED/);
-
     const cancelled = await service.cancelRun({ repository: "acme/demo-app", runId: 4001 });
     assert.equal(cancelled.via, "github");
     assert.equal(cancelled.transport, "gh-fallback");
@@ -198,7 +131,6 @@ describe("createCloudAgentService", () => {
     assert.equal(deleted.via, "github");
     assert.equal(deleted.transport, "gh-fallback");
 
-    assert.ok(calls.includes("gh.fetchRunArtifact:4001:3:summary.json"));
     assert.ok(calls.includes("gh.cancel:4001"));
     assert.ok(calls.includes("gh.delete:4001"));
   });
@@ -218,12 +150,6 @@ describe("createCloudAgentService", () => {
       },
       async deleteRun() {
         throw new CloudAgentError("UPSTREAM_FAILED", "Console delete run failed with HTTP 500");
-      },
-      async listRunArtifacts() {
-        throw new CloudAgentError("UPSTREAM_FAILED", "Console list artifacts failed with HTTP 403");
-      },
-      async fetchRunArtifactText() {
-        throw new CloudAgentError("UPSTREAM_FAILED", "Console artifact media failed with HTTP 404");
       },
     };
     const service = createCloudAgentService({
@@ -246,20 +172,6 @@ describe("createCloudAgentService", () => {
       () => service.deleteRun({ repository: "acme/demo-app", runId: 4001 }),
       /HTTP 500/,
     );
-    await assert.rejects(
-      () => service.listArtifacts({ repository: "acme/demo-app", kind: "run", id: 4001 }),
-      /HTTP 403/,
-    );
-    await assert.rejects(
-      () =>
-        service.fetchArtifact({
-          repository: "acme/demo-app",
-          kind: "run",
-          id: 4001,
-          artifactId: 3,
-        }),
-      /HTTP 404/,
-    );
     assert.deepEqual(calls, []);
   });
 
@@ -279,12 +191,6 @@ describe("createCloudAgentService", () => {
         throw resetErr;
       },
       async deleteRun() {
-        throw socketClosed;
-      },
-      async listRunArtifacts() {
-        throw socketClosed;
-      },
-      async fetchRunArtifactText() {
         throw socketClosed;
       },
     };
@@ -309,13 +215,6 @@ describe("createCloudAgentService", () => {
       (err: unknown) => err === socketClosed,
     );
     assert.deepEqual(calls, []);
-
-    const artifacts = await service.listArtifacts({
-      repository: "acme/demo-app",
-      kind: "run",
-      id: 4001,
-    });
-    assert.equal(artifacts[0]?.id, "3");
   });
 
   it("rejects prompt/task/instructions inputs exceeding 4,000 characters fail-fast before dispatch or issue creation", async () => {
@@ -526,46 +425,5 @@ describe("createCloudAgentService", () => {
         ),
       ),
     );
-  });
-
-  it("caps fetchArtifact output at maxChars with truncation metadata and steering guidance", async () => {
-    const bigPayload = `${"x".repeat(120)}é`;
-    const { port } = createFakeGitHub();
-    const customPort: GitHubPort = {
-      ...port,
-      async viewIssueArtifact() {
-        return bigPayload;
-      },
-    };
-    const service = createCloudAgentService({
-      config: TEST_CONFIG,
-      ...OPT_INS,
-      github: customPort,
-    });
-
-    const truncated = await service.fetchArtifact({
-      repository: "acme/demo-app",
-      kind: "issue",
-      id: 77,
-      artifactId: 1,
-      maxChars: 50,
-    });
-    assert.equal(truncated.truncated, true);
-    assert.equal(truncated.content.length, 50);
-    assert.equal(truncated.totalChars, 121);
-    assert.equal(truncated.totalBytes, 122);
-    assert.equal(truncated.maxChars, 50);
-    assert.match(truncated.guidance ?? "", /truncated to 50 of 121/i);
-
-    const full = await service.fetchArtifact({
-      repository: "acme/demo-app",
-      kind: "issue",
-      id: 77,
-      artifactId: 1,
-      maxChars: 500,
-    });
-    assert.equal(full.truncated, false);
-    assert.equal(full.content, bigPayload);
-    assert.equal(full.guidance, undefined);
   });
 });

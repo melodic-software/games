@@ -2,7 +2,7 @@
   "name": "@melodic-software/cloud-agent-mcp",
   "version": "0.1.0",
   "private": true,
-  "description": "Vendor-agnostic CLI and MCP server that starts, checks and cancels agents that run in GitHub Actions, and reads their artifacts.",
+  "description": "Vendor-agnostic CLI and MCP server that starts, checks and cancels agents that run in GitHub Actions.",
   "license": "MIT",
   "type": "module",
   "engines": {

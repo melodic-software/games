@@ -54,7 +54,7 @@ async function connectServer(opts: Partial<CreateCloudAgentServerOptions>) {
 }
 
 describe("createCloudAgentServer", () => {
-  it("exposes only 5 read-only tools by default and bundles SEP-2640 skill", async () => {
+  it("exposes only 3 read-only tools by default and bundles SEP-2640 skill", async () => {
     const { client, logs, close } = await connectServer({});
     try {
       assert.deepEqual(logs, []);
@@ -64,13 +64,7 @@ describe("createCloudAgentServer", () => {
       const listed = await client.listTools();
       assert.deepEqual(
         listed.tools.map((t) => t.name).sort((a, b) => a.localeCompare(b)),
-        [
-          "describe_cloud_target",
-          "fetch_cloud_artifact",
-          "get_cloud_status",
-          "list_cloud_artifacts",
-          "list_cloud_targets",
-        ],
+        ["describe_cloud_target", "get_cloud_status", "list_cloud_targets"],
       );
       for (const tool of listed.tools) {
         assert.equal(tool.annotations?.readOnlyHint, true);
@@ -90,11 +84,11 @@ describe("createCloudAgentServer", () => {
     }
   });
 
-  it("separates allowDispatch (8 tools) from destructive allowDelete (9 tools)", async () => {
+  it("separates allowDispatch (6 tools) from destructive allowDelete (7 tools)", async () => {
     const dispatchOnly = await connectServer({ allowDispatch: true });
     try {
       const listed = await dispatchOnly.client.listTools();
-      assert.equal(listed.tools.length, 8);
+      assert.equal(listed.tools.length, 6);
       assert.ok(listed.tools.some((t) => t.name === "dispatch_cloud_workflow"));
       assert.ok(listed.tools.some((t) => t.name === "delegate_cloud_issue"));
       assert.ok(listed.tools.some((t) => t.name === "cancel_cloud_run"));
@@ -109,7 +103,7 @@ describe("createCloudAgentServer", () => {
     const withDelete = await connectServer({ allowDispatch: true, allowDelete: true });
     try {
       const listed = await withDelete.client.listTools();
-      assert.equal(listed.tools.length, 9);
+      assert.equal(listed.tools.length, 7);
       const delTool = listed.tools.find((t) => t.name === "delete_cloud_run");
       assert.ok(delTool !== undefined);
       assert.match(delTool.description ?? "", /IRREVERSIBLE/);
@@ -131,7 +125,7 @@ describe("createCloudAgentServer", () => {
         mutating.map((tool) => tool.name).sort((a, b) => a.localeCompare(b)),
         ["cancel_cloud_run", "delegate_cloud_issue", "delete_cloud_run", "dispatch_cloud_workflow"],
       );
-      assert.equal(readOnly.length, 5);
+      assert.equal(readOnly.length, 3);
 
       for (const tool of mutating) {
         assert.strictEqual(
@@ -305,32 +299,6 @@ describe("createCloudAgentServer", () => {
         calls.at(-1),
         `gh.dispatch:${TEST_REPOSITORY}:${TEST_WORKFLOW}@${TEST_REF}:{"context_repos":"${TEST_CONTEXT_REPOSITORY}","context_repo_ids":"1001","prefetch_urls":"https://docs.github.com/en/actions"}`,
       );
-    } finally {
-      await close();
-    }
-  });
-
-  it("caps fetch_cloud_artifact responses via maxChars and exposes truncation metadata", async () => {
-    const { client, close } = await connectServer({});
-    try {
-      const res = await client.callTool({
-        name: "fetch_cloud_artifact",
-        arguments: {
-          repository: "acme/demo-app",
-          kind: "issue",
-          id: 42,
-          artifactId: 1,
-          maxChars: 4,
-        },
-      });
-      assert.equal(res.isError, undefined);
-      const payload = parseToolJson(res);
-      assert.equal(payload.content, "# Ex");
-      assert.equal(payload.truncated, true);
-      assert.equal(payload.totalChars, 9);
-      assert.equal(payload.totalBytes, 9);
-      assert.equal(payload.maxChars, 4);
-      assert.match(String(payload.guidance), /truncated/i);
     } finally {
       await close();
     }

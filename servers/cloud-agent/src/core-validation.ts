@@ -1,4 +1,4 @@
-import { assertPositiveInt, type ResourceKind } from "@melodic-software/github-cli";
+import { assertPositiveInt } from "@melodic-software/github-cli";
 
 import {
   assertRepositoryAllowed,
@@ -136,19 +136,4 @@ export function planDelegateDispatch(
     baseInputs: sanitizeInputs(input.inputs),
   });
   return { workflow, ref, issueKey, context };
-}
-
-export function formatArtifactTruncationGuidance(options: {
-  readonly repository: string;
-  readonly kind: ResourceKind;
-  readonly id: number;
-  readonly maxChars: number;
-  readonly totalChars: number;
-  readonly totalBytes: number;
-}): string {
-  const prefix = `Artifact output was truncated to ${options.maxChars} of ${options.totalChars} characters (${options.totalBytes} bytes).`;
-  if (options.kind === "run") {
-    return `${prefix} Pass a narrower zip entry via "entry", raise "maxChars", or download locally with "gh run download ${options.id} -R ${options.repository}".`;
-  }
-  return `${prefix} Raise "maxChars" or inspect the full artifact with the GitHub CLI.`;
 }

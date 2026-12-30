@@ -73,14 +73,6 @@ describe("Problem 3: direct-github write routing and pre-dispatch fallback", () 
         consoleCalls.push("delete");
         throw new Error("should not call console delete");
       },
-      async listRunArtifacts() {
-        consoleCalls.push("listRunArtifacts");
-        return [{ kind: "run", id: "55", name: "report" }];
-      },
-      async fetchRunArtifactText() {
-        consoleCalls.push("fetchRunArtifactText");
-        return "console artifact";
-      },
     };
     const config: ResolvedCloudAgentConfig = {
       ...TEST_CONFIG,
@@ -120,14 +112,6 @@ describe("Problem 3: direct-github write routing and pre-dispatch fallback", () 
     assert.deepEqual(consoleCalls, []);
     assert.ok(calls.includes(`gh.cancel:${TEST_RUN_ID}`));
     assert.ok(calls.includes(`gh.delete:${TEST_RUN_ID}`));
-
-    const artifacts = await service.listArtifacts({
-      repository: TEST_REPOSITORY,
-      kind: "run",
-      id: TEST_RUN_ID,
-    });
-    assert.equal(artifacts[0]?.id, "55");
-    assert.deepEqual(consoleCalls, ["listRunArtifacts"]);
   });
 
   it("treats pre-dispatch noEffect network resets and AggregateError ECONNREFUSED as reachable fallback triggers", () => {
@@ -149,20 +133,17 @@ describe("Problem 3: direct-github write routing and pre-dispatch fallback", () 
       ),
     });
 
-    assert.equal(isConsoleUnreachableError(toUnsentError(socketClosed), { mutating: true }), true);
-    assert.equal(isConsoleUnreachableError(toUnsentError(resetErr), { mutating: true }), true);
-    assert.equal(isConsoleUnreachableError(toUnsentError(timeoutErr), { mutating: true }), true);
-    assert.equal(isConsoleUnreachableError(aggRefused, { mutating: true }), true);
-    assert.equal(isConsoleUnreachableError(toUnsentError(aggRefused), { mutating: true }), true);
+    assert.equal(isConsoleUnreachableError(toUnsentError(socketClosed)), true);
+    assert.equal(isConsoleUnreachableError(toUnsentError(resetErr)), true);
+    assert.equal(isConsoleUnreachableError(toUnsentError(timeoutErr)), true);
+    assert.equal(isConsoleUnreachableError(aggRefused), true);
+    assert.equal(isConsoleUnreachableError(toUnsentError(aggRefused)), true);
 
     const liveHttpError = new CloudAgentError(
       "UPSTREAM_FAILED",
       "Console /api/session failed with HTTP 500.",
     );
-    assert.equal(
-      isConsoleUnreachableError(toUnsentError(liveHttpError), { mutating: true }),
-      false,
-    );
+    assert.equal(isConsoleUnreachableError(toUnsentError(liveHttpError)), false);
   });
 
   it("wraps cancelRun and deleteRun CSRF failures with toUnsentError and applies probeTimeoutMs to /api/session", async () => {
@@ -183,9 +164,7 @@ describe("Problem 3: direct-github write routing and pre-dispatch fallback", () 
       await assert.rejects(
         op,
         (err: unknown) =>
-          err instanceof CloudAgentError &&
-          Boolean(err.noEffect) &&
-          isConsoleUnreachableError(err, { mutating: true }),
+          err instanceof CloudAgentError && Boolean(err.noEffect) && isConsoleUnreachableError(err),
       );
     }
 
@@ -212,7 +191,7 @@ describe("Problem 3: direct-github write routing and pre-dispatch fallback", () 
         err instanceof CloudAgentError &&
         Boolean(err.noEffect) &&
         (err.hint ?? "").includes("consoleProbeTimeoutMs") &&
-        isConsoleUnreachableError(err, { mutating: true }),
+        isConsoleUnreachableError(err),
     );
     assert.ok(Date.now() - startedAt < 2_000, "probeTimeoutMs must abort /api/session quickly");
   });

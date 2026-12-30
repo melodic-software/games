@@ -17,6 +17,7 @@ const text = await testServedSkill({
     allowDelete: true,
   }),
   timeoutDefaults: [DEFAULT_TIMEOUT_MS],
+  hasNumericDefaults: false,
 });
 
 const CODE_LITERAL = /["']([A-Z][A-Z0-9_]+)["']/g;

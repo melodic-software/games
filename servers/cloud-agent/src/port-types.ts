@@ -1,4 +1,4 @@
-import type { PrStatusSummary, ResourceKind, RunStatusSummary } from "@melodic-software/github-cli";
+import type { PrStatusSummary, RunStatusSummary } from "@melodic-software/github-cli";
 
 export type CloudAgentTransport = "console" | "github" | "gh-fallback";
 
@@ -53,15 +53,6 @@ export interface ListedRun {
   readonly title?: string | undefined;
 }
 
-export interface ArtifactSummary {
-  readonly kind: ResourceKind;
-  readonly id: string;
-  readonly name: string;
-  readonly type?: string | undefined;
-  readonly sizeInBytes?: number | undefined;
-  readonly updatedAt?: string | undefined;
-}
-
 interface RepositoryMetadata {
   readonly id: number;
   readonly visibility: string;
@@ -105,34 +96,6 @@ export interface GitHubPort {
     readonly repository: string;
     readonly prNumber: number;
   }): Promise<PrStatusSummary>;
-  listIssueArtifacts(request: {
-    readonly repository: string;
-    readonly issueNumber: number;
-  }): Promise<readonly ArtifactSummary[]>;
-  viewIssueArtifact(request: {
-    readonly repository: string;
-    readonly issueNumber: number;
-    readonly artifactNumber: number;
-  }): Promise<string>;
-  listPrArtifacts(request: {
-    readonly repository: string;
-    readonly prNumber: number;
-  }): Promise<readonly ArtifactSummary[]>;
-  viewPrArtifact(request: {
-    readonly repository: string;
-    readonly prNumber: number;
-    readonly artifactNumber: number;
-  }): Promise<string>;
-  listRunArtifacts(request: {
-    readonly repository: string;
-    readonly runId: number;
-  }): Promise<readonly ArtifactSummary[]>;
-  fetchRunArtifactText?(request: {
-    readonly repository: string;
-    readonly runId: number;
-    readonly artifactId: number;
-    readonly entry?: string | undefined;
-  }): Promise<string>;
   cancelRun(request: { readonly repository: string; readonly runId: number }): Promise<void>;
   deleteRun(request: { readonly repository: string; readonly runId: number }): Promise<void>;
 }
@@ -141,14 +104,4 @@ export interface ConsolePort {
   dispatchWorkflow(request: DispatchWorkflowRequest): Promise<DispatchWorkflowResult>;
   cancelRun(request: { readonly repository: string; readonly runId: number }): Promise<void>;
   deleteRun(request: { readonly repository: string; readonly runId: number }): Promise<void>;
-  listRunArtifacts(request: {
-    readonly repository: string;
-    readonly runId: number;
-  }): Promise<readonly ArtifactSummary[]>;
-  fetchRunArtifactText(request: {
-    readonly repository: string;
-    readonly runId: number;
-    readonly artifactId: number;
-    readonly entry?: string | undefined;
-  }): Promise<string>;
 }

@@ -20,7 +20,6 @@ import {
 
 import { MAX_COUNTED_RUNS } from "./config.ts";
 import { CloudAgentError } from "./errors.ts";
-import { createGhArtifactReader } from "./gh-artifact-reader.ts";
 import type { GitHubPort } from "./port-types.ts";
 import { REPOSITORY_VISIBILITY } from "./repository-facts.ts";
 
@@ -303,8 +302,6 @@ export function createGhGitHubPort(options: {
     },
 
     getPrStatus: (request) => readPrStatus(runner, request),
-
-    ...createGhArtifactReader(runner),
 
     async cancelRun(request) {
       await runner.runGh([

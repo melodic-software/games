@@ -10,7 +10,6 @@ import type { ResolvedCloudAgentConfig, WarningPort } from "./config.ts";
 import type { BoundedRunKind } from "./dispatch-context.ts";
 import type { CloudTargetDescription } from "./placement-gate.ts";
 import type {
-  ArtifactSummary,
   CloudAgentTransport,
   ConsolePort,
   CreatedIssue,
@@ -21,8 +20,6 @@ import type {
 } from "./port-types.ts";
 
 export const DEFAULT_REF = "main";
-
-export const DEFAULT_ARTIFACT_MAX_CHARS = 50_000;
 
 export interface StartCloudRunInput {
   readonly repository: string;
@@ -83,36 +80,6 @@ export type CloudStatusResult =
   | { readonly repository: string; readonly kind: "pr"; readonly status: PrStatusSummary }
   | { readonly repository: string; readonly kind: "run"; readonly status: RunStatusSummary };
 
-export interface ListCloudArtifactsInput {
-  readonly repository: string;
-  readonly kind: ResourceKind;
-  readonly id: number;
-}
-
-export interface FetchCloudArtifactInput {
-  readonly repository: string;
-  readonly kind: ResourceKind;
-  readonly id: number;
-  readonly artifactId: number;
-  readonly entry?: string | undefined;
-  readonly maxChars?: number | undefined;
-}
-
-export interface FetchCloudArtifactResult {
-  readonly repository: string;
-  readonly kind: ResourceKind;
-  readonly id: number;
-  readonly artifactId: number;
-  readonly content: string;
-  readonly truncated: boolean;
-  readonly totalChars: number;
-  readonly totalBytes: number;
-  readonly maxChars: number;
-  readonly transport?: CloudAgentTransport | undefined;
-  readonly fallbackReason?: string | undefined;
-  readonly guidance?: string | undefined;
-}
-
 export interface CloudRunActionInput {
   readonly repository: string;
   readonly runId: number;
@@ -151,8 +118,6 @@ export interface CloudAgentService {
   dispatchWorkflow(input: DispatchCloudWorkflowInput): Promise<DispatchWorkflowResult>;
   delegateIssue(input: DelegateCloudIssueInput): Promise<DelegateCloudIssueResult>;
   getStatus(input: GetCloudStatusInput): Promise<CloudStatusResult>;
-  listArtifacts(input: ListCloudArtifactsInput): Promise<readonly ArtifactSummary[]>;
-  fetchArtifact(input: FetchCloudArtifactInput): Promise<FetchCloudArtifactResult>;
   cancelRun(input: CloudRunActionInput): Promise<CancelCloudRunResult>;
   deleteRun(input: CloudRunActionInput): Promise<DeleteCloudRunResult>;
 }

@@ -1,4 +1,4 @@
-import { type ExecFileException, execFile as nodeExecFile } from "node:child_process";
+import { execFile as nodeExecFile } from "node:child_process";
 
 import { DiagnosticError } from "./errors.ts";
 import type { ExecPort } from "./ports.ts";
@@ -6,28 +6,6 @@ import type { ExecPort } from "./ports.ts";
 const MAX_EXEC_BUFFER_BYTES = 16 * 1024 * 1024;
 const GH_AUTH_REQUIRED_EXIT_CODE = 4;
 const GH_CLIENT_ERROR = /^gh: (?:.*\()?HTTP 4\d{2}\)?(?:\r?\n|$)/;
-
-function toBinaryExecResult(
-  error: ExecFileException | null,
-  stdout: Buffer | string | null | undefined,
-  stderr: Buffer | string | null | undefined,
-  signal: AbortSignal | undefined,
-) {
-  const outBuf = Buffer.isBuffer(stdout) ? stdout : Buffer.from(stdout ?? "");
-  const errStr = Buffer.isBuffer(stderr) ? stderr.toString("utf8") : (stderr ?? "");
-  if (error === null) {
-    return { stdout: outBuf, stderr: errStr, exitCode: 0, timedOut: false, aborted: false };
-  }
-  const aborted = Boolean(signal?.aborted || error.name === "AbortError");
-  const code = typeof error.code === "number" ? error.code : aborted ? 130 : 1;
-  return {
-    stdout: outBuf,
-    stderr: errStr || error.message,
-    exitCode: code,
-    timedOut: !aborted && Boolean(error.killed),
-    aborted,
-  };
-}
 
 export const nodeExecPort: ExecPort = {
   execFile(command, args, options) {
@@ -60,34 +38,6 @@ export const nodeExecPort: ExecPort = {
             aborted,
             notStarted: error.syscall?.startsWith("spawn"),
           });
-        },
-      );
-    });
-  },
-  execFileBuffer(command, args, options) {
-    return new Promise((resolve) => {
-      if (options.signal?.aborted) {
-        resolve({
-          stdout: Buffer.alloc(0),
-          stderr: "Aborted",
-          exitCode: 130,
-          aborted: true,
-          timedOut: false,
-        });
-        return;
-      }
-      nodeExecFile(
-        command,
-        [...args],
-        {
-          encoding: "buffer",
-          timeout: options.timeoutMs,
-          maxBuffer: options.maxBufferBytes,
-          windowsHide: true,
-          ...(options.signal === undefined ? {} : { signal: options.signal }),
-        },
-        (error, stdout, stderr) => {
-          resolve(toBinaryExecResult(error, stdout, stderr, options.signal));
         },
       );
     });
@@ -168,25 +118,11 @@ export function formatGhFailure(
   noEffect = false,
 ): DiagnosticError {
   const lower = detail.toLowerCase();
-  if (args[0] === "pr-artifact" && lower.includes("unknown command")) {
-    return new DiagnosticError(
-      "PRECONDITION_FAILED",
-      `gh pr-artifact is unavailable (${detail}).`,
-      "Install the github/gh-pr-artifact extension: gh extension install github/gh-pr-artifact",
-    );
-  }
   if (args[0] === "event" && lower.includes("unknown command")) {
     return new DiagnosticError(
       "PRECONDITION_FAILED",
       `gh event listen is unavailable (${detail}).`,
       "Enable the GitHub CLI event subscriptions preview for this account.",
-    );
-  }
-  if (args[0] === "issue" && args[1] === "artifact" && lower.includes("unknown command")) {
-    return new DiagnosticError(
-      "PRECONDITION_FAILED",
-      `gh issue artifact is unavailable (${detail}).`,
-      "Upgrade to a GitHub CLI build with Issue Artifacts support.",
     );
   }
   const message = `gh ${args[0] ?? ""} failed: ${detail}`;
@@ -201,14 +137,6 @@ export interface GhRunner {
     args: readonly string[],
     opts?: { readonly timeoutMs?: number | undefined; readonly signal?: AbortSignal | undefined },
   ): Promise<string>;
-  runGhBuffer(
-    args: readonly string[],
-    opts: {
-      readonly timeoutMs?: number | undefined;
-      readonly maxBufferBytes: number;
-      readonly signal?: AbortSignal | undefined;
-    },
-  ): Promise<Buffer>;
 }
 
 export function createGhRunner(options: {
@@ -235,27 +163,6 @@ export function createGhRunner(options: {
       if (res.exitCode !== 0) {
         const detail = res.stderr.trim() || res.stdout.trim() || `exit code ${res.exitCode}`;
         throw formatGhFailure(args, detail, isRefusedOrUnsent(res));
-      }
-      return res.stdout;
-    },
-    async runGhBuffer(args, opts) {
-      if (typeof exec.execFileBuffer !== "function") {
-        throw new DiagnosticError(
-          "PRECONDITION_FAILED",
-          "Binary execFileBuffer port is unavailable for downloading run artifacts.",
-        );
-      }
-      const res = await exec.execFileBuffer(gh, args, {
-        timeoutMs: opts.timeoutMs ?? timeoutMs,
-        maxBufferBytes: opts.maxBufferBytes,
-        signal: opts.signal,
-      });
-      if (res.aborted) {
-        throw new DiagnosticError("ABORTED", `gh ${args[0] ?? ""} cancelled by caller signal.`);
-      }
-      if (res.exitCode !== 0) {
-        const detail = res.stderr.trim() || `exit code ${res.exitCode}`;
-        throw formatGhFailure(args, detail);
       }
       return res.stdout;
     },
