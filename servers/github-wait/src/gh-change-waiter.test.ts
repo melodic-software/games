@@ -169,8 +169,9 @@ describe("waiting for a workflow run", () => {
     const waited = await h.wait();
     assert.equal(waited.observedBy, "live-event");
     assert.deepEqual(waited.event, EVENT);
-    assert.equal(h.listens().length, 2);
-    assert.ok(h.listens().every((c) => c.includes("https://github.com/acme/demo-app/pull/42")));
+    const pull = "https://github.com/acme/demo-app/pull/42";
+    const resources = h.listens().map((args) => args[args.indexOf("--resource") + 1]);
+    assert.deepEqual(resources, [pull, pull]);
     assert.deepEqual(h.sleeps, []);
   });
 
