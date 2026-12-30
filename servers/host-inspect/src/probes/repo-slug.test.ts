@@ -144,6 +144,10 @@ describe("repo-slug parsing and sanitization", () => {
       ["file:///srv/repos/acme/widget.git", ""],
       ["/srv/repos/acme/widget", ""],
       ["https://example.test/-bad/widget.git", ""],
+      ["https://example.test/acme/widget.git//", "acme/widget"],
+      ["https://example.test/acme/widget//.git", "acme/widget"],
+      ["https://example.test/acme//widget", ""],
+      ['"https://example.test/acme/widget  "  ', "acme/widget"],
     ];
 
     const cfgAwk = buildPosixConfigListSlugAwk();
@@ -189,6 +193,22 @@ describe("repo-slug parsing and sanitization", () => {
       );
       assert.equal(psWtOut, "acme/wt-primary");
     }
+  });
+
+  it("reads a remote URL with long runs of slashes or blanks in linear time", async () => {
+    const startedAt = performance.now();
+    assert.equal(
+      deriveRepoSlugFromRemoteUrl(`https://example.test/acme${"/".repeat(100_000)}widget`),
+      undefined,
+    );
+    for (const run of ["/", " "]) {
+      const url = `https://example.test/acme${run.repeat(40_000)}widget`;
+      const listed = `local\tremote.origin.url=${url}\n`;
+      const written = `[remote "origin"]\n\turl = ${url}\n`;
+      assert.equal(await runPosixAwk(buildPosixConfigListSlugAwk(), listed), "");
+      assert.equal(await runPosixAwk(buildPosixIniSlugAwk(), written), "");
+    }
+    assert.ok(performance.now() - startedAt < 1_000);
   });
 
   it("populates origin repoSlug for flat worktrees across local, POSIX SSH, and cross-user probes without leaking userinfo", async () => {

@@ -3,16 +3,21 @@ import { randomInt } from "node:crypto";
 import { once } from "node:events";
 import { createServer } from "node:net";
 import { constants } from "node:os";
+import { dirname } from "node:path";
 import { setTimeout as pause } from "node:timers/promises";
 import { stripVTControlCharacters } from "node:util";
 
 import { exitCodeAfter, wrongRequest } from "@melodic-software/browser-launcher/command-error.ts";
-import { makeSweptFolder } from "@melodic-software/browser-launcher/temporary-folder.ts";
+import {
+  makeSweptFolder,
+  type SweptFolder,
+} from "@melodic-software/browser-launcher/temporary-folder.ts";
 
 export const secondMilliseconds = 1000;
 const askedEveryMilliseconds = 50;
 const rememberedCharacters = 1_000;
 
+const pathThatNoShellExecutes = /^[\p{L}\p{M}\p{N} _./@%+=:,-]+$/u;
 const piecesOfCommand = /\\.|"(?:\\.|[^"\\])*"|'[^']*'|\{data\}/gs;
 
 const endGroupWhenInputCloses = "{ cat <&3; kill -s KILL 0; } >/dev/null 2>&1 & exec 3<&-";
@@ -31,6 +36,17 @@ export function refuseWithoutPort(url: string, serve: string | undefined): void 
   if (serve === undefined && url.includes("{port}")) {
     throw wrongRequest("{port} in --url needs --serve, the command that starts the server.");
   }
+}
+
+async function makeFolderForCommand(): Promise<SweptFolder> {
+  const saved = makeSweptFolder("capture-data-");
+  if (!pathThatNoShellExecutes.test(saved.folder)) {
+    await saved.remove();
+    throw wrongRequest(
+      `With {data}, the path of the temporary folder becomes part of a shell command, so it may have only letters, digits, spaces and _ . / @ % + = : , - in it. Set TMPDIR to another folder than ${dirname(saved.folder)}`,
+    );
+  }
+  return saved;
 }
 
 export async function answers(url: string, signal: AbortSignal): Promise<boolean> {
@@ -111,7 +127,7 @@ export async function startServer(
   let stop = async () => {};
   cleanUp.defer(() => stop());
 
-  const saved = savesOnServer(serve) ? makeSweptFolder("capture-data-") : undefined;
+  const saved = savesOnServer(serve) ? await makeFolderForCommand() : undefined;
   const command = serve
     .replaceAll("{port}", port)
     .replaceAll(piecesOfCommand, (part) => (part === "{data}" ? '"{data}"' : part))

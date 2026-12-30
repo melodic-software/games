@@ -145,6 +145,36 @@ describe("toPreflightWorkspaceProbeV1", () => {
       reason: "Probe timed out before target responded.",
     });
   });
+
+  it("compares a path with a long run of slashes in linear time", () => {
+    const startedAt = performance.now();
+    const mapped = toPreflightWorkspaceProbeV1(
+      [
+        {
+          target: "dev-wsl",
+          online: true,
+          durationMs: 42,
+          truncated: false,
+          scannedCount: 1,
+          failedCount: 0,
+          workspaces: [
+            {
+              path: `/srv/repos${"/".repeat(100_000)}other`,
+              branch: "main",
+              ahead: 0,
+              behind: 0,
+              dirtyCount: 0,
+              isDetached: false,
+              isWorktree: false,
+            },
+          ],
+        },
+      ],
+      "acme/widget",
+    );
+    assert.deepEqual(mapped.workspaces, []);
+    assert.ok(performance.now() - startedAt < 1_000);
+  });
 });
 
 describe("host-inspect-cli", () => {

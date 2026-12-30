@@ -106,6 +106,25 @@ test("the folder is one word beside other text, and quotes keep their meaning", 
   assert.match(said, /: <{data}><{data}\/map><'{data}><in {data} now><in {data} now><"{data}>$/);
 });
 
+test("a temporary folder that a shell could execute is refused, and left empty", async (test) => {
+  test.after(() => {
+    process.env["TMPDIR"] = temporary;
+  });
+  const serve = `printf '<%s>' "{data}"; sh -c 'printf "<%s>" "{data}"'; exit 3`;
+  for (const name of ["$(echo ran)", "`echo ran`", 'one " quote', "one ' quote", "one; echo ran"]) {
+    const folder = newTemporaryFolder(name);
+    process.env["TMPDIR"] = folder;
+    await assert.rejects(describeAfter(serve), { message: /Set TMPDIR/, exitCode: 2 }, name);
+    assert.deepEqual(readdirSync(folder), []);
+  }
+  for (const name of ["größer than+1", "v1.2_a@b=c,d%"]) {
+    const folder = newTemporaryFolder(name);
+    process.env["TMPDIR"] = folder;
+    const problem = await describeAfter(serve);
+    assert.equal(problem?.split(folder).length, 3, name);
+  }
+});
+
 test("a server may start others, and they end with it", withNetwork, async () => {
   const both = `sh -c '${serveWith("never answers")}' & sh -c '${serveWith()}'`;
   assert.equal(await describeAfter(both, visit), undefined);
