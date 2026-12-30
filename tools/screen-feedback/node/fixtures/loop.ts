@@ -12,6 +12,8 @@ import type { Browser, BrowserContext, Page } from "playwright-core";
 import { servePages } from "./pages.ts";
 
 const patienceMilliseconds = 8000;
+// Why: a test that waits for ever keeps its browser, and then nobody hears which test it was.
+const commandMilliseconds = 15_000;
 const ownFolder = join(import.meta.dirname, "..", "..");
 // Why: while a browser starts, the folder for temporary files is one that goes away with it.
 const temporary = tmpdir();
@@ -60,6 +62,7 @@ export async function openLoop(cleanUp: AsyncDisposableStack, tool = ownFolder):
       cwd: from,
       env: { ...env, XDG_STATE_HOME: state, XDG_CONFIG_HOME: config },
       stdio: ["pipe", "pipe", "inherit"],
+      timeout: commandMilliseconds,
     });
     child.stdin.end(input);
     const said = await text(child.stdout);
@@ -70,6 +73,9 @@ export async function openLoop(cleanUp: AsyncDisposableStack, tool = ownFolder):
         resolve(child.exitCode);
       }
     });
+    if (child.signalCode) {
+      throw new Error(`"${words.join(" ")}" was not done after ${commandMilliseconds} ms.`);
+    }
     return { exitCode, answer: said.startsWith("{") ? JSON.parse(said) : said };
   }
   const pidNow = (): number =>

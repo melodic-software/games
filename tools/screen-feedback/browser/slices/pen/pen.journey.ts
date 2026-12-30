@@ -19,6 +19,7 @@ export const penJourney: Journey = {
       await page.mouse.move(x + across, y + down, { steps: 4 });
     }
     await page.mouse.up();
+    await person.sees("Add");
     await person.write("Move this");
     await page.keyboard.press("Control+Enter");
     const [{ comments }] = (await run(["listen"])).answer.batches;
