@@ -12,8 +12,11 @@ export const version: PanelSlice = ({ drafts }) => {
   const node = make("div", { class: "version" }, notice, key);
 
   async function load(): Promise<void> {
+    isLoading = true;
     if (await drafts.areKept()) {
       location.reload();
+    } else {
+      isLoading = false;
     }
   }
   return {
@@ -24,7 +27,6 @@ export const version: PanelSlice = ({ drafts }) => {
       say(notice, node.hidden ? "" : word("version.ready"));
       const isBusy = drafts.now() !== undefined || tool !== undefined;
       if (!node.hidden && settings.now.reload === "auto" && !isBusy && !isLoading) {
-        isLoading = true;
         void load();
       }
     },

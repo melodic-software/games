@@ -1,9 +1,11 @@
 import { make, type OwnIcon, quietKey } from "@melodic-software/design-system";
+import type { WritingBox } from "@melodic-software/message-composer";
 
 import type { Comment, Reply } from "../../core/generated/feedback-log.ts";
 import type { KnownComment } from "../../core/query.ts";
 import { wordsOf } from "../../core/words.ts";
 import type { Desk } from "../slice.ts";
+import { withdrawn } from "../state-icons.ts";
 import { word } from "../strings.ts";
 
 const pencil: OwnIcon = {
@@ -11,20 +13,26 @@ const pencil: OwnIcon = {
   lines: "M3 13l.7-3 7-7 2.400 2.400-7 7zM9 4.700 11.400 7.100",
 };
 
+interface Said {
+  readonly item: Comment | Reply;
+  readonly box: Pick<WritingBox, "tell" | "focus">;
+}
 /** The keys beside something that the person has sent. While more is written about it, that comes first. */
 export function keysOfSent(
-  { drafts, session, explain }: Desk,
+  { drafts, session, explain, focusPanel }: Desk,
   { comment, unsent }: KnownComment,
-  { item, tell }: { readonly item: Comment | Reply; readonly tell: (words: string) => void },
+  { item, box }: Said,
 ): HTMLElement | undefined {
   async function withdraw(): Promise<void> {
     try {
       await session.withdraw(item.id);
       if (item.id === comment.id) {
-        await drafts.close();
+        focusPanel();
+      } else {
+        box.focus();
       }
     } catch (error) {
-      tell(explain(error));
+      box.tell(explain(error));
     }
   }
   if (unsent) {
@@ -39,7 +47,7 @@ export function keysOfSent(
       drafts.begin({ ...drafts.now(), item }),
     ),
     quietKey(
-      { words: "", icon: "undo", name: word("said.withdraw", { words }) },
+      { words: "", icon: withdrawn, name: word("said.withdraw", { words }) },
       () => void withdraw(),
     ),
   );

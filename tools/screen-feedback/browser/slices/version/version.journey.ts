@@ -14,8 +14,10 @@ export const versionJourney: Journey = {
     await person.press("Point");
     await person.mark(thing.x, thing.y);
     await person.write("Too small");
+    await person.seesNoKey("Load");
     await run(["changed"]);
     await person.sees(notice);
+    assert.ok((await person.hears()).some((words) => words.startsWith(notice)));
     await person.write(" on a phone");
     const loaded = page.waitForEvent("load");
     await person.press("Load");

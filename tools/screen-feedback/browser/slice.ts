@@ -28,7 +28,7 @@ export const isClick = ([first, ...others]: Stroke): boolean =>
   others.every((point) => distance(first, point) < 4);
 
 /** What everybody knows now. */
-export interface View extends Omit<SessionState, "numberedComments"> {
+export interface View extends SessionState {
   readonly state: State;
   readonly comments: ReadonlyMap<string, KnownComment>;
   /** By the ids of the targets. A mark on another page, or in a frame that has not answered yet, is not in it. */
@@ -69,8 +69,10 @@ export interface Desk {
   readonly session: DocumentSession;
   readonly drafts: Drafts;
   settings(): Values;
-  /** Opens the editor for a comment that is not sent, or for a reply. */
+  /** Opens the editor for a comment that is not sent, or for a reply. One that is withdrawn only shows its place. */
   openThread(comment: string): void;
+  /** Gives the focus a place when the key that had it goes away. */
+  focusPanel(): void;
   /** Says to the person why something was not sent. */
   explain(error: unknown): string;
 }

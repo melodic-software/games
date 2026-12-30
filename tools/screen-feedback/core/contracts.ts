@@ -87,7 +87,7 @@ export type Push =
   | { readonly type: "session-state"; readonly sessionState: SessionState }
   | { readonly type: "fact"; readonly fact: Fact }
   // Why: a log that is cleared or read in changes all at once, and a push for each fact would draw as often.
-  | { readonly type: "replaced"; readonly facts: readonly Fact[] }
+  | ({ readonly type: "replaced" } & Omit<Stored, "unsent">)
   | { readonly type: "version"; readonly isOutdated: boolean }
   | { readonly type: "kept"; readonly item: Comment | Reply }
   | { readonly type: "dropped"; readonly id: string }

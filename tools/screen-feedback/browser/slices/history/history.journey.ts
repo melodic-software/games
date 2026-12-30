@@ -39,8 +39,12 @@ export const historyJourney: Journey = {
     const { answer: cleared } = await run(["comments"]);
     assert.deepEqual([cleared.comments, cleared.unsentCount], [[], 1]);
 
+    await person.press("Hide marks");
+    await person.shows([]);
     assert.equal((await run(["import", copy])).answer.added, before.comments.length + 2);
     await person.sees("How big?");
+    await person.shows([]);
+    await person.seesNoKey("Hide marks");
     const { answer: restored } = await run(["comments"]);
     assert.deepEqual(restored.comments, before.comments);
     assert.equal((await run(["import", copy])).answer.added, 0);

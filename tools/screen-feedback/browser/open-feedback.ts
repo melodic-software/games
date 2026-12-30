@@ -183,8 +183,8 @@ function stand(before: LeftBehind | undefined, over: AbortController): void {
     const { sessionState, state } = known;
     const isFirst = view === undefined;
     const isHeld = view !== undefined && isBusy(view);
-    const { tool: active, numberedComments, ...others } = sessionState;
-    const comments = knownComments({ state, unsent: sessionState.unsent, numberedComments });
+    const { tool: active, ...others } = sessionState;
+    const comments = knownComments({ state, ...others });
     const shown = { ...others, state, comments, places, isLost };
     view = { ...shown, ...(active !== undefined && !isLost && { tool: active }) };
     if (isBusy(view) !== isHeld) {

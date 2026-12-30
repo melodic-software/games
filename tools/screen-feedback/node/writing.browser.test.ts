@@ -1,13 +1,18 @@
 import assert from "node:assert/strict";
+import { join } from "node:path";
 import { test } from "node:test";
 
 import { findNewestChromium } from "@melodic-software/browser-launcher/newest-chromium.ts";
 import type { Page } from "playwright-core";
 
+import { newId } from "../core/annotation.ts";
+import type { Fact } from "../core/generated/feedback-log.ts";
 import { limits } from "../core/limits.ts";
-import { openLoop, openWholeLoop } from "./fixtures/loop.ts";
+import { type Loop, openLoop, openWholeLoop } from "./fixtures/loop.ts";
 import { type Person, personAt } from "./fixtures/person.ts";
 import { heardBy } from "./fixtures/places.ts";
+import { valueAtLast } from "./fixtures/value-at-last.ts";
+import { readLog, writeLog } from "./log-file.ts";
 
 const inBrowser = {
   skip: findNewestChromium() ? false : "Run: npx playwright-core install chromium",
@@ -370,7 +375,143 @@ test("a comment that is too long says which one it is", inBrowser, async () => {
   }
   await person.press("Send all");
   await person.sees("Comment 2 is too long.");
-  assert.equal((await run(["comments"])).answer.unsentCount, 2);
+  const { answer } = await run(["comments"]);
+  assert.deepEqual([answer.comments.length, answer.unsentCount], [1, 1], "the other one is sent");
+});
+
+async function sendFirst(loop: Loop, page: Page): Promise<Person> {
+  const person = await personAt(page);
+  await person.press("Say what you want");
+  await person.write("Too small");
+  await page.keyboard.press("Control+Enter");
+  const { answer } = await loop.run(["listen"]);
+  await loop.run(["ack", answer.batches[0].id]);
+  return person;
+}
+
+test("a reply whose comment is cleared in another window is not lost", inBrowser, async () => {
+  await using cleanUp = new AsyncDisposableStack();
+  const loop = await openLoop(cleanUp);
+  const page = await loop.open("/page");
+  const person = await sendFirst(loop, page);
+  const [popup] = await Promise.all([
+    page.waitForEvent("popup"),
+    page.evaluate(() => void window.open(location.href)),
+  ]);
+  await popup.waitForSelector("[data-screen-feedback]");
+  const other = await personAt(popup);
+  async function clear(): Promise<void> {
+    await popup.bringToFront();
+    await other.press("Clear history");
+    await other.press("Delete");
+    await other.seesNoKey("Clear history");
+    await page.bringToFront();
+  }
+  await page.bringToFront();
+  await person.press("1");
+  await person.write("Half a reply");
+  await other.sees("Not sent");
+  await clear();
+  await person.write(" and more");
+  await page.keyboard.press("Escape");
+  await person.sees('"Half a reply and more"');
+
+  await person.press("Say what you want");
+  await person.write("Another one");
+  await person.press("Send all");
+  await person.seesNoKey("Send all");
+  const wordsNow = async (): Promise<string[]> =>
+    (await loop.run(["comments"])).answer.comments.map(({ words }: { words: string }) => words);
+  assert.deepEqual(await wordsNow(), ["Another one"]);
+
+  await person.press("New comment");
+  await person.seesNoLonger("is gone");
+  assert.equal(await person.words(field), "Half a reply and more");
+  await page.keyboard.press("Control+Enter");
+  await person.seesNoKey("Send all");
+  assert.deepEqual(await wordsNow(), ["Another one", "Half a reply and more"]);
+
+  const { answer } = await loop.run(["listen"]);
+  await loop.run(["ack", answer.batches.at(-1).id]);
+  await person.press("2");
+  await person.sees("Add");
+  await clear();
+  await person.seesNoLonger("Add");
+});
+
+test("a comment that is withdrawn takes no reply", inBrowser, async () => {
+  await using cleanUp = new AsyncDisposableStack();
+  const loop = await openLoop(cleanUp);
+  const page = await loop.open("/page");
+  const person = await sendFirst(loop, page);
+  await person.press("1");
+  await person.write("Twice");
+  await page.keyboard.press("Escape");
+  await person.sees("Not sent");
+  const [before, after] = ["before", "after"].map((name) => join(loop.folder, name));
+  assert.ok(before && after);
+  await loop.ask({ word: "export", to: before });
+  const facts = readLog(before);
+  const [first] = facts;
+  assert.ok(first?.type === "sent");
+  const { batch } = first;
+  const [item] = batch.first.items;
+  const created = new Date().toISOString();
+  const withdrawal = {
+    ...batch.first,
+    items: [{ ...item, modified: created, "sf:status": "withdrawn" }],
+  };
+  writeLog(after, [
+    ...facts,
+    { type: "sent", batch: { ...batch, id: newId(), created, first: withdrawal } } as Fact,
+  ]);
+  await loop.ask({ word: "import", from: after });
+
+  await person.press("Delete");
+  await person.seesNoLonger("Twice");
+  await person.sees("Withdrawn");
+  await person.press("1");
+  await person.press("Say what you want");
+  await person.seesNoKey("Add");
+  assert.equal((await loop.ask({ word: "comments" })).unsentCount, 0);
+});
+
+test("with the keyboard alone, the focus never leaves the tool", inBrowser, async () => {
+  await using cleanUp = new AsyncDisposableStack();
+  const loop = await openLoop(cleanUp);
+  const page = await loop.open("/page");
+  const person = await sendFirst(loop, page);
+  const enter = async (key: string, next: string): Promise<void> => {
+    await person.goToKey(key);
+    await page.keyboard.press("Enter");
+    assert.equal(await valueAtLast(person.focused, next), next, `after "${key}"`);
+  };
+  await enter("Hide marks", "Show marks");
+  await enter("Show marks", "Hide marks");
+  await enter("1", "Reply");
+  await person.write("Twice");
+  await person.seesNoKey("Withdraw");
+  await page.keyboard.press("Control+Enter");
+  await enter("1", "Reply");
+  await person.goToKey('Withdraw "Twice');
+  await loop.ask({ word: "working", words: "Reading" });
+  await person.sees("Reading");
+  assert.equal(await person.focused(), 'Withdraw "Twice"');
+  await enter('Withdraw "Twice', "Reply");
+  await enter('Withdraw "Too small', "Feedback");
+  await person.seesNoKey("Add");
+
+  await enter("Clear history", "Keep");
+  const about = await person.look((root) => {
+    const id = root.activeElement?.closest("[aria-describedby]")?.getAttribute("aria-describedby");
+    return root.getElementById(id ?? "")?.textContent;
+  });
+  assert.match(about ?? "", /for good.* not read/);
+  await page.keyboard.press("Escape");
+  assert.equal(await person.focused(), "Clear history");
+  await enter("Clear history", "Keep");
+  await enter("Delete", "Feedback");
+  await person.seesNoLonger("Withdrawn");
 });
 
 test("the agent is told when the page hears what is typed", inBrowser, async () => {

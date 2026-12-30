@@ -28,6 +28,22 @@ test("an export goes into no folder that has something in it", (t) => {
   assert.deepEqual(readdirSync(folder), ["mine"]);
 });
 
+test("a log with a time that cannot be is refused as a whole, and the message names the time", (t) => {
+  const file = join(folderFor(t), "log.json");
+  const tomorrow = new Date(Date.now() + 25 * 3_600_000).toISOString();
+  for (const time of ["2026-02-30T12:00:00.000Z", "9999-99-99T99:99:99.999Z", tomorrow]) {
+    for (const name of ["created", "at"]) {
+      const log = JSON.stringify(example);
+      const wrong = log.replace(new RegExp(`"${name}":"[^"]*"`), `"${name}":"${time}"`);
+      assert.notEqual(wrong, log);
+      writeFileSync(file, wrong);
+      const saysWhich = (error: Error): boolean =>
+        error instanceof NotUsable && error.message.includes(time);
+      assert.throws(() => readLog(file), saysWhich);
+    }
+  }
+});
+
 test("another file is no log, and the message says where it differs", (t) => {
   const file = join(folderFor(t), "log.json");
   const read = (text: string): void => {

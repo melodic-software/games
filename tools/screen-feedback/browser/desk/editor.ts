@@ -60,6 +60,7 @@ export function openEditor(desk: Desk, panel: HTMLElement) {
     ),
   );
   let tool: string | undefined;
+  let shown = "";
   const newSize = new ResizeObserver(() => place());
 
   function place(): void {
@@ -98,12 +99,18 @@ export function openEditor(desk: Desk, panel: HTMLElement) {
     const messages = (known?.thread?.messages ?? []).filter(
       (one) => one.item["sf:status"] !== "withdrawn" && one.item.id !== item.id,
     );
+    const next = JSON.stringify([threadIdOf(item), messages, known?.unsent !== undefined]);
+    if (next === shown) {
+      return;
+    }
+    // Why: a key that is drawn anew loses the focus.
+    shown = next;
     said.hidden = messages.length === 0;
     said.replaceChildren(
       ...messages.map((one) => {
         const row = drawMessage(one);
-        const tell = field.box.tell;
-        const keys = known && one.by === "person" && keysOfSent(desk, known, { ...one, tell });
+        const { box } = field;
+        const keys = known && one.by === "person" && keysOfSent(desk, known, { ...one, box });
         row.append(...(keys ? [keys] : []));
         return row;
       }),

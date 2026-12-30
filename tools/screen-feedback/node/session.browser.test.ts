@@ -94,6 +94,27 @@ test(
   },
 );
 
+test("a new version is not loaded before all words are kept", inBrowser, async () => {
+  await using cleanUp = new AsyncDisposableStack();
+  const { open, run, signal } = await openWholeLoop(cleanUp);
+  const page = await open("/page");
+  const person = await personAt(page);
+  await say(person, "Too");
+  await run(["changed"]);
+  await person.sees("A new version");
+  await page.evaluate(() => Reflect.set(window, "stays", true));
+  signal("SIGSTOP");
+  cleanUp.defer(() => signal("SIGCONT"));
+  await person.write(" small");
+  await person.press("Load");
+  await setTimeout(300);
+  assert.equal(await page.evaluate(() => Reflect.has(window, "stays")), true);
+  const loaded = page.waitForEvent("load");
+  signal("SIGCONT");
+  await loaded;
+  assert.equal(await person.words("About the whole page"), "Too small");
+});
+
 test("a session that was killed at any step goes on with the next open", inBrowser, async () => {
   await using cleanUp = new AsyncDisposableStack();
   const { open, run, kill } = await openWholeLoop(cleanUp);

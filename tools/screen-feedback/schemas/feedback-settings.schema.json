@@ -101,7 +101,7 @@
     },
     "reload": {
       "title": "New version",
-      "description": "When the agent has changed the page. Never while you write.",
+      "description": "When the agent has changed the page. Never while you write here. A form on the page is emptied.",
       "default": "ask",
       "oneOf": [
         {

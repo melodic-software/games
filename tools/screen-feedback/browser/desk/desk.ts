@@ -43,7 +43,15 @@ export function openDesk({ root, screen, session, finder, slices }: Given) {
     changed: () => view && draw(view),
   });
   const settings = (): Values => view?.settings.now ?? valuesAtStart;
-  const desk: Desk = { screen, session, drafts, settings, openThread, explain };
+  const desk: Desk = {
+    screen,
+    session,
+    drafts,
+    settings,
+    openThread,
+    focusPanel: () => panel.focus(),
+    explain,
+  };
   const panel = openPanel(slices.flatMap((slice) => slice(desk)));
   const editor = openEditor(desk, panel.node);
   const late = openLateWords((last, words) => {
@@ -63,7 +71,9 @@ export function openDesk({ root, screen, session, finder, slices }: Given) {
   }
   function openThread(id: string): void {
     const known = view?.comments.get(id);
-    if (known) {
+    if (known?.status === "withdrawn") {
+      void session.goTo(known.comment.target[0].id);
+    } else if (known) {
       const { unsent: item = newReply(id), comment } = known;
       drafts.begin({ item, ...placeOf(comment) });
     }
@@ -91,8 +101,9 @@ export function openDesk({ root, screen, session, finder, slices }: Given) {
       }
       draw(next);
       const item = drafts.now()?.item;
-      if (item?.motivation === "replying" && !next.comments.has(threadIdOf(item))) {
-        // Why: the history was cleared elsewhere. Without words there is nothing to answer any more.
+      const { status = "withdrawn" } = (item && next.comments.get(threadIdOf(item))) ?? {};
+      if (item?.motivation === "replying" && status === "withdrawn") {
+        // Why: the comment was withdrawn, or the history cleared, here or elsewhere. Without words there is nothing left to answer.
         void (wordsOf(item).trim() === "" && drafts.close());
       }
     },

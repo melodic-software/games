@@ -34,7 +34,7 @@ type Open = "open";
 type All = "all";
 type None = "none";
 /**
- * When the agent has changed the page. Never while you write.
+ * When the agent has changed the page. Never while you write here. A form on the page is emptied.
  */
 type NewVersion = Asks | Loads;
 type Asks = "ask";

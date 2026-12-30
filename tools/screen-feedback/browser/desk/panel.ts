@@ -42,6 +42,12 @@ export function openPanel(parts: readonly Contribution[]) {
   return {
     node,
     unfold: () => setFolded(false),
+    // Why: a click beside a key must not take the focus from the field, so the panel takes it only here.
+    focus(): void {
+      node.tabIndex = -1;
+      node.focus();
+      node.addEventListener("blur", () => node.removeAttribute("tabindex"), { once: true });
+    },
     show(view: View): void {
       for (const part of parts) {
         part.show(view);

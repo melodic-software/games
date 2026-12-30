@@ -27,7 +27,7 @@ export function openDrafts({ session, kept, sent, isLost, explain, changed }: Gi
   let draft: Draft | undefined;
   let lastClosed: Draft | undefined;
   let saving: Promise<void> | undefined;
-  let hasFailed = false;
+  let failed: ReadonlySet<string> = new Set();
   let isJoiningNext = false;
   const lastWhere = new Map<string, Where>();
 
@@ -38,31 +38,33 @@ export function openDrafts({ session, kept, sent, isLost, explain, changed }: Gi
     changed();
   }
 
-  const nextUnsaved = (): Comment | Reply | undefined => unsaved.values().next().value;
+  // Why: what cannot be kept must not hold up the others. It is tried again with the next words, and when its field is left.
   async function saveAll(): Promise<void> {
-    try {
-      for (let item = nextUnsaved(); item; item = nextUnsaved()) {
+    const refused = new Set<Comment | Reply>();
+    const next = (): Comment | Reply | undefined =>
+      [...unsaved.values()].find((item) => !refused.has(item));
+    for (let item = next(); item; item = next()) {
+      try {
         await session.keep(item);
         if (unsaved.get(item.id) === item) {
           unsaved.delete(item.id);
         }
+      } catch {
+        refused.add(item);
       }
-      hasFailed = false;
-      changed();
-    } catch {
-      hasFailed = true;
-      bringBack();
-    } finally {
-      saving = undefined;
     }
+    failed = new Set(unsaved.keys());
+    saving = undefined;
+    bringBack();
   }
   function keep(item: Comment | Reply): void {
     unsaved.set(item.id, item);
     saving ??= saveAll();
   }
   function bringBack(): void {
-    if (!draft && lastClosed && unsaved.has(lastClosed.item.id)) {
-      set(lastClosed);
+    const [item] = unsaved.values();
+    if (!draft && item) {
+      set(lastClosed?.item.id === item.id ? lastClosed : { item });
     } else {
       changed();
     }
@@ -78,6 +80,9 @@ export function openDrafts({ session, kept, sent, isLost, explain, changed }: Gi
     lastClosed = last;
     if (!isWorthKeeping(item)) {
       unsaved.delete(item.id);
+    } else if (unsaved.has(item.id) || !kept(item.id)) {
+      // Why: another window can have deleted it, and here it can still be read.
+      keep(item);
     }
     await saving;
     if (!isWorthKeeping(item) && kept(item.id)) {
@@ -101,13 +106,10 @@ export function openDrafts({ session, kept, sent, isLost, explain, changed }: Gi
   return {
     now: () => draft,
     trouble() {
-      if (unsaved.size === 0) {
-        return "";
-      }
-      if (isLost()) {
+      if (unsaved.size > 0 && isLost()) {
         return word("write.notConnected");
       }
-      return hasFailed ? word("write.notKept") : "";
+      return draft && failed.has(draft.item.id) ? word("write.notKept") : "";
     },
     begin(next) {
       const { item } = next;

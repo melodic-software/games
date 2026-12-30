@@ -1,9 +1,15 @@
 import { pageOf } from "./about.ts";
 import { newAnswer, newBatch, type Some, timeNow } from "./annotation.ts";
-import { isWorthSending } from "./compose.ts";
-import type { AgentSession, Heard, PersonSession, Presence, Push, Storage } from "./contracts.ts";
+import type {
+  AgentSession,
+  Heard,
+  NumberedComment,
+  PersonSession,
+  Presence,
+  Push,
+  Storage,
+} from "./contracts.ts";
 import type { Comment, Fact, Reply } from "./generated/feedback-log.ts";
-import { limits } from "./limits.ts";
 import {
   batchToAnswer,
   emptyState,
@@ -11,13 +17,13 @@ import {
   merge,
   mergeNew,
   newestSent,
-  type State,
   sentWithId,
   threadIdOf,
 } from "./log.ts";
 import type { OpenSettings } from "./open-settings.ts";
 import { waitingBatches } from "./query.ts";
 import { Refused } from "./refused.ts";
+import { whyNotSent } from "./sendable.ts";
 import { newTab } from "./tab.ts";
 
 /** The one place that checks and orders what the person and the agent do. */
@@ -88,25 +94,22 @@ export async function openSession(
     }
   }
 
-  async function giveNumber(item: Comment): Promise<void> {
-    if (!numberedComments.some(({ comment }) => comment === item.id)) {
-      const numbered = { comment: item.id, page: pageOf(item) };
-      await storage.giveNumber(numbered);
-      numberedComments = [...numberedComments, numbered];
-      tell({ type: "numbered", numbered });
+  async function giveNumber(item: Comment): Promise<NumberedComment | undefined> {
+    if (numberedComments.some(({ comment }) => comment === item.id)) {
+      return undefined;
     }
+    const numbered = { comment: item.id, page: pageOf(item) };
+    await storage.giveNumber(numbered);
+    numberedComments = [...numberedComments, numbered];
+    return numbered;
   }
 
   async function keep(given: Comment | Reply): Promise<void> {
     const isChange = newestSent(state, given) !== undefined;
     const item = isChange ? { ...given, modified: timeAfter(state.latest) } : given;
-    const [about] = item.motivation === "replying" ? item.target : [];
-    // Why: the history can be cleared while the last words of a reply are on their way. They stay in the field.
-    if (about !== undefined && !state.threads.has(about) && !unsent.has(about)) {
-      throw new Refused("comment-unknown", about);
-    }
-    if (item.motivation === "commenting") {
-      await giveNumber(item);
+    const numbered = item.motivation === "commenting" ? await giveNumber(item) : undefined;
+    if (numbered) {
+      tell({ type: "numbered", numbered });
     }
     await storage.keep(item);
     unsent.set(item.id, item);
@@ -117,12 +120,13 @@ export async function openSession(
     const items = [...new Set(ids)].flatMap((id) => unsent.get(id) ?? []);
     const [first, ...rest] = items.filter((item) => !isSent(state, item));
     if (first) {
-      const batch = newBatch([first, ...rest], timeAfter(state.latest));
-      const next = merge(state, [{ type: "sent", batch }]);
-      for (const item of batch.first.items) {
-        refuseUnsendable(item, next);
+      for (const item of [first, ...rest]) {
+        const reason = whyNotSent(item, state, [first, ...rest]);
+        if (reason) {
+          throw new Refused(reason, item.id);
+        }
       }
-      await record({ type: "sent", batch });
+      await record({ type: "sent", batch: newBatch([first, ...rest], timeAfter(state.latest)) });
     }
     for (const { id } of items) {
       await drop(id);
@@ -155,20 +159,24 @@ export async function openSession(
     await storage.clearLog();
     state = emptyState;
     facts = [];
-    tell({ type: "replaced", facts });
+    tellReplaced();
   }
+  const tellReplaced = (): void => tell({ type: "replaced", facts, numberedComments });
 
+  // Why: a store of an earlier version, and a log from elsewhere, have comments without a page.
+  async function numberSent(): Promise<void> {
+    for (const { comment } of state.threads.values()) {
+      await giveNumber(comment);
+    }
+  }
   async function followLog(): Promise<void> {
     for (const item of [...unsent.values()].filter((one) => isSent(state, one))) {
       // Why: the program may have ended between the two steps of sending. Anything else was said since, and only looks older.
       const isSame = JSON.stringify(newestSent(state, item)) === JSON.stringify(item);
       await (isSame ? drop(item.id) : keep(item));
     }
-    // Why: a store of an earlier version, and a log from elsewhere, have comments without a page.
-    for (const { comment } of state.threads.values()) {
-      await giveNumber(comment);
-    }
   }
+  await numberSent();
   await followLog();
   for (const item of unsent.values()) {
     await (item.motivation === "commenting" && giveNumber(item));
@@ -271,7 +279,8 @@ export async function openSession(
         await inOrder(async () => {
           count = (await add(given)).length;
           if (count > 0) {
-            tell({ type: "replaced", facts });
+            await numberSent();
+            tellReplaced();
             await followLog();
             offerBatches();
           }
@@ -293,17 +302,3 @@ export async function openSession(
 // Why: facts can come within the same millisecond, or after the clock was set back.
 const timeAfter = (latest: string): string =>
   new Date(Math.max(Date.now(), Date.parse(latest) + 1)).toISOString();
-
-function refuseUnsendable(item: Comment | Reply, { threads }: State): void {
-  if (!isWorthSending(item)) {
-    throw new Refused("nothing-said", item.id);
-  }
-  const written = item.body.filter((one) => !("purpose" in one && one.purpose === "editing"));
-  if (written.some((one) => "value" in one && one.value.length > limits.letters)) {
-    throw new Refused("too-long", item.id);
-  }
-  const isLiveReply = item.motivation === "replying" && item["sf:status"] !== "withdrawn";
-  if (isLiveReply && threads.get(item.target[0])?.comment["sf:status"] === "withdrawn") {
-    throw new Refused("comment-withdrawn", item.id);
-  }
-}

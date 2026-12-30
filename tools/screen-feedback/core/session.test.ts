@@ -78,7 +78,7 @@ test("nothing is sent when one part of it cannot be", async () => {
   await assert.rejects(person.send([id(1), id(2)]), { reason: "nothing-said", about: id(2) });
   await assert.rejects(person.send([id(1), id(3)]), { reason: "too-long", about: id(3) });
   await assert.rejects(person.send([id(1), id(5)]), { reason: "too-long", about: id(5) });
-  await assert.rejects(person.send([id(1), id(4)]), { reason: "comment-unknown", about: id(2) });
+  await assert.rejects(person.send([id(1), id(4)]), { reason: "comment-unknown", about: id(4) });
   assert.deepEqual([(await agent.read()).facts.length, (await agent.read()).unsentCount], [0, 5]);
 });
 
@@ -129,6 +129,8 @@ test("a reply is taken back alone, at once, and the agent can still answer", asy
     [[id(3), "withdrawn"]],
   );
   await agent.acknowledge(batch?.id ?? "");
+  await person.withdraw(id(3));
+  assert.deepEqual(await heardBatches(agent), [], "the agent hears of it once");
   assert.equal(await statusNow(session), "question");
   await agent.answer([{ comment: id(1), status: "done" }]);
   assert.equal(await statusNow(session), "done");
@@ -152,7 +154,13 @@ test("what is not sent stands in the way of what would take it along", async () 
   await person.clear();
   const { facts, unsent } = shown();
   assert.deepEqual([facts, unsent.map((item) => item.id)], [[], [id(5)]]);
-  await assert.rejects(person.keep(reply(6, 1)), { reason: "comment-unknown", about: id(1) });
+  await person.keep(reply(6, 1));
+  await assert.rejects(person.send([id(6)]), { reason: "comment-unknown", about: id(6) });
+  assert.deepEqual(
+    shown().unsent.map((item) => item.id),
+    [id(5), id(6)],
+    "a reply that came too late is kept, although it cannot be sent",
+  );
   await person.keep(comment(7, "Next"));
   const { numberedComments } = await agent.read();
   assert.equal(namesOf(numberedComments).get(id(7))?.number, 5, "no number is used again");
@@ -206,6 +214,26 @@ test("of a log with something that fits nowhere, nothing is read in", async () =
   const facts = [sent(10, comment(1, "Wide")), acknowledged(11)];
   await assert.rejects(agent.import(facts), { reason: "batch-unknown", about: id(11) });
   assert.deepEqual((await agent.read()).facts, []);
+});
+
+test("a history is read in with one message to each window, however long it is", async () => {
+  const { person, agent } = await openWithOneTab(memoryStorage());
+  const shown = windowIn(person);
+  const heard: string[] = [];
+  person.open((push) => heard.push(push.type), always);
+  await agent.import([
+    sent(10, comment(1, "Wide"), comment(2, "Slow")),
+    sent(11, comment(3, "Blue")),
+  ]);
+  assert.deepEqual(heard, ["session-state", "replaced"]);
+  assert.deepEqual(shown().numberedComments, numbered(1, 2, 3));
+});
+
+test("an agent that listens hears at once what is read in", async () => {
+  const { agent } = await openWithOneTab(memoryStorage());
+  const heard = agent.listen(always);
+  await agent.import([sent(10, comment(1, "Wide"))]);
+  assert.equal((await heard).type, "batches");
 });
 
 test("a page is outdated until its tab gets the next document", async () => {

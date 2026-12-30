@@ -14,6 +14,10 @@ interface Node_ {
 export interface Person {
   /** Presses a key of the tool with the mouse, by the name that a person reads. */
   press(name: string): Promise<void>;
+  /** Goes to a key with the keyboard. */
+  goToKey(name: string): Promise<void>;
+  /** What has the focus in the tool, by its name. */
+  focused(): Promise<string>;
   /** Waits until there is no such key. */
   seesNoKey(name: string): Promise<void>;
   /** Waits until a tool is active in every document. */
@@ -205,6 +209,15 @@ export async function personAt(page: Page, looksAt: Page | Frame = page): Promis
       }, name);
       await page.mouse.click(x, y);
     },
+    async goToKey(name) {
+      await settles(`A key ${name}`, (tool, wanted) => tool.hasKey(wanted), name);
+      await ask((tool, wanted) => tool.key(wanted).focus(), name);
+    },
+    focused: () =>
+      ask(({ root, read }) => {
+        const { activeElement } = root;
+        return activeElement ? (activeElement.ariaLabel ?? read(activeElement)) : "";
+      }, undefined),
     seesNoKey: (name) =>
       settles(`No key ${name}`, (tool, unwanted) => !tool.hasKey(unwanted), name),
     async mayMark() {

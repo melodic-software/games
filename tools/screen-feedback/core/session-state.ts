@@ -10,7 +10,7 @@ export function shownAfter(
     case "fact":
       return { ...shown, facts: [...shown.facts, push.fact] };
     case "replaced":
-      return { ...shown, facts: push.facts };
+      return { ...shown, facts: push.facts, numberedComments: push.numberedComments };
     case "version":
       return { ...shown, isOutdated: push.isOutdated };
     case "kept":

@@ -1,4 +1,4 @@
-import { type OwnIcon, quietKey } from "@melodic-software/design-system";
+import { icon, type OwnIcon, quietKey } from "@melodic-software/design-system";
 
 import type { Values } from "#core/settings.ts";
 
@@ -16,25 +16,31 @@ export const marks: PanelSlice = ({ session }) => {
   let count: number | undefined;
   const set = (next: Values["marks"]): void =>
     void session.set("marks", next).catch(() => undefined);
-  const hide = quietKey({ words: "", icon: seen, name: word("marks.hide") }, () => set("none"));
-  const show = quietKey({ words: "", icon: hidden, name: word("marks.show") }, () => set(before));
-  const node = document.createElement("div");
-  node.append(hide, show);
+  const node = quietKey({ words: "" }, () => set(now === "none" ? before : "none"));
+
+  function draw(isHidden: boolean): void {
+    const name = word(isHidden ? "marks.show" : "marks.hide");
+    if (node.title !== name) {
+      node.title = name;
+      node.ariaLabel = name;
+      node.replaceChildren(icon(isHidden ? hidden : seen));
+    }
+  }
   return {
     node,
     place: "tools",
     show({ comments, settings }) {
       ({ marks: now } = settings.now);
+      const ownCount = [...comments.values()].filter(({ thread }) => !thread).length;
       if (now !== "none") {
         before = now;
-      } else if (count !== undefined && comments.size > count) {
+      } else if (count !== undefined && ownCount > count) {
         // Why: a person who has just made a mark wants to see it, with the others around it.
         set(before);
       }
-      count = comments.size;
-      node.hidden = count === 0;
-      hide.hidden = now === "none";
-      show.hidden = now !== "none";
+      count = ownCount;
+      node.hidden = comments.size === 0;
+      draw(now === "none");
     },
   };
 };
