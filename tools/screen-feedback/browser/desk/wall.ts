@@ -184,6 +184,15 @@ export function buildWall({
     );
   }
 
+  // Why: when the focus goes from one key of the tool to another, nobody outside of the root hears it.
+  root.addEventListener(
+    "focus",
+    () => {
+      hadFocus = root.activeElement;
+    },
+    { capture: true, signal },
+  );
+
   function targetOf(event: Event): EventTarget | null {
     if (held && event instanceof PointerEvent) {
       return held;
@@ -220,9 +229,6 @@ export function buildWall({
 
   function passOn(event: Event): void {
     const target = targetOf(event) ?? root;
-    if (event.type === "focusin" || event.type === "focus") {
-      hadFocus = root.activeElement;
-    }
     const isKept = target.dispatchEvent(copyOf(event));
     // Why: Escape in the tool must not close a dialog of the page.
     if (!isKept || (event instanceof KeyboardEvent && event.key === "Escape")) {

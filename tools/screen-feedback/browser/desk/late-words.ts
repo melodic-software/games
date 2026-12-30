@@ -21,7 +21,11 @@ const isPaste = ({ ctrlKey, metaKey, shiftKey, code }: KeyboardEvent): boolean =
  * Then their first key belongs to the page, or to the active tool, again.
  */
 export function openLateWords(arrived: (last: Draft, words: string) => void) {
-  const node = make("textarea", { class: "unseen", tabIndex: -1, ariaLabel: word("editor.late") });
+  const node = make("textarea", {
+    class: "unseen",
+    tabIndex: -1,
+    "aria-label": word("editor.late"),
+  });
   let last: Draft | undefined;
   function take(): void {
     const words = node.value.trim();
