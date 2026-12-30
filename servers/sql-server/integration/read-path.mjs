@@ -188,7 +188,6 @@ async function runSuite({ server, port, saPassword, workDir }) {
     envVars,
   );
   try {
-    // 1. Read-only principal succeeds on discovery + query (rowCap enforced) and DB engine rejects DML (ADR 0007)
     const envRes = await session.client.callTool({
       name: "describe_environments",
       arguments: {},
@@ -208,7 +207,6 @@ async function runSuite({ server, port, saPassword, workDir }) {
     });
     assert.equal(dmlOnRo.isError, true);
 
-    // 2. Counted write commits when ROWCOUNT_BIG() matches, rolls back on mismatch, audits pending+outcome
     const wOk = await session.client.callTool({
       name: "write",
       arguments: {
