@@ -638,11 +638,7 @@ describe("allowCrossUserGitRepos end-to-end enforcement", () => {
     const tmp = mkdtempSync(join(os.tmpdir(), "host-inspect-winacl-"));
     const fakeCfg = join(tmp, "empty.gitconfig");
     writeFileSync(fakeCfg, "", "utf8");
-    const env = {
-      ...process.env,
-      GIT_CONFIG_GLOBAL: fakeCfg,
-      GIT_CONFIG_NOSYSTEM: "1",
-    };
+    const env = { ...process.env, GIT_CONFIG_GLOBAL: fakeCfg, GIT_CONFIG_NOSYSTEM: "1" };
 
     try {
       const repo = join(tmp, "repo");
@@ -701,10 +697,7 @@ describe("allowCrossUserGitRepos end-to-end enforcement", () => {
         const badRes: string | undefined = await withPrivateCrossUserGitDir(
           validated,
           async () => "should-not-run",
-          {
-            exec: badExec,
-            env: badEnv,
-          },
+          { exec: badExec, env: badEnv },
         );
         assert.equal(badRes, undefined);
         assert.equal(badCalls.length, 0);

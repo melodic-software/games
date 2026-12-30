@@ -43,10 +43,7 @@ export const READ_TOOLS = [
       if (maxStatementChars !== undefined && sql.length > maxStatementChars) {
         throw new ToolInputError(
           `the statement holds ${sql.length} characters, more than limits.maxStatementChars (${maxStatementChars})`,
-          {
-            code: "statement-too-long",
-            environment: binding.environment,
-          },
+          { code: "statement-too-long", environment: binding.environment },
         );
       }
       if (binding.read.validate) {

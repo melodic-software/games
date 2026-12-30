@@ -18,10 +18,7 @@ describe("host-inspect-mcp stdio entrypoint without config file", () => {
     const transport = new StdioClientTransport({
       command: process.execPath,
       args: [ENTRYPOINT],
-      env: {
-        PATH: process.env[PATH_ENV_VAR] ?? "",
-        HOME: "/nonexistent-host-inspect-test-home",
-      },
+      env: { PATH: process.env[PATH_ENV_VAR] ?? "", HOME: "/nonexistent-host-inspect-test-home" },
     });
     const client = new Client({ name: "host-inspect-startup-test", version: "0.0.0" });
     await client.connect(transport);
@@ -52,20 +49,17 @@ describe("host-inspect-mcp stdio entrypoint without config file", () => {
         arguments: { limit: 3 },
       });
       assert.equal(procs.isError ?? false, false);
-      const procParsed = parseText<{
-        results: Array<{ online: boolean; processes: unknown[] }>;
-      }>(procs);
+      const procParsed = parseText<{ results: Array<{ online: boolean; processes: unknown[] }> }>(
+        procs,
+      );
       assert.equal(procParsed.results[0]?.online, true);
       assert.ok((procParsed.results[0]?.processes.length ?? 0) >= 1);
 
-      const hygiene = await client.callTool({
-        name: "host_inspect_get_hygiene",
-        arguments: {},
-      });
+      const hygiene = await client.callTool({ name: "host_inspect_get_hygiene", arguments: {} });
       assert.equal(hygiene.isError ?? false, false);
-      const hygieneParsed = parseText<{
-        results: Array<{ target: string; online: boolean }>;
-      }>(hygiene);
+      const hygieneParsed = parseText<{ results: Array<{ target: string; online: boolean }> }>(
+        hygiene,
+      );
       assert.equal(hygieneParsed.results[0]?.target, "local");
       assert.equal(hygieneParsed.results[0]?.online, true);
     } finally {

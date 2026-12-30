@@ -78,7 +78,5 @@ export interface Values {
   /**
    * Each value by its id, in the order to show them.
    */
-  values: {
-    [k: string]: Value;
-  };
+  values: { [k: string]: Value };
 }

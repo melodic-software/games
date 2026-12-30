@@ -98,10 +98,7 @@ describe("compareSignatures matches", () => {
       [row(USER_DB, 161, 20120)],
     ];
     const build = () =>
-      buildSignature({
-        baseline: [row(USER_DB, 0, 0)],
-        batches: readings.map(finished),
-      });
+      buildSignature({ baseline: [row(USER_DB, 0, 0)], batches: readings.map(finished) });
     assert.deepEqual(compareSignatures(build(), build()), { match: true, advisory: [] });
   });
   it("equal records with different log bytes, reporting the bytes only as advisory", () =>
@@ -110,10 +107,7 @@ describe("compareSignatures matches", () => {
         oneBatch([], [row(USER_DB, 281, 790056)]),
         oneBatch([], [row(USER_DB, 281, 311480)]),
       ),
-      {
-        match: true,
-        advisory: [{ batch: 1, databaseId: USER_DB, dry: 790056, commit: 311480 }],
-      },
+      { match: true, advisory: [{ batch: 1, databaseId: USER_DB, dry: 790056, commit: 311480 }] },
     ));
   it("tempdb records that differ", () =>
     assert.equal(

@@ -123,12 +123,7 @@ function offlineHygiene(
   durationMs: number,
   error: string,
 ): HostHygieneResult {
-  return {
-    ...hostIdentity(target),
-    online: false,
-    durationMs,
-    error,
-  };
+  return { ...hostIdentity(target), online: false, durationMs, error };
 }
 
 function normalizeArray<T>(raw: T | readonly T[] | null | undefined): readonly T[] {
@@ -501,12 +496,8 @@ async function probeLocalSystemd(
   }
 
   const [failedRes, journalRes] = await Promise.all([
-    exec.execFile("systemctl", buildSystemdFailedUnitsArgs(unitTypes), {
-      timeoutMs,
-    }),
-    exec.execFile("journalctl", buildJournalctlRecentErrorArgs(unitTypes), {
-      timeoutMs,
-    }),
+    exec.execFile("systemctl", buildSystemdFailedUnitsArgs(unitTypes), { timeoutMs }),
+    exec.execFile("journalctl", buildJournalctlRecentErrorArgs(unitTypes), { timeoutMs }),
   ]);
 
   const failedUnits = execFailed(failedRes)
@@ -637,10 +628,7 @@ async function probeLocalGoneRoot(
     failedCount: 0,
     repos: [],
   };
-  const perRepoCtx: LocalGoneContext = {
-    ...ctx,
-    timeoutMs: Math.min(4000, ctx.timeoutMs),
-  };
+  const perRepoCtx: LocalGoneContext = { ...ctx, timeoutMs: Math.min(4000, ctx.timeoutMs) };
   let cursor = 0;
   const workerCount = Math.min(LOCAL_GIT_CONCURRENCY, canonical.length);
   const workers = Array.from({ length: workerCount }, async () => {

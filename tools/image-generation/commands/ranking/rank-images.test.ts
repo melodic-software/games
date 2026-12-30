@@ -60,10 +60,7 @@ function openTable(name: string, rounds: readonly ImageRound[] = [three]) {
   const idOf = (maker: string): string =>
     sets[0]?.pictures.find(({ id }) => makerIn(table.pictureOf(id)) === maker)?.id ?? "";
   const answerWith = (makers: string[], ending: Answer["ending"] = null): Answer => ({
-    presses: makers.map((maker) => ({
-      picture: idOf(maker),
-      favorite: maker === "chalk",
-    })),
+    presses: makers.map((maker) => ({ picture: idOf(maker), favorite: maker === "chalk" })),
     ending,
   });
   const save = (answer: Answer): void => {

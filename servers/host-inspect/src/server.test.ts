@@ -293,10 +293,7 @@ describe("createHostInspectServer", () => {
       assert.equal(hygieneJson.results[2]?.goneBranches?.totalGoneBranches, 2);
 
       const scopedHygieneJson = await callToolJson<{
-        results: Array<{
-          target: string;
-          systemdUser?: { unitTypes?: readonly string[] };
-        }>;
+        results: Array<{ target: string; systemdUser?: { unitTypes?: readonly string[] } }>;
       }>(client, "host_inspect_get_hygiene", {
         target: "box-online",
         systemdUnitTypes: ["scope", "service", "timer"],

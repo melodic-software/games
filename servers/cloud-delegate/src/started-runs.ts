@@ -53,10 +53,7 @@ export function createStartedRuns(clock: Pick<ClockPort, "now">) {
       const unlistedDraft = unlistedRuns.filter(({ kind }) => kind === "draftPrRun");
       return {
         unlisted: unlistedRuns.length,
-        unlistedForKind: {
-          readonlyRun: unlistedReadonly.length,
-          draftPrRun: unlistedDraft.length,
-        },
+        unlistedForKind: { readonlyRun: unlistedReadonly.length, draftPrRun: unlistedDraft.length },
         unlistedIds: collectIds(unlistedRuns),
         unlistedIdsForKind: {
           readonlyRun: collectIds(unlistedReadonly),

@@ -62,11 +62,7 @@ export function openSpots({ wall, panel, write, mean, remove, turned }: Given) {
   const then = make("p", { class: "pin-then", role: "status" });
   const card = make(
     "section",
-    {
-      class: "pin-card answer panel takes-hands",
-      "aria-label": word("spot.name"),
-      hidden: true,
-    },
+    { class: "pin-card answer panel takes-hands", "aria-label": word("spot.name"), hidden: true },
     make("header", {}, number, make("h2", { class: "title" }, word("spot.title")), where),
     make("div", { class: "pin-said" }, near.node, field),
     make("div", { class: "pin-means" }, ...meaningKeys.map(({ node }) => node), then),

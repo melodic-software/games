@@ -231,9 +231,7 @@ describe("the discard rule", () => {
       answer: (_request, connection) => connection.finish(cancelError()),
     });
     const { executor, state } = setup({ fake });
-    await assert.rejects(executor.query(SELECT_ONE), {
-      code: "ECANCEL",
-    });
+    await assert.rejects(executor.query(SELECT_ONE), { code: "ECANCEL" });
     assert.equal(state.connections[0].closed, true);
   });
 

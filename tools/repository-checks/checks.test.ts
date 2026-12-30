@@ -83,22 +83,15 @@ refuses(
   (root) => put(root, "libraries/kites/browser/wind.ts", 'import { nanoid } from "nanoid";\n'),
 );
 refuses("a library that was never installed", /does not match package-lock\.json/, (root) =>
-  merge(root, "libraries/kites/package.json", {
-    devDependencies: { vite: "9.9.9" },
-  }),
+  merge(root, "libraries/kites/package.json", { devDependencies: { vite: "9.9.9" } }),
 );
 refuses(
   "two packages with one name",
   /has the name @melodic-software\/counting, and so has/,
-  (root) =>
-    merge(root, "libraries/kites/package.json", {
-      name: "@melodic-software/counting",
-    }),
+  (root) => merge(root, "libraries/kites/package.json", { name: "@melodic-software/counting" }),
 );
 refuses("a program that runs on every install", /runs a program on the computer of/, (root) =>
-  merge(root, "libraries/kites/package.json", {
-    scripts: { postinstall: "node wind.ts" },
-  }),
+  merge(root, "libraries/kites/package.json", { scripts: { postinstall: "node wind.ts" } }),
 );
 accepts("a library that asks for another by name", (root) => {
   merge(root, "libraries/kites/package.json", {
@@ -116,16 +109,11 @@ refuses("a tool with a piece nobody tests", /csharp is not named in .*module\.js
   put(root, `${tool}/csharp/Count.cs`, "class Count {}"),
 );
 refuses("a tool that names a piece it lost", /names a piece that is not here: "shaders"/, (root) =>
-  merge(root, `${tool}/module.json`, {
-    pieces: { shaders: { notTested: "None" } },
-  }),
+  merge(root, `${tool}/module.json`, { pieces: { shaders: { notTested: "None" } } }),
 );
 accepts("a tool in a language nobody thought of", (root) => {
   merge(root, `${tool}/module.json`, {
-    pieces: {
-      typescript: { test: ["node", "--test"] },
-      csharp: { test: ["dotnet", "test"] },
-    },
+    pieces: { typescript: { test: ["node", "--test"] }, csharp: { test: ["dotnet", "test"] } },
   });
   put(root, `${tool}/csharp/CountTest.cs`, '// Reads "../schemas/count.example.json"\n');
 });
@@ -169,9 +157,7 @@ refuses(
     merge(root, "libraries/timing/package.json", {
       dependencies: { "@melodic-software/counting": "*" },
     });
-    merge(root, `${tool}/package.json`, {
-      dependencies: { "@melodic-software/timing": "*" },
-    });
+    merge(root, `${tool}/package.json`, { dependencies: { "@melodic-software/timing": "*" } });
   },
 );
 
@@ -206,9 +192,7 @@ const usesType = (root: string): void => {
     title: "Count",
     type: "object",
     required: ["count"],
-    properties: {
-      count: { type: "number", description: "How many there are." },
-    },
+    properties: { count: { type: "number", description: "How many there are." } },
   });
   put(
     root,
@@ -249,10 +233,7 @@ test("the helper types of a format are exported only when somebody imports them"
       title: "Count",
       type: "object",
       required: ["count"],
-      properties: {
-        count: { $ref: "#/$defs/amount" },
-        last: { $ref: "#/$defs/moment" },
-      },
+      properties: { count: { $ref: "#/$defs/amount" }, last: { $ref: "#/$defs/moment" } },
       $defs: { amount: { type: "number" }, moment: { type: "string" } },
     });
     put(
@@ -452,9 +433,7 @@ const twoCommits = (spoil: (root: string) => void) => (root: string) => {
   commit(root);
   askGit(root, "rm", "--quiet", "--cached", "-r", ".");
   askGit(root, "clean", "--quiet", "--force", "libraries/kites");
-  cpSync(join(good, "libraries/kites"), join(root, "libraries/kites"), {
-    recursive: true,
-  });
+  cpSync(join(good, "libraries/kites"), join(root, "libraries/kites"), { recursive: true });
   commit(root);
 };
 refuses(

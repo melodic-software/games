@@ -367,10 +367,7 @@ export function createPlacementGate(options: {
       ...activeListed.flatMap((run) => (run.id === undefined ? [] : [run.id])),
       ...started.unlistedIdsForKind[kind],
     ]);
-    return {
-      activeRuns: { known: true, value: count },
-      activeRunIds,
-    };
+    return { activeRuns: { known: true, value: count }, activeRunIds };
   }
 
   async function findBoundedRunRefusals(

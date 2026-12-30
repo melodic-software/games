@@ -73,10 +73,7 @@ function requireToken(binding, args) {
   }
   throw new ToolInputError(
     `environment ${binding.environment} asks for a preview token for a write above ${binding.write.confirmAbove} rows (write.confirmAbove)`,
-    {
-      code: "preview-token-required",
-      environment: binding.environment,
-    },
+    { code: "preview-token-required", environment: binding.environment },
   );
 }
 
@@ -99,10 +96,7 @@ function takeToken(binding, database, args, now) {
   if (verdict !== "ok") {
     throw new ToolInputError(
       "the preview token is not one issued for this environment, database, sql and expectedRows, or it was used",
-      {
-        code: "preview-token-mismatch",
-        environment,
-      },
+      { code: "preview-token-mismatch", environment },
     );
   }
 }
@@ -660,13 +654,8 @@ async function runBeforeImageWrite(session, request, options) {
           rowLimit: MAX_DESCRIBE_COLUMNS,
           trackSent: false,
         },
-        {
-          hashText: sql,
-          resolve: (previous) => resolveWriteBatchStep(previous, state, request),
-        },
-        {
-          resolve: (previous) => resolveFinalizeStep(previous, state, beforeImage),
-        },
+        { hashText: sql, resolve: (previous) => resolveWriteBatchStep(previous, state, request) },
+        { resolve: (previous) => resolveFinalizeStep(previous, state, beforeImage) },
       ],
       { ...options, holdAfterSend: true },
     );

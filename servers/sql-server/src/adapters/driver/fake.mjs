@@ -10,10 +10,7 @@ const closedRequestError = () =>
     code: "ECLOSE",
   });
 const socketLostError = () =>
-  new DriverError("Connection lost - read ECONNRESET", {
-    kind: "closed",
-    code: "ESOCKET",
-  });
+  new DriverError("Connection lost - read ECONNRESET", { kind: "closed", code: "ESOCKET" });
 
 function emitColumnRows(reply, request, onColumns, onRow) {
   onColumns?.(reply.columns);

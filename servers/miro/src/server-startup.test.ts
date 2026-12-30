@@ -14,10 +14,7 @@ async function probeStdioServer(envOverrides: Record<string, string>) {
   const transport = new StdioClientTransport({
     command: process.execPath,
     args: [ENTRYPOINT],
-    env: {
-      PATH: process.env[PATH_ENV_VAR] ?? "",
-      ...envOverrides,
-    },
+    env: { PATH: process.env[PATH_ENV_VAR] ?? "", ...envOverrides },
   });
   const client = new Client({ name: "miro-startup-test", version: "0.0.0" });
   await client.connect(transport);

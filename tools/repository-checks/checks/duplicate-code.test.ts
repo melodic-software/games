@@ -65,10 +65,7 @@ test("short code lines count once each even where runs overlap", () => {
   const problems = problemsOf((root) => {
     put(root, wind, short.join("\n"));
     put(root, waves, short.join("\n// next\n\n  "));
-    put(root, list, {
-      [wind]: { copiedLines: 11 },
-      [waves]: { copiedLines: 11 },
-    });
+    put(root, list, { [wind]: { copiedLines: 11 }, [waves]: { copiedLines: 11 } });
   });
   assert.equal(problems, "");
 });

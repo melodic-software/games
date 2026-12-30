@@ -12,7 +12,7 @@ const personalFolder = new RegExp(
   String.raw`(?<![\w.])/(?:home|Users)/${person}|\\(?:home|Users)\\{1,2}${person}|/mnt/[a-z]/Users/${person}`,
   "i",
 );
-const hiddenAsset = /[A-Za-z0-9+/]{600}/;
+const hiddenAsset = /(?<![A-Za-z0-9+/])[A-Za-z0-9+/]{600}/;
 const settingsFile = /\.(?:ini|cfg|conf|toml|ya?ml|json|properties)$/;
 /** Only a value with a digit counts, because translations use these words too. */
 const password =

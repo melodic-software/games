@@ -12,9 +12,7 @@ export const changesOf = (
   at: new Date().toISOString(),
   by: book.by,
   why,
-  changes: book.changed(subject).map(({ id, at, ...rest }) => ({
-    value: id,
-    ...rest,
-    at: new Date(at).toISOString(),
-  })),
+  changes: book
+    .changed(subject)
+    .map(({ id, at, ...rest }) => ({ value: id, ...rest, at: new Date(at).toISOString() })),
 });

@@ -44,10 +44,7 @@ function drawMaker(score: Score, most: number): HTMLElement {
     make("span", {}, parts),
     make(
       "span",
-      {
-        class: `favorites${favorites === 0 ? " none" : ""}`,
-        title: word("result.favorites"),
-      },
+      { class: `favorites${favorites === 0 ? " none" : ""}`, title: word("result.favorites") },
       heart(),
       make("b", {}, `${favorites}`),
     ),

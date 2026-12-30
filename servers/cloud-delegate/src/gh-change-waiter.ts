@@ -142,10 +142,7 @@ interface ObservedChange {
 function createChangeWaiter(
   runner: GhRunner,
   clock: ClockPort,
-  target: {
-    readonly repository: string;
-    readonly signal?: AbortSignal | undefined;
-  },
+  target: { readonly repository: string; readonly signal?: AbortSignal | undefined },
 ) {
   let fallbackReason: string | undefined;
   return async (wait: {
@@ -251,20 +248,13 @@ function createPrReader(
       return { reading, state: last, prNumber: undefined };
     }
     last = reading.progress;
-    return {
-      reading,
-      state: last,
-      prNumber: isStateDelayed(last) ? undefined : target.prNumber,
-    };
+    return { reading, state: last, prNumber: isStateDelayed(last) ? undefined : target.prNumber };
   };
 }
 
 export function createGhChangeWaiter(
   runner: GhRunner,
-  options: {
-    readonly runCheckIntervalSeconds: number;
-    readonly clock?: ClockPort | undefined;
-  },
+  options: { readonly runCheckIntervalSeconds: number; readonly clock?: ClockPort | undefined },
 ): Pick<GitHubPort, "awaitEvent" | "watchPr" | "watchRun"> {
   const intervalMs = options.runCheckIntervalSeconds * MS_PER_SECOND;
   const watchUntilDone = createWatcher(runner, options.clock ?? systemClock, intervalMs);

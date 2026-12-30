@@ -10,11 +10,7 @@ function withPaths(ranking: ImageRanking, move: (path: string) => string): Image
     ...picture,
     file: move(picture.file),
   });
-  return {
-    ...ranking,
-    ranked: ranking.ranked.map(moved),
-    refused: ranking.refused.map(moved),
-  };
+  return { ...ranking, ranked: ranking.ranked.map(moved), refused: ranking.refused.map(moved) };
 }
 
 /** One file for each round. Takes and gives full paths. */

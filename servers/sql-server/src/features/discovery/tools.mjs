@@ -100,12 +100,7 @@ export const DISCOVERY_TOOLS = [
           environment: environmentProperty,
           database: databaseProperty,
           schema: nonEmptyString("List only objects in this schema."),
-          schemas: {
-            type: "array",
-            items: { type: "string" },
-            minItems: 1,
-            maxItems: MAX_SCHEMAS,
-          },
+          schemas: { type: "array", items: { type: "string" }, minItems: 1, maxItems: MAX_SCHEMAS },
         },
       },
       annotations: { readOnlyHint: true },

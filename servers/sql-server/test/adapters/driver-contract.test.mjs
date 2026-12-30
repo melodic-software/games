@@ -197,10 +197,7 @@ describe("the tedious options", () => {
     assert.equal(classifyConnectError(coded("x", { code: "EENCRYPT" })).kind, "tls");
     assert.equal(classifyConnectError(socket("ECONNREFUSED")).kind, "unreachable");
     const reset = classifyConnectError(
-      coded("x", {
-        code: "ESOCKET",
-        cause: { errors: [{ code: "ECONNRESET" }] },
-      }),
+      coded("x", { code: "ESOCKET", cause: { errors: [{ code: "ECONNRESET" }] } }),
     );
     assert.deepEqual([reset.kind, reset.transient], ["unreachable", true]);
     const login = classifyConnectError(coded("Login failed", { code: "ELOGIN" }), 18456);

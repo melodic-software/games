@@ -171,6 +171,24 @@ export interface CloudTargetsSummary {
   readonly consoleConfigured: boolean;
 }
 
+interface CancelCloudRunResult {
+  readonly repository: string;
+  readonly runId: number;
+  readonly via: "console" | "github";
+  readonly transport?: CloudDelegateTransport | undefined;
+  readonly fallbackReason?: string | undefined;
+  readonly cancelled: true;
+}
+
+interface DeleteCloudRunResult {
+  readonly repository: string;
+  readonly runId: number;
+  readonly via: "console" | "github";
+  readonly transport?: CloudDelegateTransport | undefined;
+  readonly fallbackReason?: string | undefined;
+  readonly deleted: true;
+}
+
 export interface CloudDelegator {
   listTargets(): CloudTargetsSummary;
   describeTarget(input: { readonly repository: string }): Promise<CloudTargetDescription>;
@@ -183,22 +201,8 @@ export interface CloudDelegator {
   awaitEvent(input: AwaitCloudEventInput): Promise<AwaitCloudEventResult>;
   listArtifacts(input: ListCloudArtifactsInput): Promise<readonly ArtifactSummary[]>;
   fetchArtifact(input: FetchCloudArtifactInput): Promise<FetchCloudArtifactResult>;
-  cancelRun(input: CloudRunActionInput): Promise<{
-    readonly repository: string;
-    readonly runId: number;
-    readonly via: "console" | "github";
-    readonly transport?: CloudDelegateTransport | undefined;
-    readonly fallbackReason?: string | undefined;
-    readonly cancelled: true;
-  }>;
-  deleteRun(input: CloudRunActionInput): Promise<{
-    readonly repository: string;
-    readonly runId: number;
-    readonly via: "console" | "github";
-    readonly transport?: CloudDelegateTransport | undefined;
-    readonly fallbackReason?: string | undefined;
-    readonly deleted: true;
-  }>;
+  cancelRun(input: CloudRunActionInput): Promise<CancelCloudRunResult>;
+  deleteRun(input: CloudRunActionInput): Promise<DeleteCloudRunResult>;
 }
 
 export interface CreateCloudDelegatorOptions {

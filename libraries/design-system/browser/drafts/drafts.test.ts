@@ -64,9 +64,7 @@ test("Nobody was told that the browser kept no words.", () => {
 
 test("a page hears when words are begun or gone, also in another window", () => {
   const otherWindows = new EventTarget();
-  Object.assign(globalThis, {
-    addEventListener: otherWindows.addEventListener.bind(otherWindows),
-  });
+  Object.assign(globalThis, { addEventListener: otherWindows.addEventListener.bind(otherWindows) });
   const drafts = keepDrafts("choice ");
   let heard = 0;
   drafts.watchDrafts(() => {

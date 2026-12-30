@@ -18,26 +18,18 @@ export interface ToolCard {
    */
   input: {
     type: "object";
-    properties: {
-      [k: string]: unknown;
-    };
+    properties: { [k: string]: unknown };
     required?: string[];
     [k: string]: unknown;
   };
   /**
    * JSON Schema of each setting, by name. Each needs a default. The same name means the same thing in every tool. A setting with "adapters": "<folder>" takes the name of a file in that folder, and run gets that module. Or "<package>/<folder>", for what another package offers there in its exports.
    */
-  settings?: {
-    [k: string]: {
-      [k: string]: unknown;
-    };
-  };
+  settings?: { [k: string]: { [k: string]: unknown } };
   /**
    * JSON Schema of an answer that means no, such as a failed check. The answer is still given, and a shell gets exit code 1.
    */
-  saysNo?: {
-    [k: string]: unknown;
-  };
+  saysNo?: { [k: string]: unknown };
   /**
    * For a whole tool that is of no use without its events, or that no agent may start by itself. It is not offered over MCP.
    */

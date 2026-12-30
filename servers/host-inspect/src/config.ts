@@ -177,10 +177,7 @@ function validateTargetRoots(
     }
   }
 
-  return {
-    worktreeRoots,
-    ...(vhdxSearchRoots === undefined ? {} : { vhdxSearchRoots }),
-  };
+  return { worktreeRoots, ...(vhdxSearchRoots === undefined ? {} : { vhdxSearchRoots }) };
 }
 
 function validateWslDistro(raw: RawTarget): string | undefined {
@@ -363,9 +360,5 @@ export async function loadHostInspectConfig(
   }
 
   const parsed = parseHostInspectConfig(raw, env.platform());
-  return {
-    source: "file",
-    configPath: effectivePath,
-    ...parsed,
-  };
+  return { source: "file", configPath: effectivePath, ...parsed };
 }

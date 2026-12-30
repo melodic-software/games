@@ -530,10 +530,7 @@ async function executeCommand(
         );
       }
       return {
-        data: await service.deleteRun({
-          repository: requireString(flags, "repo"),
-          runId,
-        }),
+        data: await service.deleteRun({ repository: requireString(flags, "repo"), runId }),
         exitCode: 0,
       };
     }

@@ -207,11 +207,7 @@ export class ValueBook {
       this.#open.change.to = { [id]: to };
       this.#write(subject, slot, { [id]: to });
     } else {
-      const change = this.#record({
-        subject,
-        words: this.valueOf(spot).label,
-        to: { [id]: to },
-      });
+      const change = this.#record({ subject, words: this.valueOf(spot).label, to: { [id]: to } });
       this.#open = change && { key, change };
     }
   }
@@ -267,12 +263,7 @@ export class ValueBook {
       }
     }
     this.#pagesOf(subject).kept.set(name, { ...this.settingsOf(subject), ...to });
-    this.#record({
-      subject,
-      words: word("history.set", { name: titleOfSet(name) }),
-      to,
-      name,
-    });
+    this.#record({ subject, words: word("history.set", { name: titleOfSet(name) }), to, name });
   }
 
   loadStart(subject: string): void {

@@ -40,10 +40,7 @@ describe("Problem 3: direct-github write routing and pre-dispatch fallback", () 
     assert.equal(custom.consoleProbeTimeoutMs, 250);
 
     const upper = parseCloudDelegateConfig(
-      JSON.stringify({
-        repositories: [TEST_REPOSITORY],
-        consoleProbeTimeoutMs: 10_000,
-      }),
+      JSON.stringify({ repositories: [TEST_REPOSITORY], consoleProbeTimeoutMs: 10_000 }),
     );
     assert.equal(upper.consoleProbeTimeoutMs, 10_000);
 
@@ -299,10 +296,7 @@ describe("Problem 5: wait refusal wording, activeRunIds, per-mode counting, and 
     assert.equal(desc.draftPrRun.allowed, true);
 
     const untaggedGate = createPlacementGate({
-      config: {
-        ...config,
-        readonlyRun: { workflow: TEST_WORKFLOW, maxActivePerRepository: 1 },
-      },
+      config: { ...config, readonlyRun: { workflow: TEST_WORKFLOW, maxActivePerRepository: 1 } },
       allowDispatch: true,
       allowDelete: true,
       github: {
@@ -318,10 +312,7 @@ describe("Problem 5: wait refusal wording, activeRunIds, per-mode counting, and 
     assert.deepEqual(untaggedDesc.draftPrRun.reasons[0]?.activeRunIds, [301]);
 
     const unknownTagGate = createPlacementGate({
-      config: {
-        ...config,
-        readonlyRun: { workflow: TEST_WORKFLOW, maxActivePerRepository: 1 },
-      },
+      config: { ...config, readonlyRun: { workflow: TEST_WORKFLOW, maxActivePerRepository: 1 } },
       allowDispatch: true,
       allowDelete: true,
       github: {
@@ -342,10 +333,7 @@ describe("Problem 5: wait refusal wording, activeRunIds, per-mode counting, and 
       303,
     );
     const spoofedTitleGate = createPlacementGate({
-      config: {
-        ...config,
-        readonlyRun: { workflow: TEST_WORKFLOW, maxActivePerRepository: 1 },
-      },
+      config: { ...config, readonlyRun: { workflow: TEST_WORKFLOW, maxActivePerRepository: 1 } },
       allowDispatch: true,
       allowDelete: true,
       github: {

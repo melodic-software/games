@@ -52,11 +52,7 @@ function recordAuditLine(line, pending, closed) {
   }
   const entry = parseLine(line);
   if (entry?.type === "pending" && [entry.environment, entry.id, entry.time].every(isString)) {
-    pending.set(entry.id, {
-      environment: entry.environment,
-      id: entry.id,
-      time: entry.time,
-    });
+    pending.set(entry.id, { environment: entry.environment, id: entry.id, time: entry.time });
     return 0;
   }
   if (entry?.type === "outcome" && isString(entry.pendingId)) {

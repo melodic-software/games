@@ -425,10 +425,7 @@ describe("domain protected paths and delegated hardening audit", () => {
       },
     },
   };
-  const paths = domainProtectedPaths({
-    configFile: join(dir, "sql.json"),
-    config,
-  });
+  const paths = domainProtectedPaths({ configFile: join(dir, "sql.json"), config });
 
   it("collects sql-server domain paths without harness-specific files", () => {
     assert.deepEqual(
@@ -568,10 +565,7 @@ describe("widening protection and multi-harness register action", () => {
   });
 
   it("prints no registration plan when --environment names only the removed environment", async () => {
-    const box = sandbox({
-      schemaVersion: 1,
-      environments: { alpha: environment(), beta: BETA },
-    });
+    const box = sandbox({ schemaVersion: 1, environments: { alpha: environment(), beta: BETA } });
     const removed = await box.run("remove-environment", "beta", "--environment", "beta");
     assert.equal(removed.status, 0, removed.stderr);
     assert.match(removed.stdout, /^No registration plan: --environment names only beta/m);

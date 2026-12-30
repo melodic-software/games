@@ -9,7 +9,7 @@
     "test": "node --test --test-concurrency=4"
   },
   "dependencies": {
-    "vite": "8.4.5"
+    "rolldown": "1.5.1"
   },
   "devDependencies": {
     "@melodic-software/localization": "*",

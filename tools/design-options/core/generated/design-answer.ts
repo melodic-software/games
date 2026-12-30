@@ -31,9 +31,7 @@ export interface DesignAnswer {
   /**
    * Anything for the people and agents who build it. Never shown.
    */
-  notes?: {
-    [k: string]: unknown;
-  };
+  notes?: { [k: string]: unknown };
 }
 export interface Question {
   id: string;

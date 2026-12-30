@@ -84,10 +84,10 @@ export const lineOf = (text: string, index: number): number =>
 /** A star skips names that start with a dot, and hidden folders are where things get lost. */
 const showHidden = (path: string): string => path.replace(/(^|\/)\.(?=[^./])/g, "$1%");
 
-export const matches = (path: string, patterns: readonly string[] = []): boolean =>
-  patterns.some((pattern) =>
-    matchesGlob(showHidden(path.toLowerCase()), showHidden(pattern.toLowerCase())),
-  );
+export function matches(path: string, patterns: readonly string[] = []): boolean {
+  const shown = showHidden(path.toLowerCase());
+  return patterns.some((pattern) => matchesGlob(shown, showHidden(pattern.toLowerCase())));
+}
 
 export const isOthersCode = (path: string): boolean =>
   path.split("/").some((part) => layout.foldersForCodeOthersWrote.includes(part));

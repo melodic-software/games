@@ -99,12 +99,7 @@ function truncate(s: string): string {
 }
 
 function formatItem(item: OverlapItem) {
-  return {
-    id: item.id,
-    content: truncate(item.content),
-    x: item.x,
-    y: item.y,
-  };
+  return { id: item.id, content: truncate(item.content), x: item.x, y: item.y };
 }
 
 type MiroBoard = Awaited<ReturnType<MiroApi["getBoard"]>>;
@@ -164,12 +159,7 @@ async function collectFrameTransforms(
     const pos = frame.position as { x?: number; y?: number } | undefined;
     const geo = frame.geometry as { width?: number; height?: number } | undefined;
     if (pos?.x != null && pos.y != null && geo?.width != null && geo.height != null) {
-      transforms.set(id, {
-        x: pos.x,
-        y: pos.y,
-        width: geo.width,
-        height: geo.height,
-      });
+      transforms.set(id, { x: pos.x, y: pos.y, width: geo.width, height: geo.height });
     }
     if (transforms.size >= neededParentIds.size) {
       break;

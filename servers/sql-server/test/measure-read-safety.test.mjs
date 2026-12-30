@@ -75,6 +75,24 @@ describe("scripts/measure-read-safety.mjs", () => {
     assert.equal(run.stdout, "");
   });
 
+  const needsShellStub = process.platform === "win32" && "Windows starts no script named docker";
+  it("names a container that it could not remove", { skip: needsShellStub }, (t) => {
+    const bin = mkdtempSync(join(tmpdir(), "sql-server-measure-test-"));
+    t.after(() => rmSync(bin, { recursive: true, force: true }));
+    writeFileSync(join(bin, "docker"), "#!/bin/sh\nexit 1\n", { mode: 0o755 });
+    const repository = fileURLToPath(new URL("../../..", import.meta.url));
+    const run = spawnSync(
+      process.execPath,
+      [script, "--old-ref", "HEAD", "--old-root", repository],
+      {
+        encoding: "utf8",
+        env: { ...process.env, PATH: `${bin}${delimiter}${process.env.PATH}` },
+      },
+    );
+    assert.equal(run.status, 1);
+    assert.match(run.stderr, /could not remove the container sql-server-measure-/);
+  });
+
   it("fails a measured server that exits before it answers", { timeout: 30_000 }, async () => {
     const children = [];
     const config = join(tmpdir(), "no-such-config.json");

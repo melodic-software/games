@@ -360,10 +360,7 @@ describe("probeHostHygiene", () => {
       ),
     );
     const noReposTarget: TargetConfig = { ...WINDOWS_WSL_INTEROP, reposRoot: undefined };
-    const res = await probeHostHygiene(noReposTarget, {
-      exec: port,
-      includeHealthyTasks: true,
-    });
+    const res = await probeHostHygiene(noReposTarget, { exec: port, includeHealthyTasks: true });
     assert.equal(res.online, true);
     assert.equal(calls.length, 1);
     assert.equal(res.goneBranches, undefined);

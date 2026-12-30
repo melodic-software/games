@@ -48,9 +48,7 @@ function withRelativePaths(round: ImageRound, folder: string): ImageRound {
   };
 }
 
-type Facts = Omit<ImageRound, "pictures" | "missing"> & {
-  readonly pictures?: readonly Picture[];
-};
+type Facts = Omit<ImageRound, "pictures" | "missing"> & { readonly pictures?: readonly Picture[] };
 
 /** Saves the round after every answer, so that a stop loses no picture that is there. Takes and gives full paths. */
 export function openRound(folder: string, { pictures: before = [], ...facts }: Facts) {

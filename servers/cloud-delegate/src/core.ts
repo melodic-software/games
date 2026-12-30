@@ -174,10 +174,7 @@ async function awaitPullRequestSettled(request: TargetWaitRequest): Promise<Targ
 }
 
 async function awaitPullRequestEvent(
-  request: TargetWaitRequest & {
-    readonly resourceUrl: string;
-    readonly events: readonly string[];
-  },
+  request: TargetWaitRequest & { readonly resourceUrl: string; readonly events: readonly string[] },
 ): Promise<TargetWaitResult> {
   const { github, repository, id: prNumber, resourceUrl, timeoutSeconds, signal } = request;
   const events = assertEventNames(request.events);

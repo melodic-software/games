@@ -119,12 +119,7 @@ function round1(value: number): number {
 }
 
 function offlineHealth(target: TargetConfig, durationMs: number, error: string): HostHealthResult {
-  return {
-    ...hostIdentity(target),
-    online: false,
-    durationMs,
-    error,
-  };
+  return { ...hostIdentity(target), online: false, durationMs, error };
 }
 
 function parseKeyValues(stdout: string): Map<string, string> {

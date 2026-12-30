@@ -36,11 +36,7 @@ export function createGenericJsonAdapter(context: AdapterSafetyContext = {}): Ha
         options,
         context.getVerifiedHarnesses?.(),
       );
-      const payload = {
-        mcpServers: {
-          [descriptor.name]: toGenericEntry(transport),
-        },
-      };
+      const payload = { mcpServers: { [descriptor.name]: toGenericEntry(transport) } };
       const content = `${JSON.stringify(payload, null, 2)}\n`;
       return {
         harness: "json",

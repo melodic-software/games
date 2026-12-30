@@ -156,10 +156,7 @@ function checkBeforePush(root: string, told: string): string {
     "--before-push",
   ];
   const [input, output] = [openSync(join(root, ".git/told"), "r"), openSync(heard, "w")];
-  spawnSync(process.execPath, words, {
-    cwd: house,
-    stdio: [input, output, "inherit"],
-  });
+  spawnSync(process.execPath, words, { cwd: house, stdio: [input, output, "inherit"] });
   closeSync(input);
   closeSync(output);
   return readFileSync(heard, "utf8");

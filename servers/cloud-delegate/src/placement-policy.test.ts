@@ -64,9 +64,7 @@ describe("rules shared by every kind of run", () => {
     });
 
     it(`keeps the API reserve for a ${name} run`, () => {
-      const left = (remaining: number) => ({
-        apiBudget: known({ remaining, resetsAt: RESET }),
-      });
+      const left = (remaining: number) => ({ apiBudget: known({ remaining, resetsAt: RESET }) });
       assert.deepEqual(find(left(501)), []);
       assert.deepEqual(find(left(500)), []);
       assert.deepEqual(find(left(499)), ["API_RESERVE_REACHED"]);

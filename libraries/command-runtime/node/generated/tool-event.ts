@@ -37,7 +37,5 @@ export interface ToolEvent {
   /**
    * What belongs to this name. The part that says it describes it. It says where to look, and does not repeat a whole file.
    */
-  data?: {
-    [k: string]: unknown;
-  };
+  data?: { [k: string]: unknown };
 }

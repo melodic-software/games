@@ -67,11 +67,7 @@ const everyToolTakes = {
 };
 export const doorOptions = { help: { type: "boolean" }, json: { type: "boolean" } } as const;
 
-const formatNames = {
-  type: ["string", "array"],
-  items: { type: "string" },
-  minItems: 1,
-} as const;
+const formatNames = { type: ["string", "array"], items: { type: "string" }, minItems: 1 } as const;
 
 function withoutOurKeywords(schema: Schema, folder: string): Takes {
   return JSON.parse(JSON.stringify(schema), (_key, node) => {

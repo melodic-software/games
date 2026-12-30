@@ -19,22 +19,13 @@ import { createMiroDescriptor, createMiroServer } from "./server.ts";
 import { soleElement } from "./test-support/assertions.ts";
 
 const FrontmatterSchema = z
-  .object({
-    name: z.string(),
-    description: z.string(),
-  })
+  .object({ name: z.string(), description: z.string() })
   .catchall(z.union([z.string(), z.boolean()]));
 
 const SkillSchema = z.object({
   uri: z.string(),
   frontmatter: FrontmatterSchema,
-  resources: z.array(
-    z.object({
-      uri: z.string(),
-      digest: z.string(),
-      size: z.number(),
-    }),
-  ),
+  resources: z.array(z.object({ uri: z.string(), digest: z.string(), size: z.number() })),
 });
 
 const SkillsListResultSchema = z.object({ skills: z.array(SkillSchema) });
@@ -227,10 +218,7 @@ describe("createMiroDescriptor", () => {
       name: "miro",
       description:
         "Miro MCP server for boards, sticky notes, shapes, frames, connectors, and tags.",
-      capabilities: {
-        requiresInteractiveApproval: true,
-        eagerContextWarning: true,
-      },
+      capabilities: { requiresInteractiveApproval: true, eagerContextWarning: true },
     };
     assert.deepEqual(createMiroDescriptor({ url: "https://mcp.example.com/mcp" }), {
       ...shared,

@@ -476,11 +476,7 @@ export function toPreflightWorkspaceProbeV1(
     }
   }
 
-  return {
-    schemaVersion: WORKSPACE_PROBE_SCHEMA_VERSION,
-    workspaces,
-    failures,
-  };
+  return { schemaVersion: WORKSPACE_PROBE_SCHEMA_VERSION, workspaces, failures };
 }
 
 function selectTargets(

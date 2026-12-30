@@ -75,7 +75,8 @@ test("Two pictures by one maker were taken for one.", () => {
 
 test("a saved pick that belongs to other pictures is refused before the page opens", () => {
   const table = openTable("strange");
-  const judged = table.show()[0]?.pictures.map(({ mark }, index) => ({
+  const shown = table.show()[0]?.pictures;
+  const judged = shown?.map(({ mark }, index) => ({
     ...{ mark, note: "" },
     verdict: index === 0 ? ("best" as const) : ("no" as const),
   }));

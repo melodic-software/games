@@ -26,11 +26,6 @@ export interface ComparedImages {
     /**
      * The smallest box around the changed dots, in dots of the picture. Null unless the result is changed.
      */
-    place: {
-      left: number;
-      top: number;
-      width: number;
-      height: number;
-    } | null;
+    place: { left: number; top: number; width: number; height: number } | null;
   }[];
 }

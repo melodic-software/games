@@ -7,7 +7,7 @@ import { type TestContext, test } from "node:test";
 import { whatIsCheckedOut } from "../outgoing-commits.ts";
 import { Report } from "../report.ts";
 import { listFiles } from "../repository.ts";
-import { askGit, isOnThisComputer } from "../run.ts";
+import { askGit, isOnThisComputer, run } from "../run.ts";
 import { commit, put } from "../try-checks.ts";
 import { checkSecrets } from "./secrets.ts";
 
@@ -24,6 +24,11 @@ function newRepository(t: TestContext): string {
 function putSecret(root: string): void {
   const token = ["ghp", "wWPw5k4aXcaT4fNP0UcnZwJUVFk6LO0pINUx"].join("_");
   put(root, holder, `const token = "${token}";\n`);
+}
+function check(root: string, ...options: string[]): string {
+  const program = join(import.meta.dirname, "../commands/check.ts");
+  const words = [program, "--files-only", "--root", root, ...options];
+  return run(process.execPath, words, { cwd: root }).output;
 }
 async function problemsIn(root: string): Promise<string> {
   const report = new Report();
@@ -45,6 +50,15 @@ test("a secret", { skip: noScanner }, async (t) => {
   const root = newRepository(t);
   putSecret(root);
   assert.match(await problemsIn(root), /wind\.ts:1 holds what looks like a secret/);
+});
+test("only the hook of a commit leaves out the search", { skip: noScanner }, (t) => {
+  const root = newRepository(t);
+  putSecret(root);
+  const found = /wind\.ts:1\n {2}holds what looks like a secret/;
+  assert.match(check(root), found);
+  const beforeCommit = check(root, "--before-commit");
+  assert.doesNotMatch(beforeCommit, found);
+  assert.match(beforeCommit, /NOT CHECKED\n {2}Whether a secret is in here\. The push hook/);
 });
 test("a secret that a later commit deletes", { skip: noScanner }, async (t) => {
   const root = newRepository(t);

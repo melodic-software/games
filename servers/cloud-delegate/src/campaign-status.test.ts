@@ -172,11 +172,7 @@ describe("campaign status", () => {
       ]);
       const cycle = [ref(11), ref(12), ref(13)];
       assert.deepEqual(status.dependencyCycles, [cycle]);
-      assert.deepEqual(partition, {
-        ...NOTHING,
-        readyToStart: [15],
-        blocked: [11, 12, 13, 14],
-      });
+      assert.deepEqual(partition, { ...NOTHING, readyToStart: [15], blocked: [11, 12, 13, 14] });
       assert.deepEqual(status.blocked[0]?.reasons, [
         { code: "OPEN_DEPENDENCY", issues: [ref(13)] },
         { code: "DEPENDENCY_CYCLE", issues: cycle },
