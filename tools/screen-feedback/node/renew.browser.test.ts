@@ -6,7 +6,7 @@ import { test } from "node:test";
 import { findNewestChromium } from "@melodic-software/browser-launcher/newest-chromium.ts";
 import type { Page } from "playwright-core";
 
-import { copyOfTool, type Loop, openLoop } from "./fixtures/loop.ts";
+import { copyOfTool, type Loop, openWholeLoop } from "./fixtures/loop.ts";
 import { type Person, personAt } from "./fixtures/person.ts";
 import { heardBy } from "./fixtures/places.ts";
 
@@ -40,7 +40,7 @@ test(
   async () => {
     await using cleanUp = new AsyncDisposableStack();
     const tool = copyOfTool(cleanUp);
-    const { open, run, site } = await openLoop(cleanUp, tool);
+    const { open, run, site } = await openWholeLoop(cleanUp, tool);
     const page = await open("/page");
     const before = await personAt(page);
     await before.press("Say what you want");
@@ -86,7 +86,7 @@ test(
 test("a tool that does not build says where the mistake is", inBrowser, async () => {
   await using cleanUp = new AsyncDisposableStack();
   const tool = copyOfTool(cleanUp);
-  const { open } = await openLoop(cleanUp, tool);
+  const { open } = await openWholeLoop(cleanUp, tool);
   appendFileSync(join(tool, "browser", "words-field.ts"), "const ( = 1;\n");
   await assert.rejects(open("/page"), /did not start.*words-field\.ts:\d+/);
 });
@@ -106,7 +106,7 @@ test(
   async () => {
     await using cleanUp = new AsyncDisposableStack();
     const tool = copyOfTool(cleanUp);
-    const { open, run } = await openLoop(cleanUp, tool);
+    const { open, run } = await openWholeLoop(cleanUp, tool);
     const page = await open("/page");
     const first = await personAt(page);
     await first.press("Say what you want");
@@ -180,7 +180,7 @@ test(
   async () => {
     await using cleanUp = new AsyncDisposableStack();
     const tool = copyOfTool(cleanUp);
-    const { open, run } = await openLoop(cleanUp, tool);
+    const { open, run } = await openWholeLoop(cleanUp, tool);
     const file = join(tool, "browser", "open-feedback.ts");
     const good = readFileSync(file, "utf8");
     writeFileSync(
@@ -204,7 +204,7 @@ for (const [old, broken] of crashesAtStart) {
     async () => {
       await using cleanUp = new AsyncDisposableStack();
       const tool = copyOfTool(cleanUp);
-      const { open, run, kill } = await openLoop(cleanUp, tool);
+      const { open, run, kill } = await openWholeLoop(cleanUp, tool);
       const page = await open("/page");
       const before = await personAt(page);
       await before.sees("No agent yet");

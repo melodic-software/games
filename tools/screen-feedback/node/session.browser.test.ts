@@ -11,7 +11,7 @@ import { findNewestChromium } from "@melodic-software/browser-launcher/newest-ch
 
 import { callProcess } from "./call-process.ts";
 import { storeIn } from "./find-store.ts";
-import { openLoop } from "./fixtures/loop.ts";
+import { openLoop, openWholeLoop } from "./fixtures/loop.ts";
 import { servePages } from "./fixtures/pages.ts";
 import { type Person, personAt } from "./fixtures/person.ts";
 import { runProcess } from "./process.ts";
@@ -36,7 +36,7 @@ test(
   inBrowser,
   async () => {
     await using cleanUp = new AsyncDisposableStack();
-    const { open, run, kill } = await openLoop(cleanUp);
+    const { open, run, kill } = await openWholeLoop(cleanUp);
     const page = await open("/page");
     const person = await personAt(page);
     void run(["listen"]);
@@ -54,7 +54,7 @@ test(
 
 test("a session that was killed at any step goes on with the next open", inBrowser, async () => {
   await using cleanUp = new AsyncDisposableStack();
-  const { open, run, kill } = await openLoop(cleanUp);
+  const { open, run, kill } = await openWholeLoop(cleanUp);
   const goOn = async (): Promise<{
     person: Person;
     unfinished: { comment: string }[];
