@@ -23,12 +23,8 @@ stdio MCP server with its ten fixed tools, the `tedious` executor, four SEP-2640
 
 ## Install
 
-Requires Node.js 24.0.0 or later. From this workspace:
-
-```bash
-npm install
-npm run build
-```
+Requires Node.js 24.0.0 or later. Run the first three commands of the [setup](../../README.md) and
+`npm run build` from the repository root.
 
 Run directly via the package bin or entrypoint:
 

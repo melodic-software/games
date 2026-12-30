@@ -19,7 +19,7 @@ Vendor-agnostic first-party Model Context Protocol (MCP) servers, shared SEP-264
 
 ## Registration notes
 
-The packages are not on npm; run `npm ci && npm run build` and register from a built checkout. Prefer `--wrapper` with a secret-injecting launcher over `--env` so tokens never appear in shell history, `--dry-run` output, or plaintext harness configs. See each server's README (for example [host-inspect](host-inspect/README.md#registration)) and [`docs/adr/0008`](../docs/adr/0008-fail-closed-remote-writes-without-verified-harness-approval.md) for cross-harness write-safety rules.
+The packages are not on npm; run the first three commands of the [setup](../README.md) and `npm run build`, and register from a built checkout. Prefer `--wrapper` with a secret-injecting launcher over `--env` so tokens never appear in shell history, `--dry-run` output, or plaintext harness configs. See each server's README (for example [host-inspect](host-inspect/README.md#registration)) and [`docs/adr/0008`](../docs/adr/0008-fail-closed-remote-writes-without-verified-harness-approval.md) for cross-harness write-safety rules.
 
 ## Architecture Decision Records
 

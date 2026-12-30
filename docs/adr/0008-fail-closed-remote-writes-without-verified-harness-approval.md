@@ -2,8 +2,6 @@
 
 Unattended writes risk data loss, and servers cannot verify user prompts. Unless explicitly overridden, registration requires the server to declare that each protected tool emits `_meta["anthropic/requiresUserInteraction"]: true` and the harness to enforce per-call approval, which only [Claude Code](https://code.claude.com/docs/en/mcp#require-approval-for-a-specific-tool) is verified to do. Changes to code, issues, pull requests, data or existing runs need that approval, including arbitrary dispatch, issue creation, labeling, cancellation and deletion.
 
-## Starting a run in a fixed mode
-
 Starting a run is exempt only in a read-only, opt-in report-only verify (sandboxed tests, artifacts only), or draft pull request mode from a closed set of server constants; neither callers nor configuration can supply arbitrary modes, and the operator's remote workflow enforces the mode. Exempt starts report `readOnlyHint: false`, read only operator-listed context repositories, can be refused across all adapters by one policy, and default off on public targets (drafts also require readable repository facts with no refusals and must become ready before merging).
 
 ## Considered options
@@ -21,3 +19,7 @@ Starting a run is exempt only in a read-only, opt-in report-only verify (sandbox
 - Custom and third-party writes require separate attestation.
 - Local safeguards only prevent mistakes, because callers can edit configuration or call APIs directly.
 - Starts send the entire task remotely without review, so prompt injection can expose local text to repository readers through logs, artifacts and pull requests; enabling public targets accepts unchecked disclosure to anyone.
+
+## Confirmation
+
+- [`packages/harness-registrar/src/safety.test.ts`](../../packages/harness-registrar/src/safety.test.ts), [`scripts/custom-launch.test.mjs`](../../scripts/custom-launch.test.mjs), [`servers/cloud-delegate/src/placement-policy.test.ts`](../../servers/cloud-delegate/src/placement-policy.test.ts), [`servers/sql-server/test/mcp/annotations.test.mjs`](../../servers/sql-server/test/mcp/annotations.test.mjs).

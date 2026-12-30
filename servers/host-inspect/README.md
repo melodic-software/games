@@ -84,7 +84,7 @@ host-inspect-cli workspaces [--format preflight-v1|json] [--target <name>] \
 
 `createHostInspectDescriptor` sets `requiresInteractiveApproval: false` for the bundled read-only launch. Custom `command` or `args` leave both `requiresInteractiveApproval` and `emitsUserInteractionMeta` undeclared unless you attest them explicitly.
 
-The packages are not on npm. Run `npm install && npm run build` first, and the command below from the repository root.
+The packages are not on npm. Run the first three commands of the [setup](../../README.md) and `npm run build` first, and the command below from the repository root.
 
 ```bash
 node packages/harness-registrar/dist/bin.js register \

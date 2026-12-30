@@ -5,6 +5,7 @@ import { describe, it } from "node:test";
 
 import {
   checkFrontmatterKeyOrder,
+  checkSkillByteBudget,
   findCatalogCodes,
   findUnknownTools,
 } from "@melodic-software/mcp-skills";
@@ -28,6 +29,7 @@ const { result } = await createServer({ state: { environments: new Map() } }).ha
 const listedTools = result.tools.map((tool) => tool.name);
 
 const FRONTMATTER_KEYS = ["name", "description", "disable-model-invocation"];
+const SKILL_BYTE_BUDGET = 4_096;
 const knownTools = [...listedTools, ...LATER_TOOLS];
 const refusalCodes = Object.keys(REFUSALS);
 const refusalCodesIn = (text) => findCatalogCodes(text, refusalCodes);
@@ -75,6 +77,11 @@ describe("usage skills served over MCP", () => {
 
       it("backticks only tools the server lists or the script and config tools", () => {
         assert.deepEqual(unknownToolsIn(readSkill(name)), []);
+      });
+
+      it("stays within the skill byte budget", () => {
+        const { bytes, maxBytes, ok } = checkSkillByteBudget(readSkill(name), SKILL_BYTE_BUDGET);
+        assert.ok(ok, `${bytes} bytes exceeds the ${maxBytes}-byte budget`);
       });
 
       it("names the script and config tools only in run-scripts, behind the tool-list gate", () => {
