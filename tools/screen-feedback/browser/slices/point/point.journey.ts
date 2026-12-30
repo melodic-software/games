@@ -31,8 +31,8 @@ export const pointJourney: Journey = {
     await person.write("Only this");
     await page.keyboard.press("Control+Enter");
     const [{ comments }] = (await run(["listen"])).answer.batches;
-    assert.equal(comments[0].target.length, 1, "the second click corrects the first");
-    assert.match(comments[0].about, place.about);
+    assert.equal(comments[0].target.length, 2, "the second click drops nothing");
+    assert.match(comments[0].about.split("; ").at(-1), place.about);
     await person.seesNoLonger("Add");
     await page.keyboard.press("Escape");
     await person.isOff("Point");

@@ -32,7 +32,7 @@ export function openDrafts({ session, kept, isLost, explain, changed }: Given): 
   function set(next: Draft | undefined): void {
     isJoiningNext &&= next?.item.id === draft?.item.id;
     draft = next;
-    session.setWriting(next && { item: next.item, isOneClick: next.isOneClick });
+    session.setWriting(next && { item: next.item });
     changed();
   }
 
@@ -140,22 +140,20 @@ export function openDrafts({ session, kept, isLost, explain, changed }: Given): 
         void close();
         return;
       }
-      set({ item, isOneClick: false, ...(box && { box }) });
+      set({ item, ...(box && { box }) });
       if (saysSomething(item)) {
         keep(item);
       }
     },
     mark({ mark, gesture, box }) {
       boxes.set(mark.spot.id, box);
-      const editing =
-        draft?.item.motivation === "commenting" ? { ...draft, comment: draft.item } : undefined;
-      const { comment, isOneClick } = withMark(editing, mark, {
-        ...gesture,
+      const editing = draft?.item.motivation === "commenting" ? draft.item : undefined;
+      const comment = withMark(editing, mark, {
         isJoining: gesture.isJoining || isJoiningNext,
       });
       const last = draft;
       isJoiningNext = false;
-      set({ item: comment, isOneClick, box });
+      set({ item: comment, box });
       if (last && last.item.id !== comment.id) {
         void leave(last);
       }
@@ -188,7 +186,7 @@ export function openDrafts({ session, kept, isLost, explain, changed }: Given): 
     bringBack,
     leftBehind: () => ({
       unsaved: [...unsaved.values()],
-      ...(draft && { writing: { item: draft.item, isOneClick: draft.isOneClick } }),
+      ...(draft && { writing: { item: draft.item } }),
     }),
   };
 }

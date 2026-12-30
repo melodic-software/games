@@ -31,8 +31,6 @@ export type Presence =
 /** What the person is writing. */
 export interface Writing {
   readonly item: Comment | Reply;
-  /** All its marks are one click, which the next click may correct. */
-  readonly isOneClick: boolean;
 }
 export interface Snapshot extends Stored {
   readonly presence: Presence;

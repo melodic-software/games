@@ -68,7 +68,7 @@ export function openDesk({ root, screen, session, finder, slices }: Given) {
     const known = view?.comments.get(id);
     if (known) {
       const { unsent: item = newReply(id), comment } = known;
-      drafts.begin({ item, isOneClick: false, ...boxOf(comment) });
+      drafts.begin({ item, ...boxOf(comment) });
     }
   }
   function draw(now: View): void {

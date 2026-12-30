@@ -29,7 +29,7 @@ export function wordsField({ screen, session, drafts, settings }: Desk, given: G
   };
   function begin(words: string): void {
     if (start && !mine()) {
-      drafts.begin({ item: withWords(start(), words), isOneClick: false });
+      drafts.begin({ item: withWords(start(), words) });
     }
   }
   const box = openWritingBox({

@@ -16,15 +16,8 @@ export interface Mark {
   readonly about?: Goal | Origin | Words;
 }
 export interface Gesture {
-  readonly isClick: boolean;
   /** Shift was held, or the person asked for one more mark. */
   readonly isJoining: boolean;
-}
-/** The comment in the editor. */
-export interface Editing {
-  readonly comment: Comment;
-  /** All its marks are one click, which the next click may correct. */
-  readonly isOneClick: boolean;
 }
 
 export const hasMark = ({ target: [first] }: Comment): boolean => first.selector !== undefined;
@@ -35,32 +28,32 @@ export const originOf = ({ body }: Pick<Comment, "body">, spot: Spot): Origin | 
   body.filter(isOrigin).find((one) => one["sf:at"] === spot.id);
 const hasWords = (comment: Comment): boolean => wordsOf(comment).trim() !== "";
 
-/** A comment with a mark and words is complete, so the next mark begins another one. Until then it joins. */
-export function withMark(editing: Editing | undefined, mark: Mark, gesture: Gesture): Editing {
-  const { isClick, isJoining } = gesture;
+const isSamePlace = (one: Spot, other: Spot): boolean =>
+  JSON.stringify([one.source, one.scope, one.selector]) ===
+  JSON.stringify([other.source, other.scope, other.selector]);
+
+/**
+ * A comment with a mark and words is complete, so the next mark begins another one. Until then every
+ * mark joins and none is dropped, because dictated words can arrive after the next click.
+ */
+export function withMark(
+  editing: Comment | undefined,
+  mark: Mark,
+  { isJoining }: Gesture,
+): Comment {
   const about = mark.about ? [mark.about] : [];
-  const isComplete = editing && hasMark(editing.comment) && hasWords(editing.comment);
+  const isComplete = editing && hasMark(editing) && hasWords(editing);
   if (!editing || (isComplete && !isJoining)) {
-    return {
-      comment: { ...newComment(mark.spot), body: about },
-      isOneClick: isClick,
-    };
+    return { ...newComment(mark.spot), body: about };
   }
-  const { comment, isOneClick } = editing;
-  if (!hasMark(comment) || (isOneClick && isClick && !isJoining)) {
-    const body = comment.body.filter((one) => !("sf:at" in one));
-    const marked: Comment = {
-      ...comment,
-      target: [mark.spot],
-      body: [...body, ...about],
-    };
-    return { comment: marked, isOneClick: isClick };
+  const body = [...editing.body, ...about];
+  if (!hasMark(editing)) {
+    return { ...editing, target: [mark.spot], body };
   }
-  const target: Comment["target"] = [...comment.target, withMomentOnce(mark.spot, comment)];
-  return {
-    comment: { ...comment, target, body: [...comment.body, ...about] },
-    isOneClick: false,
-  };
+  // Why: who clicks the same thing twice means it once.
+  return !mark.about && editing.target.some((one) => isSamePlace(one, mark.spot))
+    ? editing
+    : { ...editing, target: [...editing.target, withMomentOnce(mark.spot, editing)], body };
 }
 
 /** Takes the newest mark away, with what was said about it. Without marks a comment is about the whole page. */

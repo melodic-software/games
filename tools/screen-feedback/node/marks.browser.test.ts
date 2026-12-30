@@ -727,6 +727,34 @@ suite("marks", { concurrency: 4 }, () => {
     assert.equal((await lastSent(run)).about, '#north, "[North]"; #south, "[South]"');
   });
 
+  test("words that come late find all that was clicked meanwhile", inBrowser, async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const { page, person, run } = await stageWith(
+      cleanUp,
+      `<style>h1, p { width: 120px }</style>${cards}`,
+    );
+    const [north, south, title] = [
+      await middle(page, "#north"),
+      await middle(page, "#south"),
+      await middle(page, "h1"),
+    ];
+    await useTool(page, person, "Point");
+    await person.mark(north.x, north.y);
+    await person.mark(south.x, south.y);
+    await person.sees("North and 1 more");
+    await person.mark(title.x, title.y);
+    await person.sees("North and 2 more");
+    await person.press("Undo the last mark");
+    await person.sees("North and 1 more");
+    await page.keyboard.insertText("Both are too narrow");
+    assert.equal(await person.words("Comment"), "Both are too narrow");
+    await person.press("Send now");
+    await person.seesNoLonger("Add");
+    const { comments } = (await run(["comments"])).answer;
+    assert.equal(comments.length, 1);
+    assert.equal(comments[0].about, '#north, "[North]"; #south, "[South]"');
+  });
+
   test("the next mark can be under the editor", inBrowser, async () => {
     await using cleanUp = new AsyncDisposableStack();
     const { page, person } = await stageWith(

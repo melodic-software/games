@@ -108,7 +108,7 @@ export function openPointer({ host, finder, session, tools, signal }: Given) {
       thing.pause();
     }
   }
-  function pass(mark: Mark | undefined, isJoining: boolean, wasClick: boolean): void {
+  function pass(mark: Mark | undefined, isJoining: boolean): void {
     const { spot, about } = mark ?? {};
     const from =
       about?.type === "SpecificResource" && about.purpose === "linking" ? about : undefined;
@@ -122,7 +122,7 @@ export function openPointer({ host, finder, session, tools, signal }: Given) {
     const { x, y, width, height } = look.box;
     session.passMark({
       mark,
-      gesture: { isClick: wasClick, isJoining },
+      gesture: { isJoining },
       box: { x, y, width, height },
       windowWidth: innerWidth,
     });
@@ -138,7 +138,7 @@ export function openPointer({ host, finder, session, tools, signal }: Given) {
     }
     endStroke();
     if (tool && done && first && (tool.takesClick || !isOnlyClick)) {
-      pass(tool.mark(done, first, host), isJoining, isOnlyClick);
+      pass(tool.mark(done, first, host), isJoining);
     }
   }
 
@@ -217,7 +217,7 @@ export function openPointer({ host, finder, session, tools, signal }: Given) {
       document.adoptedStyleSheets = tool ? [...others, sheet] : others;
       endStroke();
       rest();
-      pass(tool?.begin?.(), false, false);
+      pass(tool?.begin?.(), false);
     },
     // Why: a stroke that has begun goes on over the panel.
     isDrawing: (event: Event): boolean => isPressed && event instanceof MouseEvent,

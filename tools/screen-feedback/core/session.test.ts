@@ -245,7 +245,7 @@ test("what is being written stays open through a reload, and the agent knows onl
   const isOpen = async (): Promise<boolean> => (await agent.read()).isEditorOpen;
   const closing = new AbortController();
   const before = windowIn(person, closing.signal);
-  const writing = { item: comment(1, "half-of-it"), isOneClick: true };
+  const writing = { item: comment(1, "half-of-it") };
   person.setWriting(writing);
   assert.equal(before().writing, writing);
   assert.equal(await isOpen(), true);
@@ -271,7 +271,7 @@ test("a mark from a frame reaches the documents of its own tab", async () => {
   }
   const made = {
     mark: { spot: spot(31) },
-    gesture: { isClick: true, isJoining: false },
+    gesture: { isJoining: false },
     box: { x: 1, y: 2, width: 3, height: 4 },
   };
   person.passMark(made);
