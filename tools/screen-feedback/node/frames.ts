@@ -1,5 +1,5 @@
 import type { Box } from "../core/contracts.ts";
-import { type FrameAround, type FrameHere, nameOfTool } from "../core/wire.ts";
+import { type FrameHere, type FramesAround, nameOfTool } from "../core/wire.ts";
 import type { Protocol } from "./protocol.ts";
 
 /** All documents of a page that run in one process of the browser. */
@@ -54,8 +54,8 @@ async function holderOf(part: Part, frame: string): Promise<Holder | undefined> 
 const ownerOf = ({ protocol }: Part, frameId: string): Promise<{ backendNodeId: number }> =>
   protocol.send("DOM.getFrameOwner", { frameId });
 
-/** Which frame of which page shows a document. The tool in that page says what its frame is called. */
-export async function scopeOf(part: Part, frame: string): Promise<FrameAround | undefined> {
+/** The frames that show a document, the nearest first. The tool in each page says what its frame is called. */
+export async function scopeOf(part: Part, frame: string): Promise<FramesAround | undefined> {
   const holder = await holderOf(part, frame);
   if (!holder) {
     return undefined;
@@ -76,8 +76,7 @@ export async function scopeOf(part: Part, frame: string): Promise<FrameAround | 
     },
   );
   await protocol.send("Runtime.releaseObject", { objectId });
-  const scope = await scopeOf(holder.part, holder.frame);
-  return { ...result.value, ...(scope && { scope }) };
+  return [result.value, ...((await scopeOf(holder.part, holder.frame)) ?? [])];
 }
 
 interface InFrame {

@@ -2,9 +2,9 @@ import type { FrameMark, PersonSession, Push, Writing } from "./contracts.ts";
 import type { Comment, Reply, Spot } from "./generated/feedback-log.ts";
 import type { Reason } from "./refused.ts";
 
-/** The element that shows a document in a frame, with the frames around it. */
-export type FrameAround = Exclude<NonNullable<Spot["scope"]>, string>;
-export type FrameHere = Omit<FrameAround, "scope">;
+/** The elements that show a document in a frame, the nearest first. */
+export type FramesAround = Exclude<NonNullable<Spot["scope"]>, string>;
+export type FrameHere = FramesAround[number];
 
 /** The box is where the document of the mark sees it. Whoever knows where that document is turns it into one of the page. */
 export interface MadeHere extends FrameMark {
@@ -37,7 +37,7 @@ export type ToDocument =
       readonly request: number;
       readonly outcome: Outcome;
     }
-  | { readonly type: "frame"; readonly scope: FrameAround };
+  | { readonly type: "frame"; readonly scope: FramesAround };
 
 /** Made anew for each session, so a page cannot know them. */
 export interface Names {

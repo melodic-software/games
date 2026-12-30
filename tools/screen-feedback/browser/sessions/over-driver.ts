@@ -3,7 +3,7 @@ import { Refused } from "../../core/refused.ts";
 import type {
   Asked,
   DocumentSession,
-  FrameAround,
+  FramesAround,
   FromDocument,
   Names,
   Outcome,
@@ -14,7 +14,7 @@ const patienceMilliseconds = 3000;
 
 interface Given {
   readonly connected: (isConnected: boolean) => void;
-  readonly framed: (scope: FrameAround) => void;
+  readonly framed: (scope: FramesAround) => void;
 }
 interface Waiting extends PromiseWithResolvers<void> {
   readonly patience: ReturnType<typeof setTimeout>;

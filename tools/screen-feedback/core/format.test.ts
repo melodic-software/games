@@ -34,7 +34,7 @@ const mistakes: [string, unknown][] = [
   ],
   [
     "a frame that does not say which one it is",
-    exampleWith(`${first}.target.0.scope`, (frame) => {
+    exampleWith(`${first}.target.0.scope.0`, (frame) => {
       delete frame.selector;
     }),
   ],
@@ -137,8 +137,11 @@ test("a reader of Web Annotations who does not know this tool understands every 
       "a link, not a text",
     );
   }
-  const [frame] = valuesOf(expanded, scope);
-  const valuesAround = valuesOf(valuesOf(frame, scope), value);
-  assert.deepEqual(valuesAround, [[{ "@value": "#designs" }]], "a frame in a frame");
+  const [frames] = valuesOf(expanded, scope);
+  assert.deepEqual(
+    valuesOf(frames, value),
+    [[{ "@value": "iframe:nth-of-type(2)" }], [{ "@value": "#designs" }]],
+    "a frame in a frame",
+  );
   await assert.rejects(expand({ ...comment(1, "Wider"), unknownTerm: "x" }));
 });

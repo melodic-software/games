@@ -3,7 +3,7 @@ import { emptyState, merge, type State } from "../core/log.ts";
 import { commentsOnShow, numberIn } from "../core/query.ts";
 import { shownAfter } from "../core/snapshot.ts";
 import {
-  type FrameAround,
+  type FramesAround,
   type LeftBehind,
   type Names,
   nameOfTool,
@@ -40,7 +40,7 @@ function start(left: LeftBehind | undefined): void {
   let known: Known | undefined;
   let view: View | undefined;
   let marked: Mark["spot"] | undefined;
-  let frame: FrameAround | undefined;
+  let frames: FramesAround | undefined;
   let isLost = false;
 
   const { isLeaving } = buildWall({ ...host, takesShortcut, takesKey, takesPointer, signal });
@@ -122,8 +122,8 @@ function start(left: LeftBehind | undefined): void {
     drawMarks();
   }
   function drawMarks(): void {
-    if (view && (isOutermost || frame !== undefined)) {
-      marks.show(marksIn(frame, view, marked));
+    if (view && (isOutermost || frames !== undefined)) {
+      marks.show(marksIn(frames, view, marked));
     }
   }
   function connected(isConnected: boolean): void {
@@ -132,8 +132,8 @@ function start(left: LeftBehind | undefined): void {
       show();
     }
   }
-  function framed(scope: FrameAround): void {
-    frame = scope;
+  function framed(scope: FramesAround): void {
+    frames = scope;
     drawMarks();
   }
 
@@ -208,7 +208,7 @@ const isBusy = ({ tool: active, isEditorOpen, isLost }: View): boolean =>
   !isLost && (active !== undefined || isEditorOpen);
 
 function marksIn(
-  frame: FrameAround | undefined,
+  frames: FramesAround | undefined,
   { state, unsent, numberedComments }: View,
   marked: Mark["spot"] | undefined,
 ): Mark[] {
@@ -221,7 +221,7 @@ function marksIn(
   );
   const isKnown = known.some(({ spot }) => spot.id === marked?.id);
   const all: Mark[] = marked && !isKnown ? [...known, { spot: marked, status: "unsent" }] : known;
-  const here = JSON.stringify(frame);
+  const here = JSON.stringify(frames);
   return all.filter(
     ({ spot }) =>
       spot.selector !== undefined &&

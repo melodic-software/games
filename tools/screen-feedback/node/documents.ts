@@ -5,7 +5,7 @@ import type { CDPSession, Frame, Page } from "playwright-core";
 import type { PersonSession } from "../core/contracts.ts";
 import { Refused } from "../core/refused.ts";
 import {
-  type FrameAround,
+  type FramesAround,
   type FromDocument,
   type MadeHere,
   type Names,
@@ -110,7 +110,7 @@ export async function putToolInto(
     tell(from, { type: "outcome", request, outcome });
   }
 
-  function tellFrame(to: OpenDocument, scope: FrameAround | undefined): void {
+  function tellFrame(to: OpenDocument, scope: FramesAround | undefined): void {
     if (scope) {
       tell(to, { type: "frame", scope });
     }
