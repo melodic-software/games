@@ -2,15 +2,17 @@ import { join } from "node:path";
 
 import { build, type InlineConfig, type PluginOption } from "vite";
 
+import type { Names } from "../core/wire.ts";
+
 const browserFolder = join(import.meta.dirname, "..", "browser");
 
-const settingsFor = (entry: string): InlineConfig & { build: object } => ({
+const settingsFor = (entry: string, names: Names): InlineConfig & { build: object } => ({
   configFile: false,
   root: browserFolder,
   logLevel: "error",
   publicDir: false,
   // Why: the script has no address of its own. Whatever is not in it must not be looked for on the page.
-  define: { "import.meta.url": JSON.stringify("https://tool.invalid/") },
+  define: { "import.meta.url": JSON.stringify("https://tool.invalid/"), NAMES: names },
   build: {
     write: false,
     target: "esnext",
@@ -24,8 +26,8 @@ const settingsFor = (entry: string): InlineConfig & { build: object } => ({
 });
 
 /** One script that needs nothing from outside: styles, letters and pictures are in it. */
-export async function bundle(entry: string): Promise<string> {
-  const [first] = [await build(settingsFor(entry))].flat();
+export async function bundle(entry: string, names: Names): Promise<string> {
+  const [first] = [await build(settingsFor(entry, names))].flat();
   if (!first || !("output" in first)) {
     throw new Error("The window was not built.");
   }
@@ -45,6 +47,7 @@ interface BuildMistake {
 /** The same script, and a new one each time a file in it is saved. It settles with the first one. */
 export async function keepBundling(
   entry: string,
+  names: Names,
   { built, failed }: Hears,
   cleanUp: AsyncDisposableStack,
 ): Promise<void> {
@@ -60,7 +63,7 @@ export async function keepBundling(
       first.resolve();
     },
   };
-  const settings = settingsFor(entry);
+  const settings = settingsFor(entry, names);
   const watcher = await build({
     ...settings,
     plugins: [handOver],

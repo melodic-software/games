@@ -1,3 +1,5 @@
+import { setTimeout } from "node:timers/promises";
+
 import type { Frame, Page } from "playwright-core";
 
 import type { Point } from "./places.ts";
@@ -53,11 +55,68 @@ function hostIn(node: Node_): Node_ | undefined {
   return undefined;
 }
 
+type Key = HTMLButtonElement | HTMLTextAreaElement;
+interface Tool {
+  readonly root: ShadowRoot;
+  read(one: Element): string;
+  words(): string;
+  key(name: string): Key;
+}
+
+// Why: this function, the next one and those that are given to "ask" and "settles" run in the page. They reach nothing here, so what they need is handed to them as a value and never written into their text.
+function toolIn(root: ShadowRoot): Tool {
+  const read = (one: Element): string =>
+    // biome-ignore lint/performance/useDomNodeTextContent: false-positive: a person does not read what is hidden
+    (one as HTMLElement).innerText;
+  return {
+    root,
+    read,
+    words: () =>
+      [...root.children]
+        .filter((one) => one.checkVisibility())
+        .map(read)
+        .join("\n"),
+    key(name) {
+      const found = [...root.querySelectorAll<Key>("button, textarea")].find(
+        (one) =>
+          one.checkVisibility() &&
+          [one.ariaLabel ?? read(one).trim(), one.getAttribute("placeholder")].some((says) =>
+            says?.startsWith(name),
+          ),
+      );
+      if (!found) {
+        throw new Error(`There is no key ${name}`);
+      }
+      return found;
+    },
+  };
+}
+function untilSo(root: ShadowRoot, isSo: () => boolean): Promise<void> {
+  return new Promise((resolve) => {
+    if (isSo()) {
+      resolve();
+      return;
+    }
+    const changes = new MutationObserver(() => {
+      if (isSo()) {
+        changes.disconnect();
+        resolve();
+      }
+    });
+    changes.observe(root, {
+      subtree: true,
+      childList: true,
+      characterData: true,
+      attributes: true,
+    });
+  });
+}
+
 /** Someone who sees the window and has a mouse and keys. Only the driver can look into a closed root. Give a frame to look at the tool in it. */
 export async function personAt(page: Page, looksAt: Page | Frame = page): Promise<Person> {
   const driver = await page.context().newCDPSession(looksAt);
 
-  async function call(source: string): Promise<unknown> {
+  async function call(source: string, given?: unknown): Promise<unknown> {
     const { root } = await driver.send("DOM.getDocument", { depth: -1, pierce: true });
     const [shadow] = hostIn(root as Node_)?.shadowRoots ?? [];
     if (!shadow) {
@@ -69,6 +128,7 @@ export async function personAt(page: Page, looksAt: Page | Frame = page): Promis
     const { result, exceptionDetails } = await driver.send("Runtime.callFunctionOn", {
       objectId: object.objectId ?? "",
       functionDeclaration: source,
+      arguments: [{ value: given }],
       returnByValue: true,
       awaitPromise: true,
     });
@@ -77,38 +137,49 @@ export async function personAt(page: Page, looksAt: Page | Frame = page): Promis
     }
     return result.value;
   }
-  const settles = (isSo: string, wanted: string): Promise<unknown> =>
-    call(`function () {
-      const root = this;
-      const words = () => [...this.children].filter((one) => one.checkVisibility()).map((one) => one.innerText).join("\\n");
-      const isSo = () => ${isSo};
-      return new Promise((resolve, reject) => {
-        if (isSo()) return resolve();
-        const changes = new MutationObserver(() => { if (isSo()) { changes.disconnect(); resolve(); } });
-        changes.observe(this, { subtree: true, childList: true, characterData: true, attributes: true });
-        setTimeout(() => reject(new Error(${JSON.stringify(`${wanted}. There is: `)} + words())), ${patienceMilliseconds});
-      });
-    }`);
-  const keyNamed = (name: string): string => `
-    const root = this;
-    const nameOf = (one) => one.ariaLabel ?? one.innerText.trim();
-    const key = [...root.querySelectorAll("button, textarea")].find((one) => one.checkVisibility()
-      && [nameOf(one), one.placeholder].some((says) => says?.startsWith(${JSON.stringify(name)})));
-    if (!key) throw new Error("There is no key " + ${JSON.stringify(name)});`;
+  const ask = async <Given, Result>(
+    find: (tool: Tool, given: Given) => Result,
+    given: Given,
+  ): Promise<Result> =>
+    (await call(
+      `function (given) { return (${find.toString()})((${toolIn.toString()})(this), given); }`,
+      given,
+    )) as Result;
+  async function settles<Given>(
+    wanted: string,
+    isSo: (tool: Tool, given: Given) => boolean,
+    given: Given,
+  ): Promise<void> {
+    const settled = call(
+      `function (given) {
+        const tool = (${toolIn.toString()})(this);
+        return (${untilSo.toString()})(this, () => (${isSo.toString()})(tool, given));
+      }`,
+      given,
+    );
+    const patience = new AbortController();
+    const isTooLate = setTimeout(patienceMilliseconds, undefined, patience).then(async () => {
+      throw new Error(`${wanted}. There is: ${await ask((tool) => tool.words(), undefined)}`);
+    });
+    try {
+      await Promise.race([settled, isTooLate]);
+    } finally {
+      patience.abort();
+    }
+  }
 
   const person: Person = {
     look: async <Result>(find: (root: ShadowRoot) => Result) =>
       (await call(`function () { return (${find.toString()})(this); }`)) as Result,
-    sees: async (words) =>
-      void (await settles(`words().includes(${JSON.stringify(words)})`, words)),
-    seesNoLonger: async (words) =>
-      void (await settles(`!words().includes(${JSON.stringify(words)})`, `No ${words}`)),
+    sees: (words) => settles(words, (tool, wanted) => tool.words().includes(wanted), words),
+    seesNoLonger: (words) =>
+      settles(`No ${words}`, (tool, unwanted) => !tool.words().includes(unwanted), words),
     async press(name) {
-      const at = (await call(`function () {${keyNamed(name)}
-        const { x, y, width, height } = key.getBoundingClientRect();
-        return { x: x + width / 2, y: y + height / 2 };
-      }`)) as { x: number; y: number };
-      await page.mouse.click(at.x, at.y);
+      const { x, y } = await ask((tool, wanted) => {
+        const box = tool.key(wanted).getBoundingClientRect();
+        return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+      }, name);
+      await page.mouse.click(x, y);
     },
     async mark(x, y) {
       // Why: a person sees the cursor change before they click, and each document hears of the tool by itself.
@@ -130,50 +201,57 @@ export async function personAt(page: Page, looksAt: Page | Frame = page): Promis
       await person.sees("Add");
     },
     write: (words) => page.keyboard.type(words),
-    words: async (field) =>
-      String(await call(`function () {${keyNamed(field)} return key.value; }`)),
-    isEmpty: async (field) =>
-      void (await settles(
-        `(() => {${keyNamed(field)} return key.value === ""; })()`,
-        `${field} is empty`,
-      )),
-    isAt: async (field, { x, y }, gap) =>
-      void (await settles(
-        `(() => {${keyNamed(field)}
-          const { left, right, top, bottom } = key.closest(".editor").getBoundingClientRect();
-          const far = Math.max(left - ${x}, ${x} - right, top - ${y}, ${y} - bottom);
-          return far > 0 && far <= ${2 * gap};
-        })()`,
+    words: (field) => ask((tool, name) => tool.key(name).value, field),
+    isEmpty: (field) =>
+      settles(`${field} is empty`, (tool, name) => tool.key(name).value === "", field),
+    isAt: (field, { x, y }, gap) =>
+      settles(
         `${field} is beside ${x}, ${y}`,
-      )),
-    isInWindow: async (field) =>
-      void (await settles(
-        `(() => {${keyNamed(field)}
-          const { left, right } = key.closest(".editor").getBoundingClientRect();
-          return left >= 0 && right <= innerWidth;
-        })()`,
+        (tool, near) => {
+          const editor = tool.key(near.field).closest(".editor");
+          if (!editor) {
+            return false;
+          }
+          const { left, right, top, bottom } = editor.getBoundingClientRect();
+          const far = Math.max(left - near.x, near.x - right, top - near.y, near.y - bottom);
+          return far > 0 && far <= 2 * near.gap;
+        },
+        { field, x, y, gap },
+      ),
+    isInWindow: (field) =>
+      settles(
         `${field} is in the window`,
-      )),
+        (tool, name) => {
+          const box = tool.key(name).closest(".editor")?.getBoundingClientRect();
+          return box !== undefined && box.left >= 0 && box.right <= innerWidth;
+        },
+        field,
+      ),
     textSize: () =>
       person.look((root) =>
         Number.parseFloat(getComputedStyle(root.querySelector(".title") ?? root.host).fontSize),
       ),
-    showsNumbers: async () =>
-      void (await settles(
-        '[...root.querySelectorAll(".pin")].some((one) => one.checkVisibility())',
+    showsNumbers: () =>
+      settles(
         "A number",
-      )),
+        ({ root }) => [...root.querySelectorAll(".pin")].some((one) => one.checkVisibility()),
+        undefined,
+      ),
     numbers: () =>
       person.look((root) =>
         [...root.querySelectorAll(".pin")]
           .filter((pin) => pin.checkVisibility())
           .map((pin) => pin.textContent),
       ),
-    isOff: async (name) =>
-      void (await settles(
-        `[...root.querySelectorAll('[aria-pressed="false"]')].some((one) => one.innerText.includes(${JSON.stringify(name)}))`,
+    isOff: (name) =>
+      settles(
         `${name} is up`,
-      )),
+        ({ root, read }, wanted) =>
+          [...root.querySelectorAll('[aria-pressed="false"]')].some((one) =>
+            read(one).includes(wanted),
+          ),
+        name,
+      ),
   };
   return person;
 }
