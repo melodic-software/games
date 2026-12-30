@@ -112,11 +112,11 @@ function movesAllowedDefault(entry, after) {
     return false;
   }
   const moved = resolvedDefault({ ...entry, databases: after });
+  if (moved === inForce) {
+    return false;
+  }
   const removedOnly = { ...entry, databases: keptInOrder(entry.databases, after) };
-  return (
-    moved !== resolvedDefault(removedOnly) ||
-    (inForce !== undefined && moved !== undefined && moved !== inForce)
-  );
+  return moved !== resolvedDefault(removedOnly) || (inForce !== undefined && moved !== undefined);
 }
 
 function narrowedDatabases(entry, list) {

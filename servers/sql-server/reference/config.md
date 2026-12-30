@@ -249,12 +249,10 @@ valid config, the whole change waits. A narrowing key that would widen access wi
 key held beside it waits with it. A first valid config after a start on an invalid one waits whole.
 While a key is held, every tool result carries `pendingWidening`, the pointer of each widening key,
 and a `configHeld` note naming them and, under `narrowingHeld` with a `reason`, any narrowing key
-held with them. When a `databases` or `defaultDatabase` change waits, its `next` also says for each
-environment whether a removal is already in force and, when the default moves to a database already
-allowed, in which database a call that names none runs from the next start. While an environment is
-closed, `configHeld` also names it under `closed` with its
-reason, `describe_environments` lists it under `closed` instead of among the environments it
-serves, the `apply_config` result names it under `closed`, and the closing pointer applies with the
+held with them. Its `next` also recalls that removals may already apply and that the default database
+can change at the next start; `describe_environments` shows the present one. While an environment is
+closed, `configHeld` also names it under `closed` with its reason, `describe_environments` lists it
+under `closed` instead of among the environments it serves, the `apply_config` result names it under `closed`, and the closing pointer applies with the
 rule `environment-closed`. A reload never adds an environment the launch line does not name.
 
 A config file that turns invalid after a valid start keeps the config in force for reads: every

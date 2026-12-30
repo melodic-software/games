@@ -635,60 +635,25 @@ describe("S75 a shell rewrite between calls never widens a running process", () 
     await s.stop();
   });
 
-  it("while a move of the default database waits, configHeld says that the removal is in force and where unnamed calls run from the next start", async () => {
+  it("while a move of the default database waits, the removal applies, unnamed calls stay in the default in force, and configHeld names the tool that shows it", async () => {
     const s = start();
-    const moved = (c) => (c.environments.alpha.databases = ["reporting", "app"]);
-    s.source.set(edited(moved));
+    s.source.set(edited((c) => (c.environments.alpha.databases = ["reporting", "app"])));
     const removed = await s.read("alpha", "sales");
     assert.equal(removed.structuredContent.code, "database-not-allowed");
     const { configHeld } = removed.structuredContent;
     assert.deepEqual(configHeld.widening, ["/environments/alpha/databases"]);
     assert.match(
       configHeld.next,
-      /in environment alpha the removal from databases is in force and from the next server start \(an \/mcp reconnect\) a call that names no database runs in reporting/,
+      /removals may already apply, and the default database can change at the next server start; describe_environments shows the present one/,
     );
     const unnamed = await s.read();
-    assert.equal(unnamed.isError, false, "until then the default in force stays");
+    assert.equal(unnamed.isError, false, unnamed.content[0].text);
     assert.equal(
       s.fake.log.filter(({ event }) => event === "open").at(-1).target.database,
       "app",
       "the unnamed call ran in the default in force",
     );
-    s.source.set(
-      edited((c) => {
-        moved(c);
-        c.environments.alpha.limits.rowCap = 2;
-      }),
-    );
-    assert.match(
-      dataOf(await s.read()).configHeld.next,
-      /the removal from databases is in force/,
-      "a later reload still says it",
-    );
-    await s.stop();
-  });
-
-  it("configHeld names no removal when only the order changed, and no database that waits itself", async () => {
-    const s = start();
-    s.source.set(edited((c) => (c.environments.alpha.databases = ["reporting", "app", "sales"])));
-    const reordered = dataOf(await s.read()).configHeld.next;
-    assert.doesNotMatch(reordered, /removal/);
-    assert.match(
-      reordered,
-      /in environment alpha from the next server start .* a call that names no database runs in reporting/,
-    );
-    s.source.set(edited((c) => (c.environments.alpha.databases = ["extra", "app"])));
-    const added = dataOf(await s.read()).configHeld.next;
-    assert.match(added, /in environment alpha the removal from databases is in force/);
-    assert.doesNotMatch(added, /extra/);
-    await s.stop();
-  });
-
-  it("configHeld says nothing about an environment the registration does not serve", async () => {
-    const s = start({ environments: ["beta"], argv: [] });
-    s.source.set(edited((c) => (c.environments.alpha.databases = ["reporting", "app"])));
-    const { next } = dataOf(await s.read("beta")).configHeld;
-    assert.doesNotMatch(next, /alpha|reporting/);
+    assert.equal((await s.describe()).environments[0].defaultDatabase, "app");
     await s.stop();
   });
 

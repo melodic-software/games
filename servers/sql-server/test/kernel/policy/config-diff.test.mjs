@@ -137,6 +137,12 @@ const CASES = [
     { narrowing: [N(`${A}/databases`, "changed", "database-removed")] },
   ],
   [
+    "databases removed and the rest reordered with a pattern first before and after is narrowing",
+    alphaWith({ databases: ["ap*", "app", "re*", "reporting"] }),
+    alphaWith({ databases: ["re*", "app"] }),
+    { narrowing: [N(`${A}/databases`, "changed", "database-removed")] },
+  ],
+  [
     "leading pattern removed so the next name becomes the default is narrowing",
     alphaWith({ databases: ["shop_*", "app", "sales"] }),
     alphaWith({ databases: ["app", "sales"] }),
