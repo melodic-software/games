@@ -1,0 +1,14 @@
+{
+  "format": "values",
+  "version": 1,
+  "subject": "kites",
+  "values": {
+    "sail": {
+      "kind": "color",
+      "label": "Sail",
+      "group": "Paint",
+      "start": "#e0452a",
+      "now": "#f5bf45"
+    }
+  }
+}
