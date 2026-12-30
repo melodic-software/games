@@ -396,6 +396,10 @@
   .desk:has(.settings:not([hidden])) ~ .editor {
     visibility: hidden;
   }
+  /* Why: both need the height, and the person writes in the editor now. */
+  .desk:has(~ .editor:not([hidden])) .writing-foot {
+    display: none;
+  }
 }
 .picture-ways,
 .files {
