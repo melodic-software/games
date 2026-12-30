@@ -294,18 +294,25 @@ export function openDrafts(given: Given): OwnDrafts {
       if (!last) {
         return undefined;
       }
-      keep(last.item);
+      const { item } = last;
+      keep(item);
+      if (isLost()) {
+        return undefined;
+      }
+      // Why: the next words can come before these have arrived.
+      lastClosed = last;
+      set(undefined);
       await saving;
-      if (unsaved.has(last.item.id)) {
+      if (unsaved.has(item.id)) {
         return undefined;
       }
       try {
-        await session.send([last.item.id]);
+        await session.send([item.id]);
       } catch (error) {
+        if (!draft) {
+          set({ ...last, item: kept(item.id) ?? item });
+        }
         return explain(error);
-      }
-      if (draft?.item.id === last.item.id) {
-        set(undefined);
       }
       return undefined;
     },

@@ -204,8 +204,8 @@ test("after the comment on the whole page the next one is typed at once", inBrow
   await person.press("Say what you want");
   await person.write("One");
   await page.keyboard.press("Control+Enter");
-  await person.sees("Sent");
   await person.write("Two");
+  await person.sees("Sent");
   assert.equal(await person.words(field), "Two");
 });
 
