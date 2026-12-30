@@ -13,6 +13,9 @@ import { sessionByAsking } from "./by-asking.ts";
 
 const patienceMilliseconds = 3000;
 
+interface Given extends Around {
+  readonly version: number;
+}
 interface Waiting extends PromiseWithResolvers<void> {
   readonly patience: ReturnType<typeof setTimeout>;
 }
@@ -20,7 +23,7 @@ interface Waiting extends PromiseWithResolvers<void> {
 /** The session of the person, reached through the program that opened the page. */
 export function sessionOverDriver(
   { ask, hear: name }: Names,
-  { isLate, connected, framed }: Around,
+  { version, isLate, connected, framed }: Given,
 ): DocumentSession {
   const call = Reflect.get(globalThis, ask) as (text: string) => void;
   const open = new Map<number, Waiting>();
@@ -66,7 +69,10 @@ export function sessionOverDriver(
   }
   Object.defineProperty(globalThis, name, {
     configurable: true,
-    value: (text: string) => take(JSON.parse(text)),
+    value(text: string): number {
+      take(JSON.parse(text));
+      return version;
+    },
   });
 
   return {

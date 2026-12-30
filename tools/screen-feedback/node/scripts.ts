@@ -3,18 +3,11 @@ import { randomUUID } from "node:crypto";
 import type { Names } from "../core/wire.ts";
 import { bundle, keepBundling } from "./bundle.ts";
 import { programHasChanged } from "./program.ts";
+import { keepVersions, type Versions } from "./versions.ts";
 
-export interface Scripts {
+export interface Scripts extends Omit<Versions, "saved"> {
   readonly names: Names;
   readonly world: string;
-  /** The newest version that can be used. */
-  tool(): string;
-  /** That version has shown itself to the person. */
-  works(): void;
-  /** That version threw. If it had not shown itself, the one before it comes back. */
-  threw(error: string): void;
-  /** Why the person does not have what was saved last. */
-  problem(): string | undefined;
 }
 
 /** Hears of each new version of the tool, until the clean-up ends that. */
@@ -26,10 +19,8 @@ export async function makeScripts(
   const names: Names = { ask: name(), hear: name(), world: name() };
 
   let saved = "";
-  let current = "";
-  let working: string | undefined;
   let mistake: string | undefined;
-  let crash: string | undefined;
+  const { saved: take, ...versions } = keepVersions(renewed);
 
   function built(script: string): void {
     mistake = undefined;
@@ -39,11 +30,7 @@ export async function makeScripts(
       return;
     }
     saved = script;
-    crash = undefined;
-    current = script;
-    if (!isFirst) {
-      renewed();
-    }
+    take(script);
   }
   function failed(said: string): void {
     mistake = `What was saved last does not build, so the person has the version before it. ${said}`;
@@ -55,28 +42,7 @@ export async function makeScripts(
   return {
     names,
     world,
-    tool: () => current,
-    works() {
-      working = current;
-    },
-    threw(error) {
-      if (current === working) {
-        return;
-      }
-      crash = error;
-      if (working) {
-        current = working;
-        // Why: it has to show itself again, and it is not tried twice.
-        working = undefined;
-        renewed();
-      }
-    },
-    problem() {
-      const instead = working ? "has the version before it" : "sees no tool";
-      return (
-        mistake ??
-        (crash && `What was saved last fails when it starts, so the person ${instead}. ${crash}`)
-      );
-    },
+    ...versions,
+    problem: () => mistake ?? versions.problem(),
   };
 }

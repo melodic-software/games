@@ -5,9 +5,10 @@ import { sessionOverDriver } from "./sessions/over-driver.ts";
 import { presence } from "./slices/presence/presence.ts";
 
 declare const NAMES: Names;
+declare const VERSION: number;
 
 openFeedback({
-  session: (around) => sessionOverDriver(NAMES, around),
+  session: (around) => sessionOverDriver(NAMES, { ...around, version: VERSION }),
   holdWorld: pageWorld(NAMES.world),
   reader: presence,
   isAnswered: true,
