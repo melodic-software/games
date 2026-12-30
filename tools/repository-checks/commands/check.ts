@@ -23,6 +23,7 @@ const help = `Looks at every file, checks types, runs every test and opens every
   npm run check -- --only code --root <folder>     only checks ports that two files claim and copied code
   npm run check -- --skip-self-tests               skips re-running repository-checks tests
   npm run check -- --only tools                    runs only shared tool/library tests
+  npm run check -- --only servers                  only checks types, and builds and tests the servers
   npm run check -- --only projects                 runs only game/starter clean-copy checks
   npm run check -- --tool-shard 1/2                runs one shard of shared tool/library tests
   npm run check -- games/<name>                    opens only that game
@@ -41,9 +42,10 @@ const { values, positionals } = readCommandLine(
   help,
 );
 const codeOnly = values.only === "code";
-if (!codeOnly && values.only !== "" && values.only !== "tools" && values.only !== "projects") {
+const isWanted = (...targets: string[]): boolean => ["", ...targets].includes(values.only);
+if (!isWanted("code", "projects", "servers", "tools")) {
   process.stderr.write(
-    `Unknown --only target "${values.only}" (expected "code", "tools" or "projects").\n`,
+    `Unknown --only target "${values.only}" (expected "code", "projects", "servers" or "tools").\n`,
   );
   process.exit(exitCodes.wrongRequest);
 }
@@ -72,15 +74,38 @@ const say = (news: string): void => {
   process.stdout.write(`${seconds.padStart(6)} s  ${hide(news)}\n`);
 };
 
-async function testChecks(): Promise<void> {
-  const { status, output } = await runBeside("npm", ["run", "--silent", "tests"], house);
+interface OwnTests {
+  readonly script: string;
+  readonly good: string;
+  readonly where: string;
+  readonly bad: string;
+}
+
+async function runOwnTests({ script, good, where, bad }: OwnTests): Promise<void> {
+  const { status, output } = await runBeside("npm", ["run", "--silent", script], house);
   if (status === 0) {
-    say("The checks catch what they should");
+    say(good);
   } else {
     process.stdout.write(output);
-    report.refuse("The checks", "fail their own tests, see above", "Correct it: npm run tests");
+    report.refuse(where, `${bad}, see above`, `Correct it: npm run ${script}`);
   }
 }
+
+const testChecks = (): Promise<void> =>
+  runOwnTests({
+    script: "tests",
+    good: "The checks catch what they should",
+    where: "The checks",
+    bad: "fail their own tests",
+  });
+
+const testServers = (): Promise<void> =>
+  runOwnTests({
+    script: "check:servers",
+    good: "The servers build and pass their tests",
+    where: "The servers",
+    bad: "do not build, or fail a test",
+  });
 
 function namePlainGaps(): void {
   report.cannotCheck(
@@ -118,20 +143,21 @@ if (code) {
   );
 }
 if (repository && !values["files-only"]) {
-  if (values.only === "" || values.only === "tools") {
-    if (checkTypes(repository, report)) {
-      say("Types fit");
-    }
+  if (isWanted("servers", "tools") && checkTypes(repository, report)) {
+    say("Types fit");
   }
   const testing = root === house && !values["skip-self-tests"] ? testChecks() : undefined;
   if (availableParallelism() === 1) {
     await testing;
   }
-  if (values.only === "" || values.only === "tools") {
+  if (isWanted("tools")) {
     const tested = await testTools(repository, report, toolShard);
     say(`Shared tools tested: ${tested.join(", ") || "none"}`);
   }
-  if (values.only === "" || values.only === "projects") {
+  if (isWanted("servers") && root === house) {
+    await testServers();
+  }
+  if (isWanted("projects")) {
     say(
       `Opened from a clean copy: ${openProjects(repository, report, positionals).join(", ") || "none"}`,
     );

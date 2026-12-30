@@ -10,12 +10,17 @@
     "tools/repository-checks/create-game/templates/*",
     "libraries/*",
     "tools/*",
+    "packages/*",
+    "servers/*",
     "games/*",
     "experiments/*"
   ],
   "scripts": {
-    "prepare": "lefthook install && lefthook run shared-files",
+    "prepare": "lefthook install",
+    "build": "npm run build --workspace=packages --if-present && npm run build --workspace=servers --if-present",
     "check": "node tools/repository-checks/commands/check.ts",
+    "check:agnostic": "node scripts/check-agnostic.mjs",
+    "check:servers": "npm run build && npm run typecheck --workspace=packages --workspace=servers --if-present && npm run test:servers && npm run check:agnostic",
     "engines": "node tools/repository-checks/engine-program.ts",
     "generate": "node tools/repository-checks/generate.ts",
     "list": "node tools/repository-checks/commands/list.ts",
@@ -23,12 +28,14 @@
     "record": "node tools/repository-checks/commands/record-asset.ts",
     "start": "node tools/repository-checks/commands/start-game.ts",
     "toolbox": "node tools/command-runner/commands/toolbox.ts",
+    "test:servers": "node --test --test-reporter=dot \"packages/*/src/**/*.test.ts\" \"servers/*/src/**/*.test.ts\" \"servers/*/test/**/*.test.mjs\" \"scripts/*.test.mjs\"",
     "tests": "node tools/command-runner/commands/run-tests.ts --test --test-reporter=dot \"tools/repository-checks/**/*.test.ts\""
   },
   "devDependencies": {
     "@melodic-software/browser-launcher": "*",
     "@melodic-software/localization": "*",
     "@melodic-software/process-group": "*",
+    "@modelcontextprotocol/sdk": "1.32.3",
     "@types/node": "24.19.5",
     "ajv": "8.20.0",
     "gltf-validator": "2.0.0-dev.3.10",

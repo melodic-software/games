@@ -1,5 +1,16 @@
 {
-  "rootFolders": [".github", ".lefthook", "docs", "experiments", "games", "libraries", "tools"],
+  "rootFolders": [
+    ".github",
+    ".lefthook",
+    "docs",
+    "experiments",
+    "games",
+    "libraries",
+    "packages",
+    "scripts",
+    "servers",
+    "tools"
+  ],
 
   "foldersOfPackages": ["browser", "commands", "core", "node"],
   "rootFiles": [
