@@ -22,6 +22,17 @@ export function openHost(signal: AbortSignal, removed: () => void) {
   }
   dress();
 
+  function moveInto(holder: Element): void {
+    // Why: only a move keeps the focus and the state of the fields. A browser that has none gets the focus back afterwards.
+    if (host.isConnected && "moveBefore" in holder) {
+      holder.moveBefore(host, null);
+      return;
+    }
+    const focused = root.activeElement as HTMLElement | null;
+    holder.append(host);
+    host.showPopover();
+    focused?.focus({ preventScroll: true });
+  }
   // Why: an open dialog makes everything outside of it dead, and what is opened later lies above.
   function raise(): void {
     const dialogs = document.querySelectorAll("dialog:modal");
@@ -30,11 +41,7 @@ export function openHost(signal: AbortSignal, removed: () => void) {
       return;
     }
     if (host.parentNode !== holder) {
-      if (host.isConnected) {
-        holder.moveBefore(host, null);
-      } else {
-        holder.append(host);
-      }
+      moveInto(holder);
     }
     if (host.matches(":popover-open")) {
       host.hidePopover();

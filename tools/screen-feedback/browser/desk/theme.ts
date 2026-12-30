@@ -28,6 +28,18 @@ interface Given {
   readonly read: (style: PageStyle) => void;
   readonly signal: AbortSignal;
 }
+// Why: not every browser counts the zooms of all the elements around together.
+function zoomOf(element: Element): number {
+  const { currentCSSZoom: known }: Partial<Element> = element;
+  if (known !== undefined) {
+    return known;
+  }
+  let zoom = 1;
+  for (let at: Element | null = element; at; at = at.parentElement) {
+    zoom *= Number(getComputedStyle(at).getPropertyValue("zoom")) || 1;
+  }
+  return zoom;
+}
 const nameOf = ({ selector }: FrameStyle["frame"]): string => JSON.stringify(selector);
 
 /** Keeps the tool dressed for the page that it is on. */
@@ -39,7 +51,7 @@ export function openTheme({ host, root, sheet, levers: first, read, signal }: Gi
   function dress(): void {
     const { style: here, isDeclared, frame, isPicture, grounds } = readPageStyle(host);
     const inFrame = frame && !isDeclared ? inFrames.get(nameOf(describeFrame(frame))) : undefined;
-    const zoomAround = (host.parentElement ?? document.documentElement).currentCSSZoom;
+    const zoomAround = zoomOf(host.parentElement ?? document.documentElement);
     const style = inFrame ?? here;
     const lines = lookOn({ style, scheme: schemeSeen(style, isPicture), grounds }, levers);
     // Why: marks are in pixels of the window, and a zoom of the page would multiply them again.

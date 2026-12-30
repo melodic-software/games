@@ -83,7 +83,7 @@ const dialog = `<!doctype html><title>Dialog</title>${look}
 <button id="ask" onclick="document.querySelector('dialog').showModal()">Ask</button>
 <dialog><h1>Really?</h1><button id="yes" onclick="this.closest('dialog').close()">Yes</button></dialog>`;
 
-const pages: Readonly<Record<string, string>> = {
+export const pages: Readonly<Record<string, string>> = {
   "/page": page,
   "/prototype": prototype,
   "/game": game,

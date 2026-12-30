@@ -1,22 +1,18 @@
+import { errorIn } from "../../core/asked.ts";
 import type { Push } from "../../core/contracts.ts";
-import { Refused } from "../../core/refused.ts";
 import type {
   Asked,
   DocumentSession,
-  FramesAround,
   FromDocument,
   Names,
   Outcome,
   ToDocument,
 } from "../../core/wire.ts";
+import type { Around } from "../open-feedback.ts";
+import { sessionByAsking } from "./by-asking.ts";
 
 const patienceMilliseconds = 3000;
 
-interface Given {
-  readonly isLate: boolean;
-  readonly connected: (isConnected: boolean) => void;
-  readonly framed: (scope: FramesAround) => void;
-}
 interface Waiting extends PromiseWithResolvers<void> {
   readonly patience: ReturnType<typeof setTimeout>;
 }
@@ -24,7 +20,7 @@ interface Waiting extends PromiseWithResolvers<void> {
 /** The session of the person, reached through the program that opened the page. */
 export function sessionOverDriver(
   { ask, hear: name }: Names,
-  { isLate, connected, framed }: Given,
+  { isLate, connected, framed }: Around,
 ): DocumentSession {
   const call = Reflect.get(globalThis, ask) as (text: string) => void;
   const open = new Map<number, Waiting>();
@@ -40,21 +36,17 @@ export function sessionOverDriver(
     call(JSON.stringify({ ...asked, request: last } satisfies FromDocument));
     return outcome.promise;
   }
-  const say = (asked: Asked): void => void request(asked).catch(() => undefined);
-
-  const used = (): void => say({ type: "used" });
+  const asking = sessionByAsking(request);
 
   function settle(number: number, outcome: Outcome): void {
     const waiting = open.get(number);
     open.delete(number);
     clearTimeout(waiting?.patience);
-    if (outcome.isDone) {
-      waiting?.resolve();
+    const error = errorIn(outcome);
+    if (error) {
+      waiting?.reject(error);
     } else {
-      const { refused } = outcome;
-      waiting?.reject(
-        refused ? new Refused(refused.reason, refused.about) : new Error("It was not stored."),
-      );
+      waiting?.resolve();
     }
   }
   function take(told: ToDocument): void {
@@ -78,6 +70,7 @@ export function sessionOverDriver(
   });
 
   return {
+    ...asking,
     open(hear, signal) {
       listeners.add(hear);
       signal.addEventListener("abort", () => listeners.delete(hear), {
@@ -85,25 +78,11 @@ export function sessionOverDriver(
       });
       const use = ({ target }: Event): void => {
         if (target === globalThis) {
-          used();
+          asking.used();
         }
       };
       addEventListener("focus", use, { capture: true, signal });
-      say({ type: "open", isLate });
+      request({ type: "open", isLate }).catch(() => undefined);
     },
-    used,
-    check: () => say({ type: "check" }),
-    setWriting: (writing) => say({ type: "writing", ...(writing && { writing }) }),
-    useTool: (tool) => say({ type: "tool", ...(tool !== undefined && { tool }) }),
-    passMark: (made) => say({ type: "mark", made }),
-    passMoved: (moved) => request({ type: "moved", moved }),
-    passFrameMoved: () => say({ type: "frame-moved" }),
-    passStyle: (shown) => say({ type: "style", shown }),
-    passPlaces: (places) => say({ type: "places", places }),
-    goTo: (target) => say({ type: "go-to", target }),
-    set: (name, value) => request({ type: "set", name, value }),
-    keep: (item) => request({ type: "keep", item }),
-    drop: (id) => request({ type: "drop", id }),
-    send: (ids) => request({ type: "send", ids }),
   };
 }

@@ -1,16 +1,19 @@
 import { type IconName, icon, type OwnIcon } from "@melodic-software/design-system";
 
 import type { AgentNow } from "../core/agent-now.ts";
+import type { Arrival } from "../core/deliver.ts";
 import type { KnownComment } from "../core/query.ts";
 
 const ring = "M8 2.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11";
 const sent: OwnIcon = { name: "sent", lines: "M3 8.6 6.4 12 13 4.6" };
 const read: OwnIcon = { name: "read", lines: "M1 8.6 4.4 12l6-6.8M7.4 11l1 1 6.6-7.4" };
 const works: OwnIcon = { name: "works", lines: "M8 2.5A5.5 5.5 0 1 1 2.5 8" };
+const lost: OwnIcon = { name: "lost", lines: "M8 2.3 14.2 13H1.8zM8 6.4v3.2M8 11.3v.1" };
 
 // Why: each state has a form of its own, so nobody has to tell colors apart.
-const ofComment: Readonly<Record<KnownComment["status"], IconName | OwnIcon>> = {
+const ofComment: Readonly<Record<KnownComment["status"] | "waiting", IconName | OwnIcon>> = {
   unsent: { name: "unsent", lines: ring },
+  waiting: "versions",
   sent,
   received: read,
   working: works,
@@ -20,7 +23,7 @@ const ofComment: Readonly<Record<KnownComment["status"], IconName | OwnIcon>> = 
   withdrawn: "undo",
 };
 const ofAgent: Readonly<Record<AgentNow["is"] | "lost", IconName | OwnIcon>> = {
-  lost: { name: "lost", lines: "M8 2.3 14.2 13H1.8zM8 6.4v3.2M8 11.3v.1" },
+  lost,
   listens: {
     name: "listens",
     lines:
@@ -32,6 +35,10 @@ const ofAgent: Readonly<Record<AgentNow["is"] | "lost", IconName | OwnIcon>> = {
   silent: "versions",
   away: "versions",
 };
-export const iconOfComment = (status: KnownComment["status"]): SVGSVGElement =>
+/** How far the comments have come that go to a service. */
+export type DeliveryNow = Exclude<Arrival["is"], "taken"> | "ready" | "sending" | "notKept";
+export const iconOfDelivery = (is: DeliveryNow): SVGSVGElement =>
+  icon({ ready: sent, sending: works }[is as string] ?? lost);
+export const iconOfComment = (status: keyof typeof ofComment): SVGSVGElement =>
   icon(ofComment[status]);
 export const iconOfAgent = (is: AgentNow["is"] | "lost"): SVGSVGElement => icon(ofAgent[is]);

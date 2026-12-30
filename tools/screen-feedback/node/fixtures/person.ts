@@ -1,6 +1,6 @@
 import { setTimeout } from "node:timers/promises";
 
-import type { Frame, Page } from "playwright-core";
+import type { BrowserContext, Frame, Page } from "playwright-core";
 
 import type { Point } from "./places.ts";
 
@@ -65,11 +65,12 @@ function hostIn(node: Node_): Node_ | undefined {
   return undefined;
 }
 
-/** Someone who sees the window and has a mouse and keys. Only the driver can look into a closed root. Give a frame to look at the tool in it. */
-export async function personAt(page: Page, looksAt: Page | Frame = page): Promise<Person> {
-  const driver = await page.context().newCDPSession(looksAt);
+type LookIntoRoot = (source: string) => Promise<unknown>;
 
-  async function call(source: string): Promise<unknown> {
+// Why: only the driver can look into a closed root, and only that of Chromium.
+async function lookByDriver(page: Page, looksAt: Page | Frame): Promise<LookIntoRoot> {
+  const driver = await page.context().newCDPSession(looksAt);
+  return async (source) => {
     const { root } = await driver.send("DOM.getDocument", { depth: -1, pierce: true });
     const [shadow] = hostIn(root as Node_)?.shadowRoots ?? [];
     if (!shadow) {
@@ -88,7 +89,30 @@ export async function personAt(page: Page, looksAt: Page | Frame = page): Promis
       throw new Error(exceptionDetails.exception?.description ?? exceptionDetails.text);
     }
     return result.value;
-  }
+  };
+}
+const nameOfRoot = "rootOfScreenFeedback";
+/** For the other browsers: before the page begins, so that a closed root is noted when it is made. */
+export const noteRoots = (context: BrowserContext): Promise<unknown> =>
+  context.addInitScript((name) => {
+    const { attachShadow } = Element.prototype;
+    Element.prototype.attachShadow = function (options) {
+      const root = attachShadow.call(this, options);
+      if (this.matches("[data-screen-feedback]")) {
+        Reflect.set(globalThis, name, root);
+      }
+      return root;
+    };
+  }, nameOfRoot);
+const lookByNote =
+  (page: Page): LookIntoRoot =>
+  (source) =>
+    page.evaluate(`(${source}).call(${nameOfRoot})`);
+
+/** Someone who sees the window and has a mouse and keys. Give a frame to look at the tool in it. */
+export async function personAt(page: Page, looksAt: Page | Frame = page): Promise<Person> {
+  const kind = page.context().browser()?.browserType().name() ?? "chromium";
+  const call = kind === "chromium" ? await lookByDriver(page, looksAt) : lookByNote(page);
   // Why: what only a screen reader gets would pass for something that can be seen. A style sheet hides it without a change that an observer would hear.
   const words = `() => {
     const unseen = new CSSStyleSheet();

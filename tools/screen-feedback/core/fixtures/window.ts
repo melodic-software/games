@@ -4,9 +4,12 @@ import { openSettings } from "../open-settings.ts";
 import { openSession } from "../session.ts";
 import { shownAfter } from "../session-state.ts";
 
-export async function openWithOneTab(storage: Storage) {
+export async function openWithOneTab(
+  storage: Storage,
+  limits?: { readonly itemsInBatch?: number },
+) {
   const settings = openSettings(memorySettings());
-  const { openTab, agent } = await openSession(storage, settings);
+  const { openTab, agent } = await openSession(storage, settings, limits);
   return { openTab, agent, settings, person: openTab() };
 }
 

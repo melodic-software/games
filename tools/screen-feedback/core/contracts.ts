@@ -17,8 +17,17 @@ export interface Stored {
   readonly unsent: readonly (Comment | Reply)[];
   readonly numberedComments: readonly NumberedComment[];
 }
+/** For a place that other windows write to as well. */
+export interface Sharing {
+  /** Nobody else writes meanwhile. The news is all that is stored, if others have written since the last turn. */
+  turn<Result>(act: (news: Stored | undefined) => Promise<Result>): Promise<Result>;
+  /** Another window has written something. */
+  onNews(hear: () => void): void;
+}
 /** Where one session keeps its things. Each call settles when it is safe on the disk, and does all or nothing. */
 export interface Storage {
+  /** Left out where the session has the place for itself. */
+  readonly sharing?: Sharing;
   load(): Promise<Stored>;
   append(facts: Some<Fact>): Promise<void>;
   keep(item: Comment | Reply): Promise<void>;

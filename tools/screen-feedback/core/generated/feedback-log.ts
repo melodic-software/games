@@ -187,6 +187,10 @@ export interface Snapshot {
  */
 interface Circumstances {
   address: string;
+  /**
+   * Which version of the application it was, as the page itself says.
+   */
+  version?: string;
   window: { width: number; height: number; pixelRatio: number };
   /**
    * The document of the mark, when it is a frame.
@@ -195,7 +199,7 @@ interface Circumstances {
   /**
    * The last ones in this tab, the oldest first. A reload and another page are one more open. The list begins with open when none was dropped.
    */
-  actions: Action[];
+  actions?: Action[];
   application?: {
     /**
      * What the names and units in it mean, and who acts when it is not the person.

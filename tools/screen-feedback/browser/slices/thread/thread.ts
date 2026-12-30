@@ -16,14 +16,14 @@ interface Row {
   readonly number: number;
   readonly name: string;
   readonly words: string;
-  readonly status: Status | "unsent";
+  readonly status: Status | "unsent" | "waiting";
   readonly answer?: string;
   readonly targetToShow?: string;
   readonly trouble?: "gone" | "unsure";
 }
 
 /** Every comment that still matters, with what the agent said last. */
-export const thread: PanelSlice = ({ openThread, session }) => {
+export const thread: PanelSlice = ({ openThread, session, isAnswered }) => {
   const list = make("ul", {
     class: "threads",
     "aria-label": word("thread.list"),
@@ -51,7 +51,9 @@ export const thread: PanelSlice = ({ openThread, session }) => {
     node,
     place: "body",
     show(view) {
-      const rows = rowsOf(view);
+      const rows = rowsOf(view).map((row) =>
+        isAnswered ? row : { ...row, status: statusWithoutAnswers(row.status) },
+      );
       const next = JSON.stringify(rows);
       node.hidden = rows.length === 0;
       if (next !== shown) {
@@ -67,6 +69,14 @@ export const thread: PanelSlice = ({ openThread, session }) => {
     },
   };
 };
+
+// Why: nobody says here that a comment was read, only that it has arrived.
+function statusWithoutAnswers(status: Row["status"]): Row["status"] {
+  if (status === "sent") {
+    return "waiting";
+  }
+  return status === "received" ? "sent" : status;
+}
 
 const aboutTrouble = {
   gone: () => word("thread.placeGone"),

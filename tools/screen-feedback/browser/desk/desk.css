@@ -230,6 +230,10 @@
   white-space: nowrap;
   overflow: hidden;
 }
+/* Why: what a page says there about its readers is as long as it has to be. */
+.whole > * {
+  white-space: normal;
+}
 .presence-more {
   unicode-bidi: plaintext;
 }

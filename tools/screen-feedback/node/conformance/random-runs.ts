@@ -1,16 +1,22 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import { test } from "node:test";
 
 import * as fc from "fast-check";
 
-import type { AgentSession, PersonSession, SessionState, Storage, Stored } from "./contracts.ts";
-import { comment, reply } from "./fixtures/conversation.ts";
-import { openWithOneTab, windowIn } from "./fixtures/window.ts";
-import type { Comment, Fact, Reply } from "./generated/feedback-log.ts";
-import { emptyState, isSent, merge, type State, statusOf } from "./log.ts";
-import { memoryStorage } from "./memory-storage.ts";
-import type { WaitingBatch } from "./query.ts";
-import { Refused } from "./refused.ts";
+import type {
+  AgentSession,
+  PersonSession,
+  SessionState,
+  Storage,
+  Stored,
+} from "../../core/contracts.ts";
+import { comment, reply } from "../../core/fixtures/conversation.ts";
+import { openWithOneTab, windowIn } from "../../core/fixtures/window.ts";
+import type { Comment, Fact, Reply } from "../../core/generated/feedback-log.ts";
+import { emptyState, isSent, merge, type State, statusOf } from "../../core/log.ts";
+import { memoryStorage } from "../../core/memory-storage.ts";
+import type { WaitingBatch } from "../../core/query.ts";
+import { Refused } from "../../core/refused.ts";
 
 type Item = Comment | Reply;
 // Why: each turn has its own choices, so that a failing run gets short. A missing choice is the first.
@@ -31,7 +37,7 @@ function endingAfter(storage: Storage, steps: number): Storage {
       await write(given);
     };
   return {
-    load: storage.load,
+    ...storage,
     append: step(storage.append),
     keep: step(storage.keep),
     drop: step(storage.drop),
@@ -74,12 +80,16 @@ async function waitingFor(agent: AgentSession): Promise<readonly WaitingBatch[]>
 class Run {
   #choices: number[] = [];
   readonly #random = (below: number): number => (this.#choices.shift() ?? 0) % below;
-  readonly #storage = memoryStorage();
+  readonly #storage: Storage;
   readonly #inbox = new Map<string, readonly Item[]>();
   readonly #possibleWords = new Map<string, readonly string[]>();
   #session: Session | undefined;
   #windows: (() => SessionState)[] = [];
   #written = 0;
+
+  constructor(storage: Storage) {
+    this.#storage = storage;
+  }
 
   async play(turns: Turns): Promise<void> {
     for (const turn of turns) {
@@ -247,15 +257,21 @@ class Run {
 const choices = fc.array(fc.nat(23), { minLength: 9, maxLength: 9 });
 const turns = fc.array(choices, { maxLength: 20, size: "max" });
 
-test("in random runs that end between any two steps, nothing is lost or arrives twice", async () => {
-  await fc.assert(
-    fc.asyncProperty(turns, turns, async (first, later) => {
-      const run = new Run();
-      await run.play(first);
-      await run.checkImport(later);
-      assert.deepEqual(await run.neverArrived(), []);
-    }),
-    // Why: the same runs each time, so that a check that passed does not fail without a change.
-    { seed: 7, numRuns: 500 },
-  );
-});
+/** However a session ends, its storage has everything that was written. */
+export const randomRuns = (
+  place: string,
+  newStorage: () => Promise<Storage>,
+  numRuns: number,
+): void =>
+  void test(`in random runs ${place} that end between any two steps, nothing is lost or arrives twice`, async () => {
+    await fc.assert(
+      fc.asyncProperty(turns, turns, async (first, later) => {
+        const run = new Run(await newStorage());
+        await run.play(first);
+        await run.checkImport(later);
+        assert.deepEqual(await run.neverArrived(), []);
+      }),
+      // Why: the same runs each time, so that a check that passed does not fail without a change.
+      { seed: 7, numRuns },
+    );
+  });

@@ -1,7 +1,15 @@
 import { pageOf } from "./about.ts";
 import { newAnswer, newBatch, type Some, timeNow } from "./annotation.ts";
 import { isWorthSending } from "./compose.ts";
-import type { AgentSession, Heard, PersonSession, Presence, Push, Storage } from "./contracts.ts";
+import type {
+  AgentSession,
+  Heard,
+  PersonSession,
+  Presence,
+  Push,
+  Storage,
+  Stored,
+} from "./contracts.ts";
 import type { Comment, Fact, Reply } from "./generated/feedback-log.ts";
 import { limits } from "./limits.ts";
 import { batchToAnswer, emptyState, isSent, merge, type State, versionSent } from "./log.ts";
@@ -14,6 +22,7 @@ import { newTab } from "./tab.ts";
 export async function openSession(
   storage: Storage,
   settings: OpenSettings,
+  { itemsInBatch = Number.POSITIVE_INFINITY }: { readonly itemsInBatch?: number } = {},
 ): Promise<{
   readonly openTab: () => PersonSession;
   readonly agent: AgentSession;
@@ -28,8 +37,17 @@ export async function openSession(
   let listener: PromiseWithResolvers<Heard> | undefined;
   let last: Promise<unknown> = Promise.resolve();
 
-  function inOrder(step: () => Promise<void>): Promise<void> {
-    const done = last.then(step);
+  const { sharing } = storage;
+
+  function inOrder<Result>(step: () => Promise<Result>): Promise<Result> {
+    const done = last.then(() =>
+      sharing
+        ? sharing.turn((news) => {
+            takeIn(news);
+            return step();
+          })
+        : step(),
+    );
     last = done.catch(() => undefined);
     return done;
   }
@@ -68,6 +86,35 @@ export async function openSession(
     }
   }
 
+  // Why: every window adds to the end of the same rows, so what this one knows is their beginning.
+  function takeIn(news: Stored | undefined): void {
+    if (!news) {
+      return;
+    }
+    const added = news.facts.slice(facts.length);
+    const named = news.numberedComments.slice(numberedComments.length);
+    ({ facts, numberedComments } = news);
+    state = merge(state, added);
+    for (const numbered of named) {
+      tell({ type: "numbered", numbered });
+    }
+    for (const item of news.unsent) {
+      if (JSON.stringify(item) !== JSON.stringify(unsent.get(item.id))) {
+        unsent.set(item.id, item);
+        tell({ type: "kept", item });
+      }
+    }
+    for (const fact of added) {
+      tell({ type: "fact", fact });
+    }
+    const kept = new Set(news.unsent.map(({ id }) => id));
+    for (const id of [...unsent.keys()].filter((one) => !kept.has(one))) {
+      unsent.delete(id);
+      tell({ type: "dropped", id });
+    }
+    offerBatches();
+  }
+
   async function drop(id: string): Promise<void> {
     if (unsent.has(id)) {
       await storage.drop(id);
@@ -100,30 +147,48 @@ export async function openSession(
     const items = [...new Set(ids)].flatMap((id) => unsent.get(id) ?? []);
     const [first, ...rest] = items.filter((item) => !isSent(state, item));
     if (first) {
-      const batch = newBatch([first, ...rest], timeAfter(state.latest));
-      const next = merge(state, [{ type: "sent", batch }]);
-      for (const item of batch.first.items) {
+      const batches = batchesOf([first, ...rest]);
+      const next = merge(state, batches);
+      for (const item of [first, ...rest]) {
         refuseUnsendable(item, next);
       }
-      await record({ type: "sent", batch });
+      await record(...batches);
     }
     for (const { id } of items) {
       await drop(id);
     }
   }
 
-  // Why: the program may have ended between the two steps of sending.
-  for (const item of [...unsent.values()].filter((one) => isSent(state, one))) {
-    await drop(item.id);
+  // Why: a reader that takes few at a time gets them in several batches, so a failure repeats only the rest.
+  function batchesOf([first, ...rest]: Some<Comment | Reply>): Some<Fact> {
+    const begun = Date.parse(timeAfter(state.latest));
+    const sent = (items: Some<Comment | Reply>, after: number): Fact => ({
+      type: "sent",
+      batch: newBatch(items, new Date(begun + after).toISOString()),
+    });
+    const batches: Some<Fact> = [sent([first, ...rest.splice(0, itemsInBatch - 1)], 0)];
+    for (let next = rest.shift(); next; next = rest.shift()) {
+      batches.push(sent([next, ...rest.splice(0, itemsInBatch - 1)], batches.length));
+    }
+    return batches;
   }
 
-  // Why: a store of an earlier version has comments without a page.
-  for (const { comment } of state.threads.values()) {
-    await giveNumber(comment);
-  }
-  for (const item of unsent.values()) {
-    await (item.motivation === "commenting" && giveNumber(item));
-  }
+  await inOrder(async () => {
+    // Why: the program may have ended between the two steps of sending.
+    for (const item of [...unsent.values()].filter((one) => isSent(state, one))) {
+      await drop(item.id);
+    }
+
+    // Why: a store of an earlier version has comments without a page.
+    for (const { comment } of state.threads.values()) {
+      await giveNumber(comment);
+    }
+    for (const item of unsent.values()) {
+      await (item.motivation === "commenting" && giveNumber(item));
+    }
+  });
+  // Why: a window that cannot read now hears of it again with its next step.
+  sharing?.onNews(() => void inOrder(async () => undefined).catch(() => undefined));
 
   function agentWasHere(step?: Presence["step"]): void {
     setPresence({
@@ -162,13 +227,14 @@ export async function openSession(
     },
     agent: {
       opens: () => agentWasHere(presence.step),
-      read: async () => ({
-        facts,
-        numberedComments,
-        unsentCount: unsent.size,
-        isEditorOpen: [...tabs].some((tab) => tab.isEditorOpen()),
-        places: Object.assign({}, ...[...tabs].map((tab) => tab.places())),
-      }),
+      read: () =>
+        inOrder(async () => ({
+          facts,
+          numberedComments,
+          unsentCount: unsent.size,
+          isEditorOpen: [...tabs].some((tab) => tab.isEditorOpen()),
+          places: Object.assign({}, ...[...tabs].map((tab) => tab.places())),
+        })),
       async listen(signal) {
         listener?.resolve({ type: "replaced" });
         const own = Promise.withResolvers<Heard>();

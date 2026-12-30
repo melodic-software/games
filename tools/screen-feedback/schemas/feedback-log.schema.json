@@ -572,9 +572,13 @@
       "type": "object",
       "description": "How the application was when the person marked something.",
       "additionalProperties": false,
-      "required": ["address", "window", "actions"],
+      "required": ["address", "window"],
       "properties": {
         "address": { "type": "string" },
+        "version": {
+          "type": "string",
+          "description": "Which version of the application it was, as the page itself says."
+        },
         "window": {
           "type": "object",
           "additionalProperties": false,

@@ -52,7 +52,7 @@ export async function makeScripts(
   }
   const [world] = await Promise.all([
     bundle("world-in-page.ts"),
-    keepBundling("open-feedback.ts", { built, failed }, cleanUp),
+    keepBundling("driven.ts", { built, failed }, cleanUp),
   ]);
   return {
     names,

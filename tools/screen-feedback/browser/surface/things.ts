@@ -37,9 +37,19 @@ const isEmptyLayer = (element: Element): boolean =>
   !element.matches("input, select, textarea") &&
   showsNothing(element);
 
+// Why: a frame that takes no pointer is not found at a point, although the person sees it there.
+const frameIn = (around: Element, { x, y }: Point): Element | undefined =>
+  [...around.querySelectorAll("iframe")].find((frame) => {
+    const { left, right, top, bottom } = frame.getBoundingClientRect();
+    const isThere = left <= x && x < right && top <= y && y < bottom;
+    return isThere && getComputedStyle(frame).pointerEvents === "none";
+  });
+
 /** What a person means who points there. */
 export function thingAt({ x, y }: Point, host: Element): Element | undefined {
-  const all = document.elementsFromPoint(x, y).filter((one) => one !== host);
+  const hit = document.elementsFromPoint(x, y).filter((one) => one !== host);
+  const frame = hit[0] && frameIn(hit[0], { x, y });
+  const all = frame ? [frame, ...hit] : hit;
   const seen = all.find((one) => !isEmptyLayer(one));
   const first = seen && all[0] && !seen.contains(all[0]) ? seen : all[0];
   // Why: a film often lies beneath a layer that only takes the clicks.

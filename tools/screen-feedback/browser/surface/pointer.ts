@@ -26,14 +26,15 @@ interface Given {
   readonly finder: Finder;
   readonly session: DocumentSession;
   readonly tools: readonly Tool[];
+  readonly marksFrames: boolean;
   readonly signal: AbortSignal;
 }
 
 /**
  * Turns mouse, touch and keys into one stroke, and gives it to the active tool. Nothing lies over the
- * page, so a frame gets its own events, and marks in itself.
+ * page, so a frame gets its own events, and marks in itself, unless it is marked from outside.
  */
-export function openPointer({ host, finder, session, tools, signal }: Given) {
+export function openPointer({ host, finder, session, tools, marksFrames, signal }: Given) {
   const aim = line("aim");
   const drawing = line("drawing");
   const cross = make("div", { class: "cross", hidden: true });
@@ -43,6 +44,7 @@ export function openPointer({ host, finder, session, tools, signal }: Given) {
   sheet.replaceSync(`
     * { cursor: crosshair !important; touch-action: none !important; }
     :disabled, [aria-disabled="true"] { pointer-events: auto !important; }
+    ${marksFrames ? "iframe { pointer-events: none !important; }" : ""}
   `);
   let tool: Tool | undefined;
   let stroke: Stroke | undefined;

@@ -15,7 +15,7 @@ import { openEditor } from "./editor.ts";
 import { openLateWords } from "./late-words.ts";
 import { openPanel } from "./panel.ts";
 
-interface Given extends Pick<Desk, "screen"> {
+interface Given extends Pick<Desk, "screen" | "isAnswered"> {
   readonly root: ShadowRoot;
   readonly session: DocumentSession;
   readonly finder: Finder;
@@ -23,7 +23,7 @@ interface Given extends Pick<Desk, "screen"> {
 }
 
 /** Panel and editor. They stand in the outermost document only, so there is one draft in a tab. */
-export function openDesk({ root, screen, session, finder, slices }: Given) {
+export function openDesk({ root, screen, session, finder, slices, isAnswered }: Given) {
   let view: View | undefined;
   const kept = (id: string): SessionState["unsent"][number] | undefined =>
     view?.unsent.find((item) => item.id === id);
@@ -42,7 +42,7 @@ export function openDesk({ root, screen, session, finder, slices }: Given) {
     changed: () => view && draw(view),
   });
   const settings = (): Values => view?.settings.now ?? valuesAtStart;
-  const desk: Desk = { screen, session, drafts, settings, openThread, explain };
+  const desk: Desk = { screen, session, drafts, settings, openThread, explain, isAnswered };
   const panel = openPanel(slices.flatMap((slice) => slice(desk)));
   const editor = openEditor(desk, panel.node);
   const late = openLateWords((last, words) => {
@@ -50,7 +50,6 @@ export function openDesk({ root, screen, session, finder, slices }: Given) {
     const item = isGone ? newReply(threadIdOf(last.item)) : last.item;
     drafts.begin({ ...last, item: withWords(item, `${wordsOf(item)} ${words}`.trim()) });
   });
-  root.append(panel.node, editor.node, late.node);
   let written: Draft | undefined;
 
   function placeOf(comment: Comment): Pick<Draft, "target" | "where"> {
@@ -83,6 +82,10 @@ export function openDesk({ root, screen, session, finder, slices }: Given) {
   }
   return {
     show(next: View): void {
+      if (!view) {
+        // Why: a panel that stands before it knows what to show jumps, and a click lands beside the key.
+        root.append(panel.node, editor.node, late.node);
+      }
       const wasLost = view?.isLost;
       view = next;
       if (next.isLost && !wasLost) {

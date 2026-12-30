@@ -71,6 +71,8 @@ export interface Desk {
   openThread(comment: string): void;
   /** Says to the person why something was not sent. */
   explain(error: unknown): string;
+  /** Whether whoever reads the comments can answer here. */
+  readonly isAnswered: boolean;
 }
 /** What a slice adds to the panel. */
 export interface Contribution {

@@ -1,14 +1,13 @@
 import type { CDPSession, Frame, Page } from "playwright-core";
 
+import { act as actForPerson, outcomeOf } from "../core/asked.ts";
 import type { Mark } from "../core/compose.ts";
 import type { Box, PersonSession, Where } from "../core/contracts.ts";
-import { Refused } from "../core/refused.ts";
 import {
   type FramesAround,
   type FromDocument,
   type MadeHere,
   nameOfTool,
-  type Outcome,
   type ToDocument,
 } from "../core/wire.ts";
 import { boxOnPage, type FrameTree, type Part, scopeOf } from "./frames.ts";
@@ -115,20 +114,7 @@ export async function putToolInto(
   }
 
   async function answer(from: OpenDocument, request: number, done: Promise<void>): Promise<void> {
-    let outcome: Outcome = { isDone: true };
-    try {
-      await done;
-    } catch (error) {
-      if (error instanceof Refused) {
-        outcome = {
-          isDone: false,
-          refused: { reason: error.reason, about: error.about },
-        };
-      } else {
-        outcome = { isDone: false };
-        process.stderr.write(`${String(error)}\n`);
-      }
-    }
+    const outcome = await outcomeOf(done, (error) => process.stderr.write(`${String(error)}\n`));
     // Why: a newer tool in the same document counts its requests from the start.
     if (!from.end.signal.aborted) {
       void tell(from, { type: "outcome", request, outcome });
@@ -182,32 +168,14 @@ export async function putToolInto(
         return used();
       case "check":
         return;
-      case "writing":
-        return person.setWriting(asked.writing);
-      case "tool":
-        return person.useTool(asked.tool);
       case "mark":
         return passMark(from, asked.made);
       case "moved": {
         const { target } = asked.moved;
         return person.passMoved({ target, ...(await whereOnPage(from, asked.moved)) });
       }
-      case "frame-moved":
-        return person.passFrameMoved();
-      case "style":
-        return person.passStyle(asked.shown);
-      case "places":
-        return person.passPlaces(asked.places);
-      case "go-to":
-        return person.goTo(asked.target);
-      case "set":
-        return person.set(asked.name, asked.value);
-      case "keep":
-        return person.keep(asked.item);
-      case "drop":
-        return person.drop(asked.id);
-      case "send":
-        return person.send(asked.ids);
+      default:
+        return actForPerson(person, asked);
     }
   }
 

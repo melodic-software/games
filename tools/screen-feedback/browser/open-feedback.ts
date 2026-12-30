@@ -5,9 +5,9 @@ import { knownComments } from "../core/query.ts";
 import { shownAfter } from "../core/session-state.ts";
 import { type Values, valuesAtStart } from "../core/settings.ts";
 import {
+  type DocumentSession,
   type FramesAround,
   type LeftBehind,
-  type Names,
   nameOfTool,
   type ToolInPage,
 } from "../core/wire.ts";
@@ -17,13 +17,10 @@ import { keepFocus } from "./desk/keep-focus.ts";
 import { openTheme } from "./desk/theme.ts";
 import { buildWall, isStanding, openDoor } from "./desk/wall.ts";
 import { frameOfEditor, frameTo, marksIn } from "./marks-here.ts";
-import { pageWorld } from "./places/page-world.ts";
-import { sessionOverDriver } from "./sessions/over-driver.ts";
 import type { PanelSlice, Tool, View } from "./slice.ts";
 import { arrow } from "./slices/arrow/arrow.ts";
 import { pen } from "./slices/pen/pen.ts";
 import { point } from "./slices/point/point.ts";
-import { presence } from "./slices/presence/presence.ts";
 import { send } from "./slices/send/send.ts";
 import { settings } from "./slices/settings/settings.ts";
 import { thread } from "./slices/thread/thread.ts";
@@ -34,11 +31,29 @@ import { openPointer } from "./surface/pointer.ts";
 import { openFinder } from "./surface/resolve.ts";
 import { toolKey } from "./tool-key.ts";
 
-declare const NAMES: Names;
+/** What a session may tell the tool besides what it pushes. */
+export interface Around {
+  /** The page was there before the tool. */
+  readonly isLate: boolean;
+  readonly connected: (isConnected: boolean) => void;
+  readonly framed: (scope: FramesAround) => void;
+}
+/** What differs between the ways in which the tool comes to a page. */
+export interface Ways {
+  session(around: Around): DocumentSession;
+  /** Stops the world of the page, and lets it go on. */
+  holdWorld(isHeld: boolean): void;
+  /** Says in the head of the panel how it stands with whoever reads the comments. */
+  readonly reader: PanelSlice;
+  /** Whether whoever reads them can answer here. */
+  readonly isAnswered: boolean;
+  /** Whether a frame is marked from outside, as one picture, because no tool is in it. */
+  readonly marksFrames: boolean;
+}
 
 const tools: readonly Tool[] = [point, arrow, pen];
-const slices: readonly PanelSlice[] = [
-  presence,
+const slicesWith = (reader: PanelSlice): readonly PanelSlice[] => [
+  reader,
   ...tools.map(toolKey),
   settings,
   write,
@@ -49,10 +64,15 @@ const isOutermost = window === top;
 const begunIn = document;
 const isHere = (): boolean => document === begunIn;
 
-function start(before: LeftBehind | undefined): void {
+/** Puts the tool on this page, in place of one that is there already. */
+export function openFeedback(ways: Ways): void {
+  // Why: a program that was stopped could not take its tool with it, nor get what was written last.
+  start(ways, (Reflect.get(globalThis, nameOfTool) as ToolInPage | undefined)?.leave());
+}
+function start(ways: Ways, before: LeftBehind | undefined): void {
   const over = new AbortController();
   try {
-    stand(before, over);
+    stand(ways, before, over);
   } catch (error) {
     if (!Reflect.has(globalThis, nameOfTool)) {
       over.abort();
@@ -64,18 +84,22 @@ function start(before: LeftBehind | undefined): void {
 const introduce = (value: ToolInPage): unknown =>
   Object.defineProperty(globalThis, nameOfTool, { configurable: true, value });
 
-function stand(before: LeftBehind | undefined, over: AbortController): void {
+function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController): void {
   const { signal } = over;
   const door = openDoor();
-  const session = sessionOverDriver(NAMES, {
-    isLate: door.isLate,
-    connected,
-    framed,
-  });
-  const holdWorld = pageWorld(NAMES.world);
+  const session = ways.session({ isLate: door.isLate, connected, framed });
+  const { holdWorld, isAnswered, marksFrames } = ways;
+  const slices = slicesWith(ways.reader);
   const host = openHost(signal, removed);
   const finder = openFinder();
-  const pointing = openPointer({ host: host.host, finder, session, tools, signal });
+  const pointing = openPointer({
+    host: host.host,
+    finder,
+    session,
+    tools,
+    marksFrames,
+    signal,
+  });
   const marks = markLayer({
     host: host.host,
     finder,
@@ -93,7 +117,7 @@ function stand(before: LeftBehind | undefined, over: AbortController): void {
   let theme: ReturnType<typeof openTheme> | undefined;
   let style: PageStyle | undefined;
 
-  const desk = isOutermost ? openDesk({ ...host, session, finder, slices }) : undefined;
+  const desk = isOutermost ? openDesk({ ...host, session, finder, slices, isAnswered }) : undefined;
   const letsGo = (event: Event): boolean =>
     pointing.isDrawing(event) || (desk?.letsGo(event) ?? false);
   const { isLeaving } = buildWall({
@@ -265,7 +289,7 @@ function stand(before: LeftBehind | undefined, over: AbortController): void {
     if (isStanding(door)) {
       host.raise();
     } else {
-      start(leave());
+      start(ways, leave());
     }
   }
   function begin(): void {
@@ -352,6 +376,3 @@ function latestOnly<Value>(pass: (value: Value) => Promise<void>): (value: Value
 
 const isBusy = ({ tool: active, writing, isLost }: View): boolean =>
   !isLost && (active !== undefined || writing !== undefined);
-
-// Why: a program that was stopped could not take its tool with it, nor get what was written last.
-start((Reflect.get(globalThis, nameOfTool) as ToolInPage | undefined)?.leave());
