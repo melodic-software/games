@@ -9,11 +9,7 @@
       "entry": ["main.ts"]
     },
     "{libraries,tools}/*": {
-      "entry": [
-        "{browser,commands,core,node}/*.ts",
-        "commands/*/*.ts",
-        "{browser,node}/{examples,fixtures}/**/*.ts"
-      ]
+      "entry": ["{browser,commands,core,node}/*.ts", "{browser,node}/{examples,fixtures}/**/*.ts"]
     },
     "tools/page-audit": {
       "entry": ["{commands,node}/*.ts", "node/fixtures/*.js"]

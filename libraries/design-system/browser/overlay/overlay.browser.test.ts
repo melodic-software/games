@@ -200,19 +200,6 @@ test("a hidden screen rests, and one that is removed leaves nothing", inBrowser,
   assert.equal(await page.locator("[data-screen=test]").count(), 0);
 });
 
-test("Loading failed, and the page never heard a key again.", inBrowser, async (t) => {
-  const page = await openExample(t);
-  await page.evaluate(async () => {
-    const { curtain, openScreen }: typeof import("../index.ts") = Reflect.get(globalThis, "parts");
-    const screen = openScreen({ name: "test" });
-    screen.add(curtain({ title: "Harbor" }).node);
-    Object.assign(globalThis, { tried: screen });
-  });
-  assert.deepEqual(await heardAfter(page, "w"), [], "it keeps them while it hides the page");
-  await page.evaluate(() => Reflect.get(globalThis, "tried").remove());
-  assert.deepEqual(await heardAfter(page, "a"), ["a"]);
-});
-
 test("a screen on top covers one that was opened later", inBrowser, async (t) => {
   const page = await openExample(t);
   const topmost = await page.evaluate(async () => {

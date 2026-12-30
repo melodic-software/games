@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
+import changesExample from "../schemas/examples/changes.example.json" with { type: "json" };
 import { changesOf } from "./changes-file.ts";
 import { kites } from "./fixtures/fixture-values.ts";
+import type { Changes } from "./generated/changes.ts";
 import { ValueBook } from "./value-store.ts";
 
 test("what was changed is written down with who, when and why", (context) => {
@@ -31,4 +33,27 @@ test("what was changed is written down with who, when and why", (context) => {
       { value: "gusts", from: true, to: false, by: "owner", at: "1970-01-01T00:02:00.000Z" },
     ],
   });
+});
+
+test("the same changes as in the example of the format give the same file", (context) => {
+  const example = changesExample as Changes;
+  context.mock.timers.enable({ apis: ["Date"] });
+  const book = new ValueBook([kites]);
+  for (const { value, to, by, at } of example.changes) {
+    context.mock.timers.setTime(Date.parse(at));
+    book.by = by;
+    book.set({ subject: example.subject, id: value }, to);
+  }
+  context.mock.timers.setTime(Date.parse(example.at));
+  book.by = example.by;
+  const { at, changes, ...rest } = changesOf(book, example);
+  const withoutMilliseconds = (time: string): string => time.replace(".000Z", "Z");
+  assert.deepEqual(
+    {
+      ...rest,
+      at: withoutMilliseconds(at),
+      changes: changes.map((change) => ({ ...change, at: withoutMilliseconds(change.at) })),
+    },
+    example,
+  );
 });
