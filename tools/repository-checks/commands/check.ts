@@ -9,14 +9,14 @@ import { checkPorts } from "../checks/ports.ts";
 import { checkSecrets } from "../checks/secrets.ts";
 import { exitCodes, readCommandLine } from "../command-line.ts";
 import { inspect, openCode } from "../inspect.ts";
-import { openProjects, testTools } from "../open-projects/open-projects.ts";
+import { testTools } from "../open-projects/open-projects.ts";
 import { readPush } from "../outgoing-commits.ts";
 import { hiderFor } from "../private-words.ts";
 import { Report } from "../report.ts";
 import { house, isPublic } from "../repository.ts";
 import { isHookInstalled, millisecondsPerSecond, runBeside } from "../run.ts";
 
-const help = `Looks at every file, checks types, runs every test and opens every project.
+const help = `Looks at every file, checks types and runs every test.
 
   npm run check
   npm run check -- --files-only                    only looks at files
@@ -24,13 +24,11 @@ const help = `Looks at every file, checks types, runs every test and opens every
   npm run check -- --skip-self-tests               skips re-running repository-checks tests
   npm run check -- --only tools                    runs only shared tool/library tests
   npm run check -- --only servers                  only checks types, and builds and tests the servers
-  npm run check -- --only projects                 runs only game/starter clean-copy checks
   npm run check -- --tool-shard 1/2                runs one shard of shared tool/library tests
-  npm run check -- games/<name>                    opens only that game
   npm run check -- --root <a private repository>   checks another repository in the same way
   npm run check -- --files-only --before-push      for the hook: Git tells it which branches will be pushed
 `;
-const { values, positionals } = readCommandLine(
+const { values } = readCommandLine(
   {
     root: { type: "string", default: house },
     "files-only": { type: "boolean", default: false },
@@ -43,9 +41,9 @@ const { values, positionals } = readCommandLine(
 );
 const codeOnly = values.only === "code";
 const isWanted = (...targets: string[]): boolean => ["", ...targets].includes(values.only);
-if (!isWanted("code", "projects", "servers", "tools")) {
+if (!isWanted("code", "servers", "tools")) {
   process.stderr.write(
-    `Unknown --only target "${values.only}" (expected "code", "projects", "servers" or "tools").\n`,
+    `Unknown --only target "${values.only}" (expected "code", "servers" or "tools").\n`,
   );
   process.exit(exitCodes.wrongRequest);
 }
@@ -156,11 +154,6 @@ if (repository && !values["files-only"]) {
   }
   if (isWanted("servers") && root === house) {
     await testServers();
-  }
-  if (isWanted("projects")) {
-    say(
-      `Opened from a clean copy: ${openProjects(repository, report, positionals).join(", ") || "none"}`,
-    );
   }
   await testing;
 }

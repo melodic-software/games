@@ -8,11 +8,7 @@ import { house, matches, readJson } from "../repository.ts";
 
 const formats = [
   {
-    files: [
-      "games/*/game.json",
-      "experiments/*/game.json",
-      "tools/repository-checks/create-game/templates/*/game.json",
-    ],
+    files: ["games/*/game.json", "experiments/*/game.json"],
     schema: "games/game.schema.json",
   },
   {

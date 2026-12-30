@@ -37,11 +37,7 @@
             "type": "array",
             "minItems": 1,
             "items": { "type": "string" },
-            "description": "The command that tests this piece, run in its folder. {program} stands for the engine."
-          },
-          "engineVersion": {
-            "type": "string",
-            "description": "The version that {program} needs."
+            "description": "The command that tests this piece, run in its folder."
           },
           "notTested": {
             "type": "string",

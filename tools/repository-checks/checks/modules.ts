@@ -110,7 +110,7 @@ interface File {
 
 function sharedCode({ root, files, engines }: Repository): File[] {
   const notShared = [
-    "tools/repository-checks/{create-game/templates,engines}/**",
+    "tools/repository-checks/engines/**",
     "tools/repository-checks/**/*.test.ts",
     "{libraries,tools}/*/module.json",
     ...[...engines.keys()]
@@ -148,7 +148,7 @@ function checkEngineNames({ engines }: Repository, shared: File[], report: Repor
 
 /** Games are often called by an everyday word, so only a line that also speaks of a game counts. */
 function checkGameNames({ homes }: Repository, shared: File[], report: Report): void {
-  const games = homes.filter(({ kind }) => kind !== "starter").map(({ folder }) => folder);
+  const games = homes.map(({ folder }) => folder);
   for (const { path, text } of shared) {
     for (const [index, line] of text.split("\n").entries()) {
       const known = games.find((folder) =>

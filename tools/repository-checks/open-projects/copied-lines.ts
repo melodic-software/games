@@ -1,13 +1,6 @@
 import { isCode } from "../imports.ts";
 import layout from "../layout.json" with { type: "json" };
-import {
-  type CodeFiles,
-  homeFolders,
-  house,
-  isHandwritten,
-  listFiles,
-  readText,
-} from "../repository.ts";
+import { type CodeFiles, house, isHandwritten, listFiles, readText } from "../repository.ts";
 
 const { smallestCopy } = layout;
 const otherCode = /\.(css|html|ps1|py|sh|wgsl|schema\.json)$/;
@@ -21,11 +14,7 @@ interface Run {
 
 function* runs(root: string, paths: string[]): Generator<Run> {
   for (const path of paths) {
-    if (
-      !(isCode(path) || otherCode.test(path)) ||
-      !isHandwritten(path) ||
-      homeFolders.starter.test(path)
-    ) {
+    if (!(isCode(path) || otherCode.test(path)) || !isHandwritten(path)) {
       continue;
     }
     const code = readText(root, path)

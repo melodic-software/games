@@ -3,7 +3,7 @@ import { cpSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { join, relative } from "node:path";
 import test from "node:test";
 
-import { house, openRepository, readJson, readText } from "../repository.ts";
+import { openRepository, readJson } from "../repository.ts";
 import {
   addCommand,
   addLibraryWithPicture,
@@ -137,8 +137,6 @@ accepts("a command that says what others may use", (root) => {
   usesClock(root);
 });
 accepts("an add-on for an engine, which has its own names and no door", (root) => {
-  const ignored = "create-game/templates/unity/.gitignore";
-  put(root, `${part}/unity/.gitignore`, readText(house, `tools/repository-checks/${ignored}`));
   merge(root, `${part}/module.json`, {
     pieces: {
       typescript: { test: ["node", "--test"] },
@@ -377,7 +375,6 @@ for (const [name, path, text] of [
   });
 }
 for (const [name, path, text] of [
-  ["in a starter", "tools/repository-checks/create-game/templates/browser/count.ts", asksForPart],
   ["in a fixture", "libraries/kites/browser/fixtures/count.ts", asksForPart],
   ["in a file for people", "libraries/kites/browser/wind.md", '"@melodic-software/counting"\n'],
   [

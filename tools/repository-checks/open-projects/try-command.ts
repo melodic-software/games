@@ -1,6 +1,6 @@
 import { nodeTestFlags } from "../commands/run-tests.ts";
 import type { Report } from "../report.ts";
-import { type Outcome, run, runAsync } from "../run.ts";
+import { type Outcome, runAsync } from "../run.ts";
 
 const patience = 120;
 const mostBadLines = 5;
@@ -16,25 +16,20 @@ const saysLeftOut =
 /** Node writes the reason behind a test that it left out. */
 const reasonLeftOut = /(?:\([\d.]+ms\) #|# (?:SKIP|TODO)) (?!(?:SKIP|TODO)$)(.+)$/;
 
-export interface Command {
+interface Command {
   readonly words: string[];
-  readonly mustNotSay?: readonly string[];
   readonly blockedWhen?: readonly string[];
   readonly isTest?: boolean;
 }
 
-export interface Place {
-  /** The game or the tool that the report is about. */
+interface Place {
   readonly owner: string;
   readonly cwd: string;
-  readonly program: string;
   readonly settings?: Record<string, string>;
 }
 
 function commandSpec(command: Command, place: Place) {
-  const [first = "", ...rawParameters] = command.words.map((word) =>
-    word.replace("{program}", place.program),
-  );
+  const [first = "", ...rawParameters] = command.words;
   const parameters =
     first === "node" && rawParameters[0] === "--test"
       ? nodeTestFlags(rawParameters.slice(1))
@@ -54,7 +49,7 @@ function recordOutcome(
   report: Report,
 ): boolean {
   const { command, place, first } = context;
-  const { words, mustNotSay = [], blockedWhen = [], isTest = false } = command;
+  const { words, blockedWhen = [], isTest = false } = command;
   const { status, output, errors, isMissing, isTooSlow } = outcome;
   const spoken = words.join(" ");
   if (isMissing) {
@@ -77,9 +72,7 @@ function recordOutcome(
     );
     return false;
   }
-  const bad = lines.filter(
-    (line) => mustNotSay.some((part) => line.includes(part)) || (isTest && nothingRan.test(line)),
-  );
+  const bad = lines.filter((line) => isTest && nothingRan.test(line));
   if (status !== 0 || bad.length > 0) {
     const reason = bad.length > 0 ? [...new Set(bad)].slice(0, mostBadLines) : explain(lines);
     report.refuse(
@@ -95,19 +88,8 @@ function recordOutcome(
   return true;
 }
 
-/** Runs one command of a game or a tool. False when it failed or could not run. */
-export function tryCommand(command: Command, place: Place, report: Report): boolean {
-  const { first, parameters, env } = commandSpec(command, place);
-  const outcome = run(first, parameters, { cwd: place.cwd, seconds: patience, env });
-  return recordOutcome(outcome, { command, place, first }, report);
-}
-
-/** Runs one command asynchronously so independent suites execute in parallel. */
-export async function tryCommandAsync(
-  command: Command,
-  place: Place,
-  report: Report,
-): Promise<boolean> {
+/** Runs one command of a part, beside those of other parts. False when it failed or could not run. */
+export async function tryCommand(command: Command, place: Place, report: Report): Promise<boolean> {
   const { first, parameters, env } = commandSpec(command, place);
   const outcome = await runAsync(first, parameters, { cwd: place.cwd, seconds: patience, env });
   return recordOutcome(outcome, { command, place, first }, report);

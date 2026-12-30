@@ -1,13 +1,12 @@
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync } from "node:fs";
 import { dirname, join } from "node:path";
 import test from "node:test";
 
 import { checkTypes } from "../check-types.ts";
-import { keepEngine } from "../engine-program.ts";
 import { Report } from "../report.ts";
 import { house, openRepository } from "../repository.ts";
-import { askGit, run } from "../run.ts";
+import { askGit } from "../run.ts";
 import { addLibraryWithPicture, merge, put } from "../try-checks.ts";
 import { foldersInEveryCopy, piecesOfShard, testTools } from "./open-projects.ts";
 
@@ -218,9 +217,9 @@ function pathsOfFilter(name: string): string[] {
   );
 }
 
-test("a change in anything that a clean copy holds opens the projects again", () => {
-  const paths = pathsOfFilter("engines");
-  for (const folder of [...foldersInEveryCopy, "games", "experiments"]) {
+test("a change in anything that a clean copy holds tests the parts again", () => {
+  const paths = pathsOfFilter("code");
+  for (const folder of foldersInEveryCopy) {
     assert.ok(paths.includes(`${folder}/**`), `${folder}/** is not in: ${paths.join(" ")}`);
   }
 });
@@ -230,27 +229,4 @@ test("a change in the rules for types checks the types again", () => {
   const folder = dirname(join(base)).replaceAll("\\", "/");
   const paths = pathsOfFilter("code");
   assert.ok(paths.includes(`${folder}/**`), `${folder}/** is not in: ${paths.join(" ")}`);
-});
-
-test("an engine that was only partly unpacked is not kept", () => {
-  const root = mkdtempSync(join(house, ".work", "engine-test-"));
-  try {
-    put(root, "made/program", "An engine\n");
-    put(root, "made/world", Buffer.alloc(200_000));
-    run("tar", ["-cf", "engine.tar", "-C", "made", "program", "world"], {
-      cwd: root,
-    });
-    const whole = readFileSync(join(root, "engine.tar"));
-    const download = {
-      address: "https://example.org/engine.tar",
-      program: "program",
-    };
-    const home = join(root, "engine");
-    assert.throws(() => keepEngine(whole.subarray(0, 50_000), download, home), /could not unpack/);
-    assert.equal(existsSync(home), false);
-    keepEngine(whole, download, home);
-    assert.equal(readFileSync(join(home, "program"), "utf8"), "An engine\n");
-  } finally {
-    rmSync(root, { recursive: true, force: true });
-  }
 });

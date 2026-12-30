@@ -21,7 +21,7 @@ import { askGit } from "./run.ts";
 export const house = realpathSync(join(import.meta.dirname, "../.."));
 export const scope = "@melodic-software/";
 
-export interface Game {
+interface Game {
   readonly title: string;
   readonly summary: string;
   readonly engine: string;
@@ -33,10 +33,9 @@ export interface Game {
   readonly largestFileMegabytes?: number;
 }
 
-/** A folder that holds one game, one experiment or one starter. */
-export interface Home {
+interface Home {
   readonly folder: string;
-  readonly kind: "game" | "experiment" | "starter";
+  readonly kind: "game" | "experiment";
   readonly game: Game | undefined;
   readonly engine: Engine | undefined;
 }
@@ -45,10 +44,7 @@ interface Capability {
   readonly summary: string;
   readonly useWhen: string[];
   readonly provenBy?: string;
-  readonly pieces: Record<
-    string,
-    { readonly test?: string[]; readonly engineVersion?: string; readonly notTested?: string }
-  >;
+  readonly pieces: Record<string, { readonly test?: string[]; readonly notTested?: string }>;
 }
 
 /**
@@ -198,7 +194,7 @@ export function listFiles(
     .sort();
 }
 
-export function readEngines(): Map<string, Engine> {
+function readEngines(): Map<string, Engine> {
   const folder = join(house, "tools/repository-checks/engines");
   const names = readdirSync(folder).filter((name) => existsSync(join(folder, name, "engine.json")));
   return new Map(names.map((name) => [name, readJson(folder, `${name}/engine.json`)]));
@@ -207,7 +203,6 @@ export function readEngines(): Map<string, Engine> {
 export const homeFolders = {
   game: /^games\/[^/]+(?=\/)/,
   experiment: /^experiments\/[^/]+(?=\/)/,
-  starter: /^tools\/repository-checks\/create-game\/templates\/[^/]+(?=\/)/,
 };
 const capabilityFolder = /^(?:libraries|tools)\/(?!repository-checks\/)[^/]+(?=\/)/;
 const formatsFolder = "schemas";
@@ -259,7 +254,7 @@ const foldersThatMatch = (files: string[], pattern: RegExp): string[] => [
 ];
 
 function readHomes(root: string, files: string[], engines: Map<string, Engine>): Home[] {
-  const kinds = ["game", "experiment", "starter"] as const;
+  const kinds = ["game", "experiment"] as const;
   return kinds.flatMap((kind) =>
     foldersThatMatch(files, homeFolders[kind]).map((folder): Home => {
       const manifest = `${folder}/game.json`;

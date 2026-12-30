@@ -2,9 +2,6 @@
   "$schema": "https://unpkg.com/knip@6/schema.json",
   "ignoreBinaries": ["bwrap"],
   "workspaces": {
-    "tools/repository-checks/create-game/templates/*": {
-      "entry": ["main.ts"]
-    },
     "{libraries,tools}/*": {
       "entry": ["{browser,commands,core,node}/*.ts", "{browser,node}/{examples,fixtures}/**/*.ts"]
     },

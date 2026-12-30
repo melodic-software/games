@@ -18,7 +18,7 @@ export function checkUses(repository: Repository, report: Report): void {
   }
 }
 
-/** Which games, experiments and other parts build on this part. A starter, a test, and whoever only promises tests do not count. */
+/** Which games, experiments and other parts build on this part. A test, and whoever only promises tests do not count. */
 export function realUsers(repository: Repository, name: string): string[] {
   const { homes, packages, pieces, root } = repository;
   const own = `${name}/`;
@@ -36,9 +36,7 @@ export function realUsers(repository: Repository, name: string): string[] {
         );
   };
   const others = [
-    ...homes
-      .filter(({ kind }) => kind !== "starter")
-      .map(({ folder }) => ({ folder, owner: folder })),
+    ...homes.map(({ folder }) => ({ folder, owner: folder })),
     ...pieces.map(({ folder, capability }) => ({ folder, owner: capability })),
   ].filter(({ folder }) => !`${folder}/`.startsWith(own));
   const users = others.filter(({ folder }) => {

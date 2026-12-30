@@ -1,13 +1,6 @@
 import { isCode } from "../imports.ts";
 import type { Report } from "../report.ts";
-import {
-  type CodeFiles,
-  homeFolders,
-  isHandwritten,
-  lineOf,
-  readText,
-  wordsOf,
-} from "../repository.ts";
+import { type CodeFiles, isHandwritten, lineOf, readText, wordsOf } from "../repository.ts";
 import { isNode, type Node, nameOf, nodesIn } from "../syntax-tree.ts";
 
 const lowestPort = 1025;
@@ -72,12 +65,7 @@ export function portsIn(path: string, source: string): Map<number, number> {
 /** Two programs on one computer cannot use the same port at the same time. */
 export function checkPorts({ root, files }: CodeFiles, report: Report): void {
   const claims = files
-    .filter(
-      (path) =>
-        (isCode(path) || mayNamePorts(path)) &&
-        isHandwritten(path) &&
-        !homeFolders.starter.test(path),
-    )
+    .filter((path) => (isCode(path) || mayNamePorts(path)) && isHandwritten(path))
     .flatMap((path) =>
       [...portsIn(path, readText(root, path))].map(([port, line]) => ({
         port,

@@ -90,7 +90,6 @@ test("code that may be there twice, and data that looks alike", () => {
       `libraries/counting/core/add.ts`,
       `libraries/counting/core/generated/add.ts`,
       `libraries/counting/core/vendor/add.ts`,
-      "tools/repository-checks/create-game/templates/browser/add.ts",
       "libraries/kites/browser/vendor/add.ts",
       "libraries/boats/browser/generated/add.ts",
       "libraries/kites/browser/add.test.ts",
