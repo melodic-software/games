@@ -329,7 +329,7 @@ async function resolveWorktreeGitDirs(
 async function resolveSafeDirectoryRealpath(repoPath: string): Promise<string | undefined> {
   try {
     const physical = await realpath(repoPath);
-    const normalized = physical.replaceAll("\\", "/").replace(/\/+$/, "");
+    const normalized = physical.replaceAll("\\", "/").replace(/(?<!\/)\/+$/, "");
     return normalized === "" ? "/" : normalized;
   } catch {
     return undefined;

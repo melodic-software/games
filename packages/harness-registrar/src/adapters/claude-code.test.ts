@@ -160,6 +160,73 @@ describe("claude-code inspection and hardening audit", () => {
     assert.ok(performance.now() - startedAt < 1_000);
   });
 
+  it("covers exactly the paths that the wildcards of an Edit rule describe", () => {
+    const cases: readonly [rule: string, path: string, isCovered: boolean][] = [
+      ["//virtual/dir", "/virtual/dir", true],
+      ["//virtual/dir", "/virtual/dir/a/b.json", true],
+      ["//virtual/dir", "/virtual/directory", false],
+      ["//virtual/dir/a", "/virtual/dir", false],
+      ["//virtual/*", "/virtual/a.json", true],
+      ["//virtual/*", "/virtual", false],
+      ["//virtual/*.json", "/virtual/a.json", true],
+      ["//virtual/*.json", "/virtual/a/b.json", false],
+      ["//virtual/*.json", "/virtual/a.json/b", true],
+      ["//virtual/*/b.json", "/virtual/a/b.json", true],
+      ["//virtual/*/b.json", "/virtual/b.json", false],
+      ["//virtual/*/b.json", "/virtual/a/a/b.json", false],
+      ["//virtual/?.json", "/virtual/a.json", true],
+      ["//virtual/?.json", "/virtual/.json", false],
+      ["//virtual/?.json", "/virtual/ab.json", false],
+      ["//virtual?a.json", "/virtual/a.json", false],
+      ["//virtual/**", "/virtual/a/b.json", true],
+      ["//virtual/**", "/virtual", false],
+      ["//virtual**", "/virtual", true],
+      ["//virtual/**/b.json", "/virtual/b.json", true],
+      ["//virtual/**/b.json", "/virtual/a/a/b.json", true],
+      ["//virtual/**/b.json", "/virtual/ab.json", false],
+      ["//virtual/**b.json", "/virtual/a/ab.json", true],
+      ["//virtual/a**/b.json", "/virtual/ab.json", true],
+      ["//virtual/a**/b.json", "/virtual/a/b.json", true],
+      ["//virtual/a**/b.json", "/virtual/b/b.json", false],
+      ["//virtual/***", "/virtual/a/b.json", true],
+      ["//**/**/b.json", "/b.json", true],
+      ["//**/a/**/b.json", "/virtual/a/a/b.json", true],
+      ["//**/a/**/b.json", "/virtual/b.json", false],
+      ["//**", "/", true],
+      ["//", "/", false],
+      ["//virtual/a.json", "/virtual/a-json", false],
+      ["//virtual/[ab](c)+$", "/virtual/[ab](c)+$", true],
+      ["//virtual/[ab]", "/virtual/a", false],
+      ["//virtual/**", "/virtual/a\nb", false],
+      ["//virtual/*", "/virtual/a\nb", true],
+      ["//virtual/**", "/virtual/a/a\nb", true],
+      ["~/a/*", "/virtual/user/a/b.json", true],
+      ["/a/*", "/project/a/b.json", true],
+      ["a/*", "/project/a/b.json", false],
+    ];
+    for (const [rule, path, isCovered] of cases) {
+      assert.equal(
+        claudeRuleCovers(rule, path, {
+          root: "/project",
+          home: "/virtual/user",
+          platform: "linux",
+        }),
+        isCovered,
+        `${rule} and ${JSON.stringify(path)}`,
+      );
+    }
+  });
+
+  it("checks an Edit rule with many wildcards in time that grows with its length", () => {
+    const path = "/virtual/one/two/three/four/five/six/seven/server.json";
+    const startedAt = performance.now();
+    for (const wildcards of ["**".repeat(7), "**/".repeat(24)]) {
+      assert.equal(claudeRuleCovers(`//${wildcards}x?`, path, { platform: "linux" }), false);
+      assert.equal(claudeRuleCovers(`//${wildcards}*.json`, path, { platform: "linux" }), true);
+    }
+    assert.ok(performance.now() - startedAt < 1_000);
+  });
+
   it("matches Claude Code Edit/Bash permission syntax and platform managed-settings paths", () => {
     assert.equal(
       claudeRuleCovers("//virtual/dir/**", "/virtual/dir/audit/x.jsonl", { platform: "linux" }),

@@ -125,26 +125,65 @@ function toPosixPath(filePath: string, platform: NodeJS.Platform): string {
     : forward;
 }
 
-function globToRegExp(glob: string): RegExp {
-  const pattern = glob
-    .split(/(\*\*\/|\*\*|\*|\?)/)
-    .map((part) => {
-      if (part === "**/") {
-        return "(?:.*/)?";
-      }
-      if (part === "**") {
-        return ".*";
-      }
-      if (part === "*") {
-        return "[^/]*";
-      }
-      if (part === "?") {
-        return "[^/]";
-      }
-      return part.replace(/[.+^${}()|[\]\\]/g, "\\$&");
-    })
-    .join("");
-  return new RegExp(`^${pattern}$`);
+const GLOB_WILDCARDS = /(\*\*\/|\*\*|\*|\?)/;
+const LINE_ENDS = new Set(["\n", "\r", "\u{2028}", "\u{2029}"]);
+
+const isWithinSegment = (character: string): boolean => character !== "/";
+const isWithinLine = (character: string): boolean => !LINE_ENDS.has(character);
+
+function extendWhile(
+  matchedLengths: readonly boolean[],
+  path: string,
+  accepts: (character: string) => boolean,
+): boolean[] {
+  let isMatched = false;
+  return matchedLengths.map((isStart, length) => {
+    isMatched = isStart || (isMatched && accepts(path.charAt(length - 1)));
+    return isMatched;
+  });
+}
+
+function extendByGlobPart(
+  matchedLengths: readonly boolean[],
+  path: string,
+  part: string,
+): boolean[] {
+  if (part === "*") {
+    return extendWhile(matchedLengths, path, isWithinSegment);
+  }
+  if (part === "**") {
+    return extendWhile(matchedLengths, path, isWithinLine);
+  }
+  if (part === "**/") {
+    const beforeSlash = extendWhile(matchedLengths, path, isWithinLine);
+    return matchedLengths.map(
+      (isMatched, length) =>
+        isMatched || (path[length - 1] === "/" && beforeSlash[length - 1] === true),
+    );
+  }
+  if (part === "?") {
+    return matchedLengths.map(
+      (_, length) => matchedLengths[length - 1] === true && path[length - 1] !== "/",
+    );
+  }
+  return matchedLengths.map(
+    (_, length) =>
+      matchedLengths[length - part.length] === true && path.startsWith(part, length - part.length),
+  );
+}
+
+function compileGlobForPathOrParent(glob: string): (path: string) => boolean {
+  const parts = glob.split(GLOB_WILDCARDS).filter((part) => part !== "");
+  return (path) => {
+    let matchedLengths = Array.from({ length: path.length + 1 }, (_, length) => length === 0);
+    for (const part of parts) {
+      matchedLengths = extendByGlobPart(matchedLengths, path, part);
+    }
+    return matchedLengths.some(
+      (isMatched, length) =>
+        isMatched && length > 0 && (length === path.length || path[length] === "/"),
+    );
+  };
 }
 
 // Rule anchors: https://code.claude.com/docs/en/permissions#read-and-edit
@@ -163,18 +202,9 @@ function buildRuleMatcher(
     return () => false;
   }
   const fold = (text: string) => (options.platform === "win32" ? text.toLowerCase() : text);
-  const matcher = globToRegExp(fold(anchored.replace(/(?<!\/)\/+$/, "")));
-  return (targetPath: string) => {
-    const parts = fold(
-      toPosixPath(resolveForPlatform(targetPath, options.platform), options.platform),
-    ).split("/");
-    for (let end = parts.length; end > 1; end -= 1) {
-      if (matcher.test(parts.slice(0, end).join("/"))) {
-        return true;
-      }
-    }
-    return false;
-  };
+  const covers = compileGlobForPathOrParent(fold(anchored.replace(/(?<!\/)\/+$/, "")));
+  return (targetPath: string) =>
+    covers(fold(toPosixPath(resolveForPlatform(targetPath, options.platform), options.platform)));
 }
 
 export function claudeRuleCovers(
@@ -435,7 +465,9 @@ async function readJsonFileOrEmpty(fs: FsPort, filePath: string): Promise<Record
 
 function sameNormalizedPath(a: string, b: string, platform: NodeJS.Platform): boolean {
   const norm = (filePath: string) =>
-    resolveForPlatform(filePath, platform).replaceAll("\\", "/").replace(/\/+$/, "");
+    resolveForPlatform(filePath, platform)
+      .replaceAll("\\", "/")
+      .replace(/(?<!\/)\/+$/, "");
   return platform === "win32"
     ? norm(a).toLowerCase() === norm(b).toLowerCase()
     : norm(a) === norm(b);

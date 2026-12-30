@@ -36,9 +36,9 @@ function extractSlugFromRemotePath(rawPath: string): string | undefined {
   }
   const trimmed = rawPath
     .replace(/^\/+/, "")
-    .replace(/\/+$/, "")
+    .replace(/(?<!\/)\/+$/, "")
     .replace(/\.git$/i, "")
-    .replace(/\/+$/, "");
+    .replace(/(?<!\/)\/+$/, "");
   if (trimmed === "") {
     return undefined;
   }
@@ -135,9 +135,14 @@ export function extractOriginSlugFromSanitizedConfig(
 }
 
 const POSIX_URL_TO_SLUG_AWK = [
+  "function trim_end(text, characters, end) {",
+  "  end = length(text)",
+  "  while (end > 0 && index(characters, substr(text, end, 1)) > 0) end--",
+  "  return substr(text, 1, end)",
+  "}",
   "function url_to_slug(u, p, n, a, i, o, r) {",
-  '  sub(/^[ \\t]+/, "", u); sub(/[ \\t]+$/, "", u)',
-  '  if (u ~ /^".*"$/) { u = substr(u, 2, length(u) - 2); sub(/^[ \\t]+/, "", u); sub(/[ \\t]+$/, "", u) }',
+  '  sub(/^[ \\t]+/, "", u); u = trim_end(u, " \\t")',
+  '  if (u ~ /^".*"$/) { u = substr(u, 2, length(u) - 2); sub(/^[ \\t]+/, "", u); u = trim_end(u, " \\t") }',
   '  if (u == "" || u ~ /[ \\t\\r\\n]/ || u ~ /^[A-Za-z]:[\\\\\\/]/) return ""',
   '  if (index(u, "://") > 0) {',
   '    if (tolower(u) !~ /^(https?|ssh|git):\\/\\//) return ""',
@@ -153,7 +158,7 @@ const POSIX_URL_TO_SLUG_AWK = [
   '    return ""',
   "  }",
   '  if (index(p, "\\\\") > 0) return ""',
-  '  sub(/^\\/+/, "", p); sub(/\\/+$/, "", p); sub(/\\.[Gg][Ii][Tt]$/, "", p); sub(/\\/+$/, "", p)',
+  '  sub(/^\\/+/, "", p); p = trim_end(p, "/"); sub(/\\.[Gg][Ii][Tt]$/, "", p); p = trim_end(p, "/")',
   '  if (p == "") return ""',
   '  n = split(p, a, "/")',
   '  if (n < 2) return ""',
@@ -179,7 +184,7 @@ export function buildPosixIniSlugAwk(): string {
     'BEGIN { fidx = 0; ino = 0; m = ""; w = "" }',
     "FNR == 1 { fidx++; ino = 0 }",
     "{",
-    '  t = $0; sub(/^[ \\t]+/, "", t); sub(/[ \\t\\r]+$/, "", t)',
+    '  t = $0; sub(/^[ \\t]+/, "", t); t = trim_end(t, " \\t\\r")',
     '  if (substr(t, 1, 1) == "[") { ino = (tolower(t) ~ /^\\[[ \\t]*remote[ \\t]+"origin"[ \\t]*\\]$/) ? 1 : 0; next }',
     '  if (ino && tolower(t) ~ /^url[ \\t]*=/) { u = substr(t, index(t, "=") + 1); if (fidx == 1 && m == "") m = u; else if (fidx > 1 && w == "") w = u }',
     "}",

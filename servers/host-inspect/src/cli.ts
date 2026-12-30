@@ -229,7 +229,10 @@ interface FilteredTargetResult {
 }
 
 function normalizeSlashPath(value: string): string {
-  return value.replaceAll("\\", "/").replace(/\/+$/, "").toLowerCase();
+  return value
+    .replaceAll("\\", "/")
+    .replace(/(?<!\/)\/+$/, "")
+    .toLowerCase();
 }
 
 function findRelativeSegments(
