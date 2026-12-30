@@ -7,7 +7,8 @@ import { goOnceReached } from "@melodic-software/browser-launcher/go-once-reache
 import type { BrowserContext, Page } from "playwright-core";
 
 import type { PersonSession } from "../core/contracts.ts";
-import { makeScripts, putToolInto, type TabOfPerson } from "./documents.ts";
+import { putToolInto, type TabOfPerson } from "./documents.ts";
+import { makeScripts } from "./scripts.ts";
 
 const patienceMilliseconds = 5000;
 
@@ -35,6 +36,7 @@ export function windowOfPerson({ openTab, changed }: Given) {
   let opened: Promise<OpenWindow> | undefined;
   let joined: string | undefined;
   let lastUsed: Page | undefined;
+  let problemOfTool: () => string | undefined = () => undefined;
   let addressOf: WindowForPerson["addressOf"] = (address) => address;
 
   function renew(): void {
@@ -95,7 +97,10 @@ export function windowOfPerson({ openTab, changed }: Given) {
   }
 
   return {
-    ready: scripts.then(() => undefined),
+    ready: scripts.then(({ problem }) => {
+      problemOfTool = problem;
+    }),
+    problemOfTool: (): string | undefined => problemOfTool(),
     address: (): string | undefined => lastUsed?.url(),
     isAt: (address: string): boolean => lastUsed?.url() === addressOf(address),
     isLate: (): boolean => lastUsed !== undefined && late.has(lastUsed),

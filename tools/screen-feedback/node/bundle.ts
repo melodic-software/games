@@ -32,13 +32,20 @@ export async function bundle(entry: string): Promise<string> {
   return first.output[0].code;
 }
 
-/**
- * The same script, and a new one each time a file in it is saved. It settles with the first one. A
- * later state that does not build is left out.
- */
+export interface Hears {
+  readonly built: (script: string) => void;
+  /** A later state does not build. */
+  readonly failed: (mistake: string) => void;
+}
+interface BuildMistake {
+  readonly message: string;
+  readonly loc?: { readonly file?: string; readonly line: number };
+}
+
+/** The same script, and a new one each time a file in it is saved. It settles with the first one. */
 export async function keepBundling(
   entry: string,
-  hear: (script: string) => void,
+  { built, failed }: Hears,
   cleanUp: AsyncDisposableStack,
 ): Promise<void> {
   const first = Promise.withResolvers<void>();
@@ -47,7 +54,7 @@ export async function keepBundling(
     generateBundle(_options, output) {
       for (const file of Object.values(output)) {
         if (file.type === "chunk") {
-          hear(file.code);
+          built(file.code);
         }
       }
       first.resolve();
@@ -66,7 +73,14 @@ export async function keepBundling(
   watcher.on("event", (event) => {
     if (event.code === "ERROR") {
       first.reject(event.error);
+      failed(describeMistake(event.error));
     }
   });
   await first.promise;
+}
+
+function describeMistake(error: Error & { readonly errors?: readonly BuildMistake[] }): string {
+  const { message, loc }: BuildMistake = error.errors?.[0] ?? error;
+  const [what] = message.split("\n");
+  return loc?.file ? `${loc.file}:${loc.line} ${what}` : message;
 }

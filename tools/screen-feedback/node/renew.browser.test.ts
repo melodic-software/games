@@ -6,7 +6,7 @@ import { test } from "node:test";
 import { findNewestChromium } from "@melodic-software/browser-launcher/newest-chromium.ts";
 import type { Page } from "playwright-core";
 
-import { copyOfTool, openLoop } from "./fixtures/loop.ts";
+import { copyOfTool, type Loop, openLoop } from "./fixtures/loop.ts";
 import { type Person, personAt } from "./fixtures/person.ts";
 import { heardBy } from "./fixtures/places.ts";
 
@@ -55,7 +55,6 @@ test(
     assert.deepEqual(await heardBy(page), []);
     assert.equal((await run(["comments"])).answer.limit, undefined);
 
-    writeFileSync(texts, "{");
     const mended = await save(page, texts, old);
     await mended.sees("No agent yet");
     assert.equal(await mended.words(field), "Half written");
@@ -91,3 +90,138 @@ test("a tool that does not build says where the mistake is", inBrowser, async ()
   appendFileSync(join(tool, "browser", "words-field.ts"), "const ( = 1;\n");
   await assert.rejects(open("/page"), /did not start.*words-field\.ts:\d+/);
 });
+
+async function problemIs(run: Loop["run"], expected: RegExp): Promise<void> {
+  const signal = AbortSignal.timeout(5_000);
+  let problem = "";
+  while (!expected.test(problem)) {
+    signal.throwIfAborted();
+    problem = String((await run(["comments"])).answer.problem);
+  }
+}
+
+test(
+  "the person keeps the tool, and the agent hears why, until a save works again",
+  inBrowser,
+  async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const tool = copyOfTool(cleanUp);
+    const { open, run } = await openLoop(cleanUp, tool);
+    const page = await open("/page");
+    const first = await personAt(page);
+    await first.press("Say what you want");
+    await first.write("Half");
+
+    const desk = join(tool, "browser", "desk", "desk.ts");
+    const good = readFileSync(desk, "utf8");
+    writeFileSync(desk, `${good}const ( = 1;\n`);
+    await problemIs(run, /does not build.*version before it.*desk\.ts:\d+/);
+    const start = "browser/open-feedback.ts";
+    const crashes: readonly (readonly [string, string, string])[] = [
+      [start, "const slices:", 'throw new Error("at once");\nconst slices:'],
+      [
+        start,
+        "  const focus = ",
+        '  if (door) throw new Error("while it is made");\n  const focus = ',
+      ],
+      [start, "    desk?.show(view);", '    throw new Error("at the first look");'],
+    ];
+    writeFileSync(desk, good);
+    await problemIs(run, /^undefined$/);
+    let words = "Half";
+    for (const [path, old, broken] of crashes) {
+      const file = join(tool, path);
+      const before = readFileSync(file, "utf8");
+      assert.ok(before.includes(old));
+      writeFileSync(file, before.replace(old, broken));
+      await problemIs(
+        run,
+        new RegExp(`fails when it starts.*version before it.*${broken.match(/"(.+)"/)?.[1]}`),
+      );
+      const person = await personAt(page);
+      await person.write(" more");
+      words += " more";
+      assert.equal(await person.words(field), words);
+      for (const isOn of [true, false]) {
+        await page.keyboard.press("Alt+Shift+F");
+        await page.waitForFunction(
+          (wanted) => (getComputedStyle(document.body).cursor === "crosshair") === wanted,
+          isOn,
+        );
+      }
+      writeFileSync(file, before);
+      await problemIs(run, /^undefined$/);
+    }
+    const heard = await heardBy(page);
+    assert.deepEqual(
+      heard.filter((one) => !/Alt|Shift|selectionchange/.test(one)),
+      [],
+    );
+
+    const file = join(tool, start);
+    const shortcut = "    if (!event.repeat) {";
+    const failsLater = readFileSync(file, "utf8").replace(
+      shortcut,
+      `throw new Error("x");${shortcut}`,
+    );
+    await save(page, file, failsLater);
+    await page.keyboard.press("Alt+Shift+F");
+    assert.equal((await run(["comments"])).answer.problem, undefined);
+    await page.reload();
+    assert.equal(await (await personAt(page)).words(field), words);
+  },
+);
+
+test(
+  "the agent hears that the tool fails from the start, and a save helps",
+  inBrowser,
+  async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const tool = copyOfTool(cleanUp);
+    const { open, run } = await openLoop(cleanUp, tool);
+    const file = join(tool, "browser", "open-feedback.ts");
+    const good = readFileSync(file, "utf8");
+    writeFileSync(
+      file,
+      good.replace("  function begin(): void {", '$&\n    throw new Error("no");'),
+    );
+    const page = await open("/page");
+    assert.match((await run(["comments"])).answer.problem, /sees no tool.*Error: no$/);
+    await (await save(page, file, good)).sees("No agent yet");
+    assert.equal((await run(["comments"])).answer.problem, undefined);
+  },
+);
+const crashesAtStart: readonly (readonly [string, string])[] = [
+  ["  const focus = ", '  if (door) throw new Error("no");\n  const focus = '],
+  ["    desk?.show(view);", '    throw new Error("no");'],
+];
+for (const [old, broken] of crashesAtStart) {
+  test(
+    `words that nobody has saved outlive a tool that fails from the start at ${old.trim()}`,
+    inBrowser,
+    async () => {
+      await using cleanUp = new AsyncDisposableStack();
+      const tool = copyOfTool(cleanUp);
+      const { open, run, kill } = await openLoop(cleanUp, tool);
+      const page = await open("/page");
+      const before = await personAt(page);
+      await before.sees("No agent yet");
+      await kill();
+      await before.press("Say what you want");
+      await before.write("Only on the page");
+      await page.keyboard.press("Enter");
+      await before.sees("Not saved yet");
+
+      const file = join(tool, "browser", "open-feedback.ts");
+      const good = readFileSync(file, "utf8");
+      writeFileSync(file, good.replace(old, broken));
+      await open("/page");
+      assert.match((await run(["comments"])).answer.problem, /sees no tool.*Error: no$/);
+      writeFileSync(file, good);
+      await problemIs(run, /^undefined$/);
+      const after = await personAt(page);
+      await after.sees("Only on the page");
+      assert.equal((await run(["comments"])).answer.unsentCount, 1);
+    },
+  );
+}

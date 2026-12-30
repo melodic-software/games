@@ -1,5 +1,3 @@
-import { randomUUID } from "node:crypto";
-
 import type { CDPSession, Frame, Page } from "playwright-core";
 
 import type { PersonSession } from "../core/contracts.ts";
@@ -8,27 +6,19 @@ import {
   type FramesAround,
   type FromDocument,
   type MadeHere,
-  type Names,
   nameOfTool,
   type Outcome,
   type ToDocument,
 } from "../core/wire.ts";
-import { bundle, keepBundling } from "./bundle.ts";
 import { boxOnPage, type FrameTree, type Part, scopeOf } from "./frames.ts";
-import { programHasChanged } from "./program.ts";
-import { protocolOf } from "./protocol.ts";
+import { protocolOf, type Thrown } from "./protocol.ts";
+import type { Scripts } from "./scripts.ts";
 
 interface OpenDocument {
   readonly part: Part;
   readonly contextId: number;
   readonly frame: string;
   readonly end: AbortController;
-}
-export interface Scripts {
-  readonly names: Names;
-  /** The newest version. */
-  tool(): string;
-  readonly world: string;
 }
 interface Given {
   readonly person: PersonSession;
@@ -42,36 +32,14 @@ export interface TabOfPerson {
   leave(): Promise<void>;
 }
 
-const nameOfWorld = "screen-feedback";
-
-/** Hears of each new version of the tool, until the clean-up ends that. */
-export async function makeScripts(
-  renewed: () => void,
-  cleanUp: AsyncDisposableStack,
-): Promise<Scripts> {
-  const name = (): string => `f${randomUUID().replaceAll("-", "")}`;
-  const names: Names = { ask: name(), hear: name(), world: name() };
-  const withNames = (script: string): string =>
-    `((NAMES) => {${script}\n})(${JSON.stringify(names)});`;
-  let tool = "";
-  function takeTool(script: string): void {
-    const isFirst = tool === "";
-    const next = withNames(script);
-    // Why: two saves that follow at once can give the same version twice.
-    if (next === tool || (!isFirst && programHasChanged())) {
-      return;
-    }
-    tool = next;
-    if (!isFirst) {
-      renewed();
-    }
-  }
-  const [world] = await Promise.all([
-    bundle("world-in-page.ts"),
-    keepBundling("open-feedback.ts", takeTool, cleanUp),
-  ]);
-  return { names, tool: () => tool, world: withNames(world) };
+interface Evaluated {
+  readonly isGone?: boolean;
+  readonly exceptionDetails?: Thrown;
 }
+
+const nameOfWorld = "screen-feedback";
+const isFirstPush = (told: ToDocument): boolean =>
+  told.type === "push" && told.push.type === "snapshot";
 
 /**
  * Puts the tool into every document of a tab, also into those that come later. It runs in a world of
@@ -113,12 +81,32 @@ export async function putToolInto(
     }
   }
 
-  function run({ protocol }: Part, contextId: number, expression: string): void {
-    // Why: a document may go away meanwhile. Nobody misses it then.
-    protocol.send("Runtime.evaluate", { expression, contextId }).catch(() => undefined);
+  const isOutermost = (part: Part, frame: string | undefined): boolean =>
+    part === parts.get(page.mainFrame()) && frame === part.root.id;
+  function threw(part: Part, contextId: number | undefined, thrown: Thrown): void {
+    // Why: a page can break a tool in one of its frames. The version is judged where the panel is.
+    if (contextId !== undefined && isOutermost(part, part.tools.get(contextId))) {
+      const [what = ""] = (thrown.exception?.description ?? thrown.text).split("\n");
+      scripts.threw(what);
+    }
   }
-  const tell = ({ part, contextId }: OpenDocument, told: ToDocument): void =>
-    run(part, contextId, `${names.hear}(${JSON.stringify(JSON.stringify(told))})`);
+  function run({ protocol }: Part, contextId: number, expression: string): Promise<Evaluated> {
+    return (
+      protocol
+        .send<Evaluated>("Runtime.evaluate", { expression, contextId })
+        // Why: a document may go away meanwhile. Nobody misses it then.
+        .catch(() => ({ isGone: true }))
+    );
+  }
+  async function tell({ part, contextId, frame }: OpenDocument, told: ToDocument): Promise<void> {
+    const words = JSON.stringify(JSON.stringify(told));
+    const { isGone, exceptionDetails } = await run(part, contextId, `${names.hear}(${words})`);
+    if (exceptionDetails) {
+      threw(part, contextId, exceptionDetails);
+    } else if (!isGone && isFirstPush(told) && isOutermost(part, frame)) {
+      scripts.works();
+    }
+  }
 
   async function answer(from: OpenDocument, request: number, done: Promise<void>): Promise<void> {
     let outcome: Outcome = { isDone: true };
@@ -137,13 +125,13 @@ export async function putToolInto(
     }
     // Why: a newer tool in the same document counts its requests from the start.
     if (!from.end.signal.aborted) {
-      tell(from, { type: "outcome", request, outcome });
+      void tell(from, { type: "outcome", request, outcome });
     }
   }
 
   function tellFrame(to: OpenDocument, scope: FramesAround | undefined): void {
     if (scope) {
-      tell(to, { type: "frame", scope });
+      void tell(to, { type: "frame", scope });
     }
   }
   async function findFrame(of: OpenDocument): Promise<void> {
@@ -166,10 +154,10 @@ export async function putToolInto(
     switch (asked.type) {
       case "open":
         used();
-        if (from.frame === parts.get(page.mainFrame())?.root.id) {
+        if (isOutermost(from.part, from.frame)) {
           shown(asked.isLate);
         }
-        person.open((push) => tell(from, { type: "push", push }), from.end.signal);
+        person.open((push) => void tell(from, { type: "push", push }), from.end.signal);
         return findFrame(from);
       case "used":
         return used();
@@ -199,6 +187,9 @@ export async function putToolInto(
       endDocument(part, id),
     );
     protocol.on("Runtime.executionContextsCleared", () => endAll(part));
+    protocol.on("Runtime.exceptionThrown", ({ exceptionDetails: thrown }) =>
+      threw(part, thrown.executionContextId, thrown),
+    );
     protocol.on("Runtime.bindingCalled", ({ name, payload, executionContextId: id }) => {
       if (name === names.ask) {
         const asked: FromDocument = JSON.parse(payload);
@@ -281,7 +272,7 @@ export async function putToolInto(
       hasLeft = true;
       const all = [...parts.values()].map((part) => {
         for (const contextId of part.tools.keys()) {
-          run(part, contextId, `${nameOfTool}.leave()`);
+          void run(part, contextId, `${nameOfTool}.leave()`);
         }
         endAll(part);
         return part.protocol.end();

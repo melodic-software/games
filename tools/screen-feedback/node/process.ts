@@ -138,6 +138,7 @@ function handlerOf({ agent, window, ended }: Parts): Handle {
     return done({ page, browser, unsentCount, unfinished, ...note, ...toolNow() }, "listen");
   }
   const toolNow = () => ({
+    ...(window.problemOfTool() && { problem: window.problemOfTool() }),
     ...(window.isLate() && {
       limit:
         "This page was there before the tool, so its scripts hear what the person types into the tool. A reload of the page ends that.",
@@ -156,13 +157,15 @@ function handlerOf({ agent, window, ended }: Parts): Handle {
     }
     if (heard.type === "stopped") {
       const note = `${ended.signal.reason} What was said stays. Open a page to go on.`;
-      return ended.signal.aborted ? done({ ended: true, note }) : done({ waiting: true }, "listen");
+      return ended.signal.aborted
+        ? done({ ended: true, note })
+        : done({ waiting: true, ...toolNow() }, "listen");
     }
     const { tell } = await now();
     const batches = tell.batches(heard.batches);
     return {
       ...done(
-        { batches, unfinished: tell.unfinished(), note: aboutTexts },
+        { batches, unfinished: tell.unfinished(), note: aboutTexts, ...toolNow() },
         "ack",
         heard.batches[0].id,
       ),
@@ -197,6 +200,7 @@ function handlerOf({ agent, window, ended }: Parts): Handle {
         answered: said.map(({ number }) => number),
         unfinished: tell.unfinished(),
         ...(window.address() === undefined && { note: noPage }),
+        ...toolNow(),
       },
       "listen",
     );

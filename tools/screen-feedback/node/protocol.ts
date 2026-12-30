@@ -1,6 +1,12 @@
 import type { CDPSession } from "playwright-core";
 
+export interface Thrown {
+  readonly text: string;
+  readonly executionContextId?: number;
+  readonly exception?: { readonly description?: string };
+}
 interface Heard {
+  "Runtime.exceptionThrown": { readonly exceptionDetails: Thrown };
   "Runtime.executionContextDestroyed": { readonly executionContextId: number };
   "Runtime.executionContextsCleared": object;
   "Runtime.executionContextCreated": {

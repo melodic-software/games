@@ -31,6 +31,20 @@ const isOutermost = window === top;
 
 function start(before: LeftBehind | undefined): void {
   const over = new AbortController();
+  try {
+    stand(before, over);
+  } catch (error) {
+    if (!Reflect.has(globalThis, nameOfTool)) {
+      over.abort();
+      introduce({ leave: () => before, describeFrame });
+    }
+    throw error;
+  }
+}
+const introduce = (value: ToolInPage): unknown =>
+  Object.defineProperty(globalThis, nameOfTool, { configurable: true, value });
+
+function stand(before: LeftBehind | undefined, over: AbortController): void {
   const { signal } = over;
   const door = openDoor();
   const session = sessionOverDriver(NAMES, { isLate: door.isLate, connected, framed });
@@ -44,6 +58,7 @@ function start(before: LeftBehind | undefined): void {
   let frames: FramesAround | undefined;
   let isLost = false;
   let left = before;
+  let hasShown = false;
 
   const desk = isOutermost ? openDesk({ ...host, session, slices }) : undefined;
   const letsGo = (event: Event): boolean => desk?.letsGo(event) ?? false;
@@ -134,6 +149,7 @@ function start(before: LeftBehind | undefined): void {
       desk?.resume(view, left);
     }
     drawMarks();
+    hasShown = true;
   }
   function drawMarks(): void {
     if (view && (isOutermost || frames !== undefined)) {
@@ -185,7 +201,7 @@ function start(before: LeftBehind | undefined): void {
   }
   function leave(): LeftBehind | undefined {
     // Why: a tool that has shown nothing yet still holds what the one before it left.
-    const last = view && desk ? desk.drafts.leftBehind() : left;
+    const last = hasShown && desk ? desk.drafts.leftBehind() : left;
     Reflect.deleteProperty(globalThis, nameOfTool);
     holdWorld(false);
     if (view) {
@@ -200,10 +216,7 @@ function start(before: LeftBehind | undefined): void {
     return last;
   }
 
-  Object.defineProperty(globalThis, nameOfTool, {
-    configurable: true,
-    value: { leave, describeFrame } satisfies ToolInPage,
-  });
+  introduce({ leave, describeFrame });
   // Why: a page that writes itself anew may never say that it is loaded.
   if (document.readyState === "loading" && left === undefined) {
     addEventListener("DOMContentLoaded", begin, { once: true, signal });
