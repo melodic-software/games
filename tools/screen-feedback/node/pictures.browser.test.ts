@@ -148,7 +148,7 @@ test("a person adds a picture of a mark, of an area and of the page", inBrowser,
   await person.press("Visible page");
   await person.sees("page.png");
   await person.press("Send now");
-  await person.seesNoLonger("Add");
+  await person.seesNoLonger("Not sent");
   const ink = await person.look((root) =>
     getComputedStyle(root.host).getPropertyValue("--ink").trim(),
   );

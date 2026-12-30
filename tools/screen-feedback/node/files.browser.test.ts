@@ -74,7 +74,7 @@ test(
     await person.sees("image.png");
     await person.seesNoLonger("Saving file");
     await page.keyboard.press("Control+Enter");
-    await person.seesNoLonger("Add");
+    await person.seesNoLonger("Not sent");
     const { messages: said } = (await ask({ word: "comments", comment: "c1" })).comment;
     const [pasted] = said.at(-1).files;
     const { width, height } = await seePicture(browser, pasted.path);
