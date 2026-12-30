@@ -1,4 +1,5 @@
 import type { NewAnswer, Some } from "../core/annotation.ts";
+import type { SetIn } from "../core/open-settings.ts";
 
 /** One line of what an agent answers. The number is the one that the person sees. */
 export type Said = { readonly number: number } & WithoutComment<NewAnswer>;
@@ -10,6 +11,13 @@ export type Request =
   | { readonly word: "ack"; readonly batch: string }
   | { readonly word: "answer"; readonly answers: Some<Said> }
   | { readonly word: "comments"; readonly number?: number }
+  | { readonly word: "settings"; readonly name?: string }
+  | {
+      readonly word: "set";
+      readonly name: string;
+      readonly value?: unknown;
+      readonly in: SetIn;
+    }
   | { readonly word: "close" };
 
 export const exitCodes = {

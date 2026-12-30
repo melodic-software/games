@@ -26,6 +26,8 @@ export interface Loop {
   readonly folder: string;
   readonly browser: Browser;
   readonly state: string;
+  /** Where the settings of this person are. */
+  readonly personFile: string;
   /** Runs the command as an agent would, in a program of its own. */
   run(words: readonly string[], given?: { input?: string; from?: string }): Promise<Told>;
   /** Ends the program that holds the session, as a crash would. */
@@ -44,7 +46,7 @@ export async function openLoop(cleanUp: AsyncDisposableStack, tool = ownFolder):
   const site = await servePages(cleanUp);
   const folder = mkdtempSync(join(temporary, "feedback-"));
   cleanUp.defer(() => rmSync(folder, { recursive: true, force: true }));
-  const state = join(folder, "state");
+  const [state, config] = [join(folder, "state"), join(folder, "config")];
   const browser = await (await browserNamed("local-chromium")).open(cleanUp);
   const { endpoint } = await browser.bind("person");
   cleanUp.defer(async () => void (await run(["close"])));
@@ -56,7 +58,7 @@ export async function openLoop(cleanUp: AsyncDisposableStack, tool = ownFolder):
     const { INIT_CWD: _own, ...env } = environmentWithoutScreen;
     const child = spawn(process.execPath, [command, ...words], {
       cwd: from,
-      env: { ...env, XDG_STATE_HOME: state },
+      env: { ...env, XDG_STATE_HOME: state, XDG_CONFIG_HOME: config },
       stdio: ["pipe", "pipe", "inherit"],
     });
     child.stdin.end(input);
@@ -88,6 +90,7 @@ export async function openLoop(cleanUp: AsyncDisposableStack, tool = ownFolder):
     site,
     folder,
     state,
+    personFile: join(config, "screen-feedback", "settings.json"),
     browser,
     run,
     signal: (name) => void process.kill(pidNow(), name),

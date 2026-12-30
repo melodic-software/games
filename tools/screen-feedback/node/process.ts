@@ -8,12 +8,15 @@ import { withoutSecrets } from "../core/address.ts";
 import type { NewAnswer, Some } from "../core/annotation.ts";
 import type { AgentSession } from "../core/contracts.ts";
 import { forAgent } from "../core/for-agent.ts";
+import { type OpenSettings, openSettings } from "../core/open-settings.ts";
 import { Refused } from "../core/refused.ts";
 import { openSession } from "../core/session.ts";
-import { type Store, storeIn } from "./find-store.ts";
+import { answerSettings } from "./answer-settings.ts";
+import { type Store, storeIn, workingCopyOf } from "./find-store.ts";
 import { folderStorage, StoreInUse } from "./folder-storage.ts";
 import { programHasChanged } from "./program.ts";
 import { exitCodes, type Request, type Response, refusal, type Said } from "./requests.ts";
+import { settingsFiles } from "./settings-files.ts";
 import { windowOfPerson } from "./window.ts";
 
 const minuteMilliseconds = 60_000;
@@ -27,13 +30,17 @@ export type Started = "ready" | "taken";
  * the disk by then, so the next one goes on from there.
  */
 export async function runProcess(
-  { facts, socket }: Pick<Store, "facts" | "socket">,
+  store: Store,
   { started, idle = minuteMilliseconds }: { started?: () => void; idle?: number } = {},
 ): Promise<void> {
   const ended = new AbortController();
   await using cleanUp = new AsyncDisposableStack();
+  const { facts, socket, folder } = store;
   const storage = cleanUp.use(folderStorage(facts));
-  const { openTab, agent } = await openSession(storage);
+  const files = settingsFiles(workingCopyOf(store, folder));
+  const settings = openSettings(files);
+  files.watch(settings.readAgain, cleanUp);
+  const { openTab, agent } = await openSession(storage, settings);
 
   let timer: NodeJS.Timeout | undefined;
   function changed(tabs: number): void {
@@ -46,7 +53,7 @@ export async function runProcess(
   cleanUp.defer(() => window.close());
   await window.ready;
 
-  const handle = handlerOf({ agent, window, ended });
+  const handle = handlerOf({ agent, settings, window, ended });
   const server = createServer((request, response) => void serve(handle, request, response));
   rmSync(socket, { force: true });
   server.listen(socket);
@@ -88,6 +95,7 @@ async function serve(
 
 interface Parts {
   readonly agent: AgentSession;
+  readonly settings: OpenSettings;
   readonly window: ReturnType<typeof windowOfPerson>;
   readonly ended: AbortController;
 }
@@ -107,7 +115,7 @@ const whyEnded = {
   stopped: "The session was stopped from outside.",
 } as const;
 
-function handlerOf({ agent, window, ended }: Parts): Handle {
+function handlerOf({ agent, settings, window, ended }: Parts): Handle {
   const now = async () => {
     const read = await agent.read();
     return { ...read, tell: forAgent(read) };
@@ -237,6 +245,9 @@ function handlerOf({ agent, window, ended }: Parts): Handle {
         return answer(request.answers);
       case "comments":
         return comments(request.number);
+      case "settings":
+      case "set":
+        return answerSettings(settings, request, window.settings());
       case "close": {
         const { unsentCount } = await agent.read();
         ended.abort(whyEnded.closed);

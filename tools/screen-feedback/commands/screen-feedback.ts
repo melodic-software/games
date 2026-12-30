@@ -5,12 +5,27 @@ import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 
 import type { Some } from "../core/annotation.ts";
+import { openSettings } from "../core/open-settings.ts";
+import { allowedBy, allRules, readWritten } from "../core/settings.ts";
+import { answerSettings } from "../node/answer-settings.ts";
 import { callProcess, startProcess } from "../node/call-process.ts";
-import { findStore, knownStores, makeStore, type Store, storeIn } from "../node/find-store.ts";
+import {
+  findStore,
+  knownStores,
+  makeStore,
+  type Store,
+  storeIn,
+  workingCopyOf,
+} from "../node/find-store.ts";
 import { exitCodes, type Request, type Response, refusal, type Said } from "../node/requests.ts";
+import { settingsFiles } from "../node/settings-files.ts";
 
+const settableLayers = ["person", "repository", "session"] as const;
 const statuses = ["working", "done", "declined", "question"] as const;
 const example = '{"number":1,"status":"done","words":"Made it wider"}';
+const linesOfSettings = allRules
+  .map(([name, rule]) => `      ${name.padEnd(12)} ${rule.default}  (${allowedBy(rule)})`)
+  .join("\n");
 const help = `A person points at a running page and says what is wrong; you answer, and they see it there.
 
   screen-feedback open <address or file> [--join <browser>]
@@ -31,6 +46,13 @@ const help = `A person points at a running page and says what is wrong; you answ
       Several at once, all or none: [{"number":1,"status":"done","words":"Made it wider"}]
   screen-feedback comments [<number>]
       What was sent so far, or one comment with everything said about it.
+  screen-feedback settings [<name>]
+      What can be set: the value now, who set it, what else is allowed, and mistakes in the files.
+  screen-feedback set <name> [<value>] [--in person|repository|session]
+      Sets it for this person on every page, or for everybody in this repository (screen-feedback.json),
+      or only until this session ends. An open window shows it at once. The person's own choice wins
+      over the repository. Without a value it is put back. The settings and their defaults:
+${linesOfSettings}
   screen-feedback close
       Ends the session and its window. What was said stays.
 
@@ -50,6 +72,7 @@ function readArguments() {
         store: { type: "string" },
         join: { type: "string" },
         for: { type: "string" },
+        in: { type: "string" },
         help: { type: "boolean", short: "h" },
       },
     });
@@ -123,6 +146,17 @@ async function readAnswers(from: string): Promise<Some<Said>> {
   return [first, ...rest];
 }
 
+function setOf(name: string | undefined, text: string | undefined, layer = "person"): Request {
+  const known = settableLayers.find((one) => one === layer);
+  if (name === undefined || !known) {
+    throw new WrongRequest(
+      `Say what to set: set theme own. --in is one of: ${settableLayers.join(", ")}.`,
+    );
+  }
+  const value = text === undefined ? {} : { value: readWritten(name, text) };
+  return { word: "set", name, in: known, ...value };
+}
+
 async function requestOf(words: readonly string[], options: Options): Promise<Request> {
   const [word, first, second, ...others] = words;
   const only = (most: number): void => {
@@ -166,6 +200,12 @@ async function requestOf(words: readonly string[], options: Options): Promise<Re
       return first === undefined
         ? { word }
         : { word, number: numberOf(first, "The number of a comment") };
+    case "settings":
+      only(1);
+      return { word, ...(first !== undefined && { name: first }) };
+    case "set":
+      only(2);
+      return setOf(first, second, options.in);
     case "close":
       only(0);
       return { word };
@@ -188,6 +228,9 @@ async function run(store: Store, request: Request): Promise<Response> {
     return typeof first === "object"
       ? first
       : refusal("The session ended at once. Run the same again.");
+  }
+  if (request.word === "settings" || (request.word === "set" && request.in !== "session")) {
+    return answerSettings(openSettings(settingsFiles(workingCopyOf(store, callerFolder))), request);
   }
   if (response === "died") {
     return refusal(

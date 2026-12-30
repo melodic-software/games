@@ -23,7 +23,10 @@ export function shownAfter(shown: Snapshot, push: Exclude<Push, { type: "snapsho
       const { tool: _before, ...others } = shown;
       return push.tool === undefined ? others : { ...others, tool: push.tool };
     }
+    case "settings":
+      return { ...shown, settings: push.settings };
     case "mark":
+    case "style":
       return shown;
   }
 }

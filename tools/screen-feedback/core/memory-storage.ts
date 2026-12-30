@@ -1,5 +1,7 @@
 import type { Storage, Stored } from "./contracts.ts";
 import type { Comment, Fact, Reply } from "./generated/feedback-log.ts";
+import type { SettingsPlace } from "./open-settings.ts";
+import type { Given } from "./settings.ts";
 
 /** For a page that cannot store anything, and for tests. */
 export function memoryStorage(): Storage {
@@ -23,6 +25,18 @@ export function memoryStorage(): Storage {
     },
     async giveNumber(comment) {
       numberedComments.push(comment);
+    },
+  };
+}
+
+/** The same for settings. */
+export function memorySettings(): SettingsPlace {
+  const given: Record<string, Given> = {};
+  return {
+    read: () => ({ given: { ...given }, mistakes: [] }),
+    keep(layer, name, value) {
+      const { [name]: _before, ...others } = given[layer] ?? {};
+      given[layer] = value === undefined ? others : { ...others, [name]: value };
     },
   };
 }

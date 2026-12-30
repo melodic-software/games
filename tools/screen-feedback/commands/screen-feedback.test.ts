@@ -15,7 +15,12 @@ function run(words: readonly string[], input = "", more: Readonly<Record<string,
   const { INIT_CWD: _own, ...env } = environmentWithoutScreen;
   const { status, stdout } = spawnSync(process.execPath, [command, ...words], {
     cwd: folder,
-    env: { ...env, XDG_STATE_HOME: join(folder, "state"), ...more },
+    env: {
+      ...env,
+      XDG_STATE_HOME: join(folder, "state"),
+      XDG_CONFIG_HOME: join(folder, "config"),
+      ...more,
+    },
     input,
     encoding: "utf8",
   });
@@ -37,6 +42,8 @@ test("a wrong request says what is right, before anything starts", () => {
     [["open", "localhost:5173"], /http:\/\/localhost/],
     [["listen", "--for", "soon"], /--for is a whole number/],
     [["listen", "--fro", "3"], /--fro/],
+    [["set"], /set theme own/],
+    [["set", "theme", "own", "--in", "page"], /person, repository, session/],
     [["lisen"], /--help/],
   ];
   for (const [words, says, input] of wrong) {
@@ -57,6 +64,24 @@ test("without a session nothing waits", () => {
     const { status, stdout } = run(words);
     assert.equal(status, 1);
     assert.match(JSON.parse(stdout).refused, /Open a page first/);
+  }
+});
+
+test("settings can be read and set before a page is open", () => {
+  run(["set", "textSize", "90"]);
+  const covered = JSON.parse(run(["set", "textSize", "130", "--in", "repository"]).stdout);
+  assert.match(covered.note, /does not show/);
+  const back = JSON.parse(run(["set", "textSize"]).stdout);
+  assert.deepEqual([back.settings.textSize.now, back.settings.textSize.from], [130, "repository"]);
+
+  for (const [words, says] of [
+    [["set", "textSize", "95"], /80 to 160 in steps of 10/],
+    [["set", "size", "90"], /There are: theme/],
+    [["set", "theme", "own", "--in", "session"], /Open a page first/],
+  ] as const) {
+    const { status, stdout } = run(words);
+    assert.equal(status, 1);
+    assert.match(JSON.parse(stdout).refused, says);
   }
 });
 

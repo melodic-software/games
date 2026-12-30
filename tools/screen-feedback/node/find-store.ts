@@ -58,6 +58,12 @@ export function makeStore({ folder }: Store, callerFolder: string): void {
   }
 }
 
+/** Where the working copy is that a store is about. */
+export function workingCopyOf({ folder }: Store, callerFolder: string): string {
+  const about = join(folder, nameOfAbout);
+  return existsSync(about) ? readFileSync(about, "utf8") : rootOf(callerFolder);
+}
+
 export function knownStores(): {
   readonly store: Store;
   readonly about: string;

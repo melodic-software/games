@@ -4,12 +4,16 @@ import type { AgentSession, Heard, PersonSession, Presence, Push, Storage } from
 import type { Comment, Fact, Reply } from "./generated/feedback-log.ts";
 import { limits } from "./limits.ts";
 import { batchToAnswer, emptyState, isSent, merge, type State, versionSent } from "./log.ts";
+import type { OpenSettings } from "./open-settings.ts";
 import { waitingBatches } from "./query.ts";
 import { Refused } from "./refused.ts";
 import { newTab } from "./tab.ts";
 
 /** The one place that checks and orders what the person and the agent do. */
-export async function openSession(storage: Storage): Promise<{
+export async function openSession(
+  storage: Storage,
+  settings: OpenSettings,
+): Promise<{
   readonly openTab: () => PersonSession;
   readonly agent: AgentSession;
 }> {
@@ -34,6 +38,12 @@ export async function openSession(storage: Storage): Promise<{
       tab.tell(push);
     }
   }
+
+  settings.onChange(() => {
+    for (const tab of tabs) {
+      tab.tellSettings();
+    }
+  });
 
   function setPresence(now: Presence): void {
     presence = now;
@@ -117,12 +127,15 @@ export async function openSession(storage: Storage): Promise<{
 
   return {
     openTab() {
-      const tab = newTab();
+      const tab = newTab(settings);
       tabs.add(tab);
       return {
         setWriting: tab.setWriting,
         useTool: tab.useTool,
         passMark: tab.passMark,
+        passStyle: tab.passStyle,
+        passSettings: tab.passSettings,
+        set: async (name, value) => settings.set("person", name, value),
         open: (hear, signal) =>
           tab.open(hear, signal, {
             facts,

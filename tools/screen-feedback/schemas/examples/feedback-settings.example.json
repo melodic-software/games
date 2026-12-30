@@ -1,0 +1,7 @@
+{
+  "theme": "own",
+  "colorScheme": "dark",
+  "textSize": 80,
+  "send": "at-once",
+  "shortcut": "Alt+Shift+K"
+}

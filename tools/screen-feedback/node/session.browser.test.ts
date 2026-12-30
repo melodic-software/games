@@ -34,7 +34,10 @@ async function sendAll(person: Person): Promise<void> {
 test("a session that was killed at any step goes on with the next open", inBrowser, async () => {
   await using cleanUp = new AsyncDisposableStack();
   const { open, run, kill } = await openLoop(cleanUp);
-  const goOn = async (): Promise<{ person: Person; unfinished: { number: number }[] }> => {
+  const goOn = async (): Promise<{
+    person: Person;
+    unfinished: { number: number }[];
+  }> => {
     await kill();
     const { exitCode, answer } = await run(["comments"]);
     assert.equal(exitCode, 3);
@@ -160,6 +163,7 @@ test("the session ends some time after its last page was closed", inBrowser, asy
   const { endpoint } = await browser.bind("person");
   const folder = mkdtempSync(join(tmpdir(), "process-"));
   cleanUp.defer(() => rmSync(folder, { recursive: true, force: true }));
+  process.env.XDG_CONFIG_HOME = join(folder, "config");
   const store = storeIn(folder);
   const started = Promise.withResolvers<void>();
   const running = runProcess(store, { started: started.resolve, idle: 2000 });

@@ -1,7 +1,10 @@
 import type { NewAnswer, Some } from "./annotation.ts";
 import type { Gesture, Mark } from "./compose.ts";
 import type { Comment, Fact, Reply } from "./generated/feedback-log.ts";
+import type { PageStyle } from "./page-colors.ts";
 import type { WaitingBatch } from "./query.ts";
+import type { Given, Settings } from "./settings.ts";
+import type { FrameHere } from "./wire.ts";
 
 export interface Stored {
   readonly facts: readonly Fact[];
@@ -34,6 +37,7 @@ export interface Snapshot extends Stored {
   readonly writing?: Writing;
   /** The tool that is active in every document of the tab. */
   readonly tool?: string;
+  readonly settings: Settings;
 }
 export interface Box {
   readonly x: number;
@@ -47,6 +51,11 @@ export interface FrameMark {
   readonly gesture: Gesture;
   readonly box: Box;
 }
+/** How a page in a frame looks, for the document around it. The person may see little else than the frame. */
+export interface FrameStyle {
+  readonly frame: FrameHere;
+  readonly style: PageStyle;
+}
 /** A snapshot comes first. Each later push changes one part of it. */
 export type Push =
   | { readonly type: "snapshot"; readonly snapshot: Snapshot }
@@ -57,7 +66,9 @@ export type Push =
   | { readonly type: "presence"; readonly presence: Presence }
   | { readonly type: "editor"; readonly isOpen: boolean }
   | { readonly type: "tool"; readonly tool?: string }
-  | { readonly type: "mark"; readonly made: FrameMark };
+  | { readonly type: "mark"; readonly made: FrameMark }
+  | { readonly type: "settings"; readonly settings: Settings }
+  | { readonly type: "style"; readonly shown: FrameStyle };
 
 /** What the person can do in one tab. All documents in the tab have one and the same. */
 export interface PersonSession {
@@ -69,6 +80,12 @@ export interface PersonSession {
   useTool(tool: string | undefined): void;
   /** From a frame to the document with the editor. */
   passMark(made: FrameMark): void;
+  /** From a frame to the document with the panel. */
+  passStyle(shown: FrameStyle): void;
+  /** What the page in this tab asks for itself. */
+  passSettings(page: Given): void;
+  /** Sets something for this person on every page. Undefined puts it back. */
+  set(name: string, value: unknown): Promise<void>;
   /** Also how something that was sent is changed or taken back: keep it, then send it. */
   keep(item: Comment | Reply): Promise<void>;
   drop(id: string): Promise<void>;

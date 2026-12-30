@@ -13,6 +13,7 @@ const limit = { timeout: 5000 };
 test("without a page the session ends by itself, and says so to who listens", limit, async (t) => {
   const folder = mkdtempSync(join(tmpdir(), "process-"));
   t.after(() => rmSync(folder, { recursive: true, force: true }));
+  process.env.XDG_CONFIG_HOME = join(folder, "config");
   const store = storeIn(folder);
   const started = Promise.withResolvers<void>();
   const running = runProcess(store, { started: started.resolve, idle: 1000 });

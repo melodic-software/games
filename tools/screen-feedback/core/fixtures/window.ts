@@ -1,10 +1,13 @@
 import type { PersonSession, Snapshot, Storage } from "../contracts.ts";
+import { memorySettings } from "../memory-storage.ts";
+import { openSettings } from "../open-settings.ts";
 import { openSession } from "../session.ts";
 import { shownAfter } from "../snapshot.ts";
 
 export async function openWithOneTab(storage: Storage) {
-  const { openTab, agent } = await openSession(storage);
-  return { openTab, agent, person: openTab() };
+  const settings = openSettings(memorySettings());
+  const { openTab, agent } = await openSession(storage, settings);
+  return { openTab, agent, settings, person: openTab() };
 }
 
 /** What a window shows that knows only what it was told. */

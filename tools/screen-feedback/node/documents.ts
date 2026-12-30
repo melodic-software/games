@@ -2,6 +2,7 @@ import type { CDPSession, Frame, Page } from "playwright-core";
 
 import type { PersonSession } from "../core/contracts.ts";
 import { Refused } from "../core/refused.ts";
+import type { Given as GivenSettings } from "../core/settings.ts";
 import {
   type FramesAround,
   type FromDocument,
@@ -24,6 +25,7 @@ interface Given {
   readonly person: PersonSession;
   readonly used: () => void;
   readonly shown: (isLate: boolean) => void;
+  readonly asks: (page: GivenSettings) => void;
 }
 export interface TabOfPerson {
   /** Puts the newest tool in the place of the one that is there. */
@@ -48,7 +50,7 @@ const isFirstPush = (told: ToDocument): boolean =>
 export async function putToolInto(
   page: Page,
   scripts: Scripts,
-  { person, used, shown }: Given,
+  { person, used, shown, asks }: Given,
 ): Promise<TabOfPerson> {
   const { names } = scripts;
   const documents = new Set<OpenDocument>();
@@ -167,6 +169,12 @@ export async function putToolInto(
         return person.useTool(asked.tool);
       case "mark":
         return passMark(from, asked.made);
+      case "style":
+        return person.passStyle(asked.shown);
+      case "page-settings":
+        return asks(asked.page);
+      case "set":
+        return person.set(asked.name, asked.value);
       case "keep":
         return person.keep(asked.item);
       case "drop":

@@ -23,7 +23,12 @@ export async function makeScripts(
   cleanUp: AsyncDisposableStack,
 ): Promise<Scripts> {
   const name = (): string => `f${randomUUID().replaceAll("-", "")}`;
-  const names: Names = { ask: name(), hear: name(), world: name() };
+  const names: Names = {
+    ask: name(),
+    hear: name(),
+    world: name(),
+    pageSettings: name(),
+  };
   const withNames = (script: string): string =>
     `((NAMES) => {${script}\n})(${JSON.stringify(names)});`;
 

@@ -7,6 +7,7 @@ import { goOnceReached } from "@melodic-software/browser-launcher/go-once-reache
 import type { BrowserContext, Page } from "playwright-core";
 
 import type { PersonSession } from "../core/contracts.ts";
+import type { Given as GivenSettings } from "../core/settings.ts";
 import { putToolInto, type TabOfPerson } from "./documents.ts";
 import { makeScripts } from "./scripts.ts";
 
@@ -33,6 +34,7 @@ export function windowOfPerson({ openTab, changed }: Given) {
   const tabs = new Map<Page, Promise<TabOfPerson>>();
   // Why: the scripts of a page that was there before the tool hear the keys first, and the agent is told so.
   const late = new Set<Page>();
+  const asked = new WeakMap<Page, GivenSettings>();
   let opened: Promise<OpenWindow> | undefined;
   let joined: string | undefined;
   let lastUsed: Page | undefined;
@@ -54,7 +56,11 @@ export function windowOfPerson({ openTab, changed }: Given) {
     };
     const shown = (isLate: boolean): void => void late[isLate ? "add" : "delete"](page);
     const person = openTab();
-    const tab = scripts.then((ready) => putToolInto(page, ready, { person, used, shown }));
+    const asks = (given: GivenSettings): void => {
+      asked.set(page, given);
+      person.passSettings(given);
+    };
+    const tab = scripts.then((ready) => putToolInto(page, ready, { person, used, shown, asks }));
     tabs.set(page, tab);
     changed(tabs.size);
     page.once("close", () => {
@@ -103,6 +109,7 @@ export function windowOfPerson({ openTab, changed }: Given) {
     problemOfTool: (): string | undefined => problemOfTool(),
     address: (): string | undefined => lastUsed?.url(),
     isAt: (address: string): boolean => lastUsed?.url() === addressOf(address),
+    settings: (): GivenSettings | undefined => lastUsed && asked.get(lastUsed),
     isLate: (): boolean => lastUsed !== undefined && late.has(lastUsed),
     canJoin: (join: string): boolean => opened === undefined || joined === join,
     async show(given: string, join?: string): Promise<Shown> {
