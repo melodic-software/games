@@ -100,7 +100,8 @@ export function delivery(notice = word("delivery.ready")) {
         };
         return [
           { node, place: "header", show },
-          { node: key, place: "footer", show: () => undefined },
+          // Why: a panel that is folded shows only its head, and there the way out has to be.
+          { node: key, place: "header", show: () => undefined },
         ];
       },
   };

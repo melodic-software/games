@@ -218,6 +218,7 @@
   min-width: 0;
   min-height: 2.6em;
 }
+.name:has(.whole),
 .desk:not([data-folded]) .name {
   flex-basis: 100%;
 }

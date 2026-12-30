@@ -23,13 +23,20 @@ const settingsFor = (entry: string): InlineConfig & { build: object } => ({
   },
 });
 
+// Why: a browser reads a script in the encoding of its page, and a page may state none.
+const withPlainLetters = (code: string): string =>
+  code.replace(
+    /[^\0-\x7f]/g,
+    (letter) => `\\u${letter.charCodeAt(0).toString(16).padStart(4, "0")}`,
+  );
+
 /** One script that needs nothing from outside: styles, letters and pictures are in it. */
 export async function bundle(entry: string): Promise<string> {
   const [first] = [await build(settingsFor(entry))].flat();
   if (!first || !("output" in first)) {
     throw new Error("The window was not built.");
   }
-  return first.output[0].code;
+  return withPlainLetters(first.output[0].code);
 }
 
 export interface Hears {

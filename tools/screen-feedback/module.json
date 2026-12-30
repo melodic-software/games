@@ -3,7 +3,8 @@
   "summary": "Let a person point at a running page and an agent answer beside it",
   "useWhen": [
     "A person should say what is wrong with a page, a prototype or a game by pointing at it",
-    "An agent should learn at once what was said, and answer in the same place"
+    "An agent should learn at once what was said, and answer in the same place",
+    "People should comment on a page that is online, or on one of a dev server, in their own browser"
   ],
   "start": ["node", "commands/screen-feedback.ts"],
   "pieces": {

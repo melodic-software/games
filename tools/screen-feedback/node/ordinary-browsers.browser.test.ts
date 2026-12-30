@@ -35,6 +35,7 @@ for (const kind of kinds) {
       await person.sees("The makers of this page read this");
       await pointAt(page, person, "#save");
       await person.write("Too small");
+      await person.sees("↵");
       // Why: a browser can send such a request again by itself.
       service.faults.push("lost-answer", "lost-answer");
       await page.keyboard.press("Control+Enter");
@@ -53,6 +54,35 @@ for (const kind of kinds) {
         first?.message ?? "",
         /^Too small\n\nComment [0-9a-f]{12}\nAbout: #save, "\[Save\]"\nVersion: 3f2a91c$/,
       );
+    });
+
+    test("in a narrow window the notice hides no key, and there is a way out", here, async () => {
+      await using cleanUp = new AsyncDisposableStack();
+      const { open, service } = await openHosted(kind, cleanUp);
+      const { page, person } = await open("/page");
+      await page.setViewportSize({ width: 360, height: 740 });
+      await page.reload();
+      await pointAt(page, person, "#save");
+      await person.write("Too small");
+      service.faults.push("lost-answer", "lost-answer");
+      await page.keyboard.press("Control+Enter");
+      await person.sees("Not arrived yet");
+      const covered = await person.look((root) => {
+        const says = root.querySelector(".presence-says")?.getBoundingClientRect() ?? new DOMRect();
+        const keys = [...root.querySelectorAll(".desk header button")];
+        return keys
+          .filter((key) => key.checkVisibility())
+          .filter((key) => {
+            const { left, right, top, bottom } = key.getBoundingClientRect();
+            return left < says.right && right > says.left && top < says.bottom && bottom > says.top;
+          })
+          .map((key) => key.textContent);
+      });
+      assert.deepEqual(covered, []);
+      service.faults.length = 0;
+      await person.press("Try again");
+      await person.seesNoLonger("Not arrived yet");
+      assert.equal(service.entries.length, 1);
     });
 
     test("what is not sent outlives the page, and all windows know it", here, async () => {
