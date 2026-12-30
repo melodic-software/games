@@ -6,6 +6,13 @@
   "pictures.most": "At most {$most} pictures fit here.",
   "pictures.alone": "Look at the picture.",
 
+  "files.add": "Add files",
+  "files.addHow": "Add files: choose them, paste them, or drop them here",
+  "files.leaveOut": "Leave out {$name}",
+  "files.kinds": "{$name} cannot go with it. Its kind of file is not taken here, or it cannot be read.",
+  "files.tooLarge": "{$name} is too large to go with it.",
+  "files.most": "At most {$most} files fit here.",
+
   "letters.left": "Letters left: {$count}",
   "letters.over": "Too long by {$count}, at most {$most} letters. Nothing is lost.",
 

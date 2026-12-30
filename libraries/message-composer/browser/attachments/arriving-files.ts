@@ -1,19 +1,23 @@
+/** Where a paste is heard: the whole page, or the root of the box when a paste does not leave it. */
+export type PasteTarget = Document | ShadowRoot;
 interface Places {
   readonly box: HTMLElement;
   readonly field: HTMLElement;
+  readonly pasteOn: PasteTarget | undefined;
   readonly take: (files: readonly File[]) => void;
 }
 
 const holdsFiles = ({ dataTransfer }: DragEvent): boolean =>
   [...(dataTransfer?.items ?? [])].some(({ kind }) => kind === "file");
 
-/** Hears of files that are pasted anywhere on the page, or dropped on the box. */
-export function hearFiles({ box, field, take }: Places): () => void {
+/** Hears of files that are pasted anywhere in `pasteOn`, or dropped on the box. */
+export function hearFiles({ box, field, pasteOn = document, take }: Places): () => void {
   const over = new AbortController();
   const { signal } = over;
-  document.addEventListener(
+  pasteOn.addEventListener(
     "paste",
-    (event) => {
+    (heard) => {
+      const event = heard as ClipboardEvent;
       const [into] = event.composedPath();
       const isForAnother =
         into !== field && into instanceof Element && into.matches("input, textarea");

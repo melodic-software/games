@@ -1,7 +1,7 @@
 import { icon, make } from "@melodic-software/design-system";
 
 import { word } from "../strings.ts";
-import { hearFiles } from "./arriving-files.ts";
+import { hearFiles, type PasteTarget } from "./arriving-files.ts";
 import type { PictureLimits, PictureSigns } from "./limits.ts";
 import { chosenKinds, pictureFrom } from "./resize-image.ts";
 
@@ -10,6 +10,7 @@ interface Given {
   readonly field: HTMLElement;
   readonly limits: PictureLimits;
   readonly signs: PictureSigns;
+  readonly pasteOn: PasteTarget | undefined;
   readonly tell: (words: string) => void;
   readonly changed: () => void;
 }
@@ -27,45 +28,55 @@ export interface ChosenPictures {
 }
 interface Shown {
   readonly picture: Blob;
-  readonly address: string;
+  readonly key: HTMLElement;
+}
+
+function smallOf(picture: Blob): HTMLElement {
+  const canvas = make("canvas");
+  createImageBitmap(picture).then((drawn) => {
+    canvas.width = drawn.width;
+    canvas.height = drawn.height;
+    canvas.getContext("2d")?.drawImage(drawn, 0, 0);
+    drawn.close();
+  }, reportError);
+  return canvas;
 }
 
 export function choosePictures(given: Given): ChosenPictures {
-  const { box, field, limits, signs, tell, changed } = given;
+  const { box, field, limits, signs, pasteOn, tell, changed } = given;
+  const { otherFiles } = limits;
+  const noun = otherFiles ? "files" : "pictures";
   const shown = make("div", { class: "writing-pictures" });
   let chosen: readonly Shown[] = [];
   let reading: Promise<void> = Promise.resolve();
   let coming = 0;
 
   const pictures = (): readonly Blob[] => chosen.map(({ picture }) => picture);
-  const keyOf = ({ picture, address }: Shown): HTMLElement =>
-    make(
+  const isOther = ({ type }: Blob): boolean => otherFiles?.kinds.includes(type) ?? false;
+  function keyOf(picture: Blob): HTMLElement {
+    const shownName = picture instanceof File ? picture.name : picture.type;
+    const name = isOther(picture) ? shownName : undefined;
+    return make(
       "button",
       {
         type: "button",
         class: "writing-drop",
-        "aria-label": word("pictures.leaveOut"),
+        "aria-label":
+          name === undefined ? word("pictures.leaveOut") : word("files.leaveOut", { name }),
         onclick: () => leaveOut(picture),
       },
-      make("img", { src: address, alt: "" }),
+      name === undefined ? smallOf(picture) : make("span", { class: "writing-name" }, name),
       signs.leaveOut === undefined
         ? icon("close")
         : make("span", { class: "writing-sign", "aria-hidden": "true" }, signs.leaveOut),
     );
+  }
   function put(next: readonly Blob[]): void {
-    for (const { picture, address } of chosen) {
-      if (!next.includes(picture)) {
-        URL.revokeObjectURL(address);
-      }
-    }
     chosen = next.map(
       (picture) =>
-        chosen.find((one) => one.picture === picture) ?? {
-          picture,
-          address: URL.createObjectURL(picture),
-        },
+        chosen.find((one) => one.picture === picture) ?? { picture, key: keyOf(picture) },
     );
-    shown.replaceChildren(...chosen.map(keyOf));
+    shown.replaceChildren(...chosen.map(({ key }) => key));
     changed();
   }
   function leaveOut(picture: Blob): void {
@@ -77,13 +88,16 @@ export function choosePictures(given: Given): ChosenPictures {
     }
   }
   async function takeOne(file: File): Promise<void> {
-    const picture = await pictureFrom(file, limits);
-    if (!picture) {
-      tell(word("pictures.kinds"));
+    const { name, size } = file;
+    const taken = isOther(file) ? file : await pictureFrom(file, limits);
+    if (!taken) {
+      tell(word(`${noun}.kinds`, { name }));
+    } else if (otherFiles && taken === file && size > otherFiles.mostBytes) {
+      tell(word("files.tooLarge", { name }));
     } else if (chosen.length >= limits.most) {
-      tell(word("pictures.most", { most: limits.most }));
+      tell(word(`${noun}.most`, { most: limits.most }));
     } else {
-      put([...pictures(), picture]);
+      put([...pictures(), taken]);
     }
   }
   function take(files: readonly File[]): void {
@@ -102,7 +116,7 @@ export function choosePictures(given: Given): ChosenPictures {
     type: "file",
     multiple: true,
     hidden: true,
-    accept: chosenKinds.join(","),
+    accept: [...chosenKinds, ...(otherFiles?.kinds ?? [])].join(","),
     onchange() {
       const picked = [...(files.files ?? [])];
       files.value = "";
@@ -114,8 +128,8 @@ export function choosePictures(given: Given): ChosenPictures {
     {
       type: "button",
       class: "writing-add",
-      title: signs.addHow ?? word("pictures.addHow"),
-      "aria-label": word("pictures.add"),
+      title: signs.addHow ?? word(`${noun}.addHow`),
+      "aria-label": word(`${noun}.add`),
       onclick: () => files.click(),
     },
     icon("clip"),
@@ -133,6 +147,6 @@ export function choosePictures(given: Given): ChosenPictures {
     },
     put,
     drop: (gone) => put(pictures().filter((one) => !gone.includes(one))),
-    dispose: hearFiles({ box, field, take }),
+    dispose: hearFiles({ box, field, pasteOn, take }),
   };
 }

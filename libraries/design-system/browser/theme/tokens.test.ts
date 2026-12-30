@@ -7,6 +7,7 @@ import { wcagContrast } from "culori";
 
 import { lookText } from "../../node/css-bundle.ts";
 import colors from "./colors.json" with { type: "json" };
+import light from "./light-colors.json" with { type: "json" };
 
 type Color = keyof typeof colors;
 type Pairs = Readonly<Partial<Record<Color, readonly Color[]>>>;
@@ -40,10 +41,27 @@ const shapes: Pairs = {
   changed: ["slot"],
 };
 
-const tooPale = (pairs: Pairs, least: number): string[] =>
+const lightWords: Pairs = {
+  ...words,
+  "on-paint": ["paint", "paint-lit", "paint-deep", "slot", "table-lit"],
+  "on-cap": ["cap", "cap-lit", "cap-down"],
+  "on-mark": ["other", "best", "usable", "changed", "ink"],
+  usable: ["paint", "glass", "table", "table-lit"],
+};
+const lightShapes: Pairs = {
+  ...shapes,
+  cap: [],
+  "paint-edge": ["paint", "paint-deep", "slot", "table", "table-lit", "glass", "cap", "sheet"],
+  best: ["paint"],
+  other: ["paint", "glass"],
+  "sheet-edge": ["sheet"],
+  "lamp-on": ["cap-down"],
+};
+
+const tooPale = (pairs: Pairs, least: number, set = colors): string[] =>
   Object.entries(pairs).flatMap(([front, backs]) =>
     backs
-      .map((back) => ({ back, contrast: wcagContrast(colors[front as Color], colors[back]) }))
+      .map((back) => ({ back, contrast: wcagContrast(set[front as Color], set[back]) }))
       .filter(({ contrast }) => contrast < least)
       .map(({ back, contrast }) => `${front} on ${back}: ${contrast.toFixed(2)}`),
   );
@@ -51,6 +69,11 @@ const tooPale = (pairs: Pairs, least: number): string[] =>
 test("Words were too pale to read on what was behind them.", () => {
   assert.deepEqual(tooPale(words, readable), []);
   assert.deepEqual(tooPale(shapes, visible), []);
+});
+
+test("words and the edges of controls are seen in the light set too", () => {
+  assert.deepEqual(tooPale(lightWords, readable, light), []);
+  assert.deepEqual(tooPale(lightShapes, visible, light), []);
 });
 
 const part = dirname(import.meta.dirname);

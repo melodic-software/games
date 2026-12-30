@@ -3,6 +3,7 @@
   "paint-lit": "#2e6863",
   "paint-deep": "#1b4744",
   "paint-shine": "#5c958e",
+  "paint-edge": "#0000",
   "groove-dark": "#1a4642",
   "groove-lit": "#3f7a74",
   "slot": "#0d1c1a",

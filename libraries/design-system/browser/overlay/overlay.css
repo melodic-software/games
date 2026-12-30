@@ -108,6 +108,7 @@ a {
   color: var(--on-glass);
   border-radius: var(--round);
   box-shadow:
+    var(--edge-line),
     inset 0 1px 3px var(--shade-deep),
     0 1px 0 var(--groove-lit);
 }
