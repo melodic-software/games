@@ -22,16 +22,40 @@ function computeLineStarts(text: string): number[] {
   return starts;
 }
 
+function utf8CodePointWidth(codePoint: number): number {
+  if (codePoint <= 0x7f) {
+    return 1;
+  }
+  if (codePoint <= 0x7ff) {
+    return 2;
+  }
+  return codePoint <= 0xffff ? 3 : 4;
+}
+
+function advanceUtf8Bytes(text: string, lineStart: number, byteDelta: number): number {
+  let pos = lineStart;
+  let bytes = 0;
+  while (pos < text.length && bytes < byteDelta && text.charCodeAt(pos) !== 10) {
+    const codePoint = text.codePointAt(pos);
+    if (codePoint === undefined) {
+      break;
+    }
+    bytes += utf8CodePointWidth(codePoint);
+    pos += codePoint > 0xffff ? 2 : 1;
+  }
+  return pos;
+}
+
 function toOffset(
+  text: string,
   lineStarts: readonly number[],
-  textLength: number,
   lineNum: number,
   column: number,
 ): number {
   const lineIndex = Math.max(0, Math.min(lineNum - 1, lineStarts.length - 1));
   const lineStart = lineStarts[lineIndex] ?? 0;
-  const colDelta = lineNum > 1 ? Math.max(0, column - 2) : Math.max(0, column - 1);
-  return Math.max(0, Math.min(textLength, lineStart + colDelta));
+  const byteDelta = lineNum > 1 ? Math.max(0, column - 2) : Math.max(0, column - 1);
+  return advanceUtf8Bytes(text, lineStart, byteDelta);
 }
 
 const positiveInt = (value: unknown, fallback: number, min = 1): number =>
@@ -39,8 +63,8 @@ const positiveInt = (value: unknown, fallback: number, min = 1): number =>
 
 function toGitleaksFinding(
   entry: RawGitleaksItem,
+  text: string,
   lineStarts: readonly number[],
-  textLength: number,
 ): RedactionFinding {
   const ruleId =
     typeof entry.RuleID === "string" && entry.RuleID.length > 0 ? entry.RuleID : "gitleaks-secret";
@@ -48,8 +72,8 @@ function toGitleaksFinding(
   const endLine = positiveInt(entry.EndLine, startLine, startLine);
   const startCol = positiveInt(entry.StartColumn, 1);
   const endCol = positiveInt(entry.EndColumn, startCol);
-  const start = toOffset(lineStarts, textLength, startLine, startCol);
-  const end = Math.max(start, toOffset(lineStarts, textLength, endLine, endCol + 1));
+  const start = toOffset(text, lineStarts, startLine, startCol);
+  const end = Math.max(start, toOffset(text, lineStarts, endLine, endCol + 1));
   return {
     ruleId,
     category: "secret",
@@ -68,7 +92,7 @@ function parseGitleaksFindings(rawJson: string, text: string): RedactionFinding[
   }
   const lineStarts = computeLineStarts(text);
   return (parsed as readonly RawGitleaksItem[]).map((entry) =>
-    toGitleaksFinding(entry, lineStarts, text.length),
+    toGitleaksFinding(entry, text, lineStarts),
   );
 }
 

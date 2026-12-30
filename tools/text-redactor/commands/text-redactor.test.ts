@@ -159,6 +159,86 @@ test("scan exits 1 on --fail-on-findings, degrades cleanly without gitleaks, and
   assert.equal(ocrOut.totalFindings, 1);
 });
 
+test("ocr-scan rejects invalid numeric flags with exit 2 and scan respects policy secret toggles", async () => {
+  const ocrBins = { ffmpeg: "/usr/bin/ffmpeg", tesseract: "/usr/bin/tesseract" };
+  for (const badArgs of [
+    ["ocr-scan", "--in", "clip.mp4", "--fps", "0"],
+    ["ocr-scan", "--in", "clip.mp4", "--fps", "-1"],
+    ["ocr-scan", "--in", "clip.mp4", "--fps", "NaN"],
+    ["ocr-scan", "--in", "clip.mp4", "--fps", "10abc"],
+    ["ocr-scan", "--in", "clip.mp4", "--max-frames", "0"],
+    ["ocr-scan", "--in", "clip.mp4", "--max-frames", "-1"],
+    ["ocr-scan", "--in", "clip.mp4", "--max-frames", "10abc"],
+    ["ocr-scan", "--in", "clip.mp4", "--max-frames", "1.5"],
+  ]) {
+    const run = makeRuntime({ binaries: ocrBins });
+    assert.equal(
+      await runCli(badArgs, run.rt),
+      EXIT_MISSING_DEPENDENCY,
+      `expected exit 2 for ${badArgs.join(" ")}`,
+    );
+  }
+
+  let gitleaksCalled = 0;
+  const basePolicy = defaultPolicy();
+  const baseRun = makeRuntime({
+    binaries: { gitleaks: "/usr/local/bin/gitleaks" },
+    stdinText: "clean text",
+  });
+  const disabledSecretsRt: CliRuntime = {
+    ...baseRun.rt,
+    policy: { ...basePolicy, secrets: { ...basePolicy.secrets, enabled: false } },
+    gitleaksPort: {
+      id: "gitleaks",
+      scanText: async () => {
+        gitleaksCalled += 1;
+        return [
+          {
+            ruleId: "custom-rule",
+            category: "secret",
+            start: 0,
+            end: 5,
+            line: 1,
+            fingerprint: "0123456789abcdef",
+            source: "gitleaks",
+          },
+        ];
+      },
+    },
+  };
+  assert.equal(await runCli(["scan", "--json"], disabledSecretsRt), 0);
+  assert.equal(gitleaksCalled, 0);
+
+  const filteredRun = makeRuntime({
+    binaries: { gitleaks: "/usr/local/bin/gitleaks" },
+    stdinText: "clean text",
+  });
+  const filteredRt: CliRuntime = {
+    ...filteredRun.rt,
+    policy: {
+      ...basePolicy,
+      secrets: { ...basePolicy.secrets, disabledRuleIds: ["suppressed-rule"] },
+    },
+    gitleaksPort: {
+      id: "gitleaks",
+      scanText: async () => [
+        {
+          ruleId: "suppressed-rule",
+          category: "secret",
+          start: 0,
+          end: 5,
+          line: 1,
+          fingerprint: "0123456789abcdef",
+          source: "gitleaks",
+        },
+      ],
+    },
+  };
+  assert.equal(await runCli(["scan", "--fail-on-findings", "--json"], filteredRt), 0);
+  const filteredJson = JSON.parse(filteredRun.out()) as { readonly findingsCount: number };
+  assert.equal(filteredJson.findingsCount, 0);
+});
+
 test("E2E smoke: CLI --help, stdin pipe redact, and stripped-PATH preflight --json", async () => {
   const helpRun = await execSubprocess({
     command: process.execPath,

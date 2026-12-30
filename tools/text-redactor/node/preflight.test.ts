@@ -1,8 +1,12 @@
 import assert from "node:assert/strict";
+import { chmod, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import test from "node:test";
 
-import type { BinaryProbePort } from "../core/ports.ts";
+import type { BinaryProbePort, ExecOutcome, ExecSpec, ProcessRunnerPort } from "../core/ports.ts";
 import {
+  createBinaryProbe,
   EXIT_MISSING_DEPENDENCY,
   formatMissingDependency,
   GITLEAKS_DEP,
@@ -70,5 +74,42 @@ test("OCR dependencies fail fast with exit code 2 and exact Install hints when m
   assert.equal(check.ok, false);
   if (!check.ok) {
     assert.equal(check.mode, "preferred_graceful_degrade");
+  }
+});
+
+test("createBinaryProbe skips directories on PATH and forwards custom env to runner", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "text-redactor-probe-"));
+  try {
+    await mkdir(join(dir, "gitleaks"));
+    const realBin = join(dir, "fake-tool");
+    await writeFile(realBin, "#!/bin/sh\necho 2.3.4\n", "utf8");
+    await chmod(realBin, 0o755);
+
+    const calls: ExecSpec[] = [];
+    const runner: ProcessRunnerPort = {
+      run: async (spec): Promise<ExecOutcome> => {
+        calls.push(spec);
+        return {
+          exitCode: 0,
+          stdout: "2.3.4\n",
+          stderr: "",
+          timedOut: false,
+          missingBinary: false,
+        };
+      },
+    };
+    const customEnv: NodeJS.ProcessEnv = { PATH: dir, CUSTOM_FLAG: "yes" };
+    const probe = createBinaryProbe(runner, customEnv);
+
+    assert.equal(await probe.locate("gitleaks"), undefined);
+    assert.equal(await probe.locate("fake-tool"), realBin);
+
+    const res = await probe.checkVersion("fake-tool", ["--version"]);
+    assert.equal(res.found, true);
+    assert.equal(res.version, "2.3.4");
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0]?.env, customEnv);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
   }
 });

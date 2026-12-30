@@ -51,6 +51,38 @@ test("gitleaks-adapter invokes stdin with --redact and emits zero raw secret val
   assert.equal(JSON.stringify(findings).includes(token), false);
 });
 
+test("gitleaks-adapter maps UTF-8 byte columns with multi-byte characters and emoji to exact UTF-16 offsets", async () => {
+  const token = ["ghp", "_", "A1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p6Q7r8"].join("");
+  const cases = [
+    { input: `café 🚀 token=${token}\n`, startLine: 1, startCol: 18, endCol: 57 },
+    { input: `line1\ncafé 🚀 token=${token}\n`, startLine: 2, startCol: 19, endCol: 58 },
+  ];
+  for (const item of cases) {
+    const runner: ProcessRunnerPort = {
+      run: async (): Promise<ExecOutcome> => ({
+        exitCode: 3,
+        stdout: JSON.stringify([
+          {
+            RuleID: "github-pat",
+            StartLine: item.startLine,
+            EndLine: item.startLine,
+            StartColumn: item.startCol,
+            EndColumn: item.endCol,
+            Match: "REDACTED",
+            Secret: "REDACTED",
+          },
+        ]),
+        stderr: "",
+        timedOut: false,
+        missingBinary: false,
+      }),
+    };
+    const [finding] = await createGitleaksAdapter(runner).scanText(item.input);
+    assert.ok(finding);
+    assert.equal(item.input.slice(finding.start, finding.end), token);
+  }
+});
+
 test("ocr-adapter isolates staging directory for video frames and pipes OCR text through SSOT redactor", async () => {
   const baseDir = await mkdtemp(join(tmpdir(), "text-redactor-ocr-test-"));
   const unrelatedFile = join(baseDir, "unrelated.png");

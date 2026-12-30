@@ -1,4 +1,4 @@
-import { accessSync, constants as fsConstants } from "node:fs";
+import { accessSync, constants as fsConstants, statSync } from "node:fs";
 import { delimiter, join } from "node:path";
 
 import type {
@@ -83,6 +83,9 @@ const PROBE_TIMEOUT_MS = 8_000;
 
 function canExecute(filePath: string): boolean {
   try {
+    if (!statSync(filePath).isFile()) {
+      return false;
+    }
     accessSync(filePath, fsConstants.X_OK);
     return true;
   } catch {
@@ -124,6 +127,7 @@ export function createBinaryProbe(
         command: resolvedPath,
         args,
         timeoutMs: PROBE_TIMEOUT_MS,
+        env,
       });
       if (outcome.missingBinary || outcome.exitCode !== 0) {
         return {
