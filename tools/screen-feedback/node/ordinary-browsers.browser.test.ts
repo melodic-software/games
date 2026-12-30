@@ -220,20 +220,31 @@ for (const kind of kinds) {
       },
     );
 
-    test("a comment that is on its way arrives although the tab is closed", here, async () => {
-      await using cleanUp = new AsyncDisposableStack();
-      const { open, service, pace } = await openHosted(kind, cleanUp);
-      const { page, person } = await open("/page");
-      await pointAt(page, person, "#save");
-      await person.write("Too small");
-      await person.sees("↵");
-      pace.milliseconds = 500;
-      const leaves = page.waitForRequest(/intake/);
-      await page.keyboard.press("Control+Enter");
-      await leaves;
-      await page.close();
-      assert.equal(await valueAtLast(async () => service.entries.length, 1), 1);
-    });
+    test(
+      "all that waits arrives when the tab is closed, and the next visit does not count it again",
+      here,
+      async () => {
+        await using cleanUp = new AsyncDisposableStack();
+        const { load, open, service, pace, taken } = await openHosted(kind, cleanUp);
+        const { page, person } = await open("/page");
+        const all = ["One", "Two", "Three", "Four"];
+        for (const words of all) {
+          await person.press("Say what you want");
+          await person.write(words);
+          await page.keyboard.press("Enter");
+          await person.sees(words);
+        }
+        pace.milliseconds = 500;
+        await person.press("Send all");
+        await person.sees("Waiting to go out");
+        await page.close();
+        assert.equal(await valueAtLast(async () => taken.length, all.length), all.length);
+        const { page: next } = await load("/page");
+        await toolStands(next);
+        assert.equal(await valueAtLast(async () => service.entries.length, all.length), all.length);
+        assert.equal(taken.length, all.length);
+      },
+    );
 
     test("the page hears nothing, and words that are dictated may come late", here, async () => {
       await using cleanUp = new AsyncDisposableStack();

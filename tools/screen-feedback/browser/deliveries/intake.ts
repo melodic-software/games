@@ -2,6 +2,7 @@ import { aboutOf, pageOf } from "../../core/about.ts";
 import type { Arrival, Delivery } from "../../core/deliver.ts";
 import type { Comment, Reply } from "../../core/generated/feedback-log.ts";
 import { threadIdOf } from "../../core/log.ts";
+import type { WaitingBatch } from "../../core/query.ts";
 import { wordsOf } from "../../core/words.ts";
 
 export interface Intake {
@@ -10,40 +11,55 @@ export interface Intake {
   readonly target?: number;
 }
 
-const patienceMilliseconds = 30_000;
+/** Whoever has no answer by then can ask again. */
+export const patienceMilliseconds = 30_000;
 const refusedHere: readonly number[] = [400, 413, 422];
 const deniedHere: readonly number[] = [401, 403];
 // Why: no date can be later.
 const latestTime = 8.64e15;
-// Why: a browser refuses more than 64 KiB in a request that may outlive its page.
+// Why: a browser refuses more than 64 KiB in all requests together that may outlive their page.
 const mostBytesToOutlive = 60_000;
 
+const sizeOf = (body: string): number => new TextEncoder().encode(body).length;
+
 /** The service that writes each comment into an issue. It takes one for each request, so a failure repeats only that one. */
-export const intake = ({ endpoint, repository, target }: Intake): Delivery => ({
-  async send({ id, items: [item] }) {
-    const body = JSON.stringify({
-      id: id.replace(/^urn:uuid:/, ""),
-      repository,
-      ...(target !== undefined && { targetNumber: target }),
-      ...tell(item),
-    });
-    try {
-      const response = await fetch(endpoint, {
-        method: "POST",
-        credentials: "include",
-        headers: { "content-type": "application/json" },
-        body,
-        keepalive: new Blob([body]).size <= mostBytesToOutlive,
-        // Why: where a sign-in has ended, the way leads to a page elsewhere, and nobody could follow it from here.
-        redirect: "manual",
-        signal: AbortSignal.timeout(patienceMilliseconds),
-      });
-      return await arrivalOf(response);
-    } catch {
-      return { is: "unknown" };
-    }
-  },
-});
+export function intake({ endpoint, repository, target }: Intake): Delivery {
+  let bytesOnTheWay = 0;
+
+  function bodyOf({ id, items: [item] }: WaitingBatch): string {
+    const about = { repository, ...(target !== undefined && { targetNumber: target }) };
+    const said = { id: id.replace(/^urn:uuid:/, ""), ...about, ...tell(item) };
+    return JSON.stringify(said);
+  }
+  const fits = (body: string): boolean => bytesOnTheWay + sizeOf(body) <= mostBytesToOutlive;
+
+  return {
+    outlivesPage: (batch) => fits(bodyOf(batch)),
+    async send(batch) {
+      const body = bodyOf(batch);
+      const keepalive = fits(body);
+      const counted = keepalive ? sizeOf(body) : 0;
+      bytesOnTheWay += counted;
+      try {
+        const response = await fetch(endpoint, {
+          method: "POST",
+          credentials: "include",
+          headers: { "content-type": "application/json" },
+          body,
+          keepalive,
+          // Why: where a sign-in has ended, the way leads to a page elsewhere, and nobody could follow it from here.
+          redirect: "manual",
+          signal: AbortSignal.timeout(patienceMilliseconds),
+        });
+        return await arrivalOf(response);
+      } catch {
+        return { is: "unknown" };
+      } finally {
+        bytesOnTheWay -= counted;
+      }
+    },
+  };
+}
 
 async function arrivalOf(response: Response): Promise<Arrival> {
   const { status, headers, type } = response;

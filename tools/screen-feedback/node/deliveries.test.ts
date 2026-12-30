@@ -6,10 +6,11 @@ import { setImmediate } from "node:timers/promises";
 
 import * as fc from "fast-check";
 
-import { intake } from "../browser/deliveries/intake.ts";
+import { intake, patienceMilliseconds } from "../browser/deliveries/intake.ts";
 import { indexedDbStorage } from "../browser/storage/indexed-db.ts";
+import { onTheWayIn } from "../browser/storage/on-the-way.ts";
 import type { PersonSession, Storage } from "../core/contracts.ts";
-import { type Deliveries, openDeliveries } from "../core/deliver.ts";
+import { type Deliveries, type OnTheWay, openDeliveries } from "../core/deliver.ts";
 import { comment, id, reply, target, withdrawn } from "../core/fixtures/conversation.ts";
 import { openWithOneTab, windowIn } from "../core/fixtures/window.ts";
 import { memoryStorage } from "../core/memory-storage.ts";
@@ -19,15 +20,24 @@ import { valueAtLast } from "./fixtures/value-at-last.ts";
 const { fetch } = globalThis;
 let service: SmallService;
 const onTheirWay = new Set<string>();
+const asked = new Set<string>();
+const kept = new Map<string, string>();
+globalThis.localStorage = {
+  getItem: (key: string) => kept.get(key) ?? null,
+  setItem: (key: string, text: string) => void kept.set(key, text),
+  removeItem: (key: string) => void kept.delete(key),
+} as Storage & typeof localStorage;
 let meetings = 0;
 let requests = 0;
 beforeEach(() => {
   mock.timers.enable({ apis: ["setTimeout", "Date"], now: Date.now() });
   requests = 0;
+  kept.clear();
   service = smallService();
   globalThis.fetch = async (_address, init) => {
     const body = String(init?.body);
     requests += 1;
+    asked.add(body);
     // Why: the real service can count two requests with one id that arrive at the same moment.
     meetings += Number(onTheirWay.has(body));
     onTheirWay.add(body);
@@ -43,29 +53,76 @@ beforeEach(() => {
 });
 afterEach(() => {
   mock.timers.reset();
+  meetings = 0;
   globalThis.fetch = fetch;
 });
 
 async function openWindow(storage: Storage, name = "delivery") {
-  const { person, agent } = await openWithOneTab(storage, { itemsInBatch: 1 });
+  let isGone = false;
+  const all = onTheWayIn(name, patienceMilliseconds);
+  // Why: a page that is gone notes nothing more, but its requests go on.
+  const onTheWay: OnTheWay = {
+    until: all.until,
+    begin: (batch) => isGone || all.begin(batch),
+    end: (batch) => isGone || all.end(batch),
+  };
+  const whileHere =
+    <Given>(write: (given: Given) => Promise<void>) =>
+    async (given: Given): Promise<void> => {
+      if (isGone) {
+        throw new Error("The page is gone.");
+      }
+      await write(given);
+    };
+  const own = {
+    ...storage,
+    append: whileHere(storage.append),
+    keep: whileHere(storage.keep),
+    drop: whileHere(storage.drop),
+    giveNumber: whileHere(storage.giveNumber),
+  };
+  const { person, agent } = await openWithOneTab(own, { itemsInBatch: 1 });
   let now: Deliveries | undefined;
-  const deliveries = openDeliveries({
+  const { deliver, tryAgain, sendBeforeLeaving } = openDeliveries({
     agent,
     delivery: intake({
       endpoint: "http://service/v1/intake",
       repository: "example/app",
       target: 12,
     }),
+    onTheWay,
     alone: async (act) => navigator.locks.request(name, act),
     changed: (next) => {
       now = next;
     },
   });
-  const { deliver, tryAgain } = deliveries;
-  return { person, shown: windowIn(person), deliver, tryAgain, now: () => now };
+  return {
+    deliver,
+    tryAgain,
+    sendBeforeLeaving,
+    person,
+    shown: windowIn(person),
+    now: () => now,
+    end(): void {
+      sendBeforeLeaving();
+      isGone = true;
+    },
+  };
 }
 const sendAll = (person: PersonSession, shown: ReturnType<typeof windowIn>): Promise<void> =>
   person.send(shown().unsent.map((item) => item.id));
+let visits = 0;
+async function stepsOf(count: number): Promise<void> {
+  for (let at = 0; at < count; at += 1) {
+    await setImmediate();
+  }
+}
+// Why: no request takes longer than a page waits for it.
+async function answersCome(): Promise<void> {
+  while (onTheirWay.size > 0) {
+    await setImmediate();
+  }
+}
 const firstLines = (): string[] =>
   service.entries.map(({ message }) => message.split("\n")[0] ?? "");
 
@@ -199,16 +256,129 @@ test("the service gets the words first, and then what they are about", async () 
   assert.ok(ids.every((one) => /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(one)));
 });
 
+test("a page that is left sends all that waits at once, and the next visit counts nothing twice", async () => {
+  await fc.assert(
+    fc.asyncProperty(
+      fc.integer({ min: 1, max: 6 }),
+      fc.nat(60),
+      fc.nat(30),
+      fc.array(fc.option(fc.constantFrom(...faults)), { maxLength: 6 }),
+      async (count, stepsBeforeClosing, stepsBeforeNextVisit, given) => {
+        service = smallService();
+        service.faults.push(...(given as Fault[]));
+        kept.clear();
+        asked.clear();
+        visits += 1;
+        const place = `visit ${visits}`;
+        const words = Array.from({ length: count }, (_, index) => `Words ${index + 1}`);
+        const storage = await indexedDbStorage(place);
+        const first = await openWindow(storage, `${place} delivery`);
+        for (const [index, said] of words.entries()) {
+          await first.person.keep(comment(index + 1, said));
+        }
+        let isSent = false;
+        void sendAll(first.person, first.shown).then(
+          () => {
+            isSent = true;
+            return first.deliver();
+          },
+          () => undefined,
+        );
+        await stepsOf(stepsBeforeClosing);
+        first.end();
+        if (isSent && given.every((fault) => fault === null)) {
+          assert.equal(asked.size, count, "nothing waits for the next visit");
+        }
+        await stepsOf(stepsBeforeNextVisit);
+
+        const storageOfNext = await indexedDbStorage(place);
+        const second = await openWindow(storageOfNext, `${place} delivery`);
+        await second.deliver();
+        await answersCome();
+        service.faults.length = 0;
+        mock.timers.tick(patienceMilliseconds * 2);
+        await sendAll(second.person, second.shown);
+        await second.tryAgain();
+        assert.equal(service.entries.length, count, "none arrives twice");
+        assert.deepEqual(new Set(firstLines()), new Set(words), "all arrive");
+        assert.equal(meetings, 0, "none is sent while it is still on its way");
+        assert.deepEqual(second.now(), { isSending: false, refused: [] });
+        storage[Symbol.dispose]();
+        storageOfNext[Symbol.dispose]();
+      },
+    ),
+    { seed: 7, numRuns: 300 },
+  );
+});
+
+test("what is on its way together with a page that is left stays below the limit of browsers", async () => {
+  const { person, shown, deliver, end } = await openWindow(memoryStorage());
+  // Why: each of these letters takes three bytes.
+  for (const [index, letters] of [3900, 3900, 3900, 3900, 3900, 3900, 100].entries()) {
+    await person.keep(comment(index + 1, `${index + 1}${"€".repeat(letters)}`));
+  }
+  await sendAll(person, shown);
+  service.faults.push("page");
+  await deliver();
+  requests = 0;
+  end();
+  await stepsOf(5);
+  assert.deepEqual(
+    [requests, firstLines().map(([number]) => number)],
+    [6, ["1", "2", "3", "4", "5", "7"]],
+  );
+});
+
+test("what a page that is gone had sent goes out again by itself when no answer can come any more", async () => {
+  const storage = memoryStorage();
+  const first = await openWindow(storage);
+  await first.person.keep(comment(1, "Wider"));
+  await sendAll(first.person, first.shown);
+  service.faults.push("lost-request");
+  first.end();
+  const next = await openWindow(storage);
+  await next.deliver();
+  await answersCome();
+  assert.deepEqual([requests, next.now()], [1, { isSending: true, refused: [] }]);
+  mock.timers.tick(patienceMilliseconds);
+  assert.deepEqual(await valueAtLast(async () => firstLines(), ["Wider"]), ["Wider"]);
+});
+
+test("a page that comes back into view knows all answers that came meanwhile", async () => {
+  const { person, shown, deliver, sendBeforeLeaving, now } = await openWindow(memoryStorage());
+  await person.keep(comment(1, "Wider"));
+  await person.keep(comment(2, "Greener"));
+  await sendAll(person, shown);
+  service.faults.push("page", "full");
+  sendBeforeLeaving();
+  await deliver();
+  assert.equal(now()?.trouble?.is, "full");
+  mock.timers.tick(60_000);
+  const all = ["Wider", "Greener"];
+  assert.deepEqual(await valueAtLast(async () => firstLines(), all), all);
+});
+
+test("a page that is left sends nothing to a service that has just asked to wait", async () => {
+  const { person, shown, deliver, end } = await openWindow(memoryStorage());
+  await person.keep(comment(1, "Wider"));
+  await sendAll(person, shown);
+  service.faults.push("full");
+  await deliver();
+  end();
+  await stepsOf(5);
+  assert.equal(requests, 1);
+});
+
 type Window = Awaited<ReturnType<typeof openWindow>> & { readonly close: () => void };
 interface Step {
   readonly window: number;
-  readonly act: "write" | "change" | "send" | "leave" | "try again" | "wait";
+  readonly act: "write" | "change" | "send" | "hide" | "leave" | "try again" | "wait";
   readonly fault: Fault | null;
   readonly isWaitedFor: boolean;
 }
 const step: fc.Arbitrary<Step> = fc.record({
   window: fc.nat(1),
-  act: fc.constantFrom("write", "change", "send", "leave", "try again", "wait"),
+  act: fc.constantFrom("write", "change", "send", "hide", "leave", "try again", "wait"),
   fault: fc.option(fc.constantFrom(...faults)),
   isWaitedFor: fc.boolean(),
 });
@@ -230,7 +400,11 @@ class TwoWindows {
     }
     const storage = await indexedDbStorage(this.#place);
     const opened = await openWindow(storage, `${this.#place} delivery`);
-    const window = { ...opened, close: () => storage[Symbol.dispose]() };
+    const close = (): void => {
+      opened.end();
+      storage[Symbol.dispose]();
+    };
+    const window = { ...opened, close };
     this.#windows.set(index, window);
     return window;
   }
@@ -249,8 +423,13 @@ class TwoWindows {
       return;
     }
     if (act === "wait") {
+      await answersCome();
       // Why: until then a service that is full gets nothing.
       mock.timers.tick(60_000);
+      return;
+    }
+    if (act === "hide") {
+      this.#windows.get(index)?.sendBeforeLeaving();
       return;
     }
     const window = await this.#windowAt(index);
@@ -273,6 +452,10 @@ class TwoWindows {
     service.faults.length = 0;
     const { person, shown, deliver, now, close } = await this.#windowAt(0);
     await sendAll(person, shown);
+    await deliver();
+    await answersCome();
+    // Why: what the pages before it had sent can still get an answer until then.
+    mock.timers.tick(patienceMilliseconds);
     await deliver();
     close();
     assert.deepEqual(now(), { isSending: false, refused: [] });

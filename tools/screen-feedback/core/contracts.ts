@@ -151,6 +151,8 @@ export interface AgentSession {
   >;
   /** Waits for something that is not acknowledged. Changes nothing, so it may be stopped and begun again. */
   listen(signal: AbortSignal): Promise<Heard>;
+  /** What nobody has acknowledged, as far as this window knows without looking. */
+  waiting(): readonly WaitingBatch[];
   acknowledge(batch: string): Promise<void>;
   /** Shows what the agent does now, until it says or does something else. It is not stored. */
   work(words: string): Promise<void>;

@@ -254,6 +254,7 @@ export async function openSession(
         }
         return heard;
       },
+      waiting: () => waitingBatches(state),
       acknowledge: (batch) =>
         inOrder(async () => {
           await record({

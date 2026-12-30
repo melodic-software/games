@@ -2,7 +2,7 @@ import { openDeliveries } from "../core/deliver.ts";
 import { memoryStorage } from "../core/memory-storage.ts";
 import { openSettings } from "../core/open-settings.ts";
 import { openSession } from "../core/session.ts";
-import { intake } from "./deliveries/intake.ts";
+import { intake, patienceMilliseconds } from "./deliveries/intake.ts";
 import { openFeedback } from "./open-feedback.ts";
 import { hearPlace } from "./places/hear-place.ts";
 import { sessionInPage } from "./sessions/in-page.ts";
@@ -10,6 +10,7 @@ import { delivery } from "./slices/delivery/delivery.ts";
 import { point } from "./slices/point/point.ts";
 import { indexedDbStorage } from "./storage/indexed-db.ts";
 import { localSettings, onSettingsElsewhere } from "./storage/local-settings.ts";
+import { onTheWayIn } from "./storage/on-the-way.ts";
 import { placeOf } from "./storage/what-waits.ts";
 import { word } from "./strings.ts";
 import type { Tag } from "./tag.ts";
@@ -37,6 +38,7 @@ export function openHosted(tag: Tag, { isPointing, isAsked }: Wish): void {
     const deliveries = openDeliveries({
       agent,
       delivery: intake(tag.intake),
+      onTheWay: onTheWayIn(place, patienceMilliseconds),
       // Why: a browser that stores nothing refuses locks as well, and no other window has these comments.
       alone: async (act) => (sharing ? navigator.locks.request(`${place} delivery`, act) : act()),
       changed: reader.tell,
@@ -47,6 +49,13 @@ export function openHosted(tag: Tag, { isPointing, isAsked }: Wish): void {
         void deliveries.deliver();
       }
     }, new AbortController().signal);
+    // Why: many people never come back, and a phone may end a page that is only hidden.
+    addEventListener("pagehide", deliveries.sendBeforeLeaving);
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "hidden") {
+        deliveries.sendBeforeLeaving();
+      }
+    });
     return deliveries;
   });
   addEventListener("online", () => void delivering.then(({ deliver }) => deliver()));

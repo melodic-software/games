@@ -16,6 +16,8 @@ export interface HostedSite {
   readonly service: SmallService;
   /** The scripts that pages have asked for. */
   readonly loaded: readonly string[];
+  /** The body of each request that has reached the service. */
+  readonly taken: readonly string[];
   /** How long the service thinks about each comment. */
   readonly pace: { milliseconds: number };
 }
@@ -26,11 +28,13 @@ export async function serveHosted(
 ): Promise<HostedSite> {
   const service = smallService();
   const loaded: string[] = [];
+  const taken: string[] = [];
   const pace = { milliseconds: 0 };
   const files = await building;
   const server = createServer(async (request, response) => {
     if (request.method === "POST" && request.url === "/v1/intake") {
       const sent = await text(request);
+      taken.push(sent);
       await setTimeout(pace.milliseconds);
       // Why: a request that ended with its page would arrive by luck.
       if (request.socket.destroyed) {
@@ -63,5 +67,5 @@ export async function serveHosted(
     server.closeAllConnections();
   });
   const { port } = server.address() as AddressInfo;
-  return { address: `http://127.0.0.1:${port}`, service, loaded, pace };
+  return { address: `http://127.0.0.1:${port}`, service, loaded, taken, pace };
 }
