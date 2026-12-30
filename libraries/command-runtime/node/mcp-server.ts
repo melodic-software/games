@@ -10,14 +10,14 @@ const saved = {
   properties: { savedTo: { type: "string" } },
 };
 
-const withoutShellOnlyArguments = ({ takes, shellOnlyArguments }: Tool): Takes => ({
+export const withoutShellOnlyArguments = ({ takes, shellOnlyArguments }: Tool): Takes => ({
   ...takes,
   properties: Object.fromEntries(
     Object.entries(takes.properties).filter(([name]) => !shellOnlyArguments.includes(name)),
   ),
 });
 
-const needsShell = ({ takes, shellOnly, shellOnlyArguments }: Tool): boolean =>
+export const needsShell = ({ takes, shellOnly, shellOnlyArguments }: Tool): boolean =>
   shellOnly || shellOnlyArguments.some((name) => takes.required?.includes(name));
 
 export function serveMcp({ tools, schemaOf, call }: Toolbox): void {
