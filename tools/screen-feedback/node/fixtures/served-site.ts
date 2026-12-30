@@ -22,10 +22,21 @@ const tag = '<script src="/screen-feedback/tool.js"></script>';
 export async function serveWithTool(cleanUp: AsyncDisposableStack): Promise<ServedSite> {
   const folder = mkdtempSync(join(tmpdir(), "served-"));
   cleanUp.defer(() => rmSync(folder, { recursive: true, force: true }));
-  Object.assign(process.env, {
-    XDG_STATE_HOME: join(folder, "state"),
-    XDG_CONFIG_HOME: join(folder, "config"),
-  });
+  for (const [name, inside] of [
+    ["XDG_STATE_HOME", "state"],
+    ["XDG_CONFIG_HOME", "config"],
+  ] as const) {
+    const usual = process.env[name];
+    process.env[name] = join(folder, inside);
+    // Why: a browser that starts later would keep its own settings in a folder that is gone.
+    cleanUp.defer(() => {
+      if (usual === undefined) {
+        delete process.env[name];
+      } else {
+        process.env[name] = usual;
+      }
+    });
+  }
   const store = findStore(folder);
   const showPage = ({ rest }: { readonly rest: string }): globalThis.Response | undefined => {
     const page = pages[`/${rest}`]?.replace("<title>", `${tag}<title>`);

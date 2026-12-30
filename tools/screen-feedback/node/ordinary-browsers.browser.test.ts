@@ -170,8 +170,8 @@ for (const kind of kinds) {
   suite(`on a page of a dev server in ${kind}`, () => {
     test("person and agent hear each other, also after the session was stopped", here, async () => {
       await using cleanUp = new AsyncDisposableStack();
-      const { address, ask } = await serveWithTool(cleanUp);
       const page = await (await newProfile(kind, cleanUp)).newPage();
+      const { address, ask } = await serveWithTool(cleanUp);
       await page.goto(`${address}page`);
       const person = await personAt(page);
       await pointAt(page, person, "#save");
