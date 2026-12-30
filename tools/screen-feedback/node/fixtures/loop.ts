@@ -13,6 +13,7 @@ import type { Browser, BrowserContext, Page } from "playwright-core";
 import { callProcess } from "../call-process.ts";
 import { findStore, makeStore, type Store } from "../find-store.ts";
 import { runProcess } from "../process.ts";
+import type { Request } from "../requests.ts";
 import { servePages } from "./pages.ts";
 
 const patienceMilliseconds = 8000;
@@ -38,6 +39,8 @@ export interface Loop {
   readonly personFile: string;
   /** Runs the command as an agent would, in a program of its own. */
   run(words: readonly string[], given?: { input?: string; from?: string }): Promise<Told>;
+  /** Asks the program itself. For a test that wants to know something, and is not about the command. */
+  ask(request: Request): Promise<Told["answer"]>;
   /** Ends the program that holds the session, as a crash would. */
   kill(): Promise<void>;
   /** Stops it for a while, as a computer that sleeps does. */
@@ -66,25 +69,15 @@ async function borrowWindow(cleanUp: AsyncDisposableStack): Promise<Window> {
   const borrowed = window;
   cleanUp.defer(async () => {
     await Promise.all(borrowed.browser.contexts().map((context) => context.close()));
-    freeWindows.push(borrowed);
+    if (borrowed.browser.isConnected()) {
+      freeWindows.push(borrowed);
+    }
   });
   return borrowed;
 }
 
-interface Folders {
-  readonly folder: string;
-  readonly state: string;
-  readonly config: string;
-}
 // Why: the program loads for longer than most tests take, and only some tests are about its start and end.
-async function startProgramHere(
-  { folder, state, config }: Folders,
-  cleanUp: AsyncDisposableStack,
-): Promise<Store> {
-  // Why: the program reads both before it waits for anything, so tests side by side do not mix them up.
-  Object.assign(process.env, { XDG_STATE_HOME: state, XDG_CONFIG_HOME: config });
-  const store = findStore(folder);
-  makeStore(store, folder);
+async function startProgramHere(store: Store, cleanUp: AsyncDisposableStack): Promise<void> {
   const started = Promise.withResolvers<void>();
   const running = runProcess(store, { started: started.resolve });
   await Promise.race([started.promise, running]);
@@ -92,25 +85,23 @@ async function startProgramHere(
     await callProcess(store, { word: "close" });
     await running;
   });
-  return store;
 }
 
 /** An agent with a folder, and a person with a browser. The program that holds the session runs in the test. */
 export async function openLoop(cleanUp: AsyncDisposableStack): Promise<Loop> {
-  return openLoopWith(cleanUp, ownFolder, startProgramHere);
+  return openLoopWith(cleanUp, { tool: ownFolder, isWhole: false });
 }
 /** The same, and the first command starts the program, as in earnest. A test can stop it, or change the tool. */
 export async function openWholeLoop(
   cleanUp: AsyncDisposableStack,
   tool = ownFolder,
 ): Promise<Loop> {
-  return openLoopWith(cleanUp, tool);
+  return openLoopWith(cleanUp, { tool, isWhole: true });
 }
 
 async function openLoopWith(
   cleanUp: AsyncDisposableStack,
-  tool: string,
-  startProgram?: typeof startProgramHere,
+  { tool, isWhole }: { readonly tool: string; readonly isWhole: boolean },
 ): Promise<Loop> {
   const command = join(tool, "commands", "screen-feedback.ts");
   const site = await servePages(cleanUp);
@@ -118,9 +109,14 @@ async function openLoopWith(
   cleanUp.defer(() => rmSync(folder, { recursive: true, force: true }));
   const [state, config] = [join(folder, "state"), join(folder, "config")];
   const { browser, endpoint } = await borrowWindow(cleanUp);
-  const store = await startProgram?.({ folder, state, config }, cleanUp);
-  if (!store) {
+  // Why: the program here reads both before it waits for anything, so tests side by side do not mix them up.
+  Object.assign(process.env, { XDG_STATE_HOME: state, XDG_CONFIG_HOME: config });
+  const store = findStore(folder);
+  if (isWhole) {
     cleanUp.defer(async () => void (await run(["close"])));
+  } else {
+    makeStore(store, folder);
+    await startProgramHere(store, cleanUp);
   }
 
   async function run(
@@ -162,14 +158,21 @@ async function openLoopWith(
   }
   async function joinAt(path: string): Promise<Told["answer"]> {
     const address = site + path;
-    const told = store
-      ? await callProcess(store, { word: "open", address, join: endpoint })
-      : await run(["open", address, "--join", endpoint]);
-    const { exitCode, answer } = typeof told === "object" ? told : { exitCode: null, answer: told };
+    if (!isWhole) {
+      return ask({ word: "open", address, join: endpoint });
+    }
+    const { exitCode, answer } = await run(["open", address, "--join", endpoint]);
     if (exitCode !== 0) {
       throw new Error(JSON.stringify(answer));
     }
     return answer;
+  }
+  async function ask(request: Request): Promise<Told["answer"]> {
+    const told = await callProcess(store, request);
+    if (typeof told === "string" || told.exitCode !== 0) {
+      throw new Error(JSON.stringify(told));
+    }
+    return told.answer;
   }
   return {
     site,
@@ -178,6 +181,7 @@ async function openLoopWith(
     personFile: join(config, "screen-feedback", "settings.json"),
     browser,
     run,
+    ask,
     signal: (name) => void process.kill(pidNow(), name),
     async kill() {
       const pid = pidNow();

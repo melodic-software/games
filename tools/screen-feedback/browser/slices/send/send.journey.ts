@@ -4,6 +4,7 @@ import type { Journey } from "#node/journey.ts";
 
 export const sendJourney: Journey = {
   name: "all that is not sent goes in one batch, and comes again until it is acknowledged",
+  isSameEverywhere: true,
   async go({ page, person, place, run }) {
     const [thing, other] = [await place.thing(page), await place.other(page)];
     await person.press("Point");

@@ -4,6 +4,7 @@ import type { Journey } from "#node/journey.ts";
 
 export const threadJourney: Journey = {
   name: "what the agent answers is on the page at once, a question gets a reply, and what is finished stays so",
+  isSameEverywhere: true,
   async go({ page, person, place, run }) {
     const heard = run(["listen"]);
     await person.sees("Agent listens");

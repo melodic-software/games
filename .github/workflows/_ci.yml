@@ -121,58 +121,7 @@ jobs:
       - name: Test shared capability tools
         env:
           SHARD: ${{ matrix.shard }}
-        run: |
-          cd tools/screen-feedback
-          cat > node/diag-times.mjs <<'END_OF_FILE'
-          import { writeFileSync } from "node:fs";
-          export default async function* (source) {
-            const rows = [];
-            for await (const e of source) {
-              if (e.type === "test:pass" || e.type === "test:fail")
-                rows.push({
-                  ok: e.type === "test:pass",
-                  ms: Math.round(e.data.details.duration_ms),
-                  type: e.data.details.type,
-                  nest: e.data.nesting,
-                  file: (e.data.file || "").split("/").pop(),
-                  name: e.data.name,
-                  skip: e.data.skip,
-                });
-            }
-            writeFileSync(process.env.TIMES_TO, JSON.stringify(rows));
-            yield "done " + rows.length + "\n";
-          }
-          END_OF_FILE
-          cat > node/diag-show.mjs <<'END_OF_FILE'
-          import { readFileSync } from "node:fs";
-          const name = process.argv[2];
-          const r = JSON.parse(readFileSync(process.env.TIMES_TO, "utf8")).filter((x) => x.type !== "suite");
-          const m = {};
-          for (const x of r) {
-            m[x.file] ??= [0, 0, 0];
-            m[x.file][0]++;
-            m[x.file][1] += x.ms;
-            m[x.file][2] += x.ok ? 0 : 1;
-          }
-          for (const [k, v] of Object.entries(m)
-            .sort((a, b) => b[1][1] - a[1][1])
-            .slice(0, 12))
-            console.log("FILE", name, k, "n", v[0], "sum", (v[1] / 1000).toFixed(1), "fail", v[2]);
-          for (const x of r.sort((a, b) => b.ms - a.ms).slice(0, name === "base" ? 100 : 12))
-            console.log("TEST", name, (x.ms / 1000).toFixed(1), x.file, "|", x.name, x.ok ? "" : "FAILED");
-          END_OF_FILE
-          cat > node/diag.sh <<'END_OF_FILE'
-          export TIMES_TO=/tmp/times.json
-          go() { TIMEFORMAT="WALL $1 | %R user %U sys %S"; time env $3 node --test --test-reporter=./node/diag-times.mjs --test-concurrency=$2 || true; node node/diag-show.mjs "$1" | grep -E "FAILED|FILE" | grep -vE "fail 0" || true; }
-          inner() { sed -i 's/suite(place.name, () =>/suite(place.name, { concurrency: 1 }, () =>/' node/journeys.browser.test.ts; }
-          case $1 in
-          1) go c3 3; go c5 5; go c8 8; go c5-shm 5 TMPDIR=/dev/shm ;;
-          2) go c4 4; go c6 6; go c5 5; go c4-shm 4 TMPDIR=/dev/shm ;;
-          3) inner; go c3-inner1 3; go c5-inner1 5; go c8-inner1 8; go c5-inner1-shm 5 TMPDIR=/dev/shm ;;
-          4) inner; go c4-inner1 4; go c6-inner1 6; go c5-inner1 5; go c6-inner1-shm 6 TMPDIR=/dev/shm ;;
-          esac
-          END_OF_FILE
-          bash node/diag.sh "$SHARD"
+        run: node tools/repository-checks/commands/check.ts --skip-self-tests --only tools --tool-shard "$SHARD/4"
 
   check-servers:
     name: Check Servers
