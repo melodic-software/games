@@ -35,6 +35,7 @@ import { openFinder } from "./surface/resolve.ts";
 import { toolKey } from "./tool-key.ts";
 
 declare const NAMES: Names;
+declare const VERSION: number;
 
 const tools: readonly Tool[] = [point, arrow, pen];
 const slices: readonly PanelSlice[] = [
@@ -68,6 +69,7 @@ function stand(before: LeftBehind | undefined, over: AbortController): void {
   const { signal } = over;
   const door = openDoor();
   const session = sessionOverDriver(NAMES, {
+    version: VERSION,
     isLate: door.isLate,
     connected,
     framed,

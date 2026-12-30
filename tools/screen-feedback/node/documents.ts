@@ -8,6 +8,7 @@ import {
   type FromDocument,
   type MadeHere,
   nameOfTool,
+  nameOfVersion,
   type Outcome,
   type ToDocument,
 } from "../core/wire.ts";
@@ -35,11 +36,15 @@ export interface TabOfPerson {
 
 interface Evaluated {
   readonly result?: { readonly value?: unknown };
-  readonly isGone?: boolean;
   readonly exceptionDetails?: Thrown;
 }
 
 const nameOfWorld = "screen-feedback";
+const addressOfVersion = new RegExp(`${nameOfVersion}(\\d+)`);
+function versionThatThrew({ exception, url, stackTrace }: Thrown): number {
+  const frames = stackTrace?.callFrames.map((one) => one.url) ?? [];
+  return Number(addressOfVersion.exec([exception?.description, url, ...frames].join(" "))?.[1]);
+}
 const isFirstPush = (told: ToDocument): boolean =>
   told.type === "push" && told.push.type === "session-state";
 
@@ -93,7 +98,7 @@ export async function putToolInto(
     // Why: a page can break a tool in one of its frames. The version is judged where the panel is.
     if (contextId !== undefined && isOutermost(part, part.tools.get(contextId))) {
       const [what = ""] = (thrown.exception?.description ?? thrown.text).split("\n");
-      scripts.threw(what);
+      scripts.threw(versionThatThrew(thrown), what);
     }
   }
   function run({ protocol }: Part, contextId: number, expression: string): Promise<Evaluated> {
@@ -101,16 +106,17 @@ export async function putToolInto(
       protocol
         .send<Evaluated>("Runtime.evaluate", { expression, contextId })
         // Why: a document may go away meanwhile. Nobody misses it then.
-        .catch(() => ({ isGone: true }))
+        .catch(() => ({}))
     );
   }
   async function tell({ part, contextId, frame }: OpenDocument, told: ToDocument): Promise<void> {
     const words = JSON.stringify(JSON.stringify(told));
-    const { isGone, exceptionDetails } = await run(part, contextId, `${names.hear}(${words})`);
+    const { result, exceptionDetails } = await run(part, contextId, `${names.hear}(${words})`);
     if (exceptionDetails) {
       threw(part, contextId, exceptionDetails);
-    } else if (!isGone && isFirstPush(told) && isOutermost(part, frame)) {
-      scripts.works();
+    } else if (isFirstPush(told) && isOutermost(part, frame)) {
+      // Why: a newer version may stand there by now, so the one that heard it says which one it is.
+      scripts.works(Number(result?.value));
     }
   }
 
@@ -268,11 +274,12 @@ export async function putToolInto(
     ]);
   }
   async function putTool(part: Part): Promise<void> {
-    const before = installed.get(part);
     const { identifier } = await part.protocol.send<{ identifier: string }>(
       "Page.addScriptToEvaluateOnNewDocument",
       { source: scripts.tool(), worldName: nameOfWorld, runImmediately: true },
     );
+    // Why: read only now, because another version may have been put there meanwhile.
+    const before = installed.get(part);
     installed.set(part, identifier);
     if (before !== undefined) {
       await part.protocol.send("Page.removeScriptToEvaluateOnNewDocument", { identifier: before });

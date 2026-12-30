@@ -3,19 +3,11 @@ import { randomUUID } from "node:crypto";
 import type { Names } from "../core/wire.ts";
 import { bundle, keepBundling } from "./bundle.ts";
 import { programHasChanged } from "./program.ts";
-import { keepVersions } from "./versions.ts";
+import { keepVersions, type Versions } from "./versions.ts";
 
-export interface Scripts {
+export interface Scripts extends Omit<Versions, "saved"> {
   readonly names: Names;
   readonly world: string;
-  /** The newest version that can be used. */
-  tool(): string;
-  /** That version has shown itself to the person. */
-  works(): void;
-  /** That version threw. If it had not shown itself, the one before it comes back. */
-  threw(error: string): void;
-  /** Why the person does not have what was saved last. */
-  problem(): string | undefined;
 }
 
 /** Hears of each new version of the tool, until the clean-up ends that. */

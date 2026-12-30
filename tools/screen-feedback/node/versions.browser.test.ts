@@ -25,6 +25,7 @@ const good = toolThat("");
 const failsAtFirstLook = toolThat(
   'if (push?.type === "session-state") throw new Error("at the first look")',
 );
+const failsWithoutError = toolThat('if (push?.type === "session-state") throw "no error"');
 const failsLater = toolThat('if (push?.type === "frame-moved") throw new Error("later")');
 
 const firstLook = { type: "session-state" } as Push;
@@ -99,7 +100,7 @@ test(
     versions.saved(failsAtFirstLook);
     (await opened())(firstLook);
     await opened();
-    versions.saved(failsAtFirstLook);
+    versions.saved(failsWithoutError);
     (await opened())(firstLook);
     await problemIs(window, /has the version before it/);
     (await opened())(firstLook);
