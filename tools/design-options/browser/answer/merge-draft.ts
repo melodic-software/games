@@ -1,5 +1,6 @@
 import {
   type AnsweredOption,
+  addPlaces,
   type DesignAnswer,
   isSaid,
   optionIn,
@@ -79,6 +80,7 @@ export function unsavedIn(draft: DesignAnswer, saved: DesignAnswer): Unsaved[] {
 /** Puts a draft into the saved answer. Saved words stay, and the words of the draft stand below them. */
 export function takeDraft(draft: DesignAnswer, saved: DesignAnswer): DesignAnswer {
   const answer = structuredClone(saved);
+  addPlaces(answer, draft);
   let last = lastSpotIn(answer);
 
   function takeSpot(own: AnsweredOption, spot: Spot): void {

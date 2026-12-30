@@ -51,6 +51,7 @@ export async function openAnswerSaving(
   const knows = new Set([answer.changedAt]);
   let newest = answer.changedAt;
   let isTakenOver = false;
+  let isKept = true;
   let unsaved: PromiseWithResolvers<void> | undefined;
 
   const saver: Saving<DesignAnswer> = saving({
@@ -81,18 +82,27 @@ export async function openAnswerSaving(
   const save = (content: DesignAnswer): void => {
     newest = content.changedAt;
     unsaved ??= Promise.withResolvers();
-    drafts.keep(place, { knows: [...knows], answer: content });
+    isKept = drafts.keep(place, { knows: [...knows], answer: content });
     if (!isTakenOver) {
       saver.give(content, content.isFinished ? 0 : pauseMilliseconds);
     }
   };
+
+  const allSaved = (): Promise<void> => unsaved?.promise ?? Promise.resolve();
+  function dropOnceKept({ place: old }: KeptDraft): void {
+    if (isKept) {
+      drafts.drop(old);
+    } else {
+      void allSaved().then(() => drafts.drop(old));
+    }
+  }
 
   const { goesOn, toAsk, done } = sortDrafts(drafts.all(), answer);
   if (goesOn) {
     save(goesOn.answer);
   }
   for (const old of [...done, ...(goesOn ? [goesOn] : [])]) {
-    drafts.drop(old.place);
+    dropOnceKept(old);
   }
   return {
     node: saver.node,
@@ -100,7 +110,7 @@ export async function openAnswerSaving(
     start: goesOn?.answer ?? answer,
     toAsk,
     save,
-    allSaved: () => unsaved?.promise ?? Promise.resolve(),
-    settle: (draft) => drafts.drop(draft.place),
+    allSaved,
+    settle: dropOnceKept,
   };
 }

@@ -1,8 +1,10 @@
 import {
+  type AnsweredOption,
   type DesignAnswer,
   optionIn,
   type Place,
   type Spot,
+  saysAnything,
   type Verdict,
 } from "../../core/answer.ts";
 import {
@@ -57,4 +59,16 @@ export const keptIn = (plan: Plan, answer: DesignAnswer): readonly Kept[] =>
         spot,
       }));
     return inWords.words ? [inWords, ...pointedAt] : pointedAt;
+  });
+
+/** What was said about options that the round no longer has. No other page shows it. */
+export const goneIn = (
+  plan: Plan,
+  answer: DesignAnswer,
+): readonly { readonly question: string; readonly own: AnsweredOption }[] =>
+  answer.questions.flatMap(({ id, question, options }) => {
+    const asked = plan.questions.find((one) => one.id === id)?.options ?? [];
+    return options
+      .filter((own) => saysAnything(own) && !asked.some((one) => one.id === own.id))
+      .map((own) => ({ question, own }));
   });

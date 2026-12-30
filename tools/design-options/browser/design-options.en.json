@@ -90,6 +90,7 @@
   "game.share": "{$percent}%",
 
   "result.title": "What you said",
+  "result.gone": "No longer asked",
   "result.kept": "What you keep",
   "result.from": "from {$name}",
   "result.else": "Anything else?",
