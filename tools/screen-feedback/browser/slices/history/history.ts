@@ -1,10 +1,15 @@
-import { cap, make, quietKey, say } from "@melodic-software/design-system";
+import { cap, make, type OwnIcon, quietKey, say } from "@melodic-software/design-system";
 
 import type { Comment, Reply } from "#core/generated/feedback-log.ts";
 import type { KnownComment } from "#core/query.ts";
 
 import type { PanelSlice } from "../../slice.ts";
 import { word } from "../../strings.ts";
+
+const bin: OwnIcon = {
+  name: "bin",
+  lines: "M3 4.5h10M6.3 4.5V3h3.4v1.5M4.4 4.5 5 13h6l.6-8.5",
+};
 
 type Unsent = KnownComment & { readonly unsent: Comment | Reply };
 const isInTheWay = (one: KnownComment): one is Unsent =>
@@ -15,7 +20,7 @@ export const history: PanelSlice = ({ session, drafts, explain }) => {
   let unsent: readonly Unsent[] = [];
   const about = make("p", { class: "told" });
   const failed = make("p", { class: "told", role: "status" });
-  const ask = quietKey({ words: word("history.clear"), icon: "drop" }, () => setAsking(true));
+  const ask = quietKey({ words: word("history.clear"), icon: bin }, () => setAsking(true));
   const keep = cap({ words: word("history.keep") }, () => setAsking(false), "small");
   const question = make(
     "div",
