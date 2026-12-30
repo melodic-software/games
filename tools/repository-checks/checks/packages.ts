@@ -1,5 +1,4 @@
 import { isBuiltin } from "node:module";
-import { resolve } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 
 import { importsIn, isCode } from "../imports.ts";
@@ -12,7 +11,6 @@ import {
   readJson,
   readText,
   scope,
-  sharedPartIn,
 } from "../repository.ts";
 import { shareThroughLibrary } from "./module-boundaries.ts";
 
@@ -72,9 +70,7 @@ function checkAsked(repository: Repository, one: Package, report: Report): void 
   const own = pieces.find(({ folder }) => folder === one.folder);
   for (const [name, version] of askedBy(one)) {
     const { folder, isGame } = ownerOf(repository, name);
-    const tool =
-      pieces.find((piece) => piece.folder === folder) ??
-      partLinkedByPath(repository, { one, name, version });
+    const tool = pieces.find((piece) => piece.folder === folder);
     if (isGame) {
       report.refuse(
         path,
@@ -85,7 +81,7 @@ function checkAsked(repository: Repository, one: Package, report: Report): void 
       report.refuse(
         path,
         `asks for ${name}, which is no tool in libraries/ or tools/. npm would look for a stranger's package of that name`,
-        `Correct the name. A private repository links the part: npm install <this repository>/libraries/<part> --workspace ${one.folder}`,
+        "Correct the name",
       );
     } else if (!own && tool?.host === "command") {
       report.refuse(
@@ -95,17 +91,6 @@ function checkAsked(repository: Repository, one: Package, report: Report): void 
       );
     }
   }
-}
-
-function partLinkedByPath(
-  { root, everyoneCanRead }: Repository,
-  { one, name, version }: { one: Package; name: string; version: string },
-) {
-  if (everyoneCanRead || !version.startsWith("file:")) {
-    return undefined;
-  }
-  const part = sharedPartIn(resolve(root, one.folder, version.slice("file:".length)));
-  return part?.name === name ? part : undefined;
 }
 
 /** The clean copy finds packages that a neighbor asked for, so what is imported is compared by name. */

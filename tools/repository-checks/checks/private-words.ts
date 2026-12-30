@@ -15,9 +15,6 @@ interface Place {
 }
 
 export function checkPrivateWords(repository: Repository, report: Report): void {
-  if (!repository.everyoneCanRead) {
-    return;
-  }
   const words = readPrivateWords(repository.root);
   if (words.kind === "none") {
     report.cannotCheck(

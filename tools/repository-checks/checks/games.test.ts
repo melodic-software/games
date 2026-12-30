@@ -22,7 +22,7 @@ const kites = {
   places: [{ kind: "browser" }],
   mayBeSold: false,
 };
-const { accepts, refuses, elsewhere } = tryChecks((root) => {
+const { accepts, refuses } = tryChecks((root) => {
   put(root, "games/kites/game.json", kites);
   put(root, "games/kites/fly.ts", "export const isFlying = true;\n");
   put(root, "games/kites/package.json", { name: "@melodic-software/kites" });
@@ -48,16 +48,6 @@ refuses(
   "a game made with an engine",
   /games\/kites\/project\.godot looks like a project of a game engine/,
   (root) => put(root, "games/kites/project.godot", "config_version=5\n"),
-);
-accepts(
-  "a game made with an engine, in a private repository, now and in an older commit",
-  (root) => {
-    put(root, "games/kites/project.godot", "config_version=4\n");
-    commit(root);
-    put(root, "games/kites/project.godot", "config_version=5\n");
-    commit(root);
-  },
-  elsewhere,
 );
 refuses(
   "a game that was made with an engine in an older commit",
@@ -178,11 +168,6 @@ refuses(
 
 refuses("a game that may be sold", /games\/kites\/game\.json may be sold one day/, (root) =>
   merge(root, "games/kites/game.json", { mayBeSold: true }),
-);
-accepts(
-  "a game that may be sold, in a private repository",
-  (root) => merge(root, "games/kites/game.json", { mayBeSold: true }),
-  elsewhere,
 );
 refuses(
   "a game that was for sale in an older commit",

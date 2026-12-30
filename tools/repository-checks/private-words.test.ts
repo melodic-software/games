@@ -8,7 +8,7 @@ import { house } from "./repository.ts";
 import { askGit, isOnThisComputer } from "./run.ts";
 import { addLibraryWithPicture, addTool, commit, put, tryChecks } from "./try-checks.ts";
 
-const { accepts, refuses, reportAfter, good, workshop, elsewhere } = tryChecks((root) => {
+const { accepts, refuses, reportAfter, good, workshop } = tryChecks((root) => {
   addLibraryWithPicture(root, "kites");
 });
 
@@ -218,14 +218,6 @@ refuses(
 );
 refuses("a list without words", /The list of private words is empty/, (root) =>
   keepPrivate(root, "# None\n---\n"),
-);
-accepts(
-  "a private name in a private repository",
-  (root) => {
-    keepPrivate(root);
-    put(root, "libraries/kites/browser/tide.ts", "// Paper Moon\n");
-  },
-  elsewhere,
 );
 test("a computer without a list says that nobody looked", async () => {
   const { gaps } = await reportAfter((root) => nameList(root, ""));

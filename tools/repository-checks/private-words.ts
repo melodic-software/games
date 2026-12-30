@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { isAbsolute } from "node:path";
 
-import { isInside, isPublic } from "./repository.ts";
+import { isInside } from "./repository.ts";
 import { run } from "./run.ts";
 
 const setting = "games.privateWords";
@@ -52,10 +52,10 @@ export function readPrivateWords(root: string): PrivateWords {
   };
 }
 
-/** For everything that is printed about a repository that everybody can read. */
+/** For everything that is printed, because reports end up where everybody can read them. */
 export function hiderFor(root: string): (text: string) => string {
-  const words = isPublic(root) ? readPrivateWords(root) : undefined;
-  return words?.kind === "known" ? words.hide : (text) => text;
+  const words = readPrivateWords(root);
+  return words.kind === "known" ? words.hide : (text) => text;
 }
 
 function patternOfEverySpelling(line: string): RegExp {

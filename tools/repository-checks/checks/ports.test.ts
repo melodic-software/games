@@ -4,7 +4,7 @@ import test from "node:test";
 import { addTool, put, tryChecks } from "../try-checks.ts";
 import { checkPorts, portsIn } from "./ports.ts";
 
-const { accepts, refuses, elsewhere } = tryChecks((root) => {
+const { accepts, refuses } = tryChecks((root) => {
   addTool(root, "folding");
   put(root, "experiments/paper/experiment.json", {
     question: "Will it fly?",
@@ -24,14 +24,10 @@ refuses("a port in a script that code already claimed", /port 4730.*package\.jso
   put(root, fold, claim);
   put(root, "package.json", { scripts: { play: "vite --port=4730" } });
 });
-accepts(
-  "different ports in a private repository, and one port twice in its own file",
-  (root) => {
-    put(root, fold, `${claim} export const relayPort = 4730;`);
-    put(root, fly, "export const usualPort = 4731;");
-  },
-  elsewhere,
-);
+accepts("different ports, and one port twice in its own file", (root) => {
+  put(root, fold, `${claim} export const relayPort = 4730;`);
+  put(root, fly, "export const usualPort = 4731;");
+});
 accepts("ports in tests, fixtures and generated code", (root) => {
   put(root, fold, claim);
   for (const path of [

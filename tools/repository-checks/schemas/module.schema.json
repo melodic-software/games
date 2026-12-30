@@ -16,7 +16,7 @@
     "provenBy": {
       "type": "string",
       "minLength": 1,
-      "description": "Who uses it outside of this repository. A game in a private repository counts, and is never named."
+      "description": "Who uses it outside of this repository. A private repository counts, and is never named."
     },
     "start": {
       "type": "array",
