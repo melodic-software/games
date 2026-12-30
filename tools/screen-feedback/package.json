@@ -6,7 +6,8 @@
   "license": "MIT",
   "imports": {
     "#core/*": "./core/*",
-    "#node/*": "./node/*"
+    "#node/*": "./node/*",
+    "#schemas/*": "./schemas/*"
   },
   "scripts": {
     "test": "node --test --test-concurrency=4"
@@ -16,10 +17,13 @@
     "@melodic-software/design-system": "*",
     "@melodic-software/localization": "*",
     "@melodic-software/message-composer": "*",
+    "@melodic-software/tuning-panel": "*",
+    "culori": "4.0.2",
     "playwright-core": "1.66.1",
     "vite": "8.4.5"
   },
   "devDependencies": {
+    "@types/culori": "4.0.1",
     "@types/jsonld": "1.5.15",
     "ajv": "8.20.0",
     "jsonld": "9.0.0"
