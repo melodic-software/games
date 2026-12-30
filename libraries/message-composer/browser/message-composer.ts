@@ -6,6 +6,7 @@ import {
   say,
 } from "@melodic-software/design-system";
 
+import type { PasteTarget } from "./attachments/arriving-files.ts";
 import { choosePictures } from "./attachments/image-attachments.ts";
 import type { PictureLimits, PictureSigns } from "./attachments/limits.ts";
 import { countLetters } from "./character-count.ts";
@@ -23,6 +24,7 @@ interface Given {
   readonly draft?: { read(): string; keep(words: string): void };
   readonly pictures?: PictureLimits | undefined;
   readonly pictureSigns?: PictureSigns;
+  readonly pasteOn?: PasteTarget;
   readonly keys?: readonly { readonly words?: string; readonly deliver: Deliver }[];
   readonly beside?: readonly Node[];
   readonly staysAfterSending?: boolean;
@@ -74,6 +76,7 @@ export function openWritingBox(given: Given): WritingBox {
       field,
       limits: given.pictures,
       signs: given.pictureSigns ?? {},
+      pasteOn: given.pasteOn,
       tell,
       changed: () => changed?.(),
     });
@@ -150,12 +153,15 @@ export function openWritingBox(given: Given): WritingBox {
       words,
     ),
   );
+  const add = chosen?.add ?? [];
+  const isAddAlone = add.length > 0 && keys.length === 0 && beside.length === 0;
   node.append(
-    field,
+    isAddAlone ? make("div", { class: "writing-line" }, field, ...add) : field,
     make(
       "div",
       { class: "writing-foot" },
-      ...(chosen ? [...chosen.add, chosen.shown] : []),
+      ...(isAddAlone ? [] : add),
+      chosen?.shown,
       ...beside,
       make("div", { class: "writing-says" }, letters.node, told),
       ...sendKeys,
