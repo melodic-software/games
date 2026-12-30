@@ -7,7 +7,7 @@ import { type Point, svgOf } from "../../core/shapes.ts";
 import type { FrameHere } from "../../core/wire.ts";
 import { type PageText, type Part, readPage } from "./page-text.ts";
 import { pictureBox } from "./picture-box.ts";
-import { drawn, partAt, thingsIn } from "./things.ts";
+import { drawn, partAt, pressed, thingsIn } from "./things.ts";
 
 type SpotHere = Omit<Spot, "state">;
 interface Drawing {
@@ -190,15 +190,27 @@ function nameOf(element: Element, text: PageText): string | undefined {
     element.getAttribute(one),
   );
   const isKey = element.matches("input:is([type=submit], [type=button], [type=reset])");
-  return [...said, isKey ? element.getAttribute("value") : null, labelOf(element, text)]
+  const label = "labels" in element && (element.labels as NodeListOf<Element> | null)?.[0];
+  return [
+    wordsIn(element.ariaLabelledByElements ?? [], text),
+    ...said,
+    isKey ? element.getAttribute("value") : null,
+    wordsIn(label ? [label] : [], text),
+    picturesOn(element)
+      .flatMap((one) => nameOf(one, text) ?? [])
+      .join(" "),
+  ]
     .map((one) => one?.trim().slice(0, mostLettersOfName))
     .find(Boolean);
 }
-function labelOf(element: Element, { page, partOf }: PageText): string | undefined {
-  const label = "labels" in element && (element.labels as NodeListOf<Element> | null)?.[0];
-  const part = label ? partOf(label) : undefined;
-  return part && page.slice(part.start, part.end);
-}
+/** The signs on something that is pressed. */
+export const picturesOn = (element: Element): readonly Element[] =>
+  element.matches(pressed) ? [...element.querySelectorAll("img, svg")] : [];
+const wordsIn = (elements: readonly Element[], { page, partOf }: PageText): string =>
+  elements
+    .flatMap((element) => partOf(element) ?? [])
+    .map(({ start, end }) => page.slice(start, end))
+    .join(" ");
 /** A thing without words, with the words of its row, because each row can have one like it. */
 export function nameInRow(element: Element, text: PageText): string | undefined {
   const name = nameOf(element, text);
