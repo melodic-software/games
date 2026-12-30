@@ -211,12 +211,7 @@ export async function connectRows({
   const row = (status, item, detail) =>
     rows.push({ status, item, detail: redactor.redact(String(detail)) });
   const openSession = (bound, role) =>
-    createSession(bound, {
-      registry: pools,
-      identity: identities[bound.auth.type],
-      clock,
-      role,
-    });
+    createSession(bound, { registry: pools, identity: identities[bound.auth.type], clock, role });
   try {
     for (const name of environments) {
       await checkEnvironment({ config, name, row, openSession });

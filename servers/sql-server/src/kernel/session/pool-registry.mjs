@@ -260,11 +260,7 @@ export function createPoolRegistry({
             reject(
               new OutcomeError(
                 `${environment}: every connection the environment allows stayed in use for the whole time budget`,
-                {
-                  code: "busy",
-                  phase: "queue",
-                  environment,
-                },
+                { code: "busy", phase: "queue", environment },
               ),
             ),
           );
@@ -310,11 +306,7 @@ export function createPoolRegistry({
     }
     throw new OutcomeError(
       `${environment}: recent connects failed, so the breaker holds calls off until its break ends`,
-      {
-        code: "unreachable",
-        phase: "breaker",
-        environment,
-      },
+      { code: "unreachable", phase: "breaker", environment },
     );
   }
 
@@ -523,13 +515,7 @@ export function createPoolRegistry({
   async function waitRetryBackoff(raw, delay, request, trial) {
     const { binding, settings, role, deadline, signal } = request;
     const environment = binding.environment;
-    log({
-      event: "retry",
-      environment,
-      role,
-      delayMs: Math.round(delay),
-      number: raw.number,
-    });
+    log({ event: "retry", environment, role, delayMs: Math.round(delay), number: raw.number });
     await raw.closing?.catch(() => {});
     let timer;
     try {

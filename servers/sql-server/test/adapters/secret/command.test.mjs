@@ -97,10 +97,7 @@ const TREE_KILL = {
   win32: {
     kills: [],
     execs: [
-      {
-        file: "C:\\Windows\\System32\\taskkill.exe",
-        args: ["/pid", String(FAKE_PID), "/T", "/F"],
-      },
+      { file: "C:\\Windows\\System32\\taskkill.exe", args: ["/pid", String(FAKE_PID), "/T", "/F"] },
     ],
   },
 };

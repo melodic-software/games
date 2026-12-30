@@ -17,10 +17,8 @@ const older: DesignRound = JSON.parse(
   ),
 );
 const gameOf = (game: object) =>
-  inNewWords({
-    ...older,
-    game: { name: "Frog Hop", address: "http://localhost:{port}/", ...game },
-  }).game;
+  inNewWords({ ...older, game: { name: "Frog Hop", address: "http://localhost:{port}/", ...game } })
+    .game;
 
 test("A round that was kept from an earlier day could not be opened any more.", async () => {
   const { serve: _serve, ...game } = withGame.game;

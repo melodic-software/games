@@ -37,10 +37,7 @@ describe("parseCloudDelegateConfig", () => {
 
   it("accepts explicit empty allowedWorkflows array identically to omitting it", () => {
     const parsed = parseCloudDelegateConfig(
-      JSON.stringify({
-        repositories: ["acme/demo-app"],
-        allowedWorkflows: [],
-      }),
+      JSON.stringify({ repositories: ["acme/demo-app"], allowedWorkflows: [] }),
     );
     assert.deepEqual(parsed.allowedWorkflows, []);
     const resolved = { ...parsed, source: "file" as const };
@@ -54,10 +51,7 @@ describe("parseCloudDelegateConfig", () => {
     assert.throws(
       () =>
         parseCloudDelegateConfig(
-          JSON.stringify({
-            repositories: ["acme/demo-app"],
-            consoleUrl: "not-a-url",
-          }),
+          JSON.stringify({ repositories: ["acme/demo-app"], consoleUrl: "not-a-url" }),
         ),
       (err: unknown) =>
         err instanceof CloudDelegateError &&

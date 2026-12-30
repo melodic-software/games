@@ -25,9 +25,7 @@ export function isVerifiedHarness(
   return isExplicitlyTrue(adapter.supportsInteractiveApproval);
 }
 
-export type SafetyEvaluation = {
-  readonly warnings: readonly string[];
-} & (
+export type SafetyEvaluation = { readonly warnings: readonly string[] } & (
   | { readonly blockedCode?: never; readonly blockedReason?: never }
   | { readonly blockedCode: WriteSafetyErrorCode; readonly blockedReason: string }
 );

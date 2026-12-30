@@ -178,18 +178,9 @@ function loadSkill(dir: string, name: string): LoadedSkill {
             mimeType: MIME_TYPE,
             size: bytes.length,
           }
-        : {
-            uri: uriOf(path),
-            name: `${name}/${path}`,
-            mimeType: MIME_TYPE,
-            size: bytes.length,
-          },
+        : { uri: uriOf(path), name: `${name}/${path}`, mimeType: MIME_TYPE, size: bytes.length },
     ),
-    contents: read.map(({ path, text }) => ({
-      uri: uriOf(path),
-      mimeType: MIME_TYPE,
-      text,
-    })),
+    contents: read.map(({ path, text }) => ({ uri: uriOf(path), mimeType: MIME_TYPE, text })),
     skill: {
       uri: uriOf(SKILL_FILE),
       frontmatter: fields,

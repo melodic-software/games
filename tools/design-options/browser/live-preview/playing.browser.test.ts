@@ -98,9 +98,10 @@ test("Escape ended the playing while something was open in the game.", inBrowser
   const page = await startPlaying(t);
   const game = page.frameLocator("iframe");
   await page.keyboard.press(opensMenu);
-  await page.getByRole("button", { name: "Back to the pictures" }).getByText("Esc").waitFor({
-    state: "hidden",
-  });
+  await page
+    .getByRole("button", { name: "Back to the pictures" })
+    .getByText("Esc")
+    .waitFor({ state: "hidden" });
   await page.keyboard.press("Escape");
   await game.locator("#keys").getByText("[Escape", { exact: true }).waitFor();
   assert.equal(await viewOf(page), "playing");

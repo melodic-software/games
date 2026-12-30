@@ -83,9 +83,7 @@ const DELETE_ANNOTATIONS = {
 
 export const REQUIRES_USER_INTERACTION_KEY = USER_INTERACTION_META_KEY;
 
-const REQUIRES_USER_INTERACTION_META = Object.freeze({
-  [REQUIRES_USER_INTERACTION_KEY]: true,
-});
+const REQUIRES_USER_INTERACTION_META = Object.freeze({ [REQUIRES_USER_INTERACTION_KEY]: true });
 
 const RepositorySchema = z.string().min(3).describe("Allowlisted repository in owner/name format.");
 
@@ -218,11 +216,7 @@ export function createCloudDelegateServer(options: CreateCloudDelegateServerOpti
         }
         server.registerTool(
           name,
-          {
-            description,
-            inputSchema: baseInputSchema,
-            annotations: DISPATCH_ANNOTATIONS,
-          },
+          { description, inputSchema: baseInputSchema, annotations: DISPATCH_ANNOTATIONS },
           ({ repository, task, contextRepos }) =>
             runTool((service) => service.startBoundedRun(kind, { repository, task, contextRepos })),
         );

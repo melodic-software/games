@@ -53,12 +53,7 @@ function run(script: string, env = process.env) {
   return spawnSync(
     shellBinary,
     ["-NoProfile", "-Command", `$ErrorActionPreference = 'Stop'\n${script}`],
-    {
-      cwd: folder,
-      encoding: "utf8",
-      env,
-      timeout: limitMilliseconds,
-    },
+    { cwd: folder, encoding: "utf8", env, timeout: limitMilliseconds },
   );
 }
 

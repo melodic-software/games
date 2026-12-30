@@ -57,11 +57,7 @@ describe("createCloudDelegator", () => {
   it("returns a completed run with its jobs, reading the run only once", async () => {
     const { port, calls } = createFakeGitHub({ runStatus: "completed" });
     const service = createCloudDelegator({ config: TEST_CONFIG, ...OPT_INS, github: port });
-    const waited = await service.awaitEvent({
-      repository: "acme/demo-app",
-      kind: "run",
-      id: 4001,
-    });
+    const waited = await service.awaitEvent({ repository: "acme/demo-app", kind: "run", id: 4001 });
     assert.equal(waited.timedOut, false);
     assert.equal(waited.observedBy, "first-read");
     assert.equal(waited.timeoutSeconds, DEFAULT_WAIT_SECONDS);
@@ -109,16 +105,8 @@ describe("createCloudDelegator", () => {
 
   it("waits until a pull request is settled and reports why", async () => {
     const { port, calls } = createFakeGitHub();
-    const service = createCloudDelegator({
-      config: TEST_CONFIG,
-      ...OPT_INS,
-      github: port,
-    });
-    const waited = await service.awaitEvent({
-      repository: "acme/demo-app",
-      kind: "pr",
-      id: 19,
-    });
+    const service = createCloudDelegator({ config: TEST_CONFIG, ...OPT_INS, github: port });
+    const waited = await service.awaitEvent({ repository: "acme/demo-app", kind: "pr", id: 19 });
     assert.equal(waited.outcome, "merged");
     assert.equal(waited.status && "state" in waited.status && waited.status.state, "MERGED");
     assert.deepEqual(calls, ["gh.watchPr:19"]);
@@ -349,10 +337,7 @@ describe("createCloudDelegator", () => {
 
     await assert.rejects(
       () =>
-        service.dispatchWorkflow({
-          repository: "acme/demo-app",
-          workflow: "on-ad-hoc-agent.yml",
-        }),
+        service.dispatchWorkflow({ repository: "acme/demo-app", workflow: "on-ad-hoc-agent.yml" }),
       (err: unknown) => err === liveConsoleHttpError,
     );
     await assert.rejects(
@@ -414,10 +399,7 @@ describe("createCloudDelegator", () => {
 
     await assert.rejects(
       () =>
-        service.dispatchWorkflow({
-          repository: "acme/demo-app",
-          workflow: "on-ad-hoc-agent.yml",
-        }),
+        service.dispatchWorkflow({ repository: "acme/demo-app", workflow: "on-ad-hoc-agent.yml" }),
       (err: unknown) => err === socketClosed,
     );
     await assert.rejects(
@@ -500,11 +482,7 @@ describe("createCloudDelegator", () => {
         "acme/.github": { id: 202, visibility: "public", isPrivate: false },
       },
     });
-    const privService = createCloudDelegator({
-      config: TEST_CONFIG,
-      ...OPT_INS,
-      github: privPort,
-    });
+    const privService = createCloudDelegator({ config: TEST_CONFIG, ...OPT_INS, github: privPort });
     await privService.dispatchWorkflow({
       repository: "acme/demo-app",
       workflow: "on-ad-hoc-agent.yml",
@@ -526,11 +504,7 @@ describe("createCloudDelegator", () => {
         "acme/secret-lib": { id: 302, visibility: "private", isPrivate: true },
       },
     });
-    const pubService = createCloudDelegator({
-      config: TEST_CONFIG,
-      ...OPT_INS,
-      github: pubPort,
-    });
+    const pubService = createCloudDelegator({ config: TEST_CONFIG, ...OPT_INS, github: pubPort });
     await pubService.dispatchWorkflow({
       repository: "acme/demo-app",
       workflow: "on-ad-hoc-agent.yml",
@@ -657,11 +631,7 @@ describe("createCloudDelegator", () => {
         return bigPayload;
       },
     };
-    const service = createCloudDelegator({
-      config: TEST_CONFIG,
-      ...OPT_INS,
-      github: customPort,
-    });
+    const service = createCloudDelegator({ config: TEST_CONFIG, ...OPT_INS, github: customPort });
 
     const truncated = await service.fetchArtifact({
       repository: "acme/demo-app",

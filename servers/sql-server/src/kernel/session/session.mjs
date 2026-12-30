@@ -86,12 +86,7 @@ const withTimedOut = (error) =>
 function makeStatementCollector(resolved, context) {
   const { multiSet = false, keepSet, rowLimit = context.rowCap } = resolved;
   const { index, state, charBound, cancel, environment } = context;
-  const result = {
-    columns: [],
-    rows: [],
-    truncated: false,
-    ...(multiSet ? { sets: [] } : {}),
-  };
+  const result = { columns: [], rows: [], truncated: false, ...(multiSet ? { sets: [] } : {}) };
   let truncated = false;
   let currentSet;
   let keeping = !multiSet || keepSet === undefined;
@@ -526,12 +521,7 @@ export function createSession(
       emit({ event: "auth-failed", environment, role, phase: "execute", hash });
       return { reason: "auth-failed", errorToThrow: new StaleSignIn(error) };
     }
-    const outcome = classify(error, {
-      timedOut: state.timedOut,
-      timerMs,
-      sent: state.sent,
-      hash,
-    });
+    const outcome = classify(error, { timedOut: state.timedOut, timerMs, sent: state.sent, hash });
     if (state.sent && !Object.isFrozen(outcome)) {
       outcome.statement = state.statement;
     }

@@ -96,10 +96,7 @@ export function claudeSettingsFiles(options: {
         ? "/Library/Application Support/ClaudeCode/managed-settings.json"
         : "/etc/claude-code/managed-settings.json";
   return [
-    {
-      scope: "user",
-      file: join(env.CLAUDE_CONFIG_DIR || join(home, ".claude"), "settings.json"),
-    },
+    { scope: "user", file: join(env.CLAUDE_CONFIG_DIR || join(home, ".claude"), "settings.json") },
     {
       scope: "project",
       file: join(options.projectDir, ".claude", "settings.json"),

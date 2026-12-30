@@ -108,11 +108,7 @@ describe("the queued-wait defect", () => {
     const fake = ownTedious();
     const executor = createTediousExecutor(
       binding({ limits: { requestTimeoutMs: 5_000, wallClockMs: 5_000, lockTimeoutMs: 100 } }),
-      {
-        driver: fake.module,
-        env: ENV,
-        maxConnections: 2,
-      },
+      { driver: fake.module, env: ENV, maxConnections: 2 },
     );
     const calls = [
       executor.query({ database: "app", sql: "SELECT 1 AS n" }),

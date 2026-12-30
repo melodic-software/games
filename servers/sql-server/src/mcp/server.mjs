@@ -67,10 +67,7 @@ function errorResponse(id, code, message, data) {
 
 function toolResult(data) {
   const text = data === undefined ? "null" : JSON.stringify(data);
-  return {
-    content: [{ type: "text", text }],
-    isError: false,
-  };
+  return { content: [{ type: "text", text }], isError: false };
 }
 
 const withNotes = (data, notes) =>

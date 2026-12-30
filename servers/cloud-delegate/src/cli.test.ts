@@ -105,12 +105,7 @@ describe("cloud-delegate CLI", () => {
 
     const code2 = await runCli(
       ["delegate", "--repo", "acme/demo-app", "--title", "DashBody", "--body", "---\nfrontmatter"],
-      {
-        config: TEST_CONFIG,
-        ...OPT_INS,
-        github,
-        io: { stdout: () => {}, stderr: () => {} },
-      },
+      { config: TEST_CONFIG, ...OPT_INS, github, io: { stdout: () => {}, stderr: () => {} } },
     );
     assert.equal(code2, 0);
     assert.equal(bodies[1], "---\nfrontmatter");

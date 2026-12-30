@@ -123,13 +123,7 @@ export function judgeRow(judging: Judging, showNames: () => void) {
       isReady: () => judging.canTakeBack,
       press: () => judging.takeBack(),
     },
-    {
-      keys: ["w"],
-      shown: "W",
-      does: word("keys.judge.write"),
-      group,
-      press: () => words.focus(),
-    },
+    { keys: ["w"], shown: "W", does: word("keys.judge.write"), group, press: () => words.focus() },
     {
       keys: ["Enter"],
       shown: word("key.enter"),

@@ -11,11 +11,7 @@ export function softEnd(node: HTMLElement): () => void {
   const seen = new ResizeObserver(look);
   seen.observe(node);
   const changed = new MutationObserver(look);
-  changed.observe(node, {
-    childList: true,
-    subtree: true,
-    attributeFilter: ["hidden", "class"],
-  });
+  changed.observe(node, { childList: true, subtree: true, attributeFilter: ["hidden", "class"] });
   return () => {
     over.abort();
     seen.disconnect();

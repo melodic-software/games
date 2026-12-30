@@ -73,10 +73,7 @@ function readRateLimit(response: HttpResponse, nowMs: number): RateLimited | und
   }
   const retryAfterSec = headerNumber(response, "retry-after");
   if (retryAfterSec !== undefined) {
-    return {
-      kind: "limited",
-      resumeAtMs: nowMs + retryAfterSec * MS_PER_SECOND,
-    };
+    return { kind: "limited", resumeAtMs: nowMs + retryAfterSec * MS_PER_SECOND };
   }
   if (headerNumber(response, RATE_LIMIT_HEADER.remaining) === 0) {
     const resetSec = headerNumber(response, RATE_LIMIT_HEADER.reset);

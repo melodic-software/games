@@ -115,9 +115,7 @@ function placesOf(packages: Readonly<Record<string, string>>) {
 }
 
 const pageWith = (content: string, type: string, rules: string): Response =>
-  new Response(content, {
-    headers: { "content-type": type, "content-security-policy": rules },
-  });
+  new Response(content, { headers: { "content-type": type, "content-security-policy": rules } });
 
 async function fileIn(folder: string, name: string): Promise<string | undefined> {
   if (isHidden(name.split("/"))) {

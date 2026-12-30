@@ -47,11 +47,7 @@ export const nodeExecPort: ExecPort = {
         shell: false,
         windowsHide: true,
         cwd: resolveSafeCwd(),
-        env: {
-          ...process.env,
-          NoDefaultCurrentDirectoryInExePath: "1",
-          ...(options.env ?? {}),
-        },
+        env: { ...process.env, NoDefaultCurrentDirectoryInExePath: "1", ...(options.env ?? {}) },
         stdio: ["ignore", "pipe", "pipe"],
       });
 
@@ -163,11 +159,7 @@ function withTiming(result: ExecResult, startedAt: number, timeoutMs: number): E
   if (result.elapsedMs === elapsedMs && result.timeoutMs === resolvedTimeoutMs) {
     return result;
   }
-  return {
-    ...result,
-    elapsedMs,
-    timeoutMs: resolvedTimeoutMs,
-  };
+  return { ...result, elapsedMs, timeoutMs: resolvedTimeoutMs };
 }
 
 export async function runSshProbe(

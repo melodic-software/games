@@ -459,9 +459,7 @@ const mean = (values) => values.reduce((sum, value) => sum + value, 0) / values.
 
 const localConfig = (port) => ({
   schemaVersion: 1,
-  environments: {
-    local: { server: "127.0.0.1", port, databases: [DB], auth: READER_AUTH },
-  },
+  environments: { local: { server: "127.0.0.1", port, databases: [DB], auth: READER_AUTH } },
 });
 
 const localServer = (create, binding, executor) =>

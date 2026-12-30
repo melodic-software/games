@@ -27,10 +27,7 @@ describe("miro_create_sticky_notes tool", () => {
     try {
       const single = await client.callTool({
         name: "miro_create_sticky_notes",
-        arguments: {
-          board_id: "b1",
-          sticky_notes: [{ content: "Solo", x: 10, y: 20 }],
-        },
+        arguments: { board_id: "b1", sticky_notes: [{ content: "Solo", x: 10, y: 20 }] },
       });
       assert.ok(!single.isError);
       const singleBody = parseTextContent<{

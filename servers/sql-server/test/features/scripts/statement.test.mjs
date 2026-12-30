@@ -775,17 +775,11 @@ describe("server trigger event validation and matching", () => {
       validateServerTriggerEvents(
         SERVER_TRIGGER_EVENTS.map((typeDesc) => ({ typeDesc, eventGroupType: null })),
       ),
-      {
-        ok: true,
-        events: [...SERVER_TRIGGER_EVENTS].sort(byCodeUnit),
-      },
+      { ok: true, events: [...SERVER_TRIGGER_EVENTS].sort(byCodeUnit) },
     );
     assert.deepEqual(
       validateServerTriggerEvents([{ typeDesc: " grant_database ", eventGroupType: null }]),
-      {
-        ok: true,
-        events: ["GRANT_DATABASE"],
-      },
+      { ok: true, events: ["GRANT_DATABASE"] },
     );
     for (const [label, events, reasonPattern] of [
       ["empty rows", [], /no event rows/],

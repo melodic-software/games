@@ -34,16 +34,11 @@ export function writeStderr(message: string): void {
 }
 
 export function jsonResponse(data: unknown): CallToolResult {
-  return {
-    content: [{ type: "text", text: JSON.stringify(data) }],
-  };
+  return { content: [{ type: "text", text: JSON.stringify(data) }] };
 }
 
 export function structuredJsonResponse(data: Record<string, unknown>): CallToolResult {
-  return {
-    content: [{ type: "text", text: JSON.stringify(data) }],
-    structuredContent: data,
-  };
+  return { content: [{ type: "text", text: JSON.stringify(data) }], structuredContent: data };
 }
 
 export function errorResponse(payload: string | object): CallToolResult {
@@ -87,21 +82,12 @@ export function createMcpServerWithSkills(
 
 const SkillsListRequestSchema = z.object({
   method: z.literal("skills/list"),
-  params: z
-    .object({
-      cursor: z.string().optional(),
-    })
-    .catchall(z.unknown())
-    .optional(),
+  params: z.object({ cursor: z.string().optional() }).catchall(z.unknown()).optional(),
 });
 
 const SkillsGetRequestSchema = z.object({
   method: z.literal("skills/get"),
-  params: z
-    .object({
-      uri: z.string(),
-    })
-    .catchall(z.unknown()),
+  params: z.object({ uri: z.string() }).catchall(z.unknown()),
 });
 
 function ensureEmptyResourceHandlers(server: McpServer): void {
@@ -111,9 +97,7 @@ function ensureEmptyResourceHandlers(server: McpServer): void {
     return;
   }
   server.server.registerCapabilities({ resources: {} });
-  server.server.setRequestHandler(ListResourcesRequestSchema, async () => ({
-    resources: [],
-  }));
+  server.server.setRequestHandler(ListResourcesRequestSchema, async () => ({ resources: [] }));
   server.server.setRequestHandler(ListResourceTemplatesRequestSchema, async () => ({
     resourceTemplates: [],
   }));
@@ -144,25 +128,13 @@ export function registerSkillCatalog(
         if (content === undefined) {
           throw new McpError(ErrorCode.InvalidParams, `Resource not found: ${uri.href}`);
         }
-        return {
-          contents: [
-            {
-              uri: content.uri,
-              mimeType: content.mimeType,
-              text: content.text,
-            },
-          ],
-        };
+        return { contents: [{ uri: content.uri, mimeType: content.mimeType, text: content.text }] };
       });
     }
   }
 
   if (enableSkillsExtension) {
-    server.server.registerCapabilities({
-      extensions: {
-        [SKILLS_EXTENSION_ID]: {},
-      },
-    });
+    server.server.registerCapabilities({ extensions: { [SKILLS_EXTENSION_ID]: {} } });
 
     server.server.setRequestHandler(SkillsListRequestSchema, async () => ({
       skills: catalog.skills,

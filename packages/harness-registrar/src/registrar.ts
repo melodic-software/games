@@ -111,11 +111,7 @@ export function createRegistrar(options: CreateRegistrarOptions = {}): Registrar
         planOptions,
         getVerifiedHarnesses(),
       );
-      return {
-        ...plan,
-        ...safety,
-        warnings: mergeUniqueWarnings(plan.warnings, safety.warnings),
-      };
+      return { ...plan, ...safety, warnings: mergeUniqueWarnings(plan.warnings, safety.warnings) };
     },
     async apply(harness, descriptor, applyOptions) {
       const adapter = getAdapter(harness);

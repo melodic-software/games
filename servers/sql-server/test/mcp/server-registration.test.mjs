@@ -24,11 +24,7 @@ describe("the registration", () => {
   it("reads --config and one --environment as an allow-list of one", () => {
     assert.deepEqual(
       parseRegistrationArgs(["--config", "/etc/sql.json", "--environment", "local"]),
-      {
-        configPath: "/etc/sql.json",
-        environments: ["local"],
-        write: false,
-      },
+      { configPath: "/etc/sql.json", environments: ["local"], write: false },
     );
   });
 

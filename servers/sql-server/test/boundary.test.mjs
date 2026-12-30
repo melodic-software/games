@@ -114,36 +114,24 @@ describe("the boundary check refuses", () => {
     },
     {
       name: "a slice importing a layer other than the kernel",
-      files: {
-        "features/read/a.mjs": "import '../../mcp/m.mjs';\n",
-        "mcp/m.mjs": "",
-      },
+      files: { "features/read/a.mjs": "import '../../mcp/m.mjs';\n", "mcp/m.mjs": "" },
       reason:
         "features/read/a.mjs imports ../../mcp/m.mjs: a slice imports a layer other than the kernel",
     },
     {
       name: "mcp importing a slice",
-      files: {
-        "mcp/m.mjs": "import '../features/read/a.mjs';\n",
-        "features/read/a.mjs": "",
-      },
+      files: { "mcp/m.mjs": "import '../features/read/a.mjs';\n", "features/read/a.mjs": "" },
       reason: "mcp/m.mjs imports ../features/read/a.mjs: mcp imports a layer other than the kernel",
     },
     {
       name: "descriptor.mjs importing a slice",
-      files: {
-        "descriptor.mjs": "import './features/read/a.mjs';\n",
-        "features/read/a.mjs": "",
-      },
+      files: { "descriptor.mjs": "import './features/read/a.mjs';\n", "features/read/a.mjs": "" },
       reason:
         "descriptor.mjs imports ./features/read/a.mjs: descriptor.mjs imports only kernel, mcp or workspace packages",
     },
     {
       name: "launch.mjs importing the kernel",
-      files: {
-        "launch.mjs": "import './kernel/config/k.mjs';\n",
-        "kernel/config/k.mjs": "",
-      },
+      files: { "launch.mjs": "import './kernel/config/k.mjs';\n", "kernel/config/k.mjs": "" },
       reason: "launch.mjs imports ./kernel/config/k.mjs: launch.mjs imports only main.mjs",
     },
     {

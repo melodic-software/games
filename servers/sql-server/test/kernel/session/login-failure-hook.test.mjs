@@ -27,9 +27,7 @@ describe("the login-failure hook", () => {
 
   it("LOGIN-HOOK a hook that re-fetched retries the connect once", async () => {
     const h = harness({
-      driver: {
-        connectError: firstAttempt(LOGIN_FAILED),
-      },
+      driver: { connectError: firstAttempt(LOGIN_FAILED) },
       onLoginFailure: async () => true,
     });
     await h.session(bind("alpha")).run("app", [{ sql: "SELECT 1 AS n" }]);
@@ -39,9 +37,7 @@ describe("the login-failure hook", () => {
   it("LOGIN-HOOK the retry after a re-fetch signs in with the re-fetched credential", async () => {
     let password = "before-refetch";
     const h = harness({
-      driver: {
-        connectError: firstAttempt(LOGIN_FAILED),
-      },
+      driver: { connectError: firstAttempt(LOGIN_FAILED) },
       authentication: () => ({ type: "default", options: { userName: "reader", password } }),
       onLoginFailure: async () => {
         password = "after-refetch";
@@ -56,10 +52,7 @@ describe("the login-failure hook", () => {
   });
 
   it("LOGIN-HOOK a write never retries its connect, even when the hook re-fetched", async () => {
-    const h = harness({
-      driver: { connectError: LOGIN_FAILED },
-      onLoginFailure: async () => true,
-    });
+    const h = harness({ driver: { connectError: LOGIN_FAILED }, onLoginFailure: async () => true });
     await assert.rejects(
       h.session(bind("alpha", {}, { write: true }), "write").run("app", [{ sql: "SELECT 1 AS n" }]),
       { code: "auth-failed" },

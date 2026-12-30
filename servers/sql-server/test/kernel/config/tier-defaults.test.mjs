@@ -39,10 +39,7 @@ const ruleLines = (changes) => changes.map(({ pointer, rule }) => `${pointer} ${
 const pointersOf = (changes) => changes.map(({ pointer }) => pointer);
 const rulesOf = (previous, next) => {
   const { narrowing, widening } = classifyConfigDiff(previous, next);
-  return {
-    narrowing: ruleLines(narrowing),
-    widening: ruleLines(widening),
-  };
+  return { narrowing: ruleLines(narrowing), widening: ruleLines(widening) };
 };
 
 describe("defaults for the write and scripts tiers", () => {

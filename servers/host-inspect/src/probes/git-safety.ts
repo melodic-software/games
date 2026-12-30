@@ -209,10 +209,7 @@ function sanitizeCrossUserGitConfig(raw: string): string | undefined {
   if (raw.includes("\0") || Buffer.byteLength(raw, "utf8") > MAX_CONFIG_BYTES) {
     return undefined;
   }
-  const state: { section: AllowedSection; readonly out: string[] } = {
-    section: "other",
-    out: [],
-  };
+  const state: { section: AllowedSection; readonly out: string[] } = { section: "other", out: [] };
   for (const phys of raw.replace(/^\uFEFF/, "").split(/\r?\n/)) {
     const stripped = stripCommentAndCheckContinuation(phys);
     if (!stripped.ok) {

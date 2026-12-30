@@ -48,11 +48,7 @@ function toApplyResult(plan: RegistrationPlan, what: string, result: ExecResult)
       `${what} failed (exit ${result.exitCode}): ${result.stderr.trim() || result.stdout.trim()}`,
     );
   }
-  return {
-    plan,
-    applied: true,
-    ...(result.stdout.trim() === "" ? {} : { output: result.stdout }),
-  };
+  return { plan, applied: true, ...(result.stdout.trim() === "" ? {} : { output: result.stdout }) };
 }
 
 const isAlreadyExistsFailure = ({ exitCode, stderr, stdout }: ExecResult): boolean =>

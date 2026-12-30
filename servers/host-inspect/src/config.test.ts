@@ -72,13 +72,7 @@ describe("parseHostInspectConfig", () => {
   it("rejects sshHost with shell metacharacters or whitespace", () => {
     for (const badHost of ["host;id", "host$(whoami)", "host name", "host\nid"]) {
       assert.throws(
-        () =>
-          parseTargets({
-            name: "bad-target",
-            transport: "ssh",
-            sshHost: badHost,
-            os: "linux",
-          }),
+        () => parseTargets({ name: "bad-target", transport: "ssh", sshHost: badHost, os: "linux" }),
         /sshHost/i,
       );
     }
@@ -174,12 +168,7 @@ describe("parseHostInspectConfig", () => {
 
     for (const badCmd of ["pwsh;whoami", "pwsh -NoExit", "pwsh$(id)"]) {
       assert.throws(
-        () =>
-          parseTargets({
-            name: "bad-ps",
-            transport: "wsl-interop",
-            powershellCommand: badCmd,
-          }),
+        () => parseTargets({ name: "bad-ps", transport: "wsl-interop", powershellCommand: badCmd }),
         /powershellCommand/i,
       );
     }
@@ -196,11 +185,7 @@ describe("parseHostInspectConfig", () => {
         vhdxSearchRoots: ["X:\\profile\\wsl", "X:\\profile\\Docker\\wsl"],
         allowCrossUserGitRepos: true,
       },
-      {
-        name: "linux-default",
-        transport: "local",
-        os: "linux",
-      },
+      { name: "linux-default", transport: "local", os: "linux" },
     );
 
     assert.deepEqual(parsed.targets[0]?.vhdxSearchRoots, [
@@ -253,10 +238,7 @@ describe("parseHostInspectConfig", () => {
 
 describe("loadHostInspectConfig", () => {
   it("falls back to an implicit local target when default config file is absent", async () => {
-    const loaded = await loadHostInspectConfig({
-      fs: fakeFs({}),
-      env: fakeEnv(),
-    });
+    const loaded = await loadHostInspectConfig({ fs: fakeFs({}), env: fakeEnv() });
 
     assert.equal(loaded.source, "implicit-local");
     assert.equal(loaded.targets.length, 1);
@@ -267,11 +249,7 @@ describe("loadHostInspectConfig", () => {
 
   it("throws when explicit HOST_INSPECT_CONFIG path does not exist", async () => {
     await assert.rejects(
-      () =>
-        loadHostInspectConfig({
-          fs: fakeFs({}),
-          env: fakeEnv("/srv/missing.json"),
-        }),
+      () => loadHostInspectConfig({ fs: fakeFs({}), env: fakeEnv("/srv/missing.json") }),
       /not found/i,
     );
   });
@@ -318,12 +296,7 @@ describe("loadHostInspectConfig", () => {
 
     assert.throws(() => parseTargets({ name: "no-distro", transport: "wsl-exec" }), /wslDistro/i);
     assert.throws(
-      () =>
-        parseTargets({
-          name: "bad-distro",
-          transport: "wsl-exec",
-          wslDistro: "Ubuntu;id",
-        }),
+      () => parseTargets({ name: "bad-distro", transport: "wsl-exec", wslDistro: "Ubuntu;id" }),
       /wslDistro/i,
     );
     assert.throws(

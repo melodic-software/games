@@ -241,22 +241,9 @@ const RAISED = {
   "write-not-opted-in": () => toolResult(stack({ write: false }), "write", WRITE),
   "expected-rows-above-max": () =>
     toolResult(
-      stack({
-        environments: {
-          alpha: {
-            write: {
-              auth: WRITER_AUTH,
-              maxRows: 1,
-            },
-          },
-        },
-      }),
+      stack({ environments: { alpha: { write: { auth: WRITER_AUTH, maxRows: 1 } } } }),
       "write",
-      {
-        sql: "DELETE FROM shop_orders WHERE id < 3",
-        expectedRows: 2,
-        database: "app",
-      },
+      { sql: "DELETE FROM shop_orders WHERE id < 3", expectedRows: 2, database: "app" },
     ),
   "statement-refused": () => queryResult({}, "DELETE FROM shop_orders"),
   "statement-too-long": () =>

@@ -91,10 +91,7 @@ describe("parseVerifyOutput", () => {
   it("ACL-SDDL reads the user SID and SDDL lines", () => {
     assert.deepEqual(
       parseVerifyOutput(`user=${ENTRA_USER}\r\nsddl=O:${ENTRA_USER}D:P(A;;FA;;;SY)\r\n`),
-      {
-        userSid: ENTRA_USER,
-        sddl: `O:${ENTRA_USER}D:P(A;;FA;;;SY)`,
-      },
+      { userSid: ENTRA_USER, sddl: `O:${ENTRA_USER}D:P(A;;FA;;;SY)` },
     );
   });
 

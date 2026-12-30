@@ -373,10 +373,7 @@ describe("check-agnostic scanner", () => {
   it("exits 1 when only the root AGENTS.md contains a forbidden harness variable", () => {
     const script = "scripts/check-agnostic.mjs";
     withTempRepo(
-      {
-        [script]: readFileSync(SCRIPT_PATH),
-        "AGENTS.md": "# Setup\nCODEX_HOME\n",
-      },
+      { [script]: readFileSync(SCRIPT_PATH), "AGENTS.md": "# Setup\nCODEX_HOME\n" },
       (root) => {
         const run = spawnSync(process.execPath, [script], { cwd: root, encoding: "utf8", env: {} });
         assert.equal(run.status, 1, run.stderr || run.stdout);

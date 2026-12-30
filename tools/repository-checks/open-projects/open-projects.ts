@@ -80,11 +80,7 @@ async function testPiece(
     report.cannotCheck(folder, `A part that no automatic test covers. ${notTested}`);
   }
   const slug = `${capability.replaceAll("/", "-")}-${host}`;
-  const place = {
-    owner: folder,
-    cwd: join(copy, folder),
-    settings: settingsInside(copy, slug),
-  };
+  const place = { owner: folder, cwd: join(copy, folder), settings: settingsInside(copy, slug) };
   return tryCommand({ words: test, isTest: true }, place, report);
 }
 

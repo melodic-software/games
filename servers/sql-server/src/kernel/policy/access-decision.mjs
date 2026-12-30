@@ -20,9 +20,7 @@ function resolveEnvironment({ environments, closed = new Map() }, requested) {
   if (unsafe !== undefined || !names.includes(name)) {
     throw new ToolInputError(
       `environment ${JSON.stringify(name)} is not in this registration's allow-list${unsafe ? ` (${unsafe})` : ""}: ${listed(names)}`,
-      {
-        code: "environment-not-allowed",
-      },
+      { code: "environment-not-allowed" },
     );
   }
   if (closed.has(name)) {
@@ -97,10 +95,7 @@ function assertWriteAllowed(state, environment, binding, args) {
   if (maxRows !== undefined && args.expectedRows > maxRows) {
     throw new ToolInputError(
       `environment ${environment} allows a write to expect at most ${maxRows} rows (write.maxRows)`,
-      {
-        code: "expected-rows-above-max",
-        environment,
-      },
+      { code: "expected-rows-above-max", environment },
     );
   }
 }

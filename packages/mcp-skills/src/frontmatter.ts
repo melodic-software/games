@@ -1,9 +1,8 @@
 export type FrontmatterValue = string | boolean;
 
-export type FrontmatterFields = {
-  readonly name: string;
-  readonly description: string;
-} & Readonly<Record<string, FrontmatterValue>>;
+export type FrontmatterFields = { readonly name: string; readonly description: string } & Readonly<
+  Record<string, FrontmatterValue>
+>;
 
 export type FrontmatterResult =
   | { readonly ok: true; readonly fields: FrontmatterFields }

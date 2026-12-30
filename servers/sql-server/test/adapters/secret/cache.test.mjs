@@ -151,9 +151,7 @@ describe("the last-known-good cache behind the command provider", () => {
     await cache.write(KEY, "sentinel-7c-cached");
     const spy = spied(cache);
     const command = commandOver(spy.cache, [[SOFT_EXIT_CODE, ""]]);
-    await assert.rejects(command.resolve({ optIn: false }), {
-      code: "secret-command-soft-exit",
-    });
+    await assert.rejects(command.resolve({ optIn: false }), { code: "secret-command-soft-exit" });
     assert.equal(spy.reads(), 0);
   });
 
@@ -194,9 +192,7 @@ describe("the last-known-good cache behind the command provider", () => {
     now = 61_000;
     assert.equal(await command.resolve(), "sentinel-7c-aging");
     now = 61_001;
-    await assert.rejects(command.resolve(), {
-      code: "secret-command-soft-exit",
-    });
+    await assert.rejects(command.resolve(), { code: "secret-command-soft-exit" });
   });
 
   it("CACHE-KEY the cache reads and writes under cacheKey, apart from the memo key", async () => {
@@ -239,9 +235,7 @@ describe("the last-known-good cache behind the command provider", () => {
     ]);
     assert.equal(await command.resolve(), "sentinel-7c-stuck");
     command.provider.invalidate(KEY);
-    await assert.rejects(command.resolve(), {
-      code: "secret-command-soft-exit",
-    });
+    await assert.rejects(command.resolve(), { code: "secret-command-soft-exit" });
     assert.equal(await command.resolve(), "sentinel-7c-new");
     command.provider.invalidate(KEY);
     await command.provider.close();
@@ -315,9 +309,7 @@ describe("the last-known-good cache behind the command provider", () => {
     ]);
     assert.equal(await command.resolve(), "sentinel-7c-stale");
     command.provider.invalidate(KEY);
-    await assert.rejects(command.resolve(), {
-      code: "secret-command-soft-exit",
-    });
+    await assert.rejects(command.resolve(), { code: "secret-command-soft-exit" });
     await command.provider.close();
     assert.deepEqual(await cache.read(KEY), { hit: false, reason: "absent" });
   });
