@@ -45,19 +45,3 @@ end_of_line = unset
 indent_size = unset
 insert_final_newline = unset
 trim_trailing_whitespace = unset
-
-[*.{g,Designer}.cs]
-generated_code = true
-
-[*.{avif,blend,dds,exr,fbx,flac,glb,hdr,kra,ktx2,mid,mp3,mp4,ogg,ogv,opus,psd,stl,tga,tif,tiff,usdc,usdz,wasm,wav,webm}]
-charset = unset
-indent_style = unset
-insert_final_newline = unset
-trim_trailing_whitespace = unset
-
-# Files somebody else wrote stay as they came
-[**/vendor/**]
-charset = unset
-indent_style = unset
-insert_final_newline = unset
-trim_trailing_whitespace = unset
