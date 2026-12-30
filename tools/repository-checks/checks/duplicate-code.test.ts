@@ -108,7 +108,11 @@ test("code that one file holds twice", () => {
   assert.equal(problems, "");
 });
 test("libraries that share no code", () => {
-  const problems = problemsOf((root) => rmSync(join(root, "libraries"), { recursive: true }));
+  const problems = problemsOf((root) => {
+    putCopies(root, "libraries/counting/core/add.ts");
+    const other = copied.map((_, step) => `if (wind > ${step}) { fly("kite ${step}"); }`);
+    put(root, "libraries/kites/browser/fly.ts", `${other.join("\n")}\n`);
+  });
   assert.equal(problems, "");
 });
 test("a search for copies that fails is not one that found nothing", () => {
