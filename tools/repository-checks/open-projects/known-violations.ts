@@ -3,7 +3,7 @@ import { type CodeFiles, readJson } from "../repository.ts";
 import { askGit, run } from "../run.ts";
 
 export const list = "tools/repository-checks/open-projects/known-violations.json";
-const checks = ["unnamedNumbers", "copiedFacts", "copiedLines"];
+const checks = ["copiedLines"] as const;
 type Check = (typeof checks)[number];
 type Counts = Partial<Record<Check, number>>;
 type Known = Record<string, Counts>;
@@ -104,16 +104,6 @@ function readKnown({ root, files }: CodeFiles, report: Report): Known {
 const lists = new WeakMap<CodeFiles, Known>();
 
 const count = (places: Finding[]) => places.reduce((sum, place) => sum + (place.amount ?? 1), 0);
-
-export function countsOf(searches: Search[]): Known {
-  const known = new Map<string, Counts>();
-  for (const { check, found } of searches) {
-    for (const [path, places] of Map.groupBy(found, (place) => place.path)) {
-      known.set(path, { ...known.get(path), [check]: count(places) });
-    }
-  }
-  return Object.fromEntries([...known].sort(([one], [other]) => one.localeCompare(other)));
-}
 
 type Problem = Parameters<Report["refuse"]>;
 

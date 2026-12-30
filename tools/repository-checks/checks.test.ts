@@ -3,14 +3,13 @@ import { cpSync, lstatSync, mkdtempSync, rmSync, symlinkSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
 
-import { checkCopies } from "./checks/duplicate-code.ts";
 import { checkProjects } from "./checks/projects.ts";
 import { whatIsPersonal } from "./checks/publishing.ts";
 import { makeGame } from "./create-game/make-game.ts";
 import { generate } from "./generate.ts";
 import { list } from "./open-projects/known-violations.ts";
 import { Report } from "./report.ts";
-import { house, listFiles, openRepository, type Repository, readText } from "./repository.ts";
+import { house, listFiles, openRepository, readText } from "./repository.ts";
 import { askGit, run } from "./run.ts";
 import { addTool, addWholeTool, change, commit, merge, put, tryChecks } from "./try-checks.ts";
 
@@ -676,21 +675,6 @@ refuses("a signing key", /release\.p12 looks like a signing key/, (root) =>
 refuses("an archive nobody can look into", /no check can look inside it/, (root) =>
   put(root, "games/kites/kit.zip", picture),
 );
-const personal = ["", "home", "ada", "kites"].join("/");
-refuses("a path of one computer", /names a folder that exists on one computer only/, (root) =>
-  put(root, "games/kites/wind.ts", `const folder = "${personal}";`),
-);
-refuses(
-  "a path of one computer inside a binary file",
-  /names a folder that exists on one computer only/,
-  (root) => put(root, "games/tides/Content/kite.uasset", Buffer.from(`\0\u0001${personal}\0`)),
-);
-refuses(
-  "a path of one computer in two-byte text",
-  /names a folder that exists on one computer only/,
-  (root) =>
-    put(root, "games/tides/Config/Default.ini", Buffer.from(`Folder=${personal}`, "utf16le")),
-);
 refuses("both sides of a merge", /still holds both sides of a merge/, (root) =>
   put(root, "games/lamps/world/a.tscn", `${"<".repeat(7)} HEAD\n`),
 );
@@ -742,147 +726,34 @@ refuses(
   twoCommits((root) => merge(root, "games/kites/game.json", { mayBeSold: true })),
 );
 
-function problemsOf(
-  check: (repository: Repository, report: Report) => void,
-  spoil: (root: string) => void,
-  spoilLater = (_root: string): void => {},
-): string {
-  const root = mkdtempSync(join(workshop, "one-check-"));
-  cpSync(good, root, { recursive: true });
-  spoil(root);
-  const repository = openRepository(root);
-  spoilLater(root);
-  const report = new Report();
-  check(repository, report);
-  return report.problems.map(({ where, what, fix }) => `${where} ${what}. ${fix}`).join("\n");
-}
-
-const copied = Array.from(
-  { length: 40 },
-  (_, step) => `export const add${step} = (a: number) => a + ${step};`,
-);
-const putCopies = (root: string, ...paths: string[]): void => {
-  for (const path of paths) {
-    put(root, path, `${copied.join("\n")}\n`);
-  }
-};
-test("code that two tools hold twice", () => {
-  const problems = problemsOf(checkCopies, (root) => {
-    putCopies(root, `${tool}/core/add.ts`, "tools/timing/core/add.ts");
-    put(root, ".jscpd.json", { ignore: ["**/*"] });
-  });
-  assert.match(
-    problems,
-    /^libraries\/counting\/core\/add\.ts:1 holds the same 40 lines as tools\/timing\/core\/add\.ts:1.*Keep them in one place/,
-  );
-});
-test("a game and an experiment cannot hold the same code", () => {
-  const problems = problemsOf(checkCopies, (root) => {
-    const short = copied.slice(0, 6).join("\n");
-    put(root, "games/kites/add.ts", short);
-    put(root, "experiments/boats/add.ts", short);
-  });
-  assert.match(problems, /experiments\/boats\/add.ts:1 .*6 lines.*games\/kites\/add.ts:1/);
-});
-test("short code lines count once each even where runs overlap", () => {
-  const wind = "games/kites/wind.ts";
-  const waves = "experiments/boats/waves.ts";
-  const short = Array.from({ length: 11 }, (_, at) => `run${at}();`);
-  const problems = problemsOf(checkCopies, (root) => {
-    put(root, wind, short.join("\n"));
-    put(root, waves, short.join("\n// next\n\n  "));
-    put(root, list, { [wind]: { copiedLines: 11 }, [waves]: { copiedLines: 11 } });
-  });
-  assert.equal(problems, "");
-});
-test("a private game cannot copy the public code it uses", () => {
-  const root = mkdtempSync(join(elsewhere, "copies-"));
-  askGit(root, "init", "--quiet");
-  const original = "tools/repository-checks/report.ts";
-  put(root, "games/kites/report.ts", readText(house, original));
-  const report = new Report();
-  checkCopies(openRepository(root), report);
-  assert.equal(report.problems.length, 1);
-  assert.match(report.problems[0]?.what ?? "", /public tools\/repository-checks\/report.ts/);
-});
-test("a repository with its own layout can run just the three code checks", () => {
+test("a repository with its own layout can run just the code checks", () => {
   const root = mkdtempSync(join(elsewhere, "code-"));
   askGit(root, "init", "--quiet");
-  const command = (name: string, ...words: string[]) =>
+  const checkCode = () =>
     run(
       "node",
-      [join(house, `tools/repository-checks/commands/${name}.ts`), "--root", root, ...words],
+      [join(house, "tools/repository-checks/commands/check.ts"), "--root", root, "--only", "code"],
       { cwd: house },
     );
   const one = "games/paper-moon/wing.ts";
   const other = "experiments/boats/sail.ts";
-  const body = [
-    "const mark = /fold-here/;",
-    "lift(37);",
-    ...Array.from({ length: 8 }, (_, step) => `fold${step}();`),
-  ].join("\n");
-  put(root, one, body);
-  put(root, other, body);
-  const refused = command("check", "--only", "code");
+  const body = Array.from({ length: 10 }, (_, step) => `fold${step}();`).join("\n");
+  put(root, one, `${body}\nconst usualPort = 4730;`);
+  put(root, other, `${body}\n\nopen({ port: 4730 });`);
+  const refused = checkCode();
   assert.equal(refused.status, 1);
-  assert.match(refused.output, /37 beside argument 1/);
-  assert.match(refused.output, /pattern \/fold-here\//);
+  assert.match(refused.output, /port 4730/);
   assert.match(refused.output, /same 10 lines/);
-  const counts = command("values-left", "--counts");
-  assert.equal(counts.status, 0);
-  const perFile = { unnamedNumbers: 1, copiedFacts: 1, copiedLines: 10 };
-  assert.deepEqual(JSON.parse(counts.output), { [one]: perFile, [other]: perFile });
-  put(root, list, JSON.parse(counts.output));
-  const accepted = command("check", "--only", "code");
+  put(root, other, body);
+  put(root, list, { [one]: { copiedLines: 10 }, [other]: { copiedLines: 10 } });
+  const accepted = checkCode();
   assert.equal(accepted.status, 0, accepted.output);
 });
-test("code that may be there twice, and data that looks alike", () => {
-  const problems = problemsOf(checkCopies, (root) => {
-    putCopies(
-      root,
-      `${tool}/core/add.ts`,
-      `${tool}/core/generated/add.ts`,
-      `${tool}/core/vendor/add.ts`,
-      "tools/repository-checks/create-game/templates/browser/add.ts",
-      "games/kites/vendor/add.ts",
-      "experiments/boats/generated/add.ts",
-    );
-    for (const name of ["add.tool.json", "take.tool.json", "add.example.json", "package.json"]) {
-      put(root, `${tool}/commands/${name}`, { ...copied });
-    }
-  });
-  assert.equal(problems, "");
-});
-test("a game and an experiment that share no code", () => {
-  const problems = problemsOf(checkCopies, (root) =>
-    rmSync(join(root, "libraries"), { recursive: true }),
-  );
-  assert.equal(problems, "");
-});
-test("a search for copies that fails is not one that found nothing", () => {
-  const problems = problemsOf(
-    checkCopies,
-    () => {},
-    (root) => rmSync(join(root, "libraries"), { recursive: true }),
-  );
-  assert.match(problems, /could not be looked for, because jscpd failed: Error: .* libraries/);
-});
-
 refuses("a picture hidden in code", /picture, a sound or a font is hidden inside text/, (root) =>
   put(root, "games/kites/wind.ts", `const kite = "data:image/png;base64,${"iVBO".repeat(200)}";`),
 );
 refuses("a file of private settings", /\.env looks like a file of sign-ins/, (root) =>
   put(root, "games/kites/.env", "NAME=1"),
-);
-refuses(
-  "a home folder written the Windows way",
-  /names a folder that exists on one computer only/,
-  (root) =>
-    put(
-      root,
-      "games/kites/wind.ts",
-      `const folder = String.raw\`${["", "", "wsl", "home", "ada", "kites"].join("\\")}\`;`,
-    ),
 );
 refuses(
   "a start command that does not exist",

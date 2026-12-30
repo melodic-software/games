@@ -5,7 +5,7 @@ import { text } from "node:stream/consumers";
 import { checkTypes } from "../check-types.ts";
 import { checkDeadCode } from "../checks/dead-code.ts";
 import { checkCopies } from "../checks/duplicate-code.ts";
-import { checkNamedValues } from "../checks/named-values.ts";
+import { checkPorts } from "../checks/ports.ts";
 import { checkSecrets } from "../checks/secrets.ts";
 import { exitCodes, readCommandLine } from "../command-line.ts";
 import { inspect, openCode } from "../inspect.ts";
@@ -20,7 +20,7 @@ const help = `Looks at every file, checks types, runs every test and opens every
 
   npm run check
   npm run check -- --files-only                    only looks at files
-  npm run check -- --only code --root <folder>     only checks unnamed numbers, repeated facts and copied code
+  npm run check -- --only code --root <folder>     only checks ports that two files claim and copied code
   npm run check -- --skip-self-tests               skips re-running repository-checks tests
   npm run check -- --only tools                    runs only shared tool/library tests
   npm run check -- --only projects                 runs only game/starter clean-copy checks
@@ -108,7 +108,7 @@ if (repository) {
   namePlainGaps();
 }
 if (code) {
-  checkNamedValues(code, report);
+  checkPorts(code, report);
   checkCopies(code, report);
   say(`${code.files.length} files looked at`);
 } else {

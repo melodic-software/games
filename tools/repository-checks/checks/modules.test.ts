@@ -16,14 +16,41 @@ const { accepts, refuses, inspectAfter, good, workshop, elsewhere } = tryChecks(
 const part = "libraries/counting";
 
 refuses(
-  "files that import each other, also through a third and by a type",
+  "files that import each other, also through a third",
   /games\/kites\/one\.ts imports itself: games\/kites\/one\.ts -> .*two\.ts -> .*three\.ts -> /,
   (root) => {
     put(root, "games/kites/one.ts", 'import { two } from "./two.ts";\nexport const one = two;\n');
     put(root, "games/kites/two.ts", 'export {\n  three as two,\n} from "./three";\n');
-    put(root, "games/kites/three.ts", 'import type { one } from "./one.ts";\n');
+    put(root, "games/kites/three.ts", 'import { one } from "./one.ts";\n');
   },
 );
+for (const statement of ['import type from "./one.ts"', 'import type , { one } from "./one.ts"']) {
+  refuses(
+    `files that import each other, also by the name "type": ${statement}`,
+    /games\/kites\/one\.ts imports itself: /,
+    (root) => {
+      put(
+        root,
+        "games/kites/one.ts",
+        'import "./two.ts";\nexport const one = 1;\nexport default one;\n',
+      );
+      put(root, "games/kites/two.ts", `${statement};\n`);
+    },
+  );
+}
+accepts("files that need each other only by a type, which loads nothing", (root) => {
+  put(root, "games/kites/one.ts", 'import { two } from "./two.ts";\nexport const one = two;\n');
+  put(root, "games/kites/two.ts", 'import type { one } from "./one.ts";\nexport const two = 2;\n');
+  put(
+    root,
+    "games/kites/three.ts",
+    'import "./two.ts";\nexport type {\n  one,\n} from "./one.ts";\n',
+  );
+  put(root, "games/kites/four.ts", 'import type { five } from "./five.ts";\n');
+  put(root, "games/kites/five.ts", 'import "./four.ts";\nexport const five = 5;\n');
+  put(root, "games/kites/six.ts", 'import type from from "./seven.ts";\n');
+  put(root, "games/kites/seven.ts", 'import "./six.ts";\nexport default 7;\n');
+});
 refuses(
   "files that import each other by a name that only their package knows",
   /games\/kites\/one\.ts imports itself: games\/kites\/one\.ts -> games\/kites\/two\.ts -> /,

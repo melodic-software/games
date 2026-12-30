@@ -9,17 +9,23 @@ const endings = ["", ".ts", ".tsx", ".js", ".mjs", "/index.ts", "/index.js"];
 export interface Import {
   readonly address: string;
   readonly index: number;
+  /** The compiler takes `import type` out, so it loads no file. */
+  readonly isTypeOnly: boolean;
 }
+
+const typeStatement =
+  /(?:^|[;\n])[^\S\n]*(?:import|export)\s+type(?![\w$]|\s*(?:,|from\s*$))[^;"']*\bfrom\s*$/;
 
 export const isCode = (path: string): boolean => /\.[cm]?[jt]sx?$/.test(path);
 
 export const importsIn = (code: string): Import[] =>
-  [...code.matchAll(imported)].map(({ index, 1: first, 2: second }) => ({
+  [...code.matchAll(imported)].map(({ index, 0: text, 1: first, 2: second }) => ({
     address: first ?? second ?? "",
     index,
+    isTypeOnly: typeStatement.test(code.slice(0, index + text.search(/["']/))),
   }));
 
-/** Which of these files each one imports by its path, or by a name such as "#rules.ts" from the "imports" of its package. */
+/** Which of these files each one loads by its path, or by a name such as "#rules.ts" from the "imports" of its package. */
 export function linksBetween(
   files: readonly string[],
   read: (path: string) => string,
@@ -41,8 +47,8 @@ export function linksBetween(
   return new Map(
     files.map((path) => [
       path,
-      importsIn(read(path)).flatMap(({ address }) =>
-        /^[.#]/.test(address) ? find(path, address).slice(0, 1) : [],
+      importsIn(read(path)).flatMap(({ address, isTypeOnly }) =>
+        /^[.#]/.test(address) && !isTypeOnly ? find(path, address).slice(0, 1) : [],
       ),
     ]),
   );
