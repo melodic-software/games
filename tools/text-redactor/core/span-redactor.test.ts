@@ -170,6 +170,29 @@ test("rules-catalog loads vendored MIT gitleaks catalog and gracefully skips Go-
   assert.equal(highEntropy.findings.length, 1);
   assert.equal(highEntropy.redactedText, "[REDACTED:valid-entropy]");
   assert.ok(shannonEntropy("aB3dE6gH9jK2mN5p") > 3.5);
+
+  const lowEntropyGeneric = redactText('api_key="aaaaaaaaaaaaaaaa"');
+  assert.equal(lowEntropyGeneric.findings.length, 0);
+  const zeroEntropyPolicy = parsePolicy({
+    ...defaultPolicy(),
+    secrets: { ...defaultPolicy().secrets, minEntropy: 0 },
+  });
+  const matchedWhenZeroEntropy = redactText('api_key="aaaaaaaaaaaaaaaa"', {
+    policy: zeroEntropyPolicy,
+  });
+  assert.ok(matchedWhenZeroEntropy.findings.length >= 1);
+
+  const tokenWithPlaceholderSubstr = ["ghp", "_", "xxxA1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p6Q"].join("");
+  const customPlaceholderPolicy = parsePolicy({
+    ...defaultPolicy(),
+    placeholderTemplate: "xxx",
+  });
+  const redactedOverlap = redactText(`token=${tokenWithPlaceholderSubstr}`, {
+    policy: customPlaceholderPolicy,
+  });
+  assert.ok(!redactedOverlap.redactedText.includes(tokenWithPlaceholderSubstr));
+  assert.equal(redactedOverlap.redactedText, "token=xxx");
+  assert.ok(redactedOverlap.findings.length >= 1);
 });
 
 test("Pass 2 PII respects policy toggles and preserves harmless identifiers by default", () => {

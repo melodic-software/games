@@ -47,8 +47,8 @@ function placeholderRanges(text: string, template: string): readonly Range[] {
   return ranges;
 }
 
-const touches = (s: number, e: number, ranges: readonly Range[]): boolean =>
-  ranges.some(([left, right]) => s < right && e > left);
+const isContainedIn = (s: number, e: number, ranges: readonly Range[]): boolean =>
+  ranges.some(([left, right]) => s >= left && e <= right);
 
 function extractBounds(text: string, match: RegExpExecArray, group?: number): Range {
   const idx = match.indices;
@@ -75,7 +75,7 @@ function collectRuleMatches(
   regex.lastIndex = 0;
   for (let m = regex.exec(text); m !== null; m = regex.exec(text)) {
     const [start, end] = extractBounds(text, m, group);
-    if (end > start && !touches(start, end, protectedRanges)) {
+    if (end > start && !isContainedIn(start, end, protectedRanges)) {
       onMatch(start, end);
     }
     if (m[0].length === 0) {
@@ -84,13 +84,17 @@ function collectRuleMatches(
   }
 }
 
-function collectSecretCandidates(
-  text: string,
-  catalog: CompiledCatalog,
-  disabled: ReadonlySet<string>,
-  protectedRanges: readonly Range[],
-  sourceOverride: FindingSource | undefined,
-): CandidateSpan[] {
+interface SecretScanInput {
+  readonly text: string;
+  readonly catalog: CompiledCatalog;
+  readonly disabled: ReadonlySet<string>;
+  readonly minEntropy: number;
+  readonly protectedRanges: readonly Range[];
+  readonly sourceOverride: FindingSource | undefined;
+}
+
+function collectSecretCandidates(input: SecretScanInput): CandidateSpan[] {
+  const { text, catalog, disabled, minEntropy, protectedRanges, sourceOverride } = input;
   const out: CandidateSpan[] = [];
   const builtinSource = sourceOverride ?? "builtin";
   for (const rule of SECRET_RULES) {
@@ -109,8 +113,9 @@ function collectSecretCandidates(
     if (disabled.has(rule.id) || skipKeyword) {
       continue;
     }
+    const threshold = rule.entropy ?? minEntropy;
     collectRuleMatches(text, rule.regex, rule.secretGroup, protectedRanges, (start, end) => {
-      if (rule.entropy === undefined || shannonEntropy(text.slice(start, end)) >= rule.entropy) {
+      if (threshold <= 0 || shannonEntropy(text.slice(start, end)) >= threshold) {
         out.push({ ruleId: rule.id, category: "secret", source: catalogSource, start, end });
       }
     });
@@ -183,7 +188,14 @@ export function redactText(text: string, options: RedactOptions = {}): Redaction
   const candidates: CandidateSpan[] = [];
   if (policy.secrets.enabled) {
     candidates.push(
-      ...collectSecretCandidates(text, catalog, disabled, protectedRanges, options.source),
+      ...collectSecretCandidates({
+        text,
+        catalog,
+        disabled,
+        minEntropy: policy.secrets.minEntropy,
+        protectedRanges,
+        sourceOverride: options.source,
+      }),
     );
   }
   if (policy.pii.enabled) {
