@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
+import * as fc from "fast-check";
+
 import type { AgentSession, PersonSession, SessionState, Storage, Stored } from "./contracts.ts";
 import { comment, reply } from "./fixtures/conversation.ts";
 import { openWithOneTab, windowIn } from "./fixtures/window.ts";
@@ -11,6 +13,8 @@ import type { WaitingBatch } from "./query.ts";
 import { Refused } from "./refused.ts";
 
 type Item = Comment | Reply;
+// Why: each turn has its own choices, so that a failing run gets short. A missing choice is the first.
+type Turns = readonly (readonly number[])[];
 type Session = Awaited<ReturnType<typeof openWithOneTab>>;
 
 class Ended extends Error {}
@@ -32,15 +36,6 @@ function endingAfter(storage: Storage, steps: number): Storage {
     keep: step(storage.keep),
     drop: step(storage.drop),
     giveNumber: step(storage.giveNumber),
-  };
-}
-
-/** Always the same numbers for a seed: https://en.wikipedia.org/wiki/Lehmer_random_number_generator */
-function randomFrom(seed: number): (below: number) => number {
-  let last = seed;
-  return (below) => {
-    last = (last * 48_271) % 2_147_483_647;
-    return last % below;
   };
 }
 
@@ -77,7 +72,8 @@ async function waitingFor(agent: AgentSession): Promise<readonly WaitingBatch[]>
 }
 
 class Run {
-  readonly #random: (below: number) => number;
+  #choices: number[] = [];
+  readonly #random = (below: number): number => (this.#choices.shift() ?? 0) % below;
   readonly #storage = memoryStorage();
   readonly #inbox = new Map<string, readonly Item[]>();
   readonly #possibleWords = new Map<string, readonly string[]>();
@@ -85,12 +81,9 @@ class Run {
   #windows: (() => SessionState)[] = [];
   #written = 0;
 
-  constructor(seed: number) {
-    this.#random = randomFrom(seed);
-  }
-
-  async play(turns: number): Promise<void> {
-    for (let turn = 0; turn < turns; turn += 1) {
+  async play(turns: Turns): Promise<void> {
+    for (const turn of turns) {
+      this.#choices = [...turn];
       try {
         if (!this.#session) {
           this.#session = await openWithOneTab(endingAfter(this.#storage, this.#random(12)));
@@ -215,9 +208,9 @@ class Run {
     return (await agent.read()).facts;
   }
 
-  async checkImport(): Promise<void> {
+  async checkImport(later: Turns): Promise<void> {
     const there = await this.#answeredInACopy();
-    await this.play(20);
+    await this.play(later);
     const { facts: here } = await this.#storage.load();
     const [before, both] = [merge(emptyState, here), merge(emptyState, [...here, ...there])];
     assert.deepEqual(pictureOf(merge(emptyState, [...there, ...here])), pictureOf(both));
@@ -251,11 +244,18 @@ class Run {
   }
 }
 
-test("in 200 random runs that end between any two steps, nothing is lost or arrives twice", async () => {
-  for (let seed = 1; seed <= 200; seed += 1) {
-    const run = new Run(seed);
-    await run.play(20);
-    await run.checkImport();
-    assert.deepEqual(await run.neverArrived(), []);
-  }
+const choices = fc.array(fc.nat(23), { minLength: 9, maxLength: 9 });
+const turns = fc.array(choices, { maxLength: 20, size: "max" });
+
+test("in random runs that end between any two steps, nothing is lost or arrives twice", async () => {
+  await fc.assert(
+    fc.asyncProperty(turns, turns, async (first, later) => {
+      const run = new Run();
+      await run.play(first);
+      await run.checkImport(later);
+      assert.deepEqual(await run.neverArrived(), []);
+    }),
+    // Why: the same runs each time, so that a check that passed does not fail without a change.
+    { seed: 7, numRuns: 500 },
+  );
 });
