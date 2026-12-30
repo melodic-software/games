@@ -17,10 +17,7 @@ export function createFakeGitHub(
     /** Issues that an active run works on. */
     readonly issuesWithRun?: readonly number[];
   } = {},
-): {
-  readonly port: GitHubPort;
-  readonly calls: string[];
-} {
+): { readonly port: GitHubPort; readonly calls: string[] } {
   const { runStatus, metadata, workflowRunId, remainingApiCalls, activeRuns } = {
     runStatus: "in_progress",
     metadata: {} as Readonly<Record<string, RepositoryMetadata>>,

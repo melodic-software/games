@@ -159,10 +159,7 @@ export function makeSkippedSummary(
   reason = FILTER_SKIP_REASON,
   repoSlug?: string,
 ): GitWorkspaceSummary {
-  return {
-    ...emptySummary(item, "(skipped)", repoSlug),
-    skippedReason: reason,
-  };
+  return { ...emptySummary(item, "(skipped)", repoSlug), skippedReason: reason };
 }
 
 function parseOptionalRepoSlug(raw: string | undefined): string | undefined {

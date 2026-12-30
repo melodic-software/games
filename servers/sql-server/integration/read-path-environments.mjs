@@ -213,10 +213,7 @@ async function cancelCases({ admin, tedious, target, client, call, failures, pas
   if (running === 0) {
     failures.S96.push("the long read never showed as a running request");
   }
-  client().notify("notifications/cancelled", {
-    requestId: cancelledId,
-    reason: "read-path check",
-  });
+  client().notify("notifications/cancelled", { requestId: cancelledId, reason: "read-path check" });
   const cancelledAt = Date.now();
   const left = await poll(
     () => pluginRequests(admin, tedious),

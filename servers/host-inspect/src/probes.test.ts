@@ -590,10 +590,7 @@ describe("probeGitWorkspaces", () => {
       ),
     );
 
-    const result = await probeGitWorkspaces(WINDOWS_SSH_TARGET, {
-      exec: port,
-      maxRepos: 25,
-    });
+    const result = await probeGitWorkspaces(WINDOWS_SSH_TARGET, { exec: port, maxRepos: 25 });
     assert.equal(result.online, true);
     assert.equal(result.workspaces[0]?.path, "X:\\workspace\\demo");
     assert.equal(result.workspaces[0]?.goneBranchCount, 2);

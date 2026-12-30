@@ -33,9 +33,7 @@ const noopExec: ExecPort = {
   },
 };
 
-const fakeEnv: EnvPort = {
-  homedir: () => "/virtual/user",
-};
+const fakeEnv: EnvPort = { homedir: () => "/virtual/user" };
 
 describe("claude-code inspection and hardening audit", () => {
   it("reads user, local, and project registrations from .claude.json and .mcp.json", async () => {
@@ -46,13 +44,9 @@ describe("claude-code inspection and hardening audit", () => {
     const fs = createMemoryFs({
       [join(configDir, ".claude.json")]: JSON.stringify({
         mcpServers: { demo: entry("user") },
-        projects: {
-          [projectDir]: { mcpServers: { demo: entry("local") } },
-        },
+        projects: { [projectDir]: { mcpServers: { demo: entry("local") } } },
       }),
-      [join(projectDir, ".mcp.json")]: JSON.stringify({
-        mcpServers: { demo: entry("project") },
-      }),
+      [join(projectDir, ".mcp.json")]: JSON.stringify({ mcpServers: { demo: entry("project") } }),
     });
 
     const adapter = createClaudeCodeAdapter(noopExec, fs, fakeEnv);

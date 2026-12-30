@@ -8,9 +8,7 @@ import { inBrowser, openRoundPage, press, viewOf } from "./fixtures/open-round.t
 import { gameProgram, smallRound, withGame } from "./fixtures/small-round.ts";
 import { freePort, openPracticeRound, type PracticeRound } from "./fixtures/temporary-round.ts";
 
-const withSlowRipples = {
-  game: { ...withGame.game, serve: `${withGame.game.serve} ripples` },
-};
+const withSlowRipples = { game: { ...withGame.game, serve: `${withGame.game.serve} ripples` } };
 const wasPlayed = (round: PracticeRound, option: string): boolean | undefined => {
   const answer = round.answer();
   return answer && optionIn(answer, { question: "water", option })?.wasPlayed;

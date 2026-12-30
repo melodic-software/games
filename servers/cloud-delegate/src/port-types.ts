@@ -244,17 +244,17 @@ export interface ActiveRunsRequest {
   readonly issues: readonly Pick<CampaignIssue, "number" | "title" | "branches">[];
 }
 
+interface ActiveRuns {
+  readonly byIssue: ReadonlyMap<number, readonly ActiveRun[]>;
+  readonly unattributed: readonly ActiveRun[];
+}
+
 /** Reads only. */
 export interface CampaignPort {
   readCampaign(
-    parent: IssueRef & {
-      isRepositoryAllowed(repository: string): boolean;
-    },
+    parent: IssueRef & { isRepositoryAllowed(repository: string): boolean },
   ): Promise<CampaignSnapshot>;
-  findActiveRuns(request: ActiveRunsRequest): Promise<{
-    readonly byIssue: ReadonlyMap<number, readonly ActiveRun[]>;
-    readonly unattributed: readonly ActiveRun[];
-  }>;
+  findActiveRuns(request: ActiveRunsRequest): Promise<ActiveRuns>;
 }
 
 export interface GitHubPort extends CampaignPort {

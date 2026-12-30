@@ -100,10 +100,7 @@ export interface Game {
   /**
    * The keys of the game, for the list of keys. The numbers and Esc belong to the page, also while the game is played.
    */
-  keys?: {
-    shown: string;
-    does: string;
-  }[];
+  keys?: { shown: string; does: string }[];
   /**
    * What the page can press for the person while the game is played, such as starting again.
    *
@@ -193,9 +190,7 @@ export interface Option {
   /**
    * What to say in its place at one of the moments of the question, when other things are seen there. The key is the id of the moment.
    */
-  aboutAt?: {
-    [k: string]: string;
-  };
+  aboutAt?: { [k: string]: string };
   /**
    * What could go wrong with it, said before anybody chooses.
    */
@@ -207,9 +202,7 @@ export interface Option {
   /**
    * What the game is told to show this option. Any JSON value that the game knows. Left out, the option cannot be played.
    */
-  variant?: {
-    [k: string]: unknown;
-  };
+  variant?: { [k: string]: unknown };
   /**
    * The first three of one moment are seen, the first one first.
    *

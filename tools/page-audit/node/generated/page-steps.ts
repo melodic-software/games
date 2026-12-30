@@ -34,18 +34,12 @@ export interface PageSteps {
     /**
      * Keep a key down for a while.
      */
-    hold?: {
-      key: Key;
-      milliseconds: Milliseconds;
-    };
+    hold?: { key: Key; milliseconds: Milliseconds };
     click?: Place;
     /**
      * Press the left mouse button at one place, move, then let go at another.
      */
-    drag?: {
-      from: Place1;
-      to: Place1;
-    };
+    drag?: { from: Place1; to: Place1 };
     /**
      * Type text into whatever has focus.
      */

@@ -74,9 +74,7 @@ refuses(
   "files that import each other by a name that only their package knows",
   /libraries\/kites\/browser\/one\.ts imports itself: libraries\/kites\/browser\/one\.ts -> libraries\/kites\/browser\/two\.ts -> /,
   (root) => {
-    merge(root, "libraries/kites/package.json", {
-      imports: { "#two.ts": "./browser/two.ts" },
-    });
+    merge(root, "libraries/kites/package.json", { imports: { "#two.ts": "./browser/two.ts" } });
     put(root, "libraries/kites/browser/one.ts", 'import "#two.ts";\n');
     put(root, "libraries/kites/browser/two.ts", 'import "./one.ts";\n');
   },
@@ -91,9 +89,7 @@ accepts("files that share a third, and a circle in code that others wrote", (roo
 });
 
 const usesClock = (root: string): void =>
-  merge(root, `${part}/package.json`, {
-    devDependencies: { "@melodic-software/timing": "*" },
-  });
+  merge(root, `${part}/package.json`, { devDependencies: { "@melodic-software/timing": "*" } });
 refuses("a library whose door is elsewhere", /has another door than the rest, or none/, (root) =>
   merge(root, `${part}/package.json`, { exports: "./next.ts" }),
 );
@@ -119,10 +115,7 @@ refuses(
   /counting\/package\.json has a star in its door, so \.\/\S+\.ts can be imported/,
   (root) =>
     merge(root, `${part}/package.json`, {
-      exports: {
-        ".": "./core/index.ts",
-        "./*": [{ types: null, default: "./*" }],
-      },
+      exports: { ".": "./core/index.ts", "./*": [{ types: null, default: "./*" }] },
     }),
 );
 accepts("a star in a door that lets out only pictures", (root) => {
@@ -156,15 +149,11 @@ refuses("one package that reaches into another by its path", /read\.ts reaches o
 });
 const cardWithAdapters = (root: string, adapters = "@melodic-software/counting/counters"): void => {
   const folder = addWholeTool(root, "flags");
-  put(root, `${folder}/commands/wave.tool.json`, {
-    settings: { count: { adapters } },
-  });
+  put(root, `${folder}/commands/wave.tool.json`, { settings: { count: { adapters } } });
 };
 accepts("a tool whose adapters lie in a package that it asks for", (root) => {
   cardWithAdapters(root);
-  merge(root, `${whole}/package.json`, {
-    dependencies: { "@melodic-software/counting": "*" },
-  });
+  merge(root, `${whole}/package.json`, { dependencies: { "@melodic-software/counting": "*" } });
 });
 refuses(
   "a tool whose adapters lie in a package that it does not ask for",
@@ -186,9 +175,7 @@ refuses(
   /wave\.tool\.json takes its adapters from @orchard\/ways\/counters, which is no/,
   (root) => {
     cardWithAdapters(root, "@orchard/ways/counters");
-    merge(root, `${whole}/package.json`, {
-      dependencies: { "@orchard/ways": "1.0.0" },
-    });
+    merge(root, `${whole}/package.json`, { dependencies: { "@orchard/ways": "1.0.0" } });
   },
 );
 const cardThatExtends = (root: string): void => {
@@ -199,9 +186,7 @@ const cardThatExtends = (root: string): void => {
 };
 accepts("a tool that extends the card of a package that it asks for", (root) => {
   cardThatExtends(root);
-  merge(root, `${whole}/package.json`, {
-    dependencies: { "@melodic-software/counting": "*" },
-  });
+  merge(root, `${whole}/package.json`, { dependencies: { "@melodic-software/counting": "*" } });
 });
 refuses(
   "a tool that extends the card of a package that it does not ask for",
@@ -213,9 +198,7 @@ refuses(
   /wave\.tool\.json reaches outside its own folder/,
   (root) => {
     cardWithAdapters(root, "../../counting/core/counters");
-    merge(root, `${whole}/package.json`, {
-      dependencies: { "@melodic-software/counting": "*" },
-    });
+    merge(root, `${whole}/package.json`, { dependencies: { "@melodic-software/counting": "*" } });
   },
 );
 refuses(
@@ -223,9 +206,7 @@ refuses(
   /wave\.tool\.json reaches outside its own folder/,
   (root) => {
     cardWithAdapters(root);
-    merge(root, `${whole}/package.json`, {
-      dependencies: { "@melodic-software/counting": "*" },
-    });
+    merge(root, `${whole}/package.json`, { dependencies: { "@melodic-software/counting": "*" } });
     merge(root, `${whole}/commands/wave.tool.json`, {
       settings: { count: { file: "../../counting/core/index.ts" } },
     });
@@ -253,9 +234,7 @@ refuses(
 );
 refuses("a package under another name", /Write "name": "@melodic-software\/flags"/, (root) => {
   addWholeTool(root, "flags");
-  merge(root, `${whole}/package.json`, {
-    name: "@melodic-software/flags-command",
-  });
+  merge(root, `${whole}/package.json`, { name: "@melodic-software/flags-command" });
 });
 refuses("a package without its module.json", /flags\/ has no module\.json/, (root) => {
   addWholeTool(root, "flags");

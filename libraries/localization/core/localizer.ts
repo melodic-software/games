@@ -54,11 +54,7 @@ export function wordsFrom<Id extends string>(
     known.set(id, pieces);
     return pieces;
   }
-  rememberWords({
-    folder,
-    ids: Object.keys(files.en),
-    piecesOf: (id) => piecesOnce(id as Id),
-  });
+  rememberWords({ folder, ids: Object.keys(files.en), piecesOf: (id) => piecesOnce(id as Id) });
   return (id, filling = {}) =>
     piecesOnce(id)
       .map((piece) =>

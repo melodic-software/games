@@ -40,13 +40,7 @@ describe("statsRecord", () => {
         durationMs: Number.NaN,
         client: { name: SENTINEL },
       }),
-      {
-        tool: "query",
-        environment: "alpha",
-        outcome: "committed",
-        inFlight: 1,
-        poolsOpen: 2,
-      },
+      { tool: "query", environment: "alpha", outcome: "committed", inFlight: 1, poolsOpen: 2 },
     );
   });
 

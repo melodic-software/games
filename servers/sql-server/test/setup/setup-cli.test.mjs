@@ -146,10 +146,7 @@ describe("setup command lines", () => {
         projectDir: project,
         registrar: {
           ...createRegistrar(),
-          apply: async () => ({
-            plan: { warnings: ["w"], notes: ["n"] },
-            output: "added\n",
-          }),
+          apply: async () => ({ plan: { warnings: ["w"], notes: ["n"] }, output: "added\n" }),
         },
       },
     );

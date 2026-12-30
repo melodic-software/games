@@ -39,9 +39,7 @@ export const CATALOG = Object.freeze(
   ),
 );
 
-export const PENDING = Object.freeze({
-  "rolled-back": "write rollback check",
-});
+export const PENDING = Object.freeze({ "rolled-back": "write rollback check" });
 
 const PHASES = Object.freeze(["queue", "secret", "connect", "execute", "breaker"]);
 

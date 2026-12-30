@@ -485,11 +485,8 @@ describe("createGhGitHubPort", () => {
     );
     await assert.rejects(
       () =>
-        port.fetchRunArtifactText?.({
-          repository: "acme/demo-app",
-          runId: 55,
-          artifactId: 702,
-        }) ?? Promise.resolve(""),
+        port.fetchRunArtifactText?.({ repository: "acme/demo-app", runId: 55, artifactId: 702 }) ??
+        Promise.resolve(""),
       (err: unknown) =>
         err instanceof CloudDelegateError &&
         err.code === "UPSTREAM_FAILED" &&
@@ -497,11 +494,8 @@ describe("createGhGitHubPort", () => {
     );
     await assert.rejects(
       () =>
-        port.fetchRunArtifactText?.({
-          repository: "acme/demo-app",
-          runId: 55,
-          artifactId: 703,
-        }) ?? Promise.resolve(""),
+        port.fetchRunArtifactText?.({ repository: "acme/demo-app", runId: 55, artifactId: 703 }) ??
+        Promise.resolve(""),
       (err: unknown) =>
         err instanceof CloudDelegateError &&
         err.code === "UPSTREAM_FAILED" &&
@@ -594,11 +588,8 @@ describe("createGhGitHubPort", () => {
     );
     await assert.rejects(
       () =>
-        port.fetchRunArtifactText?.({
-          repository: "acme/demo-app",
-          runId: 55,
-          artifactId: 802,
-        }) ?? Promise.resolve(""),
+        port.fetchRunArtifactText?.({ repository: "acme/demo-app", runId: 55, artifactId: 802 }) ??
+        Promise.resolve(""),
       (err: unknown) =>
         err instanceof CloudDelegateError &&
         err.code === "UPSTREAM_FAILED" &&
@@ -606,11 +597,8 @@ describe("createGhGitHubPort", () => {
     );
     await assert.rejects(
       () =>
-        port.fetchRunArtifactText?.({
-          repository: "acme/demo-app",
-          runId: 55,
-          artifactId: 803,
-        }) ?? Promise.resolve(""),
+        port.fetchRunArtifactText?.({ repository: "acme/demo-app", runId: 55, artifactId: 803 }) ??
+        Promise.resolve(""),
       (err: unknown) =>
         err instanceof CloudDelegateError &&
         err.code === "UPSTREAM_FAILED" &&
@@ -618,11 +606,8 @@ describe("createGhGitHubPort", () => {
     );
     await assert.rejects(
       () =>
-        port.fetchRunArtifactText?.({
-          repository: "acme/demo-app",
-          runId: 55,
-          artifactId: 804,
-        }) ?? Promise.resolve(""),
+        port.fetchRunArtifactText?.({ repository: "acme/demo-app", runId: 55, artifactId: 804 }) ??
+        Promise.resolve(""),
       (err: unknown) =>
         err instanceof CloudDelegateError &&
         err.code === "UPSTREAM_FAILED" &&
@@ -630,11 +615,8 @@ describe("createGhGitHubPort", () => {
     );
     await assert.rejects(
       () =>
-        port.fetchRunArtifactText?.({
-          repository: "acme/demo-app",
-          runId: 55,
-          artifactId: 805,
-        }) ?? Promise.resolve(""),
+        port.fetchRunArtifactText?.({ repository: "acme/demo-app", runId: 55, artifactId: 805 }) ??
+        Promise.resolve(""),
       (err: unknown) =>
         err instanceof CloudDelegateError &&
         err.code === "UPSTREAM_FAILED" &&

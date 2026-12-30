@@ -52,9 +52,7 @@ function makeFakeRegistrar() {
         return true;
       },
     },
-    env: {
-      homedir: () => join(root, "fake-home"),
-    },
+    env: { homedir: () => join(root, "fake-home") },
   });
   return { registrar, execCalls, files, removed };
 }
@@ -68,9 +66,7 @@ function writeConfigFile(name, config) {
 describe("multi-harness registration delegation via @melodic-software/harness-registrar", () => {
   const readOnlyConfig = {
     schemaVersion: 1,
-    environments: {
-      alpha: { server: "db.example.test", databases: ["app"], auth: READER },
-    },
+    environments: { alpha: { server: "db.example.test", databases: ["app"], auth: READER } },
   };
   const remoteWriteConfig = {
     schemaVersion: 1,
@@ -249,12 +245,7 @@ describe("multi-harness registration delegation via @melodic-software/harness-re
     const err = [];
     const blockedStatus = await runRegisterCli(
       ["register", "--harness", "codex", "--config", remotePath, "--write", "--dry-run"],
-      {
-        stdout: (t) => out.push(t),
-        stderr: (t) => err.push(t),
-        projectDir,
-        registrar,
-      },
+      { stdout: (t) => out.push(t), stderr: (t) => err.push(t), projectDir, registrar },
     );
     assert.equal(blockedStatus, 1);
     assert.match(out.join(""), /BLOCKED:/);
@@ -271,12 +262,7 @@ describe("multi-harness registration delegation via @melodic-software/harness-re
         remotePath,
         "--dry-run",
       ],
-      {
-        stdout: (t) => out.push(t),
-        stderr: (t) => err.push(t),
-        projectDir,
-        registrar,
-      },
+      { stdout: (t) => out.push(t), stderr: (t) => err.push(t), projectDir, registrar },
     );
     assert.equal(roStatus, 0, err.join(""));
     assert.match(out.join(""), /plugin\.json/);

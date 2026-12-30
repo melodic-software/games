@@ -18,11 +18,7 @@ describe("text-dropped record", () => {
         flag: "scripts.keepText",
         configFingerprint: FINGERPRINT,
       }),
-      {
-        environment: "alpha",
-        flag: "scripts.keepText",
-        configFingerprint: FINGERPRINT,
-      },
+      { environment: "alpha", flag: "scripts.keepText", configFingerprint: FINGERPRINT },
     );
     assert.throws(
       () =>

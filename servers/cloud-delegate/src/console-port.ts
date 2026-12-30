@@ -227,10 +227,7 @@ export function createHttpConsolePort(options: {
       const endpoint = `/api/hil/runs/${request.repository}/${request.runId}`;
       const res = await fetchWithTimeout(
         endpoint,
-        {
-          method: "DELETE",
-          headers: { origin: baseUrl, "x-console-token": token },
-        },
+        { method: "DELETE", headers: { origin: baseUrl, "x-console-token": token } },
         true,
       );
       if (!res.ok) {
@@ -245,9 +242,7 @@ export function createHttpConsolePort(options: {
     async listRunArtifacts(request) {
       const token = await fetchCsrfToken();
       const endpoint = `/api/runs/${request.repository}/${request.runId}/artifacts`;
-      const res = await fetchWithTimeout(endpoint, {
-        headers: { "x-console-token": token },
-      });
+      const res = await fetchWithTimeout(endpoint, { headers: { "x-console-token": token } });
       if (!res.ok) {
         throw new CloudDelegateError(
           "UPSTREAM_FAILED",
@@ -274,9 +269,7 @@ export function createHttpConsolePort(options: {
           ? `?entry=${encodeURIComponent(request.entry)}`
           : "";
       const endpoint = `/api/runs/${request.repository}/${request.runId}/artifacts/${request.artifactId}/media${query}`;
-      const res = await fetchWithTimeout(endpoint, {
-        headers: { "x-console-token": token },
-      });
+      const res = await fetchWithTimeout(endpoint, { headers: { "x-console-token": token } });
       if (!res.ok) {
         throw new CloudDelegateError(
           "UPSTREAM_FAILED",

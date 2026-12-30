@@ -71,14 +71,7 @@ export function tryChecks(
     });
   };
 
-  return {
-    accepts,
-    refuses,
-    inspectAfter,
-    reportAfter,
-    good,
-    workshop,
-  };
+  return { accepts, refuses, inspectAfter, reportAfter, good, workshop };
 }
 
 type Content = string | Buffer | object;
@@ -103,10 +96,7 @@ export function addTool(root: string, name: string): void {
     provenBy: "A page of another repository",
     pieces: { typescript: { test: ["node", "--test"] } },
   });
-  put(root, `${folder}/schemas/count.schema.json`, {
-    type: "object",
-    required: ["count"],
-  });
+  put(root, `${folder}/schemas/count.schema.json`, { type: "object", required: ["count"] });
   put(root, `${folder}/schemas/count.example.json`, { count: 3 });
   put(root, `${folder}/package.json`, {
     name: `@melodic-software/${name}`,
@@ -208,10 +198,7 @@ export function addCommand(root: string, manifest: object = {}): void {
     useWhen: ["You time"],
     pieces: { command: { test: ["node", "--test"] } },
   });
-  put(root, "tools/timing/package.json", {
-    name: "@melodic-software/timing",
-    ...manifest,
-  });
+  put(root, "tools/timing/package.json", { name: "@melodic-software/timing", ...manifest });
   put(root, "tools/timing/commands/clock.ts", "export const clock = 1;\n");
 }
 

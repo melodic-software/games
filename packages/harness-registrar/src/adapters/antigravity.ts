@@ -96,10 +96,7 @@ async function planGlobalInstall(
   const existingServers = isPlainRecord(existing.mcpServers) ? existing.mcpServers : {};
   const merged = {
     ...existing,
-    mcpServers: {
-      ...existingServers,
-      [descriptor.name]: toServerEntry(transport),
-    },
+    mcpServers: { ...existingServers, [descriptor.name]: toServerEntry(transport) },
   };
   return { path: configPath, content: formatJson(merged) };
 }
@@ -118,11 +115,7 @@ function planPluginInstall(
     description: descriptor.description ?? `Toggleable MCP server plugin for ${descriptor.name}.`,
     ...(disabled ? { disabled: true } : {}),
   };
-  const mcpConfig = {
-    mcpServers: {
-      [descriptor.name]: toServerEntry(transport),
-    },
-  };
+  const mcpConfig = { mcpServers: { [descriptor.name]: toServerEntry(transport) } };
   return [
     { kind: "write-file", path: join(pluginFolder, "plugin.json"), content: formatJson(manifest) },
     {

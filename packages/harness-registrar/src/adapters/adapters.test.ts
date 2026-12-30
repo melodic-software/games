@@ -28,11 +28,7 @@ interface RecordedCall {
 type ExecResponder = (command: string, args: readonly string[], index: number) => ExecResult;
 
 function createFakeExec(
-  responder: ExecResponder = () => ({
-    exitCode: 0,
-    stdout: "",
-    stderr: "",
-  }),
+  responder: ExecResponder = () => ({ exitCode: 0, stdout: "", stderr: "" }),
 ): { readonly port: ExecPort; readonly calls: RecordedCall[] } {
   const calls: RecordedCall[] = [];
   const port: ExecPort = {
@@ -74,9 +70,7 @@ function createMemoryFs(initial: Record<string, string> = {}): {
   return { port, files, removed };
 }
 
-const fakeEnv: EnvPort = {
-  homedir: () => "/virtual/user",
-};
+const fakeEnv: EnvPort = { homedir: () => "/virtual/user" };
 
 function execRegistrar(responder?: ExecResponder) {
   const { port, calls } = createFakeExec(responder);
@@ -397,10 +391,7 @@ describe("codex adapter", () => {
 
     const removed = await registrar.remove("codex", "miro");
     assert.equal(removed.applied, true);
-    assert.deepEqual(calls[1], {
-      command: "codex",
-      args: ["mcp", "remove", "miro"],
-    });
+    assert.deepEqual(calls[1], { command: "codex", args: ["mcp", "remove", "miro"] });
   });
 });
 
@@ -409,11 +400,7 @@ describe("antigravity adapter", () => {
     const configPath = "/virtual/user/.gemini/config/mcp_config.json";
     const memFs = createMemoryFs({
       [configPath]: JSON.stringify(
-        {
-          mcpServers: {
-            existing: { url: "https://existing.example.com/mcp" },
-          },
-        },
+        { mcpServers: { existing: { url: "https://existing.example.com/mcp" } } },
         null,
         2,
       ),
@@ -441,11 +428,7 @@ describe("antigravity adapter", () => {
     assert.deepEqual(written, {
       mcpServers: {
         existing: { url: "https://existing.example.com/mcp" },
-        miro: {
-          command: "env-wrap",
-          args: ["--", "node", "miro.js"],
-          env: { MIRO_MODE: "stdio" },
-        },
+        miro: { command: "env-wrap", args: ["--", "node", "miro.js"], env: { MIRO_MODE: "stdio" } },
       },
     });
 
@@ -453,9 +436,7 @@ describe("antigravity adapter", () => {
     assert.equal(removed.applied, true);
     const afterRemove = JSON.parse(memFs.files.get(configPath) ?? "{}");
     assert.deepEqual(afterRemove, {
-      mcpServers: {
-        existing: { url: "https://existing.example.com/mcp" },
-      },
+      mcpServers: { existing: { url: "https://existing.example.com/mcp" } },
     });
   });
 
@@ -500,11 +481,7 @@ describe("antigravity adapter", () => {
       disabled: true,
     });
     assert.deepEqual(JSON.parse(memFs.files.get(mcpConfigPath) ?? "{}"), {
-      mcpServers: {
-        miro: {
-          url: "https://mcp.example.com/mcp",
-        },
-      },
+      mcpServers: { miro: { url: "https://mcp.example.com/mcp" } },
     });
 
     const removed = await registrar.remove("antigravity", "miro", { mode: "plugin" });
@@ -531,13 +508,7 @@ describe("generic-json adapter", () => {
     const result = await registrar.apply("json", stdio, { wrapper: ["my-wrap"] });
     assert.equal(result.applied, true);
     assert.deepEqual(JSON.parse(result.output ?? "{}"), {
-      mcpServers: {
-        demo: {
-          command: "my-wrap",
-          args: ["node", "index.js"],
-          env: { FOO: "bar" },
-        },
-      },
+      mcpServers: { demo: { command: "my-wrap", args: ["node", "index.js"], env: { FOO: "bar" } } },
     });
 
     const writeServer = writeEnabledServer();

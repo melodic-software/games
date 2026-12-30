@@ -124,12 +124,7 @@ test("a change is told with its place and its number of dots", () => {
   };
   const { pictures } = run({ before: [onePicture(draw())], after: onePicture(draw(twoDots)) });
   assert.deepEqual(pictures, [
-    {
-      name: "a.png",
-      result: "changed",
-      dots: 2,
-      place: { left: 3, top: 4, width: 8, height: 3 },
-    },
+    { name: "a.png", result: "changed", dots: 2, place: { left: 3, top: 4, width: 8, height: 3 } },
   ]);
 });
 

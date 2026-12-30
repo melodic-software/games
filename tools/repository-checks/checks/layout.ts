@@ -13,10 +13,7 @@ import {
   wordsOf,
 } from "../repository.ts";
 
-const manifests: Record<string, string> = {
-  libraries: "module.json",
-  tools: "module.json",
-};
+const manifests: Record<string, string> = { libraries: "module.json", tools: "module.json" };
 const folderOfTheChecks = "tools/repository-checks";
 
 export function checkLayout(repository: Repository, report: Report): void {

@@ -14,11 +14,7 @@ const { refuses, workshop } = tryChecks((root) => {
 refuses(
   "every way in which one file of settings does not fit",
   /module\.json It needs "summary".*Follow \S+\/module\.schema\.json\n.*"stars".*Follow \S+\/module\.schema\.json/s,
-  (root) =>
-    merge(root, "libraries/kites/module.json", {
-      summary: undefined,
-      stars: 5,
-    }),
+  (root) => merge(root, "libraries/kites/module.json", { summary: undefined, stars: 5 }),
 );
 test("a record names the exact file, and keeps what it said before", () => {
   const record = join(house, "tools/repository-checks/commands/record-asset.ts");

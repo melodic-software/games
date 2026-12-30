@@ -438,9 +438,5 @@ export async function loadCloudDelegateConfig(
   }
 
   const parsed = parseCloudDelegateConfig(raw, options.warn);
-  return {
-    source: "file",
-    configPath: targetPath,
-    ...parsed,
-  };
+  return { source: "file", configPath: targetPath, ...parsed };
 }

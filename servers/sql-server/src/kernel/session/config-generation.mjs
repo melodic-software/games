@@ -116,10 +116,7 @@ function heldNextMessage(pending, hasClosed) {
 }
 
 function buildConfigHeldNote({ generation, inForce, pending, closed, closedSince, closedList }) {
-  const held = {
-    generation,
-    widening: pending === undefined ? [] : [...pending.keys],
-  };
+  const held = { generation, widening: pending === undefined ? [] : [...pending.keys] };
   if (pending !== undefined && pending.held.length > 0) {
     held.narrowingHeld = [...pending.held];
     held.reason = pending.reason;

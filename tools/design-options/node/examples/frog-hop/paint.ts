@@ -42,14 +42,7 @@ const ripples = {
   thickness: 5,
   thinning: 3,
 };
-const glints = {
-  count: 150,
-  drift: 24,
-  opacity: 0.85,
-  narrowest: 10,
-  widening: 22,
-  height: 2.6,
-};
+const glints = { count: 150, drift: 24, opacity: 0.85, narrowest: 10, widening: 22, height: 2.6 };
 const tufts = { count: 54, apart: 30, smallest: 14, growth: 16, width: 1.3, height: 0.7 };
 const blades = { count: 70, fromEdge: 18, bareGround: 50, width: 4, height: 16 };
 const pad = {

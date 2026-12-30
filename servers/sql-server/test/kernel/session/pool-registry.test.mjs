@@ -59,13 +59,8 @@ describe("isolation between environments in one process", () => {
     const h = harness({
       driver: { connectHang: (_attempt, target) => target.server.startsWith("alpha") },
     });
-    const alpha = bind("alpha", {
-      connection: { poolMax: 1 },
-      limits: ONE_SECOND_BUDGET,
-    });
-    const beta = bind("beta", {
-      limits: ONE_SECOND_BUDGET,
-    });
+    const alpha = bind("alpha", { connection: { poolMax: 1 }, limits: ONE_SECOND_BUDGET });
+    const beta = bind("beta", { limits: ONE_SECOND_BUDGET });
     const hungConnect = track(h.session(alpha).run("app", [{ sql: "SELECT 1 AS n" }]));
     const queued = track(h.session(alpha).run("app", [{ sql: "SELECT 2 AS n" }]));
     await flush();
@@ -193,10 +188,7 @@ describe("isolation between environments in one process", () => {
     (await checkout("write")).release({ reusable: true });
     assert.equal(h.driver.connects(), 1, "both roles share one pool");
     await h.registry.retire("alpha", "write");
-    await assert.rejects(checkout("write"), {
-      code: "config-invalid",
-      environment: "alpha",
-    });
+    await assert.rejects(checkout("write"), { code: "config-invalid", environment: "alpha" });
     const read = await checkout("read");
     assert.equal(
       read.fresh,
@@ -282,14 +274,8 @@ describe("connection caps", () => {
   });
 
   it("S92 limits.maxInFlightPerHost queues a call to a busy host until its budget, without opening", async () => {
-    const h = harness({
-      limits: { maxInFlightPerHost: 1 },
-      driver: HANG_STATEMENTS,
-    });
-    const shared = {
-      server: "shared-db.example.test",
-      limits: ONE_SECOND_BUDGET,
-    };
+    const h = harness({ limits: { maxInFlightPerHost: 1 }, driver: HANG_STATEMENTS });
+    const shared = { server: "shared-db.example.test", limits: ONE_SECOND_BUDGET };
     const first = track(h.session(bind("alpha", shared)).run("app", [{ sql: "SELECT 1 AS n" }]));
     const second = track(h.session(bind("beta", shared)).run("app", [{ sql: "SELECT 1 AS n" }]));
     await flush();
@@ -600,11 +586,7 @@ describe("the breaker", () => {
 
 describe("connect retry", () => {
   const faults = [
-    {
-      name: "login failure 18456",
-      error: LOGIN_FAILED,
-      retriesRead: false,
-    },
+    { name: "login failure 18456", error: LOGIN_FAILED, retriesRead: false },
     {
       name: "transient 40613 at connect",
       error: { kind: "login", number: 40613, message: "not available" },
@@ -752,9 +734,7 @@ describe("connect retry", () => {
 
   it("S89 40501 waits at least 10000 ms before the retry", async () => {
     const h = harness({
-      driver: {
-        connectError: firstAttempt({ kind: "login", number: 40501, message: "busy" }),
-      },
+      driver: { connectError: firstAttempt({ kind: "login", number: 40501, message: "busy" }) },
     });
     const call = track(h.session(bind("alpha")).run("app", [{ sql: "SELECT 1 AS n" }]));
     await flush();

@@ -143,10 +143,7 @@ function splitAtDoubleDash(argv: readonly string[]): {
   if (index === -1) {
     return { flags: [...argv], passthrough: [] };
   }
-  return {
-    flags: argv.slice(0, index),
-    passthrough: argv.slice(index + 1),
-  };
+  return { flags: argv.slice(0, index), passthrough: argv.slice(index + 1) };
 }
 
 interface RegisterFlagValues {
@@ -369,12 +366,7 @@ function buildAdHocDescriptor(
 
   const { command, args } = resolveStdioCommand(values, passthrough);
   const env = parseKeyValuePairs(values.env, "--env");
-  return createStdioDescriptor({
-    ...common,
-    command,
-    args,
-    ...(env === undefined ? {} : { env }),
-  });
+  return createStdioDescriptor({ ...common, command, args, ...(env === undefined ? {} : { env }) });
 }
 
 function warnIgnoredFlags(
@@ -515,13 +507,7 @@ async function handleRegister(
     ...(values.disabled ? { disabled: true } : {}),
   };
 
-  return executeRegisterPlan({
-    registrar,
-    harness,
-    ...resolved,
-    options,
-    io,
-  });
+  return executeRegisterPlan({ registrar, harness, ...resolved, options, io });
 }
 
 async function handleRemove(

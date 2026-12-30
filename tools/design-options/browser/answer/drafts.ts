@@ -71,9 +71,5 @@ export function sortDrafts(drafts: readonly KeptDraft[], saved: DesignAnswer): S
   const now = goesOn?.answer ?? saved;
   const others = drafts.filter((draft) => draft !== goesOn);
   const isToAsk = ({ answer }: KeptDraft): boolean => unsavedIn(answer, now).length > 0;
-  return {
-    goesOn,
-    toAsk: others.filter(isToAsk),
-    done: others.filter((draft) => !isToAsk(draft)),
-  };
+  return { goesOn, toAsk: others.filter(isToAsk), done: others.filter((draft) => !isToAsk(draft)) };
 }

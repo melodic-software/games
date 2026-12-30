@@ -272,12 +272,7 @@ describe("a registration serving two environments", () => {
       local: false,
       expect: null,
       read: { validate: true },
-      write: {
-        enabled: true,
-        mode: null,
-        maxRows: null,
-        limits: WRITE_LIMITS,
-      },
+      write: { enabled: true, mode: null, maxRows: null, limits: WRITE_LIMITS },
       scripts: { mode: "off" },
       limits: inForce.limits,
       connection: inForce.connection,

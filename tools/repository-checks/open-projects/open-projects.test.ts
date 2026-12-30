@@ -80,9 +80,7 @@ test("a test command that tests nothing is named", async () => {
 function useTool(library: string, root: string, leftOut: string): void {
   const tool = join(root, "libraries/wind");
   const manifest = { name: "@try/wind", type: "module", exports: "./wind.ts" };
-  const pieces = {
-    typescript: { notTested: "The library that uses it tests it" },
-  };
+  const pieces = { typescript: { notTested: "The library that uses it tests it" } };
   put(root, "libraries/wind/module.json", { pieces });
   put(tool, "package.json", manifest);
   put(tool, "wind.ts", 'export { strength } from "./strength.ts";\n');
@@ -132,10 +130,7 @@ test("every piece of a tool is tested in its own language, or named", async () =
       failing: { test: ["node", "-e", "process.exit(1)"] },
       absent: { test: ["no-such-program"] },
       shaders: { notTested: "It needs a graphics card" },
-      partly: {
-        test: ["node", "--test"],
-        notTested: "Storms need a real coast",
-      },
+      partly: { test: ["node", "--test"], notTested: "Storms need a real coast" },
     };
     put(tool, "module.json", { pieces });
     for (const piece of Object.keys(pieces)) {

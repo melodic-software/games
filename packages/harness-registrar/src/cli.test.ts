@@ -63,9 +63,7 @@ function makeIo(
           }),
       ...(options.stdinText === undefined
         ? {}
-        : {
-            readStdin: async () => options.stdinText ?? "",
-          }),
+        : { readStdin: async () => options.stdinText ?? "" }),
     },
     getStdout: () => stdout,
     getStderr: () => stderr,
@@ -597,11 +595,7 @@ describe("mcp-register CLI", () => {
     assert.equal(code, 0);
     assert.match(ctx.getStderr(), /Unverified read-only claim/);
     assert.deepEqual(JSON.parse(ctx.getStdout()), {
-      mcpServers: {
-        miro: {
-          url: "https://mcp.example.com/mcp",
-        },
-      },
+      mcpServers: { miro: { url: "https://mcp.example.com/mcp" } },
     });
 
     const removeCtx = makeIo();
@@ -675,15 +669,8 @@ describe("mcp-register CLI", () => {
     const writeDescriptor = JSON.stringify({
       name: "demo-write",
       description: "Example write server",
-      transport: {
-        kind: "stdio",
-        command: "node",
-        args: ["dist/index.js", "--allow-dispatch"],
-      },
-      capabilities: {
-        requiresInteractiveApproval: true,
-        emitsUserInteractionMeta: true,
-      },
+      transport: { kind: "stdio", command: "node", args: ["dist/index.js", "--allow-dispatch"] },
+      capabilities: { requiresInteractiveApproval: true, emitsUserInteractionMeta: true },
     });
 
     const fromFileBlocked = makeIo({
@@ -782,9 +769,7 @@ describe("mcp-register CLI", () => {
       transport: { kind: "stdio", command: "node", args: ["srv.js"] },
       capabilities: { requiresInteractiveApproval: false },
     });
-    const roAllowed = makeIo({
-      descriptorFiles: { "/virtual/ro.json": readOnlyDescriptor },
-    });
+    const roAllowed = makeIo({ descriptorFiles: { "/virtual/ro.json": readOnlyDescriptor } });
     assert.equal(
       await runCli(
         ["register", "--harness", "codex", "--descriptor", "/virtual/ro.json"],
@@ -827,9 +812,7 @@ describe("mcp-register CLI", () => {
       0,
     );
     assert.deepEqual(JSON.parse(fromStdin.getStdout()), {
-      mcpServers: {
-        "http-demo": { url: "https://mcp.example.com/mcp" },
-      },
+      mcpServers: { "http-demo": { url: "https://mcp.example.com/mcp" } },
     });
 
     const malformedWithSecret = makeIo({

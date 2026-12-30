@@ -231,12 +231,7 @@ async function checkModules(lease, batches, { unapproved, timeoutMs }) {
 const unknown = (message, cause) =>
   new OutcomeError(
     `${message}, so whether the script changed anything is not known; read the database before running it again`,
-    {
-      code: "unknown",
-      sent: true,
-      cause,
-      timedOut: Boolean(cause?.timedOut),
-    },
+    { code: "unknown", sent: true, cause, timedOut: Boolean(cause?.timedOut) },
   );
 
 function beforeSend(error) {

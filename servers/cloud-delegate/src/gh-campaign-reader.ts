@@ -81,10 +81,7 @@ const CONNECTIONS = {
   },
 } as const;
 
-const IssueSchema = LinkedIssueSchema.extend({
-  title: z.string(),
-  url: z.url(),
-});
+const IssueSchema = LinkedIssueSchema.extend({ title: z.string(), url: z.url() });
 const SubIssueSchema = IssueSchema.extend({
   issueDependenciesSummary: z.object({
     totalBlockedBy: CountSchema,

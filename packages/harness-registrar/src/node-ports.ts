@@ -95,9 +95,7 @@ export const nodeFsPort: FsPort = {
   },
 };
 
-export const nodeEnvPort: EnvPort = {
-  homedir: () => homedir(),
-};
+export const nodeEnvPort: EnvPort = { homedir: () => homedir() };
 
 export interface CreateNodePortsOptions {
   readonly execTimeoutMs?: number;

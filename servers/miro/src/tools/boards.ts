@@ -26,10 +26,7 @@ function sharingPolicyField(access: SharingAccess | undefined) {
   return access
     ? {
         policy: {
-          sharingPolicy: {
-            access,
-            inviteToAccountAndBoardLinkAccess: INVITE_LEVEL_MAP[access],
-          },
+          sharingPolicy: { access, inviteToAccountAndBoardLinkAccess: INVITE_LEVEL_MAP[access] },
         },
       }
     : {};
@@ -59,11 +56,7 @@ export function registerBoardTools(
         description: description ?? "",
         ...sharingPolicyField(sharing_access),
       });
-      return jsonResponse({
-        id: board.id,
-        name: board.name,
-        viewLink: board.viewLink,
-      });
+      return jsonResponse({ id: board.id, name: board.name, viewLink: board.viewLink });
     },
   );
 
@@ -101,9 +94,7 @@ export function registerBoardTools(
     {
       description:
         "Get one Miro board's metadata by ID. Use this to check a board's name, description or when it was last modified. Returns { id, name, description, viewLink, createdAt, modifiedAt }. It does not return sharing settings, owner or members, or the board's items; list items with miro_list_board_items.",
-      inputSchema: {
-        board_id: z.string().describe("The board ID"),
-      },
+      inputSchema: { board_id: z.string().describe("The board ID") },
       annotations: { readOnlyHint: true, openWorldHint: true },
     },
     async ({ board_id }) => {
@@ -153,9 +144,7 @@ export function registerBoardTools(
     {
       description:
         'Delete a Miro board and everything on it. Confirm the board ID with miro_list_boards or miro_get_board first; this cannot be undone through these tools. On paid plans, boards go to Trash (restorable via UI within 90 days). Returns { id, status: "deleted" }. To remove one item instead, use miro_delete_item.',
-      inputSchema: {
-        board_id: z.string().describe("The board ID to delete"),
-      },
+      inputSchema: { board_id: z.string().describe("The board ID to delete") },
       annotations: { destructiveHint: true, openWorldHint: true },
       _meta: REQUIRES_USER_INTERACTION_META,
     },

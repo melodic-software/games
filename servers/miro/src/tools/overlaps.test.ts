@@ -138,13 +138,7 @@ describe("normalizeOverlapItems", () => {
           parentId: "frame-1",
           relativeTo: "parent_top_left",
         },
-        {
-          id: "unframed",
-          content: "Unframed note",
-          x: -290,
-          y: -190,
-          relativeTo: "canvas_center",
-        },
+        { id: "unframed", content: "Unframed note", x: -290, y: -190, relativeTo: "canvas_center" },
       ],
       frames,
     );

@@ -330,12 +330,7 @@ export function scanRepository(repoRoot, options = {}) {
     }
     scannedFiles += 1;
     const relPath = relative(resolvedRoot, filePath).replaceAll("\\", "/");
-    violations.push(
-      ...scanText(bytes.toString("utf8"), relPath, {
-        extraPatterns,
-        allowlist,
-      }),
-    );
+    violations.push(...scanText(bytes.toString("utf8"), relPath, { extraPatterns, allowlist }));
   }
   return { scannedFiles, violations };
 }

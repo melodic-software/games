@@ -94,12 +94,7 @@ export async function run(given: Given): Promise<CheckedText> {
   }
 
   return withBrowsers(browser, async (browsers): Promise<CheckedText> => {
-    const errors = await visitAll(visits, {
-      request,
-      browsers,
-      mostOpenPages,
-      look: checkMoments,
-    });
+    const errors = await visitAll(visits, { request, browsers, mostOpenPages, look: checkMoments });
     return {
       format: "checked-text",
       version: 1,

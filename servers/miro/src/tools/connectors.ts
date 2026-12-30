@@ -40,10 +40,7 @@ export function registerConnectorTools(server: McpServer, lowLevel: MiroLowlevel
         startItem: { id: start_item_id },
         endItem: { id: end_item_id },
         ...(caption ? { captions: [{ content: caption, position: "50%" }] } : {}),
-        style: {
-          strokeColor: stroke_color,
-          strokeStyle: stroke_style,
-        },
+        style: { strokeColor: stroke_color, strokeStyle: stroke_style },
       });
       return jsonResponse({
         id: connector.id,

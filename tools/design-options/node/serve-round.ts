@@ -70,10 +70,7 @@ export function serveRound({
       }),
       "GET /shows/": async ({ rest, query }) => fileAt(await fileOf(shows[Number(rest)], query)),
       "GET /game": () => game?.state(),
-      "POST /opening": async (): Promise<Opening> => ({
-        ...(await answers.open()),
-        plan: itsPlan,
-      }),
+      "POST /opening": async (): Promise<Opening> => ({ ...(await answers.open()), plan: itsPlan }),
       "POST /answer": async ({ sent }) => {
         await answers.save(sent);
         return { isSaved: true };

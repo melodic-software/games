@@ -153,10 +153,7 @@ export function registerStickyNoteTools(
         });
       }
 
-      return jsonResponse({
-        count: created.length,
-        items: created,
-      });
+      return jsonResponse({ count: created.length, items: created });
     },
   );
 
@@ -181,12 +178,7 @@ export function registerStickyNoteTools(
         ...(content === undefined ? {} : { data: { content } }),
         ...(color === undefined ? {} : { style: { fillColor: color } }),
         ...(x !== undefined || y !== undefined
-          ? {
-              position: {
-                ...(x === undefined ? {} : { x }),
-                ...(y === undefined ? {} : { y }),
-              },
-            }
+          ? { position: { ...(x === undefined ? {} : { x }), ...(y === undefined ? {} : { y }) } }
           : {}),
       };
       await lowLevel.updateStickyNoteItem(board_id, item_id, updatePayload);

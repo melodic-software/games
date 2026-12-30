@@ -26,12 +26,7 @@ export function wheel({ name, ribsAcross, turn, settle, keys, look }: Given): Wh
   const canvas = make("canvas", { "aria-hidden": "true" });
   const node = make(
     "div",
-    {
-      class: look ? `wheel ${look}` : "wheel",
-      role: "slider",
-      tabindex: 0,
-      "aria-label": name,
-    },
+    { class: look ? `wheel ${look}` : "wheel", role: "slider", tabindex: 0, "aria-label": name },
     canvas,
     make("span", { class: "wheel-needle" }),
   );

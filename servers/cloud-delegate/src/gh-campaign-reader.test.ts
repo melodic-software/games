@@ -58,9 +58,7 @@ function parentDocument(subIssues: ReturnType<typeof page>, total = subIssues.to
     subIssues,
     subIssuesSummary: { total },
   };
-  return {
-    data: { repository: { issue } },
-  };
+  return { data: { repository: { issue } } };
 }
 
 const fieldValue = (args: readonly string[], name: string) =>

@@ -18,10 +18,7 @@ describe("cloud-delegate-mcp stdio entrypoint", () => {
     const roTransport = new StdioClientTransport({
       command: process.execPath,
       args: [ENTRYPOINT],
-      env: {
-        PATH: process.env[PATH_ENV_VAR] ?? "",
-        HOME: "/nonexistent-cloud-delegate-test-home",
-      },
+      env: { PATH: process.env[PATH_ENV_VAR] ?? "", HOME: "/nonexistent-cloud-delegate-test-home" },
     });
     const roClient = new Client({ name: "cloud-delegate-startup-test", version: "0.0.0" });
     await roClient.connect(roTransport);
@@ -40,10 +37,7 @@ describe("cloud-delegate-mcp stdio entrypoint", () => {
     const rwTransport = new StdioClientTransport({
       command: process.execPath,
       args: [ENTRYPOINT, "--allow-dispatch", "--allow-delete"],
-      env: {
-        PATH: process.env[PATH_ENV_VAR] ?? "",
-        HOME: "/nonexistent-cloud-delegate-test-home",
-      },
+      env: { PATH: process.env[PATH_ENV_VAR] ?? "", HOME: "/nonexistent-cloud-delegate-test-home" },
     });
     const rwClient = new Client({ name: "cloud-delegate-rw-startup-test", version: "0.0.0" });
     await rwClient.connect(rwTransport);

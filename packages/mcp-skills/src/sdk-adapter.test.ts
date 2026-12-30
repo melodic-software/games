@@ -25,13 +25,7 @@ const sha256 = (text: string): string =>
 const SkillSchema = z.object({
   uri: z.string(),
   frontmatter: z.record(z.string(), z.union([z.string(), z.boolean()])),
-  resources: z.array(
-    z.object({
-      uri: z.string(),
-      digest: z.string(),
-      size: z.number(),
-    }),
-  ),
+  resources: z.array(z.object({ uri: z.string(), digest: z.string(), size: z.number() })),
 });
 
 const SkillsListResultSchema = z.object({ skills: z.array(SkillSchema) });
@@ -118,11 +112,7 @@ describe("registerSkillCatalog with @modelcontextprotocol/sdk over InMemoryTrans
 
         const readMain = await client.readResource({ uri: "skill://alpha-guide/SKILL.md" });
         assert.deepEqual(readMain.contents, [
-          {
-            uri: "skill://alpha-guide/SKILL.md",
-            mimeType: "text/markdown",
-            text: alphaSkillText,
-          },
+          { uri: "skill://alpha-guide/SKILL.md", mimeType: "text/markdown", text: alphaSkillText },
         ]);
 
         const readRef = await client.readResource({
@@ -268,9 +258,7 @@ describe("registerSkillCatalog with @modelcontextprotocol/sdk over InMemoryTrans
         );
         const resources = await client.listResources();
         assert.equal(resources.resources.length, 1);
-        assert.deepEqual(jsonResponse({ a: 1 }), {
-          content: [{ type: "text", text: '{"a":1}' }],
-        });
+        assert.deepEqual(jsonResponse({ a: 1 }), { content: [{ type: "text", text: '{"a":1}' }] });
         assert.deepEqual(errorResponse("boom"), {
           content: [{ type: "text", text: "boom" }],
           isError: true,

@@ -19,10 +19,7 @@ async function holdSlot(h, binding, role = "read", database = "app") {
   return lease;
 }
 
-const ONE_SLOT = {
-  connection: { poolMax: 1 },
-  limits: ONE_SECOND_BUDGET,
-};
+const ONE_SLOT = { connection: { poolMax: 1 }, limits: ONE_SECOND_BUDGET };
 
 describe("the per-call budget", () => {
   it("S90 (1) a queued call fails busy in the queue phase at its budget, with the tolerance 0 ms on the fake clock, and leaves the queue", async () => {

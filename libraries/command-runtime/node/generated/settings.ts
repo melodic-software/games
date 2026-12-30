@@ -9,7 +9,5 @@ export interface Settings {
   /**
    * Each value, by the name of its setting.
    */
-  settings: {
-    [k: string]: unknown;
-  };
+  settings: { [k: string]: unknown };
 }

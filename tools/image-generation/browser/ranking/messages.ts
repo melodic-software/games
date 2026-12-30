@@ -4,10 +4,7 @@ import type { Answer, Outcome } from "./answer.ts";
 export interface Opening {
   readonly visit: string;
   readonly sets: readonly {
-    readonly pictures: readonly {
-      readonly id: string;
-      readonly shape: number;
-    }[];
+    readonly pictures: readonly { readonly id: string; readonly shape: number }[];
     readonly answer: Answer;
     readonly at: number;
   }[];

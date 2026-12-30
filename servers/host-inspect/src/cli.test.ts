@@ -190,10 +190,7 @@ describe("host-inspect-cli", () => {
 
   it("lists configured targets including wslDistro for wsl-exec targets", async () => {
     const cap = captureIo();
-    const code = await runCli(["targets"], {
-      config: sampleConfig(),
-      io: cap.io,
-    });
+    const code = await runCli(["targets"], { config: sampleConfig(), io: cap.io });
     assert.equal(code, 0);
     const decoded = JSON.parse(cap.getStdout()) as {
       targets: { name: string; transport: string; wslDistro?: string }[];
@@ -301,10 +298,7 @@ describe("host-inspect-cli", () => {
     assert.equal(decoded.workspaces.length, 1);
     assert.equal(decoded.workspaces[0]?.host, "peer-box");
     assert.equal(decoded.failures.length, 1);
-    assert.deepEqual(decoded.failures[0], {
-      source: "dev-wsl",
-      reason: "spawn wsl.exe ENOENT",
-    });
+    assert.deepEqual(decoded.failures[0], { source: "dev-wsl", reason: "spawn wsl.exe ENOENT" });
   });
 
   it("matches repo-name fallback strictly below configured roots and reports underivable worktrees in failures", async () => {
