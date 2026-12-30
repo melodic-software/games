@@ -10,6 +10,7 @@ import {
 } from "./config.ts";
 import { createHttpConsolePort } from "./console-port.ts";
 import {
+  type AwaitableTargetKind,
   type CloudDelegator,
   type CloudTargetKind,
   type CreateCloudDelegatorOptions,
@@ -18,13 +19,13 @@ import {
   type TargetWaitResult,
 } from "./core-types.ts";
 import {
+  assertEventNames,
   assertPositiveInt,
   assertValidRef,
   buildGitHubResourceUrl,
   formatArtifactTruncationGuidance,
   injectIssueNumberInput,
   planDelegateDispatch,
-  resolvePrEvents,
   resolveTimeoutSeconds,
   sanitizeInputs,
   validateDelegateInput,
@@ -64,7 +65,6 @@ export {
   type CloudTargetsSummary,
   type CreateCloudDelegatorOptions,
   DEFAULT_ARTIFACT_MAX_CHARS,
-  DEFAULT_PR_EVENTS,
   DEFAULT_WAIT_SECONDS,
   type DelegateCloudIssueInput,
   type DelegateCloudIssueResult,
@@ -162,14 +162,25 @@ async function awaitRunCompletion(request: TargetWaitRequest): Promise<TargetWai
     : { ...waited, status: { ...run, jobs } };
 }
 
-async function awaitPullRequestChange(
+async function awaitPullRequestSettled(request: TargetWaitRequest): Promise<TargetWaitResult> {
+  const { github, repository, id: prNumber, timeoutSeconds, signal } = request;
+  const { pullRequest, ...waited } = await github.watchPr({
+    repository,
+    prNumber,
+    timeoutSeconds,
+    signal,
+  });
+  return request.fetchStatusAfter ? { ...waited, status: pullRequest } : waited;
+}
+
+async function awaitPullRequestEvent(
   request: TargetWaitRequest & {
     readonly resourceUrl: string;
-    readonly events: readonly string[] | undefined;
+    readonly events: readonly string[];
   },
 ): Promise<TargetWaitResult> {
   const { github, repository, id: prNumber, resourceUrl, timeoutSeconds, signal } = request;
-  const events = resolvePrEvents(request.events);
+  const events = assertEventNames(request.events);
   const current = await github.getPrStatus({ repository, prNumber });
   if (FINISHED_PR_STATES.has(current.state.toUpperCase())) {
     return { timedOut: false, event: null, observedBy: "first-read", status: current };
@@ -185,6 +196,22 @@ async function awaitPullRequestChange(
     github.getPrStatus({ repository, prNumber }),
   );
   return { ...observed, status, statusError };
+}
+
+function awaitTarget(
+  request: TargetWaitRequest,
+  target: {
+    readonly kind: AwaitableTargetKind;
+    readonly resourceUrl: string;
+    readonly events: readonly string[];
+  },
+): Promise<TargetWaitResult> {
+  if (target.kind === "run") {
+    return awaitRunCompletion(request);
+  }
+  return target.events.length === 0
+    ? awaitPullRequestSettled(request)
+    : awaitPullRequestEvent({ ...request, ...target });
 }
 
 async function readRawArtifactContent(options: {
@@ -529,10 +556,7 @@ export function createCloudDelegator(options: CreateCloudDelegatorOptions): Clou
         fetchStatusAfter: input.fetchStatusAfter ?? true,
         signal: input.signal,
       };
-      const waited =
-        kind === "run"
-          ? await awaitRunCompletion(request)
-          : await awaitPullRequestChange({ ...request, resourceUrl, events: input.events });
+      const waited = await awaitTarget(request, { kind, resourceUrl, events: input.events ?? [] });
       return {
         repository,
         kind,

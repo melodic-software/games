@@ -1,29 +1,9 @@
 import { constants } from "node:http2";
 
-import { CloudDelegateError } from "./errors.ts";
-import {
-  asNumber,
-  asString,
-  formatGhFailure,
-  type GhRunner,
-  parseJsonObject,
-} from "./gh-cli-transport.ts";
-import {
-  type HttpResponse,
-  headerNumber,
-  parseIncludedResponse,
-  RATE_LIMIT_HEADER,
-} from "./gh-http-response.ts";
+import { asNumber, asString, type GhRunner, parseJsonObject } from "./gh-cli-transport.ts";
+import { type ReadRequest, readResource, type UnavailableReading } from "./gh-http-response.ts";
 import type { RunSummary } from "./port-types.ts";
-import { MS_PER_SECOND } from "./time-units.ts";
 
-const {
-  HTTP_STATUS_OK,
-  HTTP_STATUS_NOT_MODIFIED,
-  HTTP_STATUS_FORBIDDEN,
-  HTTP_STATUS_TOO_MANY_REQUESTS,
-  HTTP_STATUS_INTERNAL_SERVER_ERROR,
-} = constants;
 const COMPLETED_RUN_STATUS = "completed";
 
 export type RunStatusReading =
@@ -34,27 +14,7 @@ export type RunStatusReading =
       readonly prNumber?: number | undefined;
     }
   | { readonly kind: "unchanged" }
-  | { readonly kind: "limited"; readonly resumeAtMs?: number | undefined }
-  | { readonly kind: "failed"; readonly detail: string };
-
-function readLimit(response: HttpResponse, nowMs: number): RunStatusReading | undefined {
-  const isTooManyRequests = response.status === HTTP_STATUS_TOO_MANY_REQUESTS;
-  if (!isTooManyRequests && response.status !== HTTP_STATUS_FORBIDDEN) {
-    return undefined;
-  }
-  const retryAfterSec = headerNumber(response, "retry-after");
-  if (retryAfterSec !== undefined) {
-    return { kind: "limited", resumeAtMs: nowMs + retryAfterSec * MS_PER_SECOND };
-  }
-  if (headerNumber(response, RATE_LIMIT_HEADER.remaining) === 0) {
-    const resetSec = headerNumber(response, RATE_LIMIT_HEADER.reset);
-    return {
-      kind: "limited",
-      resumeAtMs: resetSec === undefined ? undefined : resetSec * MS_PER_SECOND,
-    };
-  }
-  return isTooManyRequests || /rate limit/i.test(response.body) ? { kind: "limited" } : undefined;
-}
+  | UnavailableReading;
 
 export function toRunSummary(run: Record<string, unknown>, runId: number): RunSummary {
   return {
@@ -85,13 +45,10 @@ function firstPrNumber(run: Record<string, unknown>): number | undefined {
  */
 export async function readRunStatus(
   runner: GhRunner,
-  request: {
+  request: ReadRequest & {
     readonly repository: string;
     readonly runId: number;
     readonly etag?: string | undefined;
-    readonly nowMs: number;
-    readonly timeoutMs: number;
-    readonly signal?: AbortSignal | undefined;
   },
 ): Promise<RunStatusReading> {
   const args = [
@@ -100,30 +57,13 @@ export async function readRunStatus(
     `/repos/${request.repository}/actions/runs/${request.runId}`,
     ...(request.etag === undefined ? [] : ["-H", `If-None-Match: ${request.etag}`]),
   ];
-  const res = await runner.exec.execFile(runner.gh, args, {
-    timeoutMs: request.timeoutMs,
-    signal: request.signal,
-  });
-  if (res.aborted) {
-    throw new CloudDelegateError("ABORTED", "Run wait cancelled by caller signal.");
+  const reading = await readResource(runner, args, request);
+  if (reading.kind !== "response") {
+    return reading;
   }
-  const detail = res.stderr.trim() || `exit code ${res.exitCode}`;
-  const response = parseIncludedResponse(res.stdout);
-  if (response === undefined || response.status >= HTTP_STATUS_INTERNAL_SERVER_ERROR) {
-    return { kind: "failed", detail };
-  }
-  if (response.status === HTTP_STATUS_NOT_MODIFIED) {
+  const { response } = reading;
+  if (response.status === constants.HTTP_STATUS_NOT_MODIFIED) {
     return { kind: "unchanged" };
-  }
-  const limited = readLimit(response, request.nowMs);
-  if (limited !== undefined) {
-    return limited;
-  }
-  if (response.status !== HTTP_STATUS_OK) {
-    throw formatGhFailure(args, detail);
-  }
-  if (res.exitCode !== 0) {
-    return { kind: "failed", detail };
   }
 
   const run = parseJsonObject(response.body, "run metadata");

@@ -2,10 +2,14 @@ import { setTimeout as delay } from "node:timers/promises";
 
 import { CloudDelegateError } from "./errors.ts";
 import { formatGhFailure, type GhRunner, parseExternalJson } from "./gh-cli-transport.ts";
+import type { ReadRequest, UnavailableReading } from "./gh-http-response.ts";
+import { isMergeStatePending, readPrProgress, settlePr } from "./gh-pr-progress.ts";
 import { isRunCompleted, type RunStatusReading, readRunStatus } from "./gh-run-status.ts";
 import type {
   ClockPort,
   GitHubPort,
+  PrProgress,
+  PrWaitResult,
   RunSummary,
   RunWaitResult,
   WaitObservation,
@@ -14,7 +18,14 @@ import { MS_PER_SECOND } from "./time-units.ts";
 
 const EVENT_LISTEN_TIMEOUT_EXIT_CODE = 8;
 const LISTEN_EXIT_GRACE_SECONDS = 15;
-export const PR_CHECK_SUITE_EVENT = "com.github.pull_request.check_suite.status.changed.v1";
+const RUN_EVENTS = ["com.github.pull_request.check_suite.status.changed.v1"];
+const PR_PROGRESS_EVENTS = [
+  ...RUN_EVENTS,
+  "com.github.pull_request.state.changed.v1",
+  "com.github.pull_request.head.changed.v1",
+  "com.github.pull_request.merge_conflict.v1",
+  "com.github.pull_request.review.submitted.v1",
+];
 const MISSED_EVENT_RECHECK_SECONDS = 90;
 const FINAL_READ_GRACE_MS = 5_000;
 const MAX_CONSECUTIVE_FAILURES = 3;
@@ -26,7 +37,7 @@ const systemClock: ClockPort = {
     try {
       await delay(ms, undefined, signal === undefined ? {} : { signal });
     } catch (error) {
-      throw new CloudDelegateError("ABORTED", "Run wait cancelled by caller signal.", undefined, {
+      throw new CloudDelegateError("ABORTED", "Wait cancelled by caller signal.", undefined, {
         cause: error,
       });
     }
@@ -87,10 +98,12 @@ async function listenOnce(
   };
 }
 
-function createReadingPacer(intervalMs: number) {
+type PacedReading = { readonly kind: "changed" | "unchanged" } | UnavailableReading;
+
+function createReadingPacer(intervalMs: number, subject: string) {
   let failures = 0;
   let untimedLimits = 0;
-  return (reading: RunStatusReading, nowMs: number, deadlineMs: number): number => {
+  return (reading: PacedReading, nowMs: number, deadlineMs: number): number => {
     if (reading.kind === "failed") {
       failures += 1;
       if (failures < MAX_CONSECUTIVE_FAILURES) {
@@ -98,7 +111,7 @@ function createReadingPacer(intervalMs: number) {
       }
       throw new CloudDelegateError(
         "UPSTREAM_FAILED",
-        `Reading the workflow run failed ${failures} times in a row: ${reading.detail}`,
+        `Reading the ${subject} failed ${failures} times in a row: ${reading.detail}`,
       );
     }
     failures = 0;
@@ -126,11 +139,12 @@ interface ObservedChange {
   readonly fallbackReason?: string | undefined;
 }
 
-function createRunChangeWaiter(
+function createChangeWaiter(
   runner: GhRunner,
   clock: ClockPort,
-  run: {
+  target: {
     readonly repository: string;
+    readonly events: readonly string[];
     readonly signal?: AbortSignal | undefined;
   },
 ) {
@@ -143,13 +157,13 @@ function createRunChangeWaiter(
     const remainingMs = () => Math.max(0, wait.deadlineMs - clock.now());
     if (fallbackReason === undefined && wait.prNumber !== undefined) {
       const heard = await listenOnce(runner, {
-        resourceUrl: `https://github.com/${run.repository}/pull/${wait.prNumber}`,
-        events: [PR_CHECK_SUITE_EVENT],
+        resourceUrl: `https://github.com/${target.repository}/pull/${wait.prNumber}`,
+        events: target.events,
         timeoutSeconds: Math.min(
           MISSED_EVENT_RECHECK_SECONDS,
           Math.ceil(remainingMs() / MS_PER_SECOND),
         ),
-        signal: run.signal,
+        signal: target.signal,
       });
       if (heard.outcome === "timeout") {
         return { observedBy: "status-check", event: null };
@@ -160,39 +174,91 @@ function createRunChangeWaiter(
       fallbackReason =
         heard.outcome === "unavailable" ? heard.detail : "The event listener returned no event.";
     }
-    await clock.sleep(Math.min(wait.pauseMs, remainingMs()), run.signal);
+    await clock.sleep(Math.min(wait.pauseMs, remainingMs()), target.signal);
     return { observedBy: "status-check", event: null, fallbackReason };
+  };
+}
+
+interface TargetReading<State> {
+  readonly reading: PacedReading;
+  readonly state: State | undefined;
+  readonly prNumber: number | undefined;
+}
+
+interface Watch<State> {
+  readonly subject: string;
+  readonly repository: string;
+  readonly events: readonly string[];
+  readonly timeoutSeconds: number;
+  readonly signal?: AbortSignal | undefined;
+  readonly read: (request: ReadRequest) => Promise<TargetReading<State>>;
+  readonly isDone: (state: State) => boolean;
+}
+
+interface WatchResult<State> extends Partial<ObservedChange> {
+  readonly timedOut: boolean;
+  readonly event: unknown;
+  readonly state: State | undefined;
+}
+
+function createWatcher(runner: GhRunner, clock: ClockPort, intervalMs: number) {
+  return async <State>(watch: Watch<State>): Promise<WatchResult<State>> => {
+    const deadlineMs = clock.now() + watch.timeoutSeconds * MS_PER_SECOND;
+    const paceAfter = createReadingPacer(intervalMs, watch.subject);
+    const waitForChange = createChangeWaiter(runner, clock, watch);
+    let change: ObservedChange = { observedBy: "first-read", event: null };
+
+    for (;;) {
+      const startMs = clock.now();
+      const { reading, state, prNumber } = await watch.read({
+        nowMs: startMs,
+        timeoutMs: Math.min(runner.timeoutMs, Math.max(FINAL_READ_GRACE_MS, deadlineMs - startMs)),
+        signal: watch.signal,
+      });
+      if (state !== undefined && watch.isDone(state)) {
+        return { timedOut: false, state, ...change };
+      }
+      const nowMs = clock.now();
+      if (nowMs >= deadlineMs) {
+        return { timedOut: true, event: null, state, fallbackReason: change.fallbackReason };
+      }
+      const pauseMs = paceAfter(reading, nowMs, deadlineMs);
+      change = await waitForChange({ prNumber, pauseMs, deadlineMs });
+    }
   };
 }
 
 function createRunReader(
   runner: GhRunner,
-  clock: ClockPort,
-  request: {
-    readonly repository: string;
-    readonly runId: number;
-    readonly signal?: AbortSignal | undefined;
-  },
-  deadlineMs: number,
+  target: { readonly repository: string; readonly runId: number },
 ) {
   let last: Extract<RunStatusReading, { kind: "changed" }> | undefined;
-  return async (): Promise<{
-    readonly reading: RunStatusReading;
-    readonly run: RunSummary | undefined;
-    readonly prNumber: number | undefined;
-  }> => {
-    const nowMs = clock.now();
-    const reading = await readRunStatus(runner, {
-      ...request,
-      etag: last?.etag,
-      nowMs,
-      timeoutMs: Math.min(runner.timeoutMs, Math.max(FINAL_READ_GRACE_MS, deadlineMs - nowMs)),
-    });
+  return async (request: ReadRequest): Promise<TargetReading<RunSummary>> => {
+    const reading = await readRunStatus(runner, { ...request, ...target, etag: last?.etag });
     if (reading.kind === "changed") {
       last = reading;
     }
     const succeeded = reading.kind === "changed" || reading.kind === "unchanged";
-    return { reading, run: last?.run, prNumber: succeeded ? last?.prNumber : undefined };
+    return { reading, state: last?.run, prNumber: succeeded ? last?.prNumber : undefined };
+  };
+}
+
+function createPrReader(
+  runner: GhRunner,
+  target: { readonly repository: string; readonly prNumber: number },
+) {
+  let last: PrProgress | undefined;
+  return async (request: ReadRequest): Promise<TargetReading<PrProgress>> => {
+    const reading = await readPrProgress(runner, { ...request, ...target });
+    if (reading.kind !== "changed") {
+      return { reading, state: last, prNumber: undefined };
+    }
+    last = reading.progress;
+    return {
+      reading,
+      state: last,
+      prNumber: isMergeStatePending(last) ? undefined : target.prNumber,
+    };
   };
 }
 
@@ -202,8 +268,9 @@ export function createGhChangeWaiter(
     readonly runCheckIntervalSeconds: number;
     readonly clock?: ClockPort | undefined;
   },
-): Pick<GitHubPort, "awaitEvent" | "watchRun"> {
-  const clock = options.clock ?? systemClock;
+): Pick<GitHubPort, "awaitEvent" | "watchPr" | "watchRun"> {
+  const intervalMs = options.runCheckIntervalSeconds * MS_PER_SECOND;
+  const watchUntilDone = createWatcher(runner, options.clock ?? systemClock, intervalMs);
 
   return {
     async awaitEvent(request) {
@@ -217,25 +284,30 @@ export function createGhChangeWaiter(
       return { timedOut: false, event: result.event };
     },
 
-    async watchRun(request): Promise<RunWaitResult> {
-      const deadlineMs = clock.now() + request.timeoutSeconds * MS_PER_SECOND;
-      const paceAfter = createReadingPacer(options.runCheckIntervalSeconds * MS_PER_SECOND);
-      const readRun = createRunReader(runner, clock, request, deadlineMs);
-      const waitForChange = createRunChangeWaiter(runner, clock, request);
-      let change: ObservedChange = { observedBy: "first-read", event: null };
+    async watchRun({ repository, runId, timeoutSeconds, signal }): Promise<RunWaitResult> {
+      const { state: run, ...waited } = await watchUntilDone({
+        subject: "workflow run",
+        repository,
+        events: RUN_EVENTS,
+        timeoutSeconds,
+        signal,
+        read: createRunReader(runner, { repository, runId }),
+        isDone: isRunCompleted,
+      });
+      return { ...waited, run };
+    },
 
-      for (;;) {
-        const { reading, run, prNumber } = await readRun();
-        if (run !== undefined && isRunCompleted(run)) {
-          return { timedOut: false, run, ...change };
-        }
-        const nowMs = clock.now();
-        if (nowMs >= deadlineMs) {
-          return { timedOut: true, event: null, run, fallbackReason: change.fallbackReason };
-        }
-        const pauseMs = paceAfter(reading, nowMs, deadlineMs);
-        change = await waitForChange({ prNumber, pauseMs, deadlineMs });
-      }
+    async watchPr({ repository, prNumber, timeoutSeconds, signal }): Promise<PrWaitResult> {
+      const { state: pullRequest, ...waited } = await watchUntilDone({
+        subject: "pull request",
+        repository,
+        events: PR_PROGRESS_EVENTS,
+        timeoutSeconds,
+        signal,
+        read: createPrReader(runner, { repository, prNumber }),
+        isDone: (pr) => settlePr(pr) !== undefined,
+      });
+      return { ...waited, outcome: pullRequest && settlePr(pullRequest), pullRequest };
     },
   };
 }

@@ -127,6 +127,29 @@ export function createFakeGitHub(
       calls.push(`gh.await:${req.resourceUrl}:${req.events.join(",")}`);
       return { timedOut: false, event: { type: "com.github.pull_request.review.submitted.v1" } };
     },
+    async watchPr(req) {
+      calls.push(`gh.watchPr:${req.prNumber}`);
+      return {
+        timedOut: false,
+        event: null,
+        observedBy: "live-event",
+        outcome: "merged",
+        pullRequest: {
+          number: req.prNumber,
+          title: "Demo PR",
+          state: "MERGED",
+          isDraft: false,
+          mergeStateStatus: "UNKNOWN",
+          url: `https://github.com/${req.repository}/pull/${req.prNumber}`,
+          isInMergeQueue: false,
+          hasAutoMerge: false,
+          failedChecks: [],
+          pendingChecks: 0,
+          hasRunningWorkflow: false,
+          needsReview: false,
+        },
+      };
+    },
     async watchRun(req) {
       calls.push(`gh.watchRun:${req.runId}`);
       const completed = runStatus === "completed";
