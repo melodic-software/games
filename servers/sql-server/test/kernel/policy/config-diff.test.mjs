@@ -107,6 +107,75 @@ const CASES = [
     { widening: [W(`${A}/databases`, "changed", "default-database-changed")] },
   ],
   [
+    "database removed and the rest reordered so a default still listed moves: the removal narrows and the move widens",
+    alphaWith({ databases: ["app", "reporting", "sales"] }),
+    alphaWith({ databases: ["reporting", "app"] }),
+    {
+      narrowing: [N(`${A}/databases`, "changed", "database-removed")],
+      widening: [W(`${A}/databases`, "changed", "default-database-changed")],
+    },
+  ],
+  [
+    "database removed and the rest reordered so a name becomes the default where a pattern led: the removal narrows and the move widens",
+    alphaWith({ databases: ["shop_*", "app", "sales"] }),
+    alphaWith({ databases: ["app", "shop_*"] }),
+    {
+      narrowing: [N(`${A}/databases`, "changed", "database-removed")],
+      widening: [W(`${A}/databases`, "changed", "default-database-changed")],
+    },
+  ],
+  [
+    "database removed and the rest reordered with the default kept by defaultDatabase is narrowing",
+    alphaWith({ databases: ["app", "reporting", "sales"], defaultDatabase: "app" }),
+    alphaWith({ databases: ["reporting", "app"], defaultDatabase: "app" }),
+    { narrowing: [N(`${A}/databases`, "changed", "database-removed")] },
+  ],
+  [
+    "default database removed and the rest reordered is narrowing",
+    alphaWith({ databases: ["app", "reporting", "sales"] }),
+    alphaWith({ databases: ["sales", "reporting"] }),
+    { narrowing: [N(`${A}/databases`, "changed", "database-removed")] },
+  ],
+  [
+    "databases removed and the rest reordered with a pattern first before and after is narrowing",
+    alphaWith({ databases: ["ap*", "app", "re*", "reporting"] }),
+    alphaWith({ databases: ["re*", "app"] }),
+    { narrowing: [N(`${A}/databases`, "changed", "database-removed")] },
+  ],
+  [
+    "leading pattern removed so the next name becomes the default is narrowing",
+    alphaWith({ databases: ["shop_*", "app", "sales"] }),
+    alphaWith({ databases: ["app", "sales"] }),
+    { narrowing: [N(`${A}/databases`, "changed", "database-removed")] },
+  ],
+  [
+    "default's own name removed while a pattern still allows it, so another name becomes the default, is widening",
+    alphaWith({ databases: ["app", "reporting", "ap*"] }),
+    alphaWith({ databases: ["reporting", "ap*"] }),
+    { widening: [W(`${A}/databases`, "changed", "default-database-changed")] },
+  ],
+  [
+    "another name removed along with a default a pattern still allows: the removal narrows and the move widens",
+    alphaWith({ databases: ["app", "reporting", "sales", "ap*"] }),
+    alphaWith({ databases: ["reporting", "ap*"] }),
+    {
+      narrowing: [N(`${A}/databases`, "changed", "database-removed")],
+      widening: [W(`${A}/databases`, "changed", "default-database-changed")],
+    },
+  ],
+  [
+    "default's own name removed while a pattern still allows it and none becomes the default is narrowing",
+    alphaWith({ databases: ["app", "ap*", "reporting"] }),
+    alphaWith({ databases: ["ap*", "reporting"] }),
+    { narrowing: [N(`${A}/databases`, "changed", "database-removed")] },
+  ],
+  [
+    "default's own name removed while a pattern still allows it and defaultDatabase keeps it is narrowing",
+    alphaWith({ databases: ["app", "reporting", "ap*"], defaultDatabase: "app" }),
+    alphaWith({ databases: ["reporting", "ap*"], defaultDatabase: "app" }),
+    { narrowing: [N(`${A}/databases`, "changed", "database-removed")] },
+  ],
+  [
     "reorder that keeps the default is narrowing",
     alphaWith({ defaultDatabase: "app" }),
     alphaWith({ defaultDatabase: "app", databases: ["reporting", "app"] }),
