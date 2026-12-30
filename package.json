@@ -29,22 +29,13 @@
     "start": "node tools/repository-checks/commands/start-game.ts",
     "toolbox": "node tools/command-runner/commands/toolbox.ts",
     "test:servers": "node --test --test-reporter=dot \"packages/*/src/**/*.test.ts\" \"servers/*/src/**/*.test.ts\" \"servers/*/test/**/*.test.mjs\" \"scripts/*.test.mjs\"",
-    "tests": "node tools/command-runner/commands/run-tests.ts --test --test-reporter=dot \"tools/repository-checks/**/*.test.ts\""
+    "tests": "node tools/repository-checks/commands/run-tests.ts --test --test-reporter=dot \"tools/repository-checks/**/*.test.ts\""
   },
   "devDependencies": {
-    "@melodic-software/browser-launcher": "*",
-    "@melodic-software/localization": "*",
-    "@melodic-software/process-group": "*",
     "@modelcontextprotocol/sdk": "1.32.3",
     "@types/node": "24.19.5",
-    "ajv": "8.20.0",
-    "gltf-validator": "2.0.0-dev.3.10",
-    "jscpd": "5.4.4",
-    "json-schema-to-typescript": "16.0.0",
     "knip": "6.57.0",
     "lefthook": "2.3.3",
-    "playwright-core": "1.66.1",
-    "typescript": "7.1.2",
-    "vite": "8.4.5"
+    "typescript": "7.1.2"
   }
 }

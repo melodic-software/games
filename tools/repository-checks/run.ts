@@ -2,6 +2,7 @@ import { type StdioOptions, spawn, spawnSync } from "node:child_process";
 import { closeSync, existsSync, mkdtempSync, openSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 
 export interface Outcome {
   readonly status: number | null;
@@ -19,7 +20,7 @@ interface Place {
 }
 
 export const millisecondsPerSecond = 1000;
-const limiter = join(import.meta.dirname, "run-with-timeout.ts");
+const limiter = fileURLToPath(import.meta.resolve("./run-with-timeout.ts"));
 
 /** Files instead of pipes: in the sandboxes of some agents, what a program says into a pipe is lost. */
 function openListeners(encoding: BufferEncoding = "utf8") {

@@ -32,7 +32,7 @@ function* fragments(repository: CodeFiles, report: Report): Generator<Copy> {
   yield* copiedLines(repository);
 }
 
-export function copiesOfCode(repository: CodeFiles, report: Report): Search {
+function copiesOfCode(repository: CodeFiles, report: Report): Search {
   const files = Map.groupBy(fragments(repository, report), ({ path }) => path);
   const found = [...files].map(([path, copies]) => {
     const lines = new Set(copies.flatMap((copy) => copy.lines));
