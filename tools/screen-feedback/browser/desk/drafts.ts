@@ -37,7 +37,7 @@ export function openDrafts(given: Given): OwnDrafts {
   const unsaved = new Map<string, Comment | Reply>();
   const unstored = new Map<string, UnstoredFile>();
   // Why: a large file or a picture takes a while, and the words must not wait for it.
-  const areWordsSaved = new WeakSet<Comment | Reply>();
+  const filesWhenSaved = new WeakMap<Comment | Reply, number>();
   let unreadable = "";
   let draft: Draft | undefined;
   let lastClosed: Draft | undefined;
@@ -71,7 +71,7 @@ export function openDrafts(given: Given): OwnDrafts {
   async function saveWords(item: Comment | Reply): Promise<void> {
     const saved = withoutFiles(item, unstored);
     await session.keep(saved);
-    areWordsSaved.add(item);
+    filesWhenSaved.set(item, filesOf(saved).length);
     if (saved === item && unsaved.get(item.id) === item) {
       unsaved.delete(item.id);
     }
@@ -86,9 +86,6 @@ export function openDrafts(given: Given): OwnDrafts {
       return;
     }
     unstored.delete(id);
-    for (const item of [...unsaved.values()].filter((one) => filesOf(one).includes(id))) {
-      areWordsSaved.delete(item);
-    }
     tellWriting();
   }
   function leaveOut(id: string, name: string): void {
@@ -110,7 +107,10 @@ export function openDrafts(given: Given): OwnDrafts {
     }
   }
   const nextWords = (): Comment | Reply | undefined =>
-    [...unsaved.values()].find((one) => !areWordsSaved.has(one));
+    // Why: a file can arrive while the words are being saved without it.
+    [...unsaved.values()].find(
+      (one) => filesWhenSaved.get(one) !== filesOf(withoutFiles(one, unstored)).length,
+    );
   function savesWords(): Promise<void> {
     savingWords ??= saveAllWords().finally(() => {
       savingWords = undefined;
@@ -140,7 +140,7 @@ export function openDrafts(given: Given): OwnDrafts {
   }
   function keep(item: Comment | Reply): void {
     unsaved.set(item.id, item);
-    areWordsSaved.delete(item);
+    filesWhenSaved.delete(item);
     save();
   }
   function bringBack(): void {
