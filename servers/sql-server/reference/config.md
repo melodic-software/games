@@ -1,7 +1,7 @@
 # Config
 
-One JSON file, validated by [`schemas/config.v1.schema.json`](../schemas/config.v1.schema.json)
-(JSON Schema draft 2020-12). A registration names it with `--config <path>`; the loader refuses a
+One JSON file, validated by [`src/core/config.ts`](../src/core/config.ts)
+(strict Zod v4 schema). A registration names it with `--config <path>`; the loader refuses a
 path inside the project directory, a `schemaVersion` other than `1`, an unknown property, a
 `password` holding a value instead of a reference, a connection string property, and any value
 that looks like a password key-value pair or a connection string. Credentials are named by
