@@ -642,6 +642,21 @@ export const refuseRows = [
   ],
   [
     "cross-database-write",
+    "DBCC CHECKIDENT of a plain name with a database part",
+    "DBCC CHECKIDENT (zeta_db.dbo.zeta_t, RESEED, 0)",
+  ],
+  [
+    "cross-database-write",
+    "DBCC CHECKIDENT of a name whose first part alone is in brackets",
+    "DBCC CHECKIDENT ([zeta_db].dbo.zeta_t, RESEED, 0)",
+  ],
+  [
+    "cross-database-write",
+    "DBCC CHECKIDENT of a name in brackets with an empty schema part",
+    "DBCC CHECKIDENT ([zeta_db]..[zeta_t])",
+  ],
+  [
+    "cross-database-write",
     "RECEIVE from a queue in another database",
     "RECEIVE TOP (1) * FROM zeta_db.dbo.zeta_q;",
   ],
