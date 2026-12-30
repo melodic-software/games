@@ -7,6 +7,7 @@ import { limits } from "./limits.ts";
 export function newTab() {
   const documents = new Set<(push: Push) => void>();
   let editor: AbortSignal | undefined;
+  let tool: string | undefined;
   let actions: readonly Action[] = [];
 
   const isEditorOpen = (): boolean => editor !== undefined;
@@ -28,9 +29,14 @@ export function newTab() {
     open(
       hear: (push: Push) => void,
       signal: AbortSignal,
-      shared: Omit<Snapshot, "isEditorOpen" | "actions">,
+      shared: Omit<Snapshot, "isEditorOpen" | "tool" | "actions">,
     ): void {
-      hear({ type: "snapshot", snapshot: { ...shared, isEditorOpen: isEditorOpen(), actions } });
+      const own = {
+        isEditorOpen: isEditorOpen(),
+        actions,
+        ...(tool !== undefined && { tool }),
+      };
+      hear({ type: "snapshot", snapshot: { ...shared, ...own } });
       documents.add(hear);
       whenEnded(signal, () => documents.delete(hear));
     },
@@ -41,6 +47,10 @@ export function newTab() {
           setEditor(undefined);
         }
       });
+    },
+    useTool(next: string | undefined): void {
+      tool = next;
+      tell({ type: "tool", ...(tool !== undefined && { tool }) });
     },
     passMark: (made: FrameMark): void => tell({ type: "mark", made }),
     note(added: Some<Action>): void {

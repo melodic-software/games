@@ -47,12 +47,19 @@ let loading: Promise<void> | undefined;
 
 /**
  * Gives the letters to the page, because inside a screen nobody would find them. Once is enough for
- * all screens. Without them the page goes on in the letters of the browser.
+ * all screens. Without them the page goes on in the letters of the browser. A page that loads no
+ * fonts from elsewhere still takes them as bytes.
  */
-export function loadLetters(): Promise<void> {
+export function loadLetters(
+  sourceOf: (file: URL) => string | BufferSource = ({ href }) => `url("${href}")`,
+): Promise<void> {
   loading ??= Promise.all(
     letters.map(({ font, file, weight, stretch }) => {
-      const face = new FontFace(font, `url("${file.href}")`, { weight, stretch, display: "block" });
+      const face = new FontFace(font, sourceOf(file), {
+        weight,
+        stretch,
+        display: "block",
+      });
       document.fonts.add(face);
       return face.load().catch(reportError);
     }),

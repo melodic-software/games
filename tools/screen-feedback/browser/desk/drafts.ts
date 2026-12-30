@@ -1,0 +1,114 @@
+import { withMark } from "../../core/compose.ts";
+import type { Box, FrameMark } from "../../core/contracts.ts";
+import type { Comment, Reply } from "../../core/generated/feedback-log.ts";
+import type { DocumentSession } from "../../core/wire.ts";
+import { withWords, wordsOf } from "../../core/words.ts";
+import { wordsForPerson } from "../refused-words.ts";
+import type { Draft, Drafts } from "../slice.ts";
+
+interface Given {
+  readonly session: DocumentSession;
+  readonly isKept: (id: string) => boolean;
+  readonly changed: () => void;
+  readonly notKept: () => void;
+}
+
+export function openDrafts({ session, isKept, changed, notKept }: Given) {
+  let draft: Draft | undefined;
+  let open: AbortController | undefined;
+  const waiting = new Map<string, Comment | Reply>();
+  let saving: Promise<void> | undefined;
+
+  function set(next: Draft | undefined): void {
+    draft = next;
+    if (next && !open) {
+      open = new AbortController();
+      session.openEditor(open.signal);
+    } else if (!next) {
+      open?.abort();
+      open = undefined;
+    }
+    changed();
+  }
+
+  async function saveAll(): Promise<void> {
+    for (const [id, item] of waiting) {
+      waiting.delete(id);
+      await session.keep(item);
+    }
+  }
+  function keep(item: Comment | Reply): void {
+    waiting.set(item.id, item);
+    saving ??= saveAll()
+      .catch(notKept)
+      .finally(() => {
+        saving = undefined;
+      });
+  }
+  const saysSomething = ({ item }: Draft): boolean => wordsOf(item).trim() !== "";
+
+  function close(): void {
+    const last = draft;
+    set(undefined);
+    if (last && !saysSomething(last)) {
+      waiting.delete(last.item.id);
+      void Promise.resolve(saving).then(() =>
+        isKept(last.item.id) ? session.drop(last.item.id) : undefined,
+      );
+    }
+  }
+
+  const drafts: Drafts & { mark(made: FrameMark): void } = {
+    now: () => draft,
+    begin(item, box) {
+      if (draft?.item.id !== item.id) {
+        close();
+        set({ item, isOneClick: false, ...(box && { box }) });
+        if (wordsOf(item).trim() !== "" && !isKept(item.id)) {
+          keep(item);
+        }
+      }
+    },
+    write(words) {
+      if (!draft || words === wordsOf(draft.item)) {
+        return;
+      }
+      const item = withWords(draft.item, words);
+      set({ ...draft, item });
+      if (words.trim() !== "" || isKept(item.id)) {
+        keep(item);
+      }
+    },
+    mark({ mark, gesture, box }: FrameMark) {
+      const editing =
+        draft?.item.motivation === "commenting" ? { ...draft, comment: draft.item } : undefined;
+      const { comment, isOneClick } = withMark(editing, mark, gesture);
+      if (draft && draft.item.id !== comment.id) {
+        close();
+      }
+      set({ item: comment, isOneClick, box: box satisfies Box });
+      if (wordsOf(comment).trim() !== "") {
+        keep(comment);
+      }
+    },
+    close,
+    async send() {
+      const last = draft;
+      if (!last) {
+        return undefined;
+      }
+      keep(last.item);
+      try {
+        await saving;
+        await session.send([last.item.id]);
+      } catch (error) {
+        return wordsForPerson(error);
+      }
+      if (draft?.item.id === last.item.id) {
+        set(undefined);
+      }
+      return undefined;
+    },
+  };
+  return drafts;
+}

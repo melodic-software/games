@@ -4,8 +4,19 @@
   "private": true,
   "type": "module",
   "license": "MIT",
+  "imports": {
+    "#core/*": "./core/*"
+  },
   "scripts": {
     "test": "node --test --test-concurrency=2"
+  },
+  "dependencies": {
+    "@melodic-software/browser-launcher": "*",
+    "@melodic-software/design-system": "*",
+    "@melodic-software/localization": "*",
+    "@melodic-software/message-composer": "*",
+    "playwright-core": "1.66.1",
+    "vite": "8.4.5"
   },
   "devDependencies": {
     "@types/jsonld": "1.5.15",

@@ -8,6 +8,7 @@ import type {
   Spot,
   Words,
 } from "./generated/feedback-log.ts";
+import { wordsOf } from "./words.ts";
 
 /** What one gesture leaves behind. The spot brings its whole moment. */
 export interface Mark {
@@ -26,15 +27,8 @@ export interface Editing {
   readonly isOneClick: boolean;
 }
 
-const hasMark = ({ target: [first] }: Comment): boolean => first.selector !== undefined;
-const hasWords = ({ body }: Comment): boolean =>
-  body.some(
-    (one) =>
-      one.type === "TextualBody" &&
-      one.purpose === "commenting" &&
-      one["sf:at"] === undefined &&
-      one.value.trim() !== "",
-  );
+export const hasMark = ({ target: [first] }: Comment): boolean => first.selector !== undefined;
+const hasWords = (comment: Comment): boolean => wordsOf(comment).trim() !== "";
 
 /** A comment with a mark and words is complete, so the next mark begins another one. Until then it joins. */
 export function withMark(editing: Editing | undefined, mark: Mark, gesture: Gesture): Editing {
@@ -42,16 +36,26 @@ export function withMark(editing: Editing | undefined, mark: Mark, gesture: Gest
   const about = mark.about ? [mark.about] : [];
   const isComplete = editing && hasMark(editing.comment) && hasWords(editing.comment);
   if (!editing || (isComplete && !isJoining)) {
-    return { comment: { ...newComment(mark.spot), body: about }, isOneClick: isClick };
+    return {
+      comment: { ...newComment(mark.spot), body: about },
+      isOneClick: isClick,
+    };
   }
   const { comment, isOneClick } = editing;
   if (!hasMark(comment) || (isOneClick && isClick && !isJoining)) {
     const body = comment.body.filter((one) => !("sf:at" in one));
-    const marked: Comment = { ...comment, target: [mark.spot], body: [...body, ...about] };
+    const marked: Comment = {
+      ...comment,
+      target: [mark.spot],
+      body: [...body, ...about],
+    };
     return { comment: marked, isOneClick: isClick };
   }
   const target: Comment["target"] = [...comment.target, withMomentOnce(mark.spot, comment)];
-  return { comment: { ...comment, target, body: [...comment.body, ...about] }, isOneClick: false };
+  return {
+    comment: { ...comment, target, body: [...comment.body, ...about] },
+    isOneClick: false,
+  };
 }
 
 function withMomentOnce({ state, ...spot }: Mark["spot"], { target }: Comment): Spot {

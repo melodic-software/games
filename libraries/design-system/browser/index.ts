@@ -24,6 +24,6 @@ export { clamp } from "./scale.ts";
 export { softEnd } from "./scroll-fade.ts";
 export { colorRule } from "./theme/colors.ts";
 export { isStill, tokenOf, unitOf } from "./theme/computed-style.ts";
-export { letterRules } from "./theme/fonts.ts";
+export { letterRules, loadLetters } from "./theme/fonts.ts";
 export { withinTime } from "./timeout.ts";
 export { seeWholeAgain, staysInView } from "./visual-viewport.ts";

@@ -1,0 +1,245 @@
+import { existsSync, readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { text } from "node:stream/consumers";
+import { pathToFileURL } from "node:url";
+import { parseArgs } from "node:util";
+
+import type { Some } from "../core/annotation.ts";
+import { callProcess, startProcess } from "../node/call-process.ts";
+import { findStore, knownStores, type Store, storeIn } from "../node/find-store.ts";
+import { exitCodes, type Request, type Response, refusal, type Said } from "../node/requests.ts";
+
+const statuses = ["working", "done", "declined", "question"] as const;
+const help = `A person points at a running page and says what is wrong; you answer, and they see it there.
+
+  screen-feedback open <address or file> [--join <browser>]
+      Shows the page with the tool in a window for the person. The next page opens in the same tab.
+      --join uses a browser that is already open: its debugging address (http://127.0.0.1:9222),
+      or the "endpoint" that "playwright-cli list --all --json" shows for a session.
+  screen-feedback listen [--for <seconds>]
+      Waits until the person sends something, prints all that waits, and ends. It changes nothing,
+      so it may be stopped and started again. With --for it ends after that time in any case.
+  screen-feedback ack <batch>
+      Says that you have read a batch. Until then it comes again.
+  screen-feedback answer <number> <working|done|declined|question> [words] [--decision <words>]
+      Shows your answer beside the comment. A question and a refusal need words.
+  screen-feedback answer <file or ->
+      Several at once, all or none: [{"number":1,"status":"done","words":"Made it wider"}]
+  screen-feedback comments [<number>]
+      What was sent so far, or one comment with everything said about it.
+  screen-feedback close
+      Ends the session and its window. What was said stays.
+
+The usual order: open, listen, ack, answer 1 working, change the page, answer 1 done, listen again.
+Each answer is one line of JSON. "next" in it is the command that is useful now, ready to run.
+The session belongs to the working copy that you stand in; --store <folder> names another one.
+It ends one minute after its last page was closed.
+Exit codes: 0 done, 1 refused, 2 wrong request, 3 something is missing on this computer.`;
+
+class WrongRequest extends Error {}
+
+function readArguments() {
+  try {
+    return parseArgs({
+      allowPositionals: true,
+      options: {
+        store: { type: "string" },
+        join: { type: "string" },
+        for: { type: "string" },
+        decision: { type: "string" },
+        help: { type: "boolean", short: "h" },
+      },
+    });
+  } catch (error) {
+    throw new WrongRequest((error as Error).message);
+  }
+}
+type Options = ReturnType<typeof readArguments>["values"];
+
+const callerFolder = process.env.INIT_CWD ?? process.cwd();
+
+function addressOf(given: string): string {
+  const file = resolve(callerFolder, given);
+  if (existsSync(file)) {
+    return pathToFileURL(file).href;
+  }
+  const address = URL.canParse(given) ? new URL(given) : undefined;
+  if (address && ["http:", "https:", "file:"].includes(address.protocol)) {
+    return address.href;
+  }
+  throw new WrongRequest(`"${given}" is no file, and no address such as http://localhost:5173.`);
+}
+
+function numberOf(given: unknown, name: string): number {
+  const number = Number(given);
+  if (!Number.isInteger(number) || number < 1) {
+    throw new WrongRequest(`${name} is a whole number from 1, not "${String(given)}".`);
+  }
+  return number;
+}
+
+function saidOf(given: Readonly<Record<string, unknown>>): Said {
+  const { status, words, decision } = given;
+  const number = numberOf(given.number, "The number of a comment");
+  const known = statuses.find((one) => one === status);
+  if (!known) {
+    throw new WrongRequest(`Say how it stands with comment ${number}: ${statuses.join(", ")}.`);
+  }
+  const said = typeof words === "string" ? words.trim() : "";
+  const kept = typeof decision === "string" ? { decision } : {};
+  if (known === "working" || known === "done") {
+    return { number, status: known, ...(said && { words: said }), ...kept };
+  }
+  if (!said) {
+    throw new WrongRequest(`"${known}" for comment ${number} needs words that say why.`);
+  }
+  return { number, status: known, words: said, ...kept };
+}
+
+async function readAnswers(from: string): Promise<Some<Said>> {
+  const given =
+    from === "-" ? await text(process.stdin) : readFileSync(resolve(callerFolder, from), "utf8");
+  let list: unknown;
+  try {
+    list = JSON.parse(given);
+  } catch {
+    throw new WrongRequest('The answers are a list in JSON: [{"number":1,"status":"done"}].');
+  }
+  const [first, ...rest] = Array.isArray(list) ? list.map(saidOf) : [];
+  if (!first) {
+    throw new WrongRequest(
+      'The answers are a list with at least one: [{"number":1,"status":"done"}].',
+    );
+  }
+  return [first, ...rest];
+}
+
+async function requestOf(words: readonly string[], options: Options): Promise<Request> {
+  const [word, first, second, ...others] = words;
+  const only = (most: number): void => {
+    if (words.length > most + 1) {
+      throw new WrongRequest(
+        `"${words[most + 1]}" is too much for "${word}". Put words in quotes.`,
+      );
+    }
+  };
+  switch (word) {
+    case "open":
+      only(1);
+      if (!first) {
+        throw new WrongRequest("Say which page: open http://localhost:5173");
+      }
+      return {
+        word,
+        address: addressOf(first),
+        ...(options.join && { join: options.join }),
+      };
+    case "listen":
+      only(0);
+      return options.for === undefined
+        ? { word }
+        : { word, seconds: numberOf(options.for, "--for") };
+    case "ack":
+      only(1);
+      if (!first) {
+        throw new WrongRequest("Say which batch. Its id is in the answer of listen.");
+      }
+      return { word, batch: first };
+    case "answer": {
+      if (first && second === undefined && !/^\d+$/.test(first)) {
+        return { word, answers: await readAnswers(first) };
+      }
+      only(3);
+      const { decision } = options;
+      return {
+        word,
+        answers: [saidOf({ number: first, status: second, words: others[0], decision })],
+      };
+    }
+    case "comments":
+      only(1);
+      return first === undefined
+        ? { word }
+        : { word, number: numberOf(first, "The number of a comment") };
+    case "close":
+      only(0);
+      return { word };
+    default:
+      throw new WrongRequest(`There is no "${word ?? ""}". Run: screen-feedback --help`);
+  }
+}
+
+async function run(store: Store, request: Request): Promise<Response> {
+  const response = await callProcess(store, request);
+  if (typeof response === "object") {
+    return response;
+  }
+  if (request.word === "open") {
+    if ((await startProcess(store)) === "taken") {
+      return refusal("Another command is opening this session right now. Run the same again.");
+    }
+    const first = await callProcess(store, request);
+    return typeof first === "object"
+      ? first
+      : refusal("The session ended at once. Run the same again.");
+  }
+  if (response === "died") {
+    return refusal(
+      "The session was stopped from outside, perhaps with the command that opened it. Nothing that was said is lost. Open the page again, and keep that command running if your sandbox ends what it started.",
+      undefined,
+      exitCodes.missingHere,
+    );
+  }
+  const elsewhere = await openSessions();
+  return {
+    exitCode: exitCodes.refused,
+    answer: {
+      refused: "No session is open here. Open a page first.",
+      openElsewhere: elsewhere,
+    },
+  };
+}
+
+async function openSessions(): Promise<{ folder: string; store: string }[]> {
+  const asked = knownStores().map(async ({ store, about }) => {
+    const isOpen = typeof (await callProcess(store, { word: "comments" })) === "object";
+    return isOpen ? [{ folder: about, store: store.folder }] : [];
+  });
+  return (await Promise.all(asked)).flat();
+}
+
+const quoted = (word: string): string =>
+  /^[\w@%+=:,./-]+$/.test(word) ? word : `'${word.replaceAll("'", String.raw`'\''`)}'`;
+const commandOf = (store: Store, words: readonly string[]): string =>
+  ["node", import.meta.filename, ...words, "--store", store.folder].map(quoted).join(" ");
+
+async function main(): Promise<number> {
+  const { values: options, positionals } = readArguments();
+  if (options.help || positionals.length === 0) {
+    process.stdout.write(`${help}\n`);
+    return options.help ? exitCodes.done : exitCodes.wrongRequest;
+  }
+  const request = await requestOf(positionals, options);
+  const store = options.store
+    ? storeIn(resolve(callerFolder, options.store))
+    : findStore(callerFolder);
+  const { exitCode, answer, next } = await run(store, request);
+  const told = {
+    ...answer,
+    ...("batches" in answer && {
+      ask: commandOf(store, ["answer", "<number>", "question", "What did you expect?"]),
+    }),
+    store: store.folder,
+    ...(next && { next: commandOf(store, next) }),
+  };
+  process.stdout.write(`${JSON.stringify(told)}\n`);
+  return exitCode;
+}
+
+try {
+  process.exitCode = await main();
+} catch (error) {
+  const { message } = error as Error;
+  process.stdout.write(`${JSON.stringify({ refused: message })}\n`);
+  process.exitCode = error instanceof WrongRequest ? exitCodes.wrongRequest : exitCodes.refused;
+}

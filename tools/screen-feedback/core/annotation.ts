@@ -15,7 +15,7 @@ const context: Context = [
 ];
 
 // Why: a page without a secure context has no crypto.randomUUID.
-function newId(): string {
+export function newId(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(16));
   const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
   return `urn:uuid:${hex.replace(/^(.{8})(.{4}).(.{3}).(.{3})/, "$1-$2-4$3-8$4-")}`;
@@ -34,6 +34,17 @@ export const newComment = (spot: Spot): Comment => ({
   body: [],
 });
 
+export const newReply = (comment: string): Reply => ({
+  "@context": context,
+  id: newId(),
+  type: "Annotation",
+  motivation: "replying",
+  creator: { type: "Person" },
+  created: timeNow(),
+  target: [comment],
+  body: [{ type: "TextualBody", purpose: "replying", value: "" }],
+});
+
 export const newBatch = (items: Some<Comment | Reply>, created: string): Batch => ({
   "@context": context,
   id: newId(),
@@ -45,7 +56,10 @@ export const newBatch = (items: Some<Comment | Reply>, created: string): Batch =
 });
 
 /** A question and a refusal say why. */
-export type NewAnswer = { readonly comment: string; readonly decision?: string } & (
+export type NewAnswer = {
+  readonly comment: string;
+  readonly decision?: string;
+} & (
   | { readonly status: "working" | "done"; readonly words?: string }
   | { readonly status: "question" | "declined"; readonly words: string }
 );
@@ -64,5 +78,9 @@ export function newAnswer(given: NewAnswer, created: string): Answer {
   };
   return given.status === "question" || given.status === "declined"
     ? { ...start, "sf:status": given.status, body: [saying(given.words)] }
-    : { ...start, "sf:status": given.status, body: given.words ? [saying(given.words)] : [] };
+    : {
+        ...start,
+        "sf:status": given.status,
+        body: given.words ? [saying(given.words)] : [],
+      };
 }

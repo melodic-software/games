@@ -1,0 +1,105 @@
+import { cap, make, placeBeside, quietKey, say, windowBox } from "@melodic-software/design-system";
+
+import { statusOf, type Thread } from "../../core/log.ts";
+import { wordsOf } from "../../core/words.ts";
+import { nameOfMark } from "../name-of-mark.ts";
+import { type Desk, type Draft, isAboutPage, type View } from "../slice.ts";
+import { word } from "../strings.ts";
+import { wordsField } from "../words-field.ts";
+
+const gap = 8;
+const roomForPin = 18;
+
+/** Stands beside the mark that the person writes about, or beside the panel for a comment that has none here. */
+export function openEditor(desk: Desk, panel: HTMLElement) {
+  const { drafts } = desk;
+  const field = wordsField(desk, {
+    name: word("editor.comment"),
+    takes: (draft) => !isAboutPage(draft),
+  });
+  const number = make("b", { class: "number unsent" });
+  const title = make("h2", {});
+  const said = make("ol", { class: "said" });
+  const node = make(
+    "section",
+    { class: "editor panel takes-hands", role: "dialog", hidden: true },
+    make(
+      "header",
+      {},
+      number,
+      title,
+      quietKey({ words: "", icon: "close", name: word("editor.close") }, () => drafts.close()),
+    ),
+    said,
+    field.box.node,
+    make(
+      "footer",
+      {},
+      cap({ words: word("editor.add"), shortcut: "↵" }, () => drafts.close(), "small"),
+      cap({ words: word("editor.send") }, () => void field.send(), "small", "go"),
+    ),
+  );
+  const newSize = new ResizeObserver(() => place());
+
+  function place(): void {
+    const box = drafts.now()?.box;
+    const { left, top, right, bottom } = panel.getBoundingClientRect();
+    const beside = { left, top, right, bottom };
+    if (!node.hidden) {
+      const things = box
+        ? ([
+            {
+              left: box.x - roomForPin,
+              top: box.y - roomForPin,
+              right: box.x + box.width + gap,
+              bottom: box.y + box.height + gap,
+            },
+            beside,
+          ] as const)
+        : ([beside] as const);
+      placeBeside(node, { things, room: windowBox(), gap });
+    }
+  }
+
+  function showComment({ numberedComments, state }: View, item: Draft["item"]): void {
+    const id = item.motivation === "commenting" ? item.id : item.target[0];
+    const thread = state.threads.get(id);
+    const comment = item.motivation === "commenting" ? item : thread?.comment;
+    const at = numberedComments.indexOf(id) + 1;
+    number.hidden = at === 0;
+    say(number, String(at));
+    number.className = `number ${thread ? statusOf(thread) : "unsent"}`;
+    say(title, comment ? nameOfMark(comment) : "");
+    node.ariaLabel = at === 0 ? word("editor.new") : word("editor.about", { number: at });
+    field.box.rename(word(item.motivation === "commenting" ? "editor.comment" : "editor.reply"));
+    said.hidden = !thread;
+    said.replaceChildren(...(thread?.messages ?? []).map(drawMessage));
+  }
+
+  return {
+    node,
+    show(view: View): void {
+      const draft = drafts.now();
+      const isHere = draft !== undefined && !isAboutPage(draft);
+      node.hidden = !isHere;
+      if (isHere) {
+        showComment(view, draft.item);
+        newSize.observe(node);
+      } else {
+        newSize.disconnect();
+      }
+      field.show();
+      place();
+    },
+    tell: field.box.tell,
+    stop: () => newSize.disconnect(),
+  };
+}
+
+const drawMessage = ({ by, item }: Thread["messages"][number]): HTMLElement =>
+  make(
+    "li",
+    { class: by },
+    by === "agent" ? make("b", {}, word(`status.${item["sf:status"]}`)) : undefined,
+    wordsOf(item),
+  );

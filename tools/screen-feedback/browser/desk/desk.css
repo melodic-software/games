@@ -1,0 +1,230 @@
+/* biome-ignore-start lint/complexity/noImportantStyles: false-positive: the browser and the page both style the element that holds the tool */
+:host {
+  overflow: visible !important;
+  border: 0 !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  width: auto !important;
+  height: auto !important;
+  max-width: none !important;
+  max-height: none !important;
+}
+/* biome-ignore-end lint/complexity/noImportantStyles: false-positive: the browser and the page both style the element that holds the tool */
+.cover {
+  position: absolute;
+  inset: 0;
+  cursor: crosshair;
+}
+.outline {
+  position: absolute;
+  border: 2px solid var(--ink);
+  border-radius: 4px;
+  box-shadow:
+    0 0 0 1px var(--ink-edge),
+    inset 0 0 0 1px var(--ink-edge);
+  pointer-events: none;
+}
+.outline[data-point] {
+  border-radius: 50%;
+}
+.outline[data-active] {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.aim {
+  border-style: dashed;
+}
+.cross {
+  position: absolute;
+  width: 24px;
+  height: 24px;
+  translate: -50% -50%;
+  background:
+    linear-gradient(var(--ink) 0 0) center / 2px 100% no-repeat,
+    linear-gradient(var(--ink) 0 0) center / 100% 2px no-repeat;
+  filter: drop-shadow(0 0 1px var(--ink-edge));
+}
+.number {
+  flex: none;
+  display: inline-grid;
+  place-content: center;
+  min-width: 1.7em;
+  height: 1.7em;
+  padding: 0 0.3em;
+  border-radius: 1em;
+  background: var(--count);
+  color: var(--on-mark);
+  font-size: var(--small);
+  font-weight: 760;
+  line-height: 1;
+}
+.number.unsent {
+  background: none;
+  box-shadow: inset 0 0 0 2px var(--count);
+  color: inherit;
+}
+.number.done {
+  background: var(--best);
+}
+.pin.number {
+  position: absolute;
+  translate: -60% -60%;
+  background: var(--ink);
+  color: var(--on-mark);
+  box-shadow: 0 0 0 2px var(--ink-edge);
+  pointer-events: none;
+}
+.desk,
+.editor {
+  position: absolute;
+  display: grid;
+  gap: var(--space);
+  padding: var(--space);
+  border-radius: calc(0.5 * var(--u));
+  box-shadow: var(--afloat);
+  overflow: hidden auto;
+}
+.desk {
+  right: 12px;
+  bottom: 12px;
+  width: min(calc(25 * var(--u)), 100vw - 24px);
+  max-height: calc(100vh - 24px);
+}
+.desk header,
+.editor header,
+.desk footer,
+.editor footer,
+.send {
+  display: flex;
+  align-items: center;
+  gap: var(--space-near);
+  min-width: 0;
+}
+.desk footer,
+.editor footer,
+.send {
+  justify-content: flex-end;
+}
+.desk footer:not(:has(> :not([hidden]))) {
+  display: none;
+}
+.desk[data-folded] {
+  width: auto;
+}
+.desk:not([data-folded]) header .icon-down {
+  rotate: 0deg;
+}
+.desk[data-folded] header .icon-down {
+  rotate: 180deg;
+}
+.foldable {
+  display: grid;
+  gap: var(--space);
+  min-width: 0;
+}
+.desk[data-folded] .foldable {
+  display: none;
+}
+.desk .title {
+  font-size: var(--large);
+}
+.presence {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: var(--space-tight);
+  color: var(--on-paint-soft);
+  font-size: var(--small);
+  white-space: nowrap;
+}
+.presence::before {
+  content: "";
+  width: 0.6em;
+  height: 0.6em;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 2px var(--on-paint-soft);
+}
+.presence[data-listening]::before {
+  background: var(--best);
+  box-shadow: none;
+}
+.threads {
+  display: grid;
+  gap: var(--space-tight);
+  max-height: 34vh;
+  padding: 0;
+  list-style: none;
+  overflow: auto;
+}
+.thread {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-near);
+  width: 100%;
+  padding: var(--space-tight);
+  border-radius: var(--round);
+  font-size: var(--body);
+  line-height: 1.35;
+}
+.thread:hover {
+  background: var(--paint-deep);
+}
+.thread-says {
+  display: grid;
+  gap: var(--space-tight);
+  overflow-wrap: anywhere;
+}
+.answer,
+.said .agent {
+  padding: var(--space-tight) var(--space-near);
+  border-radius: var(--round);
+  background: var(--paint-deep);
+}
+.status,
+.told {
+  color: var(--on-paint-soft);
+  font-size: var(--small);
+}
+.unseen {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.editor {
+  width: min(calc(21 * var(--u)), 100vw - 16px);
+}
+.editor h2 {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.said {
+  display: grid;
+  gap: var(--space-near);
+  max-height: 30vh;
+  padding: 0;
+  list-style: none;
+  font-size: var(--body);
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.said .agent b {
+  margin-right: var(--space-near);
+}
+.writing-field {
+  box-shadow: inset 0 0 0 1px var(--sheet-edge);
+}
+@media (width < 480px) {
+  .desk {
+    right: 0;
+    bottom: 0;
+    left: 0;
+    width: auto;
+    max-height: 60vh;
+    border-radius: calc(0.5 * var(--u)) calc(0.5 * var(--u)) 0 0;
+  }
+}

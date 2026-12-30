@@ -9,9 +9,10 @@ import { Refused } from "./refused.ts";
 import { newTab } from "./tab.ts";
 
 /** The one place that checks and orders what the person and the agent do. */
-export async function openSession(
-  storage: Storage,
-): Promise<{ readonly openTab: () => PersonSession; readonly agent: AgentSession }> {
+export async function openSession(storage: Storage): Promise<{
+  readonly openTab: () => PersonSession;
+  readonly agent: AgentSession;
+}> {
   const stored = await storage.load();
   let facts = stored.facts;
   let state = merge(emptyState, facts);
@@ -120,6 +121,7 @@ export async function openSession(
       tabs.add(tab);
       return {
         openEditor: tab.openEditor,
+        useTool: tab.useTool,
         passMark: tab.passMark,
         note: tab.note,
         open: (hear, signal) =>
@@ -162,7 +164,11 @@ export async function openSession(
       },
       acknowledge: (batch) =>
         inOrder(async () => {
-          await record({ type: "acknowledged", batch, at: timeAfter(state.latest) });
+          await record({
+            type: "acknowledged",
+            batch,
+            at: timeAfter(state.latest),
+          });
           agentWasHere();
         }),
       answer: ([first, ...rest]) =>

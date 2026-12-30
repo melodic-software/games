@@ -1,0 +1,86 @@
+import { isEnterToSend } from "@melodic-software/design-system";
+import { openWritingBox, type WritingBox } from "@melodic-software/message-composer";
+
+import type { Comment } from "../core/generated/feedback-log.ts";
+import { limits } from "../core/limits.ts";
+import { withWords, wordsOf } from "../core/words.ts";
+import type { Desk, Draft } from "./slice.ts";
+
+interface Given {
+  readonly name: string;
+  readonly hint?: string;
+  readonly takes: (draft: Draft) => boolean;
+  readonly start?: () => Comment;
+}
+export interface WordsField {
+  readonly box: WritingBox;
+  show(): void;
+  send(): Promise<void>;
+}
+
+/** Enter keeps, Ctrl+Enter sends at once, Shift+Enter begins a line, Escape closes. */
+export function wordsField({ screen, drafts }: Desk, given: Given): WordsField {
+  const { name, hint, takes, start } = given;
+  let shown: string | undefined;
+  const mine = (): Draft | undefined => {
+    const draft = drafts.now();
+    return draft && takes(draft) ? draft : undefined;
+  };
+  function begin(words: string): void {
+    if (start && !mine()) {
+      drafts.begin(withWords(start(), words));
+    }
+  }
+  const box = openWritingBox({
+    screen,
+    name,
+    ...(hint && { hint }),
+    letters: limits.letters,
+    draft: {
+      read: () => "",
+      keep(words) {
+        if (mine()) {
+          drafts.write(words);
+        } else if (words !== "") {
+          begin(words);
+        }
+      },
+    },
+  });
+  const { field } = box;
+  async function send(): Promise<void> {
+    box.tell((await drafts.send()) ?? "");
+  }
+  field.addEventListener("focus", () => begin(""));
+  field.addEventListener("keydown", (event) => {
+    if (isEnterToSend(event)) {
+      event.preventDefault();
+      if (event.ctrlKey || event.metaKey) {
+        void send();
+      } else {
+        drafts.close();
+      }
+    } else if (event.key === "Escape" && !event.isComposing) {
+      event.stopPropagation();
+      drafts.close();
+    }
+  });
+  return {
+    box,
+    send,
+    show() {
+      const draft = mine();
+      if (draft?.item.id === shown) {
+        return;
+      }
+      shown = draft?.item.id;
+      const words = draft ? wordsOf(draft.item) : "";
+      if (field.value !== words) {
+        box.put({ words, pictures: [] });
+      }
+      if (draft) {
+        box.focus();
+      }
+    },
+  };
+}

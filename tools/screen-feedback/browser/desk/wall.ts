@@ -1,0 +1,148 @@
+const typed = [
+  "keydown",
+  "keypress",
+  "keyup",
+  "beforeinput",
+  "input",
+  "paste",
+  "copy",
+  "cut",
+  "compositionstart",
+  "compositionupdate",
+  "compositionend",
+  "focusin",
+  "focusout",
+  "focus",
+  "blur",
+] as const;
+const pointed = [
+  "pointerdown",
+  "pointermove",
+  "pointerup",
+  "pointercancel",
+  "mousedown",
+  "mousemove",
+  "mouseup",
+  "click",
+  "dblclick",
+  "auxclick",
+  "contextmenu",
+  "dragenter",
+  "dragover",
+  "dragleave",
+  "drop",
+] as const;
+const onlyStopped: readonly string[] = [
+  "textInput",
+  "selectionchange",
+  "wheel",
+  "touchstart",
+  "touchmove",
+  "touchend",
+  "pointerover",
+  "pointerout",
+  "pointerenter",
+  "pointerleave",
+  "mouseover",
+  "mouseout",
+  "mouseenter",
+  "mouseleave",
+];
+
+function copyOf(event: Event): Event {
+  const about = {
+    bubbles: event.bubbles,
+    cancelable: event.cancelable,
+    composed: false,
+  };
+  const kind = event.constructor as new (type: string, about: object) => Event;
+  const given: Record<string, unknown> = {};
+  // Why: what an event says stands in getters of its class, and its class takes the same names.
+  for (
+    let at = Object.getPrototypeOf(event);
+    at !== Event.prototype;
+    at = Object.getPrototypeOf(at)
+  ) {
+    for (const [name, { get }] of Object.entries(Object.getOwnPropertyDescriptors(at))) {
+      if (get && name !== "view" && name !== "relatedTarget") {
+        given[name] = Reflect.apply(get, event, []);
+      }
+    }
+  }
+  const more =
+    event instanceof KeyboardEvent || event instanceof MouseEvent
+      ? { modifierAltGraph: event.getModifierState("AltGraph") }
+      : {};
+  const ranges = event instanceof InputEvent ? { targetRanges: event.getTargetRanges() } : {};
+  return new kind(event.type, { ...given, ...more, ...ranges, ...about });
+}
+
+interface Given {
+  readonly host: HTMLElement;
+  readonly root: ShadowRoot;
+  readonly takesKey: (event: KeyboardEvent) => boolean;
+  readonly signal: AbortSignal;
+}
+
+/**
+ * Nothing that a person does in the tool reaches the page. This listener comes before all others,
+ * because the tool starts before the page. It stops the event and gives a copy to the tool, whose
+ * root is closed.
+ */
+export function buildWall({ host, root, takesKey, signal }: Given): void {
+  const pressedInTool = new Set<string>();
+  let hadFocus: Element | null = null;
+
+  // Why: a key belongs to where it was pressed, also when the focus moves before it is let go.
+  function belongsToTool(event: KeyboardEvent, isInside: boolean): boolean {
+    const { type, code, repeat } = event;
+    if (type === "keyup") {
+      return pressedInTool.delete(code);
+    }
+    if (type === "keydown" && (!repeat || pressedInTool.has(code))) {
+      const isTaken = isInside || takesKey(event);
+      pressedInTool[isTaken ? "add" : "delete"](code);
+      return isTaken;
+    }
+    return pressedInTool.has(code) || isInside;
+  }
+
+  function targetOf(event: Event): Element | null {
+    if (event instanceof MouseEvent && !(event.type === "click" && event.detail === 0)) {
+      return root.elementFromPoint(event.clientX, event.clientY);
+    }
+    return event.type === "focusout" || event.type === "blur" ? hadFocus : root.activeElement;
+  }
+
+  function isForTool(event: Event, isInside: boolean): boolean {
+    if (event instanceof KeyboardEvent) {
+      return belongsToTool(event, isInside);
+    }
+    // Why: the selection belongs to the document, so its event does not name the tool.
+    return isInside || (event.type === "selectionchange" && root.activeElement !== null);
+  }
+
+  function passOn(event: Event): void {
+    const target = targetOf(event) ?? root;
+    if (event.type === "focusin" || event.type === "focus") {
+      hadFocus = root.activeElement;
+    }
+    if (!target.dispatchEvent(copyOf(event))) {
+      event.preventDefault();
+    }
+  }
+
+  function guard(event: Event): void {
+    const isInside = event.composedPath().includes(host);
+    if (!event.isTrusted || !isForTool(event, isInside)) {
+      return;
+    }
+    event.stopImmediatePropagation();
+    if (isInside && !onlyStopped.includes(event.type)) {
+      passOn(event);
+    }
+  }
+  for (const type of [...typed, ...pointed, ...onlyStopped]) {
+    addEventListener(type, guard, { capture: true, passive: false, signal });
+  }
+}

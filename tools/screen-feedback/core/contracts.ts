@@ -24,6 +24,8 @@ export type Presence =
 export interface Snapshot extends Stored {
   readonly presence: Presence;
   readonly isEditorOpen: boolean;
+  /** The tool that is active in every document of the tab. */
+  readonly tool?: string;
   /** What the person did last in this tab, in all its documents. The oldest comes first. */
   readonly actions: readonly Action[];
 }
@@ -48,6 +50,7 @@ export type Push =
   | { readonly type: "numbered"; readonly comment: string }
   | { readonly type: "presence"; readonly presence: Presence }
   | { readonly type: "editor"; readonly isOpen: boolean }
+  | { readonly type: "tool"; readonly tool?: string }
   | { readonly type: "actions"; readonly actions: readonly Action[] }
   | { readonly type: "mark"; readonly made: FrameMark };
 
@@ -57,6 +60,8 @@ export interface PersonSession {
   open(hear: (push: Push) => void, signal: AbortSignal): void;
   /** The editor closes with the signal, so with its document at the latest. */
   openEditor(signal: AbortSignal): void;
+  /** Starts the tool in every document of the tab, or ends it. */
+  useTool(tool: string | undefined): void;
   /** From a frame to the document with the editor. */
   passMark(made: FrameMark): void;
   /** Keeps what the person did on the page beyond a reload. */
@@ -75,7 +80,10 @@ export type Heard =
 /** What the agent can do. One listens at a time: a new listener replaces the one before. No call gives it unsent words or actions. */
 export interface AgentSession {
   read(): Promise<
-    Omit<Stored, "unsent"> & { readonly unsentCount: number; readonly isEditorOpen: boolean }
+    Omit<Stored, "unsent"> & {
+      readonly unsentCount: number;
+      readonly isEditorOpen: boolean;
+    }
   >;
   /** Waits for something that is not acknowledged. Changes nothing, so it may be stopped and begun again. */
   listen(signal: AbortSignal): Promise<Heard>;
