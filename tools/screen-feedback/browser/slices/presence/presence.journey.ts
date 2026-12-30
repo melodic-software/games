@@ -4,6 +4,7 @@ import type { Journey } from "#node/journey.ts";
 
 export const presenceJourney: Journey = {
   name: "the person sees what the agent does, and when it last gave a sign",
+  isSameEverywhere: true,
   async go({ page, person, run }) {
     await person.sees("No agent yet");
     const older = run(["listen"]);

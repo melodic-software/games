@@ -11,7 +11,7 @@ import { environmentWithoutScreen } from "@melodic-software/browser-launcher/wit
 import type { Browser, BrowserContext, Page } from "playwright-core";
 
 import { callProcess } from "../call-process.ts";
-import { findStore, makeStore } from "../find-store.ts";
+import { findStore, makeStore, type Store } from "../find-store.ts";
 import { runProcess } from "../process.ts";
 import { servePages } from "./pages.ts";
 
@@ -80,7 +80,7 @@ interface Folders {
 async function startProgramHere(
   { folder, state, config }: Folders,
   cleanUp: AsyncDisposableStack,
-): Promise<void> {
+): Promise<Store> {
   // Why: the program reads both before it waits for anything, so tests side by side do not mix them up.
   Object.assign(process.env, { XDG_STATE_HOME: state, XDG_CONFIG_HOME: config });
   const store = findStore(folder);
@@ -92,6 +92,7 @@ async function startProgramHere(
     await callProcess(store, { word: "close" });
     await running;
   });
+  return store;
 }
 
 /** An agent with a folder, and a person with a browser. The program that holds the session runs in the test. */
@@ -117,9 +118,8 @@ async function openLoopWith(
   cleanUp.defer(() => rmSync(folder, { recursive: true, force: true }));
   const [state, config] = [join(folder, "state"), join(folder, "config")];
   const { browser, endpoint } = await borrowWindow(cleanUp);
-  if (startProgram) {
-    await startProgram({ folder, state, config }, cleanUp);
-  } else {
+  const store = await startProgram?.({ folder, state, config }, cleanUp);
+  if (!store) {
     cleanUp.defer(async () => void (await run(["close"])));
   }
 
@@ -161,7 +161,11 @@ async function openLoopWith(
     return context;
   }
   async function joinAt(path: string): Promise<Told["answer"]> {
-    const { exitCode, answer } = await run(["open", site + path, "--join", endpoint]);
+    const address = site + path;
+    const told = store
+      ? await callProcess(store, { word: "open", address, join: endpoint })
+      : await run(["open", address, "--join", endpoint]);
+    const { exitCode, answer } = typeof told === "object" ? told : { exitCode: null, answer: told };
     if (exitCode !== 0) {
       throw new Error(JSON.stringify(answer));
     }
