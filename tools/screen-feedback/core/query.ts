@@ -1,4 +1,5 @@
 import type { Some } from "./annotation.ts";
+import type { Stored } from "./contracts.ts";
 import type { Comment, Reply } from "./generated/feedback-log.ts";
 import {
   isUnread,
@@ -26,12 +27,6 @@ export function waitingBatches({ threads, batches }: State): WaitingBatch[] {
   });
 }
 
-/** Received, but without a final answer: what a new agent has to take over. */
-export const unfinishedThreads = ({ threads }: State): Thread[] =>
-  [...threads.values()].filter((thread) =>
-    ["received", "working", "question"].includes(statusOf(thread)),
-  );
-
 /** Finished before the last batch was sent, so the page no longer shows them. */
 export function threadsThatLeft({ threads, batches }: State): Thread[] {
   const sentAt = (id: string): string => batches.get(id)?.created ?? "";
@@ -43,37 +38,41 @@ export function threadsThatLeft({ threads, batches }: State): Thread[] {
   });
 }
 
-export interface OnShow {
+/** A comment as person and agent know it now. */
+export interface KnownComment {
+  /** By which both of them call it. */
+  readonly number: number;
   /** In its newest version, sent or not. */
   readonly comment: Comment;
   readonly status: Status | "unsent";
+  /** What was said about it. Without it, it was never sent. */
   readonly thread?: Thread;
+  /** What the person has not sent yet: the comment itself, or a reply. */
+  readonly unsent?: Comment | Reply;
+  /** The page shows it no longer. */
+  readonly hasLeft: boolean;
 }
-/** The comments that a page still shows, with those that are not sent yet. */
-export function commentsOnShow(
-  state: State,
-  unsent: readonly (Comment | Reply)[],
-): readonly OnShow[] {
+interface Known extends Pick<Stored, "unsent" | "numberedComments"> {
+  readonly state: State;
+}
+/** All comments by their ids, in the order of their numbers. */
+export function knownComments(known: Known): ReadonlyMap<string, KnownComment> {
+  const { state, unsent, numberedComments } = known;
   const left = new Set(threadsThatLeft(state).map(({ comment }) => comment.id));
   const started = new Map(unsent.map((item) => [threadIdOf(item), item]));
-  const sent = [...state.threads.values()]
-    .filter(({ comment }) => !left.has(comment.id) || started.has(comment.id))
-    .map((thread): OnShow => {
-      const own = started.get(thread.comment.id);
-      return {
-        comment: own?.motivation === "commenting" ? own : thread.comment,
-        status: own ? "unsent" : statusOf(thread),
-        thread,
-      };
-    });
-  const fresh = unsent.flatMap((item): OnShow[] =>
-    item.motivation === "commenting" && !state.threads.has(item.id)
-      ? [{ comment: item, status: "unsent" }]
-      : [],
+  return new Map(
+    numberedComments.flatMap((id, before): [string, KnownComment][] => {
+      const thread = state.threads.get(id);
+      const own = started.get(id);
+      const comment = own?.motivation === "commenting" ? own : thread?.comment;
+      const status = own || !thread ? "unsent" : statusOf(thread);
+      const said = { ...(thread && { thread }), ...(own && { unsent: own }) };
+      const hasLeft = left.has(id) && !own;
+      return comment ? [[id, { number: before + 1, comment, status, ...said, hasLeft }]] : [];
+    }),
   );
-  return [...sent, ...fresh];
 }
 
-/** The number by which person and agent call a comment. 0: it has none. */
-export const numberIn = (numberedComments: readonly string[], comment: string): number =>
-  numberedComments.indexOf(comment) + 1;
+/** Received, but without a final answer: what a new agent has to take over. */
+export const isUnfinished = ({ status }: KnownComment): boolean =>
+  ["received", "working", "question"].includes(status);

@@ -2,7 +2,6 @@ import { newReply } from "../../core/annotation.ts";
 import type { Box, FrameMark, Snapshot } from "../../core/contracts.ts";
 import type { Comment } from "../../core/generated/feedback-log.ts";
 import { isSent, threadIdOf } from "../../core/log.ts";
-import { numberIn } from "../../core/query.ts";
 import type { DocumentSession, LeftBehind } from "../../core/wire.ts";
 import { wordsForPerson } from "../refused-words.ts";
 import { type Desk, isAboutPage, type PanelSlice, type View } from "../slice.ts";
@@ -26,7 +25,7 @@ export function openDesk({ root, screen, session, slices }: Given) {
   function explain(error: unknown): string {
     return wordsForPerson(error, (id) => {
       const item = kept(id);
-      return numberIn(view?.numberedComments ?? [], item ? threadIdOf(item) : id);
+      return item && view?.comments.get(threadIdOf(item))?.number;
     });
   }
   const drafts = openDrafts({
@@ -50,11 +49,10 @@ export function openDesk({ root, screen, session, slices }: Given) {
     return { box: { x, y, width, height } };
   }
   function openThread(id: string): void {
-    const started = view?.unsent.find((item) => threadIdOf(item) === id);
-    const comment =
-      started?.motivation === "commenting" ? started : view?.state.threads.get(id)?.comment;
-    if (comment) {
-      drafts.begin({ item: started ?? newReply(id), isOneClick: false, ...boxOf(comment) });
+    const known = view?.comments.get(id);
+    if (known) {
+      const { unsent: item = newReply(id), comment } = known;
+      drafts.begin({ item, isOneClick: false, ...boxOf(comment) });
     }
   }
   function draw(now: View): void {

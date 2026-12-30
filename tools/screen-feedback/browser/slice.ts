@@ -1,11 +1,13 @@
 import { hasMark } from "../core/compose.ts";
 import type { Box, Snapshot, Writing } from "../core/contracts.ts";
 import type { State } from "../core/log.ts";
+import type { KnownComment } from "../core/query.ts";
 import type { DocumentSession } from "../core/wire.ts";
 
 /** What everybody knows now. */
-export interface View extends Snapshot {
+export interface View extends Omit<Snapshot, "numberedComments"> {
   readonly state: State;
+  readonly comments: ReadonlyMap<string, KnownComment>;
   /** The program does not answer, so nothing is stored and no tool is active. */
   readonly isLost: boolean;
 }

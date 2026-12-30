@@ -1,6 +1,6 @@
 import type { Push, Snapshot } from "../core/contracts.ts";
 import { emptyState, merge, type State } from "../core/log.ts";
-import { commentsOnShow, numberIn } from "../core/query.ts";
+import { knownComments } from "../core/query.ts";
 import { shownAfter } from "../core/snapshot.ts";
 import {
   type FramesAround,
@@ -112,8 +112,10 @@ function start(before: LeftBehind | undefined): void {
     const { snapshot, state } = known;
     const isFirst = view === undefined;
     const isHeld = view !== undefined && isBusy(view);
-    const { tool: active, ...others } = snapshot;
-    view = { ...others, state, isLost, ...(active !== undefined && !isLost && { tool: active }) };
+    const { tool: active, numberedComments, ...others } = snapshot;
+    const comments = knownComments({ state, unsent: snapshot.unsent, numberedComments });
+    const shown = { ...others, state, comments, isLost };
+    view = { ...shown, ...(active !== undefined && !isLost && { tool: active }) };
     if (isBusy(view) !== isHeld) {
       holdWorld(isBusy(view));
     }
@@ -224,16 +226,14 @@ const isBusy = ({ tool: active, isEditorOpen, isLost }: View): boolean =>
 
 function marksIn(
   frames: FramesAround | undefined,
-  { state, unsent, numberedComments }: View,
+  { comments }: View,
   marked: Mark["spot"] | undefined,
 ): Mark[] {
-  const known = commentsOnShow(state, unsent).flatMap(({ comment, status }) =>
-    comment.target.map((spot) => ({
-      spot,
-      status,
-      number: numberIn(numberedComments, comment.id),
-    })),
-  );
+  const known = [...comments.values()]
+    .filter(({ hasLeft }) => !hasLeft)
+    .flatMap(({ comment, status, number }) =>
+      comment.target.map((spot) => ({ spot, status, number })),
+    );
   const isKnown = known.some(({ spot }) => spot.id === marked?.id);
   const all: Mark[] = marked && !isKnown ? [...known, { spot: marked, status: "unsent" }] : known;
   const here = JSON.stringify(frames);

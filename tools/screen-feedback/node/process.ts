@@ -179,16 +179,13 @@ function handlerOf({ agent, window, ended }: Parts): Handle {
   }
 
   async function answer(said: Some<Said>): Promise<Response> {
-    const { numberedComments } = await agent.read();
-    const unknown = said.find(({ number }) => numberedComments[number - 1] === undefined);
+    const { idOf } = (await now()).tell;
+    const unknown = said.find(({ number }) => idOf(number) === undefined);
     if (unknown) {
       return refusal(`There is no comment ${unknown.number}. Nothing was stored.`, ["comments"]);
     }
     const answers = said.map(
-      ({ number, ...given }): NewAnswer => ({
-        ...given,
-        comment: numberedComments[number - 1] ?? "",
-      }),
+      ({ number, ...given }): NewAnswer => ({ ...given, comment: idOf(number) ?? "" }),
     );
     await agent.answer(answers as Some<NewAnswer>);
     const { tell } = await now();

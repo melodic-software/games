@@ -91,9 +91,6 @@ function saidOf(given: Readonly<Record<string, unknown>>): Said {
   if (known === "working" || known === "done") {
     return { number, status: known, ...(said && { words: said }) };
   }
-  if (!said) {
-    throw new WrongRequest(`"${known}" for comment ${number} needs words that say why.`);
-  }
   return { number, status: known, words: said };
 }
 

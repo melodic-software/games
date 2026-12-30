@@ -1,7 +1,6 @@
 import { cap, make, placeBeside, quietKey, say, windowBox } from "@melodic-software/design-system";
 
-import { statusOf, type Thread, threadIdOf } from "../../core/log.ts";
-import { numberIn } from "../../core/query.ts";
+import { type Thread, threadIdOf } from "../../core/log.ts";
 import { wordsOf } from "../../core/words.ts";
 import { nameOfMark } from "../name-of-mark.ts";
 import { type Desk, type Draft, isAboutPage, type View } from "../slice.ts";
@@ -62,19 +61,19 @@ export function openEditor(desk: Desk, panel: HTMLElement) {
     }
   }
 
-  function showComment({ numberedComments, state }: View, item: Draft["item"]): void {
-    const id = threadIdOf(item);
-    const thread = state.threads.get(id);
-    const comment = item.motivation === "commenting" ? item : thread?.comment;
-    const at = numberIn(numberedComments, id);
-    number.hidden = at === 0;
-    say(number, String(at));
-    number.className = `number ${thread ? statusOf(thread) : "unsent"}`;
+  function showComment({ comments }: View, item: Draft["item"]): void {
+    const known = comments.get(threadIdOf(item));
+    const comment = item.motivation === "commenting" ? item : known?.comment;
+    number.hidden = !known;
+    if (known) {
+      say(number, String(known.number));
+      number.className = `number ${known.status}`;
+    }
     say(title, comment ? nameOfMark(comment) : "");
-    node.ariaLabel = at === 0 ? word("editor.new") : word("editor.about", { number: at });
+    node.ariaLabel = known ? word("editor.about", { number: known.number }) : word("editor.new");
     field.box.rename(word(item.motivation === "commenting" ? "editor.comment" : "editor.reply"));
-    said.hidden = !thread;
-    said.replaceChildren(...(thread?.messages ?? []).map(drawMessage));
+    said.hidden = !known?.thread;
+    said.replaceChildren(...(known?.thread?.messages ?? []).map(drawMessage));
   }
 
   function stop(): void {

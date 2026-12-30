@@ -24,7 +24,6 @@ test("a wrong request says what is right, before anything starts", () => {
   const wrong: readonly (readonly [readonly string[], RegExp, string?])[] = [
     [["answer", "1"], /working, done, declined, question/],
     [["answer", "1", "finished"], /working, done, declined, question/],
-    [["answer", "1", "question"], /words that say why/],
     [["answer", "0", "done"], /whole number/],
     [["answer", "1", "done", "It", "is", "wider"], /in quotes/],
     [["answer", "-"], /\[\{"number":1/, '[{"number":1,"status":"done"},{"number":2}'],

@@ -12,7 +12,7 @@ import {
   takenBack,
 } from "./fixtures/conversation.ts";
 import { emptyState, merge, type Thread } from "./log.ts";
-import { commentsOnShow, threadsThatLeft, unfinishedThreads, waitingBatches } from "./query.ts";
+import { isUnfinished, knownComments, threadsThatLeft, waitingBatches } from "./query.ts";
 import { wordsOf } from "./words.ts";
 
 const state = merge(emptyState, [
@@ -38,7 +38,11 @@ test("each thing waits once, in its newest version, in the batch that brought it
 });
 
 test("a new agent learns what an earlier one left", () => {
-  assert.deepEqual(idsOf(unfinishedThreads(state)), [id(2)]);
+  const known = knownComments({ state, unsent: [], numberedComments: [1, 2, 3, 6, 4].map(id) });
+  assert.deepEqual(
+    [...known.values()].filter(isUnfinished).map(({ number }) => number),
+    [2],
+  );
 });
 
 test("a finished conversation leaves with the next batch and comes back with news", () => {
@@ -54,16 +58,21 @@ test("a finished conversation leaves with the next batch and comes back with new
   ]);
 });
 
-test("a page shows what is not sent in its newest words, and brings back what it is about", () => {
+test("everybody knows a comment by the same number, in its newest words", () => {
   const unsent = [comment(4, "Newest words", { modified: at(6) }), reply(8, 1), comment(9, "New")];
+  const wasDropped = 7;
+  const numberedComments = [1, 2, wasDropped, 3, 6, 4, 9].map(id);
+  const known = [...knownComments({ state, unsent, numberedComments }).values()];
   assert.deepEqual(
-    commentsOnShow(state, unsent).map((one) => [wordsOf(one.comment), one.status]),
+    known.map((one) => [one.number, wordsOf(one.comment), one.status, one.hasLeft]),
     [
-      ["Wider", "unsent"],
-      ["Slow", "question"],
-      ["Blue", "sent"],
-      ["Newest words", "unsent"],
-      ["New", "unsent"],
+      [1, "Wider", "unsent", false],
+      [2, "Slow", "question", false],
+      [4, "Blue", "sent", false],
+      [5, "Old", "declined", true],
+      [6, "Newest words", "unsent", false],
+      [7, "New", "unsent", false],
     ],
   );
+  assert.deepEqual(known[0]?.unsent, reply(8, 1));
 });

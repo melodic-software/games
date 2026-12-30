@@ -1,7 +1,6 @@
 import { make } from "@melodic-software/design-system";
 
 import type { Status, Thread } from "#core/log.ts";
-import { commentsOnShow, numberIn } from "#core/query.ts";
 import { wordsOf } from "#core/words.ts";
 
 import { nameOfMark } from "../../name-of-mark.ts";
@@ -28,16 +27,12 @@ export const thread: PanelSlice = ({ openThread }) => {
   let shown = "";
   let answers: number | undefined;
 
-  function tellNews({ facts, state, numberedComments }: View): void {
+  function tellNews({ facts, comments }: View): void {
     const all = facts.filter((fact) => fact.type === "answered");
     const newest = all.at(-1)?.answer;
-    if (
-      newest &&
-      answers !== undefined &&
-      all.length > answers &&
-      state.threads.has(newest.target[0])
-    ) {
-      const number = numberIn(numberedComments, newest.target[0]);
+    const about = newest && comments.get(newest.target[0]);
+    if (about && answers !== undefined && all.length > answers) {
+      const { number } = about;
       const words = wordsOf(newest) || word(`status.${newest["sf:status"]}`);
       news.textContent = word("thread.answered", { number, words });
     }
@@ -78,20 +73,20 @@ const draw = ({ number, name, words, status, answer }: Row, open: () => void): H
     ),
   );
 
-const rowsOf = ({ unsent, state, numberedComments }: View): Row[] =>
-  commentsOnShow(state, unsent)
-    .map(({ comment, status, thread: sent }): Row => {
+const rowsOf = ({ comments }: View): Row[] =>
+  [...comments.values()]
+    .filter(({ hasLeft }) => !hasLeft)
+    .map(({ number, comment, status, thread: sent }): Row => {
       const answer = sent && lastAnswer(sent);
       return {
         id: comment.id,
-        number: numberIn(numberedComments, comment.id),
+        number,
         name: nameOfMark(comment),
         words: wordsOf(comment),
         status,
         ...(answer && { answer }),
       };
-    })
-    .toSorted((one, other) => one.number - other.number);
+    });
 
 function lastAnswer({ messages }: Thread): string | undefined {
   const last = messages.findLast(({ by }) => by === "agent");

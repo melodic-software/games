@@ -136,8 +136,17 @@ test("of several answers all are stored or none", inBrowser, async () => {
   const said = (...numbers: readonly number[]): { input: string } => ({
     input: JSON.stringify(numbers.map((number) => ({ number, status: "done", words: "Larger" }))),
   });
-  assert.equal((await run(["answer", "-"], said(1, 2))).exitCode, 1);
-  assert.equal((await run(["comments"])).answer.comments[0].status, "received");
+  const refused = async (input: string): Promise<string> => {
+    const { exitCode, answer } = await run(["answer", "-"], { input });
+    assert.equal(exitCode, 1);
+    assert.equal((await run(["comments"])).answer.comments[0].status, "received");
+    return answer.refused;
+  };
+  assert.match(await refused(said(1, 2).input), /There is no comment 2/);
+  await say(person, "Not for the agent yet");
+  assert.match(await refused(said(1, 2).input), /Comment 2 was not sent yet/);
+  const unexplained = '[{"number":1,"status":"done"},{"number":1,"status":"question"}]';
+  assert.match(await refused(unexplained), /Say why for comment 1/);
   assert.equal((await run(["answer", "-"], said(1))).exitCode, 0);
   await person.sees("Larger");
 });
