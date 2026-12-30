@@ -48,6 +48,8 @@ const TASK_BRIEF =
 const SERVER_INSTRUCTIONS =
   "Harness- and vendor-agnostic cloud workflow delegation over allowlisted repositories. " +
   "Exposes read-only status, waiting, and artifact tools by default. " +
+  "Wait for a pull request or a workflow run with await_cloud_event, or in a shell with `cloud-delegate await`: " +
+  "it listens for events, while `gh run watch` and `gh pr checks --watch` use up the shared GitHub limit. " +
   "Tools that start a run in one fixed mode appear when the config enables them; " +
   "call describe_cloud_target first to see whether a repository can take one. " +
   `Workflow dispatch, issue delegation, and run cancellation require --${ALLOW_DISPATCH_OPTION}, and ` +
