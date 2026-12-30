@@ -1,6 +1,6 @@
 import type { Some } from "./annotation.ts";
 import type { Comment, Reply } from "./generated/feedback-log.ts";
-import { isUnread, type State, type Status, statusOf, type Thread } from "./log.ts";
+import { isUnread, newestOf, type State, statusOf, type Thread } from "./log.ts";
 
 export interface WaitingBatch {
   readonly id: string;
@@ -12,7 +12,7 @@ export interface WaitingBatch {
 export function waitingBatches({ threads, batches }: State): WaitingBatch[] {
   const unread = [...threads.values()].flatMap(({ messages }) => messages.filter(isUnread));
   const byBatch = Map.groupBy(unread, ({ batch }) => batch);
-  return [...batches].flatMap((id) => {
+  return [...batches.keys()].flatMap((id) => {
     const [first, ...rest] = byBatch.get(id)?.map(({ item }) => item) ?? [];
     return first ? [{ id, items: [first, ...rest] }] : [];
   });
@@ -24,24 +24,13 @@ export const unfinishedThreads = ({ threads }: State): Thread[] =>
     ["received", "working", "question"].includes(statusOf(thread)),
   );
 
-interface Wanted {
-  readonly status?: Status;
-  readonly page?: string;
-  readonly words?: string;
+/** Finished before the last batch was sent, so the page no longer shows them. */
+export function threadsThatLeft({ threads, batches }: State): Thread[] {
+  const sentAt = (id: string): string => batches.get(id)?.created ?? "";
+  const lastSent = newestOf([...batches.values()].map(({ created }) => created));
+  return [...threads.values()].filter((thread) => {
+    const newest = thread.messages.at(-1);
+    const finishedAt = newest?.by === "agent" ? newest.item.created : sentAt(newest?.batch ?? "");
+    return ["done", "declined", "withdrawn"].includes(statusOf(thread)) && finishedAt < lastSent;
+  });
 }
-
-export const findThreads = ({ threads }: State, { status, page, words }: Wanted): Thread[] =>
-  [...threads.values()].filter(
-    (thread) =>
-      (status === undefined || statusOf(thread) === status) &&
-      (page === undefined || isOnPage(thread, page)) &&
-      (words === undefined || says(thread, words.toLowerCase())),
-  );
-
-const isOnPage = ({ comment }: Thread, page: string): boolean =>
-  comment.target.some(({ source, scope }) => (scope ?? source) === page);
-
-const says = ({ messages }: Thread, words: string): boolean =>
-  messages.some(({ item }) =>
-    item.body.some((one) => "value" in one && one.value.toLowerCase().includes(words)),
-  );

@@ -8,6 +8,7 @@ const context: Context = [
     sf: "urn:screen-feedback:",
     "sf:moment": { "@id": "urn:screen-feedback:moment", "@type": "@json" },
     "sf:position": { "@id": "urn:screen-feedback:position", "@type": "@json" },
+    "sf:unmarked": { "@id": "urn:screen-feedback:unmarked", "@type": "@id" },
     "sf:marked": { "@id": "urn:screen-feedback:marked", "@type": "@id" },
     "sf:at": { "@id": "urn:screen-feedback:at", "@type": "@id" },
   },
@@ -33,14 +34,14 @@ export const newComment = (spot: Spot): Comment => ({
   body: [],
 });
 
-export const newBatch = (items: Some<Comment | Reply>): Batch => ({
+export const newBatch = (items: Some<Comment | Reply>, created: string): Batch => ({
   "@context": context,
   id: newId(),
   type: "AnnotationCollection",
-  created: timeNow(),
+  created,
   total: items.length,
   "sf:version": 1,
-  first: { type: "AnnotationPage", startIndex: 0, items },
+  first: { type: "AnnotationPage", id: newId(), startIndex: 0, items },
 });
 
 /** A question and a refusal say why. */
@@ -49,7 +50,7 @@ export type NewAnswer = { readonly comment: string; readonly decision?: string }
   | { readonly status: "question" | "declined"; readonly words: string }
 );
 
-export function newAnswer(given: NewAnswer): Answer {
+export function newAnswer(given: NewAnswer, created: string): Answer {
   const saying = (value: string) => ({ type: "TextualBody", purpose: "replying", value }) as const;
   const start: Omit<Answer, "sf:status" | "body"> = {
     "@context": context,
@@ -57,7 +58,7 @@ export function newAnswer(given: NewAnswer): Answer {
     type: "Annotation",
     motivation: "replying",
     creator: { type: "Software" },
-    created: timeNow(),
+    created,
     target: [given.comment],
     ...(given.decision && { "sf:decision": given.decision }),
   };

@@ -34,21 +34,26 @@ export const reply = (number: number, about: number, more: Partial<Reply> = {}):
 });
 export const takenBack = { modified: at(9), "sf:status": "withdrawn" } as const;
 
+/** The number of a batch or an answer is also its minute. */
 export const sent = (number: number, ...items: Some<Comment | Reply>): Fact => ({
   type: "sent",
-  batch: { ...newBatch(items), id: id(number) },
+  batch: { ...newBatch(items, at(number)), id: id(number) },
 });
-export const acknowledged = (number: number): Fact => ({
+export const acknowledged = (batch: number): Fact => ({
   type: "acknowledged",
-  batch: id(number),
-  at: at(1),
+  batch: id(batch),
+  at: at(batch),
 });
 export const answered = (
   number: number,
-  about: number,
-  status: "working" | "done" | "question",
+  about: { readonly comment: number; readonly batch: number },
+  status: "working" | "done" | "question" | "declined",
   words = "Moved.",
 ): Fact => ({
   type: "answered",
-  answer: { ...newAnswer({ comment: id(about), status, words }), id: id(number) },
+  batch: id(about.batch),
+  answer: {
+    ...newAnswer({ comment: id(about.comment), status, words }, at(number)),
+    id: id(number),
+  },
 });

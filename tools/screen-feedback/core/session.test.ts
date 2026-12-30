@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import type { AgentSession } from "./contracts.ts";
-import { at, comment, id, reply, spot } from "./fixtures/conversation.ts";
+import { at, comment, id, reply, spot, takenBack } from "./fixtures/conversation.ts";
 import { openWithOneTab, windowIn } from "./fixtures/window.ts";
 import type { Action, Comment, Reply } from "./generated/feedback-log.ts";
 import { limits } from "./limits.ts";
@@ -54,13 +54,94 @@ test("two windows that send the same comment send it once", async () => {
 test("nothing is sent when one part of it cannot be", async () => {
   const { person, agent } = await openWithOneTab(memoryStorage());
   const long = comment(3, "x".repeat(limits.letters + 1));
-  for (const item of [comment(1, "Wider"), comment(2, " "), long, reply(4, 9)]) {
+  const longReply = reply(5, 1, {
+    body: [{ type: "TextualBody", purpose: "replying", value: "x".repeat(limits.letters + 1) }],
+  });
+  for (const item of [comment(1, "Wider"), comment(2, " "), long, reply(4, 9), longReply]) {
     await person.keep(item);
   }
   await assert.rejects(person.send([id(1), id(2)]), { reason: "nothing-said", about: id(2) });
   await assert.rejects(person.send([id(1), id(3)]), { reason: "too-long", about: id(3) });
+  await assert.rejects(person.send([id(1), id(5)]), { reason: "too-long", about: id(5) });
   await assert.rejects(person.send([id(1), id(4)]), { reason: "comment-unknown", about: id(9) });
-  assert.deepEqual([(await agent.read()).facts.length, (await agent.read()).unsentCount], [0, 4]);
+  assert.deepEqual([(await agent.read()).facts.length, (await agent.read()).unsentCount], [0, 5]);
+});
+
+test("values that the tool wrote have no limit", async () => {
+  const { person, agent } = await openWithOneTab(memoryStorage());
+  const value = "x".repeat(limits.letters + 1);
+  const values = {
+    type: "TextualBody",
+    purpose: "editing",
+    format: "application/json",
+    value,
+  } as const;
+  await person.keep(comment(1, "Brighter", { body: [values] }));
+  await person.send([id(1)]);
+  assert.equal((await agent.read()).facts.length, 1);
+});
+
+test("a reply to a comment that is taken back is not sent", async () => {
+  const session = await openWithOneTab(memoryStorage());
+  const { person, agent } = session;
+  await sentBatch(session, comment(1, "Wider"));
+  await person.keep(reply(2, 1));
+  await person.keep(comment(1, "Wider", takenBack));
+  await assert.rejects(person.send([id(1), id(2)]), { reason: "comment-withdrawn", about: id(2) });
+  await person.send([id(1)]);
+  await assert.rejects(person.send([id(2)]), { reason: "comment-withdrawn", about: id(2) });
+  assert.equal((await agent.read()).unsentCount, 1);
+});
+
+test("what could not be written is sent once with the next try", async () => {
+  for (const broken of ["append", "drop"] as const) {
+    const storage = memoryStorage();
+    let isBroken = true;
+    const write = storage[broken] as (given: unknown) => Promise<void>;
+    const failingOnce = async (given: unknown): Promise<void> => {
+      if (isBroken) {
+        isBroken = false;
+        throw new Error("The disk is full.");
+      }
+      await write(given);
+    };
+    const { person, agent } = await openWithOneTab({ ...storage, [broken]: failingOnce });
+    await person.keep(comment(1, "Wider"));
+    await assert.rejects(person.send([id(1)]), /disk/);
+    assert.equal((await agent.read()).unsentCount, 1);
+    await person.send([id(1)]);
+    assert.equal((await agent.read()).unsentCount, 0);
+    assert.equal((await storage.load()).facts.length, 1, broken);
+  }
+});
+
+test("each fact is newer than all before it, also after the clock was set back", async () => {
+  const session = await openWithOneTab(memoryStorage());
+  const { agent } = session;
+  const began = new Date().toISOString();
+  await sentBatch(session, comment(1, "Wider", { created: "2020-01-01T00:00:00.000Z" }));
+  await sentBatch(session, comment(1, "Narrower"));
+  const [, second] = (await agent.read()).facts;
+  assert.ok(second?.type === "sent" && (second.batch.first.items[0].modified ?? "") >= began);
+  const future = "2099-01-01T00:00:00.000Z";
+  await agent.acknowledge(await sentBatch(session, comment(2, "Slow", { created: future })));
+  await agent.answer([{ comment: id(2), status: "working" }]);
+  await sentBatch(session, comment(2, "Slower"));
+  const times = (await agent.read()).facts.slice(2).map((fact) => {
+    switch (fact.type) {
+      case "sent":
+        return fact.batch.created;
+      case "answered":
+        return fact.answer.created;
+      default:
+        return fact.at;
+    }
+  });
+  assert.deepEqual(
+    times,
+    [...new Set(times)].toSorted((one, other) => one.localeCompare(other)),
+  );
+  assert.ok((times[1] ?? "") > future);
 });
 
 test("several answers are stored together or not at all", async () => {
@@ -73,9 +154,14 @@ test("several answers are stored together or not at all", async () => {
     reason: "comment-unknown",
   });
   assert.equal((await agent.read()).facts, before);
-  await agent.answer([done, { comment: id(2), status: "declined", words: "It is not." }]);
+  assert.equal(before[0]?.type === "sent" && before[0].batch.total, 2);
+  await agent.answer([
+    { ...done, decision: "Wider" },
+    { comment: id(2), status: "declined", words: "It is not." },
+  ]);
   const { threads } = merge(emptyState, (await agent.read()).facts);
   assert.deepEqual([...threads.values()].map(statusOf), ["done", "declined"]);
+  assert.equal(threads.get(id(1))?.messages.at(-1)?.item["sf:decision" as "id"], "Wider");
 });
 
 test("the agent never gets unsent words or actions", async () => {
@@ -102,7 +188,11 @@ test("a number belongs to one comment for good, on every page", async () => {
     comment(2, "Slow", { target: [{ ...spot(31), source: "https://example.org/bays" }] }),
   );
   await person.keep(comment(2, "Slower"));
-  assert.deepEqual((await (await openWithOneTab(storage)).agent.read()).numbers, [id(1), id(2)]);
+  await person.keep(reply(3, 2));
+  assert.deepEqual((await (await openWithOneTab(storage)).agent.read()).numberedComments, [
+    id(1),
+    id(2),
+  ]);
 });
 
 test("one agent listens at a time, and hears at once what is sent", async () => {
@@ -120,6 +210,7 @@ test("one agent listens at a time, and hears at once what is sent", async () => 
   await session.person.send([id(1)]);
   assert.equal((await newer).type, "batches");
   assert.deepEqual(presences, [true, true, false]);
+  assert.ok("lastHeard" in windowIn(session.person)().presence);
   assert.equal((await heardBatches(session.agent)).length, 1, "it waits until it is acknowledged");
 });
 

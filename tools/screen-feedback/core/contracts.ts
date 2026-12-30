@@ -7,8 +7,8 @@ export interface Stored {
   readonly facts: readonly Fact[];
   /** Private to the person. */
   readonly unsent: readonly (Comment | Reply)[];
-  /** Ids of comments. The first has number 1. None is ever taken out, so no number is used again. */
-  readonly numbers: readonly string[];
+  /** Ids. The first comment has number 1. None is ever taken out, so no number is used again. */
+  readonly numberedComments: readonly string[];
 }
 /** Where one session keeps its things. Each call settles when it is safe on the disk, and does all or nothing. */
 export interface Storage {

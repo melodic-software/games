@@ -5,12 +5,12 @@ import type { Comment, Fact, Reply } from "./generated/feedback-log.ts";
 export function memoryStorage(): Storage {
   const facts: Fact[] = [];
   const unsent = new Map<string, Comment | Reply>();
-  const numbers: string[] = [];
+  const numberedComments: string[] = [];
   return {
     load: async (): Promise<Stored> => ({
       facts: [...facts],
       unsent: [...unsent.values()],
-      numbers: [...numbers],
+      numberedComments: [...numberedComments],
     }),
     async append(more) {
       facts.push(...more);
@@ -22,7 +22,7 @@ export function memoryStorage(): Storage {
       unsent.delete(id);
     },
     async giveNumber(comment) {
-      numbers.push(comment);
+      numberedComments.push(comment);
     },
   };
 }

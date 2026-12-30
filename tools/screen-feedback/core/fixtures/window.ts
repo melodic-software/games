@@ -29,7 +29,7 @@ function shownAfter(shown: Snapshot, push: Exclude<Push, { type: "snapshot" }>):
     case "dropped":
       return { ...shown, unsent: without(push.id) };
     case "numbered":
-      return { ...shown, numbers: [...shown.numbers, push.comment] };
+      return { ...shown, numberedComments: [...shown.numberedComments, push.comment] };
     case "presence":
       return { ...shown, presence: push.presence };
     case "editor":

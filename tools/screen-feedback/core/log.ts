@@ -1,9 +1,9 @@
 import type {
   Acknowledged,
   Answer,
+  Answered,
   Batch,
   Comment,
-  Explained,
   Fact,
   Reply,
 } from "./generated/feedback-log.ts";
@@ -14,48 +14,85 @@ interface Said {
   readonly item: Comment | Reply;
   readonly batch: string;
   readonly receivedAt?: string;
+  readonly order: string;
 }
-interface Answered {
+interface AgentSaid {
   readonly by: "agent";
   readonly item: Answer;
+  readonly order: string;
 }
-type Message = Said | Answered;
+type Message = Said | AgentSaid;
 export interface Thread {
   readonly comment: Comment;
-  /** The comment itself, its replies and its answers, each in its newest version, the newest last. */
+  /** The comment itself, its replies and its answers, each in its newest version. An answer follows the batch that it is about, also when it was read in later. */
   readonly messages: readonly Message[];
-  /** Finished, and something else was sent since. */
-  readonly hasLeft: boolean;
+}
+interface SentBatch {
+  readonly created: string;
+  readonly comments: ReadonlySet<string>;
 }
 /** What follows from the facts. */
 export interface State {
   readonly threads: ReadonlyMap<string, Thread>;
-  /** In the order in which they were sent. */
-  readonly batches: ReadonlySet<string>;
-  /** By page: the callouts that it shows. */
-  readonly explained: ReadonlyMap<string, Explained>;
+  readonly batches: ReadonlyMap<string, SentBatch>;
+  /** The newest time in the facts. */
+  readonly latest: string;
+}
+interface Draft {
+  readonly threads: Map<string, Thread>;
+  readonly batches: Map<string, SentBatch>;
 }
 export type Status = "sent" | "received" | Answer["sf:status"] | "withdrawn";
 
-export const emptyState: State = { threads: new Map(), batches: new Set(), explained: new Map() };
+export const emptyState: State = {
+  threads: new Map(),
+  batches: new Map(),
+  latest: new Date(0).toISOString(),
+};
 
 /** Adds all facts or refuses all. A fact that is known, or older than what is known, changes nothing. */
-export const merge = (state: State, facts: readonly Fact[]): State => facts.reduce(withFact, state);
+export function merge(state: State, facts: readonly Fact[]): State {
+  const draft: Draft = { threads: new Map(state.threads), batches: new Map(state.batches) };
+  let { latest } = state;
+  let isChanged = false;
+  for (const fact of facts) {
+    if (add(draft, fact)) {
+      isChanged = true;
+      latest = newestOf([latest, ...timesOf(fact)]);
+    }
+  }
+  return isChanged ? { ...draft, latest } : state;
+}
 
-function withFact(state: State, fact: Fact): State {
+function add(draft: Draft, fact: Fact): boolean {
   switch (fact.type) {
     case "sent":
-      return withBatch(state, fact.batch);
+      return addBatch(draft, fact.batch);
     case "acknowledged":
-      return withReceipt(state, fact);
+      return addReceipt(draft, fact);
     case "answered":
-      return withAnswer(state, fact.answer);
+      return addAnswer(draft, fact);
     case "explained":
-      return withCallouts(state, fact);
+      // Why: nothing shows callouts yet.
+      return false;
   }
 }
 
-const threadIdOf = (item: Comment | Reply | Answer): string =>
+export const newestOf = (times: readonly string[]): string =>
+  times.toSorted((one, other) => one.localeCompare(other)).at(-1) ?? "";
+
+function timesOf(fact: Fact): string[] {
+  switch (fact.type) {
+    case "sent":
+      return [fact.batch.created, ...fact.batch.first.items.map(versionOf)];
+    case "answered":
+      return [fact.answer.created];
+    default:
+      return [fact.at];
+  }
+}
+
+const threadIdOf = (item: Comment | Reply): string =>
   item.motivation === "commenting" ? item.id : item.target[0];
 const versionOf = (item: Comment | Reply): string => item.modified ?? item.created;
 
@@ -77,92 +114,94 @@ export function statusOf({ comment, messages }: Thread): Status {
 }
 
 /** When the newest version that was sent was written. */
-export function versionSent(state: State, item: Comment | Reply): string | undefined {
-  const messages = state.threads.get(threadIdOf(item))?.messages ?? [];
+export function versionSent(
+  { threads }: Pick<State, "threads">,
+  item: Comment | Reply,
+): string | undefined {
+  const messages = threads.get(threadIdOf(item))?.messages ?? [];
   const sent = messages.find((one): one is Said => one.by === "person" && one.item.id === item.id);
   return sent && versionOf(sent.item);
 }
 
-export const isSent = (state: State, item: Comment | Reply): boolean =>
+export const isSent = (state: Pick<State, "threads">, item: Comment | Reply): boolean =>
   (versionSent(state, item) ?? "") >= versionOf(item);
 
-function withBatch(state: State, { id, first }: Batch): State {
-  const isReply = (item: Comment | Reply): number => Number(item.motivation === "replying");
-  const commentsFirst = first.items.toSorted((one, other) => isReply(one) - isReply(other));
-  const next = commentsFirst.reduce((now, item) => withItem(now, item, id), state);
-  if (next === state) {
-    return state.batches.has(id) ? state : { ...state, batches: new Set(state.batches).add(id) };
-  }
-  const threads = [...next.threads].map(([key, thread]) => {
-    const isOther = thread === state.threads.get(key);
-    const hasLeft = thread.hasLeft || (isOther && isFinished(thread));
-    return [key, { ...thread, hasLeft }] as const;
-  });
-  return { ...next, threads: new Map(threads), batches: new Set(state.batches).add(id) };
-}
-
-const isFinished = (thread: Thread): boolean =>
-  ["done", "declined", "withdrawn"].includes(statusOf(thread));
-
-function withItem(state: State, item: Comment | Reply, batch: string): State {
-  if (isSent(state, item)) {
-    return state;
-  }
-  const thread = state.threads.get(threadIdOf(item));
-  const comment = item.motivation === "commenting" ? item : thread?.comment;
-  if (!comment) {
-    throw new Refused("comment-unknown", threadIdOf(item));
-  }
-  const others = thread?.messages.filter((one) => one.item.id !== item.id) ?? [];
-  const messages = [...others, { by: "person", item, batch } as const];
-  return withThread(state, { comment, messages, hasLeft: false });
-}
-
-const withThread = (state: State, thread: Thread): State => ({
-  ...state,
-  threads: new Map(state.threads).set(thread.comment.id, thread),
-});
-
-function withReceipt(state: State, { batch, at }: Acknowledged): State {
-  if (!state.batches.has(batch)) {
-    throw new Refused("batch-unknown", batch);
-  }
-  const isNew = (message: Message): boolean => isUnread(message) && message.batch === batch;
-  return [...state.threads.values()]
-    .filter(({ messages }) => messages.some(isNew))
-    .reduce((now, thread) => {
-      const messages = thread.messages.map((one) =>
-        isNew(one) ? { ...one, receivedAt: at } : one,
-      );
-      return withThread(now, { ...thread, messages });
-    }, state);
-}
-
-function withAnswer(state: State, answer: Answer): State {
-  const id = threadIdOf(answer);
-  const thread = state.threads.get(id);
-  if (!thread) {
-    throw new Refused("comment-unknown", id);
-  }
-  if (thread.messages.some(({ item }) => item.id === answer.id)) {
-    return state;
+/** The batch that an answer given now is about. Refuses an answer that would hide something unread. */
+export function batchToAnswer({ threads }: State, comment: string): string {
+  const thread = threads.get(comment);
+  const newest = thread?.messages.findLast((one): one is Said => one.by === "person");
+  if (!thread || !newest) {
+    throw new Refused("comment-unknown", comment);
   }
   if (statusOf(thread) === "withdrawn") {
-    throw new Refused("comment-withdrawn", id);
+    throw new Refused("comment-withdrawn", comment);
   }
   const unread = thread.messages.find(isUnread);
   if (unread) {
     throw new Refused("batch-not-acknowledged", unread.batch);
   }
+  return newest.batch;
+}
+
+function addBatch(draft: Draft, { id, created, first: { items } }: Batch): boolean {
+  const known = draft.batches.get(id);
+  const comments = new Set([...(known?.comments ?? []), ...items.map(threadIdOf)]);
+  const isReply = (item: Comment | Reply): number => Number(item.motivation === "replying");
+  const commentsFirst = items.toSorted((one, other) => isReply(one) - isReply(other));
+  const unknown = commentsFirst.filter((item) => !isSent(draft, item));
+  for (const item of unknown) {
+    const order = `${created} ${id} 0 ${item.created} ${item.id}`;
+    addMessage(draft, threadIdOf(item), { by: "person", item, batch: id, order });
+  }
+  draft.batches.set(id, { created, comments });
+  return unknown.length > 0 || comments.size !== known?.comments.size;
+}
+
+function addMessage({ threads }: Draft, id: string, message: Message): void {
+  const { item } = message;
+  const thread = threads.get(id);
+  const comment = item.motivation === "commenting" ? item : thread?.comment;
+  if (!comment) {
+    throw new Refused("comment-unknown", id);
+  }
+  const others = thread?.messages.filter((one) => one.item.id !== item.id) ?? [];
+  const messages = [...others, message].toSorted((one, other) =>
+    one.order < other.order ? -1 : 1,
+  );
+  threads.set(id, { comment, messages });
+}
+
+function sentBatch({ batches }: Draft, id: string): SentBatch {
+  const batch = batches.get(id);
+  if (!batch) {
+    throw new Refused("batch-unknown", id);
+  }
+  return batch;
+}
+
+function addReceipt(draft: Draft, { batch, at }: Acknowledged): boolean {
+  const isNew = (message: Message): boolean => isUnread(message) && message.batch === batch;
+  const changed = [...sentBatch(draft, batch).comments].flatMap((id) => {
+    const thread = draft.threads.get(id);
+    return thread?.messages.some(isNew) ? [thread] : [];
+  });
+  for (const { comment, messages } of changed) {
+    const read = messages.map((one) => (isNew(one) ? { ...one, receivedAt: at } : one));
+    draft.threads.set(comment.id, { comment, messages: read });
+  }
+  return changed.length > 0;
+}
+
+function addAnswer(draft: Draft, { batch, answer }: Answered): boolean {
+  const [id] = answer.target;
+  const order = `${sentBatch(draft, batch).created} ${batch} 1 ${answer.created} ${answer.id}`;
+  if (draft.threads.get(id)?.messages.some(({ item }) => item.id === answer.id)) {
+    return false;
+  }
   const needsWords = answer["sf:status"] === "question" || answer["sf:status"] === "declined";
   if (needsWords && !answer.body.some(({ value }) => value.trim())) {
     throw new Refused("no-words", id);
   }
-  const messages = [...thread.messages, { by: "agent", item: answer } as const];
-  return withThread(state, { ...thread, messages, hasLeft: false });
+  addMessage(draft, id, { by: "agent", item: answer, order });
+  return true;
 }
-
-const withCallouts = (state: State, fact: Explained): State =>
-  (state.explained.get(fact.page)?.at ?? "") >= fact.at
-    ? state
-    : { ...state, explained: new Map(state.explained).set(fact.page, fact) };

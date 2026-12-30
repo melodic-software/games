@@ -1,13 +1,14 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { newAnswer } from "./annotation.ts";
-import type { Snapshot, Storage, Stored } from "./contracts.ts";
+import type { AgentSession, PersonSession, Snapshot, Storage, Stored } from "./contracts.ts";
 import { comment, reply } from "./fixtures/conversation.ts";
 import { openWithOneTab, windowIn } from "./fixtures/window.ts";
-import type { Comment, Reply } from "./generated/feedback-log.ts";
-import { emptyState, isSent, merge, statusOf } from "./log.ts";
+import type { Comment, Fact, Reply } from "./generated/feedback-log.ts";
+import { emptyState, isSent, merge, type State, statusOf } from "./log.ts";
 import { memoryStorage } from "./memory-storage.ts";
+import type { WaitingBatch } from "./query.ts";
+import { Refused } from "./refused.ts";
 
 type Item = Comment | Reply;
 type Session = Awaited<ReturnType<typeof openWithOneTab>>;
@@ -53,7 +54,24 @@ const itemsSeenIn = (stored: Stored): Map<string, Item> => {
   const sent = messages.flatMap((one) => (one.by === "person" ? [one.item] : []));
   return new Map([...sent, ...stored.unsent].map((item) => [item.id, item]));
 };
-const wordsOf = ({ body: [first] }: Item): string => (first && "value" in first ? first.value : "");
+const isTakenBack = (item: Item): boolean => item["sf:status"] === "withdrawn";
+const wordsOf = (item: Item): string => {
+  const [first] = item.body;
+  return isTakenBack(item) ? `${item.id} taken back` : first && "value" in first ? first.value : "";
+};
+const pictureOf = (state: State): unknown[] =>
+  [...state.threads]
+    .map(([id, thread]) => [
+      id,
+      statusOf(thread),
+      thread.messages.map((one) => [one.item.id, one.by === "person" && wordsOf(one.item)]),
+    ])
+    .toSorted(([one], [other]) => String(one).localeCompare(String(other)));
+
+async function waitingFor(agent: AgentSession): Promise<readonly WaitingBatch[]> {
+  const heard = await agent.listen(AbortSignal.abort());
+  return heard.type === "batches" ? heard.batches : [];
+}
 
 class Run {
   readonly #random: (below: number) => number;
@@ -61,6 +79,7 @@ class Run {
   readonly #inbox = new Map<string, readonly Item[]>();
   readonly #possibleWords = new Map<string, readonly string[]>();
   #session: Session | undefined;
+  #windows: (() => Snapshot)[] = [];
   #written = 0;
 
   constructor(seed: number) {
@@ -68,14 +87,13 @@ class Run {
   }
 
   async play(turns: number): Promise<void> {
-    let windows: (() => Snapshot)[] = [];
     for (let turn = 0; turn < turns; turn += 1) {
       try {
         if (!this.#session) {
           this.#session = await openWithOneTab(endingAfter(this.#storage, this.#random(12)));
-          windows = [windowIn(this.#session.person), windowIn(this.#session.openTab())];
+          this.#windows = [windowIn(this.#session.person), windowIn(this.#session.openTab())];
         }
-        const shown = windows[this.#random(2)] ?? assert.fail();
+        const shown = this.#windows[this.#random(2)] ?? assert.fail();
         await (this.#random(3) === 0
           ? this.#agentTurn(this.#session)
           : this.#personTurn(this.#session, shown()));
@@ -87,7 +105,7 @@ class Run {
       if (this.#session) {
         const now = sorted(windowIn(this.#session.person)());
         assert.deepEqual(
-          windows.map((shown) => sorted(shown())),
+          this.#windows.map((shown) => sorted(shown())),
           [now, now],
         );
       }
@@ -95,15 +113,45 @@ class Run {
   }
 
   async #personTurn({ person }: Session, shown: Snapshot): Promise<void> {
-    if (this.#random(3) === 0) {
-      await person.send(shown.unsent.map(({ id }) => id));
-      return;
+    const turn = this.#random(8);
+    const last = shown.unsent.at(-1);
+    const sent = threadsIn(shown)[this.#random(this.#written + 1)]?.comment;
+    if (turn < 3) {
+      await this.#send(person, shown);
+    } else if (turn === 3 && last) {
+      await this.#drop(person, shown, last.id);
+    } else {
+      const item =
+        turn === 4 && sent
+          ? ({ ...sent, "sf:status": "withdrawn" } as const)
+          : this.#nextItem(shown);
+      await this.#expect(item.id, wordsOf(item), () => person.keep(item));
     }
-    const item = this.#nextItem(shown);
-    const before = this.#possibleWords.get(item.id) ?? [""];
-    this.#possibleWords.set(item.id, [...before, wordsOf(item)]);
-    await person.keep(item);
-    this.#possibleWords.set(item.id, [wordsOf(item)]);
+  }
+
+  async #expect(id: string, words: string, act: () => Promise<void>): Promise<void> {
+    this.#possibleWords.set(id, [...(this.#possibleWords.get(id) ?? [""]), words]);
+    await act();
+    this.#possibleWords.set(id, [words]);
+  }
+
+  async #drop(person: PersonSession, stored: Stored, id: string): Promise<void> {
+    const sent = itemsSeenIn({ ...stored, unsent: [] }).get(id);
+    await this.#expect(id, sent ? wordsOf(sent) : "", () => person.drop(id));
+  }
+
+  async #send(person: PersonSession, stored: Stored): Promise<void> {
+    try {
+      await person.send(stored.unsent.map(({ id }) => id));
+    } catch (error) {
+      if (!(error instanceof Refused)) {
+        throw error;
+      }
+      assert.equal(error.reason, "comment-withdrawn");
+      await this.#drop(person, stored, error.about);
+      const unsent = stored.unsent.filter(({ id }) => id !== error.about);
+      await this.#send(person, { ...stored, unsent });
+    }
   }
 
   #nextItem(shown: Snapshot): Item {
@@ -114,8 +162,9 @@ class Run {
     if (older?.motivation === "commenting") {
       return { ...older, body: comment(0, words).body };
     }
-    const { body } = newAnswer({ comment: "", status: "question", words });
-    const replied = reply(this.#written, 0, { body: body as Reply["body"] });
+    const replied = reply(this.#written, 0, {
+      body: [{ type: "TextualBody", purpose: "replying", value: words }],
+    });
     if (older) {
       return { ...older, body: replied.body };
     }
@@ -123,8 +172,7 @@ class Run {
   }
 
   async #agentTurn({ agent }: Session): Promise<void> {
-    const heard = await agent.listen(AbortSignal.abort());
-    for (const { id, items } of heard.type === "batches" ? heard.batches : []) {
+    for (const { id, items } of await waitingFor(agent)) {
       this.#inbox.set(id, items);
       if (this.#random(3) > 0) {
         await agent.acknowledge(id);
@@ -146,14 +194,50 @@ class Run {
     }
   }
 
+  async #answeredInACopy(): Promise<readonly Fact[]> {
+    const { facts } = await this.#storage.load();
+    const elsewhere = memoryStorage();
+    const { agent } = await openWithOneTab({
+      ...elsewhere,
+      load: async () => ({ ...(await elsewhere.load()), facts }),
+    });
+    for (const { id } of await waitingFor(agent)) {
+      await agent.acknowledge(id);
+    }
+    for (const {
+      comment: { id },
+    } of threadsIn({ facts }).filter((one) => statusOf(one) !== "withdrawn")) {
+      await agent.answer([{ comment: id, status: "done" }]);
+    }
+    return (await agent.read()).facts;
+  }
+
+  async checkImport(): Promise<void> {
+    const there = await this.#answeredInACopy();
+    await this.play(20);
+    const { facts: here } = await this.#storage.load();
+    const [before, both] = [merge(emptyState, here), merge(emptyState, [...here, ...there])];
+    assert.deepEqual(pictureOf(merge(emptyState, [...there, ...here])), pictureOf(both));
+    assert.equal(merge(both, [...there, ...here]), both, "reading it again changes nothing");
+    const known = merge(emptyState, there).batches;
+    for (const [id, thread] of before.threads) {
+      const isNewer = thread.messages.some(
+        (one) => one.by === "person" && !isTakenBack(one.item) && !known.has(one.batch),
+      );
+      if (isNewer && ["sent", "received"].includes(statusOf(thread))) {
+        const status = statusOf(both.threads.get(id) ?? assert.fail());
+        assert.ok(["sent", "received"].includes(status), `${id} is ${status}`);
+      }
+    }
+  }
+
   async neverArrived(): Promise<string[]> {
     const { person, agent } = await openWithOneTab(this.#storage);
     const { facts, unsent } = windowIn(person)();
     const state = merge(emptyState, facts);
     assert.ok(!unsent.some((item) => isSent(state, item)), "what was sent is not shown as unsent");
-    await person.send(unsent.map(({ id }) => id));
-    const heard = await agent.listen(AbortSignal.abort());
-    for (const { id, items } of heard.type === "batches" ? heard.batches : []) {
+    await this.#send(person, windowIn(person)());
+    for (const { id, items } of await waitingFor(agent)) {
       this.#inbox.set(id, items);
     }
     const received = [...this.#inbox.values()].flat();
@@ -167,7 +251,8 @@ class Run {
 test("in 200 random runs that end between any two steps, nothing is lost or arrives twice", async () => {
   for (let seed = 1; seed <= 200; seed += 1) {
     const run = new Run(seed);
-    await run.play(40);
+    await run.play(20);
+    await run.checkImport();
     assert.deepEqual(await run.neverArrived(), []);
   }
 });

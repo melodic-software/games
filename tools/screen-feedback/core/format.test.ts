@@ -53,6 +53,12 @@ const mistakes: [string, unknown][] = [
     }),
   ],
   [
+    "a page of a batch without an id",
+    exampleWith("facts.1.batch.first", (batchPage) => {
+      delete batchPage.id;
+    }),
+  ],
+  [
     "a time that does not sort",
     exampleWith("facts.2", (fact) => {
       fact.at = "2026-12-30T12:06:00Z";
@@ -100,10 +106,27 @@ const refusingUnknownTerms = {
 const expand = (document: object): Promise<unknown> =>
   jsonld.expand(document as jsonld.NodeObject, refusingUnknownTerms);
 
+function valuesOf(part: unknown, name: string): unknown[] {
+  return typeof part === "object" && part !== null
+    ? Object.entries(part).flatMap(([key, value]) =>
+        key === name ? [value] : key === "@context" ? [] : valuesOf(value, name),
+      )
+    : [];
+}
+
 test("a reader of Web Annotations who does not know this tool understands every term", async () => {
   const parts = example.facts.flatMap((fact) => Object.values(fact).flat());
   const documents = parts.filter((part) => typeof part === "object");
   assert.equal(documents.length, 7);
-  await Promise.all(documents.map(expand));
+  const expanded = await Promise.all(documents.map(expand));
+  for (const term of ["at", "marked", "unmarked"]) {
+    const names = valuesOf(documents, `sf:${term}`);
+    assert.ok(names.length > 0);
+    assert.deepEqual(
+      valuesOf(expanded, `urn:screen-feedback:${term}`),
+      names.map((id) => [{ "@id": id }]),
+      "a link, not a text",
+    );
+  }
   await assert.rejects(expand({ ...comment(1, "Wider"), unknownTerm: "x" }));
 });

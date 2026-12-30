@@ -3,7 +3,7 @@ import { isWorthSending } from "./compose.ts";
 import type { AgentSession, Heard, PersonSession, Presence, Push, Storage } from "./contracts.ts";
 import type { Comment, Fact, Reply } from "./generated/feedback-log.ts";
 import { limits } from "./limits.ts";
-import { emptyState, isSent, merge, versionSent } from "./log.ts";
+import { batchToAnswer, emptyState, isSent, merge, type State, versionSent } from "./log.ts";
 import { waitingBatches } from "./query.ts";
 import { Refused } from "./refused.ts";
 import { newTab } from "./tab.ts";
@@ -15,7 +15,7 @@ export async function openSession(
   const stored = await storage.load();
   let facts = stored.facts;
   let state = merge(emptyState, facts);
-  let numbers = stored.numbers;
+  let { numberedComments } = stored;
   const unsent = new Map(stored.unsent.map((item) => [item.id, item]));
   let presence: Presence = { isListening: false };
   const tabs = new Set<ReturnType<typeof newTab>>();
@@ -69,16 +69,16 @@ export async function openSession(
   }
 
   async function giveNumber(comment: string): Promise<void> {
-    if (!numbers.includes(comment)) {
+    if (!numberedComments.includes(comment)) {
       await storage.giveNumber(comment);
-      numbers = [...numbers, comment];
+      numberedComments = [...numberedComments, comment];
       tell({ type: "numbered", comment });
     }
   }
 
   async function keep(given: Comment | Reply): Promise<void> {
-    const sent = versionSent(state, given);
-    const item = sent ? { ...given, modified: timeAfter(sent) } : given;
+    const isChange = versionSent(state, given) !== undefined;
+    const item = isChange ? { ...given, modified: timeAfter(state.latest) } : given;
     if (item.motivation === "commenting") {
       await giveNumber(item.id);
     }
@@ -88,14 +88,18 @@ export async function openSession(
   }
 
   async function send(ids: readonly string[]): Promise<void> {
-    const [first, ...rest] = ids.flatMap((id) => unsent.get(id) ?? []);
+    const items = [...new Set(ids)].flatMap((id) => unsent.get(id) ?? []);
+    const [first, ...rest] = items.filter((item) => !isSent(state, item));
     if (first) {
-      const items: Some<Comment | Reply> = [first, ...rest];
-      items.forEach(refuseUnsendable);
-      await record({ type: "sent", batch: newBatch(items) });
-      for (const { id } of items) {
-        await drop(id);
+      const batch = newBatch([first, ...rest], timeAfter(state.latest));
+      const next = merge(state, [{ type: "sent", batch }]);
+      for (const item of batch.first.items) {
+        refuseUnsendable(item, next);
       }
+      await record({ type: "sent", batch });
+    }
+    for (const { id } of items) {
+      await drop(id);
     }
   }
 
@@ -119,7 +123,12 @@ export async function openSession(
         passMark: tab.passMark,
         note: tab.note,
         open: (hear, signal) =>
-          tab.open(hear, signal, { facts, unsent: [...unsent.values()], numbers, presence }),
+          tab.open(hear, signal, {
+            facts,
+            unsent: [...unsent.values()],
+            numberedComments,
+            presence,
+          }),
         keep: (item) => inOrder(() => keep(item)),
         drop: (id) => inOrder(() => drop(id)),
         send: (ids) => inOrder(() => send(ids)),
@@ -128,7 +137,7 @@ export async function openSession(
     agent: {
       read: async () => ({
         facts,
-        numbers,
+        numberedComments,
         unsentCount: unsent.size,
         isEditorOpen: [...tabs].some((tab) => tab.isEditorOpen()),
       }),
@@ -153,14 +162,15 @@ export async function openSession(
       },
       acknowledge: (batch) =>
         inOrder(async () => {
-          await record({ type: "acknowledged", batch, at: timeNow() });
+          await record({ type: "acknowledged", batch, at: timeAfter(state.latest) });
           agentWasHere();
         }),
       answer: ([first, ...rest]) =>
         inOrder(async () => {
           const answered = (given: typeof first): Fact => ({
             type: "answered",
-            answer: newAnswer(given),
+            batch: batchToAnswer(state, given.comment),
+            answer: newAnswer(given, timeAfter(state.latest)),
           });
           await record(answered(first), ...rest.map(answered));
           agentWasHere();
@@ -169,15 +179,20 @@ export async function openSession(
   };
 }
 
-// Why: a change can come within the same millisecond, or after the clock was set back.
-const timeAfter = (version: string): string =>
-  new Date(Math.max(Date.now(), Date.parse(version) + 1)).toISOString();
+// Why: facts can come within the same millisecond, or after the clock was set back.
+const timeAfter = (latest: string): string =>
+  new Date(Math.max(Date.now(), Date.parse(latest) + 1)).toISOString();
 
-function refuseUnsendable(item: Comment | Reply): void {
+function refuseUnsendable(item: Comment | Reply, { threads }: State): void {
   if (!isWorthSending(item)) {
     throw new Refused("nothing-said", item.id);
   }
-  if (item.body.some((one) => "value" in one && one.value.length > limits.letters)) {
+  const written = item.body.filter((one) => !("purpose" in one && one.purpose === "editing"));
+  if (written.some((one) => "value" in one && one.value.length > limits.letters)) {
     throw new Refused("too-long", item.id);
+  }
+  const isLiveReply = item.motivation === "replying" && item["sf:status"] !== "withdrawn";
+  if (isLiveReply && threads.get(item.target[0])?.comment["sf:status"] === "withdrawn") {
+    throw new Refused("comment-withdrawn", item.id);
   }
 }
