@@ -1,3 +1,4 @@
+import { newId } from "../../core/annotation.ts";
 import type { Push } from "../../core/contracts.ts";
 import { Refused } from "../../core/refused.ts";
 import type {
@@ -28,26 +29,26 @@ export function sessionOverDriver(
   { version, isLate, connected, framed }: Given,
 ): DocumentSession {
   const call = Reflect.get(globalThis, ask) as (text: string) => void;
-  const open = new Map<number, Waiting>();
+  const open = new Map<string, Waiting>();
   const listeners = new Set<(push: Push) => void>();
-  let last = 0;
 
   // Why: the program may have been stopped, and nothing else tells the page. It may also only be slow, so the request stays open.
   function request(asked: Asked): Promise<void> {
-    last += 1;
+    // Why: an outcome can reach the next version of the tool, and must not count for what that one asked.
+    const id = newId();
     const outcome = Promise.withResolvers<void>();
     const patience = setTimeout(() => connected(false), patienceMilliseconds);
-    open.set(last, { ...outcome, patience });
-    call(JSON.stringify({ ...asked, request: last } satisfies FromDocument));
+    open.set(id, { ...outcome, patience });
+    call(JSON.stringify({ ...asked, request: id } satisfies FromDocument));
     return outcome.promise;
   }
   const say = (asked: Asked): void => void request(asked).catch(() => undefined);
 
   const used = (): void => say({ type: "used" });
 
-  function settle(number: number, outcome: Outcome): void {
-    const waiting = open.get(number);
-    open.delete(number);
+  function settle(id: string, outcome: Outcome): void {
+    const waiting = open.get(id);
+    open.delete(id);
     clearTimeout(waiting?.patience);
     if (outcome.isDone) {
       waiting?.resolve();
