@@ -33,7 +33,10 @@ export const settingsJourney: Journey = {
     const normal = await person.textSize();
     await person.press("Say what you want");
     await person.write("Half");
+    // Why: the panel grows when the words are kept, and its keys move away from under the mouse.
+    await person.sees("Not sent");
     await person.press("Settings");
+    await person.sees("Text size");
     // Why: a field of the tool that gets a new value is not to be heard by a page that has the focus.
     await page.mouse.click(5, 5);
     // Why: the page hears of its own selection with the next picture.
