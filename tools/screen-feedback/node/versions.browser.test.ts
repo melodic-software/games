@@ -17,7 +17,7 @@ const inBrowser = {
 const names = { ask: "ask", hear: "hear", world: "world" };
 // Why: each version that ran is written down here, because a new page has no elements yet and this outlives it.
 const begins = 'window.name += " " + VERSION;';
-const opens = 'ask(JSON.stringify({ type: "open", isLate: false, request: 1 }));';
+const opens = 'ask(JSON.stringify({ type: "open", isLate: false, request: "1" }));';
 const toolThat = (hears: string): string =>
   `${begins} globalThis.hear = (text) => { const { push } = JSON.parse(text); ${hears}; return VERSION; }; ${opens}`;
 const good = toolThat("");

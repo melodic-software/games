@@ -39,7 +39,7 @@ export type Asked =
   | { readonly type: "drop"; readonly id: string }
   | { readonly type: "send"; readonly ids: readonly string[] };
 /** Each request gets an outcome, so a document knows whether anybody is there. */
-export type FromDocument = Asked & { readonly request: number };
+export type FromDocument = Asked & { readonly request: string };
 
 export type Outcome =
   | { readonly isDone: true }
@@ -52,7 +52,7 @@ export type ToDocument =
   | { readonly type: "push"; readonly push: Push }
   | {
       readonly type: "outcome";
-      readonly request: number;
+      readonly request: string;
       readonly outcome: Outcome;
     }
   | { readonly type: "frame"; readonly scope: FramesAround };
