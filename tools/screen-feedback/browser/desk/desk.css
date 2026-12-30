@@ -337,12 +337,19 @@
 [data-aside] * {
   pointer-events: none;
 }
-/* Why: a picture that shows the marks hides the rest of the tool with this. */
-:host > :not(.marks) {
-  opacity: var(--rest, 1);
+[data-aside] {
+  opacity: 0.25;
 }
-:host > [data-aside] {
-  opacity: var(--rest, 0.25);
+/* Why: a name beside a key stands above the tool, where the tool itself does not hide it. */
+@container style(--in-picture: nothing) {
+  :host > * {
+    opacity: 0;
+  }
+}
+@container style(--in-picture: marks) {
+  :host > :not(.marks) {
+    opacity: 0;
+  }
 }
 .editor h2 {
   flex: 1;

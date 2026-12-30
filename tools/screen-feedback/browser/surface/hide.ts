@@ -48,7 +48,7 @@ export function openHiding(): Pick<ToolInPage, "hide" | "show"> {
   return {
     async hide(withMarks) {
       sheet.replaceSync(`${secret} { opacity: 0 !important; transition: none !important }
-        [data-screen-feedback] { ${withMarks ? "--rest" : "opacity"}: 0 !important }`);
+        [data-screen-feedback] { --in-picture: ${withMarks ? "marks" : "nothing"} !important }`);
       hidden = rootsIn(document);
       for (const root of hidden) {
         root.adoptedStyleSheets = [...root.adoptedStyleSheets, sheet];
