@@ -274,13 +274,17 @@
 .editor {
   width: min(calc(21 * var(--u)), 100vw - 16px);
 }
-[data-aside] {
-  opacity: 0.25;
-}
 /* Why: the field and the keys in it ask for the pointer themselves. */
 [data-aside],
 [data-aside] * {
   pointer-events: none;
+}
+/* Why: a picture that shows the marks hides the rest of the tool with this. */
+:host > :not(.marks) {
+  opacity: var(--rest, 1);
+}
+:host > [data-aside] {
+  opacity: var(--rest, 0.25);
 }
 .editor h2 {
   flex: 1;
@@ -327,13 +331,6 @@
   .desk:has(.settings:not([hidden])) ~ .editor {
     visibility: hidden;
   }
-}
-.sign {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 4px;
-  height: 4px;
 }
 .picture-ways,
 .files {

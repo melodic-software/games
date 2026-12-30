@@ -121,13 +121,9 @@ export function sessionOverDriver(
       const { content } = await request({ type: "read-file", id });
       return content === undefined ? undefined : new Blob([Uint8Array.fromBase64(content)]);
     },
-    async takePicture(hiding) {
-      const { content = "", covered = [] } = await request({ type: "picture", hiding });
-      const type = "image/png";
-      return {
-        content: new Blob([Uint8Array.fromBase64(content)], { type }),
-        covered,
-      };
+    async takePicture(withMarks) {
+      const { content = "" } = await request({ type: "picture", withMarks });
+      return new Blob([Uint8Array.fromBase64(content)], { type: "image/png" });
     },
   };
 }

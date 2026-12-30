@@ -108,7 +108,7 @@ export const whereFrom = (place: Placed, { box, arrow }: Where): Where => ({
   box: boxFrom(place, box),
   ...(arrow && { arrow: boxFrom(place, arrow) }),
 });
-export const boxFrom = ({ x, y, scale }: Placed, box: Box): Box => ({
+const boxFrom = ({ x, y, scale }: Placed, box: Box): Box => ({
   x: x + box.x * scale,
   y: y + box.y * scale,
   width: box.width * scale,

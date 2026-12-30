@@ -15,7 +15,6 @@ import { openDesk } from "./desk/desk.ts";
 import { openHost } from "./desk/host.ts";
 import { keepFocus } from "./desk/keep-focus.ts";
 import { openPictures } from "./desk/pictures.ts";
-import { openStepAside } from "./desk/step-aside.ts";
 import { openTheme } from "./desk/theme.ts";
 import { buildWall, isStanding, openDoor } from "./desk/wall.ts";
 import { frameOfEditor, frameTo, marksIn } from "./marks-here.ts";
@@ -30,7 +29,6 @@ import { send } from "./slices/send/send.ts";
 import { settings } from "./slices/settings/settings.ts";
 import { thread } from "./slices/thread/thread.ts";
 import { write } from "./slices/write/write.ts";
-import { coveredHere } from "./surface/covered.ts";
 import { describeFrame } from "./surface/describe.ts";
 import { markLayer } from "./surface/draw-marks.ts";
 import { openPointer } from "./surface/pointer.ts";
@@ -64,8 +62,6 @@ function start(before: LeftBehind | undefined): void {
         describeFrame,
         isHere,
         contentOf: () => undefined,
-        covered: async () => ({ boxes: await coveredHere(), windowWidth: innerWidth }),
-        hide: async () => undefined,
       });
     }
     throw error;
@@ -93,8 +89,7 @@ function stand(before: LeftBehind | undefined, over: AbortController): void {
     moved: isOutermost ? moveEditor : latestOnly(passMoved),
     frameMoved: session.passFrameMoved,
   });
-  const stepAside = openStepAside(host.root, marks.node);
-  const pictures = openPictures({ session, stepAside, host: host.host, signal });
+  const pictures = openPictures({ session, host: host.host, signal });
   let known: Known | undefined;
   let view: View | undefined;
   let places: Places = {};
@@ -328,8 +323,6 @@ function stand(before: LeftBehind | undefined, over: AbortController): void {
     describeFrame,
     isHere,
     contentOf: session.contentOf,
-    covered: async () => ({ boxes: await coveredHere(), windowWidth: innerWidth }),
-    hide: stepAside.hide,
   });
   // Why: a page that writes itself anew may never say that it is loaded.
   if (document.readyState === "loading" && left === undefined) {

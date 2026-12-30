@@ -4,17 +4,14 @@ import type { Moment } from "../../core/generated/feedback-log.ts";
 import { Refused } from "../../core/refused.ts";
 import type { DocumentSession, UnstoredFile } from "../../core/wire.ts";
 import { addressHere } from "../surface/describe.ts";
-import type { StepAside } from "./step-aside.ts";
 
 interface Given {
   readonly session: DocumentSession;
-  readonly stepAside: StepAside;
   readonly host: HTMLElement;
   readonly signal: AbortSignal;
 }
 interface Picture {
   readonly image: ImageBitmap;
-  readonly covered: readonly Box[];
   readonly width: number;
 }
 type Drawn = Pick<FrameMark, "path" | "from">;
@@ -32,44 +29,19 @@ export interface Pictures {
   take(what: { readonly withMarks: boolean; readonly area?: Box }): Promise<Blob>;
 }
 
-const coverColor = "#5b5b5b";
-const mostTries = 3;
-const longer = 3;
-// Why: the browser needs 24 of them on a fast computer, and at 60 pictures a second these are two.
-let milliseconds = 34;
-
-/** Pictures of the window as the person sees it, without the tool, and with secrets covered. */
-export function openPictures({ session, stepAside, host, signal }: Given): Pictures {
-  let last: Promise<unknown> = Promise.resolve();
+/** Pictures of the window as the person sees it, and the parts of them that somebody asked for. */
+export function openPictures({ session, host, signal }: Given): Pictures {
   const over = Promise.withResolvers<never>();
   over.promise.catch(() => undefined);
   signal.addEventListener("abort", () => over.reject(new Refused("no-picture", "")));
 
   async function takeNow(withMarks: boolean): Promise<Picture> {
-    try {
-      for (let left = mostTries; left > 0; left -= 1) {
-        const { innerWidth: width } = globalThis;
-        const { content, covered } = await session.takePicture({ withMarks, milliseconds });
-        const image = await createImageBitmap(content);
-        if (!stepAside.isIn(image)) {
-          return { image, covered, width };
-        }
-        image.close();
-        milliseconds *= longer;
-      }
-      throw new Refused("no-picture", "");
-    } finally {
-      stepAside.comeBack();
-    }
-  }
-  // Why: a tool that comes back for one picture would be in the next.
-  function takeInTurn(withMarks: boolean): Promise<Picture> {
-    const taken = last.then(() => Promise.race([takeNow(withMarks), over.promise]));
-    last = taken.catch(() => undefined);
-    return taken;
+    const { innerWidth: width } = globalThis;
+    const content = await Promise.race([session.takePicture(withMarks), over.promise]);
+    return { image: await createImageBitmap(content), width };
   }
 
-  function draw({ image, covered, width }: Picture, { area, mark }: Part): Promise<Blob> {
+  function draw({ image, width }: Picture, { area, mark }: Part): Promise<Blob> {
     const scale = image.width / width;
     const whole = { x: 0, y: 0, width, height: image.height / scale };
     const shown = area ?? whole;
@@ -84,11 +56,6 @@ export function openPictures({ session, stepAside, host, signal }: Given): Pictu
     pen.scale(scale, scale);
     pen.translate(-shown.x, -shown.y);
     pen.drawImage(image, 0, 0, whole.width, whole.height);
-    pen.fillStyle = coverColor;
-    for (const box of covered) {
-      // Why: a box can end within a pixel, and what is in that pixel must not be seen either.
-      pen.fillRect(box.x - 1, box.y - 1, box.width + 2, box.height + 2);
-    }
     if (mark) {
       drawMark(pen, mark);
     }
@@ -112,7 +79,7 @@ export function openPictures({ session, stepAside, host, signal }: Given): Pictu
 
   return {
     begin(mark) {
-      const picture = takeInTurn(false);
+      const picture = takeNow(false);
       const files = new Map<string, UnstoredFile>();
       function file(name: string, part: Part): string {
         const id = newId();
@@ -140,7 +107,7 @@ export function openPictures({ session, stepAside, host, signal }: Given): Pictu
       return { moment, files };
     },
     async take({ withMarks, area }) {
-      const picture = await takeInTurn(withMarks);
+      const picture = await takeNow(withMarks);
       const drawn = await draw(picture, area ? { area } : {});
       picture.image.close();
       return drawn;

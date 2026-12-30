@@ -1,5 +1,4 @@
 import type {
-  Box,
   FrameMark,
   FrameStyle,
   MovedMark,
@@ -19,17 +18,6 @@ export type FrameHere = FramesAround[number];
 /** The box is where the document of the mark sees it. Whoever knows where that document is turns it into one of the page. */
 export interface MadeHere extends Omit<FrameMark, "from" | "frame"> {
   readonly window: Size;
-}
-/** What the tool does with itself while a picture is taken. The person must not see that it is gone. */
-export interface Hiding {
-  readonly withMarks: boolean;
-  readonly milliseconds: number;
-}
-export interface Taken {
-  /** A PNG of the whole window. */
-  readonly content: Blob;
-  /** What nobody may read in it, in pixels of the window. */
-  readonly covered: readonly Box[];
 }
 export interface MovedHere extends MovedMark {
   readonly windowWidth: number;
@@ -56,7 +44,7 @@ export type Asked =
       readonly bytes: number;
     }
   | { readonly type: "read-file"; readonly id: string }
-  | { readonly type: "picture"; readonly hiding: Hiding }
+  | { readonly type: "picture"; readonly withMarks: boolean }
   | { readonly type: "send"; readonly ids: readonly string[] };
 /** Each request gets an outcome, so a document knows whether anybody is there. */
 export type FromDocument = Asked & { readonly request: number };
@@ -66,7 +54,6 @@ export type Outcome =
       readonly isDone: true;
       /** In Base64. */
       readonly content?: string;
-      readonly covered?: readonly Box[];
     }
   | {
       readonly isDone: false;
@@ -99,7 +86,8 @@ export interface DocumentSession
   passMoved(moved: MovedHere): Promise<void>;
   keepFile(id: string, file: UnstoredFile): Promise<void>;
   readFile(id: string): Promise<Blob | undefined>;
-  takePicture(hiding: Hiding): Promise<Taken>;
+  /** A PNG of the whole window, without the tool and with secrets covered. */
+  takePicture(withMarks: boolean): Promise<Blob>;
 }
 /** A file that is only in the page yet. A picture may still be drawn. */
 export interface UnstoredFile {
@@ -128,8 +116,5 @@ export interface ToolInPage {
   isHere(): boolean;
   /** A file on its way to the program, which reads it by itself. */
   contentOf(id: string): Blob | undefined;
-  /** Where something stands that no picture may show. */
-  covered(): Promise<{ readonly boxes: readonly Box[]; readonly windowWidth: number }>;
-  hide(hiding: Hiding): Promise<void>;
 }
 export const nameOfTool = "screenFeedbackTool";

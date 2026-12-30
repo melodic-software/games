@@ -52,45 +52,6 @@ test("each mark brings the page as it was then, without the tool", inBrowser, as
   assert.ok(changed > 0 && changed < 4000, `only the mark is new: ${changed}`);
 });
 
-test("nothing of a picture stays on the page or in a frame", inBrowser, async () => {
-  await using cleanUp = new AsyncDisposableStack();
-  const { open, browser, site } = await openLoop(cleanUp);
-  const page = await open("/prototype");
-  const signs = async (): Promise<number> => {
-    // Why: only time tells that something does not come any more.
-    await page.waitForTimeout(100);
-    return (await seePicture(browser, await page.screenshot())).count("#7f837e");
-  };
-  const person = await personAt(page);
-  const takePage = async (words: string): Promise<void> => {
-    await person.press("Say what you want");
-    await person.write(words);
-    // Why: the panel grows when the words are kept, and the keys move with it.
-    await person.sees(words);
-    await person.press("Take a screenshot");
-    await person.press("Visible page");
-    await person.sees("page.png");
-    await page.keyboard.press("Enter");
-    await person.sees(words);
-  };
-  const thing = await page.frameLocator("iframe").locator("#save").boundingBox();
-  await person.press("Point");
-  await person.mark((thing?.x ?? 0) + 5, (thing?.y ?? 0) + 5);
-  await person.write("In here");
-  await page.keyboard.press("Enter");
-  await person.seesNoLonger("Add");
-  await takePage("All of it");
-  assert.equal(await signs(), 0, "in the frame");
-
-  // Why: a small window gives its picture before the tool is back.
-  await page.goto(`${site}/next`);
-  await page.setViewportSize({ width: 320, height: 240 });
-  for (const words of ["One", "Two", "Three"]) {
-    await takePage(words);
-  }
-  assert.equal(await signs(), 0, "on the page");
-});
-
 test(
   "no picture shows what is typed in secret, or what a page calls private",
   inBrowser,

@@ -13,7 +13,7 @@ import {
 } from "../core/wire.ts";
 import { type FrameTree, type Part, placedOnPage, scopeOf, whereFrom } from "./frames.ts";
 import { readFromPage } from "./page-file.ts";
-import { type DocumentInPicture, takePicture } from "./picture.ts";
+import { takePicture } from "./picture.ts";
 import { protocolOf, type Thrown } from "./protocol.ts";
 import type { Scripts } from "./scripts.ts";
 
@@ -178,25 +178,10 @@ export async function putToolInto(
     });
   }
 
-  const inPicture = ({ part, contextId, frame }: OpenDocument): DocumentInPicture => ({
-    part,
-    frame,
-    async call(name, ...given) {
-      const expression = `${nameOfTool}.${name}(...${JSON.stringify(given)})`;
-      const inFull = { awaitPromise: true, returnByValue: true };
-      const { result, exceptionDetails } = await run(part, contextId, expression, inFull);
-      if (exceptionDetails) {
-        throw new Error(exceptionDetails.exception?.description ?? exceptionDetails.text);
-      }
-      return result?.value as never;
-    },
-  });
   async function find(from: OpenDocument, asked: FromDocument): Promise<Found> {
     switch (asked.type) {
-      case "picture": {
-        const frames = [...documents].filter((one) => one !== from);
-        return takePicture(inPicture(from), frames.map(inPicture), asked.hiding);
-      }
+      case "picture":
+        return { content: await takePicture(page, asked.withMarks) };
       case "read-file": {
         const content = await person.readFile(asked.id);
         return content ? { content: Buffer.from(content).toString("base64") } : {};
