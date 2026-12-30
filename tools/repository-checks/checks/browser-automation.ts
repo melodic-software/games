@@ -13,6 +13,7 @@ const skippedFiles = [
   "tools/repository-checks/checks/browser-automation.ts",
   "tools/repository-checks/**/*.test.ts",
 ];
+const windowForPerson = "libraries/browser-launcher/node/window-for-person.ts";
 const driverLaunchPattern = /\.launch(?:PersistentContext|Server)?\s*\(|\bconnectOverCDP\s*\(/;
 const browserBinaryToken =
   /(?<![A-Za-z0-9_-])(?:google-chrome|chromium(?:-browser)?|chrome\.exe|msedge(?:\.exe)?)(?![A-Za-z0-9_-])/i;
@@ -44,6 +45,7 @@ export function checkBrowserAutomation(repository: Repository, report: Report): 
   const guardByPackage = indexPackageGuards(codeByPath, packageRoots);
 
   for (const [path, code] of codeByPath) {
+    checkVisibility(path, code, report);
     const usesDriver = driverLaunchPattern.test(code);
     const usesBinary = !usesDriver && isDirectBrowserBinaryLaunch(path, code);
     if (!usesDriver && !usesBinary) {
@@ -129,14 +131,17 @@ function stripComments(path: string, text: string): string {
   );
 }
 
-function checkHeadless({ path, code, usesBinary }: BrowserScript, report: Report): void {
-  if (/\bheadless\s*:\s*false\b/.test(code)) {
+function checkVisibility(path: string, code: string, report: Report): void {
+  if (path !== windowForPerson && /\bheadless\s*:\s*false\b/.test(code)) {
     report.refuse(
       path,
       "launches a visible browser window by default (headless: false)",
-      "Keep headless: true by default, or gate headed mode behind an explicit opt-in flag",
+      "Keep headless: true by default, or gate headed mode behind an explicit opt-in flag. For a window that a person works in, use startWindowForPerson from libraries/browser-launcher",
     );
   }
+}
+
+function checkHeadless({ path, code, usesBinary }: BrowserScript, report: Report): void {
   if (usesBinary && !/--headless\b/i.test(code)) {
     report.refuse(
       path,
