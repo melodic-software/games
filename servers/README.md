@@ -18,7 +18,7 @@ Security-hardened read/write/script MCP server for SQL Server and Azure SQL Data
 
 Local Miro REST API MCP server ([README](miro/README.md)):
 
-- Exposes 16 tools for boards, sticky notes, items, frames, connectors, tags, bulk sticky-note creation, overlap detection, and deletion built on `@mirohq/miro-api` and `@modelcontextprotocol/sdk`.
+- Exposes tools for boards, sticky notes, items, frames, connectors, tags, bulk sticky-note creation, overlap detection, and deletion built on `@mirohq/miro-api` and `@modelcontextprotocol/sdk`.
 - Bundles the `miro-boards` SEP-2640 skill via `@melodic-software/mcp-skills/sdk` (`skill://miro-boards/SKILL.md` + `io.modelcontextprotocol/skills`).
 - Enforces a pure `MIRO_API_TOKEN` environment-variable boundary with lazy credential checks so discovery works even before credentials are configured.
 

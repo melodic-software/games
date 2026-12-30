@@ -45,6 +45,7 @@ jobs:
         servers:
           packages/**
           servers/**
+          tools/repository-checks/**
           scripts/**
           docs/**
           README.md
