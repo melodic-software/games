@@ -5,12 +5,11 @@ import test from "node:test";
 
 import { list } from "../open-projects/known-violations.ts";
 import { Report } from "../report.ts";
-import { house, openRepository, readText } from "../repository.ts";
-import { askGit } from "../run.ts";
+import { openRepository } from "../repository.ts";
 import { addLibraryWithPicture, addTool, put, tryChecks } from "../try-checks.ts";
 import { checkCopies } from "./duplicate-code.ts";
 
-const { good, workshop, elsewhere } = tryChecks((root) => {
+const { good, workshop } = tryChecks((root) => {
   addLibraryWithPicture(root, "kites");
   addTool(root, "counting");
 });
@@ -72,16 +71,6 @@ test("short code lines count once each even where runs overlap", () => {
     });
   });
   assert.equal(problems, "");
-});
-test("a private repository cannot copy the public code it uses", () => {
-  const root = mkdtempSync(join(elsewhere, "copies-"));
-  askGit(root, "init", "--quiet");
-  const original = "tools/repository-checks/report.ts";
-  put(root, "pages/kites/report.ts", readText(house, original));
-  const report = new Report();
-  checkCopies(openRepository(root), report);
-  assert.equal(report.problems.length, 1);
-  assert.match(report.problems[0]?.what ?? "", /public tools\/repository-checks\/report.ts/);
 });
 test("code that may be there twice, and data that looks alike", () => {
   const problems = problemsOf((root) => {

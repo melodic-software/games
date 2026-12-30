@@ -7,7 +7,6 @@ import { house, openRepository, type Repository, readCapability, readJson } from
 const help = `Lists every game, experiment and shared tool.
 
   npm run list
-  npm run list -- --root <a private repository>
 `;
 
 type Row = readonly string[];
@@ -55,8 +54,8 @@ function listCapabilities(repository: Repository): string {
   return table("Capabilities", header, rows);
 }
 
-const { values } = readCommandLine({ root: { type: "string", default: house } }, help);
-const repository = openRepository(values.root);
+readCommandLine({}, help);
+const repository = openRepository(house);
 process.stdout.write(
   [listGames(repository), listExperiments(repository), listCapabilities(repository)].join("\n"),
 );

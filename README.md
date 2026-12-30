@@ -34,39 +34,8 @@ A library or a tool is one package. Its folders say where the code runs: `core/`
 | Make a tool, or connect two | Copy `tools/command-runner/node/examples/` and follow `libraries/command-runtime/schemas/tool.schema.json` |
 | Add a picture, sound, model or font | Put it in the game, then `npm run record -- <file>` |
 | Add code that somebody else wrote | Put it in `vendor/`, with its license |
-| Make a game you may sell one day | Start a private repository beside this one (see [Private games](#private-games)) |
+| Make a game you may sell one day | Start a private repository. The checks here refuse such a game |
 | End an experiment | Add `ending` to its `experiment.json`. [Its schema](experiments/experiment.schema.json) lists the four ways |
-
-## Private games
-
-A game that may be sold — or one you are not sure about — starts in its own private repository beside this one. Look at it with the checks of this repository:
-
-```sh
-npm run check -- --root ../<name>   # a fresh private repository has no hooks or CI yet
-```
-
-Link a shared library from a sibling checkout (run `npm ci` here first if needed). A `git pull` here updates the linked game; pin a version with `git worktree add ../tools-for-<game> <commit>` and link that worktree. Anyone cloning the private repository needs this repository beside it:
-
-```sh
-npm install ../tools/libraries/<part> --workspace games/<game>
-```
-
-Browser games linking a sibling checkout need `vite.config.ts` to allow the sibling path and avoid bundling two copies of `three`:
-
-```ts
-import { defineConfig, searchForWorkspaceRoot } from "vite";
-
-export default defineConfig({
-  resolve: { dedupe: ["three"] },
-  server: { fs: { allow: [searchForWorkspaceRoot(process.cwd()), "../../../tools"] } },
-});
-```
-
-Run shared tools from this repository (omit `--root`; pass game paths as `../<name>/...`):
-
-```sh
-npm run toolbox -- <tool> --game ../<name>/games/<game>
-```
 
 ## History of the MCP servers
 
