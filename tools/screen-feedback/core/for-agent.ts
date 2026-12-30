@@ -1,6 +1,7 @@
 import { aboutOf } from "./about.ts";
 import { isOrigin } from "./compose.ts";
 import type { AgentSession } from "./contracts.ts";
+import { attachmentsOf, snapshotsOf } from "./files.ts";
 import type { Comment, Reply } from "./generated/feedback-log.ts";
 import { emptyState, merge, type Thread } from "./log.ts";
 import { namesOf } from "./names.ts";
@@ -22,7 +23,10 @@ const aboutPlace = {
  * What the commands say of the log. An agent calls a comment by its key. The number and the page
  * are what the person sees and says.
  */
-export function forAgent({ facts, numberedComments, places }: Read) {
+export function forAgent(
+  { facts, numberedComments, places }: Read,
+  pathOf: (file: string) => string | undefined,
+) {
   const state = merge(emptyState, facts);
   const known = knownComments({ state, unsent: [], numberedComments });
   // Why: an agent can name a comment that was not sent yet, and has to be told so.
@@ -35,6 +39,27 @@ export function forAgent({ facts, numberedComments, places }: Read) {
     const { key, number, page } = names.get(comment) ?? {};
     return { comment: key, number, page };
   }
+  function tellFiles(item: Comment | Reply) {
+    const files = attachmentsOf(item).map(({ id, format, "sf:name": name }) => ({
+      name,
+      format,
+      path: pathOf(id),
+    }));
+    return files.length > 0 && { files };
+  }
+  // Why: a picture that could not be taken is left out, so what is there says what the person saw.
+  function tellSnapshots(comment: Comment) {
+    const pictures = snapshotsOf(comment).map(
+      ({ sourceDate, "sf:marked": marked, "sf:unmarked": unmarked, "sf:snapshot": snapshot }) => ({
+        ...(marked && { marked: pathOf(marked) }),
+        ...(unmarked && { unmarked: pathOf(unmarked) }),
+        at: sourceDate,
+        window: snapshot.window,
+        ...(snapshot.frame && { frame: snapshot.frame }),
+      }),
+    );
+    return pictures.length > 0 && { pictures };
+  }
   function tellPlace({ target }: Comment) {
     const states = target.map(({ id }) => places[id]);
     const worst = (["unsure", "gone"] as const).find((one) => states.includes(one));
@@ -45,7 +70,9 @@ export function forAgent({ facts, numberedComments, places }: Read) {
     words: wordsOf(comment),
     about: aboutOf(comment),
     ...tellPlace(comment),
-    target: comment.target,
+    ...tellFiles(comment),
+    ...tellSnapshots(comment),
+    target: comment.target.map(({ state: _told, ...target }) => target),
     ...(comment.body.some(isOrigin) && { arrowsFrom: comment.body.filter(isOrigin) }),
   });
   const tellShortly = ({ status, comment }: KnownComment) => ({
@@ -61,11 +88,16 @@ export function forAgent({ facts, numberedComments, places }: Read) {
     }
     const about = known.get(item.target[0]);
     // Why: an agent that starts now has not read what the reply is about.
-    return { ...(about && tellShortly(about)), reply: wordsOf(item) };
+    return {
+      ...(about && tellShortly(about)),
+      reply: wordsOf(item),
+      ...tellFiles(item),
+    };
   }
   const tellMessage = ({ by, item }: Thread["messages"][number]) => ({
     by,
     words: wordsOf(item),
+    ...(by === "person" && item.motivation === "replying" && tellFiles(item)),
     at: item.created,
     ...(by === "agent" && { status: item["sf:status"] }),
   });

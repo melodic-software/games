@@ -62,9 +62,11 @@ export const places: readonly Place[] = [
 /** All that the scripts of the page and of its frames heard since they started. */
 export async function heardBy(page: Page): Promise<string[]> {
   const all = await Promise.all(
-    page
-      .frames()
-      .map((frame) => frame.evaluate(() => Reflect.get(globalThis, "heard") as string[])),
+    page.frames().map((frame) => {
+      const heard = frame.evaluate(() => (Reflect.get(globalThis, "heard") ?? []) as string[]);
+      // Why: the copy of a page that a picture is drawn from is a frame for a moment only.
+      return frame === page.mainFrame() ? heard : heard.catch(() => []);
+    }),
   );
   return all.flat();
 }

@@ -1,9 +1,7 @@
-import { newId, timeNow } from "../../core/annotation.ts";
-import { actForPage } from "../../core/asked.ts";
+import { type AskedOfPage, actForPage } from "../../core/asked.ts";
 import type { PersonSession } from "../../core/contracts.ts";
-import type { Comment, Reply, Snapshot } from "../../core/generated/feedback-log.ts";
-import type { Asked, DocumentSession } from "../../core/wire.ts";
-import { addressHere } from "../surface/describe.ts";
+import type { Comment, Reply } from "../../core/generated/feedback-log.ts";
+import type { DocumentSession } from "../../core/wire.ts";
 import { sessionByAsking } from "./by-asking.ts";
 
 /**
@@ -14,37 +12,47 @@ export function sessionInPage(
   opened: Promise<PersonSession>,
   version: string | undefined,
 ): DocumentSession {
-  const snapshots = new Map<string, Snapshot>();
-
   // Why: a comment can wait until there is a newer version of the page, so it says what it is about.
-  function withSnapshot(item: Comment | Reply): Comment | Reply {
-    if (item.motivation !== "commenting" || item.target.some(({ state }) => state)) {
+  function withVersion(item: Comment | Reply): Comment | Reply {
+    if (item.motivation !== "commenting" || version === undefined) {
       return item;
     }
     const [first, ...others] = item.target;
-    const state = snapshots.get(item.id) ?? snapshotNow(version);
-    snapshots.set(item.id, state);
-    return { ...item, target: [{ ...first, state }, ...others] };
+    return {
+      ...item,
+      target: [versioned(first, version), ...others.map((one) => versioned(one, version))],
+    };
   }
-  async function ask(asked: Asked): Promise<void> {
+  async function ask(asked: AskedOfPage): Promise<void> {
     const person = await opened;
     await (asked.type === "keep"
-      ? person.keep(withSnapshot(asked.item))
+      ? person.keep(withVersion(asked.item))
       : actForPage(person, asked));
   }
   return {
     ...sessionByAsking(ask),
+    async keepFile(id, { name, content }) {
+      const file = await content;
+      const person = await opened;
+      await person.keepFile({ id, name, content: allOf(file) });
+    },
+    async readFile(id) {
+      const person = await opened;
+      const content = await person.readFile(id);
+      return content && new Blob([new Uint8Array(content)]);
+    },
     open: (hear, signal) => void opened.then((person) => person.open(hear, signal)),
   };
 }
 
-const snapshotNow = (version: string | undefined): Snapshot => ({
-  type: "TimeState",
-  id: newId(),
-  sourceDate: timeNow(),
-  "sf:snapshot": {
-    address: addressHere(),
-    ...(version !== undefined && { version }),
-    window: { width: innerWidth, height: innerHeight, pixelRatio: devicePixelRatio },
-  },
-});
+async function* allOf(file: Blob): AsyncGenerator<Uint8Array> {
+  yield new Uint8Array(await file.arrayBuffer());
+}
+
+type Target = Comment["target"][number];
+function versioned(target: Target, version: string): Target {
+  const { state } = target;
+  return typeof state === "object" && state["sf:snapshot"]
+    ? { ...target, state: { ...state, "sf:snapshot": { version, ...state["sf:snapshot"] } } }
+    : target;
+}

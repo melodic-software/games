@@ -63,7 +63,7 @@ export async function runProcess(
   await window.ready;
 
   const addressNow = (): string | undefined => window.address() ?? ordinary.address();
-  const handle = handlerOf({ agent, settings, window, addressNow, ended });
+  const handle = handlerOf({ agent, settings, window, addressNow, ended, pathOf: storage.pathOf });
   const server = createServer((request, response) => {
     const isFromPerson = request.url?.startsWith(pathOfTabs);
     void (isFromPerson ? ordinary.serve(request, response) : serve(handle, request, response));
@@ -115,6 +115,7 @@ interface Parts {
   readonly window: ReturnType<typeof windowOfPerson>;
   readonly addressNow: () => string | undefined;
   readonly ended: AbortController;
+  readonly pathOf: (file: string) => string | undefined;
 }
 const done = (answer: Response["answer"], ...next: readonly string[]): Response => ({
   exitCode: exitCodes.done,
@@ -145,10 +146,10 @@ const whyEnded = {
   stopped: "The session was stopped from outside.",
 } as const;
 
-function handlerOf({ agent, settings, window, addressNow, ended }: Parts): Handle {
+function handlerOf({ agent, settings, window, addressNow, ended, pathOf }: Parts): Handle {
   const now = async () => {
     const read = await agent.read();
-    return { ...read, tell: forAgent(read) };
+    return { ...read, tell: forAgent(read, pathOf) };
   };
 
   async function open(address: string, join?: string): Promise<Response> {
@@ -328,6 +329,8 @@ function explain({ reason, about }: Refused, keyOf: (comment: string) => string)
       return refusal(`Comment ${keyOf(about)} was not sent yet. Nothing was stored.`, ["listen"]);
     case "nothing-said":
     case "too-long":
+    case "file-unreadable":
+    case "no-picture":
       return refusal(`${reason}: ${about}`);
   }
 }

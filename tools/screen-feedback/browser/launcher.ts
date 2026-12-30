@@ -62,7 +62,7 @@ function launch(tag: Tag, address: string): void {
       tries += 1;
       const tool: Tool = await import(`${address}${again}`);
       leave();
-      tool.openHosted(tag, { isPointing, isAsked });
+      tool.openHosted(tag, { isPointing, isAsked, address });
     } catch (error) {
       reportError(error);
       isLoading = false;

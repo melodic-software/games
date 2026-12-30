@@ -1,6 +1,7 @@
 import { type DBSchema, type IDBPTransaction, openDB } from "idb";
 
 import type { NumberedComment, Storage, Stored } from "../../core/contracts.ts";
+import { wholeOf } from "../../core/files.ts";
 import type { Comment, Fact, Reply } from "../../core/generated/feedback-log.ts";
 
 interface Rows extends DBSchema {
@@ -12,7 +13,18 @@ interface Rows extends DBSchema {
   };
   readonly comments: { readonly key: number; readonly value: NumberedComment };
   readonly counters: { readonly key: "writes"; readonly value: number };
+  readonly files: {
+    readonly key: string;
+    readonly value: KeptFile;
+    readonly indexes: { readonly since: number };
+  };
 }
+// Why: WebKit stores no Blob in a private window.
+interface KeptFile {
+  readonly content: Uint8Array<ArrayBuffer>;
+  readonly since: number;
+}
+const dayMilliseconds = 86_400_000;
 type Table = "facts" | "unsent" | "comments" | "counters";
 type Writing = IDBPTransaction<Rows, Table[], "readwrite">;
 const tables: Table[] = ["facts", "unsent", "comments", "counters"];
@@ -33,6 +45,7 @@ export async function indexedDbStorage(
         .createIndex("id", "id", { unique: true });
       created.createObjectStore("comments", { autoIncrement: true });
       created.createObjectStore("counters");
+      created.createObjectStore("files").createIndex("since", "since");
     },
     // Why: whoever deletes it waits until every window has closed it, and a page would stand still.
     blocking() {
@@ -88,6 +101,22 @@ export async function indexedDbStorage(
         await (key !== undefined && unsent.delete(key));
       }),
     giveNumber: (numbered) => write((writing) => writing.objectStore("comments").add(numbered)),
+    async keepFile({ id, content }) {
+      const file = { content: await wholeOf(content), since: Date.now() };
+      const writing = database.transaction("files", "readwrite", { durability: "strict" });
+      await Promise.all([writing.store.put(file, id), writing.done]);
+    },
+    async readFile(id, mostBytes) {
+      const { content } = (await database.get("files", id)) ?? {};
+      return content && content.length <= mostBytes ? content : undefined;
+    },
+    async keepOnlyFiles(named) {
+      const writing = database.transaction("files", "readwrite");
+      const old = IDBKeyRange.upperBound(Date.now() - dayMilliseconds);
+      const ids = await writing.store.index("since").getAllKeys(old);
+      const dropped = ids.filter((id) => !named.has(id)).map((id) => writing.store.delete(id));
+      await Promise.all([...dropped, writing.done]);
+    },
     ...(locks && {
       sharing: {
         turn: (act) =>

@@ -1,4 +1,5 @@
 import { newComment, newId } from "./annotation.ts";
+import { attachmentsOf } from "./files.ts";
 import type {
   Comment,
   Goal,
@@ -26,7 +27,10 @@ export const isOrigin = (one: Comment["body"][number]): one is Origin =>
 /** The arrow that points at a target begins there. */
 export const originOf = ({ body }: Pick<Comment, "body">, target: Target): Origin | undefined =>
   body.filter(isOrigin).find((one) => one["sf:at"] === target.id);
-const hasWords = (comment: Comment): boolean => wordsOf(comment).trim() !== "";
+const hasWords = (item: Comment | Reply): boolean => wordsOf(item).trim() !== "";
+/** The person has put something into it that would be lost. A mark alone is quickly made again. */
+export const saysSomething = (item: Comment | Reply): boolean =>
+  hasWords(item) || attachmentsOf(item).length > 0;
 
 const isSamePlace = (one: Target, other: Target): boolean =>
   JSON.stringify([one.source, one.scope, one.selector]) ===

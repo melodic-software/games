@@ -1,8 +1,8 @@
 import type { CDPSession, Frame, Page } from "playwright-core";
 
-import { act as actForPerson, outcomeOf } from "../core/asked.ts";
+import { act as actForPerson, type Found, outcomeOf } from "../core/asked.ts";
 import type { Mark } from "../core/compose.ts";
-import type { Box, PersonSession, Where } from "../core/contracts.ts";
+import type { PersonSession, Placed } from "../core/contracts.ts";
 import {
   type FramesAround,
   type FromDocument,
@@ -11,7 +11,9 @@ import {
   nameOfVersion,
   type ToDocument,
 } from "../core/wire.ts";
-import { boxOnPage, type FrameTree, type Part, scopeOf } from "./frames.ts";
+import { type FrameTree, type Part, placedOnPage, scopeOf, whereFrom } from "./frames.ts";
+import { readFromPage } from "./page-file.ts";
+import { openCamera } from "./picture.ts";
 import { protocolOf, type Thrown } from "./protocol.ts";
 import type { Scripts } from "./scripts.ts";
 
@@ -37,6 +39,8 @@ interface Evaluated {
   readonly result?: { readonly value?: unknown };
   readonly exceptionDetails?: Thrown;
 }
+
+type Fetching = Extract<FromDocument, { type: "read-file" | "picture" }>;
 
 const nameOfWorld = "screen-feedback";
 const addressOfVersion = new RegExp(`${nameOfVersion}(\\d+)`);
@@ -100,10 +104,15 @@ export async function putToolInto(
       scripts.threw(versionThatThrew(thrown), what);
     }
   }
-  function run({ protocol }: Part, contextId: number, expression: string): Promise<Evaluated> {
+  function run(
+    { protocol }: Part,
+    contextId: number,
+    expression: string,
+    answer: { readonly awaitPromise?: boolean; readonly returnByValue?: boolean } = {},
+  ): Promise<Evaluated> {
     return (
       protocol
-        .send<Evaluated>("Runtime.evaluate", { expression, contextId })
+        .send<Evaluated>("Runtime.evaluate", { expression, contextId, ...answer })
         // Why: a document may go away meanwhile. Nobody misses it then.
         .catch(() => ({}))
     );
@@ -119,7 +128,7 @@ export async function putToolInto(
     }
   }
 
-  async function answer(from: OpenDocument, request: string, done: Promise<void>): Promise<void> {
+  async function answer(from: OpenDocument, request: string, done: Promise<Found>): Promise<void> {
     const outcome = await outcomeOf(done, (error) => process.stderr.write(`${String(error)}\n`));
     void tell(from, { type: "outcome", request, outcome });
   }
@@ -133,32 +142,53 @@ export async function putToolInto(
     // Why: the frame may be gone meanwhile.
     tellFrame(of, await scopeOf(of.part, of.frame).catch(() => undefined));
   }
-  async function whereOnPage(
-    { part, frame }: OpenDocument,
-    { box, arrow, windowWidth }: Where & { readonly windowWidth: number },
-  ): Promise<Where> {
-    const onPage = (one: Box): Promise<Box> =>
-      boxOnPage(part, { frame, box: one, windowWidth }).catch(() => one);
-    const [boxHere, arrowHere] = await Promise.all([onPage(box), arrow && onPage(arrow)]);
-    return { box: boxHere, ...(arrowHere && { arrow: arrowHere }) };
-  }
+  const placed = ({ part, frame }: OpenDocument, windowWidth: number): Promise<Placed> =>
+    placedOnPage(part, frame, windowWidth).catch(() => ({ x: 0, y: 0, scale: 1 }));
   async function passMark(from: OpenDocument, made: MadeHere): Promise<void> {
-    const { mark, gesture } = made;
-    const [scope, where] = await Promise.all([
+    const { mark, gesture, path, window } = made;
+    const [scope, place] = await Promise.all([
       scopeOf(from.part, from.frame),
-      whereOnPage(from, made),
+      placed(from, window.width),
     ]);
     tellFrame(from, scope);
     const around = scope && { scope };
     const { target, about } = mark;
-    const placed = {
-      target: { ...target, ...around },
-      ...(about && { about: isElsewhere(about) ? { ...about, ...around } : about }),
-    };
-    person.passMark({ gesture, mark: placed, ...where });
+    person.passMark({
+      gesture,
+      mark: {
+        target: { ...target, ...around },
+        ...(about && { about: isElsewhere(about) ? { ...about, ...around } : about }),
+      },
+      ...whereFrom(place, made),
+      path,
+      from: place,
+      ...(scope && { frame: window }),
+    });
   }
 
-  async function act(from: OpenDocument, asked: FromDocument): Promise<void> {
+  const camera = openCamera(async (call) => {
+    const answers = await Promise.all(
+      [...documents].map(({ part, contextId }) =>
+        run(part, contextId, `${nameOfTool}.${call}`, { awaitPromise: true }),
+      ),
+    );
+    return answers.every(({ result }) => result?.value === true);
+  });
+  async function find(from: OpenDocument, asked: FromDocument): Promise<Found> {
+    switch (asked.type) {
+      case "picture":
+        return { content: await camera.take(from.part.protocol, asked.withMarks) };
+      case "read-file": {
+        const content = await person.readFile(asked.id);
+        return content ? { content: Buffer.from(content).toString("base64") } : {};
+      }
+      default:
+        await act(from, asked);
+        return {};
+    }
+  }
+
+  async function act(from: OpenDocument, asked: Exclude<FromDocument, Fetching>): Promise<void> {
     switch (asked.type) {
       case "open":
         used();
@@ -174,9 +204,16 @@ export async function putToolInto(
       case "mark":
         return passMark(from, asked.made);
       case "moved": {
-        const { target } = asked.moved;
-        return person.passMoved({ target, ...(await whereOnPage(from, asked.moved)) });
+        const { target, windowWidth } = asked.moved;
+        const place = await placed(from, windowWidth);
+        return person.passMoved({ target, ...whereFrom(place, asked.moved) });
       }
+      case "keep-file":
+        return person.keepFile({
+          id: asked.id,
+          name: asked.name,
+          content: readFromPage(from.part.protocol, { ...asked, contextId: from.contextId }),
+        });
       default:
         return actForPerson(person, asked);
     }
@@ -221,7 +258,7 @@ export async function putToolInto(
           endTool(part, id);
         }
         const from = documentIn(part, id) ?? openDocument(part, id);
-        void answer(from, asked.request, act(from, asked));
+        void answer(from, asked.request, find(from, asked));
       }
     });
     await Promise.all([

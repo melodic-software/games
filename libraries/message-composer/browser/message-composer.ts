@@ -8,7 +8,7 @@ import {
 
 import type { PasteTarget } from "./attachments/arriving-files.ts";
 import { choosePictures } from "./attachments/image-attachments.ts";
-import type { PictureLimits, PictureSigns } from "./attachments/limits.ts";
+import type { FileLimits, PictureLimits, PictureSigns } from "./attachments/limits.ts";
 import { countLetters } from "./character-count.ts";
 import { attempts, type Deliver, type Written } from "./idempotency-key.ts";
 import { word } from "./strings.ts";
@@ -22,7 +22,7 @@ interface Given {
   readonly hint?: string;
   readonly letters: number;
   readonly draft?: { read(): string; keep(words: string): void };
-  readonly pictures?: PictureLimits | undefined;
+  readonly pictures?: PictureLimits | FileLimits | undefined;
   readonly pictureSigns?: PictureSigns;
   readonly pasteOn?: PasteTarget;
   readonly keys?: readonly { readonly words?: string; readonly deliver: Deliver }[];
@@ -154,15 +154,16 @@ export function openWritingBox(given: Given): WritingBox {
     ),
   );
   const add = chosen?.add ?? [];
-  const isAddAlone = add.length > 0 && keys.length === 0 && beside.length === 0;
+  // Why: without a key that sends, a row below the field would hold little more than the paper clip.
+  const isOneLine = add.length > 0 && keys.length === 0;
   node.append(
-    isAddAlone ? make("div", { class: "writing-line" }, field, ...add) : field,
+    isOneLine ? make("div", { class: "writing-line" }, field, ...add, ...beside) : field,
     make(
       "div",
       { class: "writing-foot" },
-      ...(isAddAlone ? [] : add),
+      ...(isOneLine ? [] : add),
       chosen?.shown,
-      ...beside,
+      ...(isOneLine ? [] : beside),
       make("div", { class: "writing-says" }, letters.node, told),
       ...sendKeys,
     ),

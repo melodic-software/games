@@ -36,7 +36,8 @@ const ofAgent: Readonly<Record<AgentNow["is"] | "lost", IconName | OwnIcon>> = {
   away: "versions",
 };
 /** How far the comments have come that go to a service. */
-export type DeliveryNow = Exclude<Arrival["is"], "taken"> | "ready" | "sending" | "notKept";
+export type DeliveryNow =
+  Exclude<Arrival["is"], "taken"> | "ready" | "sending" | "leftOut" | "notKept";
 export const iconOfDelivery = (is: DeliveryNow): SVGSVGElement =>
   icon({ ready: sent, sending: works }[is as string] ?? lost);
 export const iconOfComment = (status: keyof typeof ofComment): SVGSVGElement =>

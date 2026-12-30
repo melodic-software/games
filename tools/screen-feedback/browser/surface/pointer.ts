@@ -125,7 +125,8 @@ export function openPointer({ host, finder, session, tools, marksFrames, signal 
       mark,
       gesture: { isJoining },
       ...whereIs(look),
-      windowWidth: innerWidth,
+      path: look.path,
+      window: { width: innerWidth, height: innerHeight },
     });
     rest();
   }

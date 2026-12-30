@@ -4,7 +4,7 @@ import type { ReadableStream } from "node:stream/web";
 
 import type { Answers } from "@melodic-software/local-web-server";
 
-import { bundle } from "./bundle.ts";
+import { bundle, type Kind } from "./bundle.ts";
 import { startProcess } from "./call-process.ts";
 import { findStore, makeStore, type Store } from "./find-store.ts";
 import { pathOfTabs } from "./ordinary-tabs.ts";
@@ -16,7 +16,7 @@ import { pathOfTabs } from "./ordinary-tabs.ts";
  */
 export function screenFeedback(folder: string): Answers {
   const store = findStore(folder);
-  let script: Promise<string> | undefined;
+  const scripts = new Map<string, Promise<string>>();
   let starting: Promise<unknown> | undefined;
 
   async function reach(query: URLSearchParams, sent?: unknown): Promise<Response> {
@@ -31,11 +31,15 @@ export function screenFeedback(folder: string): Answers {
       return call(store, query, sent);
     }
   }
+  async function scriptOf(entry: string, kind?: Kind): Promise<Response> {
+    const script = scripts.get(entry) ?? bundle(entry, kind);
+    scripts.set(entry, script);
+    return new Response(await script, { headers: { "content-type": "text/javascript" } });
+  }
   return {
-    "GET /screen-feedback/tool.js": async () => {
-      script ??= bundle("served.ts");
-      return new Response(await script, { headers: { "content-type": "text/javascript" } });
-    },
+    "GET /screen-feedback/tool.js": () => scriptOf("served.ts"),
+    "GET /screen-feedback/picture.js": () =>
+      scriptOf("picture/page-picture.ts", { isModule: true }),
     "GET /screen-feedback/session": ({ query }) => reach(query),
     "POST /screen-feedback/session": ({ query, sent }) => reach(query, sent),
   };

@@ -1,4 +1,5 @@
 import { loadLetters, partStyles } from "@melodic-software/design-system";
+import type { FileLimits, PictureLimits } from "@melodic-software/message-composer";
 
 import type { MovedMark, Places, Push, SessionState } from "../core/contracts.ts";
 import { emptyState, merge, type State } from "../core/log.ts";
@@ -16,9 +17,11 @@ import {
 import { openDesk } from "./desk/desk.ts";
 import { bytesOf, openHost } from "./desk/host.ts";
 import { keepFocus } from "./desk/keep-focus.ts";
+import { openPictures } from "./desk/pictures.ts";
 import { openTheme } from "./desk/theme.ts";
 import { buildWall, isStanding, openDoor } from "./desk/wall.ts";
 import { frameOfEditor, frameTo, marksIn } from "./marks-here.ts";
+import type { PictureWanted } from "./picture/page-picture.ts";
 import { isShortcut } from "./shortcut.ts";
 import type { PanelSlice, Tool, View } from "./slice.ts";
 import { arrow } from "./slices/arrow/arrow.ts";
@@ -30,6 +33,7 @@ import { thread } from "./slices/thread/thread.ts";
 import { write } from "./slices/write/write.ts";
 import { describeFrame } from "./surface/describe.ts";
 import { markLayer } from "./surface/draw-marks.ts";
+import { openHiding } from "./surface/hide.ts";
 import { openPointer } from "./surface/pointer.ts";
 import { openFinder } from "./surface/resolve.ts";
 import { toolKey } from "./tool-key.ts";
@@ -41,9 +45,15 @@ export interface Around {
   readonly connected: (isConnected: boolean) => void;
   readonly framed: (scope: FramesAround) => void;
 }
+/** A page asks it for more than a session does: it also takes the pictures. */
+export interface SessionOfPage extends DocumentSession {
+  takePicture(wanted: PictureWanted): Promise<Blob>;
+  /** Where a program fetches the files by itself. */
+  readonly contentOf?: ToolInPage["contentOf"];
+}
 /** What differs between the ways in which the tool comes to a page. */
 export interface Ways {
-  session(around: Around): DocumentSession;
+  session(around: Around): SessionOfPage;
   /** Stops the world of the page, and lets it go on. */
   holdWorld(isHeld: boolean): void;
   /** Says in the head of the panel how it stands with whoever reads the comments. */
@@ -52,6 +62,10 @@ export interface Ways {
   readonly isAnswered: boolean;
   /** Whether a frame is marked from outside, as one picture, because no tool is in it. */
   readonly marksFrames: boolean;
+  /** What whoever reads the comments takes besides words. */
+  readonly files: FileLimits | PictureLimits;
+  /** What a picture of the page cannot show here. */
+  readonly pictureGaps?: string;
   /** Somebody has just pressed a key for the tool, so the focus goes on in it. */
   readonly takesFocus?: boolean;
 }
@@ -71,6 +85,7 @@ const slicesWith = (reader: PanelSlice): readonly PanelSlice[] => [
   send,
 ];
 const isOutermost = window === top;
+const hiding = openHiding();
 const begunIn = document;
 const isHere = (): boolean => document === begunIn;
 
@@ -86,7 +101,13 @@ function start(ways: Ways, before: LeftBehind | undefined): void {
   } catch (error) {
     if (!Reflect.has(globalThis, nameOfTool)) {
       over.abort();
-      introduce({ leave: () => before, describeFrame, isHere });
+      introduce({
+        leave: () => before,
+        describeFrame,
+        isHere,
+        contentOf: () => undefined,
+        ...hiding,
+      });
     }
     throw error;
   }
@@ -98,7 +119,7 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
   const { signal } = over;
   const door = openDoor();
   const session = ways.session({ isLate: door.isLate, connected, framed });
-  const { holdWorld, isAnswered, marksFrames } = ways;
+  const { holdWorld, marksFrames } = ways;
   const slices = slicesWith(ways.reader);
   const host = openHost(look, signal, removed);
   const finder = openFinder();
@@ -117,6 +138,11 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
     moved: isOutermost ? moveEditor : latestOnly(passMoved),
     frameMoved: session.passFrameMoved,
   });
+  const pictures = openPictures({
+    takePicture: (withMarks) => session.takePicture({ root: host.root, withMarks }),
+    host: host.host,
+    signal,
+  });
   let known: Known | undefined;
   let view: View | undefined;
   let places: Places = {};
@@ -127,7 +153,9 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
   let theme: ReturnType<typeof openTheme> | undefined;
   let style: PageStyle | undefined;
 
-  const desk = isOutermost ? openDesk({ ...host, session, finder, slices, isAnswered }) : undefined;
+  const desk = isOutermost
+    ? openDesk({ ...ways, ...host, session, pictures, finder, slices })
+    : undefined;
   const letsGo = (event: Event): boolean =>
     pointing.isDrawing(event) || (desk?.letsGo(event) ?? false);
   const { isLeaving } = buildWall({
@@ -185,8 +213,8 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
     if (pointing.giveUp()) {
       return;
     }
-    if (desk?.drafts.isWaitingForMark()) {
-      desk.drafts.joinNext(false);
+    if (desk?.drafts.waitsFor()) {
+      desk.stopWaiting();
     } else if (desk?.drafts.now()) {
       void desk.drafts.close();
     } else {
@@ -194,6 +222,14 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
     }
   }
 
+  // Why: a file that misses its field must not take the place of the page.
+  for (const type of ["dragover", "drop"]) {
+    host.root.addEventListener(type, (event) => {
+      if ((event as DragEvent).dataTransfer?.types.includes("Files")) {
+        event.preventDefault();
+      }
+    });
+  }
   host.root.prepend(...pointing.nodes, marks.node);
   host.root.addEventListener("keydown", (event) => {
     if ((event as KeyboardEvent).key === "Escape" && view?.tool !== undefined) {
@@ -306,7 +342,7 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
     }
   }
   function begin(): void {
-    left ??= { unsaved: [] };
+    left ??= { unsaved: [], unstored: new Map() };
     host.open();
     theme = openTheme({
       ...host,
@@ -342,7 +378,13 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
     return last;
   }
 
-  introduce({ leave, describeFrame, isHere });
+  introduce({
+    leave,
+    describeFrame,
+    isHere,
+    contentOf: session.contentOf ?? (() => undefined),
+    ...hiding,
+  });
   // Why: a page that writes itself anew may never say that it is loaded.
   if (document.readyState === "loading" && left === undefined) {
     addEventListener("DOMContentLoaded", begin, { once: true, signal });

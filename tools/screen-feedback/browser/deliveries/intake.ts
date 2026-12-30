@@ -1,9 +1,12 @@
 import { aboutOf, pageOf } from "../../core/about.ts";
 import type { Arrival, Delivery } from "../../core/deliver.ts";
+import { picturesOf, snapshotsOf } from "../../core/files.ts";
 import type { Comment, Reply } from "../../core/generated/feedback-log.ts";
 import { threadIdOf } from "../../core/log.ts";
 import type { WaitingBatch } from "../../core/query.ts";
 import { wordsOf } from "../../core/words.ts";
+import type { Parted } from "../storage/on-the-way.ts";
+import type { Attach, Attached } from "./attach.ts";
 
 export interface Intake {
   readonly endpoint: string;
@@ -22,44 +25,113 @@ const mostBytesToOutlive = 60_000;
 
 const sizeOf = (body: string): number => new TextEncoder().encode(body).length;
 
+interface Pictures {
+  readonly attach: Attach;
+  readonly parted: Parted;
+}
+interface Entry {
+  readonly id: string;
+  readonly message: string;
+  readonly attachments?: Attached["attachments"];
+}
+
 /** The service that writes each comment into an issue. It takes one for each request, so a failure repeats only that one. */
-export function intake({ endpoint, repository, target }: Intake): Delivery {
+export function intake(
+  { endpoint, repository, target }: Intake,
+  { attach, parted }: Pictures,
+): Delivery {
   let bytesOnTheWay = 0;
 
-  function bodyOf({ id, items: [item] }: WaitingBatch): string {
-    const about = { repository, ...(target !== undefined && { targetNumber: target }) };
-    const said = { id: id.replace(/^urn:uuid:/, ""), ...about, ...tell(item) };
-    return JSON.stringify(said);
-  }
+  const bodyOf = (entry: Entry): string =>
+    JSON.stringify({
+      repository,
+      ...(target !== undefined && { targetNumber: target }),
+      ...entry,
+    });
   const fits = (body: string): boolean => bytesOnTheWay + sizeOf(body) <= mostBytesToOutlive;
 
-  return {
-    outlivesPage: (batch) => fits(bodyOf(batch)),
-    async send(batch) {
-      const body = bodyOf(batch);
-      const keepalive = fits(body);
-      const counted = keepalive ? sizeOf(body) : 0;
-      bytesOnTheWay += counted;
-      try {
-        const response = await fetch(endpoint, {
-          method: "POST",
-          credentials: "include",
-          headers: { "content-type": "application/json" },
-          body,
-          keepalive,
-          // Why: where a sign-in has ended, the way leads to a page elsewhere, and nobody could follow it from here.
-          redirect: "manual",
-          signal: AbortSignal.timeout(patienceMilliseconds),
-        });
-        return await arrivalOf(response);
-      } catch {
-        return { is: "unknown" };
-      } finally {
-        bytesOnTheWay -= counted;
+  async function post(entry: Entry, signal: AbortSignal): Promise<Arrival> {
+    const body = bodyOf(entry);
+    const keepalive = fits(body);
+    const counted = keepalive ? sizeOf(body) : 0;
+    bytesOnTheWay += counted;
+    try {
+      const response = await fetch(endpoint, {
+        method: "POST",
+        credentials: "include",
+        headers: { "content-type": "application/json" },
+        body,
+        keepalive,
+        // Why: where a sign-in has ended, the way leads to a page elsewhere, and nobody could follow it from here.
+        redirect: "manual",
+        signal,
+      });
+      return await arrivalOf(response);
+    } catch {
+      return { is: "unknown" };
+    } finally {
+      bytesOnTheWay -= counted;
+    }
+  }
+
+  // Why: the words matter most, so a service that takes no pictures still gets them.
+  async function sendWhole(batch: WaitingBatch, signal: AbortSignal): Promise<Arrival> {
+    const { attachments, leftOut } = await attach(batch.items[0]);
+    if (attachments.length > 0) {
+      const arrival = await post({ ...wordsIn(batch, missing(leftOut)), attachments }, signal);
+      if (arrival.is !== "refused") {
+        return arrival.is === "taken" ? { ...arrival, hasLeftOut: leftOut > 0 } : arrival;
       }
+    }
+    const all = attachments.length + leftOut;
+    const arrival = await post(wordsIn(batch, missing(all)), signal);
+    return arrival.is === "taken" ? { ...arrival, hasLeftOut: all > 0 } : arrival;
+  }
+  async function sendParted(batch: WaitingBatch, signal: AbortSignal): Promise<Arrival> {
+    const words = await post(wordsIn(batch, picturesFollow), signal);
+    if (words.is !== "taken") {
+      return words;
+    }
+    const [item] = batch.items;
+    const { attachments, leftOut } = await attach(item);
+    const said = [`Pictures for ${nameOf(item)}`, ...missing(leftOut)];
+    const entry = { id: `${idOf(batch)}-pictures`, message: said.join("\n"), attachments };
+    const pictures = attachments.length > 0 ? await post(entry, signal) : words;
+    if (pictures.is !== "taken" && pictures.is !== "refused") {
+      return pictures;
+    }
+    parted.delete(batch.id);
+    return { is: "taken", hasLeftOut: leftOut > 0 || pictures.is === "refused" };
+  }
+
+  return {
+    outlivesPage: (batch) => fits(bodyOf(wordsIn(batch, picturesFollow))),
+    async send(batch, isLeaving) {
+      // Why: a second window may send it when this time is over, so both requests share it.
+      const signal = AbortSignal.timeout(patienceMilliseconds);
+      const [item] = batch.items;
+      if (picturesOf(item).length === 0) {
+        const arrival = await post(wordsIn(batch), signal);
+        // Why: each snapshot has a picture, unless the page could not be drawn.
+        const hasLeftOut = snapshotsOf(item).length > 0;
+        return arrival.is === "taken" ? { ...arrival, hasLeftOut } : arrival;
+      }
+      if (isLeaving) {
+        parted.add(batch.id);
+      }
+      return parted.has(batch.id) ? sendParted(batch, signal) : sendWhole(batch, signal);
     },
   };
 }
+
+const picturesFollow = ["Its pictures follow in an entry of their own."];
+const missing = (count: number): readonly string[] =>
+  count > 0 ? [`Pictures that are missing here: ${count}`] : [];
+const idOf = ({ id }: WaitingBatch): string => id.replace(/^urn:uuid:/, "");
+const wordsIn = (batch: WaitingBatch, notes: readonly string[] = []): Entry => ({
+  id: idOf(batch),
+  ...tell(batch.items[0], notes),
+});
 
 async function arrivalOf(response: Response): Promise<Arrival> {
   const { status, headers, type } = response;
@@ -88,9 +160,9 @@ const snapshotOf = ({ target: [{ state }] }: Comment) =>
   typeof state === "object" ? state["sf:snapshot"] : undefined;
 
 // Why: the service cuts what is too long at the end, so the words of the person come first.
-function tell(item: Comment | Reply) {
+function tell(item: Comment | Reply, notes: readonly string[]) {
   const words = wordsOf(item).trim();
-  const context = contextOf(item).join("\n");
+  const context = [...contextOf(item), ...notes].join("\n");
   const message = [words, context].filter(Boolean).join("\n\n");
   if (item.motivation === "replying") {
     return { message };
@@ -103,6 +175,11 @@ function tell(item: Comment | Reply) {
   };
 }
 const shortId = (id: string): string => id.slice(-12);
+
+const nameOf = (item: Comment | Reply): string =>
+  item.motivation === "replying"
+    ? `reply ${shortId(item.id)}`
+    : `comment ${shortId(threadIdOf(item))}`;
 
 function contextOf(item: Comment | Reply): string[] {
   const name = shortId(threadIdOf(item));

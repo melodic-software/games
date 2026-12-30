@@ -9,8 +9,7 @@
   "files.add": "Add files",
   "files.addHow": "Add files: choose them, paste them, or drop them here",
   "files.leaveOut": "Leave out {$name}",
-  "files.kinds": "{$name} cannot go with it. Its kind of file is not taken here, or it cannot be read.",
-  "files.tooLarge": "{$name} is too large to go with it.",
+  "files.tooLarge": "{$name} exceeds the limit of {$most} MB.",
   "files.most": "At most {$most} files fit here.",
 
   "letters.left": "Letters left: {$count}",

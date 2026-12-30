@@ -6,11 +6,13 @@ import { setImmediate } from "node:timers/promises";
 
 import * as fc from "fast-check";
 
+import type { Attach } from "../browser/deliveries/attach.ts";
 import { intake, patienceMilliseconds } from "../browser/deliveries/intake.ts";
 import { indexedDbStorage } from "../browser/storage/indexed-db.ts";
-import { onTheWayIn } from "../browser/storage/on-the-way.ts";
+import { onTheWayIn, partedIn } from "../browser/storage/on-the-way.ts";
 import type { PersonSession, Storage } from "../core/contracts.ts";
 import { type Deliveries, type OnTheWay, openDeliveries } from "../core/deliver.ts";
+import { picturesOf } from "../core/files.ts";
 import { comment, id, reply, target, withdrawn } from "../core/fixtures/conversation.ts";
 import { openWithOneTab, windowIn } from "../core/fixtures/window.ts";
 import { memoryStorage } from "../core/memory-storage.ts";
@@ -36,15 +38,16 @@ beforeEach(() => {
   service = smallService();
   globalThis.fetch = async (_address, init) => {
     const body = String(init?.body);
+    const { id: name } = JSON.parse(body) as { id: string };
     requests += 1;
-    asked.add(body);
+    asked.add(name);
     // Why: the real service can count two requests with one id that arrive at the same moment.
-    meetings += Number(onTheirWay.has(body));
-    onTheirWay.add(body);
+    meetings += Number(onTheirWay.has(name));
+    onTheirWay.add(name);
     await setImmediate();
     const answer = service.answer(body);
     await setImmediate();
-    onTheirWay.delete(body);
+    onTheirWay.delete(name);
     if (!answer) {
       throw new TypeError("The network failed.");
     }
@@ -81,15 +84,27 @@ async function openWindow(storage: Storage, name = "delivery") {
     drop: whileHere(storage.drop),
     giveNumber: whileHere(storage.giveNumber),
   };
-  const { person, agent } = await openWithOneTab(own, { itemsInBatch: 1 });
+  const { person, agent } = await openWithOneTab(own, {
+    itemsInBatch: 1,
+    keepsFiles: "until-taken",
+  });
   let now: Deliveries | undefined;
   const { deliver, tryAgain, sendBeforeLeaving } = openDeliveries({
     agent,
-    delivery: intake({
-      endpoint: "http://service/v1/intake",
-      repository: "example/app",
-      target: 12,
-    }),
+    delivery: intake(
+      { endpoint: "http://service/v1/intake", repository: "example/app", target: 12 },
+      {
+        // Why: a page that is gone sends nothing more.
+        attach: async (item) => {
+          const attached = await attach(item);
+          if (isGone) {
+            throw new Error("The page is gone.");
+          }
+          return attached;
+        },
+        parted: partedIn(name),
+      },
+    ),
     onTheWay,
     alone: async (act) => navigator.locks.request(name, act),
     changed: (next) => {
@@ -111,6 +126,37 @@ async function openWindow(storage: Storage, name = "delivery") {
 }
 const sendAll = (person: PersonSession, shown: ReturnType<typeof windowIn>): Promise<void> =>
   person.send(shown().unsent.map((item) => item.id));
+const marked = (number: number, words: string) =>
+  comment(number, words, {
+    target: [
+      {
+        ...target(number + 30),
+        state: {
+          type: "TimeState",
+          id: id(number + 50),
+          sourceDate: "2026-12-30T12:00:00.000Z",
+          "sf:marked": id(number + 70),
+          "sf:snapshot": {
+            address: "https://example.org/parcels",
+            window: { width: 1280, height: 800, pixelRatio: 1 },
+          },
+        },
+      },
+    ],
+  });
+const onePixel =
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
+const attach: Attach = async (item) => {
+  await setImmediate();
+  const attachments = picturesOf(item).map(({ id: file, format }) => ({
+    filename: `${file.slice(-2)}.png`,
+    mimeType: format,
+    bytesBase64: onePixel,
+  }));
+  return { attachments, leftOut: 0 };
+};
+const picturesThatCame = (): string[] =>
+  service.entries.flatMap(({ attachments = [] }) => attachments.map(({ filename }) => filename));
 let visits = 0;
 async function stepsOf(count: number): Promise<void> {
   for (let at = 0; at < count; at += 1) {
@@ -124,7 +170,9 @@ async function answersCome(): Promise<void> {
   }
 }
 const firstLines = (): string[] =>
-  service.entries.map(({ message }) => message.split("\n")[0] ?? "");
+  service.entries
+    .filter((entry) => !entry.id.endsWith("-pictures"))
+    .map(({ message }) => message.split("\n")[0] ?? "");
 
 test("of four comments each arrives once, also when the answer to the second is lost", async () => {
   const { person, shown, deliver, now } = await openWindow(memoryStorage());
@@ -134,9 +182,14 @@ test("of four comments each arrives once, also when the answer to the second is 
   await sendAll(person, shown);
   service.faults.push(...([undefined, "lost-answer"] as Fault[]));
   await deliver();
-  assert.deepEqual(now(), { isSending: false, refused: [], trouble: { is: "unknown" } });
+  assert.deepEqual(now(), {
+    isSending: false,
+    refused: [],
+    incomplete: [],
+    trouble: { is: "unknown" },
+  });
   await deliver();
-  assert.deepEqual(now(), { isSending: false, refused: [] });
+  assert.deepEqual(now(), { isSending: false, refused: [], incomplete: [] });
   assert.deepEqual(firstLines(), ["Words 1", "Words 2", "Words 3", "Words 4"]);
 });
 
@@ -193,7 +246,10 @@ test("the service can name the time in seconds or as a date, also when it is onl
   const soon = new Date(Date.now() + 90_000).toISOString();
   // Why: such a date has whole seconds.
   const date = new Date(soon.replace(/\.\d+/, ""));
-  const { send } = intake({ endpoint: "http://service/", repository: "example/app" });
+  const { send } = intake(
+    { endpoint: "http://service/", repository: "example/app" },
+    { attach, parted: partedIn("times") },
+  );
   for (const [status, said, arrival] of [
     [429, "90", { is: "full", until: soon }],
     [429, date.toUTCString(), { is: "full", until: date.toISOString() }],
@@ -204,7 +260,7 @@ test("the service can name the time in seconds or as a date, also when it is onl
     globalThis.fetch = async () =>
       new Response("{}", { status, headers: said ? { "retry-after": said } : {} });
     const batch = { id: id(9), created: soon, items: [comment(1, "Wider")] } as const;
-    assert.deepEqual(await send({ ...batch, items: [...batch.items] }), arrival);
+    assert.deepEqual(await send({ ...batch, items: [...batch.items] }, false), arrival);
   }
 });
 
@@ -222,6 +278,55 @@ test("the person hears why a comment still waits", async () => {
     const told = now()?.trouble;
     assert.match([told?.is, told?.is === "full" && told.until].filter(Boolean).join(" "), trouble);
   }
+});
+
+test("the pictures of a comment go with it, and a service that takes none gets the words", async () => {
+  const { person, shown, deliver, now } = await openWindow(memoryStorage());
+  await person.keep(marked(1, "Wider"));
+  await sendAll(person, shown);
+  await deliver();
+  assert.deepEqual([firstLines(), picturesThatCame()], [["Wider"], ["71.png"]]);
+  assert.deepEqual(now()?.incomplete, []);
+  service.takes.pictures = false;
+  await person.keep(marked(2, "Greener"));
+  await sendAll(person, shown);
+  await deliver();
+  assert.deepEqual(firstLines(), ["Wider", "Greener"]);
+  assert.match(service.entries.at(-1)?.message ?? "", /\nPictures that are missing here: 1$/);
+  assert.equal(now()?.incomplete.length, 1);
+});
+
+test("the words of a page that is left go out at once, and the next visit sends the pictures", async () => {
+  const storage = memoryStorage();
+  const first = await openWindow(storage);
+  await first.person.keep(marked(1, "Wider"));
+  await sendAll(first.person, first.shown);
+  service.faults.push("lost-answer");
+  first.end();
+  await answersCome();
+  assert.deepEqual([firstLines(), picturesThatCame()], [["Wider"], []]);
+  const next = await openWindow(storage);
+  mock.timers.tick(patienceMilliseconds);
+  await next.deliver();
+  assert.deepEqual([firstLines(), picturesThatCame()], [["Wider"], ["71.png"]]);
+  assert.match(service.entries.at(-1)?.message ?? "", /^Pictures for comment 000000000001$/);
+});
+
+test("a browser keeps the files only of what still waits", async () => {
+  const storage = memoryStorage();
+  const { person, shown, deliver } = await openWindow(storage);
+  await person.keep(marked(1, "Wider"));
+  await sendAll(person, shown);
+  await deliver();
+  await person.keep(marked(2, "Greener"));
+  await sendAll(person, shown);
+  await person.keep(marked(3, "Rounder"));
+  let kept: readonly string[] = [];
+  const keepOnlyFiles = async (named: ReadonlySet<string>): Promise<void> => {
+    kept = [...named];
+  };
+  await openWindow({ ...storage, keepOnlyFiles });
+  assert.deepEqual(kept, [id(72), id(73)]);
 });
 
 test("the service gets the words first, and then what they are about", async () => {
@@ -274,7 +379,7 @@ test("a page that is left sends all that waits at once, and the next visit count
         const storage = await indexedDbStorage(place);
         const first = await openWindow(storage, `${place} delivery`);
         for (const [index, said] of words.entries()) {
-          await first.person.keep(comment(index + 1, said));
+          await first.person.keep((index % 2 === 0 ? marked : comment)(index + 1, said));
         }
         let isSent = false;
         void sendAll(first.person, first.shown).then(
@@ -287,7 +392,8 @@ test("a page that is left sends all that waits at once, and the next visit count
         await stepsOf(stepsBeforeClosing);
         first.end();
         if (isSent && given.every((fault) => fault === null)) {
-          assert.equal(asked.size, count, "nothing waits for the next visit");
+          const words = [...asked].filter((name) => !name.endsWith("-pictures"));
+          assert.equal(words.length, count, "no words wait for the next visit");
         }
         await stepsOf(stepsBeforeNextVisit);
 
@@ -299,10 +405,15 @@ test("a page that is left sends all that waits at once, and the next visit count
         mock.timers.tick(patienceMilliseconds * 2);
         await sendAll(second.person, second.shown);
         await second.tryAgain();
-        assert.equal(service.entries.length, count, "none arrives twice");
+        assert.equal(firstLines().length, count, "none arrives twice");
+        const pictures = new Set(picturesThatCame());
+        // Why: a service that refuses a comment with pictures gets it once more without them.
+        if (!given.includes("refused")) {
+          assert.equal(pictures.size, Math.ceil(count / 2), "each picture arrives");
+        }
         assert.deepEqual(new Set(firstLines()), new Set(words), "all arrive");
         assert.equal(meetings, 0, "none is sent while it is still on its way");
-        assert.deepEqual(second.now(), { isSending: false, refused: [] });
+        assert.partialDeepStrictEqual(second.now(), { isSending: false, refused: [] });
         storage[Symbol.dispose]();
         storageOfNext[Symbol.dispose]();
       },
@@ -339,7 +450,7 @@ test("what a page that is gone had sent goes out again by itself when no answer 
   const next = await openWindow(storage);
   await next.deliver();
   await answersCome();
-  assert.deepEqual([requests, next.now()], [1, { isSending: true, refused: [] }]);
+  assert.deepEqual([requests, next.now()], [1, { isSending: true, refused: [], incomplete: [] }]);
   mock.timers.tick(patienceMilliseconds);
   assert.deepEqual(await valueAtLast(async () => firstLines(), ["Wider"]), ["Wider"]);
 });
@@ -414,7 +525,7 @@ class TwoWindows {
   }
   async #write({ person }: Window, number: number): Promise<void> {
     const words = `${number}, after "${this.#lastWords.get(number) ?? ""}"`;
-    await person.keep(comment(number, words));
+    await person.keep((number % 2 === 0 ? marked : comment)(number, words));
     this.#lastWords.set(number, words);
   }
   async take({ window: index, act, fault, isWaitedFor }: Step): Promise<void> {
@@ -458,7 +569,7 @@ class TwoWindows {
     mock.timers.tick(patienceMilliseconds);
     await deliver();
     close();
-    assert.deepEqual(now(), { isSending: false, refused: [] });
+    assert.deepEqual(now(), { isSending: false, refused: [], incomplete: [] });
     return [...this.#lastWords.values()];
   }
 }

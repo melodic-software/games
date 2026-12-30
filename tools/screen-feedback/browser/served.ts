@@ -1,15 +1,21 @@
+import { limits } from "../core/limits.ts";
 import { openFeedback } from "./open-feedback.ts";
+import { pictureFrom } from "./picture/load-picture.ts";
 import { hearPlace } from "./places/hear-place.ts";
 import { sessionOverHttp } from "./sessions/over-http.ts";
 import { presence } from "./slices/presence/presence.ts";
+import { word } from "./strings.ts";
 
 const address = document.currentScript?.getAttribute("src") ?? "";
-const session = new URL("session", new URL(address, document.baseURI)).href;
+const beside = (name: string): string => new URL(name, new URL(address, document.baseURI)).href;
+const takePicture = pictureFrom(beside("picture.js"));
 
 openFeedback({
-  session: (around) => sessionOverHttp(session, around),
+  session: (around) => ({ ...sessionOverHttp(beside("session"), around), takePicture }),
   holdWorld: hearPlace(),
   reader: presence,
   isAnswered: true,
   marksFrames: true,
+  files: { most: limits.files, mostBytes: limits.fileBytes },
+  pictureGaps: word("picture.gaps"),
 });

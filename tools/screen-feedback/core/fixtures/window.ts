@@ -1,15 +1,12 @@
 import type { PersonSession, SessionState, Storage } from "../contracts.ts";
 import { memorySettings } from "../memory-storage.ts";
 import { openSettings } from "../open-settings.ts";
-import { openSession } from "../session.ts";
+import { openSession, type Reader } from "../session.ts";
 import { shownAfter } from "../session-state.ts";
 
-export async function openWithOneTab(
-  storage: Storage,
-  limits?: { readonly itemsInBatch?: number },
-) {
+export async function openWithOneTab(storage: Storage, reader?: Reader) {
   const settings = openSettings(memorySettings());
-  const { openTab, agent } = await openSession(storage, settings, limits);
+  const { openTab, agent } = await openSession(storage, settings, reader);
   return { openTab, agent, settings, person: openTab() };
 }
 

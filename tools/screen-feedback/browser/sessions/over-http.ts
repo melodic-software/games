@@ -1,11 +1,24 @@
-import { errorIn } from "../../core/asked.ts";
+import { errorOf } from "../../core/asked.ts";
 import type { Push } from "../../core/contracts.ts";
-import type { Asked, DocumentSession, Outcome } from "../../core/wire.ts";
+import { Refused } from "../../core/refused.ts";
+import type {
+  Asked,
+  DocumentSession,
+  Done,
+  FilePiece,
+  Outcome,
+  UnstoredFile,
+} from "../../core/wire.ts";
+import { fromBase64, toBase64 } from "../base64.ts";
 import type { Around } from "../open-feedback.ts";
 import { sessionByAsking } from "./by-asking.ts";
 
 const nextTryMilliseconds = 1000;
 const nameOfTab = "screen-feedback tab";
+// Why: in Base64 it is a third larger, and the server of a project takes 2 MB at once unless it says otherwise.
+const pieceBytes = 1_000_000;
+
+type AskedOverHttp = Asked | FilePiece;
 
 /**
  * The session of the person, reached through the server that the page came from. What does not
@@ -40,7 +53,7 @@ export function sessionOverHttp(address: string, { connected }: Around): Documen
       nextTry = setTimeout(connect, nextTryMilliseconds);
     }
   }
-  async function arrive(asked: Asked): Promise<Outcome> {
+  async function arrive(asked: AskedOverHttp): Promise<Outcome> {
     for (;;) {
       await ready.promise;
       const outcome = await outcomeIfTaken(session, asked);
@@ -50,19 +63,45 @@ export function sessionOverHttp(address: string, { connected }: Around): Documen
       lost();
     }
   }
-  function ask(asked: Asked): Promise<void> {
+  function ask(asked: AskedOverHttp): Promise<Done> {
     const done = last.then(async () => {
-      const error = errorIn(await arrive(asked));
-      if (error) {
-        throw error;
+      const outcome = await arrive(asked);
+      if (!outcome.isDone) {
+        throw errorOf(outcome);
       }
+      return outcome;
     });
     last = done.catch(() => undefined);
     return done;
   }
+  async function keepInPieces(id: string, { name, content }: UnstoredFile): Promise<void> {
+    const file = await content;
+    const { size: bytes } = file;
+    let from = 0;
+    do {
+      const piece = await toBase64(file.slice(from, from + pieceBytes));
+      await ask({ type: "file-piece", id, name, from, bytes, content: piece });
+      from += pieceBytes;
+    } while (from < bytes);
+  }
 
   return {
     ...sessionByAsking(ask),
+    async keepFile(id, file) {
+      try {
+        await keepInPieces(id, file);
+      } catch (error) {
+        if (error instanceof Refused) {
+          throw error;
+        }
+        // Why: a session that was started again meanwhile does not know the pieces before.
+        await keepInPieces(id, file);
+      }
+    },
+    async readFile(id) {
+      const { content } = await ask({ type: "read-file", id });
+      return content === undefined ? undefined : new Blob([fromBase64(content)]);
+    },
     open(listener, signal) {
       hear = listener;
       connect();
@@ -76,7 +115,7 @@ export function sessionOverHttp(address: string, { connected }: Around): Documen
   };
 }
 
-async function outcomeIfTaken(session: URL, asked: Asked): Promise<Outcome | undefined> {
+async function outcomeIfTaken(session: URL, asked: AskedOverHttp): Promise<Outcome | undefined> {
   try {
     const response = await fetch(session, {
       method: "POST",

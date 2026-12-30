@@ -1,10 +1,14 @@
 import type { PersonSession } from "./contracts.ts";
 import { Refused } from "./refused.ts";
-import type { Asked, Outcome } from "./wire.ts";
+import type { Asked, Done, Outcome } from "./wire.ts";
 
 // Why: these need to know where a document is, so each way to a document answers them itself.
 type OfDocument = "check" | "mark" | "moved" | "open" | "used";
-export type AskedOfPerson = Exclude<Asked, { readonly type: OfDocument }>;
+type OfFiles = "keep-file" | "read-file" | "picture";
+export type AskedOfPerson = Exclude<Asked, { readonly type: OfDocument | OfFiles }>;
+export type AskedOfPage = Exclude<Asked, { readonly type: OfFiles }>;
+/** What an outcome brings back. */
+export type Found = Omit<Done, "isDone">;
 
 /** Does what a document asks for, whatever way it came. */
 export async function act(person: PersonSession, asked: AskedOfPerson): Promise<void> {
@@ -33,14 +37,14 @@ export async function act(person: PersonSession, asked: AskedOfPerson): Promise<
 }
 
 /** The same for a tool that is in one document only, so a mark is where that document says. */
-export async function actForPage(person: PersonSession, asked: Asked): Promise<void> {
+export async function actForPage(person: PersonSession, asked: AskedOfPage): Promise<void> {
   switch (asked.type) {
     case "open":
     case "used":
     case "check":
       return;
     case "mark":
-      return person.passMark(asked.made);
+      return person.passMark({ ...asked.made, from: { x: 0, y: 0, scale: 1 } });
     case "moved":
       return person.passMoved(asked.moved);
     default:
@@ -50,12 +54,11 @@ export async function actForPage(person: PersonSession, asked: Asked): Promise<v
 
 /** A refusal travels as a code. Any other error stays on this side, and is told to whoever looks after the program. */
 export async function outcomeOf(
-  done: Promise<void>,
+  done: Promise<Found | undefined>,
   failed: (error: unknown) => void,
 ): Promise<Outcome> {
   try {
-    await done;
-    return { isDone: true };
+    return { isDone: true, ...(await done) };
   } catch (error) {
     if (error instanceof Refused) {
       const { reason, about } = error;
@@ -67,10 +70,6 @@ export async function outcomeOf(
 }
 
 /** The other end: the outcome as whoever asked would have met it without a way between. */
-export function errorIn(outcome: Outcome): Error | undefined {
-  if (outcome.isDone) {
-    return undefined;
-  }
-  const { refused } = outcome;
+export function errorOf({ refused }: Exclude<Outcome, Done>): Error {
   return refused ? new Refused(refused.reason, refused.about) : new Error("It was not stored.");
 }

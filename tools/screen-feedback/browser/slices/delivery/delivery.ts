@@ -24,17 +24,15 @@ export function delivery(notice: string) {
     picture,
     make("span", { class: "presence-says whole" }, head, more),
   );
-  let now: Deliveries = { isSending: false, refused: [] };
+  let now: Deliveries = { isSending: false, refused: [], incomplete: [] };
   const warn = warnOfLoss();
   let isKept = true;
   let drafts: Drafts | undefined;
   let view: View | undefined;
   let again: HTMLElement | undefined;
 
-  function numbersOfRefused(): string {
-    const comments = now.refused.flatMap((id) => [
-      ...(view?.state.batches.get(id)?.comments ?? []),
-    ]);
+  function numbersOf(batches: readonly string[]): string {
+    const comments = batches.flatMap((id) => [...(view?.state.batches.get(id)?.comments ?? [])]);
     return comments.flatMap((id) => view?.comments.get(id)?.number ?? []).join(", ");
   }
   function shownNow(): DeliveryNow {
@@ -46,6 +44,9 @@ export function delivery(notice: string) {
     }
     if (now.refused.length > 0) {
       return "refused";
+    }
+    if (now.incomplete.length > 0) {
+      return "leftOut";
     }
     return isKept ? "ready" : "notKept";
   }
@@ -67,11 +68,16 @@ export function delivery(notice: string) {
         return [word("delivery.sending"), isKept ? notice : word("delivery.notKept")];
       case "refused":
         return [
-          word("delivery.refused", { numbers: numbersOfRefused() }),
+          word("delivery.refused", { numbers: numbersOf(now.refused) }),
           word("delivery.refused.more"),
         ];
+      case "leftOut":
+        return [
+          word("delivery.leftOut", { numbers: numbersOf(now.incomplete) }),
+          word("delivery.leftOut.more"),
+        ];
       default:
-        return [notice, isKept ? "" : word("delivery.notKept")];
+        return [notice, isKept ? word("delivery.picture") : word("delivery.notKept")];
     }
   }
   function isAtRisk(): boolean {

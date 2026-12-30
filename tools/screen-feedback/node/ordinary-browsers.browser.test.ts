@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { suite, test } from "node:test";
 
 import type { Page } from "playwright-core";
@@ -6,6 +7,7 @@ import type { Page } from "playwright-core";
 import { goodTag, serveHosted } from "./fixtures/hosted-site.ts";
 import { type Kind, kinds, newProfile, whyNot } from "./fixtures/ordinary-browsers.ts";
 import { type Person, personAt } from "./fixtures/person.ts";
+import { seePicture } from "./fixtures/picture.ts";
 import { heardBy } from "./fixtures/places.ts";
 import { serveWithTool } from "./fixtures/served-site.ts";
 import { valueAtLast } from "./fixtures/value-at-last.ts";
@@ -59,6 +61,22 @@ async function pointAt(page: Page, person: Person, selector: string): Promise<vo
   const box = await page.locator(selector).boundingBox();
   await person.mark((box?.x ?? 0) + (box?.width ?? 0) / 2, (box?.y ?? 0) + (box?.height ?? 0) / 2);
 }
+
+// Why: person.mark waits for the tool in each frame, and here no tool comes into them.
+async function pointOn(page: Page, person: Person, x: number, y: number): Promise<void> {
+  await person.press("Point");
+  await page.waitForFunction(() => getComputedStyle(document.body).cursor === "crosshair");
+  await page.mouse.click(x, y);
+  await person.sees("Add");
+}
+const dropPlan = (person: Person): Promise<unknown> =>
+  person.look((root) => {
+    const dataTransfer = new DataTransfer();
+    const bytes = Uint8Array.from({ length: 2_500_000 }, (_, at) => at % 251);
+    dataTransfer.items.add(new File([bytes], "plan.pdf", { type: "application/pdf" }));
+    const options = { dataTransfer, bubbles: true, composed: true, cancelable: true };
+    root.activeElement?.dispatchEvent(new DragEvent("drop", options));
+  });
 
 for (const kind of kinds) {
   const here = { skip: whyNot(kind), timeout: 60_000 };
@@ -167,7 +185,8 @@ for (const kind of kinds) {
         heard.filter((one) => !/ (Alt|Shift)$/.test(one)),
         [],
       );
-      assert.equal(loaded.length, 2);
+      const picture = await valueAtLast(async () => loaded.length, 3);
+      assert.equal(picture, 3, "what draws a picture comes with the first one");
     });
 
     test("a tool that did not load can be asked for again", here, async () => {
@@ -246,6 +265,98 @@ for (const kind of kinds) {
       },
     );
 
+    for (const path of ["/secrets", "/hidden", "/strict"]) {
+      test(
+        `a picture of ${path} goes with a comment, and shows nothing private`,
+        here,
+        async () => {
+          await using cleanUp = new AsyncDisposableStack();
+          const { open, service, profile } = await openHosted(kind, cleanUp);
+          const { page, person } = await open(path);
+          await page.evaluate(() => scrollTo(0, 60));
+          const loads = await page.evaluate(() => Reflect.get(globalThis, "loads"));
+          await pointOn(page, person, 500, 30);
+          await person.write("Look");
+          await page.keyboard.press("Control+Enter");
+          await person.sees("Sent");
+          const [{ filename, bytesBase64 } = assert.fail("There is no picture.")] =
+            service.entries[0]?.attachments ?? [];
+          const browser = profile.browser() ?? assert.fail("The browser is gone.");
+          const picture = await seePicture(browser, Buffer.from(bytesBase64, "base64"));
+          assert.equal(filename, "picture-1.png");
+          assert.deepEqual([picture.width, picture.height], [1280, 800]);
+          assert.equal(picture.count("#ff0000"), 0);
+          assert.ok(picture.count("#0000ff") > 0, "the rest can be seen");
+          const ink = await person.look((root) =>
+            getComputedStyle(root.host).getPropertyValue("--ink").trim(),
+          );
+          assert.ok(picture.count(ink) > 0, "the mark can be seen");
+          assert.equal(
+            await page.evaluate(() => Reflect.get(globalThis, "loads")),
+            loads,
+            "no frame of the page has loaded again",
+          );
+        },
+      );
+    }
+
+    test("a page that shows a private part in spite of all gets no picture", here, async () => {
+      await using cleanUp = new AsyncDisposableStack();
+      const { open, service } = await openHosted(kind, cleanUp);
+      const { page, person } = await open("/stubborn");
+      await pointOn(page, person, 500, 300);
+      await person.write("Look");
+      await page.keyboard.press("Control+Enter");
+      await person.sees("Sent, but not all pictures: comment 1");
+      assert.equal(service.entries[0]?.attachments, undefined);
+    });
+
+    test("a picture waits through a lost connection and a reload", here, async () => {
+      await using cleanUp = new AsyncDisposableStack();
+      const { open, service, profile } = await openHosted(kind, cleanUp);
+      const { page, person } = await open("/page");
+      await person.press("Say what you want");
+      await person.write("Look");
+      await person.press("Take a screenshot");
+      await person.sees("can be missing");
+      await person.press("Visible page");
+      const pictures = (): Promise<number> =>
+        person.look((root) => root.querySelectorAll(".desk .writing-drop").length);
+      assert.equal(await valueAtLast(pictures, 1), 1);
+      await person.seesNoLonger("Saving file");
+      await page.reload();
+      await toolStands(page);
+      await profile.route("**/v1/intake", (route) => route.abort());
+      await person.press("Send all");
+      await person.sees("Not arrived yet");
+      await profile.unroute("**/v1/intake");
+      await person.press("Try again");
+      await person.sees("Sent");
+      const [entry, ...others] = service.entries;
+      assert.equal(others.length, 0);
+      assert.deepEqual(
+        entry?.attachments?.map(({ filename }) => filename),
+        ["picture-1.png", "picture-2.png"],
+      );
+    });
+
+    test("only pictures can be added, and the tool says so", here, async () => {
+      await using cleanUp = new AsyncDisposableStack();
+      const { open, service } = await openHosted(kind, cleanUp);
+      service.takes.pictures = false;
+      const { page, person } = await open("/page");
+      await pointAt(page, person, "#save");
+      await person.write("Look");
+      await dropPlan(person);
+      await person.sees("Only PNG, JPEG and WebP pictures can go with it.");
+      await page.keyboard.press("Control+Enter");
+      await person.sees("Sent, but not all pictures: comment 1");
+      assert.deepEqual(
+        service.entries.map(({ message }) => message.split("\n")[0]),
+        ["Look"],
+      );
+    });
+
     test("the page hears nothing, and words that are dictated may come late", here, async () => {
       await using cleanUp = new AsyncDisposableStack();
       const { open } = await openHosted(kind, cleanUp);
@@ -262,6 +373,7 @@ for (const kind of kinds) {
       assert.equal(await person.words("Comment"), "This is too small and too pale");
       await page.keyboard.press("Control+Enter");
       await person.seesNoLonger("Add");
+      await person.sees("Sent");
       await page.keyboard.insertText("Make it green");
       assert.equal(await person.words("Reply"), "Make it green");
       assert.deepEqual((await heardBy(page)).slice(before), []);
@@ -342,6 +454,33 @@ for (const kind of kinds) {
       await person.sees("Bigger");
       const comments = (await ask({ word: "comments" })).comments as readonly unknown[];
       assert.equal(comments.length, 1);
+    });
+
+    test("pictures of the page and large files reach the agent as they are", here, async () => {
+      await using cleanUp = new AsyncDisposableStack();
+      const page = await (await newProfile(kind, cleanUp)).newPage();
+      const { address, ask } = await serveWithTool(cleanUp);
+      await page.goto(`${address}secrets`);
+      const person = await personAt(page);
+      await pointOn(page, person, 500, 30);
+      await person.write("Look");
+      await dropPlan(person);
+      await person.sees("plan.pdf");
+      await page.keyboard.press("Control+Enter");
+      await person.sees("Sent");
+      const { comment } = await ask({ word: "comments", comment: "c1" });
+      const { files, pictures } = comment as {
+        readonly files: readonly [{ readonly path: string }];
+        readonly pictures: readonly [{ readonly marked: string }];
+      };
+      const content = readFileSync(files[0].path);
+      assert.ok(
+        content.equals(Buffer.from(Uint8Array.from({ length: 2_500_000 }, (_, at) => at % 251))),
+      );
+      const browser = page.context().browser() ?? assert.fail("The browser is gone.");
+      const picture = await seePicture(browser, pictures[0].marked);
+      assert.equal(picture.count("#ff0000"), 0);
+      assert.ok(picture.count("#0000ff") > 0);
     });
 
     test("what the server refuses holds up nothing that follows", here, async () => {

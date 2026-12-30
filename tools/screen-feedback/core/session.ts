@@ -10,6 +10,7 @@ import type {
   Storage,
   Stored,
 } from "./contracts.ts";
+import { filesOf } from "./files.ts";
 import type { Comment, Fact, Reply } from "./generated/feedback-log.ts";
 import { limits } from "./limits.ts";
 import { batchToAnswer, emptyState, isSent, merge, type State, versionSent } from "./log.ts";
@@ -18,11 +19,18 @@ import { waitingBatches } from "./query.ts";
 import { Refused } from "./refused.ts";
 import { newTab } from "./tab.ts";
 
+/** What whoever reads the comments needs. */
+export interface Reader {
+  readonly itemsInBatch?: number;
+  /** Until: whoever takes them has the files then, and a browser has little room. */
+  readonly keepsFiles?: "always" | "until-taken";
+}
+
 /** The one place that checks and orders what the person and the agent do. */
 export async function openSession(
   storage: Storage,
   settings: OpenSettings,
-  { itemsInBatch = Number.POSITIVE_INFINITY }: { readonly itemsInBatch?: number } = {},
+  { itemsInBatch = Number.POSITIVE_INFINITY, keepsFiles = "always" }: Reader = {},
 ): Promise<{
   readonly openTab: () => PersonSession;
   readonly agent: AgentSession;
@@ -190,6 +198,12 @@ export async function openSession(
   // Why: a window that cannot read now hears of it again with its next step.
   sharing?.onNews(() => void inOrder(async () => undefined).catch(() => undefined));
 
+  const said =
+    keepsFiles === "always"
+      ? facts.flatMap((fact) => (fact.type === "sent" ? fact.batch.first.items : []))
+      : waitingBatches(state).flatMap(({ items }) => items);
+  await storage.keepOnlyFiles(new Set([...said, ...unsent.values()].flatMap(filesOf)));
+
   function agentWasHere(step?: Presence["step"]): void {
     setPresence({
       isListening: listener !== undefined,
@@ -222,6 +236,8 @@ export async function openSession(
           }),
         keep: (item) => inOrder(() => keep(item)),
         drop: (id) => inOrder(() => drop(id)),
+        keepFile: storage.keepFile,
+        readFile: (id) => storage.readFile(id, limits.previewBytes),
         send: (ids) => inOrder(() => send(ids)),
       };
     },

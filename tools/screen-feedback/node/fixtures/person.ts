@@ -231,9 +231,21 @@ export async function personAt(page: Page, looksAt: Page | Frame = page): Promis
       settles(`No ${words}`, (tool, unwanted) => !tool.words().includes(unwanted), words),
     async press(name) {
       await settles(`A key ${name}`, (tool, wanted) => tool.hasKey(wanted), name);
-      const { x, y } = await ask((tool, wanted) => {
-        const box = tool.key(wanted).getBoundingClientRect();
-        return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+      // Why: what has just opened may still move, and a person clicks where they see the key.
+      const { x, y } = await ask(async (tool, wanted) => {
+        const key = tool.key(wanted);
+        const middle = (): Point => {
+          const box = key.getBoundingClientRect();
+          return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+        };
+        for (let last = middle(); ; ) {
+          await new Promise((seen) => requestAnimationFrame(() => requestAnimationFrame(seen)));
+          const now = middle();
+          if (now.x === last.x && now.y === last.y) {
+            return now;
+          }
+          last = now;
+        }
       }, name);
       await page.mouse.click(x, y);
     },

@@ -1,3 +1,4 @@
+import { limits } from "../core/limits.ts";
 import type { Names } from "../core/wire.ts";
 import { openFeedback } from "./open-feedback.ts";
 import { pageWorld } from "./places/page-world.ts";
@@ -13,4 +14,5 @@ openFeedback({
   reader: presence,
   isAnswered: true,
   marksFrames: false,
+  files: { most: limits.files, mostBytes: limits.fileBytes },
 });

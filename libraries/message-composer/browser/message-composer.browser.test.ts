@@ -167,7 +167,7 @@ test("A paste that stays inside a closed root was not heard.", inBrowser, async 
   const page = await openNote(t);
   await pasteInside(page, "a.png", "image/png");
   await page.waitForFunction("box.pictures.length > 0");
-  assert.deepEqual((await seenOf(page)).taken, ["image/webp"]);
+  assert.deepEqual((await seenOf(page)).taken, ["image/png"], "a file stays as it is");
 });
 
 test("A page with a strict policy refused the small picture.", inBrowser, async (t) => {
@@ -182,7 +182,7 @@ test("A page with a strict policy refused the small picture.", inBrowser, async 
   assert.deepEqual(await middle.jsonValue(), [0, 0, 0, 255]);
 });
 
-test("a box takes other kinds of file only where it is told to", inBrowser, async (t) => {
+test("a box for files takes every kind, up to its size", inBrowser, async (t) => {
   const page = await openNote(t);
   await pasteInside(page, "plan.pdf", "application/pdf");
   await page.waitForFunction("box.pictures.length > 0");
@@ -191,11 +191,11 @@ test("a box takes other kinds of file only where it is told to", inBrowser, asyn
     keys: ["Leave out plan.pdf"],
     told: "",
   });
-  await pasteInside(page, "long.pdf", "application/pdf", 1001);
-  await page.waitForFunction("box.node.textContent.includes('long.pdf is too large')");
-  await pasteInside(page, "notes.txt", "text/plain");
-  await page.waitForFunction("box.node.textContent.includes('notes.txt cannot go with it')");
-  assert.deepEqual((await seenOf(page)).taken, ["application/pdf"]);
+  await pasteInside(page, "long.pdf", "application/pdf", 1024 * 1024 + 1);
+  await page.waitForFunction("box.node.textContent.includes('long.pdf')");
+  await pasteInside(page, "notes", "");
+  await page.waitForFunction("box.pictures.length > 1");
+  assert.deepEqual((await seenOf(page)).taken, ["application/pdf", ""]);
 });
 
 test("The paper clip had a row of its own with nothing in it.", inBrowser, async (t) => {

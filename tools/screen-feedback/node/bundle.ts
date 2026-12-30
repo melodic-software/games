@@ -6,16 +6,19 @@ import type { Names } from "../core/wire.ts";
 
 const browserFolder = join(import.meta.dirname, "..", "browser");
 
-interface Kind {
+export interface Kind {
   readonly names?: Names;
+  /** The name of the file with the tool. */
   readonly tool?: string;
+  /** The name of the file that draws pictures of a page. */
+  readonly picture?: string;
   readonly isModule?: boolean;
 }
 const nameOfLicenses = "licenses.md";
 
 const settingsFor = (
   entry: string,
-  { names, tool, isModule = false }: Kind,
+  { names, tool, picture, isModule = false }: Kind,
 ): InlineConfig & { build: object } => ({
   configFile: false,
   root: browserFolder,
@@ -26,6 +29,7 @@ const settingsFor = (
     "import.meta.url": JSON.stringify("https://tool.invalid/"),
     NAMES: names,
     TOOL: JSON.stringify(tool),
+    PICTURE: JSON.stringify(picture),
   },
   build: {
     write: false,

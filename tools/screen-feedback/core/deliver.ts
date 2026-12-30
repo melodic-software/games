@@ -2,11 +2,11 @@ import type { AgentSession } from "./contracts.ts";
 import type { WaitingBatch } from "./query.ts";
 
 /**
- * What became of a batch on its way. One that is refused will never be taken as it is. Where it is
+ * What became of a batch on its way. One that is taken can have left out pictures. One that is refused will never be taken as it is. Where it is
  * unknown whether it was taken, it is sent again under the same id.
  */
 export type Arrival =
-  | { readonly is: "taken" }
+  | { readonly is: "taken"; readonly hasLeftOut?: boolean }
   | { readonly is: "refused" }
   | { readonly is: "unknown" }
   | { readonly is: "denied" }
@@ -16,8 +16,9 @@ type Full = Extract<Arrival, { readonly is: "full" }>;
 
 /** Someone who takes batches and gives no answers. Whoever gets one id twice counts it once. */
 export interface Delivery {
-  send(batch: WaitingBatch): Promise<Arrival>;
-  /** Whether it would go on when the page is gone. That depends on what is on its way already. */
+  /** When the page is being left, what cannot outlive it goes later. */
+  send(batch: WaitingBatch, isLeaving: boolean): Promise<Arrival>;
+  /** Whether its words would go on when the page is gone. That depends on what is on its way already. */
   outlivesPage(batch: WaitingBatch): boolean;
 }
 export interface Deliveries {
@@ -26,6 +27,8 @@ export interface Deliveries {
   readonly trouble?: Trouble;
   /** Ids of batches that wait and are not sent by themselves until the next start. */
   readonly refused: readonly string[];
+  /** Ids of batches that this page has sent without all of their pictures. */
+  readonly incomplete: readonly string[];
 }
 
 /**
@@ -58,6 +61,7 @@ const longestTimer = 2 ** 31 - 1;
  */
 export function openDeliveries({ agent, delivery, onTheWay, alone, changed }: Given) {
   const refused = new Set<string>();
+  const incomplete = new Set<string>();
   const sentHere = new Map<string, Promise<Trouble | undefined>>();
   let last: Promise<void> = Promise.resolve();
   let next: Promise<void> | undefined;
@@ -73,6 +77,9 @@ export function openDeliveries({ agent, delivery, onTheWay, alone, changed }: Gi
     try {
       const arrival = await arriving;
       if (arrival.is === "taken") {
+        if (arrival.hasLeftOut) {
+          incomplete.add(id);
+        }
         await agent.acknowledge(id);
         return undefined;
       }
@@ -90,11 +97,11 @@ export function openDeliveries({ agent, delivery, onTheWay, alone, changed }: Gi
       sentHere.delete(id);
     }
   }
-  function send(batch: WaitingBatch): Promise<Trouble | undefined> {
+  function send(batch: WaitingBatch, isLeaving = false): Promise<Trouble | undefined> {
     onTheWay.begin(batch.id);
-    const settled = settle(batch, delivery.send(batch));
+    const settled = settle(batch, delivery.send(batch, isLeaving));
     sentHere.set(batch.id, settled);
-    changed({ isSending: true, refused: [...refused] });
+    changed({ isSending: true, refused: [...refused], incomplete: [...incomplete] });
     return settled;
   }
 
@@ -140,6 +147,7 @@ export function openDeliveries({ agent, delivery, onTheWay, alone, changed }: Gi
     changed({
       isSending: !trouble && elsewhere.length > 0,
       refused: [...refused],
+      incomplete: [...incomplete],
       ...(trouble && { trouble }),
     });
   }
@@ -165,7 +173,7 @@ export function openDeliveries({ agent, delivery, onTheWay, alone, changed }: Gi
       for (const batch of agent.waiting()) {
         const isGoing = sentHere.has(batch.id) || sentElsewhere(batch);
         if (!(isGoing || refused.has(batch.id)) && delivery.outlivesPage(batch)) {
-          void send(batch);
+          void send(batch, true);
         }
       }
       if (sentHere.size > 0) {

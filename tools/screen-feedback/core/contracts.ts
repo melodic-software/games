@@ -4,6 +4,7 @@ import type { Comment, Fact, Reply } from "./generated/feedback-log.ts";
 import type { PageStyle } from "./page-colors.ts";
 import type { WaitingBatch } from "./query.ts";
 import type { Settings } from "./settings.ts";
+import type { Size } from "./shapes.ts";
 import type { FrameHere } from "./wire.ts";
 
 /** The comments of all pages in one row. None is ever taken out, so no number is used again. */
@@ -33,6 +34,16 @@ export interface Storage {
   keep(item: Comment | Reply): Promise<void>;
   drop(id: string): Promise<void>;
   giveNumber(given: NumberedComment): Promise<void>;
+  keepFile(file: FileToKeep): Promise<void>;
+  /** Undefined: it is not there, or larger than that. */
+  readFile(id: string, mostBytes: number): Promise<Uint8Array | undefined>;
+  /** Drops the files that nothing names, except new ones, which a page may still hold. */
+  keepOnlyFiles(named: ReadonlySet<string>): Promise<void>;
+}
+export interface FileToKeep {
+  readonly id: string;
+  readonly name: string;
+  readonly content: AsyncIterable<Uint8Array>;
 }
 
 /** What only the running program knows of the agent. The rest follows from the facts. */
@@ -74,9 +85,21 @@ export interface Where {
   /** All that an arrow takes. The box is where it points. */
   readonly arrow?: Box;
 }
+export interface Placed {
+  readonly x: number;
+  readonly y: number;
+  readonly scale: number;
+}
+/** A mark made in a frame. */
 export interface FrameMark extends Where {
   readonly mark: Mark;
   readonly gesture: Gesture;
+  /** How it is drawn, in pixels of its own document. */
+  readonly path: string;
+  /** Where its document begins in the outermost one, and how large a pixel of it is there. */
+  readonly from: Placed;
+  /** Its document, when that is a frame. */
+  readonly frame?: Size;
 }
 /** A mark of the comment in the editor, by the id of its target, after something on the page moved. */
 export interface MovedMark extends Where {
@@ -129,6 +152,10 @@ export interface PersonSession {
   /** Also how something that was sent is changed or withdrawn: keep it, then send it. */
   keep(item: Comment | Reply): Promise<void>;
   drop(id: string): Promise<void>;
+  /** Settles when it is safe on the disk. An item that names it is kept after that. */
+  keepFile(file: FileToKeep): Promise<void>;
+  /** For a small picture of it. */
+  readFile(id: string): Promise<Uint8Array | undefined>;
   /** What another window has sent or dropped meanwhile is left out. */
   send(ids: readonly string[]): Promise<void>;
 }

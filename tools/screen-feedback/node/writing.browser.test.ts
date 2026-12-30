@@ -186,7 +186,7 @@ test("words that are dictated may come after the key", inBrowser, async () => {
   await page.keyboard.insertText("and too pale");
   assert.equal(await person.words("Comment"), "This is too small and too pale");
   await page.keyboard.press("Control+Enter");
-  await person.seesNoLonger("Add");
+  await person.sees("Sent");
   await page.keyboard.insertText("Make it green");
   assert.equal(await person.words("Reply"), "Make it green");
   await page.keyboard.press("Enter");
@@ -204,8 +204,8 @@ test("after the comment on the whole page the next one is typed at once", inBrow
   await person.press("Say what you want");
   await person.write("One");
   await page.keyboard.press("Control+Enter");
-  await person.sees("Sent");
   await person.write("Two");
+  await person.sees("Sent");
   assert.equal(await person.words(field), "Two");
 });
 

@@ -1,4 +1,5 @@
 import type { NumberedComment, Storage, Stored } from "./contracts.ts";
+import { wholeOf } from "./files.ts";
 import type { Comment, Fact, Reply } from "./generated/feedback-log.ts";
 import type { SettingsPlace } from "./open-settings.ts";
 import type { Given } from "./settings.ts";
@@ -8,6 +9,7 @@ export function memoryStorage(): Storage {
   const facts: Fact[] = [];
   const unsent = new Map<string, Comment | Reply>();
   const numberedComments: NumberedComment[] = [];
+  const files = new Map<string, Uint8Array>();
   return {
     load: async (): Promise<Stored> => ({
       facts: [...facts],
@@ -25,6 +27,15 @@ export function memoryStorage(): Storage {
     },
     async giveNumber(given) {
       numberedComments.push(given);
+    },
+    async keepFile({ id, content }) {
+      files.set(id, await wholeOf(content));
+    },
+    readFile: async (id) => files.get(id),
+    async keepOnlyFiles(named) {
+      for (const id of [...files.keys()].filter((one) => !named.has(one))) {
+        files.delete(id);
+      }
     },
   };
 }

@@ -1,5 +1,7 @@
 import { make } from "@melodic-software/design-system";
 
+import { fromBase64 } from "../base64.ts";
+
 const sign = "data-screen-feedback";
 
 interface Look {
@@ -94,7 +96,7 @@ function sheetOf(text: string): CSSStyleSheet {
 
 // Why: a strict page loads nothing from elsewhere, so styles and letters come with the script.
 export const bytesOf = (address: string): Uint8Array<ArrayBuffer> =>
-  Uint8Array.from(atob(address.slice(address.indexOf(",") + 1)), (letter) => letter.charCodeAt(0));
+  fromBase64(address.slice(address.indexOf(",") + 1));
 const textOf = (address: string): string =>
   address.slice(0, address.indexOf(",")).endsWith(";base64")
     ? new TextDecoder().decode(bytesOf(address))
