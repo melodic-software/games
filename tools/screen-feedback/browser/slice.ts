@@ -40,6 +40,8 @@ export interface View extends Omit<Snapshot, "numberedComments"> {
 export interface Draft extends Writing {
   /** Where its mark is on the page, once it has one. */
   readonly box?: Box;
+  /** All that its arrow takes, which the editor should not cover. */
+  readonly arrow?: Box;
 }
 /** Such a draft stands in the panel, every other one beside its mark. */
 export const isAboutPage = ({ item }: Draft): boolean =>

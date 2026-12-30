@@ -145,7 +145,7 @@ export function openDrafts({ session, kept, isLost, explain, changed }: Given): 
         keep(item);
       }
     },
-    mark({ mark, gesture, box }) {
+    mark({ mark, gesture, box, arrow }) {
       boxes.set(mark.spot.id, box);
       const editing = draft?.item.motivation === "commenting" ? draft.item : undefined;
       const comment = withMark(editing, mark, {
@@ -153,7 +153,7 @@ export function openDrafts({ session, kept, isLost, explain, changed }: Given): 
       });
       const last = draft;
       isJoiningNext = false;
-      set({ item: comment, box });
+      set({ item: comment, box, ...(arrow && { arrow }) });
       if (last && last.item.id !== comment.id) {
         void leave(last);
       }

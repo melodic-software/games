@@ -16,6 +16,8 @@ export interface Look {
   readonly path: string;
   readonly isWords: boolean;
   readonly box: DOMRect;
+  /** All that an arrow takes, from its beginning to its head. */
+  readonly arrow?: DOMRect;
   /** Where the number stands. It covers neither a spot nor the head of an arrow. */
   readonly pin: Point;
   readonly elements: readonly Element[];
@@ -122,6 +124,7 @@ export function lookAt({ spot, from }: Marked, finder: Finder, host: Element): L
     origin && {
       ...target,
       pin: origin.box,
+      arrow: wholeOf([origin.box, target.box]),
       state: worstOf(origin.state, target.state),
       path: origin.path && target.path && arrowPath(origin.box, target.box),
       elements: [...origin.elements, ...target.elements],

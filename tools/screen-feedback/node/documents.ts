@@ -1,7 +1,7 @@
 import type { CDPSession, Frame, Page } from "playwright-core";
 
 import type { Mark } from "../core/compose.ts";
-import type { PersonSession } from "../core/contracts.ts";
+import type { Box, PersonSession } from "../core/contracts.ts";
 import { Refused } from "../core/refused.ts";
 import {
   type FramesAround,
@@ -145,10 +145,13 @@ export async function putToolInto(
   }
   async function passMark(from: OpenDocument, made: MadeHere): Promise<void> {
     const { part, frame } = from;
-    const { mark, gesture, box, windowWidth } = made;
-    const [scope, boxHere] = await Promise.all([
+    const { mark, gesture, box, arrow, windowWidth } = made;
+    const onPage = (one: Box): Promise<Box> =>
+      boxOnPage(part, { frame, box: one, windowWidth }).catch(() => one);
+    const [scope, boxHere, arrowHere] = await Promise.all([
       scopeOf(part, frame),
-      boxOnPage(part, { frame, box, windowWidth }).catch(() => box),
+      onPage(box),
+      arrow && onPage(arrow),
     ]);
     tellFrame(from, scope);
     const around = scope && { scope };
@@ -157,7 +160,8 @@ export async function putToolInto(
       spot: { ...spot, ...around },
       ...(about && { about: isElsewhere(about) ? { ...about, ...around } : about }),
     };
-    person.passMark({ gesture, mark: placed, box: boxHere });
+    const where = { box: boxHere, ...(arrowHere && { arrow: arrowHere }) };
+    person.passMark({ gesture, mark: placed, ...where });
   }
 
   async function act(from: OpenDocument, asked: FromDocument): Promise<void> {

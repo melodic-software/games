@@ -1,5 +1,6 @@
 import { cap, make, placeBeside, quietKey, say, windowBox } from "@melodic-software/design-system";
 
+import type { Box } from "../../core/contracts.ts";
 import { type Thread, threadIdOf } from "../../core/log.ts";
 import { wordsOf } from "../../core/words.ts";
 import { nameOfMark } from "../name-of-mark.ts";
@@ -61,7 +62,7 @@ export function openEditor(desk: Desk, panel: HTMLElement) {
   const newSize = new ResizeObserver(() => place());
 
   function place(): void {
-    const box = drafts.now()?.box;
+    const { box, arrow } = drafts.now() ?? {};
     const { left, top, right, bottom } = panel.getBoundingClientRect();
     const beside = { left, top, right, bottom };
     if (!node.hidden) {
@@ -73,6 +74,7 @@ export function openEditor(desk: Desk, panel: HTMLElement) {
               right: box.x + box.width + gap,
               bottom: box.y + box.height + gap,
             },
+            ...(arrow ? [sidesOf(arrow)] : []),
             beside,
           ] as const)
         : ([beside] as const);
@@ -127,6 +129,12 @@ export function openEditor(desk: Desk, panel: HTMLElement) {
   };
 }
 
+const sidesOf = ({ x, y, width, height }: Box) => ({
+  left: x,
+  top: y,
+  right: x + width,
+  bottom: y + height,
+});
 const drawMessage = ({ by, item }: Thread["messages"][number]): HTMLElement =>
   make(
     "li",

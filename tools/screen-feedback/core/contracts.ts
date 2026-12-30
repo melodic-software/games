@@ -58,6 +58,8 @@ export interface FrameMark {
   readonly mark: Mark;
   readonly gesture: Gesture;
   readonly box: Box;
+  /** All that an arrow takes. The box is where it points. */
+  readonly arrow?: Box;
 }
 /** How a page in a frame looks, for the document around it. The person may see little else than the frame. */
 export interface FrameStyle {

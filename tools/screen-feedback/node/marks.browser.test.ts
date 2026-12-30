@@ -524,6 +524,38 @@ suite("marks", { concurrency: 4 }, () => {
     await person.shows(["1"]);
   });
 
+  test("the editor leaves an arrow in view in a narrow window", inBrowser, async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const { page, person } = await stageWith(
+      cleanUp,
+      `<style>p { width: 90px; margin: 0 0 0 200px } #from { margin: 230px 0 0 }</style>
+      <div style="height: 200px"></div><p id="to">To</p><p id="from">From</p>`,
+    );
+    await page.setViewportSize({ width: 360, height: 740 });
+    await useTool(page, person, "Arrow");
+    const [from, to] = [await middle(page, "#from"), await middle(page, "#to")];
+    for (const [start, end] of [
+      [from, to],
+      [to, from],
+    ] as const) {
+      await byMouse(page, [start, end], nowhere);
+      await person.sees("Add");
+      const editor = await person.look((root) => {
+        const { left, right, top, bottom } =
+          root.querySelector(".editor")?.getBoundingClientRect() ?? new DOMRect();
+        return { left, right, top, bottom };
+      });
+      const steps = Array.from({ length: 101 }, (_, step) => step / 100);
+      const covered = steps.filter((part) => {
+        const [x, y] = [start.x + (end.x - start.x) * part, start.y + (end.y - start.y) * part];
+        return x > editor.left && x < editor.right && y > editor.top && y < editor.bottom;
+      });
+      assert.equal(covered.length, 0, JSON.stringify({ start, end, editor }));
+      await page.keyboard.press("Escape");
+      await person.seesNoLonger("Add");
+    }
+  });
+
   test("a click means what the person sees there", inBrowser, async () => {
     await using cleanUp = new AsyncDisposableStack();
     const { page, person, run } = await stageWith(
