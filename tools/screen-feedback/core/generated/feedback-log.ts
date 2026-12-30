@@ -195,7 +195,7 @@ interface Circumstances {
   /**
    * The last ones in this tab, the oldest first. A reload and another page are one more open. The list begins with open when none was dropped.
    */
-  actions: Action[];
+  actions?: Action[];
   application?: {
     /**
      * What the names and units in it mean, and who acts when it is not the person.

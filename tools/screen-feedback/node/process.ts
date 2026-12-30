@@ -53,7 +53,7 @@ export async function runProcess(
   cleanUp.defer(() => window.close());
   await window.ready;
 
-  const handle = handlerOf({ agent, settings, window, ended });
+  const handle = handlerOf({ agent, settings, window, ended, pathOf: storage.pathOf });
   const server = createServer((request, response) => void serve(handle, request, response));
   rmSync(socket, { force: true });
   server.listen(socket);
@@ -98,6 +98,7 @@ interface Parts {
   readonly settings: OpenSettings;
   readonly window: ReturnType<typeof windowOfPerson>;
   readonly ended: AbortController;
+  readonly pathOf: (file: string) => string | undefined;
 }
 const done = (answer: Response["answer"], ...next: readonly string[]): Response => ({
   exitCode: exitCodes.done,
@@ -115,10 +116,10 @@ const whyEnded = {
   stopped: "The session was stopped from outside.",
 } as const;
 
-function handlerOf({ agent, settings, window, ended }: Parts): Handle {
+function handlerOf({ agent, settings, window, ended, pathOf }: Parts): Handle {
   const now = async () => {
     const read = await agent.read();
-    return { ...read, tell: forAgent(read) };
+    return { ...read, tell: forAgent(read, pathOf) };
   };
 
   async function open(address: string, join?: string): Promise<Response> {
@@ -289,6 +290,8 @@ function explain({ reason, about }: Refused, keyOf: (comment: string) => string)
       return refusal(`Comment ${keyOf(about)} was not sent yet. Nothing was stored.`, ["listen"]);
     case "nothing-said":
     case "too-long":
+    case "file-unreadable":
+    case "no-picture":
       return refusal(`${reason}: ${about}`);
   }
 }

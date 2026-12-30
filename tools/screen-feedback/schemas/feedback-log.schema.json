@@ -572,7 +572,7 @@
       "type": "object",
       "description": "How the application was when the person marked something.",
       "additionalProperties": false,
-      "required": ["address", "window", "actions"],
+      "required": ["address", "window"],
       "properties": {
         "address": { "type": "string" },
         "window": {

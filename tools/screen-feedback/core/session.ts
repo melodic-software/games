@@ -2,6 +2,7 @@ import { pageOf } from "./about.ts";
 import { newAnswer, newBatch, type Some, timeNow } from "./annotation.ts";
 import { isWorthSending } from "./compose.ts";
 import type { AgentSession, Heard, PersonSession, Presence, Push, Storage } from "./contracts.ts";
+import { filesOf } from "./files.ts";
 import type { Comment, Fact, Reply } from "./generated/feedback-log.ts";
 import { limits } from "./limits.ts";
 import { batchToAnswer, emptyState, isSent, merge, type State, versionSent } from "./log.ts";
@@ -128,6 +129,9 @@ export async function openSession(
   for (const item of unsent.values()) {
     await (item.motivation === "commenting" && giveNumber(item));
   }
+
+  const said = facts.flatMap((fact) => (fact.type === "sent" ? fact.batch.first.items : []));
+  await storage.keepOnlyFiles(new Set([...said, ...unsent.values()].flatMap(filesOf)));
 
   function agentWasHere(): void {
     if (!listener) {

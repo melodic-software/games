@@ -2,6 +2,8 @@ export type Reason =
   | "nothing-said"
   | "no-words"
   | "too-long"
+  | "file-unreadable"
+  | "no-picture"
   | "comment-unknown"
   | "comment-withdrawn"
   | "batch-unknown"

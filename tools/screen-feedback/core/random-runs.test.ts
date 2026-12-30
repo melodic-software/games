@@ -27,7 +27,7 @@ function endingAfter(storage: Storage, steps: number): Storage {
       await write(given);
     };
   return {
-    load: storage.load,
+    ...storage,
     append: step(storage.append),
     keep: step(storage.keep),
     drop: step(storage.drop),

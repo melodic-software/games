@@ -24,6 +24,16 @@ export interface Storage {
   keep(item: Comment | Reply): Promise<void>;
   drop(id: string): Promise<void>;
   giveNumber(given: NumberedComment): Promise<void>;
+  keepFile(file: FileToKeep): Promise<void>;
+  /** Undefined: it is not there, or larger than that. */
+  readFile(id: string, mostBytes: number): Promise<Uint8Array | undefined>;
+  /** Drops the files that nothing names, except new ones, which a page may still hold. */
+  keepOnlyFiles(named: ReadonlySet<string>): Promise<void>;
+}
+export interface FileToKeep {
+  readonly id: string;
+  readonly name: string;
+  readonly content: AsyncIterable<Uint8Array>;
 }
 
 export type Presence =

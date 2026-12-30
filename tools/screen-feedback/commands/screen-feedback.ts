@@ -48,6 +48,9 @@ const help = `A person points at a running page and says what is wrong; you answ
       Several at once, all or none: [{"comment":"c1","status":"done","words":"Made it wider"}]
   screen-feedback comments [<comment>]
       What was sent so far, or one comment with everything said about it.
+      Look at the pictures before you answer. "pictures" has one for each mark, taken at that moment:
+      "marked" with the mark on the page, "unmarked" without it, and "window" with its size.
+      "files" are what the person put to the words. Each has a "path" on this disk.
   screen-feedback settings [<name>]
       What can be set: the value now, who set it, what else is allowed, and mistakes in the files.
   screen-feedback set <name> [<value>] [--in person|repository|session]
