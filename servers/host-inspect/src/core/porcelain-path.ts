@@ -19,21 +19,26 @@ const C_ESCAPES: Readonly<Record<string, string>> = {
 };
 const C_QUOTED_TOKEN = /\\([0-7]{3})|\\(.)|([^\\]+)/gsu;
 const OCTAL_RADIX = 8;
+const UTF8_ENCODER = new TextEncoder();
+const UTF8_DECODER = new TextDecoder("utf-8");
 
 // Why: Git C-quotes non-ASCII bytes as octal UTF-8 byte sequences, not UTF-16 code units.
 function unquoteGitPath(path: string): string {
   if (path.length < 2 || !path.startsWith('"') || !path.endsWith('"')) {
     return path;
   }
-  const chunks: Buffer[] = [];
+  const bytes: number[] = [];
   for (const [, octal, escaped, plain] of path.slice(1, -1).matchAll(C_QUOTED_TOKEN)) {
     if (octal === undefined) {
-      chunks.push(Buffer.from(plain ?? C_ESCAPES[escaped ?? ""] ?? escaped ?? "", "utf8"));
+      const encoded = UTF8_ENCODER.encode(plain ?? C_ESCAPES[escaped ?? ""] ?? escaped ?? "");
+      for (const byte of encoded) {
+        bytes.push(byte);
+      }
     } else {
-      chunks.push(Buffer.from([Number.parseInt(octal, OCTAL_RADIX)]));
+      bytes.push(Number.parseInt(octal, OCTAL_RADIX));
     }
   }
-  return Buffer.concat(chunks).toString("utf8");
+  return UTF8_DECODER.decode(new Uint8Array(bytes));
 }
 
 export function parsePorcelainPath(line: string): string | undefined {

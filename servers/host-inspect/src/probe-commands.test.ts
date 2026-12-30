@@ -5,19 +5,19 @@ import { basename } from "node:path";
 import { describe, it } from "node:test";
 import { inflateRawSync } from "node:zlib";
 
-import type { TargetConfig } from "./config.ts";
-import type { ExecPort, ExecResult } from "./exec.ts";
-import { probeHostHealth } from "./probes/health.ts";
-import { probeHostHygiene } from "./probes/hygiene.ts";
+import type { TargetConfig } from "./core/config-types.ts";
 import {
   buildJournalctlRecentErrorArgs,
-  buildPosixHygieneCommand,
   buildSystemdFailedUnitsArgs,
   DEFAULT_SYSTEMD_UNIT_TYPES,
   type SystemdUnitType,
-} from "./probes/hygiene-scripts.ts";
-import { probeActiveProcesses } from "./probes/processes.ts";
-import { probeGitWorkspaces } from "./probes/workspaces.ts";
+} from "./core/hygiene-types.ts";
+import type { ExecPort, ExecResult } from "./node/exec.ts";
+import { probeHostHealth } from "./node/probe-health.ts";
+import { probeHostHygiene } from "./node/probe-hygiene.ts";
+import { buildPosixHygieneCommand } from "./node/probe-hygiene-posix.ts";
+import { probeActiveProcesses } from "./node/probe-processes.ts";
+import { probeGitWorkspaces } from "./node/probe-workspaces.ts";
 
 const POWERSHELL_BASE_PREFIX = "powershell -NoProfile -NonInteractive -InputFormat None ";
 const POWERSHELL_ENCODED_PREFIX = `${POWERSHELL_BASE_PREFIX}-EncodedCommand `;
