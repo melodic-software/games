@@ -7,9 +7,9 @@ const patienceMilliseconds = 100;
 const gray = [127, 131, 126] as const;
 
 /**
- * Takes the tool out of sight for a picture, and brings it back by itself after a moment. Waiting for
- * the picture would take ten times as long, and the person would see that. When it comes back, a sign
- * in the corner says so: a picture with the sign came too late.
+ * Takes the tool out of sight for a picture, and brings it back by itself after a moment, because the
+ * picture itself arrives much later. When the tool comes back, a sign in the corner says so: a picture
+ * with the sign came too late.
  */
 export function openStepAside(root: ShadowRoot, marks: HTMLElement) {
   const sign = make("div", { class: "sign", hidden: true });

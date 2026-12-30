@@ -72,8 +72,8 @@ test(
     await person.write("Like this");
     await page.keyboard.press("Control+V");
     await person.sees("image.png");
-    await person.seesNoLonger("Keeping the file");
-    await person.seesNoLonger("Keeping the file");
+    await person.seesNoLonger("Saving file");
+    await person.seesNoLonger("Saving file");
     await page.keyboard.press("Control+Enter");
     await person.seesNoLonger("Add");
     const { messages: said } = (await run(["comments", "c1"])).answer.comment;
@@ -117,7 +117,7 @@ test("neither words nor files are lost when the program or the page ends", inBro
   await first.sees("data.csv");
   await open("/page");
   await (await personAt(page)).sees("data.csv");
-  await (await personAt(page)).seesNoLonger("Keeping the file");
+  await (await personAt(page)).seesNoLonger("Saving file");
   await page.reload();
   const person = await personAt(page);
   await person.sees("data.csv");
@@ -134,16 +134,17 @@ test("the keys stay under the pointer while a file is kept", inBrowser, async ()
   const { open, folder } = await openLoop(cleanUp);
   const page = await open("/page");
   const person = await personAt(page);
-  const large = join(folder, "large.bin");
+  // Why: with a short name there is room beside it for what is said.
+  const large = join(folder, "all-the-measurements-of-this-year.bin");
   writeFileSync(large, randomBytes(limits.fileBytes));
   const heightOfEditor = (): Promise<number | undefined> =>
     person.look((root) => root.querySelector(".editor")?.getBoundingClientRect().height);
   await person.press("Point");
   await person.mark(60, 60);
   await drop(page, person, field, large);
-  await person.sees("Keeping the file");
+  await person.sees("Saving file");
   const height = await heightOfEditor();
-  await person.seesNoLonger("Keeping the file");
+  await person.seesNoLonger("Saving file");
   assert.equal(await heightOfEditor(), height);
 });
 

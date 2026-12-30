@@ -67,8 +67,8 @@ test("nothing of a picture stays on the page or in a frame", inBrowser, async ()
     await person.write(words);
     // Why: the panel grows when the words are kept, and the keys move with it.
     await person.sees(words);
-    await person.press("Add a picture of the page");
-    await person.press("The page");
+    await person.press("Take a screenshot");
+    await person.press("Visible page");
     await person.sees("page.png");
     await page.keyboard.press("Enter");
     await person.sees(words);
@@ -145,10 +145,10 @@ test("a person adds a picture of a mark, of an area and of the page", inBrowser,
     await page.mouse.up();
   };
   const take = async (what: string): Promise<void> => {
-    await person.press("Add a picture of the page");
+    await person.press("Take a screenshot");
     await person.press(what);
   };
-  await take("An area");
+  await take("Area");
   await person.mayMark();
   await drag([100, 100], [200, 150]);
   await person.sees("area.png");
@@ -164,12 +164,12 @@ test("a person adds a picture of a mark, of an area and of the page", inBrowser,
   );
   await take("This mark");
   await person.sees("mark.png");
-  await take("An area");
+  await take("Area");
   await drag([100, 100], [350, 260]);
   await person.sees("area.png");
-  await person.press("Add a picture of the page");
-  await person.press("With marks");
-  await person.press("The page");
+  await person.press("Take a screenshot");
+  await person.press("Include marks");
+  await person.press("Visible page");
   await person.sees("page.png");
   await person.press("Send now");
   await person.seesNoLonger("Add");
