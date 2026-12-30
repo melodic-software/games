@@ -329,6 +329,24 @@ suite("marks", { concurrency: 4 }, () => {
     assert.ok(Math.abs((await person.pinAt("1")).y - y) < 2);
   });
 
+  test("a stroke stays on its things while the page scrolls", inBrowser, async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const rows = Array.from({ length: 40 }, (_, row) => `<p id="row-${row}">Row ${row}</p>`);
+    const { page, person, run } = await stageWith(cleanUp, rows.join(""));
+    await useTool(page, person, "Arrow");
+    const { x, y } = await middle(page, "#row-2");
+    await page.mouse.click(x, y);
+    await page.mouse.wheel(0, 900);
+    await page.waitForFunction(() => scrollY > 800);
+    const to = await middle(page, "#row-25");
+    await page.mouse.move(to.x, to.y);
+    await page.mouse.click(to.x, to.y);
+    await person.press("Send now");
+    await person.seesNoLonger("Add");
+    const { about } = await lastSent(run);
+    assert.match(about, /^an arrow from #row-2, .+ to #row-25, /);
+  });
+
   test("a mark goes with a thing that a script moves in an animation", inBrowser, async () => {
     await using cleanUp = new AsyncDisposableStack();
     const { page, person } = await stageWith(cleanUp, cards);

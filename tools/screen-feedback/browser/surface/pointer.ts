@@ -38,9 +38,14 @@ export function openPointer({ host, session, tools, signal }: Given) {
   const cross = make("div", { class: "cross", hidden: true });
   const sheet = new CSSStyleSheet();
   // Why: a finger that draws must not move the page.
-  sheet.replaceSync("* { cursor: crosshair !important; touch-action: none !important; }");
+  // Why: styles take a disabled key away from the pointer, and a click would mean what lies behind it.
+  sheet.replaceSync(`
+    * { cursor: crosshair !important; touch-action: none !important; }
+    :disabled, [aria-disabled="true"] { pointer-events: auto !important; }
+  `);
   let tool: Tool | undefined;
   let stroke: Stroke | undefined;
+  let start: { readonly thing: Element; readonly corner: Point } | undefined;
   let isPressed = false;
   // Why: who cannot hold a button down begins with one click or key and ends with another.
   let isHeld = false;
@@ -52,11 +57,32 @@ export function openPointer({ host, session, tools, signal }: Given) {
   }
   function endStroke(): void {
     stroke = undefined;
+    start = undefined;
     isHeld = false;
     drawing.draw("");
   }
+  // Why: a page can scroll or change under a stroke, and what is drawn stays on its thing.
+  function keepOnThing(): void {
+    if (!stroke || !start) {
+      return;
+    }
+    const { thing, corner } = start;
+    if (!thing.isConnected) {
+      endStroke();
+      return;
+    }
+    const { x, y } = thing.getBoundingClientRect();
+    const moved = (point: Point): Point => ({
+      x: point.x + x - corner.x,
+      y: point.y + y - corner.y,
+    });
+    const [first, ...others] = stroke;
+    stroke = [moved(first), ...others.map(moved)];
+    start = { thing, corner: { x, y } };
+  }
   function moveTo(point: Point): void {
     at = inWindow(point);
+    keepOnThing();
     if (stroke) {
       stroke = [...stroke, at];
       drawing.draw(tool?.draw(stroke) ?? "");
@@ -69,11 +95,16 @@ export function openPointer({ host, session, tools, signal }: Given) {
     return `M${x} ${y}h${width}v${height}h${-width}z`;
   }
   function begin(): void {
+    const thing = thingAt(at, host);
+    if (!thing) {
+      return;
+    }
+    const { x, y } = thing.getBoundingClientRect();
     stroke = [at];
-    const film = thingAt(at, host);
+    start = { thing, corner: { x, y } };
     // Why: the mark is about the picture that the person saw when they pressed.
-    if (film instanceof HTMLVideoElement) {
-      film.pause();
+    if (thing instanceof HTMLVideoElement) {
+      thing.pause();
     }
   }
   function pass(mark: Mark | undefined, isJoining: boolean, wasClick: boolean): void {
@@ -94,15 +125,16 @@ export function openPointer({ host, session, tools, signal }: Given) {
     rest();
   }
   function finish(isJoining: boolean): void {
-    const done = stroke;
+    keepOnThing();
+    const [done, first] = [stroke, start?.thing];
     const isOnlyClick = done !== undefined && isClick(done);
     if (tool && isOnlyClick && !tool.takesClick && !isHeld) {
       isHeld = true;
       return;
     }
     endStroke();
-    if (tool && done && (tool.takesClick || !isOnlyClick)) {
-      pass(tool.mark(done, host), isJoining, isOnlyClick);
+    if (tool && done && first && (tool.takesClick || !isOnlyClick)) {
+      pass(tool.mark(done, first, host), isJoining, isOnlyClick);
     }
   }
 
