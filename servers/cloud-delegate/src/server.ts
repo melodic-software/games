@@ -267,7 +267,7 @@ export function createCloudDelegateServer(options: CreateCloudDelegateServerOpti
         "await_cloud_event",
         {
           description:
-            "Waits until a workflow run completes or a pull request changes, or until the timeout passes, then returns its status. Call it again after a timeout; do not add your own loop.",
+            "Waits until a workflow run completes, or until a pull request is merged, closed or needs someone to act (`outcome` says why), or until the timeout passes, then returns the status. Waits through GitHub rate limits. Call it again after a timeout; do not add your own loop.",
           inputSchema: {
             repository: RepositorySchema,
             kind: TargetKindSchema.exclude(["issue"]).describe("Target resource kind: pr or run."),
@@ -275,7 +275,9 @@ export function createCloudDelegateServer(options: CreateCloudDelegateServerOpti
             events: z
               .array(z.string().min(1))
               .optional()
-              .describe("Optional pull request event names to listen for."),
+              .describe(
+                "Return at the first of these pull request events instead, for example com.github.pull_request.comment.created.v1. Leave it out to wait until the pull request is settled.",
+              ),
             timeoutSeconds: z
               .number()
               .int()
@@ -613,7 +615,6 @@ export {
   type CloudTargetsSummary,
   createCloudDelegator,
   DEFAULT_ARTIFACT_MAX_CHARS,
-  DEFAULT_PR_EVENTS,
   type DelegateCloudIssueInput,
   type DelegateCloudIssueResult,
   type DispatchCloudWorkflowInput,

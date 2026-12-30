@@ -5,7 +5,6 @@ import {
 } from "./config.ts";
 import {
   type CloudTargetKind,
-  DEFAULT_PR_EVENTS,
   DEFAULT_REF,
   DEFAULT_WAIT_SECONDS,
   type DelegateCloudIssueInput,
@@ -73,14 +72,13 @@ function sanitizeLabels(labels: readonly string[] | undefined): string[] {
   return out;
 }
 
-export function resolvePrEvents(events: readonly string[] | undefined): readonly string[] {
-  const chosen = events !== undefined && events.length > 0 ? events : DEFAULT_PR_EVENTS;
-  for (const evt of chosen) {
+export function assertEventNames(events: readonly string[]): readonly string[] {
+  for (const evt of events) {
     if (!/^[a-z0-9_.:-]+$/i.test(evt)) {
       throw new CloudDelegateError("USAGE", `Invalid event name "${evt}".`);
     }
   }
-  return chosen;
+  return events;
 }
 
 export function resolveTimeoutSeconds(timeoutSeconds: number | undefined): number {

@@ -107,7 +107,24 @@ describe("createCloudDelegator", () => {
     assert.equal(waited.status.conclusion, "success");
   });
 
-  it("returns a pull request that is already merged without listening", async () => {
+  it("waits until a pull request is settled and reports why", async () => {
+    const { port, calls } = createFakeGitHub();
+    const service = createCloudDelegator({
+      config: TEST_CONFIG,
+      ...OPT_INS,
+      github: port,
+    });
+    const waited = await service.awaitEvent({
+      repository: "acme/demo-app",
+      kind: "pr",
+      id: 19,
+    });
+    assert.equal(waited.outcome, "merged");
+    assert.equal(waited.status && "state" in waited.status && waited.status.state, "MERGED");
+    assert.deepEqual(calls, ["gh.watchPr:19"]);
+  });
+
+  it("returns a pull request that is already merged without listening for an event", async () => {
     const { port, calls } = createFakeGitHub();
     const service = createCloudDelegator({
       config: TEST_CONFIG,
@@ -119,7 +136,12 @@ describe("createCloudDelegator", () => {
         },
       },
     });
-    const waited = await service.awaitEvent({ repository: "acme/demo-app", kind: "pr", id: 19 });
+    const waited = await service.awaitEvent({
+      repository: "acme/demo-app",
+      kind: "pr",
+      id: 19,
+      events: ["com.github.pull_request.comment.created.v1"],
+    });
     assert.equal(waited.timedOut, false);
     assert.equal(waited.observedBy, "first-read");
     assert.deepEqual(calls, ["gh.prStatus:19"]);
@@ -173,6 +195,7 @@ describe("createCloudDelegator", () => {
       repository: "acme/demo-app",
       kind: "pr",
       id: 19,
+      events: ["com.github.pull_request.comment.created.v1"],
       timeoutSeconds: 45,
       fetchStatusAfter: false,
     });

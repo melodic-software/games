@@ -1,0 +1,235 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+
+import { CloudDelegateError } from "./errors.ts";
+import { createGhGitHubPort } from "./github-port.ts";
+import type { ExecPort } from "./port-types.ts";
+
+type ExecResult = Awaited<ReturnType<ExecPort["execFile"]>>;
+
+const HEARD: ExecResult = {
+  stdout: '{"type":"com.github.pull_request.check_suite.status.changed.v1"}\n',
+  stderr: "",
+  exitCode: 0,
+};
+const LISTEN_REFUSED: ExecResult = { stdout: "", stderr: "HTTP 403", exitCode: 1 };
+
+function graphql(body: unknown, headers: readonly string[] = []): ExecResult {
+  const isRefused = typeof body === "object" && body !== null && "errors" in body;
+  return {
+    stdout: `${["HTTP/2.0 200 OK", ...headers].join("\r\n")}\r\n\r\n${JSON.stringify(body)}`,
+    stderr: isRefused ? "gh: refused" : "",
+    exitCode: isRefused ? 1 : 0,
+  };
+}
+
+function check(name: string, conclusion: string | null, more: object = {}) {
+  return {
+    name,
+    conclusion,
+    startedAt: "2026-01-01T10:00:00Z",
+    detailsUrl: `https://ci.example/${name}`,
+    isRequired: true,
+    checkSuite: {
+      status: conclusion === null ? "IN_PROGRESS" : "COMPLETED",
+      workflowRun: { workflow: { name: "CI" } },
+    },
+    ...more,
+  };
+}
+
+function pr(more: object = {}, checks: readonly object[] = [], nextPage?: string): ExecResult {
+  const contexts = {
+    pageInfo: { hasNextPage: nextPage !== undefined, endCursor: nextPage ?? null },
+    nodes: checks,
+  };
+  const pullRequest = {
+    title: "Demo",
+    state: "OPEN",
+    isDraft: false,
+    url: "https://github.com/acme/demo-app/pull/42",
+    mergeStateStatus: "BLOCKED",
+    isInMergeQueue: false,
+    autoMergeRequest: null,
+    reviewDecision: null,
+    reviewThreads: { nodes: [] },
+    timelineItems: { nodes: [] },
+    commits: {
+      nodes: [
+        { commit: { committedDate: "2026-01-01T09:00:00Z", statusCheckRollup: { contexts } } },
+      ],
+    },
+    ...more,
+  };
+  return graphql({ data: { repository: { pullRequest } } });
+}
+
+function harness(reads: readonly ExecResult[], listens: readonly ExecResult[] = []) {
+  const queries: string[][] = [];
+  const listened: string[][] = [];
+  const sleeps: number[] = [];
+  const [nextReads, nextListens] = [[...reads], [...listens]];
+  let nowMs = 0;
+  const port = createGhGitHubPort({
+    exec: {
+      async execFile(_cmd, args) {
+        const isListen = args[0] === "event";
+        (isListen ? listened : queries).push([...args]);
+        const next = (isListen ? nextListens : nextReads).shift();
+        assert.ok(next, `unexpected call: ${args.slice(0, 2).join(" ")}`);
+        return next;
+      },
+    },
+    clock: {
+      now: () => nowMs,
+      async sleep(ms) {
+        sleeps.push(ms);
+        nowMs += ms;
+      },
+    },
+  });
+  return {
+    queries,
+    listened,
+    sleeps,
+    wait: (timeoutSeconds = 600) =>
+      port.watchPr({ repository: "acme/demo-app", prNumber: 42, timeoutSeconds }),
+  };
+}
+
+describe("waiting for a pull request", () => {
+  it("keeps waiting through changes until the pull request is merged", async () => {
+    const h = harness(
+      [
+        pr({ autoMergeRequest: {} }, [check("test", null)]),
+        pr({ isInMergeQueue: true }, [check("test", "SUCCESS")]),
+        pr({ state: "MERGED" }),
+      ],
+      [HEARD, HEARD],
+    );
+    const waited = await h.wait();
+    assert.equal(waited.outcome, "merged");
+    assert.equal(waited.observedBy, "live-event");
+    assert.equal(h.queries.length, 3);
+    assert.deepEqual(h.sleeps, []);
+  });
+
+  const removed = { nodes: [{ createdAt: "2026-01-01T11:00:00Z", reason: "failed_checks" }] };
+  const settled: readonly [string, string, ExecResult][] = [
+    ["closed", "closed", pr({ state: "CLOSED" })],
+    ["in conflict", "merge-conflict", pr({ mergeStateStatus: "DIRTY", autoMergeRequest: {} })],
+    [
+      "failing a required check",
+      "checks-failed",
+      pr({ autoMergeRequest: {} }, [check("test", "FAILURE"), check("lint", null)]),
+    ],
+    ["out of the merge queue", "left-merge-queue", pr({ timelineItems: removed })],
+    [
+      "short of a review",
+      "needs-review",
+      pr({ autoMergeRequest: {}, reviewDecision: "REVIEW_REQUIRED" }, [check("test", "SUCCESS")]),
+    ],
+    [
+      "holding an unresolved thread",
+      "needs-review",
+      pr({ reviewThreads: { nodes: [{ isResolved: false }] } }),
+    ],
+    [
+      "ready to merge",
+      "checks-passed",
+      pr({ mergeStateStatus: "CLEAN" }, [check("test", "SUCCESS")]),
+    ],
+  ];
+  for (const [state, outcome, read] of settled) {
+    it(`returns at once when the pull request is ${state}`, async () => {
+      assert.equal((await harness([read]).wait()).outcome, outcome);
+    });
+  }
+
+  it("judges only the newest run of each check", async () => {
+    const h = harness([
+      pr({ mergeStateStatus: "CLEAN" }, [
+        check("test", "SUCCESS", { startedAt: "2026-01-01T10:30:00Z" }),
+        check("test", "FAILURE"),
+      ]),
+    ]);
+    assert.equal((await h.wait()).outcome, "checks-passed");
+  });
+
+  it("reads every page of checks", async () => {
+    const h = harness([
+      pr({}, [check("test", "SUCCESS")], "page-2"),
+      pr({}, [check("lint", "FAILURE")]),
+    ]);
+    assert.deepEqual((await h.wait()).pullRequest?.failedChecks, [
+      { name: "lint", url: "https://ci.example/lint", isRequired: true },
+    ]);
+    assert.ok(h.queries[1]?.includes("after=page-2"));
+  });
+
+  it("keeps waiting between two jobs of a running workflow", async () => {
+    const between = check("build", "SUCCESS", {
+      checkSuite: { status: "IN_PROGRESS", workflowRun: { workflow: { name: "CI" } } },
+    });
+    const h = harness(
+      [
+        pr({ mergeStateStatus: "CLEAN" }, [between]),
+        pr({ mergeStateStatus: "CLEAN" }, [check("build", "SUCCESS")]),
+      ],
+      [HEARD],
+    );
+    assert.equal((await h.wait()).outcome, "checks-passed");
+    assert.equal(h.listened.length, 1);
+  });
+
+  it("reads again soon while GitHub computes the merge state", async () => {
+    const h = harness([pr({ mergeStateStatus: "UNKNOWN" }), pr({ mergeStateStatus: "CLEAN" })]);
+    assert.equal((await h.wait()).outcome, "checks-passed");
+    assert.deepEqual(h.sleeps, [30_000]);
+  });
+
+  it("listens in the merge queue, where GitHub computes no merge state", async () => {
+    const queued = pr({ mergeStateStatus: "UNKNOWN", isInMergeQueue: true });
+    const h = harness([queued, pr({ state: "MERGED" })], [HEARD]);
+    assert.equal((await h.wait()).outcome, "merged");
+    assert.deepEqual(h.sleeps, []);
+  });
+
+  it("pauses until the reset time when the limit is used up", async () => {
+    const limited = graphql({ errors: [{ type: "RATE_LIMITED" }] }, [
+      "X-Ratelimit-Remaining: 0",
+      "X-Ratelimit-Reset: 300",
+    ]);
+    const h = harness([limited, pr({ state: "MERGED" })]);
+    assert.equal((await h.wait()).outcome, "merged");
+    assert.deepEqual(h.sleeps, [300_000]);
+  });
+
+  it("checks at the interval once the listener is refused", async () => {
+    const running = pr({}, [check("test", null)]);
+    const h = harness([running, running, pr({ state: "MERGED" })], [LISTEN_REFUSED]);
+    const waited = await h.wait();
+    assert.equal(waited.fallbackReason, "HTTP 403");
+    assert.equal(h.listened.length, 1);
+    assert.deepEqual(h.sleeps, [30_000, 30_000]);
+  });
+
+  it("returns the last state at the timeout", async () => {
+    const running = pr({}, [check("test", null)]);
+    const waited = await harness([running, running, running], [LISTEN_REFUSED]).wait(40);
+    assert.equal(waited.timedOut, true);
+    assert.equal(waited.outcome, undefined);
+    assert.equal(waited.pullRequest?.pendingChecks, 1);
+  });
+
+  it("does not retry a missing pull request", async () => {
+    const missing = graphql({
+      data: { repository: { pullRequest: null } },
+      errors: [{ type: "NOT_FOUND" }],
+    });
+    await assert.rejects(
+      () => harness([missing]).wait(),
+      (error) => error instanceof CloudDelegateError && error.code === "UPSTREAM_FAILED",
+    );
+  });
+});
