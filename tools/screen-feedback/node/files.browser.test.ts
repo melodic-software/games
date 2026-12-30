@@ -129,6 +129,24 @@ test("neither words nor files are lost when the program or the page ends", inBro
   assert.deepEqual(contents, ["The plan", "a,b"]);
 });
 
+test("the keys stay under the pointer while a file is kept", inBrowser, async () => {
+  await using cleanUp = new AsyncDisposableStack();
+  const { open, folder } = await openLoop(cleanUp);
+  const page = await open("/page");
+  const person = await personAt(page);
+  const large = join(folder, "large.bin");
+  writeFileSync(large, randomBytes(limits.fileBytes));
+  const heightOfEditor = (): Promise<number | undefined> =>
+    person.look((root) => root.querySelector(".editor")?.getBoundingClientRect().height);
+  await person.press("Point");
+  await person.mark(60, 60);
+  await drop(page, person, field, large);
+  await person.sees("Keeping the file");
+  const height = await heightOfEditor();
+  await person.seesNoLonger("Keeping the file");
+  assert.equal(await heightOfEditor(), height);
+});
+
 test("a comment that is opened again too early keeps its file", inBrowser, async () => {
   await using cleanUp = new AsyncDisposableStack();
   const { open, run, folder } = await openLoop(cleanUp);

@@ -153,6 +153,8 @@ test("a person adds a picture of a mark, of an area and of the page", inBrowser,
   await drag([100, 100], [200, 150]);
   await person.sees("area.png");
   await person.isOff("Point");
+  // Why: the panel grows until the picture is kept, and its keys move with it.
+  await person.sees("Send all");
   await person.press("Point");
   await person.mayMark();
   await drag([300, 200], [500, 300]);
