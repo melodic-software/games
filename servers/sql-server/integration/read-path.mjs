@@ -1,8 +1,4 @@
 #!/usr/bin/env node
-/**
- * Live SQL Server integration test for @melodic-software/sql-server-mcp.
- * Runs against local Docker SQL Server (or --azure-server <host>); skips cleanly without Docker.
- */
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
