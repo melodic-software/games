@@ -31,7 +31,7 @@
   "thread.agent": "Agent",
   "thread.answered": "Answer to comment {$number}: {$words}",
   "presence.listening": "Agent listens",
-  "presence.last": "Agent last heard {$time}",
+  "presence.last": "Last heard {$time}",
   "presence.never": "No agent yet",
   "editor.about": "Comment {$number}"
 }

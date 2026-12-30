@@ -1,4 +1,4 @@
-import type { Snapshot } from "../core/contracts.ts";
+import type { Push, Snapshot } from "../core/contracts.ts";
 import { emptyState, merge, type State, statusOf } from "../core/log.ts";
 import { threadsThatLeft } from "../core/query.ts";
 import { shownAfter } from "../core/snapshot.ts";
@@ -89,7 +89,23 @@ function start(): void {
   }
   function drawMarks(): void {
     if (view) {
-      marks.show(marksHere(view, view.isEditorOpen ? marked : undefined));
+      marks.show(marksHere(view, marked));
+    }
+  }
+
+  function hear(push: Push): void {
+    if (push.type === "snapshot") {
+      show(push.snapshot, merge(emptyState, push.snapshot.facts));
+    } else if (push.type === "mark") {
+      marked = push.made.mark.spot;
+      desk?.mark(push.made);
+      drawMarks();
+    } else if (view) {
+      const { state, ...snapshot } = view;
+      if (push.type === "editor" && !push.isOpen) {
+        marked = undefined;
+      }
+      show(shownAfter(snapshot, push), push.type === "fact" ? merge(state, [push.fact]) : state);
     }
   }
 
@@ -98,18 +114,7 @@ function start(): void {
     if (isOutermost) {
       void host.loadLetters();
     }
-    session.open((push) => {
-      if (push.type === "snapshot") {
-        show(push.snapshot, merge(emptyState, push.snapshot.facts));
-      } else if (push.type === "mark") {
-        marked = push.made.mark.spot;
-        desk?.mark(push.made);
-        drawMarks();
-      } else if (view) {
-        const { state, ...snapshot } = view;
-        show(shownAfter(snapshot, push), push.type === "fact" ? merge(state, [push.fact]) : state);
-      }
-    }, signal);
+    session.open(hear, signal);
   }
   function leave(): void {
     over.abort();
@@ -149,12 +154,10 @@ function marksHere(view: View, marked: Mark["spot"] | undefined): Mark[] {
       spot,
       status,
       number: numberedComments.indexOf(comment.id) + 1,
-      isActive: spot.id === marked?.id,
     })),
   );
-  const isKnown = known.some(({ isActive }) => isActive);
-  const all: Mark[] =
-    marked && !isKnown ? [...known, { spot: marked, status: "unsent", isActive: true }] : known;
+  const isKnown = known.some(({ spot }) => spot.id === marked?.id);
+  const all: Mark[] = marked && !isKnown ? [...known, { spot: marked, status: "unsent" }] : known;
   return all.filter(
     ({ spot }) =>
       spot.selector !== undefined &&

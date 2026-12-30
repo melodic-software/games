@@ -22,9 +22,9 @@
 .outline[data-point] {
   border-radius: 50%;
 }
-.outline[data-active] {
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
+.outline.done,
+.outline.declined {
+  display: none;
 }
 .aim {
   border-style: dashed;
@@ -68,6 +68,9 @@
   color: var(--on-mark);
   box-shadow: 0 0 0 2px var(--ink-edge);
   pointer-events: none;
+}
+.pin.number.done {
+  background: var(--best);
 }
 .desk,
 .editor {
@@ -125,15 +128,17 @@
 }
 .presence {
   flex: 1;
-  display: flex;
-  align-items: center;
-  gap: var(--space-tight);
+  min-width: 0;
   color: var(--on-paint-soft);
   font-size: var(--small);
+  text-overflow: ellipsis;
   white-space: nowrap;
+  overflow: hidden;
 }
 .presence::before {
   content: "";
+  display: inline-block;
+  margin-right: 0.35em;
   width: 0.6em;
   height: 0.6em;
   border-radius: 50%;
@@ -162,7 +167,7 @@
   line-height: 1.35;
 }
 .thread:hover {
-  background: var(--paint-deep);
+  box-shadow: var(--edge-line);
 }
 .thread-says {
   display: grid;
@@ -222,4 +227,7 @@
     max-height: 60vh;
     border-radius: calc(0.5 * var(--u)) calc(0.5 * var(--u)) 0 0;
   }
+}
+.writing:not(:has(.writing-says :not(:empty))) .writing-foot {
+  display: none;
 }

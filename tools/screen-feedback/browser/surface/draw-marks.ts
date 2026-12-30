@@ -8,7 +8,6 @@ export interface Mark {
   readonly spot: Spot;
   readonly number?: number;
   readonly status: string;
-  readonly isActive: boolean;
 }
 const apart = 4;
 
@@ -63,10 +62,7 @@ export function markLayer(): {
       shown = next;
       drawn = marks.map((mark) => ({
         mark,
-        outline: make("div", {
-          class: "outline",
-          "data-active": mark.isActive,
-        }),
+        outline: make("div", { class: `outline ${mark.status}` }),
         ...(mark.number !== undefined && {
           pin: make("b", { class: `pin number ${mark.status}` }, String(mark.number)),
         }),

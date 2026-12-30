@@ -11,6 +11,6 @@ export const presenceJourney: Journey = {
       throw new Error("The first one still listens.");
     }
     await second;
-    await person.sees("Agent last heard");
+    await person.sees("Last heard");
   },
 };

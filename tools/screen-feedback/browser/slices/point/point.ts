@@ -76,6 +76,7 @@ export function pointer(host: HTMLElement, session: DocumentSession, signal: Abo
       box: isSpot ? { ...at, width: 0, height: 0 } : { x, y, width, height },
       windowWidth: innerWidth,
     });
+    rest();
   }
   function rest(): void {
     around.hidden = true;

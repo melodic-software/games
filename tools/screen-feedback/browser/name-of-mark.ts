@@ -14,10 +14,11 @@ export function nameOfMark({ target: [spot] }: Comment): string {
   if (!element) {
     return word("about.page");
   }
+  // Why: the sign before an id says something to an agent, not to a person.
   const name =
     element.value
       .split(/[ >]+/)
       .at(-1)
-      ?.replace(/:nth-of-type\(\d+\)/, "") ?? "";
+      ?.replace(/^#|:nth-of-type\(\d+\)/g, "") ?? "";
   return element.refinedBy ? word("about.spot", { name }) : name;
 }
