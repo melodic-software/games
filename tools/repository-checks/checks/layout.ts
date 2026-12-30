@@ -5,17 +5,15 @@ import layout from "../layout.json" with { type: "json" };
 import type { Report } from "../report.ts";
 import {
   type CodeFiles,
-  homeFolders,
   isOthersCode,
   matches,
   packageDepth,
   type Repository,
+  sharedFolder,
   wordsOf,
 } from "../repository.ts";
 
 const manifests: Record<string, string> = {
-  experiments: "experiment.json",
-  games: "game.json",
   libraries: "module.json",
   tools: "module.json",
 };
@@ -24,7 +22,6 @@ const folderOfTheChecks = "tools/repository-checks";
 export function checkLayout(repository: Repository, report: Report): void {
   checkRoot(repository, report);
   checkFolders(repository, report);
-  checkStrayProjects(repository, report);
   checkCapitals(repository, report);
   checkNames(repository, report);
   checkLinks(repository, report);
@@ -51,7 +48,7 @@ function checkRoot({ files }: Repository, report: Report): void {
       report.refuse(
         `${folder}/`,
         `is not a folder this repository knows. Known: ${layout.rootFolders.join(", ")}`,
-        "Move it into a game, an experiment, a library or a tool. A new top folder needs a line in tools/repository-checks/layout.json",
+        "Move it into a library or a tool. A game, an experiment or the code of one project lives in its own repository. A new top folder needs a line in tools/repository-checks/layout.json",
       );
     }
   }
@@ -94,21 +91,6 @@ function checkFolders({ files }: Repository, report: Report): void {
   }
 }
 
-/** A project outside its place would be public, and no check would open it or ask whether it may be sold. */
-function checkStrayProjects({ files }: Repository, report: Report): void {
-  const places = [...Object.values(homeFolders), /^(?:libraries|tools)\/[^/]+\/[^/]+(?=\/)/];
-  for (const path of files) {
-    const isStray = !places.some((place) => place.test(path));
-    if (isStray && matches(path, ["**/game.json", "**/experiment.json"])) {
-      report.refuse(
-        path,
-        "is part of a game that lies outside games/ and experiments/, where no check looks at it",
-        "Move the game to games/<name>/ or experiments/<name>/",
-      );
-    }
-  }
-}
-
 function checkCapitals({ files }: Repository, report: Report): void {
   const seen = new Map<string, string>();
   for (const path of files) {
@@ -129,14 +111,12 @@ export const bannedWord = (
   banned: readonly string[] = layout.wordsBannedInNames,
 ): string | undefined => wordsOf(name).find((word) => banned.includes(word));
 
-/** Shared folders answer to everybody. Inside a game, only the game decides, and add-ons keep their names. */
+/** Shared folders answer to everybody. */
 function checkNames({ files }: Repository, report: Report): void {
   const names = files.flatMap((path) => {
     const parts = path.split("/");
-    const depth = /^(games|experiments)\//.test(path) ? packageDepth : parts.length;
-    const isOurs = /^(experiments|games|libraries|tools)\//.test(path);
-    return isOurs && !isOthersCode(path)
-      ? parts.slice(0, depth).map((_part, index) => parts.slice(0, index + 1).join("/"))
+    return sharedFolder.test(path) && !isOthersCode(path)
+      ? parts.map((_part, index) => parts.slice(0, index + 1).join("/"))
       : [];
   });
   for (const path of new Set(names)) {

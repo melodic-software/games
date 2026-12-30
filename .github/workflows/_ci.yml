@@ -7,8 +7,8 @@ on:
         description: Result and outputs of every job, as JSON in the shape of the `needs` context.
         value: ${{ toJSON(jobs) }}
       results:
-        description: Output `results` of the job `detect-games-changes`.
-        value: ${{ jobs.detect-games-changes.outputs.results }}
+        description: Output `results` of the job `detect-changes`.
+        value: ${{ jobs.detect-changes.outputs.results }}
 
 permissions: {}
 
@@ -22,8 +22,8 @@ jobs:
     with:
       options-json: '{"managed-files-guard":true}'
 
-  detect-games-changes:
-    name: Detect Games Changes
+  detect-changes:
+    name: Detect Changes
     permissions:
       contents: read
       pull-requests: read
@@ -33,8 +33,6 @@ jobs:
         code:
           tools/**
           libraries/**
-          experiments/**
-          games/**
           package.json
           package-lock.json
           tsconfig.json
@@ -84,8 +82,8 @@ jobs:
 
   check-capabilities:
     name: Check Capabilities (${{ matrix.shard }}/4)
-    needs: [detect-games-changes]
-    if: ${{ !cancelled() && !contains(needs.detect-games-changes.outputs.results, '"code":"false"') }}
+    needs: [detect-changes]
+    if: ${{ !cancelled() && !contains(needs.detect-changes.outputs.results, '"code":"false"') }}
     runs-on: ${{ vars.RUNNER_ROLE_BUILD || 'ubuntu-24.04' }}
     timeout-minutes: 10
     permissions:
@@ -123,8 +121,8 @@ jobs:
 
   check-servers:
     name: Check Servers
-    needs: [detect-games-changes]
-    if: ${{ !cancelled() && !contains(needs.detect-games-changes.outputs.results, '"servers":"false"') }}
+    needs: [detect-changes]
+    if: ${{ !cancelled() && !contains(needs.detect-changes.outputs.results, '"servers":"false"') }}
     runs-on: ${{ vars.RUNNER_ROLE_BUILD || 'ubuntu-24.04' }}
     timeout-minutes: 10
     permissions:

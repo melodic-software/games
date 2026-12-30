@@ -1,6 +1,8 @@
 # tools
 
-Shared tools and libraries, and servers that connect AI agents to other programs through the Model Context Protocol (MCP). There is also room for experiments, and for games that are free for everybody to see. A game that needs an engine lives in its own repository.
+This repository holds tools, libraries and MCP servers that more than one project or agent can use. Nothing in it knows a particular project. A part with only one user today may be here if it is free of that project. Games, experiments and project-specific code live in their own repositories. A free game gets its own public repository.
+
+The servers connect AI agents to other programs through the Model Context Protocol (MCP).
 
 ```sh
 npm ci            # installs the packages
@@ -13,8 +15,7 @@ What it cannot do is printed as `NOT CHECKED`.
 
 | Folder | Holds |
 | --- | --- |
-| `games/`, `experiments/` | What is played. Each one stands alone, and none needs another |
-| `libraries/` | What games and tools build on, such as controls, sliders for values, or a small web server |
+| `libraries/` | What tools, pages and games build on, such as controls, sliders for values, or a small web server |
 | `tools/` | What people and agents start: they look at pages, make pictures or show choices. `tools/command-runner/` starts them |
 | `tools/repository-checks/` | What looks at this repository |
 | `servers/` | [MCP servers](servers/README.md) for agents: they inspect computers, delegate work to the cloud, and reach SQL Server and Miro |
@@ -26,16 +27,15 @@ A library or a tool is one package. Its folders say where the code runs: `core/`
 
 | You want to | Do this |
 | --- | --- |
-| See every game, experiment and shared tool | `npm run list` |
+| See every library and tool | `npm run list` |
 | Find a tool for a job, or run one | `npm run toolbox` |
 | Look up the nouns that libraries, tools and servers share | Read [`GLOSSARY.md`](GLOSSARY.md) |
-| Bring in a part that games share | Add a folder in `libraries/` with `module.json` and `package.json`, then `npm install`, `npm run generate`, `npm run check` |
+| Bring in a part that several projects share | Add a folder in `libraries/` with `module.json` and `package.json`, then `npm install`, `npm run generate`, `npm run check` |
 | Build and test the MCP servers | `npm run check:servers` |
 | Make a tool, or connect two | Copy `tools/command-runner/node/examples/` and follow `libraries/command-runtime/schemas/tool.schema.json` |
-| Add a picture, sound, model or font | Put it in the game, then `npm run record -- <file>` |
+| Add a picture, sound, model or font | Put it beside the code that uses it, then `npm run record -- <file>` |
 | Add code that somebody else wrote | Put it in `vendor/`, with its license |
-| Make a game you may sell one day | Start a private repository. The checks here refuse such a game |
-| End an experiment | Add `ending` to its `experiment.json`. [Its schema](experiments/experiment.schema.json) lists the four ways |
+| Start a game or an experiment | Give it its own repository. `npm run check` refuses it here |
 
 ## History of the MCP servers
 

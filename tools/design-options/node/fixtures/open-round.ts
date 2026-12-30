@@ -41,7 +41,7 @@ export async function openBeside(page: Page): Promise<Page> {
   const [second] = await Promise.all([
     page.waitForEvent("popup"),
     page.evaluate(() => {
-      open(location.href);
+      globalThis.open(location.href);
     }),
   ]);
   await second.locator(".round[data-view]").waitFor();

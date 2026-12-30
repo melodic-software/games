@@ -10,9 +10,7 @@
     "libraries/*",
     "tools/*",
     "packages/*",
-    "servers/*",
-    "games/*",
-    "experiments/*"
+    "servers/*"
   ],
   "scripts": {
     "prepare": "lefthook install",

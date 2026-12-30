@@ -8,14 +8,6 @@ import { house, matches, readJson } from "../repository.ts";
 
 const formats = [
   {
-    files: ["games/*/game.json", "experiments/*/game.json"],
-    schema: "games/game.schema.json",
-  },
-  {
-    files: ["experiments/*/experiment.json"],
-    schema: "experiments/experiment.schema.json",
-  },
-  {
     files: ["{libraries,tools}/*/module.json"],
     schema: "tools/repository-checks/schemas/module.schema.json",
   },
@@ -96,7 +88,7 @@ function checkFormatName(root: string, schema: string, report: Report): void {
 /** Runs before the repository is read, because every other check trusts these files. */
 export function checkFormats(files: string[], root: string, report: Report): void {
   const readable = files
-    .filter((path) => /^(experiments|games|libraries|tools)\/.*\.json$/.test(path))
+    .filter((path) => /^(libraries|tools)\/.*\.json$/.test(path))
     .filter((path) => parses(root, report, path));
   const ajv = new Ajv2020({ allErrors: true, verbose: true, strict: false });
   const place = { ajv, root };

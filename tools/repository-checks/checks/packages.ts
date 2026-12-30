@@ -12,12 +12,11 @@ import {
   readText,
   scope,
 } from "../repository.ts";
-import { shareThroughLibrary } from "./module-boundaries.ts";
 
 const kinds = ["dependencies", "devDependencies", "peerDependencies", "optionalDependencies"];
 const runOnInstall = ["preinstall", "install", "postinstall", "prepare"];
 
-/** What npm knows about games and tools has to agree with what they really use. */
+/** What npm knows about libraries and tools has to agree with what they really use. */
 export function checkPackages(repository: Repository, report: Report): void {
   const { files, packages, root } = repository;
   const locked = files.includes("package-lock.json")
@@ -59,35 +58,15 @@ function checkScripts({ folder, manifest }: Package, report: Report): void {
 const askedBy = ({ manifest }: Package): Map<string, string> =>
   new Map(kinds.flatMap((kind) => Object.entries(manifest[kind] ?? {})));
 
-const ownerOf = ({ homes, packages }: Repository, name: string) => {
-  const folder = packages.find((one) => one.name === name)?.folder;
-  return { folder, isGame: homes.some((home) => home.folder === folder) };
-};
-
 function checkAsked(repository: Repository, one: Package, report: Report): void {
-  const { pieces } = repository;
   const path = `${one.folder}/package.json`;
-  const own = pieces.find(({ folder }) => folder === one.folder);
   for (const [name, version] of askedBy(one)) {
-    const { folder, isGame } = ownerOf(repository, name);
-    const tool = pieces.find((piece) => piece.folder === folder);
-    if (isGame) {
-      report.refuse(
-        path,
-        `asks for ${name}, which is no tool, but the game in ${folder}`,
-        shareThroughLibrary,
-      );
-    } else if (!tool && name.startsWith(scope) && !version.startsWith("https://")) {
+    const tool = repository.packages.find((other) => other.name === name);
+    if (!tool && name.startsWith(scope) && !version.startsWith("https://")) {
       report.refuse(
         path,
         `asks for ${name}, which is no tool in libraries/ or tools/. npm would look for a stranger's package of that name`,
         "Correct the name",
-      );
-    } else if (!own && tool?.host === "command") {
-      report.refuse(
-        path,
-        `builds a command into a game: ${name}`,
-        "A game uses libraries. Run commands from a shell",
       );
     }
   }
@@ -105,10 +84,8 @@ function checkImports(repository: Repository, one: Package, report: Report): voi
       if (isPackage && !known.has(name)) {
         report.refuse(
           `${path}:${lineOf(text, index)}`,
-          `uses ${name}, which its package.json does not ask for. It would break as soon as the game that asks for it is gone`,
-          ownerOf(repository, name).isGame
-            ? shareThroughLibrary
-            : `Run: npm install ${name} --workspace ${one.folder}`,
+          `uses ${name}, which its package.json does not ask for. It would break as soon as the part that asks for it is gone`,
+          `Run: npm install ${name} --workspace ${one.folder}`,
         );
       }
     }

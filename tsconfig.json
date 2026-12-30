@@ -15,6 +15,6 @@
     "target": "esnext",
     "types": ["node"]
   },
-  "include": ["experiments", "games", "libraries", "packages", "servers", "tools"],
+  "include": ["libraries", "packages", "servers", "tools"],
   "exclude": ["**/node_modules", "**/dist"]
 }

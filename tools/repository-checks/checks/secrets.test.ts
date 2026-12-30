@@ -12,7 +12,7 @@ import { commit, put } from "../try-checks.ts";
 import { checkSecrets } from "./secrets.ts";
 
 const noScanner = !isOnThisComputer("gitleaks") && "gitleaks is not on this computer";
-const holder = "games/kites/wind.ts";
+const holder = "libraries/kites/browser/wind.ts";
 
 function newRepository(t: TestContext): string {
   const root = mkdtempSync(join(tmpdir(), "secrets-"));

@@ -39,7 +39,7 @@
         "eos-sdk*/**"
       ],
       "words": ["Valve Corporation, All rights reserved", "Valve Confidential", "class ISteam"],
-      "fix": "Stores do not let everybody pass their kit on. Delete it, and write in the game's README where to download it"
+      "fix": "Stores do not let everybody pass their kit on. Delete it, and write in the README where to download it"
     },
     {
       "what": "a console's kit",
@@ -57,7 +57,7 @@
     {
       "what": "an archive, and no check can look inside it",
       "files": ["*.zip", "*.7z", "*.rar", "*.tar", "*.gz", "*.tgz", "*.unitypackage"],
-      "fix": "Unpack it and commit what the game needs. Builds belong in a release"
+      "fix": "Unpack it and commit what is needed. Builds belong in a release"
     },
     {
       "what": "a packed game, and no check can look inside it",
@@ -65,9 +65,17 @@
       "fix": "Take it out. Builds belong in a release of the repository that holds the game"
     },
     {
-      "what": "a project of a game engine",
-      "files": ["project.godot", "*.uproject", "ProjectSettings/ProjectVersion.txt"],
-      "fix": "Move it out. A game or an experiment that needs an engine lives in its own repository"
+      "what": "a game or an experiment",
+      "files": [
+        "games/**",
+        "experiments/**",
+        "game.json",
+        "experiment.json",
+        "project.godot",
+        "*.uproject",
+        "ProjectSettings/ProjectVersion.txt"
+      ],
+      "fix": "Move it to its own repository before you commit it. Everybody can read this one, and it holds only parts that know no project"
     },
     {
       "what": "the source of an engine",
@@ -92,7 +100,7 @@
         "redistribution is prohibited",
         "redistribution is not permitted"
       ],
-      "fix": "Take it out, and write in the game's README where to get it. If it is yours, change that line"
+      "fix": "Take it out, and write in the README where to get it. If it is yours, change that line"
     }
   ]
 }

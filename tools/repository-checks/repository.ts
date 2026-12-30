@@ -19,24 +19,6 @@ import { askGit } from "./run.ts";
 export const house = realpathSync(join(import.meta.dirname, "../.."));
 export const scope = "@melodic-software/";
 
-interface Game {
-  readonly title: string;
-  readonly summary: string;
-  readonly engine: string;
-  readonly engineVersion?: string;
-  readonly start: string[];
-  readonly test?: string[];
-  readonly places: { kind: string; name?: string }[];
-  readonly mayBeSold: boolean;
-  readonly largestFileMegabytes?: number;
-}
-
-interface Home {
-  readonly folder: string;
-  readonly kind: "game" | "experiment";
-  readonly game: Game | undefined;
-}
-
 interface Capability {
   readonly summary: string;
   readonly useWhen: string[];
@@ -56,7 +38,7 @@ export interface Piece {
   readonly host: string;
 }
 
-/** A game, an experiment or a piece that npm knows by a name. */
+/** A piece that npm knows by a name. */
 export interface Package {
   readonly folder: string;
   readonly name: string;
@@ -67,7 +49,6 @@ export interface Repository {
   readonly root: string;
   /** Every file Git holds or would add. */
   readonly files: string[];
-  readonly homes: Home[];
   /** Each library and each tool, by its folder, such as libraries/words. */
   readonly capabilities: string[];
   readonly pieces: Piece[];
@@ -163,10 +144,6 @@ export function listFiles(
     .sort();
 }
 
-export const homeFolders = {
-  game: /^games\/[^/]+(?=\/)/,
-  experiment: /^experiments\/[^/]+(?=\/)/,
-};
 const capabilityFolder = /^(?:libraries|tools)\/(?!repository-checks\/)[^/]+(?=\/)/;
 const formatsFolder = "schemas";
 
@@ -216,24 +193,10 @@ const foldersThatMatch = (files: string[], pattern: RegExp): string[] => [
   ...new Set(files.flatMap((path) => pattern.exec(path)?.[0] ?? [])),
 ];
 
-function readHomes(root: string, files: string[]): Home[] {
-  const kinds = ["game", "experiment"] as const;
-  return kinds.flatMap((kind) =>
-    foldersThatMatch(files, homeFolders[kind]).map((folder): Home => {
-      const manifest = `${folder}/game.json`;
-      const game: Game | undefined = files.includes(manifest)
-        ? readJson(root, manifest)
-        : undefined;
-      return { folder, kind, game };
-    }),
-  );
-}
-
 export function openRepository(root: string, outgoing = whatIsCheckedOut(root)): Repository {
   const files = listFiles(root);
-  const homes = readHomes(root, files);
   const pieces = readPieces(root, files);
-  const packages = [...homes, ...pieces]
+  const packages = pieces
     .filter(({ folder }) => files.includes(`${folder}/package.json`))
     .map(({ folder }) => {
       const manifest = readJson(root, `${folder}/package.json`);
@@ -242,7 +205,6 @@ export function openRepository(root: string, outgoing = whatIsCheckedOut(root)):
   return {
     root,
     files,
-    homes,
     pieces,
     packages,
     capabilities: foldersThatMatch(files, capabilityFolder),

@@ -1,29 +1,26 @@
 import { dirname, join } from "node:path";
 
 import type { Report } from "../report.ts";
-import { isOfFormats, type Repository, readText, scope, textFilesIn } from "../repository.ts";
+import {
+  isOfFormats,
+  type Piece,
+  type Repository,
+  readText,
+  scope,
+  textFilesIn,
+} from "../repository.ts";
 
-interface Owner {
-  readonly folder: string;
-  readonly isHome: boolean;
-}
-
-export const shareThroughLibrary =
+const shareThroughLibrary =
   "Move the part both need to libraries/ and import it by its package name";
 
-/** Games, experiments and tools stay apart: they meet only through tools with a name. */
+/** Libraries and tools stay apart: they meet only by the names of their packages. */
 export function checkBorrowing(repository: Repository, report: Report): void {
-  const owners: Owner[] = [
-    ...repository.homes.map(({ folder }) => ({ folder, isHome: true })),
-    ...repository.pieces.map(({ folder }) => ({ folder, isHome: false })),
-  ];
-  for (const owner of owners) {
+  for (const owner of repository.pieces) {
     const paths = textFilesIn(repository, owner.folder);
-    for (const path of paths.filter((one) => owner.isHome || !isOfFormats(one))) {
+    for (const path of paths.filter((one) => !isOfFormats(one))) {
       const text = readText(repository.root, path);
       checkPaths({ owner, path, text }, report);
       checkCardsAskForPackages(repository, { owner, path, text }, report);
-      checkMentions(repository, { owner, path, text }, report);
     }
   }
 }
@@ -31,7 +28,7 @@ export function checkBorrowing(repository: Repository, report: Report): void {
 const scopedNameParts = 2;
 
 interface File {
-  readonly owner: Owner;
+  readonly owner: Piece;
   readonly path: string;
   readonly text: string;
 }
@@ -64,7 +61,7 @@ function checkPaths(file: File, report: Report): void {
     const allowed =
       `${reached}/`.startsWith(`${owner.folder}/`) ||
       reached.endsWith(".schema.json") ||
-      (!owner.isHome && reached.startsWith(join(dirname(owner.folder), "schemas")));
+      reached.startsWith(join(dirname(owner.folder), "schemas"));
     if (!allowed) {
       report.refuse(path, `reaches outside its own folder: ${target}`, instead(reached));
     }
@@ -76,12 +73,4 @@ function instead(reached: string): string {
   return part
     ? `Ask for the tool by its name in package.json, such as "${scope}${part}": "*"`
     : shareThroughLibrary;
-}
-
-function checkMentions(repository: Repository, { owner, path, text }: File, report: Report): void {
-  for (const { folder } of repository.homes) {
-    if (folder !== owner.folder && text.includes(`${folder}/`)) {
-      report.refuse(path, `uses ${folder}`, shareThroughLibrary);
-    }
-  }
 }

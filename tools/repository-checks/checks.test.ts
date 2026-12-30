@@ -351,6 +351,14 @@ refuses("a film that says where it was taken", /says where it was taken/, (root)
 test("the letters that announce such a place can turn up by chance", () => {
   assert.equal(whatIsPersonal("red.png", "\0\xa9xyz\u0001\u0002\u0003\u0004"), undefined);
 });
+refuses("a missing picture", /uses \.\/art\/kite\.png, which is not here/, (root) =>
+  put(root, "libraries/kites/browser/wind.ts", 'const kite = "./art/kite.png";'),
+);
+refuses(
+  "a picture named in the wrong capitals",
+  /uses \.\/art\/Light\.svg, which is not here/,
+  (root) => put(root, "libraries/kites/browser/wind.ts", 'const light = "./art/Light.svg";'),
+);
 refuses("a file that is too large", /is 11\.0 MB, and the limit is 10 MB/, (root) =>
   put(root, "libraries/kites/browser/art/kite.png", Buffer.alloc(11_000_000)),
 );
@@ -396,13 +404,35 @@ refuses(
       `// ${["Copyright", "Epic Games, Inc. All Rights Reserved"].join(" ")}.\n`,
     ),
 );
-for (const path of [
+const ofOneProject = [
+  "docs/demo/games/harbor/main.ts",
+  "libraries/kites/browser/experiments/harbor/main.ts",
+  "docs/harbor/game.json",
+  "libraries/kites/browser/experiment.json",
   "libraries/kites/browser/project.godot",
   "docs/harbor/Harbor.uproject",
   "docs/harbor/ProjectSettings/ProjectVersion.txt",
-]) {
-  refuses(`a game engine's project in ${path}`, /looks like a project of a game engine/, (root) =>
-    put(root, path, "x"),
+];
+for (const path of ofOneProject) {
+  refuses(`a game or an experiment in ${path}`, /looks like a game or an experiment/, (root) =>
+    put(root, path, "{}"),
+  );
+}
+for (const folder of ["games", "experiments"]) {
+  refuses(
+    `a new folder ${folder}/ at the top`,
+    /is not a folder this repository knows.*A game, an experiment .* lives in its own repository/,
+    (root) => put(root, `${folder}/harbor/main.ts`, "export const isDeep = true;\n"),
+  );
+  refuses(
+    `a folder ${folder}/ that a later commit deletes`,
+    /main\.ts in commit \w{8} looks like a game or an experiment.*Do not push/,
+    (root) => {
+      put(root, `${folder}/harbor/main.ts`, "export const isDeep = true;\n");
+      commit(root);
+      rmSync(join(root, folder), { recursive: true });
+      commit(root);
+    },
   );
 }
 refuses("a packed game", /harbor\.pck looks like a packed game/, (root) =>

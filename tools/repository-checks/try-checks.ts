@@ -100,7 +100,7 @@ export function addTool(root: string, name: string): void {
   put(root, `${folder}/module.json`, {
     summary: "Counts",
     useWhen: ["You count"],
-    provenBy: "One game in a private repository",
+    provenBy: "A page of another repository",
     pieces: { typescript: { test: ["node", "--test"] } },
   });
   put(root, `${folder}/schemas/count.schema.json`, {
@@ -173,7 +173,7 @@ export function addWholeTool(root: string, name: string): string {
   put(root, `${folder}/module.json`, {
     summary: "Waves",
     useWhen: ["You wave"],
-    provenBy: "One game in a private repository",
+    provenBy: "A page of another repository",
     pieces: { typescript: { test: ["node", "--test"] } },
   });
   put(root, `${folder}/package.json`, {

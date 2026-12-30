@@ -1,9 +1,10 @@
+import layout from "../layout.json" with { type: "json" };
 import { howToTakeOutOfHistory, notPushed, placeInHistory } from "../outgoing-commits.ts";
 import type { Report } from "../report.ts";
 import type { Repository } from "../repository.ts";
 import { askGit, run } from "../run.ts";
-import { megabyte, sizeLimit } from "./assets.ts";
-import { gameFile, whatIsForbidden, whatIsPersonal } from "./publishing.ts";
+import { megabyte } from "./assets.ts";
+import { whatIsForbidden, whatIsPersonal } from "./publishing.ts";
 
 interface OldFile {
   readonly path: string;
@@ -28,14 +29,11 @@ export function checkHistory(repository: Repository, report: Report): void {
 
 function whatIsWrong(repository: Repository, file: OldFile): string | undefined {
   const { path, id, megabytes } = file;
-  const limit = sizeLimit(repository, path);
+  const limit = layout.largestFileMegabytes;
   if (megabytes > limit) {
     return `is ${megabytes.toFixed(1)} MB, and the limit is ${limit} MB`;
   }
   const bytes = readOldFile(repository.root, id);
-  if (gameFile.test(path) && /"mayBeSold"\s*:\s*true/.test(bytes)) {
-    return "said that the game may be sold";
-  }
   return (whatIsForbidden(path, bytes) ?? whatIsPersonal(path, bytes))?.what;
 }
 
