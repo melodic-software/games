@@ -6,7 +6,7 @@ What the nouns mean that libraries, tools and servers share.
 
 ### Answer
 
-In screen feedback, what the agent says about one comment: working on it, done, a question, or declined.
+In screen feedback, what the agent says about one comment: in progress, done, a question, or declined.
 
 ### Batch
 
@@ -14,7 +14,7 @@ The comments and replies that a person sends to the agent in one step.
 
 ### Callout
 
-An explanation that the agent attaches to a spot on a page.
+An explanation that the agent attaches to a target on a page.
 
 ### Capability
 
@@ -22,7 +22,7 @@ A library or a tool: one folder describing what it is for and when to use it. Di
 
 ### Comment
 
-What a person says about one or more spots, or about a whole page. A **reply** continues the conversation about it.
+What a person says about one or more targets, or about a whole page. A **reply** continues the conversation about it.
 
 ### Harness
 
@@ -32,14 +32,22 @@ An AI coding tool or MCP host client that launches registered MCP servers and me
 
 How something appears or sounds, as chosen among design options. In image comparison, the point and zoom that every picture is seen at.
 
-### Moment
+### Presence
 
-The state of a page when the person marked a spot: address, window, and the last actions.
+What a person sees of the agent, taken from its last sign: whether it listens, has read the comments, works, or is silent.
 
 ### Round
 
 A set of options or briefs evaluated together: design questions answered beside a running game, or generated images ranked and picked from one brief.
 
+### Snapshot
+
+The state of a page when the person marked a target: address, window, and the last actions.
+
 ### Spot
 
-A marked point or area. In screen feedback it is on a page. In a design answer it says what to keep or change in a picture, film or sound; in a tuning panel it names one value of one subject.
+In a design answer, a marked point or area that says what to keep or change in a picture, film or sound. In a tuning panel, one value of one subject.
+
+### Target
+
+What a comment or a callout is about: a thing, a point, an area, a drawing or words on a page. The [W3C Web Annotation](https://www.w3.org/TR/annotation-model/#bodies-and-targets) term.

@@ -7,11 +7,11 @@ import type {
   Push,
   Writing,
 } from "./contracts.ts";
-import type { Comment, Reply, Spot } from "./generated/feedback-log.ts";
+import type { Comment, Reply, Target } from "./generated/feedback-log.ts";
 import type { Reason } from "./refused.ts";
 
 /** The elements that show a document in a frame, the nearest first. */
-export type FramesAround = Exclude<NonNullable<Spot["scope"]>, string>;
+export type FramesAround = Exclude<NonNullable<Target["scope"]>, string>;
 export type FrameHere = FramesAround[number];
 
 /** The box is where the document of the mark sees it. Whoever knows where that document is turns it into one of the page. */
@@ -32,7 +32,7 @@ export type Asked =
   | { readonly type: "frame-moved" }
   | { readonly type: "style"; readonly shown: FrameStyle }
   | { readonly type: "places"; readonly places: Places }
-  | { readonly type: "go-to"; readonly spot: string }
+  | { readonly type: "go-to"; readonly target: string }
   | { readonly type: "set"; readonly name: string; readonly value?: unknown }
   | { readonly type: "keep"; readonly item: Comment | Reply }
   | { readonly type: "drop"; readonly id: string }

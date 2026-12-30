@@ -18,15 +18,15 @@ const lastStep = (path: string): string =>
 
 /** What a comment is about, as the person would call it. */
 export function nameOfMark(comment: Comment): string {
-  const [spot, ...others] = comment.target;
-  const { path, quote, name: said, shape } = readSelectors(spot.selector);
+  const [target, ...others] = comment.target;
+  const { path, quote, name: said, shape } = readSelectors(target.selector);
   if (path === undefined && !quote) {
     return word("about.page");
   }
   const thing = shortened(
     quote?.exact ?? /"([^"]*)"/.exec(said ?? "")?.[1] ?? lastStep(path ?? ""),
   );
-  const kind = originOf(comment, spot) ? "arrow" : shape && kindOf(shape);
+  const kind = originOf(comment, target) ? "arrow" : shape && kindOf(shape);
   const name = kind ? word(`about.${kind}`, { name: thing }) : thing;
   return others.length > 0 ? word("about.more", { name, count: others.length }) : name;
 }

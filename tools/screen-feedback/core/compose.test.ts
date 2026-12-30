@@ -2,23 +2,27 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { hasMark, isWorthSending, type Mark, withMark, withoutLastMark } from "./compose.ts";
-import { at, comment, id, page, reply, spot, takenBack } from "./fixtures/conversation.ts";
-import type { Comment, Moment, Origin } from "./generated/feedback-log.ts";
+import { at, comment, id, page, reply, target, withdrawn } from "./fixtures/conversation.ts";
+import type { Comment, Origin, Snapshot } from "./generated/feedback-log.ts";
 
 const next = { isJoining: false };
 const joining = { isJoining: true };
-const moment: Moment = {
+const snapshot: Snapshot = {
   type: "TimeState",
   id: id(40),
   sourceDate: at(1),
-  "sf:moment": { address: page, window: { width: 1280, height: 800, pixelRatio: 1 }, actions: [] },
+  "sf:snapshot": {
+    address: page,
+    window: { width: 1280, height: 800, pixelRatio: 1 },
+    actions: [],
+  },
 };
-const mark = (number: number): Mark => ({ spot: { ...spot(number), state: moment } });
+const mark = (number: number): Mark => ({ target: { ...target(number), state: snapshot } });
 const saying = (marked: Comment): Comment => ({
   ...marked,
   body: [...comment(1, "Too small").body, ...marked.body],
 });
-const spotsOf = ({ target }: Comment): string[] => target.map((one) => one.id);
+const targetsOf = ({ target }: Comment): string[] => target.map((one) => one.id);
 
 const clicked = withMark(undefined, mark(31), next);
 
@@ -26,13 +30,13 @@ test("click, say, click, say gives two comments", () => {
   const complete = saying(clicked);
   const other = withMark(complete, mark(32), next);
   assert.notEqual(other.id, complete.id);
-  assert.deepEqual([spotsOf(other), other.body], [[id(32)], []]);
+  assert.deepEqual([targetsOf(other), other.body], [[id(32)], []]);
 });
 
 test("say, click gives one comment, with the mark in place of the whole page", () => {
   const said = comment(1, "Too small");
   const marked = withMark(said, mark(31), next);
-  assert.deepEqual([marked.id, spotsOf(marked)], [id(1), [id(31)]]);
+  assert.deepEqual([marked.id, targetsOf(marked)], [id(1), [id(31)]]);
   assert.deepEqual(marked.body, said.body);
 });
 
@@ -40,17 +44,17 @@ test("until there are words every mark joins, and undo takes only the last one",
   const two = withMark(clicked, mark(32), next);
   const three = withMark(two, mark(33), next);
   assert.equal(three.id, clicked.id);
-  assert.deepEqual(spotsOf(three), [id(31), id(32), id(33)]);
+  assert.deepEqual(targetsOf(three), [id(31), id(32), id(33)]);
   assert.deepEqual(withoutLastMark(two), clicked);
 });
 
 test("with words a mark joins only when the person asks for it", () => {
-  assert.deepEqual(spotsOf(withMark(saying(clicked), mark(32), joining)), [id(31), id(32)]);
+  assert.deepEqual(targetsOf(withMark(saying(clicked), mark(32), joining)), [id(31), id(32)]);
 });
 
 test("the same thing clicked twice is one mark", () => {
   const two = withMark(clicked, mark(32), next);
-  const again: Mark = { spot: { ...spot(31), id: id(33) } };
+  const again: Mark = { target: { ...target(31), id: id(33) } };
   assert.equal(withMark(two, again, next), two);
 });
 
@@ -72,13 +76,13 @@ test("each arrow says which mark it points at, and goes with it", () => {
   assert.deepEqual([hasMark(without), without.body], [false, []]);
 });
 
-test("a comment holds each moment once", () => {
+test("a comment holds each snapshot once", () => {
   const two = withMark(clicked, mark(33), joining);
-  const later = { ...moment, id: id(41) };
-  const three = withMark(two, { spot: { ...spot(34), state: later } }, joining);
+  const later = { ...snapshot, id: id(41) };
+  const three = withMark(two, { target: { ...target(34), state: later } }, joining);
   assert.deepEqual(
     three.target.map(({ state }) => state),
-    [moment, moment.id, later],
+    [snapshot, snapshot.id, later],
   );
 });
 
@@ -97,5 +101,5 @@ test("words, a mark, a file, a goal or a value is worth sending; a choice alone 
     holding({ type: "TextualBody", purpose: "editing", format: "application/json", value: "[]" }),
   );
   assert.ok(isWorthSending(reply(2, 1)));
-  assert.ok(isWorthSending(comment(1, "", takenBack)), "taking back needs no words");
+  assert.ok(isWorthSending(comment(1, "", withdrawn)), "taking back needs no words");
 });

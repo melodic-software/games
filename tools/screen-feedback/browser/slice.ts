@@ -1,7 +1,7 @@
 import type { IconName, OwnIcon } from "@melodic-software/design-system";
 
 import { hasMark, type Mark } from "../core/compose.ts";
-import type { Places, Snapshot, Where, Writing } from "../core/contracts.ts";
+import type { Places, SessionState, Where, Writing } from "../core/contracts.ts";
 import type { State } from "../core/log.ts";
 import type { KnownComment } from "../core/query.ts";
 import type { Values } from "../core/settings.ts";
@@ -28,10 +28,10 @@ export const isClick = ([first, ...others]: Stroke): boolean =>
   others.every((point) => distance(first, point) < 4);
 
 /** What everybody knows now. */
-export interface View extends Omit<Snapshot, "numberedComments"> {
+export interface View extends Omit<SessionState, "numberedComments"> {
   readonly state: State;
   readonly comments: ReadonlyMap<string, KnownComment>;
-  /** By the ids of the spots. A mark on another page, or in a frame that has not answered yet, is not in it. */
+  /** By the ids of the targets. A mark on another page, or in a frame that has not answered yet, is not in it. */
   readonly places: Places;
   /** The program does not answer, so nothing is stored and no tool is active. */
   readonly isLost: boolean;
@@ -39,7 +39,7 @@ export interface View extends Omit<Snapshot, "numberedComments"> {
 /** What the person is writing. There is at most one in a tab. */
 export interface Draft extends Writing {
   /** The mark that the editor stands beside, once it has one. */
-  readonly spot?: string;
+  readonly target?: string;
   readonly where?: Where;
 }
 /** Such a draft stands in the panel, every other one beside its mark. */

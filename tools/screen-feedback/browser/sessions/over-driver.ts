@@ -99,7 +99,7 @@ export function sessionOverDriver(
     passFrameMoved: () => say({ type: "frame-moved" }),
     passStyle: (shown) => say({ type: "style", shown }),
     passPlaces: (places) => say({ type: "places", places }),
-    goTo: (spot) => say({ type: "go-to", spot }),
+    goTo: (target) => say({ type: "go-to", target }),
     set: (name, value) => request({ type: "set", name, value }),
     keep: (item) => request({ type: "keep", item }),
     drop: (id) => request({ type: "drop", id }),

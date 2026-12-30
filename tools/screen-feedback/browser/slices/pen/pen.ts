@@ -12,6 +12,6 @@ export const pen: Tool = {
   draw: (stroke) => pathOf(stroke),
   mark(stroke, _first, host) {
     const drawing = { points: simplified(stroke), isClosed: false };
-    return { spot: describeDrawing(drawing, boxAround(stroke), host) };
+    return { target: describeDrawing(drawing, boxAround(stroke), host) };
   },
 };

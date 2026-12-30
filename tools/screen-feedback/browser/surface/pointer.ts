@@ -109,13 +109,13 @@ export function openPointer({ host, finder, session, tools, signal }: Given) {
     }
   }
   function pass(mark: Mark | undefined, isJoining: boolean): void {
-    const { spot, about } = mark ?? {};
+    const { target, about } = mark ?? {};
     const from =
       about?.type === "SpecificResource" && about.purpose === "linking" ? about : undefined;
     finder.forgetWords();
-    finder.learn(spot?.selector);
+    finder.learn(target?.selector);
     finder.learn(from?.selector);
-    const look = spot && lookAt({ spot, from }, finder, host);
+    const look = target && lookAt({ target, from }, finder, host);
     if (!mark || !look) {
       return;
     }

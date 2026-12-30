@@ -1,6 +1,6 @@
 import { newReply } from "../../core/annotation.ts";
 import { originOf } from "../../core/compose.ts";
-import type { FrameMark, MovedMark, Snapshot } from "../../core/contracts.ts";
+import type { FrameMark, MovedMark, SessionState } from "../../core/contracts.ts";
 import type { Comment } from "../../core/generated/feedback-log.ts";
 import { isSent, threadIdOf } from "../../core/log.ts";
 import { type Values, valuesAtStart } from "../../core/settings.ts";
@@ -25,7 +25,7 @@ interface Given extends Pick<Desk, "screen"> {
 /** Panel and editor. They stand in the outermost document only, so there is one draft in a tab. */
 export function openDesk({ root, screen, session, finder, slices }: Given) {
   let view: View | undefined;
-  const kept = (id: string): Snapshot["unsent"][number] | undefined =>
+  const kept = (id: string): SessionState["unsent"][number] | undefined =>
     view?.unsent.find((item) => item.id === id);
 
   function explain(error: unknown): string {
@@ -53,12 +53,12 @@ export function openDesk({ root, screen, session, finder, slices }: Given) {
   root.append(panel.node, editor.node, late.node);
   let written: Draft | undefined;
 
-  function placeOf(comment: Comment): Pick<Draft, "spot" | "where"> {
-    const [spot] = comment.target;
-    const marked = { spot, from: originOf(comment, spot) };
+  function placeOf(comment: Comment): Pick<Draft, "target" | "where"> {
+    const [target] = comment.target;
+    const marked = { target, from: originOf(comment, target) };
     finder.forgetWords();
-    const found = spot.scope ? undefined : lookAt(marked, finder, root.host);
-    return { spot: spot.id, ...(found?.state === "shown" && { where: whereIs(found) }) };
+    const found = target.scope ? undefined : lookAt(marked, finder, root.host);
+    return { target: target.id, ...(found?.state === "shown" && { where: whereIs(found) }) };
   }
   function openThread(id: string): void {
     const known = view?.comments.get(id);

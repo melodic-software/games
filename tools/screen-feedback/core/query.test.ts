@@ -10,7 +10,7 @@ import {
   numbered,
   reply,
   sent,
-  takenBack,
+  withdrawn,
 } from "./fixtures/conversation.ts";
 import { emptyState, merge, type Thread } from "./log.ts";
 import { isUnfinished, knownComments, threadsThatLeft, waitingBatches } from "./query.ts";
@@ -50,7 +50,7 @@ test("a finished conversation leaves with the next batch and comes back with new
   assert.deepEqual(idsOf(threadsThatLeft(state)), [id(1), id(6)]);
   const news = merge(state, [answered(50, { comment: 1, batch: 10 }, "done")]);
   assert.deepEqual(idsOf(threadsThatLeft(news)), [id(6)]);
-  const back = merge(news, [sent(60, comment(3, "Blue", takenBack))]);
+  const back = merge(news, [sent(60, comment(3, "Blue", withdrawn))]);
   assert.deepEqual(idsOf(threadsThatLeft(back)), [id(1), id(6)]);
   assert.deepEqual(idsOf(threadsThatLeft(merge(back, [sent(61, comment(7, "Next"))]))), [
     id(1),

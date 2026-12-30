@@ -141,21 +141,21 @@ export function openDrafts({ session, kept, isLost, explain, changed }: Given): 
         void close();
         return;
       }
-      set({ item, ...(last && { spot: last.id }), ...(where && { where }) });
+      set({ item, ...(last && { target: last.id }), ...(where && { where }) });
       if (saysSomething(item)) {
         keep(item);
       }
     },
     mark({ mark, gesture, box, arrow }) {
       const where = { box, ...(arrow && { arrow }) };
-      lastWhere.set(mark.spot.id, where);
+      lastWhere.set(mark.target.id, where);
       const editing = draft?.item.motivation === "commenting" ? draft.item : undefined;
       const comment = withMark(editing, mark, {
         isJoining: gesture.isJoining || isJoiningNext,
       });
       const last = draft;
       isJoiningNext = false;
-      set({ item: comment, spot: mark.spot.id, where });
+      set({ item: comment, target: mark.target.id, where });
       if (last && last.item.id !== comment.id) {
         void leave(last);
       }
@@ -163,9 +163,9 @@ export function openDrafts({ session, kept, isLost, explain, changed }: Given): 
         keep(comment);
       }
     },
-    moved({ spot, ...where }) {
-      lastWhere.set(spot, where);
-      if (draft?.spot !== spot) {
+    moved({ target, ...where }) {
+      lastWhere.set(target, where);
+      if (draft?.target !== target) {
         return false;
       }
       draft = { ...draft, where };

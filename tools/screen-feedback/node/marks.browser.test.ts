@@ -4,7 +4,7 @@ import { suite, test } from "node:test";
 import { findNewestChromium } from "@melodic-software/browser-launcher/newest-chromium.ts";
 import type { Page } from "playwright-core";
 
-import type { Origin, Spot } from "../core/generated/feedback-log.ts";
+import type { Origin, Target } from "../core/generated/feedback-log.ts";
 import { type Loop, openLoop } from "./fixtures/loop.ts";
 import { type Person, personAt } from "./fixtures/person.ts";
 import type { Point } from "./fixtures/places.ts";
@@ -101,12 +101,12 @@ async function comment(page: Page, person: Person, selector: string): Promise<vo
 const cards = `<h1>Bays</h1><section id="bays"><p id="north">North</p><p id="south">South</p></section>`;
 interface Told {
   readonly about: string;
-  readonly target: readonly Spot[];
+  readonly target: readonly Target[];
   readonly arrowsFrom?: readonly Origin[];
 }
 const withoutIds = ({ about, target, arrowsFrom = [] }: Told): unknown => ({
   about,
-  target: target.map(({ id: _own, ...spot }) => spot),
+  target: target.map(({ id: _own, ...target }) => target),
   arrowsFrom: arrowsFrom.map(({ "sf:at": _at, ...from }) => from),
 });
 async function lastSent(run: Loop["run"]): Promise<Told> {
@@ -176,11 +176,11 @@ suite("marks", { concurrency: 4 }, () => {
     await person.press("Send now");
     await person.seesNoLonger("Add");
     const { target, arrowsFrom = [] } = await lastSent(run);
-    const pathOf = ({ selector }: Pick<Spot, "selector">): string | undefined =>
+    const pathOf = ({ selector }: Pick<Target, "selector">): string | undefined =>
       selector?.find((one) => one.type === "CssSelector")?.value;
-    const pairs = target.map((spot) => [
-      pathOf(arrowsFrom.find((from) => from["sf:at"] === spot.id) ?? {}),
-      pathOf(spot),
+    const pairs = target.map((target) => [
+      pathOf(arrowsFrom.find((from) => from["sf:at"] === target.id) ?? {}),
+      pathOf(target),
     ]);
     assert.deepEqual(pairs, [
       ["#north", "#south"],
@@ -508,10 +508,10 @@ suite("marks", { concurrency: 4 }, () => {
     await person.sees("Sent");
     const { comments } = (await run(["comments"])).answer;
     const [chart, card] = comments.map(({ about }: Told) => about);
-    assert.match(chart, /^a spot in #chart, .* on #chart > rect:nth-of-type\(2\)$/);
+    assert.match(chart, /^a point in #chart, .* on #chart > rect:nth-of-type\(2\)$/);
     assert.match(
       card,
-      /^a spot in .*x-card, "South MoveRemove" on .*x-card >>> button:nth-of-type\(2\)$/,
+      /^a point in .*x-card, "South MoveRemove" on .*x-card >>> button:nth-of-type\(2\)$/,
     );
 
     await page.evaluate(() =>
@@ -707,7 +707,7 @@ suite("marks", { concurrency: 4 }, () => {
     await person.shows(["1"]);
     await person.press("Send all");
     await person.sees("Sent");
-    assert.equal((await lastSent(run)).about, `a spot in #film at ${Number(time.toFixed(2))} s`);
+    assert.equal((await lastSent(run)).about, `a point in #film at ${Number(time.toFixed(2))} s`);
   });
 
   test(
@@ -774,8 +774,8 @@ suite("marks", { concurrency: 4 }, () => {
     });
     await nextPicture(page);
     const pin = await person.pinAt("1");
-    const besideSpot = 11;
-    const wanted = { x: box.x + 15 + 150 - besideSpot, y: box.y + 15 + 75 - besideSpot };
+    const besidePoint = 11;
+    const wanted = { x: box.x + 15 + 150 - besidePoint, y: box.y + 15 + 75 - besidePoint };
     assert.ok(Math.hypot(pin.x - wanted.x, pin.y - wanted.y) < 3, JSON.stringify({ pin, wanted }));
   });
 

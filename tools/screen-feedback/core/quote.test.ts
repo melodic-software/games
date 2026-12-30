@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { limits } from "./limits.ts";
-import { quoteOf } from "./moment.ts";
+import { quoteOf } from "./quote.ts";
 
 const rows = "QD-1042 Inge Northgate 0.8 kg QD-1045 Omar Northgate 0.8 kg";
 const partOf = (text: string, words: string, from = 0) => {

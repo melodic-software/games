@@ -7,7 +7,7 @@ const size = { width: 200, height: 100 };
 
 test("what is drawn can be read again, and says what it is", () => {
   const cases = {
-    spot: { points: [{ x: 12, y: 40 }], isClosed: false, size },
+    point: { points: [{ x: 12, y: 40 }], isClosed: false, size },
     rectangle: { points: cornersOf({ x: -4, y: 10 }, { x: 90, y: 60 }), isClosed: true, size },
     drawing: { points: cornersOf({ x: 0, y: 0 }, { x: 9, y: 9 }), isClosed: false, size },
   };
