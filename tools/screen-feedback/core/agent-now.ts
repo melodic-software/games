@@ -36,7 +36,7 @@ interface Busy {
 
 export const minuteMilliseconds = 60_000;
 // Why: tests or a build can take this long, and after it nobody should trust that the work goes on.
-const patienceMinutes = 5;
+export const patienceMinutes = 5;
 
 const signsIn = (facts: readonly Fact[]): string[] =>
   facts.flatMap((fact) => {

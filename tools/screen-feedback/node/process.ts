@@ -5,6 +5,7 @@ import { json } from "node:stream/consumers";
 import { stripVTControlCharacters } from "node:util";
 
 import { withoutSecrets } from "../core/address.ts";
+import { patienceMinutes } from "../core/agent-now.ts";
 import type { NewAnswer, Some } from "../core/annotation.ts";
 import type { AgentSession } from "../core/contracts.ts";
 import { forAgent } from "../core/for-agent.ts";
@@ -110,8 +111,7 @@ const aboutTexts =
 const noPage = "No page is open, so the person sees nothing new until one is opened again.";
 const notOnWindows =
   "Programs of Windows, such as one for dictation, may not be able to write into it.";
-const aboutSteps =
-  'The person sees what you do, so say each step in words: answer c1 working "Reading the styles", or working "Running all tests" for what belongs to no single comment. After five minutes without a sign they see that you are silent. When all is answered, listen again: until then they see that nobody listens.';
+const aboutSteps = `The person sees what you do, so say each step in words: answer c1 working "Reading the styles", or working "Running all tests" for what belongs to no single comment. After ${patienceMinutes} minutes without a sign they see that you are silent. When all is answered, listen again: until then they see that nobody listens.`;
 
 // Why: an agent that listens in the middle of its work would wait there, and the person with it.
 function nextOf(tell: ReturnType<typeof forAgent>): readonly string[] {
