@@ -10,6 +10,7 @@ import type { Page } from "playwright-core";
 import { copyOfTool, type Loop, openWholeLoop } from "./fixtures/loop.ts";
 import { type Person, personAt } from "./fixtures/person.ts";
 import { heardBy } from "./fixtures/places.ts";
+import { valueAtLast } from "./fixtures/value-at-last.ts";
 
 const inBrowser = {
   skip: findNewestChromium() ? false : "Run: npx playwright-core install chromium",
@@ -141,6 +142,9 @@ test(
         new RegExp(`fails when it starts.*version before it.*${broken.match(/"(.+)"/)?.[1]}`),
       );
       const person = await personAt(page);
+      // Why: the agent hears of it before the version that works is back on the page.
+      const read = (): Promise<string> => person.words(field).catch(() => "");
+      assert.equal(await valueAtLast(read, words), words);
       await person.write(" more");
       words += " more";
       assert.equal(await person.words(field), words);
@@ -221,9 +225,8 @@ for (const [old, broken] of crashesAtStart) {
       writeFileSync(file, good.replace(old, broken));
       await open("/page");
       assert.match((await run(["comments"])).answer.problem, /sees no tool.*Error: no$/);
-      writeFileSync(file, good);
+      const after = await save(page, file, good);
       await problemIs(ask, /^undefined$/);
-      const after = await personAt(page);
       await after.sees("Only on the page");
       assert.equal((await run(["comments"])).answer.unsentCount, 1);
     },
