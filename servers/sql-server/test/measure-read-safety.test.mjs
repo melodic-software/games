@@ -75,14 +75,11 @@ describe("scripts/measure-read-safety.mjs", () => {
     assert.equal(run.stdout, "");
   });
 
-  it("names a container that it could not remove", (t) => {
+  const needsShellStub = process.platform === "win32" && "Windows starts no script named docker";
+  it("names a container that it could not remove", { skip: needsShellStub }, (t) => {
     const bin = mkdtempSync(join(tmpdir(), "sql-server-measure-test-"));
     t.after(() => rmSync(bin, { recursive: true, force: true }));
-    const [name, text] =
-      process.platform === "win32"
-        ? ["docker.cmd", "@exit /b 1\r\n"]
-        : ["docker", "#!/bin/sh\nexit 1\n"];
-    writeFileSync(join(bin, name), text, { mode: 0o755 });
+    writeFileSync(join(bin, "docker"), "#!/bin/sh\nexit 1\n", { mode: 0o755 });
     const repository = fileURLToPath(new URL("../../..", import.meta.url));
     const run = spawnSync(
       process.execPath,
