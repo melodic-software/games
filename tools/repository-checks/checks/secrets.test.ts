@@ -25,35 +25,35 @@ function putSecret(root: string): void {
   const token = ["ghp", "wWPw5k4aXcaT4fNP0UcnZwJUVFk6LO0pINUx"].join("_");
   put(root, holder, `const token = "${token}";\n`);
 }
-function problemsIn(root: string): string {
+async function problemsIn(root: string): Promise<string> {
   const report = new Report();
-  checkSecrets({ root, files: listFiles(root), outgoing: whatIsCheckedOut(root) }, report);
+  await checkSecrets({ root, files: listFiles(root), outgoing: whatIsCheckedOut(root) }, report);
   return report.problems.map(({ where, what, fix }) => `${where} ${what}. ${fix}`).join("\n");
 }
 
-test("a scanner that fails is not a scanner that found nothing", { skip: noScanner }, (t) => {
+test("a scanner that fails is not a scanner that found nothing", { skip: noScanner }, async (t) => {
   const root = newRepository(t);
   put(root, ".gitleaks.toml", "[broken");
-  assert.match(problemsIn(root), /because gitleaks failed/);
+  assert.match(await problemsIn(root), /because gitleaks failed/);
 });
-test("a file without a secret is no problem", { skip: noScanner }, (t) => {
+test("a file without a secret is no problem", { skip: noScanner }, async (t) => {
   const root = newRepository(t);
   commit(root);
-  assert.equal(problemsIn(root), "");
+  assert.equal(await problemsIn(root), "");
 });
-test("a secret", { skip: noScanner }, (t) => {
+test("a secret", { skip: noScanner }, async (t) => {
   const root = newRepository(t);
   putSecret(root);
-  assert.match(problemsIn(root), /wind\.ts:1 holds what looks like a secret/);
+  assert.match(await problemsIn(root), /wind\.ts:1 holds what looks like a secret/);
 });
-test("a secret that a later commit deletes", { skip: noScanner }, (t) => {
+test("a secret that a later commit deletes", { skip: noScanner }, async (t) => {
   const root = newRepository(t);
   putSecret(root);
   commit(root);
   rmSync(join(root, holder));
   commit(root);
   assert.match(
-    problemsIn(root),
+    await problemsIn(root),
     /wind\.ts in commit \w{8} held what looks like a secret.*Do not push/,
   );
 });
