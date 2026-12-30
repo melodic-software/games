@@ -134,15 +134,9 @@ export async function putToolInto(
     }
   }
 
-  async function putInto(protocol: Protocol, around?: Part): Promise<() => void> {
-    const { frameTree } = (await protocol.send("Page.getFrameTree")) as {
-      frameTree: { frame: { id: string } };
-    };
-    const part: Part = {
-      protocol,
-      rootFrame: frameTree.frame.id,
-      ...(around && { around }),
-    };
+  // Why: a frame waits until it is told to run. What is sent before that comes before its scripts, so nothing may be awaited here first.
+  async function putInto(part: Part): Promise<() => void> {
+    const { protocol } = part;
     const frames = new Map<number, string>();
     const here = new Map<number, OpenDocument>();
     const inside = new Map<string, ReturnType<typeof protocolInside> & { leave?: () => void }>();
@@ -188,7 +182,13 @@ export async function putToolInto(
       );
       inside.set(sessionId, child);
       const isReady =
-        targetInfo.type === "iframe" ? putInto(child.protocol, part) : Promise.resolve(undefined);
+        targetInfo.type === "iframe"
+          ? putInto({
+              protocol: child.protocol,
+              rootFrame: targetInfo.targetId,
+              around: part,
+            })
+          : Promise.resolve(undefined);
       // Why: the frame waits for this call, and it may be gone before.
       void Promise.all([
         isReady.then((leave) => leave && Object.assign(child, { leave })),
@@ -221,7 +221,11 @@ export async function putToolInto(
   }
 
   const session = await page.context().newCDPSession(page);
-  const endAll = await putInto(protocolOf(session));
+  const protocol = protocolOf(session);
+  const { frameTree } = (await protocol.send("Page.getFrameTree")) as {
+    frameTree: { frame: { id: string } };
+  };
+  const endAll = await putInto({ protocol, rootFrame: frameTree.frame.id });
   page.once("close", endAll);
   return {
     async leave() {

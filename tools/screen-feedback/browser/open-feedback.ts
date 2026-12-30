@@ -9,7 +9,7 @@ import { buildWall } from "./desk/wall.ts";
 import { pageWorld } from "./places/page-world.ts";
 import { sessionOverDriver } from "./sessions/over-driver.ts";
 import type { PanelSlice, View } from "./slice.ts";
-import { pointCover, pointKey, tool } from "./slices/point/point.ts";
+import { pointer, pointKey, tool } from "./slices/point/point.ts";
 import { presence } from "./slices/presence/presence.ts";
 import { send } from "./slices/send/send.ts";
 import { thread } from "./slices/thread/thread.ts";
@@ -29,12 +29,12 @@ function start(): void {
   const session = sessionOverDriver(NAMES, leave);
   const holdWorld = pageWorld(NAMES.world);
   const host = openHost(signal);
-  const cover = pointCover(host.host, session);
+  const pointing = pointer(host.host, session, signal);
   const marks = markLayer();
   let view: View | undefined;
   let marked: Mark["spot"] | undefined;
 
-  buildWall({ host: host.host, root: host.root, takesKey, signal });
+  buildWall({ host: host.host, root: host.root, takesKey, takesPointer, signal });
 
   function takesKey(event: KeyboardEvent): boolean {
     const { altKey, shiftKey, ctrlKey, metaKey, code, key } = event;
@@ -50,20 +50,27 @@ function start(): void {
     if (key === "Escape") {
       closeInnermost();
     } else {
-      cover.press(event);
+      pointing.press(event);
     }
     return true;
   }
+  function takesPointer(event: Event): boolean {
+    const isOn = view?.tool !== undefined;
+    if (isOn) {
+      pointing.follow(event);
+    }
+    return isOn;
+  }
   function closeInnermost(): void {
     if (desk?.drafts.now()) {
-      desk.drafts.close();
+      void desk.drafts.close();
     } else {
       session.useTool(undefined);
     }
   }
 
   const desk = isOutermost ? openDesk({ ...host, session, slices }) : undefined;
-  host.root.prepend(cover.node, marks.node);
+  host.root.prepend(...pointing.nodes, marks.node);
   host.root.addEventListener("keydown", (event) => {
     if ((event as KeyboardEvent).key === "Escape" && view?.tool !== undefined) {
       closeInnermost();
@@ -76,7 +83,7 @@ function start(): void {
     if (isBusy(view) !== isHeld) {
       holdWorld(isBusy(view));
     }
-    cover.show(view);
+    pointing.show(view);
     desk?.show(view);
     drawMarks();
   }
@@ -107,6 +114,10 @@ function start(): void {
   function leave(): void {
     over.abort();
     holdWorld(false);
+    if (view) {
+      const { tool: _ended, ...last } = view;
+      pointing.show(last);
+    }
     marks.stop();
     desk?.stop();
     host.close();

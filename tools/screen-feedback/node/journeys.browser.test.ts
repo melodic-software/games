@@ -1,0 +1,39 @@
+import { suite, test } from "node:test";
+
+import { findNewestChromium } from "@melodic-software/browser-launcher/newest-chromium.ts";
+
+import { pointJourney } from "../browser/slices/point/point.journey.ts";
+import { presenceJourney } from "../browser/slices/presence/presence.journey.ts";
+import { sendJourney } from "../browser/slices/send/send.journey.ts";
+import { threadJourney } from "../browser/slices/thread/thread.journey.ts";
+import { writeJourney } from "../browser/slices/write/write.journey.ts";
+import { openLoop } from "./fixtures/loop.ts";
+import { personAt } from "./fixtures/person.ts";
+import { places } from "./fixtures/places.ts";
+import { safetyJourney } from "./safety.journey.ts";
+
+const journeys = [
+  pointJourney,
+  writeJourney,
+  sendJourney,
+  threadJourney,
+  presenceJourney,
+  safetyJourney,
+];
+const inBrowser = {
+  skip: findNewestChromium() ? false : "Run: npx playwright-core install chromium",
+  timeout: 30_000,
+};
+
+for (const place of places) {
+  suite(place.name, () => {
+    for (const { name, go } of journeys) {
+      test(name, inBrowser, async () => {
+        await using cleanUp = new AsyncDisposableStack();
+        const { open, run } = await openLoop(cleanUp);
+        const page = await open(place.path);
+        await go({ page, person: await personAt(page), place, run });
+      });
+    }
+  });
+}

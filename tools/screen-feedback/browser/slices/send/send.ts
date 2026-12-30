@@ -14,9 +14,9 @@ export const send: PanelSlice = ({ session, drafts }) => {
   const node = make("div", { class: "send" }, told, count.node, key);
 
   async function sendAll(): Promise<void> {
-    drafts.close();
     key.disabled = true;
     try {
+      await drafts.close();
       await session.send(ids);
       told.textContent = "";
     } catch (error) {

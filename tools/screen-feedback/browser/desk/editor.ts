@@ -28,14 +28,14 @@ export function openEditor(desk: Desk, panel: HTMLElement) {
       {},
       number,
       title,
-      quietKey({ words: "", icon: "close", name: word("editor.close") }, () => drafts.close()),
+      quietKey({ words: "", icon: "close", name: word("editor.close") }, () => void drafts.close()),
     ),
     said,
     field.box.node,
     make(
       "footer",
       {},
-      cap({ words: word("editor.add"), shortcut: "↵" }, () => drafts.close(), "small"),
+      cap({ words: word("editor.add"), shortcut: "↵" }, () => void drafts.close(), "small"),
       cap({ words: word("editor.send") }, () => void field.send(), "small", "go"),
     ),
   );

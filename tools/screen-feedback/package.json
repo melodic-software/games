@@ -5,7 +5,8 @@
   "type": "module",
   "license": "MIT",
   "imports": {
-    "#core/*": "./core/*"
+    "#core/*": "./core/*",
+    "#node/*": "./node/*"
   },
   "scripts": {
     "test": "node --test --test-concurrency=2"

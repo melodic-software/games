@@ -58,11 +58,11 @@ export function wordsField({ screen, drafts }: Desk, given: Given): WordsField {
       if (event.ctrlKey || event.metaKey) {
         void send();
       } else {
-        drafts.close();
+        void drafts.close();
       }
     } else if (event.key === "Escape" && !event.isComposing) {
       event.stopPropagation();
-      drafts.close();
+      void drafts.close();
     }
   });
   return {

@@ -24,8 +24,8 @@ export interface Drafts {
   now(): Draft | undefined;
   begin(item: Comment | Reply, box?: Box): void;
   write(words: string): void;
-  /** Leaves it with the others that are not sent, unless it says nothing. */
-  close(): void;
+  /** Leaves it with the others that are not sent, unless it says nothing. Settles when it is there. */
+  close(): Promise<void>;
   /** Sends it now. The result says why it could not be. */
   send(): Promise<string | undefined>;
 }

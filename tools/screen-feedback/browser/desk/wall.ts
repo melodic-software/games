@@ -32,13 +32,11 @@ const pointed = [
   "dragleave",
   "drop",
 ] as const;
+const scrolling: readonly string[] = ["wheel", "touchstart", "touchmove", "touchend"];
 const onlyStopped: readonly string[] = [
+  ...scrolling,
   "textInput",
   "selectionchange",
-  "wheel",
-  "touchstart",
-  "touchmove",
-  "touchend",
   "pointerover",
   "pointerout",
   "pointerenter",
@@ -48,6 +46,8 @@ const onlyStopped: readonly string[] = [
   "mouseenter",
   "mouseleave",
 ];
+const isOfPointer = ({ type }: Event): boolean =>
+  (pointed as readonly string[]).includes(type) || scrolling.includes(type);
 
 function copyOf(event: Event): Event {
   const about = {
@@ -81,6 +81,7 @@ interface Given {
   readonly host: HTMLElement;
   readonly root: ShadowRoot;
   readonly takesKey: (event: KeyboardEvent) => boolean;
+  readonly takesPointer: (event: Event) => boolean;
   readonly signal: AbortSignal;
 }
 
@@ -89,7 +90,7 @@ interface Given {
  * because the tool starts before the page. It stops the event and gives a copy to the tool, whose
  * root is closed.
  */
-export function buildWall({ host, root, takesKey, signal }: Given): void {
+export function buildWall({ host, root, takesKey, takesPointer, signal }: Given): void {
   const pressedInTool = new Set<string>();
   let hadFocus: Element | null = null;
 
@@ -118,8 +119,13 @@ export function buildWall({ host, root, takesKey, signal }: Given): void {
     if (event instanceof KeyboardEvent) {
       return belongsToTool(event, isInside);
     }
+    if (isInside) {
+      return true;
+    }
     // Why: the selection belongs to the document, so its event does not name the tool.
-    return isInside || (event.type === "selectionchange" && root.activeElement !== null);
+    return event.type === "selectionchange"
+      ? root.activeElement !== null
+      : isOfPointer(event) && takesPointer(event);
   }
 
   function passOn(event: Event): void {
@@ -143,6 +149,6 @@ export function buildWall({ host, root, takesKey, signal }: Given): void {
     }
   }
   for (const type of [...typed, ...pointed, ...onlyStopped]) {
-    addEventListener(type, guard, { capture: true, passive: false, signal });
+    addEventListener(type, guard, { capture: true, passive: scrolling.includes(type), signal });
   }
 }

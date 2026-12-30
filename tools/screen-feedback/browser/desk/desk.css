@@ -10,11 +10,6 @@
   max-height: none !important;
 }
 /* biome-ignore-end lint/complexity/noImportantStyles: false-positive: the browser and the page both style the element that holds the tool */
-.cover {
-  position: absolute;
-  inset: 0;
-  cursor: crosshair;
-}
 .outline {
   position: absolute;
   border: 2px solid var(--ink);

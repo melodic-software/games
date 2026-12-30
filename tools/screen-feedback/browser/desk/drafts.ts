@@ -47,14 +47,16 @@ export function openDrafts({ session, isKept, changed, notKept }: Given) {
   }
   const saysSomething = ({ item }: Draft): boolean => wordsOf(item).trim() !== "";
 
-  function close(): void {
+  async function close(): Promise<void> {
     const last = draft;
     set(undefined);
-    if (last && !saysSomething(last)) {
+    const isEmpty = last !== undefined && !saysSomething(last);
+    if (isEmpty) {
       waiting.delete(last.item.id);
-      void Promise.resolve(saving).then(() =>
-        isKept(last.item.id) ? session.drop(last.item.id) : undefined,
-      );
+    }
+    await saving;
+    if (isEmpty && isKept(last.item.id)) {
+      await session.drop(last.item.id);
     }
   }
 
@@ -62,7 +64,7 @@ export function openDrafts({ session, isKept, changed, notKept }: Given) {
     now: () => draft,
     begin(item, box) {
       if (draft?.item.id !== item.id) {
-        close();
+        void close();
         set({ item, isOneClick: false, ...(box && { box }) });
         if (wordsOf(item).trim() !== "" && !isKept(item.id)) {
           keep(item);
@@ -84,7 +86,7 @@ export function openDrafts({ session, isKept, changed, notKept }: Given) {
         draft?.item.motivation === "commenting" ? { ...draft, comment: draft.item } : undefined;
       const { comment, isOneClick } = withMark(editing, mark, gesture);
       if (draft && draft.item.id !== comment.id) {
-        close();
+        void close();
       }
       set({ item: comment, isOneClick, box: box satisfies Box });
       if (wordsOf(comment).trim() !== "") {

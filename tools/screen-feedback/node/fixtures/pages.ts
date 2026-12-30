@@ -3,17 +3,19 @@ import type { AddressInfo } from "node:net";
 
 const listener = `<script>
   globalThis.heard = [];
-  for (const type of ["keydown", "keyup", "beforeinput", "input", "paste", "focusin", "pointerdown", "click"])
-    addEventListener(type, (event) => heard.push(type + " " + (event.key ?? "")), true);
+  globalThis.world = { isHeld: false };
+  globalThis.screenFeedback = { hold() { world.isHeld = true; return () => { world.isHeld = false; }; } };
+  for (const type of ["keydown", "keypress", "keyup", "beforeinput", "input", "copy", "paste", "focusin", "focusout", "selectionchange", "pointerdown", "mousedown", "click"])
+    addEventListener(type, (event) => event.isTrusted && heard.push(type + " " + (event.key ?? event.target?.localName ?? "window")), true);
 </script>`;
 const look = `<style>body { margin: 40px; font: 18px sans-serif } button { font: inherit; padding: 8px 20px }</style>`;
 
 const page = `<!doctype html><title>Parcels</title>${listener}${look}
 <h1>Parcels</h1><p>Three parcels wait for a bay.</p>
 <ul><li>Parcel 1 <button>Move</button></li><li>Parcel 2 <button>Move</button></li></ul>
-<button id="save">Save</button> <label>Note <input id="note"></label>`;
+<button id="save" onclick="heard.push('saved')">Save</button> <label>Note <input id="note"></label>`;
 
-const prototype = `<!doctype html><title>Prototype</title>${look}
+const prototype = `<!doctype html><title>Prototype</title>${listener}${look}
 <h1>Two designs</h1>
 <iframe id="design" sandbox="allow-scripts" style="width: 600px; height: 380px; margin-left: 60px; border: 1px solid"></iframe>
 <script>document.querySelector("#design").srcdoc = ${JSON.stringify(page).replaceAll("</", String.raw`<\/`)};</script>`;
@@ -25,18 +27,12 @@ const game = `<!doctype html><title>Game</title>${listener}
   const canvas = document.querySelector("canvas");
   canvas.width = innerWidth; canvas.height = innerHeight;
   const pen = canvas.getContext("2d");
-  globalThis.world = { isHeld: false, holds: 0 };
   function draw() {
     pen.fillStyle = "#27465a"; pen.fillRect(0, 0, canvas.width, canvas.height);
     pen.fillStyle = "#e8b04a"; pen.beginPath(); pen.arc(400, 300, 60, 0, 7); pen.fill();
     pen.fillStyle = "#b8d8c0"; pen.fillRect(0, 520, canvas.width, 200);
   }
   draw();
-  const hold = () => {
-    world.isHeld = true; world.holds += 1;
-    return () => { world.isHeld = false; };
-  };
-  globalThis.screenFeedback = { hold };
 </script>`;
 
 const pages: Readonly<Record<string, string>> = {

@@ -33,11 +33,16 @@ export const pointKey: PanelSlice = ({ session }) => {
   };
 };
 
-/** Lies over a document while the person points, so the page does not hear the click. */
-export function pointCover(host: HTMLElement, session: DocumentSession) {
+/**
+ * Shows in one document what a click would mark. Nothing lies over the page, so a frame gets its own
+ * events, and marks in itself.
+ */
+export function pointer(host: HTMLElement, session: DocumentSession, signal: AbortSignal) {
   const around = make("div", { class: "outline aim", hidden: true });
   const cross = make("div", { class: "cross", hidden: true });
-  const node = make("div", { class: "cover takes-hands", hidden: true }, around, cross);
+  const cursor = new CSSStyleSheet();
+  cursor.replaceSync("* { cursor: crosshair !important; }");
+  let isOn = false;
   let at = { x: innerWidth / 2, y: innerHeight / 2 };
 
   const elementAt = ({ x, y }: typeof at): Element | undefined =>
@@ -72,21 +77,43 @@ export function pointCover(host: HTMLElement, session: DocumentSession) {
       windowWidth: innerWidth,
     });
   }
-  node.addEventListener("pointermove", ({ clientX: x, clientY: y }) => {
+  function rest(): void {
+    around.hidden = true;
     cross.hidden = true;
-    aim({ x, y });
-  });
-  node.addEventListener("click", ({ clientX: x, clientY: y }) => {
-    aim({ x, y });
-    mark();
-  });
+  }
+  const isFrame = (target: EventTarget | null): boolean => target instanceof HTMLIFrameElement;
+  addEventListener(
+    "pointerout",
+    ({ relatedTarget }) => {
+      if (relatedTarget === null || relatedTarget === host || isFrame(relatedTarget)) {
+        rest();
+      }
+    },
+    { capture: true, signal },
+  );
+
   return {
-    node,
+    nodes: [around, cross],
     show({ tool: active }: View): void {
-      node.hidden = active !== tool;
-      if (node.hidden) {
-        around.hidden = true;
+      if (isOn === (active === tool)) {
+        return;
+      }
+      isOn = !isOn;
+      const others = document.adoptedStyleSheets.filter((sheet) => sheet !== cursor);
+      document.adoptedStyleSheets = isOn ? [...others, cursor] : others;
+      rest();
+    },
+    // Why: a key that is switched off gets a pointer, but no click.
+    follow(event: Event): void {
+      if (event instanceof PointerEvent && ["pointermove", "pointerup"].includes(event.type)) {
         cross.hidden = true;
+        aim({ x: event.clientX, y: event.clientY });
+        if (event.type === "pointerup" && event.button === 0) {
+          mark();
+        }
+      }
+      if (event.type !== "pointerdown" && event.cancelable) {
+        event.preventDefault();
       }
     },
     press({ key, shiftKey }: KeyboardEvent): void {
