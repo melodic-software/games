@@ -1,0 +1,15 @@
+{
+  "$schema": "../repository-checks/schemas/module.schema.json",
+  "summary": "Prove a check fails on a mistake and passes once fixed, on refs or fixtures",
+  "useWhen": [
+    "You wrote a lint, test or check to prevent a bug and must prove it catches the mistake",
+    "You want to verify a check against an earlier git commit or a planted patch without altering your working tree",
+    "You want to verify a check against paired with-mistake and without-mistake fixture directories"
+  ],
+  "start": ["bash", "commands/prove-check.sh"],
+  "pieces": {
+    "commands": {
+      "test": ["bash", "prove-check.test.sh"]
+    }
+  }
+}
