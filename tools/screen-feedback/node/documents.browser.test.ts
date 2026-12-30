@@ -87,6 +87,18 @@ test("a mark in frames within frames has its editor beside it", inBrowser, async
   assert.equal(comments[0].about.match(/in the frame/g)?.length, 2);
 });
 
+test("a frame that a script touched before its page came can be marked", inBrowser, async () => {
+  await using cleanUp = new AsyncDisposableStack();
+  const { open } = await openLoop(cleanUp);
+  const page = await open("/touched");
+  const person = await personAt(page);
+  await person.press("Point");
+  const inner = page.frames().at(-1) ?? page.mainFrame();
+  const save = await middleOf(inner.locator("#save"));
+  await person.mark(save.x, save.y);
+  assert.equal(await inner.evaluate(() => Reflect.get(globalThis, "world").isHeld), true);
+});
+
 test("of two frames alike only the one that was meant has the mark", inBrowser, async () => {
   await using cleanUp = new AsyncDisposableStack();
   const { open, run, site } = await openLoop(cleanUp);

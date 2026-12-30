@@ -113,7 +113,7 @@ export function openEditor(desk: Desk, panel: HTMLElement) {
       // Why: what the person wants to mark next can be under the editor.
       node.toggleAttribute("data-aside", drafts.isWaitingForMark());
       if (isHere) {
-        node.dataset.enter = view.settings.now.send;
+        node.dataset.enter = view.settings.now.enter;
         showComment(view, draft.item);
         newSize.observe(node);
         newSize.observe(panel);

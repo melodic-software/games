@@ -21,7 +21,7 @@ export interface Settings {
 interface About {
   readonly title: string;
   readonly description: string;
-  readonly "x-group": string;
+  readonly "x-group"?: string;
 }
 interface Choice extends About {
   readonly default: string;

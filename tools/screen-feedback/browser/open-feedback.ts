@@ -46,6 +46,8 @@ const slices: readonly PanelSlice[] = [
   send,
 ];
 const isOutermost = window === top;
+const begunIn = document;
+const isHere = (): boolean => document === begunIn;
 
 function start(before: LeftBehind | undefined): void {
   const over = new AbortController();
@@ -54,7 +56,7 @@ function start(before: LeftBehind | undefined): void {
   } catch (error) {
     if (!Reflect.has(globalThis, nameOfTool)) {
       over.abort();
-      introduce({ leave: () => before, describeFrame });
+      introduce({ leave: () => before, describeFrame, isHere });
     }
     throw error;
   }
@@ -246,7 +248,7 @@ function stand(before: LeftBehind | undefined, over: AbortController): void {
     theme = openTheme({
       ...host,
       sheet: host.theme,
-      look: valuesAtStart,
+      levers: valuesAtStart,
       read(next) {
         if (!isOutermost && JSON.stringify(next) !== JSON.stringify(style)) {
           style = next;
@@ -278,7 +280,7 @@ function stand(before: LeftBehind | undefined, over: AbortController): void {
     return last;
   }
 
-  introduce({ leave, describeFrame });
+  introduce({ leave, describeFrame, isHere });
   // Why: a page that writes itself anew may never say that it is loaded.
   if (document.readyState === "loading" && left === undefined) {
     addEventListener("DOMContentLoaded", begin, { once: true, signal });
