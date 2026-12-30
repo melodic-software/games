@@ -3,60 +3,33 @@ import { cpSync, lstatSync, mkdtempSync, rmSync, symlinkSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
 
-import { checkProjects } from "./checks/projects.ts";
 import { whatIsPersonal } from "./checks/publishing.ts";
-import { makeGame } from "./create-game/make-game.ts";
 import { generate } from "./generate.ts";
 import { list } from "./open-projects/known-violations.ts";
-import { Report } from "./report.ts";
-import { house, listFiles, openRepository, readText } from "./repository.ts";
+import { house, listFiles, readText } from "./repository.ts";
 import { askGit, run } from "./run.ts";
-import { addTool, addWholeTool, change, commit, merge, put, tryChecks } from "./try-checks.ts";
+import {
+  addLibraryWithPicture,
+  addTool,
+  addWholeTool,
+  change,
+  commit,
+  merge,
+  put,
+  tryChecks,
+} from "./try-checks.ts";
 
-const experiment = {
-  question: "Is it fun?",
-  measure: "Second runs",
-  stopRule: "One hour",
-};
-const ending = {
-  kind: "thrown away",
-  verdict: "no",
-  lesson: "Too slow",
-  lastCommit: "0123abc",
-};
 const picture = Buffer.from("89504e470d0a1a0a0000000d49484452", "hex");
 
-const { accepts, refuses, good, workshop, elsewhere, inspectAfter, reportAfter } = tryChecks(
-  (root) => {
-    makeGame(root, { folder: "games/kites", engine: "browser", mayBeSold: false });
-    makeGame(root, { folder: "games/lamps", engine: "godot", mayBeSold: false });
-    makeGame(root, { folder: "games/orchard", engine: "unity", mayBeSold: false });
-    makeGame(root, { folder: "games/tides", engine: "unreal", mayBeSold: false });
-    put(root, "experiments/boats/experiment.json", experiment);
-    put(root, "experiments/boats/game.json", {
-      title: "Boats",
-      summary: "Float",
-      engine: "none",
-      start: ["node", "float.ts"],
-      places: [{ kind: "download" }],
-      mayBeSold: false,
-    });
-    put(root, "experiments/boats/float.ts", "export const afloat = true;");
-    put(root, "experiments/boats/package.json", { name: "@melodic-software/boats" });
-    addTool(root, "counting");
-  },
-);
+const { accepts, refuses, good, workshop, elsewhere, inspectAfter } = tryChecks((root) => {
+  addLibraryWithPicture(root, "kites");
+  addTool(root, "counting");
+});
 
-accepts("a repository with four engines, an experiment and a tool is good", () => {});
+accepts("a repository with two libraries, one of them with a picture, is good", () => {});
 
 refuses("a new top folder", /helpers\/ is not a folder this repository knows/, (root) =>
   put(root, "helpers/a.ts", ""),
-);
-refuses("a game with no game.json", /games\/new\/ has no game\.json/, (root) =>
-  put(root, "games/new/main.ts", ""),
-);
-refuses("a loose file between games", /games\/notes\.txt belongs to no folder/, (root) =>
-  put(root, "games/notes.txt", ""),
 );
 refuses("a README between libraries", /libraries\/README\.md belongs to no folder/, (root) =>
   put(root, "libraries/README.md", "# Libraries\n"),
@@ -64,14 +37,6 @@ refuses("a README between libraries", /libraries\/README\.md belongs to no folde
 refuses("a tool with a name that hides two jobs", /"utils" in its name/, (root) =>
   put(root, "libraries/counting/core/utils.ts", ""),
 );
-refuses("a game with a name that hides two ideas", /rock-and-roll has "and" in its name/, (root) =>
-  cpSync(join(root, "games/kites"), join(root, "games/rock-and-roll"), { recursive: true }),
-);
-accepts("names inside a game, which are its own business", (root) => {
-  put(root, "games/lamps/addons/gut/utils.gd", "extends Node\n");
-  put(root, "games/lamps/addons/gut/LICENSE.md", "MIT\n");
-  put(root, "games/lamps/words/salt-and-pepper.txt", "Hello\n");
-});
 refuses("private notes at the top", /brief\.txt lies loose at the top/, (root) =>
   put(root, "brief.txt", "Call Ada"),
 );
@@ -80,230 +45,71 @@ accepts("the files that every repository has at its top", (root) => {
   put(root, "SECURITY.md", "# Security\n");
   put(root, "biome.json", {});
 });
-refuses("a project hidden outside games/", /is part of a game that lies outside games\//, (root) =>
-  put(root, "docs/harbor/project.godot", "config_version=5\n"),
-);
-refuses(
-  "a game.json hidden outside games/",
-  /docs\/demo\/games\/demo\/game\.json is part/,
-  (root) => put(root, "docs/demo/games/demo/game.json", { mayBeSold: true }),
-);
 refuses("two names that differ only in capitals", /only in capital letters/, (root) => {
-  put(root, "games/kites/Wind.ts", "");
-  put(root, "games/kites/wind.ts", "");
+  put(root, "libraries/kites/browser/Wind.ts", "");
+  put(root, "libraries/kites/browser/wind.ts", "");
 });
 refuses("a link to somewhere else", /is a link or another repository/, (root) =>
-  symlinkSync("../lamps", join(root, "games/kites/lamps")),
+  symlinkSync("../lamps", join(root, "libraries/kites/browser/lamps")),
 );
-refuses("a broken game.json", /games\/kites\/game\.json is not valid JSON/, (root) =>
-  put(root, "games/kites/game.json", "{"),
-);
-refuses("a game.json that forgets something", /needs "summary"\. What the player does/, (root) =>
-  merge(root, "games/kites/game.json", { summary: undefined }),
-);
-refuses("a misspelled field", /has a field nobody reads: "engin"/, (root) =>
-  merge(root, "games/kites/game.json", { engin: "browser" }),
-);
-refuses("a kind of place that does not exist", /must be one of: browser, download, store/, (root) =>
-  merge(root, "games/kites/game.json", { places: [{ kind: "steam" }] }),
-);
-
-refuses(
-  "an unknown engine",
-  /names an engine nobody has added: "cryengine"\. Known: .*godot/,
-  (root) => merge(root, "games/kites/game.json", { engine: "cryengine" }),
+refuses("a broken module.json", /libraries\/kites\/module\.json is not valid JSON/, (root) =>
+  put(root, "libraries/kites/module.json", "{"),
 );
 refuses(
-  "a missing project file",
-  /games\/lamps has no project\.godot, and a Godot game cannot be opened without it/,
-  (root) => rmSync(join(root, "games/lamps/project.godot")),
+  "a module.json that forgets something",
+  /needs "useWhen"\. When somebody should reach for it/,
+  (root) => merge(root, "libraries/kites/module.json", { useWhen: undefined }),
 );
-refuses("a broken project file", /project\.godot is broken/, (root) =>
-  put(root, "games/lamps/project.godot", "config_version=5\n"),
-);
-refuses("a project file cut in half", /tides\.uproject is broken/i, (root) =>
-  change(root, "games/tides/Tides.uproject", (text) => text.replace("}", "")),
+refuses("a misspelled field", /has a field nobody reads: "useWen"/, (root) =>
+  merge(root, "libraries/kites/module.json", { useWen: ["You fly"] }),
 );
 refuses(
-  "an engine version that disagrees",
-  /says engine version 4\.7\.stable, but .* says 4\.8/,
-  (root) => merge(root, "games/lamps/game.json", { engineVersion: "4.7.stable" }),
+  "a library that imports another library by path",
+  /reaches outside its own folder: \.\.\/\.\.\/lamps/,
+  (root) => put(root, "libraries/kites/browser/wind.ts", 'import "../../lamps/play.ts";'),
 );
 refuses(
-  "an engine hidden in a game of another engine",
-  /is a Godot project, but game\.json says "browser"/,
-  (root) => put(root, "games/kites/inner/project.godot", "x"),
+  "a library that imports another library without asking for it",
+  /uses @melodic-software\/counting, which its package\.json does not ask for/,
+  (root) => put(root, "libraries/kites/browser/wind.ts", 'import "@melodic-software/counting";'),
 );
 refuses(
-  "an engine in an experiment without game.json",
-  /is a Unity project, but there is no game\.json/,
-  (root) => {
-    rmSync(join(root, "experiments/boats/game.json"));
-    put(root, "experiments/boats/ProjectSettings/ProjectVersion.txt", "x");
-  },
+  "a library that reaches into another",
+  /Ask for the tool by its name in package\.json, such as "@melodic-software\/counting"/,
+  (root) => put(root, "libraries/kites/browser/wind.ts", 'import "../../counting/core/index.ts";'),
 );
 refuses(
-  "Unity leftovers",
-  /games\/orchard\/Library\/ holds 1 files that Unity makes again/,
-  (root) => {
-    put(root, "games/orchard/Library/cache.txt", "x");
-    askGit(root, "add", "--force", "games/orchard/Library/cache.txt");
-  },
+  "a library that uses a package only its neighbor asked for",
+  /wind\.ts:1 uses nanoid, which its package\.json does not ask for/,
+  (root) => put(root, "libraries/kites/browser/wind.ts", 'import { nanoid } from "nanoid";\n'),
 );
-refuses("Unreal leftovers", /games\/tides\/DerivedDataCache\/ holds 1 files/, (root) => {
-  put(root, "games/tides/DerivedDataCache/a.txt", "x");
-  askGit(root, "add", "--force", "games/tides/DerivedDataCache/a.txt");
-});
-accepts("a game without an engine", (root) =>
-  put(root, "games/sparks/game.json", {
-    title: "Sparks",
-    summary: "Catch them",
-    engine: "none",
-    start: ["cargo", "run"],
-    places: [{ kind: "download" }],
-    mayBeSold: false,
+refuses("a library that was never installed", /does not match package-lock\.json/, (root) =>
+  merge(root, "libraries/kites/package.json", {
+    devDependencies: { vite: "9.9.9" },
   }),
 );
-accepts("a page with no build step, and its script tag the other way round", (root) => {
-  rmSync(join(root, "games/kites/package.json"));
-  merge(root, "games/kites/game.json", { start: ["npx", "vite"], test: undefined });
-  put(root, "games/kites/index.html", '<script src="./main.js" type="module"></script>\n');
-});
 refuses(
-  "an ignore list that lost its lines",
-  /games\/lamps\/\.gitignore does not keep out what Godot makes again: \.godot\//,
-  (root) => put(root, "games/lamps/.gitignore", ""),
-);
-
-const rules = "games/kites/simulation/play.logic.ts";
-const addRule = (line: string) => (root: string) =>
-  change(root, rules, (text) => `${text}${line}\n`);
-for (const [name, line] of Object.entries({
-  "Math.random": "export const luck = Math.random();",
-  "random through brackets": 'export const luck = Math["random"]();',
-  "random under another name": "const { random } = Math;",
-  "random from crypto": "export const luck = crypto.getRandomValues(new Uint8Array(1));",
-  "sin, which browsers disagree about": "export const wave = Math.sin(1);",
-  "a clock": "export const now = Date.now();",
-  "a clock through a side door": "export const now = self.Date.now();",
-  "the language of the computer": "export const shown = (1.5).toLocaleString();",
-  "the page": "export const wide = window.innerWidth;",
-})) {
-  refuses(
-    `rules that use ${name}`,
-    /play\.logic\.ts:\d+ uses ".+" inside the rules of a game/,
-    addRule(line),
-  );
-}
-accepts(
-  "rules that multiply whole numbers, which every browser does alike",
-  addRule("const factor = 48_271; export const mixed = (seed: number) => Math.imul(seed, factor);"),
-);
-refuses("luck in rules written in JavaScript", /wind\.logic\.js:1 uses "Math"/, (root) =>
-  put(root, "games/kites/simulation/wind.logic.js", "export const wind = () => Math.random();"),
-);
-refuses("luck in Godot rules written in C#", /uses "new Random\(\)" inside the rules/, (root) =>
-  put(root, "games/lamps/world/WindRules.cs", "var luck = new Random();"),
-);
-refuses(
-  "rules that import a picture",
-  /brings "\.\/play\.presentation\.ts" into the rules/,
-  addRule('import "./play.presentation.ts";'),
-);
-refuses(
-  "rules that hide luck behind another file",
-  /brings "\.\/luck\.ts" into the rules/,
-  addRule('import { luck } from "./luck.ts";'),
-);
-refuses("luck in Godot rules", /play_rules\.gd:\d+ uses "randf" inside the rules/, (root) =>
-  change(root, "games/lamps/world/play_rules.gd", (text) => `${text}\nvar luck := randf()\n`),
-);
-refuses("luck in Unity rules", /uses "Random\.value" inside the rules/, (root) =>
-  put(root, "games/orchard/Assets/Tree/Rules/Tree.cs", "float luck = Random.value;"),
-);
-refuses("luck in Unreal rules", /uses "FMath::FRand" inside the rules/, (root) =>
-  put(root, "games/tides/Source/TideRules/Tide.cpp", "float Luck = FMath::FRand();"),
-);
-refuses("Unreal rules that need the engine", /may depend only on Core/, (root) =>
-  put(
-    root,
-    "games/tides/Source/TideRules/TideRules.Build.cs",
-    'PublicDependencyModuleNames.AddRange(new string[] { "Core", "Engine" });',
-  ),
-);
-const buildFile = (modules: string) => (root: string) =>
-  put(
-    root,
-    "games/tides/Source/TideRules/TideRules.Build.cs",
-    `public class TideRules : ModuleRules\n{\n  public TideRules(ReadOnlyTargetRules Target) : base(Target)\n  {\n${modules}\n  }\n}\n`,
-  );
-refuses(
-  "Unreal rules that need the engine, in a file of many lines",
-  /may depend only on Core/,
-  buildFile('    PublicDependencyModuleNames.AddRange(new string[] { "Core", "Engine" });'),
-);
-accepts(
-  "Unreal rules that name the engine only in a comment",
-  buildFile(
-    '    PublicDependencyModuleNames.Add("Core");\n    // PublicDependencyModuleNames.Add("Engine");',
-  ),
-);
-accepts(
-  "Unreal rules that name a folder after their modules",
-  buildFile(
-    '    PublicDependencyModuleNames.AddRange(new string[] { "Core" });\n    PublicIncludePaths.Add(Path.Combine(ModuleDirectory, "Public"));',
-  ),
-);
-accepts(
-  "a comment in rules that mentions luck",
-  addRule("// Never Math.random, see chance.logic.ts"),
-);
-
-refuses(
-  "a game that imports another game by path",
-  /reaches outside its own folder: \.\.\/\.\.\/lamps/,
-  (root) => put(root, "games/kites/wind/wind.ts", 'import "../../lamps/play.ts";'),
-);
-refuses(
-  "a game that imports another game by name",
-  /uses @melodic-software\/boats, which its package\.json does not ask for/,
-  (root) => put(root, "games/kites/wind.ts", 'import "@melodic-software/boats";'),
-);
-refuses(
-  "a game that depends on another game",
-  /asks for @melodic-software\/boats, which is no tool, but the game in experiments\/boats/,
+  "two packages with one name",
+  /has the name @melodic-software\/counting, and so has/,
   (root) =>
-    merge(root, "games/kites/package.json", {
-      dependencies: { "@melodic-software/boats": "*" },
+    merge(root, "libraries/kites/package.json", {
+      name: "@melodic-software/counting",
     }),
 );
-refuses("a game that names the folder of another game", /uses games\/lamps/, (root) =>
-  put(root, "games/kites/wind.ts", 'const from = "/games/lamps/art/light.svg";'),
-);
-refuses(
-  "a game that reaches into a tool",
-  /Ask for the tool by its name in package\.json, such as "@melodic-software\/counting"/,
-  (root) => put(root, "games/kites/wind.ts", 'import "../../libraries/counting/core/index.ts";'),
-);
-refuses(
-  "a game that uses a package only its neighbor asked for",
-  /wind\.ts:1 uses nanoid, which its package\.json does not ask for/,
-  (root) => put(root, "games/kites/wind.ts", 'import { nanoid } from "nanoid";\n'),
-);
-refuses("a game that was never installed", /does not match package-lock\.json/, (root) =>
-  merge(root, "games/kites/package.json", { devDependencies: { vite: "9.9.9" } }),
-);
-refuses("two packages with one name", /has the name @melodic-software\/boats, and so has/, (root) =>
-  merge(root, "games/kites/package.json", { name: "@melodic-software/boats" }),
-);
 refuses("a program that runs on every install", /runs a program on the computer of/, (root) =>
-  merge(root, "games/kites/package.json", { scripts: { postinstall: "node wind.ts" } }),
+  merge(root, "libraries/kites/package.json", {
+    scripts: { postinstall: "node wind.ts" },
+  }),
 );
-accepts("a game that asks for a tool by name", (root) => {
-  merge(root, "games/kites/package.json", {
+accepts("a library that asks for another by name", (root) => {
+  merge(root, "libraries/kites/package.json", {
     dependencies: { "@melodic-software/counting": "*" },
   });
-  put(root, "games/kites/wind.ts", 'import { next } from "@melodic-software/counting";\n');
+  put(
+    root,
+    "libraries/kites/browser/wind.ts",
+    'import { next } from "@melodic-software/counting";\n',
+  );
 });
 
 const tool = "libraries/counting";
@@ -340,21 +146,21 @@ refuses("a tool with a piece nobody tests", /csharp is not named in .*module\.js
   put(root, `${tool}/csharp/Count.cs`, "class Count {}"),
 );
 refuses("a tool that names a piece it lost", /names a piece that is not here: "shaders"/, (root) =>
-  merge(root, `${tool}/module.json`, { pieces: { shaders: { notTested: "None" } } }),
+  merge(root, `${tool}/module.json`, {
+    pieces: { shaders: { notTested: "None" } },
+  }),
 );
 accepts("a tool in a language nobody thought of", (root) => {
   merge(root, `${tool}/module.json`, {
-    pieces: { typescript: { test: ["node", "--test"] }, csharp: { test: ["dotnet", "test"] } },
+    pieces: {
+      typescript: { test: ["node", "--test"] },
+      csharp: { test: ["dotnet", "test"] },
+    },
   });
   put(root, `${tool}/csharp/CountTest.cs`, '// Reads "../schemas/count.example.json"\n');
 });
 refuses("a tool that forgets its examples", /never reads the examples in/, (root) =>
   rmSync(join(root, `${tool}/core/count.test.ts`)),
-);
-refuses(
-  "a tool that knows one game",
-  /index\.ts:1 is shared, but knows one game: games\/kites/,
-  (root) => put(root, `${tool}/core/index.ts`, 'export const isWindy = game === "kites";\n'),
 );
 refuses(
   "an example that breaks its own format",
@@ -371,6 +177,17 @@ refuses(
   /examples\/count\.most\.example\.json It needs "count"/,
   (root) => put(root, `${tool}/schemas/examples/count.most.example.json`, {}),
 );
+refuses(
+  "an example with a value that its format does not list",
+  /count\.example\.json "size" must be one of: small, large/,
+  (root) => {
+    merge(root, `${tool}/schemas/count.schema.json`, {
+      properties: { size: { enum: ["small", "large"] } },
+    });
+    merge(root, `${tool}/schemas/count.example.json`, { size: "huge" });
+  },
+);
+
 refuses("a format without an example", /has no example/, (root) =>
   rmSync(join(root, `${tool}/schemas/count.example.json`)),
 );
@@ -419,7 +236,9 @@ const usesType = (root: string): void => {
     title: "Count",
     type: "object",
     required: ["count"],
-    properties: { count: { type: "number", description: "How many there are." } },
+    properties: {
+      count: { type: "number", description: "How many there are." },
+    },
   });
   put(
     root,
@@ -452,7 +271,10 @@ test("the helper types of a format are exported only when somebody imports them"
       title: "Count",
       type: "object",
       required: ["count"],
-      properties: { count: { $ref: "#/$defs/amount" }, last: { $ref: "#/$defs/moment" } },
+      properties: {
+        count: { $ref: "#/$defs/amount" },
+        last: { $ref: "#/$defs/moment" },
+      },
       $defs: { amount: { type: "number" }, moment: { type: "string" } },
     });
     put(
@@ -488,62 +310,7 @@ refuses(
   },
 );
 
-const record = "experiments/boats/experiment.json";
-refuses(
-  "an ending nobody knows",
-  /must be one of: answered, kept as a tool, became a game, thrown away/,
-  (root) => merge(root, record, { ending: { ...ending, kind: "failed" } }),
-);
-refuses("an ending without a lesson", /"ending" needs "lesson"/, (root) =>
-  merge(root, record, { ending: { ...ending, lesson: undefined } }),
-);
-refuses(
-  "a thrown away experiment that is still here",
-  /ended as "thrown away", but \d+ of its files are still here/,
-  (root) => merge(root, record, { ending }),
-);
-refuses(
-  "a tool that never arrived",
-  /says it moved to libraries\/wind, which does not exist/,
-  (root) =>
-    merge(root, record, {
-      ending: {
-        ...ending,
-        kind: "kept as a tool",
-        movedTo: "libraries/wind",
-      },
-    }),
-);
-refuses("a game that moved without an address", /does not say where it lives now/, (root) =>
-  merge(root, record, { ending: { ...ending, kind: "became a game" } }),
-);
-const closeAs = (more: object) => (root: string) => {
-  rmSync(join(root, "experiments/boats"), { recursive: true });
-  put(root, record, {
-    ...experiment,
-    ending: { ...ending, ...more },
-  });
-};
-accepts("an experiment that is thrown away", closeAs({}));
-accepts(
-  "an experiment that was kept as a tool",
-  closeAs({ kind: "kept as a tool", movedTo: tool }),
-);
-accepts(
-  "an experiment that became a game",
-  closeAs({ kind: "became a game", movedTo: "games/kites" }),
-);
-accepts(
-  "an experiment that became a private game",
-  closeAs({ kind: "became a game", movedTo: "a private repository" }),
-);
-accepts("an answered experiment that is kept to look at", (root) =>
-  merge(root, record, {
-    ending: { kind: "answered", verdict: "yes", lesson: "Wind helps" },
-  }),
-);
-
-const light = "games/kites/art/light.svg";
+const light = "libraries/kites/browser/art/light.svg";
 const recordLicense = "SPDX-License-Identifier: MIT";
 const notLicensed = "SPDX-License-Identifier: LicenseRef-Not-Chosen";
 const editRecord =
@@ -553,23 +320,15 @@ const editRecord =
       edits.reduce((edited, [from, to]) => edited.replace(from, to), text),
     );
 refuses("a picture without a record", /does not say who made it, from what/, (root) =>
-  put(root, "games/kites/art/kite.png", picture),
+  put(root, "libraries/kites/browser/art/kite.png", picture),
 );
 refuses("a kind of file nobody thought of", /art\/kite\.strange does not say who made it/, (root) =>
-  put(root, "games/kites/art/kite.strange", Buffer.from([1, 0, 2])),
+  put(root, "libraries/kites/browser/art/kite.strange", Buffer.from([1, 0, 2])),
 );
 refuses(
   "a picture changed after its record",
   /light\.svg has changed since its record was written/,
   (root) => change(root, light, (text) => text.replace("20", "21")),
-);
-refuses("a missing picture", /uses \.\/art\/kite\.png, which is not here/, (root) =>
-  put(root, "games/kites/wind.ts", 'const kite = "./art/kite.png";'),
-);
-refuses(
-  "a picture named in the wrong capitals",
-  /uses \.\/art\/Light\.svg, which is not here/,
-  (root) => put(root, "games/kites/wind.ts", 'const light = "./art/Light.svg";'),
 );
 refuses("a record without a picture", /describes a file that is gone/, (root) =>
   rmSync(join(root, light)),
@@ -587,7 +346,7 @@ refuses(
 refuses(
   "a web page saved as a picture",
   /is named \.png, but holds text: a failed download/,
-  (root) => put(root, "games/kites/art/kite.png", "<html>"),
+  (root) => put(root, "libraries/kites/browser/art/kite.png", "<html>"),
 );
 refuses(
   "a record that says next to nothing",
@@ -595,19 +354,19 @@ refuses(
   editRecord([/Text: .*/, "Text: x"]),
 );
 refuses("movement without a record", /run\.bvh does not say who made it/, (root) =>
-  put(root, "games/kites/art/run.bvh", "HIERARCHY\n"),
+  put(root, "libraries/kites/browser/art/run.bvh", "HIERARCHY\n"),
 );
 refuses("a photo that says where it was taken", /says where it was taken/, (root) =>
   put(
     root,
-    "games/kites/art/beach.jpg",
+    "libraries/kites/browser/art/beach.jpg",
     Buffer.from("ffd8ffe100404578696600004d4d002a8825000400000001", "hex"),
   ),
 );
 refuses("a film that says where it was taken", /says where it was taken/, (root) =>
   put(
     root,
-    "games/kites/art/beach.mp4",
+    "libraries/kites/browser/art/beach.mp4",
     Buffer.from("\0\0\0\u0018ftypisom\xa9xyz\0\u0012\u0015\xc7+12.3456-012.3456/", "latin1"),
   ),
 );
@@ -615,25 +374,29 @@ test("the letters that announce such a place can turn up by chance", () => {
   assert.equal(whatIsPersonal("red.png", "\0\xa9xyz\u0001\u0002\u0003\u0004"), undefined);
 });
 refuses("a file that is too large", /is 11\.0 MB, and the limit is 10 MB/, (root) =>
-  put(root, "games/kites/art/kite.png", Buffer.alloc(11_000_000)),
+  put(root, "libraries/kites/browser/art/kite.png", Buffer.alloc(11_000_000)),
 );
 refuses("a broken model", /flag\.glb is a broken model/, (root) =>
-  put(root, "games/kites/art/flag.glb", Buffer.from("glTF\u0002\0\0\0\u0014\0\0\0", "latin1")),
+  put(
+    root,
+    "libraries/kites/browser/art/flag.glb",
+    Buffer.from("glTF\u0002\0\0\0\u0014\0\0\0", "latin1"),
+  ),
 );
 refuses("a model that lost a part", /flag\.gltf is a broken model: .*flag\.bin/, (root) =>
-  put(root, "games/kites/art/flag.gltf", {
+  put(root, "libraries/kites/browser/art/flag.gltf", {
     asset: { version: "2.0" },
     buffers: [{ uri: "flag.bin", byteLength: 42 }],
   }),
 );
 
 refuses("a store's kit", /steam_api64\.dll looks like a store's kit/, (root) =>
-  put(root, "games/tides/ThirdParty/steam_api64.dll", picture),
+  put(root, "libraries/kites/browser/steam_api64.dll", picture),
 );
 refuses("a store's kit under another name", /online\.h looks like a store's kit: it says/, (root) =>
   put(
     root,
-    "games/tides/ThirdParty/online.h",
+    "libraries/kites/browser/online.h",
     `// Copyright ${["Valve", "Corporation, All rights reserved"].join(" ")}\n`,
   ),
 );
@@ -644,20 +407,20 @@ refuses("settings in a hidden folder", /\.env looks like a file of sign-ins/, (r
   put(root, ".github/.env", "NAME=1"),
 );
 refuses("code from others without a license", /tween\.js was written by somebody else/, (root) =>
-  put(root, "games/kites/vendor/tween.js", "export const tween = 1;\n"),
+  put(root, "libraries/kites/browser/vendor/tween.js", "export const tween = 1;\n"),
 );
 accepts("code from others with its license", (root) => {
-  put(root, "games/kites/vendor/tween/tween.js", "export const tween = 1;\n");
-  put(root, "games/kites/vendor/tween/LICENSE", "MIT\n");
+  put(root, "libraries/kites/browser/vendor/tween/tween.js", "export const tween = 1;\n");
+  put(root, "libraries/kites/browser/vendor/tween/LICENSE", "MIT\n");
 });
 refuses("code that may not be passed on", /it says "do not/, (root) =>
-  put(root, "games/kites/tween.ts", `// ${["Do not", "redistribute"].join(" ")}\n`),
+  put(root, "libraries/kites/browser/tween.ts", `// ${["Do not", "redistribute"].join(" ")}\n`),
 );
 refuses("something bought for Unity", /bought in the engine's store: it says/, (root) =>
-  put(root, "games/orchard/Assets/Town.cs.meta", ["AssetOrigin", "productId", "1"].join(":\n")),
+  put(root, "libraries/kites/browser/Town.cs.meta", ["AssetOrigin", "productId", "1"].join(":\n")),
 );
 refuses("the source of an engine", /Actor\.cpp looks like the source of the engine/, (root) =>
-  put(root, "games/tides/Engine/Source/Actor.cpp", "x"),
+  put(root, "libraries/kites/browser/Engine/Source/Actor.cpp", "x"),
 );
 refuses(
   "engine source under another name",
@@ -665,26 +428,18 @@ refuses(
   (root) =>
     put(
       root,
-      "games/tides/Source/mine.cpp",
+      "libraries/kites/browser/mine.cpp",
       `// ${["Copyright", "Epic Games, Inc. All Rights Reserved"].join(" ")}.\n`,
     ),
 );
 refuses("a signing key", /release\.p12 looks like a signing key/, (root) =>
-  put(root, "games/kites/release.p12", picture),
+  put(root, "libraries/kites/browser/release.p12", picture),
 );
 refuses("an archive nobody can look into", /no check can look inside it/, (root) =>
-  put(root, "games/kites/kit.zip", picture),
+  put(root, "libraries/kites/browser/kit.zip", picture),
 );
 refuses("both sides of a merge", /still holds both sides of a merge/, (root) =>
-  put(root, "games/lamps/world/a.tscn", `${"<".repeat(7)} HEAD\n`),
-);
-refuses("a game that may be sold", /games\/kites\/game\.json may be sold one day/, (root) =>
-  merge(root, "games/kites/game.json", { mayBeSold: true }),
-);
-accepts(
-  "a game that may be sold, in a private repository",
-  (root) => merge(root, "games/kites/game.json", { mayBeSold: true }),
-  elsewhere,
+  put(root, "libraries/kites/browser/a.tscn", `${"<".repeat(7)} HEAD\n`),
 );
 refuses(
   "settings that are out of date",
@@ -696,36 +451,34 @@ const twoCommits = (spoil: (root: string) => void) => (root: string) => {
   spoil(root);
   commit(root);
   askGit(root, "rm", "--quiet", "--cached", "-r", ".");
-  askGit(root, "clean", "--quiet", "--force", "games/kites");
-  cpSync(join(good, "games/kites"), join(root, "games/kites"), { recursive: true });
+  askGit(root, "clean", "--quiet", "--force", "libraries/kites");
+  cpSync(join(good, "libraries/kites"), join(root, "libraries/kites"), {
+    recursive: true,
+  });
   commit(root);
 };
 refuses(
   "a store's kit that a later commit deletes",
   /kit\.h in commit \w{8} looks like a store's kit.*Do not push/,
-  twoCommits((root) => put(root, "games/kites/kit.h", ["Valve", "Confidential"].join(" "))),
+  twoCommits((root) =>
+    put(root, "libraries/kites/browser/kit.h", ["Valve", "Confidential"].join(" ")),
+  ),
 );
 refuses(
   "a packed file that a later commit only gives another name",
   /kit\.zip in commit \w{8} looks like .*Do not push/,
   (root) => {
-    put(root, "games/kites/kit.zip", "kit\n");
+    put(root, "libraries/kites/browser/kit.zip", "kit\n");
     commit(root);
-    askGit(root, "mv", "games/kites/kit.zip", "games/kites/kit.txt");
+    askGit(root, "mv", "libraries/kites/browser/kit.zip", "libraries/kites/browser/kit.txt");
     commit(root);
   },
 );
 refuses(
   "a large file that a later commit deletes",
   /film\.mp4 in commit \w{8} is 11\.0 MB/,
-  twoCommits((root) => put(root, "games/kites/film.mp4", Buffer.alloc(11_000_000))),
+  twoCommits((root) => put(root, "libraries/kites/browser/film.mp4", Buffer.alloc(11_000_000))),
 );
-refuses(
-  "a game that was for sale in an older commit",
-  /game\.json in commit \w{8} said that the game may be sold/,
-  twoCommits((root) => merge(root, "games/kites/game.json", { mayBeSold: true })),
-);
-
 test("a repository with its own layout can run just the code checks", () => {
   const root = mkdtempSync(join(elsewhere, "code-"));
   askGit(root, "init", "--quiet");
@@ -735,8 +488,8 @@ test("a repository with its own layout can run just the code checks", () => {
       [join(house, "tools/repository-checks/commands/check.ts"), "--root", root, "--only", "code"],
       { cwd: house },
     );
-  const one = "games/paper-moon/wing.ts";
-  const other = "experiments/boats/sail.ts";
+  const one = "pages/paper-moon/wing.ts";
+  const other = "pages/boats/sail.ts";
   const body = Array.from({ length: 10 }, (_, step) => `fold${step}();`).join("\n");
   put(root, one, `${body}\nconst usualPort = 4730;`);
   put(root, other, `${body}\n\nopen({ port: 4730 });`);
@@ -750,48 +503,31 @@ test("a repository with its own layout can run just the code checks", () => {
   assert.equal(accepted.status, 0, accepted.output);
 });
 refuses("a picture hidden in code", /picture, a sound or a font is hidden inside text/, (root) =>
-  put(root, "games/kites/wind.ts", `const kite = "data:image/png;base64,${"iVBO".repeat(200)}";`),
+  put(
+    root,
+    "libraries/kites/browser/wind.ts",
+    `const kite = "data:image/png;base64,${"iVBO".repeat(200)}";`,
+  ),
 );
 refuses("a file of private settings", /\.env looks like a file of sign-ins/, (root) =>
-  put(root, "games/kites/.env", "NAME=1"),
+  put(root, "libraries/kites/browser/.env", "NAME=1"),
 );
-refuses(
-  "a start command that does not exist",
-  /starts with "npm run fly", and its package\.json has no such script/,
-  (root) => merge(root, "games/kites/game.json", { start: ["npm", "run", "fly"] }),
-);
-
-test("an engine that checks nothing and does not say so", () => {
-  const repository = openRepository(good);
-  const [engine] = repository.engines.values();
-  assert.ok(engine);
-  repository.engines.set("silent", { ...engine, open: [], notChecked: [] });
-  const report = new Report();
-  checkProjects(repository, report);
-  assert.match(
-    report.problems.map(({ what }) => what).join(),
-    /opens nothing and says nothing about it/,
-  );
-});
-
-test("a game without rules says that nobody can repeat its runs", async () => {
-  const { gaps } = await reportAfter(() => {});
-  assert.match(JSON.stringify([...gaps]), /Whether the same run can be repeated.*games\/orchard/);
-});
-
 refuses("a password in settings", /sets a password or a key/, (root) =>
-  put(root, "games/kites/online.ini", ["[Login]", `Pass${"word"}=hunter2`].join("\n")),
+  put(root, "libraries/kites/browser/online.ini", ["[Login]", `Pass${"word"}=hunter2`].join("\n")),
 );
 refuses("a password in JSON on one line", /sets a password or a key/, (root) =>
   put(root, "docs/online.json", `{"pass${"word"}":"example123"}`),
 );
 accepts("settings and words that only talk about passwords", (root) => {
-  put(root, "games/kites/online.ini", "bUsePassword=False\nPasswordHint=\n");
-  put(root, "games/kites/words/es.json", { password: "Contraseña", secret: "behind-waterfall" });
+  put(root, "libraries/kites/browser/online.ini", "bUsePassword=False\nPasswordHint=\n");
+  put(root, "libraries/kites/browser/words/es.json", {
+    password: "Contraseña",
+    secret: "behind-waterfall",
+  });
 });
 
 const recordOwner = "SPDX-FileCopyrightText: Melodic Software";
-const recordSource = "madeFrom: Three circles, no other source";
+const recordSource = "madeFrom: One circle, no other source";
 refuses(
   "an asset record with a placeholder owner",
   /uses a placeholder "unknown" for who made it/,
@@ -850,8 +586,8 @@ test("listFiles skips sandbox character devices while keeping regular files and 
   const root = mkdtempSync(join(workshop, "char-device-"));
   cpSync(good, root, { recursive: true });
   put(root, ".env", "");
-  put(root, "games/kites/note.txt", "ok\n");
-  symlinkSync("../lamps", join(root, "games/kites/lamps"));
+  put(root, "libraries/kites/browser/note.txt", "ok\n");
+  symlinkSync("../lamps", join(root, "libraries/kites/browser/lamps"));
   const maskedPath = join(root, ".env");
   const charDeviceStat =
     process.platform === "win32" ? { isCharacterDevice: () => true } : lstatSync("/dev/null");
@@ -859,9 +595,9 @@ test("listFiles skips sandbox character devices while keeping regular files and 
     file === maskedPath ? charDeviceStat : lstatSync(file, { throwIfNoEntry: false }),
   );
   assert.ok(!files.includes(".env"), "character-device bind mount should be skipped");
-  assert.ok(files.includes("games/kites/note.txt"), "regular files should stay listed");
+  assert.ok(files.includes("libraries/kites/browser/note.txt"), "regular files should stay listed");
   assert.ok(
-    files.includes("games/kites/lamps"),
+    files.includes("libraries/kites/browser/lamps"),
     "symlinks must stay listed so layout refuses them",
   );
 });

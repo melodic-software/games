@@ -4,36 +4,27 @@ import { dirname, join } from "node:path";
 import test from "node:test";
 
 import { checkTypes } from "../check-types.ts";
-import { makeGame } from "../create-game/make-game.ts";
 import { keepEngine } from "../engine-program.ts";
 import { Report } from "../report.ts";
 import { house, openRepository } from "../repository.ts";
 import { askGit, run } from "../run.ts";
-import { merge, put } from "../try-checks.ts";
-import { foldersInEveryCopy, openProjects, piecesOfShard, testTools } from "./open-projects.ts";
+import { addLibraryWithPicture, merge, put } from "../try-checks.ts";
+import { foldersInEveryCopy, piecesOfShard, testTools } from "./open-projects.ts";
 
 mkdirSync(join(house, ".work"), { recursive: true });
 
-interface Change {
-  readonly engine?: string;
-  readonly spoil: (game: string, root: string) => void;
-}
+type Change = (library: string, root: string) => void;
 
-/** Everything the full check does with a game, apart from looking at its files. */
-async function openAfter({
-  engine = "browser",
-  spoil,
-}: Change): Promise<{ problems: string; gaps: string }> {
+/** Everything the full check does with the libraries, apart from looking at their files. */
+async function testAfter(spoil: Change): Promise<{ problems: string; gaps: string }> {
   const root = mkdtempSync(join(house, ".work", "open-test-"));
   try {
     askGit(root, "init", "--quiet");
-    makeGame(root, { folder: "games/kites", engine, mayBeSold: false });
-    spoil(join(root, "games/kites"), root);
+    spoil(join(root, addLibraryWithPicture(root, "kites")), root);
     const report = new Report();
     const repository = openRepository(root);
     checkTypes(repository, report);
     await testTools(repository, report);
-    openProjects(repository, report, []);
     return {
       problems: report.problems.map(({ where, what }) => `${where} ${what}`).join("\n"),
       gaps: [...report.gaps].map(([why, places]) => `${places.join(", ")} ${why}`).join("\n"),
@@ -43,66 +34,56 @@ async function openAfter({
   }
 }
 
-const setTest = (game: string, words: string[]): void => merge(game, "game.json", { test: words });
+const setTest = (library: string, words: string[]): void =>
+  merge(library, "module.json", { pieces: { typescript: { test: words } } });
 
-test("a good game opens", async () => {
-  const { problems, gaps } = await openAfter({ spoil: () => {} });
+test("a good library passes", async () => {
+  const { problems, gaps } = await testAfter(() => {});
   assert.equal(problems, "");
   assert.doesNotMatch(gaps, /tests anything/);
 });
 
 for (const [name, message, spoil] of [
   [
-    "a game that lacks a file it uses",
-    /play\.presentation\.ts/,
-    (game: string) => rmSync(join(game, "rendering/play.presentation.ts")),
+    "a library that lacks a file it uses",
+    /libraries\/kites fails: "node --test"[\s\S]*height\.ts/,
+    (library: string) => rmSync(join(library, "browser/height.ts")),
   ],
   [
     "a file that Git leaves out",
-    /fails:[\s\S]*light\.svg/,
-    (game: string) => put(game, ".gitignore", "/dist/\n/art/\n"),
+    /libraries\/kites fails:[\s\S]*light\.svg/,
+    (library: string) => put(library, "browser/.gitignore", "/art/\n"),
   ],
   [
-    "a game whose own tests fail",
-    /fails: "npm test"/,
-    (game: string) => put(game, "simulation/wind.test.ts", 'throw new Error("No wind");\n'),
+    "a library whose own tests fail",
+    /libraries\/kites fails: "node --test"/,
+    (library: string) => put(library, "browser/wind.test.ts", 'throw new Error("No wind");\n'),
   ],
   [
-    "a game that changes itself when it is opened",
-    /changes when it is opened: .*index\.html/,
-    (game: string) => put(game, ".gitignore", "/node_modules/\n"),
-  ],
-  [
-    "a game whose tests were deleted",
-    /fails: "npm test" [\s\S]*tests 0/,
-    (game: string) => rmSync(join(game, "simulation/play.test.ts")),
+    "a library whose tests were deleted",
+    /libraries\/kites fails: "node --test" [\s\S]*tests 0/,
+    (library: string) => rmSync(join(library, "browser/index.test.ts")),
   ],
   [
     "a value of the wrong type",
-    /Types do not fit in 1 places:\s+games\/kites\/wind\.ts/,
-    (game: string) => put(game, "wind.ts", 'export const wind: number = "strong";\n'),
+    /Types do not fit in 1 places:\s+libraries\/kites\/browser\/wind\.ts/,
+    (library: string) => put(library, "browser/wind.ts", 'export const wind: number = "strong";\n'),
   ],
 ] as const) {
-  test(name, async () => assert.match((await openAfter({ spoil })).problems, message));
+  test(name, async () => assert.match((await testAfter(spoil)).problems, message));
 }
 
-test("a failing test counts, even when nothing here can open the engine", async () => {
-  const spoil = (game: string): void => setTest(game, ["node", "-e", "process.exit(1)"]);
-  assert.match((await openAfter({ engine: "unity", spoil })).problems, /games\/kites fails:/);
-});
-
 test("a test command that tests nothing is named", async () => {
-  const spoil = (game: string): void => setTest(game, ["node", "--version"]);
-  assert.match(
-    (await openAfter({ spoil })).gaps,
-    /games\/kites Whether "node --version" tests anything/,
-  );
+  const { gaps } = await testAfter((library) => setTest(library, ["node", "--version"]));
+  assert.match(gaps, /libraries\/kites Whether "node --version" tests anything/);
 });
 
-function useTool(game: string, root: string, leftOut: string): void {
+function useTool(library: string, root: string, leftOut: string): void {
   const tool = join(root, "libraries/wind");
   const manifest = { name: "@try/wind", type: "module", exports: "./wind.ts" };
-  const pieces = { typescript: { notTested: "The game tests it" } };
+  const pieces = {
+    typescript: { notTested: "The library that uses it tests it" },
+  };
   put(root, "libraries/wind/module.json", { pieces });
   put(tool, "package.json", manifest);
   put(tool, "wind.ts", 'export { strength } from "./strength.ts";\n');
@@ -111,72 +92,63 @@ function useTool(game: string, root: string, leftOut: string): void {
   mkdirSync(join(root, "node_modules/@try"), { recursive: true });
   symlinkSync("../../libraries/wind", join(root, "node_modules/@try/wind"));
   put(root, ".gitignore", "node_modules\n");
-  put(game, "simulation/wind.test.ts", 'import "@try/wind";\n');
+  put(library, "browser/wind.test.ts", 'import "@try/wind";\n');
 }
 
 test("a shared tool is used from the clean copy, so a file that Git leaves out is missed", async () => {
-  const good = await openAfter({ spoil: (game, root) => useTool(game, root, "") });
-  assert.doesNotMatch(good.problems, /games\/kites fails/);
-  const bad = await openAfter({ spoil: (game, root) => useTool(game, root, "strength.ts\n") });
-  assert.match(bad.problems, /games\/kites fails: "npm test"[\s\S]*strength\.ts/);
+  const good = await testAfter((library, root) => useTool(library, root, ""));
+  assert.doesNotMatch(good.problems, /libraries\/kites fails/);
+  const bad = await testAfter((library, root) => useTool(library, root, "strength.ts\n"));
+  assert.match(bad.problems, /libraries\/kites fails: "node --test"[\s\S]*strength\.ts/);
 });
 
 test("a tool that needs another version of a package than the rest is tested with its own", async () => {
-  const { problems } = await openAfter({
-    spoil: (_game, root) => {
-      const tool = "libraries/wind";
-      const test = ["node", "--test"];
-      put(root, ".gitignore", "node_modules\n");
-      put(root, "libraries/wind/module.json", { pieces: { command: { test } } });
-      put(root, `${tool}/package.json`, { name: "@try/wind", type: "module" });
-      for (const [folder, version] of [
-        ["", 1],
-        [`${tool}/`, 2],
-      ]) {
-        const manifest = { name: "gust", exports: "./gust.js" };
-        put(root, `${folder}node_modules/gust/package.json`, manifest);
-        put(root, `${folder}node_modules/gust/gust.js`, `exports.version = ${version};\n`);
-      }
-      put(
-        root,
-        `${tool}/wind.test.js`,
-        'import assert from "node:assert";\nimport gust from "gust";\nassert.equal(gust.version, 2);\n',
-      );
-    },
+  const { problems } = await testAfter((_library, root) => {
+    const tool = "libraries/wind";
+    const test = ["node", "--test"];
+    put(root, ".gitignore", "node_modules\n");
+    put(root, "libraries/wind/module.json", { pieces: { command: { test } } });
+    put(root, `${tool}/package.json`, { name: "@try/wind", type: "module" });
+    for (const [folder, version] of [
+      ["", 1],
+      [`${tool}/`, 2],
+    ]) {
+      const manifest = { name: "gust", exports: "./gust.js" };
+      put(root, `${folder}node_modules/gust/package.json`, manifest);
+      put(root, `${folder}node_modules/gust/gust.js`, `exports.version = ${version};\n`);
+    }
+    put(
+      root,
+      `${tool}/wind.test.js`,
+      'import assert from "node:assert";\nimport gust from "gust";\nassert.equal(gust.version, 2);\n',
+    );
   });
   assert.doesNotMatch(problems, /libraries\/wind/);
 });
 
-test("a page without a build step opens", async () => {
-  const spoil = (game: string): void => {
-    rmSync(join(game, "package.json"));
-    setTest(game, ["node", "--test"]);
-  };
-  assert.equal((await openAfter({ spoil })).problems, "");
-});
-
 test("every piece of a tool is tested in its own language, or named", async () => {
-  const { problems, gaps } = await openAfter({
-    spoil: (_game, root) => {
-      const tool = join(root, "libraries/wind");
-      const pieces = {
-        failing: { test: ["node", "-e", "process.exit(1)"] },
-        absent: { test: ["no-such-program"] },
-        shaders: { notTested: "It needs a graphics card" },
-        partly: { test: ["node", "--test"], notTested: "Storms need a real coast" },
-      };
-      put(tool, "module.json", { pieces });
-      for (const piece of Object.keys(pieces)) {
-        put(tool, `${piece}/wind.txt`, "Wind\n");
-      }
-      const tests = [
-        'import test from "node:test";',
-        'test("blows", () => {});',
-        'test("is seen", { skip: "No browser here" }, () => {});',
-        'test("is heard", { todo: true });',
-      ];
-      put(tool, "partly/wind.test.mjs", tests.join("\n"));
-    },
+  const { problems, gaps } = await testAfter((_library, root) => {
+    const tool = join(root, "libraries/wind");
+    const pieces = {
+      failing: { test: ["node", "-e", "process.exit(1)"] },
+      absent: { test: ["no-such-program"] },
+      shaders: { notTested: "It needs a graphics card" },
+      partly: {
+        test: ["node", "--test"],
+        notTested: "Storms need a real coast",
+      },
+    };
+    put(tool, "module.json", { pieces });
+    for (const piece of Object.keys(pieces)) {
+      put(tool, `${piece}/wind.txt`, "Wind\n");
+    }
+    const tests = [
+      'import test from "node:test";',
+      'test("blows", () => {});',
+      'test("is seen", { skip: "No browser here" }, () => {});',
+      'test("is heard", { todo: true });',
+    ];
+    put(tool, "partly/wind.test.mjs", tests.join("\n"));
   });
   assert.match(problems, /wind\/failing fails/);
   assert.match(gaps, /wind\/absent "no-such-program"\. no-such-program is not on this computer/);
@@ -188,17 +160,11 @@ test("every piece of a tool is tested in its own language, or named", async () =
 test("a tool with tests that its module.json does not run is refused", async () => {
   const problemsWhen = async (command: object, file = "wind.test.ts"): Promise<string> =>
     (
-      await openAfter({
-        spoil: (_game, root) => {
-          const tool = join(root, "libraries/wind");
-          put(tool, "module.json", { pieces: { command } });
-          put(tool, "package.json", { name: "@try/wind" });
-          put(
-            tool,
-            `commands/${file}`,
-            'import test from "node:test";\ntest("blows", () => {});\n',
-          );
-        },
+      await testAfter((_library, root) => {
+        const tool = join(root, "libraries/wind");
+        put(tool, "module.json", { pieces: { command } });
+        put(tool, "package.json", { name: "@try/wind" });
+        put(tool, `commands/${file}`, 'import test from "node:test";\ntest("blows", () => {});\n');
       })
     ).problems;
   assert.match(
@@ -210,26 +176,22 @@ test("a tool with tests that its module.json does not run is refused", async () 
 });
 
 test("a tool finds the browsers of this computer, although its settings stay in the copy", async () => {
-  const { problems } = await openAfter({
-    spoil: (_game, root) => {
-      const tool = join(root, "libraries/wind");
-      const code =
-        'const { PLAYWRIGHT_BROWSERS_PATH: browsers = "", XDG_CACHE_HOME: cache } = process.env;\nprocess.exit(cache && browsers && !browsers.startsWith(cache) ? 0 : 1);\n';
-      const pieces = { command: { test: ["node", "commands/look.mjs"] } };
-      put(tool, "module.json", { pieces });
-      put(tool, "package.json", { name: "@try/wind" });
-      put(tool, "commands/look.mjs", code);
-    },
+  const { problems } = await testAfter((_library, root) => {
+    const tool = join(root, "libraries/wind");
+    const code =
+      'const { PLAYWRIGHT_BROWSERS_PATH: browsers = "", XDG_CACHE_HOME: cache } = process.env;\nprocess.exit(cache && browsers && !browsers.startsWith(cache) ? 0 : 1);\n';
+    const pieces = { command: { test: ["node", "commands/look.mjs"] } };
+    put(tool, "module.json", { pieces });
+    put(tool, "package.json", { name: "@try/wind" });
+    put(tool, "commands/look.mjs", code);
   });
   assert.doesNotMatch(problems, /libraries\/wind/);
 });
 
 test("a tool with a folder that its module.json does not name", async () => {
-  const { gaps } = await openAfter({
-    spoil: (_game, root) => {
-      put(root, "libraries/scale/module.json", { pieces: {} });
-      put(root, "libraries/scale/python/test_size.py", "");
-    },
+  const { gaps } = await testAfter((_library, root) => {
+    put(root, "libraries/scale/module.json", { pieces: {} });
+    put(root, "libraries/scale/python/test_size.py", "");
   });
   assert.match(gaps, /libraries\/scale\/python Whether it works/);
 });
@@ -275,9 +237,14 @@ test("an engine that was only partly unpacked is not kept", () => {
   try {
     put(root, "made/program", "An engine\n");
     put(root, "made/world", Buffer.alloc(200_000));
-    run("tar", ["-cf", "engine.tar", "-C", "made", "program", "world"], { cwd: root });
+    run("tar", ["-cf", "engine.tar", "-C", "made", "program", "world"], {
+      cwd: root,
+    });
     const whole = readFileSync(join(root, "engine.tar"));
-    const download = { address: "https://example.org/engine.tar", program: "program" };
+    const download = {
+      address: "https://example.org/engine.tar",
+      program: "program",
+    };
     const home = join(root, "engine");
     assert.throws(() => keepEngine(whole.subarray(0, 50_000), download, home), /could not unpack/);
     assert.equal(existsSync(home), false);

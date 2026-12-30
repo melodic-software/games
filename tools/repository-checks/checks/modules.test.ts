@@ -3,70 +3,92 @@ import { cpSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { join, relative } from "node:path";
 import test from "node:test";
 
-import { makeGame } from "../create-game/make-game.ts";
 import { house, openRepository, readJson, readText } from "../repository.ts";
-import { addCommand, addTool, addWholeTool, merge, put, tryChecks } from "../try-checks.ts";
+import {
+  addCommand,
+  addLibraryWithPicture,
+  addTool,
+  addWholeTool,
+  merge,
+  put,
+  tryChecks,
+} from "../try-checks.ts";
 import { realUsers } from "./uses.ts";
 
 const { accepts, refuses, inspectAfter, good, workshop, elsewhere } = tryChecks((root) => {
-  makeGame(root, { folder: "games/kites", engine: "browser", mayBeSold: false });
-  makeGame(root, { folder: "games/lamps", engine: "browser", mayBeSold: false });
+  addLibraryWithPicture(root, "kites");
+  addLibraryWithPicture(root, "lamps");
   addTool(root, "counting");
 });
 const part = "libraries/counting";
+const kites = "libraries/kites";
 
 refuses(
   "files that import each other, also through a third",
-  /games\/kites\/one\.ts imports itself: games\/kites\/one\.ts -> .*two\.ts -> .*three\.ts -> /,
+  /libraries\/kites\/browser\/one\.ts imports itself: libraries\/kites\/browser\/one\.ts -> .*two\.ts -> .*three\.ts -> /,
   (root) => {
-    put(root, "games/kites/one.ts", 'import { two } from "./two.ts";\nexport const one = two;\n');
-    put(root, "games/kites/two.ts", 'export {\n  three as two,\n} from "./three";\n');
-    put(root, "games/kites/three.ts", 'import { one } from "./one.ts";\n');
+    put(
+      root,
+      "libraries/kites/browser/one.ts",
+      'import { two } from "./two.ts";\nexport const one = two;\n',
+    );
+    put(root, "libraries/kites/browser/two.ts", 'export {\n  three as two,\n} from "./three";\n');
+    put(root, "libraries/kites/browser/three.ts", 'import { one } from "./one.ts";\n');
   },
 );
 for (const statement of ['import type from "./one.ts"', 'import type , { one } from "./one.ts"']) {
   refuses(
     `files that import each other, also by the name "type": ${statement}`,
-    /games\/kites\/one\.ts imports itself: /,
+    /libraries\/kites\/browser\/one\.ts imports itself: /,
     (root) => {
       put(
         root,
-        "games/kites/one.ts",
+        "libraries/kites/browser/one.ts",
         'import "./two.ts";\nexport const one = 1;\nexport default one;\n',
       );
-      put(root, "games/kites/two.ts", `${statement};\n`);
+      put(root, "libraries/kites/browser/two.ts", `${statement};\n`);
     },
   );
 }
 accepts("files that need each other only by a type, which loads nothing", (root) => {
-  put(root, "games/kites/one.ts", 'import { two } from "./two.ts";\nexport const one = two;\n');
-  put(root, "games/kites/two.ts", 'import type { one } from "./one.ts";\nexport const two = 2;\n');
   put(
     root,
-    "games/kites/three.ts",
+    "libraries/kites/browser/one.ts",
+    'import { two } from "./two.ts";\nexport const one = two;\n',
+  );
+  put(
+    root,
+    "libraries/kites/browser/two.ts",
+    'import type { one } from "./one.ts";\nexport const two = 2;\n',
+  );
+  put(
+    root,
+    "libraries/kites/browser/three.ts",
     'import "./two.ts";\nexport type {\n  one,\n} from "./one.ts";\n',
   );
-  put(root, "games/kites/four.ts", 'import type { five } from "./five.ts";\n');
-  put(root, "games/kites/five.ts", 'import "./four.ts";\nexport const five = 5;\n');
-  put(root, "games/kites/six.ts", 'import type from from "./seven.ts";\n');
-  put(root, "games/kites/seven.ts", 'import "./six.ts";\nexport default 7;\n');
+  put(root, "libraries/kites/browser/four.ts", 'import type { five } from "./five.ts";\n');
+  put(root, "libraries/kites/browser/five.ts", 'import "./four.ts";\nexport const five = 5;\n');
+  put(root, "libraries/kites/browser/six.ts", 'import type from from "./seven.ts";\n');
+  put(root, "libraries/kites/browser/seven.ts", 'import "./six.ts";\nexport default 7;\n');
 });
 refuses(
   "files that import each other by a name that only their package knows",
-  /games\/kites\/one\.ts imports itself: games\/kites\/one\.ts -> games\/kites\/two\.ts -> /,
+  /libraries\/kites\/browser\/one\.ts imports itself: libraries\/kites\/browser\/one\.ts -> libraries\/kites\/browser\/two\.ts -> /,
   (root) => {
-    merge(root, "games/kites/package.json", { imports: { "#two.ts": "./two.ts" } });
-    put(root, "games/kites/one.ts", 'import "#two.ts";\n');
-    put(root, "games/kites/two.ts", 'import "./one.ts";\n');
+    merge(root, "libraries/kites/package.json", {
+      imports: { "#two.ts": "./browser/two.ts" },
+    });
+    put(root, "libraries/kites/browser/one.ts", 'import "#two.ts";\n');
+    put(root, "libraries/kites/browser/two.ts", 'import "./one.ts";\n');
   },
 );
 accepts("files that share a third, and a circle in code that others wrote", (root) => {
-  put(root, "games/kites/one.ts", 'import "./two.ts";\nimport "./three.ts";\n');
-  put(root, "games/kites/two.ts", 'import "./three.ts";\n');
-  put(root, "games/kites/three.ts", "export {};\n");
-  put(root, "games/kites/vendor/knot/a.ts", 'import "./b.ts";\n');
-  put(root, "games/kites/vendor/knot/b.ts", 'import "./a.ts";\n');
-  put(root, "games/kites/vendor/knot/LICENSE", "MIT\n");
+  put(root, "libraries/kites/browser/one.ts", 'import "./two.ts";\nimport "./three.ts";\n');
+  put(root, "libraries/kites/browser/two.ts", 'import "./three.ts";\n');
+  put(root, "libraries/kites/browser/three.ts", "export {};\n");
+  put(root, "libraries/kites/browser/vendor/knot/a.ts", 'import "./b.ts";\n');
+  put(root, "libraries/kites/browser/vendor/knot/b.ts", 'import "./a.ts";\n');
+  put(root, "libraries/kites/browser/vendor/knot/LICENSE", "MIT\n");
 });
 
 const usesClock = (root: string): void =>
@@ -98,7 +120,10 @@ refuses(
   /counting\/package\.json has a star in its door, so \.\/\S+\.ts can be imported/,
   (root) =>
     merge(root, `${part}/package.json`, {
-      exports: { ".": "./core/index.ts", "./*": [{ types: null, default: "./*" }] },
+      exports: {
+        ".": "./core/index.ts",
+        "./*": [{ types: null, default: "./*" }],
+      },
     }),
 );
 accepts("a star in a door that lets out only pictures", (root) => {
@@ -115,9 +140,14 @@ accepts("an add-on for an engine, which has its own names and no door", (root) =
   const ignored = "create-game/templates/unity/.gitignore";
   put(root, `${part}/unity/.gitignore`, readText(house, `tools/repository-checks/${ignored}`));
   merge(root, `${part}/module.json`, {
-    pieces: { typescript: { test: ["node", "--test"] }, unity: { notTested: "It is a try" } },
+    pieces: {
+      typescript: { test: ["node", "--test"] },
+      unity: { notTested: "It is a try" },
+    },
   });
-  put(root, `${part}/unity/package.json`, { name: "com.melodic-software.counting" });
+  put(root, `${part}/unity/package.json`, {
+    name: "com.melodic-software.counting",
+  });
   put(root, `${part}/unity/count.test.cs`, '// Reads "../schemas/count.example.json"\n');
 });
 refuses(
@@ -126,7 +156,7 @@ refuses(
   (root) =>
     put(
       root,
-      "games/kites/look.ts",
+      "libraries/kites/browser/look.ts",
       'const part = "@melodic-software/counting";\nexport const look = join(dirname(fileURLToPath(import.meta.resolve(part))), "look.css");\n',
     ),
 );
@@ -147,7 +177,9 @@ const cardWithAdapters = (root: string, adapters = "@melodic-software/counting/c
 };
 accepts("a tool whose adapters lie in a package that it asks for", (root) => {
   cardWithAdapters(root);
-  merge(root, `${whole}/package.json`, { dependencies: { "@melodic-software/counting": "*" } });
+  merge(root, `${whole}/package.json`, {
+    dependencies: { "@melodic-software/counting": "*" },
+  });
 });
 refuses(
   "a tool whose adapters lie in a package that it does not ask for",
@@ -169,7 +201,9 @@ refuses(
   /wave\.tool\.json takes its adapters from @orchard\/ways\/counters, which is no/,
   (root) => {
     cardWithAdapters(root, "@orchard/ways/counters");
-    merge(root, `${whole}/package.json`, { dependencies: { "@orchard/ways": "1.0.0" } });
+    merge(root, `${whole}/package.json`, {
+      dependencies: { "@orchard/ways": "1.0.0" },
+    });
   },
 );
 const cardThatExtends = (root: string): void => {
@@ -180,7 +214,9 @@ const cardThatExtends = (root: string): void => {
 };
 accepts("a tool that extends the card of a package that it asks for", (root) => {
   cardThatExtends(root);
-  merge(root, `${whole}/package.json`, { dependencies: { "@melodic-software/counting": "*" } });
+  merge(root, `${whole}/package.json`, {
+    dependencies: { "@melodic-software/counting": "*" },
+  });
 });
 refuses(
   "a tool that extends the card of a package that it does not ask for",
@@ -192,7 +228,9 @@ refuses(
   /wave\.tool\.json reaches outside its own folder/,
   (root) => {
     cardWithAdapters(root, "../../counting/core/counters");
-    merge(root, `${whole}/package.json`, { dependencies: { "@melodic-software/counting": "*" } });
+    merge(root, `${whole}/package.json`, {
+      dependencies: { "@melodic-software/counting": "*" },
+    });
   },
 );
 refuses(
@@ -200,7 +238,9 @@ refuses(
   /wave\.tool\.json reaches outside its own folder/,
   (root) => {
     cardWithAdapters(root);
-    merge(root, `${whole}/package.json`, { dependencies: { "@melodic-software/counting": "*" } });
+    merge(root, `${whole}/package.json`, {
+      dependencies: { "@melodic-software/counting": "*" },
+    });
     merge(root, `${whole}/commands/wave.tool.json`, {
       settings: { count: { file: "../../counting/core/index.ts" } },
     });
@@ -228,7 +268,9 @@ refuses(
 );
 refuses("a package under another name", /Write "name": "@melodic-software\/flags"/, (root) => {
   addWholeTool(root, "flags");
-  merge(root, `${whole}/package.json`, { name: "@melodic-software/flags-command" });
+  merge(root, `${whole}/package.json`, {
+    name: "@melodic-software/flags-command",
+  });
 });
 refuses("an engine in the folder of a package for browsers", /but names one: Godot/, (root) => {
   addWholeTool(root, "flags");
@@ -245,10 +287,9 @@ refuses(
   /calls something loadOrSave, and "or"/,
   (root) => put(root, `${part}/core/keep.ts`, twoJobs),
 );
-accepts("a name that only sounds like it, and any name inside a game", (root) => {
-  put(root, `${part}/core/keep.ts`, "export const orderOfSand = 1;\n");
-  put(root, "games/kites/keep.ts", twoJobs);
-});
+accepts("a name that only sounds like it", (root) =>
+  put(root, `${part}/core/keep.ts`, "export const orderOfSand = 1;\n"),
+);
 accepts("the same words in a comment and in a text", (root) =>
   put(
     root,
@@ -271,7 +312,7 @@ const usesPart = (root: string, folder: string, version = "*"): void => {
   merge(root, `${folder}/package.json`, {
     dependencies: { "@melodic-software/counting": version },
   });
-  put(root, `${folder}/count.ts`, 'export { next } from "@melodic-software/counting";\n');
+  put(root, `${folder}/browser/count.ts`, 'export { next } from "@melodic-software/counting";\n');
 };
 accepts("a part that nobody uses yet", (root) =>
   merge(root, `${part}/module.json`, { provenBy: undefined }),
@@ -285,21 +326,25 @@ const usersAfter = (change: (root: string) => void): string[] => {
   change(root);
   return realUsers(openRepository(root), "libraries/counting");
 };
-test("a game that only promises its test is no use", () => {
+test("a library that only promises its test is no use", () => {
   const users = usersAfter((root) => {
-    usesPart(root, "games/kites");
-    usesPart(root, "games/lamps");
-    put(root, "games/lamps/lamp.test.ts", 'test.todo("goes out");\n');
+    usesPart(root, "libraries/kites");
+    usesPart(root, "libraries/lamps");
+    put(root, "libraries/lamps/browser/lamp.test.ts", 'test.todo("goes out");\n');
   });
-  assert.deepEqual(users, ["games/kites"]);
+  assert.deepEqual(users, ["libraries/kites"]);
 });
 test("a use that is only asked for, or only in a test, is none", () => {
   const users = usersAfter((root) => {
-    usesPart(root, "games/kites");
-    rmSync(join(root, "games/kites/count.ts"));
-    usesPart(root, "games/lamps");
-    rmSync(join(root, "games/lamps/count.ts"));
-    put(root, "games/lamps/count.test.ts", 'import { next } from "@melodic-software/counting";\n');
+    usesPart(root, "libraries/kites");
+    rmSync(join(root, "libraries/kites/browser/count.ts"));
+    usesPart(root, "libraries/lamps");
+    rmSync(join(root, "libraries/lamps/browser/count.ts"));
+    put(
+      root,
+      "libraries/lamps/browser/count.test.ts",
+      'import { next } from "@melodic-software/counting";\n',
+    );
   });
   assert.deepEqual(users, []);
 });
@@ -316,8 +361,8 @@ test("one package has the uses of others, and not its own", () => {
   cpSync(good, root, { recursive: true });
   addWholeTool(root, "flags");
   put(root, `${whole}/node/own.ts`, 'import "@melodic-software/flags";\n');
-  put(root, "games/kites/wave.ts", 'import "@melodic-software/flags";\n');
-  assert.deepEqual(realUsers(openRepository(root), whole), ["games/kites"]);
+  put(root, "libraries/kites/browser/wave.ts", 'import "@melodic-software/flags";\n');
+  assert.deepEqual(realUsers(openRepository(root), whole), ["libraries/kites"]);
 });
 for (const [name, path, text] of [
   ["through another file of its door", "wind.ts", 'import "@melodic-software/counting/more.ts";\n'],
@@ -326,19 +371,23 @@ for (const [name, path, text] of [
 ] as const) {
   test(`a use ${name} counts`, () => {
     assert.deepEqual(
-      usersAfter((root) => put(root, `games/kites/${path}`, text)),
-      ["games/kites"],
+      usersAfter((root) => put(root, `libraries/kites/browser/${path}`, text)),
+      ["libraries/kites"],
     );
   });
 }
 for (const [name, path, text] of [
   ["in a starter", "tools/repository-checks/create-game/templates/browser/count.ts", asksForPart],
-  ["in a fixture", "games/kites/fixtures/count.ts", asksForPart],
-  ["in a file for people", "games/kites/wind.md", '"@melodic-software/counting"\n'],
-  ["that is only a comment", "games/kites/wind.ts", '// Like "@melodic-software/counting"\n'],
+  ["in a fixture", "libraries/kites/browser/fixtures/count.ts", asksForPart],
+  ["in a file for people", "libraries/kites/browser/wind.md", '"@melodic-software/counting"\n'],
+  [
+    "that is only a comment",
+    "libraries/kites/browser/wind.ts",
+    '// Like "@melodic-software/counting"\n',
+  ],
   [
     "of a part with a longer name",
-    "games/kites/wind.ts",
+    "libraries/kites/browser/wind.ts",
     'import "@melodic-software/counting-up";\n',
   ],
   ["of its own tests", "libraries/counting/three/index.ts", asksForPart],
@@ -352,19 +401,23 @@ for (const [name, path, text] of [
 }
 
 const pathFromKites = (root: string, path: string): string =>
-  relative(join(root, "games/kites"), join(root, path));
+  relative(join(root, kites, "browser"), join(root, path));
 const linkPart = (root: string, path = "libraries/counting"): void => {
   const copy = join(root, "../copy");
   mkdirSync(copy, { recursive: true });
   cpSync(join(good, "libraries"), join(copy, "libraries"), { recursive: true });
   put(copy, "tools/repository-checks/commands/check.ts", "");
-  rmSync(join(root, "libraries"), { recursive: true });
-  usesPart(root, "games/kites", `file:${pathFromKites(root, `../copy/${path}`)}`);
+  rmSync(join(root, "libraries/counting"), { recursive: true });
+  usesPart(root, "libraries/kites", `file:${relative(join(root, kites), join(copy, path))}`);
 };
 const letServerRead = (root: string, path: string): void =>
-  put(root, "games/kites/vite.config.ts", `export default ["${pathFromKites(root, path)}"];\n`);
+  put(
+    root,
+    "libraries/kites/browser/vite.config.ts",
+    `export default ["${pathFromKites(root, path)}"];\n`,
+  );
 accepts(
-  "a private game that links a part, and lets its server read the copy",
+  "a private repository that links a part, and lets its server read the copy",
   (root) => {
     linkPart(root);
     letServerRead(root, "../copy");
@@ -372,46 +425,54 @@ accepts(
   elsewhere,
 );
 accepts(
-  "a private game that links a part whose package lies at its top",
+  "a private repository that links a part whose package lies at its top",
   (root) => {
     linkPart(root);
     addWholeTool(join(root, "../copy"), "flags");
-    merge(root, "games/kites/package.json", {
+    merge(root, "libraries/kites/package.json", {
       dependencies: {
-        "@melodic-software/flags": `file:${pathFromKites(root, `../copy/${whole}`)}`,
+        "@melodic-software/flags": `file:${relative(join(root, kites), join(root, "../copy", whole))}`,
       },
     });
-    put(root, "games/kites/count.ts", 'export { highest } from "@melodic-software/flags";\n');
+    put(
+      root,
+      "libraries/kites/browser/count.ts",
+      'export { highest } from "@melodic-software/flags";\n',
+    );
   },
   elsewhere,
 );
-test("a private game that names a linked part by its path outside its package.json", async () => {
+test("a private repository that names a linked part by its path outside its package.json", async () => {
   const told = await inspectAfter((root) => {
     linkPart(root);
     const target = pathFromKites(root, "../copy/libraries/counting");
-    put(root, "games/kites/wind.json", { part: target });
+    put(root, "libraries/kites/browser/wind.json", { part: target });
   }, elsewhere);
   assert.match(told, /wind\.json reaches outside its own folder/);
 });
 refuses(
-  "a public game that links a part by its path",
+  "a public library that links a part by its path",
   /reaches outside its own folder: \.\.[\s\S]*asks for @melodic-software\/counting, which is no tool/,
   (root) => linkPart(root),
 );
 refuses(
-  "a public game that lets its server read a copy",
+  "a public library that lets its server read a copy",
   /vite\.config\.ts reaches outside/,
   (root) => {
     linkPart(root);
     letServerRead(root, "../copy");
   },
 );
-test("a private game that links a part and goes around its door, or links something else", async () => {
+test("a private repository that links a part and goes around its door, or links something else", async () => {
   const told = await inspectAfter((root) => {
     linkPart(root, "libraries/counting/core");
     const copy = pathFromKites(root, "../copy");
-    put(root, "games/kites/wind.ts", `import "${copy}/libraries/counting/core/a.ts";\n`);
-    put(root, "games/kites/wind.json", { copy });
+    put(
+      root,
+      "libraries/kites/browser/wind.ts",
+      `import "${copy}/libraries/counting/core/a.ts";\n`,
+    );
+    put(root, "libraries/kites/browser/wind.json", { copy });
     letServerRead(root, "../other");
   }, elsewhere);
   assert.match(told, /asks for @melodic-software\/counting, which is no tool/);
@@ -419,12 +480,12 @@ test("a private game that links a part and goes around its door, or links someth
   assert.match(told, /wind\.json reaches outside/);
   assert.match(told, /vite\.config\.ts reaches outside its own folder: \S+\/other/);
 });
-test("a private game that links a part under another name", async () => {
+test("a private repository that links a part under another name", async () => {
   const told = await inspectAfter((root) => {
     linkPart(root);
-    const { dependencies } = readJson(root, "games/kites/package.json");
+    const { dependencies } = readJson(root, "libraries/kites/package.json");
     const path = dependencies["@melodic-software/counting"];
-    merge(root, "games/kites/package.json", {
+    merge(root, "libraries/kites/package.json", {
       dependencies: { "@melodic-software/numbers": path },
     });
   }, elsewhere);

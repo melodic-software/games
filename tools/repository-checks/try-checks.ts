@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -73,7 +74,15 @@ export function tryChecks(
     });
   };
 
-  return { accepts, refuses, inspectAfter, reportAfter, good, workshop, elsewhere };
+  return {
+    accepts,
+    refuses,
+    inspectAfter,
+    reportAfter,
+    good,
+    workshop,
+    elsewhere,
+  };
 }
 
 type Content = string | Buffer | object;
@@ -117,6 +126,49 @@ export function addTool(root: string, name: string): void {
     `${folder}/core/count.test.ts`,
     'test("It lost count.", () => read("../schemas/count.example.json"));\n',
   );
+}
+
+const light =
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20"><circle cx="10" cy="10" r="9" /></svg>\n';
+
+/** A library whose code runs in a page and in a test, with a picture and its record. */
+export function addLibraryWithPicture(root: string, name: string): string {
+  const folder = `libraries/${name}`;
+  put(root, `${folder}/module.json`, {
+    summary: "Flies",
+    useWhen: ["You fly"],
+    pieces: { typescript: { test: ["node", "--test"] } },
+  });
+  put(root, `${folder}/package.json`, {
+    name: `@melodic-software/${name}`,
+    type: "module",
+    exports: "./browser/index.ts",
+  });
+  put(root, `${folder}/browser/height.ts`, "export const height = 3;\n");
+  put(
+    root,
+    `${folder}/browser/index.ts`,
+    'export { height } from "./height.ts";\nexport const light = "./art/light.svg";\n',
+  );
+  put(
+    root,
+    `${folder}/browser/index.test.ts`,
+    'import assert from "node:assert/strict";\nimport { existsSync } from "node:fs";\nimport test from "node:test";\n\nimport { height, light } from "./index.ts";\n\ntest("It fell.", () => {\n  assert.equal(height, 3);\n  assert.ok(existsSync(new URL(light, import.meta.url)), light);\n});\n',
+  );
+  put(root, `${folder}/browser/art/light.svg`, light);
+  put(
+    root,
+    `${folder}/browser/art/light.svg.license`,
+    `${[
+      "SPDX-FileCopyrightText: Melodic Software",
+      "SPDX-License-Identifier: MIT",
+      "digitalSourceType: trainedAlgorithmicMedia",
+      "madeWith: Written as text by an AI agent",
+      "madeFrom: One circle, no other source",
+      `sha256: ${createHash("sha256").update(light).digest("hex")}`,
+    ].join("\n")}\n`,
+  );
+  return folder;
 }
 
 /** The same kind of tool as one package, whose folders only say where the code runs. */
