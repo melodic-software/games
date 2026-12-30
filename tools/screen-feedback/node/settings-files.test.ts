@@ -1,19 +1,30 @@
 import assert from "node:assert/strict";
 import { once } from "node:events";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  lstatSync,
+  mkdtempSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { type TestContext, test } from "node:test";
+import { setTimeout } from "node:timers/promises";
 
 import { openSettings } from "../core/open-settings.ts";
 import { settingsFiles } from "./settings-files.ts";
 
-function openIn(t: TestContext) {
+function openIn(t: TestContext, begin: (path: string) => void = () => undefined) {
   const folder = mkdtempSync(join(tmpdir(), "settings-"));
   t.after(() => rmSync(folder, { recursive: true, force: true }));
   process.env.XDG_CONFIG_HOME = join(folder, "config");
+  const path = join(folder, "screen-feedback.json");
+  begin(path);
   const files = settingsFiles(folder);
-  return { files, settings: openSettings(files), path: join(folder, "screen-feedback.json") };
+  return { files, settings: openSettings(files), path };
 }
 
 test("a file in the middle of an edit changes nothing, and is not written over", (t) => {
@@ -28,14 +39,39 @@ test("a file in the middle of an edit changes nothing, and is not written over",
   assert.equal(readFileSync(path, "utf8"), half);
 });
 
-test("an edit by hand is told at once", async (t) => {
+function replace(path: string, text: string): void {
+  writeFileSync(`${path}.tmp`, text);
+  renameSync(`${path}.tmp`, path);
+}
+
+test("an edit by hand is told at once, also from an editor that puts a new file there", async (t) => {
   await using cleanUp = new AsyncDisposableStack();
-  const { files, settings, path } = openIn(t);
+  const { files, settings, path } = openIn(t, (file) => writeFileSync(file, "{}"));
   const heard = new EventTarget();
   settings.onChange(() => heard.dispatchEvent(new Event("change")));
   files.watch(settings.readAgain, cleanUp);
-  const change = once(heard, "change", { signal: AbortSignal.timeout(5000) });
-  writeFileSync(path, '{ "textSize": 120 }');
-  await change;
-  assert.equal(settings.now().from.textSize, "repository");
+  for (const [save, size] of [
+    [writeFileSync, 120],
+    [replace, 130],
+    [replace, 140],
+  ] as const) {
+    // Why: the events of the save before could bring this one too.
+    await setTimeout(50);
+    const change = once(heard, "change", { signal: AbortSignal.timeout(5000) });
+    save(path, JSON.stringify({ textSize: size }));
+    await change;
+    assert.equal(settings.now().now.textSize, size);
+  }
+});
+
+test("a file that is a link stays one, and what it leads to is written", (t) => {
+  let real = "";
+  const { settings, path } = openIn(t, (link) => {
+    real = `${link}.real`;
+    writeFileSync(real, '{ "theme": "own" }');
+    symlinkSync(real, link);
+  });
+  settings.set("repository", "textSize", 120);
+  assert.equal(lstatSync(path).isSymbolicLink(), true);
+  assert.deepEqual(JSON.parse(readFileSync(real, "utf8")), { theme: "own", textSize: 120 });
 });

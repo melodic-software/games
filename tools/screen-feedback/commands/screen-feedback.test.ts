@@ -1,29 +1,30 @@
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { spawn, spawnSync } from "node:child_process";
+import { once } from "node:events";
+import { existsSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
+import { setTimeout } from "node:timers/promises";
 
 import { environmentWithoutScreen } from "@melodic-software/browser-launcher/without-screen.ts";
 
 const folder = mkdtempSync(join(tmpdir(), "command-"));
 after(() => rmSync(folder, { recursive: true, force: true }));
 
-function run(words: readonly string[], input = "", more: Readonly<Record<string, string>> = {}) {
-  const command = join(import.meta.dirname, "screen-feedback.ts");
+type More = Readonly<Record<string, string>>;
+function howToRun(words: readonly string[], more: More = {}) {
   const { INIT_CWD: _own, ...env } = environmentWithoutScreen;
-  const { status, stdout } = spawnSync(process.execPath, [command, ...words], {
-    cwd: folder,
-    env: {
-      ...env,
-      XDG_STATE_HOME: join(folder, "state"),
-      XDG_CONFIG_HOME: join(folder, "config"),
-      ...more,
-    },
-    input,
-    encoding: "utf8",
-  });
+  const own = { XDG_STATE_HOME: join(folder, "state"), XDG_CONFIG_HOME: join(folder, "config") };
+  return {
+    words: [join(import.meta.dirname, "screen-feedback.ts"), ...words],
+    given: { cwd: folder, env: { ...env, ...own, ...more } },
+  };
+}
+function run(asked: readonly string[], input = "", more: More = {}) {
+  const { words, given } = howToRun(asked, more);
+  const options = { ...given, input, encoding: "utf8" } as const;
+  const { status, stdout } = spawnSync(process.execPath, words, options);
   return { status, stdout };
 }
 
@@ -82,6 +83,19 @@ test("settings can be read and set before a page is open", () => {
     assert.equal(status, 1);
     assert.match(JSON.parse(stdout).refused, says);
   }
+});
+
+test("what another program is just setting is not lost", async () => {
+  const path = join(folder, "screen-feedback.json");
+  writeFileSync(`${path}.new`, '{ "theme": "own" }');
+  const { words, given } = howToRun(["set", "textSize", "90", "--in", "repository"]);
+  const second = spawn(process.execPath, words, given);
+  const ended = once(second, "exit");
+  // Why: nothing tells that it waits. Were it slower than this, the test would only say less.
+  await setTimeout(500);
+  renameSync(`${path}.new`, path);
+  assert.deepEqual(await ended, [0, null]);
+  assert.deepEqual(JSON.parse(readFileSync(path, "utf8")), { theme: "own", textSize: 90 });
 });
 
 test("started through npm, the folder of the caller counts", () => {
