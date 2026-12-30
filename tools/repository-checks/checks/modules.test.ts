@@ -393,9 +393,17 @@ test("a library that names another part by its path", async () => {
 });
 refuses(
   "a library that asks for another part by its path",
+  /kites\/package\.json reaches outside its own folder: \.\.\/counting/,
+  (root) =>
+    merge(root, "libraries/kites/package.json", {
+      dependencies: { "@melodic-software/counting": "file:../counting" },
+    }),
+);
+refuses(
+  "a library that asks for a part that does not exist",
   /asks for @melodic-software\/numbers, which is no tool in libraries\/ or tools\//,
   (root) =>
     merge(root, "libraries/kites/package.json", {
-      dependencies: { "@melodic-software/numbers": "file:../counting" },
+      dependencies: { "@melodic-software/numbers": "*" },
     }),
 );
