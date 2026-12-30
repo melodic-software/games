@@ -125,10 +125,10 @@ const chromiumIn = (folder: string): string =>
     [
       "--input-type=module",
       "--eval",
-      'const { chromium } = await import("playwright-core"); console.log(chromium.executablePath());',
+      "const { chromium } = await import(process.argv[1]); console.log(chromium.executablePath());",
+      import.meta.resolve("playwright-core"),
     ],
     {
-      cwd: import.meta.dirname,
       encoding: "utf8",
       env: { ...process.env, PLAYWRIGHT_BROWSERS_PATH: folder },
     },

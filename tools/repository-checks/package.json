@@ -18,6 +18,7 @@
     "ajv": "8.20.0",
     "gltf-validator": "2.0.0-dev.3.10",
     "jscpd": "5.4.4",
-    "json-schema-to-typescript": "16.0.0"
+    "json-schema-to-typescript": "16.0.0",
+    "playwright-core": "1.66.1"
   }
 }
