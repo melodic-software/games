@@ -59,6 +59,11 @@ function mockRestPayload(path: string, hasIfNoneMatch: boolean): string | undefi
           '"checks-etag-1"',
         );
   }
+  if (path.includes("/commits/abc1234567/status")) {
+    return hasIfNoneMatch
+      ? httpNotModified('"status-etag-1"')
+      : httpOk({ state: "success", statuses: [] }, '"status-etag-1"');
+  }
   if (path.includes("/pulls/42/reviews")) {
     return hasIfNoneMatch
       ? httpNotModified('"reviews-etag-1"')
@@ -92,6 +97,22 @@ test("github-adapter: caches PR snapshot GETs via disk ETag-304 cache and respec
     const exec: ExecPort = {
       async execFile(_cmd, args) {
         seenArgs.push([...args]);
+        if (args.includes("graphql")) {
+          return {
+            stdout: JSON.stringify({
+              data: {
+                repository: {
+                  pullRequest: {
+                    mergeQueueEntry: null,
+                    reviewThreads: { nodes: [] },
+                  },
+                },
+              },
+            }),
+            stderr: "",
+            exitCode: 0,
+          };
+        }
         const path = args.find((a) => a.startsWith("/repos/")) ?? "";
         const hasIfNoneMatch = args.some((a) => a.toLowerCase().startsWith("if-none-match:"));
         const stdout = mockRestPayload(path, hasIfNoneMatch);
@@ -119,7 +140,7 @@ test("github-adapter: caches PR snapshot GETs via disk ETag-304 cache and respec
     const conditionalCalls = seenArgs.filter((a) =>
       a.some((token) => token.toLowerCase().startsWith("if-none-match:")),
     );
-    assert.equal(conditionalCalls.length, 3);
+    assert.equal(conditionalCalls.length, 4);
 
     const runs = await bundle.prRead.listCheckRuns("acme/demo", "abc1234567");
     assert.equal(runs.length, 1);
@@ -228,4 +249,98 @@ test("github-adapter: findLatestFailedRunId returns undefined when all runs pass
   });
   assert.equal(listened.kind, "timeout");
   assert.equal(seenTimeouts.at(-1), 5_000);
+});
+
+test("github-adapter: includes commit statuses, unresolved review threads, and merge queue state", async () => {
+  const exec: ExecPort = {
+    async execFile(_cmd, args) {
+      if (args.includes("graphql")) {
+        return {
+          stdout: JSON.stringify({
+            data: {
+              repository: {
+                pullRequest: {
+                  mergeQueueEntry: { id: "MQE_1" },
+                  reviewThreads: {
+                    nodes: [{ isResolved: false }, { isResolved: true }, { isResolved: false }],
+                  },
+                },
+              },
+            },
+          }),
+          stderr: "",
+          exitCode: 0,
+        };
+      }
+      const path = args.find((a) => a.startsWith("/repos/")) ?? "";
+      if (path === "/repos/acme/demo/pulls/77") {
+        return {
+          stdout: httpOk(
+            {
+              number: 77,
+              title: "Queued PR",
+              state: "open",
+              merged: false,
+              draft: false,
+              mergeable_state: "blocked",
+              html_url: "https://github.com/acme/demo/pull/77",
+              head: { sha: "cafebabe01" },
+            },
+            '"p77"',
+          ),
+          stderr: "",
+          exitCode: 0,
+        };
+      }
+      if (path.includes("/commits/cafebabe01/check-runs")) {
+        return { stdout: httpOk({ check_runs: [] }, '"cr77"'), stderr: "", exitCode: 0 };
+      }
+      if (path.includes("/commits/cafebabe01/status")) {
+        return {
+          stdout: httpOk(
+            {
+              state: "pending",
+              statuses: [
+                {
+                  id: 91,
+                  context: "ci/external",
+                  state: "pending",
+                  target_url: "https://ci.example/91",
+                },
+                {
+                  id: 92,
+                  context: "ci/lint",
+                  state: "failure",
+                  target_url: "https://ci.example/92",
+                },
+              ],
+            },
+            '"st77"',
+          ),
+          stderr: "",
+          exitCode: 0,
+        };
+      }
+      if (path.includes("/pulls/77/reviews")) {
+        return { stdout: httpOk([], '"rv77"'), stderr: "", exitCode: 0 };
+      }
+      return { stdout: "", stderr: "HTTP 404", exitCode: 1 };
+    },
+  };
+  const dir = await mkdtemp(join(tmpdir(), "pr-monitor-status-gql-"));
+  try {
+    const bundle = createGitHubAdapter({
+      exec,
+      etagCache: createDiskEtagCache({ cacheDir: join(dir, "etags") }),
+      cooldownLatch: createFileCooldownLatch({ filePath: join(dir, "latch.json") }),
+    });
+    const snap = await bundle.prRead.readPrSnapshot("acme/demo", 77);
+    assert.equal(snap.isInMergeQueue, true);
+    assert.equal(snap.unresolvedThreads, 2);
+    assert.equal(snap.checks.length, 2);
+    assert.equal(snap.checks.find((c) => c.name === "ci/external")?.state, "pending");
+    assert.equal(snap.checks.find((c) => c.name === "ci/lint")?.state, "failed");
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
 });

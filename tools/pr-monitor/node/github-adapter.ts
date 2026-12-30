@@ -18,8 +18,10 @@ import {
 } from "@melodic-software/github-cli/src";
 
 import {
+  buildPrGraphqlArgs,
   FAILED_CONCLUSIONS,
   isRecord,
+  parsePrGraphqlExtras,
   toCheckRunSummaries,
   toPrSnapshot,
   toWorkflowJobRecords,
@@ -111,18 +113,45 @@ export function createGitHubAdapter(options: GitHubAdapterOptions = {}): GitHubA
       `pull request #${prNumber}`,
     );
 
+  const readCommitStatuses = async (
+    prefix: string,
+    headSha: string,
+    signal?: AbortSignal,
+  ): Promise<readonly unknown[]> => {
+    if (headSha.length === 0) {
+      return [];
+    }
+    const parsed = parseJsonObject(
+      await runner.runGh(["api", `${prefix}/commits/${headSha}/status`], { signal }),
+      "commit status",
+    );
+    return Array.isArray(parsed.statuses) ? parsed.statuses : [];
+  };
+
+  const readGraphqlExtras = async (repo: string, prNumber: number, signal?: AbortSignal) => {
+    const { owner, name } = splitRepo(repo);
+    const raw = await runner.runGh(buildPrGraphqlArgs(owner, name, prNumber), { signal });
+    return parsePrGraphqlExtras(parseExternalJson(raw, "pr graphql settlement"));
+  };
+
   const prRead: PrReadPort = {
     async readPrSnapshot(repo, prNumber, signal) {
       const prefix = repoPrefix(repo);
       const pr = await readPrRecord(repo, prNumber, signal);
       const headSha = isRecord(pr.head) ? asString(pr.head.sha) : "";
-      const [rawChecks, rawReviews] = await Promise.all([
+      const [rawChecks, commitStatuses, rawReviews, gql] = await Promise.all([
         headSha.length > 0
           ? fetchPages(runner, `${prefix}/commits/${headSha}/check-runs`, "check_runs", signal)
           : Promise.resolve([]),
+        readCommitStatuses(prefix, headSha, signal),
         fetchPages(runner, `${prefix}/pulls/${prNumber}/reviews`, undefined, signal),
+        readGraphqlExtras(repo, prNumber, signal),
       ]);
-      return toPrSnapshot(pr, prNumber, rawChecks, rawReviews);
+      return toPrSnapshot(pr, prNumber, rawChecks, rawReviews, {
+        commitStatuses,
+        unresolvedThreads: gql.unresolvedThreads,
+        isInMergeQueue: gql.isInMergeQueue,
+      });
     },
 
     async readPrHeadSha(repo, prNumber, signal) {

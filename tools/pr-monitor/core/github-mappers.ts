@@ -94,15 +94,119 @@ export function mapCheckItems(rawChecks: readonly unknown[]): readonly PrCheckIt
   return [...newest.values()].map((entry) => entry.item);
 }
 
+export const PR_SETTLEMENT_GRAPHQL_QUERY = `
+query($owner: String!, $name: String!, $number: Int!) {
+  repository(owner: $owner, name: $name) {
+    pullRequest(number: $number) {
+      mergeQueueEntry { id }
+      reviewThreads(first: 100) {
+        nodes { isResolved }
+      }
+    }
+  }
+}`.trim();
+
+export function buildPrGraphqlArgs(
+  owner: string,
+  name: string,
+  prNumber: number,
+): readonly string[] {
+  return [
+    "api",
+    "graphql",
+    "-f",
+    `query=${PR_SETTLEMENT_GRAPHQL_QUERY}`,
+    "-F",
+    `owner=${owner}`,
+    "-F",
+    `name=${name}`,
+    "-F",
+    `number=${prNumber}`,
+  ];
+}
+
+export interface PrSnapshotExtras {
+  readonly commitStatuses?: readonly unknown[] | undefined;
+  readonly unresolvedThreads?: number | undefined;
+  readonly isInMergeQueue?: boolean | undefined;
+}
+
+export function parsePrGraphqlExtras(raw: unknown): {
+  readonly unresolvedThreads: number;
+  readonly isInMergeQueue: boolean;
+} {
+  if (!isRecord(raw) || !isRecord(raw.data) || !isRecord(raw.data.repository)) {
+    return { unresolvedThreads: 0, isInMergeQueue: false };
+  }
+  const pr = raw.data.repository.pullRequest;
+  if (!isRecord(pr)) {
+    return { unresolvedThreads: 0, isInMergeQueue: false };
+  }
+  const isInMergeQueue = pr.mergeQueueEntry !== null && pr.mergeQueueEntry !== undefined;
+  const threads =
+    isRecord(pr.reviewThreads) && Array.isArray(pr.reviewThreads.nodes)
+      ? pr.reviewThreads.nodes
+      : [];
+  const unresolvedThreads = threads.filter((t) => isRecord(t) && t.isResolved === false).length;
+  return { unresolvedThreads, isInMergeQueue };
+}
+
+function parseCommitStatusEntry(
+  raw: unknown,
+): { readonly id: number; readonly item: PrCheckItem } | undefined {
+  if (!isRecord(raw)) {
+    return undefined;
+  }
+  const name = strOf(raw.context);
+  if (name.length === 0) {
+    return undefined;
+  }
+  const rawState = strOf(raw.state).toLowerCase();
+  const state: PrCheckItem["state"] =
+    rawState === "success"
+      ? "passed"
+      : rawState === "failure" || rawState === "error"
+        ? "failed"
+        : "pending";
+  return {
+    id: numOf(raw.id) ?? 0,
+    item: {
+      name,
+      state,
+      conclusion: rawState.length > 0 ? rawState : null,
+      url: strOf(raw.target_url),
+      isRequired: false,
+    },
+  };
+}
+
+function mapCommitStatusItems(rawStatuses: readonly unknown[]): readonly PrCheckItem[] {
+  const newest = new Map<string, { readonly id: number; readonly item: PrCheckItem }>();
+  for (const raw of rawStatuses) {
+    const parsed = parseCommitStatusEntry(raw);
+    if (parsed === undefined) {
+      continue;
+    }
+    const prev = newest.get(parsed.item.name);
+    if (prev === undefined || parsed.id >= prev.id) {
+      newest.set(parsed.item.name, parsed);
+    }
+  }
+  return [...newest.values()].map((entry) => entry.item);
+}
+
 export function toPrSnapshot(
   pr: Record<string, unknown>,
   prNumber: number,
   rawChecks: readonly unknown[],
   rawReviews: readonly unknown[],
+  extras: PrSnapshotExtras = {},
 ): PrSnapshot {
   const headSha = isRecord(pr.head) ? strOf(pr.head.sha) : "";
   const state =
     pr.merged === true ? "MERGED" : strOf(pr.state).toLowerCase() === "closed" ? "CLOSED" : "OPEN";
+  const checkRuns = mapCheckItems(rawChecks);
+  const statusItems = mapCommitStatusItems(extras.commitStatuses ?? []);
   return {
     number: numOf(pr.number) ?? prNumber,
     title: strOf(pr.title),
@@ -112,10 +216,10 @@ export function toPrSnapshot(
     url: strOf(pr.html_url),
     mergeState: MERGE_STATES.get(strOf(pr.mergeable_state).toLowerCase()) ?? "UNKNOWN",
     reviewDecision: deriveReviewDecision(rawReviews),
-    unresolvedThreads: 0,
-    isInMergeQueue: false,
+    unresolvedThreads: extras.unresolvedThreads ?? 0,
+    isInMergeQueue: extras.isInMergeQueue ?? false,
     hasAutoMerge: pr.auto_merge !== null && pr.auto_merge !== undefined,
-    checks: mapCheckItems(rawChecks),
+    checks: [...checkRuns, ...statusItems],
   };
 }
 

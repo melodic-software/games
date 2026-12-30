@@ -57,7 +57,7 @@ async function refreshPending(
 ): Promise<WatchTrackState> {
   let next = state;
   for (const prNumber of pendingPrNumbers(state)) {
-    if (signal.aborted) {
+    if (signal.aborted || next.status === "settled") {
       break;
     }
     next = reduceWatchTrack(next, await prRead.readPrSnapshot(repo, prNumber, signal));

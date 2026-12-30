@@ -508,3 +508,33 @@ test("regression: stalled process-group child is terminated on timeout without 3
   assert.equal(res.timedOut, true);
   assert.ok(elapsedMs < 4_000, `expected quick termination, took ${elapsedMs}ms`);
 });
+
+test("regression: watch --mode any stops refreshing remaining PRs immediately after first PR settles", async () => {
+  await withFakeGhPath(async (ghDir) => {
+    const readPrs: number[] = [];
+    const run = makeRuntime({
+      pathEnv: ghDir,
+      prRead: {
+        readPrSnapshot: async (_repo, prNumber) => {
+          readPrs.push(prNumber);
+          if (prNumber === 10) {
+            return makeSnapshot(10, { state: "MERGED" });
+          }
+          throw new Error("PR #20 must not be fetched once PR #10 settled in any mode");
+        },
+      },
+    });
+    const exitCode = await runCli(
+      ["watch", "--repo", "acme/demo", "--pr", "10,20", "--mode", "any", "--json"],
+      run.rt,
+    );
+    assert.equal(exitCode, 0);
+    assert.deepEqual(readPrs, [10]);
+    const parsed = JSON.parse(run.out()) as {
+      readonly ok: boolean;
+      readonly triggerPrs: readonly number[];
+    };
+    assert.equal(parsed.ok, true);
+    assert.deepEqual(parsed.triggerPrs, [10]);
+  });
+});
