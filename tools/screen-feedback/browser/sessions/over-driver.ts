@@ -1,3 +1,4 @@
+import { newId } from "../../core/annotation.ts";
 import type { Push } from "../../core/contracts.ts";
 import { Refused } from "../../core/refused.ts";
 import type {
@@ -16,6 +17,7 @@ const patienceMilliseconds = 3000;
 const patienceForFileMilliseconds = 30_000;
 
 interface Given {
+  readonly version: number;
   readonly isLate: boolean;
   readonly connected: (isConnected: boolean) => void;
   readonly framed: (scope: FramesAround) => void;
@@ -28,30 +30,30 @@ interface Waiting extends PromiseWithResolvers<Done> {
 /** The session of the person, reached through the program that opened the page. */
 export function sessionOverDriver(
   { ask, hear: name }: Names,
-  { isLate, connected, framed }: Given,
+  { version, isLate, connected, framed }: Given,
 ): DocumentSession & Pick<ToolInPage, "contentOf"> {
   const call = Reflect.get(globalThis, ask) as (text: string) => void;
-  const open = new Map<number, Waiting>();
+  const open = new Map<string, Waiting>();
   const listeners = new Set<(push: Push) => void>();
   const leaving = new Map<string, Blob>();
-  let last = 0;
 
   // Why: the program may have been stopped, and nothing else tells the page. It may also only be slow, so the request stays open.
   function request(asked: Asked, milliseconds = patienceMilliseconds): Promise<Done> {
-    last += 1;
+    // Why: an outcome can reach the next version of the tool, and must not count for what that one asked.
+    const id = newId();
     const outcome = Promise.withResolvers<Done>();
     const patience = setTimeout(() => connected(false), milliseconds);
-    open.set(last, { ...outcome, patience });
-    call(JSON.stringify({ ...asked, request: last } satisfies FromDocument));
+    open.set(id, { ...outcome, patience });
+    call(JSON.stringify({ ...asked, request: id } satisfies FromDocument));
     return outcome.promise;
   }
   const say = (asked: Asked): void => void request(asked).catch(() => undefined);
 
   const used = (): void => say({ type: "used" });
 
-  function settle(number: number, outcome: Outcome): void {
-    const waiting = open.get(number);
-    open.delete(number);
+  function settle(id: string, outcome: Outcome): void {
+    const waiting = open.get(id);
+    open.delete(id);
     clearTimeout(waiting?.patience);
     if (outcome.isDone) {
       waiting?.resolve(outcome);
@@ -79,7 +81,10 @@ export function sessionOverDriver(
   }
   Object.defineProperty(globalThis, name, {
     configurable: true,
-    value: (text: string) => take(JSON.parse(text)),
+    value(text: string): number {
+      take(JSON.parse(text));
+      return version;
+    },
   });
 
   return {

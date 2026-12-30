@@ -4,6 +4,8 @@ export interface Thrown {
   readonly text: string;
   readonly executionContextId?: number;
   readonly exception?: { readonly description?: string };
+  readonly url?: string;
+  readonly stackTrace?: { readonly callFrames: readonly { readonly url: string }[] };
 }
 interface Heard {
   "Runtime.exceptionThrown": { readonly exceptionDetails: Thrown };

@@ -48,7 +48,7 @@ export type Asked =
   | { readonly type: "picture"; readonly withMarks: boolean }
   | { readonly type: "send"; readonly ids: readonly string[] };
 /** Each request gets an outcome, so a document knows whether anybody is there. */
-export type FromDocument = Asked & { readonly request: number };
+export type FromDocument = Asked & { readonly request: string };
 
 export type Outcome =
   | {
@@ -65,7 +65,7 @@ export type ToDocument =
   | { readonly type: "push"; readonly push: Push }
   | {
       readonly type: "outcome";
-      readonly request: number;
+      readonly request: string;
       readonly outcome: Outcome;
     }
   | { readonly type: "frame"; readonly scope: FramesAround };
@@ -127,3 +127,5 @@ export interface ToolInPage {
   show(): boolean;
 }
 export const nameOfTool = "screenFeedbackTool";
+/** With its number behind it, the address that a version has in the browser and in what it throws. */
+export const nameOfVersion = "screen-feedback-version-";
