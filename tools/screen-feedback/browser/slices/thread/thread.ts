@@ -6,9 +6,11 @@ import { wordsOf } from "#core/words.ts";
 import { nameOfMark } from "../../name-of-mark.ts";
 import type { PanelSlice, View } from "../../slice.ts";
 import { word } from "../../strings.ts";
+import { isHere } from "../../surface/describe.ts";
 
 interface Row {
   readonly id: string;
+  readonly otherPage?: string;
   readonly number: number;
   readonly name: string;
   readonly words: string;
@@ -48,7 +50,12 @@ export const thread: PanelSlice = ({ openThread }) => {
       node.hidden = rows.length === 0;
       if (next !== shown) {
         shown = next;
-        list.replaceChildren(...rows.map((row) => draw(row, () => openThread(row.id))));
+        list.replaceChildren(
+          ...[...Map.groupBy(rows, ({ otherPage }) => otherPage)].flatMap(([other, onIt]) => [
+            ...(other ? [make("li", { class: "page" }, other)] : []),
+            ...onIt.map((row) => draw(row, () => openThread(row.id))),
+          ]),
+        );
       }
       tellNews(view);
     },
@@ -76,10 +83,12 @@ const draw = ({ number, name, words, status, answer }: Row, open: () => void): H
 const rowsOf = ({ comments }: View): Row[] =>
   [...comments.values()]
     .filter(({ hasLeft }) => !hasLeft)
-    .map(({ number, comment, status, thread: sent }): Row => {
+    .toSorted((one, other) => Number(isHere(other.page)) - Number(isHere(one.page)))
+    .map(({ number, page, comment, status, thread: sent }): Row => {
       const answer = sent && lastAnswer(sent);
       return {
         id: comment.id,
+        ...(!isHere(page) && { otherPage: nameOfPage(page) }),
         number,
         name: nameOfMark(comment),
         words: wordsOf(comment),
@@ -87,6 +96,9 @@ const rowsOf = ({ comments }: View): Row[] =>
         ...(answer && { answer }),
       };
     });
+
+const nameOfPage = (page: string): string =>
+  page.startsWith(`${location.origin}/`) ? page.slice(location.origin.length) : page;
 
 function lastAnswer({ messages }: Thread): string | undefined {
   const last = messages.findLast(({ by }) => by === "agent");

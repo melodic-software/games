@@ -6,12 +6,16 @@ import type { WaitingBatch } from "./query.ts";
 import type { Given, Settings } from "./settings.ts";
 import type { FrameHere } from "./wire.ts";
 
+/** The comments of all pages in one row. None is ever taken out, so no number is used again. */
+export interface NumberedComment {
+  readonly comment: string;
+  readonly page: string;
+}
 export interface Stored {
   readonly facts: readonly Fact[];
   /** Private to the person. */
   readonly unsent: readonly (Comment | Reply)[];
-  /** Ids. The first comment has number 1. None is ever taken out, so no number is used again. */
-  readonly numberedComments: readonly string[];
+  readonly numberedComments: readonly NumberedComment[];
 }
 /** Where one session keeps its things. Each call settles when it is safe on the disk, and does all or nothing. */
 export interface Storage {
@@ -19,7 +23,7 @@ export interface Storage {
   append(facts: Some<Fact>): Promise<void>;
   keep(item: Comment | Reply): Promise<void>;
   drop(id: string): Promise<void>;
-  giveNumber(comment: string): Promise<void>;
+  giveNumber(given: NumberedComment): Promise<void>;
 }
 
 export type Presence =
@@ -62,7 +66,7 @@ export type Push =
   | { readonly type: "fact"; readonly fact: Fact }
   | { readonly type: "kept"; readonly item: Comment | Reply }
   | { readonly type: "dropped"; readonly id: string }
-  | { readonly type: "numbered"; readonly comment: string }
+  | { readonly type: "numbered"; readonly numbered: NumberedComment }
   | { readonly type: "presence"; readonly presence: Presence }
   | { readonly type: "editor"; readonly isOpen: boolean }
   | { readonly type: "tool"; readonly tool?: string }

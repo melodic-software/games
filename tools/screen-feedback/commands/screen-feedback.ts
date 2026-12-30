@@ -22,7 +22,7 @@ import { settingsFiles } from "../node/settings-files.ts";
 
 const settableLayers = ["person", "repository", "session"] as const;
 const statuses = ["working", "done", "declined", "question"] as const;
-const example = '{"number":1,"status":"done","words":"Made it wider"}';
+const example = '{"comment":"c1","status":"done","words":"Made it wider"}';
 const linesOfSettings = allRules
   .map(([name, rule]) => `      ${name.padEnd(12)} ${rule.default}  (${allowedBy(rule)})`)
   .join("\n");
@@ -40,11 +40,13 @@ const help = `A person points at a running page and says what is wrong; you answ
       One listens at a time: a new one ends the one before.
   screen-feedback ack <batch>
       Says that you have read a batch. Until then it comes again.
-  screen-feedback answer <number> <working|done|declined|question> [words]
+  screen-feedback answer <comment> <working|done|declined|question> [words]
       Shows your answer beside the comment. A question and a refusal need words.
+      A comment is called by its key, such as c1. The person sees its "number" on its "page", and
+      each page begins with 1: say these two when you talk to the person.
   screen-feedback answer <file or ->
-      Several at once, all or none: [{"number":1,"status":"done","words":"Made it wider"}]
-  screen-feedback comments [<number>]
+      Several at once, all or none: [{"comment":"c1","status":"done","words":"Made it wider"}]
+  screen-feedback comments [<comment>]
       What was sent so far, or one comment with everything said about it.
   screen-feedback settings [<name>]
       What can be set: the value now, who set it, what else is allowed, and mistakes in the files.
@@ -56,7 +58,7 @@ ${linesOfSettings}
   screen-feedback close
       Ends the session and its window. What was said stays.
 
-The usual order: open, listen, ack, answer 1 working, change the page, answer 1 done, listen again.
+The usual order: open, listen, ack, answer c1 working, change the page, answer c1 done, listen again.
 Each answer is one line of JSON. "next" in it is the command that is useful now, ready to run.
 The session belongs to the working copy that you stand in; --store <folder> names another one.
 It ends one minute after its last page was closed.
@@ -96,26 +98,37 @@ function addressOf(given: string): string {
   throw new WrongRequest(`"${given}" is no file, and no address such as http://localhost:5173.`);
 }
 
-function numberOf(given: unknown, name: string): number {
-  const number = Number(given);
-  if (!Number.isInteger(number) || number < 1) {
-    throw new WrongRequest(`${name} is a whole number from 1, not "${String(given)}".`);
+function secondsOf(given: string): number {
+  const seconds = Number(given);
+  if (!Number.isInteger(seconds) || seconds < 1) {
+    throw new WrongRequest(`--for is a whole number from 1, not "${given}".`);
   }
-  return number;
+  return seconds;
+}
+
+const isKey = (given: unknown): given is string =>
+  typeof given === "string" && /^c[1-9]\d*$/.test(given);
+function keyOf(given: unknown): string {
+  if (!isKey(given)) {
+    throw new WrongRequest(
+      `A comment is called by its key, such as c1, not "${String(given)}". It is "comment" in the answers of listen and comments.`,
+    );
+  }
+  return given;
 }
 
 function saidOf(given: Readonly<Record<string, unknown>>): Said {
   const { status, words } = given;
-  const number = numberOf(given.number, "The number of a comment");
+  const comment = keyOf(given.comment);
   const known = statuses.find((one) => one === status);
   if (!known) {
-    throw new WrongRequest(`Say how it stands with comment ${number}: ${statuses.join(", ")}.`);
+    throw new WrongRequest(`Say how it stands with ${comment}: ${statuses.join(", ")}.`);
   }
   const said = typeof words === "string" ? words.trim() : "";
   if (known === "working" || known === "done") {
-    return { number, status: known, ...(said && { words: said }) };
+    return { comment, status: known, ...(said && { words: said }) };
   }
-  return { number, status: known, words: said };
+  return { comment, status: known, words: said };
 }
 
 function lineOf(given: unknown): Said {
@@ -123,9 +136,9 @@ function lineOf(given: unknown): Said {
     throw new WrongRequest(`Each answer looks like ${example}, not ${JSON.stringify(given)}.`);
   }
   // Why: words under another name would be lost, and nobody would say so.
-  const unknown = Object.keys(given).find((name) => !["number", "status", "words"].includes(name));
+  const unknown = Object.keys(given).find((name) => !["comment", "status", "words"].includes(name));
   if (unknown !== undefined) {
-    throw new WrongRequest(`An answer has no "${unknown}". It has number, status and words.`);
+    throw new WrongRequest(`An answer has no "${unknown}". It has comment, status and words.`);
   }
   return saidOf(given as Record<string, unknown>);
 }
@@ -179,9 +192,7 @@ async function requestOf(words: readonly string[], options: Options): Promise<Re
       };
     case "listen":
       only(0);
-      return options.for === undefined
-        ? { word }
-        : { word, seconds: numberOf(options.for, "--for") };
+      return options.for === undefined ? { word } : { word, seconds: secondsOf(options.for) };
     case "ack":
       only(1);
       if (!first) {
@@ -189,17 +200,15 @@ async function requestOf(words: readonly string[], options: Options): Promise<Re
       }
       return { word, batch: first };
     case "answer": {
-      if (first && second === undefined && !/^\d+$/.test(first)) {
+      if (first && second === undefined && !isKey(first) && !/^\d+$/.test(first)) {
         return { word, answers: await readAnswers(first) };
       }
       only(3);
-      return { word, answers: [saidOf({ number: first, status: second, words: others[0] })] };
+      return { word, answers: [saidOf({ comment: first, status: second, words: others[0] })] };
     }
     case "comments":
       only(1);
-      return first === undefined
-        ? { word }
-        : { word, number: numberOf(first, "The number of a comment") };
+      return first === undefined ? { word } : { word, comment: keyOf(first) };
     case "settings":
       only(1);
       return { word, ...(first !== undefined && { name: first }) };
@@ -276,7 +285,7 @@ async function main(): Promise<number> {
   const told = {
     ...answer,
     ...("batches" in answer && {
-      ask: commandOf(store, ["answer", "<number>", "question", "What did you expect?"]),
+      ask: commandOf(store, ["answer", "<comment>", "question", "What did you expect?"]),
     }),
     store: store.folder,
     ...(next && { next: commandOf(store, next) }),

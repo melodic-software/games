@@ -1,3 +1,4 @@
+import { pageOf } from "./about.ts";
 import { newAnswer, newBatch, type Some, timeNow } from "./annotation.ts";
 import { isWorthSending } from "./compose.ts";
 import type { AgentSession, Heard, PersonSession, Presence, Push, Storage } from "./contracts.ts";
@@ -79,11 +80,12 @@ export async function openSession(
     }
   }
 
-  async function giveNumber(comment: string): Promise<void> {
-    if (!numberedComments.includes(comment)) {
-      await storage.giveNumber(comment);
-      numberedComments = [...numberedComments, comment];
-      tell({ type: "numbered", comment });
+  async function giveNumber(item: Comment): Promise<void> {
+    if (!numberedComments.some(({ comment }) => comment === item.id)) {
+      const numbered = { comment: item.id, page: pageOf(item) };
+      await storage.giveNumber(numbered);
+      numberedComments = [...numberedComments, numbered];
+      tell({ type: "numbered", numbered });
     }
   }
 
@@ -91,7 +93,7 @@ export async function openSession(
     const isChange = versionSent(state, given) !== undefined;
     const item = isChange ? { ...given, modified: timeAfter(state.latest) } : given;
     if (item.motivation === "commenting") {
-      await giveNumber(item.id);
+      await giveNumber(item);
     }
     await storage.keep(item);
     unsent.set(item.id, item);
@@ -117,6 +119,14 @@ export async function openSession(
   // Why: the program may have ended between the two steps of sending.
   for (const item of [...unsent.values()].filter((one) => isSent(state, one))) {
     await drop(item.id);
+  }
+
+  // Why: a store of an earlier version has comments without a page.
+  for (const { comment } of state.threads.values()) {
+    await giveNumber(comment);
+  }
+  for (const item of unsent.values()) {
+    await (item.motivation === "commenting" && giveNumber(item));
   }
 
   function agentWasHere(): void {

@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { type TestContext, test } from "node:test";
 
-import { comment, id } from "../core/fixtures/conversation.ts";
+import { comment, id, numbered } from "../core/fixtures/conversation.ts";
 import { openWithOneTab } from "../core/fixtures/window.ts";
 import { folderStorage, StoreInUse } from "./folder-storage.ts";
 
@@ -29,7 +29,7 @@ test("the next session goes on where the last one ended", async (t) => {
   using second = folderStorage(path);
   const { numberedComments, ...after } = await second.load();
   assert.deepEqual(after, before);
-  assert.deepEqual(numberedComments, [id(1), id(2), id(3)]);
+  assert.deepEqual(numberedComments, numbered(1, 2, 3));
   assert.equal(statSync(path).mode & 0o077, 0);
 });
 

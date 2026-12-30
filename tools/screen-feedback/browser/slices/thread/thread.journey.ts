@@ -16,7 +16,7 @@ export const threadJourney: Journey = {
     await run(["ack", said.batches[0].id]);
 
     assert.match(said.ask, /question/);
-    await run(["answer", "1", "question", "What did you expect?"]);
+    await run(["answer", "c1", "question", "What did you expect?"]);
     await person.sees("What did you expect?");
     await person.press("1");
     await person.sees("Question");
@@ -26,12 +26,12 @@ export const threadJourney: Journey = {
     const [{ number, words, reply, about }] = replied.batches[0].comments;
     assert.deepEqual([number, words, reply], [1, "This is wrong", "A round one"]);
     assert.match(about, place.about);
-    const early = await run(["answer", "1", "done"]);
+    const early = await run(["answer", "c1", "done"]);
     assert.equal(early.exitCode, 1, "the reply was not read yet");
     assert.match(early.answer.next, / listen /);
 
     await run(["ack", replied.batches[0].id]);
-    await run(["answer", "1", "done", "It is round now"]);
+    await run(["answer", "c1", "done", "It is round now"]);
     await person.sees("It is round now");
     await person.press("1");
     await person.sees("Add");

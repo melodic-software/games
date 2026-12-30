@@ -183,29 +183,24 @@ function handlerOf({ agent, settings, window, ended }: Parts): Handle {
   async function acknowledge(batch: string): Promise<Response> {
     await agent.acknowledge(batch);
     const { tell } = await now();
-    const numbers = tell.commentsOf(batch);
-    return done(
-      { acknowledged: batch, comments: numbers },
-      "answer",
-      String(numbers[0]),
-      "working",
-    );
+    const [first = "", ...others] = tell.commentsOf(batch);
+    return done({ acknowledged: batch, comments: [first, ...others] }, "answer", first, "working");
   }
 
   async function answer(said: Some<Said>): Promise<Response> {
     const { idOf } = (await now()).tell;
-    const unknown = said.find(({ number }) => idOf(number) === undefined);
+    const unknown = said.find(({ comment }) => idOf(comment) === undefined);
     if (unknown) {
-      return refusal(`There is no comment ${unknown.number}. Nothing was stored.`, ["comments"]);
+      return refusal(`There is no comment ${unknown.comment}. Nothing was stored.`, ["comments"]);
     }
     const answers = said.map(
-      ({ number, ...given }): NewAnswer => ({ ...given, comment: idOf(number) ?? "" }),
+      (given): NewAnswer => ({ ...given, comment: idOf(given.comment) ?? "" }),
     );
     await agent.answer(answers as Some<NewAnswer>);
     const { tell } = await now();
     return done(
       {
-        answered: said.map(({ number }) => number),
+        answered: said.map(({ comment }) => comment),
         unfinished: tell.unfinished(),
         ...(window.address() === undefined && { note: noPage }),
         ...toolNow(),
@@ -214,9 +209,9 @@ function handlerOf({ agent, settings, window, ended }: Parts): Handle {
     );
   }
 
-  async function comments(number: number | undefined): Promise<Response> {
+  async function comments(key: string | undefined): Promise<Response> {
     const { unsentCount, isEditorOpen, tell } = await now();
-    if (number === undefined) {
+    if (key === undefined) {
       const page = window.address();
       return done({
         page: page === undefined ? null : withoutSecrets(page),
@@ -227,10 +222,10 @@ function handlerOf({ agent, settings, window, ended }: Parts): Handle {
         ...toolNow(),
       });
     }
-    const comment = tell.comment(number);
+    const comment = tell.comment(key);
     return comment
       ? done({ comment, note: aboutTexts })
-      : refusal(`No comment ${number} was sent.`, ["comments"]);
+      : refusal(`No comment ${key} was sent.`, ["comments"]);
   }
 
   async function act(request: Request, gone: AbortSignal): Promise<Response> {
@@ -244,7 +239,7 @@ function handlerOf({ agent, settings, window, ended }: Parts): Handle {
       case "answer":
         return answer(request.answers);
       case "comments":
-        return comments(request.number);
+        return comments(request.comment);
       case "settings":
       case "set":
         return answerSettings(settings, request, window.settings());
@@ -261,7 +256,7 @@ function handlerOf({ agent, settings, window, ended }: Parts): Handle {
       return await act(request, gone);
     } catch (error) {
       if (error instanceof Refused) {
-        return explain(error, (await now()).tell.numberOf);
+        return explain(error, (await now()).tell.keyOf);
       }
       if (request.word === "open") {
         const { message, exitCode } = error as Error & { exitCode?: number };
@@ -275,7 +270,7 @@ function handlerOf({ agent, settings, window, ended }: Parts): Handle {
   };
 }
 
-function explain({ reason, about }: Refused, numberOf: (comment: string) => number): Response {
+function explain({ reason, about }: Refused, keyOf: (comment: string) => string): Response {
   switch (reason) {
     case "batch-not-acknowledged":
       return refusal(
@@ -285,15 +280,13 @@ function explain({ reason, about }: Refused, numberOf: (comment: string) => numb
     case "batch-unknown":
       return refusal(`There is no batch ${about}.`, ["listen"]);
     case "comment-withdrawn":
-      return refusal(`The person took comment ${numberOf(about)} back. Nothing was stored.`, [
+      return refusal(`The person took comment ${keyOf(about)} back. Nothing was stored.`, [
         "listen",
       ]);
     case "no-words":
-      return refusal(`Say why for comment ${numberOf(about)}. Nothing was stored.`);
+      return refusal(`Say why for comment ${keyOf(about)}. Nothing was stored.`);
     case "comment-unknown":
-      return refusal(`Comment ${numberOf(about)} was not sent yet. Nothing was stored.`, [
-        "listen",
-      ]);
+      return refusal(`Comment ${keyOf(about)} was not sent yet. Nothing was stored.`, ["listen"]);
     case "nothing-said":
     case "too-long":
       return refusal(`${reason}: ${about}`);

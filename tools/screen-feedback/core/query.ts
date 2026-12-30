@@ -10,6 +10,7 @@ import {
   type Thread,
   threadIdOf,
 } from "./log.ts";
+import { type Name, namesOf } from "./names.ts";
 
 export interface WaitingBatch {
   readonly id: string;
@@ -39,9 +40,7 @@ export function threadsThatLeft({ threads, batches }: State): Thread[] {
 }
 
 /** A comment as person and agent know it now. */
-export interface KnownComment {
-  /** By which both of them call it. */
-  readonly number: number;
+export interface KnownComment extends Name {
   /** In its newest version, sent or not. */
   readonly comment: Comment;
   readonly status: Status | "unsent";
@@ -55,20 +54,20 @@ export interface KnownComment {
 interface Known extends Pick<Stored, "unsent" | "numberedComments"> {
   readonly state: State;
 }
-/** All comments by their ids, in the order of their numbers. */
+/** All comments by their ids, in the order in which they began. */
 export function knownComments(known: Known): ReadonlyMap<string, KnownComment> {
   const { state, unsent, numberedComments } = known;
   const left = new Set(threadsThatLeft(state).map(({ comment }) => comment.id));
   const started = new Map(unsent.map((item) => [threadIdOf(item), item]));
   return new Map(
-    numberedComments.flatMap((id, before): [string, KnownComment][] => {
+    [...namesOf(numberedComments)].flatMap(([id, name]): [string, KnownComment][] => {
       const thread = state.threads.get(id);
       const own = started.get(id);
       const comment = own?.motivation === "commenting" ? own : thread?.comment;
       const status = own || !thread ? "unsent" : statusOf(thread);
       const said = { ...(thread && { thread }), ...(own && { unsent: own }) };
       const hasLeft = left.has(id) && !own;
-      return comment ? [[id, { number: before + 1, comment, status, ...said, hasLeft }]] : [];
+      return comment ? [[id, { ...name, comment, status, ...said, hasLeft }]] : [];
     }),
   );
 }

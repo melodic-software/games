@@ -1,3 +1,4 @@
+import { pageAt } from "../core/address.ts";
 import type { Push, Snapshot } from "../core/contracts.ts";
 import { emptyState, merge, type State } from "../core/log.ts";
 import type { PageStyle } from "../core/page-colors.ts";
@@ -25,7 +26,7 @@ import { send } from "./slices/send/send.ts";
 import { settings } from "./slices/settings/settings.ts";
 import { thread } from "./slices/thread/thread.ts";
 import { write } from "./slices/write/write.ts";
-import { addressHere, describeFrame } from "./surface/describe.ts";
+import { describeFrame, isHere } from "./surface/describe.ts";
 import { type Mark, markLayer } from "./surface/draw-marks.ts";
 
 declare const NAMES: Names;
@@ -232,6 +233,8 @@ function stand(before: LeftBehind | undefined, over: AbortController): void {
       world.onSettings(session.passSettings, signal);
     }
     session.open(hear, signal);
+    // Why: an application can go to another of its pages without loading one.
+    navigation.addEventListener("currententrychange", show, { signal });
   }
   function leave(): LeftBehind | undefined {
     // Why: a tool that has shown nothing yet still holds what the one before it left.
@@ -292,14 +295,17 @@ function marksIn(
     );
   const isKnown = known.some(({ spot }) => spot.id === marked?.id);
   const all: Mark[] = marked && !isKnown ? [...known, { spot: marked, status: "unsent" }] : known;
-  const here = JSON.stringify(frames);
+  const here = nameOfFrames(frames);
   return all.filter(
     ({ spot }) =>
-      spot.selector !== undefined &&
-      spot.source === addressHere() &&
-      JSON.stringify(spot.scope) === here,
+      spot.selector !== undefined && isHere(spot.source) && nameOfFrames(spot.scope) === here,
   );
 }
+// Why: a link to a place on the page around a frame does not make it another frame.
+const nameOfFrames = (scope: Mark["spot"]["scope"]): string =>
+  typeof scope === "object"
+    ? JSON.stringify(scope.map(({ source, selector }) => [pageAt(source), selector]))
+    : "";
 
 // Why: a program that was stopped could not take its tool with it, nor get what was written last.
 start((Reflect.get(globalThis, nameOfTool) as ToolInPage | undefined)?.leave());

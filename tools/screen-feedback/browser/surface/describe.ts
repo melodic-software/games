@@ -1,4 +1,4 @@
-import { withoutSecrets } from "../../core/address.ts";
+import { pageAt, withoutSecrets } from "../../core/address.ts";
 import { newId } from "../../core/annotation.ts";
 import type { Spot } from "../../core/generated/feedback-log.ts";
 import { quoteOf } from "../../core/moment.ts";
@@ -19,6 +19,7 @@ const countedId = /\d{3,}|^[:_]|^(?:radix|headlessui|react)/i;
 const mostLettersOfQuote = 200;
 
 export const addressHere = (): string => withoutSecrets(location.href);
+export const isHere = (address: string): boolean => pageAt(address) === pageAt(addressHere());
 
 /** Says which element is meant in ways that also hold after a change of the page. */
 export function describe(element: Element, point: Point): Omit<Spot, "state"> {

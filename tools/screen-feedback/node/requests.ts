@@ -1,16 +1,15 @@
 import type { NewAnswer, Some } from "../core/annotation.ts";
 import type { SetIn } from "../core/open-settings.ts";
 
-/** One line of what an agent answers. The number is the one that the person sees. */
-export type Said = { readonly number: number } & WithoutComment<NewAnswer>;
-type WithoutComment<One> = One extends unknown ? Omit<One, "comment"> : never;
+/** One line of what an agent answers. The comment is called by its key. */
+export type Said = NewAnswer;
 
 export type Request =
   | { readonly word: "open"; readonly address: string; readonly join?: string }
   | { readonly word: "listen"; readonly seconds?: number }
   | { readonly word: "ack"; readonly batch: string }
   | { readonly word: "answer"; readonly answers: Some<Said> }
-  | { readonly word: "comments"; readonly number?: number }
+  | { readonly word: "comments"; readonly comment?: string }
   | { readonly word: "settings"; readonly name?: string }
   | {
       readonly word: "set";

@@ -29,13 +29,13 @@ function run(words: readonly string[], input = "", more: Readonly<Record<string,
 
 test("a wrong request says what is right, before anything starts", () => {
   const wrong: readonly (readonly [readonly string[], RegExp, string?])[] = [
-    [["answer", "1"], /working, done, declined, question/],
-    [["answer", "1", "finished"], /working, done, declined, question/],
-    [["answer", "0", "done"], /whole number/],
-    [["answer", "1", "done", "It", "is", "wider"], /in quotes/],
-    [["answer", "-"], /\[\{"number":1/, '[{"number":1,"status":"done"},{"number":2}'],
-    [["answer", "-"], /comment 2/, '[{"number":1,"status":"done"},{"number":2}]'],
-    [["answer", "-"], /no "text"/, '[{"number":1,"status":"done","text":"It is wider"}]'],
+    [["answer", "c1"], /working, done, declined, question/],
+    [["answer", "c1", "finished"], /working, done, declined, question/],
+    [["answer", "2", "done"], /key, such as c1, not "2"/],
+    [["answer", "c1", "done", "It", "is", "wider"], /in quotes/],
+    [["answer", "-"], /\[\{"comment":"c1"/, '[{"comment":"c1","status":"done"},{"comment":"c2"}'],
+    [["answer", "-"], /with c2/, '[{"comment":"c1","status":"done"},{"comment":"c2"}]'],
+    [["answer", "-"], /no "text"/, '[{"comment":"c1","status":"done","text":"It is wider"}]'],
     [["answer", "-"], /looks like/, "[null]"],
     [["ack"], /in the answer of listen/],
     [["open"], /http:\/\/localhost/],
@@ -57,7 +57,7 @@ test("without a session nothing waits", () => {
   for (const words of [
     ["listen"],
     ["ack", "x"],
-    ["answer", "1", "done"],
+    ["answer", "c1", "done"],
     ["comments"],
     ["close"],
   ]) {

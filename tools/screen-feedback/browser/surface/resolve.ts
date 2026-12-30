@@ -1,5 +1,5 @@
 import type { Spot } from "../../core/generated/feedback-log.ts";
-import { addressHere } from "./describe.ts";
+import { isHere } from "./describe.ts";
 
 /** Where a mark is now, in pixels of the window. Undefined: not in this document, or gone. */
 export function resolve({
@@ -7,7 +7,7 @@ export function resolve({
   selector,
 }: Spot): { element: Element; box: DOMRect } | undefined {
   const place = selector?.find((one) => one.type === "CssSelector");
-  if (!place || source !== addressHere()) {
+  if (!place || !isHere(source)) {
     return undefined;
   }
   const element = document.querySelector(place.value);

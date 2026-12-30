@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { withoutSecrets } from "./address.ts";
+import { pageAt, withoutSecrets } from "./address.ts";
 
 test("an address keeps what names the page, and loses what opens it", () => {
   const cases = {
@@ -14,4 +14,10 @@ test("an address keeps what names the page, and loses what opens it", () => {
   for (const [address, shown] of Object.entries(cases)) {
     assert.equal(withoutSecrets(address), shown);
   }
+});
+
+test("a place on a page is no page of its own, unless the application made it one", () => {
+  assert.equal(pageAt("http://localhost/a?tab=2#prices"), "http://localhost/a?tab=2");
+  assert.equal(pageAt("http://localhost/#/bays"), "http://localhost/#/bays");
+  assert.equal(pageAt("about:srcdoc"), "about:srcdoc");
 });

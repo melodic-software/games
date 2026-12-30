@@ -19,7 +19,7 @@ export function folderStorage(path: string): Storage & Disposable {
       BEGIN EXCLUSIVE;
       CREATE TABLE IF NOT EXISTS facts (fact TEXT NOT NULL) STRICT;
       CREATE TABLE IF NOT EXISTS unsent (id TEXT PRIMARY KEY, item TEXT NOT NULL) STRICT;
-      CREATE TABLE IF NOT EXISTS numbered (comment TEXT NOT NULL UNIQUE) STRICT;
+      CREATE TABLE IF NOT EXISTS comments (comment TEXT NOT NULL UNIQUE, page TEXT NOT NULL) STRICT;
       COMMIT;
     `);
   } catch (error) {
@@ -38,12 +38,15 @@ export function folderStorage(path: string): Storage & Disposable {
     "INSERT INTO unsent VALUES (?, ?) ON CONFLICT (id) DO UPDATE SET item = excluded.item",
   );
   const dropItem = database.prepare("DELETE FROM unsent WHERE id = ?");
-  const number = database.prepare("INSERT INTO numbered VALUES (?)");
+  const number = database.prepare("INSERT INTO comments VALUES (?, ?)");
   return {
     load: async () => ({
       facts: texts("SELECT fact AS text FROM facts ORDER BY rowid").map((one) => JSON.parse(one)),
       unsent: texts("SELECT item AS text FROM unsent ORDER BY rowid").map((one) => JSON.parse(one)),
-      numberedComments: texts("SELECT comment AS text FROM numbered ORDER BY rowid"),
+      numberedComments: database
+        .prepare("SELECT comment, page FROM comments ORDER BY rowid")
+        .all()
+        .map(({ comment, page }) => ({ comment: String(comment), page: String(page) })),
     }),
     async append(facts) {
       database.exec("BEGIN");
@@ -63,8 +66,8 @@ export function folderStorage(path: string): Storage & Disposable {
     async drop(id) {
       dropItem.run(id);
     },
-    async giveNumber(comment) {
-      number.run(comment);
+    async giveNumber({ comment, page }) {
+      number.run(comment, page);
     },
     [Symbol.dispose]: () => database.close(),
   };

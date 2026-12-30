@@ -1,4 +1,4 @@
-import type { Storage, Stored } from "./contracts.ts";
+import type { NumberedComment, Storage, Stored } from "./contracts.ts";
 import type { Comment, Fact, Reply } from "./generated/feedback-log.ts";
 import type { SettingsPlace } from "./open-settings.ts";
 import type { Given } from "./settings.ts";
@@ -7,7 +7,7 @@ import type { Given } from "./settings.ts";
 export function memoryStorage(): Storage {
   const facts: Fact[] = [];
   const unsent = new Map<string, Comment | Reply>();
-  const numberedComments: string[] = [];
+  const numberedComments: NumberedComment[] = [];
   return {
     load: async (): Promise<Stored> => ({
       facts: [...facts],
@@ -23,8 +23,8 @@ export function memoryStorage(): Storage {
     async drop(id) {
       unsent.delete(id);
     },
-    async giveNumber(comment) {
-      numberedComments.push(comment);
+    async giveNumber(given) {
+      numberedComments.push(given);
     },
   };
 }

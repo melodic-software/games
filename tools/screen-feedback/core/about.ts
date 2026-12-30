@@ -1,3 +1,4 @@
+import { pageAt } from "./address.ts";
 import type { Comment, Spot } from "./generated/feedback-log.ts";
 
 type Selectors = NonNullable<Spot["selector"]>;
@@ -19,8 +20,8 @@ function aboutSpot({ selector, scope }: Spot): string {
 /** What the marks are about, for a reader who does not see the page. Brackets show what of a longer text is meant. */
 export const aboutOf = ({ target }: Comment): string => target.map(aboutSpot).join("; ");
 
-/** The address that the person sees in the browser, also for a mark in a frame. */
+/** The page that the person sees in the browser, also for a mark in a frame. */
 export function pageOf({ target: [{ source, scope }] }: Comment): string {
   const around = typeof scope === "object" ? scope.at(-1)?.source : scope;
-  return around ?? source;
+  return pageAt(around ?? source);
 }

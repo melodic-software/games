@@ -187,6 +187,12 @@
   list-style: none;
   overflow: auto;
 }
+.threads .page {
+  padding: var(--space-near) var(--space-tight) 0;
+  color: var(--on-paint-soft);
+  font-size: var(--small);
+  overflow-wrap: anywhere;
+}
 .thread {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);

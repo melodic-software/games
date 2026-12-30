@@ -13,7 +13,7 @@ export function shownAfter(shown: Snapshot, push: Exclude<Push, { type: "snapsho
     case "numbered":
       return {
         ...shown,
-        numberedComments: [...shown.numberedComments, push.comment],
+        numberedComments: [...shown.numberedComments, push.numbered],
       };
     case "presence":
       return { ...shown, presence: push.presence };

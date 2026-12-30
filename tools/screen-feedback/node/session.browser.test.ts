@@ -36,7 +36,7 @@ test("a session that was killed at any step goes on with the next open", inBrows
   const { open, run, kill } = await openLoop(cleanUp);
   const goOn = async (): Promise<{
     person: Person;
-    unfinished: { number: number }[];
+    unfinished: { comment: string }[];
   }> => {
     await kill();
     const { exitCode, answer } = await run(["comments"]);
@@ -65,10 +65,10 @@ test("a session that was killed at any step goes on with the next open", inBrows
   await run(["ack", heard.batches[0].id]);
 
   assert.deepEqual(
-    (await goOn()).unfinished.map(({ number }) => number),
-    [1],
+    (await goOn()).unfinished.map(({ comment }) => comment),
+    ["c1"],
   );
-  assert.equal((await run(["answer", "1", "done", "It is here now"])).exitCode, 0);
+  assert.equal((await run(["answer", "c1", "done", "It is here now"])).exitCode, 0);
   await goOn();
   assert.equal((await run(["comments"])).answer.comments[0].status, "done");
 });
@@ -99,12 +99,24 @@ test("the next page opens in the same tab, unless the person is writing", inBrow
   assert.equal((await run(["open", `${site}/next`])).exitCode, 0);
   assert.equal(page.url(), `${site}/next`);
   assert.equal(browser.contexts().flatMap((context) => context.pages()).length, 1);
+  await person.sees("/page\n1");
   await say(person, "Two");
   await sendAll(person);
+  assert.deepEqual(
+    await person.look((root) =>
+      [...root.querySelectorAll(".threads .page, .threads .number")].map((one) => one.textContent),
+    ),
+    ["1", "/page", "1"],
+  );
+  await page.evaluate(() => history.pushState(null, "", "/page"));
+  await person.sees("/next\n1");
   const { answer } = await run(["comments"]);
   assert.deepEqual(
-    answer.comments.map(({ number }: { number: number }) => number),
-    [1, 2],
+    answer.comments.map((one: Record<string, unknown>) => [one.comment, one.number, one.page]),
+    [
+      ["c1", 1, `${site}/page`],
+      ["c2", 1, `${site}/next`],
+    ],
   );
 });
 
@@ -139,7 +151,9 @@ test("of several answers all are stored or none", inBrowser, async () => {
   await sendAll(person);
   await run(["ack", (await run(["listen"])).answer.batches[0].id]);
   const said = (...numbers: readonly number[]): { input: string } => ({
-    input: JSON.stringify(numbers.map((number) => ({ number, status: "done", words: "Larger" }))),
+    input: JSON.stringify(
+      numbers.map((number) => ({ comment: `c${number}`, status: "done", words: "Larger" })),
+    ),
   });
   const refused = async (input: string): Promise<string> => {
     const { exitCode, answer } = await run(["answer", "-"], { input });
@@ -147,11 +161,11 @@ test("of several answers all are stored or none", inBrowser, async () => {
     assert.equal((await run(["comments"])).answer.comments[0].status, "received");
     return answer.refused;
   };
-  assert.match(await refused(said(1, 2).input), /There is no comment 2/);
+  assert.match(await refused(said(1, 2).input), /There is no comment c2/);
   await say(person, "Not for the agent yet");
-  assert.match(await refused(said(1, 2).input), /Comment 2 was not sent yet/);
-  const unexplained = '[{"number":1,"status":"done"},{"number":1,"status":"question"}]';
-  assert.match(await refused(unexplained), /Say why for comment 1/);
+  assert.match(await refused(said(1, 2).input), /Comment c2 was not sent yet/);
+  const unexplained = '[{"comment":"c1","status":"done"},{"comment":"c1","status":"question"}]';
+  assert.match(await refused(unexplained), /Say why for comment c1/);
   assert.equal((await run(["answer", "-"], said(1))).exitCode, 0);
   await person.sees("Larger");
 });

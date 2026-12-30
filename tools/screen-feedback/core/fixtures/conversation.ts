@@ -1,5 +1,6 @@
 import { newAnswer, newBatch, newComment, type Some } from "../annotation.ts";
 import type { Mark } from "../compose.ts";
+import type { NumberedComment } from "../contracts.ts";
 import type { Comment, Fact, Reply, Spot } from "../generated/feedback-log.ts";
 
 export const page = "https://example.org/parcels";
@@ -7,6 +8,9 @@ export const id = (number: number): string =>
   `urn:uuid:00000000-0000-4000-8000-${String(number).padStart(12, "0")}`;
 export const at = (minute: number): string =>
   `2026-12-30T12:${String(minute).padStart(2, "0")}:00.000Z`;
+
+export const numbered = (...numbers: readonly number[]): NumberedComment[] =>
+  numbers.map((number) => ({ comment: id(number), page }));
 
 const wholePage: Spot = { type: "SpecificResource", id: id(1000), source: page };
 export const spot = (number: number): Mark["spot"] => ({

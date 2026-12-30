@@ -7,6 +7,7 @@ import {
   at,
   comment,
   id,
+  numbered,
   reply,
   sent,
   takenBack,
@@ -38,10 +39,10 @@ test("each thing waits once, in its newest version, in the batch that brought it
 });
 
 test("a new agent learns what an earlier one left", () => {
-  const known = knownComments({ state, unsent: [], numberedComments: [1, 2, 3, 6, 4].map(id) });
+  const known = knownComments({ state, unsent: [], numberedComments: numbered(1, 2, 3, 6, 4) });
   assert.deepEqual(
-    [...known.values()].filter(isUnfinished).map(({ number }) => number),
-    [2],
+    [...known.values()].filter(isUnfinished).map(({ key }) => key),
+    ["c2"],
   );
 });
 
@@ -61,7 +62,7 @@ test("a finished conversation leaves with the next batch and comes back with new
 test("everybody knows a comment by the same number, in its newest words", () => {
   const unsent = [comment(4, "Newest words", { modified: at(6) }), reply(8, 1), comment(9, "New")];
   const wasDropped = 7;
-  const numberedComments = [1, 2, wasDropped, 3, 6, 4, 9].map(id);
+  const numberedComments = numbered(1, 2, wasDropped, 3, 6, 4, 9);
   const known = [...knownComments({ state, unsent, numberedComments }).values()];
   assert.deepEqual(
     known.map((one) => [one.number, wordsOf(one.comment), one.status, one.hasLeft]),

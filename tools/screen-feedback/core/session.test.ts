@@ -2,12 +2,13 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import type { AgentSession } from "./contracts.ts";
-import { comment, id, reply, spot, takenBack } from "./fixtures/conversation.ts";
+import { comment, id, numbered, reply, sent, spot, takenBack } from "./fixtures/conversation.ts";
 import { openWithOneTab, windowIn } from "./fixtures/window.ts";
 import type { Comment, Reply } from "./generated/feedback-log.ts";
 import { limits } from "./limits.ts";
 import { emptyState, merge, statusOf } from "./log.ts";
 import { memoryStorage } from "./memory-storage.ts";
+import { namesOf } from "./names.ts";
 
 type Session = Awaited<ReturnType<typeof openWithOneTab>>;
 const always = new AbortController().signal;
@@ -174,7 +175,7 @@ test("the agent never gets unsent words", async () => {
   assert.equal((await agent.read()).unsentCount, 3);
 });
 
-test("a number belongs to one comment for good, on every page", async () => {
+test("a comment keeps its number, and each page begins with 1", async () => {
   const storage = memoryStorage();
   const { person } = await openWithOneTab(storage);
   await person.keep(comment(1, "Wider"));
@@ -184,10 +185,24 @@ test("a number belongs to one comment for good, on every page", async () => {
   );
   await person.keep(comment(2, "Slower"));
   await person.keep(reply(3, 2));
-  assert.deepEqual((await (await openWithOneTab(storage)).agent.read()).numberedComments, [
-    id(1),
-    id(2),
-  ]);
+  await person.keep(comment(4, "Blue"));
+  const { numberedComments } = await (await openWithOneTab(storage)).agent.read();
+  assert.deepEqual(
+    [...namesOf(numberedComments)].map(([one, { key, number }]) => [one, key, number]),
+    [
+      [id(1), "c1", 1],
+      [id(2), "c2", 1],
+      [id(4), "c3", 2],
+    ],
+  );
+});
+
+test("a comment that came without a number gets one at the start", async () => {
+  const storage = memoryStorage();
+  await storage.append([sent(10, comment(1, "Wider"))]);
+  await storage.keep(comment(2, "Slow"));
+  const { agent } = await openWithOneTab(storage);
+  assert.deepEqual((await agent.read()).numberedComments, numbered(1, 2));
 });
 
 test("one agent listens at a time, and hears at once what is sent", async () => {
