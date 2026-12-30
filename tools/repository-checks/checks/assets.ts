@@ -1,8 +1,6 @@
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, statSync } from "node:fs";
-import { dirname, extname, join } from "node:path";
-
-import { validateBytes } from "gltf-validator";
+import { extname, join } from "node:path";
 
 import records from "../asset-policy.json" with { type: "json" };
 import layout from "../layout.json" with { type: "json" };
@@ -48,7 +46,7 @@ export const recordFields = {
 const isAsset = (root: string, path: string): boolean =>
   !path.endsWith(".license") && (records.assetFiles.includes(kindOf(path)) || !isText(root, path));
 
-export async function checkAssets(repository: Repository, report: Report): Promise<void> {
+export function checkAssets(repository: Repository, report: Report): void {
   for (const path of repository.files) {
     checkSize(repository, path, report);
     if (isAsset(repository.root, path)) {
@@ -69,9 +67,6 @@ export async function checkAssets(repository: Repository, report: Report): Promi
         "describes a file that is gone",
         "Delete this record too, or rename it with its file",
       );
-    }
-    if (["glb", "gltf"].includes(kindOf(path))) {
-      await checkModel(repository, path, report);
     }
   }
 }
@@ -186,37 +181,5 @@ function checkProvenance(
       "records provenance that indicates a ripped or extracted commercial asset",
       "Remove the asset and use only files from verified original makers with a clear redistributable license",
     );
-  }
-}
-
-async function checkModel({ root }: Repository, path: string, report: Report): Promise<void> {
-  const { issues } = await validateBytes(readFileSync(join(root, path)), {
-    uri: path,
-    externalResourceFunction: async (address) =>
-      readFileSync(join(root, dirname(path), decodeURIComponent(address))),
-  }).catch((error: unknown) => ({
-    issues: {
-      messages: [
-        {
-          code: "UNREADABLE",
-          message: String(error),
-          severity: 0,
-          pointer: undefined,
-        },
-      ],
-    },
-  }));
-  const [first, ...others] = issues.messages.filter(({ severity }) => severity === 0);
-  if (first) {
-    report.refuse(
-      path,
-      `is a broken model: ${first.message} (${first.code}${first.pointer ? ` at ${first.pointer}` : ""})${others.length > 0 ? `, and ${others.length} more` : ""}`,
-      "Export it again from the program that made it",
-    );
-  }
-  for (const { code, message } of issues.messages) {
-    if (code === "UNSUPPORTED_EXTENSION") {
-      report.cannotCheck(path, message.replace(/\.$/, ""));
-    }
   }
 }

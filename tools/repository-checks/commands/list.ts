@@ -18,12 +18,12 @@ const table = (title: string, header: Row, rows: Row[]): string => {
 };
 
 function listGames({ homes }: Repository): string {
-  const rows = homes.flatMap(({ folder, kind, game, engine }) => {
+  const rows = homes.flatMap(({ folder, kind, game }) => {
     if (kind !== "game" || !game) {
       return [];
     }
     const places = game.places.map(({ kind: place, name }) => name ?? place).join(", ");
-    return [[game.title, folder, game.summary, engine?.name ?? game.engine, places]];
+    return [[game.title, folder, game.summary, game.engine, places]];
   });
   return table("Games", ["Game", "Folder", "What you do", "Engine", "Play it in"], rows);
 }

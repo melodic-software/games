@@ -1,6 +1,6 @@
 # tools
 
-Shared tools and libraries, and servers that connect AI agents to other programs through the Model Context Protocol (MCP). There is also room for experiments, and for games that are free for everybody to see. Any engine or none, 2D or 3D, with their pictures, sounds and models.
+Shared tools and libraries, and servers that connect AI agents to other programs through the Model Context Protocol (MCP). There is also room for experiments, and for games that are free for everybody to see. A game that needs an engine lives in its own repository.
 
 ```sh
 npm ci            # installs the packages
@@ -33,9 +33,8 @@ A library or a tool is one package. Its folders say where the code runs: `core/`
 | Build and test the MCP servers | `npm run check:servers` |
 | Make a tool, or connect two | Copy `tools/command-runner/node/examples/` and follow `libraries/command-runtime/schemas/tool.schema.json` |
 | Add a picture, sound, model or font | Put it in the game, then `npm run record -- <file>` |
-| Add code that somebody else wrote | Put it in `vendor/`, or where the engine keeps add-ons, with its license |
+| Add code that somebody else wrote | Put it in `vendor/`, with its license |
 | Make a game you may sell one day | Start a private repository beside this one (see [Private games](#private-games)) |
-| Teach the checks a new engine | Copy a folder in `tools/repository-checks/engines/`, change it, then `npm run generate` |
 | End an experiment | Add `ending` to its `experiment.json`. [Its schema](experiments/experiment.schema.json) lists the four ways |
 
 ## Private games

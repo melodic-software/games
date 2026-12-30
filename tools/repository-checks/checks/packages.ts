@@ -67,7 +67,7 @@ const ownerOf = ({ homes, packages }: Repository, name: string) => {
 };
 
 function checkAsked(repository: Repository, one: Package, report: Report): void {
-  const { pieces, engines } = repository;
+  const { pieces } = repository;
   const path = `${one.folder}/package.json`;
   const own = pieces.find(({ folder }) => folder === one.folder);
   for (const [name, version] of askedBy(one)) {
@@ -92,12 +92,6 @@ function checkAsked(repository: Repository, one: Package, report: Report): void 
         path,
         `builds a command into a game: ${name}`,
         "A game uses libraries. Run commands from a shell",
-      );
-    } else if (own && tool && engines.has(tool.host) && tool.host !== own.host) {
-      report.refuse(
-        path,
-        `asks for ${name}, which works only with ${tool.host}`,
-        "A piece may use pieces that fit every engine, and pieces for its own engine",
       );
     }
   }

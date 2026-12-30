@@ -11,7 +11,8 @@
         "*.keystore",
         "*.mobileprovision",
         "id_rsa*",
-        "id_ed25519*"
+        "id_ed25519*",
+        "export_credentials.cfg"
       ],
       "fix": "Delete it, and make a new key if it was ever committed. Keep keys outside every repository"
     },
@@ -42,13 +43,43 @@
     },
     {
       "what": "a console's kit",
-      "files": ["*.nsp", "*.nca", "*.xvc"],
-      "fix": "Console kits are secret by contract. A game for a console lives in a private repository"
+      "files": [
+        "*.nsp",
+        "*.nca",
+        "*.xvc",
+        "Platforms/PS*/**",
+        "Platforms/Switch*/**",
+        "Platforms/XSX/**",
+        "Platforms/XB*/**"
+      ],
+      "fix": "Console kits are secret by contract. Keep them out of every public repository"
     },
     {
       "what": "an archive, and no check can look inside it",
-      "files": ["*.zip", "*.7z", "*.rar", "*.tar", "*.gz", "*.tgz"],
+      "files": ["*.zip", "*.7z", "*.rar", "*.tar", "*.gz", "*.tgz", "*.unitypackage"],
       "fix": "Unpack it and commit what the game needs. Builds belong in a release"
+    },
+    {
+      "what": "a packed game, and no check can look inside it",
+      "files": ["*.pck", "*.pak", "*.utoc", "*.ucas"],
+      "fix": "Take it out. Builds belong in a release of the repository that holds the game"
+    },
+    {
+      "what": "a project of a game engine",
+      "files": ["project.godot", "*.uproject", "ProjectSettings/ProjectVersion.txt"],
+      "fix": "Move it out. A game or an experiment that needs an engine lives in its own repository"
+    },
+    {
+      "what": "the source of an engine",
+      "files": ["Engine/Source/**", "Engine/Build/**", "Engine/Plugins/**"],
+      "words": ["Copyright Epic Games, Inc. All Rights Reserved", "Unity_Reference_Only_License"],
+      "fix": "Delete it. It may be read, but not passed on. If the engine wrote this line at the top of a file that is yours, replace the line"
+    },
+    {
+      "what": "something bought in an engine's store",
+      "files": ["Content/Fab/**", "Content/Megascans/**", "Content/StarterContent/**"],
+      "words": ["AssetOrigin:"],
+      "fix": "Its terms do not let you pass it on alone. Take it out"
     },
     {
       "what": "something that may not be passed on",

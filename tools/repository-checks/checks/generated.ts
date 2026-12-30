@@ -1,10 +1,9 @@
-import { generatedFiles } from "../generate.ts";
 import type { Report } from "../report.ts";
 import { type Repository, readText } from "../repository.ts";
-import { forgottenTypes } from "../schema-types.ts";
+import { contractTypes, forgottenTypes } from "../schema-types.ts";
 
 export async function checkGenerated(repository: Repository, report: Report): Promise<void> {
-  const current = await generatedFiles(repository);
+  const current = await contractTypes(repository);
   for (const [path, text] of current) {
     if (!repository.files.includes(path) || readText(repository.root, path) !== text) {
       report.refuse(path, "does not match what it is made from", "Run: npm run generate");

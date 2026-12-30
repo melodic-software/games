@@ -113,35 +113,6 @@ accepts("a library that asks for another by name", (root) => {
 });
 
 const tool = "libraries/counting";
-refuses(
-  "a tool that names an engine",
-  /index\.ts:1 is shared by every engine, but names one: Godot/,
-  (root) => put(root, `${tool}/core/index.ts`, "// Godot counts from 0\n"),
-);
-refuses("a tool with an engine inside a longer name", /names one: Unity/, (root) =>
-  put(root, `${tool}/core/next.ts`, "export const isUnity = false;"),
-);
-refuses("a tool with an engine in small letters", /names one: Godot/, (root) =>
-  put(root, `${tool}/core/next.ts`, "export const godotPath = 1;"),
-);
-accepts("a tool that uses an everyday word", (root) =>
-  put(
-    root,
-    `${tool}/core/next.ts`,
-    "// Strange numbers bring no unity to a community\nexport const next = 1;\n",
-  ),
-);
-refuses("a tool that treats one engine differently", /names one: Unity/, (root) =>
-  put(root, `${tool}/commands/run.ts`, 'if (engine === "unity") {}'),
-);
-refuses(
-  "a format that names an engine",
-  /count\.schema\.json:\d+ is shared by every engine, but names one: Unreal/,
-  (root) =>
-    merge(root, `${tool}/schemas/count.schema.json`, {
-      description: "As in Unreal",
-    }),
-);
 refuses("a tool with a piece nobody tests", /csharp is not named in .*module\.json/, (root) =>
   put(root, `${tool}/csharp/Count.cs`, "class Count {}"),
 );
@@ -253,6 +224,14 @@ test("a type is made from the format that a tool imports it from", async () => {
     await generate(root);
     assert.match(readText(root, madeType), /How many there are\.[\s\S]*count: number;/);
   });
+});
+test("a type that is out of date is refused", async () => {
+  const problems = await inspectAfter(async (root) => {
+    usesType(root);
+    await generate(root);
+    change(root, madeType, (text) => `${text}\n// Mine\n`);
+  });
+  assert.match(problems, /count\.ts does not match what it is made from/);
 });
 test("a type is made for a folder that others take it from", async () => {
   await inspectAfter(async (root) => {
@@ -376,20 +355,6 @@ test("the letters that announce such a place can turn up by chance", () => {
 refuses("a file that is too large", /is 11\.0 MB, and the limit is 10 MB/, (root) =>
   put(root, "libraries/kites/browser/art/kite.png", Buffer.alloc(11_000_000)),
 );
-refuses("a broken model", /flag\.glb is a broken model/, (root) =>
-  put(
-    root,
-    "libraries/kites/browser/art/flag.glb",
-    Buffer.from("glTF\u0002\0\0\0\u0014\0\0\0", "latin1"),
-  ),
-);
-refuses("a model that lost a part", /flag\.gltf is a broken model: .*flag\.bin/, (root) =>
-  put(root, "libraries/kites/browser/art/flag.gltf", {
-    asset: { version: "2.0" },
-    buffers: [{ uri: "flag.bin", byteLength: 42 }],
-  }),
-);
-
 refuses("a store's kit", /steam_api64\.dll looks like a store's kit/, (root) =>
   put(root, "libraries/kites/browser/steam_api64.dll", picture),
 );
@@ -416,21 +381,33 @@ accepts("code from others with its license", (root) => {
 refuses("code that may not be passed on", /it says "do not/, (root) =>
   put(root, "libraries/kites/browser/tween.ts", `// ${["Do not", "redistribute"].join(" ")}\n`),
 );
-refuses("something bought for Unity", /bought in the engine's store: it says/, (root) =>
+refuses("something bought for Unity", /bought in an engine's store: it says/, (root) =>
   put(root, "libraries/kites/browser/Town.cs.meta", ["AssetOrigin", "productId", "1"].join(":\n")),
 );
-refuses("the source of an engine", /Actor\.cpp looks like the source of the engine/, (root) =>
+refuses("the source of an engine", /Actor\.cpp looks like the source of an engine/, (root) =>
   put(root, "libraries/kites/browser/Engine/Source/Actor.cpp", "x"),
 );
 refuses(
   "engine source under another name",
-  /mine\.cpp looks like the source of the engine: it says/,
+  /mine\.cpp looks like the source of an engine: it says/,
   (root) =>
     put(
       root,
       "libraries/kites/browser/mine.cpp",
       `// ${["Copyright", "Epic Games, Inc. All Rights Reserved"].join(" ")}.\n`,
     ),
+);
+for (const path of [
+  "libraries/kites/browser/project.godot",
+  "docs/harbor/Harbor.uproject",
+  "docs/harbor/ProjectSettings/ProjectVersion.txt",
+]) {
+  refuses(`a game engine's project in ${path}`, /looks like a project of a game engine/, (root) =>
+    put(root, path, "x"),
+  );
+}
+refuses("a packed game", /harbor\.pck looks like a packed game/, (root) =>
+  put(root, "libraries/kites/browser/harbor.pck", picture),
 );
 refuses("a signing key", /release\.p12 looks like a signing key/, (root) =>
   put(root, "libraries/kites/browser/release.p12", picture),
@@ -441,12 +418,6 @@ refuses("an archive nobody can look into", /no check can look inside it/, (root)
 refuses("both sides of a merge", /still holds both sides of a merge/, (root) =>
   put(root, "libraries/kites/browser/a.tscn", `${"<".repeat(7)} HEAD\n`),
 );
-refuses(
-  "settings that are out of date",
-  /_typos\.toml does not match what it is made from/,
-  (root) => change(root, "_typos.toml", (text) => `${text}\n# Mine\n`),
-);
-
 const twoCommits = (spoil: (root: string) => void) => (root: string) => {
   spoil(root);
   commit(root);

@@ -18,7 +18,6 @@ const reasonLeftOut = /(?:\([\d.]+ms\) #|# (?:SKIP|TODO)) (?!(?:SKIP|TODO)$)(.+)
 
 interface Command {
   readonly words: string[];
-  readonly blockedWhen?: readonly string[];
   readonly isTest?: boolean;
 }
 
@@ -49,7 +48,7 @@ function recordOutcome(
   report: Report,
 ): boolean {
   const { command, place, first } = context;
-  const { words, blockedWhen = [], isTest = false } = command;
+  const { words, isTest = false } = command;
   const { status, output, errors, isMissing, isTooSlow } = outcome;
   const spoken = words.join(" ");
   if (isMissing) {
@@ -65,13 +64,6 @@ function recordOutcome(
     return false;
   }
   const lines = `${output}\n${errors}`.split("\n");
-  if (lines.some((line) => blockedWhen.some((part) => line.includes(part)))) {
-    report.cannotCheck(
-      place.owner,
-      "Whether it opens, and whether its test passes. This computer, or a sandbox around the agent, stops the engine. Try outside the sandbox",
-    );
-    return false;
-  }
   const bad = lines.filter((line) => isTest && nothingRan.test(line));
   if (status !== 0 || bad.length > 0) {
     const reason = bad.length > 0 ? [...new Set(bad)].slice(0, mostBadLines) : explain(lines);

@@ -19,7 +19,7 @@
     },
     "engine": {
       "type": "string",
-      "description": "The name of a folder in tools/repository-checks/engines. A game without an engine says none."
+      "description": "The name of its engine. A game without an engine says none."
     },
     "engineVersion": {
       "type": "string",
@@ -31,7 +31,7 @@
       "items": {
         "type": "string"
       },
-      "description": "The command that starts it, run in the game's folder. {program} stands for the engine."
+      "description": "The command that starts it, run in the game's folder."
     },
     "test": {
       "type": "array",

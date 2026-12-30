@@ -67,6 +67,6 @@ export async function inspect(
   checkPrivateWords(repository, report);
   await checkGenerated(repository, report);
   checkReferences(repository, report);
-  await checkAssets(repository, report);
+  checkAssets(repository, report);
   return repository;
 }

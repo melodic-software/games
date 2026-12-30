@@ -5,7 +5,6 @@ import {
   mkdirSync,
   mkdtempSync,
   openSync,
-  readdirSync,
   readFileSync,
   readSync,
   realpathSync,
@@ -13,7 +12,6 @@ import {
 } from "node:fs";
 import { basename, isAbsolute, join, matchesGlob, relative, resolve, sep } from "node:path";
 
-import type { Engine } from "./engine.ts";
 import layout from "./layout.json" with { type: "json" };
 import { type Outgoing, whatIsCheckedOut } from "./outgoing-commits.ts";
 import { askGit } from "./run.ts";
@@ -37,7 +35,6 @@ interface Home {
   readonly folder: string;
   readonly kind: "game" | "experiment";
   readonly game: Game | undefined;
-  readonly engine: Engine | undefined;
 }
 
 interface Capability {
@@ -48,16 +45,15 @@ interface Capability {
 }
 
 /**
- * One part of a capability: its command, its library, or its add-on for one engine. Where the
+ * One part of a capability: its command, its library, or its folder in another language. Where the
  * package.json lies beside the module.json, the whole capability is one package, and its folders
  * only say where the code runs.
  */
 export interface Piece {
   readonly folder: string;
   readonly capability: string;
-  /** "command" for a program, "typescript" for a library, else the engine or language. */
+  /** "command" for a program, "typescript" for a library, else the language. */
   readonly host: string;
-  readonly engine: Engine | undefined;
 }
 
 /** A game, an experiment or a piece that npm knows by a name. */
@@ -71,7 +67,6 @@ export interface Repository {
   readonly root: string;
   /** Every file Git holds or would add. */
   readonly files: string[];
-  readonly engines: Map<string, Engine>;
   readonly homes: Home[];
   /** Each library and each tool, by its folder, such as libraries/words. */
   readonly capabilities: string[];
@@ -131,14 +126,6 @@ export const wordsOf = (name: string): string[] =>
 export const filesIn = (repository: CodeFiles, folder: string): string[] =>
   repository.files.filter((path) => path.startsWith(`${folder}/`));
 
-/** The patterns count from inside the folder. */
-export const filesMatching = (
-  repository: Repository,
-  folder: string,
-  patterns: readonly string[],
-): string[] =>
-  filesIn(repository, folder).filter((path) => matches(path.slice(folder.length + 1), patterns));
-
 /** The code and data of a folder, which may name other files. */
 export const textFilesIn = (repository: Repository, folder: string): string[] =>
   filesIn(repository, folder).filter(
@@ -194,12 +181,6 @@ export function listFiles(
     .sort();
 }
 
-function readEngines(): Map<string, Engine> {
-  const folder = join(house, "tools/repository-checks/engines");
-  const names = readdirSync(folder).filter((name) => existsSync(join(folder, name, "engine.json")));
-  return new Map(names.map((name) => [name, readJson(folder, `${name}/engine.json`)]));
-}
-
 export const homeFolders = {
   game: /^games\/[^/]+(?=\/)/,
   experiment: /^experiments\/[^/]+(?=\/)/,
@@ -239,21 +220,21 @@ function pieceFolderOf(files: ReadonlySet<string>, path: string): string[] {
   return rest.length === 0 ? [] : [`${capability}/${first}`];
 }
 
-function readPieces(root: string, files: string[], engines: Map<string, Engine>): Piece[] {
+function readPieces(root: string, files: string[]): Piece[] {
   const known = new Set(files);
   const folders = new Set(files.flatMap((path) => pieceFolderOf(known, path)));
-  return [...folders].map((folder) => {
-    const host = hostOf(root, folder);
-    const capability = packageFolderOf(folder);
-    return { folder, capability, host, engine: engines.get(host) };
-  });
+  return [...folders].map((folder) => ({
+    folder,
+    capability: packageFolderOf(folder),
+    host: hostOf(root, folder),
+  }));
 }
 
 const foldersThatMatch = (files: string[], pattern: RegExp): string[] => [
   ...new Set(files.flatMap((path) => pattern.exec(path)?.[0] ?? [])),
 ];
 
-function readHomes(root: string, files: string[], engines: Map<string, Engine>): Home[] {
+function readHomes(root: string, files: string[]): Home[] {
   const kinds = ["game", "experiment"] as const;
   return kinds.flatMap((kind) =>
     foldersThatMatch(files, homeFolders[kind]).map((folder): Home => {
@@ -261,16 +242,15 @@ function readHomes(root: string, files: string[], engines: Map<string, Engine>):
       const game: Game | undefined = files.includes(manifest)
         ? readJson(root, manifest)
         : undefined;
-      return { folder, kind, game, engine: engines.get(game?.engine ?? "") };
+      return { folder, kind, game };
     }),
   );
 }
 
 export function openRepository(root: string, outgoing = whatIsCheckedOut(root)): Repository {
   const files = listFiles(root);
-  const engines = readEngines();
-  const homes = readHomes(root, files, engines);
-  const pieces = readPieces(root, files, engines);
+  const homes = readHomes(root, files);
+  const pieces = readPieces(root, files);
   const packages = [...homes, ...pieces]
     .filter(({ folder }) => files.includes(`${folder}/package.json`))
     .map(({ folder }) => {
@@ -280,7 +260,6 @@ export function openRepository(root: string, outgoing = whatIsCheckedOut(root)):
   return {
     root,
     files,
-    engines,
     homes,
     pieces,
     packages,
