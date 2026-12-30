@@ -232,7 +232,7 @@ function refusalHint(code: RegistrarErrorCode | undefined, descriptor: ServerDes
     return "";
   }
   const { requiresInteractiveApproval, emitsUserInteractionMeta } = descriptor.capabilities ?? {};
-  const hints: string[] = [];
+  const hints = [];
   if (requiresInteractiveApproval === undefined) {
     hints.push(`Confirm this server exposes no mutating tools before using --${READ_ONLY_OPTION}.`);
   }

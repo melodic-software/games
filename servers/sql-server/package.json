@@ -1,6 +1,6 @@
 {
   "name": "@melodic-software/sql-server-mcp",
-  "version": "0.18.0",
+  "version": "0.19.0",
   "private": true,
   "description": "Vendor-agnostic SQL Server and Azure SQL Database MCP server with read-only principal boundaries, gated writes, SEP-2640 skills, and multi-harness registration.",
   "license": "MIT",
@@ -9,37 +9,44 @@
     "node": ">=24.0.0"
   },
   "files": [
-    "src",
+    "dist",
     "skills",
-    "schemas",
     "reference",
     "README.md"
   ],
   "bin": {
-    "sql-server-mcp": "./src/main.mjs"
+    "sql-server-mcp": "./dist/index.js"
   },
   "exports": {
-    ".": "./src/main.mjs",
-    "./descriptor": "./src/descriptor.mjs",
-    "./server": "./src/mcp/server.mjs",
-    "./launch-args": "./src/mcp/launch-args.mjs",
+    ".": {
+      "types": "./dist/node/server.d.ts",
+      "import": "./dist/node/server.js"
+    },
+    "./descriptor": {
+      "types": "./dist/node/descriptor.d.ts",
+      "import": "./dist/node/descriptor.js"
+    },
+    "./launch-args": {
+      "types": "./dist/node/launch-args.d.ts",
+      "import": "./dist/node/launch-args.js"
+    },
     "./package.json": "./package.json"
   },
   "imports": {
-    "#src/*": "./src/*",
-    "#schemas/*": "./schemas/*",
-    "#reference/*": "./reference/*",
-    "#package": "./package.json"
+    "#dist/*": "./dist/*"
   },
   "scripts": {
-    "test": "node --test 'test/**/*.test.mjs'",
-    "test:integration": "node integration/read-path.mjs",
-    "test:integration:setup": "node integration/setup-connect.mjs"
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc --noEmit -p tsconfig.test.json",
+    "test": "node --test 'src/**/*.test.ts' 'test/*.test.mjs'",
+    "test:integration": "node integration/read-path.mjs"
   },
   "dependencies": {
     "@azure/identity": "4.14.1",
-    "@melodic-software/harness-registrar": "0.1.0",
-    "@melodic-software/mcp-skills": "0.1.0",
-    "tedious": "20.6.0"
+    "@melodic-software/harness-registrar": "^0.1.0",
+    "@melodic-software/mcp-skills": "^0.1.0",
+    "@modelcontextprotocol/sdk": "^1.32.3",
+    "tedious": "20.6.0",
+    "zod": "^4.6.7"
   }
 }

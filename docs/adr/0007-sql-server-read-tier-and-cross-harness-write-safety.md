@@ -14,4 +14,4 @@ Agents need to run ad-hoc diagnostic queries against shared SQL Server and Azure
 
 ## Confirmation
 
-- [`servers/sql-server/integration/read-path.mjs`](../../servers/sql-server/integration/read-path.mjs) (`S1/S2`, `D29`), [`servers/sql-server/test/setup/connect.test.mjs`](../../servers/sql-server/test/setup/connect.test.mjs), [`servers/sql-server/test/features/read/statement.test.mjs`](../../servers/sql-server/test/features/read/statement.test.mjs).
+- [`servers/sql-server/integration/read-path.mjs`](../../servers/sql-server/integration/read-path.mjs), [`servers/sql-server/src/core/config.test.ts`](../../servers/sql-server/src/core/config.test.ts), [`servers/sql-server/src/core/framing.test.ts`](../../servers/sql-server/src/core/framing.test.ts).

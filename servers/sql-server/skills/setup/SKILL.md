@@ -1,7 +1,7 @@
 ---
 name: setup
-description: "Set up, check, register, and manage the sql-server MCP server across Claude Code, Codex, Antigravity, and generic JSON harnesses: Node.js, config, environments, grants, and pending audit records."
-argument-hint: "[check|status|diff|apply|init|register|rollback|…] --config <path> [--harness <id>]"
+description: "Register and manage the sql-server MCP server across Claude Code, Codex, Antigravity, and generic JSON harnesses."
+argument-hint: "[register|remove] --config <path> [--harness <id>]"
 user-invocable: true
 disable-model-invocation: true
 ---
@@ -15,32 +15,24 @@ principal. Config shape lives in `reference/config.md`; Azure SQL Database setup
 ## Running setup
 
 ```bash
-node servers/sql-server/skills/setup/scripts/check-setup.mjs <action> --config <path> [options]
 node servers/sql-server/skills/setup/scripts/register.mjs register \
   --harness <claude-code|codex|antigravity|json> \
   --config <path> [--environment <name> ...] [--dry-run]
+node servers/sql-server/skills/setup/scripts/register.mjs remove \
+  --harness <claude-code|codex|antigravity|json> [--name <name>] [--dry-run]
 ```
 
-Run `--help` on either script for all actions, flags, and exit codes. Ask once for `--config`
+Run `--help` on `register.mjs` for all flags and exit codes. Ask once for `--config`
 when the user gave none. Refuse `--scope project`: a registration lives only where the agent
 cannot edit it. Prefer `--wrapper <cmd...>` (with `--no-env-forward` when the wrapper injects
 credentials) over plaintext env vars. See `README.md` and ADR 0008 for cross-harness write safety.
 
 ## Confirmation
 
-Every mutating action prints its plan and writes nothing until rerun with `--yes`. Show the
-person the printed change and rerun with `--yes` only after they confirm it. Two rules hold
-whatever `--yes` says:
-
-- When a stored registration names the config, setup never writes it directly. It prints the
-  arguments for `apply_config` for a narrowing change; call that tool with them so the person
-  approves. A widening change is a hand edit of the config file followed by restarting the MCP
-  server.
-- Never silently register a server without showing the registration plan (`--dry-run`) first.
-
-Pass `--no-approval` only when the operator asks for writes without per-call prompts; setup adds
-it only when every write-enabled environment declares `local: true`, and never removes approval
-from `apply_config`.
+Never silently register or remove a server without showing the registration plan (`--dry-run`)
+first and getting the person's confirmation. Pass `--no-approval` only when the operator asks for
+writes without per-call prompts; `register.mjs` adds it only when `--write` is enabled and every
+write-enabled environment declares `local: true` with `expect.serverName`.
 
 ## What this skill does not do
 

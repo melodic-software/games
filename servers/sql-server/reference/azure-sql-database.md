@@ -72,10 +72,10 @@ can write is not read-only, whatever the reject list does.
 - A `sql-login` entry works too, with a contained SQL user that is a member of `db_datareader`
   only. Entra is the better choice: the config then names no password variable at all.
 
-Check the file with the setup script:
+Validate the config and preview a registration with `register.mjs`:
 
 ```bash
-node servers/sql-server/skills/setup/scripts/check-setup.mjs check --config ~/.config/sql-server/config.json
+node servers/sql-server/skills/setup/scripts/register.mjs register --harness json --config ~/.config/sql-server/config.json --dry-run
 ```
 
 ## What differs from a local SQL Server

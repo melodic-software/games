@@ -4,8 +4,8 @@ Vendor-agnostic MCP server for SQL Server and Azure SQL Database: read-only by d
 read-only database principal, with an opt-in write tier guarded by per-call human approval
 ([ADR 0007](../../docs/adr/0007-sql-server-read-tier-and-cross-harness-write-safety.md), [ADR 0008](../../docs/adr/0008-fail-closed-remote-writes-without-verified-harness-approval.md)).
 
-This package ships the versioned config schema, its loader, the single-statement reject list, the
-stdio MCP server with its ten fixed tools, the `tedious` executor, four SEP-2640 usage skills
+This package ships the Zod-validated config loader, the single-DML write framing guard, the
+stdio MCP server with its seven fixed core tools, the `tedious` executor, four SEP-2640 usage skills
 (`choose-environment`, `query-safely`, `write-rows`, and `run-scripts`) served via
 `@melodic-software/mcp-skills` as `skill://` resources, and multi-harness registration backed by
 `@melodic-software/harness-registrar`.
@@ -29,7 +29,7 @@ Requires Node.js 24.0.0 or later. Run the first three commands of the [setup](..
 Run directly via the package bin or entrypoint:
 
 ```bash
-node servers/sql-server/src/main.mjs --config <path> --environment <name>
+node servers/sql-server/dist/index.js --config <path> --environment <name>
 ```
 
 ## Setup and multi-harness registration
@@ -38,15 +38,9 @@ node servers/sql-server/src/main.mjs --config <path> --environment <name>
    [reference/azure-sql-database.md](reference/azure-sql-database.md), which also covers a free
    database for a trial).
 2. Write a config file outside your project directory (see [Config](reference/config.md)).
-3. Validate the config offline or with `--connect`:
-
-   ```bash
-   node servers/sql-server/skills/setup/scripts/check-setup.mjs --help
-   node servers/sql-server/skills/setup/scripts/check-setup.mjs check --config <path> [--environment <name>] [--state-dir <dir>] [--connect] [--effective] [--strict]
-   ```
-
-4. Register the server for your MCP harness (`claude-code`, `codex`, `antigravity`, or `json`)
-   via `register.mjs` (which delegates to `@melodic-software/harness-registrar`):
+3. Validate the config offline and preview the registration plan for your MCP harness
+   (`claude-code`, `codex`, `antigravity`, or `json`) via `register.mjs` (which delegates to
+   `@melodic-software/harness-registrar`):
 
    ```bash
    # Claude Code (native `claude mcp add` at user scope)
@@ -91,34 +85,16 @@ node servers/sql-server/skills/setup/scripts/register.mjs register \
 - Project scope (`--scope project`) is refused because `.mcp.json` lives inside the repository
   where agents can edit it.
 
-`check` prints one PASS, FAIL, WARN, or INFO row for the registration and the Node.js runtime, the
-config, any widening a running server holds, each environment, each credential (by variable or
-helper command, never its value), and each unresolved pending audit record. It exits 1 when a row
-fails, as it does for a config with a literal password, and changes nothing; `--strict` also fails
-on a WARN. `--connect` signs in to each environment as each principal with read statements only,
-and fails a read principal that can change data or any principal that can open a database outside
-the allow-list.
-
-`--effective` adds, after the rows, one line per environment, `EFFECTIVE  <env>: <json>`, holding
-its settings after `defaults` are merged: server and port, databases and default database, `local`,
-read mode and validation, `expect`, write mode and ceilings, script mode and limits, accepted
-clients, audit text flags, every limit, and the connection settings. A secret reference is never
-printed and `caFile` shows only as set or not.
-
-A change to the config of a registered server goes through the `apply_config` tool: `diff` shows
-it, `apply`, `add-environment`, `edit-environment`, and `remove-environment` print the tool's
-arguments, and nothing is written until the approved call. `apply_config` applies only narrowing
-changes; a widening change (a new environment, server, port, TLS setting, or secret reference) is
-a hand edit of the config file and a restart, and setup prints that instead. With no registration
-naming the config, those actions write it directly once rerun with `--yes`, keeping the replaced
-text as `<config>.previous` for `rollback`.
+`register.mjs` validates the config file offline with the same Zod schema and semantic rules as the
+server (refusing configs inside the project directory, literal passwords, or invalid TLS/write
+rules) before producing or applying a harness registration plan.
 
 ## The server
 
 One process serves one registration over stdio:
 
 ```bash
-node servers/sql-server/src/main.mjs --config <path> --environment <name> [--environment <name> ...] [--write] [--no-approval] [--state-dir <absolute path>] [--project-dir <absolute path>]
+node servers/sql-server/dist/index.js --config <path> --environment <name> [--environment <name> ...] [--write] [--no-approval] [--state-dir <absolute path>] [--project-dir <absolute path>]
 ```
 
 The `--environment` values are the registration's allow-list: each names an environment of the
@@ -127,16 +103,15 @@ config, one server and its database allow-list. `--state-dir` names the director
 omitted, the server uses `$XDG_STATE_HOME/sql-server-mcp` (`~/.local/state/sql-server-mcp` on
 POSIX) or `%LOCALAPPDATA%\sql-server-mcp` on Windows. `--project-dir` sets the project root for
 the outside-the-project config check and `allowedProjectRoots` (defaulting to `process.cwd()`).
-`--no-approval` removes the approval flag from `write`, `script_dry_run`, and `script_commit` only
-when the registration passes `--write` and every allowed environment that takes writes declares
-`local: true` in the config in force at start; otherwise the flag stays, and one stderr line names
-each reason. It never removes the flag from `apply_config`. Every registration exposes the same
-ten tools, whatever its allow-list and whether or not it passes `--write`, `--no-approval`, or
-`--state-dir`, and `tools/list` returns the same list every time, a config reload included; only a
-valid `--no-approval` changes the `_meta` of `write`, `script_dry_run`, and `script_commit`. The
-`tools` capability declares `listChanged` false.
+`--no-approval` removes the approval flag from `write` only when the registration passes `--write`
+and every allowed environment that takes writes declares `local: true` (with `expect.serverName`)
+in the config in force at start; otherwise the flag stays, and one stderr line names each reason.
+Every registration exposes the same seven fixed tools, whatever its allow-list and whether or not
+it passes `--write`, `--no-approval`, or `--state-dir`, and `tools/list` returns the same list
+every time; only a valid `--no-approval` changes the `_meta` of `write`. The `tools` capability
+declares `listChanged` false.
 
-`tools/list` returns the same ten fixed tools on every registration (with `listChanged: false`), regardless of allow-list, `--write`, or config reloads; inspect `tools/list` for each tool's arguments and schema (see [Writes](reference/writes-and-scripts.md#writes) and [Scripts](reference/writes-and-scripts.md#scripts) for write/script contracts).
+`tools/list` returns the same seven fixed tools on every registration (with `listChanged: false`), regardless of allow-list or `--write`; inspect `tools/list` for each tool's arguments and schema (see [Writes](reference/writes-and-scripts.md#writes) for write contracts).
 
 On Azure SQL Database, `list_databases` reads `sys.databases` in `master` and reports `complete: true` assuming `public`'s default `VIEW ANY DATABASE` ([Remarks](https://learn.microsoft.com/en-us/sql/relational-databases/system-catalog-views/sys-databases-transact-sql#remarks), [Permissions](https://learn.microsoft.com/en-us/sql/relational-databases/system-catalog-views/sys-databases-transact-sql#permissions)); the server does not check that permission there, so a login without it, or an offline database a low-privileged login cannot see, still reads as complete.
 
@@ -233,10 +208,8 @@ carries the file's fingerprint when it could be read. A bad launch line (a missi
 
 The server answers the stateless 2026-07-28 MCP protocol (`server/discover` and per-request
 `_meta`) and the `initialize`-based 2025-11-25 protocol, with the same `tools/list` in both. A
-successful call returns its result as JSON text only, with no `structuredContent`. Annotations mark
-the six tools that reach no write `readOnlyHint` and `write`, `script_dry_run`, `script_commit`
-and `apply_config` `destructiveHint`; they are hints a client may ignore, and the approval flag on
-those four stays the control. `query`, `list_objects` and
+successful call returns its result as JSON text only, with no `structuredContent`. Annotations mark the six tools that reach no write `readOnlyHint` and `write` `destructiveHint`;
+they are hints a client may ignore, and the approval flag on `write` stays the control. `query`, `list_objects` and
 `describe_object` declare `anthropic/maxResultSizeChars` at the default `limits.maxResultChars`
 (50000), which exempts them from `MAX_MCP_OUTPUT_TOKENS`, so a `query` result within that default
 bound stays inline; `list_objects` and `describe_object` have no character bound of their own.
