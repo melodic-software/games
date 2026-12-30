@@ -79,6 +79,14 @@ const subscriptionList = (stdout: string, exitCode = 0): ExecResult => ({
   exitCode,
 });
 
+function ordersOf<Item>(items: readonly Item[]): Item[][] {
+  return items.length === 0
+    ? [[]]
+    : items.flatMap((first, at) =>
+        ordersOf(items.toSpliced(at, 1)).map((rest) => [first, ...rest]),
+      );
+}
+
 function harness(
   reads: readonly ExecResult[],
   listens: readonly ExecResult[] = [],
@@ -213,6 +221,14 @@ describe("waiting for a pull request", () => {
       pr({ reviewThreads: { nodes: [{ isResolved: false }] } }),
     ],
     [
+      "failing an optional check that nobody waits for",
+      "checks-failed",
+      pr({ mergeStateStatus: "UNSTABLE" }, [
+        check("lint", "FAILURE", { isRequired: false }),
+        check("test", "SUCCESS"),
+      ]),
+    ],
+    [
       "ready to merge",
       "checks-passed",
       pr({ mergeStateStatus: "CLEAN" }, [check("test", "SUCCESS")]),
@@ -224,14 +240,68 @@ describe("waiting for a pull request", () => {
     });
   }
 
-  it("judges only the newest run of each check", async () => {
-    const h = harness([
-      pr({ mergeStateStatus: "CLEAN" }, [
-        check("test", "SUCCESS", { databaseId: 2 }),
-        check("test", "CANCELLED"),
-      ]),
+  const run = (databaseId: number, conclusion: string) => check("test", conclusion, { databaseId });
+  const status = (hour: number, state: string) => ({
+    context: "deploy",
+    state,
+    createdAt: `2026-01-01T0${hour}:00:00Z`,
+    targetUrl: "https://ci.example/deploy",
+    isRequired: true,
+  });
+  for (const [kind, older, newest] of [
+    ["check run", [run(1, "FAILURE"), run(2, "CANCELLED")], run(3, "SUCCESS")],
+    ["check run", [run(1, "SUCCESS"), run(2, "SUCCESS")], run(3, "FAILURE")],
+    ["commit status", [status(1, "FAILURE"), status(2, "ERROR")], status(3, "SUCCESS")],
+    ["commit status", [status(1, "SUCCESS"), status(2, "PENDING")], status(3, "FAILURE")],
+  ] as const) {
+    const result = "conclusion" in newest ? newest.conclusion : newest.state;
+    it(`judges only the newest ${kind}, here ${result}, in whatever order they are listed`, async () => {
+      for (const listed of ordersOf([...older, newest])) {
+        const h = harness([pr({ mergeStateStatus: "CLEAN" }, listed)]);
+        const outcome = result === "SUCCESS" ? "checks-passed" : "checks-failed";
+        assert.equal((await h.wait()).outcome, outcome, JSON.stringify(listed));
+      }
+    });
+  }
+
+  it("names a failed commit status with its own link", async () => {
+    const h = harness([pr({}, [status(1, "FAILURE")])]);
+    assert.deepEqual((await h.wait()).pullRequest?.failedChecks, [
+      { name: "deploy", url: "https://ci.example/deploy", isRequired: true },
     ]);
-    assert.equal((await h.wait()).outcome, "checks-passed");
+  });
+
+  it("ignores a removal from the merge queue that is older than the last commit", async () => {
+    const timelineItems = {
+      nodes: [{ createdAt: "2026-01-01T08:00:00Z", reason: "failed_checks" }],
+    };
+    const waited = await harness([pr({ timelineItems, mergeStateStatus: "CLEAN" })]).wait();
+    assert.equal(waited.outcome, "checks-passed");
+    assert.equal(waited.pullRequest?.queueRemovalReason, undefined);
+  });
+
+  it("settles a pull request without any check, and says that it is a draft", async () => {
+    const commit = { committedDate: "2026-01-01T09:00:00Z", statusCheckRollup: null };
+    const commits = { nodes: [{ commit }] };
+    const h = harness([pr({ commits, isDraft: true, mergeStateStatus: "DRAFT" })]);
+    const waited = await h.wait();
+    assert.equal(waited.outcome, "checks-passed");
+    assert.equal(waited.pullRequest?.isDraft, true);
+  });
+
+  const optional = check("lint", "FAILURE", { isRequired: false });
+  it("waits for the automatic merge when only an optional check failed", async () => {
+    const h = harness([pr({ autoMergeRequest: {} }, [optional]), pr({ state: "MERGED" })], [HEARD]);
+    assert.equal((await h.wait()).outcome, "merged");
+  });
+
+  it("uses an answer that also says that the limit is used up now", async () => {
+    const merged = pr({ state: "MERGED" });
+    const headers = "HTTP/2.0 200 OK\r\nX-Ratelimit-Remaining: 0\r\nX-Ratelimit-Reset: 300";
+    const last = { ...merged, stdout: merged.stdout.replace("HTTP/2.0 200 OK", headers) };
+    const h = harness([last]);
+    assert.equal((await h.wait()).outcome, "merged");
+    assert.deepEqual(h.sleeps, []);
   });
 
   it("reads every page of checks", async () => {

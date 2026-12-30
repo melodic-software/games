@@ -178,6 +178,54 @@ describe("workspace architecture boundaries", () => {
     assert.ok(result.violations.some((v) => v.includes('./dist/missing.js" does not exist')));
   });
 
+  const violationsWithExports = (exports, built = {}) =>
+    checkWorkspaceBoundaries(
+      makeFixtureRepo({
+        "servers/alpha/package.json": pkgJson("@org/alpha", { exports }),
+        "servers/alpha/src/index.ts": "export const ok = true;\n",
+        ...built,
+      }),
+    ).violations;
+
+  for (const [name, exports] of [
+    ["no exports", undefined],
+    ["null", null],
+    ["an empty map", {}],
+    ["a plain string", "./src/index.ts"],
+    ["a list", ["./src/index.ts"]],
+  ]) {
+    it(`rejects a package.json with ${name} where a map of exports belongs`, () => {
+      const violations = violationsWithExports(exports);
+      assert.equal(violations.length, 1);
+      assert.match(
+        violations[0],
+        /servers\/alpha\/package\.json .*non-empty explicit "exports" map/,
+      );
+    });
+  }
+
+  it("rejects an export target that is no relative path, although the file exists", () => {
+    const violations = violationsWithExports({ ".": "src/index.ts" });
+    assert.equal(violations.length, 1);
+    assert.match(violations[0], /"src\/index\.ts" must be a relative "\.\/" path/);
+  });
+
+  it("names only the missing file in a list of fallback targets", () => {
+    const violations = violationsWithExports({
+      ".": { import: ["./src/index.ts", "./src/missing.ts"] },
+    });
+    assert.equal(violations.length, 1);
+    assert.match(violations[0], /"\.\/src\/missing\.ts" does not exist/);
+  });
+
+  it("accepts build output before the first build, and looks for it after one", () => {
+    const exports = { ".": "./dist/index.js" };
+    assert.deepEqual(violationsWithExports(exports), []);
+    const afterBuild = violationsWithExports(exports, { "servers/alpha/dist/other.js": "" });
+    assert.equal(afterBuild.length, 1);
+    assert.match(afterBuild[0], /"\.\/dist\/index\.js" does not exist/);
+  });
+
   it("rejects direct process.stdout access in non-CLI server runtime modules", () => {
     const root = makeFixtureRepo({
       "servers/alpha/package.json": pkgJson("@org/alpha"),
