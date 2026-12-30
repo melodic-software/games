@@ -1,7 +1,7 @@
 import { constants as fsConstants } from "node:fs";
 import { lstat, open, readFile } from "node:fs/promises";
 import { homedir } from "node:os";
-import { join } from "node:path";
+import { isAbsolute, join } from "node:path";
 
 import {
   defaultTrustedPolicy,
@@ -9,6 +9,7 @@ import {
   parseTrustedPolicy,
 } from "../core/config-merge.ts";
 import type { ConfigWarning, TrustedPolicy } from "../core/ports.ts";
+import { isPathInsideWorkspace } from "./path-safety.ts";
 
 export const MAX_REPO_CONFIG_BYTES = 65_536;
 
@@ -20,7 +21,10 @@ export function resolveTrustedConfigPath(
     return explicitPath;
   }
   const xdgConfig = env.XDG_CONFIG_HOME?.trim();
-  const baseDir = xdgConfig && xdgConfig.length > 0 ? xdgConfig : join(homedir(), ".config");
+  const baseDir =
+    xdgConfig !== undefined && xdgConfig.length > 0 && isAbsolute(xdgConfig)
+      ? xdgConfig
+      : join(homedir(), ".config");
   return join(baseDir, "agent-runner", "config.json");
 }
 
@@ -35,8 +39,18 @@ function errorCode(error: unknown): string | undefined {
 export async function loadTrustedPolicyFile(
   env: Readonly<Record<string, string | undefined>>,
   explicitPath?: string,
+  workspaceTrustRoot?: string,
 ): Promise<TrustedPolicy> {
   const filePath = resolveTrustedConfigPath(env, explicitPath);
+  if (
+    explicitPath === undefined &&
+    workspaceTrustRoot !== undefined &&
+    isPathInsideWorkspace(workspaceTrustRoot, filePath)
+  ) {
+    throw new PreconditionError(
+      `implicit trusted config "${filePath}" resolves inside untrusted workspace "${workspaceTrustRoot}"; fix XDG_CONFIG_HOME or pass --config explicitly`,
+    );
+  }
   try {
     const raw = await readFile(filePath, "utf8");
     return parseTrustedPolicy(JSON.parse(raw));

@@ -1,12 +1,19 @@
 {
-  "format": "provider",
+  "format": "harness",
   "version": 1,
   "id": "codex",
   "binary": "codex",
   "displayName": "OpenAI Codex CLI",
   "installHint": "Install: npm install -g @openai/codex (https://github.com/openai/codex)",
   "versionArgs": ["--version"],
-  "headlessArgs": ["exec", "--ephemeral", "--ignore-rules", "-c", "approval_policy=\"never\""],
+  "headlessArgs": [
+    "exec",
+    "--ephemeral",
+    "--ignore-user-config",
+    "--ignore-rules",
+    "-c",
+    "approval_policy=\"never\""
+  ],
   "modelFlag": "-m",
   "sandboxFlags": {
     "read-only": ["--sandbox", "read-only"],
@@ -19,6 +26,13 @@
   "streamArgs": ["--json"],
   "streamProbeArgs": ["exec", "--help"],
   "streamProbeToken": "--json",
-  "meteredApiEnvVars": ["OPENAI_API_KEY", "CODEX_API_KEY"],
-  "authModeDescription": "Uses local Codex subscription login by default; OPENAI_API_KEY and CODEX_API_KEY are stripped unless --allow-metered-api is enabled."
+  "subscriptionAuthEnvVars": [],
+  "meteredApiEnvVars": [
+    "OPENAI_API_KEY",
+    "CODEX_API_KEY",
+    "OPENAI_BASE_URL",
+    "OPENAI_ORG_ID",
+    "OPENAI_PROJECT_ID"
+  ],
+  "authModeDescription": "Uses local Codex subscription login by default; OPENAI_API_KEY, CODEX_API_KEY, OPENAI_BASE_URL, OPENAI_ORG_ID, and OPENAI_PROJECT_ID are stripped unless --allow-metered-api is enabled."
 }

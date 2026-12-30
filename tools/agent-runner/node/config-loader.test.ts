@@ -1,10 +1,46 @@
 import assert from "node:assert/strict";
 import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 
-import { loadUntrustedRepoConfigFile, MAX_REPO_CONFIG_BYTES } from "./config-loader.ts";
+import { PreconditionError } from "../core/config-merge.ts";
+import {
+  loadTrustedPolicyFile,
+  loadUntrustedRepoConfigFile,
+  MAX_REPO_CONFIG_BYTES,
+  resolveTrustedConfigPath,
+} from "./config-loader.ts";
+
+test("resolveTrustedConfigPath ignores relative XDG_CONFIG_HOME and rejects implicit policy inside workspace trust root", async () => {
+  const defaultPath = join(homedir(), ".config", "agent-runner", "config.json");
+  assert.equal(resolveTrustedConfigPath({ XDG_CONFIG_HOME: "." }), defaultPath);
+  assert.equal(resolveTrustedConfigPath({ XDG_CONFIG_HOME: "./xdg" }), defaultPath);
+  assert.equal(resolveTrustedConfigPath({ XDG_CONFIG_HOME: "relative/config" }), defaultPath);
+  assert.equal(
+    resolveTrustedConfigPath({ XDG_CONFIG_HOME: "/etc/custom-xdg" }),
+    join("/etc/custom-xdg", "agent-runner", "config.json"),
+  );
+
+  const root = await mkdtemp(join(tmpdir(), "agent-runner-xdg-trust-"));
+  try {
+    const workspace = join(root, "repo");
+    const insideXdg = join(workspace, ".xdg");
+    await mkdir(join(insideXdg, "agent-runner"), { recursive: true });
+    const policyFile = join(insideXdg, "agent-runner", "config.json");
+    await writeFile(policyFile, JSON.stringify({ allowUnsandboxed: true }), "utf8");
+
+    await assert.rejects(
+      loadTrustedPolicyFile({ XDG_CONFIG_HOME: insideXdg }, undefined, workspace),
+      PreconditionError,
+    );
+
+    const explicit = await loadTrustedPolicyFile({}, policyFile, workspace);
+    assert.equal(explicit.allowUnsandboxed, true);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
 
 test("loadUntrustedRepoConfigFile blocks symlinks outside cwd, non-files, oversized files, and malformed JSON", async () => {
   const root = await mkdtemp(join(tmpdir(), "agent-runner-loader-"));
@@ -49,9 +85,9 @@ test("loadUntrustedRepoConfigFile blocks symlinks outside cwd, non-files, oversi
     assert.equal(oversized.raw, undefined);
     assert.equal(oversized.warning?.code, "invalid_repo_value");
 
-    await writeFile(repoConfigPath, JSON.stringify({ defaultProvider: "gemini" }), "utf8");
+    await writeFile(repoConfigPath, JSON.stringify({ defaultHarness: "gemini" }), "utf8");
     const valid = await loadUntrustedRepoConfigFile(workspace);
-    assert.deepEqual(valid.raw, { defaultProvider: "gemini" });
+    assert.deepEqual(valid.raw, { defaultHarness: "gemini" });
     assert.equal(valid.warning, undefined);
   } finally {
     await rm(root, { recursive: true, force: true });

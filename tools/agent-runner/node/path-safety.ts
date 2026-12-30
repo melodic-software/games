@@ -1,15 +1,35 @@
-import { accessSync, constants as fsConstants, realpathSync, statSync } from "node:fs";
-import { delimiter, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { accessSync, constants as fsConstants, lstatSync, realpathSync, statSync } from "node:fs";
+import { delimiter, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+
+import { PreconditionError } from "../core/invocation.ts";
 
 const BARE_NAME_RE = /^[A-Za-z0-9._-]+$/;
+const DEFAULT_WIN32_PATHEXT = [".exe", ".cmd", ".bat", ".com"] as const;
 
-export function isRegularExecutable(filePath: string): boolean {
+export function isExistingDirectory(dirPath: string): boolean {
+  try {
+    return statSync(dirPath).isDirectory();
+  } catch {
+    return false;
+  }
+}
+
+export function assertExistingDirectory(dirPath: string, flagName = "--cwd"): void {
+  if (!isExistingDirectory(dirPath)) {
+    throw new PreconditionError(`${flagName} "${dirPath}" does not exist or is not a directory`);
+  }
+}
+
+export function isRegularExecutable(
+  filePath: string,
+  platform: NodeJS.Platform = process.platform,
+): boolean {
   try {
     const stat = statSync(filePath);
     if (!stat.isFile()) {
       return false;
     }
-    if (process.platform !== "win32") {
+    if (platform !== "win32") {
       accessSync(filePath, fsConstants.X_OK);
     }
     return true;
@@ -24,6 +44,32 @@ function tryRealpath(targetPath: string): string {
   } catch {
     return resolve(targetPath);
   }
+}
+
+function hasGitMarker(dirPath: string): boolean {
+  try {
+    lstatSync(join(dirPath, ".git"));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function resolveWorkspaceTrustRoot(cwd: string): string {
+  const start = tryRealpath(resolve(cwd));
+  let current = start;
+  let outermostGitRoot: string | undefined;
+  for (;;) {
+    if (hasGitMarker(current)) {
+      outermostGitRoot = current;
+    }
+    const parent = dirname(current);
+    if (parent === current) {
+      break;
+    }
+    current = parent;
+  }
+  return outermostGitRoot ?? start;
 }
 
 function isLexicallyInside(rootDir: string, candidatePath: string): boolean {
@@ -77,15 +123,36 @@ export function sanitizeEnvWithPath(
   return updated;
 }
 
+export function resolveExecutableSuffixes(
+  platform: NodeJS.Platform = process.platform,
+  pathExt?: string,
+): readonly string[] {
+  if (platform !== "win32") {
+    return [""];
+  }
+  const parsed = (pathExt ?? "")
+    .split(";")
+    .map((ext) => ext.trim().toLowerCase())
+    .filter((ext) => ext.startsWith(".") && ext.length > 1);
+  const ordered = new Set<string>(parsed.length > 0 ? parsed : DEFAULT_WIN32_PATHEXT);
+  return [...ordered, ""];
+}
+
+export interface LocateBinaryOptions {
+  readonly platform?: NodeJS.Platform | undefined;
+  readonly pathExt?: string | undefined;
+}
+
 function findExecutableInFolder(
   folder: string,
   binaryName: string,
   suffixes: readonly string[],
+  platform: NodeJS.Platform,
   workspaceDir?: string,
 ): string | undefined {
   for (const suffix of suffixes) {
     const candidate = join(folder, `${binaryName}${suffix}`);
-    if (!isRegularExecutable(candidate)) {
+    if (!isRegularExecutable(candidate, platform)) {
       continue;
     }
     if (workspaceDir !== undefined && isPathInsideWorkspace(workspaceDir, candidate)) {
@@ -100,17 +167,19 @@ export function locateSafeBinary(
   binaryName: string,
   pathEnv: string,
   workspaceDir?: string,
+  options: LocateBinaryOptions = {},
 ): string | undefined {
   if (!BARE_NAME_RE.test(binaryName) || binaryName === "." || binaryName === "..") {
     return undefined;
   }
-  const suffixes = process.platform === "win32" ? ["", ".exe", ".cmd", ".bat"] : [""];
+  const platform = options.platform ?? process.platform;
+  const suffixes = resolveExecutableSuffixes(platform, options.pathExt);
   const safePath = sanitizePath(pathEnv, workspaceDir);
   if (safePath.length === 0) {
     return undefined;
   }
   for (const folder of safePath.split(delimiter)) {
-    const match = findExecutableInFolder(folder, binaryName, suffixes, workspaceDir);
+    const match = findExecutableInFolder(folder, binaryName, suffixes, platform, workspaceDir);
     if (match !== undefined) {
       return match;
     }

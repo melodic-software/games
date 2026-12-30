@@ -6,11 +6,14 @@ import type {
   SandboxMode,
   StreamFormat,
 } from "../core/ports.ts";
+import { extractFinalText } from "../core/stream-parser.ts";
 import { type CliRuntime, writeJson } from "./cli-handlers.ts";
+
+export { extractFinalText };
 
 export interface RunEmission {
   readonly ok: boolean;
-  readonly providerId: string;
+  readonly harnessId: string;
   readonly sandbox: SandboxMode;
   readonly streamFormat: StreamFormat;
   readonly timeoutSeconds: number;
@@ -21,20 +24,9 @@ export interface RunEmission {
   readonly events: readonly AgentEvent[];
 }
 
-export function extractFinalText(events: readonly AgentEvent[]): string {
-  const results = events.filter((event) => event.kind === "result" && event.text.length > 0);
-  if (results.length > 0) {
-    return results.map((event) => event.text).join("\n");
-  }
-  return events
-    .filter((event) => event.kind === "message" && event.text.length > 0)
-    .map((event) => event.text)
-    .join("\n");
-}
-
 function describeFailureCause(outcome: ProcessExecResult, timeoutSeconds: number): string {
   if (outcome.missingBinary) {
-    return "provider binary missing";
+    return "harness binary missing";
   }
   if (outcome.timedOut) {
     return `timed out after ${timeoutSeconds}s`;
@@ -45,12 +37,15 @@ function describeFailureCause(outcome: ProcessExecResult, timeoutSeconds: number
   if (outcome.aborted) {
     return "interrupted";
   }
+  if (outcome.signal !== null) {
+    return `child killed by ${outcome.signal}`;
+  }
   return `child exited with code ${outcome.exitCode ?? "unknown"}`;
 }
 
 function emitFailureDiagnostic(rt: CliRuntime, emission: RunEmission): void {
   const cause = describeFailureCause(emission.outcome, emission.timeoutSeconds);
-  const lines = [`agent-runner: ${emission.providerId} failed (${cause})`];
+  const lines = [`agent-runner: ${emission.harnessId} failed (${cause})`];
   for (const event of emission.events) {
     if (event.kind === "error" && event.text.trim().length > 0) {
       lines.push(`error event: ${event.text.trim()}`);
@@ -72,10 +67,11 @@ export function emitRunResult(
   if (modes.json) {
     writeJson(rt, {
       ok: emission.ok,
-      provider: emission.providerId,
+      harness: emission.harnessId,
       sandbox: emission.sandbox,
       streamFormat: emission.streamFormat,
       exitCode: emission.outcome.exitCode,
+      signal: emission.outcome.signal,
       timedOut: emission.outcome.timedOut,
       truncated: emission.outcome.truncated,
       strippedEnvVars: emission.strippedEnvVars,

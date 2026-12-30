@@ -5,7 +5,7 @@
   "type": "module",
   "license": "MIT",
   "exports": {
-    "./provider-catalog.ts": "./core/provider-catalog.ts",
+    "./harness-catalog.ts": "./core/harness-catalog.ts",
     "./config-merge.ts": "./core/config-merge.ts",
     "./stream-parser.ts": "./core/stream-parser.ts",
     "./preflight.ts": "./node/preflight.ts"

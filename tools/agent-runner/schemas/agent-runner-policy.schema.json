@@ -3,25 +3,21 @@
   "title": "Agent Runner Trusted Policy",
   "type": "object",
   "additionalProperties": false,
-  "required": [
-    "format",
-    "version",
-    "defaultProvider",
-    "defaultTimeoutSeconds",
-    "maxTimeoutSeconds",
-    "defaultSandbox",
-    "allowUnsandboxed",
-    "allowMeteredApi",
-    "maxOutputBytes",
-    "binaryOverrides"
-  ],
+  "if": {
+    "properties": { "defaultSandbox": { "const": "unsandboxed" } },
+    "required": ["defaultSandbox"]
+  },
+  "then": {
+    "properties": { "allowUnsandboxed": { "const": true } },
+    "required": ["allowUnsandboxed"]
+  },
   "properties": {
     "format": { "const": "agent-runner-policy" },
     "version": { "const": 1 },
-    "defaultProvider": {
+    "defaultHarness": {
       "type": "string",
       "pattern": "^[a-z][a-z0-9-]*$",
-      "description": "Default provider identifier when --provider is omitted."
+      "description": "Default harness identifier when --harness is omitted."
     },
     "defaultTimeoutSeconds": {
       "type": "integer",
@@ -43,15 +39,15 @@
     },
     "allowMeteredApi": {
       "type": "boolean",
-      "description": "When false (default), metered API key environment variables are removed from child processes."
+      "description": "When false (default), metered API key and cloud-billing provider environment variables are removed from child processes."
     },
     "allowRepoSandboxRaise": {
       "type": "boolean",
       "description": "When false (default), repo-local .agent-runner.json may only lower sandbox privilege below defaultSandbox."
     },
-    "allowRepoProviderOverride": {
+    "allowRepoHarnessOverride": {
       "type": "boolean",
-      "description": "When false (default), repo-local .agent-runner.json cannot switch defaultProvider away from the trusted default."
+      "description": "When false (default), repo-local .agent-runner.json cannot switch defaultHarness away from the trusted default."
     },
     "maxOutputBytes": {
       "type": "integer",
@@ -61,7 +57,11 @@
     "binaryOverrides": {
       "type": "object",
       "propertyNames": { "pattern": "^[a-z][a-z0-9-]*$" },
-      "additionalProperties": { "type": "string", "minLength": 1 }
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 1,
+        "pattern": "^[^\\u0000-\\u001f\\u007f]*\\S[^\\u0000-\\u001f\\u007f]*$"
+      }
     }
   }
 }

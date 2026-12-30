@@ -9,13 +9,19 @@ export interface SandboxFlagMap {
   readonly unsandboxed: readonly string[];
 }
 
-export interface ProviderDescriptor {
-  readonly format: "provider";
+export interface IsolationSettingsFile {
+  readonly envVar: string;
+  readonly content: Readonly<Record<string, unknown>>;
+}
+
+export interface HarnessDescriptor {
+  readonly format: "harness";
   readonly version: 1;
   readonly id: string;
   readonly binary: string;
   readonly displayName: string;
   readonly installHint: string;
+  readonly minVersion?: string | undefined;
   readonly versionArgs: readonly string[];
   readonly headlessArgs: readonly string[];
   readonly modelFlag: string;
@@ -27,27 +33,29 @@ export interface ProviderDescriptor {
   readonly streamArgs: readonly string[];
   readonly streamProbeArgs?: readonly string[] | undefined;
   readonly streamProbeToken?: string | undefined;
+  readonly subscriptionAuthEnvVars: readonly string[];
   readonly meteredApiEnvVars: readonly string[];
+  readonly isolationSettingsFile?: IsolationSettingsFile | undefined;
   readonly authModeDescription: string;
 }
 
 export interface TrustedPolicy {
   readonly format: "agent-runner-policy";
   readonly version: 1;
-  readonly defaultProvider: string;
+  readonly defaultHarness: string;
   readonly defaultTimeoutSeconds: number;
   readonly maxTimeoutSeconds: number;
   readonly defaultSandbox: SandboxMode;
   readonly allowUnsandboxed: boolean;
   readonly allowMeteredApi: boolean;
   readonly allowRepoSandboxRaise: boolean;
-  readonly allowRepoProviderOverride: boolean;
+  readonly allowRepoHarnessOverride: boolean;
   readonly maxOutputBytes: number;
   readonly binaryOverrides: Readonly<Record<string, string>>;
 }
 
 export interface RepoLocalConfig {
-  readonly defaultProvider?: string | undefined;
+  readonly defaultHarness?: string | undefined;
   readonly defaultModel?: string | undefined;
   readonly defaultTimeoutSeconds?: number | undefined;
   readonly defaultSandbox?: SafeSandboxMode | undefined;
@@ -58,14 +66,17 @@ export interface ConfigWarning {
     | "blocked_privileged_key"
     | "blocked_unsandboxed"
     | "blocked_sandbox_raise"
-    | "blocked_provider_override"
+    | "blocked_harness_override"
+    | "dropped_repo_model"
+    | "clamped_timeout"
+    | "argv_prompt_exposure"
     | "invalid_repo_value";
   readonly key: string;
   readonly message: string;
 }
 
 export interface CliOverrides {
-  readonly provider?: string | undefined;
+  readonly harness?: string | undefined;
   readonly model?: string | undefined;
   readonly timeoutSeconds?: number | undefined;
   readonly sandbox?: SandboxMode | undefined;
@@ -74,7 +85,7 @@ export interface CliOverrides {
 }
 
 export interface EffectiveConfig {
-  readonly provider: string;
+  readonly harness: string;
   readonly model?: string | undefined;
   readonly timeoutSeconds: number;
   readonly sandbox: SandboxMode;
@@ -112,7 +123,12 @@ export interface InvocationPlan {
 }
 
 export type AgentEvent =
-  | { readonly kind: "message"; readonly text: string; readonly raw?: unknown }
+  | {
+      readonly kind: "message";
+      readonly text: string;
+      readonly delta?: boolean | undefined;
+      readonly raw?: unknown;
+    }
   | { readonly kind: "tool"; readonly text: string; readonly raw?: unknown }
   | { readonly kind: "error"; readonly text: string; readonly raw?: unknown }
   | { readonly kind: "result"; readonly text: string; readonly raw?: unknown }
@@ -127,10 +143,10 @@ export interface CapabilityAdvisory {
   readonly installHint: string;
 }
 
-export type ProviderCapabilityCheck =
+export type HarnessCapabilityCheck =
   | {
       readonly ok: true;
-      readonly providerId: string;
+      readonly harnessId: string;
       readonly binary: string;
       readonly mode: "required_fail_fast";
       readonly resolvedPath: string;
@@ -140,7 +156,7 @@ export type ProviderCapabilityCheck =
     }
   | {
       readonly ok: false;
-      readonly providerId: string;
+      readonly harnessId: string;
       readonly binary: string;
       readonly mode: "required_fail_fast";
       readonly exitCode: 2;
@@ -153,7 +169,7 @@ export interface ProcessExecSpec {
   readonly command: string;
   readonly args: readonly string[];
   readonly cwd?: string | undefined;
-  readonly env?: Readonly<Record<string, string | undefined>> | undefined;
+  readonly env: Readonly<Record<string, string | undefined>>;
   readonly stdinPayload?: string | undefined;
   readonly timeoutMs?: number | undefined;
   readonly maxBytes?: number | undefined;
@@ -163,6 +179,7 @@ export interface ProcessExecSpec {
 
 export interface ProcessExecResult {
   readonly exitCode: number | null;
+  readonly signal: string | null;
   readonly stdout: string;
   readonly stderr: string;
   readonly timedOut: boolean;
@@ -183,13 +200,13 @@ export interface ProbeOptions {
 }
 
 export interface CapabilityProbePort {
-  probeProvider(
-    descriptor: ProviderDescriptor,
+  probeHarness(
+    descriptor: HarnessDescriptor,
     options: ProbeOptions,
-  ): Promise<ProviderCapabilityCheck>;
+  ): Promise<HarnessCapabilityCheck>;
 }
 
-export interface ProviderCatalogPort {
-  list(): readonly ProviderDescriptor[];
-  get(id: string): ProviderDescriptor | undefined;
+export interface HarnessCatalogPort {
+  list(): readonly HarnessDescriptor[];
+  get(id: string): HarnessDescriptor | undefined;
 }

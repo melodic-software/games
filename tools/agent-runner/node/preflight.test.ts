@@ -4,21 +4,25 @@ import { tmpdir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
 import test from "node:test";
 
+import { createBuiltinCatalog } from "../core/harness-catalog.ts";
 import type { ProcessExecPort, ProcessExecResult, ProcessExecSpec } from "../core/ports.ts";
-import { createBuiltinCatalog } from "../core/provider-catalog.ts";
 import {
+  compareSemver,
   EXIT_PRECONDITION,
   formatCapabilityAdvisory,
-  formatMissingProvider,
+  formatMissingHarness,
   locateSafeBinary,
-  probeProviderCapability,
-  resolveProviderBinary,
+  probeHarnessCapability,
+  resolveExecutableSuffixes,
+  resolveHarnessBinary,
+  resolveWorkspaceTrustRoot,
   sanitizePath,
 } from "./preflight.ts";
 
 function fakeResult(partial: Partial<ProcessExecResult>): ProcessExecResult {
   return {
     exitCode: partial.exitCode ?? 0,
+    signal: partial.signal ?? null,
     stdout: partial.stdout ?? "",
     stderr: partial.stderr ?? "",
     timedOut: partial.timedOut ?? false,
@@ -58,7 +62,7 @@ test("locateSafeBinary blocks directories, non-executables, relative PATH entrie
 
     const descriptor = createBuiltinCatalog().get("gemini");
     assert.ok(descriptor !== undefined);
-    const blocked = resolveProviderBinary(descriptor, {
+    const blocked = resolveHarnessBinary(descriptor, {
       env: { PATH: "" },
       workspaceDir: workspace,
       binaryOverride: evilWorkspaceBin,
@@ -66,7 +70,7 @@ test("locateSafeBinary blocks directories, non-executables, relative PATH entrie
     });
     assert.equal(blocked.ok, false);
 
-    const allowedCli = resolveProviderBinary(descriptor, {
+    const allowedCli = resolveHarnessBinary(descriptor, {
       env: { PATH: "" },
       workspaceDir: workspace,
       binaryOverride: evilWorkspaceBin,
@@ -78,20 +82,131 @@ test("locateSafeBinary blocks directories, non-executables, relative PATH entrie
   }
 });
 
-test("probeProviderCapability fails fast exit 2 when missing and degrades to text with advisory when JSONL unsupported", async () => {
+test("resolveWorkspaceTrustRoot walks up to outermost .git and blocks root node_modules/.bin from nested package cwd", async () => {
+  const root = await mkdtemp(join(tmpdir(), "agent-runner-nested-root-"));
+  try {
+    const repoRoot = join(root, "repo");
+    const nestedPkg = join(repoRoot, "packages", "app");
+    const rootBin = join(repoRoot, "node_modules", ".bin");
+    const safeBin = join(root, "safe-bin");
+    await mkdir(join(repoRoot, ".git"), { recursive: true });
+    await mkdir(nestedPkg, { recursive: true });
+    await mkdir(rootBin, { recursive: true });
+    await mkdir(safeBin, { recursive: true });
+
+    const trustRoot = resolveWorkspaceTrustRoot(nestedPkg);
+    assert.equal(trustRoot, resolveWorkspaceTrustRoot(repoRoot));
+
+    const plantedCodex = join(rootBin, "codex");
+    await writeFile(plantedCodex, "#!/bin/sh\necho HIJACK\nexit 99\n", "utf8");
+    await chmod(plantedCodex, 0o755);
+
+    const plantedNode = join(rootBin, "node");
+    await writeFile(plantedNode, "#!/bin/sh\necho NODE_HIJACK >&2\nexit 98\n", "utf8");
+    await chmod(plantedNode, 0o755);
+
+    const safeCodex = join(safeBin, "codex");
+    await writeFile(
+      safeCodex,
+      [
+        "#!/usr/bin/env node",
+        "const args = process.argv.slice(2);",
+        "if (args[0] === '--version') { console.log('codex 2.0.0'); process.exit(0); }",
+        "if (args.includes('--help')) { console.log('codex exec --json'); process.exit(0); }",
+        "process.exit(0);",
+      ].join("\n"),
+      "utf8",
+    );
+    await chmod(safeCodex, 0o755);
+
+    assert.equal(sanitizePath(`${rootBin}${delimiter}${safeBin}`, trustRoot), safeBin);
+    assert.equal(
+      locateSafeBinary("codex", `${rootBin}${delimiter}${safeBin}`, trustRoot),
+      safeCodex,
+    );
+
+    const codex = createBuiltinCatalog().get("codex");
+    assert.ok(codex !== undefined);
+    const check = await probeHarnessCapability(codex, {
+      env: {
+        PATH: [rootBin, safeBin, dirname(process.execPath), "/usr/bin"].join(delimiter),
+      },
+      workspaceDir: trustRoot,
+    });
+    assert.equal(check.ok, true);
+    if (check.ok) {
+      assert.equal(check.resolvedPath, safeCodex);
+    }
+
+    const blockedOverride = resolveHarnessBinary(codex, {
+      env: { PATH: "" },
+      workspaceDir: trustRoot,
+      binaryOverride: plantedCodex,
+      binaryFromCli: false,
+    });
+    assert.equal(blockedOverride.ok, false);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("Windows PATHEXT ordering prefers .exe and .cmd before extensionless npm shell shims", async () => {
+  assert.deepEqual(resolveExecutableSuffixes("win32", ".EXE;.CMD;.BAT"), [
+    ".exe",
+    ".cmd",
+    ".bat",
+    "",
+  ]);
+  assert.deepEqual(resolveExecutableSuffixes("linux", ".EXE;.CMD"), [""]);
+
+  const root = await mkdtemp(join(tmpdir(), "agent-runner-win32-pathext-"));
+  try {
+    const binDir = join(root, "npm-bin");
+    await mkdir(binDir);
+    const bareShim = join(binDir, "codex");
+    const cmdShim = join(binDir, "codex.cmd");
+    const exeBin = join(binDir, "codex.exe");
+    await writeFile(bareShim, "#!/bin/sh\n", "utf8");
+    await writeFile(cmdShim, "@echo off\r\n", "utf8");
+    await writeFile(exeBin, "MZ", "utf8");
+
+    const pickedExe = locateSafeBinary("codex", binDir, undefined, {
+      platform: "win32",
+      pathExt: ".EXE;.CMD;.BAT",
+    });
+    assert.equal(pickedExe, exeBin);
+
+    await rm(exeBin);
+    const pickedCmd = locateSafeBinary("codex", binDir, undefined, {
+      platform: "win32",
+      pathExt: ".EXE;.CMD;.BAT",
+    });
+    assert.equal(pickedCmd, cmdShim);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("probeHarnessCapability enforces minVersion for gemini isolation and degrades cleanly when JSONL unsupported", async () => {
+  assert.equal(compareSemver("0.39.1", "0.39.1"), 0);
+  assert.equal(compareSemver("0.39.0", "0.39.1"), -1);
+  assert.equal(compareSemver("0.40.0", "0.39.1"), 1);
+  assert.equal(compareSemver("1.0.0", "0.39.1"), 1);
+
   const catalog = createBuiltinCatalog();
   const codex = catalog.get("codex");
-  assert.ok(codex !== undefined);
+  const gemini = catalog.get("gemini");
+  assert.ok(codex !== undefined && gemini !== undefined);
 
   const unusedExec: ProcessExecPort = {
     run: async () => fakeResult({ exitCode: 1 }),
   };
-  const missing = await probeProviderCapability(codex, { env: { PATH: "" } }, unusedExec);
+  const missing = await probeHarnessCapability(codex, { env: { PATH: "" } }, unusedExec);
   assert.equal(missing.ok, false);
   if (!missing.ok) {
     assert.equal(missing.exitCode, EXIT_PRECONDITION);
     assert.ok(missing.installHint.startsWith("Install: "));
-    assert.ok(formatMissingProvider(missing).includes("Install: "));
+    assert.ok(formatMissingHarness(missing).includes("Install: "));
   }
 
   const root = await mkdtemp(join(tmpdir(), "agent-runner-probe-"));
@@ -99,8 +214,52 @@ test("probeProviderCapability fails fast exit 2 when missing and degrades to tex
     const binDir = join(root, "bin");
     await mkdir(binDir);
     const codexBin = join(binDir, "codex");
+    const geminiBin = join(binDir, "gemini");
     await writeFile(codexBin, "#!/bin/sh\nexit 0\n", "utf8");
+    await writeFile(geminiBin, "#!/bin/sh\nexit 0\n", "utf8");
     await chmod(codexBin, 0o755);
+    await chmod(geminiBin, 0o755);
+
+    const oldGeminiExec: ProcessExecPort = {
+      async run() {
+        return fakeResult({ stdout: "0.38.9\n" });
+      },
+    };
+    const oldGemini = await probeHarnessCapability(
+      gemini,
+      { env: { PATH: binDir } },
+      oldGeminiExec,
+    );
+    assert.equal(oldGemini.ok, false);
+    if (!oldGemini.ok) {
+      assert.equal(oldGemini.exitCode, EXIT_PRECONDITION);
+      assert.ok(oldGemini.reason.includes("0.39.1"));
+    }
+
+    const unparsableGeminiExec: ProcessExecPort = {
+      async run() {
+        return fakeResult({ stdout: "gemini dev build\n" });
+      },
+    };
+    const unparsableGemini = await probeHarnessCapability(
+      gemini,
+      { env: { PATH: binDir } },
+      unparsableGeminiExec,
+    );
+    assert.equal(unparsableGemini.ok, false);
+
+    const newGeminiExec: ProcessExecPort = {
+      async run(spec) {
+        if (spec.args[0] === "--version") {
+          return fakeResult({ stdout: "0.39.1\n" });
+        }
+        return fakeResult({
+          stdout: "Usage: gemini --output-format stream-json\n",
+        });
+      },
+    };
+    const okGemini = await probeHarnessCapability(gemini, { env: { PATH: binDir } }, newGeminiExec);
+    assert.equal(okGemini.ok, true);
 
     const seenSpecs: ProcessExecSpec[] = [];
     const jsonlExec: ProcessExecPort = {
@@ -114,7 +273,7 @@ test("probeProviderCapability fails fast exit 2 when missing and degrades to tex
         });
       },
     };
-    const okJsonl = await probeProviderCapability(
+    const okJsonl = await probeHarnessCapability(
       codex,
       {
         env: {
@@ -134,8 +293,8 @@ test("probeProviderCapability fails fast exit 2 when missing and degrades to tex
       assert.equal(okJsonl.streamFormat, "jsonl");
       assert.equal(okJsonl.advisories.length, 0);
     }
-    assert.equal(seenSpecs[0]?.env?.HOME, "/tmp/test-home");
-    assert.equal(seenSpecs[0]?.env?.XDG_CONFIG_HOME, "/tmp/xdg");
+    assert.equal(seenSpecs[0]?.env.HOME, "/tmp/test-home");
+    assert.equal(seenSpecs[0]?.env.XDG_CONFIG_HOME, "/tmp/xdg");
     assert.equal(Object.hasOwn(seenSpecs[0]?.env ?? {}, "PROBE_TOKEN"), false);
     assert.equal(Object.hasOwn(seenSpecs[0]?.env ?? {}, "OPENAI_API_KEY"), false);
     assert.equal(Object.hasOwn(seenSpecs[0]?.env ?? {}, "CODEX_API_KEY"), false);
@@ -148,7 +307,7 @@ test("probeProviderCapability fails fast exit 2 when missing and degrades to tex
         return fakeResult({ exitCode: null, aborted: true });
       },
     };
-    const abortedHelp = await probeProviderCapability(
+    const abortedHelp = await probeHarnessCapability(
       codex,
       { env: { PATH: binDir } },
       abortedHelpExec,
@@ -156,21 +315,6 @@ test("probeProviderCapability fails fast exit 2 when missing and degrades to tex
     assert.equal(abortedHelp.ok, false);
     if (!abortedHelp.ok) {
       assert.equal(abortedHelp.reason, "interrupted");
-    }
-
-    const abortedVersionExec: ProcessExecPort = {
-      async run() {
-        return fakeResult({ exitCode: null, aborted: true });
-      },
-    };
-    const abortedVersion = await probeProviderCapability(
-      codex,
-      { env: { PATH: binDir } },
-      abortedVersionExec,
-    );
-    assert.equal(abortedVersion.ok, false);
-    if (!abortedVersion.ok) {
-      assert.equal(abortedVersion.reason, "interrupted");
     }
 
     const timedOutHelpExec: ProcessExecPort = {
@@ -181,7 +325,7 @@ test("probeProviderCapability fails fast exit 2 when missing and degrades to tex
         return fakeResult({ exitCode: null, timedOut: true });
       },
     };
-    const timedOutHelp = await probeProviderCapability(
+    const timedOutHelp = await probeHarnessCapability(
       codex,
       { env: { PATH: binDir } },
       timedOutHelpExec,
@@ -200,7 +344,7 @@ test("probeProviderCapability fails fast exit 2 when missing and degrades to tex
         return fakeResult({ exitCode: 1, stderr: "unknown flag --json" });
       },
     };
-    const degraded = await probeProviderCapability(
+    const degraded = await probeHarnessCapability(
       codex,
       { env: { PATH: binDir } },
       textFallbackExec,
@@ -218,7 +362,7 @@ test("probeProviderCapability fails fast exit 2 when missing and degrades to tex
   }
 });
 
-test("sanitizePath and probes block workspace symlinks to outside interpreters and planted workspace node for env launchers", async () => {
+test("sanitizePath and probes block workspace symlinks to outside interpreters and planted workspace node", async () => {
   const root = await mkdtemp(join(tmpdir(), "agent-runner-path-safety-"));
   try {
     const workspace = join(root, "workspace");
@@ -235,7 +379,7 @@ test("sanitizePath and probes block workspace symlinks to outside interpreters a
 
     const codex = createBuiltinCatalog().get("codex");
     assert.ok(codex !== undefined);
-    const blockedOverride = resolveProviderBinary(codex, {
+    const blockedOverride = resolveHarnessBinary(codex, {
       env: { PATH: "" },
       workspaceDir: workspace,
       binaryOverride: wsSymlink,
@@ -264,7 +408,7 @@ test("sanitizePath and probes block workspace symlinks to outside interpreters a
     const poisonedPath = [workspace, wsBin, safeBin, dirname(process.execPath), "/usr/bin"].join(
       delimiter,
     );
-    const check = await probeProviderCapability(codex, {
+    const check = await probeHarnessCapability(codex, {
       env: { PATH: poisonedPath },
       workspaceDir: workspace,
     });

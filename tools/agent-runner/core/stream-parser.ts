@@ -1,5 +1,8 @@
 import type { AgentEvent, StreamFormat } from "./ports.ts";
 
+const MAX_TOOL_DETAIL_LENGTH = 120;
+const TOOL_DETAIL_FIELDS = ["command", "file_path", "path", "pattern", "query", "url"] as const;
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
@@ -22,6 +25,33 @@ function readNestedText(value: unknown): string | undefined {
     }
   }
   return undefined;
+}
+
+function readToolDetail(input: unknown): string | undefined {
+  if (!isRecord(input)) {
+    return undefined;
+  }
+  for (const field of TOOL_DETAIL_FIELDS) {
+    const value = input[field];
+    if (typeof value === "string" && value.trim().length > 0) {
+      const compact = value.trim().replaceAll(/\s+/g, " ");
+      return compact.length <= MAX_TOOL_DETAIL_LENGTH
+        ? compact
+        : `${compact.slice(0, MAX_TOOL_DETAIL_LENGTH - 3)}...`;
+    }
+  }
+  return undefined;
+}
+
+function readToolLabel(record: Record<string, unknown>, fallback: string): string {
+  const name =
+    typeof record.name === "string" && record.name.length > 0
+      ? record.name
+      : typeof record.tool === "string" && record.tool.length > 0
+        ? record.tool
+        : fallback;
+  const detail = readToolDetail(record.input ?? record.parameters ?? record.args);
+  return detail === undefined ? name : `${name}: ${detail}`;
 }
 
 function classifyCodexItem(
@@ -52,17 +82,6 @@ const ERROR_TYPES: ReadonlySet<string> = new Set(["error", "turn.failed"]);
 const RESULT_TYPES: ReadonlySet<string> = new Set(["turn.completed", "result"]);
 const TOOL_TYPES: ReadonlySet<string> = new Set(["tool_use", "tool_call", "tool_result"]);
 const MESSAGE_TYPES: ReadonlySet<string> = new Set(["assistant", "message", "content_block_delta"]);
-
-function readToolLabel(record: Record<string, unknown>, fallback: string): string {
-  const inputText = readNestedText(record.input);
-  if (inputText !== undefined) {
-    return inputText;
-  }
-  if (typeof record.name === "string") {
-    return record.name;
-  }
-  return typeof record.tool === "string" ? record.tool : fallback;
-}
 
 function classifyContentBlock(
   block: unknown,
@@ -99,6 +118,21 @@ function classifyContentBlocks(
   return events;
 }
 
+function classifyMessageRecord(record: Record<string, unknown>, type: string): AgentEvent {
+  if (typeof record.role === "string" && record.role !== "assistant") {
+    return { kind: "raw", text: readNestedText(record) ?? type, raw: record };
+  }
+  const isDelta = record.delta === true || type === "content_block_delta";
+  const text =
+    readNestedText(record.message) ?? readNestedText(record.delta) ?? readNestedText(record) ?? "";
+  if (text.length === 0) {
+    return { kind: "raw", text: type, raw: record };
+  }
+  return isDelta
+    ? { kind: "message", text, delta: true, raw: record }
+    : { kind: "message", text, raw: record };
+}
+
 function classifyTypedEvent(record: Record<string, unknown>, type: string): readonly AgentEvent[] {
   if (ERROR_TYPES.has(type)) {
     return [
@@ -122,12 +156,7 @@ function classifyTypedEvent(record: Record<string, unknown>, type: string): read
     return classifyContentBlocks(record.message.content, record);
   }
   if (MESSAGE_TYPES.has(type)) {
-    const text =
-      readNestedText(record.message) ??
-      readNestedText(record.delta) ??
-      readNestedText(record) ??
-      "";
-    return [{ kind: "message", text, raw: record }];
+    return [classifyMessageRecord(record, type)];
   }
   return [{ kind: "raw", text: readNestedText(record) ?? type, raw: record }];
 }
@@ -154,12 +183,12 @@ function classifyEnvelope(record: Record<string, unknown>, line: string): AgentE
 }
 
 export function parseStreamLine(line: string, format: StreamFormat): readonly AgentEvent[] {
+  if (format === "text") {
+    return [{ kind: "message", text: line }];
+  }
   const trimmed = line.trim();
   if (trimmed.length === 0) {
     return [];
-  }
-  if (format === "text") {
-    return [{ kind: "message", text: line }];
   }
   if (!trimmed.startsWith("{")) {
     return [{ kind: "raw", text: trimmed }];
@@ -177,6 +206,32 @@ export function parseStreamLine(line: string, format: StreamFormat): readonly Ag
     return classifyTypedEvent(parsed, parsed.type);
   }
   return [classifyEnvelope(parsed, trimmed)];
+}
+
+export function extractFinalText(events: readonly AgentEvent[]): string {
+  const results = events.filter((event) => event.kind === "result" && event.text.length > 0);
+  if (results.length > 0) {
+    return results.map((event) => event.text).join("\n");
+  }
+  const parts: string[] = [];
+  let prevWasDelta = false;
+  for (const event of events) {
+    if (event.kind !== "message") {
+      continue;
+    }
+    if (event.delta === true) {
+      if (prevWasDelta && parts.length > 0) {
+        parts[parts.length - 1] = `${parts[parts.length - 1] ?? ""}${event.text}`;
+      } else {
+        parts.push(event.text);
+        prevWasDelta = true;
+      }
+      continue;
+    }
+    parts.push(event.text);
+    prevWasDelta = false;
+  }
+  return parts.join("\n");
 }
 
 export interface IncrementalStreamParser {
@@ -200,6 +255,9 @@ export function createStreamParser(format: StreamFormat): IncrementalStreamParse
     flush(): readonly AgentEvent[] {
       const remaining = pending;
       pending = "";
+      if (remaining.length === 0) {
+        return [];
+      }
       return parseStreamLine(remaining, format);
     },
   };

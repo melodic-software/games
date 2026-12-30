@@ -1,9 +1,39 @@
 import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import test from "node:test";
 
 import { buildInvocation } from "../core/config-merge.ts";
-import { createBuiltinCatalog } from "../core/provider-catalog.ts";
+import { createBuiltinCatalog } from "../core/harness-catalog.ts";
 import { createNodeProcessExec } from "./process-exec.ts";
+
+const MINIMAL_ENV: Readonly<Record<string, string | undefined>> = {
+  PATH: process.env.PATH,
+};
+
+async function waitForPidDead(pid: number, timeoutMs = 2_000): Promise<boolean> {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    try {
+      process.kill(pid, 0);
+      await new Promise((resolve) => setTimeout(resolve, 25));
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "ESRCH") {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+function forceCleanupPid(pid: number): void {
+  try {
+    process.kill(pid, "SIGKILL");
+  } catch {
+    // Why: process may have exited before cleanup.
+  }
+}
 
 test("process-exec terminates stalled process-group child on timeout without hanging", async () => {
   const exec = createNodeProcessExec();
@@ -11,6 +41,7 @@ test("process-exec terminates stalled process-group child on timeout without han
   const result = await exec.run({
     command: process.execPath,
     args: ["-e", "setInterval(() => {}, 1000)"],
+    env: MINIMAL_ENV,
     timeoutMs: 250,
   });
   const elapsedMs = Date.now() - started;
@@ -18,7 +49,7 @@ test("process-exec terminates stalled process-group child on timeout without han
   assert.ok(elapsedMs < 4_000, `expected quick group teardown, took ${elapsedMs}ms`);
 });
 
-test("process-exec pipes stdin and actually removes metered API env vars from child process.env by default", async () => {
+test("process-exec pipes stdin and removes metered API env vars from child process.env by default", async () => {
   const exec = createNodeProcessExec();
   const codex = createBuiltinCatalog().get("codex");
   assert.ok(codex !== undefined);
@@ -50,7 +81,7 @@ test("process-exec pipes stdin and actually removes metered API env vars from ch
       LANG: "C.UTF-8",
       OPENAI_API_KEY: "test-metered-key",
       CODEX_API_KEY: "test-codex-key",
-      ANTHROPIC_API_KEY: "test-other-provider",
+      ANTHROPIC_API_KEY: "test-other-harness",
       UNRELATED_SECRET: "must-strip",
     },
   });
@@ -88,7 +119,7 @@ test("process-exec pipes stdin and actually removes metered API env vars from ch
       LANG: "C.UTF-8",
       OPENAI_API_KEY: "test-metered-key",
       CODEX_API_KEY: "test-codex-key",
-      ANTHROPIC_API_KEY: "test-other-provider",
+      ANTHROPIC_API_KEY: "test-other-harness",
       UNRELATED_SECRET: "must-strip",
     },
   });
@@ -117,6 +148,7 @@ test("process-exec truncates and stops child when stdout or stderr exceeds maxBy
   const stdoutRes = await exec.run({
     command: process.execPath,
     args: ["-e", "process.stdout.write('x'.repeat(20_000))"],
+    env: MINIMAL_ENV,
     maxBytes: 256,
     timeoutMs: 5_000,
   });
@@ -126,6 +158,7 @@ test("process-exec truncates and stops child when stdout or stderr exceeds maxBy
   const stderrRes = await exec.run({
     command: process.execPath,
     args: ["-e", "process.stderr.write('e'.repeat(20_000))"],
+    env: MINIMAL_ENV,
     maxBytes: 256,
     timeoutMs: 5_000,
   });
@@ -146,54 +179,167 @@ test("process-exec decodes multibyte UTF-8 characters cleanly across split stdou
   const res = await exec.run({
     command: process.execPath,
     args: ["-e", script],
+    env: MINIMAL_ENV,
     timeoutMs: 5_000,
     onStdoutChunk: (chunk) => received.push(chunk),
   });
   assert.equal(res.exitCode, 0);
+  assert.equal(res.signal, null);
   assert.equal(received.join(""), "café 🚀 done");
   assert.equal(received.join("").includes("\uFFFD"), false);
 });
 
-test("process-exec SIGKILLs SIGTERM-ignoring grandchild with ignored stdio when group leader exits early", {
+test("process-exec handles missing cwd without misreporting missingBinary, captures sync spawn errors, and records terminating signal", async () => {
+  const exec = createNodeProcessExec();
+  const missingCwd = await exec.run({
+    command: process.execPath,
+    args: ["-e", "process.exit(0)"],
+    cwd: join(tmpdir(), `agent-runner-does-not-exist-${Date.now()}`),
+    env: MINIMAL_ENV,
+    timeoutMs: 5_000,
+  });
+  assert.equal(missingCwd.exitCode, null);
+  assert.equal(missingCwd.missingBinary, false);
+  assert.ok(missingCwd.stderr.length > 0);
+
+  const syncSpawnError = await exec.run({
+    command: process.execPath,
+    args: ["bad\x00nul-arg"],
+    env: MINIMAL_ENV,
+    timeoutMs: 5_000,
+  });
+  assert.equal(syncSpawnError.exitCode, null);
+  assert.equal(syncSpawnError.missingBinary, false);
+  assert.ok(syncSpawnError.stderr.length > 0);
+
+  if (process.platform !== "win32") {
+    const killed = await exec.run({
+      command: process.execPath,
+      args: ["-e", "process.kill(process.pid, 'SIGKILL')"],
+      env: MINIMAL_ENV,
+      timeoutMs: 5_000,
+    });
+    assert.equal(killed.exitCode, null);
+    assert.equal(killed.signal, "SIGKILL");
+  }
+});
+
+test("process-exec SIGKILLs lingering grandchild with ignored stdio even after leader exits 0 normally", {
   skip: process.platform === "win32",
 }, async () => {
   const exec = createNodeProcessExec();
   const leaderScript = [
     "const { spawn } = require('node:child_process');",
-    "const grandchild = spawn(process.execPath, ['-e', \"process.on('SIGTERM', () => {}); setInterval(() => {}, 1000);\"], { stdio: 'ignore' });",
+    "const grandchild = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore' });",
     "process.stdout.write(String(grandchild.pid) + '\\n');",
-    "process.on('SIGTERM', () => process.exit(0));",
-    "setInterval(() => {}, 1000);",
+    "process.exit(0);",
   ].join(" ");
   const res = await exec.run({
     command: process.execPath,
     args: ["-e", leaderScript],
-    timeoutMs: 300,
+    env: MINIMAL_ENV,
+    timeoutMs: 5_000,
   });
-  assert.equal(res.timedOut, true);
+  assert.equal(res.exitCode, 0);
   const grandchildPid = Number(res.stdout.trim());
   assert.ok(Number.isInteger(grandchildPid) && grandchildPid > 1);
-  let alive = true;
-  const deadline = Date.now() + 1_000;
+  let dead = false;
   try {
-    while (Date.now() < deadline) {
-      try {
-        process.kill(grandchildPid, 0);
-        await new Promise((resolve) => setTimeout(resolve, 25));
-      } catch (error) {
-        if ((error as NodeJS.ErrnoException).code === "ESRCH") {
-          alive = false;
-          break;
-        }
-      }
-    }
-    assert.equal(alive, false, `expected grandchild PID ${grandchildPid} to be killed`);
+    dead = await waitForPidDead(grandchildPid, 1_500);
+    assert.equal(
+      dead,
+      true,
+      `expected grandchild PID ${grandchildPid} to be killed on normal exit`,
+    );
   } finally {
-    if (alive) {
-      try {
-        process.kill(grandchildPid, "SIGKILL");
-      } catch {
-        // Why: grandchild may have exited between the liveness poll and cleanup.
+    if (!dead) {
+      forceCleanupPid(grandchildPid);
+    }
+  }
+});
+
+test("process-exec settles within bound when a setsid/detached grandchild inherits stdout and outlives group SIGKILL", {
+  skip: process.platform === "win32",
+}, async () => {
+  const exec = createNodeProcessExec();
+  const leaderScript = [
+    "const { spawn } = require('node:child_process');",
+    "const grandchild = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { detached: true, stdio: ['ignore', 'inherit', 'inherit'] });",
+    "grandchild.unref();",
+    "process.stdout.write(String(grandchild.pid) + '\\n');",
+    "setInterval(() => {}, 1000);",
+  ].join(" ");
+  const started = Date.now();
+  const res = await exec.run({
+    command: process.execPath,
+    args: ["-e", leaderScript],
+    env: MINIMAL_ENV,
+    timeoutMs: 250,
+  });
+  const elapsedMs = Date.now() - started;
+  const grandchildPid = Number(res.stdout.trim());
+  try {
+    assert.equal(res.timedOut, true);
+    assert.ok(
+      elapsedMs < 4_000,
+      `expected bounded settle despite detached pipe holder, took ${elapsedMs}ms`,
+    );
+    assert.ok(Number.isInteger(grandchildPid) && grandchildPid > 1);
+  } finally {
+    if (Number.isInteger(grandchildPid) && grandchildPid > 1) {
+      forceCleanupPid(grandchildPid);
+    }
+  }
+});
+
+test("process-exec tears down detached child process group on SIGINT, SIGTERM, and SIGHUP", {
+  skip: process.platform === "win32",
+}, async () => {
+  const execModuleUrl = new URL("./process-exec.ts", import.meta.url).href;
+  for (const sig of ["SIGINT", "SIGTERM", "SIGHUP"] as const) {
+    const runnerCode = [
+      `const { createNodeProcessExec } = await import(${JSON.stringify(execModuleUrl)});`,
+      "const exec = createNodeProcessExec();",
+      "await exec.run({",
+      "  command: process.execPath,",
+      "  args: ['-e', 'console.log(process.pid); setInterval(() => {}, 1000);'],",
+      "  env: { PATH: process.env.PATH },",
+      "  timeoutMs: 30_000,",
+      "  onStdoutChunk: (chunk) => process.stdout.write(chunk),",
+      "});",
+    ].join("\n");
+    const helper = spawn(process.execPath, ["--input-type=module", "-e", runnerCode], {
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    let childPid = 0;
+    try {
+      childPid = await new Promise<number>((resolve, reject) => {
+        let buf = "";
+        const timer = setTimeout(
+          () => reject(new Error(`timed out waiting for child pid (${sig})`)),
+          5_000,
+        );
+        helper.stdout.on("data", (chunk: Buffer) => {
+          buf += chunk.toString("utf8");
+          const line = buf.split("\n")[0]?.trim() ?? "";
+          const parsed = Number(line);
+          if (Number.isInteger(parsed) && parsed > 1) {
+            clearTimeout(timer);
+            resolve(parsed);
+          }
+        });
+        helper.on("exit", (code) => {
+          clearTimeout(timer);
+          reject(new Error(`helper exited early with ${code} (${sig})`));
+        });
+      });
+      helper.kill(sig);
+      const dead = await waitForPidDead(childPid, 3_000);
+      assert.equal(dead, true, `expected child PID ${childPid} to be torn down on ${sig}`);
+    } finally {
+      helper.kill("SIGKILL");
+      if (childPid > 1) {
+        forceCleanupPid(childPid);
       }
     }
   }

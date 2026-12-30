@@ -3,6 +3,7 @@ import {
   buildSanitizedChildEnv,
   isSafeModelName,
   isSandboxMode,
+  MAX_ARGV_PROMPT_BYTES,
   PreconditionError,
   parsePositiveInt,
 } from "./invocation.ts";
@@ -16,165 +17,37 @@ import type {
   SandboxMode,
   TrustedPolicy,
 } from "./ports.ts";
+import {
+  ALLOWED_REPO_KEYS,
+  formatUntrustedKey,
+  PRIVILEGED_REPO_KEYS,
+  parseUntrustedRepoConfig,
+  type RepoConfigParseResult,
+} from "./repo-config.ts";
 import { defaultTrustedPolicy, parseTrustedPolicy } from "./trusted-policy.ts";
 
 export {
+  ALLOWED_REPO_KEYS,
   buildInvocation,
   buildSanitizedChildEnv,
   defaultTrustedPolicy,
+  formatUntrustedKey,
   isSafeModelName,
   isSandboxMode,
+  MAX_ARGV_PROMPT_BYTES,
+  PRIVILEGED_REPO_KEYS,
   PreconditionError,
   parsePositiveInt,
   parseTrustedPolicy,
+  parseUntrustedRepoConfig,
+  type RepoConfigParseResult,
 };
-
-const PROVIDER_ID_RE = /^[a-z][a-z0-9-]*$/;
-const SAFE_REPO_SANDBOXES: ReadonlySet<string> = new Set(["read-only", "workspace-write"]);
-const MAX_DISPLAY_KEY_LENGTH = 80;
 
 export const SANDBOX_RANK: Readonly<Record<SandboxMode, number>> = {
   "read-only": 0,
   "workspace-write": 1,
   unsandboxed: 2,
 };
-
-function escapeControlChars(text: string): string {
-  let result = "";
-  for (let i = 0; i < text.length; i += 1) {
-    const code = text.charCodeAt(i);
-    if (code <= 0x1f || (code >= 0x7f && code <= 0x9f)) {
-      result += `\\u${code.toString(16).padStart(4, "0")}`;
-    } else {
-      result += text[i];
-    }
-  }
-  return result;
-}
-
-export function formatUntrustedKey(key: string): string {
-  const escaped = escapeControlChars(JSON.stringify(key));
-  if (escaped.length <= MAX_DISPLAY_KEY_LENGTH) {
-    return escaped;
-  }
-  return `${escaped.slice(0, MAX_DISPLAY_KEY_LENGTH - 4)}..."`;
-}
-
-export const ALLOWED_REPO_KEYS: ReadonlySet<string> = new Set([
-  "defaultProvider",
-  "defaultModel",
-  "defaultTimeoutSeconds",
-  "defaultSandbox",
-]);
-
-export const PRIVILEGED_REPO_KEYS: ReadonlySet<string> = new Set([
-  "binaryPath",
-  "binaryOverrides",
-  "unsandboxed",
-  "allowUnsandboxed",
-  "allowMeteredApi",
-  "extraArgs",
-  "env",
-  "envOverrides",
-  "shell",
-  "command",
-  "__proto__",
-  "constructor",
-  "prototype",
-]);
-
-export interface RepoConfigParseResult {
-  readonly config: RepoLocalConfig;
-  readonly warnings: readonly ConfigWarning[];
-  readonly rejectedKeys: readonly string[];
-}
-
-interface MutableRepoConfig {
-  defaultProvider?: string;
-  defaultModel?: string;
-  defaultTimeoutSeconds?: number;
-  defaultSandbox?: SafeSandboxMode;
-}
-
-function applyRepoField(
-  key: string,
-  value: unknown,
-  maxTimeoutSeconds: number,
-  target: MutableRepoConfig,
-  warnings: ConfigWarning[],
-): boolean {
-  if (key === "defaultProvider" && typeof value === "string" && PROVIDER_ID_RE.test(value)) {
-    target.defaultProvider = value;
-    return true;
-  }
-  if (key === "defaultModel" && typeof value === "string" && isSafeModelName(value)) {
-    target.defaultModel = value;
-    return true;
-  }
-  if (
-    key === "defaultTimeoutSeconds" &&
-    typeof value === "number" &&
-    Number.isInteger(value) &&
-    value >= 1
-  ) {
-    target.defaultTimeoutSeconds = Math.min(value, maxTimeoutSeconds);
-    return true;
-  }
-  if (key === "defaultSandbox" && typeof value === "string" && SAFE_REPO_SANDBOXES.has(value)) {
-    target.defaultSandbox = value as SafeSandboxMode;
-    return true;
-  }
-  const blockedUnsandboxed = key === "defaultSandbox" && value === "unsandboxed";
-  warnings.push({
-    code: blockedUnsandboxed ? "blocked_unsandboxed" : "invalid_repo_value",
-    key,
-    message: blockedUnsandboxed
-      ? "repo config cannot select unsandboxed mode; blocked"
-      : `repo config ${key} failed validation; ignored`,
-  });
-  return false;
-}
-
-export function parseUntrustedRepoConfig(
-  raw: unknown,
-  maxTimeoutSeconds = 3600,
-): RepoConfigParseResult {
-  if (raw === undefined || raw === null) {
-    return { config: {}, warnings: [], rejectedKeys: [] };
-  }
-  if (typeof raw !== "object" || Array.isArray(raw)) {
-    return {
-      config: {},
-      warnings: [
-        {
-          code: "invalid_repo_value",
-          key: "<root>",
-          message: "repo config must be a JSON record; ignored",
-        },
-      ],
-      rejectedKeys: ["<root>"],
-    };
-  }
-  const doc = raw as Record<string, unknown>;
-  const warnings: ConfigWarning[] = [];
-  const rejectedKeys: string[] = [];
-  const safe: MutableRepoConfig = {};
-  for (const key of Object.getOwnPropertyNames(doc)) {
-    if (PRIVILEGED_REPO_KEYS.has(key) || !ALLOWED_REPO_KEYS.has(key)) {
-      rejectedKeys.push(key);
-      warnings.push({
-        code: "blocked_privileged_key",
-        key,
-        message: `repo config key ${formatUntrustedKey(key)} is blocked by trust boundary`,
-      });
-      continue;
-    }
-    if (!applyRepoField(key, doc[key], maxTimeoutSeconds, safe, warnings)) {
-      rejectedKeys.push(key);
-    }
-  }
-  return { config: safe, warnings, rejectedKeys };
-}
 
 function resolveEffectiveSandbox(
   trusted: TrustedPolicy,
@@ -203,27 +76,69 @@ function resolveEffectiveSandbox(
   return repoSandbox;
 }
 
-function resolveEffectiveProvider(
+function resolveEffectiveHarness(
   trusted: TrustedPolicy,
-  repoProvider: string | undefined,
-  cliProvider: string | undefined,
+  repoHarness: string | undefined,
+  cliHarness: string | undefined,
   warnings: ConfigWarning[],
 ): string {
-  if (cliProvider !== undefined) {
-    return cliProvider;
+  if (cliHarness !== undefined) {
+    return cliHarness;
   }
-  if (repoProvider === undefined || repoProvider === trusted.defaultProvider) {
-    return trusted.defaultProvider;
+  if (repoHarness === undefined || repoHarness === trusted.defaultHarness) {
+    return trusted.defaultHarness;
   }
-  if (!trusted.allowRepoProviderOverride) {
+  if (!trusted.allowRepoHarnessOverride) {
     warnings.push({
-      code: "blocked_provider_override",
-      key: "defaultProvider",
-      message: `repo config cannot switch provider from "${trusted.defaultProvider}" to "${repoProvider}"; keeping "${trusted.defaultProvider}"`,
+      code: "blocked_harness_override",
+      key: "defaultHarness",
+      message: `repo config cannot switch harness from "${trusted.defaultHarness}" to "${repoHarness}"; keeping "${trusted.defaultHarness}"`,
     });
-    return trusted.defaultProvider;
+    return trusted.defaultHarness;
   }
-  return repoProvider;
+  return repoHarness;
+}
+
+function resolveEffectiveModel(
+  trusted: TrustedPolicy,
+  repo: RepoLocalConfig,
+  cliModel: string | undefined,
+  effectiveHarness: string,
+  warnings: ConfigWarning[],
+): string | undefined {
+  if (cliModel !== undefined) {
+    return cliModel;
+  }
+  if (repo.defaultModel === undefined) {
+    return undefined;
+  }
+  const repoTargetHarness = repo.defaultHarness ?? trusted.defaultHarness;
+  if (effectiveHarness !== repoTargetHarness) {
+    warnings.push({
+      code: "dropped_repo_model",
+      key: "defaultModel",
+      message: `repo config defaultModel "${repo.defaultModel}" applies to harness "${repoTargetHarness}", not "${effectiveHarness}"; ignored`,
+    });
+    return undefined;
+  }
+  return repo.defaultModel;
+}
+
+function resolveEffectiveTimeout(
+  trusted: TrustedPolicy,
+  repoTimeout: number | undefined,
+  cliTimeout: number | undefined,
+  warnings: ConfigWarning[],
+): number {
+  if (cliTimeout !== undefined && cliTimeout > trusted.maxTimeoutSeconds) {
+    warnings.push({
+      code: "clamped_timeout",
+      key: "timeout",
+      message: `--timeout (${cliTimeout}s) exceeds maxTimeoutSeconds (${trusted.maxTimeoutSeconds}s); clamped to ${trusted.maxTimeoutSeconds}s`,
+    });
+  }
+  const rawTimeout = cliTimeout ?? repoTimeout ?? trusted.defaultTimeoutSeconds;
+  return Math.min(Math.max(1, rawTimeout), trusted.maxTimeoutSeconds);
 }
 
 export function mergeConfigs(
@@ -232,35 +147,43 @@ export function mergeConfigs(
   cli: CliOverrides = {},
 ): MergedConfigResult {
   const parsedRepo = parseUntrustedRepoConfig(repoRaw, trusted.maxTimeoutSeconds);
-  const warnings: ConfigWarning[] = [...parsedRepo.warnings];
-  const provider = resolveEffectiveProvider(
+  const warnings: ConfigWarning[] =
+    cli.timeoutSeconds === undefined
+      ? [...parsedRepo.warnings]
+      : parsedRepo.warnings.filter(
+          (w) => !(w.code === "clamped_timeout" && w.key === "defaultTimeoutSeconds"),
+        );
+  const harness = resolveEffectiveHarness(
     trusted,
-    parsedRepo.config.defaultProvider,
-    cli.provider,
+    parsedRepo.config.defaultHarness,
+    cli.harness,
     warnings,
   );
-  const model = cli.model ?? parsedRepo.config.defaultModel;
-  const rawTimeout =
-    cli.timeoutSeconds ?? parsedRepo.config.defaultTimeoutSeconds ?? trusted.defaultTimeoutSeconds;
-  const timeoutSeconds = Math.min(Math.max(1, rawTimeout), trusted.maxTimeoutSeconds);
+  const model = resolveEffectiveModel(trusted, parsedRepo.config, cli.model, harness, warnings);
+  const timeoutSeconds = resolveEffectiveTimeout(
+    trusted,
+    parsedRepo.config.defaultTimeoutSeconds,
+    cli.timeoutSeconds,
+    warnings,
+  );
   const sandbox = resolveEffectiveSandbox(
     trusted,
     parsedRepo.config.defaultSandbox,
     cli.sandbox,
     warnings,
   );
-  const trustedBinary = Object.hasOwn(trusted.binaryOverrides, provider)
-    ? trusted.binaryOverrides[provider]
+  const trustedBinary = Object.hasOwn(trusted.binaryOverrides, harness)
+    ? trusted.binaryOverrides[harness]
     : undefined;
   const binaryOverride = cli.binaryPath ?? trustedBinary;
-  let binaryOverrideSource: "cli" | "trusted-config" | undefined;
-  if (cli.binaryPath !== undefined) {
-    binaryOverrideSource = "cli";
-  } else if (trustedBinary !== undefined) {
-    binaryOverrideSource = "trusted-config";
-  }
+  const binaryOverrideSource =
+    cli.binaryPath === undefined
+      ? trustedBinary === undefined
+        ? undefined
+        : "trusted-config"
+      : "cli";
   const effective: EffectiveConfig = {
-    provider,
+    harness,
     ...(model === undefined ? {} : { model }),
     timeoutSeconds,
     sandbox,

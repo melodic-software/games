@@ -4,34 +4,60 @@ import { buildSanitizedChildEnv, hasControlChar } from "../core/invocation.ts";
 import type {
   CapabilityAdvisory,
   CapabilityProbePort,
+  HarnessCapabilityCheck,
+  HarnessDescriptor,
   ProbeOptions,
   ProcessExecPort,
-  ProviderCapabilityCheck,
-  ProviderDescriptor,
   StreamFormat,
 } from "../core/ports.ts";
 import {
+  assertExistingDirectory,
   isPathInsideWorkspace,
   isRegularExecutable,
   locateSafeBinary,
+  resolveExecutableSuffixes,
+  resolveWorkspaceTrustRoot,
   sanitizeEnvWithPath,
   sanitizePath,
 } from "./path-safety.ts";
 import { createNodeProcessExec } from "./process-exec.ts";
 
-export { isPathInsideWorkspace, locateSafeBinary, sanitizeEnvWithPath, sanitizePath };
+export {
+  assertExistingDirectory,
+  isPathInsideWorkspace,
+  locateSafeBinary,
+  resolveExecutableSuffixes,
+  resolveWorkspaceTrustRoot,
+  sanitizeEnvWithPath,
+  sanitizePath,
+};
 
 export const EXIT_PRECONDITION = 2;
 
 const PROBE_TIMEOUT_MS = 8_000;
 const VERSION_RE = /(\d+(?:\.\d+)+)/;
+const WIN32_BATCH_SHIM_RE = /\.(?:cmd|bat)$/i;
 
 type BinaryResolution =
   | { readonly ok: true; readonly resolvedPath: string }
   | { readonly ok: false; readonly reason: string };
 
-export function resolveProviderBinary(
-  descriptor: ProviderDescriptor,
+export function compareSemver(actual: string, minimum: string): number {
+  const aParts = actual.split(".").map((part) => Number(part));
+  const bParts = minimum.split(".").map((part) => Number(part));
+  const len = Math.max(aParts.length, bParts.length, 3);
+  for (let i = 0; i < len; i += 1) {
+    const a = aParts[i] ?? 0;
+    const b = bParts[i] ?? 0;
+    if (a !== b) {
+      return a < b ? -1 : 1;
+    }
+  }
+  return 0;
+}
+
+export function resolveHarnessBinary(
+  descriptor: HarnessDescriptor,
   options: ProbeOptions,
 ): BinaryResolution {
   if (options.binaryOverride !== undefined) {
@@ -65,7 +91,8 @@ export function resolveProviderBinary(
     return { ok: true, resolvedPath: resolved };
   }
   const pathEnv = options.env.PATH ?? options.env.Path ?? "";
-  const located = locateSafeBinary(descriptor.binary, pathEnv, options.workspaceDir);
+  const pathExt = options.env.PATHEXT ?? options.env.PathExt;
+  const located = locateSafeBinary(descriptor.binary, pathEnv, options.workspaceDir, { pathExt });
   if (located === undefined) {
     return {
       ok: false,
@@ -84,7 +111,7 @@ type StreamProbeOutcome =
     };
 
 async function probeStreamCapability(
-  descriptor: ProviderDescriptor,
+  descriptor: HarnessDescriptor,
   resolvedPath: string,
   exec: ProcessExecPort,
   env: Readonly<Record<string, string | undefined>>,
@@ -129,12 +156,12 @@ async function probeStreamCapability(
 }
 
 function failedCheck(
-  descriptor: ProviderDescriptor,
+  descriptor: HarnessDescriptor,
   reason: string,
-): Extract<ProviderCapabilityCheck, { ok: false }> {
+): Extract<HarnessCapabilityCheck, { ok: false }> {
   return {
     ok: false,
-    providerId: descriptor.id,
+    harnessId: descriptor.id,
     binary: descriptor.binary,
     mode: "required_fail_fast",
     exitCode: EXIT_PRECONDITION,
@@ -144,20 +171,42 @@ function failedCheck(
   };
 }
 
-export async function probeProviderCapability(
-  descriptor: ProviderDescriptor,
+function checkMinimumVersion(
+  descriptor: HarnessDescriptor,
+  version: string | undefined,
+): string | undefined {
+  if (descriptor.minVersion === undefined) {
+    return undefined;
+  }
+  if (version === undefined) {
+    return `unable to parse ${descriptor.binary} version; requires >= ${descriptor.minVersion} for safe headless isolation`;
+  }
+  if (compareSemver(version, descriptor.minVersion) < 0) {
+    return `${descriptor.binary} version ${version} is below minimum required ${descriptor.minVersion} for safe headless isolation`;
+  }
+  return undefined;
+}
+
+export async function probeHarnessCapability(
+  descriptor: HarnessDescriptor,
   options: ProbeOptions,
   exec: ProcessExecPort = createNodeProcessExec(),
-): Promise<ProviderCapabilityCheck> {
-  const resolved = resolveProviderBinary(descriptor, options);
+): Promise<HarnessCapabilityCheck> {
+  const resolved = resolveHarnessBinary(descriptor, options);
   if (!resolved.ok) {
     return failedCheck(descriptor, resolved.reason);
   }
-  const probeEnv = buildSanitizedChildEnv(
-    sanitizeEnvWithPath(options.env, options.workspaceDir),
-    descriptor.meteredApiEnvVars,
-    false,
-  ).env;
+  if (process.platform === "win32" && WIN32_BATCH_SHIM_RE.test(resolved.resolvedPath)) {
+    return failedCheck(
+      descriptor,
+      `Windows batch shim "${resolved.resolvedPath}" cannot be executed safely with shell: false; use a native .exe binary`,
+    );
+  }
+  const probeEnv = buildSanitizedChildEnv(sanitizeEnvWithPath(options.env, options.workspaceDir), {
+    meteredVars: descriptor.meteredApiEnvVars,
+    subscriptionVars: [],
+    allowMeteredApi: false,
+  }).env;
   const versionRun = await exec.run({
     command: resolved.resolvedPath,
     args: descriptor.versionArgs,
@@ -176,13 +225,17 @@ export async function probeProviderCapability(
     return failedCheck(descriptor, detail);
   }
   const version = VERSION_RE.exec(`${versionRun.stdout}\n${versionRun.stderr}`)?.[1];
+  const minVersionError = checkMinimumVersion(descriptor, version);
+  if (minVersionError !== undefined) {
+    return failedCheck(descriptor, minVersionError);
+  }
   const stream = await probeStreamCapability(descriptor, resolved.resolvedPath, exec, probeEnv);
   if (stream.aborted) {
     return failedCheck(descriptor, "interrupted");
   }
   return {
     ok: true,
-    providerId: descriptor.id,
+    harnessId: descriptor.id,
     binary: descriptor.binary,
     mode: "required_fail_fast",
     resolvedPath: resolved.resolvedPath,
@@ -196,14 +249,14 @@ export function createNodeCapabilityProbe(
   exec: ProcessExecPort = createNodeProcessExec(),
 ): CapabilityProbePort {
   return {
-    probeProvider: (descriptor, options) => probeProviderCapability(descriptor, options, exec),
+    probeHarness: (descriptor, options) => probeHarnessCapability(descriptor, options, exec),
   };
 }
 
-export const formatMissingProvider = (
-  check: Extract<ProviderCapabilityCheck, { ok: false }>,
+export const formatMissingHarness = (
+  check: Extract<HarnessCapabilityCheck, { ok: false }>,
 ): string =>
-  `Missing required provider "${check.providerId}" (${check.binary}): ${check.reason}\n${check.installHint}`;
+  `Missing required harness "${check.harnessId}" (${check.binary}): ${check.reason}\n${check.installHint}`;
 
 export const formatCapabilityAdvisory = (advisory: CapabilityAdvisory): string =>
   `advisory [${advisory.code}]: ${advisory.preferred} unavailable (${advisory.reason}); using ${advisory.fallback}. ${advisory.installHint}`;

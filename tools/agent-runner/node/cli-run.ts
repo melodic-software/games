@@ -1,112 +1,114 @@
-import { resolve } from "node:path";
-
-import {
-  buildInvocation,
-  isSafeModelName,
-  isSandboxMode,
-  mergeConfigs,
-  PreconditionError,
-  parsePositiveInt,
-} from "../core/config-merge.ts";
-import type { AgentEvent, SandboxMode } from "../core/ports.ts";
+import { buildInvocation, mergeConfigs, PreconditionError } from "../core/config-merge.ts";
+import type {
+  AgentEvent,
+  ConfigWarning,
+  EffectiveConfig,
+  HarnessDescriptor,
+  InvocationPlan,
+} from "../core/ports.ts";
 import { createStreamParser } from "../core/stream-parser.ts";
-import { type CliRuntime, readCliOptions, rejectUsage, writeJson } from "./cli-handlers.ts";
+import { type CliRuntime, rejectUsage, writeJson } from "./cli-handlers.ts";
 import { emitRunResult } from "./cli-output.ts";
 import {
+  materializeIsolationSettings,
+  type ParsedRunFlags,
+  parseRunFlags,
+  resolvePrompt,
+} from "./cli-run-flags.ts";
+import {
+  assertExistingDirectory,
   EXIT_PRECONDITION,
   formatCapabilityAdvisory,
-  formatMissingProvider,
+  formatMissingHarness,
+  resolveWorkspaceTrustRoot,
   sanitizeEnvWithPath,
 } from "./preflight.ts";
 
-interface ParsedRunFlags {
-  readonly provider?: string | undefined;
-  readonly prompt?: string | undefined;
-  readonly promptFile?: string | undefined;
-  readonly cwd: string;
-  readonly model?: string | undefined;
-  readonly sandbox?: SandboxMode | undefined;
-  readonly timeoutSeconds?: number | undefined;
-  readonly binaryPath?: string | undefined;
-  readonly configPath?: string | undefined;
-  readonly allowMeteredApi: boolean;
-  readonly json: boolean;
-  readonly jsonl: boolean;
+function emitWarning(rt: CliRuntime, warning: ConfigWarning): void {
+  rt.stderr(`warning [${warning.code}]: ${warning.message}\n`);
 }
 
-function parseRunFlags(args: readonly string[], rt: CliRuntime): ParsedRunFlags | undefined {
-  const flags = readCliOptions(args, {
-    provider: { type: "string" },
-    prompt: { type: "string" },
-    "prompt-file": { type: "string" },
-    cwd: { type: "string" },
-    model: { type: "string" },
-    sandbox: { type: "string" },
-    timeout: { type: "string" },
-    binary: { type: "string" },
-    config: { type: "string" },
-    "allow-metered-api": { type: "boolean", default: false },
-    json: { type: "boolean", default: false },
-    jsonl: { type: "boolean", default: false },
-  });
-  if (flags.json && flags.jsonl) {
-    rejectUsage(rt, "run accepts at most one of --json or --jsonl");
-    return undefined;
-  }
-  if (flags.prompt !== undefined && flags["prompt-file"] !== undefined) {
-    rejectUsage(rt, "run accepts at most one of --prompt or --prompt-file");
-    return undefined;
-  }
-  if (flags.sandbox !== undefined && !isSandboxMode(flags.sandbox)) {
-    rejectUsage(
-      rt,
-      `invalid --sandbox "${flags.sandbox}" (use read-only, workspace-write, unsandboxed)`,
-    );
-    return undefined;
-  }
-  const timeoutSeconds = flags.timeout === undefined ? undefined : parsePositiveInt(flags.timeout);
-  if (flags.timeout !== undefined && timeoutSeconds === undefined) {
-    rejectUsage(rt, `invalid --timeout "${flags.timeout}" (must be a positive integer)`);
-    return undefined;
-  }
-  if (flags.model !== undefined && !isSafeModelName(flags.model)) {
-    rejectUsage(rt, `invalid --model "${flags.model}"`);
-    return undefined;
-  }
-  return {
-    provider: flags.provider,
-    prompt: flags.prompt,
-    promptFile: flags["prompt-file"],
-    cwd: flags.cwd === undefined ? rt.cwd : resolve(rt.cwd, flags.cwd),
-    model: flags.model,
-    sandbox: flags.sandbox,
-    timeoutSeconds,
-    binaryPath: flags.binary,
-    configPath: flags.config,
-    allowMeteredApi: Boolean(flags["allow-metered-api"]),
-    json: Boolean(flags.json),
-    jsonl: Boolean(flags.jsonl),
-  };
-}
-
-async function resolvePrompt(req: ParsedRunFlags, rt: CliRuntime): Promise<string | undefined> {
-  if (req.prompt !== undefined) {
-    return req.prompt;
-  }
-  if (req.promptFile !== undefined) {
-    try {
-      return await rt.readPromptFile(resolve(rt.cwd, req.promptFile));
-    } catch (error) {
-      if (error instanceof PreconditionError) {
-        throw error;
+function buildInvocationPlan(
+  descriptor: HarnessDescriptor,
+  req: ParsedRunFlags,
+  rt: CliRuntime,
+  input: Parameters<typeof buildInvocation>[1],
+): InvocationPlan | undefined {
+  try {
+    return buildInvocation(descriptor, input);
+  } catch (error) {
+    if (error instanceof PreconditionError) {
+      if (req.json) {
+        writeJson(rt, {
+          ok: false,
+          exitCode: EXIT_PRECONDITION,
+          error: error.message,
+        });
       }
-      const detail = error instanceof Error ? error.message : String(error);
-      throw new PreconditionError(`failed to read --prompt-file "${req.promptFile}": ${detail}`, {
-        cause: error,
-      });
+      rt.stderr(`agent-runner: ${error.message}\n`);
+      return undefined;
     }
+    throw error;
   }
-  return rt.readStdin();
+}
+
+async function runPreparedPlan(
+  req: ParsedRunFlags,
+  rt: CliRuntime,
+  context: {
+    readonly descriptor: HarnessDescriptor;
+    readonly effective: EffectiveConfig;
+    readonly plan: InvocationPlan;
+    readonly warnings: readonly ConfigWarning[];
+    readonly advisories: Parameters<typeof emitRunResult>[2]["advisories"];
+  },
+): Promise<number> {
+  const isolation = await materializeIsolationSettings(context.descriptor);
+  const parser = createStreamParser(context.plan.streamFormat);
+  const events: AgentEvent[] = [];
+  const collect = (batch: readonly AgentEvent[]): void => {
+    for (const event of batch) {
+      events.push(event);
+      if (req.jsonl) {
+        rt.stdout(`${JSON.stringify(event)}\n`);
+      }
+    }
+  };
+  let outcome: Awaited<ReturnType<CliRuntime["exec"]["run"]>>;
+  try {
+    outcome = await rt.exec.run({
+      command: context.plan.binary,
+      args: context.plan.args,
+      cwd: req.cwd,
+      env: { ...context.plan.env, ...isolation.envOverlay },
+      stdinPayload: context.plan.stdinPayload,
+      timeoutMs: context.effective.timeoutSeconds * 1000,
+      maxBytes: context.effective.maxOutputBytes,
+      onStdoutChunk: (chunk) => collect(parser.push(chunk)),
+    });
+  } finally {
+    await isolation.cleanup();
+  }
+  collect(parser.flush());
+  const ok =
+    !outcome.missingBinary &&
+    !outcome.timedOut &&
+    !outcome.aborted &&
+    !outcome.truncated &&
+    outcome.exitCode === 0;
+  emitRunResult(req, rt, {
+    ok,
+    harnessId: context.descriptor.id,
+    sandbox: context.effective.sandbox,
+    streamFormat: context.plan.streamFormat,
+    timeoutSeconds: context.effective.timeoutSeconds,
+    outcome,
+    strippedEnvVars: context.plan.strippedEnvVars,
+    advisories: context.advisories,
+    warnings: context.warnings,
+    events,
+  });
+  return ok ? 0 : 1;
 }
 
 export async function handleRun(args: readonly string[], rt: CliRuntime): Promise<number> {
@@ -114,7 +116,9 @@ export async function handleRun(args: readonly string[], rt: CliRuntime): Promis
   if (req === undefined) {
     return EXIT_PRECONDITION;
   }
-  const trusted = await rt.loadTrusted(req.configPath);
+  assertExistingDirectory(req.cwd);
+  const trustRoot = resolveWorkspaceTrustRoot(req.cwd);
+  const trusted = await rt.loadTrusted(req.configPath, trustRoot);
   if (req.sandbox === "unsandboxed" && !trusted.allowUnsandboxed) {
     return rejectUsage(
       rt,
@@ -123,28 +127,40 @@ export async function handleRun(args: readonly string[], rt: CliRuntime): Promis
   }
   const repoLoaded = await rt.loadRepo(req.cwd);
   const merged = mergeConfigs(trusted, repoLoaded.raw, {
-    provider: req.provider,
+    harness: req.harness,
     model: req.model,
     timeoutSeconds: req.timeoutSeconds,
     sandbox: req.sandbox,
     binaryPath: req.binaryPath,
     allowMeteredApi: req.allowMeteredApi,
   });
-  const warnings = [...(repoLoaded.warning ? [repoLoaded.warning] : []), ...merged.warnings];
+  const warnings: ConfigWarning[] = [
+    ...(repoLoaded.warning ? [repoLoaded.warning] : []),
+    ...merged.warnings,
+  ];
   for (const warning of warnings) {
-    rt.stderr(`warning [${warning.code}]: ${warning.message}\n`);
+    emitWarning(rt, warning);
   }
-  const descriptor = rt.catalog.get(merged.effective.provider);
+  const descriptor = rt.catalog.get(merged.effective.harness);
   if (descriptor === undefined) {
-    return rejectUsage(rt, `unknown provider "${merged.effective.provider}"`);
+    return rejectUsage(rt, `unknown harness "${merged.effective.harness}"`);
   }
   const prompt = await resolvePrompt(req, rt);
-  if (prompt === undefined || prompt.trim().length === 0) {
+  if (prompt === undefined || prompt.text.trim().length === 0) {
     return rejectUsage(rt, "run requires a non-empty prompt via --prompt, --prompt-file, or stdin");
   }
-  const probeCheck = await rt.probe.probeProvider(descriptor, {
+  if (descriptor.promptDelivery !== "stdin" && prompt.source !== "cli") {
+    const exposureWarning: ConfigWarning = {
+      code: "argv_prompt_exposure",
+      key: "prompt",
+      message: `harness "${descriptor.id}" delivers prompts via argv; prompt content from ${prompt.source} may be visible to other local users in process listings`,
+    };
+    warnings.push(exposureWarning);
+    emitWarning(rt, exposureWarning);
+  }
+  const probeCheck = await rt.probe.probeHarness(descriptor, {
     env: rt.env,
-    workspaceDir: req.cwd,
+    workspaceDir: trustRoot,
     binaryOverride: merged.effective.binaryOverride,
     binaryFromCli: merged.effective.binaryOverrideSource === "cli",
   });
@@ -156,60 +172,30 @@ export async function handleRun(args: readonly string[], rt: CliRuntime): Promis
         preflight: probeCheck,
       });
     }
-    rt.stderr(`${formatMissingProvider(probeCheck)}\n`);
+    rt.stderr(`${formatMissingHarness(probeCheck)}\n`);
     return EXIT_PRECONDITION;
   }
   for (const advisory of probeCheck.advisories) {
     rt.stderr(`${formatCapabilityAdvisory(advisory)}\n`);
   }
-  const plan = buildInvocation(descriptor, {
-    prompt,
+  const plan = buildInvocationPlan(descriptor, req, rt, {
+    prompt: prompt.text,
     sandbox: merged.effective.sandbox,
     allowUnsandboxed: merged.effective.allowUnsandboxed,
     allowMeteredApi: merged.effective.allowMeteredApi,
     streamFormat: probeCheck.streamFormat,
     model: merged.effective.model,
     binaryOverride: probeCheck.resolvedPath,
-    baseEnv: sanitizeEnvWithPath(rt.env, req.cwd),
+    baseEnv: sanitizeEnvWithPath(rt.env, trustRoot),
   });
-  const parser = createStreamParser(plan.streamFormat);
-  const events: AgentEvent[] = [];
-  const collect = (batch: readonly AgentEvent[]): void => {
-    for (const event of batch) {
-      events.push(event);
-      if (req.jsonl) {
-        rt.stdout(`${JSON.stringify(event)}\n`);
-      }
-    }
-  };
-  const outcome = await rt.exec.run({
-    command: plan.binary,
-    args: plan.args,
-    cwd: req.cwd,
-    env: plan.env,
-    stdinPayload: plan.stdinPayload,
-    timeoutMs: merged.effective.timeoutSeconds * 1000,
-    maxBytes: merged.effective.maxOutputBytes,
-    onStdoutChunk: (chunk) => collect(parser.push(chunk)),
-  });
-  collect(parser.flush());
-  const ok =
-    !outcome.missingBinary &&
-    !outcome.timedOut &&
-    !outcome.aborted &&
-    !outcome.truncated &&
-    outcome.exitCode === 0;
-  emitRunResult(req, rt, {
-    ok,
-    providerId: descriptor.id,
-    sandbox: merged.effective.sandbox,
-    streamFormat: plan.streamFormat,
-    timeoutSeconds: merged.effective.timeoutSeconds,
-    outcome,
-    strippedEnvVars: plan.strippedEnvVars,
-    advisories: probeCheck.advisories,
+  if (plan === undefined) {
+    return EXIT_PRECONDITION;
+  }
+  return runPreparedPlan(req, rt, {
+    descriptor,
+    effective: merged.effective,
+    plan,
     warnings,
-    events,
+    advisories: probeCheck.advisories,
   });
-  return ok ? 0 : 1;
 }

@@ -6,7 +6,7 @@ import {
 } from "./invocation.ts";
 import type { TrustedPolicy } from "./ports.ts";
 
-const PROVIDER_ID_RE = /^[a-z][a-z0-9-]*$/;
+const HARNESS_ID_RE = /^[a-z][a-z0-9-]*$/;
 const DEFAULT_TIMEOUT_SECONDS = 900;
 const DEFAULT_MAX_TIMEOUT_SECONDS = 3_600;
 const DEFAULT_MAX_OUTPUT_BYTES = 16_777_216;
@@ -17,14 +17,14 @@ const MAX_ALLOWED_OUTPUT_BYTES = 134_217_728;
 const ALLOWED_TRUSTED_KEYS: ReadonlySet<string> = new Set([
   "format",
   "version",
-  "defaultProvider",
+  "defaultHarness",
   "defaultTimeoutSeconds",
   "maxTimeoutSeconds",
   "defaultSandbox",
   "allowUnsandboxed",
   "allowMeteredApi",
   "allowRepoSandboxRaise",
-  "allowRepoProviderOverride",
+  "allowRepoHarnessOverride",
   "maxOutputBytes",
   "binaryOverrides",
 ]);
@@ -32,14 +32,14 @@ const ALLOWED_TRUSTED_KEYS: ReadonlySet<string> = new Set([
 export const defaultTrustedPolicy = (): TrustedPolicy => ({
   format: "agent-runner-policy",
   version: 1,
-  defaultProvider: "codex",
+  defaultHarness: "codex",
   defaultTimeoutSeconds: DEFAULT_TIMEOUT_SECONDS,
   maxTimeoutSeconds: DEFAULT_MAX_TIMEOUT_SECONDS,
   defaultSandbox: "read-only",
   allowUnsandboxed: false,
   allowMeteredApi: false,
   allowRepoSandboxRaise: false,
-  allowRepoProviderOverride: false,
+  allowRepoHarnessOverride: false,
   maxOutputBytes: DEFAULT_MAX_OUTPUT_BYTES,
   binaryOverrides: Object.create(null) as Readonly<Record<string, string>>,
 });
@@ -78,7 +78,7 @@ function parseBinaryOverrides(raw: unknown): Readonly<Record<string, string>> {
   const clean: Record<string, string> = Object.create(null) as Record<string, string>;
   for (const key of Object.getOwnPropertyNames(map)) {
     const target = map[key];
-    if (!PROVIDER_ID_RE.test(key)) {
+    if (!HARNESS_ID_RE.test(key)) {
       throw new PreconditionError(`binaryOverrides key "${key}" is invalid`);
     }
     if (typeof target !== "string" || target.trim().length === 0 || hasControlChar(target)) {
@@ -89,7 +89,7 @@ function parseBinaryOverrides(raw: unknown): Readonly<Record<string, string>> {
   return clean;
 }
 
-function readTrustedProvider(doc: Record<string, unknown>, fallback: string): string {
+function readTrustedHarness(doc: Record<string, unknown>, fallback: string): string {
   for (const key of Object.getOwnPropertyNames(doc)) {
     if (!ALLOWED_TRUSTED_KEYS.has(key)) {
       throw new PreconditionError(`unknown trusted policy key "${key}"`);
@@ -101,9 +101,9 @@ function readTrustedProvider(doc: Record<string, unknown>, fallback: string): st
   if (doc.version !== undefined && doc.version !== 1) {
     throw new PreconditionError("policy version must be 1");
   }
-  const chosen = doc.defaultProvider === undefined ? fallback : doc.defaultProvider;
-  if (typeof chosen !== "string" || !PROVIDER_ID_RE.test(chosen)) {
-    throw new PreconditionError(`defaultProvider "${String(chosen)}" is invalid`);
+  const chosen = doc.defaultHarness === undefined ? fallback : doc.defaultHarness;
+  if (typeof chosen !== "string" || !HARNESS_ID_RE.test(chosen)) {
+    throw new PreconditionError(`defaultHarness "${String(chosen)}" is invalid`);
   }
   return chosen;
 }
@@ -111,7 +111,7 @@ function readTrustedProvider(doc: Record<string, unknown>, fallback: string): st
 export function parseTrustedPolicy(raw: unknown): TrustedPolicy {
   const doc = requirePlainRecord(raw, "agent-runner policy");
   const base = defaultTrustedPolicy();
-  const defaultProvider = readTrustedProvider(doc, base.defaultProvider);
+  const defaultHarness = readTrustedHarness(doc, base.defaultHarness);
   const maxTimeoutSeconds = readInt(
     doc.maxTimeoutSeconds,
     base.maxTimeoutSeconds,
@@ -142,7 +142,7 @@ export function parseTrustedPolicy(raw: unknown): TrustedPolicy {
   return {
     format: "agent-runner-policy",
     version: 1,
-    defaultProvider,
+    defaultHarness,
     defaultTimeoutSeconds,
     maxTimeoutSeconds,
     defaultSandbox,
@@ -153,10 +153,10 @@ export function parseTrustedPolicy(raw: unknown): TrustedPolicy {
       base.allowRepoSandboxRaise,
       "allowRepoSandboxRaise",
     ),
-    allowRepoProviderOverride: readBool(
-      doc.allowRepoProviderOverride,
-      base.allowRepoProviderOverride,
-      "allowRepoProviderOverride",
+    allowRepoHarnessOverride: readBool(
+      doc.allowRepoHarnessOverride,
+      base.allowRepoHarnessOverride,
+      "allowRepoHarnessOverride",
     ),
     maxOutputBytes: readInt(
       doc.maxOutputBytes,

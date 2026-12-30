@@ -3,22 +3,31 @@ import { type ParseArgsConfig, parseArgs } from "node:util";
 
 import type {
   CapabilityProbePort,
+  HarnessCapabilityCheck,
+  HarnessCatalogPort,
+  HarnessDescriptor,
   ProcessExecPort,
-  ProviderCapabilityCheck,
-  ProviderCatalogPort,
-  ProviderDescriptor,
   TrustedPolicy,
 } from "../core/ports.ts";
 import type { RepoConfigLoadResult } from "./config-loader.ts";
-import { EXIT_PRECONDITION, formatCapabilityAdvisory, formatMissingProvider } from "./preflight.ts";
+import {
+  assertExistingDirectory,
+  EXIT_PRECONDITION,
+  formatCapabilityAdvisory,
+  formatMissingHarness,
+  resolveWorkspaceTrustRoot,
+} from "./preflight.ts";
 
 export interface CliRuntime {
-  readonly catalog: ProviderCatalogPort;
+  readonly catalog: HarnessCatalogPort;
   readonly exec: ProcessExecPort;
   readonly probe: CapabilityProbePort;
   readonly env: Readonly<Record<string, string | undefined>>;
   readonly cwd: string;
-  readonly loadTrusted: (explicitPath?: string) => Promise<TrustedPolicy>;
+  readonly loadTrusted: (
+    explicitPath?: string,
+    workspaceTrustRoot?: string,
+  ) => Promise<TrustedPolicy>;
   readonly loadRepo: (cwd: string) => Promise<RepoConfigLoadResult>;
   readonly readPromptFile: (filePath: string) => Promise<string>;
   readonly readStdin: () => Promise<string | undefined>;
@@ -48,13 +57,13 @@ export function readCliOptions<O extends NonNullable<ParseArgsConfig["options"]>
   return parsed.values;
 }
 
-export async function handleProviders(args: readonly string[], rt: CliRuntime): Promise<number> {
+export async function handleHarnesses(args: readonly string[], rt: CliRuntime): Promise<number> {
   const flags = readCliOptions(args, {
     json: { type: "boolean", default: false },
   });
   const list = rt.catalog.list();
   if (flags.json) {
-    writeJson(rt, { providers: list });
+    writeJson(rt, { harnesses: list });
     return 0;
   }
   for (const item of list) {
@@ -66,15 +75,15 @@ export async function handleProviders(args: readonly string[], rt: CliRuntime): 
 }
 
 function selectPreflightTargets(
-  providerId: string | undefined,
+  harnessId: string | undefined,
   rt: CliRuntime,
-): readonly ProviderDescriptor[] | undefined {
-  if (providerId === undefined) {
+): readonly HarnessDescriptor[] | undefined {
+  if (harnessId === undefined) {
     return rt.catalog.list();
   }
-  const found = rt.catalog.get(providerId);
+  const found = rt.catalog.get(harnessId);
   if (found === undefined) {
-    rejectUsage(rt, `unknown provider "${providerId}"`);
+    rejectUsage(rt, `unknown harness "${harnessId}"`);
     return undefined;
   }
   return [found];
@@ -82,7 +91,7 @@ function selectPreflightTargets(
 
 function emitPreflightOutput(
   rt: CliRuntime,
-  results: readonly ProviderCapabilityCheck[],
+  results: readonly HarnessCapabilityCheck[],
   options: {
     readonly asJson: boolean;
     readonly singleTarget: boolean;
@@ -92,13 +101,13 @@ function emitPreflightOutput(
   for (const item of results) {
     if (!item.ok) {
       if (options.singleTarget || !options.allOk) {
-        rt.stderr(`${formatMissingProvider(item)}\n`);
+        rt.stderr(`${formatMissingHarness(item)}\n`);
       }
       continue;
     }
     if (!options.asJson) {
       rt.stdout(
-        `preflight: ${item.providerId} ok (binary=${item.resolvedPath}, stream=${item.streamFormat})\n`,
+        `preflight: ${item.harnessId} ok (binary=${item.resolvedPath}, stream=${item.streamFormat})\n`,
       );
     }
     for (const advisory of item.advisories) {
@@ -109,45 +118,47 @@ function emitPreflightOutput(
 
 export async function handlePreflight(args: readonly string[], rt: CliRuntime): Promise<number> {
   const flags = readCliOptions(args, {
-    provider: { type: "string" },
+    harness: { type: "string" },
     cwd: { type: "string" },
     binary: { type: "string" },
     config: { type: "string" },
     json: { type: "boolean", default: false },
   });
-  if (flags.binary !== undefined && flags.provider === undefined) {
-    return rejectUsage(rt, "preflight --binary requires --provider");
+  if (flags.binary !== undefined && flags.harness === undefined) {
+    return rejectUsage(rt, "preflight --binary requires --harness");
   }
   const workspaceDir = flags.cwd === undefined ? rt.cwd : resolve(rt.cwd, flags.cwd);
-  const trusted = await rt.loadTrusted(flags.config);
-  const targets = selectPreflightTargets(flags.provider, rt);
+  assertExistingDirectory(workspaceDir);
+  const trustRoot = resolveWorkspaceTrustRoot(workspaceDir);
+  const trusted = await rt.loadTrusted(flags.config, trustRoot);
+  const targets = selectPreflightTargets(flags.harness, rt);
   if (targets === undefined) {
     return EXIT_PRECONDITION;
   }
-  const results: ProviderCapabilityCheck[] = [];
+  const results: HarnessCapabilityCheck[] = [];
   for (const descriptor of targets) {
-    const fromCli = flags.provider !== undefined && flags.binary !== undefined;
+    const fromCli = flags.harness !== undefined && flags.binary !== undefined;
     const trustedPath = Object.hasOwn(trusted.binaryOverrides, descriptor.id)
       ? trusted.binaryOverrides[descriptor.id]
       : undefined;
     const override = fromCli ? flags.binary : trustedPath;
-    const check = await rt.probe.probeProvider(descriptor, {
+    const check = await rt.probe.probeHarness(descriptor, {
       env: rt.env,
-      workspaceDir,
+      workspaceDir: trustRoot,
       ...(override === undefined ? {} : { binaryOverride: override, binaryFromCli: fromCli }),
     });
     results.push(check);
   }
   const allOk =
-    flags.provider === undefined
+    flags.harness === undefined
       ? results.some((item) => item.ok)
       : results.every((item) => item.ok);
   if (flags.json) {
-    writeJson(rt, { ok: allOk, workspaceDir, providers: results });
+    writeJson(rt, { ok: allOk, workspaceDir, trustRoot, harnesses: results });
   }
   emitPreflightOutput(rt, results, {
     asJson: Boolean(flags.json),
-    singleTarget: flags.provider !== undefined,
+    singleTarget: flags.harness !== undefined,
     allOk,
   });
   return allOk ? 0 : EXIT_PRECONDITION;

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { createStreamParser, parseStreamText } from "./stream-parser.ts";
+import { createStreamParser, extractFinalText, parseStreamText } from "./stream-parser.ts";
 
 test("stream-parser normalizes codex, claude, gemini, antigravity, and raw lines across arbitrary chunk splits", () => {
   const payload = [
@@ -17,7 +17,7 @@ test("stream-parser normalizes codex, claude, gemini, antigravity, and raw lines
     JSON.stringify({
       type: "tool_use",
       name: "read_file",
-      input: { text: "README.md" },
+      parameters: { path: "README.md" },
     }),
     JSON.stringify({
       type: "assistant",
@@ -36,7 +36,7 @@ test("stream-parser normalizes codex, claude, gemini, antigravity, and raw lines
       { kind: "raw", text: "thread.started" },
       { kind: "message", text: "Inspecting workspace" },
       { kind: "tool", text: "npm test" },
-      { kind: "tool", text: "README.md" },
+      { kind: "tool", text: "read_file: README.md" },
       { kind: "message", text: "Summary line" },
       { kind: "result", text: "All checks passed" },
       { kind: "error", text: "rate limited" },
@@ -54,12 +54,80 @@ test("stream-parser normalizes codex, claude, gemini, antigravity, and raw lines
   assert.deepEqual(incremental, whole);
 });
 
-test("stream-parser handles plain-text fallback mode cleanly", () => {
-  const events = parseStreamText("first line\n\nsecond line\r\n", "text");
-  assert.deepEqual(events, [
-    { kind: "message", text: "first line" },
-    { kind: "message", text: "second line" },
-  ]);
+test("stream-parser ignores Gemini user-role echoes and merges assistant delta chunks without spurious newlines", () => {
+  const geminiFixture = [
+    JSON.stringify({
+      type: "init",
+      session_id: "abc123def",
+      model: "gemini-2.5-flash",
+      timestamp: "2026-06-06T10:00:00Z",
+    }),
+    JSON.stringify({
+      type: "message",
+      role: "user",
+      content: "Explain the diff in one sentence.",
+      timestamp: "2026-06-06T10:00:01Z",
+    }),
+    JSON.stringify({
+      type: "message",
+      role: "assistant",
+      delta: true,
+      content: "The diff ",
+      timestamp: "2026-06-06T10:00:03Z",
+    }),
+    JSON.stringify({
+      type: "message",
+      role: "assistant",
+      delta: true,
+      content: "adds strict isolation ",
+      timestamp: "2026-06-06T10:00:03Z",
+    }),
+    JSON.stringify({
+      type: "message",
+      role: "assistant",
+      delta: true,
+      content: "for untrusted repos.",
+      timestamp: "2026-06-06T10:00:04Z",
+    }),
+    JSON.stringify({
+      type: "result",
+      status: "success",
+      stats: { input_tokens: 12, output_tokens: 45, latency_ms: 1250 },
+      timestamp: "2026-06-06T10:00:05Z",
+    }),
+  ].join("\n");
+
+  const events = parseStreamText(geminiFixture, "jsonl");
+  assert.equal(events[0]?.kind, "raw");
+  assert.equal(events[1]?.kind, "raw");
+  assert.equal(events[2]?.kind, "message");
+  assert.equal(events[2]?.kind === "message" && events[2].delta, true);
+  assert.equal(events[5]?.kind, "result");
+  assert.equal(events[5]?.text, "");
+
+  assert.equal(extractFinalText(events), "The diff adds strict isolation for untrusted repos.");
+});
+
+test("stream-parser preserves blank lines in plain-text fallback mode for Markdown and code blocks", () => {
+  const markdown = [
+    "Paragraph one.",
+    "",
+    "```ts",
+    "const a = 1;",
+    "",
+    "const b = 2;",
+    "```",
+    "",
+  ].join("\n");
+
+  const events = parseStreamText(markdown, "text");
+  assert.equal(events.length, 7);
+  assert.equal(events[1]?.text, "");
+  assert.equal(events[4]?.text, "");
+  assert.equal(
+    extractFinalText(events),
+    "Paragraph one.\n\n```ts\nconst a = 1;\n\nconst b = 2;\n```",
+  );
 });
 
 test("stream-parser leaves textless turn.completed empty so preceding answer is preserved", () => {
@@ -78,9 +146,11 @@ test("stream-parser leaves textless turn.completed empty so preceding answer is 
   assert.equal(events[0]?.text, "Actual final answer");
   assert.equal(events[1]?.kind, "result");
   assert.equal(events[1]?.text, "");
+  assert.equal(extractFinalText(events), "Actual final answer");
 });
 
-test("stream-parser emits tool and message events for Claude nested assistant content blocks", () => {
+test("stream-parser labels Claude Write and Bash tools by name and short descriptive fields without dumping file content", () => {
+  const hugeBody = "SECRET_FILE_BODY_SHOULD_NOT_BE_LABEL\n".repeat(50);
   const payload = [
     JSON.stringify({
       type: "assistant",
@@ -92,6 +162,12 @@ test("stream-parser emits tool and message events for Claude nested assistant co
             name: "Read",
             input: { file_path: "README.md" },
           },
+          {
+            type: "tool_use",
+            id: "toolu_2",
+            name: "Write",
+            input: { file_path: "src/app.ts", content: hugeBody },
+          },
         ],
       },
     }),
@@ -102,9 +178,15 @@ test("stream-parser emits tool and message events for Claude nested assistant co
           { type: "text", text: "Checking package" },
           {
             type: "tool_use",
-            id: "toolu_2",
+            id: "toolu_3",
             name: "Bash",
-            input: { text: "npm test" },
+            input: { command: "npm test -- --run" },
+          },
+          {
+            type: "tool_use",
+            id: "toolu_4",
+            name: "CustomNote",
+            input: { content: "body that must not leak into tool label" },
           },
           { type: "text", text: "Done checking" },
         ],
@@ -116,9 +198,11 @@ test("stream-parser emits tool and message events for Claude nested assistant co
   assert.deepEqual(
     events.map((event) => ({ kind: event.kind, text: event.text })),
     [
-      { kind: "tool", text: "Read" },
+      { kind: "tool", text: "Read: README.md" },
+      { kind: "tool", text: "Write: src/app.ts" },
       { kind: "message", text: "Checking package" },
-      { kind: "tool", text: "npm test" },
+      { kind: "tool", text: "Bash: npm test -- --run" },
+      { kind: "tool", text: "CustomNote" },
       { kind: "message", text: "Done checking" },
     ],
   );

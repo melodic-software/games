@@ -3,9 +3,9 @@ import { resolve } from "node:path";
 import { text as readStreamText } from "node:stream/consumers";
 import { fileURLToPath } from "node:url";
 
+import { createBuiltinCatalog } from "../core/harness-catalog.ts";
 import { PreconditionError } from "../core/invocation.ts";
-import { createBuiltinCatalog } from "../core/provider-catalog.ts";
-import { type CliRuntime, handlePreflight, handleProviders } from "../node/cli-handlers.ts";
+import { type CliRuntime, handleHarnesses, handlePreflight } from "../node/cli-handlers.ts";
 import { handleRun } from "../node/cli-run.ts";
 import { loadTrustedPolicyFile, loadUntrustedRepoConfigFile } from "../node/config-loader.ts";
 import { createNodeCapabilityProbe, EXIT_PRECONDITION } from "../node/preflight.ts";
@@ -13,22 +13,23 @@ import { createNodeProcessExec } from "../node/process-exec.ts";
 
 export type { CliRuntime };
 
-const USAGE = `agent-runner — headless coding agent dispatcher with strict trust boundaries
+const USAGE = `agent-runner — headless coding agent harness dispatcher with strict trust boundaries
 
 Subcommands:
-  providers [--json]
-  preflight [--provider <id> [--binary <path>]] [--cwd <dir>] [--config <path>] [--json]
-  run --provider <codex|gemini|claude|antigravity> (--prompt <text> | --prompt-file <path> | stdin)
+  harnesses [--json]
+  preflight [--harness <id> [--binary <path>]] [--cwd <dir>] [--config <path>] [--json]
+  run --harness <codex|gemini|claude|antigravity> (--prompt <text> | --prompt-file <path> | stdin)
       [--cwd <dir>] [--model <name>] [--sandbox read-only|workspace-write|unsandboxed]
       [--timeout <sec>] [--binary <path>] [--config <path>] [--allow-metered-api] [--jsonl | --json]
 
 Trust & billing defaults:
-  - Trusted config: XDG_CONFIG_HOME/agent-runner/config.json (or --config).
-  - Untrusted repo config (.agent-runner.json) may only lower sandbox privilege and cannot set binaries, unsandboxed mode, or switch providers without trusted policy opt-in.
-  - Child environments use an allowlist; metered API key and cloud-billing variables are stripped unless --allow-metered-api is passed.
-  - In preflight, --binary requires --provider.
+  - Trusted config: XDG_CONFIG_HOME/agent-runner/config.json (or --config). Relative XDG_CONFIG_HOME is ignored.
+  - Untrusted repo config (.agent-runner.json) may only lower sandbox privilege and cannot set binaries, unsandboxed mode, or switch harnesses without trusted policy opt-in.
+  - Child environments use an allowlist; metered API key and cloud-provider billing variables are stripped unless --allow-metered-api is passed.
+  - Harnesses that only accept prompts via argv (e.g. antigravity) expose prompt text in process listings (ps / /proc) and enforce a 64 KiB argv byte limit.
+  - In preflight, --binary requires --harness.
 
-Exit codes: 0 success, 1 child failure or timeout, 2 missing provider binary, invalid flags, or policy refusal
+Exit codes: 0 success, 1 child failure or timeout, 2 missing harness binary, invalid flags, or policy refusal
 `;
 
 async function readPipedStdin(): Promise<string | undefined> {
@@ -47,7 +48,8 @@ export function createDefaultCliRuntime(): CliRuntime {
     probe: createNodeCapabilityProbe(exec),
     env: process.env,
     cwd: process.cwd(),
-    loadTrusted: (explicitPath) => loadTrustedPolicyFile(process.env, explicitPath),
+    loadTrusted: (explicitPath, workspaceTrustRoot) =>
+      loadTrustedPolicyFile(process.env, explicitPath, workspaceTrustRoot),
     loadRepo: loadUntrustedRepoConfigFile,
     readPromptFile: (filePath) => readFile(filePath, "utf8"),
     readStdin: readPipedStdin,
@@ -61,7 +63,7 @@ export function createDefaultCliRuntime(): CliRuntime {
 }
 
 const ROUTES = new Map<string, (args: readonly string[], rt: CliRuntime) => Promise<number>>([
-  ["providers", handleProviders],
+  ["harnesses", handleHarnesses],
   ["preflight", handlePreflight],
   ["run", handleRun],
 ]);
