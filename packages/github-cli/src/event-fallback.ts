@@ -98,6 +98,10 @@ export function classifyEventListenFallback(
     };
   }
 
+  if (RATE_LIMIT_PATTERN.test(detail)) {
+    return { fallback: false, kind: "transient" };
+  }
+
   if (PREVIEW_UNAVAILABLE_PATTERN.test(detail)) {
     return {
       fallback: true,
@@ -109,7 +113,7 @@ export function classifyEventListenFallback(
     };
   }
 
-  if (HTTP_FORBIDDEN_PATTERN.test(detail) && !RATE_LIMIT_PATTERN.test(detail)) {
+  if (HTTP_FORBIDDEN_PATTERN.test(detail)) {
     return {
       fallback: true,
       kind: "http-forbidden",

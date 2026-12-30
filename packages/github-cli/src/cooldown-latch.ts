@@ -11,7 +11,7 @@ import {
 import { MS_PER_SECOND } from "./time-units.ts";
 
 export const DEFAULT_MAX_COOLDOWN_MS = 60 * 60 * MS_PER_SECOND;
-const DEFAULT_UNTIMED_COOLDOWN_MS = 60 * MS_PER_SECOND;
+export const DEFAULT_UNTIMED_COOLDOWN_MS = 60 * MS_PER_SECOND;
 const RATE_LIMIT_BODY_PATTERN = /rate limit|secondary rate limit|abuse detection/i;
 const GRAPHQL_ERRORS_PATTERN = /"errors"\s*:\s*\[/;
 
@@ -46,7 +46,7 @@ function parseNonNegativeInt(raw: string | undefined): number | undefined {
   return trimmed !== undefined && /^\d+$/.test(trimmed) ? Number(trimmed) : undefined;
 }
 
-function parseRetryAfterMs(raw: string | undefined, nowMs: number): number | undefined {
+export function parseRetryAfterMs(raw: string | undefined, nowMs: number): number | undefined {
   if (raw === undefined) {
     return undefined;
   }
@@ -128,11 +128,12 @@ export function createFileCooldownLatch(options: FileCooldownLatchOptions = {}):
       return undefined;
     }
     const parsed = parseLatchState(raw);
-    if (parsed === undefined) {
+    if (parsed === undefined || parsed.recordedAtMs > nowMs + maxCooldownMs) {
       await rm(filePath, { force: true }).catch(() => undefined);
       return undefined;
     }
-    const effectiveUntilMs = clampUntilMs(parsed.untilMs, nowMs, maxCooldownMs);
+    const boundedUntilMs = Math.min(parsed.untilMs, parsed.recordedAtMs + maxCooldownMs);
+    const effectiveUntilMs = clampUntilMs(boundedUntilMs, nowMs, maxCooldownMs);
     if (effectiveUntilMs === undefined) {
       return undefined;
     }

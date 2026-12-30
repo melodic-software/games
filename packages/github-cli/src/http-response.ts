@@ -1,5 +1,6 @@
 import { constants } from "node:http2";
 
+import { DEFAULT_UNTIMED_COOLDOWN_MS, parseRetryAfterMs } from "./cooldown-latch.ts";
 import { DiagnosticError, formatGhFailure } from "./errors.ts";
 import type { GhRunner } from "./ports.ts";
 import { MS_PER_SECOND } from "./time-units.ts";
@@ -71,9 +72,9 @@ function readRateLimit(response: HttpResponse, nowMs: number): RateLimited | und
   ) {
     return undefined;
   }
-  const retryAfterSec = headerNumber(response, "retry-after");
-  if (retryAfterSec !== undefined) {
-    return { kind: "limited", resumeAtMs: nowMs + retryAfterSec * MS_PER_SECOND };
+  const retryAfterUntilMs = parseRetryAfterMs(response.headers.get("retry-after"), nowMs);
+  if (retryAfterUntilMs !== undefined) {
+    return { kind: "limited", resumeAtMs: retryAfterUntilMs };
   }
   if (headerNumber(response, RATE_LIMIT_HEADER.remaining) === 0) {
     const resetSec = headerNumber(response, RATE_LIMIT_HEADER.reset);
@@ -85,17 +86,38 @@ function readRateLimit(response: HttpResponse, nowMs: number): RateLimited | und
   return isTooManyRequests || /rate limit/i.test(response.body) ? { kind: "limited" } : undefined;
 }
 
+async function recordReadLimit(
+  runner: GhRunner,
+  status: number,
+  limited: RateLimited,
+  nowMs: number,
+): Promise<RateLimited> {
+  if (runner.cooldownLatch === undefined) {
+    return limited;
+  }
+  const targetUntilMs = limited.resumeAtMs ?? nowMs + DEFAULT_UNTIMED_COOLDOWN_MS;
+  const recorded = await runner.cooldownLatch.recordLimit(
+    targetUntilMs,
+    `HTTP ${status} rate limit`,
+    nowMs,
+  );
+  return { kind: "limited", resumeAtMs: recorded?.untilMs ?? limited.resumeAtMs };
+}
+
 /** Throws only when a retry cannot help, such as for a missing resource. */
 export async function readResource(
   runner: GhRunner,
   args: readonly string[],
   request: ReadRequest,
 ): Promise<{ readonly kind: "response"; readonly response: HttpResponse } | UnavailableReading> {
-  if (runner.cooldownLatch !== undefined) {
-    const active = await runner.cooldownLatch.readActive(request.now());
-    if (active !== undefined) {
-      return { kind: "limited", resumeAtMs: active.untilMs };
-    }
+  if (request.signal?.aborted) {
+    throw new DiagnosticError("ABORTED", "Wait cancelled by caller signal.");
+  }
+  const active = runner.cooldownLatch
+    ? await runner.cooldownLatch.readActive(request.now())
+    : undefined;
+  if (active !== undefined) {
+    return { kind: "limited", resumeAtMs: active.untilMs };
   }
   const remainingMs = Math.max(FINAL_READ_GRACE_MS, request.deadlineMs - request.now());
   const res = await runner.exec.execFile(runner.gh, args, {
@@ -113,16 +135,10 @@ export async function readResource(
   if (response.status === constants.HTTP_STATUS_NOT_MODIFIED) {
     return { kind: "response", response };
   }
-  const limited = readRateLimit(response, request.now());
+  const nowMs = request.now();
+  const limited = readRateLimit(response, nowMs);
   if (limited !== undefined) {
-    if (runner.cooldownLatch !== undefined && limited.resumeAtMs !== undefined) {
-      await runner.cooldownLatch.recordLimit(
-        limited.resumeAtMs,
-        `HTTP ${response.status} rate limit`,
-        request.now(),
-      );
-    }
-    return limited;
+    return recordReadLimit(runner, response.status, limited, nowMs);
   }
   if (response.status !== constants.HTTP_STATUS_OK || isGraphqlNotFound(response.body)) {
     throw formatGhFailure(args, detail);

@@ -2,6 +2,7 @@ import { execFile as nodeExecFile } from "node:child_process";
 
 import {
   assertCooldownInactive,
+  buildAuthScopeDigest,
   prepareConditionalRequest,
   settleGuardedResponse,
 } from "./conditional-request.ts";
@@ -125,6 +126,7 @@ export interface GhRunnerOptions {
   readonly defaultTimeoutMs?: number | undefined;
   readonly etagCache?: EtagCachePort | undefined;
   readonly cooldownLatch?: CooldownLatchPort | undefined;
+  readonly authScope?: string | undefined;
   readonly now?: (() => number) | undefined;
 }
 
@@ -132,7 +134,7 @@ export function createGhRunner(options: GhRunnerOptions = {}): GhRunner {
   const exec = options.exec ?? nodeExecPort;
   const gh = options.ghCommand ?? "gh";
   const timeoutMs = options.defaultTimeoutMs ?? 30_000;
-  const { etagCache, cooldownLatch } = options;
+  const { etagCache, cooldownLatch, authScope } = options;
   const now = options.now ?? Date.now;
 
   return {
@@ -142,8 +144,12 @@ export function createGhRunner(options: GhRunnerOptions = {}): GhRunner {
     ...(etagCache === undefined ? {} : { etagCache }),
     ...(cooldownLatch === undefined ? {} : { cooldownLatch }),
     async runGh(args, opts) {
+      if (opts?.signal?.aborted) {
+        throw new DiagnosticError("ABORTED", `gh ${args[0] ?? ""} cancelled by caller signal.`);
+      }
       await assertCooldownInactive(cooldownLatch, now());
-      const prepared = await prepareConditionalRequest(args, etagCache);
+      const scopeDigest = buildAuthScopeDigest(gh, authScope);
+      const prepared = await prepareConditionalRequest(args, etagCache, scopeDigest);
       const res = await exec.execFile(gh, prepared.execArgs, {
         timeoutMs: opts?.timeoutMs ?? timeoutMs,
         signal: opts?.signal,

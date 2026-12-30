@@ -220,6 +220,19 @@ describe("ETag cache properties", () => {
       const corruptKey = "corrupt-key";
       await writeFile(join(dir, etagCacheFileName(corruptKey)), "{not valid json", "utf8");
       assert.equal(await cache.get(corruptKey), undefined);
+
+      const unrelatedFile = join(dir, "cooldown-latch.json");
+      await writeFile(unrelatedFile, '{"keep":true}', "utf8");
+      for (let i = 0; i < 8; i += 1) {
+        await cache.set(`evict-${i}`, { etag: `"e-${i}"`, body: "ok", storedAtMs: 1_000 + i });
+      }
+      const remaining = await readdir(dir);
+      assert.ok(remaining.includes("cooldown-latch.json"), "unrelated .json must survive eviction");
+      const hashedEntries = remaining.filter((name) => /^[0-9a-f]{64}\.json$/.test(name));
+      assert.ok(
+        hashedEntries.length <= 5,
+        `expected <= 5 hashed entries, got ${hashedEntries.length}`,
+      );
     } finally {
       await rm(dir, { recursive: true, force: true });
     }
@@ -291,6 +304,26 @@ describe("cooldown latch properties", () => {
 
       await writeFile(filePath, "corrupted-json{{{", "utf8");
       assert.equal(await latch.readActive(5_000_000), undefined);
+
+      await writeFile(
+        filePath,
+        JSON.stringify({ untilMs: 9_999_999_999_999, reason: "poison", recordedAtMs: 5_000_000 }),
+        "utf8",
+      );
+      const bounded = await latch.readActive(5_100_000);
+      assert.equal(bounded?.untilMs, 5_000_000 + maxCooldownMs);
+      assert.equal(await latch.readActive(5_000_000 + maxCooldownMs), undefined);
+
+      await writeFile(
+        filePath,
+        JSON.stringify({
+          untilMs: 5_000_000 + maxCooldownMs * 10,
+          reason: "future-clock",
+          recordedAtMs: 5_000_000 + maxCooldownMs * 5,
+        }),
+        "utf8",
+      );
+      assert.equal(await latch.readActive(5_000_000), undefined);
     } finally {
       await rm(dir, { recursive: true, force: true });
     }
@@ -357,6 +390,10 @@ describe("event fallback classification properties", () => {
 
         assert.equal(classifyEventListenFallback("HTTP 404 Not Found", 0).fallback, false);
         assert.equal(classifyEventListenFallback("HTTP 404 Not Found", 8).fallback, false);
+        assert.equal(
+          classifyEventListenFallback("HTTP 403: preview API rate limit exceeded", 1).fallback,
+          false,
+        );
       },
     );
   });

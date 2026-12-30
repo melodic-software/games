@@ -6,6 +6,7 @@ import { dirname, join } from "node:path";
 
 export const DEFAULT_ETAG_CACHE_MAX_ENTRIES = 512;
 export const DEFAULT_ETAG_CACHE_MAX_ENTRY_BYTES = 2 * 1024 * 1024;
+const CACHE_ENTRY_FILE_PATTERN = /^[0-9a-f]{64}\.json$/;
 
 export interface EtagCacheEntry {
   readonly etag: string;
@@ -56,8 +57,7 @@ export function etagCacheFileName(key: string): string {
 
 export function resolveDefaultCachePath(...segments: readonly string[]): string {
   const xdg = process.env.XDG_CACHE_HOME?.trim();
-  const base = xdg && xdg.length > 0 ? xdg : join(homedir(), ".cache");
-  return join(base, "melodic-software", "github-cli", ...segments);
+  return join(xdg || join(homedir(), ".cache"), "melodic-software", "github-cli", ...segments);
 }
 
 export async function writeAtomicFile0600(filePath: string, content: string): Promise<void> {
@@ -150,15 +150,14 @@ export function parseJsonRecord(raw: string): Record<string, unknown> | undefine
 function parseEntry(raw: string): EtagCacheEntry | undefined {
   const obj = parseJsonRecord(raw);
   const etag = typeof obj?.etag === "string" ? sanitizeEtag(obj.etag) : undefined;
-  if (
-    etag === undefined ||
-    typeof obj?.body !== "string" ||
-    typeof obj.storedAtMs !== "number" ||
-    !Number.isFinite(obj.storedAtMs)
-  ) {
-    return undefined;
-  }
-  return { etag, body: obj.body, storedAtMs: obj.storedAtMs };
+  const valid =
+    etag !== undefined &&
+    typeof obj?.body === "string" &&
+    typeof obj.storedAtMs === "number" &&
+    Number.isFinite(obj.storedAtMs);
+  return valid
+    ? { etag, body: obj.body as string, storedAtMs: obj.storedAtMs as number }
+    : undefined;
 }
 
 function assertPositiveIntOption(value: number, label: string): number {
@@ -173,7 +172,7 @@ async function evictOldestEntries(
   maxEntries: number,
   keepFileName: string,
 ): Promise<void> {
-  const names = (await readdir(cacheDir)).filter((name) => name.endsWith(".json"));
+  const names = (await readdir(cacheDir)).filter((name) => CACHE_ENTRY_FILE_PATTERN.test(name));
   if (names.length <= maxEntries) {
     return;
   }
@@ -192,21 +191,24 @@ async function evictOldestEntries(
   const oldest = stamped
     .filter((item): item is { fullPath: string; mtimeMs: number } => item !== undefined)
     .sort((a, b) => a.mtimeMs - b.mtimeMs);
-  for (const item of oldest.slice(0, names.length - maxEntries)) {
+  const kept = names.includes(keepFileName) ? 1 : 0;
+  const excess = oldest.length + kept - maxEntries;
+  if (excess <= 0) {
+    return;
+  }
+  for (const item of oldest.slice(0, excess)) {
     await rm(item.fullPath, { force: true }).catch(() => undefined);
   }
 }
 
 export function createDiskEtagCache(options: DiskEtagCacheOptions = {}): EtagCachePort {
   const cacheDir = options.cacheDir ?? resolveDefaultCachePath("etag-cache");
-  const maxEntries = assertPositiveIntOption(
-    options.maxEntries ?? DEFAULT_ETAG_CACHE_MAX_ENTRIES,
-    "maxEntries",
-  );
-  const maxEntryBytes = assertPositiveIntOption(
-    options.maxEntryBytes ?? DEFAULT_ETAG_CACHE_MAX_ENTRY_BYTES,
-    "maxEntryBytes",
-  );
+  const {
+    maxEntries = DEFAULT_ETAG_CACHE_MAX_ENTRIES,
+    maxEntryBytes = DEFAULT_ETAG_CACHE_MAX_ENTRY_BYTES,
+  } = options;
+  assertPositiveIntOption(maxEntries, "maxEntries");
+  assertPositiveIntOption(maxEntryBytes, "maxEntryBytes");
 
   return {
     async get(key) {
