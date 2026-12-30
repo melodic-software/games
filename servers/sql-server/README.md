@@ -142,6 +142,8 @@ valid `--no-approval` changes the `_meta` of `write`, `script_dry_run`, and `scr
 
 `tools/list` returns the same ten fixed tools on every registration (with `listChanged: false`), regardless of allow-list, `--write`, or config reloads; inspect `tools/list` for each tool's arguments and schema (see [Writes](reference/writes-and-scripts.md#writes) and [Scripts](reference/writes-and-scripts.md#scripts) for write/script contracts).
 
+On Azure SQL Database, `list_databases` reads `sys.databases` in `master` and reports `complete: true` assuming `public`'s default `VIEW ANY DATABASE` ([Remarks](https://learn.microsoft.com/en-us/sql/relational-databases/system-catalog-views/sys-databases-transact-sql#remarks), [Permissions](https://learn.microsoft.com/en-us/sql/relational-databases/system-catalog-views/sys-databases-transact-sql#permissions)); the server does not check that permission there, so a login without it, or an offline database a low-privileged login cannot see, still reads as complete.
+
 `environment` is optional on a registration that serves one environment. On one that serves more,
 every tool refuses a call that leaves it out, naming the allowed set, so what a person approves
 names where it runs. `database` is optional for reads, which run in the environment's default

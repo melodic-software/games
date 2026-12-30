@@ -39,8 +39,12 @@ node packages/harness-registrar/dist/bin.js register \
 Add `--dry-run` to preview the exact command or file output before applying.
 Miro writes and deletions require per-call approval under
 [ADR 0008](../../docs/adr/0008-fail-closed-remote-writes-without-verified-harness-approval.md).
-Claude Code enforces approval; registration on `codex`, `antigravity`, and
-`json` fails closed unless you explicitly pass `--unsafe-allow-unverified-write`.
+Claude Code enforces approval. The default `createMiroDescriptor()` launch
+declares `emitsUserInteractionMeta: true`; for a custom `url`, `command`, or
+`args`, set that option or pass `--emits-user-interaction-meta` only after
+verifying that every protected tool emits the metadata. Registration on
+`codex`, `antigravity`, and `json` fails closed unless you explicitly pass
+`--unsafe-allow-unverified-write`.
 
 ### Claude Code
 

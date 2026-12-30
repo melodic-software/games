@@ -1,6 +1,6 @@
 # tools
 
-Shared tools, libraries, and [MCP servers](servers/README.md) free of project-specific code. Games, experiments, and project-specific code belong in their own repositories.
+Shared tools, libraries, and [MCP servers](servers/README.md) free of project-specific code. A part with only one user today may live here if it is free of that project. Games, experiments, and project-specific code belong in their own repositories (a free game gets its own public repository).
 
 Domain terms shared across libraries, tools, and servers are defined in [`GLOSSARY.md`](GLOSSARY.md).
 
