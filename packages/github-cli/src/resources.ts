@@ -90,14 +90,16 @@ export function isRunCompleted(run: Pick<RunSummary, "status">): boolean {
 
 export async function readRunJobs(
   runner: GhRunner,
-  request: { readonly repository: string; readonly runId: number },
+  request: {
+    readonly repository: string;
+    readonly runId: number;
+    readonly signal?: AbortSignal | undefined;
+  },
 ): Promise<readonly RunJobSummary[]> {
-  const out = await runner.runGh([
-    "api",
-    "--paginate",
-    "--slurp",
-    `/repos/${request.repository}/actions/runs/${request.runId}/jobs?per_page=100`,
-  ]);
+  const path = `/repos/${request.repository}/actions/runs/${request.runId}/jobs?per_page=100`;
+  const out = await runner.runGh(["api", "--paginate", "--slurp", path], {
+    signal: request.signal,
+  });
   return parsePaginatedArray(out, "jobs").map((job) => ({
     name: asString(job.name),
     status: asString(job.status),
@@ -107,17 +109,17 @@ export async function readRunJobs(
 
 export async function readPrStatus(
   runner: GhRunner,
-  request: { readonly repository: string; readonly prNumber: number },
+  request: {
+    readonly repository: string;
+    readonly prNumber: number;
+    readonly signal?: AbortSignal | undefined;
+  },
 ): Promise<PrStatusSummary> {
-  const out = await runner.runGh([
-    "pr",
-    "view",
-    String(request.prNumber),
-    "-R",
-    request.repository,
-    "--json",
-    "number,title,state,isDraft,mergeStateStatus,url",
-  ]);
+  const fields = "number,title,state,isDraft,mergeStateStatus,url";
+  const out = await runner.runGh(
+    ["pr", "view", String(request.prNumber), "-R", request.repository, "--json", fields],
+    { signal: request.signal },
+  );
   const doc = parseJsonObject(out, "pr status");
   return {
     number: asNumber(doc.number) ?? request.prNumber,

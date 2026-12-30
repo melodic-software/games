@@ -87,6 +87,7 @@ describe("Problem 3: direct-github write routing and pre-dispatch fallback", () 
       console: failingConsole,
       exec: createFactsExec().exec,
     });
+    assert.equal(service.listTargets().consoleConfigured, false);
 
     const dispatched = await service.dispatchWorkflow({
       repository: TEST_REPOSITORY,

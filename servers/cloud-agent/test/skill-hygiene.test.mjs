@@ -21,13 +21,17 @@ const text = await testServedSkill({
 });
 
 const CODE_LITERAL = /["']([A-Z][A-Z0-9_]+)["']/g;
-const CATALOGS = ["../src/errors.ts", "../src/placement-policy.ts"];
+const CATALOGS = [
+  new URL("../src/errors.ts", import.meta.url),
+  new URL("../src/placement-policy.ts", import.meta.url),
+  new URL("../src/errors.ts", import.meta.resolve("@melodic-software/github-cli")),
+];
 
 it("leaves diagnostic and refusal codes to the cloud catalogs", () => {
-  for (const path of CATALOGS) {
-    const source = readFileSync(new URL(path, import.meta.url), "utf8");
+  for (const catalog of CATALOGS) {
+    const source = readFileSync(catalog, "utf8");
     const codes = Array.from(source.matchAll(CODE_LITERAL), ([, code]) => code);
-    assert.ok(codes.length > 0, path);
+    assert.ok(codes.length > 0, catalog.href);
     assert.deepEqual(findCatalogCodes(text, codes), []);
   }
 });

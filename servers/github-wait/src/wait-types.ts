@@ -79,9 +79,11 @@ export interface GitHubWaitPort {
   readRunJobs(request: {
     readonly repository: string;
     readonly runId: number;
+    readonly signal?: AbortSignal | undefined;
   }): Promise<readonly RunJobSummary[]>;
   readPrStatus(request: {
     readonly repository: string;
     readonly prNumber: number;
+    readonly signal?: AbortSignal | undefined;
   }): Promise<PrStatusSummary>;
 }

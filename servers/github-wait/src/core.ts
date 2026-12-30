@@ -52,7 +52,13 @@ export interface GitHubWaitResult extends WaitAnswer {
   readonly timeoutSeconds: number;
 }
 
-function assertEventNames(events: readonly string[]): readonly string[] {
+function assertEventNames(kind: WaitTargetKind, events: readonly string[]): readonly string[] {
+  if (kind === "run" && events.length > 0) {
+    throw new DiagnosticError(
+      "USAGE",
+      "Events end only a pull request wait; a run wait ends when the run completes.",
+    );
+  }
   for (const evt of events) {
     if (!/^[a-z0-9_.:-]+$/i.test(evt)) {
       throw new DiagnosticError("USAGE", `Invalid event name "${evt}".`);
@@ -104,7 +110,7 @@ async function awaitRunCompletion(request: TargetWait): Promise<WaitAnswer> {
     return { ...waited, status: run };
   }
   const { value: jobs, statusError } = await readAfterWait(() =>
-    github.readRunJobs({ repository, runId }),
+    github.readRunJobs({ repository, runId, signal }),
   );
   return jobs === undefined
     ? { ...waited, status: run, statusError }
@@ -125,9 +131,8 @@ async function awaitPullRequestSettled(request: TargetWait): Promise<WaitAnswer>
 async function awaitPullRequestEvent(
   request: TargetWait & { readonly resourceUrl: string; readonly events: readonly string[] },
 ): Promise<WaitAnswer> {
-  const { github, repository, id: prNumber, resourceUrl, timeoutSeconds, signal } = request;
-  const events = assertEventNames(request.events);
-  const current = await github.readPrStatus({ repository, prNumber });
+  const { github, repository, id: prNumber, resourceUrl, events, timeoutSeconds, signal } = request;
+  const current = await github.readPrStatus({ repository, prNumber, signal });
   if (FINISHED_PR_STATES.has(current.state.toUpperCase())) {
     return { timedOut: false, event: null, observedBy: "first-read", status: current };
   }
@@ -137,7 +142,7 @@ async function awaitPullRequestEvent(
     return observed;
   }
   const { value: status, statusError } = await readAfterWait(() =>
-    github.readPrStatus({ repository, prNumber }),
+    github.readPrStatus({ repository, prNumber, signal }),
   );
   return { ...observed, status, statusError };
 }
@@ -166,6 +171,7 @@ export async function waitForGitHub(
   const repository = assertRepositoryName(input.repository);
   const id = assertPositiveInt(input.id, `${kind} id`);
   const timeoutSeconds = resolveTimeoutSeconds(input.timeoutSeconds);
+  const events = assertEventNames(kind, input.events ?? []);
   const resourceUrl = buildGitHubResourceUrl(repository, kind, id);
   const startedAt = Date.now();
   const request = {
@@ -176,7 +182,7 @@ export async function waitForGitHub(
     fetchStatusAfter: input.fetchStatusAfter ?? true,
     signal: input.signal,
   };
-  const answer = await awaitTarget(request, { kind, resourceUrl, events: input.events ?? [] });
+  const answer = await awaitTarget(request, { kind, resourceUrl, events });
   return {
     repository,
     kind,

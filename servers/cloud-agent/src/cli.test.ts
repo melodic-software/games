@@ -50,6 +50,7 @@ describe("cloud-agent CLI", () => {
       0,
     );
     assert.match(stdout, /Usage:/);
+    assert.match(stdout, /Exit codes: 0 done, 1 failed or refused, 2 wrong usage/);
 
     let verOut = "";
     assert.equal(

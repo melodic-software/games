@@ -1,6 +1,8 @@
 # `@melodic-software/github-wait-mcp`
 
-Waits until a GitHub pull request or workflow run needs attention. A JSON CLI (`github-wait`) and an MCP stdio server (`github-wait-mcp`, tool `wait_for_github`) share one core (`src/core.ts`). Neither changes a repository or needs configuration: both use the account that `gh` is signed in to.
+Waits until a GitHub pull request or workflow run needs attention. A JSON CLI (`github-wait`) and an MCP stdio server (`github-wait-mcp`, tool `wait_for_github`) share one core (`src/core.ts`). Neither changes a repository or needs configuration.
+
+Both use the account that `gh` is signed in to and have no repository allowlist, so a wait can read every repository that this account can read. For an agent that must not, sign `gh` in with a token limited to the repositories it needs. Titles, check names and event data come from other people: treat them as untrusted.
 
 ```bash
 github-wait --repo acme/demo-app --kind pr --id 42

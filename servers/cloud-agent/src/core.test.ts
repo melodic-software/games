@@ -75,6 +75,7 @@ describe("createCloudAgentService", () => {
       github: port,
       console: consolePort,
     });
+    assert.equal(service.listTargets().consoleConfigured, true);
     await service.dispatchWorkflow({
       repository: "acme/demo-app",
       workflow: "on-ad-hoc-agent.yml",

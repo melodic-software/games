@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
+import { DiagnosticError } from "@melodic-software/github-cli";
+
 import type { ResolvedCloudAgentConfig } from "./config.ts";
 import { CloudAgentError, createCloudAgentService } from "./core.ts";
 import type { BoundedRunKind } from "./dispatch-context.ts";
@@ -55,8 +57,9 @@ function openService(options: {
       await service.startBoundedRun(kind, { repository, task: "Look around" });
       return STARTED;
     } catch (error) {
-      assert.ok(error instanceof CloudAgentError);
-      return error.reasons?.map((reason) => reason.code).join() ?? error.message;
+      assert.ok(error instanceof DiagnosticError);
+      const reasons = error instanceof CloudAgentError ? error.reasons : undefined;
+      return reasons?.map((reason) => reason.code).join() ?? error.message;
     }
   };
   return { service, start, github };
@@ -182,7 +185,7 @@ describe("starts at the same moment", () => {
       dispatch: async () => {
         attempts += 1;
         if (attempts === 1) {
-          throw new CloudAgentError("UPSTREAM_FAILED", "HTTP 422", undefined, {
+          throw new DiagnosticError("UPSTREAM_FAILED", "HTTP 422", undefined, {
             noEffect: true,
           });
         }

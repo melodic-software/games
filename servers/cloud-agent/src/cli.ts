@@ -80,6 +80,8 @@ Commands:
   status         --repo <o/r> --kind <issue|pr|run> --id <num>
   cancel         --repo <o/r> --run <num>
   delete         --repo <o/r> --run <num> --confirm   (IRREVERSIBLE: permanently deletes run logs & artifacts)
+
+Prints JSON. Exit codes: 0 done, 1 failed or refused, 2 wrong usage.
 `;
 
 const MULTI_FLAGS = new Set(["input", "label", "trigger-label", "context-repo", "prefetch-url"]);

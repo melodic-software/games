@@ -101,21 +101,19 @@ export function createCloudAgentService(
       ghCommand: config.ghCommand,
       defaultTimeoutMs: config.defaultTimeoutMs,
     });
-  const consolePort: ConsolePort | undefined =
-    options.console ??
-    (config.consoleUrl === undefined
+  const usesConsole =
+    (config.consoleWriteRouting ?? DEFAULT_CONSOLE_WRITE_ROUTING) ===
+    CONSOLE_WRITE_ROUTING.consoleFirst;
+  const configuredConsole = (): ConsolePort | undefined =>
+    config.consoleUrl === undefined
       ? undefined
       : createHttpConsolePort({
           baseUrl: config.consoleUrl,
           fetchImpl: options.fetchImpl,
           defaultTimeoutMs: config.defaultTimeoutMs,
           probeTimeoutMs: config.consoleProbeTimeoutMs,
-        }));
-  const writeConsolePort: ConsolePort | undefined =
-    (config.consoleWriteRouting ?? DEFAULT_CONSOLE_WRITE_ROUTING) ===
-    CONSOLE_WRITE_ROUTING.consoleFirst
-      ? consolePort
-      : undefined;
+        });
+  const consolePort = usesConsole ? (options.console ?? configuredConsole()) : undefined;
   const gate = createPlacementGate({
     config,
     allowDispatch: options.allowDispatch ?? false,
@@ -134,7 +132,7 @@ export function createCloudAgentService(
     readonly inputs: Record<string, string>;
   }): Promise<DispatchWorkflowResult> {
     const resolved = await withConsoleFallback({
-      consolePort: writeConsolePort,
+      consolePort,
       runConsole: (port) => port.dispatchWorkflow(request),
       runGitHub: () => github.dispatchWorkflow(request),
     });
@@ -347,7 +345,7 @@ export function createCloudAgentService(
       const runId = assertPositiveInt(input.runId, "runId");
       gate.authorizeCancel(repository);
       const resolved = await withConsoleFallback({
-        consolePort: writeConsolePort,
+        consolePort,
         runConsole: (port) => port.cancelRun({ repository, runId }),
         runGitHub: () => github.cancelRun({ repository, runId }),
       });
@@ -368,7 +366,7 @@ export function createCloudAgentService(
       const runId = assertPositiveInt(input.runId, "runId");
       gate.authorizeDelete(repository);
       const resolved = await withConsoleFallback({
-        consolePort: writeConsolePort,
+        consolePort,
         runConsole: (port) => port.deleteRun({ repository, runId }),
         runGitHub: () => github.deleteRun({ repository, runId }),
       });

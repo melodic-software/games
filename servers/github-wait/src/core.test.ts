@@ -1,7 +1,12 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { DiagnosticError } from "@melodic-software/github-cli";
+import {
+  createGhRunner,
+  DiagnosticError,
+  readPrStatus,
+  readRunJobs,
+} from "@melodic-software/github-cli";
 
 import { DEFAULT_WAIT_SECONDS, type GitHubWaitInput, waitForGitHub } from "./core.ts";
 import { createFakeWaitPort, TEST_REPOSITORY, TEST_RUN_ID } from "./test-support/wait-port.ts";
@@ -90,6 +95,41 @@ describe("waitForGitHub", () => {
     ]);
   });
 
+  for (const [name, input, runStatus] of [
+    ["the first pull request read", { ...PULL_REQUEST, events: [COMMENT] }, "in_progress"],
+    ["the follow-up read of a run", RUN, "completed"],
+  ] as const) {
+    it(`stops when the caller cancels during ${name}`, async () => {
+      const controller = new AbortController();
+      const runner = createGhRunner({
+        exec: {
+          async execFile(_file, _args, options) {
+            controller.abort();
+            return {
+              stdout: "",
+              stderr: "",
+              exitCode: 1,
+              aborted: options?.signal?.aborted ?? false,
+            };
+          },
+        },
+      });
+      const { port } = createFakeWaitPort({ runStatus });
+      await assert.rejects(
+        () =>
+          waitForGitHub(
+            { ...input, signal: controller.signal },
+            {
+              ...port,
+              readPrStatus: (request) => readPrStatus(runner, request),
+              readRunJobs: (request) => readRunJobs(runner, request),
+            },
+          ),
+        (error: unknown) => error instanceof DiagnosticError && error.code === "ABORTED",
+      );
+    });
+  }
+
   for (const [name, input] of [
     ["a repository without an owner", { ...RUN, repository: "demo-app" }],
     ["a repository that leaves its path", { ...RUN, repository: "acme/../demo-app" }],
@@ -97,6 +137,7 @@ describe("waitForGitHub", () => {
     ["a wait of zero seconds", { ...RUN, timeoutSeconds: 0 }],
     ["a wait beyond an hour", { ...RUN, timeoutSeconds: 3_601 }],
     ["an event name with a space", { ...PULL_REQUEST, events: ["a b"] }],
+    ["events for a run", { ...RUN, events: [COMMENT] }],
   ] as const) {
     it(`refuses ${name} before any read`, async () => {
       const { port, calls } = createFakeWaitPort();
