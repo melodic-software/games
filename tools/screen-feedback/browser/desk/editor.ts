@@ -124,7 +124,6 @@ export function openEditor(desk: Desk, panel: HTMLElement) {
       field.show();
       place();
     },
-    hasFocus: (): boolean => node.matches(":focus-within"),
     stop,
   };
 }

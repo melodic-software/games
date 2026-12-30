@@ -71,10 +71,15 @@ export function openDesk({ root, screen, session, finder, slices }: Given) {
       drafts.begin({ item, ...boxOf(comment) });
     }
   }
+  // Why: a key of the panel, such as the one that sends all, takes the focus from the field. The field for the whole page keeps it, and hears late words itself.
+  function hasLostItsField(): boolean {
+    const { activeElement: at } = root;
+    return at !== null && !(at.localName === "textarea" && panel.node.contains(at));
+  }
   function draw(now: View): void {
     const last = written;
     written = drafts.now();
-    if (last && !written && wordsOf(last.item).trim() !== "" && editor.hasFocus()) {
+    if (last && !written && wordsOf(last.item).trim() !== "" && hasLostItsField()) {
       late.waitFor(last);
     }
     panel.show(now);

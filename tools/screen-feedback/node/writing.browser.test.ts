@@ -196,6 +196,35 @@ test("words that are dictated may come after the key", inBrowser, async () => {
   await person.sees("Add");
 });
 
+test("words that are dictated may come after a click on Send all", inBrowser, async () => {
+  await using cleanUp = new AsyncDisposableStack();
+  const { open } = await openLoop(cleanUp);
+  const page = await open("/page");
+  const person = await personAt(page);
+  await person.press("Point");
+  await markIn(page, person, "#save");
+  await page.keyboard.insertText("Some sort of activity");
+  await person.press("Send all");
+  await person.sees("Sent");
+  await page.keyboard.insertText("indicator");
+  assert.equal(await person.words("Reply"), "indicator");
+  await page.keyboard.press("Control+Enter");
+  await person.seesNoLonger("Add");
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+
+  await person.press("Say what you want");
+  await page.keyboard.insertText("The whole page");
+  await person.press("Send all");
+  await page.keyboard.insertText("is slow");
+  assert.match(
+    (await person.look((root) =>
+      [...root.querySelectorAll("textarea")].map(({ value }) => value).join(""),
+    )) ?? "",
+    /is slow$/,
+  );
+});
+
 test("a press that began in the tool marks nothing", inBrowser, async () => {
   await using cleanUp = new AsyncDisposableStack();
   const { open, run } = await openLoop(cleanUp);
