@@ -62,13 +62,21 @@ export function besidePlace({ width, height }: Card, { things, room, gap }: Surr
   const places = [...sides, room.left, room.right].flatMap((left) =>
     heights.map((top) => inside(left, top)),
   );
+  const coveredBy = (card: Box): number =>
+    things.reduce((sum, thing) => sum + hiddenOf(thing, card), 0);
   const cost = (card: Box): number => {
-    const covered = things.reduce((sum, thing) => sum + hiddenOf(thing, card), 0);
     const across = Math.abs(card.left + card.right - first.left - first.right) / 2;
     const down = Math.abs(card.top + card.bottom - first.top - first.bottom) / 2;
-    return covered + hiddenOf(first, card) * (firstMatters - 1) + across + down;
+    return coveredBy(card) + hiddenOf(first, card) * (firstMatters - 1) + across + down;
   };
-  const best = places.reduce((least, card) => (cost(card) < cost(least) ? card : least));
+  const cheapest = (cards: readonly Box[]): Box =>
+    cards.reduce((least, card) => (cost(card) < cost(least) ? card : least));
+  const beside = cheapest(places);
+  const middle = (first.left + first.right - width) / 2;
+  const below = inside(middle, first.bottom + gap);
+  const above = inside(middle, first.top - gap - height);
+  // Why: in a narrow window no side has room, and the edges may be taken. A free place beside stays the first choice.
+  const best = coveredBy(beside) === 0 ? beside : cheapest([beside, below, above]);
   return {
     left: best.left,
     top: best.top,
