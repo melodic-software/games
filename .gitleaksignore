@@ -1,0 +1,2 @@
+# false-positive: vendored upstream gitleaks catalog spells out the literal prefix that its own rule matches: https://github.com/gitleaks/gitleaks/blob/v8.30.1/config/gitleaks.toml
+tools/text-redactor/core/vendor/gitleaks-rules.json:aws-amazon-bedrock-api-key-short-lived:165
