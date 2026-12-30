@@ -92,6 +92,8 @@ function prepareOldArm(root, ref) {
     stdio: ["pipe", "ignore", "pipe"],
   });
   runNpm(root, ["ci"]);
+  // Why: the fetch asks Git whether its folder is ignored.
+  execFileSync("git", ["init", "--quiet", root]);
   runNpm(root, ["run", "--if-present", "--script-shell=bash", "shared-files"], {
     STANDARDS_DIR: process.env.STANDARDS_DIR ?? standardsCheckout(top),
   });
