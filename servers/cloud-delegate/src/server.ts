@@ -41,6 +41,7 @@ export const SERVER_NAME = "cloud-delegate-mcp";
 export const SERVER_VERSION = "0.1.0";
 
 export const DEFAULT_SKILLS_DIR = fileURLToPath(new URL("../skills", import.meta.url));
+export const DEFAULT_ENTRY_PATH = fileURLToPath(new URL("../dist/index.js", import.meta.url));
 
 const TASK_BRIEF =
   "The whole brief, because the agent sees nothing of this conversation: the goal and why it matters, what to leave alone, a check that passes or fails, and what to return.";
@@ -556,7 +557,7 @@ export function createCloudDelegateDescriptor(
 ): ServerDescriptor {
   const { allowDispatch, allowDelete } = resolveMutationOptions(options);
   const hasMutations = allowDispatch || allowDelete;
-  const defaultArgs = ["-y", "@melodic-software/cloud-delegate-mcp"];
+  const defaultArgs = [DEFAULT_ENTRY_PATH];
   if (allowDispatch) {
     defaultArgs.push(`--${ALLOW_DISPATCH_OPTION}`);
   }
@@ -566,7 +567,7 @@ export function createCloudDelegateDescriptor(
 
   return createStdioDescriptor({
     name: options.name ?? "cloud-delegate",
-    command: options.command ?? "npx",
+    command: options.command ?? process.execPath,
     args: options.args ?? defaultArgs,
     ...(options.env === undefined ? {} : { env: options.env }),
     description: hasMutations

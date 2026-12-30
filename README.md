@@ -76,7 +76,7 @@ npm run toolbox -- <tool> --game ../<name>/games/<game>
 
 ## History of the MCP servers
 
-`servers/`, `packages/` and `scripts/` came from the repository [mcp-servers](https://github.com/melodic-software/mcp-servers). The tag `mcp-servers-history` keeps its commits, so `git log mcp-servers-history` and `git blame mcp-servers-history -- <file>` show what happened before the move.
+`servers/`, `packages/` and `scripts/` came from the repository [mcp-servers](https://github.com/melodic-software/mcp-servers) at commit `605d3c8`. That repository keeps their earlier history: use `git log` and `git blame` in a clone of it.
 
 ## License
 

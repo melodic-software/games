@@ -215,29 +215,29 @@ Use `@melodic-software/harness-registrar` (`mcp-register`) — either directly o
 
 ```bash
 # Antigravity (toggleable local plugin, read-only default)
-mcp-register register \
+node packages/harness-registrar/dist/bin.js register \
   --harness antigravity \
   --mode plugin \
   --name cloud-delegate \
   --read-only \
   --env CLOUD_DELEGATE_CONFIG=/var/configs/cloud-delegate.json \
-  -- npx -y @melodic-software/cloud-delegate-mcp
+  -- node "$PWD/servers/cloud-delegate/dist/index.js"
 
 # Claude Code (opt-in dispatch enabled; Claude Code supports interactive approval)
-mcp-register register \
+node packages/harness-registrar/dist/bin.js register \
   --harness claude-code \
   --scope user \
   --name cloud-delegate \
   --requires-interactive-approval \
   --emits-user-interaction-meta \
   --env CLOUD_DELEGATE_CONFIG=/var/configs/cloud-delegate.json \
-  -- npx -y @melodic-software/cloud-delegate-mcp --allow-dispatch
+  -- node "$PWD/servers/cloud-delegate/dist/index.js" --allow-dispatch
 
 # Codex (read-only default; replace --read-only with --requires-interactive-approval --unsafe-allow-unverified-write if enabling --allow-dispatch)
-mcp-register register \
+node packages/harness-registrar/dist/bin.js register \
   --harness codex \
   --name cloud-delegate \
   --read-only \
   --env CLOUD_DELEGATE_CONFIG=/var/configs/cloud-delegate.json \
-  -- npx -y @melodic-software/cloud-delegate-mcp
+  -- node "$PWD/servers/cloud-delegate/dist/index.js"
 ```
