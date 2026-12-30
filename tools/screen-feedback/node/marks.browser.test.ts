@@ -595,9 +595,18 @@ suite("marks", { concurrency: 4 }, () => {
     const { page, person, ask } = await stageWith(
       cleanUp,
       `<style>:disabled { pointer-events: none }</style><button id="pay" disabled>Pay</button>
-      <div style="position: relative"><p id="under">Under a layer</p><a href="#" style="position: absolute; inset: 0"></a></div>`,
+      <div style="position: relative"><p id="under">Under a layer</p><a href="#" style="position: absolute; inset: 0"></a></div>
+      <div style="position: relative"><p>Behind</p><x-key id="buy" style="position: absolute; inset: 0"></x-key></div>
+      <div style="position: relative"><p id="below">Below</p><x-key id="layer" style="position: absolute; inset: 0"></x-key></div>`,
     );
-    for (const selector of ["#pay", "#under"]) {
+    await page.evaluate(() => {
+      const inside = { buy: "<button>Buy</button>", layer: "<div style='height: 100%'></div>" };
+      for (const [name, content] of Object.entries(inside)) {
+        const root = document.getElementById(name)?.attachShadow({ mode: "open" });
+        root?.append(document.createRange().createContextualFragment(content));
+      }
+    });
+    for (const selector of ["#pay", "#under", "#buy >> button", "#below"]) {
       await comment(page, person, selector);
     }
     await person.press("Send all");
@@ -605,7 +614,12 @@ suite("marks", { concurrency: 4 }, () => {
     const { comments } = await ask({ word: "comments" });
     assert.deepEqual(
       comments.map(({ about }: Told) => about),
-      ['#pay, "[Pay]"', '#under, "[Under a layer]"'],
+      [
+        '#pay, "[Pay]"',
+        '#under, "[Under a layer]"',
+        'a point in #buy, "Behind Buy" on #buy >>> button',
+        '#below, "[Below]"',
+      ],
     );
   });
 

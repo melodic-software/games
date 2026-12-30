@@ -32,15 +32,20 @@ export function showsNothing(element: Element): boolean {
 }
 
 // Why: such a layer only takes the clicks, and the person does not see it.
-const isEmptyLayer = (element: Element): boolean =>
-  element.childElementCount === 0 &&
-  !element.matches("input, select, textarea") &&
-  showsNothing(element);
+function isEmptyLayer(element: Element, point: Point): boolean {
+  const inner = element.shadowRoot && partAt(element, point);
+  return (
+    element.childElementCount === 0 &&
+    !element.matches("input, select, textarea") &&
+    showsNothing(element) &&
+    (!inner || isEmptyLayer(inner, point))
+  );
+}
 
 /** What a person means who points there. */
 export function thingAt({ x, y }: Point, host: Element): Element | undefined {
   const all = document.elementsFromPoint(x, y).filter((one) => one !== host);
-  const seen = all.find((one) => !isEmptyLayer(one));
+  const seen = all.find((one) => !isEmptyLayer(one, { x, y }));
   const first = seen && all[0] && !seen.contains(all[0]) ? seen : all[0];
   // Why: a film often lies beneath a layer that only takes the clicks.
   const film = all.find((one) => one instanceof HTMLVideoElement);
