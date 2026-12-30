@@ -27,7 +27,7 @@ function check(name: string, conclusion: string | null, more: object = {}) {
   return {
     name,
     conclusion,
-    startedAt: "2026-01-01T10:00:00Z",
+    databaseId: 1,
     detailsUrl: `https://ci.example/${name}`,
     isRequired: true,
     checkSuite: {
@@ -64,16 +64,21 @@ function pr(more: object = {}, checks: readonly object[] = [], nextPage?: string
   return graphql({ data: { repository: { pullRequest } } });
 }
 
-function harness(reads: readonly ExecResult[], listens: readonly ExecResult[] = []) {
+function harness(reads: readonly ExecResult[], listens: readonly ExecResult[] = [], readMs = 0) {
   const queries: string[][] = [];
+  const readTimeouts: number[] = [];
   const listened: string[][] = [];
   const sleeps: number[] = [];
   const [nextReads, nextListens] = [[...reads], [...listens]];
   let nowMs = 0;
   const port = createGhGitHubPort({
     exec: {
-      async execFile(_cmd, args) {
+      async execFile(_cmd, args, { timeoutMs }) {
         const isListen = args[0] === "event";
+        if (!isListen) {
+          readTimeouts.push(timeoutMs);
+          nowMs += readMs;
+        }
         (isListen ? listened : queries).push([...args]);
         const next = (isListen ? nextListens : nextReads).shift();
         assert.ok(next, `unexpected call: ${args.slice(0, 2).join(" ")}`);
@@ -90,6 +95,7 @@ function harness(reads: readonly ExecResult[], listens: readonly ExecResult[] = 
   });
   return {
     queries,
+    readTimeouts,
     listened,
     sleeps,
     wait: (timeoutSeconds = 600) =>
@@ -149,8 +155,8 @@ describe("waiting for a pull request", () => {
   it("judges only the newest run of each check", async () => {
     const h = harness([
       pr({ mergeStateStatus: "CLEAN" }, [
-        check("test", "SUCCESS", { startedAt: "2026-01-01T10:30:00Z" }),
-        check("test", "FAILURE"),
+        check("test", "SUCCESS", { databaseId: 2 }),
+        check("test", "CANCELLED"),
       ]),
     ]);
     assert.equal((await h.wait()).outcome, "checks-passed");
@@ -165,6 +171,12 @@ describe("waiting for a pull request", () => {
       { name: "lint", url: "https://ci.example/lint", isRequired: true },
     ]);
     assert.ok(h.queries[1]?.includes("after=page-2"));
+  });
+
+  it("shares the remaining time between the pages of one read", async () => {
+    const h = harness([pr({}, [], "page-2"), pr({ state: "MERGED" })], [], 25_000);
+    await h.wait(40);
+    assert.deepEqual(h.readTimeouts, [30_000, 15_000]);
   });
 
   it("keeps waiting between two jobs of a running workflow", async () => {

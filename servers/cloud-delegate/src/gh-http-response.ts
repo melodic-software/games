@@ -49,9 +49,11 @@ interface RateLimited {
 /** A read that says nothing about the resource and may succeed later. */
 export type UnavailableReading = RateLimited | { readonly kind: "failed"; readonly detail: string };
 
+const FINAL_READ_GRACE_MS = 5_000;
+
 export interface ReadRequest {
-  readonly nowMs: number;
-  readonly timeoutMs: number;
+  readonly now: () => number;
+  readonly deadlineMs: number;
   readonly signal?: AbortSignal | undefined;
 }
 
@@ -92,8 +94,9 @@ export async function readResource(
   args: readonly string[],
   request: ReadRequest,
 ): Promise<{ readonly kind: "response"; readonly response: HttpResponse } | UnavailableReading> {
+  const remainingMs = Math.max(FINAL_READ_GRACE_MS, request.deadlineMs - request.now());
   const res = await runner.exec.execFile(runner.gh, args, {
-    timeoutMs: request.timeoutMs,
+    timeoutMs: Math.min(runner.timeoutMs, remainingMs),
     signal: request.signal,
   });
   if (res.aborted) {
@@ -107,7 +110,7 @@ export async function readResource(
   if (response.status === constants.HTTP_STATUS_NOT_MODIFIED) {
     return { kind: "response", response };
   }
-  const limited = readRateLimit(response, request.nowMs);
+  const limited = readRateLimit(response, request.now());
   if (limited !== undefined) {
     return limited;
   }

@@ -28,7 +28,6 @@ const WATCHED_EVENTS = [
   "com.github.pull_request.review.submitted.v1",
 ];
 const MISSED_EVENT_RECHECK_SECONDS = 90;
-const FINAL_READ_GRACE_MS = 5_000;
 const MAX_CONSECUTIVE_FAILURES = 3;
 const UNTIMED_LIMIT_BASE_DELAY_MS = 60_000;
 
@@ -208,10 +207,9 @@ function createWatcher(runner: GhRunner, clock: ClockPort, intervalMs: number) {
     let change: ObservedChange = { observedBy: "first-read", event: null };
 
     for (;;) {
-      const startMs = clock.now();
       const { reading, state, prNumber } = await watch.read({
-        nowMs: startMs,
-        timeoutMs: Math.min(runner.timeoutMs, Math.max(FINAL_READ_GRACE_MS, deadlineMs - startMs)),
+        now: clock.now,
+        deadlineMs,
         signal: watch.signal,
       });
       if (state !== undefined && watch.isDone(state)) {

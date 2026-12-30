@@ -11,7 +11,7 @@ const PROGRESS_QUERY = `query($owner:String!,$name:String!,$number:Int!,$after:S
     commits(last:1){nodes{commit{committedDate statusCheckRollup{contexts(first:100,after:$after){
       pageInfo{hasNextPage endCursor}
       nodes{
-        ... on CheckRun{name conclusion startedAt detailsUrl
+        ... on CheckRun{databaseId name conclusion detailsUrl
           isRequired(pullRequestNumber:$number) checkSuite{status workflowRun{workflow{name}}}}
         ... on StatusContext{context state createdAt targetUrl
           isRequired(pullRequestNumber:$number)}}}}}}}
@@ -33,11 +33,11 @@ const OPEN_REVIEW_DECISIONS: ReadonlySet<string> = new Set([
 ]);
 
 interface CheckNode {
+  readonly databaseId?: number;
   readonly name?: string;
   readonly context?: string;
   readonly conclusion?: string | null;
   readonly state?: string;
-  readonly startedAt?: string | null;
   readonly createdAt?: string;
   readonly detailsUrl?: string | null;
   readonly targetUrl?: string | null;
@@ -88,16 +88,18 @@ interface ProgressRequest extends ReadRequest {
 
 const checkName = (check: CheckNode) => check.name ?? check.context ?? "";
 
-const NOT_STARTED_MS = Number.POSITIVE_INFINITY;
-const startOf = (check: CheckNode) =>
-  Date.parse(check.startedAt ?? check.createdAt ?? "") || NOT_STARTED_MS;
+const ageOrder = (check: CheckNode) => check.databaseId ?? Date.parse(check.createdAt ?? "");
 
 function newestOfEachCheck(checks: readonly CheckNode[]): readonly CheckNode[] {
   const newest = new Map<string, CheckNode>();
   for (const check of checks) {
-    const key = JSON.stringify([check.checkSuite?.workflowRun?.workflow?.name, checkName(check)]);
+    const key = JSON.stringify([
+      check.checkSuite?.workflowRun?.workflow?.name,
+      check.name,
+      check.context,
+    ]);
     const known = newest.get(key);
-    if (known === undefined || startOf(check) >= startOf(known)) {
+    if (known === undefined || ageOrder(check) >= ageOrder(known)) {
       newest.set(key, check);
     }
   }
