@@ -3,25 +3,25 @@ import { join } from "node:path";
 
 import type { Report } from "../report.ts";
 import type { Repository } from "../repository.ts";
-import { run } from "../run.ts";
+import { runAsync } from "../run.ts";
 
 const foundSomething = 1;
 const knipMissing = "Whether a file, an export or a dependency is unused. Run: npm install";
 
 /** Off unless asked for: another repository may have no knip settings of its own. */
-export function checkDeadCode(
+export async function checkDeadCode(
   { root }: Pick<Repository, "root">,
   report: Report,
   {
     enabled = false,
-    runProgram = run,
+    runProgram = runAsync,
     hasBinary = existsSync,
   }: {
     readonly enabled?: boolean;
-    readonly runProgram?: typeof run;
+    readonly runProgram?: typeof runAsync;
     readonly hasBinary?: (path: string) => boolean;
   } = {},
-): void {
+): Promise<void> {
   if (!enabled) {
     return;
   }
@@ -30,9 +30,9 @@ export function checkDeadCode(
     report.cannotCheck("Every file", knipMissing);
     return;
   }
-  const { status, output, errors, isMissing } = runProgram(
+  const { status, output, errors, isMissing } = await runProgram(
     process.execPath,
-    [knipEntry, "--no-progress"],
+    [knipEntry, "--no-progress", "--cache"],
     { cwd: root },
   );
   if (isMissing) {
