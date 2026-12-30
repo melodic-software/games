@@ -5,19 +5,19 @@
  */
 type TextSize = number;
 /**
- * Page: like the page. Reversed: the other one, so the tool stands out.
+ * Page: like the page. Opposite: the other one, so the tool stands out.
  */
-type LightOrDark = Page | Light | Dark | Reversed;
+type Theme = Page | Light | Dark | Opposite;
 type Page = "page";
 type Light = "light";
 type Dark = "dark";
-type Reversed = "reversed";
+type Opposite = "opposite";
 /**
  * What Enter does with a comment. Ctrl+Enter always sends it.
  */
-type Enter = KeepsIt | SendsIt;
-type KeepsIt = "together";
-type SendsIt = "at-once";
+type Enter = Adds | Sends;
+type Adds = "add";
+type Sends = "send";
 /**
  * Starts and ends pointing. For a page that needs these keys itself.
  */
@@ -29,9 +29,9 @@ type AltShiftK = "Alt+Shift+K";
 /**
  * Of the main button. Opposite: across on the color wheel, marks too.
  */
-type MainColor = Page1 | Opposite | Own;
+type MainColor = Page1 | Opposite1 | Own;
 type Page1 = "page";
-type Opposite = "opposite";
+type Opposite1 = "opposite";
 type Own = "own";
 /**
  * How much color of the page comes into the panel. 0 is gray.
@@ -54,7 +54,7 @@ type Page2 = "page";
 /**
  * Page: the font of the page.
  */
-type Letters = Own2 | Page3;
+type Font = Own2 | Page3;
 type Own2 = "own";
 type Page3 = "page";
 
@@ -63,13 +63,13 @@ type Page3 = "page";
  */
 export interface FeedbackSettings {
   textSize?: TextSize;
-  colorScheme?: LightOrDark;
-  send?: Enter;
+  theme?: Theme;
+  enter?: Enter;
   shortcut?: Shortcut;
   mainColor?: MainColor;
   pageColor?: PageColor;
   border?: Border;
   shadow?: Shadow;
   corners?: Corners;
-  font?: Letters;
+  font?: Font;
 }

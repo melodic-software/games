@@ -1,7 +1,7 @@
 {
   "textSize": 80,
-  "colorScheme": "dark",
-  "send": "at-once",
+  "theme": "dark",
+  "enter": "send",
   "shortcut": "Alt+Shift+K",
   "mainColor": "opposite",
   "pageColor": 60,

@@ -89,10 +89,10 @@ test("the tool follows the page, whatever way the page takes to change", inBrows
       () => page.evaluate(() => document.documentElement.classList.add("night")),
       isDark,
     ],
-    ["light is wanted", () => wish(personFile, { colorScheme: "light" }), isLight],
+    ["light is wanted", () => wish(personFile, { theme: "light" }), isLight],
     [
       "its letters are wanted, and not its light",
-      () => wish(personFile, { font: "page", colorScheme: "reversed" }),
+      () => wish(personFile, { font: "page", theme: "opposite" }),
       { ...isLight, font: pageFont },
     ],
     ["nothing is wanted any more", () => wish(personFile, {}), { ...isDark, font: ownFont }],
@@ -216,8 +216,8 @@ const mostOfPage: FeedbackSettings = {
 const ends = [false, true].flatMap((isInMenu) =>
   [1280, 360].flatMap((width) =>
     [{}, mostOfPage].flatMap((look) =>
-      (["light", "dark"] as const).flatMap((colorScheme) =>
-        [80, 160].map((textSize) => ({ isInMenu, width, ...look, colorScheme, textSize })),
+      (["light", "dark"] as const).flatMap((theme) =>
+        [80, 160].map((textSize) => ({ isInMenu, width, ...look, theme, textSize })),
       ),
     ),
   ),
@@ -249,7 +249,7 @@ test("at every end of the settings all can be read and reached", inBrowser, asyn
       await person.press("Look");
       isMenuOpen = isInMenu;
     }
-    const { colorScheme: scheme, textSize } = settings;
+    const { theme: scheme, textSize } = settings;
     wish(personFile, settings);
     const wanted = { scheme, isOwn: !("font" in settings), size: (size * textSize) / 100 };
     assert.deepEqual(await wornAtLast(person, wanted), wanted);
@@ -291,7 +291,7 @@ test("a lever follows the hand, and the tool shows each step at once", inBrowser
   }
   await page.mouse.up();
   assert.deepEqual(JSON.parse(readFileSync(personFile, "utf8")), { textSize: 160 });
-  await person.press("Put all back");
+  await person.press("Reset all");
   assert.deepEqual(await wornAtLast(person, { size }), { size });
 });
 

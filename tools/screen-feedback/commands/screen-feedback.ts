@@ -50,7 +50,7 @@ const help = `A person points at a running page and says what is wrong; you answ
   screen-feedback set <name> [<value>] [--in person|repository]
       Sets it for this person on every page, or for everybody in this repository (screen-feedback.json).
       An open window shows it at once. The person's own choice wins over the repository. Without a
-      value it is put back. The settings and their defaults:
+      value it is reset. The settings and their defaults:
 ${linesOfSettings}
   screen-feedback close
       Ends the session and its window. What was said stays.

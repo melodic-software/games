@@ -9,10 +9,10 @@ import { mistakesIn, resolve } from "./settings.ts";
 test("a value that cannot be is passed over and named, and what lies below it holds", () => {
   const given = {
     repository: { textSize: 120 },
-    person: { textSize: 125, colorScheme: "blue", color: "red" },
+    person: { textSize: 125, theme: "blue", color: "red" },
   };
   const { now, from } = resolve(given);
-  assert.deepEqual([now.textSize, from.textSize, from.colorScheme], [120, "repository", "default"]);
+  assert.deepEqual([now.textSize, from.textSize, from.theme], [120, "repository", "default"]);
   const mistakes = mistakesIn(given);
   assert.equal(mistakes.length, 3);
   assert.match(mistakes[0] ?? "", /person: "textSize" cannot be 125.*80 to 160 in steps of 10/);

@@ -16,7 +16,7 @@ import {
 import type { Values } from "./settings.ts";
 
 /** The settings that say how the tool looks. */
-export type Levers = Omit<Values, "send" | "shortcut">;
+export type Levers = Omit<Values, "enter" | "shortcut">;
 /** What the look depends on besides the levers. */
 export interface PageSeen {
   readonly style: PageStyle;
@@ -32,15 +32,15 @@ const grays: Readonly<Record<Scheme, { readonly ground: string; readonly text: s
   dark: { ground: "#1f1f22", text: "#ececef" },
   light: { ground: "#f1f1f2", text: "#1d1d20" },
 };
-const reversed = { dark: "light", light: "dark" } as const;
+const otherThan = { dark: "light", light: "dark" } as const;
 const percent = 100;
 const circle = 360;
 
-function schemeFor({ colorScheme }: Levers, seen: Scheme): Scheme {
-  if (colorScheme === "page") {
+function schemeFor({ theme }: Levers, seen: Scheme): Scheme {
+  if (theme === "page") {
     return seen;
   }
-  return colorScheme === "reversed" ? reversed[seen] : colorScheme;
+  return theme === "opposite" ? otherThan[seen] : theme;
 }
 
 const palest = 0.09;

@@ -243,8 +243,8 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.editor[data-enter="together"] .go kbd,
-.editor[data-enter="at-once"] footer .cap:not(.go) kbd {
+.editor[data-enter="add"] .go kbd,
+.editor[data-enter="send"] footer .cap:not(.go) kbd {
   display: none;
 }
 .said {

@@ -88,7 +88,7 @@ export function openEditor(desk: Desk, panel: HTMLElement) {
       const isHere = draft !== undefined && !isAboutPage(draft);
       node.hidden = !isHere;
       if (isHere) {
-        node.dataset.enter = view.settings.now.send;
+        node.dataset.enter = view.settings.now.enter;
         showComment(view, draft.item);
         newSize.observe(node);
         newSize.observe(panel);

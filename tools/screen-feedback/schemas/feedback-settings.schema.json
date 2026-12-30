@@ -15,9 +15,9 @@
       "multipleOf": 10,
       "x-unit": "%"
     },
-    "colorScheme": {
-      "title": "Light or dark",
-      "description": "Page: like the page. Reversed: the other one, so the tool stands out.",
+    "theme": {
+      "title": "Theme",
+      "description": "Page: like the page. Opposite: the other one, so the tool stands out.",
       "default": "page",
       "oneOf": [
         {
@@ -33,23 +33,23 @@
           "title": "Dark"
         },
         {
-          "const": "reversed",
-          "title": "Reversed"
+          "const": "opposite",
+          "title": "Opposite"
         }
       ]
     },
-    "send": {
+    "enter": {
       "title": "Enter",
       "description": "What Enter does with a comment. Ctrl+Enter always sends it.",
-      "default": "together",
+      "default": "add",
       "oneOf": [
         {
-          "const": "together",
-          "title": "Keeps it"
+          "const": "add",
+          "title": "Adds"
         },
         {
-          "const": "at-once",
-          "title": "Sends it"
+          "const": "send",
+          "title": "Sends"
         }
       ]
     },
@@ -146,7 +146,7 @@
       ]
     },
     "font": {
-      "title": "Letters",
+      "title": "Font",
       "x-group": "Look",
       "description": "Page: the font of the page.",
       "default": "own",

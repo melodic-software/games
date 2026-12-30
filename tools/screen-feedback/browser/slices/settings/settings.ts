@@ -43,7 +43,7 @@ function valuesOf({ now, without }: Settings): Values {
 export const settings: PanelSlice = ({ screen, session }) => {
   const list = make("div", { class: "settings-list" });
   const help = make("p", { class: "settings-help", role: "status" });
-  const back = quietKey({ words: word("settings.putBack"), icon: "undo" }, () => {
+  const back = quietKey({ words: word("settings.reset"), icon: "undo" }, () => {
     for (const [name] of allRules.filter(([one]) => shown?.from[one] === "person")) {
       set(name, undefined);
     }
@@ -96,7 +96,7 @@ export const settings: PanelSlice = ({ screen, session }) => {
   }
   function build(values: Values): void {
     book = new ValueBook([values]);
-    // Why: who chooses what holds here anyway wants it in every repository. Only this key puts it back.
+    // Why: who chooses what holds here anyway wants it in every repository. Only this key resets it.
     book.reset = ({ id }) => set(id as SettingName, undefined);
     // Why: a second set to compare with is not offered here, so nothing is to point at it.
     book.isDifferent = () => false;
