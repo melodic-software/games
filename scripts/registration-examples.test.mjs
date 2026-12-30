@@ -5,11 +5,6 @@ import { it } from "node:test";
 import { createRegistrar, runCli } from "@melodic-software/harness-registrar";
 
 for (const [path, server, harnesses] of [
-  [
-    "servers/miro/README.md",
-    "miro",
-    ["claude-code", "claude-code", "codex", "antigravity", "json"],
-  ],
   ["servers/cloud-agent/README.md", "cloud-agent", ["antigravity", "claude-code", "codex"]],
   ["servers/github-wait/README.md", "github-wait", ["antigravity"]],
   ["servers/host-inspect/README.md", "host-inspect", ["antigravity"]],

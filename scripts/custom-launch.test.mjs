@@ -8,7 +8,6 @@ import { createRegistrar } from "@melodic-software/harness-registrar";
 import { createCloudAgentDescriptor } from "../servers/cloud-agent/src/server.ts";
 import { createGitHubWaitDescriptor } from "../servers/github-wait/src/server.ts";
 import { createHostInspectDescriptor } from "../servers/host-inspect/src/server.ts";
-import { createMiroDescriptor } from "../servers/miro/src/server.ts";
 import { createSqlServerDescriptor } from "../servers/sql-server/src/descriptor.mjs";
 
 const registrar = createRegistrar({
@@ -25,7 +24,6 @@ for (const [server, create] of [
   ["cloud-agent", createCloudAgentDescriptor],
   ["github-wait", createGitHubWaitDescriptor],
   ["host-inspect", createHostInspectDescriptor],
-  ["miro", createMiroDescriptor],
   ["sql-server", () => createSqlServerDescriptor(sql)],
 ]) {
   it(`starts ${server} from this checkout by default`, () => {

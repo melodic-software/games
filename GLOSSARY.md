@@ -22,4 +22,4 @@ A set of options or briefs evaluated together: design questions answered beside 
 
 ### Spot
 
-A marked point. In a design answer it says what to keep or change in a picture, film or sound; in a tuning panel it names one value of one subject.
+A marked point. In a design answer it says what to keep or change in a picture, film or sound.

@@ -11,7 +11,10 @@ const ZERO_RUNTIME_DEP_PACKAGES = new Set([
   "packages/mcp-skills",
 ]);
 const MCP_SKILLS_SDK_ONLY_PACKAGES = new Set(["@modelcontextprotocol/sdk", "zod"]);
-const MCP_SKILLS_SDK_ADAPTER_PATH = "packages/mcp-skills/src/sdk-adapter.ts";
+const MCP_SKILLS_SDK_ALLOWED_PATHS = new Set([
+  "packages/mcp-skills/src/sdk-adapter.ts",
+  "packages/mcp-skills/src/testing.ts",
+]);
 const HARNESS_ADAPTER_BANNED_BUILTINS = new Set([
   "node:fs",
   "node:fs/promises",
@@ -224,14 +227,14 @@ function checkPackageContract(member) {
 }
 
 function checkMcpSkillsIsolation(member, relFile, specifiers) {
-  if (member.relRoot !== "packages/mcp-skills" || relFile === MCP_SKILLS_SDK_ADAPTER_PATH) {
+  if (member.relRoot !== "packages/mcp-skills" || MCP_SKILLS_SDK_ALLOWED_PATHS.has(relFile)) {
     return [];
   }
   const violations = [];
   for (const specifier of specifiers) {
     if (MCP_SKILLS_SDK_ONLY_PACKAGES.has(workspacePackageName(specifier))) {
       violations.push(
-        `${relFile} imports "${specifier}"; keep @modelcontextprotocol/sdk and zod isolated to ${MCP_SKILLS_SDK_ADAPTER_PATH} (the ./sdk subpath)`,
+        `${relFile} imports "${specifier}"; keep @modelcontextprotocol/sdk and zod isolated to packages/mcp-skills/src/sdk-adapter.ts (./sdk) or packages/mcp-skills/src/testing.ts (./testing)`,
       );
     }
   }

@@ -122,7 +122,7 @@ describe("workspace architecture boundaries", () => {
     assert.ok(result.violations.some((v) => v.includes("dynamic.ts") && v.includes("@org/beta")));
   });
 
-  it("enforces zero runtime dependencies and ./sdk isolation on packages/mcp-skills", () => {
+  it("enforces zero runtime dependencies and ./sdk / ./testing isolation on packages/mcp-skills", () => {
     const root = makeFixtureRepo({
       "packages/mcp-skills/package.json": pkgJson("@org/mcp-skills", {
         dependencies: { zod: "^4.0.0" },
@@ -131,6 +131,8 @@ describe("workspace architecture boundaries", () => {
         'import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";\nexport { McpServer };\n',
       "packages/mcp-skills/src/sdk-adapter.ts":
         'import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";\nexport { McpServer };\n',
+      "packages/mcp-skills/src/testing.ts":
+        'import { Client } from "@modelcontextprotocol/sdk/client/index.js";\nexport { Client };\n',
     });
     const result = checkWorkspaceBoundaries(root);
     assert.equal(result.violations.length, 2);
