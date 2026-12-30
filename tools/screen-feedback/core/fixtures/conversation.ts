@@ -1,4 +1,5 @@
 import { newAnswer, newBatch, newComment, type Some } from "../annotation.ts";
+import type { Mark } from "../compose.ts";
 import type { Comment, Fact, Reply, Spot } from "../generated/feedback-log.ts";
 
 export const page = "https://example.org/parcels";
@@ -8,8 +9,9 @@ export const at = (minute: number): string =>
   `2026-12-30T12:${String(minute).padStart(2, "0")}:00.000Z`;
 
 const wholePage: Spot = { type: "SpecificResource", id: id(1000), source: page };
-export const spot = (number: number): Spot => ({
-  ...wholePage,
+export const spot = (number: number): Mark["spot"] => ({
+  type: "SpecificResource",
+  source: page,
   id: id(number),
   selector: [{ type: "CssSelector", value: `#spot-${number}` }],
 });

@@ -8,9 +8,9 @@ import jsonld from "jsonld";
 import example from "../schemas/examples/feedback-log.example.json" with { type: "json" };
 import schema from "../schemas/feedback-log.schema.json" with { type: "json" };
 import { comment } from "./fixtures/conversation.ts";
+import { openWithOneTab } from "./fixtures/window.ts";
 import type { FeedbackLog } from "./generated/feedback-log.ts";
 import { memoryStorage } from "./memory-storage.ts";
-import { openSession } from "./session.ts";
 
 const fits = new Ajv2020({ allowUnionTypes: true }).compile(schema);
 
@@ -47,6 +47,12 @@ const mistakes: [string, unknown][] = [
     }),
   ],
   [
+    "evidence without a label",
+    exampleWith("facts.0.callouts.0.body.1", (evidence) => {
+      delete evidence["sf:name"];
+    }),
+  ],
+  [
     "a time that does not sort",
     exampleWith("facts.2", (fact) => {
       fact.at = "2026-12-30T12:06:00Z";
@@ -62,7 +68,7 @@ test("the schema refuses what the types refuse, also in a file that somebody els
 });
 
 test("what a session writes fits the schema", async () => {
-  const { person, agent } = await openSession(memoryStorage());
+  const { person, agent } = await openWithOneTab(memoryStorage());
   const item = comment(1, "Wider");
   await person.keep(item);
   await person.send([item.id]);
@@ -72,7 +78,11 @@ test("what a session writes fits the schema", async () => {
   await agent.answer([{ comment: item.id, status: "done", decision: "Wider" }]);
   await person.keep({ ...item, "sf:status": "withdrawn" });
   await person.send([item.id]);
-  const log: FeedbackLog = { format: "feedback-log", version: 1, facts: [...agent.read().facts] };
+  const log: FeedbackLog = {
+    format: "feedback-log",
+    version: 1,
+    facts: [...(await agent.read()).facts],
+  };
   assert.ok(fits(log), JSON.stringify(fits.errors));
   assert.equal(log.facts.length, 4);
 });

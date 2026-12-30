@@ -179,7 +179,7 @@ interface Circumstances {
    */
   frame?: { address: string; width: number; height: number };
   /**
-   * The last ones, the oldest first. The list begins with open when none was dropped.
+   * The last ones in this tab, the oldest first. A reload and another page are one more open. The list begins with open when none was dropped.
    */
   actions: Action[];
   application?: {
@@ -437,11 +437,24 @@ interface Callout {
   /**
    * @minItems 1
    */
-  body: [Explanation | Link, ...(Explanation | Link)[]];
+  body: [Explanation | Evidence | Link, ...(Explanation | Evidence | Link)[]];
 }
 interface Explanation {
   type: "TextualBody";
   purpose: "describing";
+  /**
+   * May have several lines.
+   */
+  value: string;
+}
+/**
+ * Stays folded under its label, such as Measurement.
+ */
+interface Evidence {
+  type: "TextualBody";
+  purpose: "describing";
+  id: Iri;
+  "sf:name": string;
   /**
    * May have several lines.
    */
@@ -452,4 +465,8 @@ interface Link {
   purpose: "linking";
   source: string;
   "sf:name": string;
+  /**
+   * The evidence that it belongs to.
+   */
+  "sf:at"?: string;
 }

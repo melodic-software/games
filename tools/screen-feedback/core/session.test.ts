@@ -2,14 +2,14 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import type { AgentSession } from "./contracts.ts";
-import { comment, id, reply, spot } from "./fixtures/conversation.ts";
-import type { Comment, Reply } from "./generated/feedback-log.ts";
+import { at, comment, id, reply, spot } from "./fixtures/conversation.ts";
+import { openWithOneTab, windowIn } from "./fixtures/window.ts";
+import type { Action, Comment, Reply } from "./generated/feedback-log.ts";
 import { limits } from "./limits.ts";
 import { emptyState, merge, statusOf } from "./log.ts";
 import { memoryStorage } from "./memory-storage.ts";
-import { openSession } from "./session.ts";
 
-type Session = Awaited<ReturnType<typeof openSession>>;
+type Session = Awaited<ReturnType<typeof openWithOneTab>>;
 const always = new AbortController().signal;
 const now = AbortSignal.abort();
 const wordsOf = ({ body }: Comment | Reply): string =>
@@ -31,11 +31,11 @@ async function heardBatches(agent: AgentSession) {
 }
 
 test("words that change while they are sent are a change after sending", async () => {
-  const session = await openSession(memoryStorage());
+  const session = await openWithOneTab(memoryStorage());
   const { person, agent } = session;
   await person.keep(comment(1, "Wider"));
   await Promise.all([person.send([id(1)]), person.keep(comment(1, "Narrower"))]);
-  assert.equal(agent.read().unsentCount, 1);
+  assert.equal((await agent.read()).unsentCount, 1);
   await person.send([id(1)]);
   const batches = await heardBatches(agent);
   assert.deepEqual(
@@ -45,14 +45,14 @@ test("words that change while they are sent are a change after sending", async (
 });
 
 test("two windows that send the same comment send it once", async () => {
-  const { person, agent } = await openSession(memoryStorage());
+  const { person, agent } = await openWithOneTab(memoryStorage());
   await person.keep(comment(1, "Wider"));
   await Promise.all([person.send([id(1)]), person.send([id(1)])]);
-  assert.equal(agent.read().facts.length, 1);
+  assert.equal((await agent.read()).facts.length, 1);
 });
 
 test("nothing is sent when one part of it cannot be", async () => {
-  const { person, agent } = await openSession(memoryStorage());
+  const { person, agent } = await openWithOneTab(memoryStorage());
   const long = comment(3, "x".repeat(limits.letters + 1));
   for (const item of [comment(1, "Wider"), comment(2, " "), long, reply(4, 9)]) {
     await person.keep(item);
@@ -60,26 +60,26 @@ test("nothing is sent when one part of it cannot be", async () => {
   await assert.rejects(person.send([id(1), id(2)]), { reason: "nothing-said", about: id(2) });
   await assert.rejects(person.send([id(1), id(3)]), { reason: "too-long", about: id(3) });
   await assert.rejects(person.send([id(1), id(4)]), { reason: "comment-unknown", about: id(9) });
-  assert.deepEqual([agent.read().facts.length, agent.read().unsentCount], [0, 4]);
+  assert.deepEqual([(await agent.read()).facts.length, (await agent.read()).unsentCount], [0, 4]);
 });
 
 test("several answers are stored together or not at all", async () => {
-  const session = await openSession(memoryStorage());
+  const session = await openWithOneTab(memoryStorage());
   const { agent } = session;
   await agent.acknowledge(await sentBatch(session, comment(1, "Wider"), comment(2, "Slow")));
-  const before = agent.read().facts;
+  const before = (await agent.read()).facts;
   const done = { comment: id(1), status: "done" } as const;
   await assert.rejects(agent.answer([done, { comment: id(9), status: "done" }]), {
     reason: "comment-unknown",
   });
-  assert.equal(agent.read().facts, before);
+  assert.equal((await agent.read()).facts, before);
   await agent.answer([done, { comment: id(2), status: "declined", words: "It is not." }]);
-  const { threads } = merge(emptyState, agent.read().facts);
+  const { threads } = merge(emptyState, (await agent.read()).facts);
   assert.deepEqual([...threads.values()].map(statusOf), ["done", "declined"]);
 });
 
-test("the agent never gets unsent words", async () => {
-  const session = await openSession(memoryStorage());
+test("the agent never gets unsent words or actions", async () => {
+  const session = await openWithOneTab(memoryStorage());
   const { person, agent } = session;
   await agent.acknowledge(await sentBatch(session, comment(1, "Wider")));
   await person.keep(comment(1, "unsent-words"));
@@ -87,25 +87,26 @@ test("the agent never gets unsent words", async () => {
   await person.keep(
     reply(3, 1, { body: [{ type: "TextualBody", purpose: "replying", value: "unsent-words" }] }),
   );
-  const heard = [agent.read(), await agent.listen(now)];
+  person.note([{ at: at(1), action: "choose", on: spot(31), option: "unsent-words" }]);
+  const heard = [await agent.read(), await agent.listen(now)];
   assert.doesNotMatch(JSON.stringify(heard), /unsent-words/);
-  assert.equal(agent.read().unsentCount, 3);
+  assert.equal((await agent.read()).unsentCount, 3);
 });
 
 test("a number belongs to one comment for good, on every page", async () => {
   const storage = memoryStorage();
-  const { person } = await openSession(storage);
+  const { person } = await openWithOneTab(storage);
   await person.keep(comment(1, "Wider"));
   await person.drop(id(1));
   await person.keep(
     comment(2, "Slow", { target: [{ ...spot(31), source: "https://example.org/bays" }] }),
   );
   await person.keep(comment(2, "Slower"));
-  assert.deepEqual((await openSession(storage)).agent.read().numbers, [id(1), id(2)]);
+  assert.deepEqual((await (await openWithOneTab(storage)).agent.read()).numbers, [id(1), id(2)]);
 });
 
 test("one agent listens at a time, and hears at once what is sent", async () => {
-  const session = await openSession(memoryStorage());
+  const session = await openWithOneTab(memoryStorage());
   const presences: boolean[] = [];
   session.person.open((push) => {
     if (push.type === "presence") {
@@ -122,10 +123,64 @@ test("one agent listens at a time, and hears at once what is sent", async () => 
   assert.equal((await heardBatches(session.agent)).length, 1, "it waits until it is acknowledged");
 });
 
-test("a window that was closed hears nothing more", async () => {
-  const { person } = await openSession(memoryStorage());
+const click: Action = { at: at(1), action: "click", on: spot(31) };
+
+test("what the person did stays after a reload, in this tab only", async () => {
+  const { openTab, person } = await openWithOneTab(memoryStorage());
   const closing = new AbortController();
-  person.open(() => assert.fail("It was told something."), closing.signal);
+  const shown = windowIn(person, closing.signal);
+  const other = windowIn(openTab());
+  person.note([click]);
   closing.abort();
-  await person.keep(comment(1, "Wider"));
+  person.note([{ at: at(2), action: "open", address: "https://example.org/bays" }]);
+  assert.deepEqual(shown().actions, [click], "a window that was closed hears nothing more");
+  assert.deepEqual(
+    windowIn(person)().actions.map(({ action }) => action),
+    ["click", "open"],
+  );
+  assert.deepEqual(other().actions, []);
+});
+
+test("the last actions are kept, and the first one shows whether others were dropped", async () => {
+  const { person } = await openWithOneTab(memoryStorage());
+  const shown = windowIn(person);
+  person.note([{ at: at(0), action: "open", address: "https://example.org/bays" }]);
+  for (let count = 1; count < limits.actions; count += 1) {
+    person.note([click]);
+  }
+  assert.equal(shown().actions[0]?.action, "open");
+  person.note([click]);
+  assert.deepEqual([shown().actions[0], shown().actions.length], [click, limits.actions]);
+});
+
+test("the agent knows that an editor is open until its document closes", async () => {
+  const { person, agent } = await openWithOneTab(memoryStorage());
+  const [before, after] = [new AbortController(), new AbortController()];
+  person.openEditor(before.signal);
+  assert.equal((await agent.read()).isEditorOpen, true);
+  person.openEditor(after.signal);
+  before.abort();
+  assert.equal((await agent.read()).isEditorOpen, true, "the page was loaded again");
+  after.abort();
+  assert.equal((await agent.read()).isEditorOpen, false);
+  person.openEditor(AbortSignal.abort());
+  assert.equal((await agent.read()).isEditorOpen, false);
+});
+
+test("a mark from a frame reaches the documents of its own tab", async () => {
+  const { openTab, person } = await openWithOneTab(memoryStorage());
+  const heard: unknown[] = [];
+  for (const [name, tab] of [
+    ["own", person],
+    ["other", openTab()],
+  ] as const) {
+    tab.open((push) => push.type === "mark" && heard.push([name, push.made]), always);
+  }
+  const made = {
+    mark: { spot: spot(31) },
+    gesture: { isClick: true, isJoining: false },
+    box: { x: 1, y: 2, width: 3, height: 4 },
+  };
+  person.passMark(made);
+  assert.deepEqual(heard, [["own", made]]);
 });

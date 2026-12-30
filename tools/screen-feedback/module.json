@@ -8,7 +8,7 @@
   "pieces": {
     "command": {
       "test": ["node", "--test"],
-      "notTested": "Nothing can be started yet. The format, the log and its rules are here; the window and the commands come next."
+      "notTested": "Nothing can be started yet. The format, the log and its rules are here; the window and the commands come next"
     }
   }
 }

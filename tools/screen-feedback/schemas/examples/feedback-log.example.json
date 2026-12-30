@@ -32,17 +32,24 @@
             }
           ],
           "body": [
-            { "type": "TextualBody", "purpose": "describing", "value": "Bays" },
             {
               "type": "TextualBody",
               "purpose": "describing",
-              "value": "Measured: a parcel changes its bay within one second.\nIn doubt: two people who move the same parcel."
+              "value": "The bays.\nEach has one color."
+            },
+            {
+              "type": "TextualBody",
+              "purpose": "describing",
+              "id": "urn:uuid:00000000-0000-4000-8000-000000000062",
+              "sf:name": "Measurement",
+              "value": "A parcel changes its bay within one second.\nIn doubt: two people who move the same parcel."
             },
             {
               "type": "SpecificResource",
               "purpose": "linking",
               "source": "https://example.org/measurements",
-              "sf:name": "Measurements"
+              "sf:name": "Measurements",
+              "sf:at": "urn:uuid:00000000-0000-4000-8000-000000000062"
             }
           ]
         }

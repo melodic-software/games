@@ -1,3 +1,4 @@
+import type { Some } from "./annotation.ts";
 import type { Action, TextQuoteSelector } from "./generated/feedback-log.ts";
 import { limits } from "./limits.ts";
 
@@ -37,26 +38,23 @@ export type Seen =
   | { readonly type: "private" };
 
 /**
- * Keeps the last things that a person did on the page. A modifier may begin a shortcut of the tool, so
- * it counts only when it is let go or used on the page.
+ * Notes what a person does on the page. A modifier may begin a shortcut of the tool, so it counts only
+ * when it is let go or used on the page.
  */
-export function actionRecorder() {
-  let actions: readonly Action[] = [];
+export function actionRecorder(note: (actions: Some<Action>) => void): (seen: Seen) => void {
   let held: Action[] = [];
-  return {
-    get actions(): readonly Action[] {
-      return actions;
-    },
-    see(seen: Seen): void {
-      if (seen.type === "modifier-down") {
-        held.push({ action: "key", key: seen.key, at: seen.at });
-        return;
-      }
-      const action = seen.type === "action" ? [seen.action] : [];
-      const isHeldPartOfKey = action[0]?.action === "key";
-      const before = seen.type === "private" || isHeldPartOfKey ? [] : held;
-      actions = [...actions, ...before, ...action].slice(-limits.actions);
-      held = [];
-    },
+  return (seen) => {
+    if (seen.type === "modifier-down") {
+      held.push({ action: "key", key: seen.key, at: seen.at });
+      return;
+    }
+    const action = seen.type === "action" ? [seen.action] : [];
+    const isHeldPartOfKey = action[0]?.action === "key";
+    const before = seen.type === "private" || isHeldPartOfKey ? [] : held;
+    held = [];
+    const [first, ...rest] = [...before, ...action];
+    if (first) {
+      note([first, ...rest]);
+    }
   };
 }

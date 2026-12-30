@@ -273,7 +273,13 @@
         "body": {
           "type": "array",
           "minItems": 1,
-          "items": { "oneOf": [{ "$ref": "#/$defs/explanation" }, { "$ref": "#/$defs/link" }] }
+          "items": {
+            "oneOf": [
+              { "$ref": "#/$defs/explanation" },
+              { "$ref": "#/$defs/evidence" },
+              { "$ref": "#/$defs/link" }
+            ]
+          }
         }
       }
     },
@@ -311,6 +317,19 @@
         "value": { "type": "string", "description": "May have several lines." }
       }
     },
+    "evidence": {
+      "type": "object",
+      "description": "Stays folded under its label, such as Measurement.",
+      "additionalProperties": false,
+      "required": ["type", "purpose", "id", "sf:name", "value"],
+      "properties": {
+        "type": { "const": "TextualBody" },
+        "purpose": { "const": "describing" },
+        "id": { "$ref": "#/$defs/iri" },
+        "sf:name": { "type": "string" },
+        "value": { "type": "string", "description": "May have several lines." }
+      }
+    },
     "link": {
       "type": "object",
       "additionalProperties": false,
@@ -319,7 +338,8 @@
         "type": { "const": "SpecificResource" },
         "purpose": { "const": "linking" },
         "source": { "type": "string" },
-        "sf:name": { "type": "string" }
+        "sf:name": { "type": "string" },
+        "sf:at": { "$ref": "#/$defs/iri", "description": "The evidence that it belongs to." }
       }
     },
     "choice": {
@@ -561,7 +581,7 @@
         "actions": {
           "type": "array",
           "items": { "$ref": "#/$defs/action" },
-          "description": "The last ones, the oldest first. The list begins with open when none was dropped."
+          "description": "The last ones in this tab, the oldest first. A reload and another page are one more open. The list begins with open when none was dropped."
         },
         "application": {
           "type": "object",

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { at, page, spot } from "./fixtures/conversation.ts";
+import { at, spot } from "./fixtures/conversation.ts";
 import type { Action } from "./generated/feedback-log.ts";
 import { limits } from "./limits.ts";
 import { actionRecorder, quoteOf, type Seen } from "./moment.ts";
@@ -45,9 +45,9 @@ const up: Seen = { type: "modifier-up" };
 const click: Action = { at: at(1), action: "click", on: spot(31) };
 
 function recorded(...seen: Seen[]): readonly Action[] {
-  const recorder = actionRecorder();
-  seen.forEach(recorder.see);
-  return recorder.actions;
+  const actions: Action[] = [];
+  seen.forEach(actionRecorder((more) => actions.push(...more)));
+  return actions;
 }
 
 test("the way to a shortcut of the tool is not an action", () => {
@@ -61,14 +61,4 @@ test("a modifier that is meant for the page is an action", () => {
   assert.deepEqual(recorded(down("Control"), did(pressed("Control+S")), up), [
     pressed("Control+S"),
   ]);
-});
-
-test("the last actions are kept, and the first one shows whether others were dropped", () => {
-  const open: Action = { at: at(0), action: "open", address: page };
-  const clicks = (count: number): Seen[] => Array.from({ length: count }, () => did(click));
-  assert.equal(recorded(did(open), ...clicks(limits.actions - 1))[0], open);
-  assert.deepEqual(
-    recorded(did(open), ...clicks(limits.actions)),
-    Array.from({ length: limits.actions }, () => click),
-  );
 });

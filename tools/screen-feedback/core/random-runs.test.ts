@@ -2,15 +2,15 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { newAnswer } from "./annotation.ts";
-import type { Push, Snapshot, Storage, Stored } from "./contracts.ts";
+import type { Snapshot, Storage, Stored } from "./contracts.ts";
 import { comment, reply } from "./fixtures/conversation.ts";
+import { openWithOneTab, windowIn } from "./fixtures/window.ts";
 import type { Comment, Reply } from "./generated/feedback-log.ts";
 import { emptyState, isSent, merge, statusOf } from "./log.ts";
 import { memoryStorage } from "./memory-storage.ts";
-import { openSession } from "./session.ts";
 
 type Item = Comment | Reply;
-type Session = Awaited<ReturnType<typeof openSession>>;
+type Session = Awaited<ReturnType<typeof openWithOneTab>>;
 
 class Ended extends Error {}
 
@@ -43,29 +43,6 @@ function randomFrom(seed: number): (below: number) => number {
   };
 }
 
-function windowFedByPushes({ person }: Session): () => Snapshot {
-  let shown = person.open((push) => {
-    shown = shownAfter(shown, push);
-  }, new AbortController().signal);
-  return () => shown;
-}
-
-function shownAfter(shown: Snapshot, push: Push): Snapshot {
-  const without = (dropped: string): Item[] => shown.unsent.filter(({ id }) => id !== dropped);
-  switch (push.type) {
-    case "fact":
-      return { ...shown, facts: [...shown.facts, push.fact] };
-    case "kept":
-      return { ...shown, unsent: [...without(push.item.id), push.item] };
-    case "dropped":
-      return { ...shown, unsent: without(push.id) };
-    case "numbered":
-      return { ...shown, numbers: [...shown.numbers, push.comment] };
-    case "presence":
-      return { ...shown, presence: push.presence };
-  }
-}
-
 const byId = (one: Item, other: Item): number => one.id.localeCompare(other.id);
 const sorted = (shown: Snapshot): Snapshot => ({ ...shown, unsent: shown.unsent.toSorted(byId) });
 const threadsIn = ({ facts }: Pick<Snapshot, "facts">) => [
@@ -95,8 +72,8 @@ class Run {
     for (let turn = 0; turn < turns; turn += 1) {
       try {
         if (!this.#session) {
-          this.#session = await openSession(endingAfter(this.#storage, this.#random(12)));
-          windows = [windowFedByPushes(this.#session), windowFedByPushes(this.#session)];
+          this.#session = await openWithOneTab(endingAfter(this.#storage, this.#random(12)));
+          windows = [windowIn(this.#session.person), windowIn(this.#session.openTab())];
         }
         const shown = windows[this.#random(2)] ?? assert.fail();
         await (this.#random(3) === 0
@@ -107,10 +84,11 @@ class Run {
         this.#session = undefined;
       }
       await this.#checkStored();
-      for (const shown of this.#session ? windows : []) {
+      if (this.#session) {
+        const now = sorted(windowIn(this.#session.person)());
         assert.deepEqual(
-          sorted(shown()),
-          sorted(windowFedByPushes(this.#session ?? assert.fail())()),
+          windows.map((shown) => sorted(shown())),
+          [now, now],
         );
       }
     }
@@ -152,7 +130,7 @@ class Run {
         await agent.acknowledge(id);
       }
     }
-    const open = threadsIn(agent.read()).find((thread) => statusOf(thread) === "received");
+    const open = threadsIn(await agent.read()).find((thread) => statusOf(thread) === "received");
     if (open) {
       await agent.answer([{ comment: open.comment.id, status: "done" }]);
     }
@@ -169,8 +147,8 @@ class Run {
   }
 
   async neverArrived(): Promise<string[]> {
-    const { person, agent } = await openSession(this.#storage);
-    const { facts, unsent } = person.open(() => undefined, AbortSignal.abort());
+    const { person, agent } = await openWithOneTab(this.#storage);
+    const { facts, unsent } = windowIn(person)();
     const state = merge(emptyState, facts);
     assert.ok(!unsent.some((item) => isSent(state, item)), "what was sent is not shown as unsent");
     await person.send(unsent.map(({ id }) => id));

@@ -6,18 +6,19 @@ import { limits } from "./limits.ts";
 import { emptyState, isSent, merge, versionSent } from "./log.ts";
 import { waitingBatches } from "./query.ts";
 import { Refused } from "./refused.ts";
+import { newTab } from "./tab.ts";
 
 /** The one place that checks and orders what the person and the agent do. */
 export async function openSession(
   storage: Storage,
-): Promise<{ readonly person: PersonSession; readonly agent: AgentSession }> {
+): Promise<{ readonly openTab: () => PersonSession; readonly agent: AgentSession }> {
   const stored = await storage.load();
   let facts = stored.facts;
   let state = merge(emptyState, facts);
   let numbers = stored.numbers;
   const unsent = new Map(stored.unsent.map((item) => [item.id, item]));
   let presence: Presence = { isListening: false };
-  const windows = new Set<(push: Push) => void>();
+  const tabs = new Set<ReturnType<typeof newTab>>();
   let listener: PromiseWithResolvers<Heard> | undefined;
   let last: Promise<unknown> = Promise.resolve();
 
@@ -28,8 +29,8 @@ export async function openSession(
   }
 
   function tell(push: Push): void {
-    for (const hear of windows) {
-      hear(push);
+    for (const tab of tabs) {
+      tab.tell(push);
     }
   }
 
@@ -110,18 +111,27 @@ export async function openSession(
   }
 
   return {
-    person: {
-      open(hear, signal) {
-        windows.add(hear);
-        signal.addEventListener("abort", () => windows.delete(hear), { once: true });
-        return { facts, unsent: [...unsent.values()], numbers, presence };
-      },
-      keep: (item) => inOrder(() => keep(item)),
-      drop: (id) => inOrder(() => drop(id)),
-      send: (ids) => inOrder(() => send(ids)),
+    openTab() {
+      const tab = newTab();
+      tabs.add(tab);
+      return {
+        openEditor: tab.openEditor,
+        passMark: tab.passMark,
+        note: tab.note,
+        open: (hear, signal) =>
+          tab.open(hear, signal, { facts, unsent: [...unsent.values()], numbers, presence }),
+        keep: (item) => inOrder(() => keep(item)),
+        drop: (id) => inOrder(() => drop(id)),
+        send: (ids) => inOrder(() => send(ids)),
+      };
     },
     agent: {
-      read: () => ({ facts, numbers, unsentCount: unsent.size }),
+      read: async () => ({
+        facts,
+        numbers,
+        unsentCount: unsent.size,
+        isEditorOpen: [...tabs].some((tab) => tab.isEditorOpen()),
+      }),
       async listen(signal) {
         listener?.resolve({ type: "replaced" });
         const own = Promise.withResolvers<Heard>();
