@@ -4,7 +4,7 @@ Shared tools and libraries, including the starters and engine checks for games. 
 
 ```sh
 npm ci            # installs the packages
-npm run prepare   # installs the commit hook, which looks at files before they can leave this computer
+npm run prepare   # installs the commit hook, which looks at files before they can leave this computer, and fetches the shared compiler settings
 npm run engines   # fetches the engines that can be fetched, into .work/
 npx playwright-core install chromium    # the browser that shared tools are tested with
 npm run check     # looks at every file, checks types, tests the tools, opens every project it can

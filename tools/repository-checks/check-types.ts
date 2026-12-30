@@ -30,7 +30,7 @@ export function checkTypes({ root, files }: Repository, report: Report): boolean
     report.refuse(
       "Types",
       `do not fit in ${lines.length} places:\n    ${lines.slice(0, mostLinesTold).join("\n    ")}`,
-      "Correct them. In a fresh copy, run npm install first",
+      "Correct them. In a fresh copy, run npm install and npm run prepare first",
     );
   }
   return status === 0;

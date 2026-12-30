@@ -14,7 +14,7 @@
     "experiments/*"
   ],
   "scripts": {
-    "prepare": "lefthook install",
+    "prepare": "lefthook install && lefthook run shared-files",
     "check": "node tools/repository-checks/commands/check.ts",
     "engines": "node tools/repository-checks/engine-program.ts",
     "generate": "node tools/repository-checks/generate.ts",

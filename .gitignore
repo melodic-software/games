@@ -4,3 +4,4 @@ dist/
 # The shared lint hook keeps this at the top for a moment, while the other checks list the files.
 .lh-biome-cfg-*.json
 .claude/worktrees/
+/.shared-files/
