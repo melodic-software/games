@@ -1,0 +1,123 @@
+import { spawn } from "node:child_process";
+
+import { detached, signalGroup } from "@melodic-software/process-group";
+
+import type { ProcessExecPort, ProcessExecResult, ProcessExecSpec } from "../core/ports.ts";
+
+const FORCE_KILL_DELAY_MS = 2_000;
+
+function stopProcessGroup(pid: number | undefined): ReturnType<typeof setTimeout> {
+  signalGroup(pid, "SIGTERM");
+  const timer = setTimeout(() => signalGroup(pid, "SIGKILL"), FORCE_KILL_DELAY_MS);
+  timer.unref?.();
+  return timer;
+}
+
+function executeChildProcess(spec: ProcessExecSpec): Promise<ProcessExecResult> {
+  if (spec.signal?.aborted) {
+    return Promise.resolve({
+      exitCode: null,
+      stdout: "",
+      stderr: "Aborted before start",
+      timedOut: false,
+      aborted: true,
+      missingBinary: false,
+      truncated: false,
+    });
+  }
+  const hasStdin = spec.stdinPayload !== undefined;
+  const stdio: ["pipe" | "ignore", "pipe", "pipe"] = [hasStdin ? "pipe" : "ignore", "pipe", "pipe"];
+  return new Promise((resolve) => {
+    const child = spawn(spec.command, [...spec.args], {
+      shell: false,
+      detached,
+      stdio,
+      env: spec.env ?? process.env,
+      ...(spec.cwd === undefined ? {} : { cwd: spec.cwd }),
+    });
+    const outChunks: Buffer[] = [];
+    const errChunks: Buffer[] = [];
+    let capturedBytes = 0;
+    let truncated = false;
+    let timedOut = false;
+    let aborted = false;
+    let finished = false;
+    let deadlineTimer: ReturnType<typeof setTimeout> | undefined;
+    let escalationTimer: ReturnType<typeof setTimeout> | undefined;
+
+    const triggerStop = (): void => {
+      escalationTimer = escalationTimer ?? stopProcessGroup(child.pid);
+    };
+    const handleAbort = (): void => {
+      aborted = true;
+      triggerStop();
+    };
+    const handleSignal = (): void => {
+      aborted = true;
+      triggerStop();
+    };
+    spec.signal?.addEventListener("abort", handleAbort, { once: true });
+    process.on("SIGINT", handleSignal);
+    process.on("SIGTERM", handleSignal);
+
+    const finalize = (
+      exitCode: number | null,
+      errMessage: string,
+      missingBinary: boolean,
+    ): void => {
+      if (finished) {
+        return;
+      }
+      finished = true;
+      spec.signal?.removeEventListener("abort", handleAbort);
+      process.off("SIGINT", handleSignal);
+      process.off("SIGTERM", handleSignal);
+      clearTimeout(deadlineTimer);
+      clearTimeout(escalationTimer);
+      resolve({
+        exitCode,
+        stdout: Buffer.concat(outChunks).toString("utf8"),
+        stderr: truncated ? `output exceeded maxBytes (${spec.maxBytes})` : errMessage,
+        timedOut,
+        aborted,
+        missingBinary,
+        truncated,
+      });
+    };
+
+    if (hasStdin && child.stdin !== null) {
+      child.stdin.on("error", () => {});
+      child.stdin.end(spec.stdinPayload, "utf8");
+    }
+    child.stdout?.on("data", (chunk: Buffer) => {
+      capturedBytes += chunk.byteLength;
+      if (spec.maxBytes !== undefined && capturedBytes > spec.maxBytes) {
+        truncated = true;
+        triggerStop();
+        return;
+      }
+      outChunks.push(chunk);
+      spec.onStdoutChunk?.(chunk.toString("utf8"));
+    });
+    child.stderr?.on("data", (chunk: Buffer) => {
+      errChunks.push(chunk);
+    });
+    if (spec.timeoutMs !== undefined && spec.timeoutMs > 0) {
+      deadlineTimer = setTimeout(() => {
+        timedOut = true;
+        triggerStop();
+      }, spec.timeoutMs);
+      deadlineTimer.unref?.();
+    }
+    child.on("error", (err: NodeJS.ErrnoException) => {
+      finalize(null, err.message, err.code === "ENOENT");
+    });
+    child.on("close", (code) => {
+      finalize(code, Buffer.concat(errChunks).toString("utf8"), false);
+    });
+  });
+}
+
+export function createNodeProcessExec(): ProcessExecPort {
+  return { run: executeChildProcess };
+}

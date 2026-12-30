@@ -1,0 +1,24 @@
+{
+  "format": "provider",
+  "version": 1,
+  "id": "codex",
+  "binary": "codex",
+  "displayName": "OpenAI Codex CLI",
+  "installHint": "Install: npm install -g @openai/codex (https://github.com/openai/codex)",
+  "versionArgs": ["--version"],
+  "headlessArgs": ["exec", "-c", "approval_policy=\"never\""],
+  "modelFlag": "-m",
+  "sandboxFlags": {
+    "read-only": ["--sandbox", "read-only"],
+    "workspace-write": ["--sandbox", "workspace-write"],
+    "unsandboxed": ["--dangerously-bypass-approvals-and-sandbox"]
+  },
+  "promptDelivery": "stdin",
+  "stdinArg": "-",
+  "streamFormat": "jsonl",
+  "streamArgs": ["--json"],
+  "streamProbeArgs": ["exec", "--help"],
+  "streamProbeToken": "--json",
+  "meteredApiEnvVars": ["OPENAI_API_KEY"],
+  "authModeDescription": "Uses local Codex subscription login by default; OPENAI_API_KEY is stripped unless --allow-metered-api is enabled."
+}

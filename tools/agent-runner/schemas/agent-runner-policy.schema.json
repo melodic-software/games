@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Agent Runner Trusted Policy",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "format",
+    "version",
+    "defaultProvider",
+    "defaultTimeoutSeconds",
+    "maxTimeoutSeconds",
+    "defaultSandbox",
+    "allowUnsandboxed",
+    "allowMeteredApi",
+    "maxOutputBytes",
+    "binaryOverrides"
+  ],
+  "properties": {
+    "format": { "const": "agent-runner-policy" },
+    "version": { "const": 1 },
+    "defaultProvider": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]*$",
+      "description": "Default provider identifier when --provider is omitted."
+    },
+    "defaultTimeoutSeconds": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 86400
+    },
+    "maxTimeoutSeconds": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 86400
+    },
+    "defaultSandbox": {
+      "type": "string",
+      "enum": ["read-only", "workspace-write", "unsandboxed"]
+    },
+    "allowUnsandboxed": {
+      "type": "boolean",
+      "description": "Explicit trusted operator opt-in required before unsandboxed runs can execute."
+    },
+    "allowMeteredApi": {
+      "type": "boolean",
+      "description": "When false (default), metered API key environment variables are removed from child processes."
+    },
+    "maxOutputBytes": {
+      "type": "integer",
+      "minimum": 1024,
+      "maximum": 134217728
+    },
+    "binaryOverrides": {
+      "type": "object",
+      "propertyNames": { "pattern": "^[a-z][a-z0-9-]*$" },
+      "additionalProperties": { "type": "string", "minLength": 1 }
+    }
+  }
+}

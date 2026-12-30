@@ -1,0 +1,23 @@
+{
+  "format": "provider",
+  "version": 1,
+  "id": "gemini",
+  "binary": "gemini",
+  "displayName": "Google Gemini CLI",
+  "installHint": "Install: npm install -g @google/gemini-cli (https://github.com/google-gemini/gemini-cli)",
+  "versionArgs": ["--version"],
+  "headlessArgs": [],
+  "modelFlag": "-m",
+  "sandboxFlags": {
+    "read-only": ["--sandbox"],
+    "workspace-write": ["--sandbox", "--approval-mode", "auto_edit"],
+    "unsandboxed": ["--yolo"]
+  },
+  "promptDelivery": "arg-after-double-dash",
+  "streamFormat": "jsonl",
+  "streamArgs": ["--output-format", "stream-json"],
+  "streamProbeArgs": ["--help"],
+  "streamProbeToken": "stream-json",
+  "meteredApiEnvVars": ["GEMINI_API_KEY", "GOOGLE_API_KEY"],
+  "authModeDescription": "Uses local Google OAuth subscription login by default; GEMINI_API_KEY and GOOGLE_API_KEY are stripped unless --allow-metered-api is enabled."
+}

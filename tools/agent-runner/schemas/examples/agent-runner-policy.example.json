@@ -1,0 +1,12 @@
+{
+  "format": "agent-runner-policy",
+  "version": 1,
+  "defaultProvider": "codex",
+  "defaultTimeoutSeconds": 900,
+  "maxTimeoutSeconds": 3600,
+  "defaultSandbox": "read-only",
+  "allowUnsandboxed": false,
+  "allowMeteredApi": false,
+  "maxOutputBytes": 16777216,
+  "binaryOverrides": {}
+}

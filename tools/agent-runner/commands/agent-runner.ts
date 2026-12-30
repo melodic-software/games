@@ -1,0 +1,97 @@
+import { readFile } from "node:fs/promises";
+import { resolve } from "node:path";
+import { text as readStreamText } from "node:stream/consumers";
+import { fileURLToPath } from "node:url";
+
+import { createBuiltinCatalog } from "../core/provider-catalog.ts";
+import { type CliRuntime, handlePreflight, handleProviders } from "../node/cli-handlers.ts";
+import { handleRun } from "../node/cli-run.ts";
+import { loadTrustedPolicyFile, loadUntrustedRepoConfigFile } from "../node/config-loader.ts";
+import { createNodeCapabilityProbe, EXIT_PRECONDITION } from "../node/preflight.ts";
+import { createNodeProcessExec } from "../node/process-exec.ts";
+
+export type { CliRuntime };
+
+const USAGE = `agent-runner — headless coding agent dispatcher with strict trust boundaries
+
+Subcommands:
+  providers [--json]
+  preflight [--provider <id>] [--cwd <dir>] [--binary <path>] [--config <path>] [--json]
+  run --provider <codex|gemini|claude|antigravity> (--prompt <text> | --prompt-file <path> | stdin)
+      [--cwd <dir>] [--model <name>] [--sandbox read-only|workspace-write|unsandboxed]
+      [--timeout <sec>] [--binary <path>] [--config <path>] [--allow-metered-api] [--jsonl | --json]
+
+Trust & billing defaults:
+  - Trusted config: XDG_CONFIG_HOME/agent-runner/config.json (or --config).
+  - Untrusted repo config (.agent-runner.json) may only set benign defaults and cannot set binaries or unsandboxed mode.
+  - Metered API key variables are stripped from child environments unless --allow-metered-api is passed.
+
+Exit codes: 0 success, 1 child failure or timeout, 2 missing provider binary, invalid flags, or policy refusal
+`;
+
+async function readPipedStdin(): Promise<string | undefined> {
+  if (process.stdin.isTTY) {
+    return undefined;
+  }
+  const content = await readStreamText(process.stdin);
+  return content.length > 0 ? content : undefined;
+}
+
+export function createDefaultCliRuntime(): CliRuntime {
+  const exec = createNodeProcessExec();
+  return {
+    catalog: createBuiltinCatalog(),
+    exec,
+    probe: createNodeCapabilityProbe(exec),
+    env: process.env,
+    cwd: process.cwd(),
+    loadTrusted: (explicitPath) => loadTrustedPolicyFile(process.env, explicitPath),
+    loadRepo: loadUntrustedRepoConfigFile,
+    readPromptFile: (filePath) => readFile(filePath, "utf8"),
+    readStdin: readPipedStdin,
+    stdout: (chunk) => {
+      process.stdout.write(chunk);
+    },
+    stderr: (chunk) => {
+      process.stderr.write(chunk);
+    },
+  };
+}
+
+const ROUTES = new Map<string, (args: readonly string[], rt: CliRuntime) => Promise<number>>([
+  ["providers", handleProviders],
+  ["preflight", handlePreflight],
+  ["run", handleRun],
+]);
+
+export async function runCli(
+  argv: readonly string[],
+  rt: CliRuntime = createDefaultCliRuntime(),
+): Promise<number> {
+  const command = argv[0] ?? "";
+  if (command === "" || command === "help" || command === "-h" || command === "--help") {
+    rt.stdout(USAGE);
+    return 0;
+  }
+  const action = ROUTES.get(command);
+  if (action === undefined) {
+    rt.stderr(`agent-runner: unknown subcommand "${command}". Run with --help for usage.\n`);
+    return EXIT_PRECONDITION;
+  }
+  try {
+    return await action(argv.slice(1), rt);
+  } catch (caught) {
+    const detail = caught instanceof Error ? caught.message : String(caught);
+    rt.stderr(`agent-runner: ${detail}\n`);
+    const errCode =
+      typeof caught === "object" && caught !== null && "code" in caught
+        ? String((caught as { readonly code?: unknown }).code)
+        : "";
+    return errCode.startsWith("ERR_PARSE_ARGS_") ? EXIT_PRECONDITION : 1;
+  }
+}
+
+const entryPath = process.argv[1] ? resolve(process.argv[1]) : "";
+if (entryPath === fileURLToPath(import.meta.url)) {
+  process.exitCode = await runCli(process.argv.slice(2));
+}
