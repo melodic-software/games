@@ -31,6 +31,7 @@ import { thread } from "./slices/thread/thread.ts";
 import { write } from "./slices/write/write.ts";
 import { describeFrame } from "./surface/describe.ts";
 import { markLayer } from "./surface/draw-marks.ts";
+import { openHiding } from "./surface/hide.ts";
 import { openPointer } from "./surface/pointer.ts";
 import { openFinder } from "./surface/resolve.ts";
 import { toolKey } from "./tool-key.ts";
@@ -47,6 +48,7 @@ const slices: readonly PanelSlice[] = [
   send,
 ];
 const isOutermost = window === top;
+const hiding = openHiding();
 const begunIn = document;
 const isHere = (): boolean => document === begunIn;
 
@@ -62,6 +64,7 @@ function start(before: LeftBehind | undefined): void {
         describeFrame,
         isHere,
         contentOf: () => undefined,
+        ...hiding,
       });
     }
     throw error;
@@ -326,6 +329,7 @@ function stand(before: LeftBehind | undefined, over: AbortController): void {
     describeFrame,
     isHere,
     contentOf: session.contentOf,
+    ...hiding,
   });
   // Why: a page that writes itself anew may never say that it is loaded.
   if (document.readyState === "loading" && left === undefined) {

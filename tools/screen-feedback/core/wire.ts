@@ -91,7 +91,7 @@ export interface DocumentSession
   passMoved(moved: MovedHere): Promise<void>;
   keepFile(id: string, file: UnstoredFile): Promise<void>;
   readFile(id: string): Promise<Blob | undefined>;
-  /** A PNG of the whole window, without the tool and with secrets covered. */
+  /** A PNG of the whole window, without the tool and without secrets. */
   takePicture(withMarks: boolean): Promise<Blob>;
 }
 /** A file that is only in the page yet. A picture may still be drawn. */
@@ -121,5 +121,9 @@ export interface ToolInPage {
   isHere(): boolean;
   /** A file on its way to the program, which reads it by itself. */
   contentOf(id: string): Blob | undefined;
+  /** For a picture: takes secrets out of sight, and the tool, whose marks can stay. True: it is painted. */
+  hide(withMarks: boolean): Promise<boolean>;
+  /** False: all came back before, because the picture took too long. */
+  show(): boolean;
 }
 export const nameOfTool = "screenFeedbackTool";

@@ -27,7 +27,7 @@ const showMessage = (page: Page): Promise<void> =>
 
 test("each mark brings the page as it was then, without the tool", inBrowser, async () => {
   await using cleanUp = new AsyncDisposableStack();
-  const { open, ask, browser, site } = await openLoop(cleanUp);
+  const { open, run, ask, browser, site } = await openLoop(cleanUp);
   const page = await open("/game");
   const withoutTool = await browser.newPage();
   await withoutTool.goto(`${site}/game`);
@@ -36,7 +36,7 @@ test("each mark brings the page as it was then, without the tool", inBrowser, as
   const person = await personAt(page);
   await person.press("Point");
   await person.mark(400, 300);
-  const files = join((await ask({ word: "comments" })).store, "files");
+  const files = join((await run(["comments"])).answer.store, "files");
   await valueAtLast(async () => existsSync(files) && readdirSync(files).length, 2);
   await page.evaluate(() => document.querySelector("#message")?.remove());
   await person.write("What does it say?");
@@ -94,6 +94,39 @@ test(
     }
   },
 );
+
+test("a strict page that scrolls shows neither secrets nor the tool", inBrowser, async () => {
+  await using cleanUp = new AsyncDisposableStack();
+  const { open, ask, browser } = await openLoop(cleanUp);
+  const page = await open("/strict");
+  const person = await personAt(page);
+  await person.press("Point");
+  await person.mayMark();
+  const scrolling = await page.evaluateHandle(() => {
+    const going = { isOver: false };
+    let at = 0;
+    const go = (): void => {
+      at = (at + 7) % 1000;
+      scrollTo(0, at);
+      if (!going.isOver) {
+        requestAnimationFrame(go);
+      }
+    };
+    go();
+    return going;
+  });
+  await person.mark(300, 300);
+  await person.write("Look");
+  await scrolling.evaluate((going) => {
+    going.isOver = true;
+  });
+  await person.press("Send now");
+  await person.sees("Sent");
+  const [{ unmarked }] = (await ask({ word: "comments", comment: "c1" })).comment.pictures;
+  const picture = await seePicture(browser, unmarked);
+  assert.equal(picture.count("#ff0000"), 0);
+  assert.equal(picture.count("#0000ff") + picture.count("#ffffff"), 1280 * 720);
+});
 
 test("a person adds a picture of a mark, of an area and of the page", inBrowser, async () => {
   await using cleanUp = new AsyncDisposableStack();

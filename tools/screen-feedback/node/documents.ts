@@ -13,7 +13,7 @@ import {
 } from "../core/wire.ts";
 import { type FrameTree, type Part, placedOnPage, scopeOf, whereFrom } from "./frames.ts";
 import { readFromPage } from "./page-file.ts";
-import { takePicture } from "./picture.ts";
+import { openCamera } from "./picture.ts";
 import { protocolOf, type Thrown } from "./protocol.ts";
 import type { Scripts } from "./scripts.ts";
 
@@ -178,10 +178,18 @@ export async function putToolInto(
     });
   }
 
+  const camera = openCamera(async (call) => {
+    const answers = await Promise.all(
+      [...documents].map(({ part, contextId }) =>
+        run(part, contextId, `${nameOfTool}.${call}`, { awaitPromise: true }),
+      ),
+    );
+    return answers.every(({ result }) => result?.value === true);
+  });
   async function find(from: OpenDocument, asked: FromDocument): Promise<Found> {
     switch (asked.type) {
       case "picture":
-        return { content: await takePicture(page, asked.withMarks) };
+        return { content: await camera.take(from.part.protocol, asked.withMarks) };
       case "read-file": {
         const content = await person.readFile(asked.id);
         return content ? { content: Buffer.from(content).toString("base64") } : {};
