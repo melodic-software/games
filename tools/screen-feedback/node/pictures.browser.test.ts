@@ -161,7 +161,8 @@ test("a person adds a picture of a mark, of an area and of the page", inBrowser,
   await person.sees("mark.png");
   await take("Area");
   await drag([100, 100], [350, 260]);
-  await person.sees("area.png");
+  // Why: the first area stands there already, and the editor grows with the second.
+  await person.sees("mark.png\narea.png");
   await person.press("Take a screenshot");
   await person.press("Include marks");
   await person.press("Visible page");
