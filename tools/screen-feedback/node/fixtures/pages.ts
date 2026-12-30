@@ -52,6 +52,16 @@ const designs = `<!doctype html><title>Two designs</title>${look}
 <iframe sandbox="allow-scripts" style="width: 400px; height: 300px"></iframe>
 <script>for (const frame of document.querySelectorAll("iframe")) frame.srcdoc = ${JSON.stringify(design).replaceAll("</", String.raw`<\/`)};</script>`;
 
+// Why: a script that looks into a frame at once makes the browser keep its window for the page that comes.
+const touched = `<!doctype html><title>Touched</title>${look}<h1>Touched</h1>
+<script>
+  const frame = document.createElement("iframe");
+  frame.src = "/page";
+  frame.style = "width: 700px; height: 400px";
+  document.body.append(frame);
+  frame.contentWindow.touched = true;
+</script>`;
+
 const long = `<!doctype html><title>Long</title>${look}<button id="save">Save</button><div style="height: 3000px"></div>`;
 
 // Why: component libraries keep the focus in their dialogs in this way.
@@ -81,6 +91,7 @@ const pages: Readonly<Record<string, string>> = {
   "/dialog": dialog,
   "/designs": designs,
   "/long": long,
+  "/touched": touched,
   "/trap": trap,
   "/next": `<!doctype html><title>Next</title>${look}<h1>Next page</h1><button id="save">Save</button>`,
 };

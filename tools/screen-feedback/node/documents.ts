@@ -33,6 +33,7 @@ export interface TabOfPerson {
 }
 
 interface Evaluated {
+  readonly result?: { readonly value?: unknown };
   readonly isGone?: boolean;
   readonly exceptionDetails?: Thrown;
 }
@@ -182,9 +183,27 @@ export async function putToolInto(
 
   async function putInto(part: Part): Promise<void> {
     const { protocol, root, tools } = part;
+    const worldsOfPages = new Map<string, number>();
+    // Why: such a document is no new one for the browser, so it runs none of the scripts for new documents.
+    async function comeAlong(frame: string): Promise<void> {
+      const [tool] = [...tools].find(([, place]) => place === frame) ?? [];
+      const world = worldsOfPages.get(frame);
+      if (tool === undefined || world === undefined) {
+        return;
+      }
+      const { result } = await run(part, tool, `${nameOfTool}.isHere()`);
+      if (result?.value === false) {
+        await run(part, world, scripts.world);
+        await run(part, tool, scripts.tool());
+      }
+    }
+    protocol.on("Page.frameNavigated", ({ frame }) => void comeAlong(frame.id));
     protocol.on("Runtime.executionContextCreated", ({ context: { id, name, auxData } }) => {
+      const frame = auxData?.frameId ?? root.id;
       if (name === nameOfWorld) {
-        tools.set(id, auxData?.frameId ?? root.id);
+        tools.set(id, frame);
+      } else if (auxData?.isDefault) {
+        worldsOfPages.set(frame, id);
       }
     });
     protocol.on("Runtime.executionContextDestroyed", ({ executionContextId: id }) =>

@@ -68,5 +68,10 @@ export interface ToolInPage {
   /** Takes it off the page. The next tool goes on with what is left. Nothing comes back from one that had not begun. */
   leave(): LeftBehind | undefined;
   describeFrame(element: Element): FrameHere;
+  /**
+   * False: the window has got another document since. A script that touches a frame before its page
+   * has come makes that happen, and the browser takes away every listener.
+   */
+  isHere(): boolean;
 }
 export const nameOfTool = "screenFeedbackTool";

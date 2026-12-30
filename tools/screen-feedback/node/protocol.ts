@@ -13,9 +13,10 @@ interface Heard {
     readonly context: {
       readonly id: number;
       readonly name: string;
-      readonly auxData?: { readonly frameId?: string };
+      readonly auxData?: { readonly frameId?: string; readonly isDefault?: boolean };
     };
   };
+  "Page.frameNavigated": { readonly frame: { readonly id: string } };
   "Runtime.bindingCalled": {
     readonly name: string;
     readonly payload: string;
