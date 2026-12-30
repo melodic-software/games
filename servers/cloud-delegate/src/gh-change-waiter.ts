@@ -304,6 +304,7 @@ export function createGhChangeWaiter(
         await releaseSubscriptions(runner, {
           resourceUrl: pullRequestUrl(repository, prNumber),
           events: WATCHED_EVENTS,
+          signal,
         });
       }
       return { ...waited, outcome, pullRequest };

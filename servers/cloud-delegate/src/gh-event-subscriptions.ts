@@ -3,6 +3,7 @@ import { type GhRunner, parseExternalJson } from "./gh-cli-transport.ts";
 // Invariant: an account holds at most 100, and each stays for 24 hours unless it is deleted:
 // https://docs.github.com/en/integrations/how-tos/using-github-event-streams
 const MAX_SUBSCRIPTIONS = 100;
+const RELEASE_CALL_TIMEOUT_MS = 5000;
 
 interface Subscription {
   readonly id: string;
@@ -18,7 +19,10 @@ function isSubscription(value: unknown): value is Subscription {
   return typeof id === "string" && typeof resourceUrl === "string" && Array.isArray(eventTypes);
 }
 
-async function listSubscriptions(runner: GhRunner): Promise<readonly Subscription[]> {
+async function listSubscriptions(
+  runner: GhRunner,
+  options: Parameters<GhRunner["exec"]["execFile"]>[2],
+): Promise<readonly Subscription[]> {
   const res = await runner.exec.execFile(
     runner.gh,
     [
@@ -30,7 +34,7 @@ async function listSubscriptions(runner: GhRunner): Promise<readonly Subscriptio
       "--json",
       "id,resourceUrl,eventTypes",
     ],
-    { timeoutMs: runner.timeoutMs },
+    options,
   );
   if (res.exitCode !== 0) {
     return [];
@@ -46,16 +50,19 @@ async function listSubscriptions(runner: GhRunner): Promise<readonly Subscriptio
 
 export async function releaseSubscriptions(
   runner: GhRunner,
-  target: { readonly resourceUrl: string; readonly events: readonly string[] },
+  target: {
+    readonly resourceUrl: string;
+    readonly events: readonly string[];
+    readonly signal?: AbortSignal | undefined;
+  },
 ): Promise<void> {
+  const options = { timeoutMs: RELEASE_CALL_TIMEOUT_MS, signal: target.signal };
   const wanted = new Set(target.events);
   const isOurs = ({ resourceUrl, eventTypes }: Subscription) =>
     resourceUrl === target.resourceUrl &&
     eventTypes.length === wanted.size &&
     eventTypes.every((type) => wanted.has(type));
-  for (const { id } of (await listSubscriptions(runner)).filter(isOurs)) {
-    await runner.exec.execFile(runner.gh, ["event", "subscription", "delete", id], {
-      timeoutMs: runner.timeoutMs,
-    });
+  for (const { id } of (await listSubscriptions(runner, options)).filter(isOurs)) {
+    await runner.exec.execFile(runner.gh, ["event", "subscription", "delete", id], options);
   }
 }

@@ -86,6 +86,7 @@ function harness(
   subscriptions = subscriptionList("[]"),
 ) {
   const deleted: (string | undefined)[] = [];
+  const releases: { timeoutMs: number; signal?: AbortSignal | undefined }[] = [];
   const queries: string[][] = [];
   const readTimeouts: number[] = [];
   const listened: string[][] = [];
@@ -94,8 +95,9 @@ function harness(
   let nowMs = 0;
   const port = createGhGitHubPort({
     exec: {
-      async execFile(_cmd, args, { timeoutMs }) {
+      async execFile(_cmd, args, { timeoutMs, signal }) {
         if (args[1] === "subscription") {
+          releases.push({ timeoutMs, signal });
           if (args[2] === "delete") {
             deleted.push(args[3]);
           }
@@ -122,12 +124,13 @@ function harness(
   });
   return {
     deleted,
+    releases,
     queries,
     readTimeouts,
     listened,
     sleeps,
-    wait: (timeoutSeconds = 600) =>
-      port.watchPr({ repository: "acme/demo-app", prNumber: 42, timeoutSeconds }),
+    wait: (timeoutSeconds = 600, signal?: AbortSignal) =>
+      port.watchPr({ repository: "acme/demo-app", prNumber: 42, timeoutSeconds, signal }),
   };
 }
 
@@ -167,6 +170,16 @@ describe("waiting for a pull request", () => {
       assert.deepEqual(h.deleted, expected);
     });
   }
+
+  it("limits the cleanup to seconds and lets the caller cancel it", async () => {
+    const h = harness([pr({ state: "MERGED" })], [], 0, listed);
+    const { signal } = new AbortController();
+    await h.wait(600, signal);
+    assert.deepEqual(h.releases, [
+      { timeoutMs: 5000, signal },
+      { timeoutMs: 5000, signal },
+    ]);
+  });
 
   for (const [problem, answer] of [
     ["refused", subscriptionList("", 1)],
