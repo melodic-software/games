@@ -122,7 +122,7 @@ describe("workspace architecture boundaries", () => {
     assert.ok(result.violations.some((v) => v.includes("dynamic.ts") && v.includes("@org/beta")));
   });
 
-  it("enforces zero runtime dependencies and ./sdk isolation on packages/mcp-skills", () => {
+  it("enforces zero runtime dependencies and ./sdk / ./testing isolation on packages/mcp-skills", () => {
     const root = makeFixtureRepo({
       "packages/mcp-skills/package.json": pkgJson("@org/mcp-skills", {
         dependencies: { zod: "^4.0.0" },
@@ -131,6 +131,8 @@ describe("workspace architecture boundaries", () => {
         'import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";\nexport { McpServer };\n',
       "packages/mcp-skills/src/sdk-adapter.ts":
         'import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";\nexport { McpServer };\n',
+      "packages/mcp-skills/src/testing.ts":
+        'import { Client } from "@modelcontextprotocol/sdk/client/index.js";\nexport { Client };\n',
     });
     const result = checkWorkspaceBoundaries(root);
     assert.equal(result.violations.length, 2);
@@ -176,6 +178,54 @@ describe("workspace architecture boundaries", () => {
     assert.equal(result.violations.length, 2);
     assert.ok(result.violations.some((v) => v.includes('"type": "module"')));
     assert.ok(result.violations.some((v) => v.includes('./dist/missing.js" does not exist')));
+  });
+
+  const violationsWithExports = (exports, built = {}) =>
+    checkWorkspaceBoundaries(
+      makeFixtureRepo({
+        "servers/alpha/package.json": pkgJson("@org/alpha", { exports }),
+        "servers/alpha/src/index.ts": "export const ok = true;\n",
+        ...built,
+      }),
+    ).violations;
+
+  for (const [name, exports] of [
+    ["no exports", undefined],
+    ["null", null],
+    ["an empty map", {}],
+    ["a plain string", "./src/index.ts"],
+    ["a list", ["./src/index.ts"]],
+  ]) {
+    it(`rejects a package.json with ${name} where a map of exports belongs`, () => {
+      const violations = violationsWithExports(exports);
+      assert.equal(violations.length, 1);
+      assert.match(
+        violations[0],
+        /servers\/alpha\/package\.json .*non-empty explicit "exports" map/,
+      );
+    });
+  }
+
+  it("rejects an export target that is no relative path, although the file exists", () => {
+    const violations = violationsWithExports({ ".": "src/index.ts" });
+    assert.equal(violations.length, 1);
+    assert.match(violations[0], /"src\/index\.ts" must be a relative "\.\/" path/);
+  });
+
+  it("names only the missing file in a list of fallback targets", () => {
+    const violations = violationsWithExports({
+      ".": { import: ["./src/index.ts", "./src/missing.ts"] },
+    });
+    assert.equal(violations.length, 1);
+    assert.match(violations[0], /"\.\/src\/missing\.ts" does not exist/);
+  });
+
+  it("accepts build output before the first build, and looks for it after one", () => {
+    const exports = { ".": "./dist/index.js" };
+    assert.deepEqual(violationsWithExports(exports), []);
+    const afterBuild = violationsWithExports(exports, { "servers/alpha/dist/other.js": "" });
+    assert.equal(afterBuild.length, 1);
+    assert.match(afterBuild[0], /"\.\/dist\/index\.js" does not exist/);
   });
 
   it("rejects direct process.stdout access in non-CLI server runtime modules", () => {

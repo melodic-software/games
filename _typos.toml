@@ -15,3 +15,10 @@ extend-ignore-re = ['\bBA\b']
 [type.windows-acl-whoami]
 extend-glob = ["windows-acl.mjs"]
 extend-ignore-re = ['"/fo"', "'/fo'"]
+
+[files]
+extend-exclude = [
+  # false-positive: vendored upstream gitleaks catalog rule IDs and regex literals are not prose:
+  # https://github.com/gitleaks/gitleaks/blob/v8.30.1/config/gitleaks.toml
+  "**/vendor/gitleaks-rules.json",
+]

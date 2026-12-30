@@ -24,8 +24,6 @@ export async function makeScripts(
 ): Promise<Scripts> {
   const name = (): string => `f${randomUUID().replaceAll("-", "")}`;
   const names: Names = { ask: name(), hear: name(), world: name() };
-  const withNames = (script: string): string =>
-    `((NAMES) => {${script}\n})(${JSON.stringify(names)});`;
 
   let saved = "";
   let current = "";
@@ -42,7 +40,7 @@ export async function makeScripts(
     }
     saved = script;
     crash = undefined;
-    current = withNames(script);
+    current = script;
     if (!isFirst) {
       renewed();
     }
@@ -51,12 +49,12 @@ export async function makeScripts(
     mistake = `What was saved last does not build, so the person has the version before it. ${said}`;
   }
   const [world] = await Promise.all([
-    bundle("world-in-page.ts"),
-    keepBundling("open-feedback.ts", { built, failed }, cleanUp),
+    bundle("world-in-page.ts", names),
+    keepBundling("open-feedback.ts", names, { built, failed }, cleanUp),
   ]);
   return {
     names,
-    world: withNames(world),
+    world,
     tool: () => current,
     works() {
       working = current;

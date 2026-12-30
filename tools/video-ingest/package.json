@@ -1,0 +1,17 @@
+{
+  "name": "@melodic-software/video-ingest",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "exports": {
+    "./envelope.ts": "./core/envelope.ts",
+    "./preflight.ts": "./node/preflight.ts"
+  },
+  "scripts": {
+    "test": "node --test --test-concurrency=4"
+  },
+  "dependencies": {
+    "@melodic-software/process-group": "*"
+  }
+}

@@ -166,21 +166,39 @@ describe("loadSkillCatalog over a valid skill tree", () => {
   });
 });
 
+describe("loadSkillCatalog non-.md and hidden companion handling", () => {
+  it("safely ignores regular non-.md companion files and hidden files/directories while serving markdown", () => {
+    const skillText = skillMd("gamma-notes");
+    const guideText = "# Guide\n\nDetails.\n";
+    withTree(
+      {
+        "gamma-notes/SKILL.md": skillText,
+        "gamma-notes/reference/guide.md": guideText,
+        "gamma-notes/scripts/run.mjs": "export {};\n",
+        "gamma-notes/LICENSE": "MIT\n",
+        "gamma-notes/.DS_Store": "binary-ish\n",
+        "gamma-notes/.draft.md": "# Hidden draft\n",
+        "gamma-notes/.hidden/secret.md": "# Hidden dir\n",
+      },
+      ({ catalog, lines }) => {
+        assert.deepEqual(lines, []);
+        assert.deepEqual(servedSkills(catalog), ["gamma-notes"]);
+        assert.deepEqual(
+          catalog.resources.map((resource) => resource.uri),
+          ["skill://gamma-notes/SKILL.md", "skill://gamma-notes/reference/guide.md"],
+        );
+        assert.equal(catalog.read("skill://gamma-notes/scripts/run.mjs"), undefined);
+        assert.equal(catalog.read("skill://gamma-notes/LICENSE"), undefined);
+        assert.equal(catalog.read("skill://gamma-notes/.DS_Store"), undefined);
+        assert.equal(catalog.read("skill://gamma-notes/.draft.md"), undefined);
+        assert.equal(catalog.read("skill://gamma-notes/.hidden/secret.md"), undefined);
+      },
+    );
+  });
+});
+
 describe("loadSkillCatalog served-skill contract and security rules", () => {
   const cases: ReadonlyArray<readonly [string, Record<string, string | Buffer>, string]> = [
-    [
-      "a .mjs file",
-      {
-        "gamma-notes/SKILL.md": skillMd("gamma-notes"),
-        "gamma-notes/scripts/run.mjs": "export {};\n",
-      },
-      "file-type",
-    ],
-    [
-      "a file with no extension",
-      { "gamma-notes/SKILL.md": skillMd("gamma-notes"), "gamma-notes/LICENSE": "text\n" },
-      "file-type",
-    ],
     [
       "a path segment outside [A-Za-z0-9._-]",
       { "gamma-notes/SKILL.md": skillMd("gamma-notes"), "gamma-notes/two words.md": "text\n" },
@@ -241,18 +259,54 @@ describe("loadSkillCatalog served-skill contract and security rules", () => {
     });
   }
 
-  it("refuses symlinks inside a skill directory (file-type)", () => {
-    const root = mkdtempSync(join(tmpdir(), "mcp-skills-symlink-"));
+  it("refuses symlinks inside a skill directory (file-type) even for non-.md, hidden, or directory links", () => {
+    const cases: ReadonlyArray<readonly [string, string, boolean]> = [
+      ["markdown symlink", "linked.md", false],
+      ["non-markdown symlink", "scripts/linked.mjs", false],
+      ["hidden symlink", ".linked", false],
+      ["directory symlink", "linked-dir", true],
+    ];
+    for (const [label, linkRel, isDir] of cases) {
+      const root = mkdtempSync(join(tmpdir(), "mcp-skills-symlink-"));
+      try {
+        const outside = join(root, isDir ? "outside-dir" : "outside.md");
+        if (isDir) {
+          mkdirSync(outside, { recursive: true });
+          writeFileSync(join(outside, "leak.md"), "secret\n");
+        } else {
+          writeFileSync(outside, "secret\n");
+        }
+        const skillDir = join(root, "skills", "gamma-notes");
+        const linkPath = join(skillDir, ...linkRel.split("/"));
+        mkdirSync(dirname(linkPath), { recursive: true });
+        writeFileSync(join(skillDir, "SKILL.md"), skillMd("gamma-notes"));
+        symlinkSync(outside, linkPath);
+
+        const lines: string[] = [];
+        const catalog = loadSkillCatalog(join(root, "skills"), {
+          log: (line) => lines.push(line),
+        });
+        assert.deepEqual(catalog.skills, [], label);
+        assert.equal(lines.length, 1, label);
+        assert.ok(lines[0]?.includes("file-type"), `${label}: ${lines[0]}`);
+      } finally {
+        rmSync(root, { recursive: true, force: true });
+      }
+    }
+  });
+
+  it("refuses top-level symlinked skill directories (file-type)", () => {
+    const root = mkdtempSync(join(tmpdir(), "mcp-skills-top-symlink-"));
     try {
-      const outside = join(root, "outside.md");
-      writeFileSync(outside, "secret\n");
-      const skillDir = join(root, "skills", "gamma-notes");
-      mkdirSync(skillDir, { recursive: true });
-      writeFileSync(join(skillDir, "SKILL.md"), skillMd("gamma-notes"));
-      symlinkSync(outside, join(skillDir, "linked.md"));
+      const outsideSkill = join(root, "outside-skill");
+      mkdirSync(outsideSkill, { recursive: true });
+      writeFileSync(join(outsideSkill, "SKILL.md"), skillMd("linked-skill"));
+      const skillsRoot = join(root, "skills");
+      mkdirSync(skillsRoot, { recursive: true });
+      symlinkSync(outsideSkill, join(skillsRoot, "linked-skill"));
 
       const lines: string[] = [];
-      const catalog = loadSkillCatalog(join(root, "skills"), { log: (line) => lines.push(line) });
+      const catalog = loadSkillCatalog(skillsRoot, { log: (line) => lines.push(line) });
       assert.deepEqual(catalog.skills, []);
       assert.equal(lines.length, 1);
       assert.ok(lines[0]?.includes("file-type"), lines[0]);

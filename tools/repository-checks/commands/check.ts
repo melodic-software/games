@@ -9,7 +9,7 @@ import { checkPorts } from "../checks/ports.ts";
 import { checkSecrets } from "../checks/secrets.ts";
 import { exitCodes, readCommandLine } from "../command-line.ts";
 import { inspect } from "../inspect.ts";
-import { testTools } from "../open-projects/open-projects.ts";
+import { mostWorkers, testTools } from "../open-projects/open-projects.ts";
 import { readPush, whatIsCheckedOut } from "../outgoing-commits.ts";
 import { hiderFor } from "../private-words.ts";
 import { Report } from "../report.ts";
@@ -148,14 +148,18 @@ if (repository && !values["files-only"]) {
   if (availableParallelism() === 1) {
     await testing;
   }
+  const areServersWanted = isWanted("servers") && root === house;
+  // Why: the tests of the checks and those of the servers each take a place beside the workers.
+  const hasRoomForServers = availableParallelism() >= mostWorkers + 2;
+  const serving = areServersWanted && hasRoomForServers ? testServers() : undefined;
   if (isWanted("tools")) {
     const tested = await testTools(repository, report, toolShard);
     say(`Shared tools tested: ${tested.join(", ") || "none"}`);
   }
-  if (isWanted("servers") && root === house) {
+  if (areServersWanted && !hasRoomForServers) {
     await testServers();
   }
-  await testing;
+  await Promise.all([testing, serving]);
 }
 report.print();
 const { problems, gaps } = report;

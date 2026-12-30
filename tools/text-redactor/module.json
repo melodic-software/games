@@ -1,0 +1,16 @@
+{
+  "$schema": "../repository-checks/schemas/module.schema.json",
+  "summary": "Redact secrets and PII from text, logs, and optional OCR frames",
+  "useWhen": [
+    "You need to redact secrets, tokens, private keys, or URL credentials before sharing text",
+    "You need policy-controlled redaction of home paths, email addresses, or private network hosts",
+    "You want to scan text or files for secret findings without leaking raw credential values",
+    "You want optional OCR secret scanning over images or sampled video frames"
+  ],
+  "start": ["node", "commands/text-redactor.ts"],
+  "pieces": {
+    "command": {
+      "test": ["node", "--test", "--test-concurrency=4"]
+    }
+  }
+}
