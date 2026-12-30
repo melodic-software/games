@@ -69,7 +69,7 @@
   padding: 0 0.3em;
   border-radius: 1em;
   background: var(--count);
-  color: var(--on-mark);
+  color: var(--on-count);
   font-size: var(--small);
   font-weight: 760;
   line-height: 1;
@@ -81,17 +81,26 @@
 }
 .number.done {
   background: var(--best);
+  color: var(--on-mark);
 }
 .pin.number {
   position: absolute;
   translate: -60% -60%;
   background: var(--ink);
-  color: var(--on-mark);
+  color: var(--on-ink);
   box-shadow: 0 0 0 2px var(--ink-edge);
   pointer-events: none;
 }
 .pin.number.done {
   background: var(--best);
+  color: var(--on-mark);
+}
+.count-badge {
+  color: var(--on-count);
+}
+.cap.go:not([disabled], :focus-visible) {
+  outline: 1px solid var(--go-line);
+  outline-offset: -1px;
 }
 .desk,
 .editor {
@@ -329,8 +338,8 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.editor[data-enter="together"] .go kbd,
-.editor[data-enter="at-once"] footer .cap:not(.go) kbd {
+.editor[data-enter="add"] .go kbd,
+.editor[data-enter="send"] footer .cap:not(.go) kbd {
   display: none;
 }
 .said {
@@ -381,17 +390,32 @@
 .desk[data-folded] .keys > :has(.icon-sliders) {
   display: none;
 }
-.settings h3 {
-  margin-top: var(--space-tight);
-  color: var(--on-paint-soft);
-  font-size: var(--small);
+.settings-fold {
+  margin-left: calc(-1 * var(--space-near));
 }
+.settings-fold[aria-expanded="true"] .icon {
+  rotate: 180deg;
+}
+/* Why: the way back is in reach, however long the menu is. */
 .desk .settings-foot {
+  flex-wrap: wrap;
+  position: sticky;
+  bottom: calc(-1 * var(--space));
+  z-index: 1;
   justify-content: space-between;
+  margin: 0 calc(-1 * var(--space)) calc(-1 * var(--space));
+  padding: var(--space-near) var(--space);
+  background: var(--paint);
+  box-shadow: 0 -1px 0 var(--slot);
 }
+.settings-foot > .quiet {
+  margin-left: auto;
+}
+/* Why: two lines always. If the help grew, all keys would move away from under the mouse. */
 .settings-help {
-  flex: 1;
-  min-height: 2.6em;
+  flex: 1 1 15em;
+  height: 2.6em;
+  align-content: center;
   color: var(--on-paint-soft);
   font-size: var(--small);
   line-height: 1.3;

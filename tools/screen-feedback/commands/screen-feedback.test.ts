@@ -50,8 +50,8 @@ test("a wrong request says what is right, before anything starts", () => {
     [["open", "localhost:5173"], /http:\/\/localhost/],
     [["listen", "--for", "soon"], /--for is a whole number/],
     [["listen", "--fro", "3"], /--fro/],
-    [["set"], /set theme own/],
-    [["set", "theme", "own", "--in", "page"], /repository, person/],
+    [["set"], /set textSize 120/],
+    [["set", "font", "page", "--in", "page"], /repository, person/],
     [["lisen"], /--help/],
   ];
   for (const [words, says, input] of wrong) {
@@ -84,7 +84,7 @@ test("settings can be read and set before a page is open", () => {
 
   for (const [words, says] of [
     [["set", "textSize", "95"], /80 to 160 in steps of 10/],
-    [["set", "size", "90"], /There are: theme/],
+    [["set", "size", "90"], /There are: textSize/],
   ] as const) {
     const { status, stdout } = run(words);
     assert.equal(status, 1);
@@ -94,7 +94,7 @@ test("settings can be read and set before a page is open", () => {
 
 test("what another program is just setting is not lost", async () => {
   const path = join(folder, "screen-feedback.json");
-  writeFileSync(`${path}.new`, '{ "theme": "own" }');
+  writeFileSync(`${path}.new`, '{ "font": "page" }');
   const { words, given } = howToRun(["set", "textSize", "90", "--in", "repository"]);
   const second = spawn(process.execPath, words, given);
   const ended = once(second, "exit");
@@ -102,7 +102,7 @@ test("what another program is just setting is not lost", async () => {
   await setTimeout(500);
   renameSync(`${path}.new`, path);
   assert.deepEqual(await ended, [0, null]);
-  assert.deepEqual(JSON.parse(readFileSync(path, "utf8")), { theme: "own", textSize: 90 });
+  assert.deepEqual(JSON.parse(readFileSync(path, "utf8")), { font: "page", textSize: 90 });
 });
 
 test("started through npm, the folder of the caller counts", () => {

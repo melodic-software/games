@@ -59,13 +59,19 @@ export interface Box {
 export type PlaceState = "shown" | "hidden" | "unsure" | "gone";
 /** Where the marks of one document are now, by the ids of their spots. */
 export type Places = Readonly<Record<string, PlaceState>>;
-/** A mark made in a frame. The box says where it is in the outermost document. */
-export interface FrameMark {
-  readonly mark: Mark;
-  readonly gesture: Gesture;
+/** Where a mark is in the outermost document. */
+export interface Where {
   readonly box: Box;
   /** All that an arrow takes. The box is where it points. */
   readonly arrow?: Box;
+}
+export interface FrameMark extends Where {
+  readonly mark: Mark;
+  readonly gesture: Gesture;
+}
+/** A mark of the comment in the editor, by the id of its spot, after something on the page moved. */
+export interface MovedMark extends Where {
+  readonly spot: string;
 }
 /** How a page in a frame looks, for the document around it. The person may see little else than the frame. */
 export interface FrameStyle {
@@ -85,6 +91,8 @@ export type Push =
   | { readonly type: "go-to"; readonly spot: string }
   | { readonly type: "tool"; readonly tool?: string }
   | { readonly type: "mark"; readonly made: FrameMark }
+  | { readonly type: "moved"; readonly moved: MovedMark }
+  | { readonly type: "frame-moved" }
   | { readonly type: "settings"; readonly settings: Settings }
   | { readonly type: "style"; readonly shown: FrameStyle };
 
@@ -98,6 +106,9 @@ export interface PersonSession {
   useTool(tool: string | undefined): void;
   /** From a frame to the document with the editor. */
   passMark(made: FrameMark): void;
+  passMoved(moved: MovedMark): void;
+  /** From the document around a frame. The one in the frame cannot see that it moved, and says again where its marks are. */
+  passFrameMoved(): void;
   /** From a frame to the document with the panel. */
   passStyle(shown: FrameStyle): void;
   /** From each document to the one with the panel. */
