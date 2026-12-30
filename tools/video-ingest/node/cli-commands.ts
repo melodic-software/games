@@ -105,7 +105,7 @@ export async function handleTranscribe(args: readonly string[], rt: CliRuntime):
   if (!values.json && negotiated.advisory) {
     const a = negotiated.advisory;
     rt.stderr(
-      `advisory [${a.code}]: ${a.preferred} unavailable; fell back to ${a.fallback} (${a.tradeOff})\n`,
+      `advisory [${a.code}]: ${a.preferred} unavailable; fell back to ${a.fallback} (${a.tradeOff}). Install: ${a.installHint}\n`,
     );
   }
   emit(
