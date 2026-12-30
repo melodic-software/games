@@ -385,6 +385,50 @@ suite("marks", { concurrency: 4 }, () => {
     assert.equal((await lastSent(run)).about, `a spot in #film at ${Number(time.toFixed(2))} s`);
   });
 
+  test(
+    "a page that is zoomed changes neither where marks are nor how large the tool is",
+    inBrowser,
+    async () => {
+      await using cleanUp = new AsyncDisposableStack();
+      const { page, person } = await stageWith(
+        cleanUp,
+        `${cards}<dialog style="zoom: 2"><button id="yes">Yes</button></dialog>`,
+      );
+      const isUnzoomed = (): Promise<unknown> =>
+        page.waitForFunction(
+          () =>
+            document.querySelector("[data-screen-feedback]")?.currentCSSZoom.toFixed(3) === "1.000",
+        );
+      const widthOfPanel = (): Promise<number> =>
+        person.look((root) => root.querySelector(".desk")?.getBoundingClientRect().width ?? 0);
+      const width = await widthOfPanel();
+      const isDrawnAround = async (selector: string): Promise<void> => {
+        const { x, y } = (await page.locator(selector).boundingBox()) ?? assert.fail();
+        const drawn = await person.look((root) =>
+          [...root.querySelectorAll(".mark .ink")].map((one) => {
+            const { left, top } = one.getBoundingClientRect();
+            return { x: left, y: top };
+          }),
+        );
+        const isNear = (one: Point): boolean => Math.hypot(one.x - x, one.y - y) < 9;
+        assert.ok(drawn.some(isNear), JSON.stringify({ selector, x, y, drawn }));
+        assert.ok(Math.abs((await widthOfPanel()) - width) < 1, selector);
+      };
+      for (const zoom of ["1.5", "0.8"]) {
+        await page.evaluate((next) => {
+          document.documentElement.style.zoom = next;
+        }, zoom);
+        await isUnzoomed();
+        await comment(page, person, "#south");
+        await isDrawnAround("#south");
+      }
+      await page.locator("dialog").evaluate((one: HTMLDialogElement) => one.showModal());
+      await isUnzoomed();
+      await comment(page, person, "#yes");
+      await isDrawnAround("#yes");
+    },
+  );
+
   test("a mark stays on its place in a picture of any size", inBrowser, async () => {
     await using cleanUp = new AsyncDisposableStack();
     const { page, person } = await stageWith(
