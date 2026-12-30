@@ -1,6 +1,13 @@
 import { readSelectors, type Selectors } from "../../core/selectors.ts";
 import type { Point } from "../../core/shapes.ts";
-import { isHere, isInRow, mostLettersOfQuote, nameInRow, rowAround } from "./describe.ts";
+import {
+  isHere,
+  isInRow,
+  mostLettersOfQuote,
+  nameInRow,
+  picturesOn,
+  rowAround,
+} from "./describe.ts";
 import { type PageText, readPage } from "./page-text.ts";
 import { pictureBox } from "./picture-box.ts";
 
@@ -108,7 +115,9 @@ const saidBy = ({ element }: Found, around: Element): string =>
   JSON.stringify([
     around.textContent,
     element.shadowRoot?.textContent,
-    ...attributesThatSay.map((name) => element.getAttribute(name)),
+    ...[element, ...picturesOn(element)].flatMap((one) =>
+      attributesThatSay.map((name) => one.getAttribute(name)),
+    ),
   ]);
 function aroundOf({ element, range }: Found, quote: Quote | undefined, text: PageText): Element {
   const own = quote && (range ? text.partIn(range) : text.partOf(element));

@@ -9,6 +9,7 @@ import { type Loop, openLoop } from "./fixtures/loop.ts";
 import { type Person, personAt } from "./fixtures/person.ts";
 import type { Point } from "./fixtures/places.ts";
 import { silentFilm } from "./fixtures/silent-film.ts";
+import { valueAtLast } from "./fixtures/value-at-last.ts";
 
 const inBrowser = {
   skip: findNewestChromium() ? false : "Run: npx playwright-core install chromium",
@@ -306,6 +307,39 @@ suite("marks", { concurrency: 4 }, () => {
     }
   });
 
+  test("a key without words is called what a screen reader calls it", inBrowser, async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const picture = (more: string): string => `<img width="20" height="20" ${more}>`;
+    const { page, person, run } = await stageWith(
+      cleanUp,
+      `<p id="crane">Crane 4 <span data-private>Marzipan</span></p>
+      <p><button>${picture('alt="Delete"')}</button></p>
+      <p><button aria-labelledby="crane">${picture("")}</button></p>
+      <p><button aria-label="Print">${picture('alt="Marzipan" data-private')}</button></p>
+      <p><button>${picture('alt="Marzipan" data-private')}</button></p>`,
+    );
+    for (const place of [0, 1, 2, 3]) {
+      await comment(page, person, `button >> nth=${place}`);
+    }
+    await person.press("Send all");
+    await person.sees("Sent");
+    const { comments } = (await run(["comments"])).answer;
+    const names = comments.map(
+      ({ about }: { about: string }) => /button "([^"]*)"/.exec(about)?.[1],
+    );
+    assert.deepEqual(names, ["Delete", "Crane 4", "Print", undefined]);
+    assert.equal(JSON.stringify(comments).includes("Marzipan"), false);
+
+    await person.shows(["1", "2", "3", "4"]);
+    await page
+      .locator("img")
+      .first()
+      .evaluate((one: HTMLImageElement) => {
+        one.alt = "Copy";
+      });
+    await person.shows(["2", "3", "4"]);
+  });
+
   test("a mark does not go on to what a list puts into its place", inBrowser, async () => {
     await using cleanUp = new AsyncDisposableStack();
     const bays = ["North", "South", "West"].map(
@@ -589,6 +623,31 @@ suite("marks", { concurrency: 4 }, () => {
     const { x, y } = (await page.locator("#south").boundingBox()) ?? assert.fail();
     const pin = await person.pinAt("1");
     assert.ok(Math.hypot(pin.x - x, pin.y - y) < 2, JSON.stringify({ pin, x, y }));
+  });
+
+  test("a mark stays on a thing that only a script moves", inBrowser, async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const { page, person } = await stageWith(cleanUp, cards);
+    await comment(page, person, "#south");
+    const isAtMark = async (): Promise<boolean> => {
+      const { x, y } = (await page.locator("#south").boundingBox()) ?? assert.fail();
+      const pin = await person.pinAt("1");
+      return Math.hypot(pin.x - x, pin.y - y) < 4;
+    };
+    const move = (far: number, duration: number): Promise<void> =>
+      page.locator("#south").evaluate(
+        (south, [to, time]) => {
+          south.animate([{}, { translate: `${to}px 0` }], { duration: time, fill: "forwards" });
+        },
+        [far, duration] as const,
+      );
+    await move(150, 100);
+    assert.equal(await valueAtLast(isAtMark, true), true, "it has arrived");
+    await move(3000, 60_000);
+    await page.waitForFunction(
+      () => (document.querySelector("#south")?.getBoundingClientRect().x ?? 0) > 200,
+    );
+    assert.equal(await valueAtLast(isAtMark, true), true, "it is still on its way");
   });
 
   test("a mark hides with its place, and the list leads there", inBrowser, async () => {

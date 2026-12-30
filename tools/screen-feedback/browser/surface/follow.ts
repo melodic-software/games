@@ -1,13 +1,6 @@
-const moving = [
-  "scroll",
-  "resize",
-  "transitionrun",
-  "transitionend",
-  "animationstart",
-  "animationend",
-  "load",
-  "timeupdate",
-];
+import { autoUpdate } from "@floating-ui/dom";
+
+const alsoMoving = ["transitionend", "animationend", "load", "timeupdate"];
 
 /**
  * Calls when something on the page may have moved, at most once for each picture that is drawn. On a
@@ -31,23 +24,8 @@ export function follow(moved: (hasNewWords: boolean) => void): {
     frame ??= requestAnimationFrame(() => {
       frame = undefined;
       tell();
-      if (isCarried()) {
-        soon();
-      }
     });
   };
-  // Why: an animation that a script starts ends without an event, and the mark would stay on what stands there then.
-  const isCarried = (): boolean =>
-    watched.size > 0 &&
-    document
-      .getAnimations()
-      .some(
-        ({ effect, playState }) =>
-          playState === "running" &&
-          effect instanceof KeyframeEffect &&
-          [...watched].some((element) => effect.target?.contains(element)),
-      );
-  const sizes = new ResizeObserver(soon);
   const outside = new WeakSet<Element>();
   const sights = new IntersectionObserver((entries) => {
     for (const { target, isIntersecting } of entries) {
@@ -62,35 +40,35 @@ export function follow(moved: (hasNewWords: boolean) => void): {
   });
   const everything = { subtree: true, childList: true, attributes: true, characterData: true };
   changes.observe(document, everything);
-  for (const type of moving) {
-    addEventListener(type, soon, {
-      capture: true,
-      passive: true,
-      signal: over.signal,
-    });
+  for (const type of alsoMoving) {
+    addEventListener(type, soon, { capture: true, passive: true, signal: over.signal });
   }
-  let watched: ReadonlySet<Element> = new Set();
+  const watched = new Map<Element, () => void>();
   return {
     also(elements) {
       const next = new Set(elements);
-      for (const gone of watched.difference(next)) {
-        sizes.unobserve(gone);
-        sights.unobserve(gone);
-        outside.delete(gone);
+      for (const [gone, release] of watched) {
+        if (!next.has(gone)) {
+          release();
+          watched.delete(gone);
+          sights.unobserve(gone);
+          outside.delete(gone);
+        }
       }
       for (const added of next.difference(watched)) {
         if (added.shadowRoot) {
           changes.observe(added.shadowRoot, everything);
         }
-        sizes.observe(added);
         sights.observe(added);
+        watched.set(added, autoUpdate(added, null, soon));
       }
-      watched = next;
     },
     isOutside: (element) => outside.has(element),
     stop() {
       over.abort();
-      sizes.disconnect();
+      for (const release of watched.values()) {
+        release();
+      }
       sights.disconnect();
       changes.disconnect();
       if (frame !== undefined) {
