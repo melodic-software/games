@@ -3,6 +3,8 @@ import test, { type TestContext } from "node:test";
 
 import { onScreen, type Page } from "@melodic-software/browser-fixtures";
 
+import type { WritingBox } from "./index.ts";
+
 const { inBrowser, openPage } = await onScreen(import.meta.dirname);
 
 const openBox = (t: TestContext): Promise<Page> =>
@@ -130,4 +132,80 @@ test("A letter arrived twice, because its answer was lost.", inBrowser, async (t
   const [first, again, next] = await page.evaluate<string[]>("ids");
   assert.equal(again, first, "the same content has the same id");
   assert.notEqual(next, first, "other content is another letter");
+});
+
+const openNote = (t: TestContext): Promise<Page> =>
+  openPage(t, { width: 500, height: 400, page: "fixtures/closed-root.html" });
+
+const pasteInside = (page: Page, name: string, type: string, bytes = 10): Promise<void> =>
+  page.evaluate(
+    async ([name, type, bytes]) => {
+      const { field }: WritingBox = Reflect.get(globalThis, "box");
+      const canvas = document.createElement("canvas");
+      canvas.getContext("2d")?.fillRect(0, 0, canvas.width, canvas.height);
+      const drawn = await new Promise<Blob | null>((done) => {
+        canvas.toBlob(done);
+      });
+      const pasted = new DataTransfer();
+      const content = type === "image/png" ? (drawn ?? "") : "a".repeat(bytes);
+      pasted.items.add(new File([content], name, { type }));
+      field.dispatchEvent(new ClipboardEvent("paste", { bubbles: true, clipboardData: pasted }));
+    },
+    [name, type, bytes] as const,
+  );
+const seenOf = (page: Page) =>
+  page.evaluate(() => {
+    const { node, pictures }: WritingBox = Reflect.get(globalThis, "box");
+    return {
+      taken: pictures.map(({ type }) => type),
+      keys: [...node.querySelectorAll(".writing-drop")].map((key) => key.ariaLabel),
+      told: node.querySelector(".writing-told")?.textContent,
+    };
+  });
+
+test("A paste that stays inside a closed root was not heard.", inBrowser, async (t) => {
+  const page = await openNote(t);
+  await pasteInside(page, "a.png", "image/png");
+  await page.waitForFunction("box.pictures.length > 0");
+  assert.deepEqual((await seenOf(page)).taken, ["image/webp"]);
+});
+
+test("A page with a strict policy refused the small picture.", inBrowser, async (t) => {
+  const page = await openNote(t);
+  await pasteInside(page, "a.png", "image/png");
+  const middle = await page.waitForFunction(() => {
+    const { node }: WritingBox = Reflect.get(globalThis, "box");
+    const small = node.querySelector<HTMLCanvasElement>(".writing-drop canvas");
+    const dot = small?.getContext("2d")?.getImageData(small.width / 2, small.height / 2, 1, 1);
+    return dot?.data[3] ? [...dot.data] : undefined;
+  });
+  assert.deepEqual(await middle.jsonValue(), [0, 0, 0, 255]);
+});
+
+test("a box takes other kinds of file only where it is told to", inBrowser, async (t) => {
+  const page = await openNote(t);
+  await pasteInside(page, "plan.pdf", "application/pdf");
+  await page.waitForFunction("box.pictures.length > 0");
+  assert.deepEqual(await seenOf(page), {
+    taken: ["application/pdf"],
+    keys: ["Leave out plan.pdf"],
+    told: "",
+  });
+  await pasteInside(page, "long.pdf", "application/pdf", 1001);
+  await page.waitForFunction("box.node.textContent.includes('long.pdf is too large')");
+  await pasteInside(page, "notes.txt", "text/plain");
+  await page.waitForFunction("box.node.textContent.includes('notes.txt cannot go with it')");
+  assert.deepEqual((await seenOf(page)).taken, ["application/pdf"]);
+});
+
+test("The paper clip had a row of its own with nothing in it.", inBrowser, async (t) => {
+  const page = await openNote(t);
+  const heights = await page.evaluate(() => {
+    const { node, field }: WritingBox = Reflect.get(globalThis, "box");
+    const clip = node.querySelector(".writing-add");
+    return [node, field, clip].map((one) => one?.getBoundingClientRect().height);
+  });
+  const [box, field, clip] = heights;
+  assert.ok(clip, "it can be seen");
+  assert.equal(box, field);
 });

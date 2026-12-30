@@ -12,6 +12,11 @@
   outline: 3px dashed var(--usable);
   outline-offset: 3px;
 }
+.writing-line {
+  display: flex;
+  align-items: end;
+  gap: var(--apart);
+}
 .writing-field {
   field-sizing: content;
   width: 100%;
@@ -57,7 +62,18 @@
   padding: 0;
   overflow: hidden;
 }
-.writing-drop img {
+.writing-foot .writing-drop:has(.writing-name) {
+  width: auto;
+  max-width: 100%;
+  padding: 0 2em 0 var(--space-near);
+}
+.writing-name {
+  max-width: 14em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.writing-drop canvas {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -93,7 +109,10 @@
 .writing-foot:has(.writing-add) {
   min-height: var(--thumb);
 }
-.writing-foot button {
+.writing-line + .writing-foot:not(:has(.writing-drop, p:not(:empty))) {
+  display: none;
+}
+:is(.writing-foot, .writing-line) button {
   flex: none;
   min-height: var(--key);
   padding: 0 var(--space);
@@ -103,7 +122,7 @@
   box-shadow: var(--edge-line);
   font-weight: 640;
 }
-.writing-foot .writing-add {
+:is(.writing-foot, .writing-line) .writing-add {
   display: grid;
   place-items: center;
   width: var(--key);
