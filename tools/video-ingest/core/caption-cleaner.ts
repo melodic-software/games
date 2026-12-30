@@ -158,14 +158,18 @@ function dropCarriedLines(cues: readonly ParsedCue[]): readonly CaptionCue[] {
   const kept: CaptionCue[] = [];
   let prevLast = "";
   let prevCount = 0;
+  let prevEndSec = Number.NEGATIVE_INFINITY;
   for (const cue of cues) {
     const [first, last] = [cue.lines[0], cue.lines.at(-1)];
+    const temporallyAdjacent = cue.startSec - prevEndSec <= MAX_EXTENSION_GAP;
     const carried =
+      temporallyAdjacent &&
       first !== undefined &&
       Math.max(cue.lines.length, prevCount) > 1 &&
       foldKey(first) === prevLast;
     prevLast = last === undefined ? "" : foldKey(last);
     prevCount = cue.lines.length;
+    prevEndSec = cue.endSec;
     if (!carried) {
       kept.push({ startSec: cue.startSec, endSec: cue.endSec, text: cue.text });
     } else if (cue.lines.length > 1) {

@@ -1,4 +1,4 @@
-import { mkdir, readdir } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, rename, rm } from "node:fs/promises";
 import { join } from "node:path";
 
 import {
@@ -67,29 +67,37 @@ export function createFrameAdapter(
   const extractFrames = async (request: FrameExtractRequest): Promise<FrameExtractOutcome> => {
     const durationSec = await probeDuration(request.videoPath);
     await mkdir(request.outputDir, { recursive: true });
-    await execChecked(
-      ffmpeg,
-      [
-        "-nostdin",
-        "-v",
-        "error",
-        "-i",
-        request.videoPath,
-        "-vf",
-        `select='gt(scene,${request.sceneThreshold})'`,
-        "-vsync",
-        "vfr",
-        "-frames:v",
-        String(request.maxFrames),
-        join(request.outputDir, "frame-%04d.png"),
-      ],
-      180_000,
-    );
-    const framePaths = (await readdir(request.outputDir))
-      .filter((name) => name.endsWith(".png"))
-      .sort()
-      .map((name) => join(request.outputDir, name));
-    return { framePaths, durationSec };
+    const stagingDir = await mkdtemp(join(request.outputDir, ".extract-"));
+    try {
+      await execChecked(
+        ffmpeg,
+        [
+          "-nostdin",
+          "-v",
+          "error",
+          "-i",
+          request.videoPath,
+          "-vf",
+          `select='gt(scene,${request.sceneThreshold})'`,
+          "-vsync",
+          "vfr",
+          "-frames:v",
+          String(request.maxFrames),
+          join(stagingDir, "frame-%04d.png"),
+        ],
+        180_000,
+      );
+      const created = (await readdir(stagingDir)).filter((name) => name.endsWith(".png")).sort();
+      const framePaths: string[] = [];
+      for (const name of created) {
+        const dest = join(request.outputDir, name);
+        await rename(join(stagingDir, name), dest);
+        framePaths.push(dest);
+      }
+      return { framePaths, durationSec };
+    } finally {
+      await rm(stagingDir, { recursive: true, force: true });
+    }
   };
 
   const composeContactSheet = async (

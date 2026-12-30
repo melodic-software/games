@@ -47,6 +47,25 @@ test("cleanCaptions handles SubRip SRT format and rolling duplicate phrases", ()
   assert.equal(cleaned.cues[1]?.text, "Done done.");
 });
 
+test("cleanCaptions preserves repeated phrase after long silence instead of dropping as carryover", () => {
+  const raw = [
+    "WEBVTT",
+    "",
+    "00:00:00.000 --> 00:00:02.000",
+    "First sentence.",
+    "Thank you.",
+    "",
+    "00:01:00.000 --> 00:01:02.000",
+    "Thank you.",
+  ].join("\n");
+
+  const cleaned = cleanCaptions(raw);
+  assert.equal(cleaned.outputCueCount, 2);
+  assert.equal(cleaned.cues[0]?.text, "First sentence. Thank you.");
+  assert.equal(cleaned.cues[1]?.text, "Thank you.");
+  assert.equal(cleaned.cues[1]?.startSec, 60);
+});
+
 function mulberry32(seed: number): () => number {
   let state = seed >>> 0;
   return () => {

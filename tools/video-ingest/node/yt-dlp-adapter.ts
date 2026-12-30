@@ -110,21 +110,49 @@ const extOf = (name: string): string => {
   return dot >= 0 ? name.slice(dot).toLowerCase() : "";
 };
 
+function matchesSourcePrefix(entry: string, sourceId: string): boolean {
+  return entry.startsWith(`${sourceId}.`);
+}
+
+function selectCaptionFile(
+  entries: readonly string[],
+  sourceId: string,
+  language: string,
+): string | undefined {
+  const candidates = entries.filter(
+    (entry) => matchesSourcePrefix(entry, sourceId) && CAPTION_EXTS.has(extOf(entry)),
+  );
+  const langLower = language.toLowerCase();
+  const prefix = `${sourceId}.`.toLowerCase();
+  return (
+    candidates.find((entry) => {
+      const rest = entry.toLowerCase().slice(prefix.length);
+      return rest.startsWith(`${langLower}.`) || rest.startsWith(`${langLower}-`);
+    }) ?? candidates[0]
+  );
+}
+
 async function collectOutputEnvelope(
   request: AcquireRequest,
   probed: { readonly sourceId: string; readonly metadata: VideoMetadata },
   acquiredAt: string,
 ): Promise<AcquisitionEnvelope> {
   const entries = (await readdir(request.outputDir)).sort();
-  const mediaFile = entries.find((entry) => MEDIA_EXTS.has(extOf(entry)));
-  const captionFile = entries.find((entry) => CAPTION_EXTS.has(extOf(entry)));
-  if (!mediaFile && !captionFile) {
+  const mediaFile = request.captionsOnly
+    ? undefined
+    : entries.find(
+        (entry) => matchesSourcePrefix(entry, probed.sourceId) && MEDIA_EXTS.has(extOf(entry)),
+      );
+  const captionFile = selectCaptionFile(entries, probed.sourceId, request.language ?? "en");
+  if ((request.captionsOnly && !captionFile) || (!mediaFile && !captionFile)) {
     return createFailedEnvelope({
       sourceUrl: request.url,
       sourceId: probed.sourceId,
       acquiredAt,
       errorCode: "execution_failed",
-      message: "yt-dlp completed without producing media or caption files",
+      message: request.captionsOnly
+        ? `yt-dlp completed without producing caption files for source "${probed.sourceId}"`
+        : `yt-dlp completed without producing media or caption files for source "${probed.sourceId}"`,
       retryable: false,
     });
   }
