@@ -7,10 +7,12 @@ import jsonld from "jsonld";
 
 import example from "../schemas/examples/feedback-log.example.json" with { type: "json" };
 import schema from "../schemas/feedback-log.schema.json" with { type: "json" };
-import { comment } from "./fixtures/conversation.ts";
+import { newComment } from "./annotation.ts";
+import { claim, comment, page } from "./fixtures/conversation.ts";
 import { openWithOneTab } from "./fixtures/window.ts";
 import type { FeedbackLog } from "./generated/feedback-log.ts";
 import { memoryStorage } from "./memory-storage.ts";
+import { aboutCallout, aboutTool } from "./own-targets.ts";
 
 const fits = new Ajv2020({ allowUnionTypes: true }).compile(schema);
 
@@ -90,13 +92,21 @@ test("what a session writes fits the schema", async () => {
   await agent.answer([{ comment: item.id, status: "done", words: "Wider" }]);
   await person.keep({ ...item, "sf:status": "withdrawn" });
   await person.send([item.id]);
+  const [callout] = await agent.explain(page, [claim("Small", { quote: "Save" })]);
+  assert.ok(callout);
+  const about = [aboutCallout(callout, page), aboutTool('button "Send all"', page)];
+  for (const target of about) {
+    const another = { ...newComment(target), body: comment(2, "Why?").body };
+    await person.keep(another);
+    await person.send([another.id]);
+  }
   const log: FeedbackLog = {
     format: "feedback-log",
     version: 1,
     facts: [...(await agent.read()).facts],
   };
   assert.ok(fits(log), JSON.stringify(fits.errors));
-  assert.equal(log.facts.length, 4);
+  assert.equal(log.facts.length, 7);
 });
 
 const context = JSON.parse(

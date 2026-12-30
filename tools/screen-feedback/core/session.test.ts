@@ -2,7 +2,17 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import type { AgentSession } from "./contracts.ts";
-import { comment, id, numbered, reply, sent, target, withdrawn } from "./fixtures/conversation.ts";
+import {
+  claim,
+  comment,
+  id,
+  numbered,
+  page,
+  reply,
+  sent,
+  target,
+  withdrawn,
+} from "./fixtures/conversation.ts";
 import { openWithOneTab, windowIn } from "./fixtures/window.ts";
 import type { Comment, Reply } from "./generated/feedback-log.ts";
 import { limits } from "./limits.ts";
@@ -135,6 +145,8 @@ test("each fact is newer than all before it, also after the clock was set back",
   const future = "2099-01-01T00:00:00.000Z";
   await agent.acknowledge(await sentBatch(session, comment(2, "Slow", { created: future })));
   await agent.answer([{ comment: id(2), status: "working" }]);
+  await agent.explain(page, [claim("Small")]);
+  await agent.explain(page, [claim("Smaller")]);
   await sentBatch(session, comment(2, "Slower"));
   const times = (await agent.read()).facts.slice(2).map((fact) => {
     switch (fact.type) {
@@ -167,6 +179,32 @@ test("several answers are stored together or not at all", async () => {
   await agent.answer([done, { comment: id(2), status: "declined", words: "It is not." }]);
   const { threads } = merge(emptyState, (await agent.read()).facts);
   assert.deepEqual([...threads.values()].map(statusOf), ["done", "declined"]);
+});
+
+test("without a measurement or three sources nothing is explained", async () => {
+  const { agent } = await openWithOneTab(memoryStorage());
+  const unproven = claim("I think so", { evidence: [] });
+  await assert.rejects(agent.explain(page, [claim("Small"), unproven]), {
+    reason: "not-proven",
+    about: "B",
+  });
+  assert.deepEqual((await agent.read()).facts, []);
+});
+
+test("the agent hears where its callouts are when the page has found all of them", async () => {
+  const { person, agent } = await openWithOneTab(memoryStorage());
+  windowIn(person);
+  const callouts = await agent.explain(page, [claim("Small"), claim("Wide")]);
+  const [one = "", other = ""] = callouts.map(({ target: [first] }) => first.id);
+  const heard = agent.placesOf([one, other], always);
+  person.passPlaces({ [one]: "shown" });
+  person.passPlaces({ [other]: "gone" });
+  const patience = new AbortController();
+  const heardLate = agent.placesOf([other], patience.signal);
+  person.passPlaces({ [other]: "hidden" });
+  assert.deepEqual(await heard, { [one]: "shown", [other]: "hidden" }, "it came a little later");
+  assert.deepEqual(await heardLate, await heard);
+  assert.deepEqual(await agent.placesOf([id(9)], now), await heard, "nobody waits for ever");
 });
 
 test("the agent never gets unsent words", async () => {

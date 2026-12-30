@@ -6,6 +6,7 @@ export { type IconName, icon, type OwnIcon } from "./controls/icon.ts";
 export { openMenu } from "./controls/menu.ts";
 export { type Lever, lever } from "./controls/radio-group.ts";
 export { type UsualKey, usualKey } from "./controls/reset-button.ts";
+export { followDrag } from "./controls/sliders/drag.ts";
 export { type Fader, fader } from "./controls/sliders/slider.ts";
 export { type Slider, slider } from "./controls/sliders/slider-with-reset.ts";
 export { wheel } from "./controls/sliders/thumbwheel.ts";

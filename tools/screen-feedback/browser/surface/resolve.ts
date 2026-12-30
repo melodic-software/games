@@ -28,9 +28,21 @@ export interface Place extends Found {
   readonly drawing?: { readonly points: readonly Point[]; readonly isClosed: boolean };
   /** The time in a film that the mark is about. */
   readonly seconds?: number;
+  /** It belongs to the tool, not to the page, and this brings it into view. */
+  readonly bringIntoView?: () => void;
 }
+/** Finds what the tool shows itself, such as a callout. Undefined: it is something of the page. */
+export type FindOwn = (source: string, selectors: Selectors) => Place | undefined;
 
 const ownName = /^(?:#|\[data-testid=)[^ >]+$/;
+// Why: an agent can write a selector that is none.
+function allAt(path: string): Element[] {
+  try {
+    return [...document.querySelectorAll(path)];
+  } catch {
+    return [];
+  }
+}
 const lastTag = (path: string): string | undefined =>
   /(?:^|> )([\w-]+)(?::nth-of-type\(\d+\))?$/.exec(path)?.[1];
 
@@ -72,14 +84,14 @@ function findWords(quote: Quote | undefined, text: PageText): Found | undefined 
 }
 
 function elementNamed(name: string, path: string, text: PageText): Element | undefined {
-  const all = [...document.querySelectorAll(lastTag(path) ?? path)];
+  const all = allAt(lastTag(path) ?? path);
   const [only, ...others] = all.filter((one) => nameInRow(one, text) === name);
   return others.length === 0 ? only : undefined;
 }
 
 // Why: rather nothing than something else. What stands at the old path can be another thing by now.
 function findElement({ path = "", quote, name }: Read, read: () => PageText): Found | undefined {
-  const all = [...document.querySelectorAll(path)];
+  const all = allAt(path);
   const [only] = all.length === 1 ? all : [];
   const found = (element: Element | undefined, isSure: boolean): Found | undefined =>
     element && { element, isSure };
@@ -137,7 +149,7 @@ function aroundOf({ element, range }: Found, quote: Quote | undefined, text: Pag
  * Finds marks again. There is one in a document, and it remembers what was marked there. The page is
  * read only when a mark has to be searched and its words are new.
  */
-export function openFinder() {
+export function openFinder(findOwn: FindOwn = () => undefined) {
   const known = new Map<string, Known>();
   let text: PageText | undefined;
   const read = (): PageText => {
@@ -168,16 +180,18 @@ export function openFinder() {
       text = undefined;
     },
     // Why: what was marked just now is what stands there, whatever else is like it.
-    learn(selectors: Selectors | undefined): void {
+    learn(selectors: Selectors | undefined): boolean {
       const found = selectors && search(readSelectors(selectors), read);
       if (found) {
         remember(selectors, { ...found, isSure: true });
       }
+      return found !== undefined;
     },
     // Why: undefined says that it is not in this document, or gone.
     place(source: string, selectors: Selectors | undefined): Place | undefined {
-      if (!selectors || !isHere(source)) {
-        return undefined;
+      const own = selectors && findOwn(source, selectors);
+      if (own || !selectors || !isHere(source)) {
+        return own;
       }
       const said = readSelectors(selectors);
       const found = find(selectors, said);

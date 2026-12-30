@@ -1,4 +1,13 @@
-import { cap, make, placeBeside, quietKey, say, windowBox } from "@melodic-software/design-system";
+import {
+  cap,
+  clamp,
+  followDrag,
+  make,
+  placeBeside,
+  quietKey,
+  say,
+  windowBox,
+} from "@melodic-software/design-system";
 
 import type { Box } from "../../core/contracts.ts";
 import { type Thread, threadIdOf } from "../../core/log.ts";
@@ -60,12 +69,38 @@ export function openEditor(desk: Desk, panel: HTMLElement) {
   );
   let tool: string | undefined;
   const newSize = new ResizeObserver(() => place());
+  let putByPerson: { left: number; top: number } | undefined;
+  let lastDown = 0;
+  followDrag(title, {
+    take(event) {
+      lastDown = event.clientY;
+      const { left, top } = node.getBoundingClientRect();
+      putByPerson = { left, top };
+    },
+    move(right, { clientY }) {
+      const { left, top } = node.getBoundingClientRect();
+      putByPerson = { left: left + right, top: top + clientY - lastDown };
+      lastDown = clientY;
+      place();
+    },
+    release: () => undefined,
+  });
+  // Why: the words that are dictated go on into the field.
+  title.addEventListener("mousedown", (event) => event.preventDefault());
 
   function place(): void {
     const { box, arrow } = drafts.now()?.where ?? {};
     const { left, top, right, bottom } = panel.getBoundingClientRect();
     const beside = { left, top, right, bottom };
-    if (!node.hidden) {
+    if (putByPerson && !node.hidden) {
+      const [mostLeft, mostTop] = [
+        innerWidth - node.offsetWidth - gap,
+        innerHeight - node.offsetHeight - gap,
+      ];
+      node.style.maxHeight = `${innerHeight - 2 * gap}px`;
+      node.style.left = `${Math.round(clamp(putByPerson.left, gap, Math.max(gap, mostLeft)))}px`;
+      node.style.top = `${Math.round(clamp(putByPerson.top, gap, Math.max(gap, mostTop)))}px`;
+    } else if (!node.hidden) {
       const things = box
         ? ([
             {
@@ -119,6 +154,7 @@ export function openEditor(desk: Desk, panel: HTMLElement) {
         newSize.observe(panel);
         addEventListener("resize", place);
       } else {
+        putByPerson = undefined;
         stop();
       }
       field.show();

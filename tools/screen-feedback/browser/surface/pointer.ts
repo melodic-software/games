@@ -3,6 +3,7 @@ import { make } from "@melodic-software/design-system";
 import type { Mark } from "../../core/compose.ts";
 import type { Point } from "../../core/shapes.ts";
 import type { DocumentSession } from "../../core/wire.ts";
+import type { OwnThings } from "../own-things.ts";
 import { isClick, type Stroke, type Tool, type View } from "../slice.ts";
 import { line } from "./line.ts";
 import { lookAt, whereIs } from "./look-at.ts";
@@ -24,6 +25,7 @@ const inWindow = ({ x, y }: Point): Point => ({
 interface Given {
   readonly host: HTMLElement;
   readonly finder: Finder;
+  readonly own: OwnThings;
   readonly session: DocumentSession;
   readonly tools: readonly Tool[];
   readonly signal: AbortSignal;
@@ -33,7 +35,7 @@ interface Given {
  * Turns mouse, touch and keys into one stroke, and gives it to the active tool. Nothing lies over the
  * page, so a frame gets its own events, and marks in itself.
  */
-export function openPointer({ host, finder, session, tools, signal }: Given) {
+export function openPointer({ host, finder, own, session, tools, signal }: Given) {
   const aim = line("aim");
   const drawing = line("drawing");
   const cross = make("div", { class: "cross", hidden: true });
@@ -52,6 +54,8 @@ export function openPointer({ host, finder, session, tools, signal }: Given) {
   let isHeld = false;
   let at: Point = { x: innerWidth / 2, y: innerHeight / 2 };
 
+  const thingHere = (point: Point): Element | undefined =>
+    own.at(point, tool) ?? thingAt(point, host);
   function rest(): void {
     aim.draw("");
     cross.hidden = true;
@@ -88,7 +92,7 @@ export function openPointer({ host, finder, session, tools, signal }: Given) {
       stroke = [...stroke, at];
       drawing.draw(tool?.draw(stroke) ?? "");
     }
-    const thing = stroke && !isClick(stroke) ? undefined : thingAt(at, host);
+    const thing = stroke && !isClick(stroke) ? undefined : thingHere(at);
     aim.draw(thing ? pathAround(thing) : "");
   }
   function pathAround(thing: Element): string {
@@ -96,7 +100,7 @@ export function openPointer({ host, finder, session, tools, signal }: Given) {
     return `M${x} ${y}h${width}v${height}h${-width}z`;
   }
   function begin(): void {
-    const thing = thingAt(at, host);
+    const thing = thingHere(at);
     if (!thing) {
       return;
     }
@@ -127,6 +131,14 @@ export function openPointer({ host, finder, session, tools, signal }: Given) {
     });
     rest();
   }
+  function passWith(used: Tool, done: Stroke, first: Element, isJoining: boolean): void {
+    const target = isClick(done) ? own.describe(first) : undefined;
+    pass(target ? { target } : used.mark(done, first, host), isJoining);
+    // Why: until then no key of the tool works, and a finger has no Escape.
+    if (used.takesTool) {
+      session.useTool(undefined);
+    }
+  }
   function finish(isJoining: boolean): void {
     keepOnThing();
     const [done, first] = [stroke, start?.thing];
@@ -137,7 +149,7 @@ export function openPointer({ host, finder, session, tools, signal }: Given) {
     }
     endStroke();
     if (tool && done && first && (tool.takesClick || !isOnlyClick)) {
-      pass(tool.mark(done, first, host), isJoining);
+      passWith(tool, done, first, isJoining);
     }
   }
 
@@ -218,8 +230,10 @@ export function openPointer({ host, finder, session, tools, signal }: Given) {
       rest();
       pass(tool?.begin?.(), false);
     },
-    // Why: a stroke that has begun goes on over the panel.
-    isDrawing: (event: Event): boolean => isPressed && event instanceof MouseEvent,
+    // Why: a stroke that has begun goes on over the panel, and some parts of the tool take marks.
+    takes: (event: Event): boolean =>
+      event instanceof MouseEvent &&
+      (isPressed || own.at({ x: event.clientX, y: event.clientY }, tool) !== undefined),
     // Why: a key that is switched off gets a pointer, but no click.
     follow(event: Event): void {
       if (event instanceof PointerEvent && /^pointer/.test(event.type)) {

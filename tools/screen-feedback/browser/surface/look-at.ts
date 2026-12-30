@@ -101,10 +101,13 @@ function pinOf({ x, y, width, height }: DOMRect): Point {
 }
 
 function lookAtPlace(place: Place, host: Element): Look {
-  const { element, range, boxes, drawing } = place;
+  const { element, range, boxes, drawing, bringIntoView } = place;
   const box = drawing ? boxAround(drawing.points) : wholeOf(boxes);
   const parts = drawing && boxes[0] ? [within(box, boxes[0])] : boxes;
-  const isShown = isAtItsTime(place) && isSeen(element, parts, host);
+  // Why: the page lies beneath the tool, so it cannot say whether a part of the tool is seen.
+  const isShown = bringIntoView
+    ? boxes.length > 0
+    : isAtItsTime(place) && isSeen(element, parts, host);
   return {
     state: place.isSure ? (isShown ? "shown" : "hidden") : "unsure",
     path: boxes.length === 0 ? "" : drawingOf(place),

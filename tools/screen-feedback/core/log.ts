@@ -1,9 +1,11 @@
+import { pageAt } from "./address.ts";
 import type {
   Acknowledged,
   Answer,
   Answered,
   Batch,
   Comment,
+  Explained,
   Fact,
   Reply,
 } from "./generated/feedback-log.ts";
@@ -35,24 +37,32 @@ interface SentBatch {
 export interface State {
   readonly threads: ReadonlyMap<string, Thread>;
   readonly batches: ReadonlyMap<string, SentBatch>;
+  /** The newest callouts of each page. */
+  readonly explained: ReadonlyMap<string, Explained>;
   /** The newest time in the facts. */
   readonly latest: string;
 }
 interface Draft {
   readonly threads: Map<string, Thread>;
   readonly batches: Map<string, SentBatch>;
+  readonly explained: Map<string, Explained>;
 }
 export type Status = "sent" | "received" | Answer["sf:status"] | "withdrawn";
 
 export const emptyState: State = {
   threads: new Map(),
   batches: new Map(),
+  explained: new Map(),
   latest: new Date(0).toISOString(),
 };
 
 /** Adds all facts or refuses all. A fact that is known, or older than what is known, changes nothing. */
 export function merge(state: State, facts: readonly Fact[]): State {
-  const draft: Draft = { threads: new Map(state.threads), batches: new Map(state.batches) };
+  const draft: Draft = {
+    threads: new Map(state.threads),
+    batches: new Map(state.batches),
+    explained: new Map(state.explained),
+  };
   let { latest } = state;
   let isChanged = false;
   for (const fact of facts) {
@@ -73,8 +83,7 @@ function add(draft: Draft, fact: Fact): boolean {
     case "answered":
       return addAnswer(draft, fact);
     case "explained":
-      // Why: nothing shows callouts yet.
-      return false;
+      return addCallouts(draft, fact);
   }
 }
 
@@ -193,6 +202,15 @@ function addReceipt(draft: Draft, { batch, at }: Acknowledged): boolean {
     draft.threads.set(comment.id, { comment, messages: read });
   }
   return changed.length > 0;
+}
+
+function addCallouts({ explained }: Draft, fact: Explained): boolean {
+  const page = pageAt(fact.page);
+  const isNewer = fact.at > (explained.get(page)?.at ?? "");
+  if (isNewer) {
+    explained.set(page, fact);
+  }
+  return isNewer;
 }
 
 function addAnswer(draft: Draft, { batch, answer }: Answered): boolean {

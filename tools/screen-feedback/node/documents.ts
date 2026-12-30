@@ -1,9 +1,12 @@
 import type { CDPSession, Frame, Page } from "playwright-core";
 
+import { withoutSecrets } from "../core/address.ts";
+import type { NewCallout } from "../core/callout.ts";
 import type { Mark } from "../core/compose.ts";
 import type { Box, PersonSession, Where } from "../core/contracts.ts";
 import { Refused } from "../core/refused.ts";
 import {
+  type FrameHere,
   type FramesAround,
   type FromDocument,
   type MadeHere,
@@ -29,6 +32,8 @@ interface Given {
 export interface TabOfPerson {
   /** Puts the newest tool in the place of the one that is there. */
   renew(): Promise<void>;
+  /** Which frame of the page a selector means, as a mark in it says it. */
+  frameAt(selector: string): Promise<NewCallout["within"]>;
   /** Takes the tool out of all documents. */
   leave(): Promise<void>;
 }
@@ -320,6 +325,24 @@ export async function putToolInto(
   return {
     async renew() {
       await Promise.allSettled([...parts.values()].map(putTool));
+    },
+    async frameAt(selector) {
+      const part = parts.get(page.mainFrame());
+      const [contextId] =
+        [...(part?.tools ?? [])].find(([, frame]) => isOutermost(part as Part, frame)) ?? [];
+      // Why: an agent can write a selector that is none.
+      const element = await page.$(selector).catch(() => null);
+      const document = await element?.contentFrame();
+      if (!part || contextId === undefined || !document) {
+        return undefined;
+      }
+      const { result } = await run(
+        part,
+        contextId,
+        `JSON.stringify(${nameOfTool}.describeFrameAt(${JSON.stringify(selector)}))`,
+      );
+      const frame = JSON.parse(String(result?.value ?? "null")) as FrameHere | null;
+      return frame ? { source: withoutSecrets(document.url()), scope: [frame] } : undefined;
     },
     async leave() {
       hasLeft = true;

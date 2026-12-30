@@ -9,10 +9,11 @@ import {
 
 import { allRules, type SettingName, type Settings } from "#core/settings.ts";
 
-import type { PanelSlice } from "../../slice.ts";
+import type { PanelSlice, Tool } from "../../slice.ts";
 import { word } from "../../strings.ts";
 
 const subject = "settings";
+const toolForTool: Tool["name"] = "aboutTool";
 
 function valuesOf({ now, without }: Settings): Values {
   const values = allRules.map(([name, rule]): [string, Value] => {
@@ -50,10 +51,16 @@ export const settings: PanelSlice = ({ screen, session }) => {
     // Why: this key is dead now, and the focus would go to the page with it.
     key.focus();
   });
+  // Why: from here on everything in the panel takes a mark, so the menu gives way to the rest of it.
+  const about = quietKey({ words: word("tool.aboutTool"), icon: "comment" }, () => {
+    key.click();
+    session.useTool(toolForTool);
+  });
   const node = make(
     "section",
     { class: "settings", "aria-label": word("settings.open"), hidden: true },
     list,
+    make("div", {}, about),
     make("footer", { class: "settings-foot" }, help, back),
   );
   const key = quietKey({ words: "", icon: "sliders", name: word("settings.open") }, () => {

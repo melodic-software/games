@@ -10,7 +10,9 @@ import {
   answered,
   at,
   comment,
+  explained,
   id,
+  page,
   reply,
   sent,
   withdrawn,
@@ -65,6 +67,12 @@ test("work without a sign for five minutes is no longer claimed", () => {
   assert.deepEqual([silent.is, "since" in silent && silent.since], ["silent", at(12)]);
   assert.equal(now(20, begun, { isListening: false, lastHeard: at(19) }).is, "silent");
   assert.deepEqual(now(20, begun, listening(19)), { is: "listens" }, "to listen is not to work");
+});
+
+test("who explains something is not silent", () => {
+  const read = [first, acknowledged(10)];
+  assert.equal(now(16, read).is, "silent");
+  assert.equal(now(16, [...read, explained(14, page, "Small")]).is, "read");
 });
 
 test("without anything to do, all that is known is when an agent was last active", () => {

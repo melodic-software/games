@@ -224,8 +224,9 @@ export function buildWall({
       hadFocus = root.activeElement;
     }
     const isKept = target.dispatchEvent(copyOf(event));
-    // Why: Escape in the tool must not close a dialog of the page.
-    if (!isKept || (event instanceof KeyboardEvent && event.key === "Escape")) {
+    const isEscape = event instanceof KeyboardEvent && event.key === "Escape";
+    // Why: Escape in the tool must not close a dialog of the page. The copy of a click opens a link or a fold already, and the click itself would do it again.
+    if (!isKept || isEscape || event.type === "click") {
       event.preventDefault();
     }
   }

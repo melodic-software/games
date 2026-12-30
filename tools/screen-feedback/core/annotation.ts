@@ -2,7 +2,7 @@ import type { Answer, Batch, Comment, Context, Reply, Target } from "./generated
 
 export type Some<One> = [One, ...One[]];
 
-const context: Context = [
+export const context: Context = [
   "http://www.w3.org/ns/anno.jsonld",
   {
     sf: "urn:screen-feedback:",

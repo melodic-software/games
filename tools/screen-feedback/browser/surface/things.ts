@@ -81,15 +81,62 @@ const common = (one: Sides, other: Sides): number =>
   });
 
 const boxOf = (element: Element): DOMRect => element.getBoundingClientRect();
-// Why: a paragraph is as wide as the page, and who draws around its words does not draw around all of it.
-function boxesOf(element: Element): DOMRect[] {
-  if (!hasOwnText(element)) {
-    return [boxOf(element)];
+/** What a thing takes that a person sees. A line of text can end long before its element does. */
+export function boxOfWords(element: Element): DOMRect {
+  if (!hasOwnText(element) || element.matches(pressed)) {
+    return boxOf(element);
   }
   const words = new Range();
   words.selectNodeContents(element);
-  return [boxOf(element), words.getBoundingClientRect()];
+  return words.getBoundingClientRect();
 }
+const controls = `${pressed}, input, select, textarea, [role=link], [role=tab], [role=menuitem]`;
+const isInWindow = ({ left, top, right, bottom }: DOMRect): boolean =>
+  right > 0 && bottom > 0 && left < innerWidth && top < innerHeight;
+
+/** The boxes of what a person can read or press in the window now, also where the tool covers it. */
+export function contentInWindow(host: Element): DOMRect[] {
+  const boxes: DOMRect[] = [];
+  const words = new Range();
+  function add(box: DOMRect, around: Element): void {
+    // Why: a row that is scrolled out of its list still has a box.
+    const [seen] =
+      box.width > 0 && isInWindow(box)
+        ? document
+            .elementsFromPoint(box.x + box.width / 2, box.y + box.height / 2)
+            .filter((one) => one !== host)
+        : [];
+    if (seen && (around.contains(seen) || seen.contains(around))) {
+      boxes.push(box);
+    }
+  }
+  function look(element: Element): void {
+    const box = boxOf(element);
+    // Why: this runs while the page scrolls, and most of a long page is not in the window.
+    if (areaOf(box) > 0 && !isInWindow(box)) {
+      return;
+    }
+    if (element.matches(controls)) {
+      add(box, element);
+    } else {
+      lookInto(element);
+    }
+  }
+  function lookInto(around: Element): void {
+    for (const node of around.childNodes) {
+      if (node instanceof Text && node.data.trim() !== "") {
+        words.selectNodeContents(node);
+        add(words.getBoundingClientRect(), around);
+      } else if (node instanceof Element) {
+        look(node);
+      }
+    }
+  }
+  lookInto(document.documentElement);
+  return boxes;
+}
+// Why: a paragraph is as wide as the page, and who draws around its words does not draw around all of it.
+const boxesOf = (element: Element): DOMRect[] => [boxOf(element), boxOfWords(element)];
 const mostCovered = 8;
 const slack = 2;
 

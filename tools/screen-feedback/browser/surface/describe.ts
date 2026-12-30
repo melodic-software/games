@@ -108,6 +108,11 @@ export const describeFrame = (element: Element): FrameHere => ({
   ...here(),
   selector: [{ type: "CssSelector", value: selectorOf(element) }],
 });
+/** The same for the thing that a selector finds. */
+export function describeFrameAt(selector: string): FrameHere | undefined {
+  const found = document.querySelector(selector);
+  return found ? describeFrame(found) : undefined;
+}
 
 function isOnlySurface(element: Element): boolean {
   const text = readPage();

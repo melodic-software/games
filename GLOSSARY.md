@@ -50,4 +50,4 @@ In a design answer, a marked point or area that says what to keep or change in a
 
 ### Target
 
-What a comment or a callout is about: a thing, a point, an area, a drawing or words on a page. The [W3C Web Annotation](https://www.w3.org/TR/annotation-model/#bodies-and-targets) term.
+What a comment or a callout is about: a thing, a point, an area, a drawing or words on a page, or a callout. The [W3C Web Annotation](https://www.w3.org/TR/annotation-model/#bodies-and-targets) term.

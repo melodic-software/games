@@ -1,5 +1,6 @@
 import type { MovedMark, Places, Push, SessionState } from "../core/contracts.ts";
 import { emptyState, merge, type State } from "../core/log.ts";
+import { aboutCallout } from "../core/own-targets.ts";
 import type { PageStyle } from "../core/page-colors.ts";
 import { knownComments } from "../core/query.ts";
 import { shownAfter } from "../core/session-state.ts";
@@ -16,19 +17,22 @@ import { openHost } from "./desk/host.ts";
 import { keepFocus } from "./desk/keep-focus.ts";
 import { openTheme } from "./desk/theme.ts";
 import { buildWall, isStanding, openDoor } from "./desk/wall.ts";
-import { frameOfEditor, frameTo, marksIn } from "./marks-here.ts";
+import { calloutsOf, frameOfEditor, frameTo, marksIn, placesOfCallouts } from "./marks-here.ts";
+import { noOwnThings, type OwnThings, openOwnThings } from "./own-things.ts";
 import { pageWorld } from "./places/page-world.ts";
 import { sessionOverDriver } from "./sessions/over-driver.ts";
 import type { PanelSlice, Tool, View } from "./slice.ts";
 import { arrow } from "./slices/arrow/arrow.ts";
+import { openCallouts } from "./slices/callouts/callouts.ts";
 import { pen } from "./slices/pen/pen.ts";
+import { aboutTool } from "./slices/point/about-tool.ts";
 import { point } from "./slices/point/point.ts";
 import { presence } from "./slices/presence/presence.ts";
 import { send } from "./slices/send/send.ts";
 import { settings } from "./slices/settings/settings.ts";
 import { thread } from "./slices/thread/thread.ts";
 import { write } from "./slices/write/write.ts";
-import { describeFrame } from "./surface/describe.ts";
+import { addressHere, describeFrame, describeFrameAt } from "./surface/describe.ts";
 import { markLayer } from "./surface/draw-marks.ts";
 import { openPointer } from "./surface/pointer.ts";
 import { openFinder } from "./surface/resolve.ts";
@@ -36,10 +40,10 @@ import { toolKey } from "./tool-key.ts";
 
 declare const NAMES: Names;
 
-const tools: readonly Tool[] = [point, arrow, pen];
+const tools: readonly Tool[] = [point, arrow, pen, aboutTool];
 const slices: readonly PanelSlice[] = [
   presence,
-  ...tools.map(toolKey),
+  ...[point, arrow, pen].map(toolKey),
   settings,
   write,
   thread,
@@ -56,7 +60,7 @@ function start(before: LeftBehind | undefined): void {
   } catch (error) {
     if (!Reflect.has(globalThis, nameOfTool)) {
       over.abort();
-      introduce({ leave: () => before, describeFrame, isHere });
+      introduce({ leave: () => before, describeFrame, describeFrameAt, isHere });
     }
     throw error;
   }
@@ -74,13 +78,22 @@ function stand(before: LeftBehind | undefined, over: AbortController): void {
   });
   const holdWorld = pageWorld(NAMES.world);
   const host = openHost(signal, removed);
-  const finder = openFinder();
-  const pointing = openPointer({ host: host.host, finder, session, tools, signal });
+  let own: OwnThings = noOwnThings;
+  const finder = openFinder((source, selectors) => own.find(source, selectors));
+  const desk = isOutermost ? openDesk({ ...host, session, finder, slices }) : undefined;
+  const callouts = desk && openCalloutsBeside(desk);
+  if (desk && callouts) {
+    own = openOwnThings({ root: host.root, callouts, unfold: desk.unfold });
+  }
+  const pointing = openPointer({ host: host.host, finder, own, session, tools, signal });
   const marks = markLayer({
     host: host.host,
     finder,
-    tell: session.passPlaces,
-    moved: isOutermost ? moveEditor : latestOnly(passMoved),
+    tell(told) {
+      callouts?.heard(told);
+      session.passPlaces(told);
+    },
+    moved: isOutermost ? movedHere : latestOnly(passMoved),
     frameMoved: session.passFrameMoved,
   });
   let known: Known | undefined;
@@ -93,9 +106,7 @@ function stand(before: LeftBehind | undefined, over: AbortController): void {
   let theme: ReturnType<typeof openTheme> | undefined;
   let style: PageStyle | undefined;
 
-  const desk = isOutermost ? openDesk({ ...host, session, finder, slices }) : undefined;
-  const letsGo = (event: Event): boolean =>
-    pointing.isDrawing(event) || (desk?.letsGo(event) ?? false);
+  const letsGo = (event: Event): boolean => pointing.takes(event) || (desk?.letsGo(event) ?? false);
   const { isLeaving } = buildWall({
     ...host,
     door,
@@ -111,6 +122,19 @@ function stand(before: LeftBehind | undefined, over: AbortController): void {
     isWriting: () => desk?.drafts.now() !== undefined,
   });
 
+  function openCalloutsBeside({ panel, mark }: ReturnType<typeof openDesk>) {
+    return openCallouts({
+      host: host.host,
+      panel,
+      comment(callout, box) {
+        const target = aboutCallout(callout, addressHere());
+        mark({ mark: { target }, gesture: { isJoining: false }, box });
+      },
+      goTo: session.goTo,
+      // Why: a comment on a callout stands on its card, and the page does not know that it moved.
+      moved: () => queueMicrotask(() => marks.placeAgain()),
+    });
+  }
   function takesShortcut(event: KeyboardEvent): boolean {
     if (!isShortcut(event, view?.settings.now ?? valuesAtStart)) {
       return false;
@@ -160,7 +184,7 @@ function stand(before: LeftBehind | undefined, over: AbortController): void {
     }
   }
 
-  host.root.prepend(...pointing.nodes, marks.node);
+  host.root.prepend(...pointing.nodes, marks.node, ...(callouts ? [callouts.node] : []));
   host.root.addEventListener("keydown", (event) => {
     if ((event as KeyboardEvent).key === "Escape" && view?.tool !== undefined) {
       closeInnermost();
@@ -193,10 +217,13 @@ function stand(before: LeftBehind | undefined, over: AbortController): void {
   }
   function drawMarks(): void {
     if (view && (isOutermost || frames !== undefined)) {
-      marks.show(marksIn(frames, view), frameOfEditor(frames, view));
+      const pointed = placesOfCallouts(view, frames);
+      callouts?.show(calloutsOf(view, frames));
+      marks.show([...marksIn(frames, view), ...pointed], frameOfEditor(frames, view));
     }
   }
-  function moveEditor(all: readonly MovedMark[]): void {
+  function movedHere(all: readonly MovedMark[]): void {
+    callouts?.moved(all);
     for (const one of all) {
       desk?.moved(one);
     }
@@ -207,7 +234,8 @@ function stand(before: LeftBehind | undefined, over: AbortController): void {
   function goTo(target: string): void {
     void marks.goTo(target);
     const targets = [...(view?.comments.values() ?? [])].flatMap(({ comment }) => comment.target);
-    const marked = targets.find(({ id }) => id === target);
+    const pointed = view ? calloutsOf(view, frames).map((one) => one.target[0]) : [];
+    const marked = [...targets, ...pointed].find(({ id }) => id === target);
     const frame = marked && frameTo(marked, frames);
     frame?.scrollIntoView({ block: "nearest", behavior: "instant" });
   }
@@ -235,7 +263,7 @@ function stand(before: LeftBehind | undefined, over: AbortController): void {
         desk?.mark(push.made);
         return;
       case "moved":
-        desk?.moved(push.moved);
+        movedHere([push.moved]);
         return;
       case "frame-moved":
         marks.tellMovedAgain();
@@ -254,6 +282,7 @@ function stand(before: LeftBehind | undefined, over: AbortController): void {
         break;
       case "places":
         places = { ...places, ...push.places };
+        callouts?.heard(push.places);
         break;
       default:
         known &&= knownAfter(known, push);
@@ -300,13 +329,14 @@ function stand(before: LeftBehind | undefined, over: AbortController): void {
     }
     marks.stop();
     desk?.stop();
+    callouts?.stop();
     host.close();
     // Why: the focus leaves with the panel, and the wall has to be there for that.
     over.abort();
     return last;
   }
 
-  introduce({ leave, describeFrame, isHere });
+  introduce({ leave, describeFrame, describeFrameAt, isHere });
   // Why: a page that writes itself anew may never say that it is loaded.
   if (document.readyState === "loading" && left === undefined) {
     addEventListener("DOMContentLoaded", begin, { once: true, signal });

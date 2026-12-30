@@ -18,6 +18,7 @@ import {
   storeIn,
   workingCopyOf,
 } from "../node/find-store.ts";
+import { exampleOfCallout, NotReadable, readCallouts } from "../node/read-callouts.ts";
 import { exitCodes, type Request, type Response, refusal, type Said } from "../node/requests.ts";
 import { settingsFiles } from "../node/settings-files.ts";
 
@@ -49,6 +50,16 @@ const help = `A person points at a running page and says what is wrong; you answ
       stays until you say something else or begin to listen, for ${patienceMinutes} minutes at most.
   screen-feedback answer <file or ->
       Several at once, all or none: [{"comment":"c1","status":"done","words":"Made it wider"}]
+  screen-feedback explain <file or -> [--page <address>]
+      Shows callouts beside things on the page: [${exampleOfCallout}]
+      They take the place of all callouts that the page had; [] takes them away. Each points to one
+      thing: by a CSS "selector" that fits nothing else, by a "quote" of words that stand there
+      once, or by both when the quote is all that the thing says. "frame" is the selector of the
+      frame that it is in. "words" can have several lines. The evidence is folded under its labels
+      and can have "links": [{"name":"WCAG 2.2","address":"https://…"}]. Without a part that is
+      called Measurement, or links to three different sites, a callout is refused.
+      The answer gives each one its letter, which the person sees too, and names those in "missing"
+      whose thing was not found. The person can comment on a callout.
   screen-feedback comments [<comment>]
       What was sent so far, or one comment with everything said about it.
   screen-feedback settings [<name>]
@@ -80,6 +91,7 @@ function readArguments() {
         join: { type: "string" },
         for: { type: "string" },
         in: { type: "string" },
+        page: { type: "string" },
         help: { type: "boolean", short: "h" },
       },
     });
@@ -155,9 +167,11 @@ function lineOf(given: unknown): Said {
   return saidOf(given as Record<string, unknown>);
 }
 
+const readFrom = async (from: string): Promise<string> =>
+  from === "-" ? text(process.stdin) : readFileSync(resolve(callerFolder, from), "utf8");
+
 async function readAnswers(from: string): Promise<Some<Said>> {
-  const given =
-    from === "-" ? await text(process.stdin) : readFileSync(resolve(callerFolder, from), "utf8");
+  const given = await readFrom(from);
   let list: unknown;
   try {
     list = JSON.parse(given);
@@ -180,6 +194,17 @@ function setOf(name: string | undefined, text: string | undefined, layer = "pers
   }
   const value = text === undefined ? {} : { value: readWritten(name, text) };
   return { word: "set", name, in: known, ...value };
+}
+
+async function explainRequest(source: string | undefined, page?: string): Promise<Request> {
+  if (!source) {
+    throw new WrongRequest(`Say which file, or - for what you pipe in: [${exampleOfCallout}]`);
+  }
+  return {
+    word: "explain",
+    callouts: readCallouts(await readFrom(source)),
+    ...(page && { page: addressOf(page) }),
+  };
 }
 
 async function requestOf(words: readonly string[], options: Options): Promise<Request> {
@@ -221,6 +246,9 @@ async function requestOf(words: readonly string[], options: Options): Promise<Re
       only(3);
       return { word, answers: [saidOf({ comment: first, status: second, words: others[0] })] };
     }
+    case "explain":
+      only(1);
+      return explainRequest(first, options.page);
     case "comments":
       only(1);
       return first === undefined ? { word } : { word, comment: keyOf(first) };
@@ -314,5 +342,8 @@ try {
 } catch (error) {
   const { message } = error as Error;
   process.stdout.write(`${JSON.stringify({ refused: message })}\n`);
-  process.exitCode = error instanceof WrongRequest ? exitCodes.wrongRequest : exitCodes.refused;
+  process.exitCode =
+    error instanceof WrongRequest || error instanceof NotReadable
+      ? exitCodes.wrongRequest
+      : exitCodes.refused;
 }

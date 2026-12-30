@@ -1,6 +1,7 @@
 import { pageAt } from "./address.ts";
 import { originOf } from "./compose.ts";
 import type { Comment, Target } from "./generated/feedback-log.ts";
+import { ownKindOf } from "./own-targets.ts";
 import { readSelectors, type Selectors } from "./selectors.ts";
 import { kindOf } from "./shapes.ts";
 
@@ -11,7 +12,14 @@ function thingOf(selectors: Selectors | undefined, isAllOfIt = true): string {
   return [path, said, name].filter(Boolean).join(", ") || "the whole page";
 }
 
-function markedOn({ selector, "sf:covers": covers }: Target): string {
+const ownKinds = { callout: "your callout", tool: "the feedback tool," };
+
+function markedOn(target: Target): string {
+  const { selector, "sf:covers": covers } = target;
+  const own = ownKindOf(target);
+  if (own) {
+    return `${ownKinds[own]} ${thingOf(selector)}`;
+  }
   const { shape, seconds } = readSelectors(selector);
   const drawn = shape ? `a ${kindOf(shape)} in ` : "";
   const isPoint = shape && kindOf(shape) === "point";

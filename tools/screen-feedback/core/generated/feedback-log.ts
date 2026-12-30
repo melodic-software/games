@@ -422,7 +422,7 @@ interface Objection {
 /**
  * Takes the place of all callouts that the page showed before.
  */
-interface Explained {
+export interface Explained {
   type: "explained";
   page: string;
   at: Time;
@@ -431,7 +431,7 @@ interface Explained {
 /**
  * What the agent explains about one target.
  */
-interface Callout {
+export interface Callout {
   "@context": Context;
   id: Iri;
   type: "Annotation";

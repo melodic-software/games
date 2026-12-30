@@ -83,6 +83,13 @@ const dialog = `<!doctype html><title>Dialog</title>${look}
 <button id="ask" onclick="document.querySelector('dialog').showModal()">Ask</button>
 <dialog><h1>Really?</h1><button id="yes" onclick="this.closest('dialog').close()">Yes</button></dialog>`;
 
+const rows = Array.from(
+  { length: 40 },
+  (_, row) => `<tr id="row-${row + 1}"><td>Bay ${row + 1}</td><td>Free</td></tr>`,
+);
+const bays = `<!doctype html><title>Bays</title>${look}<h1>Bays</h1>
+<div id="list" style="width: 300px; height: 420px; overflow: auto; margin-left: 260px; border: 1px solid"><table style="width: 100%">${rows.join("")}</table></div>`;
+
 const pages: Readonly<Record<string, string>> = {
   "/page": page,
   "/prototype": prototype,
@@ -90,6 +97,7 @@ const pages: Readonly<Record<string, string>> = {
   "/nested": nested,
   "/dialog": dialog,
   "/designs": designs,
+  "/bays": bays,
   "/long": long,
   "/touched": touched,
   "/trap": trap,

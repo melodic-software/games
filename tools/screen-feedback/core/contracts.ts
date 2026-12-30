@@ -1,6 +1,7 @@
 import type { NewAnswer, Some } from "./annotation.ts";
+import type { NewCallout } from "./callout.ts";
 import type { Gesture, Mark } from "./compose.ts";
-import type { Comment, Fact, Reply } from "./generated/feedback-log.ts";
+import type { Callout, Comment, Fact, Reply } from "./generated/feedback-log.ts";
 import type { PageStyle } from "./page-colors.ts";
 import type { WaitingBatch } from "./query.ts";
 import type { Settings } from "./settings.ts";
@@ -147,4 +148,8 @@ export interface AgentSession {
   work(words: string): Promise<void>;
   /** All or none. */
   answer(answers: Some<NewAnswer>): Promise<void>;
+  /** Takes the place of all callouts of the page. All or none. */
+  explain(page: string, callouts: readonly NewCallout[]): Promise<readonly Callout[]>;
+  /** Settles when the open pages have found all of these targets, or when the signal ends it. */
+  placesOf(targets: readonly string[], signal: AbortSignal): Promise<Places>;
 }

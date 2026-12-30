@@ -1,4 +1,5 @@
 import { newAnswer, newBatch, newComment, type Some } from "../annotation.ts";
+import { type NewCallout, newCallout } from "../callout.ts";
 import type { Mark } from "../compose.ts";
 import type { NumberedComment } from "../contracts.ts";
 import type { Comment, Fact, Reply, Target } from "../generated/feedback-log.ts";
@@ -42,6 +43,19 @@ export const withdrawn = { modified: at(9), "sf:status": "withdrawn" } as const;
 export const sent = (number: number, ...items: Some<Comment | Reply>): Fact => ({
   type: "sent",
   batch: { ...newBatch(items, at(number)), id: id(number) },
+});
+/** With a measurement, so that it may be shown. */
+export const claim = (words: string, more: Partial<NewCallout> = {}): NewCallout => ({
+  selector: "#save",
+  words,
+  evidence: [{ label: "Measurement", words: "24 px", links: [] }],
+  ...more,
+});
+export const explained = (minute: number, where: string, ...words: readonly string[]): Fact => ({
+  type: "explained",
+  page: where,
+  at: at(minute),
+  callouts: words.map((one) => newCallout(claim(one), where, at(minute))),
 });
 export const acknowledged = (batch: number): Fact => ({
   type: "acknowledged",

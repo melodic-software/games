@@ -12,10 +12,12 @@ import type { DocumentSession } from "../core/wire.ts";
 export type Stroke = readonly [Point, ...Point[]];
 /** Turns what a pointer does into a mark. How the person moves the pointer, no tool knows. */
 export interface Tool {
-  readonly name: "point" | "arrow" | "pen";
+  readonly name: "point" | "arrow" | "pen" | "aboutTool";
   readonly icon: IconName | OwnIcon;
   /** A click alone makes a mark. Otherwise it only begins one, and the next click ends it. */
   readonly takesClick: boolean;
+  /** It also marks the parts of the tool, once. Otherwise they stay keys. */
+  readonly takesTool?: true;
   /** The line that shows what the mark will be. */
   draw(stroke: Stroke): string;
   /** The first thing is what lay under the pointer when the stroke began. */
