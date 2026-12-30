@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import test from "node:test";
 
 import { checkTypes } from "../check-types.ts";
@@ -221,7 +221,12 @@ test("a change in anything that a clean copy holds tests the parts again", () =>
 
 test("a change in the rules for types checks the types again", () => {
   const { extends: base } = JSON.parse(readFileSync(join(house, "tsconfig.json"), "utf8"));
-  const folder = dirname(join(base)).replaceAll("\\", "/");
+  const list = "shared-files.json";
+  const { homes } = JSON.parse(readFileSync(join(house, list), "utf8"));
+  const fetched = homes.flatMap(({ to, paths }: { to: string; paths: string[] }) =>
+    paths.map((path) => join(to, path)),
+  );
+  assert.ok(fetched.includes(join(base)), `${base} is not in: ${fetched.join(" ")}`);
   const paths = pathsOfFilter("code");
-  assert.ok(paths.includes(`${folder}/**`), `${folder}/** is not in: ${paths.join(" ")}`);
+  assert.ok(paths.includes(list), `${list} is not in: ${paths.join(" ")}`);
 });
