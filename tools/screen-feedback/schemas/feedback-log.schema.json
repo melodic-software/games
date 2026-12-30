@@ -401,10 +401,7 @@
           "type": "string",
           "description": "Address of the document, urn:screen-feedback:tool, or the id of a callout, which is then quoted."
         },
-        "scope": {
-          "type": "string",
-          "description": "Address of the page around it, when the source is a frame or a callout."
-        },
+        "scope": { "$ref": "#/$defs/scope" },
         "selector": { "$ref": "#/$defs/selectors" },
         "sf:at": { "$ref": "#/$defs/iri" },
         "sf:position": {
@@ -429,10 +426,7 @@
           "type": "string",
           "description": "Address of the document, urn:screen-feedback:tool, or the id of a callout, which is then quoted."
         },
-        "scope": {
-          "type": "string",
-          "description": "Address of the page around it, when the source is a frame or a callout."
-        },
+        "scope": { "$ref": "#/$defs/scope" },
         "selector": { "$ref": "#/$defs/selectors" },
         "sf:at": { "$ref": "#/$defs/iri" }
       }
@@ -447,10 +441,7 @@
           "type": "string",
           "description": "Address of the document, urn:screen-feedback:tool, or the id of a callout, which is then quoted."
         },
-        "scope": {
-          "type": "string",
-          "description": "Address of the page around it, when the source is a frame or a callout."
-        },
+        "scope": { "$ref": "#/$defs/scope" },
         "selector": { "$ref": "#/$defs/selectors" }
       }
     },
@@ -466,10 +457,7 @@
           "type": "string",
           "description": "Address of the document, urn:screen-feedback:tool, or the id of a callout, which is then quoted."
         },
-        "scope": {
-          "type": "string",
-          "description": "Address of the page around it, when the source is a frame or a callout."
-        },
+        "scope": { "$ref": "#/$defs/scope" },
         "selector": { "$ref": "#/$defs/selectors" },
         "state": {
           "oneOf": [{ "$ref": "#/$defs/moment" }, { "$ref": "#/$defs/iri" }],
@@ -487,6 +475,25 @@
           "items": { "type": "number" },
           "description": "Where it is in the world of a game, which a picture does not show."
         }
+      }
+    },
+    "scope": {
+      "description": "What stands around the source: the frame that shows it, or the address of the page with the callout.",
+      "oneOf": [{ "$ref": "#/$defs/frame" }, { "type": "string" }]
+    },
+    "frame": {
+      "type": "object",
+      "description": "The element that shows a document in another one. Two frames can show the same address, or none. Its own scope is the next frame around it.",
+      "additionalProperties": false,
+      "required": ["type", "source", "selector"],
+      "properties": {
+        "type": { "const": "SpecificResource" },
+        "source": {
+          "type": "string",
+          "description": "Address of the document that the frame is in."
+        },
+        "selector": { "$ref": "#/$defs/selectors" },
+        "scope": { "$ref": "#/$defs/frame" }
       }
     },
     "selectors": {

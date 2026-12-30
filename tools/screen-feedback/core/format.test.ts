@@ -33,6 +33,12 @@ const mistakes: [string, unknown][] = [
     }),
   ],
   [
+    "a frame that does not say which one it is",
+    exampleWith(`${first}.target.0.scope`, (frame) => {
+      delete frame.selector;
+    }),
+  ],
+  [
     "a question without words",
     exampleWith("facts.4.answer", (question) => {
       assert.equal(question["sf:status"], "question");
@@ -114,6 +120,9 @@ function valuesOf(part: unknown, name: string): unknown[] {
     : [];
 }
 
+const scope = "http://www.w3.org/ns/oa#hasScope";
+const value = "http://www.w3.org/1999/02/22-rdf-syntax-ns#value";
+
 test("a reader of Web Annotations who does not know this tool understands every term", async () => {
   const parts = example.facts.flatMap((fact) => Object.values(fact).flat());
   const documents = parts.filter((part) => typeof part === "object");
@@ -128,5 +137,8 @@ test("a reader of Web Annotations who does not know this tool understands every 
       "a link, not a text",
     );
   }
+  const [frame] = valuesOf(expanded, scope);
+  const valuesAround = valuesOf(valuesOf(frame, scope), value);
+  assert.deepEqual(valuesAround, [[{ "@value": "#designs" }]], "a frame in a frame");
   await assert.rejects(expand({ ...comment(1, "Wider"), unknownTerm: "x" }));
 });

@@ -18,6 +18,10 @@ type Iri = string;
  */
 type Time = string;
 /**
+ * What stands around the source: the frame that shows it, or the address of the page with the callout.
+ */
+type Scope = Frame | string;
+/**
  * Several ways to the same place, the most reliable first. Left out, the whole document is meant.
  *
  * @minItems 1
@@ -109,10 +113,7 @@ export interface Spot {
    * Address of the document, urn:screen-feedback:tool, or the id of a callout, which is then quoted.
    */
   source: string;
-  /**
-   * Address of the page around it, when the source is a frame or a callout.
-   */
-  scope?: string;
+  scope?: Scope;
   selector?: Selectors;
   /**
    * The first spot of a moment holds it, the others name it.
@@ -130,6 +131,18 @@ export interface Spot {
    * @minItems 1
    */
   "sf:position"?: [number, ...number[]];
+}
+/**
+ * The element that shows a document in another one. Two frames can show the same address, or none. Its own scope is the next frame around it.
+ */
+interface Frame {
+  type: "SpecificResource";
+  /**
+   * Address of the document that the frame is in.
+   */
+  source: string;
+  selector: Selectors;
+  scope?: Frame;
 }
 interface CssSelector {
   type: "CssSelector";
@@ -215,10 +228,7 @@ interface Located {
    * Address of the document, urn:screen-feedback:tool, or the id of a callout, which is then quoted.
    */
   source: string;
-  /**
-   * Address of the page around it, when the source is a frame or a callout.
-   */
-  scope?: string;
+  scope?: Scope;
   selector?: Selectors;
 }
 interface Dragged {
@@ -306,10 +316,7 @@ export interface Goal {
    * Address of the document, urn:screen-feedback:tool, or the id of a callout, which is then quoted.
    */
   source: string;
-  /**
-   * Address of the page around it, when the source is a frame or a callout.
-   */
-  scope?: string;
+  scope?: Scope;
   selector?: Selectors;
   "sf:at": Iri;
   /**
@@ -334,10 +341,7 @@ export interface Origin {
    * Address of the document, urn:screen-feedback:tool, or the id of a callout, which is then quoted.
    */
   source: string;
-  /**
-   * Address of the page around it, when the source is a frame or a callout.
-   */
-  scope?: string;
+  scope?: Scope;
   selector?: Selectors;
   "sf:at": Iri;
 }
