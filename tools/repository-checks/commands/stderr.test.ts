@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import test, { after } from "node:test";
 
 import { generate } from "../generate.ts";
-import { house } from "../repository.ts";
+import { house, openRepository } from "../repository.ts";
 import { askGit, run } from "../run.ts";
 
 const check = "tools/repository-checks/commands/check.ts";
@@ -33,6 +33,17 @@ for (const words of [
     assert.deepEqual([status, errors], [0, ""]);
   });
 }
+
+test("the list has one row for each capability", () => {
+  const [title = "", header = "", , ...rows] = say(list).output.trim().split(/\n+/);
+  assert.equal(title, "# Capabilities");
+  assert.match(header, /^\| Capability \|/);
+  const named = rows.map((row) => row.split(" | ")[0]?.replace("| ", ""));
+  assert.deepEqual(
+    named,
+    openRepository(house).capabilities.map((folder) => basename(folder)),
+  );
+});
 
 test("every command explains itself", () => {
   for (const name of ["commands/check", "commands/list", "commands/record-asset", "generate"]) {

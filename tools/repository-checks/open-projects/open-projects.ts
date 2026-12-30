@@ -12,6 +12,7 @@ import {
   readCapability,
 } from "../repository.ts";
 import { linkPackages } from "./link-packages.ts";
+import { keepTimes, longestFirst, readTimes } from "./measured-times.ts";
 import { tryCommand } from "./try-command.ts";
 
 export interface ToolShard {
@@ -84,7 +85,7 @@ async function testPiece(
   return tryCommand({ words: test, isTest: true }, place, report);
 }
 
-const mostWorkers = 2;
+export const mostWorkers = 2;
 
 /** Every piece of a shared tool brings its own test, in whatever language it is written. */
 export async function testTools(
@@ -94,25 +95,24 @@ export async function testTools(
 ): Promise<string[]> {
   const pieces = shard ? piecesOfShard(repository.pieces, shard) : repository.pieces;
   return inCleanCopy(repository, async (copy) => {
-    const passed = new Array<boolean>(pieces.length).fill(false);
+    const queue = longestFirst(pieces, readTimes(repository.root));
+    const times: Record<string, number> = {};
     const workers = shard
       ? 1
       : Math.max(1, Math.min(mostWorkers, pieces.length, availableParallelism()));
-    let next = 0;
 
     async function runWorker(): Promise<void> {
-      while (next < pieces.length) {
-        const index = next;
-        next += 1;
-        const piece = pieces[index];
-        if (piece) {
-          passed[index] = await testPiece({ repository, copy }, piece, report);
+      for (let piece = queue.shift(); piece; piece = queue.shift()) {
+        const started = performance.now();
+        if (await testPiece({ repository, copy }, piece, report)) {
+          times[piece.folder] = Math.round(performance.now() - started);
         }
       }
     }
 
     await Promise.all(Array.from({ length: workers }, () => runWorker()));
-    return pieces.filter((_, index) => passed[index]).map(({ folder }) => folder);
+    keepTimes(repository.root, times);
+    return pieces.map(({ folder }) => folder).filter((folder) => folder in times);
   });
 }
 

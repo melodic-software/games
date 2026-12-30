@@ -1,0 +1,430 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+
+import { CloudAgentError, createCloudAgentService } from "./core.ts";
+import { toUnsentError } from "./errors.ts";
+import type { ConsolePort } from "./port-types.ts";
+import { TEST_CONFIG, TEST_REF } from "./test-support/config.ts";
+import { createFakeGitHub } from "./test-support/github-port.ts";
+
+const OPT_INS = { allowDispatch: true, allowDelete: true };
+
+describe("createCloudAgentService", () => {
+  it("enforces repository and workflow allowlists before calling any port", async () => {
+    const { port, calls } = createFakeGitHub();
+    const service = createCloudAgentService({ config: TEST_CONFIG, ...OPT_INS, github: port });
+
+    await assert.rejects(
+      () =>
+        service.dispatchWorkflow({
+          repository: "acme/not-allowed",
+          workflow: "on-ad-hoc-agent.yml",
+        }),
+      (err: unknown) => err instanceof CloudAgentError && err.code === "ALLOWLIST_DENIED",
+    );
+    await assert.rejects(
+      () => service.dispatchWorkflow({ repository: "acme/demo-app", workflow: "unapproved.yml" }),
+      (err: unknown) => err instanceof CloudAgentError && err.code === "ALLOWLIST_DENIED",
+    );
+    assert.deepEqual(calls, []);
+  });
+
+  it("delegates an issue with native Sub-Issue linking, trigger labels, and kebab-case issue-number", async () => {
+    const { port, calls } = createFakeGitHub();
+    const service = createCloudAgentService({ config: TEST_CONFIG, ...OPT_INS, github: port });
+
+    const result = await service.delegateIssue({
+      repository: "acme/demo-app",
+      title: "Explore workspace graph",
+      body: "Produce explore.md artifact",
+      parentIssueNumber: 12,
+      triggerLabels: ["run-agent"],
+      workflow: "on-ad-hoc-agent.yml",
+    });
+
+    assert.equal(result.issue.number, 77);
+    assert.equal(result.linkedSubIssue, true);
+    assert.equal(result.dispatch?.workflowRunId, 4001);
+    assert.deepEqual(calls, [
+      "gh.createIssue:acme/demo-app:Explore workspace graph",
+      "gh.linkSubIssue:12->77",
+      "gh.addLabels:77:run-agent",
+      `gh.dispatch:acme/demo-app:on-ad-hoc-agent.yml@${TEST_REF}:{"issue-number":"77"}`,
+    ]);
+  });
+
+  it("routes dispatch, cancel and delete through ConsolePort", async () => {
+    const { port, calls } = createFakeGitHub();
+    const consoleCalls: string[] = [];
+    const consolePort: ConsolePort = {
+      async dispatchWorkflow(req) {
+        consoleCalls.push(`console.dispatch:${req.workflow}`);
+        return { workflowRunId: 9001, via: "console" };
+      },
+      async cancelRun(req) {
+        consoleCalls.push(`console.cancel:${req.runId}`);
+      },
+      async deleteRun(req) {
+        consoleCalls.push(`console.delete:${req.runId}`);
+      },
+    };
+
+    const service = createCloudAgentService({
+      config: { ...TEST_CONFIG, consoleWriteRouting: "console-first" },
+      ...OPT_INS,
+      github: port,
+      console: consolePort,
+    });
+    assert.equal(service.listTargets().consoleConfigured, true);
+    await service.dispatchWorkflow({
+      repository: "acme/demo-app",
+      workflow: "on-ad-hoc-agent.yml",
+    });
+    await service.cancelRun({ repository: "acme/demo-app", runId: 9001 });
+    await service.deleteRun({ repository: "acme/demo-app", runId: 9001 });
+    assert.deepEqual(consoleCalls, [
+      "console.dispatch:on-ad-hoc-agent.yml",
+      "console.cancel:9001",
+      "console.delete:9001",
+    ]);
+    assert.deepEqual(calls, []);
+  });
+
+  it("degrades transparently to gh-fallback on console connection errors across all console-backed operations", async () => {
+    const { port, calls } = createFakeGitHub();
+    const econnRefused = Object.assign(new TypeError("fetch failed"), {
+      cause: Object.assign(new Error("connect ECONNREFUSED 127.0.0.1:43110"), {
+        code: "ECONNREFUSED",
+      }),
+    });
+    const unreachableConsole: ConsolePort = {
+      async dispatchWorkflow() {
+        throw toUnsentError(econnRefused);
+      },
+      async cancelRun() {
+        throw econnRefused;
+      },
+      async deleteRun() {
+        throw econnRefused;
+      },
+    };
+
+    const service = createCloudAgentService({
+      config: { ...TEST_CONFIG, consoleWriteRouting: "console-first" },
+      ...OPT_INS,
+      github: port,
+      console: unreachableConsole,
+    });
+
+    const dispatched = await service.dispatchWorkflow({
+      repository: "acme/demo-app",
+      workflow: "on-ad-hoc-agent.yml",
+    });
+    assert.equal(dispatched.via, "github");
+    assert.equal(dispatched.transport, "gh-fallback");
+    assert.match(dispatched.fallbackReason ?? "", /ECONNREFUSED/);
+
+    const cancelled = await service.cancelRun({ repository: "acme/demo-app", runId: 4001 });
+    assert.equal(cancelled.via, "github");
+    assert.equal(cancelled.transport, "gh-fallback");
+
+    const deleted = await service.deleteRun({ repository: "acme/demo-app", runId: 4001 });
+    assert.equal(deleted.via, "github");
+    assert.equal(deleted.transport, "gh-fallback");
+
+    assert.ok(calls.includes("gh.cancel:4001"));
+    assert.ok(calls.includes("gh.delete:4001"));
+  });
+
+  it("does NOT fall back when a live console returns HTTP 4xx/5xx validation or auth errors", async () => {
+    const { port, calls } = createFakeGitHub();
+    const liveConsoleHttpError = new CloudAgentError(
+      "UPSTREAM_FAILED",
+      "Console dispatch failed with HTTP 400: unknown input key",
+    );
+    const liveConsole: ConsolePort = {
+      async dispatchWorkflow() {
+        throw liveConsoleHttpError;
+      },
+      async cancelRun() {
+        throw new CloudAgentError("UPSTREAM_FAILED", "Console cancel-run failed with HTTP 403");
+      },
+      async deleteRun() {
+        throw new CloudAgentError("UPSTREAM_FAILED", "Console delete run failed with HTTP 500");
+      },
+    };
+    const service = createCloudAgentService({
+      config: { ...TEST_CONFIG, consoleWriteRouting: "console-first" },
+      ...OPT_INS,
+      github: port,
+      console: liveConsole,
+    });
+
+    await assert.rejects(
+      () =>
+        service.dispatchWorkflow({ repository: "acme/demo-app", workflow: "on-ad-hoc-agent.yml" }),
+      (err: unknown) => err === liveConsoleHttpError,
+    );
+    await assert.rejects(
+      () => service.cancelRun({ repository: "acme/demo-app", runId: 4001 }),
+      /HTTP 403/,
+    );
+    await assert.rejects(
+      () => service.deleteRun({ repository: "acme/demo-app", runId: 4001 }),
+      /HTTP 500/,
+    );
+    assert.deepEqual(calls, []);
+  });
+
+  it("does NOT replay mutating dispatch/cancel/delete on ambiguous post-connect socket reset (UND_ERR_SOCKET / ECONNRESET)", async () => {
+    const { port, calls } = createFakeGitHub();
+    const socketClosed = Object.assign(new TypeError("fetch failed"), {
+      cause: Object.assign(new Error("other side closed"), { code: "UND_ERR_SOCKET" }),
+    });
+    const resetErr = Object.assign(new TypeError("fetch failed"), {
+      cause: Object.assign(new Error("read ECONNRESET"), { code: "ECONNRESET" }),
+    });
+    const flakyConsole: ConsolePort = {
+      async dispatchWorkflow() {
+        throw socketClosed;
+      },
+      async cancelRun() {
+        throw resetErr;
+      },
+      async deleteRun() {
+        throw socketClosed;
+      },
+    };
+    const service = createCloudAgentService({
+      config: { ...TEST_CONFIG, consoleWriteRouting: "console-first" },
+      ...OPT_INS,
+      github: port,
+      console: flakyConsole,
+    });
+
+    await assert.rejects(
+      () =>
+        service.dispatchWorkflow({ repository: "acme/demo-app", workflow: "on-ad-hoc-agent.yml" }),
+      (err: unknown) => err === socketClosed,
+    );
+    await assert.rejects(
+      () => service.cancelRun({ repository: "acme/demo-app", runId: 4001 }),
+      (err: unknown) => err === resetErr,
+    );
+    await assert.rejects(
+      () => service.deleteRun({ repository: "acme/demo-app", runId: 4001 }),
+      (err: unknown) => err === socketClosed,
+    );
+    assert.deepEqual(calls, []);
+  });
+
+  it("rejects prompt/task/instructions inputs exceeding 4,000 characters fail-fast before dispatch or issue creation", async () => {
+    const { port, calls } = createFakeGitHub();
+    const service = createCloudAgentService({ config: TEST_CONFIG, ...OPT_INS, github: port });
+    const exactMax = "a".repeat(4_000);
+    const tooLong = "a".repeat(4_001);
+
+    const ok = await service.dispatchWorkflow({
+      repository: "acme/demo-app",
+      workflow: "on-ad-hoc-agent.yml",
+      inputs: { prompt: exactMax },
+    });
+    assert.equal(ok.workflowRunId, 4001);
+
+    await assert.rejects(
+      () =>
+        service.dispatchWorkflow({
+          repository: "acme/demo-app",
+          workflow: "on-ad-hoc-agent.yml",
+          inputs: { prompt: tooLong },
+        }),
+      (err: unknown) =>
+        err instanceof CloudAgentError && err.code === "USAGE" && err.message.includes("4000"),
+    );
+
+    await assert.rejects(
+      () =>
+        service.dispatchWorkflow({
+          repository: "acme/demo-app",
+          workflow: "on-ad-hoc-agent.yml",
+          inputs: { task_instructions: tooLong },
+        }),
+      (err: unknown) =>
+        err instanceof CloudAgentError &&
+        err.code === "USAGE" &&
+        err.message.includes("task_instructions"),
+    );
+
+    await assert.rejects(
+      () =>
+        service.delegateIssue({
+          repository: "acme/demo-app",
+          title: "Should fail before issue creation",
+          body: "",
+          workflow: "on-ad-hoc-agent.yml",
+          inputs: { instructions: tooLong },
+        }),
+      (err: unknown) => err instanceof CloudAgentError && err.code === "USAGE",
+    );
+    assert.deepEqual(
+      calls.filter((c) => c.startsWith("gh.createIssue:")),
+      [],
+    );
+  });
+
+  it("auto-resolves verified context_repo_ids on private callers and omits them on public callers while validating prefetchUrls", async () => {
+    const { port: privPort, calls: privCalls } = createFakeGitHub({
+      metadata: {
+        "acme/demo-app": { id: 10, visibility: "private", isPrivate: true },
+        "acme/lib-a": { id: 201, visibility: "private", isPrivate: true },
+        "acme/.github": { id: 202, visibility: "public", isPrivate: false },
+      },
+    });
+    const privService = createCloudAgentService({
+      config: TEST_CONFIG,
+      ...OPT_INS,
+      github: privPort,
+    });
+    await privService.dispatchWorkflow({
+      repository: "acme/demo-app",
+      workflow: "on-ad-hoc-agent.yml",
+      contextRepos: ["acme/lib-a", "acme/demo-app", "ACME/LIB-A", "acme/.github"],
+      prefetchUrls: ["https://docs.github.com/en/actions", "https://nodejs.org/api/"],
+    });
+    assert.ok(
+      privCalls.some((c) =>
+        c.includes(
+          '"context_repos":"acme/lib-a,acme/.github","context_repo_ids":"201,202","prefetch_urls":"https://docs.github.com/en/actions\\nhttps://nodejs.org/api/"',
+        ),
+      ),
+    );
+
+    const { port: pubPort, calls: pubCalls } = createFakeGitHub({
+      metadata: {
+        "acme/demo-app": { id: 10, visibility: "public", isPrivate: false },
+        "acme/public-lib": { id: 301, visibility: "public", isPrivate: false },
+        "acme/secret-lib": { id: 302, visibility: "private", isPrivate: true },
+      },
+    });
+    const pubService = createCloudAgentService({
+      config: TEST_CONFIG,
+      ...OPT_INS,
+      github: pubPort,
+    });
+    await pubService.dispatchWorkflow({
+      repository: "acme/demo-app",
+      workflow: "on-ad-hoc-agent.yml",
+      contextRepos: ["acme/public-lib"],
+    });
+    const pubDispatch = pubCalls.find((c) => c.startsWith("gh.dispatch:")) ?? "";
+    assert.ok(pubDispatch.includes('"context_repos":"acme/public-lib"'));
+    assert.equal(pubDispatch.includes("context_repo_ids"), false);
+
+    await assert.rejects(
+      () =>
+        pubService.dispatchWorkflow({
+          repository: "acme/demo-app",
+          workflow: "on-ad-hoc-agent.yml",
+          contextRepos: ["acme/secret-lib"],
+        }),
+      (err: unknown) => err instanceof CloudAgentError && err.code === "ALLOWLIST_DENIED",
+    );
+
+    await assert.rejects(
+      () =>
+        privService.dispatchWorkflow({
+          repository: "acme/demo-app",
+          workflow: "on-ad-hoc-agent.yml",
+          contextRepos: ["other-org/repo"],
+        }),
+      (err: unknown) => err instanceof CloudAgentError && err.code === "USAGE",
+    );
+
+    await assert.rejects(
+      () =>
+        privService.dispatchWorkflow({
+          repository: "acme/demo-app",
+          workflow: "on-ad-hoc-agent.yml",
+          prefetchUrls: ["http://docs.github.com/en"],
+        }),
+      (err: unknown) => err instanceof CloudAgentError && err.code === "USAGE",
+    );
+
+    await assert.rejects(
+      () =>
+        privService.dispatchWorkflow({
+          repository: "acme/demo-app",
+          workflow: "on-ad-hoc-agent.yml",
+          prefetchUrls: ["https://user:pass@docs.github.com/en"],
+        }),
+      (err: unknown) => err instanceof CloudAgentError && err.code === "USAGE",
+    );
+
+    await assert.rejects(
+      () =>
+        privService.dispatchWorkflow({
+          repository: "acme/demo-app",
+          workflow: "on-ad-hoc-agent.yml",
+          inputs: { context_repos: "acme/lib-a" },
+          contextRepos: ["acme/lib-a"],
+        }),
+      (err: unknown) => err instanceof CloudAgentError && err.code === "USAGE",
+    );
+  });
+
+  it("validates contextRepos and prefetchUrls in delegateIssue before creating any issue", async () => {
+    const { port, calls } = createFakeGitHub({
+      metadata: {
+        "acme/demo-app": { id: 10, visibility: "public", isPrivate: false },
+        "acme/secret-lib": { id: 302, visibility: "private", isPrivate: true },
+        "acme/public-lib": { id: 301, visibility: "public", isPrivate: false },
+      },
+    });
+    const service = createCloudAgentService({ config: TEST_CONFIG, ...OPT_INS, github: port });
+
+    await assert.rejects(
+      () =>
+        service.delegateIssue({
+          repository: "acme/demo-app",
+          title: "Should not be created on bad prefetch URL",
+          body: "",
+          workflow: "on-ad-hoc-agent.yml",
+          prefetchUrls: ["http://insecure.example.com/doc"],
+        }),
+      (err: unknown) => err instanceof CloudAgentError && err.code === "USAGE",
+    );
+
+    await assert.rejects(
+      () =>
+        service.delegateIssue({
+          repository: "acme/demo-app",
+          title: "Should not be created on disallowed context repo",
+          body: "",
+          workflow: "on-ad-hoc-agent.yml",
+          contextRepos: ["acme/secret-lib"],
+        }),
+      (err: unknown) => err instanceof CloudAgentError && err.code === "ALLOWLIST_DENIED",
+    );
+    assert.deepEqual(
+      calls.filter((c) => c.startsWith("gh.createIssue:")),
+      [],
+    );
+
+    const ok = await service.delegateIssue({
+      repository: "acme/demo-app",
+      title: "Valid delegated issue with context",
+      body: "",
+      workflow: "on-ad-hoc-agent.yml",
+      contextRepos: ["acme/public-lib"],
+      prefetchUrls: ["https://docs.github.com/en/actions"],
+    });
+    assert.equal(ok.issue.number, 77);
+    assert.ok(
+      calls.some((c) =>
+        c.includes(
+          '"context_repos":"acme/public-lib","prefetch_urls":"https://docs.github.com/en/actions","issue-number":"77"',
+        ),
+      ),
+    );
+  });
+});

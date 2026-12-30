@@ -8,6 +8,7 @@ import { Report } from "../report.ts";
 import { house, openRepository } from "../repository.ts";
 import { askGit } from "../run.ts";
 import { addLibraryWithPicture, merge, put } from "../try-checks.ts";
+import { readTimes } from "./measured-times.ts";
 import { foldersInEveryCopy, piecesOfShard, testTools } from "./open-projects.ts";
 
 mkdirSync(join(house, ".work"), { recursive: true });
@@ -15,7 +16,9 @@ mkdirSync(join(house, ".work"), { recursive: true });
 type Change = (library: string, root: string) => void;
 
 /** Everything the full check does with the libraries, apart from looking at their files. */
-async function testAfter(spoil: Change): Promise<{ problems: string; gaps: string }> {
+async function testAfter(
+  spoil: Change,
+): Promise<{ problems: string; gaps: string; timed: string[] }> {
   const root = mkdtempSync(join(house, ".work", "open-test-"));
   try {
     askGit(root, "init", "--quiet");
@@ -27,6 +30,7 @@ async function testAfter(spoil: Change): Promise<{ problems: string; gaps: strin
     return {
       problems: report.problems.map(({ where, what }) => `${where} ${what}`).join("\n"),
       gaps: [...report.gaps].map(([why, places]) => `${places.join(", ")} ${why}`).join("\n"),
+      timed: Object.keys(readTimes(root)),
     };
   } finally {
     rmSync(root, { recursive: true, force: true });
@@ -71,6 +75,14 @@ for (const [name, message, spoil] of [
 ] as const) {
   test(name, async () => assert.match((await testAfter(spoil)).problems, message));
 }
+
+test("the time of a part is kept when it passes, and not when it fails", async () => {
+  const { timed } = await testAfter((_library, root) => {
+    put(root, "libraries/wind/module.json", { pieces: { command: { test: ["no-such-program"] } } });
+    put(root, "libraries/wind/package.json", { name: "@try/wind" });
+  });
+  assert.deepEqual(timed, ["libraries/kites"]);
+});
 
 test("a test command that tests nothing is named", async () => {
   const { gaps } = await testAfter((library) => setTest(library, ["node", "--version"]));

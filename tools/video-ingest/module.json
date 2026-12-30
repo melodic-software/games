@@ -1,0 +1,20 @@
+{
+  "$schema": "../repository-checks/schemas/module.schema.json",
+  "summary": "Acquire media, clean captions, transcribe audio, and sample video frames",
+  "useWhen": [
+    "You need to download video, audio, or subtitles with throttling and structured results",
+    "You have WebVTT or SRT rolling captions that need deduplication and transcript formatting",
+    "You want local speech-to-text transcription with automatic ASR engine fallback",
+    "You need scene-sampled video frames or an optional contact sheet",
+    "You want to probe local media tool availability before running a pipeline"
+  ],
+  "start": ["node", "commands/video-ingest.ts"],
+  "pieces": {
+    "command": {
+      "test": ["node", "--test", "--test-concurrency=4"]
+    },
+    "engines": {
+      "test": ["python3", "-B", "-m", "unittest", "discover", "-s", ".", "-p", "test_*.py"]
+    }
+  }
+}
