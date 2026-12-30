@@ -7,6 +7,8 @@
   "defaultSandbox": "read-only",
   "allowUnsandboxed": false,
   "allowMeteredApi": false,
+  "allowRepoSandboxRaise": false,
+  "allowRepoProviderOverride": false,
   "maxOutputBytes": 16777216,
   "binaryOverrides": {}
 }

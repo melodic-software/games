@@ -14,7 +14,10 @@ test("loadUntrustedRepoConfigFile blocks symlinks outside cwd, non-files, oversi
     await mkdir(workspace);
     await writeFile(
       outsideSecret,
-      JSON.stringify({ defaultModel: "leaked-model", secretKey: "leaked-value" }),
+      JSON.stringify({
+        defaultModel: "leaked-model",
+        secretKey: "leaked-value",
+      }),
       "utf8",
     );
 

@@ -6,7 +6,14 @@
   "displayName": "Anthropic Claude CLI",
   "installHint": "Install: npm install -g @anthropic-ai/claude-code (https://docs.anthropic.com/en/docs/claude-code)",
   "versionArgs": ["--version"],
-  "headlessArgs": ["-p"],
+  "headlessArgs": [
+    "-p",
+    "--safe-mode",
+    "--strict-mcp-config",
+    "--setting-sources",
+    "user",
+    "--no-session-persistence"
+  ],
   "modelFlag": "--model",
   "sandboxFlags": {
     "read-only": ["--permission-mode", "plan"],
@@ -18,6 +25,12 @@
   "streamArgs": ["--verbose", "--output-format", "stream-json"],
   "streamProbeArgs": ["--help"],
   "streamProbeToken": "stream-json",
-  "meteredApiEnvVars": ["ANTHROPIC_API_KEY"],
-  "authModeDescription": "Uses local Anthropic subscription login by default; ANTHROPIC_API_KEY is stripped unless --allow-metered-api is enabled."
+  "meteredApiEnvVars": [
+    "ANTHROPIC_API_KEY",
+    "ANTHROPIC_AUTH_TOKEN",
+    "CLAUDE_CODE_USE_BEDROCK",
+    "CLAUDE_CODE_USE_VERTEX",
+    "CLAUDE_CODE_USE_FOUNDRY"
+  ],
+  "authModeDescription": "Uses local Anthropic subscription login by default; ANTHROPIC_API_KEY, ANTHROPIC_AUTH_TOKEN, CLAUDE_CODE_USE_BEDROCK, CLAUDE_CODE_USE_VERTEX, and CLAUDE_CODE_USE_FOUNDRY are stripped unless --allow-metered-api is enabled."
 }

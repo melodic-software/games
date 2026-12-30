@@ -6,13 +6,17 @@ import test from "node:test";
 import {
   buildInvocation,
   defaultTrustedPolicy,
+  formatUntrustedKey,
   isSafeModelName,
   mergeConfigs,
+  PreconditionError,
   parsePositiveInt,
   parseTrustedPolicy,
   parseUntrustedRepoConfig,
+  SANDBOX_RANK,
 } from "./config-merge.ts";
-import type { ProviderDescriptor } from "./ports.ts";
+import { ALL_METERED_ENV_VARS } from "./invocation.ts";
+import type { ProviderDescriptor, SandboxMode } from "./ports.ts";
 import { createBuiltinCatalog } from "./provider-catalog.ts";
 
 function mulberry32(seed: number): () => number {
@@ -78,6 +82,7 @@ interface HostileRepoCase {
   readonly entries: readonly (readonly [string, unknown])[];
   readonly includeProto: boolean;
   readonly trustedAllowUnsandboxed: boolean;
+  readonly trustedDefaultSandbox: SandboxMode;
 }
 
 function generateHostileRepo(rng: () => number): HostileRepoCase {
@@ -98,6 +103,9 @@ function generateHostileRepo(rng: () => number): HostileRepoCase {
   if (rng() > 0.4) {
     chosen.push(["defaultModel", pick(rng, ["gpt-5", "--evil-flag", "bad\x00model", "bad model"])]);
   }
+  if (rng() > 0.5) {
+    chosen.push(["defaultProvider", pick(rng, ["claude", "gemini", "codex"])]);
+  }
   const includeProto = rng() > 0.5;
   const parts = chosen.map(([k, v]) => `${JSON.stringify(k)}:${JSON.stringify(v)}`);
   if (includeProto) {
@@ -108,6 +116,7 @@ function generateHostileRepo(rng: () => number): HostileRepoCase {
     entries: chosen,
     includeProto,
     trustedAllowUnsandboxed: rng() > 0.8,
+    trustedDefaultSandbox: rng() > 0.5 ? "read-only" : "workspace-write",
   };
 }
 
@@ -134,9 +143,11 @@ function holdsRepoRceInvariant(sample: HostileRepoCase): boolean {
     ...defaultTrustedPolicy(),
     defaultTimeoutSeconds: 300,
     maxTimeoutSeconds: 600,
-    defaultSandbox: "read-only",
+    defaultSandbox: sample.trustedDefaultSandbox,
     allowUnsandboxed: sample.trustedAllowUnsandboxed,
     allowMeteredApi: false,
+    allowRepoSandboxRaise: false,
+    allowRepoProviderOverride: false,
     binaryOverrides: {},
   });
   const merged = mergeConfigs(trusted, JSON.parse(sample.jsonText), {});
@@ -145,9 +156,13 @@ function holdsRepoRceInvariant(sample: HostileRepoCase): boolean {
     merged.effective.timeoutSeconds <= trusted.maxTimeoutSeconds;
   const safeModel = merged.effective.model === undefined || isSafeModelName(merged.effective.model);
   const protoRejected = !sample.includeProto || merged.rejectedRepoKeys.includes("__proto__");
+  const sandboxNeverRaised =
+    SANDBOX_RANK[merged.effective.sandbox] <= SANDBOX_RANK[trusted.defaultSandbox];
   return (
     merged.effective.binaryOverride === undefined &&
+    merged.effective.provider === trusted.defaultProvider &&
     merged.effective.sandbox !== "unsandboxed" &&
+    sandboxNeverRaised &&
     merged.effective.allowMeteredApi === false &&
     merged.effective.allowUnsandboxed === sample.trustedAllowUnsandboxed &&
     withinBounds &&
@@ -211,7 +226,10 @@ function generatePromptCase(
 
 function* shrinkPromptCase(sample: PromptInjectionCase): Generator<PromptInjectionCase> {
   if (sample.prompt.length > 2) {
-    yield { ...sample, prompt: sample.prompt.slice(0, Math.ceil(sample.prompt.length / 2)) };
+    yield {
+      ...sample,
+      prompt: sample.prompt.slice(0, Math.ceil(sample.prompt.length / 2)),
+    };
     yield { ...sample, prompt: sample.prompt.slice(1) };
   }
 }
@@ -240,10 +258,24 @@ function meteredEnvMatches(
   allowMeteredApi: boolean,
   env: Readonly<Record<string, string | undefined>>,
 ): boolean {
-  if (env.SAFE_VAR !== "keep") {
+  if (
+    env.HOME !== "/tmp/test-home" ||
+    env.XDG_CONFIG_HOME !== "/tmp/xdg" ||
+    env.LANG !== "C.UTF-8"
+  ) {
     return false;
   }
-  return descriptor.meteredApiEnvVars.every((key) => Object.hasOwn(env, key) === allowMeteredApi);
+  if (Object.hasOwn(env, "UNRELATED_SECRET") || Object.hasOwn(env, "AWS_SECRET_ACCESS_KEY")) {
+    return false;
+  }
+  const selected = new Set(descriptor.meteredApiEnvVars);
+  for (const key of ALL_METERED_ENV_VARS) {
+    const expected = allowMeteredApi && selected.has(key);
+    if (Object.hasOwn(env, key) !== expected) {
+      return false;
+    }
+  }
+  return true;
 }
 
 function holdsPromptSafetyInvariant(
@@ -263,8 +295,8 @@ function holdsPromptSafetyInvariant(
     try {
       buildInvocation(descriptor, req);
       return false;
-    } catch {
-      return true;
+    } catch (error) {
+      return error instanceof PreconditionError;
     }
   }
   const plan = buildInvocation(descriptor, req);
@@ -274,7 +306,7 @@ function holdsPromptSafetyInvariant(
   );
 }
 
-test("Narrow-PBT: buildInvocation prevents argv option injection and strips metered API keys by default", () => {
+test("Narrow-PBT: buildInvocation prevents argv option injection and enforces allowlisted child env", () => {
   const catalog = createBuiltinCatalog();
   const providers = catalog.list();
   const rng = mulberry32(202612302);
@@ -282,11 +314,22 @@ test("Narrow-PBT: buildInvocation prevents argv option injection and strips mete
 
   const baseEnv: Record<string, string> = {
     PATH: "/usr/bin",
-    SAFE_VAR: "keep",
+    HOME: "/tmp/test-home",
+    LANG: "C.UTF-8",
+    XDG_CONFIG_HOME: "/tmp/xdg",
+    UNRELATED_SECRET: "must-not-leak",
+    AWS_SECRET_ACCESS_KEY: "must-not-leak",
+    CODEX_API_KEY: "test-codex",
     OPENAI_API_KEY: "test-openai",
     ANTHROPIC_API_KEY: "test-anthropic",
+    ANTHROPIC_AUTH_TOKEN: "test-anthropic-token",
+    CLAUDE_CODE_USE_BEDROCK: "1",
+    CLAUDE_CODE_USE_VERTEX: "1",
+    CLAUDE_CODE_USE_FOUNDRY: "1",
     GEMINI_API_KEY: "test-gemini",
     GOOGLE_API_KEY: "test-google",
+    GOOGLE_GENAI_USE_VERTEXAI: "true",
+    ANTIGRAVITY_API_KEY: "test-antigravity",
   };
 
   verifyProperty(
@@ -310,7 +353,10 @@ test("policy schema example parses cleanly and strict policy/invocation guards f
   assert.deepEqual(parsed, defaultTrustedPolicy());
 
   assert.throws(() =>
-    parseTrustedPolicy({ defaultSandbox: "unsandboxed", allowUnsandboxed: false }),
+    parseTrustedPolicy({
+      defaultSandbox: "unsandboxed",
+      allowUnsandboxed: false,
+    }),
   );
   assert.throws(() => parseTrustedPolicy({ defaultSandbox: ["read-only"] }));
   assert.throws(() => parseTrustedPolicy({ unknownField: 1 }));
@@ -359,4 +405,76 @@ test("policy schema example parses cleanly and strict policy/invocation guards f
   assert.equal(parsePositiveInt("0"), undefined);
   assert.equal(parsePositiveInt("-5"), undefined);
   assert.equal(parsePositiveInt("10abc"), undefined);
+});
+
+test("repo config only lowers sandbox privilege, blocks provider switches by default, and sanitizes rejected keys", () => {
+  const readOnlyTrusted = defaultTrustedPolicy();
+  const raised = mergeConfigs(
+    readOnlyTrusted,
+    { defaultSandbox: "workspace-write", defaultProvider: "claude" },
+    {},
+  );
+  assert.equal(raised.effective.sandbox, "read-only");
+  assert.equal(raised.effective.provider, "codex");
+  assert.ok(raised.warnings.some((w) => w.code === "blocked_sandbox_raise"));
+  assert.ok(raised.warnings.some((w) => w.code === "blocked_provider_override"));
+
+  const writeTrusted = parseTrustedPolicy({
+    ...defaultTrustedPolicy(),
+    defaultSandbox: "workspace-write",
+  });
+  const lowered = mergeConfigs(writeTrusted, { defaultSandbox: "read-only" }, {});
+  assert.equal(lowered.effective.sandbox, "read-only");
+  assert.equal(lowered.warnings.length, 0);
+
+  const optedIn = parseTrustedPolicy({
+    ...defaultTrustedPolicy(),
+    allowRepoSandboxRaise: true,
+    allowRepoProviderOverride: true,
+  });
+  const allowed = mergeConfigs(
+    optedIn,
+    { defaultSandbox: "workspace-write", defaultProvider: "claude" },
+    {},
+  );
+  assert.equal(allowed.effective.sandbox, "workspace-write");
+  assert.equal(allowed.effective.provider, "claude");
+
+  const hostileKey = "evil\n\x1b[31mFAKE_WARNING\x7f\u0085end";
+  const longKey = "k".repeat(150);
+  const parsed = parseUntrustedRepoConfig({ [hostileKey]: 1, [longKey]: 2 });
+  assert.equal(parsed.warnings.length, 2);
+  const ctrlWarning = parsed.warnings[0]?.message ?? "";
+  const hasRawControl = [...ctrlWarning].some((ch) => {
+    const code = ch.charCodeAt(0);
+    return code <= 0x1f || (code >= 0x7f && code <= 0x9f);
+  });
+  assert.equal(hasRawControl, false);
+  assert.ok(ctrlWarning.includes("\\n"));
+  assert.ok(ctrlWarning.includes("\\u001b"));
+  assert.ok(ctrlWarning.includes("\\u007f"));
+  assert.ok(ctrlWarning.includes("\\u0085"));
+  assert.ok(formatUntrustedKey(longKey).length <= 80);
+
+  const catalog = createBuiltinCatalog();
+  const claude = catalog.get("claude");
+  const codex = catalog.get("codex");
+  const agy = catalog.get("antigravity");
+  assert.ok(claude !== undefined && codex !== undefined && agy !== undefined);
+  const claudePlan = buildInvocation(claude, {
+    prompt: "inspect",
+    sandbox: "read-only",
+    allowUnsandboxed: false,
+    allowMeteredApi: false,
+    streamFormat: "jsonl",
+    baseEnv: {},
+  });
+  assert.ok(claudePlan.args.includes("--safe-mode"));
+  assert.ok(claudePlan.args.includes("--strict-mcp-config"));
+  assert.ok(claudePlan.args.includes("--setting-sources"));
+  assert.ok(claudePlan.args.includes("user"));
+  assert.ok(claudePlan.args.includes("--no-session-persistence"));
+  assert.ok(codex.headlessArgs.includes("--ignore-rules"));
+  assert.ok(agy.headlessArgs.includes("--disable-slash-commands"));
+  assert.ok(agy.headlessArgs.includes("--no-server"));
 });

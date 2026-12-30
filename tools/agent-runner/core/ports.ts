@@ -40,6 +40,8 @@ export interface TrustedPolicy {
   readonly defaultSandbox: SandboxMode;
   readonly allowUnsandboxed: boolean;
   readonly allowMeteredApi: boolean;
+  readonly allowRepoSandboxRaise: boolean;
+  readonly allowRepoProviderOverride: boolean;
   readonly maxOutputBytes: number;
   readonly binaryOverrides: Readonly<Record<string, string>>;
 }
@@ -52,7 +54,12 @@ export interface RepoLocalConfig {
 }
 
 export interface ConfigWarning {
-  readonly code: "blocked_privileged_key" | "blocked_unsandboxed" | "invalid_repo_value";
+  readonly code:
+    | "blocked_privileged_key"
+    | "blocked_unsandboxed"
+    | "blocked_sandbox_raise"
+    | "blocked_provider_override"
+    | "invalid_repo_value";
   readonly key: string;
   readonly message: string;
 }

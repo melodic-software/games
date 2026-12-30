@@ -1,7 +1,6 @@
-import { accessSync, constants as fsConstants, realpathSync, statSync } from "node:fs";
-import { delimiter, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { isAbsolute, resolve } from "node:path";
 
-import { hasControlChar } from "../core/invocation.ts";
+import { buildSanitizedChildEnv, hasControlChar } from "../core/invocation.ts";
 import type {
   CapabilityAdvisory,
   CapabilityProbePort,
@@ -11,83 +10,21 @@ import type {
   ProviderDescriptor,
   StreamFormat,
 } from "../core/ports.ts";
+import {
+  isPathInsideWorkspace,
+  isRegularExecutable,
+  locateSafeBinary,
+  sanitizeEnvWithPath,
+  sanitizePath,
+} from "./path-safety.ts";
 import { createNodeProcessExec } from "./process-exec.ts";
+
+export { isPathInsideWorkspace, locateSafeBinary, sanitizeEnvWithPath, sanitizePath };
 
 export const EXIT_PRECONDITION = 2;
 
 const PROBE_TIMEOUT_MS = 8_000;
 const VERSION_RE = /(\d+(?:\.\d+)+)/;
-const BARE_NAME_RE = /^[A-Za-z0-9._-]+$/;
-
-function isRegularExecutable(filePath: string): boolean {
-  try {
-    const stat = statSync(filePath);
-    if (!stat.isFile()) {
-      return false;
-    }
-    if (process.platform !== "win32") {
-      accessSync(filePath, fsConstants.X_OK);
-    }
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-function tryRealpath(targetPath: string): string {
-  try {
-    return realpathSync(targetPath);
-  } catch {
-    return resolve(targetPath);
-  }
-}
-
-export function isPathInsideWorkspace(workspaceDir: string, candidatePath: string): boolean {
-  const realRoot = tryRealpath(workspaceDir);
-  const realCandidate = tryRealpath(candidatePath);
-  const rel = relative(realRoot, realCandidate);
-  return rel === "" || (!isAbsolute(rel) && rel !== ".." && !rel.startsWith(`..${sep}`));
-}
-
-function findExecutableInFolder(
-  folder: string,
-  binaryName: string,
-  suffixes: readonly string[],
-  workspaceDir?: string,
-): string | undefined {
-  for (const suffix of suffixes) {
-    const candidate = join(folder, `${binaryName}${suffix}`);
-    if (!isRegularExecutable(candidate)) {
-      continue;
-    }
-    if (workspaceDir !== undefined && isPathInsideWorkspace(workspaceDir, candidate)) {
-      continue;
-    }
-    return candidate;
-  }
-  return undefined;
-}
-
-export function locateSafeBinary(
-  binaryName: string,
-  pathEnv: string,
-  workspaceDir?: string,
-): string | undefined {
-  if (!BARE_NAME_RE.test(binaryName) || binaryName === "." || binaryName === "..") {
-    return undefined;
-  }
-  const suffixes = process.platform === "win32" ? ["", ".exe", ".cmd", ".bat"] : [""];
-  for (const folder of pathEnv.split(delimiter)) {
-    if (folder.length === 0 || !isAbsolute(folder)) {
-      continue;
-    }
-    const match = findExecutableInFolder(folder, binaryName, suffixes, workspaceDir);
-    if (match !== undefined) {
-      return match;
-    }
-  }
-  return undefined;
-}
 
 type BinaryResolution =
   | { readonly ok: true; readonly resolvedPath: string }
@@ -103,11 +40,17 @@ export function resolveProviderBinary(
       return { ok: false, reason: "binary override path is invalid" };
     }
     if (!options.binaryFromCli && !isAbsolute(raw)) {
-      return { ok: false, reason: "trusted binary override must be an absolute path" };
+      return {
+        ok: false,
+        reason: "trusted binary override must be an absolute path",
+      };
     }
     const resolved = resolve(raw);
     if (!isRegularExecutable(resolved)) {
-      return { ok: false, reason: `binary override "${raw}" is not an executable regular file` };
+      return {
+        ok: false,
+        reason: `binary override "${raw}" is not an executable regular file`,
+      };
     }
     if (
       !options.binaryFromCli &&
@@ -132,17 +75,22 @@ export function resolveProviderBinary(
   return { ok: true, resolvedPath: located };
 }
 
+type StreamProbeOutcome =
+  | { readonly aborted: true }
+  | {
+      readonly aborted: false;
+      readonly streamFormat: StreamFormat;
+      readonly advisories: readonly CapabilityAdvisory[];
+    };
+
 async function probeStreamCapability(
   descriptor: ProviderDescriptor,
   resolvedPath: string,
   exec: ProcessExecPort,
   env: Readonly<Record<string, string | undefined>>,
-): Promise<{
-  readonly streamFormat: StreamFormat;
-  readonly advisories: readonly CapabilityAdvisory[];
-}> {
+): Promise<StreamProbeOutcome> {
   if (descriptor.streamFormat !== "jsonl" || descriptor.streamArgs.length === 0) {
-    return { streamFormat: "text", advisories: [] };
+    return { aborted: false, streamFormat: "text", advisories: [] };
   }
   const probeArgs = descriptor.streamProbeArgs ?? ["--help"];
   const expectedToken = descriptor.streamProbeToken ?? descriptor.streamArgs[0] ?? "";
@@ -152,21 +100,48 @@ async function probeStreamCapability(
     timeoutMs: PROBE_TIMEOUT_MS,
     env,
   });
+  if (result.aborted) {
+    return { aborted: true };
+  }
   const combined = `${result.stdout}\n${result.stderr}`;
-  if (!result.missingBinary && result.exitCode === 0 && combined.includes(expectedToken)) {
-    return { streamFormat: "jsonl", advisories: [] };
+  if (
+    !result.missingBinary &&
+    !result.timedOut &&
+    result.exitCode === 0 &&
+    combined.includes(expectedToken)
+  ) {
+    return { aborted: false, streamFormat: "jsonl", advisories: [] };
   }
   const detail = result.stderr.trim() || result.stdout.trim() || `exit ${result.exitCode ?? 1}`;
+  const reason = result.timedOut
+    ? `stream capability probe timed out after ${PROBE_TIMEOUT_MS}ms`
+    : `native JSONL stream flag "${expectedToken}" unavailable (${detail.slice(0, 120)})`;
   const advisory: CapabilityAdvisory = {
     code: "preferred_unavailable",
     preferred: `${descriptor.binary} ${descriptor.streamArgs.join(" ")}`,
     fallback: "text",
-    reason: `native JSONL stream flag "${expectedToken}" unavailable (${detail.slice(0, 120)})`,
+    reason,
     tradeOff:
       "Falls back to line-oriented plain-text event output without structured tool metadata.",
     installHint: descriptor.installHint,
   };
-  return { streamFormat: "text", advisories: [advisory] };
+  return { aborted: false, streamFormat: "text", advisories: [advisory] };
+}
+
+function failedCheck(
+  descriptor: ProviderDescriptor,
+  reason: string,
+): Extract<ProviderCapabilityCheck, { ok: false }> {
+  return {
+    ok: false,
+    providerId: descriptor.id,
+    binary: descriptor.binary,
+    mode: "required_fail_fast",
+    exitCode: EXIT_PRECONDITION,
+    reason,
+    installHint: descriptor.installHint,
+    advisories: [],
+  };
 }
 
 export async function probeProviderCapability(
@@ -176,37 +151,35 @@ export async function probeProviderCapability(
 ): Promise<ProviderCapabilityCheck> {
   const resolved = resolveProviderBinary(descriptor, options);
   if (!resolved.ok) {
-    return {
-      ok: false,
-      providerId: descriptor.id,
-      binary: descriptor.binary,
-      mode: "required_fail_fast",
-      exitCode: EXIT_PRECONDITION,
-      reason: resolved.reason,
-      installHint: descriptor.installHint,
-      advisories: [],
-    };
+    return failedCheck(descriptor, resolved.reason);
   }
+  const probeEnv = buildSanitizedChildEnv(
+    sanitizeEnvWithPath(options.env, options.workspaceDir),
+    descriptor.meteredApiEnvVars,
+    false,
+  ).env;
   const versionRun = await exec.run({
     command: resolved.resolvedPath,
     args: descriptor.versionArgs,
     timeoutMs: PROBE_TIMEOUT_MS,
-    env: options.env,
+    env: probeEnv,
   });
+  if (versionRun.aborted) {
+    return failedCheck(descriptor, "interrupted");
+  }
+  if (versionRun.timedOut) {
+    return failedCheck(descriptor, `version probe timed out after ${PROBE_TIMEOUT_MS}ms`);
+  }
   if (versionRun.missingBinary || versionRun.exitCode !== 0) {
-    return {
-      ok: false,
-      providerId: descriptor.id,
-      binary: descriptor.binary,
-      mode: "required_fail_fast",
-      exitCode: EXIT_PRECONDITION,
-      reason: versionRun.stderr.trim() || versionRun.stdout.trim() || `exit ${versionRun.exitCode}`,
-      installHint: descriptor.installHint,
-      advisories: [],
-    };
+    const detail =
+      versionRun.stderr.trim() || versionRun.stdout.trim() || `exit ${versionRun.exitCode}`;
+    return failedCheck(descriptor, detail);
   }
   const version = VERSION_RE.exec(`${versionRun.stdout}\n${versionRun.stderr}`)?.[1];
-  const stream = await probeStreamCapability(descriptor, resolved.resolvedPath, exec, options.env);
+  const stream = await probeStreamCapability(descriptor, resolved.resolvedPath, exec, probeEnv);
+  if (stream.aborted) {
+    return failedCheck(descriptor, "interrupted");
+  }
   return {
     ok: true,
     providerId: descriptor.id,

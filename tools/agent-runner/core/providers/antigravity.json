@@ -6,7 +6,7 @@
   "displayName": "Antigravity CLI",
   "installHint": "Install: https://antigravity.google/docs/cli",
   "versionArgs": ["--version"],
-  "headlessArgs": ["--disable-slash-commands"],
+  "headlessArgs": ["--disable-slash-commands", "--no-server"],
   "modelFlag": "--model",
   "sandboxFlags": {
     "read-only": ["--sandbox", "--mode", "plan"],
@@ -19,6 +19,11 @@
   "streamArgs": ["--output-format", "stream-json"],
   "streamProbeArgs": ["--help"],
   "streamProbeToken": "stream-json",
-  "meteredApiEnvVars": ["GEMINI_API_KEY", "GOOGLE_API_KEY"],
-  "authModeDescription": "Uses local Antigravity subscription login by default; GEMINI_API_KEY and GOOGLE_API_KEY are stripped unless --allow-metered-api is enabled."
+  "meteredApiEnvVars": [
+    "ANTIGRAVITY_API_KEY",
+    "GEMINI_API_KEY",
+    "GOOGLE_API_KEY",
+    "GOOGLE_GENAI_USE_VERTEXAI"
+  ],
+  "authModeDescription": "Uses local Antigravity subscription login by default; ANTIGRAVITY_API_KEY, GEMINI_API_KEY, GOOGLE_API_KEY, and GOOGLE_GENAI_USE_VERTEXAI are stripped unless --allow-metered-api is enabled."
 }

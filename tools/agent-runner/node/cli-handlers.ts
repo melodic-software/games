@@ -49,7 +49,9 @@ export function readCliOptions<O extends NonNullable<ParseArgsConfig["options"]>
 }
 
 export async function handleProviders(args: readonly string[], rt: CliRuntime): Promise<number> {
-  const flags = readCliOptions(args, { json: { type: "boolean", default: false } });
+  const flags = readCliOptions(args, {
+    json: { type: "boolean", default: false },
+  });
   const list = rt.catalog.list();
   if (flags.json) {
     writeJson(rt, { providers: list });
@@ -81,7 +83,11 @@ function selectPreflightTargets(
 function emitPreflightOutput(
   rt: CliRuntime,
   results: readonly ProviderCapabilityCheck[],
-  options: { readonly asJson: boolean; readonly singleTarget: boolean; readonly allOk: boolean },
+  options: {
+    readonly asJson: boolean;
+    readonly singleTarget: boolean;
+    readonly allOk: boolean;
+  },
 ): void {
   for (const item of results) {
     if (!item.ok) {
@@ -109,6 +115,9 @@ export async function handlePreflight(args: readonly string[], rt: CliRuntime): 
     config: { type: "string" },
     json: { type: "boolean", default: false },
   });
+  if (flags.binary !== undefined && flags.provider === undefined) {
+    return rejectUsage(rt, "preflight --binary requires --provider");
+  }
   const workspaceDir = flags.cwd === undefined ? rt.cwd : resolve(rt.cwd, flags.cwd);
   const trusted = await rt.loadTrusted(flags.config);
   const targets = selectPreflightTargets(flags.provider, rt);

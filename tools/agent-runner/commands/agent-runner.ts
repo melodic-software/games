@@ -3,6 +3,7 @@ import { resolve } from "node:path";
 import { text as readStreamText } from "node:stream/consumers";
 import { fileURLToPath } from "node:url";
 
+import { PreconditionError } from "../core/invocation.ts";
 import { createBuiltinCatalog } from "../core/provider-catalog.ts";
 import { type CliRuntime, handlePreflight, handleProviders } from "../node/cli-handlers.ts";
 import { handleRun } from "../node/cli-run.ts";
@@ -16,15 +17,16 @@ const USAGE = `agent-runner — headless coding agent dispatcher with strict tru
 
 Subcommands:
   providers [--json]
-  preflight [--provider <id>] [--cwd <dir>] [--binary <path>] [--config <path>] [--json]
+  preflight [--provider <id> [--binary <path>]] [--cwd <dir>] [--config <path>] [--json]
   run --provider <codex|gemini|claude|antigravity> (--prompt <text> | --prompt-file <path> | stdin)
       [--cwd <dir>] [--model <name>] [--sandbox read-only|workspace-write|unsandboxed]
       [--timeout <sec>] [--binary <path>] [--config <path>] [--allow-metered-api] [--jsonl | --json]
 
 Trust & billing defaults:
   - Trusted config: XDG_CONFIG_HOME/agent-runner/config.json (or --config).
-  - Untrusted repo config (.agent-runner.json) may only set benign defaults and cannot set binaries or unsandboxed mode.
-  - Metered API key variables are stripped from child environments unless --allow-metered-api is passed.
+  - Untrusted repo config (.agent-runner.json) may only lower sandbox privilege and cannot set binaries, unsandboxed mode, or switch providers without trusted policy opt-in.
+  - Child environments use an allowlist; metered API key and cloud-billing variables are stripped unless --allow-metered-api is passed.
+  - In preflight, --binary requires --provider.
 
 Exit codes: 0 success, 1 child failure or timeout, 2 missing provider binary, invalid flags, or policy refusal
 `;
@@ -83,6 +85,9 @@ export async function runCli(
   } catch (caught) {
     const detail = caught instanceof Error ? caught.message : String(caught);
     rt.stderr(`agent-runner: ${detail}\n`);
+    if (caught instanceof PreconditionError) {
+      return EXIT_PRECONDITION;
+    }
     const errCode =
       typeof caught === "object" && caught !== null && "code" in caught
         ? String((caught as { readonly code?: unknown }).code)

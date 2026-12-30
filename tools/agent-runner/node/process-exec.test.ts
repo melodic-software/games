@@ -31,7 +31,10 @@ test("process-exec pipes stdin and actually removes metered API env vars from ch
     "  process.stdout.write(JSON.stringify({",
     "    stdin: input,",
     "    hasOpenAiKey: Object.hasOwn(process.env, 'OPENAI_API_KEY'),",
-    "    keepVar: process.env.SAFE_KEEP ?? null",
+    "    hasCodexKey: Object.hasOwn(process.env, 'CODEX_API_KEY'),",
+    "    hasAnthropicKey: Object.hasOwn(process.env, 'ANTHROPIC_API_KEY'),",
+    "    hasUnrelatedSecret: Object.hasOwn(process.env, 'UNRELATED_SECRET'),",
+    "    lang: process.env.LANG ?? null",
     "  }));",
     "});",
   ].join(" ");
@@ -44,8 +47,11 @@ test("process-exec pipes stdin and actually removes metered API env vars from ch
     streamFormat: "jsonl",
     baseEnv: {
       PATH: process.env.PATH,
+      LANG: "C.UTF-8",
       OPENAI_API_KEY: "test-metered-key",
-      SAFE_KEEP: "yes",
+      CODEX_API_KEY: "test-codex-key",
+      ANTHROPIC_API_KEY: "test-other-provider",
+      UNRELATED_SECRET: "must-strip",
     },
   });
   const strippedRun = await exec.run({
@@ -59,11 +65,17 @@ test("process-exec pipes stdin and actually removes metered API env vars from ch
   const strippedBody = JSON.parse(strippedRun.stdout) as {
     readonly stdin: string;
     readonly hasOpenAiKey: boolean;
-    readonly keepVar: string | null;
+    readonly hasCodexKey: boolean;
+    readonly hasAnthropicKey: boolean;
+    readonly hasUnrelatedSecret: boolean;
+    readonly lang: string | null;
   };
   assert.equal(strippedBody.stdin, "--flag-like-prompt $(id)");
   assert.equal(strippedBody.hasOpenAiKey, false);
-  assert.equal(strippedBody.keepVar, "yes");
+  assert.equal(strippedBody.hasCodexKey, false);
+  assert.equal(strippedBody.hasAnthropicKey, false);
+  assert.equal(strippedBody.hasUnrelatedSecret, false);
+  assert.equal(strippedBody.lang, "C.UTF-8");
 
   const optedInPlan = buildInvocation(codex, {
     prompt: "hello",
@@ -73,8 +85,11 @@ test("process-exec pipes stdin and actually removes metered API env vars from ch
     streamFormat: "jsonl",
     baseEnv: {
       PATH: process.env.PATH,
+      LANG: "C.UTF-8",
       OPENAI_API_KEY: "test-metered-key",
-      SAFE_KEEP: "yes",
+      CODEX_API_KEY: "test-codex-key",
+      ANTHROPIC_API_KEY: "test-other-provider",
+      UNRELATED_SECRET: "must-strip",
     },
   });
   const allowedRun = await exec.run({
@@ -85,8 +100,16 @@ test("process-exec pipes stdin and actually removes metered API env vars from ch
     timeoutMs: 5_000,
   });
   assert.equal(allowedRun.exitCode, 0);
-  const allowedBody = JSON.parse(allowedRun.stdout) as { readonly hasOpenAiKey: boolean };
+  const allowedBody = JSON.parse(allowedRun.stdout) as {
+    readonly hasOpenAiKey: boolean;
+    readonly hasCodexKey: boolean;
+    readonly hasAnthropicKey: boolean;
+    readonly hasUnrelatedSecret: boolean;
+  };
   assert.equal(allowedBody.hasOpenAiKey, true);
+  assert.equal(allowedBody.hasCodexKey, true);
+  assert.equal(allowedBody.hasAnthropicKey, false);
+  assert.equal(allowedBody.hasUnrelatedSecret, false);
 });
 
 test("process-exec truncates and stops child when stdout or stderr exceeds maxBytes", async () => {
@@ -129,4 +152,49 @@ test("process-exec decodes multibyte UTF-8 characters cleanly across split stdou
   assert.equal(res.exitCode, 0);
   assert.equal(received.join(""), "café 🚀 done");
   assert.equal(received.join("").includes("\uFFFD"), false);
+});
+
+test("process-exec SIGKILLs SIGTERM-ignoring grandchild with ignored stdio when group leader exits early", {
+  skip: process.platform === "win32",
+}, async () => {
+  const exec = createNodeProcessExec();
+  const leaderScript = [
+    "const { spawn } = require('node:child_process');",
+    "const grandchild = spawn(process.execPath, ['-e', \"process.on('SIGTERM', () => {}); setInterval(() => {}, 1000);\"], { stdio: 'ignore' });",
+    "process.stdout.write(String(grandchild.pid) + '\\n');",
+    "process.on('SIGTERM', () => process.exit(0));",
+    "setInterval(() => {}, 1000);",
+  ].join(" ");
+  const res = await exec.run({
+    command: process.execPath,
+    args: ["-e", leaderScript],
+    timeoutMs: 300,
+  });
+  assert.equal(res.timedOut, true);
+  const grandchildPid = Number(res.stdout.trim());
+  assert.ok(Number.isInteger(grandchildPid) && grandchildPid > 1);
+  let alive = true;
+  const deadline = Date.now() + 1_000;
+  try {
+    while (Date.now() < deadline) {
+      try {
+        process.kill(grandchildPid, 0);
+        await new Promise((resolve) => setTimeout(resolve, 25));
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code === "ESRCH") {
+          alive = false;
+          break;
+        }
+      }
+    }
+    assert.equal(alive, false, `expected grandchild PID ${grandchildPid} to be killed`);
+  } finally {
+    if (alive) {
+      try {
+        process.kill(grandchildPid, "SIGKILL");
+      } catch {
+        // Why: grandchild may have exited between the liveness poll and cleanup.
+      }
+    }
+  }
 });

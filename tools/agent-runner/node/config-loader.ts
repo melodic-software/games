@@ -3,7 +3,11 @@ import { lstat, open, readFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
 
-import { defaultTrustedPolicy, parseTrustedPolicy } from "../core/config-merge.ts";
+import {
+  defaultTrustedPolicy,
+  PreconditionError,
+  parseTrustedPolicy,
+} from "../core/config-merge.ts";
 import type { ConfigWarning, TrustedPolicy } from "../core/ports.ts";
 
 export const MAX_REPO_CONFIG_BYTES = 65_536;
@@ -40,7 +44,13 @@ export async function loadTrustedPolicyFile(
     if (explicitPath === undefined && errorCode(error) === "ENOENT") {
       return defaultTrustedPolicy();
     }
-    throw error;
+    if (error instanceof PreconditionError) {
+      throw error;
+    }
+    const detail = error instanceof Error ? error.message : String(error);
+    throw new PreconditionError(`failed to load trusted config "${filePath}": ${detail}`, {
+      cause: error,
+    });
   }
 }
 

@@ -46,7 +46,9 @@ function executeChildProcess(spec: ProcessExecSpec): Promise<ProcessExecResult> 
     let deadlineTimer: ReturnType<typeof setTimeout> | undefined;
     let escalationTimer: ReturnType<typeof setTimeout> | undefined;
 
+    let stopTriggered = false;
     const triggerStop = (): void => {
+      stopTriggered = true;
       escalationTimer = escalationTimer ?? stopProcessGroup(child.pid);
     };
     const handleAbort = (): void => {
@@ -74,6 +76,9 @@ function executeChildProcess(spec: ProcessExecSpec): Promise<ProcessExecResult> 
       process.off("SIGINT", handleSignal);
       process.off("SIGTERM", handleSignal);
       clearTimeout(deadlineTimer);
+      if (stopTriggered) {
+        signalGroup(child.pid, "SIGKILL");
+      }
       clearTimeout(escalationTimer);
       resolve({
         exitCode,

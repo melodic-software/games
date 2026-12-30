@@ -33,7 +33,11 @@ test("parseProviderDescriptor rejects unsafe binaries, missing hints, and malfor
   assert.throws(() => parseProviderDescriptor({ ...codex, binary: ".." }));
   assert.throws(() => parseProviderDescriptor({ ...codex, installHint: "brew install codex" }));
   assert.throws(() =>
-    parseProviderDescriptor({ ...codex, promptDelivery: "flag", promptFlag: undefined }),
+    parseProviderDescriptor({
+      ...codex,
+      promptDelivery: "flag",
+      promptFlag: undefined,
+    }),
   );
   assert.throws(() => parseProviderDescriptor({ ...codex, meteredApiEnvVars: ["lowercase_var"] }));
   assert.throws(() => parseProviderDescriptor({ ...codex, headlessArgs: ["exec\x00bad"] }));

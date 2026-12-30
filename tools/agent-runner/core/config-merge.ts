@@ -1,4 +1,11 @@
-import { buildInvocation, isSafeModelName, isSandboxMode, parsePositiveInt } from "./invocation.ts";
+import {
+  buildInvocation,
+  buildSanitizedChildEnv,
+  isSafeModelName,
+  isSandboxMode,
+  PreconditionError,
+  parsePositiveInt,
+} from "./invocation.ts";
 import type {
   CliOverrides,
   ConfigWarning,
@@ -13,15 +20,45 @@ import { defaultTrustedPolicy, parseTrustedPolicy } from "./trusted-policy.ts";
 
 export {
   buildInvocation,
+  buildSanitizedChildEnv,
   defaultTrustedPolicy,
   isSafeModelName,
   isSandboxMode,
+  PreconditionError,
   parsePositiveInt,
   parseTrustedPolicy,
 };
 
 const PROVIDER_ID_RE = /^[a-z][a-z0-9-]*$/;
 const SAFE_REPO_SANDBOXES: ReadonlySet<string> = new Set(["read-only", "workspace-write"]);
+const MAX_DISPLAY_KEY_LENGTH = 80;
+
+export const SANDBOX_RANK: Readonly<Record<SandboxMode, number>> = {
+  "read-only": 0,
+  "workspace-write": 1,
+  unsandboxed: 2,
+};
+
+function escapeControlChars(text: string): string {
+  let result = "";
+  for (let i = 0; i < text.length; i += 1) {
+    const code = text.charCodeAt(i);
+    if (code <= 0x1f || (code >= 0x7f && code <= 0x9f)) {
+      result += `\\u${code.toString(16).padStart(4, "0")}`;
+    } else {
+      result += text[i];
+    }
+  }
+  return result;
+}
+
+export function formatUntrustedKey(key: string): string {
+  const escaped = escapeControlChars(JSON.stringify(key));
+  if (escaped.length <= MAX_DISPLAY_KEY_LENGTH) {
+    return escaped;
+  }
+  return `${escaped.slice(0, MAX_DISPLAY_KEY_LENGTH - 4)}..."`;
+}
 
 export const ALLOWED_REPO_KEYS: ReadonlySet<string> = new Set([
   "defaultProvider",
@@ -128,7 +165,7 @@ export function parseUntrustedRepoConfig(
       warnings.push({
         code: "blocked_privileged_key",
         key,
-        message: `repo config key "${key}" is blocked by trust boundary`,
+        message: `repo config key ${formatUntrustedKey(key)} is blocked by trust boundary`,
       });
       continue;
     }
@@ -139,23 +176,79 @@ export function parseUntrustedRepoConfig(
   return { config: safe, warnings, rejectedKeys };
 }
 
+function resolveEffectiveSandbox(
+  trusted: TrustedPolicy,
+  repoSandbox: SafeSandboxMode | undefined,
+  cliSandbox: SandboxMode | undefined,
+  warnings: ConfigWarning[],
+): SandboxMode {
+  if (cliSandbox !== undefined) {
+    return cliSandbox === "unsandboxed" && !trusted.allowUnsandboxed ? "read-only" : cliSandbox;
+  }
+  const baseSandbox: SandboxMode =
+    trusted.defaultSandbox === "unsandboxed" && !trusted.allowUnsandboxed
+      ? "read-only"
+      : trusted.defaultSandbox;
+  if (repoSandbox === undefined) {
+    return baseSandbox;
+  }
+  if (SANDBOX_RANK[repoSandbox] > SANDBOX_RANK[baseSandbox] && !trusted.allowRepoSandboxRaise) {
+    warnings.push({
+      code: "blocked_sandbox_raise",
+      key: "defaultSandbox",
+      message: `repo config cannot raise sandbox from "${baseSandbox}" to "${repoSandbox}"; keeping "${baseSandbox}"`,
+    });
+    return baseSandbox;
+  }
+  return repoSandbox;
+}
+
+function resolveEffectiveProvider(
+  trusted: TrustedPolicy,
+  repoProvider: string | undefined,
+  cliProvider: string | undefined,
+  warnings: ConfigWarning[],
+): string {
+  if (cliProvider !== undefined) {
+    return cliProvider;
+  }
+  if (repoProvider === undefined || repoProvider === trusted.defaultProvider) {
+    return trusted.defaultProvider;
+  }
+  if (!trusted.allowRepoProviderOverride) {
+    warnings.push({
+      code: "blocked_provider_override",
+      key: "defaultProvider",
+      message: `repo config cannot switch provider from "${trusted.defaultProvider}" to "${repoProvider}"; keeping "${trusted.defaultProvider}"`,
+    });
+    return trusted.defaultProvider;
+  }
+  return repoProvider;
+}
+
 export function mergeConfigs(
   trusted: TrustedPolicy,
   repoRaw: unknown,
   cli: CliOverrides = {},
 ): MergedConfigResult {
   const parsedRepo = parseUntrustedRepoConfig(repoRaw, trusted.maxTimeoutSeconds);
-  const provider = cli.provider ?? parsedRepo.config.defaultProvider ?? trusted.defaultProvider;
+  const warnings: ConfigWarning[] = [...parsedRepo.warnings];
+  const provider = resolveEffectiveProvider(
+    trusted,
+    parsedRepo.config.defaultProvider,
+    cli.provider,
+    warnings,
+  );
   const model = cli.model ?? parsedRepo.config.defaultModel;
   const rawTimeout =
     cli.timeoutSeconds ?? parsedRepo.config.defaultTimeoutSeconds ?? trusted.defaultTimeoutSeconds;
   const timeoutSeconds = Math.min(Math.max(1, rawTimeout), trusted.maxTimeoutSeconds);
-  const requestedSandbox =
-    cli.sandbox ?? parsedRepo.config.defaultSandbox ?? trusted.defaultSandbox;
-  const sandbox: SandboxMode =
-    requestedSandbox === "unsandboxed" && !trusted.allowUnsandboxed
-      ? "read-only"
-      : requestedSandbox;
+  const sandbox = resolveEffectiveSandbox(
+    trusted,
+    parsedRepo.config.defaultSandbox,
+    cli.sandbox,
+    warnings,
+  );
   const trustedBinary = Object.hasOwn(trusted.binaryOverrides, provider)
     ? trusted.binaryOverrides[provider]
     : undefined;
@@ -176,5 +269,5 @@ export function mergeConfigs(
     maxOutputBytes: trusted.maxOutputBytes,
     ...(binaryOverride === undefined ? {} : { binaryOverride, binaryOverrideSource }),
   };
-  return { effective, warnings: parsedRepo.warnings, rejectedRepoKeys: parsedRepo.rejectedKeys };
+  return { effective, warnings, rejectedRepoKeys: parsedRepo.rejectedKeys };
 }

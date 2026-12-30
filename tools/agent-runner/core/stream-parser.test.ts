@@ -14,8 +14,15 @@ test("stream-parser normalizes codex, claude, gemini, antigravity, and raw lines
       type: "item.completed",
       item: { type: "command_execution", command: "npm test" },
     }),
-    JSON.stringify({ type: "tool_use", name: "read_file", input: { text: "README.md" } }),
-    JSON.stringify({ type: "assistant", message: { content: [{ text: "Summary line" }] } }),
+    JSON.stringify({
+      type: "tool_use",
+      name: "read_file",
+      input: { text: "README.md" },
+    }),
+    JSON.stringify({
+      type: "assistant",
+      message: { content: [{ text: "Summary line" }] },
+    }),
     JSON.stringify({ status: "SUCCESS", response: "All checks passed" }),
     JSON.stringify({ type: "turn.failed", error: { message: "rate limited" } }),
     "plain non-json status line",
@@ -61,11 +68,58 @@ test("stream-parser leaves textless turn.completed empty so preceding answer is 
       type: "item.completed",
       item: { type: "agent_message", text: "Actual final answer" },
     }),
-    JSON.stringify({ type: "turn.completed", usage: { input_tokens: 10, output_tokens: 5 } }),
+    JSON.stringify({
+      type: "turn.completed",
+      usage: { input_tokens: 10, output_tokens: 5 },
+    }),
   ].join("\n");
   const events = parseStreamText(payload, "jsonl");
   assert.equal(events[0]?.kind, "message");
   assert.equal(events[0]?.text, "Actual final answer");
   assert.equal(events[1]?.kind, "result");
   assert.equal(events[1]?.text, "");
+});
+
+test("stream-parser emits tool and message events for Claude nested assistant content blocks", () => {
+  const payload = [
+    JSON.stringify({
+      type: "assistant",
+      message: {
+        content: [
+          {
+            type: "tool_use",
+            id: "toolu_1",
+            name: "Read",
+            input: { file_path: "README.md" },
+          },
+        ],
+      },
+    }),
+    JSON.stringify({
+      type: "assistant",
+      message: {
+        content: [
+          { type: "text", text: "Checking package" },
+          {
+            type: "tool_use",
+            id: "toolu_2",
+            name: "Bash",
+            input: { text: "npm test" },
+          },
+          { type: "text", text: "Done checking" },
+        ],
+      },
+    }),
+  ].join("\n");
+
+  const events = parseStreamText(payload, "jsonl");
+  assert.deepEqual(
+    events.map((event) => ({ kind: event.kind, text: event.text })),
+    [
+      { kind: "tool", text: "Read" },
+      { kind: "message", text: "Checking package" },
+      { kind: "tool", text: "npm test" },
+      { kind: "message", text: "Done checking" },
+    ],
+  );
 });

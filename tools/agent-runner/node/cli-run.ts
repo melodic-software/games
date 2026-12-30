@@ -5,19 +5,19 @@ import {
   isSafeModelName,
   isSandboxMode,
   mergeConfigs,
+  PreconditionError,
   parsePositiveInt,
 } from "../core/config-merge.ts";
-import type {
-  AgentEvent,
-  CapabilityAdvisory,
-  ConfigWarning,
-  ProcessExecResult,
-  SandboxMode,
-  StreamFormat,
-} from "../core/ports.ts";
+import type { AgentEvent, SandboxMode } from "../core/ports.ts";
 import { createStreamParser } from "../core/stream-parser.ts";
 import { type CliRuntime, readCliOptions, rejectUsage, writeJson } from "./cli-handlers.ts";
-import { EXIT_PRECONDITION, formatCapabilityAdvisory, formatMissingProvider } from "./preflight.ts";
+import { emitRunResult } from "./cli-output.ts";
+import {
+  EXIT_PRECONDITION,
+  formatCapabilityAdvisory,
+  formatMissingProvider,
+  sanitizeEnvWithPath,
+} from "./preflight.ts";
 
 interface ParsedRunFlags {
   readonly provider?: string | undefined;
@@ -89,67 +89,24 @@ function parseRunFlags(args: readonly string[], rt: CliRuntime): ParsedRunFlags 
   };
 }
 
-function resolvePrompt(req: ParsedRunFlags, rt: CliRuntime): Promise<string | undefined> {
+async function resolvePrompt(req: ParsedRunFlags, rt: CliRuntime): Promise<string | undefined> {
   if (req.prompt !== undefined) {
-    return Promise.resolve(req.prompt);
+    return req.prompt;
   }
   if (req.promptFile !== undefined) {
-    return rt.readPromptFile(resolve(rt.cwd, req.promptFile));
+    try {
+      return await rt.readPromptFile(resolve(rt.cwd, req.promptFile));
+    } catch (error) {
+      if (error instanceof PreconditionError) {
+        throw error;
+      }
+      const detail = error instanceof Error ? error.message : String(error);
+      throw new PreconditionError(`failed to read --prompt-file "${req.promptFile}": ${detail}`, {
+        cause: error,
+      });
+    }
   }
   return rt.readStdin();
-}
-
-function extractFinalText(events: readonly AgentEvent[]): string {
-  const results = events.filter((event) => event.kind === "result" && event.text.length > 0);
-  if (results.length > 0) {
-    return results.map((event) => event.text).join("\n");
-  }
-  return events
-    .filter((event) => event.kind === "message" && event.text.length > 0)
-    .map((event) => event.text)
-    .join("\n");
-}
-
-interface RunEmission {
-  readonly ok: boolean;
-  readonly providerId: string;
-  readonly sandbox: SandboxMode;
-  readonly streamFormat: StreamFormat;
-  readonly outcome: ProcessExecResult;
-  readonly strippedEnvVars: readonly string[];
-  readonly advisories: readonly CapabilityAdvisory[];
-  readonly warnings: readonly ConfigWarning[];
-  readonly events: readonly AgentEvent[];
-}
-
-function emitRunResult(req: ParsedRunFlags, rt: CliRuntime, emission: RunEmission): void {
-  const finalText = extractFinalText(emission.events);
-  if (req.json) {
-    writeJson(rt, {
-      ok: emission.ok,
-      provider: emission.providerId,
-      sandbox: emission.sandbox,
-      streamFormat: emission.streamFormat,
-      exitCode: emission.outcome.exitCode,
-      timedOut: emission.outcome.timedOut,
-      strippedEnvVars: emission.strippedEnvVars,
-      advisories: emission.advisories,
-      warnings: emission.warnings,
-      events: emission.events,
-      finalText,
-      stderr: emission.outcome.stderr,
-    });
-    return;
-  }
-  if (req.jsonl) {
-    return;
-  }
-  if (finalText.length > 0) {
-    rt.stdout(finalText.endsWith("\n") ? finalText : `${finalText}\n`);
-  }
-  if (!emission.ok && emission.outcome.stderr.trim().length > 0) {
-    rt.stderr(`${emission.outcome.stderr.trim()}\n`);
-  }
 }
 
 export async function handleRun(args: readonly string[], rt: CliRuntime): Promise<number> {
@@ -193,7 +150,11 @@ export async function handleRun(args: readonly string[], rt: CliRuntime): Promis
   });
   if (!probeCheck.ok) {
     if (req.json) {
-      writeJson(rt, { ok: false, exitCode: EXIT_PRECONDITION, preflight: probeCheck });
+      writeJson(rt, {
+        ok: false,
+        exitCode: EXIT_PRECONDITION,
+        preflight: probeCheck,
+      });
     }
     rt.stderr(`${formatMissingProvider(probeCheck)}\n`);
     return EXIT_PRECONDITION;
@@ -209,7 +170,7 @@ export async function handleRun(args: readonly string[], rt: CliRuntime): Promis
     streamFormat: probeCheck.streamFormat,
     model: merged.effective.model,
     binaryOverride: probeCheck.resolvedPath,
-    baseEnv: rt.env,
+    baseEnv: sanitizeEnvWithPath(rt.env, req.cwd),
   });
   const parser = createStreamParser(plan.streamFormat);
   const events: AgentEvent[] = [];
@@ -243,6 +204,7 @@ export async function handleRun(args: readonly string[], rt: CliRuntime): Promis
     providerId: descriptor.id,
     sandbox: merged.effective.sandbox,
     streamFormat: plan.streamFormat,
+    timeoutSeconds: merged.effective.timeoutSeconds,
     outcome,
     strippedEnvVars: plan.strippedEnvVars,
     advisories: probeCheck.advisories,

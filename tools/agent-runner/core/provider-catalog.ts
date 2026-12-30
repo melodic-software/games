@@ -116,7 +116,9 @@ export function parseProviderDescriptor(raw: unknown): ProviderDescriptor {
     ...(streamProbeArgs === undefined ? {} : { streamProbeArgs }),
     ...(doc.streamProbeToken === undefined
       ? {}
-      : { streamProbeToken: requireText(doc.streamProbeToken, "streamProbeToken") }),
+      : {
+          streamProbeToken: requireText(doc.streamProbeToken, "streamProbeToken"),
+        }),
     meteredApiEnvVars: parseMeteredEnvVars(doc.meteredApiEnvVars),
     authModeDescription: requireText(doc.authModeDescription, "authModeDescription"),
   };
