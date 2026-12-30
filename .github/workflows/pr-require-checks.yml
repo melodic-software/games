@@ -1,10 +1,12 @@
 name: PR Require Checks
 
 on:
-  push:
-    branches: [main]
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
+  merge_group:
+    types: [checks_requested]
+  schedule:
+    - cron: "43 7 * * 1"
   workflow_dispatch:
 
 permissions:
@@ -17,7 +19,7 @@ concurrency:
 jobs:
   ci:
     name: CI
-    if: ${{ (vars.WORKFLOWS_DISABLED != 'true' || github.event_name == 'workflow_dispatch') }}
+    if: ${{ (vars.WORKFLOWS_DISABLED != 'true' || github.event_name == 'workflow_dispatch') && !github.event.pull_request.draft }}
     permissions:
       contents: read
       pull-requests: read
