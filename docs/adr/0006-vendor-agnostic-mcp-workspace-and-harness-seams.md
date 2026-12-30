@@ -11,4 +11,3 @@ Our MCP servers must work in Claude Code, Codex, Antigravity, and any `mcpServer
 ## Consequences
 
 - Adding a harness means adding an adapter rather than changing servers; remaining harness inspection in server setup scripts is a shrinking exception.
-- Because packages are public, renaming one or changing its CLI breaks external users.

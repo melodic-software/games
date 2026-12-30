@@ -267,7 +267,7 @@ describe("check-agnostic scanner", () => {
     );
   });
 
-  it("scans packages/, servers/, docs/, scripts/, README.md, and AGENTS.md while ignoring build and fixture paths", () => {
+  it("scans packages/, servers/, docs/, scripts/, and README.md while ignoring build and fixture paths", () => {
     withTempRepo(
       {
         "packages/a/src/clean.ts": 'export const ok = "@melodic-software/mcp-skills";\n',
@@ -277,12 +277,11 @@ describe("check-agnostic scanner", () => {
         "servers/demo/src/leak.ts": `const dir = '${posixPath("home", "example", "repo")}';\n`,
         "docs/notes.md": `Avoid hardcoding ${posixPath("Users", "example", "workspace")} in docs.\n`,
         "README.md": `Do not point examples at ${posixPath("mnt", "d", "work")}.\n`,
-        "AGENTS.md": `Never hardcode ${posixPath("home", "example", "agents")} in agent guidance.\n`,
         "scripts/helper.mjs": "export const token = process.env.CODEX_HOME;\n",
       },
       (root) => {
         const result = scanRepository(root);
-        assert.equal(result.scannedFiles, 6);
+        assert.equal(result.scannedFiles, 5);
         assert.deepEqual(
           result.violations.map(({ file, rule }) => [file, rule]),
           [
@@ -290,7 +289,6 @@ describe("check-agnostic scanner", () => {
             ["docs/notes.md", "path-macos-users"],
             ["scripts/helper.mjs", "harness-codex-env"],
             ["README.md", "path-wsl-mount"],
-            ["AGENTS.md", "path-linux-home"],
           ],
         );
       },
@@ -370,17 +368,17 @@ describe("check-agnostic scanner", () => {
     assert.throws(() => parseCliArgs(["--extra-patterns", "   "], {}), /non-empty file path/);
   });
 
-  it("exits 1 when only the root AGENTS.md contains a forbidden harness variable", () => {
+  it("exits 1 when only the root README.md contains a forbidden harness variable", () => {
     const script = "scripts/check-agnostic.mjs";
     withTempRepo(
       {
         [script]: readFileSync(SCRIPT_PATH),
-        "AGENTS.md": "# Setup\nCODEX_HOME\n",
+        "README.md": "# Setup\nCODEX_HOME\n",
       },
       (root) => {
         const run = spawnSync(process.execPath, [script], { cwd: root, encoding: "utf8", env: {} });
         assert.equal(run.status, 1, run.stderr || run.stdout);
-        assert.match(run.stderr, /^AGENTS\.md:2: \[harness-codex-env\]/m);
+        assert.match(run.stderr, /^README\.md:2: \[harness-codex-env\]/m);
       },
     );
   });
