@@ -24,6 +24,7 @@
           "sf": "urn:screen-feedback:",
           "sf:moment": { "@id": "urn:screen-feedback:moment", "@type": "@json" },
           "sf:position": { "@id": "urn:screen-feedback:position", "@type": "@json" },
+          "sf:unmarked": { "@id": "urn:screen-feedback:unmarked", "@type": "@id" },
           "sf:marked": { "@id": "urn:screen-feedback:marked", "@type": "@id" },
           "sf:at": { "@id": "urn:screen-feedback:at", "@type": "@id" }
         }
@@ -57,8 +58,15 @@
     "answered": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["type", "answer"],
-      "properties": { "type": { "const": "answered" }, "answer": { "$ref": "#/$defs/answer" } }
+      "required": ["type", "batch", "answer"],
+      "properties": {
+        "type": { "const": "answered" },
+        "batch": {
+          "$ref": "#/$defs/iri",
+          "description": "The newest batch about this comment that the agent had read. What was sent later is not answered."
+        },
+        "answer": { "$ref": "#/$defs/answer" }
+      }
     },
     "explained": {
       "type": "object",
@@ -87,9 +95,10 @@
         "first": {
           "type": "object",
           "additionalProperties": false,
-          "required": ["type", "startIndex", "items"],
+          "required": ["type", "id", "startIndex", "items"],
           "properties": {
             "type": { "const": "AnnotationPage" },
+            "id": { "$ref": "#/$defs/iri" },
             "startIndex": { "const": 0 },
             "items": {
               "type": "array",
@@ -545,7 +554,7 @@
         "type": { "const": "TimeState" },
         "id": { "$ref": "#/$defs/iri" },
         "sourceDate": { "$ref": "#/$defs/time" },
-        "cached": { "$ref": "#/$defs/iri", "description": "The picture without marks." },
+        "sf:unmarked": { "$ref": "#/$defs/iri", "description": "The picture without marks." },
         "sf:marked": { "$ref": "#/$defs/iri", "description": "The picture with the marks." },
         "sf:moment": { "$ref": "#/$defs/circumstances" }
       }

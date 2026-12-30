@@ -7,6 +7,7 @@ export type Context = [
     sf: "urn:screen-feedback:";
     "sf:moment": { "@id": "urn:screen-feedback:moment"; "@type": "@json" };
     "sf:position": { "@id": "urn:screen-feedback:position"; "@type": "@json" };
+    "sf:unmarked": { "@id": "urn:screen-feedback:unmarked"; "@type": "@id" };
     "sf:marked": { "@id": "urn:screen-feedback:marked"; "@type": "@id" };
     "sf:at": { "@id": "urn:screen-feedback:at"; "@type": "@id" };
   },
@@ -63,6 +64,7 @@ export interface Batch {
   "sf:version": 1;
   first: {
     type: "AnnotationPage";
+    id: Iri;
     startIndex: 0;
     /**
      * @minItems 1
@@ -161,7 +163,7 @@ export interface Moment {
   /**
    * The picture without marks.
    */
-  cached?: string;
+  "sf:unmarked"?: string;
   /**
    * The picture with the marks.
    */
@@ -373,8 +375,12 @@ export interface Acknowledged {
   batch: Iri;
   at: Time;
 }
-interface Answered {
+export interface Answered {
   type: "answered";
+  /**
+   * The newest batch about this comment that the agent had read. What was sent later is not answered.
+   */
+  batch: string;
   answer: Answer;
 }
 interface Progress {
@@ -413,7 +419,7 @@ interface Objection {
 /**
  * Takes the place of all callouts that the page showed before.
  */
-export interface Explained {
+interface Explained {
   type: "explained";
   page: string;
   at: Time;

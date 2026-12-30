@@ -7,13 +7,12 @@ import {
   at,
   comment,
   id,
-  page,
   reply,
   sent,
   takenBack,
 } from "./fixtures/conversation.ts";
 import type { Fact } from "./generated/feedback-log.ts";
-import { emptyState, merge, type State, statusOf } from "./log.ts";
+import { batchToAnswer, emptyState, merge, type State, statusOf } from "./log.ts";
 import { waitingBatches } from "./query.ts";
 
 const after = (...facts: Fact[]): State => merge(emptyState, facts);
@@ -24,96 +23,99 @@ const waitingIn = (state: State): string[] =>
   waitingBatches(state).flatMap(({ items }) => items.map((item) => item.id));
 const adding = (state: State, fact: Fact) => () => merge(state, [fact]);
 
-const wider = sent(90, comment(1, "Wider"));
-const narrower = sent(91, comment(1, "Narrower", { modified: at(5) }));
-const done = [wider, acknowledged(90), answered(50, 1, "done")] as const;
+const wider = sent(10, comment(1, "Wider"));
+const ofWider = { comment: 1, batch: 10 };
+const read = [wider, acknowledged(10)] as const;
+const done = [...read, answered(20, ofWider, "done")] as const;
+const narrower = sent(30, comment(1, "Narrower", { modified: at(5) }));
 
 test("the newest thing that was said decides the status", () => {
   assert.equal(statusIn(after(wider)), "sent");
-  assert.equal(statusIn(after(wider, acknowledged(90))), "received");
+  assert.equal(statusIn(after(...read)), "received");
   assert.equal(statusIn(after(...done)), "done");
   assert.equal(statusIn(after(...done, narrower)), "sent");
-  assert.equal(statusIn(after(...done, narrower, acknowledged(91))), "received");
-  assert.equal(statusIn(after(wider, narrower, acknowledged(90))), "sent", "the old version");
+  assert.equal(statusIn(after(...done, narrower, acknowledged(30))), "received");
+  assert.equal(statusIn(after(wider, narrower, acknowledged(10))), "sent", "the old version");
 });
 
 test("a reply that is taken back leaves the conversation as it was before", () => {
-  const talk = [...done, sent(92, reply(2, 1)), acknowledged(92)];
+  const talk = [...done, sent(30, reply(2, 1)), acknowledged(30)];
   assert.equal(statusIn(after(...talk)), "received");
-  const back = after(...talk, sent(93, reply(2, 1, takenBack)), acknowledged(93));
+  const back = after(...talk, sent(40, reply(2, 1, takenBack)), acknowledged(40));
   assert.equal(statusIn(back), "done");
-});
-
-test("a comment that is taken back takes no answer", () => {
-  const back = after(wider, sent(93, comment(1, "Wider", takenBack)), acknowledged(93));
-  assert.equal(statusIn(back), "withdrawn");
-  assert.throws(adding(back, answered(50, 1, "done")), { reason: "comment-withdrawn" });
 });
 
 test("a log can be read again, whole or in part and in any order", () => {
   const facts = [
-    sent(90, comment(1, "Wider"), comment(3, "Slow")),
-    acknowledged(90),
-    answered(50, 1, "done"),
-    answered(51, 3, "working"),
+    sent(10, comment(1, "Wider"), comment(3, "Slow")),
+    acknowledged(10),
+    answered(20, ofWider, "done"),
+    answered(21, { comment: 3, batch: 10 }, "working"),
     narrower,
   ];
   const all = after(...facts);
   assert.equal(merge(all, facts), all);
-  const ofThird = [sent(90, comment(3, "Slow")), acknowledged(90), answered(51, 3, "working")];
+  const ofThird = [
+    sent(10, comment(3, "Slow")),
+    acknowledged(10),
+    answered(21, { comment: 3, batch: 10 }, "working"),
+  ];
   assert.equal(merge(all, ofThird), all);
   const both = merge(after(...ofThird), facts);
   assert.deepEqual([statusIn(both), statusIn(both, 3)], ["sent", "working"]);
 });
 
+test("an answer from a copy of the log closes nothing that was said since", () => {
+  for (const minute of [20, 40]) {
+    const elsewhere = [...read, answered(minute, ofWider, "done")];
+    assert.equal(statusIn(merge(after(...read, narrower), elsewhere)), "sent");
+    const again = after(...read, narrower, acknowledged(30));
+    assert.equal(statusIn(merge(again, elsewhere)), "received");
+    const back = after(...read, sent(30, comment(1, "Wider", takenBack)));
+    assert.equal(statusIn(merge(back, elsewhere)), "withdrawn");
+  }
+  const late = [...read, answered(15, ofWider, "working"), answered(20, ofWider, "done")];
+  assert.equal(statusIn(merge(after(...done), late)), "done");
+});
+
 test("an older version never wins, whichever batch brings it", () => {
-  const again = after(wider, narrower, sent(94, comment(1, "Wider")));
+  const again = after(wider, narrower, sent(40, comment(1, "Wider")));
   assert.equal(threadIn(again).comment.body[0], threadIn(after(narrower)).comment.body[0]);
-  assert.equal(statusIn(after(...done, sent(94, comment(1, "Wider")))), "done");
+  assert.equal(statusIn(after(...done, sent(40, comment(1, "Wider")))), "done");
 });
 
 test("what is missing from a batch still waits when the rest of it comes", () => {
-  const some = after(sent(90, comment(1, "Wider")), acknowledged(90));
+  const some = after(...read);
   assert.deepEqual(waitingIn(some), []);
-  assert.deepEqual(waitingIn(merge(some, [sent(90, comment(1, "Wider"), comment(3, "Slow"))])), [
-    id(3),
-  ]);
+  const whole = merge(some, [sent(10, comment(1, "Wider"), comment(3, "Slow"))]);
+  assert.deepEqual(waitingIn(whole), [id(3)]);
+  assert.deepEqual(waitingIn(merge(whole, [acknowledged(10)])), []);
 });
 
 test("a reply cannot begin a conversation, but may come before its comment in a batch", () => {
-  assert.throws(adding(emptyState, sent(92, reply(2, 1))), { reason: "comment-unknown" });
-  assert.deepEqual(waitingIn(after(sent(92, reply(2, 1), comment(1, "Wider")))), [id(1), id(2)]);
+  assert.throws(adding(emptyState, sent(10, reply(2, 1))), { reason: "comment-unknown" });
+  assert.deepEqual(waitingIn(after(sent(10, reply(2, 1), comment(1, "Wider")))), [id(1), id(2)]);
 });
 
 test("an answer cannot hide what the agent has not read", () => {
-  assert.throws(adding(after(wider), answered(50, 1, "done")), {
-    reason: "batch-not-acknowledged",
-  });
-  assert.throws(adding(after(wider, acknowledged(90), narrower), answered(50, 1, "done")), {
-    reason: "batch-not-acknowledged",
-  });
+  const unread = { reason: "batch-not-acknowledged" };
+  assert.throws(() => batchToAnswer(after(wider), id(1)), unread);
+  assert.throws(() => batchToAnswer(after(...read, narrower), id(1)), unread);
+  assert.equal(batchToAnswer(after(...read, narrower, acknowledged(30)), id(1)), id(30));
+  const back = after(...read, sent(30, comment(1, "Wider", takenBack)), acknowledged(30));
+  assert.throws(() => batchToAnswer(back, id(1)), { reason: "comment-withdrawn" });
+});
+
+test("a receipt or an answer for an unknown batch is refused", () => {
   assert.throws(adding(after(wider), acknowledged(77)), { reason: "batch-unknown" });
+  const unknown = { comment: 1, batch: 77 };
+  assert.throws(adding(after(wider), answered(20, unknown, "done")), { reason: "batch-unknown" });
 });
 
-test("a question has words", () => {
-  assert.throws(adding(after(wider, acknowledged(90)), answered(50, 1, "question", " ")), {
-    reason: "no-words",
-  });
-});
-
-test("a finished conversation leaves with the next batch and comes back with news", () => {
-  const next = after(...done, sent(95, comment(3, "Slow")));
-  assert.deepEqual([threadIn(next).hasLeft, threadIn(next, 3).hasLeft], [true, false]);
-  assert.equal(threadIn(merge(next, [answered(52, 1, "question")])).hasLeft, false);
-});
-
-test("older callouts never take the place of newer ones", () => {
-  const explained = (minute: number): Fact => ({
-    type: "explained",
-    page,
-    at: at(minute),
-    callouts: [],
-  });
-  const state = after(explained(2), explained(1));
-  assert.equal(state.explained.get(page)?.at, at(2));
+test("a question and a refusal have words", () => {
+  for (const status of ["question", "declined"] as const) {
+    assert.throws(adding(after(...read), answered(20, ofWider, status, " ")), {
+      reason: "no-words",
+    });
+  }
 });

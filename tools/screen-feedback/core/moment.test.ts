@@ -56,7 +56,11 @@ test("the way to a shortcut of the tool is not an action", () => {
 });
 
 test("a modifier that is meant for the page is an action", () => {
-  assert.deepEqual(recorded(down("Shift"), up), [pressed("Shift")]);
+  assert.deepEqual(recorded(down("Shift"), down("Shift"), up), [pressed("Shift")], "held");
+  assert.deepEqual(recorded(down("Shift"), up, down("Shift"), up), [
+    pressed("Shift"),
+    pressed("Shift"),
+  ]);
   assert.deepEqual(recorded(down("Shift"), did(click)), [pressed("Shift"), click]);
   assert.deepEqual(recorded(down("Control"), did(pressed("Control+S")), up), [
     pressed("Control+S"),
