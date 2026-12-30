@@ -1,0 +1,67 @@
+import type { Answer, Batch, Comment, Context, Reply, Spot } from "./generated/feedback-log.ts";
+
+export type Some<One> = [One, ...One[]];
+
+const context: Context = [
+  "http://www.w3.org/ns/anno.jsonld",
+  {
+    sf: "urn:screen-feedback:",
+    "sf:moment": { "@id": "urn:screen-feedback:moment", "@type": "@json" },
+    "sf:position": { "@id": "urn:screen-feedback:position", "@type": "@json" },
+    "sf:marked": { "@id": "urn:screen-feedback:marked", "@type": "@id" },
+    "sf:at": { "@id": "urn:screen-feedback:at", "@type": "@id" },
+  },
+];
+
+// Why: a page without a secure context has no crypto.randomUUID.
+function newId(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+  return `urn:uuid:${hex.replace(/^(.{8})(.{4}).(.{3}).(.{3})/, "$1-$2-4$3-8$4-")}`;
+}
+
+export const timeNow = (): string => new Date().toISOString();
+
+export const newComment = (spot: Spot): Comment => ({
+  "@context": context,
+  id: newId(),
+  type: "Annotation",
+  motivation: "commenting",
+  creator: { type: "Person" },
+  created: timeNow(),
+  target: [spot],
+  body: [],
+});
+
+export const newBatch = (items: Some<Comment | Reply>): Batch => ({
+  "@context": context,
+  id: newId(),
+  type: "AnnotationCollection",
+  created: timeNow(),
+  total: items.length,
+  "sf:version": 1,
+  first: { type: "AnnotationPage", startIndex: 0, items },
+});
+
+/** A question and a refusal say why. */
+export type NewAnswer = { readonly comment: string; readonly decision?: string } & (
+  | { readonly status: "working" | "done"; readonly words?: string }
+  | { readonly status: "question" | "declined"; readonly words: string }
+);
+
+export function newAnswer(given: NewAnswer): Answer {
+  const saying = (value: string) => ({ type: "TextualBody", purpose: "replying", value }) as const;
+  const start: Omit<Answer, "sf:status" | "body"> = {
+    "@context": context,
+    id: newId(),
+    type: "Annotation",
+    motivation: "replying",
+    creator: { type: "Software" },
+    created: timeNow(),
+    target: [given.comment],
+    ...(given.decision && { "sf:decision": given.decision }),
+  };
+  return given.status === "question" || given.status === "declined"
+    ? { ...start, "sf:status": given.status, body: [saying(given.words)] }
+    : { ...start, "sf:status": given.status, body: given.words ? [saying(given.words)] : [] };
+}
