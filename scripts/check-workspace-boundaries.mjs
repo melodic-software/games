@@ -5,7 +5,11 @@ import { fileURLToPath } from "node:url";
 const SKIP_DIRS = new Set(["node_modules", "dist", ".git", ".worktrees"]);
 const SOURCE_EXTENSIONS = /\.(?:[cm]?js|[cm]?ts)$/;
 const TEST_FILE_PATTERN = /\.test\.(?:[cm]?js|[cm]?ts)$/;
-const ZERO_RUNTIME_DEP_PACKAGES = new Set(["packages/mcp-skills", "packages/harness-registrar"]);
+const ZERO_RUNTIME_DEP_PACKAGES = new Set([
+  "packages/github-cli",
+  "packages/harness-registrar",
+  "packages/mcp-skills",
+]);
 const MCP_SKILLS_SDK_ONLY_PACKAGES = new Set(["@modelcontextprotocol/sdk", "zod"]);
 const MCP_SKILLS_SDK_ADAPTER_PATH = "packages/mcp-skills/src/sdk-adapter.ts";
 const HARNESS_ADAPTER_BANNED_BUILTINS = new Set([
@@ -15,7 +19,8 @@ const HARNESS_ADAPTER_BANNED_BUILTINS = new Set([
 ]);
 const STDOUT_ALLOWED_FILES = new Set([
   "packages/harness-registrar/src/cli.ts",
-  "servers/cloud-delegate/src/cli.ts",
+  "servers/cloud-agent/src/cli.ts",
+  "servers/github-wait/src/cli.ts",
   "servers/host-inspect/src/cli.ts",
   "servers/sql-server/src/main.mjs",
   "servers/sql-server/src/mcp/server.mjs",

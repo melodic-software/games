@@ -5,7 +5,8 @@ import { fileURLToPath } from "node:url";
 
 import { createRegistrar } from "@melodic-software/harness-registrar";
 
-import { createCloudDelegateDescriptor } from "../servers/cloud-delegate/src/server.ts";
+import { createCloudAgentDescriptor } from "../servers/cloud-agent/src/server.ts";
+import { createGitHubWaitDescriptor } from "../servers/github-wait/src/server.ts";
 import { createHostInspectDescriptor } from "../servers/host-inspect/src/server.ts";
 import { createMiroDescriptor } from "../servers/miro/src/server.ts";
 import { createSqlServerDescriptor } from "../servers/sql-server/src/descriptor.mjs";
@@ -21,7 +22,8 @@ const local = { ...sql, writeEnabled: true, localWriteOnly: true };
 const entryPath = { entryPath: "/custom/main.mjs" };
 
 for (const [server, create] of [
-  ["cloud-delegate", createCloudDelegateDescriptor],
+  ["cloud-agent", createCloudAgentDescriptor],
+  ["github-wait", createGitHubWaitDescriptor],
   ["host-inspect", createHostInspectDescriptor],
   ["miro", createMiroDescriptor],
   ["sql-server", () => createSqlServerDescriptor(sql)],
@@ -36,8 +38,8 @@ for (const [server, create] of [
 }
 
 for (const [name, create, options] of [
-  ["cloud-delegate custom command", createCloudDelegateDescriptor, command],
-  ["cloud-delegate custom args", createCloudDelegateDescriptor, args],
+  ["cloud-agent custom command", createCloudAgentDescriptor, command],
+  ["cloud-agent custom args", createCloudAgentDescriptor, args],
   ["host-inspect custom command", createHostInspectDescriptor, command],
   ["host-inspect custom args", createHostInspectDescriptor, args],
   ["sql-server read-only custom command", createSqlServerDescriptor, { ...sql, ...command }],

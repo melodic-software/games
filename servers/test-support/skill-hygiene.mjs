@@ -38,7 +38,12 @@ function numericDefaults({ inputSchema }) {
   });
 }
 
-export async function testServedSkill({ server, name, timeoutDefaults = [] }) {
+export async function testServedSkill({
+  server,
+  name,
+  timeoutDefaults = [],
+  hasNumericDefaults = true,
+}) {
   const { text, tools } = await readServedSkill(server, name);
   const toolNames = tools.map((tool) => tool.name);
   const fields = tools.flatMap(({ inputSchema }) => Object.keys(inputSchema.properties ?? {}));
@@ -57,7 +62,7 @@ export async function testServedSkill({ server, name, timeoutDefaults = [] }) {
 
     it("leaves numeric defaults to the server", () => {
       const numbers = tools.flatMap(numericDefaults);
-      assert.ok(numbers.length > 0, "tools/list must provide numeric defaults");
+      assert.equal(numbers.length > 0, hasNumericDefaults, "numeric defaults in tools/list");
       assert.deepEqual(findDefaultNumbers(text, numbers, { includeSeconds: false }), []);
       assert.deepEqual(findDefaultNumbers(text, timeoutDefaults), []);
     });
