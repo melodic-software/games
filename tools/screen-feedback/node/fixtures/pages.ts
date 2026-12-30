@@ -83,6 +83,17 @@ const dialog = `<!doctype html><title>Dialog</title>${look}
 <button id="ask" onclick="document.querySelector('dialog').showModal()">Ask</button>
 <dialog><h1>Really?</h1><button id="yes" onclick="this.closest('dialog').close()">Yes</button></dialog>`;
 
+const red = `<style>.secret, .secret * { background: #f00; color: #f00; border: 0; outline: 0 }</style>`;
+const password = '<input class="secret" type="password" value="secret">';
+const personal = `<style>html { zoom: 1.5 } .open { background: #00f }</style>${red}${password}
+<input class="secret" autocomplete="section-a cc-number" value="4111">
+<input class="secret" autocomplete="one-time-code" value="123456">
+<p class="secret" data-private>Ann<b style="position: relative; top: 60px">Her street</b></p>
+<div><template shadowrootmode="open">${red}${password}</template></div>`;
+const secrets = `<!doctype html><title>Secrets</title><p class="open">All may read this</p>
+<iframe sandbox="allow-scripts" style="width: 600px; height: 180px"></iframe>${personal}
+<script>document.querySelector("iframe").srcdoc = ${JSON.stringify(personal).replaceAll("</", String.raw`<\/`)};</script>`;
+
 // Why: it takes no style that a program writes into it. It has two colors only, so that nothing else goes unseen.
 const strict = `<!doctype html><title>Strict</title>
 <meta http-equiv="Content-Security-Policy" content="style-src 'nonce-own'">
@@ -101,6 +112,7 @@ const pages: Readonly<Record<string, string>> = {
   "/touched": touched,
   "/trap": trap,
   "/strict": strict,
+  "/secrets": secrets,
   "/next": `<!doctype html><title>Next</title>${look}<h1>Next page</h1><button id="save">Save</button>`,
 };
 

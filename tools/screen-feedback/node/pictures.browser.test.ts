@@ -58,28 +58,8 @@ test(
   async () => {
     await using cleanUp = new AsyncDisposableStack();
     const { open, ask, browser } = await openLoop(cleanUp);
-    const page = await open("/prototype");
+    const page = await open("/secrets");
     const person = await personAt(page);
-    for (const frame of page.frames()) {
-      await frame.evaluate(() => {
-        const secrets = [
-          '<input type="password" value="secret">',
-          '<input autocomplete="section-a cc-number" value="4111">',
-          '<input autocomplete="one-time-code" value="123456">',
-          "<p data-private>Ann<b style='position: relative; top: 60px'>Her street</b></p>",
-        ].map((one) => one.replace(/^<\w+/, "$& class=secret"));
-        const style =
-          "<style>.secret, .secret * { background: #f00; color: #f00; border: 0; outline: 0 } .open { background: #00f }</style>";
-        const closed = document.createElement("div");
-        closed.attachShadow({ mode: "open" }).innerHTML = `${style}${secrets[0]}`;
-        document.body.insertAdjacentHTML(
-          "afterbegin",
-          `${style}<p class=open>All may read this</p>${secrets.join("")}`,
-        );
-        document.body.append(closed);
-        document.documentElement.style.zoom = "1.5";
-      });
-    }
     await person.press("Point");
     await person.mark(60, 60);
     await person.write("Look");
