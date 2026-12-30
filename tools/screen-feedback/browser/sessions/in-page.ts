@@ -1,5 +1,5 @@
 import { newId, timeNow } from "../../core/annotation.ts";
-import { act } from "../../core/asked.ts";
+import { actForPage } from "../../core/asked.ts";
 import type { PersonSession } from "../../core/contracts.ts";
 import type { Comment, Reply, Snapshot } from "../../core/generated/feedback-log.ts";
 import type { Asked, DocumentSession } from "../../core/wire.ts";
@@ -27,20 +27,9 @@ export function sessionInPage(
   }
   async function ask(asked: Asked): Promise<void> {
     const person = await opened;
-    switch (asked.type) {
-      case "open":
-      case "used":
-      case "check":
-        return;
-      case "mark":
-        return person.passMark(asked.made);
-      case "moved":
-        return person.passMoved(asked.moved);
-      case "keep":
-        return person.keep(withSnapshot(asked.item));
-      default:
-        return act(person, asked);
-    }
+    await (asked.type === "keep"
+      ? person.keep(withSnapshot(asked.item))
+      : actForPage(person, asked));
   }
   return {
     ...sessionByAsking(ask),

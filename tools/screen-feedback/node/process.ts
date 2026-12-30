@@ -15,6 +15,7 @@ import { openSession } from "../core/session.ts";
 import { answerSettings } from "./answer-settings.ts";
 import { type Store, storeIn, workingCopyOf } from "./find-store.ts";
 import { folderStorage, StoreInUse } from "./folder-storage.ts";
+import { ordinaryTabs, pathOfTabs } from "./ordinary-tabs.ts";
 import { programHasChanged } from "./program.ts";
 import { exitCodes, type Request, type Response, refusal, type Said } from "./requests.ts";
 import { settingsFiles } from "./settings-files.ts";
@@ -43,22 +44,36 @@ export async function runProcess(
   const { openTab, agent } = await openSession(storage, settings);
 
   let timer: NodeJS.Timeout | undefined;
-  function changed(tabs: number): void {
+  let tabsInWindow = 0;
+  function changed(): void {
     clearTimeout(timer);
-    timer = tabs === 0 ? setTimeout(() => ended.abort(whyEnded.noPage), idle) : undefined;
+    const isNoneOpen = tabsInWindow + ordinary.count() === 0;
+    timer = isNoneOpen ? setTimeout(() => ended.abort(whyEnded.noPage), idle) : undefined;
   }
   cleanUp.defer(() => clearTimeout(timer));
-  const window = windowOfPerson({ openTab, changed });
+  const ordinary = ordinaryTabs({ openTab, changed });
+  const window = windowOfPerson({
+    openTab,
+    changed(tabs) {
+      tabsInWindow = tabs;
+      changed();
+    },
+  });
   cleanUp.defer(() => window.close());
   await window.ready;
 
-  const handle = handlerOf({ agent, settings, window, ended });
-  const server = createServer((request, response) => void serve(handle, request, response));
+  const addressNow = (): string | undefined => window.address() ?? ordinary.address();
+  const handle = handlerOf({ agent, settings, window, addressNow, ended });
+  const server = createServer((request, response) => {
+    const isFromPerson = request.url?.startsWith(pathOfTabs);
+    void (isFromPerson ? ordinary.serve(request, response) : serve(handle, request, response));
+  });
   rmSync(socket, { force: true });
   server.listen(socket);
   await once(server, "listening");
   cleanUp.defer(async () => {
     server.close();
+    ordinary.close();
     server.closeIdleConnections();
     await once(server, "close");
   });
@@ -68,7 +83,7 @@ export async function runProcess(
     cleanUp.defer(() => void process.off(signal, end));
   }
   // Why: on a slow computer the tool can take longer to build than a session lives without a page.
-  changed(0);
+  changed();
   started?.();
   if (!ended.signal.aborted) {
     await once(ended.signal, "abort");
@@ -98,6 +113,7 @@ interface Parts {
   readonly agent: AgentSession;
   readonly settings: OpenSettings;
   readonly window: ReturnType<typeof windowOfPerson>;
+  readonly addressNow: () => string | undefined;
   readonly ended: AbortController;
 }
 const done = (answer: Response["answer"], ...next: readonly string[]): Response => ({
@@ -129,7 +145,7 @@ const whyEnded = {
   stopped: "The session was stopped from outside.",
 } as const;
 
-function handlerOf({ agent, settings, window, ended }: Parts): Handle {
+function handlerOf({ agent, settings, window, addressNow, ended }: Parts): Handle {
   const now = async () => {
     const read = await agent.read();
     return { ...read, tell: forAgent(read) };
@@ -223,7 +239,7 @@ function handlerOf({ agent, settings, window, ended }: Parts): Handle {
       {
         answered: said.map(({ comment }) => comment),
         unfinished: tell.unfinished(),
-        ...(window.address() === undefined && { note: noPage }),
+        ...(addressNow() === undefined && { note: noPage }),
         ...toolNow(),
       },
       ...nextOf(tell),
@@ -233,7 +249,7 @@ function handlerOf({ agent, settings, window, ended }: Parts): Handle {
   async function comments(key: string | undefined): Promise<Response> {
     const { unsentCount, isEditorOpen, tell } = await now();
     if (key === undefined) {
-      const page = window.address();
+      const page = addressNow();
       return done({
         page: page === undefined ? null : withoutSecrets(page),
         unsentCount,

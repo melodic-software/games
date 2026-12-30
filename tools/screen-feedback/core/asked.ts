@@ -32,6 +32,22 @@ export async function act(person: PersonSession, asked: AskedOfPerson): Promise<
   }
 }
 
+/** The same for a tool that is in one document only, so a mark is where that document says. */
+export async function actForPage(person: PersonSession, asked: Asked): Promise<void> {
+  switch (asked.type) {
+    case "open":
+    case "used":
+    case "check":
+      return;
+    case "mark":
+      return person.passMark(asked.made);
+    case "moved":
+      return person.passMoved(asked.moved);
+    default:
+      return act(person, asked);
+  }
+}
+
 /** A refusal travels as a code. Any other error stays on this side, and is told to whoever looks after the program. */
 export async function outcomeOf(
   done: Promise<void>,

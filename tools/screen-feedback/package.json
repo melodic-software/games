@@ -9,13 +9,18 @@
     "#node/*": "./node/*",
     "#schemas/*": "./schemas/*"
   },
+  "exports": {
+    "./http-handler.ts": "./node/http-handler.ts"
+  },
   "scripts": {
+    "build:hosted": "node node/build-hosted.ts",
     "test": "node --test --test-concurrency=4"
   },
   "dependencies": {
     "@floating-ui/dom": "1.8.1",
     "@melodic-software/browser-launcher": "*",
     "@melodic-software/design-system": "*",
+    "@melodic-software/local-web-server": "*",
     "@melodic-software/localization": "*",
     "@melodic-software/message-composer": "*",
     "@melodic-software/tuning-panel": "*",

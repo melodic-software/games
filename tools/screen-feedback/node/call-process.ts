@@ -42,10 +42,11 @@ export async function startProcess({ folder, notes }: Store): Promise<Started> {
   const started = Promise.withResolvers<Started>();
   child.once("message", (told) => started.resolve(told as Started));
   child.once("error", started.reject);
-  child.once("exit", () =>
-    started.reject(new Error(`The session did not start: ${readFileSync(notes, "utf8").trim()}`)),
-  );
+  const ended = (): void =>
+    started.reject(new Error(`The session did not start: ${readFileSync(notes, "utf8").trim()}`));
+  child.once("exit", ended);
   const told = await started.promise;
+  child.off("exit", ended);
   child.unref();
   return told;
 }

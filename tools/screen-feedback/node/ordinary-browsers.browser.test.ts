@@ -7,6 +7,7 @@ import { goodTag, serveHosted } from "./fixtures/hosted-site.ts";
 import { type Kind, kinds, newProfile, whyNot } from "./fixtures/ordinary-browsers.ts";
 import { type Person, personAt } from "./fixtures/person.ts";
 import { heardBy } from "./fixtures/places.ts";
+import { serveWithTool } from "./fixtures/served-site.ts";
 
 async function openHosted(kind: Kind, cleanUp: AsyncDisposableStack, tag = goodTag) {
   const site = await serveHosted(cleanUp, tag);
@@ -133,6 +134,29 @@ for (const kind of kinds) {
       await page.goto(`${address}/page`);
       assert.match((await error).message, /no setting "issue"/);
       assert.equal(await page.locator("[data-screen-feedback]").count(), 0);
+    });
+  });
+
+  suite(`on a page of a dev server in ${kind}`, () => {
+    test("person and agent hear each other, also after the session was stopped", here, async () => {
+      await using cleanUp = new AsyncDisposableStack();
+      const { address, ask } = await serveWithTool(cleanUp);
+      const page = await (await newProfile(kind, cleanUp)).newPage();
+      await page.goto(`${address}page`);
+      const person = await personAt(page);
+      await pointAt(page, person, "#save");
+      await person.write("Too small");
+      await ask({ word: "close" });
+      await person.sees("Not connected");
+      await person.seesNoLonger("Not connected");
+      await page.keyboard.press("Control+Enter");
+      const { batches } = await ask({ word: "listen" });
+      const [{ id: batch }] = batches as [{ id: string }];
+      await ask({ word: "ack", batch });
+      await ask({ word: "answer", answers: [{ comment: "c1", status: "done", words: "Bigger" }] });
+      await person.sees("Bigger");
+      const comments = (await ask({ word: "comments" })).comments as readonly unknown[];
+      assert.equal(comments.length, 1);
     });
   });
 }
