@@ -81,6 +81,8 @@ jobs:
             run: npm run tests
           - name: Check files
             run: node tools/repository-checks/commands/check.ts --files-only
+          - name: Test Python ASR engine
+            run: python3 -B -m unittest discover -s tools/video-ingest/engines -p 'test_*.py'
 
   check-capabilities:
     name: Check Capabilities (${{ matrix.shard }}/4)
