@@ -1,5 +1,6 @@
 // Needs --experimental-vm-modules: https://nodejs.org/api/vm.html#class-vmsourcetextmodule
 import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { stripTypeScriptTypes } from "node:module";
 import { basename, join, posix, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import vm from "node:vm";
@@ -118,7 +119,7 @@ const setupScripts = existsSync(skillsRoot)
 const files = [
   ...readdirSync(root, { recursive: true })
     .map((path) => String(path).replaceAll("\\", "/"))
-    .filter((path) => path.endsWith(".mjs")),
+    .filter((path) => /\.(?:mjs|ts)$/.test(path) && !path.endsWith(".d.ts")),
   ...setupScripts,
 ].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
 
@@ -128,7 +129,8 @@ const keyOf = (path) => (path.startsWith(srcPrefix) ? path.slice(srcPrefix.lengt
 const modules = new Map();
 const violations = [];
 for (const file of files) {
-  const text = readFileSync(join(packageRoot, packagePath(file)), "utf8");
+  const raw = readFileSync(join(packageRoot, packagePath(file)), "utf8");
+  const text = file.endsWith(".ts") ? stripTypeScriptTypes(raw) : raw;
   const { moduleRequests } = new vm.SourceTextModule(text, { identifier: file });
   if (!Array.isArray(moduleRequests)) {
     process.stderr.write(
