@@ -5,7 +5,7 @@ const sign = "data-screen-feedback";
 const nameOfLight = "(prefers-color-scheme: light)";
 
 /** The element that holds the tool. It lies above everything else on the page, and the page cannot look inside. */
-export function openHost(signal: AbortSignal) {
+export function openHost(signal: AbortSignal, removed: () => void) {
   const host = make("div", { [sign]: "", popover: "manual" });
   const root = host.attachShadow({ mode: "closed" });
   const isLight = matchMedia(nameOfLight);
@@ -27,7 +27,10 @@ export function openHost(signal: AbortSignal) {
   // Why: an open dialog makes everything outside of it dead, and what is opened later lies above.
   function raise(): void {
     const dialogs = document.querySelectorAll("dialog:modal");
-    const holder = [...dialogs].at(-1) ?? document.documentElement;
+    const holder: Element | null = [...dialogs].at(-1) ?? document.documentElement;
+    if (!holder) {
+      return;
+    }
     if (host.parentNode !== holder) {
       if (host.isConnected) {
         holder.moveBefore(host, null);
@@ -42,19 +45,22 @@ export function openHost(signal: AbortSignal) {
   }
   const removals = new MutationObserver(() => {
     if (!host.isConnected) {
-      raise();
+      removed();
     }
   });
+  const isAbove = ({ target }: Event): boolean =>
+    target instanceof HTMLDialogElement ||
+    (target instanceof HTMLElement && target !== host && target.matches(":popover-open"));
 
   return {
     host,
     root,
     screen: { wear },
+    raise,
     open(): void {
       raise();
       removals.observe(document, { subtree: true, childList: true });
-      const isDialog = ({ target }: Event): boolean => target instanceof HTMLDialogElement;
-      addEventListener("toggle", (event) => isDialog(event) && raise(), {
+      addEventListener("toggle", (event) => isAbove(event) && raise(), {
         capture: true,
         signal,
       });

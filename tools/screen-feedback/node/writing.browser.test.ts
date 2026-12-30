@@ -52,6 +52,107 @@ test("a page that takes the focus does not get the next words", inBrowser, async
   assert.equal(isInTool, false, "the person may leave");
 });
 
+test("a popover of the page does not lie over the tool", inBrowser, async () => {
+  await using cleanUp = new AsyncDisposableStack();
+  const { open } = await openLoop(cleanUp);
+  const page = await open("/page");
+  const person = await personAt(page);
+  await person.press("Say what you want");
+  await person.write("One");
+  await page.evaluate(async () => {
+    const hint = document.createElement("div");
+    hint.id = "hint";
+    hint.popover = "auto";
+    hint.style.cssText = "inset: 0; width: 100vw; height: 100vh; background: gold";
+    document.body.append(hint);
+    hint.showPopover();
+    await new Promise((seen) => requestAnimationFrame(() => requestAnimationFrame(seen)));
+  });
+  await person.write(" two");
+  assert.equal(await page.locator("#hint").evaluate((hint) => hint.matches(":popover-open")), true);
+  await person.press("Send");
+  await person.sees("Sent");
+});
+
+const rewrite = (page: Page, isClosed: boolean): Promise<void> =>
+  page.evaluate((isLast) => {
+    document.open();
+    document.write(
+      "<!doctype html><title>New</title><script>heard = []; addEventListener('keydown', ({ key }) => heard.push('keydown ' + key), true)</script><button id=save>Save</button>",
+    );
+    if (isLast) {
+      document.close();
+    }
+  }, isClosed);
+
+test("a page that writes itself anew keeps the tool and the words", inBrowser, async () => {
+  await using cleanUp = new AsyncDisposableStack();
+  const { open, run, kill } = await openLoop(cleanUp);
+  const page = await open("/page");
+  await (await personAt(page)).press("Say what you want");
+  await page.keyboard.type("One");
+  await page.evaluate(() => {
+    const { documentElement: old } = document;
+    const next = old.cloneNode(true) as Element;
+    next.querySelector("[data-screen-feedback]")?.remove();
+    old.replaceWith(next);
+  });
+  await page.waitForFunction(() => document.querySelector("[data-screen-feedback]:popover-open"));
+  await page.keyboard.type(" and");
+  assert.equal(await (await personAt(page)).words(field), "One and");
+  const isTyping = (one: string): boolean => /^(key|beforeinput|input)/.test(one);
+  assert.deepEqual((await heardBy(page)).filter(isTyping), []);
+  assert.equal((await run(["comments"])).answer.limit, undefined);
+
+  for (const isClosed of [true, false]) {
+    await rewrite(page, isClosed);
+    await page.waitForSelector("[data-screen-feedback]");
+    await (await personAt(page)).sees("No agent yet");
+    await page.keyboard.type(isClosed ? " two" : " three");
+  }
+  assert.equal(await (await personAt(page)).words(field), "One and two three");
+  assert.ok((await heardBy(page)).includes("keydown t"), "its scripts come before the tool");
+  assert.match((await run(["comments"])).answer.limit, /hear what the person types/);
+
+  await kill();
+  await page.keyboard.type(" four");
+  await rewrite(page, true);
+  await open("/page");
+  assert.equal(await (await personAt(page)).words(field), "One and two three four");
+});
+
+test("a frame that the page writes itself takes marks", inBrowser, async () => {
+  await using cleanUp = new AsyncDisposableStack();
+  const { open, run } = await openLoop(cleanUp);
+  const page = await open("/long");
+  const person = await personAt(page);
+  await page.evaluate(() => {
+    const frame = document.createElement("iframe");
+    frame.id = "written";
+    document.body.prepend(frame);
+  });
+  const written = page.frameLocator("#written");
+  await page.waitForFunction(() =>
+    document
+      .querySelector("iframe")
+      ?.contentDocument?.querySelector("[data-screen-feedback]:popover-open"),
+  );
+  await page.evaluate(() => {
+    const inner = document.querySelector("iframe")?.contentDocument;
+    inner?.open();
+    inner?.write("<button id=inner>Inner</button>");
+    inner?.close();
+  });
+  await person.press("Point");
+  const box = await written.locator("#inner").boundingBox();
+  await person.mark((box?.x ?? 0) + 5, (box?.y ?? 0) + 5);
+  await person.write("In here");
+  await page.keyboard.press("Control+Enter");
+  await person.sees("Sent");
+  const [comment] = (await run(["comments"])).answer.comments;
+  assert.match(comment.about, /^#inner, .*in the frame #written$/);
+});
+
 test("a click into a frame leaves the tool", inBrowser, async () => {
   await using cleanUp = new AsyncDisposableStack();
   const { open } = await openLoop(cleanUp);

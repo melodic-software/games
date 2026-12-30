@@ -47,10 +47,22 @@ const onlyStopped: readonly string[] = [
   "mouseleave",
 ];
 const nameOfDoor = "screenFeedbackDoor";
-interface Door {
+export interface Door {
   readonly isLate: boolean;
   readonly types: Set<string>;
   guard?: ((event: Event) => void) | undefined;
+}
+
+/** Whether the listeners are still there. `document.open` takes them all away and tells nobody. */
+export function isStanding(door: Door): boolean {
+  const { guard } = door;
+  let isHeard = false;
+  door.guard = () => {
+    isHeard = true;
+  };
+  dispatchEvent(new Event(nameOfDoor));
+  door.guard = guard;
+  return isHeard;
 }
 
 /**
@@ -61,9 +73,11 @@ export function openDoor(): Door {
   const known = Reflect.get(globalThis, nameOfDoor) as Door | undefined;
   // Why: an empty page has no scripts, and every new tab begins with one.
   const isLate = document.documentElement !== null && location.href !== "about:blank";
-  const door = known ?? { isLate, types: new Set() };
+  const door = known && isStanding(known) ? known : { isLate, types: new Set<string>() };
   Reflect.set(globalThis, nameOfDoor, door);
-  for (const type of [...typed, ...pointed, ...onlyStopped].filter((one) => !door.types.has(one))) {
+  for (const type of [...typed, ...pointed, ...onlyStopped, nameOfDoor].filter(
+    (one) => !door.types.has(one),
+  )) {
     door.types.add(type);
     addEventListener(type, (event) => door.guard?.(event), {
       capture: true,

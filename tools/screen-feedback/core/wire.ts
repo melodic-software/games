@@ -63,8 +63,8 @@ export interface LeftBehind {
  * world, but the program and the tool of a later session do.
  */
 export interface ToolInPage {
-  /** Takes it off the page. The tool of the next session goes on with what is left. */
-  leave(): LeftBehind;
+  /** Takes it off the page. The next tool goes on with what is left. Nothing comes back from one that had not begun. */
+  leave(): LeftBehind | undefined;
   describeFrame(element: Element): FrameHere;
 }
 export const nameOfTool = "screenFeedbackTool";

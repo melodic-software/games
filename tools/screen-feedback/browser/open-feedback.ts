@@ -12,7 +12,7 @@ import {
 import { openDesk } from "./desk/desk.ts";
 import { openHost } from "./desk/host.ts";
 import { keepFocus } from "./desk/keep-focus.ts";
-import { buildWall, openDoor } from "./desk/wall.ts";
+import { buildWall, isStanding, openDoor } from "./desk/wall.ts";
 import { pageWorld } from "./places/page-world.ts";
 import { sessionOverDriver } from "./sessions/over-driver.ts";
 import type { PanelSlice, View } from "./slice.ts";
@@ -29,13 +29,13 @@ declare const NAMES: Names;
 const slices: readonly PanelSlice[] = [presence, pointKey, write, thread, send];
 const isOutermost = window === top;
 
-function start(left: LeftBehind | undefined): void {
+function start(before: LeftBehind | undefined): void {
   const over = new AbortController();
   const { signal } = over;
   const door = openDoor();
   const session = sessionOverDriver(NAMES, { isLate: door.isLate, connected, framed });
   const holdWorld = pageWorld(NAMES.world);
-  const host = openHost(signal);
+  const host = openHost(signal, removed);
   const pointing = pointer(host.host, session, signal);
   const marks = markLayer();
   let known: Known | undefined;
@@ -43,6 +43,7 @@ function start(left: LeftBehind | undefined): void {
   let marked: Mark["spot"] | undefined;
   let frames: FramesAround | undefined;
   let isLost = false;
+  let left = before;
 
   const { isLeaving } = buildWall({ ...host, door, takesShortcut, takesKey, takesPointer, signal });
   const desk = isOutermost ? openDesk({ ...host, session, slices }) : undefined;
@@ -156,34 +157,44 @@ function start(left: LeftBehind | undefined): void {
     show();
   }
 
+  function removed(): void {
+    if (isStanding(door)) {
+      host.raise();
+    } else {
+      start(leave());
+    }
+  }
   function begin(): void {
+    left ??= { unsaved: [] };
     host.open();
     if (isOutermost) {
       void host.loadLetters();
     }
     session.open(hear, signal);
   }
-  function leave(): LeftBehind {
-    const left = desk?.drafts.leftBehind() ?? { unsaved: [] };
+  function leave(): LeftBehind | undefined {
+    // Why: a tool that has shown nothing yet still holds what the one before it left.
+    const last = view && desk ? desk.drafts.leftBehind() : left;
     Reflect.deleteProperty(globalThis, nameOfTool);
     holdWorld(false);
     if (view) {
-      const { tool: _ended, ...last } = view;
-      pointing.show(last);
+      const { tool: _ended, ...others } = view;
+      pointing.show(others);
     }
     marks.stop();
     desk?.stop();
     host.close();
     // Why: the focus leaves with the panel, and the wall has to be there for that.
     over.abort();
-    return left;
+    return last;
   }
 
   Object.defineProperty(globalThis, nameOfTool, {
     configurable: true,
     value: { leave, describeFrame } satisfies ToolInPage,
   });
-  if (document.readyState === "loading") {
+  // Why: a page that writes itself anew may never say that it is loaded.
+  if (document.readyState === "loading" && left === undefined) {
     addEventListener("DOMContentLoaded", begin, { once: true, signal });
   } else {
     begin();
