@@ -62,8 +62,7 @@
   background:
     linear-gradient(90deg, transparent 43%, var(--on-sheet) 43% 57%, transparent 57%), var(--cap);
   box-shadow:
-    inset 0 1px 0 var(--cap-shine),
-    0 calc(0.125 * var(--u)) 0 var(--cap-side),
+    var(--raised-small),
     0 calc(0.25 * var(--u)) calc(0.375 * var(--u)) var(--shade);
 }
 .fader:hover .fader-cap {
@@ -73,6 +72,7 @@
   cursor: grabbing;
   transform: translateY(1px);
   box-shadow:
+    var(--edge-line),
     0 1px 0 var(--cap-side),
     0 1px calc(0.25 * var(--u)) var(--shade-deep);
   background-color: var(--cap-lit);

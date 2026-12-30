@@ -22,6 +22,7 @@
   border-radius: var(--round);
   background: var(--sheet);
   color: var(--on-sheet);
+  box-shadow: var(--edge-line);
   overflow: hidden auto;
   resize: none;
   scrollbar-width: none;
@@ -99,6 +100,7 @@
   border-radius: var(--round);
   background: var(--table-lit);
   color: var(--on-paint);
+  box-shadow: var(--edge-line);
   font-weight: 640;
 }
 .writing-foot .writing-add {

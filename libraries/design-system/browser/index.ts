@@ -22,6 +22,7 @@ export { bestOf, equalPart, oneUpTo, withoutGaps } from "./placement/packing.ts"
 export { type Box, keepInside, placeBeside, windowBox } from "./placement/place-beside.ts";
 export { clamp } from "./scale.ts";
 export { softEnd } from "./scroll-fade.ts";
+export { colorRule } from "./theme/colors.ts";
 export { isStill, tokenOf, unitOf } from "./theme/computed-style.ts";
 export { letterRules } from "./theme/fonts.ts";
 export { withinTime } from "./timeout.ts";

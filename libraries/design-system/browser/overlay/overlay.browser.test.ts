@@ -272,3 +272,27 @@ test("A key in a closed root of another page had no way to its styles.", inBrows
   });
   assert.deepEqual(seen, ["inline-flex", "0px"]);
 });
+
+test("a canvas can paint with every color of the light set", inBrowser, async (t) => {
+  const page = await openExample(t);
+  const refused = await page.evaluate(async () => {
+    const { colorRule, make, tokenOf }: typeof import("../index.ts") = Reflect.get(
+      globalThis,
+      "parts",
+    );
+    const host = make("div");
+    const root = host.attachShadow({ mode: "closed" });
+    root.adoptedStyleSheets = [await new CSSStyleSheet().replace(colorRule(":host", "light"))];
+    document.body.append(host);
+    const ramp = document
+      .createElement("canvas")
+      .getContext("2d")
+      ?.createLinearGradient(0, 0, 1, 0);
+    const { default: light } = await import(`${location.origin}/theme/light-colors.json`);
+    return Object.entries(light).filter(([name, color]) => {
+      ramp?.addColorStop(0, tokenOf(host, name));
+      return tokenOf(host, name) !== color;
+    });
+  });
+  assert.deepEqual(refused, []);
+});
