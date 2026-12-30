@@ -7,7 +7,6 @@ import { house, openRepository, type Repository, readCapability } from "../repos
 const help = `Lists every library and tool.
 
   npm run list
-  npm run list -- --root <a private repository>
 `;
 
 type Row = readonly string[];
@@ -32,6 +31,6 @@ function listCapabilities(repository: Repository): string {
   return table("Capabilities", header, rows);
 }
 
-const { values } = readCommandLine({ root: { type: "string", default: house } }, help);
-const repository = openRepository(values.root);
+readCommandLine({}, help);
+const repository = openRepository(house);
 process.stdout.write(listCapabilities(repository));

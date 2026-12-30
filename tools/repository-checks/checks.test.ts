@@ -5,7 +5,6 @@ import test from "node:test";
 
 import { whatIsPersonal } from "./checks/publishing.ts";
 import { generate } from "./generate.ts";
-import { list } from "./open-projects/known-violations.ts";
 import { house, listFiles, readText } from "./repository.ts";
 import { askGit, run } from "./run.ts";
 import {
@@ -21,7 +20,7 @@ import {
 
 const picture = Buffer.from("89504e470d0a1a0a0000000d49484452", "hex");
 
-const { accepts, refuses, good, workshop, elsewhere, inspectAfter } = tryChecks((root) => {
+const { accepts, refuses, good, workshop, inspectAfter } = tryChecks((root) => {
   addLibraryWithPicture(root, "kites");
   addTool(root, "counting");
 });
@@ -480,29 +479,6 @@ refuses(
   /film\.mp4 in commit \w{8} is 11\.0 MB/,
   twoCommits((root) => put(root, "libraries/kites/browser/film.mp4", Buffer.alloc(11_000_000))),
 );
-test("a repository with its own layout can run just the code checks", () => {
-  const root = mkdtempSync(join(elsewhere, "code-"));
-  askGit(root, "init", "--quiet");
-  const checkCode = () =>
-    run(
-      "node",
-      [join(house, "tools/repository-checks/commands/check.ts"), "--root", root, "--only", "code"],
-      { cwd: house },
-    );
-  const one = "pages/paper-moon/wing.ts";
-  const other = "pages/boats/sail.ts";
-  const body = Array.from({ length: 10 }, (_, step) => `fold${step}();`).join("\n");
-  put(root, one, `${body}\nconst usualPort = 4730;`);
-  put(root, other, `${body}\n\nopen({ port: 4730 });`);
-  const refused = checkCode();
-  assert.equal(refused.status, 1);
-  assert.match(refused.output, /port 4730/);
-  assert.match(refused.output, /same 10 lines/);
-  put(root, other, body);
-  put(root, list, { [one]: { copiedLines: 10 }, [other]: { copiedLines: 10 } });
-  const accepted = checkCode();
-  assert.equal(accepted.status, 0, accepted.output);
-});
 refuses("a picture hidden in code", /picture, a sound or a font is hidden inside text/, (root) =>
   put(
     root,
@@ -535,19 +511,9 @@ refuses(
   editRecord([recordOwner, "SPDX-FileCopyrightText: unknown"]),
 );
 refuses(
-  "an asset record with an external URL marked as LicenseRef-Not-Chosen",
-  /came from a web address, but uses LicenseRef-Not-Chosen/,
-  editRecord([recordLicense, notLicensed], [recordSource, "madeFrom: https://example.com/a.svg"]),
-);
-refuses(
-  "our own picture without a license where everybody can read it",
-  /uses LicenseRef-Not-Chosen, which is only for private repositories/,
+  "our own picture without a license",
+  /has the license "LicenseRef-Not-Chosen", which is not on the list/,
   editRecord([recordLicense, notLicensed]),
-);
-accepts(
-  "our own picture without a license in a private repository",
-  editRecord([recordLicense, notLicensed]),
-  elsewhere,
 );
 accepts(
   "a third-party web asset with a real redistributable license and maker",

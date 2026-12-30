@@ -1,14 +1,12 @@
-import { basename, dirname, join } from "node:path";
+import { dirname, join } from "node:path";
 
 import type { Report } from "../report.ts";
 import {
-  isCopy,
   isOfFormats,
   type Piece,
   type Repository,
   readText,
   scope,
-  sharedPartIn,
   textFilesIn,
 } from "../repository.ts";
 
@@ -21,14 +19,12 @@ export function checkBorrowing(repository: Repository, report: Report): void {
     const paths = textFilesIn(repository, owner.folder);
     for (const path of paths.filter((one) => !isOfFormats(one))) {
       const text = readText(repository.root, path);
-      checkPaths(repository, { owner, path, text }, report);
+      checkPaths({ owner, path, text }, report);
       checkCardsAskForPackages(repository, { owner, path, text }, report);
     }
   }
 }
 
-const manifests = ["package.json", "package-lock.json"];
-const settingsOfServer = "vite.config.ts";
 const scopedNameParts = 2;
 
 interface File {
@@ -58,31 +54,23 @@ function checkCardsAskForPackages(
   }
 }
 
-function checkPaths(repository: Repository, file: File, report: Report): void {
-  const { root, everyoneCanRead } = repository;
+function checkPaths(file: File, report: Report): void {
   const { owner, path, text } = file;
-  const linksParts = !everyoneCanRead && manifests.includes(basename(path));
-  const opensCopy = !everyoneCanRead && basename(path) === settingsOfServer;
   for (const [, target = ""] of text.matchAll(/["'`(:=\s]((?:\.\/)?\.\.\/[^"'`)\s,]*)/g)) {
     const reached = join(dirname(path), target);
     const allowed =
       `${reached}/`.startsWith(`${owner.folder}/`) ||
       reached.endsWith(".schema.json") ||
-      reached.startsWith(join(dirname(owner.folder), "schemas")) ||
-      (linksParts && sharedPartIn(join(root, reached))) ||
-      (opensCopy && isCopy(join(root, reached)));
+      reached.startsWith(join(dirname(owner.folder), "schemas"));
     if (!allowed) {
-      report.refuse(path, `reaches outside its own folder: ${target}`, instead(owner, reached));
+      report.refuse(path, `reaches outside its own folder: ${target}`, instead(reached));
     }
   }
 }
 
-function instead({ folder }: Piece, reached: string): string {
-  const [, before = "", home = "", part] = /^(.*?)\b(libraries|tools)\/([^/]+)/.exec(reached) ?? [];
-  if (!part) {
-    return shareThroughLibrary;
-  }
-  return before === ""
+function instead(reached: string): string {
+  const [, part] = /^(?:libraries|tools)\/([^/]+)/.exec(reached) ?? [];
+  return part
     ? `Ask for the tool by its name in package.json, such as "${scope}${part}": "*"`
-    : `Link the tool and import it by its name: npm install ${before}${home}/${part} --workspace ${folder}. See README.md`;
+    : shareThroughLibrary;
 }

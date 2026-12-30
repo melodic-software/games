@@ -27,7 +27,7 @@ export function checkLayout(repository: Repository, report: Report): void {
   checkLinks(repository, report);
 }
 
-export function checkLinks({ root, files }: CodeFiles, report: Report): void {
+function checkLinks({ root, files }: CodeFiles, report: Report): void {
   for (const path of files) {
     if (!lstatSync(join(root, path)).isFile()) {
       report.refuse(
@@ -39,7 +39,7 @@ export function checkLinks({ root, files }: CodeFiles, report: Report): void {
   }
 }
 
-function checkRoot({ files, everyoneCanRead }: Repository, report: Report): void {
+function checkRoot({ files }: Repository, report: Report): void {
   const top = new Set(
     files.filter((path) => path.includes("/")).map((path) => path.split("/")[0] ?? ""),
   );
@@ -53,7 +53,7 @@ function checkRoot({ files, everyoneCanRead }: Repository, report: Report): void
     }
   }
   const loose = files.filter((path) => !path.includes("/") && !matches(path, layout.rootFiles));
-  for (const path of everyoneCanRead ? loose : []) {
+  for (const path of loose) {
     report.refuse(
       path,
       "lies loose at the top, where everybody sees it first. Private notes end up there by accident",

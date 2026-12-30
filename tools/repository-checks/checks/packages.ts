@@ -1,5 +1,4 @@
 import { isBuiltin } from "node:module";
-import { resolve } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 
 import { importsIn, isCode } from "../imports.ts";
@@ -12,7 +11,6 @@ import {
   readJson,
   readText,
   scope,
-  sharedPartIn,
 } from "../repository.ts";
 
 const kinds = ["dependencies", "devDependencies", "peerDependencies", "optionalDependencies"];
@@ -63,28 +61,15 @@ const askedBy = ({ manifest }: Package): Map<string, string> =>
 function checkAsked(repository: Repository, one: Package, report: Report): void {
   const path = `${one.folder}/package.json`;
   for (const [name, version] of askedBy(one)) {
-    const tool =
-      repository.packages.find((other) => other.name === name) ??
-      partLinkedByPath(repository, { one, name, version });
+    const tool = repository.packages.find((other) => other.name === name);
     if (!tool && name.startsWith(scope) && !version.startsWith("https://")) {
       report.refuse(
         path,
         `asks for ${name}, which is no tool in libraries/ or tools/. npm would look for a stranger's package of that name`,
-        `Correct the name. A private repository links the part: npm install <this repository>/libraries/<part> --workspace ${one.folder}`,
+        "Correct the name",
       );
     }
   }
-}
-
-function partLinkedByPath(
-  { root, everyoneCanRead }: Repository,
-  { one, name, version }: { one: Package; name: string; version: string },
-) {
-  if (everyoneCanRead || !version.startsWith("file:")) {
-    return undefined;
-  }
-  const part = sharedPartIn(resolve(root, one.folder, version.slice("file:".length)));
-  return part?.name === name ? part : undefined;
 }
 
 /** The clean copy finds packages that a neighbor asked for, so what is imported is compared by name. */

@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
-import { cpSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
-import { join, relative } from "node:path";
+import { cpSync, mkdtempSync, rmSync } from "node:fs";
+import { join } from "node:path";
 import test from "node:test";
 
-import { openRepository, readJson } from "../repository.ts";
+import { openRepository } from "../repository.ts";
 import {
   addCommand,
   addLibraryWithPicture,
@@ -15,13 +15,12 @@ import {
 } from "../try-checks.ts";
 import { realUsers } from "./uses.ts";
 
-const { accepts, refuses, inspectAfter, good, workshop, elsewhere } = tryChecks((root) => {
+const { accepts, refuses, inspectAfter, good, workshop } = tryChecks((root) => {
   addLibraryWithPicture(root, "kites");
   addLibraryWithPicture(root, "lamps");
   addTool(root, "counting");
 });
 const part = "libraries/counting";
-const kites = "libraries/kites";
 
 refuses(
   "files that import each other, also through a third",
@@ -381,94 +380,22 @@ for (const [name, path, text] of [
   });
 }
 
-const pathFromKites = (root: string, path: string): string =>
-  relative(join(root, kites, "browser"), join(root, path));
-const linkPart = (root: string, path = "libraries/counting"): void => {
-  const copy = join(root, "../copy");
-  mkdirSync(copy, { recursive: true });
-  cpSync(join(good, "libraries"), join(copy, "libraries"), { recursive: true });
-  put(copy, "tools/repository-checks/commands/check.ts", "");
-  rmSync(join(root, "libraries/counting"), { recursive: true });
-  usesPart(root, "libraries/kites", `file:${relative(join(root, kites), join(copy, path))}`);
-};
-const letServerRead = (root: string, path: string): void =>
-  put(
-    root,
-    "libraries/kites/browser/vite.config.ts",
-    `export default ["${pathFromKites(root, path)}"];\n`,
+test("a library that names another part by its path", async () => {
+  const told = await inspectAfter((root) => {
+    put(root, "libraries/kites/browser/wind.ts", 'import "../../counting/core/index.ts";\n');
+    merge(root, "libraries/kites/package.json", { config: { settings: "../../docs/wind.json" } });
+  });
+  assert.match(told, /outside its own folder: \S+counting\S+ Ask for the tool by its name/);
+  assert.match(
+    told,
+    /outside its own folder: \S+wind\.json\. Move the part both need to libraries\//,
   );
-accepts(
-  "a private repository that links a part, and lets its server read the copy",
-  (root) => {
-    linkPart(root);
-    letServerRead(root, "../copy");
-  },
-  elsewhere,
-);
-accepts(
-  "a private repository that links a part whose package lies at its top",
-  (root) => {
-    linkPart(root);
-    addWholeTool(join(root, "../copy"), "flags");
-    merge(root, "libraries/kites/package.json", {
-      dependencies: {
-        "@melodic-software/flags": `file:${relative(join(root, kites), join(root, "../copy", whole))}`,
-      },
-    });
-    put(
-      root,
-      "libraries/kites/browser/count.ts",
-      'export { highest } from "@melodic-software/flags";\n',
-    );
-  },
-  elsewhere,
-);
-test("a private repository that names a linked part by its path outside its package.json", async () => {
-  const told = await inspectAfter((root) => {
-    linkPart(root);
-    const target = pathFromKites(root, "../copy/libraries/counting");
-    put(root, "libraries/kites/browser/wind.json", { part: target });
-  }, elsewhere);
-  assert.match(told, /wind\.json reaches outside its own folder/);
 });
 refuses(
-  "a public library that links a part by its path",
-  /reaches outside its own folder: \.\.[\s\S]*asks for @melodic-software\/counting, which is no tool/,
-  (root) => linkPart(root),
-);
-refuses(
-  "a public library that lets its server read a copy",
-  /vite\.config\.ts reaches outside/,
-  (root) => {
-    linkPart(root);
-    letServerRead(root, "../copy");
-  },
-);
-test("a private repository that links a part and goes around its door, or links something else", async () => {
-  const told = await inspectAfter((root) => {
-    linkPart(root, "libraries/counting/core");
-    const copy = pathFromKites(root, "../copy");
-    put(
-      root,
-      "libraries/kites/browser/wind.ts",
-      `import "${copy}/libraries/counting/core/a.ts";\n`,
-    );
-    put(root, "libraries/kites/browser/wind.json", { copy });
-    letServerRead(root, "../other");
-  }, elsewhere);
-  assert.match(told, /asks for @melodic-software\/counting, which is no tool/);
-  assert.match(told, /wind\.ts reaches outside .* npm install \.\.\/copy\/libraries\/counting/);
-  assert.match(told, /wind\.json reaches outside/);
-  assert.match(told, /vite\.config\.ts reaches outside its own folder: \S+\/other/);
-});
-test("a private repository that links a part under another name", async () => {
-  const told = await inspectAfter((root) => {
-    linkPart(root);
-    const { dependencies } = readJson(root, "libraries/kites/package.json");
-    const path = dependencies["@melodic-software/counting"];
+  "a library that asks for another part by its path",
+  /asks for @melodic-software\/numbers, which is no tool in libraries\/ or tools\//,
+  (root) =>
     merge(root, "libraries/kites/package.json", {
-      dependencies: { "@melodic-software/numbers": path },
-    });
-  }, elsewhere);
-  assert.match(told, /asks for @melodic-software\/numbers, which is no tool/);
-});
+      dependencies: { "@melodic-software/numbers": "file:../counting" },
+    }),
+);

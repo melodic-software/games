@@ -12,7 +12,7 @@ function cycleThrough(first: string, second: string) {
     { name: "timing", folder: "libraries/timing", manifest: { [second]: { counting: "*" } } },
   ];
   const capabilities = packages.map(({ folder }) => folder);
-  const repository = { root: "", files: [], everyoneCanRead: true, capabilities, packages };
+  const repository = { root: "", files: [], capabilities, packages };
   return (options?: Parameters<typeof checkCircles>[2]) => {
     const report = new Report();
     checkCircles(repository, report, options);

@@ -10,7 +10,7 @@ import {
   realpathSync,
   type Stats,
 } from "node:fs";
-import { basename, isAbsolute, join, matchesGlob, relative, resolve, sep } from "node:path";
+import { basename, isAbsolute, join, matchesGlob, relative } from "node:path";
 
 import layout from "./layout.json" with { type: "json" };
 import { type Outgoing, whatIsCheckedOut } from "./outgoing-commits.ts";
@@ -53,11 +53,10 @@ export interface Repository {
   readonly capabilities: string[];
   readonly pieces: Piece[];
   readonly packages: Package[];
-  readonly everyoneCanRead: boolean;
   readonly outgoing: Outgoing;
 }
 
-export type CodeFiles = Pick<Repository, "root" | "files" | "everyoneCanRead">;
+export type CodeFiles = Pick<Repository, "root" | "files">;
 
 export const readText = (root: string, path: string): string =>
   readFileSync(join(root, path), "utf8");
@@ -125,24 +124,7 @@ export function makeScratchFolder(root: string, prefix: string): string {
   return mkdtempSync(join(scratch, prefix));
 }
 
-/** This repository and every copy of it are public. Any other one is taken for somebody's private repository. */
-export function isPublic(root: string): boolean {
-  return isInside(house, realpathSync(root)) || isCopy(root);
-}
-
-export const isCopy = (root: string): boolean =>
-  existsSync(join(root, "tools/repository-checks/commands/check.ts"));
-
 export const sharedFolder = /^(?:libraries|tools)\//;
-
-/** Which shared part lies in this folder, when a private repository asks for it by its path in a copy of this one. */
-export function sharedPartIn(folder: string): { name: string; host: string } | undefined {
-  const copy = ["../..", "../../.."].map((up) => resolve(folder, up)).find(isCopy);
-  const path = copy === undefined ? "" : relative(copy, folder).replaceAll(sep, "/");
-  return copy !== undefined && sharedFolder.test(path) && existsSync(join(folder, "package.json"))
-    ? { name: readJson(folder, "package.json").name, host: hostOf(copy, path) }
-    : undefined;
-}
 
 export function listFiles(
   root: string,
@@ -226,7 +208,6 @@ export function openRepository(root: string, outgoing = whatIsCheckedOut(root)):
     pieces,
     packages,
     capabilities: foldersThatMatch(files, capabilityFolder),
-    everyoneCanRead: isPublic(root),
     outgoing,
   };
 }
