@@ -1,3 +1,10 @@
+import {
+  installBodyOf,
+  normalizeInstallHint,
+  requireCleanField,
+  sanitizeText,
+} from "./preflight-text.ts";
+
 export const EXIT_PRECONDITION = 2;
 
 export type CapabilityMode =
@@ -56,36 +63,30 @@ export interface MissingDependency {
   readonly exitCode: typeof EXIT_PRECONDITION;
 }
 
+interface BaseCheck {
+  readonly id: string;
+  readonly name: string;
+}
+
 export type DependencyCheck =
-  | {
-      readonly id: string;
-      readonly name: string;
+  | (BaseCheck & {
       readonly mode: CapabilityMode;
       readonly status: "available";
       readonly version?: string | undefined;
       readonly resolvedPath?: string | undefined;
-    }
-  | {
-      readonly id: string;
-      readonly name: string;
-      readonly mode: "opt_in_fail_fast";
-      readonly status: "skipped";
-    }
-  | {
-      readonly id: string;
-      readonly name: string;
+    })
+  | (BaseCheck & { readonly mode: "opt_in_fail_fast"; readonly status: "skipped" })
+  | (BaseCheck & {
       readonly mode: "preferred_graceful_degrade";
       readonly status: "degraded";
       readonly reason: string;
       readonly advisory: CapabilityAdvisory;
-    }
-  | {
-      readonly id: string;
-      readonly name: string;
+    })
+  | (BaseCheck & {
       readonly mode: "required_fail_fast" | "opt_in_fail_fast";
       readonly status: "missing";
       readonly failure: MissingDependency;
-    };
+    });
 
 export type PreflightOutcome =
   | {
@@ -104,23 +105,56 @@ export type PreflightOutcome =
       readonly message: string;
     };
 
-function normalizeInstallHint(installHint: string): string {
-  const trimmed = installHint.trim();
-  return /^install:/i.test(trimmed) ? trimmed : `Install: ${trimmed}`;
+function validateSpecs(specs: readonly DependencySpec[]): void {
+  const seenIds = new Set<string>();
+  for (const spec of specs) {
+    const id = requireCleanField(spec.id, "id", String(spec.id));
+    if (seenIds.has(id)) {
+      throw new Error(`Duplicate dependency spec id "${id}".`);
+    }
+    seenIds.add(id);
+    requireCleanField(spec.name, "name", id);
+    requireCleanField(spec.purpose, "purpose", id);
+    const hint = requireCleanField(spec.installHint, "installHint", id);
+    if (installBodyOf(hint).length === 0) {
+      throw new Error(
+        `Invalid dependency spec (${id}): "installHint" must include installation instructions.`,
+      );
+    }
+    if (spec.mode === "preferred_graceful_degrade") {
+      requireCleanField(spec.fallback, "fallback", id);
+      requireCleanField(spec.tradeOff, "tradeOff", id);
+    }
+  }
+}
+
+function parseProbeResult(raw: unknown): ProbeResult {
+  if (typeof raw !== "object" || raw === null) {
+    return { available: false, detail: "probe returned a malformed result" };
+  }
+  const rec = raw as Record<string, unknown>;
+  if (typeof rec.available !== "boolean") {
+    return { available: false, detail: "probe returned a malformed result" };
+  }
+  const version = typeof rec.version === "string" ? sanitizeText(rec.version) : undefined;
+  const resolvedPath =
+    typeof rec.resolvedPath === "string" ? sanitizeText(rec.resolvedPath) : undefined;
+  const detail = typeof rec.detail === "string" ? sanitizeText(rec.detail) : undefined;
+  return {
+    available: rec.available,
+    ...(version ? { version } : {}),
+    ...(resolvedPath ? { resolvedPath } : {}),
+    ...(detail ? { detail } : {}),
+  };
 }
 
 async function runProbeSafely(probe: DependencyProbe): Promise<ProbeResult> {
   try {
-    return await probe();
+    return parseProbeResult(await probe());
   } catch (thrown) {
-    const detail = thrown instanceof Error ? thrown.message : String(thrown);
+    const detail = sanitizeText(thrown instanceof Error ? thrown.message : String(thrown));
     return { available: false, detail: detail || "probe failed" };
   }
-}
-
-function unavailableReason(spec: DependencySpec, result: ProbeResult): string {
-  const detail = result.detail?.trim();
-  return detail && detail.length > 0 ? detail : `${spec.name} is not available`;
 }
 
 async function evaluateDependency(spec: DependencySpec): Promise<DependencyCheck> {
@@ -138,7 +172,7 @@ async function evaluateDependency(spec: DependencySpec): Promise<DependencyCheck
       ...(result.resolvedPath === undefined ? {} : { resolvedPath: result.resolvedPath }),
     };
   }
-  const reason = unavailableReason(spec, result);
+  const reason = result.detail || `${spec.name} is not available`;
   if (spec.mode === "preferred_graceful_degrade") {
     const advisory: CapabilityAdvisory = {
       code: "preferred_unavailable",
@@ -148,14 +182,7 @@ async function evaluateDependency(spec: DependencySpec): Promise<DependencyCheck
       tradeOff: spec.tradeOff,
       installHint: spec.installHint,
     };
-    return {
-      id: spec.id,
-      name: spec.name,
-      mode: spec.mode,
-      status: "degraded",
-      reason,
-      advisory,
-    };
+    return { id: spec.id, name: spec.name, mode: spec.mode, status: "degraded", reason, advisory };
   }
   const failure: MissingDependency = {
     id: spec.id,
@@ -166,29 +193,25 @@ async function evaluateDependency(spec: DependencySpec): Promise<DependencyCheck
     installHint: spec.installHint,
     exitCode: EXIT_PRECONDITION,
   };
-  return {
-    id: spec.id,
-    name: spec.name,
-    mode: spec.mode,
-    status: "missing",
-    failure,
-  };
+  return { id: spec.id, name: spec.name, mode: spec.mode, status: "missing", failure };
 }
 
 export function formatMissingDependency(missing: MissingDependency): string {
   const qualifier = missing.mode === "opt_in_fail_fast" ? "opt-in" : "required";
-  return `Missing ${qualifier} dependency "${missing.name}" (${missing.purpose}): ${missing.reason}\n${normalizeInstallHint(missing.installHint)}`;
+  const reason = sanitizeText(missing.reason) || "unavailable";
+  return `Missing ${qualifier} dependency "${sanitizeText(missing.name)}" (${sanitizeText(missing.purpose)}): ${reason}\n${normalizeInstallHint(missing.installHint)}`;
 }
 
 export function formatCapabilityAdvisory(advisory: CapabilityAdvisory): string {
-  return `advisory [${advisory.code}]: ${advisory.preferred} unavailable (${advisory.reason}); falling back to ${advisory.fallback}. Trade-off: ${advisory.tradeOff}. ${normalizeInstallHint(advisory.installHint)}`;
+  const reason = sanitizeText(advisory.reason) || "unavailable";
+  return `advisory [${advisory.code}]: ${sanitizeText(advisory.preferred)} unavailable (${reason}); falling back to ${sanitizeText(advisory.fallback)}. Trade-off: ${sanitizeText(advisory.tradeOff)}. ${normalizeInstallHint(advisory.installHint)}`;
 }
 
 export async function runPreflight(specs: readonly DependencySpec[]): Promise<PreflightOutcome> {
+  validateSpecs(specs);
   const checks: DependencyCheck[] = [];
   const missing: MissingDependency[] = [];
   const advisories: CapabilityAdvisory[] = [];
-
   for (const spec of specs) {
     const check = await evaluateDependency(spec);
     checks.push(check);
@@ -198,7 +221,6 @@ export async function runPreflight(specs: readonly DependencySpec[]): Promise<Pr
       advisories.push(check.advisory);
     }
   }
-
   if (missing.length > 0) {
     return {
       ok: false,
@@ -209,12 +231,5 @@ export async function runPreflight(specs: readonly DependencySpec[]): Promise<Pr
       message: missing.map(formatMissingDependency).join("\n"),
     };
   }
-
-  return {
-    ok: true,
-    exitCode: 0,
-    checks,
-    missing: [],
-    advisories,
-  };
+  return { ok: true, exitCode: 0, checks, missing: [], advisories };
 }

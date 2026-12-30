@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
 
@@ -238,12 +238,25 @@ function assertAvailableCheck(
 }
 
 test("preflight module has zero external or node:* imports and resolves via package subpath", () => {
-  const source = readFileSync(join(import.meta.dirname, "preflight.ts"), "utf8");
-  assert.doesNotMatch(source, /(?:^|[^\w$])import\s+['"]/m);
-  assert.doesNotMatch(source, /(?:^|[^\w$])(?:import|export)\s+[^;]*\bfrom\s*['"]/m);
-  assert.doesNotMatch(source, /\bimport\s*\(/);
-  assert.doesNotMatch(source, /\brequire\s*\(/);
-  assert.doesNotMatch(source, /["']node:/);
+  const coreFiles = readdirSync(import.meta.dirname).filter(
+    (name) => name.endsWith(".ts") && !name.endsWith(".test.ts"),
+  );
+  assert.ok(coreFiles.includes("preflight.ts"));
+  for (const file of coreFiles) {
+    const source = readFileSync(join(import.meta.dirname, file), "utf8");
+    assert.doesNotMatch(source, /\bimport\s*\(/);
+    assert.doesNotMatch(source, /\brequire\s*\(/);
+    assert.doesNotMatch(source, /["']node:/);
+    for (const match of source.matchAll(
+      /(?:^|[^\w$])(?:import|export)\s+[\s\S]*?\bfrom\s*['"]([^'"]+)['"]/gm,
+    )) {
+      const specifier = match[1] as string;
+      assert.ok(
+        specifier.startsWith("./") && !specifier.includes(".."),
+        `${file} must not import external or parent module "${specifier}"`,
+      );
+    }
+  }
 
   assert.equal(subpathExports.EXIT_PRECONDITION, EXIT_PRECONDITION);
   assert.equal(subpathExports.runPreflight, runPreflight);
@@ -327,4 +340,271 @@ test("PBT (c): all-available dependencies emit 0 advisories and uninvoked opt-in
       assertAvailableCheck(cases[idx], outcome.checks[idx]);
     }
   }
+});
+
+test("rejects duplicate IDs, empty fields, missing preferred fallback/tradeOff, bare installHint, and control chars before probing", async () => {
+  let probesRun = 0;
+  const countingProbe = (): ProbeResult => {
+    probesRun += 1;
+    return { available: true };
+  };
+  const validSpec: DependencySpec = {
+    id: "gh",
+    name: "gh",
+    mode: "required_fail_fast",
+    purpose: "GitHub CLI",
+    installHint: "brew install gh",
+    probe: countingProbe,
+  };
+
+  await assert.rejects(runPreflight([validSpec, { ...validSpec }]), /Duplicate dependency spec id/);
+
+  const otherValid: DependencySpec = { ...validSpec, id: "other" };
+  const invalidCases: DependencySpec[] = [
+    { ...otherValid, id: "   " },
+    { ...otherValid, name: "" },
+    { ...otherValid, purpose: "\t" },
+    { ...otherValid, installHint: "" },
+    { ...otherValid, installHint: "   " },
+    { ...otherValid, installHint: "Install:   " },
+    { ...otherValid, id: "gh\nspoof" },
+    { ...otherValid, name: "gh\x1b[31m" },
+    { ...otherValid, installHint: "brew install gh\r\nrm -rf /" },
+    {
+      id: "pref-empty-fb",
+      name: "gitleaks",
+      mode: "preferred_graceful_degrade",
+      purpose: "secret scanning",
+      installHint: "brew install gitleaks",
+      fallback: "   ",
+      tradeOff: "skips RE2",
+      probe: countingProbe,
+    },
+    {
+      id: "pref-undef-fb",
+      name: "gitleaks",
+      mode: "preferred_graceful_degrade",
+      purpose: "secret scanning",
+      installHint: "brew install gitleaks",
+      fallback: undefined as unknown as string,
+      tradeOff: "skips RE2",
+      probe: countingProbe,
+    },
+    {
+      id: "pref-empty-tradeoff",
+      name: "gitleaks",
+      mode: "preferred_graceful_degrade",
+      purpose: "secret scanning",
+      installHint: "brew install gitleaks",
+      fallback: "bundled catalog",
+      tradeOff: "",
+      probe: countingProbe,
+    },
+    {
+      id: "pref-ctrl-tradeoff",
+      name: "gitleaks",
+      mode: "preferred_graceful_degrade",
+      purpose: "secret scanning",
+      installHint: "brew install gitleaks",
+      fallback: "bundled catalog",
+      tradeOff: "slower\x07beep",
+      probe: countingProbe,
+    },
+  ];
+
+  for (const invalidSpec of invalidCases) {
+    await assert.rejects(runPreflight([validSpec, invalidSpec]), /Invalid dependency spec/);
+  }
+  assert.equal(probesRun, 0);
+
+  assert.throws(
+    () =>
+      formatMissingDependency({
+        id: "gh",
+        name: "gh",
+        mode: "required_fail_fast",
+        purpose: "CLI",
+        reason: "missing",
+        installHint: "Install:  ",
+        exitCode: EXIT_PRECONDITION,
+      }),
+    /non-empty installation instructions/,
+  );
+  assert.throws(
+    () =>
+      formatCapabilityAdvisory({
+        code: "preferred_unavailable",
+        preferred: "gitleaks",
+        fallback: "catalog",
+        reason: "missing",
+        tradeOff: "no RE2",
+        installHint: "  ",
+      }),
+    /non-empty installation instructions/,
+  );
+});
+
+test("sanitizes ANSI escapes and control chars in probe details, thrown errors, and direct formatter calls, and handles malformed ProbeResult", async () => {
+  const hasControl = (text: string): boolean => {
+    for (let idx = 0; idx < text.length; idx += 1) {
+      const code = text.charCodeAt(idx);
+      if (code <= 0x1f || (code >= 0x7f && code <= 0x9f)) {
+        return true;
+      }
+    }
+    return false;
+  };
+
+  const specs: DependencySpec[] = [
+    {
+      id: "first-degraded",
+      name: "gitleaks",
+      mode: "preferred_graceful_degrade",
+      purpose: "scanning",
+      installHint: "brew install gitleaks",
+      fallback: "bundled catalog",
+      tradeOff: "skips RE2 heuristics",
+      probe: () => ({
+        available: false,
+        detail: "\x1b[31mred error\x1b[0m\r\nspoofed line\x07",
+      }),
+    },
+    {
+      id: "second-thrown",
+      name: "ffmpeg",
+      mode: "required_fail_fast",
+      purpose: "video decoding",
+      installHint: "apt install ffmpeg",
+      probe: () => {
+        throw new Error("\x1b]0;evil-title\x07boom\nnext\x7fline");
+      },
+    },
+    {
+      id: "third-malformed",
+      name: "tesseract",
+      mode: "opt_in_fail_fast",
+      invoked: true,
+      purpose: "OCR",
+      installHint: "apt install tesseract-ocr",
+      probe: () => null as unknown as ProbeResult,
+    },
+  ];
+
+  const outcome = await runPreflight(specs);
+  assert.equal(outcome.ok, false);
+  assert.equal(outcome.exitCode, EXIT_PRECONDITION);
+  assert.deepEqual(
+    outcome.checks.map((item) => item.id),
+    ["first-degraded", "second-thrown", "third-malformed"],
+  );
+  assert.deepEqual(
+    outcome.missing.map((item) => item.id),
+    ["second-thrown", "third-malformed"],
+  );
+  assert.equal(outcome.advisories.length, 1);
+
+  const advisory = outcome.advisories[0] as CapabilityAdvisory;
+  assert.equal(hasControl(advisory.reason), false);
+  assert.equal(advisory.reason, "red error spoofed line");
+
+  const formattedAdvisory = formatCapabilityAdvisory({
+    ...advisory,
+    preferred: "\x1b[33mgitleaks\x1b[0m",
+    fallback: "catalog\nspoof",
+    tradeOff: "slower\r\x07mode",
+  });
+  assert.equal(hasControl(formattedAdvisory), false);
+  assert.ok(formattedAdvisory.includes("gitleaks"));
+  assert.ok(formattedAdvisory.includes("catalog spoof"));
+
+  const thrownFailure = outcome.missing[0];
+  const malformedFailure = outcome.missing[1];
+  assert.ok(thrownFailure && malformedFailure);
+  assert.equal(hasControl(thrownFailure.reason), false);
+  assert.equal(thrownFailure.reason, "boom nextline");
+  assert.equal(malformedFailure.reason, "probe returned a malformed result");
+
+  const formattedMissing = formatMissingDependency({
+    ...thrownFailure,
+    name: "ffmpeg\x1b[1m\nfake",
+    purpose: "video\rdecode",
+    installHint: "apt install\tffmpeg\x1b[0m",
+  });
+  const missingLines = formattedMissing.split("\n");
+  assert.equal(missingLines.length, 2);
+  assert.equal(hasControl(missingLines[0] as string), false);
+  assert.equal(hasControl(missingLines[1] as string), false);
+  assert.equal(missingLines[1], "Install: apt install ffmpeg");
+});
+
+test("preserves exact spec evaluation ordering across checks, advisories, and missing arrays", async () => {
+  const order: string[] = [];
+  const specs: DependencySpec[] = [
+    {
+      id: "alpha",
+      name: "alpha",
+      mode: "preferred_graceful_degrade",
+      purpose: "first",
+      installHint: "brew install alpha",
+      fallback: "fallback-a",
+      tradeOff: "tradeoff-a",
+      probe: async () => {
+        order.push("alpha");
+        return { available: false, detail: "missing alpha" };
+      },
+    },
+    {
+      id: "beta",
+      name: "beta",
+      mode: "opt_in_fail_fast",
+      invoked: false,
+      purpose: "second",
+      installHint: "brew install beta",
+      probe: () => {
+        order.push("beta");
+        return { available: false };
+      },
+    },
+    {
+      id: "gamma",
+      name: "gamma",
+      mode: "required_fail_fast",
+      purpose: "third",
+      installHint: "brew install gamma",
+      probe: async () => {
+        order.push("gamma");
+        return { available: true, version: "2.0.0" };
+      },
+    },
+    {
+      id: "delta",
+      name: "delta",
+      mode: "preferred_graceful_degrade",
+      purpose: "fourth",
+      installHint: "brew install delta",
+      fallback: "fallback-d",
+      tradeOff: "tradeoff-d",
+      probe: () => {
+        order.push("delta");
+        return { available: false, detail: "missing delta" };
+      },
+    },
+  ];
+
+  const outcome = await runPreflight(specs);
+  assert.equal(outcome.ok, true);
+  assert.deepEqual(order, ["alpha", "gamma", "delta"]);
+  assert.deepEqual(
+    outcome.checks.map((item) => [item.id, item.status]),
+    [
+      ["alpha", "degraded"],
+      ["beta", "skipped"],
+      ["gamma", "available"],
+      ["delta", "degraded"],
+    ],
+  );
+  assert.deepEqual(
+    outcome.advisories.map((item) => item.preferred),
+    ["alpha", "delta"],
+  );
 });
