@@ -53,3 +53,20 @@ export function exitCodeForError(error: unknown): number {
   }
   return 1;
 }
+
+export function formatGhFailure(
+  args: readonly string[],
+  detail: string,
+  noEffect = false,
+): DiagnosticError {
+  const lower = detail.toLowerCase();
+  if (args[0] === "event" && lower.includes("unknown command")) {
+    return new DiagnosticError(
+      "PRECONDITION_FAILED",
+      `gh event listen is unavailable (${detail}).`,
+      "Enable the GitHub CLI event subscriptions preview for this account.",
+    );
+  }
+  const message = `gh ${args[0] ?? ""} failed: ${detail}`;
+  return new DiagnosticError("UPSTREAM_FAILED", message, undefined, { noEffect });
+}

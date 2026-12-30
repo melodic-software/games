@@ -1,3 +1,6 @@
+import type { CooldownLatchPort } from "./cooldown-latch.ts";
+import type { EtagCachePort } from "./etag-cache.ts";
+
 interface ExecResult {
   readonly stdout: string;
   readonly stderr: string;
@@ -19,4 +22,16 @@ export interface ClockPort {
   now(): number;
   /** Rejects with an `ABORTED` error when `signal` aborts. */
   sleep(ms: number, signal?: AbortSignal | undefined): Promise<void>;
+}
+
+export interface GhRunner {
+  readonly exec: ExecPort;
+  readonly gh: string;
+  readonly timeoutMs: number;
+  readonly etagCache?: EtagCachePort | undefined;
+  readonly cooldownLatch?: CooldownLatchPort | undefined;
+  runGh(
+    args: readonly string[],
+    opts?: { readonly timeoutMs?: number | undefined; readonly signal?: AbortSignal | undefined },
+  ): Promise<string>;
 }

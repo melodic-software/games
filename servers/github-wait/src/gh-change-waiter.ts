@@ -3,6 +3,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import {
   buildGitHubResourceUrl,
   type ClockPort,
+  classifyEventListenFallback,
   createGhRunner,
   DiagnosticError,
   type ExecPort,
@@ -10,6 +11,7 @@ import {
   type GhRunner,
   isRunCompleted,
   MS_PER_SECOND,
+  type PreferredCapabilityAdvisory,
   parseExternalJson,
   type ReadRequest,
   type RunSummary,
@@ -63,7 +65,7 @@ const systemClock: ClockPort = {
 type ListenResult =
   | { readonly outcome: "event"; readonly event: unknown }
   | { readonly outcome: "timeout" }
-  | { readonly outcome: "unavailable"; readonly detail: string };
+  | { readonly outcome: "unavailable"; readonly detail: string; readonly exitCode: number };
 
 async function listenOnce(
   runner: GhRunner,
@@ -102,7 +104,7 @@ async function listenOnce(
   }
   if (res.exitCode !== 0) {
     const detail = res.stderr.trim() || res.stdout.trim() || `exit code ${res.exitCode}`;
-    return { outcome: "unavailable", detail };
+    return { outcome: "unavailable", detail, exitCode: res.exitCode };
   }
   const jsonLine = res.stdout
     .split(/\r?\n/)
@@ -153,21 +155,45 @@ interface ObservedChange {
   readonly observedBy: WaitObservation;
   readonly event: unknown;
   readonly fallbackReason?: string | undefined;
+  readonly fallbackAdvisory?: PreferredCapabilityAdvisory | undefined;
+}
+
+interface FallbackState {
+  reason?: string | undefined;
+  advisory?: PreferredCapabilityAdvisory | undefined;
+}
+
+function recordListenFallback(
+  heard: ListenResult,
+  state: FallbackState,
+  onAdvisory?: ((advisory: PreferredCapabilityAdvisory) => void) | undefined,
+): void {
+  if (heard.outcome !== "unavailable") {
+    state.reason = "The event listener returned no event.";
+    return;
+  }
+  const classified = classifyEventListenFallback(heard.detail, heard.exitCode);
+  if (classified.fallback) {
+    state.advisory = classified.advisory;
+    state.reason = heard.detail;
+    onAdvisory?.(classified.advisory);
+  }
 }
 
 function createChangeWaiter(
   runner: GhRunner,
   clock: ClockPort,
   target: { readonly repository: string; readonly signal?: AbortSignal | undefined },
+  onAdvisory?: ((advisory: PreferredCapabilityAdvisory) => void) | undefined,
 ) {
-  let fallbackReason: string | undefined;
+  const fallback: FallbackState = {};
   return async (wait: {
     readonly prNumber: number | undefined;
     readonly pauseMs: number;
     readonly deadlineMs: number;
   }): Promise<ObservedChange> => {
     const remainingMs = () => Math.max(0, wait.deadlineMs - clock.now());
-    if (fallbackReason === undefined && wait.prNumber !== undefined) {
+    if (fallback.reason === undefined && wait.prNumber !== undefined) {
       const heard = await listenOnce(runner, {
         resourceUrl: buildGitHubResourceUrl(target.repository, "pr", wait.prNumber),
         events: WATCHED_EVENTS,
@@ -183,11 +209,15 @@ function createChangeWaiter(
       if (heard.outcome === "event" && heard.event !== null) {
         return { observedBy: "live-event", event: heard.event };
       }
-      fallbackReason =
-        heard.outcome === "unavailable" ? heard.detail : "The event listener returned no event.";
+      recordListenFallback(heard, fallback, onAdvisory);
     }
     await clock.sleep(Math.min(wait.pauseMs, remainingMs()), target.signal);
-    return { observedBy: "status-check", event: null, fallbackReason };
+    return {
+      observedBy: "status-check",
+      event: null,
+      ...(fallback.reason === undefined ? {} : { fallbackReason: fallback.reason }),
+      ...(fallback.advisory === undefined ? {} : { fallbackAdvisory: fallback.advisory }),
+    };
   };
 }
 
@@ -212,11 +242,29 @@ interface WatchResult<State> extends Partial<ObservedChange> {
   readonly state: State | undefined;
 }
 
-function createWatcher(runner: GhRunner, clock: ClockPort, intervalMs: number) {
+function toTimeoutWatchResult<State>(
+  state: State | undefined,
+  change: ObservedChange,
+): WatchResult<State> {
+  return {
+    timedOut: true,
+    event: null,
+    state,
+    ...(change.fallbackReason === undefined ? {} : { fallbackReason: change.fallbackReason }),
+    ...(change.fallbackAdvisory === undefined ? {} : { fallbackAdvisory: change.fallbackAdvisory }),
+  };
+}
+
+function createWatcher(
+  runner: GhRunner,
+  clock: ClockPort,
+  intervalMs: number,
+  onAdvisory?: ((advisory: PreferredCapabilityAdvisory) => void) | undefined,
+) {
   return async <State>(watch: Watch<State>): Promise<WatchResult<State>> => {
     const deadlineMs = clock.now() + watch.timeoutSeconds * MS_PER_SECOND;
     const paceAfter = createReadingPacer(intervalMs, watch.subject);
-    const waitForChange = createChangeWaiter(runner, clock, watch);
+    const waitForChange = createChangeWaiter(runner, clock, watch, onAdvisory);
     let change: ObservedChange = { observedBy: "first-read", event: null };
 
     for (;;) {
@@ -230,7 +278,7 @@ function createWatcher(runner: GhRunner, clock: ClockPort, intervalMs: number) {
       }
       const nowMs = clock.now();
       if (nowMs >= deadlineMs) {
-        return { timedOut: true, event: null, state, fallbackReason: change.fallbackReason };
+        return toTimeoutWatchResult(state, change);
       }
       const pauseMs = paceAfter(reading, nowMs, deadlineMs);
       change = await waitForChange({ prNumber, pauseMs, deadlineMs });
@@ -273,12 +321,18 @@ export function createGitHubWaitPort(
     readonly exec?: ExecPort | undefined;
     readonly clock?: ClockPort | undefined;
     readonly checkIntervalSeconds?: number | undefined;
+    readonly onAdvisory?: ((advisory: PreferredCapabilityAdvisory) => void) | undefined;
   } = {},
 ): GitHubWaitPort {
   const runner = createGhRunner({ exec: options.exec });
   const intervalMs =
     (options.checkIntervalSeconds ?? DEFAULT_CHECK_INTERVAL_SECONDS) * MS_PER_SECOND;
-  const watchUntilDone = createWatcher(runner, options.clock ?? systemClock, intervalMs);
+  const watchUntilDone = createWatcher(
+    runner,
+    options.clock ?? systemClock,
+    intervalMs,
+    options.onAdvisory,
+  );
 
   return {
     async awaitEvent(request) {

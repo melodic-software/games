@@ -1,7 +1,12 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { type ClockPort, DiagnosticError, type ExecPort } from "@melodic-software/github-cli";
+import {
+  type ClockPort,
+  DiagnosticError,
+  type ExecPort,
+  type PreferredCapabilityAdvisory,
+} from "@melodic-software/github-cli";
 
 import { createGitHubWaitPort } from "./gh-change-waiter.ts";
 
@@ -55,6 +60,7 @@ function harness(script: {
   readonly listens?: readonly ExecResult[];
   readonly intervalSeconds?: number;
   readonly listenSeconds?: number;
+  readonly onAdvisory?: ((advisory: PreferredCapabilityAdvisory) => void) | undefined;
 }) {
   const calls: string[][] = [];
   const sleeps: number[] = [];
@@ -95,6 +101,7 @@ function harness(script: {
     ...(script.intervalSeconds === undefined
       ? {}
       : { checkIntervalSeconds: script.intervalSeconds }),
+    ...(script.onAdvisory === undefined ? {} : { onAdvisory: script.onAdvisory }),
   });
   return {
     sleeps,
@@ -315,5 +322,48 @@ describe("waiting for a workflow run", () => {
       (error: unknown) =>
         upstreamFailure(/Malformed JSON/)(error) && !String(error).includes("secret-token"),
     );
+  });
+
+  for (const [label, stderr] of [
+    ["preview waitlist unavailable", "GitHub Event Streams preview is not enabled for this user"],
+    ["HTTP 403", "gh: HTTP 403 Forbidden"],
+    ["HTTP 404", "gh: HTTP 404 Not Found"],
+    ["ErrSubscriptionLimit", "ErrSubscriptionLimit: maximum number of subscriptions reached"],
+  ] as const) {
+    it(`emits one structured preferred_unavailable advisory on ${label} fallback`, async () => {
+      const advisories: PreferredCapabilityAdvisory[] = [];
+      const h = harness({
+        reads: [run("in_progress", { pr: 42 }), UNCHANGED, UNCHANGED, run("completed", { pr: 42 })],
+        listens: [{ stdout: "", stderr, exitCode: 1 }],
+        intervalSeconds: 15,
+        onAdvisory: (advisory) => advisories.push(advisory),
+      });
+      const waited = await h.wait();
+      assert.equal(waited.observedBy, "status-check");
+      assert.equal(h.listens().length, 1);
+      assert.equal(advisories.length, 1);
+      const advisory = advisories[0];
+      assert.ok(advisory);
+      assert.deepEqual(waited.fallbackAdvisory, advisory);
+      assert.equal(advisory.code, "preferred_unavailable");
+      assert.equal(advisory.preferred, "gh event listen");
+      assert.equal(advisory.fallback, "etag-304-polling");
+      assert.match(advisory.installHint, /^Install:/);
+    });
+  }
+
+  it("retries live events without emitting preferred_unavailable after a transient listen timeout", async () => {
+    const advisories: PreferredCapabilityAdvisory[] = [];
+    const h = harness({
+      reads: [run("in_progress", { pr: 42 }), UNCHANGED, run("completed", { pr: 42 })],
+      listens: [{ stdout: "", stderr: "dial tcp: i/o timeout", exitCode: 1 }, HEARD],
+      intervalSeconds: 15,
+      onAdvisory: (advisory) => advisories.push(advisory),
+    });
+    const waited = await h.wait();
+    assert.equal(waited.observedBy, "live-event");
+    assert.equal(waited.fallbackAdvisory, undefined);
+    assert.equal(advisories.length, 0);
+    assert.equal(h.listens().length, 2);
   });
 });

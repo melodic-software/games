@@ -1,4 +1,13 @@
 export {
+  type CooldownLatchPort,
+  type CooldownLatchState,
+  createFileCooldownLatch,
+  DEFAULT_MAX_COOLDOWN_MS,
+  type FileCooldownLatchOptions,
+  type ParsedRateLimitCooldown,
+  parseRateLimitCooldown,
+} from "./cooldown-latch.ts";
+export {
   DiagnosticError,
   type DiagnosticErrorOptions,
   type DiagnosticPayload,
@@ -6,6 +15,25 @@ export {
   formatDiagnosticError,
   type GitHubCliErrorCode,
 } from "./errors.ts";
+export {
+  buildConditionalHeaders,
+  type ConditionalResolution,
+  createDiskEtagCache,
+  DEFAULT_ETAG_CACHE_MAX_ENTRIES,
+  DEFAULT_ETAG_CACHE_MAX_ENTRY_BYTES,
+  type DiskEtagCacheOptions,
+  type EtagCacheEntry,
+  type EtagCachePort,
+  etagCacheFileName,
+  type HeaderSource,
+  resolveConditionalResponse,
+} from "./etag-cache.ts";
+export {
+  classifyEventListenFallback,
+  type EventListenFallbackClassification,
+  type EventListenFallbackKind,
+  type PreferredCapabilityAdvisory,
+} from "./event-fallback.ts";
 export {
   headerNumber,
   parseIncludedResponse,
@@ -37,6 +65,7 @@ export {
   createGhRunner,
   formatGhFailure,
   type GhRunner,
+  type GhRunnerOptions,
   nodeExecPort,
   parseExternalJson,
   parseJsonObject,
