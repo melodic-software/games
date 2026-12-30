@@ -139,6 +139,8 @@ export async function openSession(
         setWriting: tab.setWriting,
         useTool: tab.useTool,
         passMark: tab.passMark,
+        passMoved: tab.passMoved,
+        passFrameMoved: tab.passFrameMoved,
         passStyle: tab.passStyle,
         passPlaces: tab.passPlaces,
         goTo: tab.goTo,

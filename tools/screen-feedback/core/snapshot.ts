@@ -28,6 +28,8 @@ export function shownAfter(shown: Snapshot, push: Exclude<Push, { type: "snapsho
     case "settings":
       return { ...shown, settings: push.settings };
     case "mark":
+    case "moved":
+    case "frame-moved":
     case "style":
     case "places":
     case "go-to":

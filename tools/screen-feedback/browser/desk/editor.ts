@@ -62,7 +62,7 @@ export function openEditor(desk: Desk, panel: HTMLElement) {
   const newSize = new ResizeObserver(() => place());
 
   function place(): void {
-    const { box, arrow } = drafts.now() ?? {};
+    const { box, arrow } = drafts.now()?.where ?? {};
     const { left, top, right, bottom } = panel.getBoundingClientRect();
     const beside = { left, top, right, bottom };
     if (!node.hidden) {
@@ -124,6 +124,7 @@ export function openEditor(desk: Desk, panel: HTMLElement) {
       field.show();
       place();
     },
+    place,
     hasFocus: (): boolean => node.matches(":focus-within"),
     stop,
   };

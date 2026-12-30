@@ -1,4 +1,12 @@
-import type { FrameMark, FrameStyle, PersonSession, Places, Push, Writing } from "./contracts.ts";
+import type {
+  FrameMark,
+  FrameStyle,
+  MovedMark,
+  PersonSession,
+  Places,
+  Push,
+  Writing,
+} from "./contracts.ts";
 import type { Comment, Reply, Spot } from "./generated/feedback-log.ts";
 import type { Reason } from "./refused.ts";
 
@@ -10,6 +18,9 @@ export type FrameHere = FramesAround[number];
 export interface MadeHere extends FrameMark {
   readonly windowWidth: number;
 }
+export interface MovedHere extends MovedMark {
+  readonly windowWidth: number;
+}
 /** What a document of the page asks for. One that is late was there before the tool, so its scripts hear the keys first. */
 export type Asked =
   | { readonly type: "open"; readonly isLate: boolean }
@@ -17,6 +28,8 @@ export type Asked =
   | { readonly type: "writing"; readonly writing?: Writing }
   | { readonly type: "tool"; readonly tool?: string }
   | { readonly type: "mark"; readonly made: MadeHere }
+  | { readonly type: "moved"; readonly moved: MovedHere }
+  | { readonly type: "frame-moved" }
   | { readonly type: "style"; readonly shown: FrameStyle }
   | { readonly type: "places"; readonly places: Places }
   | { readonly type: "go-to"; readonly spot: string }
@@ -53,8 +66,10 @@ export interface Names {
   readonly world: string;
 }
 /** What a document of the page may call. */
-export interface DocumentSession extends Omit<PersonSession, "passMark"> {
+export interface DocumentSession extends Omit<PersonSession, "passMark" | "passMoved"> {
   passMark(made: MadeHere): void;
+  /** Settles when it was passed on, so that a page that scrolls does not send more than arrives. */
+  passMoved(moved: MovedHere): Promise<void>;
 }
 
 /** What a tool did not get rid of before it left. */

@@ -1,4 +1,4 @@
-import type { Places, Push, Snapshot } from "../core/contracts.ts";
+import type { MovedMark, Places, Push, Snapshot } from "../core/contracts.ts";
 import { emptyState, merge, type State } from "../core/log.ts";
 import type { PageStyle } from "../core/page-colors.ts";
 import { knownComments } from "../core/query.ts";
@@ -16,7 +16,7 @@ import { openHost } from "./desk/host.ts";
 import { keepFocus } from "./desk/keep-focus.ts";
 import { openTheme } from "./desk/theme.ts";
 import { buildWall, isStanding, openDoor } from "./desk/wall.ts";
-import { frameTo, marksIn } from "./marks-here.ts";
+import { frameOfEditor, frameTo, marksIn } from "./marks-here.ts";
 import { pageWorld } from "./places/page-world.ts";
 import { sessionOverDriver } from "./sessions/over-driver.ts";
 import type { PanelSlice, Tool, View } from "./slice.ts";
@@ -76,7 +76,13 @@ function stand(before: LeftBehind | undefined, over: AbortController): void {
   const host = openHost(signal, removed);
   const finder = openFinder();
   const pointing = openPointer({ host: host.host, finder, session, tools, signal });
-  const marks = markLayer(host.host, finder, session.passPlaces);
+  const marks = markLayer({
+    host: host.host,
+    finder,
+    tell: session.passPlaces,
+    moved: isOutermost ? moveEditor : latestOnly(passMoved),
+    frameMoved: session.passFrameMoved,
+  });
   let known: Known | undefined;
   let view: View | undefined;
   let places: Places = {};
@@ -187,14 +193,23 @@ function stand(before: LeftBehind | undefined, over: AbortController): void {
   }
   function drawMarks(): void {
     if (view && (isOutermost || frames !== undefined)) {
-      marks.show(marksIn(frames, view));
+      marks.show(marksIn(frames, view), frameOfEditor(frames, view));
     }
+  }
+  function moveEditor(all: readonly MovedMark[]): void {
+    for (const one of all) {
+      desk?.moved(one);
+    }
+  }
+  async function passMoved(all: readonly MovedMark[]): Promise<void> {
+    await Promise.all(all.map((one) => session.passMoved({ ...one, windowWidth: innerWidth })));
   }
   function goTo(spot: string): void {
     void marks.goTo(spot);
-    if (view) {
-      frameTo(spot, frames, view)?.scrollIntoView({ block: "nearest", behavior: "instant" });
-    }
+    const spots = [...(view?.comments.values() ?? [])].flatMap(({ comment }) => comment.target);
+    const marked = spots.find(({ id }) => id === spot);
+    const frame = marked && frameTo(marked, frames);
+    frame?.scrollIntoView({ block: "nearest", behavior: "instant" });
   }
   function connected(isConnected: boolean): void {
     if (isConnected === isLost) {
@@ -215,22 +230,30 @@ function stand(before: LeftBehind | undefined, over: AbortController): void {
   }
 
   function hear(push: Push): void {
-    if (push.type === "snapshot") {
-      const { snapshot } = push;
-      known = { snapshot, state: merge(emptyState, snapshot.facts) };
-    } else if (push.type === "mark") {
-      desk?.mark(push.made);
-      return;
-    } else if (push.type === "places") {
-      places = { ...places, ...push.places };
-    } else if (push.type === "go-to") {
-      goTo(push.spot);
-      return;
-    } else if (push.type === "style") {
-      theme?.hearFrame(push.shown);
-      return;
-    } else if (known) {
-      known = knownAfter(known, push);
+    switch (push.type) {
+      case "mark":
+        desk?.mark(push.made);
+        return;
+      case "moved":
+        desk?.moved(push.moved);
+        return;
+      case "frame-moved":
+        marks.tellMovedAgain();
+        return;
+      case "go-to":
+        goTo(push.spot);
+        return;
+      case "style":
+        theme?.hearFrame(push.shown);
+        return;
+      case "snapshot":
+        known = { snapshot: push.snapshot, state: merge(emptyState, push.snapshot.facts) };
+        break;
+      case "places":
+        places = { ...places, ...push.places };
+        break;
+      default:
+        known &&= knownAfter(known, push);
     }
     show();
   }
@@ -303,6 +326,26 @@ const knownAfter = (
   snapshot: shownAfter(snapshot, push),
   state: push.type === "fact" ? merge(state, [push.fact]) : state,
 });
+
+function latestOnly<Value>(pass: (value: Value) => Promise<void>): (value: Value) => void {
+  let next: { readonly value: Value } | undefined;
+  let isPassing = false;
+  async function passAll(): Promise<void> {
+    isPassing = true;
+    for (let now = next; now; now = next) {
+      next = undefined;
+      // Why: a mark that did not arrive is told again when it moves.
+      await pass(now.value).catch(() => undefined);
+    }
+    isPassing = false;
+  }
+  return (value) => {
+    next = { value };
+    if (!isPassing) {
+      void passAll();
+    }
+  };
+}
 
 const isBusy = ({ tool: active, writing, isLost }: View): boolean =>
   !isLost && (active !== undefined || writing !== undefined);

@@ -1,12 +1,11 @@
 import { make } from "@melodic-software/design-system";
 
 import type { Mark } from "../../core/compose.ts";
-import type { Box } from "../../core/contracts.ts";
 import type { Point } from "../../core/shapes.ts";
 import type { DocumentSession } from "../../core/wire.ts";
 import { isClick, type Stroke, type Tool, type View } from "../slice.ts";
 import { line } from "./line.ts";
-import { lookAt } from "./look-at.ts";
+import { lookAt, whereIs } from "./look-at.ts";
 import type { Finder } from "./resolve.ts";
 import { thingAt } from "./things.ts";
 
@@ -21,8 +20,6 @@ const inWindow = ({ x, y }: Point): Point => ({
   x: Math.min(innerWidth - 1, Math.max(0, x)),
   y: Math.min(innerHeight - 1, Math.max(0, y)),
 });
-
-const sizeOf = ({ x, y, width, height }: DOMRect): Box => ({ x, y, width, height });
 
 interface Given {
   readonly host: HTMLElement;
@@ -125,8 +122,7 @@ export function openPointer({ host, finder, session, tools, signal }: Given) {
     session.passMark({
       mark,
       gesture: { isJoining },
-      box: sizeOf(look.box),
-      ...(look.arrow && { arrow: sizeOf(look.arrow) }),
+      ...whereIs(look),
       windowWidth: innerWidth,
     });
     rest();

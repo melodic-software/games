@@ -1,7 +1,7 @@
 import type { IconName, OwnIcon } from "@melodic-software/design-system";
 
 import { hasMark, type Mark } from "../core/compose.ts";
-import type { Box, Places, Snapshot, Writing } from "../core/contracts.ts";
+import type { Places, Snapshot, Where, Writing } from "../core/contracts.ts";
 import type { State } from "../core/log.ts";
 import type { KnownComment } from "../core/query.ts";
 import type { Values } from "../core/settings.ts";
@@ -38,10 +38,9 @@ export interface View extends Omit<Snapshot, "numberedComments"> {
 }
 /** What the person is writing. There is at most one in a tab. */
 export interface Draft extends Writing {
-  /** Where its mark is on the page, once it has one. */
-  readonly box?: Box;
-  /** All that its arrow takes, which the editor should not cover. */
-  readonly arrow?: Box;
+  /** The mark that the editor stands beside, once it has one. */
+  readonly spot?: string;
+  readonly where?: Where;
 }
 /** Such a draft stands in the panel, every other one beside its mark. */
 export const isAboutPage = ({ item }: Draft): boolean =>

@@ -92,6 +92,8 @@ export function sessionOverDriver(
     setWriting: (writing) => say({ type: "writing", ...(writing && { writing }) }),
     useTool: (tool) => say({ type: "tool", ...(tool !== undefined && { tool }) }),
     passMark: (made) => say({ type: "mark", made }),
+    passMoved: (moved) => request({ type: "moved", moved }),
+    passFrameMoved: () => say({ type: "frame-moved" }),
     passStyle: (shown) => say({ type: "style", shown }),
     passPlaces: (places) => say({ type: "places", places }),
     goTo: (spot) => say({ type: "go-to", spot }),
