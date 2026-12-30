@@ -21,12 +21,15 @@ import { pageWorld } from "./places/page-world.ts";
 import { sessionOverDriver } from "./sessions/over-driver.ts";
 import type { PanelSlice, Tool, View } from "./slice.ts";
 import { arrow } from "./slices/arrow/arrow.ts";
+import { history } from "./slices/history/history.ts";
+import { marks as marksKey } from "./slices/marks/marks.ts";
 import { pen } from "./slices/pen/pen.ts";
 import { point } from "./slices/point/point.ts";
 import { presence } from "./slices/presence/presence.ts";
 import { send } from "./slices/send/send.ts";
 import { settings } from "./slices/settings/settings.ts";
 import { thread } from "./slices/thread/thread.ts";
+import { version } from "./slices/version/version.ts";
 import { write } from "./slices/write/write.ts";
 import { describeFrame } from "./surface/describe.ts";
 import { markLayer } from "./surface/draw-marks.ts";
@@ -41,9 +44,12 @@ const tools: readonly Tool[] = [point, arrow, pen];
 const slices: readonly PanelSlice[] = [
   presence,
   ...tools.map(toolKey),
+  marksKey,
   settings,
+  version,
   write,
   thread,
+  history,
   send,
 ];
 const isOutermost = window === top;
@@ -329,8 +335,18 @@ const knownAfter = (
   push: Exclude<Push, { type: "session-state" }>,
 ): Known => ({
   sessionState: shownAfter(sessionState, push),
-  state: push.type === "fact" ? merge(state, [push.fact]) : state,
+  state: stateAfter(state, push),
 });
+function stateAfter(state: State, push: Push): State {
+  switch (push.type) {
+    case "fact":
+      return merge(state, [push.fact]);
+    case "replaced":
+      return merge(emptyState, push.facts);
+    default:
+      return state;
+  }
+}
 
 function latestOnly<Value>(pass: (value: Value) => Promise<void>): (value: Value) => void {
   let next: { readonly value: Value } | undefined;

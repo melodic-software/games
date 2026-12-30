@@ -1,0 +1,43 @@
+import assert from "node:assert/strict";
+import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { type TestContext, test } from "node:test";
+
+import type { Fact } from "../core/generated/feedback-log.ts";
+import example from "../schemas/examples/feedback-log.example.json" with { type: "json" };
+import { NotUsable, readLog, writeLog } from "./log-file.ts";
+
+function folderFor(t: TestContext): string {
+  const folder = mkdtempSync(join(tmpdir(), "log-"));
+  t.after(() => rmSync(folder, { recursive: true, force: true }));
+  return folder;
+}
+
+test("what was exported is read in again without a loss", (t) => {
+  const folder = join(folderFor(t), "a", "new one");
+  const facts = example.facts as Fact[];
+  writeLog(folder, facts);
+  assert.deepEqual(readLog(folder), facts);
+});
+
+test("an export goes into no folder that has something in it", (t) => {
+  const folder = folderFor(t);
+  mkdirSync(join(folder, "mine"));
+  assert.throws(() => writeLog(folder, []), NotUsable);
+  assert.deepEqual(readdirSync(folder), ["mine"]);
+});
+
+test("another file is no log, and the message says where it differs", (t) => {
+  const file = join(folderFor(t), "log.json");
+  const read = (text: string): void => {
+    writeFileSync(file, text);
+    readLog(file);
+  };
+  assert.throws(() => readLog(file), /cannot be read/);
+  assert.throws(() => read("{"), /cannot be read/);
+  assert.throws(() => read('{"format":"feedback-log","version":2,"facts":[]}'), /\/version/);
+  const [first] = example.facts;
+  const link = JSON.stringify({ ...example, facts: [first] });
+  assert.throws(() => read(link.replaceAll("https://example.org", "javascript:0;//")), NotUsable);
+});

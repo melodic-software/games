@@ -14,6 +14,7 @@ export function newTab() {
   let writing: Writing | undefined;
   let tool: string | undefined;
   let places: Places = {};
+  let isOutdated = false;
 
   const isEditorOpen = (): boolean => writing !== undefined && documents.size > 0;
 
@@ -23,16 +24,26 @@ export function newTab() {
     }
   }
 
+  function setOutdated(next: boolean): void {
+    if (next !== isOutdated) {
+      isOutdated = next;
+      tell({ type: "version", isOutdated });
+    }
+  }
+
   return {
     tell,
     isEditorOpen,
+    loaded: (): void => setOutdated(false),
+    changed: (): void => setOutdated(true),
     open(
       hear: (push: Push) => void,
       signal: AbortSignal,
-      shared: Omit<SessionState, "writing" | "tool">,
+      shared: Omit<SessionState, "writing" | "tool" | "isOutdated">,
     ): void {
       documents.add(hear);
       const own = {
+        isOutdated,
         ...(writing && { writing }),
         ...(tool !== undefined && { tool }),
       };

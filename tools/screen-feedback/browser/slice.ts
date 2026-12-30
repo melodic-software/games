@@ -58,6 +58,8 @@ export interface Drafts {
   write(words: string): void;
   /** Leaves it with the others that are not sent, unless it says nothing. False: it could not be kept, and is still open. */
   close(): Promise<boolean>;
+  /** Waits for what is on its way. False: some words are only here. */
+  areKept(): Promise<boolean>;
   /** Sends it now. The result says why it could not be. */
   send(): Promise<string | undefined>;
 }

@@ -9,6 +9,10 @@ export function shownAfter(
   switch (push.type) {
     case "fact":
       return { ...shown, facts: [...shown.facts, push.fact] };
+    case "replaced":
+      return { ...shown, facts: push.facts };
+    case "version":
+      return { ...shown, isOutdated: push.isOutdated };
     case "kept":
       return { ...shown, unsent: [...without(push.item.id), push.item] };
     case "dropped":

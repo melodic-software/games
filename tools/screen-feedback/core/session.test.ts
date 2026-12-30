@@ -1,8 +1,18 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import type { AgentSession } from "./contracts.ts";
-import { comment, id, numbered, reply, sent, target, withdrawn } from "./fixtures/conversation.ts";
+import type { AgentSession, Storage } from "./contracts.ts";
+import {
+  acknowledged,
+  at,
+  comment,
+  id,
+  numbered,
+  reply,
+  sent,
+  target,
+  withdrawn,
+} from "./fixtures/conversation.ts";
 import { openWithOneTab, windowIn } from "./fixtures/window.ts";
 import type { Comment, Reply } from "./generated/feedback-log.ts";
 import { limits } from "./limits.ts";
@@ -25,6 +35,10 @@ async function sentBatch(
   }
   await person.send(items.map((item) => item.id));
   return (await heardBatches(agent)).at(-1)?.id ?? assert.fail("Nothing waits.");
+}
+async function statusNow({ agent }: Session): Promise<string | undefined> {
+  const thread = merge(emptyState, (await agent.read()).facts).threads.get(id(1));
+  return thread && statusOf(thread);
 }
 async function heardBatches(agent: AgentSession) {
   const heard = await agent.listen(now);
@@ -58,13 +72,13 @@ test("nothing is sent when one part of it cannot be", async () => {
   const longReply = reply(5, 1, {
     body: [{ type: "TextualBody", purpose: "replying", value: "x".repeat(limits.letters + 1) }],
   });
-  for (const item of [comment(1, "Wider"), comment(2, " "), long, reply(4, 9), longReply]) {
+  for (const item of [comment(1, "Wider"), comment(2, " "), long, reply(4, 2), longReply]) {
     await person.keep(item);
   }
   await assert.rejects(person.send([id(1), id(2)]), { reason: "nothing-said", about: id(2) });
   await assert.rejects(person.send([id(1), id(3)]), { reason: "too-long", about: id(3) });
   await assert.rejects(person.send([id(1), id(5)]), { reason: "too-long", about: id(5) });
-  await assert.rejects(person.send([id(1), id(4)]), { reason: "comment-unknown", about: id(9) });
+  await assert.rejects(person.send([id(1), id(4)]), { reason: "comment-unknown", about: id(2) });
   assert.deepEqual([(await agent.read()).facts.length, (await agent.read()).unsentCount], [0, 5]);
 });
 
@@ -100,6 +114,107 @@ test("a reply can be withdrawn after its comment was", async () => {
   await sentBatch(session, comment(1, "Wider", withdrawn));
   await sentBatch(session, reply(2, 1, withdrawn));
   assert.equal((await session.agent.read()).unsentCount, 0);
+});
+
+test("a reply is taken back alone, at once, and the agent can still answer", async () => {
+  const session = await openWithOneTab(memoryStorage());
+  const { person, agent } = session;
+  await agent.acknowledge(await sentBatch(session, comment(1, "Wider"), reply(2, 1)));
+  await agent.answer([{ comment: id(1), status: "question", words: "Which one?" }]);
+  await agent.acknowledge(await sentBatch(session, reply(3, 1)));
+  await person.withdraw(id(3));
+  const [batch] = await heardBatches(agent);
+  assert.deepEqual(
+    batch?.items.map((item) => [item.id, item["sf:status"]]),
+    [[id(3), "withdrawn"]],
+  );
+  await agent.acknowledge(batch?.id ?? "");
+  assert.equal(await statusNow(session), "question");
+  await agent.answer([{ comment: id(1), status: "done" }]);
+  assert.equal(await statusNow(session), "done");
+});
+
+test("what is not sent stands in the way of what would take it along", async () => {
+  const session = await openWithOneTab(memoryStorage());
+  const { person, agent } = session;
+  const shown = windowIn(person);
+  await sentBatch(session, comment(1, "Wider"), comment(2, "Slow"), comment(3, "Blue"));
+  for (const item of [reply(4, 1), comment(2, "Slower"), comment(5, "New")]) {
+    await person.keep(item);
+  }
+  await assert.rejects(person.withdraw(id(1)), { reason: "not-sent-yet", about: id(1) });
+  const names = { reason: "not-sent-yet", about: id(1), others: [id(2)] };
+  await assert.rejects(person.clear(), names);
+  assert.equal(shown().facts.length, 1);
+
+  await person.drop(id(4));
+  await person.drop(id(2));
+  await person.clear();
+  const { facts, unsent } = shown();
+  assert.deepEqual([facts, unsent.map((item) => item.id)], [[], [id(5)]]);
+  await assert.rejects(person.keep(reply(6, 1)), { reason: "comment-unknown", about: id(1) });
+  await person.keep(comment(7, "Next"));
+  const { numberedComments } = await agent.read();
+  assert.equal(namesOf(numberedComments).get(id(7))?.number, 5, "no number is used again");
+});
+
+test("an agent cannot clear what it has not read", async () => {
+  const session = await openWithOneTab(memoryStorage());
+  const batch = await sentBatch(session, comment(1, "Wider"));
+  await assert.rejects(session.agent.clear(), { reason: "batch-not-acknowledged", about: batch });
+  await session.agent.acknowledge(batch);
+  await session.agent.clear();
+  assert.deepEqual((await session.agent.read()).facts, []);
+});
+
+const changedElsewhere = sent(20, comment(1, "Narrower", { modified: at(15) }));
+const arrivals: readonly [string, (session: Session, storage: Storage) => Promise<Session>][] = [
+  [
+    "is read in",
+    async (session) => {
+      await session.agent.import([changedElsewhere]);
+      return session;
+    },
+  ],
+  [
+    "is all that was read in before the program ended",
+    async (_session, storage) => {
+      await storage.append([changedElsewhere]);
+      return openWithOneTab(storage);
+    },
+  ],
+];
+for (const [name, arrive] of arrivals) {
+  test(`a newer version that ${name} does not take words that are not sent`, async () => {
+    const storage = memoryStorage();
+    const batch = sent(10, comment(1, "Wide"));
+    await storage.append([batch]);
+    await storage.keep(comment(1, "Wider", { modified: at(12) }));
+    const { person, agent } = await arrive(await openWithOneTab(storage), storage);
+    assert.deepEqual(windowIn(person)().unsent.map(wordsOf), ["Wider"]);
+    await person.send([id(1)]);
+    const batches = await heardBatches(agent);
+    assert.deepEqual(
+      batches.flatMap(({ items }) => items.map(wordsOf)),
+      ["Wider"],
+    );
+  });
+}
+
+test("of a log with something that fits nowhere, nothing is read in", async () => {
+  const { agent } = await openWithOneTab(memoryStorage());
+  const facts = [sent(10, comment(1, "Wide")), acknowledged(11)];
+  await assert.rejects(agent.import(facts), { reason: "batch-unknown", about: id(11) });
+  assert.deepEqual((await agent.read()).facts, []);
+});
+
+test("a page is outdated until its tab gets the next document", async () => {
+  const { person, agent } = await openWithOneTab(memoryStorage());
+  const shown = windowIn(person);
+  agent.changed();
+  assert.deepEqual([shown().isOutdated, windowIn(person)().isOutdated], [true, true]);
+  person.loaded();
+  assert.deepEqual([shown().isOutdated, windowIn(person)().isOutdated], [false, false]);
 });
 
 test("what could not be written is sent once with the next try", async () => {

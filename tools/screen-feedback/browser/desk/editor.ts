@@ -7,6 +7,7 @@ import { nameOfMark } from "../name-of-mark.ts";
 import { type Desk, type Draft, isAboutPage, type View } from "../slice.ts";
 import { word } from "../strings.ts";
 import { wordsField } from "../words-field.ts";
+import { keysOfSent } from "./change-sent.ts";
 
 const gap = 8;
 const roomForPin = 18;
@@ -94,8 +95,19 @@ export function openEditor(desk: Desk, panel: HTMLElement) {
     say(title, comment ? nameOfMark(comment) : "");
     node.ariaLabel = known ? word("editor.about", { number: known.number }) : word("editor.new");
     field.box.rename(word(item.motivation === "commenting" ? "editor.comment" : "editor.reply"));
-    said.hidden = !known?.thread;
-    said.replaceChildren(...(known?.thread?.messages ?? []).map(drawMessage));
+    const messages = (known?.thread?.messages ?? []).filter(
+      (one) => one.item["sf:status"] !== "withdrawn" && one.item.id !== item.id,
+    );
+    said.hidden = messages.length === 0;
+    said.replaceChildren(
+      ...messages.map((one) => {
+        const row = drawMessage(one);
+        const tell = field.box.tell;
+        const keys = known && one.by === "person" && keysOfSent(desk, known, { ...one, tell });
+        row.append(...(keys ? [keys] : []));
+        return row;
+      }),
+    );
   }
 
   function stop(): void {

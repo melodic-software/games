@@ -12,6 +12,8 @@ export interface Mark extends Marked {
   readonly status: string;
   /** The editor stands beside it. */
   readonly isInEditor: boolean;
+  /** It is not drawn, but its place is still known, for the list and the agent. */
+  readonly isHidden: boolean;
 }
 interface Given {
   readonly host: HTMLElement;
@@ -42,7 +44,9 @@ export function markLayer({ host, finder, tell, moved, frameMoved }: Given) {
 
   function draw({ mark, drawing, pin }: Drawn, now: Look | undefined): void {
     // Why: the person asked for this one, so it shows even through what covers it.
-    const isDrawn = now?.state === "shown" || (now !== undefined && wanted === mark.target.id);
+    const isDrawn =
+      (now?.state === "shown" && !mark.isHidden) ||
+      (now !== undefined && wanted === mark.target.id);
     drawing.draw(isDrawn ? now.path : "");
     drawing.node.classList.toggle("words", now?.isWords ?? false);
     if (pin) {

@@ -472,6 +472,9 @@ interface Evidence {
 interface Link {
   type: "SpecificResource";
   purpose: "linking";
+  /**
+   * The person presses it. An address of another kind, in a log from elsewhere, could run a script.
+   */
   source: string;
   "sf:name": string;
   /**

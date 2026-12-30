@@ -1,7 +1,7 @@
 import { make, quietKey } from "@melodic-software/design-system";
 
 import type { PlaceState } from "#core/contracts.ts";
-import type { Status, Thread } from "#core/log.ts";
+import { newestOf, type Status, type Thread } from "#core/log.ts";
 import { wordsOf } from "#core/words.ts";
 
 import { nameOfMark } from "../../name-of-mark.ts";
@@ -31,20 +31,20 @@ export const thread: PanelSlice = ({ openThread, session }) => {
   const news = make("p", { class: "unseen", role: "status" });
   const node = make("div", { class: "thread-list" }, list, news);
   let shown = "";
-  let answers: number | undefined;
+  let heard: string | undefined;
 
   function tellNews({ facts, comments }: View): void {
-    const all = facts.filter((fact) => fact.type === "answered");
-    const newest = all.at(-1)?.answer;
+    const newest = facts.findLast((fact) => fact.type === "answered")?.answer;
     const about = newest && comments.get(newest.target[0]);
     // Why: the head of the panel says each step already.
     const isStep = newest?.["sf:status"] === "working";
-    if (about && !isStep && answers !== undefined && all.length > answers) {
+    // Why: a log that is read in again, after the history was cleared, brings no news.
+    if (about && !isStep && heard !== undefined && newest.created > heard) {
       const { number } = about;
       const words = wordsOf(newest) || word(`status.${newest["sf:status"]}`);
       news.textContent = word("thread.answered", { number, words });
     }
-    answers = all.length;
+    heard = newestOf([heard ?? "", newest?.created ?? ""]);
   }
 
   return {

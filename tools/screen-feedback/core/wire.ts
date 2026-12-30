@@ -37,7 +37,9 @@ export type Asked =
   | { readonly type: "set"; readonly name: string; readonly value?: unknown }
   | { readonly type: "keep"; readonly item: Comment | Reply }
   | { readonly type: "drop"; readonly id: string }
-  | { readonly type: "send"; readonly ids: readonly string[] };
+  | { readonly type: "send"; readonly ids: readonly string[] }
+  | { readonly type: "withdraw"; readonly id: string }
+  | { readonly type: "clear" };
 /** Each request gets an outcome, so a document knows whether anybody is there. */
 export type FromDocument = Asked & { readonly request: string };
 
@@ -67,7 +69,7 @@ export interface Names {
   readonly world: string;
 }
 /** What a document of the page may call. */
-export interface DocumentSession extends Omit<PersonSession, "passMark" | "passMoved"> {
+export interface DocumentSession extends Omit<PersonSession, "passMark" | "passMoved" | "loaded"> {
   passMark(made: MadeHere): void;
   /** The person looks at this tab. The answer also says whether the program is still there. */
   used(): void;

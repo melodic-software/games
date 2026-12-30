@@ -56,18 +56,19 @@ export function forAgent({ facts, numberedComments, places }: Read) {
     ...tellPlace(comment),
   });
   function tellItem(item: Comment | Reply) {
+    const isWithdrawn = item["sf:status"] === "withdrawn" && { withdrawn: true };
     if (item.motivation === "commenting") {
-      return tellComment(item);
+      return { ...tellComment(item), ...isWithdrawn };
     }
     const about = known.get(item.target[0]);
     // Why: an agent that starts now has not read what the reply is about.
-    return { ...(about && tellShortly(about)), reply: wordsOf(item) };
+    return { ...(about && tellShortly(about)), reply: wordsOf(item), ...isWithdrawn };
   }
   const tellMessage = ({ by, item }: Thread["messages"][number]) => ({
     by,
     words: wordsOf(item),
     at: item.created,
-    ...(by === "agent" && { status: item["sf:status"] }),
+    ...(item["sf:status"] && { status: item["sf:status"] }),
   });
 
   return {

@@ -346,7 +346,11 @@
       "properties": {
         "type": { "const": "SpecificResource" },
         "purpose": { "const": "linking" },
-        "source": { "type": "string" },
+        "source": {
+          "type": "string",
+          "pattern": "^https?://",
+          "description": "The person presses it. An address of another kind, in a log from elsewhere, could run a script."
+        },
         "sf:name": { "type": "string" },
         "sf:at": { "$ref": "#/$defs/iri", "description": "The evidence that it belongs to." }
       }

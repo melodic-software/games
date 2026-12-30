@@ -211,6 +211,10 @@ export async function putToolInto(
         return person.drop(asked.id);
       case "send":
         return person.send(asked.ids);
+      case "withdraw":
+        return person.withdraw(asked.id);
+      case "clear":
+        return person.clear();
     }
   }
 
@@ -230,7 +234,13 @@ export async function putToolInto(
         await run(part, tool, scripts.tool());
       }
     }
-    protocol.on("Page.frameNavigated", ({ frame }) => void comeAlong(frame.id));
+    protocol.on("Page.frameNavigated", ({ frame }) => {
+      if (isOutermost(part, frame.id)) {
+        // Why: only this comes before the new document asks, which would load the page for ever otherwise.
+        person.loaded();
+      }
+      void comeAlong(frame.id);
+    });
     protocol.on("Runtime.executionContextCreated", ({ context: { id, name, auxData } }) => {
       const frame = auxData?.frameId ?? root.id;
       if (name === nameOfWorld) {

@@ -15,6 +15,7 @@ import { openSession } from "../core/session.ts";
 import { answerSettings } from "./answer-settings.ts";
 import { type Store, storeIn, workingCopyOf } from "./find-store.ts";
 import { folderStorage, StoreInUse } from "./folder-storage.ts";
+import { NotUsable, readLog, writeLog } from "./log-file.ts";
 import { programHasChanged } from "./program.ts";
 import { exitCodes, type Request, type Response, refusal, type Said } from "./requests.ts";
 import { settingsFiles } from "./settings-files.ts";
@@ -154,7 +155,7 @@ function handlerOf({ agent, settings, window, ended }: Parts): Handle {
     const { wasOpen, name, whyNotWindows } = await window.show(address, join);
     const browser = whyNotWindows ? `${name}. ${whyNotWindows} ${notOnWindows}` : name;
     const note = wasOpen && {
-      note: "The page was open already and was not loaded again. If it does not take over your changes by itself, ask the person to reload it. What they are writing stays.",
+      note: 'The page was open already and was not loaded again. If it does not take over your changes by itself, say "changed". What they are writing stays.',
     };
     const page = withoutSecrets(address);
     const unfinished = tell.unfinished();
@@ -249,6 +250,39 @@ function handlerOf({ agent, settings, window, ended }: Parts): Handle {
       : refusal(`No comment ${key} was sent.`, ["comments"]);
   }
 
+  async function tellChanged(): Promise<Response> {
+    if (window.address() === undefined) {
+      return refusal("No page is open, so the next one that you open is the newest.");
+    }
+    agent.changed();
+    const { isEditorOpen, tell } = await now();
+    const isAtOnce = settings.now().now.reload === "auto";
+    const note = isAtOnce
+      ? "The page is loaded again as soon as the person writes nothing."
+      : "The person is asked to load the page again.";
+    return done({ note, isEditorOpen, ...toolNow() }, ...nextOf(tell));
+  }
+
+  async function exportTo(folder: string): Promise<Response> {
+    const { facts, tell } = await now();
+    writeLog(folder, facts);
+    return done({ exported: folder, comments: tell.comments().length }, ...nextOf(tell));
+  }
+  async function importFrom(path: string): Promise<Response> {
+    const facts = readLog(path);
+    const added = await agent.import(facts);
+    const { tell } = await now();
+    const note =
+      "What was known already is not added again. The numbers of the comments can differ from those where they come from.";
+    return done({ added, known: facts.length - added, comments: tell.comments(), note }, "listen");
+  }
+  async function clear(): Promise<Response> {
+    await agent.clear();
+    const { unsentCount } = await now();
+    const note = "All that was sent and answered is deleted. Numbers are not used again.";
+    return done({ cleared: true, unsentCount, note }, "listen");
+  }
+
   async function act(request: Request, gone: AbortSignal): Promise<Response> {
     switch (request.word) {
       case "open":
@@ -266,6 +300,14 @@ function handlerOf({ agent, settings, window, ended }: Parts): Handle {
       case "settings":
       case "set":
         return answerSettings(settings, request);
+      case "changed":
+        return tellChanged();
+      case "export":
+        return exportTo(request.to);
+      case "import":
+        return importFrom(request.from);
+      case "clear":
+        return clear();
       case "close": {
         const { unsentCount } = await agent.read();
         ended.abort(whyEnded.closed);
@@ -281,6 +323,9 @@ function handlerOf({ agent, settings, window, ended }: Parts): Handle {
       if (error instanceof Refused) {
         return explain(error, (await now()).tell.keyOf);
       }
+      if (error instanceof NotUsable) {
+        return refusal(error.message);
+      }
       if (request.word === "open") {
         const { message, exitCode } = error as Error & { exitCode?: number };
         const [reason = ""] = stripVTControlCharacters(message).split("\n");
@@ -293,11 +338,11 @@ function handlerOf({ agent, settings, window, ended }: Parts): Handle {
   };
 }
 
-function explain({ reason, about }: Refused, keyOf: (comment: string) => string): Response {
+function explain({ reason, about, others }: Refused, keyOf: (comment: string) => string): Response {
   switch (reason) {
     case "batch-not-acknowledged":
       return refusal(
-        "The person has said something newer about this. Read and acknowledge it first. Nothing was stored.",
+        "The person has said something that you have not read. Read and acknowledge it first. Nothing was changed.",
         ["listen"],
       );
     case "batch-unknown":
@@ -309,7 +354,15 @@ function explain({ reason, about }: Refused, keyOf: (comment: string) => string)
     case "no-words":
       return refusal(`Say why for comment ${keyOf(about)}. Nothing was stored.`);
     case "comment-unknown":
-      return refusal(`Comment ${keyOf(about)} was not sent yet. Nothing was stored.`, ["listen"]);
+      return refusal(
+        `Comment ${keyOf(about)} is not in the log: it was not sent yet, or the history was cleared. Nothing was stored.`,
+        ["listen"],
+      );
+    case "not-sent-yet":
+      return refusal(
+        `The person has words that are not sent yet for ${[about, ...others].map(keyOf).join(", ")}. Ask them to send or delete these. Nothing was deleted.`,
+        ["listen"],
+      );
     case "nothing-said":
     case "too-long":
       return refusal(`${reason}: ${about}`);

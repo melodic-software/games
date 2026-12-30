@@ -27,6 +27,19 @@ type AltShiftC = "Alt+Shift+C";
 type AltShiftP = "Alt+Shift+P";
 type AltShiftK = "Alt+Shift+K";
 /**
+ * Open: of what is not finished. A new comment shows hidden ones again.
+ */
+type Marks = Open | All | None;
+type Open = "open";
+type All = "all";
+type None = "none";
+/**
+ * When the agent has changed the page. Never while you write.
+ */
+type NewVersion = Asks | Loads;
+type Asks = "ask";
+type Loads = "auto";
+/**
  * Of the main button. Opposite: across on the color wheel, marks too.
  */
 type MainColor = Page1 | Opposite1 | Own;
@@ -70,6 +83,8 @@ export interface FeedbackSettings {
   theme?: Theme;
   enter?: Enter;
   shortcut?: Shortcut;
+  marks?: Marks;
+  reload?: NewVersion;
   mainColor?: MainColor;
   pageColor?: PageColor;
   border?: Border;

@@ -80,6 +80,40 @@
         }
       ]
     },
+    "marks": {
+      "title": "Marks",
+      "description": "Open: of what is not finished. A new comment shows hidden ones again.",
+      "default": "open",
+      "oneOf": [
+        {
+          "const": "open",
+          "title": "Open"
+        },
+        {
+          "const": "all",
+          "title": "All"
+        },
+        {
+          "const": "none",
+          "title": "None"
+        }
+      ]
+    },
+    "reload": {
+      "title": "New version",
+      "description": "When the agent has changed the page. Never while you write.",
+      "default": "ask",
+      "oneOf": [
+        {
+          "const": "ask",
+          "title": "Asks"
+        },
+        {
+          "const": "auto",
+          "title": "Loads"
+        }
+      ]
+    },
     "mainColor": {
       "title": "Main color",
       "x-group": "Look",

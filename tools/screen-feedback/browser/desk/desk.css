@@ -365,6 +365,15 @@
 .said .agent b {
   margin-right: var(--space-near);
 }
+.said li:has(> .keys) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+}
+.said .keys {
+  flex-wrap: nowrap;
+  gap: 0;
+}
 .writing-field {
   box-shadow: inset 0 0 0 1px var(--sheet-edge);
 }
@@ -393,6 +402,25 @@
   display: grid;
   gap: var(--space-near);
   min-width: 0;
+}
+.version {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-near);
+  font-size: var(--body);
+}
+/* Why: a rule for the display of a thing would win over what hides it. */
+.version[hidden] {
+  display: none;
+}
+.sure {
+  display: grid;
+  gap: var(--space-near);
+}
+.sure[hidden] {
+  display: none;
 }
 .foldable:has(> .settings:not([hidden])) > :not(.settings) {
   display: none;

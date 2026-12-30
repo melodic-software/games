@@ -9,6 +9,7 @@ import { word } from "../strings.ts";
 interface Given {
   readonly session: DocumentSession;
   readonly kept: (id: string) => Comment | Reply | undefined;
+  readonly sent: (item: Comment | Reply) => Comment | Reply | undefined;
   readonly isLost: () => boolean;
   readonly explain: (error: unknown) => string;
   readonly changed: () => void;
@@ -21,7 +22,7 @@ interface OwnDrafts extends Drafts {
   leftBehind(): LeftBehind;
 }
 
-export function openDrafts({ session, kept, isLost, explain, changed }: Given): OwnDrafts {
+export function openDrafts({ session, kept, sent, isLost, explain, changed }: Given): OwnDrafts {
   const unsaved = new Map<string, Comment | Reply>();
   let draft: Draft | undefined;
   let lastClosed: Draft | undefined;
@@ -67,15 +68,19 @@ export function openDrafts({ session, kept, isLost, explain, changed }: Given): 
     }
   }
   const saysSomething = (item: Comment | Reply): boolean => wordsOf(item).trim() !== "";
+  const whatItSays = (item: Comment | Reply | undefined): string | undefined =>
+    item && JSON.stringify([item.target, item.body]);
+  const isAsSent = (item: Comment | Reply): boolean => whatItSays(sent(item)) === whatItSays(item);
+  const isWorthKeeping = (item: Comment | Reply): boolean => saysSomething(item) && !isAsSent(item);
 
   async function leave(last: Draft): Promise<boolean> {
     const { item } = last;
     lastClosed = last;
-    if (!saysSomething(item)) {
+    if (!isWorthKeeping(item)) {
       unsaved.delete(item.id);
     }
     await saving;
-    if (!saysSomething(item) && kept(item.id)) {
+    if (!isWorthKeeping(item) && kept(item.id)) {
       await session.drop(item.id);
     }
     return !unsaved.has(item.id);
@@ -110,7 +115,7 @@ export function openDrafts({ session, kept, isLost, explain, changed }: Given): 
         void close();
         set(next);
         const stored = kept(item.id);
-        if (saysSomething(item) && (!stored || wordsOf(stored) !== wordsOf(item))) {
+        if (isWorthKeeping(item) && (!stored || wordsOf(stored) !== wordsOf(item))) {
           keep(item);
         }
       }
@@ -172,9 +177,14 @@ export function openDrafts({ session, kept, isLost, explain, changed }: Given): 
       return true;
     },
     close,
+    async areKept() {
+      await saving;
+      return unsaved.size === 0;
+    },
     async send() {
       const last = draft;
-      if (!last) {
+      if (!last || isAsSent(last.item)) {
+        await close();
         return undefined;
       }
       keep(last.item);

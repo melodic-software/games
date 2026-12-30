@@ -110,5 +110,7 @@ export function sessionOverDriver(
     keep: (item) => request({ type: "keep", item }),
     drop: (id) => request({ type: "drop", id }),
     send: (ids) => request({ type: "send", ids }),
+    withdraw: (id) => request({ type: "withdraw", id }),
+    clear: () => request({ type: "clear" }),
   };
 }

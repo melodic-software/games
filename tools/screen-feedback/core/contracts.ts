@@ -20,7 +20,9 @@ export interface Stored {
 /** Where one session keeps its things. Each call settles when it is safe on the disk, and does all or nothing. */
 export interface Storage {
   load(): Promise<Stored>;
-  append(facts: Some<Fact>): Promise<void>;
+  append(facts: readonly Fact[]): Promise<void>;
+  /** Takes out all facts. What is not sent stays, and so do the numbers. */
+  clearLog(): Promise<void>;
   keep(item: Comment | Reply): Promise<void>;
   drop(id: string): Promise<void>;
   giveNumber(given: NumberedComment): Promise<void>;
@@ -44,6 +46,8 @@ export interface SessionState extends Stored {
   readonly writing?: Writing;
   /** The tool that is active in every document of the tab. */
   readonly tool?: string;
+  /** The agent has a newer version of the page than the one in this tab. */
+  readonly isOutdated: boolean;
   readonly settings: Settings;
 }
 export interface Box {
@@ -82,6 +86,9 @@ export interface FrameStyle {
 export type Push =
   | { readonly type: "session-state"; readonly sessionState: SessionState }
   | { readonly type: "fact"; readonly fact: Fact }
+  // Why: a log that is cleared or read in changes all at once, and a push for each fact would draw as often.
+  | { readonly type: "replaced"; readonly facts: readonly Fact[] }
+  | { readonly type: "version"; readonly isOutdated: boolean }
   | { readonly type: "kept"; readonly item: Comment | Reply }
   | { readonly type: "dropped"; readonly id: string }
   | { readonly type: "numbered"; readonly numbered: NumberedComment }
@@ -102,6 +109,8 @@ export interface PersonSession {
   open(hear: (push: Push) => void, signal: AbortSignal): void;
   /** Undefined: the editor is closed. The tab remembers it, so the next document can go on with it. */
   setWriting(writing: Writing | undefined): void;
+  /** The tab got another document, so what it shows is not outdated. */
+  loaded(): void;
   /** Starts the tool in every document of the tab, or ends it. */
   useTool(tool: string | undefined): void;
   /** From a frame to the document with the editor. */
@@ -122,6 +131,10 @@ export interface PersonSession {
   drop(id: string): Promise<void>;
   /** What another window has sent or dropped meanwhile is left out. */
   send(ids: readonly string[]): Promise<void>;
+  /** Takes back what was sent, a comment or one reply, and tells the agent at once. */
+  withdraw(id: string): Promise<void>;
+  /** Deletes all that was sent and answered. Refused while something belongs to it that is not sent. */
+  clear(): Promise<void>;
 }
 
 export type Heard =
@@ -147,4 +160,10 @@ export interface AgentSession {
   work(words: string): Promise<void>;
   /** All or none. */
   answer(answers: Some<NewAnswer>): Promise<void>;
+  /** The page can be loaded again and is a newer one then. The person decides when. */
+  changed(): void;
+  /** Adds what is not known, or refuses all. Gives back how many facts were new. */
+  import(facts: readonly Fact[]): Promise<number>;
+  /** As the person can, and also refused while something waits that the agent has not read. */
+  clear(): Promise<void>;
 }

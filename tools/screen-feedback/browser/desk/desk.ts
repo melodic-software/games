@@ -2,7 +2,7 @@ import { newReply } from "../../core/annotation.ts";
 import { originOf } from "../../core/compose.ts";
 import type { FrameMark, MovedMark, SessionState } from "../../core/contracts.ts";
 import type { Comment } from "../../core/generated/feedback-log.ts";
-import { isSent, threadIdOf } from "../../core/log.ts";
+import { isSent, newestSent, threadIdOf } from "../../core/log.ts";
 import { type Values, valuesAtStart } from "../../core/settings.ts";
 import type { DocumentSession, LeftBehind } from "../../core/wire.ts";
 import { withWords, wordsOf } from "../../core/words.ts";
@@ -31,12 +31,13 @@ export function openDesk({ root, screen, session, finder, slices }: Given) {
   function explain(error: unknown): string {
     return wordsForPerson(error, (id) => {
       const item = kept(id);
-      return item && view?.comments.get(threadIdOf(item))?.number;
+      return view?.comments.get(item ? threadIdOf(item) : id)?.number;
     });
   }
   const drafts = openDrafts({
     session,
     kept,
+    sent: (item) => view && newestSent(view.state, item),
     isLost: () => view?.isLost ?? false,
     explain,
     changed: () => view && draw(view),
@@ -89,6 +90,11 @@ export function openDesk({ root, screen, session, finder, slices }: Given) {
         drafts.bringBack();
       }
       draw(next);
+      const item = drafts.now()?.item;
+      if (item?.motivation === "replying" && !next.comments.has(threadIdOf(item))) {
+        // Why: the history was cleared elsewhere. Without words there is nothing to answer any more.
+        void (wordsOf(item).trim() === "" && drafts.close());
+      }
     },
     resume({ state, writing: before }: View, left: LeftBehind | undefined): void {
       for (const item of left?.unsaved ?? []) {

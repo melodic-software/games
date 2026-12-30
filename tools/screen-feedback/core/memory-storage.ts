@@ -17,6 +17,9 @@ export function memoryStorage(): Storage {
     async append(more) {
       facts.push(...more);
     },
+    async clearLog() {
+      facts.length = 0;
+    },
     async keep(item) {
       unsent.set(item.id, item);
     },

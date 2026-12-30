@@ -4,7 +4,17 @@ import { isWorthSending } from "./compose.ts";
 import type { AgentSession, Heard, PersonSession, Presence, Push, Storage } from "./contracts.ts";
 import type { Comment, Fact, Reply } from "./generated/feedback-log.ts";
 import { limits } from "./limits.ts";
-import { batchToAnswer, emptyState, isSent, merge, type State, versionSent } from "./log.ts";
+import {
+  batchToAnswer,
+  emptyState,
+  isSent,
+  merge,
+  mergeNew,
+  newestSent,
+  type State,
+  sentWithId,
+  threadIdOf,
+} from "./log.ts";
 import type { OpenSettings } from "./open-settings.ts";
 import { waitingBatches } from "./query.ts";
 import { Refused } from "./refused.ts";
@@ -47,15 +57,17 @@ export async function openSession(
     tell({ type: "presence", presence });
   }
 
-  async function record(...added: Some<Fact>): Promise<void> {
-    const next = merge(state, added);
-    if (next === state) {
-      return;
+  async function add(given: readonly Fact[]): Promise<readonly Fact[]> {
+    const { state: next, added } = mergeNew(state, given);
+    if (added.length > 0) {
+      await storage.append(added);
+      state = next;
+      facts = [...facts, ...added];
     }
-    await storage.append(added);
-    state = next;
-    facts = [...facts, ...added];
-    for (const fact of added) {
+    return added;
+  }
+  async function record(...given: Some<Fact>): Promise<void> {
+    for (const fact of await add(given)) {
       tell({ type: "fact", fact });
     }
     offerBatches();
@@ -86,8 +98,13 @@ export async function openSession(
   }
 
   async function keep(given: Comment | Reply): Promise<void> {
-    const isChange = versionSent(state, given) !== undefined;
+    const isChange = newestSent(state, given) !== undefined;
     const item = isChange ? { ...given, modified: timeAfter(state.latest) } : given;
+    const [about] = item.motivation === "replying" ? item.target : [];
+    // Why: the history can be cleared while the last words of a reply are on their way. They stay in the field.
+    if (about !== undefined && !state.threads.has(about) && !unsent.has(about)) {
+      throw new Refused("comment-unknown", about);
+    }
     if (item.motivation === "commenting") {
       await giveNumber(item);
     }
@@ -112,15 +129,47 @@ export async function openSession(
     }
   }
 
-  // Why: the program may have ended between the two steps of sending.
-  for (const item of [...unsent.values()].filter((one) => isSent(state, one))) {
-    await drop(item.id);
+  // Why: words that are not sent must not go with what they belong to.
+  function refuseUnsent(isMeant: (item: Comment | Reply) => boolean): void {
+    const [first, ...others] = new Set([...unsent.values()].filter(isMeant).map(threadIdOf));
+    if (first !== undefined) {
+      throw new Refused("not-sent-yet", first, others);
+    }
   }
 
-  // Why: a store of an earlier version has comments without a page.
-  for (const { comment } of state.threads.values()) {
-    await giveNumber(comment);
+  async function withdraw(id: string): Promise<void> {
+    const sent = sentWithId(state, id);
+    if (!sent) {
+      throw new Refused("comment-unknown", id);
+    }
+    refuseUnsent((item) => item.id === id || threadIdOf(item) === id);
+    if (sent["sf:status"] !== "withdrawn") {
+      const modified = timeAfter(state.latest);
+      const withdrawn = { ...sent, modified, "sf:status": "withdrawn" } as const;
+      await record({ type: "sent", batch: newBatch([withdrawn], modified) });
+    }
   }
+
+  async function clear(): Promise<void> {
+    refuseUnsent((item) => state.threads.has(threadIdOf(item)));
+    await storage.clearLog();
+    state = emptyState;
+    facts = [];
+    tell({ type: "replaced", facts });
+  }
+
+  async function followLog(): Promise<void> {
+    for (const item of [...unsent.values()].filter((one) => isSent(state, one))) {
+      // Why: the program may have ended between the two steps of sending. Anything else was said since, and only looks older.
+      const isSame = JSON.stringify(newestSent(state, item)) === JSON.stringify(item);
+      await (isSame ? drop(item.id) : keep(item));
+    }
+    // Why: a store of an earlier version, and a log from elsewhere, have comments without a page.
+    for (const { comment } of state.threads.values()) {
+      await giveNumber(comment);
+    }
+  }
+  await followLog();
   for (const item of unsent.values()) {
     await (item.motivation === "commenting" && giveNumber(item));
   }
@@ -158,6 +207,9 @@ export async function openSession(
         keep: (item) => inOrder(() => keep(item)),
         drop: (id) => inOrder(() => drop(id)),
         send: (ids) => inOrder(() => send(ids)),
+        loaded: tab.loaded,
+        withdraw: (id) => inOrder(() => withdraw(id)),
+        clear: () => inOrder(clear),
       };
     },
     agent: {
@@ -207,6 +259,32 @@ export async function openSession(
           });
           await record(answered(first), ...rest.map(answered));
           agentWasHere();
+        }),
+      changed() {
+        for (const tab of tabs) {
+          tab.changed();
+        }
+        agentWasHere(presence.step);
+      },
+      async import(given) {
+        let count = 0;
+        await inOrder(async () => {
+          count = (await add(given)).length;
+          if (count > 0) {
+            tell({ type: "replaced", facts });
+            await followLog();
+            offerBatches();
+          }
+        });
+        return count;
+      },
+      clear: () =>
+        inOrder(async () => {
+          const [waiting] = waitingBatches(state);
+          if (waiting) {
+            throw new Refused("batch-not-acknowledged", waiting.id);
+          }
+          await clear();
         }),
     },
   };

@@ -20,17 +20,24 @@ const marksOf = (comment: Comment, about: Omit<Mark, "target" | "from">): Mark[]
 /** The marks of all comments that still matter, and of the one in the editor, as far as they are in this document. */
 export function marksIn(
   frames: FramesAround | undefined,
-  { comments, writing }: Pick<View, "comments" | "writing">,
+  { comments, writing, settings }: Pick<View, "comments" | "writing" | "settings">,
 ): Mark[] {
+  const { marks: wanted } = settings.now;
   const written = writing?.item.motivation === "commenting" ? writing.item : undefined;
   const thread = writing && threadIdOf(writing.item);
   const known = [...comments.values()]
-    .filter(({ hasLeft, comment }) => !hasLeft && comment.id !== written?.id)
-    .flatMap(({ comment, status, number }) =>
-      marksOf(comment, { status, number, isInEditor: comment.id === thread }),
-    );
+    .filter(({ hasLeft, comment }) => comment.id !== written?.id && (!hasLeft || wanted === "all"))
+    .flatMap(({ comment, status, number }) => {
+      const isInEditor = comment.id === thread;
+      return marksOf(comment, {
+        status,
+        number,
+        isInEditor,
+        isHidden: wanted === "none" && !isInEditor,
+      });
+    });
   const number = written && comments.get(written.id)?.number;
-  const own = { status: "unsent", isInEditor: true, ...(number && { number }) };
+  const own = { status: "unsent", isInEditor: true, isHidden: false, ...(number && { number }) };
   const all = written ? [...known, ...marksOf(written, own)] : known;
   const here = nameOf(frames ?? []);
   return all.filter(

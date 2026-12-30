@@ -7,7 +7,7 @@ import type { AgentSession, PersonSession, SessionState, Storage, Stored } from 
 import { comment, reply } from "./fixtures/conversation.ts";
 import { openWithOneTab, windowIn } from "./fixtures/window.ts";
 import type { Comment, Fact, Reply } from "./generated/feedback-log.ts";
-import { emptyState, isSent, merge, type State, statusOf } from "./log.ts";
+import { emptyState, isSent, merge, type State, statusOf, threadIdOf } from "./log.ts";
 import { memoryStorage } from "./memory-storage.ts";
 import type { WaitingBatch } from "./query.ts";
 import { Refused } from "./refused.ts";
@@ -22,17 +22,18 @@ class Ended extends Error {}
 function endingAfter(storage: Storage, steps: number): Storage {
   let left = steps;
   const step =
-    <Given>(write: (given: Given) => Promise<void>) =>
-    async (given: Given): Promise<void> => {
+    <Given extends unknown[]>(write: (...given: Given) => Promise<void>) =>
+    async (...given: Given): Promise<void> => {
       if (left === 0) {
         throw new Ended();
       }
       left -= 1;
-      await write(given);
+      await write(...given);
     };
   return {
     load: storage.load,
     append: step(storage.append),
+    clearLog: step(storage.clearLog),
     keep: step(storage.keep),
     drop: step(storage.drop),
     giveNumber: step(storage.giveNumber),
@@ -75,7 +76,9 @@ class Run {
   #choices: number[] = [];
   readonly #random = (below: number): number => (this.#choices.shift() ?? 0) % below;
   readonly #storage = memoryStorage();
-  readonly #inbox = new Map<string, readonly Item[]>();
+  // Why: by version, because a batch that is read in after the history was cleared comes again.
+  readonly #inbox = new Map<string, Item>();
+  #copies: (readonly Fact[])[] = [[]];
   readonly #possibleWords = new Map<string, readonly string[]>();
   #session: Session | undefined;
   #windows: (() => SessionState)[] = [];
@@ -109,10 +112,14 @@ class Run {
   }
 
   async #personTurn({ person }: Session, shown: SessionState): Promise<void> {
-    const turn = this.#random(8);
+    const turn = this.#random(10);
     const last = shown.unsent.at(-1);
     const sent = threadsIn(shown)[this.#random(this.#written + 1)]?.comment;
-    if (turn < 3) {
+    if (turn === 8) {
+      await this.#clear(person, shown);
+    } else if (turn === 9 && sent) {
+      await this.#withdraw(person, shown, sent);
+    } else if (turn < 3) {
       await this.#send(person, shown);
     } else if (turn === 3 && last) {
       await this.#drop(person, shown, last.id);
@@ -134,6 +141,59 @@ class Run {
   async #drop(person: PersonSession, stored: Stored, id: string): Promise<void> {
     const sent = itemsSeenIn({ ...stored, unsent: [] }).get(id);
     await this.#expect(id, sent ? wordsOf(sent) : "", () => person.drop(id));
+  }
+
+  async #withdraw(person: PersonSession, shown: SessionState, sent: Comment): Promise<void> {
+    const isInTheWay = shown.unsent.some((item) => threadIdOf(item) === sent.id);
+    const act = (): Promise<void> => person.withdraw(sent.id);
+    await (isInTheWay
+      ? assert.rejects(act, { reason: "not-sent-yet" })
+      : this.#expect(sent.id, wordsOf({ ...sent, "sf:status": "withdrawn" }), act));
+  }
+
+  async #clear(person: PersonSession, shown: SessionState): Promise<void> {
+    const { facts, unsent } = shown;
+    const { threads } = merge(emptyState, facts);
+    if (unsent.some((item) => threads.has(threadIdOf(item)))) {
+      await assert.rejects(() => person.clear(), { reason: "not-sent-yet" });
+      return;
+    }
+    const cleared = [...itemsSeenIn({ facts, unsent: [], numberedComments: [] }).values()];
+    for (const item of cleared) {
+      this.#possibleWords.set(item.id, [wordsOf(item), ""]);
+    }
+    await person.clear();
+    for (const { id } of cleared) {
+      this.#possibleWords.set(id, [""]);
+    }
+  }
+
+  async #changedInACopy(facts: readonly Fact[]): Promise<readonly Fact[]> {
+    const { person, agent } = await openWithOneTab(memoryStorage());
+    await agent.import(facts);
+    for (const sent of threadsIn({ facts }).filter((one) => statusOf(one) !== "withdrawn")) {
+      this.#written += 1;
+      await person.keep({ ...sent.comment, body: comment(0, `words ${this.#written}`).body });
+      await person.send([sent.comment.id]);
+    }
+    return (await agent.read()).facts;
+  }
+
+  async #readInCopy(agent: AgentSession): Promise<void> {
+    const copy = this.#copies[this.#random(this.#copies.length)] ?? [];
+    const { unsent } = await this.#storage.load();
+    const mine = new Set(unsent.map(({ id }) => id));
+    for (const item of itemsSeenIn({ facts: copy, unsent: [], numberedComments: [] }).values()) {
+      // Why: this is what an import must never do: change words that are not sent.
+      if (!mine.has(item.id)) {
+        const words = this.#possibleWords.get(item.id) ?? [""];
+        this.#possibleWords.set(item.id, [...words, wordsOf(item)]);
+      }
+    }
+    await agent.import(copy);
+    const { facts } = await agent.read();
+    assert.equal(new Set(facts.map((fact) => JSON.stringify(fact))).size, facts.length);
+    assert.equal(await agent.import(copy), 0, "reading it in again changes nothing");
   }
 
   async #send(person: PersonSession, stored: Stored): Promise<void> {
@@ -168,8 +228,15 @@ class Run {
   }
 
   async #agentTurn({ agent }: Session): Promise<void> {
+    const copying = this.#random(6);
+    if (copying === 1) {
+      const { facts } = await agent.read();
+      this.#copies.push(this.#random(2) === 0 ? facts : await this.#changedInACopy(facts));
+    } else if (copying === 2) {
+      await this.#readInCopy(agent);
+    }
     for (const { id, items } of await waitingFor(agent)) {
-      this.#inbox.set(id, items);
+      this.#take(id, items);
       if (this.#random(3) > 0) {
         await agent.acknowledge(id);
       }
@@ -177,6 +244,13 @@ class Run {
     const open = threadsIn(await agent.read()).find((thread) => statusOf(thread) === "received");
     if (open) {
       await agent.answer([{ comment: open.comment.id, status: "done" }]);
+    }
+  }
+
+  #take(batch: string, items: readonly Item[]): void {
+    for (const item of items) {
+      const { id, created, modified = created } = item;
+      this.#inbox.set(`${batch} ${id} ${modified}`, item);
     }
   }
 
@@ -227,6 +301,19 @@ class Run {
     }
   }
 
+  async checkRestored(): Promise<void> {
+    const { person, agent } = await openWithOneTab(this.#storage);
+    const { facts } = await agent.read();
+    const now = async () => {
+      const { facts: all, numberedComments } = await agent.read();
+      return [pictureOf(merge(emptyState, all)), await waitingFor(agent), numberedComments];
+    };
+    const before = await now();
+    await person.clear();
+    await agent.import(facts);
+    assert.deepEqual(await now(), before);
+  }
+
   async neverArrived(): Promise<string[]> {
     const { person, agent } = await openWithOneTab(this.#storage);
     const { facts, unsent } = windowIn(person)();
@@ -234,9 +321,9 @@ class Run {
     assert.ok(!unsent.some((item) => isSent(state, item)), "what was sent is not shown as unsent");
     await this.#send(person, windowIn(person)());
     for (const { id, items } of await waitingFor(agent)) {
-      this.#inbox.set(id, items);
+      this.#take(id, items);
     }
-    const received = [...this.#inbox.values()].flat();
+    const received = [...this.#inbox.values()];
     const versions = received.map(({ id, created, modified = created }) => `${id} ${modified}`);
     assert.equal(new Set(versions).size, versions.length, "nothing arrives twice");
     const stored = [...this.#possibleWords.values()].flatMap(([words]) => words || []);
@@ -254,6 +341,7 @@ test("in random runs that end between any two steps, nothing is lost or arrives 
       await run.play(first);
       await run.checkImport(later);
       assert.deepEqual(await run.neverArrived(), []);
+      await run.checkRestored();
     }),
     // Why: the same runs each time, so that a check that passed does not fail without a change.
     { seed: 7, numRuns: 500 },
