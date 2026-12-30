@@ -178,8 +178,12 @@ export function openValuePanel(screen: PartsScreen, given: Given): ValuePanel {
   const seen = new ResizeObserver(keepGrowingCardInside);
   seen.observe(node);
   const drawing = screen.drawing(show);
+  const over = new AbortController();
   for (const kind of ["pointerup", "pointercancel", "keyup"]) {
-    node.addEventListener(kind, () => drawing.wish());
+    addEventListener(kind, () => isOpen() && drawing.wish(), {
+      capture: true,
+      signal: over.signal,
+    });
   }
   const standing = () => ({ room: room(), gap: cardGapInUnits * unitOf(node) });
 
@@ -372,6 +376,7 @@ export function openValuePanel(screen: PartsScreen, given: Given): ValuePanel {
     valuesOf: (subject, slot) => book.valuesOf(subject, slot),
     dispose() {
       seen.disconnect();
+      over.abort();
       subjects.dispose();
       list.dispose();
       history.dispose();

@@ -187,6 +187,10 @@ test("Among the changed values stood one that was back at its start.", inBrowser
   const page = await openPanel(t, { count: 1 });
   const slider = page.getByRole("slider", { name: "Value 1", exact: true });
   const none = page.locator(".list-empty");
+  const staysInUse = async (): Promise<void> => {
+    await page.evaluate(() => new Promise((drawn) => requestAnimationFrame(drawn)));
+    assert.ok(await slider.isVisible());
+  };
   await slider.focus();
   await page.keyboard.type("7");
   await page.keyboard.press("Enter");
@@ -204,20 +208,20 @@ test("Among the changed values stood one that was back at its start.", inBrowser
   await page.mouse.down();
   for (const place of [start, start + width / 4, start]) {
     await page.mouse.move(place, middle);
-    await page.evaluate(() => new Promise((drawn) => requestAnimationFrame(drawn)));
-    assert.ok(await slider.isVisible(), "it stays in the hand");
+    await staysInUse();
   }
   assert.equal(await slider.getAttribute("aria-valuenow"), "5");
   await page.mouse.up();
   await none.waitFor();
 
-  await page.keyboard.press("Control+z");
-  await slider.focus();
-  await page.keyboard.press("Delete");
-  await page.evaluate(() => new Promise((drawn) => requestAnimationFrame(drawn)));
-  assert.ok(await slider.isVisible(), "it stays under the keyboard");
-  await page.keyboard.press("Tab");
-  await none.waitFor();
+  for (const leave of [() => page.keyboard.press("Tab"), () => page.mouse.click(5, 5)]) {
+    await page.keyboard.press("Control+z");
+    await slider.focus();
+    await page.keyboard.press("Delete");
+    await staysInUse();
+    await leave();
+    await none.waitFor();
+  }
 
   await page.keyboard.press("Control+z");
   await page.getByRole("button", { name: "Put Value 1 back to 5" }).click();
