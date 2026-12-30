@@ -4,25 +4,31 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
 
-import { makeGame } from "../create-game/make-game.ts";
 import { house } from "../repository.ts";
 import { run } from "../run.ts";
-import { addTool, merge, put, tryChecks } from "../try-checks.ts";
+import { addLibraryWithPicture, addTool, merge, put, tryChecks } from "../try-checks.ts";
 
 const { refuses, workshop } = tryChecks((root) => {
-  makeGame(root, { folder: "games/kites", engine: "browser", mayBeSold: false });
+  addLibraryWithPicture(root, "kites");
   addTool(root, "counting");
 });
 const part = "libraries/counting";
 const addForUnity = (root: string): void =>
   merge(root, `${part}/module.json`, {
-    pieces: { typescript: { test: ["node", "--test"] }, unity: { notTested: "It is a try" } },
+    pieces: {
+      typescript: { test: ["node", "--test"] },
+      unity: { notTested: "It is a try" },
+    },
   });
 
 refuses(
   "every way in which one file of settings does not fit",
-  /game\.json It needs "title".*Follow games\/game\.schema\.json\n.*"stars".*Follow games\/game\.schema\.json/s,
-  (root) => merge(root, "games/kites/game.json", { title: undefined, stars: 5 }),
+  /module\.json It needs "summary".*Follow \S+\/module\.schema\.json\n.*"stars".*Follow \S+\/module\.schema\.json/s,
+  (root) =>
+    merge(root, "libraries/kites/module.json", {
+      summary: undefined,
+      stars: 5,
+    }),
 );
 refuses(
   "what an engine makes again, inside a tool",

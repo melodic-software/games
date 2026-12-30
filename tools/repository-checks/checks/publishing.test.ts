@@ -1,18 +1,16 @@
-import { makeGame } from "../create-game/make-game.ts";
-import { put, tryChecks } from "../try-checks.ts";
+import { addLibraryWithPicture, put, tryChecks } from "../try-checks.ts";
 
 const { accepts, refuses } = tryChecks((root) => {
-  makeGame(root, { folder: "games/kites", engine: "browser", mayBeSold: false });
-  makeGame(root, { folder: "games/tides", engine: "unreal", mayBeSold: false });
+  addLibraryWithPicture(root, "kites");
 });
 
 const personal = ["", "home", "ada", "kites"].join("/");
 const refusal = /names a folder that exists on one computer only/;
 refuses("a path of one computer inside a binary file", refusal, (root) =>
-  put(root, "games/tides/Content/kite.uasset", Buffer.from(`\0\x01${personal}\0`)),
+  put(root, "libraries/kites/browser/kite.uasset", Buffer.from(`\0\x01${personal}\0`)),
 );
 refuses("a path of one computer behind the name of a field in a picture", refusal, (root) =>
-  put(root, "games/tides/Content/kite.png", Buffer.from(`\x89PNG\0tEXtSource\0${personal}`)),
+  put(root, "libraries/kites/browser/kite.png", Buffer.from(`\x89PNG\0tEXtSource\0${personal}`)),
 );
 for (const [system, folder] of [
   ["a Linux folder seen from Windows", ["", "", "wsl", "home", "ada"].join("\\")],
@@ -20,19 +18,19 @@ for (const [system, folder] of [
   ["a Windows folder seen from Linux", ["", "mnt", "c", "Users", "ada"].join("/")],
 ]) {
   refuses(`${system} inside a binary file`, refusal, (root) =>
-    put(root, "games/tides/Content/kite.uasset", Buffer.from(`\0\x01${folder}\0`)),
+    put(root, "libraries/kites/browser/kite.uasset", Buffer.from(`\0\x01${folder}\0`)),
   );
 }
 refuses("a path of one computer in two-byte text", refusal, (root) =>
-  put(root, "games/tides/Config/Default.ini", Buffer.from(`Folder=${personal}`, "utf16le")),
+  put(root, "libraries/kites/browser/Default.ini", Buffer.from(`Folder=${personal}`, "utf16le")),
 );
 accepts("a full path that names no person", (root) =>
   put(
     root,
-    "games/kites/wind.ts",
+    "libraries/kites/browser/wind.ts",
     'export const examples = ["C:/Program Files/Kite/kite.exe", "D:/work/kites", "/mnt/d/work"];\n',
   ),
 );
 accepts("a path in text, which the shared rule refuses", (root) =>
-  put(root, "games/kites/wind.ts", `export const folder = "${personal}";\n`),
+  put(root, "libraries/kites/browser/wind.ts", `export const folder = "${personal}";\n`),
 );

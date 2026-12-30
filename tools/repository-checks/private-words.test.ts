@@ -4,14 +4,13 @@ import { closeSync, cpSync, mkdtempSync, openSync, readFileSync } from "node:fs"
 import { dirname, join } from "node:path";
 import test from "node:test";
 
-import { makeGame } from "./create-game/make-game.ts";
 import { house } from "./repository.ts";
 import { askGit, isOnThisComputer } from "./run.ts";
-import { addTool, commit, merge, put, tryChecks } from "./try-checks.ts";
+import { addLibraryWithPicture, addTool, commit, put, tryChecks } from "./try-checks.ts";
 
-const { accepts, refuses, reportAfter, good, workshop, elsewhere } = tryChecks((root) =>
-  makeGame(root, { folder: "games/kites", engine: "browser", mayBeSold: false }),
-);
+const { accepts, refuses, reportAfter, good, workshop, elsewhere } = tryChecks((root) => {
+  addLibraryWithPicture(root, "kites");
+});
 
 const nameList = (root: string, path: string): void => {
   askGit(root, "config", "games.privateWords", path);
@@ -39,7 +38,7 @@ for (const [name, text] of [
     /tide\.ts says what must stay private: line 3 of your list/,
     (root) => {
       keepPrivate(root);
-      put(root, "games/kites/tide.ts", `${text}\n`);
+      put(root, "libraries/kites/browser/tide.ts", `${text}\n`);
     },
   );
 }
@@ -48,18 +47,18 @@ refuses(
   /tide\.ts says what must stay private: line 4 of your list/,
   (root) => {
     keepPrivate(root);
-    put(root, "games/kites/tide.ts", "// By éda marble\n");
+    put(root, "libraries/kites/browser/tide.ts", "// By éda marble\n");
   },
 );
 refuses("a private name in a file with two bytes for each letter", /tide\.txt says/, (root) => {
   keepPrivate(root);
-  put(root, "games/kites/tide.txt", Buffer.from("Paper Moon\n", "utf16le"));
+  put(root, "libraries/kites/browser/tide.txt", Buffer.from("Paper Moon\n", "utf16le"));
 });
 accepts("words that only look like a private name", (root) => {
   keepPrivate(root);
   put(
     root,
-    "games/kites/tide.ts",
+    "libraries/kites/browser/tide.ts",
     '// Newspaper moons, Léda Marble, moonlight on paper. Moon\nexport const p = "paper";\n',
   );
 });
@@ -69,7 +68,7 @@ refuses(
   /^The name of a file .* line 4 of your list/,
   (root) => {
     keepPrivate(root);
-    put(root, "games/kites/éda-marble.ts", "export {};\n");
+    put(root, "libraries/kites/browser/éda-marble.ts", "export {};\n");
   },
 );
 refuses("a private name in the name of a branch", /The branch says what must stay/, (root) => {
@@ -83,58 +82,65 @@ refuses("a private name in a message", /The message of commit \w+ says.*Do not p
 });
 refuses("a private name that a later commit takes out", /tide\.ts in commit \w{8} says/, (root) => {
   keepPrivate(root);
-  put(root, "games/kites/tide.ts", "// Paper Moon\n");
+  put(root, "libraries/kites/browser/tide.ts", "// Paper Moon\n");
   commit(root);
-  put(root, "games/kites/tide.ts", "// Something\n");
+  put(root, "libraries/kites/browser/tide.ts", "// Something\n");
   commit(root);
 });
 
 test("a private name that is taken out and not committed yet is told once", async () => {
   const { problems } = await reportAfter((root) => {
     keepPrivate(root);
-    put(root, "games/kites/tide.ts", "// Paper Moon\n");
+    put(root, "libraries/kites/browser/tide.ts", "// Paper Moon\n");
     commit(root);
-    put(root, "games/kites/wind.ts", "export {};\n");
+    put(root, "libraries/kites/browser/wind.ts", "export {};\n");
     commit(root);
-    put(root, "games/kites/tide.ts", "// Something\n");
+    put(root, "libraries/kites/browser/tide.ts", "// Something\n");
   });
-  const told = problems.filter(({ where }) => /^games\/kites\/tide\.ts in commit/.test(where));
+  const told = problems.filter(({ where }) =>
+    /^libraries\/kites\/browser\/tide\.ts in commit/.test(where),
+  );
   assert.equal(told.length, 1);
 });
 
 const nameTide = (root: string): void => {
-  askGit(root, "mv", "games/kites/paper-moon.ts", "games/kites/tide.ts");
+  askGit(root, "mv", "libraries/kites/browser/paper-moon.ts", "libraries/kites/browser/tide.ts");
   commit(root);
 };
 refuses(
   "the old name of a file that only got another name later",
-  /^games\/kites\/\[line 3 of your list\]\.ts in commit \w{8} says what must stay private.*Do not push/,
+  /^libraries\/kites\/browser\/\[line 3 of your list\]\.ts in commit \w{8} says what must stay private.*Do not push/,
   (root) => {
     keepPrivate(root);
-    put(root, "games/kites/paper-moon.ts", "export {};\n");
+    put(root, "libraries/kites/browser/paper-moon.ts", "export {};\n");
     commit(root);
     nameTide(root);
   },
 );
 accepts("an old name that a server has already", (root) => {
   keepPrivate(root);
-  put(root, "games/kites/paper-moon.ts", "export {};\n");
+  put(root, "libraries/kites/browser/paper-moon.ts", "export {};\n");
   commit(root);
   askGit(root, "update-ref", "refs/remotes/origin/main", "HEAD");
-  put(root, "games/kites/wind.ts", "export {};\n");
+  put(root, "libraries/kites/browser/wind.ts", "export {};\n");
   commit(root);
   nameTide(root);
 });
 
 test("no check prints the word, only the line of the list", async () => {
-  const { problems, gaps } = await reportAfter((root) => {
+  const report = await reportAfter((root) => {
     keepPrivate(root);
-    put(root, "games/kites/paper-moon.ts", 'import "./paper-moon.ts";\n// Paper Moon\n');
+    put(
+      root,
+      "libraries/kites/browser/paper-moon.ts",
+      'import "./paper-moon.ts";\n// Paper Moon\n',
+    );
     addTool(root, "paper-moon");
-    merge(root, "games/kites/game.json", { start: ["paper-moon"] });
   });
+  report.cannotCheck("libraries/paper-moon", 'Whether it starts. "paper-moon" is not here');
+  const { problems, gaps } = report;
   const printed = JSON.stringify([problems, [...gaps]]);
-  assert.match(printed, /imports itself: games\/kites\/\[line 3 of your list\]/);
+  assert.match(printed, /imports itself: libraries\/kites\/browser\/\[line 3 of your list\]/);
   assert.match([...gaps.keys()].join("\n"), /Whether it starts\. "\[line 3 of your list\]" is not/);
   assert.doesNotMatch(printed, /paper.?moon/i);
 });
@@ -150,7 +156,10 @@ function checkBeforePush(root: string, told: string): string {
     "--before-push",
   ];
   const [input, output] = [openSync(join(root, ".git/told"), "r"), openSync(heard, "w")];
-  spawnSync(process.execPath, words, { cwd: house, stdio: [input, output, "inherit"] });
+  spawnSync(process.execPath, words, {
+    cwd: house,
+    stdio: [input, output, "inherit"],
+  });
   closeSync(input);
   closeSync(output);
   return readFileSync(heard, "utf8");
@@ -162,7 +171,7 @@ test("a push is held to the branches it sends, and not to the one that is checke
   commit(root);
   askGit(root, "switch", "--quiet", "--create", "other");
   const token = ["ghp", "wWPw5k4aXcaT4fNP0UcnZwJUVFk6LO0pINUx"].join("_");
-  put(root, "games/kites/paper-moon.ts", `const token = "${token}";\n`);
+  put(root, "libraries/kites/browser/paper-moon.ts", `const token = "${token}";\n`);
   commit(root, "feat: the Paper Moon");
   const tip = askGit(root, "rev-parse", "HEAD").trim();
   askGit(root, "switch", "--quiet", "-");
@@ -214,7 +223,7 @@ accepts(
   "a private name in a private repository",
   (root) => {
     keepPrivate(root);
-    put(root, "games/kites/tide.ts", "// Paper Moon\n");
+    put(root, "libraries/kites/browser/tide.ts", "// Paper Moon\n");
   },
   elsewhere,
 );
