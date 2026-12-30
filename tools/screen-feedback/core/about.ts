@@ -1,24 +1,36 @@
 import { pageAt } from "./address.ts";
+import { originOf } from "./compose.ts";
 import type { Comment, Spot } from "./generated/feedback-log.ts";
+import { readSelectors, type Selectors } from "./selectors.ts";
+import { kindOf } from "./shapes.ts";
 
-type Selectors = NonNullable<Spot["selector"]>;
-
-const elementIn = (selectors: Selectors | undefined) =>
-  selectors?.find((one) => one.type === "CssSelector");
-
-function aboutSpot({ selector, scope }: Spot): string {
-  const element = elementIn(selector);
-  const quote = selector?.find((one) => one.type === "TextQuoteSelector");
+function thingOf(selectors: Selectors | undefined): string {
+  const { path, quote, name } = readSelectors(selectors);
   const said = quote ? `"${quote.prefix ?? ""}[${quote.exact}]${quote.suffix ?? ""}"` : undefined;
-  const place = element?.refinedBy ? `a spot in ${element.value}` : element?.value;
-  const spot = [place, said].filter(Boolean).join(", ") || "the whole page";
-  const frames = typeof scope === "object" ? scope : [];
-  const around = frames.map((frame) => `in the frame ${elementIn(frame.selector)?.value}`);
-  return [spot, ...around].join(", ");
+  return [path, said, name].filter(Boolean).join(", ") || "the whole page";
+}
+
+function markedOn({ selector, "sf:covers": covers }: Spot): string {
+  const { shape, seconds } = readSelectors(selector);
+  const drawn = shape ? `a ${kindOf(shape)} in ` : "";
+  const around = covers ? ` around ${covers.join(" and ")}` : "";
+  const time = seconds === undefined ? "" : ` at ${seconds} s`;
+  return `${drawn}${thingOf(selector)}${around}${time}`;
+}
+
+function aboutSpot(comment: Comment, spot: Spot): string {
+  const from = originOf(comment, spot);
+  const what = from
+    ? `an arrow from ${thingOf(from.selector)} to ${thingOf(spot.selector)}`
+    : markedOn(spot);
+  const frames = typeof spot.scope === "object" ? spot.scope : [];
+  const outside = frames.map(({ selector }) => `in the frame ${readSelectors(selector).path}`);
+  return [what, ...outside].join(", ");
 }
 
 /** What the marks are about, for a reader who does not see the page. Brackets show what of a longer text is meant. */
-export const aboutOf = ({ target }: Comment): string => target.map(aboutSpot).join("; ");
+export const aboutOf = (comment: Comment): string =>
+  comment.target.map((spot) => aboutSpot(comment, spot)).join("; ");
 
 /** The page that the person sees in the browser, also for a mark in a frame. */
 export function pageOf({ target: [{ source, scope }] }: Comment): string {

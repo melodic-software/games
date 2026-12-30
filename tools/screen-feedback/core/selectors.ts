@@ -1,0 +1,40 @@
+import type { Spot } from "./generated/feedback-log.ts";
+import { shapeOf } from "./shapes.ts";
+
+export type Selectors = NonNullable<Spot["selector"]>;
+type FragmentSelector = Extract<Selectors[number], { type: "FragmentSelector" }>;
+
+const filmTime = "http://www.w3.org/TR/media-frags/";
+const roleName = "urn:screen-feedback:role";
+
+export const atTime = (seconds: number): FragmentSelector => ({
+  type: "FragmentSelector",
+  conformsTo: filmTime,
+  value: `t=${seconds.toFixed(2)}`,
+});
+export const withName = (role: string, name: string): FragmentSelector => ({
+  type: "FragmentSelector",
+  conformsTo: roleName,
+  value: `${role} "${name}"`,
+});
+
+/** What the selectors of a mark say, each at its place. */
+export function readSelectors(given: Selectors | undefined) {
+  const selectors: readonly Selectors[number][] = given ?? [];
+  const place = selectors.find((one) => one.type === "CssSelector");
+  const quote = selectors.find((one) => one.type === "TextQuoteSelector");
+  const name = selectors.find(
+    (one): one is FragmentSelector =>
+      one.type === "FragmentSelector" && one.conformsTo === roleName,
+  );
+  const within = place?.refinedBy;
+  const time = within?.type === "FragmentSelector" ? within : undefined;
+  const drawn = within?.type === "SvgSelector" ? within : time?.refinedBy;
+  return {
+    path: place?.value,
+    quote,
+    name: name?.value,
+    seconds: time && Number(time.value.replace(/^t=/, "")),
+    shape: drawn && shapeOf(drawn.value),
+  };
+}

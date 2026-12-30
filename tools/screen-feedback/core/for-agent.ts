@@ -1,4 +1,5 @@
 import { aboutOf } from "./about.ts";
+import { isOrigin } from "./compose.ts";
 import type { AgentSession } from "./contracts.ts";
 import type { Comment, Reply } from "./generated/feedback-log.ts";
 import { emptyState, merge, type Thread } from "./log.ts";
@@ -30,6 +31,7 @@ export function forAgent({ facts, numberedComments }: Read) {
     words: wordsOf(comment),
     about: aboutOf(comment),
     target: comment.target,
+    ...(comment.body.some(isOrigin) && { arrowsFrom: comment.body.filter(isOrigin) }),
   });
   const tellShortly = ({ status, comment }: KnownComment) => ({
     ...tellName(comment.id),

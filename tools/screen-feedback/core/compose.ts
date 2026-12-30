@@ -1,4 +1,4 @@
-import { newComment } from "./annotation.ts";
+import { newComment, newId } from "./annotation.ts";
 import type {
   Comment,
   Goal,
@@ -28,6 +28,11 @@ export interface Editing {
 }
 
 export const hasMark = ({ target: [first] }: Comment): boolean => first.selector !== undefined;
+export const isOrigin = (one: Comment["body"][number]): one is Origin =>
+  one.type === "SpecificResource" && one.purpose === "linking";
+/** The arrow that points at a spot begins there. */
+export const originOf = ({ body }: Pick<Comment, "body">, spot: Spot): Origin | undefined =>
+  body.filter(isOrigin).find((one) => one["sf:at"] === spot.id);
 const hasWords = (comment: Comment): boolean => wordsOf(comment).trim() !== "";
 
 /** A comment with a mark and words is complete, so the next mark begins another one. Until then it joins. */
@@ -55,6 +60,18 @@ export function withMark(editing: Editing | undefined, mark: Mark, gesture: Gest
   return {
     comment: { ...comment, target, body: [...comment.body, ...about] },
     isOneClick: false,
+  };
+}
+
+/** Takes the newest mark away, with what was said about it. Without marks a comment is about the whole page. */
+export function withoutLastMark(comment: Comment): Comment {
+  const last = comment.target.at(-1);
+  const [first, ...others] = comment.target.slice(0, -1);
+  const { source } = comment.target[0];
+  return {
+    ...comment,
+    target: first ? [first, ...others] : [{ type: "SpecificResource", id: newId(), source }],
+    body: comment.body.filter((one) => !("sf:at" in one) || one["sf:at"] !== last?.id),
   };
 }
 

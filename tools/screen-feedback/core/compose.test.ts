@@ -1,7 +1,14 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { type Editing, isWorthSending, type Mark, withMark } from "./compose.ts";
+import {
+  type Editing,
+  hasMark,
+  isWorthSending,
+  type Mark,
+  withMark,
+  withoutLastMark,
+} from "./compose.ts";
 import { at, comment, id, page, reply, spot, takenBack } from "./fixtures/conversation.ts";
 import type { Comment, Moment, Origin } from "./generated/feedback-log.ts";
 
@@ -61,7 +68,7 @@ test("a corrected click takes along what was said about it", () => {
   assert.deepEqual(next.comment.body, []);
 });
 
-test("each arrow says which mark it points at", () => {
+test("each arrow says which mark it points at, and goes with it", () => {
   const from = (number: number): Origin => ({
     type: "SpecificResource",
     purpose: "linking",
@@ -72,6 +79,11 @@ test("each arrow says which mark it points at", () => {
   const one = withMark(undefined, { ...mark(31), about: from(31) }, drag);
   const two = withMark(one, { ...mark(32), about: from(32) }, drag);
   assert.deepEqual(two.comment.body, [from(31), from(32)]);
+
+  const undone = withoutLastMark(two.comment);
+  assert.deepEqual([undone.target, undone.body], [one.comment.target, [from(31)]]);
+  const without = withoutLastMark(undone);
+  assert.deepEqual([hasMark(without), without.body], [false, []]);
 });
 
 test("a comment holds each moment once, also after its first mark was corrected", () => {
