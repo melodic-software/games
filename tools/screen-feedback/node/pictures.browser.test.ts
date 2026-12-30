@@ -116,6 +116,7 @@ test(
           `${style}<p class=open>All may read this</p>${secrets.join("")}`,
         );
         document.body.append(closed);
+        document.documentElement.style.zoom = "1.5";
       });
     }
     await person.press("Point");
