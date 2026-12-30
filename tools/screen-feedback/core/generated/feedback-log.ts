@@ -33,7 +33,7 @@ type Selectors = [
 /**
  * What the person did on the page. Typed text has no field.
  */
-export type Action = Opened | Used | Dragged | Chose | Pressed | Failed;
+type Action = Opened | Used | Dragged | Chose | Pressed | Failed;
 type Setting = number | boolean | string;
 /**
  * Id of the comment that began the thread.

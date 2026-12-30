@@ -1,14 +1,10 @@
-import type { Some } from "./annotation.ts";
 import type { FrameMark, Push, Snapshot, Writing } from "./contracts.ts";
-import type { Action } from "./generated/feedback-log.ts";
-import { limits } from "./limits.ts";
 
 /** What belongs to one tab of the browser. It outlives the documents in the tab and is not stored. */
 export function newTab() {
   const documents = new Set<(push: Push) => void>();
   let writing: Writing | undefined;
   let tool: string | undefined;
-  let actions: readonly Action[] = [];
 
   const isEditorOpen = (): boolean => writing !== undefined && documents.size > 0;
 
@@ -24,12 +20,11 @@ export function newTab() {
     open(
       hear: (push: Push) => void,
       signal: AbortSignal,
-      shared: Omit<Snapshot, "isEditorOpen" | "writing" | "tool" | "actions">,
+      shared: Omit<Snapshot, "isEditorOpen" | "writing" | "tool">,
     ): void {
       documents.add(hear);
       const own = {
         isEditorOpen: isEditorOpen(),
-        actions,
         ...(writing && { writing }),
         ...(tool !== undefined && { tool }),
       };
@@ -48,10 +43,6 @@ export function newTab() {
       tell({ type: "tool", ...(tool !== undefined && { tool }) });
     },
     passMark: (made: FrameMark): void => tell({ type: "mark", made }),
-    note(added: Some<Action>): void {
-      actions = [...actions, ...added].slice(-limits.actions);
-      tell({ type: "actions", actions });
-    },
   };
 }
 

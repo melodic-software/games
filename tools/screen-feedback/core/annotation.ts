@@ -56,10 +56,7 @@ export const newBatch = (items: Some<Comment | Reply>, created: string): Batch =
 });
 
 /** A question and a refusal say why. */
-export type NewAnswer = {
-  readonly comment: string;
-  readonly decision?: string;
-} & (
+export type NewAnswer = { readonly comment: string } & (
   | { readonly status: "working" | "done"; readonly words?: string }
   | { readonly status: "question" | "declined"; readonly words: string }
 );
@@ -74,7 +71,6 @@ export function newAnswer(given: NewAnswer, created: string): Answer {
     creator: { type: "Software" },
     created,
     target: [given.comment],
-    ...(given.decision && { "sf:decision": given.decision }),
   };
   return given.status === "question" || given.status === "declined"
     ? { ...start, "sf:status": given.status, body: [saying(given.words)] }

@@ -2,9 +2,9 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import type { AgentSession } from "./contracts.ts";
-import { at, comment, id, reply, spot, takenBack } from "./fixtures/conversation.ts";
+import { comment, id, reply, spot, takenBack } from "./fixtures/conversation.ts";
 import { openWithOneTab, windowIn } from "./fixtures/window.ts";
-import type { Action, Comment, Reply } from "./generated/feedback-log.ts";
+import type { Comment, Reply } from "./generated/feedback-log.ts";
 import { limits } from "./limits.ts";
 import { emptyState, merge, statusOf } from "./log.ts";
 import { memoryStorage } from "./memory-storage.ts";
@@ -155,16 +155,12 @@ test("several answers are stored together or not at all", async () => {
   });
   assert.equal((await agent.read()).facts, before);
   assert.equal(before[0]?.type === "sent" && before[0].batch.total, 2);
-  await agent.answer([
-    { ...done, decision: "Wider" },
-    { comment: id(2), status: "declined", words: "It is not." },
-  ]);
+  await agent.answer([done, { comment: id(2), status: "declined", words: "It is not." }]);
   const { threads } = merge(emptyState, (await agent.read()).facts);
   assert.deepEqual([...threads.values()].map(statusOf), ["done", "declined"]);
-  assert.equal(threads.get(id(1))?.messages.at(-1)?.item["sf:decision" as "id"], "Wider");
 });
 
-test("the agent never gets unsent words or actions", async () => {
+test("the agent never gets unsent words", async () => {
   const session = await openWithOneTab(memoryStorage());
   const { person, agent } = session;
   await agent.acknowledge(await sentBatch(session, comment(1, "Wider")));
@@ -173,7 +169,6 @@ test("the agent never gets unsent words or actions", async () => {
   await person.keep(
     reply(3, 1, { body: [{ type: "TextualBody", purpose: "replying", value: "unsent-words" }] }),
   );
-  person.note([{ at: at(1), action: "choose", on: spot(31), option: "unsent-words" }]);
   const heard = [await agent.read(), await agent.listen(now)];
   assert.doesNotMatch(JSON.stringify(heard), /unsent-words/);
   assert.equal((await agent.read()).unsentCount, 3);
@@ -214,34 +209,20 @@ test("one agent listens at a time, and hears at once what is sent", async () => 
   assert.equal((await heardBatches(session.agent)).length, 1, "it waits until it is acknowledged");
 });
 
-const click: Action = { at: at(1), action: "click", on: spot(31) };
-
-test("what the person did stays after a reload, in this tab only", async () => {
+test("a tool is active in the whole tab, also after a reload, and in no other", async () => {
   const { openTab, person } = await openWithOneTab(memoryStorage());
   const closing = new AbortController();
   const shown = windowIn(person, closing.signal);
   const other = windowIn(openTab());
-  person.note([click]);
-  closing.abort();
-  person.note([{ at: at(2), action: "open", address: "https://example.org/bays" }]);
-  assert.deepEqual(shown().actions, [click], "a window that was closed hears nothing more");
+  person.useTool("point");
   assert.deepEqual(
-    windowIn(person)().actions.map(({ action }) => action),
-    ["click", "open"],
+    [shown().tool, windowIn(person)().tool, other().tool],
+    ["point", "point", undefined],
   );
-  assert.deepEqual(other().actions, []);
-});
-
-test("the last actions are kept, and the first one shows whether others were dropped", async () => {
-  const { person } = await openWithOneTab(memoryStorage());
-  const shown = windowIn(person);
-  person.note([{ at: at(0), action: "open", address: "https://example.org/bays" }]);
-  for (let count = 1; count < limits.actions; count += 1) {
-    person.note([click]);
-  }
-  assert.equal(shown().actions[0]?.action, "open");
-  person.note([click]);
-  assert.deepEqual([shown().actions[0], shown().actions.length], [click, limits.actions]);
+  closing.abort();
+  person.useTool(undefined);
+  assert.equal(shown().tool, "point", "a window that was closed hears nothing more");
+  assert.equal(windowIn(person)().tool, undefined);
 });
 
 test("what is being written stays open through a reload, and the agent knows only that", async () => {

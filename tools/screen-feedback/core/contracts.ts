@@ -1,6 +1,6 @@
 import type { NewAnswer, Some } from "./annotation.ts";
 import type { Gesture, Mark } from "./compose.ts";
-import type { Action, Comment, Fact, Reply } from "./generated/feedback-log.ts";
+import type { Comment, Fact, Reply } from "./generated/feedback-log.ts";
 import type { WaitingBatch } from "./query.ts";
 
 export interface Stored {
@@ -34,8 +34,6 @@ export interface Snapshot extends Stored {
   readonly writing?: Writing;
   /** The tool that is active in every document of the tab. */
   readonly tool?: string;
-  /** What the person did last in this tab, in all its documents. The oldest comes first. */
-  readonly actions: readonly Action[];
 }
 export interface Box {
   readonly x: number;
@@ -59,7 +57,6 @@ export type Push =
   | { readonly type: "presence"; readonly presence: Presence }
   | { readonly type: "editor"; readonly isOpen: boolean }
   | { readonly type: "tool"; readonly tool?: string }
-  | { readonly type: "actions"; readonly actions: readonly Action[] }
   | { readonly type: "mark"; readonly made: FrameMark };
 
 /** What the person can do in one tab. All documents in the tab have one and the same. */
@@ -72,8 +69,6 @@ export interface PersonSession {
   useTool(tool: string | undefined): void;
   /** From a frame to the document with the editor. */
   passMark(made: FrameMark): void;
-  /** Keeps what the person did on the page beyond a reload. */
-  note(actions: Some<Action>): void;
   /** Also how something that was sent is changed or taken back: keep it, then send it. */
   keep(item: Comment | Reply): Promise<void>;
   drop(id: string): Promise<void>;
@@ -85,7 +80,7 @@ export type Heard =
   | { readonly type: "batches"; readonly batches: Some<WaitingBatch> }
   | { readonly type: "replaced" }
   | { readonly type: "stopped" };
-/** What the agent can do. One listens at a time: a new listener replaces the one before. No call gives it unsent words or actions. */
+/** What the agent can do. One listens at a time: a new listener replaces the one before. No call gives it unsent words. */
 export interface AgentSession {
   read(): Promise<
     Omit<Stored, "unsent"> & {

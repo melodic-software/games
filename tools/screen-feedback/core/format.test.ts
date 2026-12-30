@@ -87,7 +87,7 @@ test("what a session writes fits the schema", async () => {
   const heard = await agent.listen(AbortSignal.abort());
   assert.ok(heard.type === "batches");
   await agent.acknowledge(heard.batches[0].id);
-  await agent.answer([{ comment: item.id, status: "done", decision: "Wider" }]);
+  await agent.answer([{ comment: item.id, status: "done", words: "Wider" }]);
   await person.keep({ ...item, "sf:status": "withdrawn" });
   await person.send([item.id]);
   const log: FeedbackLog = {

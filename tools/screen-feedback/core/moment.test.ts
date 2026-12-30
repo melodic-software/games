@@ -1,10 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { at, spot } from "./fixtures/conversation.ts";
-import type { Action } from "./generated/feedback-log.ts";
 import { limits } from "./limits.ts";
-import { actionRecorder, quoteOf, type Seen } from "./moment.ts";
+import { quoteOf } from "./moment.ts";
 
 const rows = "QD-1042 Inge Northgate 0.8 kg QD-1045 Omar Northgate 0.8 kg";
 const partOf = (text: string, words: string, from = 0) => {
@@ -36,33 +34,4 @@ test("a page that says the same everywhere is not quoted as a whole", () => {
   const same = "saved ".repeat(5000).trim();
   const { suffix = "" } = quoteOf(same, partOf(same, "saved", 6000));
   assert.equal(suffix.trim().split(" ").length, limits.wordsAroundQuote);
-});
-
-const did = (action: Action): Seen => ({ type: "action", action });
-const pressed = (key: string): Action => ({ at: at(1), action: "key", key });
-const down = (key: string): Seen => ({ type: "modifier-down", key, at: at(1) });
-const up: Seen = { type: "modifier-up" };
-const click: Action = { at: at(1), action: "click", on: spot(31) };
-
-function recorded(...seen: Seen[]): readonly Action[] {
-  const actions: Action[] = [];
-  seen.forEach(actionRecorder((more) => actions.push(...more)));
-  return actions;
-}
-
-test("the way to a shortcut of the tool is not an action", () => {
-  const shortcut = [down("Alt"), down("Alt+Shift"), { type: "private" } as const, up, up];
-  assert.deepEqual(recorded(did(click), ...shortcut), [click]);
-});
-
-test("a modifier that is meant for the page is an action", () => {
-  assert.deepEqual(recorded(down("Shift"), down("Shift"), up), [pressed("Shift")], "held");
-  assert.deepEqual(recorded(down("Shift"), up, down("Shift"), up), [
-    pressed("Shift"),
-    pressed("Shift"),
-  ]);
-  assert.deepEqual(recorded(down("Shift"), did(click)), [pressed("Shift"), click]);
-  assert.deepEqual(recorded(down("Control"), did(pressed("Control+S")), up), [
-    pressed("Control+S"),
-  ]);
 });

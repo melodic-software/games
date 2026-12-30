@@ -49,7 +49,7 @@ export interface Names {
   readonly world: string;
 }
 /** What a document of the page may call. */
-export interface DocumentSession extends Omit<PersonSession, "note" | "passMark"> {
+export interface DocumentSession extends Omit<PersonSession, "passMark"> {
   passMark(made: MadeHere): void;
 }
 

@@ -123,7 +123,6 @@ export async function openSession(storage: Storage): Promise<{
         setWriting: tab.setWriting,
         useTool: tab.useTool,
         passMark: tab.passMark,
-        note: tab.note,
         open: (hear, signal) =>
           tab.open(hear, signal, {
             facts,
