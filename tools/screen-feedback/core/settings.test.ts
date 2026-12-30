@@ -4,7 +4,7 @@ import test from "node:test";
 import { openWithOneTab, windowIn } from "./fixtures/window.ts";
 import { memoryStorage } from "./memory-storage.ts";
 import { NotSet } from "./open-settings.ts";
-import { mistakesIn, resolve } from "./settings.ts";
+import { mistakeIn, mistakesIn, resolve } from "./settings.ts";
 
 test("a value that cannot be is passed over and named, and what lies below it holds", () => {
   const given = {
@@ -16,6 +16,16 @@ test("a value that cannot be is passed over and named, and what lies below it ho
   const mistakes = mistakesIn(given);
   assert.equal(mistakes.length, 3);
   assert.match(mistakes[0] ?? "", /person: "textSize" cannot be 125.*80 to 160 in steps of 10/);
+});
+
+test("a number can be its smallest and its largest value, and none beyond them", () => {
+  const isAllowed = (value: number): boolean => mistakeIn("textSize", value) === undefined;
+  assert.deepEqual([70, 80, 160, 170].map(isAllowed), [false, true, true, false]);
+});
+
+test("without the value of the person, that of the repository holds", () => {
+  const { without } = resolve({ repository: { textSize: 120 }, person: { textSize: 80 } });
+  assert.equal(without.textSize, 120);
 });
 
 test("every window shows what the person sets, and after putting back what the repository says", async () => {

@@ -94,6 +94,14 @@ test("a reply to a comment that is withdrawn is not sent", async () => {
   assert.equal((await agent.read()).unsentCount, 1);
 });
 
+test("a reply can be withdrawn after its comment was", async () => {
+  const session = await openWithOneTab(memoryStorage());
+  await sentBatch(session, comment(1, "Wider"), reply(2, 1));
+  await sentBatch(session, comment(1, "Wider", withdrawn));
+  await sentBatch(session, reply(2, 1, withdrawn));
+  assert.equal((await session.agent.read()).unsentCount, 0);
+});
+
 test("what could not be written is sent once with the next try", async () => {
   for (const broken of ["append", "drop"] as const) {
     const storage = memoryStorage();
@@ -218,6 +226,15 @@ test("a step of its own is shown until the agent gives another sign, and is not 
   assert.equal(shown().presence.isListening, true, "it can listen beside its work");
 });
 
+test("an answer is a sign of the agent", async () => {
+  const session = await openWithOneTab(memoryStorage());
+  const { agent, person } = session;
+  await agent.acknowledge(await sentBatch(session, comment(1, "Wider")));
+  await agent.work("Moving it");
+  await agent.answer([{ comment: id(1), status: "done" }]);
+  assert.equal(windowIn(person)().presence.step, undefined);
+});
+
 test("one agent listens at a time, and hears at once what is sent", async () => {
   const session = await openWithOneTab(memoryStorage());
   const presences: boolean[] = [];
@@ -271,6 +288,14 @@ test("what is being written stays open through a reload, and the agent knows onl
   assert.doesNotMatch(JSON.stringify(await agent.read()), /half-of-it/);
   person.setWriting(undefined);
   assert.equal(await isOpen(), false);
+});
+
+test("an editor that is open in one of two tabs is open for the agent", async () => {
+  const { openTab, person, agent } = await openWithOneTab(memoryStorage());
+  windowIn(openTab());
+  windowIn(person);
+  person.setWriting({ item: comment(1, "Wider") });
+  assert.equal((await agent.read()).isEditorOpen, true);
 });
 
 test("a mark from a frame reaches the documents of its own tab", async () => {
