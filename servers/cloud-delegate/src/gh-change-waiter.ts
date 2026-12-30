@@ -3,7 +3,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { CloudDelegateError } from "./errors.ts";
 import { formatGhFailure, type GhRunner, parseExternalJson } from "./gh-cli-transport.ts";
 import type { ReadRequest, UnavailableReading } from "./gh-http-response.ts";
-import { isMergeStatePending, readPrProgress, settlePr } from "./gh-pr-progress.ts";
+import { isStateDelayed, readPrProgress, settlePr } from "./gh-pr-progress.ts";
 import { isRunCompleted, type RunStatusReading, readRunStatus } from "./gh-run-status.ts";
 import type {
   ClockPort,
@@ -254,7 +254,7 @@ function createPrReader(
     return {
       reading,
       state: last,
-      prNumber: isMergeStatePending(last) ? undefined : target.prNumber,
+      prNumber: isStateDelayed(last) ? undefined : target.prNumber,
     };
   };
 }

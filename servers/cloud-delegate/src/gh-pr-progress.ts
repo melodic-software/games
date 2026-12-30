@@ -194,9 +194,12 @@ function isRunning(pr: PrProgress): boolean {
   return pr.pendingChecks > 0 || pr.hasRunningWorkflow;
 }
 
-/** True when only GitHub's own calculation is missing; no event reports its result. */
-export function isMergeStatePending(pr: PrProgress): boolean {
-  return pr.mergeStateStatus === "UNKNOWN" && !pr.isInMergeQueue && !isRunning(pr);
+const isBeingMerged = (pr: PrProgress) => pr.queueRemovalReason === "merged";
+
+/** True when only GitHub's own update is missing; no event reports it reliably. */
+export function isStateDelayed(pr: PrProgress): boolean {
+  const isCalculating = pr.mergeStateStatus === "UNKNOWN" && !pr.isInMergeQueue && !isRunning(pr);
+  return isCalculating || isBeingMerged(pr);
 }
 
 /** Undefined while GitHub can still move the pull request on without anyone's help. */
@@ -206,6 +209,9 @@ export function settlePr(pr: PrProgress): PrOutcome | undefined {
   }
   if (pr.state === "CLOSED") {
     return "closed";
+  }
+  if (isBeingMerged(pr)) {
+    return undefined;
   }
   if (pr.mergeStateStatus === "DIRTY") {
     return "merge-conflict";
