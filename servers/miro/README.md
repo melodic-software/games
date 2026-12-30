@@ -9,8 +9,8 @@ connectors, and tags, with bundled SEP-2640 skills (`skill://miro-boards/SKILL.m
 - A Miro REST API token from
   <https://miro.com/app/settings/user-profile/apps>
 - For registration, a built checkout: the packages are not on npm. Run
-  `npm install && npm run build`, and the commands below, from the repository
-  root
+  the first three commands of the [setup](../../README.md),
+  `npm run build`, and the commands below, from the repository root
 
 ## Authentication
 

@@ -7,6 +7,7 @@ workflows:
         - 'actions/cache@v6'
         - 'actions/checkout@v7'
         - 'actions/setup-node@v7'
+        - 'melodic-software/ci-workflows@main'
     '.github/workflows/maintenance-check-links-online.yml': []
     '.github/workflows/maintenance-scan-codeql.yml': []
     '.github/workflows/on-ad-hoc-agent.yml': []
@@ -38,6 +39,6 @@ dependencies:
         repo_id: 189476904
     'melodic-software/ci-workflows@main':
         ref: 'main'
-        commit: 'sha1-f61bc3030196fabb71820c047b25eba38a7a61f5'
+        commit: 'sha1-15086564356ce1fb8b2012bc8589f25a6379cf63'
         owner_id: 58273638
         repo_id: 1277198087

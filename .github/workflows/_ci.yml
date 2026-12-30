@@ -37,7 +37,7 @@ jobs:
           package-lock.json
           tsconfig.json
           biome.json
-          .github/standards/tsconfig/**
+          shared-files.json
           .github/workflows/pr-require-checks.yml
           .github/workflows/_ci.yml
         servers:
@@ -52,7 +52,7 @@ jobs:
           package-lock.json
           tsconfig.json
           tsconfig.base.json
-          .github/standards/tsconfig/**
+          shared-files.json
           .github/workflows/pr-require-checks.yml
           .github/workflows/_ci.yml
   check-architecture:
@@ -74,6 +74,8 @@ jobs:
           cache: npm
       - name: Install packages
         run: npm ci --ignore-scripts
+      - name: Fetch shared files
+        uses: melodic-software/ci-workflows/.github/actions/download-shared-files@main
       - parallel:
           - name: Test the checks
             run: npm run tests
@@ -111,6 +113,8 @@ jobs:
           key: playwright-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('package-lock.json') }}
       - name: Install packages
         run: npm ci --ignore-scripts
+      - name: Fetch shared files
+        uses: melodic-software/ci-workflows/.github/actions/download-shared-files@main
       - name: Fetch the browser that shared tools are tested with
         if: ${{ steps.playwright-cache.outputs.cache-hit != 'true' }}
         run: npx playwright-core install --no-shell chromium
@@ -140,5 +144,7 @@ jobs:
           cache: npm
       - name: Install packages
         run: npm ci --ignore-scripts
+      - name: Fetch shared files
+        uses: melodic-software/ci-workflows/.github/actions/download-shared-files@main
       - name: Build and test the servers
         run: node tools/repository-checks/commands/check.ts --skip-self-tests --only servers
