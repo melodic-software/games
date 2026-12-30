@@ -86,6 +86,27 @@ test("a mark in frames within frames has its editor beside it", inBrowser, async
   assert.equal(comments[0].target[0].source, page.frames().at(-1)?.url());
 });
 
+test("a mark names its row, and nothing that the page calls private", inBrowser, async () => {
+  await using cleanUp = new AsyncDisposableStack();
+  const { open, run } = await openLoop(cleanUp);
+  const page = await open("/page");
+  const person = await personAt(page);
+  await page.evaluate(() => {
+    const name = document.createElement("span");
+    name.dataset.private = "";
+    name.textContent = "Marzipan";
+    document.querySelector("li:last-child")?.prepend(name);
+  });
+  await person.press("Point");
+  const move = await middleOf(page.locator("li:last-child button"));
+  await person.mark(move.x, move.y);
+  await person.write("Which bay?");
+  await page.keyboard.press("Control+Enter");
+  const { answer } = await run(["listen"]);
+  assert.match(answer.batches[0].comments[0].about, /, "Parcel 2 \[Move\]"$/);
+  assert.equal(JSON.stringify(answer).includes("Marzipan"), false);
+});
+
 test("the tool also works above an open dialog, and stays when it closes", inBrowser, async () => {
   await using cleanUp = new AsyncDisposableStack();
   const { open } = await openLoop(cleanUp);
@@ -99,8 +120,10 @@ test("the tool also works above an open dialog, and stays when it closes", inBro
   await person.write("No");
   await page.keyboard.press("Enter");
   await person.sees("Not sent");
-  await page.keyboard.press("Escape");
+  await person.press("Point");
   await person.isOff("Point");
+  await person.press("Say what you want");
+  await page.keyboard.press("Escape");
   const isOpen = await page.locator("dialog").evaluate((one: HTMLDialogElement) => one.open);
   assert.equal(isOpen, true, "Escape was meant for the tool");
   await page.click("#yes");

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 
-import { heardBy } from "./fixtures/places.ts";
+import { forgeSend, heardBy } from "./fixtures/places.ts";
 import type { Journey } from "./journey.ts";
 
 export const safetyJourney: Journey = {
@@ -22,6 +22,9 @@ export const safetyJourney: Journey = {
     ]) {
       await page.keyboard.press(keys);
     }
+    await page.keyboard.press("Shift+Tab");
+    await page.keyboard.press("Shift+Tab");
+    await forgeSend(page);
     await person.press("Close");
     await person.sees("QuietlyQuietly");
     assert.deepEqual((await heardBy(page)).slice(before), place.heardOfMark);

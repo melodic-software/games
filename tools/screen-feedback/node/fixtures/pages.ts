@@ -36,7 +36,7 @@ const game = `<!doctype html><title>Game</title>${listener}
 </script>`;
 
 const nested = `<!doctype html><title>Nested</title>${look}<div style="height: 500px"></div>
-<iframe style="width: 700px; height: 560px; border: 5px solid; scale: 0.5; transform-origin: 0 0"></iframe>
+<iframe style="margin-left: 300px; width: 700px; height: 560px; border: 5px solid; scale: 0.5; transform-origin: 0 0"></iframe>
 <div style="height: 900px"></div>
 <script>
   const { protocol, port, hostname } = location;

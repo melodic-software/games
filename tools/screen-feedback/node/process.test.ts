@@ -8,7 +8,9 @@ import { callProcess } from "./call-process.ts";
 import { storeIn } from "./find-store.ts";
 import { runProcess } from "./process.ts";
 
-test("without a page the session ends by itself, and says so to who listens", async (t) => {
+const limit = { timeout: 5000 };
+
+test("without a page the session ends by itself, and says so to who listens", limit, async (t) => {
   const folder = mkdtempSync(join(tmpdir(), "process-"));
   t.after(() => rmSync(folder, { recursive: true, force: true }));
   const store = storeIn(folder);

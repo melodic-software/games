@@ -68,3 +68,11 @@ export async function heardBy(page: Page): Promise<string[]> {
   );
   return all.flat();
 }
+
+/** A script of the page acts as if the person had pressed the keys that send. */
+export const forgeSend = (page: Page): Promise<void> =>
+  page.evaluate(() => {
+    const send = { key: "Enter", code: "Enter", ctrlKey: true, bubbles: true, composed: true };
+    const host = document.querySelector("[data-screen-feedback]");
+    host?.dispatchEvent(new KeyboardEvent("keydown", send));
+  });
