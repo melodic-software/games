@@ -1,0 +1,28 @@
+import type { Storage, Stored } from "./contracts.ts";
+import type { Comment, Fact, Reply } from "./generated/feedback-log.ts";
+
+/** For a page that cannot store anything, and for tests. */
+export function memoryStorage(): Storage {
+  const facts: Fact[] = [];
+  const unsent = new Map<string, Comment | Reply>();
+  const numbers: string[] = [];
+  return {
+    load: async (): Promise<Stored> => ({
+      facts: [...facts],
+      unsent: [...unsent.values()],
+      numbers: [...numbers],
+    }),
+    async append(more) {
+      facts.push(...more);
+    },
+    async keep(item) {
+      unsent.set(item.id, item);
+    },
+    async drop(id) {
+      unsent.delete(id);
+    },
+    async giveNumber(comment) {
+      numbers.push(comment);
+    },
+  };
+}

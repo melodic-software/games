@@ -1,0 +1,109 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import test from "node:test";
+
+import { Ajv2020 } from "ajv/dist/2020.js";
+import jsonld from "jsonld";
+
+import example from "../schemas/examples/feedback-log.example.json" with { type: "json" };
+import schema from "../schemas/feedback-log.schema.json" with { type: "json" };
+import { comment } from "./fixtures/conversation.ts";
+import { openWithOneTab } from "./fixtures/window.ts";
+import type { FeedbackLog } from "./generated/feedback-log.ts";
+import { memoryStorage } from "./memory-storage.ts";
+
+const fits = new Ajv2020({ allowUnionTypes: true }).compile(schema);
+
+function exampleWith(path: string, change: (part: Record<string, unknown>) => void): unknown {
+  const copy = structuredClone(example);
+  const part = path.split(".").reduce<unknown>((one, name) => Object(one)[name], copy);
+  assert.ok(part, `The example has nothing at ${path}.`);
+  change(part as Record<string, unknown>);
+  return copy;
+}
+
+const first = "facts.1.batch.first.items.0";
+const action = `${first}.target.0.state.sf:moment.actions`;
+const mistakes: [string, unknown][] = [
+  [
+    "a goal that names no mark",
+    exampleWith(`${first}.body.6`, (goal) => {
+      assert.equal(goal.purpose, "editing");
+      delete goal["sf:at"];
+    }),
+  ],
+  [
+    "a question without words",
+    exampleWith("facts.4.answer", (question) => {
+      assert.equal(question["sf:status"], "question");
+      question.body = [];
+    }),
+  ],
+  [
+    "typed text",
+    exampleWith(`${action}.4`, (typing) => {
+      assert.equal(typing.action, "type");
+      typing.option = "secret";
+    }),
+  ],
+  [
+    "evidence without a label",
+    exampleWith("facts.0.callouts.0.body.1", (evidence) => {
+      delete evidence["sf:name"];
+    }),
+  ],
+  [
+    "a time that does not sort",
+    exampleWith("facts.2", (fact) => {
+      fact.at = "2026-12-30T12:06:00Z";
+    }),
+  ],
+];
+
+test("the schema refuses what the types refuse, also in a file that somebody else wrote", () => {
+  assert.ok(fits(example), JSON.stringify(fits.errors));
+  for (const [what, log] of mistakes) {
+    assert.equal(fits(log), false, what);
+  }
+});
+
+test("what a session writes fits the schema", async () => {
+  const { person, agent } = await openWithOneTab(memoryStorage());
+  const item = comment(1, "Wider");
+  await person.keep(item);
+  await person.send([item.id]);
+  const heard = await agent.listen(AbortSignal.abort());
+  assert.ok(heard.type === "batches");
+  await agent.acknowledge(heard.batches[0].id);
+  await agent.answer([{ comment: item.id, status: "done", decision: "Wider" }]);
+  await person.keep({ ...item, "sf:status": "withdrawn" });
+  await person.send([item.id]);
+  const log: FeedbackLog = {
+    format: "feedback-log",
+    version: 1,
+    facts: [...(await agent.read()).facts],
+  };
+  assert.ok(fits(log), JSON.stringify(fits.errors));
+  assert.equal(log.facts.length, 4);
+});
+
+const context = JSON.parse(
+  await readFile(new URL("vendor/anno.jsonld", import.meta.url), "utf8"),
+) as jsonld.NodeObject;
+const refusingUnknownTerms = {
+  safe: true,
+  documentLoader: async (url: string) => {
+    assert.equal(url, "http://www.w3.org/ns/anno.jsonld");
+    return { documentUrl: url, document: context };
+  },
+};
+const expand = (document: object): Promise<unknown> =>
+  jsonld.expand(document as jsonld.NodeObject, refusingUnknownTerms);
+
+test("a reader of Web Annotations who does not know this tool understands every term", async () => {
+  const parts = example.facts.flatMap((fact) => Object.values(fact).flat());
+  const documents = parts.filter((part) => typeof part === "object");
+  assert.equal(documents.length, 7);
+  await Promise.all(documents.map(expand));
+  await assert.rejects(expand({ ...comment(1, "Wider"), unknownTerm: "x" }));
+});

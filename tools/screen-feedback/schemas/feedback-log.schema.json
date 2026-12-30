@@ -1,0 +1,696 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "FeedbackLog",
+  "description": "What a person said about a page and what an agent answered. Facts are only added, never changed. Each annotation in it is a W3C Web Annotation that can stand alone.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "version", "facts"],
+  "properties": {
+    "format": { "const": "feedback-log" },
+    "version": { "const": 1 },
+    "facts": { "type": "array", "items": { "$ref": "#/$defs/fact" } }
+  },
+  "$defs": {
+    "iri": { "type": "string", "pattern": "^urn:uuid:[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$" },
+    "time": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+      "description": "UTC with milliseconds, always in this form, so that the order of the letters is the order in time."
+    },
+    "context": {
+      "const": [
+        "http://www.w3.org/ns/anno.jsonld",
+        {
+          "sf": "urn:screen-feedback:",
+          "sf:moment": { "@id": "urn:screen-feedback:moment", "@type": "@json" },
+          "sf:position": { "@id": "urn:screen-feedback:position", "@type": "@json" },
+          "sf:marked": { "@id": "urn:screen-feedback:marked", "@type": "@id" },
+          "sf:at": { "@id": "urn:screen-feedback:at", "@type": "@id" }
+        }
+      ]
+    },
+    "fact": {
+      "oneOf": [
+        { "$ref": "#/$defs/sent" },
+        { "$ref": "#/$defs/acknowledged" },
+        { "$ref": "#/$defs/answered" },
+        { "$ref": "#/$defs/explained" }
+      ]
+    },
+    "sent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "batch"],
+      "properties": { "type": { "const": "sent" }, "batch": { "$ref": "#/$defs/batch" } }
+    },
+    "acknowledged": {
+      "type": "object",
+      "description": "The agent has stored the batch on its side.",
+      "additionalProperties": false,
+      "required": ["type", "batch", "at"],
+      "properties": {
+        "type": { "const": "acknowledged" },
+        "batch": { "$ref": "#/$defs/iri" },
+        "at": { "$ref": "#/$defs/time" }
+      }
+    },
+    "answered": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "answer"],
+      "properties": { "type": { "const": "answered" }, "answer": { "$ref": "#/$defs/answer" } }
+    },
+    "explained": {
+      "type": "object",
+      "description": "Takes the place of all callouts that the page showed before.",
+      "additionalProperties": false,
+      "required": ["type", "page", "at", "callouts"],
+      "properties": {
+        "type": { "const": "explained" },
+        "page": { "type": "string" },
+        "at": { "$ref": "#/$defs/time" },
+        "callouts": { "type": "array", "items": { "$ref": "#/$defs/callout" } }
+      }
+    },
+    "batch": {
+      "type": "object",
+      "description": "What was sent in one go.",
+      "additionalProperties": false,
+      "required": ["@context", "id", "type", "created", "total", "sf:version", "first"],
+      "properties": {
+        "@context": { "$ref": "#/$defs/context" },
+        "id": { "$ref": "#/$defs/iri" },
+        "type": { "const": "AnnotationCollection" },
+        "created": { "$ref": "#/$defs/time" },
+        "total": { "type": "integer", "minimum": 1 },
+        "sf:version": { "const": 1 },
+        "first": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type", "startIndex", "items"],
+          "properties": {
+            "type": { "const": "AnnotationPage" },
+            "startIndex": { "const": 0 },
+            "items": {
+              "type": "array",
+              "minItems": 1,
+              "items": { "oneOf": [{ "$ref": "#/$defs/comment" }, { "$ref": "#/$defs/reply" }] }
+            }
+          }
+        }
+      }
+    },
+    "comment": {
+      "type": "object",
+      "description": "Begins a thread.",
+      "additionalProperties": false,
+      "required": ["@context", "id", "type", "motivation", "creator", "created", "target", "body"],
+      "properties": {
+        "@context": { "$ref": "#/$defs/context" },
+        "id": { "$ref": "#/$defs/iri" },
+        "type": { "const": "Annotation" },
+        "motivation": { "const": "commenting" },
+        "created": { "$ref": "#/$defs/time" },
+        "modified": {
+          "$ref": "#/$defs/time",
+          "description": "Newer than each version that was sent before."
+        },
+        "creator": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type"],
+          "properties": { "type": { "const": "Person" } }
+        },
+        "sf:status": { "const": "withdrawn", "description": "The person took it back." },
+        "target": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/spot" } },
+        "body": {
+          "type": "array",
+          "items": {
+            "oneOf": [
+              { "$ref": "#/$defs/words" },
+              { "$ref": "#/$defs/choice" },
+              { "$ref": "#/$defs/suggestion" },
+              { "$ref": "#/$defs/attachment" },
+              { "$ref": "#/$defs/goal" },
+              { "$ref": "#/$defs/origin" }
+            ]
+          }
+        }
+      }
+    },
+    "aboutComment": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 1,
+      "items": { "$ref": "#/$defs/iri" },
+      "description": "Id of the comment that began the thread."
+    },
+    "reply": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["@context", "id", "type", "motivation", "creator", "created", "target", "body"],
+      "properties": {
+        "@context": { "$ref": "#/$defs/context" },
+        "id": { "$ref": "#/$defs/iri" },
+        "type": { "const": "Annotation" },
+        "motivation": { "const": "replying" },
+        "created": { "$ref": "#/$defs/time" },
+        "modified": {
+          "$ref": "#/$defs/time",
+          "description": "Newer than each version that was sent before."
+        },
+        "creator": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type"],
+          "properties": { "type": { "const": "Person" } }
+        },
+        "sf:status": { "const": "withdrawn", "description": "The person took it back." },
+        "target": { "$ref": "#/$defs/aboutComment" },
+        "body": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "oneOf": [{ "$ref": "#/$defs/message" }, { "$ref": "#/$defs/attachment" }] }
+        }
+      }
+    },
+    "answer": { "oneOf": [{ "$ref": "#/$defs/progress" }, { "$ref": "#/$defs/objection" }] },
+    "progress": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "@context",
+        "id",
+        "type",
+        "motivation",
+        "creator",
+        "created",
+        "target",
+        "body",
+        "sf:status"
+      ],
+      "properties": {
+        "@context": { "$ref": "#/$defs/context" },
+        "id": { "$ref": "#/$defs/iri" },
+        "type": { "const": "Annotation" },
+        "motivation": { "const": "replying" },
+        "creator": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type"],
+          "properties": { "type": { "const": "Software" } }
+        },
+        "created": { "$ref": "#/$defs/time" },
+        "target": { "$ref": "#/$defs/aboutComment" },
+        "sf:status": { "enum": ["working", "done"] },
+        "sf:decision": { "type": "string", "description": "What was decided, for a record." },
+        "body": { "type": "array", "items": { "$ref": "#/$defs/message" } }
+      }
+    },
+    "objection": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "@context",
+        "id",
+        "type",
+        "motivation",
+        "creator",
+        "created",
+        "target",
+        "body",
+        "sf:status"
+      ],
+      "properties": {
+        "@context": { "$ref": "#/$defs/context" },
+        "id": { "$ref": "#/$defs/iri" },
+        "type": { "const": "Annotation" },
+        "motivation": { "const": "replying" },
+        "creator": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type"],
+          "properties": { "type": { "const": "Software" } }
+        },
+        "created": { "$ref": "#/$defs/time" },
+        "target": { "$ref": "#/$defs/aboutComment" },
+        "sf:status": { "enum": ["question", "declined"] },
+        "sf:decision": { "type": "string", "description": "What was decided, for a record." },
+        "body": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/message" },
+          "contains": {
+            "type": "object",
+            "properties": { "value": { "type": "string", "pattern": "\\S" } }
+          }
+        }
+      }
+    },
+    "callout": {
+      "type": "object",
+      "description": "What the agent explains about one spot.",
+      "additionalProperties": false,
+      "required": ["@context", "id", "type", "motivation", "creator", "created", "target", "body"],
+      "properties": {
+        "@context": { "$ref": "#/$defs/context" },
+        "id": { "$ref": "#/$defs/iri" },
+        "type": { "const": "Annotation" },
+        "motivation": { "const": "describing" },
+        "creator": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type"],
+          "properties": { "type": { "const": "Software" } }
+        },
+        "created": { "$ref": "#/$defs/time" },
+        "target": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 1,
+          "items": { "$ref": "#/$defs/spot" }
+        },
+        "body": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "oneOf": [
+              { "$ref": "#/$defs/explanation" },
+              { "$ref": "#/$defs/evidence" },
+              { "$ref": "#/$defs/link" }
+            ]
+          }
+        }
+      }
+    },
+    "words": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "purpose", "value"],
+      "properties": {
+        "type": { "const": "TextualBody" },
+        "purpose": { "const": "commenting" },
+        "value": { "type": "string" },
+        "sf:at": {
+          "$ref": "#/$defs/iri",
+          "description": "The spot on which the words stand. Left out, they are about the whole comment."
+        }
+      }
+    },
+    "message": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "purpose", "value"],
+      "properties": {
+        "type": { "const": "TextualBody" },
+        "purpose": { "const": "replying" },
+        "value": { "type": "string" }
+      }
+    },
+    "explanation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "purpose", "value"],
+      "properties": {
+        "type": { "const": "TextualBody" },
+        "purpose": { "const": "describing" },
+        "value": { "type": "string", "description": "May have several lines." }
+      }
+    },
+    "evidence": {
+      "type": "object",
+      "description": "Stays folded under its label, such as Measurement.",
+      "additionalProperties": false,
+      "required": ["type", "purpose", "id", "sf:name", "value"],
+      "properties": {
+        "type": { "const": "TextualBody" },
+        "purpose": { "const": "describing" },
+        "id": { "$ref": "#/$defs/iri" },
+        "sf:name": { "type": "string" },
+        "value": { "type": "string", "description": "May have several lines." }
+      }
+    },
+    "link": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "purpose", "source", "sf:name"],
+      "properties": {
+        "type": { "const": "SpecificResource" },
+        "purpose": { "const": "linking" },
+        "source": { "type": "string" },
+        "sf:name": { "type": "string" },
+        "sf:at": { "$ref": "#/$defs/iri", "description": "The evidence that it belongs to." }
+      }
+    },
+    "choice": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "purpose", "value"],
+      "properties": {
+        "type": { "const": "TextualBody" },
+        "purpose": {
+          "enum": ["classifying", "assessing"],
+          "description": "Assessing is the result of a review."
+        },
+        "value": { "type": "string" }
+      }
+    },
+    "suggestion": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "purpose", "format", "value"],
+      "properties": {
+        "type": { "const": "TextualBody" },
+        "purpose": { "const": "editing" },
+        "format": { "const": "application/json" },
+        "value": {
+          "type": "string",
+          "description": "JSON text: a list of value, from and to, as in the format changes."
+        }
+      }
+    },
+    "attachment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "id", "format"],
+      "properties": {
+        "type": { "enum": ["Image", "Text", "Dataset", "Video", "Audio"] },
+        "id": { "$ref": "#/$defs/iri" },
+        "format": { "type": "string", "description": "Media type, such as image/png." },
+        "sf:name": { "type": "string" }
+      }
+    },
+    "goal": {
+      "type": "object",
+      "description": "Where the spot named by sf:at should move.",
+      "additionalProperties": false,
+      "required": ["type", "purpose", "source", "sf:at"],
+      "properties": {
+        "type": { "const": "SpecificResource" },
+        "purpose": { "const": "editing" },
+        "source": {
+          "type": "string",
+          "description": "Address of the document, urn:screen-feedback:tool, or the id of a callout, which is then quoted."
+        },
+        "scope": {
+          "type": "string",
+          "description": "Address of the page around it, when the source is a frame or a callout."
+        },
+        "selector": { "$ref": "#/$defs/selectors" },
+        "sf:at": { "$ref": "#/$defs/iri" },
+        "sf:position": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "number" },
+          "description": "Where it is in the world of a game, which a picture does not show."
+        },
+        "sf:way": { "type": "string", "description": "Such as along the ground." },
+        "sf:distance": { "type": "string" }
+      }
+    },
+    "origin": {
+      "type": "object",
+      "description": "Where the arrow begins that points at the spot named by sf:at.",
+      "additionalProperties": false,
+      "required": ["type", "purpose", "source", "sf:at"],
+      "properties": {
+        "type": { "const": "SpecificResource" },
+        "purpose": { "const": "linking" },
+        "source": {
+          "type": "string",
+          "description": "Address of the document, urn:screen-feedback:tool, or the id of a callout, which is then quoted."
+        },
+        "scope": {
+          "type": "string",
+          "description": "Address of the page around it, when the source is a frame or a callout."
+        },
+        "selector": { "$ref": "#/$defs/selectors" },
+        "sf:at": { "$ref": "#/$defs/iri" }
+      }
+    },
+    "located": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "source"],
+      "properties": {
+        "type": { "const": "SpecificResource" },
+        "source": {
+          "type": "string",
+          "description": "Address of the document, urn:screen-feedback:tool, or the id of a callout, which is then quoted."
+        },
+        "scope": {
+          "type": "string",
+          "description": "Address of the page around it, when the source is a frame or a callout."
+        },
+        "selector": { "$ref": "#/$defs/selectors" }
+      }
+    },
+    "spot": {
+      "type": "object",
+      "description": "One mark, or the whole document when it has no selector.",
+      "additionalProperties": false,
+      "required": ["type", "id", "source"],
+      "properties": {
+        "type": { "const": "SpecificResource" },
+        "id": { "$ref": "#/$defs/iri", "description": "Lets a body say which spot it is about." },
+        "source": {
+          "type": "string",
+          "description": "Address of the document, urn:screen-feedback:tool, or the id of a callout, which is then quoted."
+        },
+        "scope": {
+          "type": "string",
+          "description": "Address of the page around it, when the source is a frame or a callout."
+        },
+        "selector": { "$ref": "#/$defs/selectors" },
+        "state": {
+          "oneOf": [{ "$ref": "#/$defs/moment" }, { "$ref": "#/$defs/iri" }],
+          "description": "The first spot of a moment holds it, the others name it."
+        },
+        "sf:covers": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string" },
+          "description": "What else the mark touches: selectors of elements, or ids of callouts."
+        },
+        "sf:position": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "number" },
+          "description": "Where it is in the world of a game, which a picture does not show."
+        }
+      }
+    },
+    "selectors": {
+      "type": "array",
+      "description": "Several ways to the same place, the most reliable first. Left out, the whole document is meant.",
+      "minItems": 1,
+      "items": {
+        "oneOf": [
+          { "$ref": "#/$defs/cssSelector" },
+          { "$ref": "#/$defs/textQuoteSelector" },
+          { "$ref": "#/$defs/fragmentSelector" },
+          { "$ref": "#/$defs/svgSelector" }
+        ]
+      }
+    },
+    "svgSelector": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "value"],
+      "properties": { "type": { "const": "SvgSelector" }, "value": { "type": "string" } }
+    },
+    "textQuoteSelector": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "exact"],
+      "properties": {
+        "type": { "const": "TextQuoteSelector" },
+        "exact": { "type": "string" },
+        "prefix": { "type": "string" },
+        "suffix": { "type": "string" }
+      }
+    },
+    "fragmentSelector": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "conformsTo", "value"],
+      "properties": {
+        "type": { "const": "FragmentSelector" },
+        "conformsTo": {
+          "type": "string",
+          "description": "What the value is: http://www.w3.org/TR/media-frags/ for a time in a film, urn:screen-feedback:role for a role with a name, urn:screen-feedback:object for an object of the application."
+        },
+        "value": { "type": "string" },
+        "refinedBy": { "$ref": "#/$defs/svgSelector" },
+        "sf:name": { "type": "string" }
+      }
+    },
+    "cssSelector": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "value"],
+      "properties": {
+        "type": { "const": "CssSelector" },
+        "value": { "type": "string" },
+        "refinedBy": {
+          "oneOf": [{ "$ref": "#/$defs/svgSelector" }, { "$ref": "#/$defs/fragmentSelector" }]
+        }
+      }
+    },
+    "moment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "id", "sourceDate", "sf:moment"],
+      "properties": {
+        "type": { "const": "TimeState" },
+        "id": { "$ref": "#/$defs/iri" },
+        "sourceDate": { "$ref": "#/$defs/time" },
+        "cached": { "$ref": "#/$defs/iri", "description": "The picture without marks." },
+        "sf:marked": { "$ref": "#/$defs/iri", "description": "The picture with the marks." },
+        "sf:moment": { "$ref": "#/$defs/circumstances" }
+      }
+    },
+    "circumstances": {
+      "type": "object",
+      "description": "How the application was when the person marked something.",
+      "additionalProperties": false,
+      "required": ["address", "window", "actions"],
+      "properties": {
+        "address": { "type": "string" },
+        "window": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["width", "height", "pixelRatio"],
+          "properties": {
+            "width": { "type": "number" },
+            "height": { "type": "number" },
+            "pixelRatio": { "type": "number" }
+          }
+        },
+        "frame": {
+          "type": "object",
+          "description": "The document of the mark, when it is a frame.",
+          "additionalProperties": false,
+          "required": ["address", "width", "height"],
+          "properties": {
+            "address": { "type": "string" },
+            "width": { "type": "number" },
+            "height": { "type": "number" }
+          }
+        },
+        "actions": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/action" },
+          "description": "The last ones in this tab, the oldest first. A reload and another page are one more open. The list begins with open when none was dropped."
+        },
+        "application": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["about", "now"],
+          "properties": {
+            "about": {
+              "type": "string",
+              "description": "What the names and units in it mean, and who acts when it is not the person."
+            },
+            "now": {
+              "type": "object",
+              "description": "The state as the application handed it over."
+            },
+            "changes": {
+              "type": "array",
+              "items": { "$ref": "#/$defs/valueChange" },
+              "description": "How values changed just before, the oldest first."
+            }
+          }
+        }
+      }
+    },
+    "valueChange": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["value", "from", "to", "at"],
+      "properties": {
+        "value": { "type": "string", "description": "Id of the value." },
+        "from": { "$ref": "#/$defs/setting" },
+        "to": { "$ref": "#/$defs/setting" },
+        "at": { "$ref": "#/$defs/time" }
+      }
+    },
+    "setting": { "type": ["number", "boolean", "string"] },
+    "action": {
+      "oneOf": [
+        { "$ref": "#/$defs/opened" },
+        { "$ref": "#/$defs/used" },
+        { "$ref": "#/$defs/dragged" },
+        { "$ref": "#/$defs/chose" },
+        { "$ref": "#/$defs/pressed" },
+        { "$ref": "#/$defs/failed" }
+      ],
+      "description": "What the person did on the page. Typed text has no field."
+    },
+    "opened": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["at", "action", "address"],
+      "properties": {
+        "at": { "$ref": "#/$defs/time" },
+        "action": { "const": "open" },
+        "address": { "type": "string" }
+      }
+    },
+    "used": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["at", "action", "on"],
+      "properties": {
+        "at": { "$ref": "#/$defs/time" },
+        "action": { "enum": ["click", "type"] },
+        "on": { "$ref": "#/$defs/located" }
+      }
+    },
+    "dragged": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["at", "action", "on", "to"],
+      "properties": {
+        "at": { "$ref": "#/$defs/time" },
+        "action": { "const": "drag" },
+        "on": { "$ref": "#/$defs/located" },
+        "to": { "$ref": "#/$defs/located" }
+      }
+    },
+    "chose": {
+      "type": "object",
+      "description": "In a list, a switch or a slider.",
+      "additionalProperties": false,
+      "required": ["at", "action", "on"],
+      "properties": {
+        "at": { "$ref": "#/$defs/time" },
+        "action": { "const": "choose" },
+        "on": { "$ref": "#/$defs/located" },
+        "option": { "type": "string", "description": "Left out where the page is masked." }
+      }
+    },
+    "pressed": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["at", "action", "key"],
+      "properties": {
+        "at": { "$ref": "#/$defs/time" },
+        "action": { "const": "key" },
+        "key": { "type": "string" }
+      }
+    },
+    "failed": {
+      "type": "object",
+      "description": "The page reported an error.",
+      "additionalProperties": false,
+      "required": ["at", "action", "message"],
+      "properties": {
+        "at": { "$ref": "#/$defs/time" },
+        "action": { "const": "error" },
+        "message": { "type": "string" }
+      }
+    }
+  }
+}

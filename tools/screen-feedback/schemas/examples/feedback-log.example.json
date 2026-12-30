@@ -1,0 +1,532 @@
+{
+  "format": "feedback-log",
+  "version": 1,
+  "facts": [
+    {
+      "type": "explained",
+      "page": "https://example.org/parcels",
+      "at": "2026-12-30T12:00:00.000Z",
+      "callouts": [
+        {
+          "@context": [
+            "http://www.w3.org/ns/anno.jsonld",
+            {
+              "sf": "urn:screen-feedback:",
+              "sf:moment": { "@id": "urn:screen-feedback:moment", "@type": "@json" },
+              "sf:position": { "@id": "urn:screen-feedback:position", "@type": "@json" },
+              "sf:marked": { "@id": "urn:screen-feedback:marked", "@type": "@id" },
+              "sf:at": { "@id": "urn:screen-feedback:at", "@type": "@id" }
+            }
+          ],
+          "id": "urn:uuid:00000000-0000-4000-8000-000000000060",
+          "type": "Annotation",
+          "motivation": "describing",
+          "creator": { "type": "Software" },
+          "created": "2026-12-30T12:00:00.000Z",
+          "target": [
+            {
+              "type": "SpecificResource",
+              "source": "https://example.org/parcels",
+              "selector": [{ "type": "CssSelector", "value": "#bays" }],
+              "id": "urn:uuid:00000000-0000-4000-8000-000000000061"
+            }
+          ],
+          "body": [
+            {
+              "type": "TextualBody",
+              "purpose": "describing",
+              "value": "The bays.\nEach has one color."
+            },
+            {
+              "type": "TextualBody",
+              "purpose": "describing",
+              "id": "urn:uuid:00000000-0000-4000-8000-000000000062",
+              "sf:name": "Measurement",
+              "value": "A parcel changes its bay within one second.\nIn doubt: two people who move the same parcel."
+            },
+            {
+              "type": "SpecificResource",
+              "purpose": "linking",
+              "source": "https://example.org/measurements",
+              "sf:name": "Measurements",
+              "sf:at": "urn:uuid:00000000-0000-4000-8000-000000000062"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "sent",
+      "batch": {
+        "@context": [
+          "http://www.w3.org/ns/anno.jsonld",
+          {
+            "sf": "urn:screen-feedback:",
+            "sf:moment": { "@id": "urn:screen-feedback:moment", "@type": "@json" },
+            "sf:position": { "@id": "urn:screen-feedback:position", "@type": "@json" },
+            "sf:marked": { "@id": "urn:screen-feedback:marked", "@type": "@id" },
+            "sf:at": { "@id": "urn:screen-feedback:at", "@type": "@id" }
+          }
+        ],
+        "id": "urn:uuid:00000000-0000-4000-8000-000000000090",
+        "type": "AnnotationCollection",
+        "created": "2026-12-30T12:05:00.000Z",
+        "total": 2,
+        "sf:version": 1,
+        "first": {
+          "type": "AnnotationPage",
+          "startIndex": 0,
+          "items": [
+            {
+              "@context": [
+                "http://www.w3.org/ns/anno.jsonld",
+                {
+                  "sf": "urn:screen-feedback:",
+                  "sf:moment": { "@id": "urn:screen-feedback:moment", "@type": "@json" },
+                  "sf:position": { "@id": "urn:screen-feedback:position", "@type": "@json" },
+                  "sf:marked": { "@id": "urn:screen-feedback:marked", "@type": "@id" },
+                  "sf:at": { "@id": "urn:screen-feedback:at", "@type": "@id" }
+                }
+              ],
+              "id": "urn:uuid:00000000-0000-4000-8000-000000000001",
+              "type": "Annotation",
+              "motivation": "commenting",
+              "creator": { "type": "Person" },
+              "created": "2026-12-30T12:01:00.000Z",
+              "target": [
+                {
+                  "type": "SpecificResource",
+                  "id": "urn:uuid:00000000-0000-4000-8000-000000000031",
+                  "source": "https://example.org/parcels/list",
+                  "scope": "https://example.org/parcels",
+                  "selector": [
+                    {
+                      "type": "CssSelector",
+                      "value": "[data-testid=\"bay\"]",
+                      "refinedBy": {
+                        "type": "SvgSelector",
+                        "value": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 80 40\"><path d=\"M0 0H80V40H0Z\"/></svg>"
+                      }
+                    },
+                    {
+                      "type": "FragmentSelector",
+                      "conformsTo": "urn:screen-feedback:role",
+                      "value": "role=button&name=Bay"
+                    },
+                    {
+                      "type": "TextQuoteSelector",
+                      "exact": "Bay C",
+                      "prefix": "QD-1045 Omar ",
+                      "suffix": " 0.8 kg"
+                    }
+                  ],
+                  "state": {
+                    "type": "TimeState",
+                    "id": "urn:uuid:00000000-0000-4000-8000-000000000040",
+                    "sourceDate": "2026-12-30T12:01:00.000Z",
+                    "cached": "urn:uuid:00000000-0000-4000-8000-000000000071",
+                    "sf:marked": "urn:uuid:00000000-0000-4000-8000-000000000072",
+                    "sf:moment": {
+                      "address": "https://example.org/parcels",
+                      "window": { "width": 1280, "height": 800, "pixelRatio": 1 },
+                      "frame": {
+                        "address": "https://example.org/parcels/list",
+                        "width": 1273,
+                        "height": 600
+                      },
+                      "actions": [
+                        {
+                          "at": "2026-12-30T12:00:10.000Z",
+                          "action": "open",
+                          "address": "https://example.org/parcels"
+                        },
+                        {
+                          "at": "2026-12-30T12:00:20.000Z",
+                          "action": "click",
+                          "on": {
+                            "type": "SpecificResource",
+                            "source": "https://example.org/parcels",
+                            "selector": [
+                              { "type": "CssSelector", "value": "li:nth-of-type(2)" },
+                              { "type": "TextQuoteSelector", "exact": "Omar", "prefix": "QD-1045 " }
+                            ]
+                          }
+                        },
+                        {
+                          "at": "2026-12-30T12:00:30.000Z",
+                          "action": "choose",
+                          "on": {
+                            "type": "SpecificResource",
+                            "source": "https://example.org/parcels",
+                            "selector": [{ "type": "CssSelector", "value": "#bay" }]
+                          },
+                          "option": "Bay C"
+                        },
+                        {
+                          "at": "2026-12-30T12:00:35.000Z",
+                          "action": "choose",
+                          "on": {
+                            "type": "SpecificResource",
+                            "source": "https://example.org/parcels",
+                            "selector": [{ "type": "CssSelector", "value": "#address" }]
+                          }
+                        },
+                        {
+                          "at": "2026-12-30T12:00:40.000Z",
+                          "action": "type",
+                          "on": {
+                            "type": "SpecificResource",
+                            "source": "https://example.org/parcels",
+                            "selector": [{ "type": "CssSelector", "value": "#note" }]
+                          }
+                        },
+                        {
+                          "at": "2026-12-30T12:00:45.000Z",
+                          "action": "drag",
+                          "on": {
+                            "type": "SpecificResource",
+                            "source": "https://example.org/parcels",
+                            "selector": [{ "type": "CssSelector", "value": "#parcel" }]
+                          },
+                          "to": {
+                            "type": "SpecificResource",
+                            "source": "https://example.org/parcels",
+                            "selector": [{ "type": "CssSelector", "value": "#bay-c" }]
+                          }
+                        },
+                        { "at": "2026-12-30T12:00:50.000Z", "action": "key", "key": "Control+S" },
+                        {
+                          "at": "2026-12-30T12:00:51.000Z",
+                          "action": "error",
+                          "message": "The parcel was not saved."
+                        }
+                      ],
+                      "application": {
+                        "about": "weight: kilograms. A demonstration moves the parcels by itself.",
+                        "now": { "weight": 0.8 },
+                        "changes": [
+                          {
+                            "value": "weight",
+                            "from": 1.2,
+                            "to": 0.8,
+                            "at": "2026-12-30T12:00:55.000Z"
+                          }
+                        ]
+                      }
+                    }
+                  },
+                  "sf:covers": ["#weight", "urn:uuid:00000000-0000-4000-8000-000000000060"]
+                },
+                {
+                  "type": "SpecificResource",
+                  "source": "https://example.org/parcels",
+                  "selector": [
+                    {
+                      "type": "CssSelector",
+                      "value": "#film",
+                      "refinedBy": {
+                        "type": "FragmentSelector",
+                        "conformsTo": "http://www.w3.org/TR/media-frags/",
+                        "value": "t=12.5",
+                        "refinedBy": {
+                          "type": "SvgSelector",
+                          "value": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 80 40\"><path d=\"M8 8L20 20\"/></svg>"
+                        }
+                      }
+                    }
+                  ],
+                  "id": "urn:uuid:00000000-0000-4000-8000-000000000032",
+                  "state": "urn:uuid:00000000-0000-4000-8000-000000000040"
+                },
+                {
+                  "type": "SpecificResource",
+                  "source": "https://example.org/parcels",
+                  "selector": [
+                    {
+                      "type": "FragmentSelector",
+                      "conformsTo": "urn:screen-feedback:object",
+                      "value": "crate-1",
+                      "sf:name": "Crate"
+                    }
+                  ],
+                  "id": "urn:uuid:00000000-0000-4000-8000-000000000033",
+                  "state": "urn:uuid:00000000-0000-4000-8000-000000000040",
+                  "sf:position": [1, 0, 2]
+                }
+              ],
+              "body": [
+                {
+                  "type": "TextualBody",
+                  "purpose": "commenting",
+                  "value": "The bay is wrong, and the crate stands in the way."
+                },
+                {
+                  "type": "TextualBody",
+                  "purpose": "commenting",
+                  "value": "here",
+                  "sf:at": "urn:uuid:00000000-0000-4000-8000-000000000032"
+                },
+                { "type": "TextualBody", "purpose": "classifying", "value": "fix" },
+                { "type": "TextualBody", "purpose": "assessing", "value": "revise" },
+                {
+                  "type": "TextualBody",
+                  "purpose": "editing",
+                  "value": "[{\"value\":\"weight\",\"from\":0.8,\"to\":1.2}]",
+                  "format": "application/json"
+                },
+                {
+                  "type": "SpecificResource",
+                  "source": "https://example.org/parcels",
+                  "selector": [{ "type": "CssSelector", "value": "h1" }],
+                  "purpose": "linking",
+                  "sf:at": "urn:uuid:00000000-0000-4000-8000-000000000032"
+                },
+                {
+                  "type": "SpecificResource",
+                  "source": "https://example.org/parcels",
+                  "selector": [{ "type": "CssSelector", "value": "#yard" }],
+                  "purpose": "editing",
+                  "sf:at": "urn:uuid:00000000-0000-4000-8000-000000000033",
+                  "sf:position": [4, 0, 2],
+                  "sf:way": "ground",
+                  "sf:distance": "3 m"
+                },
+                {
+                  "type": "Image",
+                  "id": "urn:uuid:00000000-0000-4000-8000-000000000070",
+                  "format": "image/png",
+                  "sf:name": "sketch.png"
+                }
+              ]
+            },
+            {
+              "@context": [
+                "http://www.w3.org/ns/anno.jsonld",
+                {
+                  "sf": "urn:screen-feedback:",
+                  "sf:moment": { "@id": "urn:screen-feedback:moment", "@type": "@json" },
+                  "sf:position": { "@id": "urn:screen-feedback:position", "@type": "@json" },
+                  "sf:marked": { "@id": "urn:screen-feedback:marked", "@type": "@id" },
+                  "sf:at": { "@id": "urn:screen-feedback:at", "@type": "@id" }
+                }
+              ],
+              "id": "urn:uuid:00000000-0000-4000-8000-000000000002",
+              "type": "Annotation",
+              "motivation": "commenting",
+              "creator": { "type": "Person" },
+              "created": "2026-12-30T12:02:00.000Z",
+              "target": [
+                {
+                  "type": "SpecificResource",
+                  "source": "https://example.org/parcels",
+                  "id": "urn:uuid:00000000-0000-4000-8000-000000000034"
+                }
+              ],
+              "body": [
+                { "type": "TextualBody", "purpose": "commenting", "value": "The page is slow." }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "acknowledged",
+      "batch": "urn:uuid:00000000-0000-4000-8000-000000000090",
+      "at": "2026-12-30T12:06:00.000Z"
+    },
+    {
+      "type": "answered",
+      "answer": {
+        "@context": [
+          "http://www.w3.org/ns/anno.jsonld",
+          {
+            "sf": "urn:screen-feedback:",
+            "sf:moment": { "@id": "urn:screen-feedback:moment", "@type": "@json" },
+            "sf:position": { "@id": "urn:screen-feedback:position", "@type": "@json" },
+            "sf:marked": { "@id": "urn:screen-feedback:marked", "@type": "@id" },
+            "sf:at": { "@id": "urn:screen-feedback:at", "@type": "@id" }
+          }
+        ],
+        "id": "urn:uuid:00000000-0000-4000-8000-000000000050",
+        "type": "Annotation",
+        "motivation": "replying",
+        "creator": { "type": "Software" },
+        "created": "2026-12-30T12:07:00.000Z",
+        "target": ["urn:uuid:00000000-0000-4000-8000-000000000001"],
+        "sf:status": "working",
+        "body": [
+          { "type": "TextualBody", "purpose": "replying", "value": "Reading the list of bays." }
+        ]
+      }
+    },
+    {
+      "type": "answered",
+      "answer": {
+        "@context": [
+          "http://www.w3.org/ns/anno.jsonld",
+          {
+            "sf": "urn:screen-feedback:",
+            "sf:moment": { "@id": "urn:screen-feedback:moment", "@type": "@json" },
+            "sf:position": { "@id": "urn:screen-feedback:position", "@type": "@json" },
+            "sf:marked": { "@id": "urn:screen-feedback:marked", "@type": "@id" },
+            "sf:at": { "@id": "urn:screen-feedback:at", "@type": "@id" }
+          }
+        ],
+        "id": "urn:uuid:00000000-0000-4000-8000-000000000051",
+        "type": "Annotation",
+        "motivation": "replying",
+        "creator": { "type": "Software" },
+        "created": "2026-12-30T12:07:00.000Z",
+        "target": ["urn:uuid:00000000-0000-4000-8000-000000000002"],
+        "sf:status": "question",
+        "body": [
+          { "type": "TextualBody", "purpose": "replying", "value": "Which part did you wait for?" }
+        ]
+      }
+    },
+    {
+      "type": "sent",
+      "batch": {
+        "@context": [
+          "http://www.w3.org/ns/anno.jsonld",
+          {
+            "sf": "urn:screen-feedback:",
+            "sf:moment": { "@id": "urn:screen-feedback:moment", "@type": "@json" },
+            "sf:position": { "@id": "urn:screen-feedback:position", "@type": "@json" },
+            "sf:marked": { "@id": "urn:screen-feedback:marked", "@type": "@id" },
+            "sf:at": { "@id": "urn:screen-feedback:at", "@type": "@id" }
+          }
+        ],
+        "id": "urn:uuid:00000000-0000-4000-8000-000000000091",
+        "type": "AnnotationCollection",
+        "created": "2026-12-30T12:10:00.000Z",
+        "total": 2,
+        "sf:version": 1,
+        "first": {
+          "type": "AnnotationPage",
+          "startIndex": 0,
+          "items": [
+            {
+              "@context": [
+                "http://www.w3.org/ns/anno.jsonld",
+                {
+                  "sf": "urn:screen-feedback:",
+                  "sf:moment": { "@id": "urn:screen-feedback:moment", "@type": "@json" },
+                  "sf:position": { "@id": "urn:screen-feedback:position", "@type": "@json" },
+                  "sf:marked": { "@id": "urn:screen-feedback:marked", "@type": "@id" },
+                  "sf:at": { "@id": "urn:screen-feedback:at", "@type": "@id" }
+                }
+              ],
+              "id": "urn:uuid:00000000-0000-4000-8000-000000000003",
+              "type": "Annotation",
+              "motivation": "replying",
+              "creator": { "type": "Person" },
+              "created": "2026-12-30T12:09:00.000Z",
+              "target": ["urn:uuid:00000000-0000-4000-8000-000000000002"],
+              "body": [
+                { "type": "TextualBody", "purpose": "replying", "value": "The film." },
+                {
+                  "type": "Text",
+                  "id": "urn:uuid:00000000-0000-4000-8000-000000000073",
+                  "format": "text/plain"
+                }
+              ]
+            },
+            {
+              "@context": [
+                "http://www.w3.org/ns/anno.jsonld",
+                {
+                  "sf": "urn:screen-feedback:",
+                  "sf:moment": { "@id": "urn:screen-feedback:moment", "@type": "@json" },
+                  "sf:position": { "@id": "urn:screen-feedback:position", "@type": "@json" },
+                  "sf:marked": { "@id": "urn:screen-feedback:marked", "@type": "@id" },
+                  "sf:at": { "@id": "urn:screen-feedback:at", "@type": "@id" }
+                }
+              ],
+              "id": "urn:uuid:00000000-0000-4000-8000-000000000004",
+              "type": "Annotation",
+              "motivation": "commenting",
+              "creator": { "type": "Person" },
+              "created": "2026-12-30T12:08:00.000Z",
+              "modified": "2026-12-30T12:09:00.000Z",
+              "target": [
+                {
+                  "type": "SpecificResource",
+                  "id": "urn:uuid:00000000-0000-4000-8000-000000000035",
+                  "source": "urn:uuid:00000000-0000-4000-8000-000000000060",
+                  "scope": "https://example.org/parcels",
+                  "selector": [
+                    { "type": "TextQuoteSelector", "exact": "two people who move the same parcel" }
+                  ]
+                }
+              ],
+              "sf:status": "withdrawn",
+              "body": [
+                { "type": "TextualBody", "purpose": "commenting", "value": "Does this happen?" }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "acknowledged",
+      "batch": "urn:uuid:00000000-0000-4000-8000-000000000091",
+      "at": "2026-12-30T12:11:00.000Z"
+    },
+    {
+      "type": "answered",
+      "answer": {
+        "@context": [
+          "http://www.w3.org/ns/anno.jsonld",
+          {
+            "sf": "urn:screen-feedback:",
+            "sf:moment": { "@id": "urn:screen-feedback:moment", "@type": "@json" },
+            "sf:position": { "@id": "urn:screen-feedback:position", "@type": "@json" },
+            "sf:marked": { "@id": "urn:screen-feedback:marked", "@type": "@id" },
+            "sf:at": { "@id": "urn:screen-feedback:at", "@type": "@id" }
+          }
+        ],
+        "id": "urn:uuid:00000000-0000-4000-8000-000000000052",
+        "type": "Annotation",
+        "motivation": "replying",
+        "creator": { "type": "Software" },
+        "created": "2026-12-30T12:12:00.000Z",
+        "target": ["urn:uuid:00000000-0000-4000-8000-000000000001"],
+        "sf:status": "done",
+        "sf:decision": "The bay follows the weight.",
+        "body": []
+      }
+    },
+    {
+      "type": "answered",
+      "answer": {
+        "@context": [
+          "http://www.w3.org/ns/anno.jsonld",
+          {
+            "sf": "urn:screen-feedback:",
+            "sf:moment": { "@id": "urn:screen-feedback:moment", "@type": "@json" },
+            "sf:position": { "@id": "urn:screen-feedback:position", "@type": "@json" },
+            "sf:marked": { "@id": "urn:screen-feedback:marked", "@type": "@id" },
+            "sf:at": { "@id": "urn:screen-feedback:at", "@type": "@id" }
+          }
+        ],
+        "id": "urn:uuid:00000000-0000-4000-8000-000000000053",
+        "type": "Annotation",
+        "motivation": "replying",
+        "creator": { "type": "Software" },
+        "created": "2026-12-30T12:12:00.000Z",
+        "target": ["urn:uuid:00000000-0000-4000-8000-000000000002"],
+        "sf:status": "declined",
+        "body": [
+          {
+            "type": "TextualBody",
+            "purpose": "replying",
+            "value": "The film comes from another server."
+          }
+        ]
+      }
+    }
+  ]
+}
