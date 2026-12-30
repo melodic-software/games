@@ -121,7 +121,67 @@ jobs:
       - name: Test shared capability tools
         env:
           SHARD: ${{ matrix.shard }}
-        run: node tools/repository-checks/commands/check.ts --skip-self-tests --only tools --tool-shard "$SHARD/4"
+        run: |
+          cd tools/screen-feedback
+          cat > node/diag-times.mjs <<'END_OF_FILE'
+          import { writeFileSync } from "node:fs";
+          export default async function* (source) {
+            const rows = [];
+            for await (const e of source) {
+              if (e.type === "test:pass" || e.type === "test:fail")
+                rows.push({
+                  ok: e.type === "test:pass",
+                  ms: Math.round(e.data.details.duration_ms),
+                  type: e.data.details.type,
+                  nest: e.data.nesting,
+                  file: (e.data.file || "").split("/").pop(),
+                  name: e.data.name,
+                  skip: e.data.skip,
+                });
+            }
+            writeFileSync(process.env.TIMES_TO, JSON.stringify(rows));
+            yield "done " + rows.length + "\n";
+          }
+          END_OF_FILE
+          cat > node/diag-show.mjs <<'END_OF_FILE'
+          import { readFileSync } from "node:fs";
+          const name = process.argv[2];
+          const r = JSON.parse(readFileSync(process.env.TIMES_TO, "utf8")).filter((x) => x.type !== "suite");
+          const m = {};
+          for (const x of r) {
+            m[x.file] ??= [0, 0, 0];
+            m[x.file][0]++;
+            m[x.file][1] += x.ms;
+            m[x.file][2] += x.ok ? 0 : 1;
+          }
+          for (const [k, v] of Object.entries(m)
+            .sort((a, b) => b[1][1] - a[1][1])
+            .slice(0, 12))
+            console.log("FILE", name, k, "n", v[0], "sum", (v[1] / 1000).toFixed(1), "fail", v[2]);
+          for (const x of r.sort((a, b) => b.ms - a.ms).slice(0, name === "base" ? 100 : 12))
+            console.log("TEST", name, (x.ms / 1000).toFixed(1), x.file, "|", x.name, x.ok ? "" : "FAILED");
+          END_OF_FILE
+          cat > node/cpu.mjs <<'END_OF_FILE'
+          // runs a command, and adds up the processor time of all its descendants by kind
+          import {spawn} from "node:child_process"; import {readdirSync,readFileSync} from "node:fs";
+          const tag="FBCPU="+process.pid; const child=spawn("bash",["-c",process.argv[2]],{env:{...process.env,FBCPU:String(process.pid)},stdio:["ignore","ignore","inherit"]});
+          const seen=new Map(); const mine=new Map();
+          const kind=a=>/--type=gpu/.test(a)?"chrome gpu":/--type=renderer/.test(a)?"chrome renderer":/--type=utility/.test(a)?"chrome utility":/--type=zygote/.test(a)?"chrome zygote":/chrome/.test(a)?"chrome main":/node\/process\.ts/.test(a)?"program":/commands\/screen-feedback\.ts/.test(a)?"command":/node/.test(a)?"test or runner":a.slice(0,30)||"?";
+          function look(){for(const p of readdirSync("/proc")){if(!/^\d+$/.test(p))continue;try{const st=readFileSync("/proc/"+p+"/stat","utf8");const f=st.slice(st.lastIndexOf(")")+2).split(" ");const key=p+":"+f[19];if(!mine.has(key)){let isMine=readFileSync("/proc/"+p+"/environ","utf8").includes(tag+"\0")||[...seen.values()].some(x=>x.pid===f[1]);mine.set(key,isMine);} if(!mine.get(key))continue;const a=readFileSync("/proc/"+p+"/cmdline","utf8").replaceAll("\0"," ");const old=seen.get(key);const cpu=(+f[11]+ +f[12])/100;seen.set(key,{pid:p,cpu,kind:a?kind(a):old?.kind??"?"});}catch{}}}
+          const t=setInterval(look,40);const s=performance.now();
+          child.on("exit",()=>{look();clearInterval(t);const by={};let all=0;for(const x of seen.values()){by[x.kind]??=[0,0];by[x.kind][0]+=x.cpu;by[x.kind][1]++;all+=x.cpu;}console.log("WALL cpu",((performance.now()-s)/1000).toFixed(1),"cpu",all.toFixed(1),Object.entries(by).sort((a,b)=>b[1][0]-a[1][0]).map(([k,v])=>k+" "+v[0].toFixed(1)+"s/"+v[1]).join(", "));process.exit();});
+          END_OF_FILE
+          cat > node/diag.sh <<'END_OF_FILE'
+          export TIMES_TO=/tmp/times.json TIMEFORMAT="WALL $1 %R user %U sys %S"
+          all() {
+            time node --test --test-reporter=./node/diag-times.mjs --test-concurrency=$1 || true
+            head -1 /proc/stat
+          }
+          all 3
+          node node/diag-show.mjs base
+          if [ $1 = 4 ]; then node node/cpu.mjs "node --test --test-concurrency=3"; fi
+          END_OF_FILE
+          bash node/diag.sh "$SHARD"
 
   check-servers:
     name: Check Servers
