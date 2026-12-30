@@ -229,6 +229,30 @@ test("a tool is found wherever the repository tells npm that its modules lie", a
   assert.deepEqual(countsIn(await call("share-berries", { basket, people: 7 })), [1, 0]);
 });
 
+test("a schema that names another one by web address reads the copy that is checked out", async () => {
+  const root = newRepository("own-address");
+  const schemas = join(root, "libraries/orchard/schemas");
+  mkdirSync(schemas, { recursive: true });
+  const size = { type: "integer", minimum: 3 };
+  writeFileSync(join(schemas, "size.schema.json"), JSON.stringify(size));
+  const address = "https://raw.githubusercontent.com/some/orchard/main/libraries/orchard/schemas";
+  const tree = {
+    type: "object",
+    properties: {
+      format: { const: "tree" },
+      version: { const: 1 },
+      size: { $ref: `${address}/size.schema.json` },
+    },
+  };
+  writeFileSync(join(schemas, "tree.schema.json"), JSON.stringify(tree));
+  const problemsFor = async (repository: string) => {
+    writeFileSync(join(root, "package.json"), JSON.stringify({ repository }));
+    return (await openToolbox(root)).problems;
+  };
+  assert.deepEqual(await problemsFor("github:some/orchard"), []);
+  assert.match(String(await problemsFor("github:some/other")), /Left out .*tree\.schema\.json/);
+});
+
 test("a setting chooses between what another package offers, and nothing behind its doors", async () => {
   const root = newRepository("adapters-by-name");
   const ways = join(root, "libraries/ways");

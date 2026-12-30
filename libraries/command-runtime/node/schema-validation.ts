@@ -9,7 +9,7 @@ import type { DataValidationCxt, FuncKeywordDefinition } from "ajv/dist/types/in
 import { refuse } from "./command-error.ts";
 import { describeErrors } from "./describe-errors.ts";
 import { withTodaysNames } from "./format-names.ts";
-import { moduleFolders } from "./module-folders.ts";
+import { moduleFolders, webAddressOf } from "./module-folders.ts";
 
 export type Schema = SchemaObject;
 export type Document = { format: string; version: number };
@@ -56,18 +56,27 @@ interface Reach {
   readonly beside?: string | undefined;
 }
 
-const onlyFiles = (beside: string | undefined) =>
-  ({
+function onlyFiles(root: string, beside: string | undefined) {
+  const places = [
+    { address: webAddressOf(root), folder: root },
+    { address: webAddress, folder: beside },
+  ];
+  const fileOf = (url: string): string | undefined =>
+    places.flatMap(({ address, folder }) =>
+      address && folder && url.startsWith(address) ? [join(folder, url.slice(address.length))] : [],
+    )[0];
+  return {
     resolve: {
       http: false,
-      beside: {
+      checkedOut: {
         order: 1,
-        canRead: ({ url }) => beside !== undefined && url.startsWith(webAddress),
-        read: ({ url }) => readFile(join(beside ?? "", url.slice(webAddress.length)), "utf8"),
+        canRead: ({ url }) => fileOf(url) !== undefined,
+        read: ({ url }) => readFile(fileOf(url) ?? url, "utf8"),
       },
     },
     dereference: { circular: false },
-  }) satisfies ParserOptions;
+  } satisfies ParserOptions;
+}
 
 type Replacement = (text: string) => unknown;
 
@@ -100,10 +109,11 @@ export async function openFormats(root: string, { checksEach, beside }: Reach) {
   const schemas = new Map<string, Schema>();
   const problems: string[] = [];
   const found = contractsIn(root);
+  const reading = onlyFiles(root, beside);
   const others = [...(beside ? contractsIn(beside) : []), ...own];
   for (const path of new Set([...found, ...others])) {
     try {
-      const schema: Schema = await $RefParser.dereference(path, onlyFiles(beside));
+      const schema: Schema = await $RefParser.dereference(path, reading);
       const { properties: { format, version } = {} } = schema;
       const name = `${format?.const}/${version?.const}`;
       const isKnown = schemas.has(name);
