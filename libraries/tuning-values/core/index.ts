@@ -13,7 +13,6 @@ export {
   type Values,
   withUnit,
 } from "./value.ts";
-export { type Bond, bondOf, type Measured } from "./value-interaction.ts";
 export {
   type Changed,
   otherSlot,
