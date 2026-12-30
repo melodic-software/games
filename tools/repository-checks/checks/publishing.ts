@@ -8,17 +8,11 @@ import type { Report } from "../report.ts";
 import { filesIn, isBinary, matches, type Repository, readJson } from "../repository.ts";
 
 const person = String.raw`(?!runner\b|shared\b|Public\b)\w[\w.-]*`;
-const folderAcrossSystems = new RegExp(
-  String.raw`\\home\\{1,2}${person}|/mnt/[a-z]/Users/${person}`,
-  "i",
-);
+/** In text, the shared rule finds these: https://github.com/melodic-software/standards/tree/main/components/lefthook/guardrails#the-home-folder-rule */
 const personalFolder = new RegExp(
-  String.raw`(?<![\w.])/(?:home|Users)/${person}|\\Users\\{1,2}${person}|${folderAcrossSystems.source}`,
+  String.raw`(?<![\w.])/(?:home|Users)/${person}|\\(?:home|Users)\\{1,2}${person}|/mnt/[a-z]/Users/${person}`,
   "i",
 );
-// The shared check reads these in CI, and its hook reads all text: https://github.com/melodic-software/ci-workflows/blob/main/.github/actions/check-machine-paths/action.yml
-const readBySharedCheck =
-  /\.(?:cs|csproj|jsonc?|jsx?|md|props|ps1|psm1|py|sh|slnx|targets|tmpl|toml|tsx?|ya?ml)$/;
 const hiddenAsset = /[A-Za-z0-9+/]{600}/;
 const settingsFile = /\.(?:ini|cfg|conf|toml|ya?ml|json|properties)$/;
 /** Only a value with a digit counts, because games and translations use these words too. */
@@ -87,10 +81,7 @@ export function whatIsForbidden(
 export function whatIsPersonal(path: string, bytes: string): Reason | undefined {
   const content = readable(bytes);
   const binary = isBinary(bytes);
-  const folder =
-    !binary && readBySharedCheck.test(path)
-      ? folderAcrossSystems.exec(bytes)
-      : (personalFolder.exec(bytes) ?? personalFolder.exec(content));
+  const folder = binary ? (personalFolder.exec(bytes) ?? personalFolder.exec(content)) : undefined;
   if (folder) {
     return {
       what: `names a folder that exists on one computer only: ${folder[0]}`,
