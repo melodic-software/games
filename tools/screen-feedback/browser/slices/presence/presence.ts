@@ -55,6 +55,8 @@ export const presence: PanelSlice = ({ session }) => {
     switch (shown.is) {
       case "lost":
         return word("presence.openAgain");
+      case "unread":
+        return shown.lastSign ? "" : word("presence.absent");
       case "works":
         return nameOf(shown.step);
       case "silent":
