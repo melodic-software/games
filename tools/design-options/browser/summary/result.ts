@@ -87,6 +87,8 @@ export function openResult({ plan, go, write, finish }: Given) {
     ),
   );
 
+  let gone: HTMLElement | undefined;
+
   function rowOf(question: PlannedQuestion, answer: DesignAnswer): HTMLElement {
     const cards = rankedIn(question, answer).map((one) => {
       const own = optionIn(answer, one.place);
@@ -100,7 +102,11 @@ export function openResult({ plan, go, write, finish }: Given) {
     });
     return sectionOf(isAlone ? undefined : question.question, cards);
   }
-  function sectionOf(title: string | undefined, cards: readonly HTMLElement[]): HTMLElement {
+  function sectionOf(
+    title: string | undefined,
+    cards: readonly HTMLElement[],
+    about?: string,
+  ): HTMLElement {
     const tiles = make("div", { class: "said-tiles" }, ...cards);
     const most = isAlone ? mostColumnsAlone : mostColumns;
     tiles.style.setProperty(
@@ -111,6 +117,7 @@ export function openResult({ plan, go, write, finish }: Given) {
       "section",
       { class: "said-question" },
       title === undefined ? undefined : make("h2", {}, title),
+      about === undefined ? undefined : make("p", { class: "lead" }, about),
       tiles,
     );
   }
@@ -120,16 +127,19 @@ export function openResult({ plan, go, write, finish }: Given) {
       return make(
         "div",
         { class: "said" },
+        make("p", { class: "gone-question" }, question),
         make(
           "div",
           { class: "tile-name" },
-          make("b", {}, `${question} ${own.name}`),
+          make("h3", {}, own.name),
           own.verdict ? verdictLabel(own.verdict) : undefined,
         ),
         spoken ? fold(spoken) : undefined,
       );
     });
-    return cards.length > 0 ? sectionOf(word("result.gone"), cards) : undefined;
+    return cards.length > 0
+      ? sectionOf(word("result.gone"), cards, word("result.gone.why"))
+      : undefined;
   }
   const keptRow = (one: Kept): HTMLElement =>
     make(
@@ -168,7 +178,7 @@ export function openResult({ plan, go, write, finish }: Given) {
     show(answer: DesignAnswer): void {
       forgetFolded();
       putWords(field, answer.words);
-      const gone = goneRow(answer);
+      gone = goneRow(answer);
       said.replaceChildren(
         make("h1", {}, word("result.title")),
         make("p", { class: "lead" }, word("round.follows")),
@@ -183,5 +193,6 @@ export function openResult({ plan, go, write, finish }: Given) {
       );
       showOpen(answer);
     },
+    goToGone: (): void => gone?.scrollIntoView(),
   };
 }

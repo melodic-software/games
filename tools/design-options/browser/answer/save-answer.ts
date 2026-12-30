@@ -8,7 +8,8 @@ import { type KeptDraft, openDrafts, passingShelf, sortDrafts } from "./drafts.t
 const pauseMilliseconds = 300;
 
 export type Trouble =
-  { readonly kind: "unreachable"; readonly error: unknown } | { readonly kind: "taken over" };
+  | { readonly kind: "unreachable"; readonly error: unknown }
+  | { readonly kind: "taken over"; readonly isKept: boolean };
 
 const post = (address: string, content: unknown, signal?: AbortSignal): Promise<Response> =>
   fetch(address, {
@@ -35,8 +36,12 @@ export interface AnswerSaving {
   save(answer: DesignAnswer): void;
   /** Waits until the file has all that was said here. In a window that was taken over, it never does. */
   allSaved(): Promise<void>;
-  /** The person took this draft or dropped it. */
+  /** This draft as the browser has it now. Its own window may still be open and write in it. */
+  newest(draft: KeptDraft): KeptDraft;
+  /** What this draft says goes on here. It is deleted once that is kept, unless it says more by then. */
   settle(draft: KeptDraft): void;
+  /** The person wants nothing of this draft. It stays if it says more by now. */
+  drop(draft: KeptDraft): void;
 }
 
 /** Sends each change to the file. What could not be sent stays in the browser, also when the page is closed. */
@@ -63,7 +68,7 @@ export async function openAnswerSaving(
         if (response.status === takenOver) {
           isTakenOver = true;
           saver.node.hidden = true;
-          tell({ kind: "taken over" });
+          tell({ kind: "taken over", isKept });
           return;
         }
         await refuseTrouble(response);
@@ -83,17 +88,19 @@ export async function openAnswerSaving(
     newest = content.changedAt;
     unsaved ??= Promise.withResolvers();
     isKept = drafts.keep(place, { knows: [...knows], answer: content });
-    if (!isTakenOver) {
+    if (isTakenOver) {
+      tell({ kind: "taken over", isKept });
+    } else {
       saver.give(content, content.isFinished ? 0 : pauseMilliseconds);
     }
   };
 
   const allSaved = (): Promise<void> => unsaved?.promise ?? Promise.resolve();
-  function dropOnceKept({ place: old }: KeptDraft): void {
+  function dropOnceKept(old: KeptDraft): void {
     if (isKept) {
-      drafts.drop(old);
+      drafts.dropUnchanged(old);
     } else {
-      void allSaved().then(() => drafts.drop(old));
+      void allSaved().then(() => drafts.dropUnchanged(old));
     }
   }
 
@@ -111,6 +118,8 @@ export async function openAnswerSaving(
     toAsk,
     save,
     allSaved,
+    newest: drafts.newest,
     settle: dropOnceKept,
+    drop: drafts.dropUnchanged,
   };
 }

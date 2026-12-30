@@ -24,7 +24,14 @@ export interface Unsaved {
   readonly saved: string;
 }
 
-const isIn = (some: string, all: string): boolean => all.includes(some.trim());
+const sentences = new Intl.Segmenter(undefined, { granularity: "sentence" });
+const sentencesOf = (words: string): string[] =>
+  Array.from(sentences.segment(words), ({ segment }) => segment.trim()).filter(Boolean);
+
+function isIn(some: string, all: string): boolean {
+  const said = new Set(sentencesOf(all));
+  return sentencesOf(some).every((one) => said.has(one));
+}
 
 function bothOf(saved: string, unsaved: string): string {
   if (isIn(unsaved, saved)) {

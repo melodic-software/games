@@ -36,6 +36,7 @@ export function openDrafts(shelf: Shelf, round: string) {
       return [];
     }
   }
+  const newest = (draft: KeptDraft): KeptDraft => read(draft.place)[0] ?? draft;
   return {
     placeOf: (visit: number): string => `${start}${visit}`,
     keep(place: string, { knows, answer }: Draft): boolean {
@@ -48,6 +49,12 @@ export function openDrafts(shelf: Shelf, round: string) {
     },
     drop(place: string): void {
       shelf.removeItem(place);
+    },
+    newest,
+    dropUnchanged(draft: KeptDraft): void {
+      if (newest(draft).answer.changedAt === draft.answer.changedAt) {
+        shelf.removeItem(draft.place);
+      }
     },
     all(): KeptDraft[] {
       const places = Array.from({ length: shelf.length }, (_, index) => shelf.key(index) ?? "");

@@ -1,5 +1,4 @@
 import {
-  type AnsweredOption,
   type DesignAnswer,
   optionIn,
   type Place,
@@ -10,6 +9,8 @@ import {
 import {
   everyOption,
   faceOf,
+  type GoneOption,
+  goneFrom,
   type PlacedOption,
   type Plan,
   type PlannedQuestion,
@@ -62,13 +63,5 @@ export const keptIn = (plan: Plan, answer: DesignAnswer): readonly Kept[] =>
   });
 
 /** What was said about options that the round no longer has. No other page shows it. */
-export const goneIn = (
-  plan: Plan,
-  answer: DesignAnswer,
-): readonly { readonly question: string; readonly own: AnsweredOption }[] =>
-  answer.questions.flatMap(({ id, question, options }) => {
-    const asked = plan.questions.find((one) => one.id === id)?.options ?? [];
-    return options
-      .filter((own) => saysAnything(own) && !asked.some((one) => one.id === own.id))
-      .map((own) => ({ question, own }));
-  });
+export const goneIn = (plan: Plan, answer: DesignAnswer): readonly GoneOption[] =>
+  goneFrom(plan, answer).filter(({ own }) => saysAnything(own));

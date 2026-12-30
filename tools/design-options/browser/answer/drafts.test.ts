@@ -152,3 +152,15 @@ test("Words for an option that no longer exists are shown, and can be taken", ()
     "What the draft says nothing about does not come back",
   );
 });
+
+test("Words counted as saved when they only stood inside another word.", () => {
+  const draft = said(900, { words: "red", keep: "The ring." });
+  const saved = said(500, { words: "bored", keep: "Not this. The ring." });
+  assert.deepEqual(
+    unsavedIn(draft, saved).map(({ said: words }) => words),
+    ["red"],
+  );
+  assert.equal(ripples(takeDraft(draft, saved)).words, "bored\nred");
+  assert.equal(ripples(takeDraft(saved, draft)).words, "red\nbored");
+  assert.equal(ripples(takeDraft(draft, saved)).keep, "Not this. The ring.");
+});
