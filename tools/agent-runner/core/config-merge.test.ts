@@ -312,6 +312,7 @@ test("policy schema example parses cleanly and strict policy/invocation guards f
   assert.throws(() =>
     parseTrustedPolicy({ defaultSandbox: "unsandboxed", allowUnsandboxed: false }),
   );
+  assert.throws(() => parseTrustedPolicy({ defaultSandbox: ["read-only"] }));
   assert.throws(() => parseTrustedPolicy({ unknownField: 1 }));
   assert.throws(() => parseTrustedPolicy({ defaultTimeoutSeconds: 4000, maxTimeoutSeconds: 100 }));
   assert.throws(() => parseTrustedPolicy({ binaryOverrides: { BAD_ID: "/usr/bin/x" } }));

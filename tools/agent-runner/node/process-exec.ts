@@ -89,17 +89,26 @@ function executeChildProcess(spec: ProcessExecSpec): Promise<ProcessExecResult> 
       child.stdin.on("error", () => {});
       child.stdin.end(spec.stdinPayload, "utf8");
     }
-    child.stdout?.on("data", (chunk: Buffer) => {
+    const withinOutputLimit = (chunk: Buffer): boolean => {
       capturedBytes += chunk.byteLength;
       if (spec.maxBytes !== undefined && capturedBytes > spec.maxBytes) {
         truncated = true;
         triggerStop();
+        return false;
+      }
+      return true;
+    };
+    child.stdout?.on("data", (chunk: Buffer) => {
+      if (!withinOutputLimit(chunk)) {
         return;
       }
       outChunks.push(chunk);
       spec.onStdoutChunk?.(chunk.toString("utf8"));
     });
     child.stderr?.on("data", (chunk: Buffer) => {
+      if (!withinOutputLimit(chunk)) {
+        return;
+      }
       errChunks.push(chunk);
     });
     if (spec.timeoutMs !== undefined && spec.timeoutMs > 0) {

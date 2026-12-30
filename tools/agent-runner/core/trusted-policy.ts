@@ -115,11 +115,11 @@ export function parseTrustedPolicy(raw: unknown): TrustedPolicy {
     [1, maxTimeoutSeconds],
     "defaultTimeoutSeconds",
   );
-  const defaultSandbox =
-    doc.defaultSandbox === undefined ? base.defaultSandbox : String(doc.defaultSandbox);
-  if (!isSandboxMode(defaultSandbox)) {
-    throw new Error(`defaultSandbox "${defaultSandbox}" is invalid`);
+  const rawSandbox = doc.defaultSandbox === undefined ? base.defaultSandbox : doc.defaultSandbox;
+  if (typeof rawSandbox !== "string" || !isSandboxMode(rawSandbox)) {
+    throw new Error(`defaultSandbox "${String(rawSandbox)}" is invalid`);
   }
+  const defaultSandbox = rawSandbox;
   const allowUnsandboxed = readBool(
     doc.allowUnsandboxed,
     base.allowUnsandboxed,

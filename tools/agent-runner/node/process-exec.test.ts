@@ -89,14 +89,23 @@ test("process-exec pipes stdin and actually removes metered API env vars from ch
   assert.equal(allowedBody.hasOpenAiKey, true);
 });
 
-test("process-exec truncates and stops child when output exceeds maxBytes", async () => {
+test("process-exec truncates and stops child when stdout or stderr exceeds maxBytes", async () => {
   const exec = createNodeProcessExec();
-  const res = await exec.run({
+  const stdoutRes = await exec.run({
     command: process.execPath,
     args: ["-e", "process.stdout.write('x'.repeat(20_000))"],
     maxBytes: 256,
     timeoutMs: 5_000,
   });
-  assert.equal(res.truncated, true);
-  assert.ok(res.stderr.includes("maxBytes"));
+  assert.equal(stdoutRes.truncated, true);
+  assert.ok(stdoutRes.stderr.includes("maxBytes"));
+
+  const stderrRes = await exec.run({
+    command: process.execPath,
+    args: ["-e", "process.stderr.write('e'.repeat(20_000))"],
+    maxBytes: 256,
+    timeoutMs: 5_000,
+  });
+  assert.equal(stderrRes.truncated, true);
+  assert.ok(stderrRes.stderr.includes("maxBytes"));
 });
