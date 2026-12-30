@@ -3,8 +3,8 @@ import { readFileSync } from "node:fs";
 import { it } from "node:test";
 
 import { findCatalogCodes, findDefaultNumbers } from "@melodic-software/mcp-skills";
+import { testServedSkill } from "@melodic-software/mcp-skills/testing";
 
-import { testServedSkill } from "../../test-support/skill-hygiene.mjs";
 import { createCloudAgentServer, DEFAULT_TIMEOUT_MS, MAX_PROMPT_CHARS } from "../src/server.ts";
 import { TEST_CONFIG, TEST_WORKFLOW } from "../src/test-support/config.ts";
 

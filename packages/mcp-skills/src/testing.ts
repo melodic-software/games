@@ -1,19 +1,44 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
+import type { Transport } from "@modelcontextprotocol/sdk/shared/transport.js";
+
 import {
   checkFrontmatterKeyOrder,
   checkSkillByteBudget,
   findDefaultNumbers,
   findUnknownTools,
-} from "@melodic-software/mcp-skills";
-import { Client } from "@modelcontextprotocol/sdk/client/index.js";
-import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
+} from "./hygiene.ts";
 
-const SKILL_BYTE_BUDGET = 2_048;
+const DEFAULT_SKILL_BYTE_BUDGET = 2_048;
 const DESCRIBED_DEFAULT = /\bdefault:\s*(\d+)\b/i;
 
-async function readServedSkill(server, name) {
+export interface ConnectableSkillServer {
+  connect(transport: Transport): Promise<void>;
+  close(): Promise<void>;
+}
+
+export interface TestServedSkillOptions {
+  readonly server: ConnectableSkillServer;
+  readonly name: string;
+  readonly timeoutDefaults?: readonly number[];
+  readonly hasNumericDefaults?: boolean;
+  readonly maxBytes?: number;
+}
+
+interface ListedTool {
+  readonly name: string;
+  readonly inputSchema: {
+    readonly properties?: Record<string, unknown> | undefined;
+  };
+}
+
+async function readServedSkill(
+  server: ConnectableSkillServer,
+  name: string,
+): Promise<{ readonly tools: readonly ListedTool[]; readonly text: string }> {
   const client = new Client({ name: "skill-hygiene", version: "0.0.0" });
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
   try {
@@ -21,19 +46,28 @@ async function readServedSkill(server, name) {
     const { tools } = await client.listTools();
     const { contents } = await client.readResource({ uri: `skill://${name}/SKILL.md` });
     const [resource] = contents;
-    assert.equal(typeof resource?.text, "string");
-    return { tools, text: resource.text };
+    const text = resource !== undefined && "text" in resource ? resource.text : undefined;
+    assert.equal(typeof text, "string");
+    if (typeof text !== "string") {
+      throw new Error(`Expected text resource for skill://${name}/SKILL.md`);
+    }
+    return { tools, text };
   } finally {
     await Promise.all([client.close(), server.close()]);
   }
 }
 
-function numericDefaults({ inputSchema }) {
+function numericDefaults({ inputSchema }: ListedTool): number[] {
   return Object.values(inputSchema.properties ?? {}).flatMap((field) => {
-    if (typeof field.default === "number") {
-      return [field.default];
+    if (typeof field !== "object" || field === null) {
+      return [];
     }
-    const match = DESCRIBED_DEFAULT.exec(field.description ?? "");
+    const schema = field as { readonly default?: unknown; readonly description?: unknown };
+    if (typeof schema.default === "number") {
+      return [schema.default];
+    }
+    const description = typeof schema.description === "string" ? schema.description : "";
+    const match = DESCRIBED_DEFAULT.exec(description);
     return match ? [Number(match[1])] : [];
   });
 }
@@ -43,7 +77,8 @@ export async function testServedSkill({
   name,
   timeoutDefaults = [],
   hasNumericDefaults = true,
-}) {
+  maxBytes = DEFAULT_SKILL_BYTE_BUDGET,
+}: TestServedSkillOptions): Promise<string> {
   const { text, tools } = await readServedSkill(server, name);
   const toolNames = tools.map((tool) => tool.name);
   const fields = tools.flatMap(({ inputSchema }) => Object.keys(inputSchema.properties ?? {}));
@@ -51,7 +86,7 @@ export async function testServedSkill({
   describe(name, () => {
     it("serves the standard frontmatter in order", () => {
       const parsed = checkFrontmatterKeyOrder(text);
-      assert.ok("ok" in parsed, parsed.refused?.rule);
+      assert.ok("ok" in parsed, "refused" in parsed ? parsed.refused.rule : undefined);
       assert.equal(parsed.fields.name, name);
     });
 
@@ -68,8 +103,8 @@ export async function testServedSkill({
     });
 
     it("stays within the skill byte budget", () => {
-      const { bytes, maxBytes, ok } = checkSkillByteBudget(text, SKILL_BYTE_BUDGET);
-      assert.ok(ok, `${bytes} bytes exceeds the ${maxBytes}-byte budget`);
+      const { bytes, maxBytes: budget, ok } = checkSkillByteBudget(text, maxBytes);
+      assert.ok(ok, `${bytes} bytes exceeds the ${budget}-byte budget`);
     });
   });
   return text;
