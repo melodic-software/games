@@ -161,23 +161,16 @@ jobs:
           for (const x of r.sort((a, b) => b.ms - a.ms).slice(0, name === "base" ? 100 : 12))
             console.log("TEST", name, (x.ms / 1000).toFixed(1), x.file, "|", x.name, x.ok ? "" : "FAILED");
           END_OF_FILE
-          cat > node/cpu.mjs <<'END_OF_FILE'
-          // runs a command, and adds up the processor time of all its descendants by kind
-          import {spawn} from "node:child_process"; import {readdirSync,readFileSync} from "node:fs";
-          const tag="FBCPU="+process.pid; const child=spawn("bash",["-c",process.argv[2]],{env:{...process.env,FBCPU:String(process.pid)},stdio:["ignore","ignore","inherit"]});
-          const seen=new Map(); const mine=new Map();
-          const kind=a=>/--type=gpu/.test(a)?"chrome gpu":/--type=renderer/.test(a)?"chrome renderer":/--type=utility/.test(a)?"chrome utility":/--type=zygote/.test(a)?"chrome zygote":/chrome/.test(a)?"chrome main":/node\/process\.ts/.test(a)?"program":/commands\/screen-feedback\.ts/.test(a)?"command":/node/.test(a)?"test or runner":a.slice(0,30)||"?";
-          function look(){for(const p of readdirSync("/proc")){if(!/^\d+$/.test(p))continue;try{const st=readFileSync("/proc/"+p+"/stat","utf8");const f=st.slice(st.lastIndexOf(")")+2).split(" ");const key=p+":"+f[19];if(!mine.has(key)){let isMine=readFileSync("/proc/"+p+"/environ","utf8").includes(tag+"\0")||[...seen.values()].some(x=>x.pid===f[1]);mine.set(key,isMine);} if(!mine.get(key))continue;const a=readFileSync("/proc/"+p+"/cmdline","utf8").replaceAll("\0"," ");const old=seen.get(key);const cpu=(+f[11]+ +f[12])/100;seen.set(key,{pid:p,cpu,kind:a?kind(a):old?.kind??"?"});}catch{}}}
-          const t=setInterval(look,40);const s=performance.now();
-          child.on("exit",()=>{look();clearInterval(t);const by={};let all=0;for(const x of seen.values()){by[x.kind]??=[0,0];by[x.kind][0]+=x.cpu;by[x.kind][1]++;all+=x.cpu;}console.log("WALL cpu",((performance.now()-s)/1000).toFixed(1),"cpu",all.toFixed(1),Object.entries(by).sort((a,b)=>b[1][0]-a[1][0]).map(([k,v])=>k+" "+v[0].toFixed(1)+"s/"+v[1]).join(", "));process.exit();});
-          END_OF_FILE
           cat > node/diag.sh <<'END_OF_FILE'
           export TIMES_TO=/tmp/times.json
-          if [ $1 -gt 2 ]; then git checkout -q origin/feat/screen-feedback-presence -- .; echo "WALL base files $(git rev-parse --short origin/feat/screen-feedback-presence)"; fi
-          TIMEFORMAT="WALL $1 %R user %U sys %S"
-          time node --test --test-reporter=./node/diag-times.mjs --test-concurrency=3 || true
-          node node/diag-show.mjs x
-          node node/cpu.mjs "node --test --test-concurrency=3"
+          go() { TIMEFORMAT="WALL $1 | %R user %U sys %S"; time env $3 node --test --test-reporter=./node/diag-times.mjs --test-concurrency=$2 || true; node node/diag-show.mjs "$1" | grep -E "FAILED|FILE" | grep -vE "fail 0" || true; }
+          inner() { sed -i 's/suite(place.name, () =>/suite(place.name, { concurrency: 1 }, () =>/' node/journeys.browser.test.ts; }
+          case $1 in
+          1) go c3 3; go c5 5; go c8 8; go c5-shm 5 TMPDIR=/dev/shm ;;
+          2) go c4 4; go c6 6; go c5 5; go c4-shm 4 TMPDIR=/dev/shm ;;
+          3) inner; go c3-inner1 3; go c5-inner1 5; go c8-inner1 8; go c5-inner1-shm 5 TMPDIR=/dev/shm ;;
+          4) inner; go c4-inner1 4; go c6-inner1 6; go c5-inner1 5; go c6-inner1-shm 6 TMPDIR=/dev/shm ;;
+          esac
           END_OF_FILE
           bash node/diag.sh "$SHARD"
 
