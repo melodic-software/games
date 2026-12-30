@@ -5,8 +5,7 @@ container with a concurrent writer, and the defaults chosen from it.
 
 ## How to rerun
 
-On a Linux host with Docker and the Node.js version that `.node-version` pins, from the repository
-root:
+On a Linux host with Docker and Node.js 24, from the repository root:
 
 ```bash
 npm ci

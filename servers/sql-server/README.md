@@ -270,7 +270,7 @@ results carry fixed `ttlMs` and `cacheScope` cache hints, the same on every regi
 ## Tests
 
 The server, its setup scripts, and its tests need Node.js 24.0.0 or later (`engines` in
-`package.json`); CI runs the tests on the version the repository's `.node-version` pins, on Linux.
+`package.json`); CI runs the tests on the newest Node.js 24 of the runner image, on Linux.
 The unit tests need no database or live SQL Server: the executor's tests drive
 it through a fake `tedious` connection.
 

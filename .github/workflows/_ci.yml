@@ -49,7 +49,6 @@ jobs:
           scripts/**
           docs/**
           README.md
-          .node-version
           .npmrc
           package.json
           package-lock.json
