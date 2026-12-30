@@ -29,7 +29,7 @@ for (const [name, command, isGood, told] of [
     "a test that ran nothing",
     { words: saying("tests 0"), isTest: true },
     false,
-    /^problem: fails: [\s\S]*tests 0/,
+    /^problem: fails: [\s\S]* and said:\s+tests 0$/,
   ],
   ["a command that fails", { words: ["node", "--eval", "process.exit(4)"] }, false, /ended with 4/],
   [
