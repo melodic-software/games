@@ -25,12 +25,14 @@ const help = `Looks at every file, checks types and runs every test.
   npm run check -- --only servers                  only checks types, and builds and tests the servers
   npm run check -- --tool-shard 1/2                runs one shard of shared tool/library tests
   npm run check -- --root <folder>                 checks another folder with this layout, as the tests do
+  npm run check -- --files-only --before-commit    for the hook: leaves out the search for secrets, which the shared hook does in what is committed
   npm run check -- --files-only --before-push      for the hook: Git tells it which branches will be pushed
 `;
 const { values } = readCommandLine(
   {
     root: { type: "string", default: house },
     "files-only": { type: "boolean", default: false },
+    "before-commit": { type: "boolean", default: false },
     "before-push": { type: "boolean", default: false },
     "skip-self-tests": { type: "boolean", default: false },
     only: { type: "string", default: "" },
@@ -116,10 +118,15 @@ function namePlainGaps(): void {
 
 const told = values["before-push"] ? await text(process.stdin) : "";
 const outgoing = told ? readPush(told) : whatIsCheckedOut(root);
-const otherPrograms = [
-  checkSecrets({ root, files: listFiles(root), outgoing }, report),
-  checkDeadCode({ root }, report, { enabled: root === house }),
-];
+const otherPrograms = [checkDeadCode({ root }, report, { enabled: root === house })];
+if (values["before-commit"]) {
+  report.cannotCheck(
+    "Every file that is not committed now",
+    "Whether a secret is in here. The push hook and Run Checks look at those",
+  );
+} else {
+  otherPrograms.push(checkSecrets({ root, files: listFiles(root), outgoing }, report));
+}
 const repository = await inspect(root, report, outgoing);
 if (repository) {
   namePlainGaps();
