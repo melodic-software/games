@@ -2,21 +2,42 @@ import { join } from "node:path";
 
 import { build, type InlineConfig, type PluginOption } from "vite";
 
+import type { Names } from "../core/wire.ts";
+
 const browserFolder = join(import.meta.dirname, "..", "browser");
 
-const settingsFor = (entry: string): InlineConfig & { build: object } => ({
+interface Kind {
+  readonly names?: Names;
+  readonly tool?: string;
+  readonly isModule?: boolean;
+}
+const nameOfLicenses = "licenses.md";
+
+const settingsFor = (
+  entry: string,
+  { names, tool, isModule = false }: Kind,
+): InlineConfig & { build: object } => ({
   configFile: false,
   root: browserFolder,
   logLevel: "error",
   publicDir: false,
   // Why: the script has no address of its own. Whatever is not in it must not be looked for on the page.
-  define: { "import.meta.url": JSON.stringify("https://tool.invalid/") },
+  define: {
+    "import.meta.url": JSON.stringify("https://tool.invalid/"),
+    NAMES: names,
+    TOOL: JSON.stringify(tool),
+  },
   build: {
     write: false,
-    target: "esnext",
+    // Why: the browser that this program drives is always new. That of a visitor may not be.
+    target: names ? "esnext" : "baseline-widely-available",
+    license: { fileName: nameOfLicenses },
+    // Why: a page that is strict loads no other file.
+    assetsInlineLimit: () => true,
+    rolldownOptions: { output: { codeSplitting: false } },
     lib: {
       entry: join(browserFolder, entry),
-      formats: ["iife"],
+      formats: [isModule ? "es" : "iife"],
       name: "tool",
       fileName: "tool",
     },
@@ -30,14 +51,27 @@ const withPlainLetters = (code: string): string =>
     (letter) => `\\u${letter.charCodeAt(0).toString(16).padStart(4, "0")}`,
   );
 
-/** One script that needs nothing from outside: styles, letters and pictures are in it. */
-export async function bundle(entry: string): Promise<string> {
-  const [first] = [await build(settingsFor(entry))].flat();
+export interface Bundle {
+  /** Styles, letters and pictures are in it. */
+  readonly code: string;
+  /** Of the packages in it, in Markdown. */
+  readonly licenses: string;
+}
+export async function bundleWithLicenses(entry: string, kind: Kind = {}): Promise<Bundle> {
+  const [first] = [await build(settingsFor(entry, kind))].flat();
   if (!first || !("output" in first)) {
     throw new Error("The window was not built.");
   }
-  return withPlainLetters(first.output[0].code);
+  const [script, ...others] = first.output;
+  const licenses = others.find(({ fileName }) => fileName === nameOfLicenses);
+  return {
+    code: withPlainLetters(script.code),
+    licenses: licenses?.type === "asset" ? String(licenses.source) : "",
+  };
 }
+/** One script that needs nothing from outside. */
+export const bundle = async (entry: string, kind?: Kind): Promise<string> =>
+  (await bundleWithLicenses(entry, kind)).code;
 
 export interface Hears {
   readonly built: (script: string) => void;
@@ -52,6 +86,7 @@ interface BuildMistake {
 /** The same script, and a new one each time a file in it is saved. It settles with the first one. */
 export async function keepBundling(
   entry: string,
+  names: Names,
   { built, failed }: Hears,
   cleanUp: AsyncDisposableStack,
 ): Promise<void> {
@@ -67,7 +102,7 @@ export async function keepBundling(
       first.resolve();
     },
   };
-  const settings = settingsFor(entry);
+  const settings = settingsFor(entry, { names });
   const watcher = await build({
     ...settings,
     plugins: [handOver],

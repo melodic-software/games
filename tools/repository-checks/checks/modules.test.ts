@@ -220,6 +220,35 @@ refuses("a README at the top of a capability", /flags\/README\.md lies loose/, (
   addWholeTool(root, "flags");
   put(root, `${whole}/README.md`, "# Waves\n");
 });
+refuses(
+  "a file beside the formats that is neither a format nor an example",
+  /flags\/schemas\/notes\.txt is in a contract, which holds only formats and examples/,
+  (root) => {
+    addWholeTool(root, "flags");
+    put(root, `${whole}/schemas/notes.txt`, "Wave\n");
+  },
+);
+const addPieces = (root: string, ...languages: string[]): void => {
+  const pieces = languages.map((language) => [language, { test: ["node", "--test"] }]);
+  put(root, `${whole}/module.json`, {
+    summary: "Waves",
+    useWhen: ["You wave"],
+    pieces: Object.fromEntries(pieces),
+  });
+  for (const language of languages) {
+    put(root, `${whole}/${language}/wave.txt`, "Wave\n");
+  }
+};
+refuses(
+  "pieces in two languages without a format that they share",
+  /libraries\/flags has several pieces with nothing they agree on/,
+  (root) => addPieces(root, "csharp", "shaders"),
+);
+refuses(
+  "code for others to import that is no package",
+  /libraries\/flags\/typescript cannot be used by anybody\. Add package\.json/,
+  (root) => addPieces(root, "typescript"),
+);
 refuses("a folder of a package that says no place", /flags\/things is not named in/, (root) => {
   addWholeTool(root, "flags");
   put(root, `${whole}/things/one.ts`, "export const one = 1;\n");

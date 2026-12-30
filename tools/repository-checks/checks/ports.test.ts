@@ -20,6 +20,24 @@ refuses("a port in a script that code already claimed", /port 4730.*package\.jso
   put(root, fold, claim);
   put(root, "package.json", { scripts: { play: "vite --port=4730" } });
 });
+refuses(
+  "a port in a list of ports that code also claims",
+  /ports\.json:\d+ claims port 4730/,
+  (root) => {
+    put(root, fold, claim);
+    put(root, "libraries/paper/core/ports.json", { relay: 4730 });
+  },
+);
+refuses(
+  "a port of a tool that code also claims",
+  /fly\.tool\.json:\d+ claims port 4730/,
+  (root) => {
+    put(root, fold, claim);
+    put(root, "libraries/paper/commands/fly.tool.json", {
+      input: { properties: { port: { default: 4730 } } },
+    });
+  },
+);
 accepts("different ports, and one port twice in its own file", (root) => {
   put(root, fold, `${claim} export const relayPort = 4730;`);
   put(root, fly, "export const usualPort = 4731;");
@@ -57,6 +75,8 @@ test("code claims a port where it gives the port a name", () => {
     "const viewport = 1280; const width = 4735;",
     "const port = 80; const lastPort = 65_535; const lowestPort = 1024;",
     "const port = { height: tall };",
+    "let port: number;",
+    "const [, port] = list;",
   ]) {
     assert.deepEqual(named(code), [], code);
   }
@@ -70,4 +90,7 @@ test("a list of ports, a script and a tool claim ports", () => {
   tool.input.properties.port.description = "The next port is taken too";
   const both = named(JSON.stringify(tool), "tools/a/commands/a.tool.json");
   assert.deepEqual(new Set(both), new Set([4735, 4736]));
+  for (const input of [undefined, {}, { properties: { height: { default: 4735 } } }]) {
+    assert.deepEqual(named(JSON.stringify({ input }), "tools/a/commands/a.tool.json"), []);
+  }
 });

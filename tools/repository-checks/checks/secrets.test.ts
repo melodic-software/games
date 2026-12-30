@@ -51,6 +51,34 @@ test("a secret", { skip: noScanner }, async (t) => {
   putSecret(root);
   assert.match(await problemsIn(root), /wind\.ts:1 holds what looks like a secret/);
 });
+test("a secret in the files and in the history is told once", { skip: noScanner }, async (t) => {
+  const root = newRepository(t);
+  putSecret(root);
+  commit(root);
+  const problems = (await problemsIn(root)).split("\n");
+  assert.equal(problems.length, 1);
+  assert.match(problems[0] ?? "", /wind\.ts:1 holds/);
+});
+test("a secret in a file that Git ignores is no problem", { skip: noScanner }, async (t) => {
+  const root = newRepository(t);
+  put(root, ".gitignore", "browser/\n");
+  putSecret(root);
+  assert.equal(await problemsIn(root), "");
+});
+test("without a scanner, the secrets are named as not checked", async (t) => {
+  const root = newRepository(t);
+  putSecret(root);
+  const [files, outgoing] = [listFiles(root), whatIsCheckedOut(root)];
+  const searched = process.env["PATH"];
+  t.after(() => {
+    process.env["PATH"] = searched;
+  });
+  process.env["PATH"] = root;
+  const report = new Report();
+  await checkSecrets({ root, files, outgoing }, report);
+  assert.deepEqual(report.problems, []);
+  assert.match([...report.gaps.keys()].join("\n"), /secret.*gitleaks is not on this computer/);
+});
 test("only the hook of a commit leaves out the search", { skip: noScanner }, (t) => {
   const root = newRepository(t);
   putSecret(root);

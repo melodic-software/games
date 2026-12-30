@@ -2,9 +2,9 @@ import assert from "node:assert/strict";
 
 import type { Journey } from "#node/journey.ts";
 
+// Why: this is the whole loop, from the first mark to the last answer, so it is shown in every place.
 export const threadJourney: Journey = {
   name: "what the agent answers is on the page at once, a question gets a reply, and what is finished stays so",
-  isSameEverywhere: true,
   async go({ page, person, place, run }) {
     const heard = run(["listen"]);
     await person.sees("Agent is listening");

@@ -19,6 +19,10 @@
     "./sdk": {
       "types": "./dist/sdk-adapter.d.ts",
       "import": "./dist/sdk-adapter.js"
+    },
+    "./testing": {
+      "types": "./dist/testing.d.ts",
+      "import": "./dist/testing.js"
     }
   },
   "scripts": {
