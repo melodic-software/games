@@ -18,9 +18,9 @@ type Iri = string;
  */
 type Time = string;
 /**
- * What stands around the source: the frame that shows it, or the address of the page with the callout.
+ * What stands around the source: the frames that show it, the nearest first, or the address of the page with the callout.
  */
-type Scope = Frame | string;
+type Scope = [Frame, ...Frame[]] | string;
 /**
  * Several ways to the same place, the most reliable first. Left out, the whole document is meant.
  *
@@ -133,7 +133,7 @@ export interface Spot {
   "sf:position"?: [number, ...number[]];
 }
 /**
- * The element that shows a document in another one. Two frames can show the same address, or none. Its own scope is the next frame around it.
+ * The element that shows a document in another one. Two frames can show the same address, or none.
  */
 interface Frame {
   type: "SpecificResource";
@@ -142,7 +142,6 @@ interface Frame {
    */
   source: string;
   selector: Selectors;
-  scope?: Frame;
 }
 interface CssSelector {
   type: "CssSelector";

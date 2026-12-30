@@ -102,16 +102,18 @@
                   "type": "SpecificResource",
                   "id": "urn:uuid:00000000-0000-4000-8000-000000000031",
                   "source": "about:srcdoc",
-                  "scope": {
-                    "type": "SpecificResource",
-                    "source": "https://example.org/designs/second",
-                    "selector": [{ "type": "CssSelector", "value": "iframe:nth-of-type(2)" }],
-                    "scope": {
+                  "scope": [
+                    {
+                      "type": "SpecificResource",
+                      "source": "https://example.org/designs/second",
+                      "selector": [{ "type": "CssSelector", "value": "iframe:nth-of-type(2)" }]
+                    },
+                    {
                       "type": "SpecificResource",
                       "source": "https://example.org/parcels",
                       "selector": [{ "type": "CssSelector", "value": "#designs" }]
                     }
-                  },
+                  ],
                   "selector": [
                     {
                       "type": "CssSelector",

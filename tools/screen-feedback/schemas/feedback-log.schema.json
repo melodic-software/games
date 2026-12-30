@@ -478,12 +478,15 @@
       }
     },
     "scope": {
-      "description": "What stands around the source: the frame that shows it, or the address of the page with the callout.",
-      "oneOf": [{ "$ref": "#/$defs/frame" }, { "type": "string" }]
+      "description": "What stands around the source: the frames that show it, the nearest first, or the address of the page with the callout.",
+      "oneOf": [
+        { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/frame" } },
+        { "type": "string" }
+      ]
     },
     "frame": {
       "type": "object",
-      "description": "The element that shows a document in another one. Two frames can show the same address, or none. Its own scope is the next frame around it.",
+      "description": "The element that shows a document in another one. Two frames can show the same address, or none.",
       "additionalProperties": false,
       "required": ["type", "source", "selector"],
       "properties": {
@@ -492,8 +495,7 @@
           "type": "string",
           "description": "Address of the document that the frame is in."
         },
-        "selector": { "$ref": "#/$defs/selectors" },
-        "scope": { "$ref": "#/$defs/frame" }
+        "selector": { "$ref": "#/$defs/selectors" }
       }
     },
     "selectors": {
