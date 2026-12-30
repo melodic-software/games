@@ -43,6 +43,9 @@ const help = `A person points at a running page and says what is wrong; you answ
       Shows your answer beside the comment. A question and a refusal need words.
       A comment is called by its key, such as c1. The person sees its "number" on its "page", and
       each page begins with 1: say these two when you talk to the person.
+  screen-feedback working <words>
+      Shows what you do now when it belongs to no single comment, such as "Running all tests". It
+      stays until you say or do something else here.
   screen-feedback answer <file or ->
       Several at once, all or none: [{"comment":"c1","status":"done","words":"Made it wider"}]
   screen-feedback comments [<comment>]
@@ -57,7 +60,9 @@ ${linesOfSettings}
   screen-feedback close
       Ends the session and its window. What was said stays.
 
-The usual order: open, listen, ack, answer c1 working, change the page, answer c1 done, listen again.
+The usual order: open, listen, ack, answer c1 working "Reading the styles", change the page,
+answer c1 done, listen again. The person sees each step, and after five minutes without one that you
+are silent. When you neither work nor listen, they see that nobody does.
 Each answer is one line of JSON. "next" in it is the command that is useful now, ready to run.
 The session belongs to the working copy that you stand in; --store <folder> names another one.
 It ends one minute after its last page was closed.
@@ -114,6 +119,13 @@ function keyOf(given: unknown): string {
     );
   }
   return given;
+}
+
+function stepOf(given = ""): string {
+  if (given.trim() === "") {
+    throw new WrongRequest('Say what you do: working "Running all tests".');
+  }
+  return given.trim();
 }
 
 function saidOf(given: Readonly<Record<string, unknown>>): Said {
@@ -196,6 +208,9 @@ async function requestOf(words: readonly string[], options: Options): Promise<Re
         throw new WrongRequest("Say which batch. Its id is in the answer of listen.");
       }
       return { word, batch: first };
+    case "working":
+      only(1);
+      return { word, words: stepOf(first) };
     case "answer": {
       if (first && second === undefined && !isKey(first) && !/^\d+$/.test(first)) {
         return { word, answers: await readAnswers(first) };

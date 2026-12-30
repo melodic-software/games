@@ -55,6 +55,8 @@ export interface Names {
 /** What a document of the page may call. */
 export interface DocumentSession extends Omit<PersonSession, "passMark"> {
   passMark(made: MadeHere): void;
+  /** The person looks at this tab. The answer also says whether the program is still there. */
+  used(): void;
 }
 
 /** What a tool did not get rid of before it left. */

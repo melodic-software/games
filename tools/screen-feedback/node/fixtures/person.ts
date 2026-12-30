@@ -19,6 +19,8 @@ export interface Person {
   /** Marks a place of the page with the mouse. The tool has to be active. */
   mark(x: number, y: number): Promise<void>;
   write(words: string): Promise<void>;
+  /** What a screen reader was told last, by each part that speaks. */
+  hears(): Promise<string[]>;
   /** What stands in a field. */
   words(field: string): Promise<string>;
   /** Waits until nothing stands in a field. */
@@ -149,6 +151,12 @@ export async function personAt(page: Page, looksAt: Page | Frame = page): Promis
       await page.mouse.click(x, y);
       await person.sees("Add");
     },
+    hears: () =>
+      person.look((root) =>
+        [...root.querySelectorAll('[role="status"]')]
+          .map(({ textContent }) => textContent)
+          .filter(Boolean),
+      ),
     write: (words) => page.keyboard.type(words),
     words: async (field) =>
       String(await call(`function () {${keyNamed(field)} return key.value; }`)),

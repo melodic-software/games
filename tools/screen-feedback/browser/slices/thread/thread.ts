@@ -6,6 +6,7 @@ import { wordsOf } from "#core/words.ts";
 
 import { nameOfMark } from "../../name-of-mark.ts";
 import type { PanelSlice, View } from "../../slice.ts";
+import { iconOfComment } from "../../state-icons.ts";
 import { word } from "../../strings.ts";
 import { isHere } from "../../surface/describe.ts";
 
@@ -36,7 +37,9 @@ export const thread: PanelSlice = ({ openThread, session }) => {
     const all = facts.filter((fact) => fact.type === "answered");
     const newest = all.at(-1)?.answer;
     const about = newest && comments.get(newest.target[0]);
-    if (about && answers !== undefined && all.length > answers) {
+    // Why: the head of the panel says each step already.
+    const isStep = newest?.["sf:status"] === "working";
+    if (about && !isStep && answers !== undefined && all.length > answers) {
       const { number } = about;
       const words = wordsOf(newest) || word(`status.${newest["sf:status"]}`);
       news.textContent = word("thread.answered", { number, words });
@@ -89,6 +92,7 @@ const draw = (
         make(
           "span",
           { class: "status" },
+          iconOfComment(status),
           [word(`status.${status}`), ...(trouble ? [aboutTrouble[trouble]()] : [])].join(" · "),
         ),
       ),

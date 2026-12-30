@@ -39,6 +39,7 @@ test("a wrong request says what is right, before anything starts", () => {
     [["answer", "c1"], /working, done, declined, question/],
     [["answer", "c1", "finished"], /working, done, declined, question/],
     [["answer", "2", "done"], /key, such as c1, not "2"/],
+    [["working", " "], /Say what you do/],
     [["answer", "c1", "done", "It", "is", "wider"], /in quotes/],
     [["answer", "-"], /\[\{"comment":"c1"/, '[{"comment":"c1","status":"done"},{"comment":"c2"}'],
     [["answer", "-"], /with c2/, '[{"comment":"c1","status":"done"},{"comment":"c2"}]'],

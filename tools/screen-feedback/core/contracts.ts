@@ -26,8 +26,14 @@ export interface Storage {
   giveNumber(given: NumberedComment): Promise<void>;
 }
 
-export type Presence =
-  { readonly isListening: true } | { readonly isListening: false; readonly lastHeard?: string };
+/** What only the running program knows of the agent. The rest follows from the facts. */
+export type Presence = {
+  /** What the agent does now, when it belongs to no single comment. Any other sign of the agent ends it. */
+  readonly step?: { readonly words: string; readonly at: string };
+} & (
+  | { readonly isListening: true; readonly lastHeard: string }
+  | { readonly isListening: false; readonly lastHeard?: string }
+);
 /** What the person is writing. */
 export interface Writing {
   readonly item: Comment | Reply;
@@ -124,6 +130,8 @@ export interface AgentSession {
   /** Waits for something that is not acknowledged. Changes nothing, so it may be stopped and begun again. */
   listen(signal: AbortSignal): Promise<Heard>;
   acknowledge(batch: string): Promise<void>;
+  /** Shows what the agent does now, until it says or does something else. It is not stored. */
+  work(words: string): Promise<void>;
   /** All or none. */
   answer(answers: Some<NewAnswer>): Promise<void>;
 }

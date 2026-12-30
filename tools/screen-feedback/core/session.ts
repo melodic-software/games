@@ -125,10 +125,12 @@ export async function openSession(
     await (item.motivation === "commenting" && giveNumber(item));
   }
 
-  function agentWasHere(): void {
-    if (!listener) {
-      setPresence({ isListening: false, lastHeard: timeNow() });
-    }
+  function agentWasHere(step?: Presence["step"]): void {
+    setPresence({
+      isListening: listener !== undefined,
+      lastHeard: timeNow(),
+      ...(step && { step }),
+    });
   }
 
   return {
@@ -168,7 +170,7 @@ export async function openSession(
         listener?.resolve({ type: "replaced" });
         const own = Promise.withResolvers<Heard>();
         listener = own;
-        setPresence({ isListening: true });
+        agentWasHere();
         offerBatches();
         const stop = (): void => own.resolve({ type: "stopped" });
         signal.addEventListener("abort", stop, { once: true });
@@ -192,6 +194,7 @@ export async function openSession(
           });
           agentWasHere();
         }),
+      work: (words) => inOrder(async () => agentWasHere({ words, at: timeNow() })),
       answer: ([first, ...rest]) =>
         inOrder(async () => {
           const answered = (given: typeof first): Fact => ({

@@ -42,6 +42,8 @@ export function sessionOverDriver(
   }
   const say = (asked: Asked): void => void request(asked).catch(() => undefined);
 
+  const used = (): void => say({ type: "used" });
+
   function settle(number: number, outcome: Outcome): void {
     const waiting = open.get(number);
     open.delete(number);
@@ -83,12 +85,13 @@ export function sessionOverDriver(
       });
       const use = ({ target }: Event): void => {
         if (target === globalThis) {
-          say({ type: "used" });
+          used();
         }
       };
       addEventListener("focus", use, { capture: true, signal });
       say({ type: "open", isLate });
     },
+    used,
     setWriting: (writing) => say({ type: "writing", ...(writing && { writing }) }),
     useTool: (tool) => say({ type: "tool", ...(tool !== undefined && { tool }) }),
     passMark: (made) => say({ type: "mark", made }),

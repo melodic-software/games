@@ -242,7 +242,7 @@ test("what is written while nobody can keep it is not lost", inBrowser, async ()
   await person.write(" and after");
   await page.keyboard.press("Enter");
   await person.sees("Not saved yet");
-  await person.sees("Not connected");
+  await person.sees("Tool not connected");
   assert.equal(await person.words("Comment"), "Before and after");
   assert.equal(await isHeld(), false);
   await page.click("li button");

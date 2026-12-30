@@ -205,6 +205,19 @@ test("a comment that came without a number gets one at the start", async () => {
   assert.deepEqual((await agent.read()).numberedComments, numbered(1, 2));
 });
 
+test("a step of its own is shown until the agent gives another sign, and is not stored", async () => {
+  const storage = memoryStorage();
+  const { agent, person } = await openWithOneTab(storage);
+  const shown = windowIn(person);
+  await agent.work("Running all tests");
+  assert.equal(shown().presence.step?.words, "Running all tests");
+  assert.deepEqual((await storage.load()).facts, []);
+  void agent.listen(always);
+  assert.equal(shown().presence.step, undefined);
+  await agent.work("Reading the styles");
+  assert.equal(shown().presence.isListening, true, "it can listen beside its work");
+});
+
 test("one agent listens at a time, and hears at once what is sent", async () => {
   const session = await openWithOneTab(memoryStorage());
   const presences: boolean[] = [];

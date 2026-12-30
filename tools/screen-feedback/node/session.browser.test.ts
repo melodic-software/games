@@ -31,6 +31,27 @@ async function sendAll(person: Person): Promise<void> {
   await person.seesNoLonger("Send all");
 }
 
+test(
+  "a program that was stopped is noticed as soon as the person comes to the panel",
+  inBrowser,
+  async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const { open, run, kill } = await openLoop(cleanUp);
+    const page = await open("/page");
+    const person = await personAt(page);
+    void run(["listen"]);
+    await person.sees("Agent listens");
+    await kill();
+    const { x, y } = await person.look((root) => {
+      const box = root.querySelector(".presence")?.getBoundingClientRect() ?? new DOMRect();
+      return { x: box.x + 5, y: box.y + 5 };
+    });
+    await page.mouse.move(x, y);
+    await person.sees("Tool not connected");
+    assert.equal((await run(["comments"])).exitCode, 3);
+  },
+);
+
 test("a session that was killed at any step goes on with the next open", inBrowser, async () => {
   await using cleanUp = new AsyncDisposableStack();
   const { open, run, kill } = await openLoop(cleanUp);

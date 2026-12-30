@@ -8,6 +8,7 @@ export type Request =
   | { readonly word: "open"; readonly address: string; readonly join?: string }
   | { readonly word: "listen"; readonly seconds?: number }
   | { readonly word: "ack"; readonly batch: string }
+  | { readonly word: "working"; readonly words: string }
   | { readonly word: "answer"; readonly answers: Some<Said> }
   | { readonly word: "comments"; readonly comment?: string }
   | { readonly word: "settings"; readonly name?: string }

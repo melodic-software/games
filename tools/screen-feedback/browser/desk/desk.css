@@ -179,26 +179,69 @@
   font-size: var(--large);
 }
 .presence {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-near);
+  flex: 1;
+  align-items: start;
   min-width: 0;
-  max-width: 100%;
   color: var(--on-paint-soft);
   font-size: var(--small);
+  line-height: 1.3;
+}
+.presence-icon {
+  display: grid;
+  font-size: 1.25em;
+}
+/* Why: a panel that grew with the second line would move its keys away under the pointer. */
+.presence-says {
+  display: grid;
+  align-content: start;
+  min-width: 0;
+  min-height: 2.6em;
+}
+.desk:not([data-folded]) .name {
+  flex-basis: 100%;
+}
+.desk[data-folded] .presence {
+  flex: none;
+  max-width: 17em;
+}
+.presence-says > * {
   text-overflow: ellipsis;
   white-space: nowrap;
   overflow: hidden;
 }
-.presence::before {
-  content: "";
-  display: inline-block;
-  margin-right: 0.35em;
-  width: 0.6em;
-  height: 0.6em;
-  border-radius: 50%;
-  box-shadow: inset 0 0 0 2px var(--on-paint-soft);
+.presence-more {
+  unicode-bidi: plaintext;
 }
-.presence[data-listening]::before {
-  background: var(--best);
-  box-shadow: none;
+.presence-more:empty {
+  display: none;
+}
+.icon-listens,
+.icon-done {
+  color: var(--best);
+}
+.presence[data-is="works"] {
+  color: inherit;
+}
+.icon-works {
+  color: var(--count);
+}
+.icon-unsent path,
+.icon-absent path {
+  stroke-dasharray: 2 2.3;
+}
+/* Why: only what the agent itself says it does may move. In the head that ends when it falls silent. */
+@media (prefers-reduced-motion: no-preference) {
+  .presence .icon-works {
+    animation: turn 1.4s linear infinite;
+  }
+}
+@keyframes turn {
+  to {
+    rotate: 1turn;
+  }
 }
 .threads {
   display: grid;
@@ -254,6 +297,11 @@
 .told {
   color: var(--on-paint-soft);
   font-size: var(--small);
+}
+.status {
+  display: flex;
+  align-items: center;
+  gap: 0.35em;
 }
 .unseen {
   position: absolute;
