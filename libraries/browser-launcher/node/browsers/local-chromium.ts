@@ -1,4 +1,4 @@
-import { type Browser, chromium } from "playwright-core";
+import { type Browser, chromium, type LaunchOptions } from "playwright-core";
 
 import { blockedBySandbox, type Failure, missingHere } from "../command-error.ts";
 import { findGraphicsCard } from "../graphics-card.ts";
@@ -21,12 +21,22 @@ export function explainFailedStart(log: string): Failure {
   return blockedBySandbox("Chromium could not start here", complaint);
 }
 
-export async function open(cleanUp: AsyncDisposableStack): Promise<Browser> {
+export const open = (cleanUp: AsyncDisposableStack): Promise<Browser> =>
+  startLocalChromium({}, cleanUp);
+
+export async function startLocalChromium(
+  options: LaunchOptions,
+  cleanUp: AsyncDisposableStack,
+): Promise<Browser> {
   const executablePath = findNewestChromium();
   if (!executablePath) {
     throw missingHere(`Chromium is not installed here. Run: ${installer} install chromium`);
   }
-  const launching = launchSwept(chromium, { channel: "chromium", executablePath }, cleanUp);
+  const launching = launchSwept(
+    chromium,
+    { channel: "chromium", executablePath, ...options },
+    cleanUp,
+  );
   try {
     return await launching;
   } catch (error) {
