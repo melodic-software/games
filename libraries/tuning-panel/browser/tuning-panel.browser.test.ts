@@ -235,3 +235,26 @@ test("a game can turn the panel, and hears where it stands", inBrowser, async (t
     ["Stapler", "A", wide, "arranged"],
   ]);
 });
+
+test("a row needs no screen, only a way to its styles", inBrowser, async (t) => {
+  const page = await openPanel(t, { count: 1 });
+  const display = await page.evaluate(async () => {
+    const panel: import("./tuning-panel.ts").ValuePanel = Reflect.get(globalThis, "panel");
+    const { ValueBook, valueRow }: typeof import("./index.ts") = Reflect.get(globalThis, "parts");
+    const host = document.createElement("div");
+    const root = host.attachShadow({ mode: "closed" });
+    const worn: Promise<Event>[] = [];
+    const wear = (href: string): void => {
+      const link = Object.assign(document.createElement("link"), { rel: "stylesheet", href });
+      worn.push(new Promise((resolve) => link.addEventListener("load", resolve)));
+      root.append(link);
+    };
+    const book = new ValueBook([panel.valuesOf("Stapler")]);
+    const row = valueRow({ wear }, { book, spot: { subject: "Stapler", id: "Value 1" } });
+    root.append(row.node);
+    document.body.append(host);
+    await Promise.all(worn);
+    return getComputedStyle(row.node).display;
+  });
+  assert.equal(display, "grid");
+});

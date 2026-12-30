@@ -56,7 +56,10 @@ interface Given {
  * Make it before you wait for `screen.ready`, or it shows without its styles for a moment.
  * It doesn't follow the book by itself: call `show()` at the start and from `book.onChange`.
  */
-export function valueRow(screen: PartsScreen, { book, spot, hasEnds = false }: Given): Row {
+export function valueRow(
+  screen: Pick<PartsScreen, "wear">,
+  { book, spot, hasEnds = false }: Given,
+): Row {
   screen.wear(rowStyles);
   const value = book.valueOf(spot);
   const control = controlFor(book, spot);
