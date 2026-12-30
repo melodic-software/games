@@ -1,0 +1,23 @@
+{
+  "name": "@melodic-software/repository-checks",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "exports": "./index.ts",
+  "scripts": {
+    "test": "node --test --test-concurrency=4"
+  },
+  "dependencies": {
+    "vite": "8.4.5"
+  },
+  "devDependencies": {
+    "@melodic-software/browser-launcher": "*",
+    "@melodic-software/localization": "*",
+    "@melodic-software/process-group": "*",
+    "ajv": "8.20.0",
+    "gltf-validator": "2.0.0-dev.3.10",
+    "jscpd": "5.4.4",
+    "json-schema-to-typescript": "16.0.0"
+  }
+}

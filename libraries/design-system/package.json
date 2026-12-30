@@ -22,6 +22,7 @@
   "devDependencies": {
     "@types/culori": "4.0.1",
     "culori": "4.0.2",
-    "@melodic-software/browser-fixtures": "*"
+    "@melodic-software/browser-fixtures": "*",
+    "vite": "8.4.5"
   }
 }

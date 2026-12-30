@@ -1,5 +1,4 @@
-import { nodeTestFlags } from "@melodic-software/command-runner/run-tests.ts";
-
+import { nodeTestFlags } from "../commands/run-tests.ts";
 import type { Report } from "../report.ts";
 import { type Outcome, run, runAsync } from "../run.ts";
 
