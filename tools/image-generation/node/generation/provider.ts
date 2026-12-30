@@ -36,8 +36,6 @@ export interface Made {
   readonly origin: string;
   /** What the terms of the maker say about using the picture. */
   readonly terms: string;
-  /** Percent of the week that was left before, when the program says it. */
-  readonly weekLeft?: number;
 }
 
 export const millisecondsPerSecond = 1000;

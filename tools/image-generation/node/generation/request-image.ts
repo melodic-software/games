@@ -24,11 +24,9 @@ interface Ask extends Pick<Order, "words" | "shape" | "references"> {
 }
 interface Answer {
   readonly picture: Picture;
-  readonly weekLeft?: number;
 }
 
-/** Undefined when the maker is to choose itself. */
-export const modelFor = ({ name }: Maker, { models }: MakerSettings): string | undefined =>
+const modelFor = ({ name }: Maker, { models }: MakerSettings): string | undefined =>
   Object.hasOwn(models, name) ? models[name] : undefined;
 
 /** Total seconds allowed for a maker, scaling per pass for multi-pass makers. */
@@ -90,7 +88,7 @@ export async function askMaker(ask: Ask, doors: Doors): Promise<Answer> {
       deadline,
     };
     const order: Order = { ...asked, ...(model ? { model } : {}) };
-    const { file, source, origin, terms, weekLeft } = await maker.make(order, doors);
+    const { file, source, origin, terms } = await maker.make(order, doors);
     const { width, height } = await imageSizeFromFile(file);
     const seconds = Math.round((Date.now() - started) / millisecondsPerSecond);
     const place = await claimPlace();
@@ -109,7 +107,7 @@ export async function askMaker(ask: Ask, doors: Doors): Promise<Answer> {
       terms,
       seconds,
     };
-    return { picture, ...(weekLeft === undefined ? {} : { weekLeft }) };
+    return { picture };
   } catch (error) {
     throw signal.aborted
       ? new Error(`It gave nothing within ${limit} seconds, and was stopped.`, { cause: error })
