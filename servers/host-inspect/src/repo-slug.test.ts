@@ -137,12 +137,22 @@ describe("repo-slug parsing and sanitization", () => {
 
   it("maintains strict parity across TypeScript, POSIX awk, and PowerShell without emitting userinfo on the wire", async () => {
     const authUrl = syntheticUserinfoUrl("https", "example.test/acme/widget.git");
+    const scpWithUserPass = `${SAMPLE_USER}:${SAMPLE_MARKER}@github.com:acme/demo.git`;
+    const scpWithQuery = `git@github.com:acme/demo.git?token=${SAMPLE_MARKER}`;
+    const scpWithFragment = `git@github.com:acme/demo.git#${SAMPLE_MARKER}`;
+    const queryAtSpoof = `https://github.com?x=${SAMPLE_MARKER}@evil.test/acme/demo.git`;
     const vectors: readonly [string, string][] = [
       [authUrl, "acme/widget"],
       ["git@git.example.test:acme/widget.git", "acme/widget"],
       ["ssh://git@git.example.test:2222/org/sub/widget.git", "sub/widget"],
       ["file:///srv/repos/acme/widget.git", ""],
       ["/srv/repos/acme/widget", ""],
+      ["X:\\workspace\\acme\\widget", ""],
+      ["https://example.test/acme\\widget.git", ""],
+      [scpWithUserPass, ""],
+      [scpWithQuery, ""],
+      [scpWithFragment, ""],
+      [queryAtSpoof, ""],
       ["https://example.test/-bad/widget.git", ""],
       ["https://example.test/acme/widget.git//", "acme/widget"],
       ["https://example.test/acme/widget//.git", "acme/widget"],
@@ -153,6 +163,11 @@ describe("repo-slug parsing and sanitization", () => {
     const cfgAwk = buildPosixOriginUrlAwk("list");
     const iniAwk = buildPosixOriginUrlAwk("ini");
     for (const [rawUrl, expected] of vectors) {
+      assert.equal(
+        deriveRepoSlugFromRemoteUrl(rawUrl) ?? "",
+        expected,
+        `TS mismatch for ${rawUrl}`,
+      );
       const cfgWire = await runPosixAwk(
         cfgAwk,
         `local\tremote.origin.url=${rawUrl}\nlocal\tremote.origin.url=https://example.test/acme/mirror.git\n`,
@@ -161,8 +176,10 @@ describe("repo-slug parsing and sanitization", () => {
         iniAwk,
         `[remote "origin"]\n\turl = ${rawUrl}\n\turl = https://example.test/acme/mirror.git\n`,
       );
-      assert.equal(cfgWire.includes(SAMPLE_MARKER), false);
-      assert.equal(iniWire.includes(SAMPLE_MARKER), false);
+      assert.equal(cfgWire.includes(SAMPLE_MARKER), false, `POSIX cfg leaked marker for ${rawUrl}`);
+      assert.equal(iniWire.includes(SAMPLE_MARKER), false, `POSIX ini leaked marker for ${rawUrl}`);
+      assert.equal(cfgWire.includes("\\"), false, `POSIX cfg leaked backslash for ${rawUrl}`);
+      assert.equal(iniWire.includes("\\"), false, `POSIX ini leaked backslash for ${rawUrl}`);
       assert.equal(parseRepoSlugOrUrl(cfgWire) ?? "", expected, `POSIX cfg mismatch for ${rawUrl}`);
       assert.equal(parseRepoSlugOrUrl(iniWire) ?? "", expected, `POSIX ini mismatch for ${rawUrl}`);
     }
@@ -185,6 +202,9 @@ describe("repo-slug parsing and sanitization", () => {
     if (psOut !== undefined) {
       assert.equal(psOut.includes(SAMPLE_MARKER), false);
       const wireUrls = JSON.parse(psOut) as string[];
+      for (const wire of wireUrls) {
+        assert.equal(wire.includes("\\"), false, `PS leaked backslash: ${wire}`);
+      }
       assert.deepEqual(
         wireUrls.map((u) => parseRepoSlugOrUrl(u) ?? ""),
         vectors.map(([, expected]) => expected),

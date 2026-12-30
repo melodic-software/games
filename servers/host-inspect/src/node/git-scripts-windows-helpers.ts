@@ -20,12 +20,20 @@ export function buildWindowsOriginUrlPsHelper(source: "list" | "ini"): string {
 function Format-SafeOriginUrl([string]$raw) {
   $u = $raw.Trim()
   if ($u -match '^"(.*)"$') { $u = $Matches[1].Trim() }
-  if ($u -eq '' -or $u -match '[\\s\\0]') { return '' }
+  if ($u -eq '' -or $u -match '[\\s\\0\\\\]' -or $u -match '^[A-Za-z]:[\\\\/]') { return '' }
   if ($u.Contains('://')) {
     if ($u -notmatch '^(?i)(https?|ssh|git)://') { return '' }
-    return (($u -replace '://[^/]*@', '://') -replace '[?#].*$', '')
+    $u = $u -replace '[?#].*$', ''
+    $se = $u.IndexOf('://') + 3
+    $sl = $u.IndexOf('/', $se)
+    if ($sl -le $se) { return '' }
+    $auth = $u.Substring($se, $sl - $se)
+    $at = $auth.LastIndexOf('@')
+    if ($at -ge 0) { $auth = $auth.Substring($at + 1) }
+    if ($auth -eq '') { return '' }
+    return ($u.Substring(0, $se) + $auth + $u.Substring($sl))
   }
-  if ($u -match '^(?:[A-Za-z0-9._-]+@)?([A-Za-z0-9][A-Za-z0-9._-]*:(?!//).+)$') { return $Matches[1] }
+  if ($u -match '^(?:[A-Za-z0-9._-]+@)?([A-Za-z0-9][A-Za-z0-9._-]*:(?!//)[^ \\t\\r\\n@:\\\\?#]+)$') { return $Matches[1] }
   return ''
 }`.trim();
   const extract =
