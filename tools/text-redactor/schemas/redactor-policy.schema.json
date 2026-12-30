@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Text Redactor Policy",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "version", "placeholderTemplate", "secrets", "pii", "ocr"],
+  "properties": {
+    "format": { "const": "redactor-policy" },
+    "version": { "const": 1 },
+    "placeholderTemplate": {
+      "type": "string",
+      "minLength": 3,
+      "description": "Replacement token template; {ruleId} is substituted with the rule identifier."
+    },
+    "secrets": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["enabled", "minEntropy", "disabledRuleIds"],
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "minEntropy": { "type": "number", "minimum": 0, "maximum": 8 },
+        "disabledRuleIds": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "pii": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["enabled", "homePaths", "emails", "privateIps", "privateHosts"],
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "homePaths": { "type": "boolean" },
+        "emails": { "type": "boolean" },
+        "privateIps": { "type": "boolean" },
+        "privateHosts": { "type": "boolean" }
+      }
+    },
+    "ocr": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["fps", "maxFrames", "language"],
+      "properties": {
+        "fps": { "type": "number", "exclusiveMinimum": 0, "maximum": 10 },
+        "maxFrames": { "type": "integer", "minimum": 1, "maximum": 200 },
+        "language": { "type": "string", "pattern": "^[a-z]{3}(?:\\+[a-z]{3})*$" }
+      }
+    }
+  }
+}
