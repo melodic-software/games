@@ -2,8 +2,6 @@ import { spawn } from "node:child_process";
 import { statSync } from "node:fs";
 import os from "node:os";
 
-import { DEFAULT_WSL_COMMAND, type TargetConfig } from "./config.ts";
-
 interface ExecOptions {
   readonly timeoutMs: number;
   readonly maxBufferBytes?: number | undefined;
@@ -125,95 +123,15 @@ export const nodeExecPort: ExecPort = {
   },
 };
 
-export function encodePowerShellCommand(script: string): string {
-  return Buffer.from(script, "utf16le").toString("base64");
-}
-
-function buildSshArgs(target: TargetConfig, remoteCommand: string): readonly string[] {
-  if (target.sshHost === undefined) {
-    throw new Error(`Target "${target.name}" is missing sshHost.`);
-  }
-  const connectTimeoutSec = Math.max(2, Math.min(15, Math.ceil(target.timeoutMs / 1000)));
-  return [
-    "-n",
-    "-T",
-    "-o",
-    "BatchMode=yes",
-    "-o",
-    "ControlMaster=no",
-    "-o",
-    "ControlPath=none",
-    "-o",
-    `ConnectTimeout=${connectTimeoutSec}`,
-    "-o",
-    "ConnectionAttempts=1",
-    "--",
-    target.sshHost,
-    remoteCommand,
-  ];
-}
-
-function withTiming(result: ExecResult, startedAt: number, timeoutMs: number): ExecResult {
-  const elapsedMs = result.elapsedMs ?? Math.max(0, Date.now() - startedAt);
-  const resolvedTimeoutMs = result.timeoutMs ?? timeoutMs;
-  if (result.elapsedMs === elapsedMs && result.timeoutMs === resolvedTimeoutMs) {
-    return result;
-  }
-  return { ...result, elapsedMs, timeoutMs: resolvedTimeoutMs };
-}
-
-export async function runSshProbe(
-  exec: ExecPort,
-  target: TargetConfig,
-  remoteCommand: string,
-): Promise<ExecResult> {
-  if (target.transport === "wsl-exec") {
-    return await runWslExecProbe(exec, target, remoteCommand);
-  }
-  const startedAt = Date.now();
-  const args = buildSshArgs(target, remoteCommand);
-  const result = await exec.execFile(target.sshCommand, args, { timeoutMs: target.timeoutMs });
-  return withTiming(result, startedAt, target.timeoutMs);
-}
-
-async function runWslExecProbe(
-  exec: ExecPort,
-  target: TargetConfig,
-  remoteCommand: string,
-): Promise<ExecResult> {
-  if (target.wslDistro === undefined) {
-    throw new Error(`Target "${target.name}" is missing wslDistro.`);
-  }
-  const startedAt = Date.now();
-  const wslCommand = target.wslCommand ?? DEFAULT_WSL_COMMAND;
-  const raw = await exec.execFile(
-    wslCommand,
-    ["-d", target.wslDistro, "--exec", "sh", "-lc", remoteCommand],
-    { timeoutMs: target.timeoutMs, env: { WSL_UTF8: "1" } },
-  );
-  const result = withTiming(raw, startedAt, target.timeoutMs);
-  if (result.exitCode !== 0 && !result.timedOut && result.stderr.trim() === "") {
-    const stdoutDetail = firstNonEmptyLine(result.stdout);
-    if (stdoutDetail !== undefined) {
-      return { ...result, stderr: stdoutDetail };
-    }
-  }
-  return result;
-}
-
-export async function runRemotePosixProbe(
-  exec: ExecPort,
-  target: TargetConfig,
-  remoteCommand: string,
-): Promise<ExecResult> {
-  return await runSshProbe(exec, target, remoteCommand);
-}
-
-function firstNonEmptyLine(text: string): string | undefined {
+export function firstNonEmptyLine(text: string): string | undefined {
   return text
     .trim()
     .split(/\r?\n/)
     .find((line) => line.trim() !== "");
+}
+
+export function execFailed(result: ExecResult): boolean {
+  return result.timedOut || (result.truncated ?? false) || result.exitCode !== 0;
 }
 
 export interface FormatExecErrorOptions {

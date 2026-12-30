@@ -6,14 +6,14 @@ import { join } from "node:path";
 import { describe, it } from "node:test";
 import { inflateRawSync } from "node:zlib";
 
-import type { TargetConfig } from "./config.ts";
-import { type ExecPort, type ExecResult, nodeExecPort } from "./exec.ts";
-import { probeHostHygiene } from "./probes/hygiene.ts";
+import type { TargetConfig } from "./core/config-types.ts";
 import {
   DEFAULT_SYSTEMD_UNIT_TYPES,
   normalizeSystemdUnitTypes,
   SYSTEMD_UNIT_TYPES,
-} from "./probes/hygiene-scripts.ts";
+} from "./core/hygiene-types.ts";
+import { type ExecPort, type ExecResult, nodeExecPort } from "./node/exec.ts";
+import { probeHostHygiene } from "./node/probe-hygiene.ts";
 
 interface RecordedCall {
   readonly file: string;

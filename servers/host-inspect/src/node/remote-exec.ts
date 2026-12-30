@@ -1,7 +1,7 @@
 import { deflateRawSync } from "node:zlib";
 
-import type { TargetConfig } from "../config.ts";
-import { type ExecPort, type ExecResult, encodePowerShellCommand, runSshProbe } from "../exec.ts";
+import { DEFAULT_WSL_COMMAND, type TargetConfig } from "../core/config-types.ts";
+import { type ExecPort, type ExecResult, firstNonEmptyLine } from "./exec.ts";
 
 const DEFAULT_POWERSHELL_COMMAND = "powershell";
 const DEFAULT_WSL_POWERSHELL_COMMAND = "pwsh.exe";
@@ -17,6 +17,10 @@ export function shellSingleQuote(value: string): string {
 
 export function quotePowerShellLiteral(value: string): string {
   return `'${value.replace(PS_SINGLE_QUOTES, "$&$&")}'`;
+}
+
+function encodePowerShellCommand(script: string): string {
+  return Buffer.from(script, "utf16le").toString("base64");
 }
 
 function compressPowerShellExpression(script: string): string {
@@ -53,6 +57,86 @@ function powerShellCommand(script: string, command = DEFAULT_POWERSHELL_COMMAND)
   return `${command} -NoProfile -NonInteractive -InputFormat None -Command "${compressPowerShellExpression(script)}"`;
 }
 
+function buildSshArgs(target: TargetConfig, remoteCommand: string): readonly string[] {
+  if (target.sshHost === undefined) {
+    throw new Error(`Target "${target.name}" is missing sshHost.`);
+  }
+  const connectTimeoutSec = Math.max(2, Math.min(15, Math.ceil(target.timeoutMs / 1000)));
+  return [
+    "-n",
+    "-T",
+    "-o",
+    "BatchMode=yes",
+    "-o",
+    "ControlMaster=no",
+    "-o",
+    "ControlPath=none",
+    "-o",
+    `ConnectTimeout=${connectTimeoutSec}`,
+    "-o",
+    "ConnectionAttempts=1",
+    "--",
+    target.sshHost,
+    remoteCommand,
+  ];
+}
+
+function withTiming(result: ExecResult, startedAt: number, timeoutMs: number): ExecResult {
+  const elapsedMs = result.elapsedMs ?? Math.max(0, Date.now() - startedAt);
+  const resolvedTimeoutMs = result.timeoutMs ?? timeoutMs;
+  if (result.elapsedMs === elapsedMs && result.timeoutMs === resolvedTimeoutMs) {
+    return result;
+  }
+  return { ...result, elapsedMs, timeoutMs: resolvedTimeoutMs };
+}
+
+async function runWslExecProbe(
+  exec: ExecPort,
+  target: TargetConfig,
+  remoteCommand: string,
+): Promise<ExecResult> {
+  if (target.wslDistro === undefined) {
+    throw new Error(`Target "${target.name}" is missing wslDistro.`);
+  }
+  const startedAt = Date.now();
+  const wslCommand = target.wslCommand ?? DEFAULT_WSL_COMMAND;
+  const raw = await exec.execFile(
+    wslCommand,
+    ["-d", target.wslDistro, "--exec", "sh", "-lc", remoteCommand],
+    { timeoutMs: target.timeoutMs, env: { WSL_UTF8: "1" } },
+  );
+  const result = withTiming(raw, startedAt, target.timeoutMs);
+  if (result.exitCode !== 0 && !result.timedOut && result.stderr.trim() === "") {
+    const stdoutDetail = firstNonEmptyLine(result.stdout);
+    if (stdoutDetail !== undefined) {
+      return { ...result, stderr: stdoutDetail };
+    }
+  }
+  return result;
+}
+
+export async function runSshProbe(
+  exec: ExecPort,
+  target: TargetConfig,
+  remoteCommand: string,
+): Promise<ExecResult> {
+  if (target.transport === "wsl-exec") {
+    return await runWslExecProbe(exec, target, remoteCommand);
+  }
+  const startedAt = Date.now();
+  const args = buildSshArgs(target, remoteCommand);
+  const result = await exec.execFile(target.sshCommand, args, { timeoutMs: target.timeoutMs });
+  return withTiming(result, startedAt, target.timeoutMs);
+}
+
+export async function runRemotePosixProbe(
+  exec: ExecPort,
+  target: TargetConfig,
+  remoteCommand: string,
+): Promise<ExecResult> {
+  return await runSshProbe(exec, target, remoteCommand);
+}
+
 export async function runPowerShellProbe(
   exec: ExecPort,
   target: TargetConfig,
@@ -80,8 +164,4 @@ export async function runPowerShellProbe(
   return await exec.execFile(target.powershellCommand ?? DEFAULT_POWERSHELL_COMMAND, args, {
     timeoutMs: target.timeoutMs,
   });
-}
-
-export function execFailed(result: ExecResult): boolean {
-  return result.timedOut || (result.truncated ?? false) || result.exitCode !== 0;
 }

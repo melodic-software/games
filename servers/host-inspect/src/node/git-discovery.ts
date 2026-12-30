@@ -1,16 +1,14 @@
 import type { Dirent } from "node:fs";
-import { lstat, readdir } from "node:fs/promises";
+import { lstat, readdir, stat } from "node:fs/promises";
 import { join } from "node:path";
 
-import { type ExecPort, formatExecError } from "../exec.ts";
-import { extractOriginSlugFromGitConfigList } from "./repo-slug.ts";
-import { execFailed } from "./shell-exec.ts";
+import { ACCESS_DENIED_PATTERN, REPO_FILTER_HOOK_PATTERN } from "../core/git-policy-constants.ts";
+import type { RepoLocation } from "../core/porcelain.ts";
+import { extractOriginSlugFromGitConfigList } from "../core/repo-slug.ts";
+import { type ExecPort, execFailed, formatExecError } from "./exec.ts";
 
 export const MAX_SCAN_DEPTH = 4;
 export const LOCAL_GIT_CONCURRENCY = 8;
-const REPO_FILTER_HOOK_PATTERN = /^(local|worktree)\t(filter\.|lfs\.extension\.)/m;
-const ACCESS_DENIED_PATTERN =
-  /dubious ownership|safe\.directory|permission denied|access is denied/i;
 
 export const SKIP_DIRS = new Set([
   "node_modules",
@@ -24,10 +22,15 @@ export const SKIP_DIRS = new Set([
   "__pycache__",
 ]);
 
-export interface RepoLocation {
-  readonly path: string;
-  readonly isWorktree: boolean;
-}
+export const BARE_INDEX_ARGS = [
+  "rev-parse",
+  "--path-format=absolute",
+  "--is-bare-repository",
+  "--git-path",
+  "index",
+] as const;
+
+export const BARE_SCOPE_ARGS = ["config", "--show-scope", "--get", "core.bare"] as const;
 
 export interface DiscoveryState {
   readonly seen: Set<string>;
@@ -164,4 +167,31 @@ export async function probeLocalGoneBranches(
     };
   }
   return { ok: true, count: countGoneBranchesFromOutput(res.stdout) };
+}
+
+export async function localBareCheckoutScope(
+  item: RepoLocation,
+  exec: ExecPort,
+  timeoutMs: number,
+  privateGit?: { readonly env: Readonly<Record<string, string>>; readonly safeDir: string },
+): Promise<string | undefined> {
+  const prefix =
+    privateGit === undefined
+      ? ["--no-optional-locks", "-C", item.path]
+      : ["-c", `safe.directory=${privateGit.safeDir}`, "--no-optional-locks"];
+  const options = { timeoutMs, env: privateGit?.env ?? { GIT_NO_LAZY_FETCH: "1" } };
+  const bare = await exec.execFile("git", [...prefix, ...BARE_INDEX_ARGS], options);
+  if (execFailed(bare)) {
+    return undefined;
+  }
+  const [flag, index] = bare.stdout.split(/\r?\n/);
+  if (flag !== "true" || !index) {
+    return undefined;
+  }
+  const indexFile = await stat(index).catch(() => undefined);
+  if (!indexFile?.isFile()) {
+    return undefined;
+  }
+  const config = await exec.execFile("git", [...prefix, ...BARE_SCOPE_ARGS], options);
+  return execFailed(config) ? undefined : /^(local|worktree)\t/.exec(config.stdout)?.[1];
 }

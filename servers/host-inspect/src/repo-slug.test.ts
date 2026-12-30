@@ -6,18 +6,18 @@ import { join } from "node:path";
 import { describe, it } from "node:test";
 import { promisify } from "node:util";
 
-import type { TargetConfig } from "../config.ts";
-import { type ExecPort, nodeExecPort } from "../exec.ts";
+import type { TargetConfig } from "./core/config-types.ts";
 import {
-  buildPosixConfigListSlugAwk,
-  buildPosixIniSlugAwk,
-  buildWindowsOriginSlugPsHelper,
   deriveRepoSlugFromRemoteUrl,
   extractOriginSlugFromGitConfigList,
   extractOriginSlugFromSanitizedConfig,
   isValidRepoSlug,
-} from "./repo-slug.ts";
-import { probeGitWorkspaces } from "./workspaces.ts";
+  parseRepoSlugOrUrl,
+} from "./core/repo-slug.ts";
+import { type ExecPort, nodeExecPort } from "./node/exec.ts";
+import { buildPosixOriginUrlAwk } from "./node/git-scripts-posix.ts";
+import { buildWindowsOriginUrlPsHelper } from "./node/git-scripts-windows-helpers.ts";
+import { probeGitWorkspaces } from "./node/probe-workspaces.ts";
 
 const execFileAsync = promisify(execFileCb);
 
@@ -135,7 +135,7 @@ describe("repo-slug parsing and sanitization", () => {
     assert.equal(extractOriginSlugFromSanitizedConfig(mainIni, wtIni), "acme/wt-primary");
   });
 
-  it("maintains strict parity across TypeScript, POSIX awk, and PowerShell without emitting userinfo", async () => {
+  it("maintains strict parity across TypeScript, POSIX awk, and PowerShell without emitting userinfo on the wire", async () => {
     const authUrl = syntheticUserinfoUrl("https", "example.test/acme/widget.git");
     const vectors: readonly [string, string][] = [
       [authUrl, "acme/widget"],
@@ -150,24 +150,24 @@ describe("repo-slug parsing and sanitization", () => {
       ['"https://example.test/acme/widget  "  ', "acme/widget"],
     ];
 
-    const cfgAwk = buildPosixConfigListSlugAwk();
-    const iniAwk = buildPosixIniSlugAwk();
+    const cfgAwk = buildPosixOriginUrlAwk("list");
+    const iniAwk = buildPosixOriginUrlAwk("ini");
     for (const [rawUrl, expected] of vectors) {
-      const cfgOut = await runPosixAwk(
+      const cfgWire = await runPosixAwk(
         cfgAwk,
         `local\tremote.origin.url=${rawUrl}\nlocal\tremote.origin.url=https://example.test/acme/mirror.git\n`,
       );
-      const iniOut = await runPosixAwk(
+      const iniWire = await runPosixAwk(
         iniAwk,
         `[remote "origin"]\n\turl = ${rawUrl}\n\turl = https://example.test/acme/mirror.git\n`,
       );
-      assert.equal(cfgOut, expected, `POSIX cfg awk mismatch for ${rawUrl}`);
-      assert.equal(iniOut, expected, `POSIX ini awk mismatch for ${rawUrl}`);
-      assert.equal(cfgOut.includes(SAMPLE_MARKER), false);
-      assert.equal(iniOut.includes(SAMPLE_MARKER), false);
+      assert.equal(cfgWire.includes(SAMPLE_MARKER), false);
+      assert.equal(iniWire.includes(SAMPLE_MARKER), false);
+      assert.equal(parseRepoSlugOrUrl(cfgWire) ?? "", expected, `POSIX cfg mismatch for ${rawUrl}`);
+      assert.equal(parseRepoSlugOrUrl(iniWire) ?? "", expected, `POSIX ini mismatch for ${rawUrl}`);
     }
 
-    const wtOverrideAwk = await runPosixAwk(
+    const wtOverrideWire = await runPosixAwk(
       cfgAwk,
       [
         "local\tremote.origin.url=https://example.test/acme/local-primary.git",
@@ -176,22 +176,23 @@ describe("repo-slug parsing and sanitization", () => {
         "",
       ].join("\n"),
     );
-    assert.equal(wtOverrideAwk, "acme/wt-primary");
+    assert.equal(parseRepoSlugOrUrl(wtOverrideWire), "acme/wt-primary");
 
     const psCases = vectors.map(([u]) => `'${u.replaceAll("'", "''")}'`).join(",");
     const psOut = await runPwshIfAvailable(
-      `${buildWindowsOriginSlugPsHelper()}\n@(${psCases}) | ForEach-Object { $line1 = "local\`tremote.origin.url=" + $_; Get-OriginSlugFromCfgLines @($line1, "local\`tremote.origin.url=https://example.test/acme/mirror.git") } | ConvertTo-Json -Compress`,
+      `${buildWindowsOriginUrlPsHelper("list")}\n@(${psCases}) | ForEach-Object { $line1 = "local\`tremote.origin.url=" + $_; Get-OriginUrlFromCfgLines @($line1, "local\`tremote.origin.url=https://example.test/acme/mirror.git") } | ConvertTo-Json -Compress`,
     );
     if (psOut !== undefined) {
       assert.equal(psOut.includes(SAMPLE_MARKER), false);
+      const wireUrls = JSON.parse(psOut) as string[];
       assert.deepEqual(
-        JSON.parse(psOut),
+        wireUrls.map((u) => parseRepoSlugOrUrl(u) ?? ""),
         vectors.map(([, expected]) => expected),
       );
-      const psWtOut = await runPwshIfAvailable(
-        `${buildWindowsOriginSlugPsHelper()}\nGet-OriginSlugFromCfgLines @("local\`tremote.origin.url=https://example.test/acme/local-primary.git", "worktree\`tremote.origin.url=https://example.test/acme/wt-primary.git", "worktree\`tremote.origin.url=https://example.test/acme/wt-mirror.git")`,
+      const psWtWire = await runPwshIfAvailable(
+        `${buildWindowsOriginUrlPsHelper("list")}\nGet-OriginUrlFromCfgLines @("local\`tremote.origin.url=https://example.test/acme/local-primary.git", "worktree\`tremote.origin.url=https://example.test/acme/wt-primary.git", "worktree\`tremote.origin.url=https://example.test/acme/wt-mirror.git")`,
       );
-      assert.equal(psWtOut, "acme/wt-primary");
+      assert.equal(parseRepoSlugOrUrl(psWtWire), "acme/wt-primary");
     }
   });
 
@@ -205,17 +206,23 @@ describe("repo-slug parsing and sanitization", () => {
       const url = `https://example.test/acme${run.repeat(40_000)}widget`;
       const listed = `local\tremote.origin.url=${url}\n`;
       const written = `[remote "origin"]\n\turl = ${url}\n`;
-      assert.equal(await runPosixAwk(buildPosixConfigListSlugAwk(), listed), "");
-      assert.equal(await runPosixAwk(buildPosixIniSlugAwk(), written), "");
+      assert.equal(
+        parseRepoSlugOrUrl(await runPosixAwk(buildPosixOriginUrlAwk("list"), listed)),
+        undefined,
+      );
+      assert.equal(
+        parseRepoSlugOrUrl(await runPosixAwk(buildPosixOriginUrlAwk("ini"), written)),
+        undefined,
+      );
     }
     assert.ok(performance.now() - startedAt < 1_000);
   });
 
   it("populates origin repoSlug for flat worktrees across local, POSIX SSH, and cross-user probes without leaking userinfo", async () => {
     const tmp = await mkdtemp(join(os.tmpdir(), "host-inspect-origin-slug-"));
-    const mainRepo = join(tmp, "repos", "control-hub");
-    const flatWorktree = join(tmp, "worktrees", "control-hub-ci-win");
-    const primaryAuthUrl = syntheticUserinfoUrl("https", "example.test/acme/control-hub.git");
+    const mainRepo = join(tmp, "repos", "demo-app");
+    const flatWorktree = join(tmp, "worktrees", "demo-app-ci-win");
+    const primaryAuthUrl = syntheticUserinfoUrl("https", "example.test/acme/demo-app.git");
 
     try {
       await execFileAsync("git", ["init", "-b", "main", mainRepo], { timeout: 5000 });
@@ -263,7 +270,7 @@ describe("repo-slug parsing and sanitization", () => {
       assert.equal(localRes.online, true);
       assert.equal(localRes.workspaces.length, 2);
       for (const ws of localRes.workspaces) {
-        assert.equal(ws.repoSlug, "acme/control-hub");
+        assert.equal(ws.repoSlug, "acme/demo-app");
       }
       assert.equal(JSON.stringify(localRes).includes(SAMPLE_MARKER), false);
 
@@ -273,7 +280,7 @@ describe("repo-slug parsing and sanitization", () => {
       );
       assert.equal(localCrossUserRes.online, true);
       for (const ws of localCrossUserRes.workspaces) {
-        assert.equal(ws.repoSlug, "acme/control-hub");
+        assert.equal(ws.repoSlug, "acme/demo-app");
       }
       assert.equal(JSON.stringify(localCrossUserRes).includes(SAMPLE_MARKER), false);
 
@@ -300,7 +307,7 @@ describe("repo-slug parsing and sanitization", () => {
         assert.equal(remoteRes.online, true);
         assert.equal(remoteRes.workspaces.length, 2);
         for (const ws of remoteRes.workspaces) {
-          assert.equal(ws.repoSlug, "acme/control-hub");
+          assert.equal(ws.repoSlug, "acme/demo-app");
         }
         assert.equal(capturedWireStdout.includes(SAMPLE_MARKER), false);
       }
@@ -311,9 +318,9 @@ describe("repo-slug parsing and sanitization", () => {
 
   it("preserves origin repoSlug on filter-skipped flat worktrees without running git status across local, POSIX, and Windows paths", async () => {
     const tmp = await mkdtemp(join(os.tmpdir(), "host-inspect-filter-slug-"));
-    const mainRepo = join(tmp, "repos", "knowledge-corpus");
-    const flatWorktree = join(tmp, "worktrees", "knowledge-corpus-ci-win");
-    const authUrl = syntheticUserinfoUrl("https", "example.test/acme/knowledge-corpus.git");
+    const mainRepo = join(tmp, "repos", "sample-docs");
+    const flatWorktree = join(tmp, "worktrees", "sample-docs-ci-win");
+    const authUrl = syntheticUserinfoUrl("https", "example.test/acme/sample-docs.git");
 
     try {
       await execFileAsync("git", ["init", "-b", "main", mainRepo], { timeout: 5000 });
@@ -380,7 +387,7 @@ describe("repo-slug parsing and sanitization", () => {
       for (const ws of localRes.workspaces) {
         assert.equal(ws.branch, "(skipped)");
         assert.ok(ws.skippedReason?.includes("filter.*"));
-        assert.equal(ws.repoSlug, "acme/knowledge-corpus");
+        assert.equal(ws.repoSlug, "acme/sample-docs");
       }
       assert.equal(JSON.stringify(localRes).includes(SAMPLE_MARKER), false);
 
@@ -402,7 +409,7 @@ describe("repo-slug parsing and sanitization", () => {
       for (const ws of posixRes.workspaces) {
         assert.equal(ws.branch, "(skipped)");
         assert.ok(ws.skippedReason?.includes("filter.*"));
-        assert.equal(ws.repoSlug, "acme/knowledge-corpus");
+        assert.equal(ws.repoSlug, "acme/sample-docs");
       }
       assert.equal(posixWireStdout.includes(SAMPLE_MARKER), false);
 
@@ -431,7 +438,7 @@ describe("repo-slug parsing and sanitization", () => {
         for (const ws of winRes.workspaces) {
           assert.equal(ws.branch, "(skipped)");
           assert.ok(ws.skippedReason?.includes("filter.*"));
-          assert.equal(ws.repoSlug, "acme/knowledge-corpus");
+          assert.equal(ws.repoSlug, "acme/sample-docs");
         }
         assert.equal(winWireStdout.includes(SAMPLE_MARKER), false);
       }
