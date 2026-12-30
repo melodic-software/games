@@ -1,4 +1,9 @@
-import type { PrStatusSummary, RunJobSummary, RunSummary } from "@melodic-software/github-cli";
+import type {
+  PreferredCapabilityAdvisory,
+  PrStatusSummary,
+  RunJobSummary,
+  RunSummary,
+} from "@melodic-software/github-cli";
 
 interface FailedCheck {
   readonly name: string;
@@ -48,6 +53,7 @@ export interface RunWaitResult extends EventWaitResult {
   readonly observedBy?: WaitObservation | undefined;
   /** Why live events were not used for a run that could have had them. */
   readonly fallbackReason?: string | undefined;
+  readonly fallbackAdvisory?: PreferredCapabilityAdvisory | undefined;
   /** The last state read, or undefined if no read succeeded. */
   readonly run?: RunSummary | undefined;
 }
@@ -55,6 +61,7 @@ export interface RunWaitResult extends EventWaitResult {
 export interface PrWaitResult extends EventWaitResult {
   readonly observedBy?: WaitObservation | undefined;
   readonly fallbackReason?: string | undefined;
+  readonly fallbackAdvisory?: PreferredCapabilityAdvisory | undefined;
   /** Absent when the wait timed out. */
   readonly outcome?: PrOutcome | undefined;
   /** The last state read, or undefined if no read succeeded. */

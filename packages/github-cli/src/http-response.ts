@@ -1,8 +1,8 @@
 import { constants } from "node:http2";
 
-import { DiagnosticError } from "./errors.ts";
+import { DiagnosticError, formatGhFailure } from "./errors.ts";
+import type { GhRunner } from "./ports.ts";
 import { MS_PER_SECOND } from "./time-units.ts";
-import { formatGhFailure, type GhRunner } from "./transport.ts";
 
 export const RATE_LIMIT_HEADER = Object.freeze({
   remaining: "x-ratelimit-remaining",
@@ -91,6 +91,12 @@ export async function readResource(
   args: readonly string[],
   request: ReadRequest,
 ): Promise<{ readonly kind: "response"; readonly response: HttpResponse } | UnavailableReading> {
+  if (runner.cooldownLatch !== undefined) {
+    const active = await runner.cooldownLatch.readActive(request.now());
+    if (active !== undefined) {
+      return { kind: "limited", resumeAtMs: active.untilMs };
+    }
+  }
   const remainingMs = Math.max(FINAL_READ_GRACE_MS, request.deadlineMs - request.now());
   const res = await runner.exec.execFile(runner.gh, args, {
     timeoutMs: Math.min(runner.timeoutMs, remainingMs),
@@ -109,6 +115,13 @@ export async function readResource(
   }
   const limited = readRateLimit(response, request.now());
   if (limited !== undefined) {
+    if (runner.cooldownLatch !== undefined && limited.resumeAtMs !== undefined) {
+      await runner.cooldownLatch.recordLimit(
+        limited.resumeAtMs,
+        `HTTP ${response.status} rate limit`,
+        request.now(),
+      );
+    }
     return limited;
   }
   if (response.status !== constants.HTTP_STATUS_OK || isGraphqlNotFound(response.body)) {

@@ -3,6 +3,7 @@ import {
   assertRepositoryName,
   buildGitHubResourceUrl,
   DiagnosticError,
+  type PreferredCapabilityAdvisory,
   type PrStatusSummary,
   type ResourceKind,
   type RunStatusSummary,
@@ -38,6 +39,7 @@ interface WaitAnswer {
   readonly event: unknown;
   readonly observedBy?: WaitObservation | undefined;
   readonly fallbackReason?: string | undefined;
+  readonly fallbackAdvisory?: PreferredCapabilityAdvisory | undefined;
   readonly outcome?: PrOutcome | undefined;
   readonly status?: PrStatusSummary | PrProgress | RunStatusSummary | RunSummary | undefined;
   readonly statusError?: string | undefined;

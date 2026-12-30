@@ -1,11 +1,20 @@
 import { execFile as nodeExecFile } from "node:child_process";
 
-import { DiagnosticError } from "./errors.ts";
-import type { ExecPort } from "./ports.ts";
+import {
+  assertCooldownInactive,
+  prepareConditionalRequest,
+  settleGuardedResponse,
+} from "./conditional-request.ts";
+import type { CooldownLatchPort } from "./cooldown-latch.ts";
+import { DiagnosticError, formatGhFailure } from "./errors.ts";
+import type { EtagCachePort } from "./etag-cache.ts";
+import type { ExecPort, GhRunner } from "./ports.ts";
 
 const MAX_EXEC_BUFFER_BYTES = 16 * 1024 * 1024;
 const GH_AUTH_REQUIRED_EXIT_CODE = 4;
 const GH_CLIENT_ERROR = /^gh: (?:.*\()?HTTP 4\d{2}\)?(?:\r?\n|$)/;
+
+export { formatGhFailure, type GhRunner };
 
 export const nodeExecPort: ExecPort = {
   execFile(command, args, options) {
@@ -80,10 +89,8 @@ export function parsePaginatedArray(
   const pages = Array.isArray(parsed) ? parsed : [parsed];
   const out: Record<string, unknown>[] = [];
   for (const page of pages) {
-    if (typeof page !== "object" || page === null) {
-      continue;
-    }
-    const items = (page as Record<string, unknown>)[field];
+    const items =
+      typeof page === "object" && page !== null ? (page as Record<string, unknown>)[field] : null;
     if (!Array.isArray(items)) {
       continue;
     }
@@ -112,53 +119,49 @@ function isRefusedOrUnsent(result: Awaited<ReturnType<ExecPort["execFile"]>>): b
   );
 }
 
-export function formatGhFailure(
-  args: readonly string[],
-  detail: string,
-  noEffect = false,
-): DiagnosticError {
-  const lower = detail.toLowerCase();
-  if (args[0] === "event" && lower.includes("unknown command")) {
-    return new DiagnosticError(
-      "PRECONDITION_FAILED",
-      `gh event listen is unavailable (${detail}).`,
-      "Enable the GitHub CLI event subscriptions preview for this account.",
-    );
-  }
-  const message = `gh ${args[0] ?? ""} failed: ${detail}`;
-  return new DiagnosticError("UPSTREAM_FAILED", message, undefined, { noEffect });
-}
-
-export interface GhRunner {
-  readonly exec: ExecPort;
-  readonly gh: string;
-  readonly timeoutMs: number;
-  runGh(
-    args: readonly string[],
-    opts?: { readonly timeoutMs?: number | undefined; readonly signal?: AbortSignal | undefined },
-  ): Promise<string>;
-}
-
-export function createGhRunner(options: {
+export interface GhRunnerOptions {
   readonly exec?: ExecPort | undefined;
   readonly ghCommand?: string | undefined;
   readonly defaultTimeoutMs?: number | undefined;
-}): GhRunner {
+  readonly etagCache?: EtagCachePort | undefined;
+  readonly cooldownLatch?: CooldownLatchPort | undefined;
+  readonly now?: (() => number) | undefined;
+}
+
+export function createGhRunner(options: GhRunnerOptions = {}): GhRunner {
   const exec = options.exec ?? nodeExecPort;
   const gh = options.ghCommand ?? "gh";
   const timeoutMs = options.defaultTimeoutMs ?? 30_000;
+  const { etagCache, cooldownLatch } = options;
+  const now = options.now ?? Date.now;
 
   return {
     exec,
     gh,
     timeoutMs,
+    ...(etagCache === undefined ? {} : { etagCache }),
+    ...(cooldownLatch === undefined ? {} : { cooldownLatch }),
     async runGh(args, opts) {
-      const res = await exec.execFile(gh, args, {
+      await assertCooldownInactive(cooldownLatch, now());
+      const prepared = await prepareConditionalRequest(args, etagCache);
+      const res = await exec.execFile(gh, prepared.execArgs, {
         timeoutMs: opts?.timeoutMs ?? timeoutMs,
         signal: opts?.signal,
       });
       if (res.aborted) {
         throw new DiagnosticError("ABORTED", `gh ${args[0] ?? ""} cancelled by caller signal.`);
+      }
+      const settled = await settleGuardedResponse({
+        prepared,
+        stdout: res.stdout,
+        stderr: res.stderr,
+        exitCode: res.exitCode,
+        nowMs: now(),
+        etagCache,
+        cooldownLatch,
+      });
+      if (settled !== undefined) {
+        return settled;
       }
       if (res.exitCode !== 0) {
         const detail = res.stderr.trim() || res.stdout.trim() || `exit code ${res.exitCode}`;
