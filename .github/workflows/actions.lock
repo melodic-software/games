@@ -20,7 +20,6 @@ workflows:
         - 'melodic-software/ci-workflows@main'
     '.github/workflows/pr-require-checks.yml':
         - 'melodic-software/ci-workflows@main'
-    '.github/workflows/pr-verify-stateful.yml': []
 dependencies:
     'actions/cache@v6':
         ref: 'v6'
@@ -39,6 +38,6 @@ dependencies:
         repo_id: 189476904
     'melodic-software/ci-workflows@main':
         ref: 'main'
-        commit: 'sha1-c7d8844eea205ae39e3145384737888a79ed1332'
+        commit: 'sha1-f61bc3030196fabb71820c047b25eba38a7a61f5'
         owner_id: 58273638
         repo_id: 1277198087
