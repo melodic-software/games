@@ -1,6 +1,14 @@
 import type { Some } from "./annotation.ts";
 import type { Comment, Reply } from "./generated/feedback-log.ts";
-import { isUnread, newestOf, type State, statusOf, type Thread } from "./log.ts";
+import {
+  isUnread,
+  newestOf,
+  type State,
+  type Status,
+  statusOf,
+  type Thread,
+  threadIdOf,
+} from "./log.ts";
 
 export interface WaitingBatch {
   readonly id: string;
@@ -34,3 +42,38 @@ export function threadsThatLeft({ threads, batches }: State): Thread[] {
     return ["done", "declined", "withdrawn"].includes(statusOf(thread)) && finishedAt < lastSent;
   });
 }
+
+export interface OnShow {
+  /** In its newest version, sent or not. */
+  readonly comment: Comment;
+  readonly status: Status | "unsent";
+  readonly thread?: Thread;
+}
+/** The comments that a page still shows, with those that are not sent yet. */
+export function commentsOnShow(
+  state: State,
+  unsent: readonly (Comment | Reply)[],
+): readonly OnShow[] {
+  const left = new Set(threadsThatLeft(state).map(({ comment }) => comment.id));
+  const started = new Map(unsent.map((item) => [threadIdOf(item), item]));
+  const sent = [...state.threads.values()]
+    .filter(({ comment }) => !left.has(comment.id) || started.has(comment.id))
+    .map((thread): OnShow => {
+      const own = started.get(thread.comment.id);
+      return {
+        comment: own?.motivation === "commenting" ? own : thread.comment,
+        status: own ? "unsent" : statusOf(thread),
+        thread,
+      };
+    });
+  const fresh = unsent.flatMap((item): OnShow[] =>
+    item.motivation === "commenting" && !state.threads.has(item.id)
+      ? [{ comment: item, status: "unsent" }]
+      : [],
+  );
+  return [...sent, ...fresh];
+}
+
+/** The number by which person and agent call a comment. 0: it has none. */
+export const numberIn = (numberedComments: readonly string[], comment: string): number =>
+  numberedComments.indexOf(comment) + 1;

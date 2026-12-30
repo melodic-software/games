@@ -8,12 +8,12 @@ import { after, test } from "node:test";
 const folder = mkdtempSync(join(tmpdir(), "command-"));
 after(() => rmSync(folder, { recursive: true, force: true }));
 
-function run(words: readonly string[], input = "", caller?: string) {
+function run(words: readonly string[], input = "", more: Readonly<Record<string, string>> = {}) {
   const command = join(import.meta.dirname, "screen-feedback.ts");
   const { INIT_CWD: _own, ...env } = process.env;
   const { status, stdout } = spawnSync(process.execPath, [command, ...words], {
     cwd: folder,
-    env: { ...env, XDG_STATE_HOME: join(folder, "state"), ...(caller && { INIT_CWD: caller }) },
+    env: { ...env, XDG_STATE_HOME: join(folder, "state"), ...more },
     input,
     encoding: "utf8",
   });
@@ -29,6 +29,8 @@ test("a wrong request says what is right, before anything starts", () => {
     [["answer", "1", "done", "It", "is", "wider"], /in quotes/],
     [["answer", "-"], /\[\{"number":1/, '[{"number":1,"status":"done"},{"number":2}'],
     [["answer", "-"], /comment 2/, '[{"number":1,"status":"done"},{"number":2}]'],
+    [["answer", "-"], /no "text"/, '[{"number":1,"status":"done","text":"It is wider"}]'],
+    [["answer", "-"], /looks like/, "[null]"],
     [["ack"], /in the answer of listen/],
     [["open"], /http:\/\/localhost/],
     [["open", "localhost:5173"], /http:\/\/localhost/],
@@ -59,9 +61,20 @@ test("without a session nothing waits", () => {
 
 test("started through npm, the folder of the caller counts", () => {
   const caller = mkdtempSync(join(folder, "caller-"));
-  const storeOf = (from?: string): string => JSON.parse(run(["comments"], "", from).stdout).store;
+  const storeOf = (from?: string): string =>
+    JSON.parse(run(["comments"], "", from ? { INIT_CWD: from } : {}).stdout).store;
   assert.notEqual(storeOf(caller), storeOf());
   assert.equal(storeOf(folder), storeOf());
+});
+
+test("without a browser the agent learns that something is missing here", () => {
+  const { status, stdout } = run(["open", "http://127.0.0.1:1"], "", {
+    PLAYWRIGHT_BROWSERS_PATH: folder,
+    XDG_STATE_HOME: join(folder, "without"),
+  });
+  run(["close"], "", { XDG_STATE_HOME: join(folder, "without") });
+  assert.equal(status, 3);
+  assert.match(JSON.parse(stdout).refused, /not installed/);
 });
 
 test("a question leaves nothing behind", () => {

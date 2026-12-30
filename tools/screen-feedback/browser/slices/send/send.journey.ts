@@ -32,7 +32,13 @@ export const sendJourney: Journey = {
     await run(["ack", id]);
     assert.deepEqual((await run(["listen", "--for", "1"])).answer.waiting, true);
     const { answer } = await run(["open", page.url()]);
-    assert.deepEqual(answer.unfinished, [1, 2]);
+    assert.deepEqual(
+      answer.unfinished.map((one: { number: number; words: string }) => [one.number, one.words]),
+      [
+        [1, "Too small"],
+        [2, "Too dark"],
+      ],
+    );
 
     await person.mark(thing.x, thing.y);
     await person.write("Still too small");

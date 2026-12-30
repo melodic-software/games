@@ -25,6 +25,12 @@ export const safetyJourney: Journey = {
     await page.keyboard.press("Shift+Tab");
     await page.keyboard.press("Shift+Tab");
     await forgeSend(page);
+    await page.keyboard.down("Enter");
+    await person.seesNoLonger("Add");
+    await page.waitForFunction(() => document.activeElement === document.body);
+    await page.keyboard.up("Enter");
+    await person.sees("Not sent");
+    await person.press("1");
     await person.press("Close");
     await person.sees("QuietlyQuietly");
     assert.deepEqual((await heardBy(page)).slice(before), place.heardOfMark);

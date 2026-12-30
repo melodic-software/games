@@ -43,6 +43,7 @@ export function pointer(host: HTMLElement, session: DocumentSession, signal: Abo
   const cursor = new CSSStyleSheet();
   cursor.replaceSync("* { cursor: crosshair !important; }");
   let isOn = false;
+  let isPressed = false;
   let at = { x: innerWidth / 2, y: innerHeight / 2 };
 
   const elementAt = ({ x, y }: typeof at): Element | undefined =>
@@ -78,6 +79,20 @@ export function pointer(host: HTMLElement, session: DocumentSession, signal: Abo
     });
     rest();
   }
+  // Why: a press that began in the tool, or the second one of a double click, means nothing on the page.
+  function notePress(event: Event): void {
+    if (event.type === "pointerdown") {
+      isPressed = true;
+    } else if (event.type === "mousedown" && (event as MouseEvent).detail > 1) {
+      isPressed = false;
+    }
+  }
+  function release({ button }: PointerEvent): void {
+    if (isPressed && button === 0) {
+      mark();
+    }
+    isPressed = false;
+  }
   function rest(): void {
     around.hidden = true;
     cross.hidden = true;
@@ -106,11 +121,12 @@ export function pointer(host: HTMLElement, session: DocumentSession, signal: Abo
     },
     // Why: a key that is switched off gets a pointer, but no click.
     follow(event: Event): void {
+      notePress(event);
       if (event instanceof PointerEvent && ["pointermove", "pointerup"].includes(event.type)) {
         cross.hidden = true;
         aim({ x: event.clientX, y: event.clientY });
-        if (event.type === "pointerup" && event.button === 0) {
-          mark();
+        if (event.type === "pointerup") {
+          release(event);
         }
       }
       if (event.type !== "pointerdown" && event.cancelable) {

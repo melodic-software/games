@@ -21,9 +21,17 @@ export interface Storage {
 
 export type Presence =
   { readonly isListening: true } | { readonly isListening: false; readonly lastHeard?: string };
+/** What the person is writing. */
+export interface Writing {
+  readonly item: Comment | Reply;
+  /** All its marks are one click, which the next click may correct. */
+  readonly isOneClick: boolean;
+}
 export interface Snapshot extends Stored {
   readonly presence: Presence;
   readonly isEditorOpen: boolean;
+  /** What the document before this one was writing. */
+  readonly writing?: Writing;
   /** The tool that is active in every document of the tab. */
   readonly tool?: string;
   /** What the person did last in this tab, in all its documents. The oldest comes first. */
@@ -58,8 +66,8 @@ export type Push =
 export interface PersonSession {
   /** Tells what is there now and everything after it, until the signal ends it. */
   open(hear: (push: Push) => void, signal: AbortSignal): void;
-  /** The editor closes with the signal, so with its document at the latest. */
-  openEditor(signal: AbortSignal): void;
+  /** Undefined: the editor is closed. The tab remembers it, so the next document can go on with it. */
+  setWriting(writing: Writing | undefined): void;
   /** Starts the tool in every document of the tab, or ends it. */
   useTool(tool: string | undefined): void;
   /** From a frame to the document with the editor. */

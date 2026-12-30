@@ -23,8 +23,12 @@ export const threadJourney: Journey = {
     await person.write("A round one");
     await page.keyboard.press("Control+Enter");
     const { answer: replied } = await run(["listen"]);
-    assert.deepEqual(replied.batches[0].comments, [{ number: 1, reply: "A round one" }]);
-    assert.equal((await run(["answer", "1", "done"])).exitCode, 1, "the reply was not read yet");
+    const [{ number, words, reply, about }] = replied.batches[0].comments;
+    assert.deepEqual([number, words, reply], [1, "This is wrong", "A round one"]);
+    assert.match(about, place.about);
+    const early = await run(["answer", "1", "done"]);
+    assert.equal(early.exitCode, 1, "the reply was not read yet");
+    assert.match(early.answer.next, / listen /);
 
     await run(["ack", replied.batches[0].id]);
     await run(["answer", "1", "done", "It is round now"]);

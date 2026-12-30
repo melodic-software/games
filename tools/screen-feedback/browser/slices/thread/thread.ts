@@ -1,8 +1,7 @@
 import { make } from "@melodic-software/design-system";
 
-import type { Comment, Reply } from "#core/generated/feedback-log.ts";
-import { type Status, statusOf, type Thread } from "#core/log.ts";
-import { threadsThatLeft } from "#core/query.ts";
+import type { Status, Thread } from "#core/log.ts";
+import { commentsOnShow, numberIn } from "#core/query.ts";
 import { wordsOf } from "#core/words.ts";
 
 import { nameOfMark } from "../../name-of-mark.ts";
@@ -38,7 +37,7 @@ export const thread: PanelSlice = ({ openThread }) => {
       all.length > answers &&
       state.threads.has(newest.target[0])
     ) {
-      const number = numberedComments.indexOf(newest.target[0]) + 1;
+      const number = numberIn(numberedComments, newest.target[0]);
       const words = wordsOf(newest) || word(`status.${newest["sf:status"]}`);
       news.textContent = word("thread.answered", { number, words });
     }
@@ -79,36 +78,20 @@ const draw = ({ number, name, words, status, answer }: Row, open: () => void): H
     ),
   );
 
-function rowsOf({ unsent, state, numberedComments }: View): Row[] {
-  const left = new Set(threadsThatLeft(state).map(({ comment }) => comment.id));
-  const about = (item: Comment | Reply): string =>
-    item.motivation === "commenting" ? item.id : item.target[0];
-  const row = (comment: Comment, words: string, status: Row["status"], answer?: string): Row => ({
-    id: comment.id,
-    number: numberedComments.indexOf(comment.id) + 1,
-    name: nameOfMark(comment),
-    words,
-    status,
-    ...(answer && { answer }),
-  });
-  const started = new Set(unsent.map(about));
-  const sent = [...state.threads.values()]
-    .filter(({ comment }) => !left.has(comment.id) || started.has(comment.id))
-    .map((one) =>
-      row(
-        one.comment,
-        wordsOf(one.comment),
-        started.has(one.comment.id) ? "unsent" : statusOf(one),
-        lastAnswer(one),
-      ),
-    );
-  const fresh = unsent.flatMap((item) =>
-    item.motivation === "commenting" && !state.threads.has(item.id)
-      ? [row(item, wordsOf(item), "unsent")]
-      : [],
-  );
-  return [...sent, ...fresh].toSorted((one, other) => one.number - other.number);
-}
+const rowsOf = ({ unsent, state, numberedComments }: View): Row[] =>
+  commentsOnShow(state, unsent)
+    .map(({ comment, status, thread: sent }): Row => {
+      const answer = sent && lastAnswer(sent);
+      return {
+        id: comment.id,
+        number: numberIn(numberedComments, comment.id),
+        name: nameOfMark(comment),
+        words: wordsOf(comment),
+        status,
+        ...(answer && { answer }),
+      };
+    })
+    .toSorted((one, other) => one.number - other.number);
 
 function lastAnswer({ messages }: Thread): string | undefined {
   const last = messages.findLast(({ by }) => by === "agent");

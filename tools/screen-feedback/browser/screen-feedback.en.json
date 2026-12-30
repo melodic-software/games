@@ -6,6 +6,7 @@
   "write.hint": "Say what you want",
   "write.name": "About the whole page",
   "write.notKept": "Not kept. It is only in this field until you type again.",
+  "write.notConnected": "Not saved yet. Leave this page open until the agent opens it again.",
   "editor.new": "New comment",
   "editor.comment": "Comment",
   "editor.reply": "Reply",
@@ -17,7 +18,7 @@
   "send.all": "Send all",
   "send.failed": "It was not sent. It is kept, so send it again.",
   "refused.nothing": "A comment has no words and no mark yet.",
-  "refused.long": "A comment is too long.",
+  "refused.long": "Comment {$number} is too long.",
   "refused.gone": "The comment it belongs to is gone.",
   "status.unsent": "Not sent",
   "status.sent": "Sent",
@@ -33,5 +34,6 @@
   "presence.listening": "Agent listens",
   "presence.last": "Last heard {$time}",
   "presence.never": "No agent yet",
+  "presence.lost": "Not connected",
   "editor.about": "Comment {$number}"
 }

@@ -44,7 +44,7 @@ export const places: readonly Place[] = [
     path: "/prototype",
     thing: (page) => middleOf(inner(page), "#save"),
     other: (page) => middleOf(inner(page), "h1"),
-    about: /^#save, "\[Save\]"$/,
+    about: /^#save, "\[Save\]", in the frame #design$/,
     heardOfMark: ["pointerdown button", "mousedown button", "click button"],
     document: inner,
   },

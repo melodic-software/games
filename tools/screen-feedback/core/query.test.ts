@@ -12,7 +12,8 @@ import {
   takenBack,
 } from "./fixtures/conversation.ts";
 import { emptyState, merge, type Thread } from "./log.ts";
-import { threadsThatLeft, unfinishedThreads, waitingBatches } from "./query.ts";
+import { commentsOnShow, threadsThatLeft, unfinishedThreads, waitingBatches } from "./query.ts";
+import { wordsOf } from "./words.ts";
 
 const state = merge(emptyState, [
   sent(10, comment(1, "Wider"), comment(2, "Slow"), comment(3, "Blue"), comment(6, "Old")),
@@ -51,4 +52,18 @@ test("a finished conversation leaves with the next batch and comes back with new
     id(3),
     id(6),
   ]);
+});
+
+test("a page shows what is not sent in its newest words, and brings back what it is about", () => {
+  const unsent = [comment(4, "Newest words", { modified: at(6) }), reply(8, 1), comment(9, "New")];
+  assert.deepEqual(
+    commentsOnShow(state, unsent).map((one) => [wordsOf(one.comment), one.status]),
+    [
+      ["Wider", "unsent"],
+      ["Slow", "question"],
+      ["Blue", "sent"],
+      ["Newest words", "unsent"],
+      ["New", "unsent"],
+    ],
+  );
 });

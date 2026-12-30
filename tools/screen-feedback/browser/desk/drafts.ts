@@ -1,77 +1,112 @@
 import { withMark } from "../../core/compose.ts";
-import type { Box, FrameMark } from "../../core/contracts.ts";
+import type { FrameMark } from "../../core/contracts.ts";
 import type { Comment, Reply } from "../../core/generated/feedback-log.ts";
-import type { DocumentSession } from "../../core/wire.ts";
+import type { DocumentSession, LeftBehind } from "../../core/wire.ts";
 import { withWords, wordsOf } from "../../core/words.ts";
-import { wordsForPerson } from "../refused-words.ts";
 import type { Draft, Drafts } from "../slice.ts";
+import { word } from "../strings.ts";
 
 interface Given {
   readonly session: DocumentSession;
-  readonly isKept: (id: string) => boolean;
+  readonly kept: (id: string) => Comment | Reply | undefined;
+  readonly isLost: () => boolean;
+  readonly explain: (error: unknown) => string;
   readonly changed: () => void;
-  readonly notKept: () => void;
+}
+interface OwnDrafts extends Drafts {
+  mark(made: FrameMark): void;
+  adopt(item: Comment | Reply): void;
+  bringBack(): void;
+  leftBehind(): LeftBehind;
 }
 
-export function openDrafts({ session, isKept, changed, notKept }: Given) {
+export function openDrafts({ session, kept, isLost, explain, changed }: Given): OwnDrafts {
+  const unsaved = new Map<string, Comment | Reply>();
   let draft: Draft | undefined;
-  let open: AbortController | undefined;
-  const waiting = new Map<string, Comment | Reply>();
+  let lastClosed: Draft | undefined;
   let saving: Promise<void> | undefined;
+  let hasFailed = false;
 
   function set(next: Draft | undefined): void {
     draft = next;
-    if (next && !open) {
-      open = new AbortController();
-      session.openEditor(open.signal);
-    } else if (!next) {
-      open?.abort();
-      open = undefined;
-    }
+    session.setWriting(next && { item: next.item, isOneClick: next.isOneClick });
     changed();
   }
 
+  const nextUnsaved = (): Comment | Reply | undefined => unsaved.values().next().value;
   async function saveAll(): Promise<void> {
-    for (const [id, item] of waiting) {
-      waiting.delete(id);
-      await session.keep(item);
+    try {
+      for (let item = nextUnsaved(); item; item = nextUnsaved()) {
+        await session.keep(item);
+        if (unsaved.get(item.id) === item) {
+          unsaved.delete(item.id);
+        }
+      }
+      hasFailed = false;
+      changed();
+    } catch {
+      hasFailed = true;
+      bringBack();
+    } finally {
+      saving = undefined;
     }
   }
   function keep(item: Comment | Reply): void {
-    waiting.set(item.id, item);
-    saving ??= saveAll()
-      .catch(notKept)
-      .finally(() => {
-        saving = undefined;
-      });
+    unsaved.set(item.id, item);
+    saving ??= saveAll();
   }
-  const saysSomething = ({ item }: Draft): boolean => wordsOf(item).trim() !== "";
+  function bringBack(): void {
+    if (!draft && lastClosed && unsaved.has(lastClosed.item.id)) {
+      set(lastClosed);
+    } else {
+      changed();
+    }
+  }
+  const saysSomething = (item: Comment | Reply): boolean => wordsOf(item).trim() !== "";
 
-  async function leave(last: Draft): Promise<void> {
-    const isEmpty = !saysSomething(last);
-    if (isEmpty) {
-      waiting.delete(last.item.id);
+  async function leave(last: Draft): Promise<boolean> {
+    const { item } = last;
+    lastClosed = last;
+    if (!saysSomething(item)) {
+      unsaved.delete(item.id);
     }
     await saving;
-    if (isEmpty && isKept(last.item.id)) {
-      await session.drop(last.item.id);
+    if (!saysSomething(item) && kept(item.id)) {
+      await session.drop(item.id);
     }
+    return !unsaved.has(item.id);
   }
-  async function close(): Promise<void> {
+  async function close(): Promise<boolean> {
     const last = draft;
-    if (last) {
-      set(undefined);
-      await leave(last);
+    if (!last) {
+      await saving;
+      return unsaved.size === 0;
     }
+    if (isLost() && unsaved.has(last.item.id) && saysSomething(last.item)) {
+      return false;
+    }
+    set(undefined);
+    return leave(last);
   }
 
-  const drafts: Drafts & { mark(made: FrameMark): void } = {
+  return {
     now: () => draft,
-    begin(item, box) {
+    trouble() {
+      if (unsaved.size === 0) {
+        return "";
+      }
+      if (isLost()) {
+        return word("write.notConnected");
+      }
+      return hasFailed ? word("write.notKept") : "";
+    },
+    begin(next) {
+      const { item } = next;
       if (draft?.item.id !== item.id) {
         void close();
-        set({ item, isOneClick: false, ...(box && { box }) });
-        if (wordsOf(item).trim() !== "" && !isKept(item.id)) {
+        set(next);
+        const stored = kept(item.id);
+        if (saysSomething(item) && (!stored || wordsOf(stored) !== wordsOf(item))) {
           keep(item);
         }
       }
@@ -82,20 +117,20 @@ export function openDrafts({ session, isKept, changed, notKept }: Given) {
       }
       const item = withWords(draft.item, words);
       set({ ...draft, item });
-      if (words.trim() !== "" || isKept(item.id)) {
+      if (words.trim() !== "" || kept(item.id)) {
         keep(item);
       }
     },
-    mark({ mark, gesture, box }: FrameMark) {
+    mark({ mark, gesture, box }) {
       const editing =
         draft?.item.motivation === "commenting" ? { ...draft, comment: draft.item } : undefined;
       const { comment, isOneClick } = withMark(editing, mark, gesture);
       const last = draft;
-      set({ item: comment, isOneClick, box: box satisfies Box });
+      set({ item: comment, isOneClick, box });
       if (last && last.item.id !== comment.id) {
         void leave(last);
       }
-      if (wordsOf(comment).trim() !== "") {
+      if (saysSomething(comment)) {
         keep(comment);
       }
     },
@@ -106,17 +141,25 @@ export function openDrafts({ session, isKept, changed, notKept }: Given) {
         return undefined;
       }
       keep(last.item);
+      await saving;
+      if (unsaved.has(last.item.id)) {
+        return undefined;
+      }
       try {
-        await saving;
         await session.send([last.item.id]);
       } catch (error) {
-        return wordsForPerson(error);
+        return explain(error);
       }
       if (draft?.item.id === last.item.id) {
         set(undefined);
       }
       return undefined;
     },
+    adopt: keep,
+    bringBack,
+    leftBehind: () => ({
+      unsaved: [...unsaved.values()],
+      ...(draft && { writing: { item: draft.item, isOneClick: draft.isOneClick } }),
+    }),
   };
-  return drafts;
 }

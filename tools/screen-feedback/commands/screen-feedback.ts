@@ -10,18 +10,21 @@ import { findStore, knownStores, makeStore, type Store, storeIn } from "../node/
 import { exitCodes, type Request, type Response, refusal, type Said } from "../node/requests.ts";
 
 const statuses = ["working", "done", "declined", "question"] as const;
+const example = '{"number":1,"status":"done","words":"Made it wider"}';
 const help = `A person points at a running page and says what is wrong; you answer, and they see it there.
 
   screen-feedback open <address or file> [--join <browser>]
       Shows the page with the tool in a window for the person. The next page opens in the same tab.
+      A page that is shown already is not loaded again: the person reloads it, and loses no words.
       --join uses a browser that is already open: its debugging address (http://127.0.0.1:9222),
       or the "endpoint" that "playwright-cli list --all --json" shows for a session.
   screen-feedback listen [--for <seconds>]
-      Waits until the person sends something, prints all that waits, and ends. It changes nothing,
+      Waits until the person sends something, prints all that waits, and ends. It changes no comment,
       so it may be stopped and started again. With --for it ends after that time in any case.
+      One listens at a time: a new one ends the one before.
   screen-feedback ack <batch>
       Says that you have read a batch. Until then it comes again.
-  screen-feedback answer <number> <working|done|declined|question> [words] [--decision <words>]
+  screen-feedback answer <number> <working|done|declined|question> [words]
       Shows your answer beside the comment. A question and a refusal need words.
   screen-feedback answer <file or ->
       Several at once, all or none: [{"number":1,"status":"done","words":"Made it wider"}]
@@ -46,7 +49,6 @@ function readArguments() {
         store: { type: "string" },
         join: { type: "string" },
         for: { type: "string" },
-        decision: { type: "string" },
         help: { type: "boolean", short: "h" },
       },
     });
@@ -79,21 +81,32 @@ function numberOf(given: unknown, name: string): number {
 }
 
 function saidOf(given: Readonly<Record<string, unknown>>): Said {
-  const { status, words, decision } = given;
+  const { status, words } = given;
   const number = numberOf(given.number, "The number of a comment");
   const known = statuses.find((one) => one === status);
   if (!known) {
     throw new WrongRequest(`Say how it stands with comment ${number}: ${statuses.join(", ")}.`);
   }
   const said = typeof words === "string" ? words.trim() : "";
-  const kept = typeof decision === "string" ? { decision } : {};
   if (known === "working" || known === "done") {
-    return { number, status: known, ...(said && { words: said }), ...kept };
+    return { number, status: known, ...(said && { words: said }) };
   }
   if (!said) {
     throw new WrongRequest(`"${known}" for comment ${number} needs words that say why.`);
   }
-  return { number, status: known, words: said, ...kept };
+  return { number, status: known, words: said };
+}
+
+function lineOf(given: unknown): Said {
+  if (typeof given !== "object" || given === null) {
+    throw new WrongRequest(`Each answer looks like ${example}, not ${JSON.stringify(given)}.`);
+  }
+  // Why: words under another name would be lost, and nobody would say so.
+  const unknown = Object.keys(given).find((name) => !["number", "status", "words"].includes(name));
+  if (unknown !== undefined) {
+    throw new WrongRequest(`An answer has no "${unknown}". It has number, status and words.`);
+  }
+  return saidOf(given as Record<string, unknown>);
 }
 
 async function readAnswers(from: string): Promise<Some<Said>> {
@@ -103,13 +116,11 @@ async function readAnswers(from: string): Promise<Some<Said>> {
   try {
     list = JSON.parse(given);
   } catch {
-    throw new WrongRequest('The answers are a list in JSON: [{"number":1,"status":"done"}].');
+    throw new WrongRequest(`The answers are a list in JSON: [${example}].`);
   }
-  const [first, ...rest] = Array.isArray(list) ? list.map(saidOf) : [];
+  const [first, ...rest] = Array.isArray(list) ? list.map(lineOf) : [];
   if (!first) {
-    throw new WrongRequest(
-      'The answers are a list with at least one: [{"number":1,"status":"done"}].',
-    );
+    throw new WrongRequest(`The answers are a list with at least one: [${example}].`);
   }
   return [first, ...rest];
 }
@@ -150,11 +161,7 @@ async function requestOf(words: readonly string[], options: Options): Promise<Re
         return { word, answers: await readAnswers(first) };
       }
       only(3);
-      const { decision } = options;
-      return {
-        word,
-        answers: [saidOf({ number: first, status: second, words: others[0], decision })],
-      };
+      return { word, answers: [saidOf({ number: first, status: second, words: others[0] })] };
     }
     case "comments":
       only(1);
@@ -186,7 +193,7 @@ async function run(store: Store, request: Request): Promise<Response> {
   }
   if (response === "died") {
     return refusal(
-      "The session was stopped from outside, perhaps with the command that opened it. Nothing that was said is lost. Open the page again, and keep that command running if your sandbox ends what it started.",
+      "The session was stopped from outside, perhaps with the command that opened it. What was stored is safe. Words that the person wrote since then are still on the page if its browser is open: open the same page again, and they are taken over. Keep that command running if your sandbox ends what it started.",
       undefined,
       exitCodes.missingHere,
     );

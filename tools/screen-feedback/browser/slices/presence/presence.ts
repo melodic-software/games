@@ -14,9 +14,11 @@ export const presence: PanelSlice = () => {
   return {
     node,
     place: "header",
-    show({ presence: now }) {
-      node.toggleAttribute("data-listening", now.isListening);
-      if (now.isListening) {
+    show({ presence: now, isLost }) {
+      node.toggleAttribute("data-listening", now.isListening && !isLost);
+      if (isLost) {
+        say(node, word("presence.lost"));
+      } else if (now.isListening) {
         say(node, word("presence.listening"));
       } else if (now.lastHeard) {
         say(

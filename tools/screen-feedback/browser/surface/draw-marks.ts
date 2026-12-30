@@ -11,6 +11,9 @@ export interface Mark {
 }
 const apart = 4;
 
+const isInWindow = ({ left, top, right, bottom }: DOMRect): boolean =>
+  right >= 0 && bottom >= 0 && left <= innerWidth && top <= innerHeight;
+
 /** Shows all marks of this document, and keeps them at their places. */
 export function markLayer(): {
   node: HTMLElement;
@@ -31,7 +34,7 @@ export function markLayer(): {
       const now = resolve(mark.spot);
       outline.hidden = now === undefined;
       if (pin) {
-        pin.hidden = now === undefined;
+        pin.hidden = now === undefined || !isInWindow(now.box);
       }
       if (now) {
         const { x, y, width, height } = now.box;

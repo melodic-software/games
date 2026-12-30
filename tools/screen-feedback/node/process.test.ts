@@ -15,10 +15,12 @@ test("without a page the session ends by itself, and says so to who listens", li
   t.after(() => rmSync(folder, { recursive: true, force: true }));
   const store = storeIn(folder);
   const started = Promise.withResolvers<void>();
-  const running = runProcess(store, { started: started.resolve, idle: 100 });
+  const running = runProcess(store, { started: started.resolve, idle: 1000 });
   await started.promise;
   const heard = await callProcess(store, { word: "listen" });
-  assert.deepEqual(heard, { exitCode: 0, answer: { ended: true } });
+  assert.ok(typeof heard === "object");
+  assert.equal(heard.answer.ended, true);
+  assert.match(String(heard.answer.note), /^No page was open/);
   await running;
   assert.equal(await callProcess(store, { word: "comments" }), "never started");
 });

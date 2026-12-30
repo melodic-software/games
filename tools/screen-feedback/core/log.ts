@@ -92,7 +92,8 @@ function timesOf(fact: Fact): string[] {
   }
 }
 
-const threadIdOf = (item: Comment | Reply): string =>
+/** The comment that an item is, or that it replies to. */
+export const threadIdOf = (item: Comment | Reply): string =>
   item.motivation === "commenting" ? item.id : item.target[0];
 const versionOf = (item: Comment | Reply): string => item.modified ?? item.created;
 

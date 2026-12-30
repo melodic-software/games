@@ -1,4 +1,4 @@
-import type { Page } from "playwright-core";
+import type { Frame, Page } from "playwright-core";
 
 import type { Point } from "./places.ts";
 
@@ -21,6 +21,12 @@ export interface Person {
   isEmpty(field: string): Promise<void>;
   /** Waits until the editor stands beside this point, and does not cover it. */
   isAt(field: string, point: Point, gap: number): Promise<void>;
+  /** Waits until the editor stands in the window with its whole width. */
+  isInWindow(field: string): Promise<void>;
+  /** The numbers that stand on the page. */
+  numbers(): Promise<string[]>;
+  /** Waits until there is one. */
+  showsNumbers(): Promise<void>;
   /** Waits until a key that can stay down is up. */
   isOff(name: string): Promise<void>;
   /** Waits until the tool shows these words. */
@@ -45,9 +51,9 @@ function hostIn(node: Node_): Node_ | undefined {
   return undefined;
 }
 
-/** Someone who sees the window and has a mouse and keys. Only the driver can look into a closed root. */
-export async function personAt(page: Page): Promise<Person> {
-  const driver = await page.context().newCDPSession(page);
+/** Someone who sees the window and has a mouse and keys. Only the driver can look into a closed root. Give a frame to look at the tool in it. */
+export async function personAt(page: Page, looksAt: Page | Frame = page): Promise<Person> {
+  const driver = await page.context().newCDPSession(looksAt);
 
   async function call(source: string): Promise<unknown> {
     const { root } = await driver.send("DOM.getDocument", { depth: -1, pierce: true });
@@ -111,6 +117,12 @@ export async function personAt(page: Page): Promise<Person> {
             frame.waitForFunction(() => getComputedStyle(document.body).cursor === "crosshair"),
           ),
       );
+      // Why: the browser sends a click to the page around a frame until both have painted the frame.
+      for (const frame of page.frames().toReversed()) {
+        await frame.evaluate(
+          () => new Promise((seen) => requestAnimationFrame(() => requestAnimationFrame(seen))),
+        );
+      }
       await page.mouse.move(x, y);
       await page.mouse.click(x, y);
       await person.sees("Add");
@@ -132,6 +144,25 @@ export async function personAt(page: Page): Promise<Person> {
         })()`,
         `${field} is beside ${x}, ${y}`,
       )),
+    isInWindow: async (field) =>
+      void (await settles(
+        `(() => {${keyNamed(field)}
+          const { left, right } = key.closest(".editor").getBoundingClientRect();
+          return left >= 0 && right <= innerWidth;
+        })()`,
+        `${field} is in the window`,
+      )),
+    showsNumbers: async () =>
+      void (await settles(
+        '[...root.querySelectorAll(".pin")].some((one) => one.checkVisibility())',
+        "A number",
+      )),
+    numbers: () =>
+      person.look((root) =>
+        [...root.querySelectorAll(".pin")]
+          .filter((pin) => pin.checkVisibility())
+          .map((pin) => pin.textContent),
+      ),
     isOff: async (name) =>
       void (await settles(
         `[...root.querySelectorAll('[aria-pressed="false"]')].some((one) => one.innerText.includes(${JSON.stringify(name)}))`,

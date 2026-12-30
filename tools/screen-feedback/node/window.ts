@@ -12,12 +12,19 @@ interface OpenWindow {
   readonly context: BrowserContext;
   readonly cleanUp: AsyncDisposableStack;
 }
+export interface Shown {
+  /** The page was there before, and was not loaded again. */
+  readonly wasOpen: boolean;
+}
 
 /** The browser that the person works in: one of its own, or one that is already there. */
 export function windowOfPerson({ openTab, changed }: Given) {
   const scripts = makeScripts();
   const tabs = new Map<Page, Promise<TabOfPerson>>();
+  // Why: the scripts of a page that was there before the tool hear the keys first, and the agent is told so.
+  const late = new Set<Page>();
   let opened: Promise<OpenWindow> | undefined;
+  let joined: string | undefined;
   let lastUsed: Page | undefined;
 
   function take(page: Page): Promise<TabOfPerson> {
@@ -28,11 +35,14 @@ export function windowOfPerson({ openTab, changed }: Given) {
     const used = (): void => {
       lastUsed = page;
     };
-    const tab = scripts.then((ready) => putToolInto(page, ready, { person: openTab(), used }));
+    const shown = (isLate: boolean): void => void late[isLate ? "add" : "delete"](page);
+    const person = openTab();
+    const tab = scripts.then((ready) => putToolInto(page, ready, { person, used, shown }));
     tabs.set(page, tab);
     changed(tabs.size);
     page.once("close", () => {
       tabs.delete(page);
+      late.delete(page);
       lastUsed = lastUsed === page ? [...tabs.keys()].at(-1) : lastUsed;
       changed(tabs.size);
     });
@@ -60,7 +70,10 @@ export function windowOfPerson({ openTab, changed }: Given) {
   }
 
   async function currentWindow(join: string | undefined): Promise<OpenWindow> {
-    opened ??= openWindow(join);
+    if (!opened) {
+      joined = join;
+      opened = openWindow(join);
+    }
     try {
       return await opened;
     } catch (error) {
@@ -71,7 +84,9 @@ export function windowOfPerson({ openTab, changed }: Given) {
 
   return {
     address: (): string | undefined => lastUsed?.url(),
-    async show(address: string, join?: string): Promise<{ readonly cameLate: boolean }> {
+    isLate: (): boolean => lastUsed !== undefined && late.has(lastUsed),
+    canJoin: (join: string): boolean => opened === undefined || joined === join,
+    async show(address: string, join?: string): Promise<Shown> {
       const { context } = await currentWindow(join);
       const shown = lastUsed ?? context.pages().find((page) => page.url() === address);
       const page = shown ?? (await context.newPage());
@@ -79,8 +94,12 @@ export function windowOfPerson({ openTab, changed }: Given) {
       await take(page);
       lastUsed = page;
       if (page.url() === address) {
-        return { cameLate: !isKnown };
+        if (!isKnown) {
+          late.add(page);
+        }
+        return { wasOpen: true };
       }
+      late.delete(page);
       try {
         await page.goto(address, { waitUntil: "domcontentloaded" });
       } catch (error) {
@@ -89,7 +108,7 @@ export function windowOfPerson({ openTab, changed }: Given) {
         }
         throw error;
       }
-      return { cameLate: false };
+      return { wasOpen: false };
     },
     async close(): Promise<void> {
       await Promise.allSettled([...tabs.values()].map(async (tab) => (await tab).leave()));

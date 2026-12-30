@@ -6,7 +6,7 @@ const gap = 40;
 
 export const pointJourney: Journey = {
   name: "a mark opens the editor beside it, and the world waits",
-  async go({ page, person, place }) {
+  async go({ page, person, place, run }) {
     await page.keyboard.press("Alt+Shift+KeyF");
     const other = await place.other(page);
     const thing = await place.thing(page);
@@ -23,6 +23,16 @@ export const pointJourney: Journey = {
     await page.keyboard.press("Enter");
     await person.sees("Add");
     await page.keyboard.press("Escape");
+    await person.seesNoLonger("Add");
+
+    await person.mark(other.x, other.y);
+    await person.mark(thing.x, thing.y);
+    await person.isAt("Comment", thing, gap);
+    await person.write("Only this");
+    await page.keyboard.press("Control+Enter");
+    const [{ comments }] = (await run(["listen"])).answer.batches;
+    assert.equal(comments[0].target.length, 1, "the second click corrects the first");
+    assert.match(comments[0].about, place.about);
     await person.seesNoLonger("Add");
     await page.keyboard.press("Escape");
     await person.isOff("Point");

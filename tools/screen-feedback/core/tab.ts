@@ -1,26 +1,21 @@
 import type { Some } from "./annotation.ts";
-import type { FrameMark, Push, Snapshot } from "./contracts.ts";
+import type { FrameMark, Push, Snapshot, Writing } from "./contracts.ts";
 import type { Action } from "./generated/feedback-log.ts";
 import { limits } from "./limits.ts";
 
 /** What belongs to one tab of the browser. It outlives the documents in the tab and is not stored. */
 export function newTab() {
   const documents = new Set<(push: Push) => void>();
-  let editor: AbortSignal | undefined;
+  let writing: Writing | undefined;
   let tool: string | undefined;
   let actions: readonly Action[] = [];
 
-  const isEditorOpen = (): boolean => editor !== undefined;
+  const isEditorOpen = (): boolean => writing !== undefined && documents.size > 0;
 
   function tell(push: Push): void {
     for (const hear of documents) {
       hear(push);
     }
-  }
-
-  function setEditor(now: AbortSignal | undefined): void {
-    editor = now;
-    tell({ type: "editor", isOpen: isEditorOpen() });
   }
 
   return {
@@ -29,24 +24,24 @@ export function newTab() {
     open(
       hear: (push: Push) => void,
       signal: AbortSignal,
-      shared: Omit<Snapshot, "isEditorOpen" | "tool" | "actions">,
+      shared: Omit<Snapshot, "isEditorOpen" | "writing" | "tool" | "actions">,
     ): void {
+      documents.add(hear);
       const own = {
         isEditorOpen: isEditorOpen(),
         actions,
+        ...(writing && { writing }),
         ...(tool !== undefined && { tool }),
       };
       hear({ type: "snapshot", snapshot: { ...shared, ...own } });
-      documents.add(hear);
       whenEnded(signal, () => documents.delete(hear));
     },
-    openEditor(signal: AbortSignal): void {
-      setEditor(signal);
-      whenEnded(signal, () => {
-        if (editor === signal) {
-          setEditor(undefined);
-        }
-      });
+    setWriting(next: Writing | undefined): void {
+      const wasOpen = isEditorOpen();
+      writing = next;
+      if (isEditorOpen() !== wasOpen) {
+        tell({ type: "editor", isOpen: isEditorOpen() });
+      }
     },
     useTool(next: string | undefined): void {
       tool = next;

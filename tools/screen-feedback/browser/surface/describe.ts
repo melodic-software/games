@@ -2,6 +2,7 @@ import { withoutSecrets } from "../../core/address.ts";
 import { newId } from "../../core/annotation.ts";
 import type { Spot } from "../../core/generated/feedback-log.ts";
 import { quoteOf } from "../../core/moment.ts";
+import type { FrameHere } from "../../core/wire.ts";
 
 interface Point {
   readonly x: number;
@@ -37,6 +38,13 @@ export function describe(element: Element, point: Point): Omit<Spot, "state"> {
   };
 }
 
+/** Says which of its frames a page means. The address of what stands in it can be the same in two of them. */
+export const describeFrame = (element: Element): FrameHere => ({
+  type: "SpecificResource",
+  source: addressHere(),
+  selector: [{ type: "CssSelector", value: selectorOf(element) }],
+});
+
 const isOnlySurface = (element: Element, hasQuote: boolean): boolean =>
   element.matches(drawn) ||
   (!hasQuote && element.childElementCount > 0) ||
@@ -71,7 +79,9 @@ function selectorOf(element: Element): string {
     }
     const { localName, parentElement } = at;
     const same = [...(parentElement?.children ?? [])].filter((one) => one.localName === localName);
-    const nth = same.length > 1 ? `:nth-of-type(${same.indexOf(at) + 1})` : "";
+    // Why: a frame that is added later must not change what the one before it is called.
+    const isNumbered = same.length > 1 || localName === "iframe";
+    const nth = isNumbered ? `:nth-of-type(${same.indexOf(at) + 1})` : "";
     steps.unshift(`${CSS.escape(localName)}${nth}`);
   }
   return steps.join(" > ");

@@ -1,18 +1,16 @@
 import { hasMark } from "../core/compose.ts";
-import type { Box, Snapshot } from "../core/contracts.ts";
-import type { Comment, Reply } from "../core/generated/feedback-log.ts";
+import type { Box, Snapshot, Writing } from "../core/contracts.ts";
 import type { State } from "../core/log.ts";
 import type { DocumentSession } from "../core/wire.ts";
 
 /** What everybody knows now. */
 export interface View extends Snapshot {
   readonly state: State;
+  /** The program does not answer, so nothing is stored and no tool is active. */
+  readonly isLost: boolean;
 }
 /** What the person is writing. There is at most one in a tab. */
-export interface Draft {
-  readonly item: Comment | Reply;
-  /** All its marks are one click, which the next click may correct. */
-  readonly isOneClick: boolean;
+export interface Draft extends Writing {
   /** Where its mark is on the page, once it has one. */
   readonly box?: Box;
 }
@@ -22,10 +20,12 @@ export const isAboutPage = ({ item }: Draft): boolean =>
 /** The one draft. Whatever is written is kept at once, so nothing is lost with the page. */
 export interface Drafts {
   now(): Draft | undefined;
-  begin(item: Comment | Reply, box?: Box): void;
+  /** Why what is written is not kept, for the person. Empty: it is kept. */
+  trouble(): string;
+  begin(draft: Draft): void;
   write(words: string): void;
-  /** Leaves it with the others that are not sent, unless it says nothing. Settles when it is there. */
-  close(): Promise<void>;
+  /** Leaves it with the others that are not sent, unless it says nothing. False: it could not be kept, and is still open. */
+  close(): Promise<boolean>;
   /** Sends it now. The result says why it could not be. */
   send(): Promise<string | undefined>;
 }
@@ -36,6 +36,8 @@ export interface Desk {
   readonly drafts: Drafts;
   /** Opens the editor for a comment that is not sent, or for a reply. */
   openThread(comment: string): void;
+  /** Says to the person why something was not sent. */
+  explain(error: unknown): string;
 }
 /** What a slice adds to the panel. */
 export interface Contribution {

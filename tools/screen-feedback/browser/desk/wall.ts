@@ -77,9 +77,13 @@ function copyOf(event: Event): Event {
   return new kind(event.type, { ...given, ...more, ...ranges, ...about });
 }
 
+const keysThatLeave: readonly string[] = ["Tab", "Escape"];
+const pointer = "pointer";
+
 interface Given {
   readonly host: HTMLElement;
   readonly root: ShadowRoot;
+  readonly takesShortcut: (event: KeyboardEvent) => boolean;
   readonly takesKey: (event: KeyboardEvent) => boolean;
   readonly takesPointer: (event: Event) => boolean;
   readonly signal: AbortSignal;
@@ -90,8 +94,9 @@ interface Given {
  * because the tool starts before the page. It stops the event and gives a copy to the tool, whose
  * root is closed.
  */
-export function buildWall({ host, root, takesKey, takesPointer, signal }: Given): void {
+export function buildWall({ host, root, takesShortcut, takesKey, takesPointer, signal }: Given) {
   const pressedInTool = new Set<string>();
+  const leaving = new Set<string>();
   let hadFocus: Element | null = null;
 
   // Why: a key belongs to where it was pressed, also when the focus moves before it is let go.
@@ -101,7 +106,8 @@ export function buildWall({ host, root, takesKey, takesPointer, signal }: Given)
       return pressedInTool.delete(code);
     }
     if (type === "keydown" && (!repeat || pressedInTool.has(code))) {
-      const isTaken = isInside || takesKey(event);
+      const isShortcut = takesShortcut(event);
+      const isTaken = isShortcut || isInside || takesKey(event);
       pressedInTool[isTaken ? "add" : "delete"](code);
       return isTaken;
     }
@@ -122,6 +128,10 @@ export function buildWall({ host, root, takesKey, takesPointer, signal }: Given)
     if (isInside) {
       return true;
     }
+    // Why: a page that keeps the focus in a dialog would take it back from the tool.
+    if (event instanceof FocusEvent) {
+      return event.type !== "focusin" && event.type !== "focus" && event.relatedTarget === host;
+    }
     // Why: the selection belongs to the document, so its event does not name the tool.
     return event.type === "selectionchange"
       ? root.activeElement !== null
@@ -140,9 +150,24 @@ export function buildWall({ host, root, takesKey, takesPointer, signal }: Given)
     }
   }
 
+  function noteLeaving(event: Event): void {
+    if (event instanceof KeyboardEvent) {
+      const isLeaving = event.type === "keydown" && keysThatLeave.includes(event.key);
+      leaving[isLeaving ? "add" : "delete"](event.code);
+    } else if (event.type === "pointerdown" || event.type === "mousedown") {
+      leaving.add(pointer);
+    } else if (["pointerup", "pointercancel", "mouseup"].includes(event.type)) {
+      leaving.delete(pointer);
+    }
+  }
+
   function guard(event: Event): void {
     const isInside = event.composedPath().includes(host);
-    if (!event.isTrusted || !isForTool(event, isInside)) {
+    if (!event.isTrusted) {
+      return;
+    }
+    noteLeaving(event);
+    if (!isForTool(event, isInside)) {
       return;
     }
     event.stopImmediatePropagation();
@@ -153,4 +178,7 @@ export function buildWall({ host, root, takesKey, takesPointer, signal }: Given)
   for (const type of [...typed, ...pointed, ...onlyStopped]) {
     addEventListener(type, guard, { capture: true, passive: scrolling.includes(type), signal });
   }
+  return {
+    isLeaving: (): boolean => leaving.size > 0,
+  };
 }

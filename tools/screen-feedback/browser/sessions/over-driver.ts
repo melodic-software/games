@@ -1,48 +1,74 @@
 import type { Push } from "../../core/contracts.ts";
 import { Refused } from "../../core/refused.ts";
-import type { DocumentSession, FromDocument, Names, ToDocument } from "../../core/wire.ts";
+import type {
+  Asked,
+  DocumentSession,
+  FrameAround,
+  FromDocument,
+  Names,
+  Outcome,
+  ToDocument,
+} from "../../core/wire.ts";
 
-type Numbered = Extract<FromDocument, { request: number }>;
-type WithoutNumber<One> = One extends unknown ? Omit<One, "request"> : never;
+const patienceMilliseconds = 3000;
+
+interface Given {
+  readonly connected: (isConnected: boolean) => void;
+  readonly framed: (scope: FrameAround) => void;
+}
+interface Waiting extends PromiseWithResolvers<void> {
+  readonly patience: ReturnType<typeof setTimeout>;
+}
 
 /** The session of the person, reached through the program that opened the page. */
-export function sessionOverDriver({ ask, hear: name }: Names, leave: () => void): DocumentSession {
+export function sessionOverDriver(
+  { ask, hear: name }: Names,
+  { connected, framed }: Given,
+): DocumentSession {
+  // Why: an empty page has no scripts, and every new tab begins with one.
+  const isLate = document.documentElement !== null && location.href !== "about:blank";
   const call = Reflect.get(globalThis, ask) as (text: string) => void;
-  const say = (asked: FromDocument): void => call(JSON.stringify(asked));
-  const open = new Map<number, PromiseWithResolvers<void>>();
+  const open = new Map<number, Waiting>();
   const listeners = new Set<(push: Push) => void>();
   let last = 0;
 
-  function request(asked: WithoutNumber<Numbered>): Promise<void> {
+  // Why: the program may have been stopped, and nothing else tells the page. It may also only be slow, so the request stays open.
+  function request(asked: Asked): Promise<void> {
     last += 1;
     const outcome = Promise.withResolvers<void>();
-    open.set(last, outcome);
-    say({ ...asked, request: last } as Numbered);
+    const patience = setTimeout(() => connected(false), patienceMilliseconds);
+    open.set(last, { ...outcome, patience });
+    call(JSON.stringify({ ...asked, request: last } satisfies FromDocument));
     return outcome.promise;
   }
+  const say = (asked: Asked): void => void request(asked).catch(() => undefined);
+
+  function settle(number: number, outcome: Outcome): void {
+    const waiting = open.get(number);
+    open.delete(number);
+    clearTimeout(waiting?.patience);
+    if (outcome.isDone) {
+      waiting?.resolve();
+    } else {
+      const { refused } = outcome;
+      waiting?.reject(
+        refused ? new Refused(refused.reason, refused.about) : new Error("It was not stored."),
+      );
+    }
+  }
   function take(told: ToDocument): void {
+    connected(true);
     switch (told.type) {
       case "push":
         for (const hear of listeners) {
           hear(told.push);
         }
         return;
-      case "leave":
-        leave();
+      case "frame":
+        framed(told.scope);
         return;
-      case "outcome": {
-        const { request: number, outcome } = told;
-        const waiting = open.get(number);
-        open.delete(number);
-        if (outcome.isDone) {
-          waiting?.resolve();
-        } else {
-          const { refused } = outcome;
-          waiting?.reject(
-            refused ? new Refused(refused.reason, refused.about) : new Error("It was not stored."),
-          );
-        }
-      }
+      case "outcome":
+        settle(told.request, told.outcome);
     }
   }
   Object.defineProperty(globalThis, name, {
@@ -56,14 +82,9 @@ export function sessionOverDriver({ ask, hear: name }: Names, leave: () => void)
       signal.addEventListener("abort", () => listeners.delete(hear), {
         once: true,
       });
-      say({ type: "open" });
+      say({ type: "open", isLate });
     },
-    openEditor(signal) {
-      say({ type: "open-editor" });
-      signal.addEventListener("abort", () => say({ type: "close-editor" }), {
-        once: true,
-      });
-    },
+    setWriting: (writing) => say({ type: "writing", ...(writing && { writing }) }),
     useTool: (tool) => say({ type: "tool", ...(tool !== undefined && { tool }) }),
     passMark: (made) => say({ type: "mark", made }),
     keep: (item) => request({ type: "keep", item }),

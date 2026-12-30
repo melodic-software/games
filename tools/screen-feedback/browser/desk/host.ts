@@ -41,7 +41,7 @@ export function openHost(signal: AbortSignal) {
     host.showPopover();
   }
   const removals = new MutationObserver(() => {
-    if (!host.isConnected && !document.querySelector(`[${sign}]`)) {
+    if (!host.isConnected) {
       raise();
     }
   });
@@ -51,10 +51,6 @@ export function openHost(signal: AbortSignal) {
     root,
     screen: { wear },
     open(): void {
-      // Why: a session that was cut off could not take its tool with it.
-      for (const left of document.querySelectorAll(`[${sign}]`)) {
-        left.remove();
-      }
       raise();
       removals.observe(document, { subtree: true, childList: true });
       const isDialog = ({ target }: Event): boolean => target instanceof HTMLDialogElement;

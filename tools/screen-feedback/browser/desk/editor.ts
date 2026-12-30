@@ -1,6 +1,7 @@
 import { cap, make, placeBeside, quietKey, say, windowBox } from "@melodic-software/design-system";
 
-import { statusOf, type Thread } from "../../core/log.ts";
+import { statusOf, type Thread, threadIdOf } from "../../core/log.ts";
+import { numberIn } from "../../core/query.ts";
 import { wordsOf } from "../../core/words.ts";
 import { nameOfMark } from "../name-of-mark.ts";
 import { type Desk, type Draft, isAboutPage, type View } from "../slice.ts";
@@ -62,10 +63,10 @@ export function openEditor(desk: Desk, panel: HTMLElement) {
   }
 
   function showComment({ numberedComments, state }: View, item: Draft["item"]): void {
-    const id = item.motivation === "commenting" ? item.id : item.target[0];
+    const id = threadIdOf(item);
     const thread = state.threads.get(id);
     const comment = item.motivation === "commenting" ? item : thread?.comment;
-    const at = numberedComments.indexOf(id) + 1;
+    const at = numberIn(numberedComments, id);
     number.hidden = at === 0;
     say(number, String(at));
     number.className = `number ${thread ? statusOf(thread) : "unsent"}`;
@@ -74,6 +75,11 @@ export function openEditor(desk: Desk, panel: HTMLElement) {
     field.box.rename(word(item.motivation === "commenting" ? "editor.comment" : "editor.reply"));
     said.hidden = !thread;
     said.replaceChildren(...(thread?.messages ?? []).map(drawMessage));
+  }
+
+  function stop(): void {
+    newSize.disconnect();
+    removeEventListener("resize", place);
   }
 
   return {
@@ -85,14 +91,14 @@ export function openEditor(desk: Desk, panel: HTMLElement) {
       if (isHere) {
         showComment(view, draft.item);
         newSize.observe(node);
+        addEventListener("resize", place);
       } else {
-        newSize.disconnect();
+        stop();
       }
       field.show();
       place();
     },
-    tell: field.box.tell,
-    stop: () => newSize.disconnect(),
+    stop,
   };
 }
 

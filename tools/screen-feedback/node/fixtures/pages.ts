@@ -46,6 +46,29 @@ const nested = `<!doctype html><title>Nested</title>${look}<div style="height: 5
   scrollTo(0, 300);
 </script>`;
 
+const design = `<!doctype html><title>Design</title>${look}<h1>Design</h1><button id="save">Save</button>`;
+const designs = `<!doctype html><title>Two designs</title>${look}
+<iframe sandbox="allow-scripts" style="width: 400px; height: 300px"></iframe>
+<iframe sandbox="allow-scripts" style="width: 400px; height: 300px"></iframe>
+<script>for (const frame of document.querySelectorAll("iframe")) frame.srcdoc = ${JSON.stringify(design).replaceAll("</", String.raw`<\/`)};</script>`;
+
+const long = `<!doctype html><title>Long</title>${look}<button id="save">Save</button><div style="height: 3000px"></div>`;
+
+// Why: component libraries keep the focus in their dialogs in this way.
+const trap = `<!doctype html><title>Trap</title>${listener}${look}
+<div role="dialog"><label>Why <input id="why"></label></div>
+<script>
+  const box = document.querySelector("[role=dialog]");
+  const field = document.querySelector("#why");
+  box.addEventListener("focusout", ({ relatedTarget }) => {
+    if (relatedTarget && !box.contains(relatedTarget)) field.focus();
+  });
+  document.addEventListener("focusin", ({ target }) => {
+    if (!box.contains(target)) field.focus();
+  });
+  field.focus();
+</script>`;
+
 const dialog = `<!doctype html><title>Dialog</title>${look}
 <button id="ask" onclick="document.querySelector('dialog').showModal()">Ask</button>
 <dialog><h1>Really?</h1><button id="yes" onclick="this.closest('dialog').close()">Yes</button></dialog>`;
@@ -56,6 +79,9 @@ const pages: Readonly<Record<string, string>> = {
   "/game": game,
   "/nested": nested,
   "/dialog": dialog,
+  "/designs": designs,
+  "/long": long,
+  "/trap": trap,
   "/next": `<!doctype html><title>Next</title>${look}<h1>Next page</h1><button id="save">Save</button>`,
 };
 

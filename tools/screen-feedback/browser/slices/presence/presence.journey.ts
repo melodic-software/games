@@ -1,3 +1,5 @@
+import assert from "node:assert/strict";
+
 import type { Journey } from "#node/journey.ts";
 
 export const presenceJourney: Journey = {
@@ -7,9 +9,7 @@ export const presenceJourney: Journey = {
     const first = run(["listen"]);
     await person.sees("Agent listens");
     const second = run(["listen", "--for", "1"]);
-    if (!(await first).answer.replaced) {
-      throw new Error("The first one still listens.");
-    }
+    assert.match((await first).answer.note, /taken over/);
     await second;
     await person.sees("Last heard");
   },

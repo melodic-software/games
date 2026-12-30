@@ -84,6 +84,63 @@ test("a mark in frames within frames has its editor beside it", inBrowser, async
   const [{ comments }] = (await run(["listen"])).answer.batches;
   assert.equal(comments[0].page, page.url());
   assert.equal(comments[0].target[0].source, page.frames().at(-1)?.url());
+  assert.equal(comments[0].about.match(/in the frame/g)?.length, 2);
+});
+
+test("of two frames alike only the one that was meant has the mark", inBrowser, async () => {
+  await using cleanUp = new AsyncDisposableStack();
+  const { open, run, site } = await openLoop(cleanUp);
+  const page = await open("/designs?token=Marzipan");
+  const person = await personAt(page);
+  const [, first, second] = page.frames();
+  assert.ok(first && second);
+  const numbersIn = async (): Promise<string[][]> => {
+    const inFrames = await Promise.all([first, second].map((frame) => personAt(page, frame)));
+    await inFrames[1]?.showsNumbers();
+    return Promise.all(inFrames.map((one) => one.numbers()));
+  };
+  await person.press("Point");
+  const save = await middleOf(second.locator("#save"));
+  await person.mark(save.x, save.y);
+  await person.write("This one");
+  await page.keyboard.press("Enter");
+  await person.sees("Not sent");
+  assert.deepEqual(await numbersIn(), [[], ["1"]]);
+
+  const said = [await run(["open", `${site}/next`]), await run(["comments"])];
+  await person.press("Send all");
+  await person.sees("Sent");
+  said.push(await run(["listen"]), await run(["open", page.url()]));
+  assert.match(said[2]?.answer.batches[0].comments[0].about, /in the frame .*:nth-of-type\(2\)$/);
+  assert.equal(JSON.stringify(said).includes("Marzipan"), false);
+});
+
+test("a mark that was scrolled away has no number in the window", inBrowser, async () => {
+  await using cleanUp = new AsyncDisposableStack();
+  const { open } = await openLoop(cleanUp);
+  const page = await open("/long");
+  const person = await personAt(page);
+  await person.press("Point");
+  const save = await middleOf(page.locator("#save"));
+  await person.mark(save.x, save.y);
+  await person.write("Up here");
+  await page.keyboard.press("Enter");
+  await person.showsNumbers();
+  await page.evaluate(() => scrollTo(0, 2000));
+  await page.evaluate(
+    () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+  );
+  assert.deepEqual(await person.numbers(), []);
+});
+
+test("a page that builds itself anew does not lose the tool", inBrowser, async () => {
+  await using cleanUp = new AsyncDisposableStack();
+  const { open } = await openLoop(cleanUp);
+  const page = await open("/page");
+  const person = await personAt(page);
+  await page.evaluate(() => document.querySelector("[data-screen-feedback]")?.remove());
+  await person.sees("Feedback");
+  assert.equal(await page.locator("[data-screen-feedback]").count(), 1);
 });
 
 test("a mark names its row, and nothing that the page calls private", inBrowser, async () => {

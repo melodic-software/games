@@ -120,7 +120,7 @@ export async function openSession(storage: Storage): Promise<{
       const tab = newTab();
       tabs.add(tab);
       return {
-        openEditor: tab.openEditor,
+        setWriting: tab.setWriting,
         useTool: tab.useTool,
         passMark: tab.passMark,
         note: tab.note,

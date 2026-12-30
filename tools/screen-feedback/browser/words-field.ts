@@ -22,13 +22,14 @@ export interface WordsField {
 export function wordsField({ screen, drafts }: Desk, given: Given): WordsField {
   const { name, hint, takes, start } = given;
   let shown: string | undefined;
+  let trouble = "";
   const mine = (): Draft | undefined => {
     const draft = drafts.now();
     return draft && takes(draft) ? draft : undefined;
   };
   function begin(words: string): void {
     if (start && !mine()) {
-      drafts.begin(withWords(start(), words));
+      drafts.begin({ item: withWords(start(), words), isOneClick: false });
     }
   }
   const box = openWritingBox({
@@ -49,7 +50,7 @@ export function wordsField({ screen, drafts }: Desk, given: Given): WordsField {
   });
   const { field } = box;
   async function send(): Promise<void> {
-    box.tell((await drafts.send()) ?? "");
+    box.tell((await drafts.send()) ?? trouble);
   }
   field.addEventListener("focus", () => begin(""));
   field.addEventListener("keydown", (event) => {
@@ -57,7 +58,8 @@ export function wordsField({ screen, drafts }: Desk, given: Given): WordsField {
       event.preventDefault();
       if (event.ctrlKey || event.metaKey) {
         void send();
-      } else {
+      } else if (!box.isEmpty) {
+        // Why: words that are dictated can come after the key.
         void drafts.close();
       }
     } else if (event.key === "Escape" && !event.isComposing && mine()) {
@@ -70,16 +72,20 @@ export function wordsField({ screen, drafts }: Desk, given: Given): WordsField {
     send,
     show() {
       const draft = mine();
-      if (draft?.item.id === shown) {
-        return;
+      if (draft?.item.id !== shown) {
+        shown = draft?.item.id;
+        const words = draft ? wordsOf(draft.item) : "";
+        if (field.value !== words) {
+          box.put({ words, pictures: [] });
+        }
+        if (draft) {
+          box.focus();
+        }
       }
-      shown = draft?.item.id;
-      const words = draft ? wordsOf(draft.item) : "";
-      if (field.value !== words) {
-        box.put({ words, pictures: [] });
-      }
-      if (draft) {
-        box.focus();
+      const now = draft ? drafts.trouble() : "";
+      if (now !== trouble) {
+        trouble = now;
+        box.tell(trouble);
       }
     },
   };

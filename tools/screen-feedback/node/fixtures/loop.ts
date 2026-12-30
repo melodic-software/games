@@ -27,6 +27,8 @@ export interface Loop {
   run(words: readonly string[], given?: { input?: string; from?: string }): Promise<Told>;
   /** Ends the program that holds the session, as a crash would. */
   kill(): Promise<void>;
+  /** Stops it for a while, as a computer that sleeps does. */
+  signal(name: "SIGSTOP" | "SIGCONT"): void;
   /** Opens a page in the window of the person, and gives back the tab. */
   open(path: string): Promise<Page>;
   /** Joins a page that the person has open already. */
@@ -64,6 +66,8 @@ export async function openLoop(cleanUp: AsyncDisposableStack): Promise<Loop> {
     });
     return { exitCode, answer: said.startsWith("{") ? JSON.parse(said) : said };
   }
+  const pidNow = (): number =>
+    Number(execFileSync("pgrep", ["-f", `process.ts ${state}`], { encoding: "utf8" }));
   async function contextNow(): Promise<BrowserContext> {
     const context = browser.contexts()[0] ?? (await browser.newContext());
     context.setDefaultTimeout(patienceMilliseconds);
@@ -82,10 +86,9 @@ export async function openLoop(cleanUp: AsyncDisposableStack): Promise<Loop> {
     state,
     browser,
     run,
+    signal: (name) => void process.kill(pidNow(), name),
     async kill() {
-      const pid = Number(
-        execFileSync("pgrep", ["-f", `process.ts ${state}`], { encoding: "utf8" }),
-      );
+      const pid = pidNow();
       process.kill(pid, "SIGKILL");
       while (isAlive(pid)) {
         await setImmediate();

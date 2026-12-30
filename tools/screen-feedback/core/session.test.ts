@@ -244,18 +244,24 @@ test("the last actions are kept, and the first one shows whether others were dro
   assert.deepEqual([shown().actions[0], shown().actions.length], [click, limits.actions]);
 });
 
-test("the agent knows that an editor is open until its document closes", async () => {
+test("what is being written stays open through a reload, and the agent knows only that", async () => {
   const { person, agent } = await openWithOneTab(memoryStorage());
-  const [before, after] = [new AbortController(), new AbortController()];
-  person.openEditor(before.signal);
-  assert.equal((await agent.read()).isEditorOpen, true);
-  person.openEditor(after.signal);
-  before.abort();
-  assert.equal((await agent.read()).isEditorOpen, true, "the page was loaded again");
-  after.abort();
-  assert.equal((await agent.read()).isEditorOpen, false);
-  person.openEditor(AbortSignal.abort());
-  assert.equal((await agent.read()).isEditorOpen, false);
+  const isOpen = async (): Promise<boolean> => (await agent.read()).isEditorOpen;
+  const closing = new AbortController();
+  const before = windowIn(person, closing.signal);
+  const writing = { item: comment(1, "half-of-it"), isOneClick: true };
+  person.setWriting(writing);
+  assert.equal(before().isEditorOpen, true);
+  assert.equal(await isOpen(), true);
+  closing.abort();
+  assert.equal(await isOpen(), false, "nobody writes in a tab that is closed");
+
+  const after = windowIn(person);
+  assert.deepEqual([after().isEditorOpen, after().writing], [true, writing]);
+  assert.equal(await isOpen(), true);
+  assert.doesNotMatch(JSON.stringify(await agent.read()), /half-of-it/);
+  person.setWriting(undefined);
+  assert.equal(await isOpen(), false);
 });
 
 test("a mark from a frame reaches the documents of its own tab", async () => {

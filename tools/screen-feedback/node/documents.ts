@@ -1,28 +1,37 @@
 import { randomUUID } from "node:crypto";
 
-import type { Page } from "playwright-core";
+import type { CDPSession, Frame, Page } from "playwright-core";
 
-import { withoutSecrets } from "../core/address.ts";
-import type { Box, PersonSession } from "../core/contracts.ts";
+import type { PersonSession } from "../core/contracts.ts";
 import { Refused } from "../core/refused.ts";
-import type { FromDocument, MadeHere, Names, Outcome, ToDocument } from "../core/wire.ts";
+import {
+  type FrameAround,
+  type FromDocument,
+  type MadeHere,
+  type Names,
+  nameOfTool,
+  type Outcome,
+  type ToDocument,
+} from "../core/wire.ts";
 import { bundle } from "./bundle.ts";
-import { type Protocol, protocolInside, protocolOf } from "./protocol.ts";
+import { boxOnPage, type FrameTree, type Part, scopeOf } from "./frames.ts";
+import { protocolOf } from "./protocol.ts";
 
-interface Part {
-  readonly protocol: Protocol;
-  readonly rootFrame: string;
-  readonly around?: Part;
-}
 interface OpenDocument {
-  tell(told: ToDocument): void;
+  readonly part: Part;
+  readonly contextId: number;
+  readonly frame: string;
   readonly end: AbortController;
-  editor?: AbortController;
 }
 export interface Scripts {
   readonly names: Names;
   readonly tool: string;
   readonly world: string;
+}
+interface Given {
+  readonly person: PersonSession;
+  readonly used: () => void;
+  readonly shown: (isLate: boolean) => void;
 }
 export interface TabOfPerson {
   /** Takes the tool out of all documents. */
@@ -47,35 +56,46 @@ export async function makeScripts(): Promise<Scripts> {
 export async function putToolInto(
   page: Page,
   scripts: Scripts,
-  { person, used }: { readonly person: PersonSession; readonly used: () => void },
+  { person, used, shown }: Given,
 ): Promise<TabOfPerson> {
   const { names } = scripts;
   const documents = new Set<OpenDocument>();
+  const parts = new Map<Frame, Part>();
+  let hasLeft = false;
 
+  const documentIn = (part: Part, contextId: number): OpenDocument | undefined =>
+    [...documents].find((one) => one.part === part && one.contextId === contextId);
   function openDocument(part: Part, contextId: number): OpenDocument {
-    const end = new AbortController();
-    const tell = (told: ToDocument): void => {
-      const expression = `${names.hear}(${JSON.stringify(JSON.stringify(told))})`;
-      // Why: a document may go away while it is told something. Nobody misses it then.
-      part.protocol.send("Runtime.evaluate", { expression, contextId }).catch(() => undefined);
-    };
-    const opened: OpenDocument = { tell, end };
+    const frame = part.tools.get(contextId) ?? part.root.id;
+    const opened = { part, contextId, frame, end: new AbortController() };
     documents.add(opened);
-    end.signal.addEventListener("abort", () => {
-      documents.delete(opened);
-      opened.editor?.abort();
-    });
     return opened;
   }
+  function endDocument(part: Part, contextId: number): void {
+    const ended = documentIn(part, contextId);
+    if (ended) {
+      documents.delete(ended);
+      ended.end.abort();
+    }
+    part.tools.delete(contextId);
+  }
+  function endAll(part: Part): void {
+    for (const contextId of [...part.tools.keys()]) {
+      endDocument(part, contextId);
+    }
+  }
 
-  async function answer(
-    { tell }: OpenDocument,
-    request: number,
-    act: () => Promise<void>,
-  ): Promise<void> {
+  function run({ protocol }: Part, contextId: number, expression: string): void {
+    // Why: a document may go away meanwhile. Nobody misses it then.
+    protocol.send("Runtime.evaluate", { expression, contextId }).catch(() => undefined);
+  }
+  const tell = ({ part, contextId }: OpenDocument, told: ToDocument): void =>
+    run(part, contextId, `${names.hear}(${JSON.stringify(JSON.stringify(told))})`);
+
+  async function answer(from: OpenDocument, request: number, done: Promise<void>): Promise<void> {
     let outcome: Outcome = { isDone: true };
     try {
-      await act();
+      await done;
     } catch (error) {
       if (error instanceof Refused) {
         outcome = {
@@ -87,113 +107,73 @@ export async function putToolInto(
         process.stderr.write(`${String(error)}\n`);
       }
     }
-    tell({ type: "outcome", request, outcome });
+    tell(from, { type: "outcome", request, outcome });
   }
 
-  async function passMark(part: Part, frame: string, made: MadeHere): Promise<void> {
+  function tellFrame(to: OpenDocument, scope: FrameAround | undefined): void {
+    if (scope) {
+      tell(to, { type: "frame", scope });
+    }
+  }
+  async function findFrame(of: OpenDocument): Promise<void> {
+    // Why: the frame may be gone meanwhile.
+    tellFrame(of, await scopeOf(of.part, of.frame).catch(() => undefined));
+  }
+  async function passMark(from: OpenDocument, made: MadeHere): Promise<void> {
+    const { part, frame } = from;
     const { mark, gesture, box, windowWidth } = made;
-    const isFrame = frame !== part.rootFrame || part.around !== undefined;
-    person.passMark({
-      gesture,
-      mark: isFrame ? { ...mark, spot: { ...mark.spot, scope: withoutSecrets(page.url()) } } : mark,
-      box: await boxOnPage(part, { frame, box, windowWidth }).catch(() => box),
-    });
+    const [scope, boxHere] = await Promise.all([
+      scopeOf(part, frame),
+      boxOnPage(part, { frame, box, windowWidth }).catch(() => box),
+    ]);
+    tellFrame(from, scope);
+    const spot = { ...mark.spot, ...(scope && { scope }) };
+    person.passMark({ gesture, mark: { ...mark, spot }, box: boxHere });
   }
 
-  function take(from: OpenDocument, where: { part: Part; frame: string }, asked: FromDocument) {
+  async function act(from: OpenDocument, asked: FromDocument): Promise<void> {
     switch (asked.type) {
       case "open":
         used();
-        person.open((push) => from.tell({ type: "push", push }), from.end.signal);
-        return;
+        if (from.frame === parts.get(page.mainFrame())?.root.id) {
+          shown(asked.isLate);
+        }
+        person.open((push) => tell(from, { type: "push", push }), from.end.signal);
+        return findFrame(from);
       case "used":
-        used();
-        return;
-      case "open-editor":
-        from.editor = new AbortController();
-        person.openEditor(from.editor.signal);
-        return;
-      case "close-editor":
-        from.editor?.abort();
-        return;
+        return used();
+      case "writing":
+        return person.setWriting(asked.writing);
       case "tool":
-        person.useTool(asked.tool);
-        return;
+        return person.useTool(asked.tool);
       case "mark":
-        void passMark(where.part, where.frame, asked.made);
-        return;
+        return passMark(from, asked.made);
       case "keep":
-        void answer(from, asked.request, () => person.keep(asked.item));
-        return;
+        return person.keep(asked.item);
       case "drop":
-        void answer(from, asked.request, () => person.drop(asked.id));
-        return;
+        return person.drop(asked.id);
       case "send":
-        void answer(from, asked.request, () => person.send(asked.ids));
-        return;
+        return person.send(asked.ids);
     }
   }
 
-  // Why: a frame waits until it is told to run. What is sent before that comes before its scripts, so nothing may be awaited here first.
-  async function putInto(part: Part): Promise<() => void> {
-    const { protocol } = part;
-    const frames = new Map<number, string>();
-    const here = new Map<number, OpenDocument>();
-    const inside = new Map<string, ReturnType<typeof protocolInside> & { leave?: () => void }>();
-
-    function endOf(contextId: number): void {
-      here.get(contextId)?.end.abort();
-      here.delete(contextId);
-      frames.delete(contextId);
-    }
-    function endAll(): void {
-      for (const contextId of [...here.keys()]) {
-        endOf(contextId);
+  async function putInto(part: Part): Promise<void> {
+    const { protocol, root, tools } = part;
+    protocol.on("Runtime.executionContextCreated", ({ context: { id, name, auxData } }) => {
+      if (name === nameOfWorld) {
+        tools.set(id, auxData?.frameId ?? root.id);
       }
-      for (const one of inside.values()) {
-        one.leave?.();
-      }
-    }
-
-    protocol.on("Runtime.executionContextCreated", ({ context: { id, auxData } }) =>
-      frames.set(id, auxData?.frameId ?? part.rootFrame),
+    });
+    protocol.on("Runtime.executionContextDestroyed", ({ executionContextId: id }) =>
+      endDocument(part, id),
     );
-    protocol.on("Runtime.executionContextDestroyed", (told) => endOf(told.executionContextId));
-    protocol.on("Runtime.executionContextsCleared", endAll);
+    protocol.on("Runtime.executionContextsCleared", () => endAll(part));
     protocol.on("Runtime.bindingCalled", ({ name, payload, executionContextId: id }) => {
       if (name === names.ask) {
-        const from = here.get(id) ?? openDocument(part, id);
-        here.set(id, from);
-        take(from, { part, frame: frames.get(id) ?? part.rootFrame }, JSON.parse(payload));
+        const from = documentIn(part, id) ?? openDocument(part, id);
+        const asked: FromDocument = JSON.parse(payload);
+        void answer(from, asked.request, act(from, asked));
       }
-    });
-    protocol.on("Target.receivedMessageFromTarget", ({ sessionId, message }) =>
-      inside.get(sessionId)?.take(message),
-    );
-    protocol.on("Target.detachedFromTarget", ({ sessionId }) => {
-      inside.get(sessionId)?.leave?.();
-      inside.get(sessionId)?.end();
-      inside.delete(sessionId);
-    });
-    protocol.on("Target.attachedToTarget", ({ sessionId, targetInfo }) => {
-      const child: ReturnType<typeof protocolInside> & { leave?: () => void } = protocolInside(
-        protocol,
-        sessionId,
-      );
-      inside.set(sessionId, child);
-      const isReady =
-        targetInfo.type === "iframe"
-          ? putInto({
-              protocol: child.protocol,
-              rootFrame: targetInfo.targetId,
-              around: part,
-            })
-          : Promise.resolve(undefined);
-      // Why: the frame waits for this call, and it may be gone before.
-      void Promise.all([
-        isReady.then((leave) => leave && Object.assign(child, { leave })),
-        child.protocol.send("Runtime.runIfWaitingForDebugger"),
-      ]).catch(() => undefined);
     });
     await Promise.all([
       protocol.send("Runtime.enable"),
@@ -211,70 +191,58 @@ export async function putToolInto(
         worldName: nameOfWorld,
         runImmediately: true,
       }),
-      protocol.send("Target.setAutoAttach", {
-        autoAttach: true,
-        waitForDebuggerOnStart: true,
-        flatten: false,
-      }),
     ]);
-    return endAll;
   }
 
-  const session = await page.context().newCDPSession(page);
-  const protocol = protocolOf(session);
-  const { frameTree } = (await protocol.send("Page.getFrameTree")) as {
-    frameTree: { frame: { id: string } };
-  };
-  const endAll = await putInto({ protocol, rootFrame: frameTree.frame.id });
-  page.once("close", endAll);
+  const partAround = (frame: Frame | null): Part | undefined =>
+    frame ? (parts.get(frame) ?? partAround(frame.parentFrame())) : undefined;
+
+  async function takeProcess(frame: Frame, session: CDPSession): Promise<void> {
+    const protocol = protocolOf(session);
+    const { frameTree } = await protocol.send<{ frameTree: FrameTree }>("Page.getFrameTree");
+    if (parts.has(frame)) {
+      await protocol.end();
+      return;
+    }
+    const part: Part = {
+      protocol,
+      root: frameTree.frame,
+      tools: new Map(),
+      around: () => partAround(frame.parentFrame()),
+    };
+    parts.set(frame, part);
+    session.once("close", () => {
+      endAll(part);
+      parts.delete(frame);
+      takeFrame(frame);
+    });
+    await putInto(part);
+  }
+  // Why: a frame can change its process, and it can be gone meanwhile. One in the process of the page around it has no session: what is put into that page reaches it.
+  function takeFrame(frame: Frame): void {
+    if (!hasLeft && !frame.isDetached() && !parts.has(frame)) {
+      page
+        .context()
+        .newCDPSession(frame)
+        .then((session) => takeProcess(frame, session))
+        .catch(() => undefined);
+    }
+  }
+
+  await takeProcess(page.mainFrame(), await page.context().newCDPSession(page));
+  page.frames().forEach(takeFrame);
+  page.on("framenavigated", takeFrame);
   return {
     async leave() {
-      for (const { tell } of documents) {
-        tell({ type: "leave" });
-      }
-      endAll();
-      await session.detach().catch(() => undefined);
+      hasLeft = true;
+      const all = [...parts.values()].map((part) => {
+        for (const contextId of part.tools.keys()) {
+          run(part, contextId, `${nameOfTool}.leave()`);
+        }
+        endAll(part);
+        return part.protocol.end();
+      });
+      await Promise.allSettled(all);
     },
   };
-}
-
-interface InFrame {
-  readonly frame: string;
-  readonly box: Box;
-  readonly windowWidth: number;
-}
-
-// Why: a page may have moved, scrolled or scaled its frames, so the browser is asked where they are now.
-async function boxOnPage(part: Part, { frame, box, windowWidth }: InFrame): Promise<Box> {
-  const holder = frame === part.rootFrame ? part.around : part;
-  if (!holder) {
-    return box;
-  }
-  const { protocol } = holder;
-  const owner = (await protocol.send("DOM.getFrameOwner", {
-    frameId: frame,
-  })) as {
-    backendNodeId: number;
-  };
-  const { model } = (await protocol.send("DOM.getBoxModel", owner)) as {
-    model: {
-      content: [number, number, number, number, number, number, number, number];
-    };
-  };
-  const [left, top, right] = model.content;
-  const scale = (right - left) / windowWidth;
-  const moved: Box = {
-    x: left + box.x * scale,
-    y: top + box.y * scale,
-    width: box.width * scale,
-    height: box.height * scale,
-  };
-  const { cssLayoutViewport } = (await protocol.send("Page.getLayoutMetrics")) as {
-    cssLayoutViewport: { clientWidth: number };
-  };
-  return boxOnPage(holder, {
-    frame: holder.rootFrame,
-    box: moved,
-    windowWidth: cssLayoutViewport.clientWidth,
-  });
 }

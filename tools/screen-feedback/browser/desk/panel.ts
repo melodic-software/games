@@ -38,6 +38,7 @@ export function openPanel(parts: readonly Contribution[]) {
   setFolded(matchMedia(narrow).matches);
   return {
     node,
+    unfold: () => setFolded(false),
     show(view: View): void {
       for (const part of parts) {
         part.show(view);

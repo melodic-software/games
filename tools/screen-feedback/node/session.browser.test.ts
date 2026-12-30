@@ -1,13 +1,20 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdirSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+import { setTimeout } from "node:timers/promises";
 
+import { browserNamed } from "@melodic-software/browser-launcher";
 import { findNewestChromium } from "@melodic-software/browser-launcher/newest-chromium.ts";
 
+import { callProcess } from "./call-process.ts";
+import { storeIn } from "./find-store.ts";
 import { openLoop } from "./fixtures/loop.ts";
+import { servePages } from "./fixtures/pages.ts";
 import { type Person, personAt } from "./fixtures/person.ts";
+import { runProcess } from "./process.ts";
 
 const inBrowser = {
   skip: findNewestChromium() ? false : "Run: npx playwright-core install chromium",
@@ -27,11 +34,11 @@ async function sendAll(person: Person): Promise<void> {
 test("a session that was killed at any step goes on with the next open", inBrowser, async () => {
   await using cleanUp = new AsyncDisposableStack();
   const { open, run, kill } = await openLoop(cleanUp);
-  const goOn = async (): Promise<{ person: Person; unfinished: number[] }> => {
+  const goOn = async (): Promise<{ person: Person; unfinished: { number: number }[] }> => {
     await kill();
     const { exitCode, answer } = await run(["comments"]);
     assert.equal(exitCode, 3);
-    assert.match(answer.refused, /Open the page again/);
+    assert.match(answer.refused, /open the same page again/);
     const page = await open("/page");
     return {
       person: await personAt(page),
@@ -52,7 +59,10 @@ test("a session that was killed at any step goes on with the next open", inBrows
   assert.deepEqual((await run(["listen"])).answer.batches, heard.batches);
   await run(["ack", heard.batches[0].id]);
 
-  assert.deepEqual((await goOn()).unfinished, [1]);
+  assert.deepEqual(
+    (await goOn()).unfinished.map(({ number }) => number),
+    [1],
+  );
   assert.equal((await run(["answer", "1", "done", "It is here now"])).exitCode, 0);
   await goOn();
   assert.equal((await run(["comments"])).answer.comments[0].status, "done");
@@ -66,6 +76,9 @@ test("the next page opens in the same tab, unless the person is writing", inBrow
   await page.evaluate(() => Object.assign(globalThis, { isTheSame: true }));
   await run(["open", `${site}/page`]);
   assert.equal(await page.evaluate(() => Reflect.get(globalThis, "isTheSame")), true);
+  const elsewhere = await run(["open", `${site}/page`, "--join", "http://127.0.0.1:1"]);
+  assert.equal(elsewhere.exitCode, 1);
+  assert.match(elsewhere.answer.next, / close /);
 
   await person.press("Say what you want");
   assert.match((await run(["open", `${site}/next`])).answer.refused, /writing/);
@@ -74,6 +87,10 @@ test("the next page opens in the same tab, unless the person is writing", inBrow
   assert.match((await run(["open", `${site}/next`])).answer.next, / listen /);
   await sendAll(person);
 
+  const failed = await run(["open", "http://127.0.0.1:1/?token=Marzipan"]);
+  assert.equal(failed.exitCode, 1);
+  assert.equal(failed.answer.refused.split("\n").length, 1);
+  assert.equal(failed.answer.refused.includes("Marzipan"), false);
   assert.equal((await run(["open", `${site}/next`])).exitCode, 0);
   assert.equal(page.url(), `${site}/next`);
   assert.equal(browser.contexts().flatMap((context) => context.pages()).length, 1);
@@ -123,4 +140,23 @@ test("of several answers all are stored or none", inBrowser, async () => {
   assert.equal((await run(["comments"])).answer.comments[0].status, "received");
   assert.equal((await run(["answer", "-"], said(1))).exitCode, 0);
   await person.sees("Larger");
+});
+
+test("the session ends some time after its last page was closed", inBrowser, async () => {
+  await using cleanUp = new AsyncDisposableStack();
+  const site = await servePages(cleanUp);
+  const browser = await (await browserNamed("local-chromium")).open(cleanUp);
+  const { endpoint } = await browser.bind("person");
+  const folder = mkdtempSync(join(tmpdir(), "process-"));
+  cleanUp.defer(() => rmSync(folder, { recursive: true, force: true }));
+  const store = storeIn(folder);
+  const started = Promise.withResolvers<void>();
+  const running = runProcess(store, { started: started.resolve, idle: 2000 });
+  await started.promise;
+  await callProcess(store, { word: "open", address: `${site}/page`, join: endpoint });
+  cleanUp.defer(async () => void (await callProcess(store, { word: "close" })));
+  const [page] = browser.contexts().flatMap((context) => context.pages());
+  await page?.close();
+  const isOver = await Promise.race([running.then(() => true), setTimeout(10_000, false)]);
+  assert.equal(isOver, true);
 });

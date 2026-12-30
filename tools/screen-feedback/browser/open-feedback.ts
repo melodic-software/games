@@ -1,10 +1,17 @@
 import type { Push, Snapshot } from "../core/contracts.ts";
-import { emptyState, merge, type State, statusOf } from "../core/log.ts";
-import { threadsThatLeft } from "../core/query.ts";
+import { emptyState, merge, type State } from "../core/log.ts";
+import { commentsOnShow, numberIn } from "../core/query.ts";
 import { shownAfter } from "../core/snapshot.ts";
-import type { Names } from "../core/wire.ts";
+import {
+  type FrameAround,
+  type LeftBehind,
+  type Names,
+  nameOfTool,
+  type ToolInPage,
+} from "../core/wire.ts";
 import { openDesk } from "./desk/desk.ts";
 import { openHost } from "./desk/host.ts";
+import { keepFocus } from "./desk/keep-focus.ts";
 import { buildWall } from "./desk/wall.ts";
 import { pageWorld } from "./places/page-world.ts";
 import { sessionOverDriver } from "./sessions/over-driver.ts";
@@ -14,35 +21,54 @@ import { presence } from "./slices/presence/presence.ts";
 import { send } from "./slices/send/send.ts";
 import { thread } from "./slices/thread/thread.ts";
 import { write } from "./slices/write/write.ts";
-import { addressHere } from "./surface/describe.ts";
+import { addressHere, describeFrame } from "./surface/describe.ts";
 import { type Mark, markLayer } from "./surface/draw-marks.ts";
 
 declare const NAMES: Names;
 
 const slices: readonly PanelSlice[] = [presence, pointKey, write, thread, send];
 const isOutermost = window === top;
-const shortcut = { altKey: true, shiftKey: true, code: "KeyF" };
 
-function start(): void {
+function start(left: LeftBehind | undefined): void {
   const over = new AbortController();
   const { signal } = over;
-  const session = sessionOverDriver(NAMES, leave);
+  const session = sessionOverDriver(NAMES, { connected, framed });
   const holdWorld = pageWorld(NAMES.world);
   const host = openHost(signal);
   const pointing = pointer(host.host, session, signal);
   const marks = markLayer();
+  let known: Known | undefined;
   let view: View | undefined;
   let marked: Mark["spot"] | undefined;
+  let frame: FrameAround | undefined;
+  let isLost = false;
 
-  buildWall({ host: host.host, root: host.root, takesKey, takesPointer, signal });
+  const { isLeaving } = buildWall({ ...host, takesShortcut, takesKey, takesPointer, signal });
+  const desk = isOutermost ? openDesk({ ...host, session, slices }) : undefined;
+  const focus = keepFocus({
+    root: host.root,
+    isLeaving,
+    isWriting: () => desk?.drafts.now() !== undefined,
+  });
 
-  function takesKey(event: KeyboardEvent): boolean {
-    const { altKey, shiftKey, ctrlKey, metaKey, code, key } = event;
-    const isOn = view?.tool !== undefined;
-    if (altKey === shortcut.altKey && shiftKey === shortcut.shiftKey && code === shortcut.code) {
-      session.useTool(isOn ? undefined : tool);
-      return true;
+  function takesShortcut(event: KeyboardEvent): boolean {
+    if (!isShortcut(event)) {
+      return false;
     }
+    event.preventDefault();
+    if (!event.repeat) {
+      const isOn = view?.tool !== undefined;
+      if (!isOn) {
+        // Why: from here on the arrows move the mark, so they must not stay with the field.
+        focus.letGo();
+      }
+      session.useTool(isOn ? undefined : tool);
+    }
+    return true;
+  }
+  function takesKey(event: KeyboardEvent): boolean {
+    const { ctrlKey, metaKey, altKey, key } = event;
+    const isOn = view?.tool !== undefined;
     if (!isOn || ctrlKey || metaKey || altKey || key === "Tab" || /^F\d+$/.test(key)) {
       return false;
     }
@@ -69,7 +95,6 @@ function start(): void {
     }
   }
 
-  const desk = isOutermost ? openDesk({ ...host, session, slices }) : undefined;
   host.root.prepend(...pointing.nodes, marks.node);
   host.root.addEventListener("keydown", (event) => {
     if ((event as KeyboardEvent).key === "Escape" && view?.tool !== undefined) {
@@ -77,36 +102,56 @@ function start(): void {
     }
   });
 
-  function show(snapshot: Snapshot, state: State): void {
+  function show(): void {
+    if (!known) {
+      return;
+    }
+    const { snapshot, state } = known;
+    const isFirst = view === undefined;
     const isHeld = view !== undefined && isBusy(view);
-    view = { ...snapshot, state };
+    const { tool: active, ...others } = snapshot;
+    view = { ...others, state, isLost, ...(active !== undefined && !isLost && { tool: active }) };
     if (isBusy(view) !== isHeld) {
       holdWorld(isBusy(view));
     }
     pointing.show(view);
     desk?.show(view);
+    if (isFirst) {
+      desk?.resume(view, left);
+    }
     drawMarks();
   }
   function drawMarks(): void {
-    if (view) {
-      marks.show(marksHere(view, marked));
+    if (view && (isOutermost || frame !== undefined)) {
+      marks.show(marksIn(frame, view, marked));
     }
+  }
+  function connected(isConnected: boolean): void {
+    if (isConnected === isLost) {
+      isLost = !isConnected;
+      show();
+    }
+  }
+  function framed(scope: FrameAround): void {
+    frame = scope;
+    drawMarks();
   }
 
   function hear(push: Push): void {
     if (push.type === "snapshot") {
-      show(push.snapshot, merge(emptyState, push.snapshot.facts));
+      const { snapshot } = push;
+      known = { snapshot, state: merge(emptyState, snapshot.facts) };
+      marked = lastMarkOf(snapshot);
     } else if (push.type === "mark") {
       marked = push.made.mark.spot;
       desk?.mark(push.made);
-      drawMarks();
-    } else if (view) {
-      const { state, ...snapshot } = view;
+    } else if (known) {
+      known = knownAfter(known, push);
       if (push.type === "editor" && !push.isOpen) {
         marked = undefined;
       }
-      show(shownAfter(snapshot, push), push.type === "fact" ? merge(state, [push.fact]) : state);
     }
+    show();
   }
 
   function begin(): void {
@@ -116,7 +161,8 @@ function start(): void {
     }
     session.open(hear, signal);
   }
-  function leave(): void {
+  function leave(): LeftBehind {
+    Reflect.deleteProperty(globalThis, nameOfTool);
     over.abort();
     holdWorld(false);
     if (view) {
@@ -126,8 +172,13 @@ function start(): void {
     marks.stop();
     desk?.stop();
     host.close();
+    return desk?.drafts.leftBehind() ?? { unsaved: [] };
   }
 
+  Object.defineProperty(globalThis, nameOfTool, {
+    configurable: true,
+    value: { leave, describeFrame } satisfies ToolInPage,
+  });
   if (document.readyState === "loading") {
     addEventListener("DOMContentLoaded", begin, { once: true, signal });
   } else {
@@ -135,35 +186,49 @@ function start(): void {
   }
 }
 
-const isBusy = ({ tool: active, isEditorOpen }: View): boolean =>
-  active !== undefined || isEditorOpen;
+const isShortcut = ({ altKey, shiftKey, code }: KeyboardEvent): boolean =>
+  altKey && shiftKey && code === "KeyF";
 
-function marksHere(view: View, marked: Mark["spot"] | undefined): Mark[] {
-  const { state, unsent, numberedComments } = view;
-  const left = new Set(threadsThatLeft(state).map(({ comment }) => comment.id));
-  const sent = [...state.threads.values()]
-    .filter(({ comment }) => !left.has(comment.id))
-    .map((one) => ({ comment: one.comment, status: statusOf(one) as string }));
-  const fresh = unsent.flatMap((item) =>
-    item.motivation === "commenting" && !state.threads.has(item.id)
-      ? [{ comment: item, status: "unsent" }]
-      : [],
-  );
-  const known = [...sent, ...fresh].flatMap(({ comment, status }) =>
+interface Known {
+  readonly snapshot: Snapshot;
+  readonly state: State;
+}
+const knownAfter = (
+  { snapshot, state }: Known,
+  push: Exclude<Push, { type: "snapshot" }>,
+): Known => ({
+  snapshot: shownAfter(snapshot, push),
+  state: push.type === "fact" ? merge(state, [push.fact]) : state,
+});
+function lastMarkOf({ writing }: Snapshot): Mark["spot"] | undefined {
+  return writing?.item.motivation === "commenting" ? writing.item.target.at(-1) : undefined;
+}
+
+const isBusy = ({ tool: active, isEditorOpen, isLost }: View): boolean =>
+  !isLost && (active !== undefined || isEditorOpen);
+
+function marksIn(
+  frame: FrameAround | undefined,
+  { state, unsent, numberedComments }: View,
+  marked: Mark["spot"] | undefined,
+): Mark[] {
+  const known = commentsOnShow(state, unsent).flatMap(({ comment, status }) =>
     comment.target.map((spot) => ({
       spot,
       status,
-      number: numberedComments.indexOf(comment.id) + 1,
+      number: numberIn(numberedComments, comment.id),
     })),
   );
   const isKnown = known.some(({ spot }) => spot.id === marked?.id);
   const all: Mark[] = marked && !isKnown ? [...known, { spot: marked, status: "unsent" }] : known;
+  const here = JSON.stringify(frame);
   return all.filter(
     ({ spot }) =>
       spot.selector !== undefined &&
       spot.source === addressHere() &&
-      (spot.scope === undefined) === isOutermost,
+      JSON.stringify(spot.scope) === here,
   );
 }
 
-start();
+// Why: a program that was stopped could not take its tool with it, nor get what was written last.
+start((Reflect.get(globalThis, nameOfTool) as ToolInPage | undefined)?.leave());
