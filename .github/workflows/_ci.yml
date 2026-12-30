@@ -188,3 +188,15 @@ jobs:
         run: npm run engines
       - name: Open projects from clean copies
         run: node tools/repository-checks/commands/check.ts --skip-self-tests --only projects
+
+  verify-stateful:
+    name: Verify Stateful
+    if: ${{ github.event_name == 'pull_request' }}
+    cache-mode: none
+    permissions:
+      contents: read
+      pull-requests: write
+    uses: melodic-software/ci-workflows/.github/workflows/pr-verify-stateful.yml@v1
+    with:
+      enforcement-mode: advisory
+      attach-pr-artifact: true
