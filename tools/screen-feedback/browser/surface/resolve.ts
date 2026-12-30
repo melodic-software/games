@@ -27,6 +27,11 @@ const ownName = /^(?:#|\[data-testid=)[^ >]+$/;
 const lastTag = (path: string): string | undefined =>
   /(?:^|> )([\w-]+)(?::nth-of-type\(\d+\))?$/.exec(path)?.[1];
 
+// Why: words in a web component have the element around it as their next one outside.
+const elementAround = (node: Node): Element | null => {
+  const root = node.getRootNode();
+  return node.parentElement ?? (root instanceof ShadowRoot ? root.host : null);
+};
 function says(element: Element, { prefix = "", exact, suffix = "" }: Quote, text: PageText) {
   const part = text.partOf(element);
   if (!part) {
@@ -45,9 +50,9 @@ function elementSaying(quote: Quote, path: string, text: PageText): Element | un
   const part = text.find(quote);
   const range = part && text.rangeOf(part);
   const tag = lastTag(path);
-  let element = range?.startContainer.parentElement ?? null;
+  let element = range ? elementAround(range.startContainer) : null;
   while (element && !(says(element, quote, text) && (!tag || element.localName === tag))) {
-    element = element.parentElement;
+    element = elementAround(element);
   }
   return element ?? undefined;
 }
@@ -102,6 +107,7 @@ const attributesThatSay = ["aria-label", "alt", "title", "placeholder", "src", "
 const saidBy = ({ element }: Found, around: Element): string =>
   JSON.stringify([
     around.textContent,
+    element.shadowRoot?.textContent,
     ...attributesThatSay.map((name) => element.getAttribute(name)),
   ]);
 function aroundOf({ element, range }: Found, quote: Quote | undefined, text: PageText): Element {

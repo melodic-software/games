@@ -2,8 +2,12 @@ import type { TextQuoteSelector } from "../../core/generated/feedback-log.ts";
 
 const masked = "input, textarea, select, script, style, noscript, template, [data-private]";
 
-interface Piece {
+interface TextHere {
   readonly node: Text;
+  // Why: to the page around it, words in a web component belong to the element that holds it.
+  readonly holders: readonly Element[];
+}
+interface Piece extends TextHere {
   readonly start: number;
   readonly end: number;
   // Why: of two spaces in a row only the first one counts.
@@ -21,27 +25,47 @@ const withSingleSpaces = (text: string, isAfterSpace: boolean): string => {
 const isInline = ({ parentElement }: Text): boolean =>
   parentElement !== null && getComputedStyle(parentElement).display.startsWith("inline");
 
-function readPieces(): { readonly page: string; readonly pieces: readonly Piece[] } {
-  const pieces: Piece[] = [];
-  let page = "";
+function* textsIn(root: Node, holders: readonly Element[] = []): Generator<TextHere> {
   const reader = document.createTreeWalker(
-    document.body,
+    root,
     NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT,
     (node) => {
       if (node instanceof Text) {
         return NodeFilter.FILTER_ACCEPT;
       }
-      return (node as Element).matches(masked) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_SKIP;
+      const element = node as Element;
+      if (element.matches(masked)) {
+        return NodeFilter.FILTER_REJECT;
+      }
+      return element.shadowRoot ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP;
     },
   );
-  let before: Text | undefined;
   while (reader.nextNode()) {
-    const node = reader.currentNode as Text;
+    const node = reader.currentNode;
+    if (node instanceof Text) {
+      yield { node, holders };
+    } else if (node instanceof Element && node.shadowRoot) {
+      yield* textsIn(node.shadowRoot, [...holders, node]);
+    }
+  }
+}
+
+function readPieces(): { readonly page: string; readonly pieces: readonly Piece[] } {
+  const pieces: Piece[] = [];
+  let page = "";
+  let before: Text | undefined;
+  for (const { node, holders } of textsIn(document.body)) {
     const isAfterSpace = page === "" || page.endsWith(" ");
     const text = withSingleSpaces(node.data, isAfterSpace);
     const isApart = !isAfterSpace && before && !text.startsWith(" ");
     page += isApart && !(isInline(before as Text) && isInline(node)) ? " " : "";
-    pieces.push({ node, start: page.length, end: page.length + text.length, isAfterSpace });
+    pieces.push({
+      node,
+      holders,
+      start: page.length,
+      end: page.length + text.length,
+      isAfterSpace,
+    });
     page += text;
     before = node;
   }
@@ -75,7 +99,10 @@ export function readPage() {
   const parts = new Map<Element, Part | undefined>();
   function partOf(element: Element): Part | undefined {
     if (!parts.has(element)) {
-      const own = pieces.filter(({ node }) => element.contains(node));
+      const own = pieces.filter(
+        ({ node, holders }) =>
+          element.contains(node) || holders.some((holder) => element.contains(holder)),
+      );
       const [first, last] = [own[0], own.at(-1)];
       parts.set(element, first && last && trimmed(first.start, last.end));
     }

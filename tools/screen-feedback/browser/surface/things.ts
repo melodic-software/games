@@ -49,6 +49,17 @@ export function thingAt({ x, y }: Point, host: Element): Element | undefined {
   return picture ? (picture.closest(pressed) ?? picture) : first;
 }
 
+/** The part of a picture or of a web component that lies under a point. */
+export function partAt(thing: Element, { x, y }: Point): Element | undefined {
+  if (thing.shadowRoot) {
+    const inner = thing.shadowRoot.elementFromPoint(x, y);
+    return inner && thing.shadowRoot.contains(inner) ? inner : undefined;
+  }
+  return thing instanceof SVGElement
+    ? document.elementsFromPoint(x, y).find((one) => one !== thing && thing.contains(one))
+    : undefined;
+}
+
 interface Sides {
   readonly left: number;
   readonly top: number;

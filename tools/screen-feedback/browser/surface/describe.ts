@@ -7,7 +7,7 @@ import { type Point, svgOf } from "../../core/shapes.ts";
 import type { FrameHere } from "../../core/wire.ts";
 import { type PageText, type Part, readPage } from "./page-text.ts";
 import { pictureBox } from "./picture-box.ts";
-import { drawn, thingsIn } from "./things.ts";
+import { drawn, partAt, thingsIn } from "./things.ts";
 
 type SpotHere = Omit<Spot, "state">;
 interface Drawing {
@@ -47,11 +47,20 @@ const here = () => ({ type: "SpecificResource", source: addressHere() }) as cons
 /** Says which element is meant in ways that also hold after a change of the page. */
 export function describe(element: Element, point: Point): SpotHere {
   const isSpot = isOnlySurface(element);
+  const part = isSpot ? partAt(element, point) : undefined;
   return {
     ...here(),
     id: newId(),
     selector: selectorsOf(element, isSpot ? { points: [point], isClosed: false } : undefined),
+    ...(part && { "sf:covers": [pathThrough(part)] }),
   };
+}
+// Why: no selector leads into a web component, so the path begins anew behind this sign.
+function pathThrough(element: Element): string {
+  const root = element.getRootNode();
+  return root instanceof ShadowRoot
+    ? `${pathThrough(root.host)} >>> ${selectorOf(element)}`
+    : selectorOf(element);
 }
 /** Something drawn on the page, with what lies in it. */
 export function describeDrawing(drawing: Drawing, box: DOMRect, host: Element): SpotHere {
@@ -106,7 +115,7 @@ function isOnlySurface(element: Element): boolean {
   const isLong = !part || part.end - part.start > mostLettersOfQuote;
   return (
     element.matches(drawn) ||
-    // Why: the words and keys in it are not in the text of the page, so only the place says which one is meant.
+    // Why: the page cannot name what is in it, so the place says which part is meant.
     element.shadowRoot !== null ||
     (isLong && element.childElementCount > 0 && nameOf(element, text) === undefined) ||
     element === document.documentElement
@@ -163,7 +172,8 @@ function selectorOf(element: Element): string {
       return [name, ...steps].join(" > ");
     }
     const { localName, parentElement } = at;
-    const same = [...(parentElement?.children ?? [])].filter((one) => one.localName === localName);
+    const { children } = parentElement ?? (at.getRootNode() as Document | ShadowRoot);
+    const same = [...children].filter((one) => one.localName === localName);
     // Why: a frame that is added later must not change what the one before it is called.
     const isNumbered = same.length > 1 || localName === "iframe";
     const nth = isNumbered ? `:nth-of-type(${same.indexOf(at) + 1})` : "";

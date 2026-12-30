@@ -14,7 +14,8 @@ function thingOf(selectors: Selectors | undefined, isAllOfIt = true): string {
 function markedOn({ selector, "sf:covers": covers }: Spot): string {
   const { shape, seconds } = readSelectors(selector);
   const drawn = shape ? `a ${kindOf(shape)} in ` : "";
-  const around = covers ? ` around ${covers.join(" and ")}` : "";
+  const isSpot = shape && kindOf(shape) === "spot";
+  const around = covers ? ` ${isSpot ? "on" : "around"} ${covers.join(" and ")}` : "";
   const time = seconds === undefined ? "" : ` at ${seconds} s`;
   // Why: only what lies in the drawing is meant then, and the words are of all that is around it.
   return `${drawn}${thingOf(selector, covers === undefined)}${around}${time}`;

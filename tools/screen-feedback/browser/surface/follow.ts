@@ -60,12 +60,8 @@ export function follow(moved: (hasNewWords: boolean) => void): {
     hasNewWords ||= records.some(({ type }) => type !== "attributes");
     soon();
   });
-  changes.observe(document, {
-    subtree: true,
-    childList: true,
-    attributes: true,
-    characterData: true,
-  });
+  const everything = { subtree: true, childList: true, attributes: true, characterData: true };
+  changes.observe(document, everything);
   for (const type of moving) {
     addEventListener(type, soon, {
       capture: true,
@@ -83,6 +79,9 @@ export function follow(moved: (hasNewWords: boolean) => void): {
         outside.delete(gone);
       }
       for (const added of next.difference(watched)) {
+        if (added.shadowRoot) {
+          changes.observe(added.shadowRoot, everything);
+        }
         sizes.observe(added);
         sights.observe(added);
       }

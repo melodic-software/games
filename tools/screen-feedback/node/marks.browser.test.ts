@@ -435,6 +435,95 @@ suite("marks", { concurrency: 4 }, () => {
     assert.doesNotMatch(about, /\[/);
   });
 
+  test("a rectangle means what it is around, or what it holds", inBrowser, async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const { page, person, run } = await stageWith(
+      cleanUp,
+      `<style>#bays { display: flex; gap: 20px } p { width: 100px; height: 60px }</style>
+      <div id="bays">${[1, 2, 3, 4].map((bay) => `<p id="bay-${bay}">Bay ${bay}</p>`).join("")}</div>`,
+    );
+    const { x, y } = (await page.locator("#bay-1").boundingBox()) ?? assert.fail();
+    await useTool(page, person, "Point");
+    const aboutRectangle = async (right: number): Promise<string> => {
+      const corners = [
+        { x: x - 5, y: y - 5 },
+        { x: x + right, y: y + 65 },
+      ];
+      await byMouse(page, corners, nowhere);
+      await person.sees("Add");
+      await person.write("Here");
+      await page.keyboard.press("Control+Enter");
+      await person.seesNoLonger("Add");
+      return (await lastSent(run)).about;
+    };
+    assert.match(await aboutRectangle(105), /^a rectangle in #bay-1, "\[Bay 1\]"$/);
+    const barelyTheThird = 260;
+    assert.match(
+      await aboutRectangle(barelyTheThird),
+      /^a rectangle in .* around #bay-1 and #bay-2$/,
+    );
+  });
+
+  test("a touch that the browser takes back draws nothing", inBrowser, async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const { page, person } = await stageWith(cleanUp, cards);
+    const { x, y } = await middle(page, "#north");
+    await useTool(page, person, "Pen");
+    const driver = await page.context().newCDPSession(page);
+    const touch = (type: "touchStart" | "touchMove" | "touchCancel", across = 0) =>
+      driver.send("Input.dispatchTouchEvent", {
+        type,
+        touchPoints: type === "touchCancel" ? [] : [{ x: x + across, y }],
+      });
+    const isDrawn = (): Promise<boolean> =>
+      person.look((root) => Boolean(root.querySelector(".drawing .ink")?.getAttribute("d")));
+    await touch("touchStart");
+    await touch("touchMove", 60);
+    assert.equal(await isDrawn(), true);
+    await touch("touchCancel");
+    assert.equal(await isDrawn(), false);
+    await page.mouse.move(x + 90, y);
+    assert.equal(await isDrawn(), false, "the next pointer does not go on with it");
+  });
+
+  test("a mark names the part of a chart and of a web component", inBrowser, async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const { page, person, run } = await stageWith(
+      cleanUp,
+      `<svg id="chart" width="200" height="100"><rect width="40" height="100"/><rect x="60" width="40" height="100"/><text x="110" y="50">Bays</text></svg>
+      <div><x-card></x-card></div><div><x-card></x-card></div>`,
+    );
+    await page.evaluate(() => {
+      for (const [place, card] of document.querySelectorAll("x-card").entries()) {
+        const name = ["North", "South"][place];
+        card.attachShadow({
+          mode: "open",
+        }).innerHTML = `<span>${name}</span> <button>Move</button><button>Remove</button>`;
+      }
+    });
+    for (const selector of ["#chart rect >> nth=1", "x-card >> nth=1 >> button >> nth=1"]) {
+      await comment(page, person, selector);
+    }
+    await person.press("Send all");
+    await person.sees("Sent");
+    const { comments } = (await run(["comments"])).answer;
+    const [chart, card] = comments.map(({ about }: Told) => about);
+    assert.match(chart, /^a spot in #chart, .* on #chart > rect:nth-of-type\(2\)$/);
+    assert.match(
+      card,
+      /^a spot in .*x-card, "South MoveRemove" on .*x-card >>> button:nth-of-type\(2\)$/,
+    );
+
+    await page.evaluate(() =>
+      document.querySelector("div")?.before("Bay ", document.createElement("div")),
+    );
+    await person.shows(["1", "2"]);
+    const first = page.locator("x-card >> nth=1 >> span");
+    await first.evaluate((one) => one.replaceChildren("West"));
+    await person.sees("Its place is not sure");
+    await person.shows(["1"]);
+  });
+
   test("a click means what the person sees there", inBrowser, async () => {
     await using cleanUp = new AsyncDisposableStack();
     const { page, person, run } = await stageWith(
