@@ -7,13 +7,22 @@ import { namesOf } from "./names.ts";
 import { isUnfinished, type KnownComment, knownComments, type WaitingBatch } from "./query.ts";
 import { wordsOf } from "./words.ts";
 
-type Read = Pick<Awaited<ReturnType<AgentSession["read"]>>, "facts" | "numberedComments">;
+type Read = Pick<
+  Awaited<ReturnType<AgentSession["read"]>>,
+  "facts" | "numberedComments" | "places"
+>;
+
+const aboutPlace = {
+  unsure:
+    "Its place is not sure. The page has changed, and another thing can stand there now. Ask the person which one is meant.",
+  gone: "Its place is gone. What was marked is not on the page now.",
+};
 
 /**
  * What the commands say of the log. An agent calls a comment by its key. The number and the page
  * are what the person sees and says.
  */
-export function forAgent({ facts, numberedComments }: Read) {
+export function forAgent({ facts, numberedComments, places }: Read) {
   const state = merge(emptyState, facts);
   const known = knownComments({ state, unsent: [], numberedComments });
   // Why: an agent can name a comment that was not sent yet, and has to be told so.
@@ -26,10 +35,16 @@ export function forAgent({ facts, numberedComments }: Read) {
     const { key, number, page } = names.get(comment) ?? {};
     return { comment: key, number, page };
   }
+  function tellPlace({ target }: Comment) {
+    const states = target.map(({ id }) => places[id]);
+    const worst = (["unsure", "gone"] as const).find((one) => states.includes(one));
+    return worst && { place: aboutPlace[worst] };
+  }
   const tellComment = (comment: Comment) => ({
     ...tellName(comment.id),
     words: wordsOf(comment),
     about: aboutOf(comment),
+    ...tellPlace(comment),
     target: comment.target,
     ...(comment.body.some(isOrigin) && { arrowsFrom: comment.body.filter(isOrigin) }),
   });
@@ -38,6 +53,7 @@ export function forAgent({ facts, numberedComments }: Read) {
     status,
     words: wordsOf(comment),
     about: aboutOf(comment),
+    ...tellPlace(comment),
   });
   function tellItem(item: Comment | Reply) {
     if (item.motivation === "commenting") {

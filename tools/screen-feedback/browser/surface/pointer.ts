@@ -6,7 +6,7 @@ import type { DocumentSession } from "../../core/wire.ts";
 import { isClick, type Stroke, type Tool, type View } from "../slice.ts";
 import { line } from "./line.ts";
 import { lookAt } from "./look-at.ts";
-import { openFinder } from "./resolve.ts";
+import type { Finder } from "./resolve.ts";
 import { thingAt } from "./things.ts";
 
 const step = 16;
@@ -23,6 +23,7 @@ const inWindow = ({ x, y }: Point): Point => ({
 
 interface Given {
   readonly host: HTMLElement;
+  readonly finder: Finder;
   readonly session: DocumentSession;
   readonly tools: readonly Tool[];
   readonly signal: AbortSignal;
@@ -32,7 +33,7 @@ interface Given {
  * Turns mouse, touch and keys into one stroke, and gives it to the active tool. Nothing lies over the
  * page, so a frame gets its own events, and marks in itself.
  */
-export function openPointer({ host, session, tools, signal }: Given) {
+export function openPointer({ host, finder, session, tools, signal }: Given) {
   const aim = line("aim");
   const drawing = line("drawing");
   const cross = make("div", { class: "cross", hidden: true });
@@ -111,7 +112,10 @@ export function openPointer({ host, session, tools, signal }: Given) {
     const { spot, about } = mark ?? {};
     const from =
       about?.type === "SpecificResource" && about.purpose === "linking" ? about : undefined;
-    const look = spot && lookAt({ spot, from }, openFinder(), host);
+    finder.forgetWords();
+    finder.learn(spot?.selector);
+    finder.learn(from?.selector);
+    const look = spot && lookAt({ spot, from }, finder, host);
     if (!mark || !look) {
       return;
     }

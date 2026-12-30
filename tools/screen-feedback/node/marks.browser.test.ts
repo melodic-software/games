@@ -321,12 +321,77 @@ suite("marks", { concurrency: 4 }, () => {
       }, names);
     };
     await show(["West", "East", "Top"]);
-    await person.sees("Its place is gone");
+    await person.sees("Its place is not sure");
     await person.shows([]);
     await show(["South", "East", "Top"]);
     await person.shows(["1"]);
     const { y } = (await page.locator("a").first().boundingBox()) ?? assert.fail();
     assert.ok(Math.abs((await person.pinAt("1")).y - y) < 2);
+  });
+
+  test("a place that is not sure is said, and not guessed", inBrowser, async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const picture = (name: string): string =>
+      `<img alt="${name}" style="width: 20px; height: 20px">`;
+    const cases: readonly {
+      readonly what: string;
+      readonly selector: string;
+      readonly body: string;
+      readonly next: string;
+    }[] = [
+      {
+        what: "a key without a name has another one before it",
+        selector: "button >> nth=1",
+        body: "<p><button></button><button></button></p>",
+        next: "<p><button></button><button></button><button></button></p>",
+      },
+      {
+        what: "two rows say the same",
+        selector: "li >> nth=1",
+        body: "<ul><li>Bay</li><li>Bay</li></ul>",
+        next: "<ul><li>Bay</li><li>Bay</li><li>Bay</li></ul>",
+      },
+    ];
+    const { page, person, run } = await stageWith(cleanUp, "");
+    const isUnsure = async (what: string): Promise<void> => {
+      await person.sees("Its place is not sure");
+      assert.deepEqual(await person.numbers(), [], what);
+      const { comments } = (await run(["comments"])).answer;
+      assert.match(comments.at(-1).place, /not sure/, what);
+    };
+    const sendMarkOn = async (selector: string): Promise<void> => {
+      await comment(page, person, selector);
+      await person.showsNumbers();
+      await person.press("Send all");
+      await person.sees("Sent");
+      assert.equal((await run(["comments"])).answer.comments.at(-1).place, undefined);
+    };
+    const show = (html: string): Promise<void> =>
+      page.evaluate((next) => {
+        document.body.innerHTML = `<style>button { width: 30px; height: 30px }</style>${next}`;
+      }, html);
+    for (const { what, selector, body, next } of cases) {
+      await show(body);
+      await sendMarkOn(selector);
+      await show(next);
+      await isUnsure(what);
+      await show("");
+      await person.seesNoLonger("Its place is not sure");
+    }
+
+    await show(`<p>${picture("North")}${picture("South")}</p>`);
+    await sendMarkOn("img >> nth=1");
+    await page.locator("img").evaluateAll((all) => all.at(-1)?.setAttribute("alt", "West"));
+    await isUnsure("the same picture shows something else");
+    await show("");
+    await person.seesNoLonger("Its place is not sure");
+
+    await show("<ul><li>Bay 1 <time>10:00</time> <button>Free</button></li><li>Bay 2</li></ul>");
+    await sendMarkOn("button");
+    await page.locator("time").evaluate((clock) => clock.replaceChildren("10:01"));
+    await isUnsure("a clock ticks in its row");
+    await person.press("Show the place");
+    await person.showsNumbers();
   });
 
   test("a stroke stays on its things while the page scrolls", inBrowser, async () => {

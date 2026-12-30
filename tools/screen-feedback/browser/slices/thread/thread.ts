@@ -1,5 +1,6 @@
 import { make, quietKey } from "@melodic-software/design-system";
 
+import type { PlaceState } from "#core/contracts.ts";
 import type { Status, Thread } from "#core/log.ts";
 import { wordsOf } from "#core/words.ts";
 
@@ -16,8 +17,8 @@ interface Row {
   readonly words: string;
   readonly status: Status | "unsent";
   readonly answer?: string;
-  readonly hiddenSpot?: string;
-  readonly isGone: boolean;
+  readonly spotToShow?: string;
+  readonly trouble?: "gone" | "unsure";
 }
 
 /** Every comment that still matters, with what the agent said last. */
@@ -64,8 +65,12 @@ export const thread: PanelSlice = ({ openThread, session }) => {
   };
 };
 
+const aboutTrouble = {
+  gone: () => word("thread.placeGone"),
+  unsure: () => word("thread.placeUnsure"),
+};
 const draw = (
-  { number, name, words, status, answer, hiddenSpot, isGone }: Row,
+  { number, name, words, status, answer, spotToShow, trouble }: Row,
   open: () => void,
   goTo: (spot: string) => void,
 ): HTMLElement =>
@@ -84,14 +89,14 @@ const draw = (
         make(
           "span",
           { class: "status" },
-          [word(`status.${status}`), ...(isGone ? [word("thread.placeGone")] : [])].join(" · "),
+          [word(`status.${status}`), ...(trouble ? [aboutTrouble[trouble]()] : [])].join(" · "),
         ),
       ),
     ),
-    hiddenSpot === undefined
+    spotToShow === undefined
       ? undefined
       : quietKey({ words: "", icon: "spot", name: word("thread.showPlace") }, () =>
-          goTo(hiddenSpot),
+          goTo(spotToShow),
         ),
   );
 
@@ -101,7 +106,11 @@ const rowsOf = ({ comments, places }: View): Row[] =>
     .toSorted((one, other) => Number(isHere(other.page)) - Number(isHere(one.page)))
     .map(({ number, page, comment, status, thread: sent }): Row => {
       const answer = sent && lastAnswer(sent);
-      const hidden = comment.target.find(({ id }) => places[id] === "hidden")?.id;
+      const spotThatIs = (state: PlaceState): string | undefined =>
+        comment.target.find(({ id }) => places[id] === state)?.id;
+      const unsure = spotThatIs("unsure");
+      const toShow = unsure ?? spotThatIs("hidden");
+      const isGone = toShow === undefined && spotThatIs("gone") !== undefined;
       return {
         id: comment.id,
         ...(!isHere(page) && { otherPage: nameOfPage(page) }),
@@ -110,8 +119,9 @@ const rowsOf = ({ comments, places }: View): Row[] =>
         words: wordsOf(comment),
         status,
         ...(answer && { answer }),
-        ...(hidden !== undefined && { hiddenSpot: hidden }),
-        isGone: hidden === undefined && comment.target.some(({ id }) => places[id] === "gone"),
+        ...(toShow !== undefined && { spotToShow: toShow }),
+        ...(unsure !== undefined && { trouble: "unsure" }),
+        ...(isGone && { trouble: "gone" }),
       };
     });
 

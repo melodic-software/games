@@ -5,6 +5,7 @@ export function newTab() {
   const documents = new Set<(push: Push) => void>();
   let writing: Writing | undefined;
   let tool: string | undefined;
+  let places: Places = {};
 
   const isEditorOpen = (): boolean => writing !== undefined && documents.size > 0;
 
@@ -43,7 +44,11 @@ export function newTab() {
     },
     passMark: (made: FrameMark): void => tell({ type: "mark", made }),
     passStyle: (shown: FrameStyle): void => tell({ type: "style", shown }),
-    passPlaces: (places: Places): void => tell({ type: "places", places }),
+    passPlaces(told: Places): void {
+      places = { ...places, ...told };
+      tell({ type: "places", places: told });
+    },
+    places: (): Places => (documents.size > 0 ? places : {}),
     goTo: (spot: string): void => tell({ type: "go-to", spot }),
   };
 }

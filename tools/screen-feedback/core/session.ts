@@ -162,6 +162,7 @@ export async function openSession(
         numberedComments,
         unsentCount: unsent.size,
         isEditorOpen: [...tabs].some((tab) => tab.isEditorOpen()),
+        places: Object.assign({}, ...[...tabs].map((tab) => tab.places())),
       }),
       async listen(signal) {
         listener?.resolve({ type: "replaced" });

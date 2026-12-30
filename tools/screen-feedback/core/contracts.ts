@@ -48,8 +48,11 @@ export interface Box {
   readonly width: number;
   readonly height: number;
 }
-/** Hidden: covered, clipped, outside of the window, or a film is at another time. */
-export type PlaceState = "shown" | "hidden" | "gone";
+/**
+ * Hidden: covered, clipped, outside of the window, or a film is at another time. Unsure: something
+ * stands there, but nothing says that it is still what was marked.
+ */
+export type PlaceState = "shown" | "hidden" | "unsure" | "gone";
 /** Where the marks of one document are now, by the ids of their spots. */
 export type Places = Readonly<Record<string, PlaceState>>;
 /** A mark made in a frame. The box says where it is in the outermost document. */
@@ -114,6 +117,8 @@ export interface AgentSession {
     Omit<Stored, "unsent"> & {
       readonly unsentCount: number;
       readonly isEditorOpen: boolean;
+      /** As far as the pages that are open now can say. */
+      readonly places: Places;
     }
   >;
   /** Waits for something that is not acknowledged. Changes nothing, so it may be stopped and begun again. */

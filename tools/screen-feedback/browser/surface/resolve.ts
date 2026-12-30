@@ -8,6 +8,8 @@ type Read = ReturnType<typeof readSelectors>;
 type Quote = NonNullable<Read["quote"]>;
 interface Found {
   readonly element: Element;
+  // Why: when only its place says that it is this one, another thing could stand there by now.
+  readonly isSure: boolean;
   // Why: words can be a part of an element.
   readonly range?: Range;
 }
@@ -54,7 +56,7 @@ function findWords(quote: Quote | undefined, text: PageText): Found | undefined 
   const part = quote && text.find(quote);
   const range = part && text.rangeOf(part);
   const element = range?.startContainer.parentElement;
-  return range && element ? { element, range } : undefined;
+  return range && element ? { element, range, isSure: true } : undefined;
 }
 
 function elementNamed(name: string, path: string, text: PageText): Element | undefined {
@@ -64,35 +66,44 @@ function elementNamed(name: string, path: string, text: PageText): Element | und
 }
 
 // Why: rather nothing than something else. What stands at the old path can be another thing by now.
-function findElement({ path = "", quote, name }: Read, read: () => PageText): Element | undefined {
+function findElement({ path = "", quote, name }: Read, read: () => PageText): Found | undefined {
   const all = [...document.querySelectorAll(path)];
   const [only] = all.length === 1 ? all : [];
+  const found = (element: Element | undefined, isSure: boolean): Found | undefined =>
+    element && { element, isSure };
   // Why: in a list an id can belong to the place, and after sorting something else has it.
   if (only && ownName.test(path) && !isInRow(only)) {
-    return only;
+    return found(only, true);
   }
   if (quote) {
-    return only && says(only, quote, read()) ? only : elementSaying(quote, path, read());
+    return only && says(only, quote, read())
+      ? found(only, read().find(quote) !== undefined)
+      : found(elementSaying(quote, path, read()), true);
   }
   if (name !== undefined) {
-    return only && nameInRow(only, read()) === name ? only : elementNamed(name, path, read());
+    const named = elementNamed(name, path, read());
+    return only && nameInRow(only, read()) === name
+      ? found(only, named === only)
+      : found(named, true);
   }
-  return only;
+  return found(only, !path.includes(":nth-of-type(") && !(only && isInRow(only)));
 }
 
-function search(said: Read, read: () => PageText): Found | undefined {
-  if (said.path === undefined) {
-    return findWords(said.quote, read());
-  }
-  const element = findElement(said, read);
-  return element && { element };
-}
+const search = (said: Read, read: () => PageText): Found | undefined =>
+  said.path === undefined ? findWords(said.quote, read()) : findElement(said, read);
 
 interface Known {
   readonly found: Found;
   readonly around: Element;
-  readonly text: string | null;
+  readonly said: string;
 }
+// Why: a list can use the same picture or key for something else, and then only its attributes change.
+const attributesThatSay = ["aria-label", "alt", "title", "placeholder", "src", "value"];
+const saidBy = ({ element }: Found, around: Element): string =>
+  JSON.stringify([
+    around.textContent,
+    ...attributesThatSay.map((name) => element.getAttribute(name)),
+  ]);
 function aroundOf({ element, range }: Found, quote: Quote | undefined, text: PageText): Element {
   const own = quote && (range ? text.partIn(range) : text.partOf(element));
   let around = rowAround(element);
@@ -107,30 +118,46 @@ function aroundOf({ element, range }: Found, quote: Quote | undefined, text: Pag
   return around;
 }
 
-/** Finds marks again. The page is read only when a mark has to be searched and its words are new. */
+/**
+ * Finds marks again. There is one in a document, and it remembers what was marked there. The page is
+ * read only when a mark has to be searched and its words are new.
+ */
 export function openFinder() {
-  const known = new WeakMap<Selectors, Known>();
+  const known = new Map<string, Known>();
   let text: PageText | undefined;
   const read = (): PageText => {
     text ??= readPage();
     return text;
   };
 
+  function remember(selectors: Selectors, found: Found): void {
+    const around = aroundOf(found, readSelectors(selectors).quote, read());
+    known.set(JSON.stringify(selectors), { found, around, said: saidBy(found, around) });
+  }
   function find(selectors: Selectors, said: Read): Found | undefined {
-    const before = known.get(selectors);
-    if (before?.found.element.isConnected && before.text === before.around.textContent) {
+    const before = known.get(JSON.stringify(selectors));
+    const isThere = before?.found.element.isConnected ?? false;
+    if (before && isThere && before.said === saidBy(before.found, before.around)) {
       return before.found;
     }
     const found = search(said, read);
     if (found) {
-      const around = aroundOf(found, said.quote, read());
-      known.set(selectors, { found, around, text: around.textContent });
+      remember(selectors, found);
+      return found;
     }
-    return found;
+    // Why: a list can use the same element for another row, and a clock can tick in the same one.
+    return before && isThere ? { ...before.found, isSure: false } : undefined;
   }
   return {
     forgetWords(): void {
       text = undefined;
+    },
+    // Why: what was marked just now is what stands there, whatever else is like it.
+    learn(selectors: Selectors | undefined): void {
+      const found = selectors && search(readSelectors(selectors), read);
+      if (found) {
+        remember(selectors, { ...found, isSure: true });
+      }
     },
     // Why: undefined says that it is not in this document, or gone.
     place(source: string, selectors: Selectors | undefined): Place | undefined {

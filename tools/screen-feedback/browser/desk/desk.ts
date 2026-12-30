@@ -9,7 +9,7 @@ import { withWords, wordsOf } from "../../core/words.ts";
 import { wordsForPerson } from "../refused-words.ts";
 import { type Desk, type Draft, isAboutPage, type PanelSlice, type View } from "../slice.ts";
 import { lookAt } from "../surface/look-at.ts";
-import { openFinder } from "../surface/resolve.ts";
+import type { Finder } from "../surface/resolve.ts";
 import { openDrafts } from "./drafts.ts";
 import { openEditor } from "./editor.ts";
 import { openLateWords } from "./late-words.ts";
@@ -18,11 +18,12 @@ import { openPanel } from "./panel.ts";
 interface Given extends Pick<Desk, "screen"> {
   readonly root: ShadowRoot;
   readonly session: DocumentSession;
+  readonly finder: Finder;
   readonly slices: readonly PanelSlice[];
 }
 
 /** Panel and editor. They stand in the outermost document only, so there is one draft in a tab. */
-export function openDesk({ root, screen, session, slices }: Given) {
+export function openDesk({ root, screen, session, finder, slices }: Given) {
   let view: View | undefined;
   const kept = (id: string): Snapshot["unsent"][number] | undefined =>
     view?.unsent.find((item) => item.id === id);
@@ -55,7 +56,8 @@ export function openDesk({ root, screen, session, slices }: Given) {
   function boxOf(comment: Comment): { box?: Box } {
     const [spot] = comment.target;
     const marked = { spot, from: originOf(comment, spot) };
-    const found = spot.scope ? undefined : lookAt(marked, openFinder(), root.host);
+    finder.forgetWords();
+    const found = spot.scope ? undefined : lookAt(marked, finder, root.host);
     if (found?.state !== "shown") {
       return {};
     }

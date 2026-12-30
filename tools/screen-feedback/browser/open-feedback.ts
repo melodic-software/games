@@ -31,6 +31,7 @@ import { write } from "./slices/write/write.ts";
 import { describeFrame } from "./surface/describe.ts";
 import { markLayer } from "./surface/draw-marks.ts";
 import { openPointer } from "./surface/pointer.ts";
+import { openFinder } from "./surface/resolve.ts";
 import { toolKey } from "./tool-key.ts";
 
 declare const NAMES: Names;
@@ -71,8 +72,9 @@ function stand(before: LeftBehind | undefined, over: AbortController): void {
   });
   const holdWorld = pageWorld(NAMES.world);
   const host = openHost(signal, removed);
-  const pointing = openPointer({ host: host.host, session, tools, signal });
-  const marks = markLayer(host.host, session.passPlaces);
+  const finder = openFinder();
+  const pointing = openPointer({ host: host.host, finder, session, tools, signal });
+  const marks = markLayer(host.host, finder, session.passPlaces);
   let known: Known | undefined;
   let view: View | undefined;
   let places: Places = {};
@@ -83,7 +85,7 @@ function stand(before: LeftBehind | undefined, over: AbortController): void {
   let theme: ReturnType<typeof openTheme> | undefined;
   let style: PageStyle | undefined;
 
-  const desk = isOutermost ? openDesk({ ...host, session, slices }) : undefined;
+  const desk = isOutermost ? openDesk({ ...host, session, finder, slices }) : undefined;
   const letsGo = (event: Event): boolean =>
     pointing.isDrawing(event) || (desk?.letsGo(event) ?? false);
   const { isLeaving } = buildWall({
