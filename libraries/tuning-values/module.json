@@ -1,11 +1,8 @@
 {
   "$schema": "../../tools/repository-checks/schemas/module.schema.json",
   "summary": "Name what can be changed or clicked, and which value shapes which thing",
-  "useWhen": [
-    "A slider, switch, choice or color must reach a person, an agent or another tool",
-    "Somebody clicks a thing, and only the values that shape it should be shown"
-  ],
+  "useWhen": ["A slider, switch, choice or color must reach a person, an agent or another tool"],
   "pieces": {
-    "command": { "test": ["node", "--test"] }
+    "typescript": { "test": ["node", "--test"] }
   }
 }

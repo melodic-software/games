@@ -3,10 +3,7 @@ import {
   cap,
   clamp,
   countBadge,
-  curtain,
-  frames,
   icon,
-  isStill,
   type KeyAction,
   keepDrafts,
   keepInside,
@@ -33,15 +30,12 @@ import {
 import { lastStep, paintNight, shipBox } from "./night.ts";
 
 const typingPauseMilliseconds = 400;
-const stepsOfTheCover = 6;
 const firstHour = 19;
 const hoursOfADay = 24;
 
 const canvas = document.querySelector("canvas") as HTMLCanvasElement;
 const styles = new URL("./page.css", import.meta.url).href;
 const screen = openScreen({ name: "lighthouse", styles: [styles] });
-const cover = curtain({ title: "Lighthouse" });
-screen.add(cover.node);
 
 const lamp = { isLit: true, strength: 70, turn: 12, weather: "clear" as "clear" | "fog" };
 const night = screen.drawing(() => {
@@ -220,9 +214,3 @@ await screen.ready;
 showTurn();
 layOut();
 addEventListener("resize", layOut);
-const steps = isStill(screen.host) ? 1 : stepsOfTheCover;
-for (let step = 1; step <= steps; step += 1) {
-  await cover.tell("Lighting the lamp", step / steps);
-}
-await frames();
-cover.rise();
