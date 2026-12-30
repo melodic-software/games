@@ -378,6 +378,8 @@ describe("probeHostHygiene", () => {
   });
 
   it("runs local Linux hygiene end-to-end matching SSH loopback while respecting filter hooks and worktrees", async () => {
+    // Why: this runs real programs, which take more than 5 s when the computer is busy.
+    const patientTimeoutMs = 30_000;
     const tmpRoot = mkdtempSync(join(os.tmpdir(), "host-inspect-hygiene-"));
     const fakeGlobalCfg = join(tmpRoot, "empty.gitconfig");
     writeFileSync(fakeGlobalCfg, "", "utf8");
@@ -452,7 +454,7 @@ describe("probeHostHygiene", () => {
           os: "linux",
           reposRoot: reposDir,
           worktreeRoots: [],
-          timeoutMs: 5000,
+          timeoutMs: patientTimeoutMs,
         },
         { exec: localExec },
       );
@@ -485,7 +487,7 @@ describe("probeHostHygiene", () => {
           os: "linux",
           reposRoot: reposDir,
           worktreeRoots: [],
-          timeoutMs: 5000,
+          timeoutMs: patientTimeoutMs,
         },
         { exec: sshLoopbackExec },
       );

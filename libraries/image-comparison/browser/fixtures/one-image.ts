@@ -19,8 +19,9 @@ const table = new PictureTable({
 });
 screen.add(table.node);
 await screen.ready;
-const address = asked.get("address") ?? "";
-table.hang("one", [{ name: "A", address, width: 400, height: 600 }]);
-table.show({ names: ["A"], marks: new Map() });
-table.wear(outlineLens);
-Object.assign(globalThis, { looking, table });
+function showPicture(address: string): void {
+  table.hang("one", [{ name: "A", address, width: 400, height: 600 }]);
+  table.show({ names: ["A"], marks: new Map() });
+  table.wear(outlineLens);
+}
+Object.assign(globalThis, { looking, table, showPicture });

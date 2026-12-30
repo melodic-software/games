@@ -9,6 +9,7 @@ import { refuse } from "./command-error.ts";
 import { describeErrors } from "./describe-errors.ts";
 import { withTodaysNames } from "./format-names.ts";
 import type { ToolEvent } from "./generated/tool-event.ts";
+import { moduleFolders } from "./module-folders.ts";
 import {
   type Document,
   type Formats,
@@ -244,20 +245,27 @@ export async function openToolbox(
     }
   }
 
-  const inBoth = (pattern: string, nameOf: (path: string) => string): string[] => {
-    const here = findIn(root, pattern);
+  const inBoth = (
+    patternFor: (modules: string) => string,
+    nameOf: (path: string) => string,
+  ): string[] => {
+    const findAt = (place: string): string[] => findIn(place, patternFor(moduleFolders(place)));
+    const here = findAt(root);
     const names = new Set(here.map(nameOf));
-    const there = beside ? findIn(resolve(beside), pattern) : [];
+    const there = beside ? findAt(resolve(beside)) : [];
     return [...here, ...there.filter((path) => !names.has(nameOf(path)))];
   };
   const cards = inBoth(
-    "{libraries/*/commands,libraries/*/commands/*,tools/*/commands,tools/*/commands/*,experiments/*}/*.tool.json",
+    (modules) => `{${modules}/commands,${modules}/commands/*,experiments/*}/*.tool.json`,
     (path) => basename(path),
   );
   const read = (path: string): FoundTool => readTool(path, formats, checker);
   const toolsCalled = (name: string): string[] =>
     cards.filter((path) => basename(path) === `${name}.tool.json`);
-  const capabilities = inBoth("{libraries,tools}/*/module.json", (path) => basename(dirname(path)));
+  const capabilities = inBoth(
+    (modules) => `${modules}/module.json`,
+    (path) => basename(dirname(path)),
+  );
   const isWanted = (path: string): boolean =>
     only === undefined || basename(dirname(path)) === only;
 

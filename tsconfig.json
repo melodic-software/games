@@ -7,9 +7,11 @@
     "moduleResolution": "bundler",
     "noEmit": true,
     "paths": {
+      "@melodic-software/github-cli": ["./packages/github-cli/src/index.ts"],
       "@melodic-software/harness-registrar": ["./packages/harness-registrar/src/index.ts"],
       "@melodic-software/mcp-skills": ["./packages/mcp-skills/src/index.ts"],
-      "@melodic-software/mcp-skills/sdk": ["./packages/mcp-skills/src/sdk-adapter.ts"]
+      "@melodic-software/mcp-skills/sdk": ["./packages/mcp-skills/src/sdk-adapter.ts"],
+      "@melodic-software/mcp-skills/testing": ["./packages/mcp-skills/src/testing.ts"]
     },
     "skipLibCheck": true,
     "target": "esnext",

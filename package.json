@@ -27,7 +27,6 @@
     "tests": "node tools/repository-checks/commands/run-tests.ts --test --test-reporter=dot \"tools/repository-checks/**/*.test.ts\""
   },
   "devDependencies": {
-    "@modelcontextprotocol/sdk": "1.32.3",
     "@types/node": "24.19.5",
     "knip": "6.57.0",
     "lefthook": "2.3.3",

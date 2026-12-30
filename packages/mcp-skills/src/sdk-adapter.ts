@@ -11,6 +11,24 @@ import { z } from "zod";
 
 import { loadSkillCatalog, SKILLS_EXTENSION_ID, type SkillCatalog } from "./catalog.ts";
 
+export interface SkillRegistrableLowLevelServer {
+  assertCanSetRequestHandler(method: string): void;
+  registerCapabilities(capabilities: Record<string, unknown>): void;
+  setRequestHandler: McpServer["server"]["setRequestHandler"];
+}
+
+export interface SkillRegistrableServer {
+  registerResource(
+    name: string,
+    uri: string,
+    metadata: ResourceMetadata,
+    readCallback: (uri: URL) => Promise<{
+      contents: Array<{ uri: string; mimeType?: string; text: string }>;
+    }>,
+  ): unknown;
+  readonly server: SkillRegistrableLowLevelServer;
+}
+
 export interface RegisterSkillCatalogOptions {
   readonly enableSkillsExtension?: boolean;
 }
@@ -90,7 +108,7 @@ const SkillsGetRequestSchema = z.object({
   params: z.object({ uri: z.string() }).catchall(z.unknown()),
 });
 
-function ensureEmptyResourceHandlers(server: McpServer): void {
+function ensureEmptyResourceHandlers(server: SkillRegistrableServer): void {
   try {
     server.server.assertCanSetRequestHandler("resources/list");
   } catch {
@@ -107,7 +125,7 @@ function ensureEmptyResourceHandlers(server: McpServer): void {
 }
 
 export function registerSkillCatalog(
-  server: McpServer,
+  server: SkillRegistrableServer,
   catalog: SkillCatalog,
   options: RegisterSkillCatalogOptions = {},
 ): void {
