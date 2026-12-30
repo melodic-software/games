@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import test, { after, before } from "node:test";
 
@@ -27,7 +26,6 @@ export function tryChecks(
 ) {
   const workshop = makeScratchFolder(house, "checks-");
   const good = join(workshop, "good");
-  const elsewhere = mkdtempSync(join(tmpdir(), "private-game-"));
 
   before(async () => {
     mkdirSync(good);
@@ -38,11 +36,10 @@ export function tryChecks(
   });
   after(() => {
     rmSync(workshop, { recursive: true, force: true });
-    rmSync(elsewhere, { recursive: true, force: true });
   });
 
-  async function reportAfter(change: Change, parent = workshop): Promise<Report> {
-    const root = mkdtempSync(join(parent, "case-"));
+  async function reportAfter(change: Change): Promise<Report> {
+    const root = mkdtempSync(join(workshop, "case-"));
     cpSync(good, root, { recursive: true });
     await change(root);
     const report = new Report(hiderFor(root));
@@ -54,8 +51,8 @@ export function tryChecks(
     return report;
   }
 
-  async function inspectAfter(spoil: Change, parent = workshop): Promise<string> {
-    const { problems } = await reportAfter(spoil, parent);
+  async function inspectAfter(spoil: Change): Promise<string> {
+    const { problems } = await reportAfter(spoil);
     return problems.map(({ where, what, fix }) => `${where} ${what}. ${fix}`).join("\n");
   }
 
@@ -63,13 +60,13 @@ export function tryChecks(
     test(name, async () => assert.match(await inspectAfter(spoil), message));
   };
 
-  const accepts = (name: string, change: Change, parent = workshop): void => {
+  const accepts = (name: string, change: Change): void => {
     test(name, async () => {
       const problems = await inspectAfter(async (root) => {
         await change(root);
         await generate(root);
         writeLockFile(root);
-      }, parent);
+      });
       assert.equal(problems, "");
     });
   };
@@ -81,7 +78,6 @@ export function tryChecks(
     reportAfter,
     good,
     workshop,
-    elsewhere,
   };
 }
 

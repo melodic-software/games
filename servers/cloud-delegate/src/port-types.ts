@@ -118,6 +118,35 @@ export interface PrStatusSummary {
   readonly url: string;
 }
 
+interface FailedCheck {
+  readonly name: string;
+  readonly url: string;
+  readonly isRequired: boolean;
+}
+
+/** Counts only the newest run of each check on the last commit. */
+export interface PrProgress extends PrStatusSummary {
+  readonly isInMergeQueue: boolean;
+  readonly hasAutoMerge: boolean;
+  readonly failedChecks: readonly FailedCheck[];
+  readonly pendingChecks: number;
+  readonly hasRunningWorkflow: boolean;
+  /** A review is missing, asks for changes, or has an unresolved thread. */
+  readonly needsReview: boolean;
+  /** Set when the pull request left the merge queue after its last commit. */
+  readonly queueRemovalReason?: string | undefined;
+}
+
+/** Why nothing more happens to a pull request until someone acts on it. */
+export type PrOutcome =
+  | "merged"
+  | "closed"
+  | "checks-failed"
+  | "merge-conflict"
+  | "left-merge-queue"
+  | "needs-review"
+  | "checks-passed";
+
 export interface ArtifactSummary {
   readonly kind: "issue" | "pr" | "run";
   readonly id: string;
@@ -148,6 +177,15 @@ export interface RunWaitResult extends AwaitEventResult {
   readonly fallbackReason?: string | undefined;
   /** The last state read, or undefined if no read succeeded. */
   readonly run?: RunSummary | undefined;
+}
+
+export interface PrWaitResult extends AwaitEventResult {
+  readonly observedBy?: WaitObservation | undefined;
+  readonly fallbackReason?: string | undefined;
+  /** Absent when the wait timed out. */
+  readonly outcome?: PrOutcome | undefined;
+  /** The last state read, or undefined if no read succeeded. */
+  readonly pullRequest?: PrProgress | undefined;
 }
 
 interface RepositoryMetadata {
@@ -286,6 +324,12 @@ export interface GitHubPort extends CampaignPort {
     readonly timeoutSeconds: number;
     readonly signal?: AbortSignal | undefined;
   }): Promise<RunWaitResult>;
+  watchPr(request: {
+    readonly repository: string;
+    readonly prNumber: number;
+    readonly timeoutSeconds: number;
+    readonly signal?: AbortSignal | undefined;
+  }): Promise<PrWaitResult>;
   listRunJobs(request: {
     readonly repository: string;
     readonly runId: number;

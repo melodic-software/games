@@ -16,8 +16,7 @@ if (import.meta.main) {
   const help = `Writes the TypeScript types of every format that a tool imports from ./generated/<format>.ts.
 
   npm run generate
-  npm run generate -- --root <a private repository>
 `;
-  const { values } = readCommandLine({ root: { type: "string", default: house } }, help);
-  await generate(values.root);
+  readCommandLine({}, help);
+  await generate(house);
 }

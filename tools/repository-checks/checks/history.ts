@@ -33,11 +33,10 @@ function whatIsWrong(repository: Repository, file: OldFile): string | undefined 
     return `is ${megabytes.toFixed(1)} MB, and the limit is ${limit} MB`;
   }
   const bytes = readOldFile(repository.root, id);
-  const isGame = repository.everyoneCanRead && gameFile.test(path);
-  if (isGame && /"mayBeSold"\s*:\s*true/.test(bytes)) {
+  if (gameFile.test(path) && /"mayBeSold"\s*:\s*true/.test(bytes)) {
     return "said that the game may be sold";
   }
-  return (whatIsForbidden(path, bytes, repository) ?? whatIsPersonal(path, bytes))?.what;
+  return (whatIsForbidden(path, bytes) ?? whatIsPersonal(path, bytes))?.what;
 }
 
 export const readOldFile = (root: string, id: string): string =>

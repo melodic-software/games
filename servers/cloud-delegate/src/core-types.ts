@@ -1,7 +1,6 @@
 import type { CampaignStatus } from "./campaign-status.ts";
 import type { ResolvedCloudDelegateConfig, WarningPort } from "./config.ts";
 import type { BoundedRunKind } from "./dispatch-context.ts";
-import { PR_CHECK_SUITE_EVENT } from "./gh-change-waiter.ts";
 import type { CloudTargetDescription } from "./placement-gate.ts";
 import type {
   ArtifactSummary,
@@ -14,6 +13,8 @@ import type {
   FetchPort,
   GitHubPort,
   IssueStatusSummary,
+  PrOutcome,
+  PrProgress,
   PrStatusSummary,
   RunStatusSummary,
   RunSummary,
@@ -31,13 +32,6 @@ export const MAX_WAIT_SECONDS = 3_600;
 /** Google Antigravity stops every tool call after 180 seconds and has no setting for it. */
 export const DEFAULT_WAIT_SECONDS = 150;
 export const DEFAULT_ARTIFACT_MAX_CHARS = 50_000;
-
-export const DEFAULT_PR_EVENTS: readonly string[] = Object.freeze([
-  "com.github.pull_request.review.submitted.v1",
-  "com.github.pull_request.comment.created.v1",
-  "com.github.pull_request.state.changed.v1",
-  PR_CHECK_SUITE_EVENT,
-]);
 
 export interface StartCloudRunInput {
   readonly repository: string;
@@ -107,6 +101,7 @@ export interface AwaitCloudEventInput {
   readonly repository: string;
   readonly kind: AwaitableTargetKind;
   readonly id: number;
+  /** Ends a pull request wait at the first of these events instead of when it is settled. */
   readonly events?: readonly string[] | undefined;
   readonly timeoutSeconds?: number | undefined;
   readonly fetchStatusAfter?: boolean | undefined;
@@ -118,7 +113,9 @@ export interface TargetWaitResult {
   readonly event: unknown;
   readonly observedBy?: WaitObservation | undefined;
   readonly fallbackReason?: string | undefined;
-  readonly status?: PrStatusSummary | RunStatusSummary | RunSummary | undefined;
+  /** Why the pull request is settled. Absent for runs, event waits and timeouts. */
+  readonly outcome?: PrOutcome | undefined;
+  readonly status?: PrStatusSummary | PrProgress | RunStatusSummary | RunSummary | undefined;
   readonly statusError?: string | undefined;
 }
 

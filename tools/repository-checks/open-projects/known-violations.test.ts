@@ -25,7 +25,7 @@ function refuseFaults(repository: CodeFiles, report: Report): void {
   refuseNew(repository, report, { check: "copiedLines", found, fix: "Correct it" });
 }
 
-const { accepts, refuses, elsewhere } = tryChecks((root) => {
+const { accepts, refuses } = tryChecks((root) => {
   addTool(root, "folding");
   put(root, "experiments/paper/experiment.json", {
     question: "Will it fly?",
@@ -40,14 +40,10 @@ const fault = "// fault\n";
 refuses("a fault that no list names", /fly\.ts:1 holds a fault\. Correct it/, (root) =>
   put(root, fly, fault),
 );
-accepts(
-  "the private repository keeps its own counts",
-  (root) => {
-    put(root, fly, fault);
-    put(root, list, known);
-  },
-  elsewhere,
-);
+accepts("a fault that the list names", (root) => {
+  put(root, fly, fault);
+  put(root, list, known);
+});
 refuses("a second fault in a listed file", /2 here, 1 known/, (root) => {
   put(root, fly, fault.repeat(2));
   put(root, list, known);

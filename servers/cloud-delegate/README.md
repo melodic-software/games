@@ -174,11 +174,13 @@ The reader checks page totals against distinct records and compares dependency a
 
 `await_cloud_event` and `cloud-delegate await` accept pull requests and workflow runs. Issues are refused, because no source reports their changes.
 
-- **Pull requests:** live events from `gh event listen`. A pull request that is already merged or closed returns at once. GitHub does not replay events, so one sent while the listener is still connecting can be missed until the timeout.
-- **Runs linked to a pull request:** the same live events, plus a re-read every 90 seconds in case one was missed.
-- **Other runs, or when events are unavailable:** a conditional status check every `runCheckIntervalSeconds`. An unchanged response is free, but an active run changes often, so expect most checks to count against the hourly limit.
+- **Pull requests:** until the pull request is settled, which means that nothing more happens until someone acts. `outcome` says why: `merged`, `closed`, `checks-failed`, `merge-conflict`, `left-merge-queue`, `needs-review` or `checks-passed` (nobody has asked GitHub to merge it). `status` lists the failed checks. Only the newest run of each check counts.
+- **Pull requests with `events`:** until the first of these events, for example a comment. GitHub does not replay events, so one sent while the listener is still connecting can be missed until the timeout.
+- **Runs:** until the run completes.
 
-The result says how the change was seen (`observedBy`) and, if live events failed, why (`fallbackReason`). If the wait finished but the follow-up read failed, `statusError` holds the reason. A wait stops with an error if GitHub's rate limit would outlast it.
+A wait listens for live events (`gh event listen`) and reads the state again after each event, and every 90 seconds in case one was missed. A run without a pull request has no live events. In that case, or when events are unavailable, the wait checks every `runCheckIntervalSeconds`. Reading a pull request costs 1 point of the hourly GraphQL limit per 100 checks. Reading a run that has not changed is free, but an active run changes often.
+
+The result says how the change was seen (`observedBy`) and, if live events failed, why (`fallbackReason`). If the wait finished but the follow-up read failed, `statusError` holds the reason. When GitHub's rate limit is used up, a wait pauses until the reset time, or stops with an error if the limit would outlast it.
 
 Without `timeoutSeconds` (CLI: `--timeout`), a wait lasts [`DEFAULT_WAIT_SECONDS`](src/core-types.ts). A timed-out wait returns `timedOut: true`; call again to keep waiting. Set your harness's tool timeout above the longest wait you use, because some stop a tool call after 60 seconds by default.
 
@@ -195,6 +197,7 @@ cloud-delegate dispatch --allow-dispatch --repo acme/demo-app --workflow on-ad-h
 cloud-delegate delegate --allow-dispatch --repo acme/demo-app --parent 42 --title "Audit build graph" --body-file - --trigger-label run-agent --workflow on-ad-hoc-agent.yml --issue-number-key issue-number
 cloud-delegate delegate --allow-dispatch --repo acme/demo-app --title "Draft tracker" --body "Track follow-ups" --no-issue-number-input
 cloud-delegate campaign-status --repo acme/demo-app --issue 42 --json
+cloud-delegate await --repo acme/demo-app --kind pr --id 42 --timeout 3600
 cloud-delegate await --repo acme/demo-app --kind run --id 987654321 --timeout 600 --no-status --fail-on-timeout
 cloud-delegate artifacts --repo acme/demo-app --kind issue --id 42
 cloud-delegate fetch-artifact --repo acme/demo-app --kind issue --id 42 --artifact 1 --max-chars 50000

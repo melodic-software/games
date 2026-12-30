@@ -1,6 +1,6 @@
 import { isCode } from "../imports.ts";
 import layout from "../layout.json" with { type: "json" };
-import { type CodeFiles, house, isHandwritten, listFiles, readText } from "../repository.ts";
+import { type CodeFiles, isHandwritten, readText } from "../repository.ts";
 
 const { smallestCopy } = layout;
 const otherCode = /\.(css|html|ps1|py|sh|wgsl|schema\.json)$/;
@@ -54,20 +54,7 @@ function* amongOwn(own: Map<string, Run[]>): Generator<Copy> {
   }
 }
 
-function* ofPublic(own: Map<string, Run[]>): Generator<Copy> {
-  for (const run of runs(house, listFiles(house))) {
-    for (const { path, lines } of own.get(run.text) ?? []) {
-      yield { path, lines, from: `public ${run.path}`, start: run.lines[0] ?? 1 };
-    }
-    own.delete(run.text);
-  }
-}
-
 /** Short lines can add up to a whole copy without reaching the token limit of jscpd. */
-export function* copiedLines({ root, files, everyoneCanRead }: CodeFiles): Generator<Copy> {
-  const own = Map.groupBy(runs(root, files), ({ text }) => text);
-  yield* amongOwn(own);
-  if (!everyoneCanRead) {
-    yield* ofPublic(own);
-  }
+export function copiedLines({ root, files }: CodeFiles): Generator<Copy> {
+  return amongOwn(Map.groupBy(runs(root, files), ({ text }) => text));
 }

@@ -20,10 +20,6 @@ const renamed = [
   ["picture-ranking", "image-ranking", 1, "image-ranking-v1"],
   ["picture-round", "image-round", 2, "image-round"],
   ["picture-round", "image-round", 1, "image-round-v1"],
-  ["view-try", "multi-view-attempt", 1, "multi-view-attempt"],
-  ["view-tries", "multi-view-attempts", 1, "multi-view-attempts"],
-  ["views-brief", "multi-view-brief", 1, "multi-view-brief"],
-  ["chosen-views", "multi-view-selection", 1, "multi-view-selection"],
 ] as const;
 
 let repository = import.meta.dirname;

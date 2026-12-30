@@ -8,24 +8,23 @@ import { checkCopies } from "../checks/duplicate-code.ts";
 import { checkPorts } from "../checks/ports.ts";
 import { checkSecrets } from "../checks/secrets.ts";
 import { exitCodes, readCommandLine } from "../command-line.ts";
-import { inspect, openCode } from "../inspect.ts";
+import { inspect } from "../inspect.ts";
 import { testTools } from "../open-projects/open-projects.ts";
 import { readPush, whatIsCheckedOut } from "../outgoing-commits.ts";
 import { hiderFor } from "../private-words.ts";
 import { Report } from "../report.ts";
-import { house, isPublic, listFiles } from "../repository.ts";
+import { house, listFiles } from "../repository.ts";
 import { isHookInstalled, millisecondsPerSecond, runBeside } from "../run.ts";
 
 const help = `Looks at every file, checks types and runs every test.
 
   npm run check
   npm run check -- --files-only                    only looks at files
-  npm run check -- --only code --root <folder>     only checks ports that two files claim and copied code
   npm run check -- --skip-self-tests               skips re-running repository-checks tests
   npm run check -- --only tools                    runs only shared tool/library tests
   npm run check -- --only servers                  only checks types, and builds and tests the servers
   npm run check -- --tool-shard 1/2                runs one shard of shared tool/library tests
-  npm run check -- --root <a private repository>   checks another repository in the same way
+  npm run check -- --root <folder>                 checks another folder with this layout, as the tests do
   npm run check -- --files-only --before-push      for the hook: Git tells it which branches will be pushed
 `;
 const { values } = readCommandLine(
@@ -39,12 +38,9 @@ const { values } = readCommandLine(
   },
   help,
 );
-const codeOnly = values.only === "code";
 const isWanted = (...targets: string[]): boolean => ["", ...targets].includes(values.only);
-if (!isWanted("code", "servers", "tools")) {
-  process.stderr.write(
-    `Unknown --only target "${values.only}" (expected "code", "servers" or "tools").\n`,
-  );
+if (!isWanted("servers", "tools")) {
+  process.stderr.write(`Unknown --only target "${values.only}" (expected "servers" or "tools").\n`);
   process.exit(exitCodes.wrongRequest);
 }
 const toolShard = (() => {
@@ -110,9 +106,7 @@ function namePlainGaps(): void {
     "Every file",
     "Style, spelling and lint. Run Checks looks at those on GitHub, and the commit hook looks at the files you commit",
   );
-  if (!isPublic(root)) {
-    report.cannotCheck(root, "Whether only you can read this repository. GitHub shows it");
-  } else if (!process.env["CI"] && !isHookInstalled(root)) {
+  if (!process.env["CI"] && !isHookInstalled(root)) {
     report.cannotCheck(
       "This computer",
       "Whether a commit is looked at before it is made. The hook is missing. Run: npx lefthook install",
@@ -122,21 +116,16 @@ function namePlainGaps(): void {
 
 const told = values["before-push"] ? await text(process.stdin) : "";
 const outgoing = told ? readPush(told) : whatIsCheckedOut(root);
-const otherPrograms = codeOnly
-  ? []
-  : [
-      checkSecrets({ root, files: listFiles(root), outgoing }, report),
-      checkDeadCode({ root }, report, { enabled: root === house }),
-    ];
-const repository = codeOnly ? undefined : await inspect(root, report, outgoing);
-const code = codeOnly ? openCode(root, report) : repository;
+const otherPrograms = [
+  checkSecrets({ root, files: listFiles(root), outgoing }, report),
+  checkDeadCode({ root }, report, { enabled: root === house }),
+];
+const repository = await inspect(root, report, outgoing);
 if (repository) {
   namePlainGaps();
-}
-if (code) {
-  checkPorts(code, report);
-  checkCopies(code, report);
-  say(`${code.files.length} files looked at`);
+  checkPorts(repository, report);
+  checkCopies(repository, report);
+  say(`${repository.files.length} files looked at`);
 } else {
   report.cannotCheck(
     "Everything else",
