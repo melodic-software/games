@@ -1,0 +1,146 @@
+import { isAbsolute } from "node:path";
+
+import { createSqlServerDescriptor, DEFAULT_ENTRY_PATH } from "#src/descriptor.mjs";
+
+const ENV_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
+const BASH_BARE = /^[A-Za-z0-9_@%+=:,./-]+$/;
+// PowerShell comma and leading @: https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_parsing
+const POWERSHELL_BARE = /^[A-Za-z0-9_%+=:./-][A-Za-z0-9_@%+=:./-]*$/;
+const WINDOWS_PATH = /^[A-Za-z]:\\/;
+// PowerShell curly quotes: https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_quoting_rules
+const POWERSHELL_APOSTROPHES = /['‘’‚‛]/g;
+const UNSAFE_CHARACTER = /[\p{Cc}‘-‛]/u;
+
+export function registrationDescriptor({
+  name = "sql-server",
+  envNames = [],
+  nodePath = process.execPath,
+  entryPath = DEFAULT_ENTRY_PATH,
+  configPath,
+  stateDir,
+  projectDir,
+  environments = [],
+  write = false,
+  localWriteOnly = false,
+  approvalOptOut = false,
+}) {
+  const refuse = (reason) => ({ ok: false, reason });
+  const paths = [
+    ["nodePath", nodePath],
+    ["entryPath", entryPath],
+    ["configPath", configPath],
+    ...(stateDir === undefined ? [] : [["stateDir", stateDir]]),
+    ...(projectDir === undefined ? [] : [["projectDir", projectDir]]),
+  ];
+  const inputs = [
+    ["registration name", name],
+    ...paths,
+    ...environments.map((value) => ["environment name", value]),
+    ...envNames.map((value) => ["env name", value]),
+  ];
+  const unsafe = inputs.find(
+    ([, value]) => typeof value === "string" && UNSAFE_CHARACTER.test(value),
+  );
+  if (unsafe !== undefined) {
+    return refuse(
+      `the ${unsafe[0]} ${JSON.stringify(unsafe[1])} holds a control character or a quote look-alike (U+2018 to U+201B)`,
+    );
+  }
+  if (typeof name !== "string" || name === "" || name.startsWith("-")) {
+    return refuse(`the registration name ${JSON.stringify(name)} is empty or starts with -`);
+  }
+  const badName = envNames.find((envName) => !ENV_NAME.test(envName));
+  if (badName !== undefined) {
+    return refuse(
+      `the env name ${JSON.stringify(badName)} is not a variable name ([A-Za-z_][A-Za-z0-9_]*)`,
+    );
+  }
+  if (approvalOptOut && !write) {
+    return refuse("--no-approval needs --write; without write it has nothing to opt out of");
+  }
+  for (const [label, path] of paths) {
+    if (typeof path !== "string" || !isAbsolute(path)) {
+      return refuse(`${label} ${JSON.stringify(path)} is not an absolute path`);
+    }
+  }
+  if (environments.length === 0) {
+    return refuse("no environment is given; pass at least one");
+  }
+  const badEnvironment = environments.find(
+    (environment) => environment === "" || environment.startsWith("-"),
+  );
+  if (badEnvironment !== undefined) {
+    return refuse(
+      `the environment name ${JSON.stringify(badEnvironment)} is empty or starts with -`,
+    );
+  }
+  const repeated = environments.find((environment, i) => environments.indexOf(environment) !== i);
+  if (repeated !== undefined) {
+    return refuse(`the environment ${repeated} is given more than once`);
+  }
+
+  return {
+    ok: true,
+    descriptor: createSqlServerDescriptor({
+      name,
+      command: nodePath,
+      entryPath,
+      configPath,
+      stateDir,
+      projectDir,
+      environments,
+      writeEnabled: write,
+      localWriteOnly,
+      approvalOptOut,
+      envNames,
+    }),
+  };
+}
+
+const quote = (bare, escapeText) => (text) =>
+  bare.test(text) && !text.includes("${") ? text : `'${escapeText(text)}'`;
+const bashQuote = quote(BASH_BARE, (text) => text.replaceAll("'", "'\\''"));
+const powershellQuote = quote(POWERSHELL_BARE, (text) =>
+  text.replace(POWERSHELL_APOSTROPHES, "$&$&"),
+);
+
+// Git Bash paths: https://www.msys2.org/docs/filesystem-paths/
+export function printedCommands(command, args, { platform = process.platform } = {}) {
+  const tokens = [command, ...args];
+  const shown =
+    platform === "win32"
+      ? tokens.map((arg) => (WINDOWS_PATH.test(arg) ? arg.replaceAll("\\", "/") : arg))
+      : tokens;
+  const bash = { shell: "bash", text: shown.map(bashQuote).join(" ") };
+  if (platform === "win32") {
+    bash.note =
+      "In Git Bash, prefix the command with MSYS_NO_PATHCONV=1 if an argument still reaches the CLI converted";
+  }
+  return [bash, { shell: "powershell", text: tokens.map(powershellQuote).join(" ") }];
+}
+
+function actionLines(action, platform) {
+  if (action.kind === "command") {
+    return printedCommands(action.command, action.args, { platform }).map(
+      ({ shell, text, note }) => `${shell}: ${text}${note ? `\n  (${note})` : ""}`,
+    );
+  }
+  if (action.kind === "write-file") {
+    return [`WRITE ${action.path}\n${action.content.trimEnd()}`];
+  }
+  if (action.kind === "remove-path") {
+    return [`REMOVE ${action.path}`];
+  }
+  return [action.content.trimEnd()];
+}
+
+export function formatRegistrationPlan(plan, { platform = process.platform } = {}) {
+  const lines = [
+    `# Plan (${plan.harness}: ${plan.serverName})`,
+    ...(plan.blockedReason === undefined ? [] : [`BLOCKED: ${plan.blockedReason}`]),
+    ...plan.actions.flatMap((action) => actionLines(action, platform)),
+    ...plan.warnings.map((warning) => `WARNING: ${warning}`),
+    ...plan.notes.map((note) => `NOTE: ${note}`),
+  ];
+  return `${lines.join("\n")}\n`;
+}
