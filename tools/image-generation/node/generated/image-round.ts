@@ -14,10 +14,7 @@ export interface ImageRound {
   /**
    * When the picks of another round were joined into one picture: that round, and the words that asked for it in place of those of the brief.
    */
-  combines?: {
-    round: string;
-    words: string;
-  };
+  combines?: { round: string; words: string };
   /**
    * Pictures that every maker was given to look at, in this order.
    */
@@ -26,11 +23,7 @@ export interface ImageRound {
   /**
    * Makers that gave less than they were asked for, each reason once.
    */
-  missing: {
-    maker: string;
-    why: string;
-    outOfUsage: boolean;
-  }[];
+  missing: { maker: string; why: string; outOfUsage: boolean }[];
 }
 /**
  * What every maker is asked for, in the same words.

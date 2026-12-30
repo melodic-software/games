@@ -3,11 +3,7 @@
 /**
  * Makers that gave less than they were asked for, each reason once.
  */
-type Missing = {
-  maker: string;
-  why: string;
-  outOfUsage: boolean;
-}[];
+type Missing = { maker: string; why: string; outOfUsage: boolean }[];
 
 /**
  * How rounds were kept at first. They open as before, and nobody writes them any more.
@@ -31,17 +27,11 @@ export interface ImageRoundOne {
   /**
    * What the picture shows, apart from how it looks. Only when the brief kept the two apart.
    */
-  scene?: {
-    kind: string;
-    words: string;
-  };
+  scene?: { kind: string; words: string };
   /**
    * Pictures every maker was given to look at, in the order the words count them.
    */
-  references?: {
-    file: string;
-    sha256: string;
-  }[];
+  references?: { file: string; sha256: string }[];
   pictures: Picture[];
   missing: Missing;
 }
