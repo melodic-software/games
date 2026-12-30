@@ -1,7 +1,6 @@
 {
   "path": ["experiments", "games", "libraries", "packages", "scripts", "servers", "tools"],
   "ignore": [
-    "tools/repository-checks/create-game/templates/*/**",
     "**/*.{spec,test}.*",
     "**/{fixtures,test,test-support}/**",
     "**/generated/**",

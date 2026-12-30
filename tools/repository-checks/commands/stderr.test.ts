@@ -34,6 +34,16 @@ for (const words of [
   });
 }
 
+test("every command explains itself", () => {
+  for (const name of ["commands/check", "commands/list", "commands/record-asset", "generate"]) {
+    const command = `tools/repository-checks/${name}.ts`;
+    const { status, output } = say(command, "--help");
+    assert.equal(status, 0, name);
+    assert.match(output, /npm run/, name);
+    assert.equal(say(command, "--nonsense").status, wrongRequest, name);
+  }
+});
+
 const refusedRequests: [string[], number, RegExp][] = [
   [[check, "--nonsense"], wrongRequest, /--nonsense[\s\S]*npm run check/],
   [[check, "--only", "lamps"], wrongRequest, /Unknown --only target "lamps"/],

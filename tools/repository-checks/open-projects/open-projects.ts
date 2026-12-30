@@ -1,30 +1,25 @@
 import { cpSync, existsSync, rmSync } from "node:fs";
 import { availableParallelism, homedir } from "node:os";
-import { basename, join } from "node:path";
+import { join } from "node:path";
 
-import { makeGame } from "../create-game/make-game.ts";
-import { findProgram, type Needs } from "../engine-program.ts";
 import type { Report } from "../report.ts";
 import {
   filesIn,
-  type Home,
   makeScratchFolder,
   matches,
   type Piece,
   type Repository,
   readCapability,
-  readJson,
 } from "../repository.ts";
-import { askGit } from "../run.ts";
 import { linkPackages } from "./link-packages.ts";
-import { type Command, tryCommand, tryCommandAsync } from "./try-command.ts";
+import { tryCommand } from "./try-command.ts";
 
 export interface ToolShard {
   readonly index: number;
   readonly total: number;
 }
 
-/** What games and experiments may build on, so a change here can break any of them. */
+/** What a clean copy holds, so a change here can break the tests of any part. */
 export const foldersInEveryCopy = ["libraries", "tools"];
 
 /** One part of the pieces, by the names of their folders. All parts together are all pieces. */
@@ -36,40 +31,9 @@ export const piecesOfShard = <Tested extends Pick<Piece, "folder">>(
     .toSorted((one, other) => one.folder.localeCompare(other.folder))
     .filter((_, place) => place % total === index - 1);
 
-/** Opens every project the way a newcomer would: from a clean copy, with nothing made before. */
-export function openProjects(repository: Repository, report: Report, only: string[]): string[] {
-  const homes = repository.homes.filter(
-    ({ folder, game }) => game && (only.length === 0 || only.includes(folder)),
-  );
-  return homes.filter((home) => openProject(repository, home, report)).map(({ folder }) => folder);
-}
-
-function openProject(repository: Repository, home: Home, report: Report): boolean {
-  const { folder, kind, engine, game } = home;
-  for (const gap of engine?.notChecked ?? []) {
-    report.cannotCheck(folder, gap);
-  }
-  if (!game?.test) {
-    report.cannotCheck(folder, "Whether its rules work. game.json names no test");
-  }
-  if (!engine || (engine.open.length === 0 && !game?.test)) {
-    return false;
-  }
-  const starterOf = kind === "starter" ? basename(folder) : undefined;
-  const target = starterOf ? `games/try-${starterOf}` : folder;
-  return inCleanCopy(repository, starterOf ? "libraries" : folder, (copy) => {
-    if (starterOf) {
-      makeGame(copy, { folder: target, engine: starterOf, mayBeSold: false });
-    }
-    askGit(copy, "init", "--quiet");
-    askGit(copy, "add", "--all");
-    return runCommands(home, { copy, target }, report) && engine.open.length > 0;
-  });
-}
-
-function prepareCleanCopy(repository: Repository, folder: string): string {
+function prepareCleanCopy(repository: Repository): string {
   const copy = makeScratchFolder(repository.root, "clean-copy-");
-  copyFiles(repository, copy, folder);
+  copyFiles(repository, copy);
   const packages = repository.packages.map((one) => one.folder);
   const copied = packages.filter((path) => existsSync(join(copy, path)));
   linkPackages(repository.root, copy, copied);
@@ -77,25 +41,11 @@ function prepareCleanCopy(repository: Repository, folder: string): string {
 }
 
 /** Only files that Git holds or would add, so what lies around on one computer cannot help. */
-function inCleanCopy<Result>(
+async function inCleanCopy<Result>(
   repository: Repository,
-  folder: string,
-  work: (copy: string) => Result,
-): Result {
-  const copy = prepareCleanCopy(repository, folder);
-  try {
-    return work(copy);
-  } finally {
-    rmSync(copy, { recursive: true, force: true });
-  }
-}
-
-async function inCleanCopyAsync<Result>(
-  repository: Repository,
-  folder: string,
   work: (copy: string) => Promise<Result>,
 ): Promise<Result> {
-  const copy = prepareCleanCopy(repository, folder);
+  const copy = prepareCleanCopy(repository);
   try {
     return await work(copy);
   } finally {
@@ -103,54 +53,15 @@ async function inCleanCopyAsync<Result>(
   }
 }
 
-function copyFiles({ root, files }: Repository, copy: string, folder: string): void {
+function copyFiles({ root, files }: Repository, copy: string): void {
   const wanted = files.filter(
     (path) =>
-      !path.includes("/") ||
-      [...foldersInEveryCopy, folder].some((copied) => path.startsWith(`${copied}/`)),
+      !path.includes("/") || foldersInEveryCopy.some((copied) => path.startsWith(`${copied}/`)),
   );
   for (const path of wanted) {
     cpSync(join(root, path), join(copy, path), { recursive: true });
   }
 }
-
-function runCommands(
-  home: Home,
-  { copy, target }: { copy: string; target: string },
-  report: Report,
-): boolean {
-  const cwd = join(copy, target);
-  const blockedWhen = home.engine?.blockedWhen ?? [];
-  const opening = (home.engine?.open ?? []).map(({ command, mustNotSay = [] }) => ({
-    words: command,
-    mustNotSay,
-    blockedWhen,
-  }));
-  const mustNotSay = opening.flatMap((command) => command.mustNotSay);
-  const test = home.game?.test;
-  const commands: Command[] = [
-    ...opening,
-    ...(test ? [{ words: test, mustNotSay, blockedWhen, isTest: true }] : []),
-  ];
-  const program = programFor(commands, readJson(cwd, "game.json"));
-  if ("missing" in program) {
-    report.cannotCheck(
-      home.folder,
-      `Whether it opens, and whether its test passes. ${program.missing}`,
-    );
-    return false;
-  }
-  const place = { owner: home.folder, cwd, ...program, settings: settingsInside(copy) };
-  if (!commands.every((command) => tryCommand(command, place, report))) {
-    return false;
-  }
-  return isUnchanged(home, copy, report);
-}
-
-const programFor = (commands: Command[], needs: Needs) =>
-  commands.some(({ words }) => words.some((word) => word.includes("{program}")))
-    ? findProgram(needs)
-    : { program: "" };
 
 async function testPiece(
   { repository, copy }: { readonly repository: Repository; readonly copy: string },
@@ -158,8 +69,7 @@ async function testPiece(
   report: Report,
 ): Promise<boolean> {
   const { folder, capability, host, engine } = piece;
-  const { test, notTested, engineVersion } =
-    readCapability(repository.root, capability).pieces[host] ?? {};
+  const { test, notTested } = readCapability(repository.root, capability).pieces[host] ?? {};
   if (!test) {
     refuseIdleTests(repository, piece, report);
     const reason = notTested ?? "Its module.json does not say how to test it";
@@ -171,18 +81,13 @@ async function testPiece(
   }
   const blockedWhen = engine?.blockedWhen ?? [];
   const command = { words: test, blockedWhen, isTest: true };
-  const program = programFor([command], { engine: host, engineVersion });
-  if ("missing" in program) {
-    report.cannotCheck(folder, `Whether its tests pass. ${program.missing}`);
-    return false;
-  }
   const slug = `${capability.replaceAll("/", "-")}-${host}`;
   const place = {
     owner: folder,
     cwd: join(copy, folder),
     settings: settingsInside(copy, slug),
   };
-  return tryCommandAsync(command, { ...place, ...program }, report);
+  return tryCommand(command, place, report);
 }
 
 const mostWorkers = 2;
@@ -194,7 +99,7 @@ export async function testTools(
   shard?: ToolShard,
 ): Promise<string[]> {
   const pieces = shard ? piecesOfShard(repository.pieces, shard) : repository.pieces;
-  return inCleanCopyAsync(repository, "libraries", async (copy) => {
+  return inCleanCopy(repository, async (copy) => {
     const passed = new Array<boolean>(pieces.length).fill(false);
     const workers = shard
       ? 1
@@ -234,11 +139,9 @@ function refuseIdleTests(
   }
 }
 
-/** Engines leave settings in a person's own folders. Here they stay inside the copy. */
-function settingsInside(copy: string, subdir = ""): Record<string, string> {
-  const folder = subdir
-    ? join(copy, ".work/engine-settings", subdir)
-    : join(copy, ".work/engine-settings");
+/** Programs leave settings in a person's own folders. Here they stay inside the copy. */
+function settingsInside(copy: string, owner: string): Record<string, string> {
+  const folder = join(copy, ".work/settings", owner);
   const names = ["XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME", "APPDATA", "LOCALAPPDATA"];
   return {
     ...Object.fromEntries(names.map((name) => [name, folder])),
@@ -255,19 +158,4 @@ function browsersFolder(): string {
   };
   const cache = caches[process.platform] ?? (XDG_CACHE_HOME || join(homedir(), ".cache"));
   return PLAYWRIGHT_BROWSERS_PATH || join(cache, "ms-playwright");
-}
-
-function isUnchanged({ folder }: Home, copy: string, report: Report): boolean {
-  const changed = [
-    ...askGit(copy, "diff", "--name-only").split("\n"),
-    ...askGit(copy, "ls-files", "--others", "--exclude-standard").split("\n"),
-  ].filter(Boolean);
-  if (changed.length > 0) {
-    report.refuse(
-      folder,
-      `changes when it is opened: ${changed.map((path) => basename(path)).join(", ")}`,
-      "Open it once in the engine and commit what it writes, or add that to .gitignore",
-    );
-  }
-  return changed.length === 0;
 }

@@ -22,7 +22,7 @@ jobs:
     if: ${{ (vars.WORKFLOWS_DISABLED != 'true' || github.event_name == 'workflow_dispatch') && !github.event.pull_request.draft }}
     permissions:
       contents: read
-      pull-requests: write
+      pull-requests: read
     uses: $/.github/workflows/_ci.yml
 
   ci-status:
@@ -43,13 +43,8 @@ jobs:
               "needs-status": ${{ needs.ci.outputs.jobs || toJSON(needs) }},
               "scope-job": "detect-games-changes",
               "scope-outputs": ${{ needs.ci.outputs.results || '{}' }},
-              "event-sanctioned-skips": {
-                "push": ["verify-stateful"],
-                "workflow_dispatch": ["verify-stateful"]
-              },
               "scope-map": {
                 "check-capabilities": "code",
-                "check-engines": "engines",
                 "check-servers": "servers"
               }
             }

@@ -16,7 +16,6 @@
   "overrides": [
     {
       "includes": [
-        "tools/repository-checks/create-game/templates/browser/**",
         "{libraries,tools}/*/{browser,core,threejs}/**",
         "libraries/*/node/**",
         "!libraries/browser-launcher/node/**",

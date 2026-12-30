@@ -3,10 +3,6 @@
   "schemaVersion": 1,
   "allow": [
     {
-      "glob": "tools/repository-checks/create-game/templates/**",
-      "reason": "A command copies these into a new game."
-    },
-    {
       "glob": "servers/**/README.md",
       "reason": "Delivered with each server, for the people who install it."
     },

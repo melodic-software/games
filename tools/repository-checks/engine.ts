@@ -25,7 +25,7 @@ export interface Engine {
   readonly notChecked: string[];
 }
 
-export interface PlayRule {
+interface PlayRule {
   readonly files: string[];
   readonly comments?: string;
   readonly mayNotUse?: { readonly pattern: string; readonly because: string }[];

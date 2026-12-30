@@ -31,14 +31,6 @@ refuses(
     }),
 );
 refuses(
-  "what an engine makes again, inside a tool",
-  /counting\/unity\/Library\/ holds 1 files that Unity makes again/,
-  (root) => {
-    addForUnity(root);
-    put(root, `${part}/unity/library/cache.txt`, "old\n");
-  },
-);
-refuses(
   "a tool for an engine without the file that the engine asks for",
   /counting\/unity cannot be used by anybody\. Add package\.json/,
   (root) => {

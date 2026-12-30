@@ -2,7 +2,6 @@ import { checkReferences } from "./checks/asset-references.ts";
 import { checkAssets } from "./checks/assets.ts";
 import { checkBrowserAutomation } from "./checks/browser-automation.ts";
 import { checkCircles } from "./checks/circular-dependencies.ts";
-import { checkPlayRules } from "./checks/determinism.ts";
 import { checkExperiments } from "./checks/experiments.ts";
 import { checkGenerated } from "./checks/generated.ts";
 import { checkWords } from "./checks/hardcoded-strings.ts";
@@ -15,7 +14,6 @@ import { checkObservers } from "./checks/observers.ts";
 import { checkDoors } from "./checks/package-exports.ts";
 import { checkPackages } from "./checks/packages.ts";
 import { checkPrivateWords } from "./checks/private-words.ts";
-import { checkProjects } from "./checks/projects.ts";
 import { checkPublishing } from "./checks/publishing.ts";
 import { checkFormats } from "./checks/schemas.ts";
 import { checkUses } from "./checks/uses.ts";
@@ -53,8 +51,6 @@ export async function inspect(
   if (report.problems.length > 0) {
     return undefined;
   }
-  checkProjects(repository, report);
-  checkPlayRules(repository, report);
   checkBorrowing(repository, report);
   checkBrowserAutomation(repository, report);
   checkObservers(repository, report);

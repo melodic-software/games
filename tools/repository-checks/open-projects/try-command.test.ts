@@ -10,7 +10,7 @@ import { tryCommand } from "./try-command.ts";
 const passingTitle = "an error is told once";
 const failingTitle = "the light stays on";
 
-test("The report quoted a passing test with error in its title, and not the one that failed.", () => {
+test("The report quoted a passing test with error in its title, and not the one that failed.", async () => {
   const folder = mkdtempSync(join(tmpdir(), "try-command-"));
   try {
     writeFileSync(
@@ -20,9 +20,9 @@ test("The report quoted a passing test with error in its title, and not the one 
       test("${failingTitle}", () => { throw new Error("It went out"); });`,
     );
     const report = new Report();
-    const place = { owner: "light", cwd: folder, program: "" };
+    const place = { owner: "light", cwd: folder };
     const words = ["node", "--test", "--test-reporter=spec"];
-    assert.equal(tryCommand({ words, isTest: true }, place, report), false);
+    assert.equal(await tryCommand({ words, isTest: true }, place, report), false);
     const [problem] = report.problems;
     assert.match(problem?.what ?? "", /the light stays on[\s\S]*It went out/);
     assert.doesNotMatch(problem?.what ?? "", /an error is told once/);
