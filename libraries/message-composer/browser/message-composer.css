@@ -63,6 +63,8 @@
   overflow: hidden;
 }
 .writing-foot .writing-drop:has(.writing-name) {
+  grid-auto-flow: column;
+  gap: var(--space-near);
   width: auto;
   max-width: 100%;
   padding: 0 2em 0 var(--space-near);
@@ -79,6 +81,11 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
+}
+.writing-drop:has(.writing-name) canvas {
+  position: static;
+  width: var(--thumb);
+  margin-left: calc(-1 * var(--space-near));
 }
 .writing-drop :is(.icon, .writing-sign) {
   position: absolute;
