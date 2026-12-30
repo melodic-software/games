@@ -185,7 +185,9 @@ async function measure() {
     if (started) {
       try {
         docker(["rm", "-f", name]);
-      } catch {}
+      } catch (error) {
+        progress(`could not remove the container ${name}: ${error.message}`);
+      }
       started = false;
     }
     rmSync(work, { recursive: true, force: true });
