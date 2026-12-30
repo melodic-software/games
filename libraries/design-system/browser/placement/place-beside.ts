@@ -22,6 +22,7 @@ interface Placed {
   readonly left: number;
   readonly top: number;
   readonly hidden: number;
+  readonly foot?: number;
 }
 
 interface Stretch {
@@ -81,22 +82,28 @@ export function besidePlace({ width, height }: Card, { things, room, gap }: Surr
     left: best.left,
     top: best.top,
     hidden: Math.max(...things.map((thing) => hiddenOf(thing, best) / areaOf(thing))),
+    ...(best === above && { foot: first.top - gap }),
   };
 }
+
+const footOf = new WeakMap<HTMLElement, number | undefined>();
 
 /** Puts a card beside a thing, and says how much it still hides. */
 export function placeBeside(node: HTMLElement, around: Surroundings): number {
   const { room, gap } = around;
   node.style.maxHeight = `${room.bottom - room.top - 2 * gap}px`;
   const card = { width: node.offsetWidth, height: node.offsetHeight };
-  const { left, top, hidden } = besidePlace(card, around);
+  const { left, top, hidden, foot } = besidePlace(card, around);
+  footOf.set(node, foot);
   node.style.left = `${Math.round(left)}px`;
   node.style.top = `${Math.round(top)}px`;
   return hidden;
 }
 
-/** A card that grew stays on its side of the thing, and moves up only as far as it must. */
+/** A card that grew stays on its side: one above its thing grows up, others move up only if they must. */
 export function keepInside(node: HTMLElement, { room, gap }: Omit<Surroundings, "things">): void {
   const stretch = { from: room.top, to: room.bottom, gap };
-  node.style.top = `${Math.round(fitIn(node.offsetTop, node.offsetHeight, stretch))}px`;
+  const foot = footOf.get(node);
+  const top = foot === undefined ? node.offsetTop : foot - node.offsetHeight;
+  node.style.top = `${Math.round(fitIn(top, node.offsetHeight, stretch))}px`;
 }
