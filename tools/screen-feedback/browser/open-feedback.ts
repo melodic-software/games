@@ -56,7 +56,7 @@ function stand(before: LeftBehind | undefined, over: AbortController): void {
     connected,
     framed,
   });
-  const world = pageWorld(NAMES);
+  const holdWorld = pageWorld(NAMES.world);
   const host = openHost(signal, removed);
   const pointing = pointer(host.host, session, signal);
   const marks = markLayer();
@@ -151,7 +151,7 @@ function stand(before: LeftBehind | undefined, over: AbortController): void {
     const shown = { ...others, state, comments, isLost };
     view = { ...shown, ...(active !== undefined && !isLost && { tool: active }) };
     if (isBusy(view) !== isHeld) {
-      world.hold(isBusy(view));
+      holdWorld(isBusy(view));
     }
     theme?.set(view.settings.now);
     pointing.show(view);
@@ -229,7 +229,6 @@ function stand(before: LeftBehind | undefined, over: AbortController): void {
     });
     if (isOutermost) {
       void host.loadLetters();
-      world.onSettings(session.passSettings, signal);
     }
     session.open(hear, signal);
   }
@@ -237,7 +236,7 @@ function stand(before: LeftBehind | undefined, over: AbortController): void {
     // Why: a tool that has shown nothing yet still holds what the one before it left.
     const last = hasShown && desk ? desk.drafts.leftBehind() : left;
     Reflect.deleteProperty(globalThis, nameOfTool);
-    world.hold(false);
+    holdWorld(false);
     if (view) {
       const { tool: _ended, ...others } = view;
       pointing.show(others);

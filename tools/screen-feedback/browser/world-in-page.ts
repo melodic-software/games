@@ -4,8 +4,7 @@ import type { Place } from "./place.ts";
 declare const NAMES: Names;
 
 // Why: a page can put its own functions in place of these later.
-const { addEventListener, dispatchEvent, reportError, CustomEvent } = globalThis;
-const { stringify } = JSON;
+const { addEventListener, reportError } = globalThis;
 const { apply } = Reflect;
 const detailOf = Object.getOwnPropertyDescriptor(CustomEvent.prototype, "detail")?.get;
 const name = "screenFeedback";
@@ -31,12 +30,6 @@ function goOn(): void {
   attempt(() => act?.());
 }
 
-// Why: an object of the page does not reach the world of the tool. A text does.
-function tellSettings(): void {
-  const detail = attempt(() => stringify(place?.settings));
-  apply(dispatchEvent, globalThis, [new CustomEvent(NAMES.pageSettings, { detail })]);
-}
-
 Object.defineProperty(globalThis, name, {
   configurable: true,
   enumerable: false,
@@ -49,18 +42,12 @@ Object.defineProperty(globalThis, name, {
     if (isHeld) {
       hold();
     }
-    tellSettings();
   },
 });
 apply(addEventListener, globalThis, [
   NAMES.world,
   (event: Event) => {
-    const asked = detailOf && apply(detailOf, event, []);
-    if (asked === "settings") {
-      tellSettings();
-      return;
-    }
-    const isWanted = asked === "hold";
+    const isWanted = detailOf !== undefined && apply(detailOf, event, []) === "hold";
     if (isWanted !== isHeld) {
       isHeld = isWanted;
       (isHeld ? hold : goOn)();

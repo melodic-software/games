@@ -247,7 +247,7 @@ function handlerOf({ agent, settings, window, ended }: Parts): Handle {
         return comments(request.number);
       case "settings":
       case "set":
-        return answerSettings(settings, request, window.settings());
+        return answerSettings(settings, request);
       case "close": {
         const { unsentCount } = await agent.read();
         ended.abort(whyEnded.closed);

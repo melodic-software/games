@@ -6,7 +6,7 @@ import { parseArgs } from "node:util";
 
 import type { Some } from "../core/annotation.ts";
 import { openSettings } from "../core/open-settings.ts";
-import { allowedBy, allRules, readWritten } from "../core/settings.ts";
+import { allowedBy, allRules, layers, readWritten } from "../core/settings.ts";
 import { answerSettings } from "../node/answer-settings.ts";
 import { callProcess, startProcess } from "../node/call-process.ts";
 import {
@@ -20,7 +20,6 @@ import {
 import { exitCodes, type Request, type Response, refusal, type Said } from "../node/requests.ts";
 import { settingsFiles } from "../node/settings-files.ts";
 
-const settableLayers = ["person", "repository", "session"] as const;
 const statuses = ["working", "done", "declined", "question"] as const;
 const example = '{"number":1,"status":"done","words":"Made it wider"}';
 const linesOfSettings = allRules
@@ -48,10 +47,10 @@ const help = `A person points at a running page and says what is wrong; you answ
       What was sent so far, or one comment with everything said about it.
   screen-feedback settings [<name>]
       What can be set: the value now, who set it, what else is allowed, and mistakes in the files.
-  screen-feedback set <name> [<value>] [--in person|repository|session]
-      Sets it for this person on every page, or for everybody in this repository (screen-feedback.json),
-      or only until this session ends. An open window shows it at once. The person's own choice wins
-      over the repository. Without a value it is put back. The settings and their defaults:
+  screen-feedback set <name> [<value>] [--in person|repository]
+      Sets it for this person on every page, or for everybody in this repository (screen-feedback.json).
+      An open window shows it at once. The person's own choice wins over the repository. Without a
+      value it is put back. The settings and their defaults:
 ${linesOfSettings}
   screen-feedback close
       Ends the session and its window. What was said stays.
@@ -147,11 +146,9 @@ async function readAnswers(from: string): Promise<Some<Said>> {
 }
 
 function setOf(name: string | undefined, text: string | undefined, layer = "person"): Request {
-  const known = settableLayers.find((one) => one === layer);
+  const known = layers.find((one) => one === layer);
   if (name === undefined || !known) {
-    throw new WrongRequest(
-      `Say what to set: set theme own. --in is one of: ${settableLayers.join(", ")}.`,
-    );
+    throw new WrongRequest(`Say what to set: set theme own. --in is one of: ${layers.join(", ")}.`);
   }
   const value = text === undefined ? {} : { value: readWritten(name, text) };
   return { word: "set", name, in: known, ...value };
@@ -229,7 +226,7 @@ async function run(store: Store, request: Request): Promise<Response> {
       ? first
       : refusal("The session ended at once. Run the same again.");
   }
-  if (request.word === "settings" || (request.word === "set" && request.in !== "session")) {
+  if (request.word === "settings" || request.word === "set") {
     return answerSettings(openSettings(settingsFiles(workingCopyOf(store, callerFolder))), request);
   }
   if (response === "died") {

@@ -5,7 +5,7 @@ export type Values = Readonly<Required<FeedbackSettings>>;
 export type SettingName = keyof Values;
 
 /** Who can say something. A later one wins over an earlier one. */
-export const layers = ["repository", "page", "person", "session"] as const;
+export const layers = ["repository", "person"] as const;
 export type Layer = (typeof layers)[number];
 /** As somebody wrote it, with whatever is wrong in it. */
 export type Given = Readonly<Record<string, unknown>>;
@@ -80,7 +80,7 @@ export function resolve(given: GivenBy): Settings {
     const saidBy = (layer: Layer | undefined): unknown =>
       layer ? given[layer]?.[name] : rule.default;
     const from = lastOf(name, layers);
-    const without = lastOf(name, ["repository", "page"]);
+    const without = lastOf(name, ["repository"]);
     return {
       name,
       now: saidBy(from),

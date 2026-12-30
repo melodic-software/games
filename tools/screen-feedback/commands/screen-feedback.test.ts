@@ -43,7 +43,7 @@ test("a wrong request says what is right, before anything starts", () => {
     [["listen", "--for", "soon"], /--for is a whole number/],
     [["listen", "--fro", "3"], /--fro/],
     [["set"], /set theme own/],
-    [["set", "theme", "own", "--in", "page"], /person, repository, session/],
+    [["set", "theme", "own", "--in", "page"], /repository, person/],
     [["lisen"], /--help/],
   ];
   for (const [words, says, input] of wrong) {
@@ -77,7 +77,6 @@ test("settings can be read and set before a page is open", () => {
   for (const [words, says] of [
     [["set", "textSize", "95"], /80 to 160 in steps of 10/],
     [["set", "size", "90"], /There are: theme/],
-    [["set", "theme", "own", "--in", "session"], /Open a page first/],
   ] as const) {
     const { status, stdout } = run(words);
     assert.equal(status, 1);

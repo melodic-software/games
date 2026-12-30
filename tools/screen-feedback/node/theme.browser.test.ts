@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { writeFileSync } from "node:fs";
 import { test } from "node:test";
 
 import { findNewestChromium } from "@melodic-software/browser-launcher/newest-chromium.ts";
@@ -48,11 +49,8 @@ const writeStyle = (page: Page, style: string): Promise<void> =>
     sheet.textContent = text;
     document.head.append(sheet);
   }, style);
-const ask = (page: Page, settings: FeedbackSettings): Promise<void> =>
-  page.evaluate(
-    (given) => void Object.assign(globalThis, { screenFeedback: { settings: given } }),
-    settings,
-  );
+const wish = (personFile: string, settings: FeedbackSettings): void =>
+  writeFileSync(personFile, JSON.stringify(settings));
 
 const [isLight, isDark] = [{ scheme: "light" }, { scheme: "dark" }];
 const night = "body { background: #101418; color: #e8eaf0; font-family: Verdana, sans-serif }";
@@ -60,7 +58,7 @@ const withKey = "#save { background: #ffd400; color: #221100; border: 0 }";
 
 test("the tool looks like the page, whatever way the page takes to change", inBrowser, async () => {
   await using cleanUp = new AsyncDisposableStack();
-  const { open } = await openLoop(cleanUp);
+  const { open, personFile } = await openLoop(cleanUp);
   const page = await open("/next");
   const person = await personAt(page);
   const pageFont = 'Verdana, sans-serif, "Screen Words", sans-serif';
@@ -68,7 +66,7 @@ test("the tool looks like the page, whatever way the page takes to change", inBr
   const ground = "h1 { position: fixed; inset: 0; margin: 0; background: #1e1b2e; color: #eee }";
   const declared = ":root { --feedback-accent: #780078 }";
   const byClass = `.night { ${night} } .night body { background: #101418 }`;
-  const steps: readonly (readonly [string, () => Promise<unknown>, Partial<Worn>])[] = [
+  const steps: readonly (readonly [string, () => unknown, Partial<Worn>])[] = [
     [
       "a style comes",
       () => writeStyle(page, night + withKey),
@@ -87,9 +85,13 @@ test("the tool looks like the page, whatever way the page takes to change", inBr
       () => page.evaluate(() => document.documentElement.classList.add("night")),
       isDark,
     ],
-    ["light is wanted", () => ask(page, { colorScheme: "light" }), isLight],
-    ["the own look is wanted", () => ask(page, { theme: "own" }), { ...isDark, font: ownFont }],
-    ["a new page asks for nothing", () => page.goto(page.url()), { ...isLight, isOwn: false }],
+    ["light is wanted", () => wish(personFile, { colorScheme: "light" }), isLight],
+    [
+      "the own look is wanted",
+      () => wish(personFile, { theme: "own" }),
+      { ...isDark, font: ownFont },
+    ],
+    ["nothing is wanted any more", () => wish(personFile, {}), { ...isDark, isOwn: false }],
   ];
   for (const [what, change, wanted] of steps) {
     await change();
@@ -156,7 +158,7 @@ const ends = [false, true].flatMap((isInMenu) =>
 
 test("at every end of the settings all can be read and reached", inBrowser, async () => {
   await using cleanUp = new AsyncDisposableStack();
-  const { open } = await openLoop(cleanUp);
+  const { open, personFile } = await openLoop(cleanUp);
   const page = await open("/next");
   const person = await personAt(page);
   await writeStyle(page, withKey);
@@ -174,7 +176,7 @@ test("at every end of the settings all can be read and reached", inBrowser, asyn
       isMenuOpen = isInMenu;
     }
     const { colorScheme: scheme, textSize, theme } = settings;
-    await ask(page, settings);
+    wish(personFile, settings);
     const wanted = { scheme, isOwn: theme === "own", size: (size * textSize) / 100 };
     assert.deepEqual(await wornAtLast(person, wanted), wanted);
     const scene: string = JSON.stringify({ width, isInMenu, ...settings });

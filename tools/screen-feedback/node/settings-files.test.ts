@@ -22,8 +22,8 @@ test("a file in the middle of an edit changes nothing, and is not written over",
   const half = '{ "theme": "own", "textSize": ';
   writeFileSync(path, half);
   settings.readAgain();
-  assert.equal(settings.with({}).now.theme, "own");
-  assert.match(settings.mistakesWith({}).join(), /screen-feedback\.json is not an object in JSON/);
+  assert.equal(settings.now().now.theme, "own");
+  assert.match(settings.mistakes().join(), /screen-feedback\.json is not an object in JSON/);
   assert.throws(() => settings.set("repository", "textSize", 120), /Correct it first/);
   assert.equal(readFileSync(path, "utf8"), half);
 });
@@ -37,5 +37,5 @@ test("an edit by hand is told at once", async (t) => {
   const change = once(heard, "change", { signal: AbortSignal.timeout(5000) });
   writeFileSync(path, '{ "textSize": 120 }');
   await change;
-  assert.equal(settings.with({}).from.textSize, "repository");
+  assert.equal(settings.now().from.textSize, "repository");
 });

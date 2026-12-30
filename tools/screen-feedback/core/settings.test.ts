@@ -18,32 +18,15 @@ test("a value that cannot be is passed over and named, and what lies below it ho
   assert.match(mistakes[0] ?? "", /person: "textSize" cannot be 125.*80 to 160 in steps of 10/);
 });
 
-test("what the person puts back is again what repository and page say", async () => {
-  const { person, settings } = await openWithOneTab(memoryStorage());
-  const shown = windowIn(person);
-  const sizeNow = (): number => shown().settings.now.textSize;
+test("every window shows what the person sets, and after putting back what the repository says", async () => {
+  const { openTab, person, settings } = await openWithOneTab(memoryStorage());
+  const windows = [windowIn(person), windowIn(openTab())];
+  const sizes = (): number[] => windows.map((shown) => shown().settings.now.textSize);
   settings.set("repository", "textSize", 120);
-  person.passSettings({ textSize: 130 });
-  assert.equal(sizeNow(), 130);
   await person.set("textSize", 80);
-  assert.deepEqual([sizeNow(), shown().settings.without.textSize], [80, 130]);
-  await person.set("textSize", undefined);
-  assert.equal(sizeNow(), 130);
+  assert.deepEqual(sizes(), [80, 80]);
   await assert.rejects(person.set("textSize", 81), NotSet);
-  assert.equal(sizeNow(), 130);
-});
-
-test("what a person presses has an effect, also after an agent tried something out", async () => {
-  const { person, settings } = await openWithOneTab(memoryStorage());
-  const shown = windowIn(person);
-  settings.set("session", "theme", "own");
-  await person.set("theme", "page");
-  assert.equal(shown().settings.now.theme, "page");
-});
-
-test("what one page asks for does not reach the page in the next tab", async () => {
-  const { openTab, person } = await openWithOneTab(memoryStorage());
-  const other = windowIn(openTab());
-  person.passSettings({ textSize: 150 });
-  assert.equal(other().settings.now.textSize, 100);
+  assert.deepEqual(sizes(), [80, 80]);
+  await person.set("textSize", undefined);
+  assert.deepEqual(sizes(), [120, 120]);
 });
