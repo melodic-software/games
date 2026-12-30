@@ -15,9 +15,8 @@ const inBrowser = {
   timeout: 30_000,
 };
 const names = { ask: "ask", hear: "hear", world: "world" };
-// Why: the page writes down each version that ran in it.
-const begins =
-  'document.documentElement.dataset.ran = (document.documentElement.dataset.ran ?? "") + " " + VERSION;';
+// Why: each version that ran is written down here, because a new page has no elements yet and this outlives it.
+const begins = 'window.name += " " + VERSION;';
 const opens = 'ask(JSON.stringify({ type: "open", isLate: false, request: 1 }));';
 const toolThat = (hears: string): string =>
   `${begins} globalThis.hear = (text) => { const { push } = JSON.parse(text); ${hears}; return VERSION; }; ${opens}`;
@@ -69,8 +68,7 @@ async function problemIs({ versions }: Window, expected: RegExp): Promise<void> 
   await valueAtLast(async () => expected.test(String(versions.problem())), true);
   assert.match(String(versions.problem()), expected);
 }
-const ranIn = (page: Page): Promise<string | undefined> =>
-  page.evaluate(() => document.documentElement.dataset.ran?.trim());
+const ranIn = (page: Page): Promise<string> => page.evaluate(() => window.name.trim());
 
 test(
   "a version that fails is told, also when the one before it shows itself only then",
@@ -131,6 +129,9 @@ test("after two saves at once, the next page gets the last one alone", inBrowser
   await opened();
   assert.equal(
     await valueAtLast(async () => {
+      await page.evaluate(() => {
+        window.name = "";
+      });
       await page.reload();
       return ranIn(page);
     }, "3"),
