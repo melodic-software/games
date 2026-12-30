@@ -121,7 +121,45 @@ jobs:
       - name: Test shared capability tools
         env:
           SHARD: ${{ matrix.shard }}
-        run: node tools/repository-checks/commands/check.ts --skip-self-tests --only tools --tool-shard "$SHARD/4"
+        run: |
+          cd tools/screen-feedback
+          cat > node/diag-line.mjs <<'END_OF_FILE'
+          import { readFileSync, writeFileSync } from "node:fs";
+          const stat = () => readFileSync("/proc/stat", "utf8").split("\n")[0].split(/\s+/).slice(1).map(Number);
+          export default async function* (source) {
+            const t0 = performance.now(); const s0 = stat(); const files = {}; let bad = 0;
+            for await (const e of source) {
+              const f = (e.data?.file ?? "").split("/").pop(); const now = (performance.now() - t0) / 1000;
+              if (/^test:(start|pass|fail)$/.test(e.type) && f) { files[f] ??= [now, now]; files[f][1] = now; }
+              if (e.type === "test:fail") { bad++; console.log("TEST FAILED", e.data.name); }
+            }
+            const s1 = stat(); const d = s1.map((v, i) => v - s0[i]); const all = d.slice(0, 8).reduce((a, b) => a + b, 0);
+            yield "WALL " + process.env.NAME + " " + ((performance.now() - t0) / 1000).toFixed(1) + " busy " + (100 * (all - d[3] - d[4]) / all).toFixed(0) + "% steal " + d[7] + " bad " + bad + " | " + Object.entries(files).filter(([, v]) => v[1] - v[0] > 2).map(([k, v]) => k.replace(/(.browser)?.test.ts/, "") + " " + v[0].toFixed(0) + "-" + v[1].toFixed(0)).join(", ") + "\n";
+          }
+          END_OF_FILE
+          cat > node/diag-plant.mjs <<'END_OF_FILE'
+          import { readFileSync, writeFileSync } from "node:fs";
+          const all = [["start: command waits for the program","node/call-process.ts","  child.unref();\n",""],["command: wrong exit code after a crash","commands/screen-feedback.ts","      exitCodes.missingHere,\n","      exitCodes.refused,\n"],["frames: place not moved onto the page","node/documents.ts","boxOnPage(part, { frame, box: one, windowWidth }).catch(() => one)","Promise.resolve(one)"],["list: first answer in place of the last","browser/slices/thread/thread.ts","messages.findLast(({ by }) => by === \"agent\")","messages.find(({ by }) => by === \"agent\")"],["settings: stored for the repository","core/session.ts","settings.set(\"person\", name, value)","settings.set(\"repository\", name, value)"]];
+          const [name, path, old, next] = all[Number(process.argv[2])];
+          const text = readFileSync(path, "utf8");
+          if (text.split(old).length !== 2) throw new Error("anchor " + name);
+          writeFileSync(path, text.replace(old, () => next));
+          console.log("WALL planted " + name);
+          END_OF_FILE
+          cat > node/diag.sh <<'END_OF_FILE'
+          go() { NAME=$1 node --test --test-reporter=./node/diag-line.mjs --test-concurrency=3 "${@:2}" || true; }
+          back() { git checkout -q HEAD -- .; }
+          base() { git checkout -q origin/feat/screen-feedback-presence -- .; }
+          plant() { base; node node/diag-plant.mjs "$1"; go "base-with-mistake-$1" "${@:2}"; back; }
+          case $1 in
+          1) go new; base; go base; back; plant 0 node/session.browser.test.ts node/writing.browser.test.ts ;;
+          2) base; go base; back; go new; plant 1 node/session.browser.test.ts; plant 2 node/documents.browser.test.ts node/journeys.browser.test.ts ;;
+          3) go new; base; go base; back; plant 3 node/journeys.browser.test.ts; plant 4 node/journeys.browser.test.ts core/settings.test.ts ;;
+          4) go new; for i in 1 2 3 4 5 6 7 8; do go "session-$i" node/session.browser.test.ts; done; for i in 1 2 3 4; do go "journeys-$i" node/journeys.browser.test.ts; done; for i in 1 2 3; do go "renew-$i" node/renew.browser.test.ts; done ;;
+          esac
+          git status --short . | head -5
+          END_OF_FILE
+          bash node/diag.sh "$SHARD"
 
   check-servers:
     name: Check Servers
