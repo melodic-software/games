@@ -352,4 +352,25 @@ describe("createGhRunner ETag-304 cache and cooldown latch integration", () => {
       await rm(dir, { recursive: true, force: true });
     }
   });
+
+  it("serializes concurrent cooldown latch writers so a shorter deadline never overwrites a longer one", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "github-cli-latch-race-"));
+    try {
+      const latchPath = join(dir, "cooldown.json");
+      const nowMs = 1_000_000;
+      for (let trial = 0; trial < 40; trial += 1) {
+        const latchA = createFileCooldownLatch({ filePath: latchPath });
+        const latchB = createFileCooldownLatch({ filePath: latchPath });
+        await latchA.clear();
+        await Promise.all([
+          latchA.recordLimit(nowMs + 100_000, "long-limit", nowMs),
+          latchB.recordLimit(nowMs + 2_000, "short-limit", nowMs),
+        ]);
+        const active = await latchA.readActive(nowMs);
+        assert.equal(active?.untilMs, nowMs + 100_000, `trial ${trial} lost longer deadline`);
+      }
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
 });
