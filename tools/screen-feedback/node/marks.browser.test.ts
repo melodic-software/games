@@ -310,7 +310,7 @@ suite("marks", { concurrency: 4 }, () => {
   test("a key without words is called what a screen reader calls it", inBrowser, async () => {
     await using cleanUp = new AsyncDisposableStack();
     const picture = (more: string): string => `<img width="20" height="20" ${more}>`;
-    const { page, person, run } = await stageWith(
+    const { page, person, ask } = await stageWith(
       cleanUp,
       `<p id="crane">Crane 4 <span data-private>Marzipan</span></p>
       <p><button>${picture('alt="Delete"')}</button></p>
@@ -323,7 +323,7 @@ suite("marks", { concurrency: 4 }, () => {
     }
     await person.press("Send all");
     await person.sees("Sent");
-    const { comments } = (await run(["comments"])).answer;
+    const { comments } = await ask({ word: "comments" });
     const names = comments.map(
       ({ about }: { about: string }) => /button "([^"]*)"/.exec(about)?.[1],
     );

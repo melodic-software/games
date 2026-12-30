@@ -249,6 +249,9 @@ test("the session ends some time after its last page was closed", inBrowser, asy
   cleanUp.defer(async () => void (await callProcess(store, { word: "close" })));
   const [page] = browser.contexts().flatMap((context) => context.pages());
   await page?.close();
-  const isOver = await Promise.race([running.then(() => true), setTimeout(10_000, false)]);
+  const isOver = await Promise.race([
+    running.then(() => true),
+    setTimeout(10_000, false, { ref: false }),
+  ]);
   assert.equal(isOver, true);
 });
