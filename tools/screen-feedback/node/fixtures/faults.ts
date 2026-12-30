@@ -86,6 +86,12 @@ export function faultsIn(root: ShadowRoot): string[] {
       .map(() => "A panel leaves the window"),
     ...(first && second && !isApart(first, second, 1) ? ["The editor covers the panel"] : []),
     ...panels.flatMap((panel) =>
+      [...panel.querySelectorAll("button")]
+        .filter(isSeen)
+        .filter((key) => key.getBoundingClientRect().right > panel.getBoundingClientRect().right)
+        .map((key) => `${key.ariaLabel ?? nameOf(key)} leaves its panel`),
+    ),
+    ...panels.flatMap((panel) =>
       [...panel.querySelectorAll<HTMLElement>("*")]
         .filter((one) => isSeen(one) && !one.closest(".unseen, svg, .lever"))
         .filter(({ childNodes }) =>
