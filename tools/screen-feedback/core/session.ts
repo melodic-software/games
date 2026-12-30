@@ -40,11 +40,7 @@ export async function openSession(
     }
   }
 
-  settings.onChange(() => {
-    for (const tab of tabs) {
-      tab.tellSettings();
-    }
-  });
+  settings.onChange(() => tell({ type: "settings", settings: settings.now() }));
 
   function setPresence(now: Presence): void {
     presence = now;
@@ -137,7 +133,7 @@ export async function openSession(
 
   return {
     openTab() {
-      const tab = newTab(settings);
+      const tab = newTab();
       tabs.add(tab);
       return {
         setWriting: tab.setWriting,
@@ -146,7 +142,6 @@ export async function openSession(
         passStyle: tab.passStyle,
         passPlaces: tab.passPlaces,
         goTo: tab.goTo,
-        passSettings: tab.passSettings,
         set: async (name, value) => settings.set("person", name, value),
         open: (hear, signal) =>
           tab.open(hear, signal, {
@@ -154,6 +149,7 @@ export async function openSession(
             unsent: [...unsent.values()],
             numberedComments,
             presence,
+            settings: settings.now(),
           }),
         keep: (item) => inOrder(() => keep(item)),
         drop: (id) => inOrder(() => drop(id)),

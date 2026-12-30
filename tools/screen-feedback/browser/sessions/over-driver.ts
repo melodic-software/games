@@ -95,7 +95,6 @@ export function sessionOverDriver(
     passStyle: (shown) => say({ type: "style", shown }),
     passPlaces: (places) => say({ type: "places", places }),
     goTo: (spot) => say({ type: "go-to", spot }),
-    passSettings: (page) => say({ type: "page-settings", page }),
     set: (name, value) => request({ type: "set", name, value }),
     keep: (item) => request({ type: "keep", item }),
     drop: (id) => request({ type: "drop", id }),

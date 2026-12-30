@@ -3,7 +3,7 @@ import type { Gesture, Mark } from "./compose.ts";
 import type { Comment, Fact, Reply } from "./generated/feedback-log.ts";
 import type { PageStyle } from "./page-colors.ts";
 import type { WaitingBatch } from "./query.ts";
-import type { Given, Settings } from "./settings.ts";
+import type { Settings } from "./settings.ts";
 import type { FrameHere } from "./wire.ts";
 
 /** The comments of all pages in one row. None is ever taken out, so no number is used again. */
@@ -95,8 +95,6 @@ export interface PersonSession {
   passPlaces(places: Places): void;
   /** From the panel to the document that has the mark. */
   goTo(spot: string): void;
-  /** What the page in this tab asks for itself. */
-  passSettings(page: Given): void;
   /** Sets something for this person on every page. Undefined puts it back. */
   set(name: string, value: unknown): Promise<void>;
   /** Also how something that was sent is changed or taken back: keep it, then send it. */

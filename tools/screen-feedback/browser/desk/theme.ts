@@ -104,17 +104,16 @@ export function openTheme({ host, root, sheet, look: first, read, signal }: Give
   let worn = "";
 
   function dress(): void {
-    const { style, isDeclared, frame, isPicture, owners } = readPageStyle(host);
+    const { style, isDeclared, frame, isPicture } = readPageStyle(host);
     const inFrame = frame && !isDeclared ? inFrames.get(nameOf(describeFrame(frame))) : undefined;
     const next = rulesFor(inFrame ?? style, isPicture, look);
     if (next !== worn) {
       worn = next;
       sheet.replaceSync(next);
     }
-    watching.follow(owners);
     read(style);
   }
-  const watching = watchPageStyle(dress, { tool: root, signal });
+  watchPageStyle(dress, { tool: root, signal });
   dress();
   return {
     set(next: Look): void {
