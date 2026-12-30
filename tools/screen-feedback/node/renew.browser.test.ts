@@ -95,7 +95,7 @@ async function problemIs(run: Loop["run"], expected: RegExp): Promise<void> {
   const signal = AbortSignal.timeout(5_000);
   let problem = "";
   while (!expected.test(problem)) {
-    signal.throwIfAborted();
+    assert.equal(signal.aborted, false, `The agent reads "${problem}", not ${expected}.`);
     problem = String((await run(["comments"])).answer.problem);
   }
 }
@@ -164,11 +164,13 @@ test(
       shortcut,
       `throw new Error("x");${shortcut}`,
     );
-    await save(page, file, failsLater);
+    await (await save(page, file, failsLater)).sees("Not sent");
     await page.keyboard.press("Alt+Shift+F");
     assert.equal((await run(["comments"])).answer.problem, undefined);
     await page.reload();
-    assert.equal(await (await personAt(page)).words(field), words);
+    const last = await personAt(page);
+    await last.sees("Not sent");
+    assert.equal(await last.words(field), words);
   },
 );
 

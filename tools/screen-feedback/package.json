@@ -9,7 +9,7 @@
     "#node/*": "./node/*"
   },
   "scripts": {
-    "test": "node --test --test-concurrency=2"
+    "test": "node --test --test-concurrency=4"
   },
   "dependencies": {
     "@melodic-software/browser-launcher": "*",

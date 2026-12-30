@@ -25,15 +25,18 @@ const inBrowser = {
   timeout: 30_000,
 };
 
-for (const place of places) {
-  suite(place.name, () => {
-    for (const { name, go } of journeys) {
-      test(name, inBrowser, async () => {
-        await using cleanUp = new AsyncDisposableStack();
-        const { open, run } = await openLoop(cleanUp);
-        const page = await open(place.path);
-        await go({ page, person: await personAt(page), place, run });
-      });
-    }
-  });
-}
+// Why: a journey mostly waits, for a program that starts or for a page, so the places go side by side.
+suite("in every place", { concurrency: places.length }, () => {
+  for (const place of places) {
+    suite(place.name, () => {
+      for (const { name, go } of journeys) {
+        test(name, inBrowser, async () => {
+          await using cleanUp = new AsyncDisposableStack();
+          const { open, run } = await openLoop(cleanUp);
+          const page = await open(place.path);
+          await go({ page, person: await personAt(page), place, run });
+        });
+      }
+    });
+  }
+});

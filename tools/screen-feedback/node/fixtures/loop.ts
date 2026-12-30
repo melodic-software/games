@@ -13,6 +13,8 @@ import { servePages } from "./pages.ts";
 
 const patienceMilliseconds = 8000;
 const ownFolder = join(import.meta.dirname, "..", "..");
+// Why: while a browser starts, the folder for temporary files is one that goes away with it.
+const temporary = tmpdir();
 
 export interface Told {
   readonly exitCode: number | null;
@@ -40,7 +42,7 @@ export interface Loop {
 export async function openLoop(cleanUp: AsyncDisposableStack, tool = ownFolder): Promise<Loop> {
   const command = join(tool, "commands", "screen-feedback.ts");
   const site = await servePages(cleanUp);
-  const folder = mkdtempSync(join(tmpdir(), "feedback-"));
+  const folder = mkdtempSync(join(temporary, "feedback-"));
   cleanUp.defer(() => rmSync(folder, { recursive: true, force: true }));
   const state = join(folder, "state");
   const browser = await (await browserNamed("local-chromium")).open(cleanUp);
@@ -115,7 +117,7 @@ export async function openLoop(cleanUp: AsyncDisposableStack, tool = ownFolder):
 
 /** A copy of the tool that a test may change. */
 export function copyOfTool(cleanUp: AsyncDisposableStack): string {
-  const home = mkdtempSync(join(tmpdir(), "tool-"));
+  const home = mkdtempSync(join(temporary, "tool-"));
   cleanUp.defer(() => rmSync(home, { recursive: true, force: true }));
   const folder = join(home, "tools", "screen-feedback");
   cpSync(ownFolder, folder, { recursive: true });
