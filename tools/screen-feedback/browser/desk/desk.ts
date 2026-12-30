@@ -3,11 +3,13 @@ import type { Box, FrameMark, Snapshot } from "../../core/contracts.ts";
 import type { Comment } from "../../core/generated/feedback-log.ts";
 import { isSent, threadIdOf } from "../../core/log.ts";
 import type { DocumentSession, LeftBehind } from "../../core/wire.ts";
+import { withWords, wordsOf } from "../../core/words.ts";
 import { wordsForPerson } from "../refused-words.ts";
-import { type Desk, isAboutPage, type PanelSlice, type View } from "../slice.ts";
+import { type Desk, type Draft, isAboutPage, type PanelSlice, type View } from "../slice.ts";
 import { resolve } from "../surface/resolve.ts";
 import { openDrafts } from "./drafts.ts";
 import { openEditor } from "./editor.ts";
+import { openLateWords } from "./late-words.ts";
 import { openPanel } from "./panel.ts";
 
 interface Given extends Pick<Desk, "screen"> {
@@ -38,7 +40,13 @@ export function openDesk({ root, screen, session, slices }: Given) {
   const desk: Desk = { screen, session, drafts, openThread, explain };
   const panel = openPanel(slices.map((slice) => slice(desk)));
   const editor = openEditor(desk, panel.node);
-  root.append(panel.node, editor.node);
+  const late = openLateWords((last, words) => {
+    const isGone = view && isSent(view.state, last.item);
+    const item = isGone ? newReply(threadIdOf(last.item)) : last.item;
+    drafts.begin({ ...last, item: withWords(item, `${wordsOf(item)} ${words}`.trim()) });
+  });
+  root.append(panel.node, editor.node, late.node);
+  let written: Draft | undefined;
 
   function boxOf({ target: [spot] }: Comment): { box?: Box } {
     const found = spot.scope === undefined ? resolve(spot) : undefined;
@@ -56,6 +64,11 @@ export function openDesk({ root, screen, session, slices }: Given) {
     }
   }
   function draw(now: View): void {
+    const last = written;
+    written = drafts.now();
+    if (last && !written && wordsOf(last.item).trim() !== "" && editor.hasFocus()) {
+      late.waitFor(last);
+    }
     panel.show(now);
     editor.show(now);
   }
@@ -88,6 +101,7 @@ export function openDesk({ root, screen, session, slices }: Given) {
     },
     mark: (made: FrameMark): void => drafts.mark(made),
     drafts,
+    letsGo: late.letsGo,
     stop: editor.stop,
   };
 }

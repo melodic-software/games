@@ -45,8 +45,17 @@ function start(before: LeftBehind | undefined): void {
   let isLost = false;
   let left = before;
 
-  const { isLeaving } = buildWall({ ...host, door, takesShortcut, takesKey, takesPointer, signal });
   const desk = isOutermost ? openDesk({ ...host, session, slices }) : undefined;
+  const letsGo = (event: Event): boolean => desk?.letsGo(event) ?? false;
+  const { isLeaving } = buildWall({
+    ...host,
+    door,
+    takesShortcut,
+    takesKey,
+    takesPointer,
+    letsGo,
+    signal,
+  });
   const focus = keepFocus({
     root: host.root,
     isLeaving,

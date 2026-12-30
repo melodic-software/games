@@ -176,6 +176,20 @@ test("words that are dictated may come after the key", inBrowser, async () => {
   await page.keyboard.press("Enter");
   await page.keyboard.insertText("This is too small");
   assert.equal(await person.words("Comment"), "This is too small");
+
+  await page.keyboard.press("Enter");
+  await person.seesNoLonger("Add");
+  await page.keyboard.insertText("and too pale");
+  assert.equal(await person.words("Comment"), "This is too small and too pale");
+  await page.keyboard.press("Control+Enter");
+  await person.sees("Sent");
+  await page.keyboard.insertText("Make it green");
+  assert.equal(await person.words("Reply"), "Make it green");
+  await page.keyboard.press("Enter");
+  await person.seesNoLonger("Add");
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("Enter");
+  await person.sees("Add");
 });
 
 test("a press that began in the tool marks nothing", inBrowser, async () => {

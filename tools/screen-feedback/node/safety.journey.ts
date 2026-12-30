@@ -27,7 +27,6 @@ export const safetyJourney: Journey = {
     await forgeSend(page);
     await page.keyboard.down("Enter");
     await person.seesNoLonger("Add");
-    await page.waitForFunction(() => document.activeElement === document.body);
     await page.keyboard.up("Enter");
     await person.sees("Not sent");
     await person.press("1");

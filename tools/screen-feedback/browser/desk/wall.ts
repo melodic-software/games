@@ -128,6 +128,7 @@ interface Given {
   readonly takesShortcut: (event: KeyboardEvent) => boolean;
   readonly takesKey: (event: KeyboardEvent) => boolean;
   readonly takesPointer: (event: Event) => boolean;
+  readonly letsGo: (event: Event) => boolean;
   readonly signal: AbortSignal;
 }
 
@@ -143,6 +144,7 @@ export function buildWall({
   takesShortcut,
   takesKey,
   takesPointer,
+  letsGo,
   signal,
 }: Given) {
   const pressedInTool = new Set<string>();
@@ -212,10 +214,10 @@ export function buildWall({
   }
 
   function guard(event: Event): void {
-    const isInside = event.composedPath().includes(host);
     if (!event.isTrusted) {
       return;
     }
+    const isInside = event.composedPath().includes(host) && !letsGo(event);
     noteLeaving(event);
     if (!isForTool(event, isInside)) {
       return;
