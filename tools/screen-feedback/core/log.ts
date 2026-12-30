@@ -100,6 +100,10 @@ const versionOf = (item: Comment | Reply): string => item.modified ?? item.creat
 export const isUnread = (message: Message): message is Said =>
   message.by === "person" && message.receivedAt === undefined;
 
+/** What was said last and was not taken back. */
+export const newestIn = (messages: readonly Message[]): Message | undefined =>
+  messages.findLast(({ by, item }) => by === "agent" || item["sf:status"] !== "withdrawn");
+
 /** Derived each time, so it cannot contradict the facts. */
 export function statusOf({ comment, messages }: Thread): Status {
   if (comment["sf:status"] === "withdrawn") {
@@ -108,9 +112,7 @@ export function statusOf({ comment, messages }: Thread): Status {
   if (messages.some(isUnread)) {
     return "sent";
   }
-  const newest = messages.findLast(
-    ({ by, item }) => by === "agent" || item["sf:status"] !== "withdrawn",
-  );
+  const newest = newestIn(messages);
   return newest?.by === "agent" ? newest.item["sf:status"] : "received";
 }
 

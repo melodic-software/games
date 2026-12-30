@@ -92,6 +92,7 @@ export function sessionOverDriver(
       say({ type: "open", isLate });
     },
     used,
+    check: () => say({ type: "check" }),
     setWriting: (writing) => say({ type: "writing", ...(writing && { writing }) }),
     useTool: (tool) => say({ type: "tool", ...(tool !== undefined && { tool }) }),
     passMark: (made) => say({ type: "mark", made }),

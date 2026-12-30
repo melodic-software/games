@@ -216,6 +216,14 @@ test("a step of its own is shown until the agent gives another sign, and is not 
   assert.equal(shown().presence.step, undefined);
   await agent.work("Reading the styles");
   assert.equal(shown().presence.isListening, true, "it can listen beside its work");
+  agent.opens();
+  const ending = new AbortController();
+  const heard = agent.listen(ending.signal);
+  await agent.work("Running all tests");
+  ending.abort();
+  assert.equal((await heard).type, "stopped");
+  const { isListening, step } = shown().presence;
+  assert.deepEqual([isListening, step?.words], [false, "Running all tests"], "its work goes on");
 });
 
 test("one agent listens at a time, and hears at once what is sent", async () => {

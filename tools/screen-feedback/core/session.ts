@@ -23,7 +23,7 @@ export async function openSession(
   let state = merge(emptyState, facts);
   let { numberedComments } = stored;
   const unsent = new Map(stored.unsent.map((item) => [item.id, item]));
-  let presence: Presence = { isListening: false };
+  let presence: Presence = { isListening: false, lastHeard: timeNow() };
   const tabs = new Set<ReturnType<typeof newTab>>();
   let listener: PromiseWithResolvers<Heard> | undefined;
   let last: Promise<unknown> = Promise.resolve();
@@ -161,6 +161,7 @@ export async function openSession(
       };
     },
     agent: {
+      opens: () => agentWasHere(presence.step),
       read: async () => ({
         facts,
         numberedComments,
@@ -183,7 +184,7 @@ export async function openSession(
         signal.removeEventListener("abort", stop);
         if (listener === own) {
           listener = undefined;
-          agentWasHere();
+          agentWasHere(presence.step);
         }
         return heard;
       },

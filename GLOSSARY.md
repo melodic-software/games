@@ -34,7 +34,7 @@ How something appears or sounds, as chosen among design options. In image compar
 
 ### Presence
 
-What a person sees of the agent, taken from its last sign: whether it listens, has read the comments, works, or is silent.
+What a person sees of the agent, taken from its connection and from what it said last: whether it listens, has read the comments, works, or is silent.
 
 ### Round
 

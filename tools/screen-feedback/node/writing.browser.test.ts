@@ -107,7 +107,7 @@ test("a page that writes itself anew keeps the tool and the words", inBrowser, a
   for (const isClosed of [true, false]) {
     await rewrite(page, isClosed);
     await page.waitForSelector("[data-screen-feedback]");
-    await (await personAt(page)).sees("No agent yet");
+    await (await personAt(page)).sees("No agent is listening");
     await page.keyboard.type(isClosed ? " two" : " three");
   }
   assert.equal(await (await personAt(page)).words(field), "One and two three");
@@ -196,6 +196,19 @@ test("words that are dictated may come after the key", inBrowser, async () => {
   await person.sees("Add");
 });
 
+test("after the comment on the whole page the next one is typed at once", inBrowser, async () => {
+  await using cleanUp = new AsyncDisposableStack();
+  const { open } = await openLoop(cleanUp);
+  const page = await open("/page");
+  const person = await personAt(page);
+  await person.press("Say what you want");
+  await person.write("One");
+  await page.keyboard.press("Control+Enter");
+  await person.sees("Sent");
+  await person.write("Two");
+  assert.equal(await person.words(field), "Two");
+});
+
 test("words that are dictated may come after a click on Send all", inBrowser, async () => {
   await using cleanUp = new AsyncDisposableStack();
   const { open } = await openLoop(cleanUp);
@@ -223,6 +236,25 @@ test("words that are dictated may come after a click on Send all", inBrowser, as
     )) ?? "",
     /is slow$/,
   );
+});
+
+test("words that are dictated may come after Send all by key", inBrowser, async () => {
+  await using cleanUp = new AsyncDisposableStack();
+  const { open } = await openLoop(cleanUp);
+  const page = await open("/page");
+  const person = await personAt(page);
+  await person.press("Say what you want");
+  await page.keyboard.insertText("The whole page");
+  await person.sees("Send all");
+  const isAtSend = (): Promise<boolean> =>
+    person.look((root) => root.activeElement?.textContent === "Send all");
+  for (let steps = 0; steps < 20 && !(await isAtSend()); steps += 1) {
+    await page.keyboard.press("Tab");
+  }
+  await page.keyboard.press("Enter");
+  await person.sees("Sent");
+  await page.keyboard.insertText("is slow");
+  assert.equal(await person.words("Reply"), "is slow");
 });
 
 test("a press that began in the tool marks nothing", inBrowser, async () => {
@@ -271,7 +303,7 @@ test("what is written while nobody can keep it is not lost", inBrowser, async ()
   await person.write(" and after");
   await page.keyboard.press("Enter");
   await person.sees("Not saved yet");
-  await person.sees("Tool not connected");
+  await person.sees("Not connected");
   assert.equal(await person.words("Comment"), "Before and after");
   assert.equal(await isHeld(), false);
   await page.click("li button");

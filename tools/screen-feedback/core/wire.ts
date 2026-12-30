@@ -25,6 +25,7 @@ export interface MovedHere extends MovedMark {
 export type Asked =
   | { readonly type: "open"; readonly isLate: boolean }
   | { readonly type: "used" }
+  | { readonly type: "check" }
   | { readonly type: "writing"; readonly writing?: Writing }
   | { readonly type: "tool"; readonly tool?: string }
   | { readonly type: "mark"; readonly made: MadeHere }
@@ -70,6 +71,8 @@ export interface DocumentSession extends Omit<PersonSession, "passMark" | "passM
   passMark(made: MadeHere): void;
   /** The person looks at this tab. The answer also says whether the program is still there. */
   used(): void;
+  /** Asks only whether the program is still there. */
+  check(): void;
   /** Settles when it was passed on, so that a page that scrolls does not send more than arrives. */
   passMoved(moved: MovedHere): Promise<void>;
 }

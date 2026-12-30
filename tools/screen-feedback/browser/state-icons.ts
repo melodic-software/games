@@ -21,7 +21,6 @@ const ofComment: Readonly<Record<KnownComment["status"], IconName | OwnIcon>> = 
 };
 const ofAgent: Readonly<Record<AgentNow["is"] | "lost", IconName | OwnIcon>> = {
   lost: { name: "lost", lines: "M8 2.3 14.2 13H1.8zM8 6.4v3.2M8 11.3v.1" },
-  absent: { name: "absent", lines: ring },
   listens: {
     name: "listens",
     lines:

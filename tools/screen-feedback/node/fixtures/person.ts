@@ -1,3 +1,5 @@
+import { setTimeout } from "node:timers/promises";
+
 import type { Frame, Page } from "playwright-core";
 
 import type { Point } from "./places.ts";
@@ -87,18 +89,39 @@ export async function personAt(page: Page, looksAt: Page | Frame = page): Promis
     }
     return result.value;
   }
-  const settles = (isSo: string, wanted: string): Promise<unknown> =>
-    call(`function () {
+  // Why: what only a screen reader gets would pass for something that can be seen. A style sheet hides it without a change that an observer would hear.
+  const words = `() => {
+    const unseen = new CSSStyleSheet();
+    unseen.replaceSync("p.unseen { display: none !important }");
+    const sheets = root.adoptedStyleSheets;
+    root.adoptedStyleSheets = [...sheets, unseen];
+    const seen = [...root.children].filter((one) => one.checkVisibility()).map((one) => one.innerText).join("\\n");
+    root.adoptedStyleSheets = sheets;
+    return seen;
+  }`;
+  async function settles(isSo: string, wanted: string): Promise<void> {
+    const settled = call(`function () {
       const root = this;
-      const words = () => [...this.children].filter((one) => one.checkVisibility()).map((one) => one.innerText).join("\\n");
+      const words = ${words};
       const isSo = () => ${isSo};
-      return new Promise((resolve, reject) => {
+      return new Promise((resolve) => {
         if (isSo()) return resolve();
         const changes = new MutationObserver(() => { if (isSo()) { changes.disconnect(); resolve(); } });
         changes.observe(this, { subtree: true, childList: true, characterData: true, attributes: true });
-        setTimeout(() => reject(new Error(${JSON.stringify(`${wanted}. There is: `)} + words())), ${patienceMilliseconds});
       });
     }`);
+    // Why: the clock of the page can stand still, and a test may move it.
+    const patience = new AbortController();
+    const isTooLate = setTimeout(patienceMilliseconds, undefined, patience).then(async () => {
+      const shown = await call(`function () { const root = this; return (${words})(); }`);
+      throw new Error(`${wanted}. There is: ${shown}`);
+    });
+    try {
+      await Promise.race([settled, isTooLate]);
+    } finally {
+      patience.abort();
+    }
+  }
   const keyNamed = (name: string): string => `
     const root = this;
     const nameOf = (one) => one.ariaLabel ?? one.innerText.trim();
@@ -109,10 +132,8 @@ export async function personAt(page: Page, looksAt: Page | Frame = page): Promis
   const person: Person = {
     look: async <Result>(find: (root: ShadowRoot) => Result) =>
       (await call(`function () { return (${find.toString()})(this); }`)) as Result,
-    sees: async (words) =>
-      void (await settles(`words().includes(${JSON.stringify(words)})`, words)),
-    seesNoLonger: async (words) =>
-      void (await settles(`!words().includes(${JSON.stringify(words)})`, `No ${words}`)),
+    sees: (words) => settles(`words().includes(${JSON.stringify(words)})`, words),
+    seesNoLonger: (words) => settles(`!words().includes(${JSON.stringify(words)})`, `No ${words}`),
     async press(name) {
       await settles(
         `(() => { try { ${keyNamed(name)} return true; } catch { return false; } })()`,
@@ -124,11 +145,11 @@ export async function personAt(page: Page, looksAt: Page | Frame = page): Promis
       }`)) as { x: number; y: number };
       await page.mouse.click(at.x, at.y);
     },
-    seesNoKey: async (name) =>
-      void (await settles(
+    seesNoKey: (name) =>
+      settles(
         `(() => { try { ${keyNamed(name)} return false; } catch { return true; } })()`,
         `No key ${name}`,
-      )),
+      ),
     async mayMark() {
       // Why: a person sees the cursor change before they click, and each document hears of the tool by itself.
       await Promise.all(
@@ -160,43 +181,40 @@ export async function personAt(page: Page, looksAt: Page | Frame = page): Promis
     write: (words) => page.keyboard.type(words),
     words: async (field) =>
       String(await call(`function () {${keyNamed(field)} return key.value; }`)),
-    isEmpty: async (field) =>
-      void (await settles(
-        `(() => {${keyNamed(field)} return key.value === ""; })()`,
-        `${field} is empty`,
-      )),
-    isAt: async (field, { x, y }, gap) =>
-      void (await settles(
+    isEmpty: (field) =>
+      settles(`(() => {${keyNamed(field)} return key.value === ""; })()`, `${field} is empty`),
+    isAt: (field, { x, y }, gap) =>
+      settles(
         `(() => {${keyNamed(field)}
           const { left, right, top, bottom } = key.closest(".editor").getBoundingClientRect();
           const far = Math.max(left - ${x}, ${x} - right, top - ${y}, ${y} - bottom);
           return far > 0 && far <= ${2 * gap};
         })()`,
         `${field} is beside ${x}, ${y}`,
-      )),
-    isInWindow: async (field) =>
-      void (await settles(
+      ),
+    isInWindow: (field) =>
+      settles(
         `(() => {${keyNamed(field)}
           const { left, right } = key.closest(".editor").getBoundingClientRect();
           return left >= 0 && right <= innerWidth;
         })()`,
         `${field} is in the window`,
-      )),
+      ),
     textSize: () =>
       person.look((root) =>
         Number.parseFloat(getComputedStyle(root.querySelector(".title") ?? root.host).fontSize),
       ),
-    showsNumbers: async () =>
-      void (await settles(
+    showsNumbers: () =>
+      settles(
         '[...root.querySelectorAll(".pin")].some((one) => one.checkVisibility())',
         "A number",
-      )),
-    shows: async (numbers) =>
-      void (await settles(
+      ),
+    shows: (numbers) =>
+      settles(
         `[...root.querySelectorAll(".pin")].filter((one) => one.checkVisibility())
           .map((one) => one.textContent).toSorted().join() === ${JSON.stringify(numbers.join())}`,
         `The numbers ${numbers.join()}`,
-      )),
+      ),
     pinAt: async (number) =>
       (await call(`function () {
         const pin = [...this.querySelectorAll(".pin")].find((one) => one.textContent === ${JSON.stringify(number)});
@@ -208,11 +226,11 @@ export async function personAt(page: Page, looksAt: Page | Frame = page): Promis
           .filter((pin) => pin.checkVisibility())
           .map((pin) => pin.textContent),
       ),
-    isOff: async (name) =>
-      void (await settles(
+    isOff: (name) =>
+      settles(
         `[...root.querySelectorAll('[aria-pressed="false"]')].some((one) => one.innerText.includes(${JSON.stringify(name)}))`,
         `${name} is up`,
-      )),
+      ),
   };
   return person;
 }

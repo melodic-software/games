@@ -187,6 +187,15 @@
 .desk .title {
   font-size: var(--large);
 }
+.desk:not([data-folded]) header {
+  container-type: inline-size;
+}
+/* Why: with large letters in a narrow window the state of the agent would be cut, and it says more than the title. */
+@container (width < 20em) {
+  .desk .title {
+    display: none;
+  }
+}
 .presence {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
@@ -227,6 +236,10 @@
 .presence-more:empty {
   display: none;
 }
+/* Why: it says the way out, and nothing else does. */
+.presence[data-is="lost"] .presence-more {
+  white-space: normal;
+}
 .icon-listens,
 .icon-done {
   color: var(--best);
@@ -237,15 +250,12 @@
 .icon-works {
   color: var(--count);
 }
-.icon-unsent path,
-.icon-absent path {
+.icon-unsent path {
   stroke-dasharray: 2 2.3;
 }
 /* Why: only what the agent itself says it does may move. In the head that ends when it falls silent. */
-@media (prefers-reduced-motion: no-preference) {
-  .presence .icon-works {
-    animation: turn 1.4s linear infinite;
-  }
+.presence .icon-works {
+  animation: turn 1.4s linear infinite;
 }
 @keyframes turn {
   to {

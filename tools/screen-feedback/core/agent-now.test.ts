@@ -18,7 +18,7 @@ import {
 import type { Fact } from "./generated/feedback-log.ts";
 import { emptyState, merge } from "./log.ts";
 
-const nobody: Presence = { isListening: false };
+const nobody: Presence = { isListening: false, lastHeard: at(0) };
 const now = (minute: number, facts: readonly Fact[], presence: Presence = nobody): AgentNow =>
   agentNow({ presence, facts, state: merge(emptyState, facts) }, Date.parse(at(minute)));
 const listening = (minute: number): Presence => ({ isListening: true, lastHeard: at(minute) });
@@ -32,17 +32,16 @@ const finished = [
   answered(14, { comment: 2, batch: 10 }, "declined"),
 ];
 
-test("before anybody came, nothing is claimed", () => {
-  assert.deepEqual(now(0, []), { is: "absent" });
-  assert.deepEqual(now(0, [], listening(0)), { is: "listens" });
+test("before anything was sent, only the connection counts", () => {
+  assert.deepEqual(now(3, []), { is: "away", lastActive: at(0) });
+  assert.deepEqual(now(3, [], listening(0)), { is: "listens" });
 });
 
-test("what nobody has read says since when, and when the agent last gave a sign", () => {
-  assert.deepEqual(now(11, [first]), { is: "unread", since: at(10) });
-  assert.deepEqual(now(11, [first], { isListening: false, lastHeard: at(10) }), {
+test("what nobody has read says since when, and when an agent was last active", () => {
+  assert.deepEqual(now(11, [first], { isListening: false, lastHeard: at(9) }), {
     is: "unread",
     since: at(10),
-    lastSign: at(10),
+    lastActive: at(9),
   });
   assert.equal(now(41, [...finished, sent(40, reply(3, 1))]).is, "unread");
 });
@@ -64,17 +63,26 @@ test("work without a sign for five minutes is no longer claimed", () => {
   assert.equal(now(16, begun).is, "works");
   const silent = now(17, begun);
   assert.deepEqual([silent.is, "since" in silent && silent.since], ["silent", at(12)]);
-  assert.equal(now(20, begun, { isListening: false, lastHeard: at(16) }).is, "works");
-  assert.deepEqual(now(30, begun, listening(12)), { is: "listens" });
+  assert.equal(now(20, begun, { isListening: false, lastHeard: at(19) }).is, "silent");
+  assert.deepEqual(now(20, begun, listening(19)), { is: "listens" }, "to listen is not to work");
 });
 
-test("without anything to do the last sign is all that is known", () => {
-  assert.deepEqual(now(14, finished), { is: "away", lastSign: at(14) });
-  assert.deepEqual(now(59, finished), { is: "away", lastSign: at(14) });
+test("without anything to do, all that is known is when an agent was last active", () => {
+  assert.deepEqual(now(59, finished, { isListening: false, lastHeard: at(14) }), {
+    is: "away",
+    lastActive: at(14),
+  });
   assert.equal(now(15, finished, { isListening: false, lastHeard: at(14), step }).is, "works");
   const asked = [first, acknowledged(10), answered(11, { comment: 1, batch: 10 }, "question")];
   const isAlone = [...asked, sent(12, comment(2, "Slow", withdrawn)), acknowledged(12)];
   assert.equal(now(12, isAlone).is, "away", "a question waits for the person");
+});
+
+test("words that the person took back are not shown as a step of the agent", () => {
+  const before = [...begun, sent(13, reply(3, 1)), acknowledged(13)];
+  const facts = [...before, sent(14, reply(3, 1, withdrawn)), acknowledged(14)];
+  const works = now(15, facts);
+  assert.equal("step" in works && works.step?.words, "Moved.");
 });
 
 const minute = fc.integer({ min: 10, max: 59 });
@@ -87,40 +95,31 @@ const conversation = fc.uniqueArray(
 const presences = fc.record({
   isListening: fc.boolean(),
   heard: minute,
-  hasStep: fc.boolean(),
+  said: fc.option(minute, { nil: undefined }),
 });
 
 test("the head never contradicts the rows, the connection or the clock", async () => {
   await fc.assert(
-    fc.property(
-      conversation,
-      presences,
-      minute,
-      (comments, { isListening, heard, hasStep }, last) => {
-        const facts = comments.flatMap(({ minute: batch, came }, index): Fact[] => [
-          sent(batch, comment(index + 1, "Wider")),
-          ...(came === "sent" ? [] : [acknowledged(batch)]),
-          ...(came === "sent" || came === "read"
-            ? []
-            : [answered(batch, { comment: index + 1, batch }, came)]),
-        ]);
-        const own = hasStep && { step: { words: step.words, at: at(heard) } };
-        const { is } = now(last, facts, { isListening, lastHeard: at(heard), ...own });
-        const rows = comments.map(({ came }) => came);
-        const signs = comments.filter(({ came }) => came !== "sent").map((one) => one.minute);
-        const isFresh = last - Math.max(heard, ...signs) < 5;
-        const isAtWork = hasStep || rows.includes("working");
-        assert.equal(is === "works", isAtWork && isFresh);
-        assert.equal(
-          is === "read",
-          !isAtWork && isFresh && is !== "unread" && rows.includes("read"),
-        );
-        if (is !== "works") {
-          assert.equal(is === "unread", !isListening && rows.includes("sent"));
-        }
-        assert.ok(!isListening || ["works", "read", "listens"].includes(is), is);
-        assert.ok(isListening || is !== "listens");
-      },
-    ),
+    fc.property(conversation, presences, minute, (comments, { isListening, heard, said }, last) => {
+      const facts = comments.flatMap(({ minute: batch, came }, index): Fact[] => [
+        sent(batch, comment(index + 1, "Wider")),
+        ...(came === "sent" ? [] : [acknowledged(batch)]),
+        ...(came === "sent" || came === "read"
+          ? []
+          : [answered(batch, { comment: index + 1, batch }, came)]),
+      ]);
+      const own = said !== undefined && { step: { words: step.words, at: at(said) } };
+      const { is } = now(last, facts, { isListening, lastHeard: at(heard), ...own });
+      const rows = comments.map(({ came }) => came);
+      const signs = comments.filter(({ came }) => came !== "sent").map((one) => one.minute);
+      const isFresh = last - Math.max(said ?? 0, ...signs) < 5;
+      const isAtWork = said !== undefined || rows.includes("working");
+      const isWaiting = !isListening && rows.includes("sent");
+      assert.equal(is === "works", isAtWork && isFresh);
+      assert.equal(is === "unread", is !== "works" && isWaiting);
+      assert.equal(is === "read", !isAtWork && isFresh && !isWaiting && rows.includes("read"));
+      assert.ok(!isListening || ["works", "read", "listens"].includes(is), is);
+      assert.ok(isListening || is !== "listens");
+    }),
   );
 });

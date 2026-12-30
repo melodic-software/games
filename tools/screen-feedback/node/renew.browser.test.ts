@@ -48,7 +48,7 @@ test(
 
     const texts = join(tool, "browser", "screen-feedback.en.json");
     const old = readFileSync(texts, "utf8");
-    const changed = await save(page, texts, old.replace("No agent yet", "Nobody is here"));
+    const changed = await save(page, texts, old.replace("No agent is listening", "Nobody is here"));
     await changed.sees("Nobody is here");
     await changed.write(" written");
     assert.equal(await changed.words(field), "Half written");
@@ -56,7 +56,7 @@ test(
     assert.equal((await run(["comments"])).answer.limit, undefined);
 
     const mended = await save(page, texts, old);
-    await mended.sees("No agent yet");
+    await mended.sees("No agent is listening");
     assert.equal(await mended.words(field), "Half written");
     await page.keyboard.press("Enter");
     await mended.sees("Not sent");
@@ -75,11 +75,11 @@ test(
     assert.deepEqual([said.answer.unsentCount, said.answer.update], [3, undefined]);
     appendFileSync(join(tool, "core", "words.ts"), "\n");
     assert.match((await run(["comments"])).answer.update, /close the session and open the page/);
-    writeFileSync(texts, old.replace("No agent yet", "Nobody is here"));
+    writeFileSync(texts, old.replace("Not read yet", "Nobody is here"));
     await mended.press("Send all");
     await mended.sees("Sent");
     await run(["open", `${site}/next`]);
-    await (await personAt(page)).sees("No agent yet");
+    await (await personAt(page)).sees("Not read yet");
   },
 );
 
@@ -189,7 +189,7 @@ test(
     );
     const page = await open("/page");
     assert.match((await run(["comments"])).answer.problem, /sees no tool.*Error: no$/);
-    await (await save(page, file, good)).sees("No agent yet");
+    await (await save(page, file, good)).sees("No agent is listening");
     assert.equal((await run(["comments"])).answer.problem, undefined);
   },
 );
@@ -207,7 +207,7 @@ for (const [old, broken] of crashesAtStart) {
       const { open, run, kill } = await openLoop(cleanUp, tool);
       const page = await open("/page");
       const before = await personAt(page);
-      await before.sees("No agent yet");
+      await before.sees("No agent is listening");
       await kill();
       await before.press("Say what you want");
       await before.write("Only on the page");

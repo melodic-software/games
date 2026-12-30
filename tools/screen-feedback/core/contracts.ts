@@ -27,13 +27,13 @@ export interface Storage {
 }
 
 /** What only the running program knows of the agent. The rest follows from the facts. */
-export type Presence = {
-  /** What the agent does now, when it belongs to no single comment. Any other sign of the agent ends it. */
+export interface Presence {
+  readonly isListening: boolean;
+  /** When an agent last did anything here. One has always been here: it opened the page. */
+  readonly lastHeard: string;
+  /** What the agent does now, when it belongs to no single comment. It ends when the agent says something else or begins to listen. */
   readonly step?: { readonly words: string; readonly at: string };
-} & (
-  | { readonly isListening: true; readonly lastHeard: string }
-  | { readonly isListening: false; readonly lastHeard?: string }
-);
+}
 /** What the person is writing. */
 export interface Writing {
   readonly item: Comment | Reply;
@@ -130,6 +130,8 @@ export type Heard =
   | { readonly type: "stopped" };
 /** What the agent can do. One listens at a time: a new listener replaces the one before. No call gives it unsent words. */
 export interface AgentSession {
+  /** It was here, which says nothing about its work. */
+  opens(): void;
   read(): Promise<
     Omit<Stored, "unsent"> & {
       readonly unsentCount: number;
