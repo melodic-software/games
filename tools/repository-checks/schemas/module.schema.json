@@ -27,7 +27,7 @@
     "pieces": {
       "type": "object",
       "minProperties": 1,
-      "description": "One entry for each folder beside this file, except schemas. The word command stands for a package whose programs people start, and typescript for one that others import. Any other name is a folder beside this file, called after an engine or a language, such as unity, csharp or shaders.",
+      "description": "One entry for each folder beside this file, except schemas. The word command stands for a package whose programs people start, and typescript for one that others import. Any other name is a folder beside this file, called after a language, such as csharp or shaders.",
       "additionalProperties": {
         "type": "object",
         "additionalProperties": false,

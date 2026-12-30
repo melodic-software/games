@@ -4,11 +4,9 @@ import type { Report } from "../report.ts";
 import {
   isCopy,
   isOfFormats,
-  matches,
   type Repository,
   readText,
   scope,
-  sharedFolder,
   sharedPartIn,
   textFilesIn,
 } from "../repository.ts";
@@ -16,7 +14,6 @@ import {
 interface Owner {
   readonly folder: string;
   readonly isHome: boolean;
-  readonly linksToolsFrom: string[];
 }
 
 export const shareThroughLibrary =
@@ -25,12 +22,8 @@ export const shareThroughLibrary =
 /** Games, experiments and tools stay apart: they meet only through tools with a name. */
 export function checkBorrowing(repository: Repository, report: Report): void {
   const owners: Owner[] = [
-    ...repository.homes.map(({ folder, engine }) => ({
-      folder,
-      isHome: true,
-      linksToolsFrom: engine?.linksToolsFrom ?? [],
-    })),
-    ...repository.pieces.map(({ folder }) => ({ folder, isHome: false, linksToolsFrom: [] })),
+    ...repository.homes.map(({ folder }) => ({ folder, isHome: true })),
+    ...repository.pieces.map(({ folder }) => ({ folder, isHome: false })),
   ];
   for (const owner of owners) {
     const paths = textFilesIn(repository, owner.folder);
@@ -79,14 +72,12 @@ function checkPaths(repository: Repository, file: File, report: Report): void {
   const { owner, path, text } = file;
   const linksParts = !everyoneCanRead && manifests.includes(basename(path));
   const opensCopy = !everyoneCanRead && basename(path) === settingsOfServer;
-  const linksTools = matches(path.slice(owner.folder.length + 1), owner.linksToolsFrom);
   for (const [, target = ""] of text.matchAll(/["'`(:=\s]((?:\.\/)?\.\.\/[^"'`)\s,]*)/g)) {
     const reached = join(dirname(path), target);
     const allowed =
       `${reached}/`.startsWith(`${owner.folder}/`) ||
       reached.endsWith(".schema.json") ||
       (!owner.isHome && reached.startsWith(join(dirname(owner.folder), "schemas"))) ||
-      (linksTools && sharedFolder.test(reached)) ||
       (linksParts && sharedPartIn(join(root, reached))) ||
       (opensCopy && isCopy(join(root, reached)));
     if (!allowed) {

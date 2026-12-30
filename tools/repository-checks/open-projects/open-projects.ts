@@ -68,7 +68,7 @@ async function testPiece(
   piece: Piece,
   report: Report,
 ): Promise<boolean> {
-  const { folder, capability, host, engine } = piece;
+  const { folder, capability, host } = piece;
   const { test, notTested } = readCapability(repository.root, capability).pieces[host] ?? {};
   if (!test) {
     refuseIdleTests(repository, piece, report);
@@ -79,15 +79,13 @@ async function testPiece(
   if (notTested) {
     report.cannotCheck(folder, `A part that no automatic test covers. ${notTested}`);
   }
-  const blockedWhen = engine?.blockedWhen ?? [];
-  const command = { words: test, blockedWhen, isTest: true };
   const slug = `${capability.replaceAll("/", "-")}-${host}`;
   const place = {
     owner: folder,
     cwd: join(copy, folder),
     settings: settingsInside(copy, slug),
   };
-  return tryCommand(command, place, report);
+  return tryCommand({ words: test, isTest: true }, place, report);
 }
 
 const mostWorkers = 2;

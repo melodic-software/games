@@ -19,10 +19,6 @@ const formats = [
     files: ["{libraries,tools}/*/module.json"],
     schema: "tools/repository-checks/schemas/module.schema.json",
   },
-  {
-    files: ["tools/repository-checks/engines/*/engine.json"],
-    schema: "tools/repository-checks/engines/engine.schema.json",
-  },
 ];
 
 function explain(error: ErrorObject): string {

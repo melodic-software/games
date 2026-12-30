@@ -136,18 +136,6 @@ accepts("a command that says what others may use", (root) => {
   addCommand(root, { exports: { "./clock.ts": "./clock.ts" } });
   usesClock(root);
 });
-accepts("an add-on for an engine, which has its own names and no door", (root) => {
-  merge(root, `${part}/module.json`, {
-    pieces: {
-      typescript: { test: ["node", "--test"] },
-      unity: { notTested: "It is a try" },
-    },
-  });
-  put(root, `${part}/unity/package.json`, {
-    name: "com.melodic-software.counting",
-  });
-  put(root, `${part}/unity/count.test.cs`, '// Reads "../schemas/count.example.json"\n');
-});
 refuses(
   "a part that is read behind its door",
   /look\.ts:2 looks for the folder of a part, to read what lies behind its door/,
@@ -270,10 +258,6 @@ refuses("a package under another name", /Write "name": "@melodic-software\/flags
     name: "@melodic-software/flags-command",
   });
 });
-refuses("an engine in the folder of a package for browsers", /but names one: Godot/, (root) => {
-  addWholeTool(root, "flags");
-  put(root, `${whole}/browser/pole.ts`, 'export const made = "Godot";\n');
-});
 refuses("a package without its module.json", /flags\/ has no module\.json/, (root) => {
   addWholeTool(root, "flags");
   rmSync(join(root, whole, "module.json"));
@@ -365,7 +349,7 @@ test("one package has the uses of others, and not its own", () => {
 for (const [name, path, text] of [
   ["through another file of its door", "wind.ts", 'import "@melodic-software/counting/more.ts";\n'],
   ["in a page's own look", "wind.css", '@import "@melodic-software/counting/look.css";\n'],
-  ["by its folder, as an engine does", "wind.cfg", "path=libraries/counting/godot\n"],
+  ["by its folder", "wind.cfg", "path=libraries/counting/csharp\n"],
 ] as const) {
   test(`a use ${name} counts`, () => {
     assert.deepEqual(

@@ -1,10 +1,9 @@
-import type { Forbidden } from "../engine.ts";
 import { howToTakeOutOfHistory, notPushed, placeInHistory } from "../outgoing-commits.ts";
 import type { Report } from "../report.ts";
 import type { Repository } from "../repository.ts";
 import { askGit, run } from "../run.ts";
 import { megabyte, sizeLimit } from "./assets.ts";
-import { forbiddenIn, gameFile, whatIsForbidden, whatIsPersonal } from "./publishing.ts";
+import { gameFile, whatIsForbidden, whatIsPersonal } from "./publishing.ts";
 
 interface OldFile {
   readonly path: string;
@@ -15,9 +14,8 @@ interface OldFile {
 
 /** A push publishes every commit, not only the last one. */
 export function checkHistory(repository: Repository, report: Report): void {
-  const list = forbiddenIn(repository);
   for (const file of olderFiles(repository)) {
-    const what = whatIsWrong(repository, file, list);
+    const what = whatIsWrong(repository, file);
     if (what) {
       report.refuse(
         placeInHistory(file.path, file.commit),
@@ -28,7 +26,7 @@ export function checkHistory(repository: Repository, report: Report): void {
   }
 }
 
-function whatIsWrong(repository: Repository, file: OldFile, list: Forbidden[]): string | undefined {
+function whatIsWrong(repository: Repository, file: OldFile): string | undefined {
   const { path, id, megabytes } = file;
   const limit = sizeLimit(repository, path);
   if (megabytes > limit) {
@@ -39,7 +37,7 @@ function whatIsWrong(repository: Repository, file: OldFile, list: Forbidden[]): 
   if (isGame && /"mayBeSold"\s*:\s*true/.test(bytes)) {
     return "said that the game may be sold";
   }
-  return (whatIsForbidden(path, { bytes, list }) ?? whatIsPersonal(path, bytes))?.what;
+  return (whatIsForbidden(path, bytes, repository) ?? whatIsPersonal(path, bytes))?.what;
 }
 
 export const readOldFile = (root: string, id: string): string =>

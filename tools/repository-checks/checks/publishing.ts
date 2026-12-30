@@ -1,7 +1,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import type { Forbidden } from "../engine.ts";
 import layout from "../layout.json" with { type: "json" };
 import forbidden from "../never-publish.json" with { type: "json" };
 import type { Report } from "../report.ts";
@@ -26,17 +25,21 @@ const placeTags = ["2588040001000000", "8825000400000001"].map((tag) =>
 );
 const placeInWords = /exif:GPSLatitude|\xa9xyz[\s\S]{4}[+-]\d\d/;
 
-export const forbiddenIn = ({ engines }: Repository): Forbidden[] => [
-  ...forbidden.forbidden,
-  ...[...engines.values()].flatMap((engine) => engine.neverPublish ?? []),
-];
+interface Forbidden {
+  readonly what: string;
+  readonly files?: string[];
+  readonly words?: string[];
+  readonly fix: string;
+  readonly onlyInPublic?: boolean;
+}
+
+const neverPublish: readonly Forbidden[] = forbidden.forbidden;
 
 export function checkPublishing(repository: Repository, report: Report): void {
-  const list = forbiddenIn(repository);
   for (const path of repository.files) {
     const bytes = readFileSync(join(repository.root, path)).toString("latin1");
     const problems = [
-      whatIsForbidden(path, { bytes, list }),
+      whatIsForbidden(path, bytes, repository),
       whatIsPersonal(path, bytes),
       isBinary(bytes) ? undefined : whatIsHidden(repository, path, bytes),
     ];
@@ -62,12 +65,12 @@ const readable = (bytes: string): string => bytes.replaceAll("\0", "");
 
 export function whatIsForbidden(
   path: string,
-  { bytes, list }: { bytes: string; list: Forbidden[] },
+  bytes: string,
+  { everyoneCanRead }: Pick<Repository, "everyoneCanRead">,
 ): Reason | undefined {
-  const isList = /^tools\/repository-checks\/(never-publish|engines\/[^/]+\/engine)\.json$/.test(
-    path,
-  );
+  const isList = path === "tools/repository-checks/never-publish.json";
   const content = readable(bytes).toLowerCase();
+  const list = neverPublish.filter(({ onlyInPublic }) => everyoneCanRead || !onlyInPublic);
   for (const { what, files = [], words = [], fix } of list) {
     const word = isList ? undefined : words.find((one) => content.includes(one.toLowerCase()));
     const patterns = files.map((pattern) => `**/${pattern}`);
@@ -118,7 +121,7 @@ function whatIsHidden({ files }: Repository, path: string, content: string): Rea
   if (hiddenAsset.test(content) && !files.includes(`${path}.license`)) {
     return {
       what: "holds a long run of letters, as when a picture, a sound or a font is hidden inside text",
-      fix: `Save it as a file of its own, with a record beside it. If the engine needs it here, run: npm run record -- "${path}"`,
+      fix: `Save it as a file of its own, with a record beside it. If it must stay here, run: npm run record -- "${path}"`,
     };
   }
   if (mergeMark.test(content)) {
@@ -132,9 +135,8 @@ function whatIsHidden({ files }: Repository, path: string, content: string): Rea
 
 /** Code that somebody else wrote needs its license as much as a picture does. */
 function checkOthersCode(repository: Repository, report: Report): void {
-  for (const { folder, engine } of [...repository.homes, ...repository.pieces]) {
-    const names = [...layout.foldersForCodeOthersWrote, ...(engine?.othersCode ?? [])];
-    const inside = new RegExp(`^(.*/(?:${names.join("|")}))/([^/]+)`);
+  const inside = new RegExp(`^(.*/(?:${layout.foldersForCodeOthersWrote.join("|")}))/([^/]+)`);
+  for (const { folder } of [...repository.homes, ...repository.pieces]) {
     const files = filesIn(repository, folder);
     const licenses = files.filter((path) => /\/(licen[cs]e|copying)[^/]*$/i.test(path));
     const parts = new Map(

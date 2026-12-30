@@ -78,7 +78,7 @@ function checkFolders({ files }: Repository, report: Report): void {
         report.refuse(
           `${home}/${folder}/`,
           `has no ${manifest}, so nothing says what it is`,
-          `Add ${manifest}, as the schema in ${home}/ explains. If only an engine left files there when you changed branches, delete the folder`,
+          `Add ${manifest}, as the schema in ${home}/ explains. If only leftovers of another branch are there, delete the folder`,
         );
       }
     }
@@ -95,14 +95,11 @@ function checkFolders({ files }: Repository, report: Report): void {
 }
 
 /** A project outside its place would be public, and no check would open it or ask whether it may be sold. */
-function checkStrayProjects({ files, engines }: Repository, report: Report): void {
+function checkStrayProjects({ files }: Repository, report: Report): void {
   const places = [...Object.values(homeFolders), /^(?:libraries|tools)\/[^/]+\/[^/]+(?=\/)/];
-  const projects = [...engines.values()]
-    .filter(({ project }) => project.provesEngine)
-    .map(({ project }) => `**/${project.file}`);
   for (const path of files) {
     const isStray = !places.some((place) => place.test(path));
-    if (isStray && matches(path, ["**/game.json", "**/experiment.json", ...projects])) {
+    if (isStray && matches(path, ["**/game.json", "**/experiment.json"])) {
       report.refuse(
         path,
         "is part of a game that lies outside games/ and experiments/, where no check looks at it",

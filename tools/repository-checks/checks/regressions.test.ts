@@ -6,21 +6,11 @@ import test from "node:test";
 
 import { house } from "../repository.ts";
 import { run } from "../run.ts";
-import { addLibraryWithPicture, addTool, merge, put, tryChecks } from "../try-checks.ts";
+import { addLibraryWithPicture, merge, put, tryChecks } from "../try-checks.ts";
 
 const { refuses, workshop } = tryChecks((root) => {
   addLibraryWithPicture(root, "kites");
-  addTool(root, "counting");
 });
-const part = "libraries/counting";
-const addForUnity = (root: string): void =>
-  merge(root, `${part}/module.json`, {
-    pieces: {
-      typescript: { test: ["node", "--test"] },
-      unity: { notTested: "It is a try" },
-    },
-  });
-
 refuses(
   "every way in which one file of settings does not fit",
   /module\.json It needs "summary".*Follow \S+\/module\.schema\.json\n.*"stars".*Follow \S+\/module\.schema\.json/s,
@@ -30,15 +20,6 @@ refuses(
       stars: 5,
     }),
 );
-refuses(
-  "a tool for an engine without the file that the engine asks for",
-  /counting\/unity cannot be used by anybody\. Add package\.json/,
-  (root) => {
-    addForUnity(root);
-    put(root, `${part}/unity/count.cs`, "class Count {}\n");
-  },
-);
-
 test("a record names the exact file, and keeps what it said before", () => {
   const record = join(house, "tools/repository-checks/commands/record-asset.ts");
   const say = (...words: string[]) =>

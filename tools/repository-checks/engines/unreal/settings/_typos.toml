@@ -1,5 +1,0 @@
-[type.unreal]
-extend-glob = ["*.uproject", "*.uplugin", "*.usf", "*.ush"]
-
-[type.unreal.extend-words]
-UE = "UE"

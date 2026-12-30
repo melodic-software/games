@@ -61,35 +61,3 @@ charset = unset
 indent_style = unset
 insert_final_newline = unset
 trim_trailing_whitespace = unset
-
-# From here on: made from tools/repository-checks/engines by npm run generate
-
-# Godot
-[*.{gd,gdshader,gdshaderinc}]
-indent_style = tab
-
-[*.{tscn,tres,import,godot,uid,scn,res}]
-charset = unset
-indent_style = unset
-insert_final_newline = unset
-trim_trailing_whitespace = unset
-
-# Unity
-[*.{unity,prefab,asset,meta,mat,anim,controller,mixer,playable,preset,lighting,mask,inputactions}]
-charset = unset
-indent_style = unset
-insert_final_newline = unset
-trim_trailing_whitespace = unset
-
-# Unreal
-[*.{uproject,uplugin,usf,ush}]
-indent_style = tab
-
-[*.{uproject,uplugin}]
-insert_final_newline = unset
-
-[*.{uasset,umap,ubulk,uexp}]
-charset = unset
-indent_style = unset
-insert_final_newline = unset
-trim_trailing_whitespace = unset

@@ -44,6 +44,31 @@ accepts("a repository with two games, an experiment and a library is good", () =
 refuses("a game with no game.json", /games\/new\/ has no game\.json/, (root) =>
   put(root, "games/new/main.ts", ""),
 );
+refuses(
+  "a game made with an engine",
+  /games\/kites\/project\.godot looks like a project of a game engine/,
+  (root) => put(root, "games/kites/project.godot", "config_version=5\n"),
+);
+accepts(
+  "a game made with an engine, in a private repository, now and in an older commit",
+  (root) => {
+    put(root, "games/kites/project.godot", "config_version=4\n");
+    commit(root);
+    put(root, "games/kites/project.godot", "config_version=5\n");
+    commit(root);
+  },
+  elsewhere,
+);
+refuses(
+  "a game that was made with an engine in an older commit",
+  /project\.godot in commit \w{8} looks like a project of a game engine/,
+  (root) => {
+    put(root, "games/kites/project.godot", "config_version=5\n");
+    commit(root);
+    rmSync(join(root, "games/kites/project.godot"));
+    commit(root);
+  },
+);
 refuses("a loose file between games", /games\/notes\.txt belongs to no folder/, (root) =>
   put(root, "games/notes.txt", ""),
 );
@@ -58,13 +83,8 @@ accepts("names inside a game, which are its own business", (root) => {
     "games/lamps/keep.ts",
     `export function ${["load", "Or", "Save"].join("")}(): void {}\n`,
   );
-  put(root, "games/lamps/addons/gut/utils.gd", "extends Node\n");
-  put(root, "games/lamps/addons/gut/LICENSE.md", "MIT\n");
   put(root, "games/lamps/words/salt-and-pepper.txt", "Hello\n");
 });
-refuses("a project hidden outside games/", /is part of a game that lies outside games\//, (root) =>
-  put(root, "docs/harbor/project.godot", "config_version=5\n"),
-);
 refuses(
   "a game.json hidden outside games/",
   /docs\/demo\/games\/demo\/game\.json is part/,
