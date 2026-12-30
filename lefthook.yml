@@ -14,7 +14,9 @@ pre-commit:
   parallel: true
   commands:
     look-at-files:
-      run: npm run --silent check -- --files-only
+      run: node tools/repository-checks/commands/check.ts --files-only
+      env:
+        NODE_COMPILE_CACHE: node_modules/.cache/node
 
 pre-push:
   parallel: true

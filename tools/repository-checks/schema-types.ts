@@ -14,12 +14,10 @@ const codeIn = (repository: Repository): string[] =>
     .filter((path) => path.endsWith(".ts"));
 
 /** Two capabilities may use the same word, so the contract beside the code comes first. */
-function contractFor({ files }: Repository, path: string, name: string): string | undefined {
+function contractFor(contracts: string[], path: string, name: string): string | undefined {
   const own = packageFolderOf(path);
-  const contracts = files.filter((file) =>
-    matches(file, [`{libraries,tools}/*/schemas/${name}.schema.json`]),
-  );
-  return contracts.find((file) => file.startsWith(`${own}/`)) ?? contracts[0];
+  const named = contracts.filter((file) => matches(file, [`**/${name}.schema.json`]));
+  return named.find((file) => file.startsWith(`${own}/`)) ?? named[0];
 }
 
 const namesIn = (list: string): string[] =>
@@ -41,11 +39,14 @@ const exportOnly = (code: string, names: Set<string>): string =>
 /** A tool gets the type of a format by importing it from ./generated/<format>.ts. */
 export async function contractTypes(repository: Repository): Promise<Map<string, string>> {
   const wanted = new Map<string, { contract: string; names: Set<string> }>();
+  const contracts = repository.files.filter((file) =>
+    matches(file, ["{libraries,tools}/*/schemas/*.schema.json"]),
+  );
   for (const path of codeIn(repository)) {
     for (const [, list = "", address = "", name = ""] of readText(repository.root, path).matchAll(
       importedType,
     )) {
-      const contract = contractFor(repository, path, name);
+      const contract = contractFor(contracts, path, name);
       if (contract) {
         const file = join(dirname(path), address);
         const names = wanted.get(file)?.names ?? new Set<string>();
