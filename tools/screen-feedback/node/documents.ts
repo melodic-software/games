@@ -1,7 +1,7 @@
 import type { CDPSession, Frame, Page } from "playwright-core";
 
 import type { Mark } from "../core/compose.ts";
-import type { PersonSession } from "../core/contracts.ts";
+import type { PersonSession, Placed } from "../core/contracts.ts";
 import { Refused } from "../core/refused.ts";
 import {
   type FramesAround,
@@ -11,7 +11,7 @@ import {
   type Outcome,
   type ToDocument,
 } from "../core/wire.ts";
-import { boxFrom, type FrameTree, type Part, placedOnPage, scopeOf } from "./frames.ts";
+import { type FrameTree, type Part, placedOnPage, scopeOf, whereFrom } from "./frames.ts";
 import { readFromPage } from "./page-file.ts";
 import { type DocumentInPicture, takePicture } from "./picture.ts";
 import { protocolOf, type Thrown } from "./protocol.ts";
@@ -36,8 +36,8 @@ export interface TabOfPerson {
 }
 
 interface Evaluated {
-  readonly isGone?: boolean;
   readonly result?: { readonly value?: unknown };
+  readonly isGone?: boolean;
   readonly exceptionDetails?: Thrown;
 }
 
@@ -154,12 +154,13 @@ export async function putToolInto(
     // Why: the frame may be gone meanwhile.
     tellFrame(of, await scopeOf(of.part, of.frame).catch(() => undefined));
   }
+  const placed = ({ part, frame }: OpenDocument, windowWidth: number): Promise<Placed> =>
+    placedOnPage(part, frame, windowWidth).catch(() => ({ x: 0, y: 0, scale: 1 }));
   async function passMark(from: OpenDocument, made: MadeHere): Promise<void> {
-    const { part, frame } = from;
-    const { mark, gesture, box, arrow, path, window } = made;
-    const [scope, placed] = await Promise.all([
-      scopeOf(part, frame),
-      placedOnPage(part, frame, window.width).catch(() => ({ x: 0, y: 0, scale: 1 })),
+    const { mark, gesture, path, window } = made;
+    const [scope, place] = await Promise.all([
+      scopeOf(from.part, from.frame),
+      placed(from, window.width),
     ]);
     tellFrame(from, scope);
     const around = scope && { scope };
@@ -170,10 +171,9 @@ export async function putToolInto(
         spot: { ...spot, ...around },
         ...(about && { about: isElsewhere(about) ? { ...about, ...around } : about }),
       },
-      box: boxFrom(placed, box),
-      ...(arrow && { arrow: boxFrom(placed, arrow) }),
+      ...whereFrom(place, made),
       path,
-      from: placed,
+      from: place,
       ...(scope && { frame: window }),
     });
   }
@@ -224,6 +224,13 @@ export async function putToolInto(
         return person.useTool(asked.tool);
       case "mark":
         return passMark(from, asked.made);
+      case "moved": {
+        const { spot, windowWidth } = asked.moved;
+        const place = await placed(from, windowWidth);
+        return person.passMoved({ spot, ...whereFrom(place, asked.moved) });
+      }
+      case "frame-moved":
+        return person.passFrameMoved();
       case "style":
         return person.passStyle(asked.shown);
       case "places":
@@ -249,9 +256,27 @@ export async function putToolInto(
 
   async function putInto(part: Part): Promise<void> {
     const { protocol, root, tools } = part;
+    const worldsOfPages = new Map<string, number>();
+    // Why: such a document is no new one for the browser, so it runs none of the scripts for new documents.
+    async function comeAlong(frame: string): Promise<void> {
+      const [tool] = [...tools].find(([, place]) => place === frame) ?? [];
+      const world = worldsOfPages.get(frame);
+      if (tool === undefined || world === undefined) {
+        return;
+      }
+      const { result } = await run(part, tool, `${nameOfTool}.isHere()`);
+      if (result?.value === false) {
+        await run(part, world, scripts.world);
+        await run(part, tool, scripts.tool());
+      }
+    }
+    protocol.on("Page.frameNavigated", ({ frame }) => void comeAlong(frame.id));
     protocol.on("Runtime.executionContextCreated", ({ context: { id, name, auxData } }) => {
+      const frame = auxData?.frameId ?? root.id;
       if (name === nameOfWorld) {
-        tools.set(id, auxData?.frameId ?? root.id);
+        tools.set(id, frame);
+      } else if (auxData?.isDefault) {
+        worldsOfPages.set(frame, id);
       }
     });
     protocol.on("Runtime.executionContextDestroyed", ({ executionContextId: id }) =>

@@ -46,7 +46,7 @@ export function pictureKeys(
     openKey,
     ways,
     show(draft: Draft | undefined): void {
-      ofMark.hidden = !draft?.box;
+      ofMark.hidden = !draft?.where;
       if (!draft) {
         setOpen(false);
       }

@@ -72,6 +72,7 @@ interface Seen {
   readonly ground?: Ground;
   readonly frame?: Element;
   readonly isPicture: boolean;
+  readonly grounds?: readonly string[];
 }
 function lookAround(host: Element): Seen {
   const points = across.flatMap((x) => down.map((y) => [x * innerWidth, y * innerHeight] as const));
@@ -94,6 +95,9 @@ function lookAround(host: Element): Seen {
     ...(most?.[0] && { ground: most[0] }),
     ...(frame && { frame }),
     isPicture: isMost(found.length - grounds.length),
+    ...(found.length === grounds.length && {
+      grounds: [...new Set(grounds.map(({ color }) => color))],
+    }),
   };
 }
 

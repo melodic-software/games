@@ -1,4 +1,4 @@
-import type { PlaceState } from "../../core/contracts.ts";
+import type { Box, PlaceState, Where } from "../../core/contracts.ts";
 import type { Origin, Spot } from "../../core/generated/feedback-log.ts";
 import { cornersOf, type Point, pathOf } from "../../core/shapes.ts";
 import { isSeen } from "./is-seen.ts";
@@ -22,6 +22,13 @@ export interface Look {
   readonly pin: Point;
   readonly elements: readonly Element[];
 }
+
+const sizeOf = ({ x, y, width, height }: DOMRect): Box => ({ x, y, width, height });
+/** In plain numbers, for another document. */
+export const whereIs = ({ box, arrow }: Pick<Look, "box" | "arrow">): Where => ({
+  box: sizeOf(box),
+  ...(arrow && { arrow: sizeOf(arrow) }),
+});
 
 const apart = 4;
 const round = 4;

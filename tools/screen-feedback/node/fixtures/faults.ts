@@ -56,6 +56,9 @@ export function faultsIn(root: ShadowRoot): string[] {
     Math.min(one.right, other.right) - Math.max(one.left, other.left) <= most ||
     Math.min(one.bottom, other.bottom) - Math.max(one.top, other.top) <= most;
 
+  // Why: the foot of the menu stays in place, and the rows go away under it.
+  const isInFoot = (element: Element): boolean => element.closest(".settings-foot") !== null;
+
   function faultsOf(element: HTMLElement, panel: Element): string[] {
     const style = getComputedStyle(element);
     const ground = groundOf(element);
@@ -64,7 +67,10 @@ export function faultsIn(root: ShadowRoot): string[] {
     const around = (element.closest("button") ?? panel).getBoundingClientRect();
     const covering = [...panel.querySelectorAll("button")].find(
       (key) =>
-        isSeen(key) && !key.contains(element) && !isApart(words, key.getBoundingClientRect(), 3),
+        isSeen(key) &&
+        isInFoot(key) === isInFoot(element) &&
+        !key.contains(element) &&
+        !isApart(words, key.getBoundingClientRect(), 3),
     );
     return [
       ...(contrast(over(read(style.color), ground), ground) < 4.5 ? ["cannot be read"] : []),

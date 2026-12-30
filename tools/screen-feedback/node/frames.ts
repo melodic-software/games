@@ -1,4 +1,4 @@
-import type { Box, Placed } from "../core/contracts.ts";
+import type { Box, Placed, Where } from "../core/contracts.ts";
 import { type FrameHere, type FramesAround, nameOfTool } from "../core/wire.ts";
 import type { Protocol } from "./protocol.ts";
 
@@ -104,6 +104,10 @@ export async function placedOnPage(
     scale: (outer.scale * (right - left)) / windowWidth,
   };
 }
+export const whereFrom = (place: Placed, { box, arrow }: Where): Where => ({
+  box: boxFrom(place, box),
+  ...(arrow && { arrow: boxFrom(place, arrow) }),
+});
 export const boxFrom = ({ x, y, scale }: Placed, box: Box): Box => ({
   x: x + box.x * scale,
   y: y + box.y * scale,

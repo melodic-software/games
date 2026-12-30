@@ -95,7 +95,7 @@ export function wordsField(desk: Desk, given: Given): WordsField {
   function enter(isToSend: boolean): void {
     if (isToSend) {
       void send();
-    } else if (settings().send === "at-once" && !box.isEmpty) {
+    } else if (settings().enter === "send" && !box.isEmpty) {
       void sendAtOnce();
     } else if (!box.isEmpty) {
       // Why: words that are dictated can come after the key.

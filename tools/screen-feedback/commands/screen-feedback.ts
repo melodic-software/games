@@ -55,7 +55,7 @@ const help = `A person points at a running page and says what is wrong; you answ
   screen-feedback set <name> [<value>] [--in person|repository]
       Sets it for this person on every page, or for everybody in this repository (screen-feedback.json).
       An open window shows it at once. The person's own choice wins over the repository. Without a
-      value it is put back. The settings and their defaults:
+      value it is reset. The settings and their defaults:
 ${linesOfSettings}
   screen-feedback close
       Ends the session and its window. What was said stays.
@@ -164,7 +164,9 @@ async function readAnswers(from: string): Promise<Some<Said>> {
 function setOf(name: string | undefined, text: string | undefined, layer = "person"): Request {
   const known = layers.find((one) => one === layer);
   if (name === undefined || !known) {
-    throw new WrongRequest(`Say what to set: set theme own. --in is one of: ${layers.join(", ")}.`);
+    throw new WrongRequest(
+      `Say what to set: set textSize 120. --in is one of: ${layers.join(", ")}.`,
+    );
   }
   const value = text === undefined ? {} : { value: readWritten(name, text) };
   return { word: "set", name, in: known, ...value };

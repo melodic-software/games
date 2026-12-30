@@ -1,6 +1,6 @@
 import { newId, newReply } from "../../core/annotation.ts";
 import { originOf } from "../../core/compose.ts";
-import type { Box, FrameMark, Snapshot } from "../../core/contracts.ts";
+import type { Box, FrameMark, MovedMark, Snapshot } from "../../core/contracts.ts";
 import type { Comment } from "../../core/generated/feedback-log.ts";
 import { isSent, threadIdOf } from "../../core/log.ts";
 import { type Values, valuesAtStart } from "../../core/settings.ts";
@@ -15,7 +15,7 @@ import {
   type PictureKind,
   type View,
 } from "../slice.ts";
-import { lookAt } from "../surface/look-at.ts";
+import { lookAt, whereIs } from "../surface/look-at.ts";
 import type { Finder } from "../surface/resolve.ts";
 import { openDrafts } from "./drafts.ts";
 import { openEditor } from "./editor.ts";
@@ -83,16 +83,12 @@ export function openDesk({ root, screen, session, pictures, finder, slices }: Gi
   root.append(panel.node, editor.node, late.node);
   let written: Draft | undefined;
 
-  function boxOf(comment: Comment): { box?: Box } {
+  function placeOf(comment: Comment): Pick<Draft, "spot" | "where"> {
     const [spot] = comment.target;
     const marked = { spot, from: originOf(comment, spot) };
     finder.forgetWords();
     const found = spot.scope ? undefined : lookAt(marked, finder, root.host);
-    if (found?.state !== "shown") {
-      return {};
-    }
-    const { x, y, width, height } = found.box;
-    return { box: { x, y, width, height } };
+    return { spot: spot.id, ...(found?.state === "shown" && { where: whereIs(found) }) };
   }
   function stopChoosing(area?: Box): void {
     const { chosen, before } = choosing ?? {};
@@ -114,9 +110,7 @@ export function openDesk({ root, screen, session, pictures, finder, slices }: Gi
     return promise;
   }
   function areaOfMark(): Box | undefined {
-    const draft = drafts.now();
-    const comment = draft?.item.motivation === "commenting" ? draft.item : undefined;
-    const box = (comment && boxOf(comment).box) ?? draft?.box;
+    const { box } = drafts.now()?.where ?? {};
     if (!box) {
       return undefined;
     }
@@ -140,7 +134,7 @@ export function openDesk({ root, screen, session, pictures, finder, slices }: Gi
     const known = view?.comments.get(id);
     if (known) {
       const { unsent: item = newReply(id), comment } = known;
-      drafts.begin({ item: drafts.latest(item), ...boxOf(comment) });
+      drafts.begin({ item: drafts.latest(item), ...placeOf(comment) });
     }
   }
   function draw(now: View): void {
@@ -184,7 +178,7 @@ export function openDesk({ root, screen, session, pictures, finder, slices }: Gi
       if (isAboutPage(writing)) {
         panel.unfold();
       }
-      drafts.begin({ ...writing, ...(item.motivation === "commenting" && boxOf(item)) });
+      drafts.begin({ ...writing, ...(item.motivation === "commenting" && placeOf(item)) });
     },
     mark(made: FrameMark): void {
       // Why: any stroke can say which part of the page a picture is of, and so none has to wait for a tool.
@@ -195,6 +189,11 @@ export function openDesk({ root, screen, session, pictures, finder, slices }: Gi
       }
     },
     stopWaiting: (): void => stopChoosing(),
+    moved(moved: MovedMark): void {
+      if (drafts.moved(moved)) {
+        editor.place();
+      }
+    },
     drafts,
     letsGo: late.letsGo,
     stop: editor.stop,

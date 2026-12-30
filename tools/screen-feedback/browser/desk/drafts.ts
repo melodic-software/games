@@ -1,5 +1,5 @@
 import { hasMark, saysSomething, withMark, withoutLastMark } from "../../core/compose.ts";
-import type { Box, FrameMark } from "../../core/contracts.ts";
+import type { FrameMark, MovedMark, Where } from "../../core/contracts.ts";
 import {
   attachmentsOf,
   filesOf,
@@ -25,6 +25,7 @@ interface Given {
 }
 interface OwnDrafts extends Drafts {
   mark(made: FrameMark): void;
+  moved(moved: MovedMark): boolean;
   adopt(left: LeftBehind): void;
   latest(item: Comment | Reply): Comment | Reply;
   bringBack(): void;
@@ -44,7 +45,7 @@ export function openDrafts(given: Given): OwnDrafts {
   let savingWords: Promise<void> | undefined;
   let hasFailed = false;
   let waitsFor: "mark" | "area" | undefined;
-  const boxes = new Map<string, Box>();
+  const lastWhere = new Map<string, Where>();
 
   function set(next: Draft | undefined): void {
     if (next?.item.id !== draft?.item.id) {
@@ -254,15 +255,16 @@ export function openDrafts(given: Given): OwnDrafts {
       }
       const item = withoutLastMark(draft.item);
       const last = item.target.at(-1);
-      const box = last && boxes.get(last.id);
+      const where = last && lastWhere.get(last.id);
       if (!hasMark(item) && !saysSomething(item)) {
         void close();
         return;
       }
-      change({ item, ...(box && { box }) });
+      change({ item, ...(last && { spot: last.id }), ...(where && { where }) });
     },
     mark({ mark, gesture, box, arrow, ...drawn }) {
-      boxes.set(mark.spot.id, box);
+      const where = { box, ...(arrow && { arrow }) };
+      lastWhere.set(mark.spot.id, where);
       const editing = draft?.item.motivation === "commenting" ? draft.item : undefined;
       const spot = { ...mark.spot, state: beginMoment({ mark, ...drawn }) };
       const comment = withMark(
@@ -272,11 +274,19 @@ export function openDrafts(given: Given): OwnDrafts {
       );
       const last = draft;
       waitsFor = undefined;
-      change({ item: comment, box, ...(arrow && { arrow }) });
+      change({ item: comment, spot: mark.spot.id, where });
       save();
       if (last && last.item.id !== comment.id) {
         void leave(last);
       }
+    },
+    moved({ spot, ...where }) {
+      lastWhere.set(spot, where);
+      if (draft?.spot !== spot) {
+        return false;
+      }
+      draft = { ...draft, where };
+      return true;
     },
     close,
     async send() {
