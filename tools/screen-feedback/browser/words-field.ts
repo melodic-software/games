@@ -19,7 +19,7 @@ export interface WordsField {
 }
 
 /** Enter keeps or sends, Ctrl+Enter sends, Shift+Enter begins a line, Escape closes. */
-export function wordsField({ screen, drafts, settings }: Desk, given: Given): WordsField {
+export function wordsField({ screen, session, drafts, settings }: Desk, given: Given): WordsField {
   const { name, hint, takes, start } = given;
   let shown: string | undefined;
   let trouble = "";
@@ -52,9 +52,18 @@ export function wordsField({ screen, drafts, settings }: Desk, given: Given): Wo
   async function send(): Promise<void> {
     box.tell((await drafts.send()) ?? trouble);
   }
+  async function sendAtOnce(): Promise<void> {
+    await send();
+    if (!drafts.now()) {
+      // Why: a game stands still as long as the tool is active.
+      session.useTool(undefined);
+    }
+  }
   function enter(isToSend: boolean): void {
-    if (isToSend || (settings().send === "at-once" && !box.isEmpty)) {
+    if (isToSend) {
       void send();
+    } else if (settings().send === "at-once" && !box.isEmpty) {
+      void sendAtOnce();
     } else if (!box.isEmpty) {
       // Why: words that are dictated can come after the key.
       void drafts.close();

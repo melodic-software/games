@@ -47,6 +47,8 @@ export const settings: PanelSlice = ({ screen, session }) => {
     for (const [name] of allRules.filter(([one]) => shown?.from[one] === "person")) {
       set(name, undefined);
     }
+    // Why: this key goes away, and the focus would go to the page with it.
+    key.focus();
   });
   const node = make(
     "section",
@@ -60,6 +62,15 @@ export const settings: PanelSlice = ({ screen, session }) => {
     say(help, word("settings.help"));
     draw();
   });
+  for (const part of [key, node]) {
+    part.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && !event.defaultPrevented && !node.hidden) {
+        event.stopPropagation();
+        key.click();
+        key.focus();
+      }
+    });
+  }
   let shown: Settings | undefined;
   let start = "";
   let rows: readonly Row[] = [];
@@ -78,12 +89,14 @@ export const settings: PanelSlice = ({ screen, session }) => {
       const name = spot.id as SettingName;
       const next = book.now(spot);
       if (shown && !isHearing && next !== shown.now[name]) {
-        set(name, next === shown.without[name] ? undefined : next);
+        set(name, next);
       }
     }
   }
   function build(values: Values): void {
     book = new ValueBook([values]);
+    // Why: who chooses what holds here anyway wants it in every repository. Only this key puts it back.
+    book.reset = ({ id }) => set(id as SettingName, undefined);
     rows = allRules.map(([id]) => valueRow(screen, { book, spot: { subject, id } }));
     const groups = Map.groupBy(rows, ({ spot }) => book.valueOf(spot).group);
     list.replaceChildren(
