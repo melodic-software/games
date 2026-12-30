@@ -200,6 +200,16 @@ describe("waiting for a pull request", () => {
     assert.deepEqual(h.sleeps, [30_000]);
   });
 
+  it("waits for the merge when GitHub took the pull request out of the queue for it", async () => {
+    const timelineItems = { nodes: [{ createdAt: "2026-01-01T11:00:00Z", reason: "merged" }] };
+    const h = harness([
+      pr({ timelineItems, mergeStateStatus: "CLEAN" }),
+      pr({ timelineItems, state: "MERGED" }),
+    ]);
+    assert.equal((await h.wait()).outcome, "merged");
+    assert.deepEqual(h.sleeps, [30_000]);
+  });
+
   it("listens in the merge queue, where GitHub computes no merge state", async () => {
     const queued = pr({ mergeStateStatus: "UNKNOWN", isInMergeQueue: true });
     const h = harness([queued, pr({ state: "MERGED" })], [HEARD]);
