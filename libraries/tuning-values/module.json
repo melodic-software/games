@@ -3,6 +3,6 @@
   "summary": "Name what can be changed or clicked, and which value shapes which thing",
   "useWhen": ["A slider, switch, choice or color must reach a person, an agent or another tool"],
   "pieces": {
-    "command": { "test": ["node", "--test"] }
+    "typescript": { "test": ["node", "--test"] }
   }
 }

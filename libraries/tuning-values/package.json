@@ -7,7 +7,11 @@
   "scripts": {
     "test": "node --test --test-concurrency=4"
   },
+  "devDependencies": {
+    "@melodic-software/command-runtime": "*"
+  },
   "exports": {
+    ".": "./core/index.ts",
     "./changes-file.ts": "./core/changes-file.ts",
     "./fixture-values.ts": "./core/fixtures/fixture-values.ts",
     "./value-interaction.ts": "./core/value-interaction.ts",
