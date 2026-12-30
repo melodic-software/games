@@ -123,53 +123,30 @@ jobs:
           SHARD: ${{ matrix.shard }}
         run: |
           cd tools/screen-feedback
-          cat > node/diag-times.mjs <<'END_OF_FILE'
-          import { writeFileSync } from "node:fs";
+          cat > node/diag-line.mjs <<'END_OF_FILE'
+          import { readFileSync, writeFileSync } from "node:fs";
+          const stat = () => readFileSync("/proc/stat", "utf8").split("\n")[0].split(/\s+/).slice(1).map(Number);
           export default async function* (source) {
-            const rows = [];
+            const t0 = performance.now(); const s0 = stat(); const files = {}; let bad = 0;
             for await (const e of source) {
-              if (e.type === "test:pass" || e.type === "test:fail")
-                rows.push({
-                  ok: e.type === "test:pass",
-                  ms: Math.round(e.data.details.duration_ms),
-                  type: e.data.details.type,
-                  nest: e.data.nesting,
-                  file: (e.data.file || "").split("/").pop(),
-                  name: e.data.name,
-                  skip: e.data.skip,
-                });
+              const f = (e.data?.file ?? "").split("/").pop(); const now = (performance.now() - t0) / 1000;
+              if (/^test:(start|pass|fail)$/.test(e.type) && f) { files[f] ??= [now, now]; files[f][1] = now; }
+              if (e.type === "test:fail") { bad++; console.log("TEST FAILED", e.data.name); }
             }
-            writeFileSync(process.env.TIMES_TO, JSON.stringify(rows));
-            yield "done " + rows.length + "\n";
+            const s1 = stat(); const d = s1.map((v, i) => v - s0[i]); const all = d.slice(0, 8).reduce((a, b) => a + b, 0);
+            yield "WALL " + process.env.NAME + " " + ((performance.now() - t0) / 1000).toFixed(1) + " busy " + (100 * (all - d[3] - d[4]) / all).toFixed(0) + "% steal " + d[7] + " bad " + bad + " | " + Object.entries(files).filter(([, v]) => v[1] - v[0] > 2).map(([k, v]) => k.replace(/(.browser)?.test.ts/, "") + " " + v[0].toFixed(0) + "-" + v[1].toFixed(0)).join(", ") + "\n";
           }
-          END_OF_FILE
-          cat > node/diag-show.mjs <<'END_OF_FILE'
-          import { readFileSync } from "node:fs";
-          const name = process.argv[2];
-          const r = JSON.parse(readFileSync(process.env.TIMES_TO, "utf8")).filter((x) => x.type !== "suite");
-          const m = {};
-          for (const x of r) {
-            m[x.file] ??= [0, 0, 0];
-            m[x.file][0]++;
-            m[x.file][1] += x.ms;
-            m[x.file][2] += x.ok ? 0 : 1;
-          }
-          for (const [k, v] of Object.entries(m)
-            .sort((a, b) => b[1][1] - a[1][1])
-            .slice(0, 12))
-            console.log("FILE", name, k, "n", v[0], "sum", (v[1] / 1000).toFixed(1), "fail", v[2]);
-          for (const x of r.sort((a, b) => b.ms - a.ms).slice(0, name === "base" ? 100 : 12))
-            console.log("TEST", name, (x.ms / 1000).toFixed(1), x.file, "|", x.name, x.ok ? "" : "FAILED");
           END_OF_FILE
           cat > node/diag.sh <<'END_OF_FILE'
-          export TIMES_TO=/tmp/times.json
-          go() { TIMEFORMAT="WALL $1 | %R user %U sys %S"; time node --test --test-reporter=./node/diag-times.mjs --test-concurrency=3 || true; node node/diag-show.mjs "$1" | grep -E "FAILED|FILE" || true; }
-          base() { git checkout -q origin/feat/screen-feedback-presence -- .; go base; git checkout -q HEAD -- .; git status --short . | head -5; }
+          go() { NAME=$1 env $3 node --test --test-reporter=./node/diag-line.mjs --test-concurrency=$2 || true; }
+          spare() { sed -i 's/{ channel: "chromium", executablePath, ...options }/{ channel: "chromium", executablePath, args: ["--disable-features=SpareRendererForSitePerProcess"], ...options }/' ../../libraries/browser-launcher/node/browsers/local-chromium.ts; git diff --stat ../../libraries | tail -1 | sed 's/^/WALL patched/'; }
+          inner() { sed -i 's/suite(place.name, () =>/suite(place.name, { concurrency: 1 }, () =>/' node/journeys.browser.test.ts; }
           case $1 in
-          1|3) base; go new ;;
-          2|4) go new; base ;;
+          1) go new 3; go cache-fill 3 NODE_COMPILE_CACHE=/tmp/cc; go cache 3 NODE_COMPILE_CACHE=/tmp/cc; spare; go spare 3 ;;
+          2) go new 3; spare; go spare 3; go spare4 4; go spare3 3 ;;
+          3) go new 3; inner; go inner 3; go inner4 4; go inner2 2 ;;
+          4) go new 3; go new4 4; go new2 2; spare; go spare 3 ;;
           esac
-          go new-again
           END_OF_FILE
           bash node/diag.sh "$SHARD"
 
