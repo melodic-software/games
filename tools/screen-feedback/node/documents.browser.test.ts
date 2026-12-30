@@ -87,6 +87,55 @@ test("a mark in frames within frames has its editor beside it", inBrowser, async
   assert.equal(comments[0].about.match(/in the frame/g)?.length, 2);
 });
 
+test("the editor stays beside its mark, whatever moves on the page", inBrowser, async () => {
+  await using cleanUp = new AsyncDisposableStack();
+  const { open } = await openLoop(cleanUp);
+  const page = await open("/prototype");
+  const person = await personAt(page);
+  const [outermost, inner] = page.frames();
+  assert.ok(outermost && inner);
+  const indent = (frame: Frame, pixels: number): Promise<void> =>
+    frame.evaluate((much) => {
+      document.body.style.marginLeft = `${much}px`;
+    }, pixels);
+  const save = inner.locator("#save");
+  await person.press("Point");
+  const marked = await middleOf(save);
+  await person.mark(marked.x, marked.y);
+  for (const [frame, pixels] of [
+    [inner, 400],
+    [outermost, 300],
+    [inner, 40],
+  ] as const) {
+    await indent(frame, pixels);
+    await person.isAt("Comment", await middleOf(save), gap);
+  }
+
+  await page.keyboard.press("Escape");
+  await outermost.evaluate(() => {
+    document.body.prepend(
+      Object.assign(document.createElement("button"), { id: "own", textContent: "Own" }),
+    );
+  });
+  const own = page.locator("#own");
+  const before = await middleOf(own);
+  await person.mark(before.x, before.y);
+  await indent(outermost, 900);
+  await person.isAt("Comment", await middleOf(own), gap);
+});
+
+test("a frame that a script touched before its page came can be marked", inBrowser, async () => {
+  await using cleanUp = new AsyncDisposableStack();
+  const { open } = await openLoop(cleanUp);
+  const page = await open("/touched");
+  const person = await personAt(page);
+  await person.press("Point");
+  const inner = page.frames().at(-1) ?? page.mainFrame();
+  const save = await middleOf(inner.locator("#save"));
+  await person.mark(save.x, save.y);
+  assert.equal(await inner.evaluate(() => Reflect.get(globalThis, "world").isHeld), true);
+});
+
 test("of two frames alike only the one that was meant has the mark", inBrowser, async () => {
   await using cleanUp = new AsyncDisposableStack();
   const { open, run, site } = await openLoop(cleanUp);

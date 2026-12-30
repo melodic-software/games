@@ -1,15 +1,24 @@
 import { make } from "@melodic-software/design-system";
 
-import type { Places } from "../../core/contracts.ts";
+import type { MovedMark, Places } from "../../core/contracts.ts";
 import { follow } from "./follow.ts";
 import { goTo } from "./go-to.ts";
 import { type Line, line } from "./line.ts";
-import { type Look, lookAt, type Marked } from "./look-at.ts";
+import { type Look, lookAt, type Marked, whereIs } from "./look-at.ts";
 import type { Finder } from "./resolve.ts";
 
 export interface Mark extends Marked {
   readonly number?: number;
   readonly status: string;
+  /** The editor stands beside it. */
+  readonly isInEditor: boolean;
+}
+interface Given {
+  readonly host: HTMLElement;
+  readonly finder: Finder;
+  readonly tell: (places: Places) => void;
+  readonly moved: (marks: readonly MovedMark[]) => void;
+  readonly frameMoved: () => void;
 }
 interface Drawn {
   readonly mark: Mark;
@@ -20,17 +29,20 @@ const fromEdge = 8;
 const flash = { duration: 1200, iterations: 1 };
 
 /** Shows all marks of this document, and keeps them at their places. */
-export function markLayer(host: HTMLElement, finder: Finder, tell: (places: Places) => void) {
+export function markLayer({ host, finder, tell, moved, frameMoved }: Given) {
   const node = make("div", { class: "marks", "aria-hidden": "true" });
   let drawn: readonly Drawn[] = [];
   let shown = "";
   let told = "";
+  let toldMoved = "[]";
+  let frame: Element | undefined;
+  let frameWas = "";
   let wanted: string | undefined;
   const following = follow(place);
 
   function draw({ mark, drawing, pin }: Drawn, now: Look | undefined): void {
     // Why: the person asked for this one, so it shows even through what covers it.
-    const isDrawn = now?.state === "shown" || (now !== undefined && wanted === mark.spot.id);
+    const isDrawn = now?.state === "shown" || (now !== undefined && wanted === mark.target.id);
     drawing.draw(isDrawn ? now.path : "");
     drawing.node.classList.toggle("words", now?.isWords ?? false);
     if (pin) {
@@ -47,6 +59,21 @@ export function markLayer(host: HTMLElement, finder: Finder, tell: (places: Plac
       ? { ...now, state: "hidden" }
       : now;
   }
+  function tellMoved(looks: readonly (readonly [Drawn, Look | undefined])[]): void {
+    const now = looks.flatMap(([{ mark }, look]) =>
+      mark.isInEditor && look?.path ? [{ target: mark.target.id, ...whereIs(look) }] : [],
+    );
+    const next = JSON.stringify(now);
+    if (next !== toldMoved) {
+      toldMoved = next;
+      moved(now);
+    }
+    const frameIs = frame ? JSON.stringify(frame.getBoundingClientRect()) : "";
+    if (frameIs !== frameWas) {
+      frameWas = frameIs;
+      frameMoved();
+    }
+  }
   function place(hasNewWords: boolean): void {
     if (hasNewWords) {
       finder.forgetWords();
@@ -55,9 +82,10 @@ export function markLayer(host: HTMLElement, finder: Finder, tell: (places: Plac
     for (const [one, now] of looks) {
       draw(one, now);
     }
-    following.also(looks.flatMap(([, now]) => now?.elements ?? []));
+    tellMoved(looks);
+    following.also([...looks.flatMap(([, now]) => now?.elements ?? []), ...(frame ? [frame] : [])]);
     const places = Object.fromEntries(
-      looks.map(([{ mark }, now]) => [mark.spot.id, now?.state ?? "gone"]),
+      looks.map(([{ mark }, now]) => [mark.target.id, now?.state ?? "gone"]),
     );
     const next = JSON.stringify(places);
     if (next !== told) {
@@ -68,12 +96,13 @@ export function markLayer(host: HTMLElement, finder: Finder, tell: (places: Plac
 
   return {
     node,
-    show(marks: readonly Mark[]): void {
+    show(marks: readonly Mark[], frameNow: Element | undefined): void {
       const next = JSON.stringify(marks);
-      if (next === shown) {
+      if (next === shown && frameNow === frame) {
         return;
       }
       shown = next;
+      frame = frameNow;
       drawn = marks.map((mark) => ({
         mark,
         drawing: line(`mark ${mark.status}`),
@@ -86,9 +115,13 @@ export function markLayer(host: HTMLElement, finder: Finder, tell: (places: Plac
       );
       place(true);
     },
+    tellMovedAgain(): void {
+      toldMoved = "[]";
+      place(false);
+    },
     async goTo(id: string): Promise<void> {
-      const one = drawn.find(({ mark }) => mark.spot.id === id);
-      const found = one && finder.place(one.mark.spot.source, one.mark.spot.selector);
+      const one = drawn.find(({ mark }) => mark.target.id === id);
+      const found = one && finder.place(one.mark.target.source, one.mark.target.selector);
       if (!one || !found) {
         return;
       }

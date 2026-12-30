@@ -1,5 +1,5 @@
 import { hasMark, withMark, withoutLastMark } from "../../core/compose.ts";
-import type { Box, FrameMark } from "../../core/contracts.ts";
+import type { FrameMark, MovedMark, Where } from "../../core/contracts.ts";
 import type { Comment, Reply } from "../../core/generated/feedback-log.ts";
 import type { DocumentSession, LeftBehind } from "../../core/wire.ts";
 import { withWords, wordsOf } from "../../core/words.ts";
@@ -15,6 +15,7 @@ interface Given {
 }
 interface OwnDrafts extends Drafts {
   mark(made: FrameMark): void;
+  moved(moved: MovedMark): boolean;
   adopt(item: Comment | Reply): void;
   bringBack(): void;
   leftBehind(): LeftBehind;
@@ -27,7 +28,7 @@ export function openDrafts({ session, kept, isLost, explain, changed }: Given): 
   let saving: Promise<void> | undefined;
   let hasFailed = false;
   let isJoiningNext = false;
-  const boxes = new Map<string, Box>();
+  const lastWhere = new Map<string, Where>();
 
   function set(next: Draft | undefined): void {
     isJoiningNext &&= next?.item.id === draft?.item.id;
@@ -135,31 +136,40 @@ export function openDrafts({ session, kept, isLost, explain, changed }: Given): 
       }
       const item = withoutLastMark(draft.item);
       const last = item.target.at(-1);
-      const box = last && boxes.get(last.id);
+      const where = last && lastWhere.get(last.id);
       if (!hasMark(item) && !saysSomething(item)) {
         void close();
         return;
       }
-      set({ item, ...(box && { box }) });
+      set({ item, ...(last && { target: last.id }), ...(where && { where }) });
       if (saysSomething(item)) {
         keep(item);
       }
     },
     mark({ mark, gesture, box, arrow }) {
-      boxes.set(mark.spot.id, box);
+      const where = { box, ...(arrow && { arrow }) };
+      lastWhere.set(mark.target.id, where);
       const editing = draft?.item.motivation === "commenting" ? draft.item : undefined;
       const comment = withMark(editing, mark, {
         isJoining: gesture.isJoining || isJoiningNext,
       });
       const last = draft;
       isJoiningNext = false;
-      set({ item: comment, box, ...(arrow && { arrow }) });
+      set({ item: comment, target: mark.target.id, where });
       if (last && last.item.id !== comment.id) {
         void leave(last);
       }
       if (saysSomething(comment)) {
         keep(comment);
       }
+    },
+    moved({ target, ...where }) {
+      lastWhere.set(target, where);
+      if (draft?.target !== target) {
+        return false;
+      }
+      draft = { ...draft, where };
+      return true;
     },
     close,
     async send() {

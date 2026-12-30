@@ -172,7 +172,22 @@ export function buildWall({
     return pressedInTool.has(code) || isInside;
   }
 
-  function targetOf(event: Event): Element | null {
+  // Why: a lever that is held follows the hand, wherever the hand goes.
+  let held: EventTarget | null = null;
+  for (const type of ["gotpointercapture", "lostpointercapture"]) {
+    root.addEventListener(
+      type,
+      ({ target }) => {
+        held = type === "gotpointercapture" ? target : null;
+      },
+      { signal },
+    );
+  }
+
+  function targetOf(event: Event): EventTarget | null {
+    if (held && event instanceof PointerEvent) {
+      return held;
+    }
     if (event instanceof MouseEvent && !(event.type === "click" && event.detail === 0)) {
       return root.elementFromPoint(event.clientX, event.clientY);
     }

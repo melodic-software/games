@@ -1,7 +1,10 @@
-import type { Push, Snapshot } from "./contracts.ts";
+import type { Push, SessionState } from "./contracts.ts";
 
 /** What a window knows that heard a push. */
-export function shownAfter(shown: Snapshot, push: Exclude<Push, { type: "snapshot" }>): Snapshot {
+export function shownAfter(
+  shown: SessionState,
+  push: Exclude<Push, { type: "session-state" }>,
+): SessionState {
   const without = (dropped: string) => shown.unsent.filter(({ id }) => id !== dropped);
   switch (push.type) {
     case "fact":
@@ -28,6 +31,8 @@ export function shownAfter(shown: Snapshot, push: Exclude<Push, { type: "snapsho
     case "settings":
       return { ...shown, settings: push.settings };
     case "mark":
+    case "moved":
+    case "frame-moved":
     case "style":
     case "places":
     case "go-to":

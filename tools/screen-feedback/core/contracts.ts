@@ -38,7 +38,7 @@ export type Presence = {
 export interface Writing {
   readonly item: Comment | Reply;
 }
-export interface Snapshot extends Stored {
+export interface SessionState extends Stored {
   readonly presence: Presence;
   /** What is in the editor of this tab, with the words that it had when its marks last changed. */
   readonly writing?: Writing;
@@ -57,24 +57,30 @@ export interface Box {
  * stands there, but nothing says that it is still what was marked.
  */
 export type PlaceState = "shown" | "hidden" | "unsure" | "gone";
-/** Where the marks of one document are now, by the ids of their spots. */
+/** Where the marks of one document are now, by the ids of their targets. */
 export type Places = Readonly<Record<string, PlaceState>>;
-/** A mark made in a frame. The box says where it is in the outermost document. */
-export interface FrameMark {
-  readonly mark: Mark;
-  readonly gesture: Gesture;
+/** Where a mark is in the outermost document. */
+export interface Where {
   readonly box: Box;
   /** All that an arrow takes. The box is where it points. */
   readonly arrow?: Box;
+}
+export interface FrameMark extends Where {
+  readonly mark: Mark;
+  readonly gesture: Gesture;
+}
+/** A mark of the comment in the editor, by the id of its target, after something on the page moved. */
+export interface MovedMark extends Where {
+  readonly target: string;
 }
 /** How a page in a frame looks, for the document around it. The person may see little else than the frame. */
 export interface FrameStyle {
   readonly frame: FrameHere;
   readonly style: PageStyle;
 }
-/** A snapshot comes first. Each later push changes one part of it. */
+/** The state of the session comes first. Each later push changes one part of it. */
 export type Push =
-  | { readonly type: "snapshot"; readonly snapshot: Snapshot }
+  | { readonly type: "session-state"; readonly sessionState: SessionState }
   | { readonly type: "fact"; readonly fact: Fact }
   | { readonly type: "kept"; readonly item: Comment | Reply }
   | { readonly type: "dropped"; readonly id: string }
@@ -82,9 +88,11 @@ export type Push =
   | { readonly type: "presence"; readonly presence: Presence }
   | { readonly type: "editor"; readonly writing?: Writing }
   | { readonly type: "places"; readonly places: Places }
-  | { readonly type: "go-to"; readonly spot: string }
+  | { readonly type: "go-to"; readonly target: string }
   | { readonly type: "tool"; readonly tool?: string }
   | { readonly type: "mark"; readonly made: FrameMark }
+  | { readonly type: "moved"; readonly moved: MovedMark }
+  | { readonly type: "frame-moved" }
   | { readonly type: "settings"; readonly settings: Settings }
   | { readonly type: "style"; readonly shown: FrameStyle };
 
@@ -98,15 +106,18 @@ export interface PersonSession {
   useTool(tool: string | undefined): void;
   /** From a frame to the document with the editor. */
   passMark(made: FrameMark): void;
+  passMoved(moved: MovedMark): void;
+  /** From the document around a frame. The one in the frame cannot see that it moved, and says again where its marks are. */
+  passFrameMoved(): void;
   /** From a frame to the document with the panel. */
   passStyle(shown: FrameStyle): void;
   /** From each document to the one with the panel. */
   passPlaces(places: Places): void;
   /** From the panel to the document that has the mark. */
-  goTo(spot: string): void;
+  goTo(target: string): void;
   /** Sets something for this person on every page. Undefined puts it back. */
   set(name: string, value: unknown): Promise<void>;
-  /** Also how something that was sent is changed or taken back: keep it, then send it. */
+  /** Also how something that was sent is changed or withdrawn: keep it, then send it. */
   keep(item: Comment | Reply): Promise<void>;
   drop(id: string): Promise<void>;
   /** What another window has sent or dropped meanwhile is left out. */

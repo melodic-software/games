@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { test } from "node:test";
 import { setTimeout } from "node:timers/promises";
 
@@ -60,7 +60,7 @@ const [isLight, isDark] = [{ scheme: "light" }, { scheme: "dark" }];
 const night = "body { background: #101418; color: #e8eaf0; font-family: Verdana, sans-serif }";
 const withKey = "#save { background: #ffd400; color: #221100; border: 0 }";
 
-test("the tool looks like the page, whatever way the page takes to change", inBrowser, async () => {
+test("the tool follows the page, whatever way the page takes to change", inBrowser, async () => {
   await using cleanUp = new AsyncDisposableStack();
   const { open, personFile } = await openLoop(cleanUp);
   const page = await open("/next");
@@ -74,7 +74,7 @@ test("the tool looks like the page, whatever way the page takes to change", inBr
     [
       "a style comes",
       () => writeStyle(page, night + withKey),
-      { ...isDark, key: "#ffd400", font: pageFont },
+      { ...isDark, key: "#ffd400", font: ownFont },
     ],
     ["the style goes", () => writeStyle(page, withKey), isLight],
     ["something dark covers it", () => writeStyle(page, ground), isDark],
@@ -89,13 +89,13 @@ test("the tool looks like the page, whatever way the page takes to change", inBr
       () => page.evaluate(() => document.documentElement.classList.add("night")),
       isDark,
     ],
-    ["light is wanted", () => wish(personFile, { colorScheme: "light" }), isLight],
+    ["light is wanted", () => wish(personFile, { theme: "light" }), isLight],
     [
-      "the own look is wanted",
-      () => wish(personFile, { theme: "own" }),
-      { ...isDark, font: ownFont },
+      "its letters are wanted, and not its light",
+      () => wish(personFile, { font: "page", theme: "opposite" }),
+      { ...isLight, font: pageFont },
     ],
-    ["nothing is wanted any more", () => wish(personFile, {}), { ...isDark, isOwn: false }],
+    ["nothing is wanted any more", () => wish(personFile, {}), { ...isDark, font: ownFont }],
     [
       "it reads from the right",
       () => page.evaluate(() => document.documentElement.setAttribute("dir", "rtl")),
@@ -205,11 +205,19 @@ test(
   },
 );
 
+const mostOfPage: FeedbackSettings = {
+  mainColor: "opposite",
+  pageColor: 100,
+  border: 100,
+  shadow: 300,
+  corners: "page",
+  font: "page",
+};
 const ends = [false, true].flatMap((isInMenu) =>
   [1280, 360].flatMap((width) =>
-    (["own", "page"] as const).flatMap((theme) =>
-      (["light", "dark"] as const).flatMap((colorScheme) =>
-        [80, 160].map((textSize) => ({ isInMenu, width, theme, colorScheme, textSize })),
+    [{}, mostOfPage].flatMap((look) =>
+      (["light", "dark"] as const).flatMap((theme) =>
+        [80, 160].map((textSize) => ({ isInMenu, width, ...look, theme, textSize })),
       ),
     ),
   ),
@@ -226,19 +234,65 @@ test("at every end of the settings all can be read and reached", inBrowser, asyn
   await person.write("A title that says which week it is");
   const { size } = await wornBy(person);
   let isMenuOpen = false;
+  const helpThatIsCut = (): Promise<string[]> =>
+    person.look((root) =>
+      [...root.querySelectorAll(".row")].flatMap((row) => {
+        row.dispatchEvent(new PointerEvent("pointermove"));
+        const help = root.querySelector(".settings-help");
+        return help && help.scrollHeight > help.clientHeight + 1 ? [help.textContent] : [];
+      }),
+    );
   for (const { width, isInMenu, ...settings } of ends) {
     await page.setViewportSize({ width, height: 760 });
     if (isInMenu !== isMenuOpen) {
       await person.press("Settings");
+      await person.press("Look");
       isMenuOpen = isInMenu;
     }
-    const { colorScheme: scheme, textSize, theme } = settings;
+    const { theme: scheme, textSize } = settings;
     wish(personFile, settings);
-    const wanted = { scheme, isOwn: theme === "own", size: (size * textSize) / 100 };
+    const wanted = { scheme, isOwn: !("font" in settings), size: (size * textSize) / 100 };
     assert.deepEqual(await wornAtLast(person, wanted), wanted);
     const scene: string = JSON.stringify({ width, isInMenu, ...settings });
     assert.deepEqual(await valueAtLast(() => person.look(faultsIn), []), [], scene);
+    if (isInMenu) {
+      assert.deepEqual(await helpThatIsCut(), [], scene);
+    }
   }
+});
+
+test("a lever follows the hand, and the tool shows each step at once", inBrowser, async () => {
+  await using cleanUp = new AsyncDisposableStack();
+  const { open, personFile } = await openLoop(cleanUp);
+  const page = await open("/next");
+  const person = await personAt(page);
+  const { size } = await wornBy(person);
+  await person.press("Settings");
+  const [start, end] = await person.look((root) => {
+    const { left, right, top, height } =
+      root.querySelector(".fader-run")?.getBoundingClientRect() ?? new DOMRect();
+    const y = top + height / 2;
+    return [
+      { x: left, y },
+      { x: right, y },
+    ] as const;
+  });
+  await page.mouse.move(start.x, start.y);
+  await page.mouse.down();
+  for (const [share, percent] of [
+    [0, 80],
+    [0.5, 120],
+    [1, 160],
+  ] as const) {
+    // Why: the panel grows with its letters, so the lever is no longer under the hand.
+    await page.mouse.move(start.x + share * (end.x - start.x), start.y);
+    const wanted = { size: (size * percent) / 100 };
+    assert.deepEqual(await wornAtLast(person, wanted), wanted);
+  }
+  await page.mouse.up();
+  assert.deepEqual(JSON.parse(readFileSync(personFile, "utf8")), { textSize: 160 });
+  await person.press("Reset all");
+  assert.deepEqual(await wornAtLast(person, { size }), { size });
 });
 
 test("the editor makes room when the panel grows under it", inBrowser, async () => {

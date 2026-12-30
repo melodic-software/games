@@ -13,7 +13,7 @@ import {
   id,
   reply,
   sent,
-  takenBack,
+  withdrawn,
 } from "./fixtures/conversation.ts";
 import type { Fact } from "./generated/feedback-log.ts";
 import { emptyState, merge } from "./log.ts";
@@ -73,7 +73,7 @@ test("without anything to do the last sign is all that is known", () => {
   assert.deepEqual(now(59, finished), { is: "away", lastSign: at(14) });
   assert.equal(now(15, finished, { isListening: false, lastHeard: at(14), step }).is, "works");
   const asked = [first, acknowledged(10), answered(11, { comment: 1, batch: 10 }, "question")];
-  const isAlone = [...asked, sent(12, comment(2, "Slow", takenBack)), acknowledged(12)];
+  const isAlone = [...asked, sent(12, comment(2, "Slow", withdrawn)), acknowledged(12)];
   assert.equal(now(12, isAlone).is, "away", "a question waits for the person");
 });
 

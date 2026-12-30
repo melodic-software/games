@@ -40,14 +40,14 @@ const white = "#ffffff";
 const black = "#000000";
 // Why: colors are rounded, so this is a little more than the 4.5 and 3 of WCAG.
 const forText = 4.6;
-const forShapes = 3.1;
+export const forShapes = 3.1;
 const steps = 14;
 
-const oklchOf = (color: string): Oklch => ({
+export const oklchOf = (color: string): Oklch => ({
   h: 0,
   ...(oklch(color) as Oklch),
 });
-const hexOf = (color: Oklch): string => formatHex(clampChroma(color, "oklch")) ?? white;
+export const hexOf = (color: Oklch): string => formatHex(clampChroma(color, "oklch")) ?? white;
 export const contrast = wcagContrast;
 const isDark = (color: string): boolean => contrast(white, color) >= contrast(black, color);
 export const schemeOf = (ground: string): Scheme => (isDark(ground) ? "dark" : "light");
@@ -56,7 +56,7 @@ export const isColored = (color: string, least = 0.04): boolean => (oklch(color)
 const worst = (color: string, grounds: readonly string[]): number =>
   Math.min(...grounds.map((ground) => contrast(color, ground)));
 
-function readable(color: string, grounds: readonly string[], least = forText): string {
+export function readable(color: string, grounds: readonly string[], least = forText): string {
   if (worst(color, grounds) >= least) {
     return color;
   }
@@ -79,7 +79,7 @@ function lighter(color: string, by: number): string {
   return hexOf({ ...others, l: Math.min(1, Math.max(0, l + by)) });
 }
 
-function mix(one: string, other: string, share: number): string {
+export function mix(one: string, other: string, share: number): string {
   const [a, b] = [one, other].map((color) => {
     const parsed = parse(color);
     return parsed?.mode === "rgb" ? parsed : { r: 0, g: 0, b: 0 };
@@ -125,14 +125,19 @@ const surfaces: Readonly<Record<Scheme, Readonly<Record<string, number>>>> = {
   },
 };
 
+interface Wanted {
+  readonly ground: string;
+  readonly text?: string | undefined;
+  readonly accent?: string | undefined;
+  readonly onAccent?: string | undefined;
+  readonly count?: string | undefined;
+}
 /**
- * All colors of the tool, made from two or three of a page. None is taken over as it is: each gets
- * lighter or darker until it can be read on everything that lies behind it.
+ * All colors of the tool. Whatever is written gets lighter or darker until it can be read on
+ * everything that lies behind it. The main key keeps its color: where it does not stand out by
+ * itself, a line around it does. A yellow that gets darker until it stands out is a brown.
  */
-export function colorsFrom(
-  { ground, text, accent, onAccent }: PageStyle & { readonly ground: string },
-  own: Colors,
-): Colors {
+export function colorsFrom({ ground, text, accent, onAccent, count }: Wanted, own: Colors): Colors {
   const scheme = schemeOf(ground);
   const pole = scheme === "dark" ? white : black;
   const ownOf = (name: string): string => own[name] ?? pole;
@@ -147,18 +152,16 @@ export function colorsFrom(
   const { paint = base, lit = base, deep = base, slot = base, field = base } = on;
   const { cap = base, capLit = base, capDown = base } = on;
   const grounds = Object.values(on);
-  const around = [...grounds, ground];
 
   const words = readable(text ?? pole, grounds);
   const soft = readable(mix(words, paint, 0.28), grounds);
-  const edge = readable(mix(words, paint, 0.5), around, forShapes);
-  const focus = readable(accent ?? words, grounds, forShapes);
+  const edge = readable(mix(words, paint, 0.5), grounds, forShapes);
   const sign = (name: string, least?: number): string => readable(ownOf(name), grounds, least);
   const best = sign("best");
-  const go = keyColor(accent ?? words, onAccent, around);
+  const go = accent ?? words;
+  const counted = readable(count ?? soft, grounds, forShapes);
   return {
     ...own,
-    ...inkBeside(accent, own),
     paint,
     "paint-lit": lit,
     "paint-deep": deep,
@@ -189,6 +192,7 @@ export function colorsFrom(
     "go-lit": lighter(go, isDark(go) ? -0.04 : 0.04),
     "go-side": lighter(go, -0.14),
     "on-go": wordsOn(go, onAccent),
+    "go-line": worst(go, grounds) < forShapes ? soft : "#0000",
     sheet: field,
     "sheet-lit": deep,
     "sheet-line": slot,
@@ -201,10 +205,12 @@ export function colorsFrom(
     changed: sign("changed"),
     other: sign("other"),
     "on-mark": wordsOn(best, own["on-mark"]),
+    count: counted,
+    "on-count": wordsOn(counted),
     no: soft,
     "lamp-on": sign("lamp-on", forShapes),
-    focus,
-    "sheet-focus": focus,
+    focus: words,
+    "sheet-focus": words,
     "focus-edge": paint,
   };
 }
@@ -212,22 +218,35 @@ export function colorsFrom(
 const wordsOn = (fill: string, wished?: string): string =>
   wished && contrast(wished, fill) >= forText ? wished : isDark(fill) ? white : black;
 
-// Why: white words on a pale key are the page's own form, so the key gives way as long as it stays visible.
-function keyColor(wished: string, words: string | undefined, around: readonly string[]): string {
-  const seen = readable(wished, around, forShapes);
-  const fitting = words ? readable(seen, [words]) : seen;
-  return worst(fitting, around) >= forShapes ? fitting : seen;
+interface Ink {
+  readonly ink: string;
+  readonly "ink-edge": string;
+  readonly "on-ink": string;
 }
-
-const alike = 0.13;
-/** Marks lie on the page. They keep the color of the tool, unless the page uses nearly the same. */
-export function inkBeside(accent: string | undefined, own: Colors): Colors {
-  if (accent === undefined) {
-    return {};
+const edges = [white, "#111113"];
+// Why: the color is taken as it is found here, so nothing is lost by rounding.
+const leastOfInk = 3;
+const shifts = Array.from({ length: 50 }, (_, at) => at / 50);
+/**
+ * A mark lies on the page, where one color alone is lost sooner or later. So on every ground the
+ * line or its edge has to be seen. Without grounds that holds for every color there is.
+ */
+export function inkOn(wished: string, grounds?: readonly string[]): Ink {
+  const start = oklchOf(wished);
+  const isSeen = (ink: string, edge: string): boolean =>
+    grounds
+      ? contrast(ink, edge) >= leastOfInk &&
+        grounds.every((one) => Math.max(contrast(ink, one), contrast(edge, one)) >= leastOfInk)
+      : // Why: the worst ground lies in the middle between the two.
+        contrast(ink, edge) >= leastOfInk ** 2;
+  for (const by of shifts) {
+    for (const l of [start.l - by, start.l + by].filter((one) => one >= 0 && one <= 1)) {
+      const ink = by === 0 ? wished : hexOf({ ...start, l });
+      const edge = edges.find((one) => isSeen(ink, one));
+      if (edge) {
+        return { ink, "ink-edge": edge, "on-ink": wordsOn(ink) };
+      }
+    }
   }
-  const [ink, page] = [oklchOf(own.ink ?? white), oklchOf(accent)];
-  const angle = (((ink.h ?? 0) - (page.h ?? 0)) * Math.PI) / 180;
-  const hues = ink.c ** 2 + page.c ** 2 - 2 * ink.c * page.c * Math.cos(angle);
-  const apart = Math.hypot(ink.l - page.l, Math.sqrt(Math.max(0, hues)));
-  return apart < alike ? { ink: own.other ?? white } : {};
+  return { ink: black, "ink-edge": white, "on-ink": white };
 }

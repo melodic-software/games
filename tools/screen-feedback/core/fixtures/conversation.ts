@@ -1,7 +1,7 @@
 import { newAnswer, newBatch, newComment, type Some } from "../annotation.ts";
 import type { Mark } from "../compose.ts";
 import type { NumberedComment } from "../contracts.ts";
-import type { Comment, Fact, Reply, Spot } from "../generated/feedback-log.ts";
+import type { Comment, Fact, Reply, Target } from "../generated/feedback-log.ts";
 
 export const page = "https://example.org/parcels";
 export const id = (number: number): string =>
@@ -12,12 +12,12 @@ export const at = (minute: number): string =>
 export const numbered = (...numbers: readonly number[]): NumberedComment[] =>
   numbers.map((number) => ({ comment: id(number), page }));
 
-const wholePage: Spot = { type: "SpecificResource", id: id(1000), source: page };
-export const spot = (number: number): Mark["spot"] => ({
+const wholePage: Target = { type: "SpecificResource", id: id(1000), source: page };
+export const target = (number: number): Mark["target"] => ({
   type: "SpecificResource",
   source: page,
   id: id(number),
-  selector: [{ type: "CssSelector", value: `#spot-${number}` }],
+  selector: [{ type: "CssSelector", value: `#target-${number}` }],
 });
 
 export const comment = (number: number, words: string, more: Partial<Comment> = {}): Comment => ({
@@ -36,7 +36,7 @@ export const reply = (number: number, about: number, more: Partial<Reply> = {}):
   body: [{ type: "TextualBody", purpose: "replying", value: "Which one?" }],
   ...more,
 });
-export const takenBack = { modified: at(9), "sf:status": "withdrawn" } as const;
+export const withdrawn = { modified: at(9), "sf:status": "withdrawn" } as const;
 
 /** The number of a batch or an answer is also its minute. */
 export const sent = (number: number, ...items: Some<Comment | Reply>): Fact => ({

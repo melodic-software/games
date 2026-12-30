@@ -22,7 +22,7 @@
         "http://www.w3.org/ns/anno.jsonld",
         {
           "sf": "urn:screen-feedback:",
-          "sf:moment": { "@id": "urn:screen-feedback:moment", "@type": "@json" },
+          "sf:snapshot": { "@id": "urn:screen-feedback:snapshot", "@type": "@json" },
           "sf:position": { "@id": "urn:screen-feedback:position", "@type": "@json" },
           "sf:unmarked": { "@id": "urn:screen-feedback:unmarked", "@type": "@id" },
           "sf:marked": { "@id": "urn:screen-feedback:marked", "@type": "@id" },
@@ -131,7 +131,7 @@
           "properties": { "type": { "const": "Person" } }
         },
         "sf:status": { "const": "withdrawn", "description": "The person took it back." },
-        "target": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/spot" } },
+        "target": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/target" } },
         "body": {
           "type": "array",
           "items": {
@@ -258,7 +258,7 @@
     },
     "callout": {
       "type": "object",
-      "description": "What the agent explains about one spot.",
+      "description": "What the agent explains about one target.",
       "additionalProperties": false,
       "required": ["@context", "id", "type", "motivation", "creator", "created", "target", "body"],
       "properties": {
@@ -277,7 +277,7 @@
           "type": "array",
           "minItems": 1,
           "maxItems": 1,
-          "items": { "$ref": "#/$defs/spot" }
+          "items": { "$ref": "#/$defs/target" }
         },
         "body": {
           "type": "array",
@@ -302,7 +302,7 @@
         "value": { "type": "string" },
         "sf:at": {
           "$ref": "#/$defs/iri",
-          "description": "The spot on which the words stand. Left out, they are about the whole comment."
+          "description": "The target on which the words stand. Left out, they are about the whole comment."
         }
       }
     },
@@ -391,7 +391,7 @@
     },
     "goal": {
       "type": "object",
-      "description": "Where the spot named by sf:at should move.",
+      "description": "Where the target named by sf:at should move.",
       "additionalProperties": false,
       "required": ["type", "purpose", "source", "sf:at"],
       "properties": {
@@ -416,7 +416,7 @@
     },
     "origin": {
       "type": "object",
-      "description": "Where the arrow begins that points at the spot named by sf:at.",
+      "description": "Where the arrow begins that points at the target named by sf:at.",
       "additionalProperties": false,
       "required": ["type", "purpose", "source", "sf:at"],
       "properties": {
@@ -445,14 +445,14 @@
         "selector": { "$ref": "#/$defs/selectors" }
       }
     },
-    "spot": {
+    "target": {
       "type": "object",
       "description": "One mark, or the whole document when it has no selector.",
       "additionalProperties": false,
       "required": ["type", "id", "source"],
       "properties": {
         "type": { "const": "SpecificResource" },
-        "id": { "$ref": "#/$defs/iri", "description": "Lets a body say which spot it is about." },
+        "id": { "$ref": "#/$defs/iri", "description": "Lets a body say which target it is about." },
         "source": {
           "type": "string",
           "description": "Address of the document, urn:screen-feedback:tool, or the id of a callout, which is then quoted."
@@ -460,8 +460,8 @@
         "scope": { "$ref": "#/$defs/scope" },
         "selector": { "$ref": "#/$defs/selectors" },
         "state": {
-          "oneOf": [{ "$ref": "#/$defs/moment" }, { "$ref": "#/$defs/iri" }],
-          "description": "The first spot of a moment holds it, the others name it."
+          "oneOf": [{ "$ref": "#/$defs/snapshot" }, { "$ref": "#/$defs/iri" }],
+          "description": "The first target of a snapshot holds it, the others name it."
         },
         "sf:covers": {
           "type": "array",
@@ -555,17 +555,17 @@
         }
       }
     },
-    "moment": {
+    "snapshot": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["type", "id", "sourceDate", "sf:moment"],
+      "required": ["type", "id", "sourceDate", "sf:snapshot"],
       "properties": {
         "type": { "const": "TimeState" },
         "id": { "$ref": "#/$defs/iri" },
         "sourceDate": { "$ref": "#/$defs/time" },
         "sf:unmarked": { "$ref": "#/$defs/iri", "description": "The picture without marks." },
         "sf:marked": { "$ref": "#/$defs/iri", "description": "The picture with the marks." },
-        "sf:moment": { "$ref": "#/$defs/circumstances" }
+        "sf:snapshot": { "$ref": "#/$defs/circumstances" }
       }
     },
     "circumstances": {

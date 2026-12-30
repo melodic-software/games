@@ -1,12 +1,11 @@
 import { make } from "@melodic-software/design-system";
 
 import type { Mark } from "../../core/compose.ts";
-import type { Box } from "../../core/contracts.ts";
 import type { Point } from "../../core/shapes.ts";
 import type { DocumentSession } from "../../core/wire.ts";
 import { isClick, type Stroke, type Tool, type View } from "../slice.ts";
 import { line } from "./line.ts";
-import { lookAt } from "./look-at.ts";
+import { lookAt, whereIs } from "./look-at.ts";
 import type { Finder } from "./resolve.ts";
 import { thingAt } from "./things.ts";
 
@@ -21,8 +20,6 @@ const inWindow = ({ x, y }: Point): Point => ({
   x: Math.min(innerWidth - 1, Math.max(0, x)),
   y: Math.min(innerHeight - 1, Math.max(0, y)),
 });
-
-const sizeOf = ({ x, y, width, height }: DOMRect): Box => ({ x, y, width, height });
 
 interface Given {
   readonly host: HTMLElement;
@@ -112,21 +109,20 @@ export function openPointer({ host, finder, session, tools, signal }: Given) {
     }
   }
   function pass(mark: Mark | undefined, isJoining: boolean): void {
-    const { spot, about } = mark ?? {};
+    const { target, about } = mark ?? {};
     const from =
       about?.type === "SpecificResource" && about.purpose === "linking" ? about : undefined;
     finder.forgetWords();
-    finder.learn(spot?.selector);
+    finder.learn(target?.selector);
     finder.learn(from?.selector);
-    const look = spot && lookAt({ spot, from }, finder, host);
+    const look = target && lookAt({ target, from }, finder, host);
     if (!mark || !look) {
       return;
     }
     session.passMark({
       mark,
       gesture: { isJoining },
-      box: sizeOf(look.box),
-      ...(look.arrow && { arrow: sizeOf(look.arrow) }),
+      ...whereIs(look),
       windowWidth: innerWidth,
     });
     rest();

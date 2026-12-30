@@ -16,7 +16,7 @@ const subject = "settings";
 
 function valuesOf({ now, without }: Settings): Values {
   const values = allRules.map(([name, rule]): [string, Value] => {
-    const { title: label, description: help, "x-group": group } = rule;
+    const { title: label, description: help, "x-group": group = "" } = rule;
     const about = { label, help, group };
     if ("oneOf" in rule) {
       const choice = {
@@ -43,11 +43,11 @@ function valuesOf({ now, without }: Settings): Values {
 export const settings: PanelSlice = ({ screen, session }) => {
   const list = make("div", { class: "settings-list" });
   const help = make("p", { class: "settings-help", role: "status" });
-  const back = quietKey({ words: word("settings.putBack"), icon: "undo" }, () => {
+  const back = quietKey({ words: word("settings.reset"), icon: "undo" }, () => {
     for (const [name] of allRules.filter(([one]) => shown?.from[one] === "person")) {
       set(name, undefined);
     }
-    // Why: this key goes away, and the focus would go to the page with it.
+    // Why: this key is dead now, and the focus would go to the page with it.
     key.focus();
   });
   const node = make(
@@ -76,6 +76,7 @@ export const settings: PanelSlice = ({ screen, session }) => {
   let rows: readonly Row[] = [];
   let book = new ValueBook([]);
   let isHearing = false;
+  const unfolded = new Set<string>();
 
   function set(name: SettingName, value: unknown): void {
     session.set(name, value).catch(() => {
@@ -95,15 +96,17 @@ export const settings: PanelSlice = ({ screen, session }) => {
   }
   function build(values: Values): void {
     book = new ValueBook([values]);
-    // Why: who chooses what holds here anyway wants it in every repository. Only this key puts it back.
+    // Why: who chooses what holds here anyway wants it in every repository. Only this key resets it.
     book.reset = ({ id }) => set(id as SettingName, undefined);
+    // Why: a second set to compare with is not offered here, so nothing is to point at it.
+    book.isDifferent = () => false;
     rows = allRules.map(([id]) => valueRow(screen, { book, spot: { subject, id } }));
     const groups = Map.groupBy(rows, ({ spot }) => book.valueOf(spot).group);
     list.replaceChildren(
-      ...[...groups].flatMap(([group = "", ofGroup]) => [
-        make("h3", {}, group),
-        ...ofGroup.map((row) => row.node),
-      ]),
+      ...[...groups].flatMap(([group, ofGroup]) => {
+        const nodes = ofGroup.map((row) => row.node);
+        return group ? folded(group, nodes) : nodes;
+      }),
     );
     for (const { node: row, spot } of rows) {
       const explain = (): void => say(help, book.valueOf(spot).help ?? "");
@@ -111,6 +114,19 @@ export const settings: PanelSlice = ({ screen, session }) => {
       row.addEventListener("focusin", explain);
     }
     book.onChange(change);
+  }
+  function folded(name: string, nodes: readonly HTMLElement[]): HTMLElement[] {
+    const inside = make("div", { class: "settings-folded" }, ...nodes);
+    const fold = quietKey({ words: name, icon: "down", class: "settings-fold" }, () => {
+      unfolded[unfolded.has(name) ? "delete" : "add"](name);
+      show();
+    });
+    function show(): void {
+      inside.hidden = !unfolded.has(name);
+      fold.ariaExpanded = String(!inside.hidden);
+    }
+    show();
+    return [fold, inside];
   }
   function draw(): void {
     if (!shown || node.hidden) {
@@ -129,7 +145,7 @@ export const settings: PanelSlice = ({ screen, session }) => {
     }
     change();
     isHearing = false;
-    back.hidden = !Object.values(from).includes("person");
+    back.disabled = !Object.values(from).includes("person");
   }
   return [
     { node: key, place: "tools", show: () => undefined },

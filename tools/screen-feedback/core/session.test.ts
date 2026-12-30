@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import type { AgentSession } from "./contracts.ts";
-import { comment, id, numbered, reply, sent, spot, takenBack } from "./fixtures/conversation.ts";
+import { comment, id, numbered, reply, sent, target, withdrawn } from "./fixtures/conversation.ts";
 import { openWithOneTab, windowIn } from "./fixtures/window.ts";
 import type { Comment, Reply } from "./generated/feedback-log.ts";
 import { limits } from "./limits.ts";
@@ -82,12 +82,12 @@ test("values that the tool wrote have no limit", async () => {
   assert.equal((await agent.read()).facts.length, 1);
 });
 
-test("a reply to a comment that is taken back is not sent", async () => {
+test("a reply to a comment that is withdrawn is not sent", async () => {
   const session = await openWithOneTab(memoryStorage());
   const { person, agent } = session;
   await sentBatch(session, comment(1, "Wider"));
   await person.keep(reply(2, 1));
-  await person.keep(comment(1, "Wider", takenBack));
+  await person.keep(comment(1, "Wider", withdrawn));
   await assert.rejects(person.send([id(1), id(2)]), { reason: "comment-withdrawn", about: id(2) });
   await person.send([id(1)]);
   await assert.rejects(person.send([id(2)]), { reason: "comment-withdrawn", about: id(2) });
@@ -181,7 +181,7 @@ test("a comment keeps its number, and each page begins with 1", async () => {
   await person.keep(comment(1, "Wider"));
   await person.drop(id(1));
   await person.keep(
-    comment(2, "Slow", { target: [{ ...spot(31), source: "https://example.org/bays" }] }),
+    comment(2, "Slow", { target: [{ ...target(31), source: "https://example.org/bays" }] }),
   );
   await person.keep(comment(2, "Slower"));
   await person.keep(reply(3, 2));
@@ -283,7 +283,7 @@ test("a mark from a frame reaches the documents of its own tab", async () => {
     tab.open((push) => push.type === "mark" && heard.push([name, push.made]), always);
   }
   const made = {
-    mark: { spot: spot(31) },
+    mark: { target: target(31) },
     gesture: { isJoining: false },
     box: { x: 1, y: 2, width: 3, height: 4 },
   };

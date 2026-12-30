@@ -1,6 +1,6 @@
 import { newReply } from "../../core/annotation.ts";
 import { originOf } from "../../core/compose.ts";
-import type { Box, FrameMark, Snapshot } from "../../core/contracts.ts";
+import type { FrameMark, MovedMark, SessionState } from "../../core/contracts.ts";
 import type { Comment } from "../../core/generated/feedback-log.ts";
 import { isSent, threadIdOf } from "../../core/log.ts";
 import { type Values, valuesAtStart } from "../../core/settings.ts";
@@ -8,7 +8,7 @@ import type { DocumentSession, LeftBehind } from "../../core/wire.ts";
 import { withWords, wordsOf } from "../../core/words.ts";
 import { wordsForPerson } from "../refused-words.ts";
 import { type Desk, type Draft, isAboutPage, type PanelSlice, type View } from "../slice.ts";
-import { lookAt } from "../surface/look-at.ts";
+import { lookAt, whereIs } from "../surface/look-at.ts";
 import type { Finder } from "../surface/resolve.ts";
 import { openDrafts } from "./drafts.ts";
 import { openEditor } from "./editor.ts";
@@ -25,7 +25,7 @@ interface Given extends Pick<Desk, "screen"> {
 /** Panel and editor. They stand in the outermost document only, so there is one draft in a tab. */
 export function openDesk({ root, screen, session, finder, slices }: Given) {
   let view: View | undefined;
-  const kept = (id: string): Snapshot["unsent"][number] | undefined =>
+  const kept = (id: string): SessionState["unsent"][number] | undefined =>
     view?.unsent.find((item) => item.id === id);
 
   function explain(error: unknown): string {
@@ -53,22 +53,18 @@ export function openDesk({ root, screen, session, finder, slices }: Given) {
   root.append(panel.node, editor.node, late.node);
   let written: Draft | undefined;
 
-  function boxOf(comment: Comment): { box?: Box } {
-    const [spot] = comment.target;
-    const marked = { spot, from: originOf(comment, spot) };
+  function placeOf(comment: Comment): Pick<Draft, "target" | "where"> {
+    const [target] = comment.target;
+    const marked = { target, from: originOf(comment, target) };
     finder.forgetWords();
-    const found = spot.scope ? undefined : lookAt(marked, finder, root.host);
-    if (found?.state !== "shown") {
-      return {};
-    }
-    const { x, y, width, height } = found.box;
-    return { box: { x, y, width, height } };
+    const found = target.scope ? undefined : lookAt(marked, finder, root.host);
+    return { target: target.id, ...(found?.state === "shown" && { where: whereIs(found) }) };
   }
   function openThread(id: string): void {
     const known = view?.comments.get(id);
     if (known) {
       const { unsent: item = newReply(id), comment } = known;
-      drafts.begin({ item, ...boxOf(comment) });
+      drafts.begin({ item, ...placeOf(comment) });
     }
   }
   // Why: a key of the panel, such as the one that sends all, takes the focus from the field. The field for the whole page keeps it, and hears late words itself.
@@ -110,9 +106,14 @@ export function openDesk({ root, screen, session, finder, slices }: Given) {
       if (isAboutPage(writing)) {
         panel.unfold();
       }
-      drafts.begin({ ...writing, ...(item.motivation === "commenting" && boxOf(item)) });
+      drafts.begin({ ...writing, ...(item.motivation === "commenting" && placeOf(item)) });
     },
     mark: (made: FrameMark): void => drafts.mark(made),
+    moved(moved: MovedMark): void {
+      if (drafts.moved(moved)) {
+        editor.place();
+      }
+    },
     drafts,
     letsGo: late.letsGo,
     stop: editor.stop,
