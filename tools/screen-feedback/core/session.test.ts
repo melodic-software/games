@@ -231,8 +231,10 @@ test("a history is read in with one message to each window, however long it is",
 
 test("an agent that listens hears at once what is read in", async () => {
   const { agent } = await openWithOneTab(memoryStorage());
-  const heard = agent.listen(always);
+  const ending = new AbortController();
+  const heard = agent.listen(ending.signal);
   await agent.import([sent(10, comment(1, "Wide"))]);
+  ending.abort();
   assert.equal((await heard).type, "batches");
 });
 
