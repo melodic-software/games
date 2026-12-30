@@ -1,0 +1,128 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Video Acquisition Envelope",
+  "type": "object",
+  "required": ["format", "version", "status", "sourceUrl", "sourceId", "acquiredAt", "advisories"],
+  "properties": {
+    "format": { "const": "envelope" },
+    "version": { "const": 1 },
+    "status": {
+      "type": "string",
+      "enum": ["acquired", "captions_pending", "degraded", "failed"]
+    },
+    "sourceUrl": { "type": "string", "minLength": 1 },
+    "sourceId": { "type": "string", "minLength": 1 },
+    "acquiredAt": { "type": "string", "minLength": 1 },
+    "advisories": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/advisory" }
+    }
+  },
+  "oneOf": [
+    {
+      "properties": {
+        "status": { "const": "acquired" },
+        "mediaKind": { "type": "string", "enum": ["av", "audio", "captions"] },
+        "transcriptSource": {
+          "type": "string",
+          "enum": ["manual_captions", "auto_captions", "asr", "none"]
+        },
+        "mediaPath": { "type": "string", "minLength": 1 },
+        "captionPath": { "type": "string", "minLength": 1 },
+        "metadata": { "$ref": "#/$defs/metadata" },
+        "transcript": { "$ref": "#/$defs/transcript" }
+      },
+      "required": ["mediaKind", "transcriptSource", "metadata"],
+      "anyOf": [{ "required": ["mediaPath"] }, { "required": ["captionPath"] }]
+    },
+    {
+      "properties": {
+        "status": { "const": "captions_pending" },
+        "nextCheckAt": { "type": "string", "minLength": 1 },
+        "deadlineAt": { "type": "string", "minLength": 1 },
+        "reason": { "type": "string", "minLength": 1 }
+      },
+      "required": ["nextCheckAt", "deadlineAt", "reason"]
+    },
+    {
+      "properties": {
+        "status": { "const": "degraded" },
+        "reason": { "type": "string", "minLength": 1 },
+        "fallbackUsed": { "type": "string", "minLength": 1 },
+        "mediaPath": { "type": "string", "minLength": 1 },
+        "captionPath": { "type": "string", "minLength": 1 },
+        "metadata": { "$ref": "#/$defs/metadata" }
+      },
+      "required": ["reason", "fallbackUsed"]
+    },
+    {
+      "properties": {
+        "status": { "const": "failed" },
+        "errorCode": {
+          "type": "string",
+          "enum": [
+            "missing_dependency",
+            "unavailable",
+            "rate_limited",
+            "invalid_url",
+            "execution_failed"
+          ]
+        },
+        "message": { "type": "string", "minLength": 1 },
+        "retryable": { "type": "boolean" }
+      },
+      "required": ["errorCode", "message", "retryable"]
+    }
+  ],
+  "$defs": {
+    "advisory": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["code", "preferred", "fallback", "tradeOff", "installHint", "reason"],
+      "properties": {
+        "code": { "const": "preferred_unavailable" },
+        "preferred": { "type": "string", "minLength": 1 },
+        "fallback": { "type": "string", "minLength": 1 },
+        "tradeOff": { "type": "string", "minLength": 1 },
+        "installHint": { "type": "string", "minLength": 1 },
+        "reason": { "type": "string", "minLength": 1 }
+      }
+    },
+    "metadata": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["title", "channel", "durationSec"],
+      "properties": {
+        "title": { "type": "string" },
+        "channel": { "type": "string" },
+        "durationSec": { "type": "number", "minimum": 0 },
+        "uploadDate": { "type": "string" },
+        "isLive": { "type": "boolean" }
+      }
+    },
+    "segment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["start", "end", "text"],
+      "properties": {
+        "start": { "type": "number", "minimum": 0 },
+        "end": { "type": "number", "minimum": 0 },
+        "text": { "type": "string", "minLength": 1 },
+        "speaker": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "transcript": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["model", "language", "segments"],
+      "properties": {
+        "model": { "type": "string", "minLength": 1 },
+        "language": { "type": ["string", "null"] },
+        "segments": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/segment" }
+        }
+      }
+    }
+  }
+}
