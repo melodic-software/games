@@ -1,9 +1,6 @@
 [default.extend-words]
 LOD = "LOD"
 
-[files]
-extend-exclude = ["vendor/"]
-
 # Windows ACL tests read SDDL two-letter SID aliases such as BA (Builtin Administrators):
 # https://learn.microsoft.com/en-us/windows/win32/secauthz/sid-strings
 [type.windows-acl-sddl]
