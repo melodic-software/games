@@ -226,7 +226,7 @@ test("of several answers all are stored or none", inBrowser, async () => {
   };
   assert.match(await refused(said(1, 2).input), /There is no comment c2/);
   await say(person, "Not for the agent yet");
-  assert.match(await refused(said(1, 2).input), /Comment c2 was not sent yet/);
+  assert.match(await refused(said(1, 2).input), /Comment c2 is not in the log/);
   const unexplained = '[{"comment":"c1","status":"done"},{"comment":"c1","status":"question"}]';
   assert.match(await refused(unexplained), /Say why for comment c1/);
   assert.equal((await run(["answer", "-"], said(1))).exitCode, 0);
