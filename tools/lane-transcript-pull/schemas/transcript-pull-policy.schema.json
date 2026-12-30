@@ -1,0 +1,34 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Lane Transcript Pull Policy",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "format",
+    "version",
+    "artifactPrefix",
+    "maxArchiveBytes",
+    "maxPlaintextBytes",
+    "defaultKeyEnvVar",
+    "defaultKeyPathEnvVar",
+    "xdgKeyRelativePath",
+    "listLimit",
+    "commandTimeoutMs"
+  ],
+  "properties": {
+    "format": { "const": "transcript-pull-policy" },
+    "version": { "const": 1 },
+    "artifactPrefix": { "type": "string", "minLength": 1, "pattern": "^[a-z0-9][a-z0-9-]*-$" },
+    "maxArchiveBytes": { "type": "integer", "minimum": 1024, "maximum": 134217728 },
+    "maxPlaintextBytes": { "type": "integer", "minimum": 1024, "maximum": 536870912 },
+    "defaultKeyEnvVar": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]*$" },
+    "defaultKeyPathEnvVar": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]*$" },
+    "xdgKeyRelativePath": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$"
+    },
+    "listLimit": { "type": "integer", "minimum": 1, "maximum": 100 },
+    "commandTimeoutMs": { "type": "integer", "minimum": 1000, "maximum": 600000 }
+  }
+}
