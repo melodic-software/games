@@ -18,9 +18,10 @@ import { MS_PER_SECOND } from "./time-units.ts";
 
 const EVENT_LISTEN_TIMEOUT_EXIT_CODE = 8;
 const LISTEN_EXIT_GRACE_SECONDS = 15;
-const RUN_EVENTS = ["com.github.pull_request.check_suite.status.changed.v1"];
-const PR_PROGRESS_EVENTS = [
-  ...RUN_EVENTS,
+// Invariant: each different set opens its own subscription, and an account holds at most 100:
+// https://docs.github.com/en/integrations/how-tos/using-github-event-streams
+const WATCHED_EVENTS = [
+  "com.github.pull_request.check_suite.status.changed.v1",
   "com.github.pull_request.state.changed.v1",
   "com.github.pull_request.head.changed.v1",
   "com.github.pull_request.merge_conflict.v1",
@@ -144,7 +145,6 @@ function createChangeWaiter(
   clock: ClockPort,
   target: {
     readonly repository: string;
-    readonly events: readonly string[];
     readonly signal?: AbortSignal | undefined;
   },
 ) {
@@ -158,7 +158,7 @@ function createChangeWaiter(
     if (fallbackReason === undefined && wait.prNumber !== undefined) {
       const heard = await listenOnce(runner, {
         resourceUrl: `https://github.com/${target.repository}/pull/${wait.prNumber}`,
-        events: target.events,
+        events: WATCHED_EVENTS,
         timeoutSeconds: Math.min(
           MISSED_EVENT_RECHECK_SECONDS,
           Math.ceil(remainingMs() / MS_PER_SECOND),
@@ -188,7 +188,6 @@ interface TargetReading<State> {
 interface Watch<State> {
   readonly subject: string;
   readonly repository: string;
-  readonly events: readonly string[];
   readonly timeoutSeconds: number;
   readonly signal?: AbortSignal | undefined;
   readonly read: (request: ReadRequest) => Promise<TargetReading<State>>;
@@ -288,7 +287,6 @@ export function createGhChangeWaiter(
       const { state: run, ...waited } = await watchUntilDone({
         subject: "workflow run",
         repository,
-        events: RUN_EVENTS,
         timeoutSeconds,
         signal,
         read: createRunReader(runner, { repository, runId }),
@@ -301,7 +299,6 @@ export function createGhChangeWaiter(
       const { state: pullRequest, ...waited } = await watchUntilDone({
         subject: "pull request",
         repository,
-        events: PR_PROGRESS_EVENTS,
         timeoutSeconds,
         signal,
         read: createPrReader(runner, { repository, prNumber }),
