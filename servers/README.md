@@ -1,6 +1,6 @@
 # MCP servers
 
-Vendor-agnostic first-party Model Context Protocol (MCP) servers, shared SEP-2640 skills loader (`packages/mcp-skills`), and multi-harness registrar (`packages/harness-registrar`). Terms are defined in [`GLOSSARY.md`](../GLOSSARY.md).
+Vendor-agnostic first-party Model Context Protocol (MCP) servers, shared SEP-2640 skills loader (`packages/mcp-skills`), multi-harness registrar (`packages/harness-registrar`), and GitHub CLI reader (`packages/github-cli`). Terms are defined in [`GLOSSARY.md`](../GLOSSARY.md).
 
 ## Servers
 
@@ -9,7 +9,8 @@ Vendor-agnostic first-party Model Context Protocol (MCP) servers, shared SEP-264
 | `@melodic-software/sql-server-mcp` | [`servers/sql-server/README.md`](sql-server/README.md) |
 | `@melodic-software/miro-mcp` | [`servers/miro/README.md`](miro/README.md) |
 | `@melodic-software/host-inspect-mcp` | [`servers/host-inspect/README.md`](host-inspect/README.md) |
-| `@melodic-software/cloud-delegate-mcp` | [`servers/cloud-delegate/README.md`](cloud-delegate/README.md) |
+| `@melodic-software/cloud-agent-mcp` | [`servers/cloud-agent/README.md`](cloud-agent/README.md) |
+| `@melodic-software/github-wait-mcp` | [`servers/github-wait/README.md`](github-wait/README.md) |
 
 ## Transport & Packaging Doctrine
 

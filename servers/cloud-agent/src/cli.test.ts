@@ -1,0 +1,290 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+
+import { CLI_VERSION, runCli } from "./cli.ts";
+import type { GitHubPort } from "./port-types.ts";
+import { TEST_CONFIG, TEST_REPOSITORY, TEST_WORKFLOW } from "./test-support/config.ts";
+import { createFakeGitHub } from "./test-support/github-port.ts";
+
+const OPT_INS = { allowDispatch: true, allowDelete: true };
+
+function createFakeGitHubPort(
+  options: {
+    readonly capturedBodies?: string[];
+    readonly capturedInputs?: Record<string, string>[];
+  } = {},
+): GitHubPort {
+  const { port } = createFakeGitHub({ workflowRunId: 1234 });
+  return {
+    ...port,
+    async getRepositoryMetadata(req) {
+      return {
+        id: req.repository === "acme/lib-a" ? 501 : 500,
+        visibility: "private",
+        isPrivate: true,
+      };
+    },
+    async dispatchWorkflow(req) {
+      options.capturedInputs?.push({ ...req.inputs });
+      return port.dispatchWorkflow(req);
+    },
+    async createIssue(req) {
+      options.capturedBodies?.push(req.body);
+      return { number: 88, url: "https://github.com/acme/demo-app/issues/88" };
+    },
+  };
+}
+
+describe("cloud-agent CLI", () => {
+  it("prints help and --version and exits 0", async () => {
+    let stdout = "";
+    assert.equal(
+      await runCli(["--help"], {
+        io: {
+          stdout: (t) => {
+            stdout += t;
+          },
+          stderr: () => {},
+        },
+      }),
+      0,
+    );
+    assert.match(stdout, /Usage:/);
+
+    let verOut = "";
+    assert.equal(
+      await runCli(["--version"], {
+        io: {
+          stdout: (t) => {
+            verOut += t;
+          },
+          stderr: () => {},
+        },
+      }),
+      0,
+    );
+    assert.equal(verOut.trim(), `cloud-agent ${CLI_VERSION}`);
+  });
+
+  it("supports --body-file - and markdown --body values", async () => {
+    const bodies: string[] = [];
+    const github = createFakeGitHubPort({ capturedBodies: bodies });
+
+    let stdout = "";
+    const code1 = await runCli(
+      ["delegate", "--repo", "acme/demo-app", "--title", "Brief", "--body-file", "-"],
+      {
+        config: TEST_CONFIG,
+        ...OPT_INS,
+        github,
+        io: {
+          stdout: (t) => {
+            stdout += t;
+          },
+          stderr: () => {},
+          readStdin: async () => "-- heading from stdin",
+        },
+      },
+    );
+    assert.equal(code1, 0);
+    assert.equal(bodies[0], "-- heading from stdin");
+    assert.equal(JSON.parse(stdout).issue.number, 88);
+
+    const code2 = await runCli(
+      ["delegate", "--repo", "acme/demo-app", "--title", "DashBody", "--body", "---\nfrontmatter"],
+      { config: TEST_CONFIG, ...OPT_INS, github, io: { stdout: () => {}, stderr: () => {} } },
+    );
+    assert.equal(code2, 0);
+    assert.equal(bodies[1], "---\nfrontmatter");
+  });
+
+  it("returns exit code 2 for unknown flags/commands and requires --confirm for delete", async () => {
+    let errFlag = "";
+    assert.equal(
+      await runCli(["targets", "--bogus-flag"], {
+        config: TEST_CONFIG,
+        ...OPT_INS,
+        github: createFakeGitHubPort(),
+        io: {
+          stdout: () => {},
+          stderr: (t) => {
+            errFlag += t;
+          },
+        },
+      }),
+      2,
+    );
+    assert.equal(JSON.parse(errFlag).code, "USAGE");
+
+    let errConfirm = "";
+    assert.equal(
+      await runCli(["delete", "--repo", "acme/demo-app", "--run", "1234"], {
+        config: TEST_CONFIG,
+        ...OPT_INS,
+        github: createFakeGitHubPort(),
+        io: {
+          stdout: () => {},
+          stderr: (t) => {
+            errConfirm += t;
+          },
+        },
+      }),
+      1,
+    );
+    assert.equal(JSON.parse(errConfirm).code, "CONFIRMATION_REQUIRED");
+    assert.match(JSON.parse(errConfirm).hint, /--confirm/);
+
+    let okDelete = "";
+    assert.equal(
+      await runCli(["delete", "--repo", "acme/demo-app", "--run", "1234", "--confirm"], {
+        config: TEST_CONFIG,
+        ...OPT_INS,
+        github: createFakeGitHubPort(),
+        io: {
+          stdout: (t) => {
+            okDelete += t;
+          },
+          stderr: () => {},
+        },
+      }),
+      0,
+    );
+    assert.equal(JSON.parse(okDelete).deleted, true);
+  });
+
+  it("refuses dispatch, delegate, cancel and delete without their own opt-in", async () => {
+    const target = ["--repo", TEST_REPOSITORY];
+    const commands = [
+      ["dispatch", ...target, "--workflow", TEST_WORKFLOW],
+      ["delegate", ...target, "--title", "Task"],
+      ["cancel", ...target, "--run", "7"],
+      ["delete", ...target, "--run", "7", "--confirm"],
+    ];
+    const { port, calls } = createFakeGitHub();
+    for (const argv of commands) {
+      const written: string[] = [];
+      const io = { stdout: () => {}, stderr: (text: string) => void written.push(text) };
+      assert.equal(await runCli(argv, { config: TEST_CONFIG, github: port, io }), 1);
+      const { code, reasons } = JSON.parse(written.join(""));
+      assert.deepEqual([code, reasons[0].code], ["POLICY_DENIED", "NOT_ENABLED"]);
+    }
+    assert.deepEqual(calls, []);
+  });
+
+  it("does not read a false value as an opt-in, or accept one command's opt-in on another", async () => {
+    const { port, calls } = createFakeGitHub();
+    const cancel = ["cancel", "--repo", TEST_REPOSITORY, "--run", "7"];
+    const io = { stdout: () => {}, stderr: () => {} };
+    for (const flag of ["--allow-dispatch=false", "--allow-delete"]) {
+      const code = await runCli([...cancel, flag], { config: TEST_CONFIG, github: port, io });
+      assert.equal(code, 2);
+    }
+    assert.deepEqual(calls, []);
+    assert.equal(
+      await runCli([...cancel, "--allow-dispatch"], { config: TEST_CONFIG, github: port, io }),
+      0,
+    );
+    assert.deepEqual(calls, ["gh.cancel:7"]);
+  });
+
+  it("warns about an unknown config key on stderr and still runs", async () => {
+    const written: string[] = [];
+    const code = await runCli(["targets"], {
+      fs: {
+        readFile: async () =>
+          JSON.stringify({ repositories: [TEST_REPOSITORY], factCommand: ["facts"] }),
+      },
+      env: { get: () => undefined, homedir: () => "/srv/home" },
+      io: { stdout: () => {}, stderr: (text) => void written.push(text) },
+    });
+    assert.equal(code, 0);
+    assert.match(written.join(""), /unknown keys.*factCommand/);
+  });
+
+  it("reads --body-file through injected fs/io ports without touching the real filesystem", async () => {
+    const bodies: string[] = [];
+    const github = createFakeGitHubPort({ capturedBodies: bodies });
+
+    const codeViaIo = await runCli(
+      ["delegate", "--repo", "acme/demo-app", "--title", "IoBody", "--body-file", "brief.md"],
+      {
+        config: TEST_CONFIG,
+        ...OPT_INS,
+        github,
+        io: {
+          stdout: () => {},
+          stderr: () => {},
+          readFile: async (filePath) => `loaded:${filePath}`,
+        },
+      },
+    );
+    assert.equal(codeViaIo, 0);
+    assert.equal(bodies[0], "loaded:brief.md");
+
+    const codeViaFs = await runCli(
+      ["delegate", "--repo", "acme/demo-app", "--title", "FsBody", "--body-file", "spec.md"],
+      {
+        config: TEST_CONFIG,
+        ...OPT_INS,
+        github,
+        fs: { readFile: async (filePath) => (filePath === "spec.md" ? "from-fs-port" : undefined) },
+        io: { stdout: () => {}, stderr: () => {} },
+      },
+    );
+    assert.equal(codeViaFs, 0);
+    assert.equal(bodies[1], "from-fs-port");
+
+    let missingErr = "";
+    const codeMissing = await runCli(
+      ["delegate", "--repo", "acme/demo-app", "--title", "Missing", "--body-file", "absent.md"],
+      {
+        config: TEST_CONFIG,
+        ...OPT_INS,
+        github,
+        fs: { readFile: async () => undefined },
+        io: {
+          stdout: () => {},
+          stderr: (t) => {
+            missingErr += t;
+          },
+        },
+      },
+    );
+    assert.equal(codeMissing, 2);
+    assert.equal(JSON.parse(missingErr).code, "USAGE");
+  });
+
+  it("forwards repeatable --context-repo and --prefetch-url flags on dispatch", async () => {
+    const capturedInputs: Record<string, string>[] = [];
+    let stdout = "";
+    const code = await runCli(
+      [
+        "dispatch",
+        "--repo",
+        "acme/demo-app",
+        "--workflow",
+        "on-ad-hoc-agent.yml",
+        "--context-repo",
+        "acme/lib-a",
+        "--prefetch-url",
+        "https://docs.github.com/en/actions",
+      ],
+      {
+        config: TEST_CONFIG,
+        ...OPT_INS,
+        github: createFakeGitHubPort({ capturedInputs }),
+        io: {
+          stdout: (t) => {
+            stdout += t;
+          },
+          stderr: () => {},
+        },
+      },
+    );
+    assert.equal(code, 0);
+    assert.equal(JSON.parse(stdout).workflowRunId, 1234);
+    assert.equal(capturedInputs[0]?.context_repos, "acme/lib-a");
+    assert.equal(capturedInputs[0]?.context_repo_ids, "501");
+    assert.equal(capturedInputs[0]?.prefetch_urls, "https://docs.github.com/en/actions");
+  });
+});

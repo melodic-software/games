@@ -1,0 +1,42 @@
+{
+  "name": "@melodic-software/cloud-agent-mcp",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Vendor-agnostic CLI and MCP server that starts, checks and cancels agents that run in GitHub Actions, and reads their artifacts.",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "files": [
+    "dist",
+    "skills",
+    "README.md"
+  ],
+  "bin": {
+    "cloud-agent": "./dist/cli-bin.js",
+    "cloud-agent-mcp": "./dist/index.js"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/server.d.ts",
+      "import": "./dist/server.js"
+    },
+    "./core": {
+      "types": "./dist/core.d.ts",
+      "import": "./dist/core.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc --noEmit -p tsconfig.test.json",
+    "test": "node --test 'src/*.test.ts' 'test/*.test.mjs'"
+  },
+  "dependencies": {
+    "@melodic-software/github-cli": "^0.1.0",
+    "@melodic-software/harness-registrar": "^0.1.0",
+    "@melodic-software/mcp-skills": "^0.1.0",
+    "@modelcontextprotocol/sdk": "^1.32.3",
+    "zod": "^4.6.7"
+  }
+}
