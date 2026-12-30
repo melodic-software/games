@@ -49,6 +49,26 @@ refuses(
   /games\/kites\/project\.godot looks like a project of a game engine/,
   (root) => put(root, "games/kites/project.godot", "config_version=5\n"),
 );
+accepts(
+  "a game made with an engine, in a private repository, now and in an older commit",
+  (root) => {
+    put(root, "games/kites/project.godot", "config_version=4\n");
+    commit(root);
+    put(root, "games/kites/project.godot", "config_version=5\n");
+    commit(root);
+  },
+  elsewhere,
+);
+refuses(
+  "a game that was made with an engine in an older commit",
+  /project\.godot in commit \w{8} looks like a project of a game engine/,
+  (root) => {
+    put(root, "games/kites/project.godot", "config_version=5\n");
+    commit(root);
+    rmSync(join(root, "games/kites/project.godot"));
+    commit(root);
+  },
+);
 refuses("a loose file between games", /games\/notes\.txt belongs to no folder/, (root) =>
   put(root, "games/notes.txt", ""),
 );

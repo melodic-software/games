@@ -30,6 +30,7 @@ interface Forbidden {
   readonly files?: string[];
   readonly words?: string[];
   readonly fix: string;
+  readonly onlyInPublic?: boolean;
 }
 
 const neverPublish: readonly Forbidden[] = forbidden.forbidden;
@@ -38,7 +39,7 @@ export function checkPublishing(repository: Repository, report: Report): void {
   for (const path of repository.files) {
     const bytes = readFileSync(join(repository.root, path)).toString("latin1");
     const problems = [
-      whatIsForbidden(path, bytes),
+      whatIsForbidden(path, bytes, repository),
       whatIsPersonal(path, bytes),
       isBinary(bytes) ? undefined : whatIsHidden(repository, path, bytes),
     ];
@@ -62,10 +63,15 @@ export interface Reason {
 /** Two-byte text, as some engines write it, becomes readable without its zeros. */
 const readable = (bytes: string): string => bytes.replaceAll("\0", "");
 
-export function whatIsForbidden(path: string, bytes: string): Reason | undefined {
+export function whatIsForbidden(
+  path: string,
+  bytes: string,
+  { everyoneCanRead }: Pick<Repository, "everyoneCanRead">,
+): Reason | undefined {
   const isList = path === "tools/repository-checks/never-publish.json";
   const content = readable(bytes).toLowerCase();
-  for (const { what, files = [], words = [], fix } of neverPublish) {
+  const list = neverPublish.filter(({ onlyInPublic }) => everyoneCanRead || !onlyInPublic);
+  for (const { what, files = [], words = [], fix } of list) {
     const word = isList ? undefined : words.find((one) => content.includes(one.toLowerCase()));
     const patterns = files.map((pattern) => `**/${pattern}`);
     if (word || matches(path, patterns)) {

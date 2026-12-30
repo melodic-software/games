@@ -67,7 +67,8 @@
     {
       "what": "a project of a game engine",
       "files": ["project.godot", "*.uproject", "ProjectSettings/ProjectVersion.txt"],
-      "fix": "Move it out. A game or an experiment that needs an engine lives in its own repository"
+      "fix": "Move it out. A game or an experiment that needs an engine lives in its own repository",
+      "onlyInPublic": true
     },
     {
       "what": "the source of an engine",

@@ -37,7 +37,7 @@ function whatIsWrong(repository: Repository, file: OldFile): string | undefined 
   if (isGame && /"mayBeSold"\s*:\s*true/.test(bytes)) {
     return "said that the game may be sold";
   }
-  return (whatIsForbidden(path, bytes) ?? whatIsPersonal(path, bytes))?.what;
+  return (whatIsForbidden(path, bytes, repository) ?? whatIsPersonal(path, bytes))?.what;
 }
 
 export const readOldFile = (root: string, id: string): string =>
