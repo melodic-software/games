@@ -64,6 +64,21 @@ test("an edit by hand is told at once, also from an editor that puts a new file 
   }
 });
 
+test("the line that tells an editor where the rules are is no mistake, and stays", (t) => {
+  const rules = "./feedback-settings.schema.json";
+  const { settings, path } = openIn(t, (file) =>
+    writeFileSync(file, JSON.stringify({ $schema: rules, theme: "own" })),
+  );
+  assert.deepEqual(settings.mistakes(), []);
+  settings.set("repository", "textSize", 120);
+  assert.deepEqual(JSON.parse(readFileSync(path, "utf8")), {
+    $schema: rules,
+    theme: "own",
+    textSize: 120,
+  });
+  assert.throws(() => settings.set("repository", "$schema", rules), /There is no setting/);
+});
+
 test("a file that is a link stays one, and what it leads to is written", (t) => {
   let real = "";
   const { settings, path } = openIn(t, (link) => {

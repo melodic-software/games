@@ -33,9 +33,13 @@ type AltShiftP = "Alt+Shift+P";
 type AltShiftK = "Alt+Shift+K";
 
 /**
- * What may be set, with its default. The types, the checks, both files, the command with its help, and the menu are made from this one. In the tag of a script a name is written as HTML writes it: textSize is data-text-size.
+ * What may be set, with its default. The types, the checks, both files, the command with its help, and the menu are made from this one.
  */
 export interface FeedbackSettings {
+  /**
+   * Where an editor finds these rules. It sets nothing.
+   */
+  $schema?: string;
   theme?: Style;
   colorScheme?: LightOrDark;
   textSize?: TextSize;
