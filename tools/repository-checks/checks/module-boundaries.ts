@@ -4,6 +4,7 @@ import type { Report } from "../report.ts";
 import {
   isCopy,
   isOfFormats,
+  type Piece,
   type Repository,
   readText,
   scope,
@@ -11,27 +12,17 @@ import {
   textFilesIn,
 } from "../repository.ts";
 
-interface Owner {
-  readonly folder: string;
-  readonly isHome: boolean;
-}
-
-export const shareThroughLibrary =
+const shareThroughLibrary =
   "Move the part both need to libraries/ and import it by its package name";
 
-/** Games, experiments and tools stay apart: they meet only through tools with a name. */
+/** Libraries and tools stay apart: they meet only by the names of their packages. */
 export function checkBorrowing(repository: Repository, report: Report): void {
-  const owners: Owner[] = [
-    ...repository.homes.map(({ folder }) => ({ folder, isHome: true })),
-    ...repository.pieces.map(({ folder }) => ({ folder, isHome: false })),
-  ];
-  for (const owner of owners) {
+  for (const owner of repository.pieces) {
     const paths = textFilesIn(repository, owner.folder);
-    for (const path of paths.filter((one) => owner.isHome || !isOfFormats(one))) {
+    for (const path of paths.filter((one) => !isOfFormats(one))) {
       const text = readText(repository.root, path);
       checkPaths(repository, { owner, path, text }, report);
       checkCardsAskForPackages(repository, { owner, path, text }, report);
-      checkMentions(repository, { owner, path, text }, report);
     }
   }
 }
@@ -41,7 +32,7 @@ const settingsOfServer = "vite.config.ts";
 const scopedNameParts = 2;
 
 interface File {
-  readonly owner: Owner;
+  readonly owner: Piece;
   readonly path: string;
   readonly text: string;
 }
@@ -77,7 +68,7 @@ function checkPaths(repository: Repository, file: File, report: Report): void {
     const allowed =
       `${reached}/`.startsWith(`${owner.folder}/`) ||
       reached.endsWith(".schema.json") ||
-      (!owner.isHome && reached.startsWith(join(dirname(owner.folder), "schemas"))) ||
+      reached.startsWith(join(dirname(owner.folder), "schemas")) ||
       (linksParts && sharedPartIn(join(root, reached))) ||
       (opensCopy && isCopy(join(root, reached)));
     if (!allowed) {
@@ -86,7 +77,7 @@ function checkPaths(repository: Repository, file: File, report: Report): void {
   }
 }
 
-function instead({ folder }: Owner, reached: string): string {
+function instead({ folder }: Piece, reached: string): string {
   const [, before = "", home = "", part] = /^(.*?)\b(libraries|tools)\/([^/]+)/.exec(reached) ?? [];
   if (!part) {
     return shareThroughLibrary;
@@ -94,12 +85,4 @@ function instead({ folder }: Owner, reached: string): string {
   return before === ""
     ? `Ask for the tool by its name in package.json, such as "${scope}${part}": "*"`
     : `Link the tool and import it by its name: npm install ${before}${home}/${part} --workspace ${folder}. See README.md`;
-}
-
-function checkMentions(repository: Repository, { owner, path, text }: File, report: Report): void {
-  for (const { folder } of repository.homes) {
-    if (folder !== owner.folder && text.includes(`${folder}/`)) {
-      report.refuse(path, `uses ${folder}`, shareThroughLibrary);
-    }
-  }
 }

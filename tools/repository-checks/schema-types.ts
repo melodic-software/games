@@ -9,7 +9,7 @@ const importedType = /\{([^{}]*)\}\s*from "(\.\.?\/(?:[^"/]+\/)*generated\/([^"/
 const exportedName = /^export (?=(?:type|interface) (\w+))/gm;
 
 const codeIn = (repository: Repository): string[] =>
-  [...repository.pieces, ...repository.homes.filter(({ kind }) => kind === "experiment")]
+  repository.pieces
     .flatMap(({ folder }) => filesIn(repository, folder))
     .filter((path) => path.endsWith(".ts"));
 
@@ -17,7 +17,7 @@ const codeIn = (repository: Repository): string[] =>
 function contractFor({ files }: Repository, path: string, name: string): string | undefined {
   const own = packageFolderOf(path);
   const contracts = files.filter((file) =>
-    matches(file, [`{experiments,libraries,tools}/*/schemas/${name}.schema.json`]),
+    matches(file, [`{libraries,tools}/*/schemas/${name}.schema.json`]),
   );
   return contracts.find((file) => file.startsWith(`${own}/`)) ?? contracts[0];
 }

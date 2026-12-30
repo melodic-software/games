@@ -41,7 +41,7 @@ jobs:
           options-json: |
             {
               "needs-status": ${{ needs.ci.outputs.jobs || toJSON(needs) }},
-              "scope-job": "detect-games-changes",
+              "scope-job": "detect-changes",
               "scope-outputs": ${{ needs.ci.outputs.results || '{}' }},
               "scope-map": {
                 "check-capabilities": "code",

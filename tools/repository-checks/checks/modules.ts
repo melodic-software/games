@@ -1,11 +1,8 @@
-import { basename } from "node:path";
-
 import type { Report } from "../report.ts";
 import {
   filesIn,
   isOfFormats,
   isText,
-  matches,
   type Piece,
   type Repository,
   readCapability,
@@ -22,8 +19,6 @@ export function checkCapabilities(repository: Repository, report: Report): void 
   for (const piece of repository.pieces) {
     checkPiece(repository, piece, report);
   }
-  const shared = sharedCode(repository);
-  checkGameNames(repository, shared, report);
 }
 
 function checkContents(repository: Repository, name: string, report: Report): void {
@@ -94,39 +89,5 @@ function checkPiece(
       "never reads the examples in ../schemas/, so it may drift away from the other pieces",
       "Use an example in one of its tests",
     );
-  }
-}
-
-interface File {
-  readonly path: string;
-  readonly text: string;
-}
-
-function sharedCode({ root, files }: Repository): File[] {
-  const notShared = ["tools/repository-checks/**/*.test.ts", "{libraries,tools}/*/module.json"];
-  return files
-    .filter(
-      (path) =>
-        matches(path, ["{libraries,tools}/**"]) && !matches(path, notShared) && isText(root, path),
-    )
-    .map((path) => ({ path, text: readText(root, path) }));
-}
-
-/** Games are often called by an everyday word, so only a line that also speaks of a game counts. */
-function checkGameNames({ homes }: Repository, shared: File[], report: Report): void {
-  const games = homes.map(({ folder }) => folder);
-  for (const { path, text } of shared) {
-    for (const [index, line] of text.split("\n").entries()) {
-      const known = games.find((folder) =>
-        ['"', "'", "`"].some((mark) => line.includes(`${mark}${basename(folder)}${mark}`)),
-      );
-      if (known && /game/i.test(line)) {
-        report.refuse(
-          `${path}:${index + 1}`,
-          `is shared, but knows one game: ${known}`,
-          "Let the game hand in what is special about it. In an example, use an invented name",
-        );
-      }
-    }
   }
 }

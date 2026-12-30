@@ -28,7 +28,7 @@ export function checkDoors(repository: Repository, report: Report): void {
       checkDoor(repository, { piece, own }, report);
     }
   }
-  for (const { folder } of [...repository.homes, ...repository.pieces]) {
+  for (const { folder } of repository.pieces) {
     checkBackDoors(repository, folder, report);
   }
 }

@@ -23,8 +23,6 @@
         "tools/page-audit/node/frame-times.ts",
         "libraries/browser-launcher/node/fake-pointer-lock.ts",
         "tools/page-audit/node/text-faults.ts",
-        "experiments/**",
-        "games/**",
         "{packages,servers}/**",
         "scripts/**"
       ],

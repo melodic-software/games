@@ -18,9 +18,9 @@ export function checkUses(repository: Repository, report: Report): void {
   }
 }
 
-/** Which games, experiments and other parts build on this part. A test, and whoever only promises tests do not count. */
+/** Which other parts build on this part. A test, and whoever only promises tests do not count. */
 export function realUsers(repository: Repository, name: string): string[] {
-  const { homes, packages, pieces, root } = repository;
+  const { packages, pieces, root } = repository;
   const own = `${name}/`;
   const names = packages
     .filter(({ folder }) => `${folder}/`.startsWith(own))
@@ -35,17 +35,14 @@ export function realUsers(repository: Repository, name: string): string[] {
           text.includes(mark),
         );
   };
-  const others = [
-    ...homes.map(({ folder }) => ({ folder, owner: folder })),
-    ...pieces.map(({ folder, capability }) => ({ folder, owner: capability })),
-  ].filter(({ folder }) => !`${folder}/`.startsWith(own));
+  const others = pieces.filter(({ folder }) => !`${folder}/`.startsWith(own));
   const users = others.filter(({ folder }) => {
     const proof = filesIn(repository, folder).filter(
       (path) => !matches(path, proofless) && isText(root, path),
     );
     return proof.some(isAskedForIn) && promisedTests(repository, folder).length === 0;
   });
-  return [...new Set(users.map(({ owner }) => owner))];
+  return [...new Set(users.map(({ capability }) => capability))];
 }
 
 const promisedTests = (repository: Repository, folder: string): string[] =>

@@ -2,7 +2,7 @@ import type { Report } from "../report.ts";
 import { isOthersCode, lineOf, matches, type Repository, readText } from "../repository.ts";
 import { type Node, nameOf, nodesIn, type Place } from "../syntax-tree.ts";
 
-const productionFiles = ["{libraries,tools,games,experiments}/**/*.ts"];
+const productionFiles = ["{libraries,tools}/**/*.ts"];
 const testFiles = ["**/*.test.ts", "**/fixtures/**", "**/generated/**"];
 const watchers = new Set(["MutationObserver", "ResizeObserver", "IntersectionObserver"]);
 const functions = new Set(["FunctionDeclaration", "FunctionExpression", "ArrowFunctionExpression"]);

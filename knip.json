@@ -13,12 +13,6 @@
     },
     "tools/image-generation": {
       "entry": ["commands/*/*.ts", "node/**/*.ts", "browser/*/*.ts"]
-    },
-    "experiments/*": {
-      "entry": ["main.ts"]
-    },
-    "games/*": {
-      "entry": ["main.ts"]
     }
   }
 }

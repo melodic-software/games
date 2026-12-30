@@ -6,14 +6,10 @@ import { checkPorts, portsIn } from "./ports.ts";
 
 const { accepts, refuses, elsewhere } = tryChecks((root) => {
   addTool(root, "folding");
-  put(root, "experiments/paper/experiment.json", {
-    question: "Will it fly?",
-    measure: "Distance",
-    stopRule: "One throw",
-  });
+  addTool(root, "paper");
 }, checkPorts);
 const fold = "libraries/folding/core/fold.ts";
-const fly = "experiments/paper/fly.ts";
+const fly = "libraries/paper/core/fly.ts";
 const claim = "export const usualPort = 4730;";
 
 refuses("a port that two files claim", /fold\.ts:1 claims port 4730.*fly\.ts:1/, (root) => {
@@ -42,7 +38,7 @@ accepts("ports in tests, fixtures and generated code", (root) => {
     "fixture-throw.js",
     "generated/throw.ts",
   ]) {
-    put(root, `experiments/paper/${path}`, claim);
+    put(root, `libraries/paper/core/${path}`, claim);
   }
 });
 
@@ -70,9 +66,9 @@ test("code claims a port where it gives the port a name", () => {
   }
 });
 test("a list of ports, a script and a tool claim ports", () => {
-  assert.deepEqual(named('{ "relay": 4730 }', "games/paper-moon/ports.json"), [4730]);
+  assert.deepEqual(named('{ "relay": 4730 }', "libraries/paper/ports.json"), [4730]);
   const scripts = '{ "scripts": { "a": "x --port 4400" } }';
-  assert.deepEqual(named(scripts, "games/paper-moon/package.json"), [4400]);
+  assert.deepEqual(named(scripts, "libraries/paper/package.json"), [4400]);
   const tool = { input: { properties: { port: { default: 4735, description: "" } } } };
   assert.deepEqual(named(JSON.stringify(tool), "tools/a/commands/a.tool.json"), [4735]);
   tool.input.properties.port.description = "The next port is taken too";

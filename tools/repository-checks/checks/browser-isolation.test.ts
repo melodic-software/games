@@ -71,7 +71,7 @@ const guardInThreeLines = [
 
 test("checkBrowserAutomation refuses headed launches, missing guards, host profiles, and variable fixed profiles", () => {
   assert.match(
-    checkScript("games/kites/capture.ts", [
+    checkScript("libraries/kites/browser/capture.ts", [
       importsPlaywright,
       "const browser = await chromium.launch({ headless: false });",
       "const context = await browser.newContext();",
@@ -81,7 +81,7 @@ test("checkBrowserAutomation refuses headed launches, missing guards, host profi
   );
 
   assert.match(
-    checkScript("games/kites/capture.ts", [
+    checkScript("libraries/kites/browser/capture.ts", [
       importsPlaywright,
       "const browser = await chromium.launch({ headless: true });",
       "await browser.close();",
@@ -90,7 +90,7 @@ test("checkBrowserAutomation refuses headed launches, missing guards, host profi
   );
 
   assert.match(
-    checkScript("games/kites/capture.ts", [
+    checkScript("libraries/kites/browser/capture.ts", [
       importsPlaywright,
       "const browser = await chromium.launch({ headless: true });",
       "const page = await browser.newPage();",
@@ -101,7 +101,7 @@ test("checkBrowserAutomation refuses headed launches, missing guards, host profi
   );
 
   assert.match(
-    checkScript("games/kites/capture.sh", [
+    checkScript("libraries/kites/browser/capture.sh", [
       "#!/usr/bin/env bash",
       'profile=$(mktemp -d "$TMPDIR/shot-XXXXXX")',
       `trap 'rm -rf "$profile"' EXIT`,
@@ -112,7 +112,7 @@ test("checkBrowserAutomation refuses headed launches, missing guards, host profi
   );
 
   assert.match(
-    checkScript("games/kites/capture.ts", [
+    checkScript("libraries/kites/browser/capture.ts", [
       importsPlaywright,
       'const profile = ".config/google-chrome";',
       "const context = await chromium.launchPersistentContext(profile, { headless: true });",
@@ -122,7 +122,7 @@ test("checkBrowserAutomation refuses headed launches, missing guards, host profi
   );
 
   assert.match(
-    checkScript("games/kites/capture.ts", [
+    checkScript("libraries/kites/browser/capture.ts", [
       importsPlaywright,
       'const profile = ".work/shared-profile";',
       "const context = await chromium.launchPersistentContext(profile, { headless: true });",
@@ -133,7 +133,7 @@ test("checkBrowserAutomation refuses headed launches, missing guards, host profi
   );
 
   assert.match(
-    checkScript("games/kites/capture.sh", [
+    checkScript("libraries/kites/browser/capture.sh", [
       "#!/usr/bin/env bash",
       "chromium http://127.0.0.1:4173",
       "",
@@ -142,7 +142,7 @@ test("checkBrowserAutomation refuses headed launches, missing guards, host profi
   );
 
   assert.match(
-    checkScript("games/kites/capture.ts", [
+    checkScript("libraries/kites/browser/capture.ts", [
       'import { spawn } from "node:child_process";',
       'spawn("chromium", ["http://127.0.0.1:4173"]);',
       "",
@@ -153,7 +153,7 @@ test("checkBrowserAutomation refuses headed launches, missing guards, host profi
 
 test("checkBrowserAutomation accepts isolated headless Playwright and CDP-guarded shell scripts", () => {
   assert.equal(
-    checkScript("games/kites/capture.ts", [
+    checkScript("libraries/kites/browser/capture.ts", [
       'import { mkdtempSync } from "node:fs";',
       'import { tmpdir } from "node:os";',
       'import { join } from "node:path";',
@@ -167,7 +167,7 @@ test("checkBrowserAutomation accepts isolated headless Playwright and CDP-guarde
   );
 
   assert.equal(
-    checkScript("games/kites/capture.sh", [
+    checkScript("libraries/kites/browser/capture.sh", [
       "#!/usr/bin/env bash",
       'profile=$(mktemp -d "$TMPDIR/shot-XXXXXX")',
       `trap 'rm -rf "$profile"' EXIT`,

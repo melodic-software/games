@@ -71,20 +71,14 @@ export function checkAssets(repository: Repository, report: Report): void {
   }
 }
 
-export function sizeLimit({ homes }: Repository, path: string): number {
-  const home = homes.find(({ folder }) => path.startsWith(`${folder}/`));
-  return home?.game?.largestFileMegabytes ?? layout.largestFileMegabytes;
-}
-
-function checkSize(repository: Repository, path: string, report: Report): void {
-  const { root } = repository;
-  const limit = sizeLimit(repository, path);
+function checkSize({ root }: Repository, path: string, report: Report): void {
+  const limit = layout.largestFileMegabytes;
   const size = statSync(join(root, path)).size / megabyte;
   if (size > limit) {
     report.refuse(
       path,
       `is ${size.toFixed(1)} MB, and the limit is ${limit} MB. Git keeps every version of it for good`,
-      `Make it smaller. If it must be this big, set "largestFileMegabytes" in the game's game.json, up to 50`,
+      "Make it smaller",
     );
   }
 }
@@ -123,7 +117,7 @@ function checkRecord(
     report.refuse(
       path,
       `has the license "${license}", which is not on the list of what may be here: ${Object.keys(records.licenses).join(", ")}`,
-      "Take it out, and write in the game's README where to get it. A license that lets everybody pass the file on can join tools/repository-checks/asset-policy.json",
+      "Take it out, and write in the README where to get it. A license that lets everybody pass the file on can join tools/repository-checks/asset-policy.json",
     );
   }
   if (everyoneCanRead && license === "LicenseRef-Not-Chosen") {

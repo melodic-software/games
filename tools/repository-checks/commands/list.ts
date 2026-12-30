@@ -2,9 +2,9 @@ import { basename } from "node:path";
 
 import { realUsers } from "../checks/uses.ts";
 import { readCommandLine } from "../command-line.ts";
-import { house, openRepository, type Repository, readCapability, readJson } from "../repository.ts";
+import { house, openRepository, type Repository, readCapability } from "../repository.ts";
 
-const help = `Lists every game, experiment and shared tool.
+const help = `Lists every library and tool.
 
   npm run list
   npm run list -- --root <a private repository>
@@ -16,29 +16,6 @@ const table = (title: string, header: Row, rows: Row[]): string => {
   const lines = [header, header.map(() => "---"), ...rows].map((row) => `| ${row.join(" | ")} |`);
   return `# ${title}\n\n${rows.length > 0 ? lines.join("\n") : "None yet."}\n`;
 };
-
-function listGames({ homes }: Repository): string {
-  const rows = homes.flatMap(({ folder, kind, game }) => {
-    if (kind !== "game" || !game) {
-      return [];
-    }
-    const places = game.places.map(({ kind: place, name }) => name ?? place).join(", ");
-    return [[game.title, folder, game.summary, game.engine, places]];
-  });
-  return table("Games", ["Game", "Folder", "What you do", "Engine", "Play it in"], rows);
-}
-
-function listExperiments({ root, homes }: Repository): string {
-  const rows = homes
-    .filter(({ kind }) => kind === "experiment")
-    .map(({ folder }) => {
-      const { question, ending } = readJson(root, `${folder}/experiment.json`);
-      const state = ending ? [ending.kind, ending.movedTo].filter(Boolean).join(": ") : "running";
-      return [folder, question, state, ending?.verdict ?? "", ending?.lesson ?? ""];
-    });
-  const header = ["Experiment", "Question", "How it ended", "Verdict", "Lesson"];
-  return table("Experiments", header, rows);
-}
 
 const usersThatProveIt = 2;
 
@@ -57,6 +34,4 @@ function listCapabilities(repository: Repository): string {
 
 const { values } = readCommandLine({ root: { type: "string", default: house } }, help);
 const repository = openRepository(values.root);
-process.stdout.write(
-  [listGames(repository), listExperiments(repository), listCapabilities(repository)].join("\n"),
-);
+process.stdout.write(listCapabilities(repository));

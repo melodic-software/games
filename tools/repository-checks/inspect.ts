@@ -2,7 +2,6 @@ import { checkReferences } from "./checks/asset-references.ts";
 import { checkAssets } from "./checks/assets.ts";
 import { checkBrowserAutomation } from "./checks/browser-automation.ts";
 import { checkCircles } from "./checks/circular-dependencies.ts";
-import { checkExperiments } from "./checks/experiments.ts";
 import { checkGenerated } from "./checks/generated.ts";
 import { checkWords } from "./checks/hardcoded-strings.ts";
 import { checkHistory } from "./checks/history.ts";
@@ -61,7 +60,6 @@ export async function inspect(
   checkNamesInCode(repository, report, { banRoleSuffixes: root === house });
   checkUses(repository, report);
   checkWords(repository, report);
-  checkExperiments(repository, report);
   checkPublishing(repository, report);
   checkHistory(repository, report);
   checkPrivateWords(repository, report);

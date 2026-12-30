@@ -7,7 +7,7 @@ import { run } from "./run.ts";
 
 const mostLinesTold = 10;
 
-/** The same settings for every repository, so a private game is not checked less than a public one. */
+/** The same settings for every repository, so a private one is not checked less than a public one. */
 export function checkTypes({ root, files }: Repository, report: Report): boolean {
   const code = files.filter((path) => /\.[cm]?tsx?$/.test(path));
   if (code.length === 0) {

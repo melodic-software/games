@@ -8,8 +8,8 @@ import { addTool, commit, put, tryChecks } from "../try-checks.ts";
 import { list, refuseNew } from "./known-violations.ts";
 
 const fold = "libraries/folding/core/fold.ts";
-const fly = "experiments/paper/fly.ts";
-const land = "experiments/paper/land.ts";
+const fly = "libraries/paper/core/fly.ts";
+const land = "libraries/paper/core/land.ts";
 
 function refuseFaults(repository: CodeFiles, report: Report): void {
   const { root, files } = repository;
@@ -27,11 +27,7 @@ function refuseFaults(repository: CodeFiles, report: Report): void {
 
 const { accepts, refuses, elsewhere } = tryChecks((root) => {
   addTool(root, "folding");
-  put(root, "experiments/paper/experiment.json", {
-    question: "Will it fly?",
-    measure: "Distance",
-    stopRule: "One throw",
-  });
+  addTool(root, "paper");
 }, refuseFaults);
 
 const known = { [fly]: { copiedLines: 1 } };
@@ -82,7 +78,7 @@ refuses("raising the count in the same commit as the new fault", /raises copiedL
 refuses("a clone without the history to compare the list with", /lacks its history/, (root) => {
   onMain(root);
   askGit(root, "update-ref", "-d", "refs/remotes/origin/main");
-  askGit(root, "remote", "add", "origin", "https://example.com/games.git");
+  askGit(root, "remote", "add", "origin", "https://example.com/kites.git");
 });
 accepts("removing a fault and its allowance together", (root) => {
   onMain(root);

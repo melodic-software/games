@@ -4,7 +4,7 @@ import { join } from "node:path";
 import layout from "../layout.json" with { type: "json" };
 import forbidden from "../never-publish.json" with { type: "json" };
 import type { Report } from "../report.ts";
-import { filesIn, isBinary, matches, type Repository, readJson } from "../repository.ts";
+import { filesIn, isBinary, matches, type Repository } from "../repository.ts";
 
 const person = String.raw`(?!runner\b|shared\b|Public\b)\w[\w.-]*`;
 /** In text, the shared rule finds these: https://github.com/melodic-software/standards/tree/main/components/lefthook/guardrails#the-home-folder-rule */
@@ -14,7 +14,7 @@ const personalFolder = new RegExp(
 );
 const hiddenAsset = /[A-Za-z0-9+/]{600}/;
 const settingsFile = /\.(?:ini|cfg|conf|toml|ya?ml|json|properties)$/;
-/** Only a value with a digit counts, because games and translations use these words too. */
+/** Only a value with a digit counts, because translations use these words too. */
 const password =
   /(?:password|passwd|client_?secret|secret_?key|api_?key|access_?token)["']?\s*[=:]\s*["']?(?![$<{])(?=[^\s"',]*\d)[^\s"',]{6,}/i;
 const mergeMark = /^(?:<{7}|>{7}) /m;
@@ -49,9 +49,6 @@ export function checkPublishing(repository: Repository, report: Report): void {
     }
   }
   checkOthersCode(repository, report);
-  if (repository.everyoneCanRead) {
-    checkMayBeSold(repository, report);
-  }
 }
 
 export interface Reason {
@@ -130,7 +127,7 @@ function whatIsHidden({ files }: Repository, path: string, content: string): Rea
 /** Code that somebody else wrote needs its license as much as a picture does. */
 function checkOthersCode(repository: Repository, report: Report): void {
   const inside = new RegExp(`^(.*/(?:${layout.foldersForCodeOthersWrote.join("|")}))/([^/]+)`);
-  for (const { folder } of [...repository.homes, ...repository.pieces]) {
+  for (const { folder } of repository.pieces) {
     const files = filesIn(repository, folder);
     const licenses = files.filter((path) => /\/(licen[cs]e|copying)[^/]*$/i.test(path));
     const parts = new Map(
@@ -152,20 +149,6 @@ function checkOthersCode(repository: Repository, report: Report): void {
           `Put its license beside it as ${part}/LICENSE or ${parent}/LICENSE. If it has none, or was bought, take it out`,
         );
       }
-    }
-  }
-}
-
-export const gameFile = /(^|\/)game\.json$/;
-
-function checkMayBeSold({ root, files }: Repository, report: Report): void {
-  for (const path of files.filter((one) => gameFile.test(one))) {
-    if (readJson(root, path).mayBeSold) {
-      report.refuse(
-        path,
-        "may be sold one day, and everybody can read this repository",
-        "Move it to a private repository before you commit it. README.md says how",
-      );
     }
   }
 }

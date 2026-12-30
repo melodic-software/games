@@ -11,10 +11,10 @@ const besideThis = mkdtempSync(join(tmpdir(), "repository-beside-"));
 after(() => rmSync(besideThis, { recursive: true, force: true }));
 const packages = join(besideThis, "node_modules/@melodic-software");
 cpSync(join(part, "node/fixtures/repository-beside"), besideThis, { recursive: true });
-writeFileSync(join(besideThis, "package.json"), JSON.stringify({ workspaces: ["games/*"] }));
+writeFileSync(join(besideThis, "package.json"), JSON.stringify({ workspaces: ["pages/*"] }));
 mkdirSync(packages, { recursive: true });
 symlinkSync(part, join(packages, "design-system"), "junction");
-const harbor = await onScreen(join(besideThis, "games/harbor"));
+const harbor = await onScreen(join(besideThis, "pages/harbor"));
 
 test(
   "A page in a repository beside this one got no styles and no letters.",
