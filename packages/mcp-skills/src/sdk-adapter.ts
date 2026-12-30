@@ -91,7 +91,7 @@ const SkillsListRequestSchema = z.object({
     .object({
       cursor: z.string().optional(),
     })
-    .passthrough()
+    .catchall(z.unknown())
     .optional(),
 });
 
@@ -101,7 +101,7 @@ const SkillsGetRequestSchema = z.object({
     .object({
       uri: z.string(),
     })
-    .passthrough(),
+    .catchall(z.unknown()),
 });
 
 function ensureEmptyResourceHandlers(server: McpServer): void {
