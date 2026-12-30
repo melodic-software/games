@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import type { AgentSession } from "./contracts.ts";
-import { comment, id, numbered, reply, sent, spot, takenBack } from "./fixtures/conversation.ts";
+import { comment, id, numbered, reply, sent, target, withdrawn } from "./fixtures/conversation.ts";
 import { openWithOneTab, windowIn } from "./fixtures/window.ts";
 import type { Comment, Reply } from "./generated/feedback-log.ts";
 import { limits } from "./limits.ts";
@@ -82,16 +82,24 @@ test("values that the tool wrote have no limit", async () => {
   assert.equal((await agent.read()).facts.length, 1);
 });
 
-test("a reply to a comment that is taken back is not sent", async () => {
+test("a reply to a comment that is withdrawn is not sent", async () => {
   const session = await openWithOneTab(memoryStorage());
   const { person, agent } = session;
   await sentBatch(session, comment(1, "Wider"));
   await person.keep(reply(2, 1));
-  await person.keep(comment(1, "Wider", takenBack));
+  await person.keep(comment(1, "Wider", withdrawn));
   await assert.rejects(person.send([id(1), id(2)]), { reason: "comment-withdrawn", about: id(2) });
   await person.send([id(1)]);
   await assert.rejects(person.send([id(2)]), { reason: "comment-withdrawn", about: id(2) });
   assert.equal((await agent.read()).unsentCount, 1);
+});
+
+test("a reply can be withdrawn after its comment was", async () => {
+  const session = await openWithOneTab(memoryStorage());
+  await sentBatch(session, comment(1, "Wider"), reply(2, 1));
+  await sentBatch(session, comment(1, "Wider", withdrawn));
+  await sentBatch(session, reply(2, 1, withdrawn));
+  assert.equal((await session.agent.read()).unsentCount, 0);
 });
 
 test("what could not be written is sent once with the next try", async () => {
@@ -181,7 +189,7 @@ test("a comment keeps its number, and each page begins with 1", async () => {
   await person.keep(comment(1, "Wider"));
   await person.drop(id(1));
   await person.keep(
-    comment(2, "Slow", { target: [{ ...spot(31), source: "https://example.org/bays" }] }),
+    comment(2, "Slow", { target: [{ ...target(31), source: "https://example.org/bays" }] }),
   );
   await person.keep(comment(2, "Slower"));
   await person.keep(reply(3, 2));
@@ -203,6 +211,36 @@ test("a comment that came without a number gets one at the start", async () => {
   await storage.keep(comment(2, "Slow"));
   const { agent } = await openWithOneTab(storage);
   assert.deepEqual((await agent.read()).numberedComments, numbered(1, 2));
+});
+
+test("a step of its own is shown until the agent gives another sign, and is not stored", async () => {
+  const storage = memoryStorage();
+  const { agent, person } = await openWithOneTab(storage);
+  const shown = windowIn(person);
+  await agent.work("Running all tests");
+  assert.equal(shown().presence.step?.words, "Running all tests");
+  assert.deepEqual((await storage.load()).facts, []);
+  void agent.listen(always);
+  assert.equal(shown().presence.step, undefined);
+  await agent.work("Reading the styles");
+  assert.equal(shown().presence.isListening, true, "it can listen beside its work");
+  agent.opens();
+  const ending = new AbortController();
+  const heard = agent.listen(ending.signal);
+  await agent.work("Running all tests");
+  ending.abort();
+  assert.equal((await heard).type, "stopped");
+  const { isListening, step } = shown().presence;
+  assert.deepEqual([isListening, step?.words], [false, "Running all tests"], "its work goes on");
+});
+
+test("an answer is a sign of the agent", async () => {
+  const session = await openWithOneTab(memoryStorage());
+  const { agent, person } = session;
+  await agent.acknowledge(await sentBatch(session, comment(1, "Wider")));
+  await agent.work("Moving it");
+  await agent.answer([{ comment: id(1), status: "done" }]);
+  assert.equal(windowIn(person)().presence.step, undefined);
 });
 
 test("one agent listens at a time, and hears at once what is sent", async () => {
@@ -260,6 +298,14 @@ test("what is being written stays open through a reload, and the agent knows onl
   assert.equal(await isOpen(), false);
 });
 
+test("an editor that is open in one of two tabs is open for the agent", async () => {
+  const { openTab, person, agent } = await openWithOneTab(memoryStorage());
+  windowIn(openTab());
+  windowIn(person);
+  person.setWriting({ item: comment(1, "Wider") });
+  assert.equal((await agent.read()).isEditorOpen, true);
+});
+
 test("a mark from a frame reaches the documents of its own tab", async () => {
   const { openTab, person } = await openWithOneTab(memoryStorage());
   const heard: unknown[] = [];
@@ -270,7 +316,7 @@ test("a mark from a frame reaches the documents of its own tab", async () => {
     tab.open((push) => push.type === "mark" && heard.push([name, push.made]), always);
   }
   const made = {
-    mark: { spot: spot(31) },
+    mark: { target: target(31) },
     gesture: { isJoining: false },
     box: { x: 1, y: 2, width: 3, height: 4 },
     path: "M1 2",

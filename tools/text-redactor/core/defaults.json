@@ -1,0 +1,22 @@
+{
+  "format": "redactor-policy",
+  "version": 1,
+  "placeholderTemplate": "[REDACTED:{ruleId}]",
+  "secrets": {
+    "enabled": true,
+    "minEntropy": 3.5,
+    "disabledRuleIds": []
+  },
+  "pii": {
+    "enabled": true,
+    "homePaths": true,
+    "emails": true,
+    "privateIps": false,
+    "privateHosts": false
+  },
+  "ocr": {
+    "fps": 1,
+    "maxFrames": 24,
+    "language": "eng"
+  }
+}

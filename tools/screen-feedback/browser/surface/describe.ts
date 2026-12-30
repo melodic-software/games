@@ -1,15 +1,15 @@
 import { pageAt, withoutSecrets } from "../../core/address.ts";
 import { newId } from "../../core/annotation.ts";
-import type { Origin, Spot } from "../../core/generated/feedback-log.ts";
-import { quoteOf } from "../../core/moment.ts";
+import type { Origin, Target } from "../../core/generated/feedback-log.ts";
+import { quoteOf } from "../../core/quote.ts";
 import { atTime, type Selectors, withName } from "../../core/selectors.ts";
 import { type Point, svgOf } from "../../core/shapes.ts";
 import type { FrameHere } from "../../core/wire.ts";
 import { type PageText, type Part, readPage } from "./page-text.ts";
 import { pictureBox } from "./picture-box.ts";
-import { drawn, partAt, thingsIn } from "./things.ts";
+import { drawn, partAt, pressed, thingsIn } from "./things.ts";
 
-type SpotHere = Omit<Spot, "state">;
+type TargetHere = Omit<Target, "state">;
 interface Drawing {
   readonly points: readonly Point[];
   readonly isClosed: boolean;
@@ -45,13 +45,13 @@ export const isHere = (address: string): boolean => pageAt(address) === pageAt(a
 const here = () => ({ type: "SpecificResource", source: addressHere() }) as const;
 
 /** Says which element is meant in ways that also hold after a change of the page. */
-export function describe(element: Element, point: Point): SpotHere {
-  const isSpot = isOnlySurface(element);
-  const part = isSpot ? partAt(element, point) : undefined;
+export function describe(element: Element, point: Point): TargetHere {
+  const isSurface = isOnlySurface(element);
+  const part = isSurface ? partAt(element, point) : undefined;
   return {
     ...here(),
     id: newId(),
-    selector: selectorsOf(element, isSpot ? { points: [point], isClosed: false } : undefined),
+    selector: selectorsOf(element, isSurface ? { points: [point], isClosed: false } : undefined),
     ...(part && { "sf:covers": [pathThrough(part)] }),
   };
 }
@@ -63,7 +63,7 @@ function pathThrough(element: Element): string {
     : selectorOf(element);
 }
 /** Something drawn on the page, with what lies in it. */
-export function describeDrawing(drawing: Drawing, box: DOMRect, host: Element): SpotHere {
+export function describeDrawing(drawing: Drawing, box: DOMRect, host: Element): TargetHere {
   const { thing, covers } = thingsIn(box, host);
   const [first, ...others] = covers.map(selectorOf);
   return {
@@ -77,17 +77,17 @@ export function describeDrawing(drawing: Drawing, box: DOMRect, host: Element): 
 export function describeArrow(
   from: { readonly thing: Element; readonly point: Point },
   to: { readonly thing: Element; readonly point: Point },
-): { spot: SpotHere; about: Origin } {
+): { target: TargetHere; about: Origin } {
   const at = ({ thing, point }: typeof from): Selectors =>
     selectorsOf(thing, { points: [point], isClosed: false });
-  const spot = { ...here(), id: newId(), selector: at(to) };
+  const target = { ...here(), id: newId(), selector: at(to) };
   return {
-    spot,
-    about: { ...here(), purpose: "linking", selector: at(from), "sf:at": spot.id },
+    target,
+    about: { ...here(), purpose: "linking", selector: at(from), "sf:at": target.id },
   };
 }
 /** Undefined: there are no words in it that may be read. */
-export function describeWords(range: Range): SpotHere | undefined {
+export function describeWords(range: Range): TargetHere | undefined {
   const text = readPage();
   const part = text.partIn(range);
   if (!part) {
@@ -190,15 +190,27 @@ function nameOf(element: Element, text: PageText): string | undefined {
     element.getAttribute(one),
   );
   const isKey = element.matches("input:is([type=submit], [type=button], [type=reset])");
-  return [...said, isKey ? element.getAttribute("value") : null, labelOf(element, text)]
+  const label = "labels" in element && (element.labels as NodeListOf<Element> | null)?.[0];
+  return [
+    wordsIn(element.ariaLabelledByElements ?? [], text),
+    ...said,
+    isKey ? element.getAttribute("value") : null,
+    wordsIn(label ? [label] : [], text),
+    picturesOn(element)
+      .flatMap((one) => nameOf(one, text) ?? [])
+      .join(" "),
+  ]
     .map((one) => one?.trim().slice(0, mostLettersOfName))
     .find(Boolean);
 }
-function labelOf(element: Element, { page, partOf }: PageText): string | undefined {
-  const label = "labels" in element && (element.labels as NodeListOf<Element> | null)?.[0];
-  const part = label ? partOf(label) : undefined;
-  return part && page.slice(part.start, part.end);
-}
+/** The signs on something that is pressed. */
+export const picturesOn = (element: Element): readonly Element[] =>
+  element.matches(pressed) ? [...element.querySelectorAll("img, svg")] : [];
+const wordsIn = (elements: readonly Element[], { page, partOf }: PageText): string =>
+  elements
+    .flatMap((element) => partOf(element) ?? [])
+    .map(({ start, end }) => page.slice(start, end))
+    .join(" ");
 /** A thing without words, with the words of its row, because each row can have one like it. */
 export function nameInRow(element: Element, text: PageText): string | undefined {
   const name = nameOf(element, text);

@@ -1,0 +1,33 @@
+{
+  "format": "policy",
+  "version": 1,
+  "concurrency": {
+    "maxAcquireSlots": 1,
+    "lockStaleMs": 900000,
+    "lockBackoffBaseMs": 50,
+    "lockBackoffMaxMs": 1000,
+    "lockTimeoutMs": 60000
+  },
+  "retry": {
+    "maxAttempts": 3,
+    "baseDelayMs": 500,
+    "maxDelayMs": 8000
+  },
+  "queue": {
+    "staleDays": 7
+  },
+  "asr": {
+    "preferenceOrder": ["vibevoice", "faster-whisper", "whisper.cpp"],
+    "whisperModel": "ggml-base.en.bin",
+    "fasterWhisperModel": "large-v3",
+    "fasterWhisperBatchSize": 8
+  },
+  "frames": {
+    "maxFrames": 64,
+    "sceneThreshold": 0.3,
+    "contactSheetTile": "4x4",
+    "canvasWidth": 1280,
+    "canvasHeight": 720,
+    "cellPadding": 4
+  }
+}

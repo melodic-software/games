@@ -42,7 +42,7 @@ export function markLayer({ host, finder, tell, moved, frameMoved }: Given) {
 
   function draw({ mark, drawing, pin }: Drawn, now: Look | undefined): void {
     // Why: the person asked for this one, so it shows even through what covers it.
-    const isDrawn = now?.state === "shown" || (now !== undefined && wanted === mark.spot.id);
+    const isDrawn = now?.state === "shown" || (now !== undefined && wanted === mark.target.id);
     drawing.draw(isDrawn ? now.path : "");
     drawing.node.classList.toggle("words", now?.isWords ?? false);
     if (pin) {
@@ -61,7 +61,7 @@ export function markLayer({ host, finder, tell, moved, frameMoved }: Given) {
   }
   function tellMoved(looks: readonly (readonly [Drawn, Look | undefined])[]): void {
     const now = looks.flatMap(([{ mark }, look]) =>
-      mark.isInEditor && look?.path ? [{ spot: mark.spot.id, ...whereIs(look) }] : [],
+      mark.isInEditor && look?.path ? [{ target: mark.target.id, ...whereIs(look) }] : [],
     );
     const next = JSON.stringify(now);
     if (next !== toldMoved) {
@@ -85,7 +85,7 @@ export function markLayer({ host, finder, tell, moved, frameMoved }: Given) {
     tellMoved(looks);
     following.also([...looks.flatMap(([, now]) => now?.elements ?? []), ...(frame ? [frame] : [])]);
     const places = Object.fromEntries(
-      looks.map(([{ mark }, now]) => [mark.spot.id, now?.state ?? "gone"]),
+      looks.map(([{ mark }, now]) => [mark.target.id, now?.state ?? "gone"]),
     );
     const next = JSON.stringify(places);
     if (next !== told) {
@@ -120,8 +120,8 @@ export function markLayer({ host, finder, tell, moved, frameMoved }: Given) {
       place(false);
     },
     async goTo(id: string): Promise<void> {
-      const one = drawn.find(({ mark }) => mark.spot.id === id);
-      const found = one && finder.place(one.mark.spot.source, one.mark.spot.selector);
+      const one = drawn.find(({ mark }) => mark.target.id === id);
+      const found = one && finder.place(one.mark.target.source, one.mark.target.selector);
       if (!one || !found) {
         return;
       }

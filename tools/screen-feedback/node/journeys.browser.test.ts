@@ -33,9 +33,10 @@ const inBrowser = {
 
 // Why: a journey mostly waits, for a program that starts or for a page, so the places go side by side.
 suite("in every place", { concurrency: places.length }, () => {
-  for (const place of places) {
+  for (const [index, place] of places.entries()) {
+    const here = journeys.filter(({ isSameEverywhere }) => index === 0 || !isSameEverywhere);
     suite(place.name, () => {
-      for (const { name, go } of journeys) {
+      for (const { name, go } of here) {
         test(name, inBrowser, async () => {
           await using cleanUp = new AsyncDisposableStack();
           const { open, run, personFile } = await openLoop(cleanUp);

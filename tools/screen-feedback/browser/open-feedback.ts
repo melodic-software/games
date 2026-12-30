@@ -1,9 +1,9 @@
-import type { MovedMark, Places, Push, Snapshot } from "../core/contracts.ts";
+import type { MovedMark, Places, Push, SessionState } from "../core/contracts.ts";
 import { emptyState, merge, type State } from "../core/log.ts";
 import type { PageStyle } from "../core/page-colors.ts";
 import { knownComments } from "../core/query.ts";
+import { shownAfter } from "../core/session-state.ts";
 import { type Values, valuesAtStart } from "../core/settings.ts";
-import { shownAfter } from "../core/snapshot.ts";
 import {
   type FramesAround,
   type LeftBehind,
@@ -187,11 +187,11 @@ function stand(before: LeftBehind | undefined, over: AbortController): void {
     if (!known || signal.aborted) {
       return;
     }
-    const { snapshot, state } = known;
+    const { sessionState, state } = known;
     const isFirst = view === undefined;
     const isHeld = view !== undefined && isBusy(view);
-    const { tool: active, numberedComments, ...others } = snapshot;
-    const comments = knownComments({ state, unsent: snapshot.unsent, numberedComments });
+    const { tool: active, numberedComments, ...others } = sessionState;
+    const comments = knownComments({ state, unsent: sessionState.unsent, numberedComments });
     const shown = { ...others, state, comments, places, isLost };
     view = { ...shown, ...(active !== undefined && !isLost && { tool: active }) };
     if (isBusy(view) !== isHeld) {
@@ -219,10 +219,10 @@ function stand(before: LeftBehind | undefined, over: AbortController): void {
   async function passMoved(all: readonly MovedMark[]): Promise<void> {
     await Promise.all(all.map((one) => session.passMoved({ ...one, windowWidth: innerWidth })));
   }
-  function goTo(spot: string): void {
-    void marks.goTo(spot);
-    const spots = [...(view?.comments.values() ?? [])].flatMap(({ comment }) => comment.target);
-    const marked = spots.find(({ id }) => id === spot);
+  function goTo(target: string): void {
+    void marks.goTo(target);
+    const targets = [...(view?.comments.values() ?? [])].flatMap(({ comment }) => comment.target);
+    const marked = targets.find(({ id }) => id === target);
     const frame = marked && frameTo(marked, frames);
     frame?.scrollIntoView({ block: "nearest", behavior: "instant" });
   }
@@ -256,13 +256,16 @@ function stand(before: LeftBehind | undefined, over: AbortController): void {
         marks.tellMovedAgain();
         return;
       case "go-to":
-        goTo(push.spot);
+        goTo(push.target);
         return;
       case "style":
         theme?.hearFrame(push.shown);
         return;
-      case "snapshot":
-        known = { snapshot: push.snapshot, state: merge(emptyState, push.snapshot.facts) };
+      case "session-state":
+        known = {
+          sessionState: push.sessionState,
+          state: merge(emptyState, push.sessionState.facts),
+        };
         break;
       case "places":
         places = { ...places, ...push.places };
@@ -336,14 +339,14 @@ const isShortcut = ({ altKey, shiftKey, code }: KeyboardEvent, { shortcut }: Val
   altKey && shiftKey && code === `Key${shortcut.at(-1)}`;
 
 interface Known {
-  readonly snapshot: Snapshot;
+  readonly sessionState: SessionState;
   readonly state: State;
 }
 const knownAfter = (
-  { snapshot, state }: Known,
-  push: Exclude<Push, { type: "snapshot" }>,
+  { sessionState, state }: Known,
+  push: Exclude<Push, { type: "session-state" }>,
 ): Known => ({
-  snapshot: shownAfter(snapshot, push),
+  sessionState: shownAfter(sessionState, push),
   state: push.type === "fact" ? merge(state, [push.fact]) : state,
 });
 

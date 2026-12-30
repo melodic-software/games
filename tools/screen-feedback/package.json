@@ -13,6 +13,7 @@
     "test": "node --test --test-concurrency=4"
   },
   "dependencies": {
+    "@floating-ui/dom": "1.8.1",
     "@melodic-software/browser-launcher": "*",
     "@melodic-software/design-system": "*",
     "@melodic-software/localization": "*",

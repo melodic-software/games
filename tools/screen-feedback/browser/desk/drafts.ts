@@ -7,7 +7,7 @@ import {
   withAttachment,
   withoutFiles,
 } from "../../core/files.ts";
-import type { Comment, Moment, Reply } from "../../core/generated/feedback-log.ts";
+import type { Comment, Reply, Snapshot } from "../../core/generated/feedback-log.ts";
 import { Refused } from "../../core/refused.ts";
 import type { DocumentSession, LeftBehind, UnstoredFile } from "../../core/wire.ts";
 import { withWords, wordsOf } from "../../core/words.ts";
@@ -153,9 +153,9 @@ export function openDrafts(given: Given): OwnDrafts {
   function change(next: Draft): void {
     let { item } = next;
     if (item.motivation === "commenting" && !hasMark(item) && saysSomething(item)) {
-      const [spot] = item.target;
-      if (spot.state === undefined) {
-        item = { ...item, target: [{ ...spot, state: beginMoment() }] };
+      const [target] = item.target;
+      if (target.state === undefined) {
+        item = { ...item, target: [{ ...target, state: beginSnapshot() }] };
       }
     }
     set({ ...next, item });
@@ -163,12 +163,12 @@ export function openDrafts(given: Given): OwnDrafts {
       keep(item);
     }
   }
-  function beginMoment(mark?: Parameters<Pictures["begin"]>[0]): Moment {
-    const { moment, files } = pictures.begin(mark);
+  function beginSnapshot(mark?: Parameters<Pictures["begin"]>[0]): Snapshot {
+    const { snapshot, files } = pictures.begin(mark);
     for (const [id, file] of files) {
       unstored.set(id, file);
     }
-    return moment;
+    return snapshot;
   }
 
   async function leave(last: Draft): Promise<boolean> {
@@ -260,29 +260,29 @@ export function openDrafts(given: Given): OwnDrafts {
         void close();
         return;
       }
-      change({ item, ...(last && { spot: last.id }), ...(where && { where }) });
+      change({ item, ...(last && { target: last.id }), ...(where && { where }) });
     },
     mark({ mark, gesture, box, arrow, ...drawn }) {
       const where = { box, ...(arrow && { arrow }) };
-      lastWhere.set(mark.spot.id, where);
+      lastWhere.set(mark.target.id, where);
       const editing = draft?.item.motivation === "commenting" ? draft.item : undefined;
-      const spot = { ...mark.spot, state: beginMoment({ mark, ...drawn }) };
+      const target = { ...mark.target, state: beginSnapshot({ mark, ...drawn }) };
       const comment = withMark(
         editing,
-        { ...mark, spot },
+        { ...mark, target },
         { isJoining: gesture.isJoining || waitsFor === "mark" },
       );
       const last = draft;
       waitsFor = undefined;
-      change({ item: comment, spot: mark.spot.id, where });
+      change({ item: comment, target: mark.target.id, where });
       save();
       if (last && last.item.id !== comment.id) {
         void leave(last);
       }
     },
-    moved({ spot, ...where }) {
-      lastWhere.set(spot, where);
-      if (draft?.spot !== spot) {
+    moved({ target, ...where }) {
+      lastWhere.set(target, where);
+      if (draft?.target !== target) {
         return false;
       }
       draft = { ...draft, where };

@@ -24,7 +24,7 @@ export async function openSession(
   let state = merge(emptyState, facts);
   let { numberedComments } = stored;
   const unsent = new Map(stored.unsent.map((item) => [item.id, item]));
-  let presence: Presence = { isListening: false };
+  let presence: Presence = { isListening: false, lastHeard: timeNow() };
   const tabs = new Set<ReturnType<typeof newTab>>();
   let listener: PromiseWithResolvers<Heard> | undefined;
   let last: Promise<unknown> = Promise.resolve();
@@ -129,10 +129,12 @@ export async function openSession(
   const said = facts.flatMap((fact) => (fact.type === "sent" ? fact.batch.first.items : []));
   await storage.keepOnlyFiles(new Set([...said, ...unsent.values()].flatMap(filesOf)));
 
-  function agentWasHere(): void {
-    if (!listener) {
-      setPresence({ isListening: false, lastHeard: timeNow() });
-    }
+  function agentWasHere(step?: Presence["step"]): void {
+    setPresence({
+      isListening: listener !== undefined,
+      lastHeard: timeNow(),
+      ...(step && { step }),
+    });
   }
 
   return {
@@ -165,6 +167,7 @@ export async function openSession(
       };
     },
     agent: {
+      opens: () => agentWasHere(presence.step),
       read: async () => ({
         facts,
         numberedComments,
@@ -176,7 +179,7 @@ export async function openSession(
         listener?.resolve({ type: "replaced" });
         const own = Promise.withResolvers<Heard>();
         listener = own;
-        setPresence({ isListening: true });
+        agentWasHere();
         offerBatches();
         const stop = (): void => own.resolve({ type: "stopped" });
         signal.addEventListener("abort", stop, { once: true });
@@ -187,7 +190,7 @@ export async function openSession(
         signal.removeEventListener("abort", stop);
         if (listener === own) {
           listener = undefined;
-          agentWasHere();
+          agentWasHere(presence.step);
         }
         return heard;
       },
@@ -200,6 +203,7 @@ export async function openSession(
           });
           agentWasHere();
         }),
+      work: (words) => inOrder(async () => agentWasHere({ words, at: timeNow() })),
       answer: ([first, ...rest]) =>
         inOrder(async () => {
           const answered = (given: typeof first): Fact => ({

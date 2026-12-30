@@ -18,7 +18,7 @@ const draftsOver = (session: Pick<DocumentSession, "keep" | "keepFile" | "send">
       setWriting: () => undefined,
     } as Partial<DocumentSession> as DocumentSession,
     pictures: {
-      begin: () => ({ moment: undefined as never, files: new Map() }),
+      begin: () => ({ snapshot: undefined as never, files: new Map() }),
       take: () => Promise.reject(new Error("Nobody asks for one.")),
     },
     kept: () => undefined,

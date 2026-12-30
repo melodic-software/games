@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
 
-import { testServedSkill } from "../../test-support/skill-hygiene.mjs";
+import { testServedSkill } from "@melodic-software/mcp-skills/testing";
+
 import {
   CONFIG_ENV_VAR,
   createHostInspectServer,

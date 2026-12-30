@@ -46,7 +46,7 @@ type Fetching = Extract<FromDocument, { type: "read-file" | "picture" }>;
 
 const nameOfWorld = "screen-feedback";
 const isFirstPush = (told: ToDocument): boolean =>
-  told.type === "push" && told.push.type === "snapshot";
+  told.type === "push" && told.push.type === "session-state";
 
 type About = NonNullable<Mark["about"]>;
 const isElsewhere = (about: About): about is Exclude<About, { type: "TextualBody" }> =>
@@ -164,11 +164,11 @@ export async function putToolInto(
     ]);
     tellFrame(from, scope);
     const around = scope && { scope };
-    const { spot, about } = mark;
+    const { target, about } = mark;
     person.passMark({
       gesture,
       mark: {
-        spot: { ...spot, ...around },
+        target: { ...target, ...around },
         ...(about && { about: isElsewhere(about) ? { ...about, ...around } : about }),
       },
       ...whereFrom(place, made),
@@ -203,6 +203,8 @@ export async function putToolInto(
         return findFrame(from);
       case "used":
         return used();
+      case "check":
+        return;
       case "writing":
         return person.setWriting(asked.writing);
       case "tool":
@@ -210,9 +212,9 @@ export async function putToolInto(
       case "mark":
         return passMark(from, asked.made);
       case "moved": {
-        const { spot, windowWidth } = asked.moved;
+        const { target, windowWidth } = asked.moved;
         const place = await placed(from, windowWidth);
-        return person.passMoved({ spot, ...whereFrom(place, asked.moved) });
+        return person.passMoved({ target, ...whereFrom(place, asked.moved) });
       }
       case "frame-moved":
         return person.passFrameMoved();
@@ -221,7 +223,7 @@ export async function putToolInto(
       case "places":
         return person.passPlaces(asked.places);
       case "go-to":
-        return person.goTo(asked.spot);
+        return person.goTo(asked.target);
       case "set":
         return person.set(asked.name, asked.value);
       case "keep":

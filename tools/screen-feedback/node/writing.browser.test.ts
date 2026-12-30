@@ -5,7 +5,7 @@ import { findNewestChromium } from "@melodic-software/browser-launcher/newest-ch
 import type { Page } from "playwright-core";
 
 import { limits } from "../core/limits.ts";
-import { openLoop } from "./fixtures/loop.ts";
+import { openLoop, openWholeLoop } from "./fixtures/loop.ts";
 import { type Person, personAt } from "./fixtures/person.ts";
 import { heardBy } from "./fixtures/places.ts";
 
@@ -87,7 +87,7 @@ const rewrite = (page: Page, isClosed: boolean): Promise<void> =>
 
 test("a page that writes itself anew keeps the tool and the words", inBrowser, async () => {
   await using cleanUp = new AsyncDisposableStack();
-  const { open, run, kill } = await openLoop(cleanUp);
+  const { open, run, kill } = await openWholeLoop(cleanUp);
   const page = await open("/page");
   await (await personAt(page)).press("Say what you want");
   await page.keyboard.type("One");
@@ -107,7 +107,7 @@ test("a page that writes itself anew keeps the tool and the words", inBrowser, a
   for (const isClosed of [true, false]) {
     await rewrite(page, isClosed);
     await page.waitForSelector("[data-screen-feedback]");
-    await (await personAt(page)).sees("No agent yet");
+    await (await personAt(page)).sees("No agent is listening");
     await page.keyboard.type(isClosed ? " two" : " three");
   }
   assert.equal(await (await personAt(page)).words(field), "One and two three");
@@ -196,6 +196,67 @@ test("words that are dictated may come after the key", inBrowser, async () => {
   await person.sees("Add");
 });
 
+test("after the comment on the whole page the next one is typed at once", inBrowser, async () => {
+  await using cleanUp = new AsyncDisposableStack();
+  const { open } = await openLoop(cleanUp);
+  const page = await open("/page");
+  const person = await personAt(page);
+  await person.press("Say what you want");
+  await person.write("One");
+  await page.keyboard.press("Control+Enter");
+  await person.sees("Sent");
+  await person.write("Two");
+  assert.equal(await person.words(field), "Two");
+});
+
+test("words that are dictated may come after a click on Send all", inBrowser, async () => {
+  await using cleanUp = new AsyncDisposableStack();
+  const { open } = await openLoop(cleanUp);
+  const page = await open("/page");
+  const person = await personAt(page);
+  await person.press("Point");
+  await markIn(page, person, "#save");
+  await page.keyboard.insertText("Some sort of activity");
+  await person.press("Send all");
+  await person.sees("Sent");
+  await page.keyboard.insertText("indicator");
+  assert.equal(await person.words("Reply"), "indicator");
+  await page.keyboard.press("Control+Enter");
+  await person.seesNoLonger("Add");
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+
+  await person.press("Say what you want");
+  await page.keyboard.insertText("The whole page");
+  await person.press("Send all");
+  await page.keyboard.insertText("is slow");
+  assert.match(
+    (await person.look((root) =>
+      [...root.querySelectorAll("textarea")].map(({ value }) => value).join(""),
+    )) ?? "",
+    /is slow$/,
+  );
+});
+
+test("words that are dictated may come after Send all by key", inBrowser, async () => {
+  await using cleanUp = new AsyncDisposableStack();
+  const { open } = await openLoop(cleanUp);
+  const page = await open("/page");
+  const person = await personAt(page);
+  await person.press("Say what you want");
+  await page.keyboard.insertText("The whole page");
+  await person.sees("Send all");
+  const isAtSend = (): Promise<boolean> =>
+    person.look((root) => root.activeElement?.textContent === "Send all");
+  for (let steps = 0; steps < 20 && !(await isAtSend()); steps += 1) {
+    await page.keyboard.press("Tab");
+  }
+  await page.keyboard.press("Enter");
+  await person.sees("Sent");
+  await page.keyboard.insertText("is slow");
+  assert.equal(await person.words("Reply"), "is slow");
+});
+
 test("a press that began in the tool marks nothing", inBrowser, async () => {
   await using cleanUp = new AsyncDisposableStack();
   const { open, run } = await openLoop(cleanUp);
@@ -228,7 +289,7 @@ test("a press that began in the tool marks nothing", inBrowser, async () => {
 
 test("what is written while nobody can keep it is not lost", inBrowser, async () => {
   await using cleanUp = new AsyncDisposableStack();
-  const { open, run, kill } = await openLoop(cleanUp);
+  const { open, run, kill } = await openWholeLoop(cleanUp);
   const page = await open("/page");
   const person = await personAt(page);
   const isHeld = (): Promise<boolean> =>
@@ -265,7 +326,7 @@ test("what is written while nobody can keep it is not lost", inBrowser, async ()
 
 test("a program that slept keeps what was written meanwhile", inBrowser, async () => {
   await using cleanUp = new AsyncDisposableStack();
-  const { open, run, signal } = await openLoop(cleanUp);
+  const { open, run, signal } = await openWholeLoop(cleanUp);
   const person = await personAt(await open("/page"));
   await person.press("Say what you want");
   signal("SIGSTOP");

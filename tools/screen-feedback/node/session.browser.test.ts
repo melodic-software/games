@@ -8,10 +8,11 @@ import { setTimeout } from "node:timers/promises";
 
 import { browserNamed } from "@melodic-software/browser-launcher";
 import { findNewestChromium } from "@melodic-software/browser-launcher/newest-chromium.ts";
+import type { Page } from "playwright-core";
 
 import { callProcess } from "./call-process.ts";
 import { storeIn } from "./find-store.ts";
-import { openLoop } from "./fixtures/loop.ts";
+import { openLoop, openWholeLoop } from "./fixtures/loop.ts";
 import { servePages } from "./fixtures/pages.ts";
 import { type Person, personAt } from "./fixtures/person.ts";
 import { runProcess } from "./process.ts";
@@ -25,15 +26,77 @@ async function say(person: Person, words: string): Promise<void> {
   await person.press("Say what you want");
   await person.write(words);
 }
+async function minutesPass(page: Page, minutes: number): Promise<void> {
+  const browser = await page.context().newCDPSession(page);
+  const isOver = new Promise((resolve) => {
+    browser.once("Emulation.virtualTimeBudgetExpired", resolve);
+  });
+  const budget = minutes * 60_000;
+  await browser.send("Emulation.setVirtualTimePolicy", { policy: "advance", budget });
+  await isOver;
+}
 async function sendAll(person: Person): Promise<void> {
   await person.sees("Send all");
   await person.press("Send all");
   await person.seesNoLonger("Send all");
 }
 
+test("a program that is gone is noticed by itself", inBrowser, async () => {
+  await using cleanUp = new AsyncDisposableStack();
+  const { open, run, kill } = await openWholeLoop(cleanUp);
+  const page = await open("/page");
+  const person = await personAt(page);
+  void run(["listen"]);
+  await person.sees("Agent is listening");
+  await kill();
+  await minutesPass(page, 2);
+  await person.sees("Not connected\nAsk the agent to open the page again");
+  assert.equal((await run(["comments"])).exitCode, 3);
+});
+
+test("the page says itself how long ago something was", inBrowser, async () => {
+  await using cleanUp = new AsyncDisposableStack();
+  const { open, run } = await openLoop(cleanUp);
+  const page = await open("/page");
+  const person = await personAt(page);
+  await run(["working", "Running all tests"]);
+  await person.sees("Agent is working\nRunning all tests");
+  await minutesPass(page, 3);
+  await person.sees("Agent is working · ");
+  assert.deepEqual(await person.hears(), ["Agent is working. Running all tests"]);
+  await minutesPass(page, 4);
+  await person.sees("Agent is silent · ");
+  await person.sees("Last: Running all tests");
+  await minutesPass(page, 180);
+  await person.sees("Agent is silent · 3 hr");
+});
+
+test(
+  "a program that hangs is noticed as soon as the person comes to the panel",
+  inBrowser,
+  async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const { open, run, signal } = await openWholeLoop(cleanUp);
+    const page = await open("/page");
+    const person = await personAt(page);
+    await person.sees("No agent is listening");
+    signal("SIGSTOP");
+    cleanUp.defer(() => signal("SIGCONT"));
+    const { x, y } = await person.look((root) => {
+      const box = root.querySelector(".presence")?.getBoundingClientRect() ?? new DOMRect();
+      return { x: box.x + 5, y: box.y + 5 };
+    });
+    await page.mouse.move(x, y);
+    await person.sees("Not connected");
+    signal("SIGCONT");
+    await person.sees("No agent is listening");
+    assert.equal((await run(["comments"])).exitCode, 0);
+  },
+);
+
 test("a session that was killed at any step goes on with the next open", inBrowser, async () => {
   await using cleanUp = new AsyncDisposableStack();
-  const { open, run, kill } = await openLoop(cleanUp);
+  const { open, run, kill } = await openWholeLoop(cleanUp);
   const goOn = async (): Promise<{
     person: Person;
     unfinished: { comment: string }[];
@@ -186,6 +249,9 @@ test("the session ends some time after its last page was closed", inBrowser, asy
   cleanUp.defer(async () => void (await callProcess(store, { word: "close" })));
   const [page] = browser.contexts().flatMap((context) => context.pages());
   await page?.close();
-  const isOver = await Promise.race([running.then(() => true), setTimeout(10_000, false)]);
+  const isOver = await Promise.race([
+    running.then(() => true),
+    setTimeout(10_000, false, { ref: false }),
+  ]);
   assert.equal(isOver, true);
 });

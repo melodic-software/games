@@ -7,12 +7,12 @@ import type {
   Push,
   Writing,
 } from "./contracts.ts";
-import type { Comment, Reply, Spot } from "./generated/feedback-log.ts";
+import type { Comment, Reply, Target } from "./generated/feedback-log.ts";
 import type { Reason } from "./refused.ts";
 import type { Size } from "./shapes.ts";
 
 /** The elements that show a document in a frame, the nearest first. */
-export type FramesAround = Exclude<NonNullable<Spot["scope"]>, string>;
+export type FramesAround = Exclude<NonNullable<Target["scope"]>, string>;
 export type FrameHere = FramesAround[number];
 
 /** The box is where the document of the mark sees it. Whoever knows where that document is turns it into one of the page. */
@@ -26,6 +26,7 @@ export interface MovedHere extends MovedMark {
 export type Asked =
   | { readonly type: "open"; readonly isLate: boolean }
   | { readonly type: "used" }
+  | { readonly type: "check" }
   | { readonly type: "writing"; readonly writing?: Writing }
   | { readonly type: "tool"; readonly tool?: string }
   | { readonly type: "mark"; readonly made: MadeHere }
@@ -33,7 +34,7 @@ export type Asked =
   | { readonly type: "frame-moved" }
   | { readonly type: "style"; readonly shown: FrameStyle }
   | { readonly type: "places"; readonly places: Places }
-  | { readonly type: "go-to"; readonly spot: string }
+  | { readonly type: "go-to"; readonly target: string }
   | { readonly type: "set"; readonly name: string; readonly value?: unknown }
   | { readonly type: "keep"; readonly item: Comment | Reply }
   | { readonly type: "drop"; readonly id: string }
@@ -82,6 +83,10 @@ export interface Names {
 export interface DocumentSession
   extends Omit<PersonSession, "passMark" | "passMoved" | "keepFile" | "readFile"> {
   passMark(made: MadeHere): void;
+  /** The person looks at this tab. The answer also says whether the program is still there. */
+  used(): void;
+  /** Asks only whether the program is still there. */
+  check(): void;
   /** Settles when it was passed on, so that a page that scrolls does not send more than arrives. */
   passMoved(moved: MovedHere): Promise<void>;
   keepFile(id: string, file: UnstoredFile): Promise<void>;

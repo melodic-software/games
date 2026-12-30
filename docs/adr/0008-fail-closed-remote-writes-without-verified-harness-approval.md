@@ -22,4 +22,4 @@ Starting a run is exempt only in a read-only, opt-in report-only verify (sandbox
 
 ## Confirmation
 
-- [`packages/harness-registrar/src/safety.test.ts`](../../packages/harness-registrar/src/safety.test.ts), [`scripts/custom-launch.test.mjs`](../../scripts/custom-launch.test.mjs), [`servers/cloud-delegate/src/placement-policy.test.ts`](../../servers/cloud-delegate/src/placement-policy.test.ts), [`servers/sql-server/test/mcp/annotations.test.mjs`](../../servers/sql-server/test/mcp/annotations.test.mjs).
+- [`packages/harness-registrar/src/safety.test.ts`](../../packages/harness-registrar/src/safety.test.ts), [`scripts/custom-launch.test.mjs`](../../scripts/custom-launch.test.mjs), [`servers/cloud-agent/src/placement-policy.test.ts`](../../servers/cloud-agent/src/placement-policy.test.ts), [`servers/sql-server/test/mcp/annotations.test.mjs`](../../servers/sql-server/test/mcp/annotations.test.mjs).

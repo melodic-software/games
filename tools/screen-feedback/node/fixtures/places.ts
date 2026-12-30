@@ -53,7 +53,7 @@ export const places: readonly Place[] = [
     path: "/game",
     thing: async () => ({ x: 400, y: 300 }),
     other: async () => ({ x: 200, y: 560 }),
-    about: /^a spot in #game$/,
+    about: /^a point in #game$/,
     heardOfMark: [],
     document: (page) => page.mainFrame(),
   },

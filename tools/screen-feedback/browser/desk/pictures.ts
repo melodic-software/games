@@ -1,6 +1,6 @@
 import { newId, timeNow } from "../../core/annotation.ts";
 import type { Box, FrameMark } from "../../core/contracts.ts";
-import type { Moment } from "../../core/generated/feedback-log.ts";
+import type { Snapshot } from "../../core/generated/feedback-log.ts";
 import { Refused } from "../../core/refused.ts";
 import type { DocumentSession, UnstoredFile } from "../../core/wire.ts";
 import { addressHere } from "../surface/describe.ts";
@@ -20,9 +20,9 @@ interface Part {
   readonly mark?: Drawn | undefined;
 }
 export interface Pictures {
-  /** The moment itself is there at once, its pictures come after it. */
+  /** The snapshot itself is there at once, its pictures come after it. */
   begin(mark?: Omit<FrameMark, "gesture" | "box">): {
-    readonly moment: Moment;
+    readonly snapshot: Snapshot;
     readonly files: ReadonlyMap<string, UnstoredFile>;
   };
   /** What the person asks for: a part of the window, or all of it. */
@@ -89,22 +89,22 @@ export function openPictures({ session, host, signal }: Given): Pictures {
         files.set(id, { name, content });
         return id;
       }
-      const moment: Moment = {
+      const snapshot: Snapshot = {
         type: "TimeState",
         id: newId(),
         sourceDate: timeNow(),
         "sf:unmarked": file("page.png", {}),
         ...(mark && { "sf:marked": file("page-with-mark.png", { mark }) }),
-        "sf:moment": {
+        "sf:snapshot": {
           address: addressHere(),
           window: { width: innerWidth, height: innerHeight, pixelRatio: devicePixelRatio },
-          ...(mark?.frame && { frame: { address: mark.mark.spot.source, ...mark.frame } }),
+          ...(mark?.frame && { frame: { address: mark.mark.target.source, ...mark.frame } }),
         },
       };
       void Promise.allSettled([...files.values()].map(({ content }) => content)).then(async () =>
         (await picture.catch(() => undefined))?.image.close(),
       );
-      return { moment, files };
+      return { snapshot, files };
     },
     async take({ withMarks, area }) {
       const picture = await takeNow(withMarks);

@@ -167,14 +167,7 @@ describe("mcp-register CLI", () => {
   it("fails closed on unverified harnesses for raw CLI commands unless --read-only or --unsafe-allow-unverified-write is set", async () => {
     for (const rawArgs of [
       ["--name", "miro", "--", "node", "/srv/miro/index.js"],
-      [
-        "--name",
-        "cloud-delegate",
-        "--",
-        "node",
-        "/srv/cloud-delegate/index.js",
-        "--allow-dispatch",
-      ],
+      ["--name", "cloud-agent", "--", "node", "/srv/cloud-agent/index.js", "--allow-dispatch"],
     ]) {
       const blocked = makeIo();
       const blockedCode = await runCli(["register", "--harness", "codex", ...rawArgs], blocked.io);
@@ -361,7 +354,7 @@ describe("mcp-register CLI", () => {
     }
 
     describe("descriptor wrappers", () => {
-      const wrapper = ["--wrapper", "env CLOUD_DELEGATE_DISPATCH_ENABLED=true"];
+      const wrapper = ["--wrapper", "env CLOUD_AGENT_DISPATCH_ENABLED=true"];
       const wrapped = [...fromStdin, ...wrapper];
       const unsafe = "--unsafe-allow-unverified-write";
 
@@ -421,7 +414,7 @@ describe("mcp-register CLI", () => {
         assert.match(claimed.getStderr(), attestation);
         assert.deepEqual(claimed.execCalls[0]?.args.slice(-3), [
           "env",
-          "CLOUD_DELEGATE_DISPATCH_ENABLED=true",
+          "CLOUD_AGENT_DISPATCH_ENABLED=true",
           "node",
         ]);
 

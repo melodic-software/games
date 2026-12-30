@@ -5,6 +5,7 @@ import { json } from "node:stream/consumers";
 import { stripVTControlCharacters } from "node:util";
 
 import { withoutSecrets } from "../core/address.ts";
+import { minuteMilliseconds, patienceMinutes } from "../core/agent-now.ts";
 import type { NewAnswer, Some } from "../core/annotation.ts";
 import type { AgentSession } from "../core/contracts.ts";
 import { forAgent } from "../core/for-agent.ts";
@@ -19,7 +20,6 @@ import { exitCodes, type Request, type Response, refusal, type Said } from "./re
 import { settingsFiles } from "./settings-files.ts";
 import { windowOfPerson } from "./window.ts";
 
-const minuteMilliseconds = 60_000;
 const secondMilliseconds = 1000;
 
 /** What the program tells the command that started it. */
@@ -111,6 +111,19 @@ const aboutTexts =
 const noPage = "No page is open, so the person sees nothing new until one is opened again.";
 const notOnWindows =
   "Programs of Windows, such as one for dictation, may not be able to write into it.";
+const aboutSteps = `The person sees what you do, so say each step in words: answer c1 working "Reading the styles", or working "Running all tests" for what belongs to no single comment. After ${patienceMinutes} minutes without a sign they see that you are silent. When all is answered, listen again: until then they see that no agent is listening.`;
+
+// Why: an agent that listens in the middle of its work would wait there, and the person with it.
+function nextOf(tell: ReturnType<typeof forAgent>): readonly string[] {
+  const mine = tell.unfinished().filter(({ status }) => status !== "question");
+  const begun = mine.find(({ status }) => status === "working");
+  const [first] = mine;
+  if (begun) {
+    return ["answer", begun.comment ?? "", "done"];
+  }
+  return first ? ["answer", first.comment ?? "", "working"] : ["listen"];
+}
+
 const whyEnded = {
   noPage: "No page was open any more.",
   closed: "The session was closed.",
@@ -124,6 +137,7 @@ function handlerOf({ agent, settings, window, ended, pathOf }: Parts): Handle {
   };
 
   async function open(address: string, join?: string): Promise<Response> {
+    agent.opens();
     const { unsentCount, isEditorOpen, tell } = await now();
     const shown = window.address();
     if (join !== undefined && !window.canJoin(join)) {
@@ -185,8 +199,14 @@ function handlerOf({ agent, settings, window, ended, pathOf }: Parts): Handle {
   async function acknowledge(batch: string): Promise<Response> {
     await agent.acknowledge(batch);
     const { tell } = await now();
-    const [first = "", ...others] = tell.commentsOf(batch);
-    return done({ acknowledged: batch, comments: [first, ...others] }, "answer", first, "working");
+    const comments = tell.commentsOf(batch);
+    return done({ acknowledged: batch, comments, note: aboutSteps }, ...nextOf(tell));
+  }
+
+  async function work(words: string): Promise<Response> {
+    await agent.work(words);
+    const { tell } = await now();
+    return done({ shown: words, unfinished: tell.unfinished(), ...toolNow() }, ...nextOf(tell));
   }
 
   async function answer(said: Some<Said>): Promise<Response> {
@@ -207,7 +227,7 @@ function handlerOf({ agent, settings, window, ended, pathOf }: Parts): Handle {
         ...(window.address() === undefined && { note: noPage }),
         ...toolNow(),
       },
-      "listen",
+      ...nextOf(tell),
     );
   }
 
@@ -238,6 +258,8 @@ function handlerOf({ agent, settings, window, ended, pathOf }: Parts): Handle {
         return listen(request.seconds, gone);
       case "ack":
         return acknowledge(request.batch);
+      case "working":
+        return work(request.words);
       case "answer":
         return answer(request.answers);
       case "comments":

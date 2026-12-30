@@ -42,9 +42,9 @@ export function shapeOf(svg: string): Shape | undefined {
       };
 }
 
-export function kindOf({ points, isClosed }: Shape): "spot" | "rectangle" | "drawing" {
+export function kindOf({ points, isClosed }: Shape): "point" | "rectangle" | "drawing" {
   if (points.length === 1) {
-    return "spot";
+    return "point";
   }
   return isClosed ? "rectangle" : "drawing";
 }

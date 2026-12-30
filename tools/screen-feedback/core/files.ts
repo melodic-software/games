@@ -1,4 +1,4 @@
-import type { Answer, Comment, Moment, Reply } from "./generated/feedback-log.ts";
+import type { Answer, Comment, Reply, Snapshot } from "./generated/feedback-log.ts";
 
 type Item = Comment | Reply;
 type Part = (Answer | Item)["body"][number];
@@ -28,16 +28,16 @@ export const withAttachment = <One extends Item>(item: One, attachment: Attachme
   body: [...item.body, attachment],
 });
 
-type Spots = Comment["target"][number];
+type Target = Comment["target"][number];
 const pictures = ["sf:unmarked", "sf:marked"] as const;
-export const momentsOf = (item: Item): Moment[] =>
-  (item.target as readonly (string | Spots)[]).flatMap((one) =>
+export const snapshotsOf = (item: Item): Snapshot[] =>
+  (item.target as readonly (string | Target)[]).flatMap((one) =>
     typeof one === "object" && typeof one.state === "object" ? [one.state] : [],
   );
 /** The ids of all files that belong to it. */
 export const filesOf = (item: Item): string[] => [
   ...attachmentsOf(item).map(({ id }) => id),
-  ...momentsOf(item).flatMap((moment) => pictures.flatMap((name) => moment[name] ?? [])),
+  ...snapshotsOf(item).flatMap((snapshot) => pictures.flatMap((name) => snapshot[name] ?? [])),
 ];
 
 /** The same without these files, because they are not there, or not yet. */
@@ -45,16 +45,16 @@ export function withoutFiles<One extends Item>(item: One, gone: { has(id: string
   if (!filesOf(item).some((id) => gone.has(id))) {
     return item;
   }
-  const withoutPictures = (moment: Moment): Moment => {
-    const kept = { ...moment };
-    for (const name of pictures.filter((one) => gone.has(moment[one] ?? ""))) {
+  const withoutPictures = (snapshot: Snapshot): Snapshot => {
+    const kept = { ...snapshot };
+    for (const name of pictures.filter((one) => gone.has(snapshot[one] ?? ""))) {
       delete kept[name];
     }
     return kept;
   };
   return {
     ...item,
-    target: (item.target as readonly (string | Spots)[]).map((one) =>
+    target: (item.target as readonly (string | Target)[]).map((one) =>
       typeof one === "object" && typeof one.state === "object"
         ? { ...one, state: withoutPictures(one.state) }
         : one,

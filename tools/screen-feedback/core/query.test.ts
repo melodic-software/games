@@ -10,7 +10,7 @@ import {
   numbered,
   reply,
   sent,
-  takenBack,
+  withdrawn,
 } from "./fixtures/conversation.ts";
 import { emptyState, merge, type Thread } from "./log.ts";
 import { isUnfinished, knownComments, threadsThatLeft, waitingBatches } from "./query.ts";
@@ -46,11 +46,27 @@ test("a new agent learns what an earlier one left", () => {
   );
 });
 
+test("a new agent takes over what is read, in work or a question", () => {
+  const left = merge(emptyState, [
+    sent(10, comment(1, "Wider"), comment(2, "Slow"), comment(3, "Blue"), comment(4, "Old")),
+    acknowledged(10),
+    answered(11, { comment: 2, batch: 10 }, "working"),
+    answered(12, { comment: 3, batch: 10 }, "question"),
+    answered(13, { comment: 4, batch: 10 }, "done"),
+  ]);
+  const known = knownComments({ state: left, unsent: [], numberedComments: numbered(1, 2, 3, 4) });
+  const unfinished = [...known.values()].filter(isUnfinished);
+  assert.deepEqual(
+    unfinished.map(({ status }) => status),
+    ["received", "working", "question"],
+  );
+});
+
 test("a finished conversation leaves with the next batch and comes back with news", () => {
   assert.deepEqual(idsOf(threadsThatLeft(state)), [id(1), id(6)]);
   const news = merge(state, [answered(50, { comment: 1, batch: 10 }, "done")]);
   assert.deepEqual(idsOf(threadsThatLeft(news)), [id(6)]);
-  const back = merge(news, [sent(60, comment(3, "Blue", takenBack))]);
+  const back = merge(news, [sent(60, comment(3, "Blue", withdrawn))]);
   assert.deepEqual(idsOf(threadsThatLeft(back)), [id(1), id(6)]);
   assert.deepEqual(idsOf(threadsThatLeft(merge(back, [sent(61, comment(7, "Next"))]))), [
     id(1),

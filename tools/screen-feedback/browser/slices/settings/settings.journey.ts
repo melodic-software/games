@@ -27,7 +27,7 @@ export const settingsJourney: Journey = {
     const second = await popup;
     await second.waitForSelector("[data-screen-feedback]");
     const other = await personAt(second);
-    await other.sees("No agent yet");
+    await other.sees("No agent is listening");
     // Why: a browser paints a page behind another one only once in a second.
     await page.bringToFront();
     const normal = await person.textSize();

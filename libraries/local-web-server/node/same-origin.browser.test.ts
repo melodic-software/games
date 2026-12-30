@@ -13,7 +13,7 @@ import { newFolder, serve, withNetwork } from "./fixtures/ask.ts";
 import { putSmallPage } from "./fixtures/small-page.ts";
 import { fileAt, pagesFrom } from "./index.ts";
 
-const attack = readFileSync(join(import.meta.dirname, "fixtures/attack.html"));
+const attack = readFileSync(join(import.meta.dirname, "fixtures/attack.html"), "utf8");
 let repository = import.meta.dirname;
 while (!existsSync(join(repository, "package-lock.json"))) {
   repository = dirname(repository);
@@ -44,7 +44,7 @@ describe("in a real browser", withNetwork, () => {
       );
     }
     response.setHeader("content-type", "text/html");
-    response.end(attack);
+    response.end(attack.replace("{target}", ours));
   });
 
   before(async () => {
@@ -70,7 +70,7 @@ describe("in a real browser", withNetwork, () => {
   test("Another page read or changed something here.", async (context) => {
     const { port } = others.address() as AddressInfo;
     for (const name of ["localhost", "127.0.0.1"]) {
-      if (!(await errorsInBrowser(`http://${name}:${port}/?target=${ours}`))) {
+      if (!(await errorsInBrowser(`http://${name}:${port}/`))) {
         context.skip("There is no browser here");
         return;
       }

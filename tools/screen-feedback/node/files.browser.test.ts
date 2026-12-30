@@ -8,7 +8,7 @@ import { findNewestChromium } from "@melodic-software/browser-launcher/newest-ch
 import type { Page } from "playwright-core";
 
 import { limits } from "../core/limits.ts";
-import { openLoop } from "./fixtures/loop.ts";
+import { openLoop, openWholeLoop } from "./fixtures/loop.ts";
 import { type Person, personAt } from "./fixtures/person.ts";
 import { seePicture } from "./fixtures/picture.ts";
 
@@ -38,7 +38,7 @@ test(
   inBrowser,
   async () => {
     await using cleanUp = new AsyncDisposableStack();
-    const { open, run, folder, browser } = await openLoop(cleanUp);
+    const { open, ask, folder, browser } = await openLoop(cleanUp);
     const page = await open("/page");
     let downloads = 0;
     page.on("download", () => {
@@ -53,7 +53,7 @@ test(
     await person.sees("largest.bin");
     await page.keyboard.press("Control+Enter");
     await person.sees("Sent");
-    const [sent] = (await run(["listen", "--for", "1"])).answer.batches[0].comments;
+    const [sent] = (await ask({ word: "listen" })).batches[0].comments;
     assert.deepEqual([sent.words, sent.files.length, sent.files[0].name], ["", 1, "largest.bin"]);
     assert.ok(
       readFileSync(sent.files[0].path).equals(readFileSync(largest)),
@@ -73,10 +73,9 @@ test(
     await page.keyboard.press("Control+V");
     await person.sees("image.png");
     await person.seesNoLonger("Saving file");
-    await person.seesNoLonger("Saving file");
     await page.keyboard.press("Control+Enter");
     await person.seesNoLonger("Add");
-    const { messages: said } = (await run(["comments", "c1"])).answer.comment;
+    const { messages: said } = (await ask({ word: "comments", comment: "c1" })).comment;
     const [pasted] = said.at(-1).files;
     const { width, height } = await seePicture(browser, pasted.path);
     assert.deepEqual(
@@ -92,7 +91,7 @@ test(
     await person.sees("a list.txt");
     await person.press("Send all");
     await person.seesNoLonger("Not sent");
-    const [note] = (await run(["comments", "c2"])).answer.comment.files;
+    const [note] = (await ask({ word: "comments", comment: "c2" })).comment.files;
     assert.equal(readFileSync(note.path, "utf8"), "One\nTwo");
     assert.match(note.path, /a list\.txt$/);
     assert.equal(downloads, 0);
@@ -101,7 +100,7 @@ test(
 
 test("neither words nor files are lost when the program or the page ends", inBrowser, async () => {
   await using cleanUp = new AsyncDisposableStack();
-  const { open, run, folder, kill } = await openLoop(cleanUp);
+  const { open, ask, folder, kill } = await openWholeLoop(cleanUp);
   const page = await open("/page");
   const first = await personAt(page);
   const [plan, data] = [join(folder, "plan.txt"), join(folder, "data.csv")];
@@ -124,7 +123,7 @@ test("neither words nor files are lost when the program or the page ends", inBro
   assert.equal(await person.words("Comment"), "See both");
   await person.press("Send now");
   await person.sees("Sent");
-  const { files } = (await run(["comments", "c1"])).answer.comment;
+  const { files } = (await ask({ word: "comments", comment: "c1" })).comment;
   const contents = files.map(({ path }: { path: string }) => readFileSync(path, "utf8"));
   assert.deepEqual(contents, ["The plan", "a,b"]);
 });
@@ -150,7 +149,7 @@ test("the keys stay under the pointer while a file is kept", inBrowser, async ()
 
 test("a comment that is opened again too early keeps its file", inBrowser, async () => {
   await using cleanUp = new AsyncDisposableStack();
-  const { open, run, folder } = await openLoop(cleanUp);
+  const { open, ask, folder } = await openLoop(cleanUp);
   const page = await open("/page");
   const person = await personAt(page);
   const large = join(folder, "large.bin");
@@ -166,7 +165,7 @@ test("a comment that is opened again too early keeps its file", inBrowser, async
   await person.write(" two");
   await page.keyboard.press("Control+Enter");
   await person.sees("Sent");
-  const { words, files } = (await run(["comments", "c1"])).answer.comment;
+  const { words, files } = (await ask({ word: "comments", comment: "c1" })).comment;
   assert.deepEqual([words, files?.length], ["One two", 1]);
 });
 
@@ -189,7 +188,7 @@ test("a file that misses the field does not take the place of the page", inBrows
 
 test("a folder cannot come along, and the person is told", inBrowser, async () => {
   await using cleanUp = new AsyncDisposableStack();
-  const { open, run, folder } = await openLoop(cleanUp);
+  const { open, ask, folder } = await openLoop(cleanUp);
   const page = await open("/page");
   const person = await personAt(page);
   mkdirSync(join(folder, "drafts"));
@@ -200,6 +199,6 @@ test("a folder cannot come along, and the person is told", inBrowser, async () =
   await person.sees("drafts is unreadable");
   await person.press("Send now");
   await person.sees("Sent");
-  const { words, files } = (await run(["comments", "c1"])).answer.comment;
+  const { words, files } = (await ask({ word: "comments", comment: "c1" })).comment;
   assert.deepEqual([words, files], ["All of these", undefined]);
 });

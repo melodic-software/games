@@ -37,13 +37,19 @@ export interface FileToKeep {
   readonly content: AsyncIterable<Uint8Array>;
 }
 
-export type Presence =
-  { readonly isListening: true } | { readonly isListening: false; readonly lastHeard?: string };
+/** What only the running program knows of the agent. The rest follows from the facts. */
+export interface Presence {
+  readonly isListening: boolean;
+  /** When an agent last did anything here. One has always been here: it opened the page. */
+  readonly lastHeard: string;
+  /** What the agent does now, when it belongs to no single comment. It ends when the agent says something else or begins to listen. */
+  readonly step?: { readonly words: string; readonly at: string };
+}
 /** What the person is writing. */
 export interface Writing {
   readonly item: Comment | Reply;
 }
-export interface Snapshot extends Stored {
+export interface SessionState extends Stored {
   readonly presence: Presence;
   /** What is in the editor of this tab, with the words that it had when its marks last changed. */
   readonly writing?: Writing;
@@ -62,7 +68,7 @@ export interface Box {
  * stands there, but nothing says that it is still what was marked.
  */
 export type PlaceState = "shown" | "hidden" | "unsure" | "gone";
-/** Where the marks of one document are now, by the ids of their spots. */
+/** Where the marks of one document are now, by the ids of their targets. */
 export type Places = Readonly<Record<string, PlaceState>>;
 /** Where a mark is in the outermost document. */
 export interface Where {
@@ -86,18 +92,18 @@ export interface FrameMark extends Where {
   /** Its document, when that is a frame. */
   readonly frame?: Size;
 }
-/** A mark of the comment in the editor, by the id of its spot, after something on the page moved. */
+/** A mark of the comment in the editor, by the id of its target, after something on the page moved. */
 export interface MovedMark extends Where {
-  readonly spot: string;
+  readonly target: string;
 }
 /** How a page in a frame looks, for the document around it. The person may see little else than the frame. */
 export interface FrameStyle {
   readonly frame: FrameHere;
   readonly style: PageStyle;
 }
-/** A snapshot comes first. Each later push changes one part of it. */
+/** The state of the session comes first. Each later push changes one part of it. */
 export type Push =
-  | { readonly type: "snapshot"; readonly snapshot: Snapshot }
+  | { readonly type: "session-state"; readonly sessionState: SessionState }
   | { readonly type: "fact"; readonly fact: Fact }
   | { readonly type: "kept"; readonly item: Comment | Reply }
   | { readonly type: "dropped"; readonly id: string }
@@ -105,7 +111,7 @@ export type Push =
   | { readonly type: "presence"; readonly presence: Presence }
   | { readonly type: "editor"; readonly writing?: Writing }
   | { readonly type: "places"; readonly places: Places }
-  | { readonly type: "go-to"; readonly spot: string }
+  | { readonly type: "go-to"; readonly target: string }
   | { readonly type: "tool"; readonly tool?: string }
   | { readonly type: "mark"; readonly made: FrameMark }
   | { readonly type: "moved"; readonly moved: MovedMark }
@@ -131,10 +137,10 @@ export interface PersonSession {
   /** From each document to the one with the panel. */
   passPlaces(places: Places): void;
   /** From the panel to the document that has the mark. */
-  goTo(spot: string): void;
+  goTo(target: string): void;
   /** Sets something for this person on every page. Undefined puts it back. */
   set(name: string, value: unknown): Promise<void>;
-  /** Also how something that was sent is changed or taken back: keep it, then send it. */
+  /** Also how something that was sent is changed or withdrawn: keep it, then send it. */
   keep(item: Comment | Reply): Promise<void>;
   drop(id: string): Promise<void>;
   /** Settles when it is safe on the disk. An item that names it is kept after that. */
@@ -151,6 +157,8 @@ export type Heard =
   | { readonly type: "stopped" };
 /** What the agent can do. One listens at a time: a new listener replaces the one before. No call gives it unsent words. */
 export interface AgentSession {
+  /** It was here, which says nothing about its work. */
+  opens(): void;
   read(): Promise<
     Omit<Stored, "unsent"> & {
       readonly unsentCount: number;
@@ -162,6 +170,8 @@ export interface AgentSession {
   /** Waits for something that is not acknowledged. Changes nothing, so it may be stopped and begun again. */
   listen(signal: AbortSignal): Promise<Heard>;
   acknowledge(batch: string): Promise<void>;
+  /** Shows what the agent does now, until it says or does something else. It is not stored. */
+  work(words: string): Promise<void>;
   /** All or none. */
   answer(answers: Some<NewAnswer>): Promise<void>;
 }

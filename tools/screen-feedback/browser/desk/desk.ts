@@ -1,6 +1,6 @@
 import { newId, newReply } from "../../core/annotation.ts";
 import { originOf } from "../../core/compose.ts";
-import type { Box, FrameMark, MovedMark, Snapshot } from "../../core/contracts.ts";
+import type { Box, FrameMark, MovedMark, SessionState } from "../../core/contracts.ts";
 import type { Comment } from "../../core/generated/feedback-log.ts";
 import { isSent, threadIdOf } from "../../core/log.ts";
 import { type Values, valuesAtStart } from "../../core/settings.ts";
@@ -44,7 +44,7 @@ export function openDesk({ root, screen, session, pictures, finder, slices }: Gi
         isOn: boolean;
       }
     | undefined;
-  const kept = (id: string): Snapshot["unsent"][number] | undefined =>
+  const kept = (id: string): SessionState["unsent"][number] | undefined =>
     view?.unsent.find((item) => item.id === id);
 
   function explain(error: unknown): string {
@@ -83,12 +83,12 @@ export function openDesk({ root, screen, session, pictures, finder, slices }: Gi
   root.append(panel.node, editor.node, late.node);
   let written: Draft | undefined;
 
-  function placeOf(comment: Comment): Pick<Draft, "spot" | "where"> {
-    const [spot] = comment.target;
-    const marked = { spot, from: originOf(comment, spot) };
+  function placeOf(comment: Comment): Pick<Draft, "target" | "where"> {
+    const [target] = comment.target;
+    const marked = { target, from: originOf(comment, target) };
     finder.forgetWords();
-    const found = spot.scope ? undefined : lookAt(marked, finder, root.host);
-    return { spot: spot.id, ...(found?.state === "shown" && { where: whereIs(found) }) };
+    const found = target.scope ? undefined : lookAt(marked, finder, root.host);
+    return { target: target.id, ...(found?.state === "shown" && { where: whereIs(found) }) };
   }
   function stopChoosing(area?: Box): void {
     const { chosen, before } = choosing ?? {};
@@ -137,10 +137,15 @@ export function openDesk({ root, screen, session, pictures, finder, slices }: Gi
       drafts.begin({ item: drafts.latest(item), ...placeOf(comment) });
     }
   }
+  // Why: a key of the panel, such as the one that sends all, takes the focus from the field. The field for the whole page keeps it, and hears late words itself.
+  function hasLostItsField(): boolean {
+    const { activeElement: at } = root;
+    return at !== null && !(at.localName === "textarea" && panel.node.contains(at));
+  }
   function draw(now: View): void {
     const last = written;
     written = drafts.now();
-    if (last && !written && wordsOf(last.item).trim() !== "" && editor.hasFocus()) {
+    if (last && !written && wordsOf(last.item).trim() !== "" && hasLostItsField()) {
       late.waitFor(last);
     }
     panel.show(now);

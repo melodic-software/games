@@ -9,7 +9,7 @@ import {
   id,
   reply,
   sent,
-  takenBack,
+  withdrawn,
 } from "./fixtures/conversation.ts";
 import type { Fact } from "./generated/feedback-log.ts";
 import { batchToAnswer, emptyState, merge, type State, statusOf } from "./log.ts";
@@ -38,10 +38,10 @@ test("the newest thing that was said decides the status", () => {
   assert.equal(statusIn(after(wider, narrower, acknowledged(10))), "sent", "the old version");
 });
 
-test("a reply that is taken back leaves the conversation as it was before", () => {
+test("a reply that is withdrawn leaves the conversation as it was before", () => {
   const talk = [...done, sent(30, reply(2, 1)), acknowledged(30)];
   assert.equal(statusIn(after(...talk)), "received");
-  const back = after(...talk, sent(40, reply(2, 1, takenBack)), acknowledged(40));
+  const back = after(...talk, sent(40, reply(2, 1, withdrawn)), acknowledged(40));
   assert.equal(statusIn(back), "done");
 });
 
@@ -71,7 +71,7 @@ test("an answer from a copy of the log closes nothing that was said since", () =
     assert.equal(statusIn(merge(after(...read, narrower), elsewhere)), "sent");
     const again = after(...read, narrower, acknowledged(30));
     assert.equal(statusIn(merge(again, elsewhere)), "received");
-    const back = after(...read, sent(30, comment(1, "Wider", takenBack)));
+    const back = after(...read, sent(30, comment(1, "Wider", withdrawn)));
     assert.equal(statusIn(merge(back, elsewhere)), "withdrawn");
   }
   const late = [...read, answered(15, ofWider, "working"), answered(20, ofWider, "done")];
@@ -102,7 +102,7 @@ test("an answer cannot hide what the agent has not read", () => {
   assert.throws(() => batchToAnswer(after(wider), id(1)), unread);
   assert.throws(() => batchToAnswer(after(...read, narrower), id(1)), unread);
   assert.equal(batchToAnswer(after(...read, narrower, acknowledged(30)), id(1)), id(30));
-  const back = after(...read, sent(30, comment(1, "Wider", takenBack)), acknowledged(30));
+  const back = after(...read, sent(30, comment(1, "Wider", withdrawn)), acknowledged(30));
   assert.throws(() => batchToAnswer(back, id(1)), { reason: "comment-withdrawn" });
 });
 

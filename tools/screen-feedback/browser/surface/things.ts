@@ -11,7 +11,9 @@ export const drawn = [
   "embed",
   "iframe",
 ].join();
-const pressed = "button, a[href], summary, [role=button]";
+const key = "button, summary, [role=button]";
+/** What a person presses. A picture in it is only its sign. */
+export const pressed = `${key}, a[href]`;
 const clear = /^transparent$|[,/] 0\)$/;
 
 const hasOwnText = ({ childNodes }: Element): boolean =>
@@ -45,8 +47,10 @@ export function thingAt({ x, y }: Point, host: Element): Element | undefined {
   if (!first || (film && all.slice(0, all.indexOf(film)).every(showsNothing))) {
     return film ?? first;
   }
-  const picture = first.closest("svg");
-  return picture ? (picture.closest(pressed) ?? picture) : first;
+  // Why: a photo in a link is often what is meant itself, and then the place in it counts.
+  const picture = first.closest("svg, img");
+  const isPhoto = picture instanceof HTMLImageElement;
+  return picture ? (picture.closest(isPhoto ? key : pressed) ?? picture) : first;
 }
 
 /** The part of a picture or of a web component that lies under a point. */

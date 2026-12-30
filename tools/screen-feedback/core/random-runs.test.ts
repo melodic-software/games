@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import type { AgentSession, PersonSession, Snapshot, Storage, Stored } from "./contracts.ts";
+import * as fc from "fast-check";
+
+import type { AgentSession, PersonSession, SessionState, Storage, Stored } from "./contracts.ts";
 import { comment, reply } from "./fixtures/conversation.ts";
 import { openWithOneTab, windowIn } from "./fixtures/window.ts";
 import type { Comment, Fact, Reply } from "./generated/feedback-log.ts";
@@ -11,6 +13,8 @@ import type { WaitingBatch } from "./query.ts";
 import { Refused } from "./refused.ts";
 
 type Item = Comment | Reply;
+// Why: each turn has its own choices, so that a failing run gets short. A missing choice is the first.
+type Turns = readonly (readonly number[])[];
 type Session = Awaited<ReturnType<typeof openWithOneTab>>;
 
 class Ended extends Error {}
@@ -35,18 +39,12 @@ function endingAfter(storage: Storage, steps: number): Storage {
   };
 }
 
-/** Always the same numbers for a seed: https://en.wikipedia.org/wiki/Lehmer_random_number_generator */
-function randomFrom(seed: number): (below: number) => number {
-  let last = seed;
-  return (below) => {
-    last = (last * 48_271) % 2_147_483_647;
-    return last % below;
-  };
-}
-
 const byId = (one: Item, other: Item): number => one.id.localeCompare(other.id);
-const sorted = (shown: Snapshot): Snapshot => ({ ...shown, unsent: shown.unsent.toSorted(byId) });
-const threadsIn = ({ facts }: Pick<Snapshot, "facts">) => [
+const sorted = (shown: SessionState): SessionState => ({
+  ...shown,
+  unsent: shown.unsent.toSorted(byId),
+});
+const threadsIn = ({ facts }: Pick<SessionState, "facts">) => [
   ...merge(emptyState, facts).threads.values(),
 ];
 const itemsSeenIn = (stored: Stored): Map<string, Item> => {
@@ -54,10 +52,10 @@ const itemsSeenIn = (stored: Stored): Map<string, Item> => {
   const sent = messages.flatMap((one) => (one.by === "person" ? [one.item] : []));
   return new Map([...sent, ...stored.unsent].map((item) => [item.id, item]));
 };
-const isTakenBack = (item: Item): boolean => item["sf:status"] === "withdrawn";
+const isWithdrawn = (item: Item): boolean => item["sf:status"] === "withdrawn";
 const wordsOf = (item: Item): string => {
   const [first] = item.body;
-  return isTakenBack(item) ? `${item.id} taken back` : first && "value" in first ? first.value : "";
+  return isWithdrawn(item) ? `${item.id} withdrawn` : first && "value" in first ? first.value : "";
 };
 const pictureOf = (state: State): unknown[] =>
   [...state.threads]
@@ -74,20 +72,18 @@ async function waitingFor(agent: AgentSession): Promise<readonly WaitingBatch[]>
 }
 
 class Run {
-  readonly #random: (below: number) => number;
+  #choices: number[] = [];
+  readonly #random = (below: number): number => (this.#choices.shift() ?? 0) % below;
   readonly #storage = memoryStorage();
   readonly #inbox = new Map<string, readonly Item[]>();
   readonly #possibleWords = new Map<string, readonly string[]>();
   #session: Session | undefined;
-  #windows: (() => Snapshot)[] = [];
+  #windows: (() => SessionState)[] = [];
   #written = 0;
 
-  constructor(seed: number) {
-    this.#random = randomFrom(seed);
-  }
-
-  async play(turns: number): Promise<void> {
-    for (let turn = 0; turn < turns; turn += 1) {
+  async play(turns: Turns): Promise<void> {
+    for (const turn of turns) {
+      this.#choices = [...turn];
       try {
         if (!this.#session) {
           this.#session = await openWithOneTab(endingAfter(this.#storage, this.#random(12)));
@@ -112,7 +108,7 @@ class Run {
     }
   }
 
-  async #personTurn({ person }: Session, shown: Snapshot): Promise<void> {
+  async #personTurn({ person }: Session, shown: SessionState): Promise<void> {
     const turn = this.#random(8);
     const last = shown.unsent.at(-1);
     const sent = threadsIn(shown)[this.#random(this.#written + 1)]?.comment;
@@ -154,7 +150,7 @@ class Run {
     }
   }
 
-  #nextItem(shown: Snapshot): Item {
+  #nextItem(shown: SessionState): Item {
     this.#written += 1;
     const words = `words ${this.#written}`;
     const older = [...itemsSeenIn(shown).values()][this.#random(this.#written)];
@@ -212,9 +208,9 @@ class Run {
     return (await agent.read()).facts;
   }
 
-  async checkImport(): Promise<void> {
+  async checkImport(later: Turns): Promise<void> {
     const there = await this.#answeredInACopy();
-    await this.play(20);
+    await this.play(later);
     const { facts: here } = await this.#storage.load();
     const [before, both] = [merge(emptyState, here), merge(emptyState, [...here, ...there])];
     assert.deepEqual(pictureOf(merge(emptyState, [...there, ...here])), pictureOf(both));
@@ -222,7 +218,7 @@ class Run {
     const known = merge(emptyState, there).batches;
     for (const [id, thread] of before.threads) {
       const isNewer = thread.messages.some(
-        (one) => one.by === "person" && !isTakenBack(one.item) && !known.has(one.batch),
+        (one) => one.by === "person" && !isWithdrawn(one.item) && !known.has(one.batch),
       );
       if (isNewer && ["sent", "received"].includes(statusOf(thread))) {
         const status = statusOf(both.threads.get(id) ?? assert.fail());
@@ -248,11 +244,18 @@ class Run {
   }
 }
 
-test("in 200 random runs that end between any two steps, nothing is lost or arrives twice", async () => {
-  for (let seed = 1; seed <= 200; seed += 1) {
-    const run = new Run(seed);
-    await run.play(20);
-    await run.checkImport();
-    assert.deepEqual(await run.neverArrived(), []);
-  }
+const choices = fc.array(fc.nat(23), { minLength: 9, maxLength: 9 });
+const turns = fc.array(choices, { maxLength: 20, size: "max" });
+
+test("in random runs that end between any two steps, nothing is lost or arrives twice", async () => {
+  await fc.assert(
+    fc.asyncProperty(turns, turns, async (first, later) => {
+      const run = new Run();
+      await run.play(first);
+      await run.checkImport(later);
+      assert.deepEqual(await run.neverArrived(), []);
+    }),
+    // Why: the same runs each time, so that a check that passed does not fail without a change.
+    { seed: 7, numRuns: 500 },
+  );
 });

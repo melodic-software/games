@@ -7,6 +7,7 @@ import { wordsOf } from "#core/words.ts";
 
 import { nameOfMark } from "../../name-of-mark.ts";
 import type { PanelSlice, View } from "../../slice.ts";
+import { iconOfComment } from "../../state-icons.ts";
 import { word } from "../../strings.ts";
 import { isHere } from "../../surface/describe.ts";
 
@@ -18,7 +19,7 @@ interface Row {
   readonly words: string;
   readonly status: Status | "unsent";
   readonly answer?: string;
-  readonly spotToShow?: string;
+  readonly targetToShow?: string;
   readonly trouble?: "gone" | "unsure";
 }
 
@@ -37,7 +38,9 @@ export const thread: PanelSlice = ({ openThread, session }) => {
     const all = facts.filter((fact) => fact.type === "answered");
     const newest = all.at(-1)?.answer;
     const about = newest && comments.get(newest.target[0]);
-    if (about && answers !== undefined && all.length > answers) {
+    // Why: the head of the panel says each step already.
+    const isStep = newest?.["sf:status"] === "working";
+    if (about && !isStep && answers !== undefined && all.length > answers) {
       const { number } = about;
       const words = wordsOf(newest) || word(`status.${newest["sf:status"]}`);
       news.textContent = word("thread.answered", { number, words });
@@ -71,9 +74,9 @@ const aboutTrouble = {
   unsure: () => word("thread.placeUnsure"),
 };
 const draw = (
-  { number, name, words, status, answer, spotToShow, trouble }: Row,
+  { number, name, words, status, answer, targetToShow, trouble }: Row,
   open: () => void,
-  goTo: (spot: string) => void,
+  goTo: (target: string) => void,
 ): HTMLElement =>
   make(
     "li",
@@ -90,14 +93,15 @@ const draw = (
         make(
           "span",
           { class: "status" },
+          iconOfComment(status),
           [word(`status.${status}`), ...(trouble ? [aboutTrouble[trouble]()] : [])].join(" · "),
         ),
       ),
     ),
-    spotToShow === undefined
+    targetToShow === undefined
       ? undefined
       : quietKey({ words: "", icon: "spot", name: word("thread.showPlace") }, () =>
-          goTo(spotToShow),
+          goTo(targetToShow),
         ),
   );
 
@@ -107,11 +111,11 @@ const rowsOf = ({ comments, places }: View): Row[] =>
     .toSorted((one, other) => Number(isHere(other.page)) - Number(isHere(one.page)))
     .map(({ number, page, comment, status, thread: sent }): Row => {
       const answer = sent && lastAnswer(sent);
-      const spotThatIs = (state: PlaceState): string | undefined =>
+      const targetThatIs = (state: PlaceState): string | undefined =>
         comment.target.find(({ id }) => places[id] === state)?.id;
-      const unsure = spotThatIs("unsure");
-      const toShow = unsure ?? spotThatIs("hidden");
-      const isGone = toShow === undefined && spotThatIs("gone") !== undefined;
+      const unsure = targetThatIs("unsure");
+      const toShow = unsure ?? targetThatIs("hidden");
+      const isGone = toShow === undefined && targetThatIs("gone") !== undefined;
       return {
         id: comment.id,
         ...(!isHere(page) && { otherPage: nameOfPage(page) }),
@@ -124,7 +128,7 @@ const rowsOf = ({ comments, places }: View): Row[] =>
             .join(", "),
         status,
         ...(answer && { answer }),
-        ...(toShow !== undefined && { spotToShow: toShow }),
+        ...(toShow !== undefined && { targetToShow: toShow }),
         ...(unsure !== undefined && { trouble: "unsure" }),
         ...(isGone && { trouble: "gone" }),
       };

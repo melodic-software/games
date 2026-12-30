@@ -1,7 +1,7 @@
-import type { Spot } from "./generated/feedback-log.ts";
+import type { Target } from "./generated/feedback-log.ts";
 import { shapeOf } from "./shapes.ts";
 
-export type Selectors = NonNullable<Spot["selector"]>;
+export type Selectors = NonNullable<Target["selector"]>;
 type FragmentSelector = Extract<Selectors[number], { type: "FragmentSelector" }>;
 
 const filmTime = "http://www.w3.org/TR/media-frags/";

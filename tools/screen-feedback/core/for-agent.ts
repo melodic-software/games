@@ -1,7 +1,7 @@
 import { aboutOf } from "./about.ts";
 import { isOrigin } from "./compose.ts";
 import type { AgentSession } from "./contracts.ts";
-import { attachmentsOf, momentsOf } from "./files.ts";
+import { attachmentsOf, snapshotsOf } from "./files.ts";
 import type { Comment, Reply } from "./generated/feedback-log.ts";
 import { emptyState, merge, type Thread } from "./log.ts";
 import { namesOf } from "./names.ts";
@@ -48,14 +48,14 @@ export function forAgent(
     return files.length > 0 && { files };
   }
   // Why: a picture that could not be taken is left out, so what is there says what the person saw.
-  function tellMoments(comment: Comment) {
-    const pictures = momentsOf(comment).map(
-      ({ sourceDate, "sf:marked": marked, "sf:unmarked": unmarked, "sf:moment": moment }) => ({
+  function tellSnapshots(comment: Comment) {
+    const pictures = snapshotsOf(comment).map(
+      ({ sourceDate, "sf:marked": marked, "sf:unmarked": unmarked, "sf:snapshot": snapshot }) => ({
         ...(marked && { marked: pathOf(marked) }),
         ...(unmarked && { unmarked: pathOf(unmarked) }),
         at: sourceDate,
-        window: moment.window,
-        ...(moment.frame && { frame: moment.frame }),
+        window: snapshot.window,
+        ...(snapshot.frame && { frame: snapshot.frame }),
       }),
     );
     return pictures.length > 0 && { pictures };
@@ -71,8 +71,8 @@ export function forAgent(
     about: aboutOf(comment),
     ...tellPlace(comment),
     ...tellFiles(comment),
-    ...tellMoments(comment),
-    target: comment.target.map(({ state: _told, ...spot }) => spot),
+    ...tellSnapshots(comment),
+    target: comment.target.map(({ state: _told, ...target }) => target),
     ...(comment.body.some(isOrigin) && { arrowsFrom: comment.body.filter(isOrigin) }),
   });
   const tellShortly = ({ status, comment }: KnownComment) => ({

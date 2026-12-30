@@ -1,8 +1,15 @@
 import { createHash } from "node:crypto";
-import { type Dirent, readdirSync, readFileSync, statSync } from "node:fs";
+import { type Dirent, lstatSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { type FrontmatterFields, parseFrontmatter } from "./frontmatter.ts";
+import {
+  byName,
+  discoverSkillFiles,
+  isSafeSegment,
+  Refusal,
+  resolveContainedPath,
+} from "./path-safety.ts";
 
 export const SKILLS_EXTENSION_ID = "io.modelcontextprotocol/skills";
 
@@ -45,7 +52,6 @@ export interface LoadSkillCatalogOptions {
   readonly exclude?: readonly string[];
 }
 
-const SEGMENT = /^[A-Za-z0-9._-]+$/;
 const SKILL_FILE = "SKILL.md";
 const MIME_TYPE = "text/markdown";
 const LONE_CR = /\r(?!\n)/;
@@ -55,21 +61,11 @@ const MAX_BYTES = 16 * 1024 * 1024;
 
 const utf8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 
-class Refusal extends Error {}
-
-interface DiscoveredFile {
-  readonly segments: readonly string[];
-  readonly path: string;
-}
-
 interface LoadedSkill {
   readonly resources: readonly SkillResourceDescriptor[];
   readonly contents: readonly SkillResourceContent[];
   readonly skill: SkillEntry;
 }
-
-const byName = (a: { readonly name: string }, b: { readonly name: string }): number =>
-  a.name < b.name ? -1 : a.name > b.name ? 1 : 0;
 
 function deepFreeze<T>(value: T): T {
   if ((typeof value === "object" && value !== null) || typeof value === "function") {
@@ -79,34 +75,6 @@ function deepFreeze<T>(value: T): T {
     Object.freeze(value);
   }
   return value;
-}
-
-function isSafeSegment(name: string): boolean {
-  return name !== "." && name !== ".." && SEGMENT.test(name);
-}
-
-function listFiles(
-  dir: string,
-  prefix: readonly string[],
-  files: DiscoveredFile[],
-): DiscoveredFile[] {
-  for (const entry of readdirSync(dir, { withFileTypes: true }).sort(byName)) {
-    if (!isSafeSegment(entry.name)) {
-      throw new Refusal("path-segment");
-    }
-    const segments = [...prefix, entry.name];
-    if (entry.isDirectory()) {
-      listFiles(join(dir, entry.name), segments, files);
-    } else if (!entry.isFile() || !entry.name.endsWith(".md")) {
-      throw new Refusal("file-type");
-    } else {
-      files.push({ segments, path: join(dir, entry.name) });
-      if (files.length > MAX_FILES) {
-        throw new Refusal("file-count");
-      }
-    }
-  }
-  return files;
 }
 
 function decodeUtf8(bytes: Buffer): string {
@@ -132,8 +100,8 @@ function loadSkill(dir: string, name: string): LoadedSkill {
   if (!isSafeSegment(name)) {
     throw new Refusal("path-segment");
   }
-  const files = listFiles(dir, [], []);
-  const statTotal = files.reduce((sum, file) => sum + statSync(file.path).size, 0);
+  const files = discoverSkillFiles(dir, MAX_FILES);
+  const statTotal = files.reduce((sum, file) => sum + file.size, 0);
   if (statTotal > MAX_BYTES) {
     throw new Refusal("total-size");
   }
@@ -226,6 +194,30 @@ function errorCodeOf(error: unknown): string {
 
 export const EMPTY_SKILL_CATALOG: SkillCatalog = catalogOf([]);
 
+function tryLoadSkillEntry(
+  root: string,
+  entry: Dirent,
+  log: (line: string) => void,
+  logPrefix: string,
+): LoadedSkill | undefined {
+  const dir = join(root, entry.name);
+  try {
+    const stat = lstatSync(dir);
+    if (entry.isSymbolicLink() || stat.isSymbolicLink()) {
+      throw new Refusal("file-type");
+    }
+    if (!stat.isDirectory() || entry.name.startsWith(".")) {
+      return undefined;
+    }
+    return loadSkill(resolveContainedPath(root, entry.name), entry.name);
+  } catch (error) {
+    const rule = error instanceof Refusal ? error.message : `unreadable: ${errorCodeOf(error)}`;
+    const renderedDir = isSafeSegment(entry.name) ? dir : JSON.stringify(dir);
+    log(`${logPrefix}: the skill directory ${renderedDir} is not served: ${rule}`);
+    return undefined;
+  }
+}
+
 export function loadSkillCatalog(
   root: string,
   options: LoadSkillCatalogOptions = {},
@@ -245,16 +237,12 @@ export function loadSkillCatalog(
 
   const loaded: LoadedSkill[] = [];
   for (const entry of entries) {
-    if (!entry.isDirectory() || excludedNames.has(entry.name)) {
+    if (excludedNames.has(entry.name)) {
       continue;
     }
-    const dir = join(root, entry.name);
-    try {
-      loaded.push(loadSkill(dir, entry.name));
-    } catch (error) {
-      const rule = error instanceof Refusal ? error.message : `unreadable: ${errorCodeOf(error)}`;
-      const renderedDir = isSafeSegment(entry.name) ? dir : JSON.stringify(dir);
-      log(`${logPrefix}: the skill directory ${renderedDir} is not served: ${rule}`);
+    const skill = tryLoadSkillEntry(root, entry, log, logPrefix);
+    if (skill !== undefined) {
+      loaded.push(skill);
     }
   }
   return catalogOf(loaded);

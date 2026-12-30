@@ -27,7 +27,7 @@ const showMessage = (page: Page): Promise<void> =>
 
 test("each mark brings the page as it was then, without the tool", inBrowser, async () => {
   await using cleanUp = new AsyncDisposableStack();
-  const { open, run, browser, site } = await openLoop(cleanUp);
+  const { open, ask, browser, site } = await openLoop(cleanUp);
   const page = await open("/game");
   const withoutTool = await browser.newPage();
   await withoutTool.goto(`${site}/game`);
@@ -36,13 +36,13 @@ test("each mark brings the page as it was then, without the tool", inBrowser, as
   const person = await personAt(page);
   await person.press("Point");
   await person.mark(400, 300);
-  const files = join((await run(["comments"])).answer.store, "files");
+  const files = join((await ask({ word: "comments" })).store, "files");
   await valueAtLast(async () => existsSync(files) && readdirSync(files).length, 2);
   await page.evaluate(() => document.querySelector("#message")?.remove());
   await person.write("What does it say?");
   await page.keyboard.press("Control+Enter");
   await person.sees("Sent");
-  const [picture, ...others] = (await run(["comments", "c1"])).answer.comment.pictures;
+  const [picture, ...others] = (await ask({ word: "comments", comment: "c1" })).comment.pictures;
   assert.equal(others.length, 0);
   assert.deepEqual(picture.window, { width: 1280, height: 720, pixelRatio: 1 });
   const unmarked = await seePicture(browser, picture.unmarked);
@@ -57,7 +57,7 @@ test(
   inBrowser,
   async () => {
     await using cleanUp = new AsyncDisposableStack();
-    const { open, run, browser } = await openLoop(cleanUp);
+    const { open, ask, browser } = await openLoop(cleanUp);
     const page = await open("/prototype");
     const person = await personAt(page);
     for (const frame of page.frames()) {
@@ -85,7 +85,8 @@ test(
     await person.write("Look");
     await person.press("Send now");
     await person.sees("Sent");
-    const [{ marked, unmarked }] = (await run(["comments", "c1"])).answer.comment.pictures;
+    const [{ marked, unmarked }] = (await ask({ word: "comments", comment: "c1" })).comment
+      .pictures;
     for (const path of [marked, unmarked]) {
       const picture = await seePicture(browser, path);
       assert.equal(picture.count("#ff0000"), 0);
@@ -96,7 +97,7 @@ test(
 
 test("a person adds a picture of a mark, of an area and of the page", inBrowser, async () => {
   await using cleanUp = new AsyncDisposableStack();
-  const { open, run, browser } = await openLoop(cleanUp);
+  const { open, ask, browser } = await openLoop(cleanUp);
   const page = await open("/game");
   const person = await personAt(page);
   const drag = async (from: [number, number], to: [number, number]): Promise<void> => {
@@ -137,7 +138,7 @@ test("a person adds a picture of a mark, of an area and of the page", inBrowser,
   const ink = await person.look((root) =>
     getComputedStyle(root.host).getPropertyValue("--ink").trim(),
   );
-  const { files, pictures } = (await run(["comments", "c1"])).answer.comment;
+  const { files, pictures } = (await ask({ word: "comments", comment: "c1" })).comment;
   assert.equal(pictures.length, 1, "an area is no mark");
   const seen = await Promise.all(
     files.map(async ({ name, path }: { name: string; path: string }) => {
