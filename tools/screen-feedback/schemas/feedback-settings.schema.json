@@ -5,26 +5,19 @@
   "type": "object",
   "additionalProperties": false,
   "properties": {
-    "theme": {
-      "title": "Style",
-      "x-group": "Look",
-      "description": "Whose colors, font and corners the tool has. Colors are corrected until they can be read.",
-      "default": "page",
-      "oneOf": [
-        {
-          "const": "page",
-          "title": "Page"
-        },
-        {
-          "const": "own",
-          "title": "Own"
-        }
-      ]
+    "textSize": {
+      "title": "Text size",
+      "description": "Everything in the tool grows with it.",
+      "default": 100,
+      "type": "integer",
+      "minimum": 80,
+      "maximum": 160,
+      "multipleOf": 10,
+      "x-unit": "%"
     },
     "colorScheme": {
       "title": "Light or dark",
-      "x-group": "Look",
-      "description": "Page: after the background that is really seen.",
+      "description": "Page: like the page. Reversed: the other one, so the tool stands out.",
       "default": "page",
       "oneOf": [
         {
@@ -38,23 +31,15 @@
         {
           "const": "dark",
           "title": "Dark"
+        },
+        {
+          "const": "reversed",
+          "title": "Reversed"
         }
       ]
     },
-    "textSize": {
-      "title": "Text size",
-      "x-group": "Look",
-      "description": "Everything in the tool grows with it.",
-      "default": 100,
-      "type": "integer",
-      "minimum": 80,
-      "maximum": 160,
-      "multipleOf": 10,
-      "x-unit": "%"
-    },
     "send": {
       "title": "Enter",
-      "x-group": "Work",
       "description": "What Enter does with a comment. Ctrl+Enter always sends it.",
       "default": "together",
       "oneOf": [
@@ -70,8 +55,7 @@
     },
     "shortcut": {
       "title": "Shortcut",
-      "x-group": "Work",
-      "description": "Starts and ends pointing. For a page that needs the usual keys itself.",
+      "description": "Starts and ends pointing. For a page that needs these keys itself.",
       "default": "Alt+Shift+F",
       "oneOf": [
         {
@@ -89,6 +73,91 @@
         {
           "const": "Alt+Shift+K",
           "title": "Alt+Shift+K"
+        }
+      ]
+    },
+    "mainColor": {
+      "title": "Main color",
+      "x-group": "Look",
+      "description": "Of the main button. Opposite: across on the color wheel, marks too.",
+      "default": "page",
+      "oneOf": [
+        {
+          "const": "page",
+          "title": "Page"
+        },
+        {
+          "const": "opposite",
+          "title": "Opposite"
+        },
+        {
+          "const": "own",
+          "title": "Own"
+        }
+      ]
+    },
+    "pageColor": {
+      "title": "Page color",
+      "x-group": "Look",
+      "description": "How much color of the page comes into the panel. 0 is gray.",
+      "default": 0,
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 100,
+      "multipleOf": 10,
+      "x-unit": "%"
+    },
+    "border": {
+      "title": "Border",
+      "x-group": "Look",
+      "description": "Of the panel. 0 is none.",
+      "default": 50,
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 100,
+      "multipleOf": 10,
+      "x-unit": "%"
+    },
+    "shadow": {
+      "title": "Shadow",
+      "x-group": "Look",
+      "description": "Of the panel. 0 is none.",
+      "default": 100,
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 300,
+      "multipleOf": 20,
+      "x-unit": "%"
+    },
+    "corners": {
+      "title": "Corners",
+      "x-group": "Look",
+      "description": "Page: as round as the buttons of the page.",
+      "default": "own",
+      "oneOf": [
+        {
+          "const": "own",
+          "title": "Own"
+        },
+        {
+          "const": "page",
+          "title": "Page"
+        }
+      ]
+    },
+    "font": {
+      "title": "Letters",
+      "x-group": "Look",
+      "description": "Page: the font of the page.",
+      "default": "own",
+      "oneOf": [
+        {
+          "const": "own",
+          "title": "Own"
+        },
+        {
+          "const": "page",
+          "title": "Page"
         }
       ]
     }

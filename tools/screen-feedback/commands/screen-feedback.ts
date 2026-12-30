@@ -148,7 +148,9 @@ async function readAnswers(from: string): Promise<Some<Said>> {
 function setOf(name: string | undefined, text: string | undefined, layer = "person"): Request {
   const known = layers.find((one) => one === layer);
   if (name === undefined || !known) {
-    throw new WrongRequest(`Say what to set: set theme own. --in is one of: ${layers.join(", ")}.`);
+    throw new WrongRequest(
+      `Say what to set: set textSize 120. --in is one of: ${layers.join(", ")}.`,
+    );
   }
   const value = text === undefined ? {} : { value: readWritten(name, text) };
   return { word: "set", name, in: known, ...value };

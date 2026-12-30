@@ -29,11 +29,11 @@ function openIn(t: TestContext, begin: (path: string) => void = () => undefined)
 
 test("a file in the middle of an edit changes nothing, and is not written over", (t) => {
   const { settings, path } = openIn(t);
-  settings.set("repository", "theme", "own");
-  const half = '{ "theme": "own", "textSize": ';
+  settings.set("repository", "font", "page");
+  const half = '{ "font": "page", "textSize": ';
   writeFileSync(path, half);
   settings.readAgain();
-  assert.equal(settings.now().now.theme, "own");
+  assert.equal(settings.now().now.font, "page");
   assert.match(settings.mistakes().join(), /screen-feedback\.json is not an object in JSON/);
   assert.throws(() => settings.set("repository", "textSize", 120), /Correct it first/);
   assert.equal(readFileSync(path, "utf8"), half);
@@ -68,10 +68,10 @@ test("a file that is a link stays one, and what it leads to is written", (t) => 
   let real = "";
   const { settings, path } = openIn(t, (link) => {
     real = `${link}.real`;
-    writeFileSync(real, '{ "theme": "own" }');
+    writeFileSync(real, '{ "font": "page" }');
     symlinkSync(real, link);
   });
   settings.set("repository", "textSize", 120);
   assert.equal(lstatSync(path).isSymbolicLink(), true);
-  assert.deepEqual(JSON.parse(readFileSync(real, "utf8")), { theme: "own", textSize: 120 });
+  assert.deepEqual(JSON.parse(readFileSync(real, "utf8")), { font: "page", textSize: 120 });
 });

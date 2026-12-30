@@ -220,7 +220,7 @@ function stand(before: LeftBehind | undefined, over: AbortController): void {
     theme = openTheme({
       ...host,
       sheet: host.theme,
-      look: valuesAtStart,
+      levers: valuesAtStart,
       read(next) {
         if (!isOutermost && JSON.stringify(next) !== JSON.stringify(style)) {
           style = next;
