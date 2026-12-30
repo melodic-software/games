@@ -114,9 +114,18 @@ export async function personAt(page: Page, looksAt: Page | Frame = page): Promis
         `(() => { try { ${keyNamed(name)} return true; } catch { return false; } })()`,
         `A key ${name}`,
       );
-      const at = (await call(`function () {${keyNamed(name)}
-        const { x, y, width, height } = key.getBoundingClientRect();
-        return { x: x + width / 2, y: y + height / 2 };
+      // Why: what has just opened may still move, and a person clicks where they see the key.
+      const at = (await call(`async function () {${keyNamed(name)}
+        const middle = () => {
+          const { x, y, width, height } = key.getBoundingClientRect();
+          return { x: x + width / 2, y: y + height / 2 };
+        };
+        for (let last = middle(); ; ) {
+          await new Promise((seen) => requestAnimationFrame(() => requestAnimationFrame(seen)));
+          const now = middle();
+          if (now.x === last.x && now.y === last.y) return now;
+          last = now;
+        }
       }`)) as { x: number; y: number };
       await page.mouse.click(at.x, at.y);
     },

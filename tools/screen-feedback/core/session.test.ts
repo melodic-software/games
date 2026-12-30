@@ -273,6 +273,8 @@ test("a mark from a frame reaches the documents of its own tab", async () => {
     mark: { spot: spot(31) },
     gesture: { isClick: true, isJoining: false },
     box: { x: 1, y: 2, width: 3, height: 4 },
+    path: "M1 2",
+    from: { x: 0, y: 0, scale: 1 },
   };
   person.passMark(made);
   assert.deepEqual(heard, [["own", made]]);

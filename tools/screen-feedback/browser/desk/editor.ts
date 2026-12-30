@@ -1,5 +1,7 @@
 import { cap, make, placeBeside, quietKey, say, windowBox } from "@melodic-software/design-system";
+import { smallFile } from "@melodic-software/message-composer";
 
+import { attachmentsOf } from "../../core/files.ts";
 import { type Thread, threadIdOf } from "../../core/log.ts";
 import { wordsOf } from "../../core/words.ts";
 import { nameOfMark } from "../name-of-mark.ts";
@@ -19,7 +21,7 @@ export function openEditor(desk: Desk, panel: HTMLElement) {
   });
   const oneMore = quietKey({ words: word("editor.oneMore"), icon: "spot" }, () => {
     const isByKey = oneMore.matches(":focus-visible");
-    drafts.joinNext(true);
+    drafts.waitFor("mark");
     desk.session.useTool(tool ?? "point");
     // Why: with keys the arrows have to move the mark. Otherwise words that are dictated still come here.
     if (isByKey) {
@@ -58,6 +60,7 @@ export function openEditor(desk: Desk, panel: HTMLElement) {
     ),
   );
   let tool: string | undefined;
+  let shown: View | undefined;
   const newSize = new ResizeObserver(() => place());
 
   function place(): void {
@@ -93,7 +96,14 @@ export function openEditor(desk: Desk, panel: HTMLElement) {
     node.ariaLabel = known ? word("editor.about", { number: known.number }) : word("editor.new");
     field.box.rename(word(item.motivation === "commenting" ? "editor.comment" : "editor.reply"));
     said.hidden = !known?.thread;
-    said.replaceChildren(...(known?.thread?.messages ?? []).map(drawMessage));
+    said.replaceChildren(...(known?.thread?.messages ?? []).map(drawMessage(showFiles)));
+  }
+
+  function showFiles({ item }: Message): HTMLElement | undefined {
+    const files = attachmentsOf(item).map((one) => desk.files.get(one, () => shown && show(shown)));
+    return files.length === 0
+      ? undefined
+      : make("ul", { class: "files" }, ...files.map((one) => make("li", {}, ...smallFile(one))));
   }
 
   function stop(): void {
@@ -101,36 +111,44 @@ export function openEditor(desk: Desk, panel: HTMLElement) {
     removeEventListener("resize", place);
   }
 
+  function show(view: View): void {
+    shown = view;
+    const draft = drafts.now();
+    tool = view.tool;
+    const isHere = draft !== undefined && !isAboutPage(draft);
+    node.hidden = !isHere;
+    // Why: what the person wants to mark next can be under the editor.
+    node.toggleAttribute("data-aside", drafts.waitsFor() !== undefined);
+    if (isHere) {
+      node.dataset.enter = view.settings.now.send;
+      showComment(view, draft.item);
+      newSize.observe(node);
+      newSize.observe(panel);
+      addEventListener("resize", place);
+    } else {
+      stop();
+    }
+    field.show();
+    place();
+  }
   return {
     node,
-    show(view: View): void {
-      const draft = drafts.now();
-      tool = view.tool;
-      const isHere = draft !== undefined && !isAboutPage(draft);
-      node.hidden = !isHere;
-      // Why: what the person wants to mark next can be under the editor.
-      node.toggleAttribute("data-aside", drafts.isWaitingForMark());
-      if (isHere) {
-        node.dataset.enter = view.settings.now.send;
-        showComment(view, draft.item);
-        newSize.observe(node);
-        newSize.observe(panel);
-        addEventListener("resize", place);
-      } else {
-        stop();
-      }
-      field.show();
-      place();
-    },
+    show,
     hasFocus: (): boolean => node.matches(":focus-within"),
     stop,
   };
 }
 
-const drawMessage = ({ by, item }: Thread["messages"][number]): HTMLElement =>
-  make(
-    "li",
-    { class: by },
-    by === "agent" ? make("b", {}, word(`status.${item["sf:status"]}`)) : undefined,
-    wordsOf(item),
-  );
+type Message = Thread["messages"][number];
+const drawMessage =
+  (filesOf: (message: Message) => HTMLElement | undefined) =>
+  (message: Message): HTMLElement =>
+    make(
+      "li",
+      { class: message.by },
+      message.by === "agent"
+        ? make("b", {}, word(`status.${message.item["sf:status"]}`))
+        : undefined,
+      wordsOf(message.item),
+      filesOf(message),
+    );

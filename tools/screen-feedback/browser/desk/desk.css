@@ -265,12 +265,12 @@
 .editor {
   width: min(calc(21 * var(--u)), 100vw - 16px);
 }
-.editor[data-aside] {
+[data-aside] {
   opacity: 0.25;
 }
 /* Why: the field and the keys in it ask for the pointer themselves. */
-.editor[data-aside],
-.editor[data-aside] * {
+[data-aside],
+[data-aside] * {
   pointer-events: none;
 }
 .editor h2 {
@@ -315,8 +315,43 @@
     max-height: calc(100vh - 24px);
   }
 }
-.writing:not(:has(.writing-says :not(:empty))) .writing-foot {
+.sign {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 4px;
+  height: 4px;
+}
+.picture-ways,
+.files {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-near);
+}
+.picture-ways[hidden] {
   display: none;
+}
+.files {
+  padding: var(--space-tight) 0 0;
+  list-style: none;
+}
+.files li {
+  display: grid;
+  gap: var(--space-tight);
+  max-width: 100%;
+  color: var(--on-paint-soft);
+  font-size: var(--small);
+}
+.files canvas {
+  max-width: 9em;
+  max-height: 6em;
+  border-radius: var(--round);
+}
+/* Why: with large ones the conversation would lie over the panel in a narrow window. */
+@media (width < 480px) {
+  .files canvas {
+    max-height: 3.2em;
+  }
 }
 .settings {
   display: grid;

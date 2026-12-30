@@ -1,4 +1,5 @@
 import { newComment, newId } from "./annotation.ts";
+import { attachmentsOf } from "./files.ts";
 import type {
   Comment,
   Goal,
@@ -33,13 +34,15 @@ export const isOrigin = (one: Comment["body"][number]): one is Origin =>
 /** The arrow that points at a spot begins there. */
 export const originOf = ({ body }: Pick<Comment, "body">, spot: Spot): Origin | undefined =>
   body.filter(isOrigin).find((one) => one["sf:at"] === spot.id);
-const hasWords = (comment: Comment): boolean => wordsOf(comment).trim() !== "";
+/** The person has put something into it that would be lost. A mark alone is quickly made again. */
+export const saysSomething = (item: Comment | Reply): boolean =>
+  wordsOf(item).trim() !== "" || attachmentsOf(item).length > 0;
 
-/** A comment with a mark and words is complete, so the next mark begins another one. Until then it joins. */
+/** A comment with a mark and words, or a file, is complete, so the next mark begins another one. Until then it joins. */
 export function withMark(editing: Editing | undefined, mark: Mark, gesture: Gesture): Editing {
   const { isClick, isJoining } = gesture;
   const about = mark.about ? [mark.about] : [];
-  const isComplete = editing && hasMark(editing.comment) && hasWords(editing.comment);
+  const isComplete = editing && hasMark(editing.comment) && saysSomething(editing.comment);
   if (!editing || (isComplete && !isJoining)) {
     return {
       comment: { ...newComment(mark.spot), body: about },

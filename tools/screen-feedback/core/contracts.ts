@@ -4,6 +4,7 @@ import type { Comment, Fact, Reply } from "./generated/feedback-log.ts";
 import type { PageStyle } from "./page-colors.ts";
 import type { WaitingBatch } from "./query.ts";
 import type { Given, Settings } from "./settings.ts";
+import type { Size } from "./shapes.ts";
 import type { FrameHere } from "./wire.ts";
 
 /** The comments of all pages in one row. None is ever taken out, so no number is used again. */
@@ -67,6 +68,17 @@ export interface FrameMark {
   readonly mark: Mark;
   readonly gesture: Gesture;
   readonly box: Box;
+  /** How it is drawn, in pixels of its own document. */
+  readonly path: string;
+  /** Where its document begins in the outermost one, and how large a pixel of it is there. */
+  readonly from: Placed;
+  /** Its document, when that is a frame. */
+  readonly frame?: Size;
+}
+export interface Placed {
+  readonly x: number;
+  readonly y: number;
+  readonly scale: number;
 }
 /** How a page in a frame looks, for the document around it. The person may see little else than the frame. */
 export interface FrameStyle {
@@ -112,6 +124,10 @@ export interface PersonSession {
   /** Also how something that was sent is changed or taken back: keep it, then send it. */
   keep(item: Comment | Reply): Promise<void>;
   drop(id: string): Promise<void>;
+  /** Settles when it is safe on the disk. An item that names it is kept after that. */
+  keepFile(file: FileToKeep): Promise<void>;
+  /** For a small picture of it. */
+  readFile(id: string): Promise<Uint8Array | undefined>;
   /** What another window has sent or dropped meanwhile is left out. */
   send(ids: readonly string[]): Promise<void>;
 }

@@ -1,5 +1,6 @@
 import { make, quietKey } from "@melodic-software/design-system";
 
+import { attachmentsOf } from "#core/files.ts";
 import type { Status, Thread } from "#core/log.ts";
 import { wordsOf } from "#core/words.ts";
 
@@ -107,7 +108,11 @@ const rowsOf = ({ comments, places }: View): Row[] =>
         ...(!isHere(page) && { otherPage: nameOfPage(page) }),
         number,
         name: nameOfMark(comment),
-        words: wordsOf(comment),
+        words:
+          wordsOf(comment) ||
+          attachmentsOf(comment)
+            .map(({ "sf:name": name }) => name)
+            .join(", "),
         status,
         ...(answer && { answer }),
         ...(hidden !== undefined && { hiddenSpot: hidden }),

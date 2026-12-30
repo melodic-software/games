@@ -8,16 +8,20 @@ import type {
   Names,
   Outcome,
   ToDocument,
+  ToolInPage,
 } from "../../core/wire.ts";
 
 const patienceMilliseconds = 3000;
+// Why: a large file takes a second from a browser of Windows, and longer from a slow one.
+const patienceForFileMilliseconds = 30_000;
 
 interface Given {
   readonly isLate: boolean;
   readonly connected: (isConnected: boolean) => void;
   readonly framed: (scope: FramesAround) => void;
 }
-interface Waiting extends PromiseWithResolvers<void> {
+type Done = Extract<Outcome, { isDone: true }>;
+interface Waiting extends PromiseWithResolvers<Done> {
   readonly patience: ReturnType<typeof setTimeout>;
 }
 
@@ -25,17 +29,18 @@ interface Waiting extends PromiseWithResolvers<void> {
 export function sessionOverDriver(
   { ask, hear: name }: Names,
   { isLate, connected, framed }: Given,
-): DocumentSession {
+): DocumentSession & Pick<ToolInPage, "contentOf"> {
   const call = Reflect.get(globalThis, ask) as (text: string) => void;
   const open = new Map<number, Waiting>();
   const listeners = new Set<(push: Push) => void>();
+  const leaving = new Map<string, Blob>();
   let last = 0;
 
   // Why: the program may have been stopped, and nothing else tells the page. It may also only be slow, so the request stays open.
-  function request(asked: Asked): Promise<void> {
+  function request(asked: Asked, milliseconds = patienceMilliseconds): Promise<Done> {
     last += 1;
-    const outcome = Promise.withResolvers<void>();
-    const patience = setTimeout(() => connected(false), patienceMilliseconds);
+    const outcome = Promise.withResolvers<Done>();
+    const patience = setTimeout(() => connected(false), milliseconds);
     open.set(last, { ...outcome, patience });
     call(JSON.stringify({ ...asked, request: last } satisfies FromDocument));
     return outcome.promise;
@@ -47,7 +52,7 @@ export function sessionOverDriver(
     open.delete(number);
     clearTimeout(waiting?.patience);
     if (outcome.isDone) {
-      waiting?.resolve();
+      waiting?.resolve(outcome);
     } else {
       const { refused } = outcome;
       waiting?.reject(
@@ -96,9 +101,32 @@ export function sessionOverDriver(
     passPlaces: (places) => say({ type: "places", places }),
     goTo: (spot) => say({ type: "go-to", spot }),
     passSettings: (page) => say({ type: "page-settings", page }),
-    set: (name, value) => request({ type: "set", name, value }),
-    keep: (item) => request({ type: "keep", item }),
-    drop: (id) => request({ type: "drop", id }),
-    send: (ids) => request({ type: "send", ids }),
+    set: async (name, value) => void (await request({ type: "set", name, value })),
+    keep: async (item) => void (await request({ type: "keep", item })),
+    drop: async (id) => void (await request({ type: "drop", id })),
+    send: async (ids) => void (await request({ type: "send", ids })),
+    async keepFile(id, { name, content }) {
+      const file = await content;
+      leaving.set(id, file);
+      try {
+        const { size: bytes } = file;
+        await request({ type: "keep-file", id, name, bytes }, patienceForFileMilliseconds);
+      } finally {
+        leaving.delete(id);
+      }
+    },
+    contentOf: (id) => leaving.get(id),
+    async readFile(id) {
+      const { content } = await request({ type: "read-file", id });
+      return content === undefined ? undefined : new Blob([Uint8Array.fromBase64(content)]);
+    },
+    async takePicture(hiding) {
+      const { content = "", covered = [] } = await request({ type: "picture", hiding });
+      const type = "image/png";
+      return {
+        content: new Blob([Uint8Array.fromBase64(content)], { type }),
+        covered,
+      };
+    },
   };
 }

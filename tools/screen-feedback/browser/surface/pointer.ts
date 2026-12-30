@@ -89,7 +89,8 @@ export function openPointer({ host, session, tools, signal }: Given) {
       mark,
       gesture: { isClick: wasClick, isJoining },
       box: { x, y, width, height },
-      windowWidth: innerWidth,
+      path: look.path,
+      window: { width: innerWidth, height: innerHeight },
     });
     rest();
   }

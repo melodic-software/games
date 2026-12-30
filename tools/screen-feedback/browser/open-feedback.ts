@@ -14,6 +14,8 @@ import {
 import { openDesk } from "./desk/desk.ts";
 import { openHost } from "./desk/host.ts";
 import { keepFocus } from "./desk/keep-focus.ts";
+import { openPictures } from "./desk/pictures.ts";
+import { openStepAside } from "./desk/step-aside.ts";
 import { openTheme } from "./desk/theme.ts";
 import { buildWall, isStanding, openDoor } from "./desk/wall.ts";
 import { frameTo, marksIn } from "./marks-here.ts";
@@ -28,6 +30,7 @@ import { send } from "./slices/send/send.ts";
 import { settings } from "./slices/settings/settings.ts";
 import { thread } from "./slices/thread/thread.ts";
 import { write } from "./slices/write/write.ts";
+import { coveredHere } from "./surface/covered.ts";
 import { describeFrame } from "./surface/describe.ts";
 import { markLayer } from "./surface/draw-marks.ts";
 import { openPointer } from "./surface/pointer.ts";
@@ -53,7 +56,13 @@ function start(before: LeftBehind | undefined): void {
   } catch (error) {
     if (!Reflect.has(globalThis, nameOfTool)) {
       over.abort();
-      introduce({ leave: () => before, describeFrame });
+      introduce({
+        leave: () => before,
+        describeFrame,
+        contentOf: () => undefined,
+        covered: async () => ({ boxes: await coveredHere(), windowWidth: innerWidth }),
+        hide: async () => undefined,
+      });
     }
     throw error;
   }
@@ -73,6 +82,8 @@ function stand(before: LeftBehind | undefined, over: AbortController): void {
   const host = openHost(signal, removed);
   const pointing = openPointer({ host: host.host, session, tools, signal });
   const marks = markLayer(host.host, session.passPlaces);
+  const stepAside = openStepAside(host.root, marks.node);
+  const pictures = openPictures({ session, stepAside, host: host.host, signal });
   let known: Known | undefined;
   let view: View | undefined;
   let places: Places = {};
@@ -83,7 +94,7 @@ function stand(before: LeftBehind | undefined, over: AbortController): void {
   let theme: ReturnType<typeof openTheme> | undefined;
   let style: PageStyle | undefined;
 
-  const desk = isOutermost ? openDesk({ ...host, session, slices }) : undefined;
+  const desk = isOutermost ? openDesk({ ...host, session, pictures, slices }) : undefined;
   const letsGo = (event: Event): boolean =>
     pointing.isDrawing(event) || (desk?.letsGo(event) ?? false);
   const { isLeaving } = buildWall({
@@ -141,8 +152,8 @@ function stand(before: LeftBehind | undefined, over: AbortController): void {
     if (pointing.giveUp()) {
       return;
     }
-    if (desk?.drafts.isWaitingForMark()) {
-      desk.drafts.joinNext(false);
+    if (desk?.drafts.waitsFor()) {
+      desk.stopWaiting();
     } else if (desk?.drafts.now()) {
       void desk.drafts.close();
     } else {
@@ -150,6 +161,14 @@ function stand(before: LeftBehind | undefined, over: AbortController): void {
     }
   }
 
+  // Why: a file that misses its field must not take the place of the page.
+  for (const type of ["dragover", "drop"]) {
+    host.root.addEventListener(type, (event) => {
+      if ((event as DragEvent).dataTransfer?.types.includes("Files")) {
+        event.preventDefault();
+      }
+    });
+  }
   host.root.prepend(...pointing.nodes, marks.node);
   host.root.addEventListener("keydown", (event) => {
     if ((event as KeyboardEvent).key === "Escape" && view?.tool !== undefined) {
@@ -239,7 +258,7 @@ function stand(before: LeftBehind | undefined, over: AbortController): void {
     }
   }
   function begin(): void {
-    left ??= { unsaved: [] };
+    left ??= { unsaved: [], unstored: new Map() };
     host.open();
     theme = openTheme({
       ...host,
@@ -277,7 +296,13 @@ function stand(before: LeftBehind | undefined, over: AbortController): void {
     return last;
   }
 
-  introduce({ leave, describeFrame });
+  introduce({
+    leave,
+    describeFrame,
+    contentOf: session.contentOf,
+    covered: async () => ({ boxes: await coveredHere(), windowWidth: innerWidth }),
+    hide: stepAside.hide,
+  });
   // Why: a page that writes itself anew may never say that it is loaded.
   if (document.readyState === "loading" && left === undefined) {
     addEventListener("DOMContentLoaded", begin, { once: true, signal });

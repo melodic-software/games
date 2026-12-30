@@ -1,13 +1,23 @@
-import { hasMark, withMark, withoutLastMark } from "../../core/compose.ts";
+import { hasMark, saysSomething, withMark, withoutLastMark } from "../../core/compose.ts";
 import type { Box, FrameMark } from "../../core/contracts.ts";
-import type { Comment, Reply } from "../../core/generated/feedback-log.ts";
-import type { DocumentSession, LeftBehind } from "../../core/wire.ts";
+import {
+  attachmentsOf,
+  filesOf,
+  newAttachment,
+  withAttachment,
+  withoutFiles,
+} from "../../core/files.ts";
+import type { Comment, Moment, Reply } from "../../core/generated/feedback-log.ts";
+import { Refused } from "../../core/refused.ts";
+import type { DocumentSession, LeftBehind, UnstoredFile } from "../../core/wire.ts";
 import { withWords, wordsOf } from "../../core/words.ts";
 import type { Draft, Drafts } from "../slice.ts";
 import { word } from "../strings.ts";
+import type { Pictures } from "./pictures.ts";
 
 interface Given {
   readonly session: DocumentSession;
+  readonly pictures: Pictures;
   readonly kept: (id: string) => Comment | Reply | undefined;
   readonly isLost: () => boolean;
   readonly explain: (error: unknown) => string;
@@ -15,35 +25,105 @@ interface Given {
 }
 interface OwnDrafts extends Drafts {
   mark(made: FrameMark): void;
-  adopt(item: Comment | Reply): void;
+  adopt(left: LeftBehind): void;
+  latest(item: Comment | Reply): Comment | Reply;
   bringBack(): void;
   leftBehind(): LeftBehind;
 }
 
-export function openDrafts({ session, kept, isLost, explain, changed }: Given): OwnDrafts {
+export function openDrafts(given: Given): OwnDrafts {
+  const { session, pictures, kept, isLost, explain, changed } = given;
   const unsaved = new Map<string, Comment | Reply>();
+  const unstored = new Map<string, UnstoredFile>();
+  // Why: a large file or a picture takes a while, and the words must not wait for it.
+  const areWordsSaved = new WeakSet<Comment | Reply>();
+  let unreadable = "";
   let draft: Draft | undefined;
   let lastClosed: Draft | undefined;
   let saving: Promise<void> | undefined;
+  let savingWords: Promise<void> | undefined;
   let hasFailed = false;
-  let isJoiningNext = false;
+  let waitsFor: "mark" | "area" | undefined;
   const boxes = new Map<string, Box>();
 
   function set(next: Draft | undefined): void {
-    isJoiningNext &&= next?.item.id === draft?.item.id;
+    if (next?.item.id !== draft?.item.id) {
+      waitsFor = undefined;
+      unreadable = "";
+    }
     draft = next;
-    session.setWriting(next && { item: next.item, isOneClick: next.isOneClick });
+    dropUnnamed();
+    tellWriting();
     changed();
   }
+  function tellWriting(): void {
+    session.setWriting(
+      draft && { item: withoutFiles(draft.item, unstored), isOneClick: draft.isOneClick },
+    );
+  }
+  const items = (): (Comment | Reply)[] => [...unsaved.values(), ...(draft ? [draft.item] : [])];
+  function dropUnnamed(): void {
+    const named = new Set(items().flatMap(filesOf));
+    for (const id of [...unstored.keys()].filter((one) => !named.has(one))) {
+      unstored.delete(id);
+    }
+  }
 
-  const nextUnsaved = (): Comment | Reply | undefined => unsaved.values().next().value;
+  async function saveWords(item: Comment | Reply): Promise<void> {
+    const saved = withoutFiles(item, unstored);
+    await session.keep(saved);
+    areWordsSaved.add(item);
+    if (saved === item && unsaved.get(item.id) === item) {
+      unsaved.delete(item.id);
+    }
+  }
+  async function saveFile(id: string, { name, content }: UnstoredFile): Promise<void> {
+    const file = await readable(content);
+    const isStored = file
+      ? await session.keepFile(id, { name, content: file }).then(() => true, isRefused)
+      : false;
+    if (!isStored) {
+      leaveOut(id, name);
+      return;
+    }
+    unstored.delete(id);
+    for (const item of [...unsaved.values()].filter((one) => filesOf(one).includes(id))) {
+      areWordsSaved.delete(item);
+    }
+    tellWriting();
+  }
+  function leaveOut(id: string, name: string): void {
+    unstored.delete(id);
+    const gone = { has: (one: string) => one === id };
+    if (items().some((item) => attachmentsOf(item).some((one) => one.id === id))) {
+      unreadable = word("write.unreadable", { name });
+    }
+    for (const item of unsaved.values()) {
+      unsaved.set(item.id, withoutFiles(item, gone));
+    }
+    if (draft) {
+      set({ ...draft, item: withoutFiles(draft.item, gone) });
+    }
+  }
+  async function saveAllWords(): Promise<void> {
+    for (let item = nextWords(); item; item = nextWords()) {
+      await saveWords(item);
+    }
+  }
+  const nextWords = (): Comment | Reply | undefined =>
+    [...unsaved.values()].find((one) => !areWordsSaved.has(one));
+  function savesWords(): Promise<void> {
+    savingWords ??= saveAllWords().finally(() => {
+      savingWords = undefined;
+    });
+    return savingWords;
+  }
   async function saveAll(): Promise<void> {
     try {
-      for (let item = nextUnsaved(); item; item = nextUnsaved()) {
-        await session.keep(item);
-        if (unsaved.get(item.id) === item) {
-          unsaved.delete(item.id);
-        }
+      await savesWords();
+      for (let [file] = unstored; file; [file] = unstored) {
+        await saveFile(...file);
+        await savesWords();
       }
       hasFailed = false;
       changed();
@@ -54,9 +134,15 @@ export function openDrafts({ session, kept, isLost, explain, changed }: Given): 
       saving = undefined;
     }
   }
+  function save(): void {
+    // Why: whoever waits for all of it hears when this fails.
+    savesWords().catch(() => undefined);
+    saving ??= saveAll();
+  }
   function keep(item: Comment | Reply): void {
     unsaved.set(item.id, item);
-    saving ??= saveAll();
+    areWordsSaved.delete(item);
+    save();
   }
   function bringBack(): void {
     if (!draft && lastClosed && unsaved.has(lastClosed.item.id)) {
@@ -65,13 +151,33 @@ export function openDrafts({ session, kept, isLost, explain, changed }: Given): 
       changed();
     }
   }
-  const saysSomething = (item: Comment | Reply): boolean => wordsOf(item).trim() !== "";
+  function change(next: Draft): void {
+    let { item } = next;
+    if (item.motivation === "commenting" && !hasMark(item) && saysSomething(item)) {
+      const [spot] = item.target;
+      if (spot.state === undefined) {
+        item = { ...item, target: [{ ...spot, state: beginMoment() }] };
+      }
+    }
+    set({ ...next, item });
+    if (saysSomething(item) || kept(item.id)) {
+      keep(item);
+    }
+  }
+  function beginMoment(mark?: Parameters<Pictures["begin"]>[0]): Moment {
+    const { moment, files } = pictures.begin(mark);
+    for (const [id, file] of files) {
+      unstored.set(id, file);
+    }
+    return moment;
+  }
 
   async function leave(last: Draft): Promise<boolean> {
     const { item } = last;
     lastClosed = last;
     if (!saysSomething(item)) {
       unsaved.delete(item.id);
+      dropUnnamed();
     }
     await saving;
     if (!saysSomething(item) && kept(item.id)) {
@@ -95,13 +201,19 @@ export function openDrafts({ session, kept, isLost, explain, changed }: Given): 
   return {
     now: () => draft,
     trouble() {
-      if (unsaved.size === 0) {
-        return "";
+      const isAttaching = (draft ? attachmentsOf(draft.item) : []).some(({ id }) =>
+        unstored.has(id),
+      );
+      if (unsaved.size === 0 && !isAttaching) {
+        return unreadable;
       }
       if (isLost()) {
         return word("write.notConnected");
       }
-      return hasFailed ? word("write.notKept") : "";
+      if (hasFailed) {
+        return word("write.notKept");
+      }
+      return isAttaching ? word("write.keepsFile") : unreadable;
     },
     begin(next) {
       const { item } = next;
@@ -118,17 +230,26 @@ export function openDrafts({ session, kept, isLost, explain, changed }: Given): 
       if (!draft || words === wordsOf(draft.item)) {
         return;
       }
-      const item = withWords(draft.item, words);
-      set({ ...draft, item });
-      if (words.trim() !== "" || kept(item.id)) {
-        keep(item);
+      change({ ...draft, item: withWords(draft.item, words) });
+    },
+    attach(id, file) {
+      if (draft) {
+        unreadable = "";
+        unstored.set(id, { name: file.name, content: file });
+        change({ ...draft, item: withAttachment(draft.item, newAttachment(id, file)) });
       }
     },
-    joinNext(isWanted) {
-      isJoiningNext = isWanted;
+    detach(id) {
+      if (draft) {
+        unreadable = "";
+        change({ ...draft, item: withoutFiles(draft.item, { has: (one) => one === id }) });
+      }
+    },
+    waitFor(what) {
+      waitsFor = what;
       changed();
     },
-    isWaitingForMark: () => draft !== undefined && isJoiningNext,
+    waitsFor: () => (draft ? waitsFor : undefined),
     undoMark() {
       if (draft?.item.motivation !== "commenting" || !hasMark(draft.item)) {
         return;
@@ -140,27 +261,24 @@ export function openDrafts({ session, kept, isLost, explain, changed }: Given): 
         void close();
         return;
       }
-      set({ item, isOneClick: false, ...(box && { box }) });
-      if (saysSomething(item)) {
-        keep(item);
-      }
+      change({ item, isOneClick: false, ...(box && { box }) });
     },
-    mark({ mark, gesture, box }) {
+    mark({ mark, gesture, box, ...drawn }) {
       boxes.set(mark.spot.id, box);
       const editing =
         draft?.item.motivation === "commenting" ? { ...draft, comment: draft.item } : undefined;
-      const { comment, isOneClick } = withMark(editing, mark, {
-        ...gesture,
-        isJoining: gesture.isJoining || isJoiningNext,
-      });
+      const spot = { ...mark.spot, state: beginMoment({ mark, ...drawn }) };
+      const { comment, isOneClick } = withMark(
+        editing,
+        { ...mark, spot },
+        { ...gesture, isJoining: gesture.isJoining || waitsFor === "mark" },
+      );
       const last = draft;
-      isJoiningNext = false;
-      set({ item: comment, isOneClick, box });
+      waitsFor = undefined;
+      change({ item: comment, isOneClick, box });
+      save();
       if (last && last.item.id !== comment.id) {
         void leave(last);
-      }
-      if (saysSomething(comment)) {
-        keep(comment);
       }
     },
     close,
@@ -184,11 +302,37 @@ export function openDrafts({ session, kept, isLost, explain, changed }: Given): 
       }
       return undefined;
     },
-    adopt: keep,
+    latest: (item) => unsaved.get(item.id) ?? item,
+    adopt(left) {
+      for (const [id, file] of left.unstored) {
+        unstored.set(id, file);
+      }
+      for (const item of left.unsaved) {
+        keep(item);
+      }
+    },
     bringBack,
     leftBehind: () => ({
       unsaved: [...unsaved.values()],
+      unstored,
       ...(draft && { writing: { item: draft.item, isOneClick: draft.isOneClick } }),
     }),
   };
+}
+
+// Why: a folder can be dropped too, a file can be gone, and a picture can fail. Only reading it tells.
+async function readable(content: UnstoredFile["content"]): Promise<Blob | undefined> {
+  try {
+    const file = await content;
+    await file.slice(0, 1).arrayBuffer();
+    return file;
+  } catch {
+    return undefined;
+  }
+}
+function isRefused(error: unknown): false {
+  if (error instanceof Refused) {
+    return false;
+  }
+  throw error;
 }

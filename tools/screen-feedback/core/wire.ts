@@ -1,15 +1,35 @@
-import type { FrameMark, FrameStyle, PersonSession, Places, Push, Writing } from "./contracts.ts";
+import type {
+  Box,
+  FrameMark,
+  FrameStyle,
+  PersonSession,
+  Places,
+  Push,
+  Writing,
+} from "./contracts.ts";
 import type { Comment, Reply, Spot } from "./generated/feedback-log.ts";
 import type { Reason } from "./refused.ts";
 import type { Given } from "./settings.ts";
+import type { Size } from "./shapes.ts";
 
 /** The elements that show a document in a frame, the nearest first. */
 export type FramesAround = Exclude<NonNullable<Spot["scope"]>, string>;
 export type FrameHere = FramesAround[number];
 
 /** The box is where the document of the mark sees it. Whoever knows where that document is turns it into one of the page. */
-export interface MadeHere extends FrameMark {
-  readonly windowWidth: number;
+export interface MadeHere extends Omit<FrameMark, "from" | "frame"> {
+  readonly window: Size;
+}
+/** What the tool does with itself while a picture is taken. The person must not see that it is gone. */
+export interface Hiding {
+  readonly withMarks: boolean;
+  readonly milliseconds: number;
+}
+export interface Taken {
+  /** A PNG of the whole window. */
+  readonly content: Blob;
+  /** What nobody may read in it, in pixels of the window. */
+  readonly covered: readonly Box[];
 }
 /** What a document of the page asks for. One that is late was there before the tool, so its scripts hear the keys first. */
 export type Asked =
@@ -25,12 +45,25 @@ export type Asked =
   | { readonly type: "set"; readonly name: string; readonly value?: unknown }
   | { readonly type: "keep"; readonly item: Comment | Reply }
   | { readonly type: "drop"; readonly id: string }
+  | {
+      readonly type: "keep-file";
+      readonly id: string;
+      readonly name: string;
+      readonly bytes: number;
+    }
+  | { readonly type: "read-file"; readonly id: string }
+  | { readonly type: "picture"; readonly hiding: Hiding }
   | { readonly type: "send"; readonly ids: readonly string[] };
 /** Each request gets an outcome, so a document knows whether anybody is there. */
 export type FromDocument = Asked & { readonly request: number };
 
 export type Outcome =
-  | { readonly isDone: true }
+  | {
+      readonly isDone: true;
+      /** In Base64. */
+      readonly content?: string;
+      readonly covered?: readonly Box[];
+    }
   | {
       readonly isDone: false;
       readonly refused?: { readonly reason: Reason; readonly about: string };
@@ -57,14 +90,23 @@ export interface Names {
   readonly pageSettings: string;
 }
 /** What a document of the page may call. */
-export interface DocumentSession extends Omit<PersonSession, "passMark"> {
+export interface DocumentSession extends Omit<PersonSession, "passMark" | "keepFile" | "readFile"> {
   passMark(made: MadeHere): void;
+  keepFile(id: string, file: UnstoredFile): Promise<void>;
+  readFile(id: string): Promise<Blob | undefined>;
+  takePicture(hiding: Hiding): Promise<Taken>;
+}
+/** A file that is only in the page yet. A picture may still be drawn. */
+export interface UnstoredFile {
+  readonly name: string;
+  readonly content: Blob | Promise<Blob>;
 }
 
 /** What a tool did not get rid of before it left. */
 export interface LeftBehind {
   readonly unsaved: readonly (Comment | Reply)[];
   readonly writing?: Writing;
+  readonly unstored: ReadonlyMap<string, UnstoredFile>;
 }
 /**
  * Stands in the world of the tool under one name that never changes. The page does not see that
@@ -74,5 +116,10 @@ export interface ToolInPage {
   /** Takes it off the page. The next tool goes on with what is left. Nothing comes back from one that had not begun. */
   leave(): LeftBehind | undefined;
   describeFrame(element: Element): FrameHere;
+  /** A file on its way to the program, which reads it by itself. */
+  contentOf(id: string): Blob | undefined;
+  /** Where something stands that no picture may show. */
+  covered(): Promise<{ readonly boxes: readonly Box[]; readonly windowWidth: number }>;
+  hide(hiding: Hiding): Promise<void>;
 }
 export const nameOfTool = "screenFeedbackTool";

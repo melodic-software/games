@@ -7,6 +7,7 @@ import type { KnownComment } from "../core/query.ts";
 import type { Values } from "../core/settings.ts";
 import { distance, type Point } from "../core/shapes.ts";
 import type { DocumentSession } from "../core/wire.ts";
+import type { Files } from "./desk/files.ts";
 
 /** What a pointer does on the page from one press to the end of it, in pixels of the window. */
 export type Stroke = readonly [Point, ...Point[]];
@@ -49,21 +50,27 @@ export interface Drafts {
   /** Why what is written is not kept, for the person. Empty: it is kept. */
   trouble(): string;
   begin(draft: Draft): void;
-  /** The next mark comes to this comment, although it has words already. False: it no longer does. */
-  joinNext(isWanted: boolean): void;
-  isWaitingForMark(): boolean;
+  /** The next stroke is for this comment, although it has words already: one more mark, or the part of the page that a picture is of. */
+  waitFor(what: "mark" | "area" | undefined): void;
+  waitsFor(): "mark" | "area" | undefined;
   undoMark(): void;
   write(words: string): void;
+  attach(id: string, file: File): void;
+  detach(id: string): void;
   /** Leaves it with the others that are not sent, unless it says nothing. False: it could not be kept, and is still open. */
   close(): Promise<boolean>;
   /** Sends it now. The result says why it could not be. */
   send(): Promise<string | undefined>;
 }
+export type PictureKind = "mark" | "area" | "page";
 /** What a slice in the panel may use. */
 export interface Desk {
   readonly screen: { wear(address: string): void };
   readonly session: DocumentSession;
   readonly drafts: Drafts;
+  readonly files: Files;
+  /** Takes a picture and puts it to what the person is writing. */
+  addPicture(kind: PictureKind, withMarks: boolean): Promise<void>;
   settings(): Values;
   /** Opens the editor for a comment that is not sent, or for a reply. */
   openThread(comment: string): void;

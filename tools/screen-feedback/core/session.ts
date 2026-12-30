@@ -161,6 +161,8 @@ export async function openSession(
           }),
         keep: (item) => inOrder(() => keep(item)),
         drop: (id) => inOrder(() => drop(id)),
+        keepFile: storage.keepFile,
+        readFile: (id) => storage.readFile(id, limits.previewBytes),
         send: (ids) => inOrder(() => send(ids)),
       };
     },

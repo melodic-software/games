@@ -1,10 +1,14 @@
 import { isEnterToSend } from "@melodic-software/design-system";
 import { openWritingBox, type WritingBox } from "@melodic-software/message-composer";
 
+import { newId } from "../core/annotation.ts";
+import { attachmentsOf } from "../core/files.ts";
 import type { Comment } from "../core/generated/feedback-log.ts";
 import { limits } from "../core/limits.ts";
 import { withWords, wordsOf } from "../core/words.ts";
+import { pictureKeys } from "./picture-keys.ts";
 import type { Desk, Draft } from "./slice.ts";
+import { word } from "./strings.ts";
 
 interface Given {
   readonly name: string;
@@ -19,8 +23,10 @@ export interface WordsField {
 }
 
 /** Enter keeps or sends, Ctrl+Enter sends, Shift+Enter begins a line, Escape closes. */
-export function wordsField({ screen, drafts, settings }: Desk, given: Given): WordsField {
+export function wordsField(desk: Desk, given: Given): WordsField {
+  const { screen, drafts, files, settings } = desk;
   const { name, hint, takes, start } = given;
+  let inBox = new Map<string, Blob>();
   let shown: string | undefined;
   let trouble = "";
   const mine = (): Draft | undefined => {
@@ -32,11 +38,20 @@ export function wordsField({ screen, drafts, settings }: Desk, given: Given): Wo
       drafts.begin({ item: withWords(start(), words), isOneClick: false });
     }
   }
+  const picture = pictureKeys(desk, {
+    began: () => begin(""),
+    failed: () => box.tell(word("picture.failed")),
+  });
   const box = openWritingBox({
     screen,
     name,
     ...(hint && { hint }),
     letters: limits.letters,
+    pictures: { most: limits.files, mostBytes: limits.fileBytes },
+    // Why: two boxes stand in one root, and a file is for the one with the cursor.
+    pasteOn: "box",
+    beside: [picture.openKey],
+    changed: takeFiles,
     draft: {
       read: () => "",
       keep(words) {
@@ -49,6 +64,24 @@ export function wordsField({ screen, drafts, settings }: Desk, given: Given): Wo
     },
   });
   const { field } = box;
+  box.node.append(picture.ways);
+  function takeFiles(): void {
+    const now = new Set(box.pictures);
+    const known = new Set(inBox.values());
+    for (const [id] of [...inBox].filter(([, file]) => !now.has(file))) {
+      inBox.delete(id);
+      drafts.detach(id);
+    }
+    for (const file of [...now].filter(
+      (one): one is File => !known.has(one) && one instanceof File,
+    )) {
+      const id = newId();
+      inBox.set(id, file);
+      files.remember(id, file);
+      begin("");
+      drafts.attach(id, file);
+    }
+  }
   async function send(): Promise<void> {
     box.tell((await drafts.send()) ?? trouble);
   }
@@ -72,23 +105,37 @@ export function wordsField({ screen, drafts, settings }: Desk, given: Given): Wo
   });
   function fill(draft: Draft | undefined): void {
     const words = draft ? wordsOf(draft.item) : "";
-    if (field.value !== words) {
-      box.put({ words, pictures: [] });
+    const isOther = field.value !== words;
+    inBox = new Map(
+      (draft ? attachmentsOf(draft.item) : []).map((one) => [one.id, files.get(one, refill)]),
+    );
+    const pictures = [...inBox.values()];
+    if (
+      isOther ||
+      pictures.length !== box.pictures.length ||
+      pictures.some((one, at) => one !== box.pictures[at])
+    ) {
+      box.put({ words, pictures });
     }
-    if (draft) {
-      box.focus();
-    }
+  }
+  function refill(): void {
+    fill(mine());
   }
   return {
     box,
     send,
     show() {
       const draft = mine();
-      const next = draft && JSON.stringify([draft.item.id, draft.item.target.length]);
+      const ids = draft && attachmentsOf(draft.item).map(({ id }) => id);
+      const next = draft && JSON.stringify([draft.item.id, draft.item.target.length, ids]);
       if (next !== shown) {
         shown = next;
         fill(draft);
+        if (draft && !drafts.waitsFor()) {
+          box.focus();
+        }
       }
+      picture.show(draft);
       const now = draft ? drafts.trouble() : "";
       if (now !== trouble) {
         trouble = now;

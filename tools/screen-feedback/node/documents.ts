@@ -12,7 +12,9 @@ import {
   type Outcome,
   type ToDocument,
 } from "../core/wire.ts";
-import { boxOnPage, type FrameTree, type Part, scopeOf } from "./frames.ts";
+import { boxFrom, type FrameTree, type Part, placedOnPage, scopeOf } from "./frames.ts";
+import { readFromPage } from "./page-file.ts";
+import { type DocumentInPicture, takePicture } from "./picture.ts";
 import { protocolOf, type Thrown } from "./protocol.ts";
 import type { Scripts } from "./scripts.ts";
 
@@ -37,8 +39,12 @@ export interface TabOfPerson {
 
 interface Evaluated {
   readonly isGone?: boolean;
+  readonly result?: { readonly value?: unknown };
   readonly exceptionDetails?: Thrown;
 }
+
+type Found = Omit<Extract<Outcome, { isDone: true }>, "isDone">;
+type Fetching = Extract<FromDocument, { type: "read-file" | "picture" }>;
 
 const nameOfWorld = "screen-feedback";
 const isFirstPush = (told: ToDocument): boolean =>
@@ -97,10 +103,15 @@ export async function putToolInto(
       scripts.threw(what);
     }
   }
-  function run({ protocol }: Part, contextId: number, expression: string): Promise<Evaluated> {
+  function run(
+    { protocol }: Part,
+    contextId: number,
+    expression: string,
+    answer: { readonly awaitPromise?: boolean; readonly returnByValue?: boolean } = {},
+  ): Promise<Evaluated> {
     return (
       protocol
-        .send<Evaluated>("Runtime.evaluate", { expression, contextId })
+        .send<Evaluated>("Runtime.evaluate", { expression, contextId, ...answer })
         // Why: a document may go away meanwhile. Nobody misses it then.
         .catch(() => ({ isGone: true }))
     );
@@ -115,10 +126,10 @@ export async function putToolInto(
     }
   }
 
-  async function answer(from: OpenDocument, request: number, done: Promise<void>): Promise<void> {
+  async function answer(from: OpenDocument, request: number, done: Promise<Found>): Promise<void> {
     let outcome: Outcome = { isDone: true };
     try {
-      await done;
+      outcome = { isDone: true, ...(await done) };
     } catch (error) {
       if (error instanceof Refused) {
         outcome = {
@@ -147,22 +158,57 @@ export async function putToolInto(
   }
   async function passMark(from: OpenDocument, made: MadeHere): Promise<void> {
     const { part, frame } = from;
-    const { mark, gesture, box, windowWidth } = made;
-    const [scope, boxHere] = await Promise.all([
+    const { mark, gesture, box, path, window } = made;
+    const [scope, placed] = await Promise.all([
       scopeOf(part, frame),
-      boxOnPage(part, { frame, box, windowWidth }).catch(() => box),
+      placedOnPage(part, frame, window.width).catch(() => ({ x: 0, y: 0, scale: 1 })),
     ]);
     tellFrame(from, scope);
     const around = scope && { scope };
     const { spot, about } = mark;
-    const placed = {
-      spot: { ...spot, ...around },
-      ...(about && { about: isElsewhere(about) ? { ...about, ...around } : about }),
-    };
-    person.passMark({ gesture, mark: placed, box: boxHere });
+    person.passMark({
+      gesture,
+      mark: {
+        spot: { ...spot, ...around },
+        ...(about && { about: isElsewhere(about) ? { ...about, ...around } : about }),
+      },
+      box: boxFrom(placed, box),
+      path,
+      from: placed,
+      ...(scope && { frame: window }),
+    });
   }
 
-  async function act(from: OpenDocument, asked: FromDocument): Promise<void> {
+  const inPicture = ({ part, contextId, frame }: OpenDocument): DocumentInPicture => ({
+    part,
+    frame,
+    async call(name, ...given) {
+      const expression = `${nameOfTool}.${name}(...${JSON.stringify(given)})`;
+      const inFull = { awaitPromise: true, returnByValue: true };
+      const { result, exceptionDetails } = await run(part, contextId, expression, inFull);
+      if (exceptionDetails) {
+        throw new Error(exceptionDetails.exception?.description ?? exceptionDetails.text);
+      }
+      return result?.value as never;
+    },
+  });
+  async function find(from: OpenDocument, asked: FromDocument): Promise<Found> {
+    switch (asked.type) {
+      case "picture": {
+        const frames = [...documents].filter((one) => one !== from);
+        return takePicture(inPicture(from), frames.map(inPicture), asked.hiding);
+      }
+      case "read-file": {
+        const content = await person.readFile(asked.id);
+        return content ? { content: Buffer.from(content).toString("base64") } : {};
+      }
+      default:
+        await act(from, asked);
+        return {};
+    }
+  }
+
+  async function act(from: OpenDocument, asked: Exclude<FromDocument, Fetching>): Promise<void> {
     switch (asked.type) {
       case "open":
         used();
@@ -193,6 +239,12 @@ export async function putToolInto(
         return person.keep(asked.item);
       case "drop":
         return person.drop(asked.id);
+      case "keep-file":
+        return person.keepFile({
+          id: asked.id,
+          name: asked.name,
+          content: readFromPage(from.part.protocol, { ...asked, contextId: from.contextId }),
+        });
       case "send":
         return person.send(asked.ids);
     }
@@ -219,7 +271,7 @@ export async function putToolInto(
           endTool(part, id);
         }
         const from = documentIn(part, id) ?? openDocument(part, id);
-        void answer(from, asked.request, act(from, asked));
+        void answer(from, asked.request, find(from, asked));
       }
     });
     await Promise.all([
