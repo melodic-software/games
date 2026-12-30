@@ -72,10 +72,14 @@ export function readPage() {
     const from = start + text.length - text.trimStart().length;
     return text.trim() === "" ? undefined : { start: from, end: from + text.trim().length };
   }
+  const parts = new Map<Element, Part | undefined>();
   function partOf(element: Element): Part | undefined {
-    const own = pieces.filter(({ node }) => element.contains(node));
-    const [first, last] = [own[0], own.at(-1)];
-    return first && last && trimmed(first.start, last.end);
+    if (!parts.has(element)) {
+      const own = pieces.filter(({ node }) => element.contains(node));
+      const [first, last] = [own[0], own.at(-1)];
+      parts.set(element, first && last && trimmed(first.start, last.end));
+    }
+    return parts.get(element);
   }
   function partIn(range: Range): Part | undefined {
     const own = pieces.filter(({ node }) => range.intersectsNode(node));

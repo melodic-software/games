@@ -46,8 +46,10 @@ export function markLayer(host: HTMLElement, tell: (places: Places) => void) {
     const now = lookAt(mark, finder, host);
     return now?.elements.some(following.isOutside) ? { ...now, state: "hidden" } : now;
   }
-  function place(): void {
-    finder.newRound();
+  function place(hasNewWords: boolean): void {
+    if (hasNewWords) {
+      finder.forgetWords();
+    }
     const looks = drawn.map((one) => [one, look(one)] as const);
     for (const [one, now] of looks) {
       draw(one, now);
@@ -81,7 +83,7 @@ export function markLayer(host: HTMLElement, tell: (places: Places) => void) {
       node.replaceChildren(
         ...drawn.flatMap(({ drawing, pin }) => (pin ? [drawing.node, pin] : [drawing.node])),
       );
-      place();
+      place(true);
     },
     async goTo(id: string): Promise<void> {
       const one = drawn.find(({ mark }) => mark.spot.id === id);
@@ -91,12 +93,12 @@ export function markLayer(host: HTMLElement, tell: (places: Places) => void) {
       }
       await goTo(found);
       wanted = id;
-      place();
+      place(true);
       const { finished } = one.drawing.node.animate({ opacity: [1, 0.2, 1, 0.2, 1] }, flash);
       await finished.catch(() => undefined);
       if (wanted === id) {
         wanted = undefined;
-        place();
+        place(true);
       }
     },
     stop: following.stop,

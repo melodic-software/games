@@ -268,6 +268,83 @@ suite("marks", { concurrency: 4 }, () => {
     }
   });
 
+  test("a thing without words belongs to its row", inBrowser, async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const icon = `<svg width="20" height="20"></svg>`;
+    const keys: readonly ((place: number) => string)[] = [
+      () => `<button aria-label="Delete">${icon}</button>`,
+      () => `<button>${icon}</button>`,
+      () => `<input type="checkbox">`,
+      (place) => `<button id="delete-${place}">Delete</button>`,
+    ];
+    const tableOf = (bays: readonly string[]): string =>
+      `<table>${bays.map((bay, place) => `<tr><td>${bay}</td>${keys.map((key) => `<td class="${bay}">${key(place)}</td>`).join("")}</tr>`).join("")}</table>`;
+    const { page, person, run } = await stageWith(cleanUp, tableOf(["North", "South", "West"]));
+    for (const place of keys.keys()) {
+      await comment(page, person, `td.South >> nth=${place} >> button, input`);
+    }
+    const show = async (bays: readonly string[]): Promise<void> => {
+      await page.evaluate((html) => {
+        document.body.innerHTML = html;
+      }, tableOf(bays));
+    };
+    const all = ["1", "2", "3", "4"];
+    await show(["North", "West"]);
+    await person.shows([]);
+    await show(["South", "West", "North"]);
+    await person.shows(all);
+    const row = (await page.locator("tr").first().boundingBox()) ?? assert.fail();
+    for (const number of all) {
+      const { y } = await person.pinAt(number);
+      assert.ok(y >= row.y - 2 && y < row.y + row.height, number);
+    }
+    await person.press("Send all");
+    await person.sees("Sent");
+    const { comments } = (await run(["comments"])).answer;
+    for (const { about } of comments) {
+      assert.match(about, /South/);
+    }
+  });
+
+  test("a mark does not go on to what a list puts into its place", inBrowser, async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const bays = ["North", "South", "West"].map(
+      (bay) => `<div><span>${bay}</span> <a href="#">Open</a></div>`,
+    );
+    const { page, person } = await stageWith(cleanUp, `<h1>Bays</h1>${bays.join("")}`);
+    await comment(page, person, "div >> nth=1 >> a");
+    const show = async (names: readonly string[]): Promise<void> => {
+      await page.evaluate((list) => {
+        for (const [place, one] of document.querySelectorAll("span").entries()) {
+          one.textContent = list[place] ?? "";
+        }
+      }, names);
+    };
+    await show(["West", "East", "Top"]);
+    await person.sees("Its place is gone");
+    await person.shows([]);
+    await show(["South", "East", "Top"]);
+    await person.shows(["1"]);
+    const { y } = (await page.locator("a").first().boundingBox()) ?? assert.fail();
+    assert.ok(Math.abs((await person.pinAt("1")).y - y) < 2);
+  });
+
+  test("a mark goes with a thing that a script moves in an animation", inBrowser, async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const { page, person } = await stageWith(cleanUp, cards);
+    await comment(page, person, "#south");
+    await page.evaluate(async () => {
+      const [north, south] = ["#north", "#south"].map((one) => document.querySelector(one));
+      const far = (south?.getBoundingClientRect().y ?? 0) - (north?.getBoundingClientRect().y ?? 0);
+      north?.before(south ?? "");
+      await south?.animate([{ translate: `0 ${far}px` }, {}], 200).finished;
+    });
+    await nextPicture(page);
+    const { x, y } = (await page.locator("#south").boundingBox()) ?? assert.fail();
+    const pin = await person.pinAt("1");
+    assert.ok(Math.hypot(pin.x - x, pin.y - y) < 2, JSON.stringify({ pin, x, y }));
+  });
+
   test("a mark hides with its place, and the list leads there", inBrowser, async () => {
     await using cleanUp = new AsyncDisposableStack();
     const { page, person } = await stageWith(

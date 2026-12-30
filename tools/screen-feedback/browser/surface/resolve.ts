@@ -1,6 +1,6 @@
 import { readSelectors, type Selectors } from "../../core/selectors.ts";
 import type { Point } from "../../core/shapes.ts";
-import { isHere, mostLettersOfQuote, nameOf, rowAround } from "./describe.ts";
+import { isHere, isInRow, mostLettersOfQuote, nameInRow, rowAround } from "./describe.ts";
 import { type PageText, readPage } from "./page-text.ts";
 import { pictureBox } from "./picture-box.ts";
 
@@ -23,7 +23,7 @@ export interface Place extends Found {
 
 const ownName = /^(?:#|\[data-testid=)[^ >]+$/;
 const lastTag = (path: string): string | undefined =>
-  /([\w-]+)(?::nth-of-type\(\d+\))?$/.exec(path)?.[1];
+  /(?:^|> )([\w-]+)(?::nth-of-type\(\d+\))?$/.exec(path)?.[1];
 
 function says(element: Element, { prefix = "", exact, suffix = "" }: Quote, text: PageText) {
   const part = text.partOf(element);
@@ -50,10 +50,6 @@ function elementSaying(quote: Quote, path: string, text: PageText): Element | un
   return element ?? undefined;
 }
 
-function isNamed(element: Element, wanted: string): boolean {
-  return wanted === `${element.role ?? element.localName} "${nameOf(element)}"`;
-}
-
 function findWords(quote: Quote | undefined, text: PageText): Found | undefined {
   const part = quote && text.find(quote);
   const range = part && text.rangeOf(part);
@@ -61,9 +57,9 @@ function findWords(quote: Quote | undefined, text: PageText): Found | undefined 
   return range && element ? { element, range } : undefined;
 }
 
-function elementNamed(name: string, path: string): Element | undefined {
+function elementNamed(name: string, path: string, text: PageText): Element | undefined {
   const all = [...document.querySelectorAll(lastTag(path) ?? path)];
-  const [only, ...others] = all.filter((one) => isNamed(one, name));
+  const [only, ...others] = all.filter((one) => nameInRow(one, text) === name);
   return others.length === 0 ? only : undefined;
 }
 
@@ -71,14 +67,15 @@ function elementNamed(name: string, path: string): Element | undefined {
 function findElement({ path = "", quote, name }: Read, read: () => PageText): Element | undefined {
   const all = [...document.querySelectorAll(path)];
   const [only] = all.length === 1 ? all : [];
-  if (only && ownName.test(path)) {
+  // Why: in a list an id can belong to the place, and after sorting something else has it.
+  if (only && ownName.test(path) && !isInRow(only)) {
     return only;
   }
   if (quote) {
     return only && says(only, quote, read()) ? only : elementSaying(quote, path, read());
   }
   if (name !== undefined) {
-    return only && isNamed(only, name) ? only : elementNamed(name, path);
+    return only && nameInRow(only, read()) === name ? only : elementNamed(name, path, read());
   }
   return only;
 }
@@ -93,12 +90,24 @@ function search(said: Read, read: () => PageText): Found | undefined {
 
 interface Known {
   readonly found: Found;
-  readonly text: string | null | undefined;
+  readonly around: Element;
+  readonly text: string | null;
 }
-const textAround = ({ element, range }: Found): string | null | undefined =>
-  (range?.commonAncestorContainer ?? rowAround(element)).textContent;
+function aroundOf({ element, range }: Found, quote: Quote | undefined, text: PageText): Element {
+  const own = quote && (range ? text.partIn(range) : text.partOf(element));
+  let around = rowAround(element);
+  if (own) {
+    const start = own.start - (quote.prefix ?? "").length;
+    const end = own.start + quote.exact.length + (quote.suffix ?? "").length;
+    for (let at = text.partOf(around); at && (at.start > start || at.end < end); ) {
+      around = around.parentElement ?? around;
+      at = around.parentElement ? text.partOf(around) : undefined;
+    }
+  }
+  return around;
+}
 
-/** Finds marks again. The page is read at most once in a round, and not at all while nothing has changed around them. */
+/** Finds marks again. The page is read only when a mark has to be searched and its words are new. */
 export function openFinder() {
   const known = new WeakMap<Selectors, Known>();
   let text: PageText | undefined;
@@ -109,17 +118,18 @@ export function openFinder() {
 
   function find(selectors: Selectors, said: Read): Found | undefined {
     const before = known.get(selectors);
-    if (before?.found.element.isConnected && before.text === textAround(before.found)) {
+    if (before?.found.element.isConnected && before.text === before.around.textContent) {
       return before.found;
     }
     const found = search(said, read);
     if (found) {
-      known.set(selectors, { found, text: textAround(found) });
+      const around = aroundOf(found, said.quote, read());
+      known.set(selectors, { found, around, text: around.textContent });
     }
     return found;
   }
   return {
-    newRound(): void {
+    forgetWords(): void {
       text = undefined;
     },
     // Why: undefined says that it is not in this document, or gone.
