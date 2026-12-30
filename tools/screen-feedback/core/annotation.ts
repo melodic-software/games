@@ -21,6 +21,9 @@ export function newId(): string {
   return `urn:uuid:${hex.replace(/^(.{8})(.{4}).(.{3}).(.{3})/, "$1-$2-4$3-8$4-")}`;
 }
 
+/** Otherwise it is a selector. */
+export const isId = (name: string): boolean => name.startsWith("urn:uuid:");
+
 export const timeNow = (): string => new Date().toISOString();
 
 export const newComment = (target: Target): Comment => ({

@@ -14,7 +14,7 @@ The comments and replies that a person sends to the agent in one step.
 
 ### Callout
 
-An explanation that the agent attaches to a target on a page.
+What the agent says about one target on a page. A **recommendation** has a verdict, any judgment of the target, and needs a measurement or three sources. A **note** only explains or asks, and needs no proof.
 
 ### Capability
 

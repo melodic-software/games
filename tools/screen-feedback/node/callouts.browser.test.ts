@@ -19,7 +19,7 @@ const measured: NewEvidence = { label: "Measurement", words: "24 px high", links
 const about = (selector: string, words = `About ${selector}`): WrittenCallout => ({
   selector,
   words,
-  evidence: [measured],
+  recommendation: { verdict: "Change it", evidence: [measured] },
 });
 
 interface Seen {
@@ -132,7 +132,7 @@ suite("callouts", { concurrency: 4 }, () => {
   );
 
   test(
-    "the answer names what is missing, in a frame too, and a callout without proof is refused",
+    "the answer names kinds and what is missing, in a frame too, and a verdict without proof is refused",
     inBrowser,
     async () => {
       await using cleanUp = new AsyncDisposableStack();
@@ -141,20 +141,19 @@ suite("callouts", { concurrency: 4 }, () => {
       const { missing, explained } = await explain(inFrame, about("#nowhere"), about("h1:("), {
         quote: "Two designs",
         words: "Which one?",
-        evidence: [measured],
       });
       assert.deepEqual(missing, [
-        { callout: "B", selector: "#nowhere" },
-        { callout: "C", selector: "h1:(" },
+        { callout: "B", kind: "recommendation", selector: "#nowhere" },
+        { callout: "C", kind: "recommendation", selector: "h1:(" },
       ]);
-      assert.equal(explained.length, 4);
-      await person.sees("Too small");
-      await person.sees("Which one?");
-      const unproven = JSON.stringify([{ selector: "h1", words: "I think so" }]);
+      assert.deepEqual(explained[3], { callout: "D", kind: "note", quote: "Two designs" });
+      await person.sees("Too small\n\nChange it");
+      await person.sees("Note\n\nWhich one?");
+      const unproven = JSON.stringify([{ selector: "h1", words: "Long", verdict: "Shorten it" }]);
       const refused = await run(["explain", "-"], { input: unproven });
       assert.equal(refused.exitCode, 1);
-      assert.match(refused.answer.refused, /Callout A has no proof/);
-      const noFrame = JSON.stringify([{ ...about("h1"), frame: "#none" }]);
+      assert.match(refused.answer.refused, /Callout A has a verdict without proof/);
+      const noFrame = JSON.stringify([{ selector: "h1", words: "Which one?", frame: "#none" }]);
       assert.match(
         (await run(["explain", "-"], { input: noFrame })).answer.refused,
         /no frame "#none"/,
@@ -169,10 +168,13 @@ suite("callouts", { concurrency: 4 }, () => {
     const links = ["one", "two"].map((name) => ({ name, address: `https://${name}.example/` }));
     await explain({
       selector: "#save",
-      words: "Too small.\nA finger needs more.\nMake it 44 px high.",
-      evidence: [measured, { label: "Sources", words: "Both say 44 px.", links }],
+      words: "Too small.\nA finger needs more.",
+      recommendation: {
+        verdict: "Make it 44 px high.",
+        evidence: [measured, { label: "Sources", words: "Both say 44 px.", links }],
+      },
     });
-    await person.sees("Too small.\nA finger needs more.\nMake it 44 px high.");
+    await person.sees("Too small.\nA finger needs more.\n\nMake it 44 px high.");
     await person.seesNoLonger("24 px high");
     const pressLabel = async (label: string): Promise<void> => {
       const at = await person.look(
@@ -211,15 +213,49 @@ suite("callouts", { concurrency: 4 }, () => {
       await person.sees("Sent");
       const commentNow = async () => (await ask({ word: "comments" })).comments[0];
       const before = await commentNow();
-      assert.equal(before.about, 'your callout "[Too small]"');
+      assert.equal(before.about, 'your callout "[Too small\nChange it]"');
       assert.equal(before.place, undefined);
       await person.press("Make callout A small");
       await person.press("Callout A");
       await explain(about("h1", "Too large"));
       await person.sees("Too large");
       await person.sees("Its place is gone");
-      assert.equal((await commentNow()).about, 'your callout "[Too small]"');
+      assert.equal((await commentNow()).about, 'your callout "[Too small\nChange it]"');
       assert.deepEqual(await person.numbers(), []);
+    },
+  );
+
+  test(
+    "a rectangle over a callout says which one, and an arrow that only passes over it does not",
+    inBrowser,
+    async () => {
+      await using cleanUp = new AsyncDisposableStack();
+      const { page, person, explain, ask } = await stageAt(cleanUp, "/next");
+      await explain(about("h1", "Too large"), about("#save", "Too small"));
+      await person.sees("Too large");
+      const { cards } = await seen(person);
+      const card = cards.find(({ name }) => name === "A");
+      assert.ok(card);
+      const drag = async (tool: string, from: number, to: number, y: number): Promise<void> => {
+        await person.press(tool);
+        await person.mayMark();
+        await page.mouse.move(from, card.y + 2);
+        await page.mouse.down();
+        await page.mouse.move(to, y, { steps: 5 });
+        await page.mouse.up();
+        await person.write("Why?");
+        await page.keyboard.press("Control+Enter");
+        await person.seesNoLonger("Send now");
+      };
+      const [left, right] = [card.x - 6, card.x + card.width + 6];
+      await drag("Point", left, right, card.y + card.height - 2);
+      await drag("Arrow", left, right, card.y + card.height - 2);
+      await person.seesNoLonger("Not sent");
+      const { comments } = await ask({ word: "comments" });
+      const [over, across] = comments.map((one: { about: string }) => one.about);
+      assert.match(over, /^a rectangle in .* over your callout "Too large\nChange it"$/s);
+      assert.match(across, /^an arrow/);
+      assert.doesNotMatch(across, /callout/);
     },
   );
 
@@ -396,12 +432,15 @@ suite("callouts", { concurrency: 4 }, () => {
       await person.press("Settings");
       await person.sees("Text size");
       await person.press("Settings");
-      await page.locator("dialog").evaluate((dialog) => {
+      await page.locator("dialog").evaluate(async (dialog) => {
         const hint = document.createElement("div");
         hint.popover = "auto";
         hint.style.cssText = "inset: 0; width: 100vw; height: 100vh; background: gold";
         dialog.append(hint);
+        // Why: the tool comes back above it when it hears of this event, which it does first.
+        const isOpen = new Promise((hear) => hint.addEventListener("toggle", hear, { once: true }));
         hint.showPopover();
+        await isOpen;
       });
       await person.press("Fold");
       await person.press("Unfold");

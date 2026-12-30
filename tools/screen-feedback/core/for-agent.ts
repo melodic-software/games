@@ -1,4 +1,5 @@
 import { aboutOf } from "./about.ts";
+import { claimOf } from "./callout.ts";
 import { isOrigin } from "./compose.ts";
 import type { AgentSession } from "./contracts.ts";
 import type { Comment, Reply } from "./generated/feedback-log.ts";
@@ -28,6 +29,12 @@ export function forAgent({ facts, numberedComments, places }: Read) {
   // Why: an agent can name a comment that was not sent yet, and has to be told so.
   const names = namesOf(numberedComments);
   const ids = new Map([...names].map(([id, { key }]) => [key, id]));
+  // Why: a mark names the callouts under it by their ids, and others can have taken their place since.
+  const claims = new Map(
+    facts.flatMap((fact) =>
+      fact.type === "explained" ? fact.callouts.map((one) => [one.id, claimOf(one)] as const) : [],
+    ),
+  );
   const idOf = (key: string): string | undefined => ids.get(key);
   const keyOf = (comment: string): string => names.get(comment)?.key ?? comment;
 
@@ -43,7 +50,7 @@ export function forAgent({ facts, numberedComments, places }: Read) {
   const tellComment = (comment: Comment) => ({
     ...tellName(comment.id),
     words: wordsOf(comment),
-    about: aboutOf(comment),
+    about: aboutOf(comment, claims),
     ...tellPlace(comment),
     target: comment.target,
     ...(comment.body.some(isOrigin) && { arrowsFrom: comment.body.filter(isOrigin) }),
@@ -52,7 +59,7 @@ export function forAgent({ facts, numberedComments, places }: Read) {
     ...tellName(comment.id),
     status,
     words: wordsOf(comment),
-    about: aboutOf(comment),
+    about: aboutOf(comment, claims),
     ...tellPlace(comment),
   });
   function tellItem(item: Comment | Reply) {

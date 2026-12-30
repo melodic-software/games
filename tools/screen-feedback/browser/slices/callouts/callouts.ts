@@ -7,7 +7,7 @@ import {
   windowBox,
 } from "@melodic-software/design-system";
 
-import { letterOf, readCallout } from "#core/callout.ts";
+import { claimOf, letterOf, readCallout } from "#core/callout.ts";
 import type { Box, MovedMark, Places } from "#core/contracts.ts";
 import type { Callout } from "#core/generated/feedback-log.ts";
 import { type CalloutPlace, isTouching, placeCallouts } from "#core/place-callouts.ts";
@@ -106,7 +106,9 @@ export function openCallouts({ host, panel, comment, goTo, moved }: Given) {
     const { id } = callout;
     const letter = letterOf(index);
     const said = readCallout(callout);
-    const name = word("callout.name", { letter });
+    const isNote = said.verdict === undefined;
+    const kind = isNote ? " is-note" : "";
+    const name = word(isNote ? "callout.note" : "callout.name", { letter });
     const evidence = drawEvidence(said);
     const card = make(
       "section",
@@ -114,8 +116,14 @@ export function openCallouts({ host, panel, comment, goTo, moved }: Given) {
       make(
         "header",
         { class: "callout-head" },
-        make("b", { class: "callout-letter" }, letter),
-        make("p", { class: "lines" }, said.words),
+        make("b", { class: `callout-letter${kind}` }, letter),
+        make(
+          "div",
+          { class: "callout-said" },
+          isNote ? make("small", {}, word("callout.isNote")) : undefined,
+          make("p", { class: "lines" }, said.words),
+          isNote ? undefined : make("p", { class: "lines verdict" }, said.verdict),
+        ),
         quietKey({ words: "", icon: "comment", name: word("callout.comment", { letter }) }, () =>
           comment(callout, boxOf(card)),
         ),
@@ -133,9 +141,9 @@ export function openCallouts({ host, panel, comment, goTo, moved }: Given) {
       "button",
       {
         type: "button",
-        class: "callout-badge",
+        class: `callout-badge${kind}`,
         title: name,
-        "aria-label": `${name}: ${said.words}`,
+        "aria-label": `${name}: ${claimOf(callout)}`,
       },
       letter,
     );
@@ -285,6 +293,16 @@ export function openCallouts({ host, panel, comment, goTo, moved }: Given) {
         one && (one.badge.hidden || one.card.hasAttribute("data-shown") ? one.card : one.badge)
       );
     },
+    under: (areas) =>
+      shown
+        .filter(({ card, badge }) =>
+          [card, badge].some(
+            (one) =>
+              one.checkVisibility({ visibilityProperty: true }) &&
+              areas.some((area) => isTouching(area, boxOf(one))),
+          ),
+        )
+        .map(({ callout }) => callout.id),
     open(id) {
       open(id);
       const one = shownWith(id);

@@ -40,6 +40,11 @@
             },
             {
               "type": "TextualBody",
+              "purpose": "assessing",
+              "value": "Say with a sound, too, that a parcel has changed its bay."
+            },
+            {
+              "type": "TextualBody",
               "purpose": "describing",
               "id": "urn:uuid:00000000-0000-4000-8000-000000000062",
               "sf:name": "Measurement",

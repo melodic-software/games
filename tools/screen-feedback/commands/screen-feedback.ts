@@ -18,7 +18,13 @@ import {
   storeIn,
   workingCopyOf,
 } from "../node/find-store.ts";
-import { exampleOfCallout, NotReadable, readCallouts } from "../node/read-callouts.ts";
+import {
+  aboutVerdict,
+  exampleOfCallout,
+  exampleOfNote,
+  NotReadable,
+  readCallouts,
+} from "../node/read-callouts.ts";
 import { exitCodes, type Request, type Response, refusal, type Said } from "../node/requests.ts";
 import { settingsFiles } from "../node/settings-files.ts";
 
@@ -51,15 +57,18 @@ const help = `A person points at a running page and says what is wrong; you answ
   screen-feedback answer <file or ->
       Several at once, all or none: [{"comment":"c1","status":"done","words":"Made it wider"}]
   screen-feedback explain <file or -> [--page <address>]
-      Shows callouts beside things on the page: [${exampleOfCallout}]
+      Shows callouts beside things on the page, recommendations and notes:
+      [${exampleOfCallout},
+       ${exampleOfNote}]
       They take the place of all callouts that the page had; [] takes them away. Each points to one
       thing: by a CSS "selector" that fits nothing else, by a "quote" of words that stand there
       once, or by both when the quote is all that the thing says. "frame" is the selector of the
       frame that it is in. "words" can have several lines. The evidence is folded under its labels
-      and can have "links": [{"name":"WCAG 2.2","address":"https://…"}]. Without a part that is
-      called Measurement, or links to three different sites, a callout is refused.
-      The answer gives each one its letter, which the person sees too, and names those in "missing"
-      whose thing was not found. The person can comment on a callout.
+      and can have "links": [{"name":"WCAG 2.2","address":"https://…"}].
+      ${aboutVerdict.join("\n      ")}
+      Evidence without a verdict, and a verdict without proof, are refused.
+      The answer gives each one its letter, which the person sees too, and its kind, and names those
+      in "missing" whose thing was not found. The person can comment on a callout.
   screen-feedback comments [<comment>]
       What was sent so far, or one comment with everything said about it.
   screen-feedback settings [<name>]

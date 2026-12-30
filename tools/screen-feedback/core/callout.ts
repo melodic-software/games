@@ -11,6 +11,12 @@ export interface NewEvidence {
   readonly words: string;
   readonly links: readonly NewLink[];
 }
+/** A judgment of the agent. The person has to trust it, so it needs proof. */
+export interface NewRecommendation {
+  /** Can have several lines. */
+  readonly verdict: string;
+  readonly evidence: readonly NewEvidence[];
+}
 /** What an agent says about one thing on a page. */
 export interface NewCallout {
   readonly selector?: string;
@@ -20,7 +26,8 @@ export interface NewCallout {
   readonly within?: { readonly source: string; readonly scope: FramesAround };
   /** Can have several lines. */
   readonly words: string;
-  readonly evidence: readonly NewEvidence[];
+  /** Left out, the callout is a note, which only explains or asks. */
+  readonly recommendation?: NewRecommendation;
 }
 
 const lettersInAlphabet = 26;
@@ -32,11 +39,16 @@ export function letterOf(index: number): string {
 }
 
 type Part = Callout["body"][number];
-function bodyOf({ words, evidence }: NewCallout): Callout["body"] {
-  const folded = evidence.flatMap(({ label, words: said, links }): Part[] => {
+function bodyOf({ words, recommendation }: NewCallout): Callout["body"] {
+  const said = { type: "TextualBody", purpose: "describing", value: words } as const;
+  if (!recommendation) {
+    return [said];
+  }
+  const { verdict, evidence } = recommendation;
+  const folded = evidence.flatMap(({ label, words: proof, links }): Part[] => {
     const id = newId();
     return [
-      { type: "TextualBody", purpose: "describing", id, "sf:name": label, value: said },
+      { type: "TextualBody", purpose: "describing", id, "sf:name": label, value: proof },
       ...links.map(
         ({ name, address }): Part => ({
           type: "SpecificResource",
@@ -48,7 +60,7 @@ function bodyOf({ words, evidence }: NewCallout): Callout["body"] {
       ),
     ];
   });
-  return [{ type: "TextualBody", purpose: "describing", value: words }, ...folded];
+  return [said, { type: "TextualBody", purpose: "assessing", value: verdict }, ...folded];
 }
 
 function targetOf({ selector, quote, within }: NewCallout, page: string): Target {
@@ -77,25 +89,35 @@ export const newCallout = (given: NewCallout, page: string, created: string): Ca
 
 export interface Read {
   readonly words: string;
+  /** Missing: it is a note. */
+  readonly verdict?: string;
   readonly evidence: readonly (NewEvidence & { readonly id: string })[];
 }
 /** What a callout says, each at its place. */
 export function readCallout({ body }: Callout): Read {
-  const texts = body.filter((one) => one.type === "TextualBody");
-  const links = body.filter((one) => one.type === "SpecificResource");
+  const parts: readonly Part[] = body;
+  const texts = parts.filter((one) => one.type === "TextualBody");
+  const links = parts.filter((one) => one.type === "SpecificResource");
+  const verdict = texts.find((one) => one.purpose === "assessing")?.value;
   const linksOf = (id: string): NewLink[] =>
     links
       .filter((one) => one["sf:at"] === id)
       .map(({ source, "sf:name": name }) => ({ name, address: source }));
   return {
     words: texts
-      .filter((one) => !("id" in one))
+      .filter((one) => one.purpose === "describing" && !("id" in one))
       .map(({ value }) => value)
       .join("\n"),
+    ...(verdict !== undefined && { verdict }),
     evidence: texts.flatMap((one) =>
       "id" in one
         ? [{ id: one.id, label: one["sf:name"], words: one.value, links: linksOf(one.id) }]
         : [],
     ),
   };
+}
+/** All that it claims, for whoever does not see it. */
+export function claimOf(callout: Callout): string {
+  const { words, verdict } = readCallout(callout);
+  return [words, verdict].filter(Boolean).join("\n");
 }

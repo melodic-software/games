@@ -17,7 +17,7 @@ import { answerSettings } from "./answer-settings.ts";
 import { type Store, storeIn, workingCopyOf } from "./find-store.ts";
 import { folderStorage, StoreInUse } from "./folder-storage.ts";
 import { programHasChanged } from "./program.ts";
-import type { WrittenCallout } from "./read-callouts.ts";
+import { aboutVerdict, type WrittenCallout } from "./read-callouts.ts";
 import { exitCodes, type Request, type Response, refusal, type Said } from "./requests.ts";
 import { settingsFiles } from "./settings-files.ts";
 import { windowOfPerson } from "./window.ts";
@@ -270,8 +270,9 @@ function handlerOf({ agent, settings, window, ended }: Parts): Handle {
     const targets = callouts.map(({ target: [{ id }] }) => id);
     const patience = AbortSignal.timeout(isShown ? patienceMilliseconds : 0);
     const places = await agent.placesOf(targets, patience);
-    const told = written.map(({ selector, quote }, index) => ({
+    const told = written.map(({ selector, quote, recommendation }, index) => ({
       callout: letterOf(index),
+      kind: recommendation ? "recommendation" : "note",
       ...(selector !== undefined && { selector }),
       ...(quote !== undefined && { quote }),
     }));
@@ -376,7 +377,7 @@ function explain({ reason, about }: Refused, keyOf: (comment: string) => string)
       return refusal(`Comment ${keyOf(about)} was not sent yet. Nothing was stored.`, ["listen"]);
     case "not-proven":
       return refusal(
-        `Callout ${about} has no proof. A person has to trust it, so it needs a part of the evidence with the label Measurement, or links to three different sites. Nothing was stored.`,
+        `Callout ${about} has a verdict without proof. ${aboutVerdict.join(" ")} Leaving out the verdict of a judgment does not make it a note. Nothing was stored.`,
       );
     case "nothing-said":
     case "too-long":

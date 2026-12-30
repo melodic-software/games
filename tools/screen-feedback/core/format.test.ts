@@ -56,8 +56,15 @@ const mistakes: [string, unknown][] = [
   ],
   [
     "evidence without a label",
-    exampleWith("facts.0.callouts.0.body.1", (evidence) => {
+    exampleWith("facts.0.callouts.0.body.2", (evidence) => {
       delete evidence["sf:name"];
+    }),
+  ],
+  [
+    "evidence without a verdict",
+    exampleWith("facts.0.callouts.0", (callout) => {
+      assert.ok(Array.isArray(callout.body));
+      callout.body = callout.body.filter(({ purpose }) => purpose !== "assessing");
     }),
   ],
   [
@@ -92,7 +99,8 @@ test("what a session writes fits the schema", async () => {
   await agent.answer([{ comment: item.id, status: "done", words: "Wider" }]);
   await person.keep({ ...item, "sf:status": "withdrawn" });
   await person.send([item.id]);
-  const [callout] = await agent.explain(page, [claim("Small", { quote: "Save" })]);
+  const note = { selector: "#save", words: "Is this still needed?" };
+  const [callout] = await agent.explain(page, [claim("Small", { quote: "Save" }), note]);
   assert.ok(callout);
   const about = [aboutCallout(callout, page), aboutTool('button "Send all"', page)];
   for (const target of about) {

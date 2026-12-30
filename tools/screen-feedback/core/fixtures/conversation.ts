@@ -48,7 +48,10 @@ export const sent = (number: number, ...items: Some<Comment | Reply>): Fact => (
 export const claim = (words: string, more: Partial<NewCallout> = {}): NewCallout => ({
   selector: "#save",
   words,
-  evidence: [{ label: "Measurement", words: "24 px", links: [] }],
+  recommendation: {
+    verdict: "Make it larger.",
+    evidence: [{ label: "Measurement", words: "24 px", links: [] }],
+  },
   ...more,
 });
 export const explained = (minute: number, where: string, ...words: readonly string[]): Fact => ({

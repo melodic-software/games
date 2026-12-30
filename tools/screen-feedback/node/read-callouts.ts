@@ -1,11 +1,25 @@
-import type { NewCallout, NewEvidence, NewLink } from "../core/callout.ts";
+import {
+  letterOf,
+  type NewCallout,
+  type NewEvidence,
+  type NewLink,
+  type NewRecommendation,
+} from "../core/callout.ts";
 
 /** A callout as an agent writes it. The frame is still a selector on the page. */
 export interface WrittenCallout extends Omit<NewCallout, "within"> {
   readonly frame?: string;
 }
 export const exampleOfCallout =
-  '{"selector":"#save","words":"Too small for a finger","evidence":[{"label":"Measurement","words":"24 px high"}]}';
+  '{"selector":"#save","words":"Too small for a finger","verdict":"Make it 44 px high","evidence":[{"label":"Measurement","words":"24 px high"}]}';
+export const exampleOfNote = '{"selector":"#import","words":"This is where the import starts"}';
+/** For whoever writes callouts, in the help and in a refusal. */
+export const aboutVerdict = [
+  "A verdict is every judgment: that something is wrong, is right as it is, would be better",
+  'otherwise, or should change. It stands in "verdict" and needs a part of the evidence with the',
+  "label Measurement, or links to three different sites. A callout without a verdict is a note: it",
+  "only explains or asks, and the person sees that it is one.",
+];
 
 type Fields = Readonly<Record<string, unknown>>;
 
@@ -68,14 +82,27 @@ function evidenceOf(given: unknown): NewEvidence {
   }
   return part;
 }
-function calloutOf(given: unknown): WrittenCallout {
-  const what = "A callout";
-  const fields = fieldsOf(given, what, ["selector", "quote", "frame", "words", "evidence"]);
+// Why: evidence without a verdict is a claim that would pass for a note.
+function recommendationIn(fields: Fields, what: string): NewRecommendation | undefined {
+  const verdict = textIn(fields, "verdict", what);
+  const evidence = listIn(fields, "evidence", what).map(evidenceOf);
+  if (verdict === "" && evidence.length > 0) {
+    throw new NotReadable(
+      `${what} has evidence, but no "verdict" that it is for. ${aboutVerdict.join(" ")}`,
+    );
+  }
+  return verdict === "" ? undefined : { verdict, evidence };
+}
+function calloutOf(given: unknown, index: number): WrittenCallout {
+  const what = `Callout ${letterOf(index)}`;
+  const names = ["selector", "quote", "frame", "words", "verdict", "evidence"];
+  const fields = fieldsOf(given, what, names);
+  const recommendation = recommendationIn(fields, what);
   const [selector, quote, frame] = ["selector", "quote", "frame"].map((name) =>
     textIn(fields, name, what),
   );
   if (!(selector || quote)) {
-    throw new NotReadable('A callout needs "selector" or "quote", to say what it points to.');
+    throw new NotReadable(`${what} needs "selector" or "quote", to say what it points to.`);
   }
   return {
     ...(selector && { selector }),
@@ -83,7 +110,7 @@ function calloutOf(given: unknown): WrittenCallout {
     ...(quote && { quote: quote.replaceAll(/\s+/g, " ") }),
     ...(frame && { frame }),
     words: neededIn(fields, "words", what),
-    evidence: listIn(fields, "evidence", what).map(evidenceOf),
+    ...(recommendation && { recommendation }),
   };
 }
 

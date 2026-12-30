@@ -1,10 +1,12 @@
 import type { Mark } from "../core/compose.ts";
+import type { Box } from "../core/contracts.ts";
 import type { Callout } from "../core/generated/feedback-log.ts";
 import { aboutCallout, aboutTool, toolSource } from "../core/own-targets.ts";
 import { readSelectors } from "../core/selectors.ts";
 import type { Point } from "../core/shapes.ts";
-import type { Tool } from "./slice.ts";
+import type { Stroke, Tool } from "./slice.ts";
 import { addressHere } from "./surface/describe.ts";
+import { boxAround } from "./surface/look-at.ts";
 import type { FindOwn } from "./surface/resolve.ts";
 
 /** The callouts on the page, as marks need them. */
@@ -12,6 +14,8 @@ export interface CalloutsOnPage {
   calloutAt(element: Element): Callout | undefined;
   /** The card or badge that stands for it now. Undefined: there is no such callout any more. */
   nodeOf(callout: string): HTMLElement | undefined;
+  /** The ids of those whose card or badge touches one of the boxes. */
+  under(boxes: readonly Box[]): readonly string[];
   /** Opens it, and brings what it points to into view. */
   open(callout: string): void;
 }
@@ -25,12 +29,15 @@ export interface OwnThings {
   at(point: Point, tool: Tool | undefined): Element | undefined;
   /** Undefined: it is a thing of the page. */
   describe(element: Element): Mark["target"] | undefined;
+  /** Adds the callouts that a mark on the page covers. */
+  withCovered(mark: Mark, stroke: Stroke): Mark;
   find: FindOwn;
 }
 /** For a document in a frame, which shows nothing but marks. */
 export const noOwnThings: OwnThings = {
   at: () => undefined,
   describe: () => undefined,
+  withCovered: (mark) => mark,
   find: () => undefined,
 };
 
@@ -64,6 +71,17 @@ export function openOwnThings({ root, callouts, unfold }: Given): OwnThings {
       return callout
         ? aboutCallout(callout, addressHere())
         : aboutTool(nameOf(element), addressHere());
+    },
+    withCovered(mark, stroke) {
+      const ends = [stroke[0], stroke.at(-1) ?? stroke[0]];
+      // Why: an arrow only passes over what lies between its ends.
+      const boxes = mark.about
+        ? ends.map((point) => ({ ...point, width: 0, height: 0 }))
+        : [boxAround(stroke)];
+      const [first, ...others] = [...(mark.target["sf:covers"] ?? []), ...callouts.under(boxes)];
+      return first === undefined
+        ? mark
+        : { ...mark, target: { ...mark.target, "sf:covers": [first, ...others] } };
     },
     find(source, selectors) {
       const isTool = source === toolSource;

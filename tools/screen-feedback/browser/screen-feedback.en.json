@@ -28,6 +28,8 @@
   "about.tool": "This tool: {$name}",
   "about.more": "{$name} and {$count} more",
   "callout.name": "Callout {$letter}",
+  "callout.note": "Note {$letter}",
+  "callout.isNote": "Note",
   "callout.comment": "Comment on callout {$letter}",
   "callout.close": "Make callout {$letter} small",
   "callout.away": "Callouts out of view: {$count}",

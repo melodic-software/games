@@ -133,7 +133,8 @@ export function openPointer({ host, finder, own, session, tools, signal }: Given
   }
   function passWith(used: Tool, done: Stroke, first: Element, isJoining: boolean): void {
     const target = isClick(done) ? own.describe(first) : undefined;
-    pass(target ? { target } : used.mark(done, first, host), isJoining);
+    const mark = target ? undefined : used.mark(done, first, host);
+    pass(target ? { target } : mark && own.withCovered(mark, done), isJoining);
     // Why: until then no key of the tool works, and a finger has no Escape.
     if (used.takesTool) {
       session.useTool(undefined);

@@ -43,6 +43,21 @@ type Setting = number | boolean | string;
  */
 type AboutComment = [Iri];
 export type Answer = Progress | Objection;
+/**
+ * Only explains or asks, so it has no evidence that would make it look like a checked claim.
+ *
+ * @minItems 1
+ */
+type Note = [Explanation, ...Explanation[]];
+/**
+ * Has one verdict, and the evidence for it.
+ *
+ * @minItems 1
+ */
+type Recommendation = [
+  Explanation | Verdict | Evidence | Link,
+  ...(Explanation | Verdict | Evidence | Link)[],
+];
 
 /**
  * What a person said about a page and what an agent answered. Facts are only added, never changed. Each annotation in it is a W3C Web Annotation that can stand alone.
@@ -429,7 +444,7 @@ export interface Explained {
   callouts: Callout[];
 }
 /**
- * What the agent explains about one target.
+ * What the agent says about one target: a note, or a recommendation, which has a verdict.
  */
 export interface Callout {
   "@context": Context;
@@ -443,14 +458,22 @@ export interface Callout {
    * @maxItems 1
    */
   target: [Target];
-  /**
-   * @minItems 1
-   */
-  body: [Explanation | Evidence | Link, ...(Explanation | Evidence | Link)[]];
+  body: Note | Recommendation;
 }
 interface Explanation {
   type: "TextualBody";
   purpose: "describing";
+  /**
+   * May have several lines.
+   */
+  value: string;
+}
+/**
+ * The judgment of the agent: something is wrong, right as it is, better otherwise, or should change.
+ */
+interface Verdict {
+  type: "TextualBody";
+  purpose: "assessing";
   /**
    * May have several lines.
    */

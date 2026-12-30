@@ -258,7 +258,7 @@
     },
     "callout": {
       "type": "object",
-      "description": "What the agent explains about one target.",
+      "description": "What the agent says about one target: a note, or a recommendation, which has a verdict.",
       "additionalProperties": false,
       "required": ["@context", "id", "type", "motivation", "creator", "created", "target", "body"],
       "properties": {
@@ -280,17 +280,30 @@
           "items": { "$ref": "#/$defs/target" }
         },
         "body": {
-          "type": "array",
-          "minItems": 1,
-          "items": {
-            "oneOf": [
-              { "$ref": "#/$defs/explanation" },
-              { "$ref": "#/$defs/evidence" },
-              { "$ref": "#/$defs/link" }
-            ]
-          }
+          "oneOf": [{ "$ref": "#/$defs/note" }, { "$ref": "#/$defs/recommendation" }]
         }
       }
+    },
+    "note": {
+      "type": "array",
+      "description": "Only explains or asks, so it has no evidence that would make it look like a checked claim.",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/explanation" }
+    },
+    "recommendation": {
+      "type": "array",
+      "description": "Has one verdict, and the evidence for it.",
+      "minItems": 1,
+      "items": {
+        "oneOf": [
+          { "$ref": "#/$defs/explanation" },
+          { "$ref": "#/$defs/verdict" },
+          { "$ref": "#/$defs/evidence" },
+          { "$ref": "#/$defs/link" }
+        ]
+      },
+      "contains": { "$ref": "#/$defs/verdict" },
+      "maxContains": 1
     },
     "words": {
       "type": "object",
@@ -324,6 +337,17 @@
         "type": { "const": "TextualBody" },
         "purpose": { "const": "describing" },
         "value": { "type": "string", "description": "May have several lines." }
+      }
+    },
+    "verdict": {
+      "type": "object",
+      "description": "The judgment of the agent: something is wrong, right as it is, better otherwise, or should change.",
+      "additionalProperties": false,
+      "required": ["type", "purpose", "value"],
+      "properties": {
+        "type": { "const": "TextualBody" },
+        "purpose": { "const": "assessing" },
+        "value": { "type": "string", "pattern": "\\S", "description": "May have several lines." }
       }
     },
     "evidence": {

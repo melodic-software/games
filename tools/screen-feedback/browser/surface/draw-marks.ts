@@ -16,7 +16,7 @@ export interface Mark extends Marked {
   readonly isFollowed: boolean;
 }
 /** Not drawn. It only says where the thing is that a callout points to. */
-export const calloutMark = "callout";
+export const calloutMark = "of-callout";
 interface Given {
   readonly host: HTMLElement;
   readonly finder: Finder;

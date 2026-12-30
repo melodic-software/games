@@ -181,14 +181,16 @@ test("several answers are stored together or not at all", async () => {
   assert.deepEqual([...threads.values()].map(statusOf), ["done", "declined"]);
 });
 
-test("without a measurement or three sources nothing is explained", async () => {
+test("a verdict without proof is refused with all that came with it, and a note needs none", async () => {
   const { agent } = await openWithOneTab(memoryStorage());
-  const unproven = claim("I think so", { evidence: [] });
+  const unproven = { words: "I think so", recommendation: { verdict: "Move it.", evidence: [] } };
   await assert.rejects(agent.explain(page, [claim("Small"), unproven]), {
     reason: "not-proven",
     about: "B",
   });
   assert.deepEqual((await agent.read()).facts, []);
+  const note = { selector: "#save", words: "Is this still needed?" };
+  assert.equal((await agent.explain(page, [claim("Small"), note])).length, 2);
 });
 
 test("the agent hears where its callouts are when the page has found all of them", async () => {

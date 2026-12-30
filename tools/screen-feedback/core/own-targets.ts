@@ -1,5 +1,5 @@
 import { newId } from "./annotation.ts";
-import { readCallout } from "./callout.ts";
+import { claimOf } from "./callout.ts";
 import type { Callout, Target } from "./generated/feedback-log.ts";
 import { withName } from "./selectors.ts";
 
@@ -12,7 +12,7 @@ export const aboutCallout = (callout: Callout, page: string): TargetHere => ({
   id: newId(),
   source: callout.id,
   scope: page,
-  selector: [{ type: "TextQuoteSelector", exact: readCallout(callout).words }],
+  selector: [{ type: "TextQuoteSelector", exact: claimOf(callout) }],
 });
 /** A part of the tool itself, by its role and name. */
 export const aboutTool = (name: string, page: string): TargetHere => ({
