@@ -60,7 +60,7 @@ export function wordsField({ screen, drafts }: Desk, given: Given): WordsField {
       } else {
         void drafts.close();
       }
-    } else if (event.key === "Escape" && !event.isComposing) {
+    } else if (event.key === "Escape" && !event.isComposing && mine()) {
       event.stopPropagation();
       void drafts.close();
     }

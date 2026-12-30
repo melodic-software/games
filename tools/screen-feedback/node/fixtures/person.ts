@@ -19,7 +19,7 @@ export interface Person {
   words(field: string): Promise<string>;
   /** Waits until nothing stands in a field. */
   isEmpty(field: string): Promise<void>;
-  /** The field stands beside this point, and does not cover it. */
+  /** Waits until the editor stands beside this point, and does not cover it. */
   isAt(field: string, point: Point, gap: number): Promise<void>;
   /** Waits until a key that can stay down is up. */
   isOff(name: string): Promise<void>;
@@ -123,18 +123,15 @@ export async function personAt(page: Page): Promise<Person> {
         `(() => {${keyNamed(field)} return key.value === ""; })()`,
         `${field} is empty`,
       )),
-    async isAt(field, { x, y }, gap) {
-      const box = (await call(`function () {${keyNamed(field)}
-        const { left, right, top, bottom } = key.closest(".editor").getBoundingClientRect();
-        return { left, right, top, bottom };
-      }`)) as { left: number; right: number; top: number; bottom: number };
-      const across = Math.max(box.left - x, x - box.right);
-      const down = Math.max(box.top - y, y - box.bottom);
-      const far = Math.max(across, down);
-      if (far <= 0 || far > gap * 2) {
-        throw new Error(`The editor stands at ${JSON.stringify(box)}, the mark at ${x}, ${y}.`);
-      }
-    },
+    isAt: async (field, { x, y }, gap) =>
+      void (await settles(
+        `(() => {${keyNamed(field)}
+          const { left, right, top, bottom } = key.closest(".editor").getBoundingClientRect();
+          const far = Math.max(left - ${x}, ${x} - right, top - ${y}, ${y} - bottom);
+          return far > 0 && far <= ${2 * gap};
+        })()`,
+        `${field} is beside ${x}, ${y}`,
+      )),
     isOff: async (name) =>
       void (await settles(
         `[...root.querySelectorAll('[aria-pressed="false"]')].some((one) => one.innerText.includes(${JSON.stringify(name)}))`,

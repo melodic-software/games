@@ -133,7 +133,9 @@ export function buildWall({ host, root, takesKey, takesPointer, signal }: Given)
     if (event.type === "focusin" || event.type === "focus") {
       hadFocus = root.activeElement;
     }
-    if (!target.dispatchEvent(copyOf(event))) {
+    const isKept = target.dispatchEvent(copyOf(event));
+    // Why: Escape in the tool must not close a dialog of the page.
+    if (!isKept || (event instanceof KeyboardEvent && event.key === "Escape")) {
       event.preventDefault();
     }
   }

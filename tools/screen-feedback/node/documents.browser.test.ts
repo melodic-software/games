@@ -1,0 +1,150 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { setTimeout } from "node:timers/promises";
+
+import { findNewestChromium } from "@melodic-software/browser-launcher/newest-chromium.ts";
+import type { Frame, Locator, Page } from "playwright-core";
+
+import { openLoop } from "./fixtures/loop.ts";
+import { personAt } from "./fixtures/person.ts";
+import type { Point } from "./fixtures/places.ts";
+
+const inBrowser = {
+  skip: findNewestChromium() ? false : "Run: npx playwright-core install chromium",
+  timeout: 30_000,
+};
+const gap = 40;
+
+async function middleOf(thing: Locator): Promise<Point> {
+  const box = await thing.boundingBox();
+  return { x: (box?.x ?? 0) + (box?.width ?? 0) / 2, y: (box?.y ?? 0) + (box?.height ?? 0) / 2 };
+}
+
+// Why: the driver leaves out that a page can show a frame smaller than it is.
+async function throughFrames(page: Page, selector: string): Promise<Point> {
+  const [border, scale] = [5, 0.5];
+  const placeOf = (frame: Frame, one: string): Promise<Point> =>
+    frame.locator(one).evaluate((element) => {
+      const { x, y } = element.getBoundingClientRect();
+      return { x, y };
+    });
+  const [outermost, ...inner] = page.frames();
+  let { x, y } = await placeOf(page.frames().at(-1) ?? page.mainFrame(), selector);
+  for (const holder of [...inner.slice(0, -1).reverse(), outermost ?? page.mainFrame()]) {
+    const place = await placeOf(holder, "iframe");
+    x = place.x + (x + border) * scale;
+    y = place.y + (y + border) * scale;
+  }
+  return { x: x + border, y: y + border };
+}
+
+test("a world that is handed over late, or anew, waits as well", inBrowser, async () => {
+  await using cleanUp = new AsyncDisposableStack();
+  const { open } = await openLoop(cleanUp);
+  const page = await open("/next");
+  const person = await personAt(page);
+  const handOver = (name: string): Promise<void> =>
+    page.evaluate((given) => {
+      const log: string[] = Reflect.get(globalThis, "log") ?? [];
+      const hold = (): (() => void) => {
+        log.push(`${given} waits`);
+        return () => log.push(`${given} goes on`);
+      };
+      Object.assign(globalThis, { log });
+      Object.assign(globalThis, { screenFeedback: { hold } });
+    }, name);
+
+  await handOver("first");
+  await person.press("Point");
+  await person.sees("Point");
+  await page.waitForFunction(() => getComputedStyle(document.body).cursor === "crosshair");
+  await handOver("second");
+  await page.keyboard.press("Escape");
+  await person.isOff("Point");
+  assert.deepEqual(await page.evaluate(() => Reflect.get(globalThis, "log")), [
+    "first waits",
+    "first goes on",
+    "second waits",
+    "second goes on",
+  ]);
+});
+
+test("a mark in frames within frames has its editor beside it", inBrowser, async () => {
+  await using cleanUp = new AsyncDisposableStack();
+  const { open, run } = await openLoop(cleanUp);
+  const page = await open("/nested");
+  const person = await personAt(page);
+  await page.frameLocator("iframe").frameLocator("iframe").locator("#save").waitFor();
+  const save = await throughFrames(page, "#save");
+  await person.press("Point");
+  await person.mark(save.x, save.y);
+  await person.isAt("Comment", save, gap);
+  await person.write("Deep down");
+  await page.keyboard.press("Control+Enter");
+  const [{ comments }] = (await run(["listen"])).answer.batches;
+  assert.equal(comments[0].page, page.url());
+  assert.equal(comments[0].target[0].source, page.frames().at(-1)?.url());
+});
+
+test("the tool also works above an open dialog, and stays when it closes", inBrowser, async () => {
+  await using cleanUp = new AsyncDisposableStack();
+  const { open } = await openLoop(cleanUp);
+  const page = await open("/dialog");
+  const person = await personAt(page);
+  await page.click("#ask");
+  await page.waitForFunction(() => document.querySelector("dialog > [data-screen-feedback]"));
+  await person.press("Point");
+  const yes = await middleOf(page.locator("#yes"));
+  await person.mark(yes.x, yes.y);
+  await person.write("No");
+  await page.keyboard.press("Enter");
+  await person.sees("Not sent");
+  await page.keyboard.press("Escape");
+  await person.isOff("Point");
+  const isOpen = await page.locator("dialog").evaluate((one: HTMLDialogElement) => one.open);
+  assert.equal(isOpen, true, "Escape was meant for the tool");
+  await page.click("#yes");
+  await page.waitForFunction(() => document.querySelector("html > [data-screen-feedback]"));
+  await person.press("Send all");
+  await person.sees("Sent");
+});
+
+test("on a page that stands still nothing runs", inBrowser, async () => {
+  await using cleanUp = new AsyncDisposableStack();
+  const { open, run } = await openLoop(cleanUp);
+  const page = await open("/page");
+  const person = await personAt(page);
+  await person.press("Point");
+  const save = await middleOf(page.locator("#save"));
+  await person.mark(save.x, save.y);
+  await person.write("Still");
+  await page.keyboard.press("Enter");
+  await person.sees("Not sent");
+  await run(["listen", "--for", "1"]);
+  const driver = await page.context().newCDPSession(page);
+  await driver.send("Performance.enable");
+  const spent = async (): Promise<number> => {
+    const { metrics } = await driver.send("Performance.getMetrics");
+    const of = (name: string): number => metrics.find((one) => one.name === name)?.value ?? 0;
+    return of("ScriptDuration") + of("LayoutCount") + of("RecalcStyleCount");
+  };
+  await setTimeout(500);
+  const before = await spent();
+  await setTimeout(2000);
+  assert.equal(await spent(), before);
+});
+
+test("a page that was open before keeps its state, and is left as it was", inBrowser, async () => {
+  await using cleanUp = new AsyncDisposableStack();
+  const { openedBefore, run } = await openLoop(cleanUp);
+  const { page, answer } = await openedBefore("/page");
+  assert.match(answer.limit, /reload/);
+  const person = await personAt(page);
+  await person.press("Point");
+  await person.sees("Point");
+  await run(["close"]);
+  await page.waitForFunction(() => document.querySelector("[data-screen-feedback]") === null);
+  await page.click("#save");
+  assert.equal(await page.evaluate(() => Reflect.get(globalThis, "heard").at(-1)), "saved");
+  assert.equal(await page.evaluate(() => Reflect.get(globalThis, "world").isHeld), false);
+});

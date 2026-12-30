@@ -1,14 +1,16 @@
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { text } from "node:stream/consumers";
+import { setImmediate } from "node:timers/promises";
 
 import { browserNamed } from "@melodic-software/browser-launcher";
-import type { Browser, Locator, Page } from "playwright-core";
+import type { Browser, BrowserContext, Page } from "playwright-core";
 
 import { servePages } from "./pages.ts";
 
+const patienceMilliseconds = 8000;
 const command = join(import.meta.dirname, "..", "..", "commands", "screen-feedback.ts");
 
 export interface Told {
@@ -23,8 +25,12 @@ export interface Loop {
   readonly state: string;
   /** Runs the command as an agent would, in a program of its own. */
   run(words: readonly string[], given?: { input?: string; from?: string }): Promise<Told>;
+  /** Ends the program that holds the session, as a crash would. */
+  kill(): Promise<void>;
   /** Opens a page in the window of the person, and gives back the tab. */
   open(path: string): Promise<Page>;
+  /** Joins a page that the person has open already. */
+  openedBefore(path: string): Promise<{ readonly page: Page; readonly answer: Told["answer"] }>;
 }
 
 /** An agent with a folder, and a person with a browser. Both use what they would use in earnest. */
@@ -58,22 +64,54 @@ export async function openLoop(cleanUp: AsyncDisposableStack): Promise<Loop> {
     });
     return { exitCode, answer: said.startsWith("{") ? JSON.parse(said) : said };
   }
+  async function contextNow(): Promise<BrowserContext> {
+    const context = browser.contexts()[0] ?? (await browser.newContext());
+    context.setDefaultTimeout(patienceMilliseconds);
+    return context;
+  }
+  async function joinAt(path: string): Promise<Told["answer"]> {
+    const { exitCode, answer } = await run(["open", site + path, "--join", endpoint]);
+    if (exitCode !== 0) {
+      throw new Error(JSON.stringify(answer));
+    }
+    return answer;
+  }
   return {
     site,
     folder,
     state,
     browser,
     run,
+    async kill() {
+      const pid = Number(
+        execFileSync("pgrep", ["-f", `process.ts ${state}`], { encoding: "utf8" }),
+      );
+      process.kill(pid, "SIGKILL");
+      while (isAlive(pid)) {
+        await setImmediate();
+      }
+    },
     async open(path) {
-      const context = browser.contexts()[0] ?? (await browser.newContext());
-      const { exitCode, answer } = await run(["open", site + path, "--join", endpoint]);
+      const context = await contextNow();
+      await joinAt(path);
       const page = context.pages().find((one) => one.url() === site + path);
-      if (exitCode !== 0 || !page) {
-        throw new Error(JSON.stringify(answer));
+      if (!page) {
+        throw new Error("The page is not in the window.");
       }
       return page;
+    },
+    async openedBefore(path) {
+      const page = await (await contextNow()).newPage();
+      await page.goto(site + path);
+      return { page, answer: await joinAt(path) };
     },
   };
 }
 
-export type { Locator };
+function isAlive(pid: number): boolean {
+  try {
+    return process.kill(pid, 0);
+  } catch {
+    return false;
+  }
+}

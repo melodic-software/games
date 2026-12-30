@@ -35,10 +35,27 @@ const game = `<!doctype html><title>Game</title>${listener}
   draw();
 </script>`;
 
+const nested = `<!doctype html><title>Nested</title>${look}<div style="height: 500px"></div>
+<iframe style="width: 700px; height: 560px; border: 5px solid; scale: 0.5; transform-origin: 0 0"></iframe>
+<div style="height: 900px"></div>
+<script>
+  const { protocol, port, hostname } = location;
+  const other = hostname === "localhost" ? "127.0.0.1" : "localhost";
+  const isInner = top !== self;
+  document.querySelector("iframe").src = protocol + "//" + other + ":" + port + (isInner ? "/page" : "/nested");
+  scrollTo(0, 300);
+</script>`;
+
+const dialog = `<!doctype html><title>Dialog</title>${look}
+<button id="ask" onclick="document.querySelector('dialog').showModal()">Ask</button>
+<dialog><h1>Really?</h1><button id="yes" onclick="this.closest('dialog').close()">Yes</button></dialog>`;
+
 const pages: Readonly<Record<string, string>> = {
   "/page": page,
   "/prototype": prototype,
   "/game": game,
+  "/nested": nested,
+  "/dialog": dialog,
   "/next": `<!doctype html><title>Next</title>${look}<h1>Next page</h1><button id="save">Save</button>`,
 };
 
