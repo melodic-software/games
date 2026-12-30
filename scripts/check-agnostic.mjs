@@ -9,6 +9,7 @@ export const DEFAULT_SCAN_TARGETS = Object.freeze([
   "docs",
   "scripts",
   "README.md",
+  "AGENTS.md",
 ]);
 
 const SKIP_DIR_NAMES = new Set(["node_modules", "dist", ".git", ".worktrees"]);
@@ -363,7 +364,7 @@ export function parseCliArgs(argv, env = process.env) {
 const USAGE_TEXT = [
   "Usage: node scripts/check-agnostic.mjs [--extra-patterns <file>]",
   "",
-  "Scans packages/, servers/, docs/, scripts/, and README.md for",
+  "Scans packages/, servers/, docs/, scripts/, README.md, and AGENTS.md for",
   "consumer-specific paths and harness-specific environment variables.",
   "",
   "Options:",
