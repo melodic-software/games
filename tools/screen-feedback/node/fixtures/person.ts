@@ -12,6 +12,8 @@ interface Node_ {
 export interface Person {
   /** Presses a key of the tool with the mouse, by the name that a person reads. */
   press(name: string): Promise<void>;
+  /** Waits until there is no such key. */
+  seesNoKey(name: string): Promise<void>;
   /** Waits until a tool is active in every document. */
   mayMark(): Promise<void>;
   /** Marks a place of the page with the mouse. The tool has to be active. */
@@ -129,6 +131,11 @@ export async function personAt(page: Page, looksAt: Page | Frame = page): Promis
       }`)) as { x: number; y: number };
       await page.mouse.click(at.x, at.y);
     },
+    seesNoKey: async (name) =>
+      void (await settles(
+        `(() => { try { ${keyNamed(name)} return false; } catch { return true; } })()`,
+        `No key ${name}`,
+      )),
     async mayMark() {
       // Why: a person sees the cursor change before they click, and each document hears of the tool by itself.
       await Promise.all(

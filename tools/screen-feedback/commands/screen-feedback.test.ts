@@ -13,18 +13,24 @@ const folder = mkdtempSync(join(tmpdir(), "command-"));
 after(() => rmSync(folder, { recursive: true, force: true }));
 
 type More = Readonly<Record<string, string>>;
+// Why: while a command waits for ever, no limit of the test itself can end it.
+const commandMilliseconds = 15_000;
+
 function howToRun(words: readonly string[], more: More = {}) {
   const { INIT_CWD: _own, ...env } = environmentWithoutScreen;
   const own = { XDG_STATE_HOME: join(folder, "state"), XDG_CONFIG_HOME: join(folder, "config") };
   return {
     words: [join(import.meta.dirname, "screen-feedback.ts"), ...words],
-    given: { cwd: folder, env: { ...env, ...own, ...more } },
+    given: { cwd: folder, env: { ...env, ...own, ...more }, timeout: commandMilliseconds },
   };
 }
 function run(asked: readonly string[], input = "", more: More = {}) {
   const { words, given } = howToRun(asked, more);
   const options = { ...given, input, encoding: "utf8" } as const;
-  const { status, stdout } = spawnSync(process.execPath, words, options);
+  const { status, stdout, error } = spawnSync(process.execPath, words, options);
+  if (error) {
+    throw error;
+  }
   return { status, stdout };
 }
 
