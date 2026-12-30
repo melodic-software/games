@@ -98,3 +98,5 @@ export interface ToolInPage {
   isHere(): boolean;
 }
 export const nameOfTool = "screenFeedbackTool";
+/** With its number behind it, the address that a version has in the browser and in what it throws. */
+export const nameOfVersion = "screen-feedback-version-";
