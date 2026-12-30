@@ -1,7 +1,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { cleanCaptions, formatVttTimestamp } from "./caption-cleaner.ts";
+import {
+  cleanCaptions,
+  formatVtt,
+  formatVttTimestamp,
+  parseCaptions,
+  stripInlineTags,
+} from "./caption-cleaner.ts";
 
 test("cleanCaptions deduplicates rolling WebVTT cues and strips inline tags", () => {
   const raw = [
@@ -75,6 +81,42 @@ function mulberry32(seed: number): () => number {
     return ((t ^ (t >>> 14)) >>> 0) / 4_294_967_296;
   };
 }
+
+const cueOf = (text: string) => `WEBVTT\n\n00:00:00.000 --> 00:00:02.000\n${text}\n`;
+
+for (const [written, text] of [
+  ["5 < 6 and 7 > 3", "5 < 6 and 7 > 3"],
+  ["I <3 you", "I <3 you"],
+  ["write &lt;b&gt; for bold", "write <b> for bold"],
+  ["write &amp;lt; for less", "write &lt; for less"],
+  ["from a --&gt; to b", "from a --> to b"],
+  ["AT&T", "AT&T"],
+  ["<v.loud Ann>hi <00:00:00.500><c.red>you</c>", "hi you"],
+  ['<font color="red">red</font> <i>kite</i>', "red kite"],
+  ["<<b>script>kite", "kite"],
+] as const) {
+  test(`the caption ${written} reads ${text}, also after a second cleaning`, () => {
+    const once = cleanCaptions(cueOf(written));
+    assert.equal(once.cues[0]?.text, text);
+    const twice = cleanCaptions(once.vtt);
+    assert.equal(twice.cues[0]?.text, text);
+    assert.equal(twice.vtt, once.vtt);
+  });
+}
+
+test("property: any text comes back from WebVTT as it was, and no tag survives", () => {
+  const rand = mulberry32(0x7a65);
+  const pieces = ["<", ">", "&", "/", "b", "lt;", "&amp;", "-->", "<b>", "</b>", "1:2", " kite "];
+  for (let trial = 0; trial < 2_000; trial += 1) {
+    const all = Array.from({ length: 1 + Math.floor(rand() * 8) }, () => {
+      return pieces[Math.floor(rand() * pieces.length)] ?? "";
+    });
+    const text = `a${all.join("")}`.replace(/\s+/g, " ").trim();
+    const [cue] = parseCaptions(formatVtt([{ startSec: 0, endSec: 1, text }]));
+    assert.equal(cue?.text, text);
+    assert.doesNotMatch(stripInlineTags(text), /<\/?[a-z][^<>]*>/i, text);
+  }
+});
 
 const VOCAB = [
   "alpha",

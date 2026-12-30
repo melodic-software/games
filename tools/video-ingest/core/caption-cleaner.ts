@@ -31,12 +31,23 @@ const ADJACENT_EPSILON = 0.05;
 const MAX_EXTENSION_GAP = 0.5;
 const roundMs = (sec: number): number => Math.max(0, Math.round(sec * 1000) / 1000);
 const foldKey = (text: string): string => text.toLowerCase().replace(WS_RUN, " ").trim();
-export const stripInlineTags = (text: string): string => text.replace(/<[^>]*>/g, "");
-const normalizeText = (text: string): string =>
-  text
-    .replace(ENTITY_RE, (m) => ENTITIES[m.toLowerCase()] ?? m)
-    .replace(WS_RUN, " ")
-    .trim();
+const INLINE_TAG = /<(?:\/?[a-z][^<>]*|\d+:[\d:.]+)>/gi;
+const collapseSpaces = (text: string): string => text.replace(WS_RUN, " ").trim();
+const decodeEntities = (text: string): string =>
+  text.replace(ENTITY_RE, (m) => ENTITIES[m.toLowerCase()] ?? m);
+const encodeEntities = (text: string): string =>
+  text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+
+/** Repeats, because taking one tag out can join the halves of another. */
+export function stripInlineTags(text: string): string {
+  let rest = text;
+  let before: string;
+  do {
+    before = rest;
+    rest = before.replace(INLINE_TAG, "");
+  } while (rest !== before);
+  return rest;
+}
 
 export function parseTimestampSec(stamp: string): number {
   const parts = stamp.replace(",", ".").split(":");
@@ -94,7 +105,7 @@ function readCueLines(
     if (candidate === "" || candidate.includes("-->")) {
       break;
     }
-    const cleaned = normalizeText(stripInlineTags(candidate));
+    const cleaned = collapseSpaces(decodeEntities(stripInlineTags(candidate)));
     if (cleaned.length > 0 && foldKey(cleaned) !== foldKey(lines.at(-1) ?? "")) {
       lines.push(cleaned);
     }
@@ -182,7 +193,7 @@ function dropCarriedLines(cues: readonly ParsedCue[]): readonly CaptionCue[] {
 export const formatVtt = (cues: readonly CaptionCue[]): string =>
   cues.length === 0
     ? "WEBVTT\n"
-    : `WEBVTT\n\n${cues.map((c) => `${formatVttTimestamp(c.startSec)} --> ${formatVttTimestamp(c.endSec)}\n${c.text}`).join("\n\n")}\n`;
+    : `WEBVTT\n\n${cues.map((c) => `${formatVttTimestamp(c.startSec)} --> ${formatVttTimestamp(c.endSec)}\n${encodeEntities(c.text)}`).join("\n\n")}\n`;
 
 export function formatTranscriptText(cues: readonly CaptionCue[]): string {
   const paragraphs: string[] = [];
@@ -218,14 +229,14 @@ export function cleanCaptions(source: string): CleanedCaptions {
   const preNormalized: ParsedCue[] = inputCues
     .map((cue) => {
       const lines = cue.lines
-        .map((line) => collapseDuplicateRuns(normalizeText(line)))
+        .map((line) => collapseDuplicateRuns(collapseSpaces(line)))
         .filter(Boolean);
       const text = collapseDuplicateRuns(lines.join(" "));
       return { startSec: cue.startSec, endSec: cue.endSec, text, lines };
     })
     .filter((cue) => cue.text.length > 0);
   const afterCarry = dropCarriedLines(mergeProgressive(preNormalized)).map((cue) => {
-    const text = collapseDuplicateRuns(normalizeText(cue.text));
+    const text = collapseDuplicateRuns(collapseSpaces(cue.text));
     return { startSec: cue.startSec, endSec: cue.endSec, text, lines: [text] };
   });
   const cues: CaptionCue[] = [];
