@@ -36,7 +36,7 @@ export async function onScreen(folder: string) {
     optimizeDeps: { noDiscovery: true },
     server: {
       middlewareMode: true,
-      hmr: { server: site },
+      ws: { server: site },
       watch: null,
       fs: { allow: [folder, import.meta.dirname].map((one) => searchForWorkspaceRoot(one)) },
     },
