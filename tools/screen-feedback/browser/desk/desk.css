@@ -396,8 +396,8 @@
   .desk:has(.settings:not([hidden])) ~ .editor {
     visibility: hidden;
   }
-  /* Why: both need the height, and the person writes in the editor now. */
-  .desk:has(~ .editor:not([hidden])) .writing-foot {
+  /* Why: beside its keys the hint in the field takes two lines, and the editor needs that height now. */
+  .desk:has(~ .editor:not([hidden])) .writing-line button {
     display: none;
   }
 }
