@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
@@ -8,12 +8,12 @@ import { after, test } from "node:test";
 const folder = mkdtempSync(join(tmpdir(), "command-"));
 after(() => rmSync(folder, { recursive: true, force: true }));
 
-function run(words: readonly string[], input = "") {
+function run(words: readonly string[], input = "", caller?: string) {
   const command = join(import.meta.dirname, "screen-feedback.ts");
   const { INIT_CWD: _own, ...env } = process.env;
   const { status, stdout } = spawnSync(process.execPath, [command, ...words], {
     cwd: folder,
-    env: { ...env, XDG_STATE_HOME: join(folder, "state") },
+    env: { ...env, XDG_STATE_HOME: join(folder, "state"), ...(caller && { INIT_CWD: caller }) },
     input,
     encoding: "utf8",
   });
@@ -55,4 +55,11 @@ test("without a session nothing waits", () => {
     assert.equal(status, 1);
     assert.match(JSON.parse(stdout).refused, /Open a page first/);
   }
+});
+
+test("started through npm, the folder of the caller counts", () => {
+  const caller = mkdtempSync(join(folder, "caller-"));
+  const storeOf = (from?: string): string => JSON.parse(run(["comments"], "", from).stdout).store;
+  assert.notEqual(storeOf(caller), storeOf());
+  assert.equal(readFileSync(join(storeOf(caller), "about.txt"), "utf8"), realpathSync(caller));
 });
