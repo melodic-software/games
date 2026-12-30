@@ -1,6 +1,6 @@
 import type { Presence } from "./contracts.ts";
 import type { Fact } from "./generated/feedback-log.ts";
-import { newestOf, type State, statusOf, type Thread } from "./log.ts";
+import { newestIn, newestOf, type State, statusOf, type Thread } from "./log.ts";
 import { waitingBatches } from "./query.ts";
 import { wordsOf } from "./words.ts";
 
@@ -16,13 +16,12 @@ export interface Step {
  * nothing for a while. Away: it has nothing to do and does not listen.
  */
 export type AgentNow =
-  | { readonly is: "absent" }
   | { readonly is: "listens" }
-  | { readonly is: "unread"; readonly since: string; readonly lastSign?: string }
+  | { readonly is: "unread"; readonly since: string; readonly lastActive: string }
   | { readonly is: "read"; readonly since: string }
   | { readonly is: "works"; readonly since: string; readonly step: Step }
   | { readonly is: "silent"; readonly since: string; readonly step?: Step }
-  | { readonly is: "away"; readonly lastSign: string };
+  | { readonly is: "away"; readonly lastActive: string };
 
 interface Known {
   readonly presence: Presence;
@@ -38,7 +37,7 @@ export const minuteMilliseconds = 60_000;
 // Why: tests or a build can take this long, and after it nobody should trust that the work goes on.
 export const patienceMinutes = 5;
 
-const signsIn = (facts: readonly Fact[]): string[] =>
+const saidIn = (facts: readonly Fact[]): string[] =>
   facts.flatMap((fact) => {
     if (fact.type === "answered") {
       return [fact.answer.created];
@@ -47,7 +46,7 @@ const signsIn = (facts: readonly Fact[]): string[] =>
   });
 
 function busyWith({ comment, messages }: Thread): Busy[] {
-  const newest = messages.at(-1);
+  const newest = newestIn(messages);
   switch (statusOf({ comment, messages })) {
     case "working":
       return newest
@@ -80,27 +79,25 @@ function busyNow({ presence: { step }, state }: Known): Busy | undefined {
 /** Derived each time, so the panel cannot say anything that contradicts the facts. */
 export function agentNow(known: Known, now: number): AgentNow {
   const { presence, facts, state } = known;
-  const lastSign = newestOf([...signsIn(facts), presence.lastHeard ?? ""]);
-  const isFresh = now - Date.parse(lastSign) < patienceMinutes * minuteMilliseconds;
+  const { isListening, lastHeard: lastActive } = presence;
+  // Why: who listens says nothing about the work, and it may even be another agent.
+  const lastSaid = newestOf([...saidIn(facts), presence.step?.at ?? ""]);
+  const isFresh = now - Date.parse(lastSaid) < patienceMinutes * minuteMilliseconds;
   const busy = busyNow(known);
   if (busy?.step && isFresh) {
     return { is: "works", since: busy.at, step: busy.step };
   }
   const [waiting] = waitingBatches(state);
-  if (waiting && !presence.isListening) {
-    const since = state.batches.get(waiting.id)?.created ?? "";
-    return { is: "unread", since, ...(lastSign !== "" && { lastSign }) };
+  if (waiting && !isListening) {
+    return { is: "unread", since: state.batches.get(waiting.id)?.created ?? "", lastActive };
   }
   if (busy && isFresh) {
     return { is: "read", since: busy.at };
   }
-  if (presence.isListening) {
+  if (isListening) {
     return { is: "listens" };
   }
-  if (lastSign === "") {
-    return { is: "absent" };
-  }
   return busy
-    ? { is: "silent", since: lastSign, ...(busy.step && { step: busy.step }) }
-    : { is: "away", lastSign };
+    ? { is: "silent", since: lastSaid, ...(busy.step && { step: busy.step }) }
+    : { is: "away", lastActive };
 }

@@ -4,6 +4,7 @@ import { text } from "node:stream/consumers";
 import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 
+import { patienceMinutes } from "../core/agent-now.ts";
 import type { Some } from "../core/annotation.ts";
 import { openSettings } from "../core/open-settings.ts";
 import { allowedBy, allRules, layers, readWritten } from "../core/settings.ts";
@@ -45,7 +46,7 @@ const help = `A person points at a running page and says what is wrong; you answ
       each page begins with 1: say these two when you talk to the person.
   screen-feedback working <words>
       Shows what you do now when it belongs to no single comment, such as "Running all tests". It
-      stays until you say or do something else here.
+      stays until you say something else or begin to listen, for ${patienceMinutes} minutes at most.
   screen-feedback answer <file or ->
       Several at once, all or none: [{"comment":"c1","status":"done","words":"Made it wider"}]
   screen-feedback comments [<comment>]
@@ -61,8 +62,8 @@ ${linesOfSettings}
       Ends the session and its window. What was said stays.
 
 The usual order: open, listen, ack, answer c1 working "Reading the styles", change the page,
-answer c1 done, listen again. The person sees each step, and after five minutes without one that you
-are silent. When you neither work nor listen, they see that nobody does.
+answer c1 done, listen again. The person sees each step, and after ${patienceMinutes} minutes without one that you
+are silent. When you neither work nor listen, they see that no agent is listening.
 Each answer is one line of JSON. "next" in it is the command that is useful now, ready to run.
 The session belongs to the working copy that you stand in; --store <folder> names another one.
 It ends one minute after its last page was closed.

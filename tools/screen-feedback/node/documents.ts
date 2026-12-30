@@ -180,6 +180,8 @@ export async function putToolInto(
         return findFrame(from);
       case "used":
         return used();
+      case "check":
+        return;
       case "writing":
         return person.setWriting(asked.writing);
       case "tool":

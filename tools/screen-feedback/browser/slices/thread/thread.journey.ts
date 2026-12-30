@@ -7,7 +7,7 @@ export const threadJourney: Journey = {
   isSameEverywhere: true,
   async go({ page, person, place, run }) {
     const heard = run(["listen"]);
-    await person.sees("Agent listens");
+    await person.sees("Agent is listening");
     const thing = await place.thing(page);
     await person.press("Point");
     await person.mark(thing.x, thing.y);

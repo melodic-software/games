@@ -11,18 +11,23 @@ const minutesInHour = 60;
 const hoursInDay = 24;
 
 type Shown = AgentNow | { readonly is: "lost" };
+// Why: an agent that listens in rounds would be announced with each one. The list of the comments announces the answers.
+const isAnnounced = ({ is }: Shown): boolean => is === "read" || is === "works" || is === "lost";
 
 const inUnit = (count: number, unit: "minute" | "hour" | "day"): string =>
   new Intl.NumberFormat("en", { style: "unit", unit }).format(Math.floor(count));
 function ageOf(minutes: number): string {
   const hours = minutes / minutesInHour;
   if (hours < 1) {
-    return minutes === 0 ? word("presence.justNow") : inUnit(minutes, "minute");
+    return inUnit(minutes, "minute");
   }
   return hours < hoursInDay ? inUnit(hours, "hour") : inUnit(hours / hoursInDay, "day");
 }
 
-/** What the agent does now, or when it last gave a sign. Only the age needs a clock, and it runs only while one is shown. */
+const lastActive = (minutes: number): string =>
+  minutes === 0 ? word("presence.activeNow") : word("presence.lastActive", { age: ageOf(minutes) });
+
+/** What the agent does now, or when it was last active. */
 export const presence: PanelSlice = ({ session }) => {
   const picture = make("span", { class: "presence-icon" });
   const head = make("span", {});
@@ -36,7 +41,7 @@ export const presence: PanelSlice = ({ session }) => {
     make("span", { class: "presence-says" }, make("span", {}, head, age), more),
     news,
   );
-  // Why: nothing tells the page that the program was stopped. Who looks here asks for the truth.
+  // Why: no event tells the page that the program is gone, whatever way it joined the browser. Who looks here asks at once, and otherwise the clock asks within a minute.
   node.addEventListener("pointerenter", () => session.used());
   let view: View | undefined;
   let clock: ReturnType<typeof setTimeout> | undefined;
@@ -55,8 +60,6 @@ export const presence: PanelSlice = ({ session }) => {
     switch (shown.is) {
       case "lost":
         return word("presence.openAgain");
-      case "unread":
-        return shown.lastSign ? "" : word("presence.absent");
       case "works":
         return nameOf(shown.step);
       case "silent":
@@ -70,16 +73,26 @@ export const presence: PanelSlice = ({ session }) => {
     const minutesSince = (time: string): number =>
       Math.max(0, Math.floor((now - Date.parse(time)) / minuteMilliseconds));
     const minutes = "since" in shown ? minutesSince(shown.since) : 0;
-    const lastSign = "lastSign" in shown ? shown.lastSign : undefined;
+    const idle = "lastActive" in shown ? minutesSince(shown.lastActive) : undefined;
     say(age, minutes === 0 ? "" : ` · ${ageOf(minutes)}`);
-    say(more, lastSign ? word("presence.lastSign", { age: ageOf(minutesSince(lastSign)) }) : about);
+    say(more, idle === undefined ? about : lastActive(idle));
     more.title = more.textContent;
-    if ("since" in shown || lastSign) {
-      clock = setTimeout(() => node.isConnected && draw(), minuteMilliseconds);
+  }
+  function tick(): void {
+    clock = undefined;
+    if (!node.isConnected) {
+      return;
     }
+    if (!view?.isLost) {
+      session.check();
+    }
+    draw();
   }
   function draw(): void {
-    clearTimeout(clock);
+    // Why: a page that moves draws often, and must not put off the next check with it.
+    if (clock === undefined) {
+      clock = setTimeout(tick, minuteMilliseconds);
+    }
     if (!view) {
       return;
     }
@@ -89,10 +102,10 @@ export const presence: PanelSlice = ({ session }) => {
     if (node.dataset.is !== shown.is) {
       node.dataset.is = shown.is;
       picture.replaceChildren(iconOfAgent(shown.is));
+      const announcement = about ? `${words}. ${about}` : words;
+      say(news, isAnnounced(shown) ? announcement : "");
     }
     say(head, words);
-    // Why: a screen reader says each change once, and an age changes every minute.
-    say(news, about ? `${words}. ${about}` : words);
     drawTimes(shown, about);
   }
   return {
