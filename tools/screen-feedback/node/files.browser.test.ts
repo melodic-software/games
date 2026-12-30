@@ -197,7 +197,7 @@ test("a folder cannot come along, and the person is told", inBrowser, async () =
   await person.mark(60, 60);
   await person.write("All of these");
   await drop(page, person, field, join(folder, "drafts"));
-  await person.sees("drafts cannot be read");
+  await person.sees("drafts is unreadable");
   await person.press("Send now");
   await person.sees("Sent");
   const { words, files } = (await run(["comments", "c1"])).answer.comment;
