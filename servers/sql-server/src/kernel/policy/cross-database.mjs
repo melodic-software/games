@@ -103,11 +103,8 @@ function collectReceiveTarget(tokens, i, add) {
 
 function collectDbccTarget(tokens, i, add, push) {
   const arg = isWord(tokens[i + 3], "N") && tokens[i + 4]?.kind === "string" ? i + 4 : i + 3;
-  if (tokens[arg]?.kind === "string" || tokens[arg]?.kind === "ident") {
-    push(quotedNameParts(tokens[arg]), i);
-  } else {
-    add(arg, i);
-  }
+  push(quotedNameParts(tokens[arg]), i);
+  add(arg, i);
 }
 
 function collectOtherTarget(tokens, i, add, push) {

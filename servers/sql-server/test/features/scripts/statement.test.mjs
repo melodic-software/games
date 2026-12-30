@@ -196,6 +196,19 @@ describe("checkScript refuses each static rule", () => {
       assert.doesNotMatch(check(text).reason, /zeta/i, text);
     }
   });
+  it("reads a name in brackets or double quotes like a plain name in every statement", () => {
+    const plain = /(?<!['[])zeta_db\.dbo\.(\w+)/g;
+    const rows = refuseRows.filter(
+      ([rule, , text]) => rule === "cross-database-write" && text.search(plain) !== -1,
+    );
+    assert.ok(rows.length > 0, "some rows hold a plain name with a database part");
+    for (const [rule, , text] of rows) {
+      for (const delimited of ["[zeta_db].[dbo].[$1]", '"zeta_db"."dbo"."$1"']) {
+        const rewritten = text.replace(plain, delimited);
+        assert.equal(check(rewritten).rule, rule, rewritten);
+      }
+    }
+  });
   it("carries the rule and the 1-based batch number of a later batch", () => {
     const result = check("SELECT 1\nGO\nSELECT 2\nGO\nUSE zeta_db");
     assert.equal(result.rule, "use-database");
@@ -661,6 +674,10 @@ describe("checkScript accepts", () => {
     [
       "DBCC CHECKIDENT of a two-part name in a string, with no option",
       "DBCC CHECKIDENT ('dbo.orders')",
+    ],
+    [
+      "DBCC CHECKIDENT of one-part and two-part names in brackets",
+      "DBCC CHECKIDENT ([orders]); DBCC CHECKIDENT ([dbo].[orders], RESEED, 0)",
     ],
     [
       "DROP SEQUENCE and DROP EXTERNAL TABLE of two-part names",
