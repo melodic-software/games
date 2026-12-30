@@ -38,7 +38,6 @@ const decodeEntities = (text: string): string =>
 const encodeEntities = (text: string): string =>
   text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
 
-/** Repeats, because taking one tag out can join the halves of another. */
 export function stripInlineTags(text: string): string {
   let rest = text;
   let before: string;
