@@ -54,3 +54,18 @@ test("stream-parser handles plain-text fallback mode cleanly", () => {
     { kind: "message", text: "second line" },
   ]);
 });
+
+test("stream-parser leaves textless turn.completed empty so preceding answer is preserved", () => {
+  const payload = [
+    JSON.stringify({
+      type: "item.completed",
+      item: { type: "agent_message", text: "Actual final answer" },
+    }),
+    JSON.stringify({ type: "turn.completed", usage: { input_tokens: 10, output_tokens: 5 } }),
+  ].join("\n");
+  const events = parseStreamText(payload, "jsonl");
+  assert.equal(events[0]?.kind, "message");
+  assert.equal(events[0]?.text, "Actual final answer");
+  assert.equal(events[1]?.kind, "result");
+  assert.equal(events[1]?.text, "");
+});

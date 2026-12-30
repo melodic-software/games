@@ -1,4 +1,5 @@
 import { spawn } from "node:child_process";
+import { StringDecoder } from "node:string_decoder";
 
 import { detached, signalGroup } from "@melodic-software/process-group";
 
@@ -98,12 +99,16 @@ function executeChildProcess(spec: ProcessExecSpec): Promise<ProcessExecResult> 
       }
       return true;
     };
+    const stdoutDecoder = new StringDecoder("utf8");
     child.stdout?.on("data", (chunk: Buffer) => {
       if (!withinOutputLimit(chunk)) {
         return;
       }
       outChunks.push(chunk);
-      spec.onStdoutChunk?.(chunk.toString("utf8"));
+      const decoded = stdoutDecoder.write(chunk);
+      if (decoded.length > 0) {
+        spec.onStdoutChunk?.(decoded);
+      }
     });
     child.stderr?.on("data", (chunk: Buffer) => {
       if (!withinOutputLimit(chunk)) {
@@ -122,6 +127,10 @@ function executeChildProcess(spec: ProcessExecSpec): Promise<ProcessExecResult> 
       finalize(null, err.message, err.code === "ENOENT");
     });
     child.on("close", (code) => {
+      const trailing = stdoutDecoder.end();
+      if (trailing.length > 0) {
+        spec.onStdoutChunk?.(trailing);
+      }
       finalize(code, Buffer.concat(errChunks).toString("utf8"), false);
     });
   });

@@ -109,3 +109,24 @@ test("process-exec truncates and stops child when stdout or stderr exceeds maxBy
   assert.equal(stderrRes.truncated, true);
   assert.ok(stderrRes.stderr.includes("maxBytes"));
 });
+
+test("process-exec decodes multibyte UTF-8 characters cleanly across split stdout chunks", async () => {
+  const exec = createNodeProcessExec();
+  const received: string[] = [];
+  const script = [
+    "const buf = Buffer.from('café 🚀 done', 'utf8');",
+    "process.stdout.write(buf.subarray(0, 4));",
+    "setTimeout(() => { process.stdout.write(buf.subarray(4, 8));",
+    "  setTimeout(() => process.stdout.write(buf.subarray(8)), 15);",
+    "}, 15);",
+  ].join(" ");
+  const res = await exec.run({
+    command: process.execPath,
+    args: ["-e", script],
+    timeoutMs: 5_000,
+    onStdoutChunk: (chunk) => received.push(chunk),
+  });
+  assert.equal(res.exitCode, 0);
+  assert.equal(received.join(""), "café 🚀 done");
+  assert.equal(received.join("").includes("\uFFFD"), false);
+});

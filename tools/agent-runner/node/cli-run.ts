@@ -233,7 +233,11 @@ export async function handleRun(args: readonly string[], rt: CliRuntime): Promis
   });
   collect(parser.flush());
   const ok =
-    !outcome.missingBinary && !outcome.timedOut && !outcome.aborted && outcome.exitCode === 0;
+    !outcome.missingBinary &&
+    !outcome.timedOut &&
+    !outcome.aborted &&
+    !outcome.truncated &&
+    outcome.exitCode === 0;
   emitRunResult(req, rt, {
     ok,
     providerId: descriptor.id,

@@ -237,3 +237,79 @@ test("E2E subprocess run: blocks hostile repo-local config, strips metered API k
     await rm(root, { recursive: true, force: true });
   }
 });
+
+const OK_CODEX_PROBE: CliRuntime["probe"] = {
+  probeProvider: async (descriptor) => ({
+    ok: true,
+    providerId: descriptor.id,
+    binary: descriptor.binary,
+    mode: "required_fail_fast",
+    resolvedPath: "/usr/bin/codex",
+    streamFormat: "jsonl",
+    advisories: [],
+  }),
+};
+
+function makeStubExec(opts: {
+  readonly stdoutChunk?: string;
+  readonly stderr?: string;
+  readonly truncated?: boolean;
+}): CliRuntime["exec"] {
+  return {
+    async run(spec) {
+      if (opts.stdoutChunk !== undefined) {
+        spec.onStdoutChunk?.(opts.stdoutChunk);
+      }
+      return {
+        exitCode: 0,
+        stdout: "",
+        stderr: opts.stderr ?? "",
+        timedOut: false,
+        aborted: false,
+        missingBinary: false,
+        truncated: opts.truncated ?? false,
+      };
+    },
+  };
+}
+
+test("cli run preserves agent_message before textless turn.completed and fails when truncated even on exit 0", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "agent-runner-cli-codex-"));
+  try {
+    const okRun = makeTestRuntime({
+      cwd: dir,
+      env: { PATH: process.env.PATH, XDG_CONFIG_HOME: dir },
+      probe: OK_CODEX_PROBE,
+      exec: makeStubExec({
+        stdoutChunk: `${JSON.stringify({
+          type: "item.completed",
+          item: { type: "agent_message", text: "Real answer from model" },
+        })}\n${JSON.stringify({ type: "turn.completed", usage: { input_tokens: 5 } })}\n`,
+      }),
+    });
+    assert.equal(
+      await runCli(["run", "--provider", "codex", "--prompt", "hi", "--json"], okRun.rt),
+      0,
+    );
+    const parsedOk = JSON.parse(okRun.out()) as {
+      readonly ok: boolean;
+      readonly finalText: string;
+    };
+    assert.equal(parsedOk.ok, true);
+    assert.equal(parsedOk.finalText, "Real answer from model");
+
+    const truncRun = makeTestRuntime({
+      cwd: dir,
+      env: { PATH: process.env.PATH, XDG_CONFIG_HOME: dir },
+      probe: OK_CODEX_PROBE,
+      exec: makeStubExec({ stderr: "output exceeded maxBytes (256)", truncated: true }),
+    });
+    assert.equal(
+      await runCli(["run", "--provider", "codex", "--prompt", "hi", "--json"], truncRun.rt),
+      1,
+    );
+    assert.equal((JSON.parse(truncRun.out()) as { readonly ok: boolean }).ok, false);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});

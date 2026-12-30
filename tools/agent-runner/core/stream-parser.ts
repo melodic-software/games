@@ -76,7 +76,7 @@ function classifyTypedEvent(record: Record<string, unknown>, type: string): Agen
     return classifyCodexItem(record.item, record);
   }
   if (RESULT_TYPES.has(type)) {
-    return { kind: "result", text: readNestedText(record) ?? type, raw: record };
+    return { kind: "result", text: readNestedText(record) ?? "", raw: record };
   }
   if (TOOL_TYPES.has(type)) {
     return { kind: "tool", text: readToolLabel(record, type), raw: record };
