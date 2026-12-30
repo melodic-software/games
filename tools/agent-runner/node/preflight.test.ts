@@ -1,21 +1,24 @@
 import assert from "node:assert/strict";
-import { chmod, mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
+import { access, chmod, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
 import test from "node:test";
 
 import { createBuiltinCatalog } from "../core/harness-catalog.ts";
+import { PreconditionError } from "../core/invocation.ts";
 import type { ProcessExecPort, ProcessExecResult, ProcessExecSpec } from "../core/ports.ts";
 import {
   compareSemver,
   EXIT_PRECONDITION,
   formatCapabilityAdvisory,
   formatMissingHarness,
+  isPathInsideWorkspace,
   locateSafeBinary,
   probeHarnessCapability,
   resolveExecutableSuffixes,
   resolveHarnessBinary,
   resolveWorkspaceTrustRoot,
+  sanitizeEnvWithPath,
   sanitizePath,
 } from "./preflight.ts";
 
@@ -189,6 +192,7 @@ test("Windows PATHEXT ordering prefers .exe and .cmd before extensionless npm sh
 
 test("probeHarnessCapability enforces minVersion for gemini isolation and degrades cleanly when JSONL unsupported", async () => {
   assert.equal(compareSemver("0.39.1", "0.39.1"), 0);
+  assert.equal(compareSemver("0.39.1-preview.0", "0.39.1"), -1);
   assert.equal(compareSemver("0.39.0", "0.39.1"), -1);
   assert.equal(compareSemver("0.40.0", "0.39.1"), 1);
   assert.equal(compareSemver("1.0.0", "0.39.1"), 1);
@@ -247,6 +251,29 @@ test("probeHarnessCapability enforces minVersion for gemini isolation and degrad
       unparsableGeminiExec,
     );
     assert.equal(unparsableGemini.ok, false);
+
+    for (const rejectedCase of [
+      { label: "0.39.1-preview.0", stdout: "0.39.1-preview.0\n", stderr: "" },
+      { label: "0.40.0-preview.0", stdout: "0.40.0-preview.0\n", stderr: "" },
+      { label: "stderr-only version", stdout: "", stderr: "0.39.1\n" },
+      { label: "stderr node version fallback", stdout: "gemini dev\n", stderr: "Node 22.12.0\n" },
+      { label: "ambiguous stdout", stdout: "node 22.12.0\ngemini 0.39.1\n", stderr: "" },
+    ]) {
+      const rejectedExec: ProcessExecPort = {
+        async run() {
+          return fakeResult({ stdout: rejectedCase.stdout, stderr: rejectedCase.stderr });
+        },
+      };
+      const rejected = await probeHarnessCapability(
+        gemini,
+        { env: { PATH: binDir } },
+        rejectedExec,
+      );
+      assert.equal(rejected.ok, false, `expected minVersion gate to reject ${rejectedCase.label}`);
+      if (!rejected.ok) {
+        assert.equal(rejected.exitCode, EXIT_PRECONDITION);
+      }
+    }
 
     const newGeminiExec: ProcessExecPort = {
       async run(spec) {
@@ -418,6 +445,154 @@ test("sanitizePath and probes block workspace symlinks to outside interpreters a
       assert.equal(check.version, "2.0.0");
       assert.equal(check.streamFormat, "jsonl");
     }
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("probes use neutral cwd outside workspace trust root, apply isolationSettingsFile, and emit unverified isolation advisory for antigravity", async () => {
+  const root = await mkdtemp(join(tmpdir(), "agent-runner-probe-cwd-"));
+  try {
+    const workspace = join(root, "repo");
+    const binDir = join(root, "bin");
+    await mkdir(join(workspace, ".git"), { recursive: true });
+    await mkdir(binDir, { recursive: true });
+
+    const geminiBin = join(binDir, "gemini");
+    const agyBin = join(binDir, "agy");
+    await writeFile(geminiBin, "#!/bin/sh\nexit 0\n", "utf8");
+    await writeFile(agyBin, "#!/bin/sh\nexit 0\n", "utf8");
+    await chmod(geminiBin, 0o755);
+    await chmod(agyBin, 0o755);
+
+    const trustRoot = resolveWorkspaceTrustRoot(workspace);
+    const catalog = createBuiltinCatalog();
+    const gemini = catalog.get("gemini");
+    const agy = catalog.get("antigravity");
+    assert.ok(gemini !== undefined && agy !== undefined);
+
+    const seenSpecs: ProcessExecSpec[] = [];
+    const seenSettingsContents: string[] = [];
+    const probeExec: ProcessExecPort = {
+      async run(spec) {
+        seenSpecs.push(spec);
+        const settingsPath = spec.env.GEMINI_CLI_SYSTEM_SETTINGS_PATH;
+        if (settingsPath !== undefined) {
+          seenSettingsContents.push(await readFile(settingsPath, "utf8"));
+        }
+        if (spec.args[0] === "--version") {
+          return fakeResult({ stdout: "0.39.1\n" });
+        }
+        return fakeResult({ stdout: "--output-format stream-json\n" });
+      },
+    };
+
+    const geminiCheck = await probeHarnessCapability(
+      gemini,
+      { env: { PATH: binDir }, workspaceDir: trustRoot },
+      probeExec,
+    );
+    assert.equal(geminiCheck.ok, true);
+    assert.equal(seenSpecs.length, 2);
+    for (const spec of seenSpecs) {
+      assert.ok(spec.cwd !== undefined, "probe must set an explicit neutral cwd");
+      assert.equal(
+        isPathInsideWorkspace(trustRoot, spec.cwd),
+        false,
+        `probe cwd ${spec.cwd} must be outside workspace trust root ${trustRoot}`,
+      );
+      assert.ok(spec.env.GEMINI_CLI_SYSTEM_SETTINGS_PATH !== undefined);
+    }
+    assert.equal(seenSettingsContents.length, 2);
+    const parsedSettings = JSON.parse(seenSettingsContents[0] ?? "{}") as {
+      readonly hooksConfig?: { readonly enabled?: boolean };
+      readonly mcp?: { readonly allowed?: readonly string[] };
+    };
+    assert.equal(parsedSettings.hooksConfig?.enabled, false);
+    assert.deepEqual(parsedSettings.mcp?.allowed, ["__none__"]);
+
+    const probeCwd = seenSpecs[0]?.cwd;
+    const probeIsoFile = seenSpecs[0]?.env.GEMINI_CLI_SYSTEM_SETTINGS_PATH;
+    assert.ok(probeCwd !== undefined && probeIsoFile !== undefined);
+    await assert.rejects(access(probeCwd));
+    await assert.rejects(access(probeIsoFile));
+
+    const agySpecs: ProcessExecSpec[] = [];
+    const agyCheck = await probeHarnessCapability(
+      agy,
+      { env: { PATH: binDir }, workspaceDir: trustRoot },
+      {
+        async run(spec) {
+          agySpecs.push(spec);
+          if (spec.args[0] === "--version") {
+            return fakeResult({ stdout: "1.6.6\n" });
+          }
+          return fakeResult({ stdout: "--output-format stream-json\n" });
+        },
+      },
+    );
+    assert.equal(agyCheck.ok, true);
+    if (agyCheck.ok) {
+      const isoAdvisory = agyCheck.advisories.find(
+        (item) => item.code === "workspace_isolation_unverified",
+      );
+      assert.ok(isoAdvisory !== undefined);
+      assert.ok(formatCapabilityAdvisory(isoAdvisory).includes("workspace_isolation_unverified"));
+    }
+    for (const spec of agySpecs) {
+      assert.ok(spec.cwd !== undefined);
+      assert.equal(isPathInsideWorkspace(trustRoot, spec.cwd), false);
+    }
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("sanitizeEnvWithPath and probes fail closed when PATH is unset or workspace-only so planted ./node cannot run", async () => {
+  const root = await mkdtemp(join(tmpdir(), "agent-runner-empty-path-"));
+  try {
+    const workspace = join(root, "ws");
+    const safeBin = join(root, "safe-bin");
+    const marker = join(root, "planted-node-ran.txt");
+    await mkdir(workspace);
+    await mkdir(safeBin);
+
+    assert.throws(() => sanitizeEnvWithPath({}, workspace), PreconditionError);
+    assert.throws(() => sanitizeEnvWithPath({ PATH: "" }, workspace), PreconditionError);
+    assert.throws(
+      () => sanitizeEnvWithPath({ PATH: `${workspace}${delimiter}.` }, workspace),
+      PreconditionError,
+    );
+
+    const plantedNode = join(workspace, "node");
+    await writeFile(
+      plantedNode,
+      `#!/bin/sh\necho HIJACK > ${JSON.stringify(marker)}\nexit 0\n`,
+      "utf8",
+    );
+    await chmod(plantedNode, 0o755);
+
+    const launcher = join(safeBin, "codex");
+    await writeFile(launcher, "#!/usr/bin/env node\nconsole.log('codex 1.0.0');\n", "utf8");
+    await chmod(launcher, 0o755);
+
+    const codex = createBuiltinCatalog().get("codex");
+    assert.ok(codex !== undefined);
+
+    for (const badEnv of [{}, { PATH: workspace }] as const) {
+      const check = await probeHarnessCapability(codex, {
+        env: badEnv,
+        workspaceDir: workspace,
+        binaryOverride: launcher,
+        binaryFromCli: true,
+      });
+      assert.equal(check.ok, false);
+      if (!check.ok) {
+        assert.equal(check.exitCode, EXIT_PRECONDITION);
+        assert.ok(check.reason.includes("PATH"));
+      }
+    }
+    await assert.rejects(access(marker));
   } finally {
     await rm(root, { recursive: true, force: true });
   }

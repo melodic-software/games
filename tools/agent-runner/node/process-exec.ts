@@ -224,9 +224,9 @@ function executeChildProcess(spec: ProcessExecSpec): Promise<ProcessExecResult> 
     child.on("exit", (code, signal) => {
       exitedCode = code;
       exitedSignal = signal ?? null;
-      if (stopTriggered) {
-        escalateForceKill();
-      }
+      clearTimeout(deadlineTimer);
+      deadlineTimer = undefined;
+      escalateForceKill();
     });
     child.on("close", (code, signal) => {
       flushDecoder();

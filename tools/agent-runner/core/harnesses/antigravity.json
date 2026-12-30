@@ -28,5 +28,6 @@
     "GOOGLE_CLOUD_LOCATION",
     "GOOGLE_APPLICATION_CREDENTIALS"
   ],
+  "workspaceIsolationUnverified": true,
   "authModeDescription": "Uses local Antigravity subscription login by default; ANTIGRAVITY_API_KEY, GEMINI_API_KEY, GOOGLE_API_KEY, GOOGLE_GENAI_USE_VERTEXAI, GOOGLE_CLOUD_LOCATION, and GOOGLE_APPLICATION_CREDENTIALS are stripped unless --allow-metered-api is enabled."
 }

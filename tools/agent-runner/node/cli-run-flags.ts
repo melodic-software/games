@@ -1,6 +1,4 @@
-import { chmod, mkdtemp, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { resolve } from "node:path";
 
 import {
   isSafeModelName,
@@ -8,8 +6,10 @@ import {
   PreconditionError,
   parsePositiveInt,
 } from "../core/config-merge.ts";
-import type { HarnessDescriptor, SandboxMode } from "../core/ports.ts";
+import type { SandboxMode } from "../core/ports.ts";
 import { type CliRuntime, readCliOptions, rejectUsage } from "./cli-handlers.ts";
+
+export { type MaterializedIsolation, materializeIsolationSettings } from "./isolation.ts";
 
 export interface ParsedRunFlags {
   readonly harness?: string | undefined;
@@ -29,11 +29,6 @@ export interface ParsedRunFlags {
 export interface ResolvedPrompt {
   readonly text: string;
   readonly source: "cli" | "file" | "stdin";
-}
-
-export interface MaterializedIsolation {
-  readonly envOverlay: Readonly<Record<string, string>>;
-  readonly cleanup: () => Promise<void>;
 }
 
 export function parseRunFlags(args: readonly string[], rt: CliRuntime): ParsedRunFlags | undefined {
@@ -114,26 +109,4 @@ export async function resolvePrompt(
   }
   const piped = await rt.readStdin();
   return piped === undefined ? undefined : { text: piped, source: "stdin" };
-}
-
-export async function materializeIsolationSettings(
-  descriptor: HarnessDescriptor,
-): Promise<MaterializedIsolation> {
-  const iso = descriptor.isolationSettingsFile;
-  if (iso === undefined) {
-    return { envOverlay: {}, cleanup: async () => {} };
-  }
-  const dir = await mkdtemp(join(tmpdir(), "agent-runner-iso-"));
-  await chmod(dir, 0o700);
-  const filePath = join(dir, "settings.json");
-  await writeFile(filePath, `${JSON.stringify(iso.content, null, 2)}\n`, {
-    encoding: "utf8",
-    mode: 0o600,
-  });
-  return {
-    envOverlay: { [iso.envVar]: filePath },
-    cleanup: async () => {
-      await rm(dir, { recursive: true, force: true });
-    },
-  };
 }

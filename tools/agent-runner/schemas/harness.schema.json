@@ -155,6 +155,10 @@
         "content": { "type": "object" }
       }
     },
+    "workspaceIsolationUnverified": {
+      "type": "boolean",
+      "description": "True when the CLI lacks verified controls to disable workspace MCP servers or hooks."
+    },
     "authModeDescription": {
       "type": "string",
       "minLength": 1,

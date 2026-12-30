@@ -47,7 +47,7 @@
         }
       },
       "mcp": {
-        "allowed": []
+        "allowed": ["__none__"]
       }
     }
   },

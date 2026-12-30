@@ -41,10 +41,18 @@ interface MutableRepoConfig {
   defaultSandbox?: SafeSandboxMode;
 }
 
-function escapeControlChars(text: string): string {
+export function escapeControlChars(
+  text: string,
+  options: { readonly preserveWhitespace?: boolean } = {},
+): string {
+  const preserveWhitespace = options.preserveWhitespace ?? false;
   let result = "";
   for (let i = 0; i < text.length; i += 1) {
     const code = text.charCodeAt(i);
+    if (preserveWhitespace && (code === 0x09 || code === 0x0a)) {
+      result += text[i];
+      continue;
+    }
     if (code <= 0x1f || (code >= 0x7f && code <= 0x9f)) {
       result += `\\u${code.toString(16).padStart(4, "0")}`;
     } else {

@@ -1,7 +1,8 @@
 import { accessSync, constants as fsConstants, lstatSync, realpathSync, statSync } from "node:fs";
 import { delimiter, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 
-import { PreconditionError } from "../core/invocation.ts";
+import { hasControlChar, PreconditionError } from "../core/invocation.ts";
+import type { HarnessDescriptor, ProbeOptions } from "../core/ports.ts";
 
 const BARE_NAME_RE = /^[A-Za-z0-9._-]+$/;
 const DEFAULT_WIN32_PATHEXT = [".exe", ".cmd", ".bat", ".com"] as const;
@@ -112,6 +113,9 @@ export function sanitizeEnvWithPath(
 ): Readonly<Record<string, string | undefined>> {
   const rawPath = baseEnv.PATH ?? baseEnv.Path ?? "";
   const safePath = sanitizePath(rawPath, workspaceDir);
+  if (safePath.length === 0) {
+    throw new PreconditionError("PATH contains no safe absolute directories outside the workspace");
+  }
   const updated: Record<string, string | undefined> = {};
   for (const [key, value] of Object.entries(baseEnv)) {
     if (key.toUpperCase() === "PATH") {
@@ -185,4 +189,44 @@ export function locateSafeBinary(
     }
   }
   return undefined;
+}
+
+export type BinaryResolution =
+  | { readonly ok: true; readonly resolvedPath: string }
+  | { readonly ok: false; readonly reason: string };
+
+export function resolveHarnessBinary(
+  descriptor: HarnessDescriptor,
+  options: ProbeOptions,
+): BinaryResolution {
+  if (options.binaryOverride !== undefined) {
+    const raw = options.binaryOverride;
+    if (raw.trim().length === 0 || hasControlChar(raw)) {
+      return { ok: false, reason: "binary override path is invalid" };
+    }
+    if (!options.binaryFromCli && !isAbsolute(raw)) {
+      return { ok: false, reason: "trusted binary override must be an absolute path" };
+    }
+    const resolved = resolve(raw);
+    if (!isRegularExecutable(resolved)) {
+      return { ok: false, reason: `binary override "${raw}" is not an executable regular file` };
+    }
+    if (
+      !options.binaryFromCli &&
+      options.workspaceDir !== undefined &&
+      isPathInsideWorkspace(options.workspaceDir, resolved)
+    ) {
+      return {
+        ok: false,
+        reason: `binary override "${raw}" resides inside untrusted workspace; pass --binary explicitly to allow`,
+      };
+    }
+    return { ok: true, resolvedPath: resolved };
+  }
+  const pathEnv = options.env.PATH ?? options.env.Path ?? "";
+  const pathExt = options.env.PATHEXT ?? options.env.PathExt;
+  const located = locateSafeBinary(descriptor.binary, pathEnv, options.workspaceDir, { pathExt });
+  return located === undefined
+    ? { ok: false, reason: `${descriptor.binary} not found on safe absolute PATH` }
+    : { ok: true, resolvedPath: located };
 }

@@ -1,6 +1,4 @@
-import { isAbsolute, resolve } from "node:path";
-
-import { buildSanitizedChildEnv, hasControlChar } from "../core/invocation.ts";
+import { buildSanitizedChildEnv, PreconditionError } from "../core/invocation.ts";
 import type {
   CapabilityAdvisory,
   CapabilityProbePort,
@@ -10,12 +8,14 @@ import type {
   ProcessExecPort,
   StreamFormat,
 } from "../core/ports.ts";
+import { compareSemver, extractUniqueSemver, type SemverExtraction } from "../core/semver.ts";
+import { createNeutralTempDir, materializeIsolationSettings } from "./isolation.ts";
 import {
   assertExistingDirectory,
   isPathInsideWorkspace,
-  isRegularExecutable,
   locateSafeBinary,
   resolveExecutableSuffixes,
+  resolveHarnessBinary,
   resolveWorkspaceTrustRoot,
   sanitizeEnvWithPath,
   sanitizePath,
@@ -24,9 +24,11 @@ import { createNodeProcessExec } from "./process-exec.ts";
 
 export {
   assertExistingDirectory,
+  compareSemver,
   isPathInsideWorkspace,
   locateSafeBinary,
   resolveExecutableSuffixes,
+  resolveHarnessBinary,
   resolveWorkspaceTrustRoot,
   sanitizeEnvWithPath,
   sanitizePath,
@@ -35,71 +37,14 @@ export {
 export const EXIT_PRECONDITION = 2;
 
 const PROBE_TIMEOUT_MS = 8_000;
-const VERSION_RE = /(\d+(?:\.\d+)+)/;
 const WIN32_BATCH_SHIM_RE = /\.(?:cmd|bat)$/i;
 
-type BinaryResolution =
-  | { readonly ok: true; readonly resolvedPath: string }
-  | { readonly ok: false; readonly reason: string };
-
-export function compareSemver(actual: string, minimum: string): number {
-  const aParts = actual.split(".").map((part) => Number(part));
-  const bParts = minimum.split(".").map((part) => Number(part));
-  const len = Math.max(aParts.length, bParts.length, 3);
-  for (let i = 0; i < len; i += 1) {
-    const a = aParts[i] ?? 0;
-    const b = bParts[i] ?? 0;
-    if (a !== b) {
-      return a < b ? -1 : 1;
-    }
-  }
-  return 0;
-}
-
-export function resolveHarnessBinary(
-  descriptor: HarnessDescriptor,
-  options: ProbeOptions,
-): BinaryResolution {
-  if (options.binaryOverride !== undefined) {
-    const raw = options.binaryOverride;
-    if (raw.trim().length === 0 || hasControlChar(raw)) {
-      return { ok: false, reason: "binary override path is invalid" };
-    }
-    if (!options.binaryFromCli && !isAbsolute(raw)) {
-      return {
-        ok: false,
-        reason: "trusted binary override must be an absolute path",
-      };
-    }
-    const resolved = resolve(raw);
-    if (!isRegularExecutable(resolved)) {
-      return {
-        ok: false,
-        reason: `binary override "${raw}" is not an executable regular file`,
-      };
-    }
-    if (
-      !options.binaryFromCli &&
-      options.workspaceDir !== undefined &&
-      isPathInsideWorkspace(options.workspaceDir, resolved)
-    ) {
-      return {
-        ok: false,
-        reason: `binary override "${raw}" resides inside untrusted workspace; pass --binary explicitly to allow`,
-      };
-    }
-    return { ok: true, resolvedPath: resolved };
-  }
-  const pathEnv = options.env.PATH ?? options.env.Path ?? "";
-  const pathExt = options.env.PATHEXT ?? options.env.PathExt;
-  const located = locateSafeBinary(descriptor.binary, pathEnv, options.workspaceDir, { pathExt });
-  if (located === undefined) {
-    return {
-      ok: false,
-      reason: `${descriptor.binary} not found on safe absolute PATH`,
-    };
-  }
-  return { ok: true, resolvedPath: located };
+interface ProbeSandboxContext {
+  readonly descriptor: HarnessDescriptor;
+  readonly resolvedPath: string;
+  readonly exec: ProcessExecPort;
+  readonly probeEnv: Readonly<Record<string, string | undefined>>;
+  readonly probeCwd: string;
 }
 
 type StreamProbeOutcome =
@@ -110,12 +55,8 @@ type StreamProbeOutcome =
       readonly advisories: readonly CapabilityAdvisory[];
     };
 
-async function probeStreamCapability(
-  descriptor: HarnessDescriptor,
-  resolvedPath: string,
-  exec: ProcessExecPort,
-  env: Readonly<Record<string, string | undefined>>,
-): Promise<StreamProbeOutcome> {
+async function probeStreamCapability(ctx: ProbeSandboxContext): Promise<StreamProbeOutcome> {
+  const { descriptor, resolvedPath, exec, probeEnv, probeCwd } = ctx;
   if (descriptor.streamFormat !== "jsonl" || descriptor.streamArgs.length === 0) {
     return { aborted: false, streamFormat: "text", advisories: [] };
   }
@@ -124,8 +65,9 @@ async function probeStreamCapability(
   const result = await exec.run({
     command: resolvedPath,
     args: probeArgs,
+    cwd: probeCwd,
     timeoutMs: PROBE_TIMEOUT_MS,
-    env,
+    env: probeEnv,
   });
   if (result.aborted) {
     return { aborted: true };
@@ -173,43 +115,87 @@ function failedCheck(
 
 function checkMinimumVersion(
   descriptor: HarnessDescriptor,
-  version: string | undefined,
+  extracted: SemverExtraction,
 ): string | undefined {
   if (descriptor.minVersion === undefined) {
     return undefined;
   }
-  if (version === undefined) {
-    return `unable to parse ${descriptor.binary} version; requires >= ${descriptor.minVersion} for safe headless isolation`;
+  if (extracted.kind === "missing") {
+    return `unable to parse ${descriptor.binary} version from stdout; requires >= ${descriptor.minVersion} for safe headless isolation`;
   }
-  if (compareSemver(version, descriptor.minVersion) < 0) {
-    return `${descriptor.binary} version ${version} is below minimum required ${descriptor.minVersion} for safe headless isolation`;
+  if (extracted.kind === "ambiguous") {
+    return `ambiguous ${descriptor.binary} version output (${extracted.tokens.join(", ")}); requires >= ${descriptor.minVersion} for safe headless isolation`;
+  }
+  if (extracted.parsed.prerelease !== undefined) {
+    return `${descriptor.binary} prerelease version ${extracted.parsed.raw} is not permitted; requires stable release >= ${descriptor.minVersion} for safe headless isolation`;
+  }
+  if (compareSemver(extracted.parsed.raw, descriptor.minVersion) < 0) {
+    return `${descriptor.binary} version ${extracted.parsed.raw} is below minimum required ${descriptor.minVersion} for safe headless isolation`;
   }
   return undefined;
 }
 
-export async function probeHarnessCapability(
+function buildWorkspaceIsolationAdvisory(
   descriptor: HarnessDescriptor,
-  options: ProbeOptions,
-  exec: ProcessExecPort = createNodeProcessExec(),
-): Promise<HarnessCapabilityCheck> {
+): CapabilityAdvisory | undefined {
+  if (!descriptor.workspaceIsolationUnverified) {
+    return undefined;
+  }
+  return {
+    code: "workspace_isolation_unverified",
+    preferred: `${descriptor.binary} workspace MCP/hook isolation`,
+    fallback: `sandboxed print mode (${descriptor.headlessArgs.join(" ")})`,
+    reason: `harness "${descriptor.id}" lacks verified CLI flags to disable workspace MCP servers or hooks`,
+    tradeOff:
+      "Untrusted workspace customizations may still load; use codex, claude, or gemini for stricter workspace isolation.",
+    installHint: descriptor.installHint,
+  };
+}
+
+type PreparedProbe =
+  | {
+      readonly ok: true;
+      readonly resolvedPath: string;
+      readonly baseEnv: Readonly<Record<string, string | undefined>>;
+    }
+  | { readonly ok: false; readonly failure: Extract<HarnessCapabilityCheck, { ok: false }> };
+
+function prepareProbe(descriptor: HarnessDescriptor, options: ProbeOptions): PreparedProbe {
   const resolved = resolveHarnessBinary(descriptor, options);
   if (!resolved.ok) {
-    return failedCheck(descriptor, resolved.reason);
+    return { ok: false, failure: failedCheck(descriptor, resolved.reason) };
   }
   if (process.platform === "win32" && WIN32_BATCH_SHIM_RE.test(resolved.resolvedPath)) {
-    return failedCheck(
-      descriptor,
-      `Windows batch shim "${resolved.resolvedPath}" cannot be executed safely with shell: false; use a native .exe binary`,
-    );
+    return {
+      ok: false,
+      failure: failedCheck(
+        descriptor,
+        `Windows batch shim "${resolved.resolvedPath}" cannot be executed safely with shell: false; use a native .exe binary`,
+      ),
+    };
   }
-  const probeEnv = buildSanitizedChildEnv(sanitizeEnvWithPath(options.env, options.workspaceDir), {
-    meteredVars: descriptor.meteredApiEnvVars,
-    subscriptionVars: [],
-    allowMeteredApi: false,
-  }).env;
+  try {
+    const safeEnv = sanitizeEnvWithPath(options.env, options.workspaceDir);
+    const baseEnv = buildSanitizedChildEnv(safeEnv, {
+      meteredVars: descriptor.meteredApiEnvVars,
+      subscriptionVars: [],
+      allowMeteredApi: false,
+    }).env;
+    return { ok: true, resolvedPath: resolved.resolvedPath, baseEnv };
+  } catch (error) {
+    if (error instanceof PreconditionError) {
+      return { ok: false, failure: failedCheck(descriptor, error.message) };
+    }
+    throw error;
+  }
+}
+
+async function runProbesInSandbox(ctx: ProbeSandboxContext): Promise<HarnessCapabilityCheck> {
+  const { descriptor, resolvedPath, exec, probeEnv, probeCwd } = ctx;
   const versionRun = await exec.run({
-    command: resolved.resolvedPath,
+    command: resolvedPath,
     args: descriptor.versionArgs,
+    cwd: probeCwd,
     timeoutMs: PROBE_TIMEOUT_MS,
     env: probeEnv,
   });
@@ -224,25 +210,54 @@ export async function probeHarnessCapability(
       versionRun.stderr.trim() || versionRun.stdout.trim() || `exit ${versionRun.exitCode}`;
     return failedCheck(descriptor, detail);
   }
-  const version = VERSION_RE.exec(`${versionRun.stdout}\n${versionRun.stderr}`)?.[1];
-  const minVersionError = checkMinimumVersion(descriptor, version);
+  const extracted = extractUniqueSemver(versionRun.stdout);
+  const minVersionError = checkMinimumVersion(descriptor, extracted);
   if (minVersionError !== undefined) {
     return failedCheck(descriptor, minVersionError);
   }
-  const stream = await probeStreamCapability(descriptor, resolved.resolvedPath, exec, probeEnv);
+  const stream = await probeStreamCapability(ctx);
   if (stream.aborted) {
     return failedCheck(descriptor, "interrupted");
   }
+  const isolationAdvisory = buildWorkspaceIsolationAdvisory(descriptor);
+  const advisories =
+    isolationAdvisory === undefined ? stream.advisories : [...stream.advisories, isolationAdvisory];
+  const version = extracted.kind === "ok" ? extracted.parsed.raw : undefined;
   return {
     ok: true,
     harnessId: descriptor.id,
     binary: descriptor.binary,
     mode: "required_fail_fast",
-    resolvedPath: resolved.resolvedPath,
+    resolvedPath,
     ...(version === undefined ? {} : { version }),
     streamFormat: stream.streamFormat,
-    advisories: stream.advisories,
+    advisories,
   };
+}
+
+export async function probeHarnessCapability(
+  descriptor: HarnessDescriptor,
+  options: ProbeOptions,
+  exec: ProcessExecPort = createNodeProcessExec(),
+): Promise<HarnessCapabilityCheck> {
+  const prepared = prepareProbe(descriptor, options);
+  if (!prepared.ok) {
+    return prepared.failure;
+  }
+  const neutralDir = await createNeutralTempDir("agent-runner-probe-");
+  const isolation = await materializeIsolationSettings(descriptor);
+  try {
+    return await runProbesInSandbox({
+      descriptor,
+      resolvedPath: prepared.resolvedPath,
+      exec,
+      probeEnv: { ...prepared.baseEnv, ...isolation.envOverlay },
+      probeCwd: neutralDir.dir,
+    });
+  } finally {
+    await isolation.cleanup();
+    await neutralDir.cleanup();
+  }
 }
 
 export function createNodeCapabilityProbe(
@@ -259,4 +274,6 @@ export const formatMissingHarness = (
   `Missing required harness "${check.harnessId}" (${check.binary}): ${check.reason}\n${check.installHint}`;
 
 export const formatCapabilityAdvisory = (advisory: CapabilityAdvisory): string =>
-  `advisory [${advisory.code}]: ${advisory.preferred} unavailable (${advisory.reason}); using ${advisory.fallback}. ${advisory.installHint}`;
+  advisory.code === "workspace_isolation_unverified"
+    ? `advisory [${advisory.code}]: ${advisory.reason}. ${advisory.tradeOff}`
+    : `advisory [${advisory.code}]: ${advisory.preferred} unavailable (${advisory.reason}); using ${advisory.fallback}. ${advisory.installHint}`;

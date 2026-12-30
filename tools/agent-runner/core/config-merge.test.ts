@@ -483,8 +483,15 @@ test("policy schema example, argv prompt size limit, and harness isolation descr
   assert.ok(claude.headlessArgs.includes("--safe-mode"));
   assert.ok(claude.headlessArgs.includes("--strict-mcp-config"));
   assert.ok(claude.headlessArgs.includes("--setting-sources"));
+  assert.deepEqual(claude.sandboxFlags["read-only"], [
+    "--permission-mode",
+    "plan",
+    "--tools",
+    "Read,Grep,Glob",
+  ]);
   assert.ok(agy.headlessArgs.includes("--disable-slash-commands"));
   assert.ok(agy.headlessArgs.includes("--no-server"));
+  assert.equal(agy.workspaceIsolationUnverified, true);
 
   assert.equal(parsePositiveInt("30"), 30);
   assert.equal(parsePositiveInt("0"), undefined);

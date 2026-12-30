@@ -36,6 +36,7 @@ export interface HarnessDescriptor {
   readonly subscriptionAuthEnvVars: readonly string[];
   readonly meteredApiEnvVars: readonly string[];
   readonly isolationSettingsFile?: IsolationSettingsFile | undefined;
+  readonly workspaceIsolationUnverified?: boolean | undefined;
   readonly authModeDescription: string;
 }
 
@@ -135,7 +136,7 @@ export type AgentEvent =
   | { readonly kind: "raw"; readonly text: string; readonly raw?: unknown };
 
 export interface CapabilityAdvisory {
-  readonly code: "preferred_unavailable";
+  readonly code: "preferred_unavailable" | "workspace_isolation_unverified";
   readonly preferred: string;
   readonly fallback: string;
   readonly reason: string;

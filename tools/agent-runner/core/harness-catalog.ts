@@ -43,6 +43,7 @@ const ALLOWED_DESCRIPTOR_KEYS: ReadonlySet<string> = new Set([
   "subscriptionAuthEnvVars",
   "meteredApiEnvVars",
   "isolationSettingsFile",
+  "workspaceIsolationUnverified",
   "authModeDescription",
 ]);
 
@@ -120,6 +121,16 @@ function parseIsolationSettingsFile(raw: unknown): IsolationSettingsFile | undef
   return { envVar, content };
 }
 
+function parseOptionalBoolean(value: unknown, label: string): boolean | undefined {
+  if (value === undefined) {
+    return undefined;
+  }
+  if (typeof value !== "boolean") {
+    throw new Error(`${label} must be a boolean`);
+  }
+  return value;
+}
+
 function parseOptionalText(value: unknown, label: string): string | undefined {
   return value === undefined ? undefined : requireText(value, label);
 }
@@ -185,6 +196,10 @@ export function parseHarnessDescriptor(raw: unknown): HarnessDescriptor {
           nonEmptyItems: true,
         });
   const isolationSettingsFile = parseIsolationSettingsFile(doc.isolationSettingsFile);
+  const workspaceIsolationUnverified = parseOptionalBoolean(
+    doc.workspaceIsolationUnverified,
+    "workspaceIsolationUnverified",
+  );
 
   return {
     format: "harness",
@@ -218,6 +233,7 @@ export function parseHarnessDescriptor(raw: unknown): HarnessDescriptor {
     ),
     meteredApiEnvVars: parseEnvVarList(doc.meteredApiEnvVars, "meteredApiEnvVars"),
     ...(isolationSettingsFile === undefined ? {} : { isolationSettingsFile }),
+    ...(workspaceIsolationUnverified === undefined ? {} : { workspaceIsolationUnverified }),
     authModeDescription: requireText(doc.authModeDescription, "authModeDescription"),
   };
 }

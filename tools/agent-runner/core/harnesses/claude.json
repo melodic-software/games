@@ -16,7 +16,7 @@
   ],
   "modelFlag": "--model",
   "sandboxFlags": {
-    "read-only": ["--permission-mode", "plan"],
+    "read-only": ["--permission-mode", "plan", "--tools", "Read,Grep,Glob"],
     "workspace-write": ["--permission-mode", "acceptEdits"],
     "unsandboxed": ["--dangerously-skip-permissions"]
   },

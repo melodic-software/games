@@ -6,6 +6,7 @@ import type {
   SandboxMode,
   StreamFormat,
 } from "../core/ports.ts";
+import { escapeControlChars } from "../core/repo-config.ts";
 import { extractFinalText } from "../core/stream-parser.ts";
 import { type CliRuntime, writeJson } from "./cli-handlers.ts";
 
@@ -43,17 +44,21 @@ function describeFailureCause(outcome: ProcessExecResult, timeoutSeconds: number
   return `child exited with code ${outcome.exitCode ?? "unknown"}`;
 }
 
+function sanitizeTerminalText(text: string): string {
+  return escapeControlChars(text, { preserveWhitespace: true });
+}
+
 function emitFailureDiagnostic(rt: CliRuntime, emission: RunEmission): void {
   const cause = describeFailureCause(emission.outcome, emission.timeoutSeconds);
   const lines = [`agent-runner: ${emission.harnessId} failed (${cause})`];
   for (const event of emission.events) {
     if (event.kind === "error" && event.text.trim().length > 0) {
-      lines.push(`error event: ${event.text.trim()}`);
+      lines.push(`error event: ${sanitizeTerminalText(event.text.trim())}`);
     }
   }
   const childStderr = emission.outcome.stderr.trim();
   if (childStderr.length > 0) {
-    lines.push(childStderr);
+    lines.push(sanitizeTerminalText(childStderr));
   }
   rt.stderr(`${lines.join("\n")}\n`);
 }
@@ -84,7 +89,8 @@ export function emitRunResult(
     return;
   }
   if (!modes.jsonl && finalText.length > 0) {
-    rt.stdout(finalText.endsWith("\n") ? finalText : `${finalText}\n`);
+    const safeText = sanitizeTerminalText(finalText);
+    rt.stdout(safeText.endsWith("\n") ? safeText : `${safeText}\n`);
   }
   if (!emission.ok) {
     emitFailureDiagnostic(rt, emission);

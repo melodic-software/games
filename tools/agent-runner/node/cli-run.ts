@@ -9,12 +9,8 @@ import type {
 import { createStreamParser } from "../core/stream-parser.ts";
 import { type CliRuntime, rejectUsage, writeJson } from "./cli-handlers.ts";
 import { emitRunResult } from "./cli-output.ts";
-import {
-  materializeIsolationSettings,
-  type ParsedRunFlags,
-  parseRunFlags,
-  resolvePrompt,
-} from "./cli-run-flags.ts";
+import { type ParsedRunFlags, parseRunFlags, resolvePrompt } from "./cli-run-flags.ts";
+import { materializeIsolationSettings } from "./isolation.ts";
 import {
   assertExistingDirectory,
   EXIT_PRECONDITION,
@@ -32,10 +28,12 @@ function buildInvocationPlan(
   descriptor: HarnessDescriptor,
   req: ParsedRunFlags,
   rt: CliRuntime,
-  input: Parameters<typeof buildInvocation>[1],
+  trustRoot: string,
+  input: Omit<Parameters<typeof buildInvocation>[1], "baseEnv">,
 ): InvocationPlan | undefined {
   try {
-    return buildInvocation(descriptor, input);
+    const baseEnv = sanitizeEnvWithPath(rt.env, trustRoot);
+    return buildInvocation(descriptor, { ...input, baseEnv });
   } catch (error) {
     if (error instanceof PreconditionError) {
       if (req.json) {
@@ -178,7 +176,7 @@ export async function handleRun(args: readonly string[], rt: CliRuntime): Promis
   for (const advisory of probeCheck.advisories) {
     rt.stderr(`${formatCapabilityAdvisory(advisory)}\n`);
   }
-  const plan = buildInvocationPlan(descriptor, req, rt, {
+  const plan = buildInvocationPlan(descriptor, req, rt, trustRoot, {
     prompt: prompt.text,
     sandbox: merged.effective.sandbox,
     allowUnsandboxed: merged.effective.allowUnsandboxed,
@@ -186,7 +184,6 @@ export async function handleRun(args: readonly string[], rt: CliRuntime): Promis
     streamFormat: probeCheck.streamFormat,
     model: merged.effective.model,
     binaryOverride: probeCheck.resolvedPath,
-    baseEnv: sanitizeEnvWithPath(rt.env, trustRoot),
   });
   if (plan === undefined) {
     return EXIT_PRECONDITION;

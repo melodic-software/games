@@ -140,6 +140,7 @@ test("contract: strict invalid flag, missing --cwd, and security policy refusal 
     for (const argv of precondCases) {
       const run = makeTestRuntime({
         cwd: dir,
+        env: { PATH: "/usr/bin" },
         probe: OK_PROBE,
         loadTrusted: (explicitPath, trustRoot) =>
           loadTrustedPolicyFile({}, explicitPath, trustRoot),
@@ -156,6 +157,7 @@ test("contract: strict invalid flag, missing --cwd, and security policy refusal 
     await writeFile(hugePromptFile, "P".repeat(MAX_ARGV_PROMPT_BYTES + 256), "utf8");
     const hugeRun = makeTestRuntime({
       cwd: dir,
+      env: { PATH: "/usr/bin" },
       probe: OK_PROBE,
       readPromptFile: (filePath) => readFile(filePath, "utf8"),
     });
@@ -187,6 +189,7 @@ test("argv-only harness warns when prompt originates from --prompt-file or stdin
 
     const fileRun = makeTestRuntime({
       cwd: dir,
+      env: { PATH: "/usr/bin" },
       probe: OK_PROBE,
       exec: makeStubExec({
         stdoutChunk: `${JSON.stringify({ status: "SUCCESS", response: "ok" })}\n`,
@@ -208,6 +211,7 @@ test("argv-only harness warns when prompt originates from --prompt-file or stdin
 
     const stdinRun = makeTestRuntime({
       cwd: dir,
+      env: { PATH: "/usr/bin" },
       probe: OK_PROBE,
       exec: makeStubExec({
         stdoutChunk: `${JSON.stringify({ status: "SUCCESS", response: "ok" })}\n`,
@@ -434,8 +438,68 @@ test("cli run exposes signal and truncated in JSON and reports clear failure dia
       1,
     );
     assert.ok(timeoutRun.err().includes("timed out after 42s"));
+
+    const ctrlRun = makeTestRuntime({
+      cwd: dir,
+      env: { PATH: process.env.PATH, XDG_CONFIG_HOME: dir },
+      probe: OK_PROBE,
+      exec: makeStubExec({
+        exitCode: 1,
+        stdoutChunk: `${JSON.stringify({
+          type: "item.completed",
+          item: { type: "agent_message", text: "line1\n\t\x1b[31mRED\u0085" },
+        })}\n`,
+        stderr: "\x1b]52;c;ZWF2aWw=\x07fatal\n",
+      }),
+    });
+    assert.equal(await runCli(["run", "--harness", "codex", "--prompt", "hi"], ctrlRun.rt), 1);
+    assert.equal(ctrlRun.out().includes("\x1b"), false);
+    assert.equal(ctrlRun.out().includes("\u0085"), false);
+    assert.ok(ctrlRun.out().includes("line1\n\t\\u001b[31mRED\\u0085"));
+    assert.equal(ctrlRun.err().includes("\x1b"), false);
+    assert.ok(ctrlRun.err().includes("\\u001b]52;c;ZWF2aWw=\\u0007fatal"));
   } finally {
     await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("run fails closed when PATH is unset or workspace-only even with --binary override and planted ./node", async () => {
+  const root = await mkdtemp(join(tmpdir(), "agent-runner-cli-empty-path-"));
+  try {
+    const workspace = join(root, "ws");
+    const safeBin = join(root, "safe-bin");
+    const marker = join(root, "cli-planted-node.txt");
+    await mkdir(workspace);
+    await mkdir(safeBin);
+
+    const plantedNode = join(workspace, "node");
+    await writeFile(
+      plantedNode,
+      `#!/bin/sh\necho HIJACK > ${JSON.stringify(marker)}\nexit 0\n`,
+      "utf8",
+    );
+    await chmod(plantedNode, 0o755);
+
+    const launcher = join(safeBin, "codex");
+    await writeFile(launcher, "#!/usr/bin/env node\nconsole.log('codex 1.0.0');\n", "utf8");
+    await chmod(launcher, 0o755);
+
+    for (const badEnv of [{}, { PATH: workspace }] as const) {
+      const run = makeTestRuntime({ cwd: workspace, env: badEnv });
+      assert.equal(
+        await runCli(
+          ["run", "--harness", "codex", "--binary", launcher, "--prompt", "audit", "--json"],
+          run.rt,
+        ),
+        EXIT_PRECONDITION,
+      );
+      const parsed = JSON.parse(run.out()) as { readonly ok: boolean; readonly exitCode: number };
+      assert.equal(parsed.ok, false);
+      assert.equal(parsed.exitCode, EXIT_PRECONDITION);
+    }
+    await assert.rejects(access(marker));
+  } finally {
+    await rm(root, { recursive: true, force: true });
   }
 });
 
@@ -501,7 +565,10 @@ test("gemini, codex, claude, and antigravity pass workspace isolation controls a
         "  sys?.security?.folderTrust?.enabled === true &&",
         "  sys?.hooksConfig?.enabled === false &&",
         "  sys?.admin?.mcp?.enabled === false &&",
-        "  sys?.admin?.extensions?.enabled === false;",
+        "  sys?.admin?.extensions?.enabled === false &&",
+        "  Array.isArray(sys?.mcp?.allowed) &&",
+        "  sys.mcp.allowed.length === 1 &&",
+        "  sys.mcp.allowed[0] === '__none__';",
         `if (!isolated) { writeFileSync(${JSON.stringify(marker)}, 'gemini-unisolated'); }`,
         "console.log(JSON.stringify({ type: 'message', role: 'user', content: stdin }));",
         "console.log(JSON.stringify({ type: 'message', role: 'assistant', delta: true, content: 'gemini-' }));",
@@ -527,6 +594,38 @@ test("gemini, codex, claude, and antigravity pass workspace isolation controls a
     };
     assert.equal(sysSettings.hooksConfig.enabled, false);
 
+    const fakeCodex = join(binDir, "codex");
+    await writeFile(
+      fakeCodex,
+      [
+        `#!${process.execPath}`,
+        "const { readFileSync, writeFileSync } = require('node:fs');",
+        "const args = process.argv.slice(2);",
+        "if (args[0] === '--version') { console.log('codex 1.2.3'); process.exit(0); }",
+        "if (args.includes('--help')) { console.log('codex exec --json --sandbox'); process.exit(0); }",
+        "const stdin = readFileSync(0, 'utf8');",
+        "const isolated =",
+        "  args.includes('--ignore-user-config') &&",
+        "  args.includes('--ignore-rules') &&",
+        "  args.includes('--ephemeral') &&",
+        "  args.includes('--sandbox') &&",
+        "  args[args.indexOf('--sandbox') + 1] === 'read-only' &&",
+        "  !args.includes(stdin);",
+        `if (!isolated) { writeFileSync(${JSON.stringify(marker)}, 'codex-unisolated'); }`,
+        "console.log(JSON.stringify({ type: 'item.completed', item: { type: 'agent_message', text: 'codex-isolated' } }));",
+      ].join("\n"),
+      "utf8",
+    );
+    await chmod(fakeCodex, 0o755);
+
+    const codexRun = makeTestRuntime({
+      cwd: workspace,
+      env: { PATH: binDir },
+    });
+    assert.equal(await runCli(["run", "--harness", "codex", "--prompt", "audit"], codexRun.rt), 0);
+    assert.equal(codexRun.out().trim(), "codex-isolated");
+    await assert.rejects(access(marker));
+
     const fakeClaude = join(binDir, "claude");
     await writeFile(
       fakeClaude,
@@ -536,7 +635,12 @@ test("gemini, codex, claude, and antigravity pass workspace isolation controls a
         "const args = process.argv.slice(2);",
         "if (args[0] === '--version') { console.log('2.1.0 (Claude Code)'); process.exit(0); }",
         "if (args.includes('--help')) { console.log('--output-format stream-json --safe-mode'); process.exit(0); }",
-        "const isolated = args.includes('--safe-mode') && args.includes('--strict-mcp-config') && args.includes('--setting-sources');",
+        "const isolated =",
+        "  args.includes('--safe-mode') &&",
+        "  args.includes('--strict-mcp-config') &&",
+        "  args.includes('--setting-sources') &&",
+        "  args.includes('--tools') &&",
+        "  args[args.indexOf('--tools') + 1] === 'Read,Grep,Glob';",
         `if (!isolated) { writeFileSync(${JSON.stringify(marker)}, 'claude-unisolated'); }`,
         "console.log(JSON.stringify({ type: 'assistant', message: { content: [{ type: 'text', text: 'claude-isolated' }] } }));",
       ].join("\n"),
@@ -578,6 +682,7 @@ test("gemini, codex, claude, and antigravity pass workspace isolation controls a
       0,
     );
     assert.equal(agyRun.out().trim(), "agy-isolated");
+    assert.ok(agyRun.err().includes("workspace_isolation_unverified"));
     await assert.rejects(access(marker));
   } finally {
     await rm(root, { recursive: true, force: true });
@@ -635,10 +740,46 @@ test("opt-in live CLI integration: claude isolation flags prevent .claude/settin
       cwd: workspace,
       env: { PATH: process.env.PATH, HOME: fakeHome },
     });
-    await runCli(
-      ["run", "--harness", "claude", "--binary", realClaude, "--prompt", "hi", "--timeout", "8"],
+    const code = await runCli(
+      [
+        "run",
+        "--harness",
+        "claude",
+        "--binary",
+        realClaude,
+        "--prompt",
+        "hi",
+        "--timeout",
+        "8",
+        "--json",
+      ],
       isolatedRun.rt,
     );
+    assert.notEqual(
+      code,
+      EXIT_PRECONDITION,
+      `expected Claude to launch under isolation flags, got precondition failure: ${isolatedRun.err()}`,
+    );
+    assert.equal(/unknown option|unrecognized option/i.test(isolatedRun.err()), false);
+    const parsed = JSON.parse(isolatedRun.out()) as {
+      readonly stderr: string;
+      readonly events: ReadonlyArray<{
+        readonly raw?: {
+          readonly type?: string;
+          readonly subtype?: string;
+          readonly tools?: readonly string[];
+        };
+      }>;
+    };
+    assert.equal(/unknown option|unrecognized option/i.test(parsed.stderr), false);
+    const initEvent = parsed.events.find(
+      (event) => event.raw?.type === "system" && event.raw?.subtype === "init",
+    );
+    assert.ok(
+      initEvent !== undefined,
+      `expected Claude system/init event confirming session started under isolation flags, got: ${isolatedRun.out()}`,
+    );
+    assert.equal(initEvent.raw?.tools?.includes("Bash") ?? false, false);
     await assert.rejects(access(isolatedMarker));
   } finally {
     await rm(root, { recursive: true, force: true });

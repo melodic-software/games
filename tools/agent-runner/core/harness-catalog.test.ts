@@ -237,6 +237,16 @@ test("harness.schema.json and parseHarnessDescriptor agree on every valid and in
       doc: { ...codex, versionArgs: [""] },
       valid: false,
     },
+    {
+      label: "valid workspaceIsolationUnverified boolean",
+      doc: { ...codex, workspaceIsolationUnverified: true },
+      valid: true,
+    },
+    {
+      label: "invalid workspaceIsolationUnverified string",
+      doc: { ...codex, workspaceIsolationUnverified: "yes" },
+      valid: false,
+    },
   ];
 
   for (const item of cases) {

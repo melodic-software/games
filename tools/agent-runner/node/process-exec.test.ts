@@ -258,6 +258,71 @@ test("process-exec SIGKILLs lingering grandchild with ignored stdio even after l
   }
 });
 
+test("process-exec settles quickly with exitCode 0 when leader exits 0 while a same-group grandchild inherits stdout", {
+  skip: process.platform === "win32",
+}, async () => {
+  const exec = createNodeProcessExec();
+  const leaderScript = [
+    "const { spawn } = require('node:child_process');",
+    "const grandchild = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: ['ignore', 'inherit', 'inherit'] });",
+    "process.stdout.write(String(grandchild.pid) + '\\n');",
+    "process.exit(0);",
+  ].join(" ");
+  const started = Date.now();
+  const res = await exec.run({
+    command: process.execPath,
+    args: ["-e", leaderScript],
+    env: MINIMAL_ENV,
+    timeoutMs: 10_000,
+  });
+  const elapsedMs = Date.now() - started;
+  const grandchildPid = Number(res.stdout.trim());
+  try {
+    assert.equal(res.exitCode, 0);
+    assert.equal(res.timedOut, false);
+    assert.ok(elapsedMs < 4_000, `expected settlement well before timeoutMs, took ${elapsedMs}ms`);
+    assert.ok(Number.isInteger(grandchildPid) && grandchildPid > 1);
+    const dead = await waitForPidDead(grandchildPid, 1_500);
+    assert.equal(dead, true, `expected same-group grandchild PID ${grandchildPid} to be killed`);
+  } finally {
+    if (Number.isInteger(grandchildPid) && grandchildPid > 1) {
+      forceCleanupPid(grandchildPid);
+    }
+  }
+});
+
+test("process-exec settles quickly with exitCode 0 when leader exits 0 while a detached grandchild inherits stdout", {
+  skip: process.platform === "win32",
+}, async () => {
+  const exec = createNodeProcessExec();
+  const leaderScript = [
+    "const { spawn } = require('node:child_process');",
+    "const grandchild = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { detached: true, stdio: ['ignore', 'inherit', 'inherit'] });",
+    "grandchild.unref();",
+    "process.stdout.write(String(grandchild.pid) + '\\n');",
+    "process.exit(0);",
+  ].join(" ");
+  const started = Date.now();
+  const res = await exec.run({
+    command: process.execPath,
+    args: ["-e", leaderScript],
+    env: MINIMAL_ENV,
+    timeoutMs: 10_000,
+  });
+  const elapsedMs = Date.now() - started;
+  const grandchildPid = Number(res.stdout.trim());
+  try {
+    assert.equal(res.exitCode, 0);
+    assert.equal(res.timedOut, false);
+    assert.ok(elapsedMs < 4_000, `expected settlement well before timeoutMs, took ${elapsedMs}ms`);
+    assert.ok(Number.isInteger(grandchildPid) && grandchildPid > 1);
+  } finally {
+    if (Number.isInteger(grandchildPid) && grandchildPid > 1) {
+      forceCleanupPid(grandchildPid);
+    }
+  }
+});
+
 test("process-exec settles within bound when a setsid/detached grandchild inherits stdout and outlives group SIGKILL", {
   skip: process.platform === "win32",
 }, async () => {
