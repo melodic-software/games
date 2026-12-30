@@ -36,3 +36,12 @@ test("a card says so when it cannot help hiding a thing", () => {
   assert.ok(left >= 16 && left + card.width <= 984);
   assert.ok(hidden > 0.35);
 });
+
+test("in a narrow window a card stands below its key, not at the far top that is free too", () => {
+  const phone = { left: 0, top: 0, right: 360, bottom: 740 };
+  const card = { width: 296, height: 122 };
+  const key = { left: 34, right: 167, top: 368, bottom: 442 };
+  const bar = { left: 0, right: 360, top: 692, bottom: 740 };
+  const { top } = besidePlace(card, { things: [key, bar], room: phone, gap: 8 });
+  assert.equal(top, key.bottom + 8);
+});
