@@ -101,24 +101,35 @@ const writeLimit = (key) => (_before, _after, context) => {
 };
 
 const REMOVED = [NARROWING, "database-removed"];
+const DEFAULT_MOVED = [WIDENING, "default-database-changed"];
+
+const keptInOrder = (databases, list) => databases.filter((item) => list.includes(item));
+
+function reorderMovesDefault(entry, after) {
+  const inForce = resolvedDefault(entry);
+  if (inForce !== undefined && !compileAllowList(after)(inForce)) {
+    return false;
+  }
+  const removedOnly = { ...entry, databases: keptInOrder(entry.databases, after) };
+  return resolvedDefault(removedOnly) !== resolvedDefault({ ...entry, databases: after });
+}
 
 function databases(before, after, { previous, next, segments }) {
+  const entry = previous.environments[segments[1]];
   const added = after.some((item) => !before.includes(item));
   if (before.some((item) => !after.includes(item))) {
-    return added ? [REMOVED, [WIDENING, "database-added"]] : REMOVED;
+    if (added) {
+      return [REMOVED, [WIDENING, "database-added"]];
+    }
+    return reorderMovesDefault(entry, after) ? [REMOVED, DEFAULT_MOVED] : REMOVED;
   }
   if (added) {
     return [WIDENING, "database-added"];
   }
-  const entry = previous.environments[segments[1]];
-  const kept = resolvedDefault(entry);
-  if (
-    kept !== resolvedDefault(next.environments[segments[1]]) ||
-    kept !== resolvedDefault({ ...entry, databases: after })
-  ) {
-    return [WIDENING, "default-database-changed"];
-  }
-  return REMOVED;
+  const moved =
+    reorderMovesDefault(entry, after) ||
+    resolvedDefault(entry) !== resolvedDefault(next.environments[segments[1]]);
+  return moved ? DEFAULT_MOVED : REMOVED;
 }
 
 function defaultDatabase(_before, _after, { previous, next, segments }) {
@@ -507,8 +518,11 @@ const ENVIRONMENTS_REPLACED =
 
 const NARROWING_PART = {
   "database-removed": (list, entry) => {
-    const kept = list.filter((item) => entry.databases.includes(item));
-    return kept.length === 0 ? CLOSE : kept;
+    const kept = keptInOrder(list, entry.databases);
+    if (kept.length === 0) {
+      return CLOSE;
+    }
+    return reorderMovesDefault(entry, kept) ? keptInOrder(entry.databases, list) : kept;
   },
   "default-database-removed": (name, entry) =>
     name !== undefined && compileAllowList(entry.databases)(name) ? name : undefined,

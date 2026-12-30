@@ -148,6 +148,8 @@ const EDITS = [
     c.environments.alpha.databases = pick(next, [
       ["reporting", "sales"],
       ["sales", "app", "reporting"],
+      ["reporting", "app"],
+      ["sales", "extra", "app"],
       ["app"],
       ["reporting"],
     ]);

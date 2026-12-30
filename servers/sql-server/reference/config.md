@@ -207,8 +207,8 @@ databases and limits it is never wider than the file either:
 
 - A `databases` edit that drops names applies on the next call, even when it moves the default
   database or leaves one name where there were several; one that also adds names applies the
-  removal and holds the addition. Adding a name or a pattern waits, and so does a reorder alone that
-  moves the default.
+  removal and holds the addition. Adding a name or a pattern waits, and so does a reorder that moves
+  a default database still listed, alone or in an edit that also drops names.
 - A removal that would leave nothing to serve closes its environment: a `databases` list that keeps
   no name of the one in force (a renamed single database, say, or `["app"]` replaced by `["app*"]`,
   since the server never infers that a pattern covers a name), or an edit that keeps no environment
