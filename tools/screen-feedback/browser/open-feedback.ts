@@ -1,5 +1,4 @@
-import { pageAt } from "../core/address.ts";
-import type { Push, Snapshot } from "../core/contracts.ts";
+import type { Places, Push, Snapshot } from "../core/contracts.ts";
 import { emptyState, merge, type State } from "../core/log.ts";
 import type { PageStyle } from "../core/page-colors.ts";
 import { knownComments } from "../core/query.ts";
@@ -17,21 +16,34 @@ import { openHost } from "./desk/host.ts";
 import { keepFocus } from "./desk/keep-focus.ts";
 import { openTheme } from "./desk/theme.ts";
 import { buildWall, isStanding, openDoor } from "./desk/wall.ts";
+import { frameTo, marksIn } from "./marks-here.ts";
 import { pageWorld } from "./places/page-world.ts";
 import { sessionOverDriver } from "./sessions/over-driver.ts";
-import type { PanelSlice, View } from "./slice.ts";
-import { pointer, pointKey, tool } from "./slices/point/point.ts";
+import type { PanelSlice, Tool, View } from "./slice.ts";
+import { arrow } from "./slices/arrow/arrow.ts";
+import { pen } from "./slices/pen/pen.ts";
+import { point } from "./slices/point/point.ts";
 import { presence } from "./slices/presence/presence.ts";
 import { send } from "./slices/send/send.ts";
 import { settings } from "./slices/settings/settings.ts";
 import { thread } from "./slices/thread/thread.ts";
 import { write } from "./slices/write/write.ts";
-import { describeFrame, isHere } from "./surface/describe.ts";
-import { type Mark, markLayer } from "./surface/draw-marks.ts";
+import { describeFrame } from "./surface/describe.ts";
+import { markLayer } from "./surface/draw-marks.ts";
+import { openPointer } from "./surface/pointer.ts";
+import { toolKey } from "./tool-key.ts";
 
 declare const NAMES: Names;
 
-const slices: readonly PanelSlice[] = [presence, pointKey, settings, write, thread, send];
+const tools: readonly Tool[] = [point, arrow, pen];
+const slices: readonly PanelSlice[] = [
+  presence,
+  ...tools.map(toolKey),
+  settings,
+  write,
+  thread,
+  send,
+];
 const isOutermost = window === top;
 
 function start(before: LeftBehind | undefined): void {
@@ -59,11 +71,11 @@ function stand(before: LeftBehind | undefined, over: AbortController): void {
   });
   const world = pageWorld(NAMES);
   const host = openHost(signal, removed);
-  const pointing = pointer(host.host, session, signal);
-  const marks = markLayer();
+  const pointing = openPointer({ host: host.host, session, tools, signal });
+  const marks = markLayer(host.host, session.passPlaces);
   let known: Known | undefined;
   let view: View | undefined;
-  let marked: Mark["spot"] | undefined;
+  let places: Places = {};
   let frames: FramesAround | undefined;
   let isLost = false;
   let left = before;
@@ -72,7 +84,8 @@ function stand(before: LeftBehind | undefined, over: AbortController): void {
   let style: PageStyle | undefined;
 
   const desk = isOutermost ? openDesk({ ...host, session, slices }) : undefined;
-  const letsGo = (event: Event): boolean => desk?.letsGo(event) ?? false;
+  const letsGo = (event: Event): boolean =>
+    pointing.isDrawing(event) || (desk?.letsGo(event) ?? false);
   const { isLeaving } = buildWall({
     ...host,
     door,
@@ -99,7 +112,7 @@ function stand(before: LeftBehind | undefined, over: AbortController): void {
         // Why: from here on the arrows move the mark, so they must not stay with the field.
         focus.letGo();
       }
-      session.useTool(isOn ? undefined : tool);
+      session.useTool(isOn ? undefined : point.name);
     }
     return true;
   }
@@ -125,7 +138,12 @@ function stand(before: LeftBehind | undefined, over: AbortController): void {
     return isOn;
   }
   function closeInnermost(): void {
-    if (desk?.drafts.now()) {
+    if (pointing.giveUp()) {
+      return;
+    }
+    if (desk?.drafts.isWaitingForMark()) {
+      desk.drafts.joinNext(false);
+    } else if (desk?.drafts.now()) {
       void desk.drafts.close();
     } else {
       session.useTool(undefined);
@@ -149,7 +167,7 @@ function stand(before: LeftBehind | undefined, over: AbortController): void {
     const isHeld = view !== undefined && isBusy(view);
     const { tool: active, numberedComments, ...others } = snapshot;
     const comments = knownComments({ state, unsent: snapshot.unsent, numberedComments });
-    const shown = { ...others, state, comments, isLost };
+    const shown = { ...others, state, comments, places, isLost };
     view = { ...shown, ...(active !== undefined && !isLost && { tool: active }) };
     if (isBusy(view) !== isHeld) {
       world.hold(isBusy(view));
@@ -165,7 +183,13 @@ function stand(before: LeftBehind | undefined, over: AbortController): void {
   }
   function drawMarks(): void {
     if (view && (isOutermost || frames !== undefined)) {
-      marks.show(marksIn(frames, view, marked));
+      marks.show(marksIn(frames, view));
+    }
+  }
+  function goTo(spot: string): void {
+    void marks.goTo(spot);
+    if (view) {
+      frameTo(spot, frames, view)?.scrollIntoView({ block: "nearest", behavior: "instant" });
     }
   }
   function connected(isConnected: boolean): void {
@@ -190,18 +214,19 @@ function stand(before: LeftBehind | undefined, over: AbortController): void {
     if (push.type === "snapshot") {
       const { snapshot } = push;
       known = { snapshot, state: merge(emptyState, snapshot.facts) };
-      marked = lastMarkOf(snapshot);
     } else if (push.type === "mark") {
-      marked = push.made.mark.spot;
       desk?.mark(push.made);
+      return;
+    } else if (push.type === "places") {
+      places = { ...places, ...push.places };
+    } else if (push.type === "go-to") {
+      goTo(push.spot);
+      return;
     } else if (push.type === "style") {
       theme?.hearFrame(push.shown);
       return;
     } else if (known) {
       known = knownAfter(known, push);
-      if (push.type === "editor" && !push.isOpen) {
-        marked = undefined;
-      }
     }
     show();
   }
@@ -242,8 +267,7 @@ function stand(before: LeftBehind | undefined, over: AbortController): void {
     Reflect.deleteProperty(globalThis, nameOfTool);
     world.hold(false);
     if (view) {
-      const { tool: _ended, ...others } = view;
-      pointing.show(others);
+      pointing.show({});
     }
     marks.stop();
     desk?.stop();
@@ -276,36 +300,9 @@ const knownAfter = (
   snapshot: shownAfter(snapshot, push),
   state: push.type === "fact" ? merge(state, [push.fact]) : state,
 });
-function lastMarkOf({ writing }: Snapshot): Mark["spot"] | undefined {
-  return writing?.item.motivation === "commenting" ? writing.item.target.at(-1) : undefined;
-}
 
-const isBusy = ({ tool: active, isEditorOpen, isLost }: View): boolean =>
-  !isLost && (active !== undefined || isEditorOpen);
-
-function marksIn(
-  frames: FramesAround | undefined,
-  { comments }: View,
-  marked: Mark["spot"] | undefined,
-): Mark[] {
-  const known = [...comments.values()]
-    .filter(({ hasLeft }) => !hasLeft)
-    .flatMap(({ comment, status, number }) =>
-      comment.target.map((spot) => ({ spot, status, number })),
-    );
-  const isKnown = known.some(({ spot }) => spot.id === marked?.id);
-  const all: Mark[] = marked && !isKnown ? [...known, { spot: marked, status: "unsent" }] : known;
-  const here = nameOfFrames(frames);
-  return all.filter(
-    ({ spot }) =>
-      spot.selector !== undefined && isHere(spot.source) && nameOfFrames(spot.scope) === here,
-  );
-}
-// Why: a link to a place on the page around a frame does not make it another frame.
-const nameOfFrames = (scope: Mark["spot"]["scope"]): string =>
-  typeof scope === "object"
-    ? JSON.stringify(scope.map(({ source, selector }) => [pageAt(source), selector]))
-    : "";
+const isBusy = ({ tool: active, writing, isLost }: View): boolean =>
+  !isLost && (active !== undefined || writing !== undefined);
 
 // Why: a program that was stopped could not take its tool with it, nor get what was written last.
 start((Reflect.get(globalThis, nameOfTool) as ToolInPage | undefined)?.leave());

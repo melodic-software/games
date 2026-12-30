@@ -1,0 +1,28 @@
+import assert from "node:assert/strict";
+
+import type { Journey } from "#node/journey.ts";
+
+export const penJourney: Journey = {
+  name: "a line around a thing is about that thing, and stays on the page",
+  async go({ page, person, place, run }) {
+    const { x, y } = await place.thing(page);
+    await person.press("Pen");
+    await person.mayMark();
+    await page.mouse.move(x - 60, y);
+    await page.mouse.down();
+    for (const [across, down] of [
+      [0, -30],
+      [60, 0],
+      [0, 30],
+      [-60, 0],
+    ] as const) {
+      await page.mouse.move(x + across, y + down, { steps: 4 });
+    }
+    await page.mouse.up();
+    await person.write("Move this");
+    await page.keyboard.press("Control+Enter");
+    const [{ comments }] = (await run(["listen"])).answer.batches;
+    assert.match(comments[0].about, /^a drawing in /);
+    await person.seesNoLonger("Add");
+  },
+};

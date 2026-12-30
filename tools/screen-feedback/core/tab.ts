@@ -1,4 +1,4 @@
-import type { FrameMark, FrameStyle, Push, Snapshot, Writing } from "./contracts.ts";
+import type { FrameMark, FrameStyle, Places, Push, Snapshot, Writing } from "./contracts.ts";
 import type { OpenSettings } from "./open-settings.ts";
 import type { Given } from "./settings.ts";
 
@@ -34,11 +34,10 @@ export function newTab(settings: Pick<OpenSettings, "with">) {
     open(
       hear: (push: Push) => void,
       signal: AbortSignal,
-      shared: Omit<Snapshot, "isEditorOpen" | "writing" | "tool" | "settings">,
+      shared: Omit<Snapshot, "writing" | "tool" | "settings">,
     ): void {
       documents.add(hear);
       const own = {
-        isEditorOpen: isEditorOpen(),
         settings: set,
         ...(writing && { writing }),
         ...(tool !== undefined && { tool }),
@@ -47,10 +46,10 @@ export function newTab(settings: Pick<OpenSettings, "with">) {
       whenEnded(signal, () => documents.delete(hear));
     },
     setWriting(next: Writing | undefined): void {
-      const wasOpen = isEditorOpen();
+      const before = marksIn(writing);
       writing = next;
-      if (isEditorOpen() !== wasOpen) {
-        tell({ type: "editor", isOpen: isEditorOpen() });
+      if (marksIn(writing) !== before) {
+        tell({ type: "editor", ...(writing && { writing }) });
       }
     },
     useTool(next: string | undefined): void {
@@ -59,12 +58,22 @@ export function newTab(settings: Pick<OpenSettings, "with">) {
     },
     passMark: (made: FrameMark): void => tell({ type: "mark", made }),
     passStyle: (shown: FrameStyle): void => tell({ type: "style", shown }),
+    passPlaces: (places: Places): void => tell({ type: "places", places }),
+    goTo: (spot: string): void => tell({ type: "go-to", spot }),
     passSettings(asked: Given): void {
       page = asked;
       tellSettings();
     },
   };
 }
+
+// Why: a word that is typed changes nothing on the page, and every document would hear of it.
+const marksIn = (writing: Writing | undefined): string | undefined =>
+  writing &&
+  JSON.stringify([
+    writing.item.id,
+    writing.item.target.map((one) => (typeof one === "string" ? one : one.id)),
+  ]);
 
 function whenEnded(signal: AbortSignal, act: () => void): void {
   if (signal.aborted) {

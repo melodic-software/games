@@ -1,14 +1,37 @@
-import { hasMark } from "../core/compose.ts";
-import type { Box, Snapshot, Writing } from "../core/contracts.ts";
+import type { IconName, OwnIcon } from "@melodic-software/design-system";
+
+import { hasMark, type Mark } from "../core/compose.ts";
+import type { Box, Places, Snapshot, Writing } from "../core/contracts.ts";
 import type { State } from "../core/log.ts";
 import type { KnownComment } from "../core/query.ts";
 import type { Values } from "../core/settings.ts";
+import { distance, type Point } from "../core/shapes.ts";
 import type { DocumentSession } from "../core/wire.ts";
+
+/** What a pointer does on the page from one press to the end of it, in pixels of the window. */
+export type Stroke = readonly [Point, ...Point[]];
+/** Turns what a pointer does into a mark. How the person moves the pointer, no tool knows. */
+export interface Tool {
+  readonly name: "point" | "arrow" | "pen";
+  readonly icon: IconName | OwnIcon;
+  /** A click alone makes a mark. Otherwise it only begins one, and the next click ends it. */
+  readonly takesClick: boolean;
+  /** The line that shows what the mark will be. */
+  draw(stroke: Stroke): string;
+  mark(stroke: Stroke, host: Element): Mark | undefined;
+  /** What the person had chosen on the page before. */
+  begin?(): Mark | undefined;
+}
+/** A hand is never quite still. */
+export const isClick = ([first, ...others]: Stroke): boolean =>
+  others.every((point) => distance(first, point) < 4);
 
 /** What everybody knows now. */
 export interface View extends Omit<Snapshot, "numberedComments"> {
   readonly state: State;
   readonly comments: ReadonlyMap<string, KnownComment>;
+  /** By the ids of the spots. A mark on another page, or in a frame that has not answered yet, is not in it. */
+  readonly places: Places;
   /** The program does not answer, so nothing is stored and no tool is active. */
   readonly isLost: boolean;
 }
@@ -26,6 +49,10 @@ export interface Drafts {
   /** Why what is written is not kept, for the person. Empty: it is kept. */
   trouble(): string;
   begin(draft: Draft): void;
+  /** The next mark comes to this comment, although it has words already. False: it no longer does. */
+  joinNext(isWanted: boolean): void;
+  isWaitingForMark(): boolean;
+  undoMark(): void;
   write(words: string): void;
   /** Leaves it with the others that are not sent, unless it says nothing. False: it could not be kept, and is still open. */
   close(): Promise<boolean>;

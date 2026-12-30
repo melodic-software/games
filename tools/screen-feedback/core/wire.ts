@@ -1,4 +1,4 @@
-import type { FrameMark, FrameStyle, PersonSession, Push, Writing } from "./contracts.ts";
+import type { FrameMark, FrameStyle, PersonSession, Places, Push, Writing } from "./contracts.ts";
 import type { Comment, Reply, Spot } from "./generated/feedback-log.ts";
 import type { Reason } from "./refused.ts";
 import type { Given } from "./settings.ts";
@@ -19,6 +19,8 @@ export type Asked =
   | { readonly type: "tool"; readonly tool?: string }
   | { readonly type: "mark"; readonly made: MadeHere }
   | { readonly type: "style"; readonly shown: FrameStyle }
+  | { readonly type: "places"; readonly places: Places }
+  | { readonly type: "go-to"; readonly spot: string }
   | { readonly type: "page-settings"; readonly page: Given }
   | { readonly type: "set"; readonly name: string; readonly value?: unknown }
   | { readonly type: "keep"; readonly item: Comment | Reply }

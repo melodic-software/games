@@ -1,5 +1,5 @@
-import { withMark } from "../../core/compose.ts";
-import type { FrameMark } from "../../core/contracts.ts";
+import { hasMark, withMark, withoutLastMark } from "../../core/compose.ts";
+import type { Box, FrameMark } from "../../core/contracts.ts";
 import type { Comment, Reply } from "../../core/generated/feedback-log.ts";
 import type { DocumentSession, LeftBehind } from "../../core/wire.ts";
 import { withWords, wordsOf } from "../../core/words.ts";
@@ -26,8 +26,11 @@ export function openDrafts({ session, kept, isLost, explain, changed }: Given): 
   let lastClosed: Draft | undefined;
   let saving: Promise<void> | undefined;
   let hasFailed = false;
+  let isJoiningNext = false;
+  const boxes = new Map<string, Box>();
 
   function set(next: Draft | undefined): void {
+    isJoiningNext &&= next?.item.id === draft?.item.id;
     draft = next;
     session.setWriting(next && { item: next.item, isOneClick: next.isOneClick });
     changed();
@@ -121,11 +124,37 @@ export function openDrafts({ session, kept, isLost, explain, changed }: Given): 
         keep(item);
       }
     },
+    joinNext(isWanted) {
+      isJoiningNext = isWanted;
+      changed();
+    },
+    isWaitingForMark: () => draft !== undefined && isJoiningNext,
+    undoMark() {
+      if (draft?.item.motivation !== "commenting" || !hasMark(draft.item)) {
+        return;
+      }
+      const item = withoutLastMark(draft.item);
+      const last = item.target.at(-1);
+      const box = last && boxes.get(last.id);
+      if (!hasMark(item) && !saysSomething(item)) {
+        void close();
+        return;
+      }
+      set({ item, isOneClick: false, ...(box && { box }) });
+      if (saysSomething(item)) {
+        keep(item);
+      }
+    },
     mark({ mark, gesture, box }) {
+      boxes.set(mark.spot.id, box);
       const editing =
         draft?.item.motivation === "commenting" ? { ...draft, comment: draft.item } : undefined;
-      const { comment, isOneClick } = withMark(editing, mark, gesture);
+      const { comment, isOneClick } = withMark(editing, mark, {
+        ...gesture,
+        isJoining: gesture.isJoining || isJoiningNext,
+      });
       const last = draft;
+      isJoiningNext = false;
       set({ item: comment, isOneClick, box });
       if (last && last.item.id !== comment.id) {
         void leave(last);

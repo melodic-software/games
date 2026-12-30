@@ -36,8 +36,7 @@ export interface Writing {
 }
 export interface Snapshot extends Stored {
   readonly presence: Presence;
-  readonly isEditorOpen: boolean;
-  /** What the document before this one was writing. */
+  /** What is in the editor of this tab, with the words that it had when its marks last changed. */
   readonly writing?: Writing;
   /** The tool that is active in every document of the tab. */
   readonly tool?: string;
@@ -49,6 +48,10 @@ export interface Box {
   readonly width: number;
   readonly height: number;
 }
+/** Hidden: covered, clipped, outside of the window, or a film is at another time. */
+export type PlaceState = "shown" | "hidden" | "gone";
+/** Where the marks of one document are now, by the ids of their spots. */
+export type Places = Readonly<Record<string, PlaceState>>;
 /** A mark made in a frame. The box says where it is in the outermost document. */
 export interface FrameMark {
   readonly mark: Mark;
@@ -68,7 +71,9 @@ export type Push =
   | { readonly type: "dropped"; readonly id: string }
   | { readonly type: "numbered"; readonly numbered: NumberedComment }
   | { readonly type: "presence"; readonly presence: Presence }
-  | { readonly type: "editor"; readonly isOpen: boolean }
+  | { readonly type: "editor"; readonly writing?: Writing }
+  | { readonly type: "places"; readonly places: Places }
+  | { readonly type: "go-to"; readonly spot: string }
   | { readonly type: "tool"; readonly tool?: string }
   | { readonly type: "mark"; readonly made: FrameMark }
   | { readonly type: "settings"; readonly settings: Settings }
@@ -86,6 +91,10 @@ export interface PersonSession {
   passMark(made: FrameMark): void;
   /** From a frame to the document with the panel. */
   passStyle(shown: FrameStyle): void;
+  /** From each document to the one with the panel. */
+  passPlaces(places: Places): void;
+  /** From the panel to the document that has the mark. */
+  goTo(spot: string): void;
   /** What the page in this tab asks for itself. */
   passSettings(page: Given): void;
   /** Sets something for this person on every page. Undefined puts it back. */

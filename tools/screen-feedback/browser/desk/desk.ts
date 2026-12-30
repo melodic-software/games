@@ -1,4 +1,5 @@
 import { newReply } from "../../core/annotation.ts";
+import { originOf } from "../../core/compose.ts";
 import type { Box, FrameMark, Snapshot } from "../../core/contracts.ts";
 import type { Comment } from "../../core/generated/feedback-log.ts";
 import { isSent, threadIdOf } from "../../core/log.ts";
@@ -7,7 +8,8 @@ import type { DocumentSession, LeftBehind } from "../../core/wire.ts";
 import { withWords, wordsOf } from "../../core/words.ts";
 import { wordsForPerson } from "../refused-words.ts";
 import { type Desk, type Draft, isAboutPage, type PanelSlice, type View } from "../slice.ts";
-import { resolve } from "../surface/resolve.ts";
+import { lookAt } from "../surface/look-at.ts";
+import { openFinder } from "../surface/resolve.ts";
 import { openDrafts } from "./drafts.ts";
 import { openEditor } from "./editor.ts";
 import { openLateWords } from "./late-words.ts";
@@ -50,9 +52,11 @@ export function openDesk({ root, screen, session, slices }: Given) {
   root.append(panel.node, editor.node, late.node);
   let written: Draft | undefined;
 
-  function boxOf({ target: [spot] }: Comment): { box?: Box } {
-    const found = spot.scope === undefined ? resolve(spot) : undefined;
-    if (!found) {
+  function boxOf(comment: Comment): { box?: Box } {
+    const [spot] = comment.target;
+    const marked = { spot, from: originOf(comment, spot) };
+    const found = spot.scope ? undefined : lookAt(marked, openFinder(), root.host);
+    if (found?.state !== "shown") {
       return {};
     }
     const { x, y, width, height } = found.box;

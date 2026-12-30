@@ -17,8 +17,10 @@ export function shownAfter(shown: Snapshot, push: Exclude<Push, { type: "snapsho
       };
     case "presence":
       return { ...shown, presence: push.presence };
-    case "editor":
-      return { ...shown, isEditorOpen: push.isOpen };
+    case "editor": {
+      const { writing: _before, ...others } = shown;
+      return push.writing === undefined ? others : { ...others, writing: push.writing };
+    }
     case "tool": {
       const { tool: _before, ...others } = shown;
       return push.tool === undefined ? others : { ...others, tool: push.tool };
@@ -27,6 +29,8 @@ export function shownAfter(shown: Snapshot, push: Exclude<Push, { type: "snapsho
       return { ...shown, settings: push.settings };
     case "mark":
     case "style":
+    case "places":
+    case "go-to":
       return shown;
   }
 }

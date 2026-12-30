@@ -1,0 +1,509 @@
+import assert from "node:assert/strict";
+import { suite, test } from "node:test";
+
+import { findNewestChromium } from "@melodic-software/browser-launcher/newest-chromium.ts";
+import type { Page } from "playwright-core";
+
+import type { Origin, Spot } from "../core/generated/feedback-log.ts";
+import { type Loop, openLoop } from "./fixtures/loop.ts";
+import { type Person, personAt } from "./fixtures/person.ts";
+import type { Point } from "./fixtures/places.ts";
+import { silentFilm } from "./fixtures/silent-film.ts";
+
+const inBrowser = {
+  skip: findNewestChromium() ? false : "Run: npx playwright-core install chromium",
+  timeout: 30_000,
+};
+interface Stage {
+  readonly page: Page;
+  readonly person: Person;
+  readonly run: Loop["run"];
+}
+async function stageWith(cleanUp: AsyncDisposableStack, body: string): Promise<Stage> {
+  const { open, run } = await openLoop(cleanUp);
+  const page = await open("/next");
+  await page.evaluate((html) => {
+    document.body.innerHTML = html;
+  }, body);
+  return { page, person: await personAt(page), run };
+}
+
+async function middle(page: Page, selector: string): Promise<Point> {
+  const box = await page.locator(selector).boundingBox();
+  assert.ok(box, selector);
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+}
+async function useTool(page: Page, person: Person, name: string): Promise<void> {
+  await person.press(name);
+  await page.waitForFunction(() => getComputedStyle(document.body).cursor === "crosshair");
+}
+
+// Why: marks follow a change of the page in the next picture that is drawn.
+const nextPicture = (page: Page): Promise<unknown> =>
+  page.evaluate(
+    () => new Promise((seen) => requestAnimationFrame(() => requestAnimationFrame(seen))),
+  );
+
+type Way = (page: Page, points: readonly Point[], before: Point) => Promise<void>;
+const nowhere: Point = { x: 0, y: 0 };
+const byMouse: Way = async ({ mouse }, [first, ...others]) => {
+  await mouse.move(first?.x ?? 0, first?.y ?? 0);
+  await mouse.down();
+  for (const { x, y } of others) {
+    await mouse.move(x, y);
+  }
+  await mouse.up();
+};
+const byTouch: Way = async (page, points) => {
+  const driver = await page.context().newCDPSession(page);
+  for (const [step, point] of points.entries()) {
+    const type = step === 0 ? "touchStart" : "touchMove";
+    await driver.send("Input.dispatchTouchEvent", { type, touchPoints: [point] });
+  }
+  await driver.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+};
+const byKeys: Way = async ({ keyboard }, points, before) => {
+  let at = before;
+  async function go(far: number, [less, more]: readonly [string, string]): Promise<void> {
+    const key = far < 0 ? less : more;
+    for (let left = Math.abs(far); left > 0; left -= left >= 16 ? 16 : 1) {
+      await keyboard.press(left >= 16 ? key : `Shift+${key}`);
+    }
+  }
+  for (const [step, { x, y }] of points.entries()) {
+    await go(x - at.x, ["ArrowLeft", "ArrowRight"]);
+    await go(y - at.y, ["ArrowUp", "ArrowDown"]);
+    at = { x, y };
+    if (step === 0) {
+      await keyboard.press("Space");
+    }
+  }
+  await keyboard.press("Space");
+};
+const byClicks: Way = async ({ mouse }, points) => {
+  for (const { x, y } of [points[0], points.at(-1)] as Point[]) {
+    await mouse.move(x, y);
+    await mouse.click(x, y);
+  }
+};
+
+async function comment(page: Page, person: Person, selector: string): Promise<void> {
+  await useTool(page, person, "Point");
+  const { x, y } = await middle(page, selector);
+  await person.mark(x, y);
+  await person.write("Here");
+  await page.keyboard.press("Enter");
+  await person.seesNoLonger("Send now");
+  await page.keyboard.press("Escape");
+  await person.isOff("Point");
+}
+
+const cards = `<h1>Bays</h1><section id="bays"><p id="north">North</p><p id="south">South</p></section>`;
+interface Told {
+  readonly about: string;
+  readonly target: readonly Spot[];
+  readonly arrowsFrom?: readonly Origin[];
+}
+const withoutIds = ({ about, target, arrowsFrom = [] }: Told): unknown => ({
+  about,
+  target: target.map(({ id: _own, ...spot }) => spot),
+  arrowsFrom: arrowsFrom.map(({ "sf:at": _at, ...from }) => from),
+});
+async function lastSent(run: Loop["run"]): Promise<Told> {
+  const { comments } = (await run(["comments"])).answer;
+  return (await run(["comments", comments.at(-1).comment])).answer.comment;
+}
+
+suite("marks", { concurrency: 4 }, () => {
+  test("each tool makes the same mark by mouse, touch, keys and clicks", inBrowser, async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const { page, person, run } = await stageWith(cleanUp, cards);
+    const from = await middle(page, "#north");
+    const to = await middle(page, "#south");
+    const start = { x: Math.round(from.x) - 200, y: Math.round(from.y) };
+    const end = { x: start.x + 120, y: Math.round(to.y) };
+    const bend = { x: end.x, y: start.y };
+    const cases = [
+      { tool: "Point", about: /^a rectangle in #bays/, ways: [byKeys, byMouse, byTouch] },
+      {
+        tool: "Arrow",
+        about: /^an arrow from #north, "\[North\]" to #south, "\[South\]"$/,
+        ways: [byMouse, byTouch, byKeys, byClicks],
+      },
+      { tool: "Pen", about: /^a drawing in #bays/, ways: [byMouse, byTouch, byKeys] },
+    ];
+    let before = await page.evaluate(() => ({ x: innerWidth / 2, y: innerHeight / 2 }));
+    for (const { tool, ways } of cases) {
+      for (const way of ways) {
+        await useTool(page, person, tool);
+        await way(page, [start, bend, end], before);
+        before = end;
+        await person.sees("Add");
+        await person.write("Here");
+        await page.keyboard.press("Enter");
+        await person.seesNoLonger("Send now");
+        await page.keyboard.press("Escape");
+        await person.isOff(tool);
+      }
+    }
+    await person.press("Send all");
+    const [{ comments }] = (await run(["listen"])).answer.batches;
+    const made: Told[] = [...comments];
+    for (const { about, ways } of cases) {
+      const [first, ...others] = made.splice(0, ways.length);
+      assert.ok(first);
+      assert.match(first.about, about);
+      for (const other of others) {
+        assert.deepEqual(withoutIds(other), withoutIds(first));
+      }
+    }
+    assert.equal(made.length, 0);
+  });
+
+  test("an agent that reads only the ids knows which arrow is which", inBrowser, async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const { page, person, run } = await stageWith(cleanUp, cards);
+    const [north, south, title] = [
+      await middle(page, "#north"),
+      await middle(page, "#south"),
+      await middle(page, "h1"),
+    ];
+    await useTool(page, person, "Arrow");
+    await byMouse(page, [north, south], nowhere);
+    await person.sees("South");
+    await byMouse(page, [title, north], nowhere);
+    await person.sees("South and 1 more");
+    await person.press("Send now");
+    await person.seesNoLonger("Add");
+    const { target, arrowsFrom = [] } = await lastSent(run);
+    const pathOf = ({ selector }: Pick<Spot, "selector">): string | undefined =>
+      selector?.find((one) => one.type === "CssSelector")?.value;
+    const pairs = target.map((spot) => [
+      pathOf(arrowsFrom.find((from) => from["sf:at"] === spot.id) ?? {}),
+      pathOf(spot),
+    ]);
+    assert.deepEqual(pairs, [
+      ["#north", "#south"],
+      ["html > body > h1", "#north"],
+    ]);
+  });
+
+  test("a mark finds its own thing again, or nothing", inBrowser, async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const bays = `<h1 class="c4">Bays today</h1>
+      <ul>${[1, 2, 3].map((bay) => `<li>Bay ${bay} <button class="c${bay}">Free</button></li>`).join("")}</ul>
+      <p><button aria-label="Close"><svg width="20" height="20"></svg></button><button aria-label="Print"><svg width="20" height="20"></svg></button></p>`;
+    const { page, person } = await stageWith(cleanUp, bays);
+    const wanted = [".c2", ".c4", "[aria-label=Print]"];
+    for (const selector of wanted) {
+      await comment(page, person, selector);
+    }
+    const cases: readonly {
+      readonly change: string;
+      readonly act: () => void;
+      readonly stay: readonly string[];
+    }[] = [
+      { change: "nothing", act: () => undefined, stay: ["1", "2", "3"] },
+      {
+        change: "a row before it",
+        act: () => document.querySelector("ul")?.prepend(rowOf("Bay 0")),
+        stay: ["1", "2", "3"],
+      },
+      {
+        change: "its row is gone, and the next one stands in its place",
+        act: () => document.querySelector(".c2")?.parentElement?.remove(),
+        stay: ["2", "3"],
+      },
+      {
+        change: "the page is built again in another order",
+        act: () => {
+          const { body } = document;
+          const { innerHTML } = body;
+          body.innerHTML = innerHTML;
+          document.querySelector("ul")?.append(document.querySelector(".c2")?.parentElement ?? "");
+          document.querySelector("p")?.prepend(document.querySelector("[aria-label=Print]") ?? "");
+        },
+        stay: ["1", "2", "3"],
+      },
+      {
+        change: "its row is there twice, and neither stands at the old place",
+        act: () => {
+          document.querySelector("ul")?.prepend(rowOf("Bay 0"));
+          const row = document.querySelector(".c2")?.parentElement;
+          row?.replaceWith(row.cloneNode(true), row.cloneNode(true));
+        },
+        stay: ["2", "3"],
+      },
+      {
+        change: "other words in the same elements",
+        act: () => {
+          for (const node of document.querySelectorAll("li")) {
+            node.firstChild?.replaceWith(`Gate ${node.textContent?.at(4)} `);
+          }
+          document.querySelector("h1")?.replaceChildren("Bays tomorrow");
+        },
+        stay: ["3"],
+      },
+    ];
+    for (const { change, act, stay } of cases) {
+      await page.evaluate((html) => {
+        document.body.innerHTML = html;
+        Object.assign(globalThis, {
+          rowOf(name: string) {
+            const row = document.createElement("li");
+            row.innerHTML = `${name} <button>Free</button>`;
+            return row;
+          },
+        });
+      }, bays);
+      await page.evaluate(act);
+      await nextPicture(page);
+      await person.shows(stay).catch((error) => assert.fail(`${change}: ${error}`));
+      for (const number of stay) {
+        const { x, y } =
+          (await page.locator(wanted[Number(number) - 1] ?? "").boundingBox()) ?? assert.fail();
+        const pin = await person.pinAt(number);
+        assert.ok(Math.hypot(pin.x - x, pin.y - y) < 2, `${change}: ${number}`);
+      }
+    }
+  });
+
+  test("a mark hides with its place, and the list leads there", inBrowser, async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const { page, person } = await stageWith(
+      cleanUp,
+      `<h1>Bays</h1>
+      <div id="list" style="height: 90px; width: 300px; overflow: auto; border: 1px solid"><button id="save">Save</button><div style="height: 600px"></div></div>
+      <details open><summary>More</summary><p><button id="more">More of it</button></p></details>
+      <div id="cover" hidden style="position: absolute; inset: 0 0 auto; height: 400px"></div>
+      <dialog><h2>Really?</h2></dialog><div style="height: 2000px"></div>`,
+    );
+    for (const selector of ["#save", "#more"]) {
+      await comment(page, person, selector);
+    }
+    const [save, more] = ["1", "2"];
+    await person.shows([save, more]);
+
+    const cover = (style: string): Promise<void> =>
+      page.locator("#cover").evaluate((one: HTMLElement, look) => {
+        one.hidden = look === "";
+        one.style.background = look;
+      }, style);
+    await cover("white");
+    await person.shows([]);
+    await cover("");
+    await person.shows([save, more]);
+    await page.locator("#cover").evaluate((one: HTMLElement) => {
+      one.hidden = false;
+      one.style.background = "";
+    });
+    await nextPicture(page);
+    await person.shows([save, more]);
+    await cover("");
+
+    await page.locator("dialog").evaluate((one: HTMLDialogElement) => one.showModal());
+    await person.shows([]);
+    await page.locator("dialog").evaluate((one: HTMLDialogElement) => one.close());
+    await person.shows([save, more]);
+
+    await page.locator("#list").evaluate((one) => one.scrollTo(0, 300));
+    await person.shows([more]);
+    await person.press("Show the place");
+    await person.shows([save, more]);
+    await page.locator("details").evaluate((one: HTMLDetailsElement) => {
+      one.open = false;
+    });
+    await person.shows([save]);
+    await person.press("Show the place");
+    await person.shows([save, more]);
+    await page.evaluate(() => scrollTo(0, 1500));
+    await person.shows([]);
+    await person.press("Show the place");
+    await person.shows([save, more]);
+    assert.ok((await page.evaluate(() => scrollY)) < 800, "the page went back up");
+
+    await page.locator("#save").evaluate((one) => one.remove());
+    await person.sees("Its place is gone");
+    assert.deepEqual(await person.numbers(), [more]);
+  });
+
+  test("the list leads into a frame", inBrowser, async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const { open } = await openLoop(cleanUp);
+    const page = await open("/prototype");
+    const person = await personAt(page);
+    const frame = page.frames().at(-1) ?? assert.fail();
+    await useTool(page, person, "Point");
+    const { x, y } = await middle(page, "iframe >> internal:control=enter-frame >> #save");
+    await person.mark(x, y);
+    await person.write("Here");
+    await page.keyboard.press("Enter");
+    await person.seesNoLonger("Send now");
+    await page.evaluate(() => {
+      document.body.style.paddingBottom = "3000px";
+      scrollTo(0, 2000);
+    });
+    await person.press("Show the place");
+    await page.waitForFunction(() => scrollY < 400);
+    await frame.evaluate(() => {
+      document.body.style.paddingBottom = "2000px";
+      scrollTo(0, 1000);
+    });
+    await person.press("Show the place");
+    await frame.waitForFunction(() => scrollY < 400);
+  });
+
+  test("a mark on a film stops it, and belongs to its time", inBrowser, async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const { page, person, run } = await stageWith(
+      cleanUp,
+      `<h1>Film</h1><div style="position: relative; width: 320px"><video id="film" muted src="${silentFilm()}" style="display: block; width: 320px; height: 180px; background: #345"></video><div style="position: absolute; inset: 0"></div></div>`,
+    );
+    const film = page.locator("#film");
+    const isAt = (seconds: number): Promise<unknown> =>
+      page.waitForFunction(
+        (wanted) => Math.abs((document.querySelector("video")?.currentTime ?? 0) - wanted) < 0.02,
+        seconds,
+      );
+    await film.evaluate(async (one: HTMLVideoElement) => {
+      one.currentTime = 2;
+      await one.play();
+    });
+    await comment(page, person, "#film");
+    assert.equal(await film.evaluate((one: HTMLVideoElement) => one.paused), true);
+    const time = await film.evaluate((one: HTMLVideoElement) => one.currentTime);
+    await person.shows(["1"]);
+    await film.evaluate((one: HTMLVideoElement) => {
+      one.currentTime = 5;
+    });
+    await person.shows([]);
+    await person.press("Show the place");
+    await isAt(time);
+    await person.shows(["1"]);
+    await person.press("Send all");
+    await person.sees("Sent");
+    assert.equal((await lastSent(run)).about, `a spot in #film at ${Number(time.toFixed(2))} s`);
+  });
+
+  test("a mark stays on its place in a picture of any size", inBrowser, async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const { page, person } = await stageWith(
+      cleanUp,
+      `<h1>Map</h1><canvas id="map" width="200" height="100" style="display: block; width: 300px; height: 300px; padding: 10px; border: 5px solid; object-fit: contain; object-position: 0 100%; background: #dde"></canvas>`,
+    );
+    const box = (await page.locator("#map").boundingBox()) ?? assert.fail();
+    const pictureAtLowerEdge = { x: box.x + 15, y: box.y + 15 + 150 };
+    const place = { x: pictureAtLowerEdge.x + 75, y: pictureAtLowerEdge.y + 37 };
+    await useTool(page, person, "Point");
+    await person.mark(place.x, place.y);
+    await person.write("Here");
+    await page.keyboard.press("Enter");
+    await person.shows(["1"]);
+    await page.locator("#map").evaluate((one: HTMLElement) => {
+      one.style.width = "600px";
+      one.style.objectPosition = "50% 0";
+    });
+    await nextPicture(page);
+    const pin = await person.pinAt("1");
+    const besideSpot = 11;
+    const wanted = { x: box.x + 15 + 150 - besideSpot, y: box.y + 15 + 75 - besideSpot };
+    assert.ok(Math.hypot(pin.x - wanted.x, pin.y - wanted.y) < 3, JSON.stringify({ pin, wanted }));
+  });
+
+  test("words that are selected are the mark, also after they moved", inBrowser, async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const { page, person, run } = await stageWith(
+      cleanUp,
+      "<p>Gates open late.</p><p>Three <b>parcels wait</b> for a bay. Two parcels left.</p>",
+    );
+    const select = async (from: string, to: string): Promise<void> => {
+      const [start, end] = [
+        (await page.getByText(from).boundingBox()) ?? assert.fail(),
+        (await page.getByText(to).boundingBox()) ?? assert.fail(),
+      ];
+      await page.mouse.move(start.x + 1, start.y + start.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(end.x + end.width, end.y + end.height / 2);
+      await page.mouse.up();
+    };
+    await select("parcels wait", "parcels wait");
+    await person.press("Point");
+    await person.sees("parcels wait");
+    await person.write("How many?");
+    await page.keyboard.press("Enter");
+    await person.shows(["1"]);
+    const before = await person.pinAt("1");
+    await page.evaluate(() => document.body.prepend(document.createElement("hr")));
+    await nextPicture(page);
+    assert.ok((await person.pinAt("1")).y > before.y);
+    await person.press("Send all");
+    await person.sees("Sent");
+    const { about, target } = await lastSent(run);
+    assert.equal(about, '"[parcels wait]"');
+    assert.deepEqual(
+      target[0]?.selector?.map(({ type }) => type),
+      ["TextQuoteSelector"],
+    );
+  });
+
+  test("a comment gets more marks, and gives the last one back", inBrowser, async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const { page, person, run } = await stageWith(cleanUp, cards);
+    const [north, south, title] = [
+      await middle(page, "#north"),
+      await middle(page, "#south"),
+      await middle(page, "h1"),
+    ];
+    await useTool(page, person, "Point");
+    await page.mouse.move(north.x, north.y);
+    await page.mouse.down();
+    await page.mouse.move(south.x + 90, south.y);
+    await page.keyboard.press("Escape");
+    await page.mouse.up();
+    await person.mark(north.x, north.y);
+    await person.sees("North");
+    await person.write("Same width");
+    await person.press("Mark");
+    await person.write(", please");
+    await person.mark(south.x, south.y);
+    await person.sees("North and 1 more");
+    await page.keyboard.down("Shift");
+    await person.mark(title.x, title.y);
+    await page.keyboard.up("Shift");
+    await person.sees("North and 2 more");
+    await person.shows(["1", "1", "1"]);
+    assert.equal(await person.words("Comment"), "Same width, please");
+    await person.press("Undo the last mark");
+    await person.sees("North and 1 more");
+    await person.shows(["1", "1"]);
+    await person.press("Send now");
+    await person.seesNoLonger("Add");
+    assert.equal((await lastSent(run)).about, '#north, "[North]"; #south, "[South]"');
+  });
+
+  test("the next mark can be under the editor", inBrowser, async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const { page, person } = await stageWith(
+      cleanUp,
+      '<div style="height: 200px"></div><button id="save">Save</button>',
+    );
+    await useTool(page, person, "Point");
+    const { x, y } = await middle(page, "#save");
+    await person.mark(x, y);
+    await person.sees("Save");
+    const field = await person.look((root) => {
+      const box = root.querySelector(".editor textarea")?.getBoundingClientRect() ?? new DOMRect();
+      return { x: box.x, y: box.y, width: box.width, height: box.height };
+    });
+    await page.evaluate((box) => {
+      const under = Object.assign(document.createElement("button"), { textContent: "Under it" });
+      under.style.cssText = `position: absolute; left: ${box.x}px; top: ${box.y + scrollY}px; width: ${box.width}px; height: ${box.height}px`;
+      document.body.append(under);
+    }, field);
+    await person.press("Mark");
+    await page.mouse.click(field.x + field.width / 2, field.y + field.height / 2);
+    await person.sees("Save and 1 more");
+    assert.equal(await person.look((root) => root.querySelector("[data-aside]")), null);
+  });
+});
+declare const rowOf: (name: string) => Element;

@@ -1,4 +1,4 @@
-import { make } from "@melodic-software/design-system";
+import { make, quietKey } from "@melodic-software/design-system";
 
 import type { Status, Thread } from "#core/log.ts";
 import { wordsOf } from "#core/words.ts";
@@ -16,10 +16,12 @@ interface Row {
   readonly words: string;
   readonly status: Status | "unsent";
   readonly answer?: string;
+  readonly hiddenSpot?: string;
+  readonly isGone: boolean;
 }
 
 /** Every comment that still matters, with what the agent said last. */
-export const thread: PanelSlice = ({ openThread }) => {
+export const thread: PanelSlice = ({ openThread, session }) => {
   const list = make("ul", {
     class: "threads",
     "aria-label": word("thread.list"),
@@ -53,7 +55,7 @@ export const thread: PanelSlice = ({ openThread }) => {
         list.replaceChildren(
           ...[...Map.groupBy(rows, ({ otherPage }) => otherPage)].flatMap(([other, onIt]) => [
             ...(other ? [make("li", { class: "page" }, other)] : []),
-            ...onIt.map((row) => draw(row, () => openThread(row.id))),
+            ...onIt.map((row) => draw(row, () => openThread(row.id), session.goTo)),
           ]),
         );
       }
@@ -62,10 +64,14 @@ export const thread: PanelSlice = ({ openThread }) => {
   };
 };
 
-const draw = ({ number, name, words, status, answer }: Row, open: () => void): HTMLElement =>
+const draw = (
+  { number, name, words, status, answer, hiddenSpot, isGone }: Row,
+  open: () => void,
+  goTo: (spot: string) => void,
+): HTMLElement =>
   make(
     "li",
-    {},
+    { class: "thread-row" },
     make(
       "button",
       { type: "button", class: "thread", onclick: open },
@@ -75,17 +81,27 @@ const draw = ({ number, name, words, status, answer }: Row, open: () => void): H
         { class: "thread-says" },
         make("span", { class: "words" }, make("strong", {}, name), ` ${words}`),
         answer ? make("span", { class: "answer" }, answer) : undefined,
-        make("span", { class: "status" }, word(`status.${status}`)),
+        make(
+          "span",
+          { class: "status" },
+          [word(`status.${status}`), ...(isGone ? [word("thread.placeGone")] : [])].join(" · "),
+        ),
       ),
     ),
+    hiddenSpot === undefined
+      ? undefined
+      : quietKey({ words: "", icon: "spot", name: word("thread.showPlace") }, () =>
+          goTo(hiddenSpot),
+        ),
   );
 
-const rowsOf = ({ comments }: View): Row[] =>
+const rowsOf = ({ comments, places }: View): Row[] =>
   [...comments.values()]
     .filter(({ hasLeft }) => !hasLeft)
     .toSorted((one, other) => Number(isHere(other.page)) - Number(isHere(one.page)))
     .map(({ number, page, comment, status, thread: sent }): Row => {
       const answer = sent && lastAnswer(sent);
+      const hidden = comment.target.find(({ id }) => places[id] === "hidden")?.id;
       return {
         id: comment.id,
         ...(!isHere(page) && { otherPage: nameOfPage(page) }),
@@ -94,6 +110,8 @@ const rowsOf = ({ comments }: View): Row[] =>
         words: wordsOf(comment),
         status,
         ...(answer && { answer }),
+        ...(hidden !== undefined && { hiddenSpot: hidden }),
+        isGone: hidden === undefined && comment.target.some(({ id }) => places[id] === "gone"),
       };
     });
 

@@ -1,62 +1,129 @@
 import { pageAt, withoutSecrets } from "../../core/address.ts";
 import { newId } from "../../core/annotation.ts";
-import type { Spot } from "../../core/generated/feedback-log.ts";
+import type { Origin, Spot } from "../../core/generated/feedback-log.ts";
 import { quoteOf } from "../../core/moment.ts";
+import { atTime, type Selectors, withName } from "../../core/selectors.ts";
+import { type Point, svgOf } from "../../core/shapes.ts";
 import type { FrameHere } from "../../core/wire.ts";
+import { type PageText, type Part, readPage } from "./page-text.ts";
+import { pictureBox } from "./picture-box.ts";
+import { drawn, thingsIn } from "./things.ts";
 
-interface Point {
-  readonly x: number;
-  readonly y: number;
+type SpotHere = Omit<Spot, "state">;
+interface Drawing {
+  readonly points: readonly Point[];
+  readonly isClosed: boolean;
 }
-type Selector = NonNullable<Spot["selector"]>[number];
 
-const drawn = ["canvas", "img", "svg", "video", "picture", "object", "embed", "iframe"].join();
-const masked = "input, textarea, select, script, style, noscript, template, [data-private]";
 const row = "tr, li, [role=row], [role=listitem], [role=option]";
+/** The same words can stand in every row, so a row says which of them are meant. */
+export const rowAround = (element: Element): Element => element.closest(row) ?? element;
 const testId = "data-testid";
 // Why: an id that a framework counts up is another one after the next start.
 const countedId = /\d{3,}|^[:_]|^(?:radix|headlessui|react)/i;
-const mostLettersOfQuote = 200;
+export const mostLettersOfQuote = 200;
+const lettersOfBeginning = 80;
+const mostLettersOfName = 80;
+const mostLettersOfSelection = 1000;
 
 export const addressHere = (): string => withoutSecrets(location.href);
 export const isHere = (address: string): boolean => pageAt(address) === pageAt(addressHere());
+const here = () => ({ type: "SpecificResource", source: addressHere() }) as const;
 
 /** Says which element is meant in ways that also hold after a change of the page. */
-export function describe(element: Element, point: Point): Omit<Spot, "state"> {
-  const quote = quoteFrom(element);
-  const place: Selector = {
-    type: "CssSelector",
-    value: selectorOf(element),
-    ...(isOnlySurface(element, quote !== undefined) && {
-      refinedBy: pointIn(element, point),
-    }),
-  };
+export function describe(element: Element, point: Point): SpotHere {
+  const isSpot = isOnlySurface(element);
   return {
-    type: "SpecificResource",
+    ...here(),
     id: newId(),
-    source: addressHere(),
-    selector: quote ? [place, quote] : [place],
+    selector: selectorsOf(element, isSpot ? { points: [point], isClosed: false } : undefined),
+  };
+}
+/** Something drawn on the page, with what lies in it. */
+export function describeDrawing(drawing: Drawing, box: DOMRect, host: Element): SpotHere {
+  const { thing, covers } = thingsIn(box, host);
+  const [first, ...others] = covers.map(selectorOf);
+  return {
+    ...here(),
+    id: newId(),
+    selector: selectorsOf(thing, drawing),
+    ...(first !== undefined && { "sf:covers": [first, ...others] }),
+  };
+}
+/** Both ends of an arrow are points, because it can lead from one place in a thing to another. */
+export function describeArrow(
+  from: { readonly thing: Element; readonly point: Point },
+  to: { readonly thing: Element; readonly point: Point },
+): { spot: SpotHere; about: Origin } {
+  const at = ({ thing, point }: typeof from): Selectors =>
+    selectorsOf(thing, { points: [point], isClosed: false });
+  const spot = { ...here(), id: newId(), selector: at(to) };
+  return {
+    spot,
+    about: { ...here(), purpose: "linking", selector: at(from), "sf:at": spot.id },
+  };
+}
+/** Undefined: there are no words in it that may be read. */
+export function describeWords(range: Range): SpotHere | undefined {
+  const text = readPage();
+  const part = text.partIn(range);
+  if (!part) {
+    return undefined;
+  }
+  const { commonAncestorContainer: around } = range;
+  const holder = around instanceof Element ? around : around.parentElement;
+  const isLong = part.end - part.start > mostLettersOfSelection;
+  return {
+    ...here(),
+    id: newId(),
+    selector: isLong && holder ? selectorsOf(holder) : [quoteOf(text.page, part)],
   };
 }
 
 /** Says which of its frames a page means. The address of what stands in it can be the same in two of them. */
 export const describeFrame = (element: Element): FrameHere => ({
-  type: "SpecificResource",
-  source: addressHere(),
+  ...here(),
   selector: [{ type: "CssSelector", value: selectorOf(element) }],
 });
 
-const isOnlySurface = (element: Element, hasQuote: boolean): boolean =>
-  element.matches(drawn) ||
-  (!hasQuote && element.childElementCount > 0) ||
-  element === document.documentElement;
+function isOnlySurface(element: Element): boolean {
+  const { partOf } = readPage();
+  const part = partOf(element);
+  const isLong = !part || part.end - part.start > mostLettersOfQuote;
+  return (
+    element.matches(drawn) ||
+    (isLong && element.childElementCount > 0 && nameOf(element) === undefined) ||
+    element === document.documentElement
+  );
+}
 
-function pointIn(element: Element, { x, y }: Point) {
-  const { left, top, width, height } = element.getBoundingClientRect();
-  const size = `${Math.round(width)} ${Math.round(height)}`;
-  const at = `${Math.round(x - left)} ${Math.round(y - top)}`;
-  const value = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size}"><path d="M${at}h0"/></svg>`;
-  return { type: "SvgSelector", value } as const;
+function selectorsOf(element: Element, drawing?: Drawing): Selectors {
+  const path = selectorOf(element);
+  const shape = drawing && {
+    type: "SvgSelector" as const,
+    value: shapeOn(element, drawing),
+  };
+  const time =
+    element instanceof HTMLVideoElement
+      ? { ...atTime(element.currentTime), ...(shape && { refinedBy: shape }) }
+      : undefined;
+  const refinedBy = time ?? shape;
+  const quote = quoteFrom(element, readPage(), path.includes(":nth-of-type("));
+  const name = quote ? undefined : nameOf(element);
+  return [
+    { type: "CssSelector", value: path, ...(refinedBy && { refinedBy }) },
+    ...(quote ? [quote] : []),
+    ...(name === undefined ? [] : [withName(element.role ?? element.localName, name)]),
+  ];
+}
+
+function shapeOn(element: Element, { points, isClosed }: Drawing): string {
+  const { x, y, width, height } = pictureBox(element);
+  return svgOf({
+    points: points.map((point) => ({ x: point.x - x, y: point.y - y })),
+    isClosed,
+    size: { width, height },
+  });
 }
 
 const isAlone = (selector: string): boolean => document.querySelectorAll(selector).length === 1;
@@ -88,60 +155,29 @@ function selectorOf(element: Element): string {
   return steps.join(" > ");
 }
 
-function quoteFrom(element: Element) {
-  const around = element.closest(row) ?? element;
-  const { page, partOf } = readPage();
-  const part = partOf(element);
-  if (!part || part.end - part.start > mostLettersOfQuote) {
+/** What a thing without words is called, for people who do not see it. */
+export function nameOf(element: Element): string | undefined {
+  if (element.closest("[data-private]")) {
     return undefined;
   }
-  return quoteOf(page, part, partOf(around) ?? part);
+  return ["aria-label", "alt", "title", "placeholder"]
+    .map((one) => element.getAttribute(one)?.trim().slice(0, mostLettersOfName))
+    .find(Boolean);
 }
 
-function readPage() {
-  const nodes: {
-    readonly node: Text;
-    readonly start: number;
-    readonly end: number;
-  }[] = [];
-  let page = "";
-  const isInline = (node: Text): boolean => {
-    const parent = node.parentElement;
-    return parent !== null && getComputedStyle(parent).display.startsWith("inline");
-  };
-  const reader = document.createTreeWalker(
-    document.body,
-    NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT,
-    (node) => {
-      if (node instanceof Text) {
-        return NodeFilter.FILTER_ACCEPT;
-      }
-      return (node as Element).matches(masked) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_SKIP;
-    },
-  );
-  let before: Text | undefined;
-  while (reader.nextNode()) {
-    const node = reader.currentNode as Text;
-    const text = node.data.replaceAll(/\s+/g, " ");
-    const isApart = before !== undefined && !(isInline(before) && isInline(node));
-    const hasSpace = page === "" || page.endsWith(" ");
-    page += isApart && !hasSpace && !text.startsWith(" ") ? " " : "";
-    const start = page.length;
-    page += hasSpace ? text.trimStart() : text;
-    nodes.push({ node, start, end: page.length });
-    before = node;
+// Why: only the beginning of a long text is quoted. It says which of several things is meant.
+function quoteFrom(element: Element, { page, partOf }: PageText, isNumbered: boolean) {
+  const part = partOf(element);
+  const isLong = part && part.end - part.start > mostLettersOfQuote;
+  if (!part || (isLong && !isNumbered)) {
+    return undefined;
   }
-  return {
-    page,
-    partOf(element: Element) {
-      const own = nodes.filter(({ node }) => element.contains(node));
-      const [first, last] = [own[0], own.at(-1)];
-      if (!first || !last) {
-        return undefined;
-      }
-      const text = page.slice(first.start, last.end);
-      const start = first.start + text.length - text.trimStart().length;
-      return text.trim() === "" ? undefined : { start, end: start + text.trim().length };
-    },
-  };
+  const around = rowAround(element);
+  return isLong
+    ? quoteOf(page, beginningOf(page, part))
+    : quoteOf(page, part, partOf(around) ?? part);
 }
+const beginningOf = (page: string, { start }: Part): Part => ({
+  start,
+  end: Math.max(page.lastIndexOf(" ", start + lettersOfBeginning), start + 1),
+});

@@ -12,6 +12,8 @@ interface Node_ {
 export interface Person {
   /** Presses a key of the tool with the mouse, by the name that a person reads. */
   press(name: string): Promise<void>;
+  /** Waits until a tool is active in every document. */
+  mayMark(): Promise<void>;
   /** Marks a place of the page with the mouse. The tool has to be active. */
   mark(x: number, y: number): Promise<void>;
   write(words: string): Promise<void>;
@@ -29,6 +31,10 @@ export interface Person {
   numbers(): Promise<string[]>;
   /** Waits until there is one. */
   showsNumbers(): Promise<void>;
+  /** Waits until exactly these stand on the page. */
+  shows(numbers: readonly string[]): Promise<void>;
+  /** Where the mark with this number begins. */
+  pinAt(number: string): Promise<Point>;
   /** Waits until a key that can stay down is up. */
   isOff(name: string): Promise<void>;
   /** Waits until the tool shows these words. */
@@ -104,13 +110,17 @@ export async function personAt(page: Page, looksAt: Page | Frame = page): Promis
     seesNoLonger: async (words) =>
       void (await settles(`!words().includes(${JSON.stringify(words)})`, `No ${words}`)),
     async press(name) {
+      await settles(
+        `(() => { try { ${keyNamed(name)} return true; } catch { return false; } })()`,
+        `A key ${name}`,
+      );
       const at = (await call(`function () {${keyNamed(name)}
         const { x, y, width, height } = key.getBoundingClientRect();
         return { x: x + width / 2, y: y + height / 2 };
       }`)) as { x: number; y: number };
       await page.mouse.click(at.x, at.y);
     },
-    async mark(x, y) {
+    async mayMark() {
       // Why: a person sees the cursor change before they click, and each document hears of the tool by itself.
       await Promise.all(
         page
@@ -125,6 +135,9 @@ export async function personAt(page: Page, looksAt: Page | Frame = page): Promis
           () => new Promise((seen) => requestAnimationFrame(() => requestAnimationFrame(seen))),
         );
       }
+    },
+    async mark(x, y) {
+      await person.mayMark();
       await page.mouse.move(x, y);
       await page.mouse.click(x, y);
       await person.sees("Add");
@@ -163,6 +176,17 @@ export async function personAt(page: Page, looksAt: Page | Frame = page): Promis
         '[...root.querySelectorAll(".pin")].some((one) => one.checkVisibility())',
         "A number",
       )),
+    shows: async (numbers) =>
+      void (await settles(
+        `[...root.querySelectorAll(".pin")].filter((one) => one.checkVisibility())
+          .map((one) => one.textContent).toSorted().join() === ${JSON.stringify(numbers.join())}`,
+        `The numbers ${numbers.join()}`,
+      )),
+    pinAt: async (number) =>
+      (await call(`function () {
+        const pin = [...this.querySelectorAll(".pin")].find((one) => one.textContent === ${JSON.stringify(number)});
+        return { x: Number.parseFloat(pin.style.left), y: Number.parseFloat(pin.style.top) };
+      }`)) as Point,
     numbers: () =>
       person.look((root) =>
         [...root.querySelectorAll(".pin")]

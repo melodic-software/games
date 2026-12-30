@@ -1,5 +1,6 @@
 import type { CDPSession, Frame, Page } from "playwright-core";
 
+import type { Mark } from "../core/compose.ts";
 import type { PersonSession } from "../core/contracts.ts";
 import { Refused } from "../core/refused.ts";
 import type { Given as GivenSettings } from "../core/settings.ts";
@@ -42,6 +43,10 @@ interface Evaluated {
 const nameOfWorld = "screen-feedback";
 const isFirstPush = (told: ToDocument): boolean =>
   told.type === "push" && told.push.type === "snapshot";
+
+type About = NonNullable<Mark["about"]>;
+const isElsewhere = (about: About): about is Exclude<About, { type: "TextualBody" }> =>
+  about.type === "SpecificResource";
 
 /**
  * Puts the tool into every document of a tab, also into those that come later. It runs in a world of
@@ -148,8 +153,13 @@ export async function putToolInto(
       boxOnPage(part, { frame, box, windowWidth }).catch(() => box),
     ]);
     tellFrame(from, scope);
-    const spot = { ...mark.spot, ...(scope && { scope }) };
-    person.passMark({ gesture, mark: { ...mark, spot }, box: boxHere });
+    const around = scope && { scope };
+    const { spot, about } = mark;
+    const placed = {
+      spot: { ...spot, ...around },
+      ...(about && { about: isElsewhere(about) ? { ...about, ...around } : about }),
+    };
+    person.passMark({ gesture, mark: placed, box: boxHere });
   }
 
   async function act(from: OpenDocument, asked: FromDocument): Promise<void> {
@@ -171,6 +181,10 @@ export async function putToolInto(
         return passMark(from, asked.made);
       case "style":
         return person.passStyle(asked.shown);
+      case "places":
+        return person.passPlaces(asked.places);
+      case "go-to":
+        return person.goTo(asked.spot);
       case "page-settings":
         return asks(asked.page);
       case "set":

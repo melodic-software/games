@@ -2,6 +2,8 @@ import { suite, test } from "node:test";
 
 import { findNewestChromium } from "@melodic-software/browser-launcher/newest-chromium.ts";
 
+import { arrowJourney } from "../browser/slices/arrow/arrow.journey.ts";
+import { penJourney } from "../browser/slices/pen/pen.journey.ts";
 import { pointJourney } from "../browser/slices/point/point.journey.ts";
 import { presenceJourney } from "../browser/slices/presence/presence.journey.ts";
 import { sendJourney } from "../browser/slices/send/send.journey.ts";
@@ -15,6 +17,8 @@ import { safetyJourney } from "./safety.journey.ts";
 
 const journeys = [
   pointJourney,
+  arrowJourney,
+  penJourney,
   writeJourney,
   sendJourney,
   threadJourney,

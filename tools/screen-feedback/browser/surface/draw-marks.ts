@@ -1,63 +1,71 @@
 import { make } from "@melodic-software/design-system";
 
-import type { Spot } from "../../core/generated/feedback-log.ts";
+import type { Places } from "../../core/contracts.ts";
 import { follow } from "./follow.ts";
-import { resolve } from "./resolve.ts";
+import { goTo } from "./go-to.ts";
+import { type Line, line } from "./line.ts";
+import { type Look, lookAt, type Marked } from "./look-at.ts";
+import { openFinder } from "./resolve.ts";
 
-export interface Mark {
-  readonly spot: Spot;
+export interface Mark extends Marked {
   readonly number?: number;
   readonly status: string;
 }
-const apart = 4;
-
-const isInWindow = ({ left, top, right, bottom }: DOMRect): boolean =>
-  right >= 0 && bottom >= 0 && left <= innerWidth && top <= innerHeight;
+interface Drawn {
+  readonly mark: Mark;
+  readonly drawing: Line;
+  readonly pin?: HTMLElement;
+}
+const fromEdge = 8;
+const flash = { duration: 1200, iterations: 1 };
 
 /** Shows all marks of this document, and keeps them at their places. */
-export function markLayer(): {
-  node: HTMLElement;
-  show(marks: readonly Mark[]): void;
-  stop(): void;
-} {
+export function markLayer(host: HTMLElement, tell: (places: Places) => void) {
   const node = make("div", { class: "marks", "aria-hidden": "true" });
-  let drawn: {
-    readonly mark: Mark;
-    readonly outline: HTMLElement;
-    readonly pin?: HTMLElement;
-  }[] = [];
+  const finder = openFinder();
+  let drawn: readonly Drawn[] = [];
   let shown = "";
+  let told = "";
+  let wanted: string | undefined;
   const following = follow(place);
 
+  function draw({ mark, drawing, pin }: Drawn, now: Look | undefined): void {
+    // Why: the person asked for this one, so it shows even through what covers it.
+    const isDrawn = now?.state === "shown" || (now !== undefined && wanted === mark.spot.id);
+    drawing.draw(isDrawn ? now.path : "");
+    drawing.node.classList.toggle("words", now?.isWords ?? false);
+    if (pin) {
+      pin.hidden = !isDrawn;
+      if (isDrawn) {
+        pin.style.left = `${Math.max(now.pin.x, fromEdge)}px`;
+        pin.style.top = `${Math.max(now.pin.y, fromEdge)}px`;
+      }
+    }
+  }
+  function look({ mark }: Drawn): Look | undefined {
+    const now = lookAt(mark, finder, host);
+    return now?.elements.some(following.isOutside) ? { ...now, state: "hidden" } : now;
+  }
   function place(): void {
-    const found = drawn.map(({ mark, outline, pin }) => {
-      const now = resolve(mark.spot);
-      outline.hidden = now === undefined;
-      if (pin) {
-        pin.hidden = now === undefined || !isInWindow(now.box);
-      }
-      if (now) {
-        const { x, y, width, height } = now.box;
-        outline.toggleAttribute("data-point", width === 0);
-        Object.assign(outline.style, {
-          left: `${x - apart}px`,
-          top: `${y - apart}px`,
-          width: `${width + 2 * apart}px`,
-          height: `${height + 2 * apart}px`,
-        });
-        if (pin) {
-          pin.style.left = `${Math.max(x, 2 * apart)}px`;
-          pin.style.top = `${Math.max(y, 2 * apart)}px`;
-        }
-      }
-      return now?.element;
-    });
-    following.also(found.filter((element) => element !== undefined));
+    finder.newRound();
+    const looks = drawn.map((one) => [one, look(one)] as const);
+    for (const [one, now] of looks) {
+      draw(one, now);
+    }
+    following.also(looks.flatMap(([, now]) => now?.elements ?? []));
+    const places = Object.fromEntries(
+      looks.map(([{ mark }, now]) => [mark.spot.id, now?.state ?? "gone"]),
+    );
+    const next = JSON.stringify(places);
+    if (next !== told) {
+      told = next;
+      tell(places);
+    }
   }
 
   return {
     node,
-    show(marks) {
+    show(marks: readonly Mark[]): void {
       const next = JSON.stringify(marks);
       if (next === shown) {
         return;
@@ -65,15 +73,31 @@ export function markLayer(): {
       shown = next;
       drawn = marks.map((mark) => ({
         mark,
-        outline: make("div", { class: `outline ${mark.status}` }),
+        drawing: line(`mark ${mark.status}`),
         ...(mark.number !== undefined && {
           pin: make("b", { class: `pin number ${mark.status}` }, String(mark.number)),
         }),
       }));
       node.replaceChildren(
-        ...drawn.flatMap(({ outline, pin }) => (pin ? [outline, pin] : [outline])),
+        ...drawn.flatMap(({ drawing, pin }) => (pin ? [drawing.node, pin] : [drawing.node])),
       );
       place();
+    },
+    async goTo(id: string): Promise<void> {
+      const one = drawn.find(({ mark }) => mark.spot.id === id);
+      const found = one && finder.place(one.mark.spot.source, one.mark.spot.selector);
+      if (!one || !found) {
+        return;
+      }
+      await goTo(found);
+      wanted = id;
+      place();
+      const { finished } = one.drawing.node.animate({ opacity: [1, 0.2, 1, 0.2, 1] }, flash);
+      await finished.catch(() => undefined);
+      if (wanted === id) {
+        wanted = undefined;
+        place();
+      }
     },
     stop: following.stop,
   };

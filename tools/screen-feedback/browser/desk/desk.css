@@ -10,26 +10,45 @@
   max-height: none !important;
   /* Why: the words of the tool have the direction of its own language, not that of the page. */
   direction: ltr !important;
+  /* Why: the page takes no drags of a finger while a tool is active, but a list in the tool still scrolls. */
+  touch-action: auto !important;
 }
 /* biome-ignore-end lint/complexity/noImportantStyles: false-positive: the browser and the page both style the element that holds the tool */
-.outline {
+.line {
   position: absolute;
-  border: 2px solid var(--ink);
-  border-radius: 4px;
-  box-shadow:
-    0 0 0 1px var(--ink-edge),
-    inset 0 0 0 1px var(--ink-edge);
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  overflow: visible;
   pointer-events: none;
 }
-.outline[data-point] {
-  border-radius: 50%;
+.line path {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
-.outline.done,
-.outline.declined {
+.line .edge {
+  stroke: var(--ink-edge);
+  stroke-width: 5px;
+}
+.line .ink {
+  stroke: var(--ink);
+  stroke-width: 2.5px;
+}
+.line.aim .ink {
+  stroke-dasharray: 6 5;
+}
+.line.words .ink {
+  fill: color-mix(in srgb, var(--ink) 18%, transparent);
+  stroke-width: 1.5px;
+}
+.line.words .edge {
+  stroke-width: 3px;
+}
+.mark.done,
+.mark.declined {
   display: none;
-}
-.aim {
-  border-style: dashed;
 }
 .cross {
   position: absolute;
@@ -205,6 +224,18 @@
   font-size: var(--body);
   line-height: 1.35;
 }
+.thread-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 2.4em;
+  align-items: start;
+}
+.marks-keys {
+  display: flex;
+  margin-right: auto;
+}
+.marks-keys[hidden] {
+  display: none;
+}
 .thread:hover {
   box-shadow: var(--edge-line);
 }
@@ -233,6 +264,14 @@
 }
 .editor {
   width: min(calc(21 * var(--u)), 100vw - 16px);
+}
+.editor[data-aside] {
+  opacity: 0.25;
+}
+/* Why: the field and the keys in it ask for the pointer themselves. */
+.editor[data-aside],
+.editor[data-aside] * {
+  pointer-events: none;
 }
 .editor h2 {
   flex: 1;

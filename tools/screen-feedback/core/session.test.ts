@@ -247,13 +247,13 @@ test("what is being written stays open through a reload, and the agent knows onl
   const before = windowIn(person, closing.signal);
   const writing = { item: comment(1, "half-of-it"), isOneClick: true };
   person.setWriting(writing);
-  assert.equal(before().isEditorOpen, true);
+  assert.equal(before().writing, writing);
   assert.equal(await isOpen(), true);
   closing.abort();
   assert.equal(await isOpen(), false, "nobody writes in a tab that is closed");
 
   const after = windowIn(person);
-  assert.deepEqual([after().isEditorOpen, after().writing], [true, writing]);
+  assert.equal(after().writing, writing);
   assert.equal(await isOpen(), true);
   assert.doesNotMatch(JSON.stringify(await agent.read()), /half-of-it/);
   person.setWriting(undefined);

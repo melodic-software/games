@@ -144,6 +144,8 @@ export async function openSession(
         useTool: tab.useTool,
         passMark: tab.passMark,
         passStyle: tab.passStyle,
+        passPlaces: tab.passPlaces,
+        goTo: tab.goTo,
         passSettings: tab.passSettings,
         set: async (name, value) => settings.set("person", name, value),
         open: (hear, signal) =>

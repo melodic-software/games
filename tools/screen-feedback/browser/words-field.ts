@@ -70,20 +70,24 @@ export function wordsField({ screen, drafts, settings }: Desk, given: Given): Wo
       void drafts.close();
     }
   });
+  function fill(draft: Draft | undefined): void {
+    const words = draft ? wordsOf(draft.item) : "";
+    if (field.value !== words) {
+      box.put({ words, pictures: [] });
+    }
+    if (draft) {
+      box.focus();
+    }
+  }
   return {
     box,
     send,
     show() {
       const draft = mine();
-      if (draft?.item.id !== shown) {
-        shown = draft?.item.id;
-        const words = draft ? wordsOf(draft.item) : "";
-        if (field.value !== words) {
-          box.put({ words, pictures: [] });
-        }
-        if (draft) {
-          box.focus();
-        }
+      const next = draft && JSON.stringify([draft.item.id, draft.item.target.length]);
+      if (next !== shown) {
+        shown = next;
+        fill(draft);
       }
       const now = draft ? drafts.trouble() : "";
       if (now !== trouble) {
