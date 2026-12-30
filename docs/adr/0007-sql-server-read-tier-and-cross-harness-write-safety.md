@@ -11,3 +11,7 @@ Agents need to run ad-hoc diagnostic queries against shared SQL Server and Azure
 
 - A registration configured with a login that can write is not read-only, regardless of statement filtering; operators must provision and verify least-privilege read principals.
 - Remote write-tier approval enforcement is governed separately by [ADR 0008](0008-fail-closed-remote-writes-without-verified-harness-approval.md).
+
+## Confirmation
+
+- [`servers/sql-server/integration/read-path.mjs`](../../servers/sql-server/integration/read-path.mjs) (`S1/S2`, `D29`), [`servers/sql-server/test/setup/connect.test.mjs`](../../servers/sql-server/test/setup/connect.test.mjs), [`servers/sql-server/test/features/read/statement.test.mjs`](../../servers/sql-server/test/features/read/statement.test.mjs).

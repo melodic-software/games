@@ -196,44 +196,7 @@ every database: without them, when a database trigger or called procedure is enc
 definition cannot be read, or when an unreadable server-level trigger has unmodeled events or could
 fire on the script or a reachable module, the script is refused before it runs.
 
-**Static rules.** Refused before anything is sent: a byte order mark or text with no UTF-8 form, a
-Unicode bidirectional control character anywhere (it can make the text an approver reads differ
-from the text that runs), a script over `scripts.maxBytes`, `GO` with a count, sqlcmd commands and `$(variables)`, text the
-strict lexer cannot read, four-part names, `OPENROWSET`, `OPENQUERY` and `OPENDATASOURCE`, the
-external REST procedure, `EXECUTE` of a system or extended procedure or of a name in a variable, a
-synonym for one, a call to a procedure named with a database part (`db.dbo.p` or `db..p`, the
-target database's own name included), a write or DDL on an object named with a database part (the
-object `INSERT`, `UPDATE`, `DELETE`, `MERGE`, any `INTO`, `TRUNCATE TABLE`, `BULK INSERT`, `CREATE`,
-`ALTER` or `DROP` of a `TABLE`, `EXTERNAL TABLE`, `SEQUENCE` or `QUEUE`, `UPDATE STATISTICS`,
-`RECEIVE ... FROM` or `DBCC CHECKIDENT` names, or an `INDEX`, `STATISTICS` or `TRIGGER` statement
-names after `ON`, in each item of a `DROP INDEX` list and in `FULLTEXT INDEX` too), a sequence value
-drawn from one (`NEXT VALUE FOR`, which no rollback returns), a write through a stand-in for one (a
-common table expression over one or over another such expression, and for `UPDATE` or `DELETE` the
-alias of one, of such an expression or of a derived table over either, or the exposed name of one
-written with no alias, in the target's own query scope; a subquery, derived table or common table
-expression body is its own scope, and a statement ends at a semicolon, a top-level `INSERT`,
-`UPDATE`, `DELETE` or `MERGE` that starts one, or a top-level `SELECT`, `DECLARE`, `PRINT`, `IF`,
-`EXEC`, `RETURN` or `RAISERROR` after an `UPDATE` or `DELETE`), a synonym, view or inline
-table-valued function over one (a view inside `CREATE SCHEMA` included; any table source of three
-or more parts counts, the target database's own name and a method called on a column in a `FROM`
-or `APPLY` entry included),
-statements that cannot run in a transaction (`BACKUP`, `RESTORE`, `RECONFIGURE`,
-database DDL), `USE`, dynamic SQL, `WHILE` and `GOTO`, `BEGIN DISTRIBUTED TRANSACTION`, a `COMMIT`
-beyond the script's `BEGIN TRAN` count, transaction control in a module body, `SET
-IMPLICIT_TRANSACTIONS ON` and `SET ANSI_DEFAULTS ON`, `EXECUTE AS LOGIN` or `USER` and `SETUSER`
-outside a module body, `SHUTDOWN`, `KILL`, `BULK INSERT`, external data sources, tables and file
-formats, and DBCC commands outside a read-and-check list, with the `CLEAR` or `REPAIR_` options, or
-`CHECKIDENT` of a variable.
-
-In a batch, after its first `COMMIT` or `ROLLBACK` outside a module body, a statement may only be
-`RAISERROR`, `THROW`, `PRINT`, `COMMIT` or `ROLLBACK` until the batch ends. Around those the server
-reads `BEGIN` and `END` (bare, or with `TRY` or `CATCH`), `ELSE`, and `IF` with a condition that
-holds no statement, so `BEGIN TRY ... COMMIT END TRY BEGIN CATCH IF @@TRANCOUNT > 0 ROLLBACK; THROW
-END CATCH` passes. `END CONVERSATION`, `BEGIN DIALOG`, `BEGIN TRAN` and any other statement there are
-refused, and no expression there may draw `NEXT VALUE FOR`. A later batch takes any statement the
-other rules allow: no `COMMIT` can end the runner's outermost level, so a later batch runs inside
-the runner's transaction, and a batch that leaves `@@TRANCOUNT` below the runner's levels, as a
-`ROLLBACK` does, ends the run before the next batch is sent.
+**Static rules.** `src/features/scripts/statement.mjs` enforces pre-connect rejection before any batch is sent: non-UTF-8 / BOM / Unicode bidirectional control characters (which can disguise what an approver reads), scripts over `scripts.maxBytes`, `GO` with counts, `sqlcmd` directives/`$(variables)`, strict-lexer errors, cross-database/linked-server targets (including views/CTEs/aliases/synonyms/procedures named with a database part), non-transactional or session-altering statements (`BACKUP`, `RESTORE`, `USE`, `WHILE`, `GOTO`, dynamic SQL, `NEXT VALUE FOR`, excess `COMMIT`, module transaction control, `SHUTDOWN`, `KILL`, `BULK INSERT`, unsafe `DBCC`), and any statement after a top-level `COMMIT` or `ROLLBACK` in a batch except `RAISERROR`, `THROW`, `PRINT`, `COMMIT`, and `ROLLBACK` (structured `TRY`/`CATCH`/`IF`/`ELSE` wrappers allowed). Later batches still run inside the runner's outer transaction levels unless a batch drops `@@TRANCOUNT` below them, which ends the run before the next batch is sent.
 
 **Config.** Per environment: `scripts { mode, maxBytes, limits { batchTimeoutMs, totalMs,
 lockTimeoutMs } }` and `audit.scripts.keepText`, which keeps each script's whole text in its audit

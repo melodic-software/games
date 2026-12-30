@@ -11,3 +11,7 @@ Our MCP servers must work in Claude Code, Codex, Antigravity, and any `mcpServer
 ## Consequences
 
 - Adding a harness means adding an adapter rather than changing servers; remaining harness inspection in server setup scripts is a shrinking exception.
+
+## Confirmation
+
+- [`scripts/check-agnostic.mjs`](../../scripts/check-agnostic.mjs), [`scripts/check-workspace-boundaries.mjs`](../../scripts/check-workspace-boundaries.mjs), [`packages/harness-registrar/src/adapters/adapters.test.ts`](../../packages/harness-registrar/src/adapters/adapters.test.ts).
