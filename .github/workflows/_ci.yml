@@ -121,31 +121,7 @@ jobs:
       - name: Test shared capability tools
         env:
           SHARD: ${{ matrix.shard }}
-        run: |
-          cd tools/screen-feedback
-          cat > node/diag-line.mjs <<'END_OF_FILE'
-          import { readFileSync, writeFileSync } from "node:fs";
-          const stat = () => readFileSync("/proc/stat", "utf8").split("\n")[0].split(/\s+/).slice(1).map(Number);
-          export default async function* (source) {
-            const t0 = performance.now(); const s0 = stat(); const files = {}; let bad = 0;
-            for await (const e of source) {
-              const f = (e.data?.file ?? "").split("/").pop(); const now = (performance.now() - t0) / 1000;
-              if (/^test:(start|pass|fail)$/.test(e.type) && f) { files[f] ??= [now, now]; files[f][1] = now; }
-              if (e.type === "test:fail") { bad++; console.log("TEST FAILED", e.data.name); }
-            }
-            const s1 = stat(); const d = s1.map((v, i) => v - s0[i]); const all = d.slice(0, 8).reduce((a, b) => a + b, 0);
-            yield "WALL " + process.env.NAME + " " + ((performance.now() - t0) / 1000).toFixed(1) + " busy " + (100 * (all - d[3] - d[4]) / all).toFixed(0) + "% steal " + d[7] + " bad " + bad + " | " + Object.entries(files).filter(([, v]) => v[1] - v[0] > 2).map(([k, v]) => k.replace(/(.browser)?.test.ts/, "") + " " + v[0].toFixed(0) + "-" + v[1].toFixed(0)).join(", ") + "\n";
-          }
-          END_OF_FILE
-          cat > node/diag.sh <<'END_OF_FILE'
-          go() { NAME=$1 node --test --test-reporter=./node/diag-line.mjs --test-concurrency=3 "${@:2}" || true; }
-          base() { git checkout -q origin/feat/screen-feedback-presence -- .; go base; git checkout -q HEAD -- .; }
-          case $1 in
-          1|3) go new; base; go new ;;
-          2|4) base; go new; go new; go session node/session.browser.test.ts ;;
-          esac
-          END_OF_FILE
-          bash node/diag.sh "$SHARD"
+        run: node tools/repository-checks/commands/check.ts --skip-self-tests --only tools --tool-shard "$SHARD/4"
 
   check-servers:
     name: Check Servers
