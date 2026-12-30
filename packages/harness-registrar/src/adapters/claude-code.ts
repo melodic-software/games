@@ -162,7 +162,7 @@ function buildRuleMatcher(
     return () => false;
   }
   const fold = (text: string) => (options.platform === "win32" ? text.toLowerCase() : text);
-  const matcher = globToRegExp(fold(anchored.replace(/\/+$/, "")));
+  const matcher = globToRegExp(fold(anchored.replace(/(?<!\/)\/+$/, "")));
   return (targetPath: string) => {
     const parts = fold(
       toPosixPath(resolveForPlatform(targetPath, options.platform), options.platform),

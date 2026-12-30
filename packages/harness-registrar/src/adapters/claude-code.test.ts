@@ -146,6 +146,20 @@ describe("claude-code inspection and hardening audit", () => {
     );
   });
 
+  it("trims the end of an Edit rule in linear time", () => {
+    assert.equal(
+      claudeRuleCovers("//virtual/dir//", "/virtual/dir/x", { platform: "linux" }),
+      true,
+    );
+
+    const manySlashes = "/".repeat(20_000);
+    const startedAt = performance.now();
+    for (let rule = 0; rule < 40; rule += 1) {
+      claudeRuleCovers(`//virtual${manySlashes}${rule}`, "/virtual/x", { platform: "linux" });
+    }
+    assert.ok(performance.now() - startedAt < 1_000);
+  });
+
   it("matches Claude Code Edit/Bash permission syntax and platform managed-settings paths", () => {
     assert.equal(
       claudeRuleCovers("//virtual/dir/**", "/virtual/dir/audit/x.jsonl", { platform: "linux" }),

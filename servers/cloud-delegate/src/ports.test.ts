@@ -656,6 +656,26 @@ describe("createGhGitHubPort", () => {
 });
 
 describe("createHttpConsolePort", () => {
+  it("trims the end of a base URL in linear time", async () => {
+    const requestedUrls: string[] = [];
+    const fetchImpl: FetchPort = async (url) => {
+      requestedUrls.push(url);
+      return Response.json({ csrfToken: "tok", artifacts: [] });
+    };
+    const listArtifactsAt = (baseUrl: string) =>
+      createHttpConsolePort({ baseUrl, fetchImpl }).listRunArtifacts({
+        repository: "acme/demo-app",
+        runId: 888,
+      });
+    await listArtifactsAt("http://127.0.0.1:43110//");
+    assert.equal(requestedUrls[0], "http://127.0.0.1:43110/api/session");
+
+    const manySlashes = "/".repeat(100_000);
+    const startedAt = performance.now();
+    createHttpConsolePort({ baseUrl: `http://127.0.0.1${manySlashes}x`, fetchImpl });
+    assert.ok(performance.now() - startedAt < 1_000);
+  });
+
   it("negotiates CSRF token from /api/session and routes dispatch and artifact media calls", async () => {
     const requests: { url: string; token: string | null }[] = [];
     const fetchImpl: FetchPort = async (url, init) => {

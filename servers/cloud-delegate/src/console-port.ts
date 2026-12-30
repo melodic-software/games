@@ -99,7 +99,7 @@ export function createHttpConsolePort(options: {
   readonly defaultTimeoutMs?: number | undefined;
   readonly probeTimeoutMs?: number | undefined;
 }): ConsolePort {
-  const baseUrl = options.baseUrl.replace(/\/+$/, "");
+  const baseUrl = options.baseUrl.replace(/(?<!\/)\/+$/, "");
   const fetchFn: FetchPort = options.fetchImpl ?? fetch;
   const requestTimeoutMs = options.defaultTimeoutMs ?? DEFAULT_TIMEOUT_MS;
   const probeTimeoutMs = options.probeTimeoutMs ?? DEFAULT_CONSOLE_PROBE_TIMEOUT_MS;
