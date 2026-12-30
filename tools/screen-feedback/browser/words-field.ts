@@ -18,8 +18,8 @@ export interface WordsField {
   send(): Promise<void>;
 }
 
-/** Enter keeps, Ctrl+Enter sends at once, Shift+Enter begins a line, Escape closes. */
-export function wordsField({ screen, drafts }: Desk, given: Given): WordsField {
+/** Enter keeps or sends, Ctrl+Enter sends, Shift+Enter begins a line, Escape closes. */
+export function wordsField({ screen, drafts, settings }: Desk, given: Given): WordsField {
   const { name, hint, takes, start } = given;
   let shown: string | undefined;
   let trouble = "";
@@ -52,16 +52,19 @@ export function wordsField({ screen, drafts }: Desk, given: Given): WordsField {
   async function send(): Promise<void> {
     box.tell((await drafts.send()) ?? trouble);
   }
+  function enter(isToSend: boolean): void {
+    if (isToSend || (settings().send === "at-once" && !box.isEmpty)) {
+      void send();
+    } else if (!box.isEmpty) {
+      // Why: words that are dictated can come after the key.
+      void drafts.close();
+    }
+  }
   field.addEventListener("focus", () => begin(""));
   field.addEventListener("keydown", (event) => {
     if (isEnterToSend(event)) {
       event.preventDefault();
-      if (event.ctrlKey || event.metaKey) {
-        void send();
-      } else if (!box.isEmpty) {
-        // Why: words that are dictated can come after the key.
-        void drafts.close();
-      }
+      enter(event.ctrlKey || event.metaKey);
     } else if (event.key === "Escape" && !event.isComposing && mine()) {
       event.stopPropagation();
       void drafts.close();

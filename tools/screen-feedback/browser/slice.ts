@@ -2,6 +2,7 @@ import { hasMark } from "../core/compose.ts";
 import type { Box, Snapshot, Writing } from "../core/contracts.ts";
 import type { State } from "../core/log.ts";
 import type { KnownComment } from "../core/query.ts";
+import type { Values } from "../core/settings.ts";
 import type { DocumentSession } from "../core/wire.ts";
 
 /** What everybody knows now. */
@@ -36,6 +37,7 @@ export interface Desk {
   readonly screen: { wear(address: string): void };
   readonly session: DocumentSession;
   readonly drafts: Drafts;
+  settings(): Values;
   /** Opens the editor for a comment that is not sent, or for a reply. */
   openThread(comment: string): void;
   /** Says to the person why something was not sent. */
@@ -47,4 +49,4 @@ export interface Contribution {
   readonly place: "header" | "tools" | "body" | "footer";
   show(view: View): void;
 }
-export type PanelSlice = (desk: Desk) => Contribution;
+export type PanelSlice = (desk: Desk) => Contribution | readonly Contribution[];

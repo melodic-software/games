@@ -1,6 +1,8 @@
 import type { Push, Snapshot } from "../core/contracts.ts";
 import { emptyState, merge, type State } from "../core/log.ts";
+import type { PageStyle } from "../core/page-colors.ts";
 import { knownComments } from "../core/query.ts";
+import { type Values, valuesAtStart } from "../core/settings.ts";
 import { shownAfter } from "../core/snapshot.ts";
 import {
   type FramesAround,
@@ -12,6 +14,7 @@ import {
 import { openDesk } from "./desk/desk.ts";
 import { openHost } from "./desk/host.ts";
 import { keepFocus } from "./desk/keep-focus.ts";
+import { openTheme } from "./desk/theme.ts";
 import { buildWall, isStanding, openDoor } from "./desk/wall.ts";
 import { pageWorld } from "./places/page-world.ts";
 import { sessionOverDriver } from "./sessions/over-driver.ts";
@@ -19,6 +22,7 @@ import type { PanelSlice, View } from "./slice.ts";
 import { pointer, pointKey, tool } from "./slices/point/point.ts";
 import { presence } from "./slices/presence/presence.ts";
 import { send } from "./slices/send/send.ts";
+import { settings } from "./slices/settings/settings.ts";
 import { thread } from "./slices/thread/thread.ts";
 import { write } from "./slices/write/write.ts";
 import { addressHere, describeFrame } from "./surface/describe.ts";
@@ -26,7 +30,7 @@ import { type Mark, markLayer } from "./surface/draw-marks.ts";
 
 declare const NAMES: Names;
 
-const slices: readonly PanelSlice[] = [presence, pointKey, write, thread, send];
+const slices: readonly PanelSlice[] = [presence, pointKey, settings, write, thread, send];
 const isOutermost = window === top;
 
 function start(before: LeftBehind | undefined): void {
@@ -47,8 +51,12 @@ const introduce = (value: ToolInPage): unknown =>
 function stand(before: LeftBehind | undefined, over: AbortController): void {
   const { signal } = over;
   const door = openDoor();
-  const session = sessionOverDriver(NAMES, { isLate: door.isLate, connected, framed });
-  const holdWorld = pageWorld(NAMES.world);
+  const session = sessionOverDriver(NAMES, {
+    isLate: door.isLate,
+    connected,
+    framed,
+  });
+  const world = pageWorld(NAMES);
   const host = openHost(signal, removed);
   const pointing = pointer(host.host, session, signal);
   const marks = markLayer();
@@ -59,6 +67,8 @@ function stand(before: LeftBehind | undefined, over: AbortController): void {
   let isLost = false;
   let left = before;
   let hasShown = false;
+  let theme: ReturnType<typeof openTheme> | undefined;
+  let style: PageStyle | undefined;
 
   const desk = isOutermost ? openDesk({ ...host, session, slices }) : undefined;
   const letsGo = (event: Event): boolean => desk?.letsGo(event) ?? false;
@@ -78,7 +88,7 @@ function stand(before: LeftBehind | undefined, over: AbortController): void {
   });
 
   function takesShortcut(event: KeyboardEvent): boolean {
-    if (!isShortcut(event)) {
+    if (!isShortcut(event, view?.settings.now ?? valuesAtStart)) {
       return false;
     }
     event.preventDefault();
@@ -141,8 +151,9 @@ function stand(before: LeftBehind | undefined, over: AbortController): void {
     const shown = { ...others, state, comments, isLost };
     view = { ...shown, ...(active !== undefined && !isLost && { tool: active }) };
     if (isBusy(view) !== isHeld) {
-      holdWorld(isBusy(view));
+      world.hold(isBusy(view));
     }
+    theme?.set(view.settings.now);
     pointing.show(view);
     desk?.show(view);
     if (isFirst) {
@@ -165,6 +176,13 @@ function stand(before: LeftBehind | undefined, over: AbortController): void {
   function framed(scope: FramesAround): void {
     frames = scope;
     drawMarks();
+    passStyle();
+  }
+  function passStyle(): void {
+    const [frame, ...others] = frames ?? [];
+    if (style && frame && others.length === 0) {
+      session.passStyle({ frame, style });
+    }
   }
 
   function hear(push: Push): void {
@@ -175,6 +193,9 @@ function stand(before: LeftBehind | undefined, over: AbortController): void {
     } else if (push.type === "mark") {
       marked = push.made.mark.spot;
       desk?.mark(push.made);
+    } else if (push.type === "style") {
+      theme?.hearFrame(push.shown);
+      return;
     } else if (known) {
       known = knownAfter(known, push);
       if (push.type === "editor" && !push.isOpen) {
@@ -194,8 +215,21 @@ function stand(before: LeftBehind | undefined, over: AbortController): void {
   function begin(): void {
     left ??= { unsaved: [] };
     host.open();
+    theme = openTheme({
+      ...host,
+      sheet: host.theme,
+      look: valuesAtStart,
+      read(next) {
+        if (!isOutermost && JSON.stringify(next) !== JSON.stringify(style)) {
+          style = next;
+          passStyle();
+        }
+      },
+      signal,
+    });
     if (isOutermost) {
       void host.loadLetters();
+      world.onSettings(session.passSettings, signal);
     }
     session.open(hear, signal);
   }
@@ -203,7 +237,7 @@ function stand(before: LeftBehind | undefined, over: AbortController): void {
     // Why: a tool that has shown nothing yet still holds what the one before it left.
     const last = hasShown && desk ? desk.drafts.leftBehind() : left;
     Reflect.deleteProperty(globalThis, nameOfTool);
-    holdWorld(false);
+    world.hold(false);
     if (view) {
       const { tool: _ended, ...others } = view;
       pointing.show(others);
@@ -225,8 +259,8 @@ function stand(before: LeftBehind | undefined, over: AbortController): void {
   }
 }
 
-const isShortcut = ({ altKey, shiftKey, code }: KeyboardEvent): boolean =>
-  altKey && shiftKey && code === "KeyF";
+const isShortcut = ({ altKey, shiftKey, code }: KeyboardEvent, { shortcut }: Values): boolean =>
+  altKey && shiftKey && code === `Key${shortcut.at(-1)}`;
 
 interface Known {
   readonly snapshot: Snapshot;

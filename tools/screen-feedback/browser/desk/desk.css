@@ -8,6 +8,8 @@
   height: auto !important;
   max-width: none !important;
   max-height: none !important;
+  /* Why: the words of the tool have the direction of its own language, not that of the page. */
+  direction: ltr !important;
 }
 /* biome-ignore-end lint/complexity/noImportantStyles: false-positive: the browser and the page both style the element that holds the tool */
 .outline {
@@ -78,7 +80,7 @@
   display: grid;
   gap: var(--space);
   padding: var(--space);
-  border-radius: calc(0.5 * var(--u));
+  border-radius: var(--round-panel, calc(0.5 * var(--u)));
   box-shadow: var(--afloat);
   overflow: hidden auto;
 }
@@ -87,6 +89,17 @@
   bottom: 12px;
   width: min(calc(25 * var(--u)), 100vw - 24px);
   max-height: calc(100vh - 24px);
+}
+/* Why: a page and its people may write in another direction than the tool. */
+.words,
+.answer,
+.said,
+.editor h2,
+.writing-field {
+  unicode-bidi: plaintext;
+}
+.words strong {
+  unicode-bidi: isolate;
 }
 .desk header,
 .editor header,
@@ -102,6 +115,24 @@
 .editor footer,
 .send {
   justify-content: flex-end;
+}
+/* Why: with large text in a narrow window the keys go below the name, not over it. */
+.desk header {
+  flex-wrap: wrap;
+}
+.name {
+  flex: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--space-near);
+  min-width: min-content;
+}
+.keys {
+  display: flex;
+  align-items: center;
+  gap: var(--space-near);
+  margin-left: auto;
 }
 .desk footer:not(:has(> :not([hidden]))) {
   display: none;
@@ -127,8 +158,8 @@
   font-size: var(--large);
 }
 .presence {
-  flex: 1;
   min-width: 0;
+  max-width: 100%;
   color: var(--on-paint-soft);
   font-size: var(--small);
   text-overflow: ellipsis;
@@ -199,8 +230,13 @@
   flex: 1;
   min-width: 0;
   overflow: hidden;
+  text-align: left;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.editor[data-enter="together"] .go kbd,
+.editor[data-enter="at-once"] footer .cap:not(.go) kbd {
+  display: none;
 }
 .said {
   display: grid;
@@ -225,9 +261,39 @@
     left: 0;
     width: auto;
     max-height: 60vh;
-    border-radius: calc(0.5 * var(--u)) calc(0.5 * var(--u)) 0 0;
+    border-radius: var(--round-panel, calc(0.5 * var(--u))) var(--round-panel, calc(0.5 * var(--u)))
+      0 0;
+  }
+  .desk:has(.settings:not([hidden])) {
+    max-height: calc(100vh - 24px);
   }
 }
 .writing:not(:has(.writing-says :not(:empty))) .writing-foot {
   display: none;
+}
+.settings {
+  display: grid;
+  gap: var(--space-near);
+  min-width: 0;
+}
+.foldable:has(> .settings:not([hidden])) > :not(.settings) {
+  display: none;
+}
+.desk[data-folded] .keys > :has(.icon-sliders) {
+  display: none;
+}
+.settings h3 {
+  margin-top: var(--space-tight);
+  color: var(--on-paint-soft);
+  font-size: var(--small);
+}
+.desk .settings-foot {
+  justify-content: space-between;
+}
+.settings-help {
+  flex: 1;
+  min-height: 2.6em;
+  color: var(--on-paint-soft);
+  font-size: var(--small);
+  line-height: 1.3;
 }

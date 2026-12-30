@@ -1,28 +1,26 @@
-import { colorRule, loadLetters, make, partStyles } from "@melodic-software/design-system";
+import { loadLetters, make, partStyles } from "@melodic-software/design-system";
 
 const own = new URL("./desk.css", import.meta.url);
 const sign = "data-screen-feedback";
-const nameOfLight = "(prefers-color-scheme: light)";
 
 /** The element that holds the tool. It lies above everything else on the page, and the page cannot look inside. */
 export function openHost(signal: AbortSignal, removed: () => void) {
   const host = make("div", { [sign]: "", popover: "manual" });
   const root = host.attachShadow({ mode: "closed" });
-  const isLight = matchMedia(nameOfLight);
-  const colors = sheetOf(colorRule(":host"));
+  const theme = new CSSStyleSheet();
   const ownStyle = sheetOf(textOf(own.href));
   const parts = partStyles.map(({ href }) => sheetOf(textOf(href)));
   const worn = new Map<string, CSSStyleSheet>();
 
   function wear(address: string): void {
     worn.getOrInsertComputed(address, () => sheetOf(textOf(address)));
-    root.adoptedStyleSheets = [colors, ...parts, ...worn.values(), ownStyle];
+    dress();
   }
-  const takeColors = (): void =>
-    colors.replaceSync(colorRule(":host", isLight.matches ? "light" : "dark"));
-  isLight.addEventListener("change", takeColors, { signal });
-  takeColors();
-  root.adoptedStyleSheets = [colors, ...parts, ownStyle];
+  // Why: the theme comes last, so that it wins over the parts.
+  function dress(): void {
+    root.adoptedStyleSheets = [...parts, ...worn.values(), ownStyle, theme];
+  }
+  dress();
 
   // Why: an open dialog makes everything outside of it dead, and what is opened later lies above.
   function raise(): void {
@@ -55,6 +53,7 @@ export function openHost(signal: AbortSignal, removed: () => void) {
   return {
     host,
     root,
+    theme,
     screen: { wear },
     raise,
     open(): void {

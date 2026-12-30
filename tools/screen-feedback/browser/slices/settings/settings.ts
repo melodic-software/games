@@ -1,0 +1,134 @@
+import { make, quietKey, say, setLatched } from "@melodic-software/design-system";
+import {
+  type Row,
+  type Value,
+  ValueBook,
+  type Values,
+  valueRow,
+} from "@melodic-software/tuning-panel";
+
+import { allRules, type SettingName, type Settings } from "#core/settings.ts";
+
+import type { PanelSlice } from "../../slice.ts";
+import { word } from "../../strings.ts";
+
+const subject = "settings";
+
+function valuesOf({ now, without }: Settings): Values {
+  const values = allRules.map(([name, rule]): [string, Value] => {
+    const { title: label, description: help, "x-group": group } = rule;
+    const about = { label, help, group };
+    if ("oneOf" in rule) {
+      const choice = {
+        options: rule.oneOf.map((one) => one.const),
+        optionWords: rule.oneOf.map((one) => one.title),
+        start: without[name],
+        now: now[name],
+      };
+      return [name, { ...about, kind: "choice", ...choice } as Value];
+    }
+    const { minimum: min, maximum: max, multipleOf: step, "x-unit": unit } = rule;
+    const [start, chosen] = [Number(without[name]), Number(now[name])];
+    return [name, { ...about, kind: "number", min, max, step, unit, start, now: chosen }];
+  });
+  return {
+    format: "values",
+    version: 1,
+    subject,
+    values: Object.fromEntries(values),
+  };
+}
+
+/** A key in the head of the panel, and the rows that it opens in the place of everything else. */
+export const settings: PanelSlice = ({ screen, session }) => {
+  const list = make("div", { class: "settings-list" });
+  const help = make("p", { class: "settings-help", role: "status" });
+  const back = quietKey({ words: word("settings.putBack"), icon: "undo" }, () => {
+    for (const [name] of allRules.filter(([one]) => shown?.from[one] === "person")) {
+      set(name, undefined);
+    }
+  });
+  const node = make(
+    "section",
+    { class: "settings", "aria-label": word("settings.open"), hidden: true },
+    list,
+    make("footer", { class: "settings-foot" }, help, back),
+  );
+  const key = quietKey({ words: "", icon: "sliders", name: word("settings.open") }, () => {
+    node.hidden = !node.hidden;
+    setLatched(key, !node.hidden);
+    say(help, word("settings.help"));
+    draw();
+  });
+  let shown: Settings | undefined;
+  let start = "";
+  let rows: readonly Row[] = [];
+  let book = new ValueBook([]);
+  let isHearing = false;
+
+  function set(name: SettingName, value: unknown): void {
+    session.set(name, value).catch(() => {
+      say(help, word("settings.failed"));
+      draw();
+    });
+  }
+  function change(): void {
+    for (const { spot, show } of rows) {
+      show();
+      const name = spot.id as SettingName;
+      const next = book.now(spot);
+      if (shown && !isHearing && next !== shown.now[name]) {
+        set(name, next === shown.without[name] ? undefined : next);
+      }
+    }
+  }
+  function build(values: Values): void {
+    book = new ValueBook([values]);
+    rows = allRules.map(([id]) => valueRow(screen, { book, spot: { subject, id } }));
+    const groups = Map.groupBy(rows, ({ spot }) => book.valueOf(spot).group);
+    list.replaceChildren(
+      ...[...groups].flatMap(([group = "", ofGroup]) => [
+        make("h3", {}, group),
+        ...ofGroup.map((row) => row.node),
+      ]),
+    );
+    for (const { node: row, spot } of rows) {
+      const explain = (): void => say(help, book.valueOf(spot).help ?? "");
+      row.addEventListener("pointermove", explain);
+      row.addEventListener("focusin", explain);
+    }
+    book.onChange(change);
+  }
+  function draw(): void {
+    if (!shown || node.hidden) {
+      return;
+    }
+    const { now, without, from } = shown;
+    isHearing = true;
+    // Why: new rows would take the slider out of the hand that moves it.
+    if (start !== JSON.stringify(without)) {
+      start = JSON.stringify(without);
+      build(valuesOf(shown));
+    }
+    for (const { spot } of rows) {
+      book.set(spot, now[spot.id as SettingName]);
+      book.settle();
+    }
+    change();
+    isHearing = false;
+    back.hidden = !Object.values(from).includes("person");
+  }
+  return [
+    { node: key, place: "tools", show: () => undefined },
+    {
+      node,
+      place: "body",
+      show({ settings: next }) {
+        if (next !== shown) {
+          shown = next;
+          draw();
+        }
+      },
+    },
+  ];
+};

@@ -22,10 +22,13 @@ export function openPanel(parts: readonly Contribution[]) {
     make(
       "header",
       {},
-      make("h2", { class: "title" }, word("panel.title")),
-      ...at("header"),
-      ...at("tools"),
-      fold,
+      make(
+        "div",
+        { class: "name" },
+        make("h2", { class: "title" }, word("panel.title")),
+        ...at("header"),
+      ),
+      make("div", { class: "keys" }, ...at("tools"), fold),
     ),
     make("div", { class: "foldable" }, ...at("body"), make("footer", {}, ...at("footer"))),
   );

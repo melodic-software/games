@@ -12,5 +12,6 @@ export interface Journey {
     readonly person: Person;
     readonly place: Place;
     readonly run: Loop["run"];
+    readonly personFile: Loop["personFile"];
   }): Promise<void>;
 }

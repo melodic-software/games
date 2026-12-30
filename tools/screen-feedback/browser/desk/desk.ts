@@ -2,6 +2,7 @@ import { newReply } from "../../core/annotation.ts";
 import type { Box, FrameMark, Snapshot } from "../../core/contracts.ts";
 import type { Comment } from "../../core/generated/feedback-log.ts";
 import { isSent, threadIdOf } from "../../core/log.ts";
+import { type Values, valuesAtStart } from "../../core/settings.ts";
 import type { DocumentSession, LeftBehind } from "../../core/wire.ts";
 import { withWords, wordsOf } from "../../core/words.ts";
 import { wordsForPerson } from "../refused-words.ts";
@@ -37,8 +38,9 @@ export function openDesk({ root, screen, session, slices }: Given) {
     explain,
     changed: () => view && draw(view),
   });
-  const desk: Desk = { screen, session, drafts, openThread, explain };
-  const panel = openPanel(slices.map((slice) => slice(desk)));
+  const settings = (): Values => view?.settings.now ?? valuesAtStart;
+  const desk: Desk = { screen, session, drafts, settings, openThread, explain };
+  const panel = openPanel(slices.flatMap((slice) => slice(desk)));
   const editor = openEditor(desk, panel.node);
   const late = openLateWords((last, words) => {
     const isGone = view && isSent(view.state, last.item);

@@ -5,6 +5,7 @@ import { findNewestChromium } from "@melodic-software/browser-launcher/newest-ch
 import { pointJourney } from "../browser/slices/point/point.journey.ts";
 import { presenceJourney } from "../browser/slices/presence/presence.journey.ts";
 import { sendJourney } from "../browser/slices/send/send.journey.ts";
+import { settingsJourney } from "../browser/slices/settings/settings.journey.ts";
 import { threadJourney } from "../browser/slices/thread/thread.journey.ts";
 import { writeJourney } from "../browser/slices/write/write.journey.ts";
 import { openLoop } from "./fixtures/loop.ts";
@@ -18,6 +19,7 @@ const journeys = [
   sendJourney,
   threadJourney,
   presenceJourney,
+  settingsJourney,
   safetyJourney,
 ];
 const inBrowser = {
@@ -32,9 +34,9 @@ suite("in every place", { concurrency: places.length }, () => {
       for (const { name, go } of journeys) {
         test(name, inBrowser, async () => {
           await using cleanUp = new AsyncDisposableStack();
-          const { open, run } = await openLoop(cleanUp);
+          const { open, run, personFile } = await openLoop(cleanUp);
           const page = await open(place.path);
-          await go({ page, person: await personAt(page), place, run });
+          await go({ page, person: await personAt(page), place, run, personFile });
         });
       }
     });

@@ -23,6 +23,8 @@ export interface Person {
   isAt(field: string, point: Point, gap: number): Promise<void>;
   /** Waits until the editor stands in the window with its whole width. */
   isInWindow(field: string): Promise<void>;
+  /** Of the name of the tool, in pixels. */
+  textSize(): Promise<number>;
   /** The numbers that stand on the page. */
   numbers(): Promise<string[]>;
   /** Waits until there is one. */
@@ -152,6 +154,10 @@ export async function personAt(page: Page, looksAt: Page | Frame = page): Promis
         })()`,
         `${field} is in the window`,
       )),
+    textSize: () =>
+      person.look((root) =>
+        Number.parseFloat(getComputedStyle(root.querySelector(".title") ?? root.host).fontSize),
+      ),
     showsNumbers: async () =>
       void (await settles(
         '[...root.querySelectorAll(".pin")].some((one) => one.checkVisibility())',

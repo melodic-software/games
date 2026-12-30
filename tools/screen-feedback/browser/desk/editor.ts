@@ -36,7 +36,7 @@ export function openEditor(desk: Desk, panel: HTMLElement) {
       "footer",
       {},
       cap({ words: word("editor.add"), shortcut: "↵" }, () => void drafts.close(), "small"),
-      cap({ words: word("editor.send") }, () => void field.send(), "small", "go"),
+      cap({ words: word("editor.send"), shortcut: "↵" }, () => void field.send(), "small", "go"),
     ),
   );
   const newSize = new ResizeObserver(() => place());
@@ -88,8 +88,10 @@ export function openEditor(desk: Desk, panel: HTMLElement) {
       const isHere = draft !== undefined && !isAboutPage(draft);
       node.hidden = !isHere;
       if (isHere) {
+        node.dataset.enter = view.settings.now.send;
         showComment(view, draft.item);
         newSize.observe(node);
+        newSize.observe(panel);
         addEventListener("resize", place);
       } else {
         stop();
