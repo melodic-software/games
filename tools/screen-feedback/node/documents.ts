@@ -13,8 +13,9 @@ import {
   type Outcome,
   type ToDocument,
 } from "../core/wire.ts";
-import { bundle } from "./bundle.ts";
+import { bundle, keepBundling } from "./bundle.ts";
 import { boxOnPage, type FrameTree, type Part, scopeOf } from "./frames.ts";
+import { programHasChanged } from "./program.ts";
 import { protocolOf } from "./protocol.ts";
 
 interface OpenDocument {
@@ -25,7 +26,8 @@ interface OpenDocument {
 }
 export interface Scripts {
   readonly names: Names;
-  readonly tool: string;
+  /** The newest version. */
+  tool(): string;
   readonly world: string;
 }
 interface Given {
@@ -34,19 +36,41 @@ interface Given {
   readonly shown: (isLate: boolean) => void;
 }
 export interface TabOfPerson {
+  /** Puts the newest tool in the place of the one that is there. */
+  renew(): Promise<void>;
   /** Takes the tool out of all documents. */
   leave(): Promise<void>;
 }
 
 const nameOfWorld = "screen-feedback";
 
-export async function makeScripts(): Promise<Scripts> {
+/** Hears of each new version of the tool, until the clean-up ends that. */
+export async function makeScripts(
+  renewed: () => void,
+  cleanUp: AsyncDisposableStack,
+): Promise<Scripts> {
   const name = (): string => `f${randomUUID().replaceAll("-", "")}`;
   const names: Names = { ask: name(), hear: name(), world: name() };
   const withNames = (script: string): string =>
     `((NAMES) => {${script}\n})(${JSON.stringify(names)});`;
-  const [tool, world] = await Promise.all([bundle("open-feedback.ts"), bundle("world-in-page.ts")]);
-  return { names, tool: withNames(tool), world: withNames(world) };
+  let tool = "";
+  function takeTool(script: string): void {
+    const isFirst = tool === "";
+    const next = withNames(script);
+    // Why: two saves that follow at once can give the same version twice.
+    if (next === tool || (!isFirst && programHasChanged())) {
+      return;
+    }
+    tool = next;
+    if (!isFirst) {
+      renewed();
+    }
+  }
+  const [world] = await Promise.all([
+    bundle("world-in-page.ts"),
+    keepBundling("open-feedback.ts", takeTool, cleanUp),
+  ]);
+  return { names, tool: () => tool, world: withNames(world) };
 }
 
 /**
@@ -61,6 +85,7 @@ export async function putToolInto(
   const { names } = scripts;
   const documents = new Set<OpenDocument>();
   const parts = new Map<Frame, Part>();
+  const installed = new Map<Part, string>();
   let hasLeft = false;
 
   const documentIn = (part: Part, contextId: number): OpenDocument | undefined =>
@@ -71,12 +96,15 @@ export async function putToolInto(
     documents.add(opened);
     return opened;
   }
-  function endDocument(part: Part, contextId: number): void {
+  function endTool(part: Part, contextId: number): void {
     const ended = documentIn(part, contextId);
     if (ended) {
       documents.delete(ended);
       ended.end.abort();
     }
+  }
+  function endDocument(part: Part, contextId: number): void {
+    endTool(part, contextId);
     part.tools.delete(contextId);
   }
   function endAll(part: Part): void {
@@ -107,7 +135,10 @@ export async function putToolInto(
         process.stderr.write(`${String(error)}\n`);
       }
     }
-    tell(from, { type: "outcome", request, outcome });
+    // Why: a newer tool in the same document counts its requests from the start.
+    if (!from.end.signal.aborted) {
+      tell(from, { type: "outcome", request, outcome });
+    }
   }
 
   function tellFrame(to: OpenDocument, scope: FramesAround | undefined): void {
@@ -170,8 +201,11 @@ export async function putToolInto(
     protocol.on("Runtime.executionContextsCleared", () => endAll(part));
     protocol.on("Runtime.bindingCalled", ({ name, payload, executionContextId: id }) => {
       if (name === names.ask) {
-        const from = documentIn(part, id) ?? openDocument(part, id);
         const asked: FromDocument = JSON.parse(payload);
+        if (asked.type === "open") {
+          endTool(part, id);
+        }
+        const from = documentIn(part, id) ?? openDocument(part, id);
         void answer(from, asked.request, act(from, asked));
       }
     });
@@ -186,12 +220,19 @@ export async function putToolInto(
         source: scripts.world,
         runImmediately: true,
       }),
-      protocol.send("Page.addScriptToEvaluateOnNewDocument", {
-        source: scripts.tool,
-        worldName: nameOfWorld,
-        runImmediately: true,
-      }),
+      putTool(part),
     ]);
+  }
+  async function putTool(part: Part): Promise<void> {
+    const before = installed.get(part);
+    const { identifier } = await part.protocol.send<{ identifier: string }>(
+      "Page.addScriptToEvaluateOnNewDocument",
+      { source: scripts.tool(), worldName: nameOfWorld, runImmediately: true },
+    );
+    installed.set(part, identifier);
+    if (before !== undefined) {
+      await part.protocol.send("Page.removeScriptToEvaluateOnNewDocument", { identifier: before });
+    }
   }
 
   const partAround = (frame: Frame | null): Part | undefined =>
@@ -233,6 +274,9 @@ export async function putToolInto(
   page.frames().forEach(takeFrame);
   page.on("framenavigated", takeFrame);
   return {
+    async renew() {
+      await Promise.allSettled([...parts.values()].map(putTool));
+    },
     async leave() {
       hasLeft = true;
       const all = [...parts.values()].map((part) => {

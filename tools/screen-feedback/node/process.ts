@@ -12,6 +12,7 @@ import { Refused } from "../core/refused.ts";
 import { openSession } from "../core/session.ts";
 import { type Store, storeIn } from "./find-store.ts";
 import { folderStorage, StoreInUse } from "./folder-storage.ts";
+import { programHasChanged } from "./program.ts";
 import { exitCodes, type Request, type Response, refusal, type Said } from "./requests.ts";
 import { windowOfPerson } from "./window.ts";
 
@@ -43,6 +44,7 @@ export async function runProcess(
   cleanUp.defer(() => clearTimeout(timer));
   const window = windowOfPerson({ openTab, changed });
   cleanUp.defer(() => window.close());
+  await window.ready;
 
   const handle = handlerOf({ agent, window, ended });
   const server = createServer((request, response) => void serve(handle, request, response));
@@ -130,13 +132,18 @@ function handlerOf({ agent, window, ended }: Parts): Handle {
     };
     const page = withoutSecrets(address);
     const unfinished = tell.unfinished();
-    return done({ page, unsentCount, unfinished, ...note, ...limitNow() }, "listen");
+    return done({ page, unsentCount, unfinished, ...note, ...toolNow() }, "listen");
   }
-  const limitNow = () =>
-    window.isLate() && {
+  const toolNow = () => ({
+    ...(window.isLate() && {
       limit:
         "This page was there before the tool, so its scripts hear what the person types into the tool. A reload of the page ends that.",
-    };
+    }),
+    ...(programHasChanged() && {
+      update:
+        "This tool was changed while it runs. When the person has sent what they write, close the session and open the page again to get the new version.",
+    }),
+  });
 
   async function listen(seconds: number | undefined, gone: AbortSignal): Promise<Response> {
     const limit = seconds === undefined ? [] : [AbortSignal.timeout(seconds * secondMilliseconds)];
@@ -205,7 +212,7 @@ function handlerOf({ agent, window, ended }: Parts): Handle {
         isEditorOpen,
         comments: tell.comments(),
         note: page === undefined ? `${noPage} ${aboutTexts}` : aboutTexts,
-        ...limitNow(),
+        ...toolNow(),
       });
     }
     const comment = tell.comment(number);

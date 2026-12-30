@@ -13,6 +13,7 @@ import type {
 const patienceMilliseconds = 3000;
 
 interface Given {
+  readonly isLate: boolean;
   readonly connected: (isConnected: boolean) => void;
   readonly framed: (scope: FramesAround) => void;
 }
@@ -23,10 +24,8 @@ interface Waiting extends PromiseWithResolvers<void> {
 /** The session of the person, reached through the program that opened the page. */
 export function sessionOverDriver(
   { ask, hear: name }: Names,
-  { connected, framed }: Given,
+  { isLate, connected, framed }: Given,
 ): DocumentSession {
-  // Why: an empty page has no scripts, and every new tab begins with one.
-  const isLate = document.documentElement !== null && location.href !== "about:blank";
   const call = Reflect.get(globalThis, ask) as (text: string) => void;
   const open = new Map<number, Waiting>();
   const listeners = new Set<(push: Push) => void>();
@@ -72,9 +71,9 @@ export function sessionOverDriver(
     }
   }
   Object.defineProperty(globalThis, name, {
+    configurable: true,
     value: (text: string) => take(JSON.parse(text)),
   });
-  addEventListener("focus", ({ target }) => target === globalThis && say({ type: "used" }), true);
 
   return {
     open(hear, signal) {
@@ -82,6 +81,12 @@ export function sessionOverDriver(
       signal.addEventListener("abort", () => listeners.delete(hear), {
         once: true,
       });
+      const use = ({ target }: Event): void => {
+        if (target === globalThis) {
+          say({ type: "used" });
+        }
+      };
+      addEventListener("focus", use, { capture: true, signal });
       say({ type: "open", isLate });
     },
     setWriting: (writing) => say({ type: "writing", ...(writing && { writing }) }),

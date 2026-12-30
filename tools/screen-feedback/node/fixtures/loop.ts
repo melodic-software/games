@@ -1,5 +1,5 @@
 import { execFileSync, spawn } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+import { cpSync, mkdtempSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { text } from "node:stream/consumers";
@@ -11,7 +11,7 @@ import type { Browser, BrowserContext, Page } from "playwright-core";
 import { servePages } from "./pages.ts";
 
 const patienceMilliseconds = 8000;
-const command = join(import.meta.dirname, "..", "..", "commands", "screen-feedback.ts");
+const ownFolder = join(import.meta.dirname, "..", "..");
 
 export interface Told {
   readonly exitCode: number | null;
@@ -36,7 +36,8 @@ export interface Loop {
 }
 
 /** An agent with a folder, and a person with a browser. Both use what they would use in earnest. */
-export async function openLoop(cleanUp: AsyncDisposableStack): Promise<Loop> {
+export async function openLoop(cleanUp: AsyncDisposableStack, tool = ownFolder): Promise<Loop> {
+  const command = join(tool, "commands", "screen-feedback.ts");
   const site = await servePages(cleanUp);
   const folder = mkdtempSync(join(tmpdir(), "feedback-"));
   cleanUp.defer(() => rmSync(folder, { recursive: true, force: true }));
@@ -109,6 +110,16 @@ export async function openLoop(cleanUp: AsyncDisposableStack): Promise<Loop> {
       return { page, answer: await joinAt(path) };
     },
   };
+}
+
+/** A copy of the tool that a test may change. */
+export function copyOfTool(cleanUp: AsyncDisposableStack): string {
+  const home = mkdtempSync(join(tmpdir(), "tool-"));
+  cleanUp.defer(() => rmSync(home, { recursive: true, force: true }));
+  const folder = join(home, "tools", "screen-feedback");
+  cpSync(ownFolder, folder, { recursive: true });
+  symlinkSync(join(ownFolder, "..", "..", "node_modules"), join(home, "node_modules"));
+  return folder;
 }
 
 function isAlive(pid: number): boolean {

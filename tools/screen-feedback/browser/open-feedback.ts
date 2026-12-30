@@ -12,7 +12,7 @@ import {
 import { openDesk } from "./desk/desk.ts";
 import { openHost } from "./desk/host.ts";
 import { keepFocus } from "./desk/keep-focus.ts";
-import { buildWall } from "./desk/wall.ts";
+import { buildWall, openDoor } from "./desk/wall.ts";
 import { pageWorld } from "./places/page-world.ts";
 import { sessionOverDriver } from "./sessions/over-driver.ts";
 import type { PanelSlice, View } from "./slice.ts";
@@ -32,7 +32,8 @@ const isOutermost = window === top;
 function start(left: LeftBehind | undefined): void {
   const over = new AbortController();
   const { signal } = over;
-  const session = sessionOverDriver(NAMES, { connected, framed });
+  const door = openDoor();
+  const session = sessionOverDriver(NAMES, { isLate: door.isLate, connected, framed });
   const holdWorld = pageWorld(NAMES.world);
   const host = openHost(signal);
   const pointing = pointer(host.host, session, signal);
@@ -43,7 +44,7 @@ function start(left: LeftBehind | undefined): void {
   let frames: FramesAround | undefined;
   let isLost = false;
 
-  const { isLeaving } = buildWall({ ...host, takesShortcut, takesKey, takesPointer, signal });
+  const { isLeaving } = buildWall({ ...host, door, takesShortcut, takesKey, takesPointer, signal });
   const desk = isOutermost ? openDesk({ ...host, session, slices }) : undefined;
   const focus = keepFocus({
     root: host.root,
@@ -103,7 +104,8 @@ function start(left: LeftBehind | undefined): void {
   });
 
   function show(): void {
-    if (!known) {
+    // Why: a request of a tool that has left can still run out of time.
+    if (!known || signal.aborted) {
       return;
     }
     const { snapshot, state } = known;
@@ -162,8 +164,8 @@ function start(left: LeftBehind | undefined): void {
     session.open(hear, signal);
   }
   function leave(): LeftBehind {
+    const left = desk?.drafts.leftBehind() ?? { unsaved: [] };
     Reflect.deleteProperty(globalThis, nameOfTool);
-    over.abort();
     holdWorld(false);
     if (view) {
       const { tool: _ended, ...last } = view;
@@ -172,7 +174,9 @@ function start(left: LeftBehind | undefined): void {
     marks.stop();
     desk?.stop();
     host.close();
-    return desk?.drafts.leftBehind() ?? { unsaved: [] };
+    // Why: the focus leaves with the panel, and the wall has to be there for that.
+    over.abort();
+    return left;
   }
 
   Object.defineProperty(globalThis, nameOfTool, {

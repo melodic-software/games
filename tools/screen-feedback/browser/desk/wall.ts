@@ -46,6 +46,33 @@ const onlyStopped: readonly string[] = [
   "mouseenter",
   "mouseleave",
 ];
+const nameOfDoor = "screenFeedbackDoor";
+interface Door {
+  readonly isLate: boolean;
+  readonly types: Set<string>;
+  guard?: ((event: Event) => void) | undefined;
+}
+
+/**
+ * The listeners stay in the world of the tool when a tool leaves, so the next one in the same
+ * document takes their place before the listeners of the page.
+ */
+export function openDoor(): Door {
+  const known = Reflect.get(globalThis, nameOfDoor) as Door | undefined;
+  // Why: an empty page has no scripts, and every new tab begins with one.
+  const isLate = document.documentElement !== null && location.href !== "about:blank";
+  const door = known ?? { isLate, types: new Set() };
+  Reflect.set(globalThis, nameOfDoor, door);
+  for (const type of [...typed, ...pointed, ...onlyStopped].filter((one) => !door.types.has(one))) {
+    door.types.add(type);
+    addEventListener(type, (event) => door.guard?.(event), {
+      capture: true,
+      passive: scrolling.includes(type),
+    });
+  }
+  return door;
+}
+
 const isOfPointer = ({ type }: Event): boolean =>
   (pointed as readonly string[]).includes(type) || scrolling.includes(type);
 
@@ -81,6 +108,7 @@ const keysThatLeave: readonly string[] = ["Tab", "Escape"];
 const pointer = "pointer";
 
 interface Given {
+  readonly door: Door;
   readonly host: HTMLElement;
   readonly root: ShadowRoot;
   readonly takesShortcut: (event: KeyboardEvent) => boolean;
@@ -94,7 +122,15 @@ interface Given {
  * because the tool starts before the page. It stops the event and gives a copy to the tool, whose
  * root is closed.
  */
-export function buildWall({ host, root, takesShortcut, takesKey, takesPointer, signal }: Given) {
+export function buildWall({
+  door,
+  host,
+  root,
+  takesShortcut,
+  takesKey,
+  takesPointer,
+  signal,
+}: Given) {
   const pressedInTool = new Set<string>();
   const leaving = new Set<string>();
   let hadFocus: Element | null = null;
@@ -175,9 +211,10 @@ export function buildWall({ host, root, takesShortcut, takesKey, takesPointer, s
       passOn(event);
     }
   }
-  for (const type of [...typed, ...pointed, ...onlyStopped]) {
-    addEventListener(type, guard, { capture: true, passive: scrolling.includes(type), signal });
-  }
+  door.guard = guard;
+  signal.addEventListener("abort", () => {
+    door.guard = undefined;
+  });
   return {
     isLeaving: (): boolean => leaving.size > 0,
   };

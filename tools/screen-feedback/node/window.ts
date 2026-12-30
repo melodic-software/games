@@ -19,7 +19,8 @@ export interface Shown {
 
 /** The browser that the person works in: one of its own, or one that is already there. */
 export function windowOfPerson({ openTab, changed }: Given) {
-  const scripts = makeScripts();
+  const building = new AsyncDisposableStack();
+  const scripts = makeScripts(renew, building);
   const tabs = new Map<Page, Promise<TabOfPerson>>();
   // Why: the scripts of a page that was there before the tool hear the keys first, and the agent is told so.
   const late = new Set<Page>();
@@ -27,6 +28,11 @@ export function windowOfPerson({ openTab, changed }: Given) {
   let joined: string | undefined;
   let lastUsed: Page | undefined;
 
+  function renew(): void {
+    for (const tab of tabs.values()) {
+      tab.then((one) => one.renew()).catch(tellProblem);
+    }
+  }
   function take(page: Page): Promise<TabOfPerson> {
     const known = tabs.get(page);
     if (known !== undefined) {
@@ -83,6 +89,7 @@ export function windowOfPerson({ openTab, changed }: Given) {
   }
 
   return {
+    ready: scripts.then(() => undefined),
     address: (): string | undefined => lastUsed?.url(),
     isLate: (): boolean => lastUsed !== undefined && late.has(lastUsed),
     canJoin: (join: string): boolean => opened === undefined || joined === join,
@@ -111,6 +118,8 @@ export function windowOfPerson({ openTab, changed }: Given) {
       return { wasOpen: false };
     },
     async close(): Promise<void> {
+      await scripts.catch(() => undefined);
+      await building.disposeAsync();
       await Promise.allSettled([...tabs.values()].map(async (tab) => (await tab).leave()));
       const last = await opened?.catch(() => undefined);
       await last?.cleanUp.disposeAsync();
