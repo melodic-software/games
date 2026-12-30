@@ -108,6 +108,18 @@ describe("planReload", () => {
     }
   });
 
+  it("keeps the name of a default a pattern still allows until the next start, while another removal applies", () => {
+    const previous = edited(
+      (c) => (c.environments.alpha.databases = ["app", "reporting", "sales", "ap*"]),
+    );
+    const next = edited((c) => (c.environments.alpha.databases = ["reporting", "ap*"]));
+    const plan = planReload(previous, next, validate);
+    assert.deepEqual(plan.config.environments.alpha.databases, ["app", "reporting", "ap*"]);
+    assert.deepEqual(rulesOf(plan.applied), [[`${A}/databases`, "database-removed"]]);
+    assert.deepEqual(rulesOf(plan.widening), [[`${A}/databases`, "default-database-changed"]]);
+    assert.deepEqual(plan.held, []);
+  });
+
   it("drops a defaultDatabase that names an added database while the removal applies and the addition waits", () => {
     const previous = edited((c) => (c.environments.alpha.defaultDatabase = "app"));
     const next = edited((c) => {
@@ -448,7 +460,11 @@ const widerReads = (mine, theirs) =>
     ["expect", theirs.entry.expect !== undefined && mine.entry.expect === undefined],
     [
       "databases",
-      mine.entry.databases.some((database) => !theirs.entry.databases.includes(database)),
+      mine.entry.databases.some(
+        (item) =>
+          !theirs.entry.databases.includes(item) &&
+          (isPattern(item) || !compileAllowList(theirs.entry.databases)(item)),
+      ),
     ],
     ...LIMITS.map((key) => [key, mine.limits[key] > theirs.limits[key]]),
   ]);
@@ -631,7 +647,7 @@ function appliedValue(previous, candidate, config, pointer, waits) {
     const kept = value.filter((item) => inForce.includes(item));
     const entry = previous.environments[segmentsOf(pointer)[1]];
     return defaultMoves(entry, { ...entry, databases: kept })
-      ? inForce.filter((item) => kept.includes(item))
+      ? inForce.filter((item) => kept.includes(item) || item === resolvedDefault(entry))
       : kept;
   }
   const list = valueAt(config, pointer.replace(/defaultDatabase$/, "databases"));

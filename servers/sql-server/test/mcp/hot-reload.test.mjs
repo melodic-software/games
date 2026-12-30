@@ -176,6 +176,21 @@ describe("apply_config writes only narrowing changes", () => {
     await s.stop();
   });
 
+  it("refuses removing the name of a default a pattern still allows with config-widening and leaves the file unchanged", async () => {
+    const s = start({
+      config: edited((c) => (c.environments.alpha.databases = ["app", "reporting", "ap*"])),
+    });
+    const { fingerprint } = await s.describe();
+    await refusedAsWidening(
+      s,
+      edited((c) => (c.environments.alpha.databases = ["reporting", "ap*"])),
+      fingerprint,
+      [["/environments/alpha/databases", "default-database-changed"]],
+    );
+    assert.equal((await s.describe()).fingerprint, fingerprint, "the config in force is unchanged");
+    await s.stop();
+  });
+
   it("applies a narrowing change that removes a database: the file holds it and the database refuses on the next call", async () => {
     const s = start();
     const fingerprint = (await s.describe()).fingerprint;

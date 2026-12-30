@@ -101,35 +101,46 @@ const writeLimit = (key) => (_before, _after, context) => {
 };
 
 const REMOVED = [NARROWING, "database-removed"];
+const ADDED = [WIDENING, "database-added"];
 const DEFAULT_MOVED = [WIDENING, "default-database-changed"];
 
 const keptInOrder = (databases, list) => databases.filter((item) => list.includes(item));
 
-function reorderMovesDefault(entry, after) {
+function movesAllowedDefault(entry, after) {
   const inForce = resolvedDefault(entry);
   if (inForce !== undefined && !compileAllowList(after)(inForce)) {
     return false;
   }
+  const moved = resolvedDefault({ ...entry, databases: after });
   const removedOnly = { ...entry, databases: keptInOrder(entry.databases, after) };
-  return resolvedDefault(removedOnly) !== resolvedDefault({ ...entry, databases: after });
+  return (
+    moved !== resolvedDefault(removedOnly) ||
+    (inForce !== undefined && moved !== undefined && moved !== inForce)
+  );
+}
+
+function narrowedDatabases(entry, list) {
+  const kept = keptInOrder(list, entry.databases);
+  if (!movesAllowedDefault(entry, kept)) {
+    return kept;
+  }
+  const inForce = resolvedDefault(entry);
+  return entry.databases.filter((item) => list.includes(item) || item === inForce);
 }
 
 function databases(before, after, { previous, next, segments }) {
   const entry = previous.environments[segments[1]];
+  const lacksOneOf = (list) => before.some((item) => !list.includes(item));
   const added = after.some((item) => !before.includes(item));
-  if (before.some((item) => !after.includes(item))) {
-    if (added) {
-      return [REMOVED, [WIDENING, "database-added"]];
-    }
-    return reorderMovesDefault(entry, after) ? [REMOVED, DEFAULT_MOVED] : REMOVED;
-  }
-  if (added) {
-    return [WIDENING, "database-added"];
-  }
   const moved =
-    reorderMovesDefault(entry, after) ||
-    resolvedDefault(entry) !== resolvedDefault(next.environments[segments[1]]);
-  return moved ? DEFAULT_MOVED : REMOVED;
+    movesAllowedDefault(entry, after) ||
+    (!lacksOneOf(after) &&
+      resolvedDefault(entry) !== resolvedDefault(next.environments[segments[1]]));
+  if (!added && !moved) {
+    return REMOVED;
+  }
+  const widens = added ? ADDED : DEFAULT_MOVED;
+  return lacksOneOf(narrowedDatabases(entry, after)) ? [REMOVED, widens] : widens;
 }
 
 function defaultDatabase(_before, _after, { previous, next, segments }) {
@@ -518,11 +529,8 @@ const ENVIRONMENTS_REPLACED =
 
 const NARROWING_PART = {
   "database-removed": (list, entry) => {
-    const kept = keptInOrder(list, entry.databases);
-    if (kept.length === 0) {
-      return CLOSE;
-    }
-    return reorderMovesDefault(entry, kept) ? keptInOrder(entry.databases, list) : kept;
+    const kept = narrowedDatabases(entry, list);
+    return kept.length === 0 ? CLOSE : kept;
   },
   "default-database-removed": (name, entry) =>
     name !== undefined && compileAllowList(entry.databases)(name) ? name : undefined,

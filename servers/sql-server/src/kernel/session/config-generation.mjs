@@ -2,6 +2,7 @@ import { effectiveSettings } from "../config/defaults.mjs";
 import { ConfigError } from "../config/model.mjs";
 import { bindAllowList, bindReload, reloadProblems } from "../config/registration.mjs";
 import { classifyConfigDiff, planReload } from "../policy/config-diff.mjs";
+import { compileAllowList, resolvedDefault } from "../policy/patterns.mjs";
 import { anyFenceRefusal, resolveFences } from "../policy/project-fence.mjs";
 import { ToolInputError } from "../policy/refusals.mjs";
 import { configFingerprint, fileFingerprint } from "./config-fingerprint.mjs";
@@ -70,12 +71,42 @@ function retireRoleIfChanged(name, old, next, role, retire) {
   }
 }
 
-function buildPendingState(plan, fingerprint, nowMs) {
+function buildDatabaseChanges(plan, config, environments, pending) {
+  const waiting = pointers(plan.widening);
+  const removals = pointers(plan.applied.filter(({ rule }) => rule === "database-removed"));
+  const changes = new Map();
+  for (const name of environments) {
+    const [entry, wanted] = [plan.config?.environments[name], config.environments[name]];
+    const list = `/environments/${name}/databases`;
+    const listWaits = waiting.includes(list);
+    if (
+      entry === undefined ||
+      wanted === undefined ||
+      !(listWaits || waiting.includes(`/environments/${name}/defaultDatabase`))
+    ) {
+      continue;
+    }
+    const next = resolvedDefault(wanted);
+    const moves =
+      next !== undefined &&
+      next !== resolvedDefault(entry) &&
+      compileAllowList(entry.databases)(next);
+    changes.set(name, {
+      removed:
+        listWaits && (removals.includes(list) || Boolean(pending?.databases.get(name)?.removed)),
+      ...(moves ? { nextDefault: next } : {}),
+    });
+  }
+  return changes;
+}
+
+function buildPendingState(plan, databases, fingerprint, nowMs) {
   if (plan.widening.length + plan.held.length === 0) {
     return undefined;
   }
   return {
     keys: pointers(plan.widening),
+    databases,
     held: pointers(plan.held),
     ...(plan.reason === undefined ? {} : { reason: plan.reason }),
     fingerprint,
@@ -98,16 +129,31 @@ function buildReloadNamedFields(plan, pending) {
   return named;
 }
 
-function heldNextMessage(pending, hasClosed) {
+function databaseChangeMessage(environment, { removed, nextDefault }) {
+  const said = [
+    ...(removed ? ["the removal from databases is in force"] : []),
+    ...(nextDefault === undefined
+      ? []
+      : [
+          `from the next server start (an /mcp reconnect) a call that names no database runs in ${nextDefault}`,
+        ]),
+  ];
+  return said.length === 0 ? [] : [`in environment ${environment} ${said.join(" and ")}`];
+}
+
+function heldNextMessage(pending, closed) {
   const next = [];
   if (pending !== undefined) {
     next.push(
       pending.held.length === 0
         ? "the keys in widening widen access, so they wait for the next server start (an /mcp reconnect); every other key of the change is in force"
         : "the keys in widening widen access, and the keys in narrowingHeld wait with them for the reason given, until the next server start (an /mcp reconnect); every other key of the change is in force",
+      ...[...pending.databases]
+        .filter(([environment]) => !closed.has(environment))
+        .flatMap(([environment, change]) => databaseChangeMessage(environment, change)),
     );
   }
-  if (hasClosed) {
+  if (closed.size > 0) {
     next.push(
       "each environment in closed refuses every call until the next server start (an /mcp reconnect), for the reason given; a later change does not reopen it",
     );
@@ -126,7 +172,7 @@ function buildConfigHeldNote({ generation, inForce, pending, closed, closedSince
   }
   held.fingerprint = pending?.fingerprint ?? inForce?.fingerprint;
   held.since = pending?.since ?? closedSince;
-  held.next = heldNextMessage(pending, closed.size > 0);
+  held.next = heldNextMessage(pending, closed);
   return held;
 }
 
@@ -337,7 +383,8 @@ export function createConfigGenerations({
     }
     invalid = undefined;
     const plan = planReload(inForce?.config, config, problemOf);
-    pending = buildPendingState(plan, fingerprint, clock.now());
+    const databases = buildDatabaseChanges(plan, config, launch.environments, pending);
+    pending = buildPendingState(plan, databases, fingerprint, clock.now());
     const held = pending !== undefined;
     const named = buildReloadNamedFields(plan, pending);
     if (plan.applied.length === 0) {

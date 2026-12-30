@@ -150,6 +150,8 @@ const EDITS = [
       ["sales", "app", "reporting"],
       ["reporting", "app"],
       ["sales", "extra", "app"],
+      ["app", "reporting", "ap*"],
+      ["reporting", "ap*"],
       ["app"],
       ["reporting"],
     ]);
