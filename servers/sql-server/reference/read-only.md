@@ -4,21 +4,16 @@ The read-only database principal you create is the guarantee. A registration on 
 write is not read-only, whatever the reject list does. A **guarantee** holds whatever SQL the agent
 sends; a **heuristic** holds only until the agent's SQL undoes or evades it.
 
-| Control | Label | In this release |
-| --- | --- | --- |
-| Read-only principal (a login or Entra identity with read grants only) | guarantee | You create it |
-| Request timeout | guarantee | `src/kernel/session/session.mjs` |
-| Per-call time budget over queue, credentials, connect and the request | guarantee | `src/kernel/session/pool-registry.mjs`, `src/kernel/session/session.mjs` |
-| Streaming row cap and result-size bound with prompt cancel | guarantee | `src/kernel/session/session.mjs` |
-| Server identity check (`expect`) in the first batch | guarantee | `src/kernel/session/session.mjs` |
-| Transaction check after each call (`@@TRANCOUNT` above 0 discards the connection) | guarantee | `src/kernel/session/session.mjs` |
-| Rollback guard before each call (`IF @@TRANCOUNT > 0 ROLLBACK`) | guarantee | `src/kernel/session/session.mjs` |
-| Discard the connection after a timeout, cancel or error | guarantee | `src/kernel/session/session.mjs` |
-| `SET XACT_ABORT ON` per call | heuristic | `src/kernel/session/session.mjs` |
-| Pinned isolation (`READ COMMITTED`) per call | heuristic | `src/kernel/session/session.mjs` |
-| `SET LOCK_TIMEOUT` and `SET DEADLOCK_PRIORITY` per call | heuristic | `src/kernel/session/session.mjs` |
-| `OPTION (MAXDOP, MAX_GRANT_PERCENT)` appended to each query when configured | heuristic | `src/features/read/tools.mjs` |
-| Single-statement reject list | heuristic | `src/features/read/statement.mjs` |
+| Control | Label |
+| --- | --- |
+| Read-only principal (a login or Entra identity with read grants only) | guarantee (you create it) |
+| Request timeout & per-call wall-clock budget | guarantee |
+| Streaming row cap and result-size bound with prompt cancel | guarantee |
+| Server identity check (`expect`) in the first batch | guarantee |
+| Transaction check after each call (`@@TRANCOUNT > 0` discards connection) & rollback guard before each call | guarantee |
+| Discard the connection after a timeout, cancel, or error | guarantee |
+| `SET XACT_ABORT ON`, pinned `READ COMMITTED`, `SET LOCK_TIMEOUT`, `SET DEADLOCK_PRIORITY`, `OPTION (MAXDOP, MAX_GRANT_PERCENT)` | heuristic |
+| Single-statement reject list | heuristic |
 
 ## The executor
 
@@ -101,34 +96,7 @@ with a tool error saying so. The workspace lockfile pins their dependency tree.
 
 ## The reject list
 
-`checkStatement(sql)` accepts one `SELECT`, optionally led by `WITH`, and refuses every other
-statement kind. Inside the query it refuses `INTO`, a user `OPTION (...)`, `OPENROWSET`,
-`OPENQUERY`, `OPENDATASOURCE` and the lock hints `HOLDLOCK`, `SERIALIZABLE`, `REPEATABLEREAD`,
-`UPDLOCK`, `XLOCK`, `PAGLOCK`, `TABLOCK` and `TABLOCKX`. It also refuses the character-conversion
-calls `CHAR(...)`, `NCHAR(...)` and `ASCII(...)` (a `CHAR(10)` type after `AS` or as the first
-argument of `CONVERT` or `TRY_CONVERT` stays accepted), the `HOST_NAME()` and `USER_NAME()` calls
-(`SUSER_NAME()` and `SUSER_SNAME()` stay accepted), and every `@@` global other than
-`@@SERVERNAME`, `@@VERSION` and `@@SPID`. It refuses a word that starts a second statement after a
-complete `SELECT`, a reserved keyword no `SELECT` uses, `NEXT VALUE FOR`, a four-part (linked
-server) name, the table-valued functions that read files or shares (`fn_get_audit_file`,
-`fn_trace_gettable`, `fn_xe_file_target_read_file`, `dm_os_enumerate_filesystem` and the like), a
-string holding a UNC path, a number joined to a word (`1.e0EXEC`), a parenthesized query after a
-complete term, a brace (an ODBC escape), a lone colon (a label), a bare `$` or `\`, a control
-character or a lone carriage return outside a string, any non-ASCII character outside a string
-literal or a comment, and a delimited name holding anything but printable ASCII. Names that
-compile text or reach a file, a share or another host (`sp_executesql`, `sp_describe_...`,
-`sp_OA...`, `fn_xe_...`, `fn_trace_...`, `dm_exec_describe_first_result_set...` and the like) and
-any `xp_` name are refused by prefix. A bracketed or quoted name of a refused
-function, lock hint or `OPEN...` function is refused like the bare word. It reads tokens, so a keyword inside a
-comment, a string literal or a bracketed or quoted identifier does not count. A column named like
-a refused word must be bracketed, as in `[TABLOCK]`.
-
-The list is a heuristic because it reads only the text of the query, not what a name stands for. It
-refuses every four-part name, a `db.schema.table.column` reference included, but it accepts
-`SELECT * FROM dbo.Orders` even when `dbo.Orders` is a view or a synonym over a linked server. That
-remote read runs under the linked server's login mapping, which can be more privileged than your
-read-only principal, so that principal bounds it only when no linked server maps it to a remote
-login.
+`checkStatement(sql)` (see `src/features/read/statement.mjs`) is an early single-`SELECT` heuristic, never the read-only guarantee. Because it reads only query text and not database metadata, it refuses syntactic four-part names (`db.schema.table.column` included) yet accepts `SELECT * FROM dbo.Orders` even when `dbo.Orders` is a view or synonym over a linked server. That remote read runs under the linked server's login mapping, which can be more privileged than your read-only principal, so that principal bounds it only when no linked server maps it to a remote login.
 
 ## Limits of the guarantees
 

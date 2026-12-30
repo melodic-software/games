@@ -207,7 +207,7 @@ export const SCRIPT_TOOLS = [
         "each database gained, error-free completion and the shape of each result set) equals the dry run's; otherwise it rolls back with " +
         "rolled-back-signature-mismatch and both signatures. The signature cannot see a change of values that writes the same number of log records. " +
         "The token is good once, consumed when presented, and is refused for another script, environment, database, server, login or config. " +
-        SCRIPT_REFUSALS +
+        "Enforces the same opt-in, static, and module rules as script_dry_run. " +
         "An error whose code is unknown means a batch was sent and whether anything committed is not known: read the database before running it again.",
       inputSchema: {
         type: "object",

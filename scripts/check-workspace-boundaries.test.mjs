@@ -27,6 +27,15 @@ function makeFixtureRepo(files) {
   return root;
 }
 
+function pkgJson(name, extra = {}) {
+  return JSON.stringify({
+    name,
+    type: "module",
+    exports: { ".": "./src/index.ts" },
+    ...extra,
+  });
+}
+
 describe("workspace architecture boundaries", () => {
   it("passes cleanly across all packages and servers in the live repository", () => {
     const result = checkWorkspaceBoundaries(REPO_ROOT);
@@ -37,10 +46,10 @@ describe("workspace architecture boundaries", () => {
 
   it("rejects relative imports that escape a workspace boundary", () => {
     const root = makeFixtureRepo({
-      "servers/alpha/package.json": JSON.stringify({ name: "@org/alpha" }),
+      "servers/alpha/package.json": pkgJson("@org/alpha"),
       "servers/alpha/src/index.ts":
         'import { x } from "../../beta/src/secret.ts";\nexport { x };\n',
-      "servers/beta/package.json": JSON.stringify({ name: "@org/beta" }),
+      "servers/beta/package.json": pkgJson("@org/beta", { exports: { ".": "./src/secret.ts" } }),
       "servers/beta/src/secret.ts": "export const x = 1;\n",
     });
     const result = checkWorkspaceBoundaries(root);
@@ -50,17 +59,15 @@ describe("workspace architecture boundaries", () => {
 
   it("rejects packages importing servers and servers importing sibling servers", () => {
     const root = makeFixtureRepo({
-      "packages/shared/package.json": JSON.stringify({
-        name: "@org/shared",
+      "packages/shared/package.json": pkgJson("@org/shared", {
         dependencies: { "@org/alpha": "*" },
       }),
       "packages/shared/src/index.ts": 'import "@org/alpha";\n',
-      "servers/alpha/package.json": JSON.stringify({
-        name: "@org/alpha",
+      "servers/alpha/package.json": pkgJson("@org/alpha", {
         dependencies: { "@org/beta": "*" },
       }),
       "servers/alpha/src/index.ts": 'import "@org/beta";\n',
-      "servers/beta/package.json": JSON.stringify({ name: "@org/beta" }),
+      "servers/beta/package.json": pkgJson("@org/beta"),
       "servers/beta/src/index.ts": "export const ok = true;\n",
     });
     const result = checkWorkspaceBoundaries(root);
@@ -71,9 +78,9 @@ describe("workspace architecture boundaries", () => {
 
   it("rejects undeclared workspace package imports in non-test source files", () => {
     const root = makeFixtureRepo({
-      "packages/shared/package.json": JSON.stringify({ name: "@org/shared" }),
+      "packages/shared/package.json": pkgJson("@org/shared"),
       "packages/shared/src/index.ts": "export const ok = true;\n",
-      "servers/alpha/package.json": JSON.stringify({ name: "@org/alpha", dependencies: {} }),
+      "servers/alpha/package.json": pkgJson("@org/alpha", { dependencies: {} }),
       "servers/alpha/src/index.ts": 'import { ok } from "@org/shared";\nexport { ok };\n',
       "servers/alpha/src/index.test.ts": 'import { ok } from "@org/shared";\nexport { ok };\n',
     });
@@ -84,8 +91,8 @@ describe("workspace architecture boundaries", () => {
 
   it("catches forbidden side-effect and dynamic imports mixed with named imports", () => {
     const root = makeFixtureRepo({
-      "servers/alpha/package.json": JSON.stringify({
-        name: "@org/alpha",
+      "servers/alpha/package.json": pkgJson("@org/alpha", {
+        exports: { ".": "./src/side-effect.ts" },
         dependencies: { "@org/beta": "*" },
       }),
       "servers/alpha/src/side-effect.ts": [
@@ -100,7 +107,8 @@ describe("workspace architecture boundaries", () => {
         'export { readFileSync } from "node:fs";',
         "",
       ].join("\n"),
-      "servers/beta/package.json": JSON.stringify({ name: "@org/beta" }),
+      "servers/beta/package.json": pkgJson("@org/beta"),
+      "servers/beta/src/index.ts": "export const ok = true;\n",
       "servers/beta/src/secret.ts": "export const x = 1;\n",
     });
     const result = checkWorkspaceBoundaries(root);
@@ -112,5 +120,72 @@ describe("workspace architecture boundaries", () => {
       result.violations.some((v) => v.includes("dynamic.ts") && v.includes("escaping workspace")),
     );
     assert.ok(result.violations.some((v) => v.includes("dynamic.ts") && v.includes("@org/beta")));
+  });
+
+  it("enforces zero runtime dependencies and ./sdk isolation on packages/mcp-skills", () => {
+    const root = makeFixtureRepo({
+      "packages/mcp-skills/package.json": pkgJson("@org/mcp-skills", {
+        dependencies: { zod: "^4.0.0" },
+      }),
+      "packages/mcp-skills/src/index.ts":
+        'import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";\nexport { McpServer };\n',
+      "packages/mcp-skills/src/sdk-adapter.ts":
+        'import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";\nexport { McpServer };\n',
+    });
+    const result = checkWorkspaceBoundaries(root);
+    assert.equal(result.violations.length, 2);
+    assert.ok(result.violations.some((v) => v.includes("must keep zero runtime dependencies")));
+    assert.ok(
+      result.violations.some(
+        (v) =>
+          v.includes("packages/mcp-skills/src/index.ts") &&
+          v.includes("isolated to packages/mcp-skills/src/sdk-adapter.ts"),
+      ),
+    );
+  });
+
+  it("rejects direct node:fs or node:child_process imports inside harness-registrar adapters", () => {
+    const root = makeFixtureRepo({
+      "packages/harness-registrar/package.json": pkgJson("@org/harness-registrar"),
+      "packages/harness-registrar/src/index.ts": "export const ok = true;\n",
+      "packages/harness-registrar/src/adapters/codex.ts":
+        'import { execFile } from "node:child_process";\nimport { readFileSync } from "node:fs";\nexport { execFile, readFileSync };\n',
+    });
+    const result = checkWorkspaceBoundaries(root);
+    assert.equal(result.violations.length, 2);
+    assert.ok(
+      result.violations.some(
+        (v) => v.includes("node:child_process") && v.includes("FsPort/ExecPort"),
+      ),
+    );
+    assert.ok(
+      result.violations.some((v) => v.includes("node:fs") && v.includes("FsPort/ExecPort")),
+    );
+  });
+
+  it("enforces publish-ready ESM type and explicit existing exports", () => {
+    const root = makeFixtureRepo({
+      "servers/alpha/package.json": JSON.stringify({
+        name: "@org/alpha",
+        exports: { ".": { import: "./dist/missing.js" } },
+      }),
+      "servers/alpha/dist/other.js": "export const ok = true;\n",
+      "servers/alpha/src/index.ts": "export const ok = true;\n",
+    });
+    const result = checkWorkspaceBoundaries(root);
+    assert.equal(result.violations.length, 2);
+    assert.ok(result.violations.some((v) => v.includes('"type": "module"')));
+    assert.ok(result.violations.some((v) => v.includes('./dist/missing.js" does not exist')));
+  });
+
+  it("rejects direct process.stdout access in non-CLI server runtime modules", () => {
+    const root = makeFixtureRepo({
+      "servers/alpha/package.json": pkgJson("@org/alpha"),
+      "servers/alpha/src/index.ts": 'process.stdout.write("debug\\n");\n',
+      "servers/alpha/src/index.test.ts": 'process.stdout.write("ok\\n");\n',
+    });
+    const result = checkWorkspaceBoundaries(root);
+    assert.equal(result.violations.length, 1);
+    assert.match(result.violations[0], /MCP stdio JSON-RPC framing stays uncorrupted/);
   });
 });
