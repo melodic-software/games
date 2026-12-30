@@ -18,11 +18,14 @@ import type { SqlSession, StatementResult } from "./session.ts";
 
 const isTrue = (value: unknown): boolean => value === 1 || value === true;
 
+const lastRowOf = (result: StatementResult | undefined): unknown[] | undefined =>
+  (result?.resultSets.at(-1) ?? result)?.rows.at(-1);
+
 function isMatchedVerdict(result: StatementResult, expectedRows: number): boolean {
   if (result.truncated) {
     return false;
   }
-  const verdict = result.rows.at(-1);
+  const verdict = lastRowOf(result);
   return verdict?.length === 2 && isTrue(verdict[0]) && Number(verdict[1]) === expectedRows;
 }
 
@@ -153,7 +156,7 @@ export async function runWrite(
       ),
     };
   }
-  const verdict = verdictSet?.rows.at(-1);
+  const verdict = lastRowOf(verdictSet);
   if (verdict?.length !== 2) {
     return {
       outcome: "unknown",
@@ -166,7 +169,7 @@ export async function runWrite(
   }
   const matched = isTrue(verdict[0]);
   const affected = Number(verdict[1]);
-  const didCommit = isTrue(commitSet?.rows.at(-1)?.[0]);
+  const didCommit = isTrue(lastRowOf(commitSet)?.[0]);
   if (matched && affected === input.expectedRows && didCommit) {
     return { outcome: "committed", rowCount: affected };
   }

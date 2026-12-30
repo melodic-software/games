@@ -8,7 +8,8 @@ import {
   listObjectsSql,
   listSchemasSql,
 } from "../core/catalog-sql.ts";
-import { OutcomeError } from "../core/outcomes.ts";
+import { OutcomeError, ToolInputError } from "../core/outcomes.ts";
+import { applyQueryHints } from "../core/query-hints.ts";
 import type { SqlSession, StatementResult } from "./session.ts";
 
 const byCodeUnit = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
@@ -178,6 +179,12 @@ export async function runDescribeObject(
   };
 }
 
+export interface QueryResultSet {
+  readonly columns: string[];
+  readonly rows: unknown[][];
+  readonly rowCount: number;
+}
+
 export async function runQuery(
   session: SqlSession,
   database: string,
@@ -187,10 +194,18 @@ export async function runQuery(
   readonly columns: string[];
   readonly rows: unknown[][];
   readonly rowCount: number;
+  readonly resultSets?: readonly QueryResultSet[];
   readonly truncated: boolean;
   readonly truncatedBy?: "rows" | "chars" | undefined;
 }> {
-  const [result] = await session.run(database, [{ sql }], {
+  const hinted = applyQueryHints(sql, session.binding.limits);
+  if (!hinted.ok) {
+    throw new ToolInputError(`cannot apply query limits: ${hinted.reason}`, {
+      code: "statement-refused",
+      environment: session.binding.environment,
+    });
+  }
+  const [result] = await session.run(database, [{ sql: hinted.sql }], {
     signal,
     charBound: {
       max: session.maxResultChars,
@@ -204,13 +219,24 @@ export async function runQuery(
         }).length,
     },
   });
-  const cols = result?.columns ?? [];
-  const rows = result?.rows ?? [];
+  const sets = result?.resultSets ?? [];
+  const first = sets[0];
+  const cols = first?.columns ?? result?.columns ?? [];
+  const rows = first?.rows ?? result?.rows ?? [];
   const truncated = Boolean(result?.truncated);
   return {
     columns: cols,
     rows,
     rowCount: rows.length,
+    ...(sets.length > 1
+      ? {
+          resultSets: sets.map((set) => ({
+            columns: set.columns,
+            rows: set.rows,
+            rowCount: set.rows.length,
+          })),
+        }
+      : {}),
     truncated,
     ...(truncated ? { truncatedBy: result?.truncatedBy ?? "rows" } : {}),
   };

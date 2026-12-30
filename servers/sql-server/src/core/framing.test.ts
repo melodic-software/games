@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
+import { writesAcrossDatabases } from "./cross-database.ts";
 import {
   COMMIT_BATCH,
   type DmlKind,
@@ -11,6 +12,7 @@ import {
   revertBatch,
   writeBatch,
 } from "./framing.ts";
+import { tokenizeSql } from "./sql-lexer.ts";
 
 function mulberry32(seed: number): () => number {
   let state = seed >>> 0;
@@ -200,5 +202,99 @@ describe("single-DML framing narrow-PBT", () => {
     assert.ok(COMMIT_BATCH.includes("COMMIT TRANSACTION"));
     assert.ok(impersonateBatch("app'reader").includes("N'app''reader'"));
     assert.ok(revertBatch("app]db", "0x01").includes("[app]]db]"));
+  });
+
+  it("reads bracketed and double-quoted names identically to plain names in every statement", () => {
+    const crossDbStatements = [
+      "INSERT INTO zeta_db.dbo.zeta_t (a) VALUES (1)",
+      "UPDATE zeta_db.dbo.zeta_t SET a = 1",
+      "DELETE FROM zeta_db.dbo.zeta_t WHERE a = 1",
+      "MERGE INTO zeta_db.dbo.zeta_t AS tgt USING dbo.src AS s ON tgt.id = s.id WHEN MATCHED THEN DELETE",
+      "UPDATE t SET a = 1 FROM zeta_db.dbo.zeta_t AS t",
+      "DELETE t FROM zeta_db.dbo.zeta_t AS t",
+      "WITH c AS (SELECT * FROM zeta_db.dbo.zeta_t) UPDATE c SET a = 1",
+      "SELECT * INTO zeta_db.dbo.zeta_t FROM dbo.src",
+      "CREATE TABLE zeta_db.dbo.zeta_t (id int)",
+      "ALTER TABLE zeta_db.dbo.zeta_t ADD x int",
+      "DROP TABLE IF EXISTS zeta_db.dbo.zeta_t",
+      "TRUNCATE TABLE zeta_db.dbo.zeta_t",
+      "DROP SEQUENCE IF EXISTS zeta_db.dbo.zeta_seq",
+      "DROP EXTERNAL TABLE zeta_db.dbo.zeta_ext",
+      "CREATE INDEX ix_z ON zeta_db.dbo.zeta_t (id)",
+      "CREATE SYNONYM dbo.local_syn FOR zeta_db.dbo.zeta_t",
+      "SELECT NEXT VALUE FOR zeta_db.dbo.zeta_seq",
+      "RECEIVE TOP (1) * FROM zeta_db.dbo.zeta_q",
+      "DBCC CHECKIDENT (zeta_db.dbo.zeta_t, RESEED, 0)",
+      "CREATE VIEW dbo.v AS SELECT * FROM zeta_db.dbo.zeta_t",
+    ];
+    const plain = /(?<!['[])zeta_db\.dbo\.(\w+)/g;
+    const isCrossDb = (sql: string): boolean => {
+      const lexed = tokenizeSql(sql);
+      assert.ok("tokens" in lexed, `must tokenize: ${sql}`);
+      return writesAcrossDatabases(lexed.tokens);
+    };
+    const variants = (text: string): string[] => [
+      text,
+      text.replace(plain, "[zeta_db].[dbo].[$1]"),
+      text.replace(plain, '"zeta_db"."dbo"."$1"'),
+      text.replace(plain, '[zeta_db].dbo."$1"'),
+    ];
+    for (const sql of crossDbStatements.flatMap(variants)) {
+      assert.equal(isCrossDb(sql), true, `cross-db must refuse: ${sql}`);
+    }
+    for (const sql of [
+      "DBCC CHECKIDENT ('zeta_db..zeta_t')",
+      "DBCC CHECKIDENT (N'zeta_db..zeta_t')",
+      "DBCC CHECKIDENT ([zeta_db].dbo.zeta_t, RESEED, 0)",
+      "DBCC CHECKIDENT ([zeta_db]..[zeta_t])",
+      'DBCC CHECKIDENT ("zeta_db".."zeta_t")',
+    ]) {
+      assert.equal(isCrossDb(sql), true, `DBCC cross-db must refuse: ${sql}`);
+    }
+    for (const sql of [
+      "DBCC CHECKIDENT ('dbo.orders')",
+      "DBCC CHECKIDENT ([orders]); DBCC CHECKIDENT ([dbo].[orders], RESEED, 0)",
+      'DBCC CHECKIDENT ("orders"); DBCC CHECKIDENT ("dbo"."orders", RESEED, 0)',
+      "DROP SEQUENCE IF EXISTS dbo.orders_seq; DROP EXTERNAL TABLE dbo.orders_ext",
+      "UPDATE [dbo].[orders] SET a = 1",
+      'DELETE FROM "dbo"."orders" WHERE id = 1',
+      'INSERT INTO [dbo]."orders" (a) VALUES (1)',
+    ]) {
+      assert.equal(isCrossDb(sql), false, `in-database name must pass: ${sql}`);
+    }
+  });
+
+  it("refuses cross-database DML in prepareWrite across plain, bracketed, quoted, and mixed forms", () => {
+    const plain = /(?<!['[])zeta_db\.dbo\.(\w+)/g;
+    const dmlStatements = [
+      "INSERT INTO zeta_db.dbo.zeta_t (a) VALUES (1)",
+      "UPDATE zeta_db.dbo.zeta_t SET a = 1",
+      "DELETE FROM zeta_db.dbo.zeta_t WHERE a = 1",
+      "MERGE INTO zeta_db.dbo.zeta_t AS tgt USING dbo.src AS s ON tgt.id = s.id WHEN MATCHED THEN DELETE",
+      "UPDATE t SET a = 1 FROM zeta_db.dbo.zeta_t AS t",
+      "DELETE t FROM zeta_db.dbo.zeta_t AS t",
+      "WITH c AS (SELECT * FROM zeta_db.dbo.zeta_t) UPDATE c SET a = 1",
+    ];
+    const forms = dmlStatements.flatMap((dml) => [
+      dml,
+      dml.replace(plain, "[zeta_db].[dbo].[$1]"),
+      dml.replace(plain, '"zeta_db"."dbo"."$1"'),
+      dml.replace(plain, "[zeta_db]..[$1]"),
+    ]);
+    for (const form of forms) {
+      const prepared = prepareWrite(form, 1);
+      assert.equal(prepared.ok, false, `prepareWrite must refuse cross-db: ${form}`);
+      if (!prepared.ok) {
+        assert.match(prepared.reason, /cross-database-write/);
+      }
+    }
+    for (const okDml of [
+      "UPDATE [dbo].[orders] SET a = 1",
+      'UPDATE "dbo"."orders" SET a = 1',
+      'INSERT INTO [dbo]."orders" (a) VALUES (1)',
+      "DELETE FROM [orders] WHERE id = 1",
+    ]) {
+      assert.equal(prepareWrite(okDml, 1).ok, true, `prepareWrite must accept: ${okDml}`);
+    }
   });
 });

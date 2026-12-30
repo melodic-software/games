@@ -443,4 +443,182 @@ describe("end-to-end tool execution via fake SQL driver", () => {
     });
     assert.equal(ranAfterAbort, false);
   });
+
+  it("applies limits.maxDop and limits.maxGrantPercent to query and keeps multiple result sets separate", async () => {
+    const seenQueries: string[] = [];
+    const config = parseConfig({
+      schemaVersion: 1,
+      environments: {
+        dev: {
+          server: "db.example.test",
+          databases: ["app"],
+          expect: { serverName: "srv-dev", engineEdition: 3 },
+          auth: { type: "sql-login", user: { env: "RO_U" }, password: { env: "RO_P" } },
+          limits: { rowCap: 10, maxDop: 2, maxGrantPercent: 25 },
+        },
+      },
+    });
+    const driver = createFakeDriver((sql, opts) => {
+      seenQueries.push(sql);
+      if (sql.includes("AS first")) {
+        opts.onColumns?.(["first"]);
+        opts.onRow?.([1]);
+        opts.onColumns?.(["second", "third"]);
+        opts.onRow?.([2, 3]);
+        return;
+      }
+      opts.onColumns?.(["id"]);
+      opts.onRow?.([42]);
+    });
+    const instance = createSqlServer({
+      config,
+      driver,
+      resolveAuth: async () => ({
+        type: "default",
+        options: { userName: "u", password: ["syn", "pass"].join("-") },
+      }),
+    });
+    const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+    const client = new Client({ name: "multi-set-test", version: "1.0.0" });
+    await Promise.all([instance.server.connect(serverTransport), client.connect(clientTransport)]);
+
+    try {
+      const textOf = (res: Awaited<ReturnType<Client["callTool"]>>): string =>
+        (res.content as Array<{ text: string }>)[0]?.text ?? "";
+
+      const multiRes = await client.callTool({
+        name: "query",
+        arguments: { sql: "SELECT 1 AS first; SELECT 2 AS second, 3 AS third;" },
+      });
+      assert.equal(multiRes.isError, undefined);
+      const multiJson = JSON.parse(textOf(multiRes)) as {
+        columns: string[];
+        rows: unknown[][];
+        rowCount: number;
+        resultSets: Array<{ columns: string[]; rows: unknown[][]; rowCount: number }>;
+        truncated: boolean;
+      };
+      assert.deepEqual(multiJson, {
+        columns: ["first"],
+        rows: [[1]],
+        rowCount: 1,
+        resultSets: [
+          { columns: ["first"], rows: [[1]], rowCount: 1 },
+          { columns: ["second", "third"], rows: [[2, 3]], rowCount: 1 },
+        ],
+        truncated: false,
+      });
+      assert.equal(
+        seenQueries[0],
+        "SELECT 1 AS first\nOPTION (MAXDOP 2, MAX_GRANT_PERCENT = 25);\nSELECT 2 AS second, 3 AS third\nOPTION (MAXDOP 2, MAX_GRANT_PERCENT = 25)",
+      );
+
+      const singleRes = await client.callTool({
+        name: "query",
+        arguments: { sql: "SELECT 42 AS id OPTION (RECOMPILE);" },
+      });
+      assert.equal(singleRes.isError, undefined);
+      const singleJson = JSON.parse(textOf(singleRes)) as Record<string, unknown>;
+      assert.deepEqual(singleJson, {
+        columns: ["id"],
+        rows: [[42]],
+        rowCount: 1,
+        truncated: false,
+      });
+      assert.equal(
+        seenQueries[1],
+        "SELECT 42 AS id\nOPTION (RECOMPILE, MAXDOP 2, MAX_GRANT_PERCENT = 25)",
+      );
+    } finally {
+      await client.close();
+      await instance.close();
+    }
+  });
+
+  it("enforces live reload default-database holding and configHeld notes end-to-end", async () => {
+    const openedDbs: string[] = [];
+    const makeCfg = (alphaDbs: string[], rowCap = 10) =>
+      parseConfig({
+        schemaVersion: 1,
+        environments: {
+          alpha: {
+            server: "alpha.example.test",
+            databases: alphaDbs,
+            expect: { serverName: "srv-alpha", engineEdition: 3 },
+            auth: { type: "sql-login", user: { env: "RO_U" }, password: { env: "RO_P" } },
+            limits: { rowCap },
+          },
+          beta: {
+            server: "beta.example.test",
+            databases: ["warehouse"],
+            expect: { serverName: "srv-beta", engineEdition: 3 },
+            auth: { type: "sql-login", user: { env: "RO_B" }, password: { env: "RO_BP" } },
+          },
+        },
+      });
+    let current = makeCfg(["app", "reporting", "sales"]);
+    const driver = createFakeDriver((sql, opts, database) => {
+      if (sql.startsWith("SELECT")) {
+        openedDbs.push(database);
+        opts.onColumns?.(["db"]);
+        opts.onRow?.([database]);
+      }
+    });
+    const instance = createSqlServer({
+      config: current,
+      configSource: () => current,
+      allowedEnvironments: ["alpha"],
+      driver,
+      resolveAuth: async () => ({
+        type: "default",
+        options: { userName: "u", password: ["syn", "pass"].join("-") },
+      }),
+    });
+    const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+    const client = new Client({ name: "reload-test", version: "1.0.0" });
+    await Promise.all([instance.server.connect(serverTransport), client.connect(clientTransport)]);
+
+    try {
+      const textOf = (res: Awaited<ReturnType<Client["callTool"]>>): string =>
+        (res.content as Array<{ text: string }>)[0]?.text ?? "";
+
+      current = makeCfg(["reporting", "app"]);
+      const removed = await client.callTool({
+        name: "query",
+        arguments: { environment: "alpha", database: "sales", sql: "SELECT 1" },
+      });
+      assert.equal(removed.isError, true);
+      const errBody = removed.structuredContent as {
+        code: string;
+        configHeld: { widening: string[]; next: string };
+      };
+      assert.equal(errBody.code, "database-not-allowed");
+      assert.deepEqual(errBody.configHeld.widening, ["/environments/alpha/databases"]);
+      assert.match(
+        errBody.configHeld.next,
+        /in environment alpha the removal from databases is in force and from the next server start \(an \/mcp reconnect\) a call that names no database runs in reporting/,
+      );
+
+      const unnamed = await client.callTool({
+        name: "query",
+        arguments: { environment: "alpha", sql: "SELECT 1" },
+      });
+      assert.equal(unnamed.isError, undefined);
+      assert.equal(openedDbs.at(-1), "app");
+
+      current = makeCfg(["reporting", "app"], 2);
+      const later = JSON.parse(
+        textOf(
+          await client.callTool({
+            name: "query",
+            arguments: { environment: "alpha", sql: "SELECT 1" },
+          }),
+        ),
+      ) as { configHeld: { next: string } };
+      assert.match(later.configHeld.next, /the removal from databases is in force/);
+    } finally {
+      await client.close();
+      await instance.close();
+    }
+  });
 });

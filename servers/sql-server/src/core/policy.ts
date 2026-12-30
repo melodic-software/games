@@ -14,7 +14,7 @@ import {
   WRITE_MAX_ROWS_CEILING,
 } from "./config.ts";
 import { ToolInputError } from "./outcomes.ts";
-import { compileAllowList, isPattern } from "./patterns.ts";
+import { compileAllowList, isPattern, resolvedDefault } from "./patterns.ts";
 
 export interface BoundEnvironment {
   readonly environment: string;
@@ -36,9 +36,6 @@ export interface BoundEnvironment {
   readonly allowedProjectRoots?: readonly string[];
   readonly audit?: { readonly keepText: boolean };
 }
-
-const resolvedDefaultDatabase = (entry: EnvironmentConfig): string | undefined =>
-  entry.defaultDatabase ?? (isPattern(entry.databases[0] ?? "") ? undefined : entry.databases[0]);
 
 function mergeWriteBlock(
   defaults: SqlServerConfig["defaults"],
@@ -69,7 +66,7 @@ function optionalBoundFields(
   write: ResolvedWriteConfig | undefined,
 ): Partial<BoundEnvironment> {
   const d = config.defaults;
-  const defaultDatabase = resolvedDefaultDatabase(entry);
+  const defaultDatabase = resolvedDefault(entry);
   const roots = entry.allowedProjectRoots ?? config.allowedProjectRoots;
   const accepted =
     entry.acceptedClients ?? (entry.write === undefined ? undefined : d?.acceptedClients);

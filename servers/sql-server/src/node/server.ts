@@ -6,12 +6,18 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 
 import type { SqlServerConfig } from "../core/config.ts";
-import { CATALOG, OutcomeError, type RefusalPayload, ToolInputError } from "../core/outcomes.ts";
-import { approvalOptOutProblems, type BoundEnvironment, bindAllowList } from "../core/policy.ts";
+import { OutcomeError, ToolInputError } from "../core/outcomes.ts";
+import type { BoundEnvironment } from "../core/policy.ts";
 import { createPreviewTokenStore } from "../core/preview-tokens.ts";
 import { createRedactor, type Redactor } from "../core/redactor.ts";
 import type { AuditSink, StatsSink } from "./audit.ts";
 import { type AuthResolver, createAuthResolver, isProjectAllowed } from "./config-file.ts";
+import {
+  createConfigController,
+  formatToolError,
+  resolveUnapprovedWrites,
+  scrubToolResult,
+} from "./config-reload.ts";
 import { type SqlDriver, tediousDriver } from "./driver.ts";
 import { registerReadTools } from "./read-tools.ts";
 import { createSession, type SqlSession } from "./session.ts";
@@ -24,6 +30,7 @@ export const DEFAULT_SKILLS_DIR = fileURLToPath(new URL("../../skills", import.m
 export interface CreateSqlServerOptions {
   readonly config?: SqlServerConfig | undefined;
   readonly configError?: string | undefined;
+  readonly configSource?: (() => SqlServerConfig) | undefined;
   readonly allowedEnvironments?: readonly string[] | undefined;
   readonly writeEnabled?: boolean | undefined;
   readonly approvalOptOut?: boolean | undefined;
@@ -47,93 +54,6 @@ export interface SqlServerInstance {
   close(): Promise<void>;
 }
 
-function scrubResult(data: unknown, redactor: Redactor): CallToolResult {
-  return {
-    content: [{ type: "text", text: redactor.redactValues(JSON.stringify(data)) }],
-  };
-}
-
-function makeErrorResult(message: string, refusal: RefusalPayload): CallToolResult {
-  return {
-    content: [{ type: "text", text: `${message}\n${JSON.stringify(refusal)}` }],
-    structuredContent: { ...refusal, message },
-    isError: true,
-  };
-}
-
-function formatToolError(error: unknown, tool: string, redactor: Redactor): CallToolResult {
-  if (error instanceof ToolInputError) {
-    return makeErrorResult(redactor.redact(error.message), error.refusal);
-  }
-  const rawMessage = error instanceof Error ? error.message : String(error);
-  const message = redactor.redact(`the ${tool} call failed: ${rawMessage}`);
-  if (error instanceof OutcomeError) {
-    return makeErrorResult(message, error.refusal);
-  }
-  return makeErrorResult(message, { code: "internal", next: CATALOG.internal });
-}
-
-function resolveBindings(
-  options: CreateSqlServerOptions,
-  writeEnabled: boolean,
-): {
-  readonly environments: Map<string, BoundEnvironment>;
-  readonly configFailure: string | undefined;
-  readonly allowedEnvs: readonly string[];
-} {
-  const allowedEnvs =
-    options.allowedEnvironments ?? Object.keys(options.config?.environments ?? {});
-  if (options.configError !== undefined) {
-    return {
-      environments: new Map(),
-      configFailure: options.configError,
-      allowedEnvs,
-    };
-  }
-  if (options.config === undefined) {
-    return { environments: new Map(), configFailure: undefined, allowedEnvs };
-  }
-  try {
-    return {
-      environments: bindAllowList(options.config, allowedEnvs, {
-        write: writeEnabled,
-      }),
-      configFailure: undefined,
-      allowedEnvs,
-    };
-  } catch (error) {
-    return {
-      environments: new Map(),
-      configFailure: error instanceof Error ? error.message : String(error),
-      allowedEnvs,
-    };
-  }
-}
-
-function resolveUnapprovedWrites(
-  options: CreateSqlServerOptions,
-  configFailure: string | undefined,
-  allowedEnvs: readonly string[],
-  log: (line: string) => void,
-): boolean {
-  if (!options.approvalOptOut) {
-    return false;
-  }
-  const problems =
-    configFailure === undefined
-      ? approvalOptOutProblems(options.config, allowedEnvs, {
-          write: Boolean(options.writeEnabled),
-        })
-      : [configFailure];
-  if (problems.length === 0) {
-    return true;
-  }
-  for (const problem of problems) {
-    log(`sql-server: --no-approval ignored: ${problem}`);
-  }
-  return false;
-}
-
 export function createSqlServer(options: CreateSqlServerOptions = {}): SqlServerInstance {
   const redactor = options.redactor ?? createRedactor();
   const log = (line: string): void => (options.log ?? writeStderr)(redactor.redact(line));
@@ -141,10 +61,35 @@ export function createSqlServer(options: CreateSqlServerOptions = {}): SqlServer
   const driver = options.driver ?? tediousDriver;
   const resolveAuth = options.resolveAuth ?? createAuthResolver({ redactor });
   const writeEnabled = Boolean(options.writeEnabled);
-  const { environments, configFailure, allowedEnvs } = resolveBindings(options, writeEnabled);
-  const unapprovedWrites = resolveUnapprovedWrites(options, configFailure, allowedEnvs, log);
-
   const sessions = new Map<string, SqlSession>();
+  const retireEnvironment = (environment: string): void => {
+    for (const role of ["read", "write"] as const) {
+      const key = `${environment}:${role}`;
+      const existing = sessions.get(key);
+      if (existing !== undefined) {
+        sessions.delete(key);
+        void existing.close();
+      }
+    }
+  };
+  const controller = createConfigController({
+    config: options.config,
+    configError: options.configError,
+    configSource: options.configSource,
+    allowedEnvironments: options.allowedEnvironments,
+    writeEnabled,
+    now,
+    onRetire: retireEnvironment,
+  });
+  const unapprovedWrites = resolveUnapprovedWrites({
+    approvalOptOut: options.approvalOptOut,
+    writeEnabled: options.writeEnabled,
+    config: options.config,
+    configFailure: controller.configFailure,
+    allowedEnvs: controller.allowedEnvs,
+    log,
+  });
+
   const sessionFor = (binding: BoundEnvironment, role: "read" | "write"): SqlSession => {
     const key = `${binding.environment}:${role}`;
     let existing = sessions.get(key);
@@ -162,6 +107,7 @@ export function createSqlServer(options: CreateSqlServerOptions = {}): SqlServer
   };
 
   const checkProject = (binding: BoundEnvironment): void => {
+    controller.assertOpen(binding.environment);
     if (binding.allowedProjectRoots === undefined) {
       return;
     }
@@ -182,25 +128,18 @@ export function createSqlServer(options: CreateSqlServerOptions = {}): SqlServer
   const runTool = async (tool: string, work: () => Promise<unknown>): Promise<CallToolResult> => {
     const started = now();
     try {
-      if (configFailure !== undefined) {
-        throw new ToolInputError(configFailure, { code: "config-invalid" });
+      controller.refresh();
+      if (controller.configFailure !== undefined) {
+        throw new ToolInputError(controller.configFailure, { code: "config-invalid" });
       }
       const data = await work();
-      options.stats?.record({
-        tool,
-        outcome: "ok",
-        durationMs: now() - started,
-      });
-      return scrubResult(data, redactor);
+      options.stats?.record({ tool, outcome: "ok", durationMs: now() - started });
+      return scrubToolResult(data, redactor, controller.heldNote());
     } catch (error) {
       const code =
         error instanceof ToolInputError || error instanceof OutcomeError ? error.code : "internal";
-      options.stats?.record({
-        tool,
-        outcome: code,
-        durationMs: now() - started,
-      });
-      return formatToolError(error, tool, redactor);
+      options.stats?.record({ tool, outcome: code, durationMs: now() - started });
+      return formatToolError(error, tool, redactor, controller.heldNote());
     }
   };
 
@@ -213,7 +152,7 @@ export function createSqlServer(options: CreateSqlServerOptions = {}): SqlServer
     },
   );
 
-  const toolCtx = { environments, sessionFor, checkProject, runTool };
+  const toolCtx = { environments: controller.environments, sessionFor, checkProject, runTool };
   registerReadTools(server, toolCtx);
   registerWriteTools(server, {
     ...toolCtx,

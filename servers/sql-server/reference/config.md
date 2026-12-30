@@ -207,8 +207,9 @@ databases and limits it is never wider than the file either:
 
 - A `databases` edit that drops names applies on the next call, even when it moves the default
   database or leaves one name where there were several; one that also adds names applies the
-  removal and holds the addition. Adding a name or a pattern waits, and so does a reorder alone that
-  moves the default.
+  removal and holds the addition. Adding a name or a pattern waits, and so does moving a
+  default database that the new list still allows, by its name or through a pattern: by a reorder,
+  or by dropping the default's own name. Other names dropped in the same edit still go at once.
 - A removal that would leave nothing to serve closes its environment: a `databases` list that keeps
   no name of the one in force (a renamed single database, say, or `["app"]` replaced by `["app*"]`,
   since the server never infers that a pattern covers a name), or an edit that keeps no environment
@@ -248,7 +249,10 @@ valid config, the whole change waits. A narrowing key that would widen access wi
 key held beside it waits with it. A first valid config after a start on an invalid one waits whole.
 While a key is held, every tool result carries `pendingWidening`, the pointer of each widening key,
 and a `configHeld` note naming them and, under `narrowingHeld` with a `reason`, any narrowing key
-held with them. While an environment is closed, `configHeld` also names it under `closed` with its
+held with them. When a `databases` or `defaultDatabase` change waits, its `next` also says for each
+environment whether a removal is already in force and, when the default moves to a database already
+allowed, in which database a call that names none runs from the next start. While an environment is
+closed, `configHeld` also names it under `closed` with its
 reason, `describe_environments` lists it under `closed` instead of among the environments it
 serves, the `apply_config` result names it under `closed`, and the closing pointer applies with the
 rule `environment-closed`. A reload never adds an environment the launch line does not name.

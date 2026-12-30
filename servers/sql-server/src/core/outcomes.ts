@@ -5,6 +5,8 @@ export const REFUSALS = Object.freeze({
     "name one of the allowed environments in the environment argument; describe_environments lists them",
   "environment-not-allowed":
     "use an environment from the allow-list; reaching another takes a registration a person makes",
+  "environment-closed":
+    "a config reload left no previous database or environment in force; restart the server to apply the new config",
   "project-not-allowed":
     "start the session from a project directory inside one of the environment's allowedProjectRoots; changing that list is a config change a person makes",
   "database-required":

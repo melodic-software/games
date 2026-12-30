@@ -20,6 +20,12 @@ export function unsafeNameReason(name: string): string | undefined {
 
 export const isPattern = (item: string): boolean => WILDCARD.test(item);
 
+export const resolvedDefault = (entry: {
+  readonly databases: readonly string[];
+  readonly defaultDatabase?: string | undefined;
+}): string | undefined =>
+  entry.defaultDatabase ?? (isPattern(entry.databases[0] ?? "") ? undefined : entry.databases[0]);
+
 export function allowListItemReason(item: string): string | undefined {
   const unsafe = unsafeNameReason(item);
   if (unsafe !== undefined) {

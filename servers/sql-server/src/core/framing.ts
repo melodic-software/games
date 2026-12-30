@@ -1,6 +1,7 @@
 import type { DmlKind } from "./batches.ts";
 import { WRITE_MAX_ROWS_CEILING } from "./config-rules.ts";
-import { type SqlToken, tokenizeWriteSql } from "./sql-lexer.ts";
+import { writesAcrossDatabases } from "./cross-database.ts";
+import { type SqlToken, tokenizeSql } from "./sql-lexer.ts";
 
 export {
   COMMIT_BATCH,
@@ -19,57 +20,14 @@ export {
 
 const DML_KINDS = new Set(["INSERT", "UPDATE", "DELETE", "MERGE"]);
 const SET_OPS = new Set(["UNION", "INTERSECT", "EXCEPT"]);
-const FORBIDDEN_WORDS = new Set([
-  "OUTPUT",
-  "EXEC",
-  "EXECUTE",
-  "CREATE",
-  "ALTER",
-  "DROP",
-  "TRUNCATE",
-  "GRANT",
-  "REVOKE",
-  "DENY",
-  "BACKUP",
-  "RESTORE",
-  "DBCC",
-  "SHUTDOWN",
-  "KILL",
-  "USE",
-  "GO",
-  "DECLARE",
-  "BEGIN",
-  "COMMIT",
-  "ROLLBACK",
-  "WAITFOR",
-  "OPENROWSET",
-  "OPENQUERY",
-  "OPENDATASOURCE",
-  "BULK",
-  "THROW",
-  "RAISERROR",
-  "DISABLE",
-  "ENABLE",
-  "RECEIVE",
-  "SEND",
-  "REVERT",
-  "RETURN",
-  "WRITETEXT",
-  "UPDATETEXT",
-  "SETUSER",
-  "RECONFIGURE",
-  "CHECKPOINT",
-  "WHILE",
-  "IF",
-  "GOTO",
-  "PRINT",
-  "SAVE",
-  "OPEN",
-  "FETCH",
-  "CLOSE",
-  "DEALLOCATE",
-  "READTEXT",
-]);
+const FORBIDDEN_WORDS = new Set(
+  "OUTPUT EXEC EXECUTE CREATE ALTER DROP TRUNCATE GRANT REVOKE DENY BACKUP RESTORE DBCC SHUTDOWN KILL USE GO DECLARE BEGIN COMMIT ROLLBACK WAITFOR OPENROWSET OPENQUERY OPENDATASOURCE BULK THROW RAISERROR DISABLE ENABLE RECEIVE SEND REVERT RETURN WRITETEXT UPDATETEXT SETUSER RECONFIGURE CHECKPOINT WHILE IF GOTO PRINT SAVE OPEN FETCH CLOSE DEALLOCATE READTEXT".split(
+    " ",
+  ),
+);
+
+const CROSS_DATABASE_REASON =
+  "cross-database-write: a write to an object named with a database part, or to an alias or common table expression over one, is not allowed; name the table with at most two parts in the target database";
 
 export interface PreparedWrite {
   readonly ok: true;
@@ -174,8 +132,11 @@ function stepToken(state: ScanState, body: readonly SqlToken[], idx: number): st
     if (tok.value === ";") {
       return "multiple statements are not allowed";
     }
-    state.depth += tok.value === "(" ? 1 : -1;
-    return state.depth < 0 ? "unbalanced parentheses" : undefined;
+    if (tok.value === "(" || tok.value === ")") {
+      state.depth += tok.value === "(" ? 1 : -1;
+      return state.depth < 0 ? "unbalanced parentheses" : undefined;
+    }
+    return undefined;
   }
   if (tok?.kind !== "word") {
     return undefined;
@@ -223,7 +184,7 @@ export function prepareWrite(sql: string, expectedRows: number): PrepareWriteRes
       reason: `expectedRows must be an integer from 0 to ${WRITE_MAX_ROWS_CEILING}`,
     };
   }
-  const lexed = tokenizeWriteSql(sql);
+  const lexed = tokenizeSql(sql);
   if ("error" in lexed) {
     return { ok: false, reason: lexed.error };
   }
@@ -248,6 +209,9 @@ export function prepareWrite(sql: string, expectedRows: number): PrepareWriteRes
   const scanned = scanBody(body);
   if ("reason" in scanned) {
     return { ok: false, reason: scanned.reason };
+  }
+  if (writesAcrossDatabases(body)) {
+    return { ok: false, reason: CROSS_DATABASE_REASON };
   }
   const mainTok = body[scanned.state.mainIndex];
   const afterMain = body[scanned.state.mainIndex + 1];

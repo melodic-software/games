@@ -9,9 +9,15 @@ export interface StatementRequest {
   readonly onStopSql?: string | undefined;
 }
 
+interface ResultSet {
+  readonly columns: string[];
+  readonly rows: unknown[][];
+}
+
 export interface StatementResult {
   columns: string[];
   rows: unknown[][];
+  resultSets: ResultSet[];
   truncated: boolean;
   truncatedBy?: "rows" | "chars" | undefined;
 }
@@ -29,15 +35,23 @@ export interface RunState {
   stmtIdx: number;
 }
 
+const MULTI_SET_WRAPPER_CHARS = ',"resultSets":[]'.length;
+
+const setHeaderChars = (columns: readonly string[]): number =>
+  JSON.stringify({ columns, rows: [], rowCount: Number.MAX_SAFE_INTEGER }).length + 1;
+
 function createCollector(options: {
   readonly rowCap: number;
   readonly environment: string;
   readonly charBound: CharBound | undefined;
   readonly onCap: () => void;
 }) {
-  const result: StatementResult = { columns: [], rows: [], truncated: false };
+  const result: StatementResult = { columns: [], rows: [], resultSets: [], truncated: false };
+  let currentSet: ResultSet | undefined;
+  let totalRows = 0;
   let usedChars = 0;
   let maxChars = Number.POSITIVE_INFINITY;
+  let multiSetCharged = false;
   let rowError: OutcomeError | undefined;
 
   const truncate = (by: "rows" | "chars"): void => {
@@ -46,43 +60,92 @@ function createCollector(options: {
     options.onCap();
   };
 
+  const chargeNextSet = (cols: readonly string[]): boolean => {
+    if (options.charBound === undefined) {
+      return true;
+    }
+    let overhead = setHeaderChars(cols);
+    if (!multiSetCharged) {
+      const firstSet = result.resultSets[0];
+      const firstCopy =
+        firstSet === undefined
+          ? 0
+          : JSON.stringify({
+              columns: firstSet.columns,
+              rows: firstSet.rows,
+              rowCount: Number.MAX_SAFE_INTEGER,
+            }).length;
+      overhead += MULTI_SET_WRAPPER_CHARS + firstCopy;
+    }
+    if (usedChars + overhead > maxChars) {
+      truncate("chars");
+      return false;
+    }
+    usedChars += overhead;
+    multiSetCharged = true;
+    return true;
+  };
+
   return {
     result,
     getError: () => rowError,
     onColumns(columns: string[]): void {
-      result.columns = columns;
-      if (options.charBound !== undefined) {
-        maxChars = options.charBound.max - options.charBound.envelope(columns);
-        if (maxChars < 0) {
-          rowError = new OutcomeError(
-            `${options.environment}: column names exceed limits.maxResultChars (${options.charBound.max})`,
-            {
-              code: "result-too-wide",
-              phase: "execute",
-              environment: options.environment,
-              sent: true,
-            },
-          );
-          options.onCap();
-        }
+      if (result.truncated || rowError !== undefined) {
+        return;
       }
+      const cols = [...columns];
+      if (result.resultSets.length === 0) {
+        if (options.charBound !== undefined) {
+          maxChars = options.charBound.max - options.charBound.envelope(cols);
+          if (maxChars < 0) {
+            rowError = new OutcomeError(
+              `${options.environment}: column names exceed limits.maxResultChars (${options.charBound.max})`,
+              {
+                code: "result-too-wide",
+                phase: "execute",
+                environment: options.environment,
+                sent: true,
+              },
+            );
+            options.onCap();
+            return;
+          }
+        }
+        currentSet = { columns: cols, rows: [] };
+        result.resultSets.push(currentSet);
+        result.columns = currentSet.columns;
+        result.rows = currentSet.rows;
+        return;
+      }
+      if (!chargeNextSet(cols)) {
+        return;
+      }
+      currentSet = { columns: cols, rows: [] };
+      result.resultSets.push(currentSet);
     },
     onRow(values: unknown[]): void {
       if (result.truncated || rowError !== undefined) {
         return;
       }
-      if (result.rows.length >= options.rowCap) {
+      if (totalRows >= options.rowCap) {
         truncate("rows");
         return;
       }
+      if (currentSet === undefined) {
+        currentSet = { columns: [], rows: [] };
+        result.resultSets.push(currentSet);
+        result.columns = currentSet.columns;
+        result.rows = currentSet.rows;
+      }
       const row = values.map(toJson);
-      const chars = JSON.stringify(row).length + (result.rows.length > 0 ? 1 : 0);
+      const chars = JSON.stringify(row).length + (currentSet.rows.length > 0 ? 1 : 0);
       if (usedChars + chars > maxChars) {
         truncate("chars");
         return;
       }
       usedChars += chars;
-      result.rows.push(row);
+      totalRows += 1;
+      currentSet.rows.push(row);
     },
   };
 }
