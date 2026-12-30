@@ -1,7 +1,7 @@
 import "fake-indexeddb/auto";
 
 import assert from "node:assert/strict";
-import { afterEach, beforeEach, test } from "node:test";
+import { afterEach, beforeEach, mock, test } from "node:test";
 import { setImmediate } from "node:timers/promises";
 
 import * as fc from "fast-check";
@@ -14,15 +14,20 @@ import { comment, id, reply, target, withdrawn } from "../core/fixtures/conversa
 import { openWithOneTab, windowIn } from "../core/fixtures/window.ts";
 import { memoryStorage } from "../core/memory-storage.ts";
 import { type Fault, faults, type SmallService, smallService } from "./fixtures/small-service.ts";
+import { valueAtLast } from "./fixtures/value-at-last.ts";
 
 const { fetch } = globalThis;
 let service: SmallService;
 const onTheirWay = new Set<string>();
 let meetings = 0;
+let requests = 0;
 beforeEach(() => {
+  mock.timers.enable({ apis: ["setTimeout", "Date"], now: Date.now() });
+  requests = 0;
   service = smallService();
   globalThis.fetch = async (_address, init) => {
     const body = String(init?.body);
+    requests += 1;
     // Why: the real service can count two requests with one id that arrive at the same moment.
     meetings += Number(onTheirWay.has(body));
     onTheirWay.add(body);
@@ -37,6 +42,7 @@ beforeEach(() => {
   };
 });
 afterEach(() => {
+  mock.timers.reset();
   globalThis.fetch = fetch;
 });
 
@@ -99,6 +105,52 @@ test("a comment that the service refuses does not hold up the others, and goes o
   assert.deepEqual([firstLines().at(-1), now()?.refused], ["Again", []]);
 });
 
+test("many calls at once send a comment that the service does not take only once", async () => {
+  const { person, shown, deliver } = await openWindow(memoryStorage());
+  await person.keep(comment(1, "Wider"));
+  await sendAll(person, shown);
+  service.faults.push("page", "page", "page");
+  await Promise.all([deliver(), deliver(), deliver()]);
+  assert.equal(requests, 1);
+});
+
+test("what the service has no room for goes out by itself at the time that it named, and not before", async () => {
+  const { person, shown, deliver, tryAgain } = await openWindow(memoryStorage());
+  for (const number of [1, 2, 3]) {
+    await person.keep(comment(number, `Words ${number}`));
+  }
+  await sendAll(person, shown);
+  service.faults.push("full");
+  await deliver();
+  await deliver();
+  await tryAgain();
+  mock.timers.tick(59_999);
+  await setImmediate();
+  assert.deepEqual([requests, firstLines()], [1, []]);
+  mock.timers.tick(1);
+  const all = ["Words 1", "Words 2", "Words 3"];
+  assert.deepEqual(await valueAtLast(async () => firstLines(), all), all);
+});
+
+test("the service can name the time in seconds or as a date, also when it is only busy", async () => {
+  const soon = new Date(Date.now() + 90_000).toISOString();
+  // Why: such a date has whole seconds.
+  const date = new Date(soon.replace(/\.\d+/, ""));
+  const { send } = intake({ endpoint: "http://service/", repository: "example/app" });
+  for (const [status, said, arrival] of [
+    [429, "90", { is: "full", until: soon }],
+    [429, date.toUTCString(), { is: "full", until: date.toISOString() }],
+    [429, "soon", { is: "full" }],
+    [503, "90", { is: "full", until: soon }],
+    [503, "", { is: "unknown" }],
+  ] as const) {
+    globalThis.fetch = async () =>
+      new Response("{}", { status, headers: said ? { "retry-after": said } : {} });
+    const batch = { id: id(9), created: soon, items: [comment(1, "Wider")] } as const;
+    assert.deepEqual(await send({ ...batch, items: [...batch.items] }), arrival);
+  }
+});
+
 test("the person hears why a comment still waits", async () => {
   for (const [fault, trouble] of [
     ["page", /^unknown$/],
@@ -124,7 +176,7 @@ test("the service gets the words first, and then what they are about", async () 
     sourceDate: "2026-12-30T12:00:00.000Z",
     "sf:snapshot": { address: "https://example.org/", version: "3f2a91c", window },
   } as const;
-  const source = "https://example.org/bays/größe|1?sort=a b";
+  const source = "https://example.org/bays/größe|1?sort=a b&off=50%&from=/../";
   const marked = comment(1, "Wider", { target: [{ ...target(31), source, state }] });
   const steps = [marked, reply(2, 1), { ...marked, ...withdrawn }];
   for (const item of steps) {
@@ -138,7 +190,7 @@ test("the service gets the words first, and then what they are about", async () 
       ["Which one?\n\nReply 000000000002 to comment 000000000001", undefined, undefined],
       [
         "Wider\n\nComment 000000000001\nThe person has withdrawn this.\nAbout: #target-31\nVersion: 3f2a91c",
-        "/bays/gr%C3%B6%C3%9Fe%7C1?sort=a%20b",
+        "/bays/gr%C3%B6%C3%9Fe%7C1?sort=a%20b&off=50%25&from=/%2E%2E/",
         "1280x800",
       ],
     ],
@@ -150,13 +202,13 @@ test("the service gets the words first, and then what they are about", async () 
 type Window = Awaited<ReturnType<typeof openWindow>> & { readonly close: () => void };
 interface Step {
   readonly window: number;
-  readonly act: "write" | "change" | "send" | "leave" | "try again";
+  readonly act: "write" | "change" | "send" | "leave" | "try again" | "wait";
   readonly fault: Fault | null;
   readonly isWaitedFor: boolean;
 }
 const step: fc.Arbitrary<Step> = fc.record({
   window: fc.nat(1),
-  act: fc.constantFrom("write", "change", "send", "leave", "try again"),
+  act: fc.constantFrom("write", "change", "send", "leave", "try again", "wait"),
   fault: fc.option(fc.constantFrom(...faults)),
   isWaitedFor: fc.boolean(),
 });
@@ -196,6 +248,11 @@ class TwoWindows {
       this.#leave(index);
       return;
     }
+    if (act === "wait") {
+      // Why: until then a service that is full gets nothing.
+      mock.timers.tick(60_000);
+      return;
+    }
     const window = await this.#windowAt(index);
     if (fault) {
       service.faults.push(fault);
@@ -223,7 +280,7 @@ class TwoWindows {
   }
 }
 
-test("in random runs with two windows, lost answers and pages that close, each comment arrives once", async () => {
+test("in random runs with two windows, lost answers, pages that close and a full service, each comment arrives once", async () => {
   await fc.assert(
     fc.asyncProperty(fc.array(step, { maxLength: 25, size: "max" }), async (steps) => {
       service = smallService();

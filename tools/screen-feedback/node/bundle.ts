@@ -34,7 +34,8 @@ const settingsFor = (
     license: { fileName: nameOfLicenses },
     // Why: a page that is strict loads no other file.
     assetsInlineLimit: () => true,
-    rolldownOptions: { output: { codeSplitting: false } },
+    // Why: a module of a library would otherwise keep its spaces.
+    rolldownOptions: { output: { codeSplitting: false, minify: true } },
     lib: {
       entry: join(browserFolder, entry),
       formats: [isModule ? "es" : "iife"],

@@ -13,6 +13,7 @@ export type Arrival =
   | { readonly is: "denied" }
   | { readonly is: "full"; readonly until?: string };
 type Trouble = Exclude<Arrival, { readonly is: "taken" | "refused" }>;
+type Full = Extract<Arrival, { readonly is: "full" }>;
 
 /** Someone who takes batches and gives no answers. Whoever gets one id twice counts it once. */
 export interface Delivery {
@@ -34,10 +35,23 @@ interface Given {
   readonly changed: (now: Deliveries) => void;
 }
 
-/** Stands in the place of an agent that is not there: it takes what waits and hands it on. */
+// Why: a timer cannot wait longer, and would end at once. It is then set again.
+const longestTimer = 2 ** 31 - 1;
+
+/**
+ * Stands in the place of an agent that is not there: it takes what waits and hands it on, one after
+ * another. When the service says until when it takes no more, nothing is sent before that moment, and
+ * the rest goes on by itself then.
+ */
 export function openDeliveries({ agent, delivery, alone, changed }: Given) {
   const refused = new Set<string>();
   let last: Promise<void> = Promise.resolve();
+  let next: Promise<void> | undefined;
+  let full: Full | undefined;
+  let goingOn: ReturnType<typeof setTimeout> | undefined;
+
+  const millisecondsLeft = (): number =>
+    full?.until === undefined ? 0 : Date.parse(full.until) - Date.now();
 
   async function nextBatch(): Promise<WaitingBatch | undefined> {
     const { facts } = await agent.read();
@@ -51,6 +65,9 @@ export function openDeliveries({ agent, delivery, alone, changed }: Given) {
   }
   async function sendAll(): Promise<Trouble | undefined> {
     for (let batch = await nextBatch(); batch; batch = await nextBatch()) {
+      if (millisecondsLeft() > 0) {
+        return full;
+      }
       changed({ isSending: true, refused: [...refused] });
       const arrival = await delivery.send(batch);
       if (arrival.is === "taken") {
@@ -64,13 +81,24 @@ export function openDeliveries({ agent, delivery, alone, changed }: Given) {
     return undefined;
   }
   async function deliver(): Promise<void> {
+    clearTimeout(goingOn);
     // Why: when the storage fails, a batch may have been taken without anybody having noted it.
     const trouble = await alone(sendAll).catch((): Trouble => ({ is: "unknown" }));
+    full = trouble?.is === "full" ? trouble : undefined;
+    const left = millisecondsLeft();
+    if (left > 0) {
+      goingOn = setTimeout(() => void deliverNext(), Math.min(left, longestTimer));
+    }
     changed({ isSending: false, refused: [...refused], ...(trouble && { trouble }) });
   }
+  // Why: one that has not begun yet takes everything that waits by then.
   function deliverNext(): Promise<void> {
-    last = last.then(deliver);
-    return last;
+    next ??= last.then(() => {
+      next = undefined;
+      return deliver();
+    });
+    last = next;
+    return next;
   }
   return {
     deliver: deliverNext,

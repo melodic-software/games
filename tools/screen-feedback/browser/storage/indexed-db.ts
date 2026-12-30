@@ -17,8 +17,14 @@ type Table = "facts" | "unsent" | "comments" | "counters";
 type Writing = IDBPTransaction<Rows, Table[], "readwrite">;
 const tables: Table[] = ["facts", "unsent", "comments", "counters"];
 
-/** In the browser of the person. All windows with one name share it, and it outlives them. */
-export async function indexedDbStorage(name: string): Promise<Storage & Disposable> {
+/**
+ * In the browser of the person. All windows with one name share it, and it outlives them. It is over
+ * when the page or the browser deletes it, and from then on every call fails.
+ */
+export async function indexedDbStorage(
+  name: string,
+  isOver: () => void = () => undefined,
+): Promise<Storage & Disposable> {
   const database = await openDB<Rows>(name, 1, {
     upgrade(created) {
       created.createObjectStore("facts", { autoIncrement: true });
@@ -28,6 +34,12 @@ export async function indexedDbStorage(name: string): Promise<Storage & Disposab
       created.createObjectStore("comments", { autoIncrement: true });
       created.createObjectStore("counters");
     },
+    // Why: whoever deletes it waits until every window has closed it, and a page would stand still.
+    blocking() {
+      database.close();
+      isOver();
+    },
+    terminated: isOver,
   });
   const channel = new BroadcastChannel(name);
   // Why: only a page with a secure address has locks. Without them each window sees only what it did itself, and nothing is lost.

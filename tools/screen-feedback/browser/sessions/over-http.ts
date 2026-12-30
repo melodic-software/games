@@ -83,6 +83,10 @@ async function outcomeIfTaken(session: URL, asked: Asked): Promise<Outcome | und
       headers: { "content-type": "application/json" },
       body: JSON.stringify(asked),
     });
+    // Why: what the server refuses for good would be asked again and again, and hold up all that follows.
+    if (response.status >= 400 && response.status < 500) {
+      return { isDone: false };
+    }
     return response.ok ? await response.json() : undefined;
   } catch {
     return undefined;

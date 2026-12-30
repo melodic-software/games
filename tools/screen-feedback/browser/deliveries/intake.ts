@@ -13,21 +13,29 @@ export interface Intake {
 const patienceMilliseconds = 30_000;
 const refusedHere: readonly number[] = [400, 413, 422];
 const deniedHere: readonly number[] = [401, 403];
+// Why: no date can be later.
+const latestTime = 8.64e15;
+// Why: a browser refuses more than 64 KiB in a request that may outlive its page.
+const mostBytesToOutlive = 60_000;
 
 /** The service that writes each comment into an issue. It takes one for each request, so a failure repeats only that one. */
 export const intake = ({ endpoint, repository, target }: Intake): Delivery => ({
   async send({ id, items: [item] }) {
+    const body = JSON.stringify({
+      id: id.replace(/^urn:uuid:/, ""),
+      repository,
+      ...(target !== undefined && { targetNumber: target }),
+      ...tell(item),
+    });
     try {
       const response = await fetch(endpoint, {
         method: "POST",
         credentials: "include",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          id: id.replace(/^urn:uuid:/, ""),
-          repository,
-          ...(target !== undefined && { targetNumber: target }),
-          ...tell(item),
-        }),
+        body,
+        keepalive: new Blob([body]).size <= mostBytesToOutlive,
+        // Why: where a sign-in has ended, the way leads to a page elsewhere, and nobody could follow it from here.
+        redirect: "manual",
         signal: AbortSignal.timeout(patienceMilliseconds),
       });
       return await arrivalOf(response);
@@ -38,23 +46,26 @@ export const intake = ({ endpoint, repository, target }: Intake): Delivery => ({
 });
 
 async function arrivalOf(response: Response): Promise<Arrival> {
-  const { status, headers } = response;
-  if (deniedHere.includes(status)) {
+  const { status, headers, type } = response;
+  if (type === "opaqueredirect" || deniedHere.includes(status)) {
     return { is: "denied" };
   }
   if (refusedHere.includes(status)) {
     return { is: "refused" };
   }
-  if (status === 429) {
-    const seconds = Number(headers.get("retry-after") ?? Number.NaN);
-    return {
-      is: "full",
-      ...(seconds > 0 && { until: new Date(Date.now() + seconds * 1000).toISOString() }),
-    };
+  const until = timeToGoOn(headers.get("retry-after"));
+  if (status === 429 || (status === 503 && until !== undefined)) {
+    return { is: "full", ...(until !== undefined && { until }) };
   }
   // Why: a host without this service answers with a page of its own, and says that all is well.
   await response.json();
   return { is: response.ok ? "taken" : "unknown" };
+}
+
+function timeToGoOn(said: string | null): string | undefined {
+  const seconds = Number(said ?? Number.NaN);
+  const time = Number.isNaN(seconds) ? Date.parse(said ?? "") : Date.now() + seconds * 1000;
+  return time > Date.now() && time < latestTime ? new Date(time).toISOString() : undefined;
 }
 
 const snapshotOf = ({ target: [{ state }] }: Comment) =>
@@ -97,8 +108,10 @@ function contextOf(item: Comment | Reply): string[] {
   ];
 }
 
-// Why: the service refuses a path with any other letter in it, and with it the comment.
+// Why: the service refuses a path with any other letter in it, or with a part "..", and with it the comment.
 function pathOf(page: string): string {
   const { pathname, search, hash } = new URL(page);
-  return `${pathname}${search}${hash}`.replace(/[^\w.~:/?#[\]@!$&'()*+,;=%-]/g, encodeURIComponent);
+  return `${pathname}${search}${hash}`
+    .replace(/%(?![\da-f]{2})|[^\w.~:/?#[\]@!$&'()*+,;=%-]/gi, encodeURIComponent)
+    .replace(/(?<=[/?#])\.\.(?=[/?#]|$)/g, "%2E%2E");
 }

@@ -1,9 +1,11 @@
+import { loadLetters, partStyles } from "@melodic-software/design-system";
+
 import type { MovedMark, Places, Push, SessionState } from "../core/contracts.ts";
 import { emptyState, merge, type State } from "../core/log.ts";
 import type { PageStyle } from "../core/page-colors.ts";
 import { knownComments } from "../core/query.ts";
 import { shownAfter } from "../core/session-state.ts";
-import { type Values, valuesAtStart } from "../core/settings.ts";
+import { valuesAtStart } from "../core/settings.ts";
 import {
   type DocumentSession,
   type FramesAround,
@@ -12,11 +14,12 @@ import {
   type ToolInPage,
 } from "../core/wire.ts";
 import { openDesk } from "./desk/desk.ts";
-import { openHost } from "./desk/host.ts";
+import { bytesOf, openHost } from "./desk/host.ts";
 import { keepFocus } from "./desk/keep-focus.ts";
 import { openTheme } from "./desk/theme.ts";
 import { buildWall, isStanding, openDoor } from "./desk/wall.ts";
 import { frameOfEditor, frameTo, marksIn } from "./marks-here.ts";
+import { isShortcut } from "./shortcut.ts";
 import type { PanelSlice, Tool, View } from "./slice.ts";
 import { arrow } from "./slices/arrow/arrow.ts";
 import { pen } from "./slices/pen/pen.ts";
@@ -49,8 +52,15 @@ export interface Ways {
   readonly isAnswered: boolean;
   /** Whether a frame is marked from outside, as one picture, because no tool is in it. */
   readonly marksFrames: boolean;
+  /** Somebody has just pressed a key for the tool, so the focus goes on in it. */
+  readonly takesFocus?: boolean;
 }
 
+const look = {
+  name: "tool",
+  parts: partStyles,
+  own: new URL("./desk/desk.css", import.meta.url),
+} as const;
 const tools: readonly Tool[] = [point, arrow, pen];
 const slicesWith = (reader: PanelSlice): readonly PanelSlice[] => [
   reader,
@@ -90,7 +100,7 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
   const session = ways.session({ isLate: door.isLate, connected, framed });
   const { holdWorld, isAnswered, marksFrames } = ways;
   const slices = slicesWith(ways.reader);
-  const host = openHost(signal, removed);
+  const host = openHost(look, signal, removed);
   const finder = openFinder();
   const pointing = openPointer({
     host: host.host,
@@ -211,6 +221,9 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
     desk?.show(view);
     if (isFirst) {
       desk?.resume(view, left);
+      if (ways.takesFocus && before === undefined) {
+        desk?.focus();
+      }
     }
     drawMarks();
     hasShown = true;
@@ -308,11 +321,10 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
       signal,
     });
     if (isOutermost) {
-      void host.loadLetters();
+      void loadLetters(({ href }) => bytesOf(href));
     }
     session.open(hear, signal);
-    // Why: an application can go to another of its pages without loading one.
-    navigation.addEventListener("currententrychange", show, { signal });
+    hearOtherPage(show, signal);
   }
   function leave(): LeftBehind | undefined {
     // Why: a tool that has shown nothing yet still holds what the one before it left.
@@ -339,8 +351,16 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
   }
 }
 
-const isShortcut = ({ altKey, shiftKey, code }: KeyboardEvent, { shortcut }: Values): boolean =>
-  altKey && shiftKey && code === `Key${shortcut.at(-1)}`;
+function hearOtherPage(act: () => void, signal: AbortSignal): void {
+  // Why: an older browser says nothing of a page that a script goes to. It is seen with the next thing that happens in the tool.
+  const { navigation: known } = globalThis as { readonly navigation?: Navigation };
+  if (known) {
+    known.addEventListener("currententrychange", act, { signal });
+  } else {
+    addEventListener("popstate", act, { signal });
+    addEventListener("hashchange", act, { signal });
+  }
+}
 
 interface Known {
   readonly sessionState: SessionState;

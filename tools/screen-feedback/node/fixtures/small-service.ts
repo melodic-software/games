@@ -1,5 +1,7 @@
 /** What goes wrong with one request. */
-export type Fault = "lost-request" | "lost-answer" | "page" | "denied" | "full" | "refused";
+export type Fault =
+  "lost-request" | "lost-answer" | "page" | "denied" | "full" | "refused" | "sign-in";
+/** All but the way to a sign-in elsewhere, which only a browser goes. */
 export const faults: readonly Fault[] = [
   "lost-request",
   "lost-answer",
@@ -28,13 +30,18 @@ const json = (status: number, said: object, more = {}): Answer => ({
   body: JSON.stringify(said),
 });
 
-const path = /^\/(?:[A-Za-z0-9._~:/?#[\]@!$&'()*+,;=-]|%[0-9A-Fa-f]{2}){0,239}$/u;
+// Why: like the real one, it cuts a long path and refuses one that it cannot read.
+const longestPath = 240;
+const cut = (path: string): string => path.slice(0, longestPath).replace(/%[0-9A-Fa-f]?$/, "");
+const safePath = /^\/(?:[A-Za-z0-9._~:/?#[\]@!$&'()*+,;=-]|%[0-9A-Fa-f]{2})*$/u;
+const isSafe = (path: string): boolean =>
+  safePath.test(cut(path)) && !cut(path).split(/[/?#]/).includes("..");
 function mistakesIn({ id, repository, message, pagePath = "/", viewport = "10x10" }: Entry) {
   return [
     ...(typeof id === "string" && id !== "" ? [] : ["id must be a non-empty string"]),
     ...(repository.includes("/") ? [] : ["repository"]),
     ...(message.trim() ? [] : ["message must be non-empty"]),
-    ...(path.test(pagePath) ? [] : ["pagePath"]),
+    ...(isSafe(pagePath) ? [] : ["pagePath"]),
     ...(/^[1-9]\d{1,4}x[1-9]\d{1,4}$/.test(viewport) ? [] : ["viewport"]),
   ];
 }
@@ -72,6 +79,8 @@ export function smallService() {
           return json(403, { ok: false, error: "forbidden" });
         case "full":
           return json(429, { ok: false, error: "rate limited" }, { "retry-after": "60" });
+        case "sign-in":
+          return { status: 302, headers: { location: "https://sign-in.invalid/" }, body: "" };
         case "refused":
           return json(400, { ok: false, errors: ["message"] });
         default:

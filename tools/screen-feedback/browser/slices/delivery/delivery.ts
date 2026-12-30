@@ -1,18 +1,20 @@
 import { cap, make, say } from "@melodic-software/design-system";
 
 import type { Deliveries } from "#core/deliver.ts";
+import { waitingBatches } from "#core/query.ts";
 
-import type { PanelSlice, View } from "../../slice.ts";
+import type { Drafts, PanelSlice, View } from "../../slice.ts";
 import { type DeliveryNow, iconOfDelivery } from "../../state-icons.ts";
 import { word } from "../../strings.ts";
+import { warnOfLoss } from "../../warn-of-loss.ts";
 
 const timeOf = (time: string): string =>
   new Intl.DateTimeFormat("en", { hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(
     new Date(time),
   );
 
-/** Says who reads the comments, and how far they have come. The notice is that of the page. */
-export function delivery(notice = word("delivery.ready")) {
+/** Says where the comments go, and how far they have come. The notice is that of the page, or what the tool itself knows. */
+export function delivery(notice: string) {
   const picture = make("span", { class: "presence-icon" });
   const head = make("span", {});
   const more = make("span", { class: "presence-more" });
@@ -23,7 +25,9 @@ export function delivery(notice = word("delivery.ready")) {
     make("span", { class: "presence-says whole" }, head, more),
   );
   let now: Deliveries = { isSending: false, refused: [] };
+  const warn = warnOfLoss();
   let isKept = true;
+  let drafts: Drafts | undefined;
   let view: View | undefined;
   let again: HTMLElement | undefined;
 
@@ -45,29 +49,37 @@ export function delivery(notice = word("delivery.ready")) {
     }
     return isKept ? "ready" : "notKept";
   }
+  function moreOfTrouble(trouble: NonNullable<Deliveries["trouble"]>): string {
+    if (trouble.is === "full" && trouble.until !== undefined) {
+      const given = { time: timeOf(trouble.until) };
+      return isKept
+        ? word("delivery.full.until", given)
+        : word("delivery.full.until.notKept", given);
+    }
+    return word(`delivery.${trouble.is}.${isKept ? "more" : "notKept"}`);
+  }
   function wordsOf(shown: DeliveryNow): readonly [string, string] {
+    if (now.trouble && !now.isSending) {
+      return [word(`delivery.${now.trouble.is}`), moreOfTrouble(now.trouble)];
+    }
     switch (shown) {
-      case "ready":
-        return [notice, ""];
       case "sending":
-        return [word("delivery.sending"), notice];
+        return [word("delivery.sending"), isKept ? notice : word("delivery.notKept")];
       case "refused":
         return [
           word("delivery.refused", { numbers: numbersOfRefused() }),
           word("delivery.refused.more"),
         ];
-      case "full": {
-        const until = now.trouble?.is === "full" ? now.trouble.until : undefined;
-        const when = until
-          ? word("delivery.full.until", { time: timeOf(until) })
-          : word("delivery.full.more");
-        return [word("delivery.full"), when];
-      }
       default:
-        return [word(`delivery.${shown}`), word(`delivery.${shown}.more`)];
+        return [notice, isKept ? "" : word("delivery.notKept")];
     }
   }
+  function isAtRisk(): boolean {
+    const isUnsent = view && (view.unsent.length > 0 || waitingBatches(view.state).length > 0);
+    return (drafts !== undefined && drafts.trouble() !== "") || (!isKept && isUnsent === true);
+  }
   function draw(): void {
+    warn(isAtRisk());
     const shown = shownNow();
     if (node.dataset.is !== shown) {
       node.dataset.is = shown;
@@ -77,7 +89,9 @@ export function delivery(notice = word("delivery.ready")) {
     say(head, words);
     say(more, about);
     if (again) {
-      again.hidden = now.isSending || !(now.trouble || now.refused.length > 0);
+      // Why: what the service has given a time for goes out by itself.
+      const goesOn = now.trouble?.is === "full" && now.trouble.until !== undefined;
+      again.hidden = now.isSending || goesOn || !(now.trouble || now.refused.length > 0);
     }
   }
   return {
@@ -91,7 +105,8 @@ export function delivery(notice = word("delivery.ready")) {
     },
     slice:
       (tryAgain: () => void): PanelSlice =>
-      () => {
+      (desk) => {
+        ({ drafts } = desk);
         const key = cap({ words: word("delivery.again") }, tryAgain, "small");
         again = key;
         const show = (next: View): void => {

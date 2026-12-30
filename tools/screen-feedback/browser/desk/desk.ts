@@ -118,6 +118,7 @@ export function openDesk({ root, screen, session, finder, slices, isAnswered }: 
       }
     },
     drafts,
+    focus: panel.focus,
     letsGo: late.letsGo,
     stop: editor.stop,
   };

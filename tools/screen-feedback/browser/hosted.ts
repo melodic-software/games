@@ -7,48 +7,60 @@ import { openFeedback } from "./open-feedback.ts";
 import { hearPlace } from "./places/hear-place.ts";
 import { sessionInPage } from "./sessions/in-page.ts";
 import { delivery } from "./slices/delivery/delivery.ts";
+import { point } from "./slices/point/point.ts";
 import { indexedDbStorage } from "./storage/indexed-db.ts";
 import { localSettings, onSettingsElsewhere } from "./storage/local-settings.ts";
-import { readTag } from "./tag.ts";
+import { placeOf } from "./storage/what-waits.ts";
+import { word } from "./strings.ts";
+import type { Tag } from "./tag.ts";
 
-const tag = readTag({ ...document.currentScript?.dataset });
-const { repository, target = "" } = tag.intake;
-const place = `screen-feedback ${repository} ${target}`.trim();
-const settings = openSettings(localSettings(tag.settings));
-onSettingsElsewhere(settings.readAgain);
+interface Wish {
+  readonly isPointing: boolean;
+  readonly isAsked: boolean;
+}
 
-const reader = delivery(tag.notice);
-const storing = indexedDbStorage(place).catch(() => {
-  reader.keepsNothing();
-  return memoryStorage();
-});
-const opened = storing.then((storage) => openSession(storage, settings, { itemsInBatch: 1 }));
-const delivering = opened.then(({ openTab, agent }) => {
-  // Why: only a page with a secure address has locks. Without them the service still counts each id once.
-  const { locks } = navigator as { readonly locks?: LockManager };
-  const deliveries = openDeliveries({
-    agent,
-    delivery: intake(tag.intake),
-    alone: async (act) => (locks ? locks.request(`${place} delivery`, act) : act()),
-    changed: reader.tell,
+/** The tool on a page that is online. The launcher loads it, and calls this once. */
+export function openHosted(tag: Tag, { isPointing, isAsked }: Wish): void {
+  const { repository, target } = tag.intake;
+  const place = placeOf(tag.intake);
+  const settings = openSettings(localSettings(tag.settings));
+  onSettingsElsewhere(settings.readAgain);
+
+  const goal = target === undefined ? repository : `${repository} #${target}`;
+  const reader = delivery(tag.notice ?? word("delivery.ready", { place: goal }));
+  const storing = indexedDbStorage(place, reader.keepsNothing).catch(() => {
+    reader.keepsNothing();
+    return memoryStorage();
   });
-  openTab().open((push) => {
-    if (push.type === "session-state" || (push.type === "fact" && push.fact.type === "sent")) {
-      void deliveries.deliver();
-    }
-  }, new AbortController().signal);
-  return deliveries;
-});
-addEventListener("online", () => void delivering.then(({ deliver }) => deliver()));
+  const opened = storing.then((storage) => openSession(storage, settings, { itemsInBatch: 1 }));
+  const delivering = Promise.all([storing, opened]).then(([{ sharing }, { openTab, agent }]) => {
+    const deliveries = openDeliveries({
+      agent,
+      delivery: intake(tag.intake),
+      // Why: a browser that stores nothing refuses locks as well, and no other window has these comments.
+      alone: async (act) => (sharing ? navigator.locks.request(`${place} delivery`, act) : act()),
+      changed: reader.tell,
+    });
+    openTab().open((push) => {
+      // Why: another window may have sent what this one could not.
+      if (push.type === "session-state" || push.type === "fact") {
+        void deliveries.deliver();
+      }
+    }, new AbortController().signal);
+    return deliveries;
+  });
+  addEventListener("online", () => void delivering.then(({ deliver }) => deliver()));
 
-openFeedback({
-  session: () =>
-    sessionInPage(
-      opened.then(({ openTab }) => openTab()),
-      tag.version,
-    ),
-  holdWorld: hearPlace(),
-  reader: reader.slice(() => void delivering.then(({ tryAgain }) => tryAgain())),
-  isAnswered: false,
-  marksFrames: true,
-});
+  const tab = opened.then(({ openTab }) => openTab());
+  if (isPointing) {
+    void tab.then(({ useTool }) => useTool(point.name));
+  }
+  openFeedback({
+    session: () => sessionInPage(tab, tag.version),
+    holdWorld: hearPlace(),
+    reader: reader.slice(() => void delivering.then(({ tryAgain }) => tryAgain())),
+    isAnswered: false,
+    marksFrames: true,
+    takesFocus: isAsked && !isPointing,
+  });
+}

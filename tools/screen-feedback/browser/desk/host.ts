@@ -1,24 +1,31 @@
-import { loadLetters, make, partStyles } from "@melodic-software/design-system";
+import { make } from "@melodic-software/design-system";
 
-const own = new URL("./desk.css", import.meta.url);
 const sign = "data-screen-feedback";
 
+interface Look {
+  readonly name: "tool" | "launcher";
+  readonly parts: readonly URL[];
+  readonly own: URL;
+}
+
 /** The element that holds the tool. It lies above everything else on the page, and the page cannot look inside. */
-export function openHost(signal: AbortSignal, removed: () => void) {
-  const host = make("div", { [sign]: "", popover: "manual" });
+export function openHost({ name, parts, own }: Look, signal: AbortSignal, removed: () => void) {
+  const host = make("div", { [sign]: name, popover: "manual" });
   const root = host.attachShadow({ mode: "closed" });
   const theme = new CSSStyleSheet();
   const ownStyle = sheetOf(textOf(own.href));
-  const parts = partStyles.map(({ href }) => sheetOf(textOf(href)));
+  const partSheets = parts.map(({ href }) => sheetOf(textOf(href)));
   const worn = new Map<string, CSSStyleSheet>();
 
   function wear(address: string): void {
-    worn.getOrInsertComputed(address, () => sheetOf(textOf(address)));
+    if (!worn.has(address)) {
+      worn.set(address, sheetOf(textOf(address)));
+    }
     dress();
   }
   // Why: the theme comes last, so that it wins over the parts.
   function dress(): void {
-    root.adoptedStyleSheets = [...parts, ...worn.values(), ownStyle, theme];
+    root.adoptedStyleSheets = [...partSheets, ...worn.values(), ownStyle, theme];
   }
   dress();
 
@@ -72,7 +79,6 @@ export function openHost(signal: AbortSignal, removed: () => void) {
       });
       addEventListener("fullscreenchange", raise, { capture: true, signal });
     },
-    loadLetters: () => loadLetters(({ href }) => bytesOf(href)),
     close(): void {
       removals.disconnect();
       host.remove();
@@ -87,8 +93,8 @@ function sheetOf(text: string): CSSStyleSheet {
 }
 
 // Why: a strict page loads nothing from elsewhere, so styles and letters come with the script.
-const bytesOf = (address: string): Uint8Array<ArrayBuffer> =>
-  Uint8Array.fromBase64(address.slice(address.indexOf(",") + 1));
+export const bytesOf = (address: string): Uint8Array<ArrayBuffer> =>
+  Uint8Array.from(atob(address.slice(address.indexOf(",") + 1)), (letter) => letter.charCodeAt(0));
 const textOf = (address: string): string =>
   address.slice(0, address.indexOf(",")).endsWith(";base64")
     ? new TextDecoder().decode(bytesOf(address))

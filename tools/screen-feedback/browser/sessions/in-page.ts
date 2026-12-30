@@ -22,7 +22,8 @@ export function sessionInPage(
       return item;
     }
     const [first, ...others] = item.target;
-    const state = snapshots.getOrInsertComputed(item.id, () => snapshotNow(version));
+    const state = snapshots.get(item.id) ?? snapshotNow(version);
+    snapshots.set(item.id, state);
     return { ...item, target: [{ ...first, state }, ...others] };
   }
   async function ask(asked: Asked): Promise<void> {

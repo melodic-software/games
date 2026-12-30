@@ -47,8 +47,9 @@ export async function serveWithTool(cleanUp: AsyncDisposableStack): Promise<Serv
         });
   };
   const answers = { ...screenFeedback(folder), "GET /": showPage };
-  const { address } = cleanUp.use(await serveLocally({ port: 0, answers }));
   cleanUp.defer(async () => void (await callProcess(store, { word: "close" })));
+  // Why: the server stops first, because a page that is still open would begin the session again.
+  const { address } = cleanUp.use(await serveLocally({ port: 0, answers }));
   return {
     address,
     async ask(request) {

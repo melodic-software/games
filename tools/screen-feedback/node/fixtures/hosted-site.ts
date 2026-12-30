@@ -1,18 +1,23 @@
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { text } from "node:stream/consumers";
+import { setTimeout } from "node:timers/promises";
 
-import { bundle } from "../bundle.ts";
+import { hostedFiles } from "../hosted-files.ts";
 import { pages } from "./pages.ts";
 import { type SmallService, smallService } from "./small-service.ts";
 
-const scriptOfTool = bundle("hosted.ts");
+const building = hostedFiles("screen-feedback");
 export const goodTag =
   '<script src="/screen-feedback.js" data-repository="example/app" data-target="12" data-version="3f2a91c"></script>';
 
 export interface HostedSite {
   readonly address: string;
   readonly service: SmallService;
+  /** The scripts that pages have asked for. */
+  readonly loaded: readonly string[];
+  /** How long the service thinks about each comment. */
+  readonly pace: { milliseconds: number };
 }
 /** Invented pages with the script tag, and the service that takes their comments, on this computer. */
 export async function serveHosted(
@@ -20,10 +25,18 @@ export async function serveHosted(
   tag = goodTag,
 ): Promise<HostedSite> {
   const service = smallService();
-  const script = await scriptOfTool;
+  const loaded: string[] = [];
+  const pace = { milliseconds: 0 };
+  const files = await building;
   const server = createServer(async (request, response) => {
     if (request.method === "POST" && request.url === "/v1/intake") {
-      const answer = service.answer(await text(request));
+      const sent = await text(request);
+      await setTimeout(pace.milliseconds);
+      // Why: a request that ended with its page would arrive by luck.
+      if (request.socket.destroyed) {
+        return;
+      }
+      const answer = service.answer(sent);
       if (answer) {
         response.writeHead(answer.status, answer.headers).end(answer.body);
       } else {
@@ -31,7 +44,11 @@ export async function serveHosted(
       }
       return;
     }
-    if (request.url === "/screen-feedback.js") {
+    // Why: like a server of files, it does not look at what follows the name.
+    const { pathname } = new URL(request.url ?? "/", "http://site");
+    const script = files.get(pathname.slice(1));
+    if (script !== undefined) {
+      loaded.push(pathname);
       response.writeHead(200, { "content-type": "text/javascript" }).end(script);
       return;
     }
@@ -45,5 +62,6 @@ export async function serveHosted(
     server.close();
     server.closeAllConnections();
   });
-  return { address: `http://127.0.0.1:${(server.address() as AddressInfo).port}`, service };
+  const { port } = server.address() as AddressInfo;
+  return { address: `http://127.0.0.1:${port}`, service, loaded, pace };
 }

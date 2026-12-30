@@ -42,6 +42,7 @@ export function openPanel(parts: readonly Contribution[]) {
   return {
     node,
     unfold: () => setFolded(false),
+    focus: () => node.querySelector<HTMLElement>(".keys button")?.focus(),
     show(view: View): void {
       for (const part of parts) {
         part.show(view);
