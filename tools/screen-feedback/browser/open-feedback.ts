@@ -34,6 +34,7 @@ import { coveredHere } from "./surface/covered.ts";
 import { describeFrame } from "./surface/describe.ts";
 import { markLayer } from "./surface/draw-marks.ts";
 import { openPointer } from "./surface/pointer.ts";
+import { openFinder } from "./surface/resolve.ts";
 import { toolKey } from "./tool-key.ts";
 
 declare const NAMES: Names;
@@ -78,10 +79,11 @@ function stand(before: LeftBehind | undefined, over: AbortController): void {
     connected,
     framed,
   });
-  const world = pageWorld(NAMES);
+  const holdWorld = pageWorld(NAMES.world);
   const host = openHost(signal, removed);
-  const pointing = openPointer({ host: host.host, session, tools, signal });
-  const marks = markLayer(host.host, session.passPlaces);
+  const finder = openFinder();
+  const pointing = openPointer({ host: host.host, finder, session, tools, signal });
+  const marks = markLayer(host.host, finder, session.passPlaces);
   const stepAside = openStepAside(host.root, marks.node);
   const pictures = openPictures({ session, stepAside, host: host.host, signal });
   let known: Known | undefined;
@@ -94,7 +96,7 @@ function stand(before: LeftBehind | undefined, over: AbortController): void {
   let theme: ReturnType<typeof openTheme> | undefined;
   let style: PageStyle | undefined;
 
-  const desk = isOutermost ? openDesk({ ...host, session, pictures, slices }) : undefined;
+  const desk = isOutermost ? openDesk({ ...host, session, pictures, finder, slices }) : undefined;
   const letsGo = (event: Event): boolean =>
     pointing.isDrawing(event) || (desk?.letsGo(event) ?? false);
   const { isLeaving } = buildWall({
@@ -189,7 +191,7 @@ function stand(before: LeftBehind | undefined, over: AbortController): void {
     const shown = { ...others, state, comments, places, isLost };
     view = { ...shown, ...(active !== undefined && !isLost && { tool: active }) };
     if (isBusy(view) !== isHeld) {
-      world.hold(isBusy(view));
+      holdWorld(isBusy(view));
     }
     theme?.set(view.settings.now);
     pointing.show(view);
@@ -274,7 +276,6 @@ function stand(before: LeftBehind | undefined, over: AbortController): void {
     });
     if (isOutermost) {
       void host.loadLetters();
-      world.onSettings(session.passSettings, signal);
     }
     session.open(hear, signal);
     // Why: an application can go to another of its pages without loading one.
@@ -284,7 +285,7 @@ function stand(before: LeftBehind | undefined, over: AbortController): void {
     // Why: a tool that has shown nothing yet still holds what the one before it left.
     const last = hasShown && desk ? desk.drafts.leftBehind() : left;
     Reflect.deleteProperty(globalThis, nameOfTool);
-    world.hold(false);
+    holdWorld(false);
     if (view) {
       pointing.show({});
     }

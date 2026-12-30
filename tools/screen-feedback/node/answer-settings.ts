@@ -1,15 +1,11 @@
 import { NotSet, type OpenSettings } from "../core/open-settings.ts";
-import { allowedBy, allRules, type Given } from "../core/settings.ts";
+import { allowedBy, allRules } from "../core/settings.ts";
 import { exitCodes, type Request, type Response, refusal } from "./requests.ts";
 
 type AboutSettings = Extract<Request, { word: "settings" | "set" }>;
 
-/** What the commands say of the settings. A page may have asked for some itself. */
-export function answerSettings(
-  settings: OpenSettings,
-  request: AboutSettings,
-  page: Given = {},
-): Response {
+/** What the commands say of the settings. */
+export function answerSettings(settings: OpenSettings, request: AboutSettings): Response {
   const wanted = allRules.filter(([name]) => (request.name ?? name) === name);
   if (request.name !== undefined && wanted.length === 0) {
     const names = allRules.map(([name]) => name).join(", ");
@@ -25,8 +21,8 @@ export function answerSettings(
       throw error;
     }
   }
-  const { now, from } = settings.with(page);
-  const mistakes = settings.mistakesWith(page);
+  const { now, from } = settings.now();
+  const mistakes = settings.mistakes();
   const isCovered = ([name]: (typeof wanted)[number]): boolean =>
     request.word === "set" && request.value !== undefined && from[name] !== request.in;
   return {
@@ -45,7 +41,7 @@ export function answerSettings(
         ]),
       ),
       ...(wanted.some(isCovered) && {
-        note: 'It is kept, but does not show here: "from" says who has set something else.',
+        note: "It is kept, but does not show here: the person has set something else, and that wins.",
       }),
       ...(mistakes.length > 0 && { mistakes }),
     },

@@ -163,7 +163,11 @@ test("a click into a frame leaves the tool", inBrowser, async () => {
   const note = page.frameLocator("iframe").locator("#note");
   await note.click();
   await page.keyboard.type("Mine");
-  assert.equal(await note.inputValue(), "Mine");
+  assert.deepEqual(
+    [await note.inputValue(), await person.words("About the whole page")],
+    ["Mine", "One"],
+    "in the frame, in the tool",
+  );
 });
 
 test("words that are dictated may come after the key", inBrowser, async () => {

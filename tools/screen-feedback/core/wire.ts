@@ -9,7 +9,6 @@ import type {
 } from "./contracts.ts";
 import type { Comment, Reply, Spot } from "./generated/feedback-log.ts";
 import type { Reason } from "./refused.ts";
-import type { Given } from "./settings.ts";
 import type { Size } from "./shapes.ts";
 
 /** The elements that show a document in a frame, the nearest first. */
@@ -41,7 +40,6 @@ export type Asked =
   | { readonly type: "style"; readonly shown: FrameStyle }
   | { readonly type: "places"; readonly places: Places }
   | { readonly type: "go-to"; readonly spot: string }
-  | { readonly type: "page-settings"; readonly page: Given }
   | { readonly type: "set"; readonly name: string; readonly value?: unknown }
   | { readonly type: "keep"; readonly item: Comment | Reply }
   | { readonly type: "drop"; readonly id: string }
@@ -84,10 +82,8 @@ export interface Names {
   readonly ask: string;
   /** The function that hears the rest. */
   readonly hear: string;
-  /** The event that stops and continues the world of the page, and asks for its settings. */
+  /** The event that stops and continues the world of the page. */
   readonly world: string;
-  /** The event that brings them. */
-  readonly pageSettings: string;
 }
 /** What a document of the page may call. */
 export interface DocumentSession extends Omit<PersonSession, "passMark" | "keepFile" | "readFile"> {

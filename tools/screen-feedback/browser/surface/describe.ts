@@ -7,7 +7,7 @@ import { type Point, svgOf } from "../../core/shapes.ts";
 import type { FrameHere } from "../../core/wire.ts";
 import { type PageText, type Part, readPage } from "./page-text.ts";
 import { pictureBox } from "./picture-box.ts";
-import { drawn, thingsIn } from "./things.ts";
+import { drawn, partAt, thingsIn } from "./things.ts";
 
 type SpotHere = Omit<Spot, "state">;
 interface Drawing {
@@ -17,7 +17,21 @@ interface Drawing {
 
 const row = "tr, li, [role=row], [role=listitem], [role=option]";
 /** The same words can stand in every row, so a row says which of them are meant. */
-export const rowAround = (element: Element): Element => element.closest(row) ?? element;
+export function rowAround(element: Element): Element {
+  const known = element.closest(row);
+  for (let at = element.parentElement; !known && at; at = at.parentElement) {
+    // Why: many lists are only things of the same kind side by side.
+    if (
+      [at.previousElementSibling, at.nextElementSibling].some(
+        (one) => one?.localName === at.localName,
+      )
+    ) {
+      return at;
+    }
+  }
+  return known ?? element;
+}
+export const isInRow = (element: Element): boolean => element.closest(row) !== null;
 const testId = "data-testid";
 // Why: an id that a framework counts up is another one after the next start.
 const countedId = /\d{3,}|^[:_]|^(?:radix|headlessui|react)/i;
@@ -33,11 +47,20 @@ const here = () => ({ type: "SpecificResource", source: addressHere() }) as cons
 /** Says which element is meant in ways that also hold after a change of the page. */
 export function describe(element: Element, point: Point): SpotHere {
   const isSpot = isOnlySurface(element);
+  const part = isSpot ? partAt(element, point) : undefined;
   return {
     ...here(),
     id: newId(),
     selector: selectorsOf(element, isSpot ? { points: [point], isClosed: false } : undefined),
+    ...(part && { "sf:covers": [pathThrough(part)] }),
   };
+}
+// Why: no selector leads into a web component, so the path begins anew behind this sign.
+function pathThrough(element: Element): string {
+  const root = element.getRootNode();
+  return root instanceof ShadowRoot
+    ? `${pathThrough(root.host)} >>> ${selectorOf(element)}`
+    : selectorOf(element);
 }
 /** Something drawn on the page, with what lies in it. */
 export function describeDrawing(drawing: Drawing, box: DOMRect, host: Element): SpotHere {
@@ -87,12 +110,14 @@ export const describeFrame = (element: Element): FrameHere => ({
 });
 
 function isOnlySurface(element: Element): boolean {
-  const { partOf } = readPage();
-  const part = partOf(element);
+  const text = readPage();
+  const part = text.partOf(element);
   const isLong = !part || part.end - part.start > mostLettersOfQuote;
   return (
     element.matches(drawn) ||
-    (isLong && element.childElementCount > 0 && nameOf(element) === undefined) ||
+    // Why: the page cannot name what is in it, so the place says which part is meant.
+    element.shadowRoot !== null ||
+    (isLong && element.childElementCount > 0 && nameOf(element, text) === undefined) ||
     element === document.documentElement
   );
 }
@@ -108,12 +133,13 @@ function selectorsOf(element: Element, drawing?: Drawing): Selectors {
       ? { ...atTime(element.currentTime), ...(shape && { refinedBy: shape }) }
       : undefined;
   const refinedBy = time ?? shape;
-  const quote = quoteFrom(element, readPage(), path.includes(":nth-of-type("));
-  const name = quote ? undefined : nameOf(element);
+  const text = readPage();
+  const quote = quoteFrom(element, text, path.includes(":nth-of-type("));
+  const name = quote ? undefined : nameInRow(element, text);
   return [
     { type: "CssSelector", value: path, ...(refinedBy && { refinedBy }) },
     ...(quote ? [quote] : []),
-    ...(name === undefined ? [] : [withName(element.role ?? element.localName, name)]),
+    ...(name === undefined ? [] : [withName(name)]),
   ];
 }
 
@@ -146,7 +172,8 @@ function selectorOf(element: Element): string {
       return [name, ...steps].join(" > ");
     }
     const { localName, parentElement } = at;
-    const same = [...(parentElement?.children ?? [])].filter((one) => one.localName === localName);
+    const { children } = parentElement ?? (at.getRootNode() as Document | ShadowRoot);
+    const same = [...children].filter((one) => one.localName === localName);
     // Why: a frame that is added later must not change what the one before it is called.
     const isNumbered = same.length > 1 || localName === "iframe";
     const nth = isNumbered ? `:nth-of-type(${same.indexOf(at) + 1})` : "";
@@ -155,14 +182,35 @@ function selectorOf(element: Element): string {
   return steps.join(" > ");
 }
 
-/** What a thing without words is called, for people who do not see it. */
-export function nameOf(element: Element): string | undefined {
+function nameOf(element: Element, text: PageText): string | undefined {
   if (element.closest("[data-private]")) {
     return undefined;
   }
-  return ["aria-label", "alt", "title", "placeholder"]
-    .map((one) => element.getAttribute(one)?.trim().slice(0, mostLettersOfName))
+  const said = ["aria-label", "alt", "title", "placeholder"].map((one) =>
+    element.getAttribute(one),
+  );
+  const isKey = element.matches("input:is([type=submit], [type=button], [type=reset])");
+  return [...said, isKey ? element.getAttribute("value") : null, labelOf(element, text)]
+    .map((one) => one?.trim().slice(0, mostLettersOfName))
     .find(Boolean);
+}
+function labelOf(element: Element, { page, partOf }: PageText): string | undefined {
+  const label = "labels" in element && (element.labels as NodeListOf<Element> | null)?.[0];
+  const part = label ? partOf(label) : undefined;
+  return part && page.slice(part.start, part.end);
+}
+/** A thing without words, with the words of its row, because each row can have one like it. */
+export function nameInRow(element: Element, text: PageText): string | undefined {
+  const name = nameOf(element, text);
+  const row = rowAround(element);
+  const part = row === element || text.partOf(element) ? undefined : text.partOf(row);
+  const isShort = part && part.end - part.start <= mostLettersOfQuote;
+  const words = isShort ? text.page.slice(part.start, part.end) : undefined;
+  return name === undefined && words === undefined
+    ? undefined
+    : [element.role ?? element.localName, name && `"${name}"`, words && `in "${words}"`]
+        .filter(Boolean)
+        .join(" ");
 }
 
 // Why: only the beginning of a long text is quoted. It says which of several things is meant.
@@ -172,10 +220,11 @@ function quoteFrom(element: Element, { page, partOf }: PageText, isNumbered: boo
   if (!part || (isLong && !isNumbered)) {
     return undefined;
   }
-  const around = rowAround(element);
+  const around = partOf(rowAround(element));
+  const isRow = around && around.end - around.start <= 2 * mostLettersOfQuote;
   return isLong
     ? quoteOf(page, beginningOf(page, part))
-    : quoteOf(page, part, partOf(around) ?? part);
+    : quoteOf(page, part, isRow ? around : part);
 }
 const beginningOf = (page: string, { start }: Part): Part => ({
   start,

@@ -52,6 +52,7 @@
   "thread.list": "Comments",
   "thread.showPlace": "Show the place",
   "thread.placeGone": "Its place is gone",
+  "thread.placeUnsure": "Its place is not sure",
   "thread.agent": "Agent",
   "thread.answered": "Answer to comment {$number}: {$words}",
   "presence.listening": "Agent listens",

@@ -16,7 +16,7 @@ import {
   type View,
 } from "../slice.ts";
 import { lookAt } from "../surface/look-at.ts";
-import { openFinder } from "../surface/resolve.ts";
+import type { Finder } from "../surface/resolve.ts";
 import { openDrafts } from "./drafts.ts";
 import { openEditor } from "./editor.ts";
 import { openFiles } from "./files.ts";
@@ -30,11 +30,12 @@ interface Given extends Pick<Desk, "screen"> {
   readonly root: ShadowRoot;
   readonly pictures: Pictures;
   readonly session: DocumentSession;
+  readonly finder: Finder;
   readonly slices: readonly PanelSlice[];
 }
 
 /** Panel and editor. They stand in the outermost document only, so there is one draft in a tab. */
-export function openDesk({ root, screen, session, pictures, slices }: Given) {
+export function openDesk({ root, screen, session, pictures, finder, slices }: Given) {
   let view: View | undefined;
   let choosing:
     | {
@@ -85,7 +86,8 @@ export function openDesk({ root, screen, session, pictures, slices }: Given) {
   function boxOf(comment: Comment): { box?: Box } {
     const [spot] = comment.target;
     const marked = { spot, from: originOf(comment, spot) };
-    const found = spot.scope ? undefined : lookAt(marked, openFinder(), root.host);
+    finder.forgetWords();
+    const found = spot.scope ? undefined : lookAt(marked, finder, root.host);
     if (found?.state !== "shown") {
       return {};
     }
@@ -138,7 +140,7 @@ export function openDesk({ root, screen, session, pictures, slices }: Given) {
     const known = view?.comments.get(id);
     if (known) {
       const { unsent: item = newReply(id), comment } = known;
-      drafts.begin({ item: drafts.latest(item), isOneClick: false, ...boxOf(comment) });
+      drafts.begin({ item: drafts.latest(item), ...boxOf(comment) });
     }
   }
   function draw(now: View): void {

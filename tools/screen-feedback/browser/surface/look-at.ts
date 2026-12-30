@@ -16,6 +16,8 @@ export interface Look {
   readonly path: string;
   readonly isWords: boolean;
   readonly box: DOMRect;
+  /** All that an arrow takes, from its beginning to its head. */
+  readonly arrow?: DOMRect;
   /** Where the number stands. It covers neither a spot nor the head of an arrow. */
   readonly pin: Point;
   readonly elements: readonly Element[];
@@ -97,7 +99,7 @@ function lookAtPlace(place: Place, host: Element): Look {
   const parts = drawing && boxes[0] ? [within(box, boxes[0])] : boxes;
   const isShown = isAtItsTime(place) && isSeen(element, parts, host);
   return {
-    state: isShown ? "shown" : "hidden",
+    state: place.isSure ? (isShown ? "shown" : "hidden") : "unsure",
     path: boxes.length === 0 ? "" : drawingOf(place),
     isWords: range !== undefined,
     box,
@@ -105,6 +107,9 @@ function lookAtPlace(place: Place, host: Element): Look {
     elements: [element],
   };
 }
+
+const worstOf = (...states: readonly PlaceState[]): PlaceState =>
+  (["unsure", "hidden"] as const).find((one) => states.includes(one)) ?? "shown";
 
 /** Undefined: it is gone, or was never in this document. */
 export function lookAt({ spot, from }: Marked, finder: Finder, host: Element): Look | undefined {
@@ -119,7 +124,8 @@ export function lookAt({ spot, from }: Marked, finder: Finder, host: Element): L
     origin && {
       ...target,
       pin: origin.box,
-      state: origin.state === "shown" ? target.state : "hidden",
+      arrow: wholeOf([origin.box, target.box]),
+      state: worstOf(origin.state, target.state),
       path: origin.path && target.path && arrowPath(origin.box, target.box),
       elements: [...origin.elements, ...target.elements],
     }

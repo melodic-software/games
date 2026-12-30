@@ -12,10 +12,10 @@ export const atTime = (seconds: number): FragmentSelector => ({
   conformsTo: filmTime,
   value: `t=${seconds.toFixed(2)}`,
 });
-export const withName = (role: string, name: string): FragmentSelector => ({
+export const withName = (value: string): FragmentSelector => ({
   type: "FragmentSelector",
   conformsTo: roleName,
-  value: `${role} "${name}"`,
+  value,
 });
 
 /** What the selectors of a mark say, each at its place. */

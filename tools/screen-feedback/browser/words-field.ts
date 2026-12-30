@@ -24,7 +24,7 @@ export interface WordsField {
 
 /** Enter keeps or sends, Ctrl+Enter sends, Shift+Enter begins a line, Escape closes. */
 export function wordsField(desk: Desk, given: Given): WordsField {
-  const { screen, drafts, files, settings } = desk;
+  const { screen, session, drafts, files, settings } = desk;
   const { name, hint, takes, start } = given;
   let inBox = new Map<string, Blob>();
   let shown: string | undefined;
@@ -35,7 +35,7 @@ export function wordsField(desk: Desk, given: Given): WordsField {
   };
   function begin(words: string): void {
     if (start && !mine()) {
-      drafts.begin({ item: withWords(start(), words), isOneClick: false });
+      drafts.begin({ item: withWords(start(), words) });
     }
   }
   const picture = pictureKeys(desk, {
@@ -85,9 +85,18 @@ export function wordsField(desk: Desk, given: Given): WordsField {
   async function send(): Promise<void> {
     box.tell((await drafts.send()) ?? trouble);
   }
+  async function sendAtOnce(): Promise<void> {
+    await send();
+    if (!drafts.now()) {
+      // Why: a game stands still as long as the tool is active.
+      session.useTool(undefined);
+    }
+  }
   function enter(isToSend: boolean): void {
-    if (isToSend || (settings().send === "at-once" && !box.isEmpty)) {
+    if (isToSend) {
       void send();
+    } else if (settings().send === "at-once" && !box.isEmpty) {
+      void sendAtOnce();
     } else if (!box.isEmpty) {
       // Why: words that are dictated can come after the key.
       void drafts.close();

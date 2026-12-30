@@ -57,9 +57,7 @@ export function openDrafts(given: Given): OwnDrafts {
     changed();
   }
   function tellWriting(): void {
-    session.setWriting(
-      draft && { item: withoutFiles(draft.item, unstored), isOneClick: draft.isOneClick },
-    );
+    session.setWriting(draft && { item: withoutFiles(draft.item, unstored) });
   }
   const items = (): (Comment | Reply)[] => [...unsaved.values(), ...(draft ? [draft.item] : [])];
   function dropUnnamed(): void {
@@ -261,21 +259,20 @@ export function openDrafts(given: Given): OwnDrafts {
         void close();
         return;
       }
-      change({ item, isOneClick: false, ...(box && { box }) });
+      change({ item, ...(box && { box }) });
     },
-    mark({ mark, gesture, box, ...drawn }) {
+    mark({ mark, gesture, box, arrow, ...drawn }) {
       boxes.set(mark.spot.id, box);
-      const editing =
-        draft?.item.motivation === "commenting" ? { ...draft, comment: draft.item } : undefined;
+      const editing = draft?.item.motivation === "commenting" ? draft.item : undefined;
       const spot = { ...mark.spot, state: beginMoment({ mark, ...drawn }) };
-      const { comment, isOneClick } = withMark(
+      const comment = withMark(
         editing,
         { ...mark, spot },
-        { ...gesture, isJoining: gesture.isJoining || waitsFor === "mark" },
+        { isJoining: gesture.isJoining || waitsFor === "mark" },
       );
       const last = draft;
       waitsFor = undefined;
-      change({ item: comment, isOneClick, box });
+      change({ item: comment, box, ...(arrow && { arrow }) });
       save();
       if (last && last.item.id !== comment.id) {
         void leave(last);
@@ -315,7 +312,7 @@ export function openDrafts(given: Given): OwnDrafts {
     leftBehind: () => ({
       unsaved: [...unsaved.values()],
       unstored,
-      ...(draft && { writing: { item: draft.item, isOneClick: draft.isOneClick } }),
+      ...(draft && { writing: { item: draft.item } }),
     }),
   };
 }

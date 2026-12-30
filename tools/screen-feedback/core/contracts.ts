@@ -3,7 +3,7 @@ import type { Gesture, Mark } from "./compose.ts";
 import type { Comment, Fact, Reply } from "./generated/feedback-log.ts";
 import type { PageStyle } from "./page-colors.ts";
 import type { WaitingBatch } from "./query.ts";
-import type { Given, Settings } from "./settings.ts";
+import type { Settings } from "./settings.ts";
 import type { Size } from "./shapes.ts";
 import type { FrameHere } from "./wire.ts";
 
@@ -42,8 +42,6 @@ export type Presence =
 /** What the person is writing. */
 export interface Writing {
   readonly item: Comment | Reply;
-  /** All its marks are one click, which the next click may correct. */
-  readonly isOneClick: boolean;
 }
 export interface Snapshot extends Stored {
   readonly presence: Presence;
@@ -59,8 +57,11 @@ export interface Box {
   readonly width: number;
   readonly height: number;
 }
-/** Hidden: covered, clipped, outside of the window, or a film is at another time. */
-export type PlaceState = "shown" | "hidden" | "gone";
+/**
+ * Hidden: covered, clipped, outside of the window, or a film is at another time. Unsure: something
+ * stands there, but nothing says that it is still what was marked.
+ */
+export type PlaceState = "shown" | "hidden" | "unsure" | "gone";
 /** Where the marks of one document are now, by the ids of their spots. */
 export type Places = Readonly<Record<string, PlaceState>>;
 /** A mark made in a frame. The box says where it is in the outermost document. */
@@ -68,6 +69,8 @@ export interface FrameMark {
   readonly mark: Mark;
   readonly gesture: Gesture;
   readonly box: Box;
+  /** All that an arrow takes. The box is where it points. */
+  readonly arrow?: Box;
   /** How it is drawn, in pixels of its own document. */
   readonly path: string;
   /** Where its document begins in the outermost one, and how large a pixel of it is there. */
@@ -117,8 +120,6 @@ export interface PersonSession {
   passPlaces(places: Places): void;
   /** From the panel to the document that has the mark. */
   goTo(spot: string): void;
-  /** What the page in this tab asks for itself. */
-  passSettings(page: Given): void;
   /** Sets something for this person on every page. Undefined puts it back. */
   set(name: string, value: unknown): Promise<void>;
   /** Also how something that was sent is changed or taken back: keep it, then send it. */
@@ -142,6 +143,8 @@ export interface AgentSession {
     Omit<Stored, "unsent"> & {
       readonly unsentCount: number;
       readonly isEditorOpen: boolean;
+      /** As far as the pages that are open now can say. */
+      readonly places: Places;
     }
   >;
   /** Waits for something that is not acknowledged. Changes nothing, so it may be stopped and begun again. */

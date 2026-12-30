@@ -118,6 +118,11 @@ function copyOf(event: Event): Event {
   return new kind(event.type, { ...given, ...more, ...ranges, ...about });
 }
 
+function selectionNow(): readonly unknown[] {
+  const now = getSelection();
+  return [now?.anchorNode, now?.anchorOffset, now?.focusNode, now?.focusOffset];
+}
+
 const keysThatLeave: readonly string[] = ["Tab", "Escape"];
 const pointer = "pointer";
 
@@ -150,6 +155,7 @@ export function buildWall({
   const pressedInTool = new Set<string>();
   const leaving = new Set<string>();
   let hadFocus: Element | null = null;
+  let selected = selectionNow();
 
   // Why: a key belongs to where it was pressed, also when the focus moves before it is let go.
   function belongsToTool(event: KeyboardEvent, isInside: boolean): boolean {
@@ -173,6 +179,14 @@ export function buildWall({
     return event.type === "focusout" || event.type === "blur" ? hadFocus : root.activeElement;
   }
 
+  // Why: the event names the document. It comes also for a field of the tool that gets a new value, and then the page still has what it had.
+  function isOwnSelection({ target }: Event): boolean {
+    const before = selected;
+    selected = selectionNow();
+    const isSame = selected.every((part, at) => part === before[at]);
+    return root.activeElement !== null || (target === document && isSame);
+  }
+
   function isForTool(event: Event, isInside: boolean): boolean {
     if (event instanceof KeyboardEvent) {
       return belongsToTool(event, isInside);
@@ -184,9 +198,8 @@ export function buildWall({
     if (event instanceof FocusEvent) {
       return event.type !== "focusin" && event.type !== "focus" && event.relatedTarget === host;
     }
-    // Why: the selection belongs to the document, so its event does not name the tool.
     return event.type === "selectionchange"
-      ? root.activeElement !== null
+      ? isOwnSelection(event)
       : isOfPointer(event) && takesPointer(event);
   }
 

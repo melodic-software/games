@@ -25,7 +25,7 @@ test("words are safe while a file is still on its way", async () => {
     explain: String,
     changed: () => undefined,
   });
-  drafts.begin({ item: comment(1, "One"), isOneClick: false });
+  drafts.begin({ item: comment(1, "One") });
   drafts.attach(id(2), new File(["a"], "a.txt"));
   await setImmediate();
   await setImmediate();

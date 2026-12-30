@@ -1,11 +1,11 @@
 import schema from "../schemas/feedback-settings.schema.json" with { type: "json" };
 import type { FeedbackSettings } from "./generated/feedback-settings.ts";
 
-export type Values = Readonly<Required<FeedbackSettings>>;
+export type Values = Readonly<Required<Omit<FeedbackSettings, "$schema">>>;
 export type SettingName = keyof Values;
 
 /** Who can say something. A later one wins over an earlier one. */
-export const layers = ["repository", "page", "person", "session"] as const;
+export const layers = ["repository", "person"] as const;
 export type Layer = (typeof layers)[number];
 /** As somebody wrote it, with whatever is wrong in it. */
 export type Given = Readonly<Record<string, unknown>>;
@@ -35,7 +35,9 @@ interface Amount extends About {
   readonly "x-unit": string;
 }
 export type Rule = Choice | Amount;
-const rules: Readonly<Record<SettingName, Rule>> = schema.properties;
+// Why: that line tells an editor where the rules are, and sets nothing.
+const { $schema: _forEditors, ...settable } = schema.properties;
+const rules: Readonly<Record<SettingName, Rule>> = settable;
 export const allRules = Object.entries(rules) as [SettingName, Rule][];
 
 const isKnown = (name: string): name is SettingName => Object.hasOwn(rules, name);
@@ -67,7 +69,7 @@ export function mistakeIn(name: string, value: unknown): string | undefined {
 export const mistakesIn = (given: GivenBy): string[] =>
   layers.flatMap((layer) =>
     Object.entries(given[layer] ?? {}).flatMap(([name, value]) => {
-      const mistake = mistakeIn(name, value);
+      const mistake = name === "$schema" ? undefined : mistakeIn(name, value);
       return mistake ? [`${layer}: ${mistake}`] : [];
     }),
   );
@@ -80,7 +82,7 @@ export function resolve(given: GivenBy): Settings {
     const saidBy = (layer: Layer | undefined): unknown =>
       layer ? given[layer]?.[name] : rule.default;
     const from = lastOf(name, layers);
-    const without = lastOf(name, ["repository", "page"]);
+    const without = lastOf(name, ["repository"]);
     return {
       name,
       now: saidBy(from),

@@ -268,6 +268,330 @@ suite("marks", { concurrency: 4 }, () => {
     }
   });
 
+  test("a thing without words belongs to its row", inBrowser, async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const icon = `<svg width="20" height="20"></svg>`;
+    const keys: readonly ((place: number) => string)[] = [
+      () => `<button aria-label="Delete">${icon}</button>`,
+      () => `<button>${icon}</button>`,
+      () => `<input type="checkbox">`,
+      (place) => `<button id="delete-${place}">Delete</button>`,
+    ];
+    const tableOf = (bays: readonly string[]): string =>
+      `<table>${bays.map((bay, place) => `<tr><td>${bay}</td>${keys.map((key) => `<td class="${bay}">${key(place)}</td>`).join("")}</tr>`).join("")}</table>`;
+    const { page, person, run } = await stageWith(cleanUp, tableOf(["North", "South", "West"]));
+    for (const place of keys.keys()) {
+      await comment(page, person, `td.South >> nth=${place} >> button, input`);
+    }
+    const show = async (bays: readonly string[]): Promise<void> => {
+      await page.evaluate((html) => {
+        document.body.innerHTML = html;
+      }, tableOf(bays));
+    };
+    const all = ["1", "2", "3", "4"];
+    await show(["North", "West"]);
+    await person.shows([]);
+    await show(["South", "West", "North"]);
+    await person.shows(all);
+    const row = (await page.locator("tr").first().boundingBox()) ?? assert.fail();
+    for (const number of all) {
+      const { y } = await person.pinAt(number);
+      assert.ok(y >= row.y - 2 && y < row.y + row.height, number);
+    }
+    await person.press("Send all");
+    await person.sees("Sent");
+    const { comments } = (await run(["comments"])).answer;
+    for (const { about } of comments) {
+      assert.match(about, /South/);
+    }
+  });
+
+  test("a mark does not go on to what a list puts into its place", inBrowser, async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const bays = ["North", "South", "West"].map(
+      (bay) => `<div><span>${bay}</span> <a href="#">Open</a></div>`,
+    );
+    const { page, person } = await stageWith(cleanUp, `<h1>Bays</h1>${bays.join("")}`);
+    await comment(page, person, "div >> nth=1 >> a");
+    const show = async (names: readonly string[]): Promise<void> => {
+      await page.evaluate((list) => {
+        for (const [place, one] of document.querySelectorAll("span").entries()) {
+          one.textContent = list[place] ?? "";
+        }
+      }, names);
+    };
+    await show(["West", "East", "Top"]);
+    await person.sees("Its place is not sure");
+    await person.shows([]);
+    await show(["South", "East", "Top"]);
+    await person.shows(["1"]);
+    const { y } = (await page.locator("a").first().boundingBox()) ?? assert.fail();
+    assert.ok(Math.abs((await person.pinAt("1")).y - y) < 2);
+  });
+
+  test("a place that is not sure is said, and not guessed", inBrowser, async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const picture = (name: string): string =>
+      `<img alt="${name}" style="width: 20px; height: 20px">`;
+    const cases: readonly {
+      readonly what: string;
+      readonly selector: string;
+      readonly body: string;
+      readonly next: string;
+    }[] = [
+      {
+        what: "a key without a name has another one before it",
+        selector: "button >> nth=1",
+        body: "<p><button></button><button></button></p>",
+        next: "<p><button></button><button></button><button></button></p>",
+      },
+      {
+        what: "two rows say the same",
+        selector: "li >> nth=1",
+        body: "<ul><li>Bay</li><li>Bay</li></ul>",
+        next: "<ul><li>Bay</li><li>Bay</li><li>Bay</li></ul>",
+      },
+    ];
+    const { page, person, run } = await stageWith(cleanUp, "");
+    const isUnsure = async (what: string): Promise<void> => {
+      await person.sees("Its place is not sure");
+      assert.deepEqual(await person.numbers(), [], what);
+      const { comments } = (await run(["comments"])).answer;
+      assert.match(comments.at(-1).place, /not sure/, what);
+    };
+    const sendMarkOn = async (selector: string): Promise<void> => {
+      await comment(page, person, selector);
+      await person.showsNumbers();
+      await person.press("Send all");
+      // Why: "Sent" can still be there from the comment before.
+      await person.seesNoLonger("Send all");
+      assert.equal((await run(["comments"])).answer.comments.at(-1).place, undefined);
+    };
+    const show = (html: string): Promise<void> =>
+      page.evaluate((next) => {
+        document.body.innerHTML = `<style>button { width: 30px; height: 30px }</style>${next}`;
+      }, html);
+    for (const { what, selector, body, next } of cases) {
+      await show(body);
+      await sendMarkOn(selector);
+      await show(next);
+      await isUnsure(what);
+      await show("");
+      await person.seesNoLonger("Its place is not sure");
+    }
+
+    await show(`<p>${picture("North")}${picture("South")}</p>`);
+    await sendMarkOn("img >> nth=1");
+    await page.locator("img").evaluateAll((all) => all.at(-1)?.setAttribute("alt", "West"));
+    await isUnsure("the same picture shows something else");
+    await show("");
+    await person.seesNoLonger("Its place is not sure");
+
+    await show("<ul><li>Bay 1 <time>10:00</time> <button>Free</button></li><li>Bay 2</li></ul>");
+    await sendMarkOn("button");
+    await page.locator("time").evaluate((clock) => clock.replaceChildren("10:01"));
+    await isUnsure("a clock ticks in its row");
+    await person.press("Show the place");
+    await person.showsNumbers();
+  });
+
+  test("a stroke stays on its things while the page scrolls", inBrowser, async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const rows = Array.from({ length: 40 }, (_, row) => `<p id="row-${row}">Row ${row}</p>`);
+    const { page, person, run } = await stageWith(cleanUp, rows.join(""));
+    await useTool(page, person, "Arrow");
+    const { x, y } = await middle(page, "#row-2");
+    await page.mouse.click(x, y);
+    await page.mouse.wheel(0, 900);
+    await page.waitForFunction(() => scrollY > 800);
+    const to = await middle(page, "#row-25");
+    await page.mouse.move(to.x, to.y);
+    await page.mouse.click(to.x, to.y);
+    await person.press("Send now");
+    await person.seesNoLonger("Add");
+    const { about } = await lastSent(run);
+    assert.match(about, /^an arrow from #row-2, .+ to #row-25, /);
+  });
+
+  test("a rectangle around words is about their paragraph", inBrowser, async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const { page, person, run } = await stageWith(
+      cleanUp,
+      `<h1>Bays</h1><p id="first">Bay one is free</p><p id="second">Bay two is free</p>`,
+    );
+    const { x, y, height } = (await page.locator("#second").boundingBox()) ?? assert.fail();
+    await useTool(page, person, "Point");
+    await byMouse(
+      page,
+      [
+        { x: x - 4, y: y - 4 },
+        { x: x + 160, y: y + height + 4 },
+      ],
+      nowhere,
+    );
+    await person.press("Send now");
+    await person.seesNoLonger("Add");
+    const { about } = await lastSent(run);
+    assert.match(about, /around #second$/);
+    assert.doesNotMatch(about, /\[/);
+  });
+
+  test("a rectangle means what it is around, or what it holds", inBrowser, async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const { page, person, run } = await stageWith(
+      cleanUp,
+      `<style>#bays { display: flex; gap: 20px } p { width: 100px; height: 60px }</style>
+      <div id="bays">${[1, 2, 3, 4].map((bay) => `<p id="bay-${bay}">Bay ${bay}</p>`).join("")}</div>`,
+    );
+    const { x, y } = (await page.locator("#bay-1").boundingBox()) ?? assert.fail();
+    await useTool(page, person, "Point");
+    const aboutRectangle = async (right: number): Promise<string> => {
+      const corners = [
+        { x: x - 5, y: y - 5 },
+        { x: x + right, y: y + 65 },
+      ];
+      await byMouse(page, corners, nowhere);
+      await person.sees("Add");
+      await person.write("Here");
+      await page.keyboard.press("Control+Enter");
+      await person.seesNoLonger("Add");
+      return (await lastSent(run)).about;
+    };
+    assert.match(await aboutRectangle(105), /^a rectangle in #bay-1, "\[Bay 1\]"$/);
+    const barelyTheThird = 260;
+    assert.match(
+      await aboutRectangle(barelyTheThird),
+      /^a rectangle in .* around #bay-1 and #bay-2$/,
+    );
+  });
+
+  test("a touch that the browser takes back draws nothing", inBrowser, async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const { page, person } = await stageWith(cleanUp, cards);
+    const { x, y } = await middle(page, "#north");
+    await useTool(page, person, "Pen");
+    const driver = await page.context().newCDPSession(page);
+    const touch = (type: "touchStart" | "touchMove" | "touchCancel", across = 0) =>
+      driver.send("Input.dispatchTouchEvent", {
+        type,
+        touchPoints: type === "touchCancel" ? [] : [{ x: x + across, y }],
+      });
+    const isDrawn = (): Promise<boolean> =>
+      person.look((root) => Boolean(root.querySelector(".drawing .ink")?.getAttribute("d")));
+    await touch("touchStart");
+    await touch("touchMove", 60);
+    assert.equal(await isDrawn(), true);
+    await touch("touchCancel");
+    assert.equal(await isDrawn(), false);
+    await page.mouse.move(x + 90, y);
+    assert.equal(await isDrawn(), false, "the next pointer does not go on with it");
+  });
+
+  test("a mark names the part of a chart and of a web component", inBrowser, async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const { page, person, run } = await stageWith(
+      cleanUp,
+      `<svg id="chart" width="200" height="100"><rect width="40" height="100"/><rect x="60" width="40" height="100"/><text x="110" y="50">Bays</text></svg>
+      <div><x-card></x-card></div><div><x-card></x-card></div>`,
+    );
+    await page.evaluate(() => {
+      for (const [place, card] of document.querySelectorAll("x-card").entries()) {
+        const name = ["North", "South"][place];
+        card.attachShadow({
+          mode: "open",
+        }).innerHTML = `<span>${name}</span> <button>Move</button><button>Remove</button>`;
+      }
+    });
+    for (const selector of ["#chart rect >> nth=1", "x-card >> nth=1 >> button >> nth=1"]) {
+      await comment(page, person, selector);
+    }
+    await person.press("Send all");
+    await person.sees("Sent");
+    const { comments } = (await run(["comments"])).answer;
+    const [chart, card] = comments.map(({ about }: Told) => about);
+    assert.match(chart, /^a spot in #chart, .* on #chart > rect:nth-of-type\(2\)$/);
+    assert.match(
+      card,
+      /^a spot in .*x-card, "South MoveRemove" on .*x-card >>> button:nth-of-type\(2\)$/,
+    );
+
+    await page.evaluate(() =>
+      document.querySelector("div")?.before("Bay ", document.createElement("div")),
+    );
+    await person.shows(["1", "2"]);
+    const first = page.locator("x-card >> nth=1 >> span");
+    await first.evaluate((one) => one.replaceChildren("West"));
+    await person.sees("Its place is not sure");
+    await person.shows(["1"]);
+  });
+
+  test("the editor leaves an arrow in view in a narrow window", inBrowser, async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const { page, person } = await stageWith(
+      cleanUp,
+      `<style>p { width: 90px; margin: 0 0 0 200px } #from { margin: 230px 0 0 }</style>
+      <div style="height: 200px"></div><p id="to">To</p><p id="from">From</p>`,
+    );
+    await page.setViewportSize({ width: 360, height: 740 });
+    await useTool(page, person, "Arrow");
+    const [from, to] = [await middle(page, "#from"), await middle(page, "#to")];
+    for (const [start, end] of [
+      [from, to],
+      [to, from],
+    ] as const) {
+      await byMouse(page, [start, end], nowhere);
+      await person.sees("Add");
+      const editor = await person.look((root) => {
+        const { left, right, top, bottom } =
+          root.querySelector(".editor")?.getBoundingClientRect() ?? new DOMRect();
+        return { left, right, top, bottom };
+      });
+      const steps = Array.from({ length: 101 }, (_, step) => step / 100);
+      const covered = steps.filter((part) => {
+        const [x, y] = [start.x + (end.x - start.x) * part, start.y + (end.y - start.y) * part];
+        return x > editor.left && x < editor.right && y > editor.top && y < editor.bottom;
+      });
+      assert.equal(covered.length, 0, JSON.stringify({ start, end, editor }));
+      await page.keyboard.press("Escape");
+      await person.seesNoLonger("Add");
+    }
+  });
+
+  test("a click means what the person sees there", inBrowser, async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const { page, person, run } = await stageWith(
+      cleanUp,
+      `<style>:disabled { pointer-events: none }</style><button id="pay" disabled>Pay</button>
+      <div style="position: relative"><p id="under">Under a layer</p><a href="#" style="position: absolute; inset: 0"></a></div>`,
+    );
+    for (const selector of ["#pay", "#under"]) {
+      await comment(page, person, selector);
+    }
+    await person.press("Send all");
+    await person.sees("Sent");
+    const { comments } = (await run(["comments"])).answer;
+    assert.deepEqual(
+      comments.map(({ about }: Told) => about),
+      ['#pay, "[Pay]"', '#under, "[Under a layer]"'],
+    );
+  });
+
+  test("a mark goes with a thing that a script moves in an animation", inBrowser, async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const { page, person } = await stageWith(cleanUp, cards);
+    await comment(page, person, "#south");
+    await page.evaluate(async () => {
+      const [north, south] = ["#north", "#south"].map((one) => document.querySelector(one));
+      const far = (south?.getBoundingClientRect().y ?? 0) - (north?.getBoundingClientRect().y ?? 0);
+      north?.before(south ?? "");
+      await south?.animate([{ translate: `0 ${far}px` }, {}], 200).finished;
+    });
+    await nextPicture(page);
+    const { x, y } = (await page.locator("#south").boundingBox()) ?? assert.fail();
+    const pin = await person.pinAt("1");
+    assert.ok(Math.hypot(pin.x - x, pin.y - y) < 2, JSON.stringify({ pin, x, y }));
+  });
+
   test("a mark hides with its place, and the list leads there", inBrowser, async () => {
     await using cleanUp = new AsyncDisposableStack();
     const { page, person } = await stageWith(
@@ -385,6 +709,50 @@ suite("marks", { concurrency: 4 }, () => {
     assert.equal((await lastSent(run)).about, `a spot in #film at ${Number(time.toFixed(2))} s`);
   });
 
+  test(
+    "a page that is zoomed changes neither where marks are nor how large the tool is",
+    inBrowser,
+    async () => {
+      await using cleanUp = new AsyncDisposableStack();
+      const { page, person } = await stageWith(
+        cleanUp,
+        `${cards}<dialog style="zoom: 2"><button id="yes">Yes</button></dialog>`,
+      );
+      const isUnzoomed = (): Promise<unknown> =>
+        page.waitForFunction(
+          () =>
+            document.querySelector("[data-screen-feedback]")?.currentCSSZoom.toFixed(3) === "1.000",
+        );
+      const widthOfPanel = (): Promise<number> =>
+        person.look((root) => root.querySelector(".desk")?.getBoundingClientRect().width ?? 0);
+      const width = await widthOfPanel();
+      const isDrawnAround = async (selector: string): Promise<void> => {
+        const { x, y } = (await page.locator(selector).boundingBox()) ?? assert.fail();
+        const drawn = await person.look((root) =>
+          [...root.querySelectorAll(".mark .ink")].map((one) => {
+            const { left, top } = one.getBoundingClientRect();
+            return { x: left, y: top };
+          }),
+        );
+        const isNear = (one: Point): boolean => Math.hypot(one.x - x, one.y - y) < 9;
+        assert.ok(drawn.some(isNear), JSON.stringify({ selector, x, y, drawn }));
+        assert.ok(Math.abs((await widthOfPanel()) - width) < 1, selector);
+      };
+      for (const zoom of ["1.5", "0.8"]) {
+        await page.evaluate((next) => {
+          document.documentElement.style.zoom = next;
+        }, zoom);
+        await isUnzoomed();
+        await comment(page, person, "#south");
+        await isDrawnAround("#south");
+      }
+      await page.locator("dialog").evaluate((one: HTMLDialogElement) => one.showModal());
+      await isUnzoomed();
+      await comment(page, person, "#yes");
+      await isDrawnAround("#yes");
+    },
+  );
+
   test("a mark stays on its place in a picture of any size", inBrowser, async () => {
     await using cleanUp = new AsyncDisposableStack();
     const { page, person } = await stageWith(
@@ -479,6 +847,34 @@ suite("marks", { concurrency: 4 }, () => {
     await person.press("Send now");
     await person.seesNoLonger("Add");
     assert.equal((await lastSent(run)).about, '#north, "[North]"; #south, "[South]"');
+  });
+
+  test("words that come late find all that was clicked meanwhile", inBrowser, async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const { page, person, run } = await stageWith(
+      cleanUp,
+      `<style>h1, p { width: 120px }</style>${cards}`,
+    );
+    const [north, south, title] = [
+      await middle(page, "#north"),
+      await middle(page, "#south"),
+      await middle(page, "h1"),
+    ];
+    await useTool(page, person, "Point");
+    await person.mark(north.x, north.y);
+    await person.mark(south.x, south.y);
+    await person.sees("North and 1 more");
+    await person.mark(title.x, title.y);
+    await person.sees("North and 2 more");
+    await person.press("Undo the last mark");
+    await person.sees("North and 1 more");
+    await page.keyboard.insertText("Both are too narrow");
+    assert.equal(await person.words("Comment"), "Both are too narrow");
+    await person.press("Send now");
+    await person.seesNoLonger("Add");
+    const { comments } = (await run(["comments"])).answer;
+    assert.equal(comments.length, 1);
+    assert.equal(comments[0].about, '#north, "[North]"; #south, "[South]"');
   });
 
   test("the next mark can be under the editor", inBrowser, async () => {

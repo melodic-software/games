@@ -152,9 +152,13 @@ test("a mark names its row, and nothing that the page calls private", inBrowser,
     const name = document.createElement("span");
     name.dataset.private = "";
     name.textContent = "Marzipan";
+    name.ariaLabel = "Marzipan";
     document.querySelector("li:last-child")?.prepend(name);
   });
   await person.press("Point");
+  const secret = await middleOf(page.locator("[data-private]"));
+  await person.mark(secret.x, secret.y);
+  await page.keyboard.press("Enter");
   const move = await middleOf(page.locator("li:last-child button"));
   await person.mark(move.x, move.y);
   await person.write("Which bay?");

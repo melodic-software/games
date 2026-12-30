@@ -47,7 +47,6 @@ export async function runProcess(
     clearTimeout(timer);
     timer = tabs === 0 ? setTimeout(() => ended.abort(whyEnded.noPage), idle) : undefined;
   }
-  changed(0);
   cleanUp.defer(() => clearTimeout(timer));
   const window = windowOfPerson({ openTab, changed });
   cleanUp.defer(() => window.close());
@@ -68,6 +67,8 @@ export async function runProcess(
     process.once(signal, end);
     cleanUp.defer(() => void process.off(signal, end));
   }
+  // Why: on a slow computer the tool can take longer to build than a session lives without a page.
+  changed(0);
   started?.();
   if (!ended.signal.aborted) {
     await once(ended.signal, "abort");
@@ -243,7 +244,7 @@ function handlerOf({ agent, settings, window, ended, pathOf }: Parts): Handle {
         return comments(request.comment);
       case "settings":
       case "set":
-        return answerSettings(settings, request, window.settings());
+        return answerSettings(settings, request);
       case "close": {
         const { unsentCount } = await agent.read();
         ended.abort(whyEnded.closed);

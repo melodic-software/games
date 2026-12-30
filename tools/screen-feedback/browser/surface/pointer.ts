@@ -1,12 +1,13 @@
 import { make } from "@melodic-software/design-system";
 
 import type { Mark } from "../../core/compose.ts";
+import type { Box } from "../../core/contracts.ts";
 import type { Point } from "../../core/shapes.ts";
 import type { DocumentSession } from "../../core/wire.ts";
 import { isClick, type Stroke, type Tool, type View } from "../slice.ts";
 import { line } from "./line.ts";
 import { lookAt } from "./look-at.ts";
-import { openFinder } from "./resolve.ts";
+import type { Finder } from "./resolve.ts";
 import { thingAt } from "./things.ts";
 
 const step = 16;
@@ -21,8 +22,11 @@ const inWindow = ({ x, y }: Point): Point => ({
   y: Math.min(innerHeight - 1, Math.max(0, y)),
 });
 
+const sizeOf = ({ x, y, width, height }: DOMRect): Box => ({ x, y, width, height });
+
 interface Given {
   readonly host: HTMLElement;
+  readonly finder: Finder;
   readonly session: DocumentSession;
   readonly tools: readonly Tool[];
   readonly signal: AbortSignal;
@@ -32,15 +36,20 @@ interface Given {
  * Turns mouse, touch and keys into one stroke, and gives it to the active tool. Nothing lies over the
  * page, so a frame gets its own events, and marks in itself.
  */
-export function openPointer({ host, session, tools, signal }: Given) {
+export function openPointer({ host, finder, session, tools, signal }: Given) {
   const aim = line("aim");
   const drawing = line("drawing");
   const cross = make("div", { class: "cross", hidden: true });
   const sheet = new CSSStyleSheet();
   // Why: a finger that draws must not move the page.
-  sheet.replaceSync("* { cursor: crosshair !important; touch-action: none !important; }");
+  // Why: styles take a disabled key away from the pointer, and a click would mean what lies behind it.
+  sheet.replaceSync(`
+    * { cursor: crosshair !important; touch-action: none !important; }
+    :disabled, [aria-disabled="true"] { pointer-events: auto !important; }
+  `);
   let tool: Tool | undefined;
   let stroke: Stroke | undefined;
+  let start: { readonly thing: Element; readonly corner: Point } | undefined;
   let isPressed = false;
   // Why: who cannot hold a button down begins with one click or key and ends with another.
   let isHeld = false;
@@ -52,11 +61,32 @@ export function openPointer({ host, session, tools, signal }: Given) {
   }
   function endStroke(): void {
     stroke = undefined;
+    start = undefined;
     isHeld = false;
     drawing.draw("");
   }
+  // Why: a page can scroll or change under a stroke, and what is drawn stays on its thing.
+  function keepOnThing(): void {
+    if (!stroke || !start) {
+      return;
+    }
+    const { thing, corner } = start;
+    if (!thing.isConnected) {
+      endStroke();
+      return;
+    }
+    const { x, y } = thing.getBoundingClientRect();
+    const moved = (point: Point): Point => ({
+      x: point.x + x - corner.x,
+      y: point.y + y - corner.y,
+    });
+    const [first, ...others] = stroke;
+    stroke = [moved(first), ...others.map(moved)];
+    start = { thing, corner: { x, y } };
+  }
   function moveTo(point: Point): void {
     at = inWindow(point);
+    keepOnThing();
     if (stroke) {
       stroke = [...stroke, at];
       drawing.draw(tool?.draw(stroke) ?? "");
@@ -69,41 +99,50 @@ export function openPointer({ host, session, tools, signal }: Given) {
     return `M${x} ${y}h${width}v${height}h${-width}z`;
   }
   function begin(): void {
+    const thing = thingAt(at, host);
+    if (!thing) {
+      return;
+    }
+    const { x, y } = thing.getBoundingClientRect();
     stroke = [at];
-    const film = thingAt(at, host);
+    start = { thing, corner: { x, y } };
     // Why: the mark is about the picture that the person saw when they pressed.
-    if (film instanceof HTMLVideoElement) {
-      film.pause();
+    if (thing instanceof HTMLVideoElement) {
+      thing.pause();
     }
   }
-  function pass(mark: Mark | undefined, isJoining: boolean, wasClick: boolean): void {
+  function pass(mark: Mark | undefined, isJoining: boolean): void {
     const { spot, about } = mark ?? {};
     const from =
       about?.type === "SpecificResource" && about.purpose === "linking" ? about : undefined;
-    const look = spot && lookAt({ spot, from }, openFinder(), host);
+    finder.forgetWords();
+    finder.learn(spot?.selector);
+    finder.learn(from?.selector);
+    const look = spot && lookAt({ spot, from }, finder, host);
     if (!mark || !look) {
       return;
     }
-    const { x, y, width, height } = look.box;
     session.passMark({
       mark,
-      gesture: { isClick: wasClick, isJoining },
-      box: { x, y, width, height },
+      gesture: { isJoining },
+      box: sizeOf(look.box),
+      ...(look.arrow && { arrow: sizeOf(look.arrow) }),
       path: look.path,
       window: { width: innerWidth, height: innerHeight },
     });
     rest();
   }
   function finish(isJoining: boolean): void {
-    const done = stroke;
+    keepOnThing();
+    const [done, first] = [stroke, start?.thing];
     const isOnlyClick = done !== undefined && isClick(done);
     if (tool && isOnlyClick && !tool.takesClick && !isHeld) {
       isHeld = true;
       return;
     }
     endStroke();
-    if (tool && done && (tool.takesClick || !isOnlyClick)) {
-      pass(tool.mark(done, host), isJoining, isOnlyClick);
+    if (tool && done && first && (tool.takesClick || !isOnlyClick)) {
+      pass(tool.mark(done, first, host), isJoining);
     }
   }
 
@@ -182,7 +221,7 @@ export function openPointer({ host, session, tools, signal }: Given) {
       document.adoptedStyleSheets = tool ? [...others, sheet] : others;
       endStroke();
       rest();
-      pass(tool?.begin?.(), false, false);
+      pass(tool?.begin?.(), false);
     },
     // Why: a stroke that has begun goes on over the panel.
     isDrawing: (event: Event): boolean => isPressed && event instanceof MouseEvent,

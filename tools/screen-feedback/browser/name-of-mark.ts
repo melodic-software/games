@@ -23,7 +23,9 @@ export function nameOfMark(comment: Comment): string {
   if (path === undefined && !quote) {
     return word("about.page");
   }
-  const thing = shortened(quote?.exact ?? /"(.*)"$/.exec(said ?? "")?.[1] ?? lastStep(path ?? ""));
+  const thing = shortened(
+    quote?.exact ?? /"([^"]*)"/.exec(said ?? "")?.[1] ?? lastStep(path ?? ""),
+  );
   const kind = originOf(comment, spot) ? "arrow" : shape && kindOf(shape);
   const name = kind ? word(`about.${kind}`, { name: thing }) : thing;
   return others.length > 0 ? word("about.more", { name, count: others.length }) : name;

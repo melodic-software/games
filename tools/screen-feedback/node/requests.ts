@@ -1,5 +1,5 @@
 import type { NewAnswer, Some } from "../core/annotation.ts";
-import type { SetIn } from "../core/open-settings.ts";
+import type { Layer } from "../core/settings.ts";
 
 /** One line of what an agent answers. The comment is called by its key. */
 export type Said = NewAnswer;
@@ -15,7 +15,7 @@ export type Request =
       readonly word: "set";
       readonly name: string;
       readonly value?: unknown;
-      readonly in: SetIn;
+      readonly in: Layer;
     }
   | { readonly word: "close" };
 

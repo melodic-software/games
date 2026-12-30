@@ -65,7 +65,11 @@ const rim = rule(".cap.go:not([disabled], :focus-visible)", {
 // Why: where a page begins on the right, its first words would lie under a panel on the right.
 const onTheLeft = `@media (width >= 480px) { ${rule(".desk", { right: "auto", left: "12px" })} }`;
 
-function rulesFor(style: PageStyle, isPicture: boolean, look: Look): string {
+interface Around {
+  readonly isPicture: boolean;
+  readonly zoomAround: number;
+}
+function rulesFor(style: PageStyle, { isPicture, zoomAround }: Around, look: Look): string {
   const scheme = look.colorScheme === "page" ? schemeSeen(style, isPicture) : look.colorScheme;
   const own = sets[scheme];
   // Why: a page without any style of its own has none to take over.
@@ -81,6 +85,8 @@ function rulesFor(style: PageStyle, isPicture: boolean, look: Look): string {
       "--larger": String(look.textSize / percent),
       // Why: the parts take everything from the host that a page could have said, and this with it.
       "color-scheme": `${scheme} !important`,
+      // Why: marks are in pixels of the window, and a zoom of the page would multiply them again.
+      zoom: `${1 / zoomAround} !important`,
     }),
     ...(isOfPage || scheme === "light" ? [] : [rim]),
     ...(style.isFromRight ? [onTheLeft] : []),
@@ -104,17 +110,17 @@ export function openTheme({ host, root, sheet, look: first, read, signal }: Give
   let worn = "";
 
   function dress(): void {
-    const { style, isDeclared, frame, isPicture, owners } = readPageStyle(host);
+    const { style, isDeclared, frame, isPicture } = readPageStyle(host);
     const inFrame = frame && !isDeclared ? inFrames.get(nameOf(describeFrame(frame))) : undefined;
-    const next = rulesFor(inFrame ?? style, isPicture, look);
+    const zoomAround = (host.parentElement ?? document.documentElement).currentCSSZoom;
+    const next = rulesFor(inFrame ?? style, { isPicture, zoomAround }, look);
     if (next !== worn) {
       worn = next;
       sheet.replaceSync(next);
     }
-    watching.follow(owners);
     read(style);
   }
-  const watching = watchPageStyle(dress, { tool: root, signal });
+  watchPageStyle(dress, { tool: root, signal });
   dress();
   return {
     set(next: Look): void {

@@ -100,7 +100,6 @@ export function sessionOverDriver(
     passStyle: (shown) => say({ type: "style", shown }),
     passPlaces: (places) => say({ type: "places", places }),
     goTo: (spot) => say({ type: "go-to", spot }),
-    passSettings: (page) => say({ type: "page-settings", page }),
     set: async (name, value) => void (await request({ type: "set", name, value })),
     keep: async (item) => void (await request({ type: "keep", item })),
     drop: async (id) => void (await request({ type: "drop", id })),
