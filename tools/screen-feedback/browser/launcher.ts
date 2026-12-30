@@ -8,6 +8,7 @@ import { isShortcut } from "./shortcut.ts";
 import { localSettings } from "./storage/local-settings.ts";
 import { doesAnyWait, placeOf } from "./storage/what-waits.ts";
 import { word } from "./strings.ts";
+import { type WasPassword, watchPasswords } from "./surface/shown-passwords.ts";
 import { readTag, type Tag } from "./tag.ts";
 
 declare const TOOL: string;
@@ -19,7 +20,7 @@ const look = {
   own: new URL("./launcher.css", import.meta.url),
 } as const;
 
-function launch(tag: Tag, address: string): void {
+function launch(tag: Tag, address: string, wasPassword: WasPassword): void {
   const over = new AbortController();
   const { signal } = over;
   // Why: the tool comes later than the listeners of the page, and has to hear the keys before them.
@@ -62,7 +63,7 @@ function launch(tag: Tag, address: string): void {
       tries += 1;
       const tool: Tool = await import(`${address}${again}`);
       leave();
-      tool.openHosted(tag, { isPointing, isAsked, address });
+      tool.openHosted(tag, { isPointing, isAsked, address, wasPassword });
     } catch (error) {
       reportError(error);
       isLoading = false;
@@ -79,7 +80,7 @@ function launch(tag: Tag, address: string): void {
       host.raise();
     } else {
       leave();
-      launch(tag, address);
+      launch(tag, address, wasPassword);
     }
   }
   async function openIfAnyWaits(): Promise<void> {
@@ -105,5 +106,5 @@ const { currentScript: script, baseURI } = document;
 // Why: a page in a frame is marked from outside, and a tool in it would have no panel.
 if (script && window === top) {
   const here = new URL(script.getAttribute("src") ?? "", baseURI);
-  launch(readTag({ ...script.dataset }), new URL(TOOL, here).href);
+  launch(readTag({ ...script.dataset }), new URL(TOOL, here).href, watchPasswords());
 }

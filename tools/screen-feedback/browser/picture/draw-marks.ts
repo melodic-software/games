@@ -8,7 +8,8 @@ export function drawMarks(root: ShadowRoot): (pen: Pen) => void {
     return { path: isShown ? (path.getAttribute("d") ?? "") : "", stroke, strokeWidth, fill };
   });
   const pins = [...root.querySelectorAll<HTMLElement>(".marks .pin:not([hidden])")].map((pin) => {
-    const { backgroundColor, color, font } = getComputedStyle(pin);
+    const { backgroundColor, color, fontWeight, fontSize, fontFamily } = getComputedStyle(pin);
+    const font = `${fontWeight} ${fontSize} ${fontFamily}`;
     const { x, y, width, height } = pin.getBoundingClientRect();
     return { words: pin.textContent, backgroundColor, color, font, x, y, width, height };
   });

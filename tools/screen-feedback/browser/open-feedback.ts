@@ -47,7 +47,7 @@ export interface Around {
 }
 /** A page asks it for more than a session does: it also takes the pictures. */
 export interface SessionOfPage extends DocumentSession {
-  takePicture(wanted: PictureWanted): Promise<Blob>;
+  takePicture(wanted: Omit<PictureWanted, "wasPassword">): Promise<Blob>;
   /** Where a program fetches the files by itself. */
   readonly contentOf?: ToolInPage["contentOf"];
 }

@@ -351,7 +351,7 @@ test("the service gets the words first, and then what they are about", async () 
     [
       ["Which one?\n\nReply 000000000002 to comment 000000000001", undefined, undefined],
       [
-        "Wider\n\nComment 000000000001\nThe person has withdrawn this.\nAbout: #target-31\nVersion: 3f2a91c",
+        "Wider\n\nComment 000000000001\nThe person has withdrawn this.\nAbout: #target-31\nVersion: 3f2a91c\nThere is no picture of the page.",
         "/bays/gr%C3%B6%C3%9Fe%7C1?sort=a%20b&off=50%25&from=/%2E%2E/",
         "1280x800",
       ],

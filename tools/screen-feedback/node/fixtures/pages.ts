@@ -105,14 +105,19 @@ ${'<div></div><input type="password" value="secret">'.repeat(60)}`;
 const hidden = `<!doctype html><title>Hidden</title><p class="open">All may read this</p>${red}
 <style>@keyframes blink { from { opacity: 0.5 } to { opacity: 1 } }
 .moving { animation: blink 0.3s infinite; transition: opacity 5s; opacity: 1 !important }
-.named::before { content: attr(data-name); background: #f00; color: #f00 } .open { background: #00f }</style>
+.named::before { content: attr(data-name); background: #f00; color: #f00 } #strong { opacity: 1 !important } .open { background: #00f }</style>
 <div style="height: 70px; overflow: auto" id="scrolled"><div style="height: 200px"></div>${password}
 <p class="secret moving" data-private>Ann</p></div>
 <p class="named" data-private data-name="Ann"></p>
 <my-field data-private></my-field>
 <canvas data-private width="90" height="30"></canvas><video data-private width="90" height="30" muted></video>
 <svg width="200" height="40"><rect data-private width="60" height="40" fill="#f00"/></svg>
-<div><template shadowrootmode="open">${red}${password}<slot></slot></template><p class="secret" data-private>Ann</p></div>
+<div><template shadowrootmode="open"><slot></slot></template><p class="secret" data-private>Ann</p></div>
+<my-login></my-login>
+<input class="secret" id="strong" type="password" value="secret">
+<div class="secret" data-private style="display: contents">Ann</div>
+<div data-private id="above"><template shadowrootmode="open"><p popover style="background: #f00; color: #f00">Ann</p></template></div>
+<input class="secret" id="shown" type="password" value="secret"><button id="show">Show</button>
 <iframe src="/private" width="300" height="60"></iframe>
 <script>
   const paint = (canvas) => {
@@ -129,10 +134,20 @@ const hidden = `<!doctype html><title>Hidden</title><p class="open">All may read
     film.play();
   }
   document.querySelector("#scrolled").scrollTop = 190;
+  document.querySelector("#above").shadowRoot.querySelector("p").showPopover();
+  document.querySelector("#show").onclick = () => {
+    document.querySelector("#shown").type = "text";
+  };
   customElements.define("my-field", class extends HTMLElement {
     constructor() {
       super();
       this.attachShadow({ mode: "open" }).innerHTML = '<p style="background: #f00; color: #f00">Ann</p>';
+    }
+  });
+  customElements.define("my-login", class extends HTMLElement {
+    constructor() {
+      super();
+      this.attachShadow({ mode: "open" }).innerHTML = '${red}<div>${password}</div>';
     }
   });
 </script>`;

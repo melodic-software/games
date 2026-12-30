@@ -16,12 +16,14 @@ import { localSettings, onSettingsElsewhere } from "./storage/local-settings.ts"
 import { onTheWayIn, partedIn } from "./storage/on-the-way.ts";
 import { placeOf } from "./storage/what-waits.ts";
 import { word } from "./strings.ts";
+import type { WasPassword } from "./surface/shown-passwords.ts";
 import type { Tag } from "./tag.ts";
 
 interface Wish {
   readonly isPointing: boolean;
   readonly isAsked: boolean;
   readonly address: string;
+  readonly wasPassword: WasPassword;
 }
 declare const PICTURE: string;
 
@@ -29,7 +31,7 @@ declare const PICTURE: string;
 const ownPictures = pictureLimits.most - 1;
 
 /** The tool on a page that is online. The launcher loads it, and calls this once. */
-export function openHosted(tag: Tag, { isPointing, isAsked, address }: Wish): void {
+export function openHosted(tag: Tag, { isPointing, isAsked, address, wasPassword }: Wish): void {
   const { repository, target } = tag.intake;
   const place = placeOf(tag.intake);
   const settings = openSettings(localSettings(tag.settings));
@@ -75,7 +77,7 @@ export function openHosted(tag: Tag, { isPointing, isAsked, address }: Wish): vo
   );
   addEventListener("online", () => void delivering.then(({ deliver }) => deliver()));
 
-  const takePicture = pictureFrom(new URL(PICTURE, address).href);
+  const takePicture = pictureFrom(new URL(PICTURE, address).href, wasPassword);
   const tab = opened.then(({ openTab }) => openTab());
   if (isPointing) {
     void tab.then(({ useTool }) => useTool(point.name));

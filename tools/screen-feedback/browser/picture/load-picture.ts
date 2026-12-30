@@ -1,10 +1,14 @@
 import { Refused } from "../../core/refused.ts";
+import type { WasPassword } from "../surface/shown-passwords.ts";
 import type { PictureWanted, takePicture } from "./page-picture.ts";
 
 type Camera = { readonly takePicture: typeof takePicture };
 
 /** Loads what draws a page only when somebody wants a picture, because it is large. */
-export function pictureFrom(address: string): (wanted: PictureWanted) => Promise<Blob> {
+export function pictureFrom(
+  address: string,
+  wasPassword: WasPassword,
+): (wanted: Omit<PictureWanted, "wasPassword">) => Promise<Blob> {
   let tries = 0;
   let loading: Promise<Camera> | undefined;
 
@@ -23,6 +27,6 @@ export function pictureFrom(address: string): (wanted: PictureWanted) => Promise
       loading = undefined;
       throw new Refused("no-picture", "");
     }
-    return camera.takePicture(wanted);
+    return camera.takePicture({ ...wanted, wasPassword });
   };
 }

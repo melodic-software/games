@@ -2,12 +2,14 @@ import html2canvas from "html2canvas-pro";
 
 import { Refused } from "../../core/refused.ts";
 import { rootsIn, secret } from "../surface/hide.ts";
+import type { WasPassword } from "../surface/shown-passwords.ts";
 import { drawMarks } from "./draw-marks.ts";
 
 export interface PictureWanted {
   /** The closed root of the tool. The copy of the page stands in it, where the page cannot find it. */
   readonly root: ShadowRoot;
   readonly withMarks: boolean;
+  readonly wasPassword: WasPassword;
 }
 const patienceMilliseconds = 10_000;
 const patienceForImageMilliseconds = 3000;
@@ -16,11 +18,11 @@ const alive = "iframe, frame, object, embed, audio, [autofocus]";
 const life = ["src", "srcdoc", "data", "autoplay", "autofocus"];
 
 /** Draws what the window shows, as far as a page can read that. Nothing private is in it, or there is no picture. */
-export async function takePicture({ root, withMarks }: PictureWanted): Promise<Blob> {
+export async function takePicture({ root, withMarks, wasPassword }: PictureWanted): Promise<Blob> {
   const { innerWidth: width, innerHeight: height, devicePixelRatio: scale } = globalThis;
   const seen = visualViewport;
   const marks = withMarks ? drawMarks(root) : undefined;
-  const drawing = whileLifeless(() =>
+  const drawing = whileCopied(wasPassword, () =>
     html2canvas(document.documentElement, {
       scale,
       width,
@@ -76,24 +78,33 @@ function hideSecrets(copy: Document): void {
 }
 
 // Why: the library copies the page before it returns, so the page never meets the changed way to copy.
-function whileLifeless<Result>(copyPage: () => Result): Result {
-  const found = rootsIn(document).flatMap((root) => [...root.querySelectorAll<HTMLElement>(alive)]);
-  for (const one of found) {
-    one.cloneNode = () => {
-      const copy = Element.prototype.cloneNode.call(one) as HTMLElement;
-      for (const name of life) {
-        copy.removeAttribute(name);
-      }
-      return copy;
-    };
+function whileCopied<Result>(wasPassword: WasPassword, copyPage: () => Result): Result {
+  const changed = rootsIn(document).flatMap((root) => [
+    ...[...root.querySelectorAll(alive)].map((one) => [one, takeLife] as const),
+    ...[...root.querySelectorAll("input")]
+      .filter(wasPassword)
+      .map((one) => [one, callPrivate] as const),
+  ]);
+  for (const [one, change] of changed) {
+    one.cloneNode = () => change(Element.prototype.cloneNode.call(one) as Element);
   }
   try {
     return copyPage();
   } finally {
-    for (const one of found) {
+    for (const [one] of changed) {
       Reflect.deleteProperty(one, "cloneNode");
     }
   }
+}
+function takeLife(copy: Element): Element {
+  for (const name of life) {
+    copy.removeAttribute(name);
+  }
+  return copy;
+}
+function callPrivate(copy: Element): Element {
+  copy.setAttribute("data-private", "");
+  return takeLife(copy);
 }
 
 // Why: a strict page lets in only styles that carry the nonce of its own.

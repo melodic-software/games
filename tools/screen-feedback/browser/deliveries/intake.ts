@@ -111,9 +111,9 @@ export function intake(
       const signal = AbortSignal.timeout(patienceMilliseconds);
       const [item] = batch.items;
       if (picturesOf(item).length === 0) {
-        const arrival = await post(wordsIn(batch), signal);
         // Why: each snapshot has a picture, unless the page could not be drawn.
         const hasLeftOut = snapshotsOf(item).length > 0;
+        const arrival = await post(wordsIn(batch, hasLeftOut ? noPicture : []), signal);
         return arrival.is === "taken" ? { ...arrival, hasLeftOut } : arrival;
       }
       if (isLeaving) {
@@ -124,6 +124,7 @@ export function intake(
   };
 }
 
+const noPicture = ["There is no picture of the page."];
 const picturesFollow = ["Its pictures follow in an entry of their own."];
 const missing = (count: number): readonly string[] =>
   count > 0 ? [`Pictures that are missing here: ${count}`] : [];

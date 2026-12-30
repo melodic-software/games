@@ -73,7 +73,7 @@ const dropPlan = (person: Person): Promise<unknown> =>
   person.look((root) => {
     const dataTransfer = new DataTransfer();
     const bytes = Uint8Array.from({ length: 2_500_000 }, (_, at) => at % 251);
-    dataTransfer.items.add(new File([bytes], "plan.pdf", { type: "application/pdf" }));
+    dataTransfer.items.add(new File([bytes], "plan.csv", { type: "text/csv" }));
     const options = { dataTransfer, bubbles: true, composed: true, cancelable: true };
     root.activeElement?.dispatchEvent(new DragEvent("drop", options));
   });
@@ -273,6 +273,9 @@ for (const kind of kinds) {
           await using cleanUp = new AsyncDisposableStack();
           const { open, service, profile } = await openHosted(kind, cleanUp);
           const { page, person } = await open(path);
+          if (path === "/hidden") {
+            await page.locator("#show").click();
+          }
           await page.evaluate(() => scrollTo(0, 60));
           const loads = await page.evaluate(() => Reflect.get(globalThis, "loads"));
           await pointOn(page, person, 500, 30);
@@ -309,6 +312,7 @@ for (const kind of kinds) {
       await page.keyboard.press("Control+Enter");
       await person.sees("Sent, but not all pictures: comment 1");
       assert.equal(service.entries[0]?.attachments, undefined);
+      assert.match(service.entries[0]?.message ?? "", /There is no picture of the page/);
     });
 
     test("a picture waits through a lost connection and a reload", here, async () => {
@@ -465,7 +469,7 @@ for (const kind of kinds) {
       await pointOn(page, person, 500, 30);
       await person.write("Look");
       await dropPlan(person);
-      await person.sees("plan.pdf");
+      await person.sees("plan.csv");
       await page.keyboard.press("Control+Enter");
       await person.sees("Sent");
       const { comment } = await ask({ word: "comments", comment: "c1" });
