@@ -3,6 +3,9 @@ min_version: "2.0.5"
 assert_lefthook_installed: true
 glob_matcher: doublestar
 
+extends:
+  - .lefthook/repository.yml
+
 remotes:
   - git_url: https://github.com/melodic-software/standards
     ref: main
@@ -12,15 +15,3 @@ remotes:
 
 pre-commit:
   parallel: true
-  commands:
-    look-at-files:
-      run: node tools/repository-checks/commands/check.ts --files-only --before-commit
-      env:
-        NODE_COMPILE_CACHE: node_modules/.cache/node
-
-pre-push:
-  parallel: true
-  scripts:
-    look-at-push.sh:
-      runner: sh
-      use_stdin: true

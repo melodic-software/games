@@ -64,6 +64,26 @@ describe("claude-code inspection and hardening audit", () => {
     assert.equal(found.entries.length, 3);
   });
 
+  for (const [name, platform, projectDir, key] of [
+    ["the same path", "linux", "/virtual/project", "/virtual/project"],
+    ["a slash at the end", "linux", "/virtual/project", "/virtual/project/"],
+    ["other slashes and capitals on Windows", "win32", "C:\\Work\\Kite", "c:/work/kite"],
+  ] as const) {
+    it(`reads the local registration of the given project among several: ${name}`, async () => {
+      const configDir = "/virtual/claude-cfg";
+      const local = (tag: string) => ({ mcpServers: { demo: { type: "stdio", command: tag } } });
+      const projects = { "/virtual/other": local("other"), [key]: local("wanted") };
+      const fs = createMemoryFs({
+        [join(configDir, ".claude.json")]: JSON.stringify({ projects }),
+      });
+      const { inspectRegistrations: inspect } = createClaudeCodeAdapter(noopExec, fs, fakeEnv);
+      assert.ok(inspect !== undefined);
+      const env = { CLAUDE_CONFIG_DIR: configDir };
+      const found = await inspect({ name: "demo", projectDir, platform, env });
+      assert.equal(found.byScope.local?.command, "wanted");
+    });
+  }
+
   it("throws INVALID_CONFIG_FILE naming the file when .claude.json or .mcp.json is corrupt JSON", async () => {
     const projectDir = "/virtual/project";
     for (const corruptFile of [

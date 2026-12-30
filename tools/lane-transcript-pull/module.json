@@ -1,0 +1,17 @@
+{
+  "$schema": "../repository-checks/schemas/module.schema.json",
+  "summary": "Pull and decrypt sealed CI lane transcripts on demand",
+  "useWhen": [
+    "You need to list sealed lane transcript artifacts for a repository or workflow run",
+    "You want to download and decrypt a single workflow run or artifact transcript on demand",
+    "You need to decrypt a local sealed transcript envelope with an X25519 private key",
+    "You want to generate a new X25519 public/private key pair for sealed lane transcripts",
+    "You want to probe local gh CLI capabilities before pulling transcripts"
+  ],
+  "start": ["node", "commands/lane-transcript-pull.ts"],
+  "pieces": {
+    "command": {
+      "test": ["node", "--test", "--test-concurrency=4"]
+    }
+  }
+}

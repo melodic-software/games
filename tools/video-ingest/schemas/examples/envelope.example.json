@@ -1,0 +1,30 @@
+{
+  "format": "envelope",
+  "version": 1,
+  "status": "acquired",
+  "sourceUrl": "https://example.invalid/watch?v=demo1234567",
+  "sourceId": "demo1234567",
+  "acquiredAt": "2026-01-15T12:00:00.000Z",
+  "mediaKind": "av",
+  "transcriptSource": "asr",
+  "mediaPath": "media/demo1234567.mp4",
+  "captionPath": "captions/demo1234567.en.vtt",
+  "metadata": {
+    "title": "Sample Technical Walkthrough",
+    "channel": "Example Channel",
+    "durationSec": 125.5
+  },
+  "transcript": {
+    "model": "microsoft/VibeVoice-ASR-HF",
+    "language": null,
+    "segments": [
+      {
+        "start": 0.5,
+        "end": 3.2,
+        "text": "Welcome to the architecture walkthrough.",
+        "speaker": 0
+      }
+    ]
+  },
+  "advisories": []
+}
