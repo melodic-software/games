@@ -1,7 +1,7 @@
 import { howToTakeOutOfHistory, notPushed, placeInHistory } from "../outgoing-commits.ts";
 import type { Report } from "../report.ts";
 import type { Repository } from "../repository.ts";
-import { run } from "../run.ts";
+import { runAsync } from "../run.ts";
 
 interface Finding {
   readonly File: string;
@@ -14,8 +14,11 @@ const foundSomething = 3;
 
 type Scanned = Pick<Repository, "root" | "files" | "outgoing">;
 
-export function checkSecrets({ root, files, outgoing }: Scanned, report: Report): void {
-  const inFiles = scan(root, ["dir", "."], report);
+export async function checkSecrets(
+  { root, files, outgoing }: Scanned,
+  report: Report,
+): Promise<void> {
+  const inFiles = await scan(root, ["dir", "."], report);
   if (!inFiles) {
     return;
   }
@@ -28,7 +31,7 @@ export function checkSecrets({ root, files, outgoing }: Scanned, report: Report)
     );
   }
   const commits = `--log-opts=${notPushed(outgoing).join(" ")}`;
-  const inCommits = outgoing.tips.length > 0 ? scan(root, ["git", ".", commits], report) : [];
+  const inCommits = outgoing.tips.length > 0 ? await scan(root, ["git", ".", commits], report) : [];
   for (const { File, RuleID, Commit } of inCommits ?? []) {
     if (!present.some((finding) => finding.File === File && finding.RuleID === RuleID)) {
       report.refuse(
@@ -41,7 +44,7 @@ export function checkSecrets({ root, files, outgoing }: Scanned, report: Report)
 }
 
 /** Not installed, failed, and found nothing are three different answers. */
-function scan(root: string, what: string[], report: Report): Finding[] | undefined {
+async function scan(root: string, what: string[], report: Report): Promise<Finding[] | undefined> {
   const words = [
     "--no-banner",
     "--no-color",
@@ -49,7 +52,7 @@ function scan(root: string, what: string[], report: Report): Finding[] | undefin
     "--log-level=error",
     "--report-format=json",
   ];
-  const { status, output, errors, isMissing } = run(
+  const { status, output, errors, isMissing } = await runAsync(
     "gitleaks",
     [...what, ...words, "--report-path=-", `--exit-code=${foundSomething}`],
     { cwd: root },

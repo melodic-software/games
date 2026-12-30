@@ -10,10 +10,10 @@ import { checkSecrets } from "../checks/secrets.ts";
 import { exitCodes, readCommandLine } from "../command-line.ts";
 import { inspect, openCode } from "../inspect.ts";
 import { openProjects, testTools } from "../open-projects/open-projects.ts";
-import { readPush } from "../outgoing-commits.ts";
+import { readPush, whatIsCheckedOut } from "../outgoing-commits.ts";
 import { hiderFor } from "../private-words.ts";
 import { Report } from "../report.ts";
-import { house, isPublic } from "../repository.ts";
+import { house, isPublic, listFiles } from "../repository.ts";
 import { isHookInstalled, millisecondsPerSecond, runBeside } from "../run.ts";
 
 const help = `Looks at every file, checks types, runs every test and opens every project.
@@ -123,13 +123,16 @@ function namePlainGaps(): void {
 }
 
 const told = values["before-push"] ? await text(process.stdin) : "";
-const repository = codeOnly
-  ? undefined
-  : await inspect(root, report, told ? readPush(told) : undefined);
+const outgoing = told ? readPush(told) : whatIsCheckedOut(root);
+const otherPrograms = codeOnly
+  ? []
+  : [
+      checkSecrets({ root, files: listFiles(root), outgoing }, report),
+      checkDeadCode({ root }, report, { enabled: root === house }),
+    ];
+const repository = codeOnly ? undefined : await inspect(root, report, outgoing);
 const code = codeOnly ? openCode(root, report) : repository;
 if (repository) {
-  checkSecrets(repository, report);
-  checkDeadCode(repository, report, { enabled: root === house });
   namePlainGaps();
 }
 if (code) {
@@ -142,6 +145,7 @@ if (code) {
     "What the other checks would find. They trust the files named above, so they wait until those are right",
   );
 }
+await Promise.all(otherPrograms);
 if (repository && !values["files-only"]) {
   if (isWanted("servers", "tools") && checkTypes(repository, report)) {
     say("Types fit");

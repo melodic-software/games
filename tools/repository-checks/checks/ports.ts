@@ -59,11 +59,16 @@ function portsNamedBy({ type, id, key, left, init, value, right }: Node): number
     .filter((port) => Number.isInteger(port) && port >= lowestPort && port <= highestPort);
 }
 
+function nodesNamingPorts(path: string, source: string): Node[] {
+  // Why: reading a file into its nodes takes long, and few files have the word.
+  return isPortName(source) ? [...nodesIn(path, source)].map(({ node }) => node) : [];
+}
+
 /** Each port that a file claims, with the line of its first claim. */
 export function portsIn(path: string, source: string): Map<number, number> {
   const claims = path.endsWith(".json")
     ? portsInJson(path, source).map((port) => ({ port, start: source.indexOf(String(port)) }))
-    : [...nodesIn(path, source)].flatMap(({ node }) =>
+    : nodesNamingPorts(path, source).flatMap((node) =>
         portsNamedBy(node).map((port) => ({ port, start: node.start })),
       );
   return new Map(claims.reverse().map(({ port, start }) => [port, lineOf(source, start)]));
