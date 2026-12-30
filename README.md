@@ -7,12 +7,12 @@ Domain terms shared across libraries, tools, and servers are defined in [`GLOSSA
 ```sh
 npm ci
 npm run prepare
-node "${STANDARDS_DIR:-$(git rev-parse --git-path info/lefthook-remotes/standards-main)}/components/shared-files/fetch-shared-files.mjs"
+npm run --script-shell=bash shared-files
 npx playwright-core install chromium
 npm run check
 ```
 
-The third command fetches the [shared files](https://github.com/melodic-software/standards/blob/main/components/shared-files/README.md) that `shared-files.json` lists, from the checkout that the second one makes. The type check and `npm run build` need them. Run it again when `shared-files.json` changes. It needs a POSIX shell, on Windows Git Bash.
+The third command fetches the [shared files](https://github.com/melodic-software/standards/blob/main/components/shared-files/README.md) that `shared-files.json` lists, from the checkout that the second one makes. The type check and `npm run build` need them. Run it again when `shared-files.json` changes. On Windows it needs Git Bash.
 
 Unrunnable checks are printed as `NOT CHECKED`.
 
