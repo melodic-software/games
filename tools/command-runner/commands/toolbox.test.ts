@@ -217,6 +217,18 @@ test("a tool that is linked from another repository is found too", async () => {
   assert.deepEqual(countsIn(answer), [1, 0]);
 });
 
+test("a tool is found wherever the repository tells npm that its modules lie", async () => {
+  const root = join(scratch, "grouped");
+  const module = join(root, "tools/orchard/berries");
+  cpSync(join(here, "../node/examples"), join(module, "commands"), { recursive: true });
+  cpSync(join(module, "commands/schemas"), join(module, "schemas"), { recursive: true });
+  writeFileSync(join(root, "package.json"), JSON.stringify({ workspaces: ["tools/orchard/*"] }));
+  const { call, problems, tools } = await openToolbox(root);
+  assert.deepEqual(problems, []);
+  assert.deepEqual([...tools.keys()], ["pick-berries", "share-berries"]);
+  assert.deepEqual(countsIn(await call("share-berries", { basket, people: 7 })), [1, 0]);
+});
+
 test("a setting chooses between what another package offers, and nothing behind its doors", async () => {
   const root = newRepository("adapters-by-name");
   const ways = join(root, "libraries/ways");

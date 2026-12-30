@@ -9,6 +9,7 @@ import type { DataValidationCxt, FuncKeywordDefinition } from "ajv/dist/types/in
 import { refuse } from "./command-error.ts";
 import { describeErrors } from "./describe-errors.ts";
 import { withTodaysNames } from "./format-names.ts";
+import { moduleFolders } from "./module-folders.ts";
 
 export type Schema = SchemaObject;
 export type Document = { format: string; version: number };
@@ -16,7 +17,7 @@ export type Formats = Awaited<ReturnType<typeof openFormats>>;
 
 // Why: shared packages may be linked from another repository.
 export const findIn = (root: string, pattern: string): string[] =>
-  globSync(pattern, { cwd: root, followSymlinks: true })
+  [...new Set(globSync(pattern, { cwd: root, followSymlinks: true }))]
     .sort((one, other) => one.localeCompare(other, "en"))
     .map((path) => join(root, path));
 
@@ -48,7 +49,7 @@ const partOf = (whole: unknown, pointer: string): unknown =>
 const own = findIn(join(import.meta.dirname, "../schemas"), "*.schema.json");
 const webAddress = "https://raw.githubusercontent.com/melodic-software/tools/main/";
 const contractsIn = (root: string): string[] =>
-  findIn(root, "{experiments,libraries,tools}/*/schemas/*.schema.json");
+  findIn(root, `{experiments/*,${moduleFolders(root)}}/schemas/*.schema.json`);
 
 interface Reach {
   readonly checksEach: boolean;
