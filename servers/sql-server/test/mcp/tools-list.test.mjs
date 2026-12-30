@@ -16,5 +16,5 @@ it("tools/list is byte-identical under one, two and five environments, within th
   }
   assert.equal(new Set(lists).size, 1);
   const bytes = Buffer.byteLength(lists[0]);
-  assert.ok(bytes <= 15_683, `${bytes} bytes`);
+  assert.ok(bytes <= 14_839, `${bytes} bytes`);
 });

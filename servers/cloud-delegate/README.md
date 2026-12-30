@@ -1,19 +1,6 @@
 # `@melodic-software/cloud-delegate-mcp`
 
-Harness-, agent-, and model-agnostic cloud delegation capability exposed as both a thin JSON CLI (`cloud-delegate`) and a thin MCP stdio server (`cloud-delegate-mcp`) backed by a single core implementation.
-
-## Design
-
-- **Single-source core (`src/core.ts`):** enforces explicit repository and workflow allowlists, loopback-only console URLs, native GitHub Sub-Issue linking, paginated workflow run job/artifact reads, unified Issue/PR/Run artifact discovery, and waiting without a caller-side loop (see [Waiting](#waiting)).
-- **Thin JSON CLI (`cloud-delegate`):** emits structured JSON to stdout (`campaign-status` prints text unless you add `--json`), structured `{ code, error, hint, reasons }` diagnostics to stderr, distinct exit codes (`0` OK, `1` runtime/policy error, `2` usage error, `124` `--fail-on-timeout`, `130` aborted via `SIGINT`/`SIGTERM`), and `--version`.
-- **Thin MCP server (`cloud-delegate-mcp`):** wraps the same core with zero duplicated logic, fail-fast startup config validation, request cancellation forwarding, and bundles the `cloud-delegation` SEP-2640 skill via `@melodic-software/mcp-skills/sdk`.
-- **Read-only by default (ADR 0008):**
-  - Default mode exposes 7 read-only tools: `list_cloud_targets`, `describe_cloud_target`, `get_cloud_status`, `get_campaign_status`, `await_cloud_event`, `list_cloud_artifacts`, `fetch_cloud_artifact`.
-  - `start_readonly_cloud_run` and `start_draft_pr_cloud_run` appear only when the config enables them (see [Starting runs](#starting-runs)).
-  - Workflow/issue mutation (`dispatch_cloud_workflow`, `delegate_cloud_issue`, `cancel_cloud_run`, and the CLI commands `dispatch`, `delegate`, `cancel`) requires explicit `--allow-dispatch` or `CLOUD_DELEGATE_DISPATCH_ENABLED=true` (legacy alias `CLOUD_DELEGATE_ALLOW_DISPATCH=true` also accepted).
-  - Irreversible run deletion (`delete_cloud_run` and the CLI command `delete`, which permanently destroy run logs and artifacts) is separated behind explicit `--allow-delete` or `CLOUD_DELEGATE_DELETE_ENABLED=true` (legacy alias `CLOUD_DELEGATE_ALLOW_DELETE=true` also accepted). The CLI also needs `--confirm`.
-  - The core checks these opt-ins, so MCP and the CLI give the same refusals. `createCloudDelegator` enables neither by default.
-  - `createCloudDelegateDescriptor` requires interactive approval whenever options, arguments, or environment variables enable dispatch or deletion. See [Multi-Harness Registration](#multi-harness-registration) for custom launches.
+Harness-, agent-, and model-agnostic cloud delegation capability exposed as both a JSON CLI (`cloud-delegate`) and an MCP stdio server (`cloud-delegate-mcp`) backed by one core (`src/core.ts`). Read-only by default; dispatch/cancel requires `--allow-dispatch` (`CLOUD_DELEGATE_DISPATCH_ENABLED=true`) and irreversible run deletion requires `--allow-delete` (`CLOUD_DELEGATE_DELETE_ENABLED=true`, plus `--confirm` on the CLI). Both opt-ins require ADR 0008 interactive approval. Run `cloud-delegate --help` for CLI usage and exit codes.
 
 ## Prerequisites
 
@@ -183,27 +170,6 @@ A wait listens for live events (`gh event listen`) and reads the state again aft
 The result says how the change was seen (`observedBy`) and, if live events failed, why (`fallbackReason`). If the wait finished but the follow-up read failed, `statusError` holds the reason. When GitHub's rate limit is used up, a wait pauses until the reset time, or stops with an error if the limit would outlast it.
 
 Without `timeoutSeconds` (CLI: `--timeout`), a wait lasts [`DEFAULT_WAIT_SECONDS`](src/core-types.ts). A timed-out wait returns `timedOut: true`; call again to keep waiting. Set your harness's tool timeout above the longest wait you use, because some stop a tool call after 60 seconds by default.
-
-## CLI Examples
-
-```bash
-cloud-delegate --version
-cloud-delegate targets
-cloud-delegate describe --repo acme/demo-app
-cloud-delegate start-readonly --repo acme/demo-app --task "Audit dependencies"
-cloud-delegate start-readonly --repo acme/demo-app --task "Run unit tests and report failures" --run-tests
-cloud-delegate start-draft-pr --repo acme/demo-app --task "Fix the broken links in docs/" --context-repo acme/platform-infra
-cloud-delegate dispatch --allow-dispatch --repo acme/demo-app --workflow on-ad-hoc-agent.yml --input task="Audit dependencies"
-cloud-delegate delegate --allow-dispatch --repo acme/demo-app --parent 42 --title "Audit build graph" --body-file - --trigger-label run-agent --workflow on-ad-hoc-agent.yml --issue-number-key issue-number
-cloud-delegate delegate --allow-dispatch --repo acme/demo-app --title "Draft tracker" --body "Track follow-ups" --no-issue-number-input
-cloud-delegate campaign-status --repo acme/demo-app --issue 42 --json
-cloud-delegate await --repo acme/demo-app --kind pr --id 42 --timeout 3600
-cloud-delegate await --repo acme/demo-app --kind run --id 987654321 --timeout 600 --no-status --fail-on-timeout
-cloud-delegate artifacts --repo acme/demo-app --kind issue --id 42
-cloud-delegate fetch-artifact --repo acme/demo-app --kind issue --id 42 --artifact 1 --max-chars 50000
-cloud-delegate cancel --allow-dispatch --repo acme/demo-app --run 987654321
-cloud-delegate delete --allow-delete --repo acme/demo-app --run 987654321 --confirm
-```
 
 ## Multi-Harness Registration
 

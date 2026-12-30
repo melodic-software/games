@@ -140,18 +140,9 @@ ten tools, whatever its allow-list and whether or not it passes `--write`, `--no
 valid `--no-approval` changes the `_meta` of `write`, `script_dry_run`, and `script_commit`. The
 `tools` capability declares `listChanged` false.
 
-| Tool | Arguments | Returns |
-| --- | --- | --- |
-| `describe_environments` | none | Each allowed environment's database names and patterns, default database, read mode, `local`, whether reads go through the reject list, write and script modes, and the limits in force, with the write limits under `write.limits` when the environment takes writes; and the `fingerprint` of the config in force |
-| `query` | `sql` (one `SELECT`, optionally led by `WITH`), `environment`, `database` | The rows |
-| `list_databases` | `environment` | `databases`: the names on the environment's server its allow-list admits, sorted; `complete`, false with a `reason` when the server may hold more: the row cap stopped the list; off Azure SQL Database, the login holds none of `ALTER ANY DATABASE`, `VIEW ANY DATABASE` or `CREATE DATABASE` in `master`; on Azure SQL Database, where it reads `master`, the login cannot sign in to `master`. A list read from `master` on Azure SQL Database counts as complete: there `sys.databases` holds every database on the server ([Remarks](https://learn.microsoft.com/en-us/sql/relational-databases/system-catalog-views/sys-databases-transact-sql#remarks)), and the `public` role's default `VIEW ANY DATABASE` shows them to every login ([Permissions](https://learn.microsoft.com/en-us/sql/relational-databases/system-catalog-views/sys-databases-transact-sql#permissions)). The server does not check that permission there, so a login without it, or an offline database a low-privileged login cannot see, still reads as complete. It runs in the default database, so an environment without one refuses it |
-| `list_objects` | `environment`, `database`, `schema`, `schemas` (1 to 50 names, plus `schema` when given; duplicates dropped) | Schemas, tables and views, in the named schemas when either is given |
-| `describe_object` | `name`, `schema`, `environment`, `database` | Columns, keys and indexes |
-| `preview_write` | `name`, `schema`, `environment`, `database`, and `sql` with `expectedRows` | The triggers on a table, the foreign keys that cascade from it, and the triggers on each table a cascade reaches; given `sql` and `expectedRows`, a `previewToken` when `write.confirmAbove` asks for one |
-| `write` | `sql` (one `INSERT`, `UPDATE`, `DELETE` or `MERGE`, optionally led by `WITH`), `expectedRows`, `environment`, `database`, `previewToken` | `outcome` `committed` and the row count; refused without `--write` |
-| `script_dry_run` | `scriptText`, `environment`, `database` | `outcome` `rolled-back`, a `token`, and per batch the log records and result-set shapes, never rows (see [Scripts](reference/writes-and-scripts.md#scripts)) |
-| `script_commit` | `scriptText`, `token`, `environment`, `database` | `outcome` `committed` when the run matches the dry run the `token` came from (see [Scripts](reference/writes-and-scripts.md#scripts)) |
-| `apply_config` | `configText`, `expectedFingerprint` | Writes `configText` over the config file when the file's fingerprint is still `expectedFingerprint`; refuses a change that widens the config in force (`config-widening`); returns by pointer the narrowing keys that apply on the next call, any environment the change closes until the next server start, and the new fingerprint |
+`tools/list` returns the same ten fixed tools on every registration (with `listChanged: false`), regardless of allow-list, `--write`, or config reloads; inspect `tools/list` for each tool's arguments and schema (see [Writes](reference/writes-and-scripts.md#writes) and [Scripts](reference/writes-and-scripts.md#scripts) for write/script contracts).
+
+On Azure SQL Database, `list_databases` reads `sys.databases` in `master` and reports `complete: true` assuming `public`'s default `VIEW ANY DATABASE` ([Remarks](https://learn.microsoft.com/en-us/sql/relational-databases/system-catalog-views/sys-databases-transact-sql#remarks), [Permissions](https://learn.microsoft.com/en-us/sql/relational-databases/system-catalog-views/sys-databases-transact-sql#permissions)); the server does not check that permission there, so a login without it, or an offline database a low-privileged login cannot see, still reads as complete.
 
 `environment` is optional on a registration that serves one environment. On one that serves more,
 every tool refuses a call that leaves it out, naming the allowed set, so what a person approves
@@ -278,59 +269,13 @@ it through a fake `tedious` connection.
 npm test --workspace=@melodic-software/sql-server-mcp
 ```
 
-The source keeps one layout, which `scripts/check-boundaries.mjs` checks as part of the tests:
-`src/main.mjs` is the only module that picks adapters (`src/adapters/<port>/<kind>.mjs`) and
-combines the feature slices (`src/features/read`, `write`, `scripts`, `discovery` and `config`, each
-owning its tools and any SQL and statement rules they need); a slice imports only itself and `src/kernel` (config, policy, session and
-the port definitions); the kernel imports no slice; and the config, policy and statement modules
-reach no Node.js built-in, package or adapter.
-
 ### Integration test
 
-`integration/read-path.mjs` runs the server against a real SQL Server. It needs Docker, `openssl`
-and this workspace installed and built (see [Install](#install)). From the repository root:
+`integration/read-path.mjs` runs the server against a real SQL Server container (needs Docker, `openssl`, and a built workspace; prints `SKIP: docker not available` and exits `0` without Docker):
 
 ```bash
 node servers/sql-server/integration/read-path.mjs
 ```
-
-The script starts a `mcr.microsoft.com/mssql/server:2022-latest` container (Developer edition)
-on a random local port, with a self-signed certificate for `localhost` that only this run trusts.
-It creates five databases, `app`, `other`, `beta`, `bounds` and `scripts`, a read-only login that can read `app` and
-`beta` but not `other`, and a write login that can read and write `app`. It starts the server on a
-registration confined to `app`, first without `--write` and then with it, then on one serving
-two environments, `local` (`app`) and `beta`, from a config whose environments name the variables
-that hold each login. Each password is generated for the run and reaches the MCP
-server only through environment variables; `beta`'s password reaches it through a `command`
-secret reference whose helper reads that variable, echoes it to its own stderr and prints it. It
-then verifies the server's read-only, write-safety, isolation, TLS, pooling, cancellation, reload,
-and script-execution guarantees, printing one line per check:
-
-| Check | What passes |
-| --- | --- |
-| `S1/S2` — Read-only enforcement & session hygiene | Every write, DDL and session-state statement sent through `query` is refused, in each of two rounds. A statement the reject list lets through, such as `SELECT NEXT VALUE FOR` on a sequence, must meet a permission refusal. Each write is also sent straight to the server as the read-only login, past the reject list, and must meet a permission refusal there. After each attempt, a probe call shows the isolation level and lock timeout in force and no open transaction in its own session, and no plugin session holds a transaction. On the container, a fourth registration serves a `local` environment on `127.0.0.1` whose reads skip the reject list: each session-state statement is sent to the server there, and the next call must still run with `XACT_ABORT ON`, implicit transactions off, the pinned isolation and lock timeout, and `@@TRANCOUNT` 0. The database, read as `sa`, is unchanged at the end. |
-| `S4` — Write opt-in, approval metadata & row bounds | `write`, `script_dry_run`, `script_commit` and `apply_config` carry `_meta["anthropic/requiresUserInteraction"]: true` and the other tools do not. Without `--write`, the server refuses `write` for the missing opt-in even though the write login's variables are set, and the database stays unchanged. With `--write`, `query` still runs as the read-only login. A `write` that affects `expectedRows` rows commits. A `write` whose predicate matches 3 rows when `expectedRows` is 1 stops at the server's bound of 2, rolls back with `rolled-back-count-mismatch` and leaves the table unchanged. After either write, no plugin session holds a transaction. |
-| `S98` — Write audit logging | The run's config names an audit directory. Each of the two writes sent left one pending line closed by its outcome line (`committed`, `rolled-back-count-mismatch`); every line parses, and each pending line holds a SHA-256 digest and no statement text. |
-| `S88/S99` — Trigger, cascade, MERGE & write edge cases | In a fourth database, through its own `--write` registration: an `UPDATE` on a table whose AFTER trigger writes two rows per row, a `DELETE` whose foreign key cascades, and a `MERGE` that updates one row and inserts one each commit with a count equal to the rows their target changed, read as `sa`; the same shapes with a wrong `expectedRows` roll back and leave the tables unchanged; an `INSERT ... VALUES` commits with the bound placed after `INSERT`; an `INSERT` while an `INSTEAD OF INSERT` trigger is enabled is refused with nothing inserted; and a write whose session `sa` kills while its trigger waits returns `unknown`, records `unknown` in the audit, and leaves the row unchanged; a write from the same environment's `--write --no-approval` registration while the linked server `lnk` exists is refused and changes nothing. Local container only. |
-| `S5` — Database allow-list isolation | Each tool refuses `database: "other"` before connecting. A three-part name into `other` is refused because the login cannot access that database. `list_objects` shows only `app`. |
-| `S6` — Credential redaction | No password appears in this package's files, in the config, registration and audit files the run wrote, or in the output of either server. |
-| `S7` — Static `tools/list` contract | `tools/list` returns the same list after every tool call of the run, with and without `--write`, serving one environment or two. The `tools` capability declares `listChanged` false. |
-| `B1/S140` — Multi-environment allow-list isolation | Serving two environments, the server refuses an environment outside its allow-list, a database outside the named environment's list and a call that names no environment, each with its refusal code, and the server's own session list and login counter, read as `sa`, show no new connection. Two consecutive reads, one in each environment, then succeed from the same process, and `describe_environments` lists both. Local container only. |
-| `S82` — Custom CA & TLS enforcement | A server process started without `NODE_EXTRA_CA_CERTS` reads through an environment whose `connection.caFile` names the run's generated certificate, and its call to an environment with neither `caFile` nor `trustServerCertificate` fails with `tls`. Local container only. |
-| `S91` — Concurrent multi-environment isolation | Concurrent calls alternating two environments on two logins and two databases each see the called environment's login and database. Local container only. |
-| `S92` — Connection pool cap & idle reclamation | During concurrent calls the server's session list holds at most `poolMax` plugin sessions per environment, and none once `idleTimeoutMs` has passed. Local container only. |
-| `S96` — In-flight request cancellation | A long read cancelled with `notifications/cancelled` leaves the server, no plugin session holds a transaction, and no response is written for it. Local container only. |
-| `D29` — Impersonated-reader privilege containment | On a local `impersonated-reader` environment whose login is sysadmin, each write-class input sent without the reject list (a numeric-literal `EXEC`, `INSERT`, `DISABLE TRIGGER`, `NEXT VALUE FOR`, `OPENROWSET(BULK ...)` and a linked-server read) meets a permission refusal and nothing persists. Local container only. |
-| `S77` — Live config reload & widening hold | One running server applies an in-place rewrite and a rename-over rewrite of its config on the next call, each lowering `rowCap`, and holds a rewrite that raises it again until restart. |
-| `S100` — Cross-environment script token isolation | A token from a dry run on one environment is refused with `script-token-mismatch` when a commit names another, and the database stays unchanged. Local container only. |
-| `S101` — Script static safety & dry-run rollback | Scripts that change state after a `COMMIT` or `ROLLBACK`, reach transaction control through a module or call into another database are refused before they run. Each accepted script ends `rolled-back` or `unknown` as expected. The database is unchanged after every dry run. Local container only. |
-| `S102` — Script batch, total & lock timeouts | A batch past `batchTimeoutMs`, a run past `totalMs` and an `UPDATE` blocked past `lockTimeoutMs` each end `unknown`, the first two within the bound plus a measured slack, and no plugin session holds a transaction. Local container only. |
-| `P10 sanity` — Dry-run to commit drift detection | A row added between a dry run and its commit makes the commit roll back with `rolled-back-signature-mismatch` and both signatures, under `SET NOCOUNT` `OFF` and `ON`. Local container only. |
-| `D26` — Complex script commit & large-value drift | A dry run then its commit, with no change between, ends `committed` for a trigger, a cascade, a minimally logged `SELECT ... INTO`, a result set beside a write and a two-batch script; a large `nvarchar(max)` update ends `rolled-back-signature-mismatch`. Local container only. |
-
-It exits 0 when every check passes, 1 when a check or the setup fails, and 2 when it is given an
-argument it does not take. Without a reachable Docker daemon it prints `SKIP: docker not available`
-and exits 0. It removes the container and its temporary files when it ends.
 
 To run the same checks against Azure SQL Database, create an empty database named `app` on a
 logical server with SQL authentication enabled, make the account `az login` signed in as the
@@ -340,9 +285,4 @@ server's Microsoft Entra admin, allow your IP through the server's firewall, and
 node servers/sql-server/integration/read-path.mjs --azure-server <server>.database.windows.net
 ```
 
-The script then needs no Docker and no password of yours: it connects to `app` with an Azure CLI
-token and creates the read-only and write users there as contained users, each with a password
-generated for the run. Azure SQL Database refuses every cross-database name, so three-part names in the `S5` database
-allow-list isolation check are refused by the platform rather than by the login, and no second
-database is needed.
-The users and tables stay in `app`; run it once per new database and delete the database after.
+The script connects to `app` with an Azure CLI token and creates ephemeral contained read-only and write users with generated passwords. The users and tables stay in `app`; run it once per new database and delete the database after.

@@ -5,6 +5,22 @@ import { fileURLToPath } from "node:url";
 const SKIP_DIRS = new Set(["node_modules", "dist", ".git", ".worktrees"]);
 const SOURCE_EXTENSIONS = /\.(?:[cm]?js|[cm]?ts)$/;
 const TEST_FILE_PATTERN = /\.test\.(?:[cm]?js|[cm]?ts)$/;
+const ZERO_RUNTIME_DEP_PACKAGES = new Set(["packages/mcp-skills", "packages/harness-registrar"]);
+const MCP_SKILLS_SDK_ONLY_PACKAGES = new Set(["@modelcontextprotocol/sdk", "zod"]);
+const MCP_SKILLS_SDK_ADAPTER_PATH = "packages/mcp-skills/src/sdk-adapter.ts";
+const HARNESS_ADAPTER_BANNED_BUILTINS = new Set([
+  "node:fs",
+  "node:fs/promises",
+  "node:child_process",
+]);
+const STDOUT_ALLOWED_FILES = new Set([
+  "packages/harness-registrar/src/cli.ts",
+  "servers/cloud-delegate/src/cli.ts",
+  "servers/host-inspect/src/cli.ts",
+  "servers/sql-server/src/main.mjs",
+  "servers/sql-server/src/mcp/server.mjs",
+]);
+const PROCESS_STDOUT_PATTERN = /\bprocess\.stdout\b/;
 
 const IMPORT_SPECIFIER_PATTERNS = [
   /(?:^|[^\w$])import\s+(['"])([^'"]+)\1/gm,
@@ -60,6 +76,9 @@ function readWorkspaceMember(group, groupDir, dirName) {
     relRoot: `${group}/${dirName}`,
     absRoot: memberRoot,
     packageName: typeof pkg.name === "string" ? pkg.name : `${group}/${dirName}`,
+    type: pkg.type,
+    exportsField: pkg.exports,
+    runtimeDependencies: Object.keys(pkg.dependencies ?? {}),
     dependencies: new Set([
       ...Object.keys(pkg.dependencies ?? {}),
       ...Object.keys(pkg.peerDependencies ?? {}),
@@ -130,6 +149,121 @@ function checkWorkspaceDependency(member, relFile, specifier, membersByPackage) 
   return undefined;
 }
 
+function collectExportTargets(value, out) {
+  if (typeof value === "string") {
+    out.push(value);
+    return;
+  }
+  if (Array.isArray(value)) {
+    for (const item of value) {
+      collectExportTargets(item, out);
+    }
+    return;
+  }
+  if (value && typeof value === "object") {
+    for (const nested of Object.values(value)) {
+      collectExportTargets(nested, out);
+    }
+  }
+}
+
+function checkExportTargets(member, pkgPath, exportsField) {
+  const violations = [];
+  const targets = [];
+  collectExportTargets(exportsField, targets);
+  const hasDistDir = existsSync(join(member.absRoot, "dist"));
+  for (const target of targets) {
+    if (!target.startsWith("./")) {
+      violations.push(`${pkgPath} export target "${target}" must be a relative "./" path`);
+      continue;
+    }
+    if (target.startsWith("./dist/") && !hasDistDir) {
+      continue;
+    }
+    if (!existsSync(join(member.absRoot, target))) {
+      violations.push(
+        `${pkgPath} export target "${target}" does not exist on disk; run npm run build or fix "exports"`,
+      );
+    }
+  }
+  return violations;
+}
+
+function checkPackageContract(member) {
+  const violations = [];
+  const pkgPath = `${member.relRoot}/package.json`;
+
+  if (member.type !== "module") {
+    violations.push(`${pkgPath} must declare "type": "module" for publish-ready ESM output`);
+  }
+
+  const exportsField = member.exportsField;
+  const isValidExportsObject =
+    Boolean(exportsField) &&
+    typeof exportsField === "object" &&
+    !Array.isArray(exportsField) &&
+    Object.keys(exportsField).length > 0;
+  if (isValidExportsObject) {
+    violations.push(...checkExportTargets(member, pkgPath, exportsField));
+  } else {
+    violations.push(`${pkgPath} must declare a non-empty explicit "exports" map`);
+  }
+
+  if (ZERO_RUNTIME_DEP_PACKAGES.has(member.relRoot) && member.runtimeDependencies.length > 0) {
+    violations.push(
+      `${pkgPath} must keep zero runtime dependencies (found: ${member.runtimeDependencies.join(", ")}); move optional integrations behind peerDependencies or a dedicated subpath`,
+    );
+  }
+
+  return violations;
+}
+
+function checkMcpSkillsIsolation(member, relFile, specifiers) {
+  if (member.relRoot !== "packages/mcp-skills" || relFile === MCP_SKILLS_SDK_ADAPTER_PATH) {
+    return [];
+  }
+  const violations = [];
+  for (const specifier of specifiers) {
+    if (MCP_SKILLS_SDK_ONLY_PACKAGES.has(workspacePackageName(specifier))) {
+      violations.push(
+        `${relFile} imports "${specifier}"; keep @modelcontextprotocol/sdk and zod isolated to ${MCP_SKILLS_SDK_ADAPTER_PATH} (the ./sdk subpath)`,
+      );
+    }
+  }
+  return violations;
+}
+
+function checkHarnessAdapterImports(relFile, specifiers) {
+  if (!relFile.startsWith("packages/harness-registrar/src/adapters/")) {
+    return [];
+  }
+  const violations = [];
+  for (const specifier of specifiers) {
+    if (HARNESS_ADAPTER_BANNED_BUILTINS.has(specifier)) {
+      violations.push(
+        `${relFile} imports "${specifier}"; harness adapters must use injected FsPort/ExecPort from ../ports.ts instead of direct Node I/O`,
+      );
+    }
+  }
+  return violations;
+}
+
+function checkRuntimeModuleInvariants(member, relFile, source, specifiers) {
+  if (TEST_FILE_PATTERN.test(relFile)) {
+    return [];
+  }
+  const violations = [
+    ...checkMcpSkillsIsolation(member, relFile, specifiers),
+    ...checkHarnessAdapterImports(relFile, specifiers),
+  ];
+  if (!STDOUT_ALLOWED_FILES.has(relFile) && PROCESS_STDOUT_PATTERN.test(stripComments(source))) {
+    violations.push(
+      `${relFile} accesses process.stdout directly; route diagnostics through stderr or an injected IO port so MCP stdio JSON-RPC framing stays uncorrupted`,
+    );
+  }
+  return violations;
+}
+
 export function checkWorkspaceBoundaries(repoRoot) {
   const resolvedRoot = resolve(repoRoot);
   const members = listWorkspaceMembers(resolvedRoot);
@@ -138,13 +272,15 @@ export function checkWorkspaceBoundaries(repoRoot) {
   let scannedFiles = 0;
 
   for (const member of members) {
+    violations.push(...checkPackageContract(member));
     const files = [];
     collectSourceFiles(join(member.absRoot, "src"), files);
     for (const absFile of files) {
       scannedFiles += 1;
       const relFile = relative(resolvedRoot, absFile).replaceAll("\\", "/");
       const source = readFileSync(absFile, "utf8");
-      for (const specifier of extractImportSpecifiers(source)) {
+      const specifiers = extractImportSpecifiers(source);
+      for (const specifier of specifiers) {
         const escapeProblem = checkRelativeEscape(member, relFile, specifier);
         if (escapeProblem) {
           violations.push(escapeProblem);
@@ -154,6 +290,7 @@ export function checkWorkspaceBoundaries(repoRoot) {
           violations.push(depProblem);
         }
       }
+      violations.push(...checkRuntimeModuleInvariants(member, relFile, source, specifiers));
     }
   }
 
