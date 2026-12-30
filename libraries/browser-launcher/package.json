@@ -15,9 +15,11 @@
     "./browsers/windows-firefox.ts": "./node/browsers/windows-firefox.ts",
     "./command-error.ts": "./node/command-error.ts",
     "./fake-pointer-lock.ts": "./node/fake-pointer-lock.ts",
+    "./go-once-reached.ts": "./node/go-once-reached.ts",
     "./newest-chromium.ts": "./node/newest-chromium.ts",
     "./temporary-folder.ts": "./node/temporary-folder.ts",
-    "./windows-host.ts": "./node/browsers/windows-host/launcher.ts"
+    "./windows-host.ts": "./node/browsers/windows-host/launcher.ts",
+    "./without-screen.ts": "./node/without-screen.ts"
   },
   "scripts": {
     "test": "node --test --test-concurrency=4"

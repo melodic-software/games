@@ -8,6 +8,7 @@ import { setTimeout as pause } from "node:timers/promises";
 import { stripVTControlCharacters } from "node:util";
 
 import { exitCodeAfter, wrongRequest } from "@melodic-software/browser-launcher/command-error.ts";
+import { answers } from "@melodic-software/browser-launcher/go-once-reached.ts";
 import {
   makeSweptFolder,
   type SweptFolder,
@@ -47,16 +48,6 @@ async function makeFolderForCommand(): Promise<SweptFolder> {
     );
   }
   return saved;
-}
-
-export async function answers(url: string, signal: AbortSignal): Promise<boolean> {
-  try {
-    const { body } = await fetch(url, { signal, redirect: "manual" });
-    await body?.cancel();
-    return true;
-  } catch {
-    return false;
-  }
 }
 
 /** A program that serves a page is often started at the same moment as this one. */

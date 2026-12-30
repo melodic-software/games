@@ -5,12 +5,14 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
 
+import { environmentWithoutScreen } from "@melodic-software/browser-launcher/without-screen.ts";
+
 const folder = mkdtempSync(join(tmpdir(), "command-"));
 after(() => rmSync(folder, { recursive: true, force: true }));
 
 function run(words: readonly string[], input = "", more: Readonly<Record<string, string>> = {}) {
   const command = join(import.meta.dirname, "screen-feedback.ts");
-  const { INIT_CWD: _own, ...env } = process.env;
+  const { INIT_CWD: _own, ...env } = environmentWithoutScreen;
   const { status, stdout } = spawnSync(process.execPath, [command, ...words], {
     cwd: folder,
     env: { ...env, XDG_STATE_HOME: join(folder, "state"), ...more },

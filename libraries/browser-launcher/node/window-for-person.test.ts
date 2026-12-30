@@ -19,6 +19,7 @@ import { setTimeout as wait } from "node:timers/promises";
 import { startLocalChromium } from "./browsers/local-chromium.ts";
 import { findNewestChromium } from "./newest-chromium.ts";
 import { joinWindowOfPerson } from "./window-for-person.ts";
+import { environmentWithoutScreen } from "./without-screen.ts";
 
 const POLL_MS = 100;
 const PATIENCE_MS = 15_000;
@@ -71,12 +72,17 @@ test("a window is visible, and nothing of it is left after kill -9", {
   installChromiumWithoutScreen(join(workshop, "browsers"));
   const scratch = join(workshop, "scratch");
   mkdirSync(scratch);
-  const script = `import { startWindowForPerson } from ${JSON.stringify(import.meta.resolve("./window-for-person.ts"))};
-const page = await (await startWindowForPerson(new AsyncDisposableStack())).newPage();
-console.log(await page.evaluate(() => navigator.userAgent + document.body.requestPointerLock));`;
+  const script = `import { syncBuiltinESMExports } from "node:module";
+import os from "node:os";
+os.release = () => "6.18.0-microsoft-standard-WSL2";
+syncBuiltinESMExports();
+const { startWindowForPerson } = await import(${JSON.stringify(import.meta.resolve("./window-for-person.ts"))});
+const { browser, name, whyNotWindows } = await startWindowForPerson(new AsyncDisposableStack());
+const page = await browser.newPage();
+console.log(name + ", because " + whyNotWindows + await page.evaluate(() => navigator.userAgent + document.body.requestPointerLock));`;
   const owner = spawn(process.execPath, ["--input-type=module", "--eval", script], {
     env: {
-      ...process.env,
+      ...environmentWithoutScreen,
       DISPLAY: ":none",
       PLAYWRIGHT_BROWSERS_PATH: join(workshop, "browsers"),
       TMPDIR: scratch,
@@ -89,6 +95,8 @@ console.log(await page.evaluate(() => navigator.userAgent + document.body.reques
   });
   const { value } = await owner.stdout[Symbol.asyncIterator]().next();
   const browser = String(value);
+  assert.match(browser, /^Chromium on this computer, because .*cmd\.exe is not on PATH\./);
+  assert.doesNotMatch(browser, /--browser/);
   assert.doesNotMatch(browser, /Headless/);
   assert.match(browser, /native code/);
   assert.ok(isRunningIn(scratch));

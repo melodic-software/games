@@ -1,12 +1,11 @@
 import { networkInterfaces } from "node:os";
-import { setTimeout as pause } from "node:timers/promises";
 import { stripVTControlCharacters } from "node:util";
 
 import { blockedBySandbox, Failure } from "@melodic-software/browser-launcher/command-error.ts";
+import { goOnceReached } from "@melodic-software/browser-launcher/go-once-reached.ts";
 import type { Browser, ConsoleMessage, Page } from "playwright-core";
 
 import { failWhenFrozen } from "./frame-times.ts";
-import { answers } from "./page-server.ts";
 import { performStep, type Step } from "./steps.ts";
 
 export interface Visit {
@@ -98,39 +97,13 @@ export function withoutVariant(error: string, url: string, visit: Visit): string
     .replaceAll(nameOf(visit), visit.size);
 }
 
-const triedEveryMilliseconds = 50;
-const refused = /CONNECTION_REFUSED/;
-const interrupted = /interrupted by another navigation/;
-
-// Why: Windows reaches a port that was just opened in WSL up to a second later than WSL does.
-async function goOnceReached(page: Page, address: string, patience: AbortSignal): Promise<void> {
-  let refusal: unknown;
-  for (;;) {
-    try {
-      await page.goto(address);
-      return;
-    } catch (error) {
-      const message = readMessage(error);
-      // Why: the browser's own page about a refusal can interrupt the next try, and hide the cause.
-      refusal = refused.test(message) ? error : interrupted.test(message) && refusal;
-      if (!refusal) {
-        throw error;
-      }
-      if (!(await answers(address, patience))) {
-        throw refusal;
-      }
-      await pause(triedEveryMilliseconds);
-    }
-  }
-}
-
 async function openAddress(
   page: Page,
   address: string,
   patienceMilliseconds: number,
 ): Promise<void> {
   try {
-    await goOnceReached(page, address, AbortSignal.timeout(patienceMilliseconds));
+    await goOnceReached(page, address, { patience: AbortSignal.timeout(patienceMilliseconds) });
   } catch (error) {
     const reason = readMessage(error).split("\n")[0] ?? "";
     if (hasNoNetwork()) {

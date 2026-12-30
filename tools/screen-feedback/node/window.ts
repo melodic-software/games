@@ -1,18 +1,26 @@
-import { joinWindowOfPerson, startWindowForPerson } from "@melodic-software/browser-launcher";
+import {
+  joinWindowOfPerson,
+  startWindowForPerson,
+  type WindowForPerson,
+} from "@melodic-software/browser-launcher";
+import { goOnceReached } from "@melodic-software/browser-launcher/go-once-reached.ts";
 import type { BrowserContext, Page } from "playwright-core";
 
 import type { PersonSession } from "../core/contracts.ts";
 import { makeScripts, putToolInto, type TabOfPerson } from "./documents.ts";
 
+const patienceMilliseconds = 5000;
+
 interface Given {
   readonly openTab: () => PersonSession;
   readonly changed: (tabs: number) => void;
 }
-interface OpenWindow {
+type AboutBrowser = Pick<WindowForPerson, "name" | "whyNotWindows">;
+interface OpenWindow extends AboutBrowser {
   readonly context: BrowserContext;
   readonly cleanUp: AsyncDisposableStack;
 }
-export interface Shown {
+export interface Shown extends AboutBrowser {
   /** The page was there before, and was not loaded again. */
   readonly wasOpen: boolean;
 }
@@ -27,6 +35,7 @@ export function windowOfPerson({ openTab, changed }: Given) {
   let opened: Promise<OpenWindow> | undefined;
   let joined: string | undefined;
   let lastUsed: Page | undefined;
+  let addressOf: WindowForPerson["addressOf"] = (address) => address;
 
   function renew(): void {
     for (const tab of tabs.values()) {
@@ -58,21 +67,18 @@ export function windowOfPerson({ openTab, changed }: Given) {
 
   async function openWindow(join: string | undefined): Promise<OpenWindow> {
     const cleanUp = new AsyncDisposableStack();
-    const browser = await (join
-      ? joinWindowOfPerson(join, cleanUp)
+    const { browser, ...about } = await (join
+      ? joinWindow(join, cleanUp)
       : startWindowForPerson(cleanUp));
+    ({ addressOf } = about);
     browser.once("disconnected", () => {
       opened = undefined;
     });
-    if (join) {
-      return {
-        context: browser.contexts()[0] ?? (await browser.newContext()),
-        cleanUp,
-      };
+    const context = browser.contexts()[0] ?? (await browser.newContext({ viewport: null }));
+    if (!join) {
+      context.on("page", (page) => void take(page).catch(tellProblem));
     }
-    const context = await browser.newContext({ viewport: null });
-    context.on("page", (page) => void take(page).catch(tellProblem));
-    return { context, cleanUp };
+    return { ...about, context, cleanUp };
   }
 
   async function currentWindow(join: string | undefined): Promise<OpenWindow> {
@@ -91,12 +97,15 @@ export function windowOfPerson({ openTab, changed }: Given) {
   return {
     ready: scripts.then(() => undefined),
     address: (): string | undefined => lastUsed?.url(),
+    isAt: (address: string): boolean => lastUsed?.url() === addressOf(address),
     isLate: (): boolean => lastUsed !== undefined && late.has(lastUsed),
     canJoin: (join: string): boolean => opened === undefined || joined === join,
-    async show(address: string, join?: string): Promise<Shown> {
-      const { context } = await currentWindow(join);
+    async show(given: string, join?: string): Promise<Shown> {
+      const { context, name, whyNotWindows } = await currentWindow(join);
+      const about = { name, ...(whyNotWindows && { whyNotWindows }) };
+      const address = addressOf(given);
       const shown = lastUsed ?? context.pages().find((page) => page.url() === address);
-      const page = shown ?? (await context.newPage());
+      const page = shown ?? (join ? undefined : emptyPageIn(context)) ?? (await context.newPage());
       const isKnown = tabs.has(page);
       await take(page);
       lastUsed = page;
@@ -104,18 +113,19 @@ export function windowOfPerson({ openTab, changed }: Given) {
         if (!isKnown) {
           late.add(page);
         }
-        return { wasOpen: true };
+        return { ...about, wasOpen: true };
       }
       late.delete(page);
       try {
-        await page.goto(address, { waitUntil: "domcontentloaded" });
+        const patience = AbortSignal.timeout(patienceMilliseconds);
+        await goOnceReached(page, address, { patience, waitUntil: "domcontentloaded" });
       } catch (error) {
         if (!shown) {
           await page.close();
         }
         throw error;
       }
-      return { wasOpen: false };
+      return { ...about, wasOpen: false };
     },
     async close(): Promise<void> {
       await scripts.catch(() => undefined);
@@ -126,5 +136,18 @@ export function windowOfPerson({ openTab, changed }: Given) {
     },
   };
 }
+
+const joinWindow = async (
+  join: string,
+  cleanUp: AsyncDisposableStack,
+): Promise<WindowForPerson> => ({
+  browser: await joinWindowOfPerson(join, cleanUp),
+  name: "The browser that was joined",
+  addressOf: (address) => address,
+});
+
+// Why: a browser of Windows begins with one, and it would stay beside the page.
+const emptyPageIn = (context: BrowserContext): Page | undefined =>
+  context.pages().find((page) => page.url() === "about:blank");
 
 const tellProblem = (error: unknown): void => void process.stderr.write(`${String(error)}\n`);

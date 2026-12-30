@@ -6,6 +6,7 @@ import { text } from "node:stream/consumers";
 import { setImmediate } from "node:timers/promises";
 
 import { browserNamed } from "@melodic-software/browser-launcher";
+import { environmentWithoutScreen } from "@melodic-software/browser-launcher/without-screen.ts";
 import type { Browser, BrowserContext, Page } from "playwright-core";
 
 import { servePages } from "./pages.ts";
@@ -50,7 +51,7 @@ export async function openLoop(cleanUp: AsyncDisposableStack, tool = ownFolder):
     words: readonly string[],
     { input = "", from = folder }: { input?: string; from?: string } = {},
   ): Promise<Told> {
-    const { INIT_CWD: _own, ...env } = process.env;
+    const { INIT_CWD: _own, ...env } = environmentWithoutScreen;
     const child = spawn(process.execPath, [command, ...words], {
       cwd: from,
       env: { ...env, XDG_STATE_HOME: state },

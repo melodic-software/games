@@ -6,6 +6,7 @@ import { type AddressInfo, createServer } from "node:net";
 import { basename, delimiter, dirname, join } from "node:path";
 import { pipeline } from "node:stream";
 import { setTimeout as pause } from "node:timers/promises";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { blockedBySandbox, Failure, missingHere } from "../../command-error.ts";
 
@@ -16,6 +17,16 @@ const scriptsOfAll = [relayScript, "find-program.ps1", "restore-shortcuts.ps1", 
 
 export const convertPath = (direction: "-u" | "-w", file: string): string =>
   execFileSync("wslpath", [direction, file], { encoding: "utf8" }).trim();
+
+/** Where a browser of Windows finds what has this address in WSL. */
+export function addressOnWindows(address: string): string {
+  const { protocol, search, hash } = new URL(address);
+  if (protocol !== "file:") {
+    return address;
+  }
+  const file = convertPath("-w", fileURLToPath(address));
+  return pathToFileURL(file, { windows: true }).href + search + hash;
+}
 
 function findProgram(file: string, whatItIs: string): string {
   const folders = (process.env["PATH"] ?? "").split(delimiter);
