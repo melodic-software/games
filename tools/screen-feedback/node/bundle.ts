@@ -31,7 +31,7 @@ const settingsFor = (
     write: false,
     // Why: the browser that this program drives is always new. That of a visitor may not be.
     target: names ? "esnext" : "baseline-widely-available",
-    license: { fileName: nameOfLicenses },
+    license: names ? false : { fileName: nameOfLicenses },
     // Why: a page that is strict loads no other file.
     assetsInlineLimit: () => true,
     // Why: a module of a library would otherwise keep its spaces.
