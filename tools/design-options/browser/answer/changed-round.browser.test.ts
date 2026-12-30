@@ -103,6 +103,39 @@ test("A taken draft was deleted before its words were saved.", inBrowser, async 
   );
 });
 
+test("Words typed after a draft was taken were deleted with it.", inBrowser, async (t) => {
+  const { round, page: older } = await openRoundPage(t);
+  const page = await openBeside(older);
+  await say(page, "Glints", "Too bright.");
+  await round.saved("water/glints", ({ words }) => words === "Too bright.");
+  await say(older, "Ripples", "Too white.");
+  await older.getByRole("alert").getByText("but not saved.").waitFor();
+
+  await page.addInitScript(() => {
+    Storage.prototype.setItem = () => {
+      throw new DOMException("The browser has no room left.", "QuotaExceededError");
+    };
+  });
+  await page.route("**/answer", (route) => route.abort());
+  await page.reload();
+  await takeThem(page).click();
+  const told = page.getByRole("alert");
+  await told.getByText("Not saved yet.").waitFor();
+  await older.keyboard.type(" Too wide.");
+  await older.goto("about:blank");
+  await page.unroute("**/answer");
+  await round.saved("water/ripples", ({ words }) => words === "Too white.");
+  await told.waitFor({ state: "hidden" });
+
+  await page.reload();
+  await page.getByRole("dialog").getByText("Too white. Too wide.").waitFor();
+  await takeThem(page).click();
+  await round.saved("water/ripples", ({ words }) => words.endsWith("Too white. Too wide."));
+  await page.reload();
+  await page.getByText("0 of 4 answered").waitFor();
+  assert.equal(await takeThem(page).count(), 0);
+});
+
 for (const choice of ["Take them", "Drop them"]) {
   test(`"${choice}" deleted words that were never shown.`, inBrowser, async (t) => {
     const { round, page: older } = await openRoundPage(t);
