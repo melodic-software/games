@@ -1,4 +1,4 @@
-import { parseSync } from "vite";
+import { parseSync } from "rolldown/utils";
 
 export interface Node {
   readonly type: string;
@@ -15,8 +15,21 @@ export interface Place {
 export const isNode = (value: unknown): value is Node =>
   typeof value === "object" && value !== null && "type" in value && typeof value.type === "string";
 
-export const nodesIn = (path: string, code: string): Generator<Place> =>
-  walk({ node: parseSync(path, code).program as unknown as Node, parents: [] });
+const alreadyParsed = new Map<
+  string,
+  { readonly code: string; readonly places: readonly Place[] }
+>();
+
+export function nodesIn(path: string, code: string): readonly Place[] {
+  const known = alreadyParsed.get(path);
+  if (known?.code === code) {
+    return known.places;
+  }
+  const places: Place[] = [];
+  collect(parseSync(path, code).program as unknown as Node, [], places);
+  alreadyParsed.set(path, { code, places });
+  return places;
+}
 
 export function textOf(node: Node, interpolation?: string): string | undefined {
   if (node.type === "TemplateLiteral") {
@@ -29,11 +42,20 @@ export function textOf(node: Node, interpolation?: string): string | undefined {
   return node.type === "Literal" && typeof node["value"] === "string" ? node["value"] : undefined;
 }
 
-function* walk({ node, parents }: Place): Generator<Place> {
-  yield { node, parents };
+function collect(node: Node, parents: readonly Node[], places: Place[]): void {
+  places.push({ node, parents });
   const above = [...parents, node];
-  for (const child of Object.values(node).flat().filter(isNode)) {
-    yield* walk({ node: child, parents: above });
+  for (const key in node) {
+    const value = node[key];
+    if (Array.isArray(value)) {
+      for (const child of value) {
+        if (isNode(child)) {
+          collect(child, above, places);
+        }
+      }
+    } else if (isNode(value)) {
+      collect(value, above, places);
+    }
   }
 }
 

@@ -27,6 +27,7 @@ updates:
           - "@modelcontextprotocol/*"
           - "ajv"
           - "lefthook"
+          - "rolldown"
           - "vite"
         update-types: ["minor", "patch"]
       npm-community:
