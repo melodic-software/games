@@ -92,8 +92,6 @@ const parts: Readonly<Record<string, string>> = {
   frameWithRoot: frameWith(`<div>${rootWith(field)}</div>`),
   frameAlone: frameWith(field + ann, "sandbox"),
   frameElsewhere: frameOf("password", "localhost"),
-  // Why: it still shows its secrets when the rest of the page has hidden them.
-  frameSlowToDraw: frameOf("slowToDraw", "localhost"),
   // Why: the page around it is never loaded either, so a test begins it.
   frameUnfinished: `<iframe id="frame" width="150" height="60"></iframe><button id="show">Show</button>
 <script>show.onclick = () => { frame.src = \`http://localhost:\${location.port}/private/unfinished\`; };</script>`,
@@ -122,20 +120,35 @@ const slowToDraw = `${field}<script>const draw = () => {
 const names = Object.keys(parts);
 export const sizeOfPart = { width: 160, height: 100 };
 const most = (length: number, given: number): number => Math.floor(length / given);
-/** Where each part stands in a window of 1280 x 720 that shows them all. */
-export const placesOfParts = names.map((name, at) => {
-  const inRow = most(1280, sizeOfPart.width);
-  return { name, x: (at % inRow) * sizeOfPart.width, y: most(at, inRow) * sizeOfPart.height };
-});
-const all = `<!doctype html><title>Private</title>
+interface Place {
+  readonly name: string;
+  readonly x: number;
+  readonly y: number;
+}
+// Why: each part is a document of its own, and a slow computer needs seconds for fifty of them.
+const inGroup = 13;
+/** Pages that show some of the parts each, and where these stand in a window of 1280 x 720. */
+export const groupsOfParts = Array.from(
+  { length: Math.ceil(names.length / inGroup) },
+  (_, group) => ({
+    address: `/private/group-${group + 1}`,
+    places: names.slice(group * inGroup, (group + 1) * inGroup).map((name, at): Place => {
+      const inRow = most(1280, sizeOfPart.width);
+      return { name, x: (at % inRow) * sizeOfPart.width, y: most(at, inRow) * sizeOfPart.height };
+    }),
+  }),
+);
+const pageOf = (places: readonly Place[]): string => `<!doctype html><title>Private</title>
 <style>body { margin: 0 } iframe { position: absolute; border: 0; width: ${sizeOfPart.width}px; height: ${sizeOfPart.height}px }</style>
-${placesOfParts.map(({ name, x, y }) => `<iframe src="/private/${name}" style="left: ${x}px; top: ${y}px"></iframe>`).join("")}`;
+${places.map(({ name, x, y }) => `<iframe src="/private/${name}" style="left: ${x}px; top: ${y}px"></iframe>`).join("")}`;
 const pageWith = (part: string): string =>
   `<!doctype html><title>Private</title><style>body { margin: 0; font: 16px sans-serif }</style>${open}${look}${part}`;
 
-/** By its address: all parts, or each on a page of its own. */
+/** By its address: some parts, or each on a page of its own. */
 export const privatePages: Readonly<Record<string, string>> = {
-  "/private": all,
+  ...Object.fromEntries(groupsOfParts.map(({ address, places }) => [address, pageOf(places)])),
+  // Why: it still shows its secrets when the rest of the page has hidden them, and it leaves no time for others on its page.
+  "/private/frameSlowToDraw": pageWith(frameOf("slowToDraw", "localhost")),
   "/private/slowToDraw": pageWith(slowToDraw),
   "/private/unfinished": pageWith(field),
   ...Object.fromEntries(names.map((name) => [`/private/${name}`, pageWith(parts[name] ?? "")])),

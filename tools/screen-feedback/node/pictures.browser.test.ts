@@ -10,7 +10,7 @@ import { nameOfTool } from "../core/wire.ts";
 import { openLoop } from "./fixtures/loop.ts";
 import { type Person, personAt } from "./fixtures/person.ts";
 import { type PictureSeen, seePicture } from "./fixtures/picture.ts";
-import { placesOfParts, sizeOfPart } from "./fixtures/private-parts.ts";
+import { groupsOfParts, sizeOfPart } from "./fixtures/private-parts.ts";
 import { valueAtLast } from "./fixtures/value-at-last.ts";
 
 const inBrowser = {
@@ -60,6 +60,7 @@ const foldPanel = (person: Person): Promise<void> =>
     root.querySelector<HTMLElement>(".desk .icon-down")?.closest("button")?.click(),
   );
 
+type Group = (typeof groupsOfParts)[number];
 async function showAllPrivate(page: Page): Promise<void> {
   await page.waitForLoadState();
   const press = (): void => {
@@ -70,16 +71,17 @@ async function showAllPrivate(page: Page): Promise<void> {
   };
   const withKey = page.frames().filter((frame) => /shown|frameUnfinished/.test(frame.url()));
   await Promise.all(withKey.map((frame) => frame.evaluate(press)));
-  const unfinished = async (): Promise<boolean> =>
-    page.frames().some((frame) => frame.url().endsWith("/unfinished"));
-  assert.equal(await valueAtLast(unfinished, true), true);
+  const has = (ending: string): boolean =>
+    page.frames().some((frame) => frame.url().endsWith(ending));
+  const isBegun = async (): Promise<boolean> => !has("/frameUnfinished") || has("/unfinished");
+  assert.equal(await valueAtLast(isBegun, true), true);
   // Why: so many documents keep the browser busy, and a picture does not wait for long.
   await page.evaluate(() => new Promise((isCalm) => requestIdleCallback(isCalm)));
 }
-function partsSeen({ width, pixels }: PictureSeen): string[] {
+function partsSeen(places: Group["places"], { width, pixels }: PictureSeen): string[] {
   const isRed = (x: number, y: number): boolean =>
     pixels.readUInt32BE((y * width + x) * 4) === 0xff0000ff;
-  return placesOfParts
+  return places
     .filter(({ x, y }) =>
       Array.from({ length: sizeOfPart.width * sizeOfPart.height }).some((_, at) =>
         isRed(x + (at % sizeOfPart.width), y + Math.floor(at / sizeOfPart.width)),
@@ -88,53 +90,55 @@ function partsSeen({ width, pixels }: PictureSeen): string[] {
     .map(({ name }) => name);
 }
 
-test(
-  "no picture shows what is typed in secret, or what a page calls private",
-  inBrowser,
-  async () => {
-    await using cleanUp = new AsyncDisposableStack();
-    const { open, ask, browser, site } = await openLoop(cleanUp);
-    const withoutTool = await browser.newPage();
-    await withoutTool.goto(`${site}/private`);
-    await showAllPrivate(withoutTool);
-    const all = placesOfParts.map(({ name }) => name);
-    const seen = async (): Promise<string[]> =>
-      partsSeen(await seePicture(browser, await withoutTool.screenshot()));
-    assert.deepEqual(await valueAtLast(seen, all), all, "a person sees all of them");
-    await withoutTool.close();
+for (const { address, places } of groupsOfParts) {
+  test(
+    `no picture shows what is typed in secret, or what a page calls private: ${address}`,
+    inBrowser,
+    async () => {
+      await using cleanUp = new AsyncDisposableStack();
+      const { open, ask, browser, site } = await openLoop(cleanUp);
+      const withoutTool = await browser.newPage();
+      await withoutTool.goto(`${site}${address}`);
+      await showAllPrivate(withoutTool);
+      const all = places.map(({ name }) => name);
+      const seen = async (): Promise<string[]> =>
+        partsSeen(places, await seePicture(browser, await withoutTool.screenshot()));
+      assert.deepEqual(await valueAtLast(seen, all), all, "a person sees all of them");
+      await withoutTool.close();
 
-    const page = await open("/private");
-    const person = await personAt(page);
-    await showAllPrivate(page);
-    await person.press("Point");
-    await page.waitForFunction(() => getComputedStyle(document.body).cursor === "crosshair");
-    await page.mouse.click(60, 680);
-    await person.sees("Add");
-    await person.write("Look");
-    await person.press("Send now");
-    await person.sees("Sent");
-    const [{ marked, unmarked, missing }] = (await ask({ word: "comments", comment: "c1" })).comment
-      .pictures;
-    assert.equal(missing, undefined);
-    for (const path of [marked, unmarked]) {
-      const picture = await seePicture(browser, path);
-      assert.deepEqual(partsSeen(picture), []);
-      assert.ok(picture.count("#0000ff") > 1000 * all.length, "the rest can be seen");
-    }
-    const left = await Promise.all(
-      page
-        .frames()
-        .map((frame) =>
-          frame.evaluate(() =>
-            [...document.querySelectorAll("[style]")]
-              .map((one) => one.getAttribute("style") ?? "")
-              .filter((style) => /opacity: 0 |transition-property/.test(style)),
+      const page = await open(address);
+      const person = await personAt(page);
+      await showAllPrivate(page);
+      await person.press("Point");
+      await page.waitForFunction(() => getComputedStyle(document.body).cursor === "crosshair");
+      await page.mouse.click(60, 680);
+      await person.sees("Add");
+      await person.write("Look");
+      await person.press("Send now");
+      await person.sees("Sent");
+      const [{ marked, unmarked, missing }] = (await ask({ word: "comments", comment: "c1" }))
+        .comment.pictures;
+      assert.equal(missing, undefined);
+      for (const path of [marked, unmarked]) {
+        const picture = await seePicture(browser, path);
+        assert.deepEqual(partsSeen(places, picture), []);
+        assert.ok(picture.count("#0000ff") > 1000 * all.length, "the rest can be seen");
+      }
+      const left = await Promise.all(
+        page
+          .frames()
+          .map((frame) =>
+            frame.evaluate(() =>
+              [...document.querySelectorAll("[style]")]
+                .map((one) => one.getAttribute("style") ?? "")
+                .filter((style) => /opacity: 0 |transition-property/.test(style)),
+            ),
           ),
-        ),
-    );
-    assert.deepEqual(left.flat(), [], "the page is as it was");
-  },
-);
+      );
+      assert.deepEqual(left.flat(), [], "the page is as it was");
+    },
+  );
+}
 
 test("a picture waits for a frame that is slow to draw", inBrowser, async () => {
   await using cleanUp = new AsyncDisposableStack();
