@@ -3,8 +3,9 @@ import { openSession } from "../session.ts";
 import { shownAfter } from "../session-state.ts";
 
 export async function openWithOneTab(storage: Storage) {
-  const { openTab, agent } = await openSession(storage);
-  return { openTab, agent, person: openTab() };
+  const session = await openSession(storage);
+  const openTab = (closed = new AbortController().signal): PersonSession => session.openTab(closed);
+  return { openTab, agent: session.agent, person: openTab() };
 }
 
 export function windowIn(
