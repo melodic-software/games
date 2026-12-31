@@ -1,4 +1,4 @@
-import { isPlainObject } from "../policy/values.mjs";
+import { isPlainObject } from "../policy/values.ts";
 import { compileSchema } from "./schema-validate.ts";
 import { validateSemantics } from "./semantics.ts";
 import type { SqlServerConfig } from "./types.ts";

@@ -1,4 +1,4 @@
-import { compareCodeUnits } from "../policy/values.mjs";
+import { compareCodeUnits } from "../policy/values.ts";
 
 export interface JsonSchemaObject {
   readonly $schema?: string;
