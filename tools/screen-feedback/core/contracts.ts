@@ -18,7 +18,7 @@ export interface Storage {
 
 export type Presence =
   { readonly isListening: true } | { readonly isListening: false; readonly lastHeard?: string };
-export interface Snapshot extends Stored {
+export interface SessionState extends Stored {
   readonly presence: Presence;
   readonly isEditorOpen: boolean;
   readonly actions: readonly Action[];
@@ -35,7 +35,7 @@ export interface FrameMark {
   readonly box: Box;
 }
 export type Push =
-  | { readonly type: "snapshot"; readonly snapshot: Snapshot }
+  | { readonly type: "session-state"; readonly sessionState: SessionState }
   | { readonly type: "fact"; readonly fact: Fact }
   | { readonly type: "kept"; readonly item: Comment | Reply }
   | { readonly type: "dropped"; readonly id: string }

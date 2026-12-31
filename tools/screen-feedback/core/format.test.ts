@@ -23,7 +23,7 @@ function exampleWith(path: string, change: (part: Record<string, unknown>) => vo
 }
 
 const first = "facts.1.batch.first.items.0";
-const action = `${first}.target.0.state.sf:moment.actions`;
+const action = `${first}.target.0.state.sf:snapshot.actions`;
 const mistakes: [string, unknown][] = [
   [
     "a goal that names no mark",

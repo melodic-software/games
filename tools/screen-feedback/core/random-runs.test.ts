@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import type { AgentSession, PersonSession, Snapshot, Storage, Stored } from "./contracts.ts";
+import type { AgentSession, PersonSession, SessionState, Storage, Stored } from "./contracts.ts";
 import { comment, reply } from "./fixtures/conversation.ts";
 import { openWithOneTab, windowIn } from "./fixtures/window.ts";
 import type { Comment, Fact, Reply } from "./generated/feedback-log.ts";
@@ -44,8 +44,11 @@ function lehmerRandomFrom(seed: number): (below: number) => number {
 }
 
 const byId = (one: Item, other: Item): number => one.id.localeCompare(other.id);
-const sorted = (shown: Snapshot): Snapshot => ({ ...shown, unsent: shown.unsent.toSorted(byId) });
-const threadsIn = ({ facts }: Pick<Snapshot, "facts">) => [
+const sorted = (shown: SessionState): SessionState => ({
+  ...shown,
+  unsent: shown.unsent.toSorted(byId),
+});
+const threadsIn = ({ facts }: Pick<SessionState, "facts">) => [
   ...merge(emptyState, facts).threads.values(),
 ];
 const itemsSeenIn = (stored: Stored): Map<string, Item> => {
@@ -53,10 +56,10 @@ const itemsSeenIn = (stored: Stored): Map<string, Item> => {
   const sent = messages.flatMap((one) => (one.by === "person" ? [one.item] : []));
   return new Map([...sent, ...stored.unsent].map((item) => [item.id, item]));
 };
-const isTakenBack = (item: Item): boolean => item["sf:status"] === "withdrawn";
+const isWithdrawn = (item: Item): boolean => item["sf:status"] === "withdrawn";
 const wordsOf = (item: Item): string => {
   const [first] = item.body;
-  return isTakenBack(item) ? `${item.id} taken back` : first && "value" in first ? first.value : "";
+  return isWithdrawn(item) ? `${item.id} withdrawn` : first && "value" in first ? first.value : "";
 };
 const pictureOf = (state: State): unknown[] =>
   [...state.threads]
@@ -78,7 +81,7 @@ class Run {
   readonly #inbox = new Map<string, readonly Item[]>();
   readonly #possibleWords = new Map<string, readonly string[]>();
   #session: Session | undefined;
-  #windows: (() => Snapshot)[] = [];
+  #windows: (() => SessionState)[] = [];
   #written = 0;
 
   constructor(seed: number) {
@@ -111,7 +114,7 @@ class Run {
     }
   }
 
-  async #personTurn({ person }: Session, shown: Snapshot): Promise<void> {
+  async #personTurn({ person }: Session, shown: SessionState): Promise<void> {
     const turn = this.#random(8);
     const last = shown.unsent.at(-1);
     const sent = threadsIn(shown)[this.#random(this.#written + 1)]?.comment;
@@ -153,7 +156,7 @@ class Run {
     }
   }
 
-  #nextItem(shown: Snapshot): Item {
+  #nextItem(shown: SessionState): Item {
     this.#written += 1;
     const words = `words ${this.#written}`;
     const older = [...itemsSeenIn(shown).values()][this.#random(this.#written)];
@@ -177,7 +180,7 @@ class Run {
         await agent.acknowledge(id);
       }
     }
-    const open = threadsIn(await agent.read()).find((thread) => statusOf(thread) === "received");
+    const open = threadsIn(await agent.read()).find((thread) => statusOf(thread) === "read");
     if (open) {
       await agent.answer([{ comment: open.comment.id, status: "done" }]);
     }
@@ -221,11 +224,11 @@ class Run {
     const known = merge(emptyState, there).batches;
     for (const [id, thread] of before.threads) {
       const isNewer = thread.messages.some(
-        (one) => one.by === "person" && !isTakenBack(one.item) && !known.has(one.batch),
+        (one) => one.by === "person" && !isWithdrawn(one.item) && !known.has(one.batch),
       );
-      if (isNewer && ["sent", "received"].includes(statusOf(thread))) {
+      if (isNewer && ["sent", "read"].includes(statusOf(thread))) {
         const status = statusOf(both.threads.get(id) ?? assert.fail());
-        assert.ok(["sent", "received"].includes(status), `${id} is ${status}`);
+        assert.ok(["sent", "read"].includes(status), `${id} is ${status}`);
       }
     }
   }
@@ -239,11 +242,11 @@ class Run {
     for (const { id, items } of await waitingFor(agent)) {
       this.#inbox.set(id, items);
     }
-    const received = [...this.#inbox.values()].flat();
-    const versions = received.map(({ id, created, modified = created }) => `${id} ${modified}`);
+    const arrived = [...this.#inbox.values()].flat();
+    const versions = arrived.map(({ id, created, modified = created }) => `${id} ${modified}`);
     assert.equal(new Set(versions).size, versions.length, "nothing arrives twice");
     const stored = [...this.#possibleWords.values()].flatMap(([words]) => words || []);
-    return stored.filter((words) => !received.some((item) => wordsOf(item) === words));
+    return stored.filter((words) => !arrived.some((item) => wordsOf(item) === words));
   }
 }
 

@@ -1,6 +1,6 @@
 import { newAnswer, newBatch, newComment, type Some } from "../annotation.ts";
 import type { Mark } from "../compose.ts";
-import type { Comment, Fact, Reply, Spot } from "../generated/feedback-log.ts";
+import type { Comment, Fact, Reply, Target } from "../generated/feedback-log.ts";
 
 export const page = "https://example.org/parcels";
 export const id = (number: number): string =>
@@ -8,12 +8,12 @@ export const id = (number: number): string =>
 export const at = (minute: number): string =>
   `2026-12-30T12:${String(minute).padStart(2, "0")}:00.000Z`;
 
-const wholePage: Spot = { type: "SpecificResource", id: id(1000), source: page };
-export const spot = (number: number): Mark["spot"] => ({
+const wholePage: Target = { type: "SpecificResource", id: id(1000), source: page };
+export const target = (number: number): Mark["target"] => ({
   type: "SpecificResource",
   source: page,
   id: id(number),
-  selector: [{ type: "CssSelector", value: `#spot-${number}` }],
+  selector: [{ type: "CssSelector", value: `#target-${number}` }],
 });
 
 export const comment = (number: number, words: string, more: Partial<Comment> = {}): Comment => ({
@@ -32,7 +32,7 @@ export const reply = (number: number, about: number, more: Partial<Reply> = {}):
   body: [{ type: "TextualBody", purpose: "replying", value: "Which one?" }],
   ...more,
 });
-export const takenBack = { modified: at(9), "sf:status": "withdrawn" } as const;
+export const withdrawn = { modified: at(9), "sf:status": "withdrawn" } as const;
 
 export const sent = (minute: number, ...items: Some<Comment | Reply>): Fact => ({
   type: "sent",
@@ -46,7 +46,7 @@ export const acknowledged = (minute: number): Fact => ({
 export const answered = (
   minute: number,
   about: { readonly comment: number; readonly batch: number },
-  status: "working" | "done" | "question" | "declined",
+  status: "in-progress" | "done" | "question" | "declined",
   words = "Moved.",
 ): Fact => ({
   type: "answered",

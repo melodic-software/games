@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import type { AgentSession } from "./contracts.ts";
-import { at, comment, id, reply, spot, takenBack } from "./fixtures/conversation.ts";
+import { at, comment, id, reply, target, withdrawn } from "./fixtures/conversation.ts";
 import { openWithOneTab, windowIn } from "./fixtures/window.ts";
 import type { Action, Comment, Reply } from "./generated/feedback-log.ts";
 import { limits } from "./limits.ts";
@@ -81,12 +81,12 @@ test("values that the tool wrote have no limit", async () => {
   assert.equal((await agent.read()).facts.length, 1);
 });
 
-test("a reply to a comment that is taken back is not sent", async () => {
+test("a reply to a withdrawn comment is not sent", async () => {
   const session = await openWithOneTab(memoryStorage());
   const { person, agent } = session;
   await sentBatch(session, comment(1, "Wider"));
   await person.keep(reply(2, 1));
-  await person.keep(comment(1, "Wider", takenBack));
+  await person.keep(comment(1, "Wider", withdrawn));
   await assert.rejects(person.send([id(1), id(2)]), { reason: "comment-withdrawn", about: id(2) });
   await person.send([id(1)]);
   await assert.rejects(person.send([id(2)]), { reason: "comment-withdrawn", about: id(2) });
@@ -125,7 +125,7 @@ test("each fact is newer than all before it, also after the clock was set back",
   assert.ok(second?.type === "sent" && (second.batch.first.items[0].modified ?? "") >= began);
   const future = "2099-01-01T00:00:00.000Z";
   await agent.acknowledge(await sentBatch(session, comment(2, "Slow", { created: future })));
-  await agent.answer([{ comment: id(2), status: "working" }]);
+  await agent.answer([{ comment: id(2), status: "in-progress" }]);
   await sentBatch(session, comment(2, "Slower"));
   const times = (await agent.read()).facts.slice(2).map((fact) => {
     switch (fact.type) {
@@ -178,7 +178,7 @@ test("the last of several answers about one comment counts", async () => {
     const session = await openWithOneTab(memoryStorage());
     await session.agent.acknowledge(await sentBatch(session, comment(1, "Wider")));
     await session.agent.answer([
-      { comment: id(1), status: "working" },
+      { comment: id(1), status: "in-progress" },
       { comment: id(1), status: "done" },
     ]);
     const { threads } = merge(emptyState, (await session.agent.read()).facts);
@@ -195,7 +195,7 @@ test("the agent never gets unsent words or actions", async () => {
   await person.keep(
     reply(3, 1, { body: [{ type: "TextualBody", purpose: "replying", value: "unsent-words" }] }),
   );
-  person.note([{ at: at(1), action: "choose", on: spot(31), option: "unsent-words" }]);
+  person.note([{ at: at(1), action: "choose", on: target(31), option: "unsent-words" }]);
   const heard = [await agent.read(), await agent.listen(now)];
   assert.doesNotMatch(JSON.stringify(heard), /unsent-words/);
   assert.equal((await agent.read()).unsentCount, 3);
@@ -207,7 +207,7 @@ test("a number belongs to one comment for good, on every page", async () => {
   await person.keep(comment(1, "Wider"));
   await person.drop(id(1));
   await person.keep(
-    comment(2, "Slow", { target: [{ ...spot(31), source: "https://example.org/bays" }] }),
+    comment(2, "Slow", { target: [{ ...target(31), source: "https://example.org/bays" }] }),
   );
   await person.keep(comment(2, "Slower"));
   await person.keep(reply(3, 2));
@@ -236,7 +236,7 @@ test("one agent listens at a time, and hears at once what is sent", async () => 
   assert.equal((await heardBatches(session.agent)).length, 1, "it waits until it is acknowledged");
 });
 
-const click: Action = { at: at(1), action: "click", on: spot(31) };
+const click: Action = { at: at(1), action: "click", on: target(31) };
 
 test("what the person did stays after a reload, in this tab only", async () => {
   const { openTab, person } = await openWithOneTab(memoryStorage());
@@ -290,7 +290,7 @@ test("a mark from a frame reaches the documents of its own tab", async () => {
     tab.open((push) => push.type === "mark" && heard.push([name, push.made]), always);
   }
   const made = {
-    mark: { spot: spot(31) },
+    mark: { target: target(31) },
     gesture: { isClick: true, isJoining: false },
     box: { x: 1, y: 2, width: 3, height: 4 },
   };

@@ -13,7 +13,7 @@ interface Said {
   readonly by: "person";
   readonly item: Comment | Reply;
   readonly batch: string;
-  readonly receivedAt?: string;
+  readonly readAt?: string;
   readonly order: string;
 }
 interface AgentSaid {
@@ -39,7 +39,7 @@ interface Draft {
   readonly threads: Map<string, Thread>;
   readonly batches: Map<string, SentBatch>;
 }
-export type Status = "sent" | "received" | Answer["sf:status"] | "withdrawn";
+export type Status = "sent" | "read" | Answer["sf:status"] | "withdrawn";
 
 export const emptyState: State = {
   threads: new Map(),
@@ -92,7 +92,7 @@ const threadIdOf = (item: Comment | Reply): string =>
 const versionOf = (item: Comment | Reply): string => item.modified ?? item.created;
 
 export const isUnread = (message: Message): message is Said =>
-  message.by === "person" && message.receivedAt === undefined;
+  message.by === "person" && message.readAt === undefined;
 
 export function statusOf({ comment, messages }: Thread): Status {
   if (comment["sf:status"] === "withdrawn") {
@@ -104,7 +104,7 @@ export function statusOf({ comment, messages }: Thread): Status {
   const newest = messages.findLast(
     ({ by, item }) => by === "agent" || item["sf:status"] !== "withdrawn",
   );
-  return newest?.by === "agent" ? newest.item["sf:status"] : "received";
+  return newest?.by === "agent" ? newest.item["sf:status"] : "read";
 }
 
 export function versionSent(
@@ -178,7 +178,7 @@ function addReceipt(draft: Draft, { batch, at }: Acknowledged): boolean {
     return thread?.messages.some(isNew) ? [thread] : [];
   });
   for (const { comment, messages } of changed) {
-    const read = messages.map((one) => (isNew(one) ? { ...one, receivedAt: at } : one));
+    const read = messages.map((one) => (isNew(one) ? { ...one, readAt: at } : one));
     draft.threads.set(comment.id, { comment, messages: read });
   }
   return changed.length > 0;

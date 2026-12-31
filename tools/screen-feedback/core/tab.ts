@@ -1,5 +1,5 @@
 import type { Some } from "./annotation.ts";
-import type { FrameMark, Push, Snapshot } from "./contracts.ts";
+import type { FrameMark, Push, SessionState } from "./contracts.ts";
 import type { Action } from "./generated/feedback-log.ts";
 import { limits } from "./limits.ts";
 
@@ -27,9 +27,12 @@ export function newTab() {
     open(
       hear: (push: Push) => void,
       signal: AbortSignal,
-      shared: Omit<Snapshot, "isEditorOpen" | "actions">,
+      shared: Omit<SessionState, "isEditorOpen" | "actions">,
     ): void {
-      hear({ type: "snapshot", snapshot: { ...shared, isEditorOpen: isEditorOpen(), actions } });
+      hear({
+        type: "session-state",
+        sessionState: { ...shared, isEditorOpen: isEditorOpen(), actions },
+      });
       documents.add(hear);
       whenEnded(signal, () => documents.delete(hear));
     },

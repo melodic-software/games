@@ -1,4 +1,4 @@
-import type { Answer, Batch, Comment, Context, Reply, Spot } from "./generated/feedback-log.ts";
+import type { Answer, Batch, Comment, Context, Reply, Target } from "./generated/feedback-log.ts";
 
 export type Some<One> = [One, ...One[]];
 
@@ -6,7 +6,7 @@ const context: Context = [
   "http://www.w3.org/ns/anno.jsonld",
   {
     sf: "urn:screen-feedback:",
-    "sf:moment": { "@id": "urn:screen-feedback:moment", "@type": "@json" },
+    "sf:snapshot": { "@id": "urn:screen-feedback:snapshot", "@type": "@json" },
     "sf:position": { "@id": "urn:screen-feedback:position", "@type": "@json" },
     "sf:unmarked": { "@id": "urn:screen-feedback:unmarked", "@type": "@id" },
     "sf:marked": { "@id": "urn:screen-feedback:marked", "@type": "@id" },
@@ -23,14 +23,14 @@ function newId(): string {
 
 export const timeNow = (): string => new Date().toISOString();
 
-export const newComment = (spot: Spot): Comment => ({
+export const newComment = (target: Target): Comment => ({
   "@context": context,
   id: newId(),
   type: "Annotation",
   motivation: "commenting",
   creator: { type: "Person" },
   created: timeNow(),
-  target: [spot],
+  target: [target],
   body: [],
 });
 
@@ -45,7 +45,7 @@ export const newBatch = (items: Some<Comment | Reply>, created: string): Batch =
 });
 
 export type NewAnswer = { readonly comment: string; readonly decision?: string } & (
-  | { readonly status: "working" | "done"; readonly words?: string }
+  | { readonly status: "in-progress" | "done"; readonly words?: string }
   | { readonly status: "question" | "declined"; readonly words: string }
 );
 

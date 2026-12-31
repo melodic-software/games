@@ -1,4 +1,4 @@
-import type { PersonSession, Push, Snapshot, Storage } from "../contracts.ts";
+import type { PersonSession, Push, SessionState, Storage } from "../contracts.ts";
 import { openSession } from "../session.ts";
 
 export async function openWithOneTab(storage: Storage) {
@@ -9,10 +9,10 @@ export async function openWithOneTab(storage: Storage) {
 export function windowIn(
   tab: PersonSession,
   signal = new AbortController().signal,
-): () => Snapshot {
-  let shown: Snapshot | undefined;
+): () => SessionState {
+  let shown: SessionState | undefined;
   tab.open((push) => {
-    shown = push.type === "snapshot" ? push.snapshot : shown && shownAfter(shown, push);
+    shown = push.type === "session-state" ? push.sessionState : shown && shownAfter(shown, push);
   }, signal);
   return () => {
     if (!shown) {
@@ -21,7 +21,10 @@ export function windowIn(
     return shown;
   };
 }
-function shownAfter(shown: Snapshot, push: Exclude<Push, { type: "snapshot" }>): Snapshot {
+function shownAfter(
+  shown: SessionState,
+  push: Exclude<Push, { type: "session-state" }>,
+): SessionState {
   const without = (dropped: string) => shown.unsent.filter(({ id }) => id !== dropped);
   switch (push.type) {
     case "fact":

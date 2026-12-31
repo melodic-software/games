@@ -21,7 +21,7 @@ export function waitingBatches({ threads, batches }: State): WaitingBatch[] {
 
 export const unfinishedThreads = ({ threads }: State): Thread[] =>
   [...threads.values()].filter((thread) =>
-    ["received", "working", "question"].includes(statusOf(thread)),
+    ["read", "in-progress", "question"].includes(statusOf(thread)),
   );
 
 export function threadsThatLeft({ threads, batches }: State): Thread[] {

@@ -2,15 +2,15 @@ import { newComment } from "./annotation.ts";
 import type {
   Comment,
   Goal,
-  Moment,
   Origin,
   Reply,
-  Spot,
+  Snapshot,
+  Target,
   Words,
 } from "./generated/feedback-log.ts";
 
 export interface Mark {
-  readonly spot: Spot & { readonly state?: Moment };
+  readonly target: Target & { readonly state?: Snapshot };
   readonly about?: Goal | Origin | Words;
 }
 export interface Gesture {
@@ -37,21 +37,23 @@ export function withMark(editing: Editing | undefined, mark: Mark, gesture: Gest
   const about = mark.about ? [mark.about] : [];
   const isComplete = editing && hasMark(editing.comment) && hasWords(editing.comment);
   if (!editing || (isComplete && !isJoining)) {
-    return { comment: { ...newComment(mark.spot), body: about }, isOneClick: isClick };
+    return { comment: { ...newComment(mark.target), body: about }, isOneClick: isClick };
   }
   const { comment, isOneClick } = editing;
   if (!hasMark(comment) || (isOneClick && isClick && !isJoining)) {
     const body = comment.body.filter((one) => !("sf:at" in one));
-    const marked: Comment = { ...comment, target: [mark.spot], body: [...body, ...about] };
+    const marked: Comment = { ...comment, target: [mark.target], body: [...body, ...about] };
     return { comment: marked, isOneClick: isClick };
   }
-  const target: Comment["target"] = [...comment.target, withMomentOnce(mark.spot, comment)];
+  const target: Comment["target"] = [...comment.target, withSnapshotOnce(mark.target, comment)];
   return { comment: { ...comment, target, body: [...comment.body, ...about] }, isOneClick: false };
 }
 
-function withMomentOnce({ state, ...spot }: Mark["spot"], { target }: Comment): Spot {
-  const isHeld = target.some((one) => typeof one.state === "object" && one.state.id === state?.id);
-  return state ? { ...spot, state: isHeld ? state.id : state } : spot;
+function withSnapshotOnce({ state, ...target }: Mark["target"], comment: Comment): Target {
+  const isHeld = comment.target.some(
+    (one) => typeof one.state === "object" && one.state.id === state?.id,
+  );
+  return state ? { ...target, state: isHeld ? state.id : state } : target;
 }
 
 export const isWorthSending = (item: Comment | Reply): boolean =>
