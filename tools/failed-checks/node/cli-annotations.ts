@@ -6,8 +6,8 @@ import {
   parseCheckAnnotations,
   sortAnnotations,
 } from "../core/annotations.ts";
+import { isValidCommitSha, parsePositiveIntFlag } from "../core/inputs.ts";
 import type { AnnotationLevel } from "../core/policy.ts";
-import { isValidCommitSha, parsePositiveIntFlag } from "../core/settlement.ts";
 import {
   type CliRuntime,
   emitJson,
@@ -81,8 +81,8 @@ export async function handleAnnotations(args: readonly string[], rt: CliRuntime)
   if (req === undefined || !(await requireGh(rt, req.json))) {
     return EXIT_PRECONDITION;
   }
-  const headSha = req.sha ?? (await rt.prRead.readPrHeadSha(req.repo, req.prNumber as number));
-  const runs = await rt.prRead.listCheckRuns(req.repo, headSha);
+  const headSha = req.sha ?? (await rt.checksRead.readPrHeadSha(req.repo, req.prNumber as number));
+  const runs = await rt.checksRead.listCheckRuns(req.repo, headSha);
   const collected: CheckAnnotation[] = [];
   for (const run of runs) {
     if (run.annotationsCount > 0) {
@@ -90,7 +90,7 @@ export async function handleAnnotations(args: readonly string[], rt: CliRuntime)
         ...parseCheckAnnotations(
           run.name,
           run.id,
-          await rt.prRead.listCheckAnnotations(req.repo, run.id),
+          await rt.checksRead.listCheckAnnotations(req.repo, run.id),
         ),
       );
     }

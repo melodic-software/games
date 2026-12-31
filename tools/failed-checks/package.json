@@ -1,11 +1,10 @@
 {
-  "name": "@melodic-software/pr-monitor",
+  "name": "@melodic-software/failed-checks",
   "version": "0.0.0",
   "private": true,
   "type": "module",
   "license": "MIT",
   "exports": {
-    "./settlement.ts": "./core/settlement.ts",
     "./annotations.ts": "./core/annotations.ts",
     "./log-extractor.ts": "./core/log-extractor.ts",
     "./preflight.ts": "./node/preflight.ts"
