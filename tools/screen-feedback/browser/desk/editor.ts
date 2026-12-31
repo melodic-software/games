@@ -1,6 +1,8 @@
 import { cap, make, placeBeside, quietKey, say, windowBox } from "@melodic-software/design-system";
+import { smallFile } from "@melodic-software/message-composer";
 
 import type { Box } from "../../core/contracts.ts";
+import { attachmentsOf } from "../../core/files.ts";
 import { type Thread, threadIdOf } from "../../core/log.ts";
 import { wordsOf } from "../../core/words.ts";
 import { nameOfMark } from "../name-of-mark.ts";
@@ -20,7 +22,7 @@ export function openEditor(desk: Desk, panel: HTMLElement) {
   });
   const oneMore = quietKey({ words: word("editor.oneMore"), icon: "spot" }, () => {
     const isByKey = oneMore.matches(":focus-visible");
-    drafts.joinNext(true);
+    drafts.waitFor("mark");
     desk.session.useTool(tool ?? "point");
     if (isByKey) {
       oneMore.blur();
@@ -58,7 +60,8 @@ export function openEditor(desk: Desk, panel: HTMLElement) {
     ),
   );
   let tool: string | undefined;
-  let shown = "";
+  let shown: View | undefined;
+  let drawn = "";
   const newSize = new ResizeObserver(() => place());
 
   function place(): void {
@@ -101,14 +104,14 @@ export function openEditor(desk: Desk, panel: HTMLElement) {
       (one) => one.item["sf:status"] !== "withdrawn" && !isElsewhere.has(one.item.id),
     );
     const next = JSON.stringify([threadIdOf(item), messages, others, unsent.length > 0]);
-    if (next === shown) {
+    if (next === drawn) {
       return;
     }
-    shown = next;
+    drawn = next;
     said.hidden = messages.length + others.length === 0;
     said.replaceChildren(
       ...messages.map((one) => {
-        const row = drawMessage(one);
+        const row = drawMessage(showFiles)(one);
         const { box } = field;
         const keys = known && one.by === "person" && keysOfSent(desk, known, { ...one, box });
         row.append(...(keys ? [keys] : []));
@@ -119,10 +122,24 @@ export function openEditor(desk: Desk, panel: HTMLElement) {
           "li",
           { class: "unsent" },
           make("span", {}, make("b", {}, word("status.unsent")), wordsOf(one)),
+          showFiles({ item: one }),
           make("span", { class: "keys" }, keyToChange(drafts, one)),
         ),
       ),
     );
+  }
+
+  function showFiles({ item }: Pick<Message, "item">): HTMLElement | undefined {
+    const files = attachmentsOf(item).map((one) => desk.files.get(one, drawAgain));
+    return files.length === 0
+      ? undefined
+      : make("ul", { class: "files" }, ...files.map((one) => make("li", {}, ...smallFile(one))));
+  }
+  function drawAgain(): void {
+    drawn = "";
+    if (shown) {
+      show(shown);
+    }
   }
 
   function stop(): void {
@@ -130,26 +147,28 @@ export function openEditor(desk: Desk, panel: HTMLElement) {
     removeEventListener("resize", place);
   }
 
+  function show(view: View): void {
+    shown = view;
+    const draft = drafts.now();
+    tool = view.tool;
+    const isHere = draft !== undefined && !isAboutPage(draft);
+    node.hidden = !isHere;
+    node.toggleAttribute("data-aside", drafts.waitsFor() !== undefined);
+    if (isHere) {
+      node.dataset.enter = view.settings.now.enter;
+      showComment(view, draft.item);
+      newSize.observe(node);
+      newSize.observe(panel);
+      addEventListener("resize", place);
+    } else {
+      stop();
+    }
+    field.show();
+    place();
+  }
   return {
     node,
-    show(view: View): void {
-      const draft = drafts.now();
-      tool = view.tool;
-      const isHere = draft !== undefined && !isAboutPage(draft);
-      node.hidden = !isHere;
-      node.toggleAttribute("data-aside", drafts.isWaitingForMark());
-      if (isHere) {
-        node.dataset.enter = view.settings.now.enter;
-        showComment(view, draft.item);
-        newSize.observe(node);
-        newSize.observe(panel);
-        addEventListener("resize", place);
-      } else {
-        stop();
-      }
-      field.show();
-      place();
-    },
+    show,
     place,
     stop,
   };
@@ -161,10 +180,21 @@ const sidesOf = ({ x, y, width, height }: Box) => ({
   right: x + width,
   bottom: y + height,
 });
-const drawMessage = ({ by, item }: Thread["messages"][number]): HTMLElement =>
-  make(
-    "li",
-    { class: by },
-    by === "agent" ? make("b", {}, word(`status.${item["sf:status"]}`)) : undefined,
-    wordsOf(item),
-  );
+type Message = Thread["messages"][number];
+const drawMessage =
+  (filesOf: (message: Message) => HTMLElement | undefined) =>
+  (message: Message): HTMLElement =>
+    make(
+      "li",
+      { class: message.by },
+      message.by === "agent"
+        ? make("b", {}, word(`status.${message.item["sf:status"]}`))
+        : undefined,
+      wordsOf(message.item),
+      filesOf(message),
+      message.by === "person" && message.item["sf:missing"]
+        ? make("p", { class: "told" }, missingIn(message.item["sf:missing"]))
+        : undefined,
+    );
+const missingIn = (names: readonly string[]): string =>
+  word("thread.missing", { names: names.join(", ") });

@@ -16,7 +16,8 @@ export function contentOf(item: Item | undefined): string | undefined {
     JSON.stringify([
       item["sf:status"],
       withWords(item, wordsOf(item)).body,
-      item.target.map((one) => (typeof one === "string" ? one : one.id)),
+      item.target.map((one) => (typeof one === "string" ? one : [one.id, one.state])),
+      item["sf:missing"],
     ])
   );
 }

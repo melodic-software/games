@@ -8,6 +8,7 @@ import { type Point, svgOf } from "../../core/shapes.ts";
 import type { DocumentSession } from "../../core/wire.ts";
 import { wordsOf } from "../../core/words.ts";
 import { openDrafts } from "./drafts.ts";
+import { noPictures } from "./fixtures/pictures.ts";
 
 function draftsOver(
   keep: DocumentSession["keep"],
@@ -25,6 +26,7 @@ function draftsOver(
   };
   const drafts = openDrafts({
     session: session as DocumentSession,
+    pictures: noPictures,
     kept,
     sent: ({ id: one }) => (one === sent.id ? sent : undefined),
     isLost: () => false,
@@ -96,7 +98,8 @@ function draftsWith(mark: Mark) {
     kept: (one) => store.get(one),
   });
   const box = { x: 0, y: 0, width: 9, height: 9 };
-  drafts.mark({ mark, gesture: { isJoining: false }, box });
+  const from = { x: 0, y: 0, scale: 1 };
+  drafts.mark({ mark, gesture: { isJoining: false }, box, path: "", from });
   return { drafts, dropped, store };
 }
 

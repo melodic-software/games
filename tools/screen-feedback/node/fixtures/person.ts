@@ -62,14 +62,19 @@ function toolIn(root: ShadowRoot): Tool {
   const read = (one: Element): string =>
     // biome-ignore lint/performance/useDomNodeTextContent: false-positive: a person does not read what is hidden
     (one as HTMLElement).innerText;
-  const find = (name: string): Key | undefined =>
-    [...root.querySelectorAll<Key>("button, textarea")].find(
-      (one) =>
-        one.checkVisibility() &&
-        [one.ariaLabel ?? read(one).trim(), one.getAttribute("placeholder")].some((says) =>
-          says?.startsWith(name),
-        ),
+  const namesOf = (one: Key): (string | null)[] => [
+    one.ariaLabel ?? read(one).trim().split("\n")[0] ?? "",
+    one.getAttribute("placeholder"),
+  ];
+  const find = (name: string): Key | undefined => {
+    const keys = [...root.querySelectorAll<Key>("button, textarea")].filter((one) =>
+      one.checkVisibility(),
     );
+    return (
+      keys.find((one) => namesOf(one).includes(name)) ??
+      keys.find((one) => namesOf(one).some((says) => says?.startsWith(name)))
+    );
+  };
   return {
     root,
     read,
@@ -179,9 +184,20 @@ export async function personAt(page: Page, looksAt: Page | Frame = page): Promis
       settles(`No ${words}`, (tool, unwanted) => !tool.words().includes(unwanted), words),
     async press(name) {
       await settles(`A key ${name}`, (tool, wanted) => tool.hasKey(wanted), name);
-      const { x, y } = await ask((tool, wanted) => {
-        const box = tool.key(wanted).getBoundingClientRect();
-        return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+      const { x, y } = await ask(async (tool, wanted) => {
+        const key = tool.key(wanted);
+        const middle = (): Point => {
+          const box = key.getBoundingClientRect();
+          return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+        };
+        for (let last = middle(); ; ) {
+          await new Promise((seen) => requestAnimationFrame(() => requestAnimationFrame(seen)));
+          const now = middle();
+          if (now.x === last.x && now.y === last.y) {
+            return now;
+          }
+          last = now;
+        }
       }, name);
       await page.mouse.click(x, y);
     },

@@ -8,7 +8,7 @@ import {
 
 import type { PasteTarget } from "./attachments/arriving-files.ts";
 import { choosePictures } from "./attachments/image-attachments.ts";
-import type { PictureLimits, PictureSigns } from "./attachments/limits.ts";
+import type { FileLimits, PictureLimits, PictureSigns } from "./attachments/limits.ts";
 import { countLetters } from "./character-count.ts";
 import { attempts, type Deliver, type Written } from "./idempotency-key.ts";
 import { word } from "./strings.ts";
@@ -22,7 +22,7 @@ interface Given {
   readonly hint?: string;
   readonly letters: number;
   readonly draft?: { read(): string; keep(words: string): void };
-  readonly pictures?: PictureLimits | undefined;
+  readonly pictures?: PictureLimits | FileLimits | undefined;
   readonly pictureSigns?: PictureSigns;
   readonly pasteOn?: PasteTarget;
   readonly keys?: readonly { readonly words?: string; readonly deliver: Deliver }[];
@@ -38,9 +38,11 @@ export interface WritingBox {
   readonly isEmpty: boolean;
   readonly isBusy: boolean;
   put(written: Written): void;
+  putPictures(pictures: readonly Blob[]): void;
   /** Whether it arrived. What was written stays until then. */
   send(deliver: Deliver): Promise<boolean>;
   tell(words: string): void;
+  keepTelling(words: string): void;
   rename(name: string, hint?: string): void;
   focus(): void;
   dispose(): void;
@@ -66,6 +68,7 @@ export function openWritingBox(given: Given): WritingBox {
     "aria-label": name,
   });
   const told = make("p", { class: "writing-told", role: "status" });
+  const lasting = make("p", { class: "writing-lasting", role: "status" });
   const node = make("div", { class: "writing takes-hands" });
   const typing = typingIn(field);
   const letters = countLetters(field, given.letters);
@@ -154,16 +157,16 @@ export function openWritingBox(given: Given): WritingBox {
     ),
   );
   const add = chosen?.add ?? [];
-  const isAddAlone = add.length > 0 && keys.length === 0 && beside.length === 0;
+  const isOneLine = add.length > 0 && keys.length === 0;
   node.append(
-    isAddAlone ? make("div", { class: "writing-line" }, field, ...add) : field,
+    isOneLine ? make("div", { class: "writing-line" }, field, ...add, ...beside) : field,
     make(
       "div",
       { class: "writing-foot" },
-      ...(isAddAlone ? [] : add),
+      ...(isOneLine ? [] : add),
       chosen?.shown,
-      ...beside,
-      make("div", { class: "writing-says" }, letters.node, told),
+      ...(isOneLine ? [] : beside),
+      make("div", { class: "writing-says" }, letters.node, told, lasting),
       ...sendKeys,
     ),
   );
@@ -187,8 +190,10 @@ export function openWritingBox(given: Given): WritingBox {
       chosen?.put(pictures);
       tell("");
     },
+    putPictures: (pictures) => chosen?.put(pictures),
     send,
     tell,
+    keepTelling: (words) => say(lasting, words),
     rename(next, asks = next) {
       field.placeholder = asks;
       field.ariaLabel = next;

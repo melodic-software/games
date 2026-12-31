@@ -31,6 +31,18 @@ type Selectors = [
   ...(CssSelector | TextQuoteSelector | FragmentSelector | SvgSelector)[],
 ];
 /**
+ * Something private, or a frame, could not be hidden for sure, or taking the picture failed, or the page went before it was stored, or did not answer in time for the named step.
+ */
+type WhyNoPicture =
+  | "private"
+  | "failed"
+  | "unfinished"
+  | "late-waiting"
+  | "late-finding"
+  | "late-hiding"
+  | "late-capturing"
+  | "late-showing";
+/**
  * What the person did on the page. Typed text has no field.
  */
 type Action = Opened | Used | Dragged | Chose | Pressed | Failed;
@@ -94,6 +106,12 @@ export interface Comment {
    * The person took it back.
    */
   "sf:status"?: "withdrawn";
+  /**
+   * Names of files that the person added and that could not be kept.
+   *
+   * @minItems 1
+   */
+  "sf:missing"?: [string, ...string[]];
   /**
    * @minItems 1
    */
@@ -180,6 +198,7 @@ export interface Snapshot {
    * The picture with the marks.
    */
   "sf:marked"?: string;
+  "sf:noPicture"?: WhyNoPicture;
   "sf:snapshot": Circumstances;
 }
 /**
@@ -195,7 +214,7 @@ interface Circumstances {
   /**
    * The last ones in this tab, the oldest first. A reload and another page are one more open. The list begins with open when none was dropped.
    */
-  actions: Action[];
+  actions?: Action[];
   application?: {
     /**
      * What the names and units in it mean, and who acts when it is not the person.
@@ -359,6 +378,12 @@ export interface Reply {
    * The person took it back.
    */
   "sf:status"?: "withdrawn";
+  /**
+   * Names of files that the person added and that could not be kept.
+   *
+   * @minItems 1
+   */
+  "sf:missing"?: [string, ...string[]];
   target: AboutComment;
   /**
    * @minItems 1

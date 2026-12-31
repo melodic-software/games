@@ -131,6 +131,12 @@
           "properties": { "type": { "const": "Person" } }
         },
         "sf:status": { "const": "withdrawn", "description": "The person took it back." },
+        "sf:missing": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string" },
+          "description": "Names of files that the person added and that could not be kept."
+        },
         "target": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/target" } },
         "body": {
           "type": "array",
@@ -175,6 +181,12 @@
           "properties": { "type": { "const": "Person" } }
         },
         "sf:status": { "const": "withdrawn", "description": "The person took it back." },
+        "sf:missing": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string" },
+          "description": "Names of files that the person added and that could not be kept."
+        },
         "target": { "$ref": "#/$defs/aboutComment" },
         "body": {
           "type": "array",
@@ -569,14 +581,29 @@
         "sourceDate": { "$ref": "#/$defs/time" },
         "sf:unmarked": { "$ref": "#/$defs/iri", "description": "The picture without marks." },
         "sf:marked": { "$ref": "#/$defs/iri", "description": "The picture with the marks." },
+        "sf:noPicture": { "$ref": "#/$defs/whyNoPicture" },
         "sf:snapshot": { "$ref": "#/$defs/circumstances" }
       }
+    },
+    "whyNoPicture": {
+      "title": "WhyNoPicture",
+      "enum": [
+        "private",
+        "failed",
+        "unfinished",
+        "late-waiting",
+        "late-finding",
+        "late-hiding",
+        "late-capturing",
+        "late-showing"
+      ],
+      "description": "Something private, or a frame, could not be hidden for sure, or taking the picture failed, or the page went before it was stored, or did not answer in time for the named step."
     },
     "circumstances": {
       "type": "object",
       "description": "How the application was when the person marked something.",
       "additionalProperties": false,
-      "required": ["address", "window", "actions"],
+      "required": ["address", "window"],
       "properties": {
         "address": { "type": "string" },
         "window": {

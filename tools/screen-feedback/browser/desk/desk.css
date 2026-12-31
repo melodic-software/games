@@ -324,12 +324,22 @@
 .editor {
   width: min(calc(21 * var(--u)), 100vw - 16px);
 }
-.editor[data-aside] {
+[data-aside],
+[data-aside] * {
+  pointer-events: none;
+}
+[data-aside] {
   opacity: 0.25;
 }
-.editor[data-aside],
-.editor[data-aside] * {
-  pointer-events: none;
+@container style(--in-picture: nothing) {
+  :host > * {
+    opacity: 0;
+  }
+}
+@container style(--in-picture: marks) {
+  :host > :not(.marks) {
+    opacity: 0;
+  }
 }
 .editor h2 {
   flex: 1;
@@ -342,6 +352,30 @@
 .editor[data-enter="add"] .go kbd,
 .editor[data-enter="send"] footer .cap:not(.go) kbd {
   display: none;
+}
+.files {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-near);
+  padding: var(--space-tight) 0 0;
+  list-style: none;
+}
+.files li {
+  display: grid;
+  gap: var(--space-tight);
+  max-width: 100%;
+  color: var(--on-paint-soft);
+  font-size: var(--small);
+}
+.files canvas {
+  max-width: 9em;
+  max-height: 6em;
+  border-radius: var(--round);
+}
+@media (width < 480px) {
+  .files canvas {
+    max-height: 3.2em;
+  }
 }
 .said {
   display: grid;
@@ -364,6 +398,11 @@
 .said .keys {
   flex-wrap: nowrap;
   gap: 0;
+  grid-area: 1 / 2;
+}
+.said .files,
+.said .told {
+  grid-column: 1;
 }
 .writing-field {
   box-shadow: inset 0 0 0 1px var(--sheet-edge);
@@ -384,9 +423,9 @@
   .desk:has(.settings:not([hidden])) ~ .editor {
     visibility: hidden;
   }
-}
-.writing:not(:has(.writing-says :not(:empty))) .writing-foot {
-  display: none;
+  .desk:has(~ .editor:not([hidden])) .writing-line button {
+    display: none;
+  }
 }
 .settings {
   display: grid;

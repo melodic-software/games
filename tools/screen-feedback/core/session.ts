@@ -10,7 +10,9 @@ import type {
   Storage,
 } from "./contracts.ts";
 import { contentOf, type Edit, isKnownTo, whatIsNewer } from "./edit.ts";
+import { filesOf } from "./files.ts";
 import type { Comment, Fact, Reply } from "./generated/feedback-log.ts";
+import { limits } from "./limits.ts";
 import {
   batchToAnswer,
   emptyState,
@@ -190,6 +192,9 @@ export async function openSession(
     await (item.motivation === "commenting" && giveNumber(item));
   }
 
+  const said = facts.flatMap((fact) => (fact.type === "sent" ? fact.batch.first.items : []));
+  await storage.keepOnlyFiles(new Set([...said, ...unsent.values()].flatMap(filesOf)));
+
   function agentWasHere(step?: Presence["step"]): void {
     setPresence({
       isListening: listener !== undefined,
@@ -235,6 +240,8 @@ export async function openSession(
               tab.dropped(stored.id);
             }
           }),
+        keepFile: storage.keepFile,
+        readFile: (id) => storage.readFile(id, limits.previewBytes),
         send: (ids) => inOrder(() => send(ids)),
         loaded: tab.loaded,
         withdraw: (id) => inOrder(() => withdraw(id)),

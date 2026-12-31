@@ -1,4 +1,4 @@
-import type { Box } from "../core/contracts.ts";
+import type { Box, Placed, Where } from "../core/contracts.ts";
 import { type FrameHere, type FramesAround, nameOfTool } from "../core/wire.ts";
 import type { Protocol } from "./protocol.ts";
 
@@ -75,35 +75,37 @@ export async function scopeOf(part: Part, frame: string): Promise<FramesAround |
   return [result.value, ...((await scopeOf(holder.part, holder.frame)) ?? [])];
 }
 
-interface InFrame {
-  readonly frame: string;
-  readonly box: Box;
-  readonly windowWidth: number;
-}
-
-export async function boxOnPage(part: Part, { frame, box, windowWidth }: InFrame): Promise<Box> {
+export async function placedOnPage(
+  part: Part,
+  frame: string,
+  windowWidth: number,
+): Promise<Placed> {
   const holder = frame === part.root.id ? part.around() : part;
   if (!holder) {
-    return box;
+    return { x: 0, y: 0, scale: 1 };
   }
   const { protocol } = holder;
   const { model } = await protocol.send<{
     model: { content: [number, number, number, number, number, number, number, number] };
   }>("DOM.getBoxModel", await ownerOf(holder, frame));
   const [left, top, right] = model.content;
-  const scale = (right - left) / windowWidth;
-  const moved: Box = {
-    x: left + box.x * scale,
-    y: top + box.y * scale,
-    width: box.width * scale,
-    height: box.height * scale,
-  };
   const { cssLayoutViewport } = await protocol.send<{
     cssLayoutViewport: { clientWidth: number };
   }>("Page.getLayoutMetrics");
-  return boxOnPage(holder, {
-    frame: holder.root.id,
-    box: moved,
-    windowWidth: cssLayoutViewport.clientWidth,
-  });
+  const outer = await placedOnPage(holder, holder.root.id, cssLayoutViewport.clientWidth);
+  return {
+    x: outer.x + left * outer.scale,
+    y: outer.y + top * outer.scale,
+    scale: (outer.scale * (right - left)) / windowWidth,
+  };
 }
+export const whereFrom = (place: Placed, { box, arrow }: Where): Where => ({
+  box: boxFrom(place, box),
+  ...(arrow && { arrow: boxFrom(place, arrow) }),
+});
+const boxFrom = ({ x, y, scale }: Placed, box: Box): Box => ({
+  x: x + box.x * scale,
+  y: y + box.y * scale,
+  width: box.width * scale,
+  height: box.height * scale,
+});

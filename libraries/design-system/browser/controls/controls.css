@@ -323,6 +323,12 @@ kbd {
   background: var(--sheet-lit);
   outline-offset: calc(-0.125 * var(--u));
 }
+.menu-row[aria-checked]::after {
+  content: "✓" / "";
+}
+.menu-row[aria-checked="false"]::after {
+  visibility: hidden;
+}
 .menu-note {
   color: var(--on-cap-soft);
   font-size: var(--small);

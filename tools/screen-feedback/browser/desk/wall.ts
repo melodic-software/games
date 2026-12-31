@@ -159,6 +159,14 @@ export function buildWall({
     return pressedInTool.has(code) || isInside;
   }
 
+  root.addEventListener(
+    "focus",
+    () => {
+      hadFocus = root.activeElement;
+    },
+    { capture: true, signal },
+  );
+
   let held: EventTarget | null = null;
   for (const type of ["gotpointercapture", "lostpointercapture"]) {
     root.addEventListener(
@@ -204,9 +212,6 @@ export function buildWall({
 
   function passOn(event: Event): void {
     const target = targetOf(event) ?? root;
-    if (event.type === "focusin" || event.type === "focus") {
-      hadFocus = root.activeElement;
-    }
     const isKept = target.dispatchEvent(copyOf(event));
     if (!isKept || (event instanceof KeyboardEvent && event.key === "Escape")) {
       event.preventDefault();

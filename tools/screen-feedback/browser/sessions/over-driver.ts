@@ -9,9 +9,12 @@ import type {
   Names,
   Outcome,
   ToDocument,
+  ToolInPage,
 } from "../../core/wire.ts";
 
 const patienceMilliseconds = 3000;
+const patienceForFileMilliseconds = 30_000;
+const patienceForPictureMilliseconds = 30_000;
 
 interface Given {
   readonly version: number;
@@ -19,22 +22,25 @@ interface Given {
   readonly connected: (isConnected: boolean) => void;
   readonly framed: (scope: FramesAround) => void;
 }
-interface Waiting extends PromiseWithResolvers<void> {
+type Done = Extract<Outcome, { isDone: true }>;
+interface Waiting extends PromiseWithResolvers<Done> {
   readonly patience: ReturnType<typeof setTimeout>;
 }
 
 export function sessionOverDriver(
   { ask, hear: name }: Names,
   { version, isLate, connected, framed }: Given,
-): DocumentSession {
+): DocumentSession & Pick<ToolInPage, "contentOf"> {
   const call = Reflect.get(globalThis, ask) as (text: string) => void;
   const open = new Map<string, Waiting>();
   const listeners = new Set<(push: Push) => void>();
+  const leaving = new Map<string, Blob>();
+  let toolsAsked = 0;
 
-  function request(asked: Asked): Promise<void> {
+  function request(asked: Asked, milliseconds = patienceMilliseconds): Promise<Done> {
     const id = newIdAlsoOnPlainHttp();
-    const outcome = Promise.withResolvers<void>();
-    const patience = setTimeout(() => connected(false), patienceMilliseconds);
+    const outcome = Promise.withResolvers<Done>();
+    const patience = setTimeout(() => connected(false), milliseconds);
     open.set(id, { ...outcome, patience });
     call(JSON.stringify({ ...asked, request: id } satisfies FromDocument));
     return outcome.promise;
@@ -48,7 +54,7 @@ export function sessionOverDriver(
     open.delete(id);
     clearTimeout(waiting?.patience);
     if (outcome.isDone) {
-      waiting?.resolve();
+      waiting?.resolve(outcome);
     } else {
       const { refused } = outcome;
       waiting?.reject(
@@ -56,12 +62,24 @@ export function sessionOverDriver(
       );
     }
   }
+  function hearAll(push: Push): void {
+    for (const hear of listeners) {
+      hear(push);
+    }
+  }
+  async function useTool(tool: string | undefined): Promise<void> {
+    const chosen = { type: "tool", ...(tool !== undefined && { tool }) } as const;
+    toolsAsked += 1;
+    hearAll(chosen);
+    await request(chosen).catch(() => undefined);
+    toolsAsked -= 1;
+  }
   function take(told: ToDocument): void {
     connected(true);
     switch (told.type) {
       case "push":
-        for (const hear of listeners) {
-          hear(told.push);
+        if (told.push.type !== "tool" || toolsAsked === 0) {
+          hearAll(told.push);
         }
         return;
       case "frame":
@@ -97,18 +115,40 @@ export function sessionOverDriver(
     check: () => say({ type: "check" }),
     setWriting: (writing) => say({ type: "writing", ...(writing && { writing }) }),
     setUnsaved: (unsaved) => say({ type: "unsaved", unsaved }),
-    useTool: (tool) => say({ type: "tool", ...(tool !== undefined && { tool }) }),
+    useTool: (tool) => void useTool(tool),
     passMark: (made) => say({ type: "mark", made }),
-    passMoved: (moved) => request({ type: "moved", moved }),
+    passMoved: async (moved) => void (await request({ type: "moved", moved })),
     passFrameMoved: () => say({ type: "frame-moved" }),
     passStyle: (shown) => say({ type: "style", shown }),
     passPlaces: (places) => say({ type: "places", places }),
     goTo: (target) => say({ type: "go-to", target }),
-    set: (name, value) => request({ type: "set", name, value }),
-    keep: (edit) => request({ type: "keep", edit }),
-    drop: (edit) => request({ type: "drop", edit }),
-    send: (ids) => request({ type: "send", ids }),
-    withdraw: (id) => request({ type: "withdraw", id }),
-    clear: () => request({ type: "clear" }),
+    set: async (name, value) => void (await request({ type: "set", name, value })),
+    keep: async (edit) => void (await request({ type: "keep", edit })),
+    drop: async (edit) => void (await request({ type: "drop", edit })),
+    send: async (ids) => void (await request({ type: "send", ids })),
+    withdraw: async (id) => void (await request({ type: "withdraw", id })),
+    clear: async () => void (await request({ type: "clear" })),
+    async keepFile(id, { name, content }) {
+      const file = await content;
+      leaving.set(id, file.slice());
+      try {
+        const { size: bytes } = file;
+        await request({ type: "keep-file", id, name, bytes }, patienceForFileMilliseconds);
+      } finally {
+        leaving.delete(id);
+      }
+    },
+    contentOf: (id) => leaving.get(id),
+    async readFile(id) {
+      const { content } = await request({ type: "read-file", id });
+      return content === undefined ? undefined : new Blob([Uint8Array.fromBase64(content)]);
+    },
+    async takePicture(withMarks) {
+      const { content = "" } = await request(
+        { type: "picture", withMarks },
+        patienceForPictureMilliseconds,
+      );
+      return new Blob([Uint8Array.fromBase64(content)], { type: "image/png" });
+    },
   };
 }

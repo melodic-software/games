@@ -5,6 +5,7 @@ import type { Comment, Fact, Reply } from "./generated/feedback-log.ts";
 import type { PageStyle } from "./page-colors.ts";
 import type { WaitingBatch } from "./query.ts";
 import type { Settings } from "./settings.ts";
+import type { Size } from "./shapes.ts";
 import type { FrameHere } from "./wire.ts";
 
 export interface NumberedComment {
@@ -23,6 +24,14 @@ export interface Storage {
   keep(item: Comment | Reply): Promise<void>;
   drop(id: string): Promise<void>;
   giveNumber(given: NumberedComment): Promise<void>;
+  keepFile(file: FileToKeep): Promise<void>;
+  readFile(id: string, mostBytes: number): Promise<Uint8Array | undefined>;
+  keepOnlyFiles(named: ReadonlySet<string>): Promise<void>;
+}
+export interface FileToKeep {
+  readonly id: string;
+  readonly name: string;
+  readonly content: AsyncIterable<Uint8Array>;
 }
 
 export interface Presence {
@@ -50,9 +59,17 @@ export interface Where {
   readonly box: Box;
   readonly arrow?: Box;
 }
+export interface Placed {
+  readonly x: number;
+  readonly y: number;
+  readonly scale: number;
+}
 export interface FrameMark extends Where {
   readonly mark: Mark;
   readonly gesture: Gesture;
+  readonly path: string;
+  readonly from: Placed;
+  readonly frame?: Size;
 }
 export interface MovedMark extends Where {
   readonly target: string;
@@ -95,6 +112,8 @@ export interface PersonSession {
   set(name: string, value: unknown): Promise<void>;
   keep(edit: Edit): Promise<void>;
   drop(edit: Edit): Promise<void>;
+  keepFile(file: FileToKeep): Promise<void>;
+  readFile(id: string): Promise<Uint8Array | undefined>;
   send(ids: readonly string[]): Promise<void>;
   withdraw(id: string): Promise<void>;
   clear(): Promise<void>;
