@@ -28,8 +28,11 @@ import { cap, quietKey } from "../../keys.ts";
 import type { Desk, PanelSlice, View } from "../../slice.ts";
 import { word } from "../../strings.ts";
 import { addressHere, isHere } from "../../surface/describe.ts";
+import { conversation } from "./conversation.ts";
 import { type Line, linesOf, whatGoesOut } from "./in-words.ts";
 import { type KeptAnswers, keepAnswers } from "./kept-answers.ts";
+import { hearKeyboard } from "./keyboard.ts";
+import { lineList } from "./line-list.ts";
 import { showOnPage } from "./page-settings.ts";
 import { type StepActs, type StepView, stepView } from "./step-view.ts";
 
@@ -46,9 +49,6 @@ interface Asked {
   known: ReadonlySet<string>;
 }
 
-const isWriting = ({ target }: Event): boolean =>
-  target instanceof Element &&
-  target.matches("textarea, input:not([type='radio'], [type='checkbox'])");
 const threadOf = ({ state }: View, id: string): RequestThread | undefined => {
   const thread = state.threads.get(id);
   return thread && isAboutRequest(thread) ? thread : undefined;
@@ -66,10 +66,9 @@ export const request: PanelSlice<Calls> = (desk: Desk<Calls>) => {
   const title = make("h2", { class: "request-title", tabindex: -1 });
   const about = make("p", { class: "request-about" });
   const place = make("span", { class: "request-place figures" });
-  const answered = make("p", { class: "answer", role: "status", hidden: true });
   const core = make("div", { class: "request-core" });
   const more = make("div", { class: "request-more" });
-  const conversation = make("ul", { class: "said" });
+  const talk = conversation(desk);
   const told = make("p", { class: "told", role: "status" });
   const news = make("p", { class: "unseen", role: "status" });
   const badge = countBadge();
@@ -94,7 +93,7 @@ export const request: PanelSlice<Calls> = (desk: Desk<Calls>) => {
     { class: "request-rest", id: "request-rest", hidden: true },
     name,
     more,
-    conversation,
+    talk.list,
     make("div", { class: "request-keys" }, back, skip, question),
   );
   const details = quietKey(
@@ -126,7 +125,7 @@ export const request: PanelSlice<Calls> = (desk: Desk<Calls>) => {
     { class: "request", "aria-label": word("request.window"), hidden: true },
     rest,
     make("header", { class: "request-head" }, make("div", {}, title, about), place),
-    answered,
+    talk.newest,
     core,
     foot,
     news,
@@ -318,30 +317,14 @@ export const request: PanelSlice<Calls> = (desk: Desk<Calls>) => {
     }
   }
 
-  function linesNow(canChange: boolean): HTMLElement {
-    const { request: wanted, kept } = asked ?? {};
-    const lines = wanted && kept ? linesOf(wanted, kept.now(), numberOf) : [];
-    const keyFor = ({ step, name }: Line): HTMLElement => {
-      const key = quietKey(
-        { words: word("request.change"), help: word("request.changeHelp") },
-        () => {
-          if (asked) {
-            asked.returnsToCheck = true;
-            moveTo(step);
-          }
-        },
-      );
-      key.ariaLabel = word("request.changeName", { name });
-      return key;
-    };
-    return make(
-      "dl",
-      { class: "request-lines" },
-      ...lines.flatMap((line) => [
-        make("dt", {}, line.name),
-        make("dd", {}, make("span", {}, line.words), canChange ? keyFor(line) : undefined),
-      ]),
-    );
+  function lines({ request: wanted, kept }: Asked): Line[] {
+    return linesOf(wanted, kept.now(), numberOf);
+  }
+  function changeStep(step: number): void {
+    if (asked) {
+      asked.returnsToCheck = true;
+      moveTo(step);
+    }
   }
   function buildStep(now: Asked): void {
     const at = stepNow();
@@ -441,37 +424,11 @@ export const request: PanelSlice<Calls> = (desk: Desk<Calls>) => {
       },
     );
   }
-  function showQuestions(now: Asked): void {
-    const messages = (view && threadOf(view, now.now.request.id)?.messages) ?? [];
-    const row = (name: string, words: string, ...keys: HTMLElement[]): HTMLElement =>
-      make("li", {}, make("span", {}, make("b", {}, name), words), ...keys);
-    const waiting = (view?.unsent ?? []).filter(
-      (item): item is Reply =>
-        item.motivation === "replying" && item.target[0] === now.now.request.id,
-    );
-    const said = messages.flatMap((one) => {
-      if (one.by === "agent") {
-        return [row(word("thread.agent"), wordsOf(one.item))];
-      }
-      return "body" in one.item ? [row(word("request.asked"), wordsOf(one.item))] : [];
-    });
-    conversation.replaceChildren(
-      ...said,
-      ...waiting.map((item) =>
-        row(
-          word("status.unsent"),
-          wordsOf(item),
-          quietKey({ words: word("request.change"), help: word("request.reopenHelp") }, () =>
-            drafts.begin({ item }),
-          ),
-        ),
-      ),
-    );
-    conversation.hidden = conversation.childElementCount === 0;
-    const last = messages.at(-1);
-    const words = last?.by === "agent" ? wordsOf(last.item) : "";
-    say(answered, words);
-    answered.hidden = words === "";
+  function showQuestions({ now: { request: wanted } }: Asked): void {
+    const messages = (view && threadOf(view, wanted.id)?.messages) ?? [];
+    const isAsked = (item: View["unsent"][number]): item is Reply =>
+      item.motivation === "replying" && item.target[0] === wanted.id;
+    talk.show(messages, view?.unsent.filter(isAsked) ?? []);
   }
   function refresh(): void {
     if (!asked) {
@@ -488,9 +445,9 @@ export const request: PanelSlice<Calls> = (desk: Desk<Calls>) => {
     showQuestions(asked);
     const goesOut = showSending(phase, answers);
     if (phase === "check") {
-      core.replaceChildren(linesNow(true), sendKey);
+      core.replaceChildren(lineList(lines(asked), changeStep), sendKey);
     } else if (phase === "sent") {
-      more.replaceChildren(linesNow(false));
+      more.replaceChildren(lineList(lines(asked)));
       say(about, word(isRead(asked) ? "request.read" : "request.onItsWay"));
     }
     const canGoOn = missingNow() === undefined;
@@ -507,33 +464,23 @@ export const request: PanelSlice<Calls> = (desk: Desk<Calls>) => {
     return messages.every((one) => one.by === "agent" || one.readAt !== undefined);
   };
 
-  node.addEventListener("keydown", (event) => {
-    const isAside = view?.tool !== undefined || drafts.now() !== undefined;
-    if (event.key === "Escape" && asked?.isOpen && !isAside) {
-      event.preventDefault();
-      event.stopPropagation();
-      setOpen(false);
-      return;
-    }
-    const isShortcut = event.ctrlKey || event.metaKey || event.altKey;
-    if (isAside || isShortcut || event.repeat || isWriting(event)) {
-      return;
-    }
-    if (event.key.toLowerCase() === "b" && shownStep?.compares) {
-      acts.compare(true);
-    } else if (/^[1-9]$/.test(event.key) && shownStep?.pick(Number(event.key) - 1)) {
-      event.preventDefault();
-    }
-  });
-  const showNowAgain = (): void => {
-    if (asked?.isBefore) {
-      acts.compare(false);
-    }
-  };
-  node.addEventListener("keyup", ({ key }) => {
-    if (key.toLowerCase() === "b") {
-      showNowAgain();
-    }
+  hearKeyboard(node, {
+    isAside: () => view?.tool !== undefined || drafts.now() !== undefined,
+    close() {
+      const isOpen = asked?.isOpen ?? false;
+      if (isOpen) {
+        setOpen(false);
+      }
+      return isOpen;
+    },
+    pick: (index) => shownStep?.pick(index) ?? false,
+    compare(isBefore) {
+      const compares = shownStep?.compares ?? false;
+      if (compares) {
+        acts.compare(isBefore);
+      }
+      return compares;
+    },
   });
 
   function begin(now: RequestNow, stored: Asked["kept"]): Asked {
