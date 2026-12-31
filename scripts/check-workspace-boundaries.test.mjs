@@ -28,12 +28,7 @@ function makeFixtureRepo(files) {
 }
 
 function pkgJson(name, extra = {}) {
-  return JSON.stringify({
-    name,
-    type: "module",
-    exports: { ".": "./src/index.ts" },
-    ...extra,
-  });
+  return JSON.stringify({ name, type: "module", exports: { ".": "./src/index.ts" }, ...extra });
 }
 
 describe("workspace architecture boundaries", () => {
@@ -63,9 +58,7 @@ describe("workspace architecture boundaries", () => {
         dependencies: { "@org/alpha": "*" },
       }),
       "packages/shared/src/index.ts": 'import "@org/alpha";\n',
-      "servers/alpha/package.json": pkgJson("@org/alpha", {
-        dependencies: { "@org/beta": "*" },
-      }),
+      "servers/alpha/package.json": pkgJson("@org/alpha", { dependencies: { "@org/beta": "*" } }),
       "servers/alpha/src/index.ts": 'import "@org/beta";\n',
       "servers/beta/package.json": pkgJson("@org/beta"),
       "servers/beta/src/index.ts": "export const ok = true;\n",

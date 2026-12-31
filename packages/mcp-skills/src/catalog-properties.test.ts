@@ -196,10 +196,7 @@ function shrinkTree(tree: GeneratedTree): GeneratedTree[] {
     results.push({ ...tree, entries: tree.entries.slice(mid) });
   }
   for (let i = 0; i < tree.entries.length; i += 1) {
-    results.push({
-      ...tree,
-      entries: [...tree.entries.slice(0, i), ...tree.entries.slice(i + 1)],
-    });
+    results.push({ ...tree, entries: [...tree.entries.slice(0, i), ...tree.entries.slice(i + 1)] });
   }
   return results;
 }

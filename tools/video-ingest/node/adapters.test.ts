@@ -18,10 +18,7 @@ import {
 
 function recordingRunner(
   handler: (spec: ProcessSpec) => Promise<ProcessOutcome> | ProcessOutcome,
-): {
-  readonly runner: ProcessRunnerPort;
-  readonly calls: ProcessSpec[];
-} {
+): { readonly runner: ProcessRunnerPort; readonly calls: ProcessSpec[] } {
   const calls: ProcessSpec[] = [];
   return {
     calls,

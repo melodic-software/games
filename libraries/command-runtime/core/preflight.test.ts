@@ -464,10 +464,7 @@ test("sanitizes ANSI escapes and control chars in probe details, thrown errors, 
       installHint: "brew install gitleaks",
       fallback: "bundled catalog",
       tradeOff: "skips RE2 heuristics",
-      probe: () => ({
-        available: false,
-        detail: "\x1b[31mred error\x1b[0m\r\nspoofed line\x07",
-      }),
+      probe: () => ({ available: false, detail: "\x1b[31mred error\x1b[0m\r\nspoofed line\x07" }),
     },
     {
       id: "second-thrown",

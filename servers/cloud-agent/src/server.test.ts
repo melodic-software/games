@@ -431,10 +431,7 @@ describe("createCloudAgentDescriptor", () => {
       assert.ok(descriptor.capabilities);
       assert.equal(Object.hasOwn(descriptor.capabilities, "emitsUserInteractionMeta"), false);
 
-      const attested = createCloudAgentDescriptor({
-        ...options,
-        emitsUserInteractionMeta: true,
-      });
+      const attested = createCloudAgentDescriptor({ ...options, emitsUserInteractionMeta: true });
       assert.equal(attested.capabilities?.emitsUserInteractionMeta, true);
       assert.equal((await registrar.apply("claude-code", attested)).applied, true);
       await assert.rejects(registrar.apply("codex", attested), {

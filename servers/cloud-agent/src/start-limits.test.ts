@@ -185,9 +185,7 @@ describe("starts at the same moment", () => {
       dispatch: async () => {
         attempts += 1;
         if (attempts === 1) {
-          throw new DiagnosticError("UPSTREAM_FAILED", "HTTP 422", undefined, {
-            noEffect: true,
-          });
+          throw new DiagnosticError("UPSTREAM_FAILED", "HTTP 422", undefined, { noEffect: true });
         }
         return { workflowRunId: TEST_RUN_ID, via: "github" };
       },

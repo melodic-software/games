@@ -23,10 +23,7 @@ export function createKeyLoader(env: NodeJS.ProcessEnv = process.env): KeyStoreP
 
     const inlineEnv = env[policy.defaultKeyEnvVar]?.trim();
     if (inlineEnv) {
-      return {
-        source: `env:${policy.defaultKeyEnvVar}`,
-        bundle: await parsePrivateKey(inlineEnv),
-      };
+      return { source: `env:${policy.defaultKeyEnvVar}`, bundle: await parsePrivateKey(inlineEnv) };
     }
 
     const pathEnv = env[policy.defaultKeyPathEnvVar]?.trim();

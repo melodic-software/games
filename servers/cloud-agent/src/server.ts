@@ -211,13 +211,7 @@ export function createCloudAgentServer(options: CreateCloudAgentServerOptions): 
             },
             ({ repository, task, contextRepos, runTests, branch }) =>
               runTool((service) =>
-                service.startBoundedRun(kind, {
-                  repository,
-                  task,
-                  contextRepos,
-                  runTests,
-                  branch,
-                }),
+                service.startBoundedRun(kind, { repository, task, contextRepos, runTests, branch }),
               ),
           );
           continue;

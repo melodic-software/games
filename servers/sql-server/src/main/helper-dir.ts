@@ -16,13 +16,15 @@ export function conforming<T extends object>(port: PortName, adapter: T): T {
   return adapter;
 }
 
+interface HelperDirStats {
+  isDirectory(): boolean;
+  isSymbolicLink(): boolean;
+  readonly uid: number;
+  readonly mode: number;
+}
+
 interface HelperDirFs {
-  lstat(path: string): Promise<{
-    isDirectory(): boolean;
-    isSymbolicLink(): boolean;
-    readonly uid: number;
-    readonly mode: number;
-  }>;
+  lstat(path: string): Promise<HelperDirStats>;
   mkdtemp(prefix: string): Promise<string>;
   rm(
     path: string,
@@ -51,7 +53,7 @@ export function createHelperDirectory({
   let current: string | undefined;
   let queue: Promise<unknown> = Promise.resolve();
   const isPrivate = async (dir: string): Promise<boolean> => {
-    let stat: Awaited<ReturnType<HelperDirFs["lstat"]>>;
+    let stat: HelperDirStats;
     try {
       stat = await fs.lstat(dir);
     } catch (error: unknown) {

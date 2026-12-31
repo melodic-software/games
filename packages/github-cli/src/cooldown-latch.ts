@@ -83,10 +83,7 @@ export function parseRateLimitCooldown(
   }
 
   if (isTooManyRequests || RATE_LIMIT_BODY_PATTERN.test(body)) {
-    return {
-      untilMs: nowMs + DEFAULT_UNTIMED_COOLDOWN_MS,
-      reason: `HTTP ${status} rate limit`,
-    };
+    return { untilMs: nowMs + DEFAULT_UNTIMED_COOLDOWN_MS, reason: `HTTP ${status} rate limit` };
   }
   return undefined;
 }
@@ -137,11 +134,7 @@ export function createFileCooldownLatch(options: FileCooldownLatchOptions = {}):
     if (effectiveUntilMs === undefined) {
       return undefined;
     }
-    return {
-      untilMs: effectiveUntilMs,
-      reason: parsed.reason,
-      recordedAtMs: parsed.recordedAtMs,
-    };
+    return { untilMs: effectiveUntilMs, reason: parsed.reason, recordedAtMs: parsed.recordedAtMs };
   };
 
   return {

@@ -103,11 +103,7 @@ describe("config-schema Narrow-PBT", () => {
         parseHostInspectConfig(
           JSON.stringify({
             targets: [
-              {
-                name: `bad-wsl-${trial}`,
-                transport: "wsl-exec",
-                wslDistro: pick(rng, badDistros),
-              },
+              { name: `bad-wsl-${trial}`, transport: "wsl-exec", wslDistro: pick(rng, badDistros) },
             ],
           }),
           "win32",
@@ -117,13 +113,7 @@ describe("config-schema Narrow-PBT", () => {
       assert.throws(() =>
         parseHostInspectConfig(
           JSON.stringify({
-            targets: [
-              {
-                name: `bad-ssh-${trial}`,
-                transport: "ssh",
-                sshHost: pick(rng, badHosts),
-              },
-            ],
+            targets: [{ name: `bad-ssh-${trial}`, transport: "ssh", sshHost: pick(rng, badHosts) }],
           }),
           "linux",
         ),
