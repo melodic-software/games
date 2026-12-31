@@ -30,12 +30,20 @@ const shapesOf = ({ target }: Pick<Comment, "target">): unknown[] =>
     const { width, height } = boxAround(shape?.points ?? []);
     return [shape?.kind, width, height];
   });
+const rowAround = (person: Person): Promise<string[]> =>
+  person.look((root) =>
+    [
+      ...(root.activeElement?.closest('[role="toolbar"]')?.querySelectorAll("button:enabled") ??
+        []),
+    ].map((key) => key.ariaLabel ?? ""),
+  );
 async function tabTo({ keyboard }: Page, person: Person, name: string, key = "Tab"): Promise<void> {
   for (let presses = 0; presses < 40; presses += 1) {
     if ((await person.focused()).startsWith(name)) {
       return;
     }
-    await keyboard.press(key);
+    const isInRow = (await rowAround(person)).some((one) => one.startsWith(name));
+    await keyboard.press(isInRow ? "ArrowRight" : key);
   }
   assert.fail(`Tab does not lead to ${name}`);
 }
