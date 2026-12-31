@@ -3,7 +3,6 @@ import type { Comment, Fact, Reply } from "./generated/feedback-log.ts";
 import type { SettingsPlace } from "./open-settings.ts";
 import type { Given } from "./settings.ts";
 
-/** For a page that cannot store anything, and for tests. */
 export function memoryStorage(): Storage {
   const facts: Fact[] = [];
   const unsent = new Map<string, Comment | Reply>();
@@ -39,7 +38,6 @@ export function memoryStorage(): Storage {
   };
 }
 
-/** The same for settings. */
 export function memorySettings(): SettingsPlace {
   const given: Record<string, Given> = {};
   return {

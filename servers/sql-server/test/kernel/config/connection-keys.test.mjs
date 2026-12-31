@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { effectiveSettings } from "#src/kernel/config/defaults.mjs";
-import { ConfigError } from "#src/kernel/config/model.mjs";
-import { bindRegistration, processLimits } from "#src/kernel/config/registration.mjs";
+import { effectiveSettings } from "#src/kernel/config/defaults.ts";
+import { ConfigError } from "#src/kernel/config/model.ts";
+import { bindRegistration, processLimits } from "#src/kernel/config/registration.ts";
 
 import { parse } from "../../support/config-schema.mjs";
 import { READER } from "../../support/logins.mjs";

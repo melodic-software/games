@@ -1,4 +1,4 @@
-import { newId } from "../../core/annotation.ts";
+import { newIdAlsoOnPlainHttp } from "../../core/annotation.ts";
 import type { Push } from "../../core/contracts.ts";
 import { Refused } from "../../core/refused.ts";
 import type {
@@ -29,7 +29,6 @@ interface Waiting extends PromiseWithResolvers<Done> {
   readonly patience: ReturnType<typeof setTimeout>;
 }
 
-/** The session of the person, reached through the program that opened the page. */
 export function sessionOverDriver(
   { ask, hear: name }: Names,
   { version, isLate, connected, framed }: Given,
@@ -39,10 +38,8 @@ export function sessionOverDriver(
   const listeners = new Set<(push: Push) => void>();
   const leaving = new Map<string, Blob>();
 
-  // Why: the program may have been stopped, and nothing else tells the page. It may also only be slow, so the request stays open.
   function request(asked: Asked, milliseconds = patienceMilliseconds): Promise<Done> {
-    // Why: an outcome can reach the next version of the tool, and must not count for what that one asked.
-    const id = newId();
+    const id = newIdAlsoOnPlainHttp();
     const outcome = Promise.withResolvers<Done>();
     const patience = setTimeout(() => connected(false), milliseconds);
     open.set(id, { ...outcome, patience });

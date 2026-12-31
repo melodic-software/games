@@ -22,13 +22,8 @@ import { windowOfPerson } from "./window.ts";
 
 const secondMilliseconds = 1000;
 
-/** What the program tells the command that started it. */
 export type Started = "ready" | "taken";
 
-/**
- * Holds one session until it is closed, or until no page has been open for a while. Everything is on
- * the disk by then, so the next one goes on from there.
- */
 export async function runProcess(
   store: Store,
   { started, idle = minuteMilliseconds }: { started?: () => void; idle?: number } = {},
@@ -67,7 +62,6 @@ export async function runProcess(
     process.once(signal, end);
     cleanUp.defer(() => void process.off(signal, end));
   }
-  // Why: on a slow computer the tool can take longer to build than a session lives without a page.
   changed(0);
   started?.();
   if (!ended.signal.aborted) {
@@ -111,17 +105,16 @@ const aboutTexts =
 const noPage = "No page is open, so the person sees nothing new until one is opened again.";
 const notOnWindows =
   "Programs of Windows, such as one for dictation, may not be able to write into it.";
-const aboutSteps = `The person sees what you do, so say each step in words: answer c1 working "Reading the styles", or working "Running all tests" for what belongs to no single comment. After ${patienceMinutes} minutes without a sign they see that you are silent. When all is answered, listen again: until then they see that no agent is listening.`;
+const aboutSteps = `The person sees what you do, so say each step in words: answer c1 in-progress "Reading the styles", or working "Running all tests" for what belongs to no single comment. After ${patienceMinutes} minutes without a sign they see that you are silent. When all is answered, listen again: until then they see that no agent is listening.`;
 
-// Why: an agent that listens in the middle of its work would wait there, and the person with it.
 function nextOf(tell: ReturnType<typeof forAgent>): readonly string[] {
   const mine = tell.unfinished().filter(({ status }) => status !== "question");
-  const begun = mine.find(({ status }) => status === "working");
+  const begun = mine.find(({ status }) => status === "in-progress");
   const [first] = mine;
   if (begun) {
     return ["answer", begun.comment ?? "", "done"];
   }
-  return first ? ["answer", first.comment ?? "", "working"] : ["listen"];
+  return first ? ["answer", first.comment ?? "", "in-progress"] : ["listen"];
 }
 
 const whyEnded = {

@@ -1,6 +1,5 @@
 import type { Push, SessionState } from "./contracts.ts";
 
-/** What a window knows that heard a push. */
 export function shownAfter(
   shown: SessionState,
   push: Exclude<Push, { type: "session-state" }>,

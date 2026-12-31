@@ -1,7 +1,7 @@
 import { isEnterToSend } from "@melodic-software/design-system";
 import { openWritingBox, type WritingBox } from "@melodic-software/message-composer";
 
-import { newId } from "../core/annotation.ts";
+import { newIdAlsoOnPlainHttp } from "../core/annotation.ts";
 import { attachmentsOf } from "../core/files.ts";
 import type { Comment } from "../core/generated/feedback-log.ts";
 import { limits } from "../core/limits.ts";
@@ -21,7 +21,6 @@ export interface WordsField {
   send(): Promise<void>;
 }
 
-/** Enter keeps or sends, Ctrl+Enter sends, Shift+Enter begins a line, Escape closes. */
 export function wordsField(desk: Desk, given: Given): WordsField {
   const { screen, session, drafts, files, settings } = desk;
   const { name, hint, takes, start } = given;
@@ -74,7 +73,7 @@ export function wordsField(desk: Desk, given: Given): WordsField {
     for (const file of [...now].filter(
       (one): one is File => !known.has(one) && one instanceof File,
     )) {
-      const id = newId();
+      const id = newIdAlsoOnPlainHttp();
       inBox.set(id, file);
       files.remember(id, file);
       begin("");
@@ -87,7 +86,6 @@ export function wordsField(desk: Desk, given: Given): WordsField {
   async function sendAtOnce(): Promise<void> {
     await send();
     if (!drafts.now()) {
-      // Why: a game stands still as long as the tool is active.
       session.useTool(undefined);
     }
   }
@@ -97,7 +95,6 @@ export function wordsField(desk: Desk, given: Given): WordsField {
     } else if (settings().enter === "send" && !box.isEmpty) {
       void sendAtOnce();
     } else if (!box.isEmpty) {
-      // Why: words that are dictated can come after the key.
       void drafts.close();
     }
   }

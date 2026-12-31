@@ -15,20 +15,16 @@ import os from "node:os";
 import { join } from "node:path";
 import { describe, it } from "node:test";
 
-import type { TargetConfig } from "./config.ts";
-import { type ExecPort, nodeExecPort } from "./exec.ts";
-import {
-  checkLocalCrossUserRepoSafety,
-  hasDangerousGitConfigContent,
-  UNSAFE_CROSS_USER_CONFIG_REASON,
-  withPrivateCrossUserGitDir,
-} from "./probes/git-safety.ts";
-import {
-  buildPosixCrossUserGuardSnippet,
-  buildWindowsCrossUserGuardSnippet,
-} from "./probes/git-safety-scripts.ts";
-import { probeHostHygiene } from "./probes/hygiene.ts";
-import { probeGitWorkspaces } from "./probes/workspaces.ts";
+import type { TargetConfig } from "./core/config-types.ts";
+import { hasDangerousGitConfigContent } from "./core/git-config-policy.ts";
+import { UNSAFE_CROSS_USER_CONFIG_REASON } from "./core/git-policy-constants.ts";
+import { type ExecPort, nodeExecPort } from "./node/exec.ts";
+import { checkLocalCrossUserRepoSafety } from "./node/git-cross-user.ts";
+import { withPrivateCrossUserGitDir } from "./node/git-private-dir.ts";
+import { buildPosixCrossUserGuardSnippet } from "./node/git-scripts-posix.ts";
+import { buildWindowsCrossUserGuardSnippet } from "./node/git-scripts-windows.ts";
+import { probeHostHygiene } from "./node/probe-hygiene.ts";
+import { probeGitWorkspaces } from "./node/probe-workspaces.ts";
 
 function git(env: NodeJS.ProcessEnv, ...args: string[]): void {
   execFileSync("git", args, { env });

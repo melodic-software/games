@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { compileSchema } from "#src/kernel/config/schema-validate.mjs";
+import { compileSchema } from "#src/kernel/config/schema-validate.ts";
 import {
   allowListItemReason,
   compileAllowList,
   unsafeNameReason,
-} from "#src/kernel/policy/patterns.mjs";
+} from "#src/kernel/policy/patterns.ts";
 
 import { schema } from "../../support/config-schema.mjs";
 

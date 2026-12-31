@@ -14,12 +14,30 @@ import {
 import { CloudAgentError } from "./errors.ts";
 
 const VALID_REF = /^[A-Za-z0-9._/-]{1,256}$/;
+const REF_OUTSIDE_BRANCHES = /^(?:-|refs\/|pull\/|[0-9a-f]{40}$)/i;
 const UNSAFE_CHARS = /[\0\r\n]/;
+
+function isValidRef(ref: string): boolean {
+  return VALID_REF.test(ref) && !ref.includes("..");
+}
 
 export function assertValidRef(ref: string): string {
   const trimmed = ref.trim();
-  if (!VALID_REF.test(trimmed) || trimmed.includes("..")) {
+  if (!isValidRef(trimmed)) {
     throw new CloudAgentError("USAGE", `Invalid git ref "${ref}".`);
+  }
+  return trimmed;
+}
+
+/** Refuses the other names that git resolves, because a pull request ref or a commit can come from a fork. */
+export function assertValidBranch(branch: string): string {
+  const trimmed = branch.trim();
+  if (!isValidRef(trimmed) || REF_OUTSIDE_BRANCHES.test(trimmed)) {
+    throw new CloudAgentError(
+      "USAGE",
+      `Invalid branch "${branch}".`,
+      "Give the short name of a branch of the same repository, not a full ref, a pull request ref or a commit SHA. Only letters, digits, '.', '_', '/' and '-' work.",
+    );
   }
   return trimmed;
 }

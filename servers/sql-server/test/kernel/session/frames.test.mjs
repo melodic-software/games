@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { isServerFrame } from "#src/kernel/session/session.mjs";
+import { isServerFrame } from "#src/kernel/session/session.ts";
 
 const WINDOWS_ROOT = "C:\\Work\\EXAMPL~1\\my servers\\sql-server\\src\\";
 

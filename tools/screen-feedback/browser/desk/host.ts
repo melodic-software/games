@@ -3,7 +3,6 @@ import { loadLetters, make, partStyles } from "@melodic-software/design-system";
 const own = new URL("./desk.css", import.meta.url);
 const sign = "data-screen-feedback";
 
-/** The element that holds the tool. It lies above everything else on the page, and the page cannot look inside. */
 export function openHost(signal: AbortSignal, removed: () => void) {
   const host = make("div", { [sign]: "", popover: "manual" });
   const root = host.attachShadow({ mode: "closed" });
@@ -16,13 +15,11 @@ export function openHost(signal: AbortSignal, removed: () => void) {
     worn.getOrInsertComputed(address, () => sheetOf(textOf(address)));
     dress();
   }
-  // Why: the theme comes last, so that it wins over the parts.
   function dress(): void {
     root.adoptedStyleSheets = [...parts, ...worn.values(), ownStyle, theme];
   }
   dress();
 
-  // Why: an open dialog makes everything outside of it dead, and what is opened later lies above.
   function raise(): void {
     const dialogs = document.querySelectorAll("dialog:modal");
     const holder: Element | null = [...dialogs].at(-1) ?? document.documentElement;
@@ -79,7 +76,6 @@ function sheetOf(text: string): CSSStyleSheet {
   return sheet;
 }
 
-// Why: a strict page loads nothing from elsewhere, so styles and letters come with the script.
 const bytesOf = (address: string): Uint8Array<ArrayBuffer> =>
   Uint8Array.fromBase64(address.slice(address.indexOf(",") + 1));
 const textOf = (address: string): string =>

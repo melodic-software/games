@@ -6,7 +6,6 @@ const triedEveryMilliseconds = 50;
 const refused = /CONNECTION_REFUSED/;
 const interrupted = /interrupted by another navigation/;
 
-/** Whether somebody serves this address, as seen from here. */
 export async function answers(url: string, signal: AbortSignal): Promise<boolean> {
   try {
     const { body } = await fetch(url, { signal, redirect: "manual" });
@@ -17,10 +16,6 @@ export async function answers(url: string, signal: AbortSignal): Promise<boolean
   }
 }
 
-/**
- * Opens an address in a browser that may be on Windows. Windows reaches a port that was just opened in
- * WSL up to a second later than WSL does.
- */
 export async function goOnceReached(
   page: Page,
   address: string,
@@ -33,7 +28,6 @@ export async function goOnceReached(
       return;
     } catch (error) {
       const { message } = error as Error;
-      // Why: the browser's own page about a refusal can interrupt the next try, and hide the cause.
       refusal = refused.test(message) ? error : interrupted.test(message) && refusal;
       if (!refusal) {
         throw error;

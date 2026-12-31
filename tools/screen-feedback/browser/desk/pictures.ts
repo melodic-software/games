@@ -1,4 +1,4 @@
-import { newId, timeNow } from "../../core/annotation.ts";
+import { newIdAlsoOnPlainHttp, timeNow } from "../../core/annotation.ts";
 import type { Box, FrameMark } from "../../core/contracts.ts";
 import type { Snapshot } from "../../core/generated/feedback-log.ts";
 import { Refused } from "../../core/refused.ts";
@@ -82,7 +82,7 @@ export function openPictures({ session, host, signal }: Given): Pictures {
       const picture = takeNow(false);
       const files = new Map<string, UnstoredFile>();
       function file(name: string, part: Part): string {
-        const id = newId();
+        const id = newIdAlsoOnPlainHttp();
         const content = picture.then((one) => draw(one, part));
         // Why: whoever stores it hears of it, and that can be later.
         content.catch(() => undefined);
@@ -91,7 +91,7 @@ export function openPictures({ session, host, signal }: Given): Pictures {
       }
       const snapshot: Snapshot = {
         type: "TimeState",
-        id: newId(),
+        id: newIdAlsoOnPlainHttp(),
         sourceDate: timeNow(),
         "sf:unmarked": file("page.png", {}),
         ...(mark && { "sf:marked": file("page-with-mark.png", { mark }) }),

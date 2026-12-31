@@ -1,13 +1,13 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { MAX_RESULT_CHARS } from "../../src/kernel/config/defaults.mjs";
+import { MAX_RESULT_CHARS } from "../../src/kernel/config/defaults.ts";
 import {
   MAX_RESULT_SIZE_CHARS,
   REQUIRES_USER_INTERACTION,
-} from "../../src/kernel/policy/tool-registry.mjs";
-import { createServer } from "../../src/main.mjs";
-import { LEGACY_PROTOCOL_VERSION, PROTOCOL_VERSION } from "../../src/mcp/server.mjs";
+} from "../../src/kernel/policy/tool-registry.ts";
+import { createServer } from "../../src/main.ts";
+import { LEGACY_PROTOCOL_VERSION, PROTOCOL_VERSION } from "../../src/mcp/server.ts";
 import { modernMeta } from "./server-harness.mjs";
 
 // The hard ceiling Claude Code applies to the value: https://code.claude.com/docs/en/mcp#raise-the-limit-for-a-specific-tool

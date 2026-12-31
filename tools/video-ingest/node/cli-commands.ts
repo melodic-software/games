@@ -2,6 +2,8 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 
+import { formatCapabilityAdvisory } from "@melodic-software/command-runtime/preflight";
+
 import type { AsrEngineId } from "../core/policy.ts";
 import { selectAsrEngine } from "./asr-adapters.ts";
 import { type CliRuntime, emit, reportMissing, requireDeps } from "./cli-queries.ts";
@@ -103,10 +105,7 @@ export async function handleTranscribe(args: readonly string[], rt: CliRuntime):
     await writeFile(resolve(values.out), `${JSON.stringify(payload, null, 2)}\n`, "utf8");
   }
   if (!values.json && negotiated.advisory) {
-    const a = negotiated.advisory;
-    rt.stderr(
-      `advisory [${a.code}]: ${a.preferred} unavailable; fell back to ${a.fallback} (${a.tradeOff}). Install: ${a.installHint}\n`,
-    );
+    rt.stderr(`${formatCapabilityAdvisory(negotiated.advisory)}\n`);
   }
   emit(
     rt,

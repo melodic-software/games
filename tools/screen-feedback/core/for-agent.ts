@@ -24,17 +24,12 @@ const whyNoPicture = {
   late: "The page did not answer in time.",
 } as const;
 
-/**
- * What the commands say of the log. An agent calls a comment by its key. The number and the page
- * are what the person sees and says.
- */
 export function forAgent(
   { facts, numberedComments, places }: Read,
   pathOf: (file: string) => string | undefined,
 ) {
   const state = merge(emptyState, facts);
   const known = knownComments({ state, unsent: [], numberedComments });
-  // Why: an agent can name a comment that was not sent yet, and has to be told so.
   const names = namesOf(numberedComments);
   const ids = new Map([...names].map(([id, { key }]) => [key, id]));
   const idOf = (key: string): string | undefined => ids.get(key);
@@ -98,7 +93,6 @@ export function forAgent(
       return tellComment(item);
     }
     const about = known.get(item.target[0]);
-    // Why: an agent that starts now has not read what the reply is about.
     return {
       ...(about && tellShortly(about)),
       reply: wordsOf(item),

@@ -6,14 +6,14 @@ import { join } from "node:path";
 import { PassThrough } from "node:stream";
 import { after } from "node:test";
 
-import { createFakeAuditSink } from "../../src/adapters/audit/fake.mjs";
-import { createFakeClock } from "../../src/adapters/clock/fake.mjs";
-import { createFakeConfigSource } from "../../src/adapters/config/fake.mjs";
-import { parseConfigBytes } from "../../src/adapters/config/file.mjs";
-import { bindRegistration } from "../../src/kernel/config/registration.mjs";
-import { createConfigGenerations } from "../../src/kernel/session/config-generation.mjs";
-import { createServer, main } from "../../src/main.mjs";
-import { PROTOCOL_VERSION, serveStdio } from "../../src/mcp/server.mjs";
+import { createFakeAuditSink } from "../../src/adapters/audit/fake.ts";
+import { createFakeClock } from "../../src/adapters/clock/fake.ts";
+import { createFakeConfigSource } from "../../src/adapters/config/fake.ts";
+import { parseConfigBytes } from "../../src/adapters/config/file.ts";
+import { bindRegistration } from "../../src/kernel/config/registration.ts";
+import { createConfigGenerations } from "../../src/kernel/session/config-generation.ts";
+import { createServer, main } from "../../src/main.ts";
+import { PROTOCOL_VERSION, serveStdio } from "../../src/mcp/server.ts";
 
 export const DATABASES = ["app", "reporting"];
 export const READER = {

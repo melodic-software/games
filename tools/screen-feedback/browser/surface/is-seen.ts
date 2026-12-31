@@ -22,14 +22,12 @@ function pointsIn({ left, top, right, bottom }: DOMRect): Point[] {
   return west === east && north === south ? all.slice(0, 1) : all;
 }
 
-// Why: the browser never finds such a thing under a point, only what is behind it.
 const isPassedOver = (element: Element): boolean =>
   element instanceof SVGElement ||
   getComputedStyle(element).pointerEvents === "none" ||
   element.closest("[inert]") !== null;
 
 function isSeenAt(element: Element, { x, y }: Point, host: Element): boolean {
-  // Why: nearly always this answers it, and the browser finds the first thing much faster than all.
   if (element.contains(document.elementFromPoint(x, y))) {
     return true;
   }
@@ -47,7 +45,6 @@ function isSeenAt(element: Element, { x, y }: Point, host: Element): boolean {
   return false;
 }
 
-/** Whether most of a place is in the window, inside of all that clips it, and beneath nothing. */
 export function isSeen(element: Element, boxes: readonly DOMRect[], host: Element): boolean {
   const points = boxes.flatMap(pointsIn);
   const half = points.length / 2;
@@ -58,7 +55,6 @@ export function isSeen(element: Element, boxes: readonly DOMRect[], host: Elemen
     } else {
       unseen += 1;
     }
-    // Why: this runs for each mark in each picture of a page that moves.
     if (seen > half || unseen >= half) {
       break;
     }

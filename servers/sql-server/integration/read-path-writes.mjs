@@ -1,9 +1,9 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { AUDIT_HOME, BEFORE_IMAGES_DIR } from "../src/adapters/audit/jsonl.mjs";
-import { WRITE_NOT_OPTED_IN } from "../src/kernel/policy/refusals.mjs";
-import { REQUIRES_USER_INTERACTION } from "../src/kernel/policy/tool-registry.mjs";
+import { AUDIT_HOME, BEFORE_IMAGES_DIR } from "../src/adapters/audit/jsonl.ts";
+import { WRITE_NOT_OPTED_IN } from "../src/kernel/policy/refusals.ts";
+import { REQUIRES_USER_INTERACTION } from "../src/kernel/policy/tool-registry.ts";
 import {
   auditLines,
   batch,

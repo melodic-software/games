@@ -27,7 +27,6 @@ const placed = (position: string, left: number): number =>
     ? (left * Number.parseFloat(position)) / 100
     : Number.parseFloat(position) || 0;
 
-/** Where the picture itself is. A picture can be larger or smaller than the element that shows it. */
 export function pictureBox(element: Element): DOMRect {
   const box = element.getBoundingClientRect();
   const size = sizeOf(element);
@@ -46,7 +45,6 @@ export function pictureBox(element: Element): DOMRect {
   };
   const shown = shownSize(size, room, style.objectFit);
   const [across = "50%", down = "50%"] = style.objectPosition.split(" ");
-  // Why: the page can scale the element, and the numbers of its style do not know that.
   const scale = box.width / element.offsetWidth;
   return new DOMRect(
     box.x + scale * (left + placed(across, room.width - shown.width)),

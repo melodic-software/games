@@ -1,6 +1,8 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { parseArgs } from "node:util";
 
+import { formatCapabilityAdvisory } from "@melodic-software/command-runtime/preflight";
+
 import { parsePolicy, type RedactorPolicy } from "../core/policy.ts";
 import type {
   BinaryProbePort,
@@ -111,10 +113,8 @@ export async function handlePreflight(args: readonly string[], rt: CliRuntime): 
     emitJson(rt, { ok, scanner: scanner.mode, scannerCheck: scanner.check, advisories, ocr });
   } else if (ok) {
     rt.stdout(`preflight: ok (scanner=${scanner.mode}${ocr ? ", ocr=ready" : ""})\n`);
-    for (const a of advisories) {
-      rt.stderr(
-        `advisory [${a.code}]: ${a.preferred} unavailable; using ${a.fallback}. Install: ${a.installHint}\n`,
-      );
+    for (const advisory of advisories) {
+      rt.stderr(`${formatCapabilityAdvisory(advisory)}\n`);
     }
   } else if (ocr) {
     return emitMissing(ocr.failures, false, rt);
@@ -168,10 +168,8 @@ export async function handleScan(args: readonly string[], rt: CliRuntime): Promi
     for (const item of findings) {
       rt.stdout(`  line ${item.line} [${item.category}] ${item.ruleId} (${item.fingerprint})\n`);
     }
-    for (const adv of advisories) {
-      rt.stderr(
-        `advisory [${adv.code}]: ${adv.preferred} unavailable; using ${adv.fallback}. Install: ${adv.installHint}\n`,
-      );
+    for (const advisory of advisories) {
+      rt.stderr(`${formatCapabilityAdvisory(advisory)}\n`);
     }
   }
   return flags["fail-on-findings"] && findings.length > 0 ? 1 : 0;

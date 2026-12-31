@@ -12,41 +12,24 @@ interface Node_ {
   readonly shadowRoots?: readonly Node_[];
 }
 export interface Person {
-  /** Presses a key of the tool with the mouse, by the name that a person reads. */
   press(name: string): Promise<void>;
-  /** Waits until there is no such key. */
   seesNoKey(name: string): Promise<void>;
-  /** Waits until a tool is active in every document. */
   mayMark(): Promise<void>;
-  /** Marks a place of the page with the mouse. The tool has to be active. */
   mark(x: number, y: number): Promise<void>;
   write(words: string): Promise<void>;
-  /** What a screen reader was told last, by each part that speaks. */
   hears(): Promise<string[]>;
-  /** What stands in a field. */
   words(field: string): Promise<string>;
-  /** Waits until nothing stands in a field. */
   isEmpty(field: string): Promise<void>;
-  /** Waits until the editor stands beside this point, and does not cover it. */
   isAt(field: string, point: Point, gap: number): Promise<void>;
-  /** Waits until the editor stands in the window with its whole width. */
   isInWindow(field: string): Promise<void>;
-  /** Of the name of the tool, in pixels. */
   textSize(): Promise<number>;
-  /** The numbers that stand on the page. */
   numbers(): Promise<string[]>;
-  /** Waits until there is one. */
   showsNumbers(): Promise<void>;
-  /** Waits until exactly these stand on the page. */
   shows(numbers: readonly string[]): Promise<void>;
-  /** Where the mark with this number begins. */
   pinAt(number: string): Promise<Point>;
-  /** Waits until a key that can stay down is up. */
   isOff(name: string): Promise<void>;
-  /** Waits until the tool shows these words. */
   sees(words: string): Promise<void>;
   seesNoLonger(words: string): Promise<void>;
-  /** What a function finds in the closed root of the tool. */
   look<Result>(find: (root: ShadowRoot) => Result): Promise<Result>;
 }
 const patienceMilliseconds = 10_000;
@@ -55,7 +38,6 @@ function hostIn(node: Node_): Node_ | undefined {
   if (node.attributes?.includes("data-screen-feedback")) {
     return node;
   }
-  // Why: a frame has a tool of its own, and this looks for the one of the outermost document.
   for (const child of node.children ?? []) {
     const found = hostIn(child);
     if (found) {
@@ -74,7 +56,6 @@ interface Tool {
   key(name: string): Key;
 }
 
-// Why: this function, the next one and those that are given to "ask" and "settles" run in the page. They reach nothing here, so what they need is handed to them as a value and never written into their text.
 function toolIn(root: ShadowRoot): Tool {
   const read = (one: Element): string =>
     // biome-ignore lint/performance/useDomNodeTextContent: false-positive: a person does not read what is hidden
@@ -91,7 +72,6 @@ function toolIn(root: ShadowRoot): Tool {
     root,
     read,
     hasKey: (name) => find(name) !== undefined,
-    // Why: what only a screen reader gets would pass for something that can be seen. A style sheet hides it without a change that an observer would hear.
     words() {
       const unseen = new CSSStyleSheet();
       unseen.replaceSync("p.unseen { display: none !important }");
@@ -134,7 +114,6 @@ function untilSo(root: ShadowRoot, isSo: () => boolean): Promise<void> {
   });
 }
 
-/** Someone who sees the window and has a mouse and keys. Only the driver can look into a closed root. Give a frame to look at the tool in it. */
 export async function personAt(page: Page, looksAt: Page | Frame = page): Promise<Person> {
   const driver = await page.context().newCDPSession(looksAt);
 
@@ -179,7 +158,6 @@ export async function personAt(page: Page, looksAt: Page | Frame = page): Promis
       }`,
       given,
     );
-    // Why: the clock of the page can stand still, and a test may move it.
     const patience = new AbortController();
     const isTooLate = setTimeout(patienceMilliseconds, undefined, patience).then(async () => {
       throw new Error(`${wanted}. There is: ${await ask((tool) => tool.words(), undefined)}`);
@@ -220,7 +198,6 @@ export async function personAt(page: Page, looksAt: Page | Frame = page): Promis
     seesNoKey: (name) =>
       settles(`No key ${name}`, (tool, unwanted) => !tool.hasKey(unwanted), name),
     async mayMark() {
-      // Why: a person sees the cursor change before they click, and each document hears of the tool by itself.
       await Promise.all(
         page
           .frames()
@@ -228,7 +205,6 @@ export async function personAt(page: Page, looksAt: Page | Frame = page): Promis
             frame.waitForFunction(() => getComputedStyle(document.body).cursor === "crosshair"),
           ),
       );
-      // Why: the browser sends a click to the page around a frame until both have painted the frame.
       for (const frame of page.frames().toReversed()) {
         await frame.evaluate(
           () => new Promise((seen) => requestAnimationFrame(() => requestAnimationFrame(seen))),

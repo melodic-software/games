@@ -1,4 +1,4 @@
-import { newId, newReply } from "../../core/annotation.ts";
+import { newIdAlsoOnPlainHttp, newReply } from "../../core/annotation.ts";
 import { originOf } from "../../core/compose.ts";
 import type { Box, FrameMark, MovedMark, SessionState } from "../../core/contracts.ts";
 import type { Comment } from "../../core/generated/feedback-log.ts";
@@ -35,7 +35,6 @@ interface Given extends Pick<Desk, "screen"> {
   readonly slices: readonly PanelSlice[];
 }
 
-/** Panel and editor. They stand in the outermost document only, so there is one draft in a tab. */
 export function openDesk({ root, screen, session, pictures, finder, slices }: Given) {
   let view: View | undefined;
   let choosing:
@@ -130,7 +129,7 @@ export function openDesk({ root, screen, session, pictures, finder, slices }: Gi
       return;
     }
     const file = pictureFile(await pictures.take({ withMarks, area }), kind);
-    const id = newId();
+    const id = newIdAlsoOnPlainHttp();
     files.remember(id, file);
     drafts.attach(id, file);
   }
@@ -141,7 +140,6 @@ export function openDesk({ root, screen, session, pictures, finder, slices }: Gi
       drafts.begin({ item: drafts.latest(item), ...placeOf(comment) });
     }
   }
-  // Why: a key of the panel, such as the one that sends all, takes the focus from the field. The field for the whole page keeps it, and hears late words itself.
   function hasLostItsField(): boolean {
     const { activeElement: at } = root;
     return at !== null && !(at.localName === "textarea" && panel.node.contains(at));

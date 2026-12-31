@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { type TestContext, test } from "node:test";
 
-import { comment, id, numbered } from "../core/fixtures/conversation.ts";
+import { comment, id, numbered, sent } from "../core/fixtures/conversation.ts";
 import { openWithOneTab } from "../core/fixtures/window.ts";
 import { folderStorage, StoreInUse } from "./folder-storage.ts";
 
@@ -74,4 +74,14 @@ test("two programs never write to one store", (t) => {
   const path = pathFor(t);
   using _first = folderStorage(path);
   assert.throws(() => folderStorage(path), StoreInUse);
+});
+
+test("a write that cannot be finished stores nothing", async (t) => {
+  using storage = folderStorage(pathFor(t));
+  const fact = sent(10, comment(1, "Wider"));
+  const cannotBeWritten = { ...fact, toJSON: () => assert.fail() };
+  await assert.rejects(storage.append([fact, cannotBeWritten]));
+  assert.deepEqual((await storage.load()).facts, []);
+  await storage.append([fact]);
+  assert.deepEqual((await storage.load()).facts, [fact]);
 });

@@ -9,8 +9,8 @@ import {
   SERVER_TRIGGER_REFUSAL,
   scriptOperations,
   VIEW_DEFINITION_REFUSAL,
-} from "#src/features/scripts/runner.mjs";
-import { DriverError } from "#src/kernel/session/driver-error.mjs";
+} from "#src/features/scripts/runner.ts";
+import { DriverError } from "#src/kernel/session/driver-error.ts";
 
 const LIMITS = { batchTimeoutMs: 1000, totalMs: 5000, lockTimeoutMs: 300 };
 const CLOCK = { monotonic: () => 0 };

@@ -2,13 +2,10 @@ import type { Box, Placed, Where } from "../core/contracts.ts";
 import { type FrameHere, type FramesAround, nameOfTool } from "../core/wire.ts";
 import type { Protocol } from "./protocol.ts";
 
-/** All documents of a page that run in one process of the browser. */
 export interface Part {
   readonly protocol: Protocol;
   readonly root: FrameId;
-  /** Which frame each tool stands in, by the id of its world. */
   readonly tools: Map<number, string>;
-  /** The part whose page shows the root in a frame. */
   around(): Part | undefined;
 }
 export interface FrameId {
@@ -54,7 +51,6 @@ async function holderOf(part: Part, frame: string): Promise<Holder | undefined> 
 const ownerOf = ({ protocol }: Part, frameId: string): Promise<{ backendNodeId: number }> =>
   protocol.send("DOM.getFrameOwner", { frameId });
 
-/** The frames that show a document, the nearest first. The tool in each page says what its frame is called. */
 export async function scopeOf(part: Part, frame: string): Promise<FramesAround | undefined> {
   const holder = await holderOf(part, frame);
   if (!holder) {
@@ -79,7 +75,6 @@ export async function scopeOf(part: Part, frame: string): Promise<FramesAround |
   return [result.value, ...((await scopeOf(holder.part, holder.frame)) ?? [])];
 }
 
-// Why: a page may have moved, scrolled or scaled its frames, so the browser is asked where they are now.
 export async function placedOnPage(
   part: Part,
   frame: string,

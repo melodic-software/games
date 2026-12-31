@@ -17,11 +17,11 @@ import { join } from "node:path";
 import { PassThrough } from "node:stream";
 import { after, describe, it } from "node:test";
 
-import { createFakeClock } from "#src/adapters/clock/fake.mjs";
-import { systemClock } from "#src/adapters/clock/system.mjs";
-import { createSecretCache } from "#src/adapters/secret/cache.mjs";
-import { createCommandSecretProvider, SOFT_EXIT_CODE } from "#src/adapters/secret/command.mjs";
-import { createSecretProviders } from "#src/main.mjs";
+import { createFakeClock } from "#src/adapters/clock/fake.ts";
+import { systemClock } from "#src/adapters/clock/system.ts";
+import { createSecretCache } from "#src/adapters/secret/cache.ts";
+import { createCommandSecretProvider, SOFT_EXIT_CODE } from "#src/adapters/secret/command.ts";
+import { createSecretProviders } from "#src/main.ts";
 
 const WIN = process.platform === "win32";
 const LABEL = "environments.alpha.auth.password";

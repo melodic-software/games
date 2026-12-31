@@ -223,7 +223,7 @@
         },
         "created": { "$ref": "#/$defs/time" },
         "target": { "$ref": "#/$defs/aboutComment" },
-        "sf:status": { "enum": ["working", "done"] },
+        "sf:status": { "enum": ["in-progress", "done"] },
         "sf:decision": { "type": "string", "description": "What was decided, for a record." },
         "body": { "type": "array", "items": { "$ref": "#/$defs/message" } }
       }

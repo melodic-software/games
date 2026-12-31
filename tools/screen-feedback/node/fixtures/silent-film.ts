@@ -1,7 +1,6 @@
 const rate = 8000;
 const seconds = 6;
 
-/** A film without a picture and without a sound, which every browser can play and seek in. */
 export function silentFilm(): string {
   const sound = Buffer.alloc(rate * seconds, 128);
   const head = Buffer.alloc(44);
