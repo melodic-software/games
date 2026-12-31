@@ -16,6 +16,14 @@ test("only an edit that knows the stored version replaces it", () => {
   assert.equal(whatIsNewer({ item: narrower, basedOn }, narrower), "stored", "both say the same");
 });
 
+test("an edit replaces its own older version that was stored without an answer", () => {
+  const given = { basedOn: contentOf(wider), unanswered: [contentOf(higher)] };
+  assert.equal(whatIsNewer({ item: narrower, ...given }, higher), "edit");
+  assert.equal(whatIsNewer({ item: wider, ...given }, higher), "edit", "changed there and back");
+  assert.equal(whatIsNewer({ item: higher, ...given }, higher), "stored");
+  assert.equal(whatIsNewer({ item: narrower, ...given }, comment(1, "Other")), "both");
+});
+
 test("what a window only looked at changes nothing, also when it was deleted meanwhile", () => {
   const basedOn = contentOf(wider);
   assert.equal(whatIsNewer({ item: wider, basedOn }, narrower), "stored");

@@ -7,7 +7,9 @@ import * as fc from "fast-check";
 import type { Mark } from "../../core/compose.ts";
 import { contentOf } from "../../core/edit.ts";
 import { comment, id, page, target } from "../../core/fixtures/conversation.ts";
+import { openWithOneTab } from "../../core/fixtures/window.ts";
 import type { Comment, Reply, Target } from "../../core/generated/feedback-log.ts";
+import { memoryStorage } from "../../core/memory-storage.ts";
 import { type Point, svgOf } from "../../core/shapes.ts";
 import type { DocumentSession } from "../../core/wire.ts";
 import { wordsOf } from "../../core/words.ts";
@@ -196,6 +198,26 @@ test("an unsent comment that is deleted is gone from the store, and comes back w
   assert.deepEqual(drafts.now()?.item, whole);
   await drafts.close();
   assert.deepEqual([...store.values()], [whole]);
+});
+
+test("a program that ends before it answers leaves one comment, not two", async () => {
+  const storage = memoryStorage();
+  const { person: before } = await openWithOneTab(storage);
+  const { drafts: first } = draftsOver(async (edit) => {
+    await before.keep(edit.item);
+    await Promise.withResolvers<void>().promise;
+  });
+  first.begin({ item: comment(2, "One") });
+  await new Promise(setImmediate);
+  first.write("One and two");
+  const left = first.leftBehind();
+  assert.equal((await storage.load()).unsent.map(wordsOf).join(), "One");
+
+  const { openTab } = await openWithOneTab(storage);
+  const { drafts: second } = draftsOver(openTab().keep);
+  second.adopt(left);
+  await second.areKept();
+  assert.equal((await storage.load()).unsent.map(wordsOf).join(), "One and two");
 });
 
 test("a change of a sent comment that is deleted comes back as a change", async () => {
