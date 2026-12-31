@@ -12,7 +12,7 @@ import { openWithOneTab } from "./fixtures/window.ts";
 import type { FeedbackLog } from "./generated/feedback-log.ts";
 import { memoryStorage } from "./memory-storage.ts";
 
-const fits = new Ajv2020({ allowUnionTypes: true, formats: { "date-time": true } }).compile(schema);
+const fits = new Ajv2020({ allowUnionTypes: true }).compile(schema);
 
 function exampleWith(path: string, change: (part: Record<string, unknown>) => void): unknown {
   const copy = structuredClone(example);

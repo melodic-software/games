@@ -30,6 +30,11 @@ function parsed(file: string): unknown {
   }
 }
 
+const { $defs } = schema;
+const schemaWithPossibleTimes = {
+  ...schema,
+  $defs: { ...$defs, time: { ...$defs.time, format: "possible" } },
+};
 const dayMilliseconds = 24 * 3_600_000;
 // Why: each new fact gets a time after the newest one. No time comes after the last that there is, and nothing could be sent any more.
 function isPossible(time: string): boolean {
@@ -50,9 +55,9 @@ export function readLog(path: string): readonly Fact[] {
   const checker = new Ajv2020({
     allowUnionTypes: true,
     verbose: true,
-    formats: { "date-time": isPossible },
+    formats: { possible: isPossible },
   });
-  if (!checker.validate<FeedbackLog>(schema, log)) {
+  if (!checker.validate<FeedbackLog>(schemaWithPossibleTimes, log)) {
     const wrongTime = checker.errors?.find(({ keyword }) => keyword === "format");
     if (wrongTime) {
       throw new NotUsable(
