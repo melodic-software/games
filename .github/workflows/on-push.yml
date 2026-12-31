@@ -1,0 +1,58 @@
+name: On Push
+on:
+  push:
+    branches: [trial/panel]
+permissions:
+  contents: read
+jobs:
+  test-panel:
+    name: ${{ matrix.browsers }} ${{ matrix.part }}
+    if: ${{ vars.WORKFLOWS_DISABLED != 'true' }}
+    runs-on: ${{ vars.RUNNER_ROLE_BUILD || 'ubuntu-24.04' }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        browsers: [chromium]
+        part: [1/4, 2/4, 3/4, 4/4]
+        include:
+          - browsers: chromium firefox webkit
+            part: 1/1
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: package.json
+          cache: npm
+      - name: Install packages
+        run: npm ci --ignore-scripts
+      - name: Install the browsers
+        env:
+          BROWSERS: ${{ matrix.browsers }}
+        run: |
+          read -ra all <<< "$BROWSERS"
+          npx playwright-core install --with-deps "${all[@]}"
+      - name: Test
+        working-directory: tools/screen-feedback
+        env:
+          PART: ${{ matrix.part }}
+          TRIAL_PICTURES: ${{ runner.temp }}/pictures
+        run: |
+          mkdir -p "$TRIAL_PICTURES"
+          if [ "$PART" = 1/1 ]; then
+            node --test --test-concurrency=3 node/ordinary-browsers.browser.test.ts node/trial-look.browser.test.ts
+          else
+            mapfile -t files < <(ls node/*.browser.test.ts | grep -v "ordinary-browsers\|trial-look")
+            node --test --test-concurrency=3 --test-shard="$PART" "${files[@]}"
+          fi
+      - name: Keep the pictures
+        if: ${{ !cancelled() && matrix.part == '1/1' }}
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: pictures
+          path: ${{ runner.temp }}/pictures
+          retention-days: 3
