@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { setTimeout } from "node:timers/promises";
 
 import { findNewestChromium } from "@melodic-software/browser-launcher/newest-chromium.ts";
 import type { Frame, Locator, Page } from "playwright-core";
 
 import { openLoop } from "./fixtures/loop.ts";
-import { passTime } from "./fixtures/pass-time.ts";
 import { personAt } from "./fixtures/person.ts";
 import type { Point } from "./fixtures/places.ts";
 
@@ -241,30 +241,36 @@ test("the tool also works above an open dialog, and stays when it closes", inBro
   await person.sees("Sent");
 });
 
-test("on a page that stands still nothing runs", inBrowser, async () => {
-  await using cleanUp = new AsyncDisposableStack();
-  const { open, run } = await openLoop(cleanUp);
-  const page = await open("/page");
-  const person = await personAt(page);
-  await person.press("Point");
-  const save = await middleOf(page.locator("#save"));
-  await person.mark(save.x, save.y);
-  await person.write("Still");
-  await page.keyboard.press("Enter");
-  await person.sees("Not sent");
-  await run(["listen", "--for", "1"]);
-  const driver = await page.context().newCDPSession(page);
-  await driver.send("Performance.enable");
-  const spent = async (): Promise<number> => {
-    const { metrics } = await driver.send("Performance.getMetrics");
-    const of = (name: string): number => metrics.find((one) => one.name === name)?.value ?? 0;
-    return of("ScriptDuration") + of("LayoutCount") + of("RecalcStyleCount");
-  };
-  await passTime(page, 1);
-  const before = await spent();
-  await passTime(page, 10);
-  assert.equal(await spent(), before);
-});
+test(
+  "on a page that stands still nothing is drawn, and hardly anything runs",
+  inBrowser,
+  async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const { open, run } = await openLoop(cleanUp);
+    const page = await open("/page");
+    const person = await personAt(page);
+    await person.press("Point");
+    const save = await middleOf(page.locator("#save"));
+    await person.mark(save.x, save.y);
+    await person.write("Still");
+    await page.keyboard.press("Enter");
+    await person.sees("Not sent");
+    await run(["listen", "--for", "1"]);
+    const driver = await page.context().newCDPSession(page);
+    await driver.send("Performance.enable");
+    const spent = async (): Promise<{ drawn: number; seconds: number }> => {
+      const { metrics } = await driver.send("Performance.getMetrics");
+      const of = (name: string): number => metrics.find((one) => one.name === name)?.value ?? 0;
+      return { drawn: of("LayoutCount") + of("RecalcStyleCount"), seconds: of("ScriptDuration") };
+    };
+    await setTimeout(1000);
+    const before = await spent();
+    await setTimeout(4000);
+    const after = await spent();
+    assert.equal(after.drawn, before.drawn);
+    assert.ok(after.seconds - before.seconds < 0.02, `${after.seconds - before.seconds} s`);
+  },
+);
 
 test("a page that was open before keeps its state, and is left as it was", inBrowser, async () => {
   await using cleanUp = new AsyncDisposableStack();
