@@ -25,11 +25,13 @@ async function waitForPidDead(pid: number, timeoutMs = 2_000): Promise<boolean> 
   return false;
 }
 
-function forceCleanupPid(pid: number): void {
+function killIfRunning(pid: number): void {
   try {
     process.kill(pid, "SIGKILL");
-  } catch {
-    // Why: process may have exited before cleanup.
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "ESRCH") {
+      throw error;
+    }
   }
 }
 
@@ -251,7 +253,7 @@ test("process-exec SIGKILLs lingering grandchild with ignored stdio even after l
     );
   } finally {
     if (!dead) {
-      forceCleanupPid(grandchildPid);
+      killIfRunning(grandchildPid);
     }
   }
 });
@@ -284,7 +286,7 @@ test("process-exec settles quickly with exitCode 0 when leader exits 0 while a s
     assert.equal(dead, true, `expected same-group grandchild PID ${grandchildPid} to be killed`);
   } finally {
     if (Number.isInteger(grandchildPid) && grandchildPid > 1) {
-      forceCleanupPid(grandchildPid);
+      killIfRunning(grandchildPid);
     }
   }
 });
@@ -316,7 +318,7 @@ test("process-exec settles quickly with exitCode 0 when leader exits 0 while a d
     assert.ok(Number.isInteger(grandchildPid) && grandchildPid > 1);
   } finally {
     if (Number.isInteger(grandchildPid) && grandchildPid > 1) {
-      forceCleanupPid(grandchildPid);
+      killIfRunning(grandchildPid);
     }
   }
 });
@@ -350,7 +352,7 @@ test("process-exec settles within bound when a setsid/detached grandchild inheri
     assert.ok(Number.isInteger(grandchildPid) && grandchildPid > 1);
   } finally {
     if (Number.isInteger(grandchildPid) && grandchildPid > 1) {
-      forceCleanupPid(grandchildPid);
+      killIfRunning(grandchildPid);
     }
   }
 });
@@ -402,7 +404,7 @@ test("process-exec tears down detached child process group on SIGINT, SIGTERM, a
     } finally {
       helper.kill("SIGKILL");
       if (childPid > 1) {
-        forceCleanupPid(childPid);
+        killIfRunning(childPid);
       }
     }
   }

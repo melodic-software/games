@@ -53,8 +53,8 @@ function portsNamedBy({ type, id, key, left, init, value, right }: Node): number
 }
 
 function nodesNamingPorts(path: string, source: string): Node[] {
-  // Why: reading a file into its nodes takes long, and few files have the word.
-  return isPortName(source) ? [...nodesIn(path, source)].map(({ node }) => node) : [];
+  const mentionsPort = isPortName(source);
+  return mentionsPort ? [...nodesIn(path, source)].map(({ node }) => node) : [];
 }
 
 /** Each port that a file claims, with the line of its first claim. */

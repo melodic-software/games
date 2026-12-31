@@ -26,7 +26,6 @@ func Save(dir string, record usage.Record) error {
 	if err != nil && !os.IsNotExist(err) {
 		return err
 	}
-	// Why: an idle session must not replace the newer document of another one.
 	documentPath := filepath.Join(dir, documentName)
 	if !hasNews(previous, record.Figures) && exists(documentPath) {
 		return nil
@@ -82,7 +81,6 @@ func hasNews(previous, current []byte) bool {
 	if json.Unmarshal(previous, &before) != nil || json.Unmarshal(current, &now) != nil {
 		return true
 	}
-	// Why: Claude Code drops a window when it resets, and what is left can be old.
 	for window, figures := range now {
 		if !bytes.Equal(before[window], figures) {
 			return true

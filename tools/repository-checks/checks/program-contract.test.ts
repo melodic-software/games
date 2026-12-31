@@ -10,7 +10,6 @@ const program = JSON.parse(
   readFileSync(join(house, "libraries/command-runtime/schemas/program.schema.json"), "utf8"),
 ) as { readonly properties: Record<string, unknown> };
 
-// Why: the runtime must validate programs without depending on repository checks.
 test("a program is described the same way to the toolbox and to the checks", () => {
   const { summary, start } = capability.properties;
   assert.deepEqual(program.properties, { summary, start });
