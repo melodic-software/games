@@ -209,34 +209,15 @@ test("harness.schema.json and parseHarnessDescriptor agree on every valid and in
       doc: { ...codex, headlessArgs: ["exec\x00bad"] },
       valid: false,
     },
-    {
-      label: "unknown extra property",
-      doc: { ...codex, extraField: true },
-      valid: false,
-    },
-    {
-      label: "malformed minVersion",
-      doc: { ...codex, minVersion: "v1.2" },
-      valid: false,
-    },
-    {
-      label: "valid minVersion",
-      doc: { ...codex, minVersion: "0.39.1" },
-      valid: true,
-    },
+    { label: "unknown extra property", doc: { ...codex, extraField: true }, valid: false },
+    { label: "malformed minVersion", doc: { ...codex, minVersion: "v1.2" }, valid: false },
+    { label: "valid minVersion", doc: { ...codex, minVersion: "0.39.1" }, valid: true },
     {
       label: "invalid isolationSettingsFile envVar",
-      doc: {
-        ...codex,
-        isolationSettingsFile: { envVar: "bad_var", content: {} },
-      },
+      doc: { ...codex, isolationSettingsFile: { envVar: "bad_var", content: {} } },
       valid: false,
     },
-    {
-      label: "empty versionArgs item",
-      doc: { ...codex, versionArgs: [""] },
-      valid: false,
-    },
+    { label: "empty versionArgs item", doc: { ...codex, versionArgs: [""] }, valid: false },
     {
       label: "valid workspaceIsolationUnverified boolean",
       doc: { ...codex, workspaceIsolationUnverified: true },
@@ -310,16 +291,8 @@ test("headless-agent-policy.schema.json and parseTrustedPolicy agree on every va
       doc: { binaryOverrides: { codex: "   " } },
       valid: false,
     },
-    {
-      label: "invalid defaultSandbox type",
-      doc: { defaultSandbox: ["read-only"] },
-      valid: false,
-    },
-    {
-      label: "out-of-range maxOutputBytes",
-      doc: { maxOutputBytes: 128 },
-      valid: false,
-    },
+    { label: "invalid defaultSandbox type", doc: { defaultSandbox: ["read-only"] }, valid: false },
+    { label: "out-of-range maxOutputBytes", doc: { maxOutputBytes: 128 }, valid: false },
   ];
 
   for (const item of cases) {
