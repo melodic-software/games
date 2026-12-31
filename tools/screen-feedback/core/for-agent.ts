@@ -1,4 +1,5 @@
 import { aboutOf } from "./about.ts";
+import { claimOf } from "./callout.ts";
 import { isOrigin } from "./compose.ts";
 import type { AgentSession } from "./contracts.ts";
 import { detailsOf } from "./details.ts";
@@ -41,6 +42,11 @@ export function forAgent(
   const known = knownComments({ state, unsent: [], numberedComments });
   const names = namesOf(numberedComments);
   const ids = new Map([...names].map(([id, { key }]) => [key, id]));
+  const claims = new Map(
+    facts.flatMap((fact) =>
+      fact.type === "explained" ? fact.callouts.map((one) => [one.id, claimOf(one)] as const) : [],
+    ),
+  );
   const idOf = (key: string): string | undefined => ids.get(key);
   const keyOf = (comment: string): string => names.get(comment)?.key ?? comment;
 
@@ -83,7 +89,7 @@ export function forAgent(
   const tellComment = (comment: Comment) => ({
     ...tellName(comment.id),
     words: wordsOf(comment),
-    about: aboutOf(comment),
+    about: aboutOf(comment, claims),
     ...tellPlace(comment),
     ...tellFiles(comment),
     ...tellSnapshots(comment),
@@ -94,18 +100,20 @@ export function forAgent(
     ...tellName(comment.id),
     status,
     words: wordsOf(comment),
-    about: aboutOf(comment),
+    about: aboutOf(comment, claims),
     ...tellPlace(comment),
   });
   function tellItem(item: Comment | Reply) {
+    const isWithdrawn = item["sf:status"] === "withdrawn" && { withdrawn: true };
     if (item.motivation === "commenting") {
-      return tellComment(item);
+      return { ...tellComment(item), ...isWithdrawn };
     }
     const about = known.get(item.target[0]);
     return {
       ...(about && tellShortly(about)),
       reply: wordsOf(item),
       ...tellFiles(item),
+      ...isWithdrawn,
     };
   }
   const tellMessage = ({ by, item }: Thread["messages"][number]) => ({
@@ -113,7 +121,7 @@ export function forAgent(
     words: wordsOf(item),
     ...(by === "person" && item.motivation === "replying" && tellFiles(item)),
     at: item.created,
-    ...(by === "agent" && { status: item["sf:status"] }),
+    ...(item["sf:status"] && { status: item["sf:status"] }),
   });
 
   return {

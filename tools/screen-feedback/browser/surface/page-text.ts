@@ -1,4 +1,6 @@
+import { type Fit, patternAlike } from "../../core/alike.ts";
 import type { TextQuoteSelector } from "../../core/generated/feedback-log.ts";
+import { key as pressedKey } from "./things.ts";
 
 const masked = "input, textarea, select, script, style, noscript, template, [data-private]";
 export const alsoTyped = `${masked}, [contenteditable]:not([contenteditable="false" i])`;
@@ -6,6 +8,7 @@ export const alsoTyped = `${masked}, [contenteditable]:not([contenteditable="fal
 interface TextHere {
   readonly node: Text;
   readonly holders: readonly Element[];
+  readonly isAfterBreak: boolean;
 }
 interface Piece extends TextHere {
   readonly start: number;
@@ -21,8 +24,16 @@ const withSingleSpaces = (text: string, isAfterSpace: boolean): string => {
   const single = text.replaceAll(/\s+/g, " ");
   return isAfterSpace ? single.trimStart() : single;
 };
-const isInline = ({ parentElement }: Text): boolean =>
-  parentElement !== null && getComputedStyle(parentElement).display.startsWith("inline");
+const isInline = (element: Element): boolean =>
+  /^(?:inline|contents)/.test(getComputedStyle(element).display) && !element.matches(pressedKey);
+
+function* aroundUpTo(node: Node, other: Node): Generator<Element> {
+  for (let at = node.parentElement; at && !at.contains(other); at = at.parentElement) {
+    yield at;
+  }
+}
+const areInOneLine = (one: Text, other: Text): boolean =>
+  [...aroundUpTo(one, other), ...aroundUpTo(other, one)].every(isInline);
 
 function* textsIn(
   root: Node,
@@ -40,14 +51,19 @@ function* textsIn(
       if (element.matches(hidden)) {
         return NodeFilter.FILTER_REJECT;
       }
-      return element.shadowRoot ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP;
+      return element.shadowRoot || element.localName === "br"
+        ? NodeFilter.FILTER_ACCEPT
+        : NodeFilter.FILTER_SKIP;
     },
   );
+  let isAfterBreak = false;
   while (reader.nextNode()) {
     const node = reader.currentNode;
     if (node instanceof Text) {
-      yield { node, holders };
-    } else if (node instanceof Element && node.shadowRoot) {
+      yield { node, holders, isAfterBreak };
+    }
+    isAfterBreak = node instanceof HTMLBRElement;
+    if (node instanceof Element && node.shadowRoot) {
       yield* textsIn(node.shadowRoot, hidden, [...holders, node]);
     }
   }
@@ -56,22 +72,24 @@ function* textsIn(
 function readPieces(hidden: string): { readonly page: string; readonly pieces: readonly Piece[] } {
   const pieces: Piece[] = [];
   let page = "";
-  let isAfterSpace = true;
   let before: Text | undefined;
-  for (const { node, holders } of textsIn(document.body, hidden)) {
+  let lastLetter = " ";
+  for (const { node, holders, isAfterBreak } of textsIn(document.body, hidden)) {
+    const isAfterSpace = lastLetter === " ";
     const text = withSingleSpaces(node.data, isAfterSpace);
-    const isApart: boolean = !isAfterSpace && before !== undefined && !text.startsWith(" ");
-    const gap: string = isApart && !(isInline(before as Text) && isInline(node)) ? " " : "";
-    page += gap;
+    const isJoined = !isAfterSpace && before && !text.startsWith(" ");
+    const space = isJoined && (isAfterBreak || !areInOneLine(before as Text, node)) ? " " : "";
+    page += space;
     pieces.push({
       node,
       holders,
+      isAfterBreak,
       start: page.length,
       end: page.length + text.length,
       isAfterSpace,
     });
     page += text;
-    isAfterSpace = gap + text === "" ? isAfterSpace : (gap + text).endsWith(" ");
+    lastLetter = (lastLetter + space + text).slice(-1);
     before = node;
   }
   return { page, pieces };
@@ -100,18 +118,28 @@ export function readPage(hidden = masked) {
     const from = start + text.length - text.trimStart().length;
     return text.trim() === "" ? undefined : { start: from, end: from + text.trim().length };
   }
+  const wordsAt = new Map<Node, Part>();
+  for (const { node, holders, start, end } of pieces) {
+    for (const at of [node, ...holders]) {
+      wordsAt.set(at, { start: wordsAt.get(at)?.start ?? start, end });
+    }
+  }
   const parts = new Map<Element, Part | undefined>();
   function partOf(element: Element): Part | undefined {
     if (!parts.has(element)) {
-      const own = pieces.filter(
-        ({ node, holders }) =>
-          element.contains(node) || holders.some((holder) => element.contains(holder)),
-      );
-      const [first, last] = [own[0], own.at(-1)];
-      parts.set(element, first && last && trimmed(first.start, last.end));
+      const reader = document.createTreeWalker(element);
+      let [start, end] = [Number.POSITIVE_INFINITY, 0];
+      for (let node: Node | null = element; node; node = reader.nextNode()) {
+        const own = wordsAt.get(node);
+        start = Math.min(start, own?.start ?? start);
+        end = Math.max(end, own?.end ?? end);
+      }
+      parts.set(element, start < end ? trimmed(start, end) : undefined);
     }
     return parts.get(element);
   }
+  const nodesIn = ({ start, end }: Part): Text[] =>
+    pieces.filter((piece) => piece.end > start && piece.start < end).map(({ node }) => node);
   function partIn(range: Range): Part | undefined {
     const own = pieces.filter(({ node }) => range.intersectsNode(node));
     const [first, last] = [own[0], own.at(-1)];
@@ -126,7 +154,14 @@ export function readPage(hidden = masked) {
       )
     );
   }
-  function find({ prefix = "", exact, suffix = "" }: TextQuoteSelector): Part | undefined {
+  function find(quote: TextQuoteSelector, fit: Fit = "same"): Part | undefined {
+    if (fit === "alike") {
+      const [one, ...others] = page.matchAll(patternAlike(quote, "g"));
+      return one && others.length === 0
+        ? { start: one.index, end: one.index + one[0].length }
+        : undefined;
+    }
+    const { prefix = "", exact, suffix = "" } = quote;
     const whole = prefix + exact + suffix;
     const at = page.indexOf(whole);
     const start = at + prefix.length;
@@ -145,6 +180,6 @@ export function readPage(hidden = masked) {
     range.setEnd(last.node, offsetIn(last, end - 1) + 1);
     return range;
   }
-  return { page, partOf, partIn, find, rangeOf };
+  return { page, partOf, partIn, nodesIn, find, rangeOf };
 }
 export type PageText = ReturnType<typeof readPage>;

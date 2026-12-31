@@ -1,8 +1,9 @@
 import { newIdAlsoOnPlainHttp, timeNow } from "../../core/annotation.ts";
-import type { Box, FrameMark } from "../../core/contracts.ts";
+import type { FrameMark } from "../../core/contracts.ts";
 import type { Details } from "../../core/details.ts";
 import type { Comment, Snapshot } from "../../core/generated/feedback-log.ts";
 import { Refused } from "../../core/refused.ts";
+import type { Box } from "../../core/shapes.ts";
 import type { DocumentSession, UnstoredFile } from "../../core/wire.ts";
 import { addressHere } from "../surface/describe.ts";
 

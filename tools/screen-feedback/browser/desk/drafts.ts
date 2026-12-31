@@ -1,12 +1,20 @@
+import { asNew } from "../../core/annotation.ts";
 import {
   hasMark,
   isWorthKeeping,
+  isWorthSending,
   joinedBy,
+  type Mark,
+  markIn,
   saysSomething,
   withMark,
+  withMarkChanged,
+  withMarksOf,
   withoutLastMark,
 } from "../../core/compose.ts";
 import type { FrameMark, MovedMark, Where } from "../../core/contracts.ts";
+import { withDetailsBefore, withSameLeftOut } from "../../core/details.ts";
+import { contentOf, type Edit } from "../../core/edit.ts";
 import {
   attachmentsOf,
   filesOf,
@@ -16,11 +24,11 @@ import {
   withMissing,
   withoutFiles,
 } from "../../core/files.ts";
-import type { Comment, Reply, Snapshot } from "../../core/generated/feedback-log.ts";
+import type { Comment, Reply, Snapshot, Target } from "../../core/generated/feedback-log.ts";
 import { Refused } from "../../core/refused.ts";
 import type { DocumentSession, LeftBehind, UnstoredFile } from "../../core/wire.ts";
 import { withWords, wordsOf } from "../../core/words.ts";
-import type { Draft, Drafts } from "../slice.ts";
+import { type Draft, type Drafts, isAboutPage } from "../slice.ts";
 import { word } from "../strings.ts";
 import type { Pictures } from "./pictures.ts";
 
@@ -28,70 +36,145 @@ interface Given {
   readonly session: DocumentSession;
   readonly pictures: Pictures;
   readonly kept: (id: string) => Comment | Reply | undefined;
+  readonly sent: (item: Comment | Reply) => Comment | Reply | undefined;
   readonly isLost: () => boolean;
   readonly explain: (error: unknown) => string;
   readonly changed: () => void;
 }
 interface OwnDrafts extends Drafts {
-  hearKept(): void;
   mark(made: FrameMark): void;
   moved(moved: MovedMark): boolean;
-  adopt(left: LeftBehind): void;
+  isWanted(item: Comment | Reply): boolean;
+  adopt(left: Pick<LeftBehind, "unsaved" | "unstored">): void;
   pending(id: string): Promise<Blob> | undefined;
+  resume(writing: Edit): Comment | Reply | undefined;
+  follow(): void;
   bringBack(): void;
   leftBehind(): LeftBehind;
 }
 
+const targetsOf = (item: Comment | Reply): readonly Target[] =>
+  item.motivation === "commenting" ? item.target : [];
+
+type Drawn = Mark["target"] & { readonly state: Snapshot };
+interface Step {
+  readonly item: Comment | Reply;
+  readonly before: Comment | Reply | undefined;
+  readonly sentThen: string | undefined;
+}
+
 export function openDrafts(given: Given): OwnDrafts {
-  const { session, pictures, kept, isLost, explain, changed } = given;
+  const { session, pictures, kept, sent, isLost, explain, changed } = given;
   const unsaved = new Map<string, Comment | Reply>();
   const unstored = new Map<string, UnstoredFile>();
   const filesWhenSaved = new WeakMap<Comment | Reply, number>();
+  const storedAs = new Map<string, string>();
+  const copies = new Set<string>();
   let draft: Draft | undefined;
   let lastClosed: Draft | undefined;
+  let toShow: Draft | undefined;
+  let sentBefore: string | undefined;
   let saving: Promise<void> | undefined;
   let savingWords: Promise<void> | undefined;
-  let hasFailed = false;
+  let onItsWay: Comment | Reply | undefined;
+  const mayReturn = new Set<Comment | Reply>();
+  const lost = new Map<string, NoPicture>();
+  let failed: ReadonlySet<string> = new Set();
   let waitsFor: "mark" | "area" | undefined;
+  let told = 0;
   const lastWhere = new Map<string, Where>();
-  let lastKept: Comment | Reply | undefined;
+  const added = new Set<string>();
+  const begunByMark = new Set<string>();
+  const deleted = new Set<string>();
+  const deletions = new Map<string, Promise<void>>();
+  let steps: readonly Step[] = [];
+  let timesBegun = 0;
 
+  const isWanted = (item: Comment | Reply): boolean =>
+    !deleted.has(item.id) && (isWorthKeeping(item) || (added.has(item.id) && isWorthSending(item)));
+  const isChanged = (item: Comment | Reply): boolean => contentOf(item) !== storedAs.get(item.id);
+  const asStoredNow = <One extends Comment | Reply>(item: One): One =>
+    withMissing(item, unstored, "unfinished");
+  const editOf = (item: Comment | Reply): Edit => basedOnStored(asStoredNow(item));
+  function basedOnStored(item: Comment | Reply): Edit {
+    const basedOn = storedAs.get(item.id);
+    return { item, ...(basedOn !== undefined && { basedOn }) };
+  }
+  function learnFrom({ item, basedOn }: Edit): void {
+    if (basedOn !== undefined) {
+      storedAs.set(item.id, basedOn);
+    }
+  }
+  function learnIfAdded(unsent: Comment | Reply | undefined): void {
+    if (unsent && !isWorthKeeping(unsent)) {
+      added.add(unsent.id);
+    }
+  }
+  function tellUnsaved(): void {
+    const closed = [...unsaved.values()].filter(({ id }) => id !== draft?.item.id);
+    if (closed.length + told > 0) {
+      told = closed.length;
+      session.setUnsaved(closed.map(editOf));
+    }
+  }
   function set(next: Draft | undefined): void {
     if (next?.item.id !== draft?.item.id) {
       waitsFor = undefined;
-      lastKept = next && kept(next.item.id);
+      sentBefore = next && contentOf(sent(next.item));
     }
-    draft = next;
-    dropUnnamed();
-    tellWriting();
+    if (toShow?.item.id === next?.item.id) {
+      toShow = undefined;
+    }
+    draft = next && { ...next, item: withoutLost(next.item) };
+    deleted.delete(next?.item.id ?? "");
+    tellHeld();
     changed();
   }
-  function tellWriting(): void {
-    session.setWriting(draft && { item: asStoredNow(draft.item) });
+  function tellHeld(): void {
+    tellUnsaved();
+    session.setWriting(draft && editOf(draft.item));
   }
-  const items = (): (Comment | Reply)[] => [...unsaved.values(), ...(draft ? [draft.item] : [])];
   function dropUnnamed(): void {
-    const named = new Set(items().flatMap(filesOf));
+    const items = [
+      ...unsaved.values(),
+      ...mayReturn,
+      ...steps.flatMap(({ item, before }) => [item, before ?? []].flat()),
+      ...(draft ? [draft.item] : []),
+    ];
+    const named = new Set(items.flatMap(filesOf));
     for (const id of [...unstored.keys()].filter((one) => !named.has(one))) {
       unstored.delete(id);
     }
   }
 
-  const asStoredNow = <One extends Comment | Reply>(item: One): One =>
-    withMissing(item, unstored, "unfinished");
-  async function saveWords(item: Comment | Reply): Promise<void> {
-    const saved = asStoredNow(item);
-    await session.keep(saved);
-    filesWhenSaved.set(item, filesOf(saved).length);
-    if (saved === item && unsaved.get(item.id) === item) {
+  async function saveWords(item: Comment | Reply): Promise<boolean> {
+    const edit = editOf(item);
+    onItsWay = edit.item;
+    try {
+      await session.keep(edit);
+    } catch (error) {
+      if (error instanceof Refused && error.reason === "changed-elsewhere") {
+        keepBoth(unsaved.get(item.id));
+        return true;
+      }
+      return false;
+    }
+    storedAs.set(item.id, contentOf(edit.item));
+    filesWhenSaved.set(item, filesOf(edit.item).length);
+    if (edit.item === item && unsaved.get(item.id) === item) {
       unsaved.delete(item.id);
     }
+    return true;
   }
   async function saveFile(id: string, { name, content }: UnstoredFile): Promise<void> {
     let why: unknown;
     const file = await readable(content).catch((error: unknown) => {
       why = error;
     });
+    dropUnnamed();
+    if (!unstored.has(id)) {
+      return;
+    }
     const isStored = file
       ? await session.keepFile(id, { name, content: file }).then(() => true, isRefused)
       : false;
@@ -100,68 +183,106 @@ export function openDrafts(given: Given): OwnDrafts {
       return;
     }
     unstored.delete(id);
-    tellWriting();
+    tellHeld();
   }
   function leaveOut(id: string, why: unknown): void {
     unstored.delete(id);
-    const gone = { has: (one: string) => one === id };
-    const noPicture = reasonIn(why);
-    const without = <One extends Comment | Reply>(item: One): One =>
-      withMissing(item, gone, noPicture);
+    lost.set(id, reasonIn(why));
     for (const item of unsaved.values()) {
-      unsaved.set(item.id, without(item));
+      unsaved.set(item.id, withoutLost(item));
     }
     if (draft) {
-      set({ ...draft, item: without(draft.item) });
+      set(draft);
     }
   }
-  async function saveAllWords(): Promise<void> {
-    for (let item = nextWords(); item; item = nextWords()) {
-      await saveWords(item);
-    }
-  }
-  const nextWords = (): Comment | Reply | undefined =>
-    [...unsaved.values()].find(
-      (one) => filesWhenSaved.get(one) !== filesOf(withoutFiles(one, unstored)).length,
+  const withoutLost = <One extends Comment | Reply>(item: One): One =>
+    [...lost].reduce(
+      (left, [id, why]) => withMissing(left, { has: (one) => one === id }, why),
+      item,
     );
-  function savesWords(): Promise<void> {
-    savingWords ??= saveAllWords().finally(() => {
-      savingWords = undefined;
-    });
-    return savingWords;
+  const nextWords = (refused?: ReadonlySet<Comment | Reply>): Comment | Reply | undefined =>
+    [...unsaved.values()].find(
+      (one) =>
+        !refused?.has(one) &&
+        filesWhenSaved.get(one) !== filesOf(withoutFiles(one, unstored)).length,
+    );
+  async function saveAllWords(first: Comment | Reply): Promise<void> {
+    const refused = new Set<Comment | Reply>();
+    for (let item: typeof first | undefined = first; item; item = nextWords(refused)) {
+      if (!(await saveWords(item))) {
+        refused.add(item);
+      }
+    }
+    failed = new Set([...refused].map(({ id }) => id));
+    savingWords = undefined;
+    onItsWay = undefined;
+    changed();
+  }
+  async function savesWords(): Promise<void> {
+    const first = nextWords();
+    if (!savingWords && first) {
+      savingWords = saveAllWords(first);
+    }
+    await savingWords;
   }
   async function saveAll(): Promise<void> {
     try {
       await savesWords();
-      for (let [file] = unstored; file; [file] = unstored) {
-        await saveFile(...file);
+      for (let [file] = unstored; file ?? savingWords; [file] = unstored) {
+        await (file && saveFile(...file));
         await savesWords();
       }
-      hasFailed = false;
-      changed();
     } catch {
-      hasFailed = true;
-      bringBack();
-    } finally {
-      saving = undefined;
+      failed = new Set(unsaved.keys());
     }
+    saving = undefined;
+    bringBack();
   }
   function save(): void {
-    savesWords().catch(() => undefined);
+    void savesWords();
     saving ??= saveAll();
   }
-  function keep(item: Comment | Reply): void {
+  function keepBoth(mine: Comment | Reply | undefined): void {
+    unsaved.delete(mine?.id ?? "");
+    if (!mine || !isWanted(mine)) {
+      return;
+    }
+    const copy = asNew(mine);
+    copies.add(copy.id);
+    unsaved.set(copy.id, copy);
+    if (added.has(mine.id)) {
+      added.add(copy.id);
+    }
+    if (draft?.item.id === mine.id) {
+      set({ ...draft, item: copy });
+    } else {
+      toShow = { ...(lastClosed?.item.id === mine.id && lastClosed), item: copy };
+    }
+  }
+  function keep(given: Comment | Reply): void {
+    const item = withoutLost(given);
     unsaved.set(item.id, item);
     filesWhenSaved.delete(item);
     save();
   }
   function bringBack(): void {
-    if (!draft && lastClosed && unsaved.has(lastClosed.item.id)) {
-      set(lastClosed);
+    tellUnsaved();
+    const isOnTheWay = saving !== undefined && !isLost();
+    if (draft || isOnTheWay) {
+      changed();
+      return;
+    }
+    const items = [...unsaved.values()];
+    const item = items.find(({ id }) => id !== lastClosed?.item.id) ?? items[0];
+    const next = toShow ?? (item && { ...(lastClosed?.item.id === item.id && lastClosed), item });
+    toShow = undefined;
+    if (next) {
+      set(next);
     } else {
       changed();
     }
   }
+
   function change(next: Draft): void {
     let { item } = next;
     if (item.motivation === "commenting" && !hasMark(item) && saysSomething(item)) {
@@ -171,7 +292,7 @@ export function openDrafts(given: Given): OwnDrafts {
       }
     }
     set({ ...next, item });
-    if (saysSomething(item) || kept(item.id)) {
+    if (isWanted(item) || kept(item.id)) {
       keep(item);
     }
   }
@@ -183,74 +304,231 @@ export function openDrafts(given: Given): OwnDrafts {
     return snapshot;
   }
 
+  function follow(): void {
+    if (!draft || unsaved.has(draft.item.id) || isChanged(draft.item)) {
+      return;
+    }
+    const { item } = draft;
+    const unsent = kept(item.id);
+    const stored = unsent ?? sent(item);
+    const wasSent = !unsent && contentOf(sent(item)) !== sentBefore;
+    if (!stored || wasSent || stored["sf:status"] === "withdrawn") {
+      set(undefined);
+      bringBack();
+    } else if (isChanged(stored)) {
+      learnIfAdded(unsent);
+      storedAs.set(item.id, contentOf(stored));
+      set({ ...draft, item: stored });
+    }
+  }
+
+  function drop(item: Comment | Reply): Promise<void> {
+    const deletion = dropNow(item);
+    deletions.set(item.id, deletion);
+    return deletion;
+  }
+  async function dropNow(item: Comment | Reply): Promise<void> {
+    const known = editOf(item);
+    const own = onItsWay?.id === item.id ? contentOf(onItsWay) : undefined;
+    mayReturn.add(item);
+    unsaved.delete(item.id);
+    try {
+      await savingWords;
+      const isOwnStored = own !== undefined && storedAs.get(item.id) === own;
+      await session.drop(isOwnStored ? editOf(item) : known);
+    } finally {
+      mayReturn.delete(item);
+    }
+  }
   async function leave(last: Draft): Promise<boolean> {
     const { item } = last;
     lastClosed = last;
-    const isEmptied = !isWorthKeeping(item);
-    if (isEmptied) {
-      unsaved.delete(item.id);
-      dropUnnamed();
+    if (isWanted(item)) {
+      if (isChanged(item) || unsaved.has(item.id)) {
+        keep(item);
+      }
+      await saving;
+    } else {
+      try {
+        await drop(item);
+      } catch {
+        failed = new Set([...failed, item.id]);
+        deleted.delete(item.id);
+        if (!draft) {
+          set(last);
+        }
+        return false;
+      }
     }
-    await saving;
-    if (isEmptied && kept(item.id)) {
-      await session.drop(item.id);
-    }
+    bringBack();
     return !unsaved.has(item.id);
   }
   async function close(): Promise<boolean> {
     const last = draft;
     if (!last) {
       await saving;
+      bringBack();
       return unsaved.size === 0;
     }
-    if (isLost() && unsaved.has(last.item.id) && isWorthKeeping(last.item)) {
+    if (isLost() && unsaved.has(last.item.id) && isWanted(last.item)) {
       return false;
     }
     set(undefined);
     return leave(last);
   }
 
+  function begin(next: Draft): void {
+    const unsent = kept(next.item.id);
+    const item = unsaved.get(next.item.id) ?? unsent ?? next.item;
+    if (draft?.item.id !== item.id) {
+      void close();
+      learnIfAdded(unsent);
+      if ([unsent, sent(item)].some((one) => contentOf(one) === contentOf(item))) {
+        storedAs.set(item.id, contentOf(item));
+      }
+      set({ ...next, item });
+      if (isWanted(item) && isChanged(item)) {
+        keep(item);
+      }
+    }
+  }
+
+  const noteStep = (item: Comment | Reply, before = draft?.item): void => {
+    steps = [
+      ...steps,
+      {
+        item,
+        before: before?.id === item.id ? before : undefined,
+        sentThen: contentOf(sent(item)),
+      },
+    ];
+  };
+  const current = (id: string): Comment | Reply | undefined =>
+    draft?.item.id === id ? draft.item : (unsaved.get(id) ?? kept(id));
+  function lastStep(): Step | undefined {
+    steps = steps.filter(({ item, sentThen }) => contentOf(sent(item)) === sentThen);
+    const open = steps.filter(({ item: { id } }) => deleted.has(id) || current(id) !== undefined);
+    const own = open.findLast(({ item }) => item.id === draft?.item.id);
+    return own ?? (draft && !isAboutPage(draft) ? undefined : open.at(-1));
+  }
+  const markedDraft = (): Comment | undefined =>
+    draft?.item.motivation === "commenting" && hasMark(draft.item) ? draft.item : undefined;
+  function shownAt(item: Comment | Reply, id = targetsOf(item).at(-1)?.id): Draft {
+    const where = lastWhere.get(id ?? "");
+    return { item, ...(id !== undefined && { target: id }), ...(where && { where }) };
+  }
+  function setMarks(item: Comment, target?: string): void {
+    if (!hasMark(item) && !isWanted(item)) {
+      deleted.add(item.id);
+      set(undefined);
+      void leave({ item });
+      return;
+    }
+    change(shownAt(item, target));
+  }
+  const whereOf = ({ box, arrow }: Where): Where => ({ box, ...(arrow && { arrow }) });
+  function drawnNow(joined: Comment | undefined, made: Omit<FrameMark, "gesture">): Drawn {
+    const { box: _box, arrow: _arrow, ...drawn } = made;
+    return { ...made.mark.target, state: beginSnapshot(joined, drawn) };
+  }
+  function changeMark(editing: Comment, { gesture: _, ...made }: FrameMark): void {
+    const { id } = made.mark.target;
+    if (editing.target.some((one) => one.id === id)) {
+      const changed = withDetailsBefore(drawnNow(editing, made), editing);
+      lastWhere.set(id, whereOf(made));
+      noteStep(editing);
+      setMarks(withMarkChanged(editing, changed), id);
+      save();
+    }
+  }
+  function addMark(
+    editing: Comment | undefined,
+    { gesture: _, ...made }: FrameMark,
+    how: Parameters<typeof joinedBy>[1],
+  ): void {
+    const target = drawnNow(joinedBy(editing, how), made);
+    const comment = withMark(editing, { ...made.mark, target }, how);
+    const { id: marked } = markIn(comment, target) ?? target;
+    const where = whereOf(made);
+    lastWhere.set(marked, where);
+    if (comment !== editing) {
+      noteStep(comment);
+    }
+    if (comment.id !== editing?.id) {
+      begunByMark.add(comment.id);
+    }
+    const last = draft;
+    waitsFor = undefined;
+    change({ item: comment, target: marked, where });
+    save();
+    if (last && last.item.id !== comment.id) {
+      void leave(last);
+    }
+  }
+  async function bringBackDeleted({ item: { id }, before }: Step): Promise<void> {
+    if (before) {
+      await deletions.get(id)?.catch(() => undefined);
+      const stored = contentOf(sent(before));
+      if (stored === undefined) {
+        storedAs.delete(id);
+      } else {
+        storedAs.set(id, stored);
+      }
+      begin(shownAt(before));
+    }
+  }
+  const isAttaching = (): boolean =>
+    draft !== undefined && attachmentsOf(draft.item).some(({ id }) => unstored.has(id));
+  function aboutDraft(): readonly string[] {
+    const missing = draft?.item["sf:missing"] ?? [];
+    return [
+      ...(draft && copies.has(draft.item.id) ? [word("write.changedElsewhere")] : []),
+      ...(missing.length > 0 ? [word("write.missing", { names: missing.join(", ") })] : []),
+      ...(isAttaching() ? [word("write.keepsFile")] : []),
+    ];
+  }
+  async function deliver(last: Draft): Promise<string | undefined> {
+    const { item } = last;
+    try {
+      await session.send([item.id]);
+    } catch (error) {
+      if (!draft) {
+        set({ ...last, item: unsaved.get(item.id) ?? kept(item.id) ?? item });
+      }
+      return explain(error);
+    }
+    if (draft?.item.id === item.id && !unsaved.has(item.id) && !kept(item.id)) {
+      set(undefined);
+    }
+    bringBack();
+    return undefined;
+  }
+
+  function deleteUnsent(): void {
+    if (draft) {
+      const { item } = draft;
+      noteStep(item);
+      deleted.add(item.id);
+      void close();
+    }
+  }
+  const isOnlyMarked = (item: Comment | Reply): boolean =>
+    begunByMark.has(item.id) && !saysSomething(item) && item["sf:missing"] === undefined;
+
   return {
     now: () => draft,
     trouble() {
-      const isAttaching = (draft ? attachmentsOf(draft.item) : []).some(({ id }) =>
-        unstored.has(id),
-      );
-      if (isLost() && (unsaved.size > 0 || isAttaching)) {
+      if (isLost() && (unsaved.size > 0 || isAttaching())) {
         return word("write.notConnected");
       }
-      if (hasFailed && unsaved.size > 0) {
-        return word("write.notKept");
-      }
-      const missing = draft?.item["sf:missing"] ?? [];
-      return [
-        ...(missing.length > 0 ? [word("write.missing", { names: missing.join(", ") })] : []),
-        ...(isAttaching ? [word("write.keepsFile")] : []),
-      ].join(" ");
-    },
-    hearKept() {
-      const now = draft && kept(draft.item.id);
-      if (!draft || !now || now === lastKept) {
-        return;
-      }
-      const isUntouched =
-        lastKept !== undefined && !unsaved.has(now.id) && isSameButForTime(draft.item, lastKept);
-      lastKept = now;
-      if (isUntouched && !isSameButForTime(draft.item, now)) {
-        set({ ...draft, item: now });
-      }
+      return draft && failed.has(draft.item.id) ? word("write.notKept") : aboutDraft().join(" ");
     },
     begin(next) {
-      const { item } = next;
-      if (draft?.item.id !== item.id) {
-        void close();
-        set(next);
-        const stored = kept(item.id);
-        if (saysSomething(item) && (!stored || wordsOf(stored) !== wordsOf(item))) {
-          keep(item);
-        }
-      }
+      begin(next);
+      timesBegun += 1;
+      changed();
     },
+    timesBegun: () => timesBegun,
     write(words) {
       if (!draft || words === wordsOf(draft.item)) {
         return;
@@ -286,33 +564,44 @@ export function openDrafts(given: Given): OwnDrafts {
       changed();
     },
     waitsFor: () => (draft ? waitsFor : undefined),
-    undoMark() {
-      if (draft?.item.motivation !== "commenting" || !hasMark(draft.item)) {
+    hasUnsent: () =>
+      draft !== undefined &&
+      isWorthSending(draft.item) &&
+      contentOf(draft.item) !== contentOf(sent(draft.item)),
+    canUndo: () => lastStep() !== undefined || markedDraft() !== undefined,
+    async undo() {
+      const step = lastStep();
+      const marked = markedDraft();
+      if (!step) {
+        if (marked) {
+          setMarks(withoutLastMark(marked));
+        }
         return;
       }
-      const item = withoutLastMark(draft.item);
-      const last = item.target.at(-1);
-      const where = last && lastWhere.get(last.id);
-      if (!hasMark(item) && !isWorthKeeping(item)) {
-        draft = { ...draft, item };
-        void close();
-        return;
+      steps = steps.filter((one) => one !== step);
+      const { id } = step.item;
+      const now = current(id);
+      if (deleted.has(id) || !now) {
+        await bringBackDeleted(step);
+      } else if (now.motivation === "commenting" && step.before?.motivation !== "replying") {
+        begin({ item: now });
+        setMarks(withSameLeftOut(withMarksOf(now, step.before), now));
       }
-      change({ item, ...(last && { target: last.id }), ...(where && { where }) });
     },
-    mark({ mark, gesture, box, arrow, ...drawn }) {
-      const where = { box, ...(arrow && { arrow }) };
-      lastWhere.set(mark.target.id, where);
+    clearMarks() {
+      const marked = markedDraft();
+      if (marked) {
+        noteStep(marked);
+        setMarks(withMarksOf(marked, undefined));
+      }
+    },
+    deleteUnsent,
+    mark(made) {
       const editing = draft?.item.motivation === "commenting" ? draft.item : undefined;
-      const how = { isJoining: gesture.isJoining || waitsFor === "mark" };
-      const state = beginSnapshot(joinedBy(editing, how), { mark, ...drawn });
-      const comment = withMark(editing, { ...mark, target: { ...mark.target, state } }, how);
-      const last = draft;
-      waitsFor = undefined;
-      change({ item: comment, target: mark.target.id, where });
-      save();
-      if (last && last.item.id !== comment.id) {
-        void leave(last);
+      if (!("isChange" in made.gesture)) {
+        addMark(editing, made, { isJoining: made.gesture.isJoining || waitsFor === "mark" });
+      } else if (editing) {
+        changeMark(editing, made);
       }
     },
     moved({ target, ...where }) {
@@ -324,49 +613,88 @@ export function openDrafts(given: Given): OwnDrafts {
       return true;
     },
     close,
+    dismiss() {
+      if (draft && isOnlyMarked(draft.item)) {
+        deleteUnsent();
+      } else {
+        void close();
+      }
+    },
+    add() {
+      if (draft) {
+        added.add(draft.item.id);
+        begunByMark.delete(draft.item.id);
+      }
+      return close();
+    },
+    isWanted,
+    async areKept(id) {
+      await saving;
+      return id === undefined ? unsaved.size === 0 : !unsaved.has(id);
+    },
+    async discard(id) {
+      const item = unsaved.get(id) ?? kept(id);
+      if (draft?.item.id === id) {
+        set(undefined);
+      }
+      await (item && drop(item));
+      bringBack();
+    },
     async send() {
       const last = draft;
-      if (!last) {
+      if (!last || contentOf(last.item) === contentOf(sent(last.item))) {
+        await close();
         return undefined;
       }
       const { item } = last;
-      keep(item);
+      const copiesBefore = copies.size;
+      if (isChanged(item)) {
+        keep(item);
+      }
       if (isLost()) {
         return undefined;
       }
       lastClosed = last;
       set(undefined);
       await saving;
-      if (unsaved.has(item.id)) {
-        return undefined;
-      }
-      try {
-        await session.send([item.id]);
-      } catch (error) {
-        if (!draft) {
-          set({ ...last, item: kept(item.id) ?? item });
-        }
-        return explain(error);
-      }
-      if (draft?.item.id === item.id && !unsaved.has(item.id) && !kept(item.id)) {
-        set(undefined);
-      }
-      return undefined;
+      const isHeldUp = unsaved.has(item.id) || copies.size > copiesBefore;
+      return isHeldUp ? undefined : deliver(last);
+    },
+    async sendAll(sendable) {
+      await close();
+      const isOnlyHere = (id: string): boolean => unsaved.has(id) || draft?.item.id === id;
+      await session.send(sendable().filter((id) => !isOnlyHere(id)));
     },
     latest: <One extends Comment | Reply>(item: One) => (unsaved.get(item.id) as One) ?? item,
     adopt(left) {
       for (const [id, file] of left.unstored) {
         unstored.set(id, file);
       }
-      for (const item of left.unsaved) {
-        keep(item);
+      told += left.unsaved.length;
+      for (const one of left.unsaved) {
+        learnFrom(one);
+        keep(one.item);
       }
     },
+    resume(writing) {
+      learnFrom(writing);
+      const { item } = writing;
+      const unsent = kept(item.id);
+      const wasSent = !unsent && contentOf(item) === contentOf(sent(item));
+      if (!isChanged(item) || wasSent) {
+        return unsent;
+      }
+      if (unsent || isWanted(item)) {
+        keep(item);
+      }
+      return item;
+    },
+    follow,
     bringBack,
     leftBehind: () => ({
-      unsaved: [...unsaved.values()],
+      unsaved: [...unsaved.values()].map(basedOnStored),
       unstored,
-      ...(draft && { writing: { item: draft.item } }),
+      ...(draft && { writing: basedOnStored(draft.item) }),
     }),
   };
 }
@@ -386,9 +714,6 @@ const reasonsOfCamera: readonly NoPicture[] = [
 ];
 const reasonIn = (why: unknown): NoPicture =>
   reasonsOfCamera.find((one) => why instanceof Refused && why.about === one) ?? "failed";
-const isSameButForTime = (one: Comment | Reply, other: Comment | Reply): boolean =>
-  JSON.stringify({ ...one, modified: undefined }) ===
-  JSON.stringify({ ...other, modified: undefined });
 function isRefused(error: unknown): false {
   if (error instanceof Refused) {
     return false;

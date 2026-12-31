@@ -5,12 +5,13 @@ import { setImmediate } from "node:timers/promises";
 import * as fc from "fast-check";
 
 import { filesOf, snapshotsOf } from "../../core/files.ts";
-import { at, comment, id, target } from "../../core/fixtures/conversation.ts";
+import { comment, id, snapshot, target } from "../../core/fixtures/conversation.ts";
 import type { Comment, Reply, Snapshot } from "../../core/generated/feedback-log.ts";
 import { Refused } from "../../core/refused.ts";
 import type { DocumentSession } from "../../core/wire.ts";
 import { withWords, wordsOf } from "../../core/words.ts";
 import { openDrafts } from "./drafts.ts";
+import { noPictures } from "./fixtures/pictures.ts";
 
 const runsThatFoundLostFiles = 500;
 const aFile = { name: "a.txt", type: "text/plain", content: new Blob(["a"]) };
@@ -18,17 +19,17 @@ const aFile = { name: "a.txt", type: "text/plain", content: new Blob(["a"]) };
 const draftsOver = (
   session: Pick<DocumentSession, "keep" | "keepFile" | "send"> & Partial<DocumentSession>,
   kept: (id: string) => Comment | Reply | undefined = () => undefined,
+  pictures = noPictures,
 ) =>
   openDrafts({
     session: {
       ...session,
       setWriting: () => undefined,
+      setUnsaved: () => undefined,
     } as Partial<DocumentSession> as DocumentSession,
-    pictures: {
-      begin: () => ({ snapshot: undefined as never, files: new Map() }),
-      take: () => Promise.reject(new Error("Nobody asks for one.")),
-    },
+    pictures,
     kept,
+    sent: () => undefined,
     isLost: () => false,
     explain: String,
     changed: () => undefined,
@@ -37,7 +38,7 @@ const draftsOver = (
 test("words are safe while a file is still on its way", async () => {
   const kept: string[] = [];
   const drafts = draftsOver({
-    keep: async (item) => void kept.push(wordsOf(item)),
+    keep: async ({ item }) => void kept.push(wordsOf(item)),
     keepFile: () => new Promise(() => undefined),
     send: async () => undefined,
   });
@@ -58,7 +59,7 @@ test("what is sent is whole, in whatever order words and files arrive", async ()
       const stored = new Map<string, Comment | Reply>();
       const sent: (Comment | Reply | undefined)[] = [];
       const drafts = draftsOver({
-        async keep(item) {
+        async keep({ item }) {
           await arrivals.schedule(Promise.resolve(), "words");
           stored.set(item.id, item);
         },
@@ -104,10 +105,10 @@ test("a window without a change of its own shows what another window changed", a
   const openWindow = (): ReturnType<typeof draftsOver> => {
     const opened = draftsOver(
       {
-        async keep(item) {
+        async keep({ item }) {
           stored = { ...item, modified: "2026-12-30T12:00:00.000Z" };
           for (const one of windows) {
-            one.hearKept();
+            one.follow();
           }
         },
         keepFile: async () => undefined,
@@ -136,7 +137,7 @@ test("words that go with a comment while it is sent do not stay in its field", a
   const arrives = Promise.withResolvers<void>();
   const drafts = draftsOver(
     {
-      keep: async (item) => {
+      keep: async ({ item }) => {
         stored = item;
       },
       keepFile: async () => undefined,
@@ -165,10 +166,10 @@ function storeOf() {
   const stored = new Map<string, Comment | Reply>();
   const sent: (Comment | Reply | undefined)[] = [];
   const session: Parameters<typeof draftsOver>[0] = {
-    keep: async (item) => void stored.set(item.id, item),
+    keep: async ({ item }) => void stored.set(item.id, item),
     keepFile: async () => undefined,
     send: async ([first]) => void sent.push(stored.get(first ?? "")),
-    drop: async (dropped) => void stored.delete(dropped),
+    drop: async ({ item }) => void stored.delete(item.id),
   };
   return { stored, sent, session, kept: (one: string) => stored.get(one) };
 }
@@ -212,8 +213,8 @@ test("what cannot be stored is named", async () => {
 });
 
 const withPicture = (words: string): Comment => {
-  const state = { type: "TimeState", id: id(3), sourceDate: at(0), "sf:unmarked": id(4) } as const;
-  return comment(1, words, { target: [{ ...target(2), state: state as Snapshot }] });
+  const state = { ...snapshot(3), "sf:unmarked": id(4) };
+  return comment(1, words, { target: [{ ...target(2), state }] });
 };
 test("a page that goes before its picture is stored leaves the reason", async () => {
   const { stored, session, kept } = storeOf();
@@ -221,7 +222,7 @@ test("a page that goes before its picture is stored leaves the reason", async ()
   const drafts = draftsOver(session, kept);
   const state = (): Snapshot | undefined => snapshotsOf(stored.get(id(1)) ?? comment(1, ""))[0];
   drafts.adopt({
-    unsaved: [withPicture("One")],
+    unsaved: [{ item: withPicture("One") }],
     unstored: new Map([[id(4), { name: "page.png", content: arrives.promise }]]),
   });
   await settled();
@@ -240,7 +241,146 @@ test("a mark whose file was lost goes with its mark, and not when it is closed",
   await drafts.close();
   assert.ok(stored.has(item.id));
   drafts.begin({ item });
-  drafts.undoMark();
+  void drafts.undo();
   await settled();
   assert.equal(stored.size, 0);
+});
+
+function waitingPictures() {
+  const arrivals: PromiseWithResolvers<Blob>[] = [];
+  const pictures: typeof noPictures = {
+    ...noPictures,
+    begin() {
+      const arrives = Promise.withResolvers<Blob>();
+      arrivals.push(arrives);
+      const unmarked = id(40 + arrivals.length);
+      return {
+        snapshot: { ...snapshot(50 + arrivals.length), "sf:unmarked": unmarked },
+        files: new Map([[unmarked, { name: "page.png", content: arrives.promise }]]),
+      };
+    },
+  };
+  return { arrivals, pictures };
+}
+function withWaitingPictures(deletion = Promise.resolve()) {
+  const { stored, session, kept } = storeOf();
+  const drop: DocumentSession["drop"] = async (edit) => {
+    await deletion;
+    await session.drop?.(edit);
+  };
+  const { arrivals, pictures } = waitingPictures();
+  const files: string[] = [];
+  const keepFile = async (file: string): Promise<void> => void files.push(file);
+  const drafts = draftsOver({ ...session, drop, keepFile }, kept, pictures);
+  const markOn = (number: number): void =>
+    drafts.mark({
+      mark: { target: target(number) },
+      gesture: { isJoining: true },
+      box: { x: 0, y: 0, width: 9, height: 9 },
+      path: "",
+      from: { x: 0, y: 0, scale: 1 },
+    });
+  const pictureNow = () =>
+    [...stored.values()]
+      .flatMap(snapshotsOf)
+      .map((one) => one["sf:unmarked"] ?? one["sf:noPicture"]);
+  return { drafts, stored, files, arrivals, markOn, pictureNow };
+}
+
+test("a mark that is dismissed without words goes, and Undo brings it back", async () => {
+  const { drafts, stored, arrivals, markOn, pictureNow } = withWaitingPictures();
+  markOn(2);
+  markOn(3);
+  for (const { resolve } of arrivals) {
+    resolve(new Blob(["a"]));
+  }
+  await settled();
+  drafts.dismiss();
+  await settled();
+  assert.deepEqual([drafts.now(), stored.size], [undefined, 0]);
+  await drafts.undo();
+  void drafts.add();
+  await settled();
+  assert.deepEqual([stored.size, pictureNow()], [1, [id(41), id(42)]]);
+});
+
+for (const [what, act] of [
+  ["was added", (drafts) => void drafts.add()],
+  ["has words", (drafts) => drafts.write("One")],
+  ["has a file", (drafts) => drafts.attach(id(9), aFile)],
+] as const satisfies [string, (drafts: ReturnType<typeof draftsOver>) => void][]) {
+  test(`a mark that ${what} stays when it is dismissed`, async () => {
+    const { drafts, stored, markOn } = withWaitingPictures();
+    markOn(2);
+    act(drafts);
+    await settled();
+    const [item] = stored.values();
+    assert.ok(item);
+    drafts.begin({ item });
+    drafts.dismiss();
+    await settled();
+    assert.ok(stored.has(item.id));
+  });
+}
+
+test("a mark that is undone while its screenshot is on the way leaves neither", async () => {
+  const { drafts, stored, files, arrivals, markOn } = withWaitingPictures();
+  markOn(2);
+  await settled();
+  await drafts.undo();
+  arrivals[0]?.resolve(new Blob(["a"]));
+  await settled();
+  assert.deepEqual([drafts.now(), stored.size, files], [undefined, 0, []]);
+});
+
+test("the mark that stays keeps its screenshot when the next one is undone", async () => {
+  const { drafts, files, arrivals, markOn, pictureNow } = withWaitingPictures();
+  markOn(2);
+  drafts.write("One");
+  markOn(3);
+  await settled();
+  assert.deepEqual(pictureNow(), ["unfinished", "unfinished"]);
+  await drafts.undo();
+  await settled();
+  assert.deepEqual(pictureNow(), ["unfinished"]);
+  for (const { resolve } of arrivals) {
+    resolve(new Blob(["a"]));
+  }
+  await settled();
+  assert.deepEqual([pictureNow(), files], [[id(41)], [id(41)]]);
+});
+
+for (const [name, end, expected] of [
+  ["arrives", ({ resolve }) => resolve(new Blob(["a"])), id(41)],
+  ["is refused", ({ reject }) => reject(new Refused("no-picture", "private")), "private"],
+] as const satisfies [string, (one: PromiseWithResolvers<Blob>) => void, string][]) {
+  test(`a deleted comment comes back whole when its screenshot ${name} meanwhile`, async () => {
+    const { drafts, stored, arrivals, markOn, pictureNow } = withWaitingPictures();
+    markOn(2);
+    drafts.write("One");
+    await settled();
+    drafts.deleteUnsent();
+    await settled();
+    assert.equal(stored.size, 0);
+    end(arrivals[0] ?? assert.fail());
+    await settled();
+    await drafts.undo();
+    await settled();
+    assert.deepEqual(pictureNow(), [expected]);
+  });
+}
+
+test("marks that come back while their deletion is on the way keep their screenshot", async () => {
+  const deletion = Promise.withResolvers<void>();
+  const { drafts, files, arrivals, markOn, pictureNow } = withWaitingPictures(deletion.promise);
+  markOn(2);
+  drafts.clearMarks();
+  void drafts.undo();
+  arrivals[0]?.resolve(new Blob(["a"]));
+  await settled();
+  deletion.resolve();
+  await settled();
+  drafts.write("One");
+  await settled();
+  assert.deepEqual([pictureNow(), files], [[id(41)], [id(41)]]);
 });

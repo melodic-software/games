@@ -1,9 +1,14 @@
 import type { CDPSession, Frame, Page } from "playwright-core";
 
+import { withoutSecrets } from "../core/address.ts";
+import type { NewCallout } from "../core/callout.ts";
 import type { Mark } from "../core/compose.ts";
 import type { PersonSession, Placed } from "../core/contracts.ts";
 import { Refused } from "../core/refused.ts";
+import type { Selectors } from "../core/selectors.ts";
 import {
+  type Described,
+  type FrameHere,
   type FramesAround,
   type FromDocument,
   type MadeHere,
@@ -31,13 +36,19 @@ interface Given {
   readonly used: () => void;
   readonly shown: (isLate: boolean) => void;
 }
+export interface Lookup {
+  readonly frame: string | undefined;
+  readonly patience: number;
+}
 export interface TabOfPerson {
   renew(): Promise<void>;
+  frameAt(selector: string): Promise<NewCallout["within"]>;
+  thingsAt(all: readonly Selectors[], lookup: Lookup): Promise<Described>;
   leave(): Promise<void>;
 }
 
 interface Evaluated {
-  readonly result?: { readonly value?: unknown };
+  readonly result?: { readonly value?: unknown; readonly objectId?: string };
   readonly exceptionDetails?: Thrown;
 }
 
@@ -67,6 +78,7 @@ export async function putToolInto(
   const parts = new Map<Frame, Part>();
   const installed = new Map<Part, string>();
   const events = watchPage(page, { tell: person.tellHappened, typedNow });
+  let arrival = Promise.withResolvers<void>();
   let hasLeft = false;
 
   const documentIn = (part: Part, contextId: number): OpenDocument | undefined =>
@@ -236,10 +248,14 @@ export async function putToolInto(
         return;
       case "writing":
         return person.setWriting(asked.writing);
+      case "unsaved":
+        return person.setUnsaved(asked.unsaved);
       case "tool":
         return person.useTool(asked.tool);
       case "acted":
         return person.tellHappened({ name: "actions", event: asked.action });
+      case "hide":
+        return person.hide(asked.comments);
       case "mark":
         return passMark(from, asked.made);
       case "moved": {
@@ -255,12 +271,14 @@ export async function putToolInto(
         return person.passPlaces(asked.places);
       case "go-to":
         return person.goTo(asked.target);
+      case "open-comment":
+        return person.openComment(asked.comment);
       case "set":
         return person.set(asked.name, asked.value);
       case "keep":
-        return person.keep(asked.item);
+        return person.keep(asked.edit);
       case "drop":
-        return person.drop(asked.id);
+        return person.drop(asked.edit);
       case "keep-file":
         return person.keepFile({
           id: asked.id,
@@ -269,6 +287,10 @@ export async function putToolInto(
         });
       case "send":
         return person.send(asked.ids);
+      case "withdraw":
+        return person.withdraw(asked.id);
+      case "clear":
+        return person.clear();
     }
   }
 
@@ -290,6 +312,7 @@ export async function putToolInto(
     protocol.on("Page.frameNavigated", ({ frame }) => {
       if (isOutermost(part, frame.id)) {
         events.opened(frame.url);
+        person.loaded();
       }
       void comeAlong(frame.id);
     });
@@ -302,6 +325,8 @@ export async function putToolInto(
       const frame = auxData?.frameId ?? root.id;
       if (name === nameOfWorld) {
         tools.set(id, frame);
+        arrival.resolve();
+        arrival = Promise.withResolvers();
       } else if (auxData?.isDefault) {
         worldsOfPages.set(frame, id);
       }
@@ -388,6 +413,33 @@ export async function putToolInto(
     }
   }
 
+  interface ToolThere {
+    readonly part: Part;
+    readonly contextId: number;
+  }
+  function toolIn(frame: string | undefined): ToolThere | undefined {
+    for (const part of parts.values()) {
+      const [contextId] = [...part.tools].find(([, place]) => place === frame) ?? [];
+      if (contextId !== undefined) {
+        return { part, contextId };
+      }
+    }
+    return undefined;
+  }
+  async function toolFor(selector: string | undefined): Promise<ToolThere | undefined> {
+    const outermost = toolIn(parts.get(page.mainFrame())?.root.id);
+    if (!outermost || selector === undefined) {
+      return outermost;
+    }
+    const { part, contextId } = outermost;
+    const expression = `${nameOfTool}.elementAt(${JSON.stringify(selector)})`;
+    const { result } = await run(part, contextId, expression);
+    const { node } = await part.protocol.send<{ node: { frameId?: string } }>("DOM.describeNode", {
+      objectId: result?.objectId,
+    });
+    return toolIn(node.frameId);
+  }
+
   await takeProcess(page.mainFrame(), await page.context().newCDPSession(page));
   events.wasHere();
   page.frames().forEach(takeFrame);
@@ -395,6 +447,51 @@ export async function putToolInto(
   return {
     async renew() {
       await Promise.allSettled([...parts.values()].map(putTool));
+    },
+    async frameAt(selector) {
+      const part = parts.get(page.mainFrame());
+      const [contextId] =
+        [...(part?.tools ?? [])].find(([, frame]) => isOutermost(part as Part, frame)) ?? [];
+      const element = await page.$(selector).catch(() => null);
+      const document = await element?.contentFrame();
+      if (!part || contextId === undefined || !document) {
+        return undefined;
+      }
+      const { result } = await run(
+        part,
+        contextId,
+        `JSON.stringify(${nameOfTool}.describeFrame(${nameOfTool}.elementAt(${JSON.stringify(selector)})))`,
+      );
+      const frame = JSON.parse(String(result?.value ?? "null")) as FrameHere | null;
+      return frame ? { source: withoutSecrets(document.url()), scope: [frame] } : undefined;
+    },
+    async thingsAt(all, { frame, patience }) {
+      const isOver = AbortSignal.timeout(patience);
+      const over = new Promise<void>((resolve) => {
+        isOver.addEventListener("abort", () => resolve(), { once: true });
+      });
+      const until = Date.now() + patience;
+      const found: (Selectors | null)[] = all.map(() => null);
+      let asked: number | undefined;
+      while (!isOver.aborted && found.includes(null)) {
+        const next = arrival.promise;
+        const tool = await toolFor(frame).catch(() => undefined);
+        if (tool && tool.contextId !== asked) {
+          asked = tool.contextId;
+          const given = `${JSON.stringify(all)}, ${Math.max(0, until - Date.now())}`;
+          const question = `${nameOfTool}.describeThings(${given}).then(JSON.stringify)`;
+          const { result } = await run(tool.part, tool.contextId, question, {
+            awaitPromise: true,
+          });
+          const described = JSON.parse(String(result?.value ?? "[]")) as Described;
+          described.forEach((one, index) => {
+            found[index] = one;
+          });
+        } else {
+          await Promise.race([next, over]);
+        }
+      }
+      return found;
     },
     async leave() {
       hasLeft = true;

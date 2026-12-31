@@ -31,6 +31,14 @@ type Selectors = [
   ...(CssSelector | TextQuoteSelector | FragmentSelector | SvgSelector)[],
 ];
 /**
+ * Several things fitted when this was stored, so to fit alone later does not say which one was meant.
+ */
+type IsAmbiguous = true;
+/**
+ * A thing in a row: nothing else said the same when this was stored, whatever the numbers. So it is still the same thing when only its numbers differ, as for a score.
+ */
+type IsUniqueWithoutNumbers = true;
+/**
  * Something private, or a frame, could not be hidden for sure, or taking the picture failed, or the page went before it was stored, or did not answer in time for the named step.
  */
 type WhyNoPicture =
@@ -55,6 +63,21 @@ type Setting = number | boolean | string;
  */
 type AboutComment = [Iri];
 export type Answer = Progress | Objection;
+/**
+ * Only explains or asks, so it has no evidence that would make it look like a checked claim. Its links are for whoever wants to read more.
+ *
+ * @minItems 1
+ */
+type Note = [Explanation | Reference, ...(Explanation | Reference)[]];
+/**
+ * Has one verdict, and the evidence for it.
+ *
+ * @minItems 1
+ */
+type Recommendation = [
+  Explanation | Verdict | Evidence | Link,
+  ...(Explanation | Verdict | Evidence | Link)[],
+];
 
 /**
  * What a person said about a page and what an agent answered. Facts are only added, never changed. Each annotation in it is a W3C Web Annotation that can stand alone.
@@ -119,7 +142,7 @@ export interface Comment {
   body: (Words | Choice | Suggestion | Attachment | Goal | Origin)[];
 }
 /**
- * One mark, or the whole document when it has no selector.
+ * One mark, or the whole document when it has no selector. That of a callout has none when nothing fitted what the agent named, or several things did.
  */
 export interface Target {
   type: "SpecificResource";
@@ -138,11 +161,11 @@ export interface Target {
    */
   state?: Snapshot | Iri;
   /**
-   * What else the mark touches: selectors of elements, or ids of callouts.
+   * What the mark is around when that is more than one thing: each with the shape as drawn on it. A string is a part of the element, or the id of a callout. A callout is here when more than half of it lies in the mark, when more than half of the mark lies on it, or when the comment answers it.
    *
    * @minItems 1
    */
-  "sf:covers"?: [string, ...string[]];
+  "sf:covers"?: [string | { selector: Selectors }, ...(string | { selector: Selectors })[]];
   /**
    * Where it is in the world of a game, which a picture does not show.
    *
@@ -179,12 +202,16 @@ interface FragmentSelector {
   value: string;
   refinedBy?: SvgSelector;
   "sf:name"?: string;
+  "sf:isAmbiguous"?: IsAmbiguous;
+  "sf:isUniqueWithoutNumbers"?: IsUniqueWithoutNumbers;
 }
 export interface TextQuoteSelector {
   type: "TextQuoteSelector";
   exact: string;
   prefix?: string;
   suffix?: string;
+  "sf:isAmbiguous"?: IsAmbiguous;
+  "sf:isUniqueWithoutNumbers"?: IsUniqueWithoutNumbers;
 }
 export interface Snapshot {
   type: "TimeState";
@@ -480,16 +507,16 @@ interface Objection {
 /**
  * Takes the place of all callouts that the page showed before.
  */
-interface Explained {
+export interface Explained {
   type: "explained";
   page: string;
   at: Time;
   callouts: Callout[];
 }
 /**
- * What the agent explains about one target.
+ * What the agent says about one target: a note, or a recommendation, which has a verdict.
  */
-interface Callout {
+export interface Callout {
   "@context": Context;
   id: Iri;
   type: "Annotation";
@@ -501,14 +528,31 @@ interface Callout {
    * @maxItems 1
    */
   target: [Target];
-  /**
-   * @minItems 1
-   */
-  body: [Explanation | Evidence | Link, ...(Explanation | Evidence | Link)[]];
+  body: Note | Recommendation;
 }
 interface Explanation {
   type: "TextualBody";
   purpose: "describing";
+  /**
+   * May have several lines.
+   */
+  value: string;
+}
+/**
+ * A page that a note names. It belongs to no evidence.
+ */
+interface Reference {
+  type: "SpecificResource";
+  purpose: "linking";
+  source: string;
+  "sf:name": string;
+}
+/**
+ * The judgment of the agent: something is wrong, right as it is, better otherwise, or should change.
+ */
+interface Verdict {
+  type: "TextualBody";
+  purpose: "assessing";
   /**
    * May have several lines.
    */
@@ -530,6 +574,9 @@ interface Evidence {
 interface Link {
   type: "SpecificResource";
   purpose: "linking";
+  /**
+   * The person presses it. An address of another kind, in a log from elsewhere, could run a script.
+   */
   source: string;
   "sf:name": string;
   /**

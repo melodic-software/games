@@ -18,6 +18,14 @@ export const withName = (value: string): FragmentSelector => ({
   value,
 });
 
+export function thingsOf({
+  selector,
+  "sf:covers": covers,
+}: Pick<Target, "selector" | "sf:covers">): readonly Selectors[] {
+  const all = (covers ?? []).flatMap((one) => (typeof one === "string" ? [] : [one.selector]));
+  return all.length === 0 && selector ? [selector] : all;
+}
+
 export function readSelectors(given: Selectors | undefined) {
   const selectors: readonly Selectors[number][] = given ?? [];
   const place = selectors.find((one) => one.type === "CssSelector");
@@ -33,6 +41,8 @@ export function readSelectors(given: Selectors | undefined) {
     path: place?.value,
     quote,
     name: name?.value,
+    isAmbiguous: (quote ?? name)?.["sf:isAmbiguous"] ?? false,
+    isUniqueWithoutNumbers: (quote ?? name)?.["sf:isUniqueWithoutNumbers"] ?? false,
     seconds: time && Number(time.value.replace(/^t=/, "")),
     shape: drawn && shapeOf(drawn.value),
   };

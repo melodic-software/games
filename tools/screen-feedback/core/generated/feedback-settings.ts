@@ -27,6 +27,19 @@ type AltShiftC = "Alt+Shift+C";
 type AltShiftP = "Alt+Shift+P";
 type AltShiftK = "Alt+Shift+K";
 /**
+ * Open: of what is not finished. A new comment shows hidden ones again.
+ */
+type Marks = Open | All | None;
+type Open = "open";
+type All = "all";
+type None = "none";
+/**
+ * Loading empties forms. Never while you write here.
+ */
+type NewVersion = Asks | Loads;
+type Asks = "ask";
+type Loads = "auto";
+/**
  * Animations and videos of the page stand still while you mark.
  */
 type PauseMotion = On | Off;
@@ -100,6 +113,8 @@ export interface FeedbackSettings {
   theme?: Theme;
   enter?: Enter;
   shortcut?: Shortcut;
+  marks?: Marks;
+  reload?: NewVersion;
   pause?: PauseMotion;
   actions?: LastActions;
   pageErrors?: PageErrors;

@@ -2,13 +2,18 @@ import { suite, test } from "node:test";
 
 import { findNewestChromium } from "@melodic-software/browser-launcher/newest-chromium.ts";
 
+import { changeSentJourney } from "../browser/desk/change-sent.journey.ts";
 import { arrowJourney } from "../browser/slices/arrow/arrow.journey.ts";
+import { ellipseJourney } from "../browser/slices/ellipse/ellipse.journey.ts";
+import { historyJourney } from "../browser/slices/history/history.journey.ts";
+import { marksJourney } from "../browser/slices/marks/marks.journey.ts";
 import { penJourney } from "../browser/slices/pen/pen.journey.ts";
 import { pointJourney } from "../browser/slices/point/point.journey.ts";
 import { presenceJourney } from "../browser/slices/presence/presence.journey.ts";
 import { sendJourney } from "../browser/slices/send/send.journey.ts";
 import { settingsJourney } from "../browser/slices/settings/settings.journey.ts";
 import { threadJourney } from "../browser/slices/thread/thread.journey.ts";
+import { versionJourney } from "../browser/slices/version/version.journey.ts";
 import { writeJourney } from "../browser/slices/write/write.journey.ts";
 import { openLoop } from "./fixtures/loop.ts";
 import { personAt } from "./fixtures/person.ts";
@@ -18,12 +23,17 @@ import { safetyJourney } from "./safety.journey.ts";
 const journeys = [
   pointJourney,
   arrowJourney,
+  ellipseJourney,
   penJourney,
   writeJourney,
   sendJourney,
   threadJourney,
   presenceJourney,
   settingsJourney,
+  changeSentJourney,
+  marksJourney,
+  versionJourney,
+  historyJourney,
   safetyJourney,
 ];
 const inBrowser = {
@@ -34,7 +44,7 @@ const inBrowser = {
 suite("in every place", { concurrency: places.length }, () => {
   for (const [index, place] of places.entries()) {
     const here = journeys.filter(({ isSameEverywhere }) => index === 0 || !isSameEverywhere);
-    suite(place.name, () => {
+    suite(place.name, { concurrency: 1 }, () => {
       for (const { name, go } of here) {
         test(name, inBrowser, async () => {
           await using cleanUp = new AsyncDisposableStack();

@@ -7,6 +7,23 @@ const window = { left: 0, top: 0, right: 1000, bottom: 600 };
 type Stretch = readonly [from: number, to: number];
 const isApart = (one: Stretch, other: Stretch): boolean => one[1] <= other[0] || other[1] <= one[0];
 
+test("a card stands below or above what is around a thing when there is no room at its sides", () => {
+  const narrow = { left: 0, top: 0, right: 390, bottom: 800 };
+  const thing = { left: 200, right: 250, top: 110, bottom: 150 };
+  const note = { left: 100, right: 340, top: 160, bottom: 230 };
+  const card = { width: 294, height: 150 };
+  const below = besidePlace(card, { things: [thing, note], room: narrow, gap: 8 });
+  assert.deepEqual([below.hidden, below.top], [0, 238]);
+  const upsideDown = [thing, note].map(({ top, bottom, ...sides }) => ({
+    ...sides,
+    top: 800 - bottom,
+    bottom: 800 - top,
+  }));
+  const [first = thing, ...others] = upsideDown;
+  const above = besidePlace(card, { things: [first, ...others], room: narrow, gap: 8 });
+  assert.deepEqual([above.hidden, above.top], [0, 800 - 238 - card.height]);
+});
+
 test("The card of a coat covered the coat, the person beside it and the keys below.", () => {
   const card = { width: 300, height: 500 };
   const coat = { left: 380, right: 480, top: 250, bottom: 420 };

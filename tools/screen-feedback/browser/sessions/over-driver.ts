@@ -114,21 +114,26 @@ export function sessionOverDriver(
     used,
     check: () => say({ type: "check" }),
     setWriting: (writing) => say({ type: "writing", ...(writing && { writing }) }),
+    setUnsaved: (unsaved) => say({ type: "unsaved", unsaved }),
     useTool: (tool) => void useTool(tool),
     tellAction(action) {
       const request = newIdAlsoOnPlainHttp();
       call(JSON.stringify({ type: "acted", action, request } satisfies FromDocument));
     },
+    hide: (comments) => say({ type: "hide", comments }),
     passMark: (made) => say({ type: "mark", made }),
     passMoved: async (moved) => void (await request({ type: "moved", moved })),
     passFrameMoved: () => say({ type: "frame-moved" }),
     passStyle: (shown) => say({ type: "style", shown }),
     passPlaces: (places) => say({ type: "places", places }),
     goTo: (target) => say({ type: "go-to", target }),
+    openComment: (comment) => say({ type: "open-comment", comment }),
     set: async (name, value) => void (await request({ type: "set", name, value })),
-    keep: async (item) => void (await request({ type: "keep", item })),
-    drop: async (id) => void (await request({ type: "drop", id })),
+    keep: async (edit) => void (await request({ type: "keep", edit })),
+    drop: async (edit) => void (await request({ type: "drop", edit })),
     send: async (ids) => void (await request({ type: "send", ids })),
+    withdraw: async (id) => void (await request({ type: "withdraw", id })),
+    clear: async () => void (await request({ type: "clear" })),
     async keepFile(id, { name, content }) {
       const file = await content;
       leaving.set(id, file.slice());
