@@ -55,7 +55,7 @@ test("a world that is handed over late, or anew, waits as well", inBrowser, asyn
 
   await handOver("first");
   await person.press("Point");
-  await person.sees("Point");
+  await person.seesKey("Point");
   await page.waitForFunction(() => getComputedStyle(document.body).cursor === "crosshair");
   await handOver("second");
   await page.keyboard.press("Escape");
@@ -279,7 +279,7 @@ test("a page that was open before keeps its state, and is left as it was", inBro
   assert.match(answer.limit, /reload/);
   const person = await personAt(page);
   await person.press("Point");
-  await person.sees("Point");
+  await person.seesKey("Point");
   await run(["close"]);
   await page.waitForFunction(() => document.querySelector("[data-screen-feedback]") === null);
   await page.click("#save");

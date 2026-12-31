@@ -270,6 +270,7 @@ suite("callouts", { concurrency: 4 }, () => {
     await explain(about("h1", "About the next page"));
     await ask({ word: "answer", answers: [{ comment: "c1", status: "done", words: "It is" }] });
     await person.sees("About the next page");
+    await person.press("Done1");
     await person.sees("It is");
     assert.equal(page.context().pages().length, 1);
     assert.equal(page.url(), `${site}/next`);

@@ -242,7 +242,7 @@ for (const kind of kinds) {
       const tap = { x: 330, y: 810 };
       await page.mouse.click(tap.x, tap.y);
       await toolStands(page);
-      await person.sees("Pen");
+      await person.seesKey("Pen");
       const latched = (): Promise<string[]> =>
         person.look((root) =>
           [...root.querySelectorAll('[aria-pressed="true"]')]
@@ -735,6 +735,7 @@ for (const kind of kinds) {
       const [{ id: batch }] = batches as [{ id: string }];
       await ask({ word: "ack", batch });
       await ask({ word: "answer", answers: [{ comment: "c1", status: "done", words: "Bigger" }] });
+      await person.press("Done1");
       await person.sees("Bigger");
       const comments = (await ask({ word: "comments" })).comments as readonly unknown[];
       assert.equal(comments.length, 1);
@@ -877,7 +878,7 @@ for (const kind of kinds) {
       const { address } = await serveWithTool(cleanUp);
       await page.goto(`${address}page`);
       const person = await personAt(page);
-      await person.sees("Point");
+      await person.seesKey("Point");
       const save = page.locator("#save");
       await save.evaluate((key) =>
         key.addEventListener("click", () => key.setAttribute("data-pressed", "")),
@@ -936,7 +937,7 @@ test("where nothing hovers, a key looks as before when its tap is over", {
   await page.waitForTimeout(longestDoubleTapMilliseconds);
   const looks = (): Promise<string[]> =>
     person.look((root) =>
-      [...root.querySelectorAll(".desk .keys button")].map(
+      [...root.querySelectorAll(".desk button")].map(
         (key) => getComputedStyle(key).backgroundColor,
       ),
     );

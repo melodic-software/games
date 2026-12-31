@@ -64,7 +64,7 @@ test(
     const page = await open("/page");
     const person = await personAt(page);
     const heightOfTools = (): Promise<number | undefined> =>
-      person.look((root) => root.querySelector(".keys")?.getBoundingClientRect().y);
+      person.look((root) => root.querySelector(".tools")?.getBoundingClientRect().y);
     const colors = await person.look((root) =>
       ["clip", "camera"].map((name) => {
         const key = root.querySelector(`.icon-${name}`)?.parentElement;

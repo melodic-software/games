@@ -15,6 +15,7 @@ export interface Person {
   press(name: string): Promise<void>;
   goToKey(name: string): Promise<void>;
   focused(): Promise<string>;
+  seesKey(name: string): Promise<void>;
   seesNoKey(name: string): Promise<void>;
   mayMark(): Promise<void>;
   mark(x: number, y: number): Promise<void>;
@@ -214,13 +215,17 @@ export async function personAt(page: Page, looksAt: Page | Frame = page): Promis
     seesNoLonger: (words) =>
       settles(`No ${words}`, (tool, unwanted) => !tool.words().includes(unwanted), words),
     async press(name) {
-      await settles(`A key ${name}`, (tool, wanted) => tool.hasKey(wanted), name);
+      await person.seesKey(name);
       const { x, y } = await ask(async (tool, wanted) => {
         const key = tool.key(wanted);
         const middle = (): Point => {
           const box = key.getBoundingClientRect();
           return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
         };
+        const { x: across, y: down } = middle();
+        if (!key.contains(tool.root.elementFromPoint(across, down))) {
+          key.scrollIntoView({ block: "center" });
+        }
         for (let last = middle(); ; ) {
           await new Promise((seen) => requestAnimationFrame(() => requestAnimationFrame(seen)));
           const now = middle();
@@ -233,7 +238,7 @@ export async function personAt(page: Page, looksAt: Page | Frame = page): Promis
       await page.mouse.click(x, y);
     },
     async goToKey(name) {
-      await settles(`A key ${name}`, (tool, wanted) => tool.hasKey(wanted), name);
+      await person.seesKey(name);
       await ask((tool, wanted) => tool.key(wanted).focus(), name);
     },
     focused: () =>
@@ -241,6 +246,7 @@ export async function personAt(page: Page, looksAt: Page | Frame = page): Promis
         const { activeElement } = root;
         return activeElement ? (activeElement.ariaLabel ?? read(activeElement)) : "";
       }, undefined),
+    seesKey: (name) => settles(`A key ${name}`, (tool, wanted) => tool.hasKey(wanted), name),
     seesNoKey: (name) =>
       settles(`No key ${name}`, (tool, unwanted) => !tool.hasKey(unwanted), name),
     async mayMark() {

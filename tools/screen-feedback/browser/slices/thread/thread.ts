@@ -167,7 +167,7 @@ const draw = (row: Row, acts: Acts): HTMLElement => {
         type: "button",
         class: "thread",
         title: word("thread.openHelp"),
-        "aria-current": isOpened,
+        "aria-current": isOpened ? "true" : undefined,
         onclick: acts.open,
       },
       make("b", { class: `number ${status}` }, String(number)),

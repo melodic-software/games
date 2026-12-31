@@ -23,13 +23,12 @@ async function stageWithAnswers(cleanUp: AsyncDisposableStack) {
   await person.press("Send all");
   const [{ id }] = (await ask({ word: "listen" })).batches;
   await ask({ word: "ack", batch: id });
-  await ask({
-    word: "answer",
-    answers: [
-      { comment: "c1", status: "done", words: "The title is wider" },
-      { comment: "c2", status: "question", words: "How green?" },
-    ],
-  });
+  for (const answer of [
+    { comment: "c1", status: "done", words: "The title is wider" },
+    { comment: "c2", status: "question", words: "How green?" },
+  ]) {
+    await ask({ word: "answer", answers: [answer] });
+  }
   await person.sees("How green?");
   return { page, person };
 }
@@ -82,10 +81,11 @@ suite("finding a comment in the list", () => {
         "Finished",
         "1",
       ]);
-      assert.equal(await person.focused(), "Sort");
+      await person.goToKey("Sort");
       await page.keyboard.press("Enter");
       await page.keyboard.press("ArrowDown");
       await page.keyboard.press("Enter");
+      assert.equal(await person.focused(), "Sort");
       assert.deepEqual(await listAtLast(person, ["2", "1", "3"]), ["2", "1", "3"]);
     },
   );

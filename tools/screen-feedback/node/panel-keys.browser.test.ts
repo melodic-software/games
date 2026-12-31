@@ -9,7 +9,7 @@ import { byMouse, nowhere } from "./fixtures/ways.ts";
 
 const placesOfKeys = (person: Person): Promise<(readonly [string | null, number])[]> =>
   person.look((root) =>
-    [...root.querySelectorAll<HTMLElement>(".desk header button")].map(
+    [...root.querySelectorAll<HTMLElement>(".desk :is(header, .tools) button")].map(
       (key) =>
         [key.ariaLabel ?? key.textContent, Math.round(key.getBoundingClientRect().x)] as const,
     ),
