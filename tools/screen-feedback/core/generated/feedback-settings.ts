@@ -27,6 +27,12 @@ type AltShiftC = "Alt+Shift+C";
 type AltShiftP = "Alt+Shift+P";
 type AltShiftK = "Alt+Shift+K";
 /**
+ * Animations and videos of the page stand still while you mark.
+ */
+type PauseMotion = On | Off;
+type On = "on";
+type Off = "off";
+/**
  * Of the main button. Opposite: across on the color wheel, marks too.
  */
 type MainColor = Page1 | Opposite1 | Own;
@@ -70,6 +76,7 @@ export interface FeedbackSettings {
   theme?: Theme;
   enter?: Enter;
   shortcut?: Shortcut;
+  pause?: PauseMotion;
   mainColor?: MainColor;
   pageColor?: PageColor;
   border?: Border;

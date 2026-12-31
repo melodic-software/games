@@ -22,6 +22,7 @@ import { pageWorld } from "./places/page-world.ts";
 import { sessionOverDriver } from "./sessions/over-driver.ts";
 import type { PanelSlice, Tool, View } from "./slice.ts";
 import { arrow } from "./slices/arrow/arrow.ts";
+import { pause } from "./slices/pause/pause.ts";
 import { pen } from "./slices/pen/pen.ts";
 import { point } from "./slices/point/point.ts";
 import { presence } from "./slices/presence/presence.ts";
@@ -32,6 +33,7 @@ import { write } from "./slices/write/write.ts";
 import { describeFrame } from "./surface/describe.ts";
 import { markLayer } from "./surface/draw-marks.ts";
 import { openHiding } from "./surface/hide.ts";
+import { openMotion } from "./surface/motion.ts";
 import { openPointer } from "./surface/pointer.ts";
 import { openFinder } from "./surface/resolve.ts";
 import { toolKey } from "./tool-key.ts";
@@ -43,6 +45,7 @@ const tools: readonly Tool[] = [point, arrow, pen];
 const slices: readonly PanelSlice[] = [
   presence,
   ...tools.map(toolKey),
+  pause,
   settings,
   write,
   thread,
@@ -95,6 +98,7 @@ function stand(before: LeftBehind | undefined, over: AbortController): void {
     frameMoved: session.passFrameMoved,
   });
   const pictures = openPictures({ session, host: host.host, signal });
+  const holdMotion = openMotion(host.host, signal);
   let known: Known | undefined;
   let view: View | undefined;
   let places: Places = {};
@@ -191,14 +195,13 @@ function stand(before: LeftBehind | undefined, over: AbortController): void {
     }
     const { sessionState, state } = known;
     const isFirst = view === undefined;
-    const isHeld = view !== undefined && isBusy(view);
     const { tool: active, numberedComments, ...others } = sessionState;
     const comments = knownComments({ state, unsent: sessionState.unsent, numberedComments });
     const shown = { ...others, state, comments, places, isLost };
     view = { ...shown, ...(active !== undefined && !isLost && { tool: active }) };
-    if (isBusy(view) !== isHeld) {
-      holdWorld(isBusy(view));
-    }
+    const mayPause = view.settings.now.pause === "on";
+    holdWorld(mayPause && isBusy(view));
+    holdMotion(mayPause && view.tool !== undefined, isFirst);
     theme?.set(view.settings.now);
     pointing.show(view);
     desk?.show(view);

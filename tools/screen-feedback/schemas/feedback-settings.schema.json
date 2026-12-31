@@ -80,6 +80,12 @@
         }
       ]
     },
+    "pause": {
+      "title": "Pause motion",
+      "description": "Animations and videos of the page stand still while you mark.",
+      "default": "on",
+      "oneOf": [{ "const": "on", "title": "On" }, { "const": "off", "title": "Off" }]
+    },
     "mainColor": {
       "title": "Main color",
       "x-group": "Look",

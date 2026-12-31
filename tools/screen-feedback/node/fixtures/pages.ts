@@ -104,6 +104,7 @@ const pages: Readonly<Record<string, string>> = {
   "/touched": touched,
   "/trap": trap,
   "/strict": strict,
+  "/fades-in": `<!doctype html><title>Fades in</title><style>@keyframes in { from { opacity: 0 } } body { animation: in 1s }</style><h1>Here</h1>`,
   "/stuck": stuck,
   "/next": `<!doctype html><title>Next</title>${look}<h1>Next page</h1><button id="save">Save</button>`,
 };

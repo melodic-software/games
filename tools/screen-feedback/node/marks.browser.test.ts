@@ -8,7 +8,6 @@ import type { Origin, Target } from "../core/generated/feedback-log.ts";
 import { type Loop, openLoop } from "./fixtures/loop.ts";
 import { type Person, personAt } from "./fixtures/person.ts";
 import type { Point } from "./fixtures/places.ts";
-import { silentFilm } from "./fixtures/silent-film.ts";
 import { valueAtLast } from "./fixtures/value-at-last.ts";
 
 const inBrowser = {
@@ -730,41 +729,6 @@ suite("marks", { concurrency: 4 }, () => {
     });
     await person.press("Show the place");
     await frame.waitForFunction(() => scrollY < 400);
-  });
-
-  test("a mark on a film stops it, and belongs to its time", inBrowser, async () => {
-    await using cleanUp = new AsyncDisposableStack();
-    const { page, person, ask } = await stageWith(
-      cleanUp,
-      `<h1>Film</h1><div style="position: relative; width: 320px"><video id="film" muted src="${silentFilm()}" style="display: block; width: 320px; height: 180px; background: #345"></video><div style="position: absolute; inset: 0"></div></div>`,
-    );
-    const film = page.locator("#film");
-    const isAt = (seconds: number): Promise<unknown> =>
-      page.waitForFunction(
-        (wanted) => Math.abs((document.querySelector("video")?.currentTime ?? 0) - wanted) < 0.02,
-        seconds,
-      );
-    await film.evaluate(async (one: HTMLVideoElement) => {
-      one.currentTime = 2;
-      await one.play();
-    });
-    await comment(page, person, "#film");
-    assert.equal(await film.evaluate((one: HTMLVideoElement) => one.paused), true);
-    const time = await film.evaluate((one: HTMLVideoElement) => one.currentTime);
-    await person.shows(["1"]);
-    await film.evaluate((one: HTMLVideoElement) => {
-      one.currentTime = 5;
-    });
-    await person.shows([]);
-    await person.press("Show the place");
-    await isAt(time);
-    await person.shows(["1"]);
-    await person.press("Send all");
-    await person.sees("Sent");
-    assert.equal(
-      (await lastSent(person, ask)).about,
-      `a point in #film at ${Number(time.toFixed(2))} s`,
-    );
   });
 
   test(

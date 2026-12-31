@@ -20,6 +20,7 @@
   "editor.oneMore": "Mark",
   "editor.undoMark": "Undo the last mark",
   "editor.send": "Send now",
+  "pause.motion": "Pause motion while marking",
   "about.page": "The whole page",
   "about.point": "A point in {$name}",
   "about.arrow": "Arrow to {$name}",
