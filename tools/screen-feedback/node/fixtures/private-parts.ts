@@ -33,8 +33,8 @@ const parts: Readonly<Record<string, string>> = {
   part: `<div class="secret" data-private>Ann <b style="position: relative; top: 30px">street</b><button>Key</button><img src="${drawing}"></div>`,
   fields: `<input class="secret" data-private value="typed"><textarea class="secret" data-private>typed</textarea>
 <select class="secret" data-private><option>typed</select><progress class="secret" data-private value="0.5"></progress>`,
-  column: `<table><col data-private style="background: #f00"><tr><td>Ann</table>
-<table><colgroup data-private style="background: #f00"><col></colgroup><tr><td>Ann</table>`,
+  column: `<table><col data-private style="background: #f00"><tr><td style="background: #f00">Ann</table>
+<table><colgroup data-private style="background: #f00"><col></colgroup><tr><td style="background: #f00">Ann</table>`,
   option: `<select class="secret"><option data-private>Ann</select>
 <select class="secret"><optgroup label="People" data-private><option>Ann</select>`,
   editable: '<div class="secret" contenteditable data-private>typed</div>',

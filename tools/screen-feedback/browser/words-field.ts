@@ -6,7 +6,7 @@ import { attachmentsOf } from "../core/files.ts";
 import type { Comment } from "../core/generated/feedback-log.ts";
 import { limits } from "../core/limits.ts";
 import { withWords, wordsOf } from "../core/words.ts";
-import { pictureKeys } from "./picture-keys.ts";
+import { pictureKey } from "./picture-key.ts";
 import type { Desk, Draft } from "./slice.ts";
 
 interface Given {
@@ -39,7 +39,7 @@ export function wordsField(desk: Desk, given: Given): WordsField {
       drafts.begin({ item: withWords(start(), words) });
     }
   }
-  const picture = pictureKeys(desk, {
+  const picture = pictureKey(desk, {
     began: () => begin(""),
     failed: (why) => box.tell(why),
   });
@@ -50,7 +50,7 @@ export function wordsField(desk: Desk, given: Given): WordsField {
     letters: limits.letters,
     pictures: desk.fileLimits,
     pasteOn: "box",
-    beside: [picture.openKey],
+    beside: [picture.key],
     changed: takeFiles,
     draft: {
       read: () => "",
@@ -64,7 +64,6 @@ export function wordsField(desk: Desk, given: Given): WordsField {
     },
   });
   const { field } = box;
-  box.node.append(picture.ways);
   function takeFiles(): void {
     const now = new Set(box.pictures);
     const known = new Set(inBox.values());
@@ -143,7 +142,7 @@ export function wordsField(desk: Desk, given: Given): WordsField {
       } else if (draft && field.value !== wordsOf(draft.item)) {
         fill(draft);
       }
-      picture.show(draft);
+      picture.show();
       const now = draft ? drafts.trouble() : "";
       if (now !== trouble) {
         trouble = now;

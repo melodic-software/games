@@ -1,5 +1,4 @@
 import { errorOf } from "../../core/asked.ts";
-import type { Push } from "../../core/contracts.ts";
 import { Refused } from "../../core/refused.ts";
 import type {
   Asked,
@@ -26,7 +25,7 @@ export function sessionOverHttp(address: string, { connected }: Around): Documen
   let nextTry: ReturnType<typeof setTimeout> | undefined;
   let ready = Promise.withResolvers<void>();
   let last: Promise<unknown> = Promise.resolve();
-  let hear: ((push: Push) => void) | undefined;
+  let isOpen = false;
 
   function connect(): void {
     nextTry = undefined;
@@ -36,11 +35,11 @@ export function sessionOverHttp(address: string, { connected }: Around): Documen
       connected(true);
       ready.resolve();
     };
-    source.onmessage = ({ data }) => hear?.(JSON.parse(data));
+    source.onmessage = ({ data }) => tell(JSON.parse(data));
     source.onerror = lost;
   }
   function lost(): void {
-    if (nextTry === undefined && hear) {
+    if (nextTry === undefined && isOpen) {
       source?.close();
       ready = Promise.withResolvers();
       connected(false);
@@ -68,6 +67,7 @@ export function sessionOverHttp(address: string, { connected }: Around): Documen
     last = done.catch(() => undefined);
     return done;
   }
+  const { calls, listen, tell } = sessionByAsking(ask);
   async function keepInPieces(id: string, { name, content }: UnstoredFile): Promise<void> {
     const file = await content;
     const { size: bytes } = file;
@@ -80,7 +80,7 @@ export function sessionOverHttp(address: string, { connected }: Around): Documen
   }
 
   return {
-    ...sessionByAsking(ask),
+    ...calls,
     async keepFile(id, file) {
       try {
         await keepInPieces(id, file);
@@ -95,11 +95,12 @@ export function sessionOverHttp(address: string, { connected }: Around): Documen
       const { content } = await ask({ type: "read-file", id });
       return content === undefined ? undefined : new Blob([fromBase64(content)]);
     },
-    open(listener, signal) {
-      hear = listener;
+    open(hear, signal) {
+      isOpen = true;
+      listen(hear, signal);
       connect();
       const end = (): void => {
-        hear = undefined;
+        isOpen = false;
         clearTimeout(nextTry);
         source?.close();
       };

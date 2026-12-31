@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { suite, test } from "node:test";
+import { setTimeout as sleep } from "node:timers/promises";
 
 import type { BrowserContext, Page } from "playwright-core";
 
@@ -414,20 +415,6 @@ for (const kind of kinds) {
       assert.equal(pressed, "save");
     });
 
-    test("the keys beside a field have one color", here, async () => {
-      await using cleanUp = new AsyncDisposableStack();
-      const { open } = await openHosted(kind, cleanUp);
-      const { person } = await open("/page");
-      await person.sees("Point");
-      const colors = await person.look((root) =>
-        [...root.querySelectorAll(".desk .writing-line button")].map(
-          (key) => getComputedStyle(key).color,
-        ),
-      );
-      assert.equal(colors.length, 2);
-      assert.equal(colors[0], colors[1]);
-    });
-
     test("a picture waits through a lost connection and a reload", here, async () => {
       await using cleanUp = new AsyncDisposableStack();
       const { open, service, profile } = await openHosted(kind, cleanUp);
@@ -626,6 +613,28 @@ for (const kind of kinds) {
       const picture = await seePicture(browser, pictures[0].marked);
       assert.equal(picture.count("#ff0000"), 0);
       assert.ok(picture.count("#0000ff") > 0);
+    });
+
+    test("a slow server lets no click through after the choice of a tool", here, async () => {
+      await using cleanUp = new AsyncDisposableStack();
+      const page = await (await newProfile(kind, cleanUp)).newPage();
+      const { address } = await serveWithTool(cleanUp);
+      await page.goto(`${address}page`);
+      const person = await personAt(page);
+      await person.sees("Point");
+      const save = page.locator("#save");
+      await save.evaluate((key) =>
+        key.addEventListener("click", () => key.setAttribute("data-pressed", "")),
+      );
+      await page.route(/session/, async (route) => {
+        await sleep(500);
+        await route.continue();
+      });
+      const { x, y } = (await save.boundingBox()) ?? assert.fail("It is not shown.");
+      await person.press("Point");
+      await page.mouse.click(x + 5, y + 5);
+      await person.sees("Send now");
+      assert.equal(await save.getAttribute("data-pressed"), null);
     });
 
     test("what the server refuses holds up nothing that follows", here, async () => {

@@ -335,10 +335,21 @@ kbd {
     background: var(--sheet-lit);
   }
 }
+.menu-row[aria-checked]::after {
+  content: "✓" / "";
+}
+.menu-row[aria-checked="false"]::after {
+  visibility: hidden;
+}
 .menu-note {
   color: var(--on-cap-soft);
   font-size: var(--small);
   font-weight: 500;
+}
+.menu > .menu-note {
+  display: block;
+  max-width: calc(18 * var(--u));
+  padding: var(--space-near) var(--space);
 }
 
 .key-help {

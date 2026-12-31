@@ -55,14 +55,52 @@ test("each mark brings the page as it was then, without the tool", inBrowser, as
   assert.ok(changed > 0 && changed < 4000, `only the mark is new: ${changed}`);
 });
 
+test(
+  "the choices of a screenshot leave the tools where they are, and Escape closes only them",
+  inBrowser,
+  async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const { open } = await openLoop(cleanUp);
+    const page = await open("/page");
+    const person = await personAt(page);
+    const heightOfTools = (): Promise<number | undefined> =>
+      person.look((root) => root.querySelector(".keys")?.getBoundingClientRect().y);
+    const colors = await person.look((root) =>
+      ["clip", "camera"].map((name) => {
+        const key = root.querySelector(`.icon-${name}`)?.parentElement;
+        return key && getComputedStyle(key).color;
+      }),
+    );
+    assert.equal(colors[0], colors[1], "the icons of one row look alike");
+    await person.press("Point");
+    const before = await heightOfTools();
+    await person.press("Take a screenshot");
+    await person.press("Include marks");
+    await person.press("Include marks");
+    assert.equal(await heightOfTools(), before);
+    await page.keyboard.press("Escape");
+    await person.seesNoKey("Visible page");
+    const focused = await person.look((root) => root.activeElement?.ariaLabel);
+    assert.equal(focused, "Take a screenshot");
+    await person.press("Take a screenshot");
+    await page.mouse.click(20, 20);
+    await person.sees("Send now");
+    await person.seesNoKey("Visible page");
+  },
+);
+
 const foldPanel = (person: Person): Promise<void> =>
   person.look((root) =>
     root.querySelector<HTMLElement>(".desk .icon-down")?.closest("button")?.click(),
   );
 
-async function pressByKeys(person: Person, page: Page, name: string): Promise<void> {
+async function pressByKeys(
+  person: Person,
+  page: Page,
+  { name, by }: { readonly name: string; readonly by: "Tab" | "ArrowDown" },
+): Promise<void> {
   for (let at = ""; !at.startsWith(name); ) {
-    await page.keyboard.press("Tab");
+    await page.keyboard.press(by);
     at = await person.look((root) => root.activeElement?.textContent ?? "");
   }
   await page.keyboard.press("Enter");
@@ -315,7 +353,7 @@ test(
     await person.write("Look");
     await foldPanel(person);
     await person.press("Take a screenshot");
-    await pressByKeys(person, page, "Area");
+    await pressByKeys(person, page, { name: "Area", by: "ArrowDown" });
     await person.mayMark();
     for (const key of ["ArrowRight", "Space", "ArrowRight", "ArrowDown", "Space"]) {
       await page.keyboard.press(key);
@@ -442,7 +480,7 @@ test("a picture stays with the comment it was taken for", inBrowser, async () =>
   await person.write("Two");
   await person.press("Take a screenshot");
   await person.press("Area");
-  await pressByKeys(person, page, "Send now");
+  await pressByKeys(person, page, { name: "Send now", by: "Tab" });
   await person.mark(500, 200);
   await person.write("Three");
   await page.keyboard.press("Control+Enter");

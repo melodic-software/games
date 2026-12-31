@@ -24,8 +24,9 @@ export function sessionInPage(
       ? person.keep(withVersion(asked.item))
       : actForPage(person, asked));
   }
+  const { calls, listen, tell } = sessionByAsking(ask);
   return {
-    ...sessionByAsking(ask),
+    ...calls,
     async keepFile(id, { name, content }) {
       const file = await content;
       const person = await opened;
@@ -36,7 +37,10 @@ export function sessionInPage(
       const content = await person.readFile(id);
       return content && new Blob([new Uint8Array(content)]);
     },
-    open: (hear, signal) => void opened.then((person) => person.open(hear, signal)),
+    open(hear, signal) {
+      listen(hear, signal);
+      void opened.then((person) => person.open(tell, signal));
+    },
   };
 }
 

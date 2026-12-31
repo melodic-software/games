@@ -1,6 +1,5 @@
 import { newIdAlsoOnPlainHttp } from "../../core/annotation.ts";
 import { errorOf } from "../../core/asked.ts";
-import type { Push } from "../../core/contracts.ts";
 import type { Asked, Done, FromDocument, Names, Outcome, ToDocument } from "../../core/wire.ts";
 import type { Around, SessionOfPage } from "../open-feedback.ts";
 import { sessionByAsking } from "./by-asking.ts";
@@ -22,7 +21,6 @@ export function sessionOverDriver(
 ): SessionOfPage {
   const call = Reflect.get(globalThis, ask) as (text: string) => void;
   const open = new Map<string, Waiting>();
-  const listeners = new Set<(push: Push) => void>();
   const leaving = new Map<string, Blob>();
 
   function request(asked: Asked, milliseconds = patienceMilliseconds): Promise<Done> {
@@ -33,7 +31,7 @@ export function sessionOverDriver(
     call(JSON.stringify({ ...asked, request: id } satisfies FromDocument));
     return outcome.promise;
   }
-  const asking = sessionByAsking(request);
+  const { calls, listen, tell } = sessionByAsking(request);
 
   function settle(id: string, outcome: Outcome): void {
     const waiting = open.get(id);
@@ -49,9 +47,7 @@ export function sessionOverDriver(
     connected(true);
     switch (told.type) {
       case "push":
-        for (const hear of listeners) {
-          hear(told.push);
-        }
+        tell(told.push);
         return;
       case "frame":
         framed(told.scope);
@@ -69,15 +65,12 @@ export function sessionOverDriver(
   });
 
   return {
-    ...asking,
+    ...calls,
     open(hear, signal) {
-      listeners.add(hear);
-      signal.addEventListener("abort", () => listeners.delete(hear), {
-        once: true,
-      });
+      listen(hear, signal);
       const use = ({ target }: Event): void => {
         if (target === globalThis) {
-          asking.used();
+          calls.used();
         }
       };
       addEventListener("focus", use, { capture: true, signal });
