@@ -2,7 +2,13 @@
   --inset: 12px;
   --least-width: 20;
   --least-height: 10;
-  --wide: min(max(var(--least-width), var(--width, 26.5)) * var(--u), 100% - 2 * var(--inset));
+  --wide: min(
+    max(var(--least-width), var(--width, var(--first-width, 26.5))) *
+    var(--u),
+    100% -
+    2 *
+    var(--inset)
+  );
   --high: calc(max(var(--least-height), var(--height)) * var(--u));
   --most-at-first: 31.5;
   position: absolute;
@@ -130,6 +136,9 @@
   z-index: 2;
   touch-action: none;
 }
+:not(.docked) > .edge {
+  display: none;
+}
 .edge[data-across="0"] {
   inset-inline: 0;
   height: 8px;
@@ -185,6 +194,7 @@
     height: auto;
   }
   .docked > .edge,
+  .editor .out,
   .place-key {
     display: none;
   }

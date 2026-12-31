@@ -10,6 +10,7 @@ export const pointJourney: Journey = {
     const usePoint = (): Promise<void> => page.keyboard.press("Alt+Shift+KeyF");
     const other = await place.other(page);
     const thing = await place.thing(page);
+    await run(["set", "windows.conversation.place", "mark"]);
     await usePoint();
     await person.mark(other.x, other.y);
     await usePoint();

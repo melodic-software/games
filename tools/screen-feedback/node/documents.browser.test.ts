@@ -75,6 +75,7 @@ test("a mark in frames within frames has its editor beside it", inBrowser, async
   const person = await personAt(page);
   await page.frameLocator("iframe").frameLocator("iframe").locator("#save").waitFor();
   const save = await throughFrames(page, "#save");
+  await run(["set", "windows.conversation.place", "mark"]);
   await person.press("Point");
   await person.mark(save.x, save.y);
   await person.isAt("Comment", save, gap);
@@ -88,9 +89,10 @@ test("a mark in frames within frames has its editor beside it", inBrowser, async
 
 test("the editor stays beside its mark, whatever moves on the page", inBrowser, async () => {
   await using cleanUp = new AsyncDisposableStack();
-  const { open } = await openLoop(cleanUp);
+  const { open, run } = await openLoop(cleanUp);
   const page = await open("/prototype");
   const person = await personAt(page);
+  await run(["set", "windows.conversation.place", "mark"]);
   const [outermost, inner] = page.frames();
   assert.ok(outermost && inner);
   const indent = (frame: Frame, pixels: number): Promise<void> =>
