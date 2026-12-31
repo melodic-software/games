@@ -247,7 +247,7 @@ export const textDroppedRecord = (fields: TextDroppedRecordInput): TextDroppedRe
 export class AuditUnavailableError extends Error {
   readonly code = "audit-unavailable";
   readonly causeClass: string;
-  readonly pendingId?: string;
+  declare readonly pendingId?: string;
 
   constructor(causeClass: string, dir: string, { cause, pendingId }: AuditUnavailableOptions = {}) {
     super(

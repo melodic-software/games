@@ -162,7 +162,7 @@ interface TopStatsConfig {
 
 export interface EnvironmentConfig {
   readonly server: string;
-  readonly port: number | undefined;
+  readonly port?: number;
   readonly databases: readonly string[];
   readonly defaultDatabase?: string;
   readonly readMode?: ReadMode;
