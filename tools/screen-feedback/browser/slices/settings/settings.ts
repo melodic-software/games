@@ -86,7 +86,7 @@ export const settings =
         const name = spot.id as SettingName;
         const next = book.now(spot);
         if (shown && !isHearing && next !== asOption(shown.now[name])) {
-          set(name, readWritten(name, String(next)));
+          set(name, readWritten(name, String(next)).value);
         }
       }
     }

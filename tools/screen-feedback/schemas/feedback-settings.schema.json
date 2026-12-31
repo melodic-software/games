@@ -129,6 +129,12 @@
         }
       ]
     },
+    "pause": {
+      "title": "Pause motion",
+      "description": "Animations and videos of the page stand still while you mark.",
+      "default": true,
+      "oneOf": [{ "const": true, "title": "On" }, { "const": false, "title": "Off" }]
+    },
     "toolLock": {
       "title": "Tool lock",
       "description": "On: a tool stays active after a mark, until you turn it off.",
@@ -143,12 +149,6 @@
         { "const": "aside", "title": "Steps aside" },
         { "const": "stays", "title": "Stays" }
       ]
-    },
-    "pause": {
-      "title": "Pause motion",
-      "description": "Animations and videos of the page stand still while you mark.",
-      "default": true,
-      "oneOf": [{ "const": true, "title": "On" }, { "const": false, "title": "Off" }]
     },
     "actions": {
       "title": "Last actions",
@@ -167,7 +167,7 @@
     "failedRequests": {
       "title": "Failed requests",
       "x-group": "Technical details",
-      "description": "Address, method and status. Never the content.",
+      "description": "URL, method and status, also of errors such as 404. Never the content.",
       "default": true,
       "oneOf": [{ "const": true, "title": "On" }, { "const": false, "title": "Off" }]
     },

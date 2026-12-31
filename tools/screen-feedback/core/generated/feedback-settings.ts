@@ -46,23 +46,23 @@ type NewVersion = Asks | Loads;
 type Asks = "ask";
 type Loads = "auto";
 /**
- * On: a tool stays active after a mark, until you turn it off.
+ * Animations and videos of the page stand still while you mark.
  */
-type ToolLock = On | Off;
+type PauseMotion = On | Off;
 type On = true;
 type Off = false;
+/**
+ * On: a tool stays active after a mark, until you turn it off.
+ */
+type ToolLock = On1 | Off1;
+type On1 = true;
+type Off1 = false;
 /**
  * Steps aside: only title and tools stay until the mark is made.
  */
 type WhileMarking = StepsAside | Stays;
 type StepsAside = "aside";
 type Stays = "stays";
-/**
- * Animations and videos of the page stand still while you mark.
- */
-type PauseMotion = On1 | Off1;
-type On1 = true;
-type Off1 = false;
 /**
  * What you clicked and opened. Never what you typed.
  */
@@ -76,7 +76,7 @@ type PageErrors = On3 | Off3;
 type On3 = true;
 type Off3 = false;
 /**
- * Address, method and status. Never the content.
+ * URL, method and status, also of errors such as 404. Never the content.
  */
 type FailedRequests = On4 | Off4;
 type On4 = true;
@@ -210,9 +210,9 @@ export interface FeedbackSettings {
   screenshots?: Screenshots;
   marks?: Marks;
   reload?: NewVersion;
+  pause?: PauseMotion;
   toolLock?: ToolLock;
   whileMarking?: WhileMarking;
-  pause?: PauseMotion;
   actions?: LastActions;
   pageErrors?: PageErrors;
   failedRequests?: FailedRequests;
