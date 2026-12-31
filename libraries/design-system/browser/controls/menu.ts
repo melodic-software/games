@@ -12,22 +12,21 @@ const pixelsFromTheEdge = 8;
 const shareOfTheWindow = 0.6;
 const closings = new WeakMap<HTMLElement, () => void>();
 
-/**
- * Below the key, or else on the side of it with more room, and no higher than that room, so that
- * the menu never covers the key. Where not even a row and a half would show, it stands to the left
- * or right.
- */
-// Why: CSS anchor positioning does not follow a transformed key before Firefox 164.
-function place(node: HTMLElement, beside: HTMLElement, firstRow: HTMLElement): void {
-  // Why: unlike innerWidth, this leaves out the scrollbars of the page.
-  const { clientWidth, clientHeight } = document.scrollingElement ?? document.documentElement;
-  const key = beside.getBoundingClientRect();
-  // Why: a fixed box is only as wide as the room to its right, so it is measured from the left.
+function sizeWithAllRoom(node: HTMLElement): DOMRect {
   node.style.left = "0px";
   node.style.top = "0px";
-  const whole = node.getBoundingClientRect();
+  return node.getBoundingClientRect();
+}
+
+function placeClearOfKey(node: HTMLElement, beside: HTMLElement, firstRow: HTMLElement): void {
+  const isWithoutDoctype = document.compatMode === "BackCompat";
+  const windowWithoutScrollbars = isWithoutDoctype ? document.body : document.documentElement;
+  const { clientWidth, clientHeight } = windowWithoutScrollbars;
+  const key = beside.getBoundingClientRect();
+  const whole = sizeWithAllRoom(node);
   const row = firstRow.getBoundingClientRect();
-  const least = Math.min(whole.height, row.top - whole.top + 1.5 * row.height);
+  const fewestReadablePixels = row.top - whole.top + 1.5 * row.height;
+  const least = Math.min(whole.height, fewestReadablePixels);
   const below = clientHeight - pixelsFromTheEdge - key.bottom - pixelsFromTheKey;
   const above = key.top - pixelsFromTheKey - pixelsFromTheEdge;
   const left = key.left - pixelsFromTheKey - pixelsFromTheEdge;
@@ -40,7 +39,6 @@ function place(node: HTMLElement, beside: HTMLElement, firstRow: HTMLElement): v
     node.style.minWidth = "0";
     node.style.maxWidth = `${Math.max(left, right)}px`;
   }
-  // Why: aside, the rows are narrower and so taller than when measured, and the height is free.
   const most = isAside ? room : Math.max(shareOfTheWindow * clientHeight, least);
   node.style.maxHeight = `${Math.min(room, most)}px`;
   const { width, height } = node.getBoundingClientRect();
@@ -121,15 +119,13 @@ export function openMenu(beside: HTMLElement, name: string, rows: readonly MenuR
   root.append(node);
   closings.set(beside, close);
   const [firstRow = node] = keys;
-  place(node, beside, firstRow);
+  placeClearOfKey(node, beside, firstRow);
   const whereNow = (): string => {
     const { x, y } = beside.getBoundingClientRect();
     return [x, y, innerWidth, innerHeight].join(" ");
   };
   const stood = whereNow();
-  // Why: a menu that stayed behind could come to lie over its key, or leave the window. An event
-  // alone says little: a resize from before the menu opened can arrive after it.
-  const follow = (): void => {
+  const closeIfKeyMoved = (): void => {
     if (whereNow() === stood) {
       return;
     }
@@ -140,11 +136,10 @@ export function openMenu(beside: HTMLElement, name: string, rows: readonly MenuR
     }
   };
   const { signal } = listening;
-  // Why: a scroll inside a shadow root never reaches the window.
-  for (const heard of [root, window]) {
-    heard.addEventListener("scroll", follow, { capture: true, passive: true, signal });
+  for (const scrollsIn of [root, window]) {
+    scrollsIn.addEventListener("scroll", closeIfKeyMoved, { capture: true, passive: true, signal });
   }
-  addEventListener("resize", follow, { signal });
+  addEventListener("resize", closeIfKeyMoved, { signal });
   addEventListener("pointerdown", leave, { capture: true, signal });
   beside.setAttribute("aria-expanded", "true");
   keys[0]?.focus();

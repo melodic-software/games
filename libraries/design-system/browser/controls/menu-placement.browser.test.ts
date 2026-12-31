@@ -13,7 +13,6 @@ interface Opening {
   readonly word: string;
 }
 
-/** Opens each menu in turn, and says which openings broke which promise. */
 function faultsOf(page: Page, openings: readonly Opening[]): Promise<string[]> {
   return page.evaluate(async (all) => {
     const { cap, make, openMenu, openScreen }: typeof import("../index.ts") = Reflect.get(
@@ -23,7 +22,7 @@ function faultsOf(page: Page, openings: readonly Opening[]): Promise<string[]> {
     const screen = openScreen({ name: "test" });
     await screen.ready;
     const faults: string[] = [];
-    const scroller = document.scrollingElement as Element;
+    const scroller = document.scrollingElement ?? document.body;
     for (const { larger, rows, at, direction, word } of all) {
       document.documentElement.dir = direction;
       screen.host.style.setProperty("--larger", String(larger));
@@ -91,6 +90,8 @@ const openings: readonly Opening[] = [1, 1.6, 2].flatMap((larger) =>
   ),
 );
 
+const tooLowForWrappedRows = 200;
+
 test(
   "A menu stays in the window, clear of its key, and never scrolls sideways.",
   inBrowser,
@@ -103,12 +104,11 @@ test(
       [700, 400],
       [700, 700],
       [1280, 800],
-      // Too low for a row and a half above or below a key in the middle.
-      [700, 200],
+      [700, tooLowForWrappedRows],
     ] as const) {
       await page.setViewportSize({ width, height });
-      // Why: in so low a window, one row that wraps is taller than the window at large text.
-      const tried = height > 200 ? openings : openings.filter(({ word }) => word === "Place");
+      const rowsThatWrapFit = height > tooLowForWrappedRows;
+      const tried = rowsThatWrapFit ? openings : openings.filter(({ word }) => word === "Place");
       const found = await faultsOf(page, tried);
       faults.push(...found.map((fault) => `${width} x ${height}, ${fault}`));
     }
@@ -116,8 +116,19 @@ test(
   },
 );
 
-/** A long menu beside a key in the middle of a box that can scroll. */
-async function openInABox(t: Parameters<typeof openExample>[0]): Promise<Page> {
+test("On a page without a doctype, a menu ran out of the window.", inBrowser, async (t) => {
+  const page = await openExample(t);
+  await page.evaluate(() => {
+    document.open();
+    document.write('<html style="overflow: auto"><body style="overflow: auto">');
+    document.write('<div style="height: 5000px"></div>');
+    document.close();
+  });
+  assert.equal(await page.evaluate(() => document.compatMode), "BackCompat");
+  assert.deepEqual(await faultsOf(page, openings), []);
+});
+
+async function openLongMenuInAScrollingBox(t: Parameters<typeof openExample>[0]): Promise<Page> {
   const page = await openExample(t);
   await page.setViewportSize({ width: 700, height: 700 });
   await page.evaluate(async () => {
@@ -148,7 +159,7 @@ test(
   "A second click, a double click and a double tap on the key choose nothing.",
   inBrowser,
   async (t) => {
-    const page = await openInABox(t);
+    const page = await openLongMenuInAScrollingBox(t);
     const key = page.getByRole("button", { name: "Open places" });
     const menu = page.getByRole("menu");
     const box = await key.boundingBox();
@@ -182,7 +193,7 @@ test(
 );
 
 test("A menu closes when its key moves or the window changes size.", inBrowser, async (t) => {
-  const page = await openInABox(t);
+  const page = await openLongMenuInAScrollingBox(t);
   const key = page.getByRole("button", { name: "Open places" });
   const menu = page.getByRole("menu");
   const focused = (): Promise<string | null | undefined> =>
@@ -191,28 +202,26 @@ test("A menu closes when its key moves or the window changes size.", inBrowser, 
     );
 
   await key.click();
-  // The list itself scrolls, also past its end, and the key stays where it is.
   await menu.evaluate((node) => node.scrollTo(0, node.scrollHeight));
   await menu.hover();
   await page.mouse.wheel(0, 500);
   await page.waitForTimeout(100);
-  assert.equal(await menu.count(), 1);
+  assert.equal(await menu.count(), 1, "open while its own list scrolls, also past the end");
 
   await page.locator(".box").evaluate((node) => node.scrollBy(0, 100));
   await menu.waitFor({ state: "detached" });
   assert.equal(await focused(), "Open places");
 
   await key.click();
-  // A resize that changes nothing leaves the menu open.
   await page.evaluate(() => dispatchEvent(new Event("resize")));
-  assert.equal(await menu.count(), 1);
+  assert.equal(await menu.count(), 1, "open after a resize that changes nothing");
   await page.setViewportSize({ width: 600, height: 700 });
   await menu.waitFor({ state: "detached" });
   assert.equal(await key.getAttribute("aria-expanded"), "false");
 });
 
 test("The keyboard walks a long menu, and sees the row it is on.", inBrowser, async (t) => {
-  const page = await openInABox(t);
+  const page = await openLongMenuInAScrollingBox(t);
   const key = page.getByRole("button", { name: "Open places" });
   const menu = page.getByRole("menu");
   const onRow = (): Promise<readonly [string, boolean]> =>

@@ -318,7 +318,6 @@ kbd {
   padding: 0 var(--space);
   border-radius: var(--round);
   font-weight: 620;
-  /* Why: a row that wraps stays low enough for a row and a half to show on a phone. */
   line-height: 1.2;
   overflow-wrap: anywhere;
 }
