@@ -13,7 +13,7 @@ import { forAgent } from "../core/for-agent.ts";
 import type { FeedbackRequest, Step } from "../core/generated/feedback-request.ts";
 import { type OpenSettings, openSettings } from "../core/open-settings.ts";
 import { Refused } from "../core/refused.ts";
-import type { Selectors } from "../core/selectors.ts";
+import { type Selectors, selectorsIn, type WrittenPlace } from "../core/selectors.ts";
 import { openSession } from "../core/session.ts";
 import type { Described } from "../core/wire.ts";
 import { answerSettings } from "./answer-settings.ts";
@@ -22,7 +22,7 @@ import { folderStorage, StoreInUse } from "./folder-storage.ts";
 import { NotUsable, readLog, writeLog } from "./log-file.ts";
 import { ordinaryTabs, pathOfTabs } from "./ordinary-tabs.ts";
 import { programHasChanged } from "./program.ts";
-import { selectorsIn, type WrittenCallout, type WrittenPlace } from "./read-callouts.ts";
+import type { WrittenCallout } from "./read-callouts.ts";
 import { exitCodes, type Request, type Response, refusal, type Said } from "./requests.ts";
 import { type Build, buildAtEachSave } from "./scripts.ts";
 import { settingsFiles } from "./settings-files.ts";
@@ -532,9 +532,7 @@ if (import.meta.main) {
     process.disconnect?.();
   };
   try {
-    await runProcess(storeIn(process.argv[2] ?? ""), {
-      started: () => tell("ready"),
-    });
+    await runProcess(storeIn(process.argv[2] ?? ""), { started: () => tell("ready") });
   } catch (error) {
     if (!(error instanceof StoreInUse)) {
       throw error;

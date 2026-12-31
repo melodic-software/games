@@ -1,7 +1,7 @@
 import { loadLetters, partStyles } from "@melodic-software/design-system";
 import type { FileLimits, PictureLimits } from "@melodic-software/message-composer";
 
-import { hasBody } from "../core/annotation.ts";
+import { hasBody, isResponse } from "../core/annotation.ts";
 import type { MovedMark, Places, Push } from "../core/contracts.ts";
 import { type Details, detailsFor } from "../core/details.ts";
 import type { FramesAround } from "../core/frames.ts";
@@ -27,16 +27,23 @@ import { openTheme } from "./desk/theme.ts";
 import { buildWall, isStanding, openDoor } from "./desk/wall.ts";
 import { type Known, knownAfter, knownFrom } from "./known.ts";
 import { latestOnly } from "./latest-only.ts";
-import { calloutsOf, frameOfEditor, frameTo, marksIn, placesOfCallouts } from "./marks-here.ts";
+import {
+  calloutsOf,
+  frameOfEditor,
+  frameTo,
+  markAsked,
+  marksIn,
+  placesOfCallouts,
+} from "./marks-here.ts";
 import { noOwnThings, type OwnThings, openOwnThings } from "./own-things.ts";
 import type { PictureWanted } from "./picture/page-picture.ts";
 import type { PlaceHere } from "./places/hear-place.ts";
 import { ignoreSecondTap, type Opening } from "./second-tap.ts";
-import type { CalloutsOnPage, Slice, View } from "./slice.ts";
+import type { CalloutsOnPage, Pointed, Slice, View } from "./slice.ts";
 import { watchActions } from "./surface/actions.ts";
 import { browserNow } from "./surface/browser-now.ts";
 import { describeDrawing, describeFrame, elementAt } from "./surface/describe.ts";
-import { markLayer } from "./surface/draw-marks.ts";
+import { type Mark, markLayer } from "./surface/draw-marks.ts";
 import { openHiding } from "./surface/hide.ts";
 import { lookAt } from "./surface/look-at.ts";
 import { openMotion } from "./surface/motion.ts";
@@ -122,6 +129,7 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
   const firstTool = tools[0].name;
   const host = openHost(look, signal, removed);
   let own: OwnThings = noOwnThings;
+  let asked: Mark | undefined;
   const nodeOfCallout: CalloutsOnPage["nodeOf"] = (id) => callouts?.nodeOf(id);
   const finder = openFinder((source, selectors) => own.find(source, selectors), place.things);
   const passing = { host: host.host, finder, session };
@@ -143,6 +151,7 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
         pictures,
         finder,
         nodeOfCallout,
+        pointAt,
       })
     : undefined;
   const callouts = desk && openCalloutsBeside(desk);
@@ -259,7 +268,8 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
     const { tool: active, ...others } = sessionState;
     const comments = knownComments({ state, ...others });
     const unsent = others.unsent.filter(hasBody);
-    const shown = { ...others, unsent, state, comments, places, isDisconnected };
+    const unsentResponses = others.unsent.filter(isResponse);
+    const shown = { ...others, unsent, unsentResponses, state, comments, places, isDisconnected };
     view = { ...shown, ...(active !== undefined && !isDisconnected && { tool: active }) };
     const mayPause = view.settings.now.pause === "on";
     place.hold(mayPause && isBusy(view));
@@ -282,7 +292,19 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
     if (view && (isOutermost || frames !== undefined)) {
       const pointed = placesOfCallouts(view, frames);
       callouts?.show(calloutsOf(view, frames), hasNewCallouts);
-      marks.show([...marksIn(frames, view), ...pointed], frameOfEditor(frames, view));
+      marks.show(
+        [...(asked ? [asked] : []), ...marksIn(frames, view), ...pointed],
+        frameOfEditor(frames, view),
+      );
+    }
+  }
+  function pointAt(place: Pointed | undefined): void {
+    const last = asked;
+    asked = place && markAsked(place, last);
+    drawMarks();
+    const isNew = asked?.target.id !== last?.target.id;
+    if (asked && isNew && lookAt(asked, finder, host.host)?.state === "hidden") {
+      void marks.goTo(asked.target.id);
     }
   }
   function movedHere(all: readonly MovedMark[]): void {

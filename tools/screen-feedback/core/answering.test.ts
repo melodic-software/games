@@ -1,0 +1,119 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+
+import {
+  type Answers,
+  askForComment,
+  missingIn,
+  onlyNew,
+  progressIn,
+  settingsOnPage,
+  skipped,
+  stepToGoOn,
+  withRestSkipped,
+  withSaid,
+  withTuned,
+} from "./answering.ts";
+import { changedRequest } from "./fixtures/changed-request.ts";
+import type { FeedbackRequest, Step } from "./generated/feedback-request.ts";
+
+const choose = changedRequest("choose", {});
+const approve = changedRequest("approve", {});
+const guide = changedRequest("guide", {});
+const stepOf = ({ steps }: FeedbackRequest, at: number): Step =>
+  steps[at] ?? assert.fail(`There is no step ${at}.`);
+const words = (comment: string): string => (comment === "silent" ? "" : "Too small");
+
+test("nothing said in a step is missing, and one answer is enough to go on", () => {
+  const last = stepOf(guide, 2);
+  assert.deepEqual(missingIn(last, [], words), { is: "everything" });
+  const one = withSaid([], "again", { words: "A reminder" });
+  assert.equal(missingIn(last, one, words), undefined);
+  assert.deepEqual(progressIn(last, one, words), { answered: 1, all: 2 });
+  assert.deepEqual(withRestSkipped(last, one, words), [
+    { ask: "again", words: "A reminder" },
+    { ask: "where", isSkipped: true },
+  ]);
+});
+
+test("an option that needs words asks for them, and a comment brings them too", () => {
+  const step = stepOf(approve, 0);
+  const chosen = withSaid([], "sign-off", { answer: "request-changes" });
+  const needed = { is: "words", ask: "sign-off", option: "Request changes" };
+  assert.deepEqual(missingIn(step, chosen, words), needed);
+  const silent = withSaid(chosen, "sign-off", { comments: ["silent"] });
+  assert.deepEqual(missingIn(step, silent, words), needed);
+  const said = withSaid(chosen, "sign-off", { comments: ["spoken"] });
+  assert.equal(missingIn(step, said, words), undefined);
+});
+
+test("too few options are told with the least number", () => {
+  const some = changedRequest("choose", {
+    "steps[0].asks[0]": {
+      id: "layout",
+      question: "Which ones?",
+      kind: "some",
+      least: 2,
+      of: [
+        { id: "a", words: "A" },
+        { id: "b", words: "B" },
+      ],
+    },
+  });
+  const missing = missingIn(stepOf(some, 0), [{ ask: "layout", answer: ["a"] }], words);
+  assert.deepEqual(missing, { is: "options", ask: "layout", least: 2 });
+});
+
+test("an answer that is emptied is gone, and a skipped one becomes an answer again", () => {
+  const written = withSaid([], "again", { words: "A reminder" });
+  assert.deepEqual(withSaid(written, "again", { words: " " }), []);
+  const without = skipped(stepOf(choose, 0), withSaid([], "layout", { comments: ["spoken"] }));
+  assert.deepEqual(without, [{ ask: "layout", isSkipped: true, comments: ["spoken"] }]);
+  assert.deepEqual(withSaid(without, "layout", { answer: "cards" }), [
+    { ask: "layout", answer: "cards", comments: ["spoken"] },
+  ]);
+});
+
+test("the page shows what was chosen and tuned, and a skipped step puts it back", () => {
+  const chosen = withSaid([], "layout", { answer: "cards" });
+  const both = withTuned(chosen, "gap", [12, 24]);
+  assert.deepEqual(settingsOnPage(choose, [], 0), { layout: "table", gap: 12 });
+  assert.deepEqual(settingsOnPage(choose, both, 1), { layout: "cards", gap: 24 });
+  const without = skipped(stepOf(choose, 1), both);
+  assert.deepEqual(settingsOnPage(choose, without, 1), { layout: "cards", gap: 12 });
+});
+
+test("what a step sets shows from that step on", () => {
+  const later = changedRequest("choose", { "steps[1].sets": { layout: "board" } });
+  assert.equal(settingsOnPage(later, [], 0).layout, "table");
+  assert.equal(settingsOnPage(later, [], 1).layout, "board");
+});
+
+test("a person goes on at the first step that is still open", () => {
+  assert.equal(stepToGoOn(choose, []), 0);
+  const first: Answers = [{ ask: "layout", isSkipped: true }];
+  assert.equal(stepToGoOn(choose, first), 1);
+  assert.equal(stepToGoOn(choose, withTuned(first, "gap", [12, 12])), 2);
+});
+
+test("only what differs from the sent answers goes out again", () => {
+  const sent: Answers = [
+    { ask: "layout", answer: "cards" },
+    { tuned: [{ value: "gap", from: 12, to: 24 }] },
+  ];
+  assert.deepEqual(onlyNew(sent, sent), []);
+  assert.deepEqual(onlyNew(sent, withTuned(sent, "gap", [12, 30])), [
+    { tuned: [{ value: "gap", from: 12, to: 30 }] },
+  ]);
+  assert.deepEqual(onlyNew(sent, []), [
+    { ask: "layout", isSkipped: true },
+    { value: "gap", isSkipped: true },
+  ]);
+});
+
+test("a comment belongs to the only question, or to the one that wants a mark", () => {
+  assert.equal(askForComment(stepOf(choose, 0), false), "layout");
+  assert.equal(askForComment(stepOf(choose, 1), true), undefined);
+  assert.equal(askForComment(stepOf(guide, 2), true), "where");
+  assert.equal(askForComment(stepOf(guide, 2), false), undefined);
+});

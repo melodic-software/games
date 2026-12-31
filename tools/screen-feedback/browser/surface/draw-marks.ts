@@ -14,12 +14,14 @@ import { rectAround, seenBoxOf } from "./things.ts";
 
 export interface Mark extends Marked {
   readonly numbered?: { readonly number: number; readonly comment: string };
+  readonly label?: string;
   readonly status: string;
   readonly isFollowed: boolean;
   readonly isBeingWritten: boolean;
   readonly isHidden: boolean;
 }
 export const calloutMark = "of-callout";
+export const askedMark = "asked";
 interface Given {
   readonly host: HTMLElement;
   readonly finder: Finder;
@@ -57,12 +59,7 @@ function boxOfPin(pin: HTMLElement, { x, y }: Point, isBesideHandle: boolean): B
   const aside = isBesideHandle ? width + besideHandle : width * pinOutside;
   const inWindow = (at: number, size: number, room: number): number =>
     Math.max(fromEdge, Math.min(at - aside, room - size - fromEdge));
-  return {
-    x: inWindow(x, width, innerWidth),
-    y: inWindow(y, height, innerHeight),
-    width,
-    height,
-  };
+  return { x: inWindow(x, width, innerWidth), y: inWindow(y, height, innerHeight), width, height };
 }
 
 export function markLayer({
@@ -223,7 +220,7 @@ export function markLayer({
       handles.settle();
       frame = frameNow;
       drawn = marks.map((mark) => {
-        const { numbered, status, target } = mark;
+        const { numbered, label, status, target } = mark;
         const kind = `${status}${ownKindOf(target) ? " on-tool" : ""}`;
         return {
           mark,
@@ -235,6 +232,7 @@ export function markLayer({
               String(numbered.number),
             ),
           }),
+          ...(label !== undefined && { pin: make("b", { class: `pin tag ${kind}` }, label) }),
         };
       });
       node.replaceChildren(

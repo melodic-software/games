@@ -5,22 +5,9 @@ import {
   type NewLink,
   type NewRecommendation,
 } from "../core/callout.ts";
-import type { Selectors } from "../core/selectors.ts";
+import type { WrittenPlace } from "../core/selectors.ts";
 
-export interface WrittenPlace {
-  readonly selector?: string;
-  readonly quote?: string;
-  readonly frame?: string;
-}
 export interface WrittenCallout extends WrittenPlace, Omit<NewCallout, "selectors" | "within"> {}
-export function selectorsIn({ selector, quote }: WrittenPlace): Selectors {
-  const words = { type: "TextQuoteSelector", exact: quote ?? "" } as const;
-  if (selector === undefined) {
-    return [words];
-  }
-  const path = { type: "CssSelector", value: selector } as const;
-  return quote === undefined ? [path] : [path, words];
-}
 export const exampleOfCallout =
   '{"selector":"#save","words":"Too small for a finger","verdict":"Make it 44 px high","evidence":[{"label":"Measurement","words":"24 px high"}]}';
 export const exampleOfNote = '{"selector":"#import","words":"This is where the import starts"}';

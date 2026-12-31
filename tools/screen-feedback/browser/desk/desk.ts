@@ -3,7 +3,7 @@ import { originOf } from "../../core/compose.ts";
 import type { FrameMark, MovedMark, WriteCalls } from "../../core/contracts.ts";
 import { contentOf } from "../../core/edit.ts";
 import type { Comment } from "../../core/generated/feedback-log.ts";
-import { newestSent, threadIdOf } from "../../core/log.ts";
+import { isAboutRequest, newestSent, threadIdOf } from "../../core/log.ts";
 import { Refused } from "../../core/refused.ts";
 import { type Values, valuesAtStart } from "../../core/settings.ts";
 import type { Box } from "../../core/shapes.ts";
@@ -32,7 +32,10 @@ import { undoByKey } from "./undo-by-key.ts";
 const besideMark = 24;
 
 interface Given
-  extends Pick<Desk, "screen" | "firstTool" | "isAnswered" | "settingsOfNoUse" | "pictureGaps"> {
+  extends Pick<
+    Desk,
+    "screen" | "firstTool" | "isAnswered" | "settingsOfNoUse" | "pictureGaps" | "pointAt"
+  > {
   readonly files: Desk["fileLimits"];
   readonly root: ShadowRoot;
   readonly pictures: Pictures;
@@ -50,6 +53,7 @@ export function openDesk({
   finder,
   slices,
   nodeOfCallout,
+  pointAt,
   firstTool,
   isAnswered,
   settingsOfNoUse,
@@ -94,6 +98,8 @@ export function openDesk({
     openThread,
     focusPanel: () => panel.focus(),
     openWindow: (name) => panel.openWindow(name),
+    unfold: () => panel.unfold(),
+    pointAt,
     explain,
     firstTool,
     isAnswered,
@@ -218,8 +224,7 @@ export function openDesk({
       drafts.follow();
       draw(next);
       const item = drafts.now()?.item;
-      const { status = "withdrawn" } = (item && next.comments.get(threadIdOf(item))) ?? {};
-      if (item?.motivation === "replying" && status === "withdrawn") {
+      if (item?.motivation === "replying" && isAboutNothing(item, next)) {
         void (wordsOf(item).trim() === "" && drafts.close());
       }
     },
@@ -268,6 +273,12 @@ export function openDesk({
   };
 }
 
+function isAboutNothing(item: Draft["item"], { state, comments }: View): boolean {
+  const about = threadIdOf(item);
+  const thread = state.threads.get(about);
+  const isRequest = thread !== undefined && isAboutRequest(thread);
+  return !isRequest && (comments.get(about)?.status ?? "withdrawn") === "withdrawn";
+}
 function inWindow({ x, y, width, height }: Box, beside: number): Box {
   const [left, top] = [Math.max(0, x - beside), Math.max(0, y - beside)];
   const right = Math.min(innerWidth, x + width + beside);

@@ -10,9 +10,10 @@ import type {
   ViewCalls,
   Where,
 } from "../core/contracts.ts";
-import type { Callout, Comment, Reply } from "../core/generated/feedback-log.ts";
+import type { Callout, Comment, Reply, Response } from "../core/generated/feedback-log.ts";
 import type { State } from "../core/log.ts";
 import type { KnownComment } from "../core/query.ts";
+import type { WrittenPlace } from "../core/selectors.ts";
 import type { SettingName, Values } from "../core/settings.ts";
 import type { Box } from "../core/shapes.ts";
 import type { Stroke } from "../core/sides.ts";
@@ -35,6 +36,7 @@ export interface Tool {
 
 export interface View extends Omit<SessionState, "unsent"> {
   readonly unsent: readonly (Comment | Reply)[];
+  readonly unsentResponses: readonly Response[];
   readonly state: State;
   readonly comments: ReadonlyMap<string, KnownComment>;
   readonly places: Places;
@@ -74,7 +76,13 @@ export interface Drafts {
   latest<One extends Comment | Reply>(item: One): One;
 }
 export type PictureKind = "mark" | "area" | "page";
-interface PanelCalls extends ViewCalls, RecordCalls, Pick<DocumentSession, "used"> {}
+interface PanelCalls
+  extends ViewCalls,
+    RecordCalls,
+    Pick<DocumentSession, "used" | "keep" | "drop"> {}
+export interface Pointed extends WrittenPlace {
+  readonly label?: string;
+}
 export interface Desk<Call extends keyof PanelCalls = keyof PanelCalls> {
   readonly screen: { wear(address: string): void };
   readonly session: Pick<PanelCalls, Call>;
@@ -85,6 +93,8 @@ export interface Desk<Call extends keyof PanelCalls = keyof PanelCalls> {
   openThread(comment: string): void;
   focusPanel(): void;
   openWindow(name?: string): void;
+  unfold(): void;
+  pointAt(place: Pointed | undefined): void;
   readonly firstTool: Tool["name"];
   explain(error: unknown): string;
   readonly isAnswered: boolean;

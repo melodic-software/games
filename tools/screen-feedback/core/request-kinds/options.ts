@@ -27,13 +27,20 @@ const isMet = {
 };
 const missing = { words: "words or a comment with words", mark: "a comment on the page" };
 
+export const optionWithUnmetNeed = (
+  options: Options,
+  chosen: readonly string[],
+  given: Given,
+): Options[number] | undefined =>
+  options.find(
+    ({ id, needs }) => chosen.includes(id) && needs !== undefined && !isMet[needs](given),
+  );
+
 export function whyNeedIsUnmet(
   options: Options,
   chosen: readonly string[],
   given: Given,
 ): Fault | undefined {
-  const unmet = options.find(
-    ({ id, needs }) => chosen.includes(id) && needs !== undefined && !isMet[needs](given),
-  );
+  const unmet = optionWithUnmetNeed(options, chosen, given);
   return unmet?.needs && { reason: `The option "${unmet.id}" needs ${missing[unmet.needs]}.` };
 }

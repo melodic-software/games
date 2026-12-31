@@ -13,6 +13,7 @@ interface Node_ {
 }
 export interface Person {
   press(name: string): Promise<void>;
+  pressSlowly(name: string): Promise<void>;
   goToKey(name: string): Promise<void>;
   focused(): Promise<string>;
   seesNoKey(name: string): Promise<void>;
@@ -50,7 +51,7 @@ function hostIn(node: Node_): Node_ | undefined {
   return undefined;
 }
 
-type Key = HTMLButtonElement | HTMLTextAreaElement;
+type Key = HTMLElement & Pick<HTMLInputElement, "disabled" | "value">;
 interface Tool {
   readonly root: ShadowRoot;
   read(one: Element): string;
@@ -68,7 +69,7 @@ function toolIn(root: ShadowRoot): Tool {
     one.getAttribute("placeholder"),
   ];
   const find = (name: string): Key | undefined => {
-    const keys = [...root.querySelectorAll<Key>("button, textarea")].filter(
+    const keys = [...root.querySelectorAll<Key>("button, textarea, label")].filter(
       (one) => one.checkVisibility() && !one.disabled,
     );
     return (
@@ -207,6 +208,25 @@ export async function personAt(page: Page, looksAt: Page | Frame = page): Promis
     }
   }
 
+  async function placeOf(name: string): Promise<Point> {
+    await settles(`A key ${name}`, (tool, wanted) => tool.hasKey(wanted), name);
+    return ask(async (tool, wanted) => {
+      const key = tool.key(wanted);
+      const middle = (): Point => {
+        const box = key.getBoundingClientRect();
+        return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+      };
+      for (let last = middle(); ; ) {
+        await new Promise((seen) => requestAnimationFrame(() => requestAnimationFrame(seen)));
+        const now = middle();
+        if (now.x === last.x && now.y === last.y) {
+          return now;
+        }
+        last = now;
+      }
+    }, name);
+  }
+
   const person: Person = {
     look: async <Result>(find: (root: ShadowRoot) => Result) =>
       (await call(`function () { return (${find.toString()})(this); }`)) as Result,
@@ -214,23 +234,16 @@ export async function personAt(page: Page, looksAt: Page | Frame = page): Promis
     seesNoLonger: (words) =>
       settles(`No ${words}`, (tool, unwanted) => !tool.words().includes(unwanted), words),
     async press(name) {
-      await settles(`A key ${name}`, (tool, wanted) => tool.hasKey(wanted), name);
-      const { x, y } = await ask(async (tool, wanted) => {
-        const key = tool.key(wanted);
-        const middle = (): Point => {
-          const box = key.getBoundingClientRect();
-          return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
-        };
-        for (let last = middle(); ; ) {
-          await new Promise((seen) => requestAnimationFrame(() => requestAnimationFrame(seen)));
-          const now = middle();
-          if (now.x === last.x && now.y === last.y) {
-            return now;
-          }
-          last = now;
-        }
-      }, name);
+      const { x, y } = await placeOf(name);
       await page.mouse.click(x, y);
+    },
+    async pressSlowly(name) {
+      const { x, y } = await placeOf(name);
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      await page.waitForTimeout(150);
+      await page.mouse.up();
+      await page.waitForTimeout(200);
     },
     async goToKey(name) {
       await settles(`A key ${name}`, (tool, wanted) => tool.hasKey(wanted), name);

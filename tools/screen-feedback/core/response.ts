@@ -7,6 +7,19 @@ export const textsIn = ({ "sf:response": { answers } }: Response): string[] =>
     .flatMap((one) => ("ask" in one && !("isSkipped" in one) ? [one.words, one.answer].flat() : []))
     .filter((one) => typeof one === "string");
 
+export function eachAlone(answer: AnswerToRequest): (readonly [string, AnswerToRequest])[] {
+  if ("tuned" in answer) {
+    return answer.tuned.map((one) => [`value ${one.value}`, { tuned: [one] }]);
+  }
+  return [["ask" in answer ? `ask ${answer.ask}` : `value ${answer.value}`, answer]];
+}
+export function newestAnswers(all: readonly AnswerToRequest[]): AnswerToRequest[] {
+  const newest = [...new Map(all.flatMap(eachAlone)).values()];
+  const [first, ...rest] = newest.flatMap((one) => ("tuned" in one ? one.tuned : []));
+  const others = newest.filter((one) => !("tuned" in one));
+  return first ? [...others, { tuned: [first, ...rest] }] : others;
+}
+
 const saysSomething = (one: AnswerToRequest): boolean =>
   !("ask" in one) ||
   "isSkipped" in one ||

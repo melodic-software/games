@@ -2,7 +2,7 @@ import { pageAt } from "./address.ts";
 import { isResponse } from "./annotation.ts";
 import type { Request, Response } from "./generated/feedback-log.ts";
 import { isAboutRequest, type RequestThread, type State } from "./log.ts";
-import type { AnswerToRequest } from "./response.ts";
+import { type AnswerToRequest, newestAnswers } from "./response.ts";
 
 export interface RequestNow {
   readonly request: Request;
@@ -20,25 +20,11 @@ export function requestsOldestFirst({ threads }: Pick<State, "threads">): Reques
 }
 const pageOf = ({ request }: RequestThread): string => pageAt(request.target[0].source);
 
-const responsesThatCount = ({ messages }: RequestThread): Response[] =>
+export const responsesThatCount = ({ messages }: RequestThread): Response[] =>
   messages
     .map(({ item }) => item)
     .filter(isResponse)
     .filter((response) => response["sf:status"] !== "withdrawn");
-
-function byWhatItAnswers(answer: AnswerToRequest): (readonly [string, AnswerToRequest])[] {
-  if ("tuned" in answer) {
-    return answer.tuned.map((one) => [`value ${one.value}`, { tuned: [one] }]);
-  }
-  return [["ask" in answer ? `ask ${answer.ask}` : `value ${answer.value}`, answer]];
-}
-function newestAnswers(responses: readonly Response[]): AnswerToRequest[] {
-  const all = responses.flatMap((response) => response["sf:response"].answers);
-  const newest = [...new Map(all.flatMap(byWhatItAnswers)).values()];
-  const [first, ...rest] = newest.flatMap((one) => ("tuned" in one ? one.tuned : []));
-  const others = newest.filter((one) => !("tuned" in one));
-  return first ? [...others, { tuned: [first, ...rest] }] : others;
-}
 
 export function requestsNow(state: Pick<State, "threads">): RequestNow[] {
   const threads = requestsOldestFirst(state);
@@ -51,9 +37,15 @@ export function requestsNow(state: Pick<State, "threads">): RequestNow[] {
       page,
       isReplaced: newestOn.get(page) !== thread,
       isFinished: responses.at(-1)?.["sf:response"].isFinished ?? false,
-      answers: newestAnswers(responses),
+      answers: newestAnswers(responses.flatMap((one) => one["sf:response"].answers)),
     };
   });
 }
+const pagesOf = ({ request, page }: RequestNow): string[] => [
+  page,
+  ...request["sf:request"].steps.flatMap((step) =>
+    step.page === undefined ? [] : pageAt(new URL(step.page, page).href),
+  ),
+];
 export const requestOn = (state: Pick<State, "threads">, page: string): RequestNow | undefined =>
-  requestsNow(state).findLast((one) => one.page === pageAt(page));
+  requestsNow(state).findLast((one) => !one.isReplaced && pagesOf(one).includes(pageAt(page)));

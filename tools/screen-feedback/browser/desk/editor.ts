@@ -9,7 +9,7 @@ import {
 import { smallFile } from "@melodic-software/message-composer";
 
 import { attachmentsOf } from "../../core/files.ts";
-import { type Thread, threadIdOf } from "../../core/log.ts";
+import { isAboutRequest, type Thread, threadIdOf } from "../../core/log.ts";
 import { calloutsIn } from "../../core/own-targets.ts";
 import type { KnownComment } from "../../core/query.ts";
 import type { Box } from "../../core/shapes.ts";
@@ -40,10 +40,7 @@ export function openEditor(desk: Desk<"useTool" | "withdraw">, { panel, nodeOfCa
     takes: (draft) => !isAboutPage(draft),
   });
   const rewordings = rewordingFields(drafts, field.enter);
-  const details = detailsList(drafts, {
-    takes: (draft) => !isAboutPage(draft),
-    send: field.send,
-  });
+  const details = detailsList(drafts, { takes: (draft) => !isAboutPage(draft), send: field.send });
   const oneMore = quietKey(
     { words: word("editor.oneMore"), icon: "spot", help: word("editor.oneMoreHelp") },
     () => {
@@ -183,17 +180,23 @@ export function openEditor(desk: Desk<"useTool" | "withdraw">, { panel, nodeOfCa
     const known = comments.get(threadIdOf(item));
     const comment = item.motivation === "commenting" ? item : known?.comment;
     marksKeys.hidden = item.motivation !== "commenting";
+    showNumber(known);
+    const question = asksBack({ state }, item) ? word("editor.question") : "";
+    say(title, comment ? nameOfMark(comment) : question);
+    say(answers, comment ? namesOfAnswered(comment, state) : "");
+    answers.hidden = answers.textContent === "";
+    const about = question || word("editor.new");
+    node.ariaLabel = known ? word("editor.about", { number: known.number }) : about;
+    const reply = question || word("editor.reply");
+    field.box.rename(item.motivation === "commenting" ? word("editor.comment") : reply);
+    showMessages(known, item);
+  }
+  function showNumber(known: KnownComment | undefined): void {
     number.hidden = !known;
     if (known) {
       say(number, String(known.number));
       number.className = `number ${known.status}`;
     }
-    say(title, comment ? nameOfMark(comment) : "");
-    say(answers, comment ? namesOfAnswered(comment, state) : "");
-    answers.hidden = answers.textContent === "";
-    node.ariaLabel = known ? word("editor.about", { number: known.number }) : word("editor.new");
-    field.box.rename(word(item.motivation === "commenting" ? "editor.comment" : "editor.reply"));
-    showMessages(known, item);
   }
   function showMessages(known: KnownComment | undefined, item: Draft["item"]): void {
     const unsent = known?.unsent ?? [];
@@ -270,15 +273,13 @@ export function openEditor(desk: Desk<"useTool" | "withdraw">, { panel, nodeOfCa
     details.show();
     place();
   }
-  return {
-    node,
-    show,
-    place,
-    focus: () => field.box.focus(),
-    stop,
-  };
+  return { node, show, place, focus: () => field.box.focus(), stop };
 }
 
+function asksBack({ state }: Pick<View, "state">, item: Draft["item"]): boolean {
+  const thread = state.threads.get(threadIdOf(item));
+  return thread !== undefined && isAboutRequest(thread);
+}
 const sidesOf = ({ x, y, width, height }: Box) => ({
   left: x,
   top: y,

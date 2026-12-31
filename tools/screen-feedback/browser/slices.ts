@@ -10,6 +10,7 @@ import { pen } from "./slices/pen/pen.ts";
 import { aboutTool } from "./slices/point/about-tool.ts";
 import { point } from "./slices/point/point.ts";
 import { presence } from "./slices/presence/presence.ts";
+import { request } from "./slices/request/request.ts";
 import { send } from "./slices/send/send.ts";
 import { settings } from "./slices/settings/settings.ts";
 import { takeBack } from "./slices/take-back/take-back.ts";
@@ -35,4 +36,8 @@ export const slicesWith = (
   comments([write, thread, ...answered, send]),
 ];
 
-export const slicesWithAgent: readonly Slice[] = [...slicesWith(presence, history), callouts];
+export const slicesWithAgent: readonly Slice[] = [
+  ...slicesWith(presence, history),
+  request,
+  callouts,
+];
