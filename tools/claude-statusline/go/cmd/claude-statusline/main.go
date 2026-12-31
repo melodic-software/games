@@ -71,7 +71,7 @@ func run(args []string, rt runtimeEnv) int {
 		idPath := identity.ConfigPath(rt.getenv, rt.homeDir)
 		idInfo = identity.Load(idPath, rt.getenv("ANTHROPIC_API_KEY") != "")
 	}
-	if snap.RateLimits != nil {
+	if snap.RateLimits != nil || !cfg.Identity.Enabled {
 		saveUsage(snap, idInfo.Email, cfg, rt)
 	}
 

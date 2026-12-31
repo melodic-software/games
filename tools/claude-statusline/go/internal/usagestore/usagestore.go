@@ -43,8 +43,7 @@ func Save(dir string, record usage.Record) error {
 }
 
 func ForgetAccount(dir string) error {
-	path := filepath.Join(dir, documentName)
-	raw, err := os.ReadFile(path)
+	raw, err := os.ReadFile(filepath.Join(dir, documentName))
 	if os.IsNotExist(err) {
 		return nil
 	}
@@ -52,18 +51,11 @@ func ForgetAccount(dir string) error {
 		return err
 	}
 	var document map[string]json.RawMessage
-	if err := json.Unmarshal(raw, &document); err != nil {
-		return err
-	}
-	if _, stored := document["account"]; !stored {
+	if json.Unmarshal(raw, &document) == nil && document["account"] == nil {
 		return nil
 	}
-	delete(document, "account")
-	encoded, err := json.Marshal(document)
-	if err != nil {
-		return err
-	}
-	return replaceFile(path, append(encoded, '\n'))
+	// Why: an edited copy could replace the newer document of another process.
+	return os.RemoveAll(dir)
 }
 
 func hasNews(previous, current []byte) bool {
