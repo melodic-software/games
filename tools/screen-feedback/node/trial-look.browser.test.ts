@@ -49,15 +49,14 @@ test("look", { timeout: 200_000 }, async () => {
   const [{ id }] = (await ask({ word: "listen" })).batches;
   await ask({ word: "ack", batch: id });
   await ask({
-    word: "answer",
-    answers: [
+    word: "reply",
+    replies: [
       {
         comment: "c1",
         status: "question",
-        words:
-          "Changed in 8 places. Should the old name stay as well, or can it go with all its uses?",
+        text: "Changed in 8 places. Should the old name stay as well, or can it go with all its uses?",
       },
-      { comment: "c2", status: "in-progress", words: "Changing the size" },
+      { comment: "c2", status: "in-progress", text: "Changing the size" },
     ],
   });
   await shoot(page, "1280-corner");
