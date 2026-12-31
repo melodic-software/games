@@ -1,140 +1,166 @@
-import { make } from "../dom/element.ts";
+import { make, say } from "../dom/element.ts";
 import { clamp } from "../scale.ts";
-
-interface Tip {
-  readonly name: string;
-  readonly key: string;
-}
-interface Seen {
-  readonly name: string;
-  readonly words: string;
-  readonly key: string;
-}
+import { followMouse } from "./hover.ts";
+import { openOnLongPress } from "./long-press.ts";
+import { controlAt, readLines, takeTitle } from "./tooltip-text.ts";
 
 const waitMilliseconds = 350;
+const leaveMilliseconds = 400;
 const pixelsApart = 6;
-const withTip = "[title]:not(iframe), [data-tip]";
-const hidingKinds = ["pointerdown", "keydown", "focusout", "wheel"];
+const textSources = ["title", "aria-label", "aria-description"];
+const closingKinds = ["pointerdown", "keydown", "wheel"];
 
-const plain = (words: string): string => words.replaceAll(/\s+/g, " ").trim();
-
-/** Nothing, when the words on the control say it already. */
-export function tipOf({ name, words, key }: Seen): Tip | undefined {
-  return plain(name) === "" || plain(name) === plain(words)
-    ? undefined
-    : { name: plain(name), key: plain(key) };
+function placeAt(node: HTMLElement, control: HTMLElement): void {
+  const { left, right, top, bottom } = control.getBoundingClientRect();
+  const { offsetWidth: wide, offsetHeight: high } = node;
+  const isBelow = bottom + pixelsApart + high <= innerHeight;
+  const across = clamp((left + right - wide) / 2, pixelsApart, innerWidth - wide - pixelsApart);
+  node.style.left = `${Math.round(across)}px`;
+  node.style.top = `${Math.round(isBelow ? bottom + pixelsApart : top - high - pixelsApart)}px`;
 }
 
-function seenOn(control: HTMLElement): Seen {
-  const words: string[] = [];
-  const keys: string[] = [];
-  const texts = document.createTreeWalker(control, NodeFilter.SHOW_TEXT);
-  while (texts.nextNode()) {
-    const { parentElement: holder, textContent } = texts.currentNode;
-    if (holder?.checkVisibility()) {
-      (holder.closest("kbd") ? keys : words).push(textContent ?? "");
-    }
-  }
-  return { name: control.dataset["tip"] ?? "", words: words.join(" "), key: keys.join(" ") };
-}
-
-function takeTitle(control: HTMLElement): void {
-  const { title } = control;
-  if (title === "") {
-    return;
-  }
-  control.dataset["tip"] = title;
-  if (control.textContent === "" && control.ariaLabel === null) {
-    control.ariaLabel = title;
-  }
-  control.removeAttribute("title");
-}
-
-/**
- * Says what a control does, and which key does the same, when a mouse rests on it or the keyboard
- * comes to it. It takes the words from `title`. Answers with a way to end it.
- */
-export function openTips(root: ShadowRoot): () => void {
-  const words = make("span");
+function makeCard() {
+  const name = make("span");
   const key = make("kbd");
-  const node = make("div", { class: "tip", popover: "manual", "aria-hidden": "true" }, words, key);
-  const over = new AbortController();
-  const heard = { signal: over.signal, passive: true };
-  let control: HTMLElement | undefined;
-  let coming = 0;
-  const titles = new MutationObserver(() => {
-    if (control && control.title !== "") {
-      takeTitle(control);
-      if (node.matches(":popover-open")) {
-        show();
-      }
-    }
-  });
-  root.append(node);
-
-  function hide(): void {
-    clearTimeout(coming);
-    titles.disconnect();
-    control = undefined;
+  const first = make("div", { class: "tip-name" }, name, key);
+  const second = make("div", { class: "tip-description" });
+  const node = make(
+    "div",
+    { class: "tip", popover: "manual", "aria-hidden": "true" },
+    first,
+    second,
+  );
+  const hide = (): void => {
     if (node.matches(":popover-open")) {
       node.hidePopover();
     }
-  }
-  function show(): void {
-    const tip = control?.checkVisibility() ? tipOf(seenOn(control)) : undefined;
-    if (!control || !tip) {
+  };
+  function show(control: HTMLElement): boolean {
+    const lines = control.checkVisibility() ? readLines(control) : undefined;
+    if (!lines) {
       hide();
-      return;
+      return false;
     }
-    words.textContent = tip.name;
-    key.textContent = tip.key;
-    key.hidden = tip.key === "";
+    say(name, lines.name);
+    say(key, lines.key);
+    say(second, lines.description);
+    first.hidden = lines.name === "";
+    key.hidden = lines.key === "";
+    second.hidden = lines.description === "";
     node.showPopover();
-    const { left, right, top, bottom } = control.getBoundingClientRect();
-    const { offsetWidth: wide, offsetHeight: high } = node;
-    const isBelow = bottom + pixelsApart + high <= innerHeight;
-    const across = clamp((left + right - wide) / 2, pixelsApart, innerWidth - wide - pixelsApart);
-    node.style.left = `${Math.round(across)}px`;
-    node.style.top = `${Math.round(isBelow ? bottom + pixelsApart : top - high - pixelsApart)}px`;
+    placeAt(node, control);
+    return true;
   }
-  function turnTo(target: EventTarget | null): void {
-    const next = target instanceof Element ? target.closest<HTMLElement>(withTip) : null;
-    if (next === (control ?? null)) {
-      return;
+  return { node, show, hide };
+}
+
+function makeTooltip() {
+  const { node, show, hide } = makeCard();
+  let shown: HTMLElement | undefined;
+  let coming: HTMLElement | undefined;
+  let opening = 0;
+  let closing = 0;
+  const texts = new MutationObserver((changes) => {
+    for (const { target } of changes) {
+      takeTitle(target as HTMLElement);
     }
+    if (shown && changes.some(({ target }) => target === shown) && !show(shown)) {
+      close();
+    }
+  });
+
+  function watch(control: HTMLElement): void {
+    takeTitle(control);
+    texts.observe(control, { attributeFilter: textSources });
+  }
+  function close(): void {
+    clearTimeout(opening);
+    clearTimeout(closing);
+    coming = undefined;
+    shown = undefined;
     hide();
-    if (next) {
-      control = next;
-      takeTitle(next);
-      titles.observe(next, { attributeFilter: ["title"] });
-      coming = window.setTimeout(show, waitMilliseconds);
-    }
   }
-  root.addEventListener(
-    "pointerover",
-    (event) => {
-      if (event instanceof PointerEvent && event.pointerType !== "touch") {
-        turnTo(event.target);
+  function open(control: HTMLElement): boolean {
+    close();
+    shown = show(control) ? control : undefined;
+    return shown !== undefined;
+  }
+  return {
+    node,
+    get control() {
+      return shown;
+    },
+    watch,
+    open,
+    close,
+    openSoon(control: HTMLElement): void {
+      watch(control);
+      clearTimeout(opening);
+      coming = control;
+      opening = window.setTimeout(() => open(control), waitMilliseconds);
+    },
+    cancelOpening(control: HTMLElement): void {
+      if (coming === control) {
+        clearTimeout(opening);
+        coming = undefined;
       }
     },
-    heard,
-  );
+    closeSoon(): void {
+      clearTimeout(closing);
+      closing = window.setTimeout(close, leaveMilliseconds);
+    },
+    stay: (): void => clearTimeout(closing),
+    remove(): void {
+      close();
+      texts.disconnect();
+      node.remove();
+    },
+  };
+}
+
+/**
+ * Says what a control is called, which key does the same, and what it does, when a mouse or a finger
+ * rests on it or the keyboard comes to it. It takes the words from the accessible name and
+ * description, and turns a `title` into the one that is missing. Answers with a way to end it.
+ */
+export function openTips(root: ShadowRoot): () => void {
+  const tooltip = makeTooltip();
+  const over = new AbortController();
+  const { signal } = over;
+  const early = { signal, passive: true, capture: true };
+  let isPointing = false;
+  root.append(tooltip.node);
+
+  for (const kind of closingKinds) {
+    addEventListener(kind, tooltip.close, early);
+  }
+  root.addEventListener("focusout", tooltip.close, { signal });
+  addEventListener("pointerdown", () => (isPointing = true), early);
+  addEventListener("keydown", () => (isPointing = false), early);
+  const mouse = followMouse({ root, tooltip, signal });
+  const stopLongPress = openOnLongPress({
+    root,
+    signal,
+    open: tooltip.open,
+    hasTooltip(control) {
+      tooltip.watch(control);
+      return readLines(control) !== undefined;
+    },
+  });
   root.addEventListener(
     "focusin",
     ({ target }) => {
-      if (target instanceof Element && target.matches(":focus-visible")) {
-        turnTo(target);
+      const control = controlAt(target);
+      const isReached = target instanceof Element && target.matches(":focus-visible");
+      if (control && isReached && !isPointing && !mouse.isStillOnPressed(control)) {
+        tooltip.openSoon(control);
       }
     },
-    heard,
+    { signal },
   );
-  root.host.addEventListener("pointerleave", hide, heard);
-  for (const kind of hidingKinds) {
-    root.addEventListener(kind, hide, heard);
-  }
   return () => {
-    hide();
     over.abort();
-    node.remove();
+    stopLongPress();
+    tooltip.remove();
   };
 }
