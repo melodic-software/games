@@ -34,7 +34,7 @@ const saidIn = (facts: readonly Fact[]): string[] =>
     if (fact.type === "answered") {
       return [fact.answer.created];
     }
-    return fact.type === "acknowledged" ? [fact.at] : [];
+    return fact.type === "sent" ? [] : [fact.at];
   });
 
 function busyWith({ comment, messages }: Thread): Busy[] {

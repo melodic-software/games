@@ -1,12 +1,15 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
+import { readCallout } from "./callout.ts";
 import {
   acknowledged,
   answered,
   at,
   comment,
+  explained,
   id,
+  page,
   reply,
   sent,
   withdrawn,
@@ -110,6 +113,19 @@ test("a receipt or an answer for an unknown batch is refused", () => {
   assert.throws(adding(after(wider), acknowledged(77)), { reason: "batch-unknown" });
   const unknown = { comment: 1, batch: 77 };
   assert.throws(adding(after(wider), answered(20, unknown, "done")), { reason: "batch-unknown" });
+});
+
+test("a page has its newest callouts, and those of another page stay", () => {
+  const wordsOn = (state: State, where: string): string[] =>
+    (state.explained.get(where)?.callouts ?? []).map((one) => readCallout(one).words);
+  const other = "https://example.org/bays";
+  const facts = [explained(1, page, "Old"), explained(2, other, "Bay"), explained(3, page, "New")];
+  const all = after(...facts);
+  assert.deepEqual([wordsOn(all, page), wordsOn(all, other)], [["New"], ["Bay"]]);
+  assert.deepEqual(wordsOn(after(...facts.toReversed()), page), ["New"], "an older one came later");
+  assert.equal(merge(all, facts), all);
+  assert.equal(all.latest, at(3));
+  assert.deepEqual(wordsOn(merge(all, [explained(4, `${page}#bays`)]), page), []);
 });
 
 test("a question and a refusal have words", () => {

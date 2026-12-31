@@ -18,6 +18,10 @@ export function wordsForPerson(
     case "comment-unknown":
     case "comment-withdrawn":
       return word("refused.gone");
+    case "not-sent-yet": {
+      const number = numberOf(error.about);
+      return number === undefined ? word("send.failed") : word("refused.unsent", { number });
+    }
     default:
       return word("send.failed");
   }

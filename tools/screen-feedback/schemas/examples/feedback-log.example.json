@@ -40,6 +40,11 @@
             },
             {
               "type": "TextualBody",
+              "purpose": "assessing",
+              "value": "Say with a sound, too, that a parcel has changed its bay."
+            },
+            {
+              "type": "TextualBody",
               "purpose": "describing",
               "id": "urn:uuid:00000000-0000-4000-8000-000000000062",
               "sf:name": "Measurement",
@@ -243,7 +248,21 @@
                       }
                     }
                   },
-                  "sf:covers": ["#weight", "urn:uuid:00000000-0000-4000-8000-000000000060"]
+                  "sf:covers": [
+                    {
+                      "selector": [
+                        {
+                          "type": "CssSelector",
+                          "value": "#weight",
+                          "refinedBy": {
+                            "type": "SvgSelector",
+                            "value": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 60 20\"><path d=\"M-4 -4L64 -4L64 24L-4 24z\"/></svg>"
+                          }
+                        }
+                      ]
+                    },
+                    "urn:uuid:00000000-0000-4000-8000-000000000060"
+                  ]
                 },
                 {
                   "type": "SpecificResource",

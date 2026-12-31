@@ -1,39 +1,90 @@
 import { pageAt } from "../core/address.ts";
 import { originOf } from "../core/compose.ts";
-import type { Comment, Target } from "../core/generated/feedback-log.ts";
+import type { Callout, Comment, Target } from "../core/generated/feedback-log.ts";
 import { threadIdOf } from "../core/log.ts";
+import { ownKindOf } from "../core/own-targets.ts";
 import { readSelectors } from "../core/selectors.ts";
 import type { FramesAround } from "../core/wire.ts";
 import type { View } from "./slice.ts";
-import { isHere } from "./surface/describe.ts";
-import type { Mark } from "./surface/draw-marks.ts";
+import { addressHere, isHere } from "./surface/describe.ts";
+import { calloutMark, type Mark } from "./surface/draw-marks.ts";
 
 const framesOf = ({ scope }: Target): FramesAround | readonly [] =>
   typeof scope === "object" ? scope : [];
 const nameOf = (frames: FramesAround | readonly []): string =>
   JSON.stringify(frames.map(({ source, selector }) => [pageAt(source), selector]));
 
-const marksOf = (comment: Comment, about: Omit<Mark, "target" | "from">): Mark[] =>
-  comment.target.map((target) => ({ target, from: originOf(comment, target), ...about }));
+const marksOf = (
+  comment: Comment,
+  { number, ...about }: Omit<Mark, "numbered" | "target" | "from"> & { readonly number?: number },
+): Mark[] =>
+  comment.target.map((target) => ({
+    target,
+    from: originOf(comment, target),
+    ...(number !== undefined && { numbered: { number, comment: comment.id } }),
+    ...about,
+  }));
+
+export const calloutsOf = (
+  { state }: Pick<View, "state">,
+  frames: FramesAround | undefined,
+): readonly Callout[] =>
+  state.explained.get(pageAt(frames?.at(-1)?.source ?? addressHere()))?.callouts ?? [];
+
+export const placesOfCallouts = (view: View, frames: FramesAround | undefined): Mark[] =>
+  calloutsOf(view, frames)
+    .map(({ target: [target] }) => target)
+    .filter((target) => nameOf(framesOf(target)) === nameOf(frames ?? []))
+    .map((target) => ({
+      target: { ...target, source: addressHere() },
+      status: calloutMark,
+      isFollowed: true,
+      isBeingWritten: false,
+      isHidden: false,
+    }));
 
 export function marksIn(
   frames: FramesAround | undefined,
-  { comments, writing }: Pick<View, "comments" | "writing">,
+  {
+    comments,
+    writing,
+    settings,
+    hiddenComments,
+  }: Pick<View, "comments" | "writing" | "settings" | "hiddenComments">,
 ): Mark[] {
+  const { marks: wanted } = settings.now;
   const written = writing?.item.motivation === "commenting" ? writing.item : undefined;
   const thread = writing && threadIdOf(writing.item);
   const known = [...comments.values()]
-    .filter(({ hasLeft, comment }) => !hasLeft && comment.id !== written?.id)
-    .flatMap(({ comment, status, number }) =>
-      marksOf(comment, { status, number, isInEditor: comment.id === thread }),
-    );
+    .filter(({ hasLeft, comment }) => comment.id !== written?.id && (!hasLeft || wanted === "all"))
+    .flatMap(({ comment, status, number }) => {
+      const isFollowed = comment.id === thread;
+      return marksOf(comment, {
+        status,
+        number,
+        isFollowed,
+        isBeingWritten: false,
+        isHidden: (wanted === "none" || hiddenComments.includes(comment.id)) && !isFollowed,
+      });
+    });
   const number = written && comments.get(written.id)?.number;
-  const own = { status: "unsent", isInEditor: true, ...(number && { number }) };
+  const own = {
+    status: "unsent",
+    isFollowed: true,
+    isBeingWritten: true,
+    isHidden: false,
+    ...(number && { number }),
+  };
   const all = written ? [...known, ...marksOf(written, own)] : known;
   const here = nameOf(frames ?? []);
+  const isInDocument = (target: Target): boolean =>
+    isHere(target.source) && nameOf(framesOf(target)) === here;
+  const isOnToolHere = ({ scope }: Target): boolean =>
+    frames === undefined && typeof scope === "string" && isHere(scope);
   return all.filter(
     ({ target }) =>
-      target.selector !== undefined && isHere(target.source) && nameOf(framesOf(target)) === here,
+      target.selector !== undefined &&
+      (ownKindOf(target) ? isOnToolHere(target) : isInDocument(target)),
   );
 }
 

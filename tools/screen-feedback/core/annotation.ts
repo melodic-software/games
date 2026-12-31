@@ -2,7 +2,7 @@ import type { Answer, Batch, Comment, Context, Reply, Target } from "./generated
 
 export type Some<One> = [One, ...One[]];
 
-const context: Context = [
+export const context: Context = [
   "http://www.w3.org/ns/anno.jsonld",
   {
     sf: "urn:screen-feedback:",
@@ -19,6 +19,8 @@ export function newIdAlsoOnPlainHttp(): string {
   const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
   return `urn:uuid:${hex.replace(/^(.{8})(.{4}).(.{3}).(.{3})/, "$1-$2-4$3-8$4-")}`;
 }
+
+export const isId = (name: string): boolean => name.startsWith("urn:uuid:");
 
 export const timeNow = (): string => new Date().toISOString();
 
@@ -43,6 +45,11 @@ export const newReply = (comment: string): Reply => ({
   target: [comment],
   body: [{ type: "TextualBody", purpose: "replying", value: "" }],
 });
+
+export function asNew<Item extends Comment | Reply>(item: Item): Item {
+  const { modified: _modified, "sf:status": _status, ...others } = item;
+  return { ...others, id: newIdAlsoOnPlainHttp(), created: timeNow() } as Item;
+}
 
 export const newBatch = (items: Some<Comment | Reply>, created: string): Batch => ({
   "@context": context,

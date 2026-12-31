@@ -27,6 +27,7 @@ export const pointJourney: Journey = {
 
     await person.mark(other.x, other.y);
     await person.mark(thing.x, thing.y);
+    await person.sees("and 1 more");
     await person.isAt("Comment", thing, gap);
     await person.write("Only this");
     await page.keyboard.press("Control+Enter");
@@ -34,6 +35,11 @@ export const pointJourney: Journey = {
     assert.equal(comments[0].target.length, 2, "the second click drops nothing");
     assert.match(comments[0].about.split("; ").at(-1), place.about);
     await person.seesNoLonger("Add");
+
+    await person.mark(other.x, other.y);
+    await person.press("Add");
+    await person.seesNoLonger("Add");
+    assert.equal((await run(["comments"])).answer.unsentCount, 1, "it was asked for");
     await page.keyboard.press("Escape");
     await person.isOff("Point");
     assert.equal(await isHeld(), false);

@@ -378,7 +378,7 @@ test(
     await person.press("This mark");
     await person.sees("The mark is outside of the window.");
     await person.press("Send now");
-    await person.seesNoLonger("Not sent");
+    await person.sees("Not read yet");
     const { files } = (await ask({ word: "comments", comment: "c1" })).comment;
     const { width, height } = await seePicture(browser, files[1].path);
     assert.deepEqual([width, height], [1280, 720], "no more than the person sees");

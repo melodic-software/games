@@ -1,18 +1,25 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { isWorthSending } from "./compose.ts";
-import { comment, target } from "./fixtures/conversation.ts";
+import { isWorthSending, withMarksOf } from "./compose.ts";
+import { comment, id, target } from "./fixtures/conversation.ts";
 import type { Comment, TextQuoteSelector } from "./generated/feedback-log.ts";
+import { limits } from "./limits.ts";
+import { toolSource } from "./own-targets.ts";
 import { rewordingsOf, withRewording, wordsToReplace } from "./rewording.ts";
+import { whyNotSent } from "./sendable.ts";
 
 const quote: TextQuoteSelector = { type: "TextQuoteSelector", exact: "Three parcels" };
+const marked = (selector: TextQuoteSelector): Comment["target"][0] => ({
+  ...target(31),
+  selector: [selector],
+});
 const quoting = (selector: TextQuoteSelector): Comment =>
-  comment(1, "", { target: [{ ...target(31), selector: [selector] }] });
+  comment(1, "", { target: [marked(selector)] });
 
 test("only words that are quoted whole can be replaced", () => {
-  assert.equal(wordsToReplace({ selector: [quote] }), "Three parcels");
-  assert.equal(wordsToReplace({ selector: [{ ...quote, "sf:part": "beginning" }] }), undefined);
+  assert.equal(wordsToReplace(marked(quote)), "Three parcels");
+  assert.equal(wordsToReplace(marked({ ...quote, "sf:part": "beginning" })), undefined);
   assert.equal(wordsToReplace(target(31)), undefined);
 });
 
@@ -26,4 +33,36 @@ test("the same words are no suggestion, and none at all are one", () => {
     withRewording(change("Two"), { target: id, to: undefined }).body,
     quoting(quote).body,
   );
+});
+
+test("words of the tool and of a callout are not the page's, so they are not replaced", () => {
+  const scope = "https://example.com/page";
+  assert.equal(wordsToReplace({ ...marked(quote), source: toolSource, scope }), undefined);
+  assert.equal(wordsToReplace({ ...marked(quote), source: id(9), scope }), undefined);
+});
+
+test("taking back a mark keeps the new words of the others", () => {
+  const first = quoting(quote);
+  const second = { ...marked({ ...quote, exact: "Two" }), id: id(32) };
+  const both = { ...first, target: [...first.target, second] satisfies Comment["target"] };
+  const suggested = withRewording(withRewording(both, { target: id(31), to: "Four" }), {
+    target: id(32),
+    to: "Five",
+  });
+  const left = withMarksOf(suggested, first);
+  assert.deepEqual(rewordingsOf(left), [{ target: id(31), from: "Three parcels", to: "Four" }]);
+  assert.equal(left.body.length, first.body.length + 1);
+  const again = withMarksOf(left, suggested);
+  assert.deepEqual(
+    rewordingsOf(again).map(({ to }) => to),
+    ["Five", "Four"],
+  );
+});
+
+test("new words can be too long like others", () => {
+  const long = withRewording(quoting(quote), {
+    target: id(31),
+    to: "a".repeat(limits.letters + 1),
+  });
+  assert.equal(whyNotSent(long, { threads: new Map() }, []), "too-long");
 });

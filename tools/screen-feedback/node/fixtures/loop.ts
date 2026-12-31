@@ -1,5 +1,5 @@
 import { execFileSync, spawn } from "node:child_process";
-import { cpSync, mkdtempSync, rmSync, symlinkSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { text } from "node:stream/consumers";
@@ -10,8 +10,10 @@ import { browserNamed } from "@melodic-software/browser-launcher";
 import { environmentWithoutScreen } from "@melodic-software/browser-launcher/without-screen.ts";
 import type { Browser, BrowserContext, Page } from "playwright-core";
 
+import type { Reply } from "../../core/generated/feedback-log.ts";
 import { callProcess } from "../call-process.ts";
 import { findStore, makeStore, type Store } from "../find-store.ts";
+import { folderStorage } from "../folder-storage.ts";
 import { runProcess } from "../process.ts";
 import type { Request } from "../requests.ts";
 import { servePages } from "./pages.ts";
@@ -75,24 +77,39 @@ async function startProgramHere(store: Store, cleanUp: AsyncDisposableStack): Pr
   });
 }
 
-export async function openLoop(cleanUp: AsyncDisposableStack): Promise<Loop> {
-  return openLoopWith(cleanUp, { tool: ownFolder, isWhole: false });
+async function keepIn({ facts }: Store, unsent: readonly Reply[]): Promise<void> {
+  using storage = folderStorage(facts);
+  for (const item of unsent) {
+    await storage.keep(item);
+  }
+}
+
+export async function openLoop(
+  cleanUp: AsyncDisposableStack,
+  unsent: readonly Reply[] = [],
+): Promise<Loop> {
+  return openLoopWith(cleanUp, { tool: ownFolder, isWhole: false, unsent });
 }
 export async function openWholeLoop(
   cleanUp: AsyncDisposableStack,
   tool = ownFolder,
 ): Promise<Loop> {
-  return openLoopWith(cleanUp, { tool, isWhole: true });
+  return openLoopWith(cleanUp, { tool, isWhole: true, unsent: [] });
 }
 
 async function openLoopWith(
   cleanUp: AsyncDisposableStack,
-  { tool, isWhole }: { readonly tool: string; readonly isWhole: boolean },
+  {
+    tool,
+    isWhole,
+    unsent,
+  }: { readonly tool: string; readonly isWhole: boolean; readonly unsent: readonly Reply[] },
 ): Promise<Loop> {
   const command = join(tool, "commands", "screen-feedback.ts");
   const site = await servePages(cleanUp);
   const folder = mkdtempSync(join(temporary, "feedback-"));
   cleanUp.defer(() => rmSync(folder, { recursive: true, force: true }));
+  mkdirSync(join(folder, ".git"));
   const [state, config] = [join(folder, "state"), join(folder, "config")];
   const { browser, endpoint } = await borrowWindow(cleanUp);
   Object.assign(process.env, { XDG_STATE_HOME: state, XDG_CONFIG_HOME: config });
@@ -101,6 +118,7 @@ async function openLoopWith(
     cleanUp.defer(async () => void (await run(["close"])));
   } else {
     makeStore(store, folder);
+    await keepIn(store, unsent);
     await startProgramHere(store, cleanUp);
   }
 

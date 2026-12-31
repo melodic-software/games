@@ -1,12 +1,15 @@
 import { newIdAlsoOnPlainHttp, newReply } from "../../core/annotation.ts";
 import { originOf } from "../../core/compose.ts";
-import type { Box, FrameMark, MovedMark, SessionState } from "../../core/contracts.ts";
+import type { FrameMark, MovedMark, SessionState } from "../../core/contracts.ts";
+import { contentOf } from "../../core/edit.ts";
 import type { Comment } from "../../core/generated/feedback-log.ts";
-import { isSent, threadIdOf } from "../../core/log.ts";
+import { newestSent, threadIdOf } from "../../core/log.ts";
 import { Refused } from "../../core/refused.ts";
 import { type Values, valuesAtStart } from "../../core/settings.ts";
+import type { Box } from "../../core/shapes.ts";
 import type { DocumentSession, LeftBehind } from "../../core/wire.ts";
-import { withWords, wordsOf } from "../../core/words.ts";
+import { wordsOf } from "../../core/words.ts";
+import type { CalloutsOnPage } from "../own-things.ts";
 import { wordsForPerson } from "../refused-words.ts";
 import {
   type Desk,
@@ -24,6 +27,7 @@ import { openFiles } from "./files.ts";
 import { openLateWords } from "./late-words.ts";
 import { openPanel } from "./panel.ts";
 import type { Pictures } from "./pictures.ts";
+import { undoByKey } from "./undo-by-key.ts";
 
 const besideMark = 24;
 
@@ -33,9 +37,18 @@ interface Given extends Pick<Desk, "screen"> {
   readonly session: DocumentSession;
   readonly finder: Finder;
   readonly slices: readonly PanelSlice[];
+  readonly nodeOfCallout: CalloutsOnPage["nodeOf"];
 }
 
-export function openDesk({ root, screen, session, pictures, finder, slices }: Given) {
+export function openDesk({
+  root,
+  screen,
+  session,
+  pictures,
+  finder,
+  slices,
+  nodeOfCallout,
+}: Given) {
   let view: View | undefined;
   let choosing:
     | {
@@ -50,7 +63,7 @@ export function openDesk({ root, screen, session, pictures, finder, slices }: Gi
   function explain(error: unknown): string {
     return wordsForPerson(error, (id) => {
       const item = kept(id);
-      return item && view?.comments.get(threadIdOf(item))?.number;
+      return view?.comments.get(item ? threadIdOf(item) : id)?.number;
     });
   }
   const files = openFiles({ readFile: (id) => drafts.pending(id) ?? session.readFile(id) });
@@ -58,6 +71,7 @@ export function openDesk({ root, screen, session, pictures, finder, slices }: Gi
     session,
     pictures,
     kept,
+    sent: (item) => view && newestSent(view.state, item),
     isLost: () => view?.isLost ?? false,
     explain,
     changed: () => view && draw(view),
@@ -71,14 +85,16 @@ export function openDesk({ root, screen, session, pictures, finder, slices }: Gi
     addPicture,
     settings,
     openThread,
+    focusPanel: () => panel.focus(),
     explain,
   };
   const panel = openPanel(slices.flatMap((slice) => slice(desk)));
-  const editor = openEditor(desk, panel.node);
+  const editor = openEditor(desk, { panel: panel.node, nodeOfCallout });
   const late = openLateWords((last, words) => {
-    const isGone = view && isSent(view.state, last.item);
+    const isGone = view && contentOf(newestSent(view.state, last.item)) === contentOf(last.item);
     const item = isGone ? newReply(threadIdOf(last.item)) : last.item;
-    drafts.begin({ ...last, item: withWords(item, `${wordsOf(item)} ${words}`.trim()) });
+    drafts.begin({ ...last, item });
+    drafts.write(`${wordsOf(drafts.now()?.item ?? item)} ${words}`.trim());
   });
   root.append(panel.node, editor.node, late.node);
   let written: Draft | undefined;
@@ -141,9 +157,10 @@ export function openDesk({ root, screen, session, pictures, finder, slices }: Gi
   }
   function openThread(id: string): void {
     const known = view?.comments.get(id);
-    if (known) {
-      const { unsent: item = newReply(id), comment } = known;
-      drafts.begin({ item: drafts.latest(item), ...placeOf(comment) });
+    if (known?.status === "withdrawn") {
+      void session.goTo(known.comment.target[0].id);
+    } else if (known) {
+      drafts.begin({ item: known.unsent.at(-1) ?? newReply(id), ...placeOf(known.comment) });
     }
   }
   function hasLostItsField(): boolean {
@@ -156,7 +173,11 @@ export function openDesk({ root, screen, session, pictures, finder, slices }: Gi
     }
     const last = written;
     written = drafts.now();
-    if (last && !written && wordsOf(last.item).trim() !== "" && hasLostItsField()) {
+    const isSame = last !== undefined && last.item.id === written?.item.id;
+    if (isSame && written && isAboutPage(written) && !isAboutPage(last)) {
+      panel.unfold();
+    }
+    if (last && !written && drafts.isWanted(last.item) && hasLostItsField()) {
       late.waitFor(last);
     }
     panel.show(now);
@@ -175,32 +196,38 @@ export function openDesk({ root, screen, session, pictures, finder, slices }: Gi
       } else if (choosing && next.tool !== undefined) {
         choosing.isOn = true;
       }
-      drafts.hearKept();
+      drafts.follow();
       draw(next);
-    },
-    resume({ state, writing: before }: View, left: LeftBehind | undefined): void {
-      if (left) {
-        drafts.adopt(left);
+      const item = drafts.now()?.item;
+      const { status = "withdrawn" } = (item && next.comments.get(threadIdOf(item))) ?? {};
+      if (item?.motivation === "replying" && status === "withdrawn") {
+        void (wordsOf(item).trim() === "" && drafts.close());
       }
-      const writing = left?.writing ?? before;
+    },
+    resume(now: View, left: LeftBehind | undefined): void {
+      drafts.adopt(left ?? { unsaved: now.unsaved, unstored: new Map() });
+      const writing = left?.writing ?? now.writing;
       if (!writing) {
         return;
       }
-      const { item } = writing;
-      if (!kept(item.id) && isSent(state, item)) {
+      const item = drafts.resume(writing);
+      if (!item) {
         session.setWriting(undefined);
         return;
       }
-      if (isAboutPage(writing)) {
+      if (isAboutPage({ item })) {
         panel.unfold();
       }
-      drafts.begin({ ...writing, ...(item.motivation === "commenting" && placeOf(item)) });
+      drafts.begin({ item, ...(item.motivation === "commenting" && placeOf(item)) });
     },
     mark(made: FrameMark): void {
       if (choosing) {
         stopChoosing(made.box);
-      } else {
-        drafts.mark(made);
+        return;
+      }
+      drafts.mark(made);
+      if (!("isChange" in made.gesture)) {
+        editor.focus();
       }
     },
     stopWaiting: (): void => stopChoosing(),
@@ -209,8 +236,14 @@ export function openDesk({ root, screen, session, pictures, finder, slices }: Gi
         editor.place();
       }
     },
+    openThread,
     drafts,
+    panel: panel.node,
+    editor: editor.node,
+    placeEditor: editor.place,
+    unfold: panel.unfold,
     letsGo: late.letsGo,
+    undoesByKey: undoByKey(root, drafts),
     stop: editor.stop,
   };
 }
