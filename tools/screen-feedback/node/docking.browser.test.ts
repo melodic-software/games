@@ -208,4 +208,25 @@ suite("the places of the panel", () => {
       assert.equal((await windowNow(person)).isFolded, true);
     },
   );
+
+  test("a sheet steps aside while something is marked, and its tools stay", inBrowser, async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const { loop, page, person } = await openAt(cleanUp, 390, 844);
+    await person.press("Unfold");
+    await person.seesKey("Fold");
+    const toolsNow = (): Promise<number | undefined> =>
+      person.look((root) => root.querySelector(".tools")?.getBoundingClientRect().y);
+    const before = await toolsNow();
+    await person.press("Point");
+    await person.mayMark();
+    assert.equal((await windowNow(person)).isFolded, true);
+    assert.equal(await toolsNow(), before);
+    await page.keyboard.press("Escape");
+    await person.isOff("Point");
+    assert.equal((await windowNow(person)).isFolded, false);
+    await person.press("Point");
+    await person.press("Unfold");
+    await person.seesKey("Fold");
+    assert.equal(keptIn(loop).isFolded, false);
+  });
 });

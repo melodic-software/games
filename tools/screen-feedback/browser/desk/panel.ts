@@ -119,6 +119,7 @@ export function openPanel(
     focus: () => node.focus(),
     show(view: View): void {
       dock.show(view.settings.windows[name]);
+      dock.stepAside(view.tool !== undefined);
       for (const part of parts) {
         part.show(view);
       }
