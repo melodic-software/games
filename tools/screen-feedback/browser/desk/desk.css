@@ -262,6 +262,7 @@
 }
 .foldable {
   --ring: 4px;
+  flex: 1 1 auto;
   display: grid;
   align-content: start;
   gap: var(--space);

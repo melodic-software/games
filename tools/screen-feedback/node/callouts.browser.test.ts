@@ -374,6 +374,8 @@ suite("callouts", { concurrency: 4 }, () => {
       assert.ok(top >= 0 && bottom <= size.height, `it grew to ${top}, ${bottom}`);
       await person.press("Close");
       await person.seesNoLonger("Send now");
+      await page.keyboard.press("Escape");
+      await person.isOff("Point");
       await person.sees("One");
     },
   );
