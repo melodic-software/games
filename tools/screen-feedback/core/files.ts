@@ -2,7 +2,6 @@ import type { Answer, Comment, Reply, Snapshot } from "./generated/feedback-log.
 
 type Item = Comment | Reply;
 type Part = (Answer | Item)["body"][number];
-/** A file that goes with what a person says. Its content is kept beside the log, under the same id. */
 export type Attachment = Extract<Comment["body"][number], { "sf:name"?: string }>;
 
 const isAttachment = (part: Part): part is Attachment =>
@@ -14,7 +13,6 @@ interface Named {
   readonly name: string;
   readonly type: string;
 }
-/** Only what can be shown is set apart. The media type says the rest. */
 export function newAttachment(id: string, { name, type }: Named): Attachment {
   return {
     type: type.startsWith("image/") ? "Image" : "Dataset",
@@ -40,17 +38,15 @@ export const snapshotsOf = (item: Item): Snapshot[] =>
   (item.target as readonly (string | Target)[]).flatMap((one) =>
     typeof one === "object" && typeof one.state === "object" ? [one.state] : [],
   );
-/** The ids of all files that belong to it. */
 export const filesOf = (item: Item): string[] => [
   ...attachmentsOf(item).map(({ id }) => id),
   ...snapshotsOf(item).flatMap((snapshot) => pictures.flatMap((name) => snapshot[name] ?? [])),
 ];
 
-type NoPicture = NonNullable<Snapshot["sf:noPicture"]>;
+export type NoPicture = NonNullable<Snapshot["sf:noPicture"]>;
 interface Files {
   has(id: string): boolean;
 }
-/** The same without these files. It says which ones are missing, because the person had added them. */
 export function withMissing<One extends Item>(item: One, gone: Files, noPicture?: NoPicture): One {
   const names = attachmentsOf(item).flatMap(({ id, "sf:name": name = "" }) =>
     gone.has(id) ? [name] : [],
@@ -60,7 +56,6 @@ export function withMissing<One extends Item>(item: One, gone: Files, noPicture?
     ? { ...rest, "sf:missing": [...(item["sf:missing"] ?? []), ...names] }
     : rest;
 }
-/** The same without these files, because the person took them out. */
 export function withoutFiles<One extends Item>(item: One, gone: Files, noPicture?: NoPicture): One {
   if (!filesOf(item).some((id) => gone.has(id))) {
     return item;

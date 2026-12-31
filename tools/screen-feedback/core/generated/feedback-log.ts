@@ -31,6 +31,11 @@ type Selectors = [
   ...(CssSelector | TextQuoteSelector | FragmentSelector | SvgSelector)[],
 ];
 /**
+ * Something private, or a frame, could not be hidden for sure, or taking the picture failed, or the page did not answer in time for the named step.
+ */
+type WhyNoPicture =
+  "private" | "failed" | "late-finding" | "late-hiding" | "late-capturing" | "late-showing";
+/**
  * What the person did on the page. Typed text has no field.
  */
 type Action = Opened | Used | Dragged | Chose | Pressed | Failed;
@@ -186,10 +191,7 @@ export interface Snapshot {
    * The picture with the marks.
    */
   "sf:marked"?: string;
-  /**
-   * Why a picture is missing: something private, or a frame, could not be hidden for sure, or the page did not answer in time.
-   */
-  "sf:noPicture"?: "private" | "late";
+  "sf:noPicture"?: WhyNoPicture;
   "sf:snapshot": Circumstances;
 }
 /**

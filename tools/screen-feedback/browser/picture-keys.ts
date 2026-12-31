@@ -10,10 +10,13 @@ const camera = {
 };
 
 function whyNot(error: unknown): string {
-  switch (error instanceof Refused && error.about) {
+  const about = error instanceof Refused ? error.about : "";
+  if (about.startsWith("late")) {
+    return word("picture.none.late");
+  }
+  switch (about) {
     case "private":
-    case "late":
-      return word(`picture.none.${(error as Refused).about as "private" | "late"}`);
+      return word("picture.none.private");
     case "outside":
       return word("picture.outside");
     default:
@@ -21,7 +24,6 @@ function whyNot(error: unknown): string {
   }
 }
 
-/** A picture of the page as one more file: of the mark, of a part that the person draws around, or of all. */
 export function pictureKeys(
   { addPicture }: Pick<Desk, "addPicture">,
   { began, failed }: { readonly began: () => void; readonly failed: (why: string) => void },
@@ -61,7 +63,6 @@ export function pictureKeys(
     ways,
     show(draft: Draft | undefined): void {
       ofMark.hidden = !draft?.where;
-      // Why: the panel is drawn often, and before the first word there is no draft.
       if (hadDraft && !draft) {
         setOpen(false);
       }

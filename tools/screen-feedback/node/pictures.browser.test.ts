@@ -6,6 +6,7 @@ import { test } from "node:test";
 import { findNewestChromium } from "@melodic-software/browser-launcher/newest-chromium.ts";
 import type { Page } from "playwright-core";
 
+import { whyNoPicture } from "../core/for-agent.ts";
 import { nameOfTool } from "../core/wire.ts";
 import { openLoop } from "./fixtures/loop.ts";
 import { type Person, personAt } from "./fixtures/person.ts";
@@ -54,7 +55,6 @@ test("each mark brings the page as it was then, without the tool", inBrowser, as
   assert.ok(changed > 0 && changed < 4000, `only the mark is new: ${changed}`);
 });
 
-// Why: the panel has a key for pictures too.
 const foldPanel = (person: Person): Promise<void> =>
   person.look((root) =>
     root.querySelector<HTMLElement>(".desk .icon-down")?.closest("button")?.click(),
@@ -75,7 +75,6 @@ async function showAllPrivate(page: Page): Promise<void> {
     page.frames().some((frame) => frame.url().endsWith(ending));
   const isBegun = async (): Promise<boolean> => !has("/frameUnfinished") || has("/unfinished");
   assert.equal(await valueAtLast(isBegun, true), true);
-  // Why: so many documents keep the browser busy, and a picture does not wait for long.
   await page.evaluate(() => new Promise((isCalm) => requestIdleCallback(isCalm)));
 }
 function partsSeen(places: Group["places"], { width, pixels }: PictureSeen): string[] {
@@ -233,10 +232,10 @@ test("a frame that hangs costs the picture and not the comment", inBrowser, asyn
   await person.press("Send now");
   await person.sees("Sent · No screenshot: the page did not answer in time.");
   const { words, pictures } = (await ask({ word: "comments", comment: "c1" })).comment;
-  assert.deepEqual([words, pictures[0].missing], ["Look", "The page did not answer in time."]);
+  assert.deepEqual([words, pictures[0].missing], ["Look", whyNoPicture["late-finding"]]);
   await page.frames()[1]?.evaluate(() => undefined);
-  // Why: nothing tells that something will not happen.
-  await page.waitForTimeout(200);
+  const longEnoughToHide = 200;
+  await page.waitForTimeout(longEnoughToHide);
   const wasHidden = await page.evaluate(() => Reflect.has(globalThis, "wasHidden"));
   assert.equal(wasHidden, false, "nothing is hidden for no picture");
 });
@@ -349,7 +348,6 @@ test("a person adds a picture of a mark, of an area and of the page", inBrowser,
   await drag([100, 100], [200, 150]);
   await person.sees("area.png");
   await person.isOff("Point");
-  // Why: the panel grows until the picture is kept, and its keys move with it.
   await person.sees("Send all");
   await person.press("Point");
   await person.mayMark();
@@ -360,7 +358,6 @@ test("a person adds a picture of a mark, of an area and of the page", inBrowser,
   await person.sees("mark.png");
   await take("Area");
   await drag([100, 100], [350, 260]);
-  // Why: the first area stands there already, and the editor grows with the second.
   await person.sees("mark.png\narea.png");
   await person.press("Take a screenshot");
   await person.press("Include marks");

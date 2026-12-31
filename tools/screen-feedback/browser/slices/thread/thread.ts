@@ -142,7 +142,7 @@ function lacking(comment: Comment): string[] {
   const why = snapshotsOf(comment).find((one) => one["sf:noPicture"])?.["sf:noPicture"];
   return [
     ...(missing.length > 0 ? [word("thread.missing", { names: missing.join(", ") })] : []),
-    ...(why ? [word(`picture.none.${why}`)] : []),
+    ...(why ? [word(`picture.none.${why === "private" || why === "failed" ? why : "late"}`)] : []),
   ];
 }
 const nameOfPage = (page: string): string =>
