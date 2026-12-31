@@ -194,8 +194,9 @@ export function openDrafts(given: Given): OwnDrafts {
       leaveOut(id, why);
       return;
     }
-    unstored.delete(id);
-    tellHeld();
+    if (unstored.delete(id)) {
+      tellHeld();
+    }
   }
   function leaveOut(id: string, why: unknown): void {
     unstored.delete(id);
@@ -524,6 +525,19 @@ export function openDrafts(given: Given): OwnDrafts {
       void close();
     }
   }
+  function handOver(): LeftBehind {
+    const left = {
+      unsaved: [...unsaved.values()].map(basedOnStored),
+      unstored: new Map(unstored),
+      ...(draft && { writing: basedOnStored(draft.item) }),
+    };
+    unsaved.clear();
+    unstored.clear();
+    draft = undefined;
+    toShow = undefined;
+    told = 0;
+    return left;
+  }
   const isOnlyMarked = (item: Comment | Reply): boolean =>
     begunByMark.has(item.id) && !saysSomething(item) && item["sf:missing"] === undefined;
 
@@ -704,11 +718,7 @@ export function openDrafts(given: Given): OwnDrafts {
     },
     follow,
     bringBack,
-    leftBehind: () => ({
-      unsaved: [...unsaved.values()].map(basedOnStored),
-      unstored,
-      ...(draft && { writing: basedOnStored(draft.item) }),
-    }),
+    leftBehind: handOver,
   };
 }
 

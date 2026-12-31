@@ -6,7 +6,9 @@ import * as fc from "fast-check";
 
 import { filesOf, snapshotsOf } from "../../core/files.ts";
 import { comment, id, snapshot, target } from "../../core/fixtures/conversation.ts";
+import { openWithOneTab, windowIn } from "../../core/fixtures/window.ts";
 import type { Comment, Reply, Snapshot } from "../../core/generated/feedback-log.ts";
+import { memoryStorage } from "../../core/memory-storage.ts";
 import { Refused } from "../../core/refused.ts";
 import type { DocumentSession } from "../../core/wire.ts";
 import { withWords, wordsOf } from "../../core/words.ts";
@@ -23,9 +25,9 @@ const draftsOver = (
 ) =>
   openDrafts({
     session: {
-      ...session,
       setWriting: () => undefined,
       setUnsaved: () => undefined,
+      ...session,
     } as Partial<DocumentSession> as DocumentSession,
     pictures,
     kept,
@@ -230,6 +232,58 @@ test("a page that goes before its picture is stored leaves the reason", async ()
   arrives.resolve(new Blob(["a"]));
   await settled();
   assert.deepEqual([state()?.["sf:noPicture"], state()?.["sf:unmarked"]], [undefined, id(4)]);
+});
+
+test("a tool that has handed over its comments saves nothing more, and two windows keep both", async () => {
+  const storage = memoryStorage();
+  const { openTab } = await openWithOneTab(storage);
+  const told: unknown[] = [];
+  function openWindow() {
+    const tab = openTab();
+    const shown = windowIn(tab);
+    const kept = (one: string) => shown().unsent.find((item) => item.id === one);
+    const hold = (held: unknown): unknown => told.push(held);
+    return draftsOver(
+      {
+        keep: tab.keep,
+        keepFile: async () => undefined,
+        send: tab.send,
+        setWriting: hold,
+        setUnsaved: hold,
+      },
+      kept,
+    );
+  }
+  const inStore = async (): Promise<string[]> =>
+    (await storage.load()).unsent.map(wordsOf).toSorted();
+  const picture = Promise.withResolvers<Blob>();
+  const old = openWindow();
+  old.adopt({
+    unsaved: [{ item: withPicture("Half") }],
+    unstored: new Map([[id(4), { name: "page.png", content: picture.promise }]]),
+  });
+  await settled();
+  const other = openWindow();
+  other.begin({ item: withPicture("Half") });
+  await settled();
+  assert.deepEqual(await inStore(), ["Half"]);
+
+  const left = old.leftBehind();
+  const toldBefore = told.length;
+  picture.reject(new Error("The old tool is gone."));
+  await settled();
+  const toldAfter = told.length;
+  const next = openWindow();
+  next.adopt(left);
+  next.begin({ item: withPicture("Half") });
+  next.write("Half written");
+  await settled();
+  assert.deepEqual(await inStore(), ["Half written"]);
+  assert.equal(toldAfter, toldBefore);
+
+  other.write("Half, said elsewhere");
+  await settled();
+  assert.deepEqual(await inStore(), ["Half written", "Half, said elsewhere"]);
 });
 
 test("a mark whose file was lost goes with its mark, and not when it is closed", async () => {
