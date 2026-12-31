@@ -11,11 +11,15 @@ import { watchPasswords } from "./surface/shown-passwords.ts";
 
 const address = document.currentScript?.getAttribute("src") ?? "";
 const beside = (name: string): string => new URL(name, new URL(address, document.baseURI)).href;
-const takePicture = pictureFrom(beside("picture.js"), watchPasswords(new AbortController().signal));
+const place = hearPlace();
+const takePicture = pictureFrom(beside("picture.js"), {
+  wasPassword: watchPasswords(new AbortController().signal),
+  ofPlace: place.picture,
+});
 
 openFeedback({
   session: (around) => ({ ...sessionOverHttp(beside("session"), around), takePicture }),
-  holdWorld: hearPlace(),
+  place,
   slices: slicesWith(presence, history),
   isAnswered: true,
   marksFrames: true,

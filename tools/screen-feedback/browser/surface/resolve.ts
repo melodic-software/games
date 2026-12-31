@@ -3,6 +3,7 @@ import { drawnAround, drawnWithin, isAround } from "../../core/around.ts";
 import type { Target } from "../../core/generated/feedback-log.ts";
 import { readSelectors, type Selectors, thingsOf } from "../../core/selectors.ts";
 import type { Drawing, Shape } from "../../core/shapes.ts";
+import type { Things } from "../place.ts";
 import {
   describeWords,
   hasRow,
@@ -17,6 +18,7 @@ import {
 } from "./describe.ts";
 import { type PageText, readPage } from "./page-text.ts";
 import { seenBoxOf } from "./things.ts";
+import { nameOfThingOn } from "./things-drawn.ts";
 
 type Read = ReturnType<typeof readSelectors>;
 type Quote = NonNullable<Read["quote"]>;
@@ -216,7 +218,7 @@ const asUnsure = (found: Found | undefined): Found | undefined =>
 
 const restPerSearch = 9;
 
-export function openFinder(findOwn: FindOwn = () => undefined) {
+export function openFinder(findOwn: FindOwn, things: Things) {
   const known = new Map<string, Known>();
   const unsure = new Map<string, Found | undefined>();
   let text: PageText | undefined;
@@ -351,6 +353,14 @@ export function openFinder(findOwn: FindOwn = () => undefined) {
       const [first, ...others] = wanted.flatMap((selectors) => partAt(selectors) ?? []);
       if (!first) {
         return undefined;
+      }
+      const name = nameOfThingOn(first.element, marked);
+      if (name !== undefined) {
+        const { shape: _, ...part } = first;
+        const thing = things.find(name);
+        return thing
+          ? { isSure: first.isSure, parts: [{ ...part, boxes: [DOMRect.fromRect(thing.box)] }] }
+          : { isSure: false, parts: [first] };
       }
       const parts = [first, ...others] as const;
       const drawing = drawnOn(parts);

@@ -83,14 +83,18 @@ export function openHosted(tag: Tag, wish: Wish): void {
   addEventListener("online", () => void delivering.then(({ deliver }) => deliver()));
 
   const slices = slicesWith(reader.slice(() => void delivering.then(({ tryAgain }) => tryAgain())));
-  const takePicture = pictureFrom(new URL(PICTURE, address).href, wasPassword);
+  const placeInPage = hearPlace();
+  const takePicture = pictureFrom(new URL(PICTURE, address).href, {
+    wasPassword,
+    ofPlace: placeInPage.picture,
+  });
   const tab = opened.then(({ openTab }) => openTab(untilThePageEnds));
   if (isPointing) {
     void tab.then(({ useTool }) => useTool(toolsIn(slices)[0].name));
   }
   openFeedback({
     session: () => ({ ...sessionInPage(tab), takePicture }),
-    holdWorld: hearPlace(),
+    place: placeInPage,
     slices,
     isAnswered: false,
     marksFrames: true,

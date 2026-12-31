@@ -8,6 +8,7 @@ export interface PictureWanted {
   readonly root: ShadowRoot;
   readonly withMarks: boolean;
   readonly wasPassword: WasPassword;
+  readonly ofPlace: () => Promise<Blob | undefined>;
 }
 const patienceMilliseconds = 10_000;
 const patienceForImageMilliseconds = 3000;
@@ -28,37 +29,53 @@ export async function takePicture(wanted: PictureWanted): Promise<Blob | NoPictu
 class StillSeen extends Error {}
 
 async function drawPage(
-  { root, withMarks, wasPassword }: PictureWanted,
+  { root, withMarks, wasPassword, ofPlace }: PictureWanted,
   limit: AbortSignal,
 ): Promise<Blob | null> {
   const { innerWidth: width, innerHeight: height, devicePixelRatio: scale } = globalThis;
   const seen = visualViewport;
   const marks = withMarks ? drawMarks(root) : undefined;
-  const canvas = await whileCopied(wasPassword, () =>
-    html2canvas(document.documentElement, {
-      scale,
-      width,
-      height,
-      x: scrollX,
-      y: scrollY,
-      windowWidth: seen ? Math.round(seen.width * seen.scale) : width,
-      windowHeight: height,
-      useCORS: true,
-      logging: false,
-      imageTimeout: patienceForImageMilliseconds,
-      signal: limit,
-      ...nonceHere(),
-      iframeContainer: root,
-      ignoreElements: isLeftOut,
-      onclone: hideSecrets,
-    }),
-  );
+  const own = await Promise.race([ofPlace(), endOf(limit)]);
+  const canvas = own
+    ? await canvasOf(own, scale)
+    : await whileCopied(wasPassword, () =>
+        html2canvas(document.documentElement, {
+          scale,
+          width,
+          height,
+          x: scrollX,
+          y: scrollY,
+          windowWidth: seen ? Math.round(seen.width * seen.scale) : width,
+          windowHeight: height,
+          useCORS: true,
+          logging: false,
+          imageTimeout: patienceForImageMilliseconds,
+          signal: limit,
+          ...nonceHere(),
+          iframeContainer: root,
+          ignoreElements: isLeftOut,
+          onclone: hideSecrets,
+        }),
+      );
   const pen = canvas.getContext("2d");
   if (pen && marks) {
     pen.setTransform(scale, 0, 0, scale, 0, 0);
     marks(pen);
   }
   return new Promise((resolve) => canvas.toBlob(resolve));
+}
+
+const endOf = (limit: AbortSignal): Promise<never> =>
+  new Promise((_, reject) => limit.addEventListener("abort", () => reject(limit.reason)));
+
+async function canvasOf(picture: Blob, scale: number): Promise<HTMLCanvasElement> {
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(innerWidth * scale);
+  canvas.height = Math.round(innerHeight * scale);
+  const image = await createImageBitmap(picture);
+  canvas.getContext("2d")?.drawImage(image, 0, 0, canvas.width, canvas.height);
+  image.close();
+  return canvas;
 }
 
 const isLeftOut = (one: Element): boolean =>

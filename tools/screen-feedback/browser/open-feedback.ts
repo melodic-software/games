@@ -28,6 +28,7 @@ import { buildWall, isStanding, openDoor } from "./desk/wall.ts";
 import { calloutsOf, frameOfEditor, frameTo, marksIn, placesOfCallouts } from "./marks-here.ts";
 import { type CalloutsOnPage, noOwnThings, type OwnThings, openOwnThings } from "./own-things.ts";
 import type { PictureWanted } from "./picture/page-picture.ts";
+import type { PlaceHere } from "./places/hear-place.ts";
 import { ignoreSecondTap, type Opening } from "./second-tap.ts";
 import { isShortcut } from "./shortcut.ts";
 import type { Slice, View } from "./slice.ts";
@@ -53,13 +54,13 @@ export interface Around {
   readonly framed: (scope: FramesAround) => void;
 }
 export interface SessionOfPage extends DocumentSession {
-  takePicture(wanted: Omit<PictureWanted, "wasPassword">): Promise<Blob>;
+  takePicture(wanted: Pick<PictureWanted, "root" | "withMarks">): Promise<Blob>;
   readonly contentOf?: ToolInPage["contentOf"];
   readonly readZoom?: () => Promise<number | undefined>;
 }
 export interface Ways {
   session(around: Around): SessionOfPage;
-  holdWorld(isHeld: boolean): void;
+  readonly place: PlaceHere;
   readonly slices: readonly Slice[];
   readonly isAnswered: boolean;
   readonly marksFrames: boolean;
@@ -115,13 +116,13 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
   const hiding = openHiding(signal);
   const door = openDoor();
   const session = ways.session({ isLate: door.isLate, connected, framed });
-  const { holdWorld, marksFrames, settingsOfNoUse } = ways;
+  const { place, marksFrames, settingsOfNoUse } = ways;
   const tools = toolsIn(ways.slices);
   const firstTool = tools[0].name;
   const host = openHost(look, signal, removed);
   let own: OwnThings = noOwnThings;
   const nodeOfCallout: CalloutsOnPage["nodeOf"] = (id) => callouts?.nodeOf(id);
-  const finder = openFinder((source, selectors) => own.find(source, selectors));
+  const finder = openFinder((source, selectors) => own.find(source, selectors), place.things);
   const passing = { host: host.host, finder, session };
   const pictures = openPictures({
     ...ways,
@@ -150,6 +151,7 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
   const pointing = openPointer({
     ...passing,
     own,
+    things: place.things,
     tools,
     marksFrames,
     commentAt: (point) => marks.commentAt(point),
@@ -318,7 +320,7 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
     const shown = { ...others, state, comments, places, isDisconnected };
     view = { ...shown, ...(active !== undefined && !isDisconnected && { tool: active }) };
     const mayPause = view.settings.now.pause === "on";
-    holdWorld(mayPause && isBusy(view));
+    place.hold(mayPause && isBusy(view));
     holdMotion(mayPause && view.tool !== undefined, isFirst);
     theme?.set(view.settings.now);
     pointing.show(view);
@@ -459,7 +461,7 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
   function leave(): LeftBehind | undefined {
     const last = hasShown && desk ? desk.drafts.leftBehind() : left;
     Reflect.deleteProperty(globalThis, nameOfTool);
-    holdWorld(false);
+    place.hold(false);
     if (view) {
       pointing.show({});
     }
