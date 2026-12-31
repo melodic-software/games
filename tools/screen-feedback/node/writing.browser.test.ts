@@ -504,6 +504,7 @@ test("a comment that is withdrawn takes no reply", inBrowser, async () => {
 
   await person.press("Delete");
   await person.seesNoLonger("Twice");
+  await person.press("Done1");
   await person.sees("Withdrawn");
   await person.press("1");
   await person.press("Say what you want");

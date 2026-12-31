@@ -48,6 +48,17 @@ export function faultsIn(root: ShadowRoot): string[] {
     range.selectNodeContents(element);
     return range.getBoundingClientRect();
   }
+  function partInView(element: Element, box: DOMRect): DOMRect {
+    let { left, top, right, bottom } = box;
+    for (let at = element.parentElement; at; at = at.parentElement) {
+      if (getComputedStyle(at).overflowY !== "visible") {
+        const around = at.getBoundingClientRect();
+        [left, top] = [Math.max(left, around.left), Math.max(top, around.top)];
+        [right, bottom] = [Math.min(right, around.right), Math.min(bottom, around.bottom)];
+      }
+    }
+    return new DOMRect(left, top, Math.max(0, right - left), Math.max(0, bottom - top));
+  }
   const isApart = (one: DOMRect, other: DOMRect, most: number): boolean =>
     Math.min(one.right, other.right) - Math.max(one.left, other.left) <= most ||
     Math.min(one.bottom, other.bottom) - Math.max(one.top, other.top) <= most;
@@ -59,13 +70,14 @@ export function faultsIn(root: ShadowRoot): string[] {
     const ground = groundOf(element);
     const isShortened = style.textOverflow === "ellipsis";
     const words = wordsBox(element);
+    const wordsInView = partInView(element, words);
     const around = (element.closest("button") ?? panel).getBoundingClientRect();
     const covering = [...panel.querySelectorAll("button")].find(
       (key) =>
         isSeen(key) &&
         isInFoot(key) === isInFoot(element) &&
         !key.contains(element) &&
-        !isApart(words, key.getBoundingClientRect(), 3),
+        !isApart(wordsInView, partInView(key, key.getBoundingClientRect()), 3),
     );
     return [
       ...(contrast(over(read(style.color), ground), ground) < 4.5 ? ["cannot be read"] : []),
