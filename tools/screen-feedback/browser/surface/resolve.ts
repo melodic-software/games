@@ -15,18 +15,12 @@ type Read = ReturnType<typeof readSelectors>;
 type Quote = NonNullable<Read["quote"]>;
 interface Found {
   readonly element: Element;
-  // Why: when only its place says that it is this one, another thing could stand there by now.
   readonly isSure: boolean;
-  // Why: words can be a part of an element.
   readonly range?: Range;
 }
-/** A thing that is on the page now. */
 export interface Place extends Found {
-  /** What it takes in the window. Empty while it is not shown. */
   readonly boxes: readonly DOMRect[];
-  /** What was drawn on it, where it is now. */
   readonly drawing?: { readonly points: readonly Point[]; readonly isClosed: boolean };
-  /** The time in a film that the mark is about. */
   readonly seconds?: number;
 }
 
@@ -34,7 +28,6 @@ const ownName = /^(?:#|\[data-testid=)[^ >]+$/;
 const lastTag = (path: string): string | undefined =>
   /(?:^|> )([\w-]+)(?::nth-of-type\(\d+\))?$/.exec(path)?.[1];
 
-// Why: words in a web component have the element around it as their next one outside.
 const elementAround = (node: Node): Element | null => {
   const root = node.getRootNode();
   return node.parentElement ?? (root instanceof ShadowRoot ? root.host : null);
@@ -77,13 +70,11 @@ function elementNamed(name: string, path: string, text: PageText): Element | und
   return others.length === 0 ? only : undefined;
 }
 
-// Why: rather nothing than something else. What stands at the old path can be another thing by now.
 function findElement({ path = "", quote, name }: Read, read: () => PageText): Found | undefined {
   const all = [...document.querySelectorAll(path)];
   const [only] = all.length === 1 ? all : [];
   const found = (element: Element | undefined, isSure: boolean): Found | undefined =>
     element && { element, isSure };
-  // Why: in a list an id can belong to the place, and after sorting something else has it.
   if (only && ownName.test(path) && !isInRow(only)) {
     return found(only, true);
   }
@@ -109,7 +100,6 @@ interface Known {
   readonly around: Element;
   readonly said: string;
 }
-// Why: a list can use the same picture or key for something else, and then only its attributes change.
 const attributesThatSay = ["aria-label", "alt", "title", "placeholder", "src", "value"];
 const saidBy = ({ element }: Found, around: Element): string =>
   JSON.stringify([
@@ -133,10 +123,6 @@ function aroundOf({ element, range }: Found, quote: Quote | undefined, text: Pag
   return around;
 }
 
-/**
- * Finds marks again. There is one in a document, and it remembers what was marked there. The page is
- * read only when a mark has to be searched and its words are new.
- */
 export function openFinder() {
   const known = new Map<string, Known>();
   let text: PageText | undefined;
@@ -160,21 +146,18 @@ export function openFinder() {
       remember(selectors, found);
       return found;
     }
-    // Why: a list can use the same element for another row, and a clock can tick in the same one.
     return before && isThere ? { ...before.found, isSure: false } : undefined;
   }
   return {
     forgetWords(): void {
       text = undefined;
     },
-    // Why: what was marked just now is what stands there, whatever else is like it.
     learn(selectors: Selectors | undefined): void {
       const found = selectors && search(readSelectors(selectors), read);
       if (found) {
         remember(selectors, { ...found, isSure: true });
       }
     },
-    // Why: undefined says that it is not in this document, or gone.
     place(source: string, selectors: Selectors | undefined): Place | undefined {
       if (!selectors || !isHere(source)) {
         return undefined;
@@ -199,7 +182,6 @@ export function openFinder() {
 }
 export type Finder = ReturnType<typeof openFinder>;
 
-// Why: a share of the element holds when the element has another size, and pixels do not.
 function drawnOn(
   element: Element,
   { points, isClosed, size }: NonNullable<Read["shape"]>,

@@ -2,7 +2,6 @@ import type { Place } from "./resolve.ts";
 
 const patienceMilliseconds = 1000;
 
-/** Opens what is folded around a thing, takes a film to its time, and scrolls there. */
 export async function goTo({ element, range, seconds }: Place): Promise<void> {
   for (
     let folded = element.closest("details:not([open])");

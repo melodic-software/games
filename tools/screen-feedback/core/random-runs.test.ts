@@ -13,7 +13,6 @@ import type { WaitingBatch } from "./query.ts";
 import { Refused } from "./refused.ts";
 
 type Item = Comment | Reply;
-// Why: each turn has its own choices, so that a failing run gets short. A missing choice is the first.
 type Turns = readonly (readonly number[])[];
 type Session = Awaited<ReturnType<typeof openWithOneTab>>;
 
@@ -174,7 +173,7 @@ class Run {
         await agent.acknowledge(id);
       }
     }
-    const open = threadsIn(await agent.read()).find((thread) => statusOf(thread) === "received");
+    const open = threadsIn(await agent.read()).find((thread) => statusOf(thread) === "read");
     if (open) {
       await agent.answer([{ comment: open.comment.id, status: "done" }]);
     }
@@ -220,9 +219,9 @@ class Run {
       const isNewer = thread.messages.some(
         (one) => one.by === "person" && !isWithdrawn(one.item) && !known.has(one.batch),
       );
-      if (isNewer && ["sent", "received"].includes(statusOf(thread))) {
+      if (isNewer && ["sent", "read"].includes(statusOf(thread))) {
         const status = statusOf(both.threads.get(id) ?? assert.fail());
-        assert.ok(["sent", "received"].includes(status), `${id} is ${status}`);
+        assert.ok(["sent", "read"].includes(status), `${id} is ${status}`);
       }
     }
   }
@@ -236,11 +235,11 @@ class Run {
     for (const { id, items } of await waitingFor(agent)) {
       this.#inbox.set(id, items);
     }
-    const received = [...this.#inbox.values()].flat();
-    const versions = received.map(({ id, created, modified = created }) => `${id} ${modified}`);
+    const arrived = [...this.#inbox.values()].flat();
+    const versions = arrived.map(({ id, created, modified = created }) => `${id} ${modified}`);
     assert.equal(new Set(versions).size, versions.length, "nothing arrives twice");
     const stored = [...this.#possibleWords.values()].flatMap(([words]) => words || []);
-    return stored.filter((words) => !received.some((item) => wordsOf(item) === words));
+    return stored.filter((words) => !arrived.some((item) => wordsOf(item) === words));
   }
 }
 
@@ -255,7 +254,6 @@ test("in random runs that end between any two steps, nothing is lost or arrives 
       await run.checkImport(later);
       assert.deepEqual(await run.neverArrived(), []);
     }),
-    // Why: the same runs each time, so that a check that passed does not fail without a change.
     { seed: 7, numRuns: 500 },
   );
 });

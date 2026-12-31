@@ -386,7 +386,6 @@ test("the agent is told when the page hears what is typed", inBrowser, async () 
   const person = await personAt(popup);
   await person.press("Say what you want");
   await person.write("x");
-  // Why: which of the two comes first in a new tab is up to the browser.
   const isHeard = (await heardBy(popup)).includes("keydown x");
   assert.equal((await run(["comments"])).answer.limit !== undefined, isHeard);
 });

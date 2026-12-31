@@ -10,7 +10,6 @@ export interface Scripts extends Omit<Versions, "saved"> {
   readonly world: string;
 }
 
-/** Hears of each new version of the tool, until the clean-up ends that. */
 export async function makeScripts(
   renewed: () => void,
   cleanUp: AsyncDisposableStack,
@@ -25,7 +24,6 @@ export async function makeScripts(
   function built(script: string): void {
     mistake = undefined;
     const isFirst = saved === "";
-    // Why: two saves that follow at once can give the same version twice.
     if (script === saved || (!isFirst && programHasChanged())) {
       return;
     }

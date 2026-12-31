@@ -6,7 +6,6 @@ import { boxAround } from "../../surface/look-at.ts";
 
 const rectangle = ([first, ...others]: Stroke): Point[] => cornersOf(first, others.at(-1) ?? first);
 
-/** A click takes a thing, a drag a rectangle, and words that are selected already are taken at once. */
 export const point: Tool = {
   name: "point",
   icon: "spot",

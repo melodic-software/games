@@ -23,7 +23,6 @@ interface Waiting extends PromiseWithResolvers<void> {
   readonly patience: ReturnType<typeof setTimeout>;
 }
 
-/** The session of the person, reached through the program that opened the page. */
 export function sessionOverDriver(
   { ask, hear: name }: Names,
   { version, isLate, connected, framed }: Given,
@@ -32,9 +31,7 @@ export function sessionOverDriver(
   const open = new Map<string, Waiting>();
   const listeners = new Set<(push: Push) => void>();
 
-  // Why: the program may have been stopped, and nothing else tells the page. It may also only be slow, so the request stays open.
   function request(asked: Asked): Promise<void> {
-    // Why: an outcome can reach the next version of the tool, and must not count for what that one asked.
     const id = newId();
     const outcome = Promise.withResolvers<void>();
     const patience = setTimeout(() => connected(false), patienceMilliseconds);

@@ -8,9 +8,7 @@
   height: auto !important;
   max-width: none !important;
   max-height: none !important;
-  /* Why: the words of the tool have the direction of its own language, not that of the page. */
   direction: ltr !important;
-  /* Why: the page takes no drags of a finger while a tool is active, but a list in the tool still scrolls. */
   touch-action: auto !important;
 }
 /* biome-ignore-end lint/complexity/noImportantStyles: false-positive: the browser and the page both style the element that holds the tool */
@@ -118,7 +116,6 @@
   width: min(calc(25 * var(--u)), 100vw - 24px);
   max-height: calc(100vh - 24px);
 }
-/* Why: a page and its people may write in another direction than the tool. */
 .words,
 .answer,
 .said,
@@ -144,7 +141,6 @@
 .send {
   justify-content: flex-end;
 }
-/* Why: with large text in a narrow window the keys go below the name, not over it. */
 .desk header {
   flex-wrap: wrap;
 }
@@ -190,7 +186,6 @@
 .desk:not([data-folded]) header {
   container-type: inline-size;
 }
-/* Why: with large letters in a narrow window the state of the agent would be cut, and it says more than the title. */
 @container (width < 20em) {
   .desk .title {
     display: none;
@@ -211,7 +206,6 @@
   display: grid;
   font-size: 1.25em;
 }
-/* Why: a panel that grew with the second line would move its keys away under the pointer. */
 .presence-says {
   display: grid;
   align-content: start;
@@ -236,7 +230,6 @@
 .presence-more:empty {
   display: none;
 }
-/* Why: it says the way out, and nothing else does. */
 .presence[data-is="lost"] .presence-more {
   white-space: normal;
 }
@@ -253,7 +246,6 @@
 .icon-unsent path {
   stroke-dasharray: 2 2.3;
 }
-/* Why: only what the agent itself says it does may move. In the head that ends when it falls silent. */
 .presence .icon-works {
   animation: turn 1.4s linear infinite;
 }
@@ -335,7 +327,6 @@
 .editor[data-aside] {
   opacity: 0.25;
 }
-/* Why: the field and the keys in it ask for the pointer themselves. */
 .editor[data-aside],
 .editor[data-aside] * {
   pointer-events: none;
@@ -381,7 +372,6 @@
   .desk:has(.settings:not([hidden])) {
     max-height: calc(100vh - 24px);
   }
-  /* Why: there is no room for both. The editor and its words are back when the menu closes. */
   .desk:has(.settings:not([hidden])) ~ .editor {
     visibility: hidden;
   }
@@ -406,7 +396,6 @@
 .settings-fold[aria-expanded="true"] .icon {
   rotate: 180deg;
 }
-/* Why: the way back is in reach, however long the menu is. */
 .desk .settings-foot {
   flex-wrap: wrap;
   position: sticky;
@@ -421,7 +410,6 @@
 .settings-foot > .quiet {
   margin-left: auto;
 }
-/* Why: two lines always. If the help grew, all keys would move away from under the mouse. */
 .settings-help {
   flex: 1 1 15em;
   height: 2.6em;

@@ -3,7 +3,6 @@ import type { Place } from "./place.ts";
 
 declare const NAMES: Names;
 
-// Why: a page can put its own functions in place of these later.
 const { addEventListener, reportError } = globalThis;
 const { apply } = Reflect;
 const detailOf = Object.getOwnPropertyDescriptor(CustomEvent.prototype, "detail")?.get;

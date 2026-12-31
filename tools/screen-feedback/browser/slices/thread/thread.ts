@@ -22,7 +22,6 @@ interface Row {
   readonly trouble?: "gone" | "unsure";
 }
 
-/** Every comment that still matters, with what the agent said last. */
 export const thread: PanelSlice = ({ openThread, session }) => {
   const list = make("ul", {
     class: "threads",
@@ -37,8 +36,7 @@ export const thread: PanelSlice = ({ openThread, session }) => {
     const all = facts.filter((fact) => fact.type === "answered");
     const newest = all.at(-1)?.answer;
     const about = newest && comments.get(newest.target[0]);
-    // Why: the head of the panel says each step already.
-    const isStep = newest?.["sf:status"] === "working";
+    const isStep = newest?.["sf:status"] === "in-progress";
     if (about && !isStep && answers !== undefined && all.length > answers) {
       const { number } = about;
       const words = wordsOf(newest) || word(`status.${newest["sf:status"]}`);

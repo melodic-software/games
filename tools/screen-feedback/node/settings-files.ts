@@ -43,12 +43,10 @@ function objectIn(text: string): Given | undefined {
   }
 }
 
-// Why: a file that is a link to one in another folder stays a link.
 const behindLinks = (path: string): string => (existsSync(path) ? realpathSync(path) : path);
 
 const waitMilliseconds = 10;
 const mostWaits = 200;
-// Why: only one program can make this file, and it is gone when that program is done. So none writes over what another one has just set.
 function begin(written: string): void {
   for (let waits = 0; ; waits += 1) {
     try {
@@ -70,7 +68,6 @@ interface SettingsFiles extends SettingsPlace {
   watch(changed: () => void, cleanUp: AsyncDisposableStack): void;
 }
 
-/** One file of the working copy and one of the person. Both may also be edited by hand. */
 export function settingsFiles(workingCopy: string): SettingsFiles {
   const paths = {
     repository: behindLinks(join(workingCopy, nameInRepository)),
@@ -105,7 +102,6 @@ export function settingsFiles(workingCopy: string): SettingsFiles {
       try {
         const { given, mistakes } = read(path);
         if (mistakes.length > 0) {
-          // Why: writing it anew would take away what somebody is editing.
           throw new NotSet(`${path} is not an object in JSON. Correct it first.`);
         }
         const { [name]: _before, ...others } = given;
@@ -120,7 +116,6 @@ export function settingsFiles(workingCopy: string): SettingsFiles {
     watch(changed, cleanUp) {
       for (const path of Object.values(paths)) {
         mkdirSync(dirname(path), { recursive: true });
-        // Why: an editor often puts a new file in the place of the old one, and only the folder hears of that.
         const watcher = watch(dirname(path), (_kind, name) => {
           if (name === basename(path)) {
             changed();

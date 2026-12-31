@@ -55,7 +55,6 @@ test("an edit by hand is told at once, also from an editor that puts a new file 
     [replace, 130],
     [replace, 140],
   ] as const) {
-    // Why: the events of the save before could bring this one too.
     await setTimeout(50);
     const change = once(heard, "change", { signal: AbortSignal.timeout(5000) });
     save(path, JSON.stringify({ textSize: size }));

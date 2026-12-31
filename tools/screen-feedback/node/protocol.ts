@@ -25,7 +25,6 @@ interface Heard {
     readonly executionContextId: number;
   };
 }
-/** The protocol of the browser for one process of a page. */
 export interface Protocol {
   send<Answer = unknown>(method: string, given?: object): Promise<Answer>;
   end(): Promise<void>;

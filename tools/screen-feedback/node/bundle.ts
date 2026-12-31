@@ -11,7 +11,6 @@ const settingsFor = (entry: string, names: Names): InlineConfig & { build: objec
   root: browserFolder,
   logLevel: "error",
   publicDir: false,
-  // Why: the script has no address of its own. Whatever is not in it must not be looked for on the page.
   define: { "import.meta.url": JSON.stringify("https://tool.invalid/"), NAMES: names },
   build: {
     write: false,
@@ -25,7 +24,6 @@ const settingsFor = (entry: string, names: Names): InlineConfig & { build: objec
   },
 });
 
-/** One script that needs nothing from outside: styles, letters and pictures are in it. */
 export async function bundle(entry: string, names: Names): Promise<string> {
   const [first] = [await build(settingsFor(entry, names))].flat();
   if (!first || !("output" in first)) {
@@ -36,7 +34,6 @@ export async function bundle(entry: string, names: Names): Promise<string> {
 
 export interface Hears {
   readonly built: (script: string) => void;
-  /** A later state does not build. */
   readonly failed: (mistake: string) => void;
 }
 interface BuildMistake {
@@ -44,7 +41,6 @@ interface BuildMistake {
   readonly loc?: { readonly file?: string; readonly line: number };
 }
 
-/** The same script, and a new one each time a file in it is saved. It settles with the first one. */
 export async function keepBundling(
   entry: string,
   names: Names,

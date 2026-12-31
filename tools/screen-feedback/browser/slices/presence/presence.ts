@@ -11,7 +11,6 @@ const minutesInHour = 60;
 const hoursInDay = 24;
 
 type Shown = AgentNow | { readonly is: "lost" };
-// Why: an agent that listens in rounds would be announced with each one. The list of the comments announces the answers.
 const isAnnounced = ({ is }: Shown): boolean => is === "read" || is === "works" || is === "lost";
 
 const inUnit = (count: number, unit: "minute" | "hour" | "day"): string =>
@@ -27,7 +26,6 @@ function ageOf(minutes: number): string {
 const lastActive = (minutes: number): string =>
   minutes === 0 ? word("presence.activeNow") : word("presence.lastActive", { age: ageOf(minutes) });
 
-/** What the agent does now, or when it was last active. */
 export const presence: PanelSlice = ({ session }) => {
   const picture = make("span", { class: "presence-icon" });
   const head = make("span", {});
@@ -41,7 +39,6 @@ export const presence: PanelSlice = ({ session }) => {
     make("span", { class: "presence-says" }, make("span", {}, head, age), more),
     news,
   );
-  // Why: no event tells the page that the program is gone, whatever way it joined the browser. Who looks here asks at once, and otherwise the clock asks within a minute.
   node.addEventListener("pointerenter", () => session.used());
   let view: View | undefined;
   let clock: ReturnType<typeof setTimeout> | undefined;
@@ -89,7 +86,6 @@ export const presence: PanelSlice = ({ session }) => {
     draw();
   }
   function draw(): void {
-    // Why: a page that moves draws often, and must not put off the next check with it.
     if (clock === undefined) {
       clock = setTimeout(tick, minuteMilliseconds);
     }

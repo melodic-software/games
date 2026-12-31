@@ -46,7 +46,7 @@ The state of a page when the person marked a target: address, window, and the la
 
 ### Spot
 
-In a design answer, a marked point or area that says what to keep or change in a picture, film or sound. In a tuning panel, one value of one subject.
+A marked point. In a design answer it says what to keep or change in a picture, film or sound; in a tuning panel it names one value of one subject.
 
 ### Target
 

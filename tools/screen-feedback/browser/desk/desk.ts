@@ -22,7 +22,6 @@ interface Given extends Pick<Desk, "screen"> {
   readonly slices: readonly PanelSlice[];
 }
 
-/** Panel and editor. They stand in the outermost document only, so there is one draft in a tab. */
 export function openDesk({ root, screen, session, finder, slices }: Given) {
   let view: View | undefined;
   const kept = (id: string): SessionState["unsent"][number] | undefined =>
@@ -67,7 +66,6 @@ export function openDesk({ root, screen, session, finder, slices }: Given) {
       drafts.begin({ item, ...placeOf(comment) });
     }
   }
-  // Why: a key of the panel, such as the one that sends all, takes the focus from the field. The field for the whole page keeps it, and hears late words itself.
   function hasLostItsField(): boolean {
     const { activeElement: at } = root;
     return at !== null && !(at.localName === "textarea" && panel.node.contains(at));

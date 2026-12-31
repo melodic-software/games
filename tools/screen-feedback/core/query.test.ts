@@ -38,6 +38,18 @@ test("each thing waits once, in its newest version, in the batch that brought it
   );
 });
 
+test("waiting batches come in the order they were sent, also when an older one arrives later", () => {
+  const late = merge(emptyState, [
+    sent(30, comment(3, "Third")),
+    sent(20, comment(2, "Second")),
+    sent(10, comment(1, "First")),
+  ]);
+  assert.deepEqual(
+    waitingBatches(late).map((batch) => batch.id),
+    [id(10), id(20), id(30)],
+  );
+});
+
 test("a new agent learns what an earlier one left", () => {
   const known = knownComments({ state, unsent: [], numberedComments: numbered(1, 2, 3, 6, 4) });
   assert.deepEqual(
@@ -50,7 +62,7 @@ test("a new agent takes over what is read, in work or a question", () => {
   const left = merge(emptyState, [
     sent(10, comment(1, "Wider"), comment(2, "Slow"), comment(3, "Blue"), comment(4, "Old")),
     acknowledged(10),
-    answered(11, { comment: 2, batch: 10 }, "working"),
+    answered(11, { comment: 2, batch: 10 }, "in-progress"),
     answered(12, { comment: 3, batch: 10 }, "question"),
     answered(13, { comment: 4, batch: 10 }, "done"),
   ]);
@@ -58,7 +70,7 @@ test("a new agent takes over what is read, in work or a question", () => {
   const unfinished = [...known.values()].filter(isUnfinished);
   assert.deepEqual(
     unfinished.map(({ status }) => status),
-    ["received", "working", "question"],
+    ["read", "in-progress", "question"],
   );
 });
 

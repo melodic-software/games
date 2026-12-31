@@ -1,0 +1,19 @@
+{
+  "format": "pr-monitor-policy",
+  "version": 1,
+  "defaultTimeoutSeconds": 900,
+  "polling": {
+    "minIntervalSeconds": 15,
+    "defaultIntervalSeconds": 30,
+    "maxIntervalSeconds": 300,
+    "eventRecheckSeconds": 90
+  },
+  "logs": {
+    "maxArchiveBytes": 52428800,
+    "defaultTailLines": 120,
+    "stripAnsi": true
+  },
+  "annotations": {
+    "defaultLevels": ["failure", "warning"]
+  }
+}
