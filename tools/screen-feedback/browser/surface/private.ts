@@ -1,5 +1,3 @@
-import type { WasPassword } from "./shown-passwords.ts";
-
 const markedPrivate = "[data-private]";
 export const secret = [
   'input[type="password" i]',
@@ -59,6 +57,7 @@ export const whatShows = (
   ...[element.closest("select")].filter((one) => one !== null),
 ];
 
+export type WasPassword = (field: Element) => boolean;
 export function privateParts(wasPassword: WasPassword): Set<Element> {
   const roots = rootsIn();
   const all = (selectors: string): Element[] =>

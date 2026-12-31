@@ -10,6 +10,8 @@ export type Arrival =
 type Trouble = Exclude<Arrival, { readonly is: "taken" | "refused" }>;
 type Full = Extract<Arrival, { readonly is: "full" }>;
 
+export const patienceMilliseconds = 30_000;
+/** "send" settles within the 30 seconds of patienceMilliseconds. After that the batch is sent again. */
 export interface Delivery {
   send(batch: WaitingBatch, isLeaving: boolean): Promise<Arrival>;
   outlivesPage(batch: WaitingBatch): boolean;

@@ -61,21 +61,8 @@ export function createJsonlAuditSink({
   retentionDays = BEFORE_IMAGE_RETENTION_DAYS,
   redact = (text: string): string => text,
 }: JsonlAuditSinkOptions): JsonlAuditSink {
-  const storage = createAuditStorage({
-    dir,
-    pid,
-    refuseInside,
-    fs,
-    protectDirectory,
-    protectFile,
-  });
-  const beforeImages = createBeforeImageStore({
-    storage,
-    pid,
-    now,
-    retentionDays,
-    redact,
-  });
+  const storage = createAuditStorage({ dir, pid, refuseInside, fs, protectDirectory, protectFile });
+  const beforeImages = createBeforeImageStore({ storage, pid, now, retentionDays, redact });
 
   return {
     async pending(record: PendingRecordInput): Promise<{ readonly id: string }> {

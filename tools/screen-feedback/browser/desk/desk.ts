@@ -1,6 +1,6 @@
 import { newIdAlsoOnPlainHttp, newReply } from "../../core/annotation.ts";
 import { originOf } from "../../core/compose.ts";
-import type { FrameMark, MovedMark } from "../../core/contracts.ts";
+import type { FrameMark, MovedMark, WriteCalls } from "../../core/contracts.ts";
 import { contentOf } from "../../core/edit.ts";
 import type { Comment } from "../../core/generated/feedback-log.ts";
 import { newestSent, threadIdOf } from "../../core/log.ts";
@@ -31,11 +31,12 @@ import { undoByKey } from "./undo-by-key.ts";
 
 const besideMark = 24;
 
-interface Given extends Pick<Desk, "screen" | "isAnswered" | "settingsOfNoUse" | "pictureGaps"> {
+interface Given
+  extends Pick<Desk, "screen" | "firstTool" | "isAnswered" | "settingsOfNoUse" | "pictureGaps"> {
   readonly files: Desk["fileLimits"];
   readonly root: ShadowRoot;
   readonly pictures: Pictures;
-  readonly session: DocumentSession;
+  readonly session: Desk["session"] & Pick<DocumentSession, keyof WriteCalls | "readFile">;
   readonly finder: Finder;
   readonly slices: readonly PanelSlice[];
   readonly nodeOfCallout: CalloutsOnPage["nodeOf"];
@@ -49,6 +50,7 @@ export function openDesk({
   finder,
   slices,
   nodeOfCallout,
+  firstTool,
   isAnswered,
   settingsOfNoUse,
   files: fileLimits,
@@ -91,7 +93,9 @@ export function openDesk({
     settings,
     openThread,
     focusPanel: () => panel.focus(),
+    openWindow: (name) => panel.openWindow(name),
     explain,
+    firstTool,
     isAnswered,
     settingsOfNoUse,
     fileLimits,
@@ -129,7 +133,7 @@ export function openDesk({
     choosing = { chosen, before: view?.tool, isOn: view?.tool !== undefined };
     drafts.waitFor("area");
     if (view?.tool === undefined) {
-      session.useTool("point");
+      session.useTool(firstTool);
     }
     return promise;
   }

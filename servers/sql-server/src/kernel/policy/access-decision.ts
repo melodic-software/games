@@ -12,16 +12,9 @@ export interface AccessEnvironmentBinding extends AccessDatabaseBinding {
   readonly defaultDatabase?: string | undefined;
   readonly defaultDatabaseRemoved?: boolean | undefined;
   readonly write?:
-    | {
-        readonly mode?: string | undefined;
-        readonly maxRows?: number | undefined;
-      }
+    | { readonly mode?: string | undefined; readonly maxRows?: number | undefined }
     | undefined;
-  readonly scripts?:
-    | {
-        readonly mode?: string | undefined;
-      }
-    | undefined;
+  readonly scripts?: { readonly mode?: string | undefined } | undefined;
 }
 
 export interface AccessPolicyState {

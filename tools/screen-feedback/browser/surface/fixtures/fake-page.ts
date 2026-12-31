@@ -53,10 +53,9 @@ export function attach(host: Element, ...children: Element[]): void {
 }
 
 const stubs: Readonly<Record<string, string>> = {
-  "look-at.ts": `export const rectAround = () => ({});`,
   "page-text.ts": `export const alsoTyped = ""; export const readPage = () => ({ page: "", partOf: () => undefined });`,
   "private.ts": `export const isPrivate = () => false; export const isMarkedPrivate = () => false; export const rootsIn = () => [document, ...document.querySelectorAll("*").flatMap((one) => one.shadowRoot ?? [])];`,
-  "things.ts": `export const pressed = "button"; export const drawn = "canvas"; export const key = "kbd"; export const partAt = () => undefined; export const seenBoxOf = () => ({}); export const thingsIn = () => ({});`,
+  "things.ts": `export const pressed = "button"; export const drawn = "canvas"; export const key = "kbd"; export const partAt = () => undefined; export const rectAround = () => ({}); export const seenBoxOf = () => ({}); export const thingsIn = () => ({});`,
 };
 
 export function fakePage(address = "http://localhost/") {

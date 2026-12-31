@@ -12,7 +12,6 @@ import {
 } from "../annotation.ts";
 import { type NewCallout, newCallout } from "../callout.ts";
 import type { Mark } from "../compose.ts";
-import type { NumberedComment } from "../contracts.ts";
 import type { Details } from "../details.ts";
 import type {
   Comment,
@@ -25,6 +24,7 @@ import type {
 } from "../generated/feedback-log.ts";
 import type { AnswerToRequest } from "../response.ts";
 import type { Selectors } from "../selectors.ts";
+import type { NumberedComment } from "../stored.ts";
 
 export const page = "https://example.org/parcels";
 export const id = (number: number): string =>

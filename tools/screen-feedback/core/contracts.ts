@@ -2,23 +2,15 @@ import type { Item, NewAnswer, Some } from "./annotation.ts";
 import type { NewCallout } from "./callout.ts";
 import type { Gesture, Mark } from "./compose.ts";
 import type { Edit } from "./edit.ts";
+import type { FrameHere } from "./frames.ts";
 import type { Callout, Fact, FeedbackRequest, Request } from "./generated/feedback-log.ts";
 import type { PageStyle } from "./page-colors.ts";
 import type { WaitingBatch } from "./query.ts";
 import type { Happened, Recent } from "./recent.ts";
 import type { Settings } from "./settings.ts";
 import type { Box, Size } from "./shapes.ts";
-import type { FrameHere } from "./wire.ts";
+import type { NumberedComment, Stored } from "./stored.ts";
 
-export interface NumberedComment {
-  readonly comment: string;
-  readonly page: string;
-}
-export interface Stored {
-  readonly facts: readonly Fact[];
-  readonly unsent: readonly Item[];
-  readonly numberedComments: readonly NumberedComment[];
-}
 export interface Sharing {
   turn<Result>(act: (news: Stored | undefined) => Promise<Result>): Promise<Result>;
   onNews(hear: () => void): void;
@@ -104,30 +96,39 @@ export type Push =
   | { readonly type: "settings"; readonly settings: Settings }
   | { readonly type: "style"; readonly shown: FrameStyle };
 
-export interface PersonSession {
-  open(hear: (push: Push) => void, signal: AbortSignal): void;
-  setWriting(writing: Edit | undefined): void;
-  setUnsaved(unsaved: readonly Edit[]): void;
-  loaded(): void;
-  useTool(tool: string | undefined): void;
-  tellHappened(happened: Happened): void;
-  hide(comments: readonly string[]): void;
+export interface PageCalls {
   passMark(made: FrameMark): void;
   passMoved(moved: MovedMark): void;
   passFrameMoved(): void;
   passStyle(shown: FrameStyle): void;
   passPlaces(places: Places): void;
-  goTo(target: string): void;
   openComment(comment: string): void;
-  set(name: string, value: unknown): Promise<void>;
+  tellHappened(happened: Happened): void;
+}
+export interface WriteCalls {
+  setWriting(writing: Edit | undefined): void;
+  setUnsaved(unsaved: readonly Edit[]): void;
   keep(edit: Edit<Item>): Promise<void>;
   drop(edit: Edit<Item>): Promise<void>;
   keepFile(file: FileToKeep): Promise<void>;
-  readFile(id: string): Promise<Uint8Array | undefined>;
   send(ids: readonly string[]): Promise<void>;
+}
+export interface ViewCalls {
+  useTool(tool: string | undefined): void;
+  goTo(target: string): void;
+  hide(comments: readonly string[]): void;
+  set(name: string, value: unknown): Promise<void>;
+}
+export interface RecordCalls {
   withdraw(id: string): Promise<void>;
   clear(): Promise<void>;
 }
+export interface HostCalls {
+  open(hear: (push: Push) => void, signal: AbortSignal): void;
+  loaded(): void;
+  readFile(id: string): Promise<Uint8Array | undefined>;
+}
+export interface PersonSession extends PageCalls, WriteCalls, ViewCalls, RecordCalls, HostCalls {}
 
 export type Heard =
   | { readonly type: "batches"; readonly batches: Some<WaitingBatch> }

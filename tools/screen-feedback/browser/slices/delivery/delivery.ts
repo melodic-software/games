@@ -1,9 +1,10 @@
-import { cap, make, say } from "@melodic-software/design-system";
+import { make, say } from "@melodic-software/design-system";
 
 import { isWorthSending } from "#core/compose.ts";
 import type { Deliveries } from "#core/deliver.ts";
 import { waitingBatches } from "#core/query.ts";
 
+import { cap } from "../../keys.ts";
 import type { Drafts, PanelSlice, View } from "../../slice.ts";
 import { type DeliveryNow, iconOfDelivery } from "../../state-icons.ts";
 import { word } from "../../strings.ts";
@@ -139,7 +140,11 @@ export function delivery({ notice, goal }: Given) {
       (tryAgain: () => void): PanelSlice =>
       (desk) => {
         ({ drafts } = desk);
-        const key = cap({ words: word("delivery.again") }, tryAgain, "small");
+        const key = cap(
+          { words: word("delivery.again"), help: word("delivery.againHelp") },
+          tryAgain,
+          "small",
+        );
         again = key;
         const show = (next: View): void => {
           view = next;

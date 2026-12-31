@@ -98,6 +98,23 @@ test("the margins stay as the person drew them", () => {
   });
 });
 
+test("a margin inside a thing grows and shrinks with it", () => {
+  const before = { x: 100, y: 100, width: 200, height: 100 };
+  const shape = drawnAs("rectangle", before, { x: 120, y: 110, width: 160, height: 80 });
+  for (const [now, wanted] of [
+    [
+      { x: 0, y: 0, width: 400, height: 200 },
+      { x: 40, y: 20, width: 320, height: 160 },
+    ],
+    [
+      { x: 0, y: 0, width: 100, height: 50 },
+      { x: 10, y: 5, width: 80, height: 40 },
+    ],
+  ] as const) {
+    assert.deepEqual(boxAround(drawnAround([{ shape, now }]).points), wanted);
+  }
+});
+
 test("a shape is around a thing when it holds more than half of it", () => {
   const thing = { x: 0, y: 0, width: 100, height: 40 };
   for (const [width, wanted] of [

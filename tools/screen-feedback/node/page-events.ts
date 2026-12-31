@@ -8,19 +8,37 @@ import { type Action, type Happened, recordedAction } from "../core/recent.ts";
 import type { Thrown } from "./protocol.ts";
 
 const givenUpByPage = "net::ERR_ABORTED";
-const mostTypedBefore = 50;
+const mostDocuments = 20;
 
 const isElsewhere = (one: string, other: string): boolean =>
   withoutQuery(one) !== withoutQuery(other);
 
+export interface TypedWords {
+  note(document: object, words: readonly string[]): void;
+  all(): string[];
+}
+export function openTypedWords(): TypedWords {
+  const wordsOf = new Map<object, readonly string[]>();
+  return {
+    note(document, words) {
+      wordsOf.delete(document);
+      wordsOf.set(document, words);
+      for (const oldest of [...wordsOf.keys()].slice(0, -mostDocuments)) {
+        wordsOf.delete(oldest);
+      }
+    },
+    all: () => [...wordsOf.values()].flat(),
+  };
+}
+
 interface Given {
   readonly tell: (happened: Happened) => void;
+  readonly typed: TypedWords;
   readonly typedNow: () => Promise<string[]>;
 }
-export function watchPage(page: Page, { tell, typedNow }: Given) {
+export function watchPage(page: Page, { tell, typed, typedNow }: Given) {
   let last: string | undefined;
-  let typedBefore: readonly string[] = [];
-  const typedSoFar = async (): Promise<string[]> => [...typedBefore, ...(await typedNow())];
+  const typedSoFar = async (): Promise<string[]> => [...(await typedNow()), ...typed.all()];
 
   async function opened(address: string): Promise<void> {
     last = address;
@@ -53,10 +71,7 @@ export function watchPage(page: Page, { tell, typedNow }: Given) {
 
   return {
     opened,
-    typed(words: readonly string[]): void {
-      typedBefore = [...new Set([...typedBefore, ...words])].slice(-mostTypedBefore);
-    },
-    recorded: (action: Action): Action => recordedAction(action, typedBefore),
+    recorded: (action: Action): Action => recordedAction(action, typed.all()),
     wasHere(): void {
       if (last === undefined) {
         void opened(page.url());

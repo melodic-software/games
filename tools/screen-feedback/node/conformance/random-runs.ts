@@ -4,7 +4,7 @@ import { mock, test } from "node:test";
 import * as fc from "fast-check";
 
 import { hasBody, type Item, isResponse } from "../../core/annotation.ts";
-import type { AgentSession, SessionState, Storage, Stored } from "../../core/contracts.ts";
+import type { AgentSession, SessionState, Storage } from "../../core/contracts.ts";
 import { cards, comment, page, reply, response } from "../../core/fixtures/conversation.ts";
 import { openWithOneTab, type Person, windowIn } from "../../core/fixtures/window.ts";
 import type { Fact } from "../../core/generated/feedback-log.ts";
@@ -24,6 +24,7 @@ import {
 import { memoryStorage } from "../../core/memory-storage.ts";
 import type { WaitingBatch } from "../../core/query.ts";
 import { Refused } from "../../core/refused.ts";
+import type { Stored } from "../../core/stored.ts";
 
 type Turns = readonly (readonly number[])[];
 type Session = Awaited<ReturnType<typeof openWithOneTab>>;

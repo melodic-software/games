@@ -4,13 +4,11 @@ import { newCallout } from "./callout.ts";
 import type {
   AgentSession,
   Heard,
-  NumberedComment,
   PersonSession,
   Places,
   Presence,
   Push,
   Storage,
-  Stored,
 } from "./contracts.ts";
 import { contentOf, type Edit, isKnownTo, whatIsNewer } from "./edit.ts";
 import { filesOf } from "./files.ts";
@@ -31,6 +29,7 @@ import type { OpenSettings } from "./open-settings.ts";
 import { waitingBatches } from "./query.ts";
 import { Refused } from "./refused.ts";
 import { whyNotSent } from "./sendable.ts";
+import type { NumberedComment, Stored } from "./stored.ts";
 import { newTab, whenEnded } from "./tab.ts";
 
 export interface Reader {

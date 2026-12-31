@@ -89,12 +89,7 @@ test("zip-logs: extracts multi-job stored and deflated Actions log entries", () 
 test("security: rejects forged-header zip bomb catching inflateRawSync RangeError as ZipLogError", () => {
   const bombPayload = Buffer.alloc(32 * 1024, 0x41);
   const zip = buildZip([
-    {
-      name: "job/bomb.txt",
-      content: bombPayload,
-      method: 8,
-      claimedUncompressedSize: 16,
-    },
+    { name: "job/bomb.txt", content: bombPayload, method: 8, claimedUncompressedSize: 16 },
   ]);
   assert.throws(() => extractZipLogEntries(zip, 1024), ZipLogError);
 });
@@ -147,12 +142,7 @@ test("security: rejects EOCD comment spoofing, duplicates, bad CRC, and handles 
 
   const overBudgetEmptyClaim = buildZip([
     { name: "job/first.txt", content: Buffer.from("12345"), method: 8 },
-    {
-      name: "job/sneaky.txt",
-      content: Buffer.from("X"),
-      method: 8,
-      claimedUncompressedSize: 0,
-    },
+    { name: "job/sneaky.txt", content: Buffer.from("X"), method: 8, claimedUncompressedSize: 0 },
   ]);
   assert.throws(() => extractZipLogEntries(overBudgetEmptyClaim, 5), ZipLogError);
 });

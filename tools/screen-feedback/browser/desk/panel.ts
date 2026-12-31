@@ -1,13 +1,23 @@
-import { make, quietKey } from "@melodic-software/design-system";
+import { make, setLatched } from "@melodic-software/design-system";
 
-import type { Contribution, View } from "../slice.ts";
+import { quietKey } from "../keys.ts";
+import type { Contribution, PanelWindow, View } from "../slice.ts";
 import { word } from "../strings.ts";
 
 const narrow = "(width < 480px)";
 
 export function openPanel(parts: readonly Contribution[]) {
-  const at = (place: Contribution["place"]): HTMLElement[] =>
-    parts.filter((part) => part.place === place).map(({ node }) => node);
+  const windows = parts.filter((part) => part.place === "window");
+  const keys = new Map<Contribution, HTMLButtonElement>(
+    windows.flatMap((one) => (one.atFirst === "closed" ? [[one, keyOf(one)]] : [])),
+  );
+  const at = (...places: readonly Contribution["place"][]): Contribution[] =>
+    parts.filter(({ place }) => places.includes(place));
+  const nodesAt = (...places: readonly Contribution["place"][]): HTMLElement[] =>
+    at(...places).map(({ node }) => node);
+  const keysOfPanel = at("tools", "window").flatMap((part) =>
+    part.place === "window" ? (keys.get(part) ?? []) : part.node,
+  );
   const fold = quietKey({ words: "", icon: "down", name: word("panel.fold") }, () =>
     setFolded(!node.hasAttribute("data-folded")),
   );
@@ -25,13 +35,50 @@ export function openPanel(parts: readonly Contribution[]) {
         "div",
         { class: "name" },
         make("h2", { class: "title" }, word("panel.title")),
-        ...at("header"),
+        ...nodesAt("header"),
       ),
-      make("div", { class: "keys" }, ...at("tools"), fold),
+      make("div", { class: "keys" }, ...keysOfPanel, fold),
     ),
-    make("div", { class: "foldable" }, ...at("body")),
-    make("footer", {}, ...at("footer")),
+    make("div", { class: "foldable" }, ...nodesAt("body", "window")),
+    make("footer", {}, ...nodesAt("footer")),
   );
+  function keyOf(one: PanelWindow): HTMLButtonElement {
+    const { name, icon, title, help, node: inside } = one;
+    const key = quietKey({ words: "", icon, name: title, help, class: "opens-window" }, () =>
+      openWindow(inside.hidden ? name : undefined),
+    );
+    inside.hidden = true;
+    inside.classList.add("behind-key");
+    for (const part of [key, inside]) {
+      part.addEventListener("keydown", (event) => {
+        if (event.key === "Escape" && !event.defaultPrevented && !inside.hidden) {
+          event.stopPropagation();
+          openWindow();
+          key.focus();
+        }
+      });
+    }
+    return key;
+  }
+  function openWindow(name?: string): void {
+    for (const one of windows) {
+      const key = keys.get(one);
+      if (!key) {
+        continue;
+      }
+      const [wasOpen, isOpen] = [!one.node.hidden, one.name === name];
+      one.node.hidden = !isOpen;
+      if (isOpen !== wasOpen) {
+        setLatched(key, isOpen);
+      }
+      if (isOpen && !wasOpen) {
+        one.opened?.();
+      }
+      if (isOpen) {
+        key.focus();
+      }
+    }
+  }
   function setFolded(isFolded: boolean): void {
     node.toggleAttribute("data-folded", isFolded);
     fold.ariaExpanded = String(!isFolded);
@@ -41,6 +88,7 @@ export function openPanel(parts: readonly Contribution[]) {
   setFolded(matchMedia(narrow).matches);
   return {
     node,
+    openWindow,
     unfold: () => setFolded(false),
     focus(): void {
       node.tabIndex = -1;

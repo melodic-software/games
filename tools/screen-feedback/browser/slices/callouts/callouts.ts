@@ -1,11 +1,4 @@
-import {
-  keepInside,
-  make,
-  placeBeside,
-  quietKey,
-  say,
-  windowBox,
-} from "@melodic-software/design-system";
+import { keepInside, make, placeBeside, say, windowBox } from "@melodic-software/design-system";
 
 import { claimOf, letterOf, readCallout, sourcesIn } from "#core/callout.ts";
 import type { MovedMark, PlaceState, Places } from "#core/contracts.ts";
@@ -23,6 +16,7 @@ import {
 } from "#core/place-callouts.ts";
 import { type Box, pathOf } from "#core/shapes.ts";
 
+import { quietKey } from "../../keys.ts";
 import type { Answering, CalloutsOnPage } from "../../own-things.ts";
 import { word } from "../../strings.ts";
 import { addressHere } from "../../surface/describe.ts";
@@ -121,8 +115,14 @@ const nodeOf = ({ badge, card }: Shown): HTMLElement =>
   badge.hidden || card.hasAttribute("data-shown") ? card : badge;
 
 export function openCallouts({ host, panel, editor, comment, goTo, moved }: Given) {
-  const more = quietKey({ words: "", icon: "spot", class: "callouts-more panel takes-hands" }, () =>
-    showNext(),
+  const more = quietKey(
+    {
+      words: "",
+      icon: "spot",
+      class: "callouts-more panel takes-hands",
+      help: word("callout.moreHelp"),
+    },
+    () => showNext(),
   );
   more.hidden = true;
   const count = make("span", {});

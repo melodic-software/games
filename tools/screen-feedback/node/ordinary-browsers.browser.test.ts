@@ -14,6 +14,7 @@ import { type Person, personAt } from "./fixtures/person.ts";
 import { seePicture } from "./fixtures/picture.ts";
 import { heardBy } from "./fixtures/places.ts";
 import { groupsOfParts } from "./fixtures/private-parts.ts";
+import { handOverPicture } from "./fixtures/sample-place.ts";
 import { serveWithTool } from "./fixtures/served-site.ts";
 import type { SmallService } from "./fixtures/small-service.ts";
 import { valueAtLast } from "./fixtures/value-at-last.ts";
@@ -554,6 +555,29 @@ for (const kind of kinds) {
         entry?.attachments?.map(({ filename }) => filename),
         ["picture-1.png"],
       );
+    });
+
+    test("a page that draws its own picture is not drawn by the tool", here, async () => {
+      await using cleanUp = new AsyncDisposableStack();
+      const { open, service, profile } = await openHosted(kind, cleanUp);
+      const { page, person } = await open("/game");
+      async function takePicture(): Promise<void> {
+        await person.press("Take a screenshot");
+        await person.sees("can be missing");
+        await person.press("Visible page");
+      }
+      await handOverPicture(page, undefined);
+      await person.press("Say what you want");
+      await person.write("Look");
+      await takePicture();
+      await person.sees("Screenshot failed");
+      await handOverPicture(page, "#663399");
+      await takePicture();
+      await person.seesNoLonger("Saving file");
+      await person.press("Send all");
+      await person.sees("Sent");
+      const { width, height, count } = await pictureThatCame(service, profile);
+      assert.ok(count("#663399") > 0.98 * width * height);
     });
 
     test("only pictures can be added, and the tool says so", here, async () => {

@@ -1,7 +1,8 @@
-import { isEnterToSend, make, quietKey } from "@melodic-software/design-system";
+import { isEnterToSend, make } from "@melodic-software/design-system";
 
 import type { Comment } from "../../core/generated/feedback-log.ts";
 import { rewordingsOf, withRewording, wordsToReplace } from "../../core/rewording.ts";
+import { quietKey } from "../keys.ts";
 import type { Drafts } from "../slice.ts";
 import { word } from "../strings.ts";
 

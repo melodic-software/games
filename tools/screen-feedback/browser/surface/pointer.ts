@@ -6,11 +6,13 @@ import type { Point } from "../../core/shapes.ts";
 import { isClick, type Stroke, withShift } from "../../core/sides.ts";
 import type { DocumentSession } from "../../core/wire.ts";
 import type { OwnThings } from "../own-things.ts";
+import type { Things } from "../place.ts";
 import type { Tool, View } from "../slice.ts";
 import { line } from "./line.ts";
 import { passMark } from "./pass-mark.ts";
 import type { Finder } from "./resolve.ts";
 import { thingAt } from "./things.ts";
+import { thingDrawnAt, withThing } from "./things-drawn.ts";
 
 const step = 16;
 export const arrows: Readonly<Record<string, readonly [number, number]>> = {
@@ -28,7 +30,8 @@ interface Given {
   readonly host: HTMLElement;
   readonly finder: Finder;
   readonly own: OwnThings;
-  readonly session: DocumentSession;
+  readonly things: Things;
+  readonly session: Pick<DocumentSession, "openComment" | "passMark" | "useTool">;
   readonly tools: readonly Tool[];
   readonly marksFrames: boolean;
   readonly commentAt: (point: Point) => string | undefined;
@@ -39,6 +42,7 @@ export function openPointer({
   host,
   finder,
   own,
+  things,
   session,
   tools,
   marksFrames,
@@ -121,7 +125,8 @@ export function openPointer({
     aim.draw(thing ? pathAround(thing) : "");
   }
   function pathAround(thing: Element): string {
-    const { x, y, width, height } = thing.getBoundingClientRect();
+    const { x, y, width, height } =
+      thingDrawnAt(things, thing, at)?.box ?? thing.getBoundingClientRect();
     return `M${x} ${y}h${width}v${height}h${-width}z`;
   }
   function begin(): void {
@@ -143,7 +148,9 @@ export function openPointer({
   }
   function passWith(used: Tool, done: Stroke, first: Element, isJoining: boolean): void {
     const said = isClick(done) ? own.describe(first) : undefined;
-    const mark = said ? undefined : used.mark(done, first, host);
+    const plain = said ? undefined : used.mark(done, first, host);
+    const thing = isClick(done) ? thingDrawnAt(things, first, done[0]) : undefined;
+    const mark = plain && thing ? withThing(plain, thing) : plain;
     pass(
       said ? { target: said.target } : mark && own.withCovered(mark, done),
       isJoining,

@@ -7,11 +7,16 @@ import { setImmediate } from "node:timers/promises";
 import * as fc from "fast-check";
 
 import type { Attach } from "../browser/deliveries/attach.ts";
-import { intake, patienceMilliseconds } from "../browser/deliveries/intake.ts";
+import { intake } from "../browser/deliveries/intake.ts";
 import { indexedDbStorage } from "../browser/storage/indexed-db.ts";
 import { onTheWayIn, partedIn } from "../browser/storage/on-the-way.ts";
 import type { PersonSession, Storage } from "../core/contracts.ts";
-import { type Deliveries, type OnTheWay, openDeliveries } from "../core/deliver.ts";
+import {
+  type Deliveries,
+  type OnTheWay,
+  openDeliveries,
+  patienceMilliseconds,
+} from "../core/deliver.ts";
 import { picturesOf } from "../core/files.ts";
 import {
   cards,
@@ -349,7 +354,7 @@ test("the service gets the words first, and then what they are about", async () 
     "sf:snapshot": { address: "https://example.org/", version: "3f2a91c", window },
     "sf:noPicture": "failed",
   } as const;
-  const source = "https://example.org/bays/größe|1?sort=a b&off=50%&from=/../";
+  const source = "https://example.org/bays/größe|1/50%?sort=a b&off=50%&from/../=1";
   const marked = comment(1, "Wider", { target: [{ ...target(31), source, state }] });
   const steps = [marked, reply(2, 1), { ...marked, ...withdrawn }];
   for (const item of steps) {
@@ -363,7 +368,7 @@ test("the service gets the words first, and then what they are about", async () 
       ["Which one?\n\nReply 000000000002 to comment 000000000001", undefined, undefined],
       [
         "Wider\n\nComment 000000000001\nThe person has withdrawn this.\nAbout: #target-31\nVersion: 3f2a91c\nPictures that are missing here: 1",
-        "/bays/gr%C3%B6%C3%9Fe%7C1?sort=a%20b&off=50%25&from=/%2E%2E/",
+        "/bays/gr%C3%B6%C3%9Fe%7C1/50%25?sort=hidden&off=hidden&from/%2E%2E/=hidden",
         "1280x800",
       ],
     ],
@@ -518,6 +523,67 @@ test("a page that is left sends nothing to a service that has just asked to wait
   end();
   await stepsOf(5);
   assert.equal(requests, 1);
+});
+
+test("of what other pages have on the way, the one that is free first goes out first", async () => {
+  const freeAt = new Map([
+    [id(1), Date.now() + 60_000],
+    [id(2), Date.now() + 30_000],
+  ]);
+  const taken: string[] = [];
+  const { deliver } = openDeliveries({
+    agent: {
+      read: async () => undefined as never,
+      waiting: () =>
+        [...freeAt.keys()]
+          .filter((batch) => !taken.includes(batch))
+          .map((batch) => ({ id: batch, created: "", items: [comment(1, "Wider")] })),
+      acknowledge: async () => undefined,
+    },
+    delivery: {
+      send: async ({ id: batch }) => {
+        taken.push(batch);
+        return { is: "taken" };
+      },
+      outlivesPage: () => true,
+    },
+    onTheWay: {
+      until: (batch) => [freeAt.get(batch) ?? 0].find((time) => time > Date.now()),
+      begin: () => undefined,
+      end: () => undefined,
+    },
+    alone: (act) => act(),
+    changed: () => undefined,
+  });
+  await deliver();
+  mock.timers.tick(30_000);
+  assert.deepEqual(await valueAtLast(async () => taken, [id(2)]), [id(2)]);
+});
+
+test("a service that asks a leaving page to wait gets nothing more, also before the next pass", async () => {
+  const { person, shown, deliver, sendBeforeLeaving } = await openWindow(memoryStorage(), "held");
+  await person.keep(comment(1, "Wider"));
+  await sendAll(person, shown);
+  const lock = Promise.withResolvers<void>();
+  const otherWindow = navigator.locks.request("held", () => lock.promise);
+  service.faults.push("full");
+  sendBeforeLeaving();
+  await stepsOf(10);
+  sendBeforeLeaving();
+  await stepsOf(10);
+  assert.equal(requests, 1);
+  lock.resolve();
+  await otherWindow;
+  await deliver();
+});
+
+test("what a page sends as it is hidden is told as arrived when it is in view again", async () => {
+  const { person, shown, sendBeforeLeaving, now } = await openWindow(memoryStorage());
+  await person.keep(comment(1, "Wider"));
+  await sendAll(person, shown);
+  sendBeforeLeaving();
+  const arrived = { isSending: false, refused: [], incomplete: [] };
+  assert.deepEqual(await valueAtLast(async () => now(), arrived), arrived);
 });
 
 type Window = Awaited<ReturnType<typeof openWindow>> & { readonly close: () => void };

@@ -69,10 +69,7 @@ export function openPickKeys({
     { keys: ["?"], shown: "?", does: word("keys.choose.keys"), group, press: help.open },
   ];
   const dispose = screen.listen(
-    all.map((action) => ({
-      ...action,
-      isReady: () => isOpen() && (action.isReady?.() ?? true),
-    })),
+    all.map((action) => ({ ...action, isReady: () => isOpen() && (action.isReady?.() ?? true) })),
   );
   return { helpNode: help.node, openHelp: help.open, dispose };
 }

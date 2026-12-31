@@ -53,13 +53,7 @@ export function createCommandSecretProvider({
   cache,
   log = noop,
 }: CommandSecretProviderOptions = {}): CommandSecretProvider {
-  const validated = validateProviderOptions({
-    cwd,
-    timeoutMs,
-    maxStdoutBytes,
-    clock,
-    allowedEnv,
-  });
+  const validated = validateProviderOptions({ cwd, timeoutMs, maxStdoutBytes, clock, allowedEnv });
 
   const childEnv = childEnvironment(env, validated.allowedEnv, platform);
   const start = createCommandProcessRunner({

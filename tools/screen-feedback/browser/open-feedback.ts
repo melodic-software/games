@@ -4,6 +4,7 @@ import type { FileLimits, PictureLimits } from "@melodic-software/message-compos
 import { hasBody } from "../core/annotation.ts";
 import type { MovedMark, Places, Push, SessionState } from "../core/contracts.ts";
 import { type Details, detailsFor } from "../core/details.ts";
+import type { FramesAround } from "../core/frames.ts";
 import type { Comment } from "../core/generated/feedback-log.ts";
 import { emptyState, merge, type State } from "../core/log.ts";
 import type { PageStyle } from "../core/page-colors.ts";
@@ -15,7 +16,6 @@ import { type SettingName, type Values, valuesAtStart } from "../core/settings.t
 import {
   type Described,
   type DocumentSession,
-  type FramesAround,
   type LeftBehind,
   nameOfTool,
   type ToolInPage,
@@ -29,24 +29,11 @@ import { buildWall, isStanding, openDoor } from "./desk/wall.ts";
 import { calloutsOf, frameOfEditor, frameTo, marksIn, placesOfCallouts } from "./marks-here.ts";
 import { type CalloutsOnPage, noOwnThings, type OwnThings, openOwnThings } from "./own-things.ts";
 import type { PictureWanted } from "./picture/page-picture.ts";
+import type { PlaceHere } from "./places/hear-place.ts";
 import { ignoreSecondTap, type Opening } from "./second-tap.ts";
 import { isShortcut } from "./shortcut.ts";
-import type { PanelSlice, Tool, View } from "./slice.ts";
-import { arrow } from "./slices/arrow/arrow.ts";
+import type { Slice, View } from "./slice.ts";
 import { openCallouts } from "./slices/callouts/callouts.ts";
-import { ellipse } from "./slices/ellipse/ellipse.ts";
-import { history } from "./slices/history/history.ts";
-import { marks as marksKey } from "./slices/marks/marks.ts";
-import { pause } from "./slices/pause/pause.ts";
-import { pen } from "./slices/pen/pen.ts";
-import { aboutTool } from "./slices/point/about-tool.ts";
-import { point } from "./slices/point/point.ts";
-import { send } from "./slices/send/send.ts";
-import { settings } from "./slices/settings/settings.ts";
-import { takeBack } from "./slices/take-back/take-back.ts";
-import { thread } from "./slices/thread/thread.ts";
-import { version } from "./slices/version/version.ts";
-import { write } from "./slices/write/write.ts";
 import { watchActions } from "./surface/actions.ts";
 import { browserNow } from "./surface/browser-now.ts";
 import { describeDrawing, describeFrame, elementAt } from "./surface/describe.ts";
@@ -60,6 +47,7 @@ import { openFinder } from "./surface/resolve.ts";
 import { watchTyped } from "./surface/typed-now.ts";
 import { untilAll } from "./surface/until-all.ts";
 import { toolKey } from "./tool-key.ts";
+import { panelSlicesIn, toolsIn } from "./tools-in.ts";
 
 export interface Around {
   readonly isLate: boolean;
@@ -67,14 +55,14 @@ export interface Around {
   readonly framed: (scope: FramesAround) => void;
 }
 export interface SessionOfPage extends DocumentSession {
-  takePicture(wanted: Omit<PictureWanted, "wasPassword">): Promise<Blob>;
+  takePicture(wanted: Pick<PictureWanted, "root" | "withMarks">): Promise<Blob>;
   readonly contentOf?: ToolInPage["contentOf"];
   readonly readZoom?: () => Promise<number | undefined>;
 }
 export interface Ways {
   session(around: Around): SessionOfPage;
-  holdWorld(isHeld: boolean): void;
-  readonly reader: PanelSlice;
+  readonly place: PlaceHere;
+  readonly slices: readonly Slice[];
   readonly isAnswered: boolean;
   readonly marksFrames: boolean;
   readonly settingsOfNoUse: readonly SettingName[];
@@ -92,21 +80,6 @@ const look = {
   parts: partStyles,
   own: new URL("./desk/desk.css", import.meta.url),
 } as const;
-const drawingTools: readonly Tool[] = [point, ellipse, arrow, pen];
-const tools: readonly Tool[] = [...drawingTools, aboutTool];
-const slicesWith = ({ reader, isAnswered }: Ways): readonly PanelSlice[] => [
-  reader,
-  ...drawingTools.map(toolKey),
-  pause,
-  marksKey,
-  takeBack,
-  settings,
-  version,
-  write,
-  thread,
-  ...(isAnswered ? [history] : []),
-  send,
-];
 const isOutermost = window === top;
 const begunIn = document;
 const isHere = (): boolean => document === begunIn;
@@ -144,11 +117,13 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
   const hiding = openHiding(signal);
   const door = openDoor();
   const session = ways.session({ isLate: door.isLate, connected, framed });
-  const { holdWorld, marksFrames, settingsOfNoUse } = ways;
+  const { place, marksFrames, settingsOfNoUse } = ways;
+  const tools = toolsIn(ways.slices);
+  const firstTool = tools[0].name;
   const host = openHost(look, signal, removed);
   let own: OwnThings = noOwnThings;
   const nodeOfCallout: CalloutsOnPage["nodeOf"] = (id) => callouts?.nodeOf(id);
-  const finder = openFinder((source, selectors) => own.find(source, selectors));
+  const finder = openFinder((source, selectors) => own.find(source, selectors), place.things);
   const passing = { host: host.host, finder, session };
   const pictures = openPictures({
     ...ways,
@@ -162,10 +137,11 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
     ? openDesk({
         ...ways,
         ...host,
+        slices: panelSlicesIn(ways.slices, toolKey),
+        firstTool,
         session,
         pictures,
         finder,
-        slices: slicesWith(ways),
         nodeOfCallout,
       })
     : undefined;
@@ -176,6 +152,7 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
   const pointing = openPointer({
     ...passing,
     own,
+    things: place.things,
     tools,
     marksFrames,
     commentAt: (point) => marks.commentAt(point),
@@ -199,10 +176,9 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
     opened: session.openComment,
   });
   const holdMotion = openMotion(host.host, signal);
-  const typedNow = watchTyped(signal);
+  const typedNow = watchTyped(signal, session.tellTyped);
   if (!settingsOfNoUse.includes("actions")) {
     watchActions({ tell: session.tellAction, typedNow, frames: () => frames, signal });
-    addEventListener("pagehide", () => session.tellTyped?.(typedNow()), { signal });
   }
   let known: Known | undefined;
   let view: View | undefined;
@@ -275,7 +251,7 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
       if (!isOn) {
         focus.letGo();
       }
-      session.useTool(isOn ? undefined : point.name);
+      session.useTool(isOn ? undefined : firstTool);
     }
     return true;
   }
@@ -346,7 +322,7 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
     const shown = { ...others, unsent, state, comments, places, isDisconnected };
     view = { ...shown, ...(active !== undefined && !isDisconnected && { tool: active }) };
     const mayPause = view.settings.now.pause === "on";
-    holdWorld(mayPause && isBusy(view));
+    place.hold(mayPause && isBusy(view));
     holdMotion(mayPause && view.tool !== undefined, isFirst);
     theme?.set(view.settings.now);
     pointing.show(view);
@@ -487,7 +463,7 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
   function leave(): LeftBehind | undefined {
     const last = hasShown && desk ? desk.drafts.leftBehind() : left;
     Reflect.deleteProperty(globalThis, nameOfTool);
-    holdWorld(false);
+    place.hold(false);
     if (view) {
       pointing.show({});
     }

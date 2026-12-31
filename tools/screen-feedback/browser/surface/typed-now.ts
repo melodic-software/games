@@ -2,6 +2,7 @@ import { rootsIn } from "./private.ts";
 
 const fewestLetters = 4;
 const mostKept = 50;
+const mostLettersTold = 2000;
 const written =
   'input:not([type=hidden i], [type=checkbox i], [type=radio i]), textarea, [contenteditable]:not([contenteditable="false" i])';
 
@@ -29,7 +30,10 @@ function writtenOn([target]: readonly EventTarget[]): Element | undefined {
   return isWritten || (target as HTMLElement).isContentEditable ? target : undefined;
 }
 
-export function watchTyped(signal: AbortSignal): () => string[] {
+export function watchTyped(
+  signal: AbortSignal,
+  tell?: (words: readonly string[]) => void,
+): () => string[] {
   const kept = new Set<string>();
   const lastIn = new WeakMap<Element, string[]>();
   addEventListener(
@@ -51,6 +55,7 @@ export function watchTyped(signal: AbortSignal): () => string[] {
       for (const oldest of [...kept].slice(0, -mostKept)) {
         kept.delete(oldest);
       }
+      tell?.([...kept].filter(({ length }) => length <= mostLettersTold));
     },
     { capture: true, passive: true, signal },
   );

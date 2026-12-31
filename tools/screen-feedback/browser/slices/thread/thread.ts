@@ -1,4 +1,4 @@
-import { cap, make, quietKey } from "@melodic-software/design-system";
+import { make } from "@melodic-software/design-system";
 
 import type { PlaceState } from "#core/contracts.ts";
 import { attachmentsOf, type NoPicture, snapshotsOf } from "#core/files.ts";
@@ -7,6 +7,7 @@ import { newestOf, type Status, type Thread } from "#core/log.ts";
 import type { KnownComment } from "#core/query.ts";
 import { wordsOf } from "#core/words.ts";
 
+import { cap, quietKey } from "../../keys.ts";
 import { nameOfMark, nameOfPage } from "../../name-of-mark.ts";
 import { saidIn } from "../../said-in.ts";
 import type { Drafts, PanelSlice, View } from "../../slice.ts";
@@ -28,7 +29,12 @@ interface Row {
   readonly lacks: readonly string[];
 }
 
-export const thread: PanelSlice = ({ openThread, session, drafts, isAnswered }) => {
+export const thread: PanelSlice<"goTo" | "hide"> = ({
+  openThread,
+  session,
+  drafts,
+  isAnswered,
+}) => {
   let hiddenComments: readonly string[] = [];
   const list = make("ul", {
     class: "threads",

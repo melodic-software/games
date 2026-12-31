@@ -7,7 +7,7 @@ import type { Finder } from "./resolve.ts";
 interface Given {
   readonly host: HTMLElement;
   readonly finder: Finder;
-  readonly session: DocumentSession;
+  readonly session: Pick<DocumentSession, "passMark">;
 }
 
 export function passMark(

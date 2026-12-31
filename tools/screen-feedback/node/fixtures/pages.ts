@@ -143,7 +143,7 @@ export async function servePages(cleanUp: AsyncDisposableStack): Promise<string>
   const server = createServer((request, response) => {
     const { pathname } = new URL(request.url ?? "/", "http://page");
     const found = pages[pathname];
-    response.writeHead(found ? 200 : 404, { "content-type": "text/html" }).write(found ?? "");
+    response.writeHead(found ? 200 : 404, { "content-type": "text/html" }).write(found ?? "Lost");
     if (!pathname.endsWith("/unfinished")) {
       response.end();
     }

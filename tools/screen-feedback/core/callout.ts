@@ -1,7 +1,7 @@
 import { context, newIdAlsoOnPlainHttp } from "./annotation.ts";
+import type { FramesAround } from "./frames.ts";
 import type { Callout, Target } from "./generated/feedback-log.ts";
 import type { Selectors } from "./selectors.ts";
-import type { FramesAround } from "./wire.ts";
 
 export interface NewLink {
   readonly name: string;

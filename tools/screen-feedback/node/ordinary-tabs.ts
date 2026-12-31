@@ -3,7 +3,7 @@ import { Readable } from "node:stream";
 import { json } from "node:stream/consumers";
 
 import { actForPage, type Found, outcomeOf } from "../core/asked.ts";
-import type { PersonSession } from "../core/contracts.ts";
+import type { HostCalls, PersonSession, WriteCalls } from "../core/contracts.ts";
 import { type Asked, type FilePiece, nameOfLoaded } from "../core/wire.ts";
 
 interface Given {
@@ -21,14 +21,14 @@ export const pathOfTabs = "/person";
 export function ordinaryTabs({ openTab, changed }: Given) {
   const persons = new Map<string, PersonSession>();
   const pages = new Map<ServerResponse, string>();
-  const coming = new Map<PersonSession, ComingFile>();
+  const coming = new Map<Pick<WriteCalls, "keepFile">, ComingFile>();
 
   function personIn(tab: string): PersonSession {
     const person = persons.get(tab) ?? openTab();
     persons.set(tab, person);
     return person;
   }
-  function tell(person: PersonSession, page: string, outgoing: ServerResponse): void {
+  function tell(person: Pick<HostCalls, "open">, page: string, outgoing: ServerResponse): void {
     const gone = new AbortController();
     outgoing.once("close", () => {
       gone.abort();
@@ -41,7 +41,7 @@ export function ordinaryTabs({ openTab, changed }: Given) {
     person.open((push) => outgoing.write(`data: ${JSON.stringify(push)}\n\n`), gone.signal);
   }
 
-  async function takePiece(person: PersonSession, piece: FilePiece): Promise<void> {
+  async function takePiece(person: Pick<WriteCalls, "keepFile">, piece: FilePiece): Promise<void> {
     const { id, name, from, bytes } = piece;
     const known = coming.get(person);
     const before = known?.id === id && from > 0 ? known.pieces : [];

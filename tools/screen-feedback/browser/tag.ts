@@ -9,6 +9,12 @@ export interface Tag {
 }
 const issue = /^[1-9]\d*$/;
 
+/**
+ * Reads the script tag of a page that sends its comments to "endpoint". Whoever may read that
+ * repository can read them. Of the address of a page only the path goes along: each value of its
+ * query and its fragment is hidden, their names stay. A path that has typed words, such as
+ * /search/words, goes along as it is.
+ */
 export function readTag(written: Readonly<Record<string, string | undefined>>): Tag {
   const { repository, target, version, notice, endpoint = "/v1/intake", ...others } = written;
   const settings = Object.fromEntries(

@@ -53,11 +53,7 @@ const HELP_TOKENS: ReadonlySet<string> = new Set(["", "--help", "-h", "help"]);
 
 const SUBCOMMANDS: Readonly<
   Record<string, (args: readonly string[], rt: CliRuntime) => Promise<number>>
-> = {
-  preflight: handlePreflight,
-  "failed-logs": handleFailedLogs,
-  annotations: handleAnnotations,
-};
+> = { preflight: handlePreflight, "failed-logs": handleFailedLogs, annotations: handleAnnotations };
 
 async function dispatch(
   subcommand: string,

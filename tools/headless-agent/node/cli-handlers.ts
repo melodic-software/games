@@ -58,9 +58,7 @@ export function readCliOptions<O extends NonNullable<ParseArgsConfig["options"]>
 }
 
 export async function handleHarnesses(args: readonly string[], rt: CliRuntime): Promise<number> {
-  const flags = readCliOptions(args, {
-    json: { type: "boolean", default: false },
-  });
+  const flags = readCliOptions(args, { json: { type: "boolean", default: false } });
   const list = rt.catalog.list();
   if (flags.json) {
     writeJson(rt, { harnesses: list });
@@ -92,11 +90,7 @@ function selectPreflightTargets(
 function emitPreflightOutput(
   rt: CliRuntime,
   results: readonly HarnessCapabilityCheck[],
-  options: {
-    readonly asJson: boolean;
-    readonly singleTarget: boolean;
-    readonly allOk: boolean;
-  },
+  options: { readonly asJson: boolean; readonly singleTarget: boolean; readonly allOk: boolean },
 ): void {
   for (const item of results) {
     if (!item.ok) {

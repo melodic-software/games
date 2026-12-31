@@ -1,5 +1,5 @@
 import type { Content } from "../../core/place-callouts.ts";
-import { commonArea, type Point } from "../../core/shapes.ts";
+import { boxAround, commonArea, type Point } from "../../core/shapes.ts";
 import { pictureBox } from "./picture-box.ts";
 
 export const drawn = [
@@ -72,6 +72,8 @@ export function partAt(thing: Element, { x, y }: Point): Element | undefined {
     : undefined;
 }
 
+export const rectAround = (points: readonly Point[]): DOMRect =>
+  DOMRect.fromRect(boxAround(points));
 const boxOf = (element: Element): DOMRect => element.getBoundingClientRect();
 const areaOf = ({ width, height }: DOMRect): number => width * height;
 function wordsBoxOf(element: Element): DOMRect {

@@ -26,7 +26,7 @@ export interface WordsField {
 const named = (one: Blob): File =>
   one instanceof File ? one : new File([one], one.type.replace("/", "."), { type: one.type });
 
-export function wordsField(desk: Desk, given: Given): WordsField {
+export function wordsField(desk: Desk<"useTool">, given: Given): WordsField {
   const { screen, session, drafts, files, settings } = desk;
   const { name, hint, takes, start } = given;
   let inBox = new Map<string, Blob>();

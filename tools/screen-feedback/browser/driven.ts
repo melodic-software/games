@@ -1,19 +1,7 @@
-import { limits } from "../core/limits.ts";
-import type { Names } from "../core/wire.ts";
+import { drivenWays } from "./driven-ways.ts";
 import { openFeedback } from "./open-feedback.ts";
-import { pageWorld } from "./places/page-world.ts";
-import { sessionOverDriver } from "./sessions/over-driver.ts";
+import { history } from "./slices/history/history.ts";
 import { presence } from "./slices/presence/presence.ts";
+import { slicesWith } from "./slices.ts";
 
-declare const NAMES: Names;
-declare const VERSION: number;
-
-openFeedback({
-  session: (around) => sessionOverDriver(NAMES, { ...around, version: VERSION }),
-  holdWorld: pageWorld(NAMES.world),
-  reader: presence,
-  isAnswered: true,
-  marksFrames: false,
-  settingsOfNoUse: [],
-  files: { most: limits.files, mostBytes: limits.fileBytes },
-});
+openFeedback({ ...drivenWays, slices: slicesWith(presence, history) });

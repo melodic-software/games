@@ -161,8 +161,5 @@ export async function materializeIsolationSettings(
     await temp.cleanup();
     throw error;
   }
-  return {
-    envOverlay: { [iso.envVar]: filePath },
-    cleanup: temp.cleanup,
-  };
+  return { envOverlay: { [iso.envVar]: filePath }, cleanup: temp.cleanup };
 }

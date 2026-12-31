@@ -11,6 +11,7 @@ import type { PersonSession } from "../core/contracts.ts";
 import type { Selectors } from "../core/selectors.ts";
 import type { Described } from "../core/wire.ts";
 import { type Lookup, putToolInto, type TabOfPerson } from "./documents.ts";
+import { openTypedWords } from "./page-events.ts";
 import { type Build, makeScripts } from "./scripts.ts";
 
 const patienceMilliseconds = 5000;
@@ -34,6 +35,7 @@ export function windowOfPerson({ build, openTab, changed }: Given) {
   const scripts = makeScripts(build, renew, building);
   const tabs = new Map<Page, Promise<TabOfPerson>>();
   const late = new Set<Page>();
+  const typed = openTypedWords();
   let opened: Promise<OpenWindow> | undefined;
   let joined: string | undefined;
   let lastUsed: Page | undefined;
@@ -56,7 +58,7 @@ export function windowOfPerson({ build, openTab, changed }: Given) {
     const shown = (isLate: boolean): void => void late[isLate ? "add" : "delete"](page);
     const closed = new AbortController();
     const person = openTab(closed.signal);
-    const tab = scripts.then((ready) => putToolInto(page, ready, { person, used, shown }));
+    const tab = scripts.then((ready) => putToolInto(page, ready, { person, typed, used, shown }));
     tabs.set(page, tab);
     changed(tabs.size);
     page.once("close", () => {
