@@ -5,10 +5,10 @@ import type { PanelSlice, Tool } from "./slice.ts";
 
 export const toolKey =
   ({ name, icon, title, help }: Tool): PanelSlice<"useTool"> =>
-  ({ session }) => {
+  ({ session, letFocusGo }) => {
     let isOn = false;
     const key = quietKey({ words: "", icon, name: title, help, class: "tool" }, () => {
-      key.blur();
+      letFocusGo();
       session.useTool(isOn ? undefined : name);
     });
     key.append(make("span", { class: "tool-words" }, title));

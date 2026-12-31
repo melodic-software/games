@@ -24,6 +24,7 @@ import type { Finder } from "../surface/resolve.ts";
 import { openDrafts } from "./drafts.ts";
 import { openEditor } from "./editor.ts";
 import { keepPageWhenFilesDrop, openFiles } from "./files.ts";
+import type { KeptFocus } from "./keep-focus.ts";
 import { openLateWords } from "./late-words.ts";
 import { openPanel } from "./panel.ts";
 import type { Pictures } from "./pictures.ts";
@@ -40,6 +41,7 @@ interface Given
   readonly finder: Finder;
   readonly slices: readonly PanelSlice[];
   readonly nodeOfCallout: CalloutsOnPage["nodeOf"];
+  readonly keptFocus: () => KeptFocus;
 }
 
 export function openDesk({
@@ -55,6 +57,7 @@ export function openDesk({
   settingsOfNoUse,
   files: fileLimits,
   pictureGaps,
+  keptFocus,
 }: Given) {
   let view: View | undefined;
   let choosing:
@@ -93,6 +96,7 @@ export function openDesk({
     settings,
     openThread,
     focusPanel: () => panel.focus(),
+    letFocusGo: () => keptFocus().letGo(),
     openWindow: (name) => panel.openWindow(name),
     explain,
     firstTool,
@@ -196,10 +200,12 @@ export function openDesk({
     if (last && !written && drafts.isWanted(last.item) && hasLostItsField()) {
       late.waitFor(last);
     }
-    panel.show(now);
+    panel.show(now, isMarkingBeside(now));
     panel.node.toggleAttribute("data-aside", drafts.waitsFor() === "area");
     editor.show(now);
   }
+  const isMarkingBeside = ({ tool, settings: { now } }: View): boolean =>
+    tool !== undefined && now.whileMarking === "aside" && !(written && isAboutPage(written));
   function followChoice({ tool }: View): void {
     if (choosing?.isOn && tool === undefined) {
       stopChoosing();
@@ -212,7 +218,7 @@ export function openDesk({
       if (!view) {
         root.append(panel.node, panel.signs, editor.node, late.node);
       }
-      const wasDisconnected = view?.isDisconnected;
+      const { isDisconnected: wasDisconnected, tool: toolBefore } = view ?? {};
       view = next;
       if (next.isDisconnected && !wasDisconnected) {
         drafts.bringBack();
@@ -220,6 +226,9 @@ export function openDesk({
       followChoice(next);
       drafts.follow();
       draw(next);
+      if (toolBefore !== undefined && next.tool === undefined) {
+        keptFocus().bringBack();
+      }
       const item = drafts.now()?.item;
       const { status = "withdrawn" } = (item && next.comments.get(threadIdOf(item))) ?? {};
       if (item?.motivation === "replying" && status === "withdrawn") {

@@ -83,6 +83,7 @@ export interface Desk<Call extends keyof PanelCalls = keyof PanelCalls> {
   settings(): Values;
   openThread(comment: string): void;
   focusPanel(): void;
+  letFocusGo(): void;
   openWindow(name?: string): void;
   readonly firstTool: Tool["name"];
   explain(error: unknown): string;
