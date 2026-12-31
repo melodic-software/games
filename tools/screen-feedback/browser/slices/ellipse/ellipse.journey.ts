@@ -52,6 +52,7 @@ export const ellipseJourney: Journey = {
     assert.deepEqual(await sentSize(), ["ellipse", 100, 40]);
 
     await person.press("1");
+    await person.isAt("Reply", { x, y }, 60);
     await person.press("Change");
     await editorFollows(async () => {
       await click([-60, -10]);
