@@ -86,7 +86,7 @@ export function openDock({ node, handle, keep, dressed }: Dockable) {
   const now = (): WindowPlacement => ({ ...kept, ...passing });
   const placeNow = (): Place => now().place ?? start;
   const isFolded = (): boolean =>
-    !isUnfoldedForNow && ((isAside && isSheet()) || (now().isFolded ?? isNarrowAtStart));
+    !isUnfoldedForNow && (isAside || (now().isFolded ?? isNarrowAtStart));
   function unfoldForNow(isWanted: boolean): void {
     if (isWanted ? isFolded() : isUnfoldedForNow) {
       isUnfoldedForNow = isWanted;

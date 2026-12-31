@@ -4,9 +4,15 @@ interface Given {
   readonly isWriting: () => boolean;
 }
 
-export function keepFocus({ root, isLeaving, isWriting }: Given): { letGo(): void } {
+export interface KeptFocus {
+  letGo(): void;
+  bringBack(): void;
+}
+
+export function keepFocus({ root, isLeaving, isWriting }: Given): KeptFocus {
   let taken: HTMLTextAreaElement | undefined;
   let isLetGo = false;
+  let before: HTMLElement | undefined;
 
   function regain(): void {
     if (isWriting() && !(document.activeElement instanceof HTMLIFrameElement)) {
@@ -32,9 +38,19 @@ export function keepFocus({ root, isLeaving, isWriting }: Given): { letGo(): voi
   );
   return {
     letGo(): void {
-      isLetGo = true;
-      (root.activeElement as HTMLElement | null)?.blur();
-      isLetGo = false;
+      const { activeElement } = root;
+      if (activeElement instanceof HTMLElement) {
+        before = activeElement.matches(":focus-visible") ? activeElement : undefined;
+        isLetGo = true;
+        activeElement.blur();
+        isLetGo = false;
+      }
+    },
+    bringBack(): void {
+      if (!isWriting() && document.activeElement === document.body) {
+        before?.focus();
+      }
+      before = undefined;
     },
   };
 }

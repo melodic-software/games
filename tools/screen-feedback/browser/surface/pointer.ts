@@ -35,6 +35,7 @@ interface Given {
   readonly tools: readonly Tool[];
   readonly marksFrames: boolean;
   readonly commentAt: (point: Point) => string | undefined;
+  readonly isToolLocked: () => boolean;
   readonly signal: AbortSignal;
 }
 
@@ -47,6 +48,7 @@ export function openPointer({
   tools,
   marksFrames,
   commentAt,
+  isToolLocked,
   signal,
 }: Given) {
   const aim = line("aim");
@@ -144,6 +146,9 @@ export function openPointer({
   function pass(mark: Mark | undefined, isJoining: boolean, known?: Where): void {
     if (mark && passMark({ host, finder, session }, mark, { isJoining }, known)) {
       rest();
+      if (!(isToolLocked() || isJoining)) {
+        session.useTool(undefined);
+      }
     }
   }
   function passWith(used: Tool, done: Stroke, first: Element, isJoining: boolean): void {

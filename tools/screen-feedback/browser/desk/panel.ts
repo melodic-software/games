@@ -110,9 +110,9 @@ export function openPanel(
     startAt: dock.startAt,
     stop: dock.stop,
     focus: () => node.focus(),
-    show(view: View): void {
+    show(view: View, isAside: boolean): void {
       dock.show(view.settings.windows[name]);
-      dock.stepAside(view.tool !== undefined);
+      dock.stepAside(isAside);
       for (const part of parts) {
         part.show(view);
       }

@@ -129,6 +129,21 @@
         }
       ]
     },
+    "toolLock": {
+      "title": "Tool lock",
+      "description": "On: a tool stays active after a mark, until you turn it off.",
+      "default": false,
+      "oneOf": [{ "const": true, "title": "On" }, { "const": false, "title": "Off" }]
+    },
+    "whileMarking": {
+      "title": "While marking",
+      "description": "Steps aside: only the title and the tools stay over the page until the mark is made.",
+      "default": "aside",
+      "oneOf": [
+        { "const": "aside", "title": "Steps aside" },
+        { "const": "stays", "title": "Stays" }
+      ]
+    },
     "pause": {
       "title": "Pause motion",
       "description": "Animations and videos of the page stand still while you mark.",

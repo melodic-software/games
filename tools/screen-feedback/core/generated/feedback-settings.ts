@@ -46,35 +46,47 @@ type NewVersion = Asks | Loads;
 type Asks = "ask";
 type Loads = "auto";
 /**
- * Animations and videos of the page stand still while you mark.
+ * On: a tool stays active after a mark, until you turn it off.
  */
-type PauseMotion = On | Off;
+type ToolLock = On | Off;
 type On = true;
 type Off = false;
 /**
- * What you clicked and opened. Never what you typed.
+ * Steps aside: only the title and the tools stay over the page until the mark is made.
  */
-type LastActions = On1 | Off1;
+type WhileMarking = StepsAside | Stays;
+type StepsAside = "aside";
+type Stays = "stays";
+/**
+ * Animations and videos of the page stand still while you mark.
+ */
+type PauseMotion = On1 | Off1;
 type On1 = true;
 type Off1 = false;
 /**
- * Errors that the page reported.
+ * What you clicked and opened. Never what you typed.
  */
-type PageErrors = On2 | Off2;
+type LastActions = On2 | Off2;
 type On2 = true;
 type Off2 = false;
 /**
- * Address, method and status. Never the content.
+ * Errors that the page reported.
  */
-type FailedRequests = On3 | Off3;
+type PageErrors = On3 | Off3;
 type On3 = true;
 type Off3 = false;
 /**
- * Its name, language, colors and zoom.
+ * Address, method and status. Never the content.
  */
-type Browser = On4 | Off4;
+type FailedRequests = On4 | Off4;
 type On4 = true;
 type Off4 = false;
+/**
+ * Its name, language, colors and zoom.
+ */
+type Browser = On5 | Off5;
+type On5 = true;
+type Off5 = false;
 /**
  * Of the main button. Opposite: across on the color wheel, marks too.
  */
@@ -198,6 +210,8 @@ export interface FeedbackSettings {
   screenshots?: Screenshots;
   marks?: Marks;
   reload?: NewVersion;
+  toolLock?: ToolLock;
+  whileMarking?: WhileMarking;
   pause?: PauseMotion;
   actions?: LastActions;
   pageErrors?: PageErrors;
