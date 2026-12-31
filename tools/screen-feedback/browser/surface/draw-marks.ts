@@ -1,11 +1,11 @@
 import { make } from "@melodic-software/design-system";
 
-import type { Spot } from "../../core/generated/feedback-log.ts";
+import type { Target } from "../../core/generated/feedback-log.ts";
 import { follow } from "./follow.ts";
 import { resolve } from "./resolve.ts";
 
 export interface Mark {
-  readonly spot: Spot;
+  readonly target: Target;
   readonly number?: number;
   readonly status: string;
 }
@@ -14,7 +14,6 @@ const apart = 4;
 const isInWindow = ({ left, top, right, bottom }: DOMRect): boolean =>
   right >= 0 && bottom >= 0 && left <= innerWidth && top <= innerHeight;
 
-/** Shows all marks of this document, and keeps them at their places. */
 export function markLayer(): {
   node: HTMLElement;
   show(marks: readonly Mark[]): void;
@@ -31,7 +30,7 @@ export function markLayer(): {
 
   function place(): void {
     const found = drawn.map(({ mark, outline, pin }) => {
-      const now = resolve(mark.spot);
+      const now = resolve(mark.target);
       outline.hidden = now === undefined;
       if (pin) {
         pin.hidden = now === undefined || !isInWindow(now.box);

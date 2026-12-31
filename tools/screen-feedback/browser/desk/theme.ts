@@ -17,7 +17,6 @@ function schemeSeen({ ground }: PageStyle, isPicture: boolean): Scheme {
   return isPicture || !isLight ? "dark" : "light";
 }
 
-// Why: where a page begins on the right, its first words would lie under a panel on the right.
 const onTheLeft = `@media (width >= 480px) { ${rule(".desk", { right: "auto", left: "12px" })} }`;
 
 interface Given {
@@ -30,7 +29,6 @@ interface Given {
 }
 const nameOf = ({ selector }: FrameStyle["frame"]): string => JSON.stringify(selector);
 
-/** Keeps the tool dressed for the page that it is on. */
 export function openTheme({ host, root, sheet, levers: first, read, signal }: Given) {
   const inFrames = new Map<string, PageStyle>();
   let levers = first;

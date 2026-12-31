@@ -105,6 +105,7 @@ function heldNextMessage(pending, hasClosed) {
       pending.held.length === 0
         ? "the keys in widening widen access, so they wait for the next server start (an /mcp reconnect); every other key of the change is in force"
         : "the keys in widening widen access, and the keys in narrowingHeld wait with them for the reason given, until the next server start (an /mcp reconnect); every other key of the change is in force",
+      "removals may already apply, and the default database can change at the next server start; describe_environments shows the present one",
     );
   }
   if (hasClosed) {

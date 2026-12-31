@@ -1,27 +1,25 @@
 import { withoutSecrets } from "../../core/address.ts";
 import { newId } from "../../core/annotation.ts";
-import type { Spot } from "../../core/generated/feedback-log.ts";
-import { quoteOf } from "../../core/moment.ts";
+import type { Target } from "../../core/generated/feedback-log.ts";
+import { quoteOf } from "../../core/quote.ts";
 import type { FrameHere } from "../../core/wire.ts";
 
 interface Point {
   readonly x: number;
   readonly y: number;
 }
-type Selector = NonNullable<Spot["selector"]>[number];
+type Selector = NonNullable<Target["selector"]>[number];
 
 const drawn = ["canvas", "img", "svg", "video", "picture", "object", "embed", "iframe"].join();
 const masked = "input, textarea, select, script, style, noscript, template, [data-private]";
 const row = "tr, li, [role=row], [role=listitem], [role=option]";
 const testId = "data-testid";
-// Why: an id that a framework counts up is another one after the next start.
 const countedId = /\d{3,}|^[:_]|^(?:radix|headlessui|react)/i;
 const mostLettersOfQuote = 200;
 
 export const addressHere = (): string => withoutSecrets(location.href);
 
-/** Says which element is meant in ways that also hold after a change of the page. */
-export function describe(element: Element, point: Point): Omit<Spot, "state"> {
+export function describe(element: Element, point: Point): Omit<Target, "state"> {
   const quote = quoteFrom(element);
   const place: Selector = {
     type: "CssSelector",
@@ -38,7 +36,6 @@ export function describe(element: Element, point: Point): Omit<Spot, "state"> {
   };
 }
 
-/** Says which of its frames a page means. The address of what stands in it can be the same in two of them. */
 export const describeFrame = (element: Element): FrameHere => ({
   type: "SpecificResource",
   source: addressHere(),
@@ -79,7 +76,6 @@ function selectorOf(element: Element): string {
     }
     const { localName, parentElement } = at;
     const same = [...(parentElement?.children ?? [])].filter((one) => one.localName === localName);
-    // Why: a frame that is added later must not change what the one before it is called.
     const isNumbered = same.length > 1 || localName === "iframe";
     const nth = isNumbered ? `:nth-of-type(${same.indexOf(at) + 1})` : "";
     steps.unshift(`${CSS.escape(localName)}${nth}`);

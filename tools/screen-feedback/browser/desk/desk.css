@@ -8,7 +8,6 @@
   height: auto !important;
   max-width: none !important;
   max-height: none !important;
-  /* Why: the words of the tool have the direction of its own language, not that of the page. */
   direction: ltr !important;
 }
 /* biome-ignore-end lint/complexity/noImportantStyles: false-positive: the browser and the page both style the element that holds the tool */
@@ -99,7 +98,6 @@
   width: min(calc(25 * var(--u)), 100vw - 24px);
   max-height: calc(100vh - 24px);
 }
-/* Why: a page and its people may write in another direction than the tool. */
 .words,
 .answer,
 .said,
@@ -125,7 +123,6 @@
 .send {
   justify-content: flex-end;
 }
-/* Why: with large text in a narrow window the keys go below the name, not over it. */
 .desk header {
   flex-wrap: wrap;
 }
@@ -276,7 +273,6 @@
   .desk:has(.settings:not([hidden])) {
     max-height: calc(100vh - 24px);
   }
-  /* Why: there is no room for both. The editor and its words are back when the menu closes. */
   .desk:has(.settings:not([hidden])) ~ .editor {
     visibility: hidden;
   }
@@ -301,7 +297,6 @@
 .settings-fold[aria-expanded="true"] .icon {
   rotate: 180deg;
 }
-/* Why: the way back is in reach, however long the menu is. */
 .desk .settings-foot {
   flex-wrap: wrap;
   position: sticky;
@@ -316,7 +311,6 @@
 .settings-foot > .quiet {
   margin-left: auto;
 }
-/* Why: two lines always. If the help grew, all keys would move away from under the mouse. */
 .settings-help {
   flex: 1 1 15em;
   height: 2.6em;

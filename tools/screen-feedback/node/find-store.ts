@@ -10,7 +10,6 @@ import {
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 
-/** The folder that keeps what was said about one working copy. */
 export interface Store {
   readonly folder: string;
   readonly socket: string;
@@ -43,13 +42,11 @@ function rootOf(folder: string): string {
   }
 }
 
-/** One for each working copy, whichever of its folders the command was given in. */
 export function findStore(callerFolder: string): Store {
   const hash = createHash("sha256").update(rootOf(callerFolder)).digest("hex");
   return storeIn(join(allStores(), hash.slice(0, lettersOfHash)));
 }
 
-/** Makes the folder, and writes down which working copy it is about. */
 export function makeStore({ folder }: Store, callerFolder: string): void {
   mkdirSync(folder, { recursive: true, mode: privateFolder });
   const about = join(folder, nameOfAbout);
@@ -58,7 +55,6 @@ export function makeStore({ folder }: Store, callerFolder: string): void {
   }
 }
 
-/** Where the working copy is that a store is about. */
 export function workingCopyOf({ folder }: Store, callerFolder: string): string {
   const about = join(folder, nameOfAbout);
   return existsSync(about) ? readFileSync(about, "utf8") : rootOf(callerFolder);

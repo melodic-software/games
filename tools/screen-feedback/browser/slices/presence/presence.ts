@@ -8,7 +8,6 @@ const clock = new Intl.DateTimeFormat(undefined, {
   minute: "2-digit",
 });
 
-/** Tells the person whether somebody hears what they send. */
 export const presence: PanelSlice = () => {
   const node = make("p", { class: "presence", role: "status" });
   return {

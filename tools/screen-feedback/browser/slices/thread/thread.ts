@@ -16,7 +16,6 @@ interface Row {
   readonly answer?: string;
 }
 
-/** Every comment that still matters, with what the agent said last. */
 export const thread: PanelSlice = ({ openThread }) => {
   const list = make("ul", {
     class: "threads",

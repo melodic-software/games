@@ -1,29 +1,20 @@
-import { rmSync, writeFileSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { join } from "node:path";
 
 import type { Report } from "./report.ts";
-import { house, makeScratchFolder, type Repository } from "./repository.ts";
+import { house, type Repository } from "./repository.ts";
 import { run } from "./run.ts";
 
 const mostLinesTold = 10;
 
 export function checkTypes({ root, files }: Repository, report: Report): boolean {
-  const code = files.filter((path) => /\.[cm]?tsx?$/.test(path));
-  if (code.length === 0) {
+  const config = join(root, "tsconfig.json");
+  if (!existsSync(config) || !files.some((path) => /\.[cm]?tsx?$/.test(path))) {
     return false;
   }
-  const folder = makeScratchFolder(root, "types-");
-  const settings = {
-    extends: join(house, "tsconfig.json"),
-    compilerOptions: { typeRoots: [join(house, "node_modules/@types")] },
-    include: [],
-    files: code.map((path) => join(root, path)),
-  };
-  writeFileSync(join(folder, "tsconfig.json"), JSON.stringify(settings));
   const compiler = join(house, "node_modules/typescript/bin/tsc");
-  const words = [compiler, "--project", folder, "--pretty", "false"];
+  const words = [compiler, "--noEmit", "--project", config, "--pretty", "false"];
   const { status, output, errors } = run(process.execPath, words, { cwd: root });
-  rmSync(folder, { recursive: true, force: true });
   if (status !== 0) {
     const lines = `${output}${errors}`.split("\n").filter((line) => /^\S/.test(line));
     report.refuse(

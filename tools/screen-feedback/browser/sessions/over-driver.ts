@@ -21,7 +21,6 @@ interface Waiting extends PromiseWithResolvers<void> {
   readonly patience: ReturnType<typeof setTimeout>;
 }
 
-/** The session of the person, reached through the program that opened the page. */
 export function sessionOverDriver(
   { ask, hear: name }: Names,
   { isLate, connected, framed }: Given,
@@ -31,7 +30,6 @@ export function sessionOverDriver(
   const listeners = new Set<(push: Push) => void>();
   let last = 0;
 
-  // Why: the program may have been stopped, and nothing else tells the page. It may also only be slow, so the request stays open.
   function request(asked: Asked): Promise<void> {
     last += 1;
     const outcome = Promise.withResolvers<void>();

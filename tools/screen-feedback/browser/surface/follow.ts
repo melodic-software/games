@@ -1,7 +1,3 @@
-/**
- * Calls when something on the page may have moved, at most once for each picture that is drawn. On a
- * page that stands still nothing runs.
- */
 export function follow(moved: () => void): {
   also(elements: readonly Element[]): void;
   stop(): void;

@@ -1,0 +1,67 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Agent Runner Trusted Policy",
+  "type": "object",
+  "additionalProperties": false,
+  "if": {
+    "properties": { "defaultSandbox": { "const": "unsandboxed" } },
+    "required": ["defaultSandbox"]
+  },
+  "then": {
+    "properties": { "allowUnsandboxed": { "const": true } },
+    "required": ["allowUnsandboxed"]
+  },
+  "properties": {
+    "format": { "const": "agent-runner-policy" },
+    "version": { "const": 1 },
+    "defaultHarness": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]*$",
+      "description": "Default harness identifier when --harness is omitted."
+    },
+    "defaultTimeoutSeconds": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 86400
+    },
+    "maxTimeoutSeconds": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 86400
+    },
+    "defaultSandbox": {
+      "type": "string",
+      "enum": ["read-only", "workspace-write", "unsandboxed"]
+    },
+    "allowUnsandboxed": {
+      "type": "boolean",
+      "description": "Explicit trusted operator opt-in required before unsandboxed runs can execute."
+    },
+    "allowMeteredApi": {
+      "type": "boolean",
+      "description": "When false (default), metered API key and cloud-billing provider environment variables are removed from child processes."
+    },
+    "allowRepoSandboxRaise": {
+      "type": "boolean",
+      "description": "When false (default), repo-local .agent-runner.json may only lower sandbox privilege below defaultSandbox."
+    },
+    "allowRepoHarnessOverride": {
+      "type": "boolean",
+      "description": "When false (default), repo-local .agent-runner.json cannot switch defaultHarness away from the trusted default."
+    },
+    "maxOutputBytes": {
+      "type": "integer",
+      "minimum": 1024,
+      "maximum": 134217728
+    },
+    "binaryOverrides": {
+      "type": "object",
+      "propertyNames": { "pattern": "^[a-z][a-z0-9-]*$" },
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 1,
+        "pattern": "^[^\\u0000-\\u001f\\u007f]*\\S[^\\u0000-\\u001f\\u007f]*$"
+      }
+    }
+  }
+}

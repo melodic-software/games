@@ -8,7 +8,6 @@ function withoutSecretFields(text: string): string {
   );
 }
 
-/** An address goes to the agent, so it leaves without a password or a key in it. */
 export function withoutSecrets(address: string): string {
   if (!URL.canParse(address)) {
     return address;

@@ -1,20 +1,14 @@
-import { cap, isStill, make, openScreen, say } from "@melodic-software/design-system";
+import { openScreen } from "@melodic-software/design-system";
 import { languageNow } from "@melodic-software/localization";
 
 import { type Outcome, outcomeOf } from "./answer.ts";
-import { askResult, send } from "./api-client.ts";
-import { openStrip } from "./header.ts";
-import { explainsKeys } from "./hint-visibility.ts";
-import { openGuide } from "./key-hints.ts";
+import { send } from "./api-client.ts";
 import { type Command, commandFrom } from "./keyboard-shortcuts.ts";
 import { type Fallen, fallenNumber, lateMeaning } from "./late-key.ts";
 import type { Opening } from "./messages.ts";
-import { openResult } from "./result.ts";
+import { openRankingView } from "./ranking-view.ts";
 import { openSaving } from "./save-answer.ts";
 import { openSession } from "./session.ts";
-import { openStage } from "./stage.ts";
-import { questionFor, word } from "./strings.ts";
-import { openWinners } from "./winners.ts";
 
 const screen = openScreen({
   name: "rank-pictures",
@@ -25,30 +19,19 @@ const idsOf = (set: number): string[] => sets[set]?.pictures.map(({ id }) => id)
 const session = openSession(
   sets.map(({ answer, at }, index) => ({ pictures: idsOf(index), answer, at })),
 );
-const stage = openStage(
-  sets.map(({ pictures }) => pictures),
-  (number) => take({ does: "press", number }),
-);
-const guide = openGuide(
-  stage,
-  sets.map(({ pictures }) => pictures.length),
+const outcomeFor = (set: number): Outcome => outcomeOf(idsOf(set), session.answerOf(set));
+
+const view = openRankingView({
+  screen,
+  sets,
+  session,
+  idsOf,
+  outcomeFor,
   take,
-);
-const winners = openWinners(sets.length);
-const strip = openStrip(winners.node, take);
-const result = openResult(take);
-const trouble = make("p", { class: "trouble", role: "alert", hidden: true });
-const page = make(
-  "div",
-  { class: "ranking takes-hands" },
-  strip.node,
-  trouble,
-  stage.node,
-  result.node,
-);
+  settledSaving: () => saving.settled(),
+});
 const saving = openSaving(visit, (problem) => {
-  say(trouble, problem);
-  trouble.hidden = problem === "";
+  view.showTrouble(problem);
   obeyWaiting();
 });
 
@@ -56,85 +39,16 @@ const waitingUntilSeen: { readonly command: Command; readonly at: number }[] = [
 let fallen: Fallen | undefined;
 let isSeen = false;
 let isChoosingFavorite = false;
-let settling = Promise.resolve();
-let guideWish: boolean | undefined;
 let lastSaved = Math.max(0, ...sets.map(({ at }) => at));
 
-const outcomeFor = (set: number): Outcome => outcomeOf(idsOf(set), session.answerOf(set));
-const setsToAsk = sets.map(({ pictures }, index) => ({
-  pictures: pictures.length,
-  wasOpen: outcomeFor(index).state === "begun",
-}));
-const hasGuide = (set: number): boolean => guideWish ?? explainsKeys(set, setsToAsk);
-const roomFor = (set: number) => guide.roomFor(set, hasGuide(set));
-
-function drawMarks(set: number): void {
-  const answer = session.answerOf(set);
-  stage.mark(set, answer, isChoosingFavorite);
-  if (set === session.current()) {
-    strip.ask(questionFor(idsOf(set).length, answer, isChoosingFavorite));
-  }
-}
-
-function drawWinners(): void {
-  winners.show(
-    sets.map((_set, index) => outcomeFor(index)),
-    session.current(),
-  );
-}
-
-function settle(set: number): void {
-  const cell = winners.cellOf(set);
-  const { ending } = session.answerOf(set);
-  if (cell && ending !== "skip" && !isStill(screen.host)) {
-    stage.mark(set, { presses: outcomeFor(set).ranked, ending }, false);
-    winners.land(set);
-    settling = stage.settle(set, cell);
-  }
-}
-
-function showView(set: number | undefined): void {
-  const isComingBack = stage.node.hidden && set !== undefined;
-  stage.node.hidden = set === undefined;
-  result.node.hidden = set !== undefined;
-  strip.showPlace(set, sets.length);
-  if (isComingBack) {
-    guide.measure();
-  }
-}
-
-async function showResult(): Promise<void> {
-  await Promise.all([saving.settled(), settling]);
-  if (trouble.hidden && session.current() === undefined) {
-    const reveal = await askResult();
-    showView(undefined);
-    result.show(reveal);
-    document.title = word("title.result");
-    strip.ask(document.title);
-    isSeen = true;
-    obeyWaiting();
-  }
-}
-
-async function showSet(set: number): Promise<void> {
-  showView(set);
-  document.title = word("title.ranking");
-  guide.show(set, hasGuide(set));
-  const seen = stage.show(set);
-  stage.fitAll(roomFor);
-  drawMarks(set);
-  await seen;
-  if (session.current() === set) {
-    isSeen = true;
-    obeyWaiting();
-  }
+function markSeen(): void {
+  isSeen = true;
+  obeyWaiting();
 }
 
 function draw(): void {
-  const set = session.current();
-  drawWinners();
   isSeen = false;
-  void (set === undefined ? showResult() : showSet(set));
+  view.draw(isChoosingFavorite, markSeen);
 }
 
 async function finish(): Promise<void> {
@@ -142,19 +56,7 @@ async function finish(): Promise<void> {
   await saving.settled();
   saving.dispose();
   const answer = await send("finish", {}).catch(() => undefined);
-  const isDone = answer?.ok ?? false;
-  document.title = word(isDone ? "end.finished" : "end.stopped");
-  page.replaceWith(
-    make(
-      "main",
-      { class: "message" },
-      make("h1", { class: "title" }, document.title),
-      make("p", {}, word(isDone ? "end.saved" : "end.savedBefore")),
-      isDone
-        ? winners.node
-        : cap({ words: word("end.tryAgain"), icon: "reset" }, () => location.reload(), "go"),
-    ),
-  );
+  view.showFinished(answer?.ok ?? false);
 }
 
 function save(set: number): void {
@@ -169,11 +71,11 @@ function change(set: number | undefined, before: number | undefined): void {
   isChoosingFavorite = false;
   save(set);
   if (session.current() === before && before !== undefined) {
-    drawMarks(before);
-    drawWinners();
+    view.drawMarks(before, isChoosingFavorite);
+    view.drawWinners();
   } else {
     if (set === before) {
-      settle(set);
+      view.settle(set);
     }
     draw();
   }
@@ -196,7 +98,7 @@ function chooseFavorite(isWanted: boolean): void {
   const set = session.current();
   if (set !== undefined) {
     isChoosingFavorite = isWanted;
-    drawMarks(set);
+    view.drawMarks(set, isChoosingFavorite);
   }
 }
 
@@ -241,7 +143,7 @@ function obeyOnSet(command: Command, set: number, at: number): void {
       chooseFavorite(!isChoosingFavorite);
       break;
     case "guide":
-      guideWish = !hasGuide(set);
+      view.toggleGuide(set);
       draw();
       break;
     case "ask-skipped-again":
@@ -251,7 +153,7 @@ function obeyOnSet(command: Command, set: number, at: number): void {
 }
 
 function obeyWaiting(): void {
-  while (isSeen && trouble.hidden && waitingUntilSeen.length > 0) {
+  while (isSeen && view.isTroubleHidden() && waitingUntilSeen.length > 0) {
     const next = waitingUntilSeen.shift();
     const set = session.current();
     if (!next || obeyLate(next.command, next.at)) {
@@ -278,7 +180,7 @@ addEventListener(
   "keydown",
   (event) => {
     const command = isForButton(event) ? undefined : commandFrom(event);
-    if (!command || !page.isConnected) {
+    if (!command || !view.page.isConnected) {
       return;
     }
     if (session.current() !== undefined && [" ", "Backspace"].includes(event.key)) {
@@ -290,14 +192,13 @@ addEventListener(
 );
 addEventListener("resize", () => {
   if (session.current() !== undefined) {
-    guide.measure();
-    stage.fitAll(roomFor);
+    view.fitOnResize();
   }
 });
 
 document.documentElement.lang = languageNow();
 await screen.ready;
-screen.add(page);
-result.node.hidden = true;
-guide.measure();
+screen.add(view.page);
+view.hideResult();
+view.measureGuide();
 draw();

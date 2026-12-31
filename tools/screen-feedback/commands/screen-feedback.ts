@@ -20,7 +20,7 @@ import {
 import { exitCodes, type Request, type Response, refusal, type Said } from "../node/requests.ts";
 import { settingsFiles } from "../node/settings-files.ts";
 
-const statuses = ["working", "done", "declined", "question"] as const;
+const statuses = ["in-progress", "done", "declined", "question"] as const;
 const example = '{"number":1,"status":"done","words":"Made it wider"}';
 const linesOfSettings = allRules
   .map(([name, rule]) => `      ${name.padEnd(12)} ${rule.default}  (${allowedBy(rule)})`)
@@ -39,7 +39,7 @@ const help = `A person points at a running page and says what is wrong; you answ
       One listens at a time: a new one ends the one before.
   screen-feedback ack <batch>
       Says that you have read a batch. Until then it comes again.
-  screen-feedback answer <number> <working|done|declined|question> [words]
+  screen-feedback answer <number> <in-progress|done|declined|question> [words]
       Shows your answer beside the comment. A question and a refusal need words.
   screen-feedback answer <file or ->
       Several at once, all or none: [{"number":1,"status":"done","words":"Made it wider"}]
@@ -55,7 +55,7 @@ ${linesOfSettings}
   screen-feedback close
       Ends the session and its window. What was said stays.
 
-The usual order: open, listen, ack, answer 1 working, change the page, answer 1 done, listen again.
+The usual order: open, listen, ack, answer 1 in-progress, change the page, answer 1 done, listen again.
 Each answer is one line of JSON. "next" in it is the command that is useful now, ready to run.
 The session belongs to the working copy that you stand in; --store <folder> names another one.
 It ends one minute after its last page was closed.
@@ -111,7 +111,7 @@ function saidOf(given: Readonly<Record<string, unknown>>): Said {
     throw new WrongRequest(`Say how it stands with comment ${number}: ${statuses.join(", ")}.`);
   }
   const said = typeof words === "string" ? words.trim() : "";
-  if (known === "working" || known === "done") {
+  if (known === "in-progress" || known === "done") {
     return { number, status: known, ...(said && { words: said }) };
   }
   return { number, status: known, words: said };
@@ -121,7 +121,6 @@ function lineOf(given: unknown): Said {
   if (typeof given !== "object" || given === null) {
     throw new WrongRequest(`Each answer looks like ${example}, not ${JSON.stringify(given)}.`);
   }
-  // Why: words under another name would be lost, and nobody would say so.
   const unknown = Object.keys(given).find((name) => !["number", "status", "words"].includes(name));
   if (unknown !== undefined) {
     throw new WrongRequest(`An answer has no "${unknown}". It has number, status and words.`);

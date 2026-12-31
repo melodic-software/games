@@ -1,7 +1,6 @@
 import type { NewAnswer, Some } from "../core/annotation.ts";
 import type { Layer } from "../core/settings.ts";
 
-/** One line of what an agent answers. The number is the one that the person sees. */
 export type Said = { readonly number: number } & WithoutComment<NewAnswer>;
 type WithoutComment<One> = One extends unknown ? Omit<One, "comment"> : never;
 
@@ -30,7 +29,6 @@ export const exitCodes = {
 export interface Response {
   readonly exitCode: number;
   readonly answer: Readonly<Record<string, unknown>>;
-  /** The words of the command that is useful now. */
   readonly next?: readonly string[];
 }
 export const refusal = (

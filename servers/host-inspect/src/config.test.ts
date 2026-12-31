@@ -1,13 +1,8 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import {
-  type ConfigEnvPort,
-  type ConfigFsPort,
-  DEFAULT_TIMEOUT_MS,
-  loadHostInspectConfig,
-  parseHostInspectConfig,
-} from "./config.ts";
+import { type ConfigEnvPort, type ConfigFsPort, DEFAULT_TIMEOUT_MS } from "./core/config-types.ts";
+import { loadHostInspectConfig, parseHostInspectConfig } from "./node/config-loader.ts";
 
 function fakeFs(files: Record<string, string>): ConfigFsPort {
   return {

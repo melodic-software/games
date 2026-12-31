@@ -26,9 +26,7 @@ interface Given {
   readonly shown: (isLate: boolean) => void;
 }
 export interface TabOfPerson {
-  /** Puts the newest tool in the place of the one that is there. */
   renew(): Promise<void>;
-  /** Takes the tool out of all documents. */
   leave(): Promise<void>;
 }
 
@@ -40,12 +38,8 @@ interface Evaluated {
 
 const nameOfWorld = "screen-feedback";
 const isFirstPush = (told: ToDocument): boolean =>
-  told.type === "push" && told.push.type === "snapshot";
+  told.type === "push" && told.push.type === "session-state";
 
-/**
- * Puts the tool into every document of a tab, also into those that come later. It runs in a world of
- * its own, so the page finds neither its functions nor what the person writes.
- */
 export async function putToolInto(
   page: Page,
   scripts: Scripts,
@@ -85,19 +79,15 @@ export async function putToolInto(
   const isOutermost = (part: Part, frame: string | undefined): boolean =>
     part === parts.get(page.mainFrame()) && frame === part.root.id;
   function threw(part: Part, contextId: number | undefined, thrown: Thrown): void {
-    // Why: a page can break a tool in one of its frames. The version is judged where the panel is.
     if (contextId !== undefined && isOutermost(part, part.tools.get(contextId))) {
       const [what = ""] = (thrown.exception?.description ?? thrown.text).split("\n");
       scripts.threw(what);
     }
   }
   function run({ protocol }: Part, contextId: number, expression: string): Promise<Evaluated> {
-    return (
-      protocol
-        .send<Evaluated>("Runtime.evaluate", { expression, contextId })
-        // Why: a document may go away meanwhile. Nobody misses it then.
-        .catch(() => ({ isGone: true }))
-    );
+    return protocol
+      .send<Evaluated>("Runtime.evaluate", { expression, contextId })
+      .catch(() => ({ isGone: true }));
   }
   async function tell({ part, contextId, frame }: OpenDocument, told: ToDocument): Promise<void> {
     const words = JSON.stringify(JSON.stringify(told));
@@ -124,7 +114,6 @@ export async function putToolInto(
         process.stderr.write(`${String(error)}\n`);
       }
     }
-    // Why: a newer tool in the same document counts its requests from the start.
     if (!from.end.signal.aborted) {
       void tell(from, { type: "outcome", request, outcome });
     }
@@ -136,7 +125,6 @@ export async function putToolInto(
     }
   }
   async function findFrame(of: OpenDocument): Promise<void> {
-    // Why: the frame may be gone meanwhile.
     tellFrame(of, await scopeOf(of.part, of.frame).catch(() => undefined));
   }
   async function passMark(from: OpenDocument, made: MadeHere): Promise<void> {
@@ -147,8 +135,8 @@ export async function putToolInto(
       boxOnPage(part, { frame, box, windowWidth }).catch(() => box),
     ]);
     tellFrame(from, scope);
-    const spot = { ...mark.spot, ...(scope && { scope }) };
-    person.passMark({ gesture, mark: { ...mark, spot }, box: boxHere });
+    const target = { ...mark.target, ...(scope && { scope }) };
+    person.passMark({ gesture, mark: { ...mark, target }, box: boxHere });
   }
 
   async function act(from: OpenDocument, asked: FromDocument): Promise<void> {
@@ -184,7 +172,6 @@ export async function putToolInto(
   async function putInto(part: Part): Promise<void> {
     const { protocol, root, tools } = part;
     const worldsOfPages = new Map<string, number>();
-    // Why: such a document is no new one for the browser, so it runs none of the scripts for new documents.
     async function comeAlong(frame: string): Promise<void> {
       const [tool] = [...tools].find(([, place]) => place === frame) ?? [];
       const world = worldsOfPages.get(frame);
@@ -273,7 +260,6 @@ export async function putToolInto(
     });
     await putInto(part);
   }
-  // Why: a frame can change its process, and it can be gone meanwhile. One in the process of the page around it has no session: what is put into that page reaches it.
   function takeFrame(frame: Frame): void {
     if (!hasLeft && !frame.isDetached() && !parts.has(frame)) {
       page

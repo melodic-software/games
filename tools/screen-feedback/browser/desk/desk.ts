@@ -1,5 +1,5 @@
 import { newReply } from "../../core/annotation.ts";
-import type { Box, FrameMark, Snapshot } from "../../core/contracts.ts";
+import type { Box, FrameMark, SessionState } from "../../core/contracts.ts";
 import type { Comment } from "../../core/generated/feedback-log.ts";
 import { isSent, threadIdOf } from "../../core/log.ts";
 import { type Values, valuesAtStart } from "../../core/settings.ts";
@@ -19,10 +19,9 @@ interface Given extends Pick<Desk, "screen"> {
   readonly slices: readonly PanelSlice[];
 }
 
-/** Panel and editor. They stand in the outermost document only, so there is one draft in a tab. */
 export function openDesk({ root, screen, session, slices }: Given) {
   let view: View | undefined;
-  const kept = (id: string): Snapshot["unsent"][number] | undefined =>
+  const kept = (id: string): SessionState["unsent"][number] | undefined =>
     view?.unsent.find((item) => item.id === id);
 
   function explain(error: unknown): string {
@@ -50,8 +49,8 @@ export function openDesk({ root, screen, session, slices }: Given) {
   root.append(panel.node, editor.node, late.node);
   let written: Draft | undefined;
 
-  function boxOf({ target: [spot] }: Comment): { box?: Box } {
-    const found = spot.scope === undefined ? resolve(spot) : undefined;
+  function boxOf({ target: [target] }: Comment): { box?: Box } {
+    const found = target.scope === undefined ? resolve(target) : undefined;
     if (!found) {
       return {};
     }
