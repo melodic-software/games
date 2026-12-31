@@ -2,7 +2,7 @@
   "$schema": "https://raw.githubusercontent.com/melodic-software/ci-workflows/main/schemas/v1/automation.schema.json",
   "schemaVersion": 1,
   "checks": {
-    "languages": ["typescript", "javascript", "powershell", "markdown", "yaml"],
+    "languages": ["go", "typescript", "javascript", "powershell", "markdown", "yaml"],
     "prePrCommand": "bash tools/repository-checks/commands/pre-pr-check.sh",
     "affectedTestCommand": "npm run --silent --script-shell=bash shared-files && npm run tests && npm run check -- --files-only && npm run check:servers",
     "staticAnalysis": {

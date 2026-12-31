@@ -223,11 +223,7 @@ function writeSimpleTool(root: string, name: string, summary: string): void {
   mkdirSync(dir, { recursive: true });
   writeFileSync(
     join(dir, `${name}.tool.json`),
-    JSON.stringify({
-      summary,
-      input: { type: "object", properties: {} },
-      writes: "settings/1",
-    }),
+    JSON.stringify({ summary, input: { type: "object", properties: {} }, writes: "settings/1" }),
   );
   writeFileSync(
     join(dir, `${name}.ts`),

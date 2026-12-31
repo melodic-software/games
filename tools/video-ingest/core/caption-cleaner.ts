@@ -93,10 +93,7 @@ function collapseDuplicateRuns(text: string): string {
 function readCueLines(
   rawLines: readonly string[],
   startIndex: number,
-): {
-  readonly lines: readonly string[];
-  readonly nextIndex: number;
-} {
+): { readonly lines: readonly string[]; readonly nextIndex: number } {
   const lines: string[] = [];
   let i = startIndex;
   for (; i < rawLines.length; i += 1) {

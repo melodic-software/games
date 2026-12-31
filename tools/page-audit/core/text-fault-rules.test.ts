@@ -46,12 +46,7 @@ function makeRng(seed: number) {
 function randomBox(rng: ReturnType<typeof makeRng>, maxOrigin = 400, maxSize = 200): Box {
   const left = rng.range(0, maxOrigin);
   const top = rng.range(0, maxOrigin);
-  return {
-    left,
-    right: left + rng.range(4, maxSize),
-    top,
-    bottom: top + rng.range(4, maxSize),
-  };
+  return { left, right: left + rng.range(4, maxSize), top, bottom: top + rng.range(4, maxSize) };
 }
 
 function randomLine(rng: ReturnType<typeof makeRng>, maxOrigin = 400, maxSize = 200): Line {
@@ -159,20 +154,9 @@ test("cutPixels respects containment bounds and monotonicity under shrinking or 
 test("spillPixels catches painted vertical overflow and grows monotonically on shrink", () => {
   const rng = makeRng(0x23456789);
   for (let trial = 0; trial < 150; trial += 1) {
-    const line: Line = {
-      left: 50,
-      right: 150,
-      top: 50,
-      bottom: 80,
-      words: 2,
-    };
+    const line: Line = { left: 50, right: 150, top: 50, bottom: 80, words: 2 };
     const verticalSpill = rng.range(2, 60);
-    const box: Box = {
-      left: 40,
-      right: 160,
-      top: 40,
-      bottom: line.bottom - verticalSpill,
-    };
+    const box: Box = { left: 40, right: 160, top: 40, bottom: line.bottom - verticalSpill };
     const unpainted: EdgeBound = { box, isPainted: false };
     const painted: EdgeBound = { box, isPainted: true };
     assert.equal(spillPixels([line], [unpainted]), undefined);

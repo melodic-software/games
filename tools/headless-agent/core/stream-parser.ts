@@ -166,11 +166,7 @@ function classifyEnvelope(record: Record<string, unknown>, line: string): AgentE
     return { kind: "error", text: record.error, raw: record };
   }
   if (isRecord(record.error)) {
-    return {
-      kind: "error",
-      text: readNestedText(record.error) ?? line,
-      raw: record,
-    };
+    return { kind: "error", text: readNestedText(record.error) ?? line, raw: record };
   }
   if (typeof record.response === "string") {
     return {

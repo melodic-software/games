@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { runCli } from "./cli.ts";
+import { HELP_TEXT, runCli } from "./cli.ts";
 import type { ResolvedCloudAgentConfig } from "./config.ts";
 import {
   STARTED_RUN,
@@ -221,21 +221,43 @@ describe("refusals over MCP and the CLI", () => {
 });
 
 describe("accepted starts over MCP and the CLI", () => {
+  const verifyConfig: ResolvedCloudAgentConfig = {
+    ...CONFIG,
+    readonlyRun: { ...FIXED_MODE, verifyMode: "verify" },
+  };
   const starts = [
     { tool: "start_readonly_cloud_run", argv: ["start-readonly"], mode: "readonly" },
+    {
+      tool: "start_readonly_cloud_run",
+      argv: ["start-readonly"],
+      config: verifyConfig,
+      mode: "verify",
+    },
     {
       tool: "start_readonly_cloud_run",
       argv: ["start-readonly", "--branch", "feature/review-me"],
       mode: "readonly",
       branch: "feature/review-me",
     },
-    { tool: "start_draft_pr_cloud_run", argv: ["start-draft-pr"], mode: "draft-pr" },
+    {
+      tool: "start_draft_pr_cloud_run",
+      argv: ["start-draft-pr"],
+      config: verifyConfig,
+      mode: "draft-pr",
+    },
+    {
+      tool: "start_draft_pr_cloud_run",
+      argv: ["start-draft-pr", "--branch", "feature/build-on-me"],
+      mode: "draft-pr",
+      branch: "feature/build-on-me",
+    },
   ];
-  for (const { tool, argv, mode, branch } of starts) {
-    const name = argv.join(" ");
+  for (const { tool, argv, config, mode, branch } of starts) {
+    const name = `${argv.join(" ")} in ${mode} mode`;
     it(`sends the same inputs and returns the run for ${name}`, async () => {
       const scenario: Scenario = {
         name,
+        ...(config === undefined ? {} : { config }),
         tool,
         input: { ...START_INPUT, contextRepos: [TEST_CONTEXT_REPOSITORY], branch },
         argv: [...argv, ...START_ARGV, "--context-repo", TEST_CONTEXT_REPOSITORY],
@@ -254,12 +276,18 @@ describe("accepted starts over MCP and the CLI", () => {
     });
   }
 
-  it("refuses --branch for start-draft-pr before any request", async () => {
+  it("lists --branch for both start commands in the help text, and no --run-tests", () => {
+    assert.match(HELP_TEXT, /start-readonly .*\[--branch <name>\]/);
+    assert.match(HELP_TEXT, /start-draft-pr .*\[--branch <name>\]/);
+    assert.doesNotMatch(HELP_TEXT, /run-tests/);
+  });
+
+  it("refuses --run-tests and says that it is no longer needed", async () => {
     const github = createFakeGitHub();
     const facts = createFactsExec();
     let stderr = "";
-    const exitCode = await runCli(["start-draft-pr", ...START_ARGV, "--branch", "feature/x"], {
-      config: CONFIG,
+    const exitCode = await runCli(["start-readonly", ...START_ARGV, "--run-tests"], {
+      config: verifyConfig,
       github: github.port,
       exec: facts.exec,
       io: {
@@ -270,7 +298,10 @@ describe("accepted starts over MCP and the CLI", () => {
       },
     });
     assert.equal(exitCode, 2);
-    assert.match(JSON.parse(stderr).error, /Unknown flag "--branch"/);
+    assert.match(
+      JSON.parse(stderr).error,
+      /--run-tests is no longer needed.*every read-only run.*readonlyRun\.verifyMode/,
+    );
     assert.deepEqual([github.calls, facts.calls], [[], []]);
   });
 });

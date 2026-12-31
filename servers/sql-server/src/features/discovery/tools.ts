@@ -169,10 +169,7 @@ export const DISCOVERY_TOOLS: readonly ToolEntry[] = [
     statementClass: "read",
     handler: async (input) => {
       const { executor, database, args, signal, startedAt } =
-        input as unknown as DiscoveryToolInput<{
-          readonly name: string;
-          readonly schema?: string;
-        }>;
+        input as unknown as DiscoveryToolInput<{ readonly name: string; readonly schema?: string }>;
       return executor.describeObject(withSchema({ database, name: args.name }, args.schema), {
         signal,
         startedAt,

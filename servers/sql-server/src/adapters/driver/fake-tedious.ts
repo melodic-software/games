@@ -121,9 +121,5 @@ export function tediousShaped(openCore: OpenCoreFn): TediousModule {
     }
   }
 
-  return {
-    Connection: FakeConnection,
-    Request: FakeRequest,
-    TYPES: { NVarChar: "NVarChar" },
-  };
+  return { Connection: FakeConnection, Request: FakeRequest, TYPES: { NVarChar: "NVarChar" } };
 }

@@ -283,9 +283,7 @@ describe("loadSkillCatalog served-skill contract and security rules", () => {
         symlinkSync(outside, linkPath);
 
         const lines: string[] = [];
-        const catalog = loadSkillCatalog(join(root, "skills"), {
-          log: (line) => lines.push(line),
-        });
+        const catalog = loadSkillCatalog(join(root, "skills"), { log: (line) => lines.push(line) });
         assert.deepEqual(catalog.skills, [], label);
         assert.equal(lines.length, 1, label);
         assert.ok(lines[0]?.includes("file-type"), `${label}: ${lines[0]}`);

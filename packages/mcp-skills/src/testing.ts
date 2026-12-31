@@ -30,9 +30,7 @@ export interface TestServedSkillOptions {
 
 interface ListedTool {
   readonly name: string;
-  readonly inputSchema: {
-    readonly properties?: Record<string, unknown> | undefined;
-  };
+  readonly inputSchema: { readonly properties?: Record<string, unknown> | undefined };
 }
 
 async function readServedSkill(

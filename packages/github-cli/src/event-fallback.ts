@@ -21,11 +21,7 @@ export type EventListenFallbackClassification =
       readonly kind: Exclude<EventListenFallbackKind, "transient">;
       readonly advisory: PreferredCapabilityAdvisory;
     }
-  | {
-      readonly fallback: false;
-      readonly kind: "transient";
-      readonly advisory?: undefined;
-    };
+  | { readonly fallback: false; readonly kind: "transient"; readonly advisory?: undefined };
 
 const EVENT_LISTEN_TIMEOUT_EXIT_CODE = 8;
 const MAX_REASON_DETAIL_CHARS = 240;

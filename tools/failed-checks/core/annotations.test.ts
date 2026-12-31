@@ -175,10 +175,7 @@ test("log-extractor: strips ANSI optionally, bounds tail lines, and validates ar
     ["lint/1_Build cache.txt", "unrelated step mentioning build\n"],
     ["README.md", "ignored non-txt"],
   ]);
-  const selected = selectFailedLogEntries(archive, ["build"], {
-    tailLines: 20,
-    stripAnsi: true,
-  });
+  const selected = selectFailedLogEntries(archive, ["build"], { tailLines: 20, stripAnsi: true });
   assert.deepEqual(
     selected.map((item) => item.entryName),
     ["build/1_Compile.txt"],
@@ -271,11 +268,7 @@ test("Narrow-PBT: log-extractor tail bounding and ANSI stripping idempotence", (
       const marker = rng() > 0.8 ? "##[error] " : "";
       return `${prefix}${marker}line-${idx}${suffix}`;
     });
-    return {
-      lines,
-      tailLines: Math.floor(rng() * 15),
-      stripAnsi: rng() > 0.4,
-    };
+    return { lines, tailLines: Math.floor(rng() * 15), stripAnsi: rng() > 0.4 };
   });
 
   checkProperty(
