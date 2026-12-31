@@ -35,6 +35,10 @@ type Selectors = [
  */
 type IsAmbiguous = true;
 /**
+ * A thing in a row: nothing else said the same when this was stored, whatever the numbers. So it is still the same thing when only its numbers differ, as for a score.
+ */
+type IsUniqueWithoutNumbers = true;
+/**
  * What the person did on the page. Typed text has no field.
  */
 type Action = Opened | Used | Dragged | Chose | Pressed | Failed;
@@ -181,6 +185,7 @@ interface FragmentSelector {
   refinedBy?: SvgSelector;
   "sf:name"?: string;
   "sf:isAmbiguous"?: IsAmbiguous;
+  "sf:isUniqueWithoutNumbers"?: IsUniqueWithoutNumbers;
 }
 export interface TextQuoteSelector {
   type: "TextQuoteSelector";
@@ -188,6 +193,7 @@ export interface TextQuoteSelector {
   prefix?: string;
   suffix?: string;
   "sf:isAmbiguous"?: IsAmbiguous;
+  "sf:isUniqueWithoutNumbers"?: IsUniqueWithoutNumbers;
 }
 export interface Snapshot {
   type: "TimeState";

@@ -383,8 +383,8 @@ suite("marks", { concurrency: 4 }, () => {
 
     await show("<ul><li>Bay 1 <time>10:00</time> <button>Free</button></li><li>Bay 2</li></ul>");
     await sendMarkOn("button");
-    await page.locator("time").evaluate((clock) => clock.replaceChildren("10:01"));
-    await isUnsure("a clock ticks in its row");
+    await page.locator("time").evaluate((clock) => clock.replaceChildren("Closed"));
+    await isUnsure("its row says something else");
     await person.press("Show the place");
     await person.showsNumbers();
   });

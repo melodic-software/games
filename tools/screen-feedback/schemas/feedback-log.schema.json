@@ -565,7 +565,8 @@
         "exact": { "type": "string" },
         "prefix": { "type": "string" },
         "suffix": { "type": "string" },
-        "sf:isAmbiguous": { "$ref": "#/$defs/isAmbiguous" }
+        "sf:isAmbiguous": { "$ref": "#/$defs/isAmbiguous" },
+        "sf:isUniqueWithoutNumbers": { "$ref": "#/$defs/isUniqueWithoutNumbers" }
       }
     },
     "fragmentSelector": {
@@ -581,12 +582,17 @@
         "value": { "type": "string" },
         "refinedBy": { "$ref": "#/$defs/svgSelector" },
         "sf:name": { "type": "string" },
-        "sf:isAmbiguous": { "$ref": "#/$defs/isAmbiguous" }
+        "sf:isAmbiguous": { "$ref": "#/$defs/isAmbiguous" },
+        "sf:isUniqueWithoutNumbers": { "$ref": "#/$defs/isUniqueWithoutNumbers" }
       }
     },
     "isAmbiguous": {
       "const": true,
       "description": "Several things fitted when this was stored, so to fit alone later does not say which one was meant."
+    },
+    "isUniqueWithoutNumbers": {
+      "const": true,
+      "description": "A thing in a row: nothing else said the same when this was stored, whatever the numbers. So it is still the same thing when only its numbers differ, as for a score."
     },
     "cssSelector": {
       "type": "object",

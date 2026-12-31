@@ -1,3 +1,4 @@
+import { type Fit, isAlike, patternAlike } from "../../core/alike.ts";
 import { readSelectors, type Selectors } from "../../core/selectors.ts";
 import type { Point } from "../../core/shapes.ts";
 import {
@@ -54,13 +55,19 @@ const elementAround = (node: Node): Element | null => {
   const root = node.getRootNode();
   return node.parentElement ?? (root instanceof ShadowRoot ? root.host : null);
 };
-function says(element: Element, { prefix = "", exact, suffix = "" }: Quote, text: PageText) {
+function says(element: Element, quote: Quote, text: PageText, fit: Fit = "same"): boolean {
   const part = text.partOf(element);
   if (!part) {
     return false;
   }
   const { start, end } = part;
   const isWhole = end - start <= mostLettersOfQuote;
+  if (fit === "alike") {
+    const pattern = patternAlike(quote, "y");
+    pattern.lastIndex = start;
+    return pattern.test(text.page) && (!isWhole || end === pattern.lastIndex);
+  }
+  const { prefix = "", exact, suffix = "" } = quote;
   return (
     text.page.slice(start - prefix.length, start + exact.length + suffix.length) ===
       prefix + exact + suffix &&
@@ -68,12 +75,12 @@ function says(element: Element, { prefix = "", exact, suffix = "" }: Quote, text
   );
 }
 
-function elementSaying(quote: Quote, path: string, text: PageText): Element | undefined {
-  const part = text.find(quote);
+function elementSaying(quote: Quote, path: string, text: PageText, fit?: Fit): Element | undefined {
+  const part = text.find(quote, fit);
   const range = part && text.rangeOf(part);
   const tag = lastTag(path);
   let element = range ? elementAround(range.startContainer) : null;
-  while (element && !(says(element, quote, text) && (!tag || element.localName === tag))) {
+  while (element && !(says(element, quote, text, fit) && (!tag || element.localName === tag))) {
     element = elementAround(element);
   }
   return element ?? undefined;
@@ -86,35 +93,54 @@ function findWords({ quote, isAmbiguous }: Read, text: PageText): Found | undefi
   return range && element ? { element, range, isSure: !isAmbiguous } : undefined;
 }
 
-function elementNamed(name: string, path: string, text: PageText): Element | undefined {
-  const [only, ...others] = allAt(lastTag(path) ?? path).filter((one) => isCalled(name, one, text));
+function elementNamed(name: string, path: string, text: PageText, fit?: Fit): Element | undefined {
+  const [only, ...others] = allAt(lastTag(path) ?? path).filter((one) =>
+    isCalled(name, one, text, fit),
+  );
   return others.length === 0 ? only : undefined;
 }
-const fits = (element: Element, { quote, name }: Read, text: () => PageText): boolean =>
-  quote ? says(element, quote, text()) : name === undefined || isCalled(name, element, text());
+const elsewhere = ({ path = "", quote, name = "" }: Read, text: PageText, fit?: Fit) =>
+  quote ? elementSaying(quote, path, text, fit) : elementNamed(name, path, text, fit);
+function fits(element: Element, { quote, name }: Read, text: () => PageText, fit?: Fit): boolean {
+  return quote
+    ? says(element, quote, text(), fit)
+    : name === undefined || isCalled(name, element, text(), fit);
+}
 // Why: another thing can get the words of this one, but hardly those of its whole row.
 const tellsRow = ({ quote, name = "" }: Read): boolean =>
   quote ? (quote.prefix ?? quote.suffix) !== undefined : hasRow(name);
+
+// Why: only its numbers differ, as those of a score do.
+function counted(said: Read, read: () => PageText, named?: Element): Element | undefined {
+  if (named && fits(named, said, read, "alike")) {
+    return named;
+  }
+  return said.isUniqueWithoutNumbers ? elsewhere(said, read(), "alike") : undefined;
+}
 
 function findElement(said: Read, read: () => PageText): Found | undefined {
   const { path = "", quote, name, isAmbiguous } = said;
   const all = allAt(path);
   const [only] = all.length === 1 ? all : [];
-  const isNamed = isNamedByPage(path, only);
+  const named = isNamedByPage(path, only) ? only : undefined;
   if (!quote && name === undefined) {
     return only && { element: only, isSure: !isOnlyPlaced(path, only) };
   }
   // Why: what is the only one now can be the one that is left of several.
-  const other = quote ? elementSaying(quote, path, read()) : elementNamed(name ?? "", path, read());
+  const other = elsewhere(said, read());
   if (only && fits(only, said, read)) {
-    return { element: only, isSure: isNamed || (other !== undefined && !isAmbiguous) };
+    return { element: only, isSure: named !== undefined || (other !== undefined && !isAmbiguous) };
+  }
+  const same = counted(said, read, named);
+  if (same) {
+    return { element: same, isSure: true };
   }
   // Why: a name of the page and the words of a thing can lead to two things, and one of them is wrong.
   const isTorn = isNamedByPage(path, undefined) && only !== undefined && !tellsRow(said);
   if (other) {
     return { element: other, isSure: !isAmbiguous && !isTorn };
   }
-  return isNamed && only ? { element: only, isSure: false } : undefined;
+  return named && { element: named, isSure: false };
 }
 
 const search = (said: Read, read: () => PageText): Found | undefined =>
@@ -131,6 +157,7 @@ function meantBy(said: Read, read: () => PageText): Found | undefined {
 type Sign = readonly (string | null | undefined)[];
 interface Known {
   readonly found: Found;
+  readonly isNamed: boolean;
   // Why: it is read for each picture, so it is only what was stored and does not grow with the page.
   readonly signNow: () => Sign;
   readonly sign: Sign;
@@ -138,8 +165,30 @@ interface Known {
 // Why: a list can use the same picture or key for something else, and then only its attributes change.
 const attributesThatSay = ["aria-label", "alt", "title", "placeholder", "src", "value"];
 const mostLettersOfSign = 1000;
-const isSame = (one: Sign, other: Sign): boolean =>
-  one.length === other.length && one.every((said, at) => said === other[at]);
+function changeOf(one: Sign, other: Sign): "none" | "numbers" | "words" {
+  const isEach = (isFit: (was: Sign[number], now: Sign[number]) => boolean): boolean =>
+    one.length === other.length && one.every((was, at) => isFit(was, other[at]));
+  if (isEach(Object.is)) {
+    return "none";
+  }
+  const isCounted = isEach(
+    (was, now) =>
+      was === now || (typeof was === "string" && typeof now === "string" && isAlike(was, now)),
+  );
+  return isCounted ? "numbers" : "words";
+}
+// Why: who writes a number anew often gives its element a new text.
+function wordsOf(node: Text): () => string | null {
+  const { parentNode: holder } = node;
+  const isAlone = holder?.childNodes.length === 1;
+  return () => {
+    if (node.isConnected) {
+      return node.data;
+    }
+    const isStill = isAlone && holder.isConnected && holder.childNodes.length === 1;
+    return isStill && holder.firstChild instanceof Text ? holder.firstChild.data : null;
+  };
+}
 
 function signOf({ element, range }: Found, said: Read, text: PageText): () => Sign {
   const { quote, name = "" } = said;
@@ -151,18 +200,29 @@ function signOf({ element, range }: Found, said: Read, text: PageText): () => Si
       }
     : hasRow(name) && partOfRow(element, text);
   const nodes = part ? text.nodesIn(part) : [];
+  // Why: words that were selected are only in their own text.
+  const read = nodes.map((node) =>
+    range ? () => (node.isConnected ? node.data : null) : wordsOf(node),
+  );
   // Why: words can be added to a thing, and then none of those that were there has changed.
   const short = [element, element.shadowRoot].filter(
     (one) => (one?.textContent ?? "").length <= mostLettersOfSign,
   );
   const saying = [element, ...picturesOn(element)];
   return () => [
-    ...nodes.map((node) => (node.isConnected ? node.data : null)),
+    ...read.map((words) => words()),
     ...short.map((one) => one?.textContent),
     ...saying.flatMap((one) => attributesThatSay.map((attribute) => one.getAttribute(attribute))),
   ];
 }
 
+function trustIn(there: Known, said: Read): "sure" | "until searched" | "none" {
+  const change = changeOf(there.sign, there.signNow());
+  if (change === "none" || (change === "numbers" && there.isNamed)) {
+    return "sure";
+  }
+  return change === "numbers" && said.isUniqueWithoutNumbers ? "until searched" : "none";
+}
 const asUnsure = (found: Found | undefined): Found | undefined =>
   found && { ...found, isSure: false };
 
@@ -192,8 +252,11 @@ export function openFinder(findOwn: FindOwn = () => undefined) {
   }
 
   function remember(selectors: Selectors, found: Found): void {
-    const signNow = signOf(found, readSelectors(selectors), read());
-    known.set(JSON.stringify(selectors), { found, signNow, sign: signNow() });
+    const said = readSelectors(selectors);
+    const signNow = signOf(found, said, read());
+    const isNamed = said.path !== undefined && isNamedByPage(said.path, found.element);
+    const sign = signNow();
+    known.set(JSON.stringify(selectors), { found, isNamed, signNow, sign });
   }
   function searchNow(
     selectors: Selectors,
@@ -217,23 +280,39 @@ export function openFinder(findOwn: FindOwn = () => undefined) {
     // Why: a list can use the same element for another row, and a clock can tick in the same one.
     return isSure || !there ? found : asUnsure(there);
   }
-  function find(selectors: Selectors, said: Read): Found | undefined {
-    const key = JSON.stringify(selectors);
-    const before = known.get(key);
-    const there = before?.found.element.isConnected ? before : undefined;
-    if (there && isSame(there.sign, there.signNow())) {
-      return there.found;
-    }
+  function mayReadNow(): boolean {
     const mustWait = isStale && performance.now() < mayReadAt;
     isBehind ||= mustWait;
-    if (!mustWait && (isStale || !unsure.has(key))) {
-      const found = searchNow(selectors, said, there?.found);
-      if (found?.isSure) {
-        return found;
-      }
-      unsure.set(key, found);
+    return !mustWait;
+  }
+  function stillThere(key: string): Known | undefined {
+    const before = known.get(key);
+    return before?.found.element.isConnected ? before : undefined;
+  }
+  // Why: undefined says that nothing sure was found, or that it is not yet time to search.
+  function searchIfNew(key: string, selectors: Selectors, said: Read): Found | undefined {
+    if (!mayReadNow() || (!isStale && unsure.has(key))) {
+      return undefined;
     }
-    return unsure.get(key) ?? asUnsure(there?.found);
+    const found = searchNow(selectors, said, stillThere(key)?.found);
+    if (found?.isSure) {
+      return found;
+    }
+    unsure.set(key, found);
+    return undefined;
+  }
+  function find(selectors: Selectors, said: Read): Found | undefined {
+    const key = JSON.stringify(selectors);
+    const there = stillThere(key);
+    const trust = there ? trustIn(there, said) : "none";
+    if (trust === "sure") {
+      return there?.found;
+    }
+    const found = searchIfNew(key, selectors, said);
+    if (found) {
+      return found;
+    }
+    return unsure.get(key) ?? (trust === "none" ? asUnsure(there?.found) : there?.found);
   }
   function learn(selectors: Selectors, found: Found): void {
     remember(selectors, { ...found, isSure: true });

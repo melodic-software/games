@@ -1,3 +1,4 @@
+import { type Fit, patternAlike } from "../../core/alike.ts";
 import type { TextQuoteSelector } from "../../core/generated/feedback-log.ts";
 
 const masked = "input, textarea, select, script, style, noscript, template, [data-private]";
@@ -138,7 +139,14 @@ export function readPage() {
     );
   }
   // Why: of words that stand there twice nobody could say which ones are meant.
-  function find({ prefix = "", exact, suffix = "" }: TextQuoteSelector): Part | undefined {
+  function find(quote: TextQuoteSelector, fit: Fit = "same"): Part | undefined {
+    if (fit === "alike") {
+      const [one, ...others] = page.matchAll(patternAlike(quote, "g"));
+      return one && others.length === 0
+        ? { start: one.index, end: one.index + one[0].length }
+        : undefined;
+    }
+    const { prefix = "", exact, suffix = "" } = quote;
     const whole = prefix + exact + suffix;
     const at = page.indexOf(whole);
     const start = at + prefix.length;

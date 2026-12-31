@@ -35,6 +35,7 @@ export function readSelectors(given: Selectors | undefined) {
     quote,
     name: name?.value,
     isAmbiguous: (quote ?? name)?.["sf:isAmbiguous"] ?? false,
+    isUniqueWithoutNumbers: (quote ?? name)?.["sf:isUniqueWithoutNumbers"] ?? false,
     seconds: time && Number(time.value.replace(/^t=/, "")),
     shape: drawn && shapeOf(drawn.value),
   };

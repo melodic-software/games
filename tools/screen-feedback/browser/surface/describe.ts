@@ -1,4 +1,5 @@
 import { pageAt, withoutSecrets } from "../../core/address.ts";
+import { type Fit, hasNumber, isAlike } from "../../core/alike.ts";
 import { newId } from "../../core/annotation.ts";
 import type { Origin, Target, TextQuoteSelector } from "../../core/generated/feedback-log.ts";
 import { quoteOf } from "../../core/quote.ts";
@@ -151,15 +152,32 @@ export function selectorsFor(
   const path = selectorOf(element);
   const quote = quoteFrom(element, text, path);
   const name = quote ? undefined : nameFrom(element, text, path);
+  const mayCount =
+    !isNamedByPage(path, element) && (isInRow(element) || rowAround(element) !== element);
+  const isQuoteUnique = (one: TextQuoteSelector): boolean =>
+    mayCount && hasNumber(textOf(one)) && text.find(one, "alike") !== undefined;
+  const isNameUnique = (one: string): boolean =>
+    mayCount && hasNumber(one) && isCalledAlone(one, element, text, "alike");
   return [
     { type: "CssSelector", value: path, ...(refinedBy && { refinedBy }) },
-    ...(quote ? [marked(quote, text)] : []),
+    ...(quote
+      ? [{ ...marked(quote, text), ...(isQuoteUnique(quote) && uniqueWithoutNumbers) }]
+      : []),
     ...(name === undefined
       ? []
-      : [{ ...withName(name), ...(!isCalledAlone(name, element, text) && ambiguous) }]),
+      : [
+          {
+            ...withName(name),
+            ...(!isCalledAlone(name, element, text) && ambiguous),
+            ...(isNameUnique(name) && uniqueWithoutNumbers),
+          },
+        ]),
   ];
 }
+const textOf = ({ prefix = "", exact, suffix = "" }: TextQuoteSelector): string =>
+  prefix + exact + suffix;
 const ambiguous = { "sf:isAmbiguous": true } as const;
+const uniqueWithoutNumbers = { "sf:isUniqueWithoutNumbers": true } as const;
 const marked = (quote: TextQuoteSelector, text: PageText): TextQuoteSelector => ({
   ...quote,
   ...(!text.find(quote) && ambiguous),
@@ -254,12 +272,15 @@ function withRow(element: Element, text: PageText): string {
   return part ? `${kind}${between}${text.page.slice(part.start, part.end)}"` : kind;
 }
 /** Whether a thing without words is still what it was called. */
-export const isCalled = (name: string, element: Element, text: PageText): boolean =>
-  name.startsWith(kindOf(element, text)) &&
-  name === (hasRow(name) ? withRow : kindOf)(element, text);
-const isCalledAlone = (name: string, element: Element, text: PageText): boolean =>
+export function isCalled(name: string, element: Element, text: PageText, fit: Fit = "same") {
+  const called = (): string => (hasRow(name) ? withRow : kindOf)(element, text);
+  return fit === "alike"
+    ? isAlike(name, called())
+    : name.startsWith(kindOf(element, text)) && name === called();
+}
+const isCalledAlone = (name: string, element: Element, text: PageText, fit?: Fit): boolean =>
   [...document.querySelectorAll(element.localName)].every(
-    (one) => one === element || !isCalled(name, one, text),
+    (one) => one === element || !isCalled(name, one, text, fit),
   );
 
 // Why: more words of a row than are needed would make the thing unsure when one of them changes.
