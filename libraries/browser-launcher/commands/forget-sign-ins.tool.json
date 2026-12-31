@@ -7,12 +7,12 @@
       "site": {
         "type": "string",
         "minLength": 1,
-        "description": "The name of the site, such as example.com. The names below it, such as accounts.example.com, go with it. Windows that are open forget it too, except what is in IndexedDB."
+        "description": "The name of the site, such as example.com. The names below it, such as accounts.example.com, go with it, and names above it stay: a sign-in at accounts.example.com can count for all of example.com. A window that is open stays signed in, and keeps nothing more of the site."
       },
       "all": {
         "type": "boolean",
         "default": false,
-        "description": "Forget every site. The sign-ins lie in ~/.local/state/toolbox/sign-ins.sqlite, not encrypted, where only programs of this user can read them. To keep none from now on, set \"keepSignIns\": false in ~/.config/toolbox/settings.json."
+        "description": "Forget every site. The sign-ins lie in ~/.local/state/toolbox/sign-ins, not encrypted, where only programs of this user can read them. To keep none from now on, set \"keepSignIns\": false in ~/.config/toolbox/settings.json."
       }
     }
   },

@@ -8,7 +8,8 @@ import { addressOnWindows } from "./browsers/windows-host/launcher.ts";
 import { adapterNamed, browserNames } from "./browsers.ts";
 import { missingHere, wrongRequest } from "./command-error.ts";
 import { readSettingsForPerson } from "./settings-for-person.ts";
-import { keepSignInsOfPerson } from "./sign-ins/sign-ins-of-person.ts";
+import { codeOf, keepSignIns } from "./sign-ins/keep-sign-ins.ts";
+import { folderOfPerson } from "./sign-ins/snapshots.ts";
 
 export interface WindowForPerson {
   readonly browser: Browser;
@@ -20,34 +21,67 @@ export interface WindowForPerson {
   readonly addressOf: (address: string) => string;
 }
 
+export interface WishesForWindow {
+  /**
+   * Gives the window what the person signed in to before, and keeps what they sign in to there.
+   * Only the command that a person starts asks for it, and no test does.
+   */
+  readonly withSignIns?: boolean;
+}
+
 /**
  * A visible browser that a person works in: its pages can take the real mouse. In WSL it is one of
  * Windows, and SettingsForPerson says which. Its profile is temporary and goes away even after
- * `kill -9`. What the person signs in to is kept beside it, so it counts in every later window:
- * cookies, localStorage, and IndexedDB up to 5 MB per site. The command forget-sign-ins ends that.
+ * `kill -9`.
+ *
+ * A sign-in counts in every window that opens later: cookies, localStorage, and IndexedDB up to 5 MB
+ * per site. It lies unencrypted in ~/.local/state/toolbox/sign-ins, for this user alone, until
+ * forget-sign-ins deletes it. An open window is not kept in step with others. Where two change the
+ * same site, the newest state counts as a whole, also where that window is not signed in.
+ *
+ * Saving takes a moment, and what changed in that moment before the window closes is lost: usually
+ * 0.1 seconds for cookies, up to 0.7 for localStorage and up to 4 for IndexedDB. A cookie that a
+ * script sets waits for the next answer of any site.
  *
  * Never kept: sessionStorage, which belongs to one tab. Anything of this computer, such as
  * localhost, since projects take turns at its ports. What a page of another site stores inside a
- * page. A sign-in that is bound to one browser, such as by a key that scripts cannot read. A window
- * that is already open gets a sign-in from another one too, but not what is in IndexedDB.
+ * page. A sign-in that is bound to one browser, such as by a key that scripts cannot read.
+ *
+ * In WSL the window is controlled over a debugging port of 127.0.0.1 without a password, on Windows
+ * and in WSL. While it is open, any program on this computer that finds the port can read its
+ * cookies.
  *
  * Some sites refuse a browser that a program controls. See joinWindowOfPerson.
  */
 export async function startWindowForPerson(
   cleanUp: AsyncDisposableStack,
+  { withSignIns = false }: WishesForWindow = {},
 ): Promise<WindowForPerson> {
-  const { browsersForPerson, keepSignIns } = readSettingsForPerson();
+  const settings = readSettingsForPerson();
   const { browser, ...about } = await (isInWsl()
-    ? openOnWindows(browsersForPerson, cleanUp)
+    ? openOnWindows(settings.browsersForPerson, cleanUp)
     : openHere(cleanUp));
   const [context] = browser.contexts();
   if (!context) {
     throw missingHere(`${about.name} opened no window.`);
   }
-  if (keepSignIns) {
-    await keepSignInsOfPerson(context, cleanUp);
+  if (withSignIns && settings.keepSignIns) {
+    await giveSignIns(context, cleanUp);
   }
   return { browser, context, ...about };
+}
+
+async function giveSignIns(context: BrowserContext, cleanUp: AsyncDisposableStack): Promise<void> {
+  const tell = (problem: string): void => process.emitWarning(problem);
+  // Why: Playwright then writes down everything that it sends to the browser. So does p* or *.
+  if (/\*|pw/.test(process.env["DEBUG"] ?? "")) {
+    tell("DEBUG makes Playwright write down what it does, so this window has no kept sign-ins.");
+    return;
+  }
+  const folder = folderOfPerson();
+  await keepSignIns({ context, folder, tell }, cleanUp).catch((error) =>
+    tell(`This window has no kept sign-ins (${codeOf(error)}): ${folder}`),
+  );
 }
 
 type Opened = Omit<WindowForPerson, "context">;

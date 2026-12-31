@@ -1,8 +1,7 @@
 import { randomUUID } from "node:crypto";
-import { existsSync, rmSync } from "node:fs";
 
 import { wrongRequest } from "../node/command-error.ts";
-import { asideFrom, openSignInFile, signInFilePath } from "../node/sign-ins/sign-in-file.ts";
+import { folderOfPerson, forgetSnapshots } from "../node/sign-ins/snapshots.ts";
 
 interface Given {
   readonly site?: string;
@@ -23,15 +22,8 @@ export function run({ site, all }: Given) {
     throw wrongRequest("Say which site to forget, or all of them.");
   }
   const host = site === undefined ? undefined : hostNamed(site);
-  const path = signInFilePath();
-  if (host === undefined) {
-    rmSync(asideFrom(path), { force: true });
-  }
-  if (existsSync(path)) {
-    const file = openSignInFile(path, (problem) => process.emitWarning(problem));
-    file.forget(host);
-    file.close();
-  }
+  forgetSnapshots(folderOfPerson(), host);
+  const what = host === undefined ? "for any site" : `for ${host} or a name below it`;
   return {
     format: "tool-event",
     version: 1,
@@ -39,6 +31,6 @@ export function run({ site, all }: Given) {
     name: "sign-ins.forgotten",
     at: Date.now(),
     from: "forget-sign-ins",
-    text: `No sign-in of ${host ?? "any site"} is kept on this computer. To end the sessions as well, sign out on the site.`,
+    text: `Nothing is kept ${what}. To end the sessions as well, sign out on the site.`,
   };
 }

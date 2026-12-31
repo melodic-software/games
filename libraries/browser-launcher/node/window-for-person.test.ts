@@ -20,6 +20,7 @@ import { startLocalChromium } from "./browsers/local-chromium.ts";
 import { browserNamed, browserNames } from "./browsers.ts";
 import { environmentWithoutWindows, pretendToBeOn } from "./fixtures/other-computer.ts";
 import { findNewestChromium } from "./newest-chromium.ts";
+import { folderOfPerson, writeSnapshot } from "./sign-ins/snapshots.ts";
 import { joinWindowOfPerson } from "./window-for-person.ts";
 
 const POLL_MS = 100;
@@ -86,21 +87,33 @@ function makeHome(settings?: object): Home {
     writeFileSync(join(config, "toolbox", "settings.json"), JSON.stringify(document));
   }
   const env = { ...environmentWithoutWindows, XDG_CONFIG_HOME: config, XDG_STATE_HOME: state };
-  return { folder, env, signIns: join(state, "toolbox", "sign-ins.sqlite") };
+  return { folder, env, signIns: folderOfPerson(env) };
 }
 
-const { NODE_TEST_CONTEXT: _test, CI: _ci, ...outsideOfTests } = environmentWithoutWindows;
+const keptCookie = {
+  name: "stay",
+  value: "my-secret",
+  domain: "a.test",
+  path: "/",
+  expires: -1,
+  httpOnly: true,
+  secure: false,
+  sameSite: "Lax",
+};
 
-for (const { title, settings, marks, isKept } of [
-  { title: "keeps no sign-ins in a test", marks: { NODE_TEST_CONTEXT: "child-v8" }, isKept: false },
-  { title: "keeps no sign-ins in CI", marks: { CI: "true" }, isKept: false },
-  { title: "keeps no sign-ins in a log", marks: { DEBUG: "pw:api" }, isKept: false },
-  { title: "keeps sign-ins for a person", marks: {}, isKept: true },
+for (const { title, wishes = {}, settings, debug, isGiven = false } of [
+  { title: "has no sign-ins, as every program that does not ask for them" },
+  { title: "has them where a command asks for them", wishes: { withSignIns: true }, isGiven: true },
+  { title: "has none in a log", wishes: { withSignIns: true }, debug: "pw:api" },
   {
-    title: "keeps no sign-ins where the person wants none",
-    marks: {},
+    title: "has none in a log of everything that begins alike",
+    wishes: { withSignIns: true },
+    debug: "p*",
+  },
+  {
+    title: "has none where the person wants none",
+    wishes: { withSignIns: true },
     settings: { keepSignIns: false },
-    isKept: false,
   },
 ]) {
   test(`a window is visible, goes away after kill -9, and ${title}`, {
@@ -111,17 +124,18 @@ for (const { title, settings, marks, isKept } of [
     const temporary = join(home.folder, "temporary");
     mkdirSync(temporary);
     installChromiumWithoutScreen(join(home.folder, "browsers"));
+    writeSnapshot(home.signIns, "a.test", JSON.stringify({ cookies: [keptCookie], origins: [] }));
     const script = `${pretendToBeOn("a Linux desktop")}
 const { startWindowForPerson } = await import(${address});
-const { context, name } = await startWindowForPerson(new AsyncDisposableStack());
+const wishes = ${JSON.stringify(wishes)};
+const { context, name } = await startWindowForPerson(new AsyncDisposableStack(), wishes);
 const [page] = context.pages();
-console.log(name + await page.evaluate(() => navigator.userAgent + document.body.requestPointerLock));`;
+const cookies = await context.cookies();
+console.log(name + await page.evaluate(() => navigator.userAgent + document.body.requestPointerLock) + cookies.length + " cookies");`;
     const owner = spawn(process.execPath, ["--input-type=module", "--eval", script], {
       env: {
-        ...outsideOfTests,
-        XDG_CONFIG_HOME: home.env["XDG_CONFIG_HOME"],
-        XDG_STATE_HOME: home.env["XDG_STATE_HOME"],
-        ...marks,
+        ...home.env,
+        DEBUG: debug ?? "",
         PLAYWRIGHT_BROWSERS_PATH: join(home.folder, "browsers"),
         TMPDIR: temporary,
       },
@@ -137,7 +151,7 @@ console.log(name + await page.evaluate(() => navigator.userAgent + document.body
     assert.doesNotMatch(browser, /Headless/);
     assert.match(browser, /native code/);
     assert.ok(isRunningIn(temporary));
-    assert.equal(existsSync(home.signIns), isKept);
+    assert.match(browser, isGiven ? /1 cookies/ : /0 cookies/);
 
     owner.kill("SIGKILL");
     assert.ok(await becomesEmpty(temporary), `Left behind: ${readdirSync(temporary)}`);

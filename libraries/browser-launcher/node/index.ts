@@ -5,4 +5,5 @@ export {
   joinWindowOfPerson,
   startWindowForPerson,
   type WindowForPerson,
+  type WishesForWindow,
 } from "./window-for-person.ts";

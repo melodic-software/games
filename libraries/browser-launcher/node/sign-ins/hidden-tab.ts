@@ -9,7 +9,7 @@ import {
 } from "playwright-core";
 
 import { pretendPointerLock } from "../fake-pointer-lock.ts";
-import type { Database, OriginState } from "./entries.ts";
+import type { StorageOfSite } from "./snapshots.ts";
 
 const limitMilliseconds = 10_000;
 const mostDatabaseBytes = 5_000_000;
@@ -119,14 +119,14 @@ async function openWithoutAskingTheSite(context: BrowserContext, origin: string)
   return page;
 }
 
-export const restoreSite = (browser: Browser, state: OriginState): Promise<void> =>
-  inHiddenTabs(browser, (context) => context.setStorageState({ cookies: [], origins: [state] }));
+export const giveStorage = (browser: Browser, storage: StorageOfSite): Promise<void> =>
+  inHiddenTabs(browser, (context) => context.setStorageState({ cookies: [], origins: [storage] }));
 
-/** Nothing where a site keeps so much that these are no sign-ins, but copies of its contents. */
-export const readDatabases = (
+/** Without databases where a site keeps so much that these are no sign-ins, but copies of its contents. */
+export const readStorage = (
   browser: Browser,
   origin: string,
-): Promise<readonly Database[] | undefined> =>
+): Promise<Pick<StorageOfSite, "localStorage"> & { readonly indexedDB?: readonly object[] }> =>
   inHiddenTabs(browser, async (context) => {
     const page = await openWithoutAskingTheSite(context, origin);
     const bytes = await page.evaluate(async () => {
@@ -134,32 +134,11 @@ export const readDatabases = (
         await navigator.storage?.estimate();
       return used?.usageDetails?.indexedDB ?? 0;
     });
-    if (bytes > mostDatabaseBytes) {
-      return;
-    }
-    const { origins } = await context.storageState({ indexedDB: true });
-    const state = origins.find((one) => one.origin === origin) as OriginState | undefined;
-    return state?.indexedDB ?? [];
-  });
-
-/** The pages of the site hear of it, as from another tab. */
-export const changeLocalStorage = (
-  browser: Browser,
-  origin: string,
-  changes: readonly {
-    readonly name: string;
-    readonly value?: string | undefined;
-  }[],
-): Promise<void> =>
-  inHiddenTabs(browser, async (context) => {
-    const page = await openWithoutAskingTheSite(context, origin);
-    await page.evaluate((all) => {
-      for (const { name, value } of all) {
-        if (value === undefined) {
-          localStorage.removeItem(name);
-        } else {
-          localStorage.setItem(name, value);
-        }
-      }
-    }, changes);
+    const isSmall = bytes <= mostDatabaseBytes;
+    const { origins } = await context.storageState({ indexedDB: isSmall });
+    const state = origins.find((one) => one.origin === origin) as StorageOfSite | undefined;
+    const { localStorage = [], indexedDB = [] } = state ?? {};
+    // Why: the browser counts compressed bytes, and the snapshot is not compressed.
+    const fits = isSmall && JSON.stringify(indexedDB).length <= mostDatabaseBytes;
+    return { localStorage, ...(fits && { indexedDB }) };
   });
