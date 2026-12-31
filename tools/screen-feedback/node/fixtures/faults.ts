@@ -89,7 +89,10 @@ export function faultsIn(root: ShadowRoot): string[] {
     ...panels.flatMap((panel) =>
       [...panel.querySelectorAll("button")]
         .filter(isSeen)
-        .filter((key) => key.getBoundingClientRect().right > panel.getBoundingClientRect().right)
+        .filter((key) => {
+          const [own, around] = [key.getBoundingClientRect(), panel.getBoundingClientRect()];
+          return own.left < around.left || own.right > around.right;
+        })
         .map((key) => `${key.ariaLabel ?? nameOf(key)} leaves its panel`),
     ),
     ...panels.flatMap((panel) =>

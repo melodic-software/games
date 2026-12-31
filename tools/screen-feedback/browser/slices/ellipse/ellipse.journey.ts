@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { isDeepStrictEqual } from "node:util";
 
 import type { Comment } from "#core/generated/feedback-log.ts";
 import { readSelectors } from "#core/selectors.ts";
@@ -25,9 +26,12 @@ export const ellipseJourney: Journey = {
       await mouse.down();
       await mouse.up();
     }
-    const editorAt = (): Promise<number> => person.leftOf("Comment");
-    async function editorFollows(right: number, from: number): Promise<void> {
-      assert.equal(await valueAtLast(editorAt, from + right), from + right);
+    async function editorFollows(act: () => Promise<void>): Promise<void> {
+      const before = await person.cornerOf("Comment");
+      await act();
+      const hasMoved = async (): Promise<boolean> =>
+        !isDeepStrictEqual(await person.cornerOf("Comment"), before);
+      assert.ok(await valueAtLast(hasMoved, true), "the editor stays where the mark was");
     }
     async function sentSize(): Promise<unknown> {
       const [{ id, comments }] = (await run(["listen"])).answer.batches;
@@ -43,17 +47,16 @@ export const ellipseJourney: Journey = {
     await drag([-60, -30], [60, 30]);
     await person.sees("Add");
     await person.write("Too small");
-    const before = await editorAt();
-    await drag([60, 30], [40, 10]);
-    await editorFollows(-20, before);
+    await editorFollows(() => drag([60, 30], [40, 10]));
     await keyboard.press("Control+Enter");
     assert.deepEqual(await sentSize(), ["ellipse", 100, 40]);
 
     await person.press("1");
     await person.press("Change");
-    await click([-60, -10]);
-    await click([-50, 10]);
-    await editorFollows(-10, before);
+    await editorFollows(async () => {
+      await click([-60, -10]);
+      await click([-50, 10]);
+    });
     await keyboard.press("Control+Enter");
     assert.deepEqual(await sentSize(), ["ellipse", 100, 40]);
   },

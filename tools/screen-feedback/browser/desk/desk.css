@@ -203,7 +203,8 @@
 .send {
   justify-content: flex-end;
 }
-.desk header {
+.desk header,
+.editor footer {
   flex-wrap: wrap;
 }
 .name {
@@ -391,7 +392,7 @@
   clip-path: inset(50%);
 }
 .editor {
-  width: min(calc(21 * var(--u)), 100vw - 16px);
+  width: min(calc(23 * var(--u)), 100vw - 16px);
 }
 .editor[data-aside] {
   opacity: 0.25;
@@ -446,6 +447,9 @@
     max-height: 60vh;
     border-radius: var(--round-panel, calc(0.5 * var(--u))) var(--round-panel, calc(0.5 * var(--u)))
       0 0;
+  }
+  .desk:has(~ .editor:not([hidden])) {
+    max-height: 42vh;
   }
   .desk:has(.settings:not([hidden])) {
     max-height: calc(100vh - 24px);
