@@ -135,12 +135,8 @@
   place-items: center;
   width: var(--key);
   padding: 0;
-  color: var(--usable);
 }
-.writing-add:hover {
-  box-shadow: inset 0 0 0 1px var(--usable);
-}
-.writing-send:hover {
+:is(.writing-add, .writing-send):hover {
   box-shadow: inset 0 0 0 1px var(--on-paint-soft);
 }
 .writing-says {

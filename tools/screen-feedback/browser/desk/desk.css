@@ -389,14 +389,10 @@
     display: none;
   }
 }
-.picture-ways,
 .files {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-near);
-}
-.picture-ways[hidden] {
-  display: none;
 }
 .files {
   padding: var(--space-tight) 0 0;
