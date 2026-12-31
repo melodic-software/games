@@ -91,6 +91,7 @@ export function openDesk({
     settings,
     openThread,
     focusPanel: () => panel.focus(),
+    openWindow: (name) => panel.openWindow(name),
     explain,
     isAnswered,
     settingsOfNoUse,

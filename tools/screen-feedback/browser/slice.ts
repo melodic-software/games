@@ -71,15 +71,28 @@ export interface Desk {
   settings(): Values;
   openThread(comment: string): void;
   focusPanel(): void;
+  openWindow(name?: string): void;
   explain(error: unknown): string;
   readonly isAnswered: boolean;
   readonly settingsOfNoUse: readonly SettingName[];
   readonly fileLimits: FileLimits | PictureLimits;
   readonly pictureGaps?: string;
 }
-export interface Contribution {
+interface Shown {
   readonly node: HTMLElement;
-  readonly place: "header" | "tools" | "body" | "footer";
   show(view: View): void;
 }
+export interface PanelPart extends Shown {
+  readonly place: "header" | "tools" | "body" | "footer";
+}
+export interface PanelWindow extends Shown {
+  readonly place: "window";
+  readonly name: string;
+  readonly icon: IconName | OwnIcon;
+  readonly title: string;
+  readonly help: string;
+  readonly atFirst: "open" | "closed";
+  opened?(): void;
+}
+export type Contribution = PanelPart | PanelWindow;
 export type PanelSlice = (desk: Desk) => Contribution | readonly Contribution[];

@@ -16,6 +16,7 @@ import { findStore, makeStore, type Store } from "../find-store.ts";
 import { folderStorage } from "../folder-storage.ts";
 import { runProcess } from "../process.ts";
 import type { Request } from "../requests.ts";
+import type { Build } from "../scripts.ts";
 import { buildOnce } from "./build-once.ts";
 import { servePages } from "./pages.ts";
 
@@ -68,9 +69,13 @@ async function borrowWindow(cleanUp: AsyncDisposableStack): Promise<Window> {
   return borrowed;
 }
 
-async function startProgramHere(store: Store, cleanUp: AsyncDisposableStack): Promise<void> {
+async function startProgramHere(
+  store: Store,
+  build: Build,
+  cleanUp: AsyncDisposableStack,
+): Promise<void> {
   const started = Promise.withResolvers<void>();
-  const running = runProcess(store, { started: started.resolve, build: buildOnce });
+  const running = runProcess(store, { started: started.resolve, build });
   await Promise.race([started.promise, running]);
   cleanUp.defer(async () => {
     await callProcess(store, { word: "close" });
@@ -88,24 +93,30 @@ async function keepIn({ facts }: Store, unsent: readonly Reply[]): Promise<void>
 export async function openLoop(
   cleanUp: AsyncDisposableStack,
   unsent: readonly Reply[] = [],
+  build = buildOnce,
 ): Promise<Loop> {
-  return openLoopWith(cleanUp, { tool: ownFolder, isWhole: false, unsent });
+  return openLoopWith(cleanUp, { tool: ownFolder, build, unsent });
 }
 export async function openWholeLoop(
   cleanUp: AsyncDisposableStack,
   tool = ownFolder,
 ): Promise<Loop> {
-  return openLoopWith(cleanUp, { tool, isWhole: true, unsent: [] });
+  return openLoopWith(cleanUp, { tool, unsent: [] });
 }
 
 async function openLoopWith(
   cleanUp: AsyncDisposableStack,
   {
     tool,
-    isWhole,
+    build,
     unsent,
-  }: { readonly tool: string; readonly isWhole: boolean; readonly unsent: readonly Reply[] },
+  }: {
+    readonly tool: string;
+    readonly build?: Build;
+    readonly unsent: readonly Reply[];
+  },
 ): Promise<Loop> {
+  const isWhole = build === undefined;
   const command = join(tool, "commands", "screen-feedback.ts");
   const site = await servePages(cleanUp);
   const folder = mkdtempSync(join(temporary, "feedback-"));
@@ -115,12 +126,12 @@ async function openLoopWith(
   const { browser, endpoint } = await borrowWindow(cleanUp);
   Object.assign(process.env, { XDG_STATE_HOME: state, XDG_CONFIG_HOME: config });
   const store = findStore(folder);
-  if (isWhole) {
+  if (build === undefined) {
     cleanUp.defer(async () => void (await run(["close"])));
   } else {
     makeStore(store, folder);
     await keepIn(store, unsent);
-    await startProgramHere(store, cleanUp);
+    await startProgramHere(store, build, cleanUp);
   }
 
   async function run(

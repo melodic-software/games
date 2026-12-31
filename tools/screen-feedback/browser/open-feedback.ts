@@ -31,21 +31,10 @@ import type { PictureWanted } from "./picture/page-picture.ts";
 import { ignoreSecondTap, type Opening } from "./second-tap.ts";
 import { isShortcut } from "./shortcut.ts";
 import type { PanelSlice, Tool, View } from "./slice.ts";
-import { arrow } from "./slices/arrow/arrow.ts";
 import { openCallouts } from "./slices/callouts/callouts.ts";
-import { ellipse } from "./slices/ellipse/ellipse.ts";
-import { history } from "./slices/history/history.ts";
-import { marks as marksKey } from "./slices/marks/marks.ts";
-import { pause } from "./slices/pause/pause.ts";
-import { pen } from "./slices/pen/pen.ts";
 import { aboutTool } from "./slices/point/about-tool.ts";
 import { point } from "./slices/point/point.ts";
-import { send } from "./slices/send/send.ts";
-import { settings } from "./slices/settings/settings.ts";
-import { takeBack } from "./slices/take-back/take-back.ts";
-import { thread } from "./slices/thread/thread.ts";
-import { version } from "./slices/version/version.ts";
-import { write } from "./slices/write/write.ts";
+import { drawingTools } from "./slices.ts";
 import { watchActions } from "./surface/actions.ts";
 import { browserNow } from "./surface/browser-now.ts";
 import { describeDrawing, describeFrame, elementAt } from "./surface/describe.ts";
@@ -58,7 +47,6 @@ import { openPointer } from "./surface/pointer.ts";
 import { openFinder } from "./surface/resolve.ts";
 import { watchTyped } from "./surface/typed-now.ts";
 import { untilAll } from "./surface/until-all.ts";
-import { toolKey } from "./tool-key.ts";
 
 export interface Around {
   readonly isLate: boolean;
@@ -73,7 +61,7 @@ export interface SessionOfPage extends DocumentSession {
 export interface Ways {
   session(around: Around): SessionOfPage;
   holdWorld(isHeld: boolean): void;
-  readonly reader: PanelSlice;
+  readonly slices: readonly PanelSlice[];
   readonly isAnswered: boolean;
   readonly marksFrames: boolean;
   readonly settingsOfNoUse: readonly SettingName[];
@@ -91,21 +79,7 @@ const look = {
   parts: partStyles,
   own: new URL("./desk/desk.css", import.meta.url),
 } as const;
-const drawingTools: readonly Tool[] = [point, ellipse, arrow, pen];
 const tools: readonly Tool[] = [...drawingTools, aboutTool];
-const slicesWith = ({ reader, isAnswered }: Ways): readonly PanelSlice[] => [
-  reader,
-  ...drawingTools.map(toolKey),
-  pause,
-  marksKey,
-  takeBack,
-  settings,
-  version,
-  write,
-  thread,
-  ...(isAnswered ? [history] : []),
-  send,
-];
 const isOutermost = window === top;
 const begunIn = document;
 const isHere = (): boolean => document === begunIn;
@@ -158,15 +132,7 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
     signal,
   });
   const desk = isOutermost
-    ? openDesk({
-        ...ways,
-        ...host,
-        session,
-        pictures,
-        finder,
-        slices: slicesWith(ways),
-        nodeOfCallout,
-      })
+    ? openDesk({ ...ways, ...host, session, pictures, finder, nodeOfCallout })
     : undefined;
   const callouts = desk && openCalloutsBeside(desk);
   if (desk && callouts) {

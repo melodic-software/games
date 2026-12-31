@@ -52,6 +52,8 @@
   "details.light": "light colors",
   "details.dark": "dark colors",
   "details.zoom": "zoom {$percent} %",
+  "comments.title": "Comments",
+  "comments.help": "Write about the whole page, and see all comments",
   "pause.motion": "Pause motion while marking",
   "about.page": "The whole page",
   "about.thePage": "the page",

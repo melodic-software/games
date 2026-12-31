@@ -12,6 +12,7 @@ import type { Opening } from "./second-tap.ts";
 import { sessionInPage } from "./sessions/in-page.ts";
 import { delivery } from "./slices/delivery/delivery.ts";
 import { point } from "./slices/point/point.ts";
+import { slicesWith } from "./slices.ts";
 import { indexedDbStorage } from "./storage/indexed-db.ts";
 import { localSettings, onSettingsElsewhere } from "./storage/local-settings.ts";
 import { onTheWayIn, partedIn } from "./storage/on-the-way.ts";
@@ -89,7 +90,7 @@ export function openHosted(tag: Tag, wish: Wish): void {
   openFeedback({
     session: () => ({ ...sessionInPage(tab), takePicture }),
     holdWorld: hearPlace(),
-    reader: reader.slice(() => void delivering.then(({ tryAgain }) => tryAgain())),
+    slices: slicesWith(reader.slice(() => void delivering.then(({ tryAgain }) => tryAgain()))),
     isAnswered: false,
     marksFrames: true,
     settingsOfNoUse: ["reload", "actions", "pageErrors", "failedRequests", "browser"],

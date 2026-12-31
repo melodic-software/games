@@ -1,4 +1,4 @@
-import { make, quietKey, say, setLatched } from "@melodic-software/design-system";
+import { make, quietKey, say } from "@melodic-software/design-system";
 import {
   type Row,
   type Value,
@@ -40,7 +40,7 @@ function valuesOf({ now, without }: Settings, rules: typeof allRules): Values {
   };
 }
 
-export const settings: PanelSlice = ({ screen, session, settingsOfNoUse }) => {
+export const settings: PanelSlice = ({ screen, session, settingsOfNoUse, openWindow }) => {
   const rules = allRules.filter(([name]) => !settingsOfNoUse.includes(name));
   const list = make("div", { class: "settings-list" });
   const help = make("p", { class: "settings-help", role: "status" });
@@ -48,34 +48,19 @@ export const settings: PanelSlice = ({ screen, session, settingsOfNoUse }) => {
     for (const [name] of allRules.filter(([one]) => shown?.from[one] === "person")) {
       set(name, undefined);
     }
-    key.focus();
+    openWindow(subject);
   });
   const about = quietKey({ words: word("tool.aboutTool"), icon: "comment" }, () => {
-    key.click();
+    openWindow();
     session.useTool(toolForTool);
   });
   const node = make(
     "section",
-    { class: "settings", "aria-label": word("settings.open"), hidden: true },
+    { class: "settings", "aria-label": word("settings.open") },
     list,
     make("div", {}, about),
     make("footer", { class: "settings-foot" }, help, back),
   );
-  const key = quietKey({ words: "", icon: "sliders", name: word("settings.open") }, () => {
-    node.hidden = !node.hidden;
-    setLatched(key, !node.hidden);
-    say(help, word("settings.help"));
-    draw();
-  });
-  for (const part of [key, node]) {
-    part.addEventListener("keydown", (event) => {
-      if (event.key === "Escape" && !event.defaultPrevented && !node.hidden) {
-        event.stopPropagation();
-        key.click();
-        key.focus();
-      }
-    });
-  }
   let shown: Settings | undefined;
   let start = "";
   let rows: readonly Row[] = [];
@@ -149,17 +134,23 @@ export const settings: PanelSlice = ({ screen, session, settingsOfNoUse }) => {
     isHearing = false;
     back.disabled = !Object.values(from).includes("person");
   }
-  return [
-    { node: key, place: "tools", show: () => undefined },
-    {
-      node,
-      place: "body",
-      show({ settings: next }) {
-        if (next !== shown) {
-          shown = next;
-          draw();
-        }
-      },
+  return {
+    node,
+    place: "window",
+    name: subject,
+    icon: "sliders",
+    title: word("settings.open"),
+    help: word("settings.open"),
+    atFirst: "closed",
+    opened() {
+      say(help, word("settings.help"));
+      draw();
     },
-  ];
+    show({ settings: next }) {
+      if (next !== shown) {
+        shown = next;
+        draw();
+      }
+    },
+  };
 };

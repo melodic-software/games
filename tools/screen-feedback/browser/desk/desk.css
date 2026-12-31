@@ -244,6 +244,9 @@
   gap: var(--space);
   min-width: 0;
 }
+.comments {
+  display: contents;
+}
 .desk[data-folded] .foldable {
   display: none;
 }
@@ -584,10 +587,10 @@
   .desk:has(~ .editor:not([hidden])) {
     max-height: 42vh;
   }
-  .desk:has(.settings:not([hidden])) {
+  .desk:has(.behind-key:not([hidden])) {
     max-height: calc(100vh - 24px);
   }
-  .desk:has(.settings:not([hidden])) ~ .editor {
+  .desk:has(.behind-key:not([hidden])) ~ .editor {
     visibility: hidden;
   }
   .desk:has(~ .editor:not([hidden])) .writing-line button {
@@ -617,8 +620,8 @@
 .sure[hidden] {
   display: none;
 }
-.foldable:has(> .settings:not([hidden])) > :not(.settings),
-.desk:not([data-folded]):has(.settings:not([hidden])) > footer,
+.foldable:has(> .behind-key:not([hidden])) > :not(.behind-key),
+.desk:not([data-folded]):has(.behind-key:not([hidden])) > footer,
 .desk[data-folded]:has(~ .editor:not([hidden])) > footer {
   display: none;
 }
@@ -632,7 +635,7 @@
 .foldable:has(> .settings:not([hidden])) > .goal {
   display: block;
 }
-.desk[data-folded] .keys > :has(.icon-sliders) {
+.desk[data-folded] .keys > .opens-window {
   display: none;
 }
 .settings-fold {

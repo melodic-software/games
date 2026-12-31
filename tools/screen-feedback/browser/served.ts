@@ -3,7 +3,9 @@ import { openFeedback } from "./open-feedback.ts";
 import { pictureFrom } from "./picture/load-picture.ts";
 import { hearPlace } from "./places/hear-place.ts";
 import { sessionOverHttp } from "./sessions/over-http.ts";
+import { history } from "./slices/history/history.ts";
 import { presence } from "./slices/presence/presence.ts";
+import { slicesWith } from "./slices.ts";
 import { word } from "./strings.ts";
 import { watchPasswords } from "./surface/shown-passwords.ts";
 
@@ -14,7 +16,7 @@ const takePicture = pictureFrom(beside("picture.js"), watchPasswords(new AbortCo
 openFeedback({
   session: (around) => ({ ...sessionOverHttp(beside("session"), around), takePicture }),
   holdWorld: hearPlace(),
-  reader: presence,
+  slices: slicesWith(presence, history),
   isAnswered: true,
   marksFrames: true,
   settingsOfNoUse: ["pageErrors", "failedRequests"],
