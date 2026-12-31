@@ -43,7 +43,7 @@ function buildInvocationPlan(
           error: error.message,
         });
       }
-      rt.stderr(`agent-runner: ${error.message}\n`);
+      rt.stderr(`headless-agent: ${error.message}\n`);
       return undefined;
     }
     throw error;

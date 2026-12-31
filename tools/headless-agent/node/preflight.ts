@@ -175,7 +175,7 @@ export async function probeHarnessCapability(
   if (!prepared.ok) {
     return prepared.failure;
   }
-  const neutralDir = await createNeutralTempDir("agent-runner-probe-");
+  const neutralDir = await createNeutralTempDir("headless-agent-probe-");
   const isolation = await materializeIsolationSettings(descriptor);
   try {
     return await runProbesInSandbox({

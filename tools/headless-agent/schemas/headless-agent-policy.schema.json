@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "Agent Runner Trusted Policy",
+  "title": "Headless Agent Trusted Policy",
   "type": "object",
   "additionalProperties": false,
   "if": {
@@ -12,7 +12,7 @@
     "required": ["allowUnsandboxed"]
   },
   "properties": {
-    "format": { "const": "agent-runner-policy" },
+    "format": { "const": "headless-agent-policy" },
     "version": { "const": 1 },
     "defaultHarness": {
       "type": "string",
@@ -43,11 +43,11 @@
     },
     "allowRepoSandboxRaise": {
       "type": "boolean",
-      "description": "When false (default), repo-local .agent-runner.json may only lower sandbox privilege below defaultSandbox."
+      "description": "When false (default), repo-local .headless-agent.json may only lower sandbox privilege below defaultSandbox."
     },
     "allowRepoHarnessOverride": {
       "type": "boolean",
-      "description": "When false (default), repo-local .agent-runner.json cannot switch defaultHarness away from the trusted default."
+      "description": "When false (default), repo-local .headless-agent.json cannot switch defaultHarness away from the trusted default."
     },
     "maxOutputBytes": {
       "type": "integer",

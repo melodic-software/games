@@ -25,7 +25,7 @@ export function resolveTrustedConfigPath(
     xdgConfig !== undefined && xdgConfig.length > 0 && isAbsolute(xdgConfig)
       ? xdgConfig
       : join(homedir(), ".config");
-  return join(baseDir, "agent-runner", "config.json");
+  return join(baseDir, "headless-agent", "config.json");
 }
 
 function errorCode(error: unknown): string | undefined {
@@ -75,7 +75,7 @@ export interface RepoConfigLoadResult {
 
 const repoWarning = (code: ConfigWarning["code"], message: string): RepoConfigLoadResult => ({
   raw: undefined,
-  warning: { code, key: ".agent-runner.json", message },
+  warning: { code, key: ".headless-agent.json", message },
 });
 
 async function readSafeRepoText(filePath: string): Promise<string | RepoConfigLoadResult> {
@@ -87,19 +87,19 @@ async function readSafeRepoText(filePath: string): Promise<string | RepoConfigLo
       ? { raw: undefined }
       : repoWarning(
           "invalid_repo_value",
-          "unable to inspect repo-local .agent-runner.json; ignored",
+          "unable to inspect repo-local .headless-agent.json; ignored",
         );
   }
   if (meta.isSymbolicLink()) {
     return repoWarning(
       "blocked_privileged_key",
-      "repo-local .agent-runner.json symlink rejected by trust boundary",
+      "repo-local .headless-agent.json symlink rejected by trust boundary",
     );
   }
   if (!meta.isFile()) {
     return repoWarning(
       "blocked_privileged_key",
-      "repo-local .agent-runner.json must be a regular file; rejected",
+      "repo-local .headless-agent.json must be a regular file; rejected",
     );
   }
   const openFlags = fsConstants.O_RDONLY | (fsConstants.O_NOFOLLOW ?? 0);
@@ -110,22 +110,25 @@ async function readSafeRepoText(filePath: string): Promise<string | RepoConfigLo
     return errorCode(error) === "ELOOP"
       ? repoWarning(
           "blocked_privileged_key",
-          "repo-local .agent-runner.json symlink rejected by trust boundary",
+          "repo-local .headless-agent.json symlink rejected by trust boundary",
         )
-      : repoWarning("invalid_repo_value", "unable to open repo-local .agent-runner.json; ignored");
+      : repoWarning(
+          "invalid_repo_value",
+          "unable to open repo-local .headless-agent.json; ignored",
+        );
   }
   try {
     const fileStat = await handle.stat();
     if (!fileStat.isFile()) {
       return repoWarning(
         "blocked_privileged_key",
-        "repo-local .agent-runner.json must be a regular file; rejected",
+        "repo-local .headless-agent.json must be a regular file; rejected",
       );
     }
     if (fileStat.size > MAX_REPO_CONFIG_BYTES) {
       return repoWarning(
         "invalid_repo_value",
-        `repo-local .agent-runner.json exceeds ${MAX_REPO_CONFIG_BYTES} bytes; ignored`,
+        `repo-local .headless-agent.json exceeds ${MAX_REPO_CONFIG_BYTES} bytes; ignored`,
       );
     }
     return await handle.readFile({ encoding: "utf8" });
@@ -135,7 +138,7 @@ async function readSafeRepoText(filePath: string): Promise<string | RepoConfigLo
 }
 
 export async function loadUntrustedRepoConfigFile(cwd: string): Promise<RepoConfigLoadResult> {
-  const loaded = await readSafeRepoText(join(cwd, ".agent-runner.json"));
+  const loaded = await readSafeRepoText(join(cwd, ".headless-agent.json"));
   if (typeof loaded !== "string") {
     return loaded;
   }
@@ -144,7 +147,7 @@ export async function loadUntrustedRepoConfigFile(cwd: string): Promise<RepoConf
   } catch {
     return repoWarning(
       "invalid_repo_value",
-      "repo-local .agent-runner.json is malformed JSON; ignored",
+      "repo-local .headless-agent.json is malformed JSON; ignored",
     );
   }
 }

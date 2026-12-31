@@ -50,7 +50,7 @@ function sanitizeTerminalText(text: string): string {
 
 function emitFailureDiagnostic(rt: CliRuntime, emission: RunEmission): void {
   const cause = describeFailureCause(emission.outcome, emission.timeoutSeconds);
-  const lines = [`agent-runner: ${emission.harnessId} failed (${cause})`];
+  const lines = [`headless-agent: ${emission.harnessId} failed (${cause})`];
   for (const event of emission.events) {
     if (event.kind === "error" && event.text.trim().length > 0) {
       lines.push(`error event: ${sanitizeTerminalText(event.text.trim())}`);

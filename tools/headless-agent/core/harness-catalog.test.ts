@@ -263,11 +263,11 @@ test("harness.schema.json and parseHarnessDescriptor agree on every valid and in
   }
 });
 
-test("agent-runner-policy.schema.json and parseTrustedPolicy agree on every valid and invalid document", () => {
-  const schemaPath = join(import.meta.dirname, "../schemas/agent-runner-policy.schema.json");
+test("headless-agent-policy.schema.json and parseTrustedPolicy agree on every valid and invalid document", () => {
+  const schemaPath = join(import.meta.dirname, "../schemas/headless-agent-policy.schema.json");
   const examplePath = join(
     import.meta.dirname,
-    "../schemas/examples/agent-runner-policy.example.json",
+    "../schemas/examples/headless-agent-policy.example.json",
   );
   const schema = JSON.parse(readFileSync(schemaPath, "utf8")) as JsonSchema;
   const example = JSON.parse(readFileSync(examplePath, "utf8")) as unknown;

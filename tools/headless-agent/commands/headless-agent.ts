@@ -13,7 +13,7 @@ import { createNodeProcessExec } from "../node/process-exec.ts";
 
 export type { CliRuntime };
 
-const USAGE = `agent-runner — headless coding agent harness dispatcher with strict trust boundaries
+const USAGE = `headless-agent — headless coding agent harness dispatcher with strict trust boundaries
 
 Subcommands:
   harnesses [--json]
@@ -23,8 +23,8 @@ Subcommands:
       [--timeout <sec>] [--binary <path>] [--config <path>] [--allow-metered-api] [--jsonl | --json]
 
 Trust & billing defaults:
-  - Trusted config: XDG_CONFIG_HOME/agent-runner/config.json (or --config). Relative XDG_CONFIG_HOME is ignored.
-  - Untrusted repo config (.agent-runner.json) may only lower sandbox privilege and cannot set binaries, unsandboxed mode, or switch harnesses without trusted policy opt-in.
+  - Trusted config: XDG_CONFIG_HOME/headless-agent/config.json (or --config). Relative XDG_CONFIG_HOME is ignored.
+  - Untrusted repo config (.headless-agent.json) may only lower sandbox privilege and cannot set binaries, unsandboxed mode, or switch harnesses without trusted policy opt-in.
   - Child environments use an allowlist; metered API key and cloud-provider billing variables are stripped unless --allow-metered-api is passed.
   - Harnesses that only accept prompts via argv (e.g. antigravity) expose prompt text in process listings (ps / /proc) and enforce a 64 KiB argv byte limit.
   - In preflight, --binary requires --harness.
@@ -79,14 +79,14 @@ export async function runCli(
   }
   const action = ROUTES.get(command);
   if (action === undefined) {
-    rt.stderr(`agent-runner: unknown subcommand "${command}". Run with --help for usage.\n`);
+    rt.stderr(`headless-agent: unknown subcommand "${command}". Run with --help for usage.\n`);
     return EXIT_PRECONDITION;
   }
   try {
     return await action(argv.slice(1), rt);
   } catch (caught) {
     const detail = caught instanceof Error ? caught.message : String(caught);
-    rt.stderr(`agent-runner: ${detail}\n`);
+    rt.stderr(`headless-agent: ${detail}\n`);
     if (caught instanceof PreconditionError) {
       return EXIT_PRECONDITION;
     }
