@@ -11,20 +11,31 @@ const namesOf = ({ id, attributes }: Element): readonly string[] =>
  * same name or the same value. So this looks at all fields before each press, while they still say
  * what they hold. It has to begin with the page.
  */
-export function watchPasswords(): WasPassword {
+export function watchPasswords(signal: AbortSignal): WasPassword {
   const fields = new Set<Element>();
   const names = new Set<string>();
-  function look(): void {
-    for (const root of rootsIn()) {
-      for (const field of root.querySelectorAll('input[type="password" i]')) {
-        fields.add(field);
-        for (const name of namesOf(field)) {
-          names.add(name);
-        }
-      }
+  function remember(field: Element): void {
+    fields.add(field);
+    for (const name of namesOf(field)) {
+      names.add(name);
     }
   }
-  const whole = { capture: true, passive: true };
+  // Why: a script can show it without a press.
+  const changes = new MutationObserver((records) => {
+    for (const { target, oldValue } of records) {
+      if (oldValue?.toLowerCase() === "password") {
+        remember(target as Element);
+      }
+    }
+  });
+  signal.addEventListener("abort", () => changes.disconnect());
+  function look(): void {
+    for (const root of rootsIn()) {
+      root.querySelectorAll('input[type="password" i]').forEach(remember);
+      changes.observe(root, { subtree: true, attributeFilter: ["type"], attributeOldValue: true });
+    }
+  }
+  const whole = { capture: true, passive: true, signal };
   addEventListener("pointerdown", look, whole);
   // Why: a screen reader presses without a pointer.
   addEventListener("click", look, whole);

@@ -54,8 +54,10 @@ function isPainted(): Promise<void> {
  * for this: a strict page refuses its style, its masks miss what scrolls or is zoomed, and in a zoomed
  * window it takes only a part.
  */
-export function openHiding(): Pick<ToolInPage, "addClosedRoot" | "hide" | "show"> {
-  const wasPassword = watchPasswords();
+export function openHiding(
+  signal: AbortSignal,
+): Pick<ToolInPage, "addClosedRoot" | "hide" | "show"> {
+  const wasPassword = watchPasswords(signal);
   const hidden = new Map<Element, { readonly show: Undo; readonly move: Undo }>();
   let shownOfTool = "";
   let tools: readonly Undo[] = [];

@@ -29,8 +29,8 @@ const asText = 'word.type = "text"';
 // Why: each of these has been seen in a picture, or would have been, with one way or another to take it.
 const parts: Readonly<Record<string, string>> = {
   password: `${field}<input class="secret" type="PassWord" value="x" placeholder="y">`,
-  autocomplete: `<input class="secret" autocomplete="section-a cc-number" value="4111"><input class="secret" autocomplete="one-time-code" value="1">
-<textarea class="secret" autocomplete="current-password">abc</textarea><input class="secret" autocomplete="new-password" value="new">`,
+  autocomplete: `<input class="secret" autocomplete="section-a cc-number" value="4111"><textarea class="secret" autocomplete="current-password">abc</textarea>`,
+  autocompleteNew: `<input class="secret" autocomplete="one-time-code" value="1"><input class="secret" autocomplete="new-password" value="new">`,
   part: `<div class="secret" data-private>Ann <b style="position: relative; top: 30px">street</b><button>Key</button><img src="${drawing}"></div>`,
   fields: `<input class="secret" data-private value="typed"><textarea class="secret" data-private>typed</textarea>
 <select class="secret" data-private><option>typed</select><progress class="secret" data-private value="0.5"></progress>`,
@@ -104,6 +104,7 @@ const parts: Readonly<Record<string, string>> = {
   shownByPointer: shown("pointerdown", asText),
   shownByKey: shown("keydown", asText),
   shownLater: shown("click", `setTimeout(() => { ${asText} }, 1)`),
+  shownByItself: `<input class="secret" type="password" id="word" value="secret"><script>setTimeout(() => { ${asText} }, 50);</script>`,
   shownBySameName: shown(
     "click",
     'around.innerHTML = \'<input class="secret" name="word" value="typed">\'',

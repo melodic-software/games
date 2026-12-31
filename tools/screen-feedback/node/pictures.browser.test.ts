@@ -68,7 +68,8 @@ async function showAllPrivate(page: Page): Promise<void> {
     key?.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
     key?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
   };
-  await Promise.all(page.frames().map((frame) => frame.evaluate(press)));
+  const withKey = page.frames().filter((frame) => /shown|frameUnfinished/.test(frame.url()));
+  await Promise.all(withKey.map((frame) => frame.evaluate(press)));
   const unfinished = async (): Promise<boolean> =>
     page.frames().some((frame) => frame.url().endsWith("/unfinished"));
   assert.equal(await valueAtLast(unfinished, true), true);
@@ -112,8 +113,9 @@ test(
     await person.write("Look");
     await person.press("Send now");
     await person.sees("Sent");
-    const [{ marked, unmarked }] = (await ask({ word: "comments", comment: "c1" })).comment
+    const [{ marked, unmarked, missing }] = (await ask({ word: "comments", comment: "c1" })).comment
       .pictures;
+    assert.equal(missing, undefined);
     for (const path of [marked, unmarked]) {
       const picture = await seePicture(browser, path);
       assert.deepEqual(partsSeen(picture), []);
@@ -133,6 +135,24 @@ test(
     assert.deepEqual(left.flat(), [], "the page is as it was");
   },
 );
+
+test("a picture waits for a frame that is slow to draw", inBrowser, async () => {
+  await using cleanUp = new AsyncDisposableStack();
+  const { open, ask, browser } = await openLoop(cleanUp);
+  const page = await open("/private/frameSlowToDraw");
+  const person = await personAt(page);
+  await person.press("Point");
+  await person.mark(600, 400);
+  await person.write("Look");
+  await person.press("Send now");
+  await person.sees("Sent");
+  const [{ marked, unmarked }] = (await ask({ word: "comments", comment: "c1" })).comment.pictures;
+  for (const path of [marked, unmarked]) {
+    const picture = await seePicture(browser, path);
+    assert.equal(picture.count("#ff0000"), 0);
+    assert.ok(picture.count("#0000ff") > 0, "the rest can be seen");
+  }
+});
 
 test("a page is hidden for a moment only, and a doubt says so", inBrowser, async () => {
   await using cleanUp = new AsyncDisposableStack();
@@ -270,6 +290,9 @@ test(
     await foldPanel(person);
     await person.press("Take a screenshot");
     await person.press("Area");
+    await page.keyboard.press("Escape");
+    assert.equal(await person.words("Comment"), "Look");
+    await person.press("Mark");
     await page.keyboard.press("Escape");
     assert.equal(await person.words("Comment"), "Look");
 

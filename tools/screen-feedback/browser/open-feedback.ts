@@ -49,7 +49,6 @@ const slices: readonly PanelSlice[] = [
   send,
 ];
 const isOutermost = window === top;
-const hiding = openHiding();
 const begunIn = document;
 const isHere = (): boolean => document === begunIn;
 
@@ -65,7 +64,7 @@ function start(before: LeftBehind | undefined): void {
         describeFrame,
         isHere,
         contentOf: () => undefined,
-        ...hiding,
+        ...openHiding(new AbortController().signal),
       });
     }
     throw error;
@@ -76,6 +75,8 @@ const introduce = (value: ToolInPage): unknown =>
 
 function stand(before: LeftBehind | undefined, over: AbortController): void {
   const { signal } = over;
+  // Why: it begins before the page, to know every field that ever holds a password.
+  const hiding = openHiding(signal);
   const door = openDoor();
   const session = sessionOverDriver(NAMES, {
     version: VERSION,
