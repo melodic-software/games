@@ -30,13 +30,15 @@ test("Chromium uses its run's profile for launch and registry cleanup", () => {
   assert.match(chromium, /PreferenceMACs\\\$profileName/);
 });
 
-test("only the relay writes to a pipe that its reader can close before the browser is cleaned up", () => {
+test("only the relay and the holder of a window write to a pipe that its reader can close", () => {
   const writers = globSync("**/*.ps1", { cwd: folder }).filter((file) =>
     /OpenStandardOutput|\[Console\]::(?:Out|Write)|Write-(?:Host|Output)/i.test(
       readFileSync(join(folder, file), "utf8"),
     ),
   );
-  assert.deepEqual(writers, ["relay.ps1"]);
+  assert.deepEqual(writers.toSorted(), ["hold-window.ps1", "relay.ps1"]);
+  const holder = readFileSync(join(folder, "hold-window.ps1"), "utf8");
+  assert.match(holder, /\} finally \{\s*foreach \(\$target in \$own\)[\s\S]*Target\.closeTarget/);
   const relay = readFileSync(join(folder, "relay.ps1"), "utf8");
   assert.doesNotMatch(relay, /Start-Process|restore-shortcuts|end-of-run/i);
 });
@@ -93,10 +95,10 @@ function loadChromium(): string {
   return ". ./run-chromium.ps1";
 }
 
-test("PowerShell parses both Windows host scripts", requiresPowerShell, () => {
+test("PowerShell parses the Windows host scripts", requiresPowerShell, () => {
   output(
     run(`
-      foreach ($script in 'run-chromium.ps1', 'restore-shortcuts.ps1') {
+      foreach ($script in 'run-chromium.ps1', 'restore-shortcuts.ps1', 'hold-window.ps1') {
         $errors = $null
         [void][Management.Automation.Language.Parser]::ParseFile(
           (Resolve-Path $script).Path, [ref]$null, [ref]$errors)

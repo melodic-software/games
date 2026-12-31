@@ -1,0 +1,261 @@
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { once } from "node:events";
+import { existsSync, lstatSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import test, { after, before, describe } from "node:test";
+import { setTimeout as pause } from "node:timers/promises";
+
+import type { Page } from "playwright-core";
+
+import type { PersistentProfile } from "../browser-adapter.ts";
+import { convertPath, findWindows } from "../browsers/windows-host/launcher.ts";
+import { findNewestChromium } from "../newest-chromium.ts";
+import { profileWithoutScreen } from "./fixtures/persistent-tool.ts";
+import { forgetEverything, forgetSite } from "./forget.ts";
+import { openPersistentWindow } from "./open-window.ts";
+
+const browser = process.env["PERSISTENT_BROWSER"] ?? "local-chromium";
+const isLocal = browser === "local-chromium";
+const starts = Number(process.env["PERSISTENT_STARTS"] ?? 3);
+const patienceMs = 15_000;
+
+const scratch = mkdtempSync(
+  join(isLocal ? tmpdir() : findWindows().temporaryFolder, "persistent-"),
+);
+let made = 0;
+async function newProfile(): Promise<PersistentProfile & { readonly parent: string }> {
+  made += 1;
+  const folder = join(scratch, String(made));
+  const parent = isLocal ? folder : `${convertPath("-w", scratch)}\\${made}`;
+  return { ...(await profileWithoutScreen(browser, parent)), parent };
+}
+
+const site = createServer(({ url, headers }, response) => {
+  response.setHeader("content-type", "text/html");
+  if (url === "/sign-in") {
+    response.setHeader("set-cookie", ["lasting=1; Max-Age=86400", "session=1"]);
+  }
+  response.end(`<title>${headers.cookie ?? ""}</title>`);
+});
+const addressOf = (host: string): string =>
+  `http://${host}:${(site.address() as AddressInfo).port}`;
+
+before(async () => {
+  await once(site.listen(0, "127.0.0.1"), "listening");
+});
+after(() => {
+  site.close();
+  rmSync(scratch, { recursive: true, force: true, maxRetries: 50 });
+});
+
+async function open(profile: PersistentProfile) {
+  const cleanUp = new AsyncDisposableStack();
+  const window = await openPersistentWindow(profile, cleanUp);
+  const [context] = window.contexts();
+  const [page] = context?.pages() ?? [];
+  assert.ok(context && page);
+  return { context, page, end: () => cleanUp.disposeAsync() };
+}
+
+async function untilEnded({ folder }: PersistentProfile): Promise<void> {
+  const deadline = Date.now() + patienceMs;
+  const isRunning = (): boolean =>
+    ["SingletonLock", "lockfile"].some((lock) =>
+      lstatSync(join(folder, lock), { throwIfNoEntry: false }),
+    );
+  while (isRunning() && Date.now() < deadline) {
+    await pause(50);
+  }
+  assert.ok(!isRunning(), "The browser stayed open");
+}
+
+async function signIn(page: Page, host = "app.site.localhost"): Promise<void> {
+  await page.goto(`${addressOf(host)}/sign-in`);
+  await page.evaluate(async () => {
+    localStorage.setItem("token", "1");
+    const opening = indexedDB.open("token");
+    await new Promise((resolve) => {
+      opening.onsuccess = resolve;
+    });
+    opening.result.close();
+  });
+}
+
+async function keptAt(page: Page, host = "app.site.localhost"): Promise<string> {
+  await page.goto(addressOf(host));
+  return page.evaluate(async () => {
+    const databases = await indexedDB.databases();
+    return [document.title, localStorage.getItem("token"), databases.length].join();
+  });
+}
+const all = "lasting=1; session=1,1,1";
+const nothing = ",,0";
+
+const noBrowser = isLocal && !findNewestChromium() && "Run: npx playwright-core install chromium";
+
+describe(`the persistent profile of ${browser}`, { skip: noBrowser }, () => {
+  test("a sign-in and a sign-out count in every window, also after a restart", async () => {
+    const profile = await newProfile();
+    const [first, second] = [await open(profile), await open(profile)];
+    await signIn(first.page);
+    assert.equal(await keptAt(second.page), all);
+    await first.end();
+    await second.end();
+    await untilEnded(profile);
+
+    const later = await open(profile);
+    assert.equal(later.context.pages().length, 1);
+    assert.equal(await keptAt(later.page), all);
+    await later.context.clearCookies();
+    await later.end();
+    await untilEnded(profile);
+
+    const last = await open(profile);
+    assert.equal(await keptAt(last.page), ",1,1");
+    await last.end();
+    await untilEnded(profile);
+  });
+
+  test("One tool saw, changed or held up the pages of another.", async () => {
+    const profile = await newProfile();
+    const [first, second] = [await open(profile), await open(profile)];
+    await second.page.goto(addressOf("app.site.localhost"));
+    await first.context.route("**", (route) => route.fulfill({ body: "taken" }));
+    await first.context.addInitScript("globalThis.isTaken = true");
+    first.context.on("dialog", (dialog) => dialog.accept());
+    const popup = first.context.waitForEvent("page");
+    await first.page.evaluate(() => void window.open("about:blank"));
+    await popup;
+    await first.context.newPage();
+    const hanging = first.page.evaluate("while (true) {}").catch(() => "closed");
+    assert.equal(first.context.pages().length, 3);
+    assert.equal(second.context.pages().length, 1);
+
+    const asked = second.page.waitForEvent("dialog");
+    const answer = second.page.evaluate(() => window.confirm("Really?"));
+    await pause(500);
+    await (await asked).dismiss();
+    assert.equal(await answer, false);
+
+    const added = await second.context.newPage();
+    await added.goto(addressOf("app.site.localhost"));
+    assert.doesNotMatch(await added.content(), /taken/);
+    assert.equal(await added.evaluate("typeof isTaken"), "undefined");
+    await first.end();
+    assert.equal(await hanging, "closed");
+    assert.equal(second.context.pages().length, 2);
+    assert.equal(await second.page.evaluate(() => 1), 1);
+    await second.end();
+    await untilEnded(profile);
+  });
+
+  test("after kill -9 the windows of a tool go away, and no other", async () => {
+    const profile = await newProfile();
+    const other = await open(profile);
+    const session = await other.context.newCDPSession(other.page);
+    const countPages = async (): Promise<number> =>
+      (await session.send("Target.getTargets")).targetInfos.filter(({ type }) => type === "page")
+        .length;
+    const tool = join(import.meta.dirname, "fixtures", "persistent-tool.ts");
+    const killed = spawn(process.execPath, [tool, browser, profile.parent], {
+      stdio: ["ignore", "pipe", "inherit"],
+    });
+    await once(killed.stdout, "data");
+    assert.equal(await countPages(), 3);
+    killed.kill("SIGKILL");
+    const deadline = Date.now() + patienceMs;
+    while ((await countPages()) > 1 && Date.now() < deadline) {
+      await pause(50);
+    }
+    assert.equal(await countPages(), 1);
+    await other.end();
+    await untilEnded(profile);
+  });
+
+  test("tools that start at the same moment get one browser, also while it ends", async () => {
+    const profile = await newProfile();
+    for (let round = 0; round < starts; round += 1) {
+      const windows = await Promise.all([open(profile), open(profile)]);
+      await signIn(windows[0].page);
+      assert.equal(await keptAt(windows[1].page), all, `Round ${round}`);
+      await Promise.all(windows.map(({ end }) => end()));
+    }
+    await untilEnded(profile);
+  });
+
+  test("A damaged file kept the browser from starting.", async () => {
+    const profile = await newProfile();
+    const first = await open(profile);
+    await first.end();
+    await untilEnded(profile);
+    for (const file of [
+      "Local State",
+      "Toolbox/Preferences",
+      "Toolbox/Secure Preferences",
+      "Toolbox/Network/Cookies",
+      "Toolbox/Cookies",
+    ]) {
+      if (existsSync(join(profile.folder, file))) {
+        writeFileSync(join(profile.folder, file), "damaged");
+        const later = await open(profile);
+        await signIn(later.page);
+        await later.end();
+        await untilEnded(profile);
+      }
+    }
+  });
+
+  test("one site is forgotten with the names below it, while a window is open", async () => {
+    const profile = await newProfile();
+    const { page, end } = await open(profile);
+    const [host, below, other] = [
+      "site.localhost",
+      "app.site.localhost",
+      "notsite.localhost",
+    ] as const;
+    for (const one of [host, below, other]) {
+      await signIn(page, one);
+    }
+    const forgetting = forgetSite(profile, host);
+    if (browser === "windows-edge") {
+      await assert.rejects(forgetting, { exitCode: 3 });
+    } else {
+      await forgetting;
+      assert.deepEqual(
+        [await keptAt(page, host), await keptAt(page, below), await keptAt(page, other)],
+        [nothing, nothing, all],
+      );
+    }
+    await end();
+    await untilEnded(profile);
+  });
+
+  test("everything is forgotten, with a window open and without", async () => {
+    const profile = await newProfile();
+    const window = await open(profile);
+    await signIn(window.page);
+    await forgetEverything(profile);
+    assert.ok(!existsSync(profile.folder));
+    await window.end();
+    await forgetEverything(profile);
+
+    const later = await open(profile);
+    assert.equal(await keptAt(later.page), nothing);
+    await later.end();
+    await untilEnded(profile);
+    await forgetEverything(profile);
+    assert.ok(!existsSync(profile.folder));
+  });
+
+  test("a browser that cannot start says why", { skip: !isLocal && "Linux only" }, async () => {
+    const profile = await newProfile();
+    writeFileSync(join(scratch, "file"), "");
+    const broken = await profileWithoutScreen(browser, join(scratch, "file"));
+    await assert.rejects(open(broken), /ENOTDIR/);
+    assert.ok(!existsSync(profile.folder));
+  });
+});

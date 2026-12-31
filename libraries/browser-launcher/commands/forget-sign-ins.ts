@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 
 import { wrongRequest } from "../node/command-error.ts";
-import { folderOfPerson, forgetSnapshots } from "../node/sign-ins/snapshots.ts";
+import { forgetSignIns } from "../node/window-for-person.ts";
 
 interface Given {
   readonly site?: string;
@@ -16,13 +16,13 @@ function hostNamed(site: string): string {
   return new URL(address).hostname;
 }
 
-/** It never says what is kept, since an agent may read the answer. */
-export function run({ site, all }: Given) {
+/** It never says what was kept, since an agent may read the answer. */
+export async function run({ site, all }: Given) {
   if (all === (site !== undefined)) {
     throw wrongRequest("Say which site to forget, or all of them.");
   }
   const host = site === undefined ? undefined : hostNamed(site);
-  forgetSnapshots(folderOfPerson(), host);
+  await forgetSignIns(host);
   const what = host === undefined ? "for any site" : `for ${host} or a name below it`;
   return {
     format: "tool-event",

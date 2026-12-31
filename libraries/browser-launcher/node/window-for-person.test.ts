@@ -20,7 +20,6 @@ import { startLocalChromium } from "./browsers/local-chromium.ts";
 import { browserNamed, browserNames } from "./browsers.ts";
 import { environmentWithoutWindows, pretendToBeOn } from "./fixtures/other-computer.ts";
 import { findNewestChromium } from "./newest-chromium.ts";
-import { folderOfPerson, openFolder, writeSnapshot } from "./sign-ins/snapshots.ts";
 import { joinWindowOfPerson } from "./window-for-person.ts";
 
 const POLL_MS = 100;
@@ -61,8 +60,10 @@ async function findFreePort(): Promise<number> {
 const isRunningIn = (folder: string): boolean =>
   spawnSync("pgrep", ["-f", "--", folder]).status === 0;
 
-async function becomesEmpty(folder: string): Promise<boolean> {
-  const isEmpty = () => !isRunningIn(folder) && readdirSync(folder).length === 0;
+async function becomesEmpty({ folder, temporary }: Home): Promise<boolean> {
+  const isEmpty = () =>
+    !isRunningIn(folder) &&
+    readdirSync(temporary).every((name) => name.startsWith("playwright-artifacts-"));
   const deadline = Date.now() + PATIENCE_MS;
   while (!isEmpty() && Date.now() < deadline) {
     await wait(POLL_MS);
@@ -75,87 +76,74 @@ const address = JSON.stringify(import.meta.resolve("./window-for-person.ts"));
 interface Home {
   readonly folder: string;
   readonly env: NodeJS.ProcessEnv;
-  readonly signIns: string;
+  readonly temporary: string;
+  readonly persistent: string;
 }
 
 function makeHome(settings?: object): Home {
   const folder = mkdtempSync(join(scratch, "home-"));
   const [config, state] = [join(folder, "config"), join(folder, "state")];
+  const temporary = join(folder, "temporary");
+  mkdirSync(temporary);
   if (settings) {
     mkdirSync(join(config, "toolbox"), { recursive: true });
     const document = { format: "settings", version: 1, settings };
     writeFileSync(join(config, "toolbox", "settings.json"), JSON.stringify(document));
   }
   const env = { ...environmentWithoutWindows, XDG_CONFIG_HOME: config, XDG_STATE_HOME: state };
-  return { folder, env, signIns: folderOfPerson(env) };
+  return { folder, env, temporary, persistent: join(state, "toolbox", "browser-user-data") };
 }
 
-const keptCookie = {
-  name: "stay",
-  value: "my-secret",
-  domain: "a.test",
-  path: "/",
-  expires: -1,
-  httpOnly: true,
-  secure: false,
-  sameSite: "Lax",
-};
-
-for (const { title, wishes = {}, settings, debug, isGiven = false } of [
-  { title: "has no sign-ins, as every program that does not ask for them" },
-  { title: "has them where a command asks for them", wishes: { withSignIns: true }, isGiven: true },
-  { title: "has none in a log", wishes: { withSignIns: true }, debug: "pw:api" },
+for (const { title, wishes = {}, settings, debug, isPersistent = false } of [
+  { title: "is temporary for every program that does not ask for sign-ins" },
+  { title: "is persistent for one that does", wishes: { withSignIns: true }, isPersistent: true },
+  { title: "is temporary in a log", wishes: { withSignIns: true }, debug: "pw:api" },
   {
-    title: "has none in a log of everything that begins alike",
+    title: "is temporary in a log of everything that begins alike",
     wishes: { withSignIns: true },
     debug: "p*",
   },
   {
-    title: "has none where the person wants none",
+    title: "is temporary where the person wants no sign-ins kept",
     wishes: { withSignIns: true },
     settings: { keepSignIns: false },
   },
 ]) {
-  test(`a window is visible, goes away after kill -9, and ${title}`, {
+  test(`a window is visible, goes away after kill -9, and its profile ${title}`, {
     skip: whyNoWindow(),
   }, async () => {
     await using cleanUp = new AsyncDisposableStack();
     const home = makeHome(settings);
-    const temporary = join(home.folder, "temporary");
-    mkdirSync(temporary);
     installChromiumWithoutScreen(join(home.folder, "browsers"));
-    openFolder(home.signIns);
-    writeSnapshot(home.signIns, "a.test", JSON.stringify({ cookies: [keptCookie], origins: [] }));
     const script = `${pretendToBeOn("a Linux desktop")}
 const { startWindowForPerson } = await import(${address});
 const wishes = ${JSON.stringify(wishes)};
 const { context, name } = await startWindowForPerson(new AsyncDisposableStack(), wishes);
 const [page] = context.pages();
-const cookies = await context.cookies();
-console.log(name + await page.evaluate(() => navigator.userAgent + document.body.requestPointerLock) + cookies.length + " cookies");`;
+console.log(name + await page.evaluate(() => navigator.userAgent + document.body.requestPointerLock));`;
     const owner = spawn(process.execPath, ["--input-type=module", "--eval", script], {
       env: {
         ...home.env,
         DEBUG: debug ?? "",
         PLAYWRIGHT_BROWSERS_PATH: join(home.folder, "browsers"),
-        TMPDIR: temporary,
+        TMPDIR: home.temporary,
       },
       stdio: ["ignore", "pipe", "ignore"],
     });
     cleanUp.defer(async () => {
       owner.kill("SIGKILL");
-      await becomesEmpty(temporary);
+      await becomesEmpty(home);
     });
     const { value } = await owner.stdout[Symbol.asyncIterator]().next();
     const browser = String(value);
     assert.match(browser, /^Chromium on this computer/);
     assert.doesNotMatch(browser, /Headless/);
     assert.match(browser, /native code/);
-    assert.ok(isRunningIn(temporary));
-    assert.match(browser, isGiven ? /1 cookies/ : /0 cookies/);
+    assert.ok(isRunningIn(home.folder));
+    assert.equal(existsSync(home.persistent), isPersistent);
 
     owner.kill("SIGKILL");
-    assert.ok(await becomesEmpty(temporary), `Left behind: ${readdirSync(temporary)}`);
+    assert.ok(await becomesEmpty(home), `Left behind: ${readdirSync(home.temporary)}`);
   });
 }
 
@@ -220,6 +208,8 @@ test("a wrong setting is refused before anything starts", { skip: noStandIn }, (
     [{ browsersForPerson: [] }, /has to list browsers/],
     [{ browsersForPerson: "windows-edge" }, /has to list browsers/],
     [{ keepSignIns: "no" }, /true or false/],
+    [{ browserUserDataDir: "browsers" }, /full path, such as "D:/],
+    [{ browserUserDataDir: "/home/me/browsers" }, /full path, such as "D:/],
   ] as const) {
     const { message, exitCode, started } = openInWslWithBrokenBrowsers(settings);
     assert.match(message, reason);
@@ -247,7 +237,9 @@ test("a browser for programs has no way to a window or to the sign-ins of a pers
   [...Object.values(others), ...adapters].forEach((path) => void follow(join(library, path)));
   assert.ok(seen.size > adapters.length);
   assert.deepEqual(
-    [...seen].filter((path) => /sign-ins|window-for-person/.test(relative(library, path))),
+    [...seen].filter((path) =>
+      /persistent-profile|window-for-person/.test(relative(library, path)),
+    ),
     [],
   );
 });

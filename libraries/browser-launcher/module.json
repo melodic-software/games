@@ -11,7 +11,7 @@
   "pieces": {
     "typescript": {
       "test": ["node", "--test"],
-      "notTested": "A window for a person on Windows, since it would open in front of whoever runs the tests. Starting the browsers for programs. The tests of tools/page-audit do that, and those of Windows run only there: npm run test:windows --workspace tools/page-audit"
+      "notTested": "A window for a person on Windows with a temporary profile, since it would open in front of whoever runs the tests. Starting the browsers for programs. The tests of tools/page-audit do that. Those of Windows run only there: npm run test:windows --workspace tools/page-audit --workspace libraries/browser-launcher"
     }
   }
 }

@@ -1,9 +1,12 @@
+import { spawn } from "node:child_process";
 import { mkdtempSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { homedir, tmpdir } from "node:os";
+import { isAbsolute, join } from "node:path";
+import { fileURLToPath } from "node:url";
 
 import { type Browser, chromium, type LaunchOptions } from "playwright-core";
 
+import type { PersistentProfile } from "../browser-adapter.ts";
 import { blockedBySandbox, type Failure, missingHere } from "../command-error.ts";
 import { pretendPointerLock } from "../fake-pointer-lock.ts";
 import { findGraphicsCard } from "../graphics-card.ts";
@@ -44,6 +47,37 @@ export const startLocalProfile = (
   cleanUp: AsyncDisposableStack,
 ): Promise<Browser> => start(launchProfile, options, cleanUp);
 
+function stateFolder(): string {
+  const given = process.env["XDG_STATE_HOME"] ?? "";
+  return isAbsolute(given) ? given : join(homedir(), ".local", "state");
+}
+
+const holder = fileURLToPath(import.meta.resolve("../persistent-profile/hold-window.ts"));
+
+/** `parent` is a folder that the person chose for the profiles of all browsers. */
+export function persistentProfile(
+  parent = join(stateFolder(), "toolbox", "browser-user-data"),
+): PersistentProfile {
+  const folder = join(parent, name);
+  return {
+    folder,
+    holdWindow({ url, words }) {
+      const all = [...words, "--password-store=basic", drawInSoftware];
+      const given = [holder, installedChromium(), folder, url, ...all];
+      return spawn(process.execPath, given, { detached: true });
+    },
+    reachPort: (port) => Promise.resolve(Number(port)),
+  };
+}
+
+function installedChromium(): string {
+  const executablePath = findNewestChromium();
+  if (!executablePath) {
+    throw missingHere(`Chromium is not installed here. Run: ${installer} install chromium`);
+  }
+  return executablePath;
+}
+
 async function launchProfile(options: LaunchOptions): Promise<Browser> {
   const folderOfLaunchSwept = tmpdir();
   const profile = mkdtempSync(join(folderOfLaunchSwept, "profile-"));
@@ -59,15 +93,11 @@ async function start(
   options: LaunchOptions,
   cleanUp: AsyncDisposableStack,
 ): Promise<Browser> {
-  const executablePath = findNewestChromium();
-  if (!executablePath) {
-    throw missingHere(`Chromium is not installed here. Run: ${installer} install chromium`);
-  }
   const launching = launchSwept(
     launch,
     {
       channel: "chromium",
-      executablePath,
+      executablePath: installedChromium(),
       ...options,
       args: [...(options.args ?? []), drawInSoftware],
     },

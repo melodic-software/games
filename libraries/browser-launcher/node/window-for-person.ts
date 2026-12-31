@@ -3,17 +3,17 @@ import { release } from "node:os";
 import { type Browser, type BrowserContext, chromium } from "playwright-core";
 
 import type { BrowserAdapter, BrowserForPerson } from "./browser-adapter.ts";
-import { startLocalProfile } from "./browsers/local-chromium.ts";
+import { persistentProfile, startLocalProfile } from "./browsers/local-chromium.ts";
 import { addressOnWindows } from "./browsers/windows-host/launcher.ts";
 import { adapterNamed, browserNames } from "./browsers.ts";
 import { missingHere, wrongRequest } from "./command-error.ts";
-import { readSettingsForPerson } from "./settings-for-person.ts";
-import { codeOf, keepSignIns } from "./sign-ins/keep-sign-ins.ts";
-import { folderOfPerson } from "./sign-ins/snapshots.ts";
+import { forgetEverything, forgetSite } from "./persistent-profile/forget.ts";
+import { openPersistentWindow } from "./persistent-profile/open-window.ts";
+import { readSettingsForPerson, type SettingsForPerson } from "./settings-for-person.ts";
 
 export interface WindowForPerson {
   readonly browser: Browser;
-  /** The profile of the window. Only its pages have the sign-ins. */
+  /** The profile of the window. */
   readonly context: BrowserContext;
   /** What people call the browser. */
   readonly name: string;
@@ -23,33 +23,25 @@ export interface WindowForPerson {
 
 export interface WishesForWindow {
   /**
-   * Gives the window what the person signed in to before, and keeps what they sign in to there.
-   * Only a command that a person starts should ask for it.
+   * Opens the window in the persistent profile, where what a person signs in to stays. The program
+   * can then read every sign-in there. Only a command that a person starts should ask for it.
    */
   readonly withSignIns?: boolean;
 }
 
+const isOnWindows =
+  process.platform === "win32" || (process.platform === "linux" && /microsoft/i.test(release()));
+
+const chromiumForPerson: BrowserForPerson = {
+  name: "Chromium on this computer",
+  open: (cleanUp) => startLocalProfile({ headless: false, chromiumSandbox: true }, cleanUp),
+  persistentProfile,
+};
+
 /**
- * A visible browser that a person works in: its pages can take the real mouse. In WSL it is one of
- * Windows, and SettingsForPerson says which. Its profile is temporary and goes away even after
- * `kill -9`.
- *
- * A sign-in counts in every window that opens later: cookies, localStorage, and IndexedDB up to 5 MB
- * per site. It lies unencrypted in ~/.local/state/toolbox/sign-ins, for this user alone, until
- * forget-sign-ins deletes it. An open window is not kept in step with others, and saves only what
- * changed in it. Where two change the same cookie, item or the databases of a site, the last counts.
- *
- * Saving takes a moment, and what changed in that moment before the window closes is lost: usually
- * 0.1 seconds for cookies, up to 0.7 for localStorage and up to 4 for IndexedDB. A cookie that a
- * script sets waits for the next answer of any site.
- *
- * Never kept: sessionStorage, which belongs to one tab. Anything of this computer, such as
- * localhost, since projects take turns at its ports. What a page of another site stores inside a
- * page. A sign-in that is bound to one browser, such as by a key that scripts cannot read.
- *
- * In WSL the window is controlled over a debugging port of 127.0.0.1 without a password, on Windows
- * and in WSL. While it is open, any program on this computer that finds the port can read its
- * cookies.
+ * A visible browser that a person works in: its pages can take the real mouse. On Windows and in WSL
+ * it is one of Windows, and SettingsForPerson says which. Its window goes away even after
+ * `kill -9`, and so does its profile when it is a temporary one.
  *
  * Some sites refuse a browser that a program controls. See joinWindowOfPerson.
  */
@@ -57,92 +49,92 @@ export async function startWindowForPerson(
   cleanUp: AsyncDisposableStack,
   { withSignIns = false }: WishesForWindow = {},
 ): Promise<WindowForPerson> {
-  const settings = readSettingsForPerson();
-  const { browser, ...about } = await (isInWsl()
-    ? openOnWindows(settings.browsersForPerson, cleanUp)
-    : openHere(cleanUp));
+  const settings = readSettingsForPerson(isOnWindows);
+  const isPersistent = withSignIns && settings.keepSignIns && !makesPlaywrightLog();
+  const { browser, name } = await openFirst(
+    await browsersOfPerson(settings),
+    (choice, own) =>
+      isPersistent
+        ? openPersistentWindow(choice.persistentProfile(settings.browserUserDataDir), own)
+        : choice.open(own),
+    cleanUp,
+  );
   const [context] = browser.contexts();
   if (!context) {
-    throw missingHere(`${about.name} opened no window.`);
+    throw missingHere(`${name} opened no window.`);
   }
-  if (withSignIns && settings.keepSignIns) {
-    await giveSignIns(context, cleanUp);
-  }
-  return { browser, context, ...about };
+  const addressOf = isOnWindows ? addressOnWindows : (address: string) => address;
+  return { browser, context, name, addressOf };
 }
 
-const makesPlaywrightLog = (debug = ""): boolean => /\*|pw/.test(debug);
-
-async function giveSignIns(context: BrowserContext, cleanUp: AsyncDisposableStack): Promise<void> {
-  const tell = (problem: string): void => process.emitWarning(problem);
-  if (makesPlaywrightLog(process.env["DEBUG"])) {
-    tell("DEBUG makes Playwright write down what it does, so this window has no kept sign-ins.");
-    return;
+function makesPlaywrightLog(): boolean {
+  const isLogging = /\*|pw/.test(process.env["DEBUG"] ?? "");
+  if (isLogging) {
+    process.emitWarning(
+      "DEBUG makes Playwright write down what it does, so this window has no sign-ins.",
+    );
   }
-  const folder = folderOfPerson();
-  await keepSignIns({ context, folder, tell }, cleanUp).catch((error) =>
-    tell(`Sign-ins do not count in this window, or only some (${codeOf(error)}): ${folder}`),
-  );
+  return isLogging;
 }
 
-type Opened = Omit<WindowForPerson, "context">;
-
-const isInWsl = (): boolean => process.platform === "linux" && /microsoft/i.test(release());
-
-async function openHere(cleanUp: AsyncDisposableStack): Promise<Opened> {
-  const options = { headless: false, chromiumSandbox: true };
-  const browser = await startLocalProfile(options, cleanUp);
-  return {
-    browser,
-    name: "Chromium on this computer",
-    addressOf: (address) => address,
-  };
-}
-
-async function openOnWindows(
-  names: readonly string[],
+async function openFirst(
+  choices: readonly BrowserForPerson[],
+  open: (choice: BrowserForPerson, cleanUp: AsyncDisposableStack) => Promise<Browser>,
   cleanUp: AsyncDisposableStack,
-): Promise<Opened> {
-  const choices = await browsersForPersonNamed(names);
+): Promise<{ browser: Browser; name: string }> {
   const reasons = new Set<string>();
-  for (const { name, open } of choices) {
+  for (const choice of choices) {
     const own = new AsyncDisposableStack();
     cleanUp.defer(() => own.disposeAsync());
     try {
-      return {
-        browser: await open(own),
-        name,
-        addressOf: addressOnWindows,
-      };
+      return { browser: await open(choice, own), name: choice.name };
     } catch (error) {
       reasons.add((error as Error).message);
       await own.disposeAsync().catch(({ message }: Error) => reasons.add(message));
     }
   }
+  const advice = isOnWindows
+    ? ["Repair one of them, or name another in the setting browsersForPerson."]
+    : [];
+  const tried = choices.map(({ name }) => name).join(", ");
   throw missingHere(
-    [
-      `No window opened for the person. Tried: ${choices.map(({ name }) => name).join(", ")}.`,
-      ...reasons,
-      "In WSL a person gets a browser of Windows, never one of Linux. Repair one of them, or name another in the setting browsersForPerson.",
-    ].join("\n"),
+    [`No window opened for the person. Tried: ${tried}.`, ...reasons, ...advice].join("\n"),
   );
 }
 
-async function browsersForPersonNamed(names: readonly string[]): Promise<BrowserForPerson[]> {
-  const known = new Map<string, BrowserAdapter>();
-  for (const name of browserNames()) {
-    known.set(name, await adapterNamed(name));
+async function browsersOfWindows(): Promise<Map<string, BrowserForPerson>> {
+  const adapters: BrowserAdapter[] = await Promise.all(browserNames().map(adapterNamed));
+  return new Map(
+    adapters.flatMap(({ name, forPerson }) => (forPerson ? [[name, forPerson] as const] : [])),
+  );
+}
+
+async function browsersOfPerson({
+  browsersForPerson,
+}: SettingsForPerson): Promise<BrowserForPerson[]> {
+  if (!isOnWindows) {
+    return [chromiumForPerson];
   }
-  return names.map((name) => {
-    const browser = known.get(name)?.forPerson;
+  const known = await browsersOfWindows();
+  return browsersForPerson.map((name) => {
+    const browser = known.get(name);
     if (!browser) {
-      const possible = [...known.values()].filter((one) => one.forPerson).map((one) => one.name);
       throw wrongRequest(
-        `The setting browsersForPerson names ${name}, which opens no window on Windows. Choose from: ${possible.join(", ")}.`,
+        `The setting browsersForPerson names ${name}, which opens no window on Windows. Choose from: ${[...known.keys()].join(", ")}.`,
       );
     }
     return browser;
   });
+}
+
+/** Forgets one host with the names below it, or everything, in each browser that a person can choose. */
+export async function forgetSignIns(host?: string): Promise<void> {
+  const { browserUserDataDir: parent } = readSettingsForPerson(isOnWindows);
+  const browsers = isOnWindows ? (await browsersOfWindows()).values() : [chromiumForPerson];
+  for (const browser of browsers) {
+    const profile = browser.persistentProfile(parent);
+    await (host === undefined ? forgetEverything(profile) : forgetSite(profile, host));
+  }
 }
 
 /**

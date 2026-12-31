@@ -1,13 +1,28 @@
-import { join } from "node:path";
+import type { ChildProcessWithoutNullStreams } from "node:child_process";
+import { join, win32 } from "node:path";
 
 import { type Browser, chromium } from "playwright-core";
 
-import type { BrowserAdapter } from "../../browser-adapter.ts";
+import type {
+  BrowserAdapter,
+  BrowserForPerson,
+  HeldWindow,
+  PersistentProfile,
+} from "../../browser-adapter.ts";
 import { findGraphicsCard } from "../../graphics-card.ts";
-import { convertPath, openRelay, openRun, startOwner, waitForAddress } from "./launcher.ts";
+import {
+  convertPath,
+  findWindows,
+  openRelay,
+  openRun,
+  startOwner,
+  startScript,
+  waitForAddress,
+} from "./launcher.ts";
 import { readProcessMegabytes } from "./process-memory.ts";
 
 const ownerScript = "run-chromium.ps1";
+const holderScript = "hold-window.ps1";
 const startLimitSeconds = 20;
 
 interface Installed {
@@ -17,6 +32,9 @@ interface Installed {
 }
 interface WindowsChromium extends Required<BrowserAdapter> {
   readonly open: (cleanUp: AsyncDisposableStack, program?: string) => Promise<Browser>;
+  readonly forPerson: BrowserForPerson & {
+    readonly persistentProfile: (parent?: string, hiddenDesktop?: string) => PersistentProfile;
+  };
 }
 interface Start {
   readonly program?: string | undefined;
@@ -51,6 +69,26 @@ export function windowsChromium({ name, brand, file }: Installed): WindowsChromi
         : { artifactsDir: convertPath("-w", join(run.folder, "artifacts")) },
     );
   }
+  function persistentProfile(parent?: string, hiddenDesktop?: string): PersistentProfile {
+    const folder = win32.join(
+      parent ?? win32.join(findWindows().localFolder, "toolbox", "browser-user-data"),
+      name,
+    );
+    function holdWindow(
+      { url, words }: HeldWindow,
+      cleanUp: AsyncDisposableStack,
+    ): ChildProcessWithoutNullStreams {
+      const run = openRun([holderScript, "firefox/hidden-desktop.cs"], cleanUp);
+      const given = ["-File", file, "-Title", brand, "-Folder", folder, "-Url", url];
+      given.push("-Words", words.join(" "), ...(hiddenDesktop ? ["-Desktop", hiddenDesktop] : []));
+      return startScript(run, { file: holderScript, given });
+    }
+    return {
+      folder: convertPath("-u", folder),
+      holdWindow,
+      reachPort: (port, cleanUp) => openRelay(openRun([], cleanUp), { browserPort: port }, cleanUp),
+    };
+  }
   return {
     name,
     needsGraphicsCard: true,
@@ -60,6 +98,7 @@ export function windowsChromium({ name, brand, file }: Installed): WindowsChromi
     forPerson: {
       name: `${brand} on Windows`,
       open: (cleanUp) => start({ isVisible: true }, cleanUp),
+      persistentProfile,
     },
   };
 }

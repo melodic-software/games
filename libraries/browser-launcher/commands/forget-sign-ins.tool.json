@@ -1,18 +1,18 @@
 {
   "$schema": "https://raw.githubusercontent.com/melodic-software/tools/main/libraries/command-runtime/schemas/tool.schema.json",
-  "summary": "Forget the sign-ins that are kept for the browser windows of a person",
+  "summary": "Forget the sign-ins that the persistent browser profile of the tools keeps",
   "input": {
     "type": "object",
     "properties": {
       "site": {
         "type": "string",
         "minLength": 1,
-        "description": "The name of the site, such as example.com. The names below it, such as accounts.example.com, go with it, and names above it stay: a sign-in at accounts.example.com can count for all of example.com. A window that is open stays signed in, and keeps nothing more, of any site."
+        "description": "The name of the site, such as example.com. The names below it, such as accounts.example.com, go with it, and names above it stay: a sign-in at accounts.example.com can count for all of example.com. Windows stay open, and one more opens for a moment. Edge does not tell which sites it keeps, so it can only forget all."
       },
       "all": {
         "type": "boolean",
         "default": false,
-        "description": "Forget every site. The sign-ins lie in ~/.local/state/toolbox/sign-ins, not encrypted, where only programs of this user can read them. To keep none from now on, set \"keepSignIns\": false in ~/.config/toolbox/settings.json."
+        "description": "Close the windows that have the sign-ins, and delete the profile with everything in it, such as the history. It lies in %LOCALAPPDATA%\\toolbox\\browser-user-data on Windows, also for WSL, and in ~/.local/state/toolbox/browser-user-data elsewhere, or where \"browserUserDataDir\" in ~/.config/toolbox/settings.json says. Every tool that opens a window with sign-ins can read all of them. To keep none from now on, set \"keepSignIns\": false there."
       }
     }
   },
