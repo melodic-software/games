@@ -45,7 +45,7 @@ interface OwnDrafts extends Drafts {
   mark(made: FrameMark): void;
   moved(moved: MovedMark): boolean;
   isWanted(item: Comment | Reply): boolean;
-  adopt(left: Pick<LeftBehind, "unsaved" | "unstored">): void;
+  adopt(left: Omit<LeftBehind, "writing">): void;
   pending(id: string): Promise<Blob> | undefined;
   resume(writing: Edit): Comment | Reply | undefined;
   follow(): void;
@@ -89,6 +89,7 @@ export function openDrafts(given: Given): OwnDrafts {
   const begunByMark = new Set<string>();
   const deleted = new Set<string>();
   const deletions = new Map<string, Promise<void>>();
+  const wishesToSend = new Set<() => readonly string[]>();
   let steps: readonly Step[] = [];
   let timesBegun = 0;
 
@@ -502,6 +503,18 @@ export function openDrafts(given: Given): OwnDrafts {
       ...(isAttaching() ? [word("write.keepsFile")] : []),
     ];
   }
+  async function isSavedToSend(ids: () => readonly string[]): Promise<boolean> {
+    wishesToSend.add(ids);
+    const copiesBefore = copies.size;
+    await saving;
+    const isStillHere = wishesToSend.delete(ids);
+    return isStillHere && copies.size === copiesBefore;
+  }
+  async function sendForOther(ids: readonly string[]): Promise<void> {
+    if (await isSavedToSend(() => ids)) {
+      await session.send(ids.filter((id) => !unsaved.has(id))).catch(() => undefined);
+    }
+  }
   async function deliver(last: Draft): Promise<string | undefined> {
     const { item } = last;
     try {
@@ -528,13 +541,16 @@ export function openDrafts(given: Given): OwnDrafts {
     }
   }
   function handOver(): LeftBehind {
+    const toSend = [...wishesToSend].flatMap((ids) => ids());
     const left = {
       unsaved: [...unsaved.values()].map(basedOnStored),
       unstored: new Map(unstored),
+      ...(toSend.length > 0 && { toSend }),
       ...(draft && { writing: basedOnStored(draft.item) }),
     };
     unsaved.clear();
     unstored.clear();
+    wishesToSend.clear();
     draft = undefined;
     toShow = undefined;
     told = 0;
@@ -674,7 +690,6 @@ export function openDrafts(given: Given): OwnDrafts {
         return undefined;
       }
       const { item } = last;
-      const copiesBefore = copies.size;
       if (isChanged(item)) {
         keep(item);
       }
@@ -683,14 +698,18 @@ export function openDrafts(given: Given): OwnDrafts {
       }
       lastClosed = last;
       set(undefined);
-      await saving;
-      const isHeldUp = unsaved.has(item.id) || copies.size > copiesBefore;
-      return isHeldUp ? undefined : deliver(last);
+      const isSaved = await isSavedToSend(() => [item.id]);
+      return isSaved && !unsaved.has(item.id) ? deliver(last) : undefined;
     },
     async sendAll(sendable) {
-      await close();
-      const isOnlyHere = (id: string): boolean => unsaved.has(id) || draft?.item.id === id;
-      await session.send(sendable().filter((id) => !isOnlyHere(id)));
+      const all = (): readonly string[] => [...sendable(), ...unsaved.keys()];
+      const closing = close();
+      wishesToSend.add(all);
+      await closing;
+      if (wishesToSend.delete(all)) {
+        const isOnlyHere = (id: string): boolean => unsaved.has(id) || draft?.item.id === id;
+        await session.send(sendable().filter((id) => !isOnlyHere(id)));
+      }
     },
     latest: <One extends Comment | Reply>(item: One) => (unsaved.get(item.id) as One) ?? item,
     adopt(left) {
@@ -701,6 +720,9 @@ export function openDrafts(given: Given): OwnDrafts {
       for (const one of left.unsaved) {
         learnFrom(one);
         keep(one.item);
+      }
+      if (left.toSend) {
+        void sendForOther(left.toSend);
       }
     },
     resume(writing) {

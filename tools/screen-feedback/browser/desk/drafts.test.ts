@@ -286,6 +286,29 @@ test("a tool that has handed over its comments saves nothing more, and two windo
   assert.deepEqual(await inStore(), ["Half written", "Half, said elsewhere"]);
 });
 
+for (const way of ["send", "sendAll"] as const) {
+  test(`what waits for its picture when the tool renews itself is sent whole, after "${way}"`, async () => {
+    const { stored, sent, session, kept } = storeOf();
+    const picture = Promise.withResolvers<Blob>();
+    const old = draftsOver(session, kept);
+    old.begin({ item: comment(1, "One") });
+    old.attach(id(3), { name: "page.png", type: "image/png", content: picture.promise });
+    await settled();
+    const sending = way === "send" ? old.send() : old.sendAll(() => [...stored.keys()]);
+    const left = old.leftBehind();
+    picture.resolve(new Blob(["a"]));
+    await sending;
+    assert.deepEqual(sent, []);
+    const next = draftsOver(session, kept);
+    next.adopt(left);
+    await settled();
+    assert.deepEqual(
+      sent.map((item) => item && [wordsOf(item), filesOf(item)]),
+      [["One", [id(3)]]],
+    );
+  });
+}
+
 test("a mark whose file was lost goes with its mark, and not when it is closed", async () => {
   const { stored, session, kept } = storeOf();
   const item = comment(1, "", { target: [target(2)], "sf:missing": ["a.txt"] });

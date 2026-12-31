@@ -103,6 +103,7 @@ export interface LeftBehind {
   readonly unsaved: readonly Edit[];
   readonly writing?: Edit;
   readonly unstored: ReadonlyMap<string, UnstoredFile>;
+  readonly toSend?: readonly string[];
 }
 export interface ToolInPage {
   leave(): LeftBehind | undefined;
