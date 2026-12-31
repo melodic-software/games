@@ -3,6 +3,8 @@ import { basename, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { gunzipSync } from "node:zlib";
 
+import { formatCapabilityAdvisory } from "@melodic-software/command-runtime/preflight";
+
 import {
   type CapabilityAdvisory,
   classifyArtifact,
@@ -35,9 +37,7 @@ export function writeOutput(rt: CliRuntime, asJson: boolean, payload: unknown, t
 }
 
 export function emitAdvisory(rt: CliRuntime, adv: CapabilityAdvisory): void {
-  rt.stderr(
-    `advisory [${adv.code}]: ${adv.preferred} unavailable (${adv.reason}); using ${adv.fallback} (${adv.tradeOff}). Install: ${adv.installHint}\n`,
-  );
+  rt.stderr(`${formatCapabilityAdvisory(adv)}\n`);
 }
 
 export async function requireCapabilities(

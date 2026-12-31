@@ -1,3 +1,9 @@
+import type {
+  CapabilityMode,
+  EXIT_PRECONDITION,
+  CapabilityAdvisory as PreflightCapabilityAdvisory,
+} from "@melodic-software/command-runtime/preflight";
+
 export type SandboxMode = "read-only" | "workspace-write" | "unsandboxed";
 export type SafeSandboxMode = "read-only" | "workspace-write";
 export type PromptDelivery = "stdin" | "arg-after-double-dash" | "flag";
@@ -135,21 +141,18 @@ export type AgentEvent =
   | { readonly kind: "result"; readonly text: string; readonly raw?: unknown }
   | { readonly kind: "raw"; readonly text: string; readonly raw?: unknown };
 
-export interface CapabilityAdvisory {
-  readonly code: "preferred_unavailable" | "workspace_isolation_unverified";
-  readonly preferred: string;
-  readonly fallback: string;
-  readonly reason: string;
-  readonly tradeOff: string;
-  readonly installHint: string;
-}
+export type CapabilityAdvisory =
+  | PreflightCapabilityAdvisory
+  | (Omit<PreflightCapabilityAdvisory, "code"> & {
+      readonly code: "workspace_isolation_unverified";
+    });
 
 export type HarnessCapabilityCheck =
   | {
       readonly ok: true;
       readonly harnessId: string;
       readonly binary: string;
-      readonly mode: "required_fail_fast";
+      readonly mode: Extract<CapabilityMode, "required_fail_fast">;
       readonly resolvedPath: string;
       readonly version?: string | undefined;
       readonly streamFormat: StreamFormat;
@@ -159,8 +162,8 @@ export type HarnessCapabilityCheck =
       readonly ok: false;
       readonly harnessId: string;
       readonly binary: string;
-      readonly mode: "required_fail_fast";
-      readonly exitCode: 2;
+      readonly mode: Extract<CapabilityMode, "required_fail_fast">;
+      readonly exitCode: typeof EXIT_PRECONDITION;
       readonly reason: string;
       readonly installHint: string;
       readonly advisories: readonly CapabilityAdvisory[];
