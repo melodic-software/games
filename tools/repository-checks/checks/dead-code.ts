@@ -32,7 +32,7 @@ export async function checkDeadCode(
   }
   const { status, output, errors, isMissing } = await runProgram(
     process.execPath,
-    // Why: the cache of knip 6.58 keeps its answer when a built file appears or disappears.
+    // Why: the cache of knip 6.58 keeps "unresolved" after the settings that resolve the import appear.
     [knipEntry, "--no-progress"],
     { cwd: root },
   );
@@ -42,7 +42,7 @@ export async function checkDeadCode(
     report.refuse(
       "Dead code",
       `is what knip found:\n${output.trim()}`,
-      "Delete what nothing uses. If something does use it, name that entry in knip.json.",
+      "Delete what nothing uses. If something does use it, name that entry in knip.json",
     );
   } else if (status !== 0) {
     report.refuse(
