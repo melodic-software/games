@@ -98,7 +98,10 @@ export function openDesk({
     fileLimits,
     ...(pictureGaps !== undefined && { pictureGaps }),
   };
-  const panel = openPanel(slices.flatMap((slice) => slice(desk)));
+  const panel = openPanel(
+    slices.flatMap((slice) => slice(desk)),
+    (window, change) => void session.set(`windows.${window}`, change).catch(() => undefined),
+  );
   const editor = openEditor(desk, { panel: panel.node, nodeOfCallout });
   const late = openLateWords((last, words) => {
     const isGone = view && contentOf(newestSent(view.state, last.item)) === contentOf(last.item);
@@ -203,7 +206,7 @@ export function openDesk({
   return {
     show(next: View): void {
       if (!view) {
-        root.append(panel.node, editor.node, late.node);
+        root.append(panel.node, panel.signs, editor.node, late.node);
       }
       const wasDisconnected = view?.isDisconnected;
       view = next;
@@ -255,12 +258,16 @@ export function openDesk({
     drafts,
     focus: panel.focus,
     panel: panel.node,
+    startPanelAt: panel.startAt,
     editor: editor.node,
     placeEditor: editor.place,
     unfold: panel.unfold,
     letsGo: late.letsGo,
     undoesByKey: undoByKey(root, drafts),
-    stop: editor.stop,
+    stop(): void {
+      editor.stop();
+      panel.stop();
+    },
   };
 }
 

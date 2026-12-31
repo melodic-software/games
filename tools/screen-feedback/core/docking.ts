@@ -1,0 +1,120 @@
+import type { WindowPlacement } from "./generated/feedback-settings.ts";
+import type { Box, Point } from "./shapes.ts";
+
+export type Place = NonNullable<WindowPlacement["place"]>;
+type Corner = Extract<Place, `${string}-${string}`>;
+type Side = "left" | "right" | "bottom";
+export const corners = [
+  "bottom-right",
+  "bottom-left",
+  "top-right",
+  "top-left",
+] as const satisfies readonly Corner[];
+export const sides = ["left", "right", "bottom"] as const satisfies readonly Side[];
+export const isSide = (place: Place): place is Side => sides.some((side) => side === place);
+
+export const gap = 12;
+const nearEdge = 28;
+const nearEndOfEdge = 130;
+const nearPlace = 56;
+const beginsAfter = 4;
+const leavesSideAfter = 24;
+const comesLooseBy = 48;
+
+export const beginsDrag = (from: Place, by: Point): boolean =>
+  Math.hypot(by.x, by.y) > (isSide(from) ? leavesSideAfter : beginsAfter);
+
+function distancesFromEdges({ x, y }: Point, room: Box) {
+  return {
+    left: x - room.x,
+    right: room.x + room.width - x,
+    top: y - room.y,
+    bottom: room.y + room.height - y,
+  };
+}
+type EdgeAcross = "left" | "right";
+type EdgeDown = "top" | "bottom";
+const edgesOf = (corner: Corner) => corner.split("-") as [EdgeDown, EdgeAcross];
+
+export interface Drag {
+  readonly hand: Point;
+  readonly box: Box;
+  readonly room: Box;
+  readonly places: readonly Place[];
+}
+export function landing({ hand, box, room, places }: Drag): Place {
+  const away = distancesFromEdges(hand, room);
+  const endAcross = Math.min(nearEndOfEdge, room.width / 4);
+  const endDown = Math.min(nearEndOfEdge, room.height / 4);
+  const start = distancesFromEdges(box, room);
+  const end = distancesFromEdges({ x: box.x + box.width, y: box.y + box.height }, room);
+  const ofBox = { left: start.left, top: start.top, right: end.right, bottom: end.bottom };
+
+  const meansCorner = (corner: Corner): boolean => {
+    const [down, across] = edgesOf(corner);
+    const isAtSide = away[across] < nearEdge && away[down] < endDown;
+    const isAtFoot = down === "bottom" && away.bottom < nearEdge && away[across] < endAcross;
+    return isAtSide || isAtFoot;
+  };
+  const isBesideCorner = (corner: Corner): boolean => {
+    const [down, across] = edgesOf(corner);
+    return Math.hypot(ofBox[across] - gap, ofBox[down] - gap) < nearPlace;
+  };
+  const meant: readonly Place[] = [
+    ...corners.filter(meansCorner),
+    ...sides.filter((side) => away[side] < nearEdge),
+    ...corners.filter(isBesideCorner),
+  ];
+  return meant.find((place) => places.includes(place)) ?? "loose";
+}
+
+export function comeLoose(from: Place, { x, y }: Point): WindowPlacement {
+  const at = { x: Math.round(x), y: Math.round(y) };
+  return { place: "loose", ...at, ...(from !== "loose" && { lastPlace: from }) };
+}
+export const dockAt = (place: Exclude<Place, "loose">): WindowPlacement => ({
+  place,
+  ...(isSide(place) && { isFolded: false }),
+});
+export function towardsMiddle(box: Box, room: Box): Point {
+  const isAtRight = box.x + box.width / 2 > room.x + room.width / 2;
+  const isAtBottom = box.y + box.height / 2 > room.y + room.height / 2;
+  return {
+    x: box.x + (isAtRight ? -comesLooseBy : comesLooseBy),
+    y: box.y + (isAtBottom ? -comesLooseBy : comesLooseBy),
+  };
+}
+export const keptInside = (at: Point, { width, height }: Box, room: Box): Point => ({
+  x: Math.max(room.x, Math.min(at.x, room.x + room.width - width)),
+  y: Math.max(room.y, Math.min(at.y, room.y + room.height - height)),
+});
+
+export interface Edge {
+  readonly across: -1 | 0 | 1;
+  readonly down: -1 | 0 | 1;
+}
+export const pulled = (box: Box, { across, down }: Edge, by: Point): Box => ({
+  x: across < 0 ? box.x + by.x : box.x,
+  y: down < 0 ? box.y + by.y : box.y,
+  width: box.width + across * by.x,
+  height: box.height + down * by.y,
+});
+export type Form = Place | "sheet";
+const heightNames: Partial<Record<Form, "bottomHeight" | "sheetHeight">> = {
+  bottom: "bottomHeight",
+  sheet: "sheetHeight",
+};
+export function sizeToKeep(
+  form: Form,
+  { x, y, width, height }: Box,
+  { across, down }: Edge,
+  unit: number,
+): WindowPlacement {
+  const inUnits = (pixels: number): number => Math.round((10 * pixels) / unit) / 10;
+  const isAtSide = form === "left" || form === "right";
+  return {
+    ...(across !== 0 && { [isAtSide ? "sideWidth" : "width"]: inUnits(width) }),
+    ...(down !== 0 && { [heightNames[form] ?? "height"]: inUnits(height) }),
+    ...(form === "loose" && { x: Math.round(x), y: Math.round(y) }),
+  };
+}

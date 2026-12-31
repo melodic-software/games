@@ -76,7 +76,7 @@ export interface Ways {
 
 const look = {
   name: "tool",
-  parts: partStyles,
+  parts: [...partStyles, new URL("./dock/dock.css", import.meta.url)],
   own: new URL("./desk/desk.css", import.meta.url),
 } as const;
 const tools: readonly Tool[] = [...drawingTools, aboutTool];
@@ -430,6 +430,7 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
       sheet: host.theme,
       levers: valuesAtStart,
       read(next) {
+        desk?.startPanelAt(next.isFromRight ? "bottom-left" : "bottom-right");
         if (!isOutermost && JSON.stringify(next) !== JSON.stringify(style)) {
           style = next;
           passStyle();

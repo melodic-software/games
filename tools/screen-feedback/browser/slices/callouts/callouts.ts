@@ -160,6 +160,7 @@ export function openCallouts({ host, panel, editor, comment, goTo, moved }: Give
   let besideCount: Taken = { used: [], panels: [] };
   const editorSize = new ResizeObserver(() => putCount());
   const editorPlace = new MutationObserver(() => putCount());
+  const panelPlace = new MutationObserver(() => place());
 
   function draw(callout: Callout, index: number): Shown {
     const { id } = callout;
@@ -562,6 +563,7 @@ export function openCallouts({ host, panel, editor, comment, goTo, moved }: Give
     newSize.disconnect();
     editorSize.disconnect();
     editorPlace.disconnect();
+    panelPlace.disconnect();
   }
   function announce(words: string): void {
     clearTimeout(telling);
@@ -613,6 +615,7 @@ export function openCallouts({ host, panel, editor, comment, goTo, moved }: Give
         newSize.observe(panel);
         editorSize.observe(editor);
         editorPlace.observe(editor, { attributeFilter: ["style"] });
+        panelPlace.observe(panel, { attributeFilter: ["style", "data-place"] });
         for (const { card } of shown) {
           newSize.observe(card);
         }

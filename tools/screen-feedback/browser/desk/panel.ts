@@ -1,11 +1,17 @@
 import { make, quietKey, setLatched } from "@melodic-software/design-system";
 
+import type { WindowPlacement } from "../../core/generated/feedback-settings.ts";
+import { openDock } from "../dock/dock.ts";
+import { placeKey } from "../dock/place-key.ts";
 import type { Contribution, PanelWindow, View } from "../slice.ts";
 import { word } from "../strings.ts";
 
-const narrow = "(width < 480px)";
+const name = "panel";
 
-export function openPanel(parts: readonly Contribution[]) {
+export function openPanel(
+  parts: readonly Contribution[],
+  keepPlacement: (window: string, change: WindowPlacement) => void,
+) {
   const windows = parts.filter((part) => part.place === "window");
   const keys = new Map<Contribution, HTMLButtonElement>(
     windows.flatMap((one) => (one.atFirst === "closed" ? [[one, keyOf(one)]] : [])),
@@ -18,7 +24,14 @@ export function openPanel(parts: readonly Contribution[]) {
     part.place === "window" ? (keys.get(part) ?? []) : part.node,
   );
   const fold = quietKey({ words: "", icon: "down", name: word("panel.fold") }, () =>
-    setFolded(!node.hasAttribute("data-folded")),
+    dock.fold(!dock.isFolded()),
+  );
+  const place = placeKey({ at: () => dock.at(), goTo: (next) => dock.goTo(next) });
+  const handle = make(
+    "div",
+    { class: "name grip", title: word("panel.move") },
+    make("h2", { class: "title" }, word("panel.title")),
+    ...nodesAt("header"),
   );
   const node = make(
     "section",
@@ -26,18 +39,9 @@ export function openPanel(parts: readonly Contribution[]) {
       class: "desk panel takes-hands",
       role: "region",
       "aria-label": word("panel.title"),
+      "aria-description": word("panel.keys"),
     },
-    make(
-      "header",
-      {},
-      make(
-        "div",
-        { class: "name" },
-        make("h2", { class: "title" }, word("panel.title")),
-        ...nodesAt("header"),
-      ),
-      make("div", { class: "keys" }, ...keysOfPanel, fold),
-    ),
+    make("header", {}, handle, make("div", { class: "keys" }, ...keysOfPanel, place.key, fold)),
     make("div", { class: "foldable" }, ...nodesAt("body", "window")),
     make("footer", {}, ...nodesAt("footer")),
   );
@@ -79,23 +83,30 @@ export function openPanel(parts: readonly Contribution[]) {
       }
     }
   }
-  function setFolded(isFolded: boolean): void {
-    node.toggleAttribute("data-folded", isFolded);
+  function nameKeys(isFolded: boolean): void {
     fold.ariaExpanded = String(!isFolded);
     fold.ariaLabel = word(isFolded ? "panel.unfold" : "panel.fold");
     fold.title = fold.ariaLabel;
   }
-  setFolded(matchMedia(narrow).matches);
+  const dock = openDock({
+    node,
+    handle,
+    keep: (change) => keepPlacement(name, change),
+    dressed({ place: at, isFolded }) {
+      nameKeys(isFolded);
+      place.show(at);
+    },
+  });
   return {
     node,
+    signs: dock.signs,
     openWindow,
-    unfold: () => setFolded(false),
-    focus(): void {
-      node.tabIndex = -1;
-      node.focus();
-      node.addEventListener("blur", () => node.removeAttribute("tabindex"), { once: true });
-    },
+    unfold: dock.unfoldForNow,
+    startAt: dock.startAt,
+    stop: dock.stop,
+    focus: () => node.focus(),
     show(view: View): void {
+      dock.show(view.settings.windows[name]);
       for (const part of parts) {
         part.show(view);
       }

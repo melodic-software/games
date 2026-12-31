@@ -105,6 +105,7 @@ export function openEditor(desk: Desk, { panel, nodeOfCallout }: Around) {
   let shown: View | undefined;
   let drawn = "";
   const newSize = new ResizeObserver(() => place());
+  const newPlace = new MutationObserver(() => place());
   let putByPerson: { left: number; top: number } | undefined;
   let lastDown = 0;
   followDrag(title, {
@@ -234,6 +235,7 @@ export function openEditor(desk: Desk, { panel, nodeOfCallout }: Around) {
 
   function stop(): void {
     newSize.disconnect();
+    newPlace.disconnect();
     removeEventListener("resize", place);
   }
 
@@ -251,6 +253,7 @@ export function openEditor(desk: Desk, { panel, nodeOfCallout }: Around) {
       showComment(view, draft.item);
       newSize.observe(node);
       newSize.observe(panel);
+      newPlace.observe(panel, { attributeFilter: ["style", "data-place"] });
       addEventListener("resize", place);
     } else {
       putByPerson = undefined;

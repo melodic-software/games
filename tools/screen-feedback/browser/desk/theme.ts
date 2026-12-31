@@ -17,8 +17,6 @@ function schemeSeen({ ground }: PageStyle, isPicture: boolean): Scheme {
   return isPicture || !isLight ? "dark" : "light";
 }
 
-const onTheLeft = `@media (width >= 480px) { ${rule(".desk", { right: "auto", left: "12px" })} }`;
-
 interface Given {
   readonly host: HTMLElement;
   readonly root: ShadowRoot;
@@ -52,10 +50,9 @@ export function openTheme({ host, root, sheet, levers: first, read, signal }: Gi
     const style = inFrame ?? here;
     const lines = lookOn({ style, scheme: schemeSeen(style, isPicture), grounds }, levers);
     const ofHost = rule(":host", { ...lines, zoom: `${1 / zoomAround} !important` });
-    const next = `${ofHost}\n${style.isFromRight ? onTheLeft : ""}`;
-    if (next !== worn) {
-      worn = next;
-      sheet.replaceSync(next);
+    if (ofHost !== worn) {
+      worn = ofHost;
+      sheet.replaceSync(ofHost);
     }
     read(here);
   }
