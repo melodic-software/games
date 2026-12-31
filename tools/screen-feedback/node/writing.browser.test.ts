@@ -6,9 +6,9 @@ import { findNewestChromium } from "@melodic-software/browser-launcher/newest-ch
 import type { Page } from "playwright-core";
 
 import { newIdAlsoOnPlainHttp, newReply } from "../core/annotation.ts";
-import type { Fact } from "../core/generated/feedback-log.ts";
+import type { LogEvent } from "../core/generated/feedback-log.ts";
 import { limits } from "../core/limits.ts";
-import { withWords } from "../core/words.ts";
+import { withText } from "../core/text.ts";
 import { type Loop, openLoop, openWholeLoop } from "./fixtures/loop.ts";
 import { type Person, personAt } from "./fixtures/person.ts";
 import { heardBy } from "./fixtures/places.ts";
@@ -325,7 +325,7 @@ test("what is written while nobody can keep it is not lost", inBrowser, async ()
   await person.seesNoLonger("Add");
   const [{ comments }] = (await run(["listen"])).answer.batches;
   assert.deepEqual(
-    comments.map((one: { words: string }) => one.words),
+    comments.map((one: { text: string }) => one.text),
     ["Before and after"],
   );
   assert.equal(await isHeld(), false);
@@ -345,7 +345,7 @@ test("a program that slept keeps what was written meanwhile", inBrowser, async (
   await person.sees("Not sent");
   await person.press("Send all");
   await person.sees("Sent");
-  assert.equal((await run(["comments"])).answer.comments[0].words, "Good morning");
+  assert.equal((await run(["comments"])).answer.comments[0].text, "Good morning");
 });
 
 test("the editor stays in a window that gets smaller", inBrowser, async () => {
@@ -449,7 +449,7 @@ test(
   async () => {
     await using cleanUp = new AsyncDisposableStack();
     const loop = await openLoop(cleanUp, [
-      withWords(newReply(newIdAlsoOnPlainHttp()), "Half a reply"),
+      withText(newReply(newIdAlsoOnPlainHttp()), "Half a reply"),
     ]);
     const page = await loop.open("/page");
     const person = await personAt(page);
@@ -459,7 +459,7 @@ test(
     await person.press("Send all");
     await person.seesNoKey("Send all");
     const wordsNow = async (): Promise<string[]> =>
-      (await loop.run(["comments"])).answer.comments.map(({ words }: { words: string }) => words);
+      (await loop.run(["comments"])).answer.comments.map(({ text }: { text: string }) => text);
     assert.deepEqual(await wordsNow(), ["Another one"]);
 
     await person.press("New comment");
@@ -482,9 +482,9 @@ test("a comment that is withdrawn takes no reply", inBrowser, async () => {
   await person.sees("Not sent");
   const [before, after] = ["before", "after"].map((name) => join(loop.folder, name));
   assert.ok(before && after);
-  await loop.ask({ word: "export", to: before });
-  const facts = readLog(before);
-  const [first] = facts;
+  await loop.ask({ word: "export", output: before });
+  const events = readLog(before);
+  const [first] = events;
   assert.ok(first?.type === "sent");
   const { batch } = first;
   const [item] = batch.first.items;
@@ -494,11 +494,11 @@ test("a comment that is withdrawn takes no reply", inBrowser, async () => {
     items: [{ ...item, modified: created, "sf:status": "withdrawn" }],
   };
   writeLog(after, [
-    ...facts,
+    ...events,
     {
       type: "sent",
       batch: { ...batch, id: newIdAlsoOnPlainHttp(), created, first: withdrawal },
-    } as Fact,
+    } as LogEvent,
   ]);
   await loop.ask({ word: "import", from: after });
 
@@ -533,7 +533,7 @@ test("with the keyboard alone, the focus never leaves the tool", inBrowser, asyn
   await page.keyboard.press("Control+Enter");
   await enter("1", "Reply");
   await person.goToKey('Withdraw "Twice');
-  await loop.ask({ word: "working", words: "Reading" });
+  await loop.ask({ word: "progress", text: "Reading" });
   await person.sees("Reading");
   assert.equal(await person.focused(), 'Withdraw "Twice"');
   await enter('Withdraw "Twice', "Reply");
@@ -560,7 +560,7 @@ test("the agent is told when the page hears what is typed", inBrowser, async () 
   assert.equal((await run(["comments"])).answer.limit, undefined);
   const [popup] = await Promise.all([
     first.waitForEvent("popup"),
-    first.evaluate((address) => void window.open(address), `${site}/trap`),
+    first.evaluate((url) => void window.open(url), `${site}/trap`),
   ]);
   await popup.waitForSelector("[data-screen-feedback]");
   const person = await personAt(popup);
@@ -576,7 +576,7 @@ test("the next page opens in the tab that was used last", inBrowser, async () =>
   const first = await open("/page");
   const [popup] = await Promise.all([
     first.waitForEvent("popup"),
-    first.evaluate((address) => void window.open(address), `${site}/long`),
+    first.evaluate((url) => void window.open(url), `${site}/long`),
   ]);
   await popup.waitForSelector("[data-screen-feedback]");
   await run(["open", `${site}/next`]);

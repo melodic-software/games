@@ -2,13 +2,13 @@ import type { AgentSession } from "./contracts.ts";
 import type { WaitingBatch } from "./query.ts";
 
 export type Arrival =
-  | { readonly is: "taken"; readonly hasLeftOut?: boolean }
-  | { readonly is: "refused" }
-  | { readonly is: "unknown" }
-  | { readonly is: "denied" }
-  | { readonly is: "full"; readonly until?: string };
-type Trouble = Exclude<Arrival, { readonly is: "taken" | "refused" }>;
-type Full = Extract<Arrival, { readonly is: "full" }>;
+  | { readonly status: "accepted"; readonly hasLeftOut?: boolean }
+  | { readonly status: "refused" }
+  | { readonly status: "unknown" }
+  | { readonly status: "unauthorized" }
+  | { readonly status: "rate-limited"; readonly retryAfter?: string };
+type Trouble = Exclude<Arrival, { readonly status: "accepted" | "refused" }>;
+type RateLimited = Extract<Arrival, { readonly status: "rate-limited" }>;
 
 export const patienceMilliseconds = 30_000;
 /** "send" settles within the 30 seconds of patienceMilliseconds. After that the batch is sent again. */
@@ -45,32 +45,32 @@ export function openDeliveries({ agent, delivery, onTheWay, alone, changed }: Gi
   const sentHere = new Map<string, Promise<Trouble | undefined>>();
   let last: Promise<void> = Promise.resolve();
   let next: Promise<void> | undefined;
-  let full: Full | undefined;
+  let limited: RateLimited | undefined;
   let goingOn: ReturnType<typeof setTimeout> | undefined;
 
   const isAskedToWait = (): boolean =>
-    full?.until !== undefined && Date.parse(full.until) > Date.now();
+    limited?.retryAfter !== undefined && Date.parse(limited.retryAfter) > Date.now();
   const sentElsewhere = ({ id }: WaitingBatch): boolean =>
     !sentHere.has(id) && onTheWay.until(id) !== undefined;
 
   async function settle({ id }: WaitingBatch, arriving: Promise<Arrival>) {
     try {
       const arrival = await arriving;
-      if (arrival.is === "taken") {
+      if (arrival.status === "accepted") {
         if (arrival.hasLeftOut) {
           incomplete.add(id);
         }
         await agent.acknowledge(id);
         return undefined;
       }
-      if (arrival.is === "refused") {
+      if (arrival.status === "refused") {
         refused.add(id);
         return undefined;
       }
-      full = arrival.is === "full" ? arrival : full;
+      limited = arrival.status === "rate-limited" ? arrival : limited;
       return arrival;
     } catch {
-      return { is: "unknown" } as const;
+      return { status: "unknown" } as const;
     } finally {
       onTheWay.end(id);
       sentHere.delete(id);
@@ -99,22 +99,22 @@ export function openDeliveries({ agent, delivery, onTheWay, alone, changed }: Gi
         return undefined;
       }
       if (isAskedToWait()) {
-        return full;
+        return limited;
       }
       const trouble = await (sentHere.get(batch.id) ?? send(batch));
       if (trouble) {
         const others = await Promise.all(sentHere.values());
-        return others.find((one) => one?.is === "full") ?? trouble;
+        return others.find((one) => one?.status === "rate-limited") ?? trouble;
       }
     }
   }
   async function deliver(): Promise<void> {
     clearTimeout(goingOn);
-    const trouble = await alone(sendAll).catch((): Trouble => ({ is: "unknown" }));
-    full = trouble?.is === "full" ? trouble : undefined;
+    const trouble = await alone(sendAll).catch((): Trouble => ({ status: "unknown" }));
+    limited = trouble?.status === "rate-limited" ? trouble : undefined;
     const elsewhere = agent.waiting().filter(sentElsewhere);
     const times = [
-      ...(full?.until === undefined ? [] : [Date.parse(full.until)]),
+      ...(limited?.retryAfter === undefined ? [] : [Date.parse(limited.retryAfter)]),
       ...elsewhere.flatMap(({ id }) => onTheWay.until(id) ?? []),
     ].filter((time) => time > Date.now());
     if (times.length > 0) {
@@ -143,7 +143,7 @@ export function openDeliveries({ agent, delivery, onTheWay, alone, changed }: Gi
       return deliverNext();
     },
     sendBeforeLeaving(): void {
-      if (full) {
+      if (limited) {
         return;
       }
       for (const batch of agent.waiting()) {

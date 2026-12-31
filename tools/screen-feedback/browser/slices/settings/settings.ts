@@ -44,7 +44,7 @@ export const settings =
     const back = quietKey(
       { words: word("settings.reset"), icon: "undo", help: word("settings.resetHelp") },
       () => {
-        for (const [name] of allRules.filter(([one]) => shown?.from[one] === "person")) {
+        for (const [name] of allRules.filter(([one]) => shown?.from[one] === "user")) {
           set(name, undefined);
         }
         openWindow(subject);
@@ -138,7 +138,7 @@ export const settings =
       }
       change();
       isHearing = false;
-      back.disabled = !Object.values(from).includes("person");
+      back.disabled = !Object.values(from).includes("user");
     }
     return {
       node,

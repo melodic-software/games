@@ -85,7 +85,7 @@ export interface Pointed extends WrittenPlace {
   readonly label?: string;
 }
 export interface Desk<Call extends keyof PanelCalls = keyof PanelCalls> {
-  readonly screen: { wear(address: string): void };
+  readonly screen: { wear(url: string): void };
   readonly session: Pick<PanelCalls, Call>;
   readonly drafts: Drafts;
   readonly files: Files;
@@ -99,7 +99,7 @@ export interface Desk<Call extends keyof PanelCalls = keyof PanelCalls> {
   offerCommentKinds(kinds: CommentKinds | undefined): void;
   readonly firstTool: Tool["name"];
   explain(error: unknown): string;
-  readonly isAnswered: boolean;
+  readonly hasReplies: boolean;
   readonly settingsOfNoUse: readonly SettingName[];
   readonly fileLimits: FileLimits | PictureLimits;
   readonly pictureGaps?: string;

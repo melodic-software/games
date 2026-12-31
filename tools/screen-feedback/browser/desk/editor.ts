@@ -13,9 +13,9 @@ import { isAboutRequest, type Thread, threadIdOf } from "../../core/log.ts";
 import { calloutsIn } from "../../core/own-targets.ts";
 import type { KnownComment } from "../../core/query.ts";
 import type { Box } from "../../core/shapes.ts";
-import { wordsOf } from "../../core/words.ts";
+import { textOf } from "../../core/text.ts";
 import { cap, quietKey } from "../keys.ts";
-import { nameOfMark, namesOfAnswered } from "../name-of-mark.ts";
+import { nameOfMark, namesOfCovered } from "../name-of-mark.ts";
 import { saidIn } from "../said-in.ts";
 import {
   type CalloutsOnPage,
@@ -197,7 +197,7 @@ export function openEditor(
     showNumber(known);
     const question = asksBack({ state }, item) ? word("editor.question") : "";
     say(title, comment ? nameOfMark(comment) : question);
-    say(answers, comment ? namesOfAnswered(comment, state) : "");
+    say(answers, comment ? namesOfCovered(comment, state) : "");
     answers.hidden = answers.textContent === "";
     const about = question || word("editor.new");
     node.ariaLabel = known ? word("editor.about", { number: known.number }) : about;
@@ -229,7 +229,7 @@ export function openEditor(
       ...messages.map((one) => {
         const row = drawMessage(showFiles)(one);
         const { box } = field;
-        const keys = known && one.by === "person" && keysOfSent(desk, known, { ...one, box });
+        const keys = known && one.by === "user" && keysOfSent(desk, known, { ...one, box });
         row.append(...(keys ? [keys] : []));
         return row;
       }),
@@ -311,10 +311,10 @@ const drawMessage =
       message.by === "agent"
         ? make("b", {}, word(`status.${message.item["sf:status"]}`))
         : undefined,
-      message.by === "person" ? saidIn(message.item) : wordsOf(message.item),
+      message.by === "user" ? saidIn(message.item) : textOf(message.item),
       filesOf(message),
-      message.by === "person" && message.item["sf:missing"]
-        ? make("p", { class: "told" }, missingIn(message.item["sf:missing"]))
+      message.by === "user" && message.item["sf:missingFiles"]
+        ? make("p", { class: "told" }, missingIn(message.item["sf:missingFiles"]))
         : undefined,
     );
 const missingIn = (names: readonly string[]): string =>

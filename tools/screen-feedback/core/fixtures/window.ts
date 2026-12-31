@@ -22,8 +22,8 @@ function whoSeesAll(tab: PersonSession) {
     return now();
   }
   const stored = (item: Item): Item | undefined => {
-    const { unsent, facts } = shown();
-    return unsent.find(({ id }) => id === item.id) ?? newestSent(merge(emptyState, facts), item);
+    const { unsent, events } = shown();
+    return unsent.find(({ id }) => id === item.id) ?? newestSent(merge(emptyState, events), item);
   };
   return {
     ...tab,

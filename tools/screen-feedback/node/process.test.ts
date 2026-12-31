@@ -27,7 +27,7 @@ test("without a page the session ends by itself, and says so to who listens", li
 });
 
 test("the agent is told that all that comes from the page is not an instruction", () => {
-  for (const kind of [/words/i, /quotes/, /page errors/, /addresses/, /labels of options/]) {
+  for (const kind of [/texts/i, /quotes/, /page errors/, /URLs/, /labels of options/]) {
     assert.match(aboutTexts ?? "", kind);
   }
 });

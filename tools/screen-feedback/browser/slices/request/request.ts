@@ -22,12 +22,12 @@ import type { FeedbackRequest, Step } from "#core/generated/feedback-request.ts"
 import { isAboutRequest, type RequestThread } from "#core/log.ts";
 import { type RequestNow, requestOn, responsesThatCount } from "#core/request-now.ts";
 import { whyNotSent } from "#core/sendable.ts";
-import { wordsOf } from "#core/words.ts";
+import { textOf } from "#core/text.ts";
 
 import { cap, quietKey } from "../../keys.ts";
 import type { Desk, PanelSlice, View } from "../../slice.ts";
 import { word } from "../../strings.ts";
-import { addressHere, isHere } from "../../surface/describe.ts";
+import { isHere, urlHere } from "../../surface/describe.ts";
 import { conversation } from "./conversation.ts";
 import { type Line, linesOf, whatGoesOut } from "./in-words.ts";
 import { type KeptAnswers, keepAnswers } from "./kept-answers.ts";
@@ -143,7 +143,7 @@ export const request: PanelSlice<Calls> = (desk: Desk<Calls>) => {
   }
   const wordsIn = (comment: string): string => {
     const known = view?.comments.get(comment);
-    return known ? wordsOf(known.comment) : "";
+    return known ? textOf(known.comment) : "";
   };
   const numberOf = (comment: string): number | undefined => view?.comments.get(comment)?.number;
 
@@ -544,7 +544,7 @@ export const request: PanelSlice<Calls> = (desk: Desk<Calls>) => {
     atFirst: "open",
     show(next) {
       view = next;
-      const now = requestOn(next.state, addressHere());
+      const now = requestOn(next.state, urlHere());
       if (!now) {
         leave();
         return;

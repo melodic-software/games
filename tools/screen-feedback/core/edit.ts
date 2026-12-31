@@ -1,6 +1,6 @@
 import { type Item, isResponse } from "./annotation.ts";
 import type { Comment, Reply, Response } from "./generated/feedback-log.ts";
-import { withWords, wordsOf } from "./words.ts";
+import { textOf, withText } from "./text.ts";
 
 export interface Edit<One extends Item = Comment | Reply> {
   readonly item: One;
@@ -20,10 +20,10 @@ const partsOfResponse = (item: Response): readonly unknown[] => [
 ];
 const partsOf = (item: Comment | Reply): readonly unknown[] => [
   item["sf:status"],
-  withWords(item, wordsOf(item)).body,
+  withText(item, textOf(item)).body,
   marksOf(item),
   item.target.map((one) => typeof one === "object" && one.state),
-  item["sf:missing"],
+  item["sf:missingFiles"],
   ...("sf:step" in item ? [item["sf:step"]] : []),
 ];
 export const marksOf = ({ target }: Comment | Reply): readonly unknown[] =>

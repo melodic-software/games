@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { once } from "node:events";
 import {
   lstatSync,
+  mkdirSync,
   mkdtempSync,
   readFileSync,
   renameSync,
@@ -10,7 +11,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { type TestContext, test } from "node:test";
 import { setTimeout } from "node:timers/promises";
 
@@ -21,7 +22,8 @@ function openIn(t: TestContext, begin: (path: string) => void = () => undefined)
   const folder = mkdtempSync(join(tmpdir(), "settings-"));
   t.after(() => rmSync(folder, { recursive: true, force: true }));
   process.env.XDG_CONFIG_HOME = join(folder, "config");
-  const path = join(folder, "screen-feedback.json");
+  const path = join(folder, ".screen-feedback", "settings.json");
+  mkdirSync(dirname(path));
   begin(path);
   const files = settingsFiles(folder);
   return { files, settings: openSettings(files), path };
@@ -34,7 +36,7 @@ test("a file in the middle of an edit changes nothing, and is not written over",
   writeFileSync(path, half);
   settings.readAgain();
   assert.equal(settings.now().now.font, "page");
-  assert.match(settings.mistakes().join(), /screen-feedback\.json is not an object in JSON/);
+  assert.match(settings.mistakes().join(), /settings\.json is not an object in JSON/);
   assert.throws(() => settings.set("repository", "textSize", 120), /Correct it first/);
   assert.equal(readFileSync(path, "utf8"), half);
 });

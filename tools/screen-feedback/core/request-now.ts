@@ -1,8 +1,8 @@
-import { pageAt } from "./address.ts";
 import { isResponse } from "./annotation.ts";
 import type { Request, Response } from "./generated/feedback-log.ts";
 import { isAboutRequest, type RequestThread, type State } from "./log.ts";
 import { type AnswerToRequest, newestAnswers } from "./response.ts";
+import { pageAt } from "./url.ts";
 
 export interface RequestNow {
   readonly request: Request;

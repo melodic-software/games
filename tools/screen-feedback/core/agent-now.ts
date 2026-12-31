@@ -1,11 +1,11 @@
 import type { Presence } from "./contracts.ts";
-import type { Fact } from "./generated/feedback-log.ts";
+import type { LogEvent } from "./generated/feedback-log.ts";
 import { type AnyThread, isAboutRequest, newestIn, newestOf, type State, statusOf } from "./log.ts";
 import { waitingBatches } from "./query.ts";
-import { wordsOf } from "./words.ts";
+import { textOf } from "./text.ts";
 
 export interface Step {
-  readonly words: string;
+  readonly text: string;
   readonly comment?: string;
 }
 export type AgentNow =
@@ -18,7 +18,7 @@ export type AgentNow =
 
 interface Known {
   readonly presence: Presence;
-  readonly facts: readonly Fact[];
+  readonly events: readonly LogEvent[];
   readonly state: State;
 }
 interface Busy {
@@ -29,15 +29,15 @@ interface Busy {
 export const minuteMilliseconds = 60_000;
 export const patienceMinutes = 5;
 
-const saidIn = (facts: readonly Fact[]): string[] =>
-  facts.flatMap((fact) => {
-    if (fact.type === "answered") {
-      return [fact.answer.created];
+const saidIn = (events: readonly LogEvent[]): string[] =>
+  events.flatMap((event) => {
+    if (event.type === "replied") {
+      return [event.reply.created];
     }
-    if (fact.type === "requested") {
-      return [fact.request.created];
+    if (event.type === "requested") {
+      return [event.request.created];
     }
-    return fact.type === "sent" ? [] : [fact.at];
+    return event.type === "sent" ? [] : [event.at];
   });
 
 function busyWith(thread: AnyThread): Busy[] {
@@ -46,10 +46,10 @@ function busyWith(thread: AnyThread): Busy[] {
   switch (statusOf(thread)) {
     case "in-progress":
       return newest?.by === "agent"
-        ? [{ at: newest.item.created, step: { words: wordsOf(newest.item), ...about } }]
+        ? [{ at: newest.item.created, step: { text: textOf(newest.item), ...about } }]
         : [];
     case "read":
-      return newest?.by === "person" ? [{ at: newest.readAt ?? "" }] : [];
+      return newest?.by === "user" ? [{ at: newest.readAt ?? "" }] : [];
     default:
       return [];
   }
@@ -58,7 +58,7 @@ function busyWith(thread: AnyThread): Busy[] {
 function busyNow({ presence: { step }, state }: Known): Busy | undefined {
   const all = [...state.threads.values()].flatMap(busyWith);
   if (step) {
-    all.push({ at: step.at, step: { words: step.words } });
+    all.push({ at: step.at, step: { text: step.text } });
   }
   const steps = all.filter((one) => one.step);
   return (steps.length > 0 ? steps : all)
@@ -67,9 +67,9 @@ function busyNow({ presence: { step }, state }: Known): Busy | undefined {
 }
 
 export function agentNow(known: Known, now: number): AgentNow {
-  const { presence, facts, state } = known;
+  const { presence, events, state } = known;
   const { isListening, lastHeard: lastActive } = presence;
-  const lastSaid = newestOf([...saidIn(facts), presence.step?.at ?? ""]);
+  const lastSaid = newestOf([...saidIn(events), presence.step?.at ?? ""]);
   const isFresh = now - Date.parse(lastSaid) < patienceMinutes * minuteMilliseconds;
   const busy = busyNow(known);
   if (busy?.step && isFresh) {

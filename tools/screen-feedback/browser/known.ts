@@ -10,7 +10,7 @@ type Change = Exclude<Push, { type: "session-state" }>;
 
 export const knownFrom = (sessionState: SessionState): Known => ({
   sessionState,
-  state: merge(emptyState, sessionState.facts),
+  state: merge(emptyState, sessionState.events),
 });
 export const knownAfter = ({ sessionState, state }: Known, push: Change): Known => ({
   sessionState: shownAfter(sessionState, push),
@@ -18,10 +18,10 @@ export const knownAfter = ({ sessionState, state }: Known, push: Change): Known 
 });
 function stateAfter(state: State, push: Change): State {
   switch (push.type) {
-    case "fact":
-      return merge(state, [push.fact]);
+    case "event":
+      return merge(state, [push.event]);
     case "replaced":
-      return merge(emptyState, push.facts);
+      return merge(emptyState, push.events);
     default:
       return state;
   }

@@ -2,7 +2,7 @@ import { make, say } from "@melodic-software/design-system";
 
 import type { Reply } from "#core/generated/feedback-log.ts";
 import type { RequestThread } from "#core/log.ts";
-import { wordsOf } from "#core/words.ts";
+import { textOf } from "#core/text.ts";
 
 import { quietKey } from "../../keys.ts";
 import type { Desk } from "../../slice.ts";
@@ -15,9 +15,9 @@ const row = (name: string, words: string, ...keys: HTMLElement[]): HTMLElement =
 
 const sentRow = (message: Messages[number]): HTMLElement[] => {
   if (message.by === "agent") {
-    return [row(word("thread.agent"), wordsOf(message.item))];
+    return [row(word("thread.agent"), textOf(message.item))];
   }
-  return "body" in message.item ? [row(word("request.asked"), wordsOf(message.item))] : [];
+  return "body" in message.item ? [row(word("request.asked"), textOf(message.item))] : [];
 };
 
 export function conversation({ drafts }: Pick<Desk, "drafts">) {
@@ -26,7 +26,7 @@ export function conversation({ drafts }: Pick<Desk, "drafts">) {
   const unsentRow = (item: Reply): HTMLElement =>
     row(
       word("status.unsent"),
-      wordsOf(item),
+      textOf(item),
       quietKey({ words: word("request.change"), help: word("request.reopenHelp") }, () =>
         drafts.begin({ item }),
       ),
@@ -38,7 +38,7 @@ export function conversation({ drafts }: Pick<Desk, "drafts">) {
       list.replaceChildren(...messages.flatMap(sentRow), ...unsent.map(unsentRow));
       list.hidden = list.childElementCount === 0;
       const last = messages.at(-1);
-      say(newest, last?.by === "agent" ? wordsOf(last.item) : "");
+      say(newest, last?.by === "agent" ? textOf(last.item) : "");
       newest.hidden = newest.textContent === "";
     },
   };

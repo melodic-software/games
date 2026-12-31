@@ -1,10 +1,10 @@
-import { isId, newIdAlsoOnPlainHttp } from "./annotation.ts";
+import { isId, namespace, newIdAlsoOnPlainHttp } from "./annotation.ts";
 import { claimOf } from "./callout.ts";
 import type { Callout, Comment, Target } from "./generated/feedback-log.ts";
 import { withName } from "./selectors.ts";
 
 type TargetHere = Omit<Target, "state">;
-export const toolSource = "urn:screen-feedback:tool";
+export const toolSource = `${namespace}tool`;
 
 export const aboutCallout = (callout: Callout, page: string): TargetHere => ({
   type: "SpecificResource",

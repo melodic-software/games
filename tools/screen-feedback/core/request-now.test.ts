@@ -4,25 +4,25 @@ import test from "node:test";
 import type { Item, Some } from "./annotation.ts";
 import {
   acknowledged,
-  answered,
   at,
   cards,
   comment,
   id,
   page,
+  replied,
   reply,
   requested,
   response,
   sent,
   withdrawn,
 } from "./fixtures/conversation.ts";
-import type { Fact } from "./generated/feedback-log.ts";
-import { batchToAnswer, emptyState, merge, type State } from "./log.ts";
+import type { LogEvent } from "./generated/feedback-log.ts";
+import { batchToReplyTo, emptyState, merge, type State } from "./log.ts";
 import { waitingBatches } from "./query.ts";
 import { requestOn, requestsNow } from "./request-now.ts";
 import type { AnswerToRequest } from "./response.ts";
 
-const after = (...facts: Fact[]): State => merge(emptyState, facts);
+const after = (...events: LogEvent[]): State => merge(emptyState, events);
 const asked = requested(1);
 const chosen = (answer: string): AnswerToRequest => ({ ask: "layout", answer });
 const tuned = (value: string, to: number): AnswerToRequest => ({
@@ -34,8 +34,8 @@ const answersAfter = (...batches: Some<Item>[]): readonly AnswerToRequest[] =>
 
 test("the newest request on a page takes the place of the one before, and both stay", () => {
   const other = "https://example.org/bays";
-  const facts = [asked, requested(2, "bays-1", other), requested(3, "cards-2", `${page}#top`)];
-  for (const order of [facts, facts.toReversed()]) {
+  const events = [asked, requested(2, "bays-1", other), requested(3, "cards-2", `${page}#top`)];
+  for (const order of [events, events.toReversed()]) {
     const state = after(...order);
     assert.equal(requestOn(state, page)?.request.id, id(3));
     assert.equal(requestOn(state, other)?.request.id, id(2));
@@ -101,31 +101,32 @@ test("the newest response says whether the person is through", () => {
 test("a newer version of a response wins, whichever batch brings it first", () => {
   const older = sent(10, response(2, 1, [chosen("table")]));
   const newer = sent(20, response(2, 1, [chosen("cards")], { modified: at(15) }));
-  for (const facts of [
+  for (const events of [
     [asked, older, newer],
     [asked, newer, older],
   ]) {
-    assert.deepEqual(nowIn(after(...facts)).answers, [chosen("cards")]);
+    assert.deepEqual(nowIn(after(...events)).answers, [chosen("cards")]);
   }
 });
 
-test("facts that are read in twice, in part or in another order give the same state", () => {
-  const facts = [
+test("events that are read in twice, in part or in another order give the same state", () => {
+  const events = [
     asked,
     sent(10, reply(2, 1)),
     acknowledged(10),
-    answered(11, { comment: 1, batch: 10 }, "done"),
+    replied(11, { comment: 1, batch: 10 }, "done"),
     requested(12, "cards-2"),
     sent(20, comment(5, "Here"), response(3, 1, [chosen("table")])),
     sent(30, response(4, 1, [chosen("cards")])),
     sent(40, { ...response(4, 1, [chosen("cards")]), ...withdrawn }),
   ];
-  const all = after(...facts);
-  assert.equal(merge(all, facts), all);
-  assert.equal(merge(all, facts.slice(0, 6)), all);
-  assert.deepEqual(merge(after(...facts.slice(0, 4)), facts), all);
-  const [begin, question, read, done, next, first, second, back] = facts as Some<Fact> & Fact[];
-  const otherwise = [next, begin, back, second, first, question, done, read] as Fact[];
+  const all = after(...events);
+  assert.equal(merge(all, events), all);
+  assert.equal(merge(all, events.slice(0, 6)), all);
+  assert.deepEqual(merge(after(...events.slice(0, 4)), events), all);
+  const [begin, question, read, done, next, first, second, back] = events as Some<LogEvent> &
+    LogEvent[];
+  const otherwise = [next, begin, back, second, first, question, done, read] as LogEvent[];
   assert.deepEqual(after(...otherwise), all);
 });
 
@@ -145,9 +146,9 @@ test("a receipt covers what its batch brought about a request", () => {
     waitingBatches(state).map((batch) => new Set(batch.items.map((item) => item.id))),
     [new Set([id(5), id(2), id(3)])],
   );
-  assert.throws(() => batchToAnswer(state, id(1)), { reason: "batch-not-acknowledged" });
+  assert.throws(() => batchToReplyTo(state, id(1)), { reason: "batch-not-acknowledged" });
   const read = merge(state, [acknowledged(10)]);
   assert.deepEqual(waitingBatches(read), []);
-  assert.equal(batchToAnswer(read, id(1)), id(10));
-  assert.throws(() => batchToAnswer(after(asked), id(1)), { reason: "nothing-said" });
+  assert.equal(batchToReplyTo(read, id(1)), id(10));
+  assert.throws(() => batchToReplyTo(after(asked), id(1)), { reason: "nothing-said" });
 });

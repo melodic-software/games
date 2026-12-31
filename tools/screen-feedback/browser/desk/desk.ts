@@ -7,8 +7,8 @@ import { isAboutRequest, newestSent, threadIdOf } from "../../core/log.ts";
 import { Refused } from "../../core/refused.ts";
 import { type Values, valuesAtStart } from "../../core/settings.ts";
 import type { Box } from "../../core/shapes.ts";
+import { textOf } from "../../core/text.ts";
 import type { DocumentSession, LeftBehind } from "../../core/wire.ts";
-import { wordsOf } from "../../core/words.ts";
 import { wordsForPerson } from "../refused-words.ts";
 import {
   type CalloutsOnPage,
@@ -35,7 +35,7 @@ const besideMark = 24;
 interface Given
   extends Pick<
     Desk,
-    "screen" | "firstTool" | "isAnswered" | "settingsOfNoUse" | "pictureGaps" | "pointAt"
+    "screen" | "firstTool" | "hasReplies" | "settingsOfNoUse" | "pictureGaps" | "pointAt"
   > {
   readonly files: Desk["fileLimits"];
   readonly root: ShadowRoot;
@@ -56,7 +56,7 @@ export function openDesk({
   nodeOfCallout,
   pointAt,
   firstTool,
-  isAnswered,
+  hasReplies: isAnswered,
   settingsOfNoUse,
   files: fileLimits,
   pictureGaps,
@@ -107,7 +107,7 @@ export function openDesk({
     },
     explain,
     firstTool,
-    isAnswered,
+    hasReplies: isAnswered,
     settingsOfNoUse,
     fileLimits,
     ...(pictureGaps !== undefined && { pictureGaps }),
@@ -122,7 +122,7 @@ export function openDesk({
     const isGone = view && contentOf(newestSent(view.state, last.item)) === contentOf(last.item);
     const item = isGone ? newReply(threadIdOf(last.item)) : last.item;
     drafts.begin({ ...last, item });
-    drafts.write(`${wordsOf(drafts.now()?.item ?? item)} ${words}`.trim());
+    drafts.write(`${textOf(drafts.now()?.item ?? item)} ${words}`.trim());
   });
   let written: Draft | undefined;
   keepPageWhenFilesDrop(root);
@@ -234,7 +234,7 @@ export function openDesk({
       draw(next);
       const item = drafts.now()?.item;
       if (item?.motivation === "replying" && isAboutNothing(item, next)) {
-        void (wordsOf(item).trim() === "" && drafts.close());
+        void (textOf(item).trim() === "" && drafts.close());
       }
     },
     resume(now: View, left: LeftBehind | undefined): void {

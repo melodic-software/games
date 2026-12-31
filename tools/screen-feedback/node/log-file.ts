@@ -3,7 +3,7 @@ import { join } from "node:path";
 
 import { Ajv2020 } from "ajv/dist/2020.js";
 
-import type { Fact, FeedbackLog } from "../core/generated/feedback-log.ts";
+import type { FeedbackLog, LogEvent } from "../core/generated/feedback-log.ts";
 import schema from "../schemas/feedback-log.schema.json" with { type: "json" };
 import requestSchema from "../schemas/feedback-request.schema.json" with { type: "json" };
 import responseSchema from "../schemas/feedback-response.schema.json" with { type: "json" };
@@ -12,12 +12,14 @@ const nameOfLog = "feedback-log.json";
 
 export class NotUsable extends Error {}
 
-export function writeLog(folder: string, facts: readonly Fact[]): void {
+const known = { format: "feedback-log", version: 1 } as const;
+
+export function writeLog(folder: string, events: readonly LogEvent[]): void {
   if (existsSync(folder) && !(statSync(folder).isDirectory() && readdirSync(folder).length === 0)) {
     throw new NotUsable(`"${folder}" is there already. Name a new folder.`);
   }
   mkdirSync(folder, { recursive: true });
-  const log: FeedbackLog = { format: "feedback-log", version: 1, facts: [...facts] };
+  const log: FeedbackLog = { ...known, events: [...events] };
   writeFileSync(join(folder, nameOfLog), `${JSON.stringify(log, undefined, 2)}\n`);
 }
 
@@ -44,10 +46,16 @@ function isPossible(time: string): boolean {
   );
 }
 
-export function readLog(path: string): readonly Fact[] {
+export function readLog(path: string): readonly LogEvent[] {
   const isFolder = statSync(path, { throwIfNoEntry: false })?.isDirectory();
   const file = isFolder ? join(path, nameOfLog) : path;
   const log = parsed(file);
+  const { format, version } = Object(log);
+  if (format === known.format && version !== known.version) {
+    throw new NotUsable(
+      `"${file}" is a feedback log of version ${JSON.stringify(version)}. This tool reads version ${known.version}. Nothing was read in.`,
+    );
+  }
   const checker = new Ajv2020({
     allowUnionTypes: true,
     verbose: true,
@@ -67,8 +75,8 @@ export function readLog(path: string): readonly Fact[] {
     }
     const { instancePath, message } = checker.errors?.[0] ?? {};
     throw new NotUsable(
-      `"${file}" is no feedback log of version 1: ${instancePath || "it"} ${message}.`,
+      `"${file}" is no feedback log of version ${known.version}: ${instancePath || "it"} ${message}.`,
     );
   }
-  return log.facts;
+  return log.events;
 }

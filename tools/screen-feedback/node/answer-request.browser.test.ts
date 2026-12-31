@@ -169,7 +169,7 @@ suite("answers to a request", { concurrency: 4 }, () => {
     await person.press("Change");
     await person.press("Send now");
     const [{ comments }] = (await ask({ word: "listen" })).batches;
-    assert.deepEqual([comments[0].kind, comments[0].words], ["change", "Too dark"]);
+    assert.deepEqual([comments[0].kind, comments[0].text], ["change", "Too dark"]);
   });
 
   test(
@@ -186,10 +186,10 @@ suite("answers to a request", { concurrency: 4 }, () => {
       assert.deepEqual(await responsesTo(stage), [
         { request: "start-screen-2", step: "look", question: "Which button?" },
       ]);
-      const words = "The one below the title";
+      const text = "The one below the title";
       const comment = "start-screen-2";
-      await ask({ word: "answer", answers: [{ comment, status: "done", words }] });
-      await person.sees(words);
+      await ask({ word: "reply", replies: [{ comment, status: "done", text }] });
+      await person.sees(text);
       await person.press("Approve");
       await person.sees("Goes out with");
     },

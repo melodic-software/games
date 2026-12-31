@@ -24,7 +24,7 @@ interface Told {
 const withoutIds = ({ about, target, arrowsFrom = [] }: Told): unknown => ({
   about,
   target: target.map(({ id: _own, ...target }) => target),
-  arrowsFrom: arrowsFrom.map(({ "sf:at": _at, ...from }) => from),
+  arrowsFrom: arrowsFrom.map(({ "sf:target": _at, ...from }) => from),
 });
 async function lastSent(person: Person, ask: Loop["ask"]): Promise<Told> {
   await person.seesNoLonger("Not sent");
@@ -94,7 +94,7 @@ suite("marks", { concurrency: 4 }, () => {
     const pathOf = ({ selector }: Pick<Target, "selector">): string | undefined =>
       selector?.find((one) => one.type === "CssSelector")?.value;
     const pairs = target.map((target) => [
-      pathOf(arrowsFrom.find((from) => from["sf:at"] === target.id) ?? {}),
+      pathOf(arrowsFrom.find((from) => from["sf:target"] === target.id) ?? {}),
       pathOf(target),
     ]);
     assert.deepEqual(pairs, [

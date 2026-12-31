@@ -1,9 +1,9 @@
-import { pageAt } from "./address.ts";
 import { isAround } from "./around.ts";
 import { originOf } from "./compose.ts";
 import type { Comment, Target } from "./generated/feedback-log.ts";
 import { coveredCallouts, coveredParts, ownKindOf } from "./own-targets.ts";
 import { readSelectors, type Selectors, thingsOf } from "./selectors.ts";
+import { pageAt } from "./url.ts";
 
 type Place = Pick<Target, "source" | "selector" | "scope" | "sf:covers">;
 

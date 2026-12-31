@@ -2,21 +2,21 @@ import { type Item, isResponse, newComment, newIdAlsoOnPlainHttp } from "./annot
 import { attachmentsOf } from "./files.ts";
 import type {
   Comment,
+  CommentText,
   Goal,
   Origin,
   Reply,
   Snapshot,
   Target,
-  Words,
 } from "./generated/feedback-log.ts";
 import { isResponseWorthSending } from "./response.ts";
 import { isRewording, rewordingsOf } from "./rewording.ts";
 import { readSelectors } from "./selectors.ts";
-import { wordsOf } from "./words.ts";
+import { textOf } from "./text.ts";
 
 export interface Mark {
   readonly target: Target & { readonly state?: Snapshot };
-  readonly about?: Goal | Origin | Words;
+  readonly about?: Goal | Origin | CommentText;
 }
 interface Joining {
   readonly isJoining: boolean;
@@ -27,9 +27,9 @@ export const hasMark = ({ target: [first] }: Comment): boolean => first.selector
 export const isOrigin = (one: Comment["body"][number]): one is Origin =>
   one.type === "SpecificResource" && one.purpose === "linking";
 export const originOf = ({ body }: Pick<Comment, "body">, target: Target): Origin | undefined =>
-  body.filter(isOrigin).find((one) => one["sf:at"] === target.id);
+  body.filter(isOrigin).find((one) => one["sf:target"] === target.id);
 const hasWords = (item: Comment | Reply): boolean =>
-  wordsOf(item).trim() !== "" || rewordingsOf(item).length > 0;
+  textOf(item).trim() !== "" || rewordingsOf(item).length > 0;
 export const saysSomething = (item: Comment | Reply): boolean =>
   hasWords(item) || attachmentsOf(item).length > 0;
 
@@ -40,7 +40,7 @@ function isDrawn(comment: Comment): boolean {
 export const isWorthKeeping = (item: Comment | Reply): boolean =>
   saysSomething(item) ||
   (item.motivation === "commenting" &&
-    (isDrawn(item) || (hasMark(item) && item["sf:missing"] !== undefined)));
+    (isDrawn(item) || (hasMark(item) && item["sf:missingFiles"] !== undefined)));
 
 const isSamePlace = (one: Target, other: Target): boolean =>
   JSON.stringify([one.source, one.scope, one.selector]) ===
@@ -89,7 +89,7 @@ export function withMarkChanged(comment: Comment, changed: Mark["target"]): Comm
   return { ...comment, target: withSnapshotsOnce([next(first), ...others.map(next)], comment) };
 }
 
-const isOfMark = (one: Comment["body"][number]): boolean => "sf:at" in one;
+const isOfMark = (one: Comment["body"][number]): boolean => "sf:target" in one;
 const marksById = (comment: Comment | undefined): ReadonlyMap<string, Target> =>
   new Map(comment?.target.filter(({ selector }) => selector).map((one) => [one.id, one]));
 const isSameMark = (one: Target, other: Target): boolean =>
@@ -133,12 +133,15 @@ export function withoutStep(now: Comment, { before, after }: MarkStep): Comment 
     return { ...without, target: page?.target ?? without.target };
   }
   const isBack = (one: Comment["body"][number]): boolean =>
-    "sf:at" in one && (isRemoved(one["sf:at"]) || (isChanged(one["sf:at"]) && !isRewording(one)));
+    "sf:target" in one &&
+    (isRemoved(one["sf:target"]) || (isChanged(one["sf:target"]) && !isRewording(one)));
   return {
     ...now,
     target: withSnapshotsOnce([first, ...others], ...(before ? [before] : []), now),
     body: [
-      ...now.body.filter((one) => !(isBack(one) || ("sf:at" in one && isAdded(one["sf:at"])))),
+      ...now.body.filter(
+        (one) => !(isBack(one) || ("sf:target" in one && isAdded(one["sf:target"]))),
+      ),
       ...(before?.body.filter(isBack) ?? []),
     ],
   };

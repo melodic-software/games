@@ -1,27 +1,27 @@
 import type { Item } from "./annotation.ts";
 import type { Storage } from "./contracts.ts";
 import { wholeOf } from "./files.ts";
-import type { Fact } from "./generated/feedback-log.ts";
+import type { LogEvent } from "./generated/feedback-log.ts";
 import type { SettingsPlace } from "./open-settings.ts";
 import type { Given } from "./settings.ts";
 import type { NumberedComment, Stored } from "./stored.ts";
 
 export function memoryStorage(): Storage {
-  const facts: Fact[] = [];
+  const events: LogEvent[] = [];
   const unsent = new Map<string, Item>();
   const numberedComments: NumberedComment[] = [];
   const files = new Map<string, Uint8Array>();
   return {
     load: async (): Promise<Stored> => ({
-      facts: [...facts],
+      events: [...events],
       unsent: [...unsent.values()],
       numberedComments: [...numberedComments],
     }),
     async append(more) {
-      facts.push(...more);
+      events.push(...more);
     },
     async clearLog() {
-      facts.length = 0;
+      events.length = 0;
     },
     async keep(item) {
       unsent.set(item.id, item);

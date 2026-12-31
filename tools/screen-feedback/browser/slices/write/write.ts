@@ -5,7 +5,7 @@ import { newComment, newIdAlsoOnPlainHttp } from "#core/annotation.ts";
 import { detailsList } from "../../desk/details-list.ts";
 import { isAboutPage, type PanelSlice } from "../../slice.ts";
 import { word } from "../../strings.ts";
-import { addressHere } from "../../surface/describe.ts";
+import { urlHere } from "../../surface/describe.ts";
 import { wordsField } from "../../words-field.ts";
 
 export const write: PanelSlice<"useTool"> = (desk) => {
@@ -15,7 +15,7 @@ export const write: PanelSlice<"useTool"> = (desk) => {
     hint: word("write.hint"),
     takes: isAboutPage,
     start: () =>
-      newComment({ type: "SpecificResource", id: newIdAlsoOnPlainHttp(), source: addressHere() }),
+      newComment({ type: "SpecificResource", id: newIdAlsoOnPlainHttp(), source: urlHere() }),
   });
   box.field.addEventListener("blur", () => {
     const draft = drafts.now();

@@ -3,11 +3,11 @@ import { type DBSchema, type IDBPTransaction, openDB } from "idb";
 import type { Item } from "../../core/annotation.ts";
 import type { Storage } from "../../core/contracts.ts";
 import { wholeOf } from "../../core/files.ts";
-import type { Fact } from "../../core/generated/feedback-log.ts";
+import type { LogEvent } from "../../core/generated/feedback-log.ts";
 import type { NumberedComment, Stored } from "../../core/stored.ts";
 
 interface Rows extends DBSchema {
-  readonly facts: { readonly key: number; readonly value: Fact };
+  readonly events: { readonly key: number; readonly value: LogEvent };
   readonly unsent: {
     readonly key: number;
     readonly value: Item;
@@ -26,9 +26,9 @@ interface KeptFile {
   readonly since: number;
 }
 const dayMilliseconds = 86_400_000;
-type Table = "facts" | "unsent" | "comments" | "counters";
+type Table = "events" | "unsent" | "comments" | "counters";
 type Writing = IDBPTransaction<Rows, Table[], "readwrite">;
-const tables: Table[] = ["facts", "unsent", "comments", "counters"];
+const tables: Table[] = ["events", "unsent", "comments", "counters"];
 
 export async function indexedDbStorage(
   name: string,
@@ -36,7 +36,7 @@ export async function indexedDbStorage(
 ): Promise<Storage & Disposable> {
   const database = await openDB<Rows>(name, 1, {
     upgrade(created) {
-      created.createObjectStore("facts", { autoIncrement: true });
+      created.createObjectStore("events", { autoIncrement: true });
       created
         .createObjectStore("unsent", { autoIncrement: true })
         .createIndex("id", "id", { unique: true });
@@ -56,14 +56,14 @@ export async function indexedDbStorage(
 
   async function load(): Promise<Stored> {
     const reading = database.transaction(tables);
-    const [facts, unsent, numberedComments, writes = 0] = await Promise.all([
-      reading.objectStore("facts").getAll(),
+    const [events, unsent, numberedComments, writes = 0] = await Promise.all([
+      reading.objectStore("events").getAll(),
       reading.objectStore("unsent").getAll(),
       reading.objectStore("comments").getAll(),
       reading.objectStore("counters").get("writes"),
     ]);
     knownWrites = writes;
-    return { facts, unsent, numberedComments };
+    return { events, unsent, numberedComments };
   }
   async function write(act: (writing: Writing) => Promise<unknown>): Promise<void> {
     const writing = database.transaction(tables, "readwrite", { durability: "strict" });
@@ -80,9 +80,11 @@ export async function indexedDbStorage(
 
   return {
     load,
-    append: (facts) =>
-      write((writing) => Promise.all(facts.map((fact) => writing.objectStore("facts").add(fact)))),
-    clearLog: () => write((writing) => writing.objectStore("facts").clear()),
+    append: (events) =>
+      write((writing) =>
+        Promise.all(events.map((event) => writing.objectStore("events").add(event))),
+      ),
+    clearLog: () => write((writing) => writing.objectStore("events").clear()),
     keep: (item) =>
       write(async (writing) => {
         const unsent = writing.objectStore("unsent");

@@ -13,7 +13,7 @@ test("the agent learns which steps point at nothing on the page", inBrowser, asy
   await using cleanUp = new AsyncDisposableStack();
   const { ask } = await stageAt(cleanUp, "/bays");
   const lost = await ask({ word: "ask", request: requestWith("approve", {}) });
-  assert.deepEqual(lost.missing, [{ step: "look", at: { selector: "#start" } }]);
+  assert.deepEqual(lost.notFound, [{ step: "look", at: { selector: "#start" } }]);
   assert.match(lost.note, /ask again/);
 
   const pointed = requestWith("approve", {
@@ -21,7 +21,7 @@ test("the agent learns which steps point at nothing on the page", inBrowser, asy
     id: "start-screen-3",
   });
   const found = await ask({ word: "ask", request: pointed });
-  assert.deepEqual([found.asked, found.missing], ["start-screen-3", undefined]);
+  assert.deepEqual([found.asked, found.notFound], ["start-screen-3", undefined]);
 
   const { requests } = await ask({ word: "comments" });
   assert.deepEqual(
@@ -46,6 +46,6 @@ test("what stands on a page to come is not looked for on this one", inBrowser, a
   assert.equal(missing, undefined);
   const request = requestWith("approve", {});
   const closed = await ask({ word: "ask", request, page: `${site}/next` });
-  assert.equal(closed.missing, undefined);
+  assert.equal(closed.notFound, undefined);
   assert.match(closed.note, /not open now/);
 });

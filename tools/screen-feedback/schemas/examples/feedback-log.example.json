@@ -1,9 +1,9 @@
 {
   "format": "feedback-log",
   "version": 1,
-  "facts": [
+  "events": [
     {
-      "type": "explained",
+      "type": "callouts-replaced",
       "page": "https://example.org/parcels",
       "at": "2026-12-30T12:00:00.000Z",
       "callouts": [
@@ -11,12 +11,23 @@
           "@context": [
             "http://www.w3.org/ns/anno.jsonld",
             {
-              "sf": "urn:screen-feedback:",
-              "sf:snapshot": { "@id": "urn:screen-feedback:snapshot", "@type": "@json" },
-              "sf:position": { "@id": "urn:screen-feedback:position", "@type": "@json" },
-              "sf:unmarked": { "@id": "urn:screen-feedback:unmarked", "@type": "@id" },
-              "sf:marked": { "@id": "urn:screen-feedback:marked", "@type": "@id" },
-              "sf:at": { "@id": "urn:screen-feedback:at", "@type": "@id" }
+              "sf": "https://melodicsoftware.com/ns/screen-feedback#",
+              "sf:snapshot": {
+                "@id": "https://melodicsoftware.com/ns/screen-feedback#snapshot",
+                "@type": "@json"
+              },
+              "sf:unmarked": {
+                "@id": "https://melodicsoftware.com/ns/screen-feedback#unmarked",
+                "@type": "@id"
+              },
+              "sf:marked": {
+                "@id": "https://melodicsoftware.com/ns/screen-feedback#marked",
+                "@type": "@id"
+              },
+              "sf:target": {
+                "@id": "https://melodicsoftware.com/ns/screen-feedback#target",
+                "@type": "@id"
+              }
             }
           ],
           "id": "urn:uuid:00000000-0000-4000-8000-000000000060",
@@ -47,15 +58,15 @@
               "type": "TextualBody",
               "purpose": "describing",
               "id": "urn:uuid:00000000-0000-4000-8000-000000000062",
-              "sf:name": "Measurement",
+              "label": "Measurement",
               "value": "A parcel changes its bay within one second.\nIn doubt: two people who move the same parcel."
             },
             {
               "type": "SpecificResource",
               "purpose": "linking",
               "source": "https://example.org/measurements",
-              "sf:name": "Measurements",
-              "sf:at": "urn:uuid:00000000-0000-4000-8000-000000000062"
+              "label": "Measurements",
+              "sf:target": "urn:uuid:00000000-0000-4000-8000-000000000062"
             }
           ]
         }
@@ -67,12 +78,23 @@
         "@context": [
           "http://www.w3.org/ns/anno.jsonld",
           {
-            "sf": "urn:screen-feedback:",
-            "sf:snapshot": { "@id": "urn:screen-feedback:snapshot", "@type": "@json" },
-            "sf:position": { "@id": "urn:screen-feedback:position", "@type": "@json" },
-            "sf:unmarked": { "@id": "urn:screen-feedback:unmarked", "@type": "@id" },
-            "sf:marked": { "@id": "urn:screen-feedback:marked", "@type": "@id" },
-            "sf:at": { "@id": "urn:screen-feedback:at", "@type": "@id" }
+            "sf": "https://melodicsoftware.com/ns/screen-feedback#",
+            "sf:snapshot": {
+              "@id": "https://melodicsoftware.com/ns/screen-feedback#snapshot",
+              "@type": "@json"
+            },
+            "sf:unmarked": {
+              "@id": "https://melodicsoftware.com/ns/screen-feedback#unmarked",
+              "@type": "@id"
+            },
+            "sf:marked": {
+              "@id": "https://melodicsoftware.com/ns/screen-feedback#marked",
+              "@type": "@id"
+            },
+            "sf:target": {
+              "@id": "https://melodicsoftware.com/ns/screen-feedback#target",
+              "@type": "@id"
+            }
           }
         ],
         "id": "urn:uuid:00000000-0000-4000-8000-000000000090",
@@ -89,12 +111,23 @@
               "@context": [
                 "http://www.w3.org/ns/anno.jsonld",
                 {
-                  "sf": "urn:screen-feedback:",
-                  "sf:snapshot": { "@id": "urn:screen-feedback:snapshot", "@type": "@json" },
-                  "sf:position": { "@id": "urn:screen-feedback:position", "@type": "@json" },
-                  "sf:unmarked": { "@id": "urn:screen-feedback:unmarked", "@type": "@id" },
-                  "sf:marked": { "@id": "urn:screen-feedback:marked", "@type": "@id" },
-                  "sf:at": { "@id": "urn:screen-feedback:at", "@type": "@id" }
+                  "sf": "https://melodicsoftware.com/ns/screen-feedback#",
+                  "sf:snapshot": {
+                    "@id": "https://melodicsoftware.com/ns/screen-feedback#snapshot",
+                    "@type": "@json"
+                  },
+                  "sf:unmarked": {
+                    "@id": "https://melodicsoftware.com/ns/screen-feedback#unmarked",
+                    "@type": "@id"
+                  },
+                  "sf:marked": {
+                    "@id": "https://melodicsoftware.com/ns/screen-feedback#marked",
+                    "@type": "@id"
+                  },
+                  "sf:target": {
+                    "@id": "https://melodicsoftware.com/ns/screen-feedback#target",
+                    "@type": "@id"
+                  }
                 }
               ],
               "id": "urn:uuid:00000000-0000-4000-8000-000000000001",
@@ -130,7 +163,7 @@
                     },
                     {
                       "type": "FragmentSelector",
-                      "conformsTo": "urn:screen-feedback:role",
+                      "conformsTo": "https://melodicsoftware.com/ns/screen-feedback#role",
                       "value": "role=button&name=Bay"
                     },
                     {
@@ -147,10 +180,10 @@
                     "sf:unmarked": "urn:uuid:00000000-0000-4000-8000-000000000071",
                     "sf:marked": "urn:uuid:00000000-0000-4000-8000-000000000072",
                     "sf:snapshot": {
-                      "address": "https://example.org/parcels",
-                      "window": { "width": 1280, "height": 800, "pixelRatio": 1 },
+                      "url": "https://example.org/parcels",
+                      "viewport": { "width": 1280, "height": 800, "pixelRatio": 1 },
                       "frame": {
-                        "address": "https://example.org/parcels/list",
+                        "url": "https://example.org/parcels/list",
                         "width": 1273,
                         "height": 600
                       },
@@ -158,7 +191,7 @@
                         {
                           "at": "2026-12-30T12:00:10.000Z",
                           "action": "open",
-                          "address": "https://example.org/parcels"
+                          "url": "https://example.org/parcels"
                         },
                         {
                           "at": "2026-12-30T12:00:20.000Z",
@@ -223,7 +256,7 @@
                         {
                           "at": "2026-12-30T12:00:51.000Z",
                           "method": "POST",
-                          "address": "https://example.org/parcels/save",
+                          "url": "https://example.org/parcels/save",
                           "status": 500
                         }
                       ],
@@ -233,18 +266,6 @@
                         "language": "en",
                         "colorScheme": "light",
                         "zoom": 100
-                      },
-                      "application": {
-                        "about": "weight: kilograms. A demonstration moves the parcels by itself.",
-                        "now": { "weight": 0.8 },
-                        "changes": [
-                          {
-                            "value": "weight",
-                            "from": 1.2,
-                            "to": 0.8,
-                            "at": "2026-12-30T12:00:55.000Z"
-                          }
-                        ]
                       }
                     }
                   },
@@ -291,14 +312,13 @@
                   "selector": [
                     {
                       "type": "FragmentSelector",
-                      "conformsTo": "urn:screen-feedback:object",
+                      "conformsTo": "https://melodicsoftware.com/ns/screen-feedback#object",
                       "value": "crate-1",
-                      "sf:name": "Crate"
+                      "label": "Crate"
                     }
                   ],
                   "id": "urn:uuid:00000000-0000-4000-8000-000000000033",
-                  "state": "urn:uuid:00000000-0000-4000-8000-000000000040",
-                  "sf:position": [1, 0, 2]
+                  "state": "urn:uuid:00000000-0000-4000-8000-000000000040"
                 }
               ],
               "body": [
@@ -311,7 +331,7 @@
                   "type": "TextualBody",
                   "purpose": "commenting",
                   "value": "here",
-                  "sf:at": "urn:uuid:00000000-0000-4000-8000-000000000032"
+                  "sf:target": "urn:uuid:00000000-0000-4000-8000-000000000032"
                 },
                 { "type": "TextualBody", "purpose": "classifying", "value": "fix" },
                 { "type": "TextualBody", "purpose": "assessing", "value": "revise" },
@@ -326,30 +346,27 @@
                   "purpose": "editing",
                   "value": "Bay D",
                   "format": "text/plain",
-                  "sf:at": "urn:uuid:00000000-0000-4000-8000-000000000031"
+                  "sf:target": "urn:uuid:00000000-0000-4000-8000-000000000031"
                 },
                 {
                   "type": "SpecificResource",
                   "source": "https://example.org/parcels",
                   "selector": [{ "type": "CssSelector", "value": "h1" }],
                   "purpose": "linking",
-                  "sf:at": "urn:uuid:00000000-0000-4000-8000-000000000032"
+                  "sf:target": "urn:uuid:00000000-0000-4000-8000-000000000032"
                 },
                 {
                   "type": "SpecificResource",
                   "source": "https://example.org/parcels",
                   "selector": [{ "type": "CssSelector", "value": "#yard" }],
                   "purpose": "editing",
-                  "sf:at": "urn:uuid:00000000-0000-4000-8000-000000000033",
-                  "sf:position": [4, 0, 2],
-                  "sf:way": "ground",
-                  "sf:distance": "3 m"
+                  "sf:target": "urn:uuid:00000000-0000-4000-8000-000000000033"
                 },
                 {
                   "type": "Image",
                   "id": "urn:uuid:00000000-0000-4000-8000-000000000070",
                   "format": "image/png",
-                  "sf:name": "sketch.png"
+                  "label": "sketch.png"
                 }
               ]
             },
@@ -357,12 +374,23 @@
               "@context": [
                 "http://www.w3.org/ns/anno.jsonld",
                 {
-                  "sf": "urn:screen-feedback:",
-                  "sf:snapshot": { "@id": "urn:screen-feedback:snapshot", "@type": "@json" },
-                  "sf:position": { "@id": "urn:screen-feedback:position", "@type": "@json" },
-                  "sf:unmarked": { "@id": "urn:screen-feedback:unmarked", "@type": "@id" },
-                  "sf:marked": { "@id": "urn:screen-feedback:marked", "@type": "@id" },
-                  "sf:at": { "@id": "urn:screen-feedback:at", "@type": "@id" }
+                  "sf": "https://melodicsoftware.com/ns/screen-feedback#",
+                  "sf:snapshot": {
+                    "@id": "https://melodicsoftware.com/ns/screen-feedback#snapshot",
+                    "@type": "@json"
+                  },
+                  "sf:unmarked": {
+                    "@id": "https://melodicsoftware.com/ns/screen-feedback#unmarked",
+                    "@type": "@id"
+                  },
+                  "sf:marked": {
+                    "@id": "https://melodicsoftware.com/ns/screen-feedback#marked",
+                    "@type": "@id"
+                  },
+                  "sf:target": {
+                    "@id": "https://melodicsoftware.com/ns/screen-feedback#target",
+                    "@type": "@id"
+                  }
                 }
               ],
               "id": "urn:uuid:00000000-0000-4000-8000-000000000002",
@@ -391,18 +419,29 @@
       "at": "2026-12-30T12:06:00.000Z"
     },
     {
-      "type": "answered",
+      "type": "replied",
       "batch": "urn:uuid:00000000-0000-4000-8000-000000000090",
-      "answer": {
+      "reply": {
         "@context": [
           "http://www.w3.org/ns/anno.jsonld",
           {
-            "sf": "urn:screen-feedback:",
-            "sf:snapshot": { "@id": "urn:screen-feedback:snapshot", "@type": "@json" },
-            "sf:position": { "@id": "urn:screen-feedback:position", "@type": "@json" },
-            "sf:unmarked": { "@id": "urn:screen-feedback:unmarked", "@type": "@id" },
-            "sf:marked": { "@id": "urn:screen-feedback:marked", "@type": "@id" },
-            "sf:at": { "@id": "urn:screen-feedback:at", "@type": "@id" }
+            "sf": "https://melodicsoftware.com/ns/screen-feedback#",
+            "sf:snapshot": {
+              "@id": "https://melodicsoftware.com/ns/screen-feedback#snapshot",
+              "@type": "@json"
+            },
+            "sf:unmarked": {
+              "@id": "https://melodicsoftware.com/ns/screen-feedback#unmarked",
+              "@type": "@id"
+            },
+            "sf:marked": {
+              "@id": "https://melodicsoftware.com/ns/screen-feedback#marked",
+              "@type": "@id"
+            },
+            "sf:target": {
+              "@id": "https://melodicsoftware.com/ns/screen-feedback#target",
+              "@type": "@id"
+            }
           }
         ],
         "id": "urn:uuid:00000000-0000-4000-8000-000000000050",
@@ -418,18 +457,29 @@
       }
     },
     {
-      "type": "answered",
+      "type": "replied",
       "batch": "urn:uuid:00000000-0000-4000-8000-000000000090",
-      "answer": {
+      "reply": {
         "@context": [
           "http://www.w3.org/ns/anno.jsonld",
           {
-            "sf": "urn:screen-feedback:",
-            "sf:snapshot": { "@id": "urn:screen-feedback:snapshot", "@type": "@json" },
-            "sf:position": { "@id": "urn:screen-feedback:position", "@type": "@json" },
-            "sf:unmarked": { "@id": "urn:screen-feedback:unmarked", "@type": "@id" },
-            "sf:marked": { "@id": "urn:screen-feedback:marked", "@type": "@id" },
-            "sf:at": { "@id": "urn:screen-feedback:at", "@type": "@id" }
+            "sf": "https://melodicsoftware.com/ns/screen-feedback#",
+            "sf:snapshot": {
+              "@id": "https://melodicsoftware.com/ns/screen-feedback#snapshot",
+              "@type": "@json"
+            },
+            "sf:unmarked": {
+              "@id": "https://melodicsoftware.com/ns/screen-feedback#unmarked",
+              "@type": "@id"
+            },
+            "sf:marked": {
+              "@id": "https://melodicsoftware.com/ns/screen-feedback#marked",
+              "@type": "@id"
+            },
+            "sf:target": {
+              "@id": "https://melodicsoftware.com/ns/screen-feedback#target",
+              "@type": "@id"
+            }
           }
         ],
         "id": "urn:uuid:00000000-0000-4000-8000-000000000051",
@@ -450,12 +500,23 @@
         "@context": [
           "http://www.w3.org/ns/anno.jsonld",
           {
-            "sf": "urn:screen-feedback:",
-            "sf:snapshot": { "@id": "urn:screen-feedback:snapshot", "@type": "@json" },
-            "sf:position": { "@id": "urn:screen-feedback:position", "@type": "@json" },
-            "sf:unmarked": { "@id": "urn:screen-feedback:unmarked", "@type": "@id" },
-            "sf:marked": { "@id": "urn:screen-feedback:marked", "@type": "@id" },
-            "sf:at": { "@id": "urn:screen-feedback:at", "@type": "@id" }
+            "sf": "https://melodicsoftware.com/ns/screen-feedback#",
+            "sf:snapshot": {
+              "@id": "https://melodicsoftware.com/ns/screen-feedback#snapshot",
+              "@type": "@json"
+            },
+            "sf:unmarked": {
+              "@id": "https://melodicsoftware.com/ns/screen-feedback#unmarked",
+              "@type": "@id"
+            },
+            "sf:marked": {
+              "@id": "https://melodicsoftware.com/ns/screen-feedback#marked",
+              "@type": "@id"
+            },
+            "sf:target": {
+              "@id": "https://melodicsoftware.com/ns/screen-feedback#target",
+              "@type": "@id"
+            }
           }
         ],
         "id": "urn:uuid:00000000-0000-4000-8000-000000000091",
@@ -472,12 +533,23 @@
               "@context": [
                 "http://www.w3.org/ns/anno.jsonld",
                 {
-                  "sf": "urn:screen-feedback:",
-                  "sf:snapshot": { "@id": "urn:screen-feedback:snapshot", "@type": "@json" },
-                  "sf:position": { "@id": "urn:screen-feedback:position", "@type": "@json" },
-                  "sf:unmarked": { "@id": "urn:screen-feedback:unmarked", "@type": "@id" },
-                  "sf:marked": { "@id": "urn:screen-feedback:marked", "@type": "@id" },
-                  "sf:at": { "@id": "urn:screen-feedback:at", "@type": "@id" }
+                  "sf": "https://melodicsoftware.com/ns/screen-feedback#",
+                  "sf:snapshot": {
+                    "@id": "https://melodicsoftware.com/ns/screen-feedback#snapshot",
+                    "@type": "@json"
+                  },
+                  "sf:unmarked": {
+                    "@id": "https://melodicsoftware.com/ns/screen-feedback#unmarked",
+                    "@type": "@id"
+                  },
+                  "sf:marked": {
+                    "@id": "https://melodicsoftware.com/ns/screen-feedback#marked",
+                    "@type": "@id"
+                  },
+                  "sf:target": {
+                    "@id": "https://melodicsoftware.com/ns/screen-feedback#target",
+                    "@type": "@id"
+                  }
                 }
               ],
               "id": "urn:uuid:00000000-0000-4000-8000-000000000003",
@@ -499,12 +571,23 @@
               "@context": [
                 "http://www.w3.org/ns/anno.jsonld",
                 {
-                  "sf": "urn:screen-feedback:",
-                  "sf:snapshot": { "@id": "urn:screen-feedback:snapshot", "@type": "@json" },
-                  "sf:position": { "@id": "urn:screen-feedback:position", "@type": "@json" },
-                  "sf:unmarked": { "@id": "urn:screen-feedback:unmarked", "@type": "@id" },
-                  "sf:marked": { "@id": "urn:screen-feedback:marked", "@type": "@id" },
-                  "sf:at": { "@id": "urn:screen-feedback:at", "@type": "@id" }
+                  "sf": "https://melodicsoftware.com/ns/screen-feedback#",
+                  "sf:snapshot": {
+                    "@id": "https://melodicsoftware.com/ns/screen-feedback#snapshot",
+                    "@type": "@json"
+                  },
+                  "sf:unmarked": {
+                    "@id": "https://melodicsoftware.com/ns/screen-feedback#unmarked",
+                    "@type": "@id"
+                  },
+                  "sf:marked": {
+                    "@id": "https://melodicsoftware.com/ns/screen-feedback#marked",
+                    "@type": "@id"
+                  },
+                  "sf:target": {
+                    "@id": "https://melodicsoftware.com/ns/screen-feedback#target",
+                    "@type": "@id"
+                  }
                 }
               ],
               "id": "urn:uuid:00000000-0000-4000-8000-000000000004",
@@ -539,18 +622,29 @@
       "at": "2026-12-30T12:11:00.000Z"
     },
     {
-      "type": "answered",
+      "type": "replied",
       "batch": "urn:uuid:00000000-0000-4000-8000-000000000091",
-      "answer": {
+      "reply": {
         "@context": [
           "http://www.w3.org/ns/anno.jsonld",
           {
-            "sf": "urn:screen-feedback:",
-            "sf:snapshot": { "@id": "urn:screen-feedback:snapshot", "@type": "@json" },
-            "sf:position": { "@id": "urn:screen-feedback:position", "@type": "@json" },
-            "sf:unmarked": { "@id": "urn:screen-feedback:unmarked", "@type": "@id" },
-            "sf:marked": { "@id": "urn:screen-feedback:marked", "@type": "@id" },
-            "sf:at": { "@id": "urn:screen-feedback:at", "@type": "@id" }
+            "sf": "https://melodicsoftware.com/ns/screen-feedback#",
+            "sf:snapshot": {
+              "@id": "https://melodicsoftware.com/ns/screen-feedback#snapshot",
+              "@type": "@json"
+            },
+            "sf:unmarked": {
+              "@id": "https://melodicsoftware.com/ns/screen-feedback#unmarked",
+              "@type": "@id"
+            },
+            "sf:marked": {
+              "@id": "https://melodicsoftware.com/ns/screen-feedback#marked",
+              "@type": "@id"
+            },
+            "sf:target": {
+              "@id": "https://melodicsoftware.com/ns/screen-feedback#target",
+              "@type": "@id"
+            }
           }
         ],
         "id": "urn:uuid:00000000-0000-4000-8000-000000000052",
@@ -560,23 +654,33 @@
         "created": "2026-12-30T12:12:00.000Z",
         "target": ["urn:uuid:00000000-0000-4000-8000-000000000001"],
         "sf:status": "done",
-        "sf:decision": "The bay follows the weight.",
         "body": []
       }
     },
     {
-      "type": "answered",
+      "type": "replied",
       "batch": "urn:uuid:00000000-0000-4000-8000-000000000091",
-      "answer": {
+      "reply": {
         "@context": [
           "http://www.w3.org/ns/anno.jsonld",
           {
-            "sf": "urn:screen-feedback:",
-            "sf:snapshot": { "@id": "urn:screen-feedback:snapshot", "@type": "@json" },
-            "sf:position": { "@id": "urn:screen-feedback:position", "@type": "@json" },
-            "sf:unmarked": { "@id": "urn:screen-feedback:unmarked", "@type": "@id" },
-            "sf:marked": { "@id": "urn:screen-feedback:marked", "@type": "@id" },
-            "sf:at": { "@id": "urn:screen-feedback:at", "@type": "@id" }
+            "sf": "https://melodicsoftware.com/ns/screen-feedback#",
+            "sf:snapshot": {
+              "@id": "https://melodicsoftware.com/ns/screen-feedback#snapshot",
+              "@type": "@json"
+            },
+            "sf:unmarked": {
+              "@id": "https://melodicsoftware.com/ns/screen-feedback#unmarked",
+              "@type": "@id"
+            },
+            "sf:marked": {
+              "@id": "https://melodicsoftware.com/ns/screen-feedback#marked",
+              "@type": "@id"
+            },
+            "sf:target": {
+              "@id": "https://melodicsoftware.com/ns/screen-feedback#target",
+              "@type": "@id"
+            }
           }
         ],
         "id": "urn:uuid:00000000-0000-4000-8000-000000000053",
@@ -593,401 +697,6 @@
             "value": "The film comes from another server."
           }
         ]
-      }
-    },
-    {
-      "type": "requested",
-      "request": {
-        "@context": [
-          "http://www.w3.org/ns/anno.jsonld",
-          {
-            "sf": "urn:screen-feedback:",
-            "sf:request": { "@id": "urn:screen-feedback:request", "@type": "@json" },
-            "sf:response": { "@id": "urn:screen-feedback:response", "@type": "@json" }
-          }
-        ],
-        "id": "urn:uuid:00000000-0000-4000-8000-000000000100",
-        "type": "Annotation",
-        "motivation": "questioning",
-        "creator": { "type": "Software" },
-        "created": "2026-12-30T12:13:00.000Z",
-        "target": [{ "type": "SpecificResource", "source": "https://example.org/parcels" }],
-        "sf:request": {
-          "format": "feedback-request",
-          "version": 1,
-          "id": "cards-1",
-          "title": "Layout of the parcel page",
-          "purpose": "Three drafts of one page. Nothing is final, and parts can be mixed.",
-          "tools": ["point", "rectangle"],
-          "types": { "keep": "Keep", "change": "Change" },
-          "values": {
-            "layout": {
-              "kind": "choice",
-              "label": "Layout",
-              "start": "table",
-              "options": ["table", "cards"],
-              "css": "data-control-layout"
-            },
-            "gap": {
-              "kind": "number",
-              "label": "Space between",
-              "start": 12,
-              "min": 0,
-              "max": 40,
-              "step": 2,
-              "unit": "px",
-              "css": "--card-gap"
-            }
-          },
-          "steps": [
-            {
-              "id": "layout",
-              "asks": [
-                {
-                  "id": "layout",
-                  "question": "Which layout should this page use?",
-                  "kind": "one",
-                  "of": [
-                    {
-                      "id": "table",
-                      "words": "Table",
-                      "line": "Most rows on one screen",
-                      "sets": { "layout": "table" }
-                    },
-                    {
-                      "id": "cards",
-                      "words": "Cards",
-                      "line": "Easiest on a phone",
-                      "sets": { "layout": "cards" }
-                    }
-                  ]
-                }
-              ]
-            },
-            { "id": "space", "words": "Set the space until it feels right.", "tunes": ["gap"] }
-          ]
-        }
-      }
-    },
-    {
-      "type": "sent",
-      "batch": {
-        "@context": [
-          "http://www.w3.org/ns/anno.jsonld",
-          {
-            "sf": "urn:screen-feedback:",
-            "sf:snapshot": { "@id": "urn:screen-feedback:snapshot", "@type": "@json" },
-            "sf:position": { "@id": "urn:screen-feedback:position", "@type": "@json" },
-            "sf:unmarked": { "@id": "urn:screen-feedback:unmarked", "@type": "@id" },
-            "sf:marked": { "@id": "urn:screen-feedback:marked", "@type": "@id" },
-            "sf:at": { "@id": "urn:screen-feedback:at", "@type": "@id" }
-          }
-        ],
-        "id": "urn:uuid:00000000-0000-4000-8000-000000000092",
-        "type": "AnnotationCollection",
-        "created": "2026-12-30T12:15:00.000Z",
-        "total": 1,
-        "sf:version": 1,
-        "first": {
-          "type": "AnnotationPage",
-          "id": "urn:uuid:00000000-0000-4000-8000-000000000112",
-          "startIndex": 0,
-          "items": [
-            {
-              "@context": [
-                "http://www.w3.org/ns/anno.jsonld",
-                {
-                  "sf": "urn:screen-feedback:",
-                  "sf:snapshot": { "@id": "urn:screen-feedback:snapshot", "@type": "@json" },
-                  "sf:position": { "@id": "urn:screen-feedback:position", "@type": "@json" },
-                  "sf:unmarked": { "@id": "urn:screen-feedback:unmarked", "@type": "@id" },
-                  "sf:marked": { "@id": "urn:screen-feedback:marked", "@type": "@id" },
-                  "sf:at": { "@id": "urn:screen-feedback:at", "@type": "@id" }
-                }
-              ],
-              "id": "urn:uuid:00000000-0000-4000-8000-000000000005",
-              "type": "Annotation",
-              "motivation": "replying",
-              "creator": { "type": "Person" },
-              "created": "2026-12-30T12:14:00.000Z",
-              "sf:step": "layout",
-              "target": ["urn:uuid:00000000-0000-4000-8000-000000000100"],
-              "body": [
-                { "type": "TextualBody", "purpose": "replying", "value": "Can parts be mixed?" }
-              ]
-            }
-          ]
-        }
-      }
-    },
-    {
-      "type": "acknowledged",
-      "batch": "urn:uuid:00000000-0000-4000-8000-000000000092",
-      "at": "2026-12-30T12:16:00.000Z"
-    },
-    {
-      "type": "answered",
-      "batch": "urn:uuid:00000000-0000-4000-8000-000000000092",
-      "answer": {
-        "@context": [
-          "http://www.w3.org/ns/anno.jsonld",
-          {
-            "sf": "urn:screen-feedback:",
-            "sf:snapshot": { "@id": "urn:screen-feedback:snapshot", "@type": "@json" },
-            "sf:position": { "@id": "urn:screen-feedback:position", "@type": "@json" },
-            "sf:unmarked": { "@id": "urn:screen-feedback:unmarked", "@type": "@id" },
-            "sf:marked": { "@id": "urn:screen-feedback:marked", "@type": "@id" },
-            "sf:at": { "@id": "urn:screen-feedback:at", "@type": "@id" }
-          }
-        ],
-        "id": "urn:uuid:00000000-0000-4000-8000-000000000054",
-        "type": "Annotation",
-        "motivation": "replying",
-        "creator": { "type": "Software" },
-        "created": "2026-12-30T12:17:00.000Z",
-        "target": ["urn:uuid:00000000-0000-4000-8000-000000000100"],
-        "sf:status": "done",
-        "body": [{ "type": "TextualBody", "purpose": "replying", "value": "Yes. Say which." }]
-      }
-    },
-    {
-      "type": "sent",
-      "batch": {
-        "@context": [
-          "http://www.w3.org/ns/anno.jsonld",
-          {
-            "sf": "urn:screen-feedback:",
-            "sf:snapshot": { "@id": "urn:screen-feedback:snapshot", "@type": "@json" },
-            "sf:position": { "@id": "urn:screen-feedback:position", "@type": "@json" },
-            "sf:unmarked": { "@id": "urn:screen-feedback:unmarked", "@type": "@id" },
-            "sf:marked": { "@id": "urn:screen-feedback:marked", "@type": "@id" },
-            "sf:at": { "@id": "urn:screen-feedback:at", "@type": "@id" }
-          }
-        ],
-        "id": "urn:uuid:00000000-0000-4000-8000-000000000093",
-        "type": "AnnotationCollection",
-        "created": "2026-12-30T12:20:00.000Z",
-        "total": 2,
-        "sf:version": 1,
-        "first": {
-          "type": "AnnotationPage",
-          "id": "urn:uuid:00000000-0000-4000-8000-000000000113",
-          "startIndex": 0,
-          "items": [
-            {
-              "@context": [
-                "http://www.w3.org/ns/anno.jsonld",
-                {
-                  "sf": "urn:screen-feedback:",
-                  "sf:snapshot": { "@id": "urn:screen-feedback:snapshot", "@type": "@json" },
-                  "sf:position": { "@id": "urn:screen-feedback:position", "@type": "@json" },
-                  "sf:unmarked": { "@id": "urn:screen-feedback:unmarked", "@type": "@id" },
-                  "sf:marked": { "@id": "urn:screen-feedback:marked", "@type": "@id" },
-                  "sf:at": { "@id": "urn:screen-feedback:at", "@type": "@id" }
-                }
-              ],
-              "id": "urn:uuid:00000000-0000-4000-8000-000000000006",
-              "type": "Annotation",
-              "motivation": "commenting",
-              "creator": { "type": "Person" },
-              "created": "2026-12-30T12:18:00.000Z",
-              "target": [
-                {
-                  "type": "SpecificResource",
-                  "id": "urn:uuid:00000000-0000-4000-8000-000000000036",
-                  "source": "https://example.org/parcels",
-                  "selector": [{ "type": "CssSelector", "value": "#parcel" }]
-                }
-              ],
-              "body": [
-                { "type": "TextualBody", "purpose": "commenting", "value": "Keep this row." }
-              ]
-            },
-            {
-              "@context": [
-                "http://www.w3.org/ns/anno.jsonld",
-                {
-                  "sf": "urn:screen-feedback:",
-                  "sf:request": { "@id": "urn:screen-feedback:request", "@type": "@json" },
-                  "sf:response": { "@id": "urn:screen-feedback:response", "@type": "@json" }
-                }
-              ],
-              "id": "urn:uuid:00000000-0000-4000-8000-000000000007",
-              "type": "Annotation",
-              "motivation": "replying",
-              "creator": { "type": "Person" },
-              "created": "2026-12-30T12:19:00.000Z",
-              "target": ["urn:uuid:00000000-0000-4000-8000-000000000100"],
-              "sf:response": {
-                "isFinished": false,
-                "answers": [
-                  {
-                    "ask": "layout",
-                    "answer": "cards",
-                    "words": "With the late parcels first.",
-                    "comments": ["urn:uuid:00000000-0000-4000-8000-000000000006"]
-                  }
-                ]
-              }
-            }
-          ]
-        }
-      }
-    },
-    {
-      "type": "acknowledged",
-      "batch": "urn:uuid:00000000-0000-4000-8000-000000000093",
-      "at": "2026-12-30T12:21:00.000Z"
-    },
-    {
-      "type": "sent",
-      "batch": {
-        "@context": [
-          "http://www.w3.org/ns/anno.jsonld",
-          {
-            "sf": "urn:screen-feedback:",
-            "sf:snapshot": { "@id": "urn:screen-feedback:snapshot", "@type": "@json" },
-            "sf:position": { "@id": "urn:screen-feedback:position", "@type": "@json" },
-            "sf:unmarked": { "@id": "urn:screen-feedback:unmarked", "@type": "@id" },
-            "sf:marked": { "@id": "urn:screen-feedback:marked", "@type": "@id" },
-            "sf:at": { "@id": "urn:screen-feedback:at", "@type": "@id" }
-          }
-        ],
-        "id": "urn:uuid:00000000-0000-4000-8000-000000000094",
-        "type": "AnnotationCollection",
-        "created": "2026-12-30T12:23:00.000Z",
-        "total": 1,
-        "sf:version": 1,
-        "first": {
-          "type": "AnnotationPage",
-          "id": "urn:uuid:00000000-0000-4000-8000-000000000114",
-          "startIndex": 0,
-          "items": [
-            {
-              "@context": [
-                "http://www.w3.org/ns/anno.jsonld",
-                {
-                  "sf": "urn:screen-feedback:",
-                  "sf:request": { "@id": "urn:screen-feedback:request", "@type": "@json" },
-                  "sf:response": { "@id": "urn:screen-feedback:response", "@type": "@json" }
-                }
-              ],
-              "id": "urn:uuid:00000000-0000-4000-8000-000000000008",
-              "type": "Annotation",
-              "motivation": "replying",
-              "creator": { "type": "Person" },
-              "created": "2026-12-30T12:22:00.000Z",
-              "target": ["urn:uuid:00000000-0000-4000-8000-000000000100"],
-              "sf:response": {
-                "isFinished": true,
-                "answers": [{ "tuned": [{ "value": "gap", "from": 12, "to": 18 }] }]
-              }
-            }
-          ]
-        }
-      }
-    },
-    {
-      "type": "sent",
-      "batch": {
-        "@context": [
-          "http://www.w3.org/ns/anno.jsonld",
-          {
-            "sf": "urn:screen-feedback:",
-            "sf:snapshot": { "@id": "urn:screen-feedback:snapshot", "@type": "@json" },
-            "sf:position": { "@id": "urn:screen-feedback:position", "@type": "@json" },
-            "sf:unmarked": { "@id": "urn:screen-feedback:unmarked", "@type": "@id" },
-            "sf:marked": { "@id": "urn:screen-feedback:marked", "@type": "@id" },
-            "sf:at": { "@id": "urn:screen-feedback:at", "@type": "@id" }
-          }
-        ],
-        "id": "urn:uuid:00000000-0000-4000-8000-000000000095",
-        "type": "AnnotationCollection",
-        "created": "2026-12-30T12:24:00.000Z",
-        "total": 1,
-        "sf:version": 1,
-        "first": {
-          "type": "AnnotationPage",
-          "id": "urn:uuid:00000000-0000-4000-8000-000000000115",
-          "startIndex": 0,
-          "items": [
-            {
-              "@context": [
-                "http://www.w3.org/ns/anno.jsonld",
-                {
-                  "sf": "urn:screen-feedback:",
-                  "sf:request": { "@id": "urn:screen-feedback:request", "@type": "@json" },
-                  "sf:response": { "@id": "urn:screen-feedback:response", "@type": "@json" }
-                }
-              ],
-              "id": "urn:uuid:00000000-0000-4000-8000-000000000008",
-              "type": "Annotation",
-              "motivation": "replying",
-              "creator": { "type": "Person" },
-              "created": "2026-12-30T12:22:00.000Z",
-              "modified": "2026-12-30T12:24:00.000Z",
-              "sf:status": "withdrawn",
-              "target": ["urn:uuid:00000000-0000-4000-8000-000000000100"],
-              "sf:response": {
-                "isFinished": true,
-                "answers": [{ "tuned": [{ "value": "gap", "from": 12, "to": 18 }] }]
-              }
-            }
-          ]
-        }
-      }
-    },
-    {
-      "type": "acknowledged",
-      "batch": "urn:uuid:00000000-0000-4000-8000-000000000095",
-      "at": "2026-12-30T12:25:00.000Z"
-    },
-    {
-      "type": "sent",
-      "batch": {
-        "@context": [
-          "http://www.w3.org/ns/anno.jsonld",
-          {
-            "sf": "urn:screen-feedback:",
-            "sf:snapshot": { "@id": "urn:screen-feedback:snapshot", "@type": "@json" },
-            "sf:position": { "@id": "urn:screen-feedback:position", "@type": "@json" },
-            "sf:unmarked": { "@id": "urn:screen-feedback:unmarked", "@type": "@id" },
-            "sf:marked": { "@id": "urn:screen-feedback:marked", "@type": "@id" },
-            "sf:at": { "@id": "urn:screen-feedback:at", "@type": "@id" }
-          }
-        ],
-        "id": "urn:uuid:00000000-0000-4000-8000-000000000096",
-        "type": "AnnotationCollection",
-        "created": "2026-12-30T12:27:00.000Z",
-        "total": 1,
-        "sf:version": 1,
-        "first": {
-          "type": "AnnotationPage",
-          "id": "urn:uuid:00000000-0000-4000-8000-000000000116",
-          "startIndex": 0,
-          "items": [
-            {
-              "@context": [
-                "http://www.w3.org/ns/anno.jsonld",
-                {
-                  "sf": "urn:screen-feedback:",
-                  "sf:request": { "@id": "urn:screen-feedback:request", "@type": "@json" },
-                  "sf:response": { "@id": "urn:screen-feedback:response", "@type": "@json" }
-                }
-              ],
-              "id": "urn:uuid:00000000-0000-4000-8000-000000000009",
-              "type": "Annotation",
-              "motivation": "replying",
-              "creator": { "type": "Person" },
-              "created": "2026-12-30T12:26:00.000Z",
-              "target": ["urn:uuid:00000000-0000-4000-8000-000000000100"],
-              "sf:response": {
-                "isFinished": true,
-                "answers": [{ "value": "gap", "isSkipped": true }]
-              }
-            }
-          ]
-        }
       }
     }
   ]

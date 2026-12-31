@@ -3,12 +3,12 @@ import { test } from "node:test";
 
 import {
   acknowledged,
-  answered,
   cards,
   comment,
   id,
   numbered,
   page,
+  replied,
   reply,
   requested,
   response,
@@ -17,15 +17,15 @@ import {
   withdrawn,
 } from "./fixtures/conversation.ts";
 import { forAgent } from "./for-agent.ts";
-import type { Fact } from "./generated/feedback-log.ts";
+import type { LogEvent } from "./generated/feedback-log.ts";
 import { emptyState, merge } from "./log.ts";
 import { waitingBatches } from "./query.ts";
 import type { AnswerToRequest } from "./response.ts";
 
-const tell = (...facts: Fact[]) =>
-  forAgent({ facts, numberedComments: numbered(21, 22, 23, 24), places: {} }, () => undefined);
-const waitingIn = (...facts: Fact[]) =>
-  tell(...facts).batches(waitingBatches(merge(emptyState, facts)));
+const tell = (...events: LogEvent[]) =>
+  forAgent({ events, numberedComments: numbered(21, 22, 23, 24), places: {} }, () => undefined);
+const waitingIn = (...events: LogEvent[]) =>
+  tell(...events).batches(waitingBatches(merge(emptyState, events)));
 
 const asked = requested(1);
 const layout: AnswerToRequest = { ask: "layout", answer: "cards", comments: [id(24)] };
@@ -36,7 +36,7 @@ test("the agent reads the answers beside the comments of the same batch", () => 
   const [batch, ...others] = waitingIn(asked, sent(10, comment(24, "This row"), finished));
   assert.deepEqual(others, []);
   assert.deepEqual(
-    batch?.comments.map((one) => [one.comment, "words" in one && one.words]),
+    batch?.comments.map((one) => [one.comment, "text" in one && one.text]),
     [["c4", "This row"]],
   );
   assert.deepEqual(batch?.responses, [
@@ -50,8 +50,8 @@ test("the agent reads the answers beside the comments of the same batch", () => 
 
 test("only what is new is told", () => {
   const news = response(3, 1, [{ ask: "layout", isSkipped: true }]);
-  const facts = [asked, sent(10, finished), acknowledged(10), sent(11, news)];
-  assert.deepEqual(waitingIn(...facts), [
+  const events = [asked, sent(10, finished), acknowledged(10), sent(11, news)];
+  assert.deepEqual(waitingIn(...events), [
     {
       id: id(11),
       comments: [],
@@ -63,35 +63,35 @@ test("only what is new is told", () => {
 });
 
 test("a withdrawn response says only that", () => {
-  const facts = [
+  const events = [
     asked,
     sent(10, finished),
     acknowledged(10),
     sent(11, { ...finished, ...withdrawn }),
   ];
-  assert.deepEqual(waitingIn(...facts)[0]?.responses, [{ request: "cards-1", withdrawn: true }]);
+  assert.deepEqual(waitingIn(...events)[0]?.responses, [{ request: "cards-1", withdrawn: true }]);
 });
 
 test("a question names the request, and its step when it has one", () => {
-  const facts = [asked, sent(10, reply(2, 1, { "sf:step": "layout" }), reply(3, 1))];
+  const events = [asked, sent(10, reply(2, 1, { "sf:step": "layout" }), reply(3, 1))];
   const question = { request: "cards-1", question: "Which one?" };
-  assert.deepEqual(waitingIn(...facts), [
+  assert.deepEqual(waitingIn(...events), [
     { id: id(10), comments: [], responses: [{ ...question, step: "layout" }, question] },
   ]);
-  const back = [...facts, acknowledged(10), sent(11, reply(3, 1, withdrawn))];
+  const back = [...events, acknowledged(10), sent(11, reply(3, 1, withdrawn))];
   assert.deepEqual(waitingIn(...back)[0]?.responses, [{ ...question, withdrawn: true }]);
 });
 
 test("the agent sees each request with the answers that count now", () => {
   const later = response(3, 1, [{ ask: "layout", answer: "board" }]);
-  const facts = [
+  const events = [
     asked,
     sent(10, comment(24, "This row"), finished),
     sent(11, later),
     requested(12, "cards-2"),
   ];
   const { title } = cards;
-  assert.deepEqual(tell(...facts).requests(), [
+  assert.deepEqual(tell(...events).requests(), [
     {
       id: "cards-1",
       page,
@@ -111,8 +111,8 @@ test("the agent calls the newest request by its own id", () => {
 });
 
 test("a request is no comment", () => {
-  const facts = [asked, sent(10, reply(2, 1), comment(21, "Wider")), acknowledged(10)];
-  const told = tell(...facts);
+  const events = [asked, sent(10, reply(2, 1), comment(21, "Wider")), acknowledged(10)];
+  const told = tell(...events);
   assert.deepEqual(
     told.comments().map((one) => one.comment),
     ["c1"],
@@ -123,40 +123,40 @@ test("a request is no comment", () => {
 
 test("an agent that comes later finds a question that waits for its answer", () => {
   const question = reply(2, 1, { "sf:step": "layout" });
-  const facts = [asked, sent(10, question), acknowledged(10)];
+  const events = [asked, sent(10, question), acknowledged(10)];
   const open = { request: "cards-1", step: "layout", question: "Which one?" };
-  assert.deepEqual(tell(...facts).unfinished(), [{ ...open, status: "read" }]);
-  const begun = [...facts, answered(11, { comment: 1, batch: 10 }, "in-progress")];
+  assert.deepEqual(tell(...events).unfinished(), [{ ...open, status: "read" }]);
+  const begun = [...events, replied(11, { comment: 1, batch: 10 }, "in-progress")];
   assert.deepEqual(tell(...begun).unfinished(), [{ ...open, status: "in-progress" }]);
   for (const isOver of [
-    [answered(12, { comment: 1, batch: 10 }, "done")],
+    [replied(12, { comment: 1, batch: 10 }, "done")],
     [sent(12, { ...question, ...withdrawn }), acknowledged(12)],
   ]) {
-    assert.deepEqual(tell(...facts, ...isOver).unfinished(), []);
+    assert.deepEqual(tell(...events, ...isOver).unfinished(), []);
   }
   assert.deepEqual(tell(asked, sent(10, finished), acknowledged(10)).unfinished(), []);
 });
 
 test("everything said about a request stands under its id", () => {
-  const facts = [
+  const events = [
     asked,
     sent(10, reply(3, 1)),
     acknowledged(10),
-    answered(11, { comment: 1, batch: 10 }, "done", "The first."),
+    replied(11, { comment: 1, batch: 10 }, "done", "The first."),
     sent(12, finished),
   ];
-  const { messages, ...now } = tell(...facts).request("cards-1") || assert.fail();
-  assert.deepEqual(now, tell(...facts).requests()[0]);
+  const { messages, ...now } = tell(...events).request("cards-1") || assert.fail();
+  assert.deepEqual(now, tell(...events).requests()[0]);
   assert.deepEqual(
-    messages.map((one) => ("words" in one ? one.words : "question" in one || "answers" in one)),
+    messages.map((one) => ("text" in one ? one.text : "question" in one || "answers" in one)),
     [true, "The first.", true],
   );
-  assert.equal(tell(...facts).request("c1"), undefined);
+  assert.equal(tell(...events).request("c1"), undefined);
 });
 
 test("a person can approve with a comment, and request changes with one", () => {
   const signOff = { ...cards, id: "start-screen-2" };
-  const facts = [requested(1, signOff.id)];
+  const events = [requested(1, signOff.id)];
   const approval: AnswerToRequest = {
     ask: "sign-off",
     answer: "approve",
@@ -170,7 +170,7 @@ test("a person can approve with a comment, and request changes with one", () => 
   };
   for (const answer of [approval, changes]) {
     const said = sent(10, comment(24, "Here"), response(2, 1, [answer], { isFinished: true }));
-    const [batch] = waitingIn(...facts, said);
+    const [batch] = waitingIn(...events, said);
     assert.deepEqual(batch?.responses, [
       {
         request: signOff.id,
@@ -185,7 +185,7 @@ test("a log without a request is told as before", () => {
   const talk = [
     sent(10, comment(21, "Wider"), comment(22, "Slow")),
     acknowledged(10),
-    answered(11, { comment: 21, batch: 10 }, "done"),
+    replied(11, { comment: 21, batch: 10 }, "done"),
     sent(12, reply(5, 21)),
   ];
   const batch = waitingIn(...talk)[0] ?? assert.fail();
@@ -196,7 +196,7 @@ test("a log without a request is told as before", () => {
       number: 1,
       page,
       status: "sent",
-      words: "Wider",
+      text: "Wider",
       about: "the whole page",
       reply: "Which one?",
     },
@@ -207,11 +207,11 @@ test("a log without a request is told as before", () => {
   assert.deepEqual(before.unfinished(), beside.unfinished());
 });
 
-test("an agent on this computer gets the address with its values", () => {
+test("an agent on this computer gets the URL with its values", () => {
   const source = "http://localhost/find?q=marzipan";
   const about = comment(1, "Wider", { target: [{ ...target(31), source }] });
   const told = forAgent(
-    { facts: [sent(1, about)], numberedComments: numbered(1), places: {} },
+    { events: [sent(1, about)], numberedComments: numbered(1), places: {} },
     () => undefined,
   );
   assert.equal(told.comment(told.keyOf(id(1)))?.target[0]?.source, source);

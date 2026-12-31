@@ -18,11 +18,7 @@ const snapshot: Snapshot = {
   type: "TimeState",
   id: id(40),
   sourceDate: at(1),
-  "sf:snapshot": {
-    address: page,
-    window: { width: 1280, height: 800, pixelRatio: 1 },
-    actions: [],
-  },
+  "sf:snapshot": { url: page, viewport: { width: 1280, height: 800, pixelRatio: 1 }, actions: [] },
 };
 const mark = (number: number): Mark => ({ target: { ...target(number), state: snapshot } });
 const saying = (marked: Comment): Comment => ({
@@ -81,7 +77,7 @@ test("each arrow says which mark it points at, and goes with it", () => {
     purpose: "linking",
     source: page,
     selector: [{ type: "CssSelector", value: `#from-${number}` }],
-    "sf:at": id(number),
+    "sf:target": id(number),
   });
   const one = withMark(undefined, { ...mark(31), about: from(31) }, next);
   const two = withMark(one, { ...mark(32), about: from(32) }, next);

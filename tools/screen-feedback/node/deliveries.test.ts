@@ -52,7 +52,7 @@ beforeEach(() => {
   requests = 0;
   kept.clear();
   service = smallService();
-  globalThis.fetch = async (_address, init) => {
+  globalThis.fetch = async (_url, init) => {
     const body = String(init?.body);
     const { id: name } = JSON.parse(body) as { id: string };
     requests += 1;
@@ -106,7 +106,12 @@ async function openWindow(storage: Storage, name = "delivery") {
   const { deliver, tryAgain, sendBeforeLeaving } = openDeliveries({
     agent,
     delivery: intake(
-      { endpoint: "http://service/v1/intake", repository: "example/app", target: 12 },
+      {
+        endpoint: "http://service/v1/intake",
+        repository: "example/app",
+        kind: "issue",
+        issueNumber: 12,
+      },
       {
         attach: async (item) => {
           const attached = await attach(item);
@@ -154,8 +159,8 @@ const marked = (number: number, words: string) =>
           sourceDate: "2026-12-30T12:00:00.000Z",
           "sf:marked": id(number + 70),
           "sf:snapshot": {
-            address: "https://example.org/parcels",
-            window: { width: 1280, height: 800, pixelRatio: 1 },
+            url: "https://example.org/parcels",
+            viewport: { width: 1280, height: 800, pixelRatio: 1 },
           },
         },
       },
@@ -202,7 +207,7 @@ test("of four comments each arrives once, also when the answer to the second is 
     isSending: false,
     refused: [],
     incomplete: [],
-    trouble: { is: "unknown" },
+    trouble: { status: "unknown" },
   });
   await deliver();
   assert.deepEqual(now(), { isSending: false, refused: [], incomplete: [] });
@@ -246,7 +251,7 @@ test("what the service has no room for goes out by itself at the time that it na
     await person.keep(comment(number, `Words ${number}`));
   }
   await sendAll(person, shown);
-  service.faults.push("full");
+  service.faults.push("rate-limited");
   await deliver();
   await deliver();
   await tryAgain();
@@ -262,15 +267,15 @@ test("the service can name the time in seconds or as a date, also when it is onl
   const soon = new Date(Date.now() + 90_000).toISOString();
   const date = new Date(soon.replace(/\.\d+/, ""));
   const { send } = intake(
-    { endpoint: "http://service/", repository: "example/app" },
+    { endpoint: "http://service/", repository: "example/app", kind: "new-issue" },
     { attach, parted: partedIn("times") },
   );
   for (const [status, said, arrival] of [
-    [429, "90", { is: "full", until: soon }],
-    [429, date.toUTCString(), { is: "full", until: date.toISOString() }],
-    [429, "soon", { is: "full" }],
-    [503, "90", { is: "full", until: soon }],
-    [503, "", { is: "unknown" }],
+    [429, "90", { status: "rate-limited", retryAfter: soon }],
+    [429, date.toUTCString(), { status: "rate-limited", retryAfter: date.toISOString() }],
+    [429, "soon", { status: "rate-limited" }],
+    [503, "90", { status: "rate-limited", retryAfter: soon }],
+    [503, "", { status: "unknown" }],
   ] as const) {
     globalThis.fetch = async () =>
       new Response("{}", { status, headers: said ? { "retry-after": said } : {} });
@@ -282,8 +287,8 @@ test("the service can name the time in seconds or as a date, also when it is onl
 test("the person hears why a comment still waits", async () => {
   for (const [fault, trouble] of [
     ["page", /^unknown$/],
-    ["denied", /^denied$/],
-    ["full", /^full \d{4}-/],
+    ["unauthorized", /^unauthorized$/],
+    ["rate-limited", /^rate-limited \d{4}-/],
   ] as const) {
     const { person, shown, deliver, now } = await openWindow(memoryStorage());
     await person.keep(comment(1, "Wider"));
@@ -291,7 +296,10 @@ test("the person hears why a comment still waits", async () => {
     service.faults.push(fault);
     await deliver();
     const told = now()?.trouble;
-    assert.match([told?.is, told?.is === "full" && told.until].filter(Boolean).join(" "), trouble);
+    assert.match(
+      [told?.status, told?.status === "rate-limited" && told.retryAfter].filter(Boolean).join(" "),
+      trouble,
+    );
   }
 });
 
@@ -346,13 +354,13 @@ test("a browser keeps the files only of what still waits", async () => {
 
 test("the service gets the words first, and then what they are about", async () => {
   const { person, shown, deliver } = await openWindow(memoryStorage());
-  const window = { width: 1280, height: 800, pixelRatio: 1 };
+  const viewport = { width: 1280, height: 800, pixelRatio: 1 };
   const state = {
     type: "TimeState",
     id: id(50),
     sourceDate: "2026-12-30T12:00:00.000Z",
-    "sf:snapshot": { address: "https://example.org/", version: "3f2a91c", window },
-    "sf:noPicture": "failed",
+    "sf:snapshot": { url: "https://example.org/", version: "3f2a91c", viewport },
+    "sf:noScreenshot": "failed",
   } as const;
   const source = "https://example.org/bays/größe|1/50%?sort=a b&off=50%&from/../=1";
   const marked = comment(1, "Wider", { target: [{ ...target(31), source, state }] });
@@ -505,10 +513,10 @@ test("a page that comes back into view knows all answers that came meanwhile", a
   await person.keep(comment(1, "Wider"));
   await person.keep(comment(2, "Greener"));
   await sendAll(person, shown);
-  service.faults.push("page", "full");
+  service.faults.push("page", "rate-limited");
   sendBeforeLeaving();
   await deliver();
-  assert.equal(now()?.trouble?.is, "full");
+  assert.equal(now()?.trouble?.status, "rate-limited");
   mock.timers.tick(60_000);
   const all = ["Wider", "Greener"];
   assert.deepEqual(await valueAtLast(async () => firstLines(), all), all);
@@ -518,7 +526,7 @@ test("a page that is left sends nothing to a service that has just asked to wait
   const { person, shown, deliver, end } = await openWindow(memoryStorage());
   await person.keep(comment(1, "Wider"));
   await sendAll(person, shown);
-  service.faults.push("full");
+  service.faults.push("rate-limited");
   await deliver();
   end();
   await stepsOf(5);
@@ -543,7 +551,7 @@ test("of what other pages have on the way, the one that is free first goes out f
     delivery: {
       send: async ({ id: batch }) => {
         taken.push(batch);
-        return { is: "taken" };
+        return { status: "accepted" };
       },
       outlivesPage: () => true,
     },
@@ -566,7 +574,7 @@ test("a service that asks a leaving page to wait gets nothing more, also before 
   await sendAll(person, shown);
   const lock = Promise.withResolvers<void>();
   const otherWindow = navigator.locks.request("held", () => lock.promise);
-  service.faults.push("full");
+  service.faults.push("rate-limited");
   sendBeforeLeaving();
   await stepsOf(10);
   sendBeforeLeaving();

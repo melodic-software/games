@@ -1,3 +1,4 @@
+import { namespace } from "./annotation.ts";
 import type { Target } from "./generated/feedback-log.ts";
 import { shapeOf } from "./shapes.ts";
 
@@ -19,7 +20,7 @@ export function selectorsIn({ selector, quote }: WrittenPlace): Selectors {
 }
 
 const filmTime = "http://www.w3.org/TR/media-frags/";
-const roleName = "urn:screen-feedback:role";
+const roleName = `${namespace}role`;
 
 export const atTime = (seconds: number): FragmentSelector => ({
   type: "FragmentSelector",

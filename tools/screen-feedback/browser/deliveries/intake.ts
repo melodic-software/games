@@ -1,5 +1,4 @@
 import { aboutOf, pageOf } from "../../core/about.ts";
-import { withoutValues } from "../../core/address.ts";
 import { type Item, isResponse } from "../../core/annotation.ts";
 import { type Arrival, type Delivery, patienceMilliseconds } from "../../core/deliver.ts";
 import { lostPicturesIn, picturesOf } from "../../core/files.ts";
@@ -11,18 +10,20 @@ import type {
 import { threadIdOf } from "../../core/log.ts";
 import type { WaitingBatch } from "../../core/query.ts";
 import { rewordingsOf } from "../../core/rewording.ts";
-import { wordsOf } from "../../core/words.ts";
+import { textOf } from "../../core/text.ts";
+import { withoutValues } from "../../core/url.ts";
 import type { Parted } from "../storage/on-the-way.ts";
 import type { Attach, Attached } from "./attach.ts";
 
-export interface Intake {
+interface Service {
   readonly endpoint: string;
   readonly repository: string;
-  readonly target?: number;
 }
+export type Intake = Service &
+  ({ readonly kind: "new-issue" } | { readonly kind: "issue"; readonly issueNumber: number });
 
 const refusedHere: readonly number[] = [400, 413, 422];
-const deniedHere: readonly number[] = [401, 403];
+const unauthorizedHere: readonly number[] = [401, 403];
 const latestTimeOfADate = 8.64e15;
 // https://fetch.spec.whatwg.org/#http-network-or-cache-fetch
 const mostBytesToOutlive = 60_000;
@@ -39,14 +40,12 @@ interface Entry {
   readonly attachments?: Attached["attachments"];
 }
 
-export function intake(
-  { endpoint, repository, target }: Intake,
-  { attach, parted }: Pictures,
-): Delivery {
+export function intake(given: Intake, { attach, parted }: Pictures): Delivery {
+  const { endpoint, repository } = given;
+  const target = given.kind === "issue" && { targetNumber: given.issueNumber };
   let bytesOnTheWay = 0;
 
-  const bodyOf = (entry: Entry): string =>
-    JSON.stringify({ repository, ...(target !== undefined && { targetNumber: target }), ...entry });
+  const bodyOf = (entry: Entry): string => JSON.stringify({ repository, ...target, ...entry });
   const fits = (body: string): boolean => bytesOnTheWay + sizeOf(body) <= mostBytesToOutlive;
 
   async function post(entry: Entry, signal: AbortSignal): Promise<Arrival> {
@@ -66,57 +65,57 @@ export function intake(
       });
       return await arrivalOf(response);
     } catch {
-      return { is: "unknown" };
+      return { status: "unknown" };
     } finally {
       bytesOnTheWay -= counted;
     }
   }
 
-  async function sendWords(
+  async function sendText(
     batch: WaitingBatch,
     leftOut: number,
     signal: AbortSignal,
   ): Promise<Arrival> {
-    const arrival = await post(wordsIn(batch, missing(leftOut)), signal);
-    return arrival.is === "taken" ? { ...arrival, hasLeftOut: leftOut > 0 } : arrival;
+    const arrival = await post(textIn(batch, missing(leftOut)), signal);
+    return arrival.status === "accepted" ? { ...arrival, hasLeftOut: leftOut > 0 } : arrival;
   }
   async function sendWhole(batch: WaitingBatch, signal: AbortSignal): Promise<Arrival> {
     const [item] = batch.items;
     const { attachments, leftOut: tooMany } = await attach(item);
     const leftOut = tooMany + lostPicturesIn(item);
     if (attachments.length > 0) {
-      const arrival = await post({ ...wordsIn(batch, missing(leftOut)), attachments }, signal);
-      if (arrival.is !== "refused") {
-        return arrival.is === "taken" ? { ...arrival, hasLeftOut: leftOut > 0 } : arrival;
+      const arrival = await post({ ...textIn(batch, missing(leftOut)), attachments }, signal);
+      if (arrival.status !== "refused") {
+        return arrival.status === "accepted" ? { ...arrival, hasLeftOut: leftOut > 0 } : arrival;
       }
     }
-    return sendWords(batch, attachments.length + leftOut, signal);
+    return sendText(batch, attachments.length + leftOut, signal);
   }
   async function sendParted(batch: WaitingBatch, signal: AbortSignal): Promise<Arrival> {
-    const words = await post(wordsIn(batch, picturesFollow), signal);
-    if (words.is !== "taken") {
-      return words;
+    const text = await post(textIn(batch, picturesFollow), signal);
+    if (text.status !== "accepted") {
+      return text;
     }
     const [item] = batch.items;
     const { attachments, leftOut: tooMany } = await attach(item);
     const leftOut = tooMany + lostPicturesIn(item);
     const said = [`Pictures for ${nameOf(item)}`, ...missing(leftOut)];
     const entry = { id: `${idOf(batch)}-pictures`, message: said.join("\n"), attachments };
-    const pictures = attachments.length > 0 ? await post(entry, signal) : words;
-    if (pictures.is !== "taken" && pictures.is !== "refused") {
-      return pictures;
+    const screenshots = attachments.length > 0 ? await post(entry, signal) : text;
+    if (screenshots.status !== "accepted" && screenshots.status !== "refused") {
+      return screenshots;
     }
     parted.delete(batch.id);
-    return { is: "taken", hasLeftOut: leftOut > 0 || pictures.is === "refused" };
+    return { status: "accepted", hasLeftOut: leftOut > 0 || screenshots.status === "refused" };
   }
 
   return {
-    outlivesPage: (batch) => fits(bodyOf(wordsIn(batch, picturesFollow))),
+    outlivesPage: (batch) => fits(bodyOf(textIn(batch, picturesFollow))),
     async send(batch, isLeaving) {
       const signal = AbortSignal.timeout(patienceMilliseconds);
       const [item] = batch.items;
       if (picturesOf(item).length === 0) {
-        return sendWords(batch, lostPicturesIn(item), signal);
+        return sendText(batch, lostPicturesIn(item), signal);
       }
       if (isLeaving) {
         parted.add(batch.id);
@@ -130,25 +129,25 @@ const picturesFollow = ["Its pictures follow in an entry of their own."];
 const missing = (count: number): readonly string[] =>
   count > 0 ? [`Pictures that are missing here: ${count}`] : [];
 const idOf = ({ id }: WaitingBatch): string => id.replace(/^urn:uuid:/, "");
-const wordsIn = (batch: WaitingBatch, notes: readonly string[] = []): Entry => ({
+const textIn = (batch: WaitingBatch, notes: readonly string[] = []): Entry => ({
   id: idOf(batch),
   ...tell(batch.items[0], notes),
 });
 
 async function arrivalOf(response: Response): Promise<Arrival> {
   const { status, headers, type } = response;
-  if (type === "opaqueredirect" || deniedHere.includes(status)) {
-    return { is: "denied" };
+  if (type === "opaqueredirect" || unauthorizedHere.includes(status)) {
+    return { status: "unauthorized" };
   }
   if (refusedHere.includes(status)) {
-    return { is: "refused" };
+    return { status: "refused" };
   }
-  const until = timeToGoOn(headers.get("retry-after"));
-  if (status === 429 || (status === 503 && until !== undefined)) {
-    return { is: "full", ...(until !== undefined && { until }) };
+  const retryAfter = timeToGoOn(headers.get("retry-after"));
+  if (status === 429 || (status === 503 && retryAfter !== undefined)) {
+    return { status: "rate-limited", ...(retryAfter !== undefined && { retryAfter }) };
   }
   await response.json();
-  return { is: response.ok ? "taken" : "unknown" };
+  return { status: response.ok ? "accepted" : "unknown" };
 }
 
 function timeToGoOn(said: string | null): string | undefined {
@@ -172,13 +171,13 @@ function tellWords(item: Comment | Reply, notes: readonly string[]) {
   const rewordings = rewordingsOf(item).map(({ from, to }) =>
     to === "" ? `Remove "${from}"` : `Reword "${from}" to "${to}"`,
   );
-  const words = [wordsOf(item).trim(), ...rewordings].filter(Boolean).join("\n");
+  const text = [textOf(item).trim(), ...rewordings].filter(Boolean).join("\n");
   const context = [...contextOf(item), ...notes].join("\n");
-  const message = [words, context].filter(Boolean).join("\n\n");
+  const message = [text, context].filter(Boolean).join("\n\n");
   if (item.motivation === "replying") {
     return { message };
   }
-  const { window: size } = snapshotOf(item) ?? {};
+  const { viewport: size } = snapshotOf(item) ?? {};
   return {
     message,
     pagePath: pathOf(withoutValues(pageOf(item))),

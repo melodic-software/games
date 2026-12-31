@@ -1,5 +1,5 @@
 import type {
-  Answer,
+  AgentReply,
   Batch,
   Comment,
   Context,
@@ -14,27 +14,33 @@ import type {
 export type Some<One> = [One, ...One[]];
 
 export type Item = Comment | Reply | Response;
-export const isResponse = (item: Item | Answer): item is Response => "sf:response" in item;
+export const isResponse = (item: Item | AgentReply): item is Response => "sf:response" in item;
 export const hasBody = (item: Item): item is Comment | Reply => !isResponse(item);
 
+export const namespace = "https://melodicsoftware.com/ns/screen-feedback#";
 export const context: Context = [
   "http://www.w3.org/ns/anno.jsonld",
   {
-    sf: "urn:screen-feedback:",
-    "sf:snapshot": { "@id": "urn:screen-feedback:snapshot", "@type": "@json" },
-    "sf:position": { "@id": "urn:screen-feedback:position", "@type": "@json" },
-    "sf:unmarked": { "@id": "urn:screen-feedback:unmarked", "@type": "@id" },
-    "sf:marked": { "@id": "urn:screen-feedback:marked", "@type": "@id" },
-    "sf:at": { "@id": "urn:screen-feedback:at", "@type": "@id" },
+    sf: namespace,
+    "sf:snapshot": { "@id": `${namespace}snapshot`, "@type": "@json" },
+    "sf:unmarked": { "@id": `${namespace}unmarked`, "@type": "@id" },
+    "sf:marked": { "@id": `${namespace}marked`, "@type": "@id" },
+    "sf:target": { "@id": `${namespace}target`, "@type": "@id" },
   },
 ];
 
 const contextOfRequests: ContextOfRequests = [
   "http://www.w3.org/ns/anno.jsonld",
   {
-    sf: "urn:screen-feedback:",
-    "sf:request": { "@id": "urn:screen-feedback:request", "@type": "@json" },
-    "sf:response": { "@id": "urn:screen-feedback:response", "@type": "@json" },
+    sf: "https://melodicsoftware.com/ns/screen-feedback#",
+    "sf:request": {
+      "@id": "https://melodicsoftware.com/ns/screen-feedback#request",
+      "@type": "@json",
+    },
+    "sf:response": {
+      "@id": "https://melodicsoftware.com/ns/screen-feedback#response",
+      "@type": "@json",
+    },
   },
 ];
 
@@ -107,14 +113,14 @@ export const newBatch = (items: Some<Item>, created: string): Batch => ({
   first: { type: "AnnotationPage", id: newIdAlsoOnPlainHttp(), startIndex: 0, items },
 });
 
-export type NewAnswer = { readonly comment: string } & (
-  | { readonly status: "in-progress" | "done"; readonly words?: string }
-  | { readonly status: "question" | "declined"; readonly words: string }
+export type NewAgentReply = { readonly comment: string } & (
+  | { readonly status: "in-progress" | "done"; readonly text?: string }
+  | { readonly status: "question" | "declined"; readonly text: string }
 );
 
-export function newAnswer(given: NewAnswer, created: string): Answer {
+export function newAgentReply(given: NewAgentReply, created: string): AgentReply {
   const saying = (value: string) => ({ type: "TextualBody", purpose: "replying", value }) as const;
-  const start: Omit<Answer, "sf:status" | "body"> = {
+  const start: Omit<AgentReply, "sf:status" | "body"> = {
     "@context": context,
     id: newIdAlsoOnPlainHttp(),
     type: "Annotation",
@@ -124,6 +130,6 @@ export function newAnswer(given: NewAnswer, created: string): Answer {
     target: [given.comment],
   };
   return given.status === "question" || given.status === "declined"
-    ? { ...start, "sf:status": given.status, body: [saying(given.words)] }
-    : { ...start, "sf:status": given.status, body: given.words ? [saying(given.words)] : [] };
+    ? { ...start, "sf:status": given.status, body: [saying(given.text)] }
+    : { ...start, "sf:status": given.status, body: given.text ? [saying(given.text)] : [] };
 }

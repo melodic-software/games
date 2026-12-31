@@ -7,7 +7,7 @@ import { hasBody, type Item, isResponse } from "../../core/annotation.ts";
 import type { AgentSession, SessionState, Storage } from "../../core/contracts.ts";
 import { cards, comment, page, reply, response } from "../../core/fixtures/conversation.ts";
 import { openWithOneTab, type Person, windowIn } from "../../core/fixtures/window.ts";
-import type { Fact } from "../../core/generated/feedback-log.ts";
+import type { LogEvent } from "../../core/generated/feedback-log.ts";
 import {
   type AnyThread,
   commentThreads,
@@ -57,16 +57,16 @@ const sorted = (shown: SessionState): SessionState => ({
   ...shown,
   unsent: shown.unsent.toSorted(byId),
 });
-const threadsIn = ({ facts }: Pick<SessionState, "facts">): AnyThread[] => [
-  ...merge(emptyState, facts).threads.values(),
+const threadsIn = ({ events }: Pick<SessionState, "events">): AnyThread[] => [
+  ...merge(emptyState, events).threads.values(),
 ];
-const commentThreadsIn = ({ facts }: Pick<SessionState, "facts">) =>
-  commentThreads(merge(emptyState, facts));
+const commentThreadsIn = ({ events }: Pick<SessionState, "events">) =>
+  commentThreads(merge(emptyState, events));
 const beginningOf = (thread: AnyThread): string =>
   isAboutRequest(thread) ? thread.request.id : thread.comment.id;
-const sentIn = (stored: Pick<SessionState, "facts">): Item[] =>
+const sentIn = (stored: Pick<SessionState, "events">): Item[] =>
   threadsIn(stored).flatMap(({ messages }) =>
-    messages.flatMap((one): Item[] => (one.by === "person" ? [one.item] : [])),
+    messages.flatMap((one): Item[] => (one.by === "user" ? [one.item] : [])),
   );
 const itemsSeenIn = (stored: Stored): Map<string, Item> =>
   new Map([...sentIn(stored), ...stored.unsent].map((item) => [item.id, item]));
@@ -88,7 +88,7 @@ const pictureOf = (state: State): unknown[] =>
     .map(([id, thread]) => [
       id,
       statusOf(thread),
-      thread.messages.map((one) => [one.item.id, one.by === "person" && wordsOf(one.item)]),
+      thread.messages.map((one) => [one.item.id, one.by === "user" && wordsOf(one.item)]),
     ])
     .toSorted(([one], [other]) => String(one).localeCompare(String(other)));
 
@@ -105,7 +105,7 @@ class Run {
   readonly #storage: Storage;
   readonly #inbox = new Map<string, Item>();
   readonly #acknowledged = new Set<string>();
-  #copies: (readonly Fact[])[] = [[]];
+  #copies: (readonly LogEvent[])[] = [[]];
   readonly #possibleWords = new Map<string, readonly string[]>();
   #session: Session | undefined;
   #windows: (() => SessionState)[] = [];
@@ -184,13 +184,13 @@ class Run {
   }
 
   async #clear(person: Person, shown: SessionState): Promise<void> {
-    const { facts, unsent } = shown;
-    const { threads } = merge(emptyState, facts);
+    const { events, unsent } = shown;
+    const { threads } = merge(emptyState, events);
     if (unsent.some((item) => threads.has(threadIdOf(item)))) {
       await assert.rejects(() => person.clear(), { reason: "not-sent-yet" });
       return;
     }
-    const cleared = [...itemsSeenIn({ facts, unsent: [], numberedComments: [] }).values()];
+    const cleared = [...itemsSeenIn({ events, unsent: [], numberedComments: [] }).values()];
     for (const item of cleared) {
       this.#possibleWords.set(item.id, [wordsOf(item), ""]);
     }
@@ -201,32 +201,34 @@ class Run {
     }
   }
 
-  async #changedInACopy(facts: readonly Fact[]): Promise<readonly Fact[]> {
+  async #changedInACopy(events: readonly LogEvent[]): Promise<readonly LogEvent[]> {
     aSecondPasses();
     const { person, agent } = await openWithOneTab(memoryStorage());
-    await agent.import(facts);
-    for (const sent of commentThreadsIn({ facts }).filter((one) => statusOf(one) !== "withdrawn")) {
+    await agent.import(events);
+    for (const sent of commentThreadsIn({ events }).filter(
+      (one) => statusOf(one) !== "withdrawn",
+    )) {
       this.#written += 1;
       await person.keep({ ...sent.comment, body: comment(0, `words ${this.#written}`).body });
       await person.send([sent.comment.id]);
     }
     aSecondPasses();
-    return (await agent.read()).facts;
+    return (await agent.read()).events;
   }
 
   async #readInCopy(agent: AgentSession): Promise<void> {
     const copy = this.#copies[this.#random(this.#copies.length)] ?? [];
     const { unsent } = await this.#storage.load();
     const mine = new Set(unsent.map(({ id }) => id));
-    for (const item of itemsSeenIn({ facts: copy, unsent: [], numberedComments: [] }).values()) {
+    for (const item of itemsSeenIn({ events: copy, unsent: [], numberedComments: [] }).values()) {
       if (!mine.has(item.id)) {
         const words = this.#possibleWords.get(item.id) ?? [""];
         this.#possibleWords.set(item.id, [...words, wordsOf(item)]);
       }
     }
     await agent.import(copy);
-    const { facts } = await agent.read();
-    assert.equal(new Set(facts.map((fact) => JSON.stringify(fact))).size, facts.length);
+    const { events } = await agent.read();
+    assert.equal(new Set(events.map((event) => JSON.stringify(event))).size, events.length);
     assert.equal(await agent.import(copy), 0, "reading it in again changes nothing");
   }
 
@@ -281,8 +283,8 @@ class Run {
   async #agentTurn({ agent }: Session): Promise<void> {
     const copying = this.#random(6);
     if (copying === 1) {
-      const { facts } = await agent.read();
-      this.#copies.push(this.#random(2) === 0 ? facts : await this.#changedInACopy(facts));
+      const { events } = await agent.read();
+      this.#copies.push(this.#random(2) === 0 ? events : await this.#changedInACopy(events));
     } else if (copying === 2) {
       await this.#readInCopy(agent);
     } else if (copying === 3) {
@@ -295,10 +297,10 @@ class Run {
       }
     }
     const open = threadsIn(await agent.read()).find(
-      (thread) => statusOf(thread) === "read" && newestIn(thread.messages)?.by === "person",
+      (thread) => statusOf(thread) === "read" && newestIn(thread.messages)?.by === "user",
     );
     if (open) {
-      await agent.answer([{ comment: beginningOf(open), status: "done" }]);
+      await agent.reply([{ comment: beginningOf(open), status: "done" }]);
     }
   }
 
@@ -319,28 +321,28 @@ class Run {
     }
   }
 
-  async #answeredInACopy(): Promise<readonly Fact[]> {
-    const { facts } = await this.#storage.load();
+  async #answeredInACopy(): Promise<readonly LogEvent[]> {
+    const { events } = await this.#storage.load();
     const elsewhere = memoryStorage();
     const { agent } = await openWithOneTab({
       ...elsewhere,
-      load: async () => ({ ...(await elsewhere.load()), facts }),
+      load: async () => ({ ...(await elsewhere.load()), events }),
     });
     for (const { id } of await waitingFor(agent)) {
       await agent.acknowledge(id);
     }
     for (const {
       comment: { id },
-    } of commentThreadsIn({ facts }).filter((one) => statusOf(one) !== "withdrawn")) {
-      await agent.answer([{ comment: id, status: "done" }]);
+    } of commentThreadsIn({ events }).filter((one) => statusOf(one) !== "withdrawn")) {
+      await agent.reply([{ comment: id, status: "done" }]);
     }
-    return (await agent.read()).facts;
+    return (await agent.read()).events;
   }
 
   async checkImport(later: Turns): Promise<void> {
     const there = await this.#answeredInACopy();
     await this.play(later);
-    const { facts: here } = await this.#storage.load();
+    const { events: here } = await this.#storage.load();
     const [before, both] = [merge(emptyState, here), merge(emptyState, [...here, ...there])];
     assert.deepEqual(pictureOf(merge(emptyState, [...there, ...here])), pictureOf(both));
     assert.equal(merge(both, [...there, ...here]), both, "reading it again changes nothing");
@@ -350,7 +352,7 @@ class Run {
     for (const [id, thread] of before.threads) {
       const isNewer = thread.messages.some(
         (one) =>
-          one.by === "person" && !isWithdrawn(one.item) && sentAt(before, one.batch) > lastAnswered,
+          one.by === "user" && !isWithdrawn(one.item) && sentAt(before, one.batch) > lastAnswered,
       );
       if (isNewer && ["sent", "read"].includes(statusOf(thread))) {
         const status = statusOf(both.threads.get(id) ?? assert.fail());
@@ -361,21 +363,21 @@ class Run {
 
   async checkRestored(): Promise<void> {
     const { person, agent } = await openWithOneTab(this.#storage);
-    const { facts } = await agent.read();
+    const { events } = await agent.read();
     const now = async () => {
-      const { facts: all, numberedComments } = await agent.read();
+      const { events: all, numberedComments } = await agent.read();
       return [pictureOf(merge(emptyState, all)), await waitingFor(agent), numberedComments];
     };
     const before = await now();
     await person.clear();
-    await agent.import(facts);
+    await agent.import(events);
     assert.deepEqual(await now(), before);
   }
 
   async neverArrived(): Promise<string[]> {
     const { person, agent } = await openWithOneTab(this.#storage);
-    const { facts, unsent } = windowIn(person)();
-    const state = merge(emptyState, facts);
+    const { events, unsent } = windowIn(person)();
+    const state = merge(emptyState, events);
     assert.ok(!unsent.some((item) => isSent(state, item)), "what was sent is not shown as unsent");
     await this.#send(person, windowIn(person)());
     await this.#receive(agent);

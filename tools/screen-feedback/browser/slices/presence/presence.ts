@@ -46,7 +46,7 @@ export const presence: PanelSlice<"used"> = ({ session, drafts }) => {
   let view: View | undefined;
   let clock: ReturnType<typeof setTimeout> | undefined;
 
-  function nameOf({ words, comment }: Step): string {
+  function nameOf({ text: words, comment }: Step): string {
     const known = comment === undefined ? undefined : view?.comments.get(comment);
     if (!known || !isHere(known.page)) {
       return words;

@@ -4,7 +4,7 @@ import type { FeedbackSettings } from "./generated/feedback-settings.ts";
 export type Values = Readonly<Required<Omit<FeedbackSettings, "$schema">>>;
 export type SettingName = keyof Values;
 
-export const layers = ["repository", "person"] as const;
+export const layers = ["repository", "user"] as const;
 export type Layer = (typeof layers)[number];
 export type Given = Readonly<Record<string, unknown>>;
 export type GivenBy = Readonly<Partial<Record<Layer, Given>>>;
@@ -21,8 +21,8 @@ interface About {
   readonly "x-group"?: string;
 }
 interface Choice extends About {
-  readonly default: string;
-  readonly oneOf: readonly { readonly const: string; readonly title: string }[];
+  readonly default: string | boolean;
+  readonly oneOf: readonly { readonly const: string | boolean; readonly title: string }[];
 }
 interface Amount extends About {
   readonly default: number;
@@ -91,6 +91,10 @@ export function resolve(given: GivenBy): Settings {
 export const valuesAtStart: Values = resolve({}).now;
 
 export function readWritten(name: string, text: string): unknown {
-  const isNumber = isKnown(name) && !("oneOf" in rules[name]) && text.trim() !== "";
+  const rule = isKnown(name) ? rules[name] : undefined;
+  if (rule && "oneOf" in rule) {
+    return rule.oneOf.find((one) => String(one.const) === text)?.const ?? text;
+  }
+  const isNumber = rule && text.trim() !== "";
   return isNumber && !Number.isNaN(Number(text)) ? Number(text) : text;
 }

@@ -6,7 +6,7 @@ import { saysSomething } from "../core/compose.ts";
 import { attachmentsOf } from "../core/files.ts";
 import type { Comment } from "../core/generated/feedback-log.ts";
 import { limits } from "../core/limits.ts";
-import { withWords, wordsOf } from "../core/words.ts";
+import { textOf, withText } from "../core/text.ts";
 import { pictureKey } from "./picture-key.ts";
 import type { Desk, Draft } from "./slice.ts";
 
@@ -39,7 +39,7 @@ export function wordsField(desk: Desk<"useTool">, given: Given): WordsField {
   };
   function begin(words: string): void {
     if (start && !mine()) {
-      drafts.begin({ item: withWords(start(), words) });
+      drafts.begin({ item: withText(start(), words) });
     }
   }
   const picture = pictureKey(desk, { began: () => begin(""), failed: (why) => box.tell(why) });
@@ -112,7 +112,7 @@ export function wordsField(desk: Desk<"useTool">, given: Given): WordsField {
     }
   });
   function fill(draft: Draft | undefined): void {
-    inField = draft ? wordsOf(draft.item) : "";
+    inField = draft ? textOf(draft.item) : "";
     const pictures = filesNow(draft);
     if (
       field.value !== inField ||
@@ -144,7 +144,7 @@ export function wordsField(desk: Desk<"useTool">, given: Given): WordsField {
         if (draft && !drafts.waitsFor()) {
           box.focus();
         }
-      } else if (draft && wordsOf(draft.item) !== inField) {
+      } else if (draft && textOf(draft.item) !== inField) {
         fill(draft);
       }
       picture.show();

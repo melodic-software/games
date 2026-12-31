@@ -1,9 +1,9 @@
-import type { Item, NewAnswer, Some } from "./annotation.ts";
+import type { Item, NewAgentReply, Some } from "./annotation.ts";
 import type { NewCallout } from "./callout.ts";
 import type { Gesture, Mark } from "./compose.ts";
 import type { Edit } from "./edit.ts";
 import type { FrameHere } from "./frames.ts";
-import type { Callout, Fact, FeedbackRequest, Request } from "./generated/feedback-log.ts";
+import type { Callout, FeedbackRequest, LogEvent, Request } from "./generated/feedback-log.ts";
 import type { PageStyle } from "./page-colors.ts";
 import type { WaitingBatch } from "./query.ts";
 import type { Happened, Recent } from "./recent.ts";
@@ -18,7 +18,7 @@ export interface Sharing {
 export interface Storage {
   readonly sharing?: Sharing;
   load(): Promise<Stored>;
-  append(facts: readonly Fact[]): Promise<void>;
+  append(events: readonly LogEvent[]): Promise<void>;
   clearLog(): Promise<void>;
   keep(item: Item): Promise<void>;
   drop(id: string): Promise<void>;
@@ -36,7 +36,7 @@ export interface FileToKeep {
 export interface Presence {
   readonly isListening: boolean;
   readonly lastHeard: string;
-  readonly step?: { readonly words: string; readonly at: string };
+  readonly step?: { readonly text: string; readonly at: string };
 }
 export interface SessionState extends Stored {
   readonly presence: Presence;
@@ -76,7 +76,7 @@ export interface FrameStyle {
 }
 export type Push =
   | { readonly type: "session-state"; readonly sessionState: SessionState }
-  | { readonly type: "fact"; readonly fact: Fact }
+  | { readonly type: "event"; readonly event: LogEvent }
   | ({ readonly type: "replaced" } & Omit<Stored, "unsent">)
   | { readonly type: "version"; readonly isOutdated: boolean }
   | { readonly type: "kept"; readonly item: Item }
@@ -146,11 +146,11 @@ export interface AgentSession {
   listen(signal: AbortSignal): Promise<Heard>;
   waiting(): readonly WaitingBatch[];
   acknowledge(batch: string): Promise<void>;
-  work(words: string): Promise<void>;
-  answer(answers: Some<NewAnswer>): Promise<void>;
+  tellProgress(text: string): Promise<void>;
+  reply(replies: Some<NewAgentReply>): Promise<void>;
   ask(page: string, request: FeedbackRequest): Promise<Request>;
-  explain(page: string, callouts: readonly NewCallout[]): Promise<readonly Callout[]>;
-  changed(): void;
-  import(facts: readonly Fact[]): Promise<number>;
+  showCallouts(page: string, callouts: readonly NewCallout[]): Promise<readonly Callout[]>;
+  tellNewVersion(): void;
+  import(events: readonly LogEvent[]): Promise<number>;
   clear(): Promise<void>;
 }
