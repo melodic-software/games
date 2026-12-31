@@ -21,9 +21,9 @@ interface Row {
   readonly id: string;
   readonly number: number;
   readonly name: string;
-  readonly words: string;
+  readonly text: string;
   readonly status: Status | "unsent" | "waiting";
-  readonly answer?: string;
+  readonly reply?: string;
   readonly targetToShow?: string;
   readonly mark?: "shown" | "hidden";
   readonly trouble?: "gone" | "unsure";
@@ -154,10 +154,10 @@ function keysBeside({ number, mark, targetToShow }: Row, { goTo, toggleMark }: A
     mark && quietKey({ words: "", icon: isHidden ? hidden : seen, name }, toggleMark),
   );
 }
-const fact = (picture: IconName, count: number, title: string): HTMLElement =>
-  make("span", { class: "fact", title }, icon(picture), String(count));
+const amount = (picture: IconName, count: number, title: string): HTMLElement =>
+  make("span", { class: "amount", title }, icon(picture), String(count));
 const draw = (row: Row, acts: Acts): HTMLElement => {
-  const { number, name, words, status, answer, trouble, lacks, messages, files, isOpened } = row;
+  const { number, name, text, status, reply, trouble, lacks, messages, files, isOpened } = row;
   return make(
     "li",
     { class: "thread-row" },
@@ -174,9 +174,9 @@ const draw = (row: Row, acts: Acts): HTMLElement => {
       make(
         "span",
         { class: "thread-says" },
-        make("span", { class: "words" }, make("strong", {}, name), ` ${words}`),
-        answer
-          ? make("span", { class: "answer" }, make("span", { class: "excerpt" }, answer))
+        make("span", { class: "words" }, make("strong", {}, name), ` ${text}`),
+        reply
+          ? make("span", { class: "answer" }, make("span", { class: "excerpt" }, reply))
           : undefined,
         make(
           "span",
@@ -185,8 +185,8 @@ const draw = (row: Row, acts: Acts): HTMLElement => {
           [word(`status.${status}`), ...(trouble ? [aboutTrouble[trouble]()] : []), ...lacks].join(
             " · ",
           ),
-          messages > 1 ? fact("comment", messages, word("thread.messages")) : undefined,
-          files > 0 ? fact("clip", files, word("thread.files")) : undefined,
+          messages > 1 ? amount("comment", messages, word("thread.messages")) : undefined,
+          files > 0 ? amount("clip", files, word("thread.files")) : undefined,
         ),
       ),
     ),
@@ -214,7 +214,7 @@ const rowOf =
     const { number, comment, status, thread: sent, unsent } = known;
     const opened = now()?.item;
     const items = [...(sent?.messages.map(({ item }) => item) ?? []), ...unsent];
-    const answer = sent && lastAnswer(sent);
+    const reply = sent && lastAnswer(sent);
     const targetThatIs = (state: PlaceState): string | undefined =>
       comment.target.find(({ id }) => places[id] === state)?.id;
     const unsure = targetThatIs("unsure");
@@ -226,18 +226,18 @@ const rowOf =
       id: comment.id,
       number,
       name: nameOfMark(comment),
-      words:
+      text:
         saidIn(comment) ||
         attachmentsOf(comment)
           .map(({ label }) => label)
           .join(", "),
       status,
-      ...(answer && { answer }),
+      ...(reply && { reply }),
       ...(toShow !== undefined && { targetToShow: toShow }),
       ...(canHide && { mark: isHidden ? "hidden" : "shown" }),
       ...(unsure !== undefined && { trouble: "unsure" }),
       ...(isGone && { trouble: "gone" }),
-      lacks: lacking(saidByPerson(known).map(latest)),
+      lacks: lacking(saidByPerson(known).map(latest), unsent),
       messages: items.length,
       files: items.flatMap(attachmentsOf).length,
       isOpened: opened !== undefined && threadIdOf(opened) === comment.id,
@@ -251,9 +251,14 @@ const saidByPerson = ({ comment, thread: sent, unsent }: KnownComment): (Comment
   ) ?? []),
   ...unsent.filter(({ motivation }) => motivation === "replying"),
 ];
-function lacking(items: readonly (Comment | Reply)[]): string[] {
+function lacking(items: readonly (Comment | Reply)[], unsent: KnownComment["unsent"]): string[] {
   const missing = [...new Set(items.flatMap((one) => one["sf:missingFiles"] ?? []))];
-  const [why] = items.flatMap(snapshotsOf).flatMap((one) => one["sf:noScreenshot"] ?? []);
+  const [why] = items.flatMap((item) => {
+    const mayStillCome = unsent.some(({ id }) => id === item.id);
+    return snapshotsOf(item)
+      .flatMap((one) => one["sf:noScreenshot"] ?? [])
+      .filter((one) => one !== "unfinished" || !mayStillCome);
+  });
   return [
     ...(missing.length > 0 ? [word("thread.missing", { names: missing.join(", ") })] : []),
     ...(why ? [word(`picture.none.${isLate(why) ? "late" : why}`)] : []),
