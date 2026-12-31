@@ -242,6 +242,7 @@ test("of several answers all are stored or none", inBrowser, async () => {
   const unexplained = '[{"comment":"c1","status":"done"},{"comment":"c1","status":"question"}]';
   assert.match(await refused(unexplained), /Say why for comment c1/);
   assert.equal((await run(["answer", "-"], said(1))).exitCode, 0);
+  await person.press("Done1");
   await person.sees("Larger");
 });
 
