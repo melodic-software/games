@@ -218,13 +218,26 @@ describe("createCloudAgentServer", () => {
       exec: facts.exec,
     });
     try {
-      for (const branch of ["", "has space", "a..b", "line\nbreak"]) {
+      const invalid = [
+        "",
+        "has space",
+        "a..b",
+        "line\nbreak",
+        "fix/#123-crash",
+        "refs/heads/main",
+        "refs/pull/7/head",
+        " refs/pull/7/head",
+        "pull/7/head",
+        "a".repeat(40),
+        "-upload-pack",
+      ];
+      for (const branch of invalid) {
         const result = await client.callTool({
           name: READONLY_TOOL,
           arguments: { repository: TEST_REPOSITORY, task: "Review", branch },
         });
         assert.equal(result.isError, true, JSON.stringify(branch));
-        assert.match(JSON.stringify(result.content), /Invalid git ref/);
+        assert.match(JSON.stringify(result.content), /Invalid branch .*Only letters, digits/);
       }
       assert.deepEqual(calls, []);
       assert.deepEqual(facts.calls, []);

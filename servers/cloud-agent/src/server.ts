@@ -204,7 +204,7 @@ export function createCloudAgentServer(options: CreateCloudAgentServerOptions): 
                   .string()
                   .optional()
                   .describe(
-                    "Branch of the same repository for the agent to read, for example the head branch of an open pull request. A branch of a fork does not work. Without it, the run reads the default branch.",
+                    "Branch of the same repository for the agent to read, for example the head branch of an open pull request. A branch of a fork, a pull request ref or a commit SHA does not work, nor does a name with other characters than letters, digits, '.', '_', '/' and '-'. Without it, the run reads the default branch.",
                   ),
               },
               annotations: DISPATCH_ANNOTATIONS,

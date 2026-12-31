@@ -19,6 +19,7 @@ import {
   DEFAULT_REF,
 } from "./core-types.ts";
 import {
+  assertValidBranch,
   assertValidRef,
   injectIssueNumberInput,
   planDelegateDispatch,
@@ -210,7 +211,7 @@ export function createCloudAgentService(
       const repository = assertRepositoryAllowed(config, input.repository);
       const branch =
         kind === "readonlyRun" && input.branch !== undefined
-          ? assertValidRef(input.branch)
+          ? assertValidBranch(input.branch)
           : undefined;
       const context = planContextDispatch({
         targetRepository: repository,
