@@ -1,5 +1,5 @@
 import { execFileSync, spawn } from "node:child_process";
-import { cpSync, mkdtempSync, rmSync, symlinkSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { text } from "node:stream/consumers";
@@ -109,6 +109,7 @@ async function openLoopWith(
   const site = await servePages(cleanUp);
   const folder = mkdtempSync(join(temporary, "feedback-"));
   cleanUp.defer(() => rmSync(folder, { recursive: true, force: true }));
+  mkdirSync(join(folder, ".git"));
   const [state, config] = [join(folder, "state"), join(folder, "config")];
   const { browser, endpoint } = await borrowWindow(cleanUp);
   Object.assign(process.env, { XDG_STATE_HOME: state, XDG_CONFIG_HOME: config });

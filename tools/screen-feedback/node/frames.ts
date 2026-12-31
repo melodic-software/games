@@ -48,8 +48,12 @@ async function holderOf(part: Part, frame: string): Promise<Holder | undefined> 
   return { part, frame: parentId };
 }
 
-const ownerOf = ({ protocol }: Part, frameId: string): Promise<{ backendNodeId: number }> =>
-  protocol.send("DOM.getFrameOwner", { frameId });
+async function ownerOf({ protocol }: Part, frameId: string): Promise<{ backendNodeId: number }> {
+  const { backendNodeId } = await protocol.send<{ backendNodeId: number }>("DOM.getFrameOwner", {
+    frameId,
+  });
+  return { backendNodeId };
+}
 
 export async function scopeOf(part: Part, frame: string): Promise<FramesAround | undefined> {
   const holder = await holderOf(part, frame);
