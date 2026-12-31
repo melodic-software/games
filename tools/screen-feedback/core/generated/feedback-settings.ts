@@ -52,7 +52,7 @@ type ToolLock = On | Off;
 type On = true;
 type Off = false;
 /**
- * Steps aside: only the title and the tools stay over the page until the mark is made.
+ * Steps aside: only title and tools stay until the mark is made.
  */
 type WhileMarking = StepsAside | Stays;
 type StepsAside = "aside";

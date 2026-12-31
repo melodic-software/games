@@ -21,6 +21,14 @@ export const arrows: Readonly<Record<string, readonly [number, number]>> = {
   ArrowUp: [0, -1],
   ArrowDown: [0, 1],
 };
+const restOfPress: readonly string[] = [
+  "mousedown",
+  "mouseup",
+  "click",
+  "dblclick",
+  "contextmenu",
+  "touchend",
+];
 const inWindow = ({ x, y }: Point): Point => ({
   x: Math.min(innerWidth - 1, Math.max(0, x)),
   y: Math.min(innerHeight - 1, Math.max(0, y)),
@@ -35,7 +43,6 @@ interface Given {
   readonly tools: readonly Tool[];
   readonly marksFrames: boolean;
   readonly commentAt: (point: Point) => string | undefined;
-  readonly isToolLocked: () => boolean;
   readonly signal: AbortSignal;
 }
 
@@ -48,7 +55,6 @@ export function openPointer({
   tools,
   marksFrames,
   commentAt,
-  isToolLocked,
   signal,
 }: Given) {
   const aim = line("aim");
@@ -64,6 +70,7 @@ export function openPointer({
   let stroke: Stroke | undefined;
   let start: { readonly thing: Element; readonly corner: Point } | undefined;
   let isPressed = false;
+  let isPressEnding = false;
   let isHeld = false;
   let isShiftHeld = false;
   let at: Point = { x: innerWidth / 2, y: innerHeight / 2 };
@@ -146,9 +153,6 @@ export function openPointer({
   function pass(mark: Mark | undefined, isJoining: boolean, known?: Where): void {
     if (mark && passMark({ host, finder, session }, mark, { isJoining }, known)) {
       rest();
-      if (!(isToolLocked() || isJoining)) {
-        session.useTool(undefined);
-      }
     }
   }
   function passWith(used: Tool, done: Stroke, first: Element, isJoining: boolean): void {
@@ -197,6 +201,7 @@ export function openPointer({
   function release(event: PointerEvent): void {
     if (isPressed && event.isPrimary && event.button === 0) {
       isPressed = false;
+      isPressEnding = true;
       finish();
     }
   }
@@ -267,8 +272,13 @@ export function openPointer({
       event instanceof MouseEvent &&
       (isPressed || isOverOwn({ x: event.clientX, y: event.clientY })),
     takesPointer(event: Event): boolean {
+      isPressEnding &&= event.type !== "pointerdown";
       if (!tool) {
-        return false;
+        const isTaken = isPressEnding && restOfPress.includes(event.type);
+        if (isTaken) {
+          event.preventDefault();
+        }
+        return isTaken;
       }
       if (event instanceof PointerEvent && /^pointer/.test(event.type)) {
         followPointer(event);
@@ -279,7 +289,10 @@ export function openPointer({
       }
       return true;
     },
-    noteKey: ({ shiftKey }: KeyboardEvent): void => noteShift(shiftKey),
+    noteKey({ shiftKey }: KeyboardEvent): void {
+      isPressEnding = false;
+      noteShift(shiftKey);
+    },
     press({ key, shiftKey }: KeyboardEvent): void {
       const [right, down] = arrows[key] ?? [0, 0];
       if (key === "Enter" || key === " ") {

@@ -43,6 +43,9 @@ export async function useTool(page: Page, person: Person, name: string): Promise
   await page.waitForFunction(() => getComputedStyle(document.body).cursor === "crosshair");
 }
 
+export const lockTool = (ask: Loop["ask"]): Promise<unknown> =>
+  ask({ word: "set", scope: "user", name: "toolLock", value: true });
+
 export async function comment(page: Page, person: Person, selector: string): Promise<void> {
   await useTool(page, person, "Point");
   const { x, y } = await middle(page, selector);
@@ -50,7 +53,6 @@ export async function comment(page: Page, person: Person, selector: string): Pro
   await person.write("Here");
   await page.keyboard.press("Enter");
   await person.seesNoLonger("Send now");
-  await page.keyboard.press("Escape");
   await person.isOff("Point");
 }
 

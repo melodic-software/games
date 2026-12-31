@@ -7,7 +7,15 @@ import type { Origin, Target } from "../core/generated/feedback-log.ts";
 import { type Loop, openLoop } from "./fixtures/loop.ts";
 import { type Person, personAt } from "./fixtures/person.ts";
 import type { Point } from "./fixtures/places.ts";
-import { cards, comment, inBrowser, middle, stageWith, useTool } from "./fixtures/stage.ts";
+import {
+  cards,
+  comment,
+  inBrowser,
+  lockTool,
+  middle,
+  stageWith,
+  useTool,
+} from "./fixtures/stage.ts";
 import { valueAtLast } from "./fixtures/value-at-last.ts";
 import { byClicks, byKeys, byMouse, byTouch, nowhere } from "./fixtures/ways.ts";
 
@@ -87,6 +95,7 @@ suite("marks", { concurrency: 4 }, () => {
     await useTool(page, person, "Arrow");
     await byMouse(page, [north, south], nowhere);
     await person.sees("South");
+    await useTool(page, person, "Arrow");
     await byMouse(page, [title, north], nowhere);
     await person.sees("South and 1 more");
     await person.press("Send now");
@@ -388,8 +397,8 @@ suite("marks", { concurrency: 4 }, () => {
       <div id="bays">${[1, 2, 3, 4].map((bay) => `<p id="bay-${bay}">Bay ${bay}</p>`).join("")}</div>`,
     );
     const { x, y } = (await page.locator("#bay-1").boundingBox()) ?? assert.fail();
-    await useTool(page, person, "Point");
     const aboutRectangle = async (right: number): Promise<string> => {
+      await useTool(page, person, "Point");
       const corners = [
         { x: x - 5, y: y - 5 },
         { x: x + right, y: y + 65 },
@@ -476,12 +485,12 @@ suite("marks", { concurrency: 4 }, () => {
       <div style="height: 200px"></div><p id="to">To</p><p id="from">From</p>`,
     );
     await page.setViewportSize({ width: 360, height: 740 });
-    await useTool(page, person, "Arrow");
     const [from, to] = [await middle(page, "#from"), await middle(page, "#to")];
     for (const [start, end] of [
       [from, to],
       [to, from],
     ] as const) {
+      await useTool(page, person, "Arrow");
       await byMouse(page, [start, end], nowhere);
       await person.sees("Add");
       const editor = await person.look((root) => {
@@ -786,6 +795,7 @@ suite("marks", { concurrency: 4 }, () => {
     await person.write(", please");
     await person.mark(south.x, south.y);
     await person.sees("North and 1 more");
+    await useTool(page, person, "Point");
     await page.keyboard.down("Shift");
     await person.mark(title.x, title.y);
     await page.keyboard.up("Shift");
@@ -810,6 +820,7 @@ suite("marks", { concurrency: 4 }, () => {
       await middle(page, "#south"),
       await middle(page, "h1"),
     ];
+    await lockTool(ask);
     await useTool(page, person, "Point");
     await person.mark(north.x, north.y);
     await person.mark(south.x, south.y);

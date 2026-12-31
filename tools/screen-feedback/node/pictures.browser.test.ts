@@ -60,8 +60,9 @@ test(
   inBrowser,
   async () => {
     await using cleanUp = new AsyncDisposableStack();
-    const { open } = await openLoop(cleanUp);
+    const { open, ask } = await openLoop(cleanUp);
     const page = await open("/page");
+    await ask({ word: "set", scope: "user", name: "whileMarking", value: "stays" });
     const person = await personAt(page);
     const heightOfTools = (): Promise<number | undefined> =>
       person.look((root) => root.querySelector(".tools")?.getBoundingClientRect().y);
@@ -322,6 +323,7 @@ test("a strict page that scrolls shows neither secrets nor the tool", inBrowser,
     go();
     return going;
   });
+  await person.press("Point");
   await person.mark(300, 300);
   await person.write("Look");
   await scrolling.evaluate((going) => {
@@ -482,6 +484,7 @@ test("a picture stays with the comment it was taken for", inBrowser, async () =>
   await person.press("Take a screenshot");
   await person.press("Area");
   await pressByKeys(person, page, { name: "Send now", by: "Tab" });
+  await person.press("Point");
   await person.mark(500, 200);
   await person.write("Three");
   await page.keyboard.press("Control+Enter");

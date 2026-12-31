@@ -103,6 +103,7 @@ test("a mark that is undone takes its waiting screenshot with it", inBrowser, as
   await person.press("Undo");
   await person.seesNoLonger("An ellipse on");
   captured.resolve();
+  await useTool(page, person, "Ellipse");
   await byMouse(page, drag(rectangle), nowhere);
   await person.sees("An ellipse on");
   await person.write("Only this");

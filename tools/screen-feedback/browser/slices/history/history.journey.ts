@@ -24,6 +24,7 @@ export const historyJourney: Journey = {
     await person.write("Twice");
     await page.keyboard.press("Escape");
     const other = await place.other(page);
+    await person.press("Point");
     await person.mark(other.x, other.y);
     await person.write("Too dark");
     await page.keyboard.press("Escape");

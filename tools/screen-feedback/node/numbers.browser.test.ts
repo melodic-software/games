@@ -60,10 +60,9 @@ suite("numbers", { concurrency: 3 }, () => {
         });
         await useTool(page, person, "Ellipse");
         await addEllipse(page, person, wide, "Too wide");
-        if (tool === "Point") {
+        if (tool) {
           await useTool(page, person, tool);
-        } else if (!tool) {
-          await page.keyboard.press("Escape");
+        } else {
           await person.isOff("Ellipse");
         }
         const { x, y } = await person.pinAt("1");
@@ -82,6 +81,7 @@ suite("numbers", { concurrency: 3 }, () => {
       const { page, person } = await stageWith(cleanUp, cards);
       await useTool(page, person, "Ellipse");
       await addEllipse(page, person, wide, "Too wide");
+      await useTool(page, person, "Ellipse");
       await drawEllipse(page, person, await person.pinAt("1"), way);
       assert.equal(await person.words("Comment"), "");
       await person.write("Another one");
@@ -133,8 +133,8 @@ suite("numbers", { concurrency: 3 }, () => {
   test("a number that the panel covers takes no press", inBrowser, async () => {
     await using cleanUp = new AsyncDisposableStack();
     const { page, person } = await stageWith(cleanUp, cards);
-    await useTool(page, person, "Ellipse");
     await person.press("Fold");
+    await useTool(page, person, "Ellipse");
     await addEllipse(page, person, { x: 1000, y: 580 }, "Too wide");
     const { x, y } = await person.pinAt("1");
     await person.press("Unfold");
@@ -168,8 +168,8 @@ suite("numbers", { concurrency: 3 }, () => {
     await using cleanUp = new AsyncDisposableStack();
     const { page, person } = await stageWith(cleanUp, cards);
     const { x, y } = await middle(page, "#north");
-    await useTool(page, person, "Point");
     for (const words of ["One", "Two", "Three"]) {
+      await useTool(page, person, "Point");
       await person.mark(x, y);
       await person.write(words);
       await person.press("Add");

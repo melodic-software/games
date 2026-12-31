@@ -39,15 +39,14 @@ export function keepFocus({ root, isLeaving, isWriting }: Given): KeptFocus {
   return {
     letGo(): void {
       const { activeElement } = root;
-      if (activeElement instanceof HTMLElement) {
-        before = activeElement.matches(":focus-visible") ? activeElement : undefined;
-        isLetGo = true;
-        activeElement.blur();
-        isLetGo = false;
-      }
+      const focused = activeElement instanceof HTMLElement ? activeElement : undefined;
+      before = focused?.matches(":focus-visible") ? focused : undefined;
+      isLetGo = true;
+      focused?.blur();
+      isLetGo = false;
     },
     bringBack(): void {
-      if (!isWriting() && document.activeElement === document.body) {
+      if (document.activeElement === document.body) {
         before?.focus();
       }
       before = undefined;

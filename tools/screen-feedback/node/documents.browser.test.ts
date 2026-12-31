@@ -45,12 +45,12 @@ test("a world that is handed over late, or anew, waits as well", inBrowser, asyn
   const handOver = (name: string): Promise<void> =>
     page.evaluate((given) => {
       const log: string[] = Reflect.get(globalThis, "log") ?? [];
-      const hold = (): (() => void) => {
+      const pause = (): (() => void) => {
         log.push(`${given} waits`);
         return () => log.push(`${given} goes on`);
       };
       Object.assign(globalThis, { log });
-      Object.assign(globalThis, { screenFeedback: { hold } });
+      Object.assign(globalThis, { screenFeedback: { pause } });
     }, name);
 
   await handOver("first");
@@ -118,6 +118,7 @@ test("the editor stays beside its mark, whatever moves on the page", inBrowser, 
   });
   const own = page.locator("#own");
   const before = await middleOf(own);
+  await person.press("Point");
   await person.mark(before.x, before.y);
   await indent(outermost, 900);
   await person.isAt("Comment", await middleOf(own), gap);
@@ -208,6 +209,7 @@ test("a mark names its row, and nothing that the page calls private", inBrowser,
   await person.mark(secret.x, secret.y);
   await page.keyboard.press("Enter");
   const move = await middleOf(page.locator("li:last-child button"));
+  await person.press("Point");
   await person.mark(move.x, move.y);
   await person.write("Which bay?");
   await page.keyboard.press("Control+Enter");
@@ -229,7 +231,6 @@ test("the tool also works above an open dialog, and stays when it closes", inBro
   await person.write("No");
   await page.keyboard.press("Enter");
   await person.sees("Not sent");
-  await person.press("Point");
   await person.isOff("Point");
   await person.press("Say what you want");
   await page.keyboard.press("Escape");

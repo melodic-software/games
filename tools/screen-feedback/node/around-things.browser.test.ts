@@ -147,8 +147,8 @@ suite("a shape belongs to what it surrounds", { concurrency: 2 }, () => {
     const { page, person } = await stageWith(cleanUp, orders);
     const marked = [["#new"], [row(1), row(2)]];
     const margins = [12, 8, 12, 8];
-    await useTool(page, person, "Point");
     for (const things of marked) {
+      await useTool(page, person, "Point");
       const { left, top, right, bottom } = await boxOf(page, things);
       const corners = [
         { x: Math.round(left) - 12, y: Math.round(top) - 8 },
