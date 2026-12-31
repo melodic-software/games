@@ -2,7 +2,7 @@
 
 type Name = string;
 /**
- * Complementary: colors across from those of the page.
+ * Own: the tool's green. Complementary: across from the page.
  */
 type ColorsFrom = Neutral | ComplementaryToThePage | Own;
 type Neutral = "neutral";

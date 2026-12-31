@@ -36,7 +36,7 @@
         "palette": {
           "title": "Colors from",
           "x-group": "Colors",
-          "description": "Complementary: colors across from those of the page.",
+          "description": "Own: the tool's green. Complementary: across from the page.",
           "default": "neutral",
           "oneOf": [
             {
