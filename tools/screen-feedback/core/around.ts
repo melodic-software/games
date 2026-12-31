@@ -29,8 +29,21 @@ const isWithin = (inner: Stretch, outer: Stretch): boolean =>
 const holds = (outer: Box, inner: Box): boolean =>
   isWithin(across(inner), across(outer)) && isWithin(down(inner), down(outer));
 
-function withMargins(drawn: Stretch, before: Stretch, now: Stretch, areInside: boolean): Stretch {
-  const scale = areInside ? 0 : lengthOf(now) / (lengthOf(before) || 1);
+function withoutOverhang({ before, now }: Thing, drawn: Box): Thing {
+  const [left, top] = [Math.max(0, drawn.x - before.x), Math.max(0, drawn.y - before.y)];
+  const right = Math.max(0, before.x + before.width - drawn.x - drawn.width);
+  const bottom = Math.max(0, before.y + before.height - drawn.y - drawn.height);
+  const cut = ({ x, y, width, height }: Box): Box => ({
+    x: x + left,
+    y: y + top,
+    width: width - left - right,
+    height: height - top - bottom,
+  });
+  return { before: cut(before), now: cut(now) };
+}
+
+function withMargins(drawn: Stretch, before: Stretch, now: Stretch): Stretch {
+  const scale = lengthOf(now) / (lengthOf(before) || 1);
   const kept = (margin: number): number => (margin < 0 ? margin * scale : margin);
   return {
     from: now.from - kept(before.from - drawn.from),
@@ -53,11 +66,10 @@ function grown({ x, y, width, height }: Box, by: number): Box {
 
 function boxNow(kind: Drawing["kind"], drawn: Box, things: readonly Thing[]): Box {
   const inside = things.filter(({ before }) => holds(drawn, before));
-  const areInside = inside.length > 0;
-  const own = areInside ? inside : things;
+  const own = inside.length > 0 ? inside.map((one) => withoutOverhang(one, drawn)) : things;
   const [before, now] = [wholeOf(own.map((one) => one.before)), wholeOf(own.map((one) => one.now))];
-  const { from: x, to: right } = withMargins(across(drawn), across(before), across(now), areInside);
-  const { from: y, to: bottom } = withMargins(down(drawn), down(before), down(now), areInside);
+  const { from: x, to: right } = withMargins(across(drawn), across(before), across(now));
+  const { from: y, to: bottom } = withMargins(down(drawn), down(before), down(now));
   const box = { x, y, width: right - x, height: bottom - y };
   const growth = own.map((one) => reachIn(box, one.now) / Math.max(1, reachIn(drawn, one.before)));
   return kind === "ellipse" ? grown(box, Math.max(1, ...growth)) : box;

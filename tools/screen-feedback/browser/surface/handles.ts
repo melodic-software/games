@@ -40,7 +40,7 @@ const places: Readonly<Record<Grip, readonly [number, number]>> = {
 const isGrip = (name: string | undefined): name is Grip => name !== undefined && name in places;
 
 export function openHandles({ drawn, changed }: Given) {
-  const sheet = make("div", { class: "carrying", hidden: true });
+  const sheet = make("div", { class: "carrying takes-hands", hidden: true });
   const node = make("div", { class: "handles" }, sheet);
   const all = new Map<string, Handles>();
   let known: readonly Handled[] = [];
@@ -140,6 +140,7 @@ export function openHandles({ drawn, changed }: Given) {
     carry(pointOf(event));
   });
   node.addEventListener("pointerup", (event) => {
+    isShiftHeld = event.shiftKey;
     if (carried && !carried.isByClicks && distance(carried.from, pointOf(event)) < least) {
       carried = { ...carried, isByClicks: true };
     } else {

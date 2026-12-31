@@ -80,7 +80,7 @@ test("a shape stays as it was drawn while its things stay where they are", async
       assert.ok(first);
       const next = boxAround(drawnAround([first, ...others]).points);
       for (const side of ["x", "y", "width", "height"] as const) {
-        assert.ok(Math.abs(next[side] - drawn[side]) <= 2, side);
+        assert.ok(Math.abs(next[side] - drawn[side]) <= 1e-6, side);
       }
     }),
   );

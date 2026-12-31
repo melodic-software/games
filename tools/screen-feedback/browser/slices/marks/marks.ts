@@ -1,5 +1,6 @@
 import { icon, quietKey } from "@melodic-software/design-system";
 
+import { hasMark } from "#core/compose.ts";
 import type { Values } from "#core/settings.ts";
 
 import type { PanelSlice } from "../../slice.ts";
@@ -9,7 +10,7 @@ import { word } from "../../strings.ts";
 export const marks: PanelSlice = ({ session }) => {
   let now: Values["marks"] = "open";
   let before: Values["marks"] = "open";
-  let count: number | undefined;
+  let known: number | undefined;
   const set = (next: Values["marks"]): void =>
     void session.set("marks", next).catch(() => undefined);
   const node = quietKey({ words: "" }, () => set(now === "none" ? before : "none"));
@@ -27,13 +28,15 @@ export const marks: PanelSlice = ({ session }) => {
     place: "tools",
     show({ comments, settings }) {
       ({ marks: now } = settings.now);
-      const ownCount = [...comments.values()].filter(({ thread }) => !thread).length;
+      const marked = [...comments.values()].filter(
+        ({ thread, comment }) => !thread && hasMark(comment),
+      ).length;
       if (now !== "none") {
         before = now;
-      } else if (count !== undefined && ownCount > count) {
+      } else if (known !== undefined && marked > known) {
         set(before);
       }
-      count = ownCount;
+      known = marked;
       node.disabled = comments.size === 0;
       draw(now === "none");
     },

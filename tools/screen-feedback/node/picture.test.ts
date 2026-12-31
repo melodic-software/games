@@ -88,6 +88,25 @@ test("a picture that the browser refuses is no late one", async () => {
   });
 });
 
+test("all that is asked for while one picture is taken shares the next one", async () => {
+  let taken = 0;
+  const camera = openCamera({
+    findClosedRoots: async () => true,
+    hide: async () => true,
+    show: async () => true,
+  });
+  const protocol = windowThatShows(() => {
+    taken += 1;
+    return `picture ${taken}`;
+  });
+  const first = camera.take(protocol, false);
+  await setImmediate();
+  const others = Array.from({ length: 40 }, () => camera.take(protocol, false));
+  assert.equal(await first, "picture 1");
+  assert.deepEqual(new Set(await Promise.all(others)), new Set(["picture 2"]));
+  assert.equal(await camera.take(protocol, false), "picture 3");
+});
+
 test("pictures that wait for each other share one time limit", async (t) => {
   const limits: AbortController[] = [];
   t.mock.method(AbortSignal, "timeout", () => {
@@ -101,7 +120,9 @@ test("pictures that wait for each other share one time limit", async (t) => {
     show: async () => true,
   });
   const protocol = windowThatShows(() => "the page");
-  const taken = Promise.allSettled([1, 2, 3].map(() => camera.take(protocol, false)));
+  const taken = Promise.allSettled(
+    [false, true, false].map((withMarks) => camera.take(protocol, withMarks)),
+  );
   await setImmediate();
   for (const limit of limits) {
     limit.abort();
