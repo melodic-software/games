@@ -20,7 +20,7 @@ import { startLocalChromium } from "./browsers/local-chromium.ts";
 import { browserNamed, browserNames } from "./browsers.ts";
 import { environmentWithoutWindows, pretendToBeOn } from "./fixtures/other-computer.ts";
 import { findNewestChromium } from "./newest-chromium.ts";
-import { folderOfPerson, writeSnapshot } from "./sign-ins/snapshots.ts";
+import { folderOfPerson, openFolder, writeSnapshot } from "./sign-ins/snapshots.ts";
 import { joinWindowOfPerson } from "./window-for-person.ts";
 
 const POLL_MS = 100;
@@ -124,6 +124,7 @@ for (const { title, wishes = {}, settings, debug, isGiven = false } of [
     const temporary = join(home.folder, "temporary");
     mkdirSync(temporary);
     installChromiumWithoutScreen(join(home.folder, "browsers"));
+    openFolder(home.signIns);
     writeSnapshot(home.signIns, "a.test", JSON.stringify({ cookies: [keptCookie], origins: [] }));
     const script = `${pretendToBeOn("a Linux desktop")}
 const { startWindowForPerson } = await import(${address});

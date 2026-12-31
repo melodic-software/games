@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test, { after } from "node:test";
 
-import { folderOfPerson, placesIn, writeSnapshot } from "../node/sign-ins/snapshots.ts";
+import { folderOfPerson, openFolder, placesIn, writeSnapshot } from "../node/sign-ins/snapshots.ts";
 import { run } from "./forget-sign-ins.ts";
 
 const state = mkdtempSync(join(tmpdir(), "forget-"));
@@ -27,6 +27,7 @@ const above = ["a.test", "https://a.test"];
 const others = ["https://b.test:8443", "notwww.a.test"];
 
 function keep(): void {
+  openFolder(folder);
   const named = ["www.a.test", "https://www.a.test", "http://x.www.a.test:81"];
   for (const place of [...above, ...others, ...named]) {
     writeSnapshot(folder, place, "my-secret");

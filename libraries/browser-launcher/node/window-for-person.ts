@@ -24,7 +24,7 @@ export interface WindowForPerson {
 export interface WishesForWindow {
   /**
    * Gives the window what the person signed in to before, and keeps what they sign in to there.
-   * Only the command that a person starts asks for it, and no test does.
+   * Only a command that a person starts should ask for it.
    */
   readonly withSignIns?: boolean;
 }
@@ -81,7 +81,7 @@ async function giveSignIns(context: BrowserContext, cleanUp: AsyncDisposableStac
   }
   const folder = folderOfPerson();
   await keepSignIns({ context, folder, tell }, cleanUp).catch((error) =>
-    tell(`This window has no kept sign-ins (${codeOf(error)}): ${folder}`),
+    tell(`Sign-ins do not count in this window, or only some (${codeOf(error)}): ${folder}`),
   );
 }
 

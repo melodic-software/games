@@ -1,11 +1,15 @@
-import { networkInterfaces } from "node:os";
+import { hostname, networkInterfaces } from "node:os";
 
-const ownAddresses = new Set(
-  Object.values(networkInterfaces()).flatMap((all) => all?.map(({ address }) => address) ?? []),
-);
+const ownNames = new Set([
+  hostname().toLowerCase(),
+  ...Object.values(networkInterfaces()).flatMap((all) => all?.map(({ address }) => address) ?? []),
+]);
 
 /** The site that a page belongs to: its origin, or nothing for a page that is no site. */
 export function siteAt(address: string): string | undefined {
+  if (!URL.canParse(address)) {
+    return undefined;
+  }
   const { origin, protocol, hostname } = new URL(address);
   return /^https?:$/.test(protocol) && !isThisComputer(hostname) ? origin : undefined;
 }
@@ -15,6 +19,8 @@ export function siteAt(address: string): string | undefined {
  * the page of one project stored would show up in the next, so nothing of it is kept.
  */
 export function isThisComputer(host: string): boolean {
-  const name = host.replace(/^\.|^\[|\]$/g, "").toLowerCase();
-  return /^(?:.+\.)?localhost$|^127\.|^0\.0\.0\.0$|^::1?$/.test(name) || ownAddresses.has(name);
+  const name = host.replace(/^\.|^\[|\]$|\.$/g, "").toLowerCase();
+  return (
+    /^(?:.+\.)?localhost$|^127\.|^0\.0\.0\.0$|^::1?$|^::ffff:7f/.test(name) || ownNames.has(name)
+  );
 }

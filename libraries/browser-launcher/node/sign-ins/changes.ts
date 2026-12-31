@@ -7,7 +7,7 @@ export const nothing: Snapshot = { cookies: [], origins: [] };
 export const isSame = (one: unknown, other: unknown): boolean =>
   JSON.stringify(one) === JSON.stringify(other);
 
-const idOf = ({ name, domain, path, partitionKey }: Partial<Cookie>): string =>
+export const idOf = ({ name, domain, path, partitionKey }: Partial<Cookie>): string =>
   JSON.stringify([name, domain, path, partitionKey]);
 
 function change<Item extends { readonly name: string }>(

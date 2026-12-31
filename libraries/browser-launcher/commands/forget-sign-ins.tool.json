@@ -7,7 +7,7 @@
       "site": {
         "type": "string",
         "minLength": 1,
-        "description": "The name of the site, such as example.com. The names below it, such as accounts.example.com, go with it, and names above it stay: a sign-in at accounts.example.com can count for all of example.com. A window that is open stays signed in, and keeps nothing more of the site."
+        "description": "The name of the site, such as example.com. The names below it, such as accounts.example.com, go with it, and names above it stay: a sign-in at accounts.example.com can count for all of example.com. A window that is open stays signed in, and keeps nothing more, of any site."
       },
       "all": {
         "type": "boolean",

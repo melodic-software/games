@@ -2,17 +2,18 @@ import { setTimeout as pause } from "node:timers/promises";
 
 import type { Browser, BrowserContext, CDPSession, Cookie } from "playwright-core";
 
-import { isSame, nothing, withChanges } from "./changes.ts";
+import { idOf, isSame, nothing, withChanges } from "./changes.ts";
 import { giveStorage, readStorage } from "./hidden-tab.ts";
 import { isThisComputer, siteAt } from "./kept-sites.ts";
 import {
-  isKept,
   isSite,
+  openFolder,
   type Place,
   placesIn,
   readSnapshot,
   type Snapshot,
   type StorageOfSite,
+  stampOf,
   writeSnapshot,
 } from "./snapshots.ts";
 import { ignoreClosedPage, readLocalStorage, watchPages } from "./watch-pages.ts";
@@ -21,6 +22,8 @@ const settleMilliseconds = 200;
 const restsPerWork = 9;
 const mostRestMilliseconds = 3000;
 const lastTurnMilliseconds = 3000;
+const mostWaitMilliseconds = 10_000;
+const notKept = "Sign-ins are not kept at the moment";
 const webPages = ["http://*", "https://*"];
 
 export interface Given {
@@ -36,6 +39,7 @@ export interface Given {
 export async function keepSignIns(given: Given, cleanUp: AsyncDisposableStack): Promise<void> {
   const { context, folder } = given;
   const browser = context.browser() as Browser;
+  const stamp = openFolder(folder);
   const known = new Map<Place, Snapshot>();
   const told = new Set<string>();
   function tell(problem: string): void {
@@ -65,12 +69,15 @@ export async function keepSignIns(given: Given, cleanUp: AsyncDisposableStack): 
       ),
     );
     const there = await cookiesByDomain(context);
-    for (const { place } of given) {
-      known.set(place, { ...nothing, cookies: there.get(place) ?? [] });
+    for (const { place, cookies } of given) {
+      const ids = new Set(cookies.map(idOf));
+      const taken = there.get(place)?.filter((cookie) => ids.has(idOf(cookie))) ?? [];
+      known.set(place, { ...nothing, cookies: taken });
     }
   }
 
   async function giveSite(site: string): Promise<void> {
+    await keepCookies();
     const names = new URL(site).hostname.split(".");
     await giveCookies(names.map((_, index) => names.slice(index).join(".")));
     const snapshot = readSnapshot(folder, site, tell);
@@ -85,8 +92,11 @@ export async function keepSignIns(given: Given, cleanUp: AsyncDisposableStack): 
 
   function keep(place: Place, now: Snapshot): void {
     const before = known.get(place) ?? nothing;
-    const isForgotten = known.has(place) && !isKept(folder, place);
-    if (isSame(now, before) || isForgotten) {
+    if (isSame(now, before)) {
+      return;
+    }
+    if (stampOf(folder) !== stamp) {
+      tell("Sign-ins were forgotten, so this window keeps nothing more. A new window does.");
       return;
     }
     const kept = readSnapshot(folder, place, tell) ?? nothing;
@@ -111,14 +121,19 @@ export async function keepSignIns(given: Given, cleanUp: AsyncDisposableStack): 
     const there = await cookiesByDomain(context);
     for (const place of new Set([...known.keys(), ...there.keys()])) {
       if (!isSite(place)) {
-        keep(place, { ...nothing, cookies: there.get(place) ?? [] });
+        const now = { ...nothing, cookies: there.get(place) ?? [] };
+        await attempt(async () => keep(place, now), notKept);
       }
     }
   }
 
   async function keepLocalStorage(site: string, page: CDPSession): Promise<void> {
-    const localStorage = await readLocalStorage(page, site);
-    keepStorage({ ...storageOf(site), localStorage });
+    const localStorage = await readLocalStorage(page, site).catch(() => undefined);
+    if (localStorage) {
+      keepStorage({ ...storageOf(site), localStorage });
+    } else {
+      keepLater(site);
+    }
   }
 
   async function keepDatabases(site: string): Promise<void> {
@@ -140,35 +155,37 @@ export async function keepSignIns(given: Given, cleanUp: AsyncDisposableStack): 
     attempt(() => giveSite(site), "The browser refused a kept sign-in"),
   );
 
-  const problem = "Sign-ins are not kept at the moment";
-  const pages = new Map<string, CDPSession>();
+  const pages = new Map<string, Set<CDPSession>>();
   const sites = new Set<string>();
-  const cookies = turnsOf(() => attempt(keepCookies, problem));
+  const cookies = turnsOf(() => attempt(keepCookies, notKept));
   const local = turnsOf(async () => {
     const changed = [...pages];
     pages.clear();
     await Promise.all(
-      changed.map(([site, page]) => keepLocalStorage(site, page).catch(ignoreClosedPage)),
+      changed.flatMap(([site, all]) =>
+        [...all].map((page) => attempt(() => keepLocalStorage(site, page), notKept)),
+      ),
     );
   });
   const databases = turnsOf(async () => {
     const changed = [...sites];
     sites.clear();
-    await Promise.all(changed.map((site) => attempt(() => keepDatabases(site), problem)));
+    await Promise.all(changed.map((site) => attempt(() => keepDatabases(site), notKept)));
   }, settleMilliseconds);
+  function keepLater(site: string): void {
+    sites.add(site);
+    databases.ask();
+  }
   watchPages(context, {
     answered: cookies.ask,
     storedLocally(site, page) {
-      pages.set(site, page);
+      pages.set(site, (pages.get(site) ?? new Set()).add(page));
       local.ask();
     },
-    storedInDatabase(site) {
-      sites.add(site);
-      databases.ask();
-    },
+    storedInDatabase: keepLater,
   });
   cleanUp.defer(async () => {
-    await Promise.all([cookies, local, databases].map((turns) => turns.end()));
+    await Promise.all([cookies.end(), local.end().then(databases.end)]);
   });
 }
 
@@ -193,7 +210,7 @@ async function holdBackEveryHop(
     if (site) {
       const given = visited.get(site) ?? giveSite(site);
       visited.set(site, given);
-      await given;
+      await Promise.race([given, pause(mostWaitMilliseconds, undefined, { ref: false })]);
     }
     await session.send("Fetch.continueRequest", { requestId }).catch(ignoreClosedPage);
   });

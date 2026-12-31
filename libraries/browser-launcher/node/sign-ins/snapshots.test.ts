@@ -6,11 +6,23 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test, { after } from "node:test";
 
-import { folderOfPerson, isKept, placesIn, readSnapshot, writeSnapshot } from "./snapshots.ts";
+import {
+  folderOfPerson,
+  forgetSnapshots,
+  openFolder,
+  placesIn,
+  readSnapshot,
+  stampOf,
+  writeSnapshot,
+} from "./snapshots.ts";
 
 const scratch = mkdtempSync(join(tmpdir(), "snapshots-"));
 after(() => rmSync(scratch, { recursive: true, force: true }));
-const newFolder = (): string => join(mkdtempSync(join(scratch, "state-")), "toolbox", "sign-ins");
+function newFolder(): string {
+  const folder = join(mkdtempSync(join(scratch, "state-")), "toolbox", "sign-ins");
+  openFolder(folder);
+  return folder;
+}
 const modeOf = (path: string): number => statSync(path).mode & 0o777;
 const site = "https://a.test:8443";
 const textWith = (value: string): string =>
@@ -37,6 +49,19 @@ test("the folder lies in the state folder of the person, whatever folder this is
   assert.equal(folderOfPerson({ XDG_STATE_HOME: scratch }), join(scratch, "toolbox", "sign-ins"));
 });
 
+test("only forgetting changes the stamp of the folder", () => {
+  const folder = newFolder();
+  const stamp = stampOf(folder);
+  writeSnapshot(folder, site, textWith("1"));
+  assert.equal(openFolder(folder), stamp);
+  for (const host of ["other.test", undefined]) {
+    const before = openFolder(folder);
+    forgetSnapshots(folder, host);
+    assert.equal(stampOf(folder), undefined);
+    assert.notEqual(openFolder(folder), before);
+  }
+});
+
 test("a damaged snapshot goes alone, and the report holds nothing of it", () => {
   const folder = newFolder();
   writeSnapshot(folder, "b.test", textWith("other"));
@@ -55,7 +80,7 @@ test("a damaged snapshot goes alone, and the report holds nothing of it", () => 
     );
     assert.equal(told.length, 1);
     assert.doesNotMatch(told.join(), /my-secret/);
-    assert.ok(!isKept(folder, site));
+    assert.deepEqual(placesIn(folder), ["b.test"]);
   }
   assert.ok(readSnapshot(folder, "b.test", assert.fail));
 });

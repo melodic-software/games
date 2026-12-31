@@ -12,7 +12,7 @@ import type { BrowserContext, Page } from "playwright-core";
 import { startLocalProfile } from "../browsers/local-chromium.ts";
 import { findNewestChromium } from "../newest-chromium.ts";
 import { keepSignIns } from "./keep-sign-ins.ts";
-import { forgetSnapshots, placesIn, readSnapshot, writeSnapshot } from "./snapshots.ts";
+import { forgetSnapshots, openFolder, placesIn, readSnapshot, writeSnapshot } from "./snapshots.ts";
 
 const skip = !findNewestChromium() && "Run: npx playwright-core install chromium";
 const pollMilliseconds = 25;
@@ -27,12 +27,19 @@ after(() => rmSync(scratch, { recursive: true, force: true, maxRetries: 10 }));
 const site = "http://one.test";
 const other = "http://two.test";
 const lasting = "Max-Age=864000; Path=/; HttpOnly";
+const signInSite = "http://login.shop.test";
+const signOutSite = "http://www.shop.test";
+const siteWithLongName = `http://${["a", "b", "c"].map((letter) => letter.repeat(63)).join(".")}.${"d".repeat(40)}.test`;
 function cookiesFor(url: string): string[] {
   switch (url) {
     case "/sign-in":
       return [`lasting=1; ${lasting}`, "session=1; Path=/; HttpOnly"];
     case "/sign-out":
       return ["lasting=; Max-Age=0; Path=/", "session=; Max-Age=0; Path=/"];
+    case "/sign-in-everywhere":
+      return [`shop=1; Domain=shop.test; ${lasting}`];
+    case "/sign-out-everywhere":
+      return ["shop=; Domain=shop.test; Max-Age=0; Path=/", "visited=1; Domain=shop.test; Path=/"];
     case "/visit":
     case "/visit-again":
       return [`visited=${url}; Path=/`];
@@ -58,6 +65,10 @@ const server = createServer(({ url = "", headers }, response) => {
   response.setHeader("set-cookie", cookiesFor(url));
   if (url === "/to-other") {
     response.writeHead(302, { location: other }).end();
+    return;
+  }
+  if (url === "/sign-out-everywhere") {
+    response.writeHead(302, { location: signInSite }).end();
     return;
   }
   const seen = JSON.stringify(headers.cookie ?? "");
@@ -97,7 +108,11 @@ async function openWindow(
   return { context, told, page: context.pages()[0] as Page, kill: () => browser.close() };
 }
 
-const newFolder = (): string => join(mkdtempSync(join(scratch, "state-")), "toolbox", "sign-ins");
+function newFolder(): string {
+  const folder = join(mkdtempSync(join(scratch, "state-")), "toolbox", "sign-ins");
+  openFolder(folder);
+  return folder;
+}
 
 async function until(holds: () => boolean | Promise<boolean>, limit = patienceMilliseconds) {
   const startedAt = Date.now();
@@ -462,23 +477,108 @@ test("databases of more than 5 MB go, the rest of the site stays, and the person
   }
 });
 
-test("an open window writes back nothing that was forgotten", { skip }, async () => {
+test("after forgetting, an open window keeps nothing more, not even at a new place", {
+  skip,
+}, async () => {
   for (const host of ["one.test", undefined]) {
     await using cleanUp = new AsyncDisposableStack();
     const folder = newFolder();
-    const { page } = await openWindow(folder, cleanUp);
+    const { page, told } = await openWindow(folder, cleanUp);
     await page.goto(`${site}/sign-in`);
-    await storeUser(page, "someone");
-    await until(() => keeps(folder, ...wholeSignIn));
+    await until(() => keeps(folder, "lasting"));
     await wait(siteMilliseconds);
     forgetSnapshots(folder, host);
-    await page.goto(`${site}/sign-in`);
-    await storeUser(page, "someone else");
-    await page.goto(`${other}/sign-in`);
-    await until(() => whatIsKept(folder).includes("two.test"));
+    await storeUser(page, "someone");
+    await page.goto("http://new.one.test/sign-in");
     await wait(savedMilliseconds);
-    assert.doesNotMatch(whatIsKept(folder), /one\.test|someone/);
+    assert.equal(whatIsKept(folder), "");
+    assert.equal(told.length, 1);
+
+    const next = await openWindow(folder, cleanUp);
+    await next.page.goto(`${site}/visit`);
+    await until(() => keeps(folder, '"/visit"'));
+    await page.goto(`${site}/sign-in`);
+    await page.goto(`${site}/visit-again`);
+    await wait(savedMilliseconds);
+    assert.ok(!keeps(folder, "lasting") && !keeps(folder, '"/visit-again"'));
   }
+});
+
+test("a sign-out counts, also when it leads to another host of the same domain", {
+  skip,
+}, async () => {
+  await using cleanUp = new AsyncDisposableStack();
+  const folder = newFolder();
+  const first = await openWindow(folder, cleanUp);
+  await first.page.goto(`${signOutSite}/sign-in-everywhere`);
+  await until(() => keeps(folder, '"shop"'));
+  await first.kill();
+
+  const { page, context } = await openWindow(folder, cleanUp);
+  await page.goto(`${signOutSite}/sign-out-everywhere`);
+  assert.equal(page.url(), `${signInSite}/`);
+  assert.equal((await atStart(page)).cookies, "visited=1");
+  await until(() => keeps(folder, '"visited"'));
+  assert.ok(!keeps(folder, '"shop"'));
+  assert.equal((await context.cookies()).length, 1);
+});
+
+test("what a page stores just before it leaves for another site is kept", { skip }, async () => {
+  await using cleanUp = new AsyncDisposableStack();
+  const folder = newFolder();
+  const { page } = await openWindow(folder, cleanUp);
+  await page.goto(site);
+  await page.evaluate((address) => {
+    localStorage.setItem("visits", "1");
+    setTimeout(() => {
+      localStorage.setItem("token", "just before");
+      location.href = address;
+    }, 30);
+  }, other);
+  await page.waitForURL(`${other}/`);
+  await until(() => keeps(folder, "just before"));
+});
+
+test("a tab is still watched after another tab of the same site closed", { skip }, async () => {
+  await using cleanUp = new AsyncDisposableStack();
+  const folder = newFolder();
+  const { page, context } = await openWindow(folder, cleanUp);
+  const second = await context.newPage();
+  await Promise.all([page.goto(site), second.goto(site)]);
+  await Promise.all(
+    [page, second].map((tab, index) =>
+      tab.evaluate((name) => localStorage.setItem(name, "1"), `visits${index}`),
+    ),
+  );
+  await until(() => keeps(folder, "visits0", "visits1"));
+  await wait(savedMilliseconds);
+  await second.close();
+  await wait(savedMilliseconds);
+  await page.evaluate(() => localStorage.setItem("token", "1"));
+  await until(() => keeps(folder, '"token"'), savedMilliseconds);
+});
+
+test("a site that cannot be saved holds back no other", { skip }, async () => {
+  await using cleanUp = new AsyncDisposableStack();
+  const folder = newFolder();
+  const { page, told } = await openWindow(folder, cleanUp);
+  await page.goto(`${siteWithLongName}/sign-in`);
+  await page.goto(`${other}/sign-in`);
+  await until(() => keeps(folder, "two.test"));
+  assert.equal(told.length, 1);
+  assert.doesNotMatch(told.join(), /\.test/);
+});
+
+test("a page opens in the end, also when the browser never takes what is kept", {
+  skip,
+}, async () => {
+  await using cleanUp = new AsyncDisposableStack();
+  const folder = newFolder();
+  const { page, context } = await openWindow(folder, cleanUp);
+  mock.method(context, "addCookies", () => new Promise(() => undefined));
+  writeSnapshot(folder, "one.test", '{"cookies":[],"origins":[]}');
+  await page.goto(site);
+  assert.equal(page.url(), `${site}/`);
 });
 
 test("a damaged or refused sign-in holds back no other, and is reported without its contents", {
