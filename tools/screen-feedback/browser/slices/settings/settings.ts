@@ -7,7 +7,7 @@ import {
   valueRow,
 } from "@melodic-software/tuning-panel";
 
-import { allRules, type SettingName, type Settings } from "#core/settings.ts";
+import { allRules, readWritten, type SettingName, type Settings } from "#core/settings.ts";
 
 import { quietKey } from "../../keys.ts";
 import type { PanelSlice, Tool } from "../../slice.ts";
@@ -15,16 +15,19 @@ import { word } from "../../strings.ts";
 
 const subject = "settings";
 
+const asOption = (value: Settings["now"][SettingName]): string | number =>
+  typeof value === "boolean" ? String(value) : value;
+
 function valuesOf({ now, without }: Settings, rules: typeof allRules): Values {
   const values = rules.map(([name, rule]): [string, Value] => {
     const { title: label, description: help, "x-group": group = "" } = rule;
     const about = { label, help, group };
     if ("oneOf" in rule) {
       const choice = {
-        options: rule.oneOf.map((one) => one.const),
+        options: rule.oneOf.map((one) => String(one.const)),
         optionWords: rule.oneOf.map((one) => one.title),
-        start: without[name],
-        now: now[name],
+        start: asOption(without[name]),
+        now: asOption(now[name]),
       };
       return [name, { ...about, kind: "choice", ...choice } as Value];
     }
@@ -82,8 +85,8 @@ export const settings =
         show();
         const name = spot.id as SettingName;
         const next = book.now(spot);
-        if (shown && !isHearing && next !== shown.now[name]) {
-          set(name, next);
+        if (shown && !isHearing && next !== asOption(shown.now[name])) {
+          set(name, readWritten(name, String(next)));
         }
       }
     }
@@ -133,7 +136,7 @@ export const settings =
         build(valuesOf(shown, rules));
       }
       for (const { spot } of rows) {
-        book.set(spot, now[spot.id as SettingName]);
+        book.set(spot, asOption(now[spot.id as SettingName]));
         book.settle();
       }
       change();
