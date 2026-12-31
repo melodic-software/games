@@ -33,7 +33,7 @@ test("where a window stands is merged field by field, and a field that cannot be
     repository: {
       windows: { panel: { place: "left", sideWidth: 30 }, files: { place: "top-left" } },
     },
-    person: { windows: { panel: { place: "loose", x: 20.5, y: -1 }, comments: "left" } },
+    user: { windows: { panel: { place: "loose", x: 20.5, y: -1 }, comments: "left" } },
   };
   assert.deepEqual(resolve(given).windows, {
     panel: { place: "loose", x: 20.5, sideWidth: 30 },
@@ -41,7 +41,7 @@ test("where a window stands is merged field by field, and a field that cannot be
     comments: {},
   });
   const [ofPanel = "", ofComments = "", ...others] = mistakesIn(given);
-  assert.match(ofPanel, /person: "windows\.panel\.y" cannot be -1.*0 to 100000/);
+  assert.match(ofPanel, /user: "windows\.panel\.y" cannot be -1.*0 to 100000/);
   assert.match(ofComments, /"windows\.comments" is an object with any of: place, /);
   assert.deepEqual(others, []);
   assert.match(mistakeIn("windows.panel", { color: "red" }) ?? "", /has no "color"/);

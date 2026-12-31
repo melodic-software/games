@@ -153,7 +153,7 @@ test("counts are over all comments, and a search for nothing that is there leave
 });
 
 test("a search finds names, everybody's words, unsent words and names of files", () => {
-  const file = { type: "Image", id: id(90), format: "image/png", "sf:name": "Plan.PNG" } as const;
+  const file = { type: "Image", id: id(90), format: "image/png", label: "Plan.PNG" } as const;
   const quoted = comment(5, "", {
     target: [{ ...target(50), selector: [{ type: "TextQuoteSelector", exact: "Save parcel" }] }],
   });
