@@ -1,0 +1,12 @@
+{
+  "format": "failed-checks-policy",
+  "version": 1,
+  "logs": {
+    "maxArchiveBytes": 52428800,
+    "defaultTailLines": 120,
+    "stripAnsi": true
+  },
+  "annotations": {
+    "defaultLevels": ["failure", "warning"]
+  }
+}

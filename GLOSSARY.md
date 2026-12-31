@@ -32,6 +32,10 @@ An AI coding tool or MCP host client that launches registered MCP servers and me
 
 How something appears or sounds, as chosen among design options. In image comparison, the point and zoom that every picture is seen at.
 
+### Preflight
+
+A runtime startup check that verifies required external binaries and capabilities before a command runs, failing fast when required tools are missing or degrading gracefully when optional capabilities are unavailable. Distinct from [gh-preflight](https://github.com/melodic-software/gh-preflight), the local pre-PR repository check CLI.
+
 ### Presence
 
 What a person sees of the agent, taken from its connection and from what it said last: whether it listens, has read the comments, works, or is silent.
