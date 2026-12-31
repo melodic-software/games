@@ -110,6 +110,3 @@ export function openPictures({ session, host, signal }: Given): Pictures {
     },
   };
 }
-
-export const pictureFile = (content: Blob, kind: "mark" | "area" | "page"): File =>
-  new File([content], `${kind}.png`, { type: content.type });

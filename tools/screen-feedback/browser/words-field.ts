@@ -76,7 +76,7 @@ export function wordsField(desk: Desk, given: Given): WordsField {
       inBox.set(id, file);
       files.remember(id, file);
       begin("");
-      drafts.attach(id, file);
+      drafts.attach(id, { name: file.name, type: file.type, content: file });
     }
   }
   async function send(): Promise<void> {
@@ -110,10 +110,7 @@ export function wordsField(desk: Desk, given: Given): WordsField {
   function fill(draft: Draft | undefined): void {
     const words = draft ? wordsOf(draft.item) : "";
     const isOther = field.value !== words;
-    inBox = new Map(
-      (draft ? attachmentsOf(draft.item) : []).map((one) => [one.id, files.get(one, refill)]),
-    );
-    const pictures = [...inBox.values()];
+    const pictures = filesNow(draft);
     if (
       isOther ||
       pictures.length !== box.pictures.length ||
@@ -122,8 +119,11 @@ export function wordsField(desk: Desk, given: Given): WordsField {
       box.put({ words, pictures });
     }
   }
-  function refill(): void {
-    fill(mine());
+  function filesNow(draft: Draft | undefined): Blob[] {
+    const arrived = (): void => box.putPictures(filesNow(mine()));
+    const attached = draft ? attachmentsOf(draft.item) : [];
+    inBox = new Map(attached.map((one) => [one.id, files.get(one, arrived)]));
+    return [...inBox.values()];
   }
   return {
     box,

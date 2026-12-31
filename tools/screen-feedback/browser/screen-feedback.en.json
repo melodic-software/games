@@ -36,6 +36,7 @@
   "picture.none.private": "No screenshot: something private could not be hidden for sure.",
   "picture.none.late": "No screenshot: the page did not answer in time.",
   "picture.none.failed": "No screenshot: the browser could not take it.",
+  "picture.none.unfinished": "No screenshot: the page closed or reloaded too soon.",
   "send.all": "Send all",
   "send.failed": "It was not sent. It is kept, so send it again.",
   "refused.nothing": "A comment has no words and no mark yet.",

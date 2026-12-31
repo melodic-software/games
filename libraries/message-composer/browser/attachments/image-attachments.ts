@@ -58,6 +58,9 @@ export function smallFile(file: Blob): readonly HTMLElement[] {
   return [small, name];
 }
 
+const isStillEmptyPicture = ({ type, size }: Blob): boolean =>
+  type.startsWith("image/") && size === 0;
+
 export function choosePictures(given: Given): ChosenPictures {
   const { box, field, limits, signs, pasteOn, tell, changed } = given;
   const areFiles = !("longestSide" in limits);
@@ -78,6 +81,7 @@ export function choosePictures(given: Given): ChosenPictures {
         "aria-label": word(`${noun}.leaveOut`, { name }),
         onclick: () => leaveOut(picture),
       },
+      ...(areFiles && isStillEmptyPicture(picture) ? [make("canvas")] : []),
       ...(areFiles ? smallFile(picture) : [smallPicture(picture)]),
       signs.leaveOut === undefined
         ? icon("close")

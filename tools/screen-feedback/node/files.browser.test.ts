@@ -205,6 +205,19 @@ test("a folder cannot come along, and the person is told", inBrowser, async () =
   await person.sees("Sent · Not kept: drafts");
   const { words, files, missingFiles } = (await ask({ word: "comments", comment: "c1" })).comment;
   assert.deepEqual([words, files, missingFiles], ["All of these", undefined, ["drafts"]]);
+
+  mkdirSync(join(folder, "photos"));
+  await person.press("1");
+  await person.press("Reply");
+  await person.write("And these");
+  await drop(page, person, field, join(folder, "photos"));
+  await person.sees("Not kept: photos. Add it again if you need it.");
+  await page.keyboard.press("Control+Enter");
+  await person.sees("Sent · Not kept: drafts, photos");
+  await person.seesNoLonger("Add it again");
+  await person.press("1");
+  await person.sees("And these");
+  await person.sees("Not kept: photos");
 });
 
 test(

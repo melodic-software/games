@@ -2,11 +2,12 @@ import type { IconName, OwnIcon } from "@melodic-software/design-system";
 
 import { hasMark, type Mark } from "../core/compose.ts";
 import type { Places, SessionState, Where, Writing } from "../core/contracts.ts";
+import type { Comment, Reply } from "../core/generated/feedback-log.ts";
 import type { State } from "../core/log.ts";
 import type { KnownComment } from "../core/query.ts";
 import type { Values } from "../core/settings.ts";
 import { distance, type Point } from "../core/shapes.ts";
-import type { DocumentSession } from "../core/wire.ts";
+import type { DocumentSession, UnstoredFile } from "../core/wire.ts";
 import type { Files } from "./desk/files.ts";
 
 export type Stroke = readonly [Point, ...Point[]];
@@ -41,10 +42,11 @@ export interface Drafts {
   waitsFor(): "mark" | "area" | undefined;
   undoMark(): void;
   write(words: string): void;
-  attach(id: string, file: File): void;
+  attach(id: string, file: UnstoredFile & { readonly type: string }): void;
   detach(id: string): void;
   close(): Promise<boolean>;
   send(): Promise<string | undefined>;
+  latest<One extends Comment | Reply>(item: One): One;
 }
 export type PictureKind = "mark" | "area" | "page";
 export interface Desk {

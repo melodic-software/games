@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
-import { test } from "node:test";
+import { type TestContext, test } from "node:test";
 
 import { findNewestChromium } from "@melodic-software/browser-launcher/newest-chromium.ts";
-import type { Page } from "playwright-core";
+import type { BrowserContext, CDPSession, Frame, Page } from "playwright-core";
 
 import { whyNoPicture } from "../core/for-agent.ts";
 import { nameOfTool } from "../core/wire.ts";
@@ -59,6 +59,14 @@ const foldPanel = (person: Person): Promise<void> =>
   person.look((root) =>
     root.querySelector<HTMLElement>(".desk .icon-down")?.closest("button")?.click(),
   );
+
+async function pressByKeys(person: Person, page: Page, name: string): Promise<void> {
+  for (let at = ""; !at.startsWith(name); ) {
+    await page.keyboard.press("Tab");
+    at = await person.look((root) => root.activeElement?.textContent ?? "");
+  }
+  await page.keyboard.press("Enter");
+}
 
 type Group = (typeof groupsOfParts)[number];
 async function showAllPrivate(page: Page): Promise<void> {
@@ -192,6 +200,21 @@ test("a page is hidden for a moment only, and a doubt says so", inBrowser, async
   assert.equal(await page.evaluate(() => Reflect.has(globalThis, "hasMoved")), false);
 
   await page.evaluate(() => {
+    document.body.insertAdjacentHTML(
+      "beforeend",
+      `<style>#who, #who::picker(select) { appearance: base-select }</style>
+      <select id="who" data-private><option id="first">Ann</select>`,
+    );
+  });
+  await page.click("#who");
+  assert.equal(await hide(), true);
+  const inList = page.evaluate(
+    () => getComputedStyle(document.querySelector("#first") ?? document.body).opacity,
+  );
+  assert.equal(await inList, "0", "an open list lies above its field");
+  await page.evaluate(() => document.querySelector("#who")?.remove());
+
+  await page.evaluate(() => {
     const host = document.createElement("div");
     host.id = "stubborn";
     host.toggleAttribute("data-private", true);
@@ -292,11 +315,7 @@ test(
     await person.write("Look");
     await foldPanel(person);
     await person.press("Take a screenshot");
-    for (let at = ""; at !== "Area"; ) {
-      await page.keyboard.press("Tab");
-      at = await person.look((root) => root.activeElement?.textContent ?? "");
-    }
-    await page.keyboard.press("Enter");
+    await pressByKeys(person, page, "Area");
     await person.mayMark();
     for (const key of ["ArrowRight", "Space", "ArrowRight", "ArrowDown", "Space"]) {
       await page.keyboard.press(key);
@@ -364,7 +383,7 @@ test("a person adds a picture of a mark, of an area and of the page", inBrowser,
   await person.press("Visible page");
   await person.sees("page.png");
   await person.press("Send now");
-  await person.seesNoLonger("Not sent");
+  await person.sees("Not read yet");
   const ink = await person.look((root) =>
     getComputedStyle(root.host).getPropertyValue("--ink").trim(),
   );
@@ -383,3 +402,103 @@ test("a person adds a picture of a mark, of an area and of the page", inBrowser,
     ["page.png", 1280, 720, false],
   ]);
 });
+
+test("the keys stay under the pointer while a picture arrives", inBrowser, async () => {
+  await using cleanUp = new AsyncDisposableStack();
+  const { open } = await openLoop(cleanUp);
+  const page = await open("/page");
+  const person = await personAt(page);
+  await person.press("Point");
+  await person.mark(60, 60);
+  await foldPanel(person);
+  await person.press("Take a screenshot");
+  await person.press("Visible page");
+  const placeOfKeys = (): Promise<string> =>
+    person.look((root) => {
+      const keys = [...root.querySelectorAll(".editor button")].filter((one) =>
+        one.checkVisibility(),
+      );
+      return keys.map((one) => `${one.textContent} ${one.getBoundingClientRect().y}`).join();
+    });
+  await person.sees("Saving file");
+  const before = await placeOfKeys();
+  await person.seesNoLonger("Saving file");
+  assert.equal(await placeOfKeys(), before);
+});
+
+test("a picture stays with the comment it was taken for", inBrowser, async () => {
+  await using cleanUp = new AsyncDisposableStack();
+  const { open, ask } = await openLoop(cleanUp);
+  const page = await open("/page");
+  const person = await personAt(page);
+  await person.press("Point");
+  await person.mark(60, 60);
+  await foldPanel(person);
+  await person.write("One");
+  await person.press("Take a screenshot");
+  await person.press("Visible page");
+  await page.keyboard.press("Control+Enter");
+  await person.mark(300, 300);
+  await person.write("Two");
+  await person.press("Take a screenshot");
+  await person.press("Area");
+  await pressByKeys(person, page, "Send now");
+  await person.mark(500, 200);
+  await person.write("Three");
+  await page.keyboard.press("Control+Enter");
+  await valueAtLast(async () => (await ask({ word: "comments" })).comments.length, 3);
+  const found = await Promise.all(
+    ["c1", "c2", "c3"].map(async (comment) => {
+      const { words, files } = (await ask({ word: "comments", comment })).comment;
+      return [words, files?.map(({ name }: { name: string }) => name)];
+    }),
+  );
+  assert.deepEqual(found, [
+    ["One", ["page.png"]],
+    ["Two", undefined],
+    ["Three", undefined],
+  ]);
+});
+
+const failures: Readonly<Record<string, (t: TestContext, page: Page) => Promise<void>>> = {
+  "a closed shadow root": async (t, page) => {
+    const driver = Object.getPrototypeOf(await page.context().newCDPSession(page));
+    const { send } = driver;
+    t.mock.method(driver, "send", function (this: CDPSession, name: string, given?: object) {
+      const isByTool = name === "DOM.resolveNode" && given && "executionContextId" in given;
+      return isByTool ? Promise.reject(new Error("Gone")) : send.call(this, name, given);
+    });
+  },
+  "a frame": async (t, page) => {
+    const context = Object.getPrototypeOf(page.context());
+    const { newCDPSession } = context;
+    t.mock.method(context, "newCDPSession", function (this: BrowserContext, one: Page | Frame) {
+      return "parentFrame" in one
+        ? Promise.reject(new Error("Gone"))
+        : newCDPSession.call(this, one);
+    });
+    await page.evaluate(async () => {
+      const frame = document.createElement("iframe");
+      frame.src = `http://localhost:${location.port}/private/password`;
+      const isThere = new Promise((there) => frame.addEventListener("load", there));
+      document.body.append(frame);
+      await isThere;
+    });
+  },
+};
+for (const [what, fail] of Object.entries(failures)) {
+  test(`there is no picture when the tool does not reach ${what}`, inBrowser, async (t) => {
+    await using cleanUp = new AsyncDisposableStack();
+    const { open } = await openLoop(cleanUp);
+    const page = await open("/page");
+    const person = await personAt(page);
+    await fail(t, page);
+    await person.press("Point");
+    await page.waitForFunction(() => getComputedStyle(document.body).cursor === "crosshair");
+    await page.mouse.click(60, 60);
+    await person.sees("Add");
+    await person.write("Look");
+    await person.press("Send now");
+    await person.sees("Sent · No screenshot: something private could not be hidden for sure.");
+  });
+}

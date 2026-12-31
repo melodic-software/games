@@ -31,10 +31,17 @@ type Selectors = [
   ...(CssSelector | TextQuoteSelector | FragmentSelector | SvgSelector)[],
 ];
 /**
- * Something private, or a frame, could not be hidden for sure, or taking the picture failed, or the page did not answer in time for the named step.
+ * Something private, or a frame, could not be hidden for sure, or taking the picture failed, or the page went before it was stored, or did not answer in time for the named step.
  */
 type WhyNoPicture =
-  "private" | "failed" | "late-finding" | "late-hiding" | "late-capturing" | "late-showing";
+  | "private"
+  | "failed"
+  | "unfinished"
+  | "late-waiting"
+  | "late-finding"
+  | "late-hiding"
+  | "late-capturing"
+  | "late-showing";
 /**
  * What the person did on the page. Typed text has no field.
  */

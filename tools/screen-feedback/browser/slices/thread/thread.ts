@@ -1,13 +1,14 @@
 import { make, quietKey } from "@melodic-software/design-system";
 
 import type { PlaceState } from "#core/contracts.ts";
-import { attachmentsOf, snapshotsOf } from "#core/files.ts";
-import type { Comment } from "#core/generated/feedback-log.ts";
+import { attachmentsOf, type NoPicture, snapshotsOf } from "#core/files.ts";
+import type { Comment, Reply } from "#core/generated/feedback-log.ts";
 import type { Status, Thread } from "#core/log.ts";
+import type { KnownComment } from "#core/query.ts";
 import { wordsOf } from "#core/words.ts";
 
 import { nameOfMark } from "../../name-of-mark.ts";
-import type { PanelSlice, View } from "../../slice.ts";
+import type { Drafts, PanelSlice, View } from "../../slice.ts";
 import { iconOfComment } from "../../state-icons.ts";
 import { word } from "../../strings.ts";
 import { isHere } from "../../surface/describe.ts";
@@ -25,7 +26,7 @@ interface Row {
   readonly lacks: readonly string[];
 }
 
-export const thread: PanelSlice = ({ openThread, session }) => {
+export const thread: PanelSlice = ({ openThread, session, drafts }) => {
   const list = make("ul", {
     class: "threads",
     "aria-label": word("thread.list"),
@@ -52,7 +53,7 @@ export const thread: PanelSlice = ({ openThread, session }) => {
     node,
     place: "body",
     show(view) {
-      const rows = rowsOf(view);
+      const rows = rowsOf(view, drafts);
       const next = JSON.stringify(rows);
       node.hidden = rows.length === 0;
       if (next !== shown) {
@@ -107,11 +108,12 @@ const draw = (
         ),
   );
 
-const rowsOf = ({ comments, places }: View): Row[] =>
+const rowsOf = ({ comments, places }: View, { latest }: Pick<Drafts, "latest">): Row[] =>
   [...comments.values()]
     .filter(({ hasLeft }) => !hasLeft)
     .toSorted((one, other) => Number(isHere(other.page)) - Number(isHere(one.page)))
-    .map(({ number, page, comment, status, thread: sent }): Row => {
+    .map((known): Row => {
+      const { number, page, comment, status, thread: sent } = known;
       const answer = sent && lastAnswer(sent);
       const targetThatIs = (state: PlaceState): string | undefined =>
         comment.target.find(({ id }) => places[id] === state)?.id;
@@ -133,18 +135,27 @@ const rowsOf = ({ comments, places }: View): Row[] =>
         ...(toShow !== undefined && { targetToShow: toShow }),
         ...(unsure !== undefined && { trouble: "unsure" }),
         ...(isGone && { trouble: "gone" }),
-        lacks: lacking(comment),
+        lacks: lacking(saidByPerson(known).map(latest)),
       };
     });
 
-function lacking(comment: Comment): string[] {
-  const missing = comment["sf:missing"] ?? [];
-  const why = snapshotsOf(comment).find((one) => one["sf:noPicture"])?.["sf:noPicture"];
+const saidByPerson = ({ comment, thread: sent, unsent }: KnownComment): (Comment | Reply)[] => [
+  comment,
+  ...(sent?.messages.flatMap((one) =>
+    one.by === "person" && one.item.motivation === "replying" ? [one.item] : [],
+  ) ?? []),
+  ...(unsent?.motivation === "replying" ? [unsent] : []),
+];
+function lacking(items: readonly (Comment | Reply)[]): string[] {
+  const missing = [...new Set(items.flatMap((one) => one["sf:missing"] ?? []))];
+  const [why] = items.flatMap(snapshotsOf).flatMap((one) => one["sf:noPicture"] ?? []);
   return [
     ...(missing.length > 0 ? [word("thread.missing", { names: missing.join(", ") })] : []),
-    ...(why ? [word(`picture.none.${why === "private" || why === "failed" ? why : "late"}`)] : []),
+    ...(why ? [word(`picture.none.${isLate(why) ? "late" : why}`)] : []),
   ];
 }
+const isLate = (why: NoPicture): why is Extract<NoPicture, `late-${string}`> =>
+  why.startsWith("late-");
 const nameOfPage = (page: string): string =>
   page.startsWith(`${location.origin}/`) ? page.slice(location.origin.length) : page;
 

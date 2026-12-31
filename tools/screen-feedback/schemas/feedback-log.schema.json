@@ -586,12 +586,14 @@
       "enum": [
         "private",
         "failed",
+        "unfinished",
+        "late-waiting",
         "late-finding",
         "late-hiding",
         "late-capturing",
         "late-showing"
       ],
-      "description": "Something private, or a frame, could not be hidden for sure, or taking the picture failed, or the page did not answer in time for the named step."
+      "description": "Something private, or a frame, could not be hidden for sure, or taking the picture failed, or the page went before it was stored, or did not answer in time for the named step."
     },
     "circumstances": {
       "type": "object",

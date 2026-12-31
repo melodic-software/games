@@ -38,6 +38,7 @@ export interface WritingBox {
   readonly isEmpty: boolean;
   readonly isBusy: boolean;
   put(written: Written): void;
+  putPictures(pictures: readonly Blob[]): void;
   /** Whether it arrived. What was written stays until then. */
   send(deliver: Deliver): Promise<boolean>;
   tell(words: string): void;
@@ -189,6 +190,7 @@ export function openWritingBox(given: Given): WritingBox {
       chosen?.put(pictures);
       tell("");
     },
+    putPictures: (pictures) => chosen?.put(pictures),
     send,
     tell,
     keepTelling: (words) => say(lasting, words),

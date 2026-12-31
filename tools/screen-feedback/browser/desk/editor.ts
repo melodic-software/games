@@ -156,4 +156,9 @@ const drawMessage =
         : undefined,
       wordsOf(message.item),
       filesOf(message),
+      message.by === "person" && message.item["sf:missing"]
+        ? make("p", { class: "told" }, missingIn(message.item["sf:missing"]))
+        : undefined,
     );
+const missingIn = (names: readonly string[]): string =>
+  word("thread.missing", { names: names.join(", ") });

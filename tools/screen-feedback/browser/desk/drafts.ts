@@ -1,4 +1,10 @@
-import { hasMark, saysSomething, withMark, withoutLastMark } from "../../core/compose.ts";
+import {
+  hasMark,
+  isWorthKeeping,
+  saysSomething,
+  withMark,
+  withoutLastMark,
+} from "../../core/compose.ts";
 import type { FrameMark, MovedMark, Where } from "../../core/contracts.ts";
 import {
   attachmentsOf,
@@ -30,7 +36,7 @@ interface OwnDrafts extends Drafts {
   mark(made: FrameMark): void;
   moved(moved: MovedMark): boolean;
   adopt(left: LeftBehind): void;
-  latest(item: Comment | Reply): Comment | Reply;
+  pending(id: string): Promise<Blob> | undefined;
   bringBack(): void;
   leftBehind(): LeftBehind;
 }
@@ -60,7 +66,7 @@ export function openDrafts(given: Given): OwnDrafts {
     changed();
   }
   function tellWriting(): void {
-    session.setWriting(draft && { item: withMissing(draft.item, unstored) });
+    session.setWriting(draft && { item: asStoredNow(draft.item) });
   }
   const items = (): (Comment | Reply)[] => [...unsaved.values(), ...(draft ? [draft.item] : [])];
   function dropUnnamed(): void {
@@ -70,8 +76,10 @@ export function openDrafts(given: Given): OwnDrafts {
     }
   }
 
+  const asStoredNow = <One extends Comment | Reply>(item: One): One =>
+    withMissing(item, unstored, "unfinished");
   async function saveWords(item: Comment | Reply): Promise<void> {
-    const saved = withMissing(item, unstored);
+    const saved = asStoredNow(item);
     await session.keep(saved);
     filesWhenSaved.set(item, filesOf(saved).length);
     if (saved === item && unsaved.get(item.id) === item) {
@@ -177,12 +185,13 @@ export function openDrafts(given: Given): OwnDrafts {
   async function leave(last: Draft): Promise<boolean> {
     const { item } = last;
     lastClosed = last;
-    if (!saysSomething(item)) {
+    const isEmptied = !isWorthKeeping(item);
+    if (isEmptied) {
       unsaved.delete(item.id);
       dropUnnamed();
     }
     await saving;
-    if (!saysSomething(item) && kept(item.id)) {
+    if (isEmptied && kept(item.id)) {
       await session.drop(item.id);
     }
     return !unsaved.has(item.id);
@@ -193,7 +202,7 @@ export function openDrafts(given: Given): OwnDrafts {
       await saving;
       return unsaved.size === 0;
     }
-    if (isLost() && unsaved.has(last.item.id) && saysSomething(last.item)) {
+    if (isLost() && unsaved.has(last.item.id) && isWorthKeeping(last.item)) {
       return false;
     }
     set(undefined);
@@ -247,11 +256,19 @@ export function openDrafts(given: Given): OwnDrafts {
       }
       change({ ...draft, item: withWords(draft.item, words) });
     },
-    attach(id, file) {
+    attach(id, { type, ...file }) {
       if (draft) {
-        unstored.set(id, { name: file.name, content: file });
-        change({ ...draft, item: withAttachment(draft.item, newAttachment(id, file)) });
+        unstored.set(id, file);
+        Promise.resolve(file.content).catch((why: unknown) => leaveOut(id, why));
+        change({
+          ...draft,
+          item: withAttachment(draft.item, newAttachment(id, { ...file, type })),
+        });
       }
+    },
+    pending(id) {
+      const file = unstored.get(id);
+      return file && Promise.resolve(file.content);
     },
     detach(id) {
       if (draft) {
@@ -270,7 +287,8 @@ export function openDrafts(given: Given): OwnDrafts {
       const item = withoutLastMark(draft.item);
       const last = item.target.at(-1);
       const where = last && lastWhere.get(last.id);
-      if (!hasMark(item) && !saysSomething(item)) {
+      if (!hasMark(item) && !isWorthKeeping(item)) {
+        draft = { ...draft, item };
         void close();
         return;
       }
@@ -332,7 +350,7 @@ export function openDrafts(given: Given): OwnDrafts {
       }
       return undefined;
     },
-    latest: (item) => unsaved.get(item.id) ?? item,
+    latest: <One extends Comment | Reply>(item: One) => (unsaved.get(item.id) as One) ?? item,
     adopt(left) {
       for (const [id, file] of left.unstored) {
         unstored.set(id, file);
@@ -357,6 +375,7 @@ async function readable(content: UnstoredFile["content"]): Promise<Blob> {
 }
 const reasonsOfCamera: readonly NoPicture[] = [
   "private",
+  "late-waiting",
   "late-finding",
   "late-hiding",
   "late-capturing",

@@ -23,6 +23,8 @@ const late = "The page did not answer in time";
 export const whyNoPicture: Readonly<Record<NoPicture, string>> = {
   private: "Something private, or a frame, could not be hidden for sure.",
   failed: "The browser could not take or draw it.",
+  unfinished: "The page closed or was reloaded before it was stored.",
+  "late-waiting": `${late} while the tool waited for an earlier picture.`,
   "late-finding": `${late} while the tool looked for closed shadow roots.`,
   "late-hiding": `${late} while the tool hid what is private.`,
   "late-capturing": `${late} while the browser took the picture.`,
@@ -59,13 +61,11 @@ export function forAgent(
         sourceDate,
         "sf:marked": marked,
         "sf:unmarked": unmarked,
-        "sf:noPicture": why,
+        "sf:noPicture": why = "unfinished",
         "sf:snapshot": snapshot,
       }) => ({
         ...(marked && { marked: pathOf(marked) }),
-        ...(unmarked
-          ? { unmarked: pathOf(unmarked) }
-          : { missing: why ? whyNoPicture[why] : "It was never stored." }),
+        ...(unmarked ? { unmarked: pathOf(unmarked) } : { missing: whyNoPicture[why] }),
         at: sourceDate,
         window: snapshot.window,
         ...(snapshot.frame && { frame: snapshot.frame }),
