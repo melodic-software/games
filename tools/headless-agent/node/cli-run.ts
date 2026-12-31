@@ -37,11 +37,7 @@ function buildInvocationPlan(
   } catch (error) {
     if (error instanceof PreconditionError) {
       if (req.json) {
-        writeJson(rt, {
-          ok: false,
-          exitCode: EXIT_PRECONDITION,
-          error: error.message,
-        });
+        writeJson(rt, { ok: false, exitCode: EXIT_PRECONDITION, error: error.message });
       }
       rt.stderr(`headless-agent: ${error.message}\n`);
       return undefined;
@@ -164,11 +160,7 @@ export async function handleRun(args: readonly string[], rt: CliRuntime): Promis
   });
   if (!probeCheck.ok) {
     if (req.json) {
-      writeJson(rt, {
-        ok: false,
-        exitCode: EXIT_PRECONDITION,
-        preflight: probeCheck,
-      });
+      writeJson(rt, { ok: false, exitCode: EXIT_PRECONDITION, preflight: probeCheck });
     }
     rt.stderr(`${formatMissingHarness(probeCheck)}\n`);
     return EXIT_PRECONDITION;

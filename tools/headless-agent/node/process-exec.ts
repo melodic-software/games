@@ -50,10 +50,7 @@ function spawnChildSafe(
     });
     return { ok: true, child };
   } catch (error) {
-    return {
-      ok: false,
-      err: error instanceof Error ? error.message : String(error),
-    };
+    return { ok: false, err: error instanceof Error ? error.message : String(error) };
   }
 }
 
