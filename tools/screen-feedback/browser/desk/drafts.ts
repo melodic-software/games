@@ -66,6 +66,7 @@ export function openDrafts(given: Given): OwnDrafts {
   const unstored = new Map<string, UnstoredFile>();
   const filesWhenSaved = new WeakMap<Comment | Reply, number>();
   const storedAs = new Map<string, string>();
+  const unanswered = new Map<string, readonly string[]>();
   const copies = new Set<string>();
   let draft: Draft | undefined;
   let lastClosed: Draft | undefined;
@@ -95,11 +96,19 @@ export function openDrafts(given: Given): OwnDrafts {
   const editOf = (item: Comment | Reply): Edit => basedOnStored(asStoredNow(item));
   function basedOnStored(item: Comment | Reply): Edit {
     const basedOn = storedAs.get(item.id);
-    return { item, ...(basedOn !== undefined && { basedOn }) };
+    const asked = unanswered.get(item.id);
+    return {
+      item,
+      ...(basedOn !== undefined && { basedOn }),
+      ...(asked && { unanswered: asked }),
+    };
   }
-  function learnFrom({ item, basedOn }: Edit): void {
+  function learnFrom({ item, basedOn, unanswered: asked }: Edit): void {
     if (basedOn !== undefined) {
       storedAs.set(item.id, basedOn);
+    }
+    if (asked) {
+      unanswered.set(item.id, asked);
     }
   }
   function learnIfAdded(unsent: Comment | Reply | undefined): void {
@@ -147,16 +156,19 @@ export function openDrafts(given: Given): OwnDrafts {
   async function saveWords(item: Comment | Reply): Promise<boolean> {
     const edit = editOf(item);
     onItsWay = edit.item;
+    unanswered.set(item.id, [...(edit.unanswered ?? []), contentOf(edit.item)]);
     try {
       await session.keep(edit);
     } catch (error) {
       if (error instanceof Refused && error.reason === "changed-elsewhere") {
+        unanswered.delete(item.id);
         keepBoth(unsaved.get(item.id));
         return true;
       }
       return false;
     }
     storedAs.set(item.id, contentOf(edit.item));
+    unanswered.delete(item.id);
     filesWhenSaved.set(item, filesOf(edit.item).length);
     if (edit.item === item && unsaved.get(item.id) === item) {
       unsaved.delete(item.id);
