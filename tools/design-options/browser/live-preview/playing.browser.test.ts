@@ -20,15 +20,16 @@ test("While the game ran, no key led to the other options or back.", inBrowser, 
   const game = page.frameLocator("iframe");
   await game.getByText('begins {"water":"ripples"} at rapids').waitFor();
   await page.getByText("Look at the water beside the frog.").first().waitFor();
+  await page.locator(".play.there").waitFor();
   await press(page, "a 3");
   await game.getByText('goes on as {"water":"glints"}').waitFor();
+  await round.saved("water/glints", ({ wasPlayed }) => wasPlayed);
   await page.getByRole("button", { name: "Start again" }).click();
   await game.getByText("obeys restart").waitFor();
   await page.keyboard.press("d");
   await game.locator("#keys").getByText("ad", { exact: true }).waitFor();
   await page.keyboard.press("Escape");
   await page.getByRole("heading", { name: "Glints" }).waitFor();
-  await round.saved("water/glints", ({ wasPlayed }) => wasPlayed);
   assert.equal(await viewOf(page), "answering");
 });
 
