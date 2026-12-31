@@ -83,6 +83,9 @@ suite("a tool goes off after one mark", () => {
     await person.mark(south.x, south.y);
     await person.sees("and 1 more");
     await person.isOff("Point");
+    await person.write("Both");
+    await person.press("Add");
+    await person.shows(["1", "1"]);
     assert.deepEqual(await person.numbers(), ["1", "1"]);
   });
 });

@@ -323,7 +323,6 @@ test("a strict page that scrolls shows neither secrets nor the tool", inBrowser,
     go();
     return going;
   });
-  await person.press("Point");
   await person.mark(300, 300);
   await person.write("Look");
   await scrolling.evaluate((going) => {
@@ -479,6 +478,7 @@ test("a picture stays with the comment it was taken for", inBrowser, async () =>
   await person.press("Take a screenshot");
   await person.press("Visible page");
   await page.keyboard.press("Control+Enter");
+  await person.press("Point");
   await person.mark(300, 300);
   await person.write("Two");
   await person.press("Take a screenshot");
