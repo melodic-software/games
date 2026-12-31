@@ -54,7 +54,6 @@ func ForgetAccount(dir string) error {
 	if json.Unmarshal(raw, &document) == nil && document["account"] == nil {
 		return nil
 	}
-	// Why: an edited copy could replace the newer document of another process.
 	return os.RemoveAll(dir)
 }
 
