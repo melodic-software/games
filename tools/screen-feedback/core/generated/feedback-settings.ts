@@ -64,7 +64,7 @@ type PageErrors = On2 | Off2;
 type On2 = true;
 type Off2 = false;
 /**
- * Address, method and status. Never the content.
+ * URL, method and status, also of errors such as 404. Never the content.
  */
 type FailedRequests = On3 | Off3;
 type On3 = true;
