@@ -1,3 +1,7 @@
+import type { CapabilityAdvisory } from "@melodic-software/command-runtime/preflight";
+
+export type { CapabilityAdvisory };
+
 export type PrLifecycleState = "OPEN" | "CLOSED" | "MERGED";
 export type PrMergeState =
   "CLEAN" | "DIRTY" | "BLOCKED" | "BEHIND" | "UNSTABLE" | "DRAFT" | "UNKNOWN" | "HAS_HOOKS";
@@ -40,15 +44,6 @@ export interface WorkflowJobRecord {
   readonly name: string;
   readonly status: string;
   readonly conclusion: string | null;
-}
-
-export interface CapabilityAdvisory {
-  readonly code: "preferred_unavailable";
-  readonly preferred: string;
-  readonly fallback: string;
-  readonly reason: string;
-  readonly tradeOff: string;
-  readonly installHint: string;
 }
 
 export interface PrReadPort {
