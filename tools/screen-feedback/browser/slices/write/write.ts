@@ -8,7 +8,7 @@ import { word } from "../../strings.ts";
 import { addressHere } from "../../surface/describe.ts";
 import { wordsField } from "../../words-field.ts";
 
-export const write: PanelSlice = (desk) => {
+export const write: PanelSlice<"useTool"> = (desk) => {
   const { drafts } = desk;
   const { box, show, send } = wordsField(desk, {
     name: word("write.name"),

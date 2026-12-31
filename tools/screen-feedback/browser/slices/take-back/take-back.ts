@@ -1,5 +1,6 @@
-import { make, quietKey } from "@melodic-software/design-system";
+import { make } from "@melodic-software/design-system";
 
+import { quietKey } from "../../keys.ts";
 import { isAboutPage, type PanelSlice } from "../../slice.ts";
 import { bin } from "../../state-icons.ts";
 import { word } from "../../strings.ts";

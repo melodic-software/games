@@ -64,6 +64,16 @@ export function recordedAddress(address: string, typed: readonly string[] = []):
   return url.href;
 }
 
+const withoutValuesIn = (text: string): string =>
+  text.replaceAll(/[^?&#]+/g, (part) => part.replace(/^([^=]*=)?.*$/s, `$1${veil}`));
+
+export function withoutValues(address: string): string {
+  const url = new URL(address);
+  url.search = withoutValuesIn(url.search);
+  url.hash = withoutValuesIn(url.hash);
+  return url.href;
+}
+
 export function withoutSecrets(address: string): string {
   if (!URL.canParse(address)) {
     return address;

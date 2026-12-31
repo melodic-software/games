@@ -1,6 +1,6 @@
 import { newIdAlsoOnPlainHttp, newReply } from "../../core/annotation.ts";
 import { originOf } from "../../core/compose.ts";
-import type { FrameMark, MovedMark, SessionState } from "../../core/contracts.ts";
+import type { FrameMark, MovedMark, SessionState, WriteCalls } from "../../core/contracts.ts";
 import { contentOf } from "../../core/edit.ts";
 import type { Comment } from "../../core/generated/feedback-log.ts";
 import { newestSent, threadIdOf } from "../../core/log.ts";
@@ -9,9 +9,9 @@ import { type Values, valuesAtStart } from "../../core/settings.ts";
 import type { Box } from "../../core/shapes.ts";
 import type { DocumentSession, LeftBehind } from "../../core/wire.ts";
 import { wordsOf } from "../../core/words.ts";
-import type { CalloutsOnPage } from "../own-things.ts";
 import { wordsForPerson } from "../refused-words.ts";
 import {
+  type CalloutsOnPage,
   type Desk,
   type Draft,
   isAboutPage,
@@ -23,7 +23,7 @@ import { lookAt, whereIs } from "../surface/look-at.ts";
 import type { Finder } from "../surface/resolve.ts";
 import { openDrafts } from "./drafts.ts";
 import { openEditor } from "./editor.ts";
-import { openFiles } from "./files.ts";
+import { keepPageWhenFilesDrop, openFiles } from "./files.ts";
 import { openLateWords } from "./late-words.ts";
 import { openPanel } from "./panel.ts";
 import type { Pictures } from "./pictures.ts";
@@ -31,11 +31,12 @@ import { undoByKey } from "./undo-by-key.ts";
 
 const besideMark = 24;
 
-interface Given extends Pick<Desk, "screen" | "isAnswered" | "settingsOfNoUse" | "pictureGaps"> {
+interface Given
+  extends Pick<Desk, "screen" | "firstTool" | "isAnswered" | "settingsOfNoUse" | "pictureGaps"> {
   readonly files: Desk["fileLimits"];
   readonly root: ShadowRoot;
   readonly pictures: Pictures;
-  readonly session: DocumentSession;
+  readonly session: Desk["session"] & Pick<DocumentSession, keyof WriteCalls | "readFile">;
   readonly finder: Finder;
   readonly slices: readonly PanelSlice[];
   readonly nodeOfCallout: CalloutsOnPage["nodeOf"];
@@ -49,6 +50,7 @@ export function openDesk({
   finder,
   slices,
   nodeOfCallout,
+  firstTool,
   isAnswered,
   settingsOfNoUse,
   files: fileLimits,
@@ -93,6 +95,7 @@ export function openDesk({
     focusPanel: () => panel.focus(),
     openWindow: (name) => panel.openWindow(name),
     explain,
+    firstTool,
     isAnswered,
     settingsOfNoUse,
     fileLimits,
@@ -107,6 +110,7 @@ export function openDesk({
     drafts.write(`${wordsOf(drafts.now()?.item ?? item)} ${words}`.trim());
   });
   let written: Draft | undefined;
+  keepPageWhenFilesDrop(root);
 
   function placeOf(comment: Comment): Pick<Draft, "target" | "where"> {
     const [target] = comment.target;
@@ -130,7 +134,7 @@ export function openDesk({
     choosing = { chosen, before: view?.tool, isOn: view?.tool !== undefined };
     drafts.waitFor("area");
     if (view?.tool === undefined) {
-      session.useTool("point");
+      session.useTool(firstTool);
     }
     return promise;
   }

@@ -1,5 +1,6 @@
-import { make, quietKey, setLatched } from "@melodic-software/design-system";
+import { make, setLatched } from "@melodic-software/design-system";
 
+import { quietKey } from "../keys.ts";
 import type { Contribution, PanelWindow, View } from "../slice.ts";
 import { word } from "../strings.ts";
 
@@ -43,10 +44,9 @@ export function openPanel(parts: readonly Contribution[]) {
   );
   function keyOf(one: PanelWindow): HTMLButtonElement {
     const { name, icon, title, help, node: inside } = one;
-    const key = quietKey({ words: "", icon, name: title, class: "opens-window" }, () =>
+    const key = quietKey({ words: "", icon, name: title, help, class: "opens-window" }, () =>
       openWindow(inside.hidden ? name : undefined),
     );
-    key.title = help;
     inside.hidden = true;
     inside.classList.add("behind-key");
     for (const part of [key, inside]) {

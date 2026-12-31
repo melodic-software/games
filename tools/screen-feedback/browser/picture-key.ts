@@ -1,6 +1,7 @@
-import { openMenu, quietKey } from "@melodic-software/design-system";
+import { openMenu } from "@melodic-software/design-system";
 
 import { Refused } from "../core/refused.ts";
+import { quietKey } from "./keys.ts";
 import type { Desk, PictureKind } from "./slice.ts";
 import { word } from "./strings.ts";
 

@@ -1,11 +1,4 @@
-import {
-  keepInside,
-  make,
-  placeBeside,
-  quietKey,
-  say,
-  windowBox,
-} from "@melodic-software/design-system";
+import { keepInside, make, placeBeside, say, windowBox } from "@melodic-software/design-system";
 
 import { claimOf, letterOf, readCallout, sourcesIn } from "#core/callout.ts";
 import type { MovedMark, PlaceState, Places } from "#core/contracts.ts";
@@ -23,20 +16,13 @@ import {
 } from "#core/place-callouts.ts";
 import { type Box, pathOf } from "#core/shapes.ts";
 
-import type { Answering, CalloutsOnPage } from "../../own-things.ts";
+import { quietKey } from "../../keys.ts";
+import type { Answering, AroundCallouts, CalloutSlice, CalloutsOnPage } from "../../slice.ts";
 import { word } from "../../strings.ts";
 import { addressHere } from "../../surface/describe.ts";
 import { type Line, line } from "../../surface/line.ts";
 import { contentInWindow } from "../../surface/things.ts";
 
-interface Given {
-  readonly host: HTMLElement;
-  readonly panel: HTMLElement;
-  readonly editor: HTMLElement;
-  readonly comment: (answering: Required<Answering>) => void;
-  readonly goTo: (target: string) => void;
-  readonly moved: () => void;
-}
 interface Shown {
   readonly callout: Callout;
   readonly target: string;
@@ -120,9 +106,15 @@ function drawEvidence({ evidence }: ReturnType<typeof readCallout>): HTMLDetails
 const nodeOf = ({ badge, card }: Shown): HTMLElement =>
   badge.hidden || card.hasAttribute("data-shown") ? card : badge;
 
-export function openCallouts({ host, panel, editor, comment, goTo, moved }: Given) {
-  const more = quietKey({ words: "", icon: "spot", class: "callouts-more panel takes-hands" }, () =>
-    showNext(),
+function openCallouts({ host, panel, editor, comment, goTo, moved }: AroundCallouts) {
+  const more = quietKey(
+    {
+      words: "",
+      icon: "spot",
+      class: "callouts-more panel takes-hands",
+      help: word("callout.moreHelp"),
+    },
+    () => showNext(),
   );
   more.hidden = true;
   const count = make("span", {});
@@ -569,7 +561,7 @@ export function openCallouts({ host, panel, editor, comment, goTo, moved }: Give
     telling = setTimeout(() => say(news, words), restMilliseconds);
   }
 
-  const callouts: CalloutsOnPage = {
+  const onPage: CalloutsOnPage = {
     calloutAt: (element) =>
       shown.find(({ card, badge }) => card.contains(element) || badge === element)?.callout,
     nodeOf(id) {
@@ -594,7 +586,7 @@ export function openCallouts({ host, panel, editor, comment, goTo, moved }: Give
     },
   };
   return {
-    ...callouts,
+    ...onPage,
     node,
     show(all: readonly Callout[], isNews: boolean): void {
       const next = JSON.stringify(all.map(({ id }) => id));
@@ -662,3 +654,5 @@ export function openCallouts({ host, panel, editor, comment, goTo, moved }: Give
     },
   };
 }
+
+export const callouts: CalloutSlice = { openCallouts };

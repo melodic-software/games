@@ -1,5 +1,6 @@
 import { aboutOf, pageOf } from "../../core/about.ts";
-import type { Arrival, Delivery } from "../../core/deliver.ts";
+import { withoutValues } from "../../core/address.ts";
+import { type Arrival, type Delivery, patienceMilliseconds } from "../../core/deliver.ts";
 import { lostPicturesIn, picturesOf } from "../../core/files.ts";
 import type { Comment, Reply } from "../../core/generated/feedback-log.ts";
 import { threadIdOf } from "../../core/log.ts";
@@ -15,7 +16,6 @@ export interface Intake {
   readonly target?: number;
 }
 
-export const patienceMilliseconds = 30_000;
 const refusedHere: readonly number[] = [400, 413, 422];
 const deniedHere: readonly number[] = [401, 403];
 const latestTimeOfADate = 8.64e15;
@@ -172,7 +172,7 @@ function tell(item: Comment | Reply, notes: readonly string[]) {
   const { window: size } = snapshotOf(item) ?? {};
   return {
     message,
-    pagePath: pathOf(pageOf(item)),
+    pagePath: pathOf(withoutValues(pageOf(item))),
     ...(size && { viewport: `${size.width}x${size.height}` }),
   };
 }

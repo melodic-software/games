@@ -189,14 +189,6 @@ export function buildWall({
     return pressedInTool.has(code) || isInside;
   }
 
-  root.addEventListener(
-    "focus",
-    () => {
-      hadFocus = root.activeElement;
-    },
-    { capture: true, signal },
-  );
-
   let held: Element | null = null;
   for (const type of ["gotpointercapture", "lostpointercapture"]) {
     root.addEventListener(

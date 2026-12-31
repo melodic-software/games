@@ -39,6 +39,10 @@ export const coveredCallouts = ({
   "sf:covers": covers,
 }: Pick<Target, "sf:covers">): readonly string[] =>
   covers?.filter((one) => typeof one === "string").filter(isId) ?? [];
+export const coveredParts = ({
+  "sf:covers": covers,
+}: Pick<Target, "sf:covers">): readonly string[] =>
+  covers?.filter((one) => typeof one === "string").filter((one) => !isId(one)) ?? [];
 export const calloutsIn = ({ target }: Comment): readonly string[] => [
   ...new Set(target.flatMap(coveredCallouts)),
 ];
