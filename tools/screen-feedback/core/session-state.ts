@@ -9,8 +9,10 @@ export function shownAfter(
   switch (push.type) {
     case "event":
       return { ...shown, events: [...shown.events, push.event] };
-    case "replaced":
-      return { ...shown, events: push.events, numberedComments: push.numberedComments };
+    case "replaced": {
+      const { type: _type, ...stored } = push;
+      return { ...shown, ...stored };
+    }
     case "version":
       return { ...shown, isOutdated: push.isOutdated };
     case "kept":
@@ -19,6 +21,8 @@ export function shownAfter(
       return { ...shown, unsent: without(push.id) };
     case "numbered":
       return { ...shown, numberedComments: [...shown.numberedComments, push.numbered] };
+    case "seen":
+      return { ...shown, seen: { ...shown.seen, [push.comment]: push.time } };
     case "presence":
       return { ...shown, presence: push.presence };
     case "editor": {

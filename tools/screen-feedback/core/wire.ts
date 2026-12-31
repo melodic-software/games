@@ -22,6 +22,7 @@ export type Asked =
   | { readonly type: "acted"; readonly action: Action }
   | { readonly type: "typed"; readonly words: readonly string[] }
   | { readonly type: "hide"; readonly comments: readonly string[] }
+  | { readonly type: "seen"; readonly comment: string; readonly time: string }
   | { readonly type: "mark"; readonly made: MadeHere }
   | { readonly type: "moved"; readonly moved: MovedHere }
   | { readonly type: "frame-moved" }

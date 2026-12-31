@@ -56,7 +56,7 @@ const sorted = (shown: SessionState): SessionState => ({
 const threadsIn = ({ events }: Pick<SessionState, "events">) => [
   ...merge(emptyState, events).threads.values(),
 ];
-const itemsSeenIn = (stored: Stored): Map<string, Item> => {
+const itemsSeenIn = (stored: Pick<Stored, "events" | "unsent">): Map<string, Item> => {
   const messages = threadsIn(stored).flatMap((thread) => thread.messages);
   const sent = messages.flatMap((one) => (one.by === "user" ? [one.item] : []));
   return new Map([...sent, ...stored.unsent].map((item) => [item.id, item]));
@@ -173,7 +173,7 @@ class Run {
       await assert.rejects(() => person.clear(), { reason: "not-sent-yet" });
       return;
     }
-    const cleared = [...itemsSeenIn({ events, unsent: [], numberedComments: [] }).values()];
+    const cleared = [...itemsSeenIn({ events, unsent: [] }).values()];
     for (const item of cleared) {
       this.#possibleWords.set(item.id, [wordsOf(item), ""]);
     }
@@ -201,7 +201,7 @@ class Run {
     const copy = this.#copies[this.#random(this.#copies.length)] ?? [];
     const { unsent } = await this.#storage.load();
     const mine = new Set(unsent.map(({ id }) => id));
-    for (const item of itemsSeenIn({ events: copy, unsent: [], numberedComments: [] }).values()) {
+    for (const item of itemsSeenIn({ events: copy, unsent: [] }).values()) {
       if (!mine.has(item.id)) {
         const words = this.#possibleWords.get(item.id) ?? [""];
         this.#possibleWords.set(item.id, [...words, wordsOf(item)]);
