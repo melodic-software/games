@@ -92,6 +92,7 @@ test(
     const notInUtf8 = Buffer.from("Größe\nTwo", "latin1");
     writeFileSync(list, notInUtf8);
     const chooser = page.waitForEvent("filechooser");
+    await person.press("Whole page");
     await person.press("Add files");
     await (await chooser).setFiles(list);
     await person.sees("a list.txt");
