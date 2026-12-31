@@ -16,7 +16,6 @@ export interface Stage {
   readonly person: Person;
   readonly ask: Loop["ask"];
 }
-/** A page of the test with this in its body. */
 export async function stageWith(cleanUp: AsyncDisposableStack, body: string): Promise<Stage> {
   const { open, ask } = await openLoop(cleanUp);
   const page = await open("/next");

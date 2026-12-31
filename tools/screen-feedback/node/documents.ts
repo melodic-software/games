@@ -33,18 +33,13 @@ interface Given {
   readonly shown: (isLate: boolean) => void;
 }
 export interface Lookup {
-  /** The selector of the frame that they are in. */
   readonly frame: string | undefined;
-  /** In milliseconds, for a page that still builds them. */
   readonly patience: number;
 }
 export interface TabOfPerson {
   renew(): Promise<void>;
-  /** Which frame of the page a selector means, as a mark in it says it. */
   frameAt(selector: string): Promise<NewCallout["within"]>;
-  /** What an agent means, as the page describes it. */
   thingsAt(all: readonly Selectors[], lookup: Lookup): Promise<Described>;
-  /** Takes the tool out of all documents. */
   leave(): Promise<void>;
 }
 
@@ -117,12 +112,9 @@ export async function putToolInto(
     expression: string,
     awaitPromise = false,
   ): Promise<Evaluated> {
-    return (
-      protocol
-        .send<Evaluated>("Runtime.evaluate", { expression, contextId, awaitPromise })
-        // Why: a document may go away meanwhile. Nobody misses it then.
-        .catch(() => ({}))
-    );
+    return protocol
+      .send<Evaluated>("Runtime.evaluate", { expression, contextId, awaitPromise })
+      .catch(() => ({}));
   }
   async function tell({ part, contextId, frame }: OpenDocument, told: ToDocument): Promise<void> {
     const words = JSON.stringify(JSON.stringify(told));
@@ -368,7 +360,6 @@ export async function putToolInto(
       const part = parts.get(page.mainFrame());
       const [contextId] =
         [...(part?.tools ?? [])].find(([, frame]) => isOutermost(part as Part, frame)) ?? [];
-      // Why: an agent can write a selector that is none.
       const element = await page.$(selector).catch(() => null);
       const document = await element?.contentFrame();
       if (!part || contextId === undefined || !document) {
@@ -391,7 +382,6 @@ export async function putToolInto(
       const found: (Selectors | null)[] = all.map(() => null);
       let asked: number | undefined;
       while (!isOver.aborted && found.includes(null)) {
-        // Why: a frame can get its document only now, and its tool with it.
         const next = arrival.promise;
         const tool = await toolFor(frame).catch(() => undefined);
         if (tool && tool.contextId !== asked) {

@@ -45,7 +45,6 @@ export const sent = (minute: number, ...items: Some<Comment | Reply>): Fact => (
   batch: { ...newBatch(items, at(minute)), id: id(minute) },
 });
 export const savePath: Selectors = [{ type: "CssSelector", value: "#save" }];
-/** A recommendation with a measurement. */
 export const claim = (words: string, more: Partial<NewCallout> = {}): NewCallout => ({
   selectors: savePath,
   words,

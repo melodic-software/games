@@ -11,7 +11,6 @@ import type { Point } from "./fixtures/places.ts";
 import { silentFilm } from "./fixtures/silent-film.ts";
 import { valueAtLast } from "./fixtures/value-at-last.ts";
 
-// Why: marks follow a change of the page in the next picture that is drawn.
 const nextPicture = (page: Page): Promise<unknown> =>
   page.evaluate(
     () => new Promise((seen) => requestAnimationFrame(() => requestAnimationFrame(seen))),

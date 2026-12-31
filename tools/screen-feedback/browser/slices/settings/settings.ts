@@ -49,7 +49,6 @@ export const settings: PanelSlice = ({ screen, session }) => {
     }
     key.focus();
   });
-  // Why: from here on everything in the panel takes a mark, so the menu gives way to the rest of it.
   const about = quietKey({ words: word("tool.aboutTool"), icon: "comment" }, () => {
     key.click();
     session.useTool(toolForTool);

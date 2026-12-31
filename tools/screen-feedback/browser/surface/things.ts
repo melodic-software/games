@@ -74,7 +74,6 @@ const common = (one: Sides, other: Sides): number =>
   });
 
 const boxOf = (element: Element): DOMRect => element.getBoundingClientRect();
-/** What a thing takes that a person sees. A line of text can end long before its element does. */
 export function boxOfWords(element: Element): DOMRect {
   if (!hasOwnText(element) || element.matches(pressed)) {
     return boxOf(element);
@@ -94,13 +93,11 @@ const controls = [
   drawn,
   ...["link", "tab", "menuitem", "slider"].map((role) => `[role=${role}]`),
   "[onclick]",
-  // Why: a script alone puts the focus on a thing with a negative number, often on a whole page.
   "[tabindex]:not([tabindex^='-'])",
   "[contenteditable]:not([contenteditable=false])",
 ].join();
 
-// Why: nobody can point more exactly than this, so no key is smaller (WCAG 2.2, 2.5.8).
-const smallestKey = 24;
+const smallestTargetOfWcag = 24;
 const partsToTry = [
   [0.5, 0.5],
   [0.25, 0.25],
@@ -115,7 +112,6 @@ function thingSeenAt({ x, y }: Point, host: Element): Element | undefined {
     ? document.elementsFromPoint(x, y).find((one) => one !== host)
     : (first ?? undefined);
 }
-// Why: the page names what is in a web component by the element that holds it.
 function onPage(element: Element): Element {
   const root = element.getRootNode();
   return root instanceof ShadowRoot ? onPage(root.host) : element;
@@ -126,11 +122,6 @@ const hangsOut = ({ scrollWidth, clientWidth, scrollHeight, clientHeight }: Elem
 interface ContentBox extends DOMRect {
   isFrame?: boolean;
 }
-/**
- * The boxes of what a person can read or press in the window now, also where the tool covers it. This
- * reads the page, so it is for when the page stands still. It does not know a thing without words,
- * picture or role that only a script makes a key.
- */
 export function contentInWindow(host: Element): Content[] {
   const boxes: ContentBox[] = [];
   const looked = new Set<Element>([host]);
@@ -147,7 +138,6 @@ export function contentInWindow(host: Element): Content[] {
       Math.min(box.bottom, innerHeight) - top,
     ];
     const holder = onPage(around);
-    // Why: a row that is scrolled out of its list still has a box, and of a long text only a part may be seen.
     const isSeen = partsToTry.some(([across, down]) => {
       const seen = thingSeenAt({ x: left + across * width, y: top + down * height }, host);
       if (!seen || holder.contains(seen) || seen.contains(holder)) {
@@ -164,7 +154,6 @@ export function contentInWindow(host: Element): Content[] {
     }
     looked.add(element);
     const box = boxOf(element);
-    // Why: most of a long page is not in the window.
     if (areaOf(box) > 0 && !isInWindow(box) && !hangsOut(element)) {
       passedOver.add(element);
       return;
@@ -188,7 +177,6 @@ export function contentInWindow(host: Element): Content[] {
       }
     }
   }
-  // Why: a fixed bar stays in the window when the part of the page that holds it is scrolled away.
   function lookIfLeftBehind(element: Element): void {
     let top: Element | undefined;
     let at: Element | null = element;
@@ -201,8 +189,8 @@ export function contentInWindow(host: Element): Content[] {
     }
   }
   function* emptyPlaces(): Generator<Point> {
-    for (let y = smallestKey / 2; y < innerHeight; y += smallestKey) {
-      for (let x = smallestKey / 2; x < innerWidth; x += smallestKey) {
+    for (let y = smallestTargetOfWcag / 2; y < innerHeight; y += smallestTargetOfWcag) {
+      for (let x = smallestTargetOfWcag / 2; x < innerWidth; x += smallestTargetOfWcag) {
         if (
           !boxes.some((one) => x >= one.left && x < one.right && y >= one.top && y < one.bottom)
         ) {
@@ -224,7 +212,6 @@ export function contentInWindow(host: Element): Content[] {
   }
   return boxes;
 }
-// Why: a paragraph is as wide as the page, and who draws around its words does not draw around all of it.
 const boxesOf = (element: Element): DOMRect[] => [boxOf(element), boxOfWords(element)];
 const mostCovered = 8;
 const slack = 2;

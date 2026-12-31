@@ -3,12 +3,9 @@ import type { Point, Size } from "./shapes.ts";
 
 export interface CalloutToPlace {
   readonly id: string;
-  /** What it points to, in pixels of the window. Undefined while the person cannot see it. */
   readonly target: Box | undefined;
-  /** Undefined: the person has made it small. */
   readonly card: Size | undefined;
 }
-/** What a person reads or presses. A frame is a key with words: those must stay in view, its edge need not. */
 export interface Content extends Box {
   readonly isFrame?: boolean;
 }
@@ -24,7 +21,6 @@ interface Card {
   readonly box: Box;
   readonly line: Line;
 }
-/** Away: what it points to is not in view, so it is only counted. */
 export type CalloutPlace =
   Card | { readonly is: "badge"; readonly at: Point } | { readonly is: "away" };
 
@@ -49,14 +45,12 @@ export const isTouching = (one: Box, other: Box, room = 0): boolean =>
 const sharedBy = (one: Box, other: Box): number =>
   Math.max(0, Math.min(rightOf(one), rightOf(other)) - Math.max(one.x, other.x)) *
   Math.max(0, Math.min(bottomOf(one), bottomOf(other)) - Math.max(one.y, other.y));
-// Why: a straight stroke has no area of its own, and is drawn over something all the same.
 const withArea = (box: Box): Box => ({
   x: box.x,
   y: box.y,
   width: Math.max(box.width, 1),
   height: Math.max(box.height, 1),
 });
-/** More than half of one of them lies on the other. A mark that only reaches a callout does not mean it. */
 export function isClearlyOver(one: Box, other: Box): boolean {
   const [a, b] = [withArea(one), withArea(other)];
   return sharedBy(a, b) > Math.min(a.width * a.height, b.width * b.height) / 2;
@@ -90,7 +84,6 @@ export function isLineOver(line: Line, box: Box): boolean {
   const [left, top, right, bottom] = [box.x, box.y, rightOf(box), bottomOf(box)];
   const isInside = ({ x, y }: Point): boolean => x > left && x < right && y > top && y < bottom;
   const corner = (x: number, y: number): Point => ({ x, y });
-  // Why: a line that ends outside crosses a box only when it crosses one of these.
   const diagonals: readonly Line[] = [
     [corner(left, top), corner(right, bottom)],
     [corner(right, top), corner(left, bottom)],
@@ -195,7 +188,6 @@ function nearestFreeCard(
 
 function cardsFromTop(around: InWindow): OnSide[] {
   const cards: OnSide[] = [];
-  // Invariant: the cards of a side stand in the order of what they point to.
   for (const callout of around.callouts) {
     const { card } = callout;
     const placed = card && nearestFreeCard({ ...callout, card }, cards, around);
@@ -208,7 +200,6 @@ function cardsFromTop(around: InWindow): OnSide[] {
 
 function cardsFromBottom({ window, callouts, taken, content }: InWindow): OnSide[] {
   const flipPoint = ({ x, y }: Point): Point => ({ x, y: window.height - y });
-  // Why: a box that the browser made has nothing of its own to spread.
   const flip = ({ x, y, width, height }: Box): Box => ({
     x,
     y: window.height - y - height,
@@ -234,14 +225,12 @@ interface Taken {
   readonly targets: readonly Box[];
 }
 const boxOfBadge = ({ x, y }: Point): Box => ({ x, y, width: badgeSize, height: badgeSize });
-// Why: the edge of a badge lies around it.
 const badgeEdge = 2;
 const farOver = badgeSize / 2;
 const mostSteps = 40;
 const stepsBetween = (from: number, to: number, step: number): number[] =>
   Array.from({ length: Math.floor((to - from) / step) + 1 }, (_, at) => from + at * step);
 
-// Why: on the edge of a thing a badge is as near as beside it, and there can be room only there.
 function placesAround(target: Box, corner: Point): Point[] {
   const least = apart + badgeSize;
   const [left, top] = [target.x - least, target.y - least];
@@ -292,21 +281,19 @@ function badgeAt(target: Box, window: Size, { used, content, targets }: Taken): 
     isFreeOf(used, at, 0) &&
     isFreeOf(readable.filter(isOwn), at);
   const near = [...beside, ...placesAround(target, corner)].filter(mayStand);
-  // Why: a badge on the edge of another key would seem to belong to that one.
-  const others = close.filter((one) => !(one.isFrame && isOwn(one)));
+  const allButOwnEdge = close.filter((one) => !(one.isFrame && isOwn(one)));
   const pointedAt = readable.filter((one) => targets.some((other) => isTouching(one, other)));
-  // Why: of a picture that is large a badge hides little, and of a word nearly all.
-  const hides = (at: Point, boxes: readonly Box[]): number =>
+  const shareHidden = (at: Point, boxes: readonly Box[]): number =>
     boxes.reduce((sum, one) => sum + sharedBy(boxOfBadge(at), one) / (one.width * one.height), 0);
   const leastHiding = (): Point | undefined =>
     near.toSorted(
       (one, other) =>
-        hides(one, pointedAt) - hides(other, pointedAt) ||
-        hides(one, readable) - hides(other, readable),
+        shareHidden(one, pointedAt) - shareHidden(other, pointedAt) ||
+        shareHidden(one, readable) - shareHidden(other, readable),
     )[0];
   return (
     near.find((at) => isFreeOf(close, at)) ??
-    near.find((at) => isFreeOf(others, at)) ??
+    near.find((at) => isFreeOf(allButOwnEdge, at)) ??
     near.find((at) => isFreeOf(readable, at)) ??
     leastHiding() ??
     inLine.find(mayStand)
@@ -324,11 +311,6 @@ function partInWindow(target: Box, { width, height }: Size): Box | undefined {
   return part.width > 0 && part.height > 0 ? part : undefined;
 }
 
-/**
- * Where each callout stands: as a card beside what it points to, or as a badge when a card or its line
- * would hide `content`, which a person reads or presses. Nothing lies over `taken`, the panels of the
- * tool. Things at the end of the window have their cards stacked from there upwards.
- */
 export function placeCallouts(given: Surroundings): ReadonlyMap<string, CalloutPlace> {
   const { window, taken, content } = given;
   const visible = given.callouts
@@ -366,11 +348,6 @@ interface Moved {
   readonly was: ReadonlyMap<string, Box>;
   readonly now: ReadonlyMap<string, Box>;
 }
-/**
- * The same places, each moved as far as what it points to: from where that was to where the person sees
- * it now. This costs next to nothing, so it is for as
- * long as the page moves. What would leave the window or come under a panel is only counted.
- */
 export function moveCallouts(
   places: ReadonlyMap<string, CalloutPlace>,
   { window, taken, was, now }: Moved,

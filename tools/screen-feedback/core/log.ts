@@ -35,9 +35,7 @@ interface SentBatch {
 export interface State {
   readonly threads: ReadonlyMap<string, Thread>;
   readonly batches: ReadonlyMap<string, SentBatch>;
-  /** The newest callouts of each page. */
   readonly explained: ReadonlyMap<string, Explained>;
-  /** The newest time in the facts. */
   readonly latest: string;
 }
 interface Draft {

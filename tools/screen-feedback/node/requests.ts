@@ -13,7 +13,6 @@ export type Request =
   | {
       readonly word: "explain";
       readonly callouts: readonly WrittenCallout[];
-      /** Without it, the page that is shown now. */
       readonly page?: string;
     }
   | { readonly word: "comments"; readonly comment?: string }

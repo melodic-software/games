@@ -97,7 +97,6 @@ function lookAtPlace(place: Place, host: Element): Look {
   const { element, range, boxes, drawing, bringIntoView } = place;
   const box = drawing ? boxAround(drawing.points) : wholeOf(boxes);
   const parts = drawing && boxes[0] ? [within(box, boxes[0])] : boxes;
-  // Why: the page lies beneath the tool, so it cannot say whether a part of the tool is seen.
   const isShown = bringIntoView
     ? boxes.length > 0
     : isAtItsTime(place) && isSeen(element, parts, host);

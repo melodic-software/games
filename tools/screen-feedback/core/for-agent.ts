@@ -24,7 +24,6 @@ export function forAgent({ facts, numberedComments, places }: Read) {
   const known = knownComments({ state, unsent: [], numberedComments });
   const names = namesOf(numberedComments);
   const ids = new Map([...names].map(([id, { key }]) => [key, id]));
-  // Why: a mark names the callouts under it by their ids, and others can have taken their place since.
   const claims = new Map(
     facts.flatMap((fact) =>
       fact.type === "explained" ? fact.callouts.map((one) => [one.id, claimOf(one)] as const) : [],

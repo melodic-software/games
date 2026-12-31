@@ -65,10 +65,8 @@ export interface DocumentSession extends Omit<PersonSession, "passMark" | "passM
   passMoved(moved: MovedHere): Promise<void>;
 }
 
-/** Null: nothing fits, or several things do. */
 export type Described = readonly (Selectors | null)[];
 
-/** What a tool did not get rid of before it left. */
 export interface LeftBehind {
   readonly unsaved: readonly (Comment | Reply)[];
   readonly writing?: Writing;
@@ -77,15 +75,7 @@ export interface ToolInPage {
   leave(): LeftBehind | undefined;
   describeFrame(element: Element): FrameHere;
   elementAt(selector: string): Element | null;
-  /**
-   * What the selectors of an agent find, described as for a comment of the person. Waits as many
-   * milliseconds for a page that still builds it.
-   */
   describeThings(all: readonly Selectors[], patience: number): Promise<Described>;
-  /**
-   * False: the window has got another document since. A script that touches a frame before its page
-   * has come makes that happen, and the browser takes away every listener.
-   */
   isHere(): boolean;
 }
 export const nameOfTool = "screenFeedbackTool";

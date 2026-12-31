@@ -31,10 +31,6 @@ interface Given {
   readonly signal: AbortSignal;
 }
 
-/**
- * Turns mouse, touch and keys into one stroke, and gives it to the active tool. Nothing lies over the
- * page, so a frame gets its own events, and marks in itself.
- */
 export function openPointer({ host, finder, own, session, tools, signal }: Given) {
   const aim = line("aim");
   const drawing = line("drawing");
@@ -130,7 +126,6 @@ export function openPointer({ host, finder, own, session, tools, signal }: Given
     const target = isClick(done) ? own.describe(first) : undefined;
     const mark = target ? undefined : used.mark(done, first, host);
     pass(target ? { target } : mark && own.withCovered(mark, done), isJoining);
-    // Why: until then no key of the tool works, and a finger has no Escape.
     if (used.takesTool) {
       session.useTool(undefined);
     }
@@ -224,11 +219,9 @@ export function openPointer({ host, finder, own, session, tools, signal }: Given
       rest();
       pass(tool?.begin?.(), false);
     },
-    // Why: a stroke that has begun goes on over the panel, and some parts of the tool take marks.
     takes: (event: Event): boolean =>
       event instanceof MouseEvent &&
       (isPressed || own.at({ x: event.clientX, y: event.clientY }, tool) !== undefined),
-    // Why: a key that is switched off gets a pointer, but no click.
     follow(event: Event): void {
       if (event instanceof PointerEvent && /^pointer/.test(event.type)) {
         followPointer(event);

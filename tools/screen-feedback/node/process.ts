@@ -25,7 +25,6 @@ import { settingsFiles } from "./settings-files.ts";
 import { windowOfPerson } from "./window.ts";
 
 const secondMilliseconds = 1000;
-// Why: a page that has just been opened may still build what the callouts point to.
 const patienceMilliseconds = 2000;
 
 export type Started = "ready" | "taken";
@@ -247,7 +246,6 @@ function handlerOf({ agent, settings, window, ended }: Parts): Handle {
     }
     return { frames };
   }
-  // Why: the page reads all of its words for this, so those in one document are asked for together.
   async function thingsOf(written: readonly WrittenCallout[]): Promise<Described> {
     const found: (Selectors | null)[] = written.map(() => null);
     const inFrames = Map.groupBy(written.entries(), ([, { frame }]) => frame);
@@ -265,7 +263,6 @@ function handlerOf({ agent, settings, window, ended }: Parts): Handle {
   }
   async function explainOn(written: readonly WrittenCallout[], wanted?: string): Promise<Response> {
     const isShown = wanted === undefined || window.isAt(wanted);
-    // Why: a browser of Windows can have another address for the same page.
     const page = isShown ? window.address() : wanted;
     if (page === undefined) {
       return refusal("No page is open. Open it first, or name it with --page.", ["comments"]);
@@ -281,7 +278,6 @@ function handlerOf({ agent, settings, window, ended }: Parts): Handle {
     const given = written.map((one, index): NewCallout => {
       const { selector: _path, quote: _quote, frame: _frame, ...said } = one;
       const within = framed.frames[index];
-      // Why: only the page can say what was meant. What fits nothing now could fit another thing later.
       const selectors = isShown ? found[index] : selectorsIn(one);
       return { ...said, ...(selectors && { selectors }), ...(within && { within }) };
     });

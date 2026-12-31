@@ -61,7 +61,6 @@ export interface Stage extends Loop {
   readonly person: Person;
   explain(...callouts: readonly WrittenCallout[]): Promise<Awaited<ReturnType<Loop["ask"]>>>;
 }
-/** An agent and a person who look at one page. */
 export async function stageAt(
   cleanUp: AsyncDisposableStack,
   path: string,

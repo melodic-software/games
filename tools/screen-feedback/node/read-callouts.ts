@@ -7,12 +7,9 @@ import {
 } from "../core/callout.ts";
 import type { Selectors } from "../core/selectors.ts";
 
-/** A callout as an agent writes it. The page has not said yet what it points to. */
 export interface WrittenCallout extends Omit<NewCallout, "selectors" | "within"> {
   readonly selector?: string;
-  /** Words of the page: they say which of several things is meant, or are meant themselves. */
   readonly quote?: string;
-  /** The selector of the frame that the thing is in. */
   readonly frame?: string;
 }
 export function selectorsIn({ selector, quote }: WrittenCallout): Selectors {
@@ -26,7 +23,6 @@ export function selectorsIn({ selector, quote }: WrittenCallout): Selectors {
 export const exampleOfCallout =
   '{"selector":"#save","words":"Too small for a finger","verdict":"Make it 44 px high","evidence":[{"label":"Measurement","words":"24 px high"}]}';
 export const exampleOfNote = '{"selector":"#import","words":"This is where the import starts"}';
-/** For whoever writes callouts, in the help and in a refusal. */
 export const aboutVerdict = [
   "A verdict is every judgment: that something is wrong, is right as it is, would be better",
   'otherwise, or should change. It stands in "verdict", and the person sees its evidence and the',
@@ -37,10 +33,8 @@ export const aboutVerdict = [
 
 type Fields = Readonly<Record<string, unknown>>;
 
-/** What an agent wrote is not a list of callouts. The message says what to change. */
 export class NotReadable extends Error {}
 
-// Why: words under another name would be lost, and nobody would say so.
 function fieldsOf(given: unknown, what: string, names: readonly string[]): Fields {
   if (typeof given !== "object" || given === null || Array.isArray(given)) {
     throw new NotReadable(`${what} is an object with ${names.join(", ")}.`);
@@ -77,8 +71,8 @@ function linkOf(given: unknown): NewLink {
   const what = "A link";
   const fields = fieldsOf(given, what, ["name", "address"]);
   const address = neededIn(fields, "address", what);
-  // Why: the person presses it, and an address of another kind could run a script.
-  if (!(URL.canParse(address) && /^https?:$/.test(new URL(address).protocol))) {
+  const canRunNoScript = URL.canParse(address) && /^https?:$/.test(new URL(address).protocol);
+  if (!canRunNoScript) {
     throw new NotReadable(`"${address}" is no address that begins with https:// or http://.`);
   }
   return { address, name: textIn(fields, "name", what) || new URL(address).host };
@@ -96,7 +90,6 @@ function evidenceOf(given: unknown): NewEvidence {
   }
   return part;
 }
-// Why: evidence without a verdict is a claim that would pass for a note.
 function recommendationIn(fields: Fields, what: string): NewRecommendation | undefined {
   const verdict = textIn(fields, "verdict", what);
   const evidence = listIn(fields, "evidence", what).map(evidenceOf);
@@ -128,7 +121,6 @@ function calloutOf(given: unknown, index: number): WrittenCallout {
   }
   return {
     ...(selector && { selector }),
-    // Why: a page is quoted as it is read, without the line breaks of its source.
     ...(quote && { quote: quote.replaceAll(/\s+/g, " ") }),
     ...(frame && { frame }),
     words: neededIn(fields, "words", what),

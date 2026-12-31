@@ -53,10 +53,9 @@ function readPieces(): { readonly page: string; readonly pieces: readonly Piece[
   const pieces: Piece[] = [];
   let page = "";
   let before: Text | undefined;
-  // Why: to ask the growing text itself how it ends costs more with each piece.
-  let last = " ";
+  let lastLetter = " ";
   for (const { node, holders } of textsIn(document.body)) {
-    const isAfterSpace = last === " ";
+    const isAfterSpace = lastLetter === " ";
     const text = withSingleSpaces(node.data, isAfterSpace);
     const isApart = !isAfterSpace && before && !text.startsWith(" ");
     const space = isApart && !(isInline(before as Text) && isInline(node)) ? " " : "";
@@ -69,7 +68,7 @@ function readPieces(): { readonly page: string; readonly pieces: readonly Piece[
       isAfterSpace,
     });
     page += text;
-    last = (last + space + text).slice(-1);
+    lastLetter = (lastLetter + space + text).slice(-1);
     before = node;
   }
   return { page, pieces };
@@ -98,7 +97,6 @@ export function readPage() {
     const from = start + text.length - text.trimStart().length;
     return text.trim() === "" ? undefined : { start: from, end: from + text.trim().length };
   }
-  // Why: to look through the whole page for each of many rows takes seconds on a long one.
   const wordsAt = new Map<Node, Part>();
   for (const { node, holders, start, end } of pieces) {
     for (const at of [node, ...holders]) {
@@ -135,7 +133,6 @@ export function readPage() {
       )
     );
   }
-  // Why: of words that stand there twice nobody could say which ones are meant.
   function find(quote: TextQuoteSelector, fit: Fit = "same"): Part | undefined {
     if (fit === "alike") {
       const [one, ...others] = page.matchAll(patternAlike(quote, "g"));

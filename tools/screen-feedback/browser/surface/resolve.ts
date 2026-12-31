@@ -20,7 +20,6 @@ type Read = ReturnType<typeof readSelectors>;
 type Quote = NonNullable<Read["quote"]>;
 interface Found {
   readonly element: Element;
-  // Why: what only its place or a part of what was stored leads to could be another thing by now.
   readonly isSure: boolean;
   readonly range?: Range;
 }
@@ -28,13 +27,10 @@ export interface Place extends Found {
   readonly boxes: readonly DOMRect[];
   readonly drawing?: { readonly points: readonly Point[]; readonly isClosed: boolean };
   readonly seconds?: number;
-  /** It belongs to the tool, not to the page, and this brings it into view. */
   readonly bringIntoView?: () => void;
 }
-/** Finds what the tool shows itself, such as a callout. Undefined: it is something of the page. */
 export type FindOwn = (source: string, selectors: Selectors) => Place | undefined;
 
-// Why: an agent can write a selector that is none.
 function allAt(path: string): Element[] {
   try {
     return [...document.querySelectorAll(path)];
@@ -100,11 +96,9 @@ function fits(element: Element, { quote, name }: Read, text: () => PageText, fit
     ? says(element, quote, text(), fit)
     : name === undefined || isCalled(name, element, text(), fit);
 }
-// Why: another thing can get the words of this one, but hardly those of its whole row.
 const tellsRow = ({ quote, name = "" }: Read): boolean =>
   quote ? (quote.prefix ?? quote.suffix) !== undefined : hasRow(name);
 
-// Why: only its numbers differ, as those of a score do.
 function counted(said: Read, read: () => PageText, named?: Element): Element | undefined {
   if (named && fits(named, said, read, "alike")) {
     return named;
@@ -120,7 +114,6 @@ function findElement(said: Read, read: () => PageText): Found | undefined {
   if (!quote && name === undefined) {
     return only && { element: only, isSure: !isOnlyPlaced(path, only) };
   }
-  // Why: what is the only one now can be the one that is left of several.
   const other = elsewhere(said, read());
   if (only && fits(only, said, read)) {
     return { element: only, isSure: named !== undefined || (other !== undefined && !isAmbiguous) };
@@ -129,7 +122,6 @@ function findElement(said: Read, read: () => PageText): Found | undefined {
   if (same) {
     return { element: same, isSure: true };
   }
-  // Why: a name of the page and the words of a thing can lead to two things, and one of them is wrong.
   const isTorn = isNamedByPage(path, undefined) && only !== undefined && !tellsRow(said);
   if (other) {
     return { element: other, isSure: !isAmbiguous && !isTorn };
@@ -139,7 +131,6 @@ function findElement(said: Read, read: () => PageText): Found | undefined {
 
 const search = (said: Read, read: () => PageText): Found | undefined =>
   said.path === undefined ? findWords(said, read()) : findElement(said, read);
-// Why: who describes something now means what stands there, whatever else is like it.
 function meantBy(said: Read, read: () => PageText): Found | undefined {
   if (said.path === undefined) {
     return findWords(said, read());
@@ -152,7 +143,6 @@ type Sign = readonly (string | null | undefined)[];
 interface Known {
   readonly found: Found;
   readonly isNamed: boolean;
-  // Why: it is read for each picture, so it is only what was stored and does not grow with the page.
   readonly signNow: () => Sign;
   readonly sign: Sign;
 }
@@ -170,7 +160,6 @@ function changeOf(one: Sign, other: Sign): "none" | "numbers" | "words" {
   );
   return isCounted ? "numbers" : "words";
 }
-// Why: who writes a number anew often gives its element a new text.
 function wordsOf(node: Text): () => string | null {
   const { parentNode: holder } = node;
   const isAlone = holder?.childNodes.length === 1;
@@ -193,11 +182,9 @@ function signOf({ element, range }: Found, said: Read, text: PageText): () => Si
       }
     : hasRow(name) && partOfRow(element, text);
   const nodes = part ? text.nodesIn(part) : [];
-  // Why: words that were selected are only in their own text.
   const read = nodes.map((node) =>
     range ? () => (node.isConnected ? node.data : null) : wordsOf(node),
   );
-  // Why: words can be added to a thing, and then none of those that were there has changed.
   const short = [element, element.shadowRoot].filter(
     (one) => (one?.textContent ?? "").length <= mostLettersOfSign,
   );
@@ -219,16 +206,10 @@ function trustIn(there: Known, said: Read): "sure" | "until searched" | "none" {
 const asUnsure = (found: Found | undefined): Found | undefined =>
   found && { ...found, isSure: false };
 
-// Why: on a long page that changes all the time, looking for things may take a tenth of the time.
 const restPerSearch = 9;
 
-/**
- * Finds marks again. There is one in a document, and it remembers what was marked there. The page is
- * read only when a mark has to be searched and the page has changed.
- */
 export function openFinder(findOwn: FindOwn = () => undefined) {
   const known = new Map<string, Known>();
-  // Why: what is not sure is searched again after each change, because more of the page can have come.
   const unsure = new Map<string, Found | undefined>();
   let text: PageText | undefined;
   let isStale = false;
@@ -262,7 +243,6 @@ export function openFinder(findOwn: FindOwn = () => undefined) {
       mayReadAt = began;
     }
     const found = search(said, read);
-    // Why: when a thing says something else and another one says what it said, one of them only got new words.
     const isTorn = there !== undefined && found?.element !== there.element && !tellsRow(said);
     const isSure = found?.isSure === true && !isTorn;
     if (isSure) {
@@ -270,7 +250,6 @@ export function openFinder(findOwn: FindOwn = () => undefined) {
     }
     const now = performance.now();
     mayReadAt = Math.max(mayReadAt, now) + restPerSearch * (now - began);
-    // Why: a list can use the same element for another row, and a clock can tick in the same one.
     return isSure || !there ? found : asUnsure(there);
   }
   function mayReadNow(): boolean {
@@ -282,7 +261,6 @@ export function openFinder(findOwn: FindOwn = () => undefined) {
     const before = known.get(key);
     return before?.found.element.isConnected ? before : undefined;
   }
-  // Why: undefined says that nothing sure was found, or that it is not yet time to search.
   function searchIfNew(key: string, selectors: Selectors, said: Read): Found | undefined {
     if (!mayReadNow() || (!isStale && unsure.has(key))) {
       return undefined;
@@ -312,11 +290,9 @@ export function openFinder(findOwn: FindOwn = () => undefined) {
   }
   return {
     forgetWords,
-    // Why: unlike forgetting at once, this lets a search wait on a long page that changes all the time.
     pageChanged(): void {
       isStale = true;
     },
-    // Why: when the page rests again, nothing else would tell that a search is still to be done.
     waits(): number | undefined {
       const wait = isBehind ? Math.max(0, mayReadAt - performance.now()) : undefined;
       isBehind = false;
@@ -328,7 +304,6 @@ export function openFinder(findOwn: FindOwn = () => undefined) {
         learn(selectors, found);
       }
     },
-    // Why: an agent names what stands there now, and only the page can say how to find that again.
     describe(selectors: Selectors): Selectors | undefined {
       const found = meantBy(readSelectors(selectors), read);
       const described = found?.range
@@ -339,7 +314,6 @@ export function openFinder(findOwn: FindOwn = () => undefined) {
       }
       return described;
     },
-    // Why: undefined says that it is not in this document, or gone.
     place(source: string, selectors: Selectors | undefined): Place | undefined {
       const own = selectors && findOwn(source, selectors);
       if (own || !selectors || !isHere(source)) {

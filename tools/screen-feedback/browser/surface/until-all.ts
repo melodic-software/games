@@ -1,6 +1,5 @@
 const everything = { subtree: true, childList: true, attributes: true, characterData: true };
 
-/** Looks again when the page has changed, until nothing is missing or the patience is over. */
 export function untilAll<Found>(
   look: () => readonly (Found | null)[],
   patience: number,
@@ -8,7 +7,6 @@ export function untilAll<Found>(
   return new Promise((resolve) => {
     const isOver = AbortSignal.timeout(patience);
     let willLook = false;
-    // Why: looking can take as long as several pictures, and a page can change many times in one.
     const changes = new MutationObserver(() => {
       if (!willLook) {
         willLook = true;

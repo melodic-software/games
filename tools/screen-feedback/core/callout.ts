@@ -12,31 +12,19 @@ export interface NewEvidence {
   readonly words: string;
   readonly links: readonly NewLink[];
 }
-/** A judgment of the agent, with what it rests on. Whether that is enough, the person decides. */
 export interface NewRecommendation {
-  /** Can have several lines. */
   readonly verdict: string;
   readonly evidence: readonly NewEvidence[];
 }
-/** What an agent says about one thing on a page. */
 export interface NewCallout {
-  /**
-   * As the page describes it, so that it is found again after a change like the thing of a comment.
-   * Missing: nothing fitted what the agent named, or several things did.
-   */
   readonly selectors?: Selectors;
-  /** The frame that the thing is in, and the address of the document there. */
   readonly within?: { readonly source: string; readonly scope: FramesAround };
-  /** Can have several lines. */
   readonly words: string;
-  /** Left out, the callout is a note, which only explains or asks. */
   readonly recommendation?: NewRecommendation;
-  /** Pages that a note names for whoever wants to read more. */
   readonly references?: readonly NewLink[];
 }
 
 const lettersInAlphabet = 26;
-/** What person and agent call a callout: A, B and so on, in the order in which they were given. */
 export function letterOf(index: number): string {
   const letter = String.fromCharCode("A".charCodeAt(0) + (index % lettersInAlphabet));
   const before = Math.floor(index / lettersInAlphabet);
@@ -83,13 +71,10 @@ export const newCallout = (given: NewCallout, page: string, created: string): Ca
 
 export interface Read {
   readonly words: string;
-  /** Missing: it is a note. */
   readonly verdict?: string;
   readonly evidence: readonly (NewEvidence & { readonly id: string })[];
-  /** Of a note. The links of a recommendation belong to its evidence. */
   readonly references: readonly NewLink[];
 }
-/** What a callout says, each at its place. */
 export function readCallout({ body }: Callout): Read {
   const parts: readonly Part[] = body;
   const texts = parts.filter((one) => one.type === "TextualBody");
@@ -113,10 +98,8 @@ export function readCallout({ body }: Callout): Read {
     references: linksOf(),
   };
 }
-/** Several pages of one site are one source. */
 export const sourcesIn = (links: readonly NewLink[]): number =>
   new Set(links.map(({ address }) => new URL(address).host)).size;
-/** All that it claims, for whoever does not see it. */
 export function claimOf(callout: Callout): string {
   const { words, verdict } = readCallout(callout);
   return [words, verdict].filter(Boolean).join("\n");

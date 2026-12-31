@@ -56,7 +56,6 @@ test("where a card would hide a key, or its line would run across one, there is 
 });
 
 test("a badge is better than a line across the page", () => {
-  // Why: only far away there is room, and nothing lies under the line that would lead there.
   const wall = (x: number, y: number, height: number): Box => ({ x, y, width: 230, height });
   const kindsBetween = (space: number): string[] => {
     const callouts = at({ x: 8, y: 400, width: 100, height: 30 });
@@ -100,7 +99,6 @@ test("a card goes below what is in its way", () => {
 });
 
 test("a badge leaves the words of its own thing in view, also between small keys", () => {
-  // Why: these are the keys "Sort" and "Print" of a page in a window of a phone, with the text above them.
   const sort = { x: 16, y: 135, width: 55, height: 30 };
   const print = { x: 79, y: 135, width: 59, height: 30 };
   const [ofSort, ofPrint] = [
@@ -239,7 +237,6 @@ const sceneOf = fc.record({
   content: boxes(5),
 });
 
-// Why: the sides of a box that a browser measures are not its own properties.
 const measured = (box: Box): Box => Object.create(box) as Box;
 const isApart = (one: Box, other: Box): boolean =>
   one.x + one.width <= other.x ||
@@ -336,7 +333,6 @@ test("on any page cards and lines keep apart, stand in order and stay in the win
         }
       }
     }),
-    // Why: the same scenes each time, so that a check that passed does not fail without a change.
     { seed: 8, numRuns: 2000 },
   );
   assert.ok(cardsSeen > 1000, `only ${cardsSeen} cards were placed`);

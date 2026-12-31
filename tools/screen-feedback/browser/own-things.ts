@@ -9,14 +9,10 @@ import { addressHere } from "./surface/describe.ts";
 import { boxAround } from "./surface/look-at.ts";
 import type { FindOwn } from "./surface/resolve.ts";
 
-/** The callouts on the page, as marks need them. */
 export interface CalloutsOnPage {
   calloutAt(element: Element): Callout | undefined;
-  /** The card or badge that stands for it now. Undefined: there is no such callout any more. */
   nodeOf(callout: string): HTMLElement | undefined;
-  /** The ids of those whose card or badge touches one of the boxes. */
   under(boxes: readonly Box[]): readonly string[];
-  /** Opens it, and brings what it points to into view. */
   open(callout: string): void;
 }
 interface Given {
@@ -24,16 +20,12 @@ interface Given {
   readonly callouts: CalloutsOnPage;
   readonly unfold: () => void;
 }
-/** What the tool shows itself, and a person can comment on. */
 export interface OwnThings {
   at(point: Point, tool: Tool | undefined): Element | undefined;
-  /** Undefined: it is a thing of the page. */
   describe(element: Element): Mark["target"] | undefined;
-  /** Adds the callouts that a mark on the page covers. */
   withCovered(mark: Mark, stroke: Stroke): Mark;
   find: FindOwn;
 }
-/** For a document in a frame, which shows nothing but marks. */
 export const noOwnThings: OwnThings = {
   at: () => undefined,
   describe: () => undefined,
@@ -44,7 +36,6 @@ export const noOwnThings: OwnThings = {
 const parts = "button, textarea, a, summary, [role=slider], section";
 const mostLetters = 80;
 function nameOf(part: Element): string {
-  // Why: a key can end with a count, and stays the same key when that changes.
   const said = part.ariaLabel ?? part.textContent.replace(/\d+$/, "");
   const words = said.replaceAll(/\s+/g, " ").trim().slice(0, mostLetters);
   return `${part.role ?? part.localName} "${words}"`;
@@ -74,7 +65,6 @@ export function openOwnThings({ root, callouts, unfold }: Given): OwnThings {
     },
     withCovered(mark, stroke) {
       const ends = [stroke[0], stroke.at(-1) ?? stroke[0]];
-      // Why: an arrow only passes over what lies between its ends.
       const boxes = mark.about
         ? ends.map((point) => ({ ...point, width: 0, height: 0 }))
         : [boxAround(stroke)];

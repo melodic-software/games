@@ -17,7 +17,6 @@ interface Drawing {
 }
 
 const row = "tr, li, [role=row], [role=listitem], [role=option]";
-// Why: the same words can stand in every row, so a row says which of them are meant.
 function rowAround(element: Element): Element {
   const known = element.closest(row);
   for (let at = element.parentElement; !known && at; at = at.parentElement) {
@@ -33,12 +32,9 @@ function rowAround(element: Element): Element {
 }
 const isInRow = (element: Element): boolean => element.closest(row) !== null;
 const ownNameAlone = /^(?:#|\[data-testid=)[^ >]+$/;
-/** The page itself gives it a name. In a list that can belong to the place, not to the thing. */
 export const isNamedByPage = (path: string, element: Element | undefined): boolean =>
   ownNameAlone.test(path) && !(element && isInRow(element));
-/** Only its place says which one it is. */
 export const isOnlyPlaced = (path: string, element: Element): boolean =>
-  // Why: an agent has more ways than the tool to name a place.
   /:(?:nth|first|last|only)-/.test(path) || isInRow(element);
 const testId = "data-testid";
 const countedId = /\d{3,}|^[:_]|^(?:radix|headlessui|react)/i;
@@ -89,7 +85,6 @@ export function describeArrow(
     about: { ...here(), purpose: "linking", selector: at(from), "sf:at": target.id },
   };
 }
-/** Undefined: there are no words in it that may be read. */
 export function describeWords(range: Range, text: PageText = readPage()): TargetHere | undefined {
   const part = text.partIn(range);
   if (!part) {
@@ -135,7 +130,6 @@ function selectorsOf(element: Element, drawing?: Drawing): Selectors {
   return selectorsFor(element, time ?? shape);
 }
 type Refined = Extract<Selectors[number], { type: "CssSelector" }>["refinedBy"];
-/** The whole of an element. For a film that is the one at any time. */
 export function selectorsFor(
   element: Element,
   refinedBy?: Refined,
@@ -242,14 +236,12 @@ const wordsIn = (elements: readonly Element[], { page, partOf }: PageText): stri
     .map(({ start, end }) => page.slice(start, end))
     .join(" ");
 const isLongPart = ({ start, end }: Part): boolean => end - start > mostLettersOfQuote;
-/** The words of its row that tell a thing without words from those like it in other rows. */
 export function partOfRow(element: Element, text: PageText): Part | undefined {
   const row = rowAround(element);
   const part = row === element || text.partOf(element) ? undefined : text.partOf(row);
   return part && isLongPart(part) ? beginningOf(text.page, part) : part;
 }
 const between = ' in "';
-/** Whether a name says more than what the thing itself is called. */
 export const hasRow = (name: string): boolean => name.includes(between);
 function kindOf(element: Element, text: PageText): string {
   const name = nameOf(element, text);
@@ -261,7 +253,6 @@ function withRow(element: Element, text: PageText): string {
   const kind = kindOf(element, text);
   return part ? `${kind}${between}${text.page.slice(part.start, part.end)}"` : kind;
 }
-/** Whether a thing without words is still what it was called. */
 export function isCalled(name: string, element: Element, text: PageText, fit: Fit = "same") {
   const called = (): string => (hasRow(name) ? withRow : kindOf)(element, text);
   return fit === "alike"
@@ -273,7 +264,6 @@ const isCalledAlone = (name: string, element: Element, text: PageText, fit?: Fit
     (one) => one === element || !isCalled(name, one, text, fit),
   );
 
-// Why: more words of a row than are needed would make the thing unsure when one of them changes.
 function nameFrom(element: Element, text: PageText, path: string): string | undefined {
   const row = text.partOf(rowAround(element));
   const kind = kindOf(element, text);
@@ -287,7 +277,6 @@ function nameFrom(element: Element, text: PageText, path: string): string | unde
   return hasRow(name) ? name : own;
 }
 
-// Why: only the beginning of a long text is quoted. It says which of several things is meant.
 function quoteFrom(element: Element, { page, partOf }: PageText, path: string) {
   const part = partOf(element);
   const isLong = part && isLongPart(part);
@@ -295,7 +284,6 @@ function quoteFrom(element: Element, { page, partOf }: PageText, path: string) {
     return undefined;
   }
   const alone = quoteOf(page, part);
-  // Why: what stands around it can change, and says nothing more about a thing that is known by itself.
   if (isNamedByPage(path, element) && alone.prefix === undefined && alone.suffix === undefined) {
     return alone;
   }

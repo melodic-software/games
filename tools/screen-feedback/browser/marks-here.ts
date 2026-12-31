@@ -17,26 +17,22 @@ const nameOf = (frames: FramesAround | readonly []): string =>
 const marksOf = (comment: Comment, about: Omit<Mark, "target" | "from">): Mark[] =>
   comment.target.map((target) => ({ target, from: originOf(comment, target), ...about }));
 
-/** The newest callouts of the page that the person sees, also for a document in one of its frames. */
 export const calloutsOf = (
   { state }: Pick<View, "state">,
   frames: FramesAround | undefined,
 ): readonly Callout[] =>
   state.explained.get(pageAt(frames?.at(-1)?.source ?? addressHere()))?.callouts ?? [];
 
-/** What the callouts point to, as far as it is in this document. */
 export const placesOfCallouts = (view: View, frames: FramesAround | undefined): Mark[] =>
   calloutsOf(view, frames)
     .map(({ target: [target] }) => target)
     .filter((target) => nameOf(framesOf(target)) === nameOf(frames ?? []))
     .map((target) => ({
-      // Why: a document in a frame has an address of its own, and the frame says already which one is meant.
       target: { ...target, source: addressHere() },
       status: calloutMark,
       isFollowed: true,
     }));
 
-/** The marks of all comments that still matter, and of the one in the editor, as far as they are in this document. */
 export function marksIn(
   frames: FramesAround | undefined,
   { comments, writing }: Pick<View, "comments" | "writing">,

@@ -13,9 +13,7 @@ export interface Tool {
   readonly name: "point" | "arrow" | "pen" | "aboutTool";
   readonly icon: IconName | OwnIcon;
   readonly takesClick: boolean;
-  /** It also marks the parts of the tool, once. Otherwise they stay keys. */
   readonly takesTool?: true;
-  /** The line that shows what the mark will be. */
   draw(stroke: Stroke): string;
   mark(stroke: Stroke, first: Element, host: Element): Mark | undefined;
   begin?(): Mark | undefined;

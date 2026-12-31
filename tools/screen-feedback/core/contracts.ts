@@ -111,6 +111,5 @@ export interface AgentSession {
   acknowledge(batch: string): Promise<void>;
   work(words: string): Promise<void>;
   answer(answers: Some<NewAnswer>): Promise<void>;
-  /** Takes the place of all callouts of the page. All or none. */
   explain(page: string, callouts: readonly NewCallout[]): Promise<readonly Callout[]>;
 }
