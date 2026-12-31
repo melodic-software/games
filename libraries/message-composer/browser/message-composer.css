@@ -63,6 +63,7 @@
   overflow: hidden;
 }
 .writing-foot .writing-drop:has(.writing-name) {
+  grid-template-rows: 100%;
   grid-auto-flow: column;
   gap: var(--space-near);
   width: auto;
@@ -151,7 +152,7 @@
 .writing-foot:has(.writing-name) .writing-says {
   flex-basis: 10em;
 }
-.writing-foot:has(.writing-name) .writing-told {
+.writing-foot:has(.writing-name) .writing-lasting {
   display: block;
   min-height: 1lh;
 }

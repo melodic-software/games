@@ -40,7 +40,10 @@ export interface WritingBox {
   put(written: Written): void;
   /** Whether it arrived. What was written stays until then. */
   send(deliver: Deliver): Promise<boolean>;
+  /** Says it until the person does the next thing. */
   tell(words: string): void;
+  /** Says it until something else is given. It stands beside what is told. */
+  keepTelling(words: string): void;
   rename(name: string, hint?: string): void;
   focus(): void;
   dispose(): void;
@@ -66,6 +69,7 @@ export function openWritingBox(given: Given): WritingBox {
     "aria-label": name,
   });
   const told = make("p", { class: "writing-told", role: "status" });
+  const lasting = make("p", { class: "writing-lasting", role: "status" });
   const node = make("div", { class: "writing takes-hands" });
   const typing = typingIn(field);
   const letters = countLetters(field, given.letters);
@@ -164,7 +168,7 @@ export function openWritingBox(given: Given): WritingBox {
       ...(isOneLine ? [] : add),
       chosen?.shown,
       ...(isOneLine ? [] : beside),
-      make("div", { class: "writing-says" }, letters.node, told),
+      make("div", { class: "writing-says" }, letters.node, told, lasting),
       ...sendKeys,
     ),
   );
@@ -190,6 +194,7 @@ export function openWritingBox(given: Given): WritingBox {
     },
     send,
     tell,
+    keepTelling: (words) => say(lasting, words),
     rename(next, asks = next) {
       field.placeholder = asks;
       field.ariaLabel = next;
