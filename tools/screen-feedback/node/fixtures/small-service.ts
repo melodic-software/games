@@ -1,11 +1,11 @@
 export type Fault =
-  "lost-request" | "lost-answer" | "page" | "denied" | "full" | "refused" | "sign-in";
+  "lost-request" | "lost-answer" | "page" | "unauthorized" | "rate-limited" | "refused" | "sign-in";
 export const faults: readonly Fault[] = [
   "lost-request",
   "lost-answer",
   "page",
-  "denied",
-  "full",
+  "unauthorized",
+  "rate-limited",
   "refused",
 ];
 
@@ -102,9 +102,9 @@ export function smallService() {
           return undefined;
         case "page":
           return { status: 200, headers: { "content-type": "text/html" }, body: "<h1>Hello</h1>" };
-        case "denied":
+        case "unauthorized":
           return json(403, { ok: false, error: "forbidden" });
-        case "full":
+        case "rate-limited":
           return json(429, { ok: false, error: "rate limited" }, { "retry-after": "60" });
         case "sign-in":
           return { status: 302, headers: { location: "https://sign-in.invalid/" }, body: "" };

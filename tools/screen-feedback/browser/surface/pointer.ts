@@ -5,8 +5,8 @@ import type { Where } from "../../core/contracts.ts";
 import type { Point } from "../../core/shapes.ts";
 import { isClick, type Stroke, withShift } from "../../core/sides.ts";
 import type { DocumentSession } from "../../core/wire.ts";
+import type { DrawnObjects } from "../adapter.ts";
 import type { OwnThings } from "../own-things.ts";
-import type { Things } from "../place.ts";
 import type { Tool, View } from "../slice.ts";
 import { line } from "./line.ts";
 import { passMark } from "./pass-mark.ts";
@@ -30,7 +30,7 @@ interface Given {
   readonly host: HTMLElement;
   readonly finder: Finder;
   readonly own: OwnThings;
-  readonly things: Things;
+  readonly things: DrawnObjects;
   readonly session: Pick<DocumentSession, "openComment" | "passMark" | "useTool">;
   readonly tools: readonly Tool[];
   readonly marksFrames: boolean;

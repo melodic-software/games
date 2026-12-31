@@ -11,10 +11,10 @@ export const inBrowser = {
   skip: findNewestChromium() ? false : "Run: npx playwright-core install chromium",
   timeout: 30_000,
 };
-export const measured: NewEvidence = { label: "Measurement", words: "24 px high", links: [] };
+export const measured: NewEvidence = { label: "Measurement", text: "24 px high", links: [] };
 export const about = (selector: string, words = `About ${selector}`): WrittenCallout => ({
   selector,
-  words,
+  text: words,
   recommendation: { verdict: "Change it", evidence: [measured] },
 });
 
@@ -59,7 +59,7 @@ export const isApart = (one: Box, other: Box): boolean =>
 export interface Stage extends Loop {
   readonly page: Page;
   readonly person: Person;
-  explain(...callouts: readonly WrittenCallout[]): Promise<Awaited<ReturnType<Loop["ask"]>>>;
+  showCallouts(...callouts: readonly WrittenCallout[]): Promise<Awaited<ReturnType<Loop["ask"]>>>;
 }
 export async function stageAt(
   cleanUp: AsyncDisposableStack,
@@ -69,7 +69,7 @@ export async function stageAt(
   const loop = await openLoop(cleanUp);
   const page = await loop.open(path);
   await page.setViewportSize(size);
-  const explain = (...callouts: readonly WrittenCallout[]) =>
-    loop.ask({ word: "explain", callouts });
-  return { ...loop, page, person: await personAt(page), explain };
+  const showCallouts = (...callouts: readonly WrittenCallout[]) =>
+    loop.ask({ word: "callouts", callouts });
+  return { ...loop, page, person: await personAt(page), showCallouts };
 }

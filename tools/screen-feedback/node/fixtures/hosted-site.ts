@@ -9,10 +9,10 @@ import { type SmallService, smallService } from "./small-service.ts";
 
 const building = hostedFiles("screen-feedback");
 export const goodTag =
-  '<script src="/screen-feedback.js" data-repository="example/app" data-target="12" data-version="3f2a91c"></script>';
+  '<script src="/screen-feedback.js" data-repository="example/app" data-issue-number="12" data-version="3f2a91c"></script>';
 
 export interface HostedSite {
-  readonly address: string;
+  readonly url: string;
   readonly service: SmallService;
   readonly loaded: readonly string[];
   readonly taken: readonly string[];
@@ -61,5 +61,5 @@ export async function serveHosted(
     server.closeAllConnections();
   });
   const { port } = server.address() as AddressInfo;
-  return { address: `http://127.0.0.1:${port}`, service, loaded, taken, pace };
+  return { url: `http://127.0.0.1:${port}`, service, loaded, taken, pace };
 }

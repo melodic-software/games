@@ -40,7 +40,7 @@ suite("a comment on a callout", { concurrency: 3 }, () => {
   test("a second quick press does not reach what comes to lie there", inBrowser, async () => {
     await using cleanUp = new AsyncDisposableStack();
     const stage = await stageAt(cleanUp, "/next");
-    const { page, person, explain } = stage;
+    const { page, person, showCallouts } = stage;
     await page.evaluate(() => {
       document.body.innerHTML =
         '<button id="wide" style="position: fixed; inset: 0; width: 100%">Delete all</button>';
@@ -51,7 +51,7 @@ suite("a comment on a callout", { concurrency: 3 }, () => {
       }
     });
     const pageSays = () => page.locator("#wide").textContent();
-    await explain(about("#wide"));
+    await showCallouts(about("#wide"));
     await person.press("Callout A");
     await person.sees("About #wide");
     await pressTwice(stage, "Make callout A small");
@@ -65,9 +65,9 @@ suite("a comment on a callout", { concurrency: 3 }, () => {
   test("two quick presses on a key of a card still lead to the field", inBrowser, async () => {
     await using cleanUp = new AsyncDisposableStack();
     const stage = await stageAt(cleanUp, "/next");
-    const { page, person, explain } = stage;
+    const { page, person, showCallouts } = stage;
     await person.press("Fold");
-    await explain(about("#save"));
+    await showCallouts(about("#save"));
     await person.sees("About #save");
     await pressTwice(stage, "Comment on callout A");
     await person.sees("Add");
@@ -82,9 +82,9 @@ suite("a comment on a callout", { concurrency: 3 }, () => {
 
   test("the count of what is away leaves the editor, wherever that goes", inBrowser, async () => {
     await using cleanUp = new AsyncDisposableStack();
-    const { page, person, explain } = await stageAt(cleanUp, "/next");
+    const { page, person, showCallouts } = await stageAt(cleanUp, "/next");
     await person.press("Fold");
-    await explain(about("#save"), about("#nowhere"));
+    await showCallouts(about("#save"), about("#nowhere"));
     await person.sees("Callouts without a place: 1");
     const boxes = () =>
       person.look((root) =>
@@ -124,10 +124,10 @@ suite("a comment on a callout", { concurrency: 3 }, () => {
     inBrowser,
     async () => {
       await using cleanUp = new AsyncDisposableStack();
-      const { person, explain } = await stageAt(cleanUp, "/next");
-      await explain(about("#nowhere"));
+      const { person, showCallouts } = await stageAt(cleanUp, "/next");
+      await showCallouts(about("#nowhere"));
       await person.press("Callouts without a place: 1");
-      await explain(about("#nowhere", "Again"));
+      await showCallouts(about("#nowhere", "Again"));
       await person.sees("Callouts without a place: 1");
       const ground = () =>
         person.look((root) => {
@@ -141,8 +141,8 @@ suite("a comment on a callout", { concurrency: 3 }, () => {
   test("it is about the thing, and names the callout that it answers", inBrowser, async () => {
     await using cleanUp = new AsyncDisposableStack();
     const stage = await stageAt(cleanUp, "/next");
-    const { page, person, explain, ask } = stage;
-    await explain(about("#save", "Too loud"));
+    const { page, person, showCallouts, ask } = stage;
+    await showCallouts(about("#save", "Too loud"));
     await person.sees("Too loud");
     await pressTwice(stage, "Comment on callout A");
     await person.sees('About the callout "Too loud"');
@@ -168,7 +168,7 @@ suite("a comment on a callout", { concurrency: 3 }, () => {
     const commentNow = async () => (await ask({ word: "comments" })).comments[0];
     const said = '#save, "[Save]" and your callout "Too loud\nChange it"';
     assert.equal((await commentNow()).about, said);
-    await explain(about("h1", "Too large"));
+    await showCallouts(about("h1", "Too large"));
     await person.sees("Too large");
     const { about: after, place } = await commentNow();
     assert.deepEqual([after, place], [said, undefined], "also when the callout is replaced");
@@ -177,9 +177,9 @@ suite("a comment on a callout", { concurrency: 3 }, () => {
 
   test("a click on the card with Point says the same as its key", inBrowser, async () => {
     await using cleanUp = new AsyncDisposableStack();
-    const { person, explain } = await stageAt(cleanUp, "/next");
+    const { person, showCallouts } = await stageAt(cleanUp, "/next");
     await person.press("Fold");
-    await explain(about("#save", "Too loud"));
+    await showCallouts(about("#save", "Too loud"));
     await person.sees("Too loud");
     const [, card] = await boxesShown(person);
     await person.press("Unfold");
@@ -192,8 +192,8 @@ suite("a comment on a callout", { concurrency: 3 }, () => {
 
   test("a comment on a callout in a frame is about the thing there", inBrowser, async () => {
     await using cleanUp = new AsyncDisposableStack();
-    const { page, person, explain, ask } = await stageAt(cleanUp, "/prototype");
-    await explain({ ...about("#save", "Too small"), frame: "#design" });
+    const { page, person, showCallouts, ask } = await stageAt(cleanUp, "/prototype");
+    await showCallouts({ ...about("#save", "Too small"), frame: "#design" });
     await person.sees("Too small");
     await person.press("Comment on callout A");
     await person.sees('About the callout "Too small"');
@@ -212,9 +212,9 @@ suite("a comment on a callout", { concurrency: 3 }, () => {
 
   test("without its thing the callout alone is what it is about", inBrowser, async () => {
     await using cleanUp = new AsyncDisposableStack();
-    const { page, person, explain, ask } = await stageAt(cleanUp, "/next");
+    const { page, person, showCallouts, ask } = await stageAt(cleanUp, "/next");
     await person.press("Fold");
-    await explain(about("#save", "Too loud"), about("#nowhere", "Not there"));
+    await showCallouts(about("#save", "Too loud"), about("#nowhere", "Not there"));
     await person.sees("Too loud");
     await person.press("Callouts without a place: 1");
     await person.press("Comment on callout B");
@@ -249,12 +249,12 @@ suite("a comment on a callout", { concurrency: 3 }, () => {
   ]) {
     test(`the editor leaves the thing and the card free, ${size.width} px`, inBrowser, async () => {
       await using cleanUp = new AsyncDisposableStack();
-      const { page, person, explain } = await stageAt(cleanUp, "/next", size);
+      const { page, person, showCallouts } = await stageAt(cleanUp, "/next", size);
       await person.press("Fold");
       await page.locator("#save").evaluate((save) => {
         save.style.cssText = "position: absolute; right: 35%; top: 110px; padding: 10px";
       });
-      await explain(about("#save", "Too loud"));
+      await showCallouts(about("#save", "Too loud"));
       if (size.width < 500) {
         await person.press("Callout A");
       }

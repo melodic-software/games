@@ -1,6 +1,6 @@
 import type { Comment, Reply } from "../core/generated/feedback-log.ts";
 import { rewordingsOf } from "../core/rewording.ts";
-import { wordsOf } from "../core/words.ts";
+import { textOf } from "../core/text.ts";
 import { shortened } from "./name-of-mark.ts";
 import { word } from "./strings.ts";
 
@@ -12,4 +12,4 @@ const rewordingsShown = (item: Comment | Reply): string[] =>
       : word("rewording.change", { from, to: shortened(to) });
   });
 export const saidIn = (item: Comment | Reply): string =>
-  [wordsOf(item), ...rewordingsShown(item)].filter(Boolean).join(" · ");
+  [textOf(item), ...rewordingsShown(item)].filter(Boolean).join(" · ");

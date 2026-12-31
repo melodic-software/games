@@ -15,7 +15,7 @@ export const marksJourney: Journey = {
     }
     await person.press("Point");
     await send(thing, "Too small");
-    await run(["answer", "c1", "done"]);
+    await run(["reply", "c1", "done"]);
     await send(other, "Too dark");
     await person.shows(["2"]);
 

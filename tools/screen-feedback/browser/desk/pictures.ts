@@ -5,7 +5,7 @@ import type { Comment, Snapshot } from "../../core/generated/feedback-log.ts";
 import { Refused } from "../../core/refused.ts";
 import type { Box } from "../../core/shapes.ts";
 import type { UnstoredFile } from "../../core/wire.ts";
-import { addressHere } from "../surface/describe.ts";
+import { urlHere } from "../surface/describe.ts";
 
 interface Given {
   readonly takePicture: (withMarks: boolean) => Promise<Blob>;
@@ -126,9 +126,9 @@ export function openPictures({
         ...ids,
         "sf:snapshot": {
           ...(version !== undefined && { version }),
-          address: addressHere(),
-          window: { width: innerWidth, height: innerHeight, pixelRatio: devicePixelRatio },
-          ...(mark?.frame && { frame: { address: mark.mark.target.source, ...mark.frame } }),
+          url: urlHere(),
+          viewport: { width: innerWidth, height: innerHeight, pixelRatio: devicePixelRatio },
+          ...(mark?.frame && { frame: { url: mark.mark.target.source, ...mark.frame } }),
           ...details(joined),
         },
       };

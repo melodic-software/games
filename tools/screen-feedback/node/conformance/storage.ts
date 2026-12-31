@@ -28,7 +28,7 @@ export function storageSuite(place: string, newPlace: () => Opens): void {
     await person.send([id(1), id(2)]);
     await person.keep(comment(3, "Other words"));
     const before = {
-      facts: (await agent.read()).facts,
+      events: (await agent.read()).events,
       unsent: [comment(3, "Other words"), comment(4, "Words 4")],
     };
     first[Symbol.dispose]();

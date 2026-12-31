@@ -46,7 +46,7 @@ export function withFallback(first: Storage, gaveUp: () => void): Storage {
   const { sharing } = first;
   return {
     load: () => on((storage) => storage.load()),
-    append: (facts) => on((storage) => storage.append(facts)),
+    append: (events) => on((storage) => storage.append(events)),
     clearLog: () => on((storage) => storage.clearLog()),
     keep: (item) => on((storage) => storage.keep(item)),
     drop: (id) => on((storage) => storage.drop(id)),

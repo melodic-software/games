@@ -40,9 +40,9 @@ test(
     await page.keyboard.press("Control+Enter");
     await person.sees("“Three parcels” → “Two parcels”");
     const [{ comments }] = (await ask({ word: "listen" })).batches;
-    const [{ words, rewordings, about }] = comments;
+    const [{ text, rewordings, about }] = comments;
     assert.deepEqual(
-      [words, rewordings, about],
+      [text, rewordings, about],
       ["", [{ from: "Three parcels", to: "Two parcels" }], '"[Three parcels]"'],
     );
   },

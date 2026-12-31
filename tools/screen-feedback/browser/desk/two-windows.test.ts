@@ -21,8 +21,8 @@ import { emptyState, merge, newestSent, threadIdOf } from "../../core/log.ts";
 import { memoryStorage } from "../../core/memory-storage.ts";
 import { whyNotSent } from "../../core/sendable.ts";
 import { shownAfter } from "../../core/session-state.ts";
+import { textOf, withText } from "../../core/text.ts";
 import type { DocumentSession } from "../../core/wire.ts";
-import { withWords, wordsOf } from "../../core/words.ts";
 import { word } from "../strings.ts";
 import { openDrafts } from "./drafts.ts";
 import { fileAtOnce, picturesAtOnce } from "./fixtures/pictures.ts";
@@ -31,7 +31,7 @@ type Item = Comment | Reply;
 
 const partsOf = (words: string): readonly string[] => words.split(" ").filter(Boolean);
 const saidIn = (item: Item): string =>
-  [wordsOf(item), ...attachmentsOf(item).map((one) => one["sf:name"])].filter(Boolean).join(" ");
+  [textOf(item), ...attachmentsOf(item).map((one) => one.label)].filter(Boolean).join(" ");
 const quiet = (): Promise<void> => setImmediate();
 
 interface LateWindow {
@@ -46,7 +46,7 @@ function openLateWindow(tab: WriteCalls & Pick<HostCalls, "open">): LateWindow {
   const end = new AbortController();
   let shown: SessionState | undefined;
   const mail: (() => void)[] = [];
-  const stateNow = () => merge(emptyState, shown?.facts ?? []);
+  const stateNow = () => merge(emptyState, shown?.events ?? []);
   function hear(push: Push): void {
     if (push.type === "session-state") {
       shown = push.sessionState;
@@ -164,8 +164,8 @@ class TwoWindows {
   #watch(push: Push): void {
     if (push.type === "kept") {
       this.#checkVersion(push.item);
-    } else if (push.type === "fact" && push.fact.type === "sent") {
-      for (const item of push.fact.batch.first.items) {
+    } else if (push.type === "event" && push.event.type === "sent") {
+      for (const item of push.event.batch.first.items) {
         this.#checkVersion(item);
         this.#sent.set(item.id, contentOf(item));
         for (const part of partsOf(saidIn(item))) {
@@ -273,7 +273,7 @@ class TwoWindows {
       this.#count += 1;
       const part = `w${this.#count}`;
       this.#typed.add(part);
-      drafts.write(wordsOf(withWords(draft.item, `${wordsOf(draft.item)} ${part}`.trim())));
+      drafts.write(textOf(withText(draft.item, `${textOf(draft.item)} ${part}`.trim())));
     }
   }
 
@@ -291,7 +291,7 @@ class TwoWindows {
       erase(saidIn(item));
       drafts.deleteUnsent();
     } else {
-      erase(wordsOf(item));
+      erase(textOf(item));
       drafts.write("");
     }
   }
@@ -352,7 +352,7 @@ async function twoWindows(): Promise<{
 }
 const wordsIn = ({ drafts }: LateWindow): string | undefined => {
   const draft = drafts.now();
-  return draft && wordsOf(draft.item);
+  return draft && textOf(draft.item);
 };
 
 test("an editor in which nobody typed follows the other window, and closes when that one sends", async () => {
@@ -378,13 +378,13 @@ for (const way of ["send", "close"] as const) {
     there.drafts.write("Narrower");
     void there.drafts[way]();
     await windows.readAll();
-    assert.deepEqual(here.unsent().map(wordsOf), ["Wider", "Narrower"]);
+    assert.deepEqual(here.unsent().map(textOf), ["Wider", "Narrower"]);
     assert.equal(wordsIn(there), "Narrower");
     assert.equal(there.drafts.trouble(), word("write.changedElsewhere"));
     assert.deepEqual(there.sent(), []);
     void there.drafts.send();
     await windows.readAll();
-    assert.deepEqual(there.sent().map(wordsOf), ["Narrower"]);
+    assert.deepEqual(there.sent().map(textOf), ["Narrower"]);
   });
 }
 
@@ -462,7 +462,7 @@ test("a click that another window added without words stays when this one is clo
   again.drafts.begin({ item: { ...onThing, body: [] } });
   void again.drafts.close();
   await windows.readAll();
-  assert.deepEqual(here.unsent().map(wordsOf), [""]);
+  assert.deepEqual(here.unsent().map(textOf), [""]);
 });
 
 test("words that cannot be deleted stay open, and say so", async () => {
@@ -520,7 +520,7 @@ test("a comment that is only on its way stays closed", async () => {
   await quiet();
   assert.equal(here.drafts.now(), undefined);
   await windows.readAll();
-  assert.deepEqual(here.unsent().map(wordsOf), ["Wide"]);
+  assert.deepEqual(here.unsent().map(textOf), ["Wide"]);
 });
 
 test("Send all leaves a comment whose newest words are only here, and sends the others", async () => {
@@ -532,7 +532,7 @@ test("Send all leaves a comment whose newest words are only here, and sends the 
   here.drafts.write("Wider");
   void here.sendAll();
   await windows.readAll();
-  assert.deepEqual(here.sent().map(wordsOf), ["Slow"]);
+  assert.deepEqual(here.sent().map(textOf), ["Slow"]);
   assert.equal(wordsIn(here), "Wider");
 });
 

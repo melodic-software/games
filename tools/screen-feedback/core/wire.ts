@@ -7,10 +7,10 @@ import type { Selectors } from "./selectors.ts";
 import type { Size } from "./shapes.ts";
 
 export interface MadeHere extends Omit<FrameMark, "from" | "frame"> {
-  readonly window: Size;
+  readonly viewport: Size;
 }
 export interface MovedHere extends MovedMark {
-  readonly windowWidth: number;
+  readonly viewportWidth: number;
 }
 export type Asked =
   | { readonly type: "open"; readonly isLate: boolean }

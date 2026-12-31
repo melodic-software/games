@@ -7,7 +7,7 @@ import type { openHosted } from "./hosted.ts";
 import type { Opening } from "./second-tap.ts";
 import { isShortcut } from "./shortcut.ts";
 import { localSettings } from "./storage/local-settings.ts";
-import { doesAnyWait, placeOf } from "./storage/what-waits.ts";
+import { doesAnyWait, storageNameOf } from "./storage/what-waits.ts";
 import { word } from "./strings.ts";
 import type { WasPassword } from "./surface/private.ts";
 import { watchPasswords } from "./surface/shown-passwords.ts";
@@ -28,7 +28,7 @@ const look = {
   own: new URL("./launcher.css", import.meta.url),
 } as const;
 
-function launch(tag: Tag, address: string, wasPassword: WasPassword): void {
+function launch(tag: Tag, url: string, wasPassword: WasPassword): void {
   const over = new AbortController();
   const { signal } = over;
   const door = openDoor();
@@ -76,14 +76,14 @@ function launch(tag: Tag, address: string, wasPassword: WasPassword): void {
     try {
       const again = tries > 0 ? `?${tries}` : "";
       tries += 1;
-      const tool: Tool = await import(`${address}${again}`);
+      const tool: Tool = await import(`${url}${again}`);
       key.blur();
       over.abort();
       const { isPointing = false, opening } = wish;
       tool.openHosted(tag, {
         isPointing,
         isAsked: wish.isAsked === true,
-        address,
+        url,
         wasPassword,
         shown: host.close,
         ...(opening && { opening }),
@@ -104,11 +104,11 @@ function launch(tag: Tag, address: string, wasPassword: WasPassword): void {
       host.raise();
     } else {
       leave();
-      launch(tag, address, wasPassword);
+      launch(tag, url, wasPassword);
     }
   }
   async function openIfAnyWaits(): Promise<void> {
-    if (await doesAnyWait(placeOf(tag.intake)).catch(() => false)) {
+    if (await doesAnyWait(storageNameOf(tag.intake)).catch(() => false)) {
       await open({ isAsked: false });
     }
   }

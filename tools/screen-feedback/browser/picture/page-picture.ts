@@ -1,6 +1,6 @@
 import html2canvas from "html2canvas-pro";
 
-import type { NoPicture } from "../../core/files.ts";
+import type { NoScreenshot } from "../../core/files.ts";
 import { columns, rootsIn, secret, type WasPassword, whatShows } from "../surface/private.ts";
 import { drawMarks } from "./draw-marks.ts";
 
@@ -8,14 +8,14 @@ export interface PictureWanted {
   readonly root: ShadowRoot;
   readonly withMarks: boolean;
   readonly wasPassword: WasPassword;
-  readonly ofPlace: () => Promise<Blob | undefined>;
+  readonly fromPage: () => Promise<Blob | undefined>;
 }
 const patienceMilliseconds = 10_000;
 const patienceForImageMilliseconds = 3000;
 const alive = "iframe, frame, object, embed, audio, [autofocus]";
 const life = ["src", "srcdoc", "data", "autoplay", "autofocus"];
 
-export async function takePicture(wanted: PictureWanted): Promise<Blob | NoPicture> {
+export async function takePicture(wanted: PictureWanted): Promise<Blob | NoScreenshot> {
   const limit = AbortSignal.timeout(patienceMilliseconds);
   try {
     return (await drawPage(wanted, limit)) ?? "failed";
@@ -29,13 +29,13 @@ export async function takePicture(wanted: PictureWanted): Promise<Blob | NoPictu
 class StillSeen extends Error {}
 
 async function drawPage(
-  { root, withMarks, wasPassword, ofPlace }: PictureWanted,
+  { root, withMarks, wasPassword, fromPage }: PictureWanted,
   limit: AbortSignal,
 ): Promise<Blob | null> {
   const { innerWidth: width, innerHeight: height, devicePixelRatio: scale } = globalThis;
   const seen = visualViewport;
   const marks = withMarks ? drawMarks(root) : undefined;
-  const own = await Promise.race([ofPlace(), endOf(limit)]);
+  const own = await Promise.race([fromPage(), endOf(limit)]);
   const canvas = own
     ? await canvasOf(own, scale)
     : await whileCopied(wasPassword, () =>

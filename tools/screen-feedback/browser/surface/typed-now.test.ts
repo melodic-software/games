@@ -34,7 +34,7 @@ test("what stands in one field counts once, and stays after the field is emptied
   );
 });
 
-test("typed texts are told at once, before the page can open an address with them", () => {
+test("typed texts are told at once, before the page can open a URL with them", () => {
   const field = new Element("input");
   type(field, "Quince");
   assert.ok(told.at(-1)?.includes("Quince"));

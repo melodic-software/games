@@ -3,7 +3,7 @@ import { aboutTool, toolSource } from "../core/own-targets.ts";
 import { readSelectors } from "../core/selectors.ts";
 import { boxAround, type Point } from "../core/shapes.ts";
 import type { Answering, CalloutsOnPage, Tool } from "./slice.ts";
-import { addressHere } from "./surface/describe.ts";
+import { urlHere } from "./surface/describe.ts";
 import type { FindOwn } from "./surface/resolve.ts";
 
 interface Given {
@@ -52,7 +52,7 @@ export function openOwnThings({ root, callouts, unfold }: Given): OwnThings {
       const callout = callouts?.calloutAt(element);
       return callout && callouts
         ? callouts.answerTo(callout)
-        : { target: aboutTool(nameOf(element), addressHere()) };
+        : { target: aboutTool(nameOf(element), urlHere()) };
     },
     withCovered(mark, drawn) {
       const ends = [...drawn.slice(0, 1), ...drawn.slice(-1)];

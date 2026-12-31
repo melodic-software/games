@@ -125,15 +125,15 @@ async function assertNothingOverlaps(looks: readonly Look[]): Promise<void> {
   const person = await personAt(page);
   const callouts = ["h1", "#save", "#nowhere"].map((selector) => ({
     selector,
-    words: "This is too small for a finger, and people miss it.",
+    text: "This is too small for a finger, and people miss it.",
     recommendation: {
       verdict: "Make it larger",
-      evidence: [{ label: "Measurement", words: "24 px high", links: [] }],
+      evidence: [{ label: "Measurement", text: "24 px high", links: [] }],
     },
   }));
   let batch = "";
   const states: Readonly<Record<AgentState, readonly [string, () => Promise<unknown>]>> = {
-    offline: ["Agent: Offline", () => ask({ word: "explain", callouts })],
+    offline: ["Agent: Offline", () => ask({ word: "callouts", callouts })],
     available: [
       "Agent: Available",
       async () => {
@@ -153,7 +153,7 @@ async function assertNothingOverlaps(looks: readonly Look[]): Promise<void> {
     read: ["Comments: Read", () => ask({ word: "ack", batch })],
     working: [
       "Agent: Working",
-      () => ask({ word: "working", words: "Reading all the styles of this page and its parts" }),
+      () => ask({ word: "progress", text: "Reading all the styles of this page and its parts" }),
     ],
     "not-responding": ["Agent: Not responding", () => minutesPass(page, 7)],
     disconnected: [

@@ -75,7 +75,7 @@ test(
 
     const said = await run(["comments"]);
     assert.deepEqual([said.answer.unsentCount, said.answer.update], [3, undefined]);
-    appendFileSync(join(tool, "core", "words.ts"), "\n");
+    appendFileSync(join(tool, "core", "text.ts"), "\n");
     assert.match((await run(["comments"])).answer.update, /close the session and open the page/);
     writeFileSync(texts, old.replace("Comments: Unread", "Nobody is here"));
     await mended.press("Send all");

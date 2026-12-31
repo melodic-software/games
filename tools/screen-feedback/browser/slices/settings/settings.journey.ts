@@ -42,10 +42,7 @@ export const settingsJourney: Journey = {
     const before = await heardBy(page);
 
     const { answer } = await run(["set", "textSize", "150"]);
-    assert.deepEqual(
-      [answer.settings.textSize.now, answer.settings.textSize.from],
-      [150, "person"],
-    );
+    assert.deepEqual([answer.settings.textSize.now, answer.settings.textSize.from], [150, "user"]);
     await Promise.all([person, other].map((one) => grows(one, normal, 1.5)));
     mkdirSync(dirname(personFile), { recursive: true });
     writeFileSync(personFile, JSON.stringify(example));
@@ -76,7 +73,7 @@ export const settingsJourney: Journey = {
     await page.keyboard.press("Enter");
     await person.seesNoLonger("Add");
     await person.isOff("Point");
-    const [{ comments }] = (await run(["listen", "--for", "5"])).answer.batches;
-    assert.equal(comments[0].words, "Half as big");
+    const [{ comments }] = (await run(["listen", "--timeout", "5"])).answer.batches;
+    assert.equal(comments[0].text, "Half as big");
   },
 };

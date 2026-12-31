@@ -19,7 +19,7 @@ export const arrowJourney: Journey = {
     const [{ comments }] = (await run(["listen"])).answer.batches;
     const [{ about, target, arrowsFrom }] = comments;
     assert.match(about, /^an arrow from .+ to .+/);
-    assert.equal(arrowsFrom[0]["sf:at"], target[0].id);
+    assert.equal(arrowsFrom[0]["sf:target"], target[0].id);
     assert.deepEqual(arrowsFrom[0].scope, target[0].scope);
   },
 };

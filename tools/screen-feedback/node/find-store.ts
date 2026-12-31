@@ -13,7 +13,7 @@ import { dirname, join } from "node:path";
 export interface Store {
   readonly folder: string;
   readonly socket: string;
-  readonly facts: string;
+  readonly log: string;
   readonly notes: string;
 }
 const nameOfAbout = "about.txt";
@@ -23,7 +23,7 @@ const privateFolder = 0o700;
 export const storeIn = (folder: string): Store => ({
   folder,
   socket: join(folder, "socket"),
-  facts: join(folder, "feedback.sqlite"),
+  log: join(folder, "feedback.sqlite"),
   notes: join(folder, "errors.txt"),
 });
 

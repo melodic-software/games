@@ -113,8 +113,8 @@ suite("numbers", { concurrency: 3 }, () => {
 
   test("the card of a callout leaves a number free", inBrowser, async () => {
     await using cleanUp = new AsyncDisposableStack();
-    const { page, person, explain } = await stageAt(cleanUp, "/bays");
-    await explain(about("#row-3"));
+    const { page, person, showCallouts } = await stageAt(cleanUp, "/bays");
+    await showCallouts(about("#row-3"));
     await person.sees("About #row-3");
     const first = await placesNow(person);
     assert.ok(first.card);

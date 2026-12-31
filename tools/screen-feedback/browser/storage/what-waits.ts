@@ -3,18 +3,22 @@ import { waitingBatches } from "../../core/query.ts";
 import type { Intake } from "../deliveries/intake.ts";
 import { indexedDbStorage } from "./indexed-db.ts";
 
-export const placeOf = ({ repository, target }: Intake): string =>
-  `screen-feedback ${repository} ${target ?? ""}`.trim();
+export const storageNameOf = (intake: Intake): string =>
+  [
+    "screen-feedback",
+    intake.repository,
+    ...(intake.kind === "issue" ? [intake.issueNumber] : []),
+  ].join(" ");
 
-export async function doesAnyWait(place: string): Promise<boolean> {
+export async function doesAnyWait(storageName: string): Promise<boolean> {
   const known = await indexedDB.databases();
-  if (!known.some(({ name }) => name === place)) {
+  if (!known.some(({ name }) => name === storageName)) {
     return false;
   }
-  const storage = await indexedDbStorage(place);
+  const storage = await indexedDbStorage(storageName);
   try {
-    const { facts, unsent } = await storage.load();
-    return unsent.length > 0 || waitingBatches(merge(emptyState, facts)).length > 0;
+    const { events, unsent } = await storage.load();
+    return unsent.length > 0 || waitingBatches(merge(emptyState, events)).length > 0;
   } finally {
     storage[Symbol.dispose]();
   }

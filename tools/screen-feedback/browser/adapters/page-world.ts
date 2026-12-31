@@ -1,12 +1,12 @@
 import type { Point } from "../../core/shapes.ts";
-import type { Thing } from "../place.ts";
-import type { PlaceHere } from "./hear-place.ts";
+import type { ObjectOnCanvas } from "../adapter.ts";
+import type { AdapterHere } from "./hear-adapter.ts";
 
 export type AskedOfWorld =
-  { readonly hold: boolean } | { readonly at: Point } | { readonly find: string };
+  { readonly pause: boolean } | { readonly hitTest: Point } | { readonly getByName: string };
 export const answerOf = (name: string): string => `${name}-answer`;
 
-export function pageWorld(name: string): PlaceHere {
+export function pageWorld(name: string): AdapterHere {
   function ask(asked: AskedOfWorld): string | undefined {
     let said: string | undefined;
     const hear = (event: Event): void => {
@@ -17,15 +17,15 @@ export function pageWorld(name: string): PlaceHere {
     removeEventListener(answerOf(name), hear);
     return said;
   }
-  function askThing(asked: AskedOfWorld): Thing | undefined {
+  function askThing(asked: AskedOfWorld): ObjectOnCanvas | undefined {
     const said = ask(asked);
     return said === undefined ? undefined : JSON.parse(said);
   }
   return {
-    hold: (isHeld) => void ask({ hold: isHeld }),
-    things: {
-      at: ({ x, y }) => askThing({ at: { x, y } }),
-      find: (wanted) => askThing({ find: wanted }),
+    pause: (isHeld) => void ask({ pause: isHeld }),
+    objects: {
+      hitTest: ({ x, y }) => askThing({ hitTest: { x, y } }),
+      getByName: (wanted) => askThing({ getByName: wanted }),
     },
   };
 }
