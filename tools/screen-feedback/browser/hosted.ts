@@ -8,6 +8,7 @@ import { intake, patienceMilliseconds } from "./deliveries/intake.ts";
 import { openFeedback } from "./open-feedback.ts";
 import { pictureFrom } from "./picture/load-picture.ts";
 import { hearPlace } from "./places/hear-place.ts";
+import type { Opening } from "./second-tap.ts";
 import { sessionInPage } from "./sessions/in-page.ts";
 import { delivery } from "./slices/delivery/delivery.ts";
 import { point } from "./slices/point/point.ts";
@@ -22,6 +23,8 @@ import type { Tag } from "./tag.ts";
 interface Wish {
   readonly isPointing: boolean;
   readonly isAsked: boolean;
+  readonly opening?: Opening;
+  readonly shown: () => void;
   readonly address: string;
   readonly wasPassword: WasPassword;
 }
@@ -30,14 +33,15 @@ declare const PICTURE: string;
 const ownPictures = pictureLimits.most - 1;
 const untilThePageEnds = new AbortController().signal;
 
-export function openHosted(tag: Tag, { isPointing, isAsked, address, wasPassword }: Wish): void {
+export function openHosted(tag: Tag, wish: Wish): void {
+  const { isPointing, isAsked, address, wasPassword, shown, opening } = wish;
   const { repository, target } = tag.intake;
   const place = placeOf(tag.intake);
   const settings = openSettings(localSettings({ screenshots: "on-request", ...tag.settings }));
   onSettingsElsewhere(settings.readAgain);
 
   const goal = target === undefined ? repository : `${repository} #${target}`;
-  const reader = delivery(tag.notice ?? word("delivery.ready", { place: goal }));
+  const reader = delivery({ notice: tag.notice ?? word("delivery.ready"), goal });
   const storing = indexedDbStorage(place, reader.keepsNothing).catch(() => {
     reader.keepsNothing();
     return memoryStorage();
@@ -87,5 +91,7 @@ export function openHosted(tag: Tag, { isPointing, isAsked, address, wasPassword
     files: { ...pictureLimits, most: ownPictures },
     pictureGaps: word("picture.gaps"),
     takesFocus: isAsked && !isPointing,
+    shown,
+    ...(opening && { opening }),
   });
 }

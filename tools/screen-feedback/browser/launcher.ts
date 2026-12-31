@@ -4,6 +4,7 @@ import { resolve } from "../core/settings.ts";
 import { openHost } from "./desk/host.ts";
 import { buildWall, isStanding, openDoor } from "./desk/wall.ts";
 import type { openHosted } from "./hosted.ts";
+import type { Opening } from "./second-tap.ts";
 import { isShortcut } from "./shortcut.ts";
 import { localSettings } from "./storage/local-settings.ts";
 import { doesAnyWait, placeOf } from "./storage/what-waits.ts";
@@ -13,6 +14,12 @@ import { readTag, type Tag } from "./tag.ts";
 
 declare const TOOL: string;
 type Tool = { readonly openHosted: typeof openHosted };
+
+interface Asked {
+  readonly isPointing?: boolean;
+  readonly isAsked?: boolean;
+  readonly opening?: Opening;
+}
 
 const look = {
   name: "launcher",
@@ -25,7 +32,11 @@ function launch(tag: Tag, address: string, wasPassword: WasPassword): void {
   const { signal } = over;
   const door = openDoor();
   const host = openHost(look, signal, removed);
-  const key = make("button", { type: "button", onclick: () => void open() }, word("panel.title"));
+  const key = make(
+    "button",
+    { type: "button", onclick: () => void open({ opening: openingNow() }) },
+    word("panel.title"),
+  );
   const trouble = make("p", { role: "status" });
   host.root.append(make("div", { class: "launcher" }, trouble, key));
   buildWall({
@@ -49,7 +60,8 @@ function launch(tag: Tag, address: string, wasPassword: WasPassword): void {
     void open({ isPointing: true });
     return true;
   }
-  async function open({ isPointing = false, isAsked = true } = {}): Promise<void> {
+  const openingNow = (): Opening => ({ at: performance.now(), key: key.getBoundingClientRect() });
+  async function open({ isPointing = false, isAsked = true, opening }: Asked): Promise<void> {
     if (isLoading) {
       return;
     }
@@ -60,8 +72,16 @@ function launch(tag: Tag, address: string, wasPassword: WasPassword): void {
       const again = tries > 0 ? `?${tries}` : "";
       tries += 1;
       const tool: Tool = await import(`${address}${again}`);
-      leave();
-      tool.openHosted(tag, { isPointing, isAsked, address, wasPassword });
+      key.blur();
+      over.abort();
+      tool.openHosted(tag, {
+        isPointing,
+        isAsked,
+        address,
+        wasPassword,
+        shown: host.close,
+        ...(opening && { opening }),
+      });
     } catch (error) {
       reportError(error);
       isLoading = false;

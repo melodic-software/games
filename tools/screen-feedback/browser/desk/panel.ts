@@ -29,7 +29,8 @@ export function openPanel(parts: readonly Contribution[]) {
       ),
       make("div", { class: "keys" }, ...at("tools"), fold),
     ),
-    make("div", { class: "foldable" }, ...at("body"), make("footer", {}, ...at("footer"))),
+    make("div", { class: "foldable" }, ...at("body")),
+    make("footer", {}, ...at("footer")),
   );
   function setFolded(isFolded: boolean): void {
     node.toggleAttribute("data-folded", isFolded);

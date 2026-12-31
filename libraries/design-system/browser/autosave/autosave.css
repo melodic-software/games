@@ -14,8 +14,10 @@
   line-height: 1.35;
   font-weight: 500;
 }
-.field:hover {
-  background: var(--cap-lit);
+@media (hover: hover) {
+  .field:hover {
+    background: var(--cap-lit);
+  }
 }
 .field:focus {
   outline: calc(0.1875 * var(--u)) solid var(--other);

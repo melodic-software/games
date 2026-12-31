@@ -4,6 +4,7 @@ import { suite, test } from "node:test";
 
 import type { BrowserContext, Page } from "playwright-core";
 
+import { longestDoubleTapMilliseconds } from "../browser/second-tap.ts";
 import { goodTag, serveHosted } from "./fixtures/hosted-site.ts";
 import { type Kind, kinds, newProfile, whyNot } from "./fixtures/ordinary-browsers.ts";
 import { type Person, personAt } from "./fixtures/person.ts";
@@ -15,7 +16,11 @@ import type { SmallService } from "./fixtures/small-service.ts";
 import { valueAtLast } from "./fixtures/value-at-last.ts";
 
 const toolStands = (page: Page): Promise<unknown> =>
-  page.waitForSelector('[data-screen-feedback="tool"]', { state: "attached" });
+  page.waitForFunction(() => {
+    const [host, ...others] = document.querySelectorAll<HTMLElement>("[data-screen-feedback]");
+    return host?.dataset["screenFeedback"] === "tool" && others.length === 0;
+  });
+const phone = { width: 390, height: 844 };
 
 const automatic = goodTag.replace("data-target", 'data-screenshots="automatic" data-target');
 
@@ -105,8 +110,7 @@ for (const kind of kinds) {
       await using cleanUp = new AsyncDisposableStack();
       const { open, service, loaded } = await openHosted(kind, cleanUp);
       const { page, person } = await open("/page");
-      await person.sees("Comments go to example/app #12");
-      await person.sees("only when you take one");
+      await person.sees("Your comments go to the people who make this page.");
       await pointAt(page, person, "#save");
       await person.write("Too small");
       await person.sees("↵");
@@ -160,6 +164,82 @@ for (const kind of kinds) {
       await person.seesNoLonger("Not arrived yet");
       assert.equal(service.entries.length, 1);
     });
+
+    test("a folded panel says how a comment stands, and sends what is left", here, async () => {
+      await using cleanUp = new AsyncDisposableStack();
+      const { load, service, pace } = await openHosted(kind, cleanUp);
+      const { page, person } = await load("/page");
+      await page.setViewportSize(phone);
+      await person.press("Feedback");
+      await toolStands(page);
+      pace.milliseconds = 500;
+      await pointAt(page, person, "#save");
+      await person.write("Too small");
+      await page.keyboard.press("Control+Enter");
+      await person.sees("Sending");
+      await person.sees("Sent. Thank you.");
+      assert.ok((await person.hears()).includes("Sent. Thank you."));
+
+      const other = (await page.locator("h1").boundingBox()) ?? assert.fail("There is no title.");
+      await person.mark(other.x + 5, other.y + 5);
+      await person.write("Too pale");
+      await page.keyboard.press("Enter");
+      await person.sees("Not sent yet: 1");
+      await person.seesNoKey("Say what you want");
+      await person.press("Send all");
+      await person.sees("Sent. Thank you.");
+      await person.seesNoKey("Send all");
+      assert.equal(service.entries.length, 2);
+    });
+
+    test("the second tap of a double tap on the launcher does nothing", here, async () => {
+      await using cleanUp = new AsyncDisposableStack();
+      const { load, profile } = await openHosted(kind, cleanUp);
+      await profile.addInitScript(() => {
+        performance.now = () => 1000;
+      });
+      const { page, person } = await load("/page");
+      await page.setViewportSize(phone);
+      await person.sees("Feedback");
+      const heardBefore = await heardBy(page);
+      const tap = { x: 330, y: 810 };
+      await page.mouse.click(tap.x, tap.y);
+      await toolStands(page);
+      await person.sees("Pen");
+      for (const x of [290, 330, 370]) {
+        await page.mouse.click(x, tap.y);
+      }
+      const latched = (): Promise<string[]> =>
+        person.look((root) =>
+          [...root.querySelectorAll('[aria-pressed="true"]')]
+            .filter((one) => one.checkVisibility())
+            .map((one) => one.textContent),
+        );
+      assert.deepEqual([await latched(), await heardBy(page)], [[], heardBefore]);
+      await person.seesNoKey("Fold");
+      await person.press("Point");
+      assert.deepEqual(await latched(), ["Point"]);
+    });
+
+    test(
+      "a person reads who gets the comments, and finds the place in the settings",
+      here,
+      async () => {
+        await using cleanUp = new AsyncDisposableStack();
+        const { open } = await openHosted(kind, cleanUp);
+        const { page, person } = await open("/page");
+        await page.waitForTimeout(longestDoubleTapMilliseconds);
+        await person.sees("the people who make this page");
+        await person.seesNoLonger("example/app");
+        await person.seesNoLonger("private parts");
+        await person.press("Take a screenshot");
+        await person.sees("Passwords and private parts are blank.");
+        await person.press("Settings");
+        await person.sees("example/app #12");
+        const place = await person.look((root) => root.querySelector(".goal")?.textContent);
+        assert.equal(place, "Comments on this page are written to example/app #12.");
+      },
+    );
 
     test("what is not sent outlives the page, and all windows know it", here, async () => {
       await using cleanUp = new AsyncDisposableStack();
@@ -332,6 +412,20 @@ for (const kind of kinds) {
         return document.elementFromPoint(x + width / 2, y + height / 2)?.id;
       });
       assert.equal(pressed, "save");
+    });
+
+    test("the keys beside a field have one color", here, async () => {
+      await using cleanUp = new AsyncDisposableStack();
+      const { open } = await openHosted(kind, cleanUp);
+      const { person } = await open("/page");
+      await person.sees("Point");
+      const colors = await person.look((root) =>
+        [...root.querySelectorAll(".desk .writing-line button")].map(
+          (key) => getComputedStyle(key).color,
+        ),
+      );
+      assert.equal(colors.length, 2);
+      assert.equal(colors[0], colors[1]);
     });
 
     test("a picture waits through a lost connection and a reload", here, async () => {
@@ -558,6 +652,35 @@ for (const kind of kinds) {
     });
   });
 }
+
+test("where nothing hovers, a key looks as before when its tap is over", {
+  skip: whyNot("chromium"),
+  timeout: 60_000,
+}, async () => {
+  await using cleanUp = new AsyncDisposableStack();
+  const { address } = await serveHosted(cleanUp);
+  const browser = (await newProfile("chromium", cleanUp)).browser() ?? assert.fail("It is gone.");
+  const profile = await browser.newContext({ viewport: phone, hasTouch: true, isMobile: true });
+  cleanUp.defer(() => profile.close());
+  const page = await profile.newPage();
+  await page.goto(`${address}/page`);
+  const person = await personAt(page);
+  await person.press("Feedback");
+  await toolStands(page);
+  await page.waitForTimeout(longestDoubleTapMilliseconds);
+  const looks = (): Promise<string[]> =>
+    person.look((root) =>
+      [...root.querySelectorAll(".desk .keys button")].map(
+        (key) => getComputedStyle(key).backgroundColor,
+      ),
+    );
+  const before = await looks();
+  await person.press("Pen");
+  assert.notDeepEqual(await looks(), before);
+  await person.press("Pen");
+  await person.isOff("Pen");
+  assert.deepEqual(await looks(), before);
+});
 
 test("a browser from before the newest features has the whole tool", {
   skip: whyNot("chromium"),

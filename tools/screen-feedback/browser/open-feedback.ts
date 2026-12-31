@@ -22,6 +22,7 @@ import { openTheme } from "./desk/theme.ts";
 import { buildWall, isStanding, openDoor } from "./desk/wall.ts";
 import { frameOfEditor, frameTo, marksIn } from "./marks-here.ts";
 import type { PictureWanted } from "./picture/page-picture.ts";
+import { ignoreSecondTap, type Opening } from "./second-tap.ts";
 import { isShortcut } from "./shortcut.ts";
 import type { PanelSlice, Tool, View } from "./slice.ts";
 import { arrow } from "./slices/arrow/arrow.ts";
@@ -56,6 +57,8 @@ export interface Ways {
   readonly files: FileLimits | PictureLimits;
   readonly pictureGaps?: string;
   readonly takesFocus?: boolean;
+  readonly shown?: () => void;
+  readonly opening?: Opening;
 }
 
 const look = {
@@ -217,6 +220,9 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
       }
     });
   }
+  if (ways.opening) {
+    ignoreSecondTap(host.root, ways.opening, signal);
+  }
   host.root.prepend(...pointing.nodes, marks.node);
   host.root.addEventListener("keydown", (event) => {
     if ((event as KeyboardEvent).key === "Escape" && view?.tool !== undefined) {
@@ -242,6 +248,7 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
     pointing.show(view);
     desk?.show(view);
     if (isFirst) {
+      ways.shown?.();
       desk?.resume(view, left);
       if (ways.takesFocus && before === undefined) {
         desk?.focus();

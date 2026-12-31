@@ -1,5 +1,6 @@
 import { cap, make, say } from "@melodic-software/design-system";
 
+import { isWorthSending } from "#core/compose.ts";
 import type { Deliveries } from "#core/deliver.ts";
 import { waitingBatches } from "#core/query.ts";
 
@@ -13,7 +14,12 @@ const timeOf = (time: string): string =>
     new Date(time),
   );
 
-export function delivery(notice: string) {
+interface Given {
+  readonly notice: string;
+  readonly goal: string;
+}
+
+export function delivery({ notice, goal }: Given) {
   const picture = make("span", { class: "presence-icon" });
   const head = make("span", {});
   const more = make("span", { class: "presence-more" });
@@ -23,9 +29,11 @@ export function delivery(notice: string) {
     picture,
     make("span", { class: "presence-says whole" }, head, more),
   );
+  const place = make("p", { class: "goal" }, word("delivery.goal", { place: goal }));
   let now: Deliveries = { isSending: false, refused: [], incomplete: [] };
   const warn = warnOfLoss();
   let isKept = true;
+  let hasArrived = false;
   let drafts: Drafts | undefined;
   let view: View | undefined;
   let again: HTMLElement | undefined;
@@ -34,6 +42,11 @@ export function delivery(notice: string) {
     const comments = batches.flatMap((id) => [...(view?.state.batches.get(id)?.comments ?? [])]);
     return comments.flatMap((id) => view?.comments.get(id)?.number ?? []).join(", ");
   }
+  const unsentNow = (): string[] => (view?.unsent ?? []).filter(isWorthSending).map(({ id }) => id);
+  const leftToSend = (): number => {
+    const written = view?.writing?.item.id;
+    return unsentNow().filter((id) => id !== written).length;
+  };
   function shownNow(): DeliveryNow {
     if (now.isSending) {
       return "sending";
@@ -44,8 +57,14 @@ export function delivery(notice: string) {
     if (now.refused.length > 0) {
       return "refused";
     }
+    if (leftToSend() > 0) {
+      return "unsent";
+    }
     if (now.incomplete.length > 0) {
       return "leftOut";
+    }
+    if (hasArrived) {
+      return "arrived";
     }
     return isKept ? "ready" : "notKept";
   }
@@ -64,7 +83,11 @@ export function delivery(notice: string) {
     }
     switch (shown) {
       case "sending":
-        return [word("delivery.sending"), isKept ? notice : word("delivery.notKept")];
+        return [word("delivery.sending"), aboutKeeping()];
+      case "unsent":
+        return [word("delivery.unsent", { count: String(leftToSend()) }), aboutKeeping()];
+      case "arrived":
+        return [word("delivery.arrived"), aboutKeeping()];
       case "refused":
         return [
           word("delivery.refused", { numbers: numbersOf(now.refused) }),
@@ -76,13 +99,12 @@ export function delivery(notice: string) {
           word("delivery.leftOut.more"),
         ];
       default:
-        return [notice, isKept ? aboutPictures() : word("delivery.notKept")];
+        return [notice, aboutKeeping() || aboutPictures()];
     }
   }
+  const aboutKeeping = (): string => (isKept ? "" : word("delivery.notKept"));
   const aboutPictures = (): string =>
-    view?.settings.now.screenshots === "automatic"
-      ? word("delivery.picture")
-      : word("delivery.pictureOnRequest");
+    view?.settings.now.screenshots === "automatic" ? word("delivery.picture") : "";
   function isAtRisk(): boolean {
     const isUnsent = view && (view.unsent.length > 0 || waitingBatches(view.state).length > 0);
     return (drafts !== undefined && drafts.trouble() !== "") || (!isKept && isUnsent === true);
@@ -92,7 +114,7 @@ export function delivery(notice: string) {
     const shown = shownNow();
     if (node.dataset.is !== shown) {
       node.dataset.is = shown;
-      picture.replaceChildren(iconOfDelivery(shown));
+      picture.replaceChildren(...(shown === "ready" ? [] : [iconOfDelivery(shown)]));
     }
     const [words, about] = wordsOf(shown);
     say(head, words);
@@ -104,6 +126,8 @@ export function delivery(notice: string) {
   }
   return {
     tell(next: Deliveries): void {
+      const isDone = !(next.isSending || next.trouble) && next.refused.length === 0;
+      hasArrived = isDone && (hasArrived || now.isSending);
       now = next;
       draw();
     },
@@ -119,11 +143,13 @@ export function delivery(notice: string) {
         again = key;
         const show = (next: View): void => {
           view = next;
+          hasArrived &&= unsentNow().length === 0;
           draw();
         };
         return [
           { node, place: "header", show },
           { node: key, place: "header", show: () => undefined },
+          { node: place, place: "body", show: () => undefined },
         ];
       },
   };

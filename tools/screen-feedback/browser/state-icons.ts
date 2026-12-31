@@ -35,9 +35,19 @@ const ofAgent: Readonly<Record<AgentNow["is"] | "lost", IconName | OwnIcon>> = {
   away: "versions",
 };
 export type DeliveryNow =
-  Exclude<Arrival["is"], "taken"> | "ready" | "sending" | "leftOut" | "notKept";
-export const iconOfDelivery = (is: DeliveryNow): SVGSVGElement =>
-  icon({ ready: sent, sending: works }[is as string] ?? lost);
+  | Exclude<Arrival["is"], "taken">
+  | "ready"
+  | "sending"
+  | "unsent"
+  | "arrived"
+  | "leftOut"
+  | "notKept";
+const ofDelivery: Readonly<Partial<Record<DeliveryNow, IconName | OwnIcon>>> = {
+  sending: works,
+  unsent: ofComment.unsent,
+  arrived: ofComment.done,
+};
+export const iconOfDelivery = (is: DeliveryNow): SVGSVGElement => icon(ofDelivery[is] ?? lost);
 export const iconOfComment = (status: keyof typeof ofComment): SVGSVGElement =>
   icon(ofComment[status]);
 export const iconOfAgent = (is: AgentNow["is"] | "lost"): SVGSVGElement => icon(ofAgent[is]);

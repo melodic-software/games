@@ -43,8 +43,10 @@ button {
   padding: 0 14px;
   cursor: pointer;
 }
-button:hover {
-  border-color: CanvasText;
+@media (hover: hover) {
+  button:hover {
+    border-color: CanvasText;
+  }
 }
 button:focus-visible {
   outline: 3px solid Highlight;

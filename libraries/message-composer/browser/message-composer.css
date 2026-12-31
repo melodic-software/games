@@ -104,9 +104,11 @@
   padding: 0 0.35em;
   line-height: 1.3;
 }
-.writing-drop:hover :is(.icon, .writing-sign) {
-  background: var(--usable);
-  color: var(--on-mark);
+@media (hover: hover) {
+  .writing-drop:hover :is(.icon, .writing-sign) {
+    background: var(--usable);
+    color: var(--on-mark);
+  }
 }
 .writing-foot {
   display: flex;
@@ -137,11 +139,13 @@
   padding: 0;
   color: var(--usable);
 }
-.writing-add:hover {
-  box-shadow: inset 0 0 0 1px var(--usable);
-}
-.writing-send:hover {
-  box-shadow: inset 0 0 0 1px var(--on-paint-soft);
+@media (hover: hover) {
+  .writing-add:hover {
+    box-shadow: inset 0 0 0 1px var(--usable);
+  }
+  .writing-send:hover {
+    box-shadow: inset 0 0 0 1px var(--on-paint-soft);
+  }
 }
 .writing-says {
   flex: 1 1 5em;
