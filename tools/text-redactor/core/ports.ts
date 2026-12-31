@@ -1,3 +1,7 @@
+import type { CapabilityAdvisory } from "@melodic-software/command-runtime/preflight";
+
+export type { CapabilityAdvisory };
+
 export type FindingCategory = "secret" | "pii";
 export type FindingSource = "catalog" | "builtin" | "gitleaks" | "ocr";
 
@@ -9,14 +13,6 @@ export interface RedactionFinding {
   readonly line: number;
   readonly fingerprint: string;
   readonly source: FindingSource;
-}
-export interface CapabilityAdvisory {
-  readonly code: "preferred_unavailable";
-  readonly preferred: string;
-  readonly fallback: string;
-  readonly tradeOff: string;
-  readonly installHint: string;
-  readonly reason: string;
 }
 export interface RedactionReport {
   readonly redactedText: string;

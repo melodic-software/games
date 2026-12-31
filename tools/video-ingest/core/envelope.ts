@@ -1,11 +1,6 @@
-export interface CapabilityAdvisory {
-  readonly code: "preferred_unavailable";
-  readonly preferred: string;
-  readonly fallback: string;
-  readonly tradeOff: string;
-  readonly installHint: string;
-  readonly reason: string;
-}
+import type { CapabilityAdvisory } from "@melodic-software/command-runtime/preflight";
+
+export type { CapabilityAdvisory };
 export interface VideoMetadata {
   readonly title: string;
   readonly channel: string;

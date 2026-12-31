@@ -94,6 +94,32 @@ describe("planReload", () => {
     ]);
   });
 
+  it("applies a removal in the order in force while a reorder that moves the default waits", () => {
+    for (const databases of [
+      ["reporting", "app"],
+      ["reporting", "extra", "app"],
+    ]) {
+      const next = edited((c) => (c.environments.alpha.databases = databases));
+      const plan = planReload(base(), next, validate);
+      assert.deepEqual(plan.config.environments.alpha.databases, ["app", "reporting"]);
+      assert.deepEqual(rulesOf(plan.applied), [[`${A}/databases`, "database-removed"]]);
+      assert.deepEqual(pointersOf(plan.widening), [`${A}/databases`]);
+      assert.deepEqual([plan.held, plan.closed], [[], []]);
+    }
+  });
+
+  it("keeps the name of a default a pattern still allows until the next start, while another removal applies", () => {
+    const previous = edited(
+      (c) => (c.environments.alpha.databases = ["app", "reporting", "sales", "ap*"]),
+    );
+    const next = edited((c) => (c.environments.alpha.databases = ["reporting", "ap*"]));
+    const plan = planReload(previous, next, validate);
+    assert.deepEqual(plan.config.environments.alpha.databases, ["app", "reporting", "ap*"]);
+    assert.deepEqual(rulesOf(plan.applied), [[`${A}/databases`, "database-removed"]]);
+    assert.deepEqual(rulesOf(plan.widening), [[`${A}/databases`, "default-database-changed"]]);
+    assert.deepEqual(plan.held, []);
+  });
+
   it("drops a defaultDatabase that names an added database while the removal applies and the addition waits", () => {
     const previous = edited((c) => (c.environments.alpha.defaultDatabase = "app"));
     const next = edited((c) => {
@@ -434,7 +460,11 @@ const widerReads = (mine, theirs) =>
     ["expect", theirs.entry.expect !== undefined && mine.entry.expect === undefined],
     [
       "databases",
-      mine.entry.databases.some((database) => !theirs.entry.databases.includes(database)),
+      mine.entry.databases.some(
+        (item) =>
+          !theirs.entry.databases.includes(item) &&
+          (isPattern(item) || !compileAllowList(theirs.entry.databases)(item)),
+      ),
     ],
     ...LIMITS.map((key) => [key, mine.limits[key] > theirs.limits[key]]),
   ]);
@@ -504,6 +534,22 @@ function targetsMoved(previous, applied) {
   }
   return found;
 }
+
+function defaultMoves(was, now) {
+  const [before, after] = [resolvedDefault(was), resolvedDefault(now)];
+  return (
+    before !== undefined &&
+    after !== undefined &&
+    before !== after &&
+    compileAllowList(now.databases)(before)
+  );
+}
+
+const defaultsMoved = (previous, applied) =>
+  Object.keys(applied.environments)
+    .filter((name) => Object.hasOwn(previous.environments, name))
+    .filter((name) => defaultMoves(previous.environments[name], applied.environments[name]))
+    .map((name) => `${name}: a default database still listed moves at the next start`);
 
 const own = (name, path) => `/environments/${name}/${path}`;
 const setters = (config, name, path) => {
@@ -597,7 +643,12 @@ function appliedValue(previous, candidate, config, pointer, waits) {
     return value;
   }
   if (pointer.endsWith("/databases")) {
-    return value.filter((item) => valueAt(previous, pointer).includes(item));
+    const inForce = valueAt(previous, pointer);
+    const kept = value.filter((item) => inForce.includes(item));
+    const entry = previous.environments[segmentsOf(pointer)[1]];
+    return defaultMoves(entry, { ...entry, databases: kept })
+      ? inForce.filter((item) => kept.includes(item) || item === resolvedDefault(entry))
+      : kept;
   }
   const list = valueAt(config, pointer.replace(/defaultDatabase$/, "databases"));
   return value !== undefined && compileAllowList(list)(value) ? value : undefined;
@@ -649,10 +700,11 @@ function widerThanTheFile(candidate, plan) {
 function violations(previous, candidate, plan) {
   if (plan.widening.length === 0 && plan.held.length === 0) {
     return isDeepStrictEqual(plan.config, candidate)
-      ? []
+      ? defaultsMoved(previous, candidate)
       : ["nothing is held, yet the file is not in force"];
   }
   const found = [
+    ...defaultsMoved(previous, plan.config),
     ...closureFaults(previous, candidate, plan),
     ...(validate(plan.config) === undefined ? [] : ["the config in force is not valid"]),
     ...widerThan(plan.config, previous).map(
