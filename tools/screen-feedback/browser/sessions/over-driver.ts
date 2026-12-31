@@ -1,6 +1,7 @@
 import { newIdAlsoOnPlainHttp } from "../../core/annotation.ts";
 import type { Push } from "../../core/contracts.ts";
 import { Refused } from "../../core/refused.ts";
+import { shownAfter } from "../../core/session-state.ts";
 import type {
   Asked,
   DocumentSession,
@@ -35,7 +36,7 @@ export function sessionOverDriver(
   const open = new Map<string, Waiting>();
   const listeners = new Set<(push: Push) => void>();
   const leaving = new Map<string, Blob>();
-  let toolsAsked = 0;
+  let toolAsked: Extract<Push, { type: "tool" }> | undefined;
 
   function request(asked: Asked, milliseconds = patienceMilliseconds): Promise<Done> {
     const id = newIdAlsoOnPlainHttp();
@@ -69,18 +70,25 @@ export function sessionOverDriver(
   }
   async function useTool(tool: string | undefined): Promise<void> {
     const chosen = { type: "tool", ...(tool !== undefined && { tool }) } as const;
-    toolsAsked += 1;
+    toolAsked = chosen;
     hearAll(chosen);
     await request(chosen).catch(() => undefined);
-    toolsAsked -= 1;
+    if (toolAsked === chosen) {
+      toolAsked = undefined;
+    }
+  }
+  function hearPush(push: Push): void {
+    if (toolAsked && push.type === "session-state") {
+      hearAll({ ...push, sessionState: shownAfter(push.sessionState, toolAsked) });
+    } else if (!toolAsked || push.type !== "tool") {
+      hearAll(push);
+    }
   }
   function take(told: ToDocument): void {
     connected(true);
     switch (told.type) {
       case "push":
-        if (told.push.type !== "tool" || toolsAsked === 0) {
-          hearAll(told.push);
-        }
+        hearPush(told.push);
         return;
       case "frame":
         framed(told.scope);
