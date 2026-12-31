@@ -6,6 +6,7 @@ import { placeKey } from "../dock/place-key.ts";
 import { quietKey } from "../keys.ts";
 import type { Contribution, PanelWindow, View } from "../slice.ts";
 import { word } from "../strings.ts";
+import { toolRow } from "./tool-row.ts";
 
 const name = "panel";
 
@@ -32,16 +33,8 @@ export function openPanel(
     ...nodesAt("header"),
   );
   const foldable = make("div", { class: "foldable" }, ...nodesAt("body", "window"));
-  const tools = make(
-    "footer",
-    {},
-    make(
-      "div",
-      { class: "tools", role: "group", "aria-label": word("panel.tools") },
-      ...nodesAt("tools"),
-    ),
-    ...nodesAt("footer"),
-  );
+  const row = toolRow(nodesAt("tools"));
+  const tools = make("footer", {}, row.node, ...nodesAt("footer"));
   const node = make(
     "section",
     {
@@ -123,6 +116,7 @@ export function openPanel(
       for (const part of parts) {
         part.show(view);
       }
+      row.show();
     },
   };
 }

@@ -92,6 +92,28 @@ suite("keys of the panel", { concurrency: 3 }, () => {
     );
   });
 
+  test("the tools are one stop for Tab, and arrows go through them", inBrowser, async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const { page, person } = await stageWith(cleanUp, cards);
+    const { keyboard } = page;
+    await person.goToKey("Fold");
+    const stops: string[] = [];
+    for (let name = ""; !name.startsWith("Point"); name = stops.at(-1) ?? "Point") {
+      await keyboard.press("Tab");
+      stops.push(await person.focused());
+    }
+    await keyboard.press("ArrowRight");
+    assert.equal(await person.focused(), "Ellipse");
+    await keyboard.press("End");
+    assert.notEqual(await person.focused(), "Ellipse");
+    await keyboard.press("ArrowRight");
+    assert.equal(await person.focused(), "Point");
+    await keyboard.press("Tab");
+    assert.equal(await person.focused(), "", "nothing can be sent, so the page follows");
+    await keyboard.press("Shift+Tab");
+    assert.equal(await person.focused(), "Point");
+  });
+
   test("a press that ends on another key presses none", inBrowser, async () => {
     await using cleanUp = new AsyncDisposableStack();
     const { page, person } = await stageWith(cleanUp, cards);
