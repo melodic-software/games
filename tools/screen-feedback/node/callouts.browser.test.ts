@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { suite, test } from "node:test";
+import { setTimeout } from "node:timers/promises";
 
 import type { Box } from "../core/contracts.ts";
 import {
@@ -398,6 +399,7 @@ suite("callouts", { concurrency: 4 }, () => {
     const things = {
       nothing: "",
       image: `<img alt="" style="${at}" src="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg'/>">`,
+      "image with words on its middle": `<img alt="" style="${at}; height: 560px" src="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg'/>"><b style="position: absolute; left: 730px; top: 390px">Words</b>`,
       canvas: `<canvas style="${at}"></canvas>`,
       frame: `<iframe style="${at}"></iframe>`,
       slider: `<div role="slider" style="${at}"></div>`,
@@ -430,7 +432,7 @@ suite("callouts", { concurrency: 4 }, () => {
     await person.press("Fold");
     const coveredKeys = () =>
       page.evaluate(() =>
-        [...document.querySelectorAll("button")]
+        [...document.querySelectorAll("button, small")]
           .filter((key) => {
             const { x, y, width, height } = key.getBoundingClientRect();
             const top = document.elementFromPoint(x + width / 2, y + height / 2);
@@ -462,6 +464,22 @@ suite("callouts", { concurrency: 4 }, () => {
     assert.equal(await valueAtLast(shownNames, "AB"), "AB");
     assert.deepEqual(await valueAtLast(coveredKeys, []), []);
 
+    // Why: it is smaller than the steps in which empty places are searched, and stands between two of them.
+    const small =
+      '<small style="display: block; margin-left: 640px; font: 10px/12px sans-serif">Small print</small>';
+    const next = '<button id="save" style="display: block; margin-left: 460px">Save</button>';
+    const long = '<div style="height: 1900px"></div>';
+    await show(
+      `<style>html, body { height: 100%; margin: 0 }</style>${long}${next}${small}${long}`,
+    );
+    await explain(about("#save", "Beside small print"));
+    await page.evaluate(() => {
+      const { top } = document.querySelector("small")?.getBoundingClientRect() ?? new DOMRect();
+      scrollTo(0, Math.round(top) - (12 * 24 + 13));
+    });
+    await valueAtLast(shownNames, "A");
+    assert.deepEqual(await valueAtLast(coveredKeys, []), []);
+
     const bar = "position: fixed; left: 620px; top: 120px; width: 260px; height: 190px";
     const save = '<button id="save" style="margin-left: 460px">Save</button>';
     const space = '<div style="height: 1000px"></div>';
@@ -478,6 +496,8 @@ suite("callouts", { concurrency: 4 }, () => {
     await person.sees("Before a menu opens");
     const [card] = (await seen(person)).cards;
     assert.ok(card);
+    // Why: until the page rests, the callouts are placed anew in any case.
+    await setTimeout(500);
     await page.evaluate(({ x, y }) => {
       const entry = document.createElement("button");
       entry.textContent = "Entry";

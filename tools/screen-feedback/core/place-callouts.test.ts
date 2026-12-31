@@ -67,7 +67,7 @@ test("a badge is better than a line across the page", () => {
     return kindsOf(placeCallouts({ window, callouts, taken: [], content: content.flat() }));
   };
   assert.deepEqual(kindsBetween(0), ["card"]);
-  assert.deepEqual(kindsBetween(5), ["badge"]);
+  assert.deepEqual(kindsBetween(4), ["badge"]);
 });
 
 test("in a narrow place a card stands at the edge, below others or not at all", () => {
@@ -86,6 +86,17 @@ test("in a narrow place a card stands at the edge, below others or not at all", 
   const [upper, lower] = placesIn(700, button(20, 300), button(20, 310));
   assert.ok(upper?.is === "card" && lower?.is === "card");
   assert.equal(lower.box.y, upper.box.y + card.height + 8);
+});
+
+test("a card goes below what is in its way", () => {
+  const content = [
+    { x: 300, y: 0, width: 290, height: 800 },
+    { x: 715, y: 330, width: 300, height: 100 },
+  ];
+  const callouts = at(button(600, 400));
+  const [place] = placeCallouts({ window, callouts, taken: [], content }).values();
+  assert.ok(place?.is === "card");
+  assert.deepEqual([place.box.x, place.box.y], [722, 438]);
 });
 
 test("a badge stands beside its thing when that hides nothing, else on its corner", () => {
