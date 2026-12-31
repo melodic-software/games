@@ -99,6 +99,55 @@ test("a card goes below what is in its way", () => {
   assert.deepEqual([place.box.x, place.box.y], [722, 438]);
 });
 
+test("a badge leaves the words of its own thing in view, also between small keys", () => {
+  // Why: these are the keys "Sort" and "Print" of a page in a window of a phone, with the text above them.
+  const sort = { x: 16, y: 135, width: 55, height: 30 };
+  const print = { x: 79, y: 135, width: 59, height: 30 };
+  const [ofSort, ofPrint] = [
+    { x: 27, y: 139, width: 33, height: 21 },
+    { x: 90, y: 139, width: 37, height: 21 },
+  ];
+  const text = { x: 16, y: 97, width: 217, height: 19 };
+  const table = { x: 17, y: 182, width: 326, height: 330 };
+  const readable = [ofSort, ofPrint, text, table];
+  const keys = [sort, print].map((key) => ({ ...key, isFrame: true }));
+  const badgeOn = (target: Box, size: number, more: readonly Box[] = []): Box => {
+    const [place] = placeCallouts({
+      window: { width: size, height: 740 },
+      callouts: [{ id: "A", target, card: undefined }],
+      taken: [],
+      content: [...keys, ...readable, ...more],
+    }).values();
+    assert.ok(place?.is === "badge");
+    return { ...place.at, width: badgeSize, height: badgeSize };
+  };
+  for (const target of [sort, print, text]) {
+    const badge = badgeOn(target, 360);
+    assert.ok(
+      readable.every((one) => isApart(badge, one)),
+      JSON.stringify(badge),
+    );
+  }
+  assert.ok(isApart(badgeOn(sort, 360), print), "it would seem to belong to the next key");
+  const around = [
+    { x: 0, y: 0, width: 360, height: 134 },
+    { x: 0, y: 166, width: 360, height: 574 },
+    { x: 72, y: 134, width: 288, height: 32 },
+    { x: 0, y: 134, width: 15, height: 32 },
+  ];
+  assert.ok(isApart(badgeOn(sort, 360, around), ofSort), "without any room");
+  const [words, picture] = [
+    { x: 0, y: 100, width: 360, height: 30 },
+    { x: 0, y: 170, width: 360, height: 570 },
+  ];
+  const wall = { x: 72, y: 130, width: 288, height: 40 };
+  const badge = badgeOn(sort, 360, [words, picture, wall, { ...wall, x: 0, width: 15 }]);
+  assert.ok(
+    [words, wall].every((one) => isApart(badge, one)),
+    "better a small part of a picture",
+  );
+});
+
 test("a badge stands beside its thing when that hides nothing, else on its corner", () => {
   const target = button(600, 400);
   const keys = [
@@ -112,7 +161,7 @@ test("a badge stands beside its thing when that hides nothing, else on its corne
   };
   assert.deepEqual(badgeWith(), { x: 694, y: 403 });
   const both = [button(692, 400), button(508, 400)];
-  assert.deepEqual(badgeWith(...both), { x: 678, y: 388 });
+  assert.deepEqual(badgeWith(...both), { x: 664, y: 388 });
 });
 
 test("while the page moves, callouts go along, and those that would leave are counted", () => {
@@ -214,6 +263,16 @@ function changesOrder(one: readonly [Point, Point], other: readonly [Point, Poin
   const [first, last] = [from, to].map((x) => heightAt(one, x) - heightAt(other, x));
   return from < to && (first ?? 0) * (last ?? 0) < 0;
 }
+const sizeOfBadge = { width: badgeSize, height: badgeSize };
+function shared(one: Box, other: Box): Box {
+  const [x, y] = [Math.max(one.x, other.x), Math.max(one.y, other.y)];
+  return {
+    x,
+    y,
+    width: Math.min(one.x + one.width, other.x + other.width) - x,
+    height: Math.min(one.y + one.height, other.y + other.height) - y,
+  };
+}
 const isInside = ({ width, height }: typeof window, box: Box): boolean =>
   box.x >= 0 && box.y >= 0 && box.x + box.width <= width && box.y + box.height <= height;
 const pairsOf = <One>(all: readonly One[]): [One, One][] =>
@@ -244,6 +303,16 @@ test("on any page cards and lines keep apart, stand in order and stay in the win
         place.is === "badge" ? [{ ...place.at, width: badgeSize, height: badgeSize }] : [],
       );
       const standing = [...shown.map(({ box }) => box), ...badges];
+      for (const { id, target } of callouts) {
+        const place = places.get(id);
+        const words = place?.is === "badge" ? content.filter((one) => !isApart(one, target)) : [];
+        const own = words.map((one) => shared(one, target));
+        const badge = { x: 0, y: 0, ...(place?.is === "badge" && place.at), ...sizeOfBadge };
+        assert.ok(
+          own.every((one) => isApart(badge, one)),
+          "a badge hides the words of its thing",
+        );
+      }
       assert.ok(standing.every((box) => isInside(size, box)));
       assert.ok(pairsOf(standing).every(([one, other]) => isApart(one, other)));
       assert.ok(standing.every((box) => taken.every((one) => isApart(box, one))));

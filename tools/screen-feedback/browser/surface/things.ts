@@ -1,3 +1,4 @@
+import type { Content } from "../../core/place-callouts.ts";
 import type { Point } from "../../core/shapes.ts";
 
 /** What a browser draws as one picture, so a place in it is only a point. */
@@ -130,20 +131,23 @@ function onPage(element: Element): Element {
 const hangsOut = ({ scrollWidth, clientWidth, scrollHeight, clientHeight }: Element): boolean =>
   scrollWidth > clientWidth || scrollHeight > clientHeight;
 
+interface ContentBox extends DOMRect {
+  isFrame?: boolean;
+}
 /**
  * The boxes of what a person can read or press in the window now, also where the tool covers it. This
  * reads the page, so it is for when the page stands still. It does not know a thing without words,
  * picture or role that only a script makes a key.
  */
-export function contentInWindow(host: Element): DOMRect[] {
-  const boxes: DOMRect[] = [];
+export function contentInWindow(host: Element): Content[] {
+  const boxes: ContentBox[] = [];
   const looked = new Set<Element>([host]);
   const passedOver = new Set<Element>();
   const others = new Set<Element>();
   const words = new Range();
-  function add(box: DOMRect, around: Element): void {
+  function add(box: DOMRect, around: Element): ContentBox | undefined {
     if (box.width === 0 || !isInWindow(box)) {
-      return;
+      return undefined;
     }
     const [left, top] = [Math.max(box.left, 0), Math.max(box.top, 0)];
     const [width, height] = [
@@ -160,9 +164,7 @@ export function contentInWindow(host: Element): DOMRect[] {
       others.add(seen);
       return false;
     });
-    if (isSeen) {
-      boxes.push(box);
-    }
+    return isSeen ? boxes[boxes.push(box) - 1] : undefined;
   }
   function look(element: Element): void {
     if (looked.has(element)) {
@@ -175,11 +177,13 @@ export function contentInWindow(host: Element): DOMRect[] {
       passedOver.add(element);
       return;
     }
-    if (element.matches(controls) || isClosed(element)) {
-      add(box, element);
-    }
+    const own = element.matches(controls) || isClosed(element) ? add(box, element) : undefined;
+    const countBefore = boxes.length;
     if (!element.matches(`${fields}, ${drawn}`)) {
       lookInto(element);
+    }
+    if (own && boxes.length > countBefore) {
+      own.isFrame = true;
     }
   }
   function lookInto(around: Element): void {

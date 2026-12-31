@@ -222,10 +222,6 @@
 .desk:not([data-folded]) .name {
   flex-basis: 100%;
 }
-/* Why: the name has the width of what it says, so without room for it the keys go below. */
-.desk[data-folded] .name {
-  flex-basis: auto;
-}
 .desk[data-folded] .presence {
   flex: none;
   max-width: min(17em, 100%);

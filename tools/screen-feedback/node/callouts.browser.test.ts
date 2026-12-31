@@ -744,6 +744,71 @@ suite("callouts", { concurrency: 4 }, () => {
     },
   );
 
+  test("a badge leaves the words of its thing in view in any window", inBrowser, async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const { page, person, explain } = await stageAt(cleanUp, "/next");
+    await person.press("Fold");
+    const keys = ["Sort", "Print", "A"].map((name) => `<button id="${name}">${name}</button>`);
+    await page.evaluate(
+      (html) => {
+        document.body.innerHTML = html;
+      },
+      `<style>body { margin: 16px; font: 16px sans-serif } p { margin: 0 0 8px }
+      div { display: flex; gap: 8px } button { font: inherit; padding: 2px 10px }
+      .small button { font-size: 10px; padding: 0 2px }</style>
+      <p id="text">Ten parcels are on the belt today, and two of them are late.</p>
+      <div>${keys.join("")}</div><p id="below">The list of all of them in the order in which they came.</p>`,
+    );
+    await explain(...["#Sort", "#Print", "#A", "#text"].map((selector) => about(selector)));
+    const wordsOfThings = () =>
+      page.evaluate(() =>
+        ["#Sort", "#Print", "#A", "#text", "#below"].map((selector) => {
+          const words = new Range();
+          words.selectNodeContents(document.querySelector(selector) as Element);
+          const { x, y, width, height } = words.getBoundingClientRect();
+          return { x, y, width, height };
+        }),
+      );
+    for (const size of ["", "small"]) {
+      await page.evaluate((name) => {
+        document.body.className = name;
+      }, size);
+      for (const width of [360, 390, 768, 1280]) {
+        await page.setViewportSize({ width, height: 740 });
+        const hidden = async () => {
+          const [words, { badges }] = [await wordsOfThings(), await seen(person)];
+          // Why: between small keys there is not always room beside all words of the page.
+          const inView = size === "" ? words : words.slice(0, -1);
+          return badges.filter((badge) => inView.some((one) => !isApart(badge, one)));
+        };
+        assert.deepEqual(await valueAtLast(hidden, []), [], `${size} ${width}`);
+        const count = async () => (await seen(person)).count;
+        assert.equal(await valueAtLast(count, ""), "", `${size} ${width}`);
+      }
+    }
+  });
+
+  test("an opened card makes room for a number that grows", inBrowser, async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const { page, person, explain } = await stageAt(cleanUp, "/next", { width: 360, height: 740 });
+    await page.evaluate(() => {
+      document.body.innerHTML = `<style>body { margin: 0 } canvas { display: block; width: 100%; height: 600px }</style>
+        <b id="score">Score 0</b><canvas></canvas>`;
+    });
+    await explain(about("#score"));
+    await person.press("Callout A");
+    await person.sees("About #score");
+    const isInView = async () => {
+      const score = await page.locator("#score").boundingBox();
+      const { cards, badges } = await seen(person);
+      return score !== null && [...cards, ...badges].every((one) => isApart(one, score));
+    };
+    assert.equal(await valueAtLast(isInView, true), true);
+    await page.locator("#score").evaluate((score) => score.replaceChildren("Score 1,000,000"));
+    await setTimeout(300);
+    assert.equal(await valueAtLast(isInView, true), true, "after it has grown");
+  });
+
   test("each callout can be reached and read, also one without a place", inBrowser, async () => {
     await using cleanUp = new AsyncDisposableStack();
     const { page, person, explain } = await stageAt(cleanUp, "/next");

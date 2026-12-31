@@ -9,6 +9,11 @@ import { minutesPass } from "./fixtures/minutes-pass.ts";
 import { type Person, personAt } from "./fixtures/person.ts";
 import { valueAtLast } from "./fixtures/value-at-last.ts";
 
+const isStateCut = (person: Person): Promise<boolean> =>
+  person.look((root) => {
+    const state = root.querySelector(".presence-says > :first-child");
+    return !state || state.scrollWidth > state.clientWidth;
+  });
 const textsOnOtherControls = (person: Person): Promise<string[]> =>
   person.look((root) => {
     const controls = "button, a, summary, input, select, textarea, [tabindex]";
@@ -56,7 +61,7 @@ const textsOnOtherControls = (person: Person): Promise<string[]> =>
     return found;
   });
 
-const widths = [360, 390, 768, 1280];
+const widths = [360, 390, 500, 768, 1280];
 const schemes = ["light", "dark"] as const;
 type AgentState = AgentNow["is"] | "lost";
 
@@ -68,11 +73,17 @@ test("no text of the tool lies on another control, whatever the agent does", {
   const { open, ask, kill } = await openWholeLoop(cleanUp);
   const page = await open("/page");
   const person = await personAt(page);
+  const callouts = ["h1", "#save", "#nowhere"].map((selector) => ({
+    selector,
+    words: "This is too small for a finger, and people miss it.",
+    recommendation: {
+      verdict: "Make it larger",
+      evidence: [{ label: "Measurement", words: "24 px high", links: [] }],
+    },
+  }));
   let batch = "";
-  const states: Readonly<
-    Record<AgentState, readonly [string, () => Promise<unknown> | undefined]>
-  > = {
-    away: ["No agent is listening", () => undefined],
+  const states: Readonly<Record<AgentState, readonly [string, () => Promise<unknown>]>> = {
+    away: ["No agent is listening", () => ask({ word: "explain", callouts })],
     listens: [
       "Agent is listening",
       async () => {
@@ -117,6 +128,9 @@ test("no text of the tool lies on another control, whatever the agent does", {
         ] as const) {
           await person.press(step);
           const now = await valueAtLast(() => textsOnOtherControls(person), []);
+          if (await isStateCut(person)) {
+            now.push(`"${words}" is cut`);
+          }
           found.push(...now.map((one) => `${state}, ${width}, ${colorScheme}, ${look}: ${one}`));
         }
       }

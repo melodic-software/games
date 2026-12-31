@@ -13,6 +13,7 @@ import type { Callout } from "#core/generated/feedback-log.ts";
 import {
   badgeSize,
   type CalloutPlace,
+  type Content,
   isClearlyOver,
   isTouching,
   moveCallouts,
@@ -44,6 +45,8 @@ interface Opened {
   readonly id: string;
   readonly right?: number;
   readonly down?: number;
+  // Why: a thing as large as the window leaves no place beside it.
+  readonly isOnThing?: boolean;
   readonly search?: "going" | "failed";
 }
 
@@ -128,7 +131,7 @@ export function openCallouts({ host, panel, comment, goTo, moved }: Given) {
   let opened: Opened | undefined;
   let layout = "";
   let away: readonly Shown[] = [];
-  let content: readonly Box[] = [];
+  let content: readonly Content[] = [];
   let atRest: {
     readonly now: ReadonlyMap<string, CalloutPlace>;
     readonly targets: ReadonlyMap<string, Box>;
@@ -303,11 +306,13 @@ export function openCallouts({ host, panel, comment, goTo, moved }: Given) {
     if (
       right === undefined ||
       isOver(panels) ||
+      (isOver([target]) && !opened?.isOnThing) ||
       (isOver(content) && freePlace(card, target, panels))
     ) {
       placeFreely(card, target, panels);
       const { x, y } = boxOf(card);
-      opened = { id: callout.id, right: x - target.x, down: y - target.y };
+      const isOnThing = isOver([target]);
+      opened = { id: callout.id, right: x - target.x, down: y - target.y, isOnThing };
     }
   }
   function troubleOf(one: Shown): string | undefined {

@@ -8,11 +8,15 @@ export interface CalloutToPlace {
   /** Undefined: the person has made it small. */
   readonly card: Size | undefined;
 }
+/** What a person reads or presses. A frame is a key with words: those must stay in view, its edge need not. */
+export interface Content extends Box {
+  readonly isFrame?: boolean;
+}
 interface Surroundings {
   readonly window: Size;
   readonly callouts: readonly CalloutToPlace[];
   readonly taken: readonly Box[];
-  readonly content: readonly Box[];
+  readonly content: readonly Content[];
 }
 type Line = readonly [Point, Point];
 interface Card {
@@ -226,28 +230,86 @@ function cardsFromBottom({ window, callouts, taken, content }: InWindow): OnSide
 
 interface Taken {
   readonly used: readonly Box[];
-  readonly content: readonly Box[];
+  readonly content: readonly Content[];
+  readonly targets: readonly Box[];
 }
-function badgeAt(target: Box, window: Size, { used, content }: Taken): Point | undefined {
+const boxOfBadge = ({ x, y }: Point): Box => ({ x, y, width: badgeSize, height: badgeSize });
+// Why: the edge of a badge lies around it.
+const badgeEdge = 2;
+const farOver = badgeSize / 2;
+const mostSteps = 40;
+const stepsBetween = (from: number, to: number, step: number): number[] =>
+  Array.from({ length: Math.floor((to - from) / step) + 1 }, (_, at) => from + at * step);
+
+// Why: on the edge of a thing a badge is as near as beside it, and there can be room only there.
+function placesAround(target: Box, corner: Point): Point[] {
+  const least = apart + badgeSize;
+  const [left, top] = [target.x - least, target.y - least];
+  const [right, bottom] = [rightOf(target) + apart, bottomOf(target) + apart];
+  const along = (from: number, to: number): number[] =>
+    stepsBetween(from, to, Math.max(apart, (to - from) / mostSteps));
+  const over = stepsBetween(0, apart + farOver, apart);
+  return [
+    corner,
+    ...along(left, right).flatMap((x) =>
+      over.flatMap((far) => [
+        { x, y: top + far },
+        { x, y: bottom - far },
+      ]),
+    ),
+    ...along(top, bottom).flatMap((y) =>
+      over.flatMap((far) => [
+        { x: left + far, y },
+        { x: right - far, y },
+      ]),
+    ),
+  ].toSorted((one, other) => lengthOf([one, corner]) - lengthOf([other, corner]));
+}
+function badgeAt(target: Box, window: Size, { used, content, targets }: Taken): Point | undefined {
   const [mostAcross, mostDown] = [window.width - badgeSize, window.height - badgeSize];
   const corner = {
     x: within(rightOf(target) - badgeSize / 2, 0, mostAcross),
     y: within(target.y - badgeSize / 2, 0, mostDown),
   };
   const middle = within(middleOf(target) - badgeSize / 2, 0, mostDown);
-  const outside = [
+  const beside = [
     { x: rightOf(target) + apart, y: middle },
     { x: target.x - apart - badgeSize, y: middle },
   ];
-  const inLine = Array.from({ length: Math.ceil(window.width / badgeSize) }, (_, step) => step)
+  const inLine = stepsBetween(0, Math.ceil(window.width / badgeSize), 1)
     .flatMap((step) => [-step, step])
-    .map((step) => ({ x: corner.x + step * (badgeSize + 2), y: corner.y }));
-  const isFree = (at: Point, others: readonly Box[]): boolean => {
-    const badge = { ...at, width: badgeSize, height: badgeSize };
-    return at.x >= 0 && at.x <= mostAcross && !others.some((one) => isTouching(one, badge));
-  };
+    .map((step) => ({ x: corner.x + step * (badgeSize + badgeEdge), y: corner.y }));
+  const isOwn = (one: Box): boolean => isTouching(one, target);
+  const close = content.filter((one) => isTouching(one, target, 2 * badgeSize));
+  const readable = close.filter((one) => !one.isFrame);
+  const isFreeOf = (inTheWay: readonly Box[], at: Point, room = badgeEdge): boolean =>
+    !inTheWay.some((one) => isTouching(one, boxOfBadge(at), room));
+  const mayStand = (at: Point): boolean =>
+    at.x >= 0 &&
+    at.y >= 0 &&
+    at.x <= mostAcross &&
+    at.y <= mostDown &&
+    isFreeOf(used, at, 0) &&
+    isFreeOf(readable.filter(isOwn), at);
+  const near = [...beside, ...placesAround(target, corner)].filter(mayStand);
+  // Why: a badge on the edge of another key would seem to belong to that one.
+  const others = close.filter((one) => !(one.isFrame && isOwn(one)));
+  const pointedAt = readable.filter((one) => targets.some((other) => isTouching(one, other)));
+  // Why: of a picture that is large a badge hides little, and of a word nearly all.
+  const hides = (at: Point, boxes: readonly Box[]): number =>
+    boxes.reduce((sum, one) => sum + sharedBy(boxOfBadge(at), one) / (one.width * one.height), 0);
+  const leastHiding = (): Point | undefined =>
+    near.toSorted(
+      (one, other) =>
+        hides(one, pointedAt) - hides(other, pointedAt) ||
+        hides(one, readable) - hides(other, readable),
+    )[0];
   return (
-    outside.find((at) => isFree(at, [...used, ...content])) ?? inLine.find((at) => isFree(at, used))
+    near.find((at) => isFreeOf(close, at)) ??
+    near.find((at) => isFreeOf(others, at)) ??
+    near.find((at) => isFreeOf(readable, at)) ??
+    leastHiding() ??
+    inLine.find(mayStand)
   );
 }
 
@@ -286,9 +348,10 @@ export function placeCallouts(given: Surroundings): ReadonlyMap<string, CalloutP
     places.set(id, { is: "card", box, line });
     used.push(box);
   }
+  const targets = visible.map(({ target }) => target);
   for (const { id, target } of visible) {
-    const at =
-      places.get(id)?.is === "away" ? badgeAt(target, window, { used, content }) : undefined;
+    const isLeft = places.get(id)?.is === "away";
+    const at = isLeft ? badgeAt(target, window, { used, content, targets }) : undefined;
     if (at) {
       places.set(id, { is: "badge", at });
       used.push({ ...at, width: badgeSize, height: badgeSize });
