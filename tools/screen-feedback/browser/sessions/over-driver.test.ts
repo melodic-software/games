@@ -12,9 +12,7 @@ test("what an older version asked for does not count for the newer one in the sa
   t.mock.timers.enable({ apis: ["setTimeout"] });
   const names = { ask: "askInTest", hear: "hearInTest", world: "" };
   const asked: FromDocument[] = [];
-  Object.assign(globalThis, {
-    [names.ask]: (text: string) => asked.push(JSON.parse(text)),
-  });
+  Object.assign(globalThis, { [names.ask]: (text: string) => asked.push(JSON.parse(text)) });
   const tell = (told: ToDocument): unknown =>
     Reflect.get(globalThis, names.hear)(JSON.stringify(told));
   const isDone = (index: number): void => {
@@ -59,9 +57,7 @@ test("a program that is gone is noticed in time, and a hidden page asks nothing"
   const document = showPage("visible");
   const names = { ask: "askInTest", hear: "hearInTest", world: "" };
   const asked: FromDocument[] = [];
-  Object.assign(globalThis, {
-    [names.ask]: (text: string) => asked.push(JSON.parse(text)),
-  });
+  Object.assign(globalThis, { [names.ask]: (text: string) => asked.push(JSON.parse(text)) });
   const connections: boolean[] = [];
   const session = sessionOverDriver(names, {
     version: 1,
@@ -106,9 +102,7 @@ test("a tool counts from the click on, and no older answer brings another back",
   showPage("visible");
   const names = { ask: "askInTest", hear: "hearInTest", world: "" };
   const asked: FromDocument[] = [];
-  Object.assign(globalThis, {
-    [names.ask]: (text: string) => asked.push(JSON.parse(text)),
-  });
+  Object.assign(globalThis, { [names.ask]: (text: string) => asked.push(JSON.parse(text)) });
   const tell = (told: ToDocument): unknown =>
     Reflect.get(globalThis, names.hear)(JSON.stringify(told));
   const session = sessionOverDriver(names, {

@@ -42,12 +42,7 @@ function busyWith({ comment, messages }: Thread): Busy[] {
   switch (statusOf({ comment, messages })) {
     case "in-progress":
       return newest
-        ? [
-            {
-              at: newest.item.created,
-              step: { words: wordsOf(newest.item), comment: comment.id },
-            },
-          ]
+        ? [{ at: newest.item.created, step: { words: wordsOf(newest.item), comment: comment.id } }]
         : [];
     case "read":
       return newest?.by === "person" ? [{ at: newest.readAt ?? "" }] : [];

@@ -27,11 +27,10 @@ export async function* readFromPage(
   let left = bytes;
   try {
     for (let isOver = false; !isOver; ) {
-      const piece = await protocol.send<{
-        data: string;
-        eof: boolean;
-        base64Encoded?: boolean;
-      }>("IO.read", { handle, size: pieceBytes });
+      const piece = await protocol.send<{ data: string; eof: boolean; base64Encoded?: boolean }>(
+        "IO.read",
+        { handle, size: pieceBytes },
+      );
       const content = Buffer.from(piece.data, piece.base64Encoded ? "base64" : "utf8");
       left -= content.length;
       isOver = piece.eof;

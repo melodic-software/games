@@ -8,12 +8,7 @@ import { withoutTyped } from "./mask.ts";
 import { messageWithoutContent } from "./page-error.ts";
 
 const textOf = (letters: string, minLength: number, maxLength: number) =>
-  fc.string({
-    unit: fc.constantFrom(...letters),
-    minLength,
-    maxLength,
-    size: "max",
-  });
+  fc.string({ unit: fc.constantFrom(...letters), minLength, maxLength, size: "max" });
 const lower = "abcdefghijklmnopqrstuvwxyz";
 const upper = lower.toUpperCase();
 const digits = "0123456789";
