@@ -131,7 +131,7 @@ export async function runStreamProbe(
 }
 
 export async function createNeutralTempDir(
-  prefix = "agent-runner-probe-",
+  prefix = "headless-agent-probe-",
 ): Promise<NeutralTempDir> {
   const dir = await mkdtemp(join(tmpdir(), prefix));
   await chmod(dir, 0o700);
@@ -150,7 +150,7 @@ export async function materializeIsolationSettings(
   if (iso === undefined) {
     return { envOverlay: {}, cleanup: async () => {} };
   }
-  const temp = await createNeutralTempDir("agent-runner-iso-");
+  const temp = await createNeutralTempDir("headless-agent-iso-");
   const filePath = join(temp.dir, "settings.json");
   try {
     await writeFile(filePath, `${JSON.stringify(iso.content, null, 2)}\n`, {

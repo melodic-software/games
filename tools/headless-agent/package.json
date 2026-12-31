@@ -1,5 +1,5 @@
 {
-  "name": "@melodic-software/agent-runner",
+  "name": "@melodic-software/headless-agent",
   "version": "0.0.0",
   "private": true,
   "type": "module",

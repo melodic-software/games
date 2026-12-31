@@ -13,21 +13,21 @@ import {
 } from "./config-loader.ts";
 
 test("resolveTrustedConfigPath ignores relative XDG_CONFIG_HOME and rejects implicit policy inside workspace trust root", async () => {
-  const defaultPath = join(homedir(), ".config", "agent-runner", "config.json");
+  const defaultPath = join(homedir(), ".config", "headless-agent", "config.json");
   assert.equal(resolveTrustedConfigPath({ XDG_CONFIG_HOME: "." }), defaultPath);
   assert.equal(resolveTrustedConfigPath({ XDG_CONFIG_HOME: "./xdg" }), defaultPath);
   assert.equal(resolveTrustedConfigPath({ XDG_CONFIG_HOME: "relative/config" }), defaultPath);
   assert.equal(
     resolveTrustedConfigPath({ XDG_CONFIG_HOME: "/etc/custom-xdg" }),
-    join("/etc/custom-xdg", "agent-runner", "config.json"),
+    join("/etc/custom-xdg", "headless-agent", "config.json"),
   );
 
-  const root = await mkdtemp(join(tmpdir(), "agent-runner-xdg-trust-"));
+  const root = await mkdtemp(join(tmpdir(), "headless-agent-xdg-trust-"));
   try {
     const workspace = join(root, "repo");
     const insideXdg = join(workspace, ".xdg");
-    await mkdir(join(insideXdg, "agent-runner"), { recursive: true });
-    const policyFile = join(insideXdg, "agent-runner", "config.json");
+    await mkdir(join(insideXdg, "headless-agent"), { recursive: true });
+    const policyFile = join(insideXdg, "headless-agent", "config.json");
     await writeFile(policyFile, JSON.stringify({ allowUnsandboxed: true }), "utf8");
 
     await assert.rejects(
@@ -43,7 +43,7 @@ test("resolveTrustedConfigPath ignores relative XDG_CONFIG_HOME and rejects impl
 });
 
 test("loadUntrustedRepoConfigFile blocks symlinks outside cwd, non-files, oversized files, and malformed JSON", async () => {
-  const root = await mkdtemp(join(tmpdir(), "agent-runner-loader-"));
+  const root = await mkdtemp(join(tmpdir(), "headless-agent-loader-"));
   try {
     const workspace = join(root, "workspace");
     const outsideSecret = join(root, "outside-secret.json");
@@ -61,7 +61,7 @@ test("loadUntrustedRepoConfigFile blocks symlinks outside cwd, non-files, oversi
     assert.equal(missing.raw, undefined);
     assert.equal(missing.warning, undefined);
 
-    const repoConfigPath = join(workspace, ".agent-runner.json");
+    const repoConfigPath = join(workspace, ".headless-agent.json");
     await symlink(outsideSecret, repoConfigPath);
     const symlinkRes = await loadUntrustedRepoConfigFile(workspace);
     assert.equal(symlinkRes.raw, undefined);

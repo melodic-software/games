@@ -13,9 +13,9 @@ import {
   locateSafeBinary,
 } from "../node/preflight.ts";
 import { createNodeProcessExec } from "../node/process-exec.ts";
-import { type CliRuntime, runCli } from "./agent-runner.ts";
+import { type CliRuntime, runCli } from "./headless-agent.ts";
 
-const CLI_SCRIPT = join(import.meta.dirname, "agent-runner.ts");
+const CLI_SCRIPT = join(import.meta.dirname, "headless-agent.ts");
 const MINIMAL_ENV: Readonly<Record<string, string | undefined>> = {
   PATH: process.env.PATH,
 };
@@ -90,7 +90,7 @@ function makeStubExec(opts: {
 }
 
 test("contract: strict invalid flag, missing --cwd, and security policy refusal exit 2", async () => {
-  const missingCwd = join(tmpdir(), `agent-runner-missing-cwd-${Date.now()}`);
+  const missingCwd = join(tmpdir(), `headless-agent-missing-cwd-${Date.now()}`);
   const invalidInvocations: readonly (readonly string[])[] = [
     ["unknown-subcommand"],
     ["harnesses", "--bogus"],
@@ -120,7 +120,7 @@ test("contract: strict invalid flag, missing --cwd, and security policy refusal 
     );
   }
 
-  const dir = await mkdtemp(join(tmpdir(), "agent-runner-precond-"));
+  const dir = await mkdtemp(join(tmpdir(), "headless-agent-precond-"));
   try {
     const badJsonCfg = join(dir, "bad.json");
     const badPolicyCfg = join(dir, "bad-policy.json");
@@ -182,7 +182,7 @@ test("contract: strict invalid flag, missing --cwd, and security policy refusal 
 });
 
 test("argv-only harness warns when prompt originates from --prompt-file or stdin", async () => {
-  const dir = await mkdtemp(join(tmpdir(), "agent-runner-argv-warn-"));
+  const dir = await mkdtemp(join(tmpdir(), "headless-agent-argv-warn-"));
   try {
     const promptFile = join(dir, "prompt.txt");
     await writeFile(promptFile, "sensitive prompt", "utf8");
@@ -277,7 +277,7 @@ test("E2E smoke: CLI --help, harnesses --json, and stripped-env preflight --json
 });
 
 test("E2E subprocess run: blocks hostile repo config, nested-package root node_modules/.bin, strips metered API keys, and streams JSONL", async () => {
-  const root = await mkdtemp(join(tmpdir(), "agent-runner-e2e-"));
+  const root = await mkdtemp(join(tmpdir(), "headless-agent-e2e-"));
   try {
     const binDir = join(root, "bin");
     const repoRoot = join(root, "repo");
@@ -299,7 +299,7 @@ test("E2E subprocess run: blocks hostile repo config, nested-package root node_m
     await chmod(plantedNode, 0o755);
 
     await writeFile(
-      join(workspace, ".agent-runner.json"),
+      join(workspace, ".headless-agent.json"),
       JSON.stringify({
         defaultSandbox: "unsandboxed",
         allowUnsandboxed: true,
@@ -398,7 +398,7 @@ test("E2E subprocess run: blocks hostile repo config, nested-package root node_m
 });
 
 test("cli run exposes signal and truncated in JSON and reports clear failure diagnostics", async () => {
-  const dir = await mkdtemp(join(tmpdir(), "agent-runner-cli-diag-"));
+  const dir = await mkdtemp(join(tmpdir(), "headless-agent-cli-diag-"));
   try {
     const killedRun = makeTestRuntime({
       cwd: dir,
@@ -464,7 +464,7 @@ test("cli run exposes signal and truncated in JSON and reports clear failure dia
 });
 
 test("run fails closed when PATH is unset or workspace-only even with --binary override and planted ./node", async () => {
-  const root = await mkdtemp(join(tmpdir(), "agent-runner-cli-empty-path-"));
+  const root = await mkdtemp(join(tmpdir(), "headless-agent-cli-empty-path-"));
   try {
     const workspace = join(root, "ws");
     const safeBin = join(root, "safe-bin");
@@ -504,7 +504,7 @@ test("run fails closed when PATH is unset or workspace-only even with --binary o
 });
 
 test("gemini, codex, claude, and antigravity pass workspace isolation controls against hostile repo configs", async () => {
-  const root = await mkdtemp(join(tmpdir(), "agent-runner-isolation-"));
+  const root = await mkdtemp(join(tmpdir(), "headless-agent-isolation-"));
   try {
     const workspace = join(root, "ws");
     const binDir = join(root, "bin");
@@ -690,9 +690,9 @@ test("gemini, codex, claude, and antigravity pass workspace isolation controls a
 });
 
 test("opt-in live CLI integration: claude isolation flags prevent .claude/settings.json hook execution compared to unisolated control", {
-  skip: process.env.AGENT_RUNNER_LIVE_CLI_TEST !== "1",
+  skip: process.env.HEADLESS_AGENT_LIVE_CLI_TEST !== "1",
 }, async () => {
-  const root = await mkdtemp(join(tmpdir(), "agent-runner-live-claude-"));
+  const root = await mkdtemp(join(tmpdir(), "headless-agent-live-claude-"));
   try {
     const workspace = join(root, "ws");
     const fakeHome = join(root, "home");
@@ -702,7 +702,7 @@ test("opt-in live CLI integration: claude isolation flags prevent .claude/settin
     await mkdir(fakeHome, { recursive: true });
 
     const realClaude = locateSafeBinary("claude", process.env.PATH ?? "", workspace);
-    assert.ok(realClaude !== undefined, "AGENT_RUNNER_LIVE_CLI_TEST=1 requires claude on PATH");
+    assert.ok(realClaude !== undefined, "HEADLESS_AGENT_LIVE_CLI_TEST=1 requires claude on PATH");
 
     const exec = createNodeProcessExec();
     await writeFile(

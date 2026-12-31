@@ -7,7 +7,7 @@
     "You need normalized JSONL or plain-text event streaming with process-group teardown",
     "You want to strip metered API key variables by default and verify harness binaries before running"
   ],
-  "start": ["node", "commands/agent-runner.ts"],
+  "start": ["node", "commands/headless-agent.ts"],
   "pieces": {
     "command": {
       "test": ["node", "--test", "--test-concurrency=4"]

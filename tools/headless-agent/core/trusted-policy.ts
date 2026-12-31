@@ -30,7 +30,7 @@ const ALLOWED_TRUSTED_KEYS: ReadonlySet<string> = new Set([
 ]);
 
 export const defaultTrustedPolicy = (): TrustedPolicy => ({
-  format: "agent-runner-policy",
+  format: "headless-agent-policy",
   version: 1,
   defaultHarness: "codex",
   defaultTimeoutSeconds: DEFAULT_TIMEOUT_SECONDS,
@@ -95,8 +95,8 @@ function readTrustedHarness(doc: Record<string, unknown>, fallback: string): str
       throw new PreconditionError(`unknown trusted policy key "${key}"`);
     }
   }
-  if (doc.format !== undefined && doc.format !== "agent-runner-policy") {
-    throw new PreconditionError('policy format must be "agent-runner-policy"');
+  if (doc.format !== undefined && doc.format !== "headless-agent-policy") {
+    throw new PreconditionError('policy format must be "headless-agent-policy"');
   }
   if (doc.version !== undefined && doc.version !== 1) {
     throw new PreconditionError("policy version must be 1");
@@ -109,7 +109,7 @@ function readTrustedHarness(doc: Record<string, unknown>, fallback: string): str
 }
 
 export function parseTrustedPolicy(raw: unknown): TrustedPolicy {
-  const doc = requirePlainRecord(raw, "agent-runner policy");
+  const doc = requirePlainRecord(raw, "headless-agent policy");
   const base = defaultTrustedPolicy();
   const defaultHarness = readTrustedHarness(doc, base.defaultHarness);
   const maxTimeoutSeconds = readInt(
@@ -140,7 +140,7 @@ export function parseTrustedPolicy(raw: unknown): TrustedPolicy {
     );
   }
   return {
-    format: "agent-runner-policy",
+    format: "headless-agent-policy",
     version: 1,
     defaultHarness,
     defaultTimeoutSeconds,

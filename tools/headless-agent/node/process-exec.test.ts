@@ -194,7 +194,7 @@ test("process-exec handles missing cwd without misreporting missingBinary, captu
   const missingCwd = await exec.run({
     command: process.execPath,
     args: ["-e", "process.exit(0)"],
-    cwd: join(tmpdir(), `agent-runner-does-not-exist-${Date.now()}`),
+    cwd: join(tmpdir(), `headless-agent-does-not-exist-${Date.now()}`),
     env: MINIMAL_ENV,
     timeoutMs: 5_000,
   });

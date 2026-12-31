@@ -36,7 +36,7 @@ function fakeResult(partial: Partial<ProcessExecResult>): ProcessExecResult {
 }
 
 test("locateSafeBinary blocks directories, non-executables, relative PATH entries, and workspace hijack binaries", async () => {
-  const root = await mkdtemp(join(tmpdir(), "agent-runner-preflight-"));
+  const root = await mkdtemp(join(tmpdir(), "headless-agent-preflight-"));
   try {
     const workspace = join(root, "workspace");
     const safeBin = join(root, "safe-bin");
@@ -86,7 +86,7 @@ test("locateSafeBinary blocks directories, non-executables, relative PATH entrie
 });
 
 test("resolveWorkspaceTrustRoot walks up to outermost .git and blocks root node_modules/.bin from nested package cwd", async () => {
-  const root = await mkdtemp(join(tmpdir(), "agent-runner-nested-root-"));
+  const root = await mkdtemp(join(tmpdir(), "headless-agent-nested-root-"));
   try {
     const repoRoot = join(root, "repo");
     const nestedPkg = join(repoRoot, "packages", "app");
@@ -162,7 +162,7 @@ test("Windows PATHEXT ordering prefers .exe and .cmd before extensionless npm sh
   ]);
   assert.deepEqual(resolveExecutableSuffixes("linux", ".EXE;.CMD"), [""]);
 
-  const root = await mkdtemp(join(tmpdir(), "agent-runner-win32-pathext-"));
+  const root = await mkdtemp(join(tmpdir(), "headless-agent-win32-pathext-"));
   try {
     const binDir = join(root, "npm-bin");
     await mkdir(binDir);
@@ -213,7 +213,7 @@ test("probeHarnessCapability enforces minVersion for gemini isolation and degrad
     assert.ok(formatMissingHarness(missing).includes("Install: "));
   }
 
-  const root = await mkdtemp(join(tmpdir(), "agent-runner-probe-"));
+  const root = await mkdtemp(join(tmpdir(), "headless-agent-probe-"));
   try {
     const binDir = join(root, "bin");
     await mkdir(binDir);
@@ -390,7 +390,7 @@ test("probeHarnessCapability enforces minVersion for gemini isolation and degrad
 });
 
 test("sanitizePath and probes block workspace symlinks to outside interpreters and planted workspace node", async () => {
-  const root = await mkdtemp(join(tmpdir(), "agent-runner-path-safety-"));
+  const root = await mkdtemp(join(tmpdir(), "headless-agent-path-safety-"));
   try {
     const workspace = join(root, "workspace");
     const wsBin = join(workspace, "node_modules", ".bin");
@@ -451,7 +451,7 @@ test("sanitizePath and probes block workspace symlinks to outside interpreters a
 });
 
 test("probes use neutral cwd outside workspace trust root, apply isolationSettingsFile, and emit unverified isolation advisory for antigravity", async () => {
-  const root = await mkdtemp(join(tmpdir(), "agent-runner-probe-cwd-"));
+  const root = await mkdtemp(join(tmpdir(), "headless-agent-probe-cwd-"));
   try {
     const workspace = join(root, "repo");
     const binDir = join(root, "bin");
@@ -549,7 +549,7 @@ test("probes use neutral cwd outside workspace trust root, apply isolationSettin
 });
 
 test("sanitizeEnvWithPath and probes fail closed when PATH is unset or workspace-only so planted ./node cannot run", async () => {
-  const root = await mkdtemp(join(tmpdir(), "agent-runner-empty-path-"));
+  const root = await mkdtemp(join(tmpdir(), "headless-agent-empty-path-"));
   try {
     const workspace = join(root, "ws");
     const safeBin = join(root, "safe-bin");

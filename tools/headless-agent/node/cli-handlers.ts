@@ -40,7 +40,7 @@ export const writeJson = (rt: CliRuntime, payload: unknown): void => {
 };
 
 export const rejectUsage = (rt: CliRuntime, message: string): number => {
-  rt.stderr(`agent-runner: ${message}\n`);
+  rt.stderr(`headless-agent: ${message}\n`);
   return EXIT_PRECONDITION;
 };
 

@@ -414,7 +414,7 @@ test("repo defaultModel is scoped to its target harness and timeout clamping emi
 test("policy schema example, argv prompt size limit, and harness isolation descriptors fail closed", () => {
   const examplePath = join(
     import.meta.dirname,
-    "../schemas/examples/agent-runner-policy.example.json",
+    "../schemas/examples/headless-agent-policy.example.json",
   );
   const parsed = parseTrustedPolicy(JSON.parse(readFileSync(examplePath, "utf8")));
   assert.deepEqual(parsed, defaultTrustedPolicy());

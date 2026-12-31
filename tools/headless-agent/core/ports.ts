@@ -47,7 +47,7 @@ export interface HarnessDescriptor {
 }
 
 export interface TrustedPolicy {
-  readonly format: "agent-runner-policy";
+  readonly format: "headless-agent-policy";
   readonly version: 1;
   readonly defaultHarness: string;
   readonly defaultTimeoutSeconds: number;
