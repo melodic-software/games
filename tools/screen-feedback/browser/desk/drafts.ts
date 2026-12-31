@@ -63,6 +63,7 @@ export function openDrafts({ session, kept, sent, isLost, explain, changed }: Gi
   const deleted = new Set<string>();
   const deletions = new Map<string, Promise<void>>();
   let steps: readonly Step[] = [];
+  let timesBegun = 0;
 
   const isWanted = (item: Comment | Reply): boolean =>
     !deleted.has(item.id) && (isWorthKeeping(item) || (added.has(item.id) && isWorthSending(item)));
@@ -309,7 +310,12 @@ export function openDrafts({ session, kept, sent, isLost, explain, changed }: Gi
       }
       return draft && copies.has(draft.item.id) ? word("write.changedElsewhere") : "";
     },
-    begin,
+    begin(next) {
+      begin(next);
+      timesBegun += 1;
+      changed();
+    },
+    timesBegun: () => timesBegun,
     write(words) {
       if (!draft || words === wordsOf(draft.item)) {
         return;

@@ -36,8 +36,8 @@ test("Shift with a click adds a mark, and with a drag makes equal sides", () => 
   }
 });
 
-test("equal sides are as long as the longer one, on the same side of the start, and in the window", () => {
-  void fc.assert(
+test("equal sides are as long as the longer one, on the same side of the start, and in the window", async () => {
+  await fc.assert(
     fc.property(inRoom, inRoom, (first, last) => {
       fc.pre(Math.hypot(last.x - first.x, last.y - first.y) >= 4);
       const { stroke } = withShift([first, last], { isHeld: true, makesBox: true, room });
@@ -65,8 +65,8 @@ const steps = fc.record({
   y: fc.integer({ min: -900, max: 900 }),
 });
 
-test("a corner that is pulled leaves the opposite one, and Shift keeps the proportion", () => {
-  void fc.assert(
+test("a corner that is pulled leaves the opposite one, and Shift keeps the proportion", async () => {
+  await fc.assert(
     fc.property(
       boxes,
       steps,
@@ -89,8 +89,8 @@ test("a corner that is pulled leaves the opposite one, and Shift keeps the propo
   );
 });
 
-test("a mark that is moved keeps its size, and does not leave the window", () => {
-  void fc.assert(
+test("a mark that is moved keeps its size, and does not leave the window", async () => {
+  await fc.assert(
     fc.property(boxes, steps, (box, by) => {
       const next = boxAround(changedBox(box, { grip: "whole", by, isInProportion: false, room }));
       assert.ok(nearly(next.width, box.width) && nearly(next.height, box.height));

@@ -14,8 +14,8 @@ export function passMark({ host, finder, session }: Given, mark: Mark, gesture: 
   const from =
     about?.type === "SpecificResource" && about.purpose === "linking" ? about : undefined;
   finder.forgetWords();
-  finder.learn(target.selector);
-  finder.learn(from?.selector);
+  finder.learn(target);
+  finder.learn(from);
   const look = lookAt({ target, from }, finder, host);
   if (look) {
     session.passMark({ mark, gesture, ...whereIs(look), windowWidth: innerWidth });

@@ -1,7 +1,7 @@
 import { make } from "@melodic-software/design-system";
 
 import type { MovedMark, Places } from "../../core/contracts.ts";
-import { pathOfDrawing } from "../../core/shapes.ts";
+import { type Point, pathOfDrawing } from "../../core/shapes.ts";
 import { follow } from "./follow.ts";
 import { goTo } from "./go-to.ts";
 import { type Handled, openHandles } from "./handles.ts";
@@ -31,8 +31,19 @@ interface Drawn {
 }
 const pathShown = (now: Look, carried: Handled["drawing"] | undefined): string =>
   carried ? pathOfDrawing(carried) : now.path;
-const fromEdge = 8;
+const fromEdge = 2;
+const besideHandle = 6;
+const pinOutside = 0.6;
 const flash = { duration: 1200, iterations: 1 };
+
+function putPin(pin: HTMLElement, { x, y }: Point, isBesideHandle: boolean): void {
+  const { offsetWidth: size } = pin;
+  const aside = isBesideHandle ? size + besideHandle : size * pinOutside;
+  const inWindow = (at: number, room: number): number =>
+    Math.max(fromEdge, Math.min(at - aside, room - size - fromEdge));
+  pin.style.left = `${inWindow(x, innerWidth)}px`;
+  pin.style.top = `${inWindow(y, innerHeight)}px`;
+}
 
 export function markLayer({ host, finder, tell, changed, moved, frameMoved }: Given) {
   const node = make("div", { class: "marks", "aria-hidden": "true" });
@@ -59,10 +70,8 @@ export function markLayer({ host, finder, tell, changed, moved, frameMoved }: Gi
     drawing.node.classList.toggle("words", now?.isWords ?? false);
     if (pin) {
       pin.hidden = !isDrawn;
-      pin.classList.toggle("beside-handle", handles.has(mark.target.id));
-      if (pinned) {
-        pin.style.left = `${Math.max(pinned.x, fromEdge)}px`;
-        pin.style.top = `${Math.max(pinned.y, fromEdge)}px`;
+      if (pinned && isDrawn) {
+        putPin(pin, pinned, handles.has(mark.target.id));
       }
     }
   }
@@ -80,7 +89,7 @@ export function markLayer({ host, finder, tell, changed, moved, frameMoved }: Gi
   }
   function look({ mark }: Drawn): Look | undefined {
     const now = lookAt(mark, finder, host);
-    return now?.state === "shown" && now.elements.some(following.isOutside)
+    return now?.state === "shown" && now.things.some((one) => one.every(following.isOutside))
       ? { ...now, state: "hidden" }
       : now;
   }
@@ -109,7 +118,10 @@ export function markLayer({ host, finder, tell, changed, moved, frameMoved }: Gi
       draw(one, now);
     }
     tellMoved(looks);
-    following.also([...looks.flatMap(([, now]) => now?.elements ?? []), ...(frame ? [frame] : [])]);
+    following.also([
+      ...looks.flatMap(([, now]) => now?.things.flat() ?? []),
+      ...(frame ? [frame] : []),
+    ]);
     const places = Object.fromEntries(
       looks.map(([{ mark }, now]) => [mark.target.id, now?.state ?? "gone"]),
     );
@@ -139,7 +151,8 @@ export function markLayer({ host, finder, tell, changed, moved, frameMoved }: Gi
         }),
       }));
       node.replaceChildren(
-        ...drawn.flatMap(({ drawing, pin }) => (pin ? [drawing.node, pin] : [drawing.node])),
+        ...drawn.map(({ drawing }) => drawing.node),
+        ...drawn.flatMap(({ pin }) => pin ?? []),
       );
       place(true);
     },
@@ -149,7 +162,7 @@ export function markLayer({ host, finder, tell, changed, moved, frameMoved }: Gi
     },
     async goTo(id: string): Promise<void> {
       const one = drawn.find(({ mark }) => mark.target.id === id);
-      const found = one && finder.place(one.mark.target.source, one.mark.target.selector);
+      const found = one && finder.place(one.mark.target);
       if (!one || !found) {
         return;
       }

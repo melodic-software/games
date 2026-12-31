@@ -19,8 +19,8 @@ export const takeBack: PanelSlice = ({ drafts, focusPanel }) => {
     show() {
       const draft = drafts.now();
       const isInEditor = draft !== undefined && !isAboutPage(draft);
-      undo.hidden = isInEditor || !drafts.canUndo();
-      drop.hidden = isInEditor || !drafts.hasUnsent();
+      undo.disabled = isInEditor || !drafts.canUndo();
+      drop.disabled = isInEditor || !drafts.hasUnsent();
     },
   };
 };

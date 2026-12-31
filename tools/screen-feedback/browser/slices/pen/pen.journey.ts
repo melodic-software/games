@@ -23,7 +23,7 @@ export const penJourney: Journey = {
     await person.write("Move this");
     await page.keyboard.press("Control+Enter");
     const [{ id, comments }] = (await run(["listen"])).answer.batches;
-    assert.match(comments[0].about, /^a drawing in /);
+    assert.match(comments[0].about, /^a drawing (?:around #save|in #game)/);
     await person.seesNoLonger("Add");
 
     for (const leave of [() => person.press("Add"), () => page.keyboard.press("Escape")]) {

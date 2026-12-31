@@ -1,4 +1,4 @@
-import { make, quietKey } from "@melodic-software/design-system";
+import { cap, make, quietKey } from "@melodic-software/design-system";
 
 import type { PlaceState } from "#core/contracts.ts";
 import { newestOf, type Status, type Thread } from "#core/log.ts";
@@ -124,6 +124,17 @@ const draw = (row: Row, acts: Acts): HTMLElement => {
       ),
     ),
     keysBeside(row, acts),
+    status === "question"
+      ? cap(
+          {
+            words: word("thread.answer"),
+            name: word("thread.answerTo", { number }),
+            class: "to-answer",
+          },
+          acts.open,
+          "small",
+        )
+      : undefined,
   );
 };
 

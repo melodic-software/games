@@ -1,10 +1,12 @@
 import type { TextQuoteSelector } from "../../core/generated/feedback-log.ts";
+import { key as pressedKey } from "./things.ts";
 
 const masked = "input, textarea, select, script, style, noscript, template, [data-private]";
 
 interface TextHere {
   readonly node: Text;
   readonly holders: readonly Element[];
+  readonly isAfterBreak: boolean;
 }
 interface Piece extends TextHere {
   readonly start: number;
@@ -20,8 +22,16 @@ const withSingleSpaces = (text: string, isAfterSpace: boolean): string => {
   const single = text.replaceAll(/\s+/g, " ");
   return isAfterSpace ? single.trimStart() : single;
 };
-const isInline = ({ parentElement }: Text): boolean =>
-  parentElement !== null && getComputedStyle(parentElement).display.startsWith("inline");
+const isInline = (element: Element): boolean =>
+  /^(?:inline|contents)/.test(getComputedStyle(element).display) && !element.matches(pressedKey);
+
+function* aroundUpTo(node: Node, other: Node): Generator<Element> {
+  for (let at = node.parentElement; at && !at.contains(other); at = at.parentElement) {
+    yield at;
+  }
+}
+const areInOneLine = (one: Text, other: Text): boolean =>
+  [...aroundUpTo(one, other), ...aroundUpTo(other, one)].every(isInline);
 
 function* textsIn(root: Node, holders: readonly Element[] = []): Generator<TextHere> {
   const reader = document.createTreeWalker(
@@ -35,14 +45,19 @@ function* textsIn(root: Node, holders: readonly Element[] = []): Generator<TextH
       if (element.matches(masked)) {
         return NodeFilter.FILTER_REJECT;
       }
-      return element.shadowRoot ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP;
+      return element.shadowRoot || element.localName === "br"
+        ? NodeFilter.FILTER_ACCEPT
+        : NodeFilter.FILTER_SKIP;
     },
   );
+  let isAfterBreak = false;
   while (reader.nextNode()) {
     const node = reader.currentNode;
     if (node instanceof Text) {
-      yield { node, holders };
-    } else if (node instanceof Element && node.shadowRoot) {
+      yield { node, holders, isAfterBreak };
+    }
+    isAfterBreak = node instanceof HTMLBRElement;
+    if (node instanceof Element && node.shadowRoot) {
       yield* textsIn(node.shadowRoot, [...holders, node]);
     }
   }
@@ -52,14 +67,15 @@ function readPieces(): { readonly page: string; readonly pieces: readonly Piece[
   const pieces: Piece[] = [];
   let page = "";
   let before: Text | undefined;
-  for (const { node, holders } of textsIn(document.body)) {
+  for (const { node, holders, isAfterBreak } of textsIn(document.body)) {
     const isAfterSpace = page === "" || page.endsWith(" ");
     const text = withSingleSpaces(node.data, isAfterSpace);
-    const isApart = !isAfterSpace && before && !text.startsWith(" ");
-    page += isApart && !(isInline(before as Text) && isInline(node)) ? " " : "";
+    const isJoined = !isAfterSpace && before && !text.startsWith(" ");
+    page += isJoined && (isAfterBreak || !areInOneLine(before as Text, node)) ? " " : "";
     pieces.push({
       node,
       holders,
+      isAfterBreak,
       start: page.length,
       end: page.length + text.length,
       isAfterSpace,

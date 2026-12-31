@@ -27,6 +27,7 @@ export const pointJourney: Journey = {
 
     await person.mark(other.x, other.y);
     await person.mark(thing.x, thing.y);
+    await person.sees("and 1 more");
     await person.isAt("Comment", thing, gap);
     await person.write("Only this");
     await page.keyboard.press("Control+Enter");

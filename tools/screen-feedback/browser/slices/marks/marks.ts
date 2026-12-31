@@ -34,7 +34,7 @@ export const marks: PanelSlice = ({ session }) => {
         set(before);
       }
       count = ownCount;
-      node.hidden = comments.size === 0;
+      node.disabled = comments.size === 0;
       draw(now === "none");
     },
   };

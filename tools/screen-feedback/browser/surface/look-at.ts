@@ -24,7 +24,7 @@ export interface Look {
   readonly box: DOMRect;
   readonly arrow?: DOMRect;
   readonly pin: Point;
-  readonly elements: readonly Element[];
+  readonly things: readonly (readonly Element[])[];
 }
 
 const sizeOf = ({ x, y, width, height }: DOMRect): Box => ({ x, y, width, height });
@@ -76,13 +76,14 @@ function within(inner: DOMRect, outer: DOMRect): DOMRect {
   return right < left || bottom < top ? inner : new DOMRect(left, top, right - left, bottom - top);
 }
 
-const isAtItsTime = ({ element, seconds }: Place): boolean =>
+const isAtItsTime = ({ parts: [{ element, seconds }] }: Place): boolean =>
   seconds === undefined ||
   !(element instanceof HTMLVideoElement) ||
   Math.abs(element.currentTime - seconds) <= secondsOfMark;
 
-function drawingOf({ range, boxes, drawing }: Place): string {
-  if (range) {
+function drawingOf({ parts, drawing }: Place): string {
+  const boxes = parts.flatMap((part) => part.boxes);
+  if (parts[0].range) {
     return boxes
       .map(({ x, y, right, bottom }) => pathOf(cornersOf({ x, y }, { x: right, y: bottom }), true))
       .join("");
@@ -100,18 +101,23 @@ export function pinOf({ x, y, width, height }: DOMRect): Point {
 }
 
 function lookAtPlace(place: Place, host: Element): Look {
-  const { element, range, boxes, drawing } = place;
+  const { parts, drawing } = place;
+  const boxes = parts.flatMap((part) => part.boxes);
   const box = drawing ? rectAround(drawing.points) : wholeOf(boxes);
-  const parts = drawing && boxes[0] ? [within(box, boxes[0])] : boxes;
-  const isShown = isAtItsTime(place) && isSeen(element, parts, host);
+  const isShown =
+    isAtItsTime(place) &&
+    parts.some((part) => {
+      const [first] = part.boxes;
+      return isSeen(part.element, drawing && first ? [within(box, first)] : part.boxes, host);
+    });
   return {
     state: place.isSure ? (isShown ? "shown" : "hidden") : "unsure",
     path: boxes.length === 0 ? "" : drawingOf(place),
-    isWords: range !== undefined,
+    isWords: parts[0].range !== undefined,
     ...(drawing && { drawing }),
     box,
     pin: pinOf(box),
-    elements: [element],
+    things: [parts.map(({ element }) => element)],
   };
 }
 
@@ -119,12 +125,12 @@ const worstOf = (...states: readonly PlaceState[]): PlaceState =>
   (["unsure", "hidden"] as const).find((one) => states.includes(one)) ?? "shown";
 
 export function lookAt({ target, from }: Marked, finder: Finder, host: Element): Look | undefined {
-  const to = finder.place(target.source, target.selector);
+  const to = finder.place(target);
   const end = to && lookAtPlace(to, host);
   if (!from || !end) {
     return end;
   }
-  const start = finder.place(from.source, from.selector);
+  const start = finder.place(from);
   const origin = start && lookAtPlace(start, host);
   return (
     origin && {
@@ -133,7 +139,7 @@ export function lookAt({ target, from }: Marked, finder: Finder, host: Element):
       arrow: wholeOf([origin.box, end.box]),
       state: worstOf(origin.state, end.state),
       path: origin.path && end.path && arrowPath(origin.box, end.box),
-      elements: [...origin.elements, ...end.elements],
+      things: [...origin.things, ...end.things],
     }
   );
 }

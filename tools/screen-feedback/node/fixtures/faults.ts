@@ -79,7 +79,22 @@ export function faultsIn(root: ShadowRoot): string[] {
   const panels = [...root.querySelectorAll(".desk, .editor")].filter(isSeen);
   const boxes = panels.map((panel) => panel.getBoundingClientRect());
   const [first, second] = boxes;
+  const pins = [...root.querySelectorAll(".pin")].filter(isSeen);
   return [
+    ...pins.flatMap((pin) => {
+      const { left, top, right, bottom } = pin.getBoundingClientRect();
+      const isCut = Math.min(left, top, innerWidth - right, innerHeight - bottom) < 0;
+      const isOwn = panels[1]?.querySelector(".number")?.textContent === pin.textContent;
+      const isUnder = isOwn && second && !isApart(pin.getBoundingClientRect(), second, 0);
+      const isCrossed = [...root.querySelectorAll(".mark")].some(
+        (line) => pin.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING,
+      );
+      return [
+        ...(isCut ? [`Number ${pin.textContent} is cut`] : []),
+        ...(isUnder ? [`Number ${pin.textContent} lies under the editor`] : []),
+        ...(isCrossed ? [`Number ${pin.textContent} lies under a line`] : []),
+      ];
+    }),
     ...boxes
       .filter(({ left, top, right, bottom }) =>
         [left, top, innerWidth - right, innerHeight - bottom].some((room) => room < -0.5),

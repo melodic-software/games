@@ -1,7 +1,8 @@
 import { pageAt } from "./address.ts";
+import { isAround } from "./around.ts";
 import { originOf } from "./compose.ts";
 import type { Comment, Target } from "./generated/feedback-log.ts";
-import { readSelectors, type Selectors } from "./selectors.ts";
+import { readSelectors, type Selectors, thingsOf } from "./selectors.ts";
 
 function thingOf(selectors: Selectors | undefined, isAllOfIt = true): string {
   const { path, quote, name } = readSelectors(selectors);
@@ -12,14 +13,19 @@ function thingOf(selectors: Selectors | undefined, isAllOfIt = true): string {
 
 const articles = { point: "a", rectangle: "a", ellipse: "an", drawing: "a" } as const;
 
-function markedOn({ selector, "sf:covers": covers }: Target): string {
-  const { shape, seconds } = readSelectors(selector);
-  const drawn = shape ? `${articles[shape.kind]} ${shape.kind} in ` : "";
-  const around = covers
-    ? ` ${shape?.kind === "point" ? "on" : "around"} ${covers.join(" and ")}`
-    : "";
+function markedOn(target: Target): string {
+  const { selector, "sf:covers": covers = [] } = target;
+  const { path, shape, seconds } = readSelectors(selector);
   const time = seconds === undefined ? "" : ` at ${seconds} s`;
-  return `${drawn}${thingOf(selector, covers === undefined)}${around}${time}`;
+  const drawn = shape ? `${articles[shape.kind]} ${shape.kind}` : "";
+  const things = thingsOf(target);
+  if (shape && (things.length > 1 || isAround(shape))) {
+    const container = things.length > 1 ? `, in ${path}` : "";
+    return `${drawn} around ${things.map((one) => thingOf(one)).join(" and ")}${container}${time}`;
+  }
+  const parts = covers.filter((one) => typeof one === "string");
+  const part = parts.length > 0 ? ` on ${parts.join(" and ")}` : "";
+  return `${drawn && `${drawn} in `}${thingOf(selector, parts.length === 0)}${part}${time}`;
 }
 
 function aboutTarget(comment: Comment, target: Target): string {

@@ -7,8 +7,7 @@ import { type Drawing, type Point, svgOf } from "../../core/shapes.ts";
 import type { FrameHere } from "../../core/wire.ts";
 import { rectAround } from "./look-at.ts";
 import { type PageText, type Part, readPage } from "./page-text.ts";
-import { pictureBox } from "./picture-box.ts";
-import { drawn, partAt, pressed, thingsIn } from "./things.ts";
+import { drawn, partAt, pressed, seenBoxOf, thingsIn } from "./things.ts";
 
 type TargetHere = Omit<Target, "state">;
 
@@ -56,7 +55,7 @@ function pathThrough(element: Element): string {
 }
 export function describeDrawing(drawing: Drawing, host: Element): TargetHere {
   const { thing, covers } = thingsIn(rectAround(drawing.points), host);
-  const [first, ...others] = covers.map(selectorOf);
+  const [first, ...others] = covers.map((one) => ({ selector: selectorsOf(one, drawing) }));
   return {
     ...here(),
     id: newIdAlsoOnPlainHttp(),
@@ -131,7 +130,7 @@ function selectorsOf(element: Element, drawing?: Drawing): Selectors {
 }
 
 function shapeOn(element: Element, { kind, points }: Drawing): string {
-  const { x, y, width, height } = pictureBox(element);
+  const { x, y, width, height } = seenBoxOf(element);
   return svgOf({
     kind,
     points: points.map((point) => ({ x: point.x - x, y: point.y - y })),

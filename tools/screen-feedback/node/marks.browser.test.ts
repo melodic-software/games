@@ -394,8 +394,7 @@ suite("marks", { concurrency: 4 }, () => {
     await person.press("Send now");
     await person.seesNoLonger("Add");
     const { about } = await lastSent(ask);
-    assert.match(about, /around #second$/);
-    assert.doesNotMatch(about, /\[/);
+    assert.equal(about, 'a rectangle around #second, "[Bay two is free]"');
   });
 
   test("a rectangle means what it is around, or what it holds", inBrowser, async () => {
@@ -419,11 +418,11 @@ suite("marks", { concurrency: 4 }, () => {
       await person.seesNoLonger("Add");
       return (await lastSent(ask)).about;
     };
-    assert.match(await aboutRectangle(105), /^a rectangle in #bay-1, "\[Bay 1\]"$/);
+    assert.match(await aboutRectangle(105), /^a rectangle around #bay-1, "\[Bay 1\]"$/);
     const barelyTheThird = 260;
     assert.match(
       await aboutRectangle(barelyTheThird),
-      /^a rectangle in .* around #bay-1 and #bay-2$/,
+      /^a rectangle around #bay-1, "\[Bay 1\]" and #bay-2, "\[Bay 2\]", in .+$/,
     );
   });
 
@@ -474,7 +473,7 @@ suite("marks", { concurrency: 4 }, () => {
     assert.match(chart, /^a point in #chart, .* on #chart > rect:nth-of-type\(2\)$/);
     assert.match(
       card,
-      /^a point in .*x-card, "South MoveRemove" on .*x-card >>> button:nth-of-type\(2\)$/,
+      /^a point in .*x-card, "South Move Remove" on .*x-card >>> button:nth-of-type\(2\)$/,
     );
 
     await page.evaluate(() =>

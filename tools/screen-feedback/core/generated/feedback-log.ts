@@ -120,11 +120,11 @@ export interface Target {
    */
   state?: Snapshot | Iri;
   /**
-   * What else the mark touches: selectors of elements, or ids of callouts.
+   * What the mark is around when that is more than one thing: each with the shape as drawn on it. A string is a part of the element, or the id of a callout.
    *
    * @minItems 1
    */
-  "sf:covers"?: [string, ...string[]];
+  "sf:covers"?: [string | { selector: Selectors }, ...(string | { selector: Selectors })[]];
   /**
    * Where it is in the world of a game, which a picture does not show.
    *

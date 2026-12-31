@@ -188,7 +188,8 @@ function stand(before: LeftBehind | undefined, over: AbortController): void {
 
   host.root.prepend(...pointing.nodes, marks.node);
   host.root.addEventListener("keydown", (event) => {
-    if ((event as KeyboardEvent).key === "Escape" && view?.tool !== undefined) {
+    const isOpen = view?.tool !== undefined || desk?.drafts.now() !== undefined;
+    if ((event as KeyboardEvent).key === "Escape" && isOpen) {
       closeInnermost();
     }
   });

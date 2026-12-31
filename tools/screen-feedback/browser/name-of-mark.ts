@@ -1,6 +1,7 @@
+import { isAround } from "../core/around.ts";
 import { originOf } from "../core/compose.ts";
 import type { Comment } from "../core/generated/feedback-log.ts";
-import { readSelectors } from "../core/selectors.ts";
+import { readSelectors, type Selectors, thingsOf } from "../core/selectors.ts";
 import { word } from "./strings.ts";
 
 const mostLetters = 40;
@@ -14,16 +15,24 @@ const lastStep = (path: string): string =>
     .at(-1)
     ?.replace(/^#|:nth-of-type\(\d+\)/g, "") ?? "";
 
+function nameOfThing(selectors: Selectors): string {
+  const { path = "", quote, name } = readSelectors(selectors);
+  if (/^html(?: > body)?$/.test(path)) {
+    return word("about.thePage");
+  }
+  return quote?.exact ?? /"([^"]*)"/.exec(name ?? "")?.[1] ?? lastStep(path);
+}
+
 export function nameOfMark(comment: Comment): string {
   const [target, ...others] = comment.target;
-  const { path, quote, name: said, shape } = readSelectors(target.selector);
-  if (path === undefined && !quote) {
+  const things = thingsOf(target);
+  if (things.length === 0) {
     return word("about.page");
   }
-  const thing = shortened(
-    quote?.exact ?? /"([^"]*)"/.exec(said ?? "")?.[1] ?? lastStep(path ?? ""),
-  );
-  const kind = originOf(comment, target) ? "arrow" : shape?.kind;
+  const { shape } = readSelectors(target.selector);
+  const thing = shortened(things.map(nameOfThing).join(", "));
+  const isWhole = things.length > 1 || (shape !== undefined && isAround(shape));
+  const kind = originOf(comment, target) ? "arrow" : isWhole ? undefined : shape?.kind;
   const name = kind ? word(`about.${kind}`, { name: thing }) : thing;
   return others.length > 0 ? word("about.more", { name, count: others.length }) : name;
 }

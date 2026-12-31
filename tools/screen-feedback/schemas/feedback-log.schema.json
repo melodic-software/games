@@ -470,8 +470,18 @@
         "sf:covers": {
           "type": "array",
           "minItems": 1,
-          "items": { "type": "string" },
-          "description": "What else the mark touches: selectors of elements, or ids of callouts."
+          "items": {
+            "oneOf": [
+              { "type": "string" },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["selector"],
+                "properties": { "selector": { "$ref": "#/$defs/selectors" } }
+              }
+            ]
+          },
+          "description": "What the mark is around when that is more than one thing: each with the shape as drawn on it. A string is a part of the element, or the id of a callout."
         },
         "sf:position": {
           "type": "array",

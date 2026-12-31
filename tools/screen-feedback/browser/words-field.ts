@@ -89,7 +89,8 @@ export function wordsField({ screen, session, drafts, settings }: Desk, given: G
     send,
     show() {
       const draft = mine();
-      const next = draft && JSON.stringify([draft.item.id, draft.item.target.length]);
+      const next =
+        draft && JSON.stringify([draft.item.id, draft.item.target.length, drafts.timesBegun()]);
       if (next !== shown) {
         shown = next;
         fill(draft);

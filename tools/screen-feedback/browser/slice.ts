@@ -36,6 +36,7 @@ export interface Drafts {
   now(): Draft | undefined;
   trouble(): string;
   begin(draft: Draft): void;
+  timesBegun(): number;
   joinNext(isWanted: boolean): void;
   isWaitingForMark(): boolean;
   hasUnsent(): boolean;

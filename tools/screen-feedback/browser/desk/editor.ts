@@ -11,7 +11,7 @@ import { wordsField } from "../words-field.ts";
 import { keysOfSent, keyToChange } from "./change-sent.ts";
 
 const gap = 8;
-const roomForPin = 18;
+const roomBesidePin = 10;
 
 export function openEditor(desk: Desk, panel: HTMLElement) {
   const { drafts } = desk;
@@ -78,6 +78,7 @@ export function openEditor(desk: Desk, panel: HTMLElement) {
     const { left, top, right, bottom } = panel.getBoundingClientRect();
     const beside = { left, top, right, bottom };
     if (!node.hidden) {
+      const roomForPin = Number.parseFloat(getComputedStyle(number).minWidth) + roomBesidePin;
       const things = box
         ? ([
             {
@@ -152,8 +153,8 @@ export function openEditor(desk: Desk, panel: HTMLElement) {
       node.toggleAttribute("data-aside", drafts.isWaitingForMark());
       if (isHere) {
         node.dataset.enter = view.settings.now.enter;
-        undo.hidden = !drafts.canUndo();
-        drop.hidden = !drafts.hasUnsent();
+        undo.disabled = !drafts.canUndo();
+        drop.disabled = !drafts.hasUnsent();
         showComment(view, draft.item);
         newSize.observe(node);
         newSize.observe(panel);

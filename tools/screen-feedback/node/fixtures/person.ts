@@ -67,6 +67,7 @@ function toolIn(root: ShadowRoot): Tool {
     [...root.querySelectorAll<Key>("button, textarea")].find(
       (one) =>
         one.checkVisibility() &&
+        !one.disabled &&
         [one.ariaLabel ?? read(one).trim(), one.getAttribute("placeholder")].some((says) =>
           says?.startsWith(name),
         ),
@@ -285,7 +286,8 @@ export async function personAt(page: Page, looksAt: Page | Frame = page): Promis
         if (!pin) {
           throw new Error(`There is no mark ${wanted}`);
         }
-        return { x: Number.parseFloat(pin.style.left), y: Number.parseFloat(pin.style.top) };
+        const { x, y, width } = pin.getBoundingClientRect();
+        return { x: x + 0.6 * width, y: y + 0.6 * width };
       }, number),
     numbers: () =>
       person.look((root) =>

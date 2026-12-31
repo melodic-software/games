@@ -236,9 +236,9 @@ export function openPointer({ host, finder, session, tools, signal }: Given) {
       }
     },
     giveUp(): boolean {
-      const hadStroke = stroke !== undefined;
+      const wasSeen = stroke !== undefined && !isClick(stroke);
       endStroke();
-      return hadStroke;
+      return wasSeen;
     },
   };
 }
