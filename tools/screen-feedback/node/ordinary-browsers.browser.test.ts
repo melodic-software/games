@@ -5,8 +5,8 @@ import { setTimeout as sleep } from "node:timers/promises";
 
 import type { BrowserContext, Page } from "playwright-core";
 
-import { patienceMilliseconds } from "../browser/deliveries/intake.ts";
 import { longestDoubleTapMilliseconds } from "../browser/second-tap.ts";
+import { patienceMilliseconds } from "../core/deliver.ts";
 import type { Asked } from "../core/wire.ts";
 import { wordsOf } from "../core/words.ts";
 import { goodTag, serveHosted } from "./fixtures/hosted-site.ts";
