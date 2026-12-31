@@ -5,6 +5,8 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import test from "node:test";
 
+import { environmentWithoutScreen } from "./without-screen.ts";
+
 const starts = {
   "beside other options": `startLocalChromium({ args: ["--mute-audio"] }, cleanUp)`,
   "in a window": "startWindowForPerson(cleanUp)",
@@ -34,11 +36,13 @@ await using cleanUp = new AsyncDisposableStack();
 await ${start}.catch(() => undefined);`;
     // Why: Playwright reads the folder of its browsers once, when it is loaded.
     const { stderr } = spawnSync(process.execPath, ["--input-type=module", "--eval", script], {
-      env: { ...process.env, DISPLAY: ":none", PLAYWRIGHT_BROWSERS_PATH: folder },
+      env: { ...environmentWithoutScreen, DISPLAY: ":none", PLAYWRIGHT_BROWSERS_PATH: folder },
       encoding: "utf8",
     });
     assert.ok(existsSync(options), stderr);
     const given = readFileSync(options, "utf8").split("\n");
-    assert.ok(given.includes("--use-angle=swiftshader"), given.join(" "));
+    for (const option of ["--disable-gpu", "--use-angle=swiftshader"]) {
+      assert.ok(given.includes(option), given.join(" "));
+    }
   });
 }
