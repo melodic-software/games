@@ -79,5 +79,20 @@ test("look", { timeout: 200_000 }, async () => {
     await page.setViewportSize({ width, height });
     await shoot(page, String(width));
   }
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await person.look((root) => [...root.querySelectorAll<HTMLElement>(".thread")][0]?.click());
+  await person.sees("Send now");
+  for (const [width, height] of [
+    [1280, 800],
+    [390, 844],
+    [2560, 1300],
+    [3840, 2000],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    await shoot(page, `${width}-conversation`);
+  }
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await person.press("In a window of its own");
+  await shoot(page, "1280-own-window");
   assert.equal((await ask({ word: "comments" })).comments.length, 3);
 });
