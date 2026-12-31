@@ -63,12 +63,12 @@ export function pointer(host: HTMLElement, session: DocumentSession, signal: Abo
       return;
     }
     const target = describe(element, at);
-    const isSpot = target.selector?.some((one) => one.type === "CssSelector" && one.refinedBy);
+    const isPoint = target.selector?.some((one) => one.type === "CssSelector" && one.refinedBy);
     const { x, y, width, height } = element.getBoundingClientRect();
     session.passMark({
       mark: { target },
       gesture: { isClick: true, isJoining: false },
-      box: isSpot ? { ...at, width: 0, height: 0 } : { x, y, width, height },
+      box: isPoint ? { ...at, width: 0, height: 0 } : { x, y, width, height },
       windowWidth: innerWidth,
     });
     rest();

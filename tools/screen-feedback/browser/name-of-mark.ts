@@ -18,5 +18,5 @@ export function nameOfMark({ target: [target] }: Comment): string {
       .split(/[ >]+/)
       .at(-1)
       ?.replace(/^#|:nth-of-type\(\d+\)/g, "") ?? "";
-  return element.refinedBy ? word("about.target", { name }) : name;
+  return element.refinedBy ? word("about.point", { name }) : name;
 }
