@@ -240,12 +240,12 @@ class TwoWindows {
         if (choice % 2 === 0) {
           this.#write(window);
         } else {
-          this.#attach(window);
+          this.#attach(window, choice % 4 === 1);
         }
     }
     await quiet();
     if (choice % 3 > 0) {
-      await window.readMail();
+      await this.windows[which % 2]?.readMail();
     }
   }
   async loadAgain(which: number, meanwhile = quiet): Promise<LateWindow> {
@@ -274,13 +274,16 @@ class TwoWindows {
     }
   }
 
-  #attach({ drafts }: LateWindow): void {
+  #attach({ drafts }: LateWindow, isReadable: boolean): void {
     if (drafts.now()) {
       this.#count += 1;
       const name = `f${this.#count}`;
-      this.#typed.add(name);
-      this.#attached.add(name);
-      drafts.attach(id(5000 + this.#count), { name, type: "text/plain", content: fileAtOnce });
+      if (isReadable) {
+        this.#typed.add(name);
+        this.#attached.add(name);
+      }
+      const content = isReadable ? fileAtOnce : Promise.reject(new Error("It is gone."));
+      drafts.attach(id(5000 + this.#count), { name, type: "text/plain", content });
     }
   }
 
@@ -453,6 +456,16 @@ test("words that cannot be deleted stay open, and say so", async () => {
   assert.equal(here.drafts.trouble(), word("write.notKept"));
 });
 
+test("words that are erased while they are being saved are gone", async () => {
+  const { windows, here } = await twoWindows();
+  here.drafts.begin({ item: comment(1, "Wide") });
+  await quiet();
+  here.drafts.write("");
+  void here.drafts.close();
+  await windows.readAll();
+  assert.deepEqual([here.drafts.now(), here.unsent()], [undefined, []]);
+});
+
 test("a refused comment that was deleted is gone after the page is loaded again", async () => {
   const { windows, here } = await twoWindows();
   windows.isRefused = () => true;
@@ -508,6 +521,30 @@ const turns = fc.array(fc.array(fc.nat(60), { minLength: 3, maxLength: 3 }), {
 });
 
 const foundOnce: [number[][]][] = [
+  [
+    [
+      [0, 0, 0],
+      [3, 1, 28],
+      [15, 13, 0],
+      [0, 0, 25],
+      [45, 21, 0],
+      [3, 7, 1],
+      [21, 11, 39],
+      [33, 0, 0],
+    ],
+  ],
+  [
+    [
+      [0, 0, 0],
+      [0, 44, 0],
+      [21, 58, 0],
+      [7, 37, 0],
+      [3, 53, 0],
+      [21, 13, 0],
+      [3, 35, 0],
+      [13, 28, 0],
+    ],
+  ],
   [
     [
       [0, 0, 0],

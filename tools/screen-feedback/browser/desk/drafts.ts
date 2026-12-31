@@ -61,7 +61,8 @@ export function openDrafts(given: Given): OwnDrafts {
   let saving: Promise<void> | undefined;
   let savingWords: Promise<void> | undefined;
   let onItsWay: Comment | Reply | undefined;
-  const leaving = new Set<Comment | Reply>();
+  const mayReturn = new Set<Comment | Reply>();
+  const lost = new Map<string, NoPicture>();
   let failed: ReadonlySet<string> = new Set();
   let waitsFor: "mark" | "area" | undefined;
   let told = 0;
@@ -103,8 +104,7 @@ export function openDrafts(given: Given): OwnDrafts {
     if (toShow?.item.id === next?.item.id) {
       toShow = undefined;
     }
-    draft = next;
-    dropUnnamed();
+    draft = next && { ...next, item: withoutLost(next.item) };
     tellHeld();
     changed();
   }
@@ -113,7 +113,7 @@ export function openDrafts(given: Given): OwnDrafts {
     session.setWriting(draft && editOf(draft.item));
   }
   function dropUnnamed(): void {
-    const items = [...unsaved.values(), ...leaving, ...(draft ? [draft.item] : [])];
+    const items = [...unsaved.values(), ...mayReturn, ...(draft ? [draft.item] : [])];
     const named = new Set(items.flatMap(filesOf));
     for (const id of [...unstored.keys()].filter((one) => !named.has(one))) {
       unstored.delete(id);
@@ -127,7 +127,7 @@ export function openDrafts(given: Given): OwnDrafts {
       await session.keep(edit);
     } catch (error) {
       if (error instanceof Refused && error.reason === "changed-elsewhere") {
-        keepBoth(unsaved.get(item.id) ?? item);
+        keepBoth(unsaved.get(item.id));
         return true;
       }
       return false;
@@ -144,6 +144,7 @@ export function openDrafts(given: Given): OwnDrafts {
     const file = await readable(content).catch((error: unknown) => {
       why = error;
     });
+    dropUnnamed();
     if (!unstored.has(id)) {
       return;
     }
@@ -159,17 +160,19 @@ export function openDrafts(given: Given): OwnDrafts {
   }
   function leaveOut(id: string, why: unknown): void {
     unstored.delete(id);
-    const gone = { has: (one: string) => one === id };
-    const noPicture = reasonIn(why);
-    const without = <One extends Comment | Reply>(item: One): One =>
-      withMissing(item, gone, noPicture);
+    lost.set(id, reasonIn(why));
     for (const item of unsaved.values()) {
-      unsaved.set(item.id, without(item));
+      unsaved.set(item.id, withoutLost(item));
     }
     if (draft) {
-      set({ ...draft, item: without(draft.item) });
+      set(draft);
     }
   }
+  const withoutLost = <One extends Comment | Reply>(item: One): One =>
+    [...lost].reduce(
+      (left, [id, why]) => withMissing(left, { has: (one) => one === id }, why),
+      item,
+    );
   const nextWords = (refused?: ReadonlySet<Comment | Reply>): Comment | Reply | undefined =>
     [...unsaved.values()].find(
       (one) =>
@@ -212,9 +215,9 @@ export function openDrafts(given: Given): OwnDrafts {
     void savesWords();
     saving ??= saveAll();
   }
-  function keepBoth(mine: Comment | Reply): void {
-    unsaved.delete(mine.id);
-    if (!isWanted(mine)) {
+  function keepBoth(mine: Comment | Reply | undefined): void {
+    unsaved.delete(mine?.id ?? "");
+    if (!mine || !isWanted(mine)) {
       return;
     }
     const copy = asNew(mine);
@@ -229,7 +232,8 @@ export function openDrafts(given: Given): OwnDrafts {
       toShow = { ...(lastClosed?.item.id === mine.id && lastClosed), item: copy };
     }
   }
-  function keep(item: Comment | Reply): void {
+  function keep(given: Comment | Reply): void {
+    const item = withoutLost(given);
     unsaved.set(item.id, item);
     filesWhenSaved.delete(item);
     save();
@@ -294,16 +298,15 @@ export function openDrafts(given: Given): OwnDrafts {
   async function drop(item: Comment | Reply): Promise<void> {
     const known = editOf(item);
     const own = onItsWay?.id === item.id ? contentOf(onItsWay) : undefined;
-    leaving.add(item);
+    mayReturn.add(item);
     unsaved.delete(item.id);
     try {
       await savingWords;
       const isOwnStored = own !== undefined && storedAs.get(item.id) === own;
       await session.drop(isOwnStored ? editOf(item) : known);
     } finally {
-      leaving.delete(item);
+      mayReturn.delete(item);
     }
-    dropUnnamed();
   }
   async function leave(last: Draft): Promise<boolean> {
     const { item } = last;
@@ -357,7 +360,7 @@ export function openDrafts(given: Given): OwnDrafts {
       await session.send([item.id]);
     } catch (error) {
       if (!draft) {
-        set({ ...last, item: kept(item.id) ?? item });
+        set({ ...last, item: unsaved.get(item.id) ?? kept(item.id) ?? item });
       }
       return explain(error);
     }
