@@ -79,6 +79,21 @@ test("a name that is only mentioned is not used", () => {
   assert.deepEqual(undeclaredVariables(sources, nothing), []);
 });
 
+test("the beginning of a comment that never ends hides nothing after it", () => {
+  const text = '<input accept="image/*">\n<p style="color: var(--tint)">Noon</p>\n';
+  assert.deepEqual(undeclaredVariables([source("tools/clock/index.html", text)], nothing), [
+    "tools/clock/index.html:2: --tint",
+  ]);
+});
+
+test("many comments that never end do not hold up the check", () => {
+  const text = "/*a<!--".repeat(100_000);
+  const start = performance.now();
+  assert.deepEqual(undeclaredVariables([source(page, text)], nothing), []);
+  const duration = performance.now() - start;
+  assert.ok(duration < 2_000, `looked at after ${duration} ms`);
+});
+
 test("a prefix that is put together at run time declares what begins with it", () => {
   const uses = source(page, "p { color: var(--hand-long); margin: var(--handle); }");
   for (const code of [

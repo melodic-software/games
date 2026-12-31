@@ -24,10 +24,23 @@ const useWithoutFallback = /(?<![\w-])var\(\s*--([\w-]+)\s*\)/g;
 const declaration =
   /(?<=@property\s+|setProperty\(\s*["'`])--(\w[\w-]*)|(?<![\w(-])--(\w[\w*-]*)(?=\s*:)/g;
 const wholeName = /^--(\w[\w*-]*)$/;
-const styleComment = /\/\*.*?\*\/|<!--.*?-->/gs;
+
+function blankBetween(text: string, opening: string, closing: string): string {
+  const lastClosing = text.lastIndexOf(closing);
+  let result = "";
+  let done = 0;
+  let start = text.indexOf(opening);
+  while (start !== -1 && start + opening.length <= lastClosing) {
+    const end = text.indexOf(closing, start + opening.length) + closing.length;
+    result += text.slice(done, start) + text.slice(start, end).replaceAll(/[^\n]/g, " ");
+    done = end;
+    start = text.indexOf(opening, done);
+  }
+  return result + text.slice(done);
+}
 
 const withoutComments = (text: string): string =>
-  text.replaceAll(styleComment, (comment) => comment.replaceAll(/[^\n]/g, " "));
+  blankBetween(blankBetween(text, "/*", "*/"), "<!--", "-->");
 
 const namesInStyle = (text: string): string[] =>
   [...withoutComments(text).matchAll(declaration)].map(([, set, given]) => set ?? given ?? "");
