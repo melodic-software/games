@@ -6,12 +6,12 @@ import { PassThrough } from "node:stream";
 import { after, describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { loadConfig } from "../../src/adapters/config/file.mjs";
-import { ConfigError } from "../../src/kernel/config/model.mjs";
-import { bindRegistration } from "../../src/kernel/config/registration.mjs";
-import { WRITE_NOT_OPTED_IN } from "../../src/kernel/policy/refusals.mjs";
-import { main } from "../../src/main.mjs";
-import { parseRegistrationArgs, UsageError } from "../../src/mcp/launch-args.mjs";
+import { loadConfig } from "../../src/adapters/config/file.ts";
+import { ConfigError } from "../../src/kernel/config/model.ts";
+import { bindRegistration } from "../../src/kernel/config/registration.ts";
+import { WRITE_NOT_OPTED_IN } from "../../src/kernel/policy/refusals.ts";
+import { main } from "../../src/main.ts";
+import { parseRegistrationArgs, UsageError } from "../../src/mcp/launch-args.ts";
 import { fakeExecutor, localWriteConfig, runMain } from "./server-harness.mjs";
 import { call } from "./stack.mjs";
 

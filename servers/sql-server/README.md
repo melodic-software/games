@@ -29,7 +29,7 @@ Requires Node.js 24.0.0 or later. Run the first three commands of the [setup](..
 Run directly via the package bin or entrypoint:
 
 ```bash
-node servers/sql-server/src/main.mjs --config <path> --environment <name>
+node servers/sql-server/dist/main.js --config <path> --environment <name>
 ```
 
 ## Setup and multi-harness registration
@@ -118,7 +118,7 @@ text as `<config>.previous` for `rollback`.
 One process serves one registration over stdio:
 
 ```bash
-node servers/sql-server/src/main.mjs --config <path> --environment <name> [--environment <name> ...] [--write] [--no-approval] [--state-dir <absolute path>] [--project-dir <absolute path>]
+node servers/sql-server/dist/main.js --config <path> --environment <name> [--environment <name> ...] [--write] [--no-approval] [--state-dir <absolute path>] [--project-dir <absolute path>]
 ```
 
 The `--environment` values are the registration's allow-list: each names an environment of the

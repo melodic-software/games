@@ -4,8 +4,8 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { DEFAULT_LIMITS, POOL_MAX } from "../src/kernel/config/defaults.mjs";
-import { APP_NAME } from "../src/kernel/session/session.mjs";
+import { DEFAULT_LIMITS, POOL_MAX } from "../src/kernel/config/defaults.ts";
+import { APP_NAME } from "../src/kernel/session/session.ts";
 import {
   DB,
   now,

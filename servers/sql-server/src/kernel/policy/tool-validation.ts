@@ -52,6 +52,7 @@ export interface ToolAnnotations {
 
 export interface ToolDefinition {
   readonly name: string;
+  readonly title?: string | undefined;
   readonly description?: string;
   readonly inputSchema: ToolInputSchema;
   readonly annotations?: ToolAnnotations;

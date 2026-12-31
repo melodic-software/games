@@ -1,4 +1,4 @@
-import { APP_NAME } from "../src/kernel/session/session.mjs";
+import { APP_NAME } from "../src/kernel/session/session.ts";
 
 export const LOCK_TIMEOUT_MS = 4321;
 

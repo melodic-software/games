@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { classifyConfigDiff } from "#src/kernel/policy/config-diff.mjs";
+import { classifyConfigDiff } from "#src/kernel/policy/config-diff.ts";
 
 import { byCodeUnit } from "../../support/by-code-unit.mjs";
 import { parse } from "../../support/config-schema.mjs";
