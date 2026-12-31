@@ -1,5 +1,6 @@
 import type { NewAnswer, Some } from "./annotation.ts";
 import type { NewCallout } from "./callout.ts";
+import type { ThemeChange } from "./change-themes.ts";
 import type { Gesture, Mark } from "./compose.ts";
 import type { Edit } from "./edit.ts";
 import type { FrameHere } from "./frames.ts";
@@ -117,7 +118,8 @@ export interface ViewCalls {
   useTool(tool: string | undefined): void;
   goTo(target: string): void;
   hide(comments: readonly string[]): void;
-  set(name: string, value: unknown): Promise<void>;
+  set(name: string, value: unknown): Promise<string | undefined>;
+  changeThemes(change: ThemeChange): Promise<string | undefined>;
 }
 export interface RecordCalls {
   withdraw(id: string): Promise<void>;

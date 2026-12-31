@@ -1,6 +1,7 @@
 import { pageOf } from "./about.ts";
 import { newAnswer, newBatch, type Some, timeNow } from "./annotation.ts";
 import { newCallout } from "./callout.ts";
+import { changeThemes } from "./change-themes.ts";
 import type {
   AgentSession,
   Heard,
@@ -300,7 +301,8 @@ export async function openSession(
         passPlaces: tab.passPlaces,
         goTo: tab.goTo,
         openComment: tab.openComment,
-        set: async (name, value) => void settings.set("person", name, value),
+        set: async (name, value) => settings.set("person", name, value),
+        changeThemes: async (change) => changeThemes(settings, change),
         open: (hear, signal) =>
           tab.open(hear, signal, {
             facts,
@@ -362,11 +364,7 @@ export async function openSession(
       waiting: () => waitingBatches(state),
       acknowledge: (batch) =>
         inOrder(async () => {
-          await record({
-            type: "acknowledged",
-            batch,
-            at: timeAfter(state.latest),
-          });
+          await record({ type: "acknowledged", batch, at: timeAfter(state.latest) });
           agentWasHere();
         }),
       work: (words) => inOrder(async () => agentWasHere({ words, at: timeNow() })),

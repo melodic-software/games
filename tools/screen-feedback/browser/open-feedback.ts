@@ -22,7 +22,7 @@ import { bytesOf, openHost } from "./desk/host.ts";
 import { keepFocus } from "./desk/keep-focus.ts";
 import { openKeys } from "./desk/keys.ts";
 import { openPictures } from "./desk/pictures.ts";
-import { openTheme } from "./desk/theme.ts";
+import { openTheme, pageAtStart } from "./desk/theme.ts";
 import { buildWall, isStanding, openDoor } from "./desk/wall.ts";
 import { type Known, knownAfter, knownFrom } from "./known.ts";
 import { latestOnly } from "./latest-only.ts";
@@ -63,6 +63,7 @@ export interface Ways {
   readonly place: PlaceHere;
   readonly slices: readonly Slice[];
   readonly isAnswered: boolean;
+  readonly hasRepository: boolean;
   readonly marksFrames: boolean;
   readonly settingsOfNoUse: readonly SettingName[];
   readonly version?: string;
@@ -138,6 +139,7 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
         ...host,
         slices: panelSlicesIn(ways.slices, toolKey),
         firstTool,
+        pageSeen: () => theme?.pageSeen() ?? pageAtStart,
         session,
         pictures,
         finder,

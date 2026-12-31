@@ -32,7 +32,16 @@ import { undoByKey } from "./undo-by-key.ts";
 const besideMark = 24;
 
 interface Given
-  extends Pick<Desk, "screen" | "firstTool" | "isAnswered" | "settingsOfNoUse" | "pictureGaps"> {
+  extends Pick<
+    Desk,
+    | "screen"
+    | "firstTool"
+    | "pageSeen"
+    | "isAnswered"
+    | "hasRepository"
+    | "settingsOfNoUse"
+    | "pictureGaps"
+  > {
   readonly files: Desk["fileLimits"];
   readonly root: ShadowRoot;
   readonly pictures: Pictures;
@@ -51,7 +60,9 @@ export function openDesk({
   slices,
   nodeOfCallout,
   firstTool,
+  pageSeen,
   isAnswered,
+  hasRepository,
   settingsOfNoUse,
   files: fileLimits,
   pictureGaps,
@@ -96,7 +107,9 @@ export function openDesk({
     openWindow: (name) => panel.openWindow(name),
     explain,
     firstTool,
+    pageSeen,
     isAnswered,
+    hasRepository,
     settingsOfNoUse,
     fileLimits,
     ...(pictureGaps !== undefined && { pictureGaps }),

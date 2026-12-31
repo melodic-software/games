@@ -62,6 +62,12 @@ export function readTheme(text: string, place: string): ReadTheme {
 export const textOfTheme = ({ name, values }: Theme): string =>
   `${JSON.stringify({ name, values }, undefined, 2)}\n`;
 
+export const fileNameOf = (name: string): string =>
+  name
+    .toLowerCase()
+    .replaceAll(/[^\p{Letter}\p{Mark}\p{Number}]+/gu, "-")
+    .replaceAll(/^-|-$/g, "") || "theme";
+
 export function freeName(wished: string, shelf: readonly Pick<Theme, "name">[]): string {
   const taken = new Set(shelf.map(({ name }) => name.toLowerCase()));
   for (let count = 1; ; count += 1) {

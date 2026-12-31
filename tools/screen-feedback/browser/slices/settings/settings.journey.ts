@@ -34,6 +34,8 @@ export const settingsJourney: Journey = {
     await person.write("Half");
     await person.sees("Not sent");
     await person.press("Settings");
+    await person.press("Themes");
+    await person.press("Edit look");
     await person.pressByKeyboard("Text");
     await person.sees("Text size");
     await page.mouse.click(5, 5);
@@ -56,11 +58,16 @@ export const settingsJourney: Journey = {
     await person.pressByKeyboard("Colors");
     await person.pressByKeyboard("Light or dark");
     await person.pressByKeyboard("Light");
-    await person.pressByKeyboard("Adds");
     await person.pressByKeyboard("Put Text size back");
     await Promise.all([person, other].map((one) => grows(one, normal, 1)));
     const { textSize: _back, ...others } = example;
-    await keeps(personFile, { ...others, enter: "add", scheme: "light" });
+    await keeps(personFile, { ...others, scheme: "light" });
+    await person.press("Forget mine");
+    const { enter, shortcut, screenshots } = example;
+    await keeps(personFile, { enter, shortcut, screenshots });
+    await person.press("Settings");
+    await person.pressByKeyboard("Adds");
+    await keeps(personFile, { enter: "add", shortcut, screenshots });
     await person.press("Reset all");
     await keeps(personFile, {});
     assert.equal(existsSync(join(dirname(personFile), "themes")), false);
@@ -68,7 +75,6 @@ export const settingsJourney: Journey = {
     assert.equal(await person.words("About the whole page"), "Half");
     assert.deepEqual(await heardBy(page), before);
 
-    const { enter, shortcut } = example;
     writeFileSync(personFile, JSON.stringify({ enter, shortcut, textSize: 110 }));
     await grows(person, normal, 1.1);
     const thing = await place.thing(page);

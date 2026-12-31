@@ -1,5 +1,6 @@
 import { lookNames } from "./look-rules.ts";
 import { readyMade, type Theme } from "./ready-made.ts";
+import { Refused } from "./refused.ts";
 import {
   differing,
   type Given,
@@ -23,7 +24,12 @@ export interface SettingsPlace {
   dropTheme(layer: Layer, name: string): void;
 }
 
-export class NotSet extends Error {}
+export class NotSet extends Refused {
+  constructor(mistake: string) {
+    super("not-set", mistake);
+    this.message = mistake;
+  }
+}
 
 function refuse(mistake: string | undefined): void {
   if (mistake) {

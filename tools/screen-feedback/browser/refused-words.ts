@@ -15,6 +15,8 @@ export function wordsForPerson(
       const number = numberOf(error.about);
       return number === undefined ? word("send.failed") : word("refused.long", { number });
     }
+    case "not-set":
+      return word("settings.notSet", { why: error.about });
     case "comment-unknown":
     case "comment-withdrawn":
       return word("refused.gone");

@@ -3,7 +3,7 @@ import { basename, dirname, join } from "node:path";
 
 import { NotSet } from "../core/open-settings.ts";
 import type { Theme } from "../core/ready-made.ts";
-import { readTheme, textOfTheme } from "../core/theme-file.ts";
+import { fileNameOf, readTheme, textOfTheme } from "../core/theme-file.ts";
 import { behindLinks, textIn, writeAside } from "./write-aside.ts";
 
 interface ThemeFile {
@@ -28,12 +28,6 @@ function namesIn(folder: string): string[] {
     throw error;
   }
 }
-
-const fileNameFor = (name: string): string =>
-  name
-    .toLowerCase()
-    .replaceAll(/[^\p{Letter}\p{Mark}\p{Number}]+/gu, "-")
-    .replaceAll(/^-|-$/g, "") || "theme";
 
 export function themeFiles(folder: string) {
   const lastGood = new Map<string, Theme>();
@@ -79,7 +73,7 @@ export function themeFiles(folder: string) {
 
   function writeNew(theme: Theme): void {
     mkdirSync(folder, { recursive: true });
-    const wished = fileNameFor(theme.name);
+    const wished = fileNameOf(theme.name);
     for (let count = 1; ; count += 1) {
       const path = join(folder, `${wished}${count === 1 ? "" : `-${count}`}${ending}`);
       if (!existsSync(path) && writeAside(path, () => newTextFor(path, theme))) {

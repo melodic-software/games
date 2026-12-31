@@ -1,3 +1,4 @@
+import type { ThemeChange } from "./change-themes.ts";
 import type { FrameMark, FrameStyle, MovedMark, PersonSession, Places, Push } from "./contracts.ts";
 import type { Edit } from "./edit.ts";
 import type { FrameHere, FramesAround } from "./frames.ts";
@@ -30,6 +31,7 @@ export type Asked =
   | { readonly type: "go-to"; readonly target: string }
   | { readonly type: "open-comment"; readonly comment: string }
   | { readonly type: "set"; readonly name: string; readonly value?: unknown }
+  | { readonly type: "themes"; readonly change: ThemeChange }
   | { readonly type: "keep"; readonly edit: Edit }
   | { readonly type: "drop"; readonly edit: Edit }
   | {
@@ -57,6 +59,7 @@ export type FromDocument = Asked & { readonly request: string };
 export interface Done {
   readonly isDone: true;
   readonly content?: string;
+  readonly theme?: string;
 }
 export type Outcome =
   | Done
@@ -66,11 +69,7 @@ export type Outcome =
     };
 export type ToDocument =
   | { readonly type: "push"; readonly push: Push }
-  | {
-      readonly type: "outcome";
-      readonly request: string;
-      readonly outcome: Outcome;
-    }
+  | { readonly type: "outcome"; readonly request: string; readonly outcome: Outcome }
   | { readonly type: "frame"; readonly scope: FramesAround };
 
 export interface Names {

@@ -65,8 +65,7 @@ export function ordinaryTabs({ openTab, changed }: Given) {
         return content ? { content: Buffer.from(content).toString("base64") } : {};
       }
       default:
-        await actForPage(person, asked);
-        return {};
+        return actForPage(person, asked);
     }
   }
 

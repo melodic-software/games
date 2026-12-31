@@ -32,13 +32,13 @@
       "type": "object",
       "properties": {
         "palette": {
-          "title": "Palette",
+          "title": "Colors from",
           "x-group": "Colors",
           "description": "Complementary: colors across from those of the page.",
           "default": "neutral",
           "oneOf": [
             { "const": "neutral", "title": "Neutral" },
-            { "const": "complementary", "title": "Complementary" },
+            { "const": "complementary", "title": "Complementary to the page" },
             { "const": "dark-green", "title": "Dark green" },
             { "const": "light", "title": "Light" }
           ]
@@ -286,7 +286,7 @@
           "x-unit": "px"
         },
         "panelCorners": {
-          "title": "Corners of the panel",
+          "title": "Corners of panels",
           "x-group": "Edges",
           "description": "When corners are the tool's own.",
           "default": 8,

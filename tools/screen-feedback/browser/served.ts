@@ -20,6 +20,7 @@ openFeedback({
   place,
   slices: slicesWithAgent,
   isAnswered: true,
+  hasRepository: true,
   marksFrames: true,
   settingsOfNoUse: ["pageErrors", "failedRequests"],
   files: { most: limits.files, mostBytes: limits.fileBytes },

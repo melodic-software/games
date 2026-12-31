@@ -3,6 +3,10 @@ import type { PageStyle, Scheme } from "./page-colors.ts";
 import { colorsOn, type PageSeen } from "./theme-colors.ts";
 
 export type Lines = Readonly<Record<string, string>>;
+export const declarationsOf = (lines: Lines): string =>
+  Object.entries(lines)
+    .map(([name, value]) => `${name}: ${value};`)
+    .join(" ");
 
 const percent = 100;
 const ownLetters = '"Screen Words", sans-serif';
@@ -52,10 +56,7 @@ function cornersFor({ cornersFrom, corners, panelCorners }: Look, { corner }: Pa
     return { "--round": `${corners}px`, "--round-panel": `${panelCorners}px` };
   }
   const round = Math.min(roundest, corner);
-  return {
-    "--round": `min(${round}px, 0.7em)`,
-    "--round-panel": `min(${1.4 * round}px, 1.2em)`,
-  };
+  return { "--round": `min(${round}px, 0.7em)`, "--round-panel": `min(${1.4 * round}px, 1.2em)` };
 }
 
 export function lookOn(page: PageSeen, look: Look): Lines {

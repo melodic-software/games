@@ -11,6 +11,7 @@ export const drivenWays: Omit<Ways, "slices"> = {
   session: (around) => sessionOverDriver(NAMES, { ...around, version: VERSION }),
   place: pageWorld(NAMES.world),
   isAnswered: true,
+  hasRepository: true,
   marksFrames: false,
   settingsOfNoUse: [],
   files: { most: limits.files, mostBytes: limits.fileBytes },

@@ -4,9 +4,9 @@ type Name = string;
 /**
  * Complementary: colors across from those of the page.
  */
-type Palette = Neutral | Complementary | DarkGreen | Light;
+type ColorsFrom = Neutral | ComplementaryToThePage | DarkGreen | Light;
 type Neutral = "neutral";
-type Complementary = "complementary";
+type ComplementaryToThePage = "complementary";
 type DarkGreen = "dark-green";
 type Light = "light";
 /**
@@ -143,7 +143,7 @@ type Corners = number;
 /**
  * When corners are the tool's own.
  */
-type CornersOfThePanel = number;
+type CornersOfPanels = number;
 /**
  * Of the panel. 0 is none.
  */
@@ -176,7 +176,7 @@ export interface FeedbackTheme {
  * What differs from the defaults.
  */
 interface Look {
-  palette?: Palette;
+  palette?: ColorsFrom;
   scheme?: LightOrDark;
   pageColor?: PageColor;
   mainColor?: MainColor;
@@ -206,7 +206,7 @@ interface Look {
   targetSize?: SmallestTarget;
   cornersFrom?: CornersFrom;
   corners?: Corners;
-  panelCorners?: CornersOfThePanel;
+  panelCorners?: CornersOfPanels;
   border?: Border1;
   shadow?: Shadow;
   keyDepth?: DepthOfKeys;

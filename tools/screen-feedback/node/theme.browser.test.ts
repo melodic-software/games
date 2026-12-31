@@ -244,8 +244,9 @@ test("at every end of the settings all can be read and reached", inBrowser, asyn
   for (const { width, isInMenu, ...settings } of ends) {
     await page.setViewportSize({ width, height: 760 });
     if (isInMenu !== isMenuOpen) {
-      await person.press("Settings");
-      for (const group of ["Colors", "Text", "Space", "Edges", "Depth"]) {
+      await person.press("Themes");
+      await person.press("Edit look");
+      for (const group of ["Colors", "More colors", "Text", "Space", "Edges", "Depth"]) {
         await person.pressByKeyboard(group);
       }
       isMenuOpen = isInMenu;
@@ -268,7 +269,8 @@ test("a lever follows the hand, and the tool shows each step at once", inBrowser
   const page = await open("/next");
   const person = await personAt(page);
   const { size } = await wornBy(person);
-  await person.press("Settings");
+  await person.press("Themes");
+  await person.press("Edit look");
   await person.pressByKeyboard("Text");
   const [start, end] = await person.look((root) => {
     const run = [...root.querySelectorAll(".fader-run")].find((one) => one.checkVisibility());
@@ -293,7 +295,7 @@ test("a lever follows the hand, and the tool shows each step at once", inBrowser
   }
   await page.mouse.up();
   assert.deepEqual(JSON.parse(readFileSync(personFile, "utf8")), { textSize: 160 });
-  await person.press("Reset all");
+  await person.press("Forget mine");
   assert.deepEqual(await wornAtLast(person, { size }), { size });
 });
 
@@ -307,7 +309,8 @@ test("the editor makes room when the panel grows under it", inBrowser, async () 
   await person.press("Point");
   await person.mark(60, 315);
   await run(["settings"]);
-  await person.press("Settings");
+  await person.press("Themes");
+  await person.press("Edit look");
   await person.pressByKeyboard("Text");
   await person.sees("Text size");
   assert.deepEqual(await valueAtLast(() => person.look(faultsIn), []), []);

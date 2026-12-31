@@ -16,6 +16,7 @@ import type { KnownComment } from "../core/query.ts";
 import type { SettingName, Values } from "../core/settings.ts";
 import type { Box } from "../core/shapes.ts";
 import type { Stroke } from "../core/sides.ts";
+import type { PageSeen } from "../core/theme-colors.ts";
 import type { DocumentSession, UnstoredFile } from "../core/wire.ts";
 import type { Files } from "./desk/files.ts";
 
@@ -86,7 +87,9 @@ export interface Desk<Call extends keyof PanelCalls = keyof PanelCalls> {
   openWindow(name?: string): void;
   readonly firstTool: Tool["name"];
   explain(error: unknown): string;
+  pageSeen(): PageSeen;
   readonly isAnswered: boolean;
+  readonly hasRepository: boolean;
   readonly settingsOfNoUse: readonly SettingName[];
   readonly fileLimits: FileLimits | PictureLimits;
   readonly pictureGaps?: string;

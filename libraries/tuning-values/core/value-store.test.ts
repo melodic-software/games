@@ -119,6 +119,26 @@ test("taking one change back leaves the others, and all back is exactly the star
   assert.equal(book.changed("kites").length, 3, "one step brings all three again");
 });
 
+test("values that changed elsewhere bring their starts, and nothing leads back over them", () => {
+  const book = new ValueBook([kites, paint]);
+  const sail = { subject: "paint", id: "sail" };
+  let heard = 0;
+  book.set(sail, "#123456");
+  book.set(wind, 12);
+  book.onChange(() => {
+    heard += 1;
+  });
+  const { windSpeed } = kites.values;
+  const values = { ...kites.values, windSpeed: { ...windSpeed, start: 14, now: 15 } };
+  book.follow({ ...kites, values });
+  assert.deepEqual([book.now(wind), heard, book.history.count], [15, 1, 1]);
+  book.reset(wind);
+  assert.equal(book.now(wind), 14);
+  book.goTo(0);
+  assert.notEqual(book.now(sail), "#123456", "the other subject keeps its history");
+  assert.equal(book.now(wind), 15, "back to what came from elsewhere, not before it");
+});
+
 test("after values are kept, back means back to them", () => {
   const book = new ValueBook([kites]);
   book.set(wind, 12);

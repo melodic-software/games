@@ -1,4 +1,4 @@
-import type { AskedOfPage } from "../../core/asked.ts";
+import type { AskedOfPage, Found } from "../../core/asked.ts";
 import type { Push } from "../../core/contracts.ts";
 import { shownAfter } from "../../core/session-state.ts";
 import type { DocumentSession } from "../../core/wire.ts";
@@ -15,7 +15,7 @@ interface Asking {
 }
 
 export function sessionByAsking(
-  ask: (asked: AskedOfPage) => Promise<unknown>,
+  ask: (asked: AskedOfPage) => Promise<Found>,
   quietMilliseconds?: number,
 ): Asking {
   const listeners = new Set<Hear>();
@@ -69,7 +69,8 @@ export function sessionByAsking(
       passPlaces: (places) => say({ type: "places", places }),
       goTo: (target) => say({ type: "go-to", target }),
       openComment: (comment) => say({ type: "open-comment", comment }),
-      set: (name, value) => act({ type: "set", name, value }),
+      set: async (name, value) => (await ask({ type: "set", name, value })).theme,
+      changeThemes: async (change) => (await ask({ type: "themes", change })).theme,
       keep: (edit) => act({ type: "keep", edit }),
       drop: (edit) => act({ type: "drop", edit }),
       send: (ids) => act({ type: "send", ids }),

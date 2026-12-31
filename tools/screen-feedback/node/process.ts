@@ -463,6 +463,8 @@ function explain({ reason, about, others }: Refused, keyOf: (comment: string) =>
         `The person has words that are not sent yet for ${[about, ...others].map(keyOf).join(", ")}. Ask them to send or delete these. Nothing was deleted.`,
         ["listen"],
       );
+    case "not-set":
+      return refusal(about, ["settings"]);
     case "nothing-said":
     case "too-long":
     case "changed-elsewhere":
@@ -478,9 +480,7 @@ if (import.meta.main) {
     process.disconnect?.();
   };
   try {
-    await runProcess(storeIn(process.argv[2] ?? ""), {
-      started: () => tell("ready"),
-    });
+    await runProcess(storeIn(process.argv[2] ?? ""), { started: () => tell("ready") });
   } catch (error) {
     if (!(error instanceof StoreInUse)) {
       throw error;

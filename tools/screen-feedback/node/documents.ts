@@ -51,7 +51,10 @@ interface Evaluated {
   readonly exceptionDetails?: Thrown;
 }
 
-type Fetching = Extract<FromDocument, { type: "read-file" | "picture" | "zoom" }>;
+type Answered = Extract<
+  FromDocument,
+  { type: "read-file" | "picture" | "zoom" | "set" | "themes" }
+>;
 
 const nameOfWorld = "screen-feedback";
 const addressOfVersion = new RegExp(`${nameOfVersion}(\\d+)`);
@@ -212,13 +215,16 @@ export async function putToolInto(
         const content = await person.readFile(asked.id);
         return content ? { content: Buffer.from(content).toString("base64") } : {};
       }
+      case "set":
+      case "themes":
+        return actForPerson(person, asked);
       default:
         await act(from, asked);
         return {};
     }
   }
 
-  async function act(from: OpenDocument, asked: Exclude<FromDocument, Fetching>): Promise<void> {
+  async function act(from: OpenDocument, asked: Exclude<FromDocument, Answered>): Promise<void> {
     switch (asked.type) {
       case "open":
         used();
@@ -249,7 +255,7 @@ export async function putToolInto(
           content: readFromPage(from.part.protocol, { ...asked, contextId: from.contextId }),
         });
       default:
-        return actForPerson(person, asked);
+        await actForPerson(person, asked);
     }
   }
 
@@ -315,10 +321,7 @@ export async function putToolInto(
     await Promise.all([
       protocol.send("Runtime.enable"),
       protocol.send("Page.enable"),
-      protocol.send("Runtime.addBinding", {
-        name: names.ask,
-        executionContextName: nameOfWorld,
-      }),
+      protocol.send("Runtime.addBinding", { name: names.ask, executionContextName: nameOfWorld }),
       protocol.send("Page.addScriptToEvaluateOnNewDocument", {
         source: scripts.world,
         runImmediately: true,
@@ -439,9 +442,7 @@ export async function putToolInto(
           asked = tool.contextId;
           const given = `${JSON.stringify(all)}, ${Math.max(0, until - Date.now())}`;
           const question = `${nameOfTool}.describeThings(${given}).then(JSON.stringify)`;
-          const { result } = await run(tool.part, tool.contextId, question, {
-            awaitPromise: true,
-          });
+          const { result } = await run(tool.part, tool.contextId, question, { awaitPromise: true });
           const described = JSON.parse(String(result?.value ?? "[]")) as Described;
           described.forEach((one, index) => {
             found[index] = one;

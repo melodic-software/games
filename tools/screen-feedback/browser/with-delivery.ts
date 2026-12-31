@@ -93,6 +93,7 @@ export function openWithDelivery(given: Reader, around: Around): void {
     place,
     slices,
     isAnswered: false,
+    hasRepository: false,
     marksFrames: true,
     settingsOfNoUse: ["reload", "actions", "pageErrors", "failedRequests", "browser"],
     ...(version !== undefined && { version }),

@@ -45,11 +45,13 @@ const textsOnOtherControls = (person: Person): Promise<string[]> =>
       mayCover.some(
         ([above, below]) => upper.closest(above) && !lower.closest(above) && lower.closest(below),
       );
-    const keys = [...root.querySelectorAll(controls)].filter(isSeen).map((control) => ({
-      control,
-      name: control.ariaLabel ?? control.textContent,
-      boxes: partsSeen(control.getClientRects(), control.parentElement),
-    }));
+    const keys = [...root.querySelectorAll(controls)]
+      .filter(isSeen)
+      .map((control) => ({
+        control,
+        name: control.ariaLabel ?? control.textContent,
+        boxes: partsSeen(control.getClientRects(), control.parentElement),
+      }));
     const reader = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
     const found: string[] = [];
     while (reader.nextNode()) {
@@ -92,6 +94,7 @@ const looksOfPanel: readonly Look[] = [
   ["small", (person) => person.press("Fold")],
   ["large", (person) => person.press("Unfold")],
   ["settings", (person) => person.press("Settings"), (person) => person.press("Settings")],
+  ["themes", (person) => person.press("Themes"), (person) => person.press("Themes")],
 ];
 async function openEditor(person: Person): Promise<void> {
   await openCallout(person);

@@ -13,6 +13,7 @@ import { presence } from "./slices/presence/presence.ts";
 import { send } from "./slices/send/send.ts";
 import { settings } from "./slices/settings/settings.ts";
 import { takeBack } from "./slices/take-back/take-back.ts";
+import { aboutThemes, themes } from "./slices/themes/themes.ts";
 import { thread } from "./slices/thread/thread.ts";
 import { version } from "./slices/version/version.ts";
 import { write } from "./slices/write/write.ts";
@@ -29,7 +30,8 @@ export const slicesWith = (
   pause,
   marks,
   takeBack,
-  settings(aboutTool),
+  themes,
+  settings(aboutTool, aboutThemes),
   aboutTool,
   version,
   comments([write, thread, ...answered, send]),
