@@ -2,11 +2,12 @@ import type { Place } from "./resolve.ts";
 
 const patienceMilliseconds = 1000;
 
-export async function goTo({ element, range, seconds, bringIntoView }: Place): Promise<void> {
+export async function goTo({ parts, bringIntoView }: Place): Promise<void> {
   if (bringIntoView) {
     bringIntoView();
     return;
   }
+  const [{ element, range, seconds }] = parts;
   for (
     let folded = element.closest("details:not([open])");
     folded;

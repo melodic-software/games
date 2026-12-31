@@ -8,7 +8,7 @@ import {
 } from "@melodic-software/design-system";
 
 import { claimOf, letterOf, readCallout, sourcesIn } from "#core/callout.ts";
-import type { Box, MovedMark, PlaceState, Places } from "#core/contracts.ts";
+import type { MovedMark, PlaceState, Places } from "#core/contracts.ts";
 import type { Callout } from "#core/generated/feedback-log.ts";
 import { answerTo as answerOf } from "#core/own-targets.ts";
 import {
@@ -21,7 +21,7 @@ import {
   moveCallouts,
   placeCallouts,
 } from "#core/place-callouts.ts";
-import { pathOf } from "#core/shapes.ts";
+import { type Box, pathOf } from "#core/shapes.ts";
 
 import type { Answering, CalloutsOnPage } from "../../own-things.ts";
 import { word } from "../../strings.ts";

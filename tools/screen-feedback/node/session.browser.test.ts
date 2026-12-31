@@ -85,6 +85,27 @@ test(
   },
 );
 
+test("a new version is not loaded before all words are kept", inBrowser, async () => {
+  await using cleanUp = new AsyncDisposableStack();
+  const { open, run, signal } = await openWholeLoop(cleanUp);
+  const page = await open("/page");
+  const person = await personAt(page);
+  await say(person, "Too");
+  await run(["changed"]);
+  await person.sees("A new version");
+  await page.evaluate(() => Reflect.set(window, "stays", true));
+  signal("SIGSTOP");
+  cleanUp.defer(() => signal("SIGCONT"));
+  await person.write(" small");
+  await person.press("Load");
+  await setTimeout(300);
+  assert.equal(await page.evaluate(() => Reflect.has(window, "stays")), true);
+  const loaded = page.waitForEvent("load");
+  signal("SIGCONT");
+  await loaded;
+  assert.equal(await person.words("About the whole page"), "Too small");
+});
+
 test("a session that was killed at any step goes on with the next open", inBrowser, async () => {
   await using cleanUp = new AsyncDisposableStack();
   const { open, run, kill } = await openWholeLoop(cleanUp);
@@ -217,7 +238,7 @@ test("of several answers all are stored or none", inBrowser, async () => {
   };
   assert.match(await refused(said(1, 2).input), /There is no comment c2/);
   await say(person, "Not for the agent yet");
-  assert.match(await refused(said(1, 2).input), /Comment c2 was not sent yet/);
+  assert.match(await refused(said(1, 2).input), /Comment c2 is not in the log/);
   const unexplained = '[{"comment":"c1","status":"done"},{"comment":"c1","status":"question"}]';
   assert.match(await refused(unexplained), /Say why for comment c1/);
   assert.equal((await run(["answer", "-"], said(1))).exitCode, 0);

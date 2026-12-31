@@ -41,6 +41,11 @@ export function openPanel(parts: readonly Contribution[]) {
   return {
     node,
     unfold: () => setFolded(false),
+    focus(): void {
+      node.tabIndex = -1;
+      node.focus();
+      node.addEventListener("blur", () => node.removeAttribute("tabindex"), { once: true });
+    },
     show(view: View): void {
       for (const part of parts) {
         part.show(view);

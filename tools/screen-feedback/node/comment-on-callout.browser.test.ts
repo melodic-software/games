@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { suite, test } from "node:test";
 import { setTimeout } from "node:timers/promises";
 
-import type { Box } from "../core/contracts.ts";
+import type { Box } from "../core/shapes.ts";
 import { about, inBrowser, isApart, type Stage, stageAt } from "./fixtures/callouts.ts";
 import type { Person } from "./fixtures/person.ts";
 import { valueAtLast } from "./fixtures/value-at-last.ts";

@@ -52,21 +52,20 @@ export const emptyState: State = {
   latest: new Date(0).toISOString(),
 };
 
-export function merge(state: State, facts: readonly Fact[]): State {
+export const merge = (state: State, facts: readonly Fact[]): State => mergeNew(state, facts).state;
+
+export function mergeNew(
+  state: State,
+  facts: readonly Fact[],
+): { readonly state: State; readonly added: readonly Fact[] } {
   const draft: Draft = {
     threads: new Map(state.threads),
     batches: new Map(state.batches),
     explained: new Map(state.explained),
   };
-  let { latest } = state;
-  let isChanged = false;
-  for (const fact of facts) {
-    if (add(draft, fact)) {
-      isChanged = true;
-      latest = newestOf([latest, ...timesOf(fact)]);
-    }
-  }
-  return isChanged ? { ...draft, latest } : state;
+  const added = facts.filter((fact) => add(draft, fact));
+  const latest = newestOf([state.latest, ...added.flatMap(timesOf)]);
+  return { state: added.length > 0 ? { ...draft, latest } : state, added };
 }
 
 function add(draft: Draft, fact: Fact): boolean {
@@ -117,17 +116,22 @@ export function statusOf({ comment, messages }: Thread): Status {
   return newest?.by === "agent" ? newest.item["sf:status"] : "read";
 }
 
-export function versionSent(
+export function newestSent(
   { threads }: Pick<State, "threads">,
   item: Comment | Reply,
-): string | undefined {
+): Comment | Reply | undefined {
   const messages = threads.get(threadIdOf(item))?.messages ?? [];
-  const sent = messages.find((one): one is Said => one.by === "person" && one.item.id === item.id);
-  return sent && versionOf(sent.item);
+  return messages.find((one): one is Said => one.by === "person" && one.item.id === item.id)?.item;
 }
+export const sentWithId = ({ threads }: State, id: string): Comment | Reply | undefined =>
+  [...threads.values()]
+    .flatMap(({ messages }) => messages)
+    .find((one): one is Said => one.by === "person" && one.item.id === id)?.item;
 
-export const isSent = (state: Pick<State, "threads">, item: Comment | Reply): boolean =>
-  (versionSent(state, item) ?? "") >= versionOf(item);
+export function isSent(state: Pick<State, "threads">, item: Comment | Reply): boolean {
+  const sent = newestSent(state, item);
+  return sent !== undefined && versionOf(sent) >= versionOf(item);
+}
 
 export function batchToAnswer({ threads }: State, comment: string): string {
   const thread = threads.get(comment);

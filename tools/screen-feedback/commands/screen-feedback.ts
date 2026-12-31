@@ -73,6 +73,11 @@ const help = `A person points at a running page and says what is wrong; you answ
       in "missing" whose thing was not found. The person can comment on a callout.
   screen-feedback comments [<comment>]
       What was sent so far, or one comment with everything said about it.
+      View the screenshots before you answer. "pictures" has one entry per mark, captured when it was
+      made: "marked" and "unmarked" are paths, "window" is the viewport. Password, payment and
+      one-time-code fields and [data-private] are blank. "missing" says why there is
+      no picture. "files" are the attachments, each with its "path". "missingFiles" could not be
+      kept: ask for one if you need it.
   screen-feedback settings [<name>]
       What can be set: the value now, who set it, what else is allowed, and mistakes in the files.
   screen-feedback set <name> [<value>] [--in person|repository]
@@ -80,11 +85,21 @@ const help = `A person points at a running page and says what is wrong; you answ
       An open window shows it at once. The person's own choice wins over the repository. Without a
       value it is reset. The settings and their defaults:
 ${linesOfSettings}
+  screen-feedback changed
+      The page has a newer version now. The person is asked to load it, or it loads by itself (setting
+      "reload"), but never while they write. Needless when the page takes your changes over by itself.
+  screen-feedback export --to <new folder>
+      Writes the history, all that was sent and answered. What is not sent yet is not in it.
+  screen-feedback import <folder>
+      Adds an exported history to this one. What is known already is not added again.
+  screen-feedback clear
+      Deletes the history. Export it first if anybody may need it. Refused while the person has words
+      for it that are not sent, or you have not read all.
   screen-feedback close
       Ends the session and its window. What was said stays.
 
 The usual order: open, listen, ack, answer c1 in-progress "Reading the styles", change the page,
-answer c1 done, listen again. The person sees each step, and after ${patienceMinutes} minutes without one that you
+changed, answer c1 done, listen again. The person sees each step, and after ${patienceMinutes} minutes without one that you
 are silent. When you neither work nor listen, they see that no agent is listening.
 Each answer is one line of JSON. "next" in it is the command that is useful now, ready to run.
 The session belongs to the working copy that you stand in; --store <folder> names another one.
@@ -103,6 +118,7 @@ function readArguments() {
         for: { type: "string" },
         in: { type: "string" },
         page: { type: "string" },
+        to: { type: "string" },
         help: { type: "boolean", short: "h" },
       },
     });
@@ -216,6 +232,12 @@ async function explainRequest(source: string | undefined, page?: string): Promis
     ...(page && { page: addressOf(page) }),
   };
 }
+function folderIn(given: string | undefined, orElse: string): string {
+  if (!given) {
+    throw new WrongRequest(orElse);
+  }
+  return resolve(callerFolder, given);
+}
 
 async function requestOf(words: readonly string[], options: Options): Promise<Request> {
   const [word, first, second, ...others] = words;
@@ -268,6 +290,14 @@ async function requestOf(words: readonly string[], options: Options): Promise<Re
     case "set":
       only(2);
       return setOf(first, second, options.in);
+    case "export":
+      only(0);
+      return { word, to: folderIn(options.to, "Say where to: export --to <new folder>.") };
+    case "import":
+      only(1);
+      return { word, from: folderIn(first, "Say which one: import <exported folder>.") };
+    case "changed":
+    case "clear":
     case "close":
       only(0);
       return { word };

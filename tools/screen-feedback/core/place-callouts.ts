@@ -1,5 +1,4 @@
-import type { Box } from "./contracts.ts";
-import type { Point, Size } from "./shapes.ts";
+import type { Box, Point, Size } from "./shapes.ts";
 
 export interface CalloutToPlace {
   readonly id: string;

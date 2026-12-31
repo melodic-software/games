@@ -4,17 +4,14 @@ import { newIdAlsoOnPlainHttp } from "../../core/annotation.ts";
 import type { Origin, Target, TextQuoteSelector } from "../../core/generated/feedback-log.ts";
 import { quoteOf } from "../../core/quote.ts";
 import { atTime, type Selectors, withName } from "../../core/selectors.ts";
-import { type Point, svgOf } from "../../core/shapes.ts";
+import { type Drawing, type Point, svgOf } from "../../core/shapes.ts";
 import type { FrameHere } from "../../core/wire.ts";
+import { rectAround } from "./look-at.ts";
 import { type PageText, type Part, readPage } from "./page-text.ts";
-import { pictureBox } from "./picture-box.ts";
-import { drawn, partAt, pressed, thingsIn } from "./things.ts";
+import { isMarkedPrivate } from "./private.ts";
+import { drawn, partAt, pressed, seenBoxOf, thingsIn } from "./things.ts";
 
 type TargetHere = Omit<Target, "state">;
-interface Drawing {
-  readonly points: readonly Point[];
-  readonly isClosed: boolean;
-}
 
 const row = "tr, li, [role=row], [role=listitem], [role=option]";
 function rowAround(element: Element): Element {
@@ -53,7 +50,7 @@ export function describe(element: Element, point: Point): TargetHere {
   return {
     ...here(),
     id: newIdAlsoOnPlainHttp(),
-    selector: selectorsOf(element, isSurface ? { points: [point], isClosed: false } : undefined),
+    selector: selectorsOf(element, isSurface ? { kind: "point", points: [point] } : undefined),
     ...(part && { "sf:covers": [pathThrough(part)] }),
   };
 }
@@ -63,9 +60,9 @@ function pathThrough(element: Element): string {
     ? `${pathThrough(root.host)} >>> ${selectorOf(element)}`
     : selectorOf(element);
 }
-export function describeDrawing(drawing: Drawing, box: DOMRect, host: Element): TargetHere {
-  const { thing, covers } = thingsIn(box, host);
-  const [first, ...others] = covers.map(selectorOf);
+export function describeDrawing(drawing: Drawing, host: Element): TargetHere {
+  const { thing, covers } = thingsIn(rectAround(drawing.points), host);
+  const [first, ...others] = covers.map((one) => ({ selector: selectorsOf(one, drawing) }));
   return {
     ...here(),
     id: newIdAlsoOnPlainHttp(),
@@ -78,7 +75,7 @@ export function describeArrow(
   to: { readonly thing: Element; readonly point: Point },
 ): { target: TargetHere; about: Origin } {
   const at = ({ thing, point }: typeof from): Selectors =>
-    selectorsOf(thing, { points: [point], isClosed: false });
+    selectorsOf(thing, { kind: "point", points: [point] });
   const target = { ...here(), id: newIdAlsoOnPlainHttp(), selector: at(to) };
   return {
     target,
@@ -169,11 +166,11 @@ const marked = (quote: TextQuoteSelector, text: PageText): TextQuoteSelector => 
   ...(!text.find(quote) && ambiguous),
 });
 
-function shapeOn(element: Element, { points, isClosed }: Drawing): string {
-  const { x, y, width, height } = pictureBox(element);
+function shapeOn(element: Element, { kind, points }: Drawing): string {
+  const { x, y, width, height } = seenBoxOf(element);
   return svgOf({
+    kind,
     points: points.map((point) => ({ x: point.x - x, y: point.y - y })),
-    isClosed,
     size: { width, height },
   });
 }
@@ -208,7 +205,7 @@ function selectorOf(element: Element): string {
 }
 
 function nameOf(element: Element, text: PageText): string | undefined {
-  if (element.closest("[data-private]")) {
+  if (isMarkedPrivate(element)) {
     return undefined;
   }
   const said = ["aria-label", "alt", "title", "placeholder"].map((one) =>

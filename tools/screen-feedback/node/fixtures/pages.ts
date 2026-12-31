@@ -1,6 +1,8 @@
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 
+import { privatePages } from "./private-parts.ts";
+
 const listener = `<script>
   globalThis.heard = [];
   globalThis.world = { isHeld: false };
@@ -98,8 +100,17 @@ const list = `<!doctype html><title>List</title>${look}<style>.entry { width: 30
   draw();
   addEventListener("names", draw);
 </script>`;
+const strict = `<!doctype html><title>Strict</title>
+<meta http-equiv="Content-Security-Policy" content="style-src 'nonce-own'">
+<style nonce="own">body { margin: 0; background: #fff } div { height: 40px; background: #00f }
+input { display: block; height: 40px; margin: 0; border: 0; outline: 0; background: #f00; color: #f00 }</style>
+${'<div></div><input type="password" value="secret">'.repeat(60)}`;
+
+const stuck = `<!doctype html><title>Stuck</title><p>Works</p><script>
+onmessage = () => { for (const end = performance.now() + 5000; performance.now() < end; ); };</script>`;
 
 const pages: Readonly<Record<string, string>> = {
+  ...privatePages,
   "/page": page,
   "/prototype": prototype,
   "/game": game,
@@ -111,13 +122,19 @@ const pages: Readonly<Record<string, string>> = {
   "/long": long,
   "/touched": touched,
   "/trap": trap,
+  "/strict": strict,
+  "/stuck": stuck,
   "/next": `<!doctype html><title>Next</title>${look}<h1>Next page</h1><button id="save">Save</button>`,
 };
 
 export async function servePages(cleanUp: AsyncDisposableStack): Promise<string> {
   const server = createServer((request, response) => {
-    const found = pages[new URL(request.url ?? "/", "http://page").pathname];
-    response.writeHead(found ? 200 : 404, { "content-type": "text/html" }).end(found);
+    const { pathname } = new URL(request.url ?? "/", "http://page");
+    const found = pages[pathname];
+    response.writeHead(found ? 200 : 404, { "content-type": "text/html" }).write(found ?? "");
+    if (!pathname.endsWith("/unfinished")) {
+      response.end();
+    }
   });
   await new Promise<void>((resolve) => void server.listen(0, "127.0.0.1", resolve));
   cleanUp.defer(() => {

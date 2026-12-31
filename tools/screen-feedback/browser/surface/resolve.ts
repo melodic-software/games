@@ -1,6 +1,8 @@
 import { type Fit, isAlike, patternAlike } from "../../core/alike.ts";
-import { readSelectors, type Selectors } from "../../core/selectors.ts";
-import type { Point } from "../../core/shapes.ts";
+import { drawnAround, drawnWithin, isAround } from "../../core/around.ts";
+import type { Target } from "../../core/generated/feedback-log.ts";
+import { readSelectors, type Selectors, thingsOf } from "../../core/selectors.ts";
+import type { Drawing, Shape } from "../../core/shapes.ts";
 import {
   describeWords,
   hasRow,
@@ -14,7 +16,7 @@ import {
   selectorsFor,
 } from "./describe.ts";
 import { type PageText, readPage } from "./page-text.ts";
-import { pictureBox } from "./picture-box.ts";
+import { seenBoxOf } from "./things.ts";
 
 type Read = ReturnType<typeof readSelectors>;
 type Quote = NonNullable<Read["quote"]>;
@@ -23,13 +25,19 @@ interface Found {
   readonly isSure: boolean;
   readonly range?: Range;
 }
-export interface Place extends Found {
+interface Part extends Found {
   readonly boxes: readonly DOMRect[];
-  readonly drawing?: { readonly points: readonly Point[]; readonly isClosed: boolean };
+  readonly shape?: Shape;
   readonly seconds?: number;
+}
+export interface Place {
+  readonly isSure: boolean;
+  readonly parts: readonly [Part, ...Part[]];
+  readonly drawing?: Drawing;
   readonly bringIntoView?: () => void;
 }
 export type FindOwn = (source: string, selectors: Selectors) => Place | undefined;
+type Marked = Pick<Target, "source" | "selector" | "sf:covers">;
 
 function allAt(path: string): Element[] {
   try {
@@ -288,6 +296,24 @@ export function openFinder(findOwn: FindOwn = () => undefined) {
   function learn(selectors: Selectors, found: Found): void {
     remember(selectors, { ...found, isSure: true });
   }
+  function partAt(selectors: Selectors): Part | undefined {
+    const said = readSelectors(selectors);
+    const found = find(selectors, said);
+    if (!found) {
+      return undefined;
+    }
+    const { element, range } = found;
+    const { seconds, shape } = said;
+    const box = shape ? seenBoxOf(element) : element.getBoundingClientRect();
+    const isShown = element.checkVisibility({ visibilityProperty: true });
+    const boxes = range ? [...range.getClientRects()] : [box];
+    return {
+      ...found,
+      boxes: isShown ? boxes.filter(({ width, height }) => width > 0 && height > 0) : [],
+      ...(shape && { shape }),
+      ...(seconds !== undefined && { seconds }),
+    };
+  }
   return {
     forgetWords,
     pageChanged(): void {
@@ -298,10 +324,12 @@ export function openFinder(findOwn: FindOwn = () => undefined) {
       isBehind = false;
       return wait;
     },
-    learn(selectors: Selectors | undefined): void {
-      const found = selectors && meantBy(readSelectors(selectors), read);
-      if (found) {
-        learn(selectors, found);
+    learn(marked: Marked | undefined): void {
+      for (const selectors of marked ? thingsOf(marked) : []) {
+        const found = meantBy(readSelectors(selectors), read);
+        if (found) {
+          learn(selectors, found);
+        }
       }
     },
     describe(selectors: Selectors): Selectors | undefined {
@@ -314,39 +342,36 @@ export function openFinder(findOwn: FindOwn = () => undefined) {
       }
       return described;
     },
-    place(source: string, selectors: Selectors | undefined): Place | undefined {
-      const own = selectors && findOwn(source, selectors);
-      if (own || !selectors || !isHere(source)) {
+    place(marked: Marked): Place | undefined {
+      const own = marked.selector && findOwn(marked.source, marked.selector);
+      if (own) {
         return own;
       }
-      const said = readSelectors(selectors);
-      const found = find(selectors, said);
-      if (!found) {
+      const wanted = isHere(marked.source) ? thingsOf(marked) : [];
+      const [first, ...others] = wanted.flatMap((selectors) => partAt(selectors) ?? []);
+      if (!first) {
         return undefined;
       }
-      const { element, range } = found;
-      const { seconds, shape } = said;
-      const isShown = element.checkVisibility({ visibilityProperty: true });
-      const boxes = range ? [...range.getClientRects()] : [element.getBoundingClientRect()];
+      const parts = [first, ...others] as const;
+      const drawing = drawnOn(parts);
       return {
-        ...found,
-        boxes: isShown ? boxes.filter(({ width, height }) => width > 0 && height > 0) : [],
-        ...(shape && { drawing: drawnOn(element, shape) }),
-        ...(seconds !== undefined && { seconds }),
+        isSure: parts.length === wanted.length && parts.every(({ isSure }) => isSure),
+        parts,
+        ...(drawing && { drawing }),
       };
     },
   };
 }
 export type Finder = ReturnType<typeof openFinder>;
 
-function drawnOn(
-  element: Element,
-  { points, isClosed, size }: NonNullable<Read["shape"]>,
-): NonNullable<Place["drawing"]> {
-  const box = pictureBox(element);
-  const [across, down] = [box.width / (size.width || 1), box.height / (size.height || 1)];
-  return {
-    points: points.map(({ x, y }) => ({ x: box.x + x * across, y: box.y + y * down })),
-    isClosed,
-  };
+function drawnOn(parts: Place["parts"]): Drawing | undefined {
+  const [first, ...others] = parts.flatMap(({ shape, boxes: [now] }) =>
+    shape && now ? [{ shape, now }] : [],
+  );
+  if (!first) {
+    return undefined;
+  }
+  return parts.length > 1 || isAround(first.shape)
+    ? drawnAround([first, ...others])
+    : drawnWithin(first.shape, first.now);
 }

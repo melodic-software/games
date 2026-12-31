@@ -5,6 +5,7 @@ import { aboutOf, pageOf } from "./about.ts";
 import { newComment } from "./annotation.ts";
 import { claimOf, type NewCallout, newCallout } from "./callout.ts";
 import { at, claim, id, page, savePath, target } from "./fixtures/conversation.ts";
+import type { Target } from "./generated/feedback-log.ts";
 import { aboutCallout, aboutTool, answerTo } from "./own-targets.ts";
 import { cornersOf, svgOf } from "./shapes.ts";
 
@@ -50,13 +51,15 @@ const [from, to] = [
   { x: 40, y: 20 },
 ];
 const rectangle = {
+  kind: "rectangle",
   points: cornersOf(from, to),
-  isClosed: true,
-  size: { width: 40, height: 20 },
-};
+  size: { width: 400, height: 200 },
+} as const;
+type Covered = NonNullable<Target["sf:covers"]>[number];
 test("a mark says which things and which callouts lie under it", () => {
   const claims = new Map([[id(7), "Too small."]]);
-  const drawnOver = (...covers: [string, ...string[]]): string =>
+  const bay = (value: string): Covered => ({ selector: [{ type: "CssSelector", value }] });
+  const drawnOver = (...covers: [Covered, ...Covered[]]): string =>
     aboutOf(
       newComment({
         ...target(1),
@@ -72,8 +75,8 @@ test("a mark says which things and which callouts lie under it", () => {
       claims,
     );
   assert.equal(
-    drawnOver("#bay-1", id(7)),
-    'a rectangle in #bays around #bay-1 over your callout "Too small."',
+    drawnOver(bay("#bay-1"), bay("#bay-2"), id(7)),
+    'a rectangle around #bay-1 and #bay-2, in #bays over your callout "Too small."',
   );
   assert.equal(drawnOver(id(7)), 'a rectangle in #bays over your callout "Too small."');
 });
@@ -92,8 +95,5 @@ test("a callout under a mark does not make its target a part of a text", () => {
       new Map([[id(7), "Too small."]]),
     );
   assert.equal(drawnOver(id(7)), '#save, "[Save]" and your callout "Too small."');
-  assert.equal(
-    drawnOver("#icon", id(7)),
-    '#save, "Save" around #icon and your callout "Too small."',
-  );
+  assert.equal(drawnOver("#icon", id(7)), '#save, "Save" on #icon and your callout "Too small."');
 });

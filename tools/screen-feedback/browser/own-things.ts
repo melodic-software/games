@@ -1,12 +1,11 @@
 import type { Mark } from "../core/compose.ts";
-import type { Box, Where } from "../core/contracts.ts";
+import type { Where } from "../core/contracts.ts";
 import type { Callout } from "../core/generated/feedback-log.ts";
 import { aboutTool, toolSource } from "../core/own-targets.ts";
 import { readSelectors } from "../core/selectors.ts";
-import type { Point } from "../core/shapes.ts";
-import type { Stroke, Tool } from "./slice.ts";
+import { type Box, boxAround, type Point } from "../core/shapes.ts";
+import type { Tool } from "./slice.ts";
 import { addressHere } from "./surface/describe.ts";
-import { boxAround } from "./surface/look-at.ts";
 import type { FindOwn } from "./surface/resolve.ts";
 
 export interface Answering {
@@ -28,7 +27,7 @@ interface Given {
 export interface OwnThings {
   at(point: Point, tool: Tool | undefined): Element | undefined;
   describe(element: Element): Answering | undefined;
-  withCovered(mark: Mark, stroke: Stroke): Mark;
+  withCovered(mark: Mark, drawn: readonly Point[]): Mark;
   find: FindOwn;
 }
 export const noOwnThings: OwnThings = {
@@ -68,11 +67,11 @@ export function openOwnThings({ root, callouts, unfold }: Given): OwnThings {
         ? callouts.answerTo(callout)
         : { target: aboutTool(nameOf(element), addressHere()) };
     },
-    withCovered(mark, stroke) {
-      const ends = [stroke[0], stroke.at(-1) ?? stroke[0]];
+    withCovered(mark, drawn) {
+      const ends = [...drawn.slice(0, 1), ...drawn.slice(-1)];
       const boxes = mark.about
         ? ends.map((point) => ({ ...point, width: 0, height: 0 }))
-        : [boxAround(stroke)];
+        : [boxAround(drawn)];
       const [first, ...others] = [...(mark.target["sf:covers"] ?? []), ...callouts.under(boxes)];
       return first === undefined
         ? mark
@@ -86,9 +85,14 @@ export function openOwnThings({ root, callouts, unfold }: Given): OwnThings {
         : callouts.nodeOf(source);
       return (
         element && {
-          element,
           isSure: true,
-          boxes: isShown(element) ? [element.getBoundingClientRect()] : [],
+          parts: [
+            {
+              element,
+              isSure: true,
+              boxes: isShown(element) ? [element.getBoundingClientRect()] : [],
+            },
+          ],
           bringIntoView: isTool ? unfold : () => callouts.open(source),
         }
       );

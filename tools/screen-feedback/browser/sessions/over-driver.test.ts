@@ -26,10 +26,10 @@ test("what an older version asked for does not count for the newer one in the sa
       framed: () => undefined,
     });
 
-  void versionOf(1).keep(newReply("older"));
+  void versionOf(1).keep({ item: newReply("older") });
   let isKept = false;
   const kept = versionOf(2)
-    .keep(newReply("newer"))
+    .keep({ item: newReply("newer") })
     .then(() => {
       isKept = true;
     });
@@ -38,4 +38,38 @@ test("what an older version asked for does not count for the newer one in the sa
   assert.equal(isKept, false);
   isDone(1);
   await kept;
+});
+
+test("a tool counts from the click on, and no older answer brings another back", async () => {
+  const names = { ask: "askInTest", hear: "hearInTest", world: "" };
+  const asked: FromDocument[] = [];
+  Object.assign(globalThis, {
+    [names.ask]: (text: string) => asked.push(JSON.parse(text)),
+    addEventListener: () => undefined,
+  });
+  const tell = (told: ToDocument): unknown =>
+    Reflect.get(globalThis, names.hear)(JSON.stringify(told));
+  const session = sessionOverDriver(names, {
+    version: 1,
+    isLate: false,
+    connected: () => undefined,
+    framed: () => undefined,
+  });
+  const tools: (string | undefined)[] = [];
+  session.open(
+    (push) => void (push.type === "tool" && tools.push(push.tool)),
+    new AbortController().signal,
+  );
+  session.useTool("point");
+  session.useTool("pen");
+  assert.deepEqual(tools, ["point", "pen"]);
+  const [, ...requests] = asked;
+  for (const [at, { request }] of requests.entries()) {
+    tell({ type: "push", push: { type: "tool", tool: ["point", "pen"][at] ?? "" } });
+    tell({ type: "outcome", request, outcome: { isDone: true } });
+    await setImmediate();
+  }
+  assert.deepEqual(tools, ["point", "pen"]);
+  tell({ type: "push", push: { type: "tool", tool: "arrow" } });
+  assert.equal(tools.at(-1), "arrow", "another frame of the page has a say too");
 });

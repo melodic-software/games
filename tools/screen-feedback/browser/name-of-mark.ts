@@ -1,10 +1,10 @@
+import { isAround } from "../core/around.ts";
 import { readCallout } from "../core/callout.ts";
 import { originOf } from "../core/compose.ts";
 import type { Comment } from "../core/generated/feedback-log.ts";
 import type { State } from "../core/log.ts";
 import { calloutsIn, ownKindOf } from "../core/own-targets.ts";
-import { readSelectors } from "../core/selectors.ts";
-import { kindOf } from "../core/shapes.ts";
+import { readSelectors, type Selectors, thingsOf } from "../core/selectors.ts";
 import { word } from "./strings.ts";
 
 const mostLetters = 40;
@@ -18,16 +18,27 @@ const lastStep = (path: string): string =>
     .at(-1)
     ?.replace(/^#|:nth-of-type\(\d+\)/g, "") ?? "";
 
+function nameOfThing(selectors: Selectors): string {
+  const { path = "", quote, name } = readSelectors(selectors);
+  if (/^html(?: > body)?$/.test(path)) {
+    return word("about.thePage");
+  }
+  return quote?.exact ?? /"([^"]*)"/.exec(name ?? "")?.[1] ?? lastStep(path);
+}
+
 export function nameOfMark(comment: Comment): string {
   const [target, ...others] = comment.target;
-  const { path, quote, name: said, shape } = readSelectors(target.selector);
-  if (target.selector === undefined) {
+  const things = thingsOf(target);
+  if (things.length === 0) {
     return word("about.page");
   }
   const own = ownKindOf(target);
-  const exact = own === "callout" ? quote?.exact.split("\n", 1)[0] : quote?.exact;
-  const thing = shortened(exact ?? /"([^"]*)"/.exec(said ?? "")?.[1] ?? lastStep(path ?? ""));
-  const kind = originOf(comment, target) ? "arrow" : (own ?? (shape && kindOf(shape)));
+  const { quote, shape } = readSelectors(target.selector);
+  const said = own === "callout" ? quote?.exact.split("\n", 1)[0] : undefined;
+  const thing = shortened(said ?? things.map(nameOfThing).join(", "));
+  const isWhole = things.length > 1 || (shape !== undefined && isAround(shape));
+  const drawn = isWhole ? undefined : shape?.kind;
+  const kind = originOf(comment, target) ? "arrow" : (own ?? drawn);
   const name = kind ? word(`about.${kind}`, { name: thing }) : thing;
   return others.length > 0 ? word("about.more", { name, count: others.length }) : name;
 }

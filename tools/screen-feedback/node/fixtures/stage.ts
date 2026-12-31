@@ -16,9 +16,17 @@ export interface Stage {
   readonly person: Person;
   readonly ask: Loop["ask"];
 }
-export async function stageWith(cleanUp: AsyncDisposableStack, body: string): Promise<Stage> {
+export async function stageWith(
+  cleanUp: AsyncDisposableStack,
+  body: string,
+  width?: number,
+): Promise<Stage> {
   const { open, ask } = await openLoop(cleanUp);
   const page = await open("/next");
+  if (width !== undefined) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.reload();
+  }
   await page.evaluate((html) => {
     document.body.innerHTML = html;
   }, body);
@@ -45,3 +53,5 @@ export async function comment(page: Page, person: Person, selector: string): Pro
   await page.keyboard.press("Escape");
   await person.isOff("Point");
 }
+
+export const cards = `<h1>Bays</h1><section id="bays"><p id="north">North</p><p id="south">South</p></section>`;

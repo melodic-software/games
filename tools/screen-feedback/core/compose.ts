@@ -1,4 +1,5 @@
 import { newComment, newIdAlsoOnPlainHttp } from "./annotation.ts";
+import { attachmentsOf } from "./files.ts";
 import type {
   Comment,
   Goal,
@@ -8,22 +9,32 @@ import type {
   Target,
   Words,
 } from "./generated/feedback-log.ts";
+import { readSelectors } from "./selectors.ts";
 import { wordsOf } from "./words.ts";
 
 export interface Mark {
   readonly target: Target & { readonly state?: Snapshot };
   readonly about?: Goal | Origin | Words;
 }
-export interface Gesture {
-  readonly isJoining: boolean;
-}
+export type Gesture = { readonly isJoining: boolean } | { readonly isChange: true };
 
 export const hasMark = ({ target: [first] }: Comment): boolean => first.selector !== undefined;
 export const isOrigin = (one: Comment["body"][number]): one is Origin =>
   one.type === "SpecificResource" && one.purpose === "linking";
 export const originOf = ({ body }: Pick<Comment, "body">, target: Target): Origin | undefined =>
   body.filter(isOrigin).find((one) => one["sf:at"] === target.id);
-const hasWords = (comment: Comment): boolean => wordsOf(comment).trim() !== "";
+const hasWords = (item: Comment | Reply): boolean => wordsOf(item).trim() !== "";
+export const saysSomething = (item: Comment | Reply): boolean =>
+  hasWords(item) || attachmentsOf(item).length > 0;
+
+function isDrawn(comment: Comment): boolean {
+  const shapes = comment.target.map(({ selector }) => readSelectors(selector).shape);
+  return comment.body.some(isOrigin) || shapes.some((one) => one && one.kind !== "point");
+}
+export const isWorthKeeping = (item: Comment | Reply): boolean =>
+  saysSomething(item) ||
+  (item.motivation === "commenting" &&
+    (isDrawn(item) || (hasMark(item) && item["sf:missing"] !== undefined)));
 
 const isSamePlace = (one: Target, other: Target): boolean =>
   JSON.stringify([one.source, one.scope, one.selector]) ===
@@ -33,7 +44,8 @@ export const markIn = ({ target }: Comment, wanted: Target): Target | undefined 
   target.findLast((one) => isSamePlace(one, wanted));
 
 function withCovered(comment: Comment, at: Target, more: Target["sf:covers"]): Comment {
-  const [first, ...others] = new Set([...(at["sf:covers"] ?? []), ...(more ?? [])]);
+  const all = [...(at["sf:covers"] ?? []), ...(more ?? [])];
+  const [first, ...others] = new Map(all.map((one) => [JSON.stringify(one), one])).values();
   const isNews = others.length + 1 > (at["sf:covers"]?.length ?? 0);
   if (first === undefined || !isNews) {
     return comment;
@@ -46,7 +58,7 @@ function withCovered(comment: Comment, at: Target, more: Target["sf:covers"]): C
 export function withMark(
   editing: Comment | undefined,
   mark: Mark,
-  { isJoining }: Gesture,
+  { isJoining }: { readonly isJoining: boolean },
 ): Comment {
   const about = mark.about ? [mark.about] : [];
   const isComplete = editing && hasMark(editing) && hasWords(editing);
@@ -60,27 +72,57 @@ export function withMark(
   const same = mark.about ? undefined : markIn(editing, mark.target);
   return same
     ? withCovered(editing, same, mark.target["sf:covers"])
-    : { ...editing, target: [...editing.target, withSnapshotOnce(mark.target, editing)], body };
+    : { ...editing, target: withSnapshotsOnce([...editing.target, mark.target], editing), body };
+}
+
+export function withMarkChanged(comment: Comment, changed: Mark["target"]): Comment {
+  const [first, ...others] = comment.target;
+  const next = (one: Target): Target => (one.id === changed.id ? changed : one);
+  return { ...comment, target: withSnapshotsOnce([next(first), ...others.map(next)], comment) };
+}
+
+export function withMarksOf(comment: Comment, before: Comment | undefined): Comment {
+  const isOfMark = (one: Comment["body"][number]): boolean => "sf:at" in one;
+  const { source } = comment.target[0];
+  return {
+    ...comment,
+    target: before?.target ?? [{ type: "SpecificResource", id: newIdAlsoOnPlainHttp(), source }],
+    body: [
+      ...comment.body.filter((one) => !isOfMark(one)),
+      ...(before?.body.filter(isOfMark) ?? []),
+    ],
+  };
 }
 
 export function withoutLastMark(comment: Comment): Comment {
   const last = comment.target.at(-1);
   const [first, ...others] = comment.target.slice(0, -1);
-  const { source } = comment.target[0];
-  return {
-    ...comment,
-    target: first
-      ? [first, ...others]
-      : [{ type: "SpecificResource", id: newIdAlsoOnPlainHttp(), source }],
-    body: comment.body.filter((one) => !("sf:at" in one) || one["sf:at"] !== last?.id),
-  };
+  return first
+    ? {
+        ...comment,
+        target: [first, ...others],
+        body: comment.body.filter((one) => !("sf:at" in one) || one["sf:at"] !== last?.id),
+      }
+    : withMarksOf(comment, undefined);
 }
 
-function withSnapshotOnce({ state, ...target }: Mark["target"], comment: Comment): Target {
-  const isHeld = comment.target.some(
-    (one) => typeof one.state === "object" && one.state.id === state?.id,
+function withSnapshotsOnce(targets: readonly [Target, ...Target[]], before: Comment) {
+  const snapshots = new Map(
+    [...before.target, ...targets].flatMap(({ state }) =>
+      typeof state === "object" ? [[state.id, state] as const] : [],
+    ),
   );
-  return state ? { ...target, state: isHeld ? state.id : state } : target;
+  const [first, ...others] = targets;
+  const held = ({ state, ...target }: Target): Target => {
+    const id = typeof state === "object" ? state.id : state;
+    if (id === undefined) {
+      return target;
+    }
+    const snapshot = snapshots.get(id) ?? id;
+    snapshots.delete(id);
+    return { ...target, state: snapshot };
+  };
+  return [held(first), ...others.map(held)] satisfies Comment["target"];
 }
 
 export const isWorthSending = (item: Comment | Reply): boolean =>

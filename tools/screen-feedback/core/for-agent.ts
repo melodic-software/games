@@ -2,6 +2,7 @@ import { aboutOf } from "./about.ts";
 import { claimOf } from "./callout.ts";
 import { isOrigin } from "./compose.ts";
 import type { AgentSession } from "./contracts.ts";
+import { attachmentsOf, type NoPicture, snapshotsOf } from "./files.ts";
 import type { Comment, Reply } from "./generated/feedback-log.ts";
 import { emptyState, merge, type Thread } from "./log.ts";
 import { namesOf } from "./names.ts";
@@ -19,7 +20,22 @@ const aboutPlace = {
   gone: "Its place is gone. What was marked is not on the page now.",
 };
 
-export function forAgent({ facts, numberedComments, places }: Read) {
+const late = "The page did not answer in time";
+export const whyNoPicture: Readonly<Record<NoPicture, string>> = {
+  private: "Something private, or a frame, could not be hidden for sure.",
+  failed: "The browser could not take or draw it.",
+  unfinished: "The page closed or was reloaded before it was stored.",
+  "late-waiting": `${late} while the tool waited for an earlier picture.`,
+  "late-finding": `${late} while the tool looked for closed shadow roots.`,
+  "late-hiding": `${late} while the tool hid what is private.`,
+  "late-capturing": `${late} while the browser took the picture.`,
+  "late-showing": `${late} while the tool showed the page again.`,
+};
+
+export function forAgent(
+  { facts, numberedComments, places }: Read,
+  pathOf: (file: string) => string | undefined,
+) {
   const state = merge(emptyState, facts);
   const known = knownComments({ state, unsent: [], numberedComments });
   const names = namesOf(numberedComments);
@@ -36,6 +52,33 @@ export function forAgent({ facts, numberedComments, places }: Read) {
     const { key, number, page } = names.get(comment) ?? {};
     return { comment: key, number, page };
   }
+  function tellFiles(item: Comment | Reply) {
+    const files = attachmentsOf(item).map(({ id, format, "sf:name": name }) => ({
+      name,
+      format,
+      path: pathOf(id),
+    }));
+    const { "sf:missing": missingFiles } = item;
+    return { ...(files.length > 0 && { files }), ...(missingFiles && { missingFiles }) };
+  }
+  function tellSnapshots(comment: Comment) {
+    const pictures = snapshotsOf(comment).map(
+      ({
+        sourceDate,
+        "sf:marked": marked,
+        "sf:unmarked": unmarked,
+        "sf:noPicture": why = "unfinished",
+        "sf:snapshot": snapshot,
+      }) => ({
+        ...(marked && { marked: pathOf(marked) }),
+        ...(unmarked ? { unmarked: pathOf(unmarked) } : { missing: whyNoPicture[why] }),
+        at: sourceDate,
+        window: snapshot.window,
+        ...(snapshot.frame && { frame: snapshot.frame }),
+      }),
+    );
+    return pictures.length > 0 && { pictures };
+  }
   function tellPlace({ target }: Comment) {
     const states = target.map(({ id }) => places[id]);
     const worst = (["unsure", "gone"] as const).find((one) => states.includes(one));
@@ -46,7 +89,9 @@ export function forAgent({ facts, numberedComments, places }: Read) {
     words: wordsOf(comment),
     about: aboutOf(comment, claims),
     ...tellPlace(comment),
-    target: comment.target,
+    ...tellFiles(comment),
+    ...tellSnapshots(comment),
+    target: comment.target.map(({ state: _told, ...target }) => target),
     ...(comment.body.some(isOrigin) && { arrowsFrom: comment.body.filter(isOrigin) }),
   });
   const tellShortly = ({ status, comment }: KnownComment) => ({
@@ -57,17 +102,24 @@ export function forAgent({ facts, numberedComments, places }: Read) {
     ...tellPlace(comment),
   });
   function tellItem(item: Comment | Reply) {
+    const isWithdrawn = item["sf:status"] === "withdrawn" && { withdrawn: true };
     if (item.motivation === "commenting") {
-      return tellComment(item);
+      return { ...tellComment(item), ...isWithdrawn };
     }
     const about = known.get(item.target[0]);
-    return { ...(about && tellShortly(about)), reply: wordsOf(item) };
+    return {
+      ...(about && tellShortly(about)),
+      reply: wordsOf(item),
+      ...tellFiles(item),
+      ...isWithdrawn,
+    };
   }
   const tellMessage = ({ by, item }: Thread["messages"][number]) => ({
     by,
     words: wordsOf(item),
+    ...(by === "person" && item.motivation === "replying" && tellFiles(item)),
     at: item.created,
-    ...(by === "agent" && { status: item["sf:status"] }),
+    ...(item["sf:status"] && { status: item["sf:status"] }),
   });
 
   return {

@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { comment, inBrowser, stageWith } from "./fixtures/marks.ts";
+import { comment, inBrowser, stageWith } from "./fixtures/stage.ts";
 import { valueAtLast } from "./fixtures/value-at-last.ts";
 
+const outside = 4;
 test("a mark is sure only while all that was stored of its thing fits", inBrowser, async () => {
   await using cleanUp = new AsyncDisposableStack();
   const long = "These words fill the row. ".repeat(12);
@@ -155,33 +156,32 @@ test("a mark is sure only while all that was stored of its thing fits", inBrowse
       page.evaluate((next) => {
         document.body.innerHTML = next;
       }, html);
-    const lastNow = async (): Promise<{
-      readonly number: string;
-      readonly place: string;
-    }> => {
+    const placeNow = async (): Promise<string> => {
       const { comments } = await ask({ word: "comments" });
-      const { number, place = "" } = comments.at(-1);
+      const { place = "" } = comments.at(-1);
       const [said = "sure"] = /not sure|gone/.exec(place) ?? [];
-      return { number: String(number), place: said };
+      return said;
     };
     for (const { what, selector, body, next, found, at } of cases) {
       await show(body);
       await comment(page, person, selector);
       await person.press("Send all");
-      await person.sees("Sent");
-      assert.equal((await lastNow()).place, "sure", what);
+      await person.seesNoLonger("Not sent");
+      assert.equal(await placeNow(), "sure", what);
       if (isLoadedAnew) {
         await page.reload();
       }
       await show(next);
-      const placeNow = async (): Promise<string> => (await lastNow()).place;
       assert.equal(await valueAtLast(placeNow, found), found, `${what}, ${isLoadedAnew}`);
       if (at) {
         const { x, y } = (await page.locator(at).boundingBox()) ?? assert.fail();
-        const { number } = await lastNow();
         const isThere = async (): Promise<boolean> => {
-          const pin = await person.pinAt(number);
-          return Math.hypot(pin.x - x, pin.y - y) < 2;
+          const mark = await person.look((root) => {
+            const last = [...root.querySelectorAll(".mark .ink")].at(-1);
+            const box = last?.getBoundingClientRect() ?? new DOMRect();
+            return { x: box.x, y: box.y };
+          });
+          return Math.hypot(mark.x + outside - x, mark.y + outside - y) < 2;
         };
         assert.equal(await valueAtLast(isThere, true), true, what);
       }

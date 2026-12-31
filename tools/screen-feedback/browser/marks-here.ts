@@ -14,8 +14,16 @@ const framesOf = ({ scope }: Target): FramesAround | readonly [] =>
 const nameOf = (frames: FramesAround | readonly []): string =>
   JSON.stringify(frames.map(({ source, selector }) => [pageAt(source), selector]));
 
-const marksOf = (comment: Comment, about: Omit<Mark, "target" | "from">): Mark[] =>
-  comment.target.map((target) => ({ target, from: originOf(comment, target), ...about }));
+const marksOf = (
+  comment: Comment,
+  { number, ...about }: Omit<Mark, "numbered" | "target" | "from"> & { readonly number?: number },
+): Mark[] =>
+  comment.target.map((target) => ({
+    target,
+    from: originOf(comment, target),
+    ...(number !== undefined && { numbered: { number, comment: comment.id } }),
+    ...about,
+  }));
 
 export const calloutsOf = (
   { state }: Pick<View, "state">,
@@ -31,21 +39,42 @@ export const placesOfCallouts = (view: View, frames: FramesAround | undefined): 
       target: { ...target, source: addressHere() },
       status: calloutMark,
       isFollowed: true,
+      isBeingWritten: false,
+      isHidden: false,
     }));
 
 export function marksIn(
   frames: FramesAround | undefined,
-  { comments, writing }: Pick<View, "comments" | "writing">,
+  {
+    comments,
+    writing,
+    settings,
+    hiddenComments,
+  }: Pick<View, "comments" | "writing" | "settings" | "hiddenComments">,
 ): Mark[] {
+  const { marks: wanted } = settings.now;
   const written = writing?.item.motivation === "commenting" ? writing.item : undefined;
   const thread = writing && threadIdOf(writing.item);
   const known = [...comments.values()]
-    .filter(({ hasLeft, comment }) => !hasLeft && comment.id !== written?.id)
-    .flatMap(({ comment, status, number }) =>
-      marksOf(comment, { status, number, isFollowed: comment.id === thread }),
-    );
+    .filter(({ hasLeft, comment }) => comment.id !== written?.id && (!hasLeft || wanted === "all"))
+    .flatMap(({ comment, status, number }) => {
+      const isFollowed = comment.id === thread;
+      return marksOf(comment, {
+        status,
+        number,
+        isFollowed,
+        isBeingWritten: false,
+        isHidden: (wanted === "none" || hiddenComments.includes(comment.id)) && !isFollowed,
+      });
+    });
   const number = written && comments.get(written.id)?.number;
-  const own = { status: "unsent", isFollowed: true, ...(number && { number }) };
+  const own = {
+    status: "unsent",
+    isFollowed: true,
+    isBeingWritten: true,
+    isHidden: false,
+    ...(number && { number }),
+  };
   const all = written ? [...known, ...marksOf(written, own)] : known;
   const here = nameOf(frames ?? []);
   const isInDocument = (target: Target): boolean =>

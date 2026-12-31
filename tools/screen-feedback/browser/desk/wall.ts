@@ -126,6 +126,13 @@ const pressing: readonly string[] = [
 ];
 const mostMillisecondsBetweenClicks = 500;
 const mostPixelsBetweenClicks = 5;
+const noPress = {
+  at: Number.NEGATIVE_INFINITY,
+  x: 0,
+  y: 0,
+  isInTool: true,
+  isMisplaced: false,
+};
 const controlAt = (target: EventTarget | null): Element | null =>
   target instanceof Element ? (target.closest("button") ?? target) : null;
 const nameOf = (control: Element): string => control.ariaLabel ?? control.textContent;
@@ -139,6 +146,7 @@ interface Given {
   readonly door: Door;
   readonly host: HTMLElement;
   readonly root: ShadowRoot;
+  readonly takesFirst: (event: KeyboardEvent) => boolean;
   readonly takesShortcut: (event: KeyboardEvent) => boolean;
   readonly takesKey: (event: KeyboardEvent) => boolean;
   readonly takesPointer: (event: Event) => boolean;
@@ -150,6 +158,7 @@ export function buildWall({
   door,
   host,
   root,
+  takesFirst,
   takesShortcut,
   takesKey,
   takesPointer,
@@ -158,7 +167,7 @@ export function buildWall({
 }: Given) {
   const pressedInTool = new Set<string>();
   const leaving = new Set<string>();
-  let lastPress = { at: Number.NEGATIVE_INFINITY, x: 0, y: 0, isMisplaced: false };
+  let lastPress = noPress;
   let firstPressedInTool: Element | null = null;
   let hadFocus: Element | null = null;
   let selected = selectionNow();
@@ -177,19 +186,27 @@ export function buildWall({
     return pressedInTool.has(code) || isInside;
   }
 
-  let held: EventTarget | null = null;
+  root.addEventListener(
+    "focus",
+    () => {
+      hadFocus = root.activeElement;
+    },
+    { capture: true, signal },
+  );
+
+  let held: Element | null = null;
   for (const type of ["gotpointercapture", "lostpointercapture"]) {
     root.addEventListener(
       type,
       ({ target }) => {
-        held = type === "gotpointercapture" ? target : null;
+        held = type === "gotpointercapture" && target instanceof Element ? target : null;
       },
       { signal },
     );
   }
 
   function targetOf(event: Event): EventTarget | null {
-    if (held && event instanceof PointerEvent) {
+    if (held?.isConnected && event instanceof PointerEvent) {
       return held;
     }
     if (event instanceof MouseEvent && !(event.type === "click" && event.detail === 0)) {
@@ -198,21 +215,30 @@ export function buildWall({
     return event.type === "focusout" || event.type === "blur" ? hadFocus : root.activeElement;
   }
 
-  function isSecondPressElsewhere(event: Event, isInside: boolean): boolean {
-    if (!(event instanceof MouseEvent && pressing.includes(event.type))) {
+  function notePress(event: PointerEvent, isInside: boolean): void {
+    const { timeStamp: at, clientX: x, clientY: y } = event;
+    const isRepeated =
+      at - lastPress.at < mostMillisecondsBetweenClicks &&
+      Math.hypot(x - lastPress.x, y - lastPress.y) < mostPixelsBetweenClicks;
+    const pressedInTool = isInside ? controlAt(targetOf(event)) : null;
+    firstPressedInTool = isRepeated ? firstPressedInTool : pressedInTool;
+    const isMisplaced = !isSameControl(pressedInTool, firstPressedInTool);
+    lastPress = { at, x, y, isInTool: isInside, isMisplaced };
+  }
+  function noteBeginning(event: Event, isInside: boolean): void {
+    if (event instanceof PointerEvent && event.type === "pointerdown") {
+      notePress(event, isInside);
+    } else if (event instanceof KeyboardEvent && event.type === "keydown" && !event.repeat) {
+      lastPress = noPress;
+    }
+  }
+  function isPressMeantElsewhere(event: Event, isInside: boolean): boolean {
+    const isByMouse = event instanceof MouseEvent && pressing.includes(event.type);
+    const isClick = event.type === "click";
+    if (!isByMouse || (isClick && event.detail === 0)) {
       return false;
     }
-    if (event.type === "pointerdown") {
-      const { timeStamp: at, clientX: x, clientY: y } = event;
-      const isRepeated =
-        at - lastPress.at < mostMillisecondsBetweenClicks &&
-        Math.hypot(x - lastPress.x, y - lastPress.y) < mostPixelsBetweenClicks;
-      const pressedInTool = isInside ? controlAt(targetOf(event)) : null;
-      firstPressedInTool = isRepeated ? firstPressedInTool : pressedInTool;
-      lastPress = { at, x, y, isMisplaced: !isSameControl(pressedInTool, firstPressedInTool) };
-    }
-    const isByKeyboard = event.type === "click" && event.detail === 0;
-    return lastPress.isMisplaced && !isByKeyboard;
+    return lastPress.isMisplaced || (isClick && isInside && !lastPress.isInTool);
   }
 
   function isOwnSelection({ target }: Event): boolean {
@@ -239,9 +265,6 @@ export function buildWall({
 
   function passOn(event: Event): void {
     const target = targetOf(event) ?? root;
-    if (event.type === "focusin" || event.type === "focus") {
-      hadFocus = root.activeElement;
-    }
     const isKept = target.dispatchEvent(copyOf(event));
     const isEscape = event instanceof KeyboardEvent && event.key === "Escape";
     const isDoneByCopy = event.type === "click";
@@ -261,17 +284,26 @@ export function buildWall({
     }
   }
 
+  function takeAway(event: Event): void {
+    event.stopImmediatePropagation();
+    if (event.type !== "pointerdown") {
+      event.preventDefault();
+    }
+  }
   function guard(event: Event): void {
     if (!event.isTrusted) {
       return;
     }
+    if (event instanceof KeyboardEvent && takesFirst(event)) {
+      pressedInTool.add(event.code);
+      takeAway(event);
+      return;
+    }
     const isInside = event.composedPath().includes(host) && !letsGo(event);
     noteLeaving(event);
-    if (isSecondPressElsewhere(event, isInside)) {
-      event.stopImmediatePropagation();
-      if (event.type !== "pointerdown") {
-        event.preventDefault();
-      }
+    noteBeginning(event, isInside);
+    if (isPressMeantElsewhere(event, isInside)) {
+      takeAway(event);
       return;
     }
     if (!isForTool(event, isInside)) {

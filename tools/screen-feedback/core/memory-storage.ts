@@ -7,6 +7,7 @@ export function memoryStorage(): Storage {
   const facts: Fact[] = [];
   const unsent = new Map<string, Comment | Reply>();
   const numberedComments: NumberedComment[] = [];
+  const files = new Map<string, Uint8Array>();
   return {
     load: async (): Promise<Stored> => ({
       facts: [...facts],
@@ -16,6 +17,9 @@ export function memoryStorage(): Storage {
     async append(more) {
       facts.push(...more);
     },
+    async clearLog() {
+      facts.length = 0;
+    },
     async keep(item) {
       unsent.set(item.id, item);
     },
@@ -24,6 +28,15 @@ export function memoryStorage(): Storage {
     },
     async giveNumber(given) {
       numberedComments.push(given);
+    },
+    async keepFile({ id, content }) {
+      files.set(id, new Uint8Array((await Array.fromAsync(content)).flatMap((part) => [...part])));
+    },
+    readFile: async (id) => files.get(id),
+    async keepOnlyFiles(named) {
+      for (const id of [...files.keys()].filter((one) => !named.has(one))) {
+        files.delete(id);
+      }
     },
   };
 }

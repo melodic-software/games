@@ -1,12 +1,15 @@
-import { make, quietKey } from "@melodic-software/design-system";
+import { cap, make, quietKey } from "@melodic-software/design-system";
 
 import type { PlaceState } from "#core/contracts.ts";
-import type { Status, Thread } from "#core/log.ts";
+import { attachmentsOf, type NoPicture, snapshotsOf } from "#core/files.ts";
+import type { Comment, Reply } from "#core/generated/feedback-log.ts";
+import { newestOf, type Status, type Thread } from "#core/log.ts";
+import type { KnownComment } from "#core/query.ts";
 import { wordsOf } from "#core/words.ts";
 
 import { nameOfMark } from "../../name-of-mark.ts";
-import type { PanelSlice, View } from "../../slice.ts";
-import { iconOfComment } from "../../state-icons.ts";
+import type { Drafts, PanelSlice, View } from "../../slice.ts";
+import { hidden, iconOfComment, seen } from "../../state-icons.ts";
 import { word } from "../../strings.ts";
 import { isHere } from "../../surface/describe.ts";
 
@@ -19,10 +22,13 @@ interface Row {
   readonly status: Status | "unsent";
   readonly answer?: string;
   readonly targetToShow?: string;
+  readonly mark?: "shown" | "hidden";
   readonly trouble?: "gone" | "unsure";
+  readonly lacks: readonly string[];
 }
 
-export const thread: PanelSlice = ({ openThread, session }) => {
+export const thread: PanelSlice = ({ openThread, session, drafts }) => {
+  let hiddenComments: readonly string[] = [];
   const list = make("ul", {
     class: "threads",
     "aria-label": word("thread.list"),
@@ -30,26 +36,30 @@ export const thread: PanelSlice = ({ openThread, session }) => {
   const news = make("p", { class: "unseen", role: "status" });
   const node = make("div", { class: "thread-list" }, list, news);
   let shown = "";
-  let answers: number | undefined;
+  let heard: string | undefined;
 
+  function toggleMark({ id }: Row): void {
+    const others = hiddenComments.filter((one) => one !== id);
+    session.hide(others.length < hiddenComments.length ? others : [...others, id]);
+  }
   function tellNews({ facts, comments }: View): void {
-    const all = facts.filter((fact) => fact.type === "answered");
-    const newest = all.at(-1)?.answer;
+    const newest = facts.findLast((fact) => fact.type === "answered")?.answer;
     const about = newest && comments.get(newest.target[0]);
     const isStep = newest?.["sf:status"] === "in-progress";
-    if (about && !isStep && answers !== undefined && all.length > answers) {
+    if (about && !isStep && heard !== undefined && newest.created > heard) {
       const { number } = about;
       const words = wordsOf(newest) || word(`status.${newest["sf:status"]}`);
       news.textContent = word("thread.answered", { number, words });
     }
-    answers = all.length;
+    heard = newestOf([heard ?? "", newest?.created ?? ""]);
   }
 
   return {
     node,
     place: "body",
     show(view) {
-      const rows = rowsOf(view);
+      ({ hiddenComments } = view);
+      const rows = rowsOf(view, drafts);
       const next = JSON.stringify(rows);
       node.hidden = rows.length === 0;
       if (next !== shown) {
@@ -57,7 +67,13 @@ export const thread: PanelSlice = ({ openThread, session }) => {
         list.replaceChildren(
           ...[...Map.groupBy(rows, ({ otherPage }) => otherPage)].flatMap(([other, onIt]) => [
             ...(other ? [make("li", { class: "page" }, other)] : []),
-            ...onIt.map((row) => draw(row, () => openThread(row.id), session.goTo)),
+            ...onIt.map((row) =>
+              draw(row, {
+                open: () => openThread(row.id),
+                goTo: session.goTo,
+                toggleMark: () => toggleMark(row),
+              }),
+            ),
           ]),
         );
       }
@@ -70,17 +86,33 @@ const aboutTrouble = {
   gone: () => word("place.gone"),
   unsure: () => word("place.unsure"),
 };
-const draw = (
-  { number, name, words, status, answer, targetToShow, trouble }: Row,
-  open: () => void,
-  goTo: (target: string) => void,
-): HTMLElement =>
-  make(
+interface Acts {
+  readonly open: () => void;
+  readonly goTo: (target: string) => void;
+  readonly toggleMark: () => void;
+}
+function keysBeside({ number, mark, targetToShow }: Row, { goTo, toggleMark }: Acts) {
+  const isHidden = mark === "hidden";
+  const name = word(isHidden ? "mark.show" : "mark.hide", { number });
+  return make(
+    "span",
+    { class: "keys" },
+    targetToShow === undefined
+      ? undefined
+      : quietKey({ words: "", icon: "spot", name: word("thread.showPlace") }, () =>
+          goTo(targetToShow),
+        ),
+    mark && quietKey({ words: "", icon: isHidden ? hidden : seen, name }, toggleMark),
+  );
+}
+const draw = (row: Row, acts: Acts): HTMLElement => {
+  const { number, name, words, status, answer, trouble, lacks } = row;
+  return make(
     "li",
     { class: "thread-row" },
     make(
       "button",
-      { type: "button", class: "thread", onclick: open },
+      { type: "button", class: "thread", onclick: acts.open },
       make("b", { class: `number ${status}` }, String(number)),
       make(
         "span",
@@ -91,42 +123,81 @@ const draw = (
           "span",
           { class: "status" },
           iconOfComment(status),
-          [word(`status.${status}`), ...(trouble ? [aboutTrouble[trouble]()] : [])].join(" · "),
+          [word(`status.${status}`), ...(trouble ? [aboutTrouble[trouble]()] : []), ...lacks].join(
+            " · ",
+          ),
         ),
       ),
     ),
-    targetToShow === undefined
-      ? undefined
-      : quietKey({ words: "", icon: "spot", name: word("thread.showPlace") }, () =>
-          goTo(targetToShow),
-        ),
+    keysBeside(row, acts),
+    status === "question"
+      ? cap(
+          {
+            words: word("thread.answer"),
+            name: word("thread.answerTo", { number }),
+            class: "to-answer",
+          },
+          acts.open,
+          "small",
+        )
+      : undefined,
   );
+};
 
-const rowsOf = ({ comments, places }: View): Row[] =>
+const rowsOf = (
+  { comments, places, hiddenComments, settings }: View,
+  { latest }: Pick<Drafts, "latest">,
+): Row[] =>
   [...comments.values()]
     .filter(({ hasLeft }) => !hasLeft)
     .toSorted((one, other) => Number(isHere(other.page)) - Number(isHere(one.page)))
-    .map(({ number, page, comment, status, thread: sent }): Row => {
+    .map((known): Row => {
+      const { number, page, comment, status, thread: sent } = known;
       const answer = sent && lastAnswer(sent);
       const targetThatIs = (state: PlaceState): string | undefined =>
         comment.target.find(({ id }) => places[id] === state)?.id;
       const unsure = targetThatIs("unsure");
       const toShow = unsure ?? targetThatIs("hidden");
+      const isHidden = hiddenComments.includes(comment.id);
+      const canHide = settings.now.marks !== "none" && targetThatIs("shown") !== undefined;
       const isGone = toShow === undefined && targetThatIs("gone") !== undefined;
       return {
         id: comment.id,
         ...(!isHere(page) && { otherPage: nameOfPage(page) }),
         number,
         name: nameOfMark(comment),
-        words: wordsOf(comment),
+        words:
+          wordsOf(comment) ||
+          attachmentsOf(comment)
+            .map(({ "sf:name": name }) => name)
+            .join(", "),
         status,
         ...(answer && { answer }),
         ...(toShow !== undefined && { targetToShow: toShow }),
+        ...(canHide && { mark: isHidden ? "hidden" : "shown" }),
         ...(unsure !== undefined && { trouble: "unsure" }),
         ...(isGone && { trouble: "gone" }),
+        lacks: lacking(saidByPerson(known).map(latest)),
       };
     });
 
+const saidByPerson = ({ comment, thread: sent, unsent }: KnownComment): (Comment | Reply)[] => [
+  comment,
+  ...(sent?.messages.flatMap((one) =>
+    one.by === "person" && one.item.motivation === "replying" ? [one.item] : [],
+  ) ?? []),
+  ...unsent.filter(({ motivation }) => motivation === "replying"),
+];
+function lacking(items: readonly (Comment | Reply)[]): string[] {
+  const missing = [...new Set(items.flatMap((one) => one["sf:missing"] ?? []))];
+  const [why] = items.flatMap(snapshotsOf).flatMap((one) => one["sf:noPicture"] ?? []);
+  return [
+    ...(missing.length > 0 ? [word("thread.missing", { names: missing.join(", ") })] : []),
+    ...(why ? [word(`picture.none.${isLate(why) ? "late" : why}`)] : []),
+  ];
+}
+const isLate = (why: NoPicture): why is Extract<NoPicture, `late-${string}`> =>
+  why.startsWith("late-");
 const nameOfPage = (page: string): string =>
   page.startsWith(`${location.origin}/`) ? page.slice(location.origin.length) : page;
 

@@ -2,17 +2,38 @@ import assert from "node:assert/strict";
 import { suite, test } from "node:test";
 import { setTimeout } from "node:timers/promises";
 
-import type { Box } from "../core/contracts.ts";
+import type { Box } from "../core/shapes.ts";
 import {
   about,
   inBrowser,
   isApart,
   measured,
   namesOf,
+  type Stage,
   seen,
   stageAt,
 } from "./fixtures/callouts.ts";
 import { valueAtLast } from "./fixtures/value-at-last.ts";
+
+async function coveredByCards(
+  { page, person }: Pick<Stage, "page" | "person">,
+  selector: string,
+): Promise<string[]> {
+  const { panel } = await seen(person);
+  return page.evaluate(
+    ({ wanted, under }) =>
+      [...document.querySelectorAll(wanted)]
+        .filter((key) => {
+          const box = key.getBoundingClientRect();
+          const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+          const isUnderPanel = x >= under.x && y >= under.y;
+          const top = document.elementFromPoint(x, y);
+          return !isUnderPanel && top?.matches("[data-screen-feedback]");
+        })
+        .map(({ textContent }) => textContent),
+    { wanted: selector, under: panel },
+  );
+}
 
 suite("callouts", { concurrency: 4 }, () => {
   test(
@@ -429,16 +450,7 @@ suite("callouts", { concurrency: 4 }, () => {
     await using cleanUp = new AsyncDisposableStack();
     const { page, person, explain } = await stageAt(cleanUp, "/next");
     await person.press("Fold");
-    const coveredKeys = () =>
-      page.evaluate(() =>
-        [...document.querySelectorAll("button, small")]
-          .filter((key) => {
-            const { x, y, width, height } = key.getBoundingClientRect();
-            const top = document.elementFromPoint(x + width / 2, y + height / 2);
-            return top?.matches("[data-screen-feedback]");
-          })
-          .map(({ textContent }) => textContent),
-      );
+    const coveredKeys = () => coveredByCards({ page, person }, "button, small");
     const show = (html: string) =>
       page.evaluate((inside) => {
         document.body.innerHTML = inside;
@@ -586,14 +598,8 @@ suite("callouts", { concurrency: 4 }, () => {
     await using cleanUp = new AsyncDisposableStack();
     const { page, person, explain } = await stageAt(cleanUp, "/next");
     await person.press("Fold");
-    const isCovered = () =>
-      page.evaluate(() =>
-        [...document.querySelectorAll("#list button, #entry")].some((key) => {
-          const { x, y, width, height } = key.getBoundingClientRect();
-          const top = document.elementFromPoint(x + width / 2, y + height / 2);
-          return top?.matches("[data-screen-feedback]");
-        }),
-      );
+    const isCovered = async () =>
+      (await coveredByCards({ page, person }, "#list button, #entry")).length > 0;
     const entries = Array.from({ length: 12 }, (_, at) => `<p><button>Entry ${at}</button></p>`);
     const list = `<div id="list" style="position: absolute; left: 600px; top: 40px; width: 400px; height: 400px; overflow: auto"><div style="height: 500px"></div>${entries.join("")}</div>`;
     const save =

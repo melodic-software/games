@@ -1,10 +1,10 @@
 import { pageAt } from "./address.ts";
 import { isId } from "./annotation.ts";
+import { isAround } from "./around.ts";
 import { originOf } from "./compose.ts";
 import type { Comment, Target } from "./generated/feedback-log.ts";
-import { ownKindOf } from "./own-targets.ts";
-import { readSelectors, type Selectors } from "./selectors.ts";
-import { kindOf } from "./shapes.ts";
+import { coveredCallouts, ownKindOf } from "./own-targets.ts";
+import { readSelectors, type Selectors, thingsOf } from "./selectors.ts";
 
 function thingOf(selectors: Selectors | undefined, isAllOfIt = true): string {
   const { path, quote, name } = readSelectors(selectors);
@@ -14,28 +14,32 @@ function thingOf(selectors: Selectors | undefined, isAllOfIt = true): string {
 }
 
 const ownKinds = { callout: "your callout", tool: "the feedback tool," };
+const articles = { point: "a", rectangle: "a", ellipse: "an", drawing: "a" } as const;
 
 type ClaimsById = ReadonlyMap<string, string>;
 
 function claimedBy(target: Target, isDrawn: boolean, claims: ClaimsById): string {
-  const covered = target["sf:covers"]?.filter(isId) ?? [];
-  const said = covered.map((id) => `${ownKinds.callout} "${claims.get(id) ?? id}"`);
+  const said = coveredCallouts(target).map((id) => `${ownKinds.callout} "${claims.get(id) ?? id}"`);
   return said.length > 0 ? ` ${isDrawn ? "over" : "and"} ${said.join(" and ")}` : "";
 }
 
 function markedOn(target: Target): string {
-  const { selector, "sf:covers": covers } = target;
+  const { selector, "sf:covers": covers = [] } = target;
   const own = ownKindOf(target);
   if (own) {
     return `${ownKinds[own]} ${thingOf(selector)}`;
   }
-  const { shape, seconds } = readSelectors(selector);
-  const drawn = shape ? `a ${kindOf(shape)} in ` : "";
-  const isPoint = shape && kindOf(shape) === "point";
-  const things = covers?.filter((one) => !isId(one)) ?? [];
-  const around = things.length > 0 ? ` ${isPoint ? "on" : "around"} ${things.join(" and ")}` : "";
+  const { path, shape, seconds } = readSelectors(selector);
   const time = seconds === undefined ? "" : ` at ${seconds} s`;
-  return `${drawn}${thingOf(selector, things.length === 0)}${around}${time}`;
+  const drawn = shape ? `${articles[shape.kind]} ${shape.kind}` : "";
+  const things = thingsOf(target);
+  if (shape && (things.length > 1 || isAround(shape))) {
+    const container = things.length > 1 ? `, in ${path}` : "";
+    return `${drawn} around ${things.map((one) => thingOf(one)).join(" and ")}${container}${time}`;
+  }
+  const parts = covers.filter((one) => typeof one === "string" && !isId(one));
+  const part = parts.length > 0 ? ` on ${parts.join(" and ")}` : "";
+  return `${drawn && `${drawn} in `}${thingOf(selector, parts.length === 0)}${part}${time}`;
 }
 
 function aboutTarget(comment: Comment, target: Target, claims: ClaimsById): string {

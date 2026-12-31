@@ -1,5 +1,6 @@
 import type { Content } from "../../core/place-callouts.ts";
-import type { Point } from "../../core/shapes.ts";
+import { commonArea, type Point } from "../../core/shapes.ts";
+import { pictureBox } from "./picture-box.ts";
 
 export const drawn = [
   "canvas",
@@ -11,7 +12,7 @@ export const drawn = [
   "embed",
   "iframe",
 ].join();
-const key = "button, summary, [role=button]";
+export const key = "button, summary, [role=button]";
 export const pressed = `${key}, a[href]`;
 const clear = /^transparent$|[,/] 0\)$/;
 
@@ -29,14 +30,19 @@ export function showsNothing(element: Element): boolean {
   );
 }
 
-const isEmptyLayer = (element: Element): boolean =>
-  element.childElementCount === 0 &&
-  !element.matches("input, select, textarea") &&
-  showsNothing(element);
+function isEmptyLayer(element: Element, point: Point): boolean {
+  const inner = element.shadowRoot && partAt(element, point);
+  return (
+    element.childElementCount === 0 &&
+    !element.matches("input, select, textarea") &&
+    showsNothing(element) &&
+    (!inner || isEmptyLayer(inner, point))
+  );
+}
 
 export function thingAt({ x, y }: Point, host: Element): Element | undefined {
   const all = document.elementsFromPoint(x, y).filter((one) => one !== host);
-  const seen = all.find((one) => !isEmptyLayer(one));
+  const seen = all.find((one) => !isEmptyLayer(one, { x, y }));
   const first = seen && all[0] && !seen.contains(all[0]) ? seen : all[0];
   const film = all.find((one) => one instanceof HTMLVideoElement);
   if (!first || (film && all.slice(0, all.indexOf(film)).every(showsNothing))) {
@@ -57,27 +63,9 @@ export function partAt(thing: Element, { x, y }: Point): Element | undefined {
     : undefined;
 }
 
-interface Sides {
-  readonly left: number;
-  readonly top: number;
-  readonly right: number;
-  readonly bottom: number;
-}
-const areaOf = ({ left, top, right, bottom }: Sides): number =>
-  Math.max(0, right - left) * Math.max(0, bottom - top);
-const common = (one: Sides, other: Sides): number =>
-  areaOf({
-    left: Math.max(one.left, other.left),
-    top: Math.max(one.top, other.top),
-    right: Math.min(one.right, other.right),
-    bottom: Math.min(one.bottom, other.bottom),
-  });
-
 const boxOf = (element: Element): DOMRect => element.getBoundingClientRect();
-export function boxOfWords(element: Element): DOMRect {
-  if (!hasOwnText(element) || element.matches(pressed)) {
-    return boxOf(element);
-  }
+const areaOf = ({ width, height }: DOMRect): number => width * height;
+function wordsBoxOf(element: Element): DOMRect {
   const words = new Range();
   words.selectNodeContents(element);
   return words.getBoundingClientRect();
@@ -212,11 +200,24 @@ export function contentInWindow(host: Element): Content[] {
   }
   return boxes;
 }
-const boxesOf = (element: Element): DOMRect[] => [boxOf(element), boxOfWords(element)];
+const boxesOf = (element: Element): DOMRect[] =>
+  hasOwnText(element) ? [boxOf(element), wordsBoxOf(element)] : [boxOf(element)];
+
+function hasOwnLook(element: Element): boolean {
+  const { backgroundColor, backgroundImage, boxShadow, borderWidth, borderColor } =
+    getComputedStyle(element);
+  const hasBorder = !(/^0px( 0px)*$/.test(borderWidth) || clear.test(borderColor));
+  return (
+    hasBorder || !clear.test(backgroundColor) || backgroundImage !== "none" || boxShadow !== "none"
+  );
+}
+export const seenBoxOf = (element: Element): DOMRect =>
+  hasOwnText(element) && !hasOwnLook(element) ? wordsBoxOf(element) : pictureBox(element);
+
 const mostCovered = 8;
 const slack = 2;
 
-const holds = (outer: Sides, inner: Sides): boolean =>
+const holds = (outer: DOMRect, inner: DOMRect): boolean =>
   outer.left <= inner.left + slack &&
   outer.top <= inner.top + slack &&
   outer.right >= inner.right - slack &&
@@ -238,12 +239,12 @@ interface Touched {
 }
 function touchedIn(element: Element, box: DOMRect, host: Element): Touched[] {
   const own = boxOf(element);
-  if (element === host || (areaOf(own) > 0 && common(own, box) === 0)) {
+  if (element === host || (areaOf(own) > 0 && commonArea(own, box) === 0)) {
     return [];
   }
   const parts = boxesOf(element).map((one) => ({
     own: areaOf(one),
-    both: common(one, box),
+    both: commonArea(one, box),
   }));
   const children = element.matches(drawn) ? [] : [...element.children];
   return [
@@ -256,18 +257,53 @@ function touchedIn(element: Element, box: DOMRect, host: Element): Touched[] {
   ];
 }
 
-export function thingsIn(box: DOMRect, host: Element): { thing: Element; covers: Element[] } {
+const isEmpty = (element: Element): boolean =>
+  element.childElementCount === 0 &&
+  element.shadowRoot === null &&
+  !element.matches("input, select, textarea") &&
+  showsNothing(element);
+
+function withoutWrappers(element: Element): Element {
+  const [only, ...others] = element.children;
+  return only && others.length === 0 && !element.matches(drawn) && showsNothing(element)
+    ? withoutWrappers(only)
+    : element;
+}
+
+function mostTelling(all: readonly Element[]): readonly Element[] {
+  if (all.length <= mostCovered) {
+    return all;
+  }
+  const farthest = (far: (box: DOMRect) => number): Element | undefined =>
+    all.toSorted((one, other) => far(boxOf(other)) - far(boxOf(one)))[0];
+  const kept = new Set([
+    farthest(({ left }) => -left),
+    farthest(({ top }) => -top),
+    farthest(({ right }) => right),
+    farthest(({ bottom }) => bottom),
+    ...all,
+  ]);
+  const few = [...kept].slice(0, mostCovered);
+  return all.filter((one) => few.includes(one));
+}
+
+export function thingsIn(
+  box: DOMRect,
+  host: Element,
+): { readonly thing: Element; readonly covers: readonly Element[] } {
   const holder = holderOf(box, host);
   const touched = touchedIn(holder, box, host);
   const best = touched.toSorted((one, other) => other.share - one.share)[0];
-  const thing = best && best.share > 0.5 ? best.element : holder;
-  const covered = touched.filter(({ element, inside }) => element !== holder && inside > 0.5);
-  return {
-    thing,
-    covers: covered
-      .map(({ element }) => element)
-      .filter((one, _index, all) => !all.some((other) => other !== one && other.contains(one)))
-      .filter((one) => !one.contains(thing))
-      .slice(0, mostCovered),
-  };
+  const covered = touched
+    .filter(({ element, inside }) => element !== holder && inside > 0.5 && !isEmpty(element))
+    .map(({ element }) => element)
+    .filter((one, _place, all) => !all.some((other) => other !== one && other.contains(one)))
+    .map(withoutWrappers);
+  if (best && best.share > 0.5 && (best.element === holder || covered.length < 2)) {
+    return { thing: best.element, covers: [] };
+  }
+  const [only = holder, ...others] = covered;
+  return others.length > 0
+    ? { thing: holder, covers: mostTelling(covered) }
+    : { thing: only, covers: [] };
 }

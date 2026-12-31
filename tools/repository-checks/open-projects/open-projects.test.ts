@@ -219,6 +219,56 @@ test("the shards of the tool tests together hold every piece once", () => {
   }
 });
 
+test("each shard runs a share of the test files of a large part, and each file runs once", async () => {
+  const root = mkdtempSync(join(house, ".work", "open-test-"));
+  try {
+    askGit(root, "init", "--quiet");
+    const test = ["node", "--test"];
+    const ran = join(root, "ran");
+    const tests: string[] = [];
+    for (const [name, count] of [
+      ["libraries/kites", 5],
+      ["libraries/wind", 2],
+      ["tools/anchor", 3],
+    ] as const) {
+      put(root, `${name}/module.json`, { pieces: { command: { test } } });
+      put(root, `${name}/package.json`, { name: `@try/${name.split("/")[1]}`, type: "module" });
+      for (let file = 1; file <= count; file += 1) {
+        const path = `${name}/try-${file}.test.js`;
+        const line = JSON.stringify(`${path}\n`);
+        put(
+          root,
+          path,
+          `import { appendFileSync } from "node:fs";\nappendFileSync(${JSON.stringify(ran)}, ${line});\n`,
+        );
+        tests.push(path);
+      }
+    }
+    const repository = openRepository(root);
+    const shares: string[][] = [];
+    for (const index of [1, 2, 3]) {
+      put(root, "ran", "");
+      const report = new Report();
+      await testTools(repository, report, { index, total: 3 });
+      assert.deepEqual(report.problems, []);
+      shares.push(readFileSync(ran, "utf8").trim().split("\n"));
+    }
+    assert.deepEqual(new Set(shares.flat()), new Set(tests));
+    assert.equal(shares.flat().length, tests.length);
+    for (const [name, spread] of [
+      ["libraries/kites", 3],
+      ["libraries/wind", 1],
+      ["tools/anchor", 3],
+    ] as const) {
+      const holding = shares.filter((share) => share.some((path) => path.startsWith(name)));
+      assert.equal(holding.length, spread, name);
+    }
+    assert.deepEqual(readTimes(root), {}, "the time of a share says nothing about the whole part");
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 const workflow = readFileSync(join(house, ".github/workflows/_ci.yml"), "utf8");
 function pathsOfFilter(name: string): string[] {
   const lines = workflow.split("\n").map((line) => line.trim());

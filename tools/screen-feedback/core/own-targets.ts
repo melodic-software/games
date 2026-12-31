@@ -35,8 +35,10 @@ export const aboutTool = (name: string, page: string): TargetHere => ({
   selector: [withName(name)],
 });
 
+export const coveredCallouts = ({ "sf:covers": covers }: Target): readonly string[] =>
+  covers?.filter((one) => typeof one === "string").filter(isId) ?? [];
 export const calloutsIn = ({ target }: Comment): readonly string[] => [
-  ...new Set(target.flatMap((one) => one["sf:covers"]?.filter(isId) ?? [])),
+  ...new Set(target.flatMap(coveredCallouts)),
 ];
 
 export function ownKindOf({ source, scope }: Target): "callout" | "tool" | undefined {

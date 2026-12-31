@@ -39,6 +39,18 @@ type IsAmbiguous = true;
  */
 type IsUniqueWithoutNumbers = true;
 /**
+ * Something private, or a frame, could not be hidden for sure, or taking the picture failed, or the page went before it was stored, or did not answer in time for the named step.
+ */
+type WhyNoPicture =
+  | "private"
+  | "failed"
+  | "unfinished"
+  | "late-waiting"
+  | "late-finding"
+  | "late-hiding"
+  | "late-capturing"
+  | "late-showing";
+/**
  * What the person did on the page. Typed text has no field.
  */
 type Action = Opened | Used | Dragged | Chose | Pressed | Failed;
@@ -118,6 +130,12 @@ export interface Comment {
    */
   "sf:status"?: "withdrawn";
   /**
+   * Names of files that the person added and that could not be kept.
+   *
+   * @minItems 1
+   */
+  "sf:missing"?: [string, ...string[]];
+  /**
    * @minItems 1
    */
   target: [Target, ...Target[]];
@@ -143,11 +161,11 @@ export interface Target {
    */
   state?: Snapshot | Iri;
   /**
-   * What else the mark means, because more than half of it lies in the mark: selectors of elements, or ids of callouts. A callout also counts when more than half of the mark lies on it, or when the comment answers it.
+   * What the mark is around when that is more than one thing: each with the shape as drawn on it. A string is a part of the element, or the id of a callout. A callout is here when more than half of it lies in the mark, when more than half of the mark lies on it, or when the comment answers it.
    *
    * @minItems 1
    */
-  "sf:covers"?: [string, ...string[]];
+  "sf:covers"?: [string | { selector: Selectors }, ...(string | { selector: Selectors })[]];
   /**
    * Where it is in the world of a game, which a picture does not show.
    *
@@ -207,6 +225,7 @@ export interface Snapshot {
    * The picture with the marks.
    */
   "sf:marked"?: string;
+  "sf:noPicture"?: WhyNoPicture;
   "sf:snapshot": Circumstances;
 }
 /**
@@ -222,7 +241,7 @@ interface Circumstances {
   /**
    * The last ones in this tab, the oldest first. A reload and another page are one more open. The list begins with open when none was dropped.
    */
-  actions: Action[];
+  actions?: Action[];
   application?: {
     /**
      * What the names and units in it mean, and who acts when it is not the person.
@@ -386,6 +405,12 @@ export interface Reply {
    * The person took it back.
    */
   "sf:status"?: "withdrawn";
+  /**
+   * Names of files that the person added and that could not be kept.
+   *
+   * @minItems 1
+   */
+  "sf:missing"?: [string, ...string[]];
   target: AboutComment;
   /**
    * @minItems 1
@@ -516,6 +541,9 @@ interface Evidence {
 interface Link {
   type: "SpecificResource";
   purpose: "linking";
+  /**
+   * The person presses it. An address of another kind, in a log from elsewhere, could run a script.
+   */
   source: string;
   "sf:name": string;
   /**

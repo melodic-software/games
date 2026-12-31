@@ -2,7 +2,7 @@ import { findNewestChromium } from "@melodic-software/browser-launcher/newest-ch
 import type { Page } from "playwright-core";
 
 import type { NewEvidence } from "../../core/callout.ts";
-import type { Box } from "../../core/contracts.ts";
+import type { Box } from "../../core/shapes.ts";
 import type { WrittenCallout } from "../read-callouts.ts";
 import { type Loop, openLoop } from "./loop.ts";
 import { type Person, personAt } from "./person.ts";

@@ -23,6 +23,10 @@ export type Request =
       readonly value?: unknown;
       readonly in: Layer;
     }
+  | { readonly word: "changed" }
+  | { readonly word: "export"; readonly to: string }
+  | { readonly word: "import"; readonly from: string }
+  | { readonly word: "clear" }
   | { readonly word: "close" };
 
 export const exitCodes = {

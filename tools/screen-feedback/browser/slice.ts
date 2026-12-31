@@ -1,33 +1,34 @@
 import type { IconName, OwnIcon } from "@melodic-software/design-system";
 
 import { hasMark, type Mark } from "../core/compose.ts";
-import type { Places, SessionState, Where, Writing } from "../core/contracts.ts";
+import type { Places, SessionState, Where } from "../core/contracts.ts";
+import type { Comment, Reply } from "../core/generated/feedback-log.ts";
 import type { State } from "../core/log.ts";
 import type { KnownComment } from "../core/query.ts";
 import type { Values } from "../core/settings.ts";
-import { distance, type Point } from "../core/shapes.ts";
-import type { DocumentSession } from "../core/wire.ts";
+import type { Stroke } from "../core/sides.ts";
+import type { DocumentSession, UnstoredFile } from "../core/wire.ts";
+import type { Files } from "./desk/files.ts";
 
-export type Stroke = readonly [Point, ...Point[]];
 export interface Tool {
-  readonly name: "point" | "arrow" | "pen" | "aboutTool";
+  readonly name: "point" | "ellipse" | "arrow" | "pen" | "aboutTool";
   readonly icon: IconName | OwnIcon;
   readonly takesClick: boolean;
+  readonly makesBox: boolean;
   readonly takesTool?: true;
   draw(stroke: Stroke): string;
   mark(stroke: Stroke, first: Element, host: Element): Mark | undefined;
   begin?(): Mark | undefined;
 }
-export const isClick = ([first, ...others]: Stroke): boolean =>
-  others.every((point) => distance(first, point) < 4);
 
-export interface View extends Omit<SessionState, "numberedComments"> {
+export interface View extends SessionState {
   readonly state: State;
   readonly comments: ReadonlyMap<string, KnownComment>;
   readonly places: Places;
   readonly isLost: boolean;
 }
-export interface Draft extends Writing {
+export interface Draft {
+  readonly item: Comment | Reply;
   readonly target?: string;
   readonly where?: Where;
 }
@@ -37,19 +38,36 @@ export interface Drafts {
   now(): Draft | undefined;
   trouble(): string;
   begin(draft: Draft): void;
-  joinNext(isWanted: boolean): void;
-  isWaitingForMark(): boolean;
-  undoMark(): void;
+  timesBegun(): number;
+  waitFor(what: "mark" | "area" | undefined): void;
+  waitsFor(): "mark" | "area" | undefined;
+  hasUnsent(): boolean;
+  canUndo(): boolean;
+  undo(): Promise<void>;
+  clearMarks(): void;
+  deleteUnsent(): void;
   write(words: string): void;
+  attach(id: string, file: UnstoredFile & { readonly type: string }): void;
+  detach(id: string): void;
   close(): Promise<boolean>;
+  dismiss(): void;
+  add(): Promise<boolean>;
+  areKept(id?: string): Promise<boolean>;
+  discard(id: string): Promise<void>;
   send(): Promise<string | undefined>;
+  sendAll(sendable: () => readonly string[]): Promise<void>;
+  latest<One extends Comment | Reply>(item: One): One;
 }
+export type PictureKind = "mark" | "area" | "page";
 export interface Desk {
   readonly screen: { wear(address: string): void };
   readonly session: DocumentSession;
   readonly drafts: Drafts;
+  readonly files: Files;
+  addPicture(kind: PictureKind, withMarks: boolean): Promise<void>;
   settings(): Values;
   openThread(comment: string): void;
+  focusPanel(): void;
   explain(error: unknown): string;
 }
 export interface Contribution {
