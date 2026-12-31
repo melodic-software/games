@@ -26,7 +26,7 @@ async function stageWithAnswers(cleanUp: AsyncDisposableStack) {
   for (const answer of [
     { comment: "c1", status: "done", words: "The title is wider" },
     { comment: "c2", status: "question", words: "How green?" },
-  ]) {
+  ] as const) {
     await ask({ word: "answer", answers: [answer] });
   }
   await person.sees("How green?");
