@@ -1,11 +1,15 @@
 import { aboutOf } from "./about.ts";
+import { claimOf } from "./callout.ts";
 import { isOrigin } from "./compose.ts";
 import type { AgentSession } from "./contracts.ts";
+import { detailsOf } from "./details.ts";
 import { attachmentsOf, type NoPicture, snapshotsOf } from "./files.ts";
 import type { Comment, Reply } from "./generated/feedback-log.ts";
 import { emptyState, merge, type Thread } from "./log.ts";
 import { namesOf } from "./names.ts";
 import { isUnfinished, type KnownComment, knownComments, type WaitingBatch } from "./query.ts";
+import { rewordingsOf } from "./rewording.ts";
+import { tellDetails } from "./tell-details.ts";
 import { wordsOf } from "./words.ts";
 
 type Read = Pick<
@@ -39,6 +43,11 @@ export function forAgent(
   const known = knownComments({ state, unsent: [], numberedComments });
   const names = namesOf(numberedComments);
   const ids = new Map([...names].map(([id, { key }]) => [key, id]));
+  const claims = new Map(
+    facts.flatMap((fact) =>
+      fact.type === "explained" ? fact.callouts.map((one) => [one.id, claimOf(one)] as const) : [],
+    ),
+  );
   const idOf = (key: string): string | undefined => ids.get(key);
   const keyOf = (comment: string): string => names.get(comment)?.key ?? comment;
 
@@ -72,7 +81,11 @@ export function forAgent(
         ...(snapshot.frame && { frame: snapshot.frame }),
       }),
     );
-    return pictures.length > 0 && { pictures };
+    return pictures.length > 0 && { pictures, details: tellDetails(detailsOf(comment)) };
+  }
+  function tellRewordings(item: Comment | Reply) {
+    const rewordings = rewordingsOf(item).map(({ from, to }) => ({ from, to }));
+    return rewordings.length > 0 && { rewordings };
   }
   function tellPlace({ target }: Comment) {
     const states = target.map(({ id }) => places[id]);
@@ -82,7 +95,8 @@ export function forAgent(
   const tellComment = (comment: Comment) => ({
     ...tellName(comment.id),
     words: wordsOf(comment),
-    about: aboutOf(comment),
+    ...tellRewordings(comment),
+    about: aboutOf(comment, claims),
     ...tellPlace(comment),
     ...tellFiles(comment),
     ...tellSnapshots(comment),
@@ -93,18 +107,21 @@ export function forAgent(
     ...tellName(comment.id),
     status,
     words: wordsOf(comment),
-    about: aboutOf(comment),
+    ...tellRewordings(comment),
+    about: aboutOf(comment, claims),
     ...tellPlace(comment),
   });
   function tellItem(item: Comment | Reply) {
+    const isWithdrawn = item["sf:status"] === "withdrawn" && { withdrawn: true };
     if (item.motivation === "commenting") {
-      return tellComment(item);
+      return { ...tellComment(item), ...isWithdrawn };
     }
     const about = known.get(item.target[0]);
     return {
       ...(about && tellShortly(about)),
       reply: wordsOf(item),
       ...tellFiles(item),
+      ...isWithdrawn,
     };
   }
   const tellMessage = ({ by, item }: Thread["messages"][number]) => ({
@@ -112,7 +129,7 @@ export function forAgent(
     words: wordsOf(item),
     ...(by === "person" && item.motivation === "replying" && tellFiles(item)),
     at: item.created,
-    ...(by === "agent" && { status: item["sf:status"] }),
+    ...(item["sf:status"] && { status: item["sf:status"] }),
   });
 
   return {

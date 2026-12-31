@@ -3,10 +3,13 @@ import { test } from "node:test";
 import { setImmediate } from "node:timers/promises";
 
 import { newReply } from "../../core/annotation.ts";
+import { openWithOneTab } from "../../core/fixtures/window.ts";
+import { memoryStorage } from "../../core/memory-storage.ts";
 import type { FromDocument, ToDocument } from "../../core/wire.ts";
 import { sessionOverDriver } from "./over-driver.ts";
 
-test("what an older version asked for does not count for the newer one in the same document", async () => {
+test("what an older version asked for does not count for the newer one in the same document", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
   const names = { ask: "askInTest", hear: "hearInTest", world: "" };
   const asked: FromDocument[] = [];
   Object.assign(globalThis, {
@@ -26,10 +29,10 @@ test("what an older version asked for does not count for the newer one in the sa
       framed: () => undefined,
     });
 
-  void versionOf(1).keep(newReply("older"));
+  void versionOf(1).keep({ item: newReply("older") });
   let isKept = false;
   const kept = versionOf(2)
-    .keep(newReply("newer"))
+    .keep({ item: newReply("newer") })
     .then(() => {
       isKept = true;
     });
@@ -40,7 +43,8 @@ test("what an older version asked for does not count for the newer one in the sa
   await kept;
 });
 
-test("a tool counts from the click on, and no older answer brings another back", async () => {
+test("a tool counts from the click on, and no older answer brings another back", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
   const names = { ask: "askInTest", hear: "hearInTest", world: "" };
   const asked: FromDocument[] = [];
   Object.assign(globalThis, {
@@ -56,13 +60,20 @@ test("a tool counts from the click on, and no older answer brings another back",
     framed: () => undefined,
   });
   const tools: (string | undefined)[] = [];
-  session.open(
-    (push) => void (push.type === "tool" && tools.push(push.tool)),
-    new AbortController().signal,
-  );
+  const { signal } = new AbortController();
+  session.open((push) => {
+    if (push.type === "tool") {
+      tools.push(push.tool);
+    } else if (push.type === "session-state") {
+      tools.push(push.sessionState.tool);
+    }
+  }, signal);
   session.useTool("point");
   session.useTool("pen");
   assert.deepEqual(tools, ["point", "pen"]);
+  const { person } = await openWithOneTab(memoryStorage());
+  person.open((push) => tell({ type: "push", push }), signal);
+  assert.equal(tools.pop(), "pen", "the first state was told before the driver heard of the pen");
   const [, ...requests] = asked;
   for (const [at, { request }] of requests.entries()) {
     tell({ type: "push", push: { type: "tool", tool: ["point", "pen"][at] ?? "" } });

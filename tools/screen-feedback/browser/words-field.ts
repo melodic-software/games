@@ -2,6 +2,7 @@ import { isEnterToSend } from "@melodic-software/design-system";
 import { openWritingBox, type WritingBox } from "@melodic-software/message-composer";
 
 import { newIdAlsoOnPlainHttp } from "../core/annotation.ts";
+import { saysSomething } from "../core/compose.ts";
 import { attachmentsOf } from "../core/files.ts";
 import type { Comment } from "../core/generated/feedback-log.ts";
 import { limits } from "../core/limits.ts";
@@ -19,6 +20,7 @@ export interface WordsField {
   readonly box: WritingBox;
   show(): void;
   send(): Promise<void>;
+  enter(isToSend: boolean): void;
 }
 
 const named = (one: Blob): File =>
@@ -29,6 +31,7 @@ export function wordsField(desk: Desk, given: Given): WordsField {
   const { name, hint, takes, start } = given;
   let inBox = new Map<string, Blob>();
   let shown: string | undefined;
+  let inField = "";
   let trouble = "";
   const mine = (): Draft | undefined => {
     const draft = drafts.now();
@@ -55,6 +58,7 @@ export function wordsField(desk: Desk, given: Given): WordsField {
     draft: {
       read: () => "",
       keep(words) {
+        inField = words;
         if (mine()) {
           drafts.write(words);
         } else if (words !== "") {
@@ -90,11 +94,13 @@ export function wordsField(desk: Desk, given: Given): WordsField {
     }
   }
   function enter(isToSend: boolean): void {
+    const { item } = mine() ?? {};
+    const isSaid = !box.isEmpty || (item !== undefined && saysSomething(item));
     if (isToSend) {
       void send();
-    } else if (settings().enter === "send" && !box.isEmpty) {
+    } else if (settings().enter === "send" && isSaid) {
       void sendAtOnce();
-    } else if (!box.isEmpty) {
+    } else if (isSaid) {
       void drafts.close();
     }
   }
@@ -105,19 +111,18 @@ export function wordsField(desk: Desk, given: Given): WordsField {
       enter(event.ctrlKey || event.metaKey);
     } else if (event.key === "Escape" && !event.isComposing && mine() && !drafts.waitsFor()) {
       event.stopPropagation();
-      void drafts.close();
+      drafts.dismiss();
     }
   });
   function fill(draft: Draft | undefined): void {
-    const words = draft ? wordsOf(draft.item) : "";
-    const isOther = field.value !== words;
+    inField = draft ? wordsOf(draft.item) : "";
     const pictures = filesNow(draft);
     if (
-      isOther ||
+      field.value !== inField ||
       pictures.length !== box.pictures.length ||
       pictures.some((one, at) => one !== box.pictures[at])
     ) {
-      box.put({ words, pictures });
+      box.put({ words: inField, pictures });
     }
   }
   function filesNow(draft: Draft | undefined): Blob[] {
@@ -129,17 +134,20 @@ export function wordsField(desk: Desk, given: Given): WordsField {
   return {
     box,
     send,
+    enter,
     show() {
       const draft = mine();
       const ids = draft && attachmentsOf(draft.item).map(({ id }) => id);
-      const next = draft && JSON.stringify([draft.item.id, draft.item.target.length, ids]);
+      const next =
+        draft &&
+        JSON.stringify([draft.item.id, draft.item.target.length, drafts.timesBegun(), ids]);
       if (next !== shown) {
         shown = next;
         fill(draft);
         if (draft && !drafts.waitsFor()) {
           box.focus();
         }
-      } else if (draft && field.value !== wordsOf(draft.item)) {
+      } else if (draft && wordsOf(draft.item) !== inField) {
         fill(draft);
       }
       picture.show();

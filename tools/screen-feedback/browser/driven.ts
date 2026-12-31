@@ -14,5 +14,6 @@ openFeedback({
   reader: presence,
   isAnswered: true,
   marksFrames: false,
+  settingsOfNoUse: [],
   files: { most: limits.files, mostBytes: limits.fileBytes },
 });

@@ -1,24 +1,20 @@
 import { autoUpdate } from "@floating-ui/dom";
 
-const alsoMoving = ["transitionend", "animationend", "load", "timeupdate"];
+const alsoMoving = ["scroll", "transitionend", "animationend", "load", "timeupdate"];
 
-export function follow(moved: (hasNewWords: boolean) => void): {
+export function follow(moved: () => void): {
+  takeNews(): boolean;
   also(elements: readonly Element[]): void;
   isOutside(element: Element): boolean;
   stop(): void;
 } {
   const over = new AbortController();
   let frame: number | undefined;
-  let hasNewWords = false;
-  const tell = (): void => {
-    const isNew = hasNewWords;
-    hasNewWords = false;
-    moved(isNew);
-  };
+  let isNew = false;
   const soon = (): void => {
     frame ??= requestAnimationFrame(() => {
       frame = undefined;
-      tell();
+      moved();
     });
   };
   const outside = new WeakSet<Element>();
@@ -26,10 +22,10 @@ export function follow(moved: (hasNewWords: boolean) => void): {
     for (const { target, isIntersecting } of entries) {
       outside[isIntersecting ? "delete" : "add"](target);
     }
-    tell();
+    moved();
   });
   const changes = new MutationObserver((records) => {
-    hasNewWords ||= records.some(({ type }) => type !== "attributes");
+    isNew ||= records.some(({ attributeName }) => attributeName !== "style");
     soon();
   });
   const everything = { subtree: true, childList: true, attributes: true, characterData: true };
@@ -39,6 +35,11 @@ export function follow(moved: (hasNewWords: boolean) => void): {
   }
   const watched = new Map<Element, () => void>();
   return {
+    takeNews() {
+      const wasNew = isNew;
+      isNew = false;
+      return wasNew;
+    },
     also(elements) {
       const next = new Set(elements);
       for (const [gone, release] of watched) {

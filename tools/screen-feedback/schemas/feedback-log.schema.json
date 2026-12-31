@@ -145,6 +145,7 @@
               { "$ref": "#/$defs/words" },
               { "$ref": "#/$defs/choice" },
               { "$ref": "#/$defs/suggestion" },
+              { "$ref": "#/$defs/rewording" },
               { "$ref": "#/$defs/attachment" },
               { "$ref": "#/$defs/goal" },
               { "$ref": "#/$defs/origin" }
@@ -270,7 +271,7 @@
     },
     "callout": {
       "type": "object",
-      "description": "What the agent explains about one target.",
+      "description": "What the agent says about one target: a note, or a recommendation, which has a verdict.",
       "additionalProperties": false,
       "required": ["@context", "id", "type", "motivation", "creator", "created", "target", "body"],
       "properties": {
@@ -292,17 +293,45 @@
           "items": { "$ref": "#/$defs/target" }
         },
         "body": {
-          "type": "array",
-          "minItems": 1,
-          "items": {
-            "oneOf": [
-              { "$ref": "#/$defs/explanation" },
-              { "$ref": "#/$defs/evidence" },
-              { "$ref": "#/$defs/link" }
-            ]
-          }
+          "oneOf": [{ "$ref": "#/$defs/note" }, { "$ref": "#/$defs/recommendation" }]
         }
       }
+    },
+    "note": {
+      "type": "array",
+      "description": "Only explains or asks, so it has no evidence that would make it look like a checked claim. Its links are for whoever wants to read more.",
+      "minItems": 1,
+      "items": {
+        "oneOf": [{ "$ref": "#/$defs/explanation" }, { "$ref": "#/$defs/reference" }]
+      },
+      "contains": { "$ref": "#/$defs/explanation" }
+    },
+    "reference": {
+      "type": "object",
+      "description": "A page that a note names. It belongs to no evidence.",
+      "additionalProperties": false,
+      "required": ["type", "purpose", "source", "sf:name"],
+      "properties": {
+        "type": { "const": "SpecificResource" },
+        "purpose": { "const": "linking" },
+        "source": { "type": "string" },
+        "sf:name": { "type": "string" }
+      }
+    },
+    "recommendation": {
+      "type": "array",
+      "description": "Has one verdict, and the evidence for it.",
+      "minItems": 1,
+      "items": {
+        "oneOf": [
+          { "$ref": "#/$defs/explanation" },
+          { "$ref": "#/$defs/verdict" },
+          { "$ref": "#/$defs/evidence" },
+          { "$ref": "#/$defs/link" }
+        ]
+      },
+      "contains": { "$ref": "#/$defs/verdict" },
+      "maxContains": 1
     },
     "words": {
       "type": "object",
@@ -338,6 +367,17 @@
         "value": { "type": "string", "description": "May have several lines." }
       }
     },
+    "verdict": {
+      "type": "object",
+      "description": "The judgment of the agent: something is wrong, right as it is, better otherwise, or should change.",
+      "additionalProperties": false,
+      "required": ["type", "purpose", "value"],
+      "properties": {
+        "type": { "const": "TextualBody" },
+        "purpose": { "const": "assessing" },
+        "value": { "type": "string", "pattern": "\\S", "description": "May have several lines." }
+      }
+    },
     "evidence": {
       "type": "object",
       "description": "Stays folded under its label, such as Measurement.",
@@ -358,7 +398,11 @@
       "properties": {
         "type": { "const": "SpecificResource" },
         "purpose": { "const": "linking" },
-        "source": { "type": "string" },
+        "source": {
+          "type": "string",
+          "pattern": "^https?://",
+          "description": "The person presses it. An address of another kind, in a log from elsewhere, could run a script."
+        },
         "sf:name": { "type": "string" },
         "sf:at": { "$ref": "#/$defs/iri", "description": "The evidence that it belongs to." }
       }
@@ -388,6 +432,19 @@
           "type": "string",
           "description": "JSON text: a list of value, from and to, as in the format changes."
         }
+      }
+    },
+    "rewording": {
+      "type": "object",
+      "description": "Other words for the ones that the target named by sf:at quotes.",
+      "additionalProperties": false,
+      "required": ["type", "purpose", "format", "value", "sf:at"],
+      "properties": {
+        "type": { "const": "TextualBody" },
+        "purpose": { "const": "editing" },
+        "format": { "const": "text/plain" },
+        "value": { "type": "string", "description": "Empty when nothing should stand there." },
+        "sf:at": { "$ref": "#/$defs/iri" }
       }
     },
     "attachment": {
@@ -459,7 +516,7 @@
     },
     "target": {
       "type": "object",
-      "description": "One mark, or the whole document when it has no selector.",
+      "description": "One mark, or the whole document when it has no selector. That of a callout has none when nothing fitted what the agent named, or several things did.",
       "additionalProperties": false,
       "required": ["type", "id", "source"],
       "properties": {
@@ -478,8 +535,18 @@
         "sf:covers": {
           "type": "array",
           "minItems": 1,
-          "items": { "type": "string" },
-          "description": "What else the mark touches: selectors of elements, or ids of callouts."
+          "items": {
+            "oneOf": [
+              { "type": "string" },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["selector"],
+                "properties": { "selector": { "$ref": "#/$defs/selectors" } }
+              }
+            ]
+          },
+          "description": "What the mark is around when that is more than one thing: each with the shape as drawn on it. A string is a part of the element, or the id of a callout. A callout is here when more than half of it lies in the mark, when more than half of the mark lies on it, or when the comment answers it."
         },
         "sf:position": {
           "type": "array",
@@ -536,8 +603,14 @@
       "properties": {
         "type": { "const": "TextQuoteSelector" },
         "exact": { "type": "string" },
+        "sf:part": {
+          "const": "beginning",
+          "description": "The thing has more words than are quoted here."
+        },
         "prefix": { "type": "string" },
-        "suffix": { "type": "string" }
+        "suffix": { "type": "string" },
+        "sf:isAmbiguous": { "$ref": "#/$defs/isAmbiguous" },
+        "sf:isUniqueWithoutNumbers": { "$ref": "#/$defs/isUniqueWithoutNumbers" }
       }
     },
     "fragmentSelector": {
@@ -552,8 +625,18 @@
         },
         "value": { "type": "string" },
         "refinedBy": { "$ref": "#/$defs/svgSelector" },
-        "sf:name": { "type": "string" }
+        "sf:name": { "type": "string" },
+        "sf:isAmbiguous": { "$ref": "#/$defs/isAmbiguous" },
+        "sf:isUniqueWithoutNumbers": { "$ref": "#/$defs/isUniqueWithoutNumbers" }
       }
+    },
+    "isAmbiguous": {
+      "const": true,
+      "description": "Several things fitted when this was stored, so to fit alone later does not say which one was meant."
+    },
+    "isUniqueWithoutNumbers": {
+      "const": true,
+      "description": "A thing in a row: nothing else said the same when this was stored, whatever the numbers. So it is still the same thing when only its numbers differ, as for a score."
     },
     "cssSelector": {
       "type": "object",
@@ -630,8 +713,19 @@
         "actions": {
           "type": "array",
           "items": { "$ref": "#/$defs/action" },
-          "description": "The last ones in this tab, the oldest first. A reload and another page are one more open. The list begins with open when none was dropped."
+          "description": "The last ones in this tab, the oldest first. A reload and another page are one more open. A later mark of the same comment has only what is new. Empty: there were none. Left out: they were not recorded, or the person left them out."
         },
+        "pageErrors": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/pageError" },
+          "description": "What the page reported, as for actions."
+        },
+        "failedRequests": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/failedRequest" },
+          "description": "What the page asked for and did not get, as for actions."
+        },
+        "browser": { "$ref": "#/$defs/browser" },
         "application": {
           "type": "object",
           "additionalProperties": false,
@@ -672,8 +766,7 @@
         { "$ref": "#/$defs/used" },
         { "$ref": "#/$defs/dragged" },
         { "$ref": "#/$defs/chose" },
-        { "$ref": "#/$defs/pressed" },
-        { "$ref": "#/$defs/failed" }
+        { "$ref": "#/$defs/pressed" }
       ],
       "description": "What the person did on the page. Typed text has no field."
     },
@@ -727,18 +820,42 @@
       "properties": {
         "at": { "$ref": "#/$defs/time" },
         "action": { "const": "key" },
-        "key": { "type": "string" }
+        "key": {
+          "type": "string",
+          "description": "Such as Enter or Ctrl+S. A letter alone is told as character, because it can be a part of typed text."
+        }
       }
     },
-    "failed": {
+    "pageError": {
       "type": "object",
-      "description": "The page reported an error.",
       "additionalProperties": false,
-      "required": ["at", "action", "message"],
+      "required": ["at", "message"],
       "properties": {
         "at": { "$ref": "#/$defs/time" },
-        "action": { "const": "error" },
-        "message": { "type": "string" }
+        "message": { "type": "string", "description": "Without what stood in quotes." }
+      }
+    },
+    "failedRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["at", "method", "address"],
+      "properties": {
+        "at": { "$ref": "#/$defs/time" },
+        "method": { "type": "string" },
+        "address": { "type": "string", "description": "Without its query." },
+        "status": { "type": "integer", "description": "Left out when no answer came." }
+      }
+    },
+    "browser": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "platform", "language", "colorScheme"],
+      "properties": {
+        "name": { "type": "string" },
+        "platform": { "type": "string" },
+        "language": { "type": "string" },
+        "colorScheme": { "enum": ["light", "dark"] },
+        "zoom": { "type": "integer", "description": "In percent." }
       }
     }
   }

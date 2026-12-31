@@ -198,36 +198,34 @@ test(
     assert.equal((await run(["comments"])).answer.problem, undefined);
   },
 );
-const crashesAtStart: readonly (readonly [string, string])[] = [
-  ["  const focus = ", '  if (door) throw new Error("no");\n  const focus = '],
-  ["    desk?.show(view);", '    throw new Error("no");'],
-];
-for (const [old, broken] of crashesAtStart) {
-  test(
-    `words that nobody has saved outlive a tool that fails from the start at ${old.trim()}`,
-    inBrowser,
-    async () => {
-      await using cleanUp = new AsyncDisposableStack();
-      const tool = copyOfTool(cleanUp);
-      const { open, run, ask, kill } = await openWholeLoop(cleanUp, tool);
-      const page = await open("/page");
-      const before = await personAt(page);
-      await before.sees("No agent is listening");
-      await kill();
-      await before.press("Say what you want");
-      await before.write("Only on the page");
-      await page.keyboard.press("Enter");
-      await before.sees("Not saved yet");
+test(
+  "words that nobody has saved outlive a tool that fails from the start",
+  inBrowser,
+  async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const tool = copyOfTool(cleanUp);
+    const { open, run, ask, kill } = await openWholeLoop(cleanUp, tool);
+    const page = await open("/page");
+    const before = await personAt(page);
+    await before.sees("No agent is listening");
+    await kill();
+    await before.press("Say what you want");
+    await before.write("Only on the page");
+    await page.keyboard.press("Enter");
+    await before.sees("Not saved yet");
 
-      const file = join(tool, "browser", "open-feedback.ts");
-      const good = readFileSync(file, "utf8");
+    const file = join(tool, "browser", "open-feedback.ts");
+    const good = readFileSync(file, "utf8");
+    const saveWith = (old: string, broken: string): void =>
       writeFileSync(file, good.replace(old, broken));
-      await open("/page");
-      assert.match((await run(["comments"])).answer.problem, /sees no tool.*Error: no$/);
-      const after = await save(page, file, good);
-      await problemIs(ask, /^undefined$/);
-      await after.sees("Only on the page");
-      assert.equal((await run(["comments"])).answer.unsentCount, 1);
-    },
-  );
-}
+    saveWith("  const focus = ", '  if (door) throw new Error("made");\n  const focus = ');
+    await open("/page");
+    assert.match((await run(["comments"])).answer.problem, /sees no tool.*Error: made$/);
+    saveWith("    desk?.show(view);", '    throw new Error("shown");');
+    await problemIs(ask, /sees no tool.*Error: shown$/);
+    const after = await save(page, file, good);
+    await problemIs(ask, /^undefined$/);
+    await after.sees("Only on the page");
+    assert.equal((await run(["comments"])).answer.unsentCount, 1);
+  },
+);

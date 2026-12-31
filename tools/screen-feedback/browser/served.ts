@@ -17,6 +17,7 @@ openFeedback({
   reader: presence,
   isAnswered: true,
   marksFrames: true,
+  settingsOfNoUse: ["pageErrors", "failedRequests"],
   files: { most: limits.files, mostBytes: limits.fileBytes },
   pictureGaps: word("picture.gaps"),
 });

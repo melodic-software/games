@@ -43,6 +43,7 @@ function launch(tag: Tag, address: string, wasPassword: WasPassword): void {
     door,
     host: host.host,
     root: host.root,
+    takesFirst: () => false,
     takesShortcut,
     takesKey: () => false,
     takesPointer: () => false,

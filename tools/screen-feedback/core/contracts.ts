@@ -1,10 +1,13 @@
 import type { NewAnswer, Some } from "./annotation.ts";
+import type { NewCallout } from "./callout.ts";
 import type { Gesture, Mark } from "./compose.ts";
-import type { Comment, Fact, Reply } from "./generated/feedback-log.ts";
+import type { Edit } from "./edit.ts";
+import type { Callout, Comment, Fact, Reply } from "./generated/feedback-log.ts";
 import type { PageStyle } from "./page-colors.ts";
 import type { WaitingBatch } from "./query.ts";
+import type { Happened, Recent } from "./recent.ts";
 import type { Settings } from "./settings.ts";
-import type { Size } from "./shapes.ts";
+import type { Box, Size } from "./shapes.ts";
 import type { FrameHere } from "./wire.ts";
 
 export interface NumberedComment {
@@ -23,7 +26,8 @@ export interface Sharing {
 export interface Storage {
   readonly sharing?: Sharing;
   load(): Promise<Stored>;
-  append(facts: Some<Fact>): Promise<void>;
+  append(facts: readonly Fact[]): Promise<void>;
+  clearLog(): Promise<void>;
   keep(item: Comment | Reply): Promise<void>;
   drop(id: string): Promise<void>;
   giveNumber(given: NumberedComment): Promise<void>;
@@ -42,26 +46,22 @@ export interface Presence {
   readonly lastHeard: string;
   readonly step?: { readonly words: string; readonly at: string };
 }
-export interface Writing {
-  readonly item: Comment | Reply;
-}
 export interface SessionState extends Stored {
   readonly presence: Presence;
-  readonly writing?: Writing;
+  readonly writing?: Edit;
+  readonly unsaved: readonly Edit[];
   readonly tool?: string;
+  readonly recent: Recent;
+  readonly hiddenComments: readonly string[];
+  readonly isOutdated: boolean;
   readonly settings: Settings;
-}
-export interface Box {
-  readonly x: number;
-  readonly y: number;
-  readonly width: number;
-  readonly height: number;
 }
 export type PlaceState = "shown" | "hidden" | "unsure" | "gone";
 export type Places = Readonly<Record<string, PlaceState>>;
 export interface Where {
   readonly box: Box;
   readonly arrow?: Box;
+  readonly number?: Box;
 }
 export interface Placed {
   readonly x: number;
@@ -85,14 +85,19 @@ export interface FrameStyle {
 export type Push =
   | { readonly type: "session-state"; readonly sessionState: SessionState }
   | { readonly type: "fact"; readonly fact: Fact }
+  | ({ readonly type: "replaced" } & Omit<Stored, "unsent">)
+  | { readonly type: "version"; readonly isOutdated: boolean }
   | { readonly type: "kept"; readonly item: Comment | Reply }
   | { readonly type: "dropped"; readonly id: string }
   | { readonly type: "numbered"; readonly numbered: NumberedComment }
   | { readonly type: "presence"; readonly presence: Presence }
-  | { readonly type: "editor"; readonly writing?: Writing }
+  | { readonly type: "editor"; readonly writing?: Edit }
   | { readonly type: "places"; readonly places: Places }
   | { readonly type: "go-to"; readonly target: string }
+  | { readonly type: "open-comment"; readonly comment: string }
   | { readonly type: "tool"; readonly tool?: string }
+  | { readonly type: "happened"; readonly happened: Happened }
+  | { readonly type: "hidden"; readonly hiddenComments: readonly string[] }
   | { readonly type: "mark"; readonly made: FrameMark }
   | { readonly type: "moved"; readonly moved: MovedMark }
   | { readonly type: "frame-moved" }
@@ -101,20 +106,27 @@ export type Push =
 
 export interface PersonSession {
   open(hear: (push: Push) => void, signal: AbortSignal): void;
-  setWriting(writing: Writing | undefined): void;
+  setWriting(writing: Edit | undefined): void;
+  setUnsaved(unsaved: readonly Edit[]): void;
+  loaded(): void;
   useTool(tool: string | undefined): void;
+  tellHappened(happened: Happened): void;
+  hide(comments: readonly string[]): void;
   passMark(made: FrameMark): void;
   passMoved(moved: MovedMark): void;
   passFrameMoved(): void;
   passStyle(shown: FrameStyle): void;
   passPlaces(places: Places): void;
   goTo(target: string): void;
+  openComment(comment: string): void;
   set(name: string, value: unknown): Promise<void>;
-  keep(item: Comment | Reply): Promise<void>;
-  drop(id: string): Promise<void>;
+  keep(edit: Edit): Promise<void>;
+  drop(edit: Edit): Promise<void>;
   keepFile(file: FileToKeep): Promise<void>;
   readFile(id: string): Promise<Uint8Array | undefined>;
   send(ids: readonly string[]): Promise<void>;
+  withdraw(id: string): Promise<void>;
+  clear(): Promise<void>;
 }
 
 export type Heard =
@@ -135,4 +147,8 @@ export interface AgentSession {
   acknowledge(batch: string): Promise<void>;
   work(words: string): Promise<void>;
   answer(answers: Some<NewAnswer>): Promise<void>;
+  explain(page: string, callouts: readonly NewCallout[]): Promise<readonly Callout[]>;
+  changed(): void;
+  import(facts: readonly Fact[]): Promise<number>;
+  clear(): Promise<void>;
 }

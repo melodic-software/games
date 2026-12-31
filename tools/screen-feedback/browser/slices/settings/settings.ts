@@ -9,13 +9,14 @@ import {
 
 import { allRules, type SettingName, type Settings } from "#core/settings.ts";
 
-import type { PanelSlice } from "../../slice.ts";
+import type { PanelSlice, Tool } from "../../slice.ts";
 import { word } from "../../strings.ts";
 
 const subject = "settings";
+const toolForTool: Tool["name"] = "aboutTool";
 
-function valuesOf({ now, without }: Settings): Values {
-  const values = allRules.map(([name, rule]): [string, Value] => {
+function valuesOf({ now, without }: Settings, rules: typeof allRules): Values {
+  const values = rules.map(([name, rule]): [string, Value] => {
     const { title: label, description: help, "x-group": group = "" } = rule;
     const about = { label, help, group };
     if ("oneOf" in rule) {
@@ -39,7 +40,8 @@ function valuesOf({ now, without }: Settings): Values {
   };
 }
 
-export const settings: PanelSlice = ({ screen, session }) => {
+export const settings: PanelSlice = ({ screen, session, settingsOfNoUse }) => {
+  const rules = allRules.filter(([name]) => !settingsOfNoUse.includes(name));
   const list = make("div", { class: "settings-list" });
   const help = make("p", { class: "settings-help", role: "status" });
   const back = quietKey({ words: word("settings.reset"), icon: "undo" }, () => {
@@ -48,10 +50,15 @@ export const settings: PanelSlice = ({ screen, session }) => {
     }
     key.focus();
   });
+  const about = quietKey({ words: word("tool.aboutTool"), icon: "comment" }, () => {
+    key.click();
+    session.useTool(toolForTool);
+  });
   const node = make(
     "section",
     { class: "settings", "aria-label": word("settings.open"), hidden: true },
     list,
+    make("div", {}, about),
     make("footer", { class: "settings-foot" }, help, back),
   );
   const key = quietKey({ words: "", icon: "sliders", name: word("settings.open") }, () => {
@@ -96,7 +103,7 @@ export const settings: PanelSlice = ({ screen, session }) => {
     book = new ValueBook([values]);
     book.reset = ({ id }) => set(id as SettingName, undefined);
     book.isDifferent = () => false;
-    rows = allRules.map(([id]) => valueRow(screen, { book, spot: { subject, id } }));
+    rows = rules.map(([id]) => valueRow(screen, { book, spot: { subject, id } }));
     const groups = Map.groupBy(rows, ({ spot }) => book.valueOf(spot).group);
     list.replaceChildren(
       ...[...groups].flatMap(([group, ofGroup]) => {
@@ -113,7 +120,7 @@ export const settings: PanelSlice = ({ screen, session }) => {
   }
   function folded(name: string, nodes: readonly HTMLElement[]): HTMLElement[] {
     const inside = make("div", { class: "settings-folded" }, ...nodes);
-    const fold = quietKey({ words: name, icon: "down", class: "settings-fold" }, () => {
+    const fold = quietKey({ words: name, icon: "down", class: "fold settings-fold" }, () => {
       unfolded[unfolded.has(name) ? "delete" : "add"](name);
       show();
     });
@@ -132,7 +139,7 @@ export const settings: PanelSlice = ({ screen, session }) => {
     isHearing = true;
     if (start !== JSON.stringify(without)) {
       start = JSON.stringify(without);
-      build(valuesOf(shown));
+      build(valuesOf(shown, rules));
     }
     for (const { spot } of rows) {
       book.set(spot, now[spot.id as SettingName]);

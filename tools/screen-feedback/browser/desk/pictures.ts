@@ -1,14 +1,18 @@
 import { newIdAlsoOnPlainHttp, timeNow } from "../../core/annotation.ts";
-import type { Box, FrameMark } from "../../core/contracts.ts";
-import type { Snapshot } from "../../core/generated/feedback-log.ts";
+import type { FrameMark } from "../../core/contracts.ts";
+import type { Details } from "../../core/details.ts";
+import type { Comment, Snapshot } from "../../core/generated/feedback-log.ts";
 import { Refused } from "../../core/refused.ts";
+import type { Box } from "../../core/shapes.ts";
 import type { UnstoredFile } from "../../core/wire.ts";
 import { addressHere } from "../surface/describe.ts";
 
 interface Given {
   readonly takePicture: (withMarks: boolean) => Promise<Blob>;
   readonly isAutomatic: () => boolean;
+  readonly version?: string;
   readonly host: HTMLElement;
+  readonly details: (joined: Comment | undefined) => Details;
   readonly signal: AbortSignal;
 }
 interface Picture {
@@ -21,14 +25,24 @@ interface Part {
   readonly mark?: Drawn | undefined;
 }
 export interface Pictures {
-  begin(mark?: Omit<FrameMark, "gesture" | "box">): {
+  begin(
+    joined?: Comment,
+    mark?: Omit<FrameMark, "gesture" | "box">,
+  ): {
     readonly snapshot: Snapshot;
     readonly files: ReadonlyMap<string, UnstoredFile>;
   };
   take(what: { readonly withMarks: boolean; readonly area?: Box }): Promise<Blob>;
 }
 
-export function openPictures({ takePicture, isAutomatic, host, signal }: Given): Pictures {
+export function openPictures({
+  takePicture,
+  isAutomatic,
+  version,
+  host,
+  details,
+  signal,
+}: Given): Pictures {
   const over = Promise.withResolvers<never>();
   over.promise.catch(() => undefined);
   signal.addEventListener("abort", () => over.reject(new Refused("no-picture", "")));
@@ -96,7 +110,7 @@ export function openPictures({ takePicture, isAutomatic, host, signal }: Given):
   }
 
   return {
-    begin(mark) {
+    begin(joined, mark) {
       const { ids, files } = isAutomatic() ? takePages(mark) : { ids: {}, files: new Map() };
       const snapshot: Snapshot = {
         type: "TimeState",
@@ -104,9 +118,11 @@ export function openPictures({ takePicture, isAutomatic, host, signal }: Given):
         sourceDate: timeNow(),
         ...ids,
         "sf:snapshot": {
+          ...(version !== undefined && { version }),
           address: addressHere(),
           window: { width: innerWidth, height: innerHeight, pixelRatio: devicePixelRatio },
           ...(mark?.frame && { frame: { address: mark.mark.target.source, ...mark.frame } }),
+          ...details(joined),
         },
       };
       return { snapshot, files };

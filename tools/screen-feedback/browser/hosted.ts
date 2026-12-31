@@ -83,11 +83,13 @@ export function openHosted(tag: Tag, wish: Wish): void {
     void tab.then(({ useTool }) => useTool(point.name));
   }
   openFeedback({
-    session: () => ({ ...sessionInPage(tab, tag.version), takePicture }),
+    session: () => ({ ...sessionInPage(tab), takePicture }),
     holdWorld: hearPlace(),
     reader: reader.slice(() => void delivering.then(({ tryAgain }) => tryAgain())),
     isAnswered: false,
     marksFrames: true,
+    settingsOfNoUse: ["reload", "actions", "pageErrors", "failedRequests", "browser"],
+    ...(tag.version !== undefined && { version: tag.version }),
     files: { ...pictureLimits, most: ownPictures },
     pictureGaps: word("picture.gaps"),
     takesFocus: isAsked && !isPointing,

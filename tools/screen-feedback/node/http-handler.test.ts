@@ -20,8 +20,8 @@ async function* pushesOf(response: Response): AsyncGenerator<Push> {
   }
 }
 
-async function openTab(address: string, tab: string) {
-  const session = `${address}screen-feedback/session?tab=${tab}&page=${address}page`;
+async function openTab(address: string, tab: string, more = "") {
+  const session = `${address}screen-feedback/session?tab=${tab}&page=${address}page${more}`;
   const left = new AbortController();
   const pushes = pushesOf(await fetch(session, { signal: left.signal }));
   return {
@@ -54,7 +54,7 @@ test("a page starts the session, and an agent and the page hear each other", lim
   const tab = await openTab(address, "one");
   assert.deepEqual((await tab.nextPush("session-state")).sessionState.facts, []);
   assert.equal((await ask({ word: "comments" })).page, `${address}page`);
-  await tab.ask({ type: "keep", item: comment(1, "Wider") });
+  await tab.ask({ type: "keep", edit: { item: comment(1, "Wider") } });
   assert.deepEqual(await tab.ask({ type: "send", ids: [id(1)] }), { isDone: true });
   const { batches } = await ask({ word: "listen" });
   const [{ id: batch }] = batches as [{ id: string }];
@@ -71,7 +71,7 @@ test("a refusal arrives with its reason", limit, async () => {
   await using cleanUp = new AsyncDisposableStack();
   const { address } = await serveWithTool(cleanUp);
   const tab = await openTab(address, "one");
-  await tab.ask({ type: "keep", item: comment(1, " ") });
+  await tab.ask({ type: "keep", edit: { item: comment(1, " ") } });
   assert.deepEqual(await tab.ask({ type: "send", ids: [id(1)] }), {
     isDone: false,
     refused: { reason: "nothing-said", about: id(1) },
@@ -86,7 +86,7 @@ test("a tab outlives a reload, and is closed when nobody hears it", limit, async
   const other = await openTab(address, "two");
   await before.nextPush("session-state");
   await other.nextPush("session-state");
-  await before.ask({ type: "writing", writing: { item: comment(1, "Wi") } as never });
+  await before.ask({ type: "writing", writing: { item: comment(1, "Wi") } });
   assert.equal((await ask({ word: "comments" })).isEditorOpen, true);
   before.leave();
   while ((await ask({ word: "comments" })).isEditorOpen) {
@@ -97,11 +97,27 @@ test("a tab outlives a reload, and is closed when nobody hears it", limit, async
   assert.equal((await ask({ word: "comments" })).isEditorOpen, true);
 });
 
+test("a page is outdated until its tab loads the next one", limit, async () => {
+  await using cleanUp = new AsyncDisposableStack();
+  const { address, ask } = await serveWithTool(cleanUp);
+  const isOutdated = async (more?: string): Promise<boolean> => {
+    const tab = await openTab(address, "one", more);
+    const { sessionState } = await tab.nextPush("session-state");
+    tab.leave();
+    return sessionState.isOutdated;
+  };
+  const other = await openTab(address, "two");
+  await isOutdated("&loaded");
+  await ask({ word: "changed" });
+  assert.deepEqual([await isOutdated(), await isOutdated("&loaded")], [true, false]);
+  other.leave();
+});
+
 test("a session that has ended begins again where it was", limit, async () => {
   await using cleanUp = new AsyncDisposableStack();
   const { address, ask } = await serveWithTool(cleanUp);
   const tab = await openTab(address, "one");
-  await tab.ask({ type: "keep", item: comment(1, "Wider") });
+  await tab.ask({ type: "keep", edit: { item: comment(1, "Wider") } });
   await ask({ word: "close" });
   await assert.rejects(tab.nextPush("editor"), /ended before/);
   const again = await openTab(address, "one");

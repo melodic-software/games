@@ -15,7 +15,9 @@ import { type Deliveries, type OnTheWay, openDeliveries } from "../core/deliver.
 import { picturesOf } from "../core/files.ts";
 import { comment, id, reply, target, withdrawn } from "../core/fixtures/conversation.ts";
 import { openWithOneTab, windowIn } from "../core/fixtures/window.ts";
+import type { Comment } from "../core/generated/feedback-log.ts";
 import { memoryStorage } from "../core/memory-storage.ts";
+import { withRewording } from "../core/rewording.ts";
 import { type Fault, faults, type SmallService, smallService } from "./fixtures/small-service.ts";
 import { valueAtLast } from "./fixtures/value-at-last.ts";
 
@@ -113,6 +115,7 @@ async function openWindow(storage: Storage, name = "delivery") {
     tryAgain,
     sendBeforeLeaving,
     person,
+    hearNews: agent.read,
     shown: windowIn(person),
     now: () => now,
     end(): void {
@@ -121,8 +124,10 @@ async function openWindow(storage: Storage, name = "delivery") {
     },
   };
 }
-const sendAll = (person: PersonSession, shown: ReturnType<typeof windowIn>): Promise<void> =>
-  person.send(shown().unsent.map((item) => item.id));
+const sendAll = (
+  person: Pick<PersonSession, "send">,
+  shown: ReturnType<typeof windowIn>,
+): Promise<void> => person.send(shown().unsent.map((item) => item.id));
 const marked = (number: number, words: string) =>
   comment(number, words, {
     target: [
@@ -357,6 +362,22 @@ test("the service gets the words first, and then what they are about", async () 
   assert.ok(ids.every((one) => /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(one)));
 });
 
+test("the service gets the new words that a person suggests, also when they say nothing else", async () => {
+  const { person, shown, deliver } = await openWindow(memoryStorage());
+  const quote = { type: "TextQuoteSelector", exact: "Three parcels" } as const;
+  const about: Comment["target"][0] = { ...target(31), selector: [quote] };
+  const reworded = (number: number, to: string): Comment =>
+    withRewording(comment(number, "", { target: [about] }), { target: id(31), to });
+  await person.keep(reworded(1, "Four parcels"));
+  await person.keep(reworded(2, ""));
+  await sendAll(person, shown);
+  await deliver();
+  assert.deepEqual(firstLines(), [
+    'Reword "Three parcels" to "Four parcels"',
+    'Remove "Three parcels"',
+  ]);
+});
+
 test("a page that is left sends all that waits at once, and the next visit counts nothing twice", async () => {
   await fc.assert(
     fc.asyncProperty(
@@ -517,7 +538,8 @@ class TwoWindows {
     this.#windows.get(index)?.close();
     this.#windows.delete(index);
   }
-  async #write({ person }: Window, number: number): Promise<void> {
+  async #write({ person, hearNews }: Window, number: number): Promise<void> {
+    await hearNews();
     const words = `${number}, after "${this.#lastWords.get(number) ?? ""}"`;
     await person.keep((number % 2 === 0 ? marked : comment)(number, words));
     this.#lastWords.set(number, words);

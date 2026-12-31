@@ -1,0 +1,293 @@
+import assert from "node:assert/strict";
+import { suite, test } from "node:test";
+
+import { findNewestChromium } from "@melodic-software/browser-launcher/newest-chromium.ts";
+import type { Page } from "playwright-core";
+
+import { type Loop, openLoop } from "./fixtures/loop.ts";
+import { type Person, personAt } from "./fixtures/person.ts";
+import { byMouse, nowhere } from "./fixtures/ways.ts";
+
+const inBrowser = {
+  skip: findNewestChromium() ? false : "Run: npx playwright-core install chromium",
+  timeout: 30_000,
+};
+interface Stage {
+  readonly page: Page;
+  readonly person: Person;
+  readonly ask: Loop["ask"];
+  readonly run: Loop["run"];
+}
+async function stageAt(cleanUp: AsyncDisposableStack, path: string): Promise<Stage> {
+  const { open, ask, run } = await openLoop(cleanUp);
+  const page = await open(path);
+  return { page, person: await personAt(page), ask, run };
+}
+async function fill(page: Page, body: string): Promise<void> {
+  await page.evaluate((html) => {
+    document.body.innerHTML = html;
+  }, body);
+}
+async function add(page: Page, body: string): Promise<void> {
+  await page.evaluate((html) => document.body.insertAdjacentHTML("afterbegin", html), body);
+}
+async function markThing(page: Page, person: Person, selector: string): Promise<void> {
+  if (!(await page.evaluate(() => getComputedStyle(document.body).cursor === "crosshair"))) {
+    await person.press("Point");
+  }
+  const box = await page.locator(selector).boundingBox();
+  assert.ok(box, selector);
+  await person.mark(box.x + box.width / 2, box.y + box.height / 2);
+}
+async function sent({ page, person, ask }: Stage): Promise<Told> {
+  await page.keyboard.press("Control+Enter");
+  await person.seesNoLonger("Add");
+  await person.seesNoLonger("Not sent");
+  const { comments } = await ask({ word: "comments" });
+  return (await ask({ word: "comments", comment: comments.at(-1).comment })).comment;
+}
+interface Told {
+  readonly details: {
+    readonly before: readonly string[];
+    readonly leftOut?: readonly string[];
+    readonly browser?: Readonly<Record<string, unknown>>;
+  };
+  readonly words: string;
+}
+const withoutTimes = ({ details }: Told): string[] =>
+  details.before.map((one) => one.replace(/^\S+Z /, "").replaceAll(/127\.0\.0\.1:\d+/g, "site"));
+
+suite("technical details", { concurrency: 4 }, () => {
+  test(
+    "the agent gets what went before, over a reload, without what was typed",
+    inBrowser,
+    async () => {
+      await using cleanUp = new AsyncDisposableStack();
+      const stage = await stageAt(cleanUp, "/page");
+      const { page, person } = stage;
+      await page.click("#save");
+      await page.click("#note");
+      await page.keyboard.type("Marzipan");
+      await page.keyboard.press("Enter");
+      await page.evaluate(async () => {
+        setTimeout(() => {
+          document.querySelector("label")?.remove();
+          throw new Error(`No parcel Marzipan. {"name":"Omar"}`);
+        });
+        await fetch("/lost/Marzipan?token=abc", { method: "POST", body: "Marzipan" });
+      });
+      await markThing(page, person, "h1");
+      const first = await sent(stage);
+      assert.deepEqual(withoutTimes(first), [
+        "opened http://site/page",
+        'clicked #save, "[Save]"',
+        'clicked #note, input "Note"',
+        'typed in #note, input "Note"',
+        "pressed Enter",
+        'page error: Error: No parcel …. {"…"}',
+        "failed request: POST http://site/lost/… 404",
+      ]);
+      assert.equal(JSON.stringify(first).includes("Marzipan"), false);
+
+      await page.reload();
+      await person.sees("Sent");
+      await markThing(page, person, "h1");
+      const { details } = await sent(stage);
+      assert.match(details.before.at(-1) ?? "", / opened .*\/page$/);
+      assert.equal(details.before.length, first.details.before.length + 1);
+      assert.deepEqual(Object.keys(details.browser ?? {}), [
+        "name",
+        "platform",
+        "language",
+        "colorScheme",
+        "zoom",
+      ]);
+    },
+  );
+
+  test("nothing private and no written text is in the names of things", inBrowser, async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const stage = await stageAt(cleanUp, "/next");
+    const { page, person } = stage;
+    await fill(
+      page,
+      `<h1>Ship</h1><p id="own" data-private>Marzipan</p>
+      <select id="month" autocomplete="cc-exp-month"><option>1<option>Marzipan</select>
+      <select id="bay"><option>Bay A<option>Bay B</select>
+      <div id="letter" contenteditable>Marzipan</div><ul><li contenteditable>Marzipan <button>Go</button></li></ul>
+      <input type="password" id="pass">`,
+    );
+    for (const selector of ["#own", "#letter", "li button"]) {
+      await page.click(selector);
+    }
+    await page.click("#letter");
+    await page.keyboard.type("Marzipan");
+    await page.click("#pass");
+    await page.keyboard.type("Marzipan");
+    for (const [selector, option] of [
+      ["#month", "Marzipan"],
+      ["#bay", "Bay B"],
+    ] as const) {
+      await page.focus(selector);
+      await page.keyboard.type(option);
+      await page.keyboard.press("Tab");
+    }
+    await markThing(page, person, "h1");
+    const told = await sent(stage);
+    const words = withoutTimes(told).join("\n");
+    assert.doesNotMatch(JSON.stringify(told), /Marzipan/);
+    assert.match(words, /typed in #letter\n/);
+    assert.match(words, /typed in #pass/);
+    assert.match(words, /chose a value in #month/);
+    assert.match(words, /chose "Bay B" in #bay/);
+  });
+
+  test("labels, drags, keys and frames are told as one action each", inBrowser, async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const stage = await stageAt(cleanUp, "/prototype");
+    const { page, person } = stage;
+    const frame = page.frames().at(-1);
+    await frame?.click("#save");
+    await frame?.fill("#note", "Marzipan");
+    await frame?.evaluate(() => {
+      setTimeout(() => {
+        throw new Error("No parcel Marzipan");
+      });
+    });
+    await add(
+      page,
+      `<label id="late"><input type="checkbox" id="is-late"> Late</label>
+      <p id="north">North</p><p id="south">South</p>
+      <div><button id="filter">Filter</button><ul><li id="order">Order 7 <button id="remove" aria-label="Remove">×</button></li></ul></div>
+      <button id="long" aria-label="All orders">${"Packed. ".repeat(12)}</button><div id="all">${"Packed. ".repeat(12)}</div>`,
+    );
+    for (const selector of ["#filter", "#remove", "#order", "#long", "#all"]) {
+      await page.click(selector, { position: { x: 3, y: 3 } });
+    }
+    await page.click("#late", { position: { x: 30, y: 8 } });
+    const [from, to] = [
+      await page.locator("#north").boundingBox(),
+      await page.locator("#south").boundingBox(),
+    ];
+    assert.ok(from && to);
+    await page.evaluate(() => {
+      document.body.style.userSelect = "none";
+    });
+    await page.mouse.move(from.x + 5, from.y + 5);
+    await page.mouse.down();
+    await page.mouse.move(to.x + 5, to.y + 5, { steps: 3 });
+    await page.mouse.up();
+    await page.keyboard.press("ArrowRight");
+    await page.keyboard.press("ArrowRight");
+    await page.keyboard.press("Control+K");
+    await page.keyboard.type("xyz");
+    await markThing(page, person, "h1");
+    assert.deepEqual(withoutTimes(await sent(stage)).slice(1), [
+      'clicked #save, "[Save]", in the frame #design',
+      'typed in #note, input "Note", in the frame #design',
+      "page error: Error: No parcel …",
+      'clicked #filter, "[Filter]"',
+      'clicked #remove, "[×]"',
+      'clicked #order, "[Order 7 ×]"',
+      'clicked #long, button "All orders"',
+      "clicked #all",
+      'clicked #is-late, input "Late"',
+      'dragged #north, "[North]" to #south, "[South]"',
+      "pressed ArrowRight",
+      "pressed Ctrl+K",
+      "pressed character",
+    ]);
+  });
+
+  test(
+    "the person sees the details, and what is left out stays out of later marks",
+    inBrowser,
+    async () => {
+      await using cleanUp = new AsyncDisposableStack();
+      const stage = await stageAt(cleanUp, "/page");
+      const { page, person } = stage;
+      await page.click("#save");
+      await markThing(page, person, "h1");
+      await person.write("Broken");
+      await person.press("Technical details");
+      await person.sees("Clicked Save");
+      await person.press("Leave out: Last actions");
+      await person.seesNoLonger("Clicked Save");
+      await page.keyboard.press("Enter");
+      await person.sees("Clicked Save");
+      await page.keyboard.press("Enter");
+      await person.seesNoLonger("Clicked Save");
+      await page.keyboard.press("Escape");
+      await person.seesNoLonger("Add");
+      await page.keyboard.press("Escape");
+      await person.isOff("Point");
+      await page.click("#save");
+      await person.press("1");
+      await person.press("Mark");
+      await markThing(page, person, "#save");
+      await person.press("Leave out: Browser");
+      const { details } = await sent(stage);
+      assert.deepEqual([details.before, details.leftOut], [[], ["actions", "browser"]]);
+    },
+  );
+
+  test(
+    "a later mark adds only what is new, and a fact that is off is not recorded",
+    inBrowser,
+    async () => {
+      await using cleanUp = new AsyncDisposableStack();
+      const stage = await stageAt(cleanUp, "/page");
+      const { page, person, run } = stage;
+      await run(["set", "pageErrors", "off"]);
+      await run(["set", "failedRequests", "off"]);
+      const isBroken = page.waitForEvent("pageerror");
+      await page.evaluate(() => {
+        setTimeout(() => {
+          throw new Error("Broken");
+        });
+      });
+      await isBroken;
+      await run(["set", "pageErrors", "on"]);
+      await page.click("#save");
+      await markThing(page, person, "h1");
+      await markThing(page, person, "#save");
+      const told = await sent(stage);
+      assert.deepEqual(withoutTimes(told), ["opened http://site/page", 'clicked #save, "[Save]"']);
+      assert.deepEqual(told.details.leftOut, ["failedRequests"]);
+    },
+  );
+
+  test(
+    "a mark that is changed keeps its details, and Undo brings none back that was left out",
+    inBrowser,
+    async () => {
+      await using cleanUp = new AsyncDisposableStack();
+      const stage = await stageAt(cleanUp, "/page");
+      const { page, person } = stage;
+      await page.click("#save");
+      await person.press("Ellipse");
+      await person.mayMark();
+      await byMouse(
+        page,
+        [
+          { x: 300, y: 300 },
+          { x: 420, y: 380 },
+        ],
+        nowhere,
+      );
+      await person.sees("Add");
+      await person.write("Broken");
+      await person.goToKey("Resize the mark");
+      await page.keyboard.press("ArrowRight");
+      await person.press("Technical details");
+      await person.sees("Clicked Save");
+      await person.press("Leave out: Last actions");
+      await person.seesNoLonger("Clicked Save");
+      await person.press("Undo");
+      await person.goToKey("Comment");
+      const { details } = await sent(stage);
+      assert.deepEqual([details.before, details.leftOut], [[], ["actions"]]);
+      assert.ok(details.browser);
+    },
+  );
+});

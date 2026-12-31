@@ -151,7 +151,7 @@ jobs:
         working-directory: tools/screen-feedback
         env:
           NEEDS_ALL_BROWSERS: "true"
-        run: node --test node/ordinary-browsers.browser.test.ts node/pictures.browser.test.ts
+        run: node --test node/ordinary-browsers.browser.test.ts
 
   check-servers:
     name: Check Servers

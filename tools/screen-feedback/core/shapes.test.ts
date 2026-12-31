@@ -1,20 +1,19 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { cornersOf, kindOf, type Point, shapeOf, simplified, svgOf } from "./shapes.ts";
+import { cornersOf, type Point, type Shape, shapeOf, simplified, svgOf } from "./shapes.ts";
 
 const size = { width: 200, height: 100 };
 
 test("what is drawn can be read again, and says what it is", () => {
-  const cases = {
-    point: { points: [{ x: 12, y: 40 }], isClosed: false, size },
-    rectangle: { points: cornersOf({ x: -4, y: 10 }, { x: 90, y: 60 }), isClosed: true, size },
-    drawing: { points: cornersOf({ x: 0, y: 0 }, { x: 9, y: 9 }), isClosed: false, size },
-  };
-  for (const [kind, shape] of Object.entries(cases)) {
-    const read = shapeOf(svgOf(shape));
-    assert.deepEqual(read, shape);
-    assert.equal(kindOf(shape), kind);
+  const cases: readonly Shape[] = [
+    { kind: "point", points: [{ x: 12, y: 40 }], size },
+    { kind: "rectangle", points: cornersOf({ x: -4, y: 10 }, { x: 90, y: 60 }), size },
+    { kind: "ellipse", points: cornersOf({ x: -4, y: 10 }, { x: 91, y: 60 }), size },
+    { kind: "drawing", points: cornersOf({ x: 0, y: 0 }, { x: 9, y: 9 }), size },
+  ];
+  for (const shape of cases) {
+    assert.deepEqual(shapeOf(svgOf(shape)), shape);
   }
   assert.equal(shapeOf("<svg/>"), undefined);
 });

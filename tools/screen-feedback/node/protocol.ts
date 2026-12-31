@@ -3,12 +3,12 @@ import type { CDPSession } from "playwright-core";
 export interface Thrown {
   readonly text: string;
   readonly executionContextId?: number;
-  readonly exception?: { readonly description?: string };
+  readonly exception?: { readonly description?: string; readonly value?: unknown };
   readonly url?: string;
   readonly stackTrace?: { readonly callFrames: readonly { readonly url: string }[] };
 }
 interface Heard {
-  "Runtime.exceptionThrown": { readonly exceptionDetails: Thrown };
+  "Runtime.exceptionThrown": { readonly timestamp: number; readonly exceptionDetails: Thrown };
   "Runtime.executionContextDestroyed": { readonly executionContextId: number };
   "Runtime.executionContextsCleared": object;
   "Runtime.executionContextCreated": {
@@ -18,7 +18,8 @@ interface Heard {
       readonly auxData?: { readonly frameId?: string; readonly isDefault?: boolean };
     };
   };
-  "Page.frameNavigated": { readonly frame: { readonly id: string } };
+  "Page.frameNavigated": { readonly frame: { readonly id: string; readonly url: string } };
+  "Page.navigatedWithinDocument": { readonly frameId: string; readonly url: string };
   "Runtime.bindingCalled": {
     readonly name: string;
     readonly payload: string;

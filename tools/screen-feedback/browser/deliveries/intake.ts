@@ -4,6 +4,7 @@ import { lostPicturesIn, picturesOf } from "../../core/files.ts";
 import type { Comment, Reply } from "../../core/generated/feedback-log.ts";
 import { threadIdOf } from "../../core/log.ts";
 import type { WaitingBatch } from "../../core/query.ts";
+import { rewordingsOf } from "../../core/rewording.ts";
 import { wordsOf } from "../../core/words.ts";
 import type { Parted } from "../storage/on-the-way.ts";
 import type { Attach, Attached } from "./attach.ts";
@@ -159,7 +160,10 @@ const snapshotOf = ({ target: [{ state }] }: Comment) =>
   typeof state === "object" ? state["sf:snapshot"] : undefined;
 
 function tell(item: Comment | Reply, notes: readonly string[]) {
-  const words = wordsOf(item).trim();
+  const rewordings = rewordingsOf(item).map(({ from, to }) =>
+    to === "" ? `Remove "${from}"` : `Reword "${from}" to "${to}"`,
+  );
+  const words = [wordsOf(item).trim(), ...rewordings].filter(Boolean).join("\n");
   const context = [...contextOf(item), ...notes].join("\n");
   const message = [words, context].filter(Boolean).join("\n\n");
   if (item.motivation === "replying") {
@@ -172,6 +176,7 @@ function tell(item: Comment | Reply, notes: readonly string[]) {
     ...(size && { viewport: `${size.width}x${size.height}` }),
   };
 }
+const noCallouts: ReadonlyMap<string, string> = new Map();
 const shortId = (id: string): string => id.slice(-12);
 
 const nameOf = (item: Comment | Reply): string =>
@@ -194,7 +199,7 @@ function contextOf(item: Comment | Reply): string[] {
   return [
     `Comment ${name}`,
     ...change,
-    `About: ${aboutOf(item)}`,
+    `About: ${aboutOf(item, noCallouts)}`,
     ...(version === undefined ? [] : [`Version: ${version}`]),
   ];
 }

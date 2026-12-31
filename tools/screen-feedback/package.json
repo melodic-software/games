@@ -24,6 +24,7 @@
     "@melodic-software/localization": "*",
     "@melodic-software/message-composer": "*",
     "@melodic-software/tuning-panel": "*",
+    "ajv": "8.20.0",
     "culori": "4.0.2",
     "html2canvas-pro": "2.6.9",
     "idb": "8.0.4",
@@ -33,7 +34,6 @@
   "devDependencies": {
     "@types/culori": "4.0.1",
     "@types/jsonld": "1.5.15",
-    "ajv": "8.20.0",
     "fake-indexeddb": "6.2.9",
     "fast-check": "5.0.1",
     "jsonld": "9.0.0"

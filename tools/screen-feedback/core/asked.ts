@@ -3,7 +3,7 @@ import { Refused } from "./refused.ts";
 import type { Asked, Done, Outcome } from "./wire.ts";
 
 type OfDocument = "check" | "mark" | "moved" | "open" | "used";
-type OfFiles = "keep-file" | "read-file" | "picture";
+type OfFiles = "keep-file" | "read-file" | "picture" | "zoom";
 export type AskedOfPerson = Exclude<Asked, { readonly type: OfDocument | OfFiles }>;
 export type AskedOfPage = Exclude<Asked, { readonly type: OfFiles }>;
 export type Found = Omit<Done, "isDone">;
@@ -12,8 +12,14 @@ export async function act(person: PersonSession, asked: AskedOfPerson): Promise<
   switch (asked.type) {
     case "writing":
       return person.setWriting(asked.writing);
+    case "unsaved":
+      return person.setUnsaved(asked.unsaved);
     case "tool":
       return person.useTool(asked.tool);
+    case "acted":
+      return person.tellHappened({ name: "actions", event: asked.action });
+    case "hide":
+      return person.hide(asked.comments);
     case "frame-moved":
       return person.passFrameMoved();
     case "style":
@@ -22,14 +28,20 @@ export async function act(person: PersonSession, asked: AskedOfPerson): Promise<
       return person.passPlaces(asked.places);
     case "go-to":
       return person.goTo(asked.target);
+    case "open-comment":
+      return person.openComment(asked.comment);
     case "set":
       return person.set(asked.name, asked.value);
     case "keep":
-      return person.keep(asked.item);
+      return person.keep(asked.edit);
     case "drop":
-      return person.drop(asked.id);
+      return person.drop(asked.edit);
     case "send":
       return person.send(asked.ids);
+    case "withdraw":
+      return person.withdraw(asked.id);
+    case "clear":
+      return person.clear();
   }
 }
 

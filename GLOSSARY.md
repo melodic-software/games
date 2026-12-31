@@ -14,7 +14,7 @@ The comments and replies that a person sends to the agent in one step.
 
 ### Callout
 
-An explanation that the agent attaches to a target on a page.
+What the agent says about one target on a page. A **recommendation** has a verdict, any judgment of the target, and is shown with its evidence and the number of its sources. A **note** only explains or asks; its links are for further reading. A mark covers a callout when more than half of the callout lies in the mark, or more than half of the mark on the callout. A comment that answers a callout is about the target of the callout, and names the callout.
 
 ### Capability
 
@@ -42,7 +42,7 @@ A set of options or briefs evaluated together: design questions answered beside 
 
 ### Snapshot
 
-The state of a page when the person marked a target: address, window, and the last actions.
+The state of a page when the person marked a target: address, window, browser, and what went before: the last actions, page errors and failed requests.
 
 ### Spot
 
@@ -50,4 +50,4 @@ A marked point. In a design answer it says what to keep or change in a picture, 
 
 ### Target
 
-What a comment or a callout is about: a thing, a point, an area, a drawing or words on a page. The [W3C Web Annotation](https://www.w3.org/TR/annotation-model/#bodies-and-targets) term.
+What a comment or a callout is about: a thing, a point, an area, a drawing or words on a page, or a callout whose own target is not on the page. The [W3C Web Annotation](https://www.w3.org/TR/annotation-model/#bodies-and-targets) term.

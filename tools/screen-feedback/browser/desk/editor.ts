@@ -1,23 +1,50 @@
-import { cap, make, placeBeside, quietKey, say, windowBox } from "@melodic-software/design-system";
+import {
+  cap,
+  clamp,
+  followDrag,
+  make,
+  placeBeside,
+  quietKey,
+  say,
+  windowBox,
+} from "@melodic-software/design-system";
 import { smallFile } from "@melodic-software/message-composer";
 
-import type { Box } from "../../core/contracts.ts";
 import { attachmentsOf } from "../../core/files.ts";
 import { type Thread, threadIdOf } from "../../core/log.ts";
+import { calloutsIn } from "../../core/own-targets.ts";
+import type { KnownComment } from "../../core/query.ts";
+import type { Box } from "../../core/shapes.ts";
 import { wordsOf } from "../../core/words.ts";
-import { nameOfMark } from "../name-of-mark.ts";
+import { nameOfMark, namesOfAnswered } from "../name-of-mark.ts";
+import type { CalloutsOnPage } from "../own-things.ts";
+import { saidIn } from "../said-in.ts";
 import { type Desk, type Draft, isAboutPage, type View } from "../slice.ts";
+import { bin, eraser } from "../state-icons.ts";
 import { word } from "../strings.ts";
 import { wordsField } from "../words-field.ts";
+import { keysOfSent, keyToChange } from "./change-sent.ts";
+import { detailsList } from "./details-list.ts";
+import { rewordingFields } from "./rewording-fields.ts";
 
 const gap = 8;
-const roomForPin = 18;
+const roomBesidePin = 10;
 
-export function openEditor(desk: Desk, panel: HTMLElement) {
+interface Around {
+  readonly panel: HTMLElement;
+  readonly nodeOfCallout: CalloutsOnPage["nodeOf"];
+}
+
+export function openEditor(desk: Desk, { panel, nodeOfCallout }: Around) {
   const { drafts } = desk;
   const field = wordsField(desk, {
     name: word("editor.comment"),
     takes: (draft) => !isAboutPage(draft),
+  });
+  const rewordings = rewordingFields(drafts, field.enter);
+  const details = detailsList(drafts, {
+    takes: (draft) => !isAboutPage(draft),
+    send: field.send,
   });
   const oneMore = quietKey({ words: word("editor.oneMore"), icon: "spot" }, () => {
     const isByKey = oneMore.matches(":focus-visible");
@@ -29,14 +56,25 @@ export function openEditor(desk: Desk, panel: HTMLElement) {
       field.box.focus();
     }
   });
-  const marksKeys = make(
-    "div",
-    { class: "marks-keys" },
-    oneMore,
-    quietKey({ words: "", icon: "undo", name: word("editor.undoMark") }, () => drafts.undoMark()),
+  oneMore.title = word("editor.oneMoreHelp");
+  const undo = quietKey(
+    { words: "", icon: "undo", name: word("marks.undo") },
+    () => void drafts.undo(),
   );
+  const clear = quietKey({ words: "", icon: eraser, name: word("marks.clear") }, () => {
+    drafts.clearMarks();
+    if (!drafts.now()) {
+      desk.focusPanel();
+    }
+  });
+  const drop = quietKey({ words: "", icon: bin, name: word("write.delete") }, () => {
+    drafts.deleteUnsent();
+    desk.focusPanel();
+  });
+  const marksKeys = make("div", { class: "marks-keys" }, oneMore, undo, clear);
   const number = make("b", { class: "number unsent" });
   const title = make("h2", {});
+  const answers = make("p", { class: "answers" });
   const said = make("ol", { class: "said" });
   const node = make(
     "section",
@@ -46,44 +84,93 @@ export function openEditor(desk: Desk, panel: HTMLElement) {
       {},
       number,
       title,
-      quietKey({ words: "", icon: "close", name: word("editor.close") }, () => void drafts.close()),
+      drop,
+      quietKey({ words: "", icon: "close", name: word("editor.close") }, drafts.dismiss),
     ),
+    answers,
     said,
     field.box.node,
+    rewordings.node,
+    make("div", { class: "extras" }, rewordings.key, details.key),
+    details.node,
     make(
       "footer",
       {},
       marksKeys,
-      cap({ words: word("editor.add"), shortcut: "↵" }, () => void drafts.close(), "small"),
+      cap({ words: word("editor.add"), shortcut: "↵" }, () => void drafts.add(), "small"),
       cap({ words: word("editor.send"), shortcut: "↵" }, () => void field.send(), "small", "go"),
     ),
   );
   let tool: string | undefined;
   let shown: View | undefined;
+  let drawn = "";
   const newSize = new ResizeObserver(() => place());
+  let putByPerson: { left: number; top: number } | undefined;
+  let lastDown = 0;
+  followDrag(title, {
+    take(event) {
+      lastDown = event.clientY;
+      const { left, top } = node.getBoundingClientRect();
+      putByPerson = { left, top };
+    },
+    move(right, { clientY }) {
+      const { left, top } = node.getBoundingClientRect();
+      putByPerson = { left: left + right, top: top + clientY - lastDown };
+      lastDown = clientY;
+      place();
+    },
+    release: () => undefined,
+  });
+  title.addEventListener("mousedown", (event) => event.preventDefault());
 
+  function answeredHere() {
+    const { item } = drafts.now() ?? {};
+    return item?.motivation === "commenting"
+      ? calloutsIn(item)
+          .flatMap((id) => nodeOfCallout(id) ?? [])
+          .map((one) => one.getBoundingClientRect())
+          .filter(({ width }) => width > 0)
+      : [];
+  }
+  function putAt({ left, top }: { readonly left: number; readonly top: number }): void {
+    const [mostLeft, mostTop] = [
+      innerWidth - node.offsetWidth - gap,
+      innerHeight - node.offsetHeight - gap,
+    ];
+    node.style.maxHeight = `${innerHeight - 2 * gap}px`;
+    node.style.left = `${Math.round(clamp(left, gap, Math.max(gap, mostLeft)))}px`;
+    node.style.top = `${Math.round(clamp(top, gap, Math.max(gap, mostTop)))}px`;
+  }
   function place(): void {
-    const { box, arrow } = drafts.now()?.where ?? {};
+    if (node.hidden) {
+      return;
+    }
+    if (putByPerson) {
+      putAt(putByPerson);
+      return;
+    }
+    const { box, arrow, number: pin } = drafts.now()?.where ?? {};
     const { left, top, right, bottom } = panel.getBoundingClientRect();
     const beside = { left, top, right, bottom };
-    if (!node.hidden) {
-      const things = box
-        ? ([
-            {
-              left: box.x - roomForPin,
-              top: box.y - roomForPin,
-              right: box.x + box.width + gap,
-              bottom: box.y + box.height + gap,
-            },
-            ...(arrow ? [sidesOf(arrow)] : []),
-            beside,
-          ] as const)
-        : ([beside] as const);
-      placeBeside(node, { things, room: windowBox(), gap });
-    }
+    const roomForPin = Number.parseFloat(getComputedStyle(number).minWidth) + roomBesidePin;
+    const things = box
+      ? ([
+          {
+            left: box.x - roomForPin,
+            top: box.y - roomForPin,
+            right: box.x + box.width + gap,
+            bottom: box.y + box.height + gap,
+          },
+          ...answeredHere(),
+          ...(arrow ? [sidesOf(arrow)] : []),
+          ...(pin ? [sidesOf(pin)] : []),
+          beside,
+        ] as const)
+      : ([beside] as const);
+    placeBeside(node, { things, room: windowBox(), gap });
   }
 
-  function showComment({ comments }: View, item: Draft["item"]): void {
+  function showComment({ comments, state }: View, item: Draft["item"]): void {
     const known = comments.get(threadIdOf(item));
     const comment = item.motivation === "commenting" ? item : known?.comment;
     marksKeys.hidden = item.motivation !== "commenting";
@@ -93,17 +180,56 @@ export function openEditor(desk: Desk, panel: HTMLElement) {
       number.className = `number ${known.status}`;
     }
     say(title, comment ? nameOfMark(comment) : "");
+    say(answers, comment ? namesOfAnswered(comment, state) : "");
+    answers.hidden = answers.textContent === "";
     node.ariaLabel = known ? word("editor.about", { number: known.number }) : word("editor.new");
     field.box.rename(word(item.motivation === "commenting" ? "editor.comment" : "editor.reply"));
-    said.hidden = !known?.thread;
-    said.replaceChildren(...(known?.thread?.messages ?? []).map(drawMessage(showFiles)));
+    showMessages(known, item);
+  }
+  function showMessages(known: KnownComment | undefined, item: Draft["item"]): void {
+    const unsent = known?.unsent ?? [];
+    const others = unsent.filter(({ id }) => id !== item.id);
+    const isElsewhere = new Set([item.id, ...unsent.map(({ id }) => id)]);
+    const messages = (known?.thread?.messages ?? []).filter(
+      (one) => one.item["sf:status"] !== "withdrawn" && !isElsewhere.has(one.item.id),
+    );
+    const next = JSON.stringify([threadIdOf(item), messages, others, unsent.length > 0]);
+    if (next === drawn) {
+      return;
+    }
+    drawn = next;
+    said.hidden = messages.length + others.length === 0;
+    said.replaceChildren(
+      ...messages.map((one) => {
+        const row = drawMessage(showFiles)(one);
+        const { box } = field;
+        const keys = known && one.by === "person" && keysOfSent(desk, known, { ...one, box });
+        row.append(...(keys ? [keys] : []));
+        return row;
+      }),
+      ...others.map((one) =>
+        make(
+          "li",
+          { class: "unsent" },
+          make("span", {}, make("b", {}, word("status.unsent")), saidIn(one)),
+          showFiles({ item: one }),
+          make("span", { class: "keys" }, keyToChange(drafts, one)),
+        ),
+      ),
+    );
   }
 
-  function showFiles({ item }: Message): HTMLElement | undefined {
-    const files = attachmentsOf(item).map((one) => desk.files.get(one, () => shown && show(shown)));
+  function showFiles({ item }: Pick<Message, "item">): HTMLElement | undefined {
+    const files = attachmentsOf(item).map((one) => desk.files.get(one, drawAgain));
     return files.length === 0
       ? undefined
       : make("ul", { class: "files" }, ...files.map((one) => make("li", {}, ...smallFile(one))));
+  }
+  function drawAgain(): void {
+    drawn = "";
+    if (shown) {
+      show(shown);
+    }
   }
 
   function stop(): void {
@@ -120,20 +246,26 @@ export function openEditor(desk: Desk, panel: HTMLElement) {
     node.toggleAttribute("data-aside", drafts.waitsFor() !== undefined);
     if (isHere) {
       node.dataset.enter = view.settings.now.enter;
+      undo.disabled = !drafts.canUndo();
+      drop.disabled = !drafts.hasUnsent();
       showComment(view, draft.item);
       newSize.observe(node);
       newSize.observe(panel);
       addEventListener("resize", place);
     } else {
+      putByPerson = undefined;
       stop();
     }
     field.show();
+    rewordings.show();
+    details.show();
     place();
   }
   return {
     node,
     show,
     place,
+    focus: () => field.box.focus(),
     stop,
   };
 }
@@ -154,7 +286,7 @@ const drawMessage =
       message.by === "agent"
         ? make("b", {}, word(`status.${message.item["sf:status"]}`))
         : undefined,
-      wordsOf(message.item),
+      message.by === "person" ? saidIn(message.item) : wordsOf(message.item),
       filesOf(message),
       message.by === "person" && message.item["sf:missing"]
         ? make("p", { class: "told" }, missingIn(message.item["sf:missing"]))

@@ -76,6 +76,10 @@ export function sessionOverDriver(
       addEventListener("focus", use, { capture: true, signal });
       request({ type: "open", isLate }).catch(() => undefined);
     },
+    tellAction(action) {
+      const request = newIdAlsoOnPlainHttp();
+      call(JSON.stringify({ type: "acted", action, request } satisfies FromDocument));
+    },
     async keepFile(id, { name, content }) {
       const file = await content;
       leaving.set(id, file.slice());
@@ -87,6 +91,10 @@ export function sessionOverDriver(
       }
     },
     contentOf: (id) => leaving.get(id),
+    async readZoom() {
+      const { content } = await request({ type: "zoom" });
+      return content === undefined ? undefined : Number(content);
+    },
     async readFile(id) {
       const { content } = await request({ type: "read-file", id });
       return content === undefined ? undefined : new Blob([Uint8Array.fromBase64(content)]);

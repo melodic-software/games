@@ -1,4 +1,5 @@
-import type { Box, Placed, Where } from "../core/contracts.ts";
+import type { Placed, Where } from "../core/contracts.ts";
+import type { Box } from "../core/shapes.ts";
 import { type FrameHere, type FramesAround, nameOfTool } from "../core/wire.ts";
 import type { Protocol } from "./protocol.ts";
 
@@ -48,8 +49,12 @@ async function holderOf(part: Part, frame: string): Promise<Holder | undefined> 
   return { part, frame: parentId };
 }
 
-const ownerOf = ({ protocol }: Part, frameId: string): Promise<{ backendNodeId: number }> =>
-  protocol.send("DOM.getFrameOwner", { frameId });
+async function ownerOf({ protocol }: Part, frameId: string): Promise<{ backendNodeId: number }> {
+  const { backendNodeId } = await protocol.send<{ backendNodeId: number }>("DOM.getFrameOwner", {
+    frameId,
+  });
+  return { backendNodeId };
+}
 
 export async function scopeOf(part: Part, frame: string): Promise<FramesAround | undefined> {
   const holder = await holderOf(part, frame);
@@ -99,9 +104,10 @@ export async function placedOnPage(
     scale: (outer.scale * (right - left)) / windowWidth,
   };
 }
-export const whereFrom = (place: Placed, { box, arrow }: Where): Where => ({
+export const whereFrom = (place: Placed, { box, arrow, number }: Where): Where => ({
   box: boxFrom(place, box),
   ...(arrow && { arrow: boxFrom(place, arrow) }),
+  ...(number && { number: boxFrom(place, number) }),
 });
 const boxFrom = ({ x, y, scale }: Placed, box: Box): Box => ({
   x: x + box.x * scale,

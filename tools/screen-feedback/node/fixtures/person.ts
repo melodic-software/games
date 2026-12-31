@@ -13,6 +13,8 @@ interface Node_ {
 }
 export interface Person {
   press(name: string): Promise<void>;
+  goToKey(name: string): Promise<void>;
+  focused(): Promise<string>;
   seesNoKey(name: string): Promise<void>;
   mayMark(): Promise<void>;
   mark(x: number, y: number): Promise<void>;
@@ -22,6 +24,7 @@ export interface Person {
   isEmpty(field: string): Promise<void>;
   isAt(field: string, point: Point, gap: number): Promise<void>;
   isInWindow(field: string): Promise<void>;
+  cornerOf(field: string): Promise<Point>;
   textSize(): Promise<number>;
   numbers(): Promise<string[]>;
   showsNumbers(): Promise<void>;
@@ -60,14 +63,19 @@ function toolIn(root: ShadowRoot): Tool {
   const read = (one: Element): string =>
     // biome-ignore lint/performance/useDomNodeTextContent: false-positive: a person does not read what is hidden
     (one as HTMLElement).innerText;
-  const find = (name: string): Key | undefined =>
-    [...root.querySelectorAll<Key>("button, textarea")].find(
-      (one) =>
-        one.checkVisibility() &&
-        [one.ariaLabel ?? read(one).trim(), one.getAttribute("placeholder")].some((says) =>
-          says?.startsWith(name),
-        ),
+  const namesOf = (one: Key): (string | null)[] => [
+    one.ariaLabel ?? read(one).trim().split("\n")[0] ?? "",
+    one.getAttribute("placeholder"),
+  ];
+  const find = (name: string): Key | undefined => {
+    const keys = [...root.querySelectorAll<Key>("button, textarea")].filter(
+      (one) => one.checkVisibility() && !one.disabled,
     );
+    return (
+      keys.find((one) => namesOf(one).includes(name)) ??
+      keys.find((one) => namesOf(one).some((says) => says?.startsWith(name)))
+    );
+  };
   return {
     root,
     read,
@@ -224,6 +232,15 @@ export async function personAt(page: Page, looksAt: Page | Frame = page): Promis
       }, name);
       await page.mouse.click(x, y);
     },
+    async goToKey(name) {
+      await settles(`A key ${name}`, (tool, wanted) => tool.hasKey(wanted), name);
+      await ask((tool, wanted) => tool.key(wanted).focus(), name);
+    },
+    focused: () =>
+      ask(({ root, read }) => {
+        const { activeElement } = root;
+        return activeElement ? (activeElement.ariaLabel ?? read(activeElement)) : "";
+      }, undefined),
     seesNoKey: (name) =>
       settles(`No key ${name}`, (tool, unwanted) => !tool.hasKey(unwanted), name),
     async mayMark() {
@@ -279,6 +296,12 @@ export async function personAt(page: Page, looksAt: Page | Frame = page): Promis
         },
         field,
       ),
+    cornerOf: (field) =>
+      ask((tool, name) => {
+        const { x, y } =
+          tool.key(name).closest(".editor")?.getBoundingClientRect() ?? new DOMRect();
+        return { x, y };
+      }, field),
     textSize: () =>
       person.look((root) =>
         Number.parseFloat(getComputedStyle(root.querySelector(".title") ?? root.host).fontSize),
@@ -308,7 +331,8 @@ export async function personAt(page: Page, looksAt: Page | Frame = page): Promis
         if (!pin) {
           throw new Error(`There is no mark ${wanted}`);
         }
-        return { x: Number.parseFloat(pin.style.left), y: Number.parseFloat(pin.style.top) };
+        const { x, y, width } = pin.getBoundingClientRect();
+        return { x: x + 0.6 * width, y: y + 0.6 * width };
       }, number),
     numbers: () =>
       person.look((root) =>

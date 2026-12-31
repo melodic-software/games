@@ -1,4 +1,5 @@
 import type { Push, SessionState } from "./contracts.ts";
+import { withEvent } from "./recent.ts";
 
 export function shownAfter(
   shown: SessionState,
@@ -8,6 +9,10 @@ export function shownAfter(
   switch (push.type) {
     case "fact":
       return { ...shown, facts: [...shown.facts, push.fact] };
+    case "replaced":
+      return { ...shown, facts: push.facts, numberedComments: push.numberedComments };
+    case "version":
+      return { ...shown, isOutdated: push.isOutdated };
     case "kept":
       return { ...shown, unsent: [...without(push.item.id), push.item] };
     case "dropped":
@@ -27,6 +32,10 @@ export function shownAfter(
       const { tool: _before, ...others } = shown;
       return push.tool === undefined ? others : { ...others, tool: push.tool };
     }
+    case "happened":
+      return { ...shown, recent: withEvent(shown.recent, push.happened) };
+    case "hidden":
+      return { ...shown, hiddenComments: push.hiddenComments };
     case "settings":
       return { ...shown, settings: push.settings };
     case "mark":
@@ -35,6 +44,7 @@ export function shownAfter(
     case "style":
     case "places":
     case "go-to":
+    case "open-comment":
       return shown;
   }
 }

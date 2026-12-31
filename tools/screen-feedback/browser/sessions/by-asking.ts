@@ -1,5 +1,6 @@
 import type { AskedOfPage } from "../../core/asked.ts";
 import type { Push } from "../../core/contracts.ts";
+import { shownAfter } from "../../core/session-state.ts";
 import type { DocumentSession } from "../../core/wire.ts";
 
 type OfFiles = "keepFile" | "readFile" | "takePicture";
@@ -13,7 +14,7 @@ interface Asking {
 
 export function sessionByAsking(ask: (asked: AskedOfPage) => Promise<unknown>): Asking {
   const listeners = new Set<Hear>();
-  let toolsAsked = 0;
+  let toolAsked: Extract<Push, { type: "tool" }> | undefined;
   const act = async (asked: AskedOfPage): Promise<void> => void (await ask(asked));
   const say = (asked: AskedOfPage): void => void act(asked).catch(() => undefined);
 
@@ -24,10 +25,12 @@ export function sessionByAsking(ask: (asked: AskedOfPage) => Promise<unknown>): 
   }
   async function useTool(tool: string | undefined): Promise<void> {
     const chosen = { type: "tool", ...(tool !== undefined && { tool }) } as const;
-    toolsAsked += 1;
+    toolAsked = chosen;
     tellAll(chosen);
     await act(chosen).catch(() => undefined);
-    toolsAsked -= 1;
+    if (toolAsked === chosen) {
+      toolAsked = undefined;
+    }
   }
   return {
     listen(hear, signal) {
@@ -35,7 +38,9 @@ export function sessionByAsking(ask: (asked: AskedOfPage) => Promise<unknown>): 
       signal.addEventListener("abort", () => listeners.delete(hear), { once: true });
     },
     tell(push) {
-      if (push.type !== "tool" || toolsAsked === 0) {
+      if (toolAsked && push.type === "session-state") {
+        tellAll({ ...push, sessionState: shownAfter(push.sessionState, toolAsked) });
+      } else if (!toolAsked || push.type !== "tool") {
         tellAll(push);
       }
     },
@@ -43,17 +48,23 @@ export function sessionByAsking(ask: (asked: AskedOfPage) => Promise<unknown>): 
       used: () => say({ type: "used" }),
       check: () => say({ type: "check" }),
       setWriting: (writing) => say({ type: "writing", ...(writing && { writing }) }),
+      setUnsaved: (unsaved) => say({ type: "unsaved", unsaved }),
       useTool: (tool) => void useTool(tool),
+      tellAction: (action) => say({ type: "acted", action }),
+      hide: (comments) => say({ type: "hide", comments }),
       passMark: (made) => say({ type: "mark", made }),
       passMoved: (moved) => act({ type: "moved", moved }),
       passFrameMoved: () => say({ type: "frame-moved" }),
       passStyle: (shown) => say({ type: "style", shown }),
       passPlaces: (places) => say({ type: "places", places }),
       goTo: (target) => say({ type: "go-to", target }),
+      openComment: (comment) => say({ type: "open-comment", comment }),
       set: (name, value) => act({ type: "set", name, value }),
-      keep: (item) => act({ type: "keep", item }),
-      drop: (id) => act({ type: "drop", id }),
+      keep: (edit) => act({ type: "keep", edit }),
+      drop: (edit) => act({ type: "drop", edit }),
       send: (ids) => act({ type: "send", ids }),
+      withdraw: (id) => act({ type: "withdraw", id }),
+      clear: () => act({ type: "clear" }),
     },
   };
 }

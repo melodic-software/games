@@ -80,6 +80,7 @@ export async function indexedDbStorage(
     load,
     append: (facts) =>
       write((writing) => Promise.all(facts.map((fact) => writing.objectStore("facts").add(fact)))),
+    clearLog: () => write((writing) => writing.objectStore("facts").clear()),
     keep: (item) =>
       write(async (writing) => {
         const unsent = writing.objectStore("unsent");

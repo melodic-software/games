@@ -1,9 +1,14 @@
 import type { CDPSession, Frame, Page } from "playwright-core";
 
+import { withoutSecrets } from "../core/address.ts";
 import { act as actForPerson, type Found, outcomeOf } from "../core/asked.ts";
+import type { NewCallout } from "../core/callout.ts";
 import type { Mark } from "../core/compose.ts";
 import type { PersonSession, Placed } from "../core/contracts.ts";
+import type { Selectors } from "../core/selectors.ts";
 import {
+  type Described,
+  type FrameHere,
   type FramesAround,
   type FromDocument,
   type MadeHere,
@@ -13,6 +18,7 @@ import {
 } from "../core/wire.ts";
 import { handOverClosedRoots } from "./closed-roots.ts";
 import { type FrameTree, type Part, placedOnPage, scopeOf, whereFrom } from "./frames.ts";
+import { watchPage } from "./page-events.ts";
 import { readFromPage } from "./page-file.ts";
 import { openCamera } from "./picture.ts";
 import { protocolOf, type Thrown } from "./protocol.ts";
@@ -29,17 +35,23 @@ interface Given {
   readonly used: () => void;
   readonly shown: (isLate: boolean) => void;
 }
+export interface Lookup {
+  readonly frame: string | undefined;
+  readonly patience: number;
+}
 export interface TabOfPerson {
   renew(): Promise<void>;
+  frameAt(selector: string): Promise<NewCallout["within"]>;
+  thingsAt(all: readonly Selectors[], lookup: Lookup): Promise<Described>;
   leave(): Promise<void>;
 }
 
 interface Evaluated {
-  readonly result?: { readonly value?: unknown };
+  readonly result?: { readonly value?: unknown; readonly objectId?: string };
   readonly exceptionDetails?: Thrown;
 }
 
-type Fetching = Extract<FromDocument, { type: "read-file" | "picture" }>;
+type Fetching = Extract<FromDocument, { type: "read-file" | "picture" | "zoom" }>;
 
 const nameOfWorld = "screen-feedback";
 const addressOfVersion = new RegExp(`${nameOfVersion}(\\d+)`);
@@ -63,6 +75,8 @@ export async function putToolInto(
   const documents = new Set<OpenDocument>();
   const parts = new Map<Frame, Part>();
   const installed = new Map<Part, string>();
+  const events = watchPage(page, { tell: person.tellHappened, typedNow });
+  let arrival = Promise.withResolvers<void>();
   let hasLeft = false;
 
   const documentIn = (part: Part, contextId: number): OpenDocument | undefined =>
@@ -107,6 +121,14 @@ export async function putToolInto(
     return protocol
       .send<Evaluated>("Runtime.evaluate", { expression, contextId, ...answer })
       .catch(() => ({}));
+  }
+  async function typedNow(): Promise<string[]> {
+    const asked = [...parts.values()].flatMap((part) =>
+      [...part.tools.keys()].map((contextId) =>
+        run(part, contextId, `${nameOfTool}.typedNow()`, { returnByValue: true }),
+      ),
+    );
+    return (await Promise.all(asked)).flatMap(({ result }) => (result?.value ?? []) as string[]);
   }
   async function tell({ part, contextId, frame }: OpenDocument, told: ToDocument): Promise<void> {
     const words = JSON.stringify(JSON.stringify(told));
@@ -180,6 +202,12 @@ export async function putToolInto(
     switch (asked.type) {
       case "picture":
         return { content: await camera.take(from.part.protocol, asked.withMarks) };
+      case "zoom": {
+        const { cssVisualViewport: seen } = await from.part.protocol.send<{
+          cssVisualViewport: { zoom?: number };
+        }>("Page.getLayoutMetrics");
+        return seen.zoom === undefined ? {} : { content: String(Math.round(seen.zoom * 100)) };
+      }
       case "read-file": {
         const content = await person.readFile(asked.id);
         return content ? { content: Buffer.from(content).toString("base64") } : {};
@@ -236,11 +264,24 @@ export async function putToolInto(
         await run(part, tool, scripts.tool());
       }
     }
-    protocol.on("Page.frameNavigated", ({ frame }) => void comeAlong(frame.id));
+    protocol.on("Page.frameNavigated", ({ frame }) => {
+      if (isOutermost(part, frame.id)) {
+        events.opened(frame.url);
+        person.loaded();
+      }
+      void comeAlong(frame.id);
+    });
+    protocol.on("Page.navigatedWithinDocument", ({ frameId, url }) => {
+      if (isOutermost(part, frameId)) {
+        events.changedAddress(url);
+      }
+    });
     protocol.on("Runtime.executionContextCreated", ({ context: { id, name, auxData } }) => {
       const frame = auxData?.frameId ?? root.id;
       if (name === nameOfWorld) {
         tools.set(id, frame);
+        arrival.resolve();
+        arrival = Promise.withResolvers();
       } else if (auxData?.isDefault) {
         worldsOfPages.set(frame, id);
       }
@@ -249,9 +290,14 @@ export async function putToolInto(
       endDocument(part, id),
     );
     protocol.on("Runtime.executionContextsCleared", () => endAll(part));
-    protocol.on("Runtime.exceptionThrown", ({ exceptionDetails: thrown }) =>
-      threw(part, thrown.executionContextId, thrown),
-    );
+    protocol.on("Runtime.exceptionThrown", ({ timestamp, exceptionDetails: thrown }) => {
+      const { executionContextId: id } = thrown;
+      if ([...worldsOfPages.values()].some((world) => world === id)) {
+        void events.threw(timestamp, thrown);
+      } else {
+        threw(part, id, thrown);
+      }
+    });
     protocol.on("Runtime.bindingCalled", ({ name, payload, executionContextId: id }) => {
       if (name === names.ask) {
         const asked: FromDocument = JSON.parse(payload);
@@ -322,15 +368,89 @@ export async function putToolInto(
     }
   }
 
+  interface ToolThere {
+    readonly part: Part;
+    readonly contextId: number;
+  }
+  function toolIn(frame: string | undefined): ToolThere | undefined {
+    for (const part of parts.values()) {
+      const [contextId] = [...part.tools].find(([, place]) => place === frame) ?? [];
+      if (contextId !== undefined) {
+        return { part, contextId };
+      }
+    }
+    return undefined;
+  }
+  async function toolFor(selector: string | undefined): Promise<ToolThere | undefined> {
+    const outermost = toolIn(parts.get(page.mainFrame())?.root.id);
+    if (!outermost || selector === undefined) {
+      return outermost;
+    }
+    const { part, contextId } = outermost;
+    const expression = `${nameOfTool}.elementAt(${JSON.stringify(selector)})`;
+    const { result } = await run(part, contextId, expression);
+    const { node } = await part.protocol.send<{ node: { frameId?: string } }>("DOM.describeNode", {
+      objectId: result?.objectId,
+    });
+    return toolIn(node.frameId);
+  }
+
   await takeProcess(page.mainFrame(), await page.context().newCDPSession(page));
+  events.wasHere();
   page.frames().forEach(takeFrame);
   page.on("framenavigated", takeFrame);
   return {
     async renew() {
       await Promise.allSettled([...parts.values()].map(putTool));
     },
+    async frameAt(selector) {
+      const part = parts.get(page.mainFrame());
+      const [contextId] =
+        [...(part?.tools ?? [])].find(([, frame]) => isOutermost(part as Part, frame)) ?? [];
+      const element = await page.$(selector).catch(() => null);
+      const document = await element?.contentFrame();
+      if (!part || contextId === undefined || !document) {
+        return undefined;
+      }
+      const { result } = await run(
+        part,
+        contextId,
+        `JSON.stringify(${nameOfTool}.describeFrame(${nameOfTool}.elementAt(${JSON.stringify(selector)})))`,
+      );
+      const frame = JSON.parse(String(result?.value ?? "null")) as FrameHere | null;
+      return frame ? { source: withoutSecrets(document.url()), scope: [frame] } : undefined;
+    },
+    async thingsAt(all, { frame, patience }) {
+      const isOver = AbortSignal.timeout(patience);
+      const over = new Promise<void>((resolve) => {
+        isOver.addEventListener("abort", () => resolve(), { once: true });
+      });
+      const until = Date.now() + patience;
+      const found: (Selectors | null)[] = all.map(() => null);
+      let asked: number | undefined;
+      while (!isOver.aborted && found.includes(null)) {
+        const next = arrival.promise;
+        const tool = await toolFor(frame).catch(() => undefined);
+        if (tool && tool.contextId !== asked) {
+          asked = tool.contextId;
+          const given = `${JSON.stringify(all)}, ${Math.max(0, until - Date.now())}`;
+          const question = `${nameOfTool}.describeThings(${given}).then(JSON.stringify)`;
+          const { result } = await run(tool.part, tool.contextId, question, {
+            awaitPromise: true,
+          });
+          const described = JSON.parse(String(result?.value ?? "[]")) as Described;
+          described.forEach((one, index) => {
+            found[index] = one;
+          });
+        } else {
+          await Promise.race([next, over]);
+        }
+      }
+      return found;
+    },
     async leave() {
       hasLeft = true;
+      events.stop();
       const all = [...parts.values()].map((part) => {
         for (const contextId of part.tools.keys()) {
           void run(part, contextId, `${nameOfTool}.leave()`);

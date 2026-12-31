@@ -6,6 +6,8 @@ import { setTimeout as sleep } from "node:timers/promises";
 import type { BrowserContext, Page } from "playwright-core";
 
 import { longestDoubleTapMilliseconds } from "../browser/second-tap.ts";
+import type { Asked } from "../core/wire.ts";
+import { wordsOf } from "../core/words.ts";
 import { goodTag, serveHosted } from "./fixtures/hosted-site.ts";
 import { type Kind, kinds, newProfile, whyNot } from "./fixtures/ordinary-browsers.ts";
 import { type Person, personAt } from "./fixtures/person.ts";
@@ -19,7 +21,7 @@ import { valueAtLast } from "./fixtures/value-at-last.ts";
 const toolStands = (page: Page): Promise<unknown> =>
   page.waitForFunction(() => {
     const [host, ...others] = document.querySelectorAll<HTMLElement>("[data-screen-feedback]");
-    return host?.dataset["screenFeedback"] === "tool" && others.length === 0;
+    return host?.dataset.screenFeedback === "tool" && others.length === 0;
   });
 const phone = { width: 390, height: 844 };
 
@@ -208,19 +210,20 @@ for (const kind of kinds) {
       await page.mouse.click(tap.x, tap.y);
       await toolStands(page);
       await person.sees("Pen");
-      for (const x of [290, 330, 370]) {
-        await page.mouse.click(x, tap.y);
-      }
       const latched = (): Promise<string[]> =>
         person.look((root) =>
           [...root.querySelectorAll('[aria-pressed="true"]')]
             .filter((one) => one.checkVisibility())
-            .map((one) => one.textContent),
+            .map((one) => one.ariaLabel ?? one.textContent),
         );
-      assert.deepEqual([await latched(), await heardBy(page)], [[], heardBefore]);
+      const latchedBefore = await latched();
+      for (const x of [290, 330, 370]) {
+        await page.mouse.click(x, tap.y);
+      }
+      assert.deepEqual([await latched(), await heardBy(page)], [latchedBefore, heardBefore]);
       await person.seesNoKey("Fold");
       await person.press("Point");
-      assert.deepEqual(await latched(), ["Point"]);
+      assert.deepEqual(await latched(), ["Point", ...latchedBefore]);
     });
 
     test(
@@ -646,9 +649,10 @@ for (const kind of kinds) {
       await page.goto(`${address}page`);
       const person = await personAt(page);
       await pointAt(page, person, "#save");
-      const isTooMuch = /Far too many words/;
+      const isTooMuch = (asked: Asked | undefined): boolean =>
+        asked?.type === "keep" && wordsOf(asked.edit.item) === "Far too many words";
       await page.route(/session/, (route, request) =>
-        isTooMuch.test(request.postData() ?? "")
+        isTooMuch(JSON.parse(request.postData() ?? "{}"))
           ? route.fulfill({ status: 413 })
           : route.continue(),
       );

@@ -18,6 +18,13 @@ import {
   storeIn,
   workingCopyOf,
 } from "../node/find-store.ts";
+import {
+  aboutVerdict,
+  exampleOfCallout,
+  exampleOfNote,
+  NotReadable,
+  readCallouts,
+} from "../node/read-callouts.ts";
 import { exitCodes, type Request, type Response, refusal, type Said } from "../node/requests.ts";
 import { settingsFiles } from "../node/settings-files.ts";
 
@@ -49,13 +56,30 @@ const help = `A person points at a running page and says what is wrong; you answ
       stays until you say something else or begin to listen, for ${patienceMinutes} minutes at most.
   screen-feedback answer <file or ->
       Several at once, all or none: [{"comment":"c1","status":"done","words":"Made it wider"}]
+  screen-feedback explain <file or -> [--page <address>]
+      Shows callouts beside things on the page, recommendations and notes:
+      [${exampleOfCallout},
+       ${exampleOfNote}]
+      They take the place of all callouts that the page had; [] takes them away. Each points to one
+      thing: by a CSS "selector" that fits nothing else, by a "quote" of words that stand there
+      once, or by both when the quote is all that the thing says. "frame" is the selector of the
+      frame that it is in. The page is asked what stands there, so the callout stays with that thing
+      when the page changes. On a page that is not open yet nobody can ask, and there a thing without
+      an id needs a quote. "words" can have several lines. The evidence is folded under its labels
+      and can have "links": [{"name":"WCAG 2.2","address":"https://…"}], like a note.
+      ${aboutVerdict.join("\n      ")}
+      Evidence without a verdict is refused.
+      The answer gives each one its letter, which the person sees too, and its kind, and names those
+      in "missing" whose thing was not found. The person can comment on a callout.
   screen-feedback comments [<comment>]
       What was sent so far, or one comment with everything said about it.
       View the screenshots before you answer. "pictures" has one entry per mark, captured when it was
       made: "marked" and "unmarked" are paths, "window" is the viewport. Password, payment and
       one-time-code fields and [data-private] are blank. "missing" says why there is
       no picture. "files" are the attachments, each with its "path". "missingFiles" could not be
-      kept: ask for one if you need it.
+      kept: ask for one if you need it. "details" is what went before the comment: in "before" the
+      last actions, page errors and failed requests, in "browser" the browser. "leftOut" names what
+      is off or what the person removed. "rewordings" are words to put in place of others.
   screen-feedback settings [<name>]
       What can be set: the value now, who set it, what else is allowed, and mistakes in the files.
   screen-feedback set <name> [<value>] [--in person|repository]
@@ -63,11 +87,21 @@ const help = `A person points at a running page and says what is wrong; you answ
       An open window shows it at once. The person's own choice wins over the repository. Without a
       value it is reset. The settings and their defaults:
 ${linesOfSettings}
+  screen-feedback changed
+      The page has a newer version now. The person is asked to load it, or it loads by itself (setting
+      "reload"), but never while they write. Needless when the page takes your changes over by itself.
+  screen-feedback export --to <new folder>
+      Writes the history, all that was sent and answered. What is not sent yet is not in it.
+  screen-feedback import <folder>
+      Adds an exported history to this one. What is known already is not added again.
+  screen-feedback clear
+      Deletes the history. Export it first if anybody may need it. Refused while the person has words
+      for it that are not sent, or you have not read all.
   screen-feedback close
       Ends the session and its window. What was said stays.
 
 The usual order: open, listen, ack, answer c1 in-progress "Reading the styles", change the page,
-answer c1 done, listen again. The person sees each step, and after ${patienceMinutes} minutes without one that you
+changed, answer c1 done, listen again. The person sees each step, and after ${patienceMinutes} minutes without one that you
 are silent. When you neither work nor listen, they see that no agent is listening.
 Each answer is one line of JSON. "next" in it is the command that is useful now, ready to run.
 The session belongs to the working copy that you stand in; --store <folder> names another one.
@@ -85,6 +119,8 @@ function readArguments() {
         join: { type: "string" },
         for: { type: "string" },
         in: { type: "string" },
+        page: { type: "string" },
+        to: { type: "string" },
         help: { type: "boolean", short: "h" },
       },
     });
@@ -159,9 +195,11 @@ function lineOf(given: unknown): Said {
   return saidOf(given as Record<string, unknown>);
 }
 
+const readFrom = async (from: string): Promise<string> =>
+  from === "-" ? text(process.stdin) : readFileSync(resolve(callerFolder, from), "utf8");
+
 async function readAnswers(from: string): Promise<Some<Said>> {
-  const given =
-    from === "-" ? await text(process.stdin) : readFileSync(resolve(callerFolder, from), "utf8");
+  const given = await readFrom(from);
   let list: unknown;
   try {
     list = JSON.parse(given);
@@ -184,6 +222,23 @@ function setOf(name: string | undefined, text: string | undefined, layer = "pers
   }
   const value = text === undefined ? {} : { value: readWritten(name, text) };
   return { word: "set", name, in: known, ...value };
+}
+
+async function explainRequest(source: string | undefined, page?: string): Promise<Request> {
+  if (!source) {
+    throw new WrongRequest(`Say which file, or - for what you pipe in: [${exampleOfCallout}]`);
+  }
+  return {
+    word: "explain",
+    callouts: readCallouts(await readFrom(source)),
+    ...(page && { page: addressOf(page) }),
+  };
+}
+function folderIn(given: string | undefined, orElse: string): string {
+  if (!given) {
+    throw new WrongRequest(orElse);
+  }
+  return resolve(callerFolder, given);
 }
 
 async function requestOf(words: readonly string[], options: Options): Promise<Request> {
@@ -225,6 +280,9 @@ async function requestOf(words: readonly string[], options: Options): Promise<Re
       only(3);
       return { word, answers: [saidOf({ comment: first, status: second, words: others[0] })] };
     }
+    case "explain":
+      only(1);
+      return explainRequest(first, options.page);
     case "comments":
       only(1);
       return first === undefined ? { word } : { word, comment: keyOf(first) };
@@ -234,6 +292,14 @@ async function requestOf(words: readonly string[], options: Options): Promise<Re
     case "set":
       only(2);
       return setOf(first, second, options.in);
+    case "export":
+      only(0);
+      return { word, to: folderIn(options.to, "Say where to: export --to <new folder>.") };
+    case "import":
+      only(1);
+      return { word, from: folderIn(first, "Say which one: import <exported folder>.") };
+    case "changed":
+    case "clear":
     case "close":
       only(0);
       return { word };
@@ -318,5 +384,8 @@ try {
 } catch (error) {
   const { message } = error as Error;
   process.stdout.write(`${JSON.stringify({ refused: message })}\n`);
-  process.exitCode = error instanceof WrongRequest ? exitCodes.wrongRequest : exitCodes.refused;
+  process.exitCode =
+    error instanceof WrongRequest || error instanceof NotReadable
+      ? exitCodes.wrongRequest
+      : exitCodes.refused;
 }

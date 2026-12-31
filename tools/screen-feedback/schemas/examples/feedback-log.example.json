@@ -40,6 +40,11 @@
             },
             {
               "type": "TextualBody",
+              "purpose": "assessing",
+              "value": "Say with a sound, too, that a parcel has changed its bay."
+            },
+            {
+              "type": "TextualBody",
               "purpose": "describing",
               "id": "urn:uuid:00000000-0000-4000-8000-000000000062",
               "sf:name": "Measurement",
@@ -209,13 +214,26 @@
                             "selector": [{ "type": "CssSelector", "value": "#bay-c" }]
                           }
                         },
-                        { "at": "2026-12-30T12:00:50.000Z", "action": "key", "key": "Control+S" },
+                        { "at": "2026-12-30T12:00:50.000Z", "action": "key", "key": "Ctrl+S" }
+                      ],
+                      "pageErrors": [
+                        { "at": "2026-12-30T12:00:51.000Z", "message": "The parcel was not saved." }
+                      ],
+                      "failedRequests": [
                         {
                           "at": "2026-12-30T12:00:51.000Z",
-                          "action": "error",
-                          "message": "The parcel was not saved."
+                          "method": "POST",
+                          "address": "https://example.org/parcels/save",
+                          "status": 500
                         }
                       ],
+                      "browser": {
+                        "name": "Chromium 160",
+                        "platform": "Linux",
+                        "language": "en",
+                        "colorScheme": "light",
+                        "zoom": 100
+                      },
                       "application": {
                         "about": "weight: kilograms. A demonstration moves the parcels by itself.",
                         "now": { "weight": 0.8 },
@@ -230,7 +248,21 @@
                       }
                     }
                   },
-                  "sf:covers": ["#weight", "urn:uuid:00000000-0000-4000-8000-000000000060"]
+                  "sf:covers": [
+                    {
+                      "selector": [
+                        {
+                          "type": "CssSelector",
+                          "value": "#weight",
+                          "refinedBy": {
+                            "type": "SvgSelector",
+                            "value": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 60 20\"><path d=\"M-4 -4L64 -4L64 24L-4 24z\"/></svg>"
+                          }
+                        }
+                      ]
+                    },
+                    "urn:uuid:00000000-0000-4000-8000-000000000060"
+                  ]
                 },
                 {
                   "type": "SpecificResource",
@@ -288,6 +320,13 @@
                   "purpose": "editing",
                   "value": "[{\"value\":\"weight\",\"from\":0.8,\"to\":1.2}]",
                   "format": "application/json"
+                },
+                {
+                  "type": "TextualBody",
+                  "purpose": "editing",
+                  "value": "Bay D",
+                  "format": "text/plain",
+                  "sf:at": "urn:uuid:00000000-0000-4000-8000-000000000031"
                 },
                 {
                   "type": "SpecificResource",

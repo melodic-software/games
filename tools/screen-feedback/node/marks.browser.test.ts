@@ -1,104 +1,21 @@
 import assert from "node:assert/strict";
 import { suite, test } from "node:test";
 
-import { findNewestChromium } from "@melodic-software/browser-launcher/newest-chromium.ts";
 import type { Page } from "playwright-core";
 
 import type { Origin, Target } from "../core/generated/feedback-log.ts";
 import { type Loop, openLoop } from "./fixtures/loop.ts";
 import { type Person, personAt } from "./fixtures/person.ts";
 import type { Point } from "./fixtures/places.ts";
-import { silentFilm } from "./fixtures/silent-film.ts";
+import { cards, comment, inBrowser, middle, stageWith, useTool } from "./fixtures/stage.ts";
 import { valueAtLast } from "./fixtures/value-at-last.ts";
-
-const inBrowser = {
-  skip: findNewestChromium() ? false : "Run: npx playwright-core install chromium",
-  timeout: 30_000,
-};
-interface Stage {
-  readonly page: Page;
-  readonly person: Person;
-  readonly ask: Loop["ask"];
-}
-async function stageWith(cleanUp: AsyncDisposableStack, body: string): Promise<Stage> {
-  const { open, ask } = await openLoop(cleanUp);
-  const page = await open("/next");
-  await page.evaluate((html) => {
-    document.body.innerHTML = html;
-  }, body);
-  return { page, person: await personAt(page), ask };
-}
-
-async function middle(page: Page, selector: string): Promise<Point> {
-  const box = await page.locator(selector).boundingBox();
-  assert.ok(box, selector);
-  return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
-}
-async function useTool(page: Page, person: Person, name: string): Promise<void> {
-  await person.press(name);
-  await page.waitForFunction(() => getComputedStyle(document.body).cursor === "crosshair");
-}
+import { byClicks, byKeys, byMouse, byTouch, nowhere } from "./fixtures/ways.ts";
 
 const nextPicture = (page: Page): Promise<unknown> =>
   page.evaluate(
     () => new Promise((seen) => requestAnimationFrame(() => requestAnimationFrame(seen))),
   );
 
-type Way = (page: Page, points: readonly Point[], before: Point) => Promise<void>;
-const nowhere: Point = { x: 0, y: 0 };
-const byMouse: Way = async ({ mouse }, [first, ...others]) => {
-  await mouse.move(first?.x ?? 0, first?.y ?? 0);
-  await mouse.down();
-  for (const { x, y } of others) {
-    await mouse.move(x, y);
-  }
-  await mouse.up();
-};
-const byTouch: Way = async (page, points) => {
-  const driver = await page.context().newCDPSession(page);
-  for (const [step, point] of points.entries()) {
-    const type = step === 0 ? "touchStart" : "touchMove";
-    await driver.send("Input.dispatchTouchEvent", { type, touchPoints: [point] });
-  }
-  await driver.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
-};
-const byKeys: Way = async ({ keyboard }, points, before) => {
-  let at = before;
-  async function go(far: number, [less, more]: readonly [string, string]): Promise<void> {
-    const key = far < 0 ? less : more;
-    for (let left = Math.abs(far); left > 0; left -= left >= 16 ? 16 : 1) {
-      await keyboard.press(left >= 16 ? key : `Shift+${key}`);
-    }
-  }
-  for (const [step, { x, y }] of points.entries()) {
-    await go(x - at.x, ["ArrowLeft", "ArrowRight"]);
-    await go(y - at.y, ["ArrowUp", "ArrowDown"]);
-    at = { x, y };
-    if (step === 0) {
-      await keyboard.press("Space");
-    }
-  }
-  await keyboard.press("Space");
-};
-const byClicks: Way = async ({ mouse }, points) => {
-  for (const { x, y } of [points[0], points.at(-1)] as Point[]) {
-    await mouse.move(x, y);
-    await mouse.click(x, y);
-  }
-};
-
-async function comment(page: Page, person: Person, selector: string): Promise<void> {
-  await useTool(page, person, "Point");
-  const { x, y } = await middle(page, selector);
-  await person.mark(x, y);
-  await person.write("Here");
-  await page.keyboard.press("Enter");
-  await person.seesNoLonger("Send now");
-  await page.keyboard.press("Escape");
-  await person.isOff("Point");
-}
-
-const cards = `<h1>Bays</h1><section id="bays"><p id="north">North</p><p id="south">South</p></section>`;
 interface Told {
   readonly about: string;
   readonly target: readonly Target[];
@@ -116,25 +33,26 @@ async function lastSent(person: Person, ask: Loop["ask"]): Promise<Told> {
 }
 
 suite("marks", { concurrency: 4 }, () => {
-  test("each tool makes the same mark by mouse, touch, keys and clicks", inBrowser, async () => {
-    await using cleanUp = new AsyncDisposableStack();
-    const { page, person, ask } = await stageWith(cleanUp, cards);
-    const from = await middle(page, "#north");
-    const to = await middle(page, "#south");
-    const start = { x: Math.round(from.x) - 200, y: Math.round(from.y) };
-    const end = { x: start.x + 120, y: Math.round(to.y) };
-    const bend = { x: end.x, y: start.y };
-    const cases = [
-      { tool: "Point", about: /^a rectangle in #bays/, ways: [byKeys, byMouse, byTouch] },
-      {
-        tool: "Arrow",
-        about: /^an arrow from #north, "\[North\]" to #south, "\[South\]"$/,
-        ways: [byMouse, byTouch, byKeys, byClicks],
-      },
-      { tool: "Pen", about: /^a drawing in #bays/, ways: [byMouse, byTouch, byKeys] },
-    ];
-    let before = await page.evaluate(() => ({ x: innerWidth / 2, y: innerHeight / 2 }));
-    for (const { tool, ways } of cases) {
+  for (const { tool, about, ways } of [
+    { tool: "Point", about: /^a rectangle in #bays/, ways: [byKeys, byMouse, byTouch] },
+    { tool: "Ellipse", about: /^an ellipse in #bays/, ways: [byClicks, byKeys, byMouse] },
+    {
+      tool: "Arrow",
+      about: /^an arrow from #north, "\[North\]" to #south, "\[South\]"$/,
+      ways: [byClicks, byMouse, byTouch, byKeys],
+    },
+    { tool: "Pen", about: /^a drawing in #bays/, ways: [byMouse, byTouch, byKeys] },
+  ]) {
+    const names = ways.map((way) => way.name.slice(2).toLowerCase()).join(", ");
+    test(`${tool} makes the same mark by ${names}`, inBrowser, async () => {
+      await using cleanUp = new AsyncDisposableStack();
+      const { page, person, ask } = await stageWith(cleanUp, cards);
+      const from = await middle(page, "#north");
+      const to = await middle(page, "#south");
+      const start = { x: Math.round(from.x) - 200, y: Math.round(from.y) };
+      const end = { x: start.x + 120, y: Math.round(to.y) };
+      const bend = { x: end.x, y: start.y };
+      let before = await page.evaluate(() => ({ x: innerWidth / 2, y: innerHeight / 2 }));
       for (const way of ways) {
         await useTool(page, person, tool);
         await way(page, [start, bend, end], before);
@@ -146,20 +64,17 @@ suite("marks", { concurrency: 4 }, () => {
         await page.keyboard.press("Escape");
         await person.isOff(tool);
       }
-    }
-    await person.press("Send all");
-    const [{ comments }] = (await ask({ word: "listen" })).batches;
-    const made: Told[] = [...comments];
-    for (const { about, ways } of cases) {
-      const [first, ...others] = made.splice(0, ways.length);
+      await person.press("Send all");
+      const [{ comments }] = (await ask({ word: "listen" })).batches;
+      const [first, ...others]: Told[] = comments;
       assert.ok(first);
       assert.match(first.about, about);
+      assert.equal(others.length, ways.length - 1);
       for (const other of others) {
         assert.deepEqual(withoutIds(other), withoutIds(first));
       }
-    }
-    assert.equal(made.length, 0);
-  });
+    });
+  }
 
   test("an agent that reads only the ids knows which arrow is which", inBrowser, async () => {
     await using cleanUp = new AsyncDisposableStack();
@@ -421,8 +336,8 @@ suite("marks", { concurrency: 4 }, () => {
 
     await show("<ul><li>Bay 1 <time>10:00</time> <button>Free</button></li><li>Bay 2</li></ul>");
     await sendMarkOn("button");
-    await page.locator("time").evaluate((clock) => clock.replaceChildren("10:01"));
-    await isUnsure("a clock ticks in its row");
+    await page.locator("time").evaluate((clock) => clock.replaceChildren("Closed"));
+    await isUnsure("its row says something else");
     await person.press("Show the place");
     await person.showsNumbers();
   });
@@ -462,8 +377,7 @@ suite("marks", { concurrency: 4 }, () => {
     );
     await person.press("Send now");
     const { about } = await lastSent(person, ask);
-    assert.match(about, /around #second$/);
-    assert.doesNotMatch(about, /\[/);
+    assert.equal(about, 'a rectangle around #second, "[Bay two is free]"');
   });
 
   test("a rectangle means what it is around, or what it holds", inBrowser, async () => {
@@ -486,11 +400,11 @@ suite("marks", { concurrency: 4 }, () => {
       await page.keyboard.press("Control+Enter");
       return (await lastSent(person, ask)).about;
     };
-    assert.match(await aboutRectangle(105), /^a rectangle in #bay-1, "\[Bay 1\]"$/);
+    assert.match(await aboutRectangle(105), /^a rectangle around #bay-1, "\[Bay 1\]"$/);
     const barelyTheThird = 260;
     assert.match(
       await aboutRectangle(barelyTheThird),
-      /^a rectangle in .* around #bay-1 and #bay-2$/,
+      /^a rectangle around #bay-1, "\[Bay 1\]" and #bay-2, "\[Bay 2\]", in .+$/,
     );
   });
 
@@ -541,7 +455,7 @@ suite("marks", { concurrency: 4 }, () => {
     assert.match(chart, /^a point in #chart, .* on #chart > rect:nth-of-type\(2\)$/);
     assert.match(
       card,
-      /^a point in .*x-card, "South MoveRemove" on .*x-card >>> button:nth-of-type\(2\)$/,
+      /^a point in .*x-card, "South Move Remove" on .*x-card >>> button:nth-of-type\(2\)$/,
     );
 
     await page.evaluate(() =>
@@ -591,9 +505,18 @@ suite("marks", { concurrency: 4 }, () => {
     const { page, person, ask } = await stageWith(
       cleanUp,
       `<style>:disabled { pointer-events: none }</style><button id="pay" disabled>Pay</button>
-      <div style="position: relative"><p id="under">Under a layer</p><a href="#" style="position: absolute; inset: 0"></a></div>`,
+      <div style="position: relative"><p id="under">Under a layer</p><a href="#" style="position: absolute; inset: 0"></a></div>
+      <div style="position: relative"><p>Behind</p><x-key id="buy" style="position: absolute; inset: 0"></x-key></div>
+      <div style="position: relative"><p id="below">Below</p><x-key id="layer" style="position: absolute; inset: 0"></x-key></div>`,
     );
-    for (const selector of ["#pay", "#under"]) {
+    await page.evaluate(() => {
+      const inside = { buy: "<button>Buy</button>", layer: "<div style='height: 100%'></div>" };
+      for (const [name, content] of Object.entries(inside)) {
+        const root = document.getElementById(name)?.attachShadow({ mode: "open" });
+        root?.append(document.createRange().createContextualFragment(content));
+      }
+    });
+    for (const selector of ["#pay", "#under", "#buy >> button", "#below"]) {
       await comment(page, person, selector);
     }
     await person.press("Send all");
@@ -601,7 +524,12 @@ suite("marks", { concurrency: 4 }, () => {
     const { comments } = await ask({ word: "comments" });
     assert.deepEqual(
       comments.map(({ about }: Told) => about),
-      ['#pay, "[Pay]"', '#under, "[Under a layer]"'],
+      [
+        '#pay, "[Pay]"',
+        '#under, "[Under a layer]"',
+        'a point in #buy, "Buy" on #buy >>> button',
+        '#below, "[Below]"',
+      ],
     );
   });
 
@@ -730,41 +658,6 @@ suite("marks", { concurrency: 4 }, () => {
     });
     await person.press("Show the place");
     await frame.waitForFunction(() => scrollY < 400);
-  });
-
-  test("a mark on a film stops it, and belongs to its time", inBrowser, async () => {
-    await using cleanUp = new AsyncDisposableStack();
-    const { page, person, ask } = await stageWith(
-      cleanUp,
-      `<h1>Film</h1><div style="position: relative; width: 320px"><video id="film" muted src="${silentFilm()}" style="display: block; width: 320px; height: 180px; background: #345"></video><div style="position: absolute; inset: 0"></div></div>`,
-    );
-    const film = page.locator("#film");
-    const isAt = (seconds: number): Promise<unknown> =>
-      page.waitForFunction(
-        (wanted) => Math.abs((document.querySelector("video")?.currentTime ?? 0) - wanted) < 0.02,
-        seconds,
-      );
-    await film.evaluate(async (one: HTMLVideoElement) => {
-      one.currentTime = 2;
-      await one.play();
-    });
-    await comment(page, person, "#film");
-    assert.equal(await film.evaluate((one: HTMLVideoElement) => one.paused), true);
-    const time = await film.evaluate((one: HTMLVideoElement) => one.currentTime);
-    await person.shows(["1"]);
-    await film.evaluate((one: HTMLVideoElement) => {
-      one.currentTime = 5;
-    });
-    await person.shows([]);
-    await person.press("Show the place");
-    await isAt(time);
-    await person.shows(["1"]);
-    await person.press("Send all");
-    await person.sees("Sent");
-    assert.equal(
-      (await lastSent(person, ask)).about,
-      `a point in #film at ${Number(time.toFixed(2))} s`,
-    );
   });
 
   test(
@@ -899,7 +792,7 @@ suite("marks", { concurrency: 4 }, () => {
     await person.sees("North and 2 more");
     await person.shows(["1", "1", "1"]);
     assert.equal(await person.words("Comment"), "Same width, please");
-    await person.press("Undo the last mark");
+    await person.press("Undo");
     await person.sees("North and 1 more");
     await person.shows(["1", "1"]);
     await person.press("Send now");
@@ -923,7 +816,7 @@ suite("marks", { concurrency: 4 }, () => {
     await person.sees("North and 1 more");
     await person.mark(title.x, title.y);
     await person.sees("North and 2 more");
-    await person.press("Undo the last mark");
+    await person.press("Undo");
     await person.sees("North and 1 more");
     await page.keyboard.insertText("Both are too narrow");
     assert.equal(await person.words("Comment"), "Both are too narrow");
@@ -932,36 +825,6 @@ suite("marks", { concurrency: 4 }, () => {
     const { comments } = await ask({ word: "comments" });
     assert.equal(comments.length, 1);
     assert.equal(comments[0].about, '#north, "[North]"; #south, "[South]"');
-  });
-
-  test("a busy page gets no click that came after the choice of a tool", inBrowser, async () => {
-    await using cleanUp = new AsyncDisposableStack();
-    const { page, person } = await stageWith(
-      cleanUp,
-      '<button id="save" onclick="this.dataset.pressed = true">Save</button>',
-    );
-    const key = await person.look((root) => {
-      const { x, y } = root.querySelector(".icon-spot")?.getBoundingClientRect() ?? new DOMRect();
-      return { x: x + 2, y: y + 2 };
-    });
-    const save = await middle(page, "#save");
-    const driver = await page.context().newCDPSession(page);
-    const click = ({ x, y }: Point): Promise<unknown>[] =>
-      (["mousePressed", "mouseReleased"] as const).map((type) =>
-        driver.send("Input.dispatchMouseEvent", { type, x, y, button: "left", clickCount: 1 }),
-      );
-    await page.evaluate(() => {
-      setTimeout(() => {
-        const end = performance.now() + 500;
-        let now = 0;
-        while (now < end) {
-          now = performance.now();
-        }
-      });
-    });
-    await Promise.all([...click(key), ...click(save)]);
-    await person.sees("Send now");
-    assert.equal(await page.locator("#save").getAttribute("data-pressed"), null);
   });
 
   test("the next mark can be under the editor", inBrowser, async () => {

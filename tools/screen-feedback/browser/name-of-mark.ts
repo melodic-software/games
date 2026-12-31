@@ -1,12 +1,15 @@
+import { isAround } from "../core/around.ts";
+import { readCallout } from "../core/callout.ts";
 import { originOf } from "../core/compose.ts";
-import type { Comment } from "../core/generated/feedback-log.ts";
-import { readSelectors } from "../core/selectors.ts";
-import { kindOf } from "../core/shapes.ts";
+import type { Comment, Target } from "../core/generated/feedback-log.ts";
+import type { State } from "../core/log.ts";
+import { calloutsIn, ownKindOf } from "../core/own-targets.ts";
+import { readSelectors, type Selectors, thingsOf } from "../core/selectors.ts";
 import { word } from "./strings.ts";
 
 const mostLetters = 40;
 
-function shortened(text: string): string {
+export function shortened(text: string): string {
   return text.length > mostLetters ? `${text.slice(0, mostLetters).trimEnd()}…` : text;
 }
 const lastStep = (path: string): string =>
@@ -15,16 +18,50 @@ const lastStep = (path: string): string =>
     .at(-1)
     ?.replace(/^#|:nth-of-type\(\d+\)/g, "") ?? "";
 
-export function nameOfMark(comment: Comment): string {
-  const [target, ...others] = comment.target;
-  const { path, quote, name: said, shape } = readSelectors(target.selector);
-  if (path === undefined && !quote) {
+export const nameOfPage = (page: string): string =>
+  page.startsWith(`${location.origin}/`) ? page.slice(location.origin.length) : page;
+
+function nameIn(selectors: Selectors): string {
+  const { path = "", quote, name } = readSelectors(selectors);
+  if (/^html(?: > body)?$/.test(path)) {
+    return word("about.thePage");
+  }
+  return quote?.exact ?? /"([^"]*)"/.exec(name ?? "")?.[1] ?? lastStep(path);
+}
+export function nameOfThing({ selector }: Pick<Target, "selector">): string {
+  if (!selector) {
     return word("about.page");
   }
-  const thing = shortened(
-    quote?.exact ?? /"([^"]*)"/.exec(said ?? "")?.[1] ?? lastStep(path ?? ""),
-  );
-  const kind = originOf(comment, target) ? "arrow" : shape && kindOf(shape);
+  const { shape } = readSelectors(selector);
+  const name = shortened(nameIn(selector));
+  return shape ? word(`about.${shape.kind}`, { name }) : name;
+}
+
+export function nameOfMark(comment: Comment): string {
+  const [target, ...others] = comment.target;
+  const things = thingsOf(target);
+  if (things.length === 0) {
+    return word("about.page");
+  }
+  const own = ownKindOf(target);
+  const { quote, shape } = readSelectors(target.selector);
+  const said = own === "callout" ? quote?.exact.split("\n", 1)[0] : undefined;
+  const thing = shortened(said ?? things.map(nameIn).join(", "));
+  const isWhole = things.length > 1 || (shape !== undefined && isAround(shape));
+  const drawn = isWhole ? undefined : shape?.kind;
+  const kind = originOf(comment, target) ? "arrow" : (own ?? drawn);
   const name = kind ? word(`about.${kind}`, { name: thing }) : thing;
+  return others.length > 0 ? word("about.more", { name, count: others.length }) : name;
+}
+
+export function namesOfAnswered(comment: Comment, { explained }: Pick<State, "explained">): string {
+  const callouts = [...explained.values()].flatMap((one) => one.callouts);
+  const [first, ...others] = calloutsIn(comment).flatMap(
+    (id) => callouts.find((one) => one.id === id) ?? [],
+  );
+  if (!first) {
+    return "";
+  }
+  const name = word("about.answers", { name: shortened(readCallout(first).words) });
   return others.length > 0 ? word("about.more", { name, count: others.length }) : name;
 }

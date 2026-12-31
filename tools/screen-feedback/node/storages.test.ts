@@ -10,7 +10,7 @@ import { indexedDbStorage } from "../browser/storage/indexed-db.ts";
 import type { Storage } from "../core/contracts.ts";
 import { newAttachment, withAttachment } from "../core/files.ts";
 import { comment, id, sent } from "../core/fixtures/conversation.ts";
-import { openWithOneTab } from "../core/fixtures/window.ts";
+import { openWithOneTab, windowIn } from "../core/fixtures/window.ts";
 import type { Comment } from "../core/generated/feedback-log.ts";
 import { memoryStorage } from "../core/memory-storage.ts";
 import { randomRuns } from "./conformance/random-runs.ts";
@@ -96,6 +96,27 @@ test("a new start keeps the files of what is sent and of what is not, and no oth
   const { person: again } = await openWithOneTab(storage);
   const found = await Promise.all([11, 12, 13].map((file) => again.readFile(id(file))));
   assert.deepEqual(found.map(Boolean), [true, true, false]);
+});
+
+test("a window learns that another one has cleared the history", async () => {
+  const open = inBrowser();
+  using mine = await open();
+  using other = await open();
+  const { person } = await openWithOneTab(mine);
+  const { person: there, agent } = await openWithOneTab(other);
+  const shown = windowIn(there);
+  for (const number of [1, 2]) {
+    await person.keep(comment(number, "Wider"));
+    await person.send([id(number)]);
+  }
+  await agent.read();
+  assert.equal(shown().facts.length, 2);
+  await person.clear();
+  await person.keep(comment(3, "Slow"));
+  await person.send([id(3)]);
+  const { facts } = await agent.read();
+  assert.deepEqual(facts, shown().facts);
+  assert.equal(agent.waiting().length, 1);
 });
 
 test("a write that cannot be finished stores nothing", async () => {

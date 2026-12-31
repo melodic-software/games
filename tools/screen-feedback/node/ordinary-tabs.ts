@@ -4,13 +4,14 @@ import { json } from "node:stream/consumers";
 
 import { actForPage, type Found, outcomeOf } from "../core/asked.ts";
 import type { PersonSession } from "../core/contracts.ts";
-import type { Asked, FilePiece } from "../core/wire.ts";
+import { type Asked, type FilePiece, nameOfLoaded } from "../core/wire.ts";
 
 interface Given {
   readonly openTab: () => PersonSession;
   readonly changed: () => void;
 }
-type AskedOverHttp = Exclude<Asked, { readonly type: "keep-file" | "picture" }> | FilePiece;
+type AskedOverHttp =
+  Exclude<Asked, { readonly type: "keep-file" | "picture" | "zoom" }> | FilePiece;
 interface ComingFile {
   readonly id: string;
   readonly pieces: readonly Buffer[];
@@ -76,6 +77,9 @@ export function ordinaryTabs({ openTab, changed }: Given) {
       const { searchParams } = new URL(incoming.url ?? "", "http://session.invalid");
       const person = personIn(searchParams.get("tab") ?? "");
       if (incoming.method === "GET") {
+        if (searchParams.has(nameOfLoaded)) {
+          person.loaded();
+        }
         tell(person, searchParams.get("page") ?? "", outgoing);
         return;
       }

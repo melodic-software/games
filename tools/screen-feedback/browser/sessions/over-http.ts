@@ -8,6 +8,7 @@ import type {
   Outcome,
   UnstoredFile,
 } from "../../core/wire.ts";
+import { nameOfLoaded } from "../../core/wire.ts";
 import { fromBase64, toBase64 } from "../base64.ts";
 import type { Around } from "../open-feedback.ts";
 import { sessionByAsking } from "./by-asking.ts";
@@ -32,6 +33,7 @@ export function sessionOverHttp(address: string, { connected }: Around): Documen
     session.searchParams.set("page", location.href);
     source = new EventSource(session);
     source.onopen = () => {
+      session.searchParams.delete(nameOfLoaded);
       connected(true);
       ready.resolve();
     };
@@ -97,6 +99,7 @@ export function sessionOverHttp(address: string, { connected }: Around): Documen
     },
     open(hear, signal) {
       isOpen = true;
+      session.searchParams.set(nameOfLoaded, "");
       listen(hear, signal);
       connect();
       const end = (): void => {

@@ -33,6 +33,49 @@ type Screenshots = Automatic | OnRequest;
 type Automatic = "automatic";
 type OnRequest = "on-request";
 /**
+ * Open: of what is not finished. A new comment shows hidden ones again.
+ */
+type Marks = Open | All | None;
+type Open = "open";
+type All = "all";
+type None = "none";
+/**
+ * Loading empties forms. Never while you write here.
+ */
+type NewVersion = Asks | Loads;
+type Asks = "ask";
+type Loads = "auto";
+/**
+ * Animations and videos of the page stand still while you mark.
+ */
+type PauseMotion = On | Off;
+type On = "on";
+type Off = "off";
+/**
+ * What you clicked and opened. Never what you typed.
+ */
+type LastActions = On1 | Off1;
+type On1 = "on";
+type Off1 = "off";
+/**
+ * Errors that the page reported.
+ */
+type PageErrors = On2 | Off2;
+type On2 = "on";
+type Off2 = "off";
+/**
+ * Address, method and status. Never the content.
+ */
+type FailedRequests = On3 | Off3;
+type On3 = "on";
+type Off3 = "off";
+/**
+ * Its name, language, colors and zoom.
+ */
+type Browser = On4 | Off4;
+type On4 = "on";
+type Off4 = "off";
+/**
  * Of the main button. Opposite: across on the color wheel, marks too.
  */
 type MainColor = Page1 | Opposite1 | Own;
@@ -77,6 +120,13 @@ export interface FeedbackSettings {
   enter?: Enter;
   shortcut?: Shortcut;
   screenshots?: Screenshots;
+  marks?: Marks;
+  reload?: NewVersion;
+  pause?: PauseMotion;
+  actions?: LastActions;
+  pageErrors?: PageErrors;
+  failedRequests?: FailedRequests;
+  browser?: Browser;
   mainColor?: MainColor;
   pageColor?: PageColor;
   border?: Border;
