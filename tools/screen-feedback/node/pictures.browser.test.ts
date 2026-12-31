@@ -289,14 +289,6 @@ test(
     await person.write("Look");
     await foldPanel(person);
     await person.press("Take a screenshot");
-    await person.press("Area");
-    await page.keyboard.press("Escape");
-    assert.equal(await person.words("Comment"), "Look");
-    await person.press("Mark");
-    await page.keyboard.press("Escape");
-    assert.equal(await person.words("Comment"), "Look");
-
-    await person.press("Take a screenshot");
     for (let at = ""; at !== "Area"; ) {
       await page.keyboard.press("Tab");
       at = await person.look((root) => root.activeElement?.textContent ?? "");
@@ -307,6 +299,14 @@ test(
       await page.keyboard.press(key);
     }
     await person.sees("area.png");
+    assert.equal(await person.words("Comment"), "Look");
+
+    await person.press("Take a screenshot");
+    await person.press("Area");
+    await page.keyboard.press("Escape");
+    assert.equal(await person.words("Comment"), "Look");
+    await person.press("Mark");
+    await page.keyboard.press("Escape");
     assert.equal(await person.words("Comment"), "Look");
 
     await person.press("Take a screenshot");
