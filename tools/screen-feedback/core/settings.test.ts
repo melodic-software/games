@@ -24,13 +24,13 @@ const own = (from: Layer, name: string, values: OwnTheme["values"]): OwnTheme =>
 test("a value that cannot be is passed over and named, and what lies below it holds", () => {
   const given = {
     repository: { textSize: 120 },
-    person: { textSize: 122, theme: "blue", color: "red" },
+    user: { textSize: 122, theme: "blue", color: "red" },
   };
   const { now, from } = resolve(said(given));
   assert.deepEqual([now.textSize, from.textSize, from.theme], [120, "repository", "default"]);
-  const mistakes = mistakesIn(said(given, [own("person", "Neon", {})]));
+  const mistakes = mistakesIn(said(given, [own("user", "Neon", {})]));
   assert.equal(mistakes.length, 3);
-  assert.match(mistakes[0] ?? "", /person: "textSize" cannot be 122.*80 to 160 in steps of 5/);
+  assert.match(mistakes[0] ?? "", /user: "textSize" cannot be 122.*80 to 160 in steps of 5/);
   assert.match(mistakes[1] ?? "", /"theme" cannot be "blue".*Neutral, Dark green, .*, Neon\.$/);
 });
 
@@ -41,7 +41,7 @@ test("a number can be its smallest and its largest value, and none beyond them",
 
 test("what is set lies on the theme, and the theme on the defaults", () => {
   const { now, from } = resolve(
-    said({ repository: { theme: "Dark green", shadow: 200 }, person: { textSize: 120 } }),
+    said({ repository: { theme: "Dark green", shadow: 200 }, user: { textSize: 120 } }),
   );
   assert.deepEqual(
     [now.colorScheme, now.border, now.shadow, now.textSize, now.corners],
@@ -49,20 +49,20 @@ test("what is set lies on the theme, and the theme on the defaults", () => {
   );
   assert.deepEqual(
     [from.theme, from.colorScheme, from.shadow, from.textSize, from.corners],
-    ["repository", "theme", "repository", "person", "default"],
+    ["repository", "theme", "repository", "user", "default"],
   );
 });
 
 test("another theme of the person begins anew, and leaves what is no look alone", () => {
   const repository = { theme: "Light", corners: 12, enter: "send" };
-  const other = resolve(said({ repository, person: { theme: "Dark green" } }));
+  const other = resolve(said({ repository, user: { theme: "Dark green" } }));
   assert.deepEqual(
     [other.now.corners, other.from.corners, other.now.shadow, other.now.enter],
     [5, "default", 150, "send"],
   );
-  const same = resolve(said({ repository, person: { theme: "Light" } }));
-  assert.deepEqual([same.now.corners, same.from.theme], [12, "person"]);
-  const unknown = resolve(said({ repository, person: { theme: "Gone", border: 3 } }));
+  const same = resolve(said({ repository, user: { theme: "Light" } }));
+  assert.deepEqual([same.now.corners, same.from.theme], [12, "user"]);
+  const unknown = resolve(said({ repository, user: { theme: "Gone", border: 3 } }));
   assert.deepEqual([unknown.now.theme, unknown.now.corners, unknown.now.border], ["Light", 12, 3]);
 });
 
@@ -70,7 +70,7 @@ test("without one setting of the person, all others still count", () => {
   const { without } = resolve(
     said({
       repository: { textSize: 120, theme: "Light", corners: 12 },
-      person: { textSize: 80, theme: "Dark green", border: 3 },
+      user: { textSize: 80, theme: "Dark green", border: 3 },
     }),
   );
   assert.deepEqual(
@@ -81,8 +81,8 @@ test("without one setting of the person, all others still count", () => {
 
 test("a later theme covers an earlier one with the same name, also the default one", () => {
   const themes = [
-    own("person", "Light", { corners: 3 }),
-    own("person", "Neutral", { border: 4 }),
+    own("user", "Light", { corners: 3 }),
+    own("user", "Neutral", { border: 4 }),
     own("repository", "Light", { corners: 9 }),
     own("repository", "Ours", {}),
   ];
@@ -90,9 +90,9 @@ test("a later theme covers an earlier one with the same name, also the default o
   assert.equal(now.border, 4);
   assert.deepEqual(
     shelf.filter(({ from }) => from !== "tool").map(({ name, from }) => `${name} of ${from}`),
-    ["Neutral of person", "Light of person", "Ours of repository"],
+    ["Neutral of user", "Light of user", "Ours of repository"],
   );
-  assert.equal(resolve(said({ person: { theme: "Light" } }, themes)).now.corners, 3);
+  assert.equal(resolve(said({ user: { theme: "Light" } }, themes)).now.corners, 3);
 });
 
 test("every window shows what the person sets, and after putting back what the repository says", async () => {

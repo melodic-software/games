@@ -6,11 +6,7 @@ import { word } from "../../strings.ts";
 
 export const pause: PanelSlice<"set"> = ({ session, settings }) => {
   const key = quietKey({ words: "", icon: "still", name: word("pause.motion") }, () => {
-    session.set("pause", settings().pause === "on" ? "off" : "on").catch(() => undefined);
+    session.set("pause", !settings().pause).catch(() => undefined);
   });
-  return {
-    node: key,
-    place: "tools",
-    show: (view) => setLatched(key, view.settings.now.pause === "on"),
-  };
+  return { node: key, place: "tools", show: (view) => setLatched(key, view.settings.now.pause) };
 };

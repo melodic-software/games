@@ -7,10 +7,12 @@ import { type Given, isRecord, layers, withChanges } from "../core/settings.ts";
 import { themeFiles } from "./theme-files.ts";
 import { behindLinks, textIn, writeAside } from "./write-aside.ts";
 
-const nameInRepository = "screen-feedback.json";
-export const themesInRepository = "screen-feedback-themes";
-export const folderOfPerson = (): string =>
+export const folderInRepository = ".screen-feedback";
+export const folderOfUser = (): string =>
   join(process.env.XDG_CONFIG_HOME || join(homedir(), ".config"), "screen-feedback");
+const settingsIn = (folder: string): string => behindLinks(join(folder, "settings.json"));
+const themesIn = (folder: string): ReturnType<typeof themeFiles> =>
+  themeFiles(join(folder, "themes"));
 
 function objectIn(text: string): Given | undefined {
   try {
@@ -26,14 +28,9 @@ interface SettingsFiles extends SettingsPlace {
 }
 
 export function settingsFiles(workingCopy: string): SettingsFiles {
-  const paths = {
-    repository: behindLinks(join(workingCopy, nameInRepository)),
-    person: behindLinks(join(folderOfPerson(), "settings.json")),
-  };
-  const themes = {
-    repository: themeFiles(join(workingCopy, themesInRepository)),
-    person: themeFiles(join(folderOfPerson(), "themes")),
-  };
+  const [ofRepository, ofUser] = [join(workingCopy, folderInRepository), folderOfUser()];
+  const paths = { repository: settingsIn(ofRepository), user: settingsIn(ofUser) };
+  const themes = { repository: themesIn(ofRepository), user: themesIn(ofUser) };
   const lastGood = new Map<string, Given>();
 
   function read(path: string): { given: Given; mistakes: string[] } {
@@ -49,14 +46,14 @@ export function settingsFiles(workingCopy: string): SettingsFiles {
 
   return {
     read() {
-      const [repository, person] = [read(paths.repository), read(paths.person)];
+      const [repository, user] = [read(paths.repository), read(paths.user)];
       const own = layers.map((from) => ({ from, ...themes[from].read() }));
       return {
-        given: { repository: repository.given, person: person.given },
+        given: { repository: repository.given, user: user.given },
         themes: own.flatMap(({ from, themes: some }) => some.map((theme) => ({ ...theme, from }))),
         mistakes: [
           ...repository.mistakes,
-          ...person.mistakes,
+          ...user.mistakes,
           ...own.flatMap(({ mistakes }) => mistakes),
         ],
       };

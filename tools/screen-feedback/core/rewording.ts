@@ -27,7 +27,7 @@ const wordsAt = ({ target }: Comment, wanted: string): string | undefined => {
 export function rewordingsOf(item: Comment | Reply): NewWords[] {
   return item.motivation === "replying"
     ? []
-    : item.body.filter(isRewording).flatMap(({ value: to, "sf:at": target }) => {
+    : item.body.filter(isRewording).flatMap(({ value: to, "sf:target": target }) => {
         const from = wordsAt(item, target);
         return from === undefined ? [] : [{ target, from, to }];
       });
@@ -37,7 +37,7 @@ export function withRewording(
   comment: Comment,
   { target, to }: { readonly target: string; readonly to: string | undefined },
 ): Comment {
-  const others = comment.body.filter((one) => !(isRewording(one) && one["sf:at"] === target));
+  const others = comment.body.filter((one) => !(isRewording(one) && one["sf:target"] === target));
   const from = wordsAt(comment, target);
   const isChange = to !== undefined && from !== undefined && to !== from;
   return {
@@ -50,7 +50,7 @@ export function withRewording(
             purpose: "editing",
             format: "text/plain",
             value: to,
-            "sf:at": target,
+            "sf:target": target,
           },
         ]
       : others,

@@ -14,7 +14,7 @@ import { type LookValues, type OnlyNamed, readyMade, type Theme } from "./ready-
 export type Values = Readonly<Required<Omit<OnlyNamed<FeedbackSettings>, "$schema">>>;
 export type SettingName = keyof Values;
 
-export const layers = ["repository", "person"] as const;
+export const layers = ["repository", "user"] as const;
 export type Layer = (typeof layers)[number];
 export type Given = Readonly<Record<string, unknown>>;
 export type GivenBy = Readonly<Partial<Record<Layer, Given>>>;
@@ -163,11 +163,11 @@ export function resolve({ given, themes }: Said): Settings {
       }),
     ) as unknown;
   const said = ({ says }: Level, name: string): unknown => says[name];
-  const withoutPerson = levels.filter(({ from }) => from !== "person");
+  const withoutUser = levels.filter(({ from }) => from !== "user");
   return {
     now: each(levels, said) as Values,
     from: each(levels, ({ from }) => from) as Settings["from"],
-    without: each(withoutPerson, said) as Values,
+    without: each(withoutUser, said) as Values,
     themes: shelf,
   };
 }
@@ -180,6 +180,10 @@ export const differing = (now: Look): LookValues =>
   );
 
 export function readWritten(name: string, text: string): unknown {
-  const isNumber = isKnown(name) && "minimum" in rules[name] && text.trim() !== "";
+  const rule = isKnown(name) ? rules[name] : undefined;
+  if (rule && "oneOf" in rule) {
+    return rule.oneOf.find((one) => String(one.const) === text)?.const ?? text;
+  }
+  const isNumber = rule && "minimum" in rule && text.trim() !== "";
   return isNumber && !Number.isNaN(Number(text)) ? Number(text) : text;
 }

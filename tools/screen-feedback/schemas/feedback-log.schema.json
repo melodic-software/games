@@ -1,14 +1,14 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "FeedbackLog",
-  "description": "What a person said about a page and what an agent answered. Facts are only added, never changed. Each annotation in it is a W3C Web Annotation that can stand alone.",
+  "description": "What a person said about a page and what an agent replied. Events are only added, never changed. Each annotation in it is a W3C Web Annotation that can stand alone.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["format", "version", "facts"],
+  "required": ["format", "version", "events"],
   "properties": {
     "format": { "const": "feedback-log" },
     "version": { "const": 1 },
-    "facts": { "type": "array", "items": { "$ref": "#/$defs/fact" } }
+    "events": { "type": "array", "items": { "$ref": "#/$defs/logEvent" } }
   },
   "$defs": {
     "iri": { "type": "string", "pattern": "^urn:uuid:[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$" },
@@ -21,21 +21,32 @@
       "const": [
         "http://www.w3.org/ns/anno.jsonld",
         {
-          "sf": "urn:screen-feedback:",
-          "sf:snapshot": { "@id": "urn:screen-feedback:snapshot", "@type": "@json" },
-          "sf:position": { "@id": "urn:screen-feedback:position", "@type": "@json" },
-          "sf:unmarked": { "@id": "urn:screen-feedback:unmarked", "@type": "@id" },
-          "sf:marked": { "@id": "urn:screen-feedback:marked", "@type": "@id" },
-          "sf:at": { "@id": "urn:screen-feedback:at", "@type": "@id" }
+          "sf": "https://melodicsoftware.com/ns/screen-feedback#",
+          "sf:snapshot": {
+            "@id": "https://melodicsoftware.com/ns/screen-feedback#snapshot",
+            "@type": "@json"
+          },
+          "sf:unmarked": {
+            "@id": "https://melodicsoftware.com/ns/screen-feedback#unmarked",
+            "@type": "@id"
+          },
+          "sf:marked": {
+            "@id": "https://melodicsoftware.com/ns/screen-feedback#marked",
+            "@type": "@id"
+          },
+          "sf:target": {
+            "@id": "https://melodicsoftware.com/ns/screen-feedback#target",
+            "@type": "@id"
+          }
         }
       ]
     },
-    "fact": {
+    "logEvent": {
       "oneOf": [
         { "$ref": "#/$defs/sent" },
         { "$ref": "#/$defs/acknowledged" },
-        { "$ref": "#/$defs/answered" },
-        { "$ref": "#/$defs/explained" }
+        { "$ref": "#/$defs/replied" },
+        { "$ref": "#/$defs/calloutsReplaced" }
       ]
     },
     "sent": {
@@ -55,26 +66,26 @@
         "at": { "$ref": "#/$defs/time" }
       }
     },
-    "answered": {
+    "replied": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["type", "batch", "answer"],
+      "required": ["type", "batch", "reply"],
       "properties": {
-        "type": { "const": "answered" },
+        "type": { "const": "replied" },
         "batch": {
           "$ref": "#/$defs/iri",
-          "description": "The newest batch about this comment that the agent had read. What was sent later is not answered."
+          "description": "The newest batch about this comment that the agent had read. What was sent later has no reply yet."
         },
-        "answer": { "$ref": "#/$defs/answer" }
+        "reply": { "$ref": "#/$defs/agentReply" }
       }
     },
-    "explained": {
+    "calloutsReplaced": {
       "type": "object",
       "description": "Takes the place of all callouts that the page showed before.",
       "additionalProperties": false,
       "required": ["type", "page", "at", "callouts"],
       "properties": {
-        "type": { "const": "explained" },
+        "type": { "const": "callouts-replaced" },
         "page": { "type": "string" },
         "at": { "$ref": "#/$defs/time" },
         "callouts": { "type": "array", "items": { "$ref": "#/$defs/callout" } }
@@ -131,7 +142,7 @@
           "properties": { "type": { "const": "Person" } }
         },
         "sf:status": { "const": "withdrawn", "description": "The person took it back." },
-        "sf:missing": {
+        "sf:missingFiles": {
           "type": "array",
           "minItems": 1,
           "items": { "type": "string" },
@@ -142,9 +153,9 @@
           "type": "array",
           "items": {
             "oneOf": [
-              { "$ref": "#/$defs/words" },
+              { "$ref": "#/$defs/commentText" },
               { "$ref": "#/$defs/choice" },
-              { "$ref": "#/$defs/suggestion" },
+              { "$ref": "#/$defs/valueChanges" },
               { "$ref": "#/$defs/rewording" },
               { "$ref": "#/$defs/attachment" },
               { "$ref": "#/$defs/goal" },
@@ -182,7 +193,7 @@
           "properties": { "type": { "const": "Person" } }
         },
         "sf:status": { "const": "withdrawn", "description": "The person took it back." },
-        "sf:missing": {
+        "sf:missingFiles": {
           "type": "array",
           "minItems": 1,
           "items": { "type": "string" },
@@ -196,7 +207,7 @@
         }
       }
     },
-    "answer": { "oneOf": [{ "$ref": "#/$defs/progress" }, { "$ref": "#/$defs/objection" }] },
+    "agentReply": { "oneOf": [{ "$ref": "#/$defs/progress" }, { "$ref": "#/$defs/objection" }] },
     "progress": {
       "type": "object",
       "additionalProperties": false,
@@ -225,7 +236,6 @@
         "created": { "$ref": "#/$defs/time" },
         "target": { "$ref": "#/$defs/aboutComment" },
         "sf:status": { "enum": ["in-progress", "done"] },
-        "sf:decision": { "type": "string", "description": "What was decided, for a record." },
         "body": { "type": "array", "items": { "$ref": "#/$defs/message" } }
       }
     },
@@ -257,7 +267,6 @@
         "created": { "$ref": "#/$defs/time" },
         "target": { "$ref": "#/$defs/aboutComment" },
         "sf:status": { "enum": ["question", "declined"] },
-        "sf:decision": { "type": "string", "description": "What was decided, for a record." },
         "body": {
           "type": "array",
           "minItems": 1,
@@ -292,30 +301,26 @@
           "maxItems": 1,
           "items": { "$ref": "#/$defs/target" }
         },
-        "body": {
-          "oneOf": [{ "$ref": "#/$defs/note" }, { "$ref": "#/$defs/recommendation" }]
-        }
+        "body": { "oneOf": [{ "$ref": "#/$defs/note" }, { "$ref": "#/$defs/recommendation" }] }
       }
     },
     "note": {
       "type": "array",
       "description": "Only explains or asks, so it has no evidence that would make it look like a checked claim. Its links are for whoever wants to read more.",
       "minItems": 1,
-      "items": {
-        "oneOf": [{ "$ref": "#/$defs/explanation" }, { "$ref": "#/$defs/reference" }]
-      },
+      "items": { "oneOf": [{ "$ref": "#/$defs/explanation" }, { "$ref": "#/$defs/reference" }] },
       "contains": { "$ref": "#/$defs/explanation" }
     },
     "reference": {
       "type": "object",
       "description": "A page that a note names. It belongs to no evidence.",
       "additionalProperties": false,
-      "required": ["type", "purpose", "source", "sf:name"],
+      "required": ["type", "purpose", "source", "label"],
       "properties": {
         "type": { "const": "SpecificResource" },
         "purpose": { "const": "linking" },
         "source": { "type": "string" },
-        "sf:name": { "type": "string" }
+        "label": { "type": "string" }
       }
     },
     "recommendation": {
@@ -333,7 +338,7 @@
       "contains": { "$ref": "#/$defs/verdict" },
       "maxContains": 1
     },
-    "words": {
+    "commentText": {
       "type": "object",
       "additionalProperties": false,
       "required": ["type", "purpose", "value"],
@@ -341,9 +346,9 @@
         "type": { "const": "TextualBody" },
         "purpose": { "const": "commenting" },
         "value": { "type": "string" },
-        "sf:at": {
+        "sf:target": {
           "$ref": "#/$defs/iri",
-          "description": "The target on which the words stand. Left out, they are about the whole comment."
+          "description": "The target on which the text stands. Left out, it is about the whole comment."
         }
       }
     },
@@ -382,29 +387,29 @@
       "type": "object",
       "description": "Stays folded under its label, such as Measurement.",
       "additionalProperties": false,
-      "required": ["type", "purpose", "id", "sf:name", "value"],
+      "required": ["type", "purpose", "id", "label", "value"],
       "properties": {
         "type": { "const": "TextualBody" },
         "purpose": { "const": "describing" },
         "id": { "$ref": "#/$defs/iri" },
-        "sf:name": { "type": "string" },
+        "label": { "type": "string" },
         "value": { "type": "string", "description": "May have several lines." }
       }
     },
     "link": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["type", "purpose", "source", "sf:name"],
+      "required": ["type", "purpose", "source", "label"],
       "properties": {
         "type": { "const": "SpecificResource" },
         "purpose": { "const": "linking" },
         "source": {
           "type": "string",
           "pattern": "^https?://",
-          "description": "The person presses it. An address of another kind, in a log from elsewhere, could run a script."
+          "description": "The person presses it. A URL of another kind, in a log from elsewhere, could run a script."
         },
-        "sf:name": { "type": "string" },
-        "sf:at": { "$ref": "#/$defs/iri", "description": "The evidence that it belongs to." }
+        "label": { "type": "string" },
+        "sf:target": { "$ref": "#/$defs/iri", "description": "The evidence that it belongs to." }
       }
     },
     "choice": {
@@ -420,7 +425,7 @@
         "value": { "type": "string" }
       }
     },
-    "suggestion": {
+    "valueChanges": {
       "type": "object",
       "additionalProperties": false,
       "required": ["type", "purpose", "format", "value"],
@@ -436,15 +441,15 @@
     },
     "rewording": {
       "type": "object",
-      "description": "Other words for the ones that the target named by sf:at quotes.",
+      "description": "Other words for the ones that the target named by sf:target quotes.",
       "additionalProperties": false,
-      "required": ["type", "purpose", "format", "value", "sf:at"],
+      "required": ["type", "purpose", "format", "value", "sf:target"],
       "properties": {
         "type": { "const": "TextualBody" },
         "purpose": { "const": "editing" },
         "format": { "const": "text/plain" },
         "value": { "type": "string", "description": "Empty when nothing should stand there." },
-        "sf:at": { "$ref": "#/$defs/iri" }
+        "sf:target": { "$ref": "#/$defs/iri" }
       }
     },
     "attachment": {
@@ -455,49 +460,41 @@
         "type": { "enum": ["Image", "Text", "Dataset", "Video", "Audio"] },
         "id": { "$ref": "#/$defs/iri" },
         "format": { "type": "string", "description": "Media type, such as image/png." },
-        "sf:name": { "type": "string" }
+        "label": { "type": "string" }
       }
     },
     "goal": {
       "type": "object",
-      "description": "Where the target named by sf:at should move.",
+      "description": "Where the target named by sf:target should move.",
       "additionalProperties": false,
-      "required": ["type", "purpose", "source", "sf:at"],
+      "required": ["type", "purpose", "source", "sf:target"],
       "properties": {
         "type": { "const": "SpecificResource" },
         "purpose": { "const": "editing" },
         "source": {
           "type": "string",
-          "description": "Address of the document, urn:screen-feedback:tool, or the id of a callout, which is then quoted."
+          "description": "URL of the document, https://melodicsoftware.com/ns/screen-feedback#tool, or the id of a callout, which is then quoted."
         },
         "scope": { "$ref": "#/$defs/scope" },
         "selector": { "$ref": "#/$defs/selectors" },
-        "sf:at": { "$ref": "#/$defs/iri" },
-        "sf:position": {
-          "type": "array",
-          "minItems": 1,
-          "items": { "type": "number" },
-          "description": "Where it is in the world of a game, which a picture does not show."
-        },
-        "sf:way": { "type": "string", "description": "Such as along the ground." },
-        "sf:distance": { "type": "string" }
+        "sf:target": { "$ref": "#/$defs/iri" }
       }
     },
     "origin": {
       "type": "object",
-      "description": "Where the arrow begins that points at the target named by sf:at.",
+      "description": "Where the arrow begins that points at the target named by sf:target.",
       "additionalProperties": false,
-      "required": ["type", "purpose", "source", "sf:at"],
+      "required": ["type", "purpose", "source", "sf:target"],
       "properties": {
         "type": { "const": "SpecificResource" },
         "purpose": { "const": "linking" },
         "source": {
           "type": "string",
-          "description": "Address of the document, urn:screen-feedback:tool, or the id of a callout, which is then quoted."
+          "description": "URL of the document, https://melodicsoftware.com/ns/screen-feedback#tool, or the id of a callout, which is then quoted."
         },
         "scope": { "$ref": "#/$defs/scope" },
         "selector": { "$ref": "#/$defs/selectors" },
-        "sf:at": { "$ref": "#/$defs/iri" }
+        "sf:target": { "$ref": "#/$defs/iri" }
       }
     },
     "located": {
@@ -508,7 +505,7 @@
         "type": { "const": "SpecificResource" },
         "source": {
           "type": "string",
-          "description": "Address of the document, urn:screen-feedback:tool, or the id of a callout, which is then quoted."
+          "description": "URL of the document, https://melodicsoftware.com/ns/screen-feedback#tool, or the id of a callout, which is then quoted."
         },
         "scope": { "$ref": "#/$defs/scope" },
         "selector": { "$ref": "#/$defs/selectors" }
@@ -524,7 +521,7 @@
         "id": { "$ref": "#/$defs/iri", "description": "Lets a body say which target it is about." },
         "source": {
           "type": "string",
-          "description": "Address of the document, urn:screen-feedback:tool, or the id of a callout, which is then quoted."
+          "description": "URL of the document, https://melodicsoftware.com/ns/screen-feedback#tool, or the id of a callout, which is then quoted."
         },
         "scope": { "$ref": "#/$defs/scope" },
         "selector": { "$ref": "#/$defs/selectors" },
@@ -546,18 +543,12 @@
               }
             ]
           },
-          "description": "What the mark is around when that is more than one thing: each with the shape as drawn on it. A string is a part of the element, or the id of a callout. A callout is here when more than half of it lies in the mark, when more than half of the mark lies on it, or when the comment answers it."
-        },
-        "sf:position": {
-          "type": "array",
-          "minItems": 1,
-          "items": { "type": "number" },
-          "description": "Where it is in the world of a game, which a picture does not show."
+          "description": "What the mark is around when that is more than one thing: each with the shape as drawn on it. A string is a part of the element, or the id of a callout. A callout is here when more than half of it lies in the mark, when more than half of the mark lies on it, or when the comment replies to it."
         }
       }
     },
     "scope": {
-      "description": "What stands around the source: the frames that show it, the nearest first, or the address of the page with the callout.",
+      "description": "What stands around the source: the frames that show it, the nearest first, or the URL of the page with the callout.",
       "oneOf": [
         { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/frame" } },
         { "type": "string" }
@@ -565,15 +556,12 @@
     },
     "frame": {
       "type": "object",
-      "description": "The element that shows a document in another one. Two frames can show the same address, or none.",
+      "description": "The element that shows a document in another one. Two frames can show the same URL, or none.",
       "additionalProperties": false,
       "required": ["type", "source", "selector"],
       "properties": {
         "type": { "const": "SpecificResource" },
-        "source": {
-          "type": "string",
-          "description": "Address of the document that the frame is in."
-        },
+        "source": { "type": "string", "description": "URL of the document that the frame is in." },
         "selector": { "$ref": "#/$defs/selectors" }
       }
     },
@@ -621,11 +609,11 @@
         "type": { "const": "FragmentSelector" },
         "conformsTo": {
           "type": "string",
-          "description": "What the value is: http://www.w3.org/TR/media-frags/ for a time in a film, urn:screen-feedback:role for a role with a name, urn:screen-feedback:object for an object of the application."
+          "description": "What the value is: http://www.w3.org/TR/media-frags/ for a time in a film, https://melodicsoftware.com/ns/screen-feedback#role for a role with a name, https://melodicsoftware.com/ns/screen-feedback#object for an object of the application."
         },
         "value": { "type": "string" },
         "refinedBy": { "$ref": "#/$defs/svgSelector" },
-        "sf:name": { "type": "string" },
+        "label": { "type": "string" },
         "sf:isAmbiguous": { "$ref": "#/$defs/isAmbiguous" },
         "sf:isUniqueWithoutNumbers": { "$ref": "#/$defs/isUniqueWithoutNumbers" }
       }
@@ -658,14 +646,14 @@
         "type": { "const": "TimeState" },
         "id": { "$ref": "#/$defs/iri" },
         "sourceDate": { "$ref": "#/$defs/time" },
-        "sf:unmarked": { "$ref": "#/$defs/iri", "description": "The picture without marks." },
-        "sf:marked": { "$ref": "#/$defs/iri", "description": "The picture with the marks." },
-        "sf:noPicture": { "$ref": "#/$defs/whyNoPicture" },
+        "sf:unmarked": { "$ref": "#/$defs/iri", "description": "The screenshot without marks." },
+        "sf:marked": { "$ref": "#/$defs/iri", "description": "The screenshot with the marks." },
+        "sf:noScreenshot": { "$ref": "#/$defs/whyNoScreenshot" },
         "sf:snapshot": { "$ref": "#/$defs/circumstances" }
       }
     },
-    "whyNoPicture": {
-      "title": "WhyNoPicture",
+    "whyNoScreenshot": {
+      "title": "WhyNoScreenshot",
       "enum": [
         "private",
         "failed",
@@ -676,20 +664,20 @@
         "late-capturing",
         "late-showing"
       ],
-      "description": "Something private, or a frame, could not be hidden for sure, or taking the picture failed, or the page went before it was stored, or did not answer in time for the named step."
+      "description": "Something private, or a frame, could not be hidden for sure, or taking the screenshot failed, or the page went before it was stored, or did not answer in time for the named step."
     },
     "circumstances": {
       "type": "object",
       "description": "How the application was when the person marked something.",
       "additionalProperties": false,
-      "required": ["address", "window"],
+      "required": ["url", "viewport"],
       "properties": {
-        "address": { "type": "string" },
+        "url": { "type": "string" },
         "version": {
           "type": "string",
           "description": "Which version of the application it was, as the page itself says."
         },
-        "window": {
+        "viewport": {
           "type": "object",
           "additionalProperties": false,
           "required": ["width", "height", "pixelRatio"],
@@ -703,9 +691,9 @@
           "type": "object",
           "description": "The document of the mark, when it is a frame.",
           "additionalProperties": false,
-          "required": ["address", "width", "height"],
+          "required": ["url", "width", "height"],
           "properties": {
-            "address": { "type": "string" },
+            "url": { "type": "string" },
             "width": { "type": "number" },
             "height": { "type": "number" }
           }
@@ -725,41 +713,9 @@
           "items": { "$ref": "#/$defs/failedRequest" },
           "description": "What the page asked for and did not get, as for actions."
         },
-        "browser": { "$ref": "#/$defs/browser" },
-        "application": {
-          "type": "object",
-          "additionalProperties": false,
-          "required": ["about", "now"],
-          "properties": {
-            "about": {
-              "type": "string",
-              "description": "What the names and units in it mean, and who acts when it is not the person."
-            },
-            "now": {
-              "type": "object",
-              "description": "The state as the application handed it over."
-            },
-            "changes": {
-              "type": "array",
-              "items": { "$ref": "#/$defs/valueChange" },
-              "description": "How values changed just before, the oldest first."
-            }
-          }
-        }
+        "browser": { "$ref": "#/$defs/browser" }
       }
     },
-    "valueChange": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": ["value", "from", "to", "at"],
-      "properties": {
-        "value": { "type": "string", "description": "Id of the value." },
-        "from": { "$ref": "#/$defs/setting" },
-        "to": { "$ref": "#/$defs/setting" },
-        "at": { "$ref": "#/$defs/time" }
-      }
-    },
-    "setting": { "type": ["number", "boolean", "string"] },
     "action": {
       "oneOf": [
         { "$ref": "#/$defs/opened" },
@@ -773,11 +729,11 @@
     "opened": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["at", "action", "address"],
+      "required": ["at", "action", "url"],
       "properties": {
         "at": { "$ref": "#/$defs/time" },
         "action": { "const": "open" },
-        "address": { "type": "string" }
+        "url": { "type": "string" }
       }
     },
     "used": {
@@ -841,11 +797,11 @@
     "failedRequest": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["at", "method", "address"],
+      "required": ["at", "method", "url"],
       "properties": {
         "at": { "$ref": "#/$defs/time" },
         "method": { "type": "string" },
-        "address": {
+        "url": {
           "type": "string",
           "description": "Without its query, and with random-looking parts of its path hidden."
         },

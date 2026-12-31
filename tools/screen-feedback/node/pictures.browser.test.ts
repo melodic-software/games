@@ -6,7 +6,7 @@ import { type TestContext, test } from "node:test";
 import { findNewestChromium } from "@melodic-software/browser-launcher/newest-chromium.ts";
 import type { BrowserContext, CDPSession, Frame, Page } from "playwright-core";
 
-import { whyNoPicture } from "../core/for-agent.ts";
+import { whyNoScreenshot } from "../core/for-agent.ts";
 import { nameOfTool } from "../core/wire.ts";
 import { openLoop } from "./fixtures/loop.ts";
 import { type Person, personAt } from "./fixtures/person.ts";
@@ -45,9 +45,9 @@ test("each mark brings the page as it was then, without the tool", inBrowser, as
   await person.write("What does it say?");
   await page.keyboard.press("Control+Enter");
   await person.sees("Sent");
-  const [picture, ...others] = (await ask({ word: "comments", comment: "c1" })).comment.pictures;
+  const [picture, ...others] = (await ask({ word: "comments", comment: "c1" })).comment.screenshots;
   assert.equal(others.length, 0);
-  assert.deepEqual(picture.window, { width: 1280, height: 720, pixelRatio: 1 });
+  assert.deepEqual(picture.viewport, { width: 1280, height: 720, pixelRatio: 1 });
   const unmarked = await seePicture(browser, picture.unmarked);
   assert.ok(unmarked.pixels.equals(before.pixels), "it is what was seen before the tool came");
   const marked = await seePicture(browser, picture.marked);
@@ -135,15 +135,15 @@ function partsSeen(places: Group["places"], { width, pixels }: PictureSeen): str
     .map(({ name }) => name);
 }
 
-for (const { address, places } of groupsOfParts) {
+for (const { path, places } of groupsOfParts) {
   test(
-    `no picture shows what is typed in secret, or what a page calls private: ${address}`,
+    `no picture shows what is typed in secret, or what a page calls private: ${path}`,
     inBrowser,
     async () => {
       await using cleanUp = new AsyncDisposableStack();
       const { open, ask, browser, site } = await openLoop(cleanUp);
       const withoutTool = await browser.newPage();
-      await withoutTool.goto(`${site}${address}`);
+      await withoutTool.goto(`${site}${path}`);
       await showAllPrivate(withoutTool);
       const all = places.map(({ name }) => name);
       const seen = async (): Promise<string[]> =>
@@ -151,7 +151,7 @@ for (const { address, places } of groupsOfParts) {
       assert.deepEqual(await valueAtLast(seen, all), all, "a person sees all of them");
       await withoutTool.close();
 
-      const page = await open(address);
+      const page = await open(path);
       const person = await personAt(page);
       await showAllPrivate(page);
       await person.press("Point");
@@ -161,9 +161,9 @@ for (const { address, places } of groupsOfParts) {
       await person.write("Look");
       await person.press("Send now");
       await person.sees("Sent");
-      const [{ marked, unmarked, missing }] = (await ask({ word: "comments", comment: "c1" }))
-        .comment.pictures;
-      assert.equal(missing, undefined);
+      const [{ marked, unmarked, noScreenshot }] = (await ask({ word: "comments", comment: "c1" }))
+        .comment.screenshots;
+      assert.equal(noScreenshot, undefined);
       for (const path of [marked, unmarked]) {
         const picture = await seePicture(browser, path);
         assert.deepEqual(partsSeen(places, picture), []);
@@ -195,7 +195,8 @@ test("a picture waits for a frame that is slow to draw", inBrowser, async () => 
   await person.write("Look");
   await person.press("Send now");
   await person.sees("Sent");
-  const [{ marked, unmarked }] = (await ask({ word: "comments", comment: "c1" })).comment.pictures;
+  const [{ marked, unmarked }] = (await ask({ word: "comments", comment: "c1" })).comment
+    .screenshots;
   for (const path of [marked, unmarked]) {
     const picture = await seePicture(browser, path);
     assert.equal(picture.count("#ff0000"), 0);
@@ -292,8 +293,8 @@ test("a frame that hangs costs the picture and not the comment", inBrowser, asyn
   await person.write("Look");
   await person.press("Send now");
   await person.sees("Sent · No screenshot: the page did not answer in time.");
-  const { words, pictures } = (await ask({ word: "comments", comment: "c1" })).comment;
-  assert.deepEqual([words, pictures[0].missing], ["Look", whyNoPicture["late-finding"]]);
+  const { text, screenshots } = (await ask({ word: "comments", comment: "c1" })).comment;
+  assert.deepEqual([text, screenshots[0].noScreenshot], ["Look", whyNoScreenshot["late-finding"]]);
   await page.frames()[1]?.evaluate(() => undefined);
   const longEnoughToHide = 200;
   await page.waitForTimeout(longEnoughToHide);
@@ -328,7 +329,7 @@ test("a strict page that scrolls shows neither secrets nor the tool", inBrowser,
   });
   await person.press("Send now");
   await person.sees("Sent");
-  const [{ unmarked }] = (await ask({ word: "comments", comment: "c1" })).comment.pictures;
+  const [{ unmarked }] = (await ask({ word: "comments", comment: "c1" })).comment.screenshots;
   const picture = await seePicture(browser, unmarked);
   assert.equal(picture.count("#ff0000"), 0);
   assert.equal(picture.count("#0000ff") + picture.count("#ffffff"), 1280 * 720);
@@ -425,8 +426,8 @@ test("a person adds a picture of a mark, of an area and of the page", inBrowser,
   const ink = await person.look((root) =>
     getComputedStyle(root.host).getPropertyValue("--ink").trim(),
   );
-  const { files, pictures } = (await ask({ word: "comments", comment: "c1" })).comment;
-  assert.equal(pictures.length, 1, "an area is no mark");
+  const { files, screenshots } = (await ask({ word: "comments", comment: "c1" })).comment;
+  assert.equal(screenshots.length, 1, "an area is no mark");
   const seen = await Promise.all(
     files.map(async ({ name, path }: { name: string; path: string }) => {
       const picture = await seePicture(browser, path);
@@ -487,8 +488,8 @@ test("a picture stays with the comment it was taken for", inBrowser, async () =>
   await valueAtLast(async () => (await ask({ word: "comments" })).comments.length, 3);
   const found = await Promise.all(
     ["c1", "c2", "c3"].map(async (comment) => {
-      const { words, files } = (await ask({ word: "comments", comment })).comment;
-      return [words, files?.map(({ name }: { name: string }) => name)];
+      const { text, files } = (await ask({ word: "comments", comment })).comment;
+      return [text, files?.map(({ name }: { name: string }) => name)];
     }),
   );
   assert.deepEqual(found, [

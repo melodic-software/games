@@ -1,3 +1,4 @@
+import { namespace } from "./annotation.ts";
 import type { Target } from "./generated/feedback-log.ts";
 import { shapeOf } from "./shapes.ts";
 
@@ -5,7 +6,7 @@ export type Selectors = NonNullable<Target["selector"]>;
 type FragmentSelector = Extract<Selectors[number], { type: "FragmentSelector" }>;
 
 const filmTime = "http://www.w3.org/TR/media-frags/";
-const roleName = "urn:screen-feedback:role";
+const roleName = `${namespace}role`;
 
 export const atTime = (seconds: number): FragmentSelector => ({
   type: "FragmentSelector",

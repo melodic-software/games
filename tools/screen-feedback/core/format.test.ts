@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import { Socket } from "node:net";
 import test from "node:test";
 
 import { Ajv2020 } from "ajv/dist/2020.js";
@@ -7,7 +8,7 @@ import jsonld from "jsonld";
 
 import example from "../schemas/examples/feedback-log.example.json" with { type: "json" };
 import schema from "../schemas/feedback-log.schema.json" with { type: "json" };
-import { newComment } from "./annotation.ts";
+import { namespace, newComment } from "./annotation.ts";
 import type { NewCallout } from "./callout.ts";
 import { claim, comment, page, savePath } from "./fixtures/conversation.ts";
 import { openWithOneTab } from "./fixtures/window.ts";
@@ -25,14 +26,14 @@ function exampleWith(path: string, change: (part: Record<string, unknown>) => vo
   return copy;
 }
 
-const first = "facts.1.batch.first.items.0";
+const first = "events.1.batch.first.items.0";
 const action = `${first}.target.0.state.sf:snapshot.actions`;
 const mistakes: [string, unknown][] = [
   [
     "a goal that names no mark",
     exampleWith(`${first}.body.7`, (goal) => {
       assert.equal(goal.purpose, "editing");
-      delete goal["sf:at"];
+      delete goal["sf:target"];
     }),
   ],
   [
@@ -43,7 +44,7 @@ const mistakes: [string, unknown][] = [
   ],
   [
     "a question without words",
-    exampleWith("facts.4.answer", (question) => {
+    exampleWith("events.4.reply", (question) => {
       assert.equal(question["sf:status"], "question");
       question.body = [];
     }),
@@ -57,27 +58,27 @@ const mistakes: [string, unknown][] = [
   ],
   [
     "evidence without a label",
-    exampleWith("facts.0.callouts.0.body.2", (evidence) => {
-      delete evidence["sf:name"];
+    exampleWith("events.0.callouts.0.body.2", (evidence) => {
+      delete evidence.label;
     }),
   ],
   [
     "evidence without a verdict",
-    exampleWith("facts.0.callouts.0", (callout) => {
+    exampleWith("events.0.callouts.0", (callout) => {
       assert.ok(Array.isArray(callout.body));
       callout.body = callout.body.filter(({ purpose }) => purpose !== "assessing");
     }),
   ],
   [
     "a page of a batch without an id",
-    exampleWith("facts.1.batch.first", (batchPage) => {
+    exampleWith("events.1.batch.first", (batchPage) => {
       delete batchPage.id;
     }),
   ],
   [
     "a time that does not sort",
-    exampleWith("facts.2", (fact) => {
-      fact.at = "2026-12-30T12:06:00Z";
+    exampleWith("events.2", (event) => {
+      event.at = "2026-12-30T12:06:00Z";
     }),
   ],
 ];
@@ -97,15 +98,15 @@ test("what a session writes fits the schema", async () => {
   const heard = await agent.listen(AbortSignal.abort());
   assert.ok(heard.type === "batches");
   await agent.acknowledge(heard.batches[0].id);
-  await agent.answer([{ comment: item.id, status: "done", words: "Wider" }]);
+  await agent.reply([{ comment: item.id, status: "done", text: "Wider" }]);
   await person.keep({ ...item, "sf:status": "withdrawn" });
   await person.send([item.id]);
-  const references = [{ name: "Our guide", address: "https://guide.example/keys" }];
-  const note = { selectors: savePath, words: "Is this still needed?", references };
+  const references = [{ name: "Our guide", url: "https://guide.example/keys" }];
+  const note = { selectors: savePath, text: "Is this still needed?", references };
   const quote = { type: "TextQuoteSelector", exact: "Save", "sf:isAmbiguous": true } as const;
-  const oneOfMany = { selectors: [...savePath, quote], words: "One of many" } satisfies NewCallout;
-  const notFound = { words: "Which one?" };
-  const [callout] = await agent.explain(page, [claim("Small"), note, oneOfMany, notFound]);
+  const oneOfMany = { selectors: [...savePath, quote], text: "One of many" } satisfies NewCallout;
+  const notFound = { text: "Which one?" };
+  const [callout] = await agent.showCallouts(page, [claim("Small"), note, oneOfMany, notFound]);
   assert.ok(callout);
   const about = [
     aboutCallout(callout, page),
@@ -120,16 +121,16 @@ test("what a session writes fits the schema", async () => {
   const log: FeedbackLog = {
     format: "feedback-log",
     version: 1,
-    facts: [...(await agent.read()).facts],
+    events: [...(await agent.read()).events],
   };
   assert.ok(fits(log), JSON.stringify(fits.errors));
-  assert.equal(log.facts.length, 8);
+  assert.equal(log.events.length, 8);
 });
 
 const context = JSON.parse(
   await readFile(new URL("vendor/anno.jsonld", import.meta.url), "utf8"),
 ) as jsonld.NodeObject;
-const refusingUnknownTerms = {
+const fromOurFiles = {
   safe: true,
   documentLoader: async (url: string) => {
     assert.equal(url, "http://www.w3.org/ns/anno.jsonld");
@@ -137,7 +138,7 @@ const refusingUnknownTerms = {
   },
 };
 const expand = (document: object): Promise<unknown> =>
-  jsonld.expand(document as jsonld.NodeObject, refusingUnknownTerms);
+  jsonld.expand(document as jsonld.NodeObject, fromOurFiles);
 
 function valuesOf(part: unknown, name: string): unknown[] {
   return typeof part === "object" && part !== null
@@ -150,16 +151,19 @@ function valuesOf(part: unknown, name: string): unknown[] {
 const scope = "http://www.w3.org/ns/oa#hasScope";
 const value = "http://www.w3.org/1999/02/22-rdf-syntax-ns#value";
 
-test("a reader of Web Annotations who does not know this tool understands every term", async () => {
-  const parts = example.facts.flatMap((fact) => Object.values(fact).flat());
+test("a reader of Web Annotations who does not know this tool understands every term, without the network", async (t) => {
+  const connect = t.mock.method(Socket.prototype, "connect", () => {
+    throw new Error("The network is closed.");
+  });
+  const parts = example.events.flatMap((event) => Object.values(event).flat());
   const documents = parts.filter((part) => typeof part === "object");
   assert.equal(documents.length, 7);
   const expanded = await Promise.all(documents.map(expand));
-  for (const term of ["at", "marked", "unmarked"]) {
+  for (const term of ["target", "marked", "unmarked"]) {
     const names = valuesOf(documents, `sf:${term}`);
     assert.ok(names.length > 0);
     assert.deepEqual(
-      valuesOf(expanded, `urn:screen-feedback:${term}`),
+      valuesOf(expanded, `${namespace}${term}`),
       names.map((id) => [{ "@id": id }]),
       "a link, not a text",
     );
@@ -170,5 +174,8 @@ test("a reader of Web Annotations who does not know this tool understands every 
     [[{ "@value": "iframe:nth-of-type(2)" }], [{ "@value": "#designs" }]],
     "a frame in a frame",
   );
+  const own = [...new Set(JSON.stringify(expanded).match(/https:\/\/melodicsoftware[^"]*/g))];
+  assert.ok(own.length > 8 && own.every((one) => one.startsWith(namespace)), own.join(" "));
   await assert.rejects(expand({ ...comment(1, "Wider"), unknownTerm: "x" }));
+  assert.equal(connect.mock.callCount(), 0);
 });

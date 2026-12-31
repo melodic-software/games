@@ -1,26 +1,26 @@
 import type { Storage } from "./contracts.ts";
 import { wholeOf } from "./files.ts";
-import type { Comment, Fact, Reply } from "./generated/feedback-log.ts";
+import type { Comment, LogEvent, Reply } from "./generated/feedback-log.ts";
 import type { SettingsPlace } from "./open-settings.ts";
 import { type Given, type Layer, type OwnTheme, withChanges } from "./settings.ts";
 import type { NumberedComment, Stored } from "./stored.ts";
 
 export function memoryStorage(): Storage {
-  const facts: Fact[] = [];
+  const events: LogEvent[] = [];
   const unsent = new Map<string, Comment | Reply>();
   const numberedComments: NumberedComment[] = [];
   const files = new Map<string, Uint8Array>();
   return {
     load: async (): Promise<Stored> => ({
-      facts: [...facts],
+      events: [...events],
       unsent: [...unsent.values()],
       numberedComments: [...numberedComments],
     }),
     async append(more) {
-      facts.push(...more);
+      events.push(...more);
     },
     async clearLog() {
-      facts.length = 0;
+      events.length = 0;
     },
     async keep(item) {
       unsent.set(item.id, item);

@@ -25,7 +25,7 @@ test("what cannot be read is told, holds nothing back, and is not lost to the ne
   assert.equal(settings.now().now.textSize, 120);
   assert.match(settings.mistakes()[0] ?? "", /^"screen-feedback" in this browser: .*JSON/);
   assert.match(settings.mistakes()[1] ?? "", /-themes" in this browser, number 1: .*"glow"/);
-  settings.keepTheme("person", { name: "Neon", values: {} });
+  settings.keepTheme("user", { name: "Neon", values: {} });
   assert.equal(JSON.parse(kept.get("screen-feedback-themes") ?? "")[0], foreign);
   kept.set("screen-feedback-themes", "[1]");
   settings.readAgain();
@@ -46,7 +46,7 @@ test("a browser that refuses its storage leaves the settings of the page", () =>
 
 test("what counts for everybody is not changed from a browser", () => {
   const settings = openSettings(localSettings({ theme: "Light" }));
-  settings.set("person", "corners", 9);
+  settings.set("user", "corners", 9);
   assert.throws(() => settings.giveLook(), NotSet);
   assert.deepEqual(
     [...kept.values()].map((text) => JSON.parse(text)),

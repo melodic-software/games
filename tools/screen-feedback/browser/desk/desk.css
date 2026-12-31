@@ -660,14 +660,14 @@
 .desk[data-folded]:has(~ .editor:not([hidden])) > footer {
   display: none;
 }
-.goal {
+.destination {
   display: none;
   margin: 0;
   color: var(--on-paint-soft);
   font-size: var(--small);
   overflow-wrap: anywhere;
 }
-.foldable:has(> .settings:not([hidden])) > .goal {
+.foldable:has(> .settings:not([hidden])) > .destination {
   display: block;
 }
 .desk[data-folded] .keys > .opens-window {

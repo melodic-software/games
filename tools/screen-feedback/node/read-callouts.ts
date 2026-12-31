@@ -13,16 +13,16 @@ export interface WrittenCallout extends Omit<NewCallout, "selectors" | "within">
   readonly frame?: string;
 }
 export function selectorsIn({ selector, quote }: WrittenCallout): Selectors {
-  const words = { type: "TextQuoteSelector", exact: quote ?? "" } as const;
+  const text = { type: "TextQuoteSelector", exact: quote ?? "" } as const;
   if (selector === undefined) {
-    return [words];
+    return [text];
   }
   const path = { type: "CssSelector", value: selector } as const;
-  return quote === undefined ? [path] : [path, words];
+  return quote === undefined ? [path] : [path, text];
 }
 export const exampleOfCallout =
-  '{"selector":"#save","words":"Too small for a finger","verdict":"Make it 44 px high","evidence":[{"label":"Measurement","words":"24 px high"}]}';
-export const exampleOfNote = '{"selector":"#import","words":"This is where the import starts"}';
+  '{"selector":"#save","text":"Too small for a finger","verdict":"Make it 44 px high","evidence":[{"label":"Measurement","text":"24 px high"}]}';
+export const exampleOfNote = '{"selector":"#import","text":"This is where the import starts"}';
 export const aboutVerdict = [
   "A verdict is every judgment: that something is wrong, is right as it is, would be better",
   'otherwise, or should change. It stands in "verdict", and the person sees its evidence and the',
@@ -69,24 +69,24 @@ function listIn(fields: Fields, name: string, what: string): readonly unknown[] 
 
 function linkOf(given: unknown): NewLink {
   const what = "A link";
-  const fields = fieldsOf(given, what, ["name", "address"]);
-  const address = neededIn(fields, "address", what);
-  const canRunNoScript = URL.canParse(address) && /^https?:$/.test(new URL(address).protocol);
+  const fields = fieldsOf(given, what, ["name", "url"]);
+  const url = neededIn(fields, "url", what);
+  const canRunNoScript = URL.canParse(url) && /^https?:$/.test(new URL(url).protocol);
   if (!canRunNoScript) {
-    throw new NotReadable(`"${address}" is no address that begins with https:// or http://.`);
+    throw new NotReadable(`"${url}" is no URL that begins with https:// or http://.`);
   }
-  return { address, name: textIn(fields, "name", what) || new URL(address).host };
+  return { url, name: textIn(fields, "name", what) || new URL(url).host };
 }
 function evidenceOf(given: unknown): NewEvidence {
   const what = "A part of the evidence";
-  const fields = fieldsOf(given, what, ["label", "words", "links"]);
+  const fields = fieldsOf(given, what, ["label", "text", "links"]);
   const part = {
     label: neededIn(fields, "label", what),
-    words: textIn(fields, "words", what),
+    text: textIn(fields, "text", what),
     links: listIn(fields, "links", what).map(linkOf),
   };
-  if (part.words === "" && part.links.length === 0) {
-    throw new NotReadable(`"${part.label}" needs words or links.`);
+  if (part.text === "" && part.links.length === 0) {
+    throw new NotReadable(`"${part.label}" needs text or links.`);
   }
   return part;
 }
@@ -109,7 +109,7 @@ function referencesIn(fields: Fields, what: string): NewLink[] {
 }
 function calloutOf(given: unknown, index: number): WrittenCallout {
   const what = `Callout ${letterOf(index)}`;
-  const names = ["selector", "quote", "frame", "words", "links", "verdict", "evidence"];
+  const names = ["selector", "quote", "frame", "text", "links", "verdict", "evidence"];
   const fields = fieldsOf(given, what, names);
   const recommendation = recommendationIn(fields, what);
   const references = referencesIn(fields, what);
@@ -123,7 +123,7 @@ function calloutOf(given: unknown, index: number): WrittenCallout {
     ...(selector && { selector }),
     ...(quote && { quote: quote.replaceAll(/\s+/g, " ") }),
     ...(frame && { frame }),
-    words: neededIn(fields, "words", what),
+    text: neededIn(fields, "text", what),
     ...(recommendation && { recommendation }),
     ...(references.length > 0 && { references }),
   };

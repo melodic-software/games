@@ -6,7 +6,7 @@ import { privatePages } from "./private-parts.ts";
 const listener = `<script>
   globalThis.heard = [];
   globalThis.world = { isHeld: false };
-  globalThis.screenFeedback = { hold() { world.isHeld = true; return () => { world.isHeld = false; }; } };
+  globalThis.screenFeedback = { pause() { world.isHeld = true; return () => { world.isHeld = false; }; } };
   for (const type of ["keydown", "keypress", "keyup", "beforeinput", "input", "copy", "paste", "focusin", "focusout", "selectionchange", "pointerdown", "mousedown", "click"])
     addEventListener(type, (event) => event.isTrusted && heard.push(type + " " + (event.key ?? event.target?.localName ?? "window")), true);
 </script>`;

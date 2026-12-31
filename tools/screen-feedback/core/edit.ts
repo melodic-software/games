@@ -1,5 +1,5 @@
 import type { Comment, Reply } from "./generated/feedback-log.ts";
-import { withWords, wordsOf } from "./words.ts";
+import { textOf, withText } from "./text.ts";
 
 type Item = Comment | Reply;
 
@@ -16,10 +16,10 @@ export function contentOf(item: Item | undefined): string | undefined {
     item &&
     JSON.stringify([
       item["sf:status"],
-      withWords(item, wordsOf(item)).body,
+      withText(item, textOf(item)).body,
       marksOf(item),
       item.target.map((one) => typeof one === "object" && one.state),
-      item["sf:missing"],
+      item["sf:missingFiles"],
     ])
   );
 }

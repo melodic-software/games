@@ -41,8 +41,8 @@ async function drawWide(page: Page, person: Person): Promise<void> {
 suite("handles", { concurrency: 3 }, () => {
   test("a mark that is made larger over a callout names it", inBrowser, async () => {
     await using cleanUp = new AsyncDisposableStack();
-    const { page, person, explain, ask } = await stageAt(cleanUp, "/next");
-    await explain(about("h1", "Too large"));
+    const { page, person, showCallouts, ask } = await stageAt(cleanUp, "/next");
+    await showCallouts(about("h1", "Too large"));
     await person.sees("Too large");
     const [card] = (await seen(person)).cards;
     assert.ok(card);

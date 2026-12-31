@@ -9,7 +9,7 @@ export type ThemeChange =
   | { readonly act: "drop"; readonly name: string }
   | { readonly act: "give" };
 
-const mine = "person";
+const mine = "user";
 
 export function changeThemes(settings: OpenSettings, change: ThemeChange): string | undefined {
   switch (change.act) {

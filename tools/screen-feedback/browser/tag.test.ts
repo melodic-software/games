@@ -6,7 +6,7 @@ import { readTag } from "./tag.ts";
 test("each part of the script tag arrives in its field", () => {
   const written = {
     repository: "example/app",
-    target: "12",
+    issueNumber: "12",
     version: "3f2a91c",
     notice: "Only we read this.",
     textSize: "120",
@@ -14,21 +14,26 @@ test("each part of the script tag arrives in its field", () => {
     surface: "#000000",
   };
   assert.deepEqual(readTag(written), {
-    intake: { endpoint: "/v1/intake", repository: "example/app", target: 12 },
+    intake: { endpoint: "/v1/intake", repository: "example/app", kind: "issue", issueNumber: 12 },
     version: "3f2a91c",
     notice: "Only we read this.",
     settings: { textSize: 120, theme: "High contrast", surface: "#000000" },
   });
   const { intake } = readTag({ repository: "example/app", endpoint: "https://example.org/in" });
-  assert.deepEqual(intake, { endpoint: "https://example.org/in", repository: "example/app" });
+  assert.deepEqual(intake, {
+    endpoint: "https://example.org/in",
+    repository: "example/app",
+    kind: "new-issue",
+  });
 });
 
 test("a mistake in the script tag is an error that names it", () => {
   const right = { repository: "example/app" };
   for (const [written, says] of [
     [{}, /"repository" is missing/],
-    [{ ...right, target: "12a" }, /"target" is the number .*"12a"/],
+    [{ ...right, issueNumber: "12a" }, /"issue-number" is the number .*"12a"/],
     [{ ...right, repo: "x" }, /no setting "repo"/],
+    [{ ...right, target: "12" }, /no setting "target"/],
     [{ ...right, textSize: "7" }, /"textSize" cannot be 7/],
     [{ ...right, theme: "Neon" }, /"theme" cannot be "Neon".*Neutral, .*, High contrast\./],
   ] as const) {

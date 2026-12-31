@@ -91,6 +91,6 @@ test("a person gives the look to the repository", inBrowser, async () => {
   await person.sees("Light: ready-made");
   await person.pressByKeyboard("Give to the repository");
   await person.sees("The repository has this look now.");
-  const given = JSON.parse(readFileSync(join(folder, "screen-feedback.json"), "utf8"));
+  const given = JSON.parse(readFileSync(join(folder, ".screen-feedback", "settings.json"), "utf8"));
   assert.deepEqual(given, { theme: "Light" });
 });

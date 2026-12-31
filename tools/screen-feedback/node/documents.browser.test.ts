@@ -255,7 +255,7 @@ test(
     await person.write("Still");
     await page.keyboard.press("Enter");
     await person.sees("Not sent");
-    await run(["listen", "--for", "1"]);
+    await run(["listen", "--timeout", "1"]);
     const driver = await page.context().newCDPSession(page);
     await driver.send("Performance.enable");
     const spent = async (): Promise<{ drawn: number; seconds: number }> => {

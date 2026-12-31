@@ -40,9 +40,10 @@ function asValue([name, rule]: Rules[number], settings: Settings, page: PageSeen
     return { ...about, kind: "color", start: shown(start), now: shown(now) } as Value;
   }
   const all = "oneOf" in rule ? rule.oneOf : [];
-  const options = all.map((one) => one.const);
+  const options = all.map((one) => String(one.const));
   const optionWords = all.map((one) => one.title);
-  return { ...about, kind: "choice", options, optionWords } as Value;
+  const texts = { start: String(start), now: String(now) };
+  return { ...about, ...texts, kind: "choice", options, optionWords } as Value;
 }
 
 interface Given {
@@ -65,7 +66,12 @@ export function valueRows({ subject, rules, desk, takeBack, takenBack }: Given) 
   let rows: readonly Row[] = [];
   let isHearing = false;
 
-  const isMine = (name: SettingName): boolean => shown?.from[name] === "person";
+  function optionOf(id: string, next: unknown): unknown {
+    const [, rule] = rules.find(([name]) => name === id) ?? [];
+    const all = rule && "oneOf" in rule ? rule.oneOf : [];
+    return all.find((one) => String(one.const) === next)?.const ?? next;
+  }
+  const isMine = (name: SettingName): boolean => shown?.from[name] === "user";
   const set = async (name: SettingName, value: unknown): Promise<void> => {
     try {
       await session.set(name, value);
@@ -86,7 +92,7 @@ export function valueRows({ subject, rules, desk, takeBack, takenBack }: Given) 
       show();
       const next = from.now(spot);
       if (!isHearing && next !== given?.values[spot.id]?.now) {
-        void set(spot.id as SettingName, next);
+        void set(spot.id as SettingName, optionOf(spot.id, next));
       }
     }
   }

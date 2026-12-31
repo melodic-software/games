@@ -17,6 +17,7 @@ import {
   nameOfTool,
   type ToolInPage,
 } from "../core/wire.ts";
+import type { AdapterHere } from "./adapters/hear-adapter.ts";
 import { openDesk } from "./desk/desk.ts";
 import { bytesOf, openHost } from "./desk/host.ts";
 import { keepFocus } from "./desk/keep-focus.ts";
@@ -29,7 +30,6 @@ import { latestOnly } from "./latest-only.ts";
 import { calloutsOf, frameOfEditor, frameTo, marksIn, placesOfCallouts } from "./marks-here.ts";
 import { noOwnThings, type OwnThings, openOwnThings } from "./own-things.ts";
 import type { PictureWanted } from "./picture/page-picture.ts";
-import type { PlaceHere } from "./places/hear-place.ts";
 import { ignoreSecondTap, type Opening } from "./second-tap.ts";
 import type { CalloutsOnPage, Slice, View } from "./slice.ts";
 import { watchActions } from "./surface/actions.ts";
@@ -60,9 +60,9 @@ export interface SessionOfPage extends DocumentSession {
 }
 export interface Ways {
   session(around: Around): SessionOfPage;
-  readonly place: PlaceHere;
+  readonly adapter: AdapterHere;
   readonly slices: readonly Slice[];
-  readonly isAnswered: boolean;
+  readonly hasReplies: boolean;
   readonly hasRepository: boolean;
   readonly marksFrames: boolean;
   readonly settingsOfNoUse: readonly SettingName[];
@@ -117,18 +117,18 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
   const hiding = openHiding(signal);
   const door = openDoor();
   const session = ways.session({ isLate: door.isLate, connected, framed });
-  const { place, marksFrames, settingsOfNoUse } = ways;
+  const { adapter, marksFrames, settingsOfNoUse } = ways;
   const tools = toolsIn(ways.slices);
   const firstTool = tools[0].name;
   const host = openHost(look, signal, removed);
   let own: OwnThings = noOwnThings;
   const nodeOfCallout: CalloutsOnPage["nodeOf"] = (id) => callouts?.nodeOf(id);
-  const finder = openFinder((source, selectors) => own.find(source, selectors), place.things);
+  const finder = openFinder((source, selectors) => own.find(source, selectors), adapter.objects);
   const passing = { host: host.host, finder, session };
   const pictures = openPictures({
     ...ways,
     takePicture: (withMarks) => session.takePicture({ root: host.root, withMarks }),
-    isAutomatic: () => settingsNow().screenshots === "automatic",
+    isAutomatic: () => settingsNow().screenshots === "auto",
     host: host.host,
     details: detailsNow,
     signal,
@@ -153,7 +153,7 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
   const pointing = openPointer({
     ...passing,
     own,
-    things: place.things,
+    things: adapter.objects,
     tools,
     marksFrames,
     commentAt: (point) => marks.commentAt(point),
@@ -222,7 +222,7 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
   const settingsNow = (): Values => view?.settings.now ?? valuesAtStart;
   function detailsNow(joined: Comment | undefined): Details {
     const recent = known?.sessionState.recent ?? nothingRecent;
-    const noUse = Object.fromEntries(settingsOfNoUse.map((name) => [name, "off"]));
+    const noUse = Object.fromEntries(settingsOfNoUse.map((name) => [name, false]));
     const settings = { ...settingsNow(), ...noUse };
     return detailsFor(joined, { settings, recent, browser: browserNow(zoom) });
   }
@@ -261,8 +261,8 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
     const comments = knownComments({ state, ...others });
     const shown = { ...others, state, comments, places, isDisconnected };
     view = { ...shown, ...(active !== undefined && !isDisconnected && { tool: active }) };
-    const mayPause = view.settings.now.pause === "on";
-    place.hold(mayPause && isBusy(view));
+    const mayPause = view.settings.now.pause;
+    adapter.pause(mayPause && isBusy(view));
     holdMotion(mayPause && view.tool !== undefined, isFirst);
     theme?.set(view.settings.now);
     pointing.show(view);
@@ -292,7 +292,7 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
     }
   }
   async function passMoved(all: readonly MovedMark[]): Promise<void> {
-    await Promise.all(all.map((one) => session.passMoved({ ...one, windowWidth: innerWidth })));
+    await Promise.all(all.map((one) => session.passMoved({ ...one, viewportWidth: innerWidth })));
   }
   function goTo(target: string): void {
     void marks.goTo(target);
@@ -353,7 +353,7 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
       default:
         known &&= knownAfter(known, push);
     }
-    show(push.type === "fact" && push.fact.type === "explained");
+    show(push.type === "event" && push.event.type === "callouts-replaced");
   }
 
   function describeThings(all: readonly Selectors[], patience: number): Promise<Described> {
@@ -401,7 +401,7 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
   function leave(): LeftBehind | undefined {
     const last = hasShown && desk ? desk.drafts.leftBehind() : left;
     Reflect.deleteProperty(globalThis, nameOfTool);
-    place.hold(false);
+    adapter.pause(false);
     if (view) {
       pointing.show({});
     }

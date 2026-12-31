@@ -57,10 +57,10 @@
     "screenshots": {
       "title": "Screenshots",
       "description": "Automatic: with each comment. On request: only the ones you take.",
-      "default": "automatic",
+      "default": "auto",
       "oneOf": [
         {
-          "const": "automatic",
+          "const": "auto",
           "title": "Automatic"
         },
         {
@@ -106,36 +106,36 @@
     "pause": {
       "title": "Pause motion",
       "description": "Animations and videos of the page stand still while you mark.",
-      "default": "on",
-      "oneOf": [{ "const": "on", "title": "On" }, { "const": "off", "title": "Off" }]
+      "default": true,
+      "oneOf": [{ "const": true, "title": "On" }, { "const": false, "title": "Off" }]
     },
     "actions": {
       "title": "Last actions",
       "x-group": "Technical details",
       "description": "What you clicked and opened. Never what you typed.",
-      "default": "on",
-      "oneOf": [{ "const": "on", "title": "On" }, { "const": "off", "title": "Off" }]
+      "default": true,
+      "oneOf": [{ "const": true, "title": "On" }, { "const": false, "title": "Off" }]
     },
     "pageErrors": {
       "title": "Page errors",
       "x-group": "Technical details",
       "description": "Errors that the page reported.",
-      "default": "on",
-      "oneOf": [{ "const": "on", "title": "On" }, { "const": "off", "title": "Off" }]
+      "default": true,
+      "oneOf": [{ "const": true, "title": "On" }, { "const": false, "title": "Off" }]
     },
     "failedRequests": {
       "title": "Failed requests",
       "x-group": "Technical details",
       "description": "Address, method and status. Never the content.",
-      "default": "on",
-      "oneOf": [{ "const": "on", "title": "On" }, { "const": "off", "title": "Off" }]
+      "default": true,
+      "oneOf": [{ "const": true, "title": "On" }, { "const": false, "title": "Off" }]
     },
     "browser": {
       "title": "Browser",
       "x-group": "Technical details",
       "description": "Its name, language, colors and zoom.",
-      "default": "on",
-      "oneOf": [{ "const": "on", "title": "On" }, { "const": "off", "title": "Off" }]
+      "default": true,
+      "oneOf": [{ "const": true, "title": "On" }, { "const": false, "title": "Off" }]
     }
   }
 }

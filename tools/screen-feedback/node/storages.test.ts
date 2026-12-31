@@ -4,7 +4,10 @@ import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync, rmSync, statSync, utimesSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { after, mock, test } from "node:test";
+
+import { openDB } from "idb";
 
 import { indexedDbStorage } from "../browser/storage/indexed-db.ts";
 import { withFallback } from "../browser/storage/with-fallback.ts";
@@ -17,7 +20,7 @@ import { memoryStorage } from "../core/memory-storage.ts";
 import { randomRuns } from "./conformance/random-runs.ts";
 import { sessionSuite } from "./conformance/session.ts";
 import { type Opens, oldFilesSuite, piecesOf, storageSuite } from "./conformance/storage.ts";
-import { folderStorage, StoreInUse } from "./folder-storage.ts";
+import { folderStorage, StoreInUse, UnknownVersion } from "./folder-storage.ts";
 
 const cleanUp = new AsyncDisposableStack();
 after(() => cleanUp.disposeAsync());
@@ -147,27 +150,58 @@ test("a window learns that another one has cleared the history", async () => {
     await person.send([id(number)]);
   }
   await agent.read();
-  assert.equal(shown().facts.length, 2);
+  assert.equal(shown().events.length, 2);
   await person.clear();
   await person.keep(comment(3, "Slow"));
   await person.send([id(3)]);
-  const { facts } = await agent.read();
-  assert.deepEqual(facts, shown().facts);
+  const { events } = await agent.read();
+  assert.deepEqual(events, shown().events);
   assert.equal(agent.waiting().length, 1);
 });
 
 test("a write that cannot be finished stores nothing", async () => {
   using storage = folderStorage(newPath());
-  const fact = sent(10, comment(1, "Wider"));
-  const cannotBeWritten = { ...fact, toJSON: () => assert.fail() };
-  await assert.rejects(storage.append([fact, cannotBeWritten]));
-  assert.deepEqual((await storage.load()).facts, []);
-  await storage.append([fact]);
-  assert.deepEqual((await storage.load()).facts, [fact]);
+  const event = sent(10, comment(1, "Wider"));
+  const cannotBeWritten = { ...event, toJSON: () => assert.fail() };
+  await assert.rejects(storage.append([event, cannotBeWritten]));
+  assert.deepEqual((await storage.load()).events, []);
+  await storage.append([event]);
+  assert.deepEqual((await storage.load()).events, [event]);
 });
 
 test("two programs never write to one store", () => {
   const path = newPath();
   using _first = folderStorage(path);
   assert.throws(() => folderStorage(path), StoreInUse);
+});
+
+test("a store of a version that this tool does not know is refused by name, and stays as it is", () => {
+  for (const [version, table] of [
+    [0, "CREATE TABLE facts (fact TEXT NOT NULL) STRICT"],
+    [2, "CREATE TABLE events (event TEXT NOT NULL, page TEXT) STRICT"],
+  ] as const) {
+    const path = newPath();
+    const database = new DatabaseSync(path);
+    database.exec(`${table}; PRAGMA user_version = ${version}`);
+    database.close();
+    const written = readFileSync(path);
+    assert.throws(
+      () => folderStorage(path),
+      (error: Error) =>
+        error instanceof UnknownVersion &&
+        error.message.includes(`a store of version ${version}. This tool knows version 1.`),
+    );
+    assert.deepEqual(readFileSync(path), written);
+  }
+});
+
+test("a database in the browser that a newer tool wrote is refused, and stays as it is", async () => {
+  const name = "database of a newer tool";
+  const newer = await openDB(name, 2, {
+    upgrade: (created) => void created.createObjectStore("events"),
+  });
+  newer.close();
+  await assert.rejects(indexedDbStorage(name), { name: "VersionError" });
+  const known = await indexedDB.databases();
+  assert.equal(known.find((one) => one.name === name)?.version, 2);
 });

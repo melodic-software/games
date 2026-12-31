@@ -15,7 +15,7 @@ export const versionJourney: Journey = {
     await person.mark(thing.x, thing.y);
     await person.write("Too small");
     await person.seesNoKey("Load");
-    await run(["changed"]);
+    await run(["reload"]);
     await person.sees(notice);
     assert.ok((await person.hears()).some((words) => words.startsWith(notice)));
     await person.write(" on a phone");
@@ -29,7 +29,7 @@ export const versionJourney: Journey = {
 
     await mark();
     await run(["set", "reload", "auto"]);
-    await run(["changed"]);
+    await run(["reload"]);
     await person.sees(notice);
     await person.write(", and dark");
     assert.equal(await isSamePage(), true, "it waits while something is written");

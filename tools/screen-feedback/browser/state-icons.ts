@@ -51,7 +51,7 @@ const ofAgent: Readonly<Record<AgentNow["is"] | "disconnected", IconName | OwnIc
   offline: { name: "offline", lines: `${available.lines}M3 13 13 3` },
 };
 export type DeliveryNow =
-  | Exclude<Arrival["is"], "taken">
+  | Exclude<Arrival["status"], "accepted">
   | "ready"
   | "sending"
   | "unsent"

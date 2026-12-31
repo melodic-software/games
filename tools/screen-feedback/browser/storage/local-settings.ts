@@ -40,16 +40,16 @@ function keepTexts(name: string, ...more: readonly string[]): void {
 
 export const localSettings = (repository: Given): SettingsPlace => ({
   read() {
-    const person = readKey(key, isRecord);
+    const user = readKey(key, isRecord);
     const texts = readKey(keyOfThemes, areTexts);
     const themes = (texts.found ?? []).map((text, at) =>
       readTheme(text, `"${keyOfThemes}" in this browser, number ${at + 1}`),
     );
     return {
-      given: { repository, person: person.found ?? {} },
-      themes: themes.flatMap(({ theme }) => (theme ? [{ ...theme, from: "person" }] : [])),
+      given: { repository, user: user.found ?? {} },
+      themes: themes.flatMap(({ theme }) => (theme ? [{ ...theme, from: "user" }] : [])),
       mistakes: [
-        ...person.mistakes,
+        ...user.mistakes,
         ...texts.mistakes,
         ...themes.flatMap(({ mistakes = [] }) => mistakes),
       ],

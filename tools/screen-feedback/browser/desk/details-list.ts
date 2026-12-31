@@ -129,9 +129,9 @@ function linesOf(details: Details, name: DetailName): Line[] {
         .toReversed();
     case "failedRequests":
       return (details.failedRequests ?? [])
-        .map(({ at, method, address, status }) => ({
+        .map(({ at, method, url, status }) => ({
           at,
-          words: `${method} ${nameOfPage(address)} ${status ?? word("details.noAnswer")}`,
+          words: `${method} ${nameOfPage(url)} ${status ?? word("details.noAnswer")}`,
         }))
         .toReversed();
     case "browser":
@@ -155,7 +155,7 @@ function browserInWords(browser: Details["browser"]): Line[] {
 function actionInWords(action: Action): string {
   switch (action.action) {
     case "open":
-      return word("details.open", { address: nameOfPage(action.address) });
+      return word("details.open", { url: nameOfPage(action.url) });
     case "click":
       return word("details.click", { name: nameOfThing(action.on) });
     case "type":

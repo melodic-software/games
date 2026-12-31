@@ -29,7 +29,7 @@ export const aboutThemes = {
 const fromWhom = {
   tool: "themes.fromTool",
   repository: "themes.fromRepository",
-  person: "themes.fromPerson",
+  user: "themes.fromUser",
 } as const;
 const titleOf = (name: ContrastFault["front"]): string => rulesOfLook[name].title;
 const roundedDown = (ratio: number): string => (Math.floor(ratio * 10) / 10).toFixed(1);
@@ -173,7 +173,7 @@ export const themes: PanelSlice<"set" | "changeThemes"> = (desk) => {
     return [
       { words: word("themes.duplicate"), choose: () => void duplicate() },
       { words: word("themes.export"), choose: () => void exportFile() },
-      ...(theme.from === "person"
+      ...(theme.from === "user"
         ? [
             { words: word("themes.rename"), choose: rename },
             { words: word("themes.delete"), choose: () => void drop(theme) },
@@ -203,7 +203,7 @@ export const themes: PanelSlice<"set" | "changeThemes"> = (desk) => {
   }
   function drawAbout({ now, from }: Settings, page: PageSeen): void {
     const found = contrastFaults(page, now);
-    const count = lookNames.filter((name) => from[name] === "person").length;
+    const count = lookNames.filter((name) => from[name] === "user").length;
     const parts = [
       word(fromWhom[themeNamed(now.theme)?.from ?? "tool"], { name: now.theme }),
       ...(count > 0 ? [word("themes.changes", { count })] : []),

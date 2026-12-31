@@ -13,7 +13,7 @@ export function answerSettings(settings: OpenSettings, request: AboutSettings): 
   const notes: string[] = [];
   if (request.word === "set") {
     try {
-      const kept = settings.set(request.in, request.name, request.value);
+      const kept = settings.set(request.scope, request.name, request.value);
       if (kept !== undefined) {
         notes.push(`What was changed on the theme before is kept as the theme "${kept}".`);
       }
@@ -27,7 +27,7 @@ export function answerSettings(settings: OpenSettings, request: AboutSettings): 
   const { now, from, themes } = settings.now();
   const mistakes = settings.mistakes();
   const isCovered = ([name]: (typeof wanted)[number]): boolean =>
-    request.word === "set" && request.value !== undefined && from[name] !== request.in;
+    request.word === "set" && request.value !== undefined && from[name] !== request.scope;
   if (wanted.some(isCovered)) {
     notes.push(
       "It is kept, but does not show here: the person has set something else, and that wins.",

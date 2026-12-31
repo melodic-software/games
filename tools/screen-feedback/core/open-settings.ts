@@ -213,7 +213,7 @@ export function openSettings(place: SettingsPlace) {
           throw new NotSet(`There is no theme "${look.theme}".`);
         }
         const changes = toShow(said, "repository", { theme, look });
-        if (theme.from === "person") {
+        if (theme.from === "user") {
           keepBoth("repository", theme, changes);
         } else {
           place.keep("repository", changes);

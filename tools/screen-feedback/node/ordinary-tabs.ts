@@ -71,7 +71,7 @@ export function ordinaryTabs({ openTab, changed }: Given) {
 
   return {
     count: (): number => pages.size,
-    address: (): string | undefined => [...pages.values()].at(-1),
+    url: (): string | undefined => [...pages.values()].at(-1),
     async serve(incoming: IncomingMessage, outgoing: ServerResponse): Promise<void> {
       const { searchParams } = new URL(incoming.url ?? "", "http://session.invalid");
       const person = personIn(searchParams.get("tab") ?? "");

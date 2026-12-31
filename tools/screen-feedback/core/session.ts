@@ -1,5 +1,5 @@
 import { pageOf } from "./about.ts";
-import { newAnswer, newBatch, type Some, timeNow } from "./annotation.ts";
+import { newAgentReply, newBatch, type Some, timeNow } from "./annotation.ts";
 import { newCallout } from "./callout.ts";
 import { changeThemes } from "./change-themes.ts";
 import type {
@@ -13,10 +13,10 @@ import type {
 } from "./contracts.ts";
 import { contentOf, type Edit, isKnownTo, whatIsNewer } from "./edit.ts";
 import { filesOf } from "./files.ts";
-import type { Callout, Comment, Fact, Reply } from "./generated/feedback-log.ts";
+import type { Callout, Comment, LogEvent, Reply } from "./generated/feedback-log.ts";
 import { limits } from "./limits.ts";
 import {
-  batchToAnswer,
+  batchToReplyTo,
   emptyState,
   isSent,
   merge,
@@ -46,8 +46,8 @@ export async function openSession(
   readonly agent: AgentSession;
 }> {
   const stored = await storage.load();
-  let facts = stored.facts;
-  let state = merge(emptyState, facts);
+  let events = stored.events;
+  let state = merge(emptyState, events);
   let { numberedComments } = stored;
   const unsent = new Map(stored.unsent.map((item) => [item.id, item]));
   let presence: Presence = { isListening: false, lastHeard: timeNow() };
@@ -85,18 +85,18 @@ export async function openSession(
     tell({ type: "presence", presence });
   }
 
-  async function add(given: readonly Fact[]): Promise<readonly Fact[]> {
+  async function add(given: readonly LogEvent[]): Promise<readonly LogEvent[]> {
     const { state: next, added } = mergeNew(state, given);
     if (added.length > 0) {
       await storage.append(added);
       state = next;
-      facts = [...facts, ...added];
+      events = [...events, ...added];
     }
     return added;
   }
-  async function record(...given: Some<Fact>): Promise<void> {
-    for (const fact of await add(given)) {
-      tell({ type: "fact", fact });
+  async function record(...given: Some<LogEvent>): Promise<void> {
+    for (const event of await add(given)) {
+      tell({ type: "event", event: event });
     }
     offerBatches();
   }
@@ -117,13 +117,13 @@ export async function openSession(
     }
   }
   function takeIn(news: Stored): void {
-    const [first] = facts;
-    const isCleared = first !== undefined && !isSame(first, news.facts[0]);
-    const added = isCleared ? [] : news.facts.slice(facts.length);
+    const [first] = events;
+    const isCleared = first !== undefined && !isSame(first, news.events[0]);
+    const added = isCleared ? [] : news.events.slice(events.length);
     const named = isCleared ? [] : news.numberedComments.slice(numberedComments.length);
-    ({ facts, numberedComments } = news);
+    ({ events, numberedComments } = news);
     if (isCleared) {
-      state = merge(emptyState, facts);
+      state = merge(emptyState, events);
       tellReplaced();
     } else {
       state = merge(state, added);
@@ -132,8 +132,8 @@ export async function openSession(
       tell({ type: "numbered", numbered });
     }
     takeInUnsent(news.unsent);
-    for (const fact of added) {
-      tell({ type: "fact", fact });
+    for (const event of added) {
+      tell({ type: "event", event: event });
     }
     const kept = new Set(news.unsent.map(({ id }) => id));
     for (const id of [...unsent.keys()].filter((one) => !kept.has(one))) {
@@ -201,13 +201,13 @@ export async function openSession(
     }
   }
 
-  function batchesOf([first, ...rest]: Some<Comment | Reply>): Some<Fact> {
+  function batchesOf([first, ...rest]: Some<Comment | Reply>): Some<LogEvent> {
     const begun = Date.parse(timeAfter(state.latest));
-    const sent = (items: Some<Comment | Reply>, after: number): Fact => ({
+    const sent = (items: Some<Comment | Reply>, after: number): LogEvent => ({
       type: "sent",
       batch: newBatch(items, new Date(begun + after).toISOString()),
     });
-    const batches: Some<Fact> = [sent([first, ...rest.splice(0, itemsInBatch - 1)], 0)];
+    const batches: Some<LogEvent> = [sent([first, ...rest.splice(0, itemsInBatch - 1)], 0)];
     for (let next = rest.shift(); next; next = rest.shift()) {
       batches.push(sent([next, ...rest.splice(0, itemsInBatch - 1)], batches.length));
     }
@@ -237,11 +237,11 @@ export async function openSession(
     refuseUnsent((item) => state.threads.has(threadIdOf(item)));
     await storage.clearLog();
     state = emptyState;
-    facts = [];
+    events = [];
     tellReplaced();
   }
   function tellReplaced(): void {
-    tell({ type: "replaced", facts, numberedComments });
+    tell({ type: "replaced", events, numberedComments });
   }
 
   async function numberSent(): Promise<void> {
@@ -265,7 +265,7 @@ export async function openSession(
 
   const said =
     keepsFiles === "always"
-      ? facts.flatMap((fact) => (fact.type === "sent" ? fact.batch.first.items : []))
+      ? events.flatMap((event) => (event.type === "sent" ? event.batch.first.items : []))
       : waitingBatches(state).flatMap(({ items }) => items);
   await storage.keepOnlyFiles(new Set([...said, ...unsent.values()].flatMap(filesOf)));
 
@@ -289,7 +289,7 @@ export async function openSession(
         setUnsaved: tab.setUnsaved,
         useTool: tab.useTool,
         tellHappened(happened) {
-          if (settings.now().now[happened.name] === "on") {
+          if (settings.now().now[happened.name]) {
             tab.tellHappened(happened);
           }
         },
@@ -301,11 +301,11 @@ export async function openSession(
         passPlaces: tab.passPlaces,
         goTo: tab.goTo,
         openComment: tab.openComment,
-        set: async (name, value) => settings.set("person", name, value),
+        set: async (name, value) => settings.set("user", name, value),
         changeThemes: async (change) => changeThemes(settings, change),
         open: (hear, signal) =>
           tab.open(hear, signal, {
-            facts,
+            events: events,
             unsent: [...unsent.values()],
             numberedComments,
             presence,
@@ -336,7 +336,7 @@ export async function openSession(
       opens: () => agentWasHere(presence.step),
       read: () =>
         inOrder(async () => ({
-          facts,
+          events,
           numberedComments,
           unsentCount: unsent.size,
           isEditorOpen: [...tabs].some((tab) => tab.isEditorOpen()),
@@ -367,32 +367,32 @@ export async function openSession(
           await record({ type: "acknowledged", batch, at: timeAfter(state.latest) });
           agentWasHere();
         }),
-      work: (words) => inOrder(async () => agentWasHere({ words, at: timeNow() })),
-      answer: ([first, ...rest]) =>
+      tellProgress: (words) => inOrder(async () => agentWasHere({ text: words, at: timeNow() })),
+      reply: ([first, ...rest]) =>
         inOrder(async () => {
           let { latest } = state;
-          const answered = (given: typeof first): Fact => {
+          const answered = (given: typeof first): LogEvent => {
             latest = timeAfter(latest);
             return {
-              type: "answered",
-              batch: batchToAnswer(state, given.comment),
-              answer: newAnswer(given, latest),
+              type: "replied",
+              batch: batchToReplyTo(state, given.comment),
+              reply: newAgentReply(given, latest),
             };
           };
           await record(answered(first), ...rest.map(answered));
           agentWasHere();
         }),
-      async explain(page, given) {
+      async showCallouts(page, given) {
         let callouts: Callout[] = [];
         await inOrder(async () => {
           const at = timeAfter(state.latest);
           callouts = given.map((one) => newCallout(one, page, at));
-          await record({ type: "explained", page, at, callouts });
+          await record({ type: "callouts-replaced", page, at, callouts });
           agentWasHere(presence.step);
         });
         return callouts;
       },
-      changed() {
+      tellNewVersion() {
         for (const tab of tabs) {
           tab.changed();
         }

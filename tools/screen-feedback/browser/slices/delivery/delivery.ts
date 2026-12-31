@@ -17,10 +17,10 @@ const timeOf = (time: string): string =>
 
 interface Given {
   readonly notice: string;
-  readonly goal: string;
+  readonly destination: string;
 }
 
-export function delivery({ notice, goal }: Given) {
+export function delivery({ notice, destination }: Given) {
   const picture = make("span", { class: "presence-icon" });
   const head = make("span", {});
   const more = make("span", { class: "presence-more" });
@@ -30,7 +30,7 @@ export function delivery({ notice, goal }: Given) {
     picture,
     make("span", { class: "presence-says whole" }, head, more),
   );
-  const place = make("p", { class: "goal" }, word("delivery.goal", { place: goal }));
+  const place = make("p", { class: "destination" }, word("delivery.destination", { destination }));
   let now: Deliveries = { isSending: false, refused: [], incomplete: [] };
   const warn = warnOfLoss();
   let isKept = true;
@@ -53,7 +53,7 @@ export function delivery({ notice, goal }: Given) {
       return "sending";
     }
     if (now.trouble) {
-      return now.trouble.is;
+      return now.trouble.status;
     }
     if (now.refused.length > 0) {
       return "refused";
@@ -70,17 +70,17 @@ export function delivery({ notice, goal }: Given) {
     return isKept ? "ready" : "notKept";
   }
   function moreOfTrouble(trouble: NonNullable<Deliveries["trouble"]>): string {
-    if (trouble.is === "full" && trouble.until !== undefined) {
-      const given = { time: timeOf(trouble.until) };
+    if (trouble.status === "rate-limited" && trouble.retryAfter !== undefined) {
+      const given = { time: timeOf(trouble.retryAfter) };
       return isKept
-        ? word("delivery.full.until", given)
-        : word("delivery.full.until.notKept", given);
+        ? word("delivery.rate-limited.until", given)
+        : word("delivery.rate-limited.until.notKept", given);
     }
-    return word(`delivery.${trouble.is}.${isKept ? "more" : "notKept"}`);
+    return word(`delivery.${trouble.status}.${isKept ? "more" : "notKept"}`);
   }
   function wordsOf(shown: DeliveryNow): readonly [string, string] {
     if (now.trouble && !now.isSending) {
-      return [word(`delivery.${now.trouble.is}`), moreOfTrouble(now.trouble)];
+      return [word(`delivery.${now.trouble.status}`), moreOfTrouble(now.trouble)];
     }
     switch (shown) {
       case "sending":
@@ -105,7 +105,7 @@ export function delivery({ notice, goal }: Given) {
   }
   const aboutKeeping = (): string => (isKept ? "" : word("delivery.notKept"));
   const aboutPictures = (): string =>
-    view?.settings.now.screenshots === "automatic" ? word("delivery.picture") : "";
+    view?.settings.now.screenshots === "auto" ? word("delivery.picture") : "";
   function isAtRisk(): boolean {
     const isUnsent = view && (view.unsent.length > 0 || waitingBatches(view.state).length > 0);
     return drafts?.areAtRisk() === true || (!isKept && isUnsent === true);
@@ -121,7 +121,7 @@ export function delivery({ notice, goal }: Given) {
     say(head, words);
     say(more, about);
     if (again) {
-      const goesOn = now.trouble?.is === "full" && now.trouble.until !== undefined;
+      const goesOn = now.trouble?.status === "rate-limited" && now.trouble.retryAfter !== undefined;
       again.hidden = now.isSending || goesOn || !(now.trouble || now.refused.length > 0);
     }
   }

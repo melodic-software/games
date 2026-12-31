@@ -30,7 +30,7 @@ export function passMark(
       gesture,
       ...where,
       path: look?.path ?? "",
-      window: { width: innerWidth, height: innerHeight },
+      viewport: { width: innerWidth, height: innerHeight },
     });
   }
   return where !== undefined;

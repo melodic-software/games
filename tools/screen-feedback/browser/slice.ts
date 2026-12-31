@@ -76,7 +76,7 @@ export interface Drafts {
 export type PictureKind = "mark" | "area" | "page";
 interface PanelCalls extends ViewCalls, RecordCalls, Pick<DocumentSession, "used"> {}
 export interface Desk<Call extends keyof PanelCalls = keyof PanelCalls> {
-  readonly screen: { wear(address: string): void };
+  readonly screen: { wear(url: string): void };
   readonly session: Pick<PanelCalls, Call>;
   readonly drafts: Drafts;
   readonly files: Files;
@@ -88,7 +88,7 @@ export interface Desk<Call extends keyof PanelCalls = keyof PanelCalls> {
   readonly firstTool: Tool["name"];
   explain(error: unknown): string;
   pageSeen(): PageSeen;
-  readonly isAnswered: boolean;
+  readonly hasReplies: boolean;
   readonly hasRepository: boolean;
   readonly settingsOfNoUse: readonly SettingName[];
   readonly fileLimits: FileLimits | PictureLimits;

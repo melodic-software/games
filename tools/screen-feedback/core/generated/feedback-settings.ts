@@ -200,7 +200,7 @@ type AltShiftK = "Alt+Shift+K";
  * Automatic: with each comment. On request: only the ones you take.
  */
 type Screenshots = Automatic | OnRequest;
-type Automatic = "automatic";
+type Automatic = "auto";
 type OnRequest = "on-request";
 /**
  * Open: of what is not finished. A new comment shows hidden ones again.
@@ -219,32 +219,32 @@ type Loads = "auto";
  * Animations and videos of the page stand still while you mark.
  */
 type PauseMotion = On | Off;
-type On = "on";
-type Off = "off";
+type On = true;
+type Off = false;
 /**
  * What you clicked and opened. Never what you typed.
  */
 type LastActions = On1 | Off1;
-type On1 = "on";
-type Off1 = "off";
+type On1 = true;
+type Off1 = false;
 /**
  * Errors that the page reported.
  */
 type PageErrors = On2 | Off2;
-type On2 = "on";
-type Off2 = "off";
+type On2 = true;
+type Off2 = false;
 /**
  * Address, method and status. Never the content.
  */
 type FailedRequests = On3 | Off3;
-type On3 = "on";
-type Off3 = "off";
+type On3 = true;
+type Off3 = false;
 /**
  * Its name, language, colors and zoom.
  */
 type Browser = On4 | Off4;
-type On4 = "on";
-type Off4 = "off";
+type On4 = true;
+type Off4 = false;
 
 interface Look {
   palette?: ColorsFrom;

@@ -40,7 +40,8 @@ settingsPlaceSuite("in memory", () => {
 
 function openIn(t: TestContext, begin: (path: string) => void = () => undefined) {
   const folder = newFolder(t);
-  const path = join(folder, "screen-feedback.json");
+  const path = join(folder, ".screen-feedback", "settings.json");
+  mkdirSync(dirname(path));
   begin(path);
   const files = settingsFiles(folder);
   return { files, settings: openSettings(files), path };
@@ -53,7 +54,7 @@ test("a file in the middle of an edit changes nothing, and is not written over",
   writeFileSync(path, half);
   settings.readAgain();
   assert.equal(settings.now().now.font, "page");
-  assert.match(settings.mistakes().join(), /screen-feedback\.json is not an object in JSON/);
+  assert.match(settings.mistakes().join(), /settings\.json is not an object in JSON/);
   assert.throws(() => settings.set("repository", "textSize", 120), /Correct it first/);
   assert.equal(readFileSync(path, "utf8"), half);
 });
@@ -111,17 +112,17 @@ test("a file that is a link stays one, and what it leads to is written", (t) => 
 
 function openThemes(t: TestContext) {
   const { path, ...others } = openIn(t);
-  const ofPerson = join(process.env.XDG_CONFIG_HOME ?? "", "screen-feedback", "themes");
-  const ofRepository = join(dirname(path), "screen-feedback-themes");
+  const ofUser = join(process.env.XDG_CONFIG_HOME ?? "", "screen-feedback", "themes");
+  const ofRepository = join(dirname(path), "themes");
   return {
     ...others,
-    ofPerson,
+    ofUser,
     ofRepository,
-    write(name: string, theme: unknown, folder = ofPerson): void {
+    write(name: string, theme: unknown, folder = ofUser): void {
       mkdirSync(folder, { recursive: true });
       writeFileSync(join(folder, name), typeof theme === "string" ? theme : JSON.stringify(theme));
     },
-    read: (name: string): unknown => JSON.parse(readFileSync(join(ofPerson, name), "utf8")),
+    read: (name: string): unknown => JSON.parse(readFileSync(join(ofUser, name), "utf8")),
   };
 }
 const themesOf = ({ now }: Pick<ReturnType<typeof openSettings>, "now">): string[] =>
@@ -130,14 +131,14 @@ const themesOf = ({ now }: Pick<ReturnType<typeof openSettings>, "now">): string
     .map(({ name, from }) => `${name} of ${from}`);
 
 test("a new theme gets a file named after it, and never takes the file of another", (t) => {
-  const { settings, write, read, ofPerson } = openThemes(t);
+  const { settings, write, read, ofUser } = openThemes(t);
   const [other, broken] = [{ name: "Other", values: {} }, "{ broken"];
   write("neon-light.json", other);
   write("neon-light-2.json", broken);
   for (const name of ["Neon & light", "!!", "Über 2"]) {
-    settings.keepTheme("person", { name, values: {} });
+    settings.keepTheme("user", { name, values: {} });
   }
-  assert.deepEqual(readdirSync(ofPerson).toSorted(), [
+  assert.deepEqual(readdirSync(ofUser).toSorted(), [
     "neon-light-2.json",
     "neon-light-3.json",
     "neon-light.json",
@@ -145,14 +146,14 @@ test("a new theme gets a file named after it, and never takes the file of anothe
     "über-2.json",
   ]);
   assert.deepEqual(read("neon-light.json"), other);
-  assert.equal(readFileSync(join(ofPerson, "neon-light-2.json"), "utf8"), broken);
+  assert.equal(readFileSync(join(ofUser, "neon-light-2.json"), "utf8"), broken);
 });
 
 test("the name in the file counts, and the theme is written back into that file", (t) => {
-  const { settings, write, read, ofPerson } = openThemes(t);
+  const { settings, write, read, ofUser } = openThemes(t);
   write("a.json", { name: "Neon", values: {} });
-  settings.keepTheme("person", { name: "Neon", values: { corners: 9 } });
-  assert.deepEqual(readdirSync(ofPerson), ["a.json"]);
+  settings.keepTheme("user", { name: "Neon", values: { corners: 9 } });
+  assert.deepEqual(readdirSync(ofUser), ["a.json"]);
   assert.deepEqual(read("a.json"), { name: "Neon", values: { corners: 9 } });
 });
 
@@ -162,7 +163,7 @@ test("the themes of the repository lie beside its settings, and are for everybod
   assert.deepEqual(readdirSync(ofRepository), ["ours.json"]);
   write("ours.json", { name: "Ours", values: {} });
   settings.readAgain();
-  assert.deepEqual(themesOf(settings), ["Ours of person"], "that of the person covers it");
+  assert.deepEqual(themesOf(settings), ["Ours of user"], "that of the person covers it");
 });
 
 test("two files with one name are told, and the first counts", (t) => {
@@ -173,14 +174,14 @@ test("two files with one name are told, and the first counts", (t) => {
   assert.deepEqual(settings.mistakes(), [
     'themes/a.json and themes/b.json have the same name, "Neon". The first one counts.',
   ]);
-  settings.set("person", "theme", "Neon");
+  settings.set("user", "theme", "Neon");
   assert.equal(settings.now().now.corners, 1);
 });
 
 test("a theme in the middle of an edit keeps what it said, and is not written over", (t) => {
-  const { settings, write, ofPerson } = openThemes(t);
+  const { settings, write, ofUser } = openThemes(t);
   write("neon.json", { name: "Neon", values: { corners: 9 } });
-  settings.set("person", "theme", "Neon");
+  settings.set("user", "theme", "Neon");
   const half = '{ "name": "Neon", "values": { "corners": 99 } }';
   write("neon.json", half);
   settings.readAgain();
@@ -189,31 +190,31 @@ test("a theme in the middle of an edit keeps what it said, and is not written ov
     'themes/neon.json: "corners" cannot be 99. It can be: 0 to 20 in steps of 1.',
   ]);
   for (const change of [
-    () => settings.keepTheme("person", { name: "Neon", values: {} }),
-    () => settings.dropTheme("person", "Neon"),
+    () => settings.keepTheme("user", { name: "Neon", values: {} }),
+    () => settings.dropTheme("user", "Neon"),
   ]) {
     assert.throws(change, /neon\.json: .*Correct it first/);
   }
-  assert.equal(readFileSync(join(ofPerson, "neon.json"), "utf8"), half);
-  rmSync(join(ofPerson, "neon.json"));
+  assert.equal(readFileSync(join(ofUser, "neon.json"), "utf8"), half);
+  rmSync(join(ofUser, "neon.json"));
   settings.readAgain();
   assert.deepEqual(themesOf(settings), [], "a file that is gone says nothing more");
 });
 
 test("themes are heard from folders that appear, go and come again, and none is made to watch it", async (t) => {
   await using cleanUp = new AsyncDisposableStack();
-  const { files, settings, write, ofPerson, ofRepository } = openThemes(t);
+  const { files, settings, write, ofUser, ofRepository } = openThemes(t);
   const heard = new EventTarget();
   settings.onChange(() => heard.dispatchEvent(new Event("change")));
   files.watch(settings.readAgain, cleanUp);
-  assert.deepEqual([ofPerson, ofRepository].map(existsSync), [false, false]);
+  assert.deepEqual([ofUser, ofRepository].map(existsSync), [false, false]);
   const neon = { name: "Neon", values: {} };
   for (const [change, wanted] of [
     [() => write("neon.json", neon, ofRepository), ["Neon of repository"]],
     [() => write("ours.json", { ...neon, name: "Ours" }, ofRepository), "Ours of repository"],
     [() => rmSync(ofRepository, { recursive: true }), []],
     [() => write("neon.json", neon, ofRepository), ["Neon of repository"]],
-    [() => write("neon.json", neon, ofPerson), ["Neon of person"]],
+    [() => write("neon.json", neon, ofUser), ["Neon of user"]],
   ] as const) {
     await setTimeout(50);
     const signal = AbortSignal.timeout(5000);

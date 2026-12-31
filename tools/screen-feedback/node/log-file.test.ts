@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { type TestContext, test } from "node:test";
 
-import type { Fact } from "../core/generated/feedback-log.ts";
+import type { LogEvent } from "../core/generated/feedback-log.ts";
 import example from "../schemas/examples/feedback-log.example.json" with { type: "json" };
 import { NotUsable, readLog, writeLog } from "./log-file.ts";
 
@@ -16,9 +16,9 @@ function folderFor(t: TestContext): string {
 
 test("what was exported is read in again without a loss", (t) => {
   const folder = join(folderFor(t), "a", "new one");
-  const facts = example.facts as Fact[];
-  writeLog(folder, facts);
-  assert.deepEqual(readLog(folder), facts);
+  const events = example.events as LogEvent[];
+  writeLog(folder, events);
+  assert.deepEqual(readLog(folder), events);
 });
 
 test("an export goes into no folder that has something in it", (t) => {
@@ -28,16 +28,36 @@ test("an export goes into no folder that has something in it", (t) => {
   assert.deepEqual(readdirSync(folder), ["mine"]);
 });
 
-test("the application may have times of its own kind in its state", (t) => {
+test("a log of a version that this tool does not know is refused, and the message names both", (t) => {
   const file = join(folderFor(t), "log.json");
-  const order = { created: "yesterday", at: "9999-99-99T99:99:99.999Z" };
-  const log = JSON.stringify(example).replace(
-    '"now":{',
-    `"now":{"order":${JSON.stringify(order)},`,
-  );
-  assert.notEqual(log, JSON.stringify(example));
-  writeFileSync(file, log);
-  assert.equal(readLog(file).length, example.facts.length);
+  for (const version of [0, 2, "1", undefined]) {
+    writeFileSync(file, JSON.stringify({ ...example, version }));
+    const says = `is a feedback log of version ${JSON.stringify(version)}. This tool reads version 1.`;
+    assert.throws(
+      () => readLog(file),
+      (error: Error) => error instanceof NotUsable && error.message.includes(says),
+    );
+  }
+});
+
+test("a log that still has a name of before is refused", (t) => {
+  const file = join(folderFor(t), "log.json");
+  const refuses = (text: string): void => {
+    assert.notEqual(text, JSON.stringify(example));
+    writeFileSync(file, text);
+    assert.throws(() => readLog(file), NotUsable);
+  };
+  const text = JSON.stringify(example);
+  for (const [now, before] of [
+    ['"events":', '"facts":'],
+    ['"type":"replied"', '"type":"answered"'],
+    ['"sf:target":', '"sf:at":'],
+    ['"viewport":', '"window":'],
+    ['"url":', '"address":'],
+  ] as const) {
+    refuses(text.replaceAll(now, before));
+  }
+  refuses(text.replace('"viewport":', '"application":{},"viewport":'));
 });
 
 test("a log with a time that cannot be is refused as a whole, and the message names the time", (t) => {
@@ -64,8 +84,8 @@ test("another file is no log, and the message says where it differs", (t) => {
   };
   assert.throws(() => readLog(file), /cannot be read/);
   assert.throws(() => read("{"), /cannot be read/);
-  assert.throws(() => read('{"format":"feedback-log","version":2,"facts":[]}'), /\/version/);
-  const [first] = example.facts;
-  const link = JSON.stringify({ ...example, facts: [first] });
+  assert.throws(() => read('{"format":"feedback-log","version":1}'), /events/);
+  const [first] = example.events;
+  const link = JSON.stringify({ ...example, events: [first] });
   assert.throws(() => read(link.replaceAll("https://example.org", "javascript:0;//")), NotUsable);
 });

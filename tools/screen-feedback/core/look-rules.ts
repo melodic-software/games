@@ -10,8 +10,8 @@ interface About {
   readonly "x-group"?: string;
 }
 interface Choice extends About {
-  readonly default: string;
-  readonly oneOf: readonly { readonly const: string; readonly title: string }[];
+  readonly default: string | boolean;
+  readonly oneOf: readonly { readonly const: string | boolean; readonly title: string }[];
 }
 interface Amount extends About {
   readonly default: number;

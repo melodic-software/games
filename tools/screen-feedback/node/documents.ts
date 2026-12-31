@@ -1,12 +1,12 @@
 import type { CDPSession, Frame, Page } from "playwright-core";
 
-import { withoutSecrets } from "../core/address.ts";
 import { act as actForPerson, type Found, outcomeOf } from "../core/asked.ts";
 import type { NewCallout } from "../core/callout.ts";
 import type { Mark } from "../core/compose.ts";
 import type { PersonSession, Placed } from "../core/contracts.ts";
 import type { FrameHere, FramesAround } from "../core/frames.ts";
 import type { Selectors } from "../core/selectors.ts";
+import { withoutSecrets } from "../core/url.ts";
 import {
   type Described,
   type FromDocument,
@@ -159,7 +159,7 @@ export async function putToolInto(
   const placed = ({ part, frame }: OpenDocument, windowWidth: number): Promise<Placed> =>
     placedOnPage(part, frame, windowWidth).catch(() => ({ x: 0, y: 0, scale: 1 }));
   async function passMark(from: OpenDocument, made: MadeHere): Promise<void> {
-    const { mark, gesture, path, window } = made;
+    const { mark, gesture, path, viewport: window } = made;
     const [scope, place] = await Promise.all([
       scopeOf(from.part, from.frame),
       placed(from, window.width),
@@ -244,7 +244,7 @@ export async function putToolInto(
       case "acted":
         return person.tellHappened({ name: "actions", event: events.recorded(asked.action) });
       case "moved": {
-        const { target, windowWidth } = asked.moved;
+        const { target, viewportWidth: windowWidth } = asked.moved;
         const place = await placed(from, windowWidth);
         return person.passMoved({ target, ...whereFrom(place, asked.moved) });
       }
@@ -283,7 +283,7 @@ export async function putToolInto(
     });
     protocol.on("Page.navigatedWithinDocument", ({ frameId, url }) => {
       if (isOutermost(part, frameId)) {
-        events.changedAddress(url);
+        events.changedUrl(url);
       }
     });
     protocol.on("Runtime.executionContextCreated", ({ context: { id, name, auxData } }) => {

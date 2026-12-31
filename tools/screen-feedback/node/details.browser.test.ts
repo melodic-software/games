@@ -34,7 +34,7 @@ async function actionsStored({ ask, state }: Stage): Promise<string> {
   await ask({ word: "close" });
   const all = join(state, "screen-feedback");
   const [folder = ""] = readdirSync(all);
-  const { facts: path } = storeIn(join(all, folder));
+  const { log: path } = storeIn(join(all, folder));
   const isFree = async (): Promise<boolean> => {
     try {
       using _storage = folderStorage(path);
@@ -45,11 +45,11 @@ async function actionsStored({ ask, state }: Stage): Promise<string> {
   };
   assert.equal(await valueAtLast(isFree, true), true);
   using storage = folderStorage(path);
-  const { facts } = await storage.load();
+  const { events } = await storage.load();
   return JSON.stringify(
-    facts.flatMap((fact) =>
-      fact.type === "sent"
-        ? fact.batch.first.items.flatMap((item) =>
+    events.flatMap((event) =>
+      event.type === "sent"
+        ? event.batch.first.items.flatMap((item) =>
             snapshotsOf(item).flatMap((one) => one["sf:snapshot"].actions ?? []),
           )
         : [],
@@ -81,14 +81,16 @@ async function sent({ page, person, ask }: Stage): Promise<Told> {
 }
 interface Told {
   readonly details: {
-    readonly before: readonly string[];
+    readonly breadcrumbs: readonly string[];
     readonly leftOut?: readonly string[];
     readonly browser?: Readonly<Record<string, unknown>>;
   };
-  readonly words: string;
+  readonly text: string;
 }
 const withoutTimes = ({ details }: Told): string[] =>
-  details.before.map((one) => one.replace(/^\S+Z /, "").replaceAll(/127\.0\.0\.1:\d+/g, "site"));
+  details.breadcrumbs.map((one) =>
+    one.replace(/^\S+Z /, "").replaceAll(/127\.0\.0\.1:\d+/g, "site"),
+  );
 
 suite("technical details", { concurrency: 4 }, () => {
   test(
@@ -126,8 +128,8 @@ suite("technical details", { concurrency: 4 }, () => {
       await person.sees("Sent");
       await markThing(page, person, "h1");
       const { details } = await sent(stage);
-      assert.match(details.before.at(-1) ?? "", / opened .*\/page$/);
-      assert.equal(details.before.length, first.details.before.length + 1);
+      assert.match(details.breadcrumbs.at(-1) ?? "", / opened .*\/page$/);
+      assert.equal(details.breadcrumbs.length, first.details.breadcrumbs.length + 1);
       assert.deepEqual(Object.keys(details.browser ?? {}), [
         "name",
         "platform",
@@ -167,42 +169,38 @@ suite("technical details", { concurrency: 4 }, () => {
     },
   );
 
-  test(
-    "words that were typed are in no address, also when they open a page",
-    inBrowser,
-    async () => {
-      await using cleanUp = new AsyncDisposableStack();
-      const stage = await stageAt(cleanUp, "/next");
-      const { page, person } = stage;
-      await fill(
-        page,
-        `<h1>Ship</h1><input id="find"><div id="letter" contenteditable></div>
+  test("words that were typed are in no URL, also when they open a page", inBrowser, async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const stage = await stageAt(cleanUp, "/next");
+    const { page, person } = stage;
+    await fill(
+      page,
+      `<h1>Ship</h1><input id="find"><div id="letter" contenteditable></div>
       <select id="bay"><option>None<option>Granite</select>`,
-      );
-      await page.fill("#find", "Marzipan");
-      await page.click("#letter");
-      await page.keyboard.type("Kestrel");
-      await page.focus("#bay");
-      await page.keyboard.type("Granite");
-      await page.evaluate(() => history.pushState(null, "", "/lost/Marzipan/Kestrel/Granite"));
-      await page.click("h1");
-      await page.evaluate(() => {
-        location.href = "/lost/Kestrel";
-      });
-      await page.waitForURL("**/lost/Kestrel");
-      await fill(page, '<h1>Lost</h1><button id="back">Back</button>');
-      await page.click("#back");
-      await markThing(page, person, "h1");
-      const words = withoutTimes(await sent(stage)).join("\n");
-      assert.match(words, /opened http:\/\/site\/lost\/hidden\/hidden\/hidden\n/);
-      assert.match(words, /opened http:\/\/site\/lost\/hidden\n/);
-      const actions = await actionsStored(stage);
-      assert.match(actions, /"click".*\/lost\/hidden/);
-      assert.doesNotMatch(actions, /Marzipan|Kestrel|Granite\b(?!")/);
-    },
-  );
+    );
+    await page.fill("#find", "Marzipan");
+    await page.click("#letter");
+    await page.keyboard.type("Kestrel");
+    await page.focus("#bay");
+    await page.keyboard.type("Granite");
+    await page.evaluate(() => history.pushState(null, "", "/lost/Marzipan/Kestrel/Granite"));
+    await page.click("h1");
+    await page.evaluate(() => {
+      location.href = "/lost/Kestrel";
+    });
+    await page.waitForURL("**/lost/Kestrel");
+    await fill(page, '<h1>Lost</h1><button id="back">Back</button>');
+    await page.click("#back");
+    await markThing(page, person, "h1");
+    const words = withoutTimes(await sent(stage)).join("\n");
+    assert.match(words, /opened http:\/\/site\/lost\/hidden\/hidden\/hidden\n/);
+    assert.match(words, /opened http:\/\/site\/lost\/hidden\n/);
+    const actions = await actionsStored(stage);
+    assert.match(actions, /"click".*\/lost\/hidden/);
+    assert.doesNotMatch(actions, /Marzipan|Kestrel|Granite\b(?!")/);
+  });
 
-  test("words that were typed are in no address of another tab", inBrowser, async () => {
+  test("words that were typed are in no URL of another tab", inBrowser, async () => {
     await using cleanUp = new AsyncDisposableStack();
     const stage = await stageAt(cleanUp, "/page");
     await stage.page.click("#note");
@@ -339,19 +337,19 @@ suite("technical details", { concurrency: 4 }, () => {
       await markThing(page, person, "#save");
       await person.press("Leave out: Browser");
       const { details } = await sent(stage);
-      assert.deepEqual([details.before, details.leftOut], [[], ["actions", "browser"]]);
+      assert.deepEqual([details.breadcrumbs, details.leftOut], [[], ["actions", "browser"]]);
     },
   );
 
   test(
-    "a later mark adds only what is new, and a fact that is off is not recorded",
+    "a later mark adds only what is new, and a event that is off is not recorded",
     inBrowser,
     async () => {
       await using cleanUp = new AsyncDisposableStack();
       const stage = await stageAt(cleanUp, "/page");
       const { page, person, run } = stage;
-      await run(["set", "pageErrors", "off"]);
-      await run(["set", "failedRequests", "off"]);
+      await run(["set", "pageErrors", "false"]);
+      await run(["set", "failedRequests", "false"]);
       const isBroken = page.waitForEvent("pageerror");
       await page.evaluate(() => {
         setTimeout(() => {
@@ -359,7 +357,7 @@ suite("technical details", { concurrency: 4 }, () => {
         });
       });
       await isBroken;
-      await run(["set", "pageErrors", "on"]);
+      await run(["set", "pageErrors", "true"]);
       await page.click("#save");
       await markThing(page, person, "h1");
       await markThing(page, person, "#save");
@@ -398,7 +396,7 @@ suite("technical details", { concurrency: 4 }, () => {
       await person.press("Undo");
       await person.goToKey("Comment");
       const { details } = await sent(stage);
-      assert.deepEqual([details.before, details.leftOut], [[], ["actions"]]);
+      assert.deepEqual([details.breadcrumbs, details.leftOut], [[], ["actions"]]);
       assert.ok(details.browser);
     },
   );
