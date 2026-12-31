@@ -44,11 +44,11 @@ test("what is set lies on the theme, and the theme on the defaults", () => {
     said({ repository: { theme: "Dark green", shadow: 200 }, person: { textSize: 120 } }),
   );
   assert.deepEqual(
-    [now.palette, now.border, now.shadow, now.textSize, now.corners],
-    ["dark-green", 0, 200, 120, 5],
+    [now.colorScheme, now.border, now.shadow, now.textSize, now.corners],
+    ["dark", 0, 200, 120, 5],
   );
   assert.deepEqual(
-    [from.theme, from.palette, from.shadow, from.textSize, from.corners],
+    [from.theme, from.colorScheme, from.shadow, from.textSize, from.corners],
     ["repository", "theme", "repository", "person", "default"],
   );
 });
@@ -74,8 +74,8 @@ test("without one setting of the person, all others still count", () => {
     }),
   );
   assert.deepEqual(
-    [without.textSize, without.theme, without.border, without.corners, without.palette],
-    [100, "Light", 0, 5, "dark-green"],
+    [without.textSize, without.theme, without.border, without.corners, without.colorScheme],
+    [100, "Light", 0, 5, "dark"],
   );
 });
 

@@ -47,12 +47,12 @@ test("a mistake names the place, the value and what is allowed", () => {
       '"border" cannot be 0.7. It can be: 0 to 5 in steps of 0.5.',
     ],
     [
-      { ...right, values: { paint: "#FF0000" } },
-      '"paint" cannot be "#FF0000". It can be: auto, or a color in small letters such as #1a2b3c.',
+      { ...right, values: { surface: "#FF0000" } },
+      '"surface" cannot be "#FF0000". It can be: auto, or a color in small letters such as #1a2b3c.',
     ],
     [
       { ...right, values: { palette: "blue" } },
-      '"palette" cannot be "blue". It can be: neutral, complementary, dark-green, light.',
+      '"palette" cannot be "blue". It can be: neutral, complementary, own.',
     ],
     [{ values: {} }, '"name" is missing.'],
     [{ name: "Neon" }, '"values" is missing.'],

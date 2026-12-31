@@ -628,7 +628,8 @@ for (const kind of kinds) {
       const file = await saved;
       assert.equal(file.suggestedFilename(), "light-2.json");
       const { name, values } = JSON.parse(readFileSync(await file.path(), "utf8"));
-      assert.deepEqual({ name, values }, { name: "Light 2", values: { palette: "light" } });
+      const wanted = { palette: "own", colorScheme: "light" };
+      assert.deepEqual({ name, values }, { name: "Light 2", values: wanted });
       await person.seesNoKey("Give to the repository");
     });
 

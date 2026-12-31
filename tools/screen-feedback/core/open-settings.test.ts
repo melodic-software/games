@@ -42,11 +42,11 @@ test("another theme keeps what was changed on the one before, as one change", ()
     {
       name: "Dark green changed",
       from: "person",
-      values: { palette: "dark-green", corners: 9, border: 0, shadow: 150 },
+      values: { palette: "own", colorScheme: "dark", corners: 9, border: 0, shadow: 150 },
     },
   ]);
   assert.deepEqual(saidBy("person"), { enter: "send", theme: "Light" });
-  assert.deepEqual([now().now.palette, now().now.corners, changes()], ["light", 5, 1]);
+  assert.deepEqual([now().now.colorScheme, now().now.corners, changes()], ["light", 5, 1]);
   set("person", "corners", 7);
   set("person", "theme", "Dark green changed");
   assert.equal(now().now.corners, 9, "it can be chosen again");
@@ -68,7 +68,7 @@ test("a theme that is taken back keeps what was changed too", () => {
     given: { repository: { theme: "Light" }, person: { theme: "Neutral", border: 3 } },
   });
   assert.equal(set("person", "theme", undefined), "Neutral changed");
-  assert.deepEqual([own().length, now().now.palette, now().now.border], [1, "light", 1]);
+  assert.deepEqual([own().length, now().now.colorScheme, now().now.border], [1, "light", 1]);
 });
 
 test("a value or a theme that cannot be is refused, and nothing changes", () => {
@@ -89,7 +89,11 @@ test("a saved theme is what the layer sees, is chosen, and leaves the look as it
   const { now: before } = now();
   saveTheme("person", "Mine");
   assert.deepEqual(own(), [
-    { name: "Mine", from: "person", values: { palette: "light", corners: 9, border: 2 } },
+    {
+      name: "Mine",
+      from: "person",
+      values: { palette: "own", colorScheme: "light", corners: 9, border: 2 },
+    },
   ]);
   assert.deepEqual(now().now, { ...before, theme: "Mine" });
   assert.deepEqual([saidBy("person"), changes()], [{ enter: "send", theme: "Mine" }, 1]);
@@ -171,7 +175,7 @@ test("a deleted theme that covered another one of its name leaves that one chose
   });
   assert.equal(dropTheme("person", "Light"), undefined);
   assert.deepEqual(saidBy("person"), { theme: "Light", border: 3 });
-  assert.deepEqual([now().now.palette, now().now.border], ["light", 3]);
+  assert.deepEqual([now().now.colorScheme, now().now.border], ["light", 3]);
 });
 
 test("the repository gets the look of the person, with the file of their theme", () => {

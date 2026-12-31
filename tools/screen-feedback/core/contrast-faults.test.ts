@@ -9,7 +9,7 @@ import type { Look } from "./look-rules.ts";
 import { readyMade } from "./ready-made.ts";
 import { valuesAtStart } from "./settings.ts";
 
-const gray = { style: { ground: "#808080" }, scheme: "dark" } as const;
+const gray = { style: { ground: "#808080" }, colorScheme: "dark" } as const;
 const faultsOf = (look: Partial<Look>): string[] =>
   contrastFaults(gray, { ...valuesAtStart, ...look }).map(
     ({ front, ground, seen, least }) => `${front} on ${ground}: ${seen.toFixed(1)} of ${least}`,
@@ -35,38 +35,44 @@ test("every ready-made theme can be read on any page", async () => {
 
 test("a theme with colors that cannot be told apart is told pair by pair, with the worst ratio", () => {
   const bad = {
-    paint: "#ffffff",
-    onPaint: "#ffffff",
-    onPaintSoft: "#000000",
-    paintDeep: "#ffffff",
-    slot: "#ffffff",
-    go: "#000000",
-    onGo: "#333333",
-    count: "#ffffff",
-    onCount: "#767676",
-    best: "#000000",
-    usable: "#000000",
-    focus: "#000000",
-    sheet: "#ffffff",
-    onSheet: "#000000",
-    cap: "#ffffff",
+    surface: "#ffffff",
+    onSurface: "#ffffff",
+    onSurfaceVariant: "#000000",
+    surfaceContainer: "#ffffff",
+    sliderTrack: "#ffffff",
+    primary: "#000000",
+    onPrimary: "#333333",
+    badge: "#ffffff",
+    onBadge: "#767676",
+    success: "#000000",
+    warning: "#000000",
+    focusBorder: "#000000",
+    input: "#ffffff",
+    onInput: "#000000",
+    button: "#ffffff",
   };
   assert.deepEqual(faultsOf(bad), [
-    "onPaint on paint: 1.0 of 4.5",
-    "onPaint on paintDeep: 1.0 of 4.5",
-    "onPaint on slot: 1.0 of 4.5",
-    "onGo on go: 1.7 of 4.5",
-    "count on paint: 1.0 of 3",
+    "onSurface on surface: 1.0 of 4.5",
+    "onSurface on surfaceContainer: 1.0 of 4.5",
+    "onSurface on sliderTrack: 1.0 of 4.5",
+    "onPrimary on primary: 1.7 of 4.5",
+    "badge on surface: 1.0 of 3",
   ]);
 });
 
 test("text at 4.5 is enough, and just below it is told", () => {
-  const onWhite = (onPaint: string): string[] =>
-    faultsOf({ paint: "#ffffff", paintDeep: "#ffffff", slot: "#ffffff", onPaint }).filter((one) =>
-      one.startsWith("onPaint on"),
-    );
+  const onWhite = (onSurface: string): string[] =>
+    faultsOf({
+      surface: "#ffffff",
+      surfaceContainer: "#ffffff",
+      sliderTrack: "#ffffff",
+      onSurface,
+    }).filter((one) => one.startsWith("onSurface on"));
   assert.deepEqual(
-    [onWhite("#767676").includes("onPaint on slot: 4.5 of 4.5"), onWhite("#777777").length],
+    [
+      onWhite("#767676").includes("onSurface on sliderTrack: 4.5 of 4.5"),
+      onWhite("#777777").length,
+    ],
     [false, 3],
   );
 });
@@ -84,10 +90,12 @@ test("every fault names something that was set by hand", async () => {
 });
 
 test("through a panel that is not solid the worst ground of a page counts", () => {
-  const onBlack = { paint: "#000000", onPaint: "#ffffff" };
+  const onBlack = { surface: "#000000", onSurface: "#ffffff" };
   const ofText = (look: Partial<Look>): string[] =>
-    faultsOf({ ...onBlack, ...look }).filter((one) => one.startsWith("onPaint on paint:"));
+    faultsOf({ ...onBlack, ...look }).filter((one) => one.startsWith("onSurface on surface:"));
   assert.deepEqual(ofText({ opacity: 100 }), []);
-  assert.deepEqual(ofText({ opacity: 50 }), ["onPaint on paint: 3.9 of 4.5"]);
-  assert.deepEqual(ofText({ opacity: 40, onPaint: "#808080" }), ["onPaint on paint: 1.0 of 4.5"]);
+  assert.deepEqual(ofText({ opacity: 50 }), ["onSurface on surface: 3.9 of 4.5"]);
+  assert.deepEqual(ofText({ opacity: 40, onSurface: "#808080" }), [
+    "onSurface on surface: 1.0 of 4.5",
+  ]);
 });

@@ -5,7 +5,7 @@ import { openSettings, type SettingsPlace } from "../../core/open-settings.ts";
 
 export type OpensPlace = (t: TestContext) => () => SettingsPlace;
 
-const neon = { name: "Neon", values: { corners: 9, paint: "#112233" } };
+const neon = { name: "Neon", values: { corners: 9, surface: "#112233" } };
 const byPerson = { ...neon, from: "person" };
 
 export function settingsPlaceSuite(place: string, newPlace: OpensPlace): void {

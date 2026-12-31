@@ -3,7 +3,7 @@
   "enter": "send",
   "shortcut": "Alt+Shift+K",
   "screenshots": "on-request",
-  "scheme": "dark",
+  "colorScheme": "dark",
   "textSize": 80,
   "mainColor": "opposite",
   "pageColor": 60,

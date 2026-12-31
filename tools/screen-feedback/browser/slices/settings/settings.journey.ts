@@ -61,7 +61,7 @@ export const settingsJourney: Journey = {
     await person.pressByKeyboard("Put Text size back");
     await Promise.all([person, other].map((one) => grows(one, normal, 1)));
     const { textSize: _back, ...others } = example;
-    await keeps(personFile, { ...others, scheme: "light" });
+    await keeps(personFile, { ...others, colorScheme: "light" });
     await person.pressByKeyboard("Forget mine");
     await person.sees("Neutral: ready-made");
     const { enter, shortcut, screenshots } = example;

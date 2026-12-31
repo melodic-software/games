@@ -18,7 +18,7 @@ const inBrowser = {
 };
 
 interface Worn {
-  readonly scheme: string;
+  readonly colorScheme: string;
   readonly key: string;
   readonly font: string;
   readonly size: number;
@@ -30,7 +30,7 @@ const wornBy = (person: Person): Promise<Worn> =>
     const { colorScheme } = getComputedStyle(root.host);
     const { fontFamily, fontSize } = getComputedStyle(root.querySelector(".title") ?? root.host);
     return {
-      scheme: colorScheme,
+      colorScheme,
       key: getComputedStyle(root.host).getPropertyValue("--go").trim(),
       font: fontFamily,
       size: Number.parseFloat(fontSize),
@@ -56,7 +56,7 @@ const writeStyle = (page: Page, style: string): Promise<void> =>
 const wish = (personFile: string, settings: FeedbackSettings): void =>
   writeFileSync(personFile, JSON.stringify(settings));
 
-const [isLight, isDark] = [{ scheme: "light" }, { scheme: "dark" }];
+const [isLight, isDark] = [{ colorScheme: "light" }, { colorScheme: "dark" }];
 const night = "body { background: #101418; color: #e8eaf0; font-family: Verdana, sans-serif }";
 const withKey = "#save { background: #ffd400; color: #221100; border: 0 }";
 
@@ -89,10 +89,10 @@ test("the tool follows the page, whatever way the page takes to change", inBrows
       () => page.evaluate(() => document.documentElement.classList.add("night")),
       isDark,
     ],
-    ["light is wanted", () => wish(personFile, { scheme: "light" }), isLight],
+    ["light is wanted", () => wish(personFile, { colorScheme: "light" }), isLight],
     [
       "its letters are wanted, and not its light",
-      () => wish(personFile, { font: "page", scheme: "opposite" }),
+      () => wish(personFile, { font: "page", colorScheme: "opposite" }),
       { ...isLight, font: pageFont },
     ],
     ["nothing is wanted any more", () => wish(personFile, {}), { ...isDark, font: ownFont }],
@@ -215,8 +215,8 @@ const mostOfPage: FeedbackSettings = {
 const ends = [false, true].flatMap((isInMenu) =>
   [1280, 360].flatMap((width) =>
     [{}, mostOfPage].flatMap((look) =>
-      (["light", "dark"] as const).flatMap((scheme) =>
-        [80, 160].map((textSize) => ({ isInMenu, width, ...look, scheme, textSize })),
+      (["light", "dark"] as const).flatMap((colorScheme) =>
+        [80, 160].map((textSize) => ({ isInMenu, width, ...look, colorScheme, textSize })),
       ),
     ),
   ),
@@ -251,9 +251,9 @@ test("at every end of the settings all can be read and reached", inBrowser, asyn
       }
       isMenuOpen = isInMenu;
     }
-    const { scheme, textSize } = settings;
+    const { colorScheme, textSize } = settings;
     wish(personFile, settings);
-    const wanted = { scheme, isOwn: !("font" in settings), size: (size * textSize) / 100 };
+    const wanted = { colorScheme, isOwn: !("font" in settings), size: (size * textSize) / 100 };
     assert.deepEqual(await wornAtLast(person, wanted), wanted);
     const scene: string = JSON.stringify({ width, isInMenu, ...settings });
     assert.deepEqual(await valueAtLast(() => person.look(faultsIn), []), [], scene);

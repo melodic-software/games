@@ -60,7 +60,7 @@ function cornersFor({ cornersFrom, corners, panelCorners }: Look, { corner }: Pa
 }
 
 export function lookOn(page: PageSeen, look: Look): Lines {
-  const { colors, scheme } = colorsOn(page, look);
+  const { colors, colorScheme } = colorsOn(page, look);
   const { textSize, keyHeight, targetSize, keyDepth, border, shadow, opacity } = look;
   return {
     ...Object.fromEntries(Object.entries(colors).map(([name, color]) => [`--${name}`, color])),
@@ -71,8 +71,8 @@ export function lookOn(page: PageSeen, look: Look): Lines {
     "--tall": String(keyHeight / percent),
     "--target": `${targetSize}px`,
     "--lift": `calc(${(0.1875 * keyDepth) / percent} * var(--u))`,
-    "--afloat": `inset 0 1px 0 var(--paint-shine), 0 0 0 ${border}px var(--paint-edge), ${shadowFor(shadow, scheme)}`,
+    "--afloat": `inset 0 1px 0 var(--paint-shine), 0 0 0 ${border}px var(--paint-edge), ${shadowFor(shadow, colorScheme)}`,
     "--solid": `${opacity}%`,
-    "color-scheme": `${scheme} !important`,
+    "color-scheme": `${colorScheme} !important`,
   };
 }

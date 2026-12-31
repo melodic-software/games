@@ -74,7 +74,7 @@ test("an open window follows the page from light to dark", inBrowser, async () =
       const parts = [root.querySelector(".theme-sample"), root.querySelector(".panel")];
       return parts.map((part) => part && getComputedStyle(part).getPropertyValue("--paint"));
     });
-  assert.deepEqual(await groundsOfNeutral(), ["#f4f4f5", "#f4f4f5"]);
+  assert.deepEqual(await groundsOfNeutral(), ["#f5f5f6", "#f5f5f6"]);
   await page.evaluate(() => {
     document.body.style.background = "#101418";
   });

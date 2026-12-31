@@ -24,17 +24,16 @@ export type FeedbackSettings = Look & {
 /**
  * Complementary: colors across from those of the page.
  */
-type ColorsFrom = Neutral | ComplementaryToThePage | DarkGreen | Light;
+type ColorsFrom = Neutral | ComplementaryToThePage | Own;
 type Neutral = "neutral";
 type ComplementaryToThePage = "complementary";
-type DarkGreen = "dark-green";
-type Light = "light";
+type Own = "own";
 /**
- * For Neutral and Complementary. Opposite: the tool stands out.
+ * Opposite: the tool stands out.
  */
-type LightOrDark = AsThePage | Light1 | Dark | Opposite;
+type LightOrDark = AsThePage | Light | Dark | Opposite;
 type AsThePage = "page";
-type Light1 = "light";
+type Light = "light";
 type Dark = "dark";
 type Opposite = "opposite";
 /**
@@ -44,10 +43,10 @@ type PageColor = number;
 /**
  * In Neutral. Opposite: across the color wheel, for marks too.
  */
-type MainColor = Page | Opposite1 | Own;
+type MainColor = Page | Opposite1 | Own1;
 type Page = "page";
 type Opposite1 = "opposite";
-type Own = "own";
+type Own1 = "own";
 /**
  * The ground of the panel.
  */
@@ -131,8 +130,8 @@ type TextSize = number;
 /**
  * Page: the font of the page.
  */
-type Font = Own1 | Page1 | System | Serif | Mono;
-type Own1 = "own";
+type Font = Own2 | Page1 | System | Serif | Mono;
+type Own2 = "own";
 type Page1 = "page";
 type System = "system";
 type Serif = "serif";
@@ -152,8 +151,8 @@ type SmallestTarget = number;
 /**
  * Page: as round as the buttons of the page.
  */
-type CornersFrom = Own2 | Page2;
-type Own2 = "own";
+type CornersFrom = Own3 | Page2;
+type Own3 = "own";
 type Page2 = "page";
 /**
  * Of keys and fields, when corners are the tool's own.
@@ -249,28 +248,28 @@ type Off4 = "off";
 
 interface Look {
   palette?: ColorsFrom;
-  scheme?: LightOrDark;
+  colorScheme?: LightOrDark;
   pageColor?: PageColor;
   mainColor?: MainColor;
-  paint?: Panel;
-  onPaint?: Text;
-  go?: MainKey;
-  onPaintSoft?: SoftText;
-  paintDeep?: Answers;
-  slot?: Slots;
-  paintEdge?: Border;
-  sheet?: Fields;
-  onSheet?: TextInFieldsAndOnKeys;
-  sheetEdge?: BorderOfFields;
-  cap?: Keys;
-  capSide?: SideOfKeys;
-  onGo?: TextOnTheMainKey;
-  count?: Badge;
-  onCount?: TextOnABadge;
-  best?: Good;
-  usable?: Warning;
-  focus?: Focus;
-  ink?: Marks;
+  surface?: Panel;
+  onSurface?: Text;
+  primary?: MainKey;
+  onSurfaceVariant?: SoftText;
+  surfaceContainer?: Answers;
+  sliderTrack?: Slots;
+  outline?: Border;
+  input?: Fields;
+  onInput?: TextInFieldsAndOnKeys;
+  inputBorder?: BorderOfFields;
+  button?: Keys;
+  buttonSide?: SideOfKeys;
+  onPrimary?: TextOnTheMainKey;
+  badge?: Badge;
+  onBadge?: TextOnABadge;
+  success?: Good;
+  warning?: Warning;
+  focusBorder?: Focus;
+  mark?: Marks;
   textSize?: TextSize;
   font?: Font;
   spacing?: Spacing;

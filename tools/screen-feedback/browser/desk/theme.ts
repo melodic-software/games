@@ -16,7 +16,7 @@ function schemeSeen({ ground }: PageStyle, isPicture: boolean): Scheme {
   return isPicture || !isLight ? "dark" : "light";
 }
 
-export const pageAtStart: PageSeen = { style: {}, scheme: "light" };
+export const pageAtStart: PageSeen = { style: {}, colorScheme: "light" };
 
 const onTheLeft = `@media (width >= 480px) { ${rule(".desk", { right: "auto", left: "12px" })} }`;
 
@@ -54,7 +54,7 @@ export function openTheme({ host, root, sheet, look: first, read, pageChanged, s
     const zoomAround = zoomOf(host.parentElement ?? document.documentElement);
     const style = inFrame ?? here;
     const before = seen;
-    const now = { style, scheme: schemeSeen(style, isPicture), grounds };
+    const now = { style, colorScheme: schemeSeen(style, isPicture), grounds };
     if (JSON.stringify(now) !== JSON.stringify(before)) {
       seen = now;
     }

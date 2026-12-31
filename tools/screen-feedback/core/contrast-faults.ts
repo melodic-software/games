@@ -1,11 +1,11 @@
 import { type ContrastRule, shapes, texts } from "./color-pairs.ts";
-import type { Look, LookName } from "./look-rules.ts";
+import type { Look } from "./look-rules.ts";
 import { type Colors, contrast, luminance, mix } from "./page-colors.ts";
-import { colorsOn, type PageSeen, settingOf } from "./theme-colors.ts";
+import { type ColorName, colorsOn, type PageSeen, settingOf } from "./theme-colors.ts";
 
 export interface ContrastFault {
-  readonly front: LookName;
-  readonly ground: LookName;
+  readonly front: ColorName;
+  readonly ground: ColorName;
   readonly seen: number;
   readonly least: number;
 }

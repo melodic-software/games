@@ -51,7 +51,7 @@ export const page: fc.Arbitrary<PageSeen & { readonly grounds: readonly string[]
   .chain((style) =>
     fc.record({
       style: fc.constant(style),
-      scheme: fc.constant(schemeOf(style.ground)),
+      colorScheme: fc.constant(schemeOf(style.ground)),
       grounds: color.map((other) => [style.ground, other]),
     }),
   );

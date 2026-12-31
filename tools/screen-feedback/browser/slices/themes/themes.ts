@@ -90,10 +90,9 @@ export const themes: PanelSlice<"set" | "changeThemes"> = (desk) => {
 
   const saveAs = quietKey({ words: word("themes.saveAs"), help: word("themes.saveAsHelp") }, () => {
     const { theme = "" } = shown?.now ?? {};
-    const isMine = themeNamed(theme)?.from === "person";
-    naming.ask(isMine ? theme : word("themes.mine", { name: theme }), saveAs, (name) =>
-      finishNaming({ act: "save", name }),
-    );
+    const isReadyMade = themeNamed(theme)?.from === "tool";
+    const mine = word("themes.mine", { name: theme.toLocaleLowerCase() });
+    naming.ask(isReadyMade ? mine : theme, saveAs, (name) => finishNaming({ act: "save", name }));
   });
   const finishNaming = (one: ThemeChange): void =>
     void attempt(async () => {

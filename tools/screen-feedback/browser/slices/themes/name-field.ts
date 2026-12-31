@@ -32,6 +32,10 @@ export function nameField() {
     use(field.value.trim());
   });
   node.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" && !event.isComposing && event.target === field) {
+      event.preventDefault();
+      node.requestSubmit(save);
+    }
     if (event.key === "Escape") {
       event.preventDefault();
       event.stopPropagation();

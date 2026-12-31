@@ -2,8 +2,8 @@
   "name": "Evening",
   "values": {
     "palette": "complementary",
-    "scheme": "dark",
-    "ink": "#ffb000",
+    "colorScheme": "dark",
+    "mark": "#ffb000",
     "textSize": 115,
     "font": "serif",
     "border": 1.5,

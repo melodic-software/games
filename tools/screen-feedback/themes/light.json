@@ -1,5 +1,8 @@
 {
   "$schema": "../schemas/feedback-theme.schema.json",
   "name": "Light",
-  "values": { "palette": "light" }
+  "values": {
+    "palette": "own",
+    "colorScheme": "light"
+  }
 }

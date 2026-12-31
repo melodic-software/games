@@ -15,9 +15,10 @@ import {
   someColorsByHand,
 } from "./fixtures/looks.ts";
 import { type Lines, lookOn } from "./look.ts";
+import { lookRules } from "./look-rules.ts";
 import { contrast } from "./page-colors.ts";
 import { valuesAtStart } from "./settings.ts";
-import { tokenOf } from "./theme-colors.ts";
+import { colorNames, isColorName, tokenOf } from "./theme-colors.ts";
 
 const visible = 3;
 const edges: ContrastRule = {
@@ -65,8 +66,8 @@ test("on any page and with any look without colors by hand the tool and its mark
 
 test("over a picture a mark can be seen on every color", async () => {
   await fc.assert(
-    fc.property(color, fc.constantFrom("light", "dark"), (ground, scheme) => {
-      const lines = lookOn({ style: {}, scheme }, valuesAtStart);
+    fc.property(color, fc.constantFrom("light", "dark"), (ground, colorScheme) => {
+      const lines = lookOn({ style: {}, colorScheme }, valuesAtStart);
       assert.deepEqual(unseenMarks(lines, [ground]), []);
     }),
     always,
@@ -77,7 +78,9 @@ test("a color by hand stands exactly as it was given, on any page and in any pal
   await fc.assert(
     fc.property(page, lookWithoutColorsByHand, someColorsByHand, (seen, look, byHand) => {
       const lines = lookOn(seen, { ...look, ...byHand });
-      const shown = Object.keys(byHand).map((name) => [name, colorIn(lines, tokenOf(name))]);
+      const shown = Object.keys(byHand)
+        .filter(isColorName)
+        .map((name) => [name, colorIn(lines, tokenOf(name))]);
       assert.deepEqual(Object.fromEntries(shown), byHand);
     }),
     always,
@@ -86,8 +89,8 @@ test("a color by hand stands exactly as it was given, on any page and in any pal
 
 test("with a panel and a main key by hand the main key can still be seen", async () => {
   await fc.assert(
-    fc.property(page, lookWithoutColorsByHand, color, color, (seen, look, paint, go) => {
-      assert.deepEqual(unseenMainKey(lookOn(seen, { ...look, paint, go })), []);
+    fc.property(page, lookWithoutColorsByHand, color, color, (seen, look, surface, primary) => {
+      assert.deepEqual(unseenMainKey(lookOn(seen, { ...look, surface, primary })), []);
     }),
     always,
   );
@@ -101,7 +104,7 @@ const red = {
   font: "Verdana",
   corner: 0,
 };
-const onRed = { style: red, scheme: "dark", grounds: [red.ground] } as const;
+const onRed = { style: red, colorScheme: "dark", grounds: [red.ground] } as const;
 const channelsOf = (hex: string): number[] =>
   (hex.match(/[0-9a-f]{2}/g) ?? []).map((one) => Number(`0x${one}`));
 
@@ -117,38 +120,48 @@ test("without any wish the panel is gray, and only its main key has the color of
 });
 
 test("the palettes of the design system come as they are, and only what cannot be read is repaired", () => {
-  for (const [palette, set, repairs] of [
-    ["dark-green", dark, ["best", "lamp-on", "usable"]],
+  for (const [colorScheme, set, repairs] of [
+    ["dark", dark, ["best", "lamp-on", "usable"]],
     ["light", light, []],
   ] as const) {
-    for (const scheme of ["light", "dark"] as const) {
-      const lines = linesOn({ ...onRed, scheme }, { palette });
-      const others = Object.entries(set)
-        .filter(([name]) => !name.includes("ink") && colorIn(lines, name) !== set[name as "best"])
-        .map(([name]) => name);
-      assert.deepEqual(others.toSorted(), repairs);
-      assert.equal(lines["color-scheme"], `${palette === "light" ? "light" : "dark"} !important`);
-      assert.deepEqual(
-        ["count", "on-count", "go-line"].map((name) => colorIn(lines, name)),
-        [set.usable, set["on-mark"], "#0000"],
-      );
-    }
+    const lines = linesOn(onRed, { palette: "own", colorScheme });
+    const others = Object.entries(set)
+      .filter(([name]) => !name.includes("ink") && colorIn(lines, name) !== set[name as "best"])
+      .map(([name]) => name);
+    assert.deepEqual(others.toSorted(), repairs);
+    assert.equal(lines["color-scheme"], `${colorScheme} !important`);
+    assert.deepEqual(
+      ["count", "on-count", "go-line"].map((name) => colorIn(lines, name)),
+      [set.usable, set["on-mark"], "#0000"],
+    );
   }
 });
 
+test("the own colors follow the page from light to dark", () => {
+  const schemes = (["light", "dark"] as const).map(
+    (colorScheme) => linesOn({ ...onRed, colorScheme }, { palette: "own" })["--paint"],
+  );
+  assert.deepEqual(schemes, [light.paint, dark.paint]);
+});
+
+test("each color of the form has a token of the design system", () => {
+  const inForm = lookRules.filter(([, rule]) => "anyOf" in rule).map(([name]) => name);
+  assert.deepEqual(new Set(colorNames), new Set(inForm));
+});
+
 test("complementary colors have one hue across from the page, and a gray page gets the neutral ones", () => {
-  const blue = { style: { ground: "#1540a0", accent: "#2f6bff" }, scheme: "dark" } as const;
+  const blue = { style: { ground: "#1540a0", accent: "#2f6bff" }, colorScheme: "dark" } as const;
   const [red1 = 0, , blue1 = 0] = channelsOf(
     colorIn(linesOn(blue, { palette: "complementary" }), "paint"),
   );
   assert.ok(red1 > blue1, "blue has yellow and orange across");
-  const gray = { style: { ground: "#777777", accent: "#222222" }, scheme: "dark" } as const;
+  const gray = { style: { ground: "#777777", accent: "#222222" }, colorScheme: "dark" } as const;
   assert.deepEqual(linesOn(gray, { palette: "complementary" }), linesOn(gray, {}));
 });
 
 test("with a panel by hand the tool is as light or dark as that panel", () => {
   const schemes = ["#ffffff", "#000000"].map(
-    (paint) => linesOn(onRed, { palette: "dark-green", paint })["color-scheme"],
+    (surface) => linesOn(onRed, { palette: "own", surface })["color-scheme"],
   );
   assert.deepEqual(schemes, ["light !important", "dark !important"]);
 });
@@ -196,5 +209,5 @@ test("letters and corners of the page are worn when it has some, and else those 
     'Verdana, "Screen Words", sans-serif',
     "min(6px, 0.7em)",
   ]);
-  assert.deepEqual(worn({ style: {}, scheme: "dark" }), ['"Screen Words", sans-serif', "5px"]);
+  assert.deepEqual(worn({ style: {}, colorScheme: "dark" }), ['"Screen Words", sans-serif', "5px"]);
 });

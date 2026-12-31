@@ -100,13 +100,13 @@ test("a theme is set by its name, and what was changed before is kept and named"
   assert.equal(settings.theme.now, "High contrast");
   assert.match(settings.theme.allowed, /^Neutral, .*, Neutral changed$/);
   assert.match(set("theme", "Neon").refused, /It can be: Neutral, .*, Neutral changed\./);
-  assert.equal(set("paint", "#102030").settings.paint.now, "#102030");
-  assert.match(set("paint", "navy").refused, /auto, or a color in small letters/);
+  assert.equal(set("surface", "#102030").settings.surface.now, "#102030");
+  assert.match(set("surface", "navy").refused, /auto, or a color in small letters/);
 });
 
 test("the help names every look value and where own themes stand", () => {
   const { stdout } = run(["--help"]);
-  for (const words of ["palette, scheme", "opacity\n", "screen-feedback-themes/*.json"]) {
+  for (const words of ["palette, colorScheme", "opacity\n", "screen-feedback-themes/*.json"]) {
     assert.ok(stdout.includes(words), words);
   }
   assert.ok(stdout.includes(join(folder, "config", "screen-feedback", "themes")));

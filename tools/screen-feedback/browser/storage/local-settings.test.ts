@@ -40,7 +40,7 @@ test("a browser that refuses its storage leaves the settings of the page", () =>
     },
   });
   const settings = openSettings(localSettings({ theme: "Light" }));
-  assert.equal(settings.now().now.palette, "light");
+  assert.equal(settings.now().now.colorScheme, "light");
   assert.match(settings.mistakes().join(), /Access is denied/);
 });
 

@@ -10,7 +10,9 @@
       "description": "Where an editor finds these rules. It sets nothing.",
       "type": "string"
     },
-    "name": { "$ref": "#/$defs/name" },
+    "name": {
+      "$ref": "#/$defs/name"
+    },
     "values": {
       "description": "What differs from the defaults.",
       "$ref": "#/$defs/look",
@@ -37,22 +39,42 @@
           "description": "Complementary: colors across from those of the page.",
           "default": "neutral",
           "oneOf": [
-            { "const": "neutral", "title": "Neutral" },
-            { "const": "complementary", "title": "Complementary to the page" },
-            { "const": "dark-green", "title": "Dark green" },
-            { "const": "light", "title": "Light" }
+            {
+              "const": "neutral",
+              "title": "Neutral"
+            },
+            {
+              "const": "complementary",
+              "title": "Complementary to the page"
+            },
+            {
+              "const": "own",
+              "title": "Own"
+            }
           ]
         },
-        "scheme": {
+        "colorScheme": {
           "title": "Light or dark",
           "x-group": "Colors",
-          "description": "For Neutral and Complementary. Opposite: the tool stands out.",
+          "description": "Opposite: the tool stands out.",
           "default": "page",
           "oneOf": [
-            { "const": "page", "title": "As the page" },
-            { "const": "light", "title": "Light" },
-            { "const": "dark", "title": "Dark" },
-            { "const": "opposite", "title": "Opposite" }
+            {
+              "const": "page",
+              "title": "As the page"
+            },
+            {
+              "const": "light",
+              "title": "Light"
+            },
+            {
+              "const": "dark",
+              "title": "Dark"
+            },
+            {
+              "const": "opposite",
+              "title": "Opposite"
+            }
           ]
         },
         "pageColor": {
@@ -72,143 +94,285 @@
           "description": "In Neutral. Opposite: across the color wheel, for marks too.",
           "default": "page",
           "oneOf": [
-            { "const": "page", "title": "Page" },
-            { "const": "opposite", "title": "Opposite" },
-            { "const": "own", "title": "Own" }
+            {
+              "const": "page",
+              "title": "Page"
+            },
+            {
+              "const": "opposite",
+              "title": "Opposite"
+            },
+            {
+              "const": "own",
+              "title": "Own"
+            }
           ]
         },
-        "paint": {
+        "surface": {
           "title": "Panel",
           "x-group": "Colors",
           "description": "The ground of the panel.",
           "default": "auto",
-          "anyOf": [{ "const": "auto" }, { "$ref": "#/$defs/color" }]
+          "anyOf": [
+            {
+              "const": "auto"
+            },
+            {
+              "$ref": "#/$defs/color"
+            }
+          ]
         },
-        "onPaint": {
+        "onSurface": {
           "title": "Text",
           "x-group": "Colors",
           "description": "The words on the panel.",
           "default": "auto",
-          "anyOf": [{ "const": "auto" }, { "$ref": "#/$defs/color" }]
+          "anyOf": [
+            {
+              "const": "auto"
+            },
+            {
+              "$ref": "#/$defs/color"
+            }
+          ]
         },
-        "go": {
+        "primary": {
           "title": "Main key",
           "x-group": "Colors",
           "description": "The key for the next step.",
           "default": "auto",
-          "anyOf": [{ "const": "auto" }, { "$ref": "#/$defs/color" }]
+          "anyOf": [
+            {
+              "const": "auto"
+            },
+            {
+              "$ref": "#/$defs/color"
+            }
+          ]
         },
-        "onPaintSoft": {
+        "onSurfaceVariant": {
           "title": "Soft text",
           "x-group": "More colors",
           "description": "Words on the panel that matter less.",
           "default": "auto",
-          "anyOf": [{ "const": "auto" }, { "$ref": "#/$defs/color" }]
+          "anyOf": [
+            {
+              "const": "auto"
+            },
+            {
+              "$ref": "#/$defs/color"
+            }
+          ]
         },
-        "paintDeep": {
+        "surfaceContainer": {
           "title": "Answers",
           "x-group": "More colors",
           "description": "The ground of what the agent answers.",
           "default": "auto",
-          "anyOf": [{ "const": "auto" }, { "$ref": "#/$defs/color" }]
+          "anyOf": [
+            {
+              "const": "auto"
+            },
+            {
+              "$ref": "#/$defs/color"
+            }
+          ]
         },
-        "slot": {
+        "sliderTrack": {
           "title": "Slots",
           "x-group": "More colors",
           "description": "The ground that levers slide in.",
           "default": "auto",
-          "anyOf": [{ "const": "auto" }, { "$ref": "#/$defs/color" }]
+          "anyOf": [
+            {
+              "const": "auto"
+            },
+            {
+              "$ref": "#/$defs/color"
+            }
+          ]
         },
-        "paintEdge": {
+        "outline": {
           "title": "Border",
           "x-group": "More colors",
           "description": "The line around the panel and its keys.",
           "default": "auto",
-          "anyOf": [{ "const": "auto" }, { "$ref": "#/$defs/color" }]
+          "anyOf": [
+            {
+              "const": "auto"
+            },
+            {
+              "$ref": "#/$defs/color"
+            }
+          ]
         },
-        "sheet": {
+        "input": {
           "title": "Fields",
           "x-group": "More colors",
           "description": "The ground of the fields that you write in.",
           "default": "auto",
-          "anyOf": [{ "const": "auto" }, { "$ref": "#/$defs/color" }]
+          "anyOf": [
+            {
+              "const": "auto"
+            },
+            {
+              "$ref": "#/$defs/color"
+            }
+          ]
         },
-        "onSheet": {
+        "onInput": {
           "title": "Text in fields and on keys",
           "x-group": "More colors",
           "description": "The words that you write, and those on keys.",
           "default": "auto",
-          "anyOf": [{ "const": "auto" }, { "$ref": "#/$defs/color" }]
+          "anyOf": [
+            {
+              "const": "auto"
+            },
+            {
+              "$ref": "#/$defs/color"
+            }
+          ]
         },
-        "sheetEdge": {
+        "inputBorder": {
           "title": "Border of fields",
           "x-group": "More colors",
           "description": "The line around the fields that you write in.",
           "default": "auto",
-          "anyOf": [{ "const": "auto" }, { "$ref": "#/$defs/color" }]
+          "anyOf": [
+            {
+              "const": "auto"
+            },
+            {
+              "$ref": "#/$defs/color"
+            }
+          ]
         },
-        "cap": {
+        "button": {
           "title": "Keys",
           "x-group": "More colors",
           "description": "The top of a key.",
           "default": "auto",
-          "anyOf": [{ "const": "auto" }, { "$ref": "#/$defs/color" }]
+          "anyOf": [
+            {
+              "const": "auto"
+            },
+            {
+              "$ref": "#/$defs/color"
+            }
+          ]
         },
-        "capSide": {
+        "buttonSide": {
           "title": "Side of keys",
           "x-group": "More colors",
           "description": "The side of a key, which makes it look raised.",
           "default": "auto",
-          "anyOf": [{ "const": "auto" }, { "$ref": "#/$defs/color" }]
+          "anyOf": [
+            {
+              "const": "auto"
+            },
+            {
+              "$ref": "#/$defs/color"
+            }
+          ]
         },
-        "onGo": {
+        "onPrimary": {
           "title": "Text on the main key",
           "x-group": "More colors",
           "description": "The words on the main key.",
           "default": "auto",
-          "anyOf": [{ "const": "auto" }, { "$ref": "#/$defs/color" }]
+          "anyOf": [
+            {
+              "const": "auto"
+            },
+            {
+              "$ref": "#/$defs/color"
+            }
+          ]
         },
-        "count": {
+        "badge": {
           "title": "Badge",
           "x-group": "More colors",
           "description": "The ground of the number of a comment.",
           "default": "auto",
-          "anyOf": [{ "const": "auto" }, { "$ref": "#/$defs/color" }]
+          "anyOf": [
+            {
+              "const": "auto"
+            },
+            {
+              "$ref": "#/$defs/color"
+            }
+          ]
         },
-        "onCount": {
+        "onBadge": {
           "title": "Text on a badge",
           "x-group": "More colors",
           "description": "The number on a badge.",
           "default": "auto",
-          "anyOf": [{ "const": "auto" }, { "$ref": "#/$defs/color" }]
+          "anyOf": [
+            {
+              "const": "auto"
+            },
+            {
+              "$ref": "#/$defs/color"
+            }
+          ]
         },
-        "best": {
+        "success": {
           "title": "Good",
           "x-group": "More colors",
           "description": "The sign that something is done.",
           "default": "auto",
-          "anyOf": [{ "const": "auto" }, { "$ref": "#/$defs/color" }]
+          "anyOf": [
+            {
+              "const": "auto"
+            },
+            {
+              "$ref": "#/$defs/color"
+            }
+          ]
         },
-        "usable": {
+        "warning": {
           "title": "Warning",
           "x-group": "More colors",
           "description": "The sign that something needs care.",
           "default": "auto",
-          "anyOf": [{ "const": "auto" }, { "$ref": "#/$defs/color" }]
+          "anyOf": [
+            {
+              "const": "auto"
+            },
+            {
+              "$ref": "#/$defs/color"
+            }
+          ]
         },
-        "focus": {
+        "focusBorder": {
           "title": "Focus",
           "x-group": "More colors",
           "description": "The ring around what the keyboard is on.",
           "default": "auto",
-          "anyOf": [{ "const": "auto" }, { "$ref": "#/$defs/color" }]
+          "anyOf": [
+            {
+              "const": "auto"
+            },
+            {
+              "$ref": "#/$defs/color"
+            }
+          ]
         },
-        "ink": {
+        "mark": {
           "title": "Marks",
           "x-group": "More colors",
           "description": "The lines and numbers that you put on the page.",
           "default": "auto",
-          "anyOf": [{ "const": "auto" }, { "$ref": "#/$defs/color" }]
+          "anyOf": [
+            {
+              "const": "auto"
+            },
+            {
+              "$ref": "#/$defs/color"
+            }
+          ]
         },
         "textSize": {
           "title": "Text size",
@@ -227,11 +391,26 @@
           "description": "Page: the font of the page.",
           "default": "own",
           "oneOf": [
-            { "const": "own", "title": "Own" },
-            { "const": "page", "title": "Page" },
-            { "const": "system", "title": "System" },
-            { "const": "serif", "title": "Serif" },
-            { "const": "mono", "title": "Mono" }
+            {
+              "const": "own",
+              "title": "Own"
+            },
+            {
+              "const": "page",
+              "title": "Page"
+            },
+            {
+              "const": "system",
+              "title": "System"
+            },
+            {
+              "const": "serif",
+              "title": "Serif"
+            },
+            {
+              "const": "mono",
+              "title": "Mono"
+            }
           ]
         },
         "spacing": {
@@ -272,7 +451,16 @@
           "x-group": "Edges",
           "description": "Page: as round as the buttons of the page.",
           "default": "own",
-          "oneOf": [{ "const": "own", "title": "Own" }, { "const": "page", "title": "Page" }]
+          "oneOf": [
+            {
+              "const": "own",
+              "title": "Own"
+            },
+            {
+              "const": "page",
+              "title": "Page"
+            }
+          ]
         },
         "corners": {
           "title": "Corners",

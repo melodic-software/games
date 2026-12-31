@@ -7,16 +7,21 @@ import {
   valueRow,
 } from "@melodic-software/tuning-panel";
 
-import { isLook, type LookName } from "../core/look-rules.ts";
 import type { allRules, SettingName, Settings } from "../core/settings.ts";
-import { colorsOn, type PageSeen, tokenOf } from "../core/theme-colors.ts";
+import {
+  type ColorName,
+  colorsOn,
+  isColorName,
+  type PageSeen,
+  tokenOf,
+} from "../core/theme-colors.ts";
 import { quietKey } from "./keys.ts";
 import type { Desk } from "./slice.ts";
 import { word } from "./strings.ts";
 
 type Rules = typeof allRules;
 
-function colorShown(name: LookName, page: PageSeen, { now }: Settings): string {
+function colorShown(name: ColorName, page: PageSeen, { now }: Settings): string {
   const { colors } = colorsOn(page, { ...now, [name]: "auto" });
   return colors[tokenOf(name)] ?? "";
 }
@@ -29,7 +34,7 @@ function asValue([name, rule]: Rules[number], settings: Settings, page: PageSeen
     const { minimum: min, maximum: max, multipleOf: step, "x-unit": unit } = rule;
     return { ...about, kind: "number", min, max, step, unit } as Value;
   }
-  if ("anyOf" in rule && isLook(name)) {
+  if (isColorName(name)) {
     const following = colorShown(name, page, settings);
     const shown = (color: unknown): unknown => (color === "auto" ? following : color);
     return { ...about, kind: "color", start: shown(start), now: shown(now) } as Value;

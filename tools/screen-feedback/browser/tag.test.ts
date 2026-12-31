@@ -11,13 +11,13 @@ test("each part of the script tag arrives in its field", () => {
     notice: "Only we read this.",
     textSize: "120",
     theme: "High contrast",
-    paint: "#000000",
+    surface: "#000000",
   };
   assert.deepEqual(readTag(written), {
     intake: { endpoint: "/v1/intake", repository: "example/app", target: 12 },
     version: "3f2a91c",
     notice: "Only we read this.",
-    settings: { textSize: 120, theme: "High contrast", paint: "#000000" },
+    settings: { textSize: 120, theme: "High contrast", surface: "#000000" },
   });
   const { intake } = readTag({ repository: "example/app", endpoint: "https://example.org/in" });
   assert.deepEqual(intake, { endpoint: "https://example.org/in", repository: "example/app" });

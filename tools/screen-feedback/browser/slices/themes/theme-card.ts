@@ -12,9 +12,21 @@ function sampleOf({ values }: ThemeOnShelf, page: PageSeen): HTMLElement {
   const sample = make(
     "span",
     { class: "theme-sample wears-theme", "aria-hidden": "true" },
-    make("span", { class: "number" }, "2"),
-    make("span", { class: "theme-sample-field" }, word("themes.sample")),
-    make("span", { class: "cap small go" }, word("themes.sampleKey")),
+    make(
+      "span",
+      { class: "theme-sample-line" },
+      make("span", { class: "number" }, "2"),
+      make("strong", {}, word("themes.sampleComment")),
+      make("span", { class: "theme-sample-state" }, word("status.question")),
+    ),
+    make("span", { class: "theme-sample-question" }, word("themes.sampleQuestion")),
+    make("span", { class: "theme-sample-field" }, word("themes.sampleReply")),
+    make(
+      "span",
+      { class: "theme-sample-line" },
+      make("span", { class: "cap small" }, word("editor.add")),
+      make("span", { class: "cap small go" }, word("themes.sampleKey")),
+    ),
   );
   sample.style.cssText = declarationsOf(lines);
   return sample;

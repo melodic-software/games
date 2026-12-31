@@ -2,7 +2,7 @@ import dark from "@melodic-software/design-system/colors.json" with { type: "jso
 import light from "@melodic-software/design-system/light-colors.json" with { type: "json" };
 
 import { type ContrastRule, shapes, texts } from "./color-pairs.ts";
-import { type Look, type LookName, lookRules } from "./look-rules.ts";
+import type { Look, LookName } from "./look-rules.ts";
 import {
   type Colors,
   colorsFrom,
@@ -23,7 +23,7 @@ import {
 
 export interface PageSeen {
   readonly style: PageStyle;
-  readonly scheme: Scheme;
+  readonly colorScheme: Scheme;
   readonly grounds?: readonly string[] | undefined;
 }
 
@@ -36,10 +36,33 @@ const otherThan = { dark: "light", light: "dark" } as const;
 const percent = 100;
 const circle = 360;
 
-export const tokenOf = (name: string): string =>
-  name.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`);
-export const settingOf: ReadonlyMap<string, LookName> = new Map(
-  lookRules.filter(([, rule]) => "anyOf" in rule).map(([name]) => [tokenOf(name), name]),
+const tokens = {
+  surface: "paint",
+  onSurface: "on-paint",
+  onSurfaceVariant: "on-paint-soft",
+  surfaceContainer: "paint-deep",
+  outline: "paint-edge",
+  sliderTrack: "slot",
+  input: "sheet",
+  onInput: "on-sheet",
+  inputBorder: "sheet-edge",
+  button: "cap",
+  buttonSide: "cap-side",
+  primary: "go",
+  onPrimary: "on-go",
+  badge: "count",
+  onBadge: "on-count",
+  success: "best",
+  warning: "usable",
+  focusBorder: "focus",
+  mark: "ink",
+} as const satisfies Partial<Record<LookName, string>>;
+export type ColorName = keyof typeof tokens;
+export const colorNames = Object.keys(tokens) as ColorName[];
+export const isColorName = (name: string): name is ColorName => Object.hasOwn(tokens, name);
+export const tokenOf = (name: ColorName): string => tokens[name];
+export const settingOf: ReadonlyMap<string, ColorName> = new Map(
+  colorNames.map((name) => [tokenOf(name), name]),
 );
 const colorsByHand = (look: Look): Partial<Colors> =>
   Object.fromEntries(
@@ -48,14 +71,11 @@ const colorsByHand = (look: Look): Partial<Colors> =>
     ),
   );
 
-function schemeFor({ palette, scheme }: Look, seen: Scheme): Scheme {
-  if (palette === "dark-green" || palette === "light") {
-    return palette === "light" ? "light" : "dark";
-  }
-  if (scheme === "page") {
+function schemeFor({ colorScheme: wished }: Look, seen: Scheme): Scheme {
+  if (wished === "page") {
     return seen;
   }
-  return scheme === "opposite" ? otherThan[seen] : scheme;
+  return wished === "opposite" ? otherThan[seen] : wished;
 }
 
 const palest = 0.09;
@@ -125,7 +145,7 @@ interface Palette {
   readonly ready?: Colors;
 }
 
-function neutral({ style, scheme: seen }: PageSeen, look: Look, scheme: Scheme): Palette {
+function neutral({ style, colorScheme: seen }: PageSeen, look: Look, scheme: Scheme): Palette {
   const { mainColor, pageColor } = look;
   const main = (on: Scheme): string =>
     (mainColor === "opposite" ? opposite(style, on) : undefined) ?? signalOn(style, on);
@@ -144,7 +164,10 @@ const muted = {
   light: { ground: { l: 0.945, c: 0.026 }, text: { l: 0.25, c: 0.03 } },
   dark: { ground: { l: 0.265, c: 0.04 }, text: { l: 0.95, c: 0.012 } },
 } as const;
-function complementary({ style, scheme: seen }: PageSeen, scheme: Scheme): Palette | undefined {
+function complementary(
+  { style, colorScheme: seen }: PageSeen,
+  scheme: Scheme,
+): Palette | undefined {
   const [main, ink] = [opposite(style, scheme), opposite(style, seen)];
   if (!main || !ink) {
     return undefined;
@@ -198,10 +221,8 @@ function asItIs(scheme: Scheme): Palette {
 
 function paletteFor(page: PageSeen, look: Look, scheme: Scheme): Palette {
   switch (look.palette) {
-    case "dark-green":
-      return asItIs("dark");
-    case "light":
-      return asItIs("light");
+    case "own":
+      return asItIs(scheme);
     case "complementary":
       return complementary(page, scheme) ?? neutral(page, look, scheme);
     case "neutral":
@@ -251,10 +272,10 @@ function followingFrom(byHand: Partial<Colors>): Partial<Colors> {
 export function colorsOn(
   page: PageSeen,
   look: Look,
-): { readonly colors: Colors; readonly scheme: Scheme } {
+): { readonly colors: Colors; readonly colorScheme: Scheme } {
   const byHand = colorsByHand(look);
   const { paint, "on-paint": text, go, ink } = byHand;
-  const scheme = paint ? schemeOf(paint) : schemeFor(look, page.scheme);
+  const scheme = paint ? schemeOf(paint) : schemeFor(look, page.colorScheme);
   const palette = paletteFor(page, look, scheme);
   const { accent } = page.style;
   const beneath = page.grounds && [...page.grounds, ...(accent ? [accent] : [])];
@@ -267,5 +288,5 @@ export function colorsOn(
     } as Colors,
     (token) => !settingOf.has(token),
   );
-  return { colors: paint || text || go ? withLineAroundGo(colors) : colors, scheme };
+  return { colors: paint || text || go ? withLineAroundGo(colors) : colors, colorScheme: scheme };
 }

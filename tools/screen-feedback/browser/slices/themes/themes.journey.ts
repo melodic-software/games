@@ -48,16 +48,16 @@ export const themesJourney: Journey = {
     await page.keyboard.press("ArrowRight");
     await person.sees("changed by you: 1");
     await person.pressByKeyboard("Save as");
-    assert.equal(await person.words("Name of the theme"), "My Light");
+    assert.equal(await person.words("Name of the theme"), "My light");
     await page.keyboard.press("Enter");
-    await person.sees("Saved: My Light");
-    const values = { palette: "light", shadow: 110 };
+    await person.sees("Saved: My light");
+    const values = { palette: "own", colorScheme: "light", shadow: 110 };
     await keeps({
-      "settings.json": { theme: "My Light" },
-      "themes/my-light.json": { name: "My Light", values },
+      "settings.json": { theme: "My light" },
+      "themes/my-light.json": { name: "My light", values },
     });
 
-    await person.pressByKeyboard("More for My Light");
+    await person.pressByKeyboard("More for My light");
     await person.pressByKeyboard("Rename");
     await person.write("Night");
     await page.keyboard.press("Enter");
@@ -81,7 +81,7 @@ export const themesJourney: Journey = {
     await importFile("broken.json", '{"name":"Neon","values":{"corners":99}}');
     await person.sees('broken.json: "corners" cannot be 99. It can be: 0 to 20 in steps of 1.');
     await keeps(saved);
-    const faint = { paint: "#ffffff", onPaint: "#eeeeee" } as const;
+    const faint = { surface: "#ffffff", onSurface: "#eeeeee" } as const;
     await importFile("neon.json", textOfTheme({ name: "Neon", values: faint }));
     await person.sees("Imported: Neon");
     await person.pressByKeyboard("Use the theme Neon");
