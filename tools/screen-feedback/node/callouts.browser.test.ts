@@ -442,11 +442,7 @@ suite("callouts", { concurrency: 4 }, () => {
       );
     const show = (html: string) =>
       page.evaluate((inside) => {
-        document.querySelector("#content")?.remove();
-        const content = document.createElement("div");
-        content.id = "content";
-        content.innerHTML = inside;
-        document.body.replaceChildren(content);
+        document.body.innerHTML = inside;
         scrollTo(0, 0);
       }, html);
     const shownNames = async () => {
