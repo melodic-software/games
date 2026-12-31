@@ -77,7 +77,7 @@ export async function run(given: Given): Promise<CheckedText> {
     const { faults, pictures } = visit;
     const check = async (moment: string): Promise<void> => {
       await comeToRest(page);
-      const found = await page.evaluate(findTextFaults, { testLanguage, wordPattern });
+      const found = await findTextFaults(page, { testLanguage, wordPattern });
       const seen = `${moment} ${name}`;
       moments += 1;
       faults.push(...found.map((fault) => ({ ...fault, seen: [seen] })));
