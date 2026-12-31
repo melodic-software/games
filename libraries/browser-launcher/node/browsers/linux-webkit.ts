@@ -24,7 +24,7 @@ export async function open(cleanUp: AsyncDisposableStack): Promise<Browser> {
     throw missingHere(`WebKit is not installed here. Run: ${installer} install webkit`);
   }
   try {
-    return await launchSwept(webkit, {}, cleanUp);
+    return await launchSwept((options) => webkit.launch(options), {}, cleanUp);
   } catch (error) {
     throw explainFailedStart(error as Error);
   }

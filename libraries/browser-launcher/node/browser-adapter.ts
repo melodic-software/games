@@ -1,5 +1,12 @@
 import type { Browser } from "playwright-core";
 
+/** A window that a person sees and works in. Its pages can take the real mouse. */
+export interface BrowserForPerson {
+  /** What people call this browser. */
+  readonly name: string;
+  readonly open: (cleanUp: AsyncDisposableStack) => Promise<Browser>;
+}
+
 /** What each file in browsers/ exports. Its name is the value of the setting. */
 export interface BrowserAdapter {
   readonly name: string;
@@ -11,4 +18,6 @@ export interface BrowserAdapter {
   readonly findGraphicsCard: (browser: Browser) => Promise<string | null>;
   /** The memory that these processes of the browser have for themselves alone. Left out where nobody can say. */
   readonly readProcessMegabytes?: (processes: readonly number[]) => Promise<number>;
+  /** Only a browser of Windows has it. Everywhere else, a person gets the browser of their own computer. */
+  readonly forPerson?: BrowserForPerson;
 }

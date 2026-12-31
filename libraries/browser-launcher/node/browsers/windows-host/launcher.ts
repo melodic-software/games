@@ -6,6 +6,7 @@ import { type AddressInfo, createServer } from "node:net";
 import { basename, delimiter, dirname, join } from "node:path";
 import { pipeline } from "node:stream";
 import { setTimeout as pause } from "node:timers/promises";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { blockedBySandbox, Failure, missingHere } from "../../command-error.ts";
 
@@ -17,12 +18,21 @@ const scriptsOfAll = [relayScript, "find-program.ps1", "restore-shortcuts.ps1", 
 export const convertPath = (direction: "-u" | "-w", file: string): string =>
   execFileSync("wslpath", [direction, file], { encoding: "utf8" }).trim();
 
+export function addressOnWindows(address: string): string {
+  const { protocol, search, hash } = new URL(address);
+  if (protocol !== "file:") {
+    return address;
+  }
+  const file = convertPath("-w", fileURLToPath(address));
+  return pathToFileURL(file, { windows: true }).href + search + hash;
+}
+
 function findProgram(file: string, whatItIs: string): string {
   const folders = (process.env["PATH"] ?? "").split(delimiter);
   const found = folders.map((folder) => join(folder, file)).find((path) => existsSync(path));
   if (!found) {
     throw missingHere(
-      `A browser on Windows needs ${whatItIs}: ${file} is not on PATH. Make it available, or use --browser local-chromium if software drawing is good enough.`,
+      `A browser on Windows needs ${whatItIs}: ${file} is not on PATH. Make it available to use one.`,
     );
   }
   return found;

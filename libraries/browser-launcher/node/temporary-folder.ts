@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { signalGroup } from "@melodic-software/process-group";
-import type { Browser, BrowserType, LaunchOptions } from "playwright-core";
+import type { Browser, LaunchOptions } from "playwright-core";
 
 const sweepWhenInputCloses =
   'cat; for seconds in 0 1 2 4; do sleep "$seconds"; rm -rf -- "$SWEPT_FOLDER"; done';
@@ -67,7 +67,7 @@ function endBrowserStartingIn(folder: string): void {
 
 /** Starts a browser of this computer. The clean-up closes it and removes all its files. */
 export function launchSwept(
-  kind: BrowserType,
+  launch: (options: LaunchOptions) => Promise<Browser>,
   options: LaunchOptions,
   cleanUp: AsyncDisposableStack,
 ): Promise<Browser> {
@@ -86,7 +86,7 @@ export function launchSwept(
     removeFolder = remove;
     startingIn = folder;
     return startWithin(folder, () =>
-      kind.launch({
+      launch({
         timeout: BROWSER_START_LIMIT_MS,
         ...options,
         handleSIGINT: false,

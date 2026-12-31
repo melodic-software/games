@@ -1,0 +1,20 @@
+{
+  "$schema": "https://raw.githubusercontent.com/melodic-software/tools/main/libraries/command-runtime/schemas/tool.schema.json",
+  "summary": "Forget the sign-ins that are kept for the browser windows of a person",
+  "input": {
+    "type": "object",
+    "properties": {
+      "site": {
+        "type": "string",
+        "minLength": 1,
+        "description": "The name of the site, such as example.com. The names below it, such as accounts.example.com, go with it. Windows that are open forget it too, except what is in IndexedDB."
+      },
+      "all": {
+        "type": "boolean",
+        "default": false,
+        "description": "Forget every site. The sign-ins lie in ~/.local/state/toolbox/sign-ins.sqlite, not encrypted, where only programs of this user can read them. To keep none from now on, set \"keepSignIns\": false in ~/.config/toolbox/settings.json."
+      }
+    }
+  },
+  "writes": "tool-event/1"
+}

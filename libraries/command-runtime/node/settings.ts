@@ -10,11 +10,15 @@ export interface Layer {
   readonly settings: Settings["settings"];
 }
 
+const nameOfFile = "settings.json";
+
+/** Where a person writes down their own choices, for every tool and library. */
+export const settingsFileOfPerson = (): string =>
+  join(process.env.XDG_CONFIG_HOME || join(homedir(), ".config"), "toolbox", nameOfFile);
+
 export function settingsLayers(formats: Formats, root: string, game?: string): Layer[] {
-  const personal = process.env.XDG_CONFIG_HOME || join(homedir(), ".config");
-  const homes = [root, ...(game ? [game] : []), join(personal, "toolbox")];
-  return homes
-    .map((home) => join(home, "settings.json"))
+  const ofRepositories = [root, ...(game ? [game] : [])].map((home) => join(home, nameOfFile));
+  return [...ofRepositories, settingsFileOfPerson()]
     .filter((path) => existsSync(path))
     .map((from) => ({ from, settings: (formats.open(from, "settings/1") as Settings).settings }));
 }

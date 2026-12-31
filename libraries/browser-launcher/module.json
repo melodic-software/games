@@ -5,12 +5,13 @@
     "A program or a test has to look at a page in a real browser",
     "A browser of Windows should be started from WSL",
     "A page that is tested must not take hold of the real mouse",
-    "A person should work in a browser window that a program opens or joins"
+    "A person should work in a browser window that a program opens or joins",
+    "The sign-ins that are kept for the windows of a person should be forgotten"
   ],
   "pieces": {
     "typescript": {
       "test": ["node", "--test"],
-      "notTested": "Starting the browsers for programs. The tests of tools/page-audit do that, and those of Windows run only there: npm run test:windows --workspace tools/page-audit"
+      "notTested": "A window for a person on Windows, since it would open in front of whoever runs the tests. Starting the browsers for programs. The tests of tools/page-audit do that, and those of Windows run only there: npm run test:windows --workspace tools/page-audit"
     }
   }
 }

@@ -7,7 +7,7 @@ import { join } from "node:path";
 import test, { after } from "node:test";
 import { setTimeout as wait } from "node:timers/promises";
 
-import type { Browser, BrowserType } from "playwright-core";
+import type { Browser } from "playwright-core";
 
 import { launchSwept, makeSweptFolder } from "./temporary-folder.ts";
 
@@ -26,13 +26,13 @@ async function until(holds: () => boolean): Promise<void> {
   }
 }
 
-function fakeKind(start: (folder: string) => Promise<Browser>) {
+function fakeLaunch(start: (folder: string) => Promise<Browser>) {
   const seen = { folder: "" };
   const launch = () => {
     seen.folder = process.env["TMPDIR"] ?? "";
     return start(seen.folder);
   };
-  return { seen, kind: { launch } as unknown as BrowserType };
+  return { seen, launch };
 }
 
 test("the clean-up closes the browser and removes its folder", { skip }, async () => {
@@ -42,10 +42,10 @@ test("the clean-up closes the browser and removes its folder", { skip }, async (
       isClosed = true;
     },
   } as Browser;
-  const { seen, kind } = fakeKind(async () => browser);
+  const { seen, launch } = fakeLaunch(async () => browser);
   {
     await using cleanUp = new AsyncDisposableStack();
-    await launchSwept(kind, {}, cleanUp);
+    await launchSwept(launch, {}, cleanUp);
     assert.ok(existsSync(seen.folder));
   }
   assert.ok(isClosed);
@@ -53,19 +53,19 @@ test("the clean-up closes the browser and removes its folder", { skip }, async (
 });
 
 test("a start that fails leaves no folder behind", { skip }, async () => {
-  const { seen, kind } = fakeKind(async () => {
+  const { seen, launch } = fakeLaunch(async () => {
     throw new Error("No browser");
   });
   {
     await using cleanUp = new AsyncDisposableStack();
-    await assert.rejects(launchSwept(kind, {}, cleanUp), /No browser/);
+    await assert.rejects(launchSwept(launch, {}, cleanUp), /No browser/);
   }
   assert.ok(!existsSync(seen.folder));
 });
 
 test("a browser that is still starting is ended with its folder", { skip }, async () => {
   let ending: Promise<unknown[]> | undefined;
-  const { seen, kind } = fakeKind(async (folder) => {
+  const { seen, launch } = fakeLaunch(async (folder) => {
     const idle = "setInterval(() => {}, 1000)";
     const child = spawn(process.execPath, ["-e", idle, folder], {
       detached: true,
@@ -77,7 +77,7 @@ test("a browser that is still starting is ended with its folder", { skip }, asyn
   });
   {
     await using cleanUp = new AsyncDisposableStack();
-    launchSwept(kind, {}, cleanUp).catch(() => undefined);
+    launchSwept(launch, {}, cleanUp).catch(() => undefined);
     await until(() => ending !== undefined);
   }
   assert.equal((await ending)?.[1], "SIGKILL");

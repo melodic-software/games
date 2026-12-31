@@ -18,6 +18,10 @@ interface Installed {
 interface WindowsChromium extends Required<BrowserAdapter> {
   readonly open: (cleanUp: AsyncDisposableStack, program?: string) => Promise<Browser>;
 }
+interface Start {
+  readonly program?: string | undefined;
+  readonly isVisible?: boolean;
+}
 
 function readAddress(text: string): { port: string; path: string } | undefined {
   const [port, path] = text.split("\n");
@@ -25,14 +29,14 @@ function readAddress(text: string): { port: string; path: string } | undefined {
 }
 
 /** Chrome on Windows, or a browser that is built from the same source. */
-export const windowsChromium = ({ name, brand, file }: Installed): WindowsChromium => ({
-  name,
-  needsGraphicsCard: true,
-  findGraphicsCard,
-  readProcessMegabytes,
-  async open(cleanUp, program) {
+export function windowsChromium({ name, brand, file }: Installed): WindowsChromium {
+  async function start(
+    { program, isVisible = false }: Start,
+    cleanUp: AsyncDisposableStack,
+  ): Promise<Browser> {
     const run = openRun([ownerScript], cleanUp);
-    const given = ["-File", file, "-Title", brand, ...(program ? ["-Program", program] : [])];
+    const given = ["-File", file, "-Title", brand];
+    given.push(...(program ? ["-Program", program] : []), ...(isVisible ? ["-Visible"] : []));
     const owner = startOwner(run, { brand, file: ownerScript, given }, cleanUp);
     const { port, path } = await waitForAddress(
       owner,
@@ -40,8 +44,22 @@ export const windowsChromium = ({ name, brand, file }: Installed): WindowsChromi
       { seconds: startLimitSeconds, read: readAddress },
     );
     const relayPort = await openRelay(run, { browserPort: port }, cleanUp);
-    return chromium.connectOverCDP(`ws://127.0.0.1:${relayPort}${path}`, {
-      artifactsDir: convertPath("-w", join(run.folder, "artifacts")),
-    });
-  },
-});
+    return chromium.connectOverCDP(
+      `ws://127.0.0.1:${relayPort}${path}`,
+      isVisible
+        ? { noDefaults: true }
+        : { artifactsDir: convertPath("-w", join(run.folder, "artifacts")) },
+    );
+  }
+  return {
+    name,
+    needsGraphicsCard: true,
+    findGraphicsCard,
+    readProcessMegabytes,
+    open: (cleanUp, program) => start({ program }, cleanUp),
+    forPerson: {
+      name: `${brand} on Windows`,
+      open: (cleanUp) => start({ isVisible: true }, cleanUp),
+    },
+  };
+}

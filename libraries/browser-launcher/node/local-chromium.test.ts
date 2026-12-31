@@ -5,6 +5,8 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import test from "node:test";
 
+import { environmentWithoutWindows, pretendToBeOn } from "./fixtures/other-computer.ts";
+
 const starts = {
   "beside other options": `startLocalChromium({ args: ["--mute-audio"] }, cleanUp)`,
   "in a window": "startWindowForPerson(cleanUp)",
@@ -24,8 +26,9 @@ for (const [how, start] of Object.entries(starts)) {
       mkdirSync(dirname(path), { recursive: true });
       writeFileSync(path, `#!/bin/sh\nprintf '%s\\n' "$@" > "${options}"\n`, { mode: 0o755 });
     }
-    const script = `import { findNewestChromium } from ${JSON.stringify(import.meta.resolve("./newest-chromium.ts"))};
-import { startWindowForPerson } from ${JSON.stringify(import.meta.resolve("./window-for-person.ts"))};
+    const script = `${pretendToBeOn("a Linux desktop")}
+import { findNewestChromium } from ${JSON.stringify(import.meta.resolve("./newest-chromium.ts"))};
+const { startWindowForPerson } = await import(${JSON.stringify(import.meta.resolve("./window-for-person.ts"))});
 import { startLocalChromium } from ${JSON.stringify(import.meta.resolve("./browsers/local-chromium.ts"))};
 if (!findNewestChromium()?.startsWith(${JSON.stringify(folder)})) {
   throw new Error("This would start a real browser");
@@ -34,7 +37,7 @@ await using cleanUp = new AsyncDisposableStack();
 await ${start}.catch(() => undefined);`;
     // Why: Playwright reads the folder of its browsers once, when it is loaded.
     const { stderr } = spawnSync(process.execPath, ["--input-type=module", "--eval", script], {
-      env: { ...process.env, DISPLAY: ":none", PLAYWRIGHT_BROWSERS_PATH: folder },
+      env: { ...environmentWithoutWindows, PLAYWRIGHT_BROWSERS_PATH: folder },
       encoding: "utf8",
     });
     assert.ok(existsSync(options), stderr);
