@@ -72,10 +72,7 @@ test("a theme that is taken back keeps what was changed too", () => {
 });
 
 test("a value or a theme that cannot be is refused, and nothing changes", () => {
-  const { set, saidBy, changes } = openWith({
-    given: { person: { corners: 9 } },
-    themes: [neon],
-  });
+  const { set, saidBy, changes } = openWith({ given: { person: { corners: 9 } }, themes: [neon] });
   assert.throws(() => set("person", "theme", "Gone"), /It can be: Neutral, .*, Neon\./);
   assert.throws(() => set("person", "corners", 99), NotSet);
   assert.throws(() => set("repository", "theme", "Neon"), NotSet, "others do not have it");

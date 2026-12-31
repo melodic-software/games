@@ -69,7 +69,7 @@ function toolIn(root: ShadowRoot): Tool {
     one.getAttribute("placeholder"),
   ];
   const find = (name: string): Key | undefined => {
-    const keys = [...root.querySelectorAll<Key>("button, textarea")].filter(
+    const keys = [...root.querySelectorAll<Key>("button, textarea, input, [role=slider]")].filter(
       (one) => one.checkVisibility() && !one.disabled,
     );
     return (

@@ -35,7 +35,7 @@ export const settingsJourney: Journey = {
     await person.sees("Not sent");
     await person.press("Settings");
     await person.press("Themes");
-    await person.press("Edit look");
+    await person.pressByKeyboard("Edit look");
     await person.pressByKeyboard("Text");
     await person.sees("Text size");
     await page.mouse.click(5, 5);
@@ -62,7 +62,8 @@ export const settingsJourney: Journey = {
     await Promise.all([person, other].map((one) => grows(one, normal, 1)));
     const { textSize: _back, ...others } = example;
     await keeps(personFile, { ...others, scheme: "light" });
-    await person.press("Forget mine");
+    await person.pressByKeyboard("Forget mine");
+    await person.sees("Neutral: ready-made");
     const { enter, shortcut, screenshots } = example;
     await keeps(personFile, { enter, shortcut, screenshots });
     await person.press("Settings");

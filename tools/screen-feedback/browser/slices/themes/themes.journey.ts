@@ -38,16 +38,16 @@ export const themesJourney: Journey = {
     };
     await person.press("Themes");
     await person.sees("Neutral: ready-made · Contrast: AA");
-    await person.press("Use the theme Light");
+    await person.pressByKeyboard("Use the theme Light");
     await person.sees("Light: ready-made");
     await keeps({ "settings.json": { theme: "Light" } });
 
-    await person.press("Edit look");
+    await person.pressByKeyboard("Edit look");
     await person.pressByKeyboard("Depth");
     await person.goToKey("Shadow");
     await page.keyboard.press("ArrowRight");
     await person.sees("changed by you: 1");
-    await person.press("Save as");
+    await person.pressByKeyboard("Save as");
     assert.equal(await person.words("Name of the theme"), "My Light");
     await page.keyboard.press("Enter");
     await person.sees("Saved: My Light");
@@ -57,8 +57,8 @@ export const themesJourney: Journey = {
       "themes/my-light.json": { name: "My Light", values },
     });
 
-    await person.press("More for My Light");
-    await person.press("Rename");
+    await person.pressByKeyboard("More for My Light");
+    await person.pressByKeyboard("Rename");
     await person.write("Night");
     await page.keyboard.press("Enter");
     await person.sees("Night: yours");
@@ -68,23 +68,23 @@ export const themesJourney: Journey = {
     };
     await keeps(saved);
 
-    await person.press("More for Night");
-    await person.press("Delete");
+    await person.pressByKeyboard("More for Night");
+    await person.pressByKeyboard("Delete");
     await person.sees("Deleted: Night");
     await keeps({ "settings.json": {} });
-    await person.press("Undo");
+    await person.pressByKeyboard("Undo");
     await person.sees("Night: yours");
     await keeps(saved);
 
     const importFile = (name: string, text: string): Promise<void> =>
-      pickFile(page, () => person.press("Import"), name, text);
+      pickFile(page, () => person.pressByKeyboard("Import"), name, text);
     await importFile("broken.json", '{"name":"Neon","values":{"corners":99}}');
     await person.sees('broken.json: "corners" cannot be 99. It can be: 0 to 20 in steps of 1.');
     await keeps(saved);
     const faint = { paint: "#ffffff", onPaint: "#eeeeee" } as const;
     await importFile("neon.json", textOfTheme({ name: "Neon", values: faint }));
     await person.sees("Imported: Neon");
-    await person.press("Use the theme Neon");
+    await person.pressByKeyboard("Use the theme Neon");
     await person.sees("Contrast too low");
     await person.sees("Text on Panel: contrast 1.1, AA asks for 4.5");
   },

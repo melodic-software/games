@@ -245,7 +245,7 @@ test("at every end of the settings all can be read and reached", inBrowser, asyn
     await page.setViewportSize({ width, height: 760 });
     if (isInMenu !== isMenuOpen) {
       await person.press("Themes");
-      await person.press("Edit look");
+      await person.pressByKeyboard("Edit look");
       for (const group of ["Colors", "More colors", "Text", "Space", "Edges", "Depth"]) {
         await person.pressByKeyboard(group);
       }
@@ -270,7 +270,7 @@ test("a lever follows the hand, and the tool shows each step at once", inBrowser
   const person = await personAt(page);
   const { size } = await wornBy(person);
   await person.press("Themes");
-  await person.press("Edit look");
+  await person.pressByKeyboard("Edit look");
   await person.pressByKeyboard("Text");
   const [start, end] = await person.look((root) => {
     const run = [...root.querySelectorAll(".fader-run")].find((one) => one.checkVisibility());
@@ -295,7 +295,7 @@ test("a lever follows the hand, and the tool shows each step at once", inBrowser
   }
   await page.mouse.up();
   assert.deepEqual(JSON.parse(readFileSync(personFile, "utf8")), { textSize: 160 });
-  await person.press("Forget mine");
+  await person.pressByKeyboard("Forget mine");
   assert.deepEqual(await wornAtLast(person, { size }), { size });
 });
 
@@ -310,7 +310,7 @@ test("the editor makes room when the panel grows under it", inBrowser, async () 
   await person.mark(60, 315);
   await run(["settings"]);
   await person.press("Themes");
-  await person.press("Edit look");
+  await person.pressByKeyboard("Edit look");
   await person.pressByKeyboard("Text");
   await person.sees("Text size");
   assert.deepEqual(await valueAtLast(() => person.look(faultsIn), []), []);

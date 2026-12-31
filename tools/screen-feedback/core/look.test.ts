@@ -22,9 +22,7 @@ import { tokenOf } from "./theme-colors.ts";
 const visible = 3;
 const edges: ContrastRule = {
   ...shapes,
-  groundsOf: {
-    "paint-edge": ["paint", "paint-deep", "slot", "table", "glass", "cap", "sheet"],
-  },
+  groundsOf: { "paint-edge": ["paint", "paint-deep", "slot", "table", "glass", "cap", "sheet"] },
 };
 
 const colorIn = (lines: Lines, name: string): string =>
