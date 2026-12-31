@@ -13,6 +13,7 @@ workflows:
     '.github/workflows/on-ad-hoc-agent.yml': []
     '.github/workflows/on-command-label.yml': []
     '.github/workflows/on-pull-request-review.yml': []
+    '.github/workflows/on-pull-request-unblock.yml': []
     '.github/workflows/pr-check-contract.yml':
         - 'melodic-software/ci-workflows@main'
     '.github/workflows/pr-require-checks.yml':
