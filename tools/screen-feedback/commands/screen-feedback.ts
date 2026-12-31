@@ -7,7 +7,7 @@ import { parseArgs } from "node:util";
 import { patienceMinutes } from "../core/agent-now.ts";
 import type { Some } from "../core/annotation.ts";
 import { openSettings } from "../core/open-settings.ts";
-import { allowedBy, allRules, layers, readWritten } from "../core/settings.ts";
+import { allowedBy, allowedPlaces, allRules, layers, readWritten } from "../core/settings.ts";
 import { answerSettings } from "../node/answer-settings.ts";
 import { callProcess, startProcess } from "../node/call-process.ts";
 import {
@@ -87,6 +87,7 @@ const help = `A person points at a running page and says what is wrong; you answ
       An open window shows it at once. The person's own choice wins over the repository. Without a
       value it is reset. The settings and their defaults:
 ${linesOfSettings}
+      Where a window stands: set windows.panel.place left  (${allowedPlaces})
   screen-feedback changed
       The page has a newer version now. The person is asked to load it, or it loads by itself (setting
       "reload"), but never while they write. Needless when the page takes your changes over by itself.
@@ -220,8 +221,11 @@ function setOf(name: string | undefined, text: string | undefined, layer = "pers
       `Say what to set: set textSize 120. --in is one of: ${layers.join(", ")}.`,
     );
   }
-  const value = text === undefined ? {} : { value: readWritten(name, text) };
-  return { word: "set", name, in: known, ...value };
+  return {
+    word: "set",
+    in: known,
+    ...(text === undefined ? { name } : readWritten(name, text)),
+  };
 }
 
 async function explainRequest(source: string | undefined, page?: string): Promise<Request> {

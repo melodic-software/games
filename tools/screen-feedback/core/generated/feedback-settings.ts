@@ -106,6 +106,82 @@ type Page2 = "page";
 type Font = Own2 | Page3;
 type Own2 = "own";
 type Page3 = "page";
+/**
+ * Docked in a corner or at a side, beside the mark, or loose.
+ */
+type Place =
+  | BottomRight
+  | BottomLeft
+  | TopRight
+  | TopLeft
+  | LeftSide
+  | RightSide
+  | BottomSide
+  | AtTheMark
+  | Loose;
+type BottomRight = "bottom-right";
+type BottomLeft = "bottom-left";
+type TopRight = "top-right";
+type TopLeft = "top-left";
+type LeftSide = "left";
+type RightSide = "right";
+type BottomSide = "bottom";
+type AtTheMark = "mark";
+type Loose = "loose";
+/**
+ * Where a loose window docks again.
+ */
+type LastPlace =
+  | BottomRight1
+  | BottomLeft1
+  | TopRight1
+  | TopLeft1
+  | LeftSide1
+  | RightSide1
+  | BottomSide1
+  | AtTheMark1;
+type BottomRight1 = "bottom-right";
+type BottomLeft1 = "bottom-left";
+type TopRight1 = "top-right";
+type TopLeft1 = "top-left";
+type LeftSide1 = "left";
+type RightSide1 = "right";
+type BottomSide1 = "bottom";
+type AtTheMark1 = "mark";
+/**
+ * Of a loose window.
+ */
+type Left = number;
+/**
+ * Of a loose window.
+ */
+type Top = number;
+/**
+ * In a corner or loose.
+ */
+type Width = number;
+/**
+ * In a corner or loose. 0 is as high as its content.
+ */
+type Height = number;
+/**
+ * At the left or the right side.
+ */
+type WidthAtASide = number;
+/**
+ * At the bottom side.
+ */
+type HeightAtTheBottom = number;
+/**
+ * In a narrow window of the browser.
+ */
+type HeightOfTheSheet = number;
+/**
+ * Only its title shows.
+ */
+type Folded = Yes | No;
+type Yes = true;
+type No = false;
 
 /**
  * What may be set, with its default. The types, the checks, both files, the command with its help, and the menu are made from this one.
@@ -133,4 +209,23 @@ export interface FeedbackSettings {
   shadow?: Shadow;
   corners?: Corners;
   font?: Font;
+  windows?: Windows;
+}
+/**
+ * Where each window of the tool stands. Sizes are in text sizes, so a window grows with its text.
+ */
+interface Windows {
+  [k: string]: WindowPlacement;
+}
+export interface WindowPlacement {
+  place?: Place;
+  lastPlace?: LastPlace;
+  x?: Left;
+  y?: Top;
+  width?: Width;
+  height?: Height;
+  sideWidth?: WidthAtASide;
+  bottomHeight?: HeightAtTheBottom;
+  sheetHeight?: HeightOfTheSheet;
+  isFolded?: Folded;
 }

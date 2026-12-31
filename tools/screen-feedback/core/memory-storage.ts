@@ -2,7 +2,7 @@ import type { Storage } from "./contracts.ts";
 import { wholeOf } from "./files.ts";
 import type { Comment, Fact, Reply } from "./generated/feedback-log.ts";
 import type { SettingsPlace } from "./open-settings.ts";
-import type { Given } from "./settings.ts";
+import { type Given, withValue } from "./settings.ts";
 import type { NumberedComment, Stored } from "./stored.ts";
 
 export function memoryStorage(): Storage {
@@ -48,8 +48,7 @@ export function memorySettings(): SettingsPlace {
   return {
     read: () => ({ given: { ...given }, mistakes: [] }),
     keep(layer, name, value) {
-      const { [name]: _before, ...others } = given[layer] ?? {};
-      given[layer] = value === undefined ? others : { ...others, [name]: value };
+      given[layer] = withValue(given[layer] ?? {}, name, value);
     },
   };
 }

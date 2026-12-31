@@ -12,7 +12,7 @@ import { homedir } from "node:os";
 import { basename, dirname, join } from "node:path";
 
 import { NotSet, type SettingsPlace } from "../core/open-settings.ts";
-import type { Given } from "../core/settings.ts";
+import { type Given, withValue } from "../core/settings.ts";
 
 const nameInRepository = "screen-feedback.json";
 const fileOfPerson = (): string =>
@@ -104,9 +104,8 @@ export function settingsFiles(workingCopy: string): SettingsFiles {
         if (mistakes.length > 0) {
           throw new NotSet(`${path} is not an object in JSON. Correct it first.`);
         }
-        const { [name]: _before, ...others } = given;
-        const next = value === undefined ? others : { ...others, [name]: value };
-        writeFileSync(written, `${JSON.stringify(next, undefined, 2)}\n`);
+        const next = JSON.stringify(withValue(given, name, value), undefined, 2);
+        writeFileSync(written, `${next}\n`);
         renameSync(written, path);
       } catch (error) {
         rmSync(written, { force: true });

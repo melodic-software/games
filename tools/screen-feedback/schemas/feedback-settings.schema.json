@@ -247,6 +247,171 @@
           "title": "Page"
         }
       ]
+    },
+    "windows": {
+      "title": "Windows",
+      "description": "Where each window of the tool stands. Sizes are in text sizes, so a window grows with its text.",
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^[a-z][a-z-]*$"
+      },
+      "additionalProperties": {
+        "title": "WindowPlacement",
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "place": {
+            "title": "Place",
+            "description": "Docked in a corner or at a side, beside the mark, or loose.",
+            "oneOf": [
+              {
+                "const": "bottom-right",
+                "title": "Bottom right"
+              },
+              {
+                "const": "bottom-left",
+                "title": "Bottom left"
+              },
+              {
+                "const": "top-right",
+                "title": "Top right"
+              },
+              {
+                "const": "top-left",
+                "title": "Top left"
+              },
+              {
+                "const": "left",
+                "title": "Left side"
+              },
+              {
+                "const": "right",
+                "title": "Right side"
+              },
+              {
+                "const": "bottom",
+                "title": "Bottom side"
+              },
+              {
+                "const": "mark",
+                "title": "At the mark"
+              },
+              {
+                "const": "loose",
+                "title": "Loose"
+              }
+            ]
+          },
+          "lastPlace": {
+            "title": "Last place",
+            "description": "Where a loose window docks again.",
+            "oneOf": [
+              {
+                "const": "bottom-right",
+                "title": "Bottom right"
+              },
+              {
+                "const": "bottom-left",
+                "title": "Bottom left"
+              },
+              {
+                "const": "top-right",
+                "title": "Top right"
+              },
+              {
+                "const": "top-left",
+                "title": "Top left"
+              },
+              {
+                "const": "left",
+                "title": "Left side"
+              },
+              {
+                "const": "right",
+                "title": "Right side"
+              },
+              {
+                "const": "bottom",
+                "title": "Bottom side"
+              },
+              {
+                "const": "mark",
+                "title": "At the mark"
+              }
+            ]
+          },
+          "x": {
+            "title": "Left",
+            "description": "Of a loose window.",
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100000,
+            "x-unit": "px"
+          },
+          "y": {
+            "title": "Top",
+            "description": "Of a loose window.",
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100000,
+            "x-unit": "px"
+          },
+          "width": {
+            "title": "Width",
+            "description": "In a corner or loose.",
+            "type": "number",
+            "minimum": 1,
+            "maximum": 500,
+            "x-unit": "text sizes"
+          },
+          "height": {
+            "title": "Height",
+            "description": "In a corner or loose. 0 is as high as its content.",
+            "type": "number",
+            "minimum": 0,
+            "maximum": 500,
+            "x-unit": "text sizes"
+          },
+          "sideWidth": {
+            "title": "Width at a side",
+            "description": "At the left or the right side.",
+            "type": "number",
+            "minimum": 1,
+            "maximum": 500,
+            "x-unit": "text sizes"
+          },
+          "bottomHeight": {
+            "title": "Height at the bottom",
+            "description": "At the bottom side.",
+            "type": "number",
+            "minimum": 1,
+            "maximum": 500,
+            "x-unit": "text sizes"
+          },
+          "sheetHeight": {
+            "title": "Height of the sheet",
+            "description": "In a narrow window of the browser.",
+            "type": "number",
+            "minimum": 1,
+            "maximum": 500,
+            "x-unit": "text sizes"
+          },
+          "isFolded": {
+            "title": "Folded",
+            "description": "Only its title shows.",
+            "oneOf": [
+              {
+                "const": true,
+                "title": "Yes"
+              },
+              {
+                "const": false,
+                "title": "No"
+              }
+            ]
+          }
+        }
+      }
     }
   }
 }
