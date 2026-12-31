@@ -7,7 +7,7 @@ import {
   type Mark,
   withMark,
   withMarkChanged,
-  withoutLastMark,
+  withoutStep,
 } from "./compose.ts";
 import { at, comment, id, page, reply, target, withdrawn } from "./fixtures/conversation.ts";
 import type { Comment, Origin, Snapshot } from "./generated/feedback-log.ts";
@@ -52,7 +52,7 @@ test("until there are words every mark joins, and undo takes only the last one",
   const three = withMark(two, mark(33), next);
   assert.equal(three.id, clicked.id);
   assert.deepEqual(targetsOf(three), [id(31), id(32), id(33)]);
-  assert.deepEqual(withoutLastMark(two), clicked);
+  assert.deepEqual(withoutStep(two, { before: clicked, after: two }), clicked);
 });
 
 test("with words a mark joins only when the person asks for it", () => {
@@ -87,9 +87,9 @@ test("each arrow says which mark it points at, and goes with it", () => {
   const two = withMark(one, { ...mark(32), about: from(32) }, next);
   assert.deepEqual(two.body, [from(31), from(32)]);
 
-  const undone = withoutLastMark(two);
+  const undone = withoutStep(two, { before: one, after: two });
   assert.deepEqual([undone.target, undone.body], [one.target, [from(31)]]);
-  const without = withoutLastMark(undone);
+  const without = withoutStep(undone, { before: undefined, after: one });
   assert.deepEqual([hasMark(without), without.body], [false, []]);
 });
 

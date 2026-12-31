@@ -5,8 +5,9 @@ import { isDeepStrictEqual } from "node:util";
 import * as fc from "fast-check";
 
 import type { Mark } from "../../core/compose.ts";
+import { detailsOf, withoutDetail } from "../../core/details.ts";
 import { contentOf } from "../../core/edit.ts";
-import { comment, id, page, target } from "../../core/fixtures/conversation.ts";
+import { at, comment, id, page, snapshot, target } from "../../core/fixtures/conversation.ts";
 import { openWithOneTab } from "../../core/fixtures/window.ts";
 import type { Comment, Reply, Target } from "../../core/generated/feedback-log.ts";
 import { memoryStorage } from "../../core/memory-storage.ts";
@@ -24,6 +25,7 @@ function draftsOver(
     isSent = ({ id: one }: Comment | Reply): Comment | undefined =>
       one === sent.id ? sent : undefined,
     forget = (_id: string): unknown => undefined,
+    pictures = noPictures,
   } = {},
 ) {
   const dropped: string[] = [];
@@ -38,7 +40,7 @@ function draftsOver(
   };
   const drafts = openDrafts({
     session: session as DocumentSession,
-    pictures: noPictures,
+    pictures,
     kept,
     sent: isSent,
     isDisconnected: () => false,
@@ -186,6 +188,70 @@ test("all marks go at once and come back at once, and the words stay as they are
   assert.equal(wordsNow(drafts), "Wider, please");
 });
 
+test("a detail that was left out stays out after the marks are cleared or taken back", async () => {
+  const actions = [{ at: at(1), action: "key", key: "Enter" } as const];
+  const pictures = {
+    ...noPictures,
+    begin: () => ({ snapshot: snapshot(40, { actions }), files: new Map() }),
+  };
+  for (const act of ["clearMarks", "undo"] as const) {
+    const { drafts } = draftsOver(async () => undefined, { pictures });
+    drafts.mark({ mark: drawing, gesture: { isJoining: false }, ...seen });
+    drafts.write("Wider");
+    const { item } = drafts.now() ?? {};
+    assert.ok(item);
+    assert.deepEqual(detailsOf(item), { actions });
+    drafts.revise(withoutDetail(item, "actions").item);
+    await drafts[act]();
+    assert.deepEqual([targetsNow(drafts), wordsNow(drafts)], [[], "Wider"]);
+    assert.deepEqual(detailsOf(drafts.now()?.item ?? item), {}, act);
+  }
+});
+
+test("undo takes back only what this window did to the marks", async () => {
+  const store = new Map<string, Comment | Reply>();
+  const openWindow = () =>
+    draftsOver(async ({ item }) => void store.set(item.id, item), {
+      kept: (one) => store.get(one),
+    }).drafts;
+  const joining = { gesture: { isJoining: true }, ...seen };
+  const changing = { gesture: { isChange: true as const }, ...seen };
+  const [one, other] = [openWindow(), openWindow()];
+  const idsIn = (drafts: OpenDrafts): string[] => targetsNow(drafts).map((mark) => mark.id);
+
+  one.mark({ mark: drawnAt(1, id(101)), ...joining });
+  one.write("Wider");
+  one.mark({ mark: drawnAt(2, id(102)), ...joining });
+  one.mark({ mark: drawnAt(4, id(101)), ...changing });
+  await one.areKept();
+  const [item] = store.values();
+  assert.ok(item);
+  other.begin({ item });
+  assert.equal(other.canUndo(), false, "it did nothing yet");
+  await other.undo();
+  other.mark({ mark: drawnAt(3, id(103)), ...joining });
+  const movedLast = drawnAt(5, id(101));
+  other.mark({ mark: movedLast, ...changing });
+  await other.areKept();
+  one.follow();
+  assert.deepEqual(idsIn(one), [id(101), id(102), id(103)]);
+
+  await one.undo();
+  assert.deepEqual(targetsNow(one)[0]?.selector, movedLast.target.selector);
+  await one.undo();
+  assert.deepEqual(idsIn(one), [id(101), id(103)]);
+  await one.undo();
+  assert.deepEqual([idsIn(one), wordsNow(one)], [[id(103)], "Wider"]);
+  assert.equal(one.canUndo(), false);
+
+  await one.areKept();
+  other.follow();
+  other.clearMarks();
+  one.follow();
+  await other.undo();
+  assert.deepEqual(idsIn(other), [id(103)]);
+});
+
 test("an unsent comment that is deleted is gone from the store, and comes back whole", async () => {
   const { drafts, store } = draftsWith(drawing);
   drafts.write("Wider");
@@ -251,7 +317,7 @@ test("what was sent is not undone", async () => {
   assert.equal(drafts.canUndo(), false);
   drafts.begin({ item: sent });
   await drafts.undo();
-  assert.deepEqual(targetsNow(drafts), [], "the shape from before it was sent stays away");
+  assert.deepEqual(targetsNow(drafts), sent.target, "the shape from before it was sent stays away");
 });
 
 const drawnAt = (step: number, one: string): Mark => ({

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { isWorthSending, withMarksOf } from "./compose.ts";
+import { isWorthSending, withoutStep } from "./compose.ts";
 import { comment, id, target } from "./fixtures/conversation.ts";
 import type { Comment, TextQuoteSelector } from "./generated/feedback-log.ts";
 import { limits } from "./limits.ts";
@@ -49,13 +49,13 @@ test("taking back a mark keeps the new words of the others", () => {
     target: id(32),
     to: "Five",
   });
-  const left = withMarksOf(suggested, first);
+  const left = withoutStep(suggested, { before: first, after: both });
   assert.deepEqual(rewordingsOf(left), [{ target: id(31), from: "Three parcels", to: "Four" }]);
   assert.equal(left.body.length, first.body.length + 1);
-  const again = withMarksOf(left, suggested);
+  const again = withoutStep(left, { before: suggested, after: left });
   assert.deepEqual(
     rewordingsOf(again).map(({ to }) => to),
-    ["Five", "Four"],
+    ["Four", "Five"],
   );
 });
 

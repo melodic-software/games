@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { hasMark, withMark, withMarkChanged, withoutLastMark } from "./compose.ts";
+import { hasMark, withMark, withMarkChanged, withoutMarks } from "./compose.ts";
 import {
   type Details,
   detailsOf,
@@ -52,7 +52,7 @@ test("undo does not bring back a detail that was left out after the step", () =>
   const second31 = { target: { ...target(32), state: snapshot(41, { actions: [second] }) } };
   const now = withoutDetail(withMark(marked, second31, joining), "actions").item;
   assert.deepEqual(detailsOf(withSameLeftOut(marked, now)), { browser });
-  const cleared = withoutLastMark(marked);
+  const cleared = withoutMarks(marked);
   assert.equal(hasMark(cleared), false);
   assert.deepEqual(withSameLeftOut(marked, cleared), marked);
 });

@@ -9,8 +9,8 @@ import {
   saysSomething,
   withMark,
   withMarkChanged,
-  withMarksOf,
-  withoutLastMark,
+  withoutMarks,
+  withoutStep,
 } from "../../core/compose.ts";
 import type { FrameMark, MovedMark, Where } from "../../core/contracts.ts";
 import { withDetailsBefore, withSameLeftOut } from "../../core/details.ts";
@@ -60,6 +60,7 @@ type Drawn = Mark["target"] & { readonly state: Snapshot };
 interface Step {
   readonly item: Comment | Reply;
   readonly before: Comment | Reply | undefined;
+  readonly after: Comment | undefined;
   readonly sentThen: string | undefined;
 }
 
@@ -147,7 +148,7 @@ export function openDrafts(given: Given): OwnDrafts {
     const items = [
       ...unsaved.values(),
       ...mayReturn,
-      ...steps.flatMap(({ item, before }) => [item, before ?? []].flat()),
+      ...steps.flatMap(({ item, before, after }) => [item, before ?? [], after ?? []].flat()),
       ...(draft ? [draft.item] : []),
     ];
     const named = new Set(items.flatMap(filesOf));
@@ -298,10 +299,14 @@ export function openDrafts(given: Given): OwnDrafts {
 
   function change(next: Draft): void {
     let { item } = next;
+    const last = draft?.item;
     if (item.motivation === "commenting" && !hasMark(item) && saysSomething(item)) {
       const [target] = item.target;
       if (target.state === undefined) {
         item = { ...item, target: [{ ...target, state: beginSnapshot() }] };
+        if (last?.id === item.id && last.motivation === "commenting") {
+          item = withSameLeftOut(item, last);
+        }
       }
     }
     set({ ...next, item });
@@ -406,16 +411,12 @@ export function openDrafts(given: Given): OwnDrafts {
     }
   }
 
-  const noteStep = (item: Comment | Reply, before = draft?.item): void => {
-    steps = [
-      ...steps,
-      {
-        item,
-        before: before?.id === item.id ? before : undefined,
-        sentThen: contentOf(sent(item)),
-      },
-    ];
-  };
+  function noteStep(before: Comment | Reply | undefined, after?: Comment): void {
+    const item = after ?? before;
+    if (item) {
+      steps = [...steps, { item, before, after, sentThen: contentOf(sent(item)) }];
+    }
+  }
   const current = (id: string): Comment | Reply | undefined =>
     draft?.item.id === id ? draft.item : (unsaved.get(id) ?? kept(id));
   function lastStep(): Step | undefined {
@@ -449,8 +450,9 @@ export function openDrafts(given: Given): OwnDrafts {
     if (editing.target.some((one) => one.id === id)) {
       const changed = withDetailsBefore(drawnNow(editing, made), editing);
       lastWhere.set(id, whereOf(made));
-      noteStep(editing);
-      setMarks(withMarkChanged(editing, changed), id);
+      const after = withMarkChanged(editing, changed);
+      noteStep(editing, after);
+      setMarks(after, id);
       save();
     }
   }
@@ -465,7 +467,7 @@ export function openDrafts(given: Given): OwnDrafts {
     const where = whereOf(made);
     lastWhere.set(marked, where);
     if (comment !== editing) {
-      noteStep(comment);
+      noteStep(comment.id === editing?.id ? editing : undefined, comment);
     }
     if (comment.id !== editing?.id) {
       begunByMark.add(comment.id);
@@ -595,31 +597,29 @@ export function openDrafts(given: Given): OwnDrafts {
       draft !== undefined &&
       isWorthSending(draft.item) &&
       contentOf(draft.item) !== contentOf(sent(draft.item)),
-    canUndo: () => lastStep() !== undefined || markedDraft() !== undefined,
+    canUndo: () => lastStep() !== undefined,
     async undo() {
       const step = lastStep();
-      const marked = markedDraft();
       if (!step) {
-        if (marked) {
-          setMarks(withoutLastMark(marked));
-        }
         return;
       }
       steps = steps.filter((one) => one !== step);
-      const { id } = step.item;
+      const { item, before, after } = step;
+      const { id } = item;
       const now = current(id);
       if (deleted.has(id) || !now) {
         await bringBackDeleted(step);
-      } else if (now.motivation === "commenting" && step.before?.motivation !== "replying") {
+      } else if (now.motivation === "commenting" && before?.motivation !== "replying") {
         begin({ item: now });
-        setMarks(withSameLeftOut(withMarksOf(now, step.before), now));
+        setMarks(withSameLeftOut(withoutStep(now, { before, after }), now));
       }
     },
     clearMarks() {
       const marked = markedDraft();
       if (marked) {
-        noteStep(marked);
-        setMarks(withMarksOf(marked, undefined));
+        const after = withoutMarks(marked);
+        noteStep(marked, after);
+        setMarks(after);
       }
     },
     deleteUnsent,

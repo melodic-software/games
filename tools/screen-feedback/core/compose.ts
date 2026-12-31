@@ -88,47 +88,73 @@ export function withMarkChanged(comment: Comment, changed: Mark["target"]): Comm
   return { ...comment, target: withSnapshotsOnce([next(first), ...others.map(next)], comment) };
 }
 
-export function withMarksOf(comment: Comment, before: Comment | undefined): Comment {
-  const isOfMark = (one: Comment["body"][number]): boolean => "sf:at" in one;
-  const isStill = (id: string): boolean => comment.target.some((one) => one.id === id);
-  const isBefore = (id: string): boolean => before?.target.some((one) => one.id === id) ?? false;
-  const { source } = comment.target[0];
+const isOfMark = (one: Comment["body"][number]): boolean => "sf:at" in one;
+const marksById = (comment: Comment | undefined): ReadonlyMap<string, Target> =>
+  new Map(comment?.target.filter(({ selector }) => selector).map((one) => [one.id, one]));
+const isSameMark = (one: Target, other: Target): boolean =>
+  isSamePlace(one, other) &&
+  JSON.stringify(one["sf:covers"]) === JSON.stringify(other["sf:covers"]);
+
+export function withoutMarks(comment: Comment): Comment {
+  const [{ source }] = comment.target;
   return {
     ...comment,
-    target: before?.target ?? [{ type: "SpecificResource", id: newIdAlsoOnPlainHttp(), source }],
+    target: [{ type: "SpecificResource", id: newIdAlsoOnPlainHttp(), source }],
+    body: comment.body.filter((one) => !isOfMark(one)),
+  };
+}
+
+export interface MarkStep {
+  readonly before: Comment | undefined;
+  readonly after: Comment | undefined;
+}
+export function withoutStep(now: Comment, { before, after }: MarkStep): Comment {
+  const [marksBefore, marksAfter, marksNow] = [marksById(before), marksById(after), marksById(now)];
+  const isAdded = (id: string): boolean => marksAfter.has(id) && !marksBefore.has(id);
+  const isRemoved = (id: string): boolean =>
+    marksBefore.has(id) && !marksAfter.has(id) && !marksNow.has(id);
+  function isChanged(id: string): boolean {
+    const [was, left, is] = [marksBefore.get(id), marksAfter.get(id), marksNow.get(id)];
+    return Boolean(was && left && is && isSameMark(is, left) && !isSameMark(is, was));
+  }
+  const fromBefore = [...marksBefore.values()].map((one) =>
+    typeof one.state === "object" ? { ...one, state: one.state.id } : one,
+  );
+  const [first, ...others] = [
+    ...fromBefore.filter(({ id }) => isRemoved(id)),
+    ...[...marksNow.values()]
+      .filter(({ id }) => !isAdded(id))
+      .map((one) => (isChanged(one.id) ? fromBefore.find(({ id }) => id === one.id) : one) ?? one),
+  ];
+  if (!first) {
+    const page = [now, before].find((one) => one && !hasMark(one));
+    const without = withoutMarks(now);
+    return { ...without, target: page?.target ?? without.target };
+  }
+  const isBack = (one: Comment["body"][number]): boolean =>
+    "sf:at" in one && (isRemoved(one["sf:at"]) || (isChanged(one["sf:at"]) && !isRewording(one)));
+  return {
+    ...now,
+    target: withSnapshotsOnce([first, ...others], ...(before ? [before] : []), now),
     body: [
-      ...comment.body.filter((one) => !isOfMark(one)),
-      ...(before?.body.filter(
-        (one) => isOfMark(one) && !(isRewording(one) && isStill(one["sf:at"])),
-      ) ?? []),
-      ...comment.body.filter((one) => isRewording(one) && isBefore(one["sf:at"])),
+      ...now.body.filter((one) => !(isBack(one) || ("sf:at" in one && isAdded(one["sf:at"])))),
+      ...(before?.body.filter(isBack) ?? []),
     ],
   };
 }
 
-export function withoutLastMark(comment: Comment): Comment {
-  const last = comment.target.at(-1);
-  const [first, ...others] = comment.target.slice(0, -1);
-  return first
-    ? {
-        ...comment,
-        target: [first, ...others],
-        body: comment.body.filter((one) => !("sf:at" in one) || one["sf:at"] !== last?.id),
-      }
-    : withMarksOf(comment, undefined);
-}
-
-function withSnapshotsOnce(targets: readonly [Target, ...Target[]], before: Comment) {
+function withSnapshotsOnce(targets: readonly [Target, ...Target[]], ...known: Comment[]) {
   const snapshots = new Map(
-    [...before.target, ...targets].flatMap(({ state }) =>
+    [...known.flatMap(({ target }) => target), ...targets].flatMap(({ state }) =>
       typeof state === "object" ? [[state.id, state] as const] : [],
     ),
   );
   const [first, ...others] = targets;
-  const held = ({ state, ...target }: Target): Target => {
+  const held = (one: Target): Target => {
+    const { state, ...target } = one;
     const id = typeof state === "object" ? state.id : state;
     if (id === undefined) {
-      return target;
+      return one;
     }
     const snapshot = snapshots.get(id) ?? id;
     snapshots.delete(id);

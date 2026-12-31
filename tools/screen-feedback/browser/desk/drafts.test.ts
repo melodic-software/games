@@ -295,7 +295,7 @@ test("a mark whose file was lost goes with its mark, and not when it is closed",
   await drafts.close();
   assert.ok(stored.has(item.id));
   drafts.begin({ item });
-  void drafts.undo();
+  drafts.clearMarks();
   await settled();
   assert.equal(stored.size, 0);
 });
