@@ -81,18 +81,15 @@ for (const [window, way, isInside] of [
     for (const key of [...way, ...groups].filter(Boolean)) {
       await person.pressByKeyboard(key);
     }
-    const kept: unknown[] = [];
-    const wanted: unknown[] = [];
+    assert.notDeepEqual(rules, []);
     for (const [name, rule] of rules) {
       const read = async (): Promise<unknown> =>
         existsSync(personFile) ? JSON.parse(readFileSync(personFile, "utf8"))[name] : undefined;
       for (const press of defaultLast(rule)) {
         await pressIn(page, person, rule, press);
-        wanted.push([name, press.value]);
-        kept.push([name, await valueAtLast(read, press.value)]);
+        const kept = await valueAtLast(read, press.value);
+        assert.deepEqual({ [name]: kept }, { [name]: press.value });
       }
     }
-    assert.notDeepEqual(wanted, []);
-    assert.deepEqual(kept, wanted);
   });
 }
