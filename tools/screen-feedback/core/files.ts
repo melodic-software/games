@@ -23,7 +23,8 @@ export function newAttachment(id: string, { name, type }: Named): Attachment {
 }
 export function withAttachment<One extends Item>(item: One, attachment: Attachment): One {
   const { "sf:missing": missing = [], ...others } = item;
-  const still = missing.filter((name) => name !== attachment["sf:name"]);
+  const arrived = missing.findIndex((name) => name === attachment["sf:name"]);
+  const still = missing.filter((_, at) => at !== arrived);
   return {
     ...others,
     ...(isSome(still) && { "sf:missing": still }),

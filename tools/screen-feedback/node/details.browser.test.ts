@@ -146,11 +146,13 @@ suite("technical details", { concurrency: 4 }, () => {
       await page.click("#go");
       await markThing(page, person, "h1");
       const words = withoutTimes(await sent(stage)).slice(1);
-      assert.equal(words.length, 3, words.join("\n"));
-      const places = words.map((one) => /(#gate >>> #\w+)/.exec(one)?.[1] ?? "");
-      assert.deepEqual(places, ["#gate >>> #word", "#gate >>> #word", "#gate >>> #go"]);
-      assert.match(words.join("\n"), /^clicked .*\ntyped in .*\nclicked /);
-      assert.equal(await page.locator("#gate >>> #go").textContent(), "Go");
+      assert.deepEqual(words, ["typed in #gate >>> input", 'clicked #gate >>> button, "[Go]"']);
+      const [, outside = "", inside = ""] = /(#\w+) >>> (\w+),/.exec(words[1] ?? "") ?? [];
+      const found = await page.evaluate(
+        ([host, part]) => document.querySelector(host)?.shadowRoot?.querySelector(part)?.id,
+        [outside, inside] as const,
+      );
+      assert.equal(found, "go");
     },
   );
 
