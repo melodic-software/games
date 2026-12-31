@@ -45,12 +45,12 @@ test("a world that is handed over late, or anew, waits as well", inBrowser, asyn
   const handOver = (name: string): Promise<void> =>
     page.evaluate((given) => {
       const log: string[] = Reflect.get(globalThis, "log") ?? [];
-      const hold = (): (() => void) => {
+      const pause = (): (() => void) => {
         log.push(`${given} waits`);
         return () => log.push(`${given} goes on`);
       };
       Object.assign(globalThis, { log });
-      Object.assign(globalThis, { screenFeedback: { hold } });
+      Object.assign(globalThis, { screenFeedback: { pause } });
     }, name);
 
   await handOver("first");

@@ -50,7 +50,7 @@ export const safetyJourney: Journey = {
         handOver: Object.keys(handOver ?? {}).join(),
       };
     });
-    assert.deepEqual(found, { hosts: 1, events: 4, roots: 0, calls: 0, handOver: "hold" });
+    assert.deepEqual(found, { hosts: 1, events: 4, roots: 0, calls: 0, handOver: "pause" });
     const { answer } = await run(["comments"]);
     assert.deepEqual([answer.unsentCount, answer.comments], [1, []]);
   },
