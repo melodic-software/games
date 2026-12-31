@@ -1,18 +1,18 @@
 #!/usr/bin/env node
 import { execFileSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 
-import { systemClock } from "../src/adapters/clock/system.mjs";
-import { createTediousDriver } from "../src/adapters/driver/tedious.mjs";
-import { DEFAULT_LIMITS, IDLE_TIMEOUT_MS, POOL_MAX } from "../src/kernel/config/defaults.mjs";
-import { bindAllowList } from "../src/kernel/config/registration.mjs";
-import { APP_NAME } from "../src/kernel/session/session.mjs";
-import { createServer, createTediousExecutor, main } from "../src/main.mjs";
+import { systemClock } from "../src/adapters/clock/system.ts";
+import { createTediousDriver } from "../src/adapters/driver/tedious.ts";
+import { DEFAULT_LIMITS, IDLE_TIMEOUT_MS, POOL_MAX } from "../src/kernel/config/defaults.ts";
+import { bindAllowList } from "../src/kernel/config/registration.ts";
+import { APP_NAME } from "../src/kernel/session/session.ts";
+import { createServer, createTediousExecutor, main } from "../src/main.ts";
 import {
   BASELINE_APP,
   DB,
@@ -120,10 +120,14 @@ function runNpm(cwd, args, settings = {}) {
 
 async function loadOldArm(root) {
   const src = join(root, "servers", "sql-server", "src");
-  const load = (path) => import(pathToFileURL(join(src, ...path.split("/"))).href);
+  const load = (base) => {
+    const tsPath = join(src, ...`${base}.ts`.split("/"));
+    const target = existsSync(tsPath) ? tsPath : join(src, ...`${base}.mjs`.split("/"));
+    return import(pathToFileURL(target).href);
+  };
   const [main, registration] = await Promise.all([
-    load("main.mjs"),
-    load("kernel/config/registration.mjs"),
+    load("main"),
+    load("kernel/config/registration"),
   ]);
   return {
     createTediousExecutor: main.createTediousExecutor,

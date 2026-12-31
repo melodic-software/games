@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { createFakeIdentity } from "#src/adapters/identity/fake.mjs";
-import { effectiveSettings } from "#src/kernel/config/defaults.mjs";
-import { DriverError } from "#src/kernel/session/driver-error.mjs";
-import { compareConnectionIdentity } from "#src/kernel/session/pool-registry.mjs";
-import { createSession } from "#src/kernel/session/session.mjs";
+import { createFakeIdentity } from "#src/adapters/identity/fake.ts";
+import { effectiveSettings } from "#src/kernel/config/defaults.ts";
+import { DriverError } from "#src/kernel/session/driver-error.ts";
+import { compareConnectionIdentity } from "#src/kernel/session/pool-registry.ts";
+import { createSession } from "#src/kernel/session/session.ts";
 
 import { byCodeUnit } from "../../support/by-code-unit.mjs";
 import {

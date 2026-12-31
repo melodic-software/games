@@ -3,7 +3,7 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, it } from "node:test";
 
-import { configFingerprint } from "../../src/kernel/session/config-fingerprint.mjs";
+import { configFingerprint } from "../../src/kernel/session/config-fingerprint.ts";
 import {
   base,
   capRows,

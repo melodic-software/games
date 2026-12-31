@@ -4,8 +4,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, describe, it } from "node:test";
 
-import { createFakeAuditSink } from "../../src/adapters/audit/fake.mjs";
-import { AUDIT_HOME, createJsonlAuditSink } from "../../src/adapters/audit/jsonl.mjs";
+import { createFakeAuditSink } from "../../src/adapters/audit/fake.ts";
+import { AUDIT_HOME, createJsonlAuditSink } from "../../src/adapters/audit/jsonl.ts";
 import {
   BEFORE_IMAGE_MARKER_BASE,
   BEFORE_IMAGE_VAR,
@@ -15,14 +15,14 @@ import {
   ROLLBACK_BATCH,
   VERDICT_MARKER_COLUMN,
   writeBatchWithBeforeImage,
-} from "../../src/features/write/sql.mjs";
-import { prepareBeforeImageCapture, prepareWrite } from "../../src/features/write/statement.mjs";
+} from "../../src/features/write/sql.ts";
+import { prepareBeforeImageCapture, prepareWrite } from "../../src/features/write/statement.ts";
 import {
   createRedactor,
   isPasswordColumn,
   redactBeforeImageRows,
-} from "../../src/kernel/policy/redactor.mjs";
-import { DriverError } from "../../src/kernel/session/driver-error.mjs";
+} from "../../src/kernel/policy/redactor.ts";
+import { DriverError } from "../../src/kernel/session/driver-error.ts";
 import { call, stack } from "./stack.mjs";
 
 const tempRoot = mkdtempSync(join(tmpdir(), "sql-server-before-image-"));

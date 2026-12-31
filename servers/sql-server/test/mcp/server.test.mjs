@@ -4,12 +4,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, it } from "node:test";
 
-import { bindRegistration } from "../../src/kernel/config/registration.mjs";
-import { OutcomeError } from "../../src/kernel/policy/outcomes.mjs";
-import { WRITE_NOT_OPTED_IN } from "../../src/kernel/policy/refusals.mjs";
-import { REQUIRES_USER_INTERACTION } from "../../src/kernel/policy/tool-registry.mjs";
-import { createServer } from "../../src/main.mjs";
-import { ERROR_CODES, LEGACY_PROTOCOL_VERSION, PROTOCOL_VERSION } from "../../src/mcp/server.mjs";
+import { bindRegistration } from "../../src/kernel/config/registration.ts";
+import { OutcomeError } from "../../src/kernel/policy/outcomes.ts";
+import { WRITE_NOT_OPTED_IN } from "../../src/kernel/policy/refusals.ts";
+import { REQUIRES_USER_INTERACTION } from "../../src/kernel/policy/tool-registry.ts";
+import { createServer } from "../../src/main.ts";
+import { ERROR_CODES, LEGACY_PROTOCOL_VERSION, PROTOCOL_VERSION } from "../../src/mcp/server.ts";
 import {
   configDirs,
   DATABASES,

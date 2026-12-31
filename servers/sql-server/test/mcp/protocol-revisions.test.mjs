@@ -4,8 +4,8 @@ import { fileURLToPath } from "node:url";
 
 import { loadSkillCatalog } from "@melodic-software/mcp-skills";
 
-import { createServer } from "../../src/main.mjs";
-import { LEGACY_PROTOCOL_VERSION, PROTOCOL_VERSION } from "../../src/mcp/server.mjs";
+import { createServer } from "../../src/main.ts";
+import { LEGACY_PROTOCOL_VERSION, PROTOCOL_VERSION } from "../../src/mcp/server.ts";
 import { byCodeUnit } from "../support/by-code-unit.mjs";
 import { modernMeta, serveLines } from "./server-harness.mjs";
 

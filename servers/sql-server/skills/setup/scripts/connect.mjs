@@ -2,21 +2,21 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { systemClock } from "#src/adapters/clock/system.mjs";
-import { tediousDriver } from "#src/adapters/driver/tedious.mjs";
-import { createEntraDefaultIdentity } from "#src/adapters/identity/entra-default.mjs";
-import { createSqlLoginIdentity } from "#src/adapters/identity/sql-login.mjs";
-import { createCommandSecretProvider } from "#src/adapters/secret/command.mjs";
-import { createEnvSecretProvider } from "#src/adapters/secret/env.mjs";
+import { systemClock } from "#dist/adapters/clock/system.js";
+import { tediousDriver } from "#dist/adapters/driver/tedious.js";
+import { createEntraDefaultIdentity } from "#dist/adapters/identity/entra-default.js";
+import { createSqlLoginIdentity } from "#dist/adapters/identity/sql-login.js";
+import { createCommandSecretProvider } from "#dist/adapters/secret/command.js";
+import { createEnvSecretProvider } from "#dist/adapters/secret/env.js";
 import {
   SECRET_COMMAND_MAX_STDOUT_BYTES,
   SECRET_COMMAND_TIMEOUT_MS,
-} from "#src/kernel/config/defaults.mjs";
-import { bindRegistration } from "#src/kernel/config/registration.mjs";
-import { compileAllowList } from "#src/kernel/policy/patterns.mjs";
-import { createRedactor } from "#src/kernel/policy/redactor.mjs";
-import { createPoolRegistry } from "#src/kernel/session/pool-registry.mjs";
-import { createSession } from "#src/kernel/session/session.mjs";
+} from "#dist/kernel/config/defaults.js";
+import { bindRegistration } from "#dist/kernel/config/registration.js";
+import { compileAllowList } from "#dist/kernel/policy/patterns.js";
+import { createRedactor } from "#dist/kernel/policy/redactor.js";
+import { createPoolRegistry } from "#dist/kernel/session/pool-registry.js";
+import { createSession } from "#dist/kernel/session/session.js";
 
 const CHANGING =
   /^(INSERT|UPDATE|DELETE|EXECUTE|CONTROL|IMPERSONATE|TAKE OWNERSHIP|ALTER|CREATE)\b/;

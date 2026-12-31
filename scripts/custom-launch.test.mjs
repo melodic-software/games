@@ -8,7 +8,7 @@ import { createRegistrar } from "@melodic-software/harness-registrar";
 import { createCloudAgentDescriptor } from "../servers/cloud-agent/src/server.ts";
 import { createGitHubWaitDescriptor } from "../servers/github-wait/src/server.ts";
 import { createHostInspectDescriptor } from "../servers/host-inspect/src/server.ts";
-import { createSqlServerDescriptor } from "../servers/sql-server/src/descriptor.mjs";
+import { createSqlServerDescriptor } from "../servers/sql-server/src/descriptor.ts";
 
 const registrar = createRegistrar({
   exec: { exec: async () => ({ exitCode: 0, stdout: "", stderr: "" }) },

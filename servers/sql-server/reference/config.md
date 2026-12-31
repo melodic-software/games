@@ -127,7 +127,7 @@ Credentials resolve lazily, on the first connection that needs them, and a resol
 in memory for the process. One helper per reference runs at a time, and concurrent calls share
 it; a call whose own budget runs out stops waiting without ending the shared fetch.
 
-The helper runs with no shell. `src/kernel/config/secret-ref.mjs` requires an absolute executable path in `argv[0]` and refuses literal passwords, connection strings, or password-named flags carrying inline values (`env:NAME` and `file:PATH` locators pass). The check inspects configured `argv` only—wrapper commands (`sh -c`, `cmd /c`, `env`) are not scanned, and `argv` is visible to other local users in process lists, so keep secrets out of `argv` and read from an environment variable, file, or secret store instead. On Windows, `.bat`/`.cmd` targets and NTFS alternate data streams (`:` past the drive/share root) are refused; point at an executable or absolute `node`/`pwsh` path. The helper runs with closed stdin in a private temp directory (`0700` on POSIX, verified before each run) with only PATH/profile/system-root plus `allowedEnv` variables (never other credential variables).
+The helper runs with no shell. `src/kernel/config/model.ts` requires an absolute executable path in `argv[0]` and refuses literal passwords, connection strings, or password-named flags carrying inline values (`env:NAME` and `file:PATH` locators pass). The check inspects configured `argv` only—wrapper commands (`sh -c`, `cmd /c`, `env`) are not scanned, and `argv` is visible to other local users in process lists, so keep secrets out of `argv` and read from an environment variable, file, or secret store instead. On Windows, `.bat`/`.cmd` targets and NTFS alternate data streams (`:` past the drive/share root) are refused; point at an executable or absolute `node`/`pwsh` path. The helper runs with closed stdin in a private temp directory (`0700` on POSIX, verified before each run) with only PATH/profile/system-root plus `allowedEnv` variables (never other credential variables).
 
 ### Secret command exit-code contract
 
@@ -143,7 +143,7 @@ write diagnostics there. A failure names the reference's config pointer, an erro
 example `secret-command-exit`, `secret-command-timeout` or `secret-command-batch`), the exit code
 or signal and whether it timed out; it never holds an argv element or any helper output.
 
-Every resolved password is registered with one redactor (`src/kernel/policy/redactor.mjs`) that scrubs raw, JSON-escaped, URL, base64, and other encoded forms from every stdout JSON-RPC message and stderr line. An unregistered pattern backstop (connection strings, JSON/key-value pairs, CLI flags, URLs) also applies to refusals, errors, and stderr—never to tool success results (query rows/columns, `list_objects`, `describe_object`) so ordinary data cells stay intact. Values under 4 characters are masked only as exact whole strings (with one stderr warning per principal; use longer passwords), and login names are never registered so `SUSER_SNAME()` stays readable. The backstop is a heuristic (it misses XML elements, YAML block scalars, and URL passwords with unescaped `/` or spaces); registered values are always removed regardless of shape.
+Every resolved password is registered with one redactor (`src/kernel/policy/redactor.ts`) that scrubs raw, JSON-escaped, URL, base64, and other encoded forms from every stdout JSON-RPC message and stderr line. An unregistered pattern backstop (connection strings, JSON/key-value pairs, CLI flags, URLs) also applies to refusals, errors, and stderr—never to tool success results (query rows/columns, `list_objects`, `describe_object`) so ordinary data cells stay intact. Values under 4 characters are masked only as exact whole strings (with one stderr warning per principal; use longer passwords), and login names are never registered so `SUSER_SNAME()` stays readable. The backstop is a heuristic (it misses XML elements, YAML block scalars, and URL passwords with unescaped `/` or spaces); registered values are always removed regardless of shape.
 
 Residual risks: a descendant that leaves the helper's process tree (on POSIX one that calls
 `setsid` or `setpgid`; on Windows one that breaks away from the job or is orphaned before the kill
@@ -287,7 +287,7 @@ the file. Keying it per registration is a follow-up.
 `configText` and the fingerprint of the file the change was made from: the `configHeld` or
 `configInvalid` note's fingerprint while a result carries one (the file on disk then differs from the
 config in force), otherwise the one `describe_environments` reports; `fileFingerprint` in
-`src/kernel/session/config-fingerprint.mjs` computes it from the file's bytes. It writes nothing
+`src/kernel/session/config-fingerprint.ts` computes it from the file's bytes. It writes nothing
 unless the text parses and passes every check, no key of it widens the config in force
 (`config-widening`; with no config in force every config widens), and the file's fingerprint
 still matches; then it

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
 
-import { createServer } from "../../src/main.mjs";
+import { createServer } from "../../src/main.ts";
 
 it("tools/list is byte-identical under one, two and five environments, within the S139 byte baseline", async () => {
   const lists = [];

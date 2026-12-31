@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { checkStatement, LOCK_HINTS } from "#src/features/read/statement.mjs";
-import { STATEMENT_WORD_LIST, tokenize } from "#src/kernel/policy/statement.mjs";
+import { checkStatement, LOCK_HINTS } from "#src/features/read/statement.ts";
+import { STATEMENT_WORD_LIST, tokenize } from "#src/kernel/policy/statement.ts";
 
 function accepts(sql) {
   assert.deepEqual(checkStatement(sql), { ok: true }, sql);
