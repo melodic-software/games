@@ -4,6 +4,7 @@ import type { ThemeChange } from "#core/change-themes.ts";
 import { type ContrastFault, contrastFaults } from "#core/contrast-faults.ts";
 import { lookNames, lookRules, rulesOfLook } from "#core/look-rules.ts";
 import type { Settings, ThemeOnShelf } from "#core/settings.ts";
+import type { PageSeen } from "#core/theme-colors.ts";
 import { fileNameOf, textOfTheme } from "#core/theme-file.ts";
 
 import { quietKey } from "../../keys.ts";
@@ -38,7 +39,7 @@ type Actions = readonly { readonly words: string; readonly choose: () => void }[
 export const themes: PanelSlice<"set" | "changeThemes"> = (desk) => {
   const { session, explain, pageSeen, hasRepository } = desk;
   let shown: Settings | undefined;
-  let page = pageSeen();
+  let page: PageSeen | undefined;
   let cards: readonly ReturnType<typeof themeCard>[] = [];
   let drawn = "";
   let deleted: { readonly theme: ThemeOnShelf; readonly wasChosen: boolean } | undefined;
@@ -182,7 +183,7 @@ export const themes: PanelSlice<"set" | "changeThemes"> = (desk) => {
     ];
   }
 
-  function drawCards({ themes: shelf, now }: Settings): void {
+  function drawCards({ themes: shelf, now }: Settings, page: PageSeen): void {
     const next = JSON.stringify([shelf, page]);
     if (next !== drawn) {
       drawn = next;
@@ -201,7 +202,7 @@ export const themes: PanelSlice<"set" | "changeThemes"> = (desk) => {
       key.ariaPressed = String(name === now.theme);
     }
   }
-  function drawAbout({ now, from }: Settings): void {
+  function drawAbout({ now, from }: Settings, page: PageSeen): void {
     const found = contrastFaults(page, now);
     const count = lookNames.filter((name) => from[name] === "person").length;
     const parts = [
@@ -220,9 +221,9 @@ export const themes: PanelSlice<"set" | "changeThemes"> = (desk) => {
     );
   }
   function draw(): void {
-    if (shown && !node.hidden) {
-      drawAbout(shown);
-      drawCards(shown);
+    if (shown && page && !node.hidden) {
+      drawAbout(shown, page);
+      drawCards(shown, page);
       rows.show(shown);
     }
   }

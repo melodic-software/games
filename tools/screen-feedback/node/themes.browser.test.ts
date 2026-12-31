@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { test } from "node:test";
 import { setTimeout } from "node:timers/promises";
 
@@ -78,4 +80,17 @@ test("an open window follows the page from light to dark", inBrowser, async () =
   });
   const dark = ["#27272a", "#27272a"];
   assert.deepEqual(await valueAtLast(groundsOfNeutral, dark), dark);
+});
+
+test("a person gives the look to the repository", inBrowser, async () => {
+  await using cleanUp = new AsyncDisposableStack();
+  const { open, folder } = await openLoop(cleanUp);
+  const person = await personAt(await open("/next"));
+  await person.press("Themes");
+  await person.pressByKeyboard("Use the theme Light");
+  await person.sees("Light: ready-made");
+  await person.pressByKeyboard("Give to the repository");
+  await person.sees("The repository has this look now.");
+  const given = JSON.parse(readFileSync(join(folder, "screen-feedback.json"), "utf8"));
+  assert.deepEqual(given, { theme: "Light" });
 });
