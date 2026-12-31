@@ -88,9 +88,11 @@ export const request: PanelSlice<Calls> = (desk: Desk<Calls>) => {
       drafts.begin({ item: step === undefined ? reply : { ...reply, "sf:step": step } });
     }
   });
+  const name = make("h3", { class: "request-name" });
   const rest = make(
     "div",
     { class: "request-rest", id: "request-rest", hidden: true },
+    name,
     more,
     conversation,
     make("div", { class: "request-keys" }, back, skip, question),
@@ -115,7 +117,7 @@ export const request: PanelSlice<Calls> = (desk: Desk<Calls>) => {
   const sendKey = cap({ words: "", help: word("request.sendHelp") }, () => void send(), "small");
   sendKey.replaceChildren(sendWords);
   const withdrawKey = quietKey(
-    { words: word("request.withdraw"), icon: "back", help: word("request.withdrawHelp") },
+    { words: word("request.withdraw"), icon: "undo", help: word("request.withdrawHelp") },
     () => void withdraw(),
   );
   const foot = make("div", { class: "request-foot" }, details, told, nextKey);
@@ -370,6 +372,7 @@ export const request: PanelSlice<Calls> = (desk: Desk<Calls>) => {
     }
     const isNumbered = phase === "step" && !isShort();
     const numbers = { step: stepNow() + 1, all: lastStep() + 1 };
+    say(name, now.request.title);
     say(place, isNumbered ? word("request.place", numbers) : "");
     place.title = isNumbered ? word("request.placeHelp", numbers) : "";
     core.classList.toggle("is-list", phase === "check");

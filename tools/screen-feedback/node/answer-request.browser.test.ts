@@ -46,6 +46,8 @@ suite("answers to a request", { concurrency: 4 }, () => {
       await person.sees("Choose one.");
       await person.press("Approve");
       await person.sees('Goes out with "Send": "Approve".');
+      const hasRing = await person.look((root) => root.activeElement?.matches(":focus-visible"));
+      assert.equal(hasRing, false, "only the keyboard shows where the focus is");
       assert.equal(await attribute(page, "data-control-look"), "now");
       await person.press("Send");
       await person.sees("Sent. Thank you.");

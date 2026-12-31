@@ -9,7 +9,8 @@
   display: none;
 }
 .foldable:has(> .request:not([hidden], [data-open], [data-is="sent"])) > .comments,
-.desk:has(.request:not([hidden], [data-is="sent"])) > footer {
+.foldable:has(> .request:not([hidden], [data-is="sent"])) > .comments:not(:has(.thread)),
+.desk:has(.request:not([hidden], [data-is="sent"])) > footer > .send {
   display: none;
 }
 .request-head {
@@ -27,6 +28,7 @@
   text-wrap: pretty;
 }
 .request-title,
+.request-name,
 .request-about,
 .request-more,
 .request-lines {
@@ -37,6 +39,7 @@
 .request-place,
 .request .suggested,
 .request-lines dt,
+.request-purpose,
 .about-options small {
   color: var(--on-paint-soft);
   font-size: var(--small);
@@ -151,15 +154,32 @@
 .tune .row-number {
   grid-template:
     "name run back window" auto
-    / fit-content(45%) minmax(4em, 1fr) auto calc(5.25 * var(--u));
+    / fit-content(45%) minmax(3.5em, 1fr) auto calc(4.5 * var(--u));
   column-gap: var(--space-near);
 }
 .request .icon-best {
   display: inline-block;
   width: 1em;
   height: 1em;
-  margin-right: 0.35em;
   vertical-align: -0.12em;
+}
+.request .icon-best path {
+  fill: none;
+}
+.suggested .icon-best {
+  margin-right: 0.35em;
+}
+.request :is(.choices, .options) label {
+  position: relative;
+}
+.request :is(.choices, .options) input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
 }
 .request-foot {
   position: sticky;
@@ -208,6 +228,10 @@
 }
 .request-more:empty {
   display: none;
+}
+.request-name {
+  font-size: var(--body);
+  font-weight: 640;
 }
 .request-keys {
   display: flex;

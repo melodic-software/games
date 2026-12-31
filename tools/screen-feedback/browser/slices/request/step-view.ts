@@ -97,11 +97,10 @@ export function stepView({ screen, request, step, isFirst, acts }: Given): StepV
       ...linkTo(step.page),
     ],
     more: [
-      ...paragraphs(
-        isFirst && request.purpose,
-        isElsewhere(step.words),
-        ...asks.map((ask) => isElsewhere(ask.about)),
-      ),
+      ...(isFirst && request.purpose
+        ? [make("p", { class: "lines request-purpose" }, request.purpose)]
+        : []),
+      ...paragraphs(isElsewhere(step.words), ...asks.map((ask) => isElsewhere(ask.about))),
       ...views.flatMap(({ view }) => view.more),
     ],
     compares: compare !== undefined,

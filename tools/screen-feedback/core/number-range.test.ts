@@ -10,8 +10,8 @@ const decimal = fc
   .map(([whole, parts]) => whole / parts);
 const stepSize = fc.constantFrom(0.001, 0.01, 0.1, 0.25, 0.3, 1, 7);
 
-test("every step counts as one, however it was rounded, and the middle of two never does", () => {
-  fc.assert(
+test("every step counts as one, however it was rounded, and the middle of two never does", async () => {
+  await fc.assert(
     fc.property(decimal, stepSize, fc.nat(10_000), (min, step, count) => {
       const range = { min, step };
       const added = min + count * step;

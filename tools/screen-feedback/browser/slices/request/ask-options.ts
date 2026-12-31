@@ -63,7 +63,6 @@ function asInputs({ ask, choose, help }: GroupGiven, look: Look): Group {
     make("input", {
       type: ask.kind === "one" ? "radio" : "checkbox",
       name: `request-${ask.id}`,
-      class: "unseen",
       onchange: () => choose(option),
     }),
   );
