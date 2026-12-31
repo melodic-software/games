@@ -311,7 +311,7 @@ suite("marks", { concurrency: 4 }, () => {
       await comment(page, person, selector);
       await person.showsNumbers();
       await person.press("Send all");
-      await person.seesNoLonger("Send all");
+      await person.seesNoKey("Send all");
       assert.equal((await ask({ word: "comments" })).comments.at(-1).place, undefined);
     };
     const show = (html: string): Promise<void> =>

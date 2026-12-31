@@ -27,9 +27,8 @@ async function say(person: Person, words: string): Promise<void> {
   await person.write(words);
 }
 async function sendAll(person: Person): Promise<void> {
-  await person.sees("Send all");
   await person.press("Send all");
-  await person.seesNoLonger("Send all");
+  await person.seesNoKey("Send all");
 }
 
 test("a program that is gone is noticed by itself", inBrowser, async () => {

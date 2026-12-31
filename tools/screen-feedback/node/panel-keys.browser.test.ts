@@ -77,7 +77,7 @@ suite("keys of the panel", { concurrency: 3 }, () => {
     await person.write("Wider");
     await keyboard.press("Enter");
     await person.seesNoLonger("Send now");
-    await person.goToKey("Point");
+    await person.goToKey("Settings");
     const seen = new Set<string>();
     for (let name = ""; !seen.has(name) && seen.size < 30; name = await person.focused()) {
       seen.add(name);
