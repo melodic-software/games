@@ -1,4 +1,7 @@
 import assert from "node:assert/strict";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { test } from "node:test";
 import { setImmediate } from "node:timers/promises";
 
@@ -111,6 +114,28 @@ test("a page is outdated until its tab loads the next one", limit, async () => {
   await ask({ word: "changed" });
   assert.deepEqual([await isOutdated(), await isOutdated("&loaded")], [true, false]);
   other.leave();
+});
+
+test("work that was begun is what comes next, also when nothing new is said", limit, async () => {
+  await using cleanUp = new AsyncDisposableStack();
+  const { address, ask, tell } = await serveWithTool(cleanUp);
+  const tab = await openTab(address, "one");
+  assert.deepEqual((await tell({ word: "listen", seconds: 0.05 })).next, ["listen"]);
+  await tab.ask({ type: "keep", edit: { item: comment(1, "Wider") } });
+  await tab.ask({ type: "send", ids: [id(1)] });
+  const { batches } = await ask({ word: "listen" });
+  const [{ id: batch }] = batches as [{ id: string }];
+  await ask({ word: "ack", batch });
+  await ask({ word: "answer", answers: [{ comment: "c1", status: "in-progress", words: "" }] });
+  const { answer, next } = await tell({ word: "listen", seconds: 0.05 });
+  const [{ comment: begun }] = answer.unfinished as [{ comment: string }];
+  assert.deepEqual([answer.waiting, begun], [true, "c1"]);
+  assert.deepEqual(next, ["answer", "c1", "done"]);
+  const folder = mkdtempSync(join(tmpdir(), "log-"));
+  cleanUp.defer(() => rmSync(folder, { recursive: true, force: true }));
+  await tell({ word: "export", to: folder });
+  assert.deepEqual((await tell({ word: "import", from: folder })).next, next);
+  tab.leave();
 });
 
 test("a session that has ended begins again where it was", limit, async () => {

@@ -39,9 +39,10 @@ test("a program that is gone is noticed by itself", inBrowser, async () => {
   const person = await personAt(page);
   void run(["listen"]);
   await person.sees("Agent is listening");
+  const begun = Date.now();
   await kill();
-  await minutesPass(page, 2);
   await person.sees("Not connected\nAsk the agent to open the page again");
+  assert.ok(Date.now() - begun < 5000, `It took ${Date.now() - begun} ms.`);
   assert.equal((await run(["comments"])).exitCode, 3);
 });
 
@@ -112,6 +113,7 @@ test("a session that was killed at any step goes on with the next open", inBrows
   const goOn = async (): Promise<{
     person: Person;
     unfinished: { comment: string }[];
+    next: string;
   }> => {
     await kill();
     const { exitCode, answer } = await run(["comments"]);
@@ -123,6 +125,7 @@ test("a session that was killed at any step goes on with the next open", inBrows
     return {
       person: await personAt(page),
       unfinished: again.unfinished,
+      next: again.next,
     };
   };
   const first = await personAt(await open("/page"));
@@ -139,10 +142,12 @@ test("a session that was killed at any step goes on with the next open", inBrows
   assert.deepEqual((await run(["listen"])).answer.batches, heard.batches);
   await run(["ack", heard.batches[0].id]);
 
+  const { unfinished, next } = await goOn();
   assert.deepEqual(
-    (await goOn()).unfinished.map(({ comment }) => comment),
+    unfinished.map(({ comment }) => comment),
     ["c1"],
   );
+  assert.match(next, / answer c1 in-progress/);
   assert.equal((await run(["answer", "c1", "done", "It is here now"])).exitCode, 0);
   await goOn();
   assert.equal((await run(["comments"])).answer.comments[0].status, "done");

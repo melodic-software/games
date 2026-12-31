@@ -108,7 +108,6 @@ jobs:
           node-version-file: package.json
           cache: npm
       - name: Cache the Playwright browsers
-        id: playwright-cache
         uses: actions/cache@v6
         with:
           path: ~/.cache/ms-playwright
@@ -118,7 +117,6 @@ jobs:
       - name: Fetch shared files
         uses: melodic-software/ci-workflows/.github/actions/download-shared-files@main
       - name: Fetch the browsers that shared tools are tested with
-        if: ${{ steps.playwright-cache.outputs.cache-hit != 'true' }}
         run: npx playwright-core install --no-shell chromium
       - name: Test shared capability tools
         env:

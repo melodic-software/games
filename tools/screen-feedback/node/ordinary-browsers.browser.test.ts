@@ -53,6 +53,19 @@ function refuseStorage(): void {
   }
   LockManager.prototype.request = async () => refuse();
 }
+const refusals = {
+  full: (): void => {
+    const refuse = (): never => {
+      throw new DOMException("Full", "QuotaExceededError");
+    };
+    Object.assign(IDBObjectStore.prototype, { add: refuse, put: refuse });
+  },
+  broken: (): void => {
+    IDBDatabase.prototype.transaction = () => {
+      throw new DOMException("Broken", "InvalidStateError");
+    };
+  },
+};
 function forgetWhatIsNew(): void {
   for (const [holder, ...names] of [
     [globalThis, "navigation"],
@@ -89,6 +102,21 @@ const dropPlan = (person: Person): Promise<unknown> =>
     const options = { dataTransfer, bubbles: true, composed: true, cancelable: true };
     root.activeElement?.dispatchEvent(new DragEvent("drop", options));
   });
+
+const dropPicture = (person: Person): Promise<unknown> =>
+  person.look((root) => {
+    const small =
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
+    const bytes = Uint8Array.from(atob(small), (letter) => letter.charCodeAt(0));
+    const dataTransfer = new DataTransfer();
+    dataTransfer.items.add(new File([bytes], "small.png", { type: "image/png" }));
+    const options = { dataTransfer, bubbles: true, composed: true, cancelable: true };
+    root.activeElement?.dispatchEvent(new DragEvent("drop", options));
+  });
+const cursorOn = (page: Page): Promise<string> =>
+  page.evaluate(() => getComputedStyle(document.body).cursor);
+const asksBeforeItCloses = (page: Page): Promise<boolean> =>
+  page.evaluate(() => !dispatchEvent(new Event("beforeunload", { cancelable: true })));
 
 async function pictureThatCame(service: SmallService, profile: BrowserContext) {
   const [{ bytesBase64 } = assert.fail("There is no picture.")] =
@@ -224,6 +252,85 @@ for (const kind of kinds) {
       await person.seesNoKey("Fold");
       await person.press("Point");
       assert.deepEqual(await latched(), ["Point", ...latchedBefore]);
+    });
+
+    test("the shortcut counts also while the tool loads", here, async () => {
+      await using cleanUp = new AsyncDisposableStack();
+      const { load } = await openHosted(kind, cleanUp);
+      const { page, person } = await load("/page");
+      const mayLoad = Promise.withResolvers<void>();
+      await page.route(/screen-feedback-[0-9a-f]{12}\.js/, async (route) => {
+        await mayLoad.promise;
+        await route.continue();
+      });
+      await person.press("Feedback");
+      await person.sees("Loading");
+      await page.keyboard.press("Alt+Shift+F");
+      mayLoad.resolve();
+      await toolStands(page);
+      assert.equal(await valueAtLast(() => cursorOn(page), "crosshair"), "crosshair");
+    });
+
+    test(
+      "the page does not hear that the shortcut is let go once the tool stands",
+      here,
+      async () => {
+        await using cleanUp = new AsyncDisposableStack();
+        const { load } = await openHosted(kind, cleanUp);
+        const { page, person } = await load("/page");
+        await person.sees("Feedback");
+        const before = (await heardBy(page)).length;
+        await page.keyboard.down("Alt");
+        await page.keyboard.down("Shift");
+        await page.keyboard.down("F");
+        await toolStands(page);
+        await page.keyboard.up("F");
+        const heard = (await heardBy(page)).slice(before);
+        assert.deepEqual(
+          heard.filter((one) => / F$/.test(one)),
+          [],
+        );
+      },
+    );
+
+    for (const [name, refuse] of Object.entries(refusals)) {
+      test(`a comment goes out also when the storage of the browser is ${name}`, here, async () => {
+        await using cleanUp = new AsyncDisposableStack();
+        const { open, profile, service } = await openHosted(kind, cleanUp);
+        await profile.addInitScript(refuse);
+        const { page, person } = await open("/page");
+        await pointAt(page, person, "#save");
+        await person.write("Too small");
+        await person.sees("This browser keeps nothing");
+        await page.keyboard.press("Control+Enter");
+        await person.sees("Sent. Thank you.");
+        assert.deepEqual(
+          service.entries.map(({ message }) => message.split("\n")[0]),
+          ["Too small"],
+        );
+      });
+    }
+
+    test("a comment with two marks never has more pictures than it may", here, async () => {
+      await using cleanUp = new AsyncDisposableStack();
+      const { open, service } = await openHosted(kind, cleanUp, automatic);
+      const { page, person } = await open("/page");
+      await pointAt(page, person, "#save");
+      await person.write("Two");
+      const title = (await page.locator("h1").boundingBox()) ?? assert.fail("There is no title.");
+      await page.keyboard.down("Shift");
+      await page.mouse.click(title.x + 5, title.y + 5);
+      await page.keyboard.up("Shift");
+      await person.goToKey("Comment");
+      for (const _ of [1, 2, 3]) {
+        await dropPicture(person);
+      }
+      await person.sees("At most 2 pictures fit here.");
+      await page.keyboard.press("Control+Enter");
+      await person.sees("Sent. Thank you.");
+      const [{ message, attachments } = assert.fail("Nothing came.")] = service.entries;
+      assert.equal(attachments?.length, 3);
+      assert.doesNotMatch(message, /missing/);
     });
 
     test(
@@ -591,6 +698,110 @@ for (const kind of kinds) {
       await person.sees("Bigger");
       const comments = (await ask({ word: "comments" })).comments as readonly unknown[];
       assert.equal(comments.length, 1);
+    });
+
+    test("a program that was killed is noticed within five seconds", here, async () => {
+      await using cleanUp = new AsyncDisposableStack();
+      const page = await (await newProfile(kind, cleanUp)).newPage();
+      const { address, signal } = await serveWithTool(cleanUp);
+      await page.goto(`${address}page`);
+      const person = await personAt(page);
+      await person.sees("No agent is listening");
+      const begun = Date.now();
+      signal("SIGKILL");
+      await person.sees("Not connected");
+      assert.ok(Date.now() - begun < 5000, `It took ${Date.now() - begun} ms.`);
+      await person.sees("No agent is listening");
+    });
+
+    test("what is sent to a program that hangs stays here, and arrives once", here, async () => {
+      await using cleanUp = new AsyncDisposableStack();
+      const page = await (await newProfile(kind, cleanUp)).newPage();
+      const { address, ask, signal } = await serveWithTool(cleanUp);
+      await page.goto(`${address}page`);
+      const person = await personAt(page);
+      await pointAt(page, person, "#save");
+      await person.write("Too");
+      await person.sees("Not sent");
+      signal("SIGSTOP");
+      cleanUp.defer(() => signal("SIGCONT"));
+      await person.write(" small");
+      await page.keyboard.press("Control+Enter");
+      await person.sees("Not connected");
+      assert.equal(await person.words("Comment"), "Too small");
+      assert.equal(await asksBeforeItCloses(page), true);
+      signal("SIGCONT");
+      await person.seesNoLonger("Not connected");
+      const { batches } = await ask({ word: "listen" });
+      const [{ comments }, ...others] = batches as [{ comments: { words: string }[] }];
+      assert.deepEqual([comments.map(({ words }) => words), others], [["Too small"], []]);
+      const all = (await ask({ word: "comments" })).comments as readonly unknown[];
+      assert.equal(all.length, 1);
+    });
+
+    test("the page asks before it closes only while words are not stored", here, async () => {
+      await using cleanUp = new AsyncDisposableStack();
+      const page = await (await newProfile(kind, cleanUp)).newPage();
+      const { address } = await serveWithTool(cleanUp);
+      await page.goto(`${address}page`);
+      const person = await personAt(page);
+      await pointAt(page, person, "#save");
+      await person.write("Too");
+      await valueAtLast(() => asksBeforeItCloses(page), false);
+      await page.route(/session/, (route, request) =>
+        request.method() === "POST" ? route.abort() : route.continue(),
+      );
+      await person.write(" small");
+      await person.sees("Not saved yet");
+      assert.equal(await asksBeforeItCloses(page), true);
+      await page.unroute(/session/);
+      assert.equal(await valueAtLast(() => asksBeforeItCloses(page), false), false);
+    });
+
+    test("the shortcut counts also in a frame of the page", here, async () => {
+      await using cleanUp = new AsyncDisposableStack();
+      const page = await (await newProfile(kind, cleanUp)).newPage();
+      const { address } = await serveWithTool(cleanUp);
+      await page.goto(`${address}page`);
+      const person = await personAt(page);
+      await person.sees("No agent is listening");
+      await page.evaluate(() => {
+        const frame = document.createElement("iframe");
+        frame.src = `${location.href}?inside`;
+        document.body.append(frame);
+      });
+      const inside = page.frameLocator("iframe");
+      await inside.locator("[data-screen-feedback]").waitFor({ state: "attached" });
+      await inside.locator("#save").focus();
+      await page.keyboard.press("Alt+Shift+F");
+      assert.equal(await valueAtLast(() => cursorOn(page), "crosshair"), "crosshair");
+    });
+
+    test("a tab that is duplicated leaves the words of the first alone", here, async () => {
+      await using cleanUp = new AsyncDisposableStack();
+      const page = await (await newProfile(kind, cleanUp)).newPage();
+      const { address } = await serveWithTool(cleanUp);
+      await page.goto(`${address}page`);
+      const first = await personAt(page);
+      await pointAt(page, first, "#save");
+      await first.write("Long words");
+      await first.sees("Not sent");
+      const copied = await page.evaluate(() => ({ ...sessionStorage }));
+      const other = await page.context().newPage();
+      await other.addInitScript((values) => void Object.assign(sessionStorage, values), copied);
+      await other.goto(page.url());
+      const second = await personAt(other);
+      await second.sees("No agent is listening");
+      await pointAt(other, second, "h1");
+      await second.write("Other");
+      await second.sees("Not sent");
+      await first.write(" stay");
+      await valueAtLast(() => asksBeforeItCloses(page), false);
+      await page.reload();
+      const again = await personAt(page);
+      await again.sees("Add");
+      assert.equal(await again.words("Comment"), "Long words stay");
+      assert.equal(await second.words("Comment"), "Other");
     });
 
     test("pictures of the page and large files reach the agent as they are", here, async () => {

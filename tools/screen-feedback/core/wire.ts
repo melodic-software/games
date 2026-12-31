@@ -88,7 +88,6 @@ export interface DocumentSession
   tellAction(action: Action): void;
   passMark(made: MadeHere): void;
   used(): void;
-  check(): void;
   passMoved(moved: MovedHere): Promise<void>;
   keepFile(id: string, file: UnstoredFile): Promise<void>;
   readFile(id: string): Promise<Blob | undefined>;

@@ -38,6 +38,7 @@ export const isAboutPage = ({ item }: Draft): boolean =>
 export interface Drafts {
   now(): Draft | undefined;
   trouble(): string;
+  areAtRisk(): boolean;
   begin(draft: Draft): void;
   timesBegun(): number;
   waitFor(what: "mark" | "area" | undefined): void;

@@ -52,6 +52,7 @@ function launch(tag: Tag, address: string, wasPassword: WasPassword): void {
   });
   let tries = 0;
   let isLoading = false;
+  let wish: Asked = {};
 
   function takesShortcut(event: KeyboardEvent): boolean {
     if (!isShortcut(event, resolve(localSettings(tag.settings).read().given).now)) {
@@ -62,7 +63,9 @@ function launch(tag: Tag, address: string, wasPassword: WasPassword): void {
     return true;
   }
   const openingNow = (): Opening => ({ at: performance.now(), key: key.getBoundingClientRect() });
-  async function open({ isPointing = false, isAsked = true, opening }: Asked): Promise<void> {
+  async function open(asked: Asked): Promise<void> {
+    const isAsked = asked.isAsked !== false || wish.isAsked === true;
+    wish = { ...wish, ...asked, isAsked };
     if (isLoading) {
       return;
     }
@@ -75,9 +78,10 @@ function launch(tag: Tag, address: string, wasPassword: WasPassword): void {
       const tool: Tool = await import(`${address}${again}`);
       key.blur();
       over.abort();
+      const { isPointing = false, opening } = wish;
       tool.openHosted(tag, {
         isPointing,
-        isAsked,
+        isAsked: wish.isAsked === true,
         address,
         wasPassword,
         shown: host.close,

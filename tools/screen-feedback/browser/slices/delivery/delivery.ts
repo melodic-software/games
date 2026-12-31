@@ -107,7 +107,7 @@ export function delivery({ notice, goal }: Given) {
     view?.settings.now.screenshots === "automatic" ? word("delivery.picture") : "";
   function isAtRisk(): boolean {
     const isUnsent = view && (view.unsent.length > 0 || waitingBatches(view.state).length > 0);
-    return (drafts !== undefined && drafts.trouble() !== "") || (!isKept && isUnsent === true);
+    return drafts?.areAtRisk() === true || (!isKept && isUnsent === true);
   }
   function draw(): void {
     warn(isAtRisk());

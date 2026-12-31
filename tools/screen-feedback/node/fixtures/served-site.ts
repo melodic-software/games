@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -13,6 +14,8 @@ import { pages } from "./pages.ts";
 export interface ServedSite {
   readonly address: string;
   ask(request: Request): Promise<Response["answer"]>;
+  tell(request: Request): Promise<Response>;
+  signal(name: "SIGKILL" | "SIGSTOP" | "SIGCONT"): void;
 }
 const tag = '<script src="/screen-feedback/tool.js"></script>';
 
@@ -39,20 +42,30 @@ export async function serveWithTool(cleanUp: AsyncDisposableStack): Promise<Serv
     return page === undefined
       ? undefined
       : new Response(page, {
-          headers: { "content-type": "text/html", "content-security-policy": "" },
+          headers: {
+            "content-type": "text/html",
+            "content-security-policy": "",
+            "x-frame-options": "SAMEORIGIN",
+          },
         });
   };
   const answers = { ...screenFeedback(folder), "GET /": showPage };
   cleanUp.defer(async () => void (await callProcess(store, { word: "close" })));
   const { address } = cleanUp.use(await serveLocally({ port: 0, answers }));
+  async function tell(request: Request): Promise<Response> {
+    const told = await callProcess(store, request);
+    if (typeof told === "string" || told.exitCode !== 0) {
+      throw new Error(JSON.stringify(told));
+    }
+    return told;
+  }
   return {
     address,
-    async ask(request) {
-      const told = await callProcess(store, request);
-      if (typeof told === "string" || told.exitCode !== 0) {
-        throw new Error(JSON.stringify(told));
-      }
-      return told.answer;
+    tell,
+    ask: async (request) => (await tell(request)).answer,
+    signal(name) {
+      const pid = execFileSync("pgrep", ["-f", `process.ts ${folder}`], { encoding: "utf8" });
+      process.kill(Number(pid), name);
     },
   };
 }

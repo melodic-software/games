@@ -50,6 +50,7 @@ const nameOfDoor = "screenFeedbackDoor";
 export interface Door {
   readonly isLate: boolean;
   readonly types: Set<string>;
+  pressedInTool?: Set<string>;
   guard?: ((event: Event) => void) | undefined;
 }
 
@@ -166,7 +167,8 @@ export function buildWall({
   letsGo,
   signal,
 }: Given) {
-  const pressedInTool = new Set<string>();
+  door.pressedInTool ??= new Set();
+  const { pressedInTool } = door;
   const leaving = new Set<string>();
   let lastPress = noPress;
   let firstPressedInTool: Element | null = null;

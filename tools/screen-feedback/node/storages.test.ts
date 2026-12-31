@@ -7,6 +7,7 @@ import { dirname, join } from "node:path";
 import { after, mock, test } from "node:test";
 
 import { indexedDbStorage } from "../browser/storage/indexed-db.ts";
+import { withFallback } from "../browser/storage/with-fallback.ts";
 import type { Storage } from "../core/contracts.ts";
 import { newAttachment, withAttachment } from "../core/files.ts";
 import { comment, id, sent } from "../core/fixtures/conversation.ts";
@@ -80,12 +81,12 @@ test("only the person can read the store", () => {
   assert.equal(statSync(path).mode & 0o077, 0);
 });
 
+const withFile = (number: number): Comment => {
+  const file = newAttachment(id(number + 10), { name: "a.txt", type: "text/plain" });
+  return withAttachment(comment(number, "See the file"), file);
+};
 test("a new start keeps the files of what is sent and of what is not, and no others", async () => {
   const storage = memoryStorage();
-  const withFile = (number: number): Comment => {
-    const file = newAttachment(id(number + 10), { name: "a.txt", type: "text/plain" });
-    return withAttachment(comment(number, "See the file"), file);
-  };
   const { person } = await openWithOneTab(storage);
   for (const file of [11, 12, 13].map(id)) {
     await person.keepFile({ id: file, name: "a.txt", content: piecesOf("a") });
@@ -96,6 +97,42 @@ test("a new start keeps the files of what is sent and of what is not, and no oth
   const { person: again } = await openWithOneTab(storage);
   const found = await Promise.all([11, 12, 13].map((file) => again.readFile(id(file))));
   assert.deepEqual(found.map(Boolean), [true, true, false]);
+});
+
+test("from whichever step on the storage fails, everything can still be sent", async () => {
+  for (let steps = 0; ; steps += 1) {
+    using database = await inBrowser()();
+    let left = steps;
+    let hasFailed = false;
+    const failing = new Proxy(database, {
+      get(target, name: keyof Storage) {
+        const part = target[name];
+        return typeof part !== "function" || name === "readFile"
+          ? part
+          : (...given: never[]): unknown => {
+              left -= 1;
+              return left < 0
+                ? Promise.reject(new DOMException("Full", "QuotaExceededError"))
+                : Reflect.apply(part, target, given);
+            };
+      },
+    });
+    const storage = withFallback(failing, () => {
+      hasFailed = true;
+    });
+    const { person, agent } = await openWithOneTab(storage);
+    const file = { id: id(11), name: "a.txt" };
+    await person.keepFile({ ...file, content: piecesOf("One") });
+    await person.keep(withFile(1));
+    await person.keep(comment(2, "Slow"));
+    await person.send([id(1), id(2)]);
+    const sentNow = agent.waiting().flatMap(({ items }) => items.map((item) => item.id));
+    assert.deepEqual(sentNow, [id(1), id(2)], `failed after ${steps} steps`);
+    assert.equal(Buffer.from((await person.readFile(id(11))) ?? []).toString(), "One");
+    if (!hasFailed) {
+      return;
+    }
+  }
 });
 
 test("a window learns that another one has cleared the history", async () => {

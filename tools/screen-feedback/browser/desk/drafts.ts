@@ -535,6 +535,7 @@ export function openDrafts(given: Given): OwnDrafts {
       }
       return draft && failed.has(draft.item.id) ? word("write.notKept") : aboutDraft().join(" ");
     },
+    areAtRisk: () => unsaved.size > 0 || isAttaching(),
     begin(next) {
       begin(next);
       timesBegun += 1;

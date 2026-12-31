@@ -3,10 +3,9 @@ import { errorOf } from "../../core/asked.ts";
 import type { Asked, Done, FromDocument, Names, Outcome, ToDocument } from "../../core/wire.ts";
 import type { Around, SessionOfPage } from "../open-feedback.ts";
 import { sessionByAsking } from "./by-asking.ts";
+import { patienceFor } from "./patience.ts";
 
-const patienceMilliseconds = 3000;
-const patienceForFileMilliseconds = 30_000;
-const patienceForPictureMilliseconds = 30_000;
+const quietMilliseconds = 1500;
 
 interface Given extends Around {
   readonly version: number;
@@ -23,15 +22,15 @@ export function sessionOverDriver(
   const open = new Map<string, Waiting>();
   const leaving = new Map<string, Blob>();
 
-  function request(asked: Asked, milliseconds = patienceMilliseconds): Promise<Done> {
+  function request(asked: Asked): Promise<Done> {
     const id = newIdAlsoOnPlainHttp();
     const outcome = Promise.withResolvers<Done>();
-    const patience = setTimeout(() => connected(false), milliseconds);
+    const patience = setTimeout(() => connected(false), patienceFor(asked));
     open.set(id, { ...outcome, patience });
     call(JSON.stringify({ ...asked, request: id } satisfies FromDocument));
     return outcome.promise;
   }
-  const { calls, listen, tell } = sessionByAsking(request);
+  const { calls, listen, tell, heard } = sessionByAsking(request, quietMilliseconds);
 
   function settle(id: string, outcome: Outcome): void {
     const waiting = open.get(id);
@@ -45,6 +44,7 @@ export function sessionOverDriver(
   }
   function take(told: ToDocument): void {
     connected(true);
+    heard();
     switch (told.type) {
       case "push":
         tell(told.push);
@@ -85,7 +85,7 @@ export function sessionOverDriver(
       leaving.set(id, file.slice());
       try {
         const { size: bytes } = file;
-        await request({ type: "keep-file", id, name, bytes }, patienceForFileMilliseconds);
+        await request({ type: "keep-file", id, name, bytes });
       } finally {
         leaving.delete(id);
       }
@@ -100,10 +100,7 @@ export function sessionOverDriver(
       return content === undefined ? undefined : new Blob([Uint8Array.fromBase64(content)]);
     },
     async takePicture({ withMarks }) {
-      const { content = "" } = await request(
-        { type: "picture", withMarks },
-        patienceForPictureMilliseconds,
-      );
+      const { content = "" } = await request({ type: "picture", withMarks });
       return new Blob([Uint8Array.fromBase64(content)], { type: "image/png" });
     },
   };

@@ -10,6 +10,7 @@ import { addressHere } from "../surface/describe.ts";
 interface Given {
   readonly takePicture: (withMarks: boolean) => Promise<Blob>;
   readonly isAutomatic: () => boolean;
+  readonly takesOnePicture?: boolean;
   readonly version?: string;
   readonly host: HTMLElement;
   readonly details: (joined: Comment | undefined) => Details;
@@ -24,10 +25,11 @@ interface Part {
   readonly area?: Box;
   readonly mark?: Drawn | undefined;
 }
+type Joined = Omit<FrameMark, "gesture" | "box">;
 export interface Pictures {
   begin(
     joined?: Comment,
-    mark?: Omit<FrameMark, "gesture" | "box">,
+    mark?: Joined,
   ): {
     readonly snapshot: Snapshot;
     readonly files: ReadonlyMap<string, UnstoredFile>;
@@ -38,6 +40,7 @@ export interface Pictures {
 export function openPictures({
   takePicture,
   isAutomatic,
+  takesOnePicture = false,
   version,
   host,
   details,
@@ -109,9 +112,16 @@ export function openPictures({
     return { ids, files };
   }
 
+  const isAnotherShown = (joined: Comment | undefined, mark: Joined | undefined): boolean =>
+    joined?.target.some(
+      ({ id, state }) =>
+        id !== mark?.mark.target.id && typeof state === "object" && "sf:unmarked" in state,
+    ) ?? false;
+
   return {
     begin(joined, mark) {
-      const { ids, files } = isAutomatic() ? takePages(mark) : { ids: {}, files: new Map() };
+      const isToTake = isAutomatic() && !(takesOnePicture && isAnotherShown(joined, mark));
+      const { ids, files } = isToTake ? takePages(mark) : { ids: {}, files: new Map() };
       const snapshot: Snapshot = {
         type: "TimeState",
         id: newIdAlsoOnPlainHttp(),

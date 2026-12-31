@@ -80,6 +80,7 @@ export interface Ways {
   readonly version?: string;
   readonly files: FileLimits | PictureLimits;
   readonly pictureGaps?: string;
+  readonly takesOnePicture?: boolean;
   readonly takesFocus?: boolean;
   readonly shown?: () => void;
   readonly opening?: Opening;

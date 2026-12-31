@@ -16,6 +16,7 @@ import { indexedDbStorage } from "./storage/indexed-db.ts";
 import { localSettings, onSettingsElsewhere } from "./storage/local-settings.ts";
 import { onTheWayIn, partedIn } from "./storage/on-the-way.ts";
 import { placeOf } from "./storage/what-waits.ts";
+import { withFallback } from "./storage/with-fallback.ts";
 import { word } from "./strings.ts";
 import type { WasPassword } from "./surface/shown-passwords.ts";
 import type { Tag } from "./tag.ts";
@@ -42,10 +43,13 @@ export function openHosted(tag: Tag, wish: Wish): void {
 
   const goal = target === undefined ? repository : `${repository} #${target}`;
   const reader = delivery({ notice: tag.notice ?? word("delivery.ready"), goal });
-  const storing = indexedDbStorage(place, reader.keepsNothing).catch(() => {
-    reader.keepsNothing();
-    return memoryStorage();
-  });
+  const storing = indexedDbStorage(place, reader.keepsNothing).then(
+    (storage) => withFallback(storage, reader.keepsNothing),
+    () => {
+      reader.keepsNothing();
+      return memoryStorage();
+    },
+  );
   const opened = storing.then((storage) =>
     openSession(storage, settings, { itemsInBatch: 1, keepsFiles: "until-taken" }),
   );
@@ -91,6 +95,7 @@ export function openHosted(tag: Tag, wish: Wish): void {
     settingsOfNoUse: ["reload", "actions", "pageErrors", "failedRequests", "browser"],
     ...(tag.version !== undefined && { version: tag.version }),
     files: { ...pictureLimits, most: ownPictures },
+    takesOnePicture: true,
     pictureGaps: word("picture.gaps"),
     takesFocus: isAsked && !isPointing,
     shown,

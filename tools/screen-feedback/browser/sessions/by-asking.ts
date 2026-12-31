@@ -2,6 +2,7 @@ import type { AskedOfPage } from "../../core/asked.ts";
 import type { Push } from "../../core/contracts.ts";
 import { shownAfter } from "../../core/session-state.ts";
 import type { DocumentSession } from "../../core/wire.ts";
+import { watchSilence } from "./watch-silence.ts";
 
 type OfFiles = "keepFile" | "readFile" | "takePicture";
 type Hear = (push: Push) => void;
@@ -10,10 +11,15 @@ interface Asking {
   readonly calls: Omit<DocumentSession, "open" | OfFiles>;
   listen(hear: Hear, signal: AbortSignal): void;
   tell(push: Push): void;
+  heard(): void;
 }
 
-export function sessionByAsking(ask: (asked: AskedOfPage) => Promise<unknown>): Asking {
+export function sessionByAsking(
+  ask: (asked: AskedOfPage) => Promise<unknown>,
+  quietMilliseconds?: number,
+): Asking {
   const listeners = new Set<Hear>();
+  let heard = (): void => undefined;
   let toolAsked: Extract<Push, { type: "tool" }> | undefined;
   const act = async (asked: AskedOfPage): Promise<void> => void (await ask(asked));
   const say = (asked: AskedOfPage): void => void act(asked).catch(() => undefined);
@@ -33,8 +39,13 @@ export function sessionByAsking(ask: (asked: AskedOfPage) => Promise<unknown>): 
     }
   }
   return {
+    heard: () => heard(),
     listen(hear, signal) {
       listeners.add(hear);
+      if (quietMilliseconds !== undefined && window === top) {
+        const check = (): void => say({ type: "check" });
+        heard = watchSilence({ check, quietMilliseconds, signal });
+      }
       signal.addEventListener("abort", () => listeners.delete(hear), { once: true });
     },
     tell(push) {
@@ -46,7 +57,6 @@ export function sessionByAsking(ask: (asked: AskedOfPage) => Promise<unknown>): 
     },
     calls: {
       used: () => say({ type: "used" }),
-      check: () => say({ type: "check" }),
       setWriting: (writing) => say({ type: "writing", ...(writing && { writing }) }),
       setUnsaved: (unsaved) => say({ type: "unsaved", unsaved }),
       useTool: (tool) => void useTool(tool),

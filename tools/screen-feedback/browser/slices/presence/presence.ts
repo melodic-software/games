@@ -6,6 +6,7 @@ import type { PanelSlice, View } from "../../slice.ts";
 import { iconOfAgent } from "../../state-icons.ts";
 import { word } from "../../strings.ts";
 import { isHere } from "../../surface/describe.ts";
+import { warnOfLoss } from "../../warn-of-loss.ts";
 
 const minutesInHour = 60;
 const hoursInDay = 24;
@@ -26,7 +27,8 @@ function ageOf(minutes: number): string {
 const lastActive = (minutes: number): string =>
   minutes === 0 ? word("presence.activeNow") : word("presence.lastActive", { age: ageOf(minutes) });
 
-export const presence: PanelSlice = ({ session }) => {
+export const presence: PanelSlice = ({ session, drafts }) => {
+  const warn = warnOfLoss();
   const picture = make("span", { class: "presence-icon" });
   const head = make("span", {});
   const age = make("span", { class: "presence-age" });
@@ -77,13 +79,9 @@ export const presence: PanelSlice = ({ session }) => {
   }
   function tick(): void {
     clock = undefined;
-    if (!node.isConnected) {
-      return;
+    if (node.isConnected) {
+      draw();
     }
-    if (!view?.isLost) {
-      session.check();
-    }
-    draw();
   }
   function draw(): void {
     if (clock === undefined) {
@@ -109,6 +107,7 @@ export const presence: PanelSlice = ({ session }) => {
     place: "header",
     show(next) {
       view = next;
+      warn(drafts.areAtRisk());
       draw();
     },
   };

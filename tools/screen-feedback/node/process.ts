@@ -184,7 +184,7 @@ function handlerOf({ agent, settings, window, addressNow, ended, pathOf }: Parts
     };
     const page = withoutSecrets(address);
     const unfinished = tell.unfinished();
-    return done({ page, browser, unsentCount, unfinished, ...note, ...toolNow() }, "listen");
+    return done({ page, browser, unsentCount, unfinished, ...note, ...toolNow() }, ...nextOf(tell));
   }
   const toolNow = () => ({
     ...(window.problemOfTool() && { problem: window.problemOfTool() }),
@@ -204,13 +204,15 @@ function handlerOf({ agent, settings, window, addressNow, ended, pathOf }: Parts
     if (heard.type === "replaced") {
       return done({ replaced: true, note: "Another listen has taken over. Do not listen again." });
     }
-    if (heard.type === "stopped") {
+    if (heard.type === "stopped" && ended.signal.aborted) {
       const note = `${ended.signal.reason} What was said stays. Open a page to go on.`;
-      return ended.signal.aborted
-        ? done({ ended: true, note })
-        : done({ waiting: true, ...toolNow() }, "listen");
+      return done({ ended: true, note });
     }
     const { tell } = await now();
+    if (heard.type === "stopped") {
+      const unfinished = tell.unfinished();
+      return done({ waiting: true, unfinished, ...toolNow() }, ...nextOf(tell));
+    }
     const batches = tell.batches(heard.batches);
     return {
       ...done(
@@ -369,7 +371,8 @@ function handlerOf({ agent, settings, window, addressNow, ended, pathOf }: Parts
     const { tell } = await now();
     const note =
       "What was known already is not added again. The numbers of the comments can differ from those where they come from.";
-    return done({ added, known: facts.length - added, comments: tell.comments(), note }, "listen");
+    const known = facts.length - added;
+    return done({ added, known, comments: tell.comments(), note }, ...nextOf(tell));
   }
   async function clear(): Promise<Response> {
     await agent.clear();

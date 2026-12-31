@@ -43,13 +43,71 @@ test("what an older version asked for does not count for the newer one in the sa
   await kept;
 });
 
-test("a tool counts from the click on, and no older answer brings another back", async (t) => {
+function showPage(visibilityState: DocumentVisibilityState): EventTarget {
+  const document = Object.assign(new EventTarget(), { visibilityState });
+  Object.assign(globalThis, {
+    window: globalThis,
+    top: globalThis,
+    document,
+    addEventListener: () => undefined,
+  });
+  return document;
+}
+
+test("a program that is gone is noticed in time, and a hidden page asks nothing", (t) => {
   t.mock.timers.enable({ apis: ["setTimeout"] });
+  const document = showPage("visible");
   const names = { ask: "askInTest", hear: "hearInTest", world: "" };
   const asked: FromDocument[] = [];
   Object.assign(globalThis, {
     [names.ask]: (text: string) => asked.push(JSON.parse(text)),
-    addEventListener: () => undefined,
+  });
+  const connections: boolean[] = [];
+  const session = sessionOverDriver(names, {
+    version: 1,
+    isLate: false,
+    connected: (isConnected) => connections.push(isConnected),
+    framed: () => undefined,
+  });
+  const over = new AbortController();
+  session.open(() => undefined, over.signal);
+  const answerLast = (): void => {
+    const { request } = asked.at(-1) as FromDocument;
+    const told: ToDocument = { type: "outcome", request, outcome: { isDone: true } };
+    Reflect.get(globalThis, names.hear)(JSON.stringify(told));
+  };
+  answerLast();
+  t.mock.timers.tick(2000);
+  answerLast();
+  assert.deepEqual(
+    [asked.map(({ type }) => type), connections],
+    [
+      ["open", "check"],
+      [true, true],
+    ],
+  );
+
+  Object.assign(document, { visibilityState: "hidden" });
+  document.dispatchEvent(new Event("visibilitychange"));
+  t.mock.timers.tick(600_000);
+  assert.equal(asked.length, 2);
+
+  Object.assign(document, { visibilityState: "visible" });
+  document.dispatchEvent(new Event("visibilitychange"));
+  answerLast();
+  t.mock.timers.tick(1500);
+  t.mock.timers.tick(3000);
+  assert.deepEqual([asked.length, connections.at(-1)], [4, false]);
+  over.abort();
+});
+
+test("a tool counts from the click on, and no older answer brings another back", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  showPage("visible");
+  const names = { ask: "askInTest", hear: "hearInTest", world: "" };
+  const asked: FromDocument[] = [];
+  Object.assign(globalThis, {
+    [names.ask]: (text: string) => asked.push(JSON.parse(text)),
   });
   const tell = (told: ToDocument): unknown =>
     Reflect.get(globalThis, names.hear)(JSON.stringify(told));
