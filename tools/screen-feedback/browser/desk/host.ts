@@ -18,9 +18,9 @@ export function openHost({ name, parts, own }: Look, signal: AbortSignal, remove
   const partSheets = parts.map(({ href }) => sheetOf(textOf(href)));
   const worn = new Map<string, CSSStyleSheet>();
 
-  function wear(address: string): void {
-    if (!worn.has(address)) {
-      worn.set(address, sheetOf(textOf(address)));
+  function wear(url: string): void {
+    if (!worn.has(url)) {
+      worn.set(url, sheetOf(textOf(url)));
     }
     dress();
   }
@@ -87,9 +87,9 @@ function sheetOf(text: string): CSSStyleSheet {
   return sheet;
 }
 
-export const bytesOf = (address: string): Uint8Array<ArrayBuffer> =>
-  fromBase64(address.slice(address.indexOf(",") + 1));
-const textOf = (address: string): string =>
-  address.slice(0, address.indexOf(",")).endsWith(";base64")
-    ? new TextDecoder().decode(bytesOf(address))
-    : decodeURIComponent(address.slice(address.indexOf(",") + 1));
+export const bytesOf = (url: string): Uint8Array<ArrayBuffer> =>
+  fromBase64(url.slice(url.indexOf(",") + 1));
+const textOf = (url: string): string =>
+  url.slice(0, url.indexOf(",")).endsWith(";base64")
+    ? new TextDecoder().decode(bytesOf(url))
+    : decodeURIComponent(url.slice(url.indexOf(",") + 1));

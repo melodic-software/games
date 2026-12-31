@@ -1,5 +1,5 @@
-import { recordedAddress } from "./address.ts";
 import type { Snapshot } from "./generated/feedback-log.ts";
+import { recordedUrl } from "./url.ts";
 
 type Circumstances = Snapshot["sf:snapshot"];
 export type Action = NonNullable<Circumstances["actions"]>[number];
@@ -19,7 +19,7 @@ export type Happened = {
 
 export const recordedAction = (action: Action, typed: readonly string[]): Action =>
   JSON.parse(JSON.stringify(action), (name, value) =>
-    name === "source" || name === "address" ? recordedAddress(value, typed) : value,
+    name === "source" || name === "url" ? recordedUrl(value, typed) : value,
   );
 
 export const nothingRecent: Recent = { actions: [], pageErrors: [], failedRequests: [] };

@@ -9,13 +9,13 @@ import { mistakeIn, mistakesIn, readWritten, resolve, withValue } from "./settin
 test("a value that cannot be is passed over and named, and what lies below it holds", () => {
   const given = {
     repository: { textSize: 120 },
-    person: { textSize: 125, theme: "blue", color: "red" },
+    user: { textSize: 125, theme: "blue", color: "red" },
   };
   const { now, from } = resolve(given);
   assert.deepEqual([now.textSize, from.textSize, from.theme], [120, "repository", "default"]);
   const mistakes = mistakesIn(given);
   assert.equal(mistakes.length, 3);
-  assert.match(mistakes[0] ?? "", /person: "textSize" cannot be 125.*80 to 160 in steps of 10/);
+  assert.match(mistakes[0] ?? "", /user: "textSize" cannot be 125.*80 to 160 in steps of 10/);
 });
 
 test("a number can be its smallest and its largest value, and none beyond them", () => {
@@ -24,7 +24,7 @@ test("a number can be its smallest and its largest value, and none beyond them",
 });
 
 test("without the value of the person, that of the repository holds", () => {
-  const { without } = resolve({ repository: { textSize: 120 }, person: { textSize: 80 } });
+  const { without } = resolve({ repository: { textSize: 120 }, user: { textSize: 80 } });
   assert.equal(without.textSize, 120);
 });
 
@@ -33,7 +33,7 @@ test("where a window stands is merged field by field, and a field that cannot be
     repository: {
       windows: { panel: { place: "left", sideWidth: 30 }, files: { place: "top-left" } },
     },
-    person: { windows: { panel: { place: "loose", x: 20.5, y: -1 }, comments: "left" } },
+    user: { windows: { panel: { place: "loose", x: 20.5, y: -1 }, comments: "left" } },
   };
   assert.deepEqual(resolve(given).windows, {
     panel: { place: "loose", x: 20.5, sideWidth: 30 },
@@ -41,7 +41,7 @@ test("where a window stands is merged field by field, and a field that cannot be
     comments: {},
   });
   const [ofPanel = "", ofComments = "", ...others] = mistakesIn(given);
-  assert.match(ofPanel, /person: "windows\.panel\.y" cannot be -1.*0 to 100000/);
+  assert.match(ofPanel, /user: "windows\.panel\.y" cannot be -1.*0 to 100000/);
   assert.match(ofComments, /"windows\.comments" is an object with any of: place, /);
   assert.deepEqual(others, []);
   assert.match(mistakeIn("windows.panel", { color: "red" }) ?? "", /has no "color"/);

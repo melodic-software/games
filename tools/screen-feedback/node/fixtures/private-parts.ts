@@ -134,7 +134,7 @@ const fewEnoughForSlowComputer = 14;
 export const groupsOfParts = Array.from(
   { length: Math.ceil(names.length / fewEnoughForSlowComputer) },
   (_, group) => ({
-    address: `/private/group-${group + 1}`,
+    path: `/private/group-${group + 1}`,
     places: names
       .slice(group * fewEnoughForSlowComputer, (group + 1) * fewEnoughForSlowComputer)
       .map((name, at): Place => {
@@ -150,7 +150,7 @@ const pageWith = (part: string): string =>
   `<!doctype html><title>Private</title><style>body { margin: 0; font: 16px sans-serif }</style>${open}${look}${part}`;
 
 export const privatePages: Readonly<Record<string, string>> = {
-  ...Object.fromEntries(groupsOfParts.map(({ address, places }) => [address, pageOf(places)])),
+  ...Object.fromEntries(groupsOfParts.map(({ path, places }) => [path, pageOf(places)])),
   "/private/frameSlowToDraw": pageWith(frameOf("slowToDraw", "localhost")),
   "/private/slowToDraw": pageWith(slowToDraw),
   "/private/unfinished": pageWith(field),

@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { pageAt, withoutSecrets, withoutValues } from "./address.ts";
+import { pageAt, withoutSecrets, withoutValues } from "./url.ts";
 
-test("an address keeps what names the page, and loses what opens it", () => {
+test("a URL keeps what names the page, and loses what opens it", () => {
   const cases = {
     "http://anna:pw@localhost:5173/a?tab=2": "http://localhost:5173/a?tab=2",
     "http://localhost/a?access_token=abc&tab=2": "http://localhost/a?access_token=hidden&tab=2",
@@ -11,12 +11,12 @@ test("an address keeps what names the page, and loses what opens it", () => {
     "http://localhost/#id_token=abc&view=list": "http://localhost/#id_token=hidden&view=list",
     "about:srcdoc": "about:srcdoc",
   };
-  for (const [address, shown] of Object.entries(cases)) {
-    assert.equal(withoutSecrets(address), shown);
+  for (const [url, shown] of Object.entries(cases)) {
+    assert.equal(withoutSecrets(url), shown);
   }
 });
 
-test("the values of an address can all be hidden, and the names stay", () => {
+test("the values of a URL can all be hidden, and the names stay", () => {
   const cases = {
     "http://localhost/find/a?q=marzipan&tab=2": "http://localhost/find/a?q=hidden&tab=hidden",
     "http://localhost/?marzipan&q=a=b": "http://localhost/?hidden&q=hidden",
@@ -25,8 +25,8 @@ test("the values of an address can all be hidden, and the names stay", () => {
     "http://localhost/find": "http://localhost/find",
     "about:srcdoc": "about:srcdoc",
   };
-  for (const [address, shown] of Object.entries(cases)) {
-    assert.equal(withoutValues(address), shown);
+  for (const [url, shown] of Object.entries(cases)) {
+    assert.equal(withoutValues(url), shown);
   }
 });
 

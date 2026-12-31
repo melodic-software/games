@@ -1,12 +1,12 @@
-import type { Answer, Comment, Reply, Snapshot } from "./generated/feedback-log.ts";
+import type { AgentReply, Comment, Reply, Snapshot } from "./generated/feedback-log.ts";
 
 type Item = Comment | Reply;
-type Part = (Answer | Item)["body"][number];
-export type Attachment = Extract<Comment["body"][number], { "sf:name"?: string }>;
+type Part = (AgentReply | Item)["body"][number];
+export type Attachment = Extract<Comment["body"][number], { label?: string }>;
 
 const isAttachment = (part: Part): part is Attachment =>
   part.type !== "TextualBody" && part.type !== "SpecificResource";
-export const attachmentsOf = ({ body }: Pick<Answer | Item, "body">): Attachment[] =>
+export const attachmentsOf = ({ body }: Pick<AgentReply | Item, "body">): Attachment[] =>
   (body as readonly Part[]).filter(isAttachment);
 
 interface Named {
@@ -18,18 +18,19 @@ export function newAttachment(id: string, { name, type }: Named): Attachment {
     type: type.startsWith("image/") ? "Image" : "Dataset",
     id,
     format: type || "application/octet-stream",
-    "sf:name": name,
+    label: name,
   };
 }
 export function withAttachment<One extends Item>(item: One, attachment: Attachment): One {
-  const { "sf:missing": missing = [], ...others } = item;
-  const arrived = missing.findIndex((name) => name === attachment["sf:name"]);
-  const still = missing.filter((_, at) => at !== arrived);
+  const { "sf:missingFiles": missing, ...others } = item;
+  const lacking: readonly string[] = missing ?? [];
+  const arrived = lacking.indexOf(attachment.label ?? "");
+  const still = lacking.filter((_, at) => at !== arrived);
   return {
     ...others,
-    ...(isSome(still) && { "sf:missing": still }),
+    ...(isSome(still) && { "sf:missingFiles": still }),
     body: [...item.body, attachment],
-  } as Omit<One, "sf:missing"> as One;
+  } as Omit<One, "sf:missingFiles"> as One;
 }
 const isSome = <One>(all: readonly One[]): all is [One, ...One[]] => all.length > 0;
 
@@ -65,22 +66,31 @@ export async function wholeOf(
 }
 
 export const lostPicturesIn = (item: Item): number =>
-  (item["sf:missing"]?.length ?? 0) + snapshotsOf(item).filter((one) => one["sf:noPicture"]).length;
+  (item["sf:missingFiles"]?.length ?? 0) +
+  snapshotsOf(item).filter((one) => one["sf:noScreenshot"]).length;
 
-export type NoPicture = NonNullable<Snapshot["sf:noPicture"]>;
+export type NoScreenshot = NonNullable<Snapshot["sf:noScreenshot"]>;
 interface Files {
   has(id: string): boolean;
 }
-export function withMissing<One extends Item>(item: One, gone: Files, noPicture?: NoPicture): One {
-  const names = attachmentsOf(item).flatMap(({ id, "sf:name": name = "" }) =>
+export function withMissing<One extends Item>(
+  item: One,
+  gone: Files,
+  noScreenshot?: NoScreenshot,
+): One {
+  const names = attachmentsOf(item).flatMap(({ id, label: name = "" }) =>
     gone.has(id) ? [name] : [],
   );
-  const rest = withoutFiles(item, gone, noPicture);
+  const rest = withoutFiles(item, gone, noScreenshot);
   return isSome(names)
-    ? { ...rest, "sf:missing": [...(item["sf:missing"] ?? []), ...names] }
+    ? { ...rest, "sf:missingFiles": [...(item["sf:missingFiles"] ?? []), ...names] }
     : rest;
 }
-export function withoutFiles<One extends Item>(item: One, gone: Files, noPicture?: NoPicture): One {
+export function withoutFiles<One extends Item>(
+  item: One,
+  gone: Files,
+  noScreenshot?: NoScreenshot,
+): One {
   if (!filesOf(item).some((id) => gone.has(id))) {
     return item;
   }
@@ -88,8 +98,8 @@ export function withoutFiles<One extends Item>(item: One, gone: Files, noPicture
     const kept = { ...snapshot };
     for (const name of pictures.filter((one) => gone.has(snapshot[one] ?? ""))) {
       delete kept[name];
-      if (noPicture) {
-        kept["sf:noPicture"] = noPicture;
+      if (noScreenshot) {
+        kept["sf:noScreenshot"] = noScreenshot;
       }
     }
     return kept;

@@ -58,7 +58,7 @@ const stubs: Readonly<Record<string, string>> = {
   "things.ts": `export const pressed = "button"; export const drawn = "canvas"; export const key = "kbd"; export const partAt = () => undefined; export const rectAround = () => ({}); export const seenBoxOf = () => ({}); export const thingsIn = () => ({});`,
 };
 
-export function fakePage(address = "http://localhost/") {
+export function fakePage(url = "http://localhost/") {
   registerHooks({
     load(url, context, next) {
       const [, name = ""] = /browser\/surface\/([\w-]+\.ts)$/.exec(url) ?? [];
@@ -80,7 +80,7 @@ export function fakePage(address = "http://localhost/") {
     HTMLVideoElement: class {},
     ShadowRoot,
     CSS: { escape: (text: string) => text },
-    location: { href: address },
+    location: { href: url },
     document: { querySelectorAll: () => elements },
     addEventListener: (type: string, listener: (event: unknown) => void) => {
       heard.set(type, [...(heard.get(type) ?? []), listener]);

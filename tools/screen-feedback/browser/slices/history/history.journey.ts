@@ -14,11 +14,11 @@ export const historyJourney: Journey = {
     await page.keyboard.press("Control+Enter");
     const { answer: heard } = await run(["listen"]);
     await run(["ack", heard.batches[0].id]);
-    await run(["answer", "c1", "question", "How big?"]);
+    await run(["reply", "c1", "question", "How big?"]);
     await person.sees("How big?");
     const { answer: before } = await run(["comments"]);
     const copy = join(personFile, "..", "..", "copy");
-    assert.equal((await run(["export", "--to", copy])).exitCode, 0);
+    assert.equal((await run(["export", "--output", copy])).exitCode, 0);
 
     await person.press("1");
     await person.write("Twice");
@@ -48,6 +48,6 @@ export const historyJourney: Journey = {
     const { answer: restored } = await run(["comments"]);
     assert.deepEqual(restored.comments, before.comments);
     assert.equal((await run(["import", copy])).answer.added, 0);
-    assert.equal((await run(["listen", "--for", "1"])).answer.waiting, true);
+    assert.equal((await run(["listen", "--timeout", "1"])).answer.waiting, true);
   },
 };

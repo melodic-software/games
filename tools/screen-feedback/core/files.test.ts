@@ -30,9 +30,9 @@ test("a file that arrives is no longer missing, and the others still are", () =>
       ["notes.txt", "list.csv"],
     ],
   ] as const) {
-    const waiting = comment(1, "Wider", { "sf:missing": [missing[0], ...missing.slice(1)] });
+    const waiting = comment(1, "Wider", { "sf:missingFiles": [missing[0], ...missing.slice(1)] });
     const arrived = withAttachment(waiting, file);
-    assert.deepEqual(arrived["sf:missing"], still);
-    assert.equal("sf:missing" in arrived, still !== undefined);
+    assert.deepEqual(arrived["sf:missingFiles"], still);
+    assert.equal("sf:missingFiles" in arrived, still !== undefined);
   }
 });

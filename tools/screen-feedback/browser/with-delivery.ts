@@ -4,10 +4,10 @@ import { memoryStorage } from "../core/memory-storage.ts";
 import { openSettings } from "../core/open-settings.ts";
 import { openSession } from "../core/session.ts";
 import type { Given } from "../core/settings.ts";
+import { hearAdapter } from "./adapters/hear-adapter.ts";
 import { pictureLimits } from "./deliveries/attach.ts";
 import { openFeedback, type Ways } from "./open-feedback.ts";
 import { type LoadCamera, pictureFrom } from "./picture/load-picture.ts";
-import { hearPlace } from "./places/hear-place.ts";
 import { sessionInPage } from "./sessions/in-page.ts";
 import { delivery } from "./slices/delivery/delivery.ts";
 import { slicesWith } from "./slices.ts";
@@ -20,15 +20,15 @@ import type { WasPassword } from "./surface/private.ts";
 import { toolsIn } from "./tools-in.ts";
 
 export type ReadFile = (id: string) => Promise<Uint8Array | undefined>;
-export interface Reader {
-  readonly goal: string;
+export interface Destination {
+  readonly destination: string;
   readonly notice?: string;
   readonly version?: string;
   readonly settings?: Given;
   delivery(readFile: ReadFile): Delivery;
 }
 interface Around extends Pick<Ways, "shown" | "opening"> {
-  readonly nameOfStorage: string;
+  readonly storageName: string;
   readonly loadCamera: LoadCamera;
   readonly wasPassword: WasPassword;
   readonly isPointing: boolean;
@@ -38,17 +38,17 @@ interface Around extends Pick<Ways, "shown" | "opening"> {
 const ownPictures = pictureLimits.most - 1;
 const untilThePageEnds = new AbortController().signal;
 
-export function openWithDelivery(given: Reader, around: Around): void {
-  const { nameOfStorage, loadCamera, wasPassword, isPointing, isAsked, shown, opening } = around;
-  const { goal, notice = word("delivery.ready"), version } = given;
+export function openWithDelivery(given: Destination, around: Around): void {
+  const { storageName, loadCamera, wasPassword, isPointing, isAsked, shown, opening } = around;
+  const { destination, notice = word("delivery.ready"), version } = given;
   const settings = openSettings(localSettings({ screenshots: "on-request", ...given.settings }));
   onSettingsElsewhere(settings.readAgain);
 
-  const reader = delivery({ notice, goal });
-  const storing = indexedDbStorage(nameOfStorage, reader.keepsNothing).then(
-    (storage) => withFallback(storage, reader.keepsNothing),
+  const shownDelivery = delivery({ notice, destination });
+  const storing = indexedDbStorage(storageName, shownDelivery.keepsNothing).then(
+    (storage) => withFallback(storage, shownDelivery.keepsNothing),
     () => {
-      reader.keepsNothing();
+      shownDelivery.keepsNothing();
       return memoryStorage();
     },
   );
@@ -60,13 +60,13 @@ export function openWithDelivery(given: Reader, around: Around): void {
       const deliveries = openDeliveries({
         agent,
         delivery: given.delivery((id) => readFile(id, limits.fileBytes)),
-        onTheWay: onTheWayIn(nameOfStorage, patienceMilliseconds),
+        onTheWay: onTheWayIn(storageName, patienceMilliseconds),
         alone: async (act) =>
-          sharing ? navigator.locks.request(`${nameOfStorage} delivery`, act) : act(),
-        changed: reader.tell,
+          sharing ? navigator.locks.request(`${storageName} delivery`, act) : act(),
+        changed: shownDelivery.tell,
       });
       openTab(untilThePageEnds).open((push) => {
-        if (push.type === "session-state" || push.type === "fact") {
+        if (push.type === "session-state" || push.type === "event") {
           void deliveries.deliver();
         }
       }, untilThePageEnds);
@@ -81,18 +81,20 @@ export function openWithDelivery(given: Reader, around: Around): void {
   );
   addEventListener("online", () => void delivering.then(({ deliver }) => deliver()));
 
-  const slices = slicesWith(reader.slice(() => void delivering.then(({ tryAgain }) => tryAgain())));
-  const place = hearPlace();
-  const takePicture = pictureFrom(loadCamera, { wasPassword, ofPlace: place.picture });
+  const slices = slicesWith(
+    shownDelivery.slice(() => void delivering.then(({ tryAgain }) => tryAgain())),
+  );
+  const adapter = hearAdapter();
+  const takePicture = pictureFrom(loadCamera, { wasPassword, fromPage: adapter.screenshot });
   const tab = opened.then(({ openTab }) => openTab(untilThePageEnds));
   if (isPointing) {
     void tab.then(({ useTool }) => useTool(toolsIn(slices)[0].name));
   }
   openFeedback({
     session: () => ({ ...sessionInPage(tab), takePicture }),
-    place,
+    adapter,
     slices,
-    isAnswered: false,
+    hasReplies: false,
     marksFrames: true,
     settingsOfNoUse: ["reload", "actions", "pageErrors", "failedRequests", "browser"],
     ...(version !== undefined && { version }),

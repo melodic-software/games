@@ -1,25 +1,25 @@
-import type { NewAnswer, Some } from "../core/annotation.ts";
+import type { NewAgentReply, Some } from "../core/annotation.ts";
 import type { Layer } from "../core/settings.ts";
 import type { WrittenCallout } from "./read-callouts.ts";
 
-export type Said = NewAnswer;
+export type Said = NewAgentReply;
 
 export type Request =
-  | { readonly word: "open"; readonly address: string; readonly join?: string }
+  | { readonly word: "open"; readonly url: string; readonly attach?: string }
   | { readonly word: "listen"; readonly seconds?: number }
   | { readonly word: "ack"; readonly batch: string }
-  | { readonly word: "working"; readonly words: string }
-  | { readonly word: "answer"; readonly answers: Some<Said> }
+  | { readonly word: "progress"; readonly text: string }
+  | { readonly word: "reply"; readonly replies: Some<Said> }
   | {
-      readonly word: "explain";
+      readonly word: "callouts";
       readonly callouts: readonly WrittenCallout[];
       readonly page?: string;
     }
   | { readonly word: "comments"; readonly comment?: string }
   | { readonly word: "settings"; readonly name?: string }
-  | { readonly word: "set"; readonly name: string; readonly value?: unknown; readonly in: Layer }
-  | { readonly word: "changed" }
-  | { readonly word: "export"; readonly to: string }
+  | { readonly word: "set"; readonly name: string; readonly value?: unknown; readonly scope: Layer }
+  | { readonly word: "reload" }
+  | { readonly word: "export"; readonly output: string }
   | { readonly word: "import"; readonly from: string }
   | { readonly word: "clear" }
   | { readonly word: "close" };

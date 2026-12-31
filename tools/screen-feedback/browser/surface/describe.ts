@@ -1,4 +1,3 @@
-import { pageAt, withoutSecrets } from "../../core/address.ts";
 import { type Fit, hasNumber, isAlike } from "../../core/alike.ts";
 import { newIdAlsoOnPlainHttp } from "../../core/annotation.ts";
 import type { FrameHere } from "../../core/frames.ts";
@@ -7,6 +6,7 @@ import { quoteOf } from "../../core/quote.ts";
 import type { Located } from "../../core/recent.ts";
 import { atTime, type Selectors, withName } from "../../core/selectors.ts";
 import { type Drawing, type Point, svgOf } from "../../core/shapes.ts";
+import { pageAt, withoutSecrets } from "../../core/url.ts";
 import { alsoTyped, type PageText, type Part, readPage } from "./page-text.ts";
 import { isMarkedPrivate } from "./private.ts";
 import { drawn, partAt, pressed, rectAround, seenBoxOf, thingsIn } from "./things.ts";
@@ -42,9 +42,9 @@ const lettersOfBeginning = 80;
 const mostLettersOfName = 80;
 const mostLettersOfSelection = 1000;
 
-export const addressHere = (): string => withoutSecrets(location.href);
-export const isHere = (address: string): boolean => pageAt(address) === pageAt(addressHere());
-const here = () => ({ type: "SpecificResource", source: addressHere() }) as const;
+export const urlHere = (): string => withoutSecrets(location.href);
+export const isHere = (url: string): boolean => pageAt(url) === pageAt(urlHere());
+const here = () => ({ type: "SpecificResource", source: urlHere() }) as const;
 
 export function describeActedOn(element: Element, point?: Point): Located {
   const text = readPage(alsoTyped);
@@ -99,7 +99,7 @@ export function describeArrow(
   const target = { ...here(), id: newIdAlsoOnPlainHttp(), selector: at(to) };
   return {
     target,
-    about: { ...here(), purpose: "linking", selector: at(from), "sf:at": target.id },
+    about: { ...here(), purpose: "linking", selector: at(from), "sf:target": target.id },
   };
 }
 export function describeWords(range: Range, text: PageText = readPage()): TargetHere | undefined {

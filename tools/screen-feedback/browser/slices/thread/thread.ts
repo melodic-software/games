@@ -2,11 +2,11 @@ import { type IconName, icon, make, say } from "@melodic-software/design-system"
 
 import { countsOf, groupsOf, type Wanted } from "#core/comment-list.ts";
 import type { PlaceState } from "#core/contracts.ts";
-import { attachmentsOf, type NoPicture, snapshotsOf } from "#core/files.ts";
+import { attachmentsOf, type NoScreenshot, snapshotsOf } from "#core/files.ts";
 import type { Comment, Reply } from "#core/generated/feedback-log.ts";
 import { newestOf, type Status, type Thread, threadIdOf } from "#core/log.ts";
 import type { KnownComment } from "#core/query.ts";
-import { wordsOf } from "#core/words.ts";
+import { textOf } from "#core/text.ts";
 
 import { cap, quietKey } from "../../keys.ts";
 import { nameOfMark, nameOfPage } from "../../name-of-mark.ts";
@@ -42,13 +42,13 @@ export const thread: PanelSlice<"goTo" | "hide"> = ({
   openThread,
   session,
   drafts,
-  isAnswered,
+  hasReplies,
 }) => {
   let hiddenComments: readonly string[] = [];
   const list = make("ul", { class: "threads", "aria-label": word("thread.list") });
   const news = make("p", { class: "unseen", role: "status" });
   const none = make("p", { class: "none", hidden: true });
-  const find = openFind({ isAnswered }, () => last && show(last));
+  const find = openFind({ hasReplies }, () => last && show(last));
   const node = make("div", { class: "thread-list" }, find.node, list, none, news);
   let last: View | undefined;
   let shown = "";
@@ -58,20 +58,20 @@ export const thread: PanelSlice<"goTo" | "hide"> = ({
     const others = hiddenComments.filter((one) => one !== id);
     session.hide(others.length < hiddenComments.length ? others : [...others, id]);
   }
-  function tellNews({ facts, comments }: View): void {
-    const newest = facts.findLast((fact) => fact.type === "answered")?.answer;
+  function tellNews({ events, comments }: View): void {
+    const newest = events.findLast((event) => event.type === "replied")?.reply;
     const about = newest && comments.get(newest.target[0]);
     const isStep = newest?.["sf:status"] === "in-progress";
     if (about && !isStep && heard !== undefined && newest.created > heard) {
       const { number } = about;
-      const words = wordsOf(newest) || word(`status.${newest["sf:status"]}`);
+      const words = textOf(newest) || word(`status.${newest["sf:status"]}`);
       news.textContent = word("thread.answered", { number, words });
     }
     heard = newestOf([heard ?? "", newest?.created ?? ""]);
   }
 
   const drawRow = (row: Row): HTMLElement =>
-    draw(isAnswered ? row : { ...row, status: statusWithoutAnswers(row.status) }, {
+    draw(hasReplies ? row : { ...row, status: statusWithoutAnswers(row.status) }, {
       open: () => openThread(row.id),
       goTo: session.goTo,
       toggleMark: () => toggleMark(row),
@@ -229,7 +229,7 @@ const rowOf =
       words:
         saidIn(comment) ||
         attachmentsOf(comment)
-          .map(({ "sf:name": name }) => name)
+          .map(({ label }) => label)
           .join(", "),
       status,
       ...(answer && { answer }),
@@ -247,22 +247,22 @@ const rowOf =
 const saidByPerson = ({ comment, thread: sent, unsent }: KnownComment): (Comment | Reply)[] => [
   comment,
   ...(sent?.messages.flatMap((one) =>
-    one.by === "person" && one.item.motivation === "replying" ? [one.item] : [],
+    one.by === "user" && one.item.motivation === "replying" ? [one.item] : [],
   ) ?? []),
   ...unsent.filter(({ motivation }) => motivation === "replying"),
 ];
 function lacking(items: readonly (Comment | Reply)[]): string[] {
-  const missing = [...new Set(items.flatMap((one) => one["sf:missing"] ?? []))];
-  const [why] = items.flatMap(snapshotsOf).flatMap((one) => one["sf:noPicture"] ?? []);
+  const missing = [...new Set(items.flatMap((one) => one["sf:missingFiles"] ?? []))];
+  const [why] = items.flatMap(snapshotsOf).flatMap((one) => one["sf:noScreenshot"] ?? []);
   return [
     ...(missing.length > 0 ? [word("thread.missing", { names: missing.join(", ") })] : []),
     ...(why ? [word(`picture.none.${isLate(why) ? "late" : why}`)] : []),
   ];
 }
-const isLate = (why: NoPicture): why is Extract<NoPicture, `late-${string}`> =>
+const isLate = (why: NoScreenshot): why is Extract<NoScreenshot, `late-${string}`> =>
   why.startsWith("late-");
 
 function lastAnswer({ messages }: Thread): string | undefined {
   const last = messages.findLast(({ by }) => by === "agent");
-  return last && wordsOf(last.item);
+  return last && textOf(last.item);
 }

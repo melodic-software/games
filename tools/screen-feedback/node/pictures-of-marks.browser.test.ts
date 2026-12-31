@@ -79,8 +79,8 @@ test("a picture shows the marks that the person sees, and no handle", inBrowser,
   );
   const see = async (path: string) => shownIn(await seePicture(browser, path));
   const none = { rectangle: false, ellipse: false, handles: false };
-  assert.deepEqual(await see(two.pictures[0].unmarked), none);
-  assert.deepEqual(await see(two.pictures[0].marked), { ...none, ellipse: true });
+  assert.deepEqual(await see(two.screenshots[0].unmarked), none);
+  assert.deepEqual(await see(two.screenshots[0].marked), { ...none, ellipse: true });
   assert.deepEqual(await see(two.files[0].path), { ...none, ellipse: true });
   assert.deepEqual(await see(whole.files[0].path), none);
 });
@@ -110,8 +110,8 @@ test("a mark that is undone takes its waiting screenshot with it", inBrowser, as
   await person.sees("Sent");
   const { comments } = await ask({ word: "comments" });
   assert.equal(comments.length, 1);
-  const { pictures } = (await ask({ word: "comments", comment: comments[0].comment })).comment;
-  assert.equal(pictures.length, 1);
-  const allFiles = dirname(dirname(pictures[0].marked));
+  const { screenshots } = (await ask({ word: "comments", comment: comments[0].comment })).comment;
+  assert.equal(screenshots.length, 1);
+  const allFiles = dirname(dirname(screenshots[0].marked));
   assert.equal(readdirSync(allFiles).length, 2, "nothing is stored of the mark that is gone");
 });

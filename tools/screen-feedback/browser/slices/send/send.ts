@@ -5,12 +5,12 @@ import type { Comment, Reply } from "#core/generated/feedback-log.ts";
 import { threadIdOf } from "#core/log.ts";
 import { Refused } from "#core/refused.ts";
 import { hasLostItsComment, whyNotSent } from "#core/sendable.ts";
-import { withWords, wordsOf } from "#core/words.ts";
+import { textOf, withText } from "#core/text.ts";
 
 import { cap } from "../../keys.ts";
 import type { PanelSlice, View } from "../../slice.ts";
 import { word } from "../../strings.ts";
-import { addressHere } from "../../surface/describe.ts";
+import { urlHere } from "../../surface/describe.ts";
 
 type Item = Comment | Reply;
 
@@ -74,9 +74,9 @@ export const send: PanelSlice = ({ drafts, explain, focusPanel }) => {
       return;
     }
     const thread = threadIdOf(reply);
-    const source = pages.find(({ comment }) => comment === thread)?.page ?? addressHere();
+    const source = pages.find(({ comment }) => comment === thread)?.page ?? urlHere();
     const start = newComment({ type: "SpecificResource", id: newIdAlsoOnPlainHttp(), source });
-    const item = withWords(start, wordsOf(open?.id === reply.id ? open : reply));
+    const item = withText(start, textOf(open?.id === reply.id ? open : reply));
     drafts.begin({ item });
     if (await drafts.areKept(item.id)) {
       await discard(reply);
@@ -108,7 +108,7 @@ export const send: PanelSlice = ({ drafts, explain, focusPanel }) => {
         waiting = unsent.map((item) => ({ item, reason: whyNotSent(item, state, unsent) }));
         lost = waiting.find(({ reason }) => hasLostItsComment(reason))?.item;
         wayOut.hidden = lost === undefined;
-        say(about, lost ? word("lost.about", { words: wordsOf(lost) }) : "");
+        say(about, lost ? word("lost.about", { words: textOf(lost) }) : "");
       },
     },
     {

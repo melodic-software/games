@@ -12,8 +12,8 @@ const sortPicture: OwnIcon = {
   lines: "M5 3v10M2.7 10.7 5 13l2.3-2.3M11 13V3M8.7 5.3 11 3l2.3 2.3",
 };
 
-export function openFind({ isAnswered }: { readonly isAnswered: boolean }, changed: () => void) {
-  let wanted: Wanted = { filter: isAnswered ? "open" : "all", search: "", sorting: "number" };
+export function openFind({ hasReplies }: { readonly hasReplies: boolean }, changed: () => void) {
+  let wanted: Wanted = { filter: hasReplies ? "open" : "all", search: "", sorting: "number" };
   function want(change: Partial<Wanted>): void {
     wanted = { ...wanted, ...change };
     changed();
@@ -50,7 +50,7 @@ export function openFind({ isAnswered }: { readonly isAnswered: boolean }, chang
   });
   sort.ariaHasPopup = "menu";
   return {
-    node: make("div", { class: "find" }, isAnswered ? which.node : undefined, search, sort),
+    node: make("div", { class: "find" }, hasReplies ? which.node : undefined, search, sort),
     wanted: () => wanted,
     show(counts: Counts): void {
       sort.title = `${word("find.sort")}: ${word(`find.${wanted.sorting}`)}\n${word(`find.${wanted.sorting}Help`)}`;

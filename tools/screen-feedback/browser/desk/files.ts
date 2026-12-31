@@ -14,7 +14,7 @@ export function openFiles({ readFile }: Pick<DocumentSession, "readFile">) {
   return {
     remember: (id: string, file: File): void => void known.set(id, file),
     get(attachment: Attachment, arrived: () => void): File {
-      const { id, format, "sf:name": name = "" } = attachment;
+      const { id, format, label: name = "" } = attachment;
       const file = known.get(id) ?? new File([], name, { type: format });
       if (!known.has(id)) {
         known.set(id, file);

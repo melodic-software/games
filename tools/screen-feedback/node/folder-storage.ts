@@ -7,6 +7,9 @@ import { pipeline } from "node:stream/promises";
 import type { Storage } from "../core/contracts.ts";
 
 export class StoreInUse extends Error {}
+export class UnknownVersion extends Error {}
+
+const knownVersion = 1;
 
 const onlyOwner = 0o600;
 const databaseIsLocked = 5;
@@ -15,6 +18,23 @@ const onlyOwnerFolder = 0o700;
 const dayMilliseconds = 86_400_000;
 const nameOfFiles = "files";
 const mostLettersOfName = 80;
+
+function makeTables(database: DatabaseSync, path: string): void {
+  const { user_version: version } = { ...database.prepare("PRAGMA user_version").get() };
+  const isNew = database.prepare("SELECT 1 FROM sqlite_schema").get() === undefined;
+  if (isNew && version === 0) {
+    database.exec(`
+      CREATE TABLE events (event TEXT NOT NULL) STRICT;
+      CREATE TABLE unsent (id TEXT PRIMARY KEY, item TEXT NOT NULL) STRICT;
+      CREATE TABLE comments (comment TEXT NOT NULL UNIQUE, page TEXT NOT NULL) STRICT;
+      PRAGMA user_version = ${knownVersion};
+    `);
+  } else if (version !== knownVersion) {
+    throw new UnknownVersion(
+      `"${path}" is a store of version ${version}. This tool knows version ${knownVersion}. Nothing in it was changed. Move the folder that it is in to another place, or use the tool that wrote it.`,
+    );
+  }
+}
 
 interface FolderStorage extends Storage, Disposable {
   pathOf(id: string): string | undefined;
@@ -44,11 +64,9 @@ export function folderStorage(path: string): FolderStorage {
       PRAGMA locking_mode = EXCLUSIVE;
       PRAGMA synchronous = FULL;
       BEGIN EXCLUSIVE;
-      CREATE TABLE IF NOT EXISTS facts (fact TEXT NOT NULL) STRICT;
-      CREATE TABLE IF NOT EXISTS unsent (id TEXT PRIMARY KEY, item TEXT NOT NULL) STRICT;
-      CREATE TABLE IF NOT EXISTS comments (comment TEXT NOT NULL UNIQUE, page TEXT NOT NULL) STRICT;
-      COMMIT;
     `);
+    makeTables(database, path);
+    database.exec("COMMIT");
   } catch (error) {
     database.close();
     throw (error as { errcode?: number }).errcode === databaseIsLocked
@@ -60,7 +78,7 @@ export function folderStorage(path: string): FolderStorage {
       .prepare(query)
       .all()
       .map(({ text }) => String(text));
-  const addFact = database.prepare("INSERT INTO facts VALUES (?)");
+  const addEvent = database.prepare("INSERT INTO events VALUES (?)");
   const keepItem = database.prepare(
     "INSERT INTO unsent VALUES (?, ?) ON CONFLICT (id) DO UPDATE SET item = excluded.item",
   );
@@ -68,18 +86,20 @@ export function folderStorage(path: string): FolderStorage {
   const number = database.prepare("INSERT INTO comments VALUES (?, ?)");
   return {
     load: async () => ({
-      facts: texts("SELECT fact AS text FROM facts ORDER BY rowid").map((one) => JSON.parse(one)),
+      events: texts("SELECT event AS text FROM events ORDER BY rowid").map((one) =>
+        JSON.parse(one),
+      ),
       unsent: texts("SELECT item AS text FROM unsent ORDER BY rowid").map((one) => JSON.parse(one)),
       numberedComments: database
         .prepare("SELECT comment, page FROM comments ORDER BY rowid")
         .all()
         .map(({ comment, page }) => ({ comment: String(comment), page: String(page) })),
     }),
-    async append(facts) {
+    async append(events) {
       database.exec("BEGIN");
       try {
-        for (const fact of facts) {
-          addFact.run(JSON.stringify(fact));
+        for (const event of events) {
+          addEvent.run(JSON.stringify(event));
         }
         database.exec("COMMIT");
       } catch (error) {
@@ -88,7 +108,7 @@ export function folderStorage(path: string): FolderStorage {
       }
     },
     async clearLog() {
-      database.exec("DELETE FROM facts");
+      database.exec("DELETE FROM events");
     },
     async keep(item) {
       keepItem.run(item.id, JSON.stringify(item));

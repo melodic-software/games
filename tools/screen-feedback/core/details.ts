@@ -21,7 +21,7 @@ export function detailsFor(joined: Comment | undefined, now: Now): Details {
   const since = (isGoingOn && before.at(-1)?.sourceDate) || "";
   const isWanted = (name: DetailName): boolean =>
     before.length === 0
-      ? now.settings[name] === "on"
+      ? now.settings[name]
       : before.some((one) => one["sf:snapshot"][name] !== undefined);
   const newOnes = <Event extends { readonly at: string }>(events: readonly Event[]): Event[] =>
     events.filter(({ at }) => at > since);

@@ -199,8 +199,8 @@ suite("keys of the panel", { concurrency: 3 }, () => {
     await person.seesNoKey("Answer");
     await ask({ word: "ack", batch: id });
     await ask({
-      word: "answer",
-      answers: [{ comment: "c1", status: "question", words: "How green?" }],
+      word: "reply",
+      replies: [{ comment: "c1", status: "question", text: "How green?" }],
     });
     await person.press("Answer comment 1");
     await person.write("Like the logo");

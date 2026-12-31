@@ -3,9 +3,9 @@ import { test } from "node:test";
 
 import * as fc from "fast-check";
 
-import { recordedAddress } from "./address.ts";
 import { withoutTyped } from "./mask.ts";
 import { messageWithoutContent } from "./page-error.ts";
+import { recordedUrl } from "./url.ts";
 
 const textOf = (letters: string, minLength: number, maxLength: number) =>
   fc.string({ unit: fc.constantFrom(...letters), minLength, maxLength, size: "max" });
@@ -64,7 +64,7 @@ test("no planted token, address or number of a card is in the message of an erro
 });
 
 test("whatever looks like an address of a person is hidden, also when it ends like a file", () => {
-  for (const address of [
+  for (const mail of [
     "a@b.aaaaaaaa.js",
     "ada@mail.example1.js",
     "ada@example.chunk.css",
@@ -75,15 +75,15 @@ test("whatever looks like an address of a person is hidden, also when it ends li
     "ada%40example.com",
     "react@18.2.0.example.com",
   ]) {
-    const said = messageWithoutContent(`Error: ${address} or '${address}' is unknown`);
+    const said = messageWithoutContent(`Error: ${mail} or '${mail}' is unknown`);
     assert.equal(said, "Error: … or '…' is unknown");
-    const path = `http://localhost/users/${address}/edit`;
-    assert.equal(recordedAddress(path), "http://localhost/users/hidden/edit");
+    const path = `http://localhost/users/${mail}/edit`;
+    assert.equal(recordedUrl(path), "http://localhost/users/hidden/edit");
   }
 });
 
-test("no planted secret is in a recorded address", async () => {
-  const addresses = fc.constantFrom(
+test("no planted secret is in a recorded URL", async () => {
+  const urls = fc.constantFrom(
     (one: string) => `http://localhost/reset/${one}`,
     (one: string) => `http://localhost/users/${encodeURIComponent(one)}/edit`,
     (one: string) => `http://localhost/#/invite/${one}`,
@@ -93,8 +93,8 @@ test("no planted secret is in a recorded address", async () => {
     (one: string) => `http://ada:${encodeURIComponent(one)}@localhost/`,
   );
   await fc.assert(
-    fc.property(secrets, addresses, (secret, address) => {
-      const told = recordedAddress(address(secret));
+    fc.property(secrets, urls, (secret, url) => {
+      const told = recordedUrl(url(secret));
       assert.ok(!decodeURIComponent(told).includes(secret), told);
     }),
     { numRuns: 3000 },
@@ -109,10 +109,10 @@ test("no typed value of four letters or more is in the record", async () => {
     fc.property(typed, (words) => {
       const said = `Error: refused ${words} today`;
       assert.ok(!messageWithoutContent(withoutTyped(said, [words])).includes(words));
-      const address = recordedAddress(`http://localhost/find?q=${encodeURIComponent(words)}`);
-      assert.equal(address, "http://localhost/find");
+      const url = recordedUrl(`http://localhost/find?q=${encodeURIComponent(words)}`);
+      assert.equal(url, "http://localhost/find");
       const path = `http://localhost/find/${encodeURIComponent(words)}/edit`;
-      assert.equal(recordedAddress(path, [words]), "http://localhost/find/hidden/edit");
+      assert.equal(recordedUrl(path, [words]), "http://localhost/find/hidden/edit");
     }),
   );
 });
@@ -132,7 +132,7 @@ const ordinary = [
   "Error: convertUtf8ToBase64 is no method of WebGL2RenderingContext in x86_64",
 ];
 
-test("an address with a part that begins with an at sign is unchanged", () => {
+test("a URL with a part that begins with an at sign is unchanged", () => {
   for (const path of [
     "@vite/client",
     "@fs/home/work/src/main.ts",
@@ -141,9 +141,9 @@ test("an address with a part that begins with an at sign is unchanged", () => {
     "node_modules/.vite/deps/@scope_name.js",
     "node_modules/.pnpm/@scope+name@1.2.3/node_modules/@scope/name/index.js",
   ]) {
-    const address = `http://localhost:5173/${path}`;
-    assert.equal(recordedAddress(address), address);
-    const said = `Error: cannot load ${address} or /${path}`;
+    const url = `http://localhost:5173/${path}`;
+    assert.equal(recordedUrl(url), url);
+    const said = `Error: cannot load ${url} or /${path}`;
     assert.equal(messageWithoutContent(said), said);
   }
 });
@@ -161,8 +161,8 @@ test("ordinary texts are unchanged", async () => {
   );
 });
 
-test("readable paths stay in a recorded address", () => {
-  for (const address of [
+test("readable paths stay in a recorded URL", () => {
+  for (const url of [
     "http://localhost/",
     "http://localhost:5173/ships/42/edit",
     "http://localhost/docs/getting-started-with-screen-feedback",
@@ -172,6 +172,6 @@ test("readable paths stay in a recorded address", () => {
     "http://localhost/#/bays/OAuth2TokenRefreshHandler",
     "about:blank",
   ]) {
-    assert.equal(recordedAddress(address), address);
+    assert.equal(recordedUrl(url), url);
   }
 });

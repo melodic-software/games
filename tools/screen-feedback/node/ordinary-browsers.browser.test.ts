@@ -7,15 +7,15 @@ import type { BrowserContext, Page } from "playwright-core";
 
 import { longestDoubleTapMilliseconds } from "../browser/second-tap.ts";
 import { patienceMilliseconds } from "../core/deliver.ts";
+import { textOf } from "../core/text.ts";
 import type { Asked } from "../core/wire.ts";
-import { wordsOf } from "../core/words.ts";
 import { goodTag, serveHosted } from "./fixtures/hosted-site.ts";
 import { type Kind, kinds, newProfile, whyNot } from "./fixtures/ordinary-browsers.ts";
 import { type Person, personAt } from "./fixtures/person.ts";
 import { seePicture } from "./fixtures/picture.ts";
 import { heardBy } from "./fixtures/places.ts";
 import { groupsOfParts } from "./fixtures/private-parts.ts";
-import { handOverPicture } from "./fixtures/sample-place.ts";
+import { handOverPicture } from "./fixtures/sample-adapter.ts";
 import { serveWithTool } from "./fixtures/served-site.ts";
 import type { SmallService } from "./fixtures/small-service.ts";
 import { valueAtLast } from "./fixtures/value-at-last.ts";
@@ -27,7 +27,7 @@ const toolStands = (page: Page): Promise<unknown> =>
   });
 const phone = { width: 390, height: 844 };
 
-const automatic = goodTag.replace("data-target", 'data-screenshots="automatic" data-target');
+const automatic = goodTag.replace("data-issue-number", 'data-screenshots="auto" data-issue-number');
 
 async function openHosted(kind: Kind, cleanUp: AsyncDisposableStack, tag = goodTag) {
   const site = await serveHosted(cleanUp, tag);
@@ -37,7 +37,7 @@ async function openHosted(kind: Kind, cleanUp: AsyncDisposableStack, tag = goodT
     if (later > 0) {
       await page.clock.install({ time: Date.now() + later });
     }
-    await page.goto(site.address + path);
+    await page.goto(site.url + path);
     return { page, person: await personAt(page) };
   }
   async function open(path: string): Promise<{ page: Page; person: Person }> {
@@ -354,7 +354,7 @@ for (const kind of kinds) {
         await person.seesNoKey("Visible page");
         await person.press("Settings");
         await person.sees("example/app #12");
-        const place = await person.look((root) => root.querySelector(".goal")?.textContent);
+        const place = await person.look((root) => root.querySelector(".destination")?.textContent);
         assert.equal(place, "Comments on this page are written to example/app #12.");
       },
     );
@@ -680,11 +680,11 @@ for (const kind of kinds) {
 
     test("a mistake in the tag is an error on the page, and no tool", here, async () => {
       await using cleanUp = new AsyncDisposableStack();
-      const wrong = goodTag.replace("data-target", "data-issue");
-      const { address } = await serveHosted(cleanUp, wrong);
+      const wrong = goodTag.replace("data-issue-number", "data-number");
+      const { url } = await serveHosted(cleanUp, wrong);
       const page = await (await newProfile(kind, cleanUp)).newPage();
       const error = page.waitForEvent("pageerror");
-      await page.goto(`${address}/page`);
+      await page.goto(`${url}/page`);
       assert.match((await error).message, /no setting "issue"/);
       assert.equal(await page.locator("[data-screen-feedback]").count(), 0);
     });
@@ -722,8 +722,8 @@ for (const kind of kinds) {
     test("person and agent hear each other, also after the session was stopped", here, async () => {
       await using cleanUp = new AsyncDisposableStack();
       const page = await (await newProfile(kind, cleanUp)).newPage();
-      const { address, ask } = await serveWithTool(cleanUp);
-      await page.goto(`${address}page`);
+      const { url, ask } = await serveWithTool(cleanUp);
+      await page.goto(`${url}page`);
       const person = await personAt(page);
       await pointAt(page, person, "#save");
       await person.write("Too small");
@@ -734,7 +734,7 @@ for (const kind of kinds) {
       const { batches } = await ask({ word: "listen" });
       const [{ id: batch }] = batches as [{ id: string }];
       await ask({ word: "ack", batch });
-      await ask({ word: "answer", answers: [{ comment: "c1", status: "done", words: "Bigger" }] });
+      await ask({ word: "reply", replies: [{ comment: "c1", status: "done", text: "Bigger" }] });
       await person.press("Done1");
       await person.sees("Bigger");
       const comments = (await ask({ word: "comments" })).comments as readonly unknown[];
@@ -744,8 +744,8 @@ for (const kind of kinds) {
     test("a program that was killed is noticed within five seconds", here, async () => {
       await using cleanUp = new AsyncDisposableStack();
       const page = await (await newProfile(kind, cleanUp)).newPage();
-      const { address, signal } = await serveWithTool(cleanUp);
-      await page.goto(`${address}page`);
+      const { url, signal } = await serveWithTool(cleanUp);
+      await page.goto(`${url}page`);
       const person = await personAt(page);
       await person.sees("Agent: Offline");
       const begun = Date.now();
@@ -758,8 +758,8 @@ for (const kind of kinds) {
     test("what is sent to a program that hangs stays here, and arrives once", here, async () => {
       await using cleanUp = new AsyncDisposableStack();
       const page = await (await newProfile(kind, cleanUp)).newPage();
-      const { address, ask, signal } = await serveWithTool(cleanUp);
-      await page.goto(`${address}page`);
+      const { url, ask, signal } = await serveWithTool(cleanUp);
+      await page.goto(`${url}page`);
       const person = await personAt(page);
       await pointAt(page, person, "#save");
       await person.write("Too");
@@ -774,8 +774,8 @@ for (const kind of kinds) {
       signal("SIGCONT");
       await person.seesNoLonger("Feedback tool: Disconnected");
       const { batches } = await ask({ word: "listen" });
-      const [{ comments }, ...others] = batches as [{ comments: { words: string }[] }];
-      assert.deepEqual([comments.map(({ words }) => words), others], [["Too small"], []]);
+      const [{ comments }, ...others] = batches as [{ comments: { text: string }[] }];
+      assert.deepEqual([comments.map(({ text }) => text), others], [["Too small"], []]);
       const all = (await ask({ word: "comments" })).comments as readonly unknown[];
       assert.equal(all.length, 1);
     });
@@ -783,8 +783,8 @@ for (const kind of kinds) {
     test("the page asks before it closes only while words are not stored", here, async () => {
       await using cleanUp = new AsyncDisposableStack();
       const page = await (await newProfile(kind, cleanUp)).newPage();
-      const { address } = await serveWithTool(cleanUp);
-      await page.goto(`${address}page`);
+      const { url } = await serveWithTool(cleanUp);
+      await page.goto(`${url}page`);
       const person = await personAt(page);
       await pointAt(page, person, "#save");
       await person.write("Too");
@@ -802,8 +802,8 @@ for (const kind of kinds) {
     test("the shortcut counts also in a frame of the page", here, async () => {
       await using cleanUp = new AsyncDisposableStack();
       const page = await (await newProfile(kind, cleanUp)).newPage();
-      const { address } = await serveWithTool(cleanUp);
-      await page.goto(`${address}page`);
+      const { url } = await serveWithTool(cleanUp);
+      await page.goto(`${url}page`);
       const person = await personAt(page);
       await person.sees("Agent: Offline");
       await page.evaluate(() => {
@@ -821,8 +821,8 @@ for (const kind of kinds) {
     test("a tab that is duplicated leaves the words of the first alone", here, async () => {
       await using cleanUp = new AsyncDisposableStack();
       const page = await (await newProfile(kind, cleanUp)).newPage();
-      const { address } = await serveWithTool(cleanUp);
-      await page.goto(`${address}page`);
+      const { url } = await serveWithTool(cleanUp);
+      await page.goto(`${url}page`);
       const first = await personAt(page);
       await pointAt(page, first, "#save");
       await first.write("Long words");
@@ -848,8 +848,8 @@ for (const kind of kinds) {
     test("pictures of the page and large files reach the agent as they are", here, async () => {
       await using cleanUp = new AsyncDisposableStack();
       const page = await (await newProfile(kind, cleanUp)).newPage();
-      const { address, ask } = await serveWithTool(cleanUp);
-      await page.goto(`${address}private/password`);
+      const { url, ask } = await serveWithTool(cleanUp);
+      await page.goto(`${url}private/password`);
       const person = await personAt(page);
       await pointOn(page, person, 500, 30);
       await person.write("Look");
@@ -858,16 +858,16 @@ for (const kind of kinds) {
       await page.keyboard.press("Control+Enter");
       await person.sees("Sent");
       const { comment } = await ask({ word: "comments", comment: "c1" });
-      const { files, pictures } = comment as {
+      const { files, screenshots } = comment as {
         readonly files: readonly [{ readonly path: string }];
-        readonly pictures: readonly [{ readonly marked: string }];
+        readonly screenshots: readonly [{ readonly marked: string }];
       };
       const content = readFileSync(files[0].path);
       assert.ok(
         content.equals(Buffer.from(Uint8Array.from({ length: 2_500_000 }, (_, at) => at % 251))),
       );
       const browser = page.context().browser() ?? assert.fail("The browser is gone.");
-      const picture = await seePicture(browser, pictures[0].marked);
+      const picture = await seePicture(browser, screenshots[0].marked);
       assert.equal(picture.count("#ff0000"), 0);
       assert.ok(picture.count("#0000ff") > 0);
     });
@@ -875,8 +875,8 @@ for (const kind of kinds) {
     test("a slow server lets no click through after the choice of a tool", here, async () => {
       await using cleanUp = new AsyncDisposableStack();
       const page = await (await newProfile(kind, cleanUp)).newPage();
-      const { address } = await serveWithTool(cleanUp);
-      await page.goto(`${address}page`);
+      const { url } = await serveWithTool(cleanUp);
+      await page.goto(`${url}page`);
       const person = await personAt(page);
       await person.seesKey("Point");
       const save = page.locator("#save");
@@ -897,12 +897,12 @@ for (const kind of kinds) {
     test("what the server refuses holds up nothing that follows", here, async () => {
       await using cleanUp = new AsyncDisposableStack();
       const page = await (await newProfile(kind, cleanUp)).newPage();
-      const { address, ask } = await serveWithTool(cleanUp);
-      await page.goto(`${address}page`);
+      const { url, ask } = await serveWithTool(cleanUp);
+      await page.goto(`${url}page`);
       const person = await personAt(page);
       await pointAt(page, person, "#save");
       const isTooMuch = (asked: Asked | undefined): boolean =>
-        asked?.type === "keep" && wordsOf(asked.edit.item) === "Far too many words";
+        asked?.type === "keep" && textOf(asked.edit.item) === "Far too many words";
       await page.route(/session/, (route, request) =>
         isTooMuch(JSON.parse(request.postData() ?? "{}"))
           ? route.fulfill({ status: 413 })
@@ -925,12 +925,12 @@ test("where nothing hovers, a key looks as before when its tap is over", {
   timeout: 60_000,
 }, async () => {
   await using cleanUp = new AsyncDisposableStack();
-  const { address } = await serveHosted(cleanUp);
+  const { url } = await serveHosted(cleanUp);
   const browser = (await newProfile("chromium", cleanUp)).browser() ?? assert.fail("It is gone.");
   const profile = await browser.newContext({ viewport: phone, hasTouch: true, isMobile: true });
   cleanUp.defer(() => profile.close());
   const page = await profile.newPage();
-  await page.goto(`${address}/page`);
+  await page.goto(`${url}/page`);
   const person = await personAt(page);
   await person.press("Feedback");
   await toolStands(page);

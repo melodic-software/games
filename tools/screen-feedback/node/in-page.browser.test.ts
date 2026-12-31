@@ -20,7 +20,7 @@ test(
     ]);
     const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
     await page.emulateMedia({ reducedMotion: "no-preference" });
-    const came: { id: string; words: string; pictures: number[] }[] = [];
+    const came: { id: string; text: string; pictures: number[] }[] = [];
     await page.exposeFunction(
       "sendReport",
       (report: (typeof came)[number]) => void came.push(report),
@@ -49,7 +49,7 @@ test(
     await after.sees("the makers of the sample");
     const [report, ...others] = came;
     assert.equal(others.length, 0);
-    assert.equal(report?.words, "Wider");
+    assert.equal(report?.text, "Wider");
     assert.equal(report.pictures.length, 1);
     assert.ok((report.pictures[0] ?? 0) > 1000);
   },

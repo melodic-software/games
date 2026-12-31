@@ -7,10 +7,10 @@ export function shownAfter(
 ): SessionState {
   const without = (dropped: string) => shown.unsent.filter(({ id }) => id !== dropped);
   switch (push.type) {
-    case "fact":
-      return { ...shown, facts: [...shown.facts, push.fact] };
+    case "event":
+      return { ...shown, events: [...shown.events, push.event] };
     case "replaced":
-      return { ...shown, facts: push.facts, numberedComments: push.numberedComments };
+      return { ...shown, events: push.events, numberedComments: push.numberedComments };
     case "version":
       return { ...shown, isOutdated: push.isOutdated };
     case "kept":

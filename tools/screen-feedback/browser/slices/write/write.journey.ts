@@ -30,9 +30,9 @@ export const writeJourney: Journey = {
     const answers = [
       await run(["comments"]),
       await run(["comments", "c1"]),
-      await run(["listen", "--for", "1"]),
+      await run(["listen", "--timeout", "1"]),
       await run(["open", next]),
-      await run(["answer", "c1", "done"]),
+      await run(["reply", "c1", "done"]),
     ];
     assert.deepEqual(
       answers.map(({ exitCode }) => exitCode),

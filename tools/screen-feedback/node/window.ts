@@ -37,7 +37,7 @@ export function windowOfPerson({ build, openTab, changed }: Given) {
   const late = new Set<Page>();
   const typed = openTypedWords();
   let opened: Promise<OpenWindow> | undefined;
-  let joined: string | undefined;
+  let attachedTo: string | undefined;
   let lastUsed: Page | undefined;
   let problemOfTool: () => string | undefined = () => undefined;
   let addressOf: WindowForPerson["addressOf"] = (address) => address;
@@ -72,26 +72,26 @@ export function windowOfPerson({ build, openTab, changed }: Given) {
     return tab;
   }
 
-  async function openWindow(join: string | undefined): Promise<OpenWindow> {
+  async function openWindow(attach: string | undefined): Promise<OpenWindow> {
     const cleanUp = new AsyncDisposableStack();
-    const { browser, ...about } = await (join
-      ? joinWindow(join, cleanUp)
+    const { browser, ...about } = await (attach
+      ? attachWindow(attach, cleanUp)
       : startWindowForPerson(cleanUp));
     ({ addressOf } = about);
     browser.once("disconnected", () => {
       opened = undefined;
     });
     const context = browser.contexts()[0] ?? (await browser.newContext({ viewport: null }));
-    if (!join) {
+    if (!attach) {
       context.on("page", (page) => void take(page).catch(tellProblem));
     }
     return { ...about, context, cleanUp };
   }
 
-  async function currentWindow(join: string | undefined): Promise<OpenWindow> {
+  async function currentWindow(attach: string | undefined): Promise<OpenWindow> {
     if (!opened) {
-      joined = join;
-      opened = openWindow(join);
+      attachedTo = attach;
+      opened = openWindow(attach);
     }
     try {
       return await opened;
@@ -106,24 +106,25 @@ export function windowOfPerson({ build, openTab, changed }: Given) {
       problemOfTool = problem;
     }),
     problemOfTool: (): string | undefined => problemOfTool(),
-    address: (): string | undefined => lastUsed?.url(),
-    isAt: (address: string): boolean => lastUsed?.url() === addressOf(address),
+    url: (): string | undefined => lastUsed?.url(),
+    isAt: (url: string): boolean => lastUsed?.url() === addressOf(url),
     frameAt: async (selector: string): Promise<NewCallout["within"]> =>
       (await (lastUsed && tabs.get(lastUsed)))?.frameAt(selector),
     thingsAt: async (all: readonly Selectors[], lookup: Lookup): Promise<Described> =>
       (await (lastUsed && tabs.get(lastUsed)))?.thingsAt(all, lookup) ?? all.map(() => null),
     isLate: (): boolean => lastUsed !== undefined && late.has(lastUsed),
-    canJoin: (join: string): boolean => opened === undefined || joined === join,
-    async show(given: string, join?: string): Promise<Shown> {
-      const { context, name, whyNotWindows } = await currentWindow(join);
+    canAttach: (attach: string): boolean => opened === undefined || attachedTo === attach,
+    async show(given: string, attach?: string): Promise<Shown> {
+      const { context, name, whyNotWindows } = await currentWindow(attach);
       const about = { name, ...(whyNotWindows && { whyNotWindows }) };
-      const address = addressOf(given);
-      const shown = lastUsed ?? context.pages().find((page) => page.url() === address);
-      const page = shown ?? (join ? undefined : emptyPageIn(context)) ?? (await context.newPage());
+      const url = addressOf(given);
+      const shown = lastUsed ?? context.pages().find((page) => page.url() === url);
+      const page =
+        shown ?? (attach ? undefined : emptyPageIn(context)) ?? (await context.newPage());
       const isKnown = tabs.has(page);
       await take(page);
       lastUsed = page;
-      if (page.url() === address) {
+      if (page.url() === url) {
         if (!isKnown) {
           late.add(page);
         }
@@ -132,7 +133,7 @@ export function windowOfPerson({ build, openTab, changed }: Given) {
       late.delete(page);
       try {
         const patience = AbortSignal.timeout(patienceMilliseconds);
-        await goOnceReached(page, address, { patience, waitUntil: "domcontentloaded" });
+        await goOnceReached(page, url, { patience, waitUntil: "domcontentloaded" });
       } catch (error) {
         if (!shown) {
           await page.close();
@@ -151,11 +152,11 @@ export function windowOfPerson({ build, openTab, changed }: Given) {
   };
 }
 
-const joinWindow = async (
-  join: string,
+const attachWindow = async (
+  attach: string,
   cleanUp: AsyncDisposableStack,
 ): Promise<WindowForPerson> => ({
-  browser: await joinWindowOfPerson(join, cleanUp),
+  browser: await joinWindowOfPerson(attach, cleanUp),
   name: "The browser that was joined",
   addressOf: (address) => address,
 });
