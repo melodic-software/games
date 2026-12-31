@@ -21,7 +21,8 @@ const help = `Looks at every file, checks types and runs every test.
   npm run check -- --skip-self-tests               skips re-running repository-checks tests
   npm run check -- --only tools                    runs only shared tool/library tests
   npm run check -- --only servers                  only checks types, and builds and tests the servers
-  npm run check -- --tool-shard 1/2                runs one shard of shared tool/library tests
+  npm run check -- --tool-shard 1/2                runs one shard of shared tool/library tests: a
+                                                   share of each large one, and some small ones whole
   npm run check -- --root <folder>                 checks another folder with this layout, as the tests do
   npm run check -- --files-only --before-commit    for the commit hook
   npm run check -- --files-only --before-push      for the hook: Git tells it which branches will be pushed
