@@ -425,7 +425,7 @@ function handlerOf({ agent, settings, window, urlNow, ended, pathOf }: Parts): H
   async function clear(): Promise<Response> {
     await agent.clear();
     const { unsentCount } = await now();
-    const note = "All that was sent and answered is deleted. Numbers are not used again.";
+    const note = "All that was sent and all replies are deleted. Numbers are not used again.";
     return done({ cleared: true, unsentCount, note }, "listen");
   }
 

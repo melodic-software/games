@@ -55,6 +55,6 @@ export const presenceJourney: Journey = {
 
     assert.match((await run(["reply", "c1", "done"])).answer.next, / listen /);
     await person.sees("Agent: Offline");
-    assert.deepEqual(await person.hears(), ["Answer to comment 1: Done"]);
+    assert.deepEqual(await person.hears(), ["Reply to comment 1: Done"]);
   },
 };
