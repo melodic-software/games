@@ -65,7 +65,7 @@ test("Enter in a written color also opened the mixer, and Esc took it.", inBrows
   await page.keyboard.type("#00ff00");
   await page.keyboard.press("Escape");
   assert.equal(await written.inputValue(), "#00aaff");
-  assert.match((await swatch.getAttribute("aria-label")) ?? "", /#00aaff/);
+  await page.getByRole("button", { name: "Sail: #00aaff" }).waitFor();
 });
 
 test("After a word that is no color, nobody was told why.", inBrowser, async (t) => {

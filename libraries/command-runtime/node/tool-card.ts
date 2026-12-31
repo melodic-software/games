@@ -38,13 +38,11 @@ function merged(base: Part, own: Part, place = ""): Part {
 }
 
 function withBase(card: Part, folder: string): unknown {
-  // Why: few cards extend another one, so the others must not pay for this schema.
   const checkExtension = ajv.compile<Extension>(schemaNamed("tool-extension"));
   if (!checkExtension(card)) {
     return refuse(describeErrors(checkExtension.errors, ""));
   }
   const { $schema: _schema, extends: address, ...own } = card;
-  // Why: a linked tool must resolve that card from its own package, even in another repository.
   const base = readJson(createRequire(join(realpathSync(folder), "/")).resolve(address));
   if (!checkCard(base)) {
     return refuse(`${address} is no whole card: ${describeErrors(checkCard.errors, "")}`);

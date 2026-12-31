@@ -32,7 +32,7 @@ export async function checkDeadCode(
   }
   const { status, output, errors, isMissing } = await runProgram(
     process.execPath,
-    [knipEntry, "--no-progress", "--cache"],
+    [knipEntry, "--no-progress"],
     { cwd: root },
   );
   if (isMissing) {

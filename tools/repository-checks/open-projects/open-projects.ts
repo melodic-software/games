@@ -146,7 +146,6 @@ export async function testTools(
     }
 
     await Promise.all(Array.from({ length: workers }, () => runWorker()));
-    // Why: a share of a piece takes only a part of its time.
     if (!shard) {
       keepTimes(repository.root, times);
     }
