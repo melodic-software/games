@@ -1,8 +1,9 @@
 import type { CDPSession, Frame, Page } from "playwright-core";
 
 import type { Mark } from "../core/compose.ts";
-import type { Box, PersonSession, Where } from "../core/contracts.ts";
+import type { PersonSession, Where } from "../core/contracts.ts";
 import { Refused } from "../core/refused.ts";
+import type { Box } from "../core/shapes.ts";
 import {
   type FramesAround,
   type FromDocument,
@@ -179,6 +180,8 @@ export async function putToolInto(
         return person.setUnsaved(asked.unsaved);
       case "tool":
         return person.useTool(asked.tool);
+      case "hide":
+        return person.hide(asked.comments);
       case "mark":
         return passMark(from, asked.made);
       case "moved": {

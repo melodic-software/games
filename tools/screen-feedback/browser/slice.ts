@@ -6,20 +6,18 @@ import type { Comment, Reply } from "../core/generated/feedback-log.ts";
 import type { State } from "../core/log.ts";
 import type { KnownComment } from "../core/query.ts";
 import type { Values } from "../core/settings.ts";
-import { distance, type Point } from "../core/shapes.ts";
+import type { Stroke } from "../core/sides.ts";
 import type { DocumentSession } from "../core/wire.ts";
 
-export type Stroke = readonly [Point, ...Point[]];
 export interface Tool {
-  readonly name: "point" | "arrow" | "pen";
+  readonly name: "point" | "ellipse" | "arrow" | "pen";
   readonly icon: IconName | OwnIcon;
   readonly takesClick: boolean;
+  readonly makesBox: boolean;
   draw(stroke: Stroke): string;
   mark(stroke: Stroke, first: Element, host: Element): Mark | undefined;
   begin?(): Mark | undefined;
 }
-export const isClick = ([first, ...others]: Stroke): boolean =>
-  others.every((point) => distance(first, point) < 4);
 
 export interface View extends SessionState {
   readonly state: State;
@@ -40,7 +38,11 @@ export interface Drafts {
   begin(draft: Draft): void;
   joinNext(isWanted: boolean): void;
   isWaitingForMark(): boolean;
-  undoMark(): void;
+  hasUnsent(): boolean;
+  canUndo(): boolean;
+  undo(): Promise<void>;
+  clearMarks(): void;
+  deleteUnsent(): void;
   write(words: string): void;
   close(): Promise<boolean>;
   add(): Promise<boolean>;

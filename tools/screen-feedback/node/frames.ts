@@ -1,4 +1,4 @@
-import type { Box } from "../core/contracts.ts";
+import type { Box } from "../core/shapes.ts";
 import { type FrameHere, type FramesAround, nameOfTool } from "../core/wire.ts";
 import type { Protocol } from "./protocol.ts";
 

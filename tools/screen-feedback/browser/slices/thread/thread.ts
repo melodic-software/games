@@ -6,7 +6,7 @@ import { wordsOf } from "#core/words.ts";
 
 import { nameOfMark } from "../../name-of-mark.ts";
 import type { PanelSlice, View } from "../../slice.ts";
-import { iconOfComment } from "../../state-icons.ts";
+import { hidden, iconOfComment, seen } from "../../state-icons.ts";
 import { word } from "../../strings.ts";
 import { isHere } from "../../surface/describe.ts";
 
@@ -19,10 +19,12 @@ interface Row {
   readonly status: Status | "unsent";
   readonly answer?: string;
   readonly targetToShow?: string;
+  readonly mark?: "shown" | "hidden";
   readonly trouble?: "gone" | "unsure";
 }
 
 export const thread: PanelSlice = ({ openThread, session }) => {
+  let hiddenComments: readonly string[] = [];
   const list = make("ul", {
     class: "threads",
     "aria-label": word("thread.list"),
@@ -32,6 +34,10 @@ export const thread: PanelSlice = ({ openThread, session }) => {
   let shown = "";
   let heard: string | undefined;
 
+  function toggleMark({ id }: Row): void {
+    const others = hiddenComments.filter((one) => one !== id);
+    session.hide(others.length < hiddenComments.length ? others : [...others, id]);
+  }
   function tellNews({ facts, comments }: View): void {
     const newest = facts.findLast((fact) => fact.type === "answered")?.answer;
     const about = newest && comments.get(newest.target[0]);
@@ -48,6 +54,7 @@ export const thread: PanelSlice = ({ openThread, session }) => {
     node,
     place: "body",
     show(view) {
+      ({ hiddenComments } = view);
       const rows = rowsOf(view);
       const next = JSON.stringify(rows);
       node.hidden = rows.length === 0;
@@ -56,7 +63,13 @@ export const thread: PanelSlice = ({ openThread, session }) => {
         list.replaceChildren(
           ...[...Map.groupBy(rows, ({ otherPage }) => otherPage)].flatMap(([other, onIt]) => [
             ...(other ? [make("li", { class: "page" }, other)] : []),
-            ...onIt.map((row) => draw(row, () => openThread(row.id), session.goTo)),
+            ...onIt.map((row) =>
+              draw(row, {
+                open: () => openThread(row.id),
+                goTo: session.goTo,
+                toggleMark: () => toggleMark(row),
+              }),
+            ),
           ]),
         );
       }
@@ -69,17 +82,33 @@ const aboutTrouble = {
   gone: () => word("thread.placeGone"),
   unsure: () => word("thread.placeUnsure"),
 };
-const draw = (
-  { number, name, words, status, answer, targetToShow, trouble }: Row,
-  open: () => void,
-  goTo: (target: string) => void,
-): HTMLElement =>
-  make(
+interface Acts {
+  readonly open: () => void;
+  readonly goTo: (target: string) => void;
+  readonly toggleMark: () => void;
+}
+function keysBeside({ number, mark, targetToShow }: Row, { goTo, toggleMark }: Acts) {
+  const isHidden = mark === "hidden";
+  const name = word(isHidden ? "mark.show" : "mark.hide", { number });
+  return make(
+    "span",
+    { class: "keys" },
+    targetToShow === undefined
+      ? undefined
+      : quietKey({ words: "", icon: "spot", name: word("thread.showPlace") }, () =>
+          goTo(targetToShow),
+        ),
+    mark && quietKey({ words: "", icon: isHidden ? hidden : seen, name }, toggleMark),
+  );
+}
+const draw = (row: Row, acts: Acts): HTMLElement => {
+  const { number, name, words, status, answer, trouble } = row;
+  return make(
     "li",
     { class: "thread-row" },
     make(
       "button",
-      { type: "button", class: "thread", onclick: open },
+      { type: "button", class: "thread", onclick: acts.open },
       make("b", { class: `number ${status}` }, String(number)),
       make(
         "span",
@@ -94,14 +123,11 @@ const draw = (
         ),
       ),
     ),
-    targetToShow === undefined
-      ? undefined
-      : quietKey({ words: "", icon: "spot", name: word("thread.showPlace") }, () =>
-          goTo(targetToShow),
-        ),
+    keysBeside(row, acts),
   );
+};
 
-const rowsOf = ({ comments, places }: View): Row[] =>
+const rowsOf = ({ comments, places, hiddenComments, settings }: View): Row[] =>
   [...comments.values()]
     .filter(({ hasLeft }) => !hasLeft)
     .toSorted((one, other) => Number(isHere(other.page)) - Number(isHere(one.page)))
@@ -111,6 +137,8 @@ const rowsOf = ({ comments, places }: View): Row[] =>
         comment.target.find(({ id }) => places[id] === state)?.id;
       const unsure = targetThatIs("unsure");
       const toShow = unsure ?? targetThatIs("hidden");
+      const isHidden = hiddenComments.includes(comment.id);
+      const canHide = settings.now.marks !== "none" && targetThatIs("shown") !== undefined;
       const isGone = toShow === undefined && targetThatIs("gone") !== undefined;
       return {
         id: comment.id,
@@ -121,6 +149,7 @@ const rowsOf = ({ comments, places }: View): Row[] =>
         status,
         ...(answer && { answer }),
         ...(toShow !== undefined && { targetToShow: toShow }),
+        ...(canHide && { mark: isHidden ? "hidden" : "shown" }),
         ...(unsure !== undefined && { trouble: "unsure" }),
         ...(isGone && { trouble: "gone" }),
       };

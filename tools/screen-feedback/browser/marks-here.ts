@@ -18,7 +18,12 @@ const marksOf = (comment: Comment, about: Omit<Mark, "target" | "from">): Mark[]
 
 export function marksIn(
   frames: FramesAround | undefined,
-  { comments, writing, settings }: Pick<View, "comments" | "writing" | "settings">,
+  {
+    comments,
+    writing,
+    settings,
+    hiddenComments,
+  }: Pick<View, "comments" | "writing" | "settings" | "hiddenComments">,
 ): Mark[] {
   const { marks: wanted } = settings.now;
   const written = writing?.item.motivation === "commenting" ? writing.item : undefined;
@@ -31,11 +36,18 @@ export function marksIn(
         status,
         number,
         isInEditor,
-        isHidden: wanted === "none" && !isInEditor,
+        isBeingWritten: false,
+        isHidden: (wanted === "none" || hiddenComments.includes(comment.id)) && !isInEditor,
       });
     });
   const number = written && comments.get(written.id)?.number;
-  const own = { status: "unsent", isInEditor: true, isHidden: false, ...(number && { number }) };
+  const own = {
+    status: "unsent",
+    isInEditor: true,
+    isBeingWritten: true,
+    isHidden: false,
+    ...(number && { number }),
+  };
   const all = written ? [...known, ...marksOf(written, own)] : known;
   const here = nameOf(frames ?? []);
   return all.filter(

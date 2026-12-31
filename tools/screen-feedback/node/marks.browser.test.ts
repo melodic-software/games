@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { suite, test } from "node:test";
 
-import { findNewestChromium } from "@melodic-software/browser-launcher/newest-chromium.ts";
 import type { Page } from "playwright-core";
 
 import type { Origin, Target } from "../core/generated/feedback-log.ts";
@@ -9,83 +8,14 @@ import { type Loop, openLoop } from "./fixtures/loop.ts";
 import { type Person, personAt } from "./fixtures/person.ts";
 import type { Point } from "./fixtures/places.ts";
 import { silentFilm } from "./fixtures/silent-film.ts";
+import { cards, inBrowser, middle, stageWith, useTool } from "./fixtures/stage.ts";
 import { valueAtLast } from "./fixtures/value-at-last.ts";
-
-const inBrowser = {
-  skip: findNewestChromium() ? false : "Run: npx playwright-core install chromium",
-  timeout: 30_000,
-};
-interface Stage {
-  readonly page: Page;
-  readonly person: Person;
-  readonly ask: Loop["ask"];
-}
-async function stageWith(cleanUp: AsyncDisposableStack, body: string): Promise<Stage> {
-  const { open, ask } = await openLoop(cleanUp);
-  const page = await open("/next");
-  await page.evaluate((html) => {
-    document.body.innerHTML = html;
-  }, body);
-  return { page, person: await personAt(page), ask };
-}
-
-async function middle(page: Page, selector: string): Promise<Point> {
-  const box = await page.locator(selector).boundingBox();
-  assert.ok(box, selector);
-  return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
-}
-async function useTool(page: Page, person: Person, name: string): Promise<void> {
-  await person.press(name);
-  await page.waitForFunction(() => getComputedStyle(document.body).cursor === "crosshair");
-}
+import { byClicks, byKeys, byMouse, byTouch, nowhere } from "./fixtures/ways.ts";
 
 const nextPicture = (page: Page): Promise<unknown> =>
   page.evaluate(
     () => new Promise((seen) => requestAnimationFrame(() => requestAnimationFrame(seen))),
   );
-
-type Way = (page: Page, points: readonly Point[], before: Point) => Promise<void>;
-const nowhere: Point = { x: 0, y: 0 };
-const byMouse: Way = async ({ mouse }, [first, ...others]) => {
-  await mouse.move(first?.x ?? 0, first?.y ?? 0);
-  await mouse.down();
-  for (const { x, y } of others) {
-    await mouse.move(x, y);
-  }
-  await mouse.up();
-};
-const byTouch: Way = async (page, points) => {
-  const driver = await page.context().newCDPSession(page);
-  for (const [step, point] of points.entries()) {
-    const type = step === 0 ? "touchStart" : "touchMove";
-    await driver.send("Input.dispatchTouchEvent", { type, touchPoints: [point] });
-  }
-  await driver.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
-};
-const byKeys: Way = async ({ keyboard }, points, before) => {
-  let at = before;
-  async function go(far: number, [less, more]: readonly [string, string]): Promise<void> {
-    const key = far < 0 ? less : more;
-    for (let left = Math.abs(far); left > 0; left -= left >= 16 ? 16 : 1) {
-      await keyboard.press(left >= 16 ? key : `Shift+${key}`);
-    }
-  }
-  for (const [step, { x, y }] of points.entries()) {
-    await go(x - at.x, ["ArrowLeft", "ArrowRight"]);
-    await go(y - at.y, ["ArrowUp", "ArrowDown"]);
-    at = { x, y };
-    if (step === 0) {
-      await keyboard.press("Space");
-    }
-  }
-  await keyboard.press("Space");
-};
-const byClicks: Way = async ({ mouse }, points) => {
-  for (const { x, y } of [points[0], points.at(-1)] as Point[]) {
-    await mouse.move(x, y);
-    await mouse.click(x, y);
-  }
-};
 
 async function comment(page: Page, person: Person, selector: string): Promise<void> {
   await useTool(page, person, "Point");
@@ -98,7 +28,6 @@ async function comment(page: Page, person: Person, selector: string): Promise<vo
   await person.isOff("Point");
 }
 
-const cards = `<h1>Bays</h1><section id="bays"><p id="north">North</p><p id="south">South</p></section>`;
 interface Told {
   readonly about: string;
   readonly target: readonly Target[];
@@ -125,6 +54,7 @@ suite("marks", { concurrency: 4 }, () => {
     const bend = { x: end.x, y: start.y };
     const cases = [
       { tool: "Point", about: /^a rectangle in #bays/, ways: [byKeys, byMouse, byTouch] },
+      { tool: "Ellipse", about: /^an ellipse in #bays/, ways: [byKeys, byMouse, byClicks] },
       {
         tool: "Arrow",
         about: /^an arrow from #north, "\[North\]" to #south, "\[South\]"$/,
@@ -913,7 +843,7 @@ suite("marks", { concurrency: 4 }, () => {
     await person.sees("North and 2 more");
     await person.shows(["1", "1", "1"]);
     assert.equal(await person.words("Comment"), "Same width, please");
-    await person.press("Undo the last mark");
+    await person.press("Undo");
     await person.sees("North and 1 more");
     await person.shows(["1", "1"]);
     await person.press("Send now");
@@ -938,7 +868,7 @@ suite("marks", { concurrency: 4 }, () => {
     await person.sees("North and 1 more");
     await person.mark(title.x, title.y);
     await person.sees("North and 2 more");
-    await person.press("Undo the last mark");
+    await person.press("Undo");
     await person.sees("North and 1 more");
     await page.keyboard.insertText("Both are too narrow");
     assert.equal(await person.words("Comment"), "Both are too narrow");

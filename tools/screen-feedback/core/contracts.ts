@@ -5,6 +5,7 @@ import type { Comment, Fact, Reply } from "./generated/feedback-log.ts";
 import type { PageStyle } from "./page-colors.ts";
 import type { WaitingBatch } from "./query.ts";
 import type { Settings } from "./settings.ts";
+import type { Box } from "./shapes.ts";
 import type { FrameHere } from "./wire.ts";
 
 export interface NumberedComment {
@@ -35,14 +36,9 @@ export interface SessionState extends Stored {
   readonly writing?: Edit;
   readonly unsaved: readonly Edit[];
   readonly tool?: string;
+  readonly hiddenComments: readonly string[];
   readonly isOutdated: boolean;
   readonly settings: Settings;
-}
-export interface Box {
-  readonly x: number;
-  readonly y: number;
-  readonly width: number;
-  readonly height: number;
 }
 export type PlaceState = "shown" | "hidden" | "unsure" | "gone";
 export type Places = Readonly<Record<string, PlaceState>>;
@@ -74,6 +70,7 @@ export type Push =
   | { readonly type: "places"; readonly places: Places }
   | { readonly type: "go-to"; readonly target: string }
   | { readonly type: "tool"; readonly tool?: string }
+  | { readonly type: "hidden"; readonly hiddenComments: readonly string[] }
   | { readonly type: "mark"; readonly made: FrameMark }
   | { readonly type: "moved"; readonly moved: MovedMark }
   | { readonly type: "frame-moved" }
@@ -86,6 +83,7 @@ export interface PersonSession {
   setUnsaved(unsaved: readonly Edit[]): void;
   loaded(): void;
   useTool(tool: string | undefined): void;
+  hide(comments: readonly string[]): void;
   passMark(made: FrameMark): void;
   passMoved(moved: MovedMark): void;
   passFrameMoved(): void;

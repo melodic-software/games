@@ -98,6 +98,7 @@ export function sessionOverDriver(
     setWriting: (writing) => say({ type: "writing", ...(writing && { writing }) }),
     setUnsaved: (unsaved) => say({ type: "unsaved", unsaved }),
     useTool: (tool) => say({ type: "tool", ...(tool !== undefined && { tool }) }),
+    hide: (comments) => say({ type: "hide", comments }),
     passMark: (made) => say({ type: "mark", made }),
     passMoved: (moved) => request({ type: "moved", moved }),
     passFrameMoved: () => say({ type: "frame-moved" }),

@@ -1,5 +1,5 @@
 import type { FrameMark, FrameStyle, MovedMark, Places, Push, SessionState } from "./contracts.ts";
-import { contentOf, type Edit } from "./edit.ts";
+import { contentOf, type Edit, marksOf } from "./edit.ts";
 
 export function newTab() {
   const documents = new Set<(push: Push) => void>();
@@ -7,6 +7,7 @@ export function newTab() {
   let unsaved: readonly Edit[] = [];
   const lastKept = new Map<string, Edit>();
   let tool: string | undefined;
+  let hiddenComments: readonly string[] = [];
   let places: Places = {};
   let isOutdated = false;
 
@@ -39,12 +40,13 @@ export function newTab() {
     open(
       hear: (push: Push) => void,
       signal: AbortSignal,
-      shared: Omit<SessionState, "writing" | "unsaved" | "tool" | "isOutdated">,
+      shared: Omit<SessionState, "writing" | "unsaved" | "tool" | "hiddenComments" | "isOutdated">,
     ): void {
       documents.add(hear);
       const own = {
         isOutdated,
         unsaved,
+        hiddenComments,
         ...(writing && { writing }),
         ...(tool !== undefined && { tool }),
       };
@@ -71,6 +73,10 @@ export function newTab() {
       tool = next;
       tell({ type: "tool", ...(tool !== undefined && { tool }) });
     },
+    hide(next: readonly string[]): void {
+      hiddenComments = next;
+      tell({ type: "hidden", hiddenComments });
+    },
     passMark: (made: FrameMark): void => tell({ type: "mark", made }),
     passMoved: (moved: MovedMark): void => tell({ type: "moved", moved }),
     passFrameMoved: (): void => tell({ type: "frame-moved" }),
@@ -85,11 +91,7 @@ export function newTab() {
 }
 
 const marksIn = (writing: Edit | undefined): string | undefined =>
-  writing &&
-  JSON.stringify([
-    writing.item.id,
-    writing.item.target.map((one) => (typeof one === "string" ? one : one.id)),
-  ]);
+  writing && JSON.stringify([writing.item.id, marksOf(writing.item)]);
 
 export function whenEnded(signal: AbortSignal, act: () => void): void {
   if (signal.aborted) {

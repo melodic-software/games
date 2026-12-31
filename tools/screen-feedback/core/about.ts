@@ -2,7 +2,6 @@ import { pageAt } from "./address.ts";
 import { originOf } from "./compose.ts";
 import type { Comment, Target } from "./generated/feedback-log.ts";
 import { readSelectors, type Selectors } from "./selectors.ts";
-import { kindOf } from "./shapes.ts";
 
 function thingOf(selectors: Selectors | undefined, isAllOfIt = true): string {
   const { path, quote, name } = readSelectors(selectors);
@@ -11,11 +10,14 @@ function thingOf(selectors: Selectors | undefined, isAllOfIt = true): string {
   return [path, said, name].filter(Boolean).join(", ") || "the whole page";
 }
 
+const articles = { point: "a", rectangle: "a", ellipse: "an", drawing: "a" } as const;
+
 function markedOn({ selector, "sf:covers": covers }: Target): string {
   const { shape, seconds } = readSelectors(selector);
-  const drawn = shape ? `a ${kindOf(shape)} in ` : "";
-  const isPoint = shape && kindOf(shape) === "point";
-  const around = covers ? ` ${isPoint ? "on" : "around"} ${covers.join(" and ")}` : "";
+  const drawn = shape ? `${articles[shape.kind]} ${shape.kind} in ` : "";
+  const around = covers
+    ? ` ${shape?.kind === "point" ? "on" : "around"} ${covers.join(" and ")}`
+    : "";
   const time = seconds === undefined ? "" : ` at ${seconds} s`;
   return `${drawn}${thingOf(selector, covers === undefined)}${around}${time}`;
 }

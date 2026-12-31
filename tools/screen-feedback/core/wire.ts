@@ -19,6 +19,7 @@ export type Asked =
   | { readonly type: "writing"; readonly writing?: Edit }
   | { readonly type: "unsaved"; readonly unsaved: readonly Edit[] }
   | { readonly type: "tool"; readonly tool?: string }
+  | { readonly type: "hide"; readonly comments: readonly string[] }
   | { readonly type: "mark"; readonly made: MadeHere }
   | { readonly type: "moved"; readonly moved: MovedHere }
   | { readonly type: "frame-moved" }

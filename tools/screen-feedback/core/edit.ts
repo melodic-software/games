@@ -12,14 +12,11 @@ export function contentOf(item: Item): string;
 export function contentOf(item: Item | undefined): string | undefined;
 export function contentOf(item: Item | undefined): string | undefined {
   return (
-    item &&
-    JSON.stringify([
-      item["sf:status"],
-      withWords(item, wordsOf(item)).body,
-      item.target.map((one) => (typeof one === "string" ? one : one.id)),
-    ])
+    item && JSON.stringify([item["sf:status"], withWords(item, wordsOf(item)).body, marksOf(item)])
   );
 }
+export const marksOf = ({ target }: Item): readonly unknown[] =>
+  target.map((one) => (typeof one === "string" ? one : [one.id, one.selector]));
 
 export const isKnownTo = ({ item, basedOn }: Edit, stored: Item): boolean =>
   [contentOf(item), basedOn].includes(contentOf(stored));

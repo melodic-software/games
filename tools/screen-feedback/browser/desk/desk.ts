@@ -15,6 +15,7 @@ import { openDrafts } from "./drafts.ts";
 import { openEditor } from "./editor.ts";
 import { openLateWords } from "./late-words.ts";
 import { openPanel } from "./panel.ts";
+import { undoByKey } from "./undo-by-key.ts";
 
 interface Given extends Pick<Desk, "screen"> {
   readonly root: ShadowRoot;
@@ -85,6 +86,10 @@ export function openDesk({ root, screen, session, finder, slices }: Given) {
   function draw(now: View): void {
     const last = written;
     written = drafts.now();
+    const isSame = last !== undefined && last.item.id === written?.item.id;
+    if (isSame && written && isAboutPage(written) && !isAboutPage(last)) {
+      panel.unfold();
+    }
     if (last && !written && drafts.isWanted(last.item) && hasLostItsField()) {
       late.waitFor(last);
     }
@@ -132,6 +137,7 @@ export function openDesk({ root, screen, session, finder, slices }: Given) {
     },
     drafts,
     letsGo: late.letsGo,
+    undoesByKey: undoByKey(root, drafts),
     stop: editor.stop,
   };
 }

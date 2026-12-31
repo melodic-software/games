@@ -93,6 +93,67 @@
   background: var(--best);
   color: var(--on-mark);
 }
+.line.outline {
+  pointer-events: auto;
+}
+.outline path {
+  pointer-events: stroke;
+  touch-action: none;
+  cursor: move;
+}
+.line.outline .edge,
+.line.outline .ink {
+  stroke: transparent;
+  stroke-width: 14px;
+}
+.carrying {
+  position: fixed;
+  inset: 0;
+  z-index: 2;
+  touch-action: none;
+}
+.handle {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  translate: -50% -50%;
+  color: var(--ink);
+  touch-action: none;
+}
+.handle::before {
+  content: "";
+  grid-area: 1 / 1;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  background: var(--ink-edge);
+  box-shadow: 0 0 0 2px var(--ink);
+}
+.handle > .icon {
+  grid-area: 1 / 1;
+  z-index: 1;
+}
+.handle.whole {
+  translate: -50% calc(-100% - 6px);
+  cursor: move;
+}
+.handle.whole::before {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+}
+.handle:is(.top-left, .bottom-right) {
+  cursor: nwse-resize;
+}
+.handle:is(.top-right, .bottom-left) {
+  cursor: nesw-resize;
+}
+.pin.number.beside-handle {
+  translate: calc(-100% - 6px) calc(-100% - 6px);
+}
 .count-badge {
   color: var(--on-count);
 }
@@ -103,6 +164,7 @@
 .desk,
 .editor {
   position: absolute;
+  z-index: 1;
   display: grid;
   gap: var(--space);
   padding: var(--space);
@@ -280,8 +342,15 @@
 }
 .thread-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 2.4em;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: start;
+}
+.thread-row .keys {
+  flex-wrap: nowrap;
+  gap: 0;
+}
+.take-back {
+  display: flex;
 }
 .marks-keys {
   display: flex;

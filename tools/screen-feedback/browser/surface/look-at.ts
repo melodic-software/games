@@ -1,6 +1,14 @@
-import type { Box, PlaceState, Where } from "../../core/contracts.ts";
+import type { PlaceState, Where } from "../../core/contracts.ts";
 import type { Origin, Target } from "../../core/generated/feedback-log.ts";
-import { cornersOf, type Point, pathOf } from "../../core/shapes.ts";
+import {
+  type Box,
+  boxAround,
+  cornersOf,
+  type Drawing,
+  type Point,
+  pathOf,
+  pathOfDrawing,
+} from "../../core/shapes.ts";
 import { isSeen } from "./is-seen.ts";
 import type { Finder, Place } from "./resolve.ts";
 
@@ -12,6 +20,7 @@ export interface Look {
   readonly state: PlaceState;
   readonly path: string;
   readonly isWords: boolean;
+  readonly drawing?: Drawing;
   readonly box: DOMRect;
   readonly arrow?: DOMRect;
   readonly pin: Point;
@@ -49,17 +58,14 @@ export function arrowPath(from: Point, to: Point): string {
   return pathOf([from, to]) + pathOf([barb(headAngle), to, barb(-headAngle)]);
 }
 
-export function boxAround(points: readonly Point[]): DOMRect {
-  const [xs, ys] = [points.map(({ x }) => x), points.map(({ y }) => y)];
-  const [x, y] = [Math.min(...xs), Math.min(...ys)];
-  return new DOMRect(x, y, Math.max(...xs) - x, Math.max(...ys) - y);
-}
+export const rectAround = (points: readonly Point[]): DOMRect =>
+  DOMRect.fromRect(boxAround(points));
 const cornersOfBox = ({ left, top, right, bottom }: DOMRect): Point[] => [
   { x: left, y: top },
   { x: right, y: bottom },
 ];
 const wholeOf = (boxes: readonly DOMRect[]): DOMRect =>
-  boxes.length === 0 ? new DOMRect() : boxAround(boxes.flatMap(cornersOfBox));
+  boxes.length === 0 ? new DOMRect() : rectAround(boxes.flatMap(cornersOfBox));
 
 function within(inner: DOMRect, outer: DOMRect): DOMRect {
   const [left, top] = [Math.max(inner.left, outer.left), Math.max(inner.top, outer.top)];
@@ -81,27 +87,28 @@ function drawingOf({ range, boxes, drawing }: Place): string {
       .map(({ x, y, right, bottom }) => pathOf(cornersOf({ x, y }, { x: right, y: bottom }), true))
       .join("");
   }
-  const [point, ...others] = drawing?.points ?? [];
+  const [point] = drawing?.points ?? [];
   if (!drawing || !point) {
     return around(wholeOf(boxes));
   }
-  return others.length === 0 ? ring(point) : pathOf(drawing.points, drawing.isClosed);
+  return drawing.kind === "point" ? ring(point) : pathOfDrawing(drawing);
 }
 
-function pinOf({ x, y, width, height }: DOMRect): Point {
+export function pinOf({ x, y, width, height }: DOMRect): Point {
   const aside = width === 0 && height === 0 ? pointSize + apart : 0;
   return { x: x - aside, y: y - aside };
 }
 
 function lookAtPlace(place: Place, host: Element): Look {
   const { element, range, boxes, drawing } = place;
-  const box = drawing ? boxAround(drawing.points) : wholeOf(boxes);
+  const box = drawing ? rectAround(drawing.points) : wholeOf(boxes);
   const parts = drawing && boxes[0] ? [within(box, boxes[0])] : boxes;
   const isShown = isAtItsTime(place) && isSeen(element, parts, host);
   return {
     state: place.isSure ? (isShown ? "shown" : "hidden") : "unsure",
     path: boxes.length === 0 ? "" : drawingOf(place),
     isWords: range !== undefined,
+    ...(drawing && { drawing }),
     box,
     pin: pinOf(box),
     elements: [element],

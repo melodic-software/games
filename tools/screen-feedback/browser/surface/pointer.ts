@@ -2,15 +2,16 @@ import { make } from "@melodic-software/design-system";
 
 import type { Mark } from "../../core/compose.ts";
 import type { Point } from "../../core/shapes.ts";
+import { isClick, type Stroke, withShift } from "../../core/sides.ts";
 import type { DocumentSession } from "../../core/wire.ts";
-import { isClick, type Stroke, type Tool, type View } from "../slice.ts";
+import type { Tool, View } from "../slice.ts";
 import { line } from "./line.ts";
-import { lookAt, whereIs } from "./look-at.ts";
+import { passMark } from "./pass-mark.ts";
 import type { Finder } from "./resolve.ts";
 import { thingAt } from "./things.ts";
 
 const step = 16;
-const arrows: Readonly<Record<string, readonly [number, number]>> = {
+export const arrows: Readonly<Record<string, readonly [number, number]>> = {
   ArrowLeft: [-1, 0],
   ArrowRight: [1, 0],
   ArrowUp: [0, -1],
@@ -43,6 +44,7 @@ export function openPointer({ host, finder, session, tools, signal }: Given) {
   let start: { readonly thing: Element; readonly corner: Point } | undefined;
   let isPressed = false;
   let isHeld = false;
+  let isShiftHeld = false;
   let at: Point = { x: innerWidth / 2, y: innerHeight / 2 };
 
   function rest(): void {
@@ -73,12 +75,27 @@ export function openPointer({ host, finder, session, tools, signal }: Given) {
     stroke = [moved(first), ...others.map(moved)];
     start = { thing, corner: { x, y } };
   }
+  const shifted = (drawn: Stroke): ReturnType<typeof withShift> =>
+    withShift(drawn, {
+      isHeld: isShiftHeld,
+      makesBox: tool?.makesBox ?? false,
+      room: { width: innerWidth - 1, height: innerHeight - 1 },
+    });
+  function drawStroke(): void {
+    drawing.draw((stroke && tool?.draw(shifted(stroke).stroke)) ?? "");
+  }
+  function noteShift(isDown: boolean): void {
+    if (isDown !== isShiftHeld) {
+      isShiftHeld = isDown;
+      drawStroke();
+    }
+  }
   function moveTo(point: Point): void {
     at = inWindow(point);
     keepOnThing();
     if (stroke) {
       stroke = [...stroke, at];
-      drawing.draw(tool?.draw(stroke) ?? "");
+      drawStroke();
     }
     const thing = stroke && !isClick(stroke) ? undefined : thingAt(at, host);
     aim.draw(thing ? pathAround(thing) : "");
@@ -100,25 +117,11 @@ export function openPointer({ host, finder, session, tools, signal }: Given) {
     }
   }
   function pass(mark: Mark | undefined, isJoining: boolean): void {
-    const { target, about } = mark ?? {};
-    const from =
-      about?.type === "SpecificResource" && about.purpose === "linking" ? about : undefined;
-    finder.forgetWords();
-    finder.learn(target?.selector);
-    finder.learn(from?.selector);
-    const look = target && lookAt({ target, from }, finder, host);
-    if (!mark || !look) {
-      return;
+    if (mark && passMark({ host, finder, session }, mark, { isJoining })) {
+      rest();
     }
-    session.passMark({
-      mark,
-      gesture: { isJoining },
-      ...whereIs(look),
-      windowWidth: innerWidth,
-    });
-    rest();
   }
-  function finish(isJoining: boolean): void {
+  function finish(): void {
     keepOnThing();
     const [done, first] = [stroke, start?.thing];
     const isOnlyClick = done !== undefined && isClick(done);
@@ -128,7 +131,8 @@ export function openPointer({ host, finder, session, tools, signal }: Given) {
     }
     endStroke();
     if (tool && done && first && (tool.takesClick || !isOnlyClick)) {
-      pass(tool.mark(done, first, host), isJoining);
+      const { stroke: drawn, isJoining } = shifted(done);
+      pass(tool.mark(drawn, first, host), isJoining);
     }
   }
 
@@ -143,10 +147,11 @@ export function openPointer({ host, finder, session, tools, signal }: Given) {
   function release(event: PointerEvent): void {
     if (isPressed && event.isPrimary && event.button === 0) {
       isPressed = false;
-      finish(event.shiftKey);
+      finish();
     }
   }
   function followPointer(event: PointerEvent): void {
+    noteShift(event.shiftKey);
     if (event.type === "pointercancel") {
       isPressed = false;
       endStroke();
@@ -169,14 +174,14 @@ export function openPointer({ host, finder, session, tools, signal }: Given) {
     }
   }
 
-  function pressByKey(isWholeClick: boolean, isJoining: boolean): void {
+  function pressByKey(isWholeClick: boolean): void {
     if (stroke) {
-      finish(isJoining);
+      finish();
       return;
     }
     begin();
     if (isWholeClick) {
-      finish(isJoining);
+      finish();
     } else {
       isHeld = true;
     }
@@ -217,10 +222,11 @@ export function openPointer({ host, finder, session, tools, signal }: Given) {
         event.preventDefault();
       }
     },
+    noteKey: ({ shiftKey }: KeyboardEvent): void => noteShift(shiftKey),
     press({ key, shiftKey }: KeyboardEvent): void {
       const [right, down] = arrows[key] ?? [0, 0];
       if (key === "Enter" || key === " ") {
-        pressByKey(key === "Enter", shiftKey);
+        pressByKey(key === "Enter");
       } else if (right !== 0 || down !== 0) {
         const far = shiftKey ? 1 : step;
         moveTo({ x: at.x + right * far, y: at.y + down * far });

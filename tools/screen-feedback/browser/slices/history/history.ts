@@ -1,14 +1,10 @@
-import { cap, make, type OwnIcon, quietKey, say } from "@melodic-software/design-system";
+import { cap, make, quietKey, say } from "@melodic-software/design-system";
 
 import { type KnownComment, waitingBatches } from "#core/query.ts";
 
 import type { PanelSlice } from "../../slice.ts";
+import { bin } from "../../state-icons.ts";
 import { word } from "../../strings.ts";
-
-const bin: OwnIcon = {
-  name: "bin",
-  lines: "M3 4.5h10M6.3 4.5V3h3.4v1.5M4.4 4.5 5 13h6l.6-8.5",
-};
 
 export const history: PanelSlice = ({ session, drafts, explain, focusPanel }) => {
   let inTheWay: readonly KnownComment[] = [];

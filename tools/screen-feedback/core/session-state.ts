@@ -31,6 +31,8 @@ export function shownAfter(
       const { tool: _before, ...others } = shown;
       return push.tool === undefined ? others : { ...others, tool: push.tool };
     }
+    case "hidden":
+      return { ...shown, hiddenComments: push.hiddenComments };
     case "settings":
       return { ...shown, settings: push.settings };
     case "mark":

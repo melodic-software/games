@@ -123,6 +123,7 @@ interface Given {
   readonly door: Door;
   readonly host: HTMLElement;
   readonly root: ShadowRoot;
+  readonly takesFirst: (event: KeyboardEvent) => boolean;
   readonly takesShortcut: (event: KeyboardEvent) => boolean;
   readonly takesKey: (event: KeyboardEvent) => boolean;
   readonly takesPointer: (event: Event) => boolean;
@@ -134,6 +135,7 @@ export function buildWall({
   door,
   host,
   root,
+  takesFirst,
   takesShortcut,
   takesKey,
   takesPointer,
@@ -226,6 +228,12 @@ export function buildWall({
 
   function guard(event: Event): void {
     if (!event.isTrusted) {
+      return;
+    }
+    if (event instanceof KeyboardEvent && takesFirst(event)) {
+      pressedInTool.add(event.code);
+      event.preventDefault();
+      event.stopImmediatePropagation();
       return;
     }
     const isInside = event.composedPath().includes(host) && !letsGo(event);

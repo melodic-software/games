@@ -1,22 +1,26 @@
 import { make } from "@melodic-software/design-system";
 
 import type { MovedMark, Places } from "../../core/contracts.ts";
+import { pathOfDrawing } from "../../core/shapes.ts";
 import { follow } from "./follow.ts";
 import { goTo } from "./go-to.ts";
+import { type Handled, openHandles } from "./handles.ts";
 import { type Line, line } from "./line.ts";
-import { type Look, lookAt, type Marked, whereIs } from "./look-at.ts";
+import { type Look, lookAt, type Marked, pinOf, rectAround, whereIs } from "./look-at.ts";
 import type { Finder } from "./resolve.ts";
 
 export interface Mark extends Marked {
   readonly number?: number;
   readonly status: string;
   readonly isInEditor: boolean;
+  readonly isBeingWritten: boolean;
   readonly isHidden: boolean;
 }
 interface Given {
   readonly host: HTMLElement;
   readonly finder: Finder;
   readonly tell: (places: Places) => void;
+  readonly changed: (next: Handled) => void;
   readonly moved: (marks: readonly MovedMark[]) => void;
   readonly frameMoved: () => void;
 }
@@ -25,10 +29,12 @@ interface Drawn {
   readonly drawing: Line;
   readonly pin?: HTMLElement;
 }
+const pathShown = (now: Look, carried: Handled["drawing"] | undefined): string =>
+  carried ? pathOfDrawing(carried) : now.path;
 const fromEdge = 8;
 const flash = { duration: 1200, iterations: 1 };
 
-export function markLayer({ host, finder, tell, moved, frameMoved }: Given) {
+export function markLayer({ host, finder, tell, changed, moved, frameMoved }: Given) {
   const node = make("div", { class: "marks", "aria-hidden": "true" });
   let drawn: readonly Drawn[] = [];
   let shown = "";
@@ -37,21 +43,40 @@ export function markLayer({ host, finder, tell, moved, frameMoved }: Given) {
   let frame: Element | undefined;
   let frameWas = "";
   let wanted: string | undefined;
-  const following = follow(place);
+  const following = follow((hasNewWords) => {
+    handles.settle();
+    place(hasNewWords);
+  });
+  const handles = openHandles({ drawn: () => place(false), changed });
 
   function draw({ mark, drawing, pin }: Drawn, now: Look | undefined): void {
+    const carried = now && handles.nowOf(mark.target.id);
+    const pinned = carried ? pinOf(rectAround(carried.points)) : now?.pin;
     const isDrawn =
       (now?.state === "shown" && !mark.isHidden) ||
       (now !== undefined && wanted === mark.target.id);
-    drawing.draw(isDrawn ? now.path : "");
+    drawing.draw(isDrawn ? pathShown(now, carried) : "");
     drawing.node.classList.toggle("words", now?.isWords ?? false);
     if (pin) {
       pin.hidden = !isDrawn;
-      if (isDrawn) {
-        pin.style.left = `${Math.max(now.pin.x, fromEdge)}px`;
-        pin.style.top = `${Math.max(now.pin.y, fromEdge)}px`;
+      pin.classList.toggle("beside-handle", handles.has(mark.target.id));
+      if (pinned) {
+        pin.style.left = `${Math.max(pinned.x, fromEdge)}px`;
+        pin.style.top = `${Math.max(pinned.y, fromEdge)}px`;
       }
     }
+  }
+  function showHandles(looks: readonly (readonly [Drawn, Look | undefined])[]): void {
+    handles.show(
+      looks.flatMap(([{ mark }, now]) => {
+        const { state, drawing } = now ?? {};
+        const isBox = drawing?.kind === "rectangle" || drawing?.kind === "ellipse";
+        const { id } = mark.target;
+        return now && mark.isBeingWritten && state === "shown" && isBox
+          ? [{ id, drawing, path: pathShown(now, handles.nowOf(id)) }]
+          : [];
+      }),
+    );
   }
   function look({ mark }: Drawn): Look | undefined {
     const now = lookAt(mark, finder, host);
@@ -79,6 +104,7 @@ export function markLayer({ host, finder, tell, moved, frameMoved }: Given) {
       finder.forgetWords();
     }
     const looks = drawn.map((one) => [one, look(one)] as const);
+    showHandles(looks);
     for (const [one, now] of looks) {
       draw(one, now);
     }
@@ -96,12 +122,14 @@ export function markLayer({ host, finder, tell, moved, frameMoved }: Given) {
 
   return {
     node,
+    handles,
     show(marks: readonly Mark[], frameNow: Element | undefined): void {
       const next = JSON.stringify(marks);
       if (next === shown && frameNow === frame) {
         return;
       }
       shown = next;
+      handles.settle();
       frame = frameNow;
       drawn = marks.map((mark) => ({
         mark,

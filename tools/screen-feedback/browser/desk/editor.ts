@@ -1,10 +1,11 @@
 import { cap, make, placeBeside, quietKey, say, windowBox } from "@melodic-software/design-system";
 
-import type { Box } from "../../core/contracts.ts";
 import { type Thread, threadIdOf } from "../../core/log.ts";
+import type { Box } from "../../core/shapes.ts";
 import { wordsOf } from "../../core/words.ts";
 import { nameOfMark } from "../name-of-mark.ts";
 import { type Desk, type Draft, isAboutPage, type View } from "../slice.ts";
+import { bin, eraser } from "../state-icons.ts";
 import { word } from "../strings.ts";
 import { wordsField } from "../words-field.ts";
 import { keysOfSent, keyToChange } from "./change-sent.ts";
@@ -28,12 +29,22 @@ export function openEditor(desk: Desk, panel: HTMLElement) {
       field.box.focus();
     }
   });
-  const marksKeys = make(
-    "div",
-    { class: "marks-keys" },
-    oneMore,
-    quietKey({ words: "", icon: "undo", name: word("editor.undoMark") }, () => drafts.undoMark()),
+  oneMore.title = word("editor.oneMoreHelp");
+  const undo = quietKey(
+    { words: "", icon: "undo", name: word("marks.undo") },
+    () => void drafts.undo(),
   );
+  const clear = quietKey({ words: "", icon: eraser, name: word("marks.clear") }, () => {
+    drafts.clearMarks();
+    if (!drafts.now()) {
+      desk.focusPanel();
+    }
+  });
+  const drop = quietKey({ words: "", icon: bin, name: word("write.delete") }, () => {
+    drafts.deleteUnsent();
+    desk.focusPanel();
+  });
+  const marksKeys = make("div", { class: "marks-keys" }, oneMore, undo, clear);
   const number = make("b", { class: "number unsent" });
   const title = make("h2", {});
   const said = make("ol", { class: "said" });
@@ -45,6 +56,7 @@ export function openEditor(desk: Desk, panel: HTMLElement) {
       {},
       number,
       title,
+      drop,
       quietKey({ words: "", icon: "close", name: word("editor.close") }, () => void drafts.close()),
     ),
     said,
@@ -140,6 +152,8 @@ export function openEditor(desk: Desk, panel: HTMLElement) {
       node.toggleAttribute("data-aside", drafts.isWaitingForMark());
       if (isHere) {
         node.dataset.enter = view.settings.now.enter;
+        undo.hidden = !drafts.canUndo();
+        drop.hidden = !drafts.hasUnsent();
         showComment(view, draft.item);
         newSize.observe(node);
         newSize.observe(panel);

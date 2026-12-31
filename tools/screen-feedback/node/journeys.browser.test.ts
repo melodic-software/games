@@ -4,6 +4,7 @@ import { findNewestChromium } from "@melodic-software/browser-launcher/newest-ch
 
 import { changeSentJourney } from "../browser/desk/change-sent.journey.ts";
 import { arrowJourney } from "../browser/slices/arrow/arrow.journey.ts";
+import { ellipseJourney } from "../browser/slices/ellipse/ellipse.journey.ts";
 import { historyJourney } from "../browser/slices/history/history.journey.ts";
 import { marksJourney } from "../browser/slices/marks/marks.journey.ts";
 import { penJourney } from "../browser/slices/pen/pen.journey.ts";
@@ -22,6 +23,7 @@ import { safetyJourney } from "./safety.journey.ts";
 const journeys = [
   pointJourney,
   arrowJourney,
+  ellipseJourney,
   penJourney,
   writeJourney,
   sendJourney,

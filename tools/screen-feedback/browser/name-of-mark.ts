@@ -1,7 +1,6 @@
 import { originOf } from "../core/compose.ts";
 import type { Comment } from "../core/generated/feedback-log.ts";
 import { readSelectors } from "../core/selectors.ts";
-import { kindOf } from "../core/shapes.ts";
 import { word } from "./strings.ts";
 
 const mostLetters = 40;
@@ -24,7 +23,7 @@ export function nameOfMark(comment: Comment): string {
   const thing = shortened(
     quote?.exact ?? /"([^"]*)"/.exec(said ?? "")?.[1] ?? lastStep(path ?? ""),
   );
-  const kind = originOf(comment, target) ? "arrow" : shape && kindOf(shape);
+  const kind = originOf(comment, target) ? "arrow" : shape?.kind;
   const name = kind ? word(`about.${kind}`, { name: thing }) : thing;
   return others.length > 0 ? word("about.more", { name, count: others.length }) : name;
 }

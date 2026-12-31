@@ -1,5 +1,5 @@
 import { readSelectors, type Selectors } from "../../core/selectors.ts";
-import type { Point } from "../../core/shapes.ts";
+import type { Drawing } from "../../core/shapes.ts";
 import {
   isHere,
   isInRow,
@@ -20,7 +20,7 @@ interface Found {
 }
 export interface Place extends Found {
   readonly boxes: readonly DOMRect[];
-  readonly drawing?: { readonly points: readonly Point[]; readonly isClosed: boolean };
+  readonly drawing?: Drawing;
   readonly seconds?: number;
 }
 
@@ -182,14 +182,11 @@ export function openFinder() {
 }
 export type Finder = ReturnType<typeof openFinder>;
 
-function drawnOn(
-  element: Element,
-  { points, isClosed, size }: NonNullable<Read["shape"]>,
-): NonNullable<Place["drawing"]> {
+function drawnOn(element: Element, { kind, points, size }: NonNullable<Read["shape"]>): Drawing {
   const box = pictureBox(element);
   const [across, down] = [box.width / (size.width || 1), box.height / (size.height || 1)];
   return {
+    kind,
     points: points.map(({ x, y }) => ({ x: box.x + x * across, y: box.y + y * down })),
-    isClosed,
   };
 }

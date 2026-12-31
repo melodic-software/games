@@ -1,13 +1,10 @@
-import { icon, type OwnIcon, quietKey } from "@melodic-software/design-system";
+import { icon, quietKey } from "@melodic-software/design-system";
 
 import type { Values } from "#core/settings.ts";
 
 import type { PanelSlice } from "../../slice.ts";
+import { hidden, seen } from "../../state-icons.ts";
 import { word } from "../../strings.ts";
-
-const eye = "M1.8 8S4 3.8 8 3.8 14.2 8 14.2 8 12 12.2 8 12.2 1.8 8 1.8 8M8 6.2a1.8 1.8 0 1 0 0 3.6";
-const seen: OwnIcon = { name: "seen", lines: `${eye} 1.8 1.8 0 0 0 0-3.6` };
-const hidden: OwnIcon = { name: "hidden", lines: `${seen.lines}M3 13 13 3` };
 
 export const marks: PanelSlice = ({ session }) => {
   let now: Values["marks"] = "open";

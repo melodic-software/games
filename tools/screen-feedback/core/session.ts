@@ -207,6 +207,7 @@ export async function openSession(
         setWriting: tab.setWriting,
         setUnsaved: tab.setUnsaved,
         useTool: tab.useTool,
+        hide: tab.hide,
         passMark: tab.passMark,
         passMoved: tab.passMoved,
         passFrameMoved: tab.passFrameMoved,

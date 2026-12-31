@@ -24,6 +24,7 @@ export interface Person {
   isEmpty(field: string): Promise<void>;
   isAt(field: string, point: Point, gap: number): Promise<void>;
   isInWindow(field: string): Promise<void>;
+  readonly leftOf: (field: string) => Promise<number>;
   textSize(): Promise<number>;
   numbers(): Promise<string[]>;
   showsNumbers(): Promise<void>;
@@ -249,6 +250,8 @@ export async function personAt(page: Page, looksAt: Page | Frame = page): Promis
         },
         field,
       ),
+    leftOf: (field) =>
+      ask((tool, name) => tool.key(name).closest(".editor")?.getBoundingClientRect().x ?? 0, field),
     textSize: () =>
       person.look((root) =>
         Number.parseFloat(getComputedStyle(root.querySelector(".title") ?? root.host).fontSize),

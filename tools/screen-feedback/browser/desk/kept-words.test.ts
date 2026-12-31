@@ -1,9 +1,13 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { isDeepStrictEqual } from "node:util";
+
+import * as fc from "fast-check";
 
 import type { Mark } from "../../core/compose.ts";
+import { contentOf } from "../../core/edit.ts";
 import { comment, id, page, target } from "../../core/fixtures/conversation.ts";
-import type { Comment, Reply } from "../../core/generated/feedback-log.ts";
+import type { Comment, Reply, Target } from "../../core/generated/feedback-log.ts";
 import { type Point, svgOf } from "../../core/shapes.ts";
 import type { DocumentSession } from "../../core/wire.ts";
 import { wordsOf } from "../../core/words.ts";
@@ -14,19 +18,25 @@ function draftsOver(
   {
     sent = comment(1, "Wider"),
     kept = (_id: string): Comment | Reply | undefined => undefined,
+    isSent = ({ id: one }: Comment | Reply): Comment | undefined =>
+      one === sent.id ? sent : undefined,
+    forget = (_id: string): unknown => undefined,
   } = {},
 ) {
   const dropped: string[] = [];
   const session: Partial<DocumentSession> = {
     keep,
-    drop: async ({ item }) => void dropped.push(item.id),
+    async drop({ item }) {
+      dropped.push(item.id);
+      forget(item.id);
+    },
     setWriting: () => undefined,
     setUnsaved: () => undefined,
   };
   const drafts = openDrafts({
     session: session as DocumentSession,
     kept,
-    sent: ({ id: one }) => (one === sent.id ? sent : undefined),
+    sent: isSent,
     isLost: () => false,
     explain: String,
     changed: () => undefined,
@@ -80,7 +90,11 @@ test("words that cannot be kept hold up no others, and come back to their field"
 
 const thing = target(31);
 const drawnOn = (...points: [Point, ...Point[]]): Mark => {
-  const value = svgOf({ points, isClosed: false, size: { width: 90, height: 90 } });
+  const value = svgOf({
+    kind: points.length === 1 ? "point" : "drawing",
+    points,
+    size: { width: 90, height: 90 },
+  });
   const refinedBy = { type: "SvgSelector", value } as const;
   return { target: { ...thing, selector: [{ type: "CssSelector", value: "#bays", refinedBy }] } };
 };
@@ -90,12 +104,23 @@ const arrow: Mark = {
   about: { type: "SpecificResource", purpose: "linking", source: page, "sf:at": thing.id },
 };
 
+const box = { x: 0, y: 0, width: 9, height: 9 };
+type OpenDrafts = ReturnType<typeof openDrafts>;
+const targetsNow = (drafts: OpenDrafts): Target[] => {
+  const item = drafts.now()?.item;
+  return item?.motivation === "commenting" ? item.target.filter(({ selector }) => selector) : [];
+};
+const wordsNow = (drafts: OpenDrafts): string => {
+  const item = drafts.now()?.item;
+  return item ? wordsOf(item) : "";
+};
+
 function draftsWith(mark: Mark) {
   const store = new Map<string, Comment | Reply>();
   const { drafts, dropped } = draftsOver(async ({ item }) => void store.set(item.id, item), {
     kept: (one) => store.get(one),
+    forget: (one) => store.delete(one),
   });
-  const box = { x: 0, y: 0, width: 9, height: 9 };
   drafts.mark({ mark, gesture: { isJoining: false }, box });
   return { drafts, dropped, store };
 }
@@ -123,7 +148,7 @@ test("a click without words is kept when the person adds it, and stays when it i
   assert.deepEqual([...store.values()], [added]);
 
   drafts.begin({ item: added });
-  drafts.undoMark();
+  void drafts.undo();
   await new Promise(setImmediate);
   assert.equal(drafts.now(), undefined);
 });
@@ -131,9 +156,123 @@ test("a click without words is kept when the person adds it, and stays when it i
 test("a drawing without words is gone when the person takes it back", async () => {
   const { drafts, dropped, store } = draftsWith(drawing);
   await drafts.areKept();
-  drafts.undoMark();
+  const kept = [...store.keys()];
+  void drafts.undo();
   await drafts.close();
   await new Promise(setImmediate);
   assert.equal(drafts.now(), undefined);
-  assert.deepEqual(dropped, [...store.keys()]);
+  assert.deepEqual([dropped, store.size], [kept, 0]);
+});
+
+test("all marks go at once and come back at once, and the words stay as they are now", async () => {
+  const { drafts } = draftsWith(drawing);
+  drafts.write("Wider");
+  const second = { target: { ...drawing.target, id: id(32) } };
+  drafts.mark({ mark: second, gesture: { isJoining: true }, box });
+  const both = targetsNow(drafts);
+  drafts.clearMarks();
+  assert.deepEqual(targetsNow(drafts), []);
+  drafts.write("Wider, please");
+  await drafts.undo();
+  assert.deepEqual(targetsNow(drafts), both);
+  assert.equal(wordsNow(drafts), "Wider, please");
+});
+
+test("an unsent comment that is deleted is gone from the store, and comes back whole", async () => {
+  const { drafts, store } = draftsWith(drawing);
+  drafts.write("Wider");
+  await drafts.areKept();
+  const whole = drafts.now()?.item;
+  drafts.deleteUnsent();
+  await new Promise(setImmediate);
+  assert.deepEqual([drafts.now(), store.size], [undefined, 0]);
+  await drafts.undo();
+  assert.deepEqual(drafts.now()?.item, whole);
+  await drafts.close();
+  assert.deepEqual([...store.values()], [whole]);
+});
+
+test("a change of a sent comment that is deleted comes back as a change", async () => {
+  const sent = comment(1, "Wider");
+  const kept: (string | undefined)[] = [];
+  const { drafts } = draftsOver(async ({ basedOn }) => void kept.push(basedOn), { sent });
+  drafts.begin({ item: sent });
+  drafts.write("Wider, please");
+  await drafts.areKept();
+  drafts.deleteUnsent();
+  await drafts.undo();
+  assert.equal(wordsNow(drafts), "Wider, please");
+  await drafts.close();
+  assert.deepEqual(kept, [contentOf(sent), contentOf(sent)]);
+});
+
+test("what was sent is not undone", async () => {
+  let sent = comment(9, "");
+  const { drafts } = draftsOver(
+    async ({ item }) => {
+      sent = item as Comment;
+    },
+    { isSent: ({ id: one }) => (one === sent.id ? sent : undefined) },
+  );
+  drafts.mark({ mark: drawing, gesture: { isJoining: false }, box });
+  const [first] = targetsNow(drafts);
+  assert.ok(first);
+  drafts.mark({ mark: drawnAt(7, first.id), gesture: { isChange: true }, box });
+  assert.ok(drafts.canUndo());
+  await drafts.close();
+  assert.equal(drafts.canUndo(), false);
+  drafts.begin({ item: sent });
+  await drafts.undo();
+  assert.deepEqual(targetsNow(drafts), [], "the shape from before it was sent stays away");
+});
+
+const drawnAt = (step: number, one: string): Mark => ({
+  target: { ...drawnOn({ x: 0, y: 0 }, { x: step + 1, y: 40 }).target, id: one },
+});
+const acts = {
+  mark(drafts: OpenDrafts, step: number): void {
+    const gesture = { isJoining: true };
+    drafts.mark({ mark: drawnAt(step, id(100 + step)), gesture, box });
+  },
+  change(drafts: OpenDrafts, step: number): void {
+    const [first] = targetsNow(drafts);
+    if (first) {
+      drafts.mark({ mark: drawnAt(step, first.id), gesture: { isChange: true }, box });
+    }
+  },
+  clear: (drafts: OpenDrafts): void => drafts.clearMarks(),
+  delete: (drafts: OpenDrafts): void => drafts.deleteUnsent(),
+};
+const steps = fc.array(
+  fc.constantFrom<keyof typeof acts | "write">("mark", "change", "write", "clear", "delete"),
+  { maxLength: 14 },
+);
+const markedNow = (drafts: OpenDrafts) =>
+  ({ comment: drafts.now()?.item.id, targets: targetsNow(drafts) }) as const;
+
+test("undo goes back through all marks in any order of steps, and never touches the words", async () => {
+  await fc.assert(
+    fc.asyncProperty(steps, async (all) => {
+      const { drafts } = draftsWith(drawing);
+      const before: ReturnType<typeof markedNow>[] = [];
+      const words = new Map<string | undefined, string>();
+      for (const [step, act] of all.entries()) {
+        const last = markedNow(drafts);
+        if (act === "write") {
+          drafts.write(`Words ${step}`);
+          words.set(last.comment, wordsNow(drafts));
+        } else {
+          acts[act](drafts, step);
+          before.push(...(isDeepStrictEqual(last, markedNow(drafts)) ? [] : [last]));
+        }
+        await (step % 2 === 0 && new Promise(setImmediate));
+      }
+      for (const expected of before.toReversed()) {
+        await drafts.undo();
+        assert.deepEqual(targetsNow(drafts), expected.targets);
+        assert.equal(wordsNow(drafts), words.get(drafts.now()?.item.id) ?? "");
+      }
+    }),
+    { numRuns: 400 },
+  );
 });

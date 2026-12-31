@@ -21,6 +21,7 @@ import { pageWorld } from "./places/page-world.ts";
 import { sessionOverDriver } from "./sessions/over-driver.ts";
 import type { PanelSlice, Tool, View } from "./slice.ts";
 import { arrow } from "./slices/arrow/arrow.ts";
+import { ellipse } from "./slices/ellipse/ellipse.ts";
 import { history } from "./slices/history/history.ts";
 import { marks as marksKey } from "./slices/marks/marks.ts";
 import { pen } from "./slices/pen/pen.ts";
@@ -28,11 +29,13 @@ import { point } from "./slices/point/point.ts";
 import { presence } from "./slices/presence/presence.ts";
 import { send } from "./slices/send/send.ts";
 import { settings } from "./slices/settings/settings.ts";
+import { takeBack } from "./slices/take-back/take-back.ts";
 import { thread } from "./slices/thread/thread.ts";
 import { version } from "./slices/version/version.ts";
 import { write } from "./slices/write/write.ts";
-import { describeFrame } from "./surface/describe.ts";
+import { describeDrawing, describeFrame } from "./surface/describe.ts";
 import { markLayer } from "./surface/draw-marks.ts";
+import { passMark } from "./surface/pass-mark.ts";
 import { openPointer } from "./surface/pointer.ts";
 import { openFinder } from "./surface/resolve.ts";
 import { toolKey } from "./tool-key.ts";
@@ -40,11 +43,12 @@ import { toolKey } from "./tool-key.ts";
 declare const NAMES: Names;
 declare const VERSION: number;
 
-const tools: readonly Tool[] = [point, arrow, pen];
+const tools: readonly Tool[] = [point, ellipse, arrow, pen];
 const slices: readonly PanelSlice[] = [
   presence,
   ...tools.map(toolKey),
   marksKey,
+  takeBack,
   settings,
   version,
   write,
@@ -88,6 +92,12 @@ function stand(before: LeftBehind | undefined, over: AbortController): void {
     host: host.host,
     finder,
     tell: session.passPlaces,
+    changed: ({ id, drawing }) =>
+      passMark(
+        { host: host.host, finder, session },
+        { target: { ...describeDrawing(drawing, host.host), id } },
+        { isChange: true },
+      ),
     moved: isOutermost ? moveEditor : latestOnly(passMoved),
     frameMoved: session.passFrameMoved,
   });
@@ -102,11 +112,17 @@ function stand(before: LeftBehind | undefined, over: AbortController): void {
   let style: PageStyle | undefined;
 
   const desk = isOutermost ? openDesk({ ...host, session, finder, slices }) : undefined;
+  host.root.append(marks.handles.node);
+  function takesFirst(event: KeyboardEvent): boolean {
+    pointing.noteKey(event);
+    return marks.handles.noteKey(event);
+  }
   const letsGo = (event: Event): boolean =>
     pointing.isDrawing(event) || (desk?.letsGo(event) ?? false);
   const { isLeaving } = buildWall({
     ...host,
     door,
+    takesFirst,
     takesShortcut,
     takesKey,
     takesPointer,
@@ -136,6 +152,9 @@ function stand(before: LeftBehind | undefined, over: AbortController): void {
   function takesKey(event: KeyboardEvent): boolean {
     const { ctrlKey, metaKey, altKey, key } = event;
     const isOn = view?.tool !== undefined;
+    if (isOn && desk?.undoesByKey(event)) {
+      return true;
+    }
     if (!isOn || ctrlKey || metaKey || altKey || key === "Tab" || /^F\d+$/.test(key)) {
       return false;
     }
