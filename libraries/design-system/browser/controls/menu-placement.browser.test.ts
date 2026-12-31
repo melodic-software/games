@@ -220,6 +220,31 @@ test("A menu closes when its key moves or the window changes size.", inBrowser, 
   assert.equal(await key.getAttribute("aria-expanded"), "false");
 });
 
+test(
+  "A menu closed at the first scroll, because its key had come up again.",
+  inBrowser,
+  async (t) => {
+    const page = await openLongMenuInAScrollingBox(t);
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    const key = page.getByRole("button", { name: "Open places" });
+    const menu = page.getByRole("menu");
+    await key.hover();
+    const top = (await key.boundingBox())?.y;
+    await page.mouse.down();
+    await page.waitForTimeout(150);
+    assert.notEqual((await key.boundingBox())?.y, top, "the key goes down");
+    await page.mouse.up();
+    await menu.waitFor();
+    await page.waitForTimeout(200);
+    assert.equal((await key.boundingBox())?.y, top, "the key is up again");
+    await menu.hover();
+    await page.mouse.wheel(0, 200);
+    await page.waitForTimeout(150);
+    assert.equal(await menu.count(), 1);
+    assert.ok((await menu.evaluate((node) => node.scrollTop)) > 0);
+  },
+);
+
 test("The keyboard walks a long menu, and sees the row it is on.", inBrowser, async (t) => {
   const page = await openLongMenuInAScrollingBox(t);
   const key = page.getByRole("button", { name: "Open places" });

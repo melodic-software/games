@@ -18,6 +18,12 @@ function sizeWithAllRoom(node: HTMLElement): DOMRect {
   return node.getBoundingClientRect();
 }
 
+function whereUnpressed(key: HTMLElement): readonly number[] {
+  const { x, y } = key.getBoundingClientRect();
+  const pressedBy = new DOMMatrixReadOnly(getComputedStyle(key).transform);
+  return [x - pressedBy.e, y - pressedBy.f, innerWidth, innerHeight];
+}
+
 function placeClearOfKey(node: HTMLElement, beside: HTMLElement, firstRow: HTMLElement): void {
   const isWithoutDoctype = document.compatMode === "BackCompat";
   const windowWithoutScrollbars = isWithoutDoctype ? document.body : document.documentElement;
@@ -120,13 +126,10 @@ export function openMenu(beside: HTMLElement, name: string, rows: readonly MenuR
   closings.set(beside, close);
   const [firstRow = node] = keys;
   placeClearOfKey(node, beside, firstRow);
-  const whereNow = (): string => {
-    const { x, y } = beside.getBoundingClientRect();
-    return [x, y, innerWidth, innerHeight].join(" ");
-  };
-  const stood = whereNow();
+  const before = whereUnpressed(beside);
   const closeIfKeyMoved = (): void => {
-    if (whereNow() === stood) {
+    const now = whereUnpressed(beside);
+    if (now.every((pixels, at) => Math.abs(pixels - (before[at] ?? 0)) <= 1)) {
       return;
     }
     if (focusedIn(node)) {
