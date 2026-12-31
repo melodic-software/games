@@ -10,8 +10,8 @@ import { openWithOneTab, windowIn } from "../../core/fixtures/window.ts";
 import type { Comment, Reply, Snapshot } from "../../core/generated/feedback-log.ts";
 import { memoryStorage } from "../../core/memory-storage.ts";
 import { Refused } from "../../core/refused.ts";
+import { textOf, withText } from "../../core/text.ts";
 import type { DocumentSession } from "../../core/wire.ts";
-import { withWords, wordsOf } from "../../core/words.ts";
 import { openDrafts } from "./drafts.ts";
 import { noPictures } from "./fixtures/pictures.ts";
 
@@ -40,7 +40,7 @@ const draftsOver = (
 test("words are safe while a file is still on its way", async () => {
   const kept: string[] = [];
   const drafts = draftsOver({
-    keep: async ({ item }) => void kept.push(wordsOf(item)),
+    keep: async ({ item }) => void kept.push(textOf(item)),
     keepFile: () => new Promise(() => undefined),
     send: async () => undefined,
   });
@@ -93,7 +93,7 @@ test("what is sent is whole, in whatever order words and files arrive", async ()
       const files = all.flatMap((step, at) => (step === "attach" ? [id(at + 2)] : []));
       const words = `${all.lastIndexOf("write") + 1}`;
       assert.deepEqual(
-        sent.map((item) => item && { words: wordsOf(item), files: filesOf(item) }),
+        sent.map((item) => item && { words: textOf(item), files: filesOf(item) }),
         [{ words, files }],
       );
     }),
@@ -130,7 +130,7 @@ test("a window without a change of its own shows what another window changed", a
   second.write("One and two");
   await settled();
   for (const one of [stored, first.now()?.item, second.now()?.item]) {
-    assert.deepEqual(one && [wordsOf(one), filesOf(one)], ["One and two", [id(2)]]);
+    assert.deepEqual(one && [textOf(one), filesOf(one)], ["One and two", [id(2)]]);
   }
 });
 
@@ -151,7 +151,7 @@ test("words that go with a comment while it is sent do not stay in its field", a
   drafts.begin({ item: said });
   const sending = drafts.send();
   await setImmediate();
-  drafts.begin({ item: withWords(said, "One and two") });
+  drafts.begin({ item: withText(said, "One and two") });
   await setImmediate();
   stored = undefined;
   arrives.resolve();
@@ -209,7 +209,7 @@ test("what cannot be stored is named", async () => {
   drafts.attach(id(3), { name: "page.png", type: "image/png", content });
   await drafts.send();
   assert.deepEqual(
-    sent.map((one) => one?.["sf:missing"]?.toSorted()),
+    sent.map((one) => one?.["sf:missingFiles"]?.toSorted()),
     [["a.txt", "page.png"]],
   );
 });
@@ -228,10 +228,10 @@ test("a page that goes before its picture is stored leaves the reason", async ()
     unstored: new Map([[id(4), { name: "page.png", content: arrives.promise }]]),
   });
   await settled();
-  assert.equal(state()?.["sf:noPicture"], "unfinished");
+  assert.equal(state()?.["sf:noScreenshot"], "unfinished");
   arrives.resolve(new Blob(["a"]));
   await settled();
-  assert.deepEqual([state()?.["sf:noPicture"], state()?.["sf:unmarked"]], [undefined, id(4)]);
+  assert.deepEqual([state()?.["sf:noScreenshot"], state()?.["sf:unmarked"]], [undefined, id(4)]);
 });
 
 test("a tool that has handed over its comments saves nothing more, and two windows keep both", async () => {
@@ -255,7 +255,7 @@ test("a tool that has handed over its comments saves nothing more, and two windo
     );
   }
   const inStore = async (): Promise<string[]> =>
-    (await storage.load()).unsent.map(wordsOf).toSorted();
+    (await storage.load()).unsent.map(textOf).toSorted();
   const picture = Promise.withResolvers<Blob>();
   const old = openWindow();
   old.adopt({
@@ -303,7 +303,7 @@ for (const way of ["send", "sendAll"] as const) {
     next.adopt(left);
     await settled();
     assert.deepEqual(
-      sent.map((item) => item && [wordsOf(item), filesOf(item)]),
+      sent.map((item) => item && [textOf(item), filesOf(item)]),
       [["One", [id(3)]]],
     );
   });
@@ -311,7 +311,7 @@ for (const way of ["send", "sendAll"] as const) {
 
 test("a mark whose file was lost goes with its mark, and not when it is closed", async () => {
   const { stored, session, kept } = storeOf();
-  const item = comment(1, "", { target: [target(2)], "sf:missing": ["a.txt"] });
+  const item = comment(1, "", { target: [target(2)], "sf:missingFiles": ["a.txt"] });
   stored.set(item.id, item);
   const drafts = draftsOver(session, kept);
   drafts.begin({ item });
@@ -360,7 +360,7 @@ function withWaitingPictures(deletion = Promise.resolve()) {
   const pictureNow = () =>
     [...stored.values()]
       .flatMap(snapshotsOf)
-      .map((one) => one["sf:unmarked"] ?? one["sf:noPicture"]);
+      .map((one) => one["sf:unmarked"] ?? one["sf:noScreenshot"]);
   return { drafts, stored, files, arrivals, markOn, pictureNow };
 }
 

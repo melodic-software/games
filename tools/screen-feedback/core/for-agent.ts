@@ -3,18 +3,18 @@ import { claimOf } from "./callout.ts";
 import { isOrigin } from "./compose.ts";
 import type { AgentSession } from "./contracts.ts";
 import { detailsOf } from "./details.ts";
-import { attachmentsOf, type NoPicture, snapshotsOf } from "./files.ts";
+import { attachmentsOf, type NoScreenshot, snapshotsOf } from "./files.ts";
 import type { Comment, Reply } from "./generated/feedback-log.ts";
 import { emptyState, merge, type Thread } from "./log.ts";
 import { namesOf } from "./names.ts";
 import { isUnfinished, type KnownComment, knownComments, type WaitingBatch } from "./query.ts";
 import { rewordingsOf } from "./rewording.ts";
 import { tellDetails } from "./tell-details.ts";
-import { wordsOf } from "./words.ts";
+import { textOf } from "./text.ts";
 
 type Read = Pick<
   Awaited<ReturnType<AgentSession["read"]>>,
-  "facts" | "numberedComments" | "places"
+  "events" | "numberedComments" | "places"
 >;
 
 const aboutPlace = {
@@ -24,7 +24,7 @@ const aboutPlace = {
 };
 
 const late = "The page did not answer in time";
-export const whyNoPicture: Readonly<Record<NoPicture, string>> = {
+export const whyNoScreenshot: Readonly<Record<NoScreenshot, string>> = {
   private: "Something private, or a frame, could not be hidden for sure.",
   failed: "The browser could not take or draw it.",
   unfinished: "The page closed or was reloaded before it was stored.",
@@ -36,16 +36,18 @@ export const whyNoPicture: Readonly<Record<NoPicture, string>> = {
 };
 
 export function forAgent(
-  { facts, numberedComments, places }: Read,
+  { events, numberedComments, places }: Read,
   pathOf: (file: string) => string | undefined,
 ) {
-  const state = merge(emptyState, facts);
+  const state = merge(emptyState, events);
   const known = knownComments({ state, unsent: [], numberedComments });
   const names = namesOf(numberedComments);
   const ids = new Map([...names].map(([id, { key }]) => [key, id]));
   const claims = new Map(
-    facts.flatMap((fact) =>
-      fact.type === "explained" ? fact.callouts.map((one) => [one.id, claimOf(one)] as const) : [],
+    events.flatMap((event) =>
+      event.type === "callouts-replaced"
+        ? event.callouts.map((one) => [one.id, claimOf(one)] as const)
+        : [],
     ),
   );
   const idOf = (key: string): string | undefined => ids.get(key);
@@ -56,32 +58,32 @@ export function forAgent(
     return { comment: key, number, page };
   }
   function tellFiles(item: Comment | Reply) {
-    const files = attachmentsOf(item).map(({ id, format, "sf:name": name }) => ({
+    const files = attachmentsOf(item).map(({ id, format, label: name }) => ({
       name,
       format,
       path: pathOf(id),
     }));
-    const { "sf:missing": missingFiles } = item;
+    const { "sf:missingFiles": missingFiles } = item;
     return { ...(files.length > 0 && { files }), ...(missingFiles && { missingFiles }) };
   }
   function tellSnapshots(comment: Comment) {
-    const pictures = snapshotsOf(comment).map(
+    const screenshots = snapshotsOf(comment).map(
       ({
         sourceDate,
         "sf:marked": marked,
         "sf:unmarked": unmarked,
-        "sf:noPicture": why,
+        "sf:noScreenshot": why,
         "sf:snapshot": snapshot,
       }) => ({
         ...(marked && { marked: pathOf(marked) }),
         ...(unmarked && { unmarked: pathOf(unmarked) }),
-        ...(why && { missing: whyNoPicture[why] }),
+        ...(why && { noScreenshot: whyNoScreenshot[why] }),
         at: sourceDate,
-        window: snapshot.window,
+        viewport: snapshot.viewport,
         ...(snapshot.frame && { frame: snapshot.frame }),
       }),
     );
-    return pictures.length > 0 && { pictures, details: tellDetails(detailsOf(comment)) };
+    return screenshots.length > 0 && { screenshots, details: tellDetails(detailsOf(comment)) };
   }
   function tellRewordings(item: Comment | Reply) {
     const rewordings = rewordingsOf(item).map(({ from, to }) => ({ from, to }));
@@ -94,7 +96,7 @@ export function forAgent(
   }
   const tellComment = (comment: Comment) => ({
     ...tellName(comment.id),
-    words: wordsOf(comment),
+    text: textOf(comment),
     ...tellRewordings(comment),
     about: aboutOf(comment, claims),
     ...tellPlace(comment),
@@ -106,7 +108,7 @@ export function forAgent(
   const tellShortly = ({ status, comment }: KnownComment) => ({
     ...tellName(comment.id),
     status,
-    words: wordsOf(comment),
+    text: textOf(comment),
     ...tellRewordings(comment),
     about: aboutOf(comment, claims),
     ...tellPlace(comment),
@@ -119,15 +121,15 @@ export function forAgent(
     const about = known.get(item.target[0]);
     return {
       ...(about && tellShortly(about)),
-      reply: wordsOf(item),
+      reply: textOf(item),
       ...tellFiles(item),
       ...isWithdrawn,
     };
   }
   const tellMessage = ({ by, item }: Thread["messages"][number]) => ({
     by,
-    words: wordsOf(item),
-    ...(by === "person" && item.motivation === "replying" && tellFiles(item)),
+    text: textOf(item),
+    ...(by === "user" && item.motivation === "replying" && tellFiles(item)),
     at: item.created,
     ...(item["sf:status"] && { status: item["sf:status"] }),
   });

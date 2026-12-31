@@ -1,9 +1,17 @@
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
-import { existsSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { after, test } from "node:test";
 import { setTimeout } from "node:timers/promises";
 
@@ -35,22 +43,22 @@ function run(asked: readonly string[], input = "", more: More = {}) {
 
 test("a wrong request says what is right, before anything starts", () => {
   const wrong: readonly (readonly [readonly string[], RegExp, string?])[] = [
-    [["answer", "c1"], /in-progress, done, declined, question/],
-    [["answer", "c1", "finished"], /in-progress, done, declined, question/],
-    [["answer", "2", "done"], /key, such as c1, not "2"/],
-    [["working", " "], /Say what you do/],
-    [["answer", "c1", "done", "It", "is", "wider"], /in quotes/],
-    [["answer", "-"], /\[\{"comment":"c1"/, '[{"comment":"c1","status":"done"},{"comment":"c2"}'],
-    [["answer", "-"], /with c2/, '[{"comment":"c1","status":"done"},{"comment":"c2"}]'],
-    [["answer", "-"], /no "text"/, '[{"comment":"c1","status":"done","text":"It is wider"}]'],
-    [["answer", "-"], /looks like/, "[null]"],
+    [["reply", "c1"], /in-progress, done, declined, question/],
+    [["reply", "c1", "finished"], /in-progress, done, declined, question/],
+    [["reply", "2", "done"], /key, such as c1, not "2"/],
+    [["progress", " "], /Say what you do/],
+    [["reply", "c1", "done", "It", "is", "wider"], /in quotes/],
+    [["reply", "-"], /\[\{"comment":"c1"/, '[{"comment":"c1","status":"done"},{"comment":"c2"}'],
+    [["reply", "-"], /with c2/, '[{"comment":"c1","status":"done"},{"comment":"c2"}]'],
+    [["reply", "-"], /no "words"/, '[{"comment":"c1","status":"done","words":"It is wider"}]'],
+    [["reply", "-"], /looks like/, "[null]"],
     [["ack"], /in the answer of listen/],
     [["open"], /http:\/\/localhost/],
     [["open", "localhost:5173"], /http:\/\/localhost/],
-    [["listen", "--for", "soon"], /--for is a whole number/],
-    [["listen", "--fro", "3"], /--fro/],
+    [["listen", "--timeout", "soon"], /--timeout is a whole number/],
+    [["listen", "--until", "3"], /--until/],
     [["set"], /set textSize 120/],
-    [["set", "font", "page", "--in", "page"], /repository, person/],
+    [["set", "font", "page", "--scope", "page"], /repository, user/],
     [["lisen"], /--help/],
   ];
   for (const [words, says, input] of wrong) {
@@ -64,7 +72,7 @@ test("without a session nothing waits", () => {
   for (const words of [
     ["listen"],
     ["ack", "x"],
-    ["answer", "c1", "done"],
+    ["reply", "c1", "done"],
     ["comments"],
     ["close"],
   ]) {
@@ -76,7 +84,7 @@ test("without a session nothing waits", () => {
 
 test("settings can be read and set before a page is open", () => {
   run(["set", "textSize", "90"]);
-  const covered = JSON.parse(run(["set", "textSize", "130", "--in", "repository"]).stdout);
+  const covered = JSON.parse(run(["set", "textSize", "130", "--scope", "repository"]).stdout);
   assert.match(covered.note, /does not show/);
   const back = JSON.parse(run(["set", "textSize"]).stdout);
   assert.deepEqual([back.settings.textSize.now, back.settings.textSize.from], [130, "repository"]);
@@ -102,9 +110,10 @@ test("where a window stands can be set before a page is open", () => {
 });
 
 test("what another program is just setting is not lost", async () => {
-  const path = join(folder, "screen-feedback.json");
+  const path = join(folder, ".screen-feedback", "settings.json");
+  mkdirSync(dirname(path), { recursive: true });
   writeFileSync(`${path}.new`, '{ "font": "page" }');
-  const { words, given } = howToRun(["set", "textSize", "90", "--in", "repository"]);
+  const { words, given } = howToRun(["set", "textSize", "90", "--scope", "repository"]);
   const second = spawn(process.execPath, words, given);
   const ended = once(second, "exit");
   await setTimeout(500);

@@ -50,7 +50,7 @@ test("the page says itself how long ago something was", inBrowser, async () => {
   const { open, run } = await openLoop(cleanUp);
   const page = await open("/page");
   const person = await personAt(page);
-  await run(["working", "Running all tests"]);
+  await run(["progress", "Running all tests"]);
   await person.sees("Agent: Working\nRunning all tests");
   await minutesPass(page, 3);
   await person.sees("Agent: Working · ");
@@ -91,7 +91,7 @@ test("a new version is not loaded before all words are kept", inBrowser, async (
   const page = await open("/page");
   const person = await personAt(page);
   await say(person, "Too");
-  await run(["changed"]);
+  await run(["reload"]);
   await person.sees("A new version");
   await page.evaluate(() => Reflect.set(window, "stays", true));
   signal("SIGSTOP");
@@ -142,8 +142,8 @@ test("a session that was killed at any step goes on with the next open", inBrows
     unfinished.map(({ comment }) => comment),
     ["c1"],
   );
-  assert.match(next, / answer c1 in-progress/);
-  assert.equal((await run(["answer", "c1", "done", "It is here now"])).exitCode, 0);
+  assert.match(next, / reply c1 in-progress/);
+  assert.equal((await run(["reply", "c1", "done", "It is here now"])).exitCode, 0);
   await goOn();
   assert.equal((await run(["comments"])).answer.comments[0].status, "done");
 });
@@ -156,7 +156,7 @@ test("the next page opens in the same tab, unless the person is writing", inBrow
   await page.evaluate(() => Object.assign(globalThis, { isTheSame: true }));
   await run(["open", `${site}/page`]);
   assert.equal(await page.evaluate(() => Reflect.get(globalThis, "isTheSame")), true);
-  const elsewhere = await run(["open", `${site}/page`, "--join", "http://127.0.0.1:1"]);
+  const elsewhere = await run(["open", `${site}/page`, "--attach", "http://127.0.0.1:1"]);
   assert.equal(elsewhere.exitCode, 1);
   assert.match(elsewhere.answer.next, / close /);
 
@@ -227,11 +227,11 @@ test("of several answers all are stored or none", inBrowser, async () => {
   await run(["ack", (await run(["listen"])).answer.batches[0].id]);
   const said = (...numbers: readonly number[]): { input: string } => ({
     input: JSON.stringify(
-      numbers.map((number) => ({ comment: `c${number}`, status: "done", words: "Larger" })),
+      numbers.map((number) => ({ comment: `c${number}`, status: "done", text: "Larger" })),
     ),
   });
   const refused = async (input: string): Promise<string> => {
-    const { exitCode, answer } = await run(["answer", "-"], { input });
+    const { exitCode, answer } = await run(["reply", "-"], { input });
     assert.equal(exitCode, 1);
     assert.equal((await run(["comments"])).answer.comments[0].status, "read");
     return answer.refused;
@@ -241,7 +241,7 @@ test("of several answers all are stored or none", inBrowser, async () => {
   assert.match(await refused(said(1, 2).input), /Comment c2 is not in the log/);
   const unexplained = '[{"comment":"c1","status":"done"},{"comment":"c1","status":"question"}]';
   assert.match(await refused(unexplained), /Say why for comment c1/);
-  assert.equal((await run(["answer", "-"], said(1))).exitCode, 0);
+  assert.equal((await run(["reply", "-"], said(1))).exitCode, 0);
   await person.press("Done1");
   await person.sees("Larger");
 });
@@ -258,7 +258,7 @@ test("the session ends some time after its last page was closed", inBrowser, asy
   const started = Promise.withResolvers<void>();
   const running = runProcess(store, { started: started.resolve, idle: 2000 });
   await started.promise;
-  await callProcess(store, { word: "open", address: `${site}/page`, join: endpoint });
+  await callProcess(store, { word: "open", url: `${site}/page`, attach: endpoint });
   cleanUp.defer(async () => void (await callProcess(store, { word: "close" })));
   const [page] = browser.contexts().flatMap((context) => context.pages());
   await page?.close();

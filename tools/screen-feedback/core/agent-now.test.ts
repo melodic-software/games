@@ -7,31 +7,31 @@ import { type AgentNow, agentNow } from "./agent-now.ts";
 import type { Presence } from "./contracts.ts";
 import {
   acknowledged,
-  answered,
   at,
+  calloutsReplaced,
   comment,
-  explained,
   id,
   page,
+  replied,
   reply,
   sent,
   withdrawn,
 } from "./fixtures/conversation.ts";
-import type { Fact } from "./generated/feedback-log.ts";
+import type { LogEvent } from "./generated/feedback-log.ts";
 import { emptyState, merge } from "./log.ts";
 
 const nobody: Presence = { isListening: false, lastHeard: at(0) };
-const now = (minute: number, facts: readonly Fact[], presence: Presence = nobody): AgentNow =>
-  agentNow({ presence, facts, state: merge(emptyState, facts) }, Date.parse(at(minute)));
+const now = (minute: number, events: readonly LogEvent[], presence: Presence = nobody): AgentNow =>
+  agentNow({ presence, events, state: merge(emptyState, events) }, Date.parse(at(minute)));
 const listening = (minute: number): Presence => ({ isListening: true, lastHeard: at(minute) });
-const step = { words: "Running all tests", at: at(14) };
+const step = { text: "Running all tests", at: at(14) };
 
 const first = sent(10, comment(1, "Wider"), comment(2, "Slow"));
-const begun = [first, acknowledged(10), answered(12, { comment: 1, batch: 10 }, "in-progress")];
+const begun = [first, acknowledged(10), replied(12, { comment: 1, batch: 10 }, "in-progress")];
 const finished = [
   ...begun,
-  answered(13, { comment: 1, batch: 10 }, "done"),
-  answered(14, { comment: 2, batch: 10 }, "declined"),
+  replied(13, { comment: 1, batch: 10 }, "done"),
+  replied(14, { comment: 2, batch: 10 }, "declined"),
 ];
 
 test("before anything was sent, only the connection counts", () => {
@@ -55,7 +55,7 @@ test("an agent works on what it said last, and only what it said counts as work"
   assert.deepEqual(now(15, begun, { isListening: false, lastHeard: at(14), step }), {
     is: "working",
     since: at(14),
-    step: { words: step.words },
+    step: { text: step.text },
   });
   assert.equal(now(13, begun, listening(12)).is, "working", "it can listen beside its work");
   assert.equal(now(13, [...begun, sent(13, comment(4, "Blue"))]).is, "working");
@@ -72,7 +72,7 @@ test("work without a sign for five minutes is no longer claimed", () => {
 test("who explains something is responding", () => {
   const read = [first, acknowledged(10)];
   assert.equal(now(16, read).is, "not-responding");
-  assert.equal(now(16, [...read, explained(14, page, "Small")]).is, "read");
+  assert.equal(now(16, [...read, calloutsReplaced(14, page, "Small")]).is, "read");
 });
 
 test("without anything to do, all that is known is when an agent was last active", () => {
@@ -81,16 +81,16 @@ test("without anything to do, all that is known is when an agent was last active
     lastActive: at(14),
   });
   assert.equal(now(15, finished, { isListening: false, lastHeard: at(14), step }).is, "working");
-  const asked = [first, acknowledged(10), answered(11, { comment: 1, batch: 10 }, "question")];
+  const asked = [first, acknowledged(10), replied(11, { comment: 1, batch: 10 }, "question")];
   const isAlone = [...asked, sent(12, comment(2, "Slow", withdrawn)), acknowledged(12)];
   assert.equal(now(12, isAlone).is, "offline", "a question waits for the person");
 });
 
 test("words that the person took back are not shown as a step of the agent", () => {
   const before = [...begun, sent(13, reply(3, 1)), acknowledged(13)];
-  const facts = [...before, sent(14, reply(3, 1, withdrawn)), acknowledged(14)];
-  const working = now(15, facts);
-  assert.equal("step" in working && working.step?.words, "Moved.");
+  const events = [...before, sent(14, reply(3, 1, withdrawn)), acknowledged(14)];
+  const working = now(15, events);
+  assert.equal("step" in working && working.step?.text, "Moved.");
 });
 
 const minute = fc.integer({ min: 10, max: 59 });
@@ -108,15 +108,15 @@ const presences = fc.record({
 test("the head never contradicts the rows, the connection or the clock", async () => {
   await fc.assert(
     fc.property(conversation, presences, minute, (comments, { isListening, heard, said }, last) => {
-      const facts = comments.flatMap(({ minute: batch, came }, index): Fact[] => [
+      const events = comments.flatMap(({ minute: batch, came }, index): LogEvent[] => [
         sent(batch, comment(index + 1, "Wider")),
         ...(came === "sent" ? [] : [acknowledged(batch)]),
         ...(came === "sent" || came === "read"
           ? []
-          : [answered(batch, { comment: index + 1, batch }, came)]),
+          : [replied(batch, { comment: index + 1, batch }, came)]),
       ]);
-      const own = said !== undefined && { step: { words: step.words, at: at(said) } };
-      const { is } = now(last, facts, { isListening, lastHeard: at(heard), ...own });
+      const own = said !== undefined && { step: { text: step.text, at: at(said) } };
+      const { is } = now(last, events, { isListening, lastHeard: at(heard), ...own });
       const rows = comments.map(({ came }) => came);
       const signs = comments.filter(({ came }) => came !== "sent").map((one) => one.minute);
       const isFresh = last - Math.max(said ?? 0, ...signs) < 5;

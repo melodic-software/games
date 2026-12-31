@@ -18,7 +18,7 @@ import { contentOf, type Edit } from "../../core/edit.ts";
 import {
   attachmentsOf,
   filesOf,
-  type NoPicture,
+  type NoScreenshot,
   newAttachment,
   withAttachment,
   withMissing,
@@ -26,8 +26,8 @@ import {
 } from "../../core/files.ts";
 import type { Comment, Reply, Snapshot, Target } from "../../core/generated/feedback-log.ts";
 import { Refused } from "../../core/refused.ts";
+import { textOf, withText } from "../../core/text.ts";
 import type { DocumentSession, LeftBehind, UnstoredFile } from "../../core/wire.ts";
-import { withWords, wordsOf } from "../../core/words.ts";
 import { type Draft, type Drafts, isAboutPage } from "../slice.ts";
 import { word } from "../strings.ts";
 import type { Pictures } from "./pictures.ts";
@@ -80,7 +80,7 @@ export function openDrafts(given: Given): OwnDrafts {
   let savingWords: Promise<void> | undefined;
   let onItsWay: Comment | Reply | undefined;
   const mayReturn = new Set<Comment | Reply>();
-  const lost = new Map<string, NoPicture>();
+  const lost = new Map<string, NoScreenshot>();
   let failed: ReadonlySet<string> = new Set();
   let waitsFor: "mark" | "area" | undefined;
   let told = 0;
@@ -492,7 +492,7 @@ export function openDrafts(given: Given): OwnDrafts {
   const isAttaching = (): boolean =>
     draft !== undefined && attachmentsOf(draft.item).some(({ id }) => unstored.has(id));
   function aboutDraft(): readonly string[] {
-    const missing = draft?.item["sf:missing"] ?? [];
+    const missing = draft?.item["sf:missingFiles"] ?? [];
     return [
       ...(draft && copies.has(draft.item.id) ? [word("write.changedElsewhere")] : []),
       ...(missing.length > 0 ? [word("write.missing", { names: missing.join(", ") })] : []),
@@ -553,7 +553,7 @@ export function openDrafts(given: Given): OwnDrafts {
     return left;
   }
   const isOnlyMarked = (item: Comment | Reply): boolean =>
-    begunByMark.has(item.id) && !saysSomething(item) && item["sf:missing"] === undefined;
+    begunByMark.has(item.id) && !saysSomething(item) && item["sf:missingFiles"] === undefined;
 
   return {
     now: () => draft,
@@ -571,10 +571,10 @@ export function openDrafts(given: Given): OwnDrafts {
     },
     timesBegun: () => timesBegun,
     write(words) {
-      if (!draft || words === wordsOf(draft.item)) {
+      if (!draft || words === textOf(draft.item)) {
         return;
       }
-      change({ ...draft, item: withWords(draft.item, words) });
+      change({ ...draft, item: withText(draft.item, words) });
     },
     revise(item) {
       if (draft?.item.id === item.id) {
@@ -745,7 +745,7 @@ async function readable(content: UnstoredFile["content"]): Promise<Blob> {
   await file.slice(0, 1).arrayBuffer();
   return file;
 }
-const reasonsOfCamera: readonly NoPicture[] = [
+const reasonsOfCamera: readonly NoScreenshot[] = [
   "private",
   "late-waiting",
   "late-finding",
@@ -753,7 +753,7 @@ const reasonsOfCamera: readonly NoPicture[] = [
   "late-capturing",
   "late-showing",
 ];
-const reasonIn = (why: unknown): NoPicture =>
+const reasonIn = (why: unknown): NoScreenshot =>
   reasonsOfCamera.find((one) => why instanceof Refused && why.about === one) ?? "failed";
 function isRefused(error: unknown): false {
   if (error instanceof Refused) {

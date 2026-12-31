@@ -15,17 +15,17 @@ import {
 } from "./comment-list.ts";
 import {
   acknowledged,
-  answered,
   at,
   comment,
   id,
   numbered,
+  replied,
   reply,
   sent,
   target,
   withdrawn,
 } from "./fixtures/conversation.ts";
-import type { Comment, Fact, Reply } from "./generated/feedback-log.ts";
+import type { Comment, LogEvent, Reply } from "./generated/feedback-log.ts";
 import { emptyState, merge } from "./log.ts";
 import { type KnownComment, knownComments } from "./query.ts";
 import { withRewording } from "./rewording.ts";
@@ -35,11 +35,11 @@ const nameOf = ({ id: wanted }: Comment): string => `Thing ${Number(wanted.slice
 
 const known = (
   numbers: readonly number[],
-  facts: readonly Fact[],
+  events: readonly LogEvent[],
   unsent: readonly (Comment | Reply)[] = [],
 ): KnownComment[] => [
   ...knownComments({
-    state: merge(emptyState, facts),
+    state: merge(emptyState, events),
     unsent,
     numberedComments: numbered(...numbers),
   }).values(),
@@ -70,7 +70,7 @@ type Kind = (typeof kinds)[number];
 const finishedKinds: readonly Kind[] = ["done", "declined", "withdrawn"];
 const openKinds = kinds.filter((kind) => !finishedKinds.includes(kind));
 
-function factsOf(kind: Kind, number: number, minute: number): Fact[] {
+function eventsOf(kind: Kind, number: number, minute: number): LogEvent[] {
   const begin = sent(minute, comment(number, "Wider", kind === "withdrawn" ? withdrawn : {}));
   const about = { comment: number, batch: minute };
   switch (kind) {
@@ -83,7 +83,7 @@ function factsOf(kind: Kind, number: number, minute: number): Fact[] {
     case "read":
       return [begin, acknowledged(minute)];
     default:
-      return [begin, acknowledged(minute), answered(minute + 30, about, kind)];
+      return [begin, acknowledged(minute), replied(minute + 30, about, kind)];
   }
 }
 function unsentOf(kind: Kind, number: number): (Comment | Reply)[] {
@@ -100,7 +100,7 @@ function conversationsOf(all: readonly Kind[], minutes: readonly number[] = []):
   }));
   return known(
     each.map(({ number }) => number),
-    each.flatMap(({ kind, number, minute }) => factsOf(kind, number, minute)),
+    each.flatMap(({ kind, number, minute }) => eventsOf(kind, number, minute)),
     each.flatMap(({ kind, number }) => unsentOf(kind, number)),
   );
 }
@@ -162,7 +162,7 @@ test("a search finds names, everybody's words, unsent words and names of files",
     [
       sent(10, comment(1, "Wider"), comment(2, "Slow"), comment(3, "Blue")),
       acknowledged(10),
-      answered(11, { comment: 1, batch: 10 }, "question", "How wide?"),
+      replied(11, { comment: 1, batch: 10 }, "question", "How wide?"),
       sent(12, reply(20, 2, { body: [file] })),
     ],
     [
@@ -203,7 +203,7 @@ test("the newest is by the latest message of anybody, sent or not", () => {
       sent(10, comment(1, "Wider"), comment(2, "Slow"), comment(3, "Blue")),
       acknowledged(10),
       sent(20, reply(20, 1)),
-      answered(30, { comment: 2, batch: 10 }, "done"),
+      replied(30, { comment: 2, batch: 10 }, "done"),
       sent(25, comment(4, "Written early, sent late")),
       sent(21, reply(22, 2)),
     ],
@@ -239,9 +239,9 @@ test("in a group comes first what the person sent something for the longest ago"
       acknowledged(10),
       acknowledged(20),
       acknowledged(30),
-      answered(40, { comment: 2, batch: 10 }, "done"),
-      answered(35, { comment: 3, batch: 20 }, "done"),
-      answered(31, { comment: 1, batch: 30 }, "done"),
+      replied(40, { comment: 2, batch: 10 }, "done"),
+      replied(35, { comment: 3, batch: 20 }, "done"),
+      replied(31, { comment: 1, batch: 30 }, "done"),
     ],
     [comment(4, "New")],
   );

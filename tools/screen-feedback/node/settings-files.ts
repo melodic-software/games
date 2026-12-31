@@ -14,8 +14,8 @@ import { basename, dirname, join } from "node:path";
 import { NotSet, type SettingsPlace } from "../core/open-settings.ts";
 import { type Given, withValue } from "../core/settings.ts";
 
-const nameInRepository = "screen-feedback.json";
-const fileOfPerson = (): string =>
+const pathInRepository = join(".screen-feedback", "settings.json");
+const fileOfUser = (): string =>
   join(
     process.env.XDG_CONFIG_HOME || join(homedir(), ".config"),
     "screen-feedback",
@@ -70,8 +70,8 @@ interface SettingsFiles extends SettingsPlace {
 
 export function settingsFiles(workingCopy: string): SettingsFiles {
   const paths = {
-    repository: behindLinks(join(workingCopy, nameInRepository)),
-    person: behindLinks(fileOfPerson()),
+    repository: behindLinks(join(workingCopy, pathInRepository)),
+    user: behindLinks(fileOfUser()),
   };
   const lastGood = new Map<string, Given>();
 
@@ -88,10 +88,10 @@ export function settingsFiles(workingCopy: string): SettingsFiles {
 
   return {
     read() {
-      const [repository, person] = [read(paths.repository), read(paths.person)];
+      const [repository, user] = [read(paths.repository), read(paths.user)];
       return {
-        given: { repository: repository.given, person: person.given },
-        mistakes: [...repository.mistakes, ...person.mistakes],
+        given: { repository: repository.given, user: user.given },
+        mistakes: [...repository.mistakes, ...user.mistakes],
       };
     },
     keep(layer, name, value) {

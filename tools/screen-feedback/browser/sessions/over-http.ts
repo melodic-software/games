@@ -21,8 +21,8 @@ const pieceBytes = 1_000_000;
 
 type AskedOverHttp = Asked | FilePiece;
 
-export function sessionOverHttp(address: string, { connected }: Around): DocumentSession {
-  const session = new URL(address);
+export function sessionOverHttp(url: string, { connected }: Around): DocumentSession {
+  const session = new URL(url);
   session.searchParams.set("tab", tabNow());
   let source: EventSource | undefined;
   let nextTry: ReturnType<typeof setTimeout> | undefined;

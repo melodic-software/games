@@ -3,25 +3,25 @@ import test from "node:test";
 
 import {
   acknowledged,
-  answered,
   at,
   comment,
   id,
   numbered,
+  replied,
   reply,
   sent,
   withdrawn,
 } from "./fixtures/conversation.ts";
 import { emptyState, merge, type Thread } from "./log.ts";
 import { isUnfinished, knownComments, threadsThatLeft, waitingBatches } from "./query.ts";
-import { wordsOf } from "./words.ts";
+import { textOf } from "./text.ts";
 
 const state = merge(emptyState, [
   sent(10, comment(1, "Wider"), comment(2, "Slow"), comment(3, "Blue"), comment(6, "Old")),
   acknowledged(10),
-  answered(11, { comment: 1, batch: 10 }, "done"),
-  answered(12, { comment: 2, batch: 10 }, "question"),
-  answered(13, { comment: 6, batch: 10 }, "declined"),
+  replied(11, { comment: 1, batch: 10 }, "done"),
+  replied(12, { comment: 2, batch: 10 }, "question"),
+  replied(13, { comment: 6, batch: 10 }, "declined"),
   sent(20, comment(4, "Old words")),
   sent(30, comment(4, "New words", { modified: at(5) })),
   sent(40, reply(5, 3)),
@@ -62,9 +62,9 @@ test("a new agent takes over what is read, in work or a question", () => {
   const left = merge(emptyState, [
     sent(10, comment(1, "Wider"), comment(2, "Slow"), comment(3, "Blue"), comment(4, "Old")),
     acknowledged(10),
-    answered(11, { comment: 2, batch: 10 }, "in-progress"),
-    answered(12, { comment: 3, batch: 10 }, "question"),
-    answered(13, { comment: 4, batch: 10 }, "done"),
+    replied(11, { comment: 2, batch: 10 }, "in-progress"),
+    replied(12, { comment: 3, batch: 10 }, "question"),
+    replied(13, { comment: 4, batch: 10 }, "done"),
   ]);
   const known = knownComments({ state: left, unsent: [], numberedComments: numbered(1, 2, 3, 4) });
   const unfinished = [...known.values()].filter(isUnfinished);
@@ -76,7 +76,7 @@ test("a new agent takes over what is read, in work or a question", () => {
 
 test("a finished conversation leaves with the next batch and comes back with news", () => {
   assert.deepEqual(idsOf(threadsThatLeft(state)), [id(1), id(6)]);
-  const news = merge(state, [answered(50, { comment: 1, batch: 10 }, "done")]);
+  const news = merge(state, [replied(50, { comment: 1, batch: 10 }, "done")]);
   assert.deepEqual(idsOf(threadsThatLeft(news)), [id(6)]);
   const back = merge(news, [sent(60, comment(3, "Blue", withdrawn))]);
   assert.deepEqual(idsOf(threadsThatLeft(back)), [id(1), id(6)]);
@@ -93,7 +93,7 @@ test("everybody knows a comment by the same number, in its newest words", () => 
   const numberedComments = numbered(1, 2, wasDropped, 3, 6, 4, 9);
   const known = [...knownComments({ state, unsent, numberedComments }).values()];
   assert.deepEqual(
-    known.map((one) => [one.number, wordsOf(one.comment), one.status, one.hasLeft]),
+    known.map((one) => [one.number, textOf(one.comment), one.status, one.hasLeft]),
     [
       [1, "Wider", "unsent", false],
       [2, "Slow", "question", false],

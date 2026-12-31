@@ -19,7 +19,7 @@ import { type Box, pathOf } from "#core/shapes.ts";
 import { quietKey } from "../../keys.ts";
 import type { Answering, AroundCallouts, CalloutSlice, CalloutsOnPage } from "../../slice.ts";
 import { word } from "../../strings.ts";
-import { addressHere } from "../../surface/describe.ts";
+import { urlHere } from "../../surface/describe.ts";
 import { type Line, line } from "../../surface/line.ts";
 import { contentInWindow } from "../../surface/things.ts";
 
@@ -78,8 +78,8 @@ const corner = (): Box => ({ x: 0, y: innerHeight, width: 0, height: 0 });
 const isInWindow = (box: Box): boolean =>
   box.width > 0 && isTouching(box, { x: 0, y: 0, width: innerWidth, height: innerHeight });
 
-const drawLink = ({ name, address }: ReturnType<typeof readCallout>["references"][number]) =>
-  make("a", { href: address, target: "_blank", rel: "noreferrer" }, name);
+const drawLink = ({ name, url }: ReturnType<typeof readCallout>["references"][number]) =>
+  make("a", { href: url, target: "_blank", rel: "noreferrer" }, name);
 function drawVerdict({ verdict, evidence }: ReturnType<typeof readCallout>): HTMLElement[] {
   const count = sourcesIn(evidence.flatMap(({ links }) => links));
   const isBare = evidence.length === 0;
@@ -90,7 +90,7 @@ function drawVerdict({ verdict, evidence }: ReturnType<typeof readCallout>): HTM
   ];
 }
 function drawEvidence({ evidence }: ReturnType<typeof readCallout>): HTMLDetailsElement[] {
-  return evidence.map(({ label, words, links }) =>
+  return evidence.map(({ label, text: words, links }) =>
     make(
       "details",
       { class: "evidence" },
@@ -175,7 +175,7 @@ function openCallouts({ host, panel, editor, comment, goTo, moved }: AroundCallo
           "div",
           { class: "callout-said" },
           isNote ? make("small", {}, word("callout.isNote")) : undefined,
-          make("p", { class: "lines" }, said.words),
+          make("p", { class: "lines" }, said.text),
           ...(isNote ? [] : drawVerdict(said)),
           said.references.length === 0
             ? undefined
@@ -223,7 +223,7 @@ function openCallouts({ host, panel, editor, comment, goTo, moved }: AroundCallo
     const isThingThere = one !== undefined && (places.get(one.target) ?? "gone") !== "gone";
     const box = one && (boxOfTarget(one) ?? boxOf(nodeOf(one)));
     return {
-      target: answerOf(callout, { page: addressHere(), isThingThere }),
+      target: answerOf(callout, { page: urlHere(), isThingThere }),
       where: { box: box ?? corner() },
     };
   }

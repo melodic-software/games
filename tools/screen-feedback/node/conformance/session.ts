@@ -39,7 +39,7 @@ async function sentBatch(
   return (await heardBatches(agent)).at(-1)?.id ?? assert.fail("Nothing waits.");
 }
 async function statusNow({ agent }: Session): Promise<string | undefined> {
-  const thread = merge(emptyState, (await agent.read()).facts).threads.get(id(1));
+  const thread = merge(emptyState, (await agent.read()).events).threads.get(id(1));
   return thread && statusOf(thread);
 }
 async function heardBatches(agent: AgentSession) {
@@ -112,7 +112,7 @@ export const sessionSuite = (place: string, newStorage: () => Promise<Storage>):
       const { person, agent } = await openWithOneTab(await newStorage());
       await person.keep(comment(1, "Wider"));
       await Promise.all([person.send([id(1)]), person.send([id(1)])]);
-      assert.equal((await agent.read()).facts.length, 1);
+      assert.equal((await agent.read()).events.length, 1);
     });
 
     test("nothing is sent when one part of it cannot be", async () => {
@@ -132,7 +132,7 @@ export const sessionSuite = (place: string, newStorage: () => Promise<Storage>):
         about: id(4),
       });
       assert.deepEqual(
-        [(await agent.read()).facts.length, (await agent.read()).unsentCount],
+        [(await agent.read()).events.length, (await agent.read()).unsentCount],
         [0, 5],
       );
     });
@@ -148,7 +148,7 @@ export const sessionSuite = (place: string, newStorage: () => Promise<Storage>):
       } as const;
       await person.keep(comment(1, "Brighter", { body: [values] }));
       await person.send([id(1)]);
-      assert.equal((await agent.read()).facts.length, 1);
+      assert.equal((await agent.read()).events.length, 1);
     });
 
     test("a reply to a withdrawn comment is not sent", async () => {
@@ -178,7 +178,7 @@ export const sessionSuite = (place: string, newStorage: () => Promise<Storage>):
       const session = await openWithOneTab(await newStorage());
       const { person, agent } = session;
       await agent.acknowledge(await sentBatch(session, comment(1, "Wider"), reply(2, 1)));
-      await agent.answer([{ comment: id(1), status: "question", words: "Which one?" }]);
+      await agent.reply([{ comment: id(1), status: "question", text: "Which one?" }]);
       await agent.acknowledge(await sentBatch(session, reply(3, 1)));
       await person.withdraw(id(3));
       const [batch] = await heardBatches(agent);
@@ -190,7 +190,7 @@ export const sessionSuite = (place: string, newStorage: () => Promise<Storage>):
       await person.withdraw(id(3));
       assert.deepEqual(await heardBatches(agent), [], "the agent hears of it once");
       assert.equal(await statusNow(session), "question");
-      await agent.answer([{ comment: id(1), status: "done" }]);
+      await agent.reply([{ comment: id(1), status: "done" }]);
       assert.equal(await statusNow(session), "done");
     });
 
@@ -205,13 +205,13 @@ export const sessionSuite = (place: string, newStorage: () => Promise<Storage>):
       await assert.rejects(person.withdraw(id(1)), { reason: "not-sent-yet", about: id(1) });
       const names = { reason: "not-sent-yet", about: id(1), others: [id(2)] };
       await assert.rejects(person.clear(), names);
-      assert.equal(shown().facts.length, 1);
+      assert.equal(shown().events.length, 1);
 
       await person.drop(id(4));
       await person.drop(id(2));
       await person.clear();
-      const { facts, unsent } = shown();
-      assert.deepEqual([facts, unsent.map((item) => item.id)], [[], [id(5)]]);
+      const { events, unsent } = shown();
+      assert.deepEqual([events, unsent.map((item) => item.id)], [[], [id(5)]]);
       await person.keep(reply(6, 1));
       await assert.rejects(person.send([id(6)]), { reason: "comment-unknown", about: id(6) });
       assert.deepEqual(
@@ -233,7 +233,7 @@ export const sessionSuite = (place: string, newStorage: () => Promise<Storage>):
       });
       await session.agent.acknowledge(batch);
       await session.agent.clear();
-      assert.deepEqual((await session.agent.read()).facts, []);
+      assert.deepEqual((await session.agent.read()).events, []);
     });
 
     for (const [name, arrive] of arrivals) {
@@ -255,9 +255,9 @@ export const sessionSuite = (place: string, newStorage: () => Promise<Storage>):
 
     test("of a log with something that fits nowhere, nothing is read in", async () => {
       const { agent } = await openWithOneTab(await newStorage());
-      const facts = [sent(10, comment(1, "Wide")), acknowledged(11)];
-      await assert.rejects(agent.import(facts), { reason: "batch-unknown", about: id(11) });
-      assert.deepEqual((await agent.read()).facts, []);
+      const events = [sent(10, comment(1, "Wide")), acknowledged(11)];
+      await assert.rejects(agent.import(events), { reason: "batch-unknown", about: id(11) });
+      assert.deepEqual((await agent.read()).events, []);
     });
 
     test("a history is read in with one message to each window, however long it is", async () => {
@@ -285,7 +285,7 @@ export const sessionSuite = (place: string, newStorage: () => Promise<Storage>):
     test("a page is outdated until its tab gets the next document", async () => {
       const { person, agent } = await openWithOneTab(await newStorage());
       const shown = windowIn(person);
-      agent.changed();
+      agent.tellNewVersion();
       assert.deepEqual([shown().isOutdated, windowIn(person)().isOutdated], [true, true]);
       person.loaded();
       assert.deepEqual([shown().isOutdated, windowIn(person)().isOutdated], [false, false]);
@@ -309,32 +309,32 @@ export const sessionSuite = (place: string, newStorage: () => Promise<Storage>):
         assert.equal((await agent.read()).unsentCount, 1);
         await person.send([id(1)]);
         assert.equal((await agent.read()).unsentCount, 0);
-        assert.equal((await storage.load()).facts.length, 1, broken);
+        assert.equal((await storage.load()).events.length, 1, broken);
       }
     });
 
-    test("each fact is newer than all before it, also after the clock was set back", async () => {
+    test("each event is newer than all before it, also after the clock was set back", async () => {
       const session = await openWithOneTab(await newStorage());
       const { agent } = session;
       const began = new Date().toISOString();
       await sentBatch(session, comment(1, "Wider", { created: "2020-01-01T00:00:00.000Z" }));
       await sentBatch(session, comment(1, "Narrower"));
-      const [, second] = (await agent.read()).facts;
+      const [, second] = (await agent.read()).events;
       assert.ok(second?.type === "sent" && (second.batch.first.items[0].modified ?? "") >= began);
       const future = "2099-01-01T00:00:00.000Z";
       await agent.acknowledge(await sentBatch(session, comment(2, "Slow", { created: future })));
-      await agent.answer([{ comment: id(2), status: "in-progress" }]);
-      await agent.explain(page, [claim("Small")]);
-      await agent.explain(page, [claim("Smaller")]);
+      await agent.reply([{ comment: id(2), status: "in-progress" }]);
+      await agent.showCallouts(page, [claim("Small")]);
+      await agent.showCallouts(page, [claim("Smaller")]);
       await sentBatch(session, comment(2, "Slower"));
-      const times = (await agent.read()).facts.slice(2).map((fact) => {
-        switch (fact.type) {
+      const times = (await agent.read()).events.slice(2).map((event) => {
+        switch (event.type) {
           case "sent":
-            return fact.batch.created;
-          case "answered":
-            return fact.answer.created;
+            return event.batch.created;
+          case "replied":
+            return event.reply.created;
           default:
-            return fact.at;
+            return event.at;
         }
       });
       assert.deepEqual(
@@ -349,23 +349,23 @@ export const sessionSuite = (place: string, newStorage: () => Promise<Storage>):
       const written: number[] = [];
       const session = await openWithOneTab({
         ...storage,
-        append: async (facts) => {
-          written.push(facts.length);
-          await storage.append(facts);
+        append: async (events) => {
+          written.push(events.length);
+          await storage.append(events);
         },
       });
       const { agent } = session;
       await agent.acknowledge(await sentBatch(session, comment(1, "Wider"), comment(2, "Slow")));
-      const before = (await agent.read()).facts;
+      const before = (await agent.read()).events;
       const done = { comment: id(1), status: "done" } as const;
-      await assert.rejects(agent.answer([done, { comment: id(9), status: "done" }]), {
+      await assert.rejects(agent.reply([done, { comment: id(9), status: "done" }]), {
         reason: "comment-unknown",
       });
-      assert.equal((await agent.read()).facts, before);
+      assert.equal((await agent.read()).events, before);
       assert.equal(before[0]?.type === "sent" && before[0].batch.total, 2);
-      await agent.answer([done, { comment: id(2), status: "declined", words: "It is not." }]);
+      await agent.reply([done, { comment: id(2), status: "declined", text: "It is not." }]);
       assert.deepEqual(written, [1, 1, 2], "one step is one write");
-      const { threads } = merge(emptyState, (await agent.read()).facts);
+      const { threads } = merge(emptyState, (await agent.read()).events);
       assert.deepEqual([...threads.values()].map(statusOf), ["done", "declined"]);
     });
 
@@ -373,11 +373,11 @@ export const sessionSuite = (place: string, newStorage: () => Promise<Storage>):
       for (let run = 0; run < 20; run += 1) {
         const session = await openWithOneTab(await newStorage());
         await session.agent.acknowledge(await sentBatch(session, comment(1, "Wider")));
-        await session.agent.answer([
+        await session.agent.reply([
           { comment: id(1), status: "in-progress" },
           { comment: id(1), status: "done" },
         ]);
-        const { threads } = merge(emptyState, (await session.agent.read()).facts);
+        const { threads } = merge(emptyState, (await session.agent.read()).events);
         assert.deepEqual([...threads.values()].map(statusOf), ["done"]);
       }
     });
@@ -432,33 +432,29 @@ export const sessionSuite = (place: string, newStorage: () => Promise<Storage>):
       const storage = await newStorage();
       const { agent, person } = await openWithOneTab(storage);
       const shown = windowIn(person);
-      await agent.work("Running all tests");
-      assert.equal(shown().presence.step?.words, "Running all tests");
-      assert.deepEqual((await storage.load()).facts, []);
+      await agent.tellProgress("Running all tests");
+      assert.equal(shown().presence.step?.text, "Running all tests");
+      assert.deepEqual((await storage.load()).events, []);
       void agent.listen(always);
       assert.equal(shown().presence.step, undefined);
-      await agent.work("Reading the styles");
+      await agent.tellProgress("Reading the styles");
       assert.equal(shown().presence.isListening, true, "it can listen beside its work");
       agent.opens();
       const ending = new AbortController();
       const heard = agent.listen(ending.signal);
-      await agent.work("Running all tests");
+      await agent.tellProgress("Running all tests");
       ending.abort();
       assert.equal((await heard).type, "stopped");
       const { isListening, step } = shown().presence;
-      assert.deepEqual(
-        [isListening, step?.words],
-        [false, "Running all tests"],
-        "its work goes on",
-      );
+      assert.deepEqual([isListening, step?.text], [false, "Running all tests"], "its work goes on");
     });
 
     test("an answer is a sign of the agent", async () => {
       const session = await openWithOneTab(await newStorage());
       const { agent, person } = session;
       await agent.acknowledge(await sentBatch(session, comment(1, "Wider")));
-      await agent.work("Moving it");
-      await agent.answer([{ comment: id(1), status: "done" }]);
+      await agent.tellProgress("Moving it");
+      await agent.reply([{ comment: id(1), status: "done" }]);
       assert.equal(windowIn(person)().presence.step, undefined);
     });
 

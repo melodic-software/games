@@ -13,7 +13,7 @@ export function answerSettings(settings: OpenSettings, request: AboutSettings): 
   }
   if (request.word === "set") {
     try {
-      settings.set(request.in, request.name, request.value);
+      settings.set(request.scope, request.name, request.value);
     } catch (error) {
       if (error instanceof NotSet) {
         return refusal(error.message, ["settings", request.name]);
@@ -24,7 +24,7 @@ export function answerSettings(settings: OpenSettings, request: AboutSettings): 
   const { now, from, windows } = settings.now();
   const mistakes = settings.mistakes();
   const isCovered = ([name]: (typeof wanted)[number]): boolean =>
-    request.word === "set" && request.value !== undefined && from[name] !== request.in;
+    request.word === "set" && request.value !== undefined && from[name] !== request.scope;
   return {
     exitCode: exitCodes.done,
     answer: {

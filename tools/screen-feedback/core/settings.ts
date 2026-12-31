@@ -4,7 +4,7 @@ import type { FeedbackSettings, WindowPlacement } from "./generated/feedback-set
 export type Values = Readonly<Required<Omit<FeedbackSettings, "$schema" | "windows">>>;
 export type SettingName = keyof Values;
 
-export const layers = ["repository", "person"] as const;
+export const layers = ["repository", "user"] as const;
 export type Layer = (typeof layers)[number];
 export type Given = Readonly<Record<string, unknown>>;
 export type GivenBy = Readonly<Partial<Record<Layer, Given>>>;
@@ -31,8 +31,8 @@ interface Range {
   readonly "x-unit": string;
 }
 type Allowed = OneOf<string | boolean> | Range;
-interface Choice extends About, OneOf<string> {
-  readonly default: string;
+interface Choice extends About, OneOf<string | boolean> {
+  readonly default: string | boolean;
 }
 interface Amount extends About, Range {
   readonly default: number;

@@ -1,9 +1,9 @@
 import { attachmentsOf } from "./files.ts";
-import type { Answer, Comment, Reply } from "./generated/feedback-log.ts";
+import type { AgentReply, Comment, Reply } from "./generated/feedback-log.ts";
 import { newestOf } from "./log.ts";
 import type { KnownComment } from "./query.ts";
 import { rewordingsOf } from "./rewording.ts";
-import { wordsOf } from "./words.ts";
+import { textOf } from "./text.ts";
 
 const groupNames = ["now", "next", "waiting", "question", "not-sent", "finished"] as const;
 export type GroupName = (typeof groupNames)[number];
@@ -34,16 +34,16 @@ export const countsOf = (all: readonly KnownComment[]): Counts =>
 
 const withoutCase = (text: string): string => text.toLowerCase().toUpperCase();
 
-const itemsOf = ({ thread, unsent }: KnownComment): (Answer | Comment | Reply)[] => [
+const itemsOf = ({ thread, unsent }: KnownComment): (AgentReply | Comment | Reply)[] => [
   ...(thread?.messages.map(({ item }) => item) ?? []),
   ...unsent,
 ];
-const textsIn = (item: Answer | Comment | Reply): string[] => [
-  wordsOf(item),
+const textsIn = (item: AgentReply | Comment | Reply): string[] => [
+  textOf(item),
   ...(item.motivation === "commenting"
     ? rewordingsOf(item).flatMap(({ from, to }) => [from, to])
     : []),
-  ...attachmentsOf(item).flatMap(({ "sf:name": name }) => name ?? []),
+  ...attachmentsOf(item).flatMap(({ label }) => label ?? []),
 ];
 
 type NameOf = (comment: Comment) => string;
@@ -57,10 +57,10 @@ function finderOf(search: string, nameOf: NameOf): (one: KnownComment) => boolea
 
 const wasSent = ({ thread }: KnownComment): boolean => thread !== undefined;
 const lastSentOf = ({ thread }: KnownComment): string =>
-  newestOf(thread?.messages.flatMap(({ by, order }) => (by === "person" ? [order] : [])) ?? []);
+  newestOf(thread?.messages.flatMap(({ by, order }) => (by === "user" ? [order] : [])) ?? []);
 const latestOf = ({ thread, unsent }: KnownComment): string =>
   newestOf([
-    ...(thread?.messages.map(({ by, item, order }) => (by === "person" ? order : item.created)) ??
+    ...(thread?.messages.map(({ by, item, order }) => (by === "user" ? order : item.created)) ??
       []),
     ...unsent.map(({ created, modified }) => modified ?? created),
   ]);

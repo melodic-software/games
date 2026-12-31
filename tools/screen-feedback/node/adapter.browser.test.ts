@@ -3,7 +3,7 @@ import { suite, test } from "node:test";
 
 import { openLoop } from "./fixtures/loop.ts";
 import { type Person, personAt } from "./fixtures/person.ts";
-import { handOverBall, moveBall, removeBall } from "./fixtures/sample-place.ts";
+import { handOverBall, moveBall, removeBall } from "./fixtures/sample-adapter.ts";
 import { inBrowser } from "./fixtures/stage.ts";
 import { valueAtLast } from "./fixtures/value-at-last.ts";
 
@@ -54,7 +54,9 @@ suite("what a page hands over", () => {
       const reported: string[] = [];
       page.on("pageerror", ({ message }) => reported.push(message));
       await page.evaluate(() => {
-        Object.assign(globalThis, { screenFeedback: { things: { at: () => ({ name: "Ball" }) } } });
+        Object.assign(globalThis, {
+          screenFeedback: { objects: { hitTest: () => ({ name: "Ball" }) } },
+        });
       });
       const person = await personAt(page);
       await person.press("Point");

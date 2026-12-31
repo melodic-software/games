@@ -23,11 +23,11 @@ async function stageWithAnswers(cleanUp: AsyncDisposableStack) {
   await person.press("Send all");
   const [{ id }] = (await ask({ word: "listen" })).batches;
   await ask({ word: "ack", batch: id });
-  for (const answer of [
-    { comment: "c1", status: "done", words: "The title is wider" },
-    { comment: "c2", status: "question", words: "How green?" },
+  for (const one of [
+    { comment: "c1", status: "done", text: "The title is wider" },
+    { comment: "c2", status: "question", text: "How green?" },
   ] as const) {
-    await ask({ word: "answer", answers: [answer] });
+    await ask({ word: "reply", replies: [one] });
   }
   await person.sees("How green?");
   return { page, person };

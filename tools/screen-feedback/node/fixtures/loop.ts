@@ -83,8 +83,8 @@ async function startProgramHere(
   });
 }
 
-async function keepIn({ facts }: Store, unsent: readonly Reply[]): Promise<void> {
-  using storage = folderStorage(facts);
+async function keepIn({ log: events }: Store, unsent: readonly Reply[]): Promise<void> {
+  using storage = folderStorage(events);
   for (const item of unsent) {
     await storage.keep(item);
   }
@@ -163,11 +163,11 @@ async function openLoopWith(
     return context;
   }
   async function joinAt(path: string): Promise<Told["answer"]> {
-    const address = site + path;
+    const url = site + path;
     if (!isWhole) {
-      return ask({ word: "open", address, join: endpoint });
+      return ask({ word: "open", url, attach: endpoint });
     }
-    const { exitCode, answer } = await run(["open", address, "--join", endpoint]);
+    const { exitCode, answer } = await run(["open", url, "--attach", endpoint]);
     if (exitCode !== 0) {
       throw new Error(JSON.stringify(answer));
     }

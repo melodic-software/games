@@ -4,7 +4,7 @@ import { join } from "node:path";
 const home = join(import.meta.dirname, "..");
 const isTest = /(?:\.test|journey)\.ts$|\bfixtures\b/;
 
-const files = ["{core,node}/**/*.ts", "browser/{world-in-page,places/hear-place}.ts"];
+const files = ["{core,node}/**/*.ts", "browser/{world-in-page,adapters/hear-adapter}.ts"];
 
 export const programHasChanged = (): boolean =>
   globSync(files, { cwd: home }).some(

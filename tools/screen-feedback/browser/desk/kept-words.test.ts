@@ -12,8 +12,8 @@ import { openWithOneTab } from "../../core/fixtures/window.ts";
 import type { Comment, Reply, Target } from "../../core/generated/feedback-log.ts";
 import { memoryStorage } from "../../core/memory-storage.ts";
 import { type Point, svgOf } from "../../core/shapes.ts";
+import { textOf } from "../../core/text.ts";
 import type { DocumentSession } from "../../core/wire.ts";
-import { wordsOf } from "../../core/words.ts";
 import { openDrafts } from "./drafts.ts";
 import { noPictures } from "./fixtures/pictures.ts";
 
@@ -71,7 +71,7 @@ test("a page may be loaded again when all words are kept, and not before", async
 
 test("whoever only looks at what was sent changes nothing", async () => {
   const kept: string[] = [];
-  const { drafts, dropped } = draftsOver(async ({ item }) => void kept.push(wordsOf(item)));
+  const { drafts, dropped } = draftsOver(async ({ item }) => void kept.push(textOf(item)));
   drafts.begin({ item: comment(1, "Wider") });
   await drafts.close();
   assert.deepEqual([kept, dropped], [[], []]);
@@ -83,7 +83,7 @@ test("words that cannot be kept hold up no others, and come back to their field"
     if (item.id === id(2)) {
       throw new Error("The disk is full.");
     }
-    kept.push(wordsOf(item));
+    kept.push(textOf(item));
   });
   drafts.begin({ item: comment(2, "Slow") });
   drafts.begin({ item: comment(3, "Blue") });
@@ -107,7 +107,7 @@ const drawnOn = (...points: [Point, ...Point[]]): Mark => {
 const drawing = drawnOn({ x: 0, y: 0 }, { x: 50, y: 40 });
 const arrow: Mark = {
   target: thing,
-  about: { type: "SpecificResource", purpose: "linking", source: page, "sf:at": thing.id },
+  about: { type: "SpecificResource", purpose: "linking", source: page, "sf:target": thing.id },
 };
 
 const seen = { box: { x: 0, y: 0, width: 9, height: 9 }, path: "", from: { x: 0, y: 0, scale: 1 } };
@@ -118,7 +118,7 @@ const targetsNow = (drafts: OpenDrafts): Target[] => {
 };
 const wordsNow = (drafts: OpenDrafts): string => {
   const item = drafts.now()?.item;
-  return item ? wordsOf(item) : "";
+  return item ? textOf(item) : "";
 };
 
 function draftsWith(mark: Mark) {
@@ -272,13 +272,13 @@ test("a program that ends before it answers leaves one comment, not two", async 
   await new Promise(setImmediate);
   first.write("One and two");
   const left = first.leftBehind();
-  assert.equal((await storage.load()).unsent.map(wordsOf).join(), "One");
+  assert.equal((await storage.load()).unsent.map(textOf).join(), "One");
 
   const { openTab } = await openWithOneTab(storage);
   const { drafts: second } = draftsOver(openTab().keep);
   second.adopt(left);
   await second.areKept();
-  assert.equal((await storage.load()).unsent.map(wordsOf).join(), "One and two");
+  assert.equal((await storage.load()).unsent.map(textOf).join(), "One and two");
 });
 
 test("a change of a sent comment that is deleted comes back as a change", async () => {

@@ -54,14 +54,17 @@ export function nameOfMark(comment: Comment): string {
   return others.length > 0 ? word("about.more", { name, count: others.length }) : name;
 }
 
-export function namesOfAnswered(comment: Comment, { explained }: Pick<State, "explained">): string {
-  const callouts = [...explained.values()].flatMap((one) => one.callouts);
+export function namesOfCovered(
+  comment: Comment,
+  { calloutsByPage }: Pick<State, "calloutsByPage">,
+): string {
+  const callouts = [...calloutsByPage.values()].flatMap((one) => one.callouts);
   const [first, ...others] = calloutsIn(comment).flatMap(
     (id) => callouts.find((one) => one.id === id) ?? [],
   );
   if (!first) {
     return "";
   }
-  const name = word("about.answers", { name: shortened(readCallout(first).words) });
+  const name = word("about.answers", { name: shortened(readCallout(first).text) });
   return others.length > 0 ? word("about.more", { name, count: others.length }) : name;
 }

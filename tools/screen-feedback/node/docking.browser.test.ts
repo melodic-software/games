@@ -182,7 +182,7 @@ suite("the places of the panel", () => {
       assert.equal(await placeAtLast(person, "bottom-left"), "bottom-left");
       await loop.ask({
         word: "set",
-        in: "person",
+        scope: "user",
         name: "windows.panel",
         value: { place: "top-right" },
       });

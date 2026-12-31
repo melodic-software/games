@@ -2,10 +2,10 @@ import { aboutPlace } from "./about.ts";
 import { type Details, detailNames } from "./details.ts";
 import type { Action } from "./recent.ts";
 
-function actionInWords(action: Action): string {
+function actionInText(action: Action): string {
   switch (action.action) {
     case "open":
-      return `opened ${action.address}`;
+      return `opened ${action.url}`;
     case "click":
       return `clicked ${aboutPlace(action.on)}`;
     case "type":
@@ -24,16 +24,16 @@ function actionInWords(action: Action): string {
 export function tellDetails(details: Details) {
   const { actions = [], pageErrors = [], failedRequests = [], browser } = details;
   const events = [
-    ...actions.map((one) => ({ at: one.at, words: actionInWords(one) })),
-    ...pageErrors.map(({ at, message }) => ({ at, words: `page error: ${message}` })),
-    ...failedRequests.map(({ at, method, address, status = "without an answer" }) => ({
+    ...actions.map((one) => ({ at: one.at, text: actionInText(one) })),
+    ...pageErrors.map(({ at, message }) => ({ at, text: `page error: ${message}` })),
+    ...failedRequests.map(({ at, method, url, status = "without an answer" }) => ({
       at,
-      words: `failed request: ${method} ${address} ${status}`,
+      text: `failed request: ${method} ${url} ${status}`,
     })),
   ].toSorted((one, other) => Date.parse(one.at) - Date.parse(other.at));
   const leftOut = detailNames.filter((name) => details[name] === undefined);
   return {
-    before: events.map(({ at, words }) => `${at} ${words}`),
+    breadcrumbs: events.map(({ at, text }) => `${at} ${text}`),
     ...(browser && { browser }),
     ...(leftOut.length > 0 && { leftOut }),
   };

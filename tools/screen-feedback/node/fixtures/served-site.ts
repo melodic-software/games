@@ -12,7 +12,7 @@ import type { Request, Response } from "../requests.ts";
 import { pages } from "./pages.ts";
 
 export interface ServedSite {
-  readonly address: string;
+  readonly url: string;
   ask(request: Request): Promise<Response["answer"]>;
   tell(request: Request): Promise<Response>;
   signal(name: "SIGKILL" | "SIGSTOP" | "SIGCONT"): void;
@@ -51,7 +51,7 @@ export async function serveWithTool(cleanUp: AsyncDisposableStack): Promise<Serv
   };
   const answers = { ...screenFeedback(folder), "GET /": showPage };
   cleanUp.defer(async () => void (await callProcess(store, { word: "close" })));
-  const { address } = cleanUp.use(await serveLocally({ port: 0, answers }));
+  const { address: url } = cleanUp.use(await serveLocally({ port: 0, answers }));
   async function tell(request: Request): Promise<Response> {
     const told = await callProcess(store, request);
     if (typeof told === "string" || told.exitCode !== 0) {
@@ -60,7 +60,7 @@ export async function serveWithTool(cleanUp: AsyncDisposableStack): Promise<Serv
     return told;
   }
   return {
-    address,
+    url,
     tell,
     ask: async (request) => (await tell(request)).answer,
     signal(name) {

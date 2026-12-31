@@ -7,7 +7,7 @@ import { contentOf } from "../../core/edit.ts";
 import { comment } from "../../core/fixtures/conversation.ts";
 import { openWithOneTab } from "../../core/fixtures/window.ts";
 import { memoryStorage } from "../../core/memory-storage.ts";
-import { wordsOf } from "../../core/words.ts";
+import { textOf } from "../../core/text.ts";
 import { sessionInPage } from "./in-page.ts";
 
 test("a tool counts from the click on, and no older answer brings another back", async () => {
@@ -43,5 +43,5 @@ test("words that were stored before the page heard of it are not a second commen
   await session.keep({ item: comment(1, "Widest"), basedOn: contentOf(next) });
   await session.send([first.id]);
   const [batch] = agent.waiting();
-  assert.deepEqual(batch?.items.map(wordsOf), ["Widest"]);
+  assert.deepEqual(batch?.items.map(textOf), ["Widest"]);
 });

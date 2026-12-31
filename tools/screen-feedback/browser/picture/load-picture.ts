@@ -1,16 +1,16 @@
 import { Refused } from "../../core/refused.ts";
 import type { PictureWanted, takePicture } from "./page-picture.ts";
 
-type OfPage = "wasPassword" | "ofPlace";
+type OfPage = "wasPassword" | "fromPage";
 type Camera = { readonly takePicture: typeof takePicture };
 export type LoadCamera = () => Promise<Camera>;
 
-export function cameraAt(address: string): LoadCamera {
+export function cameraAt(url: string): LoadCamera {
   let tries = 0;
   return () => {
     const again = tries > 0 ? `?${tries}` : "";
     tries += 1;
-    return import(`${address}${again}`);
+    return import(`${url}${again}`);
   };
 }
 

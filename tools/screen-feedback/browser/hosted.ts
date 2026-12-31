@@ -3,7 +3,7 @@ import { intake } from "./deliveries/intake.ts";
 import { cameraAt } from "./picture/load-picture.ts";
 import type { Opening } from "./second-tap.ts";
 import { partedIn } from "./storage/on-the-way.ts";
-import { placeOf } from "./storage/what-waits.ts";
+import { storageNameOf } from "./storage/what-waits.ts";
 import type { WasPassword } from "./surface/private.ts";
 import type { Tag } from "./tag.ts";
 import { openWithDelivery } from "./with-delivery.ts";
@@ -13,21 +13,21 @@ interface Wish {
   readonly isAsked: boolean;
   readonly opening?: Opening;
   readonly shown: () => void;
-  readonly address: string;
+  readonly url: string;
   readonly wasPassword: WasPassword;
 }
 declare const PICTURE: string;
 
-export function openHosted({ intake: goal, ...tag }: Tag, { address, ...wish }: Wish): void {
-  const { repository, target } = goal;
-  const nameOfStorage = placeOf(goal);
+export function openHosted({ intake: given, ...tag }: Tag, { url, ...wish }: Wish): void {
+  const storageName = storageNameOf(given);
   openWithDelivery(
     {
       ...tag,
-      goal: target === undefined ? repository : `${repository} #${target}`,
+      destination:
+        given.kind === "issue" ? `${given.repository} #${given.issueNumber}` : given.repository,
       delivery: (readFile) =>
-        intake(goal, { attach: attachFrom(readFile), parted: partedIn(nameOfStorage) }),
+        intake(given, { attach: attachFrom(readFile), parted: partedIn(storageName) }),
     },
-    { ...wish, nameOfStorage, loadCamera: cameraAt(new URL(PICTURE, address).href) },
+    { ...wish, storageName, loadCamera: cameraAt(new URL(PICTURE, url).href) },
   );
 }

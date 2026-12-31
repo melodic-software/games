@@ -21,7 +21,7 @@ export const sendJourney: Journey = {
     assert.deepEqual(again.answer.batches, first.answer.batches);
     const [{ id, comments }] = first.answer.batches;
     assert.deepEqual(
-      comments.map((one: { number: number; words: string }) => [one.number, one.words]),
+      comments.map((one: { number: number; text: string }) => [one.number, one.text]),
       [
         [1, "Too small"],
         [2, "Too dark"],
@@ -31,10 +31,10 @@ export const sendJourney: Journey = {
     assert.equal(comments[0].page, page.url());
 
     await run(["ack", id]);
-    assert.deepEqual((await run(["listen", "--for", "1"])).answer.waiting, true);
+    assert.deepEqual((await run(["listen", "--timeout", "1"])).answer.waiting, true);
     const { answer } = await run(["open", page.url()]);
     assert.deepEqual(
-      answer.unfinished.map((one: { number: number; words: string }) => [one.number, one.words]),
+      answer.unfinished.map((one: { number: number; text: string }) => [one.number, one.text]),
       [
         [1, "Too small"],
         [2, "Too dark"],

@@ -9,13 +9,13 @@ import { mistakeIn, mistakesIn, readWritten, resolve, withValue } from "./settin
 test("a value that cannot be is passed over and named, and what lies below it holds", () => {
   const given = {
     repository: { textSize: 120 },
-    person: { textSize: 125, theme: "blue", color: "red" },
+    user: { textSize: 125, theme: "blue", color: "red" },
   };
   const { now, from } = resolve(given);
   assert.deepEqual([now.textSize, from.textSize, from.theme], [120, "repository", "default"]);
   const mistakes = mistakesIn(given);
   assert.equal(mistakes.length, 3);
-  assert.match(mistakes[0] ?? "", /person: "textSize" cannot be 125.*80 to 160 in steps of 10/);
+  assert.match(mistakes[0] ?? "", /user: "textSize" cannot be 125.*80 to 160 in steps of 10/);
 });
 
 test("a number can be its smallest and its largest value, and none beyond them", () => {
@@ -24,7 +24,7 @@ test("a number can be its smallest and its largest value, and none beyond them",
 });
 
 test("without the value of the person, that of the repository holds", () => {
-  const { without } = resolve({ repository: { textSize: 120 }, person: { textSize: 80 } });
+  const { without } = resolve({ repository: { textSize: 120 }, user: { textSize: 80 } });
   assert.equal(without.textSize, 120);
 });
 
