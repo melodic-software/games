@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { contentOf, whatIsNewer } from "./edit.ts";
-import { comment, target, withdrawn } from "./fixtures/conversation.ts";
+import { comment, snapshot, target, withdrawn } from "./fixtures/conversation.ts";
 
 const [wider, narrower, higher] = ["Wider", "Narrower", "Higher"].map((words) => comment(1, words));
 assert.ok(wider && narrower && higher);
@@ -38,4 +38,12 @@ test("a mark, a choice and the words are content, and a time or no words at all 
   assert.notEqual(contentOf({ ...wider, body: [...body, choice] }), contentOf(wider));
   assert.equal(contentOf({ ...wider, modified: withdrawn.modified }), contentOf(wider));
   assert.equal(contentOf(comment(1, "")), contentOf({ ...rest, body: [] }));
+});
+
+test("another snapshot of the same mark is other content, so neither window's change is lost", () => {
+  const shot = (number: number) =>
+    comment(1, "Wider", { target: [{ ...target(31), state: snapshot(number) }] });
+  assert.notEqual(contentOf(shot(41)), contentOf(shot(40)));
+  const given = { item: comment(1, "Narrower"), basedOn: contentOf(shot(40)) };
+  assert.equal(whatIsNewer(given, shot(41)), "both");
 });

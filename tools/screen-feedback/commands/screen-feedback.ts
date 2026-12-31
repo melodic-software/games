@@ -163,11 +163,11 @@ function keyOf(given: unknown): string {
   return given;
 }
 
-function stepOf(given = ""): string {
-  if (given.trim() === "") {
-    throw new WrongRequest('Say what you do: working "Running all tests".');
+function required(value: string | undefined, message: string): string {
+  if (!value) {
+    throw new WrongRequest(message);
   }
-  return given.trim();
+  return value;
 }
 
 function saidOf(given: Readonly<Record<string, unknown>>): Said {
@@ -225,87 +225,100 @@ function setOf(name: string | undefined, text: string | undefined, layer = "pers
 }
 
 async function explainRequest(source: string | undefined, page?: string): Promise<Request> {
-  if (!source) {
-    throw new WrongRequest(`Say which file, or - for what you pipe in: [${exampleOfCallout}]`);
-  }
+  const from = required(source, `Say which file, or - for what you pipe in: [${exampleOfCallout}]`);
   return {
     word: "explain",
-    callouts: readCallouts(await readFrom(source)),
+    callouts: readCallouts(await readFrom(from)),
     ...(page && { page: addressOf(page) }),
   };
 }
-function folderIn(given: string | undefined, orElse: string): string {
-  if (!given) {
-    throw new WrongRequest(orElse);
-  }
-  return resolve(callerFolder, given);
+const folderOf = (given: string | undefined, orElse: string): string =>
+  resolve(callerFolder, required(given, orElse));
+
+interface Command {
+  readonly most: number;
+  readonly parse: (given: readonly string[], options: Options) => Request | Promise<Request>;
 }
+const commands: Readonly<Record<Request["word"], Command>> = {
+  open: {
+    most: 1,
+    parse: ([address], { join }) => ({
+      word: "open",
+      address: addressOf(required(address, "Say which page: open http://localhost:5173")),
+      ...(join && { join }),
+    }),
+  },
+  listen: {
+    most: 0,
+    parse: (_, options) => ({
+      word: "listen",
+      ...(options.for !== undefined && { seconds: secondsOf(options.for) }),
+    }),
+  },
+  ack: {
+    most: 1,
+    parse: ([batch]) => ({
+      word: "ack",
+      batch: required(batch, "Say which batch. Its id is in the answer of listen."),
+    }),
+  },
+  working: {
+    most: 1,
+    parse: ([step]) => ({
+      word: "working",
+      words: required(step?.trim(), 'Say what you do: working "Running all tests".'),
+    }),
+  },
+  answer: {
+    most: 3,
+    parse: async ([first, status, words]) =>
+      first && status === undefined && !isKey(first) && !/^\d+$/.test(first)
+        ? { word: "answer", answers: await readAnswers(first) }
+        : { word: "answer", answers: [saidOf({ comment: first, status, words })] },
+  },
+  explain: { most: 1, parse: ([source], { page }) => explainRequest(source, page) },
+  comments: {
+    most: 1,
+    parse: ([comment]) => ({
+      word: "comments",
+      ...(comment !== undefined && { comment: keyOf(comment) }),
+    }),
+  },
+  settings: {
+    most: 1,
+    parse: ([name]) => ({ word: "settings", ...(name !== undefined && { name }) }),
+  },
+  set: { most: 2, parse: ([name, value], options) => setOf(name, value, options.in) },
+  export: {
+    most: 0,
+    parse: (_, { to }) => ({
+      word: "export",
+      to: folderOf(to, "Say where to: export --to <new folder>."),
+    }),
+  },
+  import: {
+    most: 1,
+    parse: ([from]) => ({
+      word: "import",
+      from: folderOf(from, "Say which one: import <exported folder>."),
+    }),
+  },
+  changed: { most: 0, parse: () => ({ word: "changed" }) },
+  clear: { most: 0, parse: () => ({ word: "clear" }) },
+  close: { most: 0, parse: () => ({ word: "close" }) },
+};
+const isCommand = (word: string): word is Request["word"] => Object.hasOwn(commands, word);
 
 async function requestOf(words: readonly string[], options: Options): Promise<Request> {
-  const [word, first, second, ...others] = words;
-  const only = (most: number): void => {
-    if (words.length > most + 1) {
-      throw new WrongRequest(
-        `"${words[most + 1]}" is too much for "${word}". Put words in quotes.`,
-      );
-    }
-  };
-  switch (word) {
-    case "open":
-      only(1);
-      if (!first) {
-        throw new WrongRequest("Say which page: open http://localhost:5173");
-      }
-      return {
-        word,
-        address: addressOf(first),
-        ...(options.join && { join: options.join }),
-      };
-    case "listen":
-      only(0);
-      return options.for === undefined ? { word } : { word, seconds: secondsOf(options.for) };
-    case "ack":
-      only(1);
-      if (!first) {
-        throw new WrongRequest("Say which batch. Its id is in the answer of listen.");
-      }
-      return { word, batch: first };
-    case "working":
-      only(1);
-      return { word, words: stepOf(first) };
-    case "answer": {
-      if (first && second === undefined && !isKey(first) && !/^\d+$/.test(first)) {
-        return { word, answers: await readAnswers(first) };
-      }
-      only(3);
-      return { word, answers: [saidOf({ comment: first, status: second, words: others[0] })] };
-    }
-    case "explain":
-      only(1);
-      return explainRequest(first, options.page);
-    case "comments":
-      only(1);
-      return first === undefined ? { word } : { word, comment: keyOf(first) };
-    case "settings":
-      only(1);
-      return { word, ...(first !== undefined && { name: first }) };
-    case "set":
-      only(2);
-      return setOf(first, second, options.in);
-    case "export":
-      only(0);
-      return { word, to: folderIn(options.to, "Say where to: export --to <new folder>.") };
-    case "import":
-      only(1);
-      return { word, from: folderIn(first, "Say which one: import <exported folder>.") };
-    case "changed":
-    case "clear":
-    case "close":
-      only(0);
-      return { word };
-    default:
-      throw new WrongRequest(`There is no "${word ?? ""}". Run: screen-feedback --help`);
+  const [word = "", ...given] = words;
+  if (!isCommand(word)) {
+    throw new WrongRequest(`There is no "${word}". Run: screen-feedback --help`);
   }
+  const { most, parse } = commands[word];
+  if (given.length > most) {
+    throw new WrongRequest(`"${given[most]}" is too much for "${word}". Put words in quotes.`);
+  }
+  return parse(given, options);
 }
 
 async function run(store: Store, request: Request): Promise<Response> {

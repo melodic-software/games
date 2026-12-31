@@ -495,6 +495,67 @@ test("a page that is left sends nothing to a service that has just asked to wait
   assert.equal(requests, 1);
 });
 
+test("of what other pages have on the way, the one that is free first goes out first", async () => {
+  const freeAt = new Map([
+    [id(1), Date.now() + 60_000],
+    [id(2), Date.now() + 30_000],
+  ]);
+  const taken: string[] = [];
+  const { deliver } = openDeliveries({
+    agent: {
+      read: async () => undefined as never,
+      waiting: () =>
+        [...freeAt.keys()]
+          .filter((batch) => !taken.includes(batch))
+          .map((batch) => ({ id: batch, created: "", items: [comment(1, "Wider")] })),
+      acknowledge: async () => undefined,
+    },
+    delivery: {
+      send: async ({ id: batch }) => {
+        taken.push(batch);
+        return { is: "taken" };
+      },
+      outlivesPage: () => true,
+    },
+    onTheWay: {
+      until: (batch) => [freeAt.get(batch) ?? 0].find((time) => time > Date.now()),
+      begin: () => undefined,
+      end: () => undefined,
+    },
+    alone: (act) => act(),
+    changed: () => undefined,
+  });
+  await deliver();
+  mock.timers.tick(30_000);
+  assert.deepEqual(await valueAtLast(async () => taken, [id(2)]), [id(2)]);
+});
+
+test("a service that asks a leaving page to wait gets nothing more, also before the next pass", async () => {
+  const { person, shown, deliver, sendBeforeLeaving } = await openWindow(memoryStorage(), "held");
+  await person.keep(comment(1, "Wider"));
+  await sendAll(person, shown);
+  const lock = Promise.withResolvers<void>();
+  const otherWindow = navigator.locks.request("held", () => lock.promise);
+  service.faults.push("full");
+  sendBeforeLeaving();
+  await stepsOf(10);
+  sendBeforeLeaving();
+  await stepsOf(10);
+  assert.equal(requests, 1);
+  lock.resolve();
+  await otherWindow;
+  await deliver();
+});
+
+test("what a page sends as it is hidden is told as arrived when it is in view again", async () => {
+  const { person, shown, sendBeforeLeaving, now } = await openWindow(memoryStorage());
+  await person.keep(comment(1, "Wider"));
+  await sendAll(person, shown);
+  sendBeforeLeaving();
+  const arrived = { isSending: false, refused: [], incomplete: [] };
+  assert.deepEqual(await valueAtLast(async () => now(), arrived), arrived);
+});
+
 type Window = Awaited<ReturnType<typeof openWindow>> & { readonly close: () => void };
 interface Step {
   readonly window: number;

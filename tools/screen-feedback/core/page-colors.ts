@@ -94,7 +94,8 @@ export function over(color: string, ground: string): string {
 export const meanOf = ([first = white, ...others]: readonly string[]): string =>
   others.reduce((mean, next, at) => mix(mean, over(next, white), 1 / (at + 2)), over(first, white));
 
-const surfaces: Readonly<Record<Scheme, Readonly<Record<string, number>>>> = {
+type Surface = "paint" | "lit" | "deep" | "slot" | "cap" | "capLit" | "capDown" | "field";
+const surfaces: Readonly<Record<Scheme, Readonly<Record<Surface, number>>>> = {
   dark: {
     paint: 0.035,
     lit: 0.055,
@@ -134,9 +135,8 @@ export function colorsFrom({ ground, text, accent, onAccent, count }: Wanted, ow
       name,
       readable(lighter(base, by), [pole], forText + 0.5),
     ]),
-  );
-  const { paint = base, lit = base, deep = base, slot = base, field = base } = on;
-  const { cap = base, capLit = base, capDown = base } = on;
+  ) as Record<Surface, string>;
+  const { paint, lit, deep, slot, field, cap, capLit, capDown } = on;
   const grounds = Object.values(on);
 
   const words = readable(text ?? pole, grounds);

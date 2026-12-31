@@ -56,3 +56,18 @@ test("undo does not bring back a detail that was left out after the step", () =>
   assert.equal(hasMark(cleared), false);
   assert.deepEqual(withSameLeftOut(marked, cleared), marked);
 });
+
+test("what only one of several snapshots holds is among the details of the comment", () => {
+  const error = { at: at(1), message: "Failed" };
+  const failed = { at: at(2), method: "GET", url: "https://example.org/bays", status: 500 };
+  const details = { pageErrors: [error], failedRequests: [failed] } as unknown as Details;
+  for (const [former, latter] of [
+    [details, {}],
+    [{}, details],
+  ] as const) {
+    const first31 = { target: { ...target(31), state: snapshot(40, former) } };
+    const second32 = { target: { ...target(32), state: snapshot(41, latter) } };
+    const both = withMark(withMark(undefined, first31, joining), second32, joining);
+    assert.deepEqual(detailsOf(both), details);
+  }
+});
