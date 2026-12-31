@@ -31,14 +31,9 @@ test("without the value of the person, that of the repository holds", () => {
 test("where a window stands is merged field by field, and a field that cannot be is passed over", () => {
   const given = {
     repository: {
-      windows: {
-        panel: { place: "left", sideWidth: 30 },
-        files: { place: "top-left" },
-      },
+      windows: { panel: { place: "left", sideWidth: 30 }, files: { place: "top-left" } },
     },
-    person: {
-      windows: { panel: { place: "loose", x: 20.5, y: -1 }, comments: "left" },
-    },
+    person: { windows: { panel: { place: "loose", x: 20.5, y: -1 }, comments: "left" } },
   };
   assert.deepEqual(resolve(given).windows, {
     panel: { place: "loose", x: 20.5, sideWidth: 30 },
@@ -53,18 +48,12 @@ test("where a window stands is merged field by field, and a field that cannot be
 });
 
 test("setting a part of a window keeps the rest of it, and all other windows", () => {
-  const before = withValue({ font: "page" }, "windows.panel", {
-    place: "left",
-    isFolded: true,
-  });
+  const before = withValue({ font: "page" }, "windows.panel", { place: "left", isFolded: true });
   const both = withValue(before, "windows.files", { place: "top-left" });
   const next = withValue(both, "windows.panel", { place: "right" });
   assert.deepEqual(next, {
     font: "page",
-    windows: {
-      panel: { place: "right", isFolded: true },
-      files: { place: "top-left" },
-    },
+    windows: { panel: { place: "right", isFolded: true }, files: { place: "top-left" } },
   });
   assert.deepEqual(withValue(next, "windows.panel", undefined), {
     font: "page",
@@ -73,18 +62,13 @@ test("setting a part of a window keeps the rest of it, and all other windows", (
 });
 
 test("what is written in a command is read as the value that the rule wants", () => {
-  assert.deepEqual(readWritten("windows.panel.isFolded", "true").value, {
-    isFolded: true,
-  });
+  assert.deepEqual(readWritten("windows.panel.isFolded", "true").value, { isFolded: true });
   assert.deepEqual(readWritten("windows.panel.x", "20.5").value, { x: 20.5 });
   assert.deepEqual(readWritten("windows.panel.place", "7"), {
     name: "windows.panel",
     value: { place: "7" },
   });
-  assert.deepEqual(readWritten("textSize", "120"), {
-    name: "textSize",
-    value: 120,
-  });
+  assert.deepEqual(readWritten("textSize", "120"), { name: "textSize", value: 120 });
 });
 
 test("every window shows what the person sets, and after putting back what the repository says", async () => {

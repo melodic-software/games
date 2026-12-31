@@ -242,9 +242,7 @@ export function watchPageStyle(changed: () => void, { tool, signal }: Watched): 
     attributes: true,
     characterData: true,
   });
-  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", soon, {
-    signal,
-  });
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", soon, { signal });
   for (const type of ["transitionend", "change", "resize"]) {
     addEventListener(type, soon, { capture: true, passive: true, signal });
   }

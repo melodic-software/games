@@ -478,9 +478,7 @@ if (import.meta.main) {
     process.disconnect?.();
   };
   try {
-    await runProcess(storeIn(process.argv[2] ?? ""), {
-      started: () => tell("ready"),
-    });
+    await runProcess(storeIn(process.argv[2] ?? ""), { started: () => tell("ready") });
   } catch (error) {
     if (!(error instanceof StoreInUse)) {
       throw error;

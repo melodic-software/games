@@ -123,14 +123,8 @@ export function withValue(given: Given, name: string, value: unknown): Given {
     return value === undefined ? others : { ...others, [name]: value };
   }
   const { [window]: before, ...others } = windowsOf(given);
-  const next = {
-    ...(hasFields(before) && before),
-    ...(hasFields(value) && value),
-  };
-  return {
-    ...given,
-    windows: value === undefined ? others : { ...others, [window]: next },
-  };
+  const next = { ...(hasFields(before) && before), ...(hasFields(value) && value) };
+  return { ...given, windows: value === undefined ? others : { ...others, [window]: next } };
 }
 
 function placementsIn(given: GivenBy): Settings["windows"] {
@@ -156,12 +150,7 @@ export function resolve(given: GivenBy): Settings {
       layer ? given[layer]?.[name] : rule.default;
     const from = lastOf(name, layers);
     const without = lastOf(name, ["repository"]);
-    return {
-      name,
-      now: saidBy(from),
-      from: from ?? "default",
-      without: saidBy(without),
-    };
+    return { name, now: saidBy(from), from: from ?? "default", without: saidBy(without) };
   });
   const each = (pick: (one: (typeof all)[number]) => unknown): unknown =>
     Object.fromEntries(all.map((one) => [one.name, pick(one)]));

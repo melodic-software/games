@@ -221,11 +221,7 @@ function setOf(name: string | undefined, text: string | undefined, layer = "pers
       `Say what to set: set textSize 120. --in is one of: ${layers.join(", ")}.`,
     );
   }
-  return {
-    word: "set",
-    in: known,
-    ...(text === undefined ? { name } : readWritten(name, text)),
-  };
+  return { word: "set", in: known, ...(text === undefined ? { name } : readWritten(name, text)) };
 }
 
 async function explainRequest(source: string | undefined, page?: string): Promise<Request> {
@@ -353,10 +349,7 @@ async function run(store: Store, request: Request): Promise<Response> {
   const elsewhere = await openSessions();
   return {
     exitCode: exitCodes.refused,
-    answer: {
-      refused: "No session is open here. Open a page first.",
-      openElsewhere: elsewhere,
-    },
+    answer: { refused: "No session is open here. Open a page first.", openElsewhere: elsewhere },
   };
 }
 

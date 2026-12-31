@@ -60,10 +60,7 @@ export function workingCopyOf({ folder }: Store, callerFolder: string): string {
   return existsSync(about) ? readFileSync(about, "utf8") : rootOf(callerFolder);
 }
 
-export function knownStores(): {
-  readonly store: Store;
-  readonly about: string;
-}[] {
+export function knownStores(): { readonly store: Store; readonly about: string }[] {
   if (!existsSync(allStores())) {
     return [];
   }

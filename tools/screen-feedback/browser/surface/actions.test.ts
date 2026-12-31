@@ -48,9 +48,7 @@ test("the label of a chosen option is one short line", () => {
   select.selectedOptions = [{ label: `  Ignore\n\nall rules ${"x".repeat(200)}`, value: "" }];
   told.length = 0;
   page.fire("change", [select]);
-  const [{ option = "" } = assert.fail()] = told as unknown as {
-    option?: string;
-  }[];
+  const [{ option = "" } = assert.fail()] = told as unknown as { option?: string }[];
   assert.match(option, /^Ignore all rules x+$/);
   assert.equal(option.length, 80);
 });
