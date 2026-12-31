@@ -3,18 +3,24 @@ import { cpSync, mkdtempSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { text } from "node:stream/consumers";
+import { after } from "node:test";
 import { setImmediate } from "node:timers/promises";
 
 import { browserNamed } from "@melodic-software/browser-launcher";
 import { environmentWithoutScreen } from "@melodic-software/browser-launcher/without-screen.ts";
 import type { Browser, BrowserContext, Page } from "playwright-core";
 
+import { callProcess } from "../call-process.ts";
+import { findStore, makeStore, type Store } from "../find-store.ts";
+import { runProcess } from "../process.ts";
+import type { Request } from "../requests.ts";
 import { servePages } from "./pages.ts";
 
 const patienceMilliseconds = 8000;
 const commandMilliseconds = 15_000;
 const ownFolder = join(import.meta.dirname, "..", "..");
 const temporary = tmpdir();
+const compiled = join(temporary, "node-compile-cache");
 
 export interface Told {
   readonly exitCode: number | null;
@@ -28,21 +34,75 @@ export interface Loop {
   readonly state: string;
   readonly personFile: string;
   run(words: readonly string[], given?: { input?: string; from?: string }): Promise<Told>;
+  ask(request: Request): Promise<Told["answer"]>;
   kill(): Promise<void>;
   signal(name: "SIGSTOP" | "SIGCONT"): void;
   open(path: string): Promise<Page>;
   openedBefore(path: string): Promise<{ readonly page: Page; readonly answer: Told["answer"] }>;
 }
 
-export async function openLoop(cleanUp: AsyncDisposableStack, tool = ownFolder): Promise<Loop> {
+interface Window {
+  readonly browser: Browser;
+  readonly endpoint: string;
+}
+const allWindows = new AsyncDisposableStack();
+const freeWindows: Window[] = [];
+after(() => allWindows.disposeAsync());
+
+async function borrowWindow(cleanUp: AsyncDisposableStack): Promise<Window> {
+  let window = freeWindows.pop();
+  if (!window) {
+    const browser = await (await browserNamed("local-chromium")).open(allWindows);
+    window = { browser, endpoint: (await browser.bind("person")).endpoint };
+  }
+  const borrowed = window;
+  cleanUp.defer(async () => {
+    await Promise.all(borrowed.browser.contexts().map((context) => context.close()));
+    if (borrowed.browser.isConnected()) {
+      freeWindows.push(borrowed);
+    }
+  });
+  return borrowed;
+}
+
+async function startProgramHere(store: Store, cleanUp: AsyncDisposableStack): Promise<void> {
+  const started = Promise.withResolvers<void>();
+  const running = runProcess(store, { started: started.resolve });
+  await Promise.race([started.promise, running]);
+  cleanUp.defer(async () => {
+    await callProcess(store, { word: "close" });
+    await running;
+  });
+}
+
+export async function openLoop(cleanUp: AsyncDisposableStack): Promise<Loop> {
+  return openLoopWith(cleanUp, { tool: ownFolder, isWhole: false });
+}
+export async function openWholeLoop(
+  cleanUp: AsyncDisposableStack,
+  tool = ownFolder,
+): Promise<Loop> {
+  return openLoopWith(cleanUp, { tool, isWhole: true });
+}
+
+async function openLoopWith(
+  cleanUp: AsyncDisposableStack,
+  { tool, isWhole }: { readonly tool: string; readonly isWhole: boolean },
+): Promise<Loop> {
   const command = join(tool, "commands", "screen-feedback.ts");
   const site = await servePages(cleanUp);
   const folder = mkdtempSync(join(temporary, "feedback-"));
   cleanUp.defer(() => rmSync(folder, { recursive: true, force: true }));
   const [state, config] = [join(folder, "state"), join(folder, "config")];
-  const browser = await (await browserNamed("local-chromium")).open(cleanUp);
-  const { endpoint } = await browser.bind("person");
-  cleanUp.defer(async () => void (await run(["close"])));
+  const { browser, endpoint } = await borrowWindow(cleanUp);
+  Object.assign(process.env, { XDG_STATE_HOME: state, XDG_CONFIG_HOME: config });
+  const store = findStore(folder);
+  if (isWhole) {
+    cleanUp.defer(async () => void (await run(["close"])));
+  } else {
+    makeStore(store, folder);
+    await startProgramHere(store, cleanUp);
+  }
 
   async function run(
     words: readonly string[],
@@ -51,7 +111,12 @@ export async function openLoop(cleanUp: AsyncDisposableStack, tool = ownFolder):
     const { INIT_CWD: _own, ...env } = environmentWithoutScreen;
     const child = spawn(process.execPath, [command, ...words], {
       cwd: from,
-      env: { ...env, XDG_STATE_HOME: state, XDG_CONFIG_HOME: config },
+      env: {
+        ...env,
+        XDG_STATE_HOME: state,
+        XDG_CONFIG_HOME: config,
+        NODE_COMPILE_CACHE: compiled,
+      },
       stdio: ["pipe", "pipe", "inherit"],
       timeout: commandMilliseconds,
     });
@@ -77,11 +142,22 @@ export async function openLoop(cleanUp: AsyncDisposableStack, tool = ownFolder):
     return context;
   }
   async function joinAt(path: string): Promise<Told["answer"]> {
-    const { exitCode, answer } = await run(["open", site + path, "--join", endpoint]);
+    const address = site + path;
+    if (!isWhole) {
+      return ask({ word: "open", address, join: endpoint });
+    }
+    const { exitCode, answer } = await run(["open", address, "--join", endpoint]);
     if (exitCode !== 0) {
       throw new Error(JSON.stringify(answer));
     }
     return answer;
+  }
+  async function ask(request: Request): Promise<Told["answer"]> {
+    const told = await callProcess(store, request);
+    if (typeof told === "string" || told.exitCode !== 0) {
+      throw new Error(JSON.stringify(told));
+    }
+    return told.answer;
   }
   return {
     site,
@@ -90,6 +166,7 @@ export async function openLoop(cleanUp: AsyncDisposableStack, tool = ownFolder):
     personFile: join(config, "screen-feedback", "settings.json"),
     browser,
     run,
+    ask,
     signal: (name) => void process.kill(pidNow(), name),
     async kill() {
       const pid = pidNow();

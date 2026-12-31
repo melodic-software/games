@@ -5,7 +5,7 @@ import { findNewestChromium } from "@melodic-software/browser-launcher/newest-ch
 import type { Page } from "playwright-core";
 
 import { limits } from "../core/limits.ts";
-import { openLoop } from "./fixtures/loop.ts";
+import { openLoop, openWholeLoop } from "./fixtures/loop.ts";
 import { type Person, personAt } from "./fixtures/person.ts";
 import { heardBy } from "./fixtures/places.ts";
 
@@ -87,7 +87,7 @@ const rewrite = (page: Page, isClosed: boolean): Promise<void> =>
 
 test("a page that writes itself anew keeps the tool and the words", inBrowser, async () => {
   await using cleanUp = new AsyncDisposableStack();
-  const { open, run, kill } = await openLoop(cleanUp);
+  const { open, run, kill } = await openWholeLoop(cleanUp);
   const page = await open("/page");
   await (await personAt(page)).press("Say what you want");
   await page.keyboard.type("One");
@@ -228,7 +228,7 @@ test("a press that began in the tool marks nothing", inBrowser, async () => {
 
 test("what is written while nobody can keep it is not lost", inBrowser, async () => {
   await using cleanUp = new AsyncDisposableStack();
-  const { open, run, kill } = await openLoop(cleanUp);
+  const { open, run, kill } = await openWholeLoop(cleanUp);
   const page = await open("/page");
   const person = await personAt(page);
   const isHeld = (): Promise<boolean> =>
@@ -265,7 +265,7 @@ test("what is written while nobody can keep it is not lost", inBrowser, async ()
 
 test("a program that slept keeps what was written meanwhile", inBrowser, async () => {
   await using cleanUp = new AsyncDisposableStack();
-  const { open, run, signal } = await openLoop(cleanUp);
+  const { open, run, signal } = await openWholeLoop(cleanUp);
   const person = await personAt(await open("/page"));
   await person.press("Say what you want");
   signal("SIGSTOP");

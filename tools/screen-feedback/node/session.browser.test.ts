@@ -11,7 +11,7 @@ import { findNewestChromium } from "@melodic-software/browser-launcher/newest-ch
 
 import { callProcess } from "./call-process.ts";
 import { storeIn } from "./find-store.ts";
-import { openLoop } from "./fixtures/loop.ts";
+import { openLoop, openWholeLoop } from "./fixtures/loop.ts";
 import { servePages } from "./fixtures/pages.ts";
 import { type Person, personAt } from "./fixtures/person.ts";
 import { runProcess } from "./process.ts";
@@ -33,7 +33,7 @@ async function sendAll(person: Person): Promise<void> {
 
 test("a session that was killed at any step goes on with the next open", inBrowser, async () => {
   await using cleanUp = new AsyncDisposableStack();
-  const { open, run, kill } = await openLoop(cleanUp);
+  const { open, run, kill } = await openWholeLoop(cleanUp);
   const goOn = async (): Promise<{
     person: Person;
     unfinished: { comment: string }[];
@@ -186,6 +186,9 @@ test("the session ends some time after its last page was closed", inBrowser, asy
   cleanUp.defer(async () => void (await callProcess(store, { word: "close" })));
   const [page] = browser.contexts().flatMap((context) => context.pages());
   await page?.close();
-  const isOver = await Promise.race([running.then(() => true), setTimeout(10_000, false)]);
+  const isOver = await Promise.race([
+    running.then(() => true),
+    setTimeout(10_000, false, { ref: false }),
+  ]);
   assert.equal(isOver, true);
 });
