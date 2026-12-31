@@ -100,6 +100,32 @@ suite("a shape belongs to what it surrounds", { concurrency: 2 }, () => {
     );
   });
 
+  test(
+    "just inside the edge of a card it is about the card, not its parts",
+    inBrowser,
+    async () => {
+      await using cleanUp = new AsyncDisposableStack();
+      const { page, person, ask } = await stageWith(
+        cleanUp,
+        `<section id="card" style="width: 300px; padding: 30px; border: 1px solid">
+        <h2>Bay 1</h2><p>Free until noon</p>
+      </section>`,
+      );
+      const { left, top, right, bottom } = await boxOf(page, ["#card"]);
+      await useTool(page, person, "Point");
+      const corners = [
+        { x: left + 6, y: top + 6 },
+        { x: right - 6, y: bottom - 6 },
+      ];
+      await byMouse(page, corners, nowhere);
+      await person.sees("Bay 1 Free until noon");
+      await person.write("Wider");
+      await page.keyboard.press("Control+Enter");
+      const [{ comments }] = (await ask({ word: "listen" })).batches;
+      assert.equal(comments[0].about, 'a rectangle around #card, "[Bay 1 Free until noon]"');
+    },
+  );
+
   test("it belongs to the page when it surrounds nothing", inBrowser, async () => {
     await using cleanUp = new AsyncDisposableStack();
     const { page, person, ask } = await stageWith(cleanUp, orders);
