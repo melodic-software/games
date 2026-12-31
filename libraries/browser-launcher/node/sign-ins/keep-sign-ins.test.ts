@@ -433,7 +433,7 @@ test("databases of more than 5 MB go, the rest of the site stays, and the person
         async ({ name, isRandom }) => {
           const block = () =>
             isRandom
-              ? [...crypto.getRandomValues(new Uint8Array(50_000))].map((one) => one % 10).join("")
+              ? btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(37_500))))
               : "x".repeat(50_000);
           const text = Array.from({ length: 300 }, block).join("");
           await new Promise<void>((done) => {
