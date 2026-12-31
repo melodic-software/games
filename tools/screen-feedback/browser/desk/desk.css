@@ -222,9 +222,13 @@
 .desk:not([data-folded]) .name {
   flex-basis: 100%;
 }
+/* Why: the name has the width of what it says, so without room for it the keys go below. */
+.desk[data-folded] .name {
+  flex-basis: auto;
+}
 .desk[data-folded] .presence {
   flex: none;
-  max-width: 17em;
+  max-width: min(17em, 100%);
 }
 .presence-says > * {
   text-overflow: ellipsis;
@@ -381,6 +385,10 @@
     max-height: 60vh;
     border-radius: var(--round-panel, calc(0.5 * var(--u))) var(--round-panel, calc(0.5 * var(--u)))
       0 0;
+  }
+  /* Why: next to the name there is room in some states only, and the keys would jump with each other one. */
+  .desk[data-folded] .name {
+    flex-basis: 100%;
   }
   .desk:has(.settings:not([hidden])) {
     max-height: calc(100vh - 24px);

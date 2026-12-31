@@ -8,11 +8,11 @@ import { setTimeout } from "node:timers/promises";
 
 import { browserNamed } from "@melodic-software/browser-launcher";
 import { findNewestChromium } from "@melodic-software/browser-launcher/newest-chromium.ts";
-import type { Page } from "playwright-core";
 
 import { callProcess } from "./call-process.ts";
 import { storeIn } from "./find-store.ts";
 import { openLoop, openWholeLoop } from "./fixtures/loop.ts";
+import { minutesPass } from "./fixtures/minutes-pass.ts";
 import { servePages } from "./fixtures/pages.ts";
 import { type Person, personAt } from "./fixtures/person.ts";
 import { runProcess } from "./process.ts";
@@ -25,15 +25,6 @@ const inBrowser = {
 async function say(person: Person, words: string): Promise<void> {
   await person.press("Say what you want");
   await person.write(words);
-}
-async function minutesPass(page: Page, minutes: number): Promise<void> {
-  const browser = await page.context().newCDPSession(page);
-  const isOver = new Promise((resolve) => {
-    browser.once("Emulation.virtualTimeBudgetExpired", resolve);
-  });
-  const budget = minutes * 60_000;
-  await browser.send("Emulation.setVirtualTimePolicy", { policy: "advance", budget });
-  await isOver;
 }
 async function sendAll(person: Person): Promise<void> {
   await person.sees("Send all");
