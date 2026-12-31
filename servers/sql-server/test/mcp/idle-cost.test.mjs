@@ -7,9 +7,9 @@ import { PassThrough } from "node:stream";
 import { after, describe, it } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-import { createFakeClock } from "../../src/adapters/clock/fake.mjs";
-import { createFakeDriver } from "../../src/adapters/driver/fake.mjs";
-import { main } from "../../src/main.mjs";
+import { createFakeClock } from "../../src/adapters/clock/fake.ts";
+import { createFakeDriver } from "../../src/adapters/driver/fake.ts";
+import { main } from "../../src/main.ts";
 import { call, until } from "./stack.mjs";
 
 const PACKAGE_ROOT = fileURLToPath(new URL("../../", import.meta.url));
@@ -109,7 +109,7 @@ describe("an idle registration", () => {
       [
         "--import",
         pathToFileURL(join(PACKAGE_ROOT, "test", "fixtures", "resolve-recorder.mjs")).href,
-        join(PACKAGE_ROOT, "src", "main.mjs"),
+        join(PACKAGE_ROOT, "src", "main.ts"),
         ...ARGV,
       ],
       {
@@ -128,7 +128,7 @@ describe("an idle registration", () => {
     assert.equal(await new Promise((resolve) => child.on("exit", resolve)), 0);
     const resolved = readFileSync(log, "utf8").split("\n").filter(Boolean);
     assert.ok(
-      resolved.some((specifier) => specifier.endsWith("main.mjs")),
+      resolved.some((specifier) => specifier.endsWith("main.ts")),
       "the recorder saw the server load",
     );
     assert.deepEqual(

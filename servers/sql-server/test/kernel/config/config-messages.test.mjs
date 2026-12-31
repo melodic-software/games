@@ -5,9 +5,9 @@ import { join } from "node:path";
 import { PassThrough } from "node:stream";
 import { after, describe, it } from "node:test";
 
-import { loadConfig } from "#src/adapters/config/file.mjs";
-import { ConfigError } from "#src/kernel/config/model.mjs";
-import { main } from "#src/main.mjs";
+import { loadConfig } from "#src/adapters/config/file.ts";
+import { ConfigError } from "#src/kernel/config/model.ts";
+import { main } from "#src/main.ts";
 
 import { parse } from "../../support/config-schema.mjs";
 import { READER, WRITER } from "../../support/logins.mjs";

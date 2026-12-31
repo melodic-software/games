@@ -10,8 +10,8 @@ import {
   findUnknownTools,
 } from "@melodic-software/mcp-skills";
 
-import { REFUSALS } from "../../src/kernel/policy/refusals.mjs";
-import { createServer } from "../../src/main.mjs";
+import { REFUSALS } from "../../src/kernel/policy/refusals.ts";
+import { createServer } from "../../src/main.ts";
 import { defaultNumbersIn } from "../support/default-numbers.mjs";
 
 const packageRoot = join(import.meta.dirname, "..", "..");

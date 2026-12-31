@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { createFakeAuditSink } from "#src/adapters/audit/fake.mjs";
-import { GUARD_REFUSALS } from "#src/features/write/sql.mjs";
-import { WRITE_TOOLS, writeOperations } from "#src/features/write/tools.mjs";
-import { OutcomeError } from "#src/kernel/policy/outcomes.mjs";
-import { DriverError } from "#src/kernel/session/driver-error.mjs";
+import { createFakeAuditSink } from "#src/adapters/audit/fake.ts";
+import { GUARD_REFUSALS } from "#src/features/write/sql.ts";
+import { WRITE_TOOLS, writeOperations } from "#src/features/write/tools.ts";
+import { OutcomeError } from "#src/kernel/policy/outcomes.ts";
+import { DriverError } from "#src/kernel/session/driver-error.ts";
 
 import { call, stack } from "../../mcp/stack.mjs";
 

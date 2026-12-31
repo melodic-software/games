@@ -1,6 +1,6 @@
 import { findDefaultNumbers } from "@melodic-software/mcp-skills";
 
-import * as defaults from "../../src/kernel/config/defaults.mjs";
+import * as defaults from "../../src/kernel/config/defaults.ts";
 
 export const defaultNumbers = Object.values(defaults)
   .flatMap((value) =>

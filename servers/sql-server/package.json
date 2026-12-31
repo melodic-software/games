@@ -9,23 +9,36 @@
     "node": ">=24.0.0"
   },
   "files": [
-    "src",
+    "dist",
     "skills",
     "schemas",
     "reference",
     "README.md"
   ],
   "bin": {
-    "sql-server-mcp": "./src/main.mjs"
+    "sql-server-mcp": "./dist/main.js"
   },
   "exports": {
-    ".": "./src/main.mjs",
-    "./descriptor": "./src/descriptor.mjs",
-    "./server": "./src/mcp/server.mjs",
-    "./launch-args": "./src/mcp/launch-args.mjs",
+    ".": {
+      "types": "./dist/main.d.ts",
+      "import": "./dist/main.js"
+    },
+    "./descriptor": {
+      "types": "./dist/descriptor.d.ts",
+      "import": "./dist/descriptor.js"
+    },
+    "./server": {
+      "types": "./dist/mcp/server.d.ts",
+      "import": "./dist/mcp/server.js"
+    },
+    "./launch-args": {
+      "types": "./dist/mcp/launch-args.d.ts",
+      "import": "./dist/mcp/launch-args.js"
+    },
     "./package.json": "./package.json"
   },
   "imports": {
+    "#dist/*": "./dist/*",
     "#src/*": "./src/*",
     "#schemas/*": "./schemas/*",
     "#reference/*": "./reference/*",
@@ -34,6 +47,7 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc --noEmit -p tsconfig.test.json",
+    "pretest": "npm run build",
     "test": "node --test 'test/**/*.test.mjs'",
     "test:integration": "node integration/read-path.mjs",
     "test:integration:setup": "node integration/setup-connect.mjs"

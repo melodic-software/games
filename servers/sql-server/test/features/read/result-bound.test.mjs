@@ -2,9 +2,9 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 
-import { createFakeDriver } from "#src/adapters/driver/fake.mjs";
-import { bindRegistration } from "#src/kernel/config/registration.mjs";
-import { createServer, createTediousExecutor } from "#src/main.mjs";
+import { createFakeDriver } from "#src/adapters/driver/fake.ts";
+import { bindRegistration } from "#src/kernel/config/registration.ts";
+import { createServer, createTediousExecutor } from "#src/main.ts";
 
 import { call } from "../../mcp/stack.mjs";
 

@@ -5,10 +5,10 @@ import { join } from "node:path";
 import { PassThrough } from "node:stream";
 import { after, describe, it } from "node:test";
 
-import { systemClock } from "../../src/adapters/clock/system.mjs";
-import { createFakeDriver } from "../../src/adapters/driver/fake.mjs";
-import { DriverError } from "../../src/kernel/session/driver-error.mjs";
-import { fatalLine, main } from "../../src/main.mjs";
+import { systemClock } from "../../src/adapters/clock/system.ts";
+import { createFakeDriver } from "../../src/adapters/driver/fake.ts";
+import { DriverError } from "../../src/kernel/session/driver-error.ts";
+import { fatalLine, main } from "../../src/main.ts";
 import { byCodeUnit } from "../support/by-code-unit.mjs";
 import { call, until } from "./stack.mjs";
 

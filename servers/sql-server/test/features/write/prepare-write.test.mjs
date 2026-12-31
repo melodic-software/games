@@ -3,8 +3,8 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { checkWriteStatement, prepareWrite } from "#src/features/write/statement.mjs";
-import { tokenize } from "#src/kernel/policy/statement.mjs";
+import { checkWriteStatement, prepareWrite } from "#src/features/write/statement.ts";
+import { tokenize } from "#src/kernel/policy/statement.ts";
 
 const MERGE_THREE_ACTIONS =
   "MERGE INTO t USING (SELECT id, v FROM s) AS src ON t.id = src.id " +

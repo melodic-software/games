@@ -22,7 +22,7 @@ export interface BindOptions {
 
 export interface BindReloadOptions extends BindOptions {
   readonly previous?: ReadonlyMap<string, EnvironmentBinding>;
-  readonly closed?: ReadonlySet<string>;
+  readonly closed?: ReadonlySet<string> | ReadonlyMap<string, unknown>;
 }
 
 export const processLimits = (

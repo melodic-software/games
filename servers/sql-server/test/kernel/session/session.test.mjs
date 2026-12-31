@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { DriverError } from "#src/kernel/session/driver-error.mjs";
-import { guardBatch, TRANCOUNT_CHECK } from "#src/kernel/session/session.mjs";
+import { DriverError } from "#src/kernel/session/driver-error.ts";
+import { guardBatch, TRANCOUNT_CHECK } from "#src/kernel/session/session.ts";
 
 import { bind, closed, flush, harness, requests, track } from "./harness.mjs";
 

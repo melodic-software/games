@@ -5,24 +5,24 @@ import { parseArgs } from "node:util";
 
 import { createRegistrar, RegistrarError } from "@melodic-software/harness-registrar";
 
-import { AUDIT_HOME, createJsonlAuditSink } from "#src/adapters/audit/jsonl.mjs";
+import { AUDIT_HOME, createJsonlAuditSink } from "#dist/adapters/audit/jsonl.js";
 import {
   loadConfig,
   projectDirOf,
   RELOAD_STATE_FILE,
   resolveProjectRoot,
   resolveStateDir,
-} from "#src/adapters/config/file.mjs";
-import { describeCommandRef } from "#src/adapters/secret/command.mjs";
-import { createEnvSecretProvider } from "#src/adapters/secret/env.mjs";
-import { createWindowsAcl } from "#src/adapters/secret/windows-acl.mjs";
-import { STATS_HOME } from "#src/adapters/stats/jsonl.mjs";
-import { SECRET_CACHE_ACL_TIMEOUT_MS } from "#src/kernel/config/defaults.mjs";
-import { describeEnvironment } from "#src/kernel/config/describe.mjs";
-import { mergeDefaults } from "#src/kernel/config/merge.mjs";
-import { ConfigError } from "#src/kernel/config/model.mjs";
-import { bindRegistration } from "#src/kernel/config/registration.mjs";
-import { resolveFences } from "#src/kernel/policy/project-fence.mjs";
+} from "#dist/adapters/config/file.js";
+import { describeCommandRef } from "#dist/adapters/secret/command.js";
+import { createEnvSecretProvider } from "#dist/adapters/secret/env.js";
+import { createWindowsAcl } from "#dist/adapters/secret/windows-acl.js";
+import { STATS_HOME } from "#dist/adapters/stats/jsonl.js";
+import { SECRET_CACHE_ACL_TIMEOUT_MS } from "#dist/kernel/config/defaults.js";
+import { describeEnvironment } from "#dist/kernel/config/describe.js";
+import { mergeDefaults } from "#dist/kernel/config/merge.js";
+import { ConfigError } from "#dist/kernel/config/model.js";
+import { bindRegistration } from "#dist/kernel/config/registration.js";
+import { resolveFences } from "#dist/kernel/policy/project-fence.js";
 
 import {
   applyRequest,
