@@ -40,12 +40,7 @@ test("a history that is read in elsewhere gives the same requests and answers", 
       title: "Layout of the parcel page",
       isFinished: true,
       answers: [
-        {
-          ask: "layout",
-          answer: "cards",
-          words: "With the late parcels first.",
-          comments: ["c4"],
-        },
+        { ask: "layout", answer: "cards", words: "With the late parcels first.", comments: ["c4"] },
         { value: "gap", isSkipped: true },
       ],
     },

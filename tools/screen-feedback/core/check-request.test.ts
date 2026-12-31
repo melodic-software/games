@@ -48,9 +48,7 @@ test("a suggestion is an option of its question", () => {
   finds(
     "choose",
     { [`${ask}.suggest.answer`]: "grid" },
-    {
-      [`${ask}.suggest.answer`]: "table, cards, board",
-    },
+    { [`${ask}.suggest.answer`]: "table, cards, board" },
   );
   const suggest = suggesting(["calm", "slow"]);
   finds("choose", { [ask]: { ...asks.some, suggest } }, { [`${ask}.suggest.answer[1]`]: ids });
@@ -86,9 +84,7 @@ test("a value has a range, and starts with a setting that it can have", () => {
   finds(
     "choose",
     { "values.layout.start": "grid" },
-    {
-      "values.layout.start": "table, cards, board",
-    },
+    { "values.layout.start": "table, cards, board" },
   );
 });
 

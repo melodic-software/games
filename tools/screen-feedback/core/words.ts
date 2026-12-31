@@ -17,8 +17,5 @@ export function wordsOf(item: Answer | Item): string {
 export function withWords<Item extends Comment | Reply>(item: Item, value: string): Item {
   const purpose = item.motivation;
   const others = (item.body as readonly Part[]).filter((part) => !isWords(part));
-  return {
-    ...item,
-    body: [{ type: "TextualBody", purpose, value }, ...others],
-  };
+  return { ...item, body: [{ type: "TextualBody", purpose, value }, ...others] };
 }

@@ -19,24 +19,14 @@ export type Request =
   | { readonly word: "ask"; readonly request: FeedbackRequest; readonly page?: string }
   | { readonly word: "comments"; readonly comment?: string }
   | { readonly word: "settings"; readonly name?: string }
-  | {
-      readonly word: "set";
-      readonly name: string;
-      readonly value?: unknown;
-      readonly in: Layer;
-    }
+  | { readonly word: "set"; readonly name: string; readonly value?: unknown; readonly in: Layer }
   | { readonly word: "changed" }
   | { readonly word: "export"; readonly to: string }
   | { readonly word: "import"; readonly from: string }
   | { readonly word: "clear" }
   | { readonly word: "close" };
 
-export const exitCodes = {
-  done: 0,
-  refused: 1,
-  wrongRequest: 2,
-  missingHere: 3,
-} as const;
+export const exitCodes = { done: 0, refused: 1, wrongRequest: 2, missingHere: 3 } as const;
 
 export interface Response {
   readonly exitCode: number;

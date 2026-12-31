@@ -155,11 +155,7 @@ export function forAgent(
     const request = keyOf(target[0]);
     return status === "withdrawn"
       ? { request, withdrawn: true }
-      : {
-          request,
-          isFinished: response.isFinished,
-          answers: response.answers.map(tellAnswer),
-        };
+      : { request, isFinished: response.isFinished, answers: response.answers.map(tellAnswer) };
   }
   function tellQuestion(item: Reply) {
     const { target, "sf:step": step, "sf:status": status } = item;
@@ -195,11 +191,7 @@ export function forAgent(
   function tellBatch({ id, items }: WaitingBatch) {
     const responses = items.filter(isToRequest).map(tellToRequest);
     const comments = items.filter(hasBody).filter((item) => !isToRequest(item));
-    return {
-      id,
-      comments: comments.map(tellItem),
-      ...(responses.length > 0 && { responses }),
-    };
+    return { id, comments: comments.map(tellItem), ...(responses.length > 0 && { responses }) };
   }
 
   return {
