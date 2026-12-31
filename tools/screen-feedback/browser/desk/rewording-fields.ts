@@ -20,6 +20,11 @@ export function rewordingFields(drafts: Drafts, enter: (isToSend: boolean) => vo
   const rows = new Map<string, Row>();
   let opened: string | undefined;
   const node = make("div", { class: "rewordings" });
+  node.addEventListener("mousedown", (event) => {
+    if (event.target instanceof Element && !event.target.closest("button, textarea")) {
+      event.preventDefault();
+    }
+  });
   const key = quietKey(
     { words: word("rewording.suggest"), name: word("rewording.name"), icon: pencil },
     () => {
