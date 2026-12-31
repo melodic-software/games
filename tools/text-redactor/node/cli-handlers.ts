@@ -202,12 +202,9 @@ export async function handleOcrScan(args: readonly string[], rt: CliRuntime): Pr
   if (!ocrProbe.ok) {
     return emitMissing(ocrProbe.failures, Boolean(flags.json), rt);
   }
-  const report = await rt.makeOcrPort(policy).scanMedia({
-    inputPath: flags.in,
-    fps,
-    maxFrames,
-    language: policy.ocr.language,
-  });
+  const report = await rt
+    .makeOcrPort(policy)
+    .scanMedia({ inputPath: flags.in, fps, maxFrames, language: policy.ocr.language });
   if (flags.json) {
     emitJson(rt, report);
   } else {

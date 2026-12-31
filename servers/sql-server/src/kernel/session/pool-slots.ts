@@ -218,11 +218,7 @@ export function createPoolSlots({ clock, log, limits, isClosed }: PoolSlotsOptio
         pools: Object.fromEntries(
           [...pools.values()].map((pool) => [
             pool.key,
-            {
-              open: pool.open,
-              idle: pool.idle.length,
-              waiters: waiters.count(pool),
-            },
+            { open: pool.open, idle: pool.idle.length, waiters: waiters.count(pool) },
           ]),
         ),
         heldPools: heldPools(),

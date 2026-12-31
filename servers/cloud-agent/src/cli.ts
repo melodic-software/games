@@ -341,10 +341,7 @@ async function executeCommand(
   service: CloudAgentService,
   command: string,
   flags: ParsedFlags,
-  context: {
-    readonly io: CliIo;
-    readonly fs?: ConfigFsPort | undefined;
-  },
+  context: { readonly io: CliIo; readonly fs?: ConfigFsPort | undefined },
 ): Promise<unknown> {
   switch (command) {
     case "targets":
@@ -483,10 +480,7 @@ export async function runCli(
       fetchImpl: options.fetchImpl,
     });
 
-    const data = await executeCommand(service, command, flags, {
-      io,
-      fs: options.fs,
-    });
+    const data = await executeCommand(service, command, flags, { io, fs: options.fs });
     io.stdout(`${JSON.stringify(data, null, 2)}\n`);
     return 0;
   } catch (error) {
