@@ -261,7 +261,10 @@ export function openPointer({
       tool !== undefined &&
       event instanceof MouseEvent &&
       (isPressed || isOverOwn({ x: event.clientX, y: event.clientY })),
-    follow(event: Event): void {
+    takesPointer(event: Event): boolean {
+      if (!tool) {
+        return false;
+      }
       if (event instanceof PointerEvent && /^pointer/.test(event.type)) {
         followPointer(event);
       }
@@ -269,6 +272,7 @@ export function openPointer({
       if (event.type !== "pointerdown" && event.cancelable) {
         event.preventDefault();
       }
+      return true;
     },
     noteKey: ({ shiftKey }: KeyboardEvent): void => noteShift(shiftKey),
     press({ key, shiftKey }: KeyboardEvent): void {
