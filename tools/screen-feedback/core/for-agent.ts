@@ -19,6 +19,11 @@ const aboutPlace = {
   gone: "Its place is gone. What was marked is not on the page now.",
 };
 
+const whyNoPicture = {
+  private: "Something private, or a frame, could not be hidden for sure.",
+  late: "The page did not answer in time.",
+} as const;
+
 /**
  * What the commands say of the log. An agent calls a comment by its key. The number and the page
  * are what the person sees and says.
@@ -45,14 +50,20 @@ export function forAgent(
       format,
       path: pathOf(id),
     }));
-    return files.length > 0 && { files };
+    const { "sf:missing": missingFiles } = item;
+    return { ...(files.length > 0 && { files }), ...(missingFiles && { missingFiles }) };
   }
-  // Why: a picture that could not be taken is left out, so what is there says what the person saw.
   function tellSnapshots(comment: Comment) {
     const pictures = snapshotsOf(comment).map(
-      ({ sourceDate, "sf:marked": marked, "sf:unmarked": unmarked, "sf:snapshot": snapshot }) => ({
+      ({
+        sourceDate,
+        "sf:marked": marked,
+        "sf:unmarked": unmarked,
+        "sf:noPicture": why = "late",
+        "sf:snapshot": snapshot,
+      }) => ({
         ...(marked && { marked: pathOf(marked) }),
-        ...(unmarked && { unmarked: pathOf(unmarked) }),
+        ...(unmarked ? { unmarked: pathOf(unmarked) } : { missing: whyNoPicture[why] }),
         at: sourceDate,
         window: snapshot.window,
         ...(snapshot.frame && { frame: snapshot.frame }),

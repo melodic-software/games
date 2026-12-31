@@ -5,6 +5,7 @@ import {
   filesOf,
   newAttachment,
   withAttachment,
+  withMissing,
   withoutFiles,
 } from "../../core/files.ts";
 import type { Comment, Reply, Snapshot } from "../../core/generated/feedback-log.ts";
@@ -24,6 +25,7 @@ interface Given {
   readonly changed: () => void;
 }
 interface OwnDrafts extends Drafts {
+  hearKept(): void;
   mark(made: FrameMark): void;
   moved(moved: MovedMark): boolean;
   adopt(left: LeftBehind): void;
@@ -38,7 +40,6 @@ export function openDrafts(given: Given): OwnDrafts {
   const unstored = new Map<string, UnstoredFile>();
   // Why: a large file or a picture takes a while, and the words must not wait for it.
   const filesWhenSaved = new WeakMap<Comment | Reply, number>();
-  let unreadable = "";
   let draft: Draft | undefined;
   let lastClosed: Draft | undefined;
   let saving: Promise<void> | undefined;
@@ -46,11 +47,12 @@ export function openDrafts(given: Given): OwnDrafts {
   let hasFailed = false;
   let waitsFor: "mark" | "area" | undefined;
   const lastWhere = new Map<string, Where>();
+  let lastKept: Comment | Reply | undefined;
 
   function set(next: Draft | undefined): void {
     if (next?.item.id !== draft?.item.id) {
       waitsFor = undefined;
-      unreadable = "";
+      lastKept = next && kept(next.item.id);
     }
     draft = next;
     dropUnnamed();
@@ -58,7 +60,7 @@ export function openDrafts(given: Given): OwnDrafts {
     changed();
   }
   function tellWriting(): void {
-    session.setWriting(draft && { item: withoutFiles(draft.item, unstored) });
+    session.setWriting(draft && { item: withMissing(draft.item, unstored) });
   }
   const items = (): (Comment | Reply)[] => [...unsaved.values(), ...(draft ? [draft.item] : [])];
   function dropUnnamed(): void {
@@ -69,7 +71,8 @@ export function openDrafts(given: Given): OwnDrafts {
   }
 
   async function saveWords(item: Comment | Reply): Promise<void> {
-    const saved = withoutFiles(item, unstored);
+    // Why: if the page goes away before a file arrives, this is what says so.
+    const saved = withMissing(item, unstored);
     await session.keep(saved);
     filesWhenSaved.set(item, filesOf(saved).length);
     if (saved === item && unsaved.get(item.id) === item) {
@@ -77,28 +80,31 @@ export function openDrafts(given: Given): OwnDrafts {
     }
   }
   async function saveFile(id: string, { name, content }: UnstoredFile): Promise<void> {
-    const file = await readable(content);
+    let why: unknown;
+    const file = await readable(content).catch((error: unknown) => {
+      why = error;
+    });
     const isStored = file
       ? await session.keepFile(id, { name, content: file }).then(() => true, isRefused)
       : false;
     if (!isStored) {
-      leaveOut(id, name);
+      leaveOut(id, why);
       return;
     }
     unstored.delete(id);
     tellWriting();
   }
-  function leaveOut(id: string, name: string): void {
+  function leaveOut(id: string, why: unknown): void {
     unstored.delete(id);
     const gone = { has: (one: string) => one === id };
-    if (items().some((item) => attachmentsOf(item).some((one) => one.id === id))) {
-      unreadable = word("write.unreadable", { name });
-    }
+    const isPrivate = why instanceof Refused && why.about === "private";
+    const without = <One extends Comment | Reply>(item: One): One =>
+      withMissing(item, gone, isPrivate ? "private" : "late");
     for (const item of unsaved.values()) {
-      unsaved.set(item.id, withoutFiles(item, gone));
+      unsaved.set(item.id, without(item));
     }
     if (draft) {
-      set({ ...draft, item: withoutFiles(draft.item, gone) });
+      set({ ...draft, item: without(draft.item) });
     }
   }
   async function saveAllWords(): Promise<void> {
@@ -203,16 +209,30 @@ export function openDrafts(given: Given): OwnDrafts {
       const isAttaching = (draft ? attachmentsOf(draft.item) : []).some(({ id }) =>
         unstored.has(id),
       );
-      if (unsaved.size === 0 && !isAttaching) {
-        return unreadable;
-      }
-      if (isLost()) {
+      if (isLost() && (unsaved.size > 0 || isAttaching)) {
         return word("write.notConnected");
       }
-      if (hasFailed) {
+      if (hasFailed && unsaved.size > 0) {
         return word("write.notKept");
       }
-      return isAttaching ? word("write.keepsFile") : unreadable;
+      const missing = draft?.item["sf:missing"] ?? [];
+      return [
+        ...(missing.length > 0 ? [word("write.missing", { names: missing.join(", ") })] : []),
+        ...(isAttaching ? [word("write.keepsFile")] : []),
+      ].join(" ");
+    },
+    hearKept() {
+      // Why: another window may have changed what stands open here. What the person changes here comes first.
+      const now = draft && kept(draft.item.id);
+      if (!draft || !now || now === lastKept) {
+        return;
+      }
+      const isUntouched =
+        lastKept !== undefined && !unsaved.has(now.id) && isSame(draft.item, lastKept);
+      lastKept = now;
+      if (isUntouched && !isSame(draft.item, now)) {
+        set({ ...draft, item: now });
+      }
     },
     begin(next) {
       const { item } = next;
@@ -233,14 +253,12 @@ export function openDrafts(given: Given): OwnDrafts {
     },
     attach(id, file) {
       if (draft) {
-        unreadable = "";
         unstored.set(id, { name: file.name, content: file });
         change({ ...draft, item: withAttachment(draft.item, newAttachment(id, file)) });
       }
     },
     detach(id) {
       if (draft) {
-        unreadable = "";
         change({ ...draft, item: withoutFiles(draft.item, { has: (one) => one === id }) });
       }
     },
@@ -314,6 +332,10 @@ export function openDrafts(given: Given): OwnDrafts {
         }
         return explain(error);
       }
+      // Why: words that came while it was being sent have opened it again, and may have gone with it.
+      if (draft?.item.id === item.id && !unsaved.has(item.id) && !kept(item.id)) {
+        set(undefined);
+      }
       return undefined;
     },
     latest: (item) => unsaved.get(item.id) ?? item,
@@ -335,15 +357,15 @@ export function openDrafts(given: Given): OwnDrafts {
 }
 
 // Why: a folder can be dropped too, a file can be gone, and a picture can fail. Only reading it tells.
-async function readable(content: UnstoredFile["content"]): Promise<Blob | undefined> {
-  try {
-    const file = await content;
-    await file.slice(0, 1).arrayBuffer();
-    return file;
-  } catch {
-    return undefined;
-  }
+async function readable(content: UnstoredFile["content"]): Promise<Blob> {
+  const file = await content;
+  await file.slice(0, 1).arrayBuffer();
+  return file;
 }
+// Why: the time of a new version is given where it is kept.
+const isSame = (one: Comment | Reply, other: Comment | Reply): boolean =>
+  JSON.stringify({ ...one, modified: undefined }) ===
+  JSON.stringify({ ...other, modified: undefined });
 function isRefused(error: unknown): false {
   if (error instanceof Refused) {
     return false;

@@ -53,8 +53,9 @@ const help = `A person points at a running page and says what is wrong; you answ
       What was sent so far, or one comment with everything said about it.
       View the screenshots before you answer. "pictures" has one entry per mark, captured when it was
       made: "marked" and "unmarked" are paths, "window" is the viewport. Password, payment and
-      one-time-code fields and [data-private] are blank. "files" are the attachments, each with its
-      "path".
+      one-time-code fields and [data-private] are blank. "missing" says why there is
+      no picture. "files" are the attachments, each with its "path". "missingFiles" could not be
+      kept: ask for one if you need it.
   screen-feedback settings [<name>]
       What can be set: the value now, who set it, what else is allowed, and mistakes in the files.
   screen-feedback set <name> [<value>] [--in person|repository]

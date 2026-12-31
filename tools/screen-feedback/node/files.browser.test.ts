@@ -17,7 +17,12 @@ const inBrowser = {
   timeout: 30_000,
 };
 
-async function drop(page: Page, person: Person, selector: string, path: string): Promise<void> {
+async function drop(
+  page: Page,
+  person: Person,
+  selector: string,
+  ...files: readonly string[]
+): Promise<void> {
   const at = await person.look(
     new Function(
       "root",
@@ -26,7 +31,7 @@ async function drop(page: Page, person: Person, selector: string, path: string):
     ) as (root: ShadowRoot) => { x: number; y: number },
   );
   const driver = await page.context().newCDPSession(page);
-  const dragged = { items: [], files: [path], dragOperationsMask: 1 };
+  const dragged = { items: [], files: [...files], dragOperationsMask: 1 };
   for (const type of ["dragEnter", "dragOver", "drop"] as const) {
     await driver.send("Input.dispatchDragEvent", { type, ...at, data: dragged });
   }
@@ -84,7 +89,9 @@ test(
     );
 
     const list = join(folder, "a list.txt");
-    writeFileSync(list, "One\nTwo");
+    // Why: a spreadsheet writes such bytes, and as text the browser would change them.
+    const written = Buffer.from("Größe\nTwo", "latin1");
+    writeFileSync(list, written);
     const chooser = page.waitForEvent("filechooser");
     await person.press("Add files");
     await (await chooser).setFiles(list);
@@ -92,7 +99,7 @@ test(
     await person.press("Send all");
     await person.seesNoLonger("Not sent");
     const [note] = (await ask({ word: "comments", comment: "c2" })).comment.files;
-    assert.equal(readFileSync(note.path, "utf8"), "One\nTwo");
+    assert.ok(readFileSync(note.path).equals(written));
     assert.match(note.path, /a list\.txt$/);
     assert.equal(downloads, 0);
   },
@@ -196,9 +203,47 @@ test("a folder cannot come along, and the person is told", inBrowser, async () =
   await person.mark(60, 60);
   await person.write("All of these");
   await drop(page, person, field, join(folder, "drafts"));
-  await person.sees("drafts is unreadable");
+  await person.sees("Not kept: drafts. Add it again if you need it.");
   await person.press("Send now");
-  await person.sees("Sent");
-  const { words, files } = (await ask({ word: "comments", comment: "c1" })).comment;
-  assert.deepEqual([words, files], ["All of these", undefined]);
+  await person.sees("Sent · Not kept: drafts");
+  const { words, files, missingFiles } = (await ask({ word: "comments", comment: "c1" })).comment;
+  assert.deepEqual([words, files, missingFiles], ["All of these", undefined, ["drafts"]]);
 });
+
+test(
+  "the person is told of each file that did not come along, until they do something",
+  inBrowser,
+  async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const { open, ask, folder } = await openLoop(cleanUp);
+    const page = await open("/page");
+    const person = await personAt(page);
+    const [first, second, large] = ["first.bin", "second.bin", "large.bin"].map((name) =>
+      join(folder, name),
+    ) as [string, string, string];
+    writeFileSync(first, Buffer.alloc(limits.fileBytes + 1));
+    writeFileSync(second, Buffer.alloc(limits.fileBytes + 1));
+    writeFileSync(large, randomBytes(limits.fileBytes));
+    await person.press("Point");
+    await person.mark(60, 60);
+    await drop(page, person, field, first, large, second);
+    await person.sees("Saving file");
+    await person.seesNoLonger("Saving file");
+    await person.sees(
+      "first.bin exceeds the limit of 25 MB. second.bin exceeds the limit of 25 MB.",
+    );
+
+    await person.press("Leave out large.bin");
+    await person.write("See the file");
+    await drop(page, person, field, large);
+    await person.sees("Saving file");
+    await page.reload();
+    const again = await personAt(page);
+    await again.sees("Not kept: large.bin. Add it again if you need it.");
+    assert.equal(await again.words("Comment"), "See the file");
+    await again.press("Send now");
+    await again.sees("Sent · Not kept: large.bin");
+    const { missingFiles } = (await ask({ word: "comments", comment: "c1" })).comment;
+    assert.deepEqual(missingFiles, ["large.bin"]);
+  },
+);

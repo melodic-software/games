@@ -15,6 +15,8 @@ import type {
 const patienceMilliseconds = 3000;
 // Why: a large file takes a second from a browser of Windows, and longer from a slow one.
 const patienceForFileMilliseconds = 30_000;
+// Why: a picture waits for those before it, and each of them may take its whole time.
+const patienceForPictureMilliseconds = 30_000;
 
 interface Given {
   readonly version: number;
@@ -117,7 +119,8 @@ export function sessionOverDriver(
     send: async (ids) => void (await request({ type: "send", ids })),
     async keepFile(id, { name, content }) {
       const file = await content;
-      leaving.set(id, file);
+      // Why: of a file with a text type the browser hands over text, not bytes. A slice has no type.
+      leaving.set(id, file.slice());
       try {
         const { size: bytes } = file;
         await request({ type: "keep-file", id, name, bytes }, patienceForFileMilliseconds);
@@ -131,7 +134,10 @@ export function sessionOverDriver(
       return content === undefined ? undefined : new Blob([Uint8Array.fromBase64(content)]);
     },
     async takePicture(withMarks) {
-      const { content = "" } = await request({ type: "picture", withMarks });
+      const { content = "" } = await request(
+        { type: "picture", withMarks },
+        patienceForPictureMilliseconds,
+      );
       return new Blob([Uint8Array.fromBase64(content)], { type: "image/png" });
     },
   };

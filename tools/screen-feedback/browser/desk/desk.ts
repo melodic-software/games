@@ -3,6 +3,7 @@ import { originOf } from "../../core/compose.ts";
 import type { Box, FrameMark, MovedMark, SessionState } from "../../core/contracts.ts";
 import type { Comment } from "../../core/generated/feedback-log.ts";
 import { isSent, threadIdOf } from "../../core/log.ts";
+import { Refused } from "../../core/refused.ts";
 import { type Values, valuesAtStart } from "../../core/settings.ts";
 import type { DocumentSession, LeftBehind } from "../../core/wire.ts";
 import { withWords, wordsOf } from "../../core/words.ts";
@@ -109,23 +110,26 @@ export function openDesk({ root, screen, session, pictures, finder, slices }: Gi
     }
     return promise;
   }
-  function areaOfMark(): Box | undefined {
-    const { box } = drafts.now()?.where ?? {};
-    if (!box) {
-      return undefined;
+  async function areaFor(kind: PictureKind): Promise<Box | undefined> {
+    switch (kind) {
+      case "mark": {
+        const { box } = drafts.now()?.where ?? {};
+        return box && inWindow(box, besideMark);
+      }
+      case "area": {
+        const box = await chooseArea();
+        return box && inWindow(box, 0);
+      }
+      case "page":
+        return inWindow({ x: 0, y: 0, width: innerWidth, height: innerHeight }, 0);
     }
-    const [x, y] = [Math.max(0, box.x - besideMark), Math.max(0, box.y - besideMark)];
-    const right = Math.min(innerWidth, box.x + box.width + besideMark);
-    const bottom = Math.min(innerHeight, box.y + box.height + besideMark);
-    return { x, y, width: right - x, height: bottom - y };
   }
   async function addPicture(kind: PictureKind, withMarks: boolean): Promise<void> {
-    const chosen = kind === "area" ? await chooseArea() : areaOfMark();
-    if (kind !== "page" && !chosen) {
+    const area = await areaFor(kind);
+    if (!area) {
       return;
     }
-    const area = kind === "page" ? {} : { area: chosen as Box };
-    const file = pictureFile(await pictures.take({ withMarks, ...area }), kind);
+    const file = pictureFile(await pictures.take({ withMarks, area }), kind);
     const id = newId();
     files.remember(id, file);
     drafts.attach(id, file);
@@ -165,6 +169,7 @@ export function openDesk({ root, screen, session, pictures, finder, slices }: Gi
       } else if (choosing && next.tool !== undefined) {
         choosing.isOn = true;
       }
+      drafts.hearKept();
       draw(next);
     },
     resume({ state, writing: before }: View, left: LeftBehind | undefined): void {
@@ -203,4 +208,14 @@ export function openDesk({ root, screen, session, pictures, finder, slices }: Gi
     letsGo: late.letsGo,
     stop: editor.stop,
   };
+}
+
+function inWindow({ x, y, width, height }: Box, beside: number): Box {
+  const [left, top] = [Math.max(0, x - beside), Math.max(0, y - beside)];
+  const right = Math.min(innerWidth, x + width + beside);
+  const bottom = Math.min(innerHeight, y + height + beside);
+  if (x + width < 0 || y + height < 0 || x > innerWidth || y > innerHeight) {
+    throw new Refused("no-picture", "outside");
+  }
+  return { x: left, y: top, width: right - left, height: bottom - top };
 }

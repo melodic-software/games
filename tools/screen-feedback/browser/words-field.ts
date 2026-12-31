@@ -8,7 +8,6 @@ import { limits } from "../core/limits.ts";
 import { withWords, wordsOf } from "../core/words.ts";
 import { pictureKeys } from "./picture-keys.ts";
 import type { Desk, Draft } from "./slice.ts";
-import { word } from "./strings.ts";
 
 interface Given {
   readonly name: string;
@@ -40,7 +39,7 @@ export function wordsField(desk: Desk, given: Given): WordsField {
   }
   const picture = pictureKeys(desk, {
     began: () => begin(""),
-    failed: () => box.tell(word("picture.failed")),
+    failed: (why) => box.tell(why),
   });
   const box = openWritingBox({
     screen,
@@ -83,7 +82,7 @@ export function wordsField(desk: Desk, given: Given): WordsField {
     }
   }
   async function send(): Promise<void> {
-    box.tell((await drafts.send()) ?? trouble);
+    box.tell((await drafts.send()) ?? "");
   }
   async function sendAtOnce(): Promise<void> {
     await send();
@@ -107,7 +106,7 @@ export function wordsField(desk: Desk, given: Given): WordsField {
     if (isEnterToSend(event)) {
       event.preventDefault();
       enter(event.ctrlKey || event.metaKey);
-    } else if (event.key === "Escape" && !event.isComposing && mine()) {
+    } else if (event.key === "Escape" && !event.isComposing && mine() && !drafts.waitsFor()) {
       event.stopPropagation();
       void drafts.close();
     }
@@ -143,12 +142,14 @@ export function wordsField(desk: Desk, given: Given): WordsField {
         if (draft && !drafts.waitsFor()) {
           box.focus();
         }
+      } else if (draft && field.value !== wordsOf(draft.item)) {
+        fill(draft);
       }
       picture.show(draft);
       const now = draft ? drafts.trouble() : "";
       if (now !== trouble) {
         trouble = now;
-        box.tell(trouble);
+        box.keepTelling(trouble);
       }
     },
   };

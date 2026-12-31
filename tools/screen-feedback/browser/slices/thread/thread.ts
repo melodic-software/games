@@ -1,7 +1,8 @@
 import { make, quietKey } from "@melodic-software/design-system";
 
 import type { PlaceState } from "#core/contracts.ts";
-import { attachmentsOf } from "#core/files.ts";
+import { attachmentsOf, snapshotsOf } from "#core/files.ts";
+import type { Comment } from "#core/generated/feedback-log.ts";
 import type { Status, Thread } from "#core/log.ts";
 import { wordsOf } from "#core/words.ts";
 
@@ -21,6 +22,7 @@ interface Row {
   readonly answer?: string;
   readonly targetToShow?: string;
   readonly trouble?: "gone" | "unsure";
+  readonly lacks: readonly string[];
 }
 
 /** Every comment that still matters, with what the agent said last. */
@@ -74,7 +76,7 @@ const aboutTrouble = {
   unsure: () => word("thread.placeUnsure"),
 };
 const draw = (
-  { number, name, words, status, answer, targetToShow, trouble }: Row,
+  { number, name, words, status, answer, targetToShow, trouble, lacks }: Row,
   open: () => void,
   goTo: (target: string) => void,
 ): HTMLElement =>
@@ -94,7 +96,9 @@ const draw = (
           "span",
           { class: "status" },
           iconOfComment(status),
-          [word(`status.${status}`), ...(trouble ? [aboutTrouble[trouble]()] : [])].join(" · "),
+          [word(`status.${status}`), ...(trouble ? [aboutTrouble[trouble]()] : []), ...lacks].join(
+            " · ",
+          ),
         ),
       ),
     ),
@@ -131,9 +135,18 @@ const rowsOf = ({ comments, places }: View): Row[] =>
         ...(toShow !== undefined && { targetToShow: toShow }),
         ...(unsure !== undefined && { trouble: "unsure" }),
         ...(isGone && { trouble: "gone" }),
+        lacks: lacking(comment),
       };
     });
 
+function lacking(comment: Comment): string[] {
+  const missing = comment["sf:missing"] ?? [];
+  const why = snapshotsOf(comment).find((one) => one["sf:noPicture"])?.["sf:noPicture"];
+  return [
+    ...(missing.length > 0 ? [word("thread.missing", { names: missing.join(", ") })] : []),
+    ...(why ? [word(`picture.none.${why}`)] : []),
+  ];
+}
 const nameOfPage = (page: string): string =>
   page.startsWith(`${location.origin}/`) ? page.slice(location.origin.length) : page;
 
