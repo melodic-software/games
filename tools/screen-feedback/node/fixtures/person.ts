@@ -34,7 +34,10 @@ export interface Person {
   isOff(name: string): Promise<void>;
   sees(words: string): Promise<void>;
   seesNoLonger(words: string): Promise<void>;
-  look<Result>(find: (root: ShadowRoot) => Result): Promise<Result>;
+  look<Result, Given = undefined>(
+    find: (root: ShadowRoot, given: Given) => Result,
+    given?: Given,
+  ): Promise<Result>;
 }
 const patienceMilliseconds = 10_000;
 
@@ -209,8 +212,11 @@ export async function personAt(page: Page, looksAt: Page | Frame = page): Promis
   }
 
   const person: Person = {
-    look: async <Result>(find: (root: ShadowRoot) => Result) =>
-      (await call(`function () { return (${find.toString()})(this); }`)) as Result,
+    look: async <Result, Given>(find: (root: ShadowRoot, given: Given) => Result, given?: Given) =>
+      (await call(
+        `function (given) { return (${find.toString()})(this, given); }`,
+        given,
+      )) as Result,
     sees: (words) => settles(words, (tool, wanted) => tool.words().includes(wanted), words),
     seesNoLonger: (words) =>
       settles(`No ${words}`, (tool, unwanted) => !tool.words().includes(unwanted), words),
