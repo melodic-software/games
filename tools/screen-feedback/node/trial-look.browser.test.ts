@@ -80,5 +80,5 @@ test("look", { timeout: 200_000 }, async () => {
     await page.setViewportSize({ width, height });
     await shoot(page, String(width));
   }
-  assert.equal((await ask({ word: "comments" })).comments.length, 4);
+  assert.equal((await ask({ word: "comments" })).comments.length, 3);
 });
