@@ -1,5 +1,5 @@
 import { pageAt, withoutSecrets } from "../../core/address.ts";
-import { newId } from "../../core/annotation.ts";
+import { newIdAlsoOnPlainHttp } from "../../core/annotation.ts";
 import type { Origin, Target } from "../../core/generated/feedback-log.ts";
 import { quoteOf } from "../../core/quote.ts";
 import { atTime, type Selectors, withName } from "../../core/selectors.ts";
@@ -9,7 +9,7 @@ import { type PageText, type Part, readPage } from "./page-text.ts";
 import { pictureBox } from "./picture-box.ts";
 import { drawn, partAt, pressed, thingsIn } from "./things.ts";
 
-type SpotHere = Omit<Target, "state">;
+type TargetHere = Omit<Target, "state">;
 interface Drawing {
   readonly points: readonly Point[];
   readonly isClosed: boolean;
@@ -41,13 +41,13 @@ export const addressHere = (): string => withoutSecrets(location.href);
 export const isHere = (address: string): boolean => pageAt(address) === pageAt(addressHere());
 const here = () => ({ type: "SpecificResource", source: addressHere() }) as const;
 
-export function describe(element: Element, point: Point): SpotHere {
-  const isSpot = isOnlySurface(element);
-  const part = isSpot ? partAt(element, point) : undefined;
+export function describe(element: Element, point: Point): TargetHere {
+  const isSurface = isOnlySurface(element);
+  const part = isSurface ? partAt(element, point) : undefined;
   return {
     ...here(),
-    id: newId(),
-    selector: selectorsOf(element, isSpot ? { points: [point], isClosed: false } : undefined),
+    id: newIdAlsoOnPlainHttp(),
+    selector: selectorsOf(element, isSurface ? { points: [point], isClosed: false } : undefined),
     ...(part && { "sf:covers": [pathThrough(part)] }),
   };
 }
@@ -57,12 +57,12 @@ function pathThrough(element: Element): string {
     ? `${pathThrough(root.host)} >>> ${selectorOf(element)}`
     : selectorOf(element);
 }
-export function describeDrawing(drawing: Drawing, box: DOMRect, host: Element): SpotHere {
+export function describeDrawing(drawing: Drawing, box: DOMRect, host: Element): TargetHere {
   const { thing, covers } = thingsIn(box, host);
   const [first, ...others] = covers.map(selectorOf);
   return {
     ...here(),
-    id: newId(),
+    id: newIdAlsoOnPlainHttp(),
     selector: selectorsOf(thing, drawing),
     ...(first !== undefined && { "sf:covers": [first, ...others] }),
   };
@@ -70,16 +70,16 @@ export function describeDrawing(drawing: Drawing, box: DOMRect, host: Element): 
 export function describeArrow(
   from: { readonly thing: Element; readonly point: Point },
   to: { readonly thing: Element; readonly point: Point },
-): { target: SpotHere; about: Origin } {
+): { target: TargetHere; about: Origin } {
   const at = ({ thing, point }: typeof from): Selectors =>
     selectorsOf(thing, { points: [point], isClosed: false });
-  const target = { ...here(), id: newId(), selector: at(to) };
+  const target = { ...here(), id: newIdAlsoOnPlainHttp(), selector: at(to) };
   return {
     target,
     about: { ...here(), purpose: "linking", selector: at(from), "sf:at": target.id },
   };
 }
-export function describeWords(range: Range): SpotHere | undefined {
+export function describeWords(range: Range): TargetHere | undefined {
   const text = readPage();
   const part = text.partIn(range);
   if (!part) {
@@ -90,7 +90,7 @@ export function describeWords(range: Range): SpotHere | undefined {
   const isLong = part.end - part.start > mostLettersOfSelection;
   return {
     ...here(),
-    id: newId(),
+    id: newIdAlsoOnPlainHttp(),
     selector: isLong && holder ? selectorsOf(holder) : [quoteOf(text.page, part)],
   };
 }

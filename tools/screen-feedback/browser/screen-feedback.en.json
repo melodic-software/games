@@ -19,7 +19,7 @@
   "editor.undoMark": "Undo the last mark",
   "editor.send": "Send now",
   "about.page": "The whole page",
-  "about.target": "A target in {$name}",
+  "about.point": "A point in {$name}",
   "about.arrow": "Arrow to {$name}",
   "about.rectangle": "A part of {$name}",
   "about.drawing": "A drawing on {$name}",

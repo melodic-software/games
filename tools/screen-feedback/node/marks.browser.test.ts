@@ -541,10 +541,10 @@ suite("marks", { concurrency: 4 }, () => {
     await person.sees("Sent");
     const { comments } = (await run(["comments"])).answer;
     const [chart, card] = comments.map(({ about }: Told) => about);
-    assert.match(chart, /^a target in #chart, .* on #chart > rect:nth-of-type\(2\)$/);
+    assert.match(chart, /^a point in #chart, .* on #chart > rect:nth-of-type\(2\)$/);
     assert.match(
       card,
-      /^a target in .*x-card, "South MoveRemove" on .*x-card >>> button:nth-of-type\(2\)$/,
+      /^a point in .*x-card, "South MoveRemove" on .*x-card >>> button:nth-of-type\(2\)$/,
     );
 
     await page.evaluate(() =>
@@ -764,7 +764,7 @@ suite("marks", { concurrency: 4 }, () => {
     await person.shows(["1"]);
     await person.press("Send all");
     await person.sees("Sent");
-    assert.equal((await lastSent(run)).about, `a target in #film at ${Number(time.toFixed(2))} s`);
+    assert.equal((await lastSent(run)).about, `a point in #film at ${Number(time.toFixed(2))} s`);
   });
 
   test(
@@ -831,8 +831,8 @@ suite("marks", { concurrency: 4 }, () => {
     });
     await nextPicture(page);
     const pin = await person.pinAt("1");
-    const besideSpot = 11;
-    const wanted = { x: box.x + 15 + 150 - besideSpot, y: box.y + 15 + 75 - besideSpot };
+    const besidePoint = 11;
+    const wanted = { x: box.x + 15 + 150 - besidePoint, y: box.y + 15 + 75 - besidePoint };
     assert.ok(Math.hypot(pin.x - wanted.x, pin.y - wanted.y) < 3, JSON.stringify({ pin, wanted }));
   });
 

@@ -69,7 +69,7 @@ const marksIn = (writing: Writing | undefined): string | undefined =>
     writing.item.target.map((one) => (typeof one === "string" ? one : one.id)),
   ]);
 
-function whenEnded(signal: AbortSignal, act: () => void): void {
+export function whenEnded(signal: AbortSignal, act: () => void): void {
   if (signal.aborted) {
     act();
   } else {

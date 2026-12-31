@@ -14,8 +14,7 @@ const context: Context = [
   },
 ];
 
-// https://w3c.github.io/webcrypto/#Crypto-method-randomUUID: only in a secure context
-export function newId(): string {
+export function newIdAlsoOnPlainHttp(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(16));
   const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
   return `urn:uuid:${hex.replace(/^(.{8})(.{4}).(.{3}).(.{3})/, "$1-$2-4$3-8$4-")}`;
@@ -25,7 +24,7 @@ export const timeNow = (): string => new Date().toISOString();
 
 export const newComment = (target: Target): Comment => ({
   "@context": context,
-  id: newId(),
+  id: newIdAlsoOnPlainHttp(),
   type: "Annotation",
   motivation: "commenting",
   creator: { type: "Person" },
@@ -36,7 +35,7 @@ export const newComment = (target: Target): Comment => ({
 
 export const newReply = (comment: string): Reply => ({
   "@context": context,
-  id: newId(),
+  id: newIdAlsoOnPlainHttp(),
   type: "Annotation",
   motivation: "replying",
   creator: { type: "Person" },
@@ -47,12 +46,12 @@ export const newReply = (comment: string): Reply => ({
 
 export const newBatch = (items: Some<Comment | Reply>, created: string): Batch => ({
   "@context": context,
-  id: newId(),
+  id: newIdAlsoOnPlainHttp(),
   type: "AnnotationCollection",
   created,
   total: items.length,
   "sf:version": 1,
-  first: { type: "AnnotationPage", id: newId(), startIndex: 0, items },
+  first: { type: "AnnotationPage", id: newIdAlsoOnPlainHttp(), startIndex: 0, items },
 });
 
 export type NewAnswer = { readonly comment: string } & (
@@ -64,7 +63,7 @@ export function newAnswer(given: NewAnswer, created: string): Answer {
   const saying = (value: string) => ({ type: "TextualBody", purpose: "replying", value }) as const;
   const start: Omit<Answer, "sf:status" | "body"> = {
     "@context": context,
-    id: newId(),
+    id: newIdAlsoOnPlainHttp(),
     type: "Annotation",
     motivation: "replying",
     creator: { type: "Software" },

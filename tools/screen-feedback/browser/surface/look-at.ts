@@ -26,7 +26,7 @@ export const whereIs = ({ box, arrow }: Pick<Look, "box" | "arrow">): Where => (
 
 const apart = 4;
 const round = 4;
-const spotSize = 7;
+const pointSize = 7;
 const headSize = 14;
 const headAngle = 0.5;
 const secondsOfMark = 0.5;
@@ -38,7 +38,7 @@ const around = ({ x, y, width, height }: DOMRect): string => {
   return `M${x - apart + round} ${y - apart}h${right}${corner(1, 1)}v${down}${corner(-1, 1)}h${-right}${corner(-1, -1)}v${-down}${corner(1, -1)}z`;
 };
 const ring = ({ x, y }: Point): string =>
-  `M${x - spotSize} ${y}a${spotSize} ${spotSize} 0 1 0 ${2 * spotSize} 0a${spotSize} ${spotSize} 0 1 0 ${-2 * spotSize} 0z`;
+  `M${x - pointSize} ${y}a${pointSize} ${pointSize} 0 1 0 ${2 * pointSize} 0a${pointSize} ${pointSize} 0 1 0 ${-2 * pointSize} 0z`;
 
 export function arrowPath(from: Point, to: Point): string {
   const angle = Math.atan2(to.y - from.y, to.x - from.x);
@@ -89,7 +89,7 @@ function drawingOf({ range, boxes, drawing }: Place): string {
 }
 
 function pinOf({ x, y, width, height }: DOMRect): Point {
-  const aside = width === 0 && height === 0 ? spotSize + apart : 0;
+  const aside = width === 0 && height === 0 ? pointSize + apart : 0;
   return { x: x - aside, y: y - aside };
 }
 

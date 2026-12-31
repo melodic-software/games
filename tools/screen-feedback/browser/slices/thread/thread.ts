@@ -17,7 +17,7 @@ interface Row {
   readonly words: string;
   readonly status: Status | "unsent";
   readonly answer?: string;
-  readonly spotToShow?: string;
+  readonly targetToShow?: string;
   readonly trouble?: "gone" | "unsure";
 }
 
@@ -69,7 +69,7 @@ const aboutTrouble = {
   unsure: () => word("thread.placeUnsure"),
 };
 const draw = (
-  { number, name, words, status, answer, spotToShow, trouble }: Row,
+  { number, name, words, status, answer, targetToShow, trouble }: Row,
   open: () => void,
   goTo: (target: string) => void,
 ): HTMLElement =>
@@ -92,10 +92,10 @@ const draw = (
         ),
       ),
     ),
-    spotToShow === undefined
+    targetToShow === undefined
       ? undefined
       : quietKey({ words: "", icon: "spot", name: word("thread.showPlace") }, () =>
-          goTo(spotToShow),
+          goTo(targetToShow),
         ),
   );
 
@@ -105,11 +105,11 @@ const rowsOf = ({ comments, places }: View): Row[] =>
     .toSorted((one, other) => Number(isHere(other.page)) - Number(isHere(one.page)))
     .map(({ number, page, comment, status, thread: sent }): Row => {
       const answer = sent && lastAnswer(sent);
-      const spotThatIs = (state: PlaceState): string | undefined =>
+      const targetThatIs = (state: PlaceState): string | undefined =>
         comment.target.find(({ id }) => places[id] === state)?.id;
-      const unsure = spotThatIs("unsure");
-      const toShow = unsure ?? spotThatIs("hidden");
-      const isGone = toShow === undefined && spotThatIs("gone") !== undefined;
+      const unsure = targetThatIs("unsure");
+      const toShow = unsure ?? targetThatIs("hidden");
+      const isGone = toShow === undefined && targetThatIs("gone") !== undefined;
       return {
         id: comment.id,
         ...(!isHere(page) && { otherPage: nameOfPage(page) }),
@@ -118,7 +118,7 @@ const rowsOf = ({ comments, places }: View): Row[] =>
         words: wordsOf(comment),
         status,
         ...(answer && { answer }),
-        ...(toShow !== undefined && { spotToShow: toShow }),
+        ...(toShow !== undefined && { targetToShow: toShow }),
         ...(unsure !== undefined && { trouble: "unsure" }),
         ...(isGone && { trouble: "gone" }),
       };
