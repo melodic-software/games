@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import type { Page } from "@melodic-software/browser-fixtures";
+
 import { inBrowser, openExample } from "#open-example.ts";
 
 interface Opening {
