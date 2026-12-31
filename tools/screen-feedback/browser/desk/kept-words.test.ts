@@ -1,15 +1,20 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { comment, id } from "../../core/fixtures/conversation.ts";
-import type { Comment } from "../../core/generated/feedback-log.ts";
+import type { Mark } from "../../core/compose.ts";
+import { comment, id, page, target } from "../../core/fixtures/conversation.ts";
+import type { Comment, Reply } from "../../core/generated/feedback-log.ts";
+import { type Point, svgOf } from "../../core/shapes.ts";
 import type { DocumentSession } from "../../core/wire.ts";
 import { wordsOf } from "../../core/words.ts";
 import { openDrafts } from "./drafts.ts";
 
 function draftsOver(
   keep: DocumentSession["keep"],
-  { sent = comment(1, "Wider"), kept = (): Comment | undefined => comment(1, "Narrower") } = {},
+  {
+    sent = comment(1, "Wider"),
+    kept = (_id: string): Comment | Reply | undefined => comment(1, "Narrower"),
+  } = {},
 ) {
   const dropped: string[] = [];
   const session: Partial<DocumentSession> = {
@@ -85,4 +90,49 @@ test("words that another window deleted are kept again when the person leaves th
   kept.length = 0;
   assert.equal(await drafts.close(), true);
   assert.deepEqual(kept, ["Slow"]);
+});
+
+const thing = target(31);
+const drawnOn = (...points: [Point, ...Point[]]): Mark => {
+  const value = svgOf({ points, isClosed: false, size: { width: 90, height: 90 } });
+  const refinedBy = { type: "SvgSelector", value } as const;
+  return { target: { ...thing, selector: [{ type: "CssSelector", value: "#bays", refinedBy }] } };
+};
+const drawing = drawnOn({ x: 0, y: 0 }, { x: 50, y: 40 });
+const arrow: Mark = {
+  target: thing,
+  about: { type: "SpecificResource", purpose: "linking", source: page, "sf:at": thing.id },
+};
+
+function draftsWith(mark: Mark) {
+  const store = new Map<string, Comment | Reply>();
+  const { drafts, dropped } = draftsOver(async (item) => void store.set(item.id, item), {
+    kept: (one) => store.get(one),
+  });
+  const box = { x: 0, y: 0, width: 9, height: 9 };
+  drafts.mark({ mark, gesture: { isJoining: false }, box });
+  return { drafts, dropped, store };
+}
+
+for (const [name, mark, isKept] of [
+  ["a drawing", drawing, true],
+  ["an arrow", arrow, true],
+  ["a click on a thing", { target: thing }, false],
+  ["a click in a picture", drawnOn({ x: 5, y: 5 }), false],
+] as const) {
+  test(`${name} without words is ${isKept ? "kept" : "gone"} when its field is left`, async () => {
+    const { drafts, store } = draftsWith(mark);
+    assert.equal(await drafts.close(), true);
+    assert.equal(store.size, isKept ? 1 : 0);
+  });
+}
+
+test("a drawing without words is gone when the person takes it back", async () => {
+  const { drafts, dropped, store } = draftsWith(drawing);
+  await drafts.areKept();
+  drafts.undoMark();
+  await drafts.close();
+  await new Promise(setImmediate);
+  assert.equal(drafts.now(), undefined);
+  assert.deepEqual(dropped, [...store.keys()]);
 });

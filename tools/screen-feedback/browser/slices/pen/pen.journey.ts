@@ -25,5 +25,20 @@ export const penJourney: Journey = {
     const [{ comments }] = (await run(["listen"])).answer.batches;
     assert.match(comments[0].about, /^a drawing in /);
     await person.seesNoLonger("Add");
+
+    for (const leave of [() => person.press("Add"), () => page.keyboard.press("Escape")]) {
+      await person.mayMark();
+      await page.mouse.move(x - 60, y);
+      await page.mouse.down();
+      await page.mouse.move(x, y + 30, { steps: 4 });
+      await page.mouse.up();
+      await person.sees("Add");
+      await leave();
+      await person.seesNoLonger("Add");
+    }
+    await person.shows(["1", "2", "3"]);
+    await person.press("Send all");
+    const { answer } = await run(["listen"]);
+    assert.equal(answer.batches.at(-1).comments.length, 2, "neither drawing is lost");
   },
 };

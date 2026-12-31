@@ -1,5 +1,5 @@
 import { newReply } from "../../core/annotation.ts";
-import { originOf } from "../../core/compose.ts";
+import { isWorthKeeping, originOf } from "../../core/compose.ts";
 import type { FrameMark, MovedMark, SessionState } from "../../core/contracts.ts";
 import type { Comment } from "../../core/generated/feedback-log.ts";
 import { isSent, newestSent, threadIdOf } from "../../core/log.ts";
@@ -86,7 +86,7 @@ export function openDesk({ root, screen, session, finder, slices }: Given) {
   function draw(now: View): void {
     const last = written;
     written = drafts.now();
-    if (last && !written && wordsOf(last.item).trim() !== "" && hasLostItsField()) {
+    if (last && !written && isWorthKeeping(last.item) && hasLostItsField()) {
       late.waitFor(last);
     }
     panel.show(now);

@@ -8,6 +8,8 @@ import type {
   Target,
   Words,
 } from "./generated/feedback-log.ts";
+import { readSelectors } from "./selectors.ts";
+import { kindOf } from "./shapes.ts";
 import { wordsOf } from "./words.ts";
 
 /** What one gesture leaves behind. The target brings its whole snapshot. */
@@ -26,7 +28,15 @@ export const isOrigin = (one: Comment["body"][number]): one is Origin =>
 /** The arrow that points at a target begins there. */
 export const originOf = ({ body }: Pick<Comment, "body">, target: Target): Origin | undefined =>
   body.filter(isOrigin).find((one) => one["sf:at"] === target.id);
-const hasWords = (comment: Comment): boolean => wordsOf(comment).trim() !== "";
+const hasWords = (item: Comment | Reply): boolean => wordsOf(item).trim() !== "";
+
+function isDrawn(comment: Comment): boolean {
+  const shapes = comment.target.map(({ selector }) => readSelectors(selector).shape);
+  return comment.body.some(isOrigin) || shapes.some((one) => one && kindOf(one) !== "point");
+}
+/** Someone took pains with it. A click alone is no loss. */
+export const isWorthKeeping = (item: Comment | Reply): boolean =>
+  hasWords(item) || (item.motivation === "commenting" && isDrawn(item));
 
 const isSamePlace = (one: Target, other: Target): boolean =>
   JSON.stringify([one.source, one.scope, one.selector]) ===
