@@ -75,11 +75,14 @@ export function openMenu(beside: HTMLElement, name: string, rows: readonly MenuR
   closings.set(beside, close);
   const box = beside.getBoundingClientRect();
   const isLow = box.bottom + node.offsetHeight > innerHeight - pixelsFromTheEdge;
-  node.style.left = `${Math.min(box.left, innerWidth - node.offsetWidth - pixelsFromTheEdge)}px`;
   const top = isLow
     ? box.top - node.offsetHeight - pixelsFromTheKey
     : box.bottom + pixelsFromTheKey;
-  node.style.top = `${top}px`;
+  // Why: beside a key at half the height a long list has room neither above nor below.
+  const inWindow = (start: number, size: number, room: number): number =>
+    Math.max(pixelsFromTheEdge, Math.min(start, room - size - pixelsFromTheEdge));
+  node.style.left = `${inWindow(box.left, node.offsetWidth, innerWidth)}px`;
+  node.style.top = `${inWindow(top, node.offsetHeight, innerHeight)}px`;
   beside.setAttribute("aria-expanded", "true");
   addEventListener("pointerdown", leave, true);
   keys[0]?.focus();
