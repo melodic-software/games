@@ -1,4 +1,5 @@
 import { aboutOf, pageOf } from "../../core/about.ts";
+import { withoutValues } from "../../core/address.ts";
 import type { Arrival, Delivery } from "../../core/deliver.ts";
 import { lostPicturesIn, picturesOf } from "../../core/files.ts";
 import type { Comment, Reply } from "../../core/generated/feedback-log.ts";
@@ -172,7 +173,7 @@ function tell(item: Comment | Reply, notes: readonly string[]) {
   const { window: size } = snapshotOf(item) ?? {};
   return {
     message,
-    pagePath: pathOf(pageOf(item)),
+    pagePath: pathOf(withoutValues(pageOf(item))),
     ...(size && { viewport: `${size.width}x${size.height}` }),
   };
 }
