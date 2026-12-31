@@ -43,7 +43,6 @@ async function listSubscriptions(
     const listed = parseExternalJson(res.stdout, "gh event subscription list");
     return Array.isArray(listed) ? listed.filter(isSubscription) : [];
   } catch {
-    // Why: a subscription that stays expires by itself, so it must not fail a finished wait.
     return [];
   }
 }
