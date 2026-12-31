@@ -7,6 +7,7 @@ import {
   valueRow,
 } from "@melodic-software/tuning-panel";
 
+import { optionCalled } from "../core/look-rules.ts";
 import type { allRules, SettingName, Settings } from "../core/settings.ts";
 import {
   type ColorName,
@@ -68,8 +69,7 @@ export function valueRows({ subject, rules, desk, takeBack, takenBack }: Given) 
 
   function optionOf(id: string, next: unknown): unknown {
     const [, rule] = rules.find(([name]) => name === id) ?? [];
-    const all = rule && "oneOf" in rule ? rule.oneOf : [];
-    return all.find((one) => String(one.const) === next)?.const ?? next;
+    return (rule && optionCalled(String(next), rule)) ?? next;
   }
   const isMine = (name: SettingName): boolean => shown?.from[name] === "user";
   const set = async (name: SettingName, value: unknown): Promise<void> => {

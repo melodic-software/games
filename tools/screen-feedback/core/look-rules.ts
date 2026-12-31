@@ -30,6 +30,9 @@ interface NameOfTheme extends About {
 }
 export type Rule = Choice | Amount | ColorByHand | NameOfTheme;
 
+export const optionCalled = (text: string, rule: Rule): string | boolean | undefined =>
+  "oneOf" in rule ? rule.oneOf.find((one) => String(one.const) === text)?.const : undefined;
+
 const { look, color } = schema.$defs;
 export const rulesOfLook: Readonly<Record<LookName, Rule>> = look.properties;
 export const lookRules = Object.entries(rulesOfLook) as [LookName, Rule][];

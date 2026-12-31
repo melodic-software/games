@@ -6,6 +6,7 @@ import {
   type Look,
   lookNames,
   lookRules,
+  optionCalled,
   type Rule,
   rulesOfLook,
 } from "./look-rules.ts";
@@ -181,8 +182,9 @@ export const differing = (now: Look): LookValues =>
 
 export function readWritten(name: string, text: string): unknown {
   const rule = isKnown(name) ? rules[name] : undefined;
-  if (rule && "oneOf" in rule) {
-    return rule.oneOf.find((one) => String(one.const) === text)?.const ?? text;
+  const option = rule && optionCalled(text, rule);
+  if (option !== undefined) {
+    return option;
   }
   const isNumber = rule && "minimum" in rule && text.trim() !== "";
   return isNumber && !Number.isNaN(Number(text)) ? Number(text) : text;
