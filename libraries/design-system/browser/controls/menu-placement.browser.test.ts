@@ -181,10 +181,7 @@ test(
         type: "touchStart",
         touchPoints: [{ x, y }],
       });
-      await session.send("Input.dispatchTouchEvent", {
-        type: "touchEnd",
-        touchPoints: [],
-      });
+      await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
     }
     await menu.waitFor({ state: "detached" });
 
