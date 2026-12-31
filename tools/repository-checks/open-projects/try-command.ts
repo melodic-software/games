@@ -2,7 +2,7 @@ import { nodeTestFlags } from "../commands/run-tests.ts";
 import type { Report } from "../report.ts";
 import { type Outcome, runAsync } from "../run.ts";
 
-const patience = 240;
+const patience = 120;
 const mostBadLines = 5;
 const mostReasonsLeftOut = 5;
 const nothingRan = /\btests 0\b|no tests? (?:found|ran)|collected 0 items/i;
