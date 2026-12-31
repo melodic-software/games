@@ -22,7 +22,7 @@ export const penJourney: Journey = {
     await person.sees("Add");
     await person.write("Move this");
     await page.keyboard.press("Control+Enter");
-    const [{ comments }] = (await run(["listen"])).answer.batches;
+    const [{ id, comments }] = (await run(["listen"])).answer.batches;
     assert.match(comments[0].about, /^a drawing in /);
     await person.seesNoLonger("Add");
 
@@ -36,9 +36,9 @@ export const penJourney: Journey = {
       await leave();
       await person.seesNoLonger("Add");
     }
-    await person.shows(["1", "2", "3"]);
+    await run(["ack", id]);
     await person.press("Send all");
     const { answer } = await run(["listen"]);
-    assert.equal(answer.batches.at(-1).comments.length, 2, "neither drawing is lost");
+    assert.equal(answer.batches[0].comments.length, 2, "neither drawing is lost");
   },
 };
