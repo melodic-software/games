@@ -11,6 +11,8 @@ import type { DocumentSession } from "../../core/wire.ts";
 import { withWords, wordsOf } from "../../core/words.ts";
 import { openDrafts } from "./drafts.ts";
 
+const runsThatFoundLostFiles = 500;
+
 const draftsOver = (
   session: Pick<DocumentSession, "keep" | "keepFile" | "send">,
   kept: (id: string) => Comment | Reply | undefined = () => undefined,
@@ -90,8 +92,7 @@ test("what is sent is whole, in whatever order words and files arrive", async ()
         [{ words, files }],
       );
     }),
-    // Why: about one order in seventy is one that once lost a file.
-    { numRuns: 500 },
+    { numRuns: runsThatFoundLostFiles },
   );
 });
 

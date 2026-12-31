@@ -26,7 +26,6 @@ const shown = (
 <button id="show">Show</button><script>show.addEventListener("${event}", () => { ${how} });</script>`;
 const asText = 'word.type = "text"';
 
-// Why: each of these has been seen in a picture, or would have been, with one way or another to take it.
 const parts: Readonly<Record<string, string>> = {
   password: `${field}<input class="secret" type="PassWord" value="x" placeholder="y">`,
   autocomplete: `<input class="secret" autocomplete="section-a cc-number" value="4111"><textarea class="secret" autocomplete="current-password">abc</textarea>`,
@@ -47,8 +46,8 @@ const parts: Readonly<Record<string, string>> = {
   const draw = () => { pen.fillStyle = "#f00"; pen.fillRect(0, 0, 90, 40); };
   draw();
   setInterval(draw, 50);
-  // Why: this ends a page in WebKit.
-  if (!navigator.vendor.startsWith("Apple")) { film.srcObject = canvas.captureStream(); film.play(); }
+  const streamEndsPage = navigator.vendor.startsWith("Apple");
+  if (!streamEndsPage) { film.srcObject = canvas.captureStream(); film.play(); }
 }</script>`,
   svg: '<svg width="150" height="60"><g data-private fill="#f00"><rect width="60" height="40"/><text x="70" y="30" font-size="30">Ann</text></g></svg>',
   svgForeign: `<svg width="150" height="60"><foreignObject width="150" height="60">${ann}</foreignObject></svg>`,
@@ -92,7 +91,6 @@ const parts: Readonly<Record<string, string>> = {
   frameWithRoot: frameWith(`<div>${rootWith(field)}</div>`),
   frameAlone: frameWith(field + ann, "sandbox"),
   frameElsewhere: frameOf("password", "localhost"),
-  // Why: the page around it is never loaded either, so a test begins it.
   frameUnfinished: `<iframe id="frame" width="150" height="60"></iframe><button id="show">Show</button>
 <script>show.onclick = () => { frame.src = \`http://localhost:\${location.port}/private/unfinished\`; };</script>`,
   frameOfDrawing: `<iframe width="150" height="60" src="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg'><rect data-private='' width='90' height='40' fill='red'/></svg>"></iframe>`,
@@ -102,7 +100,7 @@ const parts: Readonly<Record<string, string>> = {
   shownByPointer: shown("pointerdown", asText),
   shownByKey: shown("keydown", asText),
   shownLater: shown("click", `setTimeout(() => { ${asText} }, 1)`),
-  shownByItself: `<input class="secret" type="password" id="word" value="secret"><script>setTimeout(() => { ${asText} }, 50);</script>`,
+  shownByItself: `<input class="secret" type="password" id="word" value="secret"><script>${asText}</script>`,
   shownBySameName: shown(
     "click",
     'around.innerHTML = \'<input class="secret" name="word" value="typed">\'',
@@ -125,17 +123,17 @@ interface Place {
   readonly x: number;
   readonly y: number;
 }
-// Why: each part is a document of its own, and a slow computer needs seconds for fifty of them.
-const inGroup = 13;
-/** Pages that show some of the parts each, and where these stand in a window of 1280 x 720. */
+const fewEnoughForSlowComputer = 13;
 export const groupsOfParts = Array.from(
-  { length: Math.ceil(names.length / inGroup) },
+  { length: Math.ceil(names.length / fewEnoughForSlowComputer) },
   (_, group) => ({
     address: `/private/group-${group + 1}`,
-    places: names.slice(group * inGroup, (group + 1) * inGroup).map((name, at): Place => {
-      const inRow = most(1280, sizeOfPart.width);
-      return { name, x: (at % inRow) * sizeOfPart.width, y: most(at, inRow) * sizeOfPart.height };
-    }),
+    places: names
+      .slice(group * fewEnoughForSlowComputer, (group + 1) * fewEnoughForSlowComputer)
+      .map((name, at): Place => {
+        const inRow = most(1280, sizeOfPart.width);
+        return { name, x: (at % inRow) * sizeOfPart.width, y: most(at, inRow) * sizeOfPart.height };
+      }),
   }),
 );
 const pageOf = (places: readonly Place[]): string => `<!doctype html><title>Private</title>
@@ -144,10 +142,8 @@ ${places.map(({ name, x, y }) => `<iframe src="/private/${name}" style="left: ${
 const pageWith = (part: string): string =>
   `<!doctype html><title>Private</title><style>body { margin: 0; font: 16px sans-serif }</style>${open}${look}${part}`;
 
-/** By its address: some parts, or each on a page of its own. */
 export const privatePages: Readonly<Record<string, string>> = {
   ...Object.fromEntries(groupsOfParts.map(({ address, places }) => [address, pageOf(places)])),
-  // Why: it still shows its secrets when the rest of the page has hidden them, and it leaves no time for others on its page.
   "/private/frameSlowToDraw": pageWith(frameOf("slowToDraw", "localhost")),
   "/private/slowToDraw": pageWith(slowToDraw),
   "/private/unfinished": pageWith(field),

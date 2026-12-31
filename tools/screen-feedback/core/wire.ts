@@ -49,7 +49,6 @@ export type FromDocument = Asked & { readonly request: string };
 export type Outcome =
   | {
       readonly isDone: true;
-      /** In Base64. */
       readonly content?: string;
     }
   | {
@@ -78,10 +77,8 @@ export interface DocumentSession
   passMoved(moved: MovedHere): Promise<void>;
   keepFile(id: string, file: UnstoredFile): Promise<void>;
   readFile(id: string): Promise<Blob | undefined>;
-  /** A PNG of the whole window, without the tool and without secrets. */
   takePicture(withMarks: boolean): Promise<Blob>;
 }
-/** A file that is only in the page yet. A picture may still be drawn. */
 export interface UnstoredFile {
   readonly name: string;
   readonly content: Blob | Promise<Blob>;
@@ -96,13 +93,9 @@ export interface ToolInPage {
   leave(): LeftBehind | undefined;
   describeFrame(element: Element): FrameHere;
   isHere(): boolean;
-  /** A file on its way to the program, which reads it by itself. */
   contentOf(id: string): Blob | undefined;
-  /** No script finds a closed shadow root on its element. The driver does, and hands it over. */
   addClosedRoot(root: ShadowRoot): void;
-  /** For a picture: takes secrets out of sight, and the tool, whose marks can stay. True: it is painted. */
   hide(withMarks: boolean): Promise<boolean>;
-  /** False: all came back before, because the picture took too long. */
   show(): boolean;
 }
 export const nameOfTool = "screenFeedbackTool";

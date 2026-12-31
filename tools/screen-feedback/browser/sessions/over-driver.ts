@@ -13,9 +13,7 @@ import type {
 } from "../../core/wire.ts";
 
 const patienceMilliseconds = 3000;
-// Why: a large file takes a second from a browser of Windows, and longer from a slow one.
 const patienceForFileMilliseconds = 30_000;
-// Why: a picture waits for those before it, and each of them may take its whole time.
 const patienceForPictureMilliseconds = 30_000;
 
 interface Given {
@@ -116,7 +114,6 @@ export function sessionOverDriver(
     send: async (ids) => void (await request({ type: "send", ids })),
     async keepFile(id, { name, content }) {
       const file = await content;
-      // Why: of a file with a text type the browser hands over text, not bytes. A slice has no type.
       leaving.set(id, file.slice());
       try {
         const { size: bytes } = file;

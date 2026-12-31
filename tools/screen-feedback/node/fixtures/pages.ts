@@ -83,7 +83,6 @@ const dialog = `<!doctype html><title>Dialog</title>${look}
 <button id="ask" onclick="document.querySelector('dialog').showModal()">Ask</button>
 <dialog><h1>Really?</h1><button id="yes" onclick="this.closest('dialog').close()">Yes</button></dialog>`;
 
-// Why: it takes no style that a program writes into it. It has two colors only, so that nothing else goes unseen.
 const strict = `<!doctype html><title>Strict</title>
 <meta http-equiv="Content-Security-Policy" content="style-src 'nonce-own'">
 <style nonce="own">body { margin: 0; background: #fff } div { height: 40px; background: #00f }

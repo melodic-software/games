@@ -23,9 +23,7 @@ export interface Storage {
   drop(id: string): Promise<void>;
   giveNumber(given: NumberedComment): Promise<void>;
   keepFile(file: FileToKeep): Promise<void>;
-  /** Undefined: it is not there, or larger than that. */
   readFile(id: string, mostBytes: number): Promise<Uint8Array | undefined>;
-  /** Drops the files that nothing names, except new ones, which a page may still hold. */
   keepOnlyFiles(named: ReadonlySet<string>): Promise<void>;
 }
 export interface FileToKeep {
@@ -65,15 +63,11 @@ export interface Placed {
   readonly y: number;
   readonly scale: number;
 }
-/** A mark made in a frame. */
 export interface FrameMark extends Where {
   readonly mark: Mark;
   readonly gesture: Gesture;
-  /** How it is drawn, in pixels of its own document. */
   readonly path: string;
-  /** Where its document begins in the outermost one, and how large a pixel of it is there. */
   readonly from: Placed;
-  /** Its document, when that is a frame. */
   readonly frame?: Size;
 }
 export interface MovedMark extends Where {
@@ -113,9 +107,7 @@ export interface PersonSession {
   set(name: string, value: unknown): Promise<void>;
   keep(item: Comment | Reply): Promise<void>;
   drop(id: string): Promise<void>;
-  /** Settles when it is safe on the disk. An item that names it is kept after that. */
   keepFile(file: FileToKeep): Promise<void>;
-  /** For a small picture of it. */
   readFile(id: string): Promise<Uint8Array | undefined>;
   send(ids: readonly string[]): Promise<void>;
 }

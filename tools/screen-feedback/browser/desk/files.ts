@@ -1,7 +1,6 @@
 import type { Attachment } from "../../core/files.ts";
 import type { DocumentSession } from "../../core/wire.ts";
 
-/** What is in the files of this document, as far as it can show them. */
 export function openFiles({ readFile }: Pick<DocumentSession, "readFile">) {
   const known = new Map<string, File>();
 

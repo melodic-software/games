@@ -117,7 +117,6 @@ export function openEditor(desk: Desk, panel: HTMLElement) {
     tool = view.tool;
     const isHere = draft !== undefined && !isAboutPage(draft);
     node.hidden = !isHere;
-    // Why: what the person wants to mark next can be under the editor.
     node.toggleAttribute("data-aside", drafts.waitsFor() !== undefined);
     if (isHere) {
       node.dataset.enter = view.settings.now.enter;

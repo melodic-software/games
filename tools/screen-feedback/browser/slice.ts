@@ -37,7 +37,6 @@ export interface Drafts {
   now(): Draft | undefined;
   trouble(): string;
   begin(draft: Draft): void;
-  /** The next stroke is for this comment, although it has words already: one more mark, or the part of the page that a picture is of. */
   waitFor(what: "mark" | "area" | undefined): void;
   waitsFor(): "mark" | "area" | undefined;
   undoMark(): void;
@@ -53,7 +52,6 @@ export interface Desk {
   readonly session: DocumentSession;
   readonly drafts: Drafts;
   readonly files: Files;
-  /** Takes a picture and puts it to what the person is writing. */
   addPicture(kind: PictureKind, withMarks: boolean): Promise<void>;
   settings(): Values;
   openThread(comment: string): void;

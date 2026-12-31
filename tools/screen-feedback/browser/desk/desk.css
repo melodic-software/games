@@ -331,7 +331,6 @@
 [data-aside] {
   opacity: 0.25;
 }
-/* Why: a name beside a key stands above the tool, where the tool itself does not hide it. */
 @container style(--in-picture: nothing) {
   :host > * {
     opacity: 0;
@@ -386,7 +385,6 @@
   .desk:has(.settings:not([hidden])) ~ .editor {
     visibility: hidden;
   }
-  /* Why: beside its keys the hint in the field takes two lines, and the editor needs that height now. */
   .desk:has(~ .editor:not([hidden])) .writing-line button {
     display: none;
   }
@@ -416,7 +414,6 @@
   max-height: 6em;
   border-radius: var(--round);
 }
-/* Why: with large ones the conversation would lie over the panel in a narrow window. */
 @media (width < 480px) {
   .files canvas {
     max-height: 3.2em;

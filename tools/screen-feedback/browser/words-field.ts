@@ -46,7 +46,6 @@ export function wordsField(desk: Desk, given: Given): WordsField {
     ...(hint && { hint }),
     letters: limits.letters,
     pictures: { most: limits.files, mostBytes: limits.fileBytes },
-    // Why: two boxes stand in one root, and a file is for the one with the cursor.
     pasteOn: "box",
     beside: [picture.openKey],
     changed: takeFiles,

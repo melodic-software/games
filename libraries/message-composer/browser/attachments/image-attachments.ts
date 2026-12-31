@@ -45,7 +45,6 @@ function smallPicture(picture: Blob, isBroken: () => void = () => undefined): HT
   }, isBroken);
   return canvas;
 }
-/** Files keep their names, and one that can be drawn shows itself as well. */
 export function smallFile(file: Blob): readonly HTMLElement[] {
   const name = make(
     "span",
@@ -99,7 +98,6 @@ export function choosePictures(given: Given): ChosenPictures {
     tell("");
     put(pictures().filter((one) => one !== picture));
     if (hadFocus) {
-      // Why: who presses with a pointer goes on with words, and may dictate them.
       (isByKey ? add : field).focus();
     }
   }

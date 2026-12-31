@@ -148,7 +148,6 @@
   min-width: 0;
   color: var(--on-paint-soft);
 }
-/* Why: what is said of a file comes and goes by itself, and must not move the keys under the pointer. */
 .writing-foot:has(.writing-name) .writing-says {
   flex-basis: 10em;
 }

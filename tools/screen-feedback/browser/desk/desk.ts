@@ -151,7 +151,6 @@ export function openDesk({ root, screen, session, pictures, finder, slices }: Gi
       late.waitFor(last);
     }
     panel.show(now);
-    // Why: what the person wants a picture of can be under the panel.
     panel.node.toggleAttribute("data-aside", drafts.waitsFor() === "area");
     editor.show(now);
   }
@@ -189,7 +188,6 @@ export function openDesk({ root, screen, session, pictures, finder, slices }: Gi
       drafts.begin({ ...writing, ...(item.motivation === "commenting" && placeOf(item)) });
     },
     mark(made: FrameMark): void {
-      // Why: any stroke can say which part of the page a picture is of, and so none has to wait for a tool.
       if (choosing) {
         stopChoosing(made.box);
       } else {

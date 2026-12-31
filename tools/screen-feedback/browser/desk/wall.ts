@@ -159,7 +159,6 @@ export function buildWall({
     return pressedInTool.has(code) || isInside;
   }
 
-  // Why: when the focus goes from one key of the tool to another, no event leaves the root.
   root.addEventListener(
     "focus",
     () => {

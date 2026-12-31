@@ -89,9 +89,8 @@ test(
     );
 
     const list = join(folder, "a list.txt");
-    // Why: a spreadsheet writes such bytes, and as text the browser would change them.
-    const written = Buffer.from("Größe\nTwo", "latin1");
-    writeFileSync(list, written);
+    const notInUtf8 = Buffer.from("Größe\nTwo", "latin1");
+    writeFileSync(list, notInUtf8);
     const chooser = page.waitForEvent("filechooser");
     await person.press("Add files");
     await (await chooser).setFiles(list);
@@ -99,7 +98,7 @@ test(
     await person.press("Send all");
     await person.seesNoLonger("Not sent");
     const [note] = (await ask({ word: "comments", comment: "c2" })).comment.files;
-    assert.ok(readFileSync(note.path).equals(written));
+    assert.ok(readFileSync(note.path).equals(notInUtf8));
     assert.match(note.path, /a list\.txt$/);
     assert.equal(downloads, 0);
   },
@@ -140,7 +139,6 @@ test("the keys stay under the pointer while a file is kept", inBrowser, async ()
   const { open, folder } = await openLoop(cleanUp);
   const page = await open("/page");
   const person = await personAt(page);
-  // Why: with a short name there is room beside it for what is said.
   const large = join(folder, "all-the-measurements-of-this-year.bin");
   writeFileSync(large, randomBytes(limits.fileBytes));
   const heightOfEditor = (): Promise<number | undefined> =>
@@ -180,7 +178,6 @@ test("a file that misses the field does not take the place of the page", inBrows
   await using cleanUp = new AsyncDisposableStack();
   const { open } = await openLoop(cleanUp);
   const person = await personAt(await open("/page"));
-  // Why: a browser without a window opens no file that is dropped, so only its question can be seen.
   const mayOpen = await person.look((root) => {
     const dataTransfer = new DataTransfer();
     dataTransfer.items.add(new File(["<h1>Missed</h1>"], "missed.html"));

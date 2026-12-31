@@ -9,7 +9,6 @@ const secret = [
   '[autocomplete*="cc-" i]',
   markedPrivate,
 ].join();
-// Why: the tool stands in a dialog that is open, and hides itself.
 const aboveThePage = ":is(:modal, :popover-open, :fullscreen):not([data-screen-feedback])";
 
 type Root = Document | ShadowRoot;
@@ -41,8 +40,7 @@ function isIn(element: Element, isIt: (one: Element) => boolean): boolean {
 export const isMarkedPrivate = (element: Element): boolean =>
   isIn(element, (one) => one.matches(markedPrivate));
 
-// Why: opacity does nothing to an element that has no box of its own.
-function withBox(element: Element): Element {
+function nearestWithBox(element: Element): Element {
   let at: Element | null = element;
   while (at && getComputedStyle(at).display === "contents") {
     at = drawnIn(at);
@@ -50,15 +48,13 @@ function withBox(element: Element): Element {
   return at ?? document.documentElement;
 }
 
-/** The elements that hide all that is private on the page when they are hidden. */
 export function privateParts(wasPassword: WasPassword): Set<Element> {
   const roots = rootsIn();
   const all = (selectors: string): Element[] =>
     roots.flatMap((root) => [...root.querySelectorAll(selectors)]);
   const isPrivate = (element: Element): boolean => element.matches(secret) || wasPassword(element);
   return new Set([
-    ...[...all(secret), ...all("input").filter(wasPassword)].map(withBox),
-    // Why: it is drawn above the page, and not with the private part that it belongs to.
+    ...[...all(secret), ...all("input").filter(wasPassword)].map(nearestWithBox),
     ...all(aboveThePage).filter((one) => isIn(one, isPrivate)),
   ]);
 }
