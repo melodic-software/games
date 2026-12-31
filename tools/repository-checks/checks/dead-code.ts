@@ -32,7 +32,6 @@ export async function checkDeadCode(
   }
   const { status, output, errors, isMissing } = await runProgram(
     process.execPath,
-    // Why: the cache of knip 6.58 keeps "unresolved" after the settings that resolve the import appear.
     [knipEntry, "--no-progress"],
     { cwd: root },
   );
