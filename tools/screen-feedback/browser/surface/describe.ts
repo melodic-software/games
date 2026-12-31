@@ -226,7 +226,7 @@ function quoteFrom(element: Element, { page, partOf }: PageText, isNumbered: boo
   const around = partOf(rowAround(element));
   const isRow = around && around.end - around.start <= 2 * mostLettersOfQuote;
   return isLong
-    ? quoteOf(page, beginningOf(page, part))
+    ? { ...quoteOf(page, beginningOf(page, part)), "sf:part": "beginning" as const }
     : quoteOf(page, part, isRow ? around : part);
 }
 const beginningOf = (page: string, { start }: Part): Part => ({

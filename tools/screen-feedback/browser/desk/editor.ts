@@ -6,10 +6,12 @@ import { attachmentsOf } from "../../core/files.ts";
 import { type Thread, threadIdOf } from "../../core/log.ts";
 import { wordsOf } from "../../core/words.ts";
 import { nameOfMark } from "../name-of-mark.ts";
+import { rewordingsShown } from "../rewordings-shown.ts";
 import { type Desk, type Draft, isAboutPage, type View } from "../slice.ts";
 import { word } from "../strings.ts";
 import { wordsField } from "../words-field.ts";
 import { detailsList } from "./details-list.ts";
+import { rewordingFields } from "./rewording-fields.ts";
 
 const gap = 8;
 const roomForPin = 18;
@@ -20,6 +22,7 @@ export function openEditor(desk: Desk, panel: HTMLElement) {
     name: word("editor.comment"),
     takes: (draft) => !isAboutPage(draft),
   });
+  const rewordings = rewordingFields(drafts, field.enter);
   const details = detailsList(drafts, (draft) => !isAboutPage(draft));
   const oneMore = quietKey({ words: word("editor.oneMore"), icon: "spot" }, () => {
     const isByKey = oneMore.matches(":focus-visible");
@@ -52,7 +55,8 @@ export function openEditor(desk: Desk, panel: HTMLElement) {
     ),
     said,
     field.box.node,
-    make("div", { class: "extras" }, details.key),
+    rewordings.node,
+    make("div", { class: "extras" }, rewordings.key, details.key),
     details.node,
     make(
       "footer",
@@ -132,6 +136,7 @@ export function openEditor(desk: Desk, panel: HTMLElement) {
       stop();
     }
     field.show();
+    rewordings.show();
     details.show();
     place();
   }
@@ -159,7 +164,9 @@ const drawMessage =
       message.by === "agent"
         ? make("b", {}, word(`status.${message.item["sf:status"]}`))
         : undefined,
-      wordsOf(message.item),
+      message.by === "person"
+        ? [wordsOf(message.item), ...rewordingsShown(message.item)].filter(Boolean).join(" · ")
+        : wordsOf(message.item),
       filesOf(message),
       message.by === "person" && message.item["sf:missing"]
         ? make("p", { class: "told" }, missingIn(message.item["sf:missing"]))

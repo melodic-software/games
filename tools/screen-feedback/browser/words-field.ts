@@ -2,6 +2,7 @@ import { isEnterToSend } from "@melodic-software/design-system";
 import { openWritingBox, type WritingBox } from "@melodic-software/message-composer";
 
 import { newIdAlsoOnPlainHttp } from "../core/annotation.ts";
+import { saysSomething } from "../core/compose.ts";
 import { attachmentsOf } from "../core/files.ts";
 import type { Comment } from "../core/generated/feedback-log.ts";
 import { limits } from "../core/limits.ts";
@@ -19,6 +20,7 @@ export interface WordsField {
   readonly box: WritingBox;
   show(): void;
   send(): Promise<void>;
+  enter(isToSend: boolean): void;
 }
 
 export function wordsField(desk: Desk, given: Given): WordsField {
@@ -88,11 +90,13 @@ export function wordsField(desk: Desk, given: Given): WordsField {
     }
   }
   function enter(isToSend: boolean): void {
+    const { item } = mine() ?? {};
+    const isSaid = !box.isEmpty || (item !== undefined && saysSomething(item));
     if (isToSend) {
       void send();
-    } else if (settings().enter === "send" && !box.isEmpty) {
+    } else if (settings().enter === "send" && isSaid) {
       void sendAtOnce();
-    } else if (!box.isEmpty) {
+    } else if (isSaid) {
       void drafts.close();
     }
   }
@@ -127,6 +131,7 @@ export function wordsField(desk: Desk, given: Given): WordsField {
   return {
     box,
     send,
+    enter,
     show() {
       const draft = mine();
       const ids = draft && attachmentsOf(draft.item).map(({ id }) => id);

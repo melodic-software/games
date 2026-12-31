@@ -27,7 +27,7 @@ const action = `${first}.target.0.state.sf:snapshot.actions`;
 const mistakes: [string, unknown][] = [
   [
     "a goal that names no mark",
-    exampleWith(`${first}.body.6`, (goal) => {
+    exampleWith(`${first}.body.7`, (goal) => {
       assert.equal(goal.purpose, "editing");
       delete goal["sf:at"];
     }),

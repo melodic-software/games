@@ -8,6 +8,7 @@ import type { KnownComment } from "#core/query.ts";
 import { wordsOf } from "#core/words.ts";
 
 import { nameOfMark, nameOfPage } from "../../name-of-mark.ts";
+import { rewordingsShown } from "../../rewordings-shown.ts";
 import type { Drafts, PanelSlice, View } from "../../slice.ts";
 import { iconOfComment } from "../../state-icons.ts";
 import { word } from "../../strings.ts";
@@ -126,7 +127,7 @@ const rowsOf = ({ comments, places }: View, { latest }: Pick<Drafts, "latest">):
         number,
         name: nameOfMark(comment),
         words:
-          wordsOf(comment) ||
+          [wordsOf(comment), ...rewordingsShown(comment)].filter(Boolean).join(" · ") ||
           attachmentsOf(comment)
             .map(({ "sf:name": name }) => name)
             .join(", "),

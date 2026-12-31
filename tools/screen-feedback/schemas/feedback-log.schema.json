@@ -145,6 +145,7 @@
               { "$ref": "#/$defs/words" },
               { "$ref": "#/$defs/choice" },
               { "$ref": "#/$defs/suggestion" },
+              { "$ref": "#/$defs/rewording" },
               { "$ref": "#/$defs/attachment" },
               { "$ref": "#/$defs/goal" },
               { "$ref": "#/$defs/origin" }
@@ -390,6 +391,19 @@
         }
       }
     },
+    "rewording": {
+      "type": "object",
+      "description": "Other words for the ones that the target named by sf:at quotes.",
+      "additionalProperties": false,
+      "required": ["type", "purpose", "format", "value", "sf:at"],
+      "properties": {
+        "type": { "const": "TextualBody" },
+        "purpose": { "const": "editing" },
+        "format": { "const": "text/plain" },
+        "value": { "type": "string", "description": "Empty when nothing should stand there." },
+        "sf:at": { "$ref": "#/$defs/iri" }
+      }
+    },
     "attachment": {
       "type": "object",
       "additionalProperties": false,
@@ -536,6 +550,10 @@
       "properties": {
         "type": { "const": "TextQuoteSelector" },
         "exact": { "type": "string" },
+        "sf:part": {
+          "const": "beginning",
+          "description": "The thing has more words than are quoted here."
+        },
         "prefix": { "type": "string" },
         "suffix": { "type": "string" }
       }

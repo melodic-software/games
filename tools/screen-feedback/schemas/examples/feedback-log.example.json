@@ -303,6 +303,13 @@
                   "format": "application/json"
                 },
                 {
+                  "type": "TextualBody",
+                  "purpose": "editing",
+                  "value": "Bay D",
+                  "format": "text/plain",
+                  "sf:at": "urn:uuid:00000000-0000-4000-8000-000000000031"
+                },
+                {
                   "type": "SpecificResource",
                   "source": "https://example.org/parcels",
                   "selector": [{ "type": "CssSelector", "value": "h1" }],

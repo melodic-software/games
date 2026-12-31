@@ -6,7 +6,7 @@ import { word } from "./strings.ts";
 
 const mostLetters = 40;
 
-function shortened(text: string): string {
+export function shortened(text: string): string {
   return text.length > mostLetters ? `${text.slice(0, mostLetters).trimEnd()}…` : text;
 }
 const lastStep = (path: string): string =>

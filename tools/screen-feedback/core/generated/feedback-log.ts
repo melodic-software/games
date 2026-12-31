@@ -116,7 +116,7 @@ export interface Comment {
    * @minItems 1
    */
   target: [Target, ...Target[]];
-  body: (Words | Choice | Suggestion | Attachment | Goal | Origin)[];
+  body: (Words | Choice | Suggestion | Rewording | Attachment | Goal | Origin)[];
 }
 /**
  * One mark, or the whole document when it has no selector.
@@ -183,6 +183,10 @@ interface FragmentSelector {
 export interface TextQuoteSelector {
   type: "TextQuoteSelector";
   exact: string;
+  /**
+   * The thing has more words than are quoted here.
+   */
+  "sf:part"?: "beginning";
   prefix?: string;
   suffix?: string;
 }
@@ -347,6 +351,19 @@ interface Suggestion {
    * JSON text: a list of value, from and to, as in the format changes.
    */
   value: string;
+}
+/**
+ * Other words for the ones that the target named by sf:at quotes.
+ */
+interface Rewording {
+  type: "TextualBody";
+  purpose: "editing";
+  format: "text/plain";
+  /**
+   * Empty when nothing should stand there.
+   */
+  value: string;
+  "sf:at": Iri;
 }
 interface Attachment {
   type: "Image" | "Text" | "Dataset" | "Video" | "Audio";

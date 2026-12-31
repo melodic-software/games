@@ -9,6 +9,7 @@ import type {
   Target,
   Words,
 } from "./generated/feedback-log.ts";
+import { rewordingsOf } from "./rewording.ts";
 import { wordsOf } from "./words.ts";
 
 export interface Mark {
@@ -24,7 +25,8 @@ export const isOrigin = (one: Comment["body"][number]): one is Origin =>
   one.type === "SpecificResource" && one.purpose === "linking";
 export const originOf = ({ body }: Pick<Comment, "body">, target: Target): Origin | undefined =>
   body.filter(isOrigin).find((one) => one["sf:at"] === target.id);
-const hasWords = (item: Comment | Reply): boolean => wordsOf(item).trim() !== "";
+const hasWords = (item: Comment | Reply): boolean =>
+  wordsOf(item).trim() !== "" || rewordingsOf(item).length > 0;
 export const saysSomething = (item: Comment | Reply): boolean =>
   hasWords(item) || attachmentsOf(item).length > 0;
 export const isWorthKeeping = (item: Comment | Reply): boolean =>

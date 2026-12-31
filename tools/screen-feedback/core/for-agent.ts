@@ -7,6 +7,7 @@ import type { Comment, Reply } from "./generated/feedback-log.ts";
 import { emptyState, merge, type Thread } from "./log.ts";
 import { namesOf } from "./names.ts";
 import { isUnfinished, type KnownComment, knownComments, type WaitingBatch } from "./query.ts";
+import { rewordingsOf } from "./rewording.ts";
 import { tellDetails } from "./tell-details.ts";
 import { wordsOf } from "./words.ts";
 
@@ -75,6 +76,10 @@ export function forAgent(
     );
     return pictures.length > 0 && { pictures, details: tellDetails(detailsOf(comment)) };
   }
+  function tellRewordings(item: Comment | Reply) {
+    const rewordings = rewordingsOf(item).map(({ from, to }) => ({ from, to }));
+    return rewordings.length > 0 && { rewordings };
+  }
   function tellPlace({ target }: Comment) {
     const states = target.map(({ id }) => places[id]);
     const worst = (["unsure", "gone"] as const).find((one) => states.includes(one));
@@ -83,6 +88,7 @@ export function forAgent(
   const tellComment = (comment: Comment) => ({
     ...tellName(comment.id),
     words: wordsOf(comment),
+    ...tellRewordings(comment),
     about: aboutOf(comment),
     ...tellPlace(comment),
     ...tellFiles(comment),
@@ -94,6 +100,7 @@ export function forAgent(
     ...tellName(comment.id),
     status,
     words: wordsOf(comment),
+    ...tellRewordings(comment),
     about: aboutOf(comment),
     ...tellPlace(comment),
   });
