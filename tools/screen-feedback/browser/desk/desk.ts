@@ -9,9 +9,9 @@ import { type Values, valuesAtStart } from "../../core/settings.ts";
 import type { Box } from "../../core/shapes.ts";
 import type { DocumentSession, LeftBehind } from "../../core/wire.ts";
 import { wordsOf } from "../../core/words.ts";
-import type { CalloutsOnPage } from "../own-things.ts";
 import { wordsForPerson } from "../refused-words.ts";
 import {
+  type CalloutsOnPage,
   type Desk,
   type Draft,
   isAboutPage,
@@ -23,7 +23,7 @@ import { lookAt, whereIs } from "../surface/look-at.ts";
 import type { Finder } from "../surface/resolve.ts";
 import { openDrafts } from "./drafts.ts";
 import { openEditor } from "./editor.ts";
-import { openFiles } from "./files.ts";
+import { keepPageWhenFilesDrop, openFiles } from "./files.ts";
 import { openLateWords } from "./late-words.ts";
 import { openPanel } from "./panel.ts";
 import type { Pictures } from "./pictures.ts";
@@ -110,6 +110,7 @@ export function openDesk({
     drafts.write(`${wordsOf(drafts.now()?.item ?? item)} ${words}`.trim());
   });
   let written: Draft | undefined;
+  keepPageWhenFilesDrop(root);
 
   function placeOf(comment: Comment): Pick<Draft, "target" | "where"> {
     const [target] = comment.target;

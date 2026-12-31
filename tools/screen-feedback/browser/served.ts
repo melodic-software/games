@@ -3,9 +3,7 @@ import { openFeedback } from "./open-feedback.ts";
 import { cameraAt, pictureFrom } from "./picture/load-picture.ts";
 import { hearPlace } from "./places/hear-place.ts";
 import { sessionOverHttp } from "./sessions/over-http.ts";
-import { history } from "./slices/history/history.ts";
-import { presence } from "./slices/presence/presence.ts";
-import { slicesWith } from "./slices.ts";
+import { slicesWithAgent } from "./slices.ts";
 import { word } from "./strings.ts";
 import { watchPasswords } from "./surface/shown-passwords.ts";
 
@@ -20,7 +18,7 @@ const takePicture = pictureFrom(cameraAt(beside("picture.js")), {
 openFeedback({
   session: (around) => ({ ...sessionOverHttp(beside("session"), around), takePicture }),
   place,
-  slices: slicesWith(presence, history),
+  slices: slicesWithAgent,
   isAnswered: true,
   marksFrames: true,
   settingsOfNoUse: ["pageErrors", "failedRequests"],

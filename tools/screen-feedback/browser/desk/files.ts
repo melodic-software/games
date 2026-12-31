@@ -27,3 +27,13 @@ export function openFiles({ readFile }: Pick<DocumentSession, "readFile">) {
   };
 }
 export type Files = ReturnType<typeof openFiles>;
+
+export function keepPageWhenFilesDrop(root: ShadowRoot): void {
+  for (const type of ["dragover", "drop"]) {
+    root.addEventListener(type, (event) => {
+      if ((event as DragEvent).dataTransfer?.types.includes("Files")) {
+        event.preventDefault();
+      }
+    });
+  }
+}

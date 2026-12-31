@@ -45,7 +45,7 @@ export const history: PanelSlice<"clear"> = ({ session, drafts, explain, focusPa
       { class: "send" },
       keep,
       cap(
-        { words: word("history.delete"), help: word("history.sure") },
+        { words: word("history.delete"), help: word("history.deleteHelp") },
         () => void clear(),
         "small",
       ),

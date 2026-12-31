@@ -2,11 +2,19 @@ import type { IconName, OwnIcon } from "@melodic-software/design-system";
 import type { FileLimits, PictureLimits } from "@melodic-software/message-composer";
 
 import { hasMark, type Mark } from "../core/compose.ts";
-import type { Places, RecordCalls, SessionState, ViewCalls, Where } from "../core/contracts.ts";
-import type { Comment, Reply } from "../core/generated/feedback-log.ts";
+import type {
+  MovedMark,
+  Places,
+  RecordCalls,
+  SessionState,
+  ViewCalls,
+  Where,
+} from "../core/contracts.ts";
+import type { Callout, Comment, Reply } from "../core/generated/feedback-log.ts";
 import type { State } from "../core/log.ts";
 import type { KnownComment } from "../core/query.ts";
 import type { SettingName, Values } from "../core/settings.ts";
+import type { Box } from "../core/shapes.ts";
 import type { Stroke } from "../core/sides.ts";
 import type { DocumentSession, UnstoredFile } from "../core/wire.ts";
 import type { Files } from "./desk/files.ts";
@@ -104,4 +112,36 @@ export type Contribution = PanelPart | PanelWindow;
 export type PanelSlice<Call extends keyof PanelCalls = keyof PanelCalls> = (
   desk: Desk<Call>,
 ) => Contribution | readonly Contribution[];
-export type Slice = PanelSlice | Tool;
+
+export interface Answering {
+  readonly target: Mark["target"];
+  readonly where?: Where;
+}
+export interface CalloutsOnPage {
+  answerTo(callout: Callout): Answering;
+  calloutAt(element: Element): Callout | undefined;
+  nodeOf(callout: string): HTMLElement | undefined;
+  under(boxes: readonly Box[]): readonly string[];
+  open(callout: string): void;
+}
+interface ShownCallouts extends CalloutsOnPage {
+  readonly node: HTMLElement;
+  show(all: readonly Callout[], isNews: boolean): void;
+  heard(places: Places): void;
+  moved(all: readonly MovedMark[]): void;
+  numbered(numbers: readonly Box[]): void;
+  changed(): void;
+  stop(): void;
+}
+export interface AroundCallouts {
+  readonly host: HTMLElement;
+  readonly panel: HTMLElement;
+  readonly editor: HTMLElement;
+  readonly comment: (answering: Required<Answering>) => void;
+  readonly goTo: (target: string) => void;
+  readonly moved: () => void;
+}
+export interface CalloutSlice {
+  openCallouts(around: AroundCallouts): ShownCallouts;
+}
+export type Slice = PanelSlice | Tool | CalloutSlice;

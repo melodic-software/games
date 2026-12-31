@@ -1,9 +1,14 @@
-import type { PanelSlice, Slice, Tool } from "./slice.ts";
+import type { CalloutSlice, PanelSlice, Slice, Tool } from "./slice.ts";
 
 const isPanelSlice = (one: Slice): one is PanelSlice => typeof one === "function";
+const showsCallouts = (one: Slice): one is CalloutSlice => "openCallouts" in one;
+const isTool = (one: Slice): one is Tool => !(isPanelSlice(one) || showsCallouts(one));
+
+export const calloutSliceIn = (slices: readonly Slice[]): CalloutSlice | undefined =>
+  slices.find(showsCallouts);
 
 export function toolsIn(slices: readonly Slice[]): readonly [Tool, ...Tool[]] {
-  const [first, ...others] = slices.flatMap((one) => (isPanelSlice(one) ? [] : one));
+  const [first, ...others] = slices.filter(isTool);
   if (!first) {
     throw new Error("The list of slices has no tool to mark with.");
   }
@@ -23,5 +28,5 @@ export const panelSlicesIn = (
     if (isPanelSlice(one)) {
       return one;
     }
-    return one.hasKeyElsewhere ? [] : keyOf(one);
+    return !isTool(one) || one.hasKeyElsewhere ? [] : keyOf(one);
   });
