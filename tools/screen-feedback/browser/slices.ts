@@ -15,7 +15,7 @@ import { settings } from "./slices/settings/settings.ts";
 import { takeBack } from "./slices/take-back/take-back.ts";
 import { thread } from "./slices/thread/thread.ts";
 import { version } from "./slices/version/version.ts";
-import { write } from "./slices/write/write.ts";
+import { wholePage } from "./slices/whole-page/whole-page.ts";
 
 export const slicesWith = (
   reader: PanelSlice,
@@ -26,13 +26,14 @@ export const slicesWith = (
   ellipse,
   arrow,
   pen,
+  wholePage,
   pause,
   marks,
   takeBack,
   settings(aboutTool),
   aboutTool,
   version,
-  comments([write, thread, ...answered, send]),
+  comments([thread, ...answered, send]),
 ];
 
 export const slicesWithAgent: readonly Slice[] = [...slicesWith(presence, history), callouts];

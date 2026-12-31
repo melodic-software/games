@@ -26,7 +26,7 @@ export const presenceJourney: Journey = {
     await person.sees("Agent: Offline");
     assert.deepEqual(await person.hears(), [], "nobody is told of each round");
 
-    await person.press("Say what you want");
+    await person.press("Whole page");
     await person.write("It is too slow");
     await page.keyboard.press("Control+Enter");
     await person.sees("Comments: Unread");

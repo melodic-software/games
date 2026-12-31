@@ -16,7 +16,7 @@ const inBrowser = {
   skip: findNewestChromium() ? false : "Run: npx playwright-core install chromium",
   timeout: 30_000,
 };
-const field = "About the whole page";
+const field = "Comment";
 
 async function save(page: Page, path: string, text: string): Promise<Person> {
   await page.evaluate(() => {
@@ -45,7 +45,7 @@ test(
     const { open, run, site } = await openWholeLoop(cleanUp, tool);
     const page = await open("/page");
     const before = await personAt(page);
-    await before.press("Say what you want");
+    await before.press("Whole page");
     await before.write("Half");
 
     const texts = join(tool, "browser", "screen-feedback.en.json");
@@ -63,7 +63,7 @@ test(
     await page.keyboard.press("Enter");
     await mended.sees("Not sent");
     for (const words of ["Once more", "And again"]) {
-      await mended.press("Say what you want");
+      await mended.press("Whole page");
       await mended.write(words);
       await page.keyboard.press("Enter");
       await mended.sees(words);
@@ -112,7 +112,7 @@ test(
     const { open, run, ask } = await openWholeLoop(cleanUp, tool);
     const page = await open("/page");
     const first = await personAt(page);
-    await first.press("Say what you want");
+    await first.press("Whole page");
     await first.write("Half");
 
     const desk = join(tool, "browser", "desk", "desk.ts");
@@ -208,7 +208,7 @@ test(
     const before = await personAt(page);
     await before.sees("Agent: Offline");
     await kill();
-    await before.press("Say what you want");
+    await before.press("Whole page");
     await before.write("Only on the page");
     await page.keyboard.press("Enter");
     await before.sees("Not saved yet");

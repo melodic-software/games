@@ -14,7 +14,7 @@ import { sendJourney } from "../browser/slices/send/send.journey.ts";
 import { settingsJourney } from "../browser/slices/settings/settings.journey.ts";
 import { threadJourney } from "../browser/slices/thread/thread.journey.ts";
 import { versionJourney } from "../browser/slices/version/version.journey.ts";
-import { writeJourney } from "../browser/slices/write/write.journey.ts";
+import { writeJourney } from "../browser/slices/whole-page/whole-page.journey.ts";
 import { openLoop } from "./fixtures/loop.ts";
 import { personAt } from "./fixtures/person.ts";
 import { places } from "./fixtures/places.ts";

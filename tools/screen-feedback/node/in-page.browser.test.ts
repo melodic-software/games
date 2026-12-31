@@ -34,7 +34,7 @@ test(
     }
 
     const before = await open(true);
-    await before.press("Say what you want");
+    await before.press("Whole page");
     await before.write("Wider");
     await before.press("Take a screenshot");
     await before.press("Visible page");

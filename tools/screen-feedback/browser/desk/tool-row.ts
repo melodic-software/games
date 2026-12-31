@@ -17,7 +17,7 @@ export function toolRow(nodes: readonly HTMLElement[]) {
   );
   let stop: HTMLButtonElement | undefined;
   const usable = (): HTMLButtonElement[] =>
-    [...node.querySelectorAll("button")].filter((key) => !key.disabled);
+    [...node.querySelectorAll("button")].filter((key) => !key.disabled && key.checkVisibility());
   function stopAt(next: HTMLButtonElement | undefined): void {
     stop = next;
     for (const key of node.querySelectorAll("button")) {
@@ -40,7 +40,7 @@ export function toolRow(nodes: readonly HTMLElement[]) {
   return {
     node,
     show(): void {
-      if (!stop || stop.disabled) {
+      if (!stop || !usable().includes(stop)) {
         stopAt(usable()[0]);
       }
     },

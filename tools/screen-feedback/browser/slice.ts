@@ -1,7 +1,7 @@
 import type { IconName, OwnIcon } from "@melodic-software/design-system";
 import type { FileLimits, PictureLimits } from "@melodic-software/message-composer";
 
-import { hasMark, type Mark } from "../core/compose.ts";
+import type { Mark } from "../core/compose.ts";
 import type {
   MovedMark,
   Places,
@@ -44,8 +44,6 @@ export interface Draft {
   readonly target?: string;
   readonly where?: Where;
 }
-export const isAboutPage = ({ item }: Draft): boolean =>
-  item.motivation === "commenting" && !hasMark(item);
 export interface Drafts {
   now(): Draft | undefined;
   trouble(): string;
@@ -82,6 +80,7 @@ export interface Desk<Call extends keyof PanelCalls = keyof PanelCalls> {
   addPicture(kind: PictureKind, withMarks: boolean): Promise<void>;
   settings(): Values;
   openThread(comment: string): void;
+  listed(comments: readonly KnownComment[]): void;
   focusPanel(): void;
   letFocusGo(): void;
   openWindow(name?: string): void;

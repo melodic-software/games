@@ -30,7 +30,7 @@ export const settingsJourney: Journey = {
     await other.sees("Agent: Offline");
     await page.bringToFront();
     const normal = await person.textSize();
-    await person.press("Say what you want");
+    await person.press("Whole page");
     await person.write("Half");
     await person.sees("Not sent");
     await person.press("Settings");
@@ -59,7 +59,7 @@ export const settingsJourney: Journey = {
     await person.press("Reset all");
     await keeps(personFile, {});
     await page.keyboard.press("Escape");
-    assert.equal(await person.words("About the whole page"), "Half");
+    assert.equal(await person.words("Comment"), "Half");
     assert.deepEqual(await heardBy(page), before);
 
     const { enter, shortcut } = example;

@@ -23,7 +23,7 @@ const inBrowser = {
 };
 
 async function say(person: Person, words: string): Promise<void> {
-  await person.press("Say what you want");
+  await person.press("Whole page");
   await person.write(words);
 }
 async function sendAll(person: Person): Promise<void> {
@@ -103,7 +103,7 @@ test("a new version is not loaded before all words are kept", inBrowser, async (
   const loaded = page.waitForEvent("load");
   signal("SIGCONT");
   await loaded;
-  assert.equal(await person.words("About the whole page"), "Too small");
+  assert.equal(await person.words("Comment"), "Too small");
 });
 
 test("a session that was killed at any step goes on with the next open", inBrowser, async () => {
@@ -160,7 +160,7 @@ test("the next page opens in the same tab, unless the person is writing", inBrow
   assert.equal(elsewhere.exitCode, 1);
   assert.match(elsewhere.answer.next, / close /);
 
-  await person.press("Say what you want");
+  await person.press("Whole page");
   assert.match((await run(["open", `${site}/next`])).answer.refused, /writing/);
   await person.write("One");
   await page.keyboard.press("Enter");

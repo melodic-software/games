@@ -27,7 +27,7 @@ function whyNot(error: unknown): string {
 
 export function pictureKey(
   { addPicture, drafts, pictureGaps }: Pick<Desk, "addPicture" | "drafts" | "pictureGaps">,
-  { began, failed }: { readonly began: () => void; readonly failed: (why: string) => void },
+  failed: (why: string) => void,
 ) {
   let withMarks = true;
   let closeMenu = (): void => undefined;
@@ -36,7 +36,6 @@ export function pictureKey(
     words: word(`picture.${kind}`),
     choose(): void {
       key.blur();
-      began();
       addPicture(kind, withMarks).catch((error: unknown) => failed(whyNot(error)));
     },
   });

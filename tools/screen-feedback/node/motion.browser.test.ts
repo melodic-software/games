@@ -88,7 +88,7 @@ test("what moves stands still while somebody points, and then goes on", inBrowse
   await page.keyboard.press("Escape");
   await person.isOff("Point");
   assert.deepEqual(await whatMoves(page), withLater);
-  await person.goToKey("About the whole page");
+  await person.press("Whole page");
   await person.write("Slower");
   assert.deepEqual(await valueAtLast(() => whatMoves(page), none), none);
   await page.keyboard.press("Escape");

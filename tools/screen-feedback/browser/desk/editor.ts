@@ -10,7 +10,7 @@ import { textOf } from "../../core/text.ts";
 import { cap, quietKey } from "../keys.ts";
 import { nameOfMark, namesOfCovered } from "../name-of-mark.ts";
 import { saidIn } from "../said-in.ts";
-import { type CalloutsOnPage, type Desk, type Draft, isAboutPage, type View } from "../slice.ts";
+import type { CalloutsOnPage, Desk, Draft, View } from "../slice.ts";
 import { bin, eraser } from "../state-icons.ts";
 import { word } from "../strings.ts";
 import { wordsField } from "../words-field.ts";
@@ -32,12 +32,9 @@ export function openEditor(
   { panel, nodeOfCallout, windowKeys }: Around,
 ) {
   const { drafts } = desk;
-  const field = wordsField(desk, {
-    name: word("editor.comment"),
-    takes: (draft) => !isAboutPage(draft),
-  });
+  const field = wordsField(desk, word("editor.comment"));
   const rewordings = rewordingFields(drafts, field.enter);
-  const details = detailsList(drafts, { takes: (draft) => !isAboutPage(draft), send: field.send });
+  const details = detailsList(drafts, field.send);
   const oneMore = quietKey(
     { words: word("editor.oneMore"), icon: "spot", help: word("editor.oneMoreHelp") },
     () => {
@@ -65,7 +62,7 @@ export function openEditor(
     drafts.deleteUnsent();
     desk.focusPanel();
   });
-  const marksKeys = make("div", { class: "marks-keys" }, oneMore, undo, clear);
+  const marksKeys = make("div", { class: "keys" }, oneMore, undo, clear);
   const number = make("b", { class: "number unsent" });
   const title = make("h2", {});
   const answers = make("p", { class: "answers" });
@@ -79,7 +76,6 @@ export function openEditor(
       "header",
       {},
       handle,
-      drop,
       ...windowKeys,
       quietKey({ words: "", icon: "close", name: word("editor.close") }, drafts.dismiss),
     ),
@@ -92,7 +88,7 @@ export function openEditor(
     make(
       "footer",
       {},
-      marksKeys,
+      make("div", { class: "marks-keys" }, drop, marksKeys),
       cap(
         { words: word("editor.add"), shortcut: "↵", help: word("editor.addHelp") },
         () => void drafts.add(),
@@ -159,7 +155,11 @@ export function openEditor(
     say(answers, comment ? namesOfCovered(comment, state) : "");
     answers.hidden = answers.textContent === "";
     node.ariaLabel = known ? word("editor.about", { number: known.number }) : word("editor.new");
-    field.box.rename(word(item.motivation === "commenting" ? "editor.comment" : "editor.reply"));
+    if (item.motivation === "commenting") {
+      field.box.rename(word("editor.comment"), word("editor.hint"));
+    } else {
+      field.box.rename(word("editor.reply"));
+    }
     showMessages(known, item);
   }
   function showMessages(known: KnownComment | undefined, item: Draft["item"]): void {
@@ -218,10 +218,9 @@ export function openEditor(
     shown = view;
     const draft = drafts.now();
     tool = view.tool;
-    const isHere = draft !== undefined && !isAboutPage(draft);
-    node.hidden = !isHere;
+    node.hidden = draft === undefined;
     node.toggleAttribute("data-aside", drafts.waitsFor() !== undefined);
-    if (isHere) {
+    if (draft) {
       node.dataset.enter = view.settings.now.enter;
       undo.disabled = !drafts.canUndo();
       drop.disabled = !drafts.hasUnsent();

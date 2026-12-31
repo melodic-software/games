@@ -145,7 +145,7 @@ async function assertNothingOverlaps(looks: readonly Look[]): Promise<void> {
     unread: [
       "Comments: Unread",
       async () => {
-        await person.press("Say what you want");
+        await person.press("Whole page");
         await person.write("It is too slow");
         await page.keyboard.press("Control+Enter");
       },

@@ -262,10 +262,8 @@
   display: inline-block;
   visibility: hidden;
 }
-.desk:not([data-folded]) header .icon-down {
-  rotate: 0deg;
-}
-.desk[data-folded] header .icon-down {
+.desk[data-folded] > header .icon-down,
+.previous .icon {
   rotate: 180deg;
 }
 .foldable {
@@ -459,9 +457,6 @@
 .marks-keys {
   display: flex;
   margin-right: auto;
-}
-.marks-keys[hidden] {
-  display: none;
 }
 @media (hover: hover) {
   .thread:hover {

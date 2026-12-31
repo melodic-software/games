@@ -222,7 +222,7 @@ for (const kind of kinds) {
       await person.write("Too pale");
       await page.keyboard.press("Enter");
       await person.sees("Not sent yet: 1");
-      await person.seesNoKey("Say what you want");
+      await person.seesNoKey("Sort");
       await person.press("Send all");
       await person.sees("Sent. Thank you.");
       await person.seesNoKey("Send all");
@@ -466,7 +466,7 @@ for (const kind of kinds) {
         const { page, person } = await open("/page");
         const all = ["One", "Two", "Three", "Four"];
         for (const words of all) {
-          await person.press("Say what you want");
+          await person.press("Whole page");
           await person.write(words);
           await page.keyboard.press("Enter");
           await person.sees(words);
@@ -548,7 +548,7 @@ for (const kind of kinds) {
       await using cleanUp = new AsyncDisposableStack();
       const { open, service, profile } = await openHosted(kind, cleanUp);
       const { page, person } = await open("/page");
-      await person.press("Say what you want");
+      await person.press("Whole page");
       await person.write("Look");
       await person.press("Take a screenshot");
       await person.sees("can be missing");
@@ -583,7 +583,7 @@ for (const kind of kinds) {
         await person.press("Visible page");
       }
       await handOverPicture(page, undefined);
-      await person.press("Say what you want");
+      await person.press("Whole page");
       await person.write("Look");
       await takePicture();
       await person.sees("Screenshot failed");
@@ -643,12 +643,12 @@ for (const kind of kinds) {
       await using cleanUp = new AsyncDisposableStack();
       const { open } = await openHosted(kind, cleanUp);
       const { page, person } = await open("/dialog");
-      await person.press("Say what you want");
+      await person.press("Whole page");
       await person.write("One");
       await page.evaluate(() => document.querySelector("dialog")?.showModal());
       await page.waitForFunction(() => document.querySelector("dialog > [data-screen-feedback]"));
       await person.write(" two");
-      assert.equal(await person.words("About the whole page"), "One two");
+      assert.equal(await person.words("Comment"), "One two");
     });
 
     test("a frame is marked from outside", here, async () => {

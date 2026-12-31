@@ -141,3 +141,32 @@ test("a narrow window has one sheet for everything", inBrowser, async () => {
   assert.deepEqual(await seen(person), inPanel);
   await person.seesNoKey("In a window of its own");
 });
+
+test(
+  "from one conversation to the next as the list stands, and to its place",
+  inBrowser,
+  async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const { page, person } = await openAt(cleanUp);
+    for (const one of ["#north", "#south", "h1"]) {
+      await comment(page, person, one);
+    }
+    await person.press("Send all");
+    await person.seesNoKey("Send all");
+    const opened = (): Promise<string | undefined> =>
+      person.look((root) => root.querySelector(".editor .number")?.textContent ?? undefined);
+    await person.press("1");
+    await person.sees("Send now");
+    for (const [key, number] of [
+      ["Next comment", "2"],
+      ["Next comment", "3"],
+      ["Next comment", "1"],
+      ["Previous comment", "3"],
+    ] as const) {
+      await person.press(key);
+      assert.equal(await valueAtLast(opened, number), number, key);
+    }
+    await person.press("Show the place");
+    assert.equal(await opened(), "3");
+  },
+);

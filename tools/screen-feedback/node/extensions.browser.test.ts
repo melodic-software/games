@@ -31,7 +31,7 @@ suite("extensions", () => {
       const person = await personAt(page);
       await person.press("Sample");
       await person.sees("Comments: 0");
-      await person.seesNoKey("About the whole page");
+      await person.seesNoKey("Sort");
       const help = await person.look(
         (root) => root.querySelector<HTMLElement>('[aria-label="Sample"]')?.title,
       );
@@ -42,13 +42,13 @@ suite("extensions", () => {
       await person.sees("Theme");
       assert.equal(await person.focused(), "Settings");
       await page.keyboard.press("Escape");
-      await person.goToKey("About the whole page");
+      await person.goToKey("Whole page");
 
       await person.press("Sample");
       await person.sees("Opened: 2");
       await page.keyboard.press("Escape");
       assert.equal(await person.focused(), "Sample");
-      await person.goToKey("About the whole page");
+      await person.goToKey("Whole page");
     },
   );
 

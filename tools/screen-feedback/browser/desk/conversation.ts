@@ -1,7 +1,10 @@
 import type { OwnIcon } from "@melodic-software/design-system";
 
+import type { Neighbors } from "../../core/comment-list.ts";
+import { hasMark } from "../../core/compose.ts";
 import { corners, type Place } from "../../core/docking.ts";
 import type { WindowPlacement } from "../../core/generated/feedback-settings.ts";
+import { threadIdOf } from "../../core/log.ts";
 import { openDock } from "../dock/dock.ts";
 import { placeKey } from "../dock/place-key.ts";
 import { quietKey } from "../keys.ts";
@@ -22,11 +25,49 @@ interface Around {
   readonly panel: ReturnType<typeof openPanel>;
   readonly nodeOfCallout: CalloutsOnPage["nodeOf"];
   readonly keepPlacement: (window: string, change: WindowPlacement) => void;
+  readonly neighborsOf: (opened: string) => Neighbors;
+}
+
+function keysBetween(
+  { drafts, openThread, session }: Desk<"goTo">,
+  neighborsOf: Around["neighborsOf"],
+) {
+  let around: Neighbors = { next: undefined, previous: undefined };
+  let target: string | undefined;
+  const keyTo = (where: keyof Neighbors): HTMLButtonElement =>
+    quietKey({ words: "", icon: "down", name: word(`editor.${where}`), class: where }, () => {
+      const { comment } = around[where] ?? {};
+      if (comment) {
+        openThread(comment.id);
+      }
+    });
+  const [previous, next] = [keyTo("previous"), keyTo("next")];
+  const place = quietKey({ words: "", icon: "spot", name: word("thread.showPlace") }, () => {
+    if (target !== undefined) {
+      session.goTo(target);
+    }
+  });
+  return {
+    keys: [previous, next, place],
+    show({ comments }: View): void {
+      const { item } = drafts.now() ?? {};
+      const known = item && comments.get(threadIdOf(item));
+      const isReply = item?.motivation === "replying";
+      around = known ? neighborsOf(known.comment.id) : { next: undefined, previous: undefined };
+      target = known && hasMark(known.comment) ? known.comment.target[0].id : undefined;
+      previous.hidden = !isReply;
+      next.hidden = !isReply;
+      place.hidden = !isReply;
+      previous.disabled = !around.previous;
+      next.disabled = !around.next;
+      place.disabled = target === undefined;
+    },
+  };
 }
 
 export function openConversation(
-  desk: Desk<"useTool" | "withdraw">,
-  { root, panel, nodeOfCallout, keepPlacement }: Around,
+  desk: Desk<"useTool" | "withdraw" | "goTo">,
+  { root, panel, nodeOfCallout, keepPlacement, neighborsOf }: Around,
 ) {
   const offers = (): readonly Place[] => [
     "panel",
@@ -41,10 +82,11 @@ export function openConversation(
   const putBack = quietKey({ words: "", icon: back, name: word("dock.panel") }, () =>
     dock.goTo("panel"),
   );
+  const between = keysBetween(desk, neighborsOf);
   const editor = openEditor(desk, {
     panel: panel.node,
     nodeOfCallout,
-    windowKeys: [placing.key, pullOut, putBack],
+    windowKeys: [...between.keys, placing.key, pullOut, putBack],
   });
   const { node } = editor;
   let panelWasAt = panel.at();
@@ -95,6 +137,7 @@ export function openConversation(
         panelWasAt = panel.at();
         dock.dress();
       }
+      between.show(view);
       editor.show(view);
     },
     stop(): void {

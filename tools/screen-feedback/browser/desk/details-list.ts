@@ -13,7 +13,7 @@ import type { Action } from "../../core/recent.ts";
 import schema from "../../schemas/feedback-settings.schema.json" with { type: "json" };
 import { quietKey } from "../keys.ts";
 import { nameOfPage, nameOfThing } from "../name-of-mark.ts";
-import type { Draft, Drafts } from "../slice.ts";
+import type { Drafts } from "../slice.ts";
 import { word } from "../strings.ts";
 
 interface Line {
@@ -21,11 +21,7 @@ interface Line {
   readonly words: string;
 }
 
-interface Given {
-  readonly takes: (draft: Draft) => boolean;
-  readonly send: () => Promise<void>;
-}
-export function detailsList(drafts: Drafts, { takes, send }: Given) {
+export function detailsList(drafts: Drafts, send: () => Promise<void>) {
   const leftOut = new Map<string, LeftOut>();
   const changes = new Map<DetailName, HTMLElement>();
   let isOpen = false;
@@ -93,8 +89,7 @@ export function detailsList(drafts: Drafts, { takes, send }: Given) {
   }
 
   function show(): void {
-    const draft = drafts.now();
-    const item = draft && takes(draft) ? draft.item : undefined;
+    const { item } = drafts.now() ?? {};
     const details = item ? detailsOf(item) : {};
     const rows = detailNames.flatMap((name) => {
       const lines = linesOf(details, name);
