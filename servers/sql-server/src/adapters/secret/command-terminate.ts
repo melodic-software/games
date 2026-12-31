@@ -72,9 +72,7 @@ export function terminateProcessTree({
   const fallback = (): boolean => {
     try {
       child?.kill();
-    } catch {
-      // Why: the child may have already exited before fallback termination.
-    }
+    } catch {}
     return false;
   };
   const taskkill = taskkillPath(env);

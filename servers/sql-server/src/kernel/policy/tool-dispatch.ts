@@ -152,9 +152,7 @@ export function recordStats(
       ...(context.client === undefined ? {} : { client: context.client }),
       ...(durationMs === undefined ? {} : { durationMs }),
     });
-  } catch {
-    // Why: stats recording is best-effort telemetry and must not fail or mask the tool call.
-  }
+  } catch {}
 }
 
 export function runConfigTool(
