@@ -5,6 +5,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 
 import type { BrowserContext, Page } from "playwright-core";
 
+import { patienceMilliseconds } from "../browser/deliveries/intake.ts";
 import { longestDoubleTapMilliseconds } from "../browser/second-tap.ts";
 import type { Asked } from "../core/wire.ts";
 import { wordsOf } from "../core/words.ts";
@@ -30,8 +31,11 @@ const automatic = goodTag.replace("data-target", 'data-screenshots="automatic" d
 async function openHosted(kind: Kind, cleanUp: AsyncDisposableStack, tag = goodTag) {
   const site = await serveHosted(cleanUp, tag);
   const profile = await newProfile(kind, cleanUp);
-  async function load(path: string): Promise<{ page: Page; person: Person }> {
+  async function load(path: string, later = 0): Promise<{ page: Page; person: Person }> {
     const page = await profile.newPage();
+    if (later > 0) {
+      await page.clock.install({ time: Date.now() + later });
+    }
     await page.goto(site.address + path);
     return { page, person: await personAt(page) };
   }
@@ -453,7 +457,7 @@ for (const kind of kinds) {
     );
 
     test(
-      "all that waits arrives when the tab is closed, and the next visit does not count it again",
+      "what waits goes out when the tab is closed, and a later visit brings the rest, each once",
       here,
       async () => {
         await using cleanUp = new AsyncDisposableStack();
@@ -470,11 +474,24 @@ for (const kind of kinds) {
         await person.press("Send all");
         await person.sees("Waiting to go out");
         await page.close();
-        assert.equal(await valueAtLast(async () => taken.length, all.length), all.length);
-        const { page: next } = await load("/page");
+        const goesOutWhileClosing = all.slice(1);
+        const arrived = (): number =>
+          goesOutWhileClosing.filter((words) => taken.some((one) => one.includes(words))).length;
+        assert.equal(await valueAtLast(async () => arrived(), 3), 3);
+
+        const { page: next, person: soon } = await load("/page");
         await toolStands(next);
-        assert.equal(await valueAtLast(async () => service.entries.length, all.length), all.length);
-        assert.equal(taken.length, all.length);
+        const before = taken.length;
+        await soon.sees("Sending");
+        await soon.sees("Waiting to go out");
+        assert.equal(taken.length, before);
+        await next.close();
+
+        pace.milliseconds = 0;
+        const { page: last, person: later } = await load("/page", patienceMilliseconds);
+        await toolStands(last);
+        await later.sees("Sent. Thank you.");
+        assert.equal(service.entries.length, all.length);
       },
     );
 
