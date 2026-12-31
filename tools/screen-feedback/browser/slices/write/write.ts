@@ -1,4 +1,4 @@
-import { newComment, newId } from "#core/annotation.ts";
+import { newComment, newIdAlsoOnPlainHttp } from "#core/annotation.ts";
 
 import { isAboutPage, type PanelSlice } from "../../slice.ts";
 import { word } from "../../strings.ts";
@@ -14,7 +14,7 @@ export const write: PanelSlice = (desk) => {
     start: () =>
       newComment({
         type: "SpecificResource",
-        id: newId(),
+        id: newIdAlsoOnPlainHttp(),
         source: addressHere(),
       }),
   });

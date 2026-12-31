@@ -1,5 +1,5 @@
 import { withoutSecrets } from "../../core/address.ts";
-import { newId } from "../../core/annotation.ts";
+import { newIdAlsoOnPlainHttp } from "../../core/annotation.ts";
 import type { Target } from "../../core/generated/feedback-log.ts";
 import { quoteOf } from "../../core/quote.ts";
 import type { FrameHere } from "../../core/wire.ts";
@@ -30,7 +30,7 @@ export function describe(element: Element, point: Point): Omit<Target, "state"> 
   };
   return {
     type: "SpecificResource",
-    id: newId(),
+    id: newIdAlsoOnPlainHttp(),
     source: addressHere(),
     selector: quote ? [place, quote] : [place],
   };

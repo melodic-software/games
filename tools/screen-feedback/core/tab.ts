@@ -46,7 +46,7 @@ export function newTab() {
   };
 }
 
-function whenEnded(signal: AbortSignal, act: () => void): void {
+export function whenEnded(signal: AbortSignal, act: () => void): void {
   if (signal.aborted) {
     act();
   } else {

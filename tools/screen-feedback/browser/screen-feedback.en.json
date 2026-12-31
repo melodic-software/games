@@ -15,7 +15,7 @@
   "editor.add": "Add",
   "editor.send": "Send now",
   "about.page": "The whole page",
-  "about.target": "A target in {$name}",
+  "about.point": "A point in {$name}",
   "send.all": "Send all",
   "send.failed": "It was not sent. It is kept, so send it again.",
   "refused.nothing": "A comment has no words and no mark yet.",
