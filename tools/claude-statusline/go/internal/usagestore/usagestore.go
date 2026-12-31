@@ -27,19 +27,54 @@ func Save(dir string, record usage.Record) error {
 		return err
 	}
 	// Why: an idle session must not replace the newer document of another one.
-	if !hasNews(previous, record.Figures) {
+	documentPath := filepath.Join(dir, documentName)
+	if !hasNews(previous, record.Figures) && exists(documentPath) {
 		return nil
 	}
-	if err := replaceFile(filepath.Join(dir, documentName), record.Document); err != nil {
+	if err := replaceFile(documentPath, record.Document, always); err != nil {
 		return err
 	}
-	if err := replaceFile(sessionPath, record.Figures); err != nil {
+	if err := replaceFile(sessionPath, record.Figures, always); err != nil {
 		return err
 	}
 	if previous == nil {
 		return pruneSessions(sessionPath)
 	}
 	return nil
+}
+
+func ForgetAccount(dir string) error {
+	path := filepath.Join(dir, documentName)
+	stored, err := os.ReadFile(path)
+	if os.IsNotExist(err) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	var document map[string]json.RawMessage
+	if json.Unmarshal(stored, &document) != nil {
+		return os.Remove(path)
+	}
+	if document["account"] == nil {
+		return nil
+	}
+	delete(document, "account")
+	edited, err := json.Marshal(document)
+	if err != nil {
+		return err
+	}
+	return replaceFile(path, append(edited, '\n'), func() bool {
+		current, err := os.ReadFile(path)
+		return err == nil && bytes.Equal(current, stored)
+	})
+}
+
+func always() bool { return true }
+
+func exists(path string) bool {
+	_, err := os.Stat(path)
+	return err == nil
 }
 
 func hasNews(previous, current []byte) bool {
@@ -86,7 +121,7 @@ func pruneSessions(keep string) error {
 	return nil
 }
 
-func replaceFile(path string, data []byte) error {
+func replaceFile(path string, data []byte, stillWanted func() bool) error {
 	dir := filepath.Dir(path)
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return err
@@ -98,12 +133,10 @@ func replaceFile(path string, data []byte) error {
 	}
 	tmpPath := tmp.Name()
 	err = writeTempFile(tmp, data)
-	if err == nil {
+	if err == nil && stillWanted() {
 		err = os.Rename(tmpPath, path)
 	}
-	if err != nil {
-		_ = os.Remove(tmpPath)
-	}
+	_ = os.Remove(tmpPath)
 	return err
 }
 
