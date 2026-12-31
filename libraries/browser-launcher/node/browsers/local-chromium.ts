@@ -9,7 +9,8 @@ import { launchSwept } from "../temporary-folder.ts";
 export const name = "local-chromium";
 export const needsGraphicsCard = false;
 // Why: In WSL, drawing with the graphics card can crash the graphics driver, and Windows with it.
-export const drawInSoftware = "--use-angle=swiftshader";
+// Pages are drawn by the processor itself. Only their 3D goes through SwiftShader, which is slower.
+export const drawInSoftware = ["--disable-gpu", "--use-angle=swiftshader"];
 export { findGraphicsCard };
 
 export function explainFailedStart(log: string): Failure {
@@ -40,7 +41,7 @@ export async function startLocalChromium(
       channel: "chromium",
       executablePath,
       ...options,
-      args: [...(options.args ?? []), drawInSoftware],
+      args: [...(options.args ?? []), ...drawInSoftware],
     },
     cleanUp,
   );

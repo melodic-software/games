@@ -68,7 +68,7 @@ export async function onScreen(folder: string) {
       browser = chromium.launch({
         channel: "chromium",
         executablePath: newestChromium ?? "",
-        args: [drawInSoftware],
+        args: drawInSoftware,
       });
       untilTheEnd.defer(async () => (await browser)?.close());
     }
