@@ -35,6 +35,7 @@ export function sessionOverDriver(
   const open = new Map<string, Waiting>();
   const listeners = new Set<(push: Push) => void>();
   const leaving = new Map<string, Blob>();
+  let toolsAsked = 0;
 
   function request(asked: Asked, milliseconds = patienceMilliseconds): Promise<Done> {
     const id = newIdAlsoOnPlainHttp();
@@ -61,12 +62,24 @@ export function sessionOverDriver(
       );
     }
   }
+  function hearAll(push: Push): void {
+    for (const hear of listeners) {
+      hear(push);
+    }
+  }
+  async function useTool(tool: string | undefined): Promise<void> {
+    const chosen = { type: "tool", ...(tool !== undefined && { tool }) } as const;
+    toolsAsked += 1;
+    hearAll(chosen);
+    await request(chosen).catch(() => undefined);
+    toolsAsked -= 1;
+  }
   function take(told: ToDocument): void {
     connected(true);
     switch (told.type) {
       case "push":
-        for (const hear of listeners) {
-          hear(told.push);
+        if (told.push.type !== "tool" || toolsAsked === 0) {
+          hearAll(told.push);
         }
         return;
       case "frame":
@@ -101,7 +114,7 @@ export function sessionOverDriver(
     used,
     check: () => say({ type: "check" }),
     setWriting: (writing) => say({ type: "writing", ...(writing && { writing }) }),
-    useTool: (tool) => say({ type: "tool", ...(tool !== undefined && { tool }) }),
+    useTool: (tool) => void useTool(tool),
     passMark: (made) => say({ type: "mark", made }),
     passMoved: async (moved) => void (await request({ type: "moved", moved })),
     passFrameMoved: () => say({ type: "frame-moved" }),
