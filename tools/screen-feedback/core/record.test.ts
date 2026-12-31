@@ -132,6 +132,22 @@ const ordinary = [
   "Error: convertUtf8ToBase64 is no method of WebGL2RenderingContext in x86_64",
 ];
 
+test("an address with a part that begins with an at sign is unchanged", () => {
+  for (const path of [
+    "@vite/client",
+    "@fs/home/work/src/main.ts",
+    "@id/@scope/name",
+    "node_modules/@scope/name/index.js",
+    "node_modules/.vite/deps/@scope_name.js",
+    "node_modules/.pnpm/@scope+name@1.2.3/node_modules/@scope/name/index.js",
+  ]) {
+    const address = `http://localhost:5173/${path}`;
+    assert.equal(recordedAddress(address), address);
+    const said = `Error: cannot load ${address} or /${path}`;
+    assert.equal(messageWithoutContent(said), said);
+  }
+});
+
 test("ordinary texts are unchanged", async () => {
   for (const said of ordinary) {
     assert.equal(messageWithoutContent(said), said);
