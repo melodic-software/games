@@ -69,7 +69,7 @@
         "mainColor": {
           "title": "Main color",
           "x-group": "Colors",
-          "description": "Of the main button in Neutral. Opposite: across on the color wheel, marks too.",
+          "description": "In Neutral. Opposite: across the color wheel, for marks too.",
           "default": "page",
           "oneOf": [
             { "const": "page", "title": "Page" },

@@ -22,7 +22,7 @@ type Opposite = "opposite";
  */
 type PageColor = number;
 /**
- * Of the main button in Neutral. Opposite: across on the color wheel, marks too.
+ * In Neutral. Opposite: across the color wheel, for marks too.
  */
 type MainColor = Page | Opposite1 | Own;
 type Page = "page";
