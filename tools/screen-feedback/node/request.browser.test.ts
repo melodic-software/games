@@ -14,7 +14,7 @@ test("the agent learns which steps point at nothing on the page", inBrowser, asy
   const { ask } = await stageAt(cleanUp, "/bays");
   const lost = await ask({ word: "request", request: requestWith("approve", {}) });
   assert.deepEqual(lost.notFound, [{ step: "look", target: { selector: "#start" } }]);
-  assert.match(lost.note, /ask again/);
+  assert.match(lost.note, /send the request again/);
 
   const pointed = requestWith("approve", {
     "steps[0].target.selector": "#row-1",
