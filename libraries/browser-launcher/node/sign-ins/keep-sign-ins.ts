@@ -2,6 +2,7 @@ import { setTimeout as pause } from "node:timers/promises";
 
 import type { Browser, BrowserContext, CDPSession, Cookie } from "playwright-core";
 
+import { isSame, nothing, withChanges } from "./changes.ts";
 import { giveStorage, readStorage } from "./hidden-tab.ts";
 import { isThisComputer, siteAt } from "./kept-sites.ts";
 import {
@@ -21,7 +22,6 @@ const restsPerWork = 9;
 const mostRestMilliseconds = 3000;
 const lastTurnMilliseconds = 3000;
 const webPages = ["http://*", "https://*"];
-const nothing: Snapshot = { cookies: [], origins: [] };
 
 export interface Given {
   readonly context: BrowserContext;
@@ -36,8 +36,7 @@ export interface Given {
 export async function keepSignIns(given: Given, cleanUp: AsyncDisposableStack): Promise<void> {
   const { context, folder } = given;
   const browser = context.browser() as Browser;
-  const known = new Map<Place, string>();
-  const storages = new Map<string, StorageOfSite>();
+  const known = new Map<Place, Snapshot>();
   const told = new Set<string>();
   function tell(problem: string): void {
     if (!told.has(problem)) {
@@ -67,7 +66,7 @@ export async function keepSignIns(given: Given, cleanUp: AsyncDisposableStack): 
     );
     const there = await cookiesByDomain(context);
     for (const { place } of given) {
-      known.set(place, textOf({ ...nothing, cookies: there.get(place) ?? [] }));
+      known.set(place, { ...nothing, cookies: there.get(place) ?? [] });
     }
   }
 
@@ -78,30 +77,37 @@ export async function keepSignIns(given: Given, cleanUp: AsyncDisposableStack): 
     const storage = snapshot?.origins[0] as StorageOfSite | undefined;
     if (storage) {
       await giveStorage(browser, storage);
-      storages.set(site, storage);
     }
     if (snapshot) {
-      known.set(site, textOf(snapshot));
+      known.set(site, snapshot);
     }
   }
 
-  function keep(place: Place, snapshot: Snapshot): void {
-    const text = textOf(snapshot);
-    const before = known.get(place);
-    const isForgotten = before !== undefined && !isKept(folder, place);
-    if (text !== (before ?? textOf(nothing)) && !isForgotten) {
-      writeSnapshot(folder, place, text);
-      known.set(place, text);
+  function keep(place: Place, now: Snapshot): void {
+    const before = known.get(place) ?? nothing;
+    const isForgotten = known.has(place) && !isKept(folder, place);
+    if (isSame(now, before) || isForgotten) {
+      return;
     }
+    const kept = readSnapshot(folder, place, tell) ?? nothing;
+    const next = withChanges(kept, before, now);
+    if (!isSame(next, kept)) {
+      writeSnapshot(folder, place, JSON.stringify(next));
+    }
+    known.set(place, now);
   }
 
-  function keepStorage({ origin, localStorage, indexedDB }: StorageOfSite): void {
-    // Why: a page and Playwright list the same items in another order, and that is no change.
-    const inOrder = localStorage.toSorted((one, next) => (one.name < next.name ? -1 : 1));
-    const storage = { origin, localStorage: inOrder, indexedDB };
-    storages.set(origin, storage);
-    const isEmpty = localStorage.length + indexedDB.length === 0;
-    keep(origin, { ...nothing, origins: isEmpty ? [] : [storage] });
+  const storageOf = (site: string): StorageOfSite =>
+    (known.get(site)?.origins[0] as StorageOfSite | undefined) ?? {
+      origin: site,
+      localStorage: [],
+      indexedDB: [],
+    };
+
+  function keepStorage(storage: StorageOfSite): void {
+    if (!isSame(storage, storageOf(storage.origin))) {
+      keep(storage.origin, { ...nothing, origins: [storage] });
+    }
   }
 
   async function keepCookies(): Promise<void> {
@@ -115,19 +121,19 @@ export async function keepSignIns(given: Given, cleanUp: AsyncDisposableStack): 
 
   async function keepLocalStorage(site: string, page: CDPSession): Promise<void> {
     const localStorage = await readLocalStorage(page, site);
-    keepStorage({ indexedDB: [], ...storages.get(site), origin: site, localStorage });
+    keepStorage({ ...storageOf(site), localStorage });
   }
 
   async function keepDatabases(site: string): Promise<void> {
-    const before = storages.get(site);
+    const before = known.get(site);
     const { indexedDB, localStorage } = await readStorage(browser, site);
     if (!indexedDB) {
       tell("A site stores more than 5 MB in its databases, so these are not kept.");
     }
-    const now = storages.get(site);
+    const isOlder = known.get(site) !== before;
     keepStorage({
       origin: site,
-      localStorage: now && now !== before ? now.localStorage : localStorage,
+      localStorage: isOlder ? storageOf(site).localStorage : localStorage,
       indexedDB: indexedDB ?? [],
     });
   }
@@ -168,8 +174,6 @@ export async function keepSignIns(given: Given, cleanUp: AsyncDisposableStack): 
     await Promise.all([cookies, local, databases].map((turns) => turns.end()));
   });
 }
-
-const textOf = (snapshot: Snapshot): string => JSON.stringify(snapshot);
 
 /** What went wrong, without a word of what is kept. */
 export const codeOf = (error: unknown): string =>

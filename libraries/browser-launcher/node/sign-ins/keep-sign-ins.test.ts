@@ -33,6 +33,9 @@ function cookiesFor(url: string): string[] {
       return [`lasting=1; ${lasting}`, "session=1; Path=/; HttpOnly"];
     case "/sign-out":
       return ["lasting=; Max-Age=0; Path=/", "session=; Max-Age=0; Path=/"];
+    case "/visit":
+    case "/visit-again":
+      return [`visited=${url}; Path=/`];
     default:
       return [];
   }
@@ -236,6 +239,27 @@ test("a window that was open before a sign-in gets it on its first visit", { ski
   assert.match(cookies, /lasting=1/);
   assert.equal(token, "someone");
   assert.deepEqual(await readUsers(older.page), ["someone", "someone 0"]);
+});
+
+test("a window that knows a site signed out does not undo the sign-in of another window", {
+  skip,
+}, async () => {
+  await using cleanUp = new AsyncDisposableStack();
+  const folder = newFolder();
+  const older = await openWindow(folder, cleanUp);
+  await older.page.goto(`${site}/visit`);
+  await older.page.evaluate(() => localStorage.setItem("visits", "1"));
+  await until(() => keeps(folder, '"/visit"', '"visits"'));
+  const { page } = await openWindow(folder, cleanUp);
+  await page.goto(`${site}/sign-in`);
+  await storeUser(page, "someone");
+  await until(() => keeps(folder, ...wholeSignIn));
+
+  await older.page.goto(`${site}/visit-again`);
+  await older.page.evaluate(() => localStorage.setItem("visits", "2"));
+  await until(() => keeps(folder, '"/visit-again"', '"value":"2"'));
+  await wait(savedMilliseconds);
+  assert.ok(keeps(folder, ...wholeSignIn));
 });
 
 test("a visit that changes nothing writes nothing over the state of another window", {

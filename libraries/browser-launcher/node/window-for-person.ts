@@ -36,8 +36,8 @@ export interface WishesForWindow {
  *
  * A sign-in counts in every window that opens later: cookies, localStorage, and IndexedDB up to 5 MB
  * per site. It lies unencrypted in ~/.local/state/toolbox/sign-ins, for this user alone, until
- * forget-sign-ins deletes it. An open window is not kept in step with others. Where two change the
- * same site, the newest state counts as a whole, also where that window is not signed in.
+ * forget-sign-ins deletes it. An open window is not kept in step with others, and saves only what
+ * changed in it. Where two change the same cookie, item or the databases of a site, the last counts.
  *
  * Saving takes a moment, and what changed in that moment before the window closes is lost: usually
  * 0.1 seconds for cookies, up to 0.7 for localStorage and up to 4 for IndexedDB. A cookie that a
