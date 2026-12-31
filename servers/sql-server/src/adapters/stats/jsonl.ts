@@ -102,7 +102,9 @@ export function createJsonlStatsSink({
     const causeClass = errorCauseClass(error);
     try {
       onError(new Error(`stats line not written to ${file}: ${causeClass}`, { cause: error }));
-    } catch {}
+    } catch {
+      return;
+    }
   };
 
   return {

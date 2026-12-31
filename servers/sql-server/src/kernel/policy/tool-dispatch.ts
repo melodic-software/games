@@ -152,7 +152,9 @@ export function recordStats(
       ...(context.client === undefined ? {} : { client: context.client }),
       ...(durationMs === undefined ? {} : { durationMs }),
     });
-  } catch {}
+  } catch {
+    return;
+  }
 }
 
 export function runConfigTool(

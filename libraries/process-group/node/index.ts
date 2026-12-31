@@ -14,5 +14,7 @@ export function signalGroup(pid: number | undefined, signal: NodeJS.Signals): vo
   }
   try {
     process.kill(-pid, signal);
-  } catch {}
+  } catch {
+    return;
+  }
 }
