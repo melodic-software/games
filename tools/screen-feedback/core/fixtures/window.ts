@@ -1,5 +1,3 @@
-import assert from "node:assert/strict";
-
 import type { PersonSession, Push, Snapshot, Storage } from "../contracts.ts";
 import { openSession } from "../session.ts";
 
@@ -17,7 +15,12 @@ export function windowIn(
   tab.open((push) => {
     shown = push.type === "snapshot" ? push.snapshot : shown && shownAfter(shown, push);
   }, signal);
-  return () => shown ?? assert.fail("The window was told nothing.");
+  return () => {
+    if (!shown) {
+      throw new Error("The window was told nothing.");
+    }
+    return shown;
+  };
 }
 function shownAfter(shown: Snapshot, push: Exclude<Push, { type: "snapshot" }>): Snapshot {
   const without = (dropped: string) => shown.unsent.filter(({ id }) => id !== dropped);
