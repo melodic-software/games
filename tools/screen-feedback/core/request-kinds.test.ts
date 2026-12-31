@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { asks } from "./fixtures/changed-request.ts";
+import { asks, changedRequest } from "./fixtures/changed-request.ts";
 import type { Ask } from "./generated/feedback-request.ts";
 import type { Given } from "./request-kinds/kind.ts";
 import { kindOf } from "./request-kinds.ts";
@@ -50,6 +50,18 @@ test("an option that needs words or a mark is no answer without them", () => {
     lacks(ask, { answer: chosen("calm"), words: "There" }, /"calm" needs a comment/);
     answers(ask, { answer: chosen("calm"), comments: silentComment });
   }
+});
+
+test("a person can approve with a comment, and request changes with one", () => {
+  const [step] = changedRequest("approve", {}).steps;
+  const [ask] = step.asks ?? [];
+  assert.ok(ask);
+  answers(ask, { answer: "approve" });
+  answers(ask, { answer: "approve", words: "The title can still grow" });
+  answers(ask, { answer: "approve", comments: comment });
+  lacks(ask, { answer: "request-changes" }, /"request-changes" needs words/);
+  answers(ask, { answer: "request-changes", words: "The button is too pale" });
+  answers(ask, { answer: "request-changes", comments: comment });
 });
 
 test("some options answer when they are as many as asked for", () => {
