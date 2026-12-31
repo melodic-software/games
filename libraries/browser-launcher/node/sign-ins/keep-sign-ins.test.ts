@@ -25,7 +25,9 @@ after(() => rmSync(scratch, { recursive: true, force: true, maxRetries: 10 }));
 
 const site = "http://one.test";
 const lasting = "Max-Age=864000; Path=/; HttpOnly";
-const answers: Record<string, (cookies: string) => string[]> = {
+const sitesWithToken = Array.from({ length: 24 }, (_, index) => `http://site${index}.test`);
+const lastSite = sitesWithToken.at(-1) ?? "";
+const cookiesAt: Record<string, (cookies: string) => string[]> = {
   "/cookie/one": () => ["one=1; Path=/"],
   "/cookie/two": () => ["two=1; Path=/"],
   "/cookie/three": () => ["three=1; Path=/"],
@@ -34,15 +36,15 @@ const answers: Record<string, (cookies: string) => string[]> = {
   "/renew": (cookies) => (cookies.includes("lasting") ? [`lasting=${Date.now()}; ${lasting}`] : []),
   "/sign-out": () => ["lasting=; Max-Age=0; Path=/", "session=; Max-Age=0; Path=/"],
 };
+const answers = new Map(Object.entries(cookiesAt));
 const requests: string[] = [];
 const server = createServer(({ url = "", headers }, response) => {
   requests.push(`${headers.host}${url}`);
   const cookies = headers.cookie ?? "";
   response.setHeader("content-type", "text/html");
-  response.setHeader("set-cookie", answers[url]?.(cookies) ?? []);
-  const target = new URL(url, site).searchParams.get("then");
-  if (target) {
-    response.writeHead(302, { location: target }).end();
+  response.setHeader("set-cookie", answers.get(url)?.(cookies) ?? []);
+  if (url === "/to-last-site") {
+    response.writeHead(302, { location: lastSite }).end();
     return;
   }
   const seen = JSON.stringify(cookies);
@@ -282,12 +284,10 @@ test("a sign-out counts, and another window with an older state does not undo it
   await until(() => whatIsKept(path).includes("lasting"));
 });
 
-function keepTokensOfManySites(path: string): string[] {
+function keepTokens(path: string): void {
   const file = openSignInFile(path, assert.fail);
-  const sites = Array.from({ length: 24 }, (_, index) => `http://site${index}.test`);
-  file.save(sites.map((one) => ({ scope: `local ${one}`, name: "token", value: one })));
+  file.save(sitesWithToken.map((one) => ({ scope: `local ${one}`, name: "token", value: one })));
   file.close();
-  return sites;
 }
 
 test("a page waits for the storage of its site when another one sends it there", {
@@ -295,26 +295,25 @@ test("a page waits for the storage of its site when another one sends it there",
 }, async () => {
   await using cleanUp = new AsyncDisposableStack();
   const path = newFile();
-  const last = keepTokensOfManySites(path).at(-1) ?? "";
+  keepTokens(path);
   const { page } = await openWindow(path, cleanUp);
-  await page.goto(`${site}/?then=${last}`);
-  assert.equal(page.url(), `${last}/`);
-  assert.equal((await atStart(page)).token, last);
+  await page.goto(`${site}/to-last-site`);
+  assert.equal(page.url(), `${lastSite}/`);
+  assert.equal((await atStart(page)).token, lastSite);
 });
 
 test("a page waits for the storage of its site, and no other request does", { skip }, async () => {
   await using cleanUp = new AsyncDisposableStack();
   const path = newFile();
-  const sites = keepTokensOfManySites(path);
+  keepTokens(path);
   const { page, context } = await openWindow(path, cleanUp);
-  const last = sites.at(-1) ?? "";
-  await page.goto(last);
-  assert.equal((await atStart(page)).token, last);
+  await page.goto(lastSite);
+  assert.equal((await atStart(page)).token, lastSite);
   const popup = context.waitForEvent("page");
-  await page.evaluate((address) => void window.open(address), sites.at(-2));
+  await page.evaluate((address) => void window.open(address), sitesWithToken.at(-2));
   const opened = await popup;
   await opened.waitForLoadState();
-  assert.equal((await atStart(opened)).token, sites.at(-2));
+  assert.equal((await atStart(opened)).token, sitesWithToken.at(-2));
 });
 
 test("a site that cannot be reached loses nothing", { skip }, async () => {
