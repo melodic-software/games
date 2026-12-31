@@ -80,13 +80,23 @@ export function openDock({ node, handle, keep, dressed }: Dockable) {
   let given = "";
   let hold: Hold | undefined;
   let isUnfoldedForNow = false;
+  let isAside = false;
+  let wasAside = false;
 
   const now = (): WindowPlacement => ({ ...kept, ...passing });
   const placeNow = (): Place => now().place ?? start;
-  const isFolded = (): boolean => !isUnfoldedForNow && (now().isFolded ?? isNarrowAtStart);
+  const isFolded = (): boolean =>
+    !isUnfoldedForNow && ((isAside && isSheet()) || (now().isFolded ?? isNarrowAtStart));
   function unfoldForNow(isWanted: boolean): void {
     if (isWanted ? isFolded() : isUnfoldedForNow) {
       isUnfoldedForNow = isWanted;
+      dress();
+    }
+  }
+  function stepAside(isWanted: boolean): void {
+    if (isWanted !== wasAside) {
+      wasAside = isWanted;
+      isAside = isWanted;
       dress();
     }
   }
@@ -120,6 +130,7 @@ export function openDock({ node, handle, keep, dressed }: Dockable) {
   function put(change: WindowPlacement): void {
     kept = { ...kept, ...change };
     isUnfoldedForNow &&= change.isFolded === undefined;
+    isAside &&= change.isFolded === undefined;
     passing = {};
     dress();
     keep(change);
@@ -288,6 +299,7 @@ export function openDock({ node, handle, keep, dressed }: Dockable) {
     goTo,
     stop: (): void => ownSize.disconnect(),
     fold: (folds: boolean): void => put({ isFolded: folds }),
+    stepAside,
     unfoldForNow,
     startAt(place: DockedPlace): void {
       if (place !== start) {
