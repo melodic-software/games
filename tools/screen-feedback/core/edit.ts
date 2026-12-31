@@ -6,6 +6,7 @@ type Item = Comment | Reply;
 export interface Edit {
   readonly item: Item;
   readonly basedOn?: string;
+  readonly unanswered?: readonly string[];
 }
 
 export function contentOf(item: Item): string;
@@ -25,16 +26,17 @@ export function contentOf(item: Item | undefined): string | undefined {
 export const marksOf = ({ target }: Item): readonly unknown[] =>
   target.map((one) => (typeof one === "string" ? one : [one.id, one.selector]));
 
-export const isKnownTo = ({ item, basedOn }: Edit, stored: Item): boolean =>
-  [contentOf(item), basedOn].includes(contentOf(stored));
+export const isKnownTo = ({ item, basedOn, unanswered = [] }: Edit, stored: Item): boolean =>
+  [contentOf(item), basedOn, ...unanswered].includes(contentOf(stored));
 
 export function whatIsNewer(
-  { item, basedOn }: Edit,
+  { item, basedOn, unanswered = [] }: Edit,
   stored: Item | undefined,
 ): "stored" | "edit" | "both" {
   const [mine, theirs] = [contentOf(item), contentOf(stored)];
-  if (mine === theirs || mine === basedOn) {
+  const isOwn = theirs !== undefined && unanswered.includes(theirs);
+  if (mine === theirs || (mine === basedOn && !isOwn)) {
     return "stored";
   }
-  return theirs === undefined || theirs === basedOn ? "edit" : "both";
+  return isOwn || theirs === undefined || theirs === basedOn ? "edit" : "both";
 }
