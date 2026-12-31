@@ -131,9 +131,7 @@ test("resolveWorkspaceTrustRoot walks up to outermost .git and blocks root node_
     const codex = createBuiltinCatalog().get("codex");
     assert.ok(codex !== undefined);
     const check = await probeHarnessCapability(codex, {
-      env: {
-        PATH: [rootBin, safeBin, dirname(process.execPath), "/usr/bin"].join(delimiter),
-      },
+      env: { PATH: [rootBin, safeBin, dirname(process.execPath), "/usr/bin"].join(delimiter) },
       workspaceDir: trustRoot,
     });
     assert.equal(check.ok, true);
@@ -202,9 +200,7 @@ test("probeHarnessCapability enforces minVersion for gemini isolation and degrad
   const gemini = catalog.get("gemini");
   assert.ok(codex !== undefined && gemini !== undefined);
 
-  const unusedExec: ProcessExecPort = {
-    run: async () => fakeResult({ exitCode: 1 }),
-  };
+  const unusedExec: ProcessExecPort = { run: async () => fakeResult({ exitCode: 1 }) };
   const missing = await probeHarnessCapability(codex, { env: { PATH: "" } }, unusedExec);
   assert.equal(missing.ok, false);
   if (!missing.ok) {
@@ -280,9 +276,7 @@ test("probeHarnessCapability enforces minVersion for gemini isolation and degrad
         if (spec.args[0] === "--version") {
           return fakeResult({ stdout: "0.39.1\n" });
         }
-        return fakeResult({
-          stdout: "Usage: gemini --output-format stream-json\n",
-        });
+        return fakeResult({ stdout: "Usage: gemini --output-format stream-json\n" });
       },
     };
     const okGemini = await probeHarnessCapability(gemini, { env: { PATH: binDir } }, newGeminiExec);
@@ -295,9 +289,7 @@ test("probeHarnessCapability enforces minVersion for gemini isolation and degrad
         if (spec.args[0] === "--version") {
           return fakeResult({ stdout: "codex 0.42.1\n" });
         }
-        return fakeResult({
-          stdout: "Usage: codex exec [--json] [--sandbox]\n",
-        });
+        return fakeResult({ stdout: "Usage: codex exec [--json] [--sandbox]\n" });
       },
     };
     const okJsonl = await probeHarnessCapability(

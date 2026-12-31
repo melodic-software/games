@@ -8,9 +8,7 @@ import { buildInvocation } from "../core/config-merge.ts";
 import { createBuiltinCatalog } from "../core/harness-catalog.ts";
 import { createNodeProcessExec } from "./process-exec.ts";
 
-const MINIMAL_ENV: Readonly<Record<string, string | undefined>> = {
-  PATH: process.env.PATH,
-};
+const MINIMAL_ENV: Readonly<Record<string, string | undefined>> = { PATH: process.env.PATH };
 
 async function waitForPidDead(pid: number, timeoutMs = 2_000): Promise<boolean> {
   const deadline = Date.now() + timeoutMs;
