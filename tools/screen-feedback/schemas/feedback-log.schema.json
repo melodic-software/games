@@ -292,18 +292,14 @@
           "maxItems": 1,
           "items": { "$ref": "#/$defs/target" }
         },
-        "body": {
-          "oneOf": [{ "$ref": "#/$defs/note" }, { "$ref": "#/$defs/recommendation" }]
-        }
+        "body": { "oneOf": [{ "$ref": "#/$defs/note" }, { "$ref": "#/$defs/recommendation" }] }
       }
     },
     "note": {
       "type": "array",
       "description": "Only explains or asks, so it has no evidence that would make it look like a checked claim. Its links are for whoever wants to read more.",
       "minItems": 1,
-      "items": {
-        "oneOf": [{ "$ref": "#/$defs/explanation" }, { "$ref": "#/$defs/reference" }]
-      },
+      "items": { "oneOf": [{ "$ref": "#/$defs/explanation" }, { "$ref": "#/$defs/reference" }] },
       "contains": { "$ref": "#/$defs/explanation" }
     },
     "reference": {

@@ -178,16 +178,17 @@ func writeAll(t *testing.T, dir string, files map[string]string) {
 	}
 }
 
-func usageDocument(t *testing.T, settings string) string {
+const withLimits = `{"session_id":"s","rate_limits":{"five_hour":{"used_percentage":5}}}`
+
+func usageDocuments(t *testing.T, dir, settings, payload string) string {
 	t.Helper()
-	dir := t.TempDir()
 	writeAll(t, dir, map[string]string{
 		"settings.json": settings,
 		".claude.json":  `{"oauthAccount":{"emailAddress":"user@example.test"}}`,
 	})
 	env := map[string]string{"CLAUDE_CONFIG_DIR": dir, "CLAUDE_STATUSLINE_STATE_DIR": filepath.Join(dir, "state")}
 	run([]string{"--config", filepath.Join(dir, "settings.json")}, runtimeEnv{
-		stdin:    strings.NewReader(`{"session_id":"s","rate_limits":{"five_hour":{"used_percentage":5}}}`),
+		stdin:    strings.NewReader(payload),
 		stdout:   &bytes.Buffer{},
 		getenv:   func(k string) string { return env[k] },
 		homeDir:  dir,
@@ -195,14 +196,18 @@ func usageDocument(t *testing.T, settings string) string {
 		now:      time.Unix(1798422000, 0).UTC(),
 	})
 	found, err := filepath.Glob(filepath.Join(dir, "state", "instances", "*", "rate-limits.json"))
-	if err != nil || len(found) != 1 {
-		t.Fatalf("found %v (%v), want one usage document", found, err)
-	}
-	raw, err := os.ReadFile(found[0])
 	if err != nil {
 		t.Fatal(err)
 	}
-	return string(raw)
+	var documents strings.Builder
+	for _, path := range found {
+		raw, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		documents.Write(raw)
+	}
+	return documents.String()
 }
 
 func TestRunKeepsTheAccountOutWhenIdentityIsOff(t *testing.T) {
@@ -216,9 +221,30 @@ func TestRunKeepsTheAccountOutWhenIdentityIsOff(t *testing.T) {
 		`{"identity": {"showEmail": false}}`:                  true,
 	} {
 		t.Run(settings, func(t *testing.T) {
-			document := usageDocument(t, settings)
+			document := usageDocuments(t, t.TempDir(), settings, withLimits)
+			if !strings.Contains(document, "used_percentage") {
+				t.Fatalf("no figures: %s", document)
+			}
 			if got := strings.Contains(document, "user@example.test"); got != want {
 				t.Fatalf("account in the document: %t, want %t: %s", got, want, document)
+			}
+		})
+	}
+}
+
+func TestTurningIdentityOffRemovesTheStoredAccount(t *testing.T) {
+	for _, payload := range []string{withLimits, `{"session_id":"s"}`} {
+		t.Run(payload, func(t *testing.T) {
+			dir := t.TempDir()
+			if on := usageDocuments(t, dir, "{}", withLimits); !strings.Contains(on, "user@example.test") {
+				t.Fatalf("no account while identity is on: %s", on)
+			}
+			off := usageDocuments(t, dir, `{"identity": {"enabled": false}}`, payload)
+			if strings.Contains(off, "user@example.test") {
+				t.Fatalf("the account stayed: %s", off)
+			}
+			if !strings.Contains(off, "used_percentage") {
+				t.Fatalf("the figures are gone: %s", off)
 			}
 		})
 	}

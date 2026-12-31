@@ -13,7 +13,7 @@ Set `CLOUD_AGENT_CONFIG=/var/configs/cloud-agent.json` (or place a file at `$XDG
 ```json
 {
   "repositories": ["acme/demo-app", "acme/platform-infra"],
-  "allowedWorkflows": ["on-ad-hoc-agent.yml", "on-automation-event.yml"],
+  "allowedWorkflows": ["on-ad-hoc-agent.yml", "on-command-label.yml"],
   "consoleUrl": "http://127.0.0.1:43110",
   "consoleWriteRouting": "direct-github",
   "consoleProbeTimeoutMs": 1500,

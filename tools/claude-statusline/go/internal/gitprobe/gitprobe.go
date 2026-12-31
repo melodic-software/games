@@ -232,7 +232,6 @@ func probeFresh(cwd string) (State, bool) {
 	statusOut, err := runGit(ctx, cwd, "status", "--porcelain=v2", "--branch")
 	st.Stashes = countStashes(st.GitDir)
 	if err != nil {
-		// Why: cached like a full answer, so that a slow repository does not delay every update.
 		st.Branch = branchOfHead(st.GitDir)
 		return st, true
 	}

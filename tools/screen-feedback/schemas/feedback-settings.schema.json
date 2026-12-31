@@ -24,60 +24,27 @@
       "description": "Page: like the page. Opposite: the other one, so the tool stands out.",
       "default": "page",
       "oneOf": [
-        {
-          "const": "page",
-          "title": "Page"
-        },
-        {
-          "const": "light",
-          "title": "Light"
-        },
-        {
-          "const": "dark",
-          "title": "Dark"
-        },
-        {
-          "const": "opposite",
-          "title": "Opposite"
-        }
+        { "const": "page", "title": "Page" },
+        { "const": "light", "title": "Light" },
+        { "const": "dark", "title": "Dark" },
+        { "const": "opposite", "title": "Opposite" }
       ]
     },
     "enter": {
       "title": "Enter",
       "description": "What Enter does with a comment. Ctrl+Enter always sends it.",
       "default": "add",
-      "oneOf": [
-        {
-          "const": "add",
-          "title": "Adds"
-        },
-        {
-          "const": "send",
-          "title": "Sends"
-        }
-      ]
+      "oneOf": [{ "const": "add", "title": "Adds" }, { "const": "send", "title": "Sends" }]
     },
     "shortcut": {
       "title": "Shortcut",
       "description": "Starts and ends pointing. For a page that needs these keys itself.",
       "default": "Alt+Shift+F",
       "oneOf": [
-        {
-          "const": "Alt+Shift+F",
-          "title": "Alt+Shift+F"
-        },
-        {
-          "const": "Alt+Shift+C",
-          "title": "Alt+Shift+C"
-        },
-        {
-          "const": "Alt+Shift+P",
-          "title": "Alt+Shift+P"
-        },
-        {
-          "const": "Alt+Shift+K",
-          "title": "Alt+Shift+K"
-        }
+        { "const": "Alt+Shift+F", "title": "Alt+Shift+F" },
+        { "const": "Alt+Shift+C", "title": "Alt+Shift+C" },
+        { "const": "Alt+Shift+P", "title": "Alt+Shift+P" },
+        { "const": "Alt+Shift+K", "title": "Alt+Shift+K" }
       ]
     },
     "screenshots": {
@@ -85,14 +52,8 @@
       "description": "Automatic: with each comment. On request: only the ones you take.",
       "default": "automatic",
       "oneOf": [
-        {
-          "const": "automatic",
-          "title": "Automatic"
-        },
-        {
-          "const": "on-request",
-          "title": "On request"
-        }
+        { "const": "automatic", "title": "Automatic" },
+        { "const": "on-request", "title": "On request" }
       ]
     },
     "marks": {
@@ -100,34 +61,16 @@
       "description": "Open: of what is not finished. A new comment shows hidden ones again.",
       "default": "open",
       "oneOf": [
-        {
-          "const": "open",
-          "title": "Open"
-        },
-        {
-          "const": "all",
-          "title": "All"
-        },
-        {
-          "const": "none",
-          "title": "None"
-        }
+        { "const": "open", "title": "Open" },
+        { "const": "all", "title": "All" },
+        { "const": "none", "title": "None" }
       ]
     },
     "reload": {
       "title": "New version",
       "description": "Loading empties forms. Never while you write here.",
       "default": "ask",
-      "oneOf": [
-        {
-          "const": "ask",
-          "title": "Asks"
-        },
-        {
-          "const": "auto",
-          "title": "Loads"
-        }
-      ]
+      "oneOf": [{ "const": "ask", "title": "Asks" }, { "const": "auto", "title": "Loads" }]
     },
     "pause": {
       "title": "Pause motion",
@@ -169,18 +112,9 @@
       "description": "Of the main button. Opposite: across on the color wheel, marks too.",
       "default": "page",
       "oneOf": [
-        {
-          "const": "page",
-          "title": "Page"
-        },
-        {
-          "const": "opposite",
-          "title": "Opposite"
-        },
-        {
-          "const": "own",
-          "title": "Own"
-        }
+        { "const": "page", "title": "Page" },
+        { "const": "opposite", "title": "Opposite" },
+        { "const": "own", "title": "Own" }
       ]
     },
     "pageColor": {
@@ -221,32 +155,14 @@
       "x-group": "Look",
       "description": "Page: as round as the buttons of the page.",
       "default": "own",
-      "oneOf": [
-        {
-          "const": "own",
-          "title": "Own"
-        },
-        {
-          "const": "page",
-          "title": "Page"
-        }
-      ]
+      "oneOf": [{ "const": "own", "title": "Own" }, { "const": "page", "title": "Page" }]
     },
     "font": {
       "title": "Font",
       "x-group": "Look",
       "description": "Page: the font of the page.",
       "default": "own",
-      "oneOf": [
-        {
-          "const": "own",
-          "title": "Own"
-        },
-        {
-          "const": "page",
-          "title": "Page"
-        }
-      ]
+      "oneOf": [{ "const": "own", "title": "Own" }, { "const": "page", "title": "Page" }]
     }
   }
 }

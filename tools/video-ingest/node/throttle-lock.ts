@@ -67,7 +67,7 @@ function waitForReleaseEvent(dirPath: string, maxWaitMs: number): Promise<void> 
       watcher = watch(dirPath, done);
       watcher.on("error", done);
     } catch {
-      // Why: directory watch can fail on some filesystems; the bounded backoff timer still wakes us.
+      // https://nodejs.org/api/fs.html#availability
     }
   });
 }
