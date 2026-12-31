@@ -2,6 +2,8 @@ package config
 
 import (
 	"encoding/json"
+	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -139,20 +141,29 @@ func Load(path string) Config {
 		return cfg
 	}
 	info, err := os.Stat(path)
-	if err != nil || info.IsDir() || info.Size() > maxConfigBytes {
+	if errors.Is(err, fs.ErrNotExist) {
 		return cfg
+	}
+	if err != nil || info.IsDir() || info.Size() > maxConfigBytes {
+		return withoutIdentity(cfg)
 	}
 	raw, err := os.ReadFile(path)
 	if err != nil {
-		return cfg
+		return withoutIdentity(cfg)
 	}
 	return MergeJSON(cfg, raw)
+}
+
+// Why: settings that cannot be read may contain an opt-out.
+func withoutIdentity(cfg Config) Config {
+	cfg.Identity.Enabled = false
+	return cfg
 }
 
 func MergeJSON(base Config, raw []byte) Config {
 	var settings map[string]json.RawMessage
 	if err := json.Unmarshal(raw, &settings); err != nil {
-		return base
+		return withoutIdentity(base)
 	}
 	var ov rawConfig
 	// Why: one setting of the wrong type must not discard the others.
@@ -164,6 +175,8 @@ func MergeJSON(base Config, raw []byte) Config {
 		next := ov
 		if json.Unmarshal(one, &next) == nil {
 			ov = next
+		} else if name == "identity" {
+			base = withoutIdentity(base)
 		}
 	}
 	applyTopLevel(&base, &ov)
@@ -292,10 +305,18 @@ type rawBurn struct {
 }
 
 type rawIdentity struct {
-	Enabled        *bool `json:"enabled"`
-	ShowPlan       *bool `json:"showPlan"`
-	ShowEmail      *bool `json:"showEmail"`
-	ShowExtraUsage *bool `json:"showExtraUsage"`
+	Enabled        *consent `json:"enabled"`
+	ShowPlan       *consent `json:"showPlan"`
+	ShowEmail      *consent `json:"showEmail"`
+	ShowExtraUsage *consent `json:"showExtraUsage"`
+}
+
+// Why: a value of the wrong type must not show or store account data.
+type consent bool
+
+func (c *consent) UnmarshalJSON(raw []byte) error {
+	*c = string(raw) == "true"
+	return nil
 }
 
 func applyTopLevel(dst *Config, ov *rawConfig) {
@@ -388,16 +409,16 @@ func mergeIdentity(dst *IdentityConfig, ov *rawIdentity) {
 		return
 	}
 	if ov.Enabled != nil {
-		dst.Enabled = *ov.Enabled
+		dst.Enabled = bool(*ov.Enabled)
 	}
 	if ov.ShowPlan != nil {
-		dst.ShowPlan = *ov.ShowPlan
+		dst.ShowPlan = bool(*ov.ShowPlan)
 	}
 	if ov.ShowEmail != nil {
-		dst.ShowEmail = *ov.ShowEmail
+		dst.ShowEmail = bool(*ov.ShowEmail)
 	}
 	if ov.ShowExtraUsage != nil {
-		dst.ShowExtraUsage = *ov.ShowExtraUsage
+		dst.ShowExtraUsage = bool(*ov.ShowExtraUsage)
 	}
 }
 

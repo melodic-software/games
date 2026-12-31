@@ -207,8 +207,13 @@ func usageDocument(t *testing.T, settings string) string {
 
 func TestRunKeepsTheAccountOutWhenIdentityIsOff(t *testing.T) {
 	for settings, want := range map[string]bool{
-		`{"identity": {"enabled": false}}`:   false,
-		`{"identity": {"showEmail": false}}`: true,
+		`{"identity": {"enabled": false}}`:                    false,
+		`{"identity": {"enabled": false, "showEmail": "no"}}`: false,
+		`{"identity": {"enabled": "no"}}`:                     false,
+		`{"identity": "off"}`:                                 false,
+		`{"identity": {"enabled": false},}`:                   false,
+		`{"identity": {}, "padding": "2"}`:                    true,
+		`{"identity": {"showEmail": false}}`:                  true,
 	} {
 		t.Run(settings, func(t *testing.T) {
 			document := usageDocument(t, settings)
