@@ -23,7 +23,6 @@ const look = {
 function launch(tag: Tag, address: string, wasPassword: WasPassword): void {
   const over = new AbortController();
   const { signal } = over;
-  // Why: the tool comes later than the listeners of the page, and has to hear the keys before them.
   const door = openDoor();
   const host = openHost(look, signal, removed);
   const key = make("button", { type: "button", onclick: () => void open() }, word("panel.title"));
@@ -58,7 +57,6 @@ function launch(tag: Tag, address: string, wasPassword: WasPassword): void {
     say(key, word("launcher.loading"));
     say(trouble, "");
     try {
-      // Why: browsers of 2024 remember that an address did not load.
       const again = tries > 0 ? `?${tries}` : "";
       tries += 1;
       const tool: Tool = await import(`${address}${again}`);
@@ -84,7 +82,6 @@ function launch(tag: Tag, address: string, wasPassword: WasPassword): void {
     }
   }
   async function openIfAnyWaits(): Promise<void> {
-    // Why: a browser that refuses all storage has nothing that waits.
     if (await doesAnyWait(placeOf(tag.intake)).catch(() => false)) {
       await open({ isAsked: false });
     }
@@ -94,7 +91,6 @@ function launch(tag: Tag, address: string, wasPassword: WasPassword): void {
   } else {
     host.open();
   }
-  // Why: the page comes first.
   if (document.readyState === "complete") {
     void openIfAnyWaits();
   } else {
@@ -103,8 +99,11 @@ function launch(tag: Tag, address: string, wasPassword: WasPassword): void {
 }
 
 const { currentScript: script, baseURI } = document;
-// Why: a page in a frame is marked from outside, and a tool in it would have no panel.
 if (script && window === top) {
   const here = new URL(script.getAttribute("src") ?? "", baseURI);
-  launch(readTag({ ...script.dataset }), new URL(TOOL, here).href, watchPasswords());
+  launch(
+    readTag({ ...script.dataset }),
+    new URL(TOOL, here).href,
+    watchPasswords(new AbortController().signal),
+  );
 }

@@ -5,7 +5,7 @@ import {
   potentialServerTriggerEvents,
   SERVER_TRIGGER_EVENTS,
   validateServerTriggerEvents,
-} from "#src/features/scripts/server-trigger-events.mjs";
+} from "#src/features/scripts/server-trigger-events.ts";
 import {
   calledProcedures,
   checkScript,
@@ -14,7 +14,7 @@ import {
   moduleTransactionControl,
   SCRIPT_RULES,
   splitScript,
-} from "#src/features/scripts/statement.mjs";
+} from "#src/features/scripts/statement.ts";
 
 import { byCodeUnit } from "../../support/by-code-unit.mjs";
 import { MAX, refuseRows } from "./statement-refusal-rows.mjs";
@@ -194,6 +194,19 @@ describe("checkScript refuses each static rule", () => {
   it("names no identifier or literal from the script in any refusal reason", () => {
     for (const [, , text] of refuseRows) {
       assert.doesNotMatch(check(text).reason, /zeta/i, text);
+    }
+  });
+  it("reads a name in brackets or double quotes like a plain name in every statement", () => {
+    const plain = /(?<!['[])zeta_db\.dbo\.(\w+)/g;
+    const rows = refuseRows.filter(
+      ([rule, , text]) => rule === "cross-database-write" && text.search(plain) !== -1,
+    );
+    assert.ok(rows.length > 0, "some rows hold a plain name with a database part");
+    for (const [rule, , text] of rows) {
+      for (const delimited of ["[zeta_db].[dbo].[$1]", '"zeta_db"."dbo"."$1"']) {
+        const rewritten = text.replace(plain, delimited);
+        assert.equal(check(rewritten).rule, rule, rewritten);
+      }
     }
   });
   it("carries the rule and the 1-based batch number of a later batch", () => {
@@ -661,6 +674,10 @@ describe("checkScript accepts", () => {
     [
       "DBCC CHECKIDENT of a two-part name in a string, with no option",
       "DBCC CHECKIDENT ('dbo.orders')",
+    ],
+    [
+      "DBCC CHECKIDENT of one-part and two-part names in brackets",
+      "DBCC CHECKIDENT ([orders]); DBCC CHECKIDENT ([dbo].[orders], RESEED, 0)",
     ],
     [
       "DROP SEQUENCE and DROP EXTERNAL TABLE of two-part names",

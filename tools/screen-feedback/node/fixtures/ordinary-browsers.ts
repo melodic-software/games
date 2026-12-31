@@ -22,7 +22,6 @@ const isInstalled: Readonly<Record<Kind, boolean>> = {
   webkit: existsSync(webkit.executablePath()),
 };
 export const kinds = Object.keys(start) as Kind[];
-/** One job on GitHub has all of them. There a browser that is missing is a mistake, and nothing is left out. */
 export const whyNot = (kind: Kind): string | false => {
   const { CI, NEEDS_ALL_BROWSERS } = process.env;
   const isNeeded = NEEDS_ALL_BROWSERS !== undefined || (CI !== undefined && kind === "chromium");
@@ -30,7 +29,6 @@ export const whyNot = (kind: Kind): string | false => {
 };
 
 const started = new Map<Kind, Promise<Browser>>();
-/** An own profile in a browser that nobody drives in earnest. */
 export async function newProfile(
   kind: Kind,
   cleanUp: AsyncDisposableStack,

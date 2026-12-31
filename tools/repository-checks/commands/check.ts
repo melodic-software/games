@@ -4,16 +4,14 @@ import { text } from "node:stream/consumers";
 
 import { checkTypes } from "../check-types.ts";
 import { checkDeadCode } from "../checks/dead-code.ts";
-import { checkCopies } from "../checks/duplicate-code.ts";
 import { checkPorts } from "../checks/ports.ts";
-import { checkSecrets } from "../checks/secrets.ts";
 import { exitCodes, readCommandLine } from "../command-line.ts";
 import { inspect } from "../inspect.ts";
 import { mostWorkers, testTools } from "../open-projects/open-projects.ts";
 import { readPush, whatIsCheckedOut } from "../outgoing-commits.ts";
 import { hiderFor } from "../private-words.ts";
 import { Report } from "../report.ts";
-import { house, listFiles } from "../repository.ts";
+import { house } from "../repository.ts";
 import { isHookInstalled, millisecondsPerSecond, runBeside } from "../run.ts";
 
 const help = `Looks at every file, checks types and runs every test.
@@ -25,7 +23,7 @@ const help = `Looks at every file, checks types and runs every test.
   npm run check -- --only servers                  only checks types, and builds and tests the servers
   npm run check -- --tool-shard 1/2                runs one shard of shared tool/library tests
   npm run check -- --root <folder>                 checks another folder with this layout, as the tests do
-  npm run check -- --files-only --before-commit    for the hook: leaves out the search for secrets, which the shared hook does in what is committed
+  npm run check -- --files-only --before-commit    for the commit hook
   npm run check -- --files-only --before-push      for the hook: Git tells it which branches will be pushed
 `;
 const { values } = readCommandLine(
@@ -106,7 +104,7 @@ const testServers = (): Promise<void> =>
 function namePlainGaps(): void {
   report.cannotCheck(
     "Every file",
-    "Style, spelling and lint. Run Checks looks at those on GitHub, and the commit hook looks at the files you commit",
+    "Style, spelling, lint and secrets. Run Checks looks at those on GitHub, and the commit hook looks at the files you commit",
   );
   if (!process.env["CI"] && !isHookInstalled(root)) {
     report.cannotCheck(
@@ -118,20 +116,11 @@ function namePlainGaps(): void {
 
 const told = values["before-push"] ? await text(process.stdin) : "";
 const outgoing = told ? readPush(told) : whatIsCheckedOut(root);
-const otherPrograms = [checkDeadCode({ root }, report, { enabled: root === house })];
-if (values["before-commit"]) {
-  report.cannotCheck(
-    "Every file that is not committed now",
-    "Whether a secret is in here. The push hook and Run Checks look at those",
-  );
-} else {
-  otherPrograms.push(checkSecrets({ root, files: listFiles(root), outgoing }, report));
-}
+const deadCode = checkDeadCode({ root }, report, { enabled: root === house });
 const repository = await inspect(root, report, outgoing);
 if (repository) {
   namePlainGaps();
   checkPorts(repository, report);
-  checkCopies(repository, report);
   say(`${repository.files.length} files looked at`);
 } else {
   report.cannotCheck(
@@ -139,7 +128,7 @@ if (repository) {
     "What the other checks would find. They trust the files named above, so they wait until those are right",
   );
 }
-await Promise.all(otherPrograms);
+await deadCode;
 if (repository && !values["files-only"]) {
   if (isWanted("servers", "tools") && checkTypes(repository, report)) {
     say("Types fit");

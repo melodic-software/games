@@ -3,15 +3,12 @@ import type { Intake } from "./deliveries/intake.ts";
 
 export interface Tag {
   readonly intake: Intake;
-  /** Which version of the page this is. */
   readonly version?: string;
-  /** Who reads the comments, in the words of the page. */
   readonly notice?: string;
   readonly settings: Given;
 }
 const issue = /^[1-9]\d*$/;
 
-/** What the script tag says. Whoever wrote it learns of each mistake, so that no comment goes astray. */
 export function readTag(written: Readonly<Record<string, string | undefined>>): Tag {
   const { repository, target, version, notice, endpoint = "/v1/intake", ...others } = written;
   const settings = Object.fromEntries(

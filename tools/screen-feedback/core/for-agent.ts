@@ -19,17 +19,17 @@ const aboutPlace = {
   gone: "Its place is gone. What was marked is not on the page now.",
 };
 
-/**
- * What the commands say of the log. An agent calls a comment by its key. The number and the page
- * are what the person sees and says.
- */
+const whyNoPicture = {
+  private: "Something private, or a frame, could not be hidden for sure.",
+  late: "The page did not answer in time.",
+} as const;
+
 export function forAgent(
   { facts, numberedComments, places }: Read,
   pathOf: (file: string) => string | undefined,
 ) {
   const state = merge(emptyState, facts);
   const known = knownComments({ state, unsent: [], numberedComments });
-  // Why: an agent can name a comment that was not sent yet, and has to be told so.
   const names = namesOf(numberedComments);
   const ids = new Map([...names].map(([id, { key }]) => [key, id]));
   const idOf = (key: string): string | undefined => ids.get(key);
@@ -45,14 +45,21 @@ export function forAgent(
       format,
       path: pathOf(id),
     }));
-    return files.length > 0 && { files };
+    const { "sf:missing": missingFiles } = item;
+    return { ...(files.length > 0 && { files }), ...(missingFiles && { missingFiles }) };
   }
-  // Why: a picture that could not be taken is left out, so what is there says what the person saw.
   function tellSnapshots(comment: Comment) {
     const pictures = snapshotsOf(comment).map(
-      ({ sourceDate, "sf:marked": marked, "sf:unmarked": unmarked, "sf:snapshot": snapshot }) => ({
+      ({
+        sourceDate,
+        "sf:marked": marked,
+        "sf:unmarked": unmarked,
+        "sf:noPicture": why,
+        "sf:snapshot": snapshot,
+      }) => ({
         ...(marked && { marked: pathOf(marked) }),
         ...(unmarked && { unmarked: pathOf(unmarked) }),
+        ...(why && { missing: whyNoPicture[why] }),
         at: sourceDate,
         window: snapshot.window,
         ...(snapshot.frame && { frame: snapshot.frame }),
@@ -87,7 +94,6 @@ export function forAgent(
       return tellComment(item);
     }
     const about = known.get(item.target[0]);
-    // Why: an agent that starts now has not read what the reply is about.
     return {
       ...(about && tellShortly(about)),
       reply: wordsOf(item),

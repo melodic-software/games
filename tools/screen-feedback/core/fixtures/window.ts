@@ -6,11 +6,11 @@ import { shownAfter } from "../session-state.ts";
 
 export async function openWithOneTab(storage: Storage, reader?: Reader) {
   const settings = openSettings(memorySettings());
-  const { openTab, agent } = await openSession(storage, settings, reader);
-  return { openTab, agent, settings, person: openTab() };
+  const session = await openSession(storage, settings, reader);
+  const openTab = (closed = new AbortController().signal): PersonSession => session.openTab(closed);
+  return { openTab, agent: session.agent, settings, person: openTab() };
 }
 
-/** What a window shows that knows only what it was told. */
 export function windowIn(
   tab: PersonSession,
   signal = new AbortController().signal,

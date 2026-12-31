@@ -8,7 +8,7 @@ import { after, mock, test } from "node:test";
 
 import { indexedDbStorage } from "../browser/storage/indexed-db.ts";
 import type { Storage } from "../core/contracts.ts";
-import { id } from "../core/fixtures/conversation.ts";
+import { comment, id, sent } from "../core/fixtures/conversation.ts";
 import { memoryStorage } from "../core/memory-storage.ts";
 import { randomRuns } from "./conformance/random-runs.ts";
 import { sessionSuite } from "./conformance/session.ts";
@@ -75,6 +75,16 @@ test("only the person can read the store", () => {
   const path = newPath();
   using _store = folderStorage(path);
   assert.equal(statSync(path).mode & 0o077, 0);
+});
+
+test("a write that cannot be finished stores nothing", async () => {
+  using storage = folderStorage(newPath());
+  const fact = sent(10, comment(1, "Wider"));
+  const cannotBeWritten = { ...fact, toJSON: () => assert.fail() };
+  await assert.rejects(storage.append([fact, cannotBeWritten]));
+  assert.deepEqual((await storage.load()).facts, []);
+  await storage.append([fact]);
+  assert.deepEqual((await storage.load()).facts, [fact]);
 });
 
 test("two programs never write to one store", () => {

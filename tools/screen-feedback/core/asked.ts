@@ -2,15 +2,12 @@ import type { PersonSession } from "./contracts.ts";
 import { Refused } from "./refused.ts";
 import type { Asked, Done, Outcome } from "./wire.ts";
 
-// Why: these need to know where a document is, so each way to a document answers them itself.
 type OfDocument = "check" | "mark" | "moved" | "open" | "used";
 type OfFiles = "keep-file" | "read-file" | "picture";
 export type AskedOfPerson = Exclude<Asked, { readonly type: OfDocument | OfFiles }>;
 export type AskedOfPage = Exclude<Asked, { readonly type: OfFiles }>;
-/** What an outcome brings back. */
 export type Found = Omit<Done, "isDone">;
 
-/** Does what a document asks for, whatever way it came. */
 export async function act(person: PersonSession, asked: AskedOfPerson): Promise<void> {
   switch (asked.type) {
     case "writing":
@@ -36,7 +33,6 @@ export async function act(person: PersonSession, asked: AskedOfPerson): Promise<
   }
 }
 
-/** The same for a tool that is in one document only, so a mark is where that document says. */
 export async function actForPage(person: PersonSession, asked: AskedOfPage): Promise<void> {
   switch (asked.type) {
     case "open":
@@ -52,7 +48,6 @@ export async function actForPage(person: PersonSession, asked: AskedOfPage): Pro
   }
 }
 
-/** A refusal travels as a code. Any other error stays on this side, and is told to whoever looks after the program. */
 export async function outcomeOf(
   done: Promise<Found | undefined>,
   failed: (error: unknown) => void,
@@ -69,7 +64,6 @@ export async function outcomeOf(
   }
 }
 
-/** The other end: the outcome as whoever asked would have met it without a way between. */
 export function errorOf({ refused }: Exclude<Outcome, Done>): Error {
   return refused ? new Refused(refused.reason, refused.about) : new Error("It was not stored.");
 }

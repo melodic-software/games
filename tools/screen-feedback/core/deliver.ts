@@ -1,10 +1,6 @@
 import type { AgentSession } from "./contracts.ts";
 import type { WaitingBatch } from "./query.ts";
 
-/**
- * What became of a batch on its way. One that is taken can have left out pictures. One that is refused will never be taken as it is. Where it is
- * unknown whether it was taken, it is sent again under the same id.
- */
 export type Arrival =
   | { readonly is: "taken"; readonly hasLeftOut?: boolean }
   | { readonly is: "refused" }
@@ -14,29 +10,18 @@ export type Arrival =
 type Trouble = Exclude<Arrival, { readonly is: "taken" | "refused" }>;
 type Full = Extract<Arrival, { readonly is: "full" }>;
 
-/** Someone who takes batches and gives no answers. Whoever gets one id twice counts it once. */
 export interface Delivery {
-  /** When the page is being left, what cannot outlive it goes later. */
   send(batch: WaitingBatch, isLeaving: boolean): Promise<Arrival>;
-  /** Whether its words would go on when the page is gone. That depends on what is on its way already. */
   outlivesPage(batch: WaitingBatch): boolean;
 }
 export interface Deliveries {
   readonly isSending: boolean;
-  /** Why the rest still waits. */
   readonly trouble?: Trouble;
-  /** Ids of batches that wait and are not sent by themselves until the next start. */
   readonly refused: readonly string[];
-  /** Ids of batches that this page has sent without all of their pictures. */
   readonly incomplete: readonly string[];
 }
 
-/**
- * What was sent and has no answer yet, by all windows of this browser. It is read and written at once,
- * so a page that is just being closed can still use it, and the next one finds it.
- */
 export interface OnTheWay {
-  /** Until then an answer can come, and it must not be sent again. The time is that of Date.now(). */
   until(batch: string): number | undefined;
   begin(batch: string): void;
   end(batch: string): void;
@@ -46,19 +31,12 @@ interface Given {
   readonly agent: Pick<AgentSession, "read" | "waiting" | "acknowledge">;
   readonly delivery: Delivery;
   readonly onTheWay: OnTheWay;
-  // Why: two windows that sent the same batch at one moment could both be counted.
   readonly alone: <Result>(act: () => Promise<Result>) => Promise<Result>;
   readonly changed: (now: Deliveries) => void;
 }
 
-// Why: a timer cannot wait longer, and would end at once. It is then set again.
 const longestTimer = 2 ** 31 - 1;
 
-/**
- * Stands in the place of an agent that is not there: it takes what waits and hands it on, one after
- * another. When the service says until when it takes no more, nothing is sent before that moment, and
- * the rest goes on by itself then. When the page may be going away, all that waits goes out at once.
- */
 export function openDeliveries({ agent, delivery, onTheWay, alone, changed }: Given) {
   const refused = new Set<string>();
   const incomplete = new Set<string>();
@@ -90,7 +68,6 @@ export function openDeliveries({ agent, delivery, onTheWay, alone, changed }: Gi
       full = arrival.is === "full" ? arrival : full;
       return arrival;
     } catch {
-      // Why: when the storage fails, it may have been taken without anybody having noted it.
       return { is: "unknown" } as const;
     } finally {
       onTheWay.end(id);
@@ -106,7 +83,6 @@ export function openDeliveries({ agent, delivery, onTheWay, alone, changed }: Gi
   }
 
   function forgetRefused(): void {
-    // Why: a comment that was refused and then changed waits in a batch of its own.
     const isWaiting = new Set(agent.waiting().map(({ id }) => id));
     for (const id of [...refused].filter((one) => !isWaiting.has(one))) {
       refused.delete(id);
@@ -125,7 +101,6 @@ export function openDeliveries({ agent, delivery, onTheWay, alone, changed }: Gi
       }
       const trouble = await (sentHere.get(batch.id) ?? send(batch));
       if (trouble) {
-        // Why: another window goes on as soon as this one ends.
         const others = await Promise.all(sentHere.values());
         return others.find((one) => one?.is === "full") ?? trouble;
       }
@@ -151,7 +126,6 @@ export function openDeliveries({ agent, delivery, onTheWay, alone, changed }: Gi
       ...(trouble && { trouble }),
     });
   }
-  // Why: one that has not begun yet takes everything that waits by then.
   function deliverNext(): Promise<void> {
     next ??= last.then(() => {
       next = undefined;

@@ -142,7 +142,6 @@ test(
         new RegExp(`fails when it starts.*version before it.*${broken.match(/"(.+)"/)?.[1]}`),
       );
       const person = await personAt(page);
-      // Why: the agent hears of it before the version that works is back on the page.
       const read = (): Promise<string> => person.words(field).catch(() => "");
       assert.equal(await valueAtLast(read, words), words);
       await person.write(" more");

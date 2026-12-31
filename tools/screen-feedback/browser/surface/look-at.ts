@@ -6,25 +6,19 @@ import type { Finder, Place } from "./resolve.ts";
 
 export interface Marked {
   readonly target: Omit<Target, "state">;
-  /** Where the arrow begins that points at the target. */
   readonly from?: Origin | undefined;
 }
-/** A mark as it is on the page now. */
 export interface Look {
   readonly state: PlaceState;
-  /** What to draw, in pixels of the window. */
   readonly path: string;
   readonly isWords: boolean;
   readonly box: DOMRect;
-  /** All that an arrow takes, from its beginning to its head. */
   readonly arrow?: DOMRect;
-  /** Where the number stands. It covers neither a target nor the head of an arrow. */
   readonly pin: Point;
   readonly elements: readonly Element[];
 }
 
 const sizeOf = ({ x, y, width, height }: DOMRect): Box => ({ x, y, width, height });
-/** In plain numbers, for another document. */
 export const whereIs = ({ box, arrow }: Pick<Look, "box" | "arrow">): Where => ({
   box: sizeOf(box),
   ...(arrow && { arrow: sizeOf(arrow) }),
@@ -46,7 +40,6 @@ const around = ({ x, y, width, height }: DOMRect): string => {
 const ring = ({ x, y }: Point): string =>
   `M${x - pointSize} ${y}a${pointSize} ${pointSize} 0 1 0 ${2 * pointSize} 0a${pointSize} ${pointSize} 0 1 0 ${-2 * pointSize} 0z`;
 
-/** A line with a head at its end. */
 export function arrowPath(from: Point, to: Point): string {
   const angle = Math.atan2(to.y - from.y, to.x - from.x);
   const barb = (turn: number): Point => ({
@@ -118,7 +111,6 @@ function lookAtPlace(place: Place, host: Element): Look {
 const worstOf = (...states: readonly PlaceState[]): PlaceState =>
   (["unsure", "hidden"] as const).find((one) => states.includes(one)) ?? "shown";
 
-/** Undefined: it is gone, or was never in this document. */
 export function lookAt({ target, from }: Marked, finder: Finder, host: Element): Look | undefined {
   const to = finder.place(target.source, target.selector);
   const end = to && lookAtPlace(to, host);

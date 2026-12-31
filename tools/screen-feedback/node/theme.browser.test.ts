@@ -120,7 +120,6 @@ test("an app that draws itself late, and turns dark later, is followed", inBrows
     ["position: fixed; inset: 0; background: #101418; color: #eee", isDark],
   ] as const;
   for (const [style, wanted] of steps) {
-    // Why: what was read last must not be on its way any more, or it would take this change with it.
     await setTimeout(300);
     await page.evaluate((text) => {
       const app = document.querySelector("main") ?? document.createElement("main");
@@ -284,7 +283,6 @@ test("a lever follows the hand, and the tool shows each step at once", inBrowser
     [0.5, 120],
     [1, 160],
   ] as const) {
-    // Why: the panel grows with its letters, so the lever is no longer under the hand.
     await page.mouse.move(start.x + share * (end.x - start.x), start.y);
     const wanted = { size: (size * percent) / 100 };
     assert.deepEqual(await wornAtLast(person, wanted), wanted);
@@ -300,12 +298,10 @@ test("the editor makes room when the panel grows under it", inBrowser, async () 
   const { open, run } = await openLoop(cleanUp);
   const page = await open("/next");
   const person = await personAt(page);
-  // Why: here the editor has room on the right of the key only, where the panel comes up to it.
   await page.setViewportSize({ width: 760, height: 720 });
   await writeStyle(page, "#save { position: fixed; left: 40px; top: 300px }");
   await person.press("Point");
   await person.mark(60, 315);
-  // Why: whatever comes from the session places the editor again. An answer means that all of it has come.
   await run(["settings"]);
   await person.press("Settings");
   await person.sees("Text size");

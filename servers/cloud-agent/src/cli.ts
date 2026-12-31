@@ -69,6 +69,7 @@ Commands:
   targets
   describe       --repo <o/r>
   start-readonly --repo <o/r> --task <text> [--context-repo <o/r> ...] [--run-tests]
+                 [--branch <name>]
   start-draft-pr --repo <o/r> --task <text> [--context-repo <o/r> ...]
   dispatch       --repo <o/r> --workflow <file.yml> [--ref main] [--input k=v ...]
                  [--context-repo <o/r> ...] [--prefetch-url <https-url> ...]
@@ -101,7 +102,7 @@ const START_FLAGS: ReadonlySet<string> = new Set([
   "task",
   "context-repo",
 ]);
-const START_READONLY_FLAGS: ReadonlySet<string> = new Set([...START_FLAGS, "run-tests"]);
+const START_READONLY_FLAGS: ReadonlySet<string> = new Set([...START_FLAGS, "run-tests", "branch"]);
 const ALLOWED_FLAGS_BY_COMMAND: Readonly<Record<string, ReadonlySet<string>>> = Object.freeze({
   targets: new Set(["config", "help", "version"]),
   describe: new Set(["config", "help", "repo"]),
@@ -332,6 +333,7 @@ function startBoundedRun(service: CloudAgentService, kind: BoundedRunKind, flags
     task: requireString(flags, "task"),
     contextRepos: flags.multis.get("context-repo"),
     ...(kind === "readonlyRun" && flags.booleans.has("run-tests") ? { runTests: true } : {}),
+    branch: flags.singles.get("branch"),
   });
 }
 

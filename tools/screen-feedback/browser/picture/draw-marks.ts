@@ -1,6 +1,5 @@
 type Pen = CanvasRenderingContext2D;
 
-/** The marks as they stand in the window now, for a picture that is ready later. */
 export function drawMarks(root: ShadowRoot): (pen: Pen) => void {
   const lines = [...root.querySelectorAll<SVGPathElement>(".marks .line path")].map((path) => {
     const { stroke, strokeWidth, fill, display } = getComputedStyle(path);

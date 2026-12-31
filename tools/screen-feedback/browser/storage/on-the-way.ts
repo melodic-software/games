@@ -2,12 +2,20 @@ import type { OnTheWay } from "../../core/deliver.ts";
 
 type Times = Readonly<Record<string, number>>;
 
-/** Batches whose words went alone, because their page was being left, so that the pictures follow. */
 export interface Parted {
   has(batch: string): boolean;
   add(batch: string): void;
   delete(batch: string): void;
 }
+function tryToWrite(write: () => void): boolean {
+  try {
+    write();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export function partedIn(place: string): Parted {
   const key = `${place} without pictures`;
   const here = new Set<string>();
@@ -20,11 +28,7 @@ export function partedIn(place: string): Parted {
     }
   }
   function keep(next: readonly string[]): void {
-    try {
-      localStorage.setItem(key, JSON.stringify(next));
-    } catch {
-      // Why: without storage no later page has these pictures.
-    }
+    tryToWrite(() => localStorage.setItem(key, JSON.stringify(next)));
   }
   return {
     has: (batch) => here.has(batch) || read().includes(batch),
@@ -39,13 +43,11 @@ export function partedIn(place: string): Parted {
   };
 }
 
-/** Kept where all windows of this browser look. A browser that refuses storage has no other window with these comments. */
 export function onTheWayIn(place: string, patienceMilliseconds: number): OnTheWay {
   const key = `${place} on the way`;
 
   function read(): Times {
     const now = Date.now();
-    // Why: after the clock was set back, a time could be years away.
     const isToCome = (time: number): boolean => time > now && time <= now + patienceMilliseconds;
     try {
       const known: Times = JSON.parse(localStorage.getItem(key) ?? "{}");
@@ -55,15 +57,13 @@ export function onTheWayIn(place: string, patienceMilliseconds: number): OnTheWa
     }
   }
   function keep(next: Times): void {
-    try {
+    tryToWrite(() => {
       if (Object.keys(next).length > 0) {
         localStorage.setItem(key, JSON.stringify(next));
       } else {
         localStorage.removeItem(key);
       }
-    } catch {
-      // Why: a comment goes out also where nothing can be noted.
-    }
+    });
   }
   return {
     until: (batch) => read()[batch],

@@ -2,14 +2,16 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { suite, test } from "node:test";
 
-import type { Page } from "playwright-core";
+import type { BrowserContext, Page } from "playwright-core";
 
 import { goodTag, serveHosted } from "./fixtures/hosted-site.ts";
 import { type Kind, kinds, newProfile, whyNot } from "./fixtures/ordinary-browsers.ts";
 import { type Person, personAt } from "./fixtures/person.ts";
 import { seePicture } from "./fixtures/picture.ts";
 import { heardBy } from "./fixtures/places.ts";
+import { groupsOfParts } from "./fixtures/private-parts.ts";
 import { serveWithTool } from "./fixtures/served-site.ts";
+import type { SmallService } from "./fixtures/small-service.ts";
 import { valueAtLast } from "./fixtures/value-at-last.ts";
 
 const toolStands = (page: Page): Promise<unknown> =>
@@ -64,7 +66,6 @@ async function pointAt(page: Page, person: Person, selector: string): Promise<vo
   await person.mark((box?.x ?? 0) + (box?.width ?? 0) / 2, (box?.y ?? 0) + (box?.height ?? 0) / 2);
 }
 
-// Why: person.mark waits for the tool in each frame, and here no tool comes into them.
 async function pointOn(page: Page, person: Person, x: number, y: number): Promise<void> {
   await person.press("Point");
   await page.waitForFunction(() => getComputedStyle(document.body).cursor === "crosshair");
@@ -80,6 +81,23 @@ const dropPlan = (person: Person): Promise<unknown> =>
     root.activeElement?.dispatchEvent(new DragEvent("drop", options));
   });
 
+async function pictureThatCame(service: SmallService, profile: BrowserContext) {
+  const [{ bytesBase64 } = assert.fail("There is no picture.")] =
+    service.entries[0]?.attachments ?? [];
+  const browser = profile.browser() ?? assert.fail("The browser is gone.");
+  return seePicture(browser, Buffer.from(bytesBase64, "base64"));
+}
+const partsUnderTheTool = groupsOfParts
+  .flatMap(({ places }) => places.map(({ name }) => name))
+  .filter((name) => name !== "dialogInRoot");
+async function pressShow(page: Page): Promise<void> {
+  const key = page.locator("#show");
+  if ((await key.count()) > 0) {
+    await key.click();
+    await key.press("Enter");
+  }
+}
+
 for (const kind of kinds) {
   const here = { skip: whyNot(kind), timeout: 60_000 };
   suite(`on a hosted page in ${kind}`, () => {
@@ -92,7 +110,6 @@ for (const kind of kinds) {
       await pointAt(page, person, "#save");
       await person.write("Too small");
       await person.sees("↵");
-      // Why: a browser can send such a request again by itself.
       service.faults.push("lost-answer", "lost-answer");
       await page.keyboard.press("Control+Enter");
       await person.sees("Not arrived yet");
@@ -184,7 +201,6 @@ for (const kind of kinds) {
       await person.write("Too small");
       await person.sees("↵");
       const heard = (await heardBy(page)).slice(before);
-      // Why: until a letter follows, these can be for the page.
       assert.deepEqual(
         heard.filter((one) => !/ (Alt|Shift)$/.test(one)),
         [],
@@ -269,43 +285,29 @@ for (const kind of kinds) {
       },
     );
 
-    for (const path of ["/secrets", "/hidden", "/strict"]) {
-      test(
-        `a picture of ${path} goes with a comment, and shows nothing private`,
-        here,
-        async () => {
-          await using cleanUp = new AsyncDisposableStack();
-          const { open, service, profile } = await openHosted(kind, cleanUp, automatic);
-          const { page, person } = await open(path);
-          if (path === "/hidden") {
-            await page.locator("#show").click();
-          }
-          await page.evaluate(() => scrollTo(0, 60));
-          const loads = await page.evaluate(() => Reflect.get(globalThis, "loads"));
-          await pointOn(page, person, 500, 30);
-          await person.write("Look");
-          await page.keyboard.press("Control+Enter");
-          await person.sees("Sent");
-          const [{ filename, bytesBase64 } = assert.fail("There is no picture.")] =
-            service.entries[0]?.attachments ?? [];
-          const browser = profile.browser() ?? assert.fail("The browser is gone.");
-          const picture = await seePicture(browser, Buffer.from(bytesBase64, "base64"));
-          assert.equal(filename, "picture-1.png");
-          assert.deepEqual([picture.width, picture.height], [1280, 800]);
-          assert.equal(picture.count("#ff0000"), 0);
-          assert.ok(picture.count("#0000ff") > 0, "the rest can be seen");
-          const ink = await person.look((root) =>
-            getComputedStyle(root.host).getPropertyValue("--ink").trim(),
-          );
-          assert.ok(picture.count(ink) > 0, "the mark can be seen");
-          assert.equal(
-            await page.evaluate(() => Reflect.get(globalThis, "loads")),
-            loads,
-            "no frame of the page has loaded again",
-          );
-        },
-      );
-    }
+    test(
+      "a picture of a strict page goes with a comment, and shows nothing private",
+      here,
+      async () => {
+        await using cleanUp = new AsyncDisposableStack();
+        const { open, service, profile } = await openHosted(kind, cleanUp, automatic);
+        const { page, person } = await open("/strict");
+        await page.evaluate(() => scrollTo(0, 60));
+        await pointOn(page, person, 500, 30);
+        await person.write("Look");
+        await page.keyboard.press("Control+Enter");
+        await person.sees("Sent");
+        const picture = await pictureThatCame(service, profile);
+        assert.equal(service.entries[0]?.attachments?.[0]?.filename, "picture-1.png");
+        assert.deepEqual([picture.width, picture.height], [1280, 800]);
+        assert.equal(picture.count("#ff0000"), 0);
+        assert.ok(picture.count("#0000ff") > 0, "the rest can be seen");
+        const ink = await person.look((root) =>
+          getComputedStyle(root.host).getPropertyValue("--ink").trim(),
+        );
+        assert.ok(picture.count(ink) > 0, "the mark can be seen");
+      },
+    );
 
     test("a page that shows a private part in spite of all gets no picture", here, async () => {
       await using cleanUp = new AsyncDisposableStack();
@@ -316,7 +318,20 @@ for (const kind of kinds) {
       await page.keyboard.press("Control+Enter");
       await person.sees("Sent, but not all pictures: comment 1");
       assert.equal(service.entries[0]?.attachments, undefined);
-      assert.match(service.entries[0]?.message ?? "", /There is no picture of the page/);
+      await person.sees("something private could not be hidden");
+      assert.match(service.entries[0]?.message ?? "", /Pictures that are missing here: 1/);
+    });
+
+    test("the launcher takes no press from the page around it", here, async () => {
+      await using cleanUp = new AsyncDisposableStack();
+      const { load } = await openHosted(kind, cleanUp);
+      const { page } = await load("/page");
+      await page.waitForSelector('[data-screen-feedback="launcher"]', { state: "attached" });
+      const pressed = await page.locator("#save").evaluate((key) => {
+        const { x, y, width, height } = key.getBoundingClientRect();
+        return document.elementFromPoint(x + width / 2, y + height / 2)?.id;
+      });
+      assert.equal(pressed, "save");
     });
 
     test("a picture waits through a lost connection and a reload", here, async () => {
@@ -442,6 +457,34 @@ for (const kind of kinds) {
     });
   });
 
+  suite(`a picture of a hosted page in ${kind} shows nothing private`, { concurrency: 3 }, () => {
+    for (const name of partsUnderTheTool) {
+      test(name, here, async () => {
+        await using cleanUp = new AsyncDisposableStack();
+        const { load, service, profile } = await openHosted(kind, cleanUp, automatic);
+        const documents: string[] = [];
+        profile.on("request", (request) => {
+          if (request.resourceType() === "document") {
+            documents.push(request.url());
+          }
+        });
+        const { page, person } = await load(`/private/${name}`);
+        await pressShow(page);
+        await person.press("Feedback");
+        await toolStands(page);
+        await pointOn(page, person, 600, 400);
+        const loadedBefore = [...documents];
+        await person.write("Look");
+        await page.keyboard.press("Control+Enter");
+        await person.sees("Sent");
+        const picture = await pictureThatCame(service, profile);
+        assert.equal(picture.count("#ff0000"), 0);
+        assert.ok(picture.count("#0000ff") > 1000, "the rest can be seen");
+        assert.deepEqual(documents, loadedBefore, "nothing has loaded again");
+      });
+    }
+  });
+
   suite(`on a page of a dev server in ${kind}`, () => {
     test("person and agent hear each other, also after the session was stopped", here, async () => {
       await using cleanUp = new AsyncDisposableStack();
@@ -468,7 +511,7 @@ for (const kind of kinds) {
       await using cleanUp = new AsyncDisposableStack();
       const page = await (await newProfile(kind, cleanUp)).newPage();
       const { address, ask } = await serveWithTool(cleanUp);
-      await page.goto(`${address}secrets`);
+      await page.goto(`${address}private/password`);
       const person = await personAt(page);
       await pointOn(page, person, 500, 30);
       await person.write("Look");

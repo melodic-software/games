@@ -8,11 +8,6 @@ import { type Bundle, bundle, bundleWithLicenses } from "./bundle.ts";
 const versionOf = ({ code }: Bundle): string =>
   createHash("sha256").update(code).digest("hex").slice(0, 12);
 
-/**
- * What a page that is online needs, by file name. The page loads the launcher, which loads the tool
- * from beside it, and that loads what draws the page when somebody wants a picture. Both have a new
- * name for each version, so a browser never mixes two of them.
- */
 export async function hostedFiles(name: string): Promise<ReadonlyMap<string, string>> {
   const camera = await bundleWithLicenses("picture/page-picture.ts", { isModule: true });
   const picture = `${name}-picture-${versionOf(camera)}.js`;

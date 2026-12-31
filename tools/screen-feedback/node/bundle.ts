@@ -8,9 +8,7 @@ const browserFolder = join(import.meta.dirname, "..", "browser");
 
 export interface Kind {
   readonly names?: Names;
-  /** The name of the file with the tool. */
   readonly tool?: string;
-  /** The name of the file that draws pictures of a page. */
   readonly picture?: string;
   readonly isModule?: boolean;
 }
@@ -24,7 +22,6 @@ const settingsFor = (
   root: browserFolder,
   logLevel: "error",
   publicDir: false,
-  // Why: the script has no address of its own. Whatever is not in it must not be looked for on the page.
   define: {
     "import.meta.url": JSON.stringify("https://tool.invalid/"),
     NAMES: names,
@@ -33,12 +30,9 @@ const settingsFor = (
   },
   build: {
     write: false,
-    // Why: the browser that this program drives is always new. That of a visitor may not be.
     target: names ? "esnext" : "baseline-widely-available",
     license: names ? false : { fileName: nameOfLicenses },
-    // Why: a page that is strict loads no other file.
     assetsInlineLimit: () => true,
-    // Why: a module of a library would otherwise keep its spaces.
     rolldownOptions: { output: { codeSplitting: false, minify: true } },
     lib: {
       entry: join(browserFolder, entry),
@@ -49,7 +43,6 @@ const settingsFor = (
   },
 });
 
-// Why: a browser reads a script in the encoding of its page, and a page may state none.
 const withPlainLetters = (code: string): string =>
   code.replace(
     /[^\0-\x7f]/g,
@@ -57,9 +50,7 @@ const withPlainLetters = (code: string): string =>
   );
 
 export interface Bundle {
-  /** Styles, letters and pictures are in it. */
   readonly code: string;
-  /** Of the packages in it, in Markdown. */
   readonly licenses: string;
 }
 export async function bundleWithLicenses(entry: string, kind: Kind = {}): Promise<Bundle> {
@@ -74,13 +65,11 @@ export async function bundleWithLicenses(entry: string, kind: Kind = {}): Promis
     licenses: licenses?.type === "asset" ? String(licenses.source) : "",
   };
 }
-/** One script that needs nothing from outside. */
 export const bundle = async (entry: string, kind?: Kind): Promise<string> =>
   (await bundleWithLicenses(entry, kind)).code;
 
 export interface Hears {
   readonly built: (script: string) => void;
-  /** A later state does not build. */
   readonly failed: (mistake: string) => void;
 }
 interface BuildMistake {
@@ -88,7 +77,6 @@ interface BuildMistake {
   readonly loc?: { readonly file?: string; readonly line: number };
 }
 
-/** The same script, and a new one each time a file in it is saved. It settles with the first one. */
 export async function keepBundling(
   entry: string,
   names: Names,

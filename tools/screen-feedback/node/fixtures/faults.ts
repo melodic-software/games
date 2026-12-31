@@ -1,7 +1,3 @@
-/**
- * What a person could not read or reach in the panel and the editor, from what the browser computed.
- * It runs in the closed root of the tool, so it uses nothing from outside.
- */
 export function faultsIn(root: ShadowRoot): string[] {
   const pen = new OffscreenCanvas(1, 1).getContext("2d", { willReadFrequently: true });
   type Color = readonly [number, number, number, number];
@@ -56,7 +52,6 @@ export function faultsIn(root: ShadowRoot): string[] {
     Math.min(one.right, other.right) - Math.max(one.left, other.left) <= most ||
     Math.min(one.bottom, other.bottom) - Math.max(one.top, other.top) <= most;
 
-  // Why: the foot of the menu stays in place, and the rows go away under it.
   const isInFoot = (element: Element): boolean => element.closest(".settings-foot") !== null;
 
   function faultsOf(element: HTMLElement, panel: Element): string[] {

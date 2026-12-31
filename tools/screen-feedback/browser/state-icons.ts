@@ -10,13 +10,12 @@ const read: OwnIcon = { name: "read", lines: "M1 8.6 4.4 12l6-6.8M7.4 11l1 1 6.6
 const works: OwnIcon = { name: "works", lines: "M8 2.5A5.5 5.5 0 1 1 2.5 8" };
 const lost: OwnIcon = { name: "lost", lines: "M8 2.3 14.2 13H1.8zM8 6.4v3.2M8 11.3v.1" };
 
-// Why: each state has a form of its own, so nobody has to tell colors apart.
 const ofComment: Readonly<Record<KnownComment["status"] | "waiting", IconName | OwnIcon>> = {
   unsent: { name: "unsent", lines: ring },
   waiting: "versions",
   sent,
-  received: read,
-  working: works,
+  read,
+  "in-progress": works,
   done: { name: "done", lines: `${ring}M5.4 8.2l1.9 1.9 3.4-3.9` },
   declined: "no",
   question: "help",
@@ -35,7 +34,6 @@ const ofAgent: Readonly<Record<AgentNow["is"] | "lost", IconName | OwnIcon>> = {
   silent: "versions",
   away: "versions",
 };
-/** How far the comments have come that go to a service. */
 export type DeliveryNow =
   Exclude<Arrival["is"], "taken"> | "ready" | "sending" | "leftOut" | "notKept";
 export const iconOfDelivery = (is: DeliveryNow): SVGSVGElement =>

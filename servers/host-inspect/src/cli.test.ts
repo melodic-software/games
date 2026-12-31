@@ -10,9 +10,9 @@ import {
   toPreflightWorkspaceProbeV1,
   WORKSPACE_PROBE_SCHEMA_VERSION,
 } from "./cli.ts";
-import type { ResolvedHostInspectConfig } from "./config.ts";
-import type { ExecPort } from "./exec.ts";
-import type { GitWorkspacesResult } from "./probes/workspaces.ts";
+import type { ResolvedHostInspectConfig } from "./core/config-types.ts";
+import type { GitWorkspacesResult } from "./core/porcelain.ts";
+import type { ExecPort } from "./node/exec.ts";
 
 function captureIo() {
   let stdout = "";
@@ -493,7 +493,7 @@ describe("host-inspect-cli", () => {
       async execFile() {
         return {
           stdout: [
-            "===REPO===\t/srv/worktrees/control-hub-ci-win\t1\tok\tfeat/ci-win\t\t1\t0\t2\t\tacme/control-hub",
+            "===REPO===\t/srv/worktrees/demo-app-ci-win\t1\tok\tfeat/ci-win\t\t1\t0\t2\t\tacme/demo-app",
             "===REPO===\t/srv/worktrees/dotfiles-ci-win\t1\tok\tfeat/dots\t\t0\t0\t1\t\tacme/dotfiles",
             "",
           ].join("\n"),
@@ -514,7 +514,7 @@ describe("host-inspect-cli", () => {
           "--target",
           "dev-wsl",
           "--repo-slug",
-          "acme/control-hub",
+          "acme/demo-app",
         ],
         { config: sampleConfig(), exec: flatExec, io: flatCap.io },
       ),
@@ -523,8 +523,8 @@ describe("host-inspect-cli", () => {
     const flatOut = JSON.parse(flatCap.getStdout()) as PreflightWorkspaceProbeResponse;
     assert.equal(flatOut.failures.length, 0);
     assert.equal(flatOut.workspaces.length, 1);
-    assert.equal(flatOut.workspaces[0]?.path, "/srv/worktrees/control-hub-ci-win");
-    assert.equal(flatOut.workspaces[0]?.repoSlug, "acme/control-hub");
+    assert.equal(flatOut.workspaces[0]?.path, "/srv/worktrees/demo-app-ci-win");
+    assert.equal(flatOut.workspaces[0]?.repoSlug, "acme/demo-app");
 
     const slashExec: ExecPort = {
       async execFile() {
@@ -563,8 +563,8 @@ describe("host-inspect-cli", () => {
       async execFile() {
         return {
           stdout: [
-            "===REPO===\t/srv/worktrees/control-hub-ci-win\t1\tok\tfeat/ci-win\t\t0\t0\t1\t\tacme/control-hub",
-            "===REPO===\t/srv/worktrees/knowledge-corpus-ci-win\t1\tfilter\t\t\t0\t0\t0\t\tacme/knowledge-corpus",
+            "===REPO===\t/srv/worktrees/demo-app-ci-win\t1\tok\tfeat/ci-win\t\t0\t0\t1\t\tacme/demo-app",
+            "===REPO===\t/srv/worktrees/sample-docs-ci-win\t1\tfilter\t\t\t0\t0\t0\t\tacme/sample-docs",
             "",
           ].join("\n"),
           stderr: "",
@@ -584,7 +584,7 @@ describe("host-inspect-cli", () => {
           "--target",
           "dev-wsl",
           "--repo-slug",
-          "acme/control-hub",
+          "acme/demo-app",
         ],
         { config: sampleConfig(), exec, io: otherRepoCap.io },
       ),
@@ -593,7 +593,7 @@ describe("host-inspect-cli", () => {
     const otherRepoOut = JSON.parse(otherRepoCap.getStdout()) as PreflightWorkspaceProbeResponse;
     assert.deepEqual(otherRepoOut.failures, []);
     assert.equal(otherRepoOut.workspaces.length, 1);
-    assert.equal(otherRepoOut.workspaces[0]?.path, "/srv/worktrees/control-hub-ci-win");
+    assert.equal(otherRepoOut.workspaces[0]?.path, "/srv/worktrees/demo-app-ci-win");
 
     const skippedRepoCap = captureIo();
     assert.equal(
@@ -605,7 +605,7 @@ describe("host-inspect-cli", () => {
           "--target",
           "dev-wsl",
           "--repo-slug",
-          "acme/knowledge-corpus",
+          "acme/sample-docs",
         ],
         { config: sampleConfig(), exec, io: skippedRepoCap.io },
       ),
@@ -616,8 +616,8 @@ describe("host-inspect-cli", () => {
     ) as PreflightWorkspaceProbeResponse;
     assert.deepEqual(skippedRepoOut.failures, []);
     assert.equal(skippedRepoOut.workspaces.length, 1);
-    assert.equal(skippedRepoOut.workspaces[0]?.path, "/srv/worktrees/knowledge-corpus-ci-win");
-    assert.equal(skippedRepoOut.workspaces[0]?.repoSlug, "acme/knowledge-corpus");
+    assert.equal(skippedRepoOut.workspaces[0]?.path, "/srv/worktrees/sample-docs-ci-win");
+    assert.equal(skippedRepoOut.workspaces[0]?.repoSlug, "acme/sample-docs");
     assert.equal(skippedRepoOut.workspaces[0]?.branch, "(skipped)");
     assert.match(skippedRepoOut.workspaces[0]?.error ?? "", /filter\.\*/);
   });

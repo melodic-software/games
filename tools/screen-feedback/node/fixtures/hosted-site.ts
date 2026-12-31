@@ -14,14 +14,10 @@ export const goodTag =
 export interface HostedSite {
   readonly address: string;
   readonly service: SmallService;
-  /** The scripts that pages have asked for. */
   readonly loaded: readonly string[];
-  /** The body of each request that has reached the service. */
   readonly taken: readonly string[];
-  /** How long the service thinks about each comment. */
   readonly pace: { milliseconds: number };
 }
-/** Invented pages with the script tag, and the service that takes their comments, on this computer. */
 export async function serveHosted(
   cleanUp: AsyncDisposableStack,
   tag = goodTag,
@@ -36,7 +32,6 @@ export async function serveHosted(
       const sent = await text(request);
       taken.push(sent);
       await setTimeout(pace.milliseconds);
-      // Why: a request that ended with its page would arrive by luck.
       if (request.socket.destroyed) {
         return;
       }
@@ -48,7 +43,6 @@ export async function serveHosted(
       }
       return;
     }
-    // Why: like a server of files, it does not look at what follows the name.
     const { pathname } = new URL(request.url ?? "/", "http://site");
     const script = files.get(pathname.slice(1));
     if (script !== undefined) {

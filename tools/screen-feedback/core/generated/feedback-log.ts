@@ -95,6 +95,12 @@ export interface Comment {
    */
   "sf:status"?: "withdrawn";
   /**
+   * Names of files that the person added and that could not be kept.
+   *
+   * @minItems 1
+   */
+  "sf:missing"?: [string, ...string[]];
+  /**
    * @minItems 1
    */
   target: [Target, ...Target[]];
@@ -180,6 +186,10 @@ export interface Snapshot {
    * The picture with the marks.
    */
   "sf:marked"?: string;
+  /**
+   * Why a picture is missing: something private, or a frame, could not be hidden for sure, or the page did not answer in time.
+   */
+  "sf:noPicture"?: "private" | "late";
   "sf:snapshot": Circumstances;
 }
 /**
@@ -363,6 +373,12 @@ export interface Reply {
    * The person took it back.
    */
   "sf:status"?: "withdrawn";
+  /**
+   * Names of files that the person added and that could not be kept.
+   *
+   * @minItems 1
+   */
+  "sf:missing"?: [string, ...string[]];
   target: AboutComment;
   /**
    * @minItems 1
@@ -398,7 +414,7 @@ interface Progress {
   creator: { type: "Software" };
   created: Time;
   target: AboutComment;
-  "sf:status": "working" | "done";
+  "sf:status": "in-progress" | "done";
   /**
    * What was decided, for a record.
    */

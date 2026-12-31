@@ -9,7 +9,7 @@ import { watchPasswords } from "./surface/shown-passwords.ts";
 
 const address = document.currentScript?.getAttribute("src") ?? "";
 const beside = (name: string): string => new URL(name, new URL(address, document.baseURI)).href;
-const takePicture = pictureFrom(beside("picture.js"), watchPasswords());
+const takePicture = pictureFrom(beside("picture.js"), watchPasswords(new AbortController().signal));
 
 openFeedback({
   session: (around) => ({ ...sessionOverHttp(beside("session"), around), takePicture }),

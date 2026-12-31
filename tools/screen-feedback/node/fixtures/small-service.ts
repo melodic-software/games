@@ -1,7 +1,5 @@
-/** What goes wrong with one request. */
 export type Fault =
   "lost-request" | "lost-answer" | "page" | "denied" | "full" | "refused" | "sign-in";
-/** All but the way to a sign-in elsewhere, which only a browser goes. */
 export const faults: readonly Fault[] = [
   "lost-request",
   "lost-answer",
@@ -36,7 +34,6 @@ const json = (status: number, said: object, more = {}): Answer => ({
   body: JSON.stringify(said),
 });
 
-// Why: like the real one, it cuts a long path and refuses one that it cannot read.
 const longestPath = 240;
 const cut = (path: string): string => path.slice(0, longestPath).replace(/%[0-9A-Fa-f]?$/, "");
 const safePath = /^\/(?:[A-Za-z0-9._~:/?#[\]@!$&'()*+,;=-]|%[0-9A-Fa-f]{2})*$/u;
@@ -72,7 +69,6 @@ function mistakesIn(entry: Entry): readonly string[] {
   ];
 }
 
-/** Takes comments by the rules of the real service: who sends one id twice to one target gets the first entry again. */
 export function smallService() {
   const entries: Entry[] = [];
   const waitingFaults: Fault[] = [];

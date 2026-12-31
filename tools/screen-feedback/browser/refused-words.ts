@@ -1,7 +1,6 @@
 import { Refused } from "../core/refused.ts";
 import { word } from "./strings.ts";
 
-/** Says to the person why something was not sent. */
 export function wordsForPerson(
   error: unknown,
   numberOf: (item: string) => number | undefined,

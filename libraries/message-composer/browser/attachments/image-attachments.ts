@@ -94,32 +94,42 @@ export function choosePictures(given: Given): ChosenPictures {
     changed();
   }
   function leaveOut(picture: Blob): void {
-    const hadKeyboard = shown.matches(":focus-within");
+    const hadFocus = shown.matches(":focus-within");
+    const isByKey = shown.querySelector(":focus-visible") !== null;
     tell("");
     put(pictures().filter((one) => one !== picture));
-    if (hadKeyboard) {
-      add.focus();
+    if (hadFocus) {
+      // Why: who presses with a pointer goes on with words, and may dictate them.
+      (isByKey ? add : field).focus();
     }
   }
-  async function takeOne(file: File): Promise<void> {
+  async function takeOne(file: File): Promise<string | undefined> {
     const { name, size } = file;
     const taken = "longestSide" in limits ? await pictureFrom(file, limits) : file;
     if (!taken) {
-      tell(word("pictures.kinds"));
-    } else if (areFiles && size > limits.mostBytes) {
-      tell(word("files.tooLarge", { name, most: Math.floor(limits.mostBytes / bytesOfMegabyte) }));
-    } else if (chosen.length >= limits.most) {
-      tell(word(`${noun}.most`, { most: limits.most }));
-    } else {
-      put([...pictures(), taken]);
+      return word("pictures.kinds");
     }
+    if (areFiles && size > limits.mostBytes) {
+      return word("files.tooLarge", { name, most: Math.floor(limits.mostBytes / bytesOfMegabyte) });
+    }
+    if (chosen.length >= limits.most) {
+      return word(`${noun}.most`, { most: limits.most });
+    }
+    put([...pictures(), taken]);
+    return undefined;
   }
   function take(files: readonly File[]): void {
     tell("");
+    const refusals = new Set<string>();
     for (const file of files) {
       coming += 1;
       reading = reading
-        .then(() => takeOne(file))
+        .then(async () => {
+          const refusal = await takeOne(file);
+          if (refusal) {
+            tell([...refusals.add(refusal)].join(" "));
+          }
+        })
         .finally(() => {
           coming -= 1;
         });

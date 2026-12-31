@@ -5,11 +5,9 @@ import type { Storage } from "../../core/contracts.ts";
 import { comment, id, numbered } from "../../core/fixtures/conversation.ts";
 import { openWithOneTab } from "../../core/fixtures/window.ts";
 
-/** Opens the same place again and again. */
 export type Opens = () => Promise<Storage & Disposable>;
 
 const enough = 1000;
-/** The content of a file that comes in pieces. One of them can be the end of the program. */
 export async function* piecesOf(...pieces: readonly string[]): AsyncGenerator<Uint8Array> {
   for (const piece of pieces) {
     if (piece === "the program ends") {
@@ -19,7 +17,6 @@ export async function* piecesOf(...pieces: readonly string[]): AsyncGenerator<Ui
   }
 }
 
-/** What a session may rely on that finds what an earlier one has stored. */
 export function storageSuite(place: string, newPlace: () => Opens): void {
   test(`the next session ${place} goes on where the last one ended`, async () => {
     const open = newPlace();
@@ -59,7 +56,6 @@ export function storageSuite(place: string, newPlace: () => Opens): void {
   });
 }
 
-/** Files that nothing names, two days old and new ones. The place may measure time in its own way. */
 export const oldFilesSuite = (
   place: string,
   open: Opens,

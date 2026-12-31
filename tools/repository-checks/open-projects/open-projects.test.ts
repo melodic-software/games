@@ -22,6 +22,11 @@ async function testAfter(
   const root = mkdtempSync(join(house, ".work", "open-test-"));
   try {
     askGit(root, "init", "--quiet");
+    put(root, "tsconfig.json", {
+      extends: join(house, "tsconfig.json"),
+      compilerOptions: { typeRoots: [join(house, "node_modules/@types")] },
+      include: ["libraries", "tools"],
+    });
     spoil(join(root, addLibraryWithPicture(root, "kites")), root);
     const report = new Report();
     const repository = openRepository(root);

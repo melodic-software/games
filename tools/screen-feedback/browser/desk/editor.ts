@@ -13,7 +13,6 @@ import { wordsField } from "../words-field.ts";
 const gap = 8;
 const roomForPin = 18;
 
-/** Stands beside the mark that the person writes about, or beside the panel for a comment that has none here. */
 export function openEditor(desk: Desk, panel: HTMLElement) {
   const { drafts } = desk;
   const field = wordsField(desk, {
@@ -24,7 +23,6 @@ export function openEditor(desk: Desk, panel: HTMLElement) {
     const isByKey = oneMore.matches(":focus-visible");
     drafts.waitFor("mark");
     desk.session.useTool(tool ?? "point");
-    // Why: with keys the arrows have to move the mark. Otherwise words that are dictated still come here.
     if (isByKey) {
       oneMore.blur();
     } else {

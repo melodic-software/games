@@ -4,7 +4,6 @@ import type { PictureWanted, takePicture } from "./page-picture.ts";
 
 type Camera = { readonly takePicture: typeof takePicture };
 
-/** Loads what draws a page only when somebody wants a picture, because it is large. */
 export function pictureFrom(
   address: string,
   wasPassword: WasPassword,
@@ -13,7 +12,6 @@ export function pictureFrom(
   let loading: Promise<Camera> | undefined;
 
   function load(): Promise<Camera> {
-    // Why: browsers of 2024 remember that an address did not load.
     const again = tries > 0 ? `?${tries}` : "";
     tries += 1;
     return import(`${address}${again}`);
@@ -25,8 +23,12 @@ export function pictureFrom(
       camera = await loading;
     } catch {
       loading = undefined;
-      throw new Refused("no-picture", "");
+      throw new Refused("no-picture", "late");
     }
-    return camera.takePicture({ ...wanted, wasPassword });
+    const picture = await camera.takePicture({ ...wanted, wasPassword });
+    if (typeof picture === "string") {
+      throw new Refused("no-picture", picture);
+    }
+    return picture;
   };
 }

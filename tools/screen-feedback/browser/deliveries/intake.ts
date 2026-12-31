@@ -1,6 +1,6 @@
 import { aboutOf, pageOf } from "../../core/about.ts";
 import type { Arrival, Delivery } from "../../core/deliver.ts";
-import { picturesOf, snapshotsOf } from "../../core/files.ts";
+import { lostPicturesIn, picturesOf } from "../../core/files.ts";
 import type { Comment, Reply } from "../../core/generated/feedback-log.ts";
 import { threadIdOf } from "../../core/log.ts";
 import type { WaitingBatch } from "../../core/query.ts";
@@ -14,13 +14,11 @@ export interface Intake {
   readonly target?: number;
 }
 
-/** Whoever has no answer by then can ask again. */
 export const patienceMilliseconds = 30_000;
 const refusedHere: readonly number[] = [400, 413, 422];
 const deniedHere: readonly number[] = [401, 403];
-// Why: no date can be later.
-const latestTime = 8.64e15;
-// Why: a browser refuses more than 64 KiB in all requests together that may outlive their page.
+const latestTimeOfADate = 8.64e15;
+// https://fetch.spec.whatwg.org/#http-network-or-cache-fetch
 const mostBytesToOutlive = 60_000;
 
 const sizeOf = (body: string): number => new TextEncoder().encode(body).length;
@@ -28,7 +26,6 @@ const sizeOf = (body: string): number => new TextEncoder().encode(body).length;
 interface Pictures {
   readonly attach: Attach;
   readonly parted: Parted;
-  readonly isAutomatic: () => boolean;
 }
 interface Entry {
   readonly id: string;
@@ -36,10 +33,9 @@ interface Entry {
   readonly attachments?: Attached["attachments"];
 }
 
-/** The service that writes each comment into an issue. It takes one for each request, so a failure repeats only that one. */
 export function intake(
   { endpoint, repository, target }: Intake,
-  { attach, parted, isAutomatic }: Pictures,
+  { attach, parted }: Pictures,
 ): Delivery {
   let bytesOnTheWay = 0;
 
@@ -63,7 +59,6 @@ export function intake(
         headers: { "content-type": "application/json" },
         body,
         keepalive,
-        // Why: where a sign-in has ended, the way leads to a page elsewhere, and nobody could follow it from here.
         redirect: "manual",
         signal,
       });
@@ -75,18 +70,25 @@ export function intake(
     }
   }
 
-  // Why: the words matter most, so a service that takes no pictures still gets them.
+  async function sendWords(
+    batch: WaitingBatch,
+    leftOut: number,
+    signal: AbortSignal,
+  ): Promise<Arrival> {
+    const arrival = await post(wordsIn(batch, missing(leftOut)), signal);
+    return arrival.is === "taken" ? { ...arrival, hasLeftOut: leftOut > 0 } : arrival;
+  }
   async function sendWhole(batch: WaitingBatch, signal: AbortSignal): Promise<Arrival> {
-    const { attachments, leftOut } = await attach(batch.items[0]);
+    const [item] = batch.items;
+    const { attachments, leftOut: tooMany } = await attach(item);
+    const leftOut = tooMany + lostPicturesIn(item);
     if (attachments.length > 0) {
       const arrival = await post({ ...wordsIn(batch, missing(leftOut)), attachments }, signal);
       if (arrival.is !== "refused") {
         return arrival.is === "taken" ? { ...arrival, hasLeftOut: leftOut > 0 } : arrival;
       }
     }
-    const all = attachments.length + leftOut;
-    const arrival = await post(wordsIn(batch, missing(all)), signal);
-    return arrival.is === "taken" ? { ...arrival, hasLeftOut: all > 0 } : arrival;
+    return sendWords(batch, attachments.length + leftOut, signal);
   }
   async function sendParted(batch: WaitingBatch, signal: AbortSignal): Promise<Arrival> {
     const words = await post(wordsIn(batch, picturesFollow), signal);
@@ -94,7 +96,8 @@ export function intake(
       return words;
     }
     const [item] = batch.items;
-    const { attachments, leftOut } = await attach(item);
+    const { attachments, leftOut: tooMany } = await attach(item);
+    const leftOut = tooMany + lostPicturesIn(item);
     const said = [`Pictures for ${nameOf(item)}`, ...missing(leftOut)];
     const entry = { id: `${idOf(batch)}-pictures`, message: said.join("\n"), attachments };
     const pictures = attachments.length > 0 ? await post(entry, signal) : words;
@@ -108,14 +111,10 @@ export function intake(
   return {
     outlivesPage: (batch) => fits(bodyOf(wordsIn(batch, picturesFollow))),
     async send(batch, isLeaving) {
-      // Why: a second window may send it when this time is over, so both requests share it.
       const signal = AbortSignal.timeout(patienceMilliseconds);
       const [item] = batch.items;
       if (picturesOf(item).length === 0) {
-        // Why: each snapshot then has a picture, unless the page could not be drawn.
-        const hasLeftOut = isAutomatic() && snapshotsOf(item).length > 0;
-        const arrival = await post(wordsIn(batch, hasLeftOut ? noPicture : []), signal);
-        return arrival.is === "taken" ? { ...arrival, hasLeftOut } : arrival;
+        return sendWords(batch, lostPicturesIn(item), signal);
       }
       if (isLeaving) {
         parted.add(batch.id);
@@ -125,7 +124,6 @@ export function intake(
   };
 }
 
-const noPicture = ["There is no picture of the page."];
 const picturesFollow = ["Its pictures follow in an entry of their own."];
 const missing = (count: number): readonly string[] =>
   count > 0 ? [`Pictures that are missing here: ${count}`] : [];
@@ -147,7 +145,6 @@ async function arrivalOf(response: Response): Promise<Arrival> {
   if (status === 429 || (status === 503 && until !== undefined)) {
     return { is: "full", ...(until !== undefined && { until }) };
   }
-  // Why: a host without this service answers with a page of its own, and says that all is well.
   await response.json();
   return { is: response.ok ? "taken" : "unknown" };
 }
@@ -155,13 +152,12 @@ async function arrivalOf(response: Response): Promise<Arrival> {
 function timeToGoOn(said: string | null): string | undefined {
   const seconds = Number(said ?? Number.NaN);
   const time = Number.isNaN(seconds) ? Date.parse(said ?? "") : Date.now() + seconds * 1000;
-  return time > Date.now() && time < latestTime ? new Date(time).toISOString() : undefined;
+  return time > Date.now() && time < latestTimeOfADate ? new Date(time).toISOString() : undefined;
 }
 
 const snapshotOf = ({ target: [{ state }] }: Comment) =>
   typeof state === "object" ? state["sf:snapshot"] : undefined;
 
-// Why: the service cuts what is too long at the end, so the words of the person come first.
 function tell(item: Comment | Reply, notes: readonly string[]) {
   const words = wordsOf(item).trim();
   const context = [...contextOf(item), ...notes].join("\n");
@@ -203,7 +199,6 @@ function contextOf(item: Comment | Reply): string[] {
   ];
 }
 
-// Why: the service refuses a path with any other letter in it, or with a part "..", and with it the comment.
 function pathOf(page: string): string {
   const { pathname, search, hash } = new URL(page);
   return `${pathname}${search}${hash}`

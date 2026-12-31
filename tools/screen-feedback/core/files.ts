@@ -23,10 +23,16 @@ export function newAttachment(id: string, { name, type }: Named): Attachment {
     "sf:name": name,
   };
 }
-export const withAttachment = <One extends Item>(item: One, attachment: Attachment): One => ({
-  ...item,
-  body: [...item.body, attachment],
-});
+export function withAttachment<One extends Item>(item: One, attachment: Attachment): One {
+  const { "sf:missing": missing = [], ...others } = item;
+  const still = missing.filter((name) => name !== attachment["sf:name"]);
+  return {
+    ...others,
+    ...(isSome(still) && { "sf:missing": still }),
+    body: [...item.body, attachment],
+  } as Omit<One, "sf:missing"> as One;
+}
+const isSome = <One>(all: readonly One[]): all is [One, ...One[]] => all.length > 0;
 
 type Target = Comment["target"][number];
 const pictures = ["sf:unmarked", "sf:marked"] as const;
@@ -34,7 +40,6 @@ export const snapshotsOf = (item: Item): Snapshot[] =>
   (item.target as readonly (string | Target)[]).flatMap((one) =>
     typeof one === "object" && typeof one.state === "object" ? [one.state] : [],
   );
-/** The pictures that say most: those of the person first, and then the page, with the mark where there is one. */
 export const picturesOf = (item: Item): { readonly id: string; readonly format: string }[] => [
   ...attachmentsOf(item).filter(({ type }) => type === "Image"),
   ...snapshotsOf(item).flatMap((snapshot) => {
@@ -48,7 +53,6 @@ export const filesOf = (item: Item): string[] => [
   ...snapshotsOf(item).flatMap((snapshot) => pictures.flatMap((name) => snapshot[name] ?? [])),
 ];
 
-/** All of a file, for a place that keeps no part of one. */
 export async function wholeOf(
   content: AsyncIterable<Uint8Array>,
 ): Promise<Uint8Array<ArrayBuffer>> {
@@ -62,8 +66,25 @@ export async function wholeOf(
   return whole;
 }
 
-/** The same without these files, because they are not there, or not yet. */
-export function withoutFiles<One extends Item>(item: One, gone: { has(id: string): boolean }): One {
+export const lostPicturesIn = (item: Item): number =>
+  (item["sf:missing"]?.length ?? 0) + snapshotsOf(item).filter((one) => one["sf:noPicture"]).length;
+
+type NoPicture = NonNullable<Snapshot["sf:noPicture"]>;
+interface Files {
+  has(id: string): boolean;
+}
+/** The same without these files. It says which ones are missing, because the person had added them. */
+export function withMissing<One extends Item>(item: One, gone: Files, noPicture?: NoPicture): One {
+  const names = attachmentsOf(item).flatMap(({ id, "sf:name": name = "" }) =>
+    gone.has(id) ? [name] : [],
+  );
+  const rest = withoutFiles(item, gone, noPicture);
+  return isSome(names)
+    ? { ...rest, "sf:missing": [...(item["sf:missing"] ?? []), ...names] }
+    : rest;
+}
+/** The same without these files, because the person took them out. */
+export function withoutFiles<One extends Item>(item: One, gone: Files, noPicture?: NoPicture): One {
   if (!filesOf(item).some((id) => gone.has(id))) {
     return item;
   }
@@ -71,6 +92,9 @@ export function withoutFiles<One extends Item>(item: One, gone: { has(id: string
     const kept = { ...snapshot };
     for (const name of pictures.filter((one) => gone.has(snapshot[one] ?? ""))) {
       delete kept[name];
+      if (noPicture) {
+        kept["sf:noPicture"] = noPicture;
+      }
     }
     return kept;
   };

@@ -1,7 +1,7 @@
 import { type StdioOptions, spawn, spawnSync } from "node:child_process";
 import { closeSync, existsSync, mkdtempSync, openSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { delimiter, join, resolve } from "node:path";
+import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 export interface Outcome {
@@ -114,13 +114,6 @@ export function askGit(cwd: string, ...words: string[]): string {
     throw new Error(`git ${words.join(" ")} failed in ${cwd}: ${errors.trim()}`);
   }
   return output;
-}
-
-export function isOnThisComputer(program: string): boolean {
-  const endings = process.platform === "win32" ? [".exe", ".cmd", ".bat"] : [""];
-  return (process.env["PATH"] ?? "")
-    .split(delimiter)
-    .some((folder) => endings.some((ending) => existsSync(join(folder, `${program}${ending}`))));
 }
 
 export function isHookInstalled(root: string): boolean {

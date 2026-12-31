@@ -1,6 +1,8 @@
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 
+import { privatePages } from "./private-parts.ts";
+
 const listener = `<script>
   globalThis.heard = [];
   globalThis.world = { isHeld: false };
@@ -52,7 +54,6 @@ const designs = `<!doctype html><title>Two designs</title>${look}
 <iframe sandbox="allow-scripts" style="width: 400px; height: 300px"></iframe>
 <script>for (const frame of document.querySelectorAll("iframe")) frame.srcdoc = ${JSON.stringify(design).replaceAll("</", String.raw`<\/`)};</script>`;
 
-// Why: a script that looks into a frame at once makes the browser keep its window for the page that comes.
 const touched = `<!doctype html><title>Touched</title>${look}<h1>Touched</h1>
 <script>
   const frame = document.createElement("iframe");
@@ -64,7 +65,6 @@ const touched = `<!doctype html><title>Touched</title>${look}<h1>Touched</h1>
 
 const long = `<!doctype html><title>Long</title>${look}<button id="save">Save</button><div style="height: 3000px"></div>`;
 
-// Why: component libraries keep the focus in their dialogs in this way.
 const trap = `<!doctype html><title>Trap</title>${listener}${look}
 <div role="dialog"><label>Why <input id="why"></label></div>
 <script>
@@ -83,17 +83,6 @@ const dialog = `<!doctype html><title>Dialog</title>${look}
 <button id="ask" onclick="document.querySelector('dialog').showModal()">Ask</button>
 <dialog><h1>Really?</h1><button id="yes" onclick="this.closest('dialog').close()">Yes</button></dialog>`;
 
-const red = `<style>.secret, .secret * { background: #f00; color: #f00; border: 0; outline: 0 }</style>`;
-const password = '<input class="secret" type="password" value="secret">';
-const personal = `<style>html { zoom: 1.5 } .open { background: #00f }</style>${red}${password}
-<input class="secret" autocomplete="section-a cc-number" value="4111">
-<input class="secret" autocomplete="one-time-code" value="123456">
-<p class="secret" data-private>Ann<b style="position: relative; top: 60px">Her street</b></p>
-<div><template shadowrootmode="open">${red}${password}</template></div>`;
-const secrets = `<!doctype html><title>Secrets</title><p class="open">All may read this</p>
-<iframe sandbox="allow-scripts" style="width: 600px; height: 180px"></iframe>${personal}
-<script>document.querySelector("iframe").srcdoc = ${JSON.stringify(personal).replaceAll("</", String.raw`<\/`)};</script>`;
-
 // Why: it takes no style that a program writes into it. It has two colors only, so that nothing else goes unseen.
 const strict = `<!doctype html><title>Strict</title>
 <meta http-equiv="Content-Security-Policy" content="style-src 'nonce-c3R5bGVzIG9mIG15IG93bg'">
@@ -101,56 +90,6 @@ const strict = `<!doctype html><title>Strict</title>
 input { display: block; height: 40px; margin: 0; border: 0; outline: 0; background: #f00; color: #f00 }</style>
 ${'<div></div><input type="password" value="secret">'.repeat(60)}`;
 
-// Why: each of these has shown something red, or would have, where a picture is drawn from a copy of the page.
-const hidden = `<!doctype html><title>Hidden</title><p class="open">All may read this</p>${red}
-<style>@keyframes blink { from { opacity: 0.5 } to { opacity: 1 } }
-.moving { animation: blink 0.3s infinite; transition: opacity 5s; opacity: 1 !important }
-.named::before { content: attr(data-name); background: #f00; color: #f00 } #strong { opacity: 1 !important } .open { background: #00f }</style>
-<div style="height: 70px; overflow: auto" id="scrolled"><div style="height: 200px"></div>${password}
-<p class="secret moving" data-private>Ann</p></div>
-<p class="named" data-private data-name="Ann"></p>
-<my-field data-private></my-field>
-<canvas data-private width="90" height="30"></canvas><video data-private width="90" height="30" muted></video>
-<svg width="200" height="40"><rect data-private width="60" height="40" fill="#f00"/></svg>
-<div><template shadowrootmode="open"><slot></slot></template><p class="secret" data-private>Ann</p></div>
-<my-login></my-login>
-<input class="secret" id="strong" type="password" value="secret">
-<div class="secret" data-private style="display: contents">Ann</div>
-<div data-private id="above"><template shadowrootmode="open"><p popover style="background: #f00; color: #f00">Ann</p></template></div>
-<input class="secret" id="shown" type="password" value="secret"><button id="show">Show</button>
-<iframe src="/private" width="300" height="60"></iframe>
-<script>
-  const paint = (canvas) => {
-    const pen = canvas.getContext("2d");
-    pen.fillStyle = "#f00";
-    pen.fillRect(0, 0, 90, 30);
-    return canvas;
-  };
-  paint(document.querySelector("canvas"));
-  const film = document.querySelector("video");
-  // Why: this ends a page in WebKit.
-  if (!navigator.vendor.startsWith("Apple")) {
-    film.srcObject = paint(Object.assign(document.createElement("canvas"), { width: 90, height: 30 })).captureStream();
-    film.play();
-  }
-  document.querySelector("#scrolled").scrollTop = 190;
-  document.querySelector("#above").shadowRoot.querySelector("p").showPopover();
-  document.querySelector("#show").onclick = () => {
-    document.querySelector("#shown").type = "text";
-  };
-  customElements.define("my-field", class extends HTMLElement {
-    constructor() {
-      super();
-      this.attachShadow({ mode: "open" }).innerHTML = '<p style="background: #f00; color: #f00">Ann</p>';
-    }
-  });
-  customElements.define("my-login", class extends HTMLElement {
-    constructor() {
-      super();
-      this.attachShadow({ mode: "open" }).innerHTML = '${red}<div>${password}</div>';
-    }
-  });
-</script>`;
 const stubborn = `<!doctype html><title>Stubborn</title><p class="open">All may read this</p>
 <my-field data-private></my-field>
 <script>
@@ -161,9 +100,11 @@ const stubborn = `<!doctype html><title>Stubborn</title><p class="open">All may 
     }
   });
 </script>`;
-const inFrame = `<!doctype html><title>Private</title>${red}${password}<script>parent.loads = (parent.loads ?? 0) + 1</script>`;
+const stuck = `<!doctype html><title>Stuck</title><p>Works</p><script>
+onmessage = () => { for (const end = performance.now() + 5000; performance.now() < end; ); };</script>`;
 
 export const pages: Readonly<Record<string, string>> = {
+  ...privatePages,
   "/page": page,
   "/prototype": prototype,
   "/game": game,
@@ -174,18 +115,19 @@ export const pages: Readonly<Record<string, string>> = {
   "/touched": touched,
   "/trap": trap,
   "/strict": strict,
-  "/secrets": secrets,
-  "/hidden": hidden,
-  "/private": inFrame,
   "/stubborn": stubborn,
+  "/stuck": stuck,
   "/next": `<!doctype html><title>Next</title>${look}<h1>Next page</h1><button id="save">Save</button>`,
 };
 
-/** Invented pages on this computer. */
 export async function servePages(cleanUp: AsyncDisposableStack): Promise<string> {
   const server = createServer((request, response) => {
-    const found = pages[new URL(request.url ?? "/", "http://page").pathname];
-    response.writeHead(found ? 200 : 404, { "content-type": "text/html" }).end(found);
+    const { pathname } = new URL(request.url ?? "/", "http://page");
+    const found = pages[pathname];
+    response.writeHead(found ? 200 : 404, { "content-type": "text/html" }).write(found ?? "");
+    if (!pathname.endsWith("/unfinished")) {
+      response.end();
+    }
   });
   await new Promise<void>((resolve) => void server.listen(0, "127.0.0.1", resolve));
   cleanUp.defer(() => {

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { setImmediate } from "node:timers/promises";
 
 import type { Push } from "../core/contracts.ts";
 import { comment, id } from "../core/fixtures/conversation.ts";
@@ -89,7 +90,7 @@ test("a tab outlives a reload, and is closed when nobody hears it", limit, async
   assert.equal((await ask({ word: "comments" })).isEditorOpen, true);
   before.leave();
   while ((await ask({ word: "comments" })).isEditorOpen) {
-    // Why: the server hears of it a moment later.
+    await setImmediate();
   }
   const { sessionState } = await (await openTab(address, "one")).nextPush("session-state");
   assert.ok(sessionState.writing);

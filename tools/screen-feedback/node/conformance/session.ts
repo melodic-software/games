@@ -38,7 +38,6 @@ async function heardBatches(agent: AgentSession) {
   return heard.type === "batches" ? heard.batches : [];
 }
 
-/** What person and agent may rely on, wherever the things of a session are kept. */
 export const sessionSuite = (place: string, newStorage: () => Promise<Storage>): void =>
   void describe(`a session ${place}`, () => {
     test("words that change while they are sent are a change after sending", async () => {
@@ -98,7 +97,7 @@ export const sessionSuite = (place: string, newStorage: () => Promise<Storage>):
       assert.equal((await agent.read()).facts.length, 1);
     });
 
-    test("a reply to a comment that is withdrawn is not sent", async () => {
+    test("a reply to a withdrawn comment is not sent", async () => {
       const session = await openWithOneTab(await newStorage());
       const { person, agent } = session;
       await sentBatch(session, comment(1, "Wider"));
@@ -153,7 +152,7 @@ export const sessionSuite = (place: string, newStorage: () => Promise<Storage>):
       assert.ok(second?.type === "sent" && (second.batch.first.items[0].modified ?? "") >= began);
       const future = "2099-01-01T00:00:00.000Z";
       await agent.acknowledge(await sentBatch(session, comment(2, "Slow", { created: future })));
-      await agent.answer([{ comment: id(2), status: "working" }]);
+      await agent.answer([{ comment: id(2), status: "in-progress" }]);
       await sentBatch(session, comment(2, "Slower"));
       const times = (await agent.read()).facts.slice(2).map((fact) => {
         switch (fact.type) {
@@ -173,7 +172,15 @@ export const sessionSuite = (place: string, newStorage: () => Promise<Storage>):
     });
 
     test("several answers are stored together or not at all", async () => {
-      const session = await openWithOneTab(await newStorage());
+      const storage = await newStorage();
+      const written: number[] = [];
+      const session = await openWithOneTab({
+        ...storage,
+        append: async (facts) => {
+          written.push(facts.length);
+          await storage.append(facts);
+        },
+      });
       const { agent } = session;
       await agent.acknowledge(await sentBatch(session, comment(1, "Wider"), comment(2, "Slow")));
       const before = (await agent.read()).facts;
@@ -184,8 +191,22 @@ export const sessionSuite = (place: string, newStorage: () => Promise<Storage>):
       assert.equal((await agent.read()).facts, before);
       assert.equal(before[0]?.type === "sent" && before[0].batch.total, 2);
       await agent.answer([done, { comment: id(2), status: "declined", words: "It is not." }]);
+      assert.deepEqual(written, [1, 1, 2], "one step is one write");
       const { threads } = merge(emptyState, (await agent.read()).facts);
       assert.deepEqual([...threads.values()].map(statusOf), ["done", "declined"]);
+    });
+
+    test("the last of several answers about one comment counts", async () => {
+      for (let run = 0; run < 20; run += 1) {
+        const session = await openWithOneTab(await newStorage());
+        await session.agent.acknowledge(await sentBatch(session, comment(1, "Wider")));
+        await session.agent.answer([
+          { comment: id(1), status: "in-progress" },
+          { comment: id(1), status: "done" },
+        ]);
+        const { threads } = merge(emptyState, (await session.agent.read()).facts);
+        assert.deepEqual([...threads.values()].map(statusOf), ["done"]);
+      }
     });
 
     test("the agent never gets unsent words", async () => {
@@ -305,6 +326,22 @@ export const sessionSuite = (place: string, newStorage: () => Promise<Storage>):
       person.useTool(undefined);
       assert.equal(shown().tool, "point", "a window that was closed hears nothing more");
       assert.equal(windowIn(person)().tool, undefined);
+    });
+
+    test("a tab is forgotten when it is closed, and not when it loads again", async () => {
+      const { openTab, person } = await openWithOneTab(await newStorage());
+      const closed = new AbortController();
+      const tab = openTab(closed.signal);
+      const loading = new AbortController();
+      windowIn(tab, loading.signal);
+      tab.useTool("point");
+      loading.abort();
+      const again = windowIn(tab);
+      await person.keep(comment(1, "Wider"));
+      assert.deepEqual([again().tool, again().unsent.length], ["point", 1]);
+      closed.abort();
+      await person.keep(comment(2, "Slow"));
+      assert.equal(again().unsent.length, 1);
     });
 
     test("what is being written stays open through a reload, and the agent knows only that", async () => {

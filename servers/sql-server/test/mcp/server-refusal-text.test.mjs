@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { createFakeClock } from "../../src/adapters/clock/fake.mjs";
-import { SCRIPT_TOKEN_LIFETIME_MS } from "../../src/kernel/config/defaults.mjs";
-import { bindRegistration } from "../../src/kernel/config/registration.mjs";
-import { REFUSALS } from "../../src/kernel/policy/refusals.mjs";
-import { createServer } from "../../src/main.mjs";
-import { LEGACY_PROTOCOL_VERSION, PROTOCOL_VERSION } from "../../src/mcp/server.mjs";
+import { createFakeClock } from "../../src/adapters/clock/fake.ts";
+import { SCRIPT_TOKEN_LIFETIME_MS } from "../../src/kernel/config/defaults.ts";
+import { bindRegistration } from "../../src/kernel/config/registration.ts";
+import { REFUSALS } from "../../src/kernel/policy/refusals.ts";
+import { createServer } from "../../src/main.ts";
+import { LEGACY_PROTOCOL_VERSION, PROTOCOL_VERSION } from "../../src/mcp/server.ts";
 import { byCodeUnit } from "../support/by-code-unit.mjs";
 import {
   DATABASES,

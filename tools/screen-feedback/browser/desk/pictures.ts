@@ -1,4 +1,4 @@
-import { newId, timeNow } from "../../core/annotation.ts";
+import { newIdAlsoOnPlainHttp, timeNow } from "../../core/annotation.ts";
 import type { Box, FrameMark } from "../../core/contracts.ts";
 import type { Snapshot } from "../../core/generated/feedback-log.ts";
 import { Refused } from "../../core/refused.ts";
@@ -21,7 +21,6 @@ interface Part {
   readonly mark?: Drawn | undefined;
 }
 export interface Pictures {
-  /** The snapshot itself is there at once. Its pictures come after it, unless the person wants to ask for each. */
   begin(mark?: Omit<FrameMark, "gesture" | "box">): {
     readonly snapshot: Snapshot;
     readonly files: ReadonlyMap<string, UnstoredFile>;
@@ -82,7 +81,7 @@ export function openPictures({ takePicture, isAutomatic, host, signal }: Given):
     const picture = takeNow(false);
     const files = new Map<string, UnstoredFile>();
     function file(name: string, part: Part): string {
-      const id = newId();
+      const id = newIdAlsoOnPlainHttp();
       const content = picture.then((one) => draw(one, part));
       // Why: whoever stores it hears of it, and that can be later.
       content.catch(() => undefined);
@@ -104,7 +103,7 @@ export function openPictures({ takePicture, isAutomatic, host, signal }: Given):
       const { ids, files } = isAutomatic() ? takePages(mark) : { ids: {}, files: new Map() };
       const snapshot: Snapshot = {
         type: "TimeState",
-        id: newId(),
+        id: newIdAlsoOnPlainHttp(),
         sourceDate: timeNow(),
         ...ids,
         "sf:snapshot": {

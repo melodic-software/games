@@ -1,14 +1,13 @@
 import { isEnterToSend } from "@melodic-software/design-system";
 import { openWritingBox, type WritingBox } from "@melodic-software/message-composer";
 
-import { newId } from "../core/annotation.ts";
+import { newIdAlsoOnPlainHttp } from "../core/annotation.ts";
 import { attachmentsOf } from "../core/files.ts";
 import type { Comment } from "../core/generated/feedback-log.ts";
 import { limits } from "../core/limits.ts";
 import { withWords, wordsOf } from "../core/words.ts";
 import { pictureKeys } from "./picture-keys.ts";
 import type { Desk, Draft } from "./slice.ts";
-import { word } from "./strings.ts";
 
 interface Given {
   readonly name: string;
@@ -22,11 +21,9 @@ export interface WordsField {
   send(): Promise<void>;
 }
 
-// Why: a picture that was drawn anew has lost its name.
 const named = (one: Blob): File =>
   one instanceof File ? one : new File([one], one.type.replace("/", "."), { type: one.type });
 
-/** Enter keeps or sends, Ctrl+Enter sends, Shift+Enter begins a line, Escape closes. */
 export function wordsField(desk: Desk, given: Given): WordsField {
   const { screen, session, drafts, files, settings } = desk;
   const { name, hint, takes, start } = given;
@@ -44,7 +41,7 @@ export function wordsField(desk: Desk, given: Given): WordsField {
   }
   const picture = pictureKeys(desk, {
     began: () => begin(""),
-    failed: () => box.tell(word("picture.failed")),
+    failed: (why) => box.tell(why),
   });
   const box = openWritingBox({
     screen,
@@ -77,7 +74,7 @@ export function wordsField(desk: Desk, given: Given): WordsField {
       drafts.detach(id);
     }
     for (const one of [...now].filter((other) => !known.has(other))) {
-      const id = newId();
+      const id = newIdAlsoOnPlainHttp();
       const file = named(one);
       inBox.set(id, one);
       files.remember(id, file);
@@ -86,12 +83,11 @@ export function wordsField(desk: Desk, given: Given): WordsField {
     }
   }
   async function send(): Promise<void> {
-    box.tell((await drafts.send()) ?? trouble);
+    box.tell((await drafts.send()) ?? "");
   }
   async function sendAtOnce(): Promise<void> {
     await send();
     if (!drafts.now()) {
-      // Why: a game stands still as long as the tool is active.
       session.useTool(undefined);
     }
   }
@@ -101,7 +97,6 @@ export function wordsField(desk: Desk, given: Given): WordsField {
     } else if (settings().enter === "send" && !box.isEmpty) {
       void sendAtOnce();
     } else if (!box.isEmpty) {
-      // Why: words that are dictated can come after the key.
       void drafts.close();
     }
   }
@@ -110,7 +105,7 @@ export function wordsField(desk: Desk, given: Given): WordsField {
     if (isEnterToSend(event)) {
       event.preventDefault();
       enter(event.ctrlKey || event.metaKey);
-    } else if (event.key === "Escape" && !event.isComposing && mine()) {
+    } else if (event.key === "Escape" && !event.isComposing && mine() && !drafts.waitsFor()) {
       event.stopPropagation();
       void drafts.close();
     }
@@ -146,12 +141,14 @@ export function wordsField(desk: Desk, given: Given): WordsField {
         if (draft && !drafts.waitsFor()) {
           box.focus();
         }
+      } else if (draft && field.value !== wordsOf(draft.item)) {
+        fill(draft);
       }
       picture.show(draft);
       const now = draft ? drafts.trouble() : "";
       if (now !== trouble) {
         trouble = now;
-        box.tell(trouble);
+        box.keepTelling(trouble);
       }
     },
   };

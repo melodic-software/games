@@ -15,15 +15,10 @@ import { sessionByAsking } from "./by-asking.ts";
 
 const nextTryMilliseconds = 1000;
 const nameOfTab = "screen-feedback tab";
-// Why: in Base64 it is a third larger, and the server of a project takes 2 MB at once unless it says otherwise.
 const pieceBytes = 1_000_000;
 
 type AskedOverHttp = Asked | FilePiece;
 
-/**
- * The session of the person, reached through the server that the page came from. What does not
- * arrive is asked again when the server is back. Each request can come twice without harm.
- */
 export function sessionOverHttp(address: string, { connected }: Around): DocumentSession {
   const session = new URL(address);
   session.searchParams.set("tab", tabNow());
@@ -42,7 +37,6 @@ export function sessionOverHttp(address: string, { connected }: Around): Documen
       ready.resolve();
     };
     source.onmessage = ({ data }) => hear?.(JSON.parse(data));
-    // Why: browsers differ in when they try again by themselves, and one gives up.
     source.onerror = lost;
   }
   function lost(): void {
@@ -94,7 +88,6 @@ export function sessionOverHttp(address: string, { connected }: Around): Documen
         if (error instanceof Refused) {
           throw error;
         }
-        // Why: a session that was started again meanwhile does not know the pieces before.
         await keepInPieces(id, file);
       }
     },
@@ -122,7 +115,6 @@ async function outcomeIfTaken(session: URL, asked: AskedOverHttp): Promise<Outco
       headers: { "content-type": "application/json" },
       body: JSON.stringify(asked),
     });
-    // Why: what the server refuses for good would be asked again and again, and hold up all that follows.
     if (response.status >= 400 && response.status < 500) {
       return { isDone: false };
     }
@@ -132,7 +124,6 @@ async function outcomeIfTaken(session: URL, asked: AskedOverHttp): Promise<Outco
   }
 }
 
-// Why: a tool that is active, and what is being written, belong to the tab and outlive a reload.
 function tabNow(): string {
   const known = sessionStorage.getItem(nameOfTab);
   const tab = known ?? crypto.randomUUID();

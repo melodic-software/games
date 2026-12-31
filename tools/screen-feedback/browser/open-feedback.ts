@@ -38,35 +38,23 @@ import { openPointer } from "./surface/pointer.ts";
 import { openFinder } from "./surface/resolve.ts";
 import { toolKey } from "./tool-key.ts";
 
-/** What a session may tell the tool besides what it pushes. */
 export interface Around {
-  /** The page was there before the tool. */
   readonly isLate: boolean;
   readonly connected: (isConnected: boolean) => void;
   readonly framed: (scope: FramesAround) => void;
 }
-/** A page asks it for more than a session does: it also takes the pictures. */
 export interface SessionOfPage extends DocumentSession {
   takePicture(wanted: Omit<PictureWanted, "wasPassword">): Promise<Blob>;
-  /** Where a program fetches the files by itself. */
   readonly contentOf?: ToolInPage["contentOf"];
 }
-/** What differs between the ways in which the tool comes to a page. */
 export interface Ways {
   session(around: Around): SessionOfPage;
-  /** Stops the world of the page, and lets it go on. */
   holdWorld(isHeld: boolean): void;
-  /** Says in the head of the panel how it stands with whoever reads the comments. */
   readonly reader: PanelSlice;
-  /** Whether whoever reads them can answer here. */
   readonly isAnswered: boolean;
-  /** Whether a frame is marked from outside, as one picture, because no tool is in it. */
   readonly marksFrames: boolean;
-  /** What whoever reads the comments takes besides words. */
   readonly files: FileLimits | PictureLimits;
-  /** What a picture of the page cannot show here. */
   readonly pictureGaps?: string;
-  /** Somebody has just pressed a key for the tool, so the focus goes on in it. */
   readonly takesFocus?: boolean;
 }
 
@@ -85,13 +73,10 @@ const slicesWith = (reader: PanelSlice): readonly PanelSlice[] => [
   send,
 ];
 const isOutermost = window === top;
-const hiding = openHiding();
 const begunIn = document;
 const isHere = (): boolean => document === begunIn;
 
-/** Puts the tool on this page, in place of one that is there already. */
 export function openFeedback(ways: Ways): void {
-  // Why: a program that was stopped could not take its tool with it, nor get what was written last.
   start(ways, (Reflect.get(globalThis, nameOfTool) as ToolInPage | undefined)?.leave());
 }
 function start(ways: Ways, before: LeftBehind | undefined): void {
@@ -106,7 +91,7 @@ function start(ways: Ways, before: LeftBehind | undefined): void {
         describeFrame,
         isHere,
         contentOf: () => undefined,
-        ...hiding,
+        ...openHiding(new AbortController().signal),
       });
     }
     throw error;
@@ -117,6 +102,8 @@ const introduce = (value: ToolInPage): unknown =>
 
 function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController): void {
   const { signal } = over;
+  // Why: it begins before the page, to know every field that ever holds a password.
+  const hiding = openHiding(signal);
   const door = openDoor();
   const session = ways.session({ isLate: door.isLate, connected, framed });
   const { holdWorld, marksFrames } = ways;
@@ -182,7 +169,6 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
     if (!event.repeat) {
       const isOn = view?.tool !== undefined;
       if (!isOn) {
-        // Why: from here on the arrows move the mark, so they must not stay with the field.
         focus.letGo();
       }
       session.useTool(isOn ? undefined : point.name);
@@ -239,7 +225,6 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
   });
 
   function show(): void {
-    // Why: a request of a tool that has left can still run out of time.
     if (!known || signal.aborted) {
       return;
     }
@@ -364,7 +349,6 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
     hearOtherPage(show, signal);
   }
   function leave(): LeftBehind | undefined {
-    // Why: a tool that has shown nothing yet still holds what the one before it left.
     const last = hasShown && desk ? desk.drafts.leftBehind() : left;
     Reflect.deleteProperty(globalThis, nameOfTool);
     holdWorld(false);
@@ -374,7 +358,6 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
     marks.stop();
     desk?.stop();
     host.close();
-    // Why: the focus leaves with the panel, and the wall has to be there for that.
     over.abort();
     return last;
   }
@@ -386,7 +369,6 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
     contentOf: session.contentOf ?? (() => undefined),
     ...hiding,
   });
-  // Why: a page that writes itself anew may never say that it is loaded.
   if (document.readyState === "loading" && left === undefined) {
     addEventListener("DOMContentLoaded", begin, { once: true, signal });
   } else {
@@ -395,7 +377,6 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
 }
 
 function hearOtherPage(act: () => void, signal: AbortSignal): void {
-  // Why: an older browser says nothing of a page that a script goes to. It is seen with the next thing that happens in the tool.
   const { navigation: known } = globalThis as { readonly navigation?: Navigation };
   if (known) {
     known.addEventListener("currententrychange", act, { signal });
@@ -424,7 +405,6 @@ function latestOnly<Value>(pass: (value: Value) => Promise<void>): (value: Value
     isPassing = true;
     for (let now = next; now; now = next) {
       next = undefined;
-      // Why: a mark that did not arrive is told again when it moves.
       await pass(now.value).catch(() => undefined);
     }
     isPassing = false;

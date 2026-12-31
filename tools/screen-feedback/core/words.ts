@@ -7,7 +7,6 @@ const isWords = (part: Part): boolean =>
   (part.purpose === "commenting" || part.purpose === "replying") &&
   !("sf:at" in part);
 
-/** What the person wrote, without what stands beside it, such as a file or a word on the page. */
 export function wordsOf({ body }: Answer | Comment | Reply): string {
   const words = (body as readonly Part[]).find(isWords);
   return words && "value" in words ? words.value : "";

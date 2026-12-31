@@ -8,10 +8,8 @@ import type { Store } from "./find-store.ts";
 import type { Started } from "./process.ts";
 import type { Request, Response } from "./requests.ts";
 
-/** "died": it ended without tidying up, so somebody or something stopped it. */
 export type Absent = "never started" | "died";
 
-/** Hands a request to the program that holds the session. */
 export async function callProcess({ socket }: Store, request: Request): Promise<Response | Absent> {
   if (!existsSync(socket)) {
     return "never started";
@@ -30,7 +28,6 @@ export async function callProcess({ socket }: Store, request: Request): Promise<
   return call.promise;
 }
 
-/** The program outlives the command that starts it. */
 export async function startProcess({ folder, notes }: Store): Promise<Started> {
   rmSync(notes, { force: true });
   const errors = openSync(notes, "a", 0o600);

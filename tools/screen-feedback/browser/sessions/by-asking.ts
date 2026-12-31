@@ -3,7 +3,6 @@ import type { DocumentSession } from "../../core/wire.ts";
 
 type OfFiles = "keepFile" | "readFile" | "takePicture";
 
-/** All but the hearing and the files, for each way on which a document asks and gets an outcome. */
 export function sessionByAsking(
   ask: (asked: AskedOfPage) => Promise<unknown>,
 ): Omit<DocumentSession, "open" | OfFiles> {

@@ -1,14 +1,7 @@
 import { JOB_ID_RE, RUN_ID_RE } from "./envelope.ts";
 import type { PullPolicy } from "./policy.ts";
 
-export interface CapabilityAdvisory {
-  readonly code: "preferred_unavailable";
-  readonly preferred: string;
-  readonly fallback: string;
-  readonly tradeOff: string;
-  readonly installHint: string;
-  readonly reason: string;
-}
+export type { CapabilityAdvisory } from "@melodic-software/command-runtime/preflight";
 
 export interface RawArtifactItem {
   readonly id: number;

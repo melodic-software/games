@@ -4,15 +4,10 @@ import type { Comment, Reply } from "../../core/generated/feedback-log.ts";
 import type { DocumentSession } from "../../core/wire.ts";
 import { sessionByAsking } from "./by-asking.ts";
 
-/**
- * The session of the person, in the page itself. The tool has to be there before the page, and does
- * not wait for the storage: what it asks for meanwhile is done in the same order afterwards.
- */
 export function sessionInPage(
   opened: Promise<PersonSession>,
   version: string | undefined,
 ): DocumentSession {
-  // Why: a comment can wait until there is a newer version of the page, so it says what it is about.
   function withVersion(item: Comment | Reply): Comment | Reply {
     if (item.motivation !== "commenting" || version === undefined) {
       return item;

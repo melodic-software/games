@@ -5,22 +5,40 @@ import { setImmediate } from "node:timers/promises";
 import { openCamera } from "./picture.ts";
 import type { Protocol } from "./protocol.ts";
 
-test("a mark that follows another at once has its picture too, and neither shows the tool", async () => {
-  let isHidden = false;
-  const camera = openCamera(async (call) => {
-    await setImmediate();
-    const wasHidden = isHidden;
-    isHidden = call.startsWith("hide");
-    return isHidden || wasHidden;
-  });
-  const protocol = {
+const windowThatShows = (picture: () => string): Protocol =>
+  ({
     async send() {
       await setImmediate();
-      return { data: isHidden ? "the page" : "the tool" };
+      return { data: picture() };
     },
-  } as Partial<Protocol> as Protocol;
+  }) as Partial<Protocol> as Protocol;
+
+test("a mark that follows another at once has its picture too, and neither shows the tool", async () => {
+  let isHidden = false;
+  const turn = async (next: boolean): Promise<boolean> => {
+    await setImmediate();
+    const wasHidden = isHidden;
+    isHidden = next;
+    return isHidden || wasHidden;
+  };
+  const camera = openCamera({ hide: () => turn(true), show: () => turn(false) });
+  const protocol = windowThatShows(() => (isHidden ? "the page" : "the tool"));
   assert.deepEqual(await Promise.all([camera.take(protocol, true), camera.take(protocol, false)]), [
     "the page",
     "the page",
   ]);
 });
+
+for (const unsure of ["hide", "show"]) {
+  test(`there is no picture when the page is not sure to ${unsure} what is private`, async () => {
+    const asked: string[] = [];
+    const answer = async (what: string): Promise<boolean> => {
+      asked.push(what);
+      return what !== unsure;
+    };
+    const camera = openCamera({ hide: () => answer("hide"), show: () => answer("show") });
+    const protocol = windowThatShows(() => "a secret");
+    await assert.rejects(camera.take(protocol, false), { reason: "no-picture", about: "private" });
+    assert.equal(asked.at(-1), "show", "the page comes back");
+  });
+}

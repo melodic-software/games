@@ -15,14 +15,11 @@ interface ComingFile {
   readonly id: string;
   readonly pieces: readonly Buffer[];
 }
-/** Where they ask, as opposed to an agent. */
 export const pathOfTabs = "/person";
 
-/** Tabs of a browser that nobody drives. A page is open as long as somebody hears what it is told. */
 export function ordinaryTabs({ openTab, changed }: Given) {
   const persons = new Map<string, PersonSession>();
   const pages = new Map<ServerResponse, string>();
-  // Why: a tab sends one file after another, so one that was given up makes room for the next.
   const coming = new Map<PersonSession, ComingFile>();
 
   function personIn(tab: string): PersonSession {

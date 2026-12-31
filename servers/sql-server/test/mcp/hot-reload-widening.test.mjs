@@ -3,7 +3,7 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, it } from "node:test";
 
-import { configFingerprint } from "../../src/kernel/session/config-fingerprint.mjs";
+import { configFingerprint } from "../../src/kernel/session/config-fingerprint.ts";
 import {
   base,
   capRows,
@@ -632,6 +632,28 @@ describe("S75 a shell rewrite between calls never widens a running process", () 
     const described = await s.describe();
     assert.equal(described.environments[0].defaultDatabase, null);
     assert.match(reloadLines(s.lines).at(-1), /outcome=applied/);
+    await s.stop();
+  });
+
+  it("while a move of the default database waits, the removal applies, unnamed calls stay in the default in force, and configHeld names the tool that shows it", async () => {
+    const s = start();
+    s.source.set(edited((c) => (c.environments.alpha.databases = ["reporting", "app"])));
+    const removed = await s.read("alpha", "sales");
+    assert.equal(removed.structuredContent.code, "database-not-allowed");
+    const { configHeld } = removed.structuredContent;
+    assert.deepEqual(configHeld.widening, ["/environments/alpha/databases"]);
+    assert.match(
+      configHeld.next,
+      /removals may already apply, and the default database can change at the next server start; describe_environments shows the present one/,
+    );
+    const unnamed = await s.read();
+    assert.equal(unnamed.isError, false, unnamed.content[0].text);
+    assert.equal(
+      s.fake.log.filter(({ event }) => event === "open").at(-1).target.database,
+      "app",
+      "the unnamed call ran in the default in force",
+    );
+    assert.equal((await s.describe()).environments[0].defaultDatabase, "app");
     await s.stop();
   });
 

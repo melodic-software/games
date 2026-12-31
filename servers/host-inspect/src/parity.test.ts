@@ -7,9 +7,10 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 
 import { CLI_VERSION, HELP_TEXT, runCli } from "./cli.ts";
-import type { ResolvedHostInspectConfig } from "./config.ts";
-import { type ExecPort, formatExecError, runSshProbe } from "./exec.ts";
-import type { GitWorkspacesResult } from "./probes/workspaces.ts";
+import type { ResolvedHostInspectConfig } from "./core/config-types.ts";
+import type { GitWorkspacesResult } from "./core/porcelain.ts";
+import { type ExecPort, formatExecError } from "./node/exec.ts";
+import { runSshProbe } from "./node/remote-exec.ts";
 import { createHostInspectServer } from "./server.ts";
 
 const PACKAGE_JSON_PATH = fileURLToPath(new URL("../package.json", import.meta.url));

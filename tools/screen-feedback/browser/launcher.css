@@ -9,6 +9,7 @@
   height: auto !important;
   max-width: none !important;
   max-height: none !important;
+  pointer-events: none !important;
   font:
     14px / 1.4 system-ui,
     sans-serif !important;
@@ -17,7 +18,6 @@
 /* biome-ignore-end lint/complexity/noImportantStyles: false-positive: the browser and the page both style the element that holds the launcher */
 .launcher {
   position: fixed;
-  /* Why: where a page begins on the right, its first words would lie under it. */
   inset: auto 12px 12px auto;
   display: grid;
   justify-items: end;
@@ -37,6 +37,7 @@ p {
   font: inherit;
 }
 button {
+  pointer-events: auto;
   min-width: 44px;
   min-height: 44px;
   padding: 0 14px;

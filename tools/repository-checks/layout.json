@@ -31,6 +31,5 @@
   ],
   "roleSuffixesBannedInNames": ["coordinator", "data", "info", "manager", "object", "processor"],
   "largestFileMegabytes": 10,
-  "smallestCopy": 10,
   "foldersForCodeOthersWrote": ["vendor"]
 }

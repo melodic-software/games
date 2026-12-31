@@ -2,9 +2,7 @@ import type { Place } from "../place.ts";
 
 const name = "screenFeedback";
 
-/** Takes what the page says about its place, whenever that is, and gives back what stops its world. */
 export function hearPlace(): (isHeld: boolean) => void {
-  // Why: a page can put its own function in place of this one later.
   const { reportError } = globalThis;
   let place = Reflect.get(globalThis, name) as Place | undefined;
   let isHeld = false;

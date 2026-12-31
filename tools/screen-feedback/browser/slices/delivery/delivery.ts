@@ -13,7 +13,6 @@ const timeOf = (time: string): string =>
     new Date(time),
   );
 
-/** Says where the comments go, and how far they have come. The notice is that of the page, or what the tool itself knows. */
 export function delivery(notice: string) {
   const picture = make("span", { class: "presence-icon" });
   const head = make("span", {});
@@ -99,7 +98,6 @@ export function delivery(notice: string) {
     say(head, words);
     say(more, about);
     if (again) {
-      // Why: what the service has given a time for goes out by itself.
       const goesOn = now.trouble?.is === "full" && now.trouble.until !== undefined;
       again.hidden = now.isSending || goesOn || !(now.trouble || now.refused.length > 0);
     }
@@ -125,7 +123,6 @@ export function delivery(notice: string) {
         };
         return [
           { node, place: "header", show },
-          // Why: a panel that is folded shows only its head, and there the way out has to be.
           { node: key, place: "header", show: () => undefined },
         ];
       },

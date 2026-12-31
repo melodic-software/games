@@ -1,35 +1,40 @@
 import html2canvas from "html2canvas-pro";
 
-import { Refused } from "../../core/refused.ts";
-import { rootsIn, secret } from "../surface/hide.ts";
+import { rootsIn, secret } from "../surface/private.ts";
 import type { WasPassword } from "../surface/shown-passwords.ts";
 import { drawMarks } from "./draw-marks.ts";
 
 export interface PictureWanted {
-  /** The closed root of the tool. The copy of the page stands in it, where the page cannot find it. */
   readonly root: ShadowRoot;
   readonly withMarks: boolean;
   readonly wasPassword: WasPassword;
 }
 const patienceMilliseconds = 10_000;
 const patienceForImageMilliseconds = 3000;
-// Why: in a copy of the page these would load, play or take the focus once more.
 const alive = "iframe, frame, object, embed, audio, [autofocus]";
 const life = ["src", "srcdoc", "data", "autoplay", "autofocus"];
 
-/** Draws what the window shows, as far as a page can read that. Nothing private is in it, or there is no picture. */
-export async function takePicture({ root, withMarks, wasPassword }: PictureWanted): Promise<Blob> {
+export type NoPicture = "private" | "late";
+export async function takePicture(wanted: PictureWanted): Promise<Blob | NoPicture> {
+  try {
+    return (await drawPage(wanted)) ?? "late";
+  } catch (error) {
+    return error instanceof StillSeen ? "private" : "late";
+  }
+}
+class StillSeen extends Error {}
+
+async function drawPage({ root, withMarks, wasPassword }: PictureWanted): Promise<Blob | null> {
   const { innerWidth: width, innerHeight: height, devicePixelRatio: scale } = globalThis;
   const seen = visualViewport;
   const marks = withMarks ? drawMarks(root) : undefined;
-  const drawing = whileCopied(wasPassword, () =>
+  const canvas = await whileCopied(wasPassword, () =>
     html2canvas(document.documentElement, {
       scale,
       width,
       height,
       x: scrollX,
       y: scrollY,
-      // Why: the copy has no scroll bars, so it must be narrower to break its lines in the same places.
       windowWidth: seen ? Math.round(seen.width * seen.scale) : width,
       windowHeight: height,
       useCORS: true,
@@ -42,22 +47,14 @@ export async function takePicture({ root, withMarks, wasPassword }: PictureWante
       onclone: hideSecrets,
     }),
   );
-  const canvas = await drawing.catch((error: unknown) => {
-    throw error instanceof Refused ? error : new Refused("no-picture", String(error));
-  });
   const pen = canvas.getContext("2d");
   if (pen && marks) {
     pen.setTransform(scale, 0, 0, scale, 0, 0);
     marks(pen);
   }
-  return new Promise((resolve, reject) => {
-    canvas.toBlob((content) =>
-      content ? resolve(content) : reject(new Refused("no-picture", "")),
-    );
-  });
+  return new Promise((resolve) => canvas.toBlob(resolve));
 }
 
-// Why: a copy of a video has none of its attributes, so nobody could find it there.
 const isLeftOut = (one: Element): boolean =>
   one.matches(`[data-screen-feedback], meta, video:is(${secret})`);
 
@@ -72,12 +69,10 @@ function hideSecrets(copy: Document): void {
   }
   const isSeen = (one: Element): boolean => copy.defaultView?.getComputedStyle(one).opacity !== "0";
   if (hidden.some(isSeen)) {
-    // Why: the page shows something private in spite of its own mark.
-    throw new Refused("no-picture", "");
+    throw new StillSeen();
   }
 }
 
-// Why: the library copies the page before it returns, so the page never meets the changed way to copy.
 function whileCopied<Result>(wasPassword: WasPassword, copyPage: () => Result): Result {
   const changed = rootsIn(document).flatMap((root) => [
     ...[...root.querySelectorAll(alive)].map((one) => [one, takeLife] as const),
@@ -107,7 +102,6 @@ function callPrivate(copy: Element): Element {
   return takeLife(copy);
 }
 
-// Why: a strict page lets in only styles that carry the nonce of its own.
 function nonceHere(): { readonly cspNonce?: string } {
   const nonce = document.querySelector<HTMLScriptElement>("script[nonce], style[nonce]")?.nonce;
   return nonce ? { cspNonce: nonce } : {};

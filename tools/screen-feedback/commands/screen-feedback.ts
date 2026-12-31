@@ -21,7 +21,7 @@ import {
 import { exitCodes, type Request, type Response, refusal, type Said } from "../node/requests.ts";
 import { settingsFiles } from "../node/settings-files.ts";
 
-const statuses = ["working", "done", "declined", "question"] as const;
+const statuses = ["in-progress", "done", "declined", "question"] as const;
 const example = '{"comment":"c1","status":"done","words":"Made it wider"}';
 const linesOfSettings = allRules
   .map(([name, rule]) => `      ${name.padEnd(12)} ${rule.default}  (${allowedBy(rule)})`)
@@ -40,7 +40,7 @@ const help = `A person points at a running page and says what is wrong; you answ
       One listens at a time: a new one ends the one before.
   screen-feedback ack <batch>
       Says that you have read a batch. Until then it comes again.
-  screen-feedback answer <comment> <working|done|declined|question> [words]
+  screen-feedback answer <comment> <in-progress|done|declined|question> [words]
       Shows your answer beside the comment. A question and a refusal need words.
       A comment is called by its key, such as c1. The person sees its "number" on its "page", and
       each page begins with 1: say these two when you talk to the person.
@@ -53,8 +53,9 @@ const help = `A person points at a running page and says what is wrong; you answ
       What was sent so far, or one comment with everything said about it.
       View the screenshots before you answer. "pictures" has one entry per mark, captured when it was
       made: "marked" and "unmarked" are paths, "window" is the viewport. Password, payment and
-      one-time-code fields and [data-private] are blank. "files" are the attachments, each with its
-      "path".
+      one-time-code fields and [data-private] are blank. "missing" says why there is
+      no picture. "files" are the attachments, each with its "path". "missingFiles" could not be
+      kept: ask for one if you need it.
   screen-feedback settings [<name>]
       What can be set: the value now, who set it, what else is allowed, and mistakes in the files.
   screen-feedback set <name> [<value>] [--in person|repository]
@@ -65,7 +66,7 @@ ${linesOfSettings}
   screen-feedback close
       Ends the session and its window. What was said stays.
 
-The usual order: open, listen, ack, answer c1 working "Reading the styles", change the page,
+The usual order: open, listen, ack, answer c1 in-progress "Reading the styles", change the page,
 answer c1 done, listen again. The person sees each step, and after ${patienceMinutes} minutes without one that you
 are silent. When you neither work nor listen, they see that no agent is listening.
 Each answer is one line of JSON. "next" in it is the command that is useful now, ready to run.
@@ -141,7 +142,7 @@ function saidOf(given: Readonly<Record<string, unknown>>): Said {
     throw new WrongRequest(`Say how it stands with ${comment}: ${statuses.join(", ")}.`);
   }
   const said = typeof words === "string" ? words.trim() : "";
-  if (known === "working" || known === "done") {
+  if (known === "in-progress" || known === "done") {
     return { comment, status: known, ...(said && { words: said }) };
   }
   return { comment, status: known, words: said };
@@ -151,7 +152,6 @@ function lineOf(given: unknown): Said {
   if (typeof given !== "object" || given === null) {
     throw new WrongRequest(`Each answer looks like ${example}, not ${JSON.stringify(given)}.`);
   }
-  // Why: words under another name would be lost, and nobody would say so.
   const unknown = Object.keys(given).find((name) => !["comment", "status", "words"].includes(name));
   if (unknown !== undefined) {
     throw new WrongRequest(`An answer has no "${unknown}". It has comment, status and words.`);

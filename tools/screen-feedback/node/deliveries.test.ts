@@ -41,7 +41,6 @@ beforeEach(() => {
     const { id: name } = JSON.parse(body) as { id: string };
     requests += 1;
     asked.add(name);
-    // Why: the real service can count two requests with one id that arrive at the same moment.
     meetings += Number(onTheirWay.has(name));
     onTheirWay.add(name);
     await setImmediate();
@@ -63,7 +62,6 @@ afterEach(() => {
 async function openWindow(storage: Storage, name = "delivery") {
   let isGone = false;
   const all = onTheWayIn(name, patienceMilliseconds);
-  // Why: a page that is gone notes nothing more, but its requests go on.
   const onTheWay: OnTheWay = {
     until: all.until,
     begin: (batch) => isGone || all.begin(batch),
@@ -94,7 +92,6 @@ async function openWindow(storage: Storage, name = "delivery") {
     delivery: intake(
       { endpoint: "http://service/v1/intake", repository: "example/app", target: 12 },
       {
-        // Why: a page that is gone sends nothing more.
         attach: async (item) => {
           const attached = await attach(item);
           if (isGone) {
@@ -103,7 +100,6 @@ async function openWindow(storage: Storage, name = "delivery") {
           return attached;
         },
         parted: partedIn(name),
-        isAutomatic: () => true,
       },
     ),
     onTheWay,
@@ -164,7 +160,6 @@ async function stepsOf(count: number): Promise<void> {
     await setImmediate();
   }
 }
-// Why: no request takes longer than a page waits for it.
 async function answersCome(): Promise<void> {
   while (onTheirWay.size > 0) {
     await setImmediate();
@@ -245,11 +240,10 @@ test("what the service has no room for goes out by itself at the time that it na
 
 test("the service can name the time in seconds or as a date, also when it is only busy", async () => {
   const soon = new Date(Date.now() + 90_000).toISOString();
-  // Why: such a date has whole seconds.
   const date = new Date(soon.replace(/\.\d+/, ""));
   const { send } = intake(
     { endpoint: "http://service/", repository: "example/app" },
-    { attach, parted: partedIn("times"), isAutomatic: () => true },
+    { attach, parted: partedIn("times") },
   );
   for (const [status, said, arrival] of [
     [429, "90", { is: "full", until: soon }],
@@ -338,6 +332,7 @@ test("the service gets the words first, and then what they are about", async () 
     id: id(50),
     sourceDate: "2026-12-30T12:00:00.000Z",
     "sf:snapshot": { address: "https://example.org/", version: "3f2a91c", window },
+    "sf:noPicture": "late",
   } as const;
   const source = "https://example.org/bays/größe|1?sort=a b&off=50%&from=/../";
   const marked = comment(1, "Wider", { target: [{ ...target(31), source, state }] });
@@ -352,7 +347,7 @@ test("the service gets the words first, and then what they are about", async () 
     [
       ["Which one?\n\nReply 000000000002 to comment 000000000001", undefined, undefined],
       [
-        "Wider\n\nComment 000000000001\nThe person has withdrawn this.\nAbout: #target-31\nVersion: 3f2a91c\nThere is no picture of the page.",
+        "Wider\n\nComment 000000000001\nThe person has withdrawn this.\nAbout: #target-31\nVersion: 3f2a91c\nPictures that are missing here: 1",
         "/bays/gr%C3%B6%C3%9Fe%7C1?sort=a%20b&off=50%25&from=/%2E%2E/",
         "1280x800",
       ],
@@ -408,7 +403,6 @@ test("a page that is left sends all that waits at once, and the next visit count
         await second.tryAgain();
         assert.equal(firstLines().length, count, "none arrives twice");
         const pictures = new Set(picturesThatCame());
-        // Why: a service that refuses a comment with pictures gets it once more without them.
         if (!given.includes("refused")) {
           assert.equal(pictures.size, Math.ceil(count / 2), "each picture arrives");
         }
@@ -425,7 +419,6 @@ test("a page that is left sends all that waits at once, and the next visit count
 
 test("what is on its way together with a page that is left stays below the limit of browsers", async () => {
   const { person, shown, deliver, end } = await openWindow(memoryStorage());
-  // Why: each of these letters takes three bytes.
   for (const [index, letters] of [3900, 3900, 3900, 3900, 3900, 3900, 100].entries()) {
     await person.keep(comment(index + 1, `${index + 1}${"€".repeat(letters)}`));
   }
@@ -536,7 +529,6 @@ class TwoWindows {
     }
     if (act === "wait") {
       await answersCome();
-      // Why: until then a service that is full gets nothing.
       mock.timers.tick(60_000);
       return;
     }
@@ -566,7 +558,6 @@ class TwoWindows {
     await sendAll(person, shown);
     await deliver();
     await answersCome();
-    // Why: what the pages before it had sent can still get an answer until then.
     mock.timers.tick(patienceMilliseconds);
     await deliver();
     close();

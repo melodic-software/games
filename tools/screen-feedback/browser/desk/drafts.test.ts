@@ -8,10 +8,13 @@ import { filesOf } from "../../core/files.ts";
 import { comment, id } from "../../core/fixtures/conversation.ts";
 import type { Comment, Reply } from "../../core/generated/feedback-log.ts";
 import type { DocumentSession } from "../../core/wire.ts";
-import { wordsOf } from "../../core/words.ts";
+import { withWords, wordsOf } from "../../core/words.ts";
 import { openDrafts } from "./drafts.ts";
 
-const draftsOver = (session: Pick<DocumentSession, "keep" | "keepFile" | "send">) =>
+const draftsOver = (
+  session: Pick<DocumentSession, "keep" | "keepFile" | "send">,
+  kept: (id: string) => Comment | Reply | undefined = () => undefined,
+) =>
   openDrafts({
     session: {
       ...session,
@@ -21,7 +24,7 @@ const draftsOver = (session: Pick<DocumentSession, "keep" | "keepFile" | "send">
       begin: () => ({ snapshot: undefined as never, files: new Map() }),
       take: () => Promise.reject(new Error("Nobody asks for one.")),
     },
-    kept: () => undefined,
+    kept,
     isLost: () => false,
     explain: String,
     changed: () => undefined,
@@ -90,4 +93,67 @@ test("what is sent is whole, in whatever order words and files arrive", async ()
     // Why: about one order in seventy is one that once lost a file.
     { numRuns: 500 },
   );
+});
+
+test("a window without a change of its own shows what another window changed", async () => {
+  let stored: Comment | Reply | undefined;
+  const windows: ReturnType<typeof draftsOver>[] = [];
+  const openWindow = (): ReturnType<typeof draftsOver> => {
+    const opened = draftsOver(
+      {
+        async keep(item) {
+          stored = { ...item, modified: "2026-12-30T12:00:00.000Z" };
+          for (const one of windows) {
+            one.hearKept();
+          }
+        },
+        keepFile: async () => undefined,
+        send: async () => undefined,
+      },
+      () => stored,
+    );
+    windows.push(opened);
+    return opened;
+  };
+  const settled = async (): Promise<void> => {
+    for (let turn = 0; turn < 5; turn += 1) {
+      await setImmediate();
+    }
+  };
+  const [first, second] = [openWindow(), openWindow()];
+  first.begin({ item: comment(1, "One") });
+  await settled();
+  second.begin({ item: stored as Comment });
+  first.attach(id(2), new File(["a"], "a.txt"));
+  await settled();
+  second.write("One and two");
+  await settled();
+  for (const one of [stored, first.now()?.item, second.now()?.item]) {
+    assert.deepEqual(one && [wordsOf(one), filesOf(one)], ["One and two", [id(2)]]);
+  }
+});
+
+test("words that go with a comment while it is sent do not stay in its field", async () => {
+  let stored: Comment | Reply | undefined;
+  const arrives = Promise.withResolvers<void>();
+  const drafts = draftsOver(
+    {
+      keep: async (item) => {
+        stored = item;
+      },
+      keepFile: async () => undefined,
+      send: () => arrives.promise,
+    },
+    () => stored,
+  );
+  const said = comment(1, "One");
+  drafts.begin({ item: said });
+  const sending = drafts.send();
+  await setImmediate();
+  drafts.begin({ item: withWords(said, "One and two") });
+  await setImmediate();
+  stored = undefined;
+  arrives.resolve();
+  await sending;
+  assert.equal(drafts.now(), undefined);
 });
