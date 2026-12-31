@@ -12,7 +12,10 @@ export interface WaitingBatch {
 export function waitingBatches({ threads, batches }: State): WaitingBatch[] {
   const unread = [...threads.values()].flatMap(({ messages }) => messages.filter(isUnread));
   const byBatch = Map.groupBy(unread, ({ batch }) => batch);
-  return [...batches.keys()].flatMap((id) => {
+  const inOrderSent = [...batches].toSorted(([oneId, one], [otherId, other]) =>
+    `${one.created} ${oneId}` < `${other.created} ${otherId}` ? -1 : 1,
+  );
+  return inOrderSent.flatMap(([id]) => {
     const [first, ...rest] = byBatch.get(id)?.map(({ item }) => item) ?? [];
     return first ? [{ id, items: [first, ...rest] }] : [];
   });
