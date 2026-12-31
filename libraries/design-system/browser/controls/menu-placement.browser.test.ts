@@ -116,6 +116,29 @@ test(
   },
 );
 
+test("Beside a name that wraps, a short note broke inside its word.", inBrowser, async (t) => {
+  const page = await openExample(t);
+  await page.setViewportSize({ width: 320, height: 568 });
+  const linesOfNote = await page.evaluate(async () => {
+    const { cap, openMenu, openScreen }: typeof import("../index.ts") = Reflect.get(
+      globalThis,
+      "parts",
+    );
+    const screen = openScreen({ name: "test" });
+    await screen.ready;
+    screen.host.style.setProperty("--larger", "2");
+    const words = "Llanfairpwllgwyngyllgogerychwyrndrobwllllantysiliogogogoch ".repeat(3);
+    const row = { words, note: "Saved", choose: () => undefined };
+    const key = cap({ words: "Place" }, () => openMenu(key, "Places", [row]));
+    screen.add(key);
+    key.click();
+    const text = document.createRange();
+    text.selectNodeContents(screen.root.querySelector(".menu-note") as HTMLElement);
+    return text.getClientRects().length;
+  });
+  assert.equal(linesOfNote, 1);
+});
+
 test("On a page without a doctype, a menu ran out of the window.", inBrowser, async (t) => {
   const page = await openExample(t);
   await page.evaluate(() => {
