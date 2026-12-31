@@ -106,7 +106,10 @@ export function openDesk({ root, screen, session, finder, slices }: Given) {
       }
       drafts.begin({ ...writing, ...(item.motivation === "commenting" && placeOf(item)) });
     },
-    mark: (made: FrameMark): void => drafts.mark(made),
+    mark(made: FrameMark): void {
+      drafts.mark(made);
+      editor.focus();
+    },
     moved(moved: MovedMark): void {
       if (drafts.moved(moved)) {
         editor.place();
@@ -114,6 +117,7 @@ export function openDesk({ root, screen, session, finder, slices }: Given) {
     },
     drafts,
     panel: panel.node,
+    editor: editor.node,
     unfold: panel.unfold,
     letsGo: late.letsGo,
     stop: editor.stop,

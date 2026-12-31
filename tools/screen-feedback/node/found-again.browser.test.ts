@@ -217,14 +217,14 @@ test(
           time.textContent = `${9 + Math.floor(count / 60)}:${String(count % 60).padStart(2, "0")}`;
         }
         document.body.dataset.count = String(count);
-        requestAnimationFrame(tick);
+        setTimeout(tick, 4);
       };
       tick();
     });
     const seen = new Set<string>();
     const countNow = (): Promise<number> =>
       page.evaluate(() => Number(document.body.dataset.count));
-    while ((await countNow()) < 90) {
+    while ((await countNow()) < 400) {
       seen.add((await person.numbers()).join());
     }
     assert.deepEqual([...seen], [all.join()]);

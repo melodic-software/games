@@ -2,11 +2,8 @@ import { autoUpdate } from "@floating-ui/dom";
 
 const alsoMoving = ["scroll", "transitionend", "animationend", "load", "timeupdate"];
 
-/**
- * Calls when something on the page may have moved, at most once for each picture that is drawn. On a
- * page that stands still nothing runs.
- */
-export function follow(moved: (isNew: boolean) => void): {
+export function follow(moved: () => void): {
+  takeNews(): boolean;
   also(elements: readonly Element[]): void;
   isOutside(element: Element): boolean;
   stop(): void;
@@ -14,15 +11,10 @@ export function follow(moved: (isNew: boolean) => void): {
   const over = new AbortController();
   let frame: number | undefined;
   let isNew = false;
-  const tell = (): void => {
-    const wasNew = isNew;
-    isNew = false;
-    moved(wasNew);
-  };
   const soon = (): void => {
     frame ??= requestAnimationFrame(() => {
       frame = undefined;
-      tell();
+      moved();
     });
   };
   const outside = new WeakSet<Element>();
@@ -30,7 +22,7 @@ export function follow(moved: (isNew: boolean) => void): {
     for (const { target, isIntersecting } of entries) {
       outside[isIntersecting ? "delete" : "add"](target);
     }
-    tell();
+    moved();
   });
   const changes = new MutationObserver((records) => {
     isNew ||= records.some(({ attributeName }) => attributeName !== "style");
@@ -43,6 +35,11 @@ export function follow(moved: (isNew: boolean) => void): {
   }
   const watched = new Map<Element, () => void>();
   return {
+    takeNews() {
+      const wasNew = isNew;
+      isNew = false;
+      return wasNew;
+    },
     also(elements) {
       const next = new Set(elements);
       for (const [gone, release] of watched) {

@@ -116,6 +116,22 @@ function selectionNow(): readonly unknown[] {
   return [now?.anchorNode, now?.anchorOffset, now?.focusNode, now?.focusOffset];
 }
 
+const pressing: readonly string[] = [
+  "pointerdown",
+  "pointerup",
+  "mousedown",
+  "mouseup",
+  "click",
+  "dblclick",
+];
+const mostMillisecondsBetweenClicks = 500;
+const mostPixelsBetweenClicks = 5;
+const controlAt = (target: EventTarget | null): Element | null =>
+  target instanceof Element ? (target.closest("button") ?? target) : null;
+const nameOf = (control: Element): string => control.ariaLabel ?? control.textContent;
+const isSameControl = (one: Element | null, other: Element | null): boolean =>
+  one === other || (one !== null && other !== null && nameOf(one) === nameOf(other));
+
 const keysThatLeave: readonly string[] = ["Tab", "Escape"];
 const pointer = "pointer";
 
@@ -142,6 +158,8 @@ export function buildWall({
 }: Given) {
   const pressedInTool = new Set<string>();
   const leaving = new Set<string>();
+  let lastPress = { at: Number.NEGATIVE_INFINITY, x: 0, y: 0, isMisplaced: false };
+  let firstPressedInTool: Element | null = null;
   let hadFocus: Element | null = null;
   let selected = selectionNow();
 
@@ -180,6 +198,23 @@ export function buildWall({
     return event.type === "focusout" || event.type === "blur" ? hadFocus : root.activeElement;
   }
 
+  function isSecondPressElsewhere(event: Event, isInside: boolean): boolean {
+    if (!(event instanceof MouseEvent && pressing.includes(event.type))) {
+      return false;
+    }
+    if (event.type === "pointerdown") {
+      const { timeStamp: at, clientX: x, clientY: y } = event;
+      const isRepeated =
+        at - lastPress.at < mostMillisecondsBetweenClicks &&
+        Math.hypot(x - lastPress.x, y - lastPress.y) < mostPixelsBetweenClicks;
+      const pressedInTool = isInside ? controlAt(targetOf(event)) : null;
+      firstPressedInTool = isRepeated ? firstPressedInTool : pressedInTool;
+      lastPress = { at, x, y, isMisplaced: !isSameControl(pressedInTool, firstPressedInTool) };
+    }
+    const isByKeyboard = event.type === "click" && event.detail === 0;
+    return lastPress.isMisplaced && !isByKeyboard;
+  }
+
   function isOwnSelection({ target }: Event): boolean {
     const before = selected;
     selected = selectionNow();
@@ -209,8 +244,8 @@ export function buildWall({
     }
     const isKept = target.dispatchEvent(copyOf(event));
     const isEscape = event instanceof KeyboardEvent && event.key === "Escape";
-    // Why: Escape in the tool must not close a dialog of the page. The copy of a click opens a link or a fold already, and the click itself would do it again.
-    if (!isKept || isEscape || event.type === "click") {
+    const isDoneByCopy = event.type === "click";
+    if (!isKept || isEscape || isDoneByCopy) {
       event.preventDefault();
     }
   }
@@ -232,6 +267,13 @@ export function buildWall({
     }
     const isInside = event.composedPath().includes(host) && !letsGo(event);
     noteLeaving(event);
+    if (isSecondPressElsewhere(event, isInside)) {
+      event.stopImmediatePropagation();
+      if (event.type !== "pointerdown") {
+        event.preventDefault();
+      }
+      return;
+    }
     if (!isForTool(event, isInside)) {
       return;
     }

@@ -37,6 +37,14 @@ const textsOnOtherControls = (person: Person): Promise<string[]> =>
     const isOver = (one: DOMRect, other: DOMRect): boolean =>
       Math.min(one.right, other.right) - Math.max(one.left, other.left) > slack &&
       Math.min(one.bottom, other.bottom) - Math.max(one.top, other.top) > slack;
+    const mayCover = [
+      [".editor", ".callouts"],
+      [".settings-foot", ".settings"],
+    ] as const;
+    const covers = (upper: Element, lower: Element): boolean =>
+      mayCover.some(
+        ([above, below]) => upper.closest(above) && !lower.closest(above) && lower.closest(below),
+      );
     const keys = [...root.querySelectorAll(controls)].filter(isSeen).map((control) => ({
       control,
       name: control.ariaLabel ?? control.textContent,
@@ -53,7 +61,8 @@ const textsOnOtherControls = (person: Person): Promise<string[]> =>
         const own = partsSeen(words.getClientRects(), holder);
         const under = keys.filter(
           ({ control, boxes }) =>
-            !control.contains(text) && boxes.some((box) => own.some((one) => isOver(one, box))),
+            !(control.contains(text) || covers(holder, control) || covers(control, holder)) &&
+            boxes.some((box) => own.some((one) => isOver(one, box))),
         );
         found.push(...under.map(({ name }) => `"${text.data}" lies on "${name}"`));
       }
@@ -61,14 +70,53 @@ const textsOnOtherControls = (person: Person): Promise<string[]> =>
     return found;
   });
 
-const widths = [360, 390, 500, 768, 1280];
+const windows = [
+  ...[360, 390, 500, 768, 1280].map((width) => ({ width, height: 740 })),
+  { width: 700, height: 390 },
+];
 const schemes = ["light", "dark"] as const;
 type AgentState = AgentNow["is"] | "lost";
+type Step = (person: Person) => Promise<void>;
 
-test("no text of the tool lies on another control, whatever the agent does", {
+async function openCallout(person: Person): Promise<void> {
+  const isBadge = await person.look((root) => {
+    const badge = root.querySelector<HTMLElement>(".callout-badge");
+    return badge?.hidden === false && badge.ariaExpanded === "false";
+  });
+  if (isBadge) {
+    await person.press("Callout A");
+  }
+}
+type Look = readonly [string, Step, Step?];
+const looksOfPanel: readonly Look[] = [
+  ["small", (person) => person.press("Fold")],
+  ["large", (person) => person.press("Unfold")],
+  ["settings", (person) => person.press("Settings"), (person) => person.press("Settings")],
+];
+async function openEditor(person: Person): Promise<void> {
+  await openCallout(person);
+  await person.press("Comment on callout A");
+  await person.sees("Add");
+}
+async function closeEditor(person: Person): Promise<void> {
+  await person.press("Close");
+  await person.seesNoLonger("Add");
+}
+const looksOfEditor: readonly Look[] = (["Fold", "Unfold"] as const).map((step) => [
+  `editor, ${step}`,
+  async (person) => {
+    await person.press(step);
+    await openEditor(person);
+  },
+  closeEditor,
+]);
+
+const inBrowser = {
   skip: findNewestChromium() ? false : "Run: npx playwright-core install chromium",
   timeout: 90_000,
-}, async () => {
+};
+
+async function assertNothingOverlaps(looks: readonly Look[]): Promise<void> {
   await using cleanUp = new AsyncDisposableStack();
   const { open, ask, kill } = await openWholeLoop(cleanUp);
   const page = await open("/page");
@@ -114,27 +162,34 @@ test("no text of the tool lies on another control, whatever the agent does", {
       },
     ],
   };
-  const found: string[] = [];
   for (const [state, [words, begin]] of Object.entries(states)) {
     await begin();
     await person.sees(words);
-    for (const width of widths) {
-      await page.setViewportSize({ width, height: 740 });
+    for (const size of windows) {
+      const found: string[] = [];
+      await page.setViewportSize(size);
       for (const colorScheme of schemes) {
         await page.emulateMedia({ colorScheme });
-        for (const [step, look] of [
-          ["Fold", "small"],
-          ["Unfold", "large"],
-        ] as const) {
-          await person.press(step);
+        for (const [look, open, close] of looks) {
+          await open(person);
           const now = await valueAtLast(() => textsOnOtherControls(person), []);
           if (await isStateCut(person)) {
             now.push(`"${words}" is cut`);
           }
-          found.push(...now.map((one) => `${state}, ${width}, ${colorScheme}, ${look}: ${one}`));
+          found.push(
+            ...now.map((one) => `${state}, ${size.width}, ${colorScheme}, ${look}: ${one}`),
+          );
+          await close?.(person);
         }
       }
+      assert.deepEqual(found, []);
     }
   }
-  assert.deepEqual(found, []);
-});
+}
+
+test("no text of the tool lies on another control, whatever the agent does", inBrowser, () =>
+  assertNothingOverlaps(looksOfPanel),
+);
+test("the open editor leaves all controls beside the callouts in view", inBrowser, () =>
+  assertNothingOverlaps(looksOfEditor),
+);

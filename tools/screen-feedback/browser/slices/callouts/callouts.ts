@@ -29,6 +29,7 @@ import { contentInWindow } from "../../surface/things.ts";
 interface Given {
   readonly host: HTMLElement;
   readonly panel: HTMLElement;
+  readonly editor: HTMLElement;
   readonly comment: (callout: Callout, card: Box) => void;
   readonly goTo: (target: string) => void;
   readonly moved: () => void;
@@ -41,11 +42,14 @@ interface Shown {
   readonly badge: HTMLElement;
   readonly line: Line;
 }
+interface Taken {
+  readonly used: readonly Box[];
+  readonly panels: readonly Box[];
+}
 interface Opened {
   readonly id: string;
   readonly right?: number;
   readonly down?: number;
-  // Why: a thing as large as the window leaves no place beside it.
   readonly isOnThing?: boolean;
   readonly search?: "going" | "failed";
 }
@@ -54,9 +58,7 @@ const gap = 8;
 const fromEdge = 12;
 const restMilliseconds = 100;
 const changeMilliseconds = 250;
-// Why: something on a page can move without end, and the cards of all others must not wait for it.
-const longestWait = 1000;
-// Why: on a long page that changes all the time, reading it may take a tenth of the time.
+const longestWaitWhileSomethingMoves = 1000;
 const restPerPlacing = 9;
 const troubles: Readonly<Record<Exclude<PlaceState, "shown">, () => string>> = {
   gone: () => word("place.gone"),
@@ -88,7 +90,6 @@ const isInWindow = (box: Box): boolean =>
 
 const drawLink = ({ name, address }: ReturnType<typeof readCallout>["references"][number]) =>
   make("a", { href: address, target: "_blank", rel: "noreferrer" }, name);
-// Why: the tool does not judge what is enough, so the person has to see how much there is.
 function drawVerdict({ verdict, evidence }: ReturnType<typeof readCallout>): HTMLElement[] {
   const count = sourcesIn(evidence.flatMap(({ links }) => links));
   const isBare = evidence.length === 0;
@@ -112,11 +113,7 @@ function drawEvidence({ evidence }: ReturnType<typeof readCallout>): HTMLDetails
   );
 }
 
-/**
- * What the agent explains: a card beside each thing, with a line to it, and a badge where a card would
- * hide something. What is out of view is counted.
- */
-export function openCallouts({ host, panel, comment, goTo, moved }: Given) {
+export function openCallouts({ host, panel, editor, comment, goTo, moved }: Given) {
   const more = quietKey({ words: "", icon: "spot", class: "callouts-more panel takes-hands" }, () =>
     showNext(),
   );
@@ -145,6 +142,9 @@ export function openCallouts({ host, panel, comment, goTo, moved }: Given) {
   const places = new Map<string, Places[string]>();
   const boxes = new Map<string, Box>();
   const newSize = new ResizeObserver(() => place());
+  let besideCount: Taken = { used: [], panels: [] };
+  const editorSize = new ResizeObserver(() => putCount());
+  const editorPlace = new MutationObserver(() => putCount());
 
   function draw(callout: Callout, index: number): Shown {
     const { id } = callout;
@@ -196,7 +196,6 @@ export function openCallouts({ host, panel, comment, goTo, moved }: Given) {
       }
     });
     for (const part of evidence) {
-      // Why: the card grows, and would lose its place to a badge just when the person reads it.
       part.addEventListener("toggle", () => part.open && opened?.id !== id && keepOpen(id));
     }
     const badge = make(
@@ -218,7 +217,6 @@ export function openCallouts({ host, panel, comment, goTo, moved }: Given) {
   const boxOfTarget = ({ target }: Shown): Box | undefined =>
     places.get(target) === "shown" ? boxes.get(target) : undefined;
 
-  // Why: the focus would fall to the page, and the person would have to find the way back.
   function keepFocusNear(one: Shown | undefined): void {
     const keysOf = ({ card, badge }: Shown): (HTMLElement | null)[] => [
       card.querySelector("button"),
@@ -317,7 +315,6 @@ export function openCallouts({ host, panel, comment, goTo, moved }: Given) {
   }
   function troubleOf(one: Shown): string | undefined {
     const state = places.get(one.target) ?? "gone";
-    // Why: a card goes out of view with its thing, but not when the way there led to nothing.
     const isOnlyAway = state === "hidden" && opened?.search !== "failed";
     return state === "shown" || isOnlyAway ? undefined : troubles[state]();
   }
@@ -354,8 +351,9 @@ export function openCallouts({ host, panel, comment, goTo, moved }: Given) {
       badge.style.top = `${Math.round(at.at.y)}px`;
     }
   }
-  // Why: the count can be pressed, and so can what it would cover.
-  function putCount(used: readonly Box[], panels: readonly Box[]): void {
+  function putCount(): void {
+    const { panels } = besideCount;
+    const used = [...besideCount.used, ...(isSeen(editor) ? [boxOf(editor)] : [])];
     more.hidden = away.length === 0;
     if (more.hidden) {
       return;
@@ -437,7 +435,8 @@ export function openCallouts({ host, panel, comment, goTo, moved }: Given) {
     }
     const now = isAtRest ? atRest.now : placesNow(taken);
     putAll(now, open && reading);
-    putCount([...taken, ...[...now.values()].flatMap(boxesOf)], panels);
+    besideCount = { used: [...taken, ...[...now.values()].flatMap(boxesOf)], panels };
+    putCount();
     const next = JSON.stringify([open, [...now]]);
     if (next !== layout) {
       layout = next;
@@ -470,16 +469,22 @@ export function openCallouts({ host, panel, comment, goTo, moved }: Given) {
     clearTimeout(rest);
     rest = setTimeout(
       settle,
-      Math.min(restMilliseconds, movingSince + Math.max(longestWait, pause) - now),
+      Math.min(
+        restMilliseconds,
+        movingSince + Math.max(longestWaitWhileSomethingMoves, pause) - now,
+      ),
     );
   }
-  // Why: reading a long page takes longer than one picture, so while it moves the callouts only move along.
   function moveAlong(): void {
     put(false);
     restSoon();
   }
 
-  // Why: a screen reader says only what is new, and the next set can be as large as the last one.
+  function stopWatching(): void {
+    newSize.disconnect();
+    editorSize.disconnect();
+    editorPlace.disconnect();
+  }
   function announce(words: string): void {
     clearTimeout(telling);
     say(news, "");
@@ -514,14 +519,13 @@ export function openCallouts({ host, panel, comment, goTo, moved }: Given) {
   return {
     ...callouts,
     node,
-    // Why: who comes back to a page has heard already what stands there.
     show(all: readonly Callout[], isNews: boolean): void {
       const next = JSON.stringify(all.map(({ id }) => id));
       if (next === given) {
         return;
       }
       given = next;
-      newSize.disconnect();
+      stopWatching();
       const hadFocus = focusedNow() !== undefined;
       shown = all.map(draw);
       cards.replaceChildren(
@@ -530,6 +534,8 @@ export function openCallouts({ host, panel, comment, goTo, moved }: Given) {
       );
       if (shown.length > 0) {
         newSize.observe(panel);
+        editorSize.observe(editor);
+        editorPlace.observe(editor, { attributeFilter: ["style"] });
         for (const { card } of shown) {
           newSize.observe(card);
         }
@@ -575,7 +581,7 @@ export function openCallouts({ host, panel, comment, goTo, moved }: Given) {
     stop(): void {
       clearTimeout(rest);
       clearTimeout(telling);
-      newSize.disconnect();
+      stopWatching();
       removeEventListener("resize", place);
     },
   };

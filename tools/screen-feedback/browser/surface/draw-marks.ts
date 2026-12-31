@@ -12,10 +12,8 @@ import { boxOfWords } from "./things.ts";
 export interface Mark extends Marked {
   readonly number?: number;
   readonly status: string;
-  /** Something of the tool stands beside it: the editor or a callout. */
   readonly isFollowed: boolean;
 }
-/** Not drawn. It only says where the thing is that a callout points to. */
 export const calloutMark = "of-callout";
 interface Given {
   readonly host: HTMLElement;
@@ -23,7 +21,6 @@ interface Given {
   readonly tell: (places: Places) => void;
   readonly moved: (marks: readonly MovedMark[]) => void;
   readonly frameMoved: () => void;
-  // Why: what lies beneath a card can change while its thing stays where it is.
   readonly changed: () => void;
 }
 interface Drawn {
@@ -32,13 +29,11 @@ interface Drawn {
   readonly pin?: HTMLElement;
 }
 const fromEdge = 8;
-// Why: beside the words there is room for a card, where their element goes on to the end of the page.
 const seenOf = ({ isWords, box, elements: [element] }: Look): Pick<Look, "box"> => ({
   box: isWords || !element ? box : boxOfWords(element),
 });
 const flash = { duration: 1200, iterations: 1 };
 
-/** Shows all marks of this document, and keeps them at their places. */
 export function markLayer({ host, finder, tell, moved, frameMoved, changed }: Given) {
   const node = make("div", { class: "marks", "aria-hidden": "true" });
   let drawn: readonly Drawn[] = [];
@@ -49,8 +44,8 @@ export function markLayer({ host, finder, tell, moved, frameMoved, changed }: Gi
   let frameWas = "";
   let wanted: string | undefined;
   let later: ReturnType<typeof setTimeout> | undefined;
-  const following = follow((isNew) => {
-    place(isNew);
+  const following = follow(() => {
+    place();
     changed();
   });
 
@@ -94,8 +89,12 @@ export function markLayer({ host, finder, tell, moved, frameMoved, changed }: Gi
       frameMoved();
     }
   }
-  function place(isNew: boolean): void {
-    if (isNew) {
+  function placeAnew(): void {
+    finder.pageChanged();
+    place();
+  }
+  function place(): void {
+    if (following.takeNews()) {
       finder.pageChanged();
     }
     const looks = drawn.map((one) => [one, look(one)] as const);
@@ -105,7 +104,7 @@ export function markLayer({ host, finder, tell, moved, frameMoved, changed }: Gi
     const wait = finder.waits();
     if (wait !== undefined) {
       clearTimeout(later);
-      later = setTimeout(() => place(false), wait);
+      later = setTimeout(place, wait);
     }
     tellMoved(looks);
     following.also([...looks.flatMap(([, now]) => now?.elements ?? []), ...(frame ? [frame] : [])]);
@@ -141,13 +140,13 @@ export function markLayer({ host, finder, tell, moved, frameMoved, changed }: Gi
       node.replaceChildren(
         ...drawn.flatMap(({ drawing, pin }) => (pin ? [drawing.node, pin] : [drawing.node])),
       );
-      place(true);
+      placeAnew();
     },
     tellMovedAgain(): void {
       toldMoved = "[]";
-      place(false);
+      place();
     },
-    placeAgain: (): void => place(false),
+    placeAgain: place,
     async goTo(id: string): Promise<void> {
       const one = drawn.find(({ mark }) => mark.target.id === id);
       const found = one && finder.place(one.mark.target.source, one.mark.target.selector);
@@ -156,12 +155,12 @@ export function markLayer({ host, finder, tell, moved, frameMoved, changed }: Gi
       }
       await goTo(found);
       wanted = id;
-      place(true);
+      placeAnew();
       const { finished } = one.drawing.node.animate({ opacity: [1, 0.2, 1, 0.2, 1] }, flash);
       await finished.catch(() => undefined);
       if (wanted === id) {
         wanted = undefined;
-        place(true);
+        placeAnew();
       }
     },
     stop(): void {

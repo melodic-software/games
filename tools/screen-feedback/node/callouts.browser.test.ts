@@ -376,7 +376,6 @@ suite("callouts", { concurrency: 4 }, () => {
         hint.popover = "auto";
         hint.style.cssText = "inset: 0; width: 100vw; height: 100vh; background: gold";
         dialog.append(hint);
-        // Why: the tool comes back above it when it hears of this event, which it does first.
         const isOpen = new Promise((hear) => hint.addEventListener("toggle", hear, { once: true }));
         hint.showPopover();
         await isOpen;
@@ -460,7 +459,6 @@ suite("callouts", { concurrency: 4 }, () => {
     assert.equal(await valueAtLast(shownNames, "AB"), "AB");
     assert.deepEqual(await valueAtLast(coveredKeys, []), []);
 
-    // Why: it is smaller than the steps in which empty places are searched, and stands between two of them.
     const small =
       '<small style="display: block; width: 60px; margin-left: 640px; font: 10px/12px sans-serif">Small print</small>';
     const next = '<button id="save" style="display: block; margin-left: 460px">Save</button>';
@@ -492,7 +490,6 @@ suite("callouts", { concurrency: 4 }, () => {
     await person.sees("Before a menu opens");
     const [card] = (await seen(person)).cards;
     assert.ok(card);
-    // Why: until the page rests, the callouts are placed anew in any case.
     await setTimeout(500);
     await page.evaluate(({ x, y }) => {
       const entry = document.createElement("button");
@@ -675,7 +672,6 @@ suite("callouts", { concurrency: 4 }, () => {
       await person.sees("24 px high");
       assert.equal(await valueAtLast(isFree, true), true, "with its evidence");
 
-      // Why: the count stands first at the left of the bottom, which is where this badge is.
       await page.evaluate(() => {
         const wall = "position: absolute; top: 0; height: 640px; width: 1200px; left: 0";
         const low =
@@ -777,7 +773,6 @@ suite("callouts", { concurrency: 4 }, () => {
         await page.setViewportSize({ width, height: 740 });
         const hidden = async () => {
           const [words, { badges }] = [await wordsOfThings(), await seen(person)];
-          // Why: between small keys there is not always room beside all words of the page.
           const inView = size === "" ? words : words.slice(0, -1);
           return badges.filter((badge) => inView.some((one) => !isApart(badge, one)));
         };

@@ -129,16 +129,16 @@ function stand(before: LeftBehind | undefined, over: AbortController): void {
     isWriting: () => desk?.drafts.now() !== undefined,
   });
 
-  function openCalloutsBeside({ panel, mark }: ReturnType<typeof openDesk>) {
+  function openCalloutsBeside({ panel, editor, mark }: ReturnType<typeof openDesk>) {
     return openCallouts({
       host: host.host,
       panel,
+      editor,
       comment(callout, box) {
         const target = aboutCallout(callout, addressHere());
         mark({ mark: { target }, gesture: { isJoining: false }, box });
       },
       goTo: session.goTo,
-      // Why: a comment on a callout stands on its card, and the page does not know that it moved.
       moved: () => queueMicrotask(() => marks.placeAgain()),
     });
   }
@@ -198,7 +198,6 @@ function stand(before: LeftBehind | undefined, over: AbortController): void {
   });
 
   function show(hasNewCallouts = false): void {
-    // Why: a request of a tool that has left can still run out of time.
     if (!known || signal.aborted) {
       return;
     }
@@ -328,7 +327,6 @@ function stand(before: LeftBehind | undefined, over: AbortController): void {
       void host.loadLetters();
     }
     session.open(hear, signal);
-    // Why: an application can go to another of its pages without loading one.
     navigation.addEventListener("currententrychange", () => show(), { signal });
   }
   function leave(): LeftBehind | undefined {
@@ -353,7 +351,6 @@ function stand(before: LeftBehind | undefined, over: AbortController): void {
     describeThings,
     isHere,
   });
-  // Why: a page that writes itself anew may never say that it is loaded.
   if (document.readyState === "loading" && left === undefined) {
     addEventListener("DOMContentLoaded", begin, { once: true, signal });
   } else {

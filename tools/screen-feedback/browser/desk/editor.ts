@@ -83,7 +83,6 @@ export function openEditor(desk: Desk, panel: HTMLElement) {
     },
     release: () => undefined,
   });
-  // Why: the words that are dictated go on into the field.
   title.addEventListener("mousedown", (event) => event.preventDefault());
 
   function place(): void {
@@ -158,6 +157,7 @@ export function openEditor(desk: Desk, panel: HTMLElement) {
       place();
     },
     place,
+    focus: () => field.box.focus(),
     stop,
   };
 }
