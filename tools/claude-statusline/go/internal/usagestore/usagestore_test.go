@@ -82,3 +82,22 @@ func TestSaveRetriesAfterAFailure(t *testing.T) {
 		t.Fatalf("got %q", got)
 	}
 }
+
+func TestForgetAccountKeepsTheRest(t *testing.T) {
+	dir := t.TempDir()
+	if err := ForgetAccount(dir); err != nil {
+		t.Fatalf("without a document: %v", err)
+	}
+	save(t, dir, record("a", "{}", `{"account":{"email":"user@example.test"},"captured_at":"then","rate_limits":{"seven_day":2}}`))
+	if err := ForgetAccount(dir); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(filepath.Join(dir, documentName))
+	if err != nil {
+		t.Fatal(err)
+	}
+	const want = `{"captured_at":"then","rate_limits":{"seven_day":2}}` + "\n"
+	if string(raw) != want {
+		t.Fatalf("got %s, want %s", raw, want)
+	}
+}

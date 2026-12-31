@@ -178,9 +178,8 @@ func writeAll(t *testing.T, dir string, files map[string]string) {
 	}
 }
 
-func usageDocument(t *testing.T, settings string) string {
+func usageDocument(t *testing.T, dir, settings string) string {
 	t.Helper()
-	dir := t.TempDir()
 	writeAll(t, dir, map[string]string{
 		"settings.json": settings,
 		".claude.json":  `{"oauthAccount":{"emailAddress":"user@example.test"}}`,
@@ -216,10 +215,21 @@ func TestRunKeepsTheAccountOutWhenIdentityIsOff(t *testing.T) {
 		`{"identity": {"showEmail": false}}`:                  true,
 	} {
 		t.Run(settings, func(t *testing.T) {
-			document := usageDocument(t, settings)
+			document := usageDocument(t, t.TempDir(), settings)
 			if got := strings.Contains(document, "user@example.test"); got != want {
 				t.Fatalf("account in the document: %t, want %t: %s", got, want, document)
 			}
 		})
+	}
+}
+
+func TestTurningIdentityOffRemovesTheStoredAccount(t *testing.T) {
+	dir := t.TempDir()
+	if on := usageDocument(t, dir, "{}"); !strings.Contains(on, "user@example.test") {
+		t.Fatalf("no account while identity is on: %s", on)
+	}
+	off := usageDocument(t, dir, `{"identity": {"enabled": false}}`)
+	if strings.Contains(off, "user@example.test") {
+		t.Fatalf("the account stayed: %s", off)
 	}
 }
