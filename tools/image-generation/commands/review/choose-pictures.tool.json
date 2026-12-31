@@ -37,7 +37,7 @@
   "settings": {
     "openPage": {
       "type": "boolean",
-      "description": "Open the page in your own browser. The address is printed either way, for opening by hand. Say false to get no window; CI and tests get none.",
+      "description": "Open the page in your own browser, except in CI and tests; the address is printed either way.",
       "default": true
     }
   },

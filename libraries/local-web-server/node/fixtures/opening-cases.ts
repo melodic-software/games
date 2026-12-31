@@ -1,0 +1,170 @@
+import assert from "node:assert/strict";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import test, { type TestContext } from "node:test";
+import { setTimeout as pause } from "node:timers/promises";
+
+import words from "../local-web-server.en.json" with { type: "json" };
+
+/** A tool that was started and serves its page. */
+export interface Started {
+  /** Each line that the tool has said so far. */
+  readonly said: () => readonly string[];
+  /** Ends the tool, as the person or their Ctrl+C would. */
+  readonly finish: () => Promise<void>;
+}
+
+export interface ToolWithPage {
+  /** Starts the tool. It may answer before the address is said. `openPage` left out is not given. */
+  readonly start: (context: TestContext, openPage?: boolean) => Started | Promise<Started>;
+  /** True lets a test skip the wait for a hanging opener by mocking the timers. */
+  readonly runsInThisProcess: boolean;
+}
+
+/** For one test, sets each variable, or removes it where the value is undefined. */
+function changeEnvironment(
+  context: TestContext,
+  changes: Readonly<Record<string, string | undefined>>,
+): void {
+  const set = (name: string, value: string | undefined): void => {
+    if (value === undefined) {
+      delete process.env[name];
+    } else {
+      process.env[name] = value;
+    }
+  };
+  for (const [name, value] of Object.entries(changes)) {
+    const before = process.env[name];
+    context.after(() => set(name, before));
+    set(name, value);
+  }
+}
+
+/** For one test, as far as the opener can tell, this is neither CI nor a test. */
+const forAPerson = { CI: undefined, NODE_TEST_WORKER_ID: undefined };
+
+const openers = {
+  opens: "",
+  fails: "process.exit(3);",
+  hangs: "setInterval(() => undefined, 1000);",
+  missing: undefined,
+};
+
+/** For one test, the only program on this computer is this stand-in for xdg-open, or none. */
+function standInOpener(context: TestContext, behavior: keyof typeof openers) {
+  const folder = mkdtempSync(join(tmpdir(), "stand-in-opener-"));
+  const log = join(folder, "asked.jsonl");
+  writeFileSync(log, "");
+  const asked = (): { words: string[]; pid: number }[] =>
+    readFileSync(log, "utf8")
+      .split("\n")
+      .filter(Boolean)
+      .map((line) => JSON.parse(line));
+  context.after(() => {
+    if (behavior === "hangs") {
+      for (const { pid } of asked()) {
+        process.kill(pid, "SIGKILL");
+      }
+    }
+    rmSync(folder, { recursive: true, force: true });
+  });
+  const body = openers[behavior];
+  if (body !== undefined) {
+    const code = `#!${process.execPath}
+const line = JSON.stringify({ words: process.argv.slice(2), pid: process.pid });
+process.getBuiltinModule("node:fs").appendFileSync(${JSON.stringify(log)}, line + "\\n");
+${body}
+`;
+    writeFileSync(join(folder, "xdg-open"), code, { mode: 0o755 });
+  }
+  changeEnvironment(context, { PATH: folder });
+  return asked;
+}
+
+// Why: the timers of a test may be mocked, so this then waits on turns of the event loop instead.
+async function until(isSo: () => boolean, isMocked = false): Promise<void> {
+  while (!isSo()) {
+    await (isMocked ? new Promise(setImmediate) : pause(10));
+  }
+}
+
+const addressIn = (said: readonly string[]): string | undefined =>
+  /http:\/\/[\d.:]+\//.exec(said.join("\n"))?.[0];
+const isToldByHand = (said: readonly string[]): boolean =>
+  said.some((line) => line.includes(words.openByHand));
+
+/** The tests of how a tool shows its page to a person. Call it once in a test file of the tool. */
+export function testOpeningThePage({ start, runsInThisProcess }: ToolWithPage): void {
+  const onLinux = {
+    skip: process.platform !== "linux" && "The stand-in takes the place of xdg-open",
+  };
+
+  test(
+    "the address is handed over once, as one argument, and printed",
+    onLinux,
+    async (context) => {
+      const asked = standInOpener(context, "opens");
+      changeEnvironment(context, forAPerson);
+      const { said, finish } = await start(context);
+      await until(() => asked().length > 0 && addressIn(said()) !== undefined);
+      await finish();
+      assert.deepEqual(
+        asked().map((one) => one.words),
+        [[addressIn(said())]],
+      );
+      assert.equal(isToldByHand(said()), false);
+    },
+  );
+
+  for (const behavior of ["missing", "fails"] as const) {
+    test(
+      `an opener that ${behavior === "fails" ? "fails" : "is missing"} leaves the page to be opened by hand`,
+      onLinux,
+      async (context) => {
+        standInOpener(context, behavior);
+        changeEnvironment(context, forAPerson);
+        const { said, finish } = await start(context);
+        await until(() => isToldByHand(said()));
+        assert.ok(addressIn(said()));
+        await finish();
+      },
+    );
+  }
+
+  test("an opener that hangs is not waited for, and not stopped", onLinux, async (context) => {
+    const asked = standInOpener(context, "hangs");
+    changeEnvironment(context, forAPerson);
+    if (runsInThisProcess) {
+      context.mock.timers.enable({ apis: ["setTimeout"] });
+    }
+    const { said, finish } = await start(context);
+    await until(() => asked().length > 0 && addressIn(said()) !== undefined, runsInThisProcess);
+    if (runsInThisProcess) {
+      context.mock.timers.tick(10_000);
+    }
+    await until(() => isToldByHand(said()), runsInThisProcess);
+    if (runsInThisProcess) {
+      context.mock.timers.reset();
+    }
+    await finish();
+    assert.equal(asked().length, 1);
+    assert.equal(process.kill(asked()[0]?.pid ?? 0, 0), true);
+  });
+
+  for (const [why, openPage, environment] of [
+    ["openPage is false", false, forAPerson],
+    ["it runs in CI", undefined, { ...forAPerson, CI: "true" }],
+    ["it runs in a test", undefined, { CI: undefined }],
+  ] as const) {
+    test(`no window opens when ${why}`, onLinux, async (context) => {
+      const asked = standInOpener(context, "opens");
+      changeEnvironment(context, environment);
+      const { said, finish } = await start(context, openPage);
+      await until(() => addressIn(said()) !== undefined);
+      await finish();
+      assert.deepEqual(asked(), []);
+      assert.equal(isToldByHand(said()), false);
+    });
+  }
+}

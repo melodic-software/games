@@ -78,8 +78,6 @@ export async function askForPicks({
   console.error(
     `Open ${server.address} and pick. Every round is saved in ${given.picks} once it is judged, so you can stop and go on later.`,
   );
-  if (openPage && (await openForPerson(server)) === "failed") {
-    console.error("The page did not open by itself, so open it by hand.");
-  }
+  await openForPerson(server, console.error, openPage);
   return await finished.promise;
 }

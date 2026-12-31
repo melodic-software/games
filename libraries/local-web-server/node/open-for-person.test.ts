@@ -1,0 +1,21 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+
+import { openForPerson } from "./open-for-person.ts";
+
+test("only an address that a local server made is opened", async () => {
+  for (const address of [
+    "https://127.0.0.1:4640/",
+    "http://example.com:80/",
+    "http://127.0.0.1.example.com:80/",
+    "http://127.0.0.1:4640/?a=1&b=2",
+    "file:///etc/passwd",
+    "--help",
+  ]) {
+    await assert.rejects(
+      openForPerson({ address }, () => undefined),
+      /local server/,
+      address,
+    );
+  }
+});
