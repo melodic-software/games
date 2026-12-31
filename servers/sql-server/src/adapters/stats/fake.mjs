@@ -1,4 +1,1 @@
-export function createFakeStatsSink() {
-  const metrics = [];
-  return { metrics, record: (metric) => metrics.push(metric) };
-}
+export * from "./fake.ts";
