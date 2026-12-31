@@ -3,19 +3,19 @@ import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { type TestContext, test } from "node:test";
 
-import { findNewestChromium } from "@melodic-software/browser-launcher/newest-chromium.ts";
 import type { BrowserContext, CDPSession, Frame, Page } from "playwright-core";
 
 import { whyNoPicture } from "../core/for-agent.ts";
 import { nameOfTool } from "../core/wire.ts";
 import { openLoop } from "./fixtures/loop.ts";
+import { whyNot } from "./fixtures/ordinary-browsers.ts";
 import { type Person, personAt } from "./fixtures/person.ts";
 import { type PictureSeen, seePicture } from "./fixtures/picture.ts";
 import { groupsOfParts, sizeOfPart } from "./fixtures/private-parts.ts";
 import { valueAtLast } from "./fixtures/value-at-last.ts";
 
 const inBrowser = {
-  skip: findNewestChromium() ? false : "Run: npx playwright-core install chromium",
+  skip: whyNot("chromium"),
   timeout: 30_000,
 };
 

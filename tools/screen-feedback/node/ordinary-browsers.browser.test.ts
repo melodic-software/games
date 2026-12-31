@@ -229,12 +229,14 @@ for (const kind of kinds) {
       async () => {
         await using cleanUp = new AsyncDisposableStack();
         const { open } = await openHosted(kind, cleanUp);
-        const { person } = await open("/page");
+        const { page, person } = await open("/page");
         await person.sees("the people who make this page");
         await person.seesNoLonger("example/app");
         await person.seesNoLonger("private parts");
         await person.press("Take a screenshot");
         await person.sees("Passwords and private parts are blank.");
+        await page.keyboard.press("Escape");
+        await person.seesNoKey("Visible page");
         await person.press("Settings");
         await person.sees("example/app #12");
         const place = await person.look((root) => root.querySelector(".goal")?.textContent);
