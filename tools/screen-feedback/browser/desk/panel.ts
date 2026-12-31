@@ -1,25 +1,25 @@
-import { make, setLatched } from "@melodic-software/design-system";
+import { make } from "@melodic-software/design-system";
 
 import { corners, type Place, sides } from "../../core/docking.ts";
-import type { WindowPlacement } from "../../core/generated/feedback-settings.ts";
+import type { Box } from "../../core/shapes.ts";
 import { openDock } from "../dock/dock.ts";
 import { placeKey } from "../dock/place-key.ts";
 import { quietKey } from "../keys.ts";
-import type { Contribution, PanelWindow, View } from "../slice.ts";
+import type { Contribution, View } from "../slice.ts";
 import { word } from "../strings.ts";
+import type { KeepPlacement } from "./own-window.ts";
 import { toolRow } from "./tool-row.ts";
+import { windowKeys } from "./window-keys.ts";
 
 const name = "panel";
 const places: readonly Place[] = [...corners, ...sides, "loose"];
 const offers = (): readonly Place[] => places;
 
-export function openPanel(
-  parts: readonly Contribution[],
-  keepPlacement: (window: string, change: WindowPlacement) => void,
-) {
-  const windows = parts.filter((part) => part.place === "window");
-  const keys = new Map<Contribution, HTMLButtonElement>(
-    windows.flatMap((one) => (one.atFirst === "closed" ? [[one, keyOf(one)]] : [])),
+export function openPanel(parts: readonly Contribution[], keepPlacement: KeepPlacement) {
+  let isHeldOpen = false;
+  const { keys, openWindow } = windowKeys(
+    parts.filter((part) => part.place === "window"),
+    (isOpen) => dock.unfoldForNow(isHeldOpen || isOpen),
   );
   const at = (...places: readonly Contribution["place"][]): Contribution[] =>
     parts.filter(({ place }) => places.includes(place));
@@ -46,49 +46,10 @@ export function openPanel(
       "aria-label": word("panel.title"),
       "aria-description": word("panel.keys"),
     },
-    make("header", {}, handle, make("div", { class: "keys" }, ...keys.values(), place.key, fold)),
+    make("header", {}, handle, make("div", { class: "keys" }, ...keys, place.key, fold)),
     foldable,
     tools,
   );
-  function keyOf(one: PanelWindow): HTMLButtonElement {
-    const { name, icon, title, help, node: inside } = one;
-    const key = quietKey({ words: "", icon, name: title, help, class: "opens-window" }, () =>
-      openWindow(inside.hidden ? name : undefined),
-    );
-    inside.hidden = true;
-    inside.classList.add("behind-key");
-    for (const part of [key, inside]) {
-      part.addEventListener("keydown", (event) => {
-        if (event.key === "Escape" && !event.defaultPrevented && !inside.hidden) {
-          event.stopPropagation();
-          openWindow();
-          key.focus();
-        }
-      });
-    }
-    return key;
-  }
-  function openWindow(name?: string): void {
-    dock.unfoldForNow(name !== undefined);
-    for (const one of windows) {
-      const key = keys.get(one);
-      if (!key) {
-        continue;
-      }
-      const [wasOpen, isOpen] = [!one.node.hidden, one.name === name];
-      one.node.hidden = !isOpen;
-      if (isOpen !== wasOpen) {
-        setLatched(key, isOpen);
-      }
-      if (isOpen && !wasOpen) {
-        one.opened?.();
-      }
-      if (isOpen) {
-        key.focus();
-      }
-    }
-  }
-  let isHeldOpen = false;
   function nameKeys(isFolded: boolean): void {
     fold.ariaExpanded = String(!isFolded);
     fold.ariaLabel = word(isFolded ? "panel.unfold" : "panel.fold");
@@ -113,6 +74,10 @@ export function openPanel(
     seat: foldable,
     signs: dock.signs,
     at: dock.at,
+    box(): Box {
+      const { x, y, width, height } = node.getBoundingClientRect();
+      return { x, y, width, height };
+    },
     holdOpen(isHeld: boolean): void {
       if (isHeld !== isHeldOpen) {
         isHeldOpen = isHeld;

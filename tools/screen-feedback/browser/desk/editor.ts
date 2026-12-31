@@ -24,13 +24,9 @@ const roomBesidePin = 10;
 interface Around {
   readonly panel: HTMLElement;
   readonly nodeOfCallout: CalloutsOnPage["nodeOf"];
-  readonly windowKeys: readonly HTMLElement[];
 }
 
-export function openEditor(
-  desk: Desk<"useTool" | "withdraw">,
-  { panel, nodeOfCallout, windowKeys }: Around,
-) {
+export function openEditor(desk: Desk<"useTool" | "withdraw">, { panel, nodeOfCallout }: Around) {
   const { drafts } = desk;
   const field = wordsField(desk, word("editor.comment"));
   const rewordings = rewordingFields(drafts, field.enter);
@@ -69,6 +65,7 @@ export function openEditor(
   const said = make("ol", { class: "said" });
   const handle = make("div", { class: "name grip" }, number, title);
   handle.addEventListener("mousedown", (event) => event.preventDefault());
+  const windowKeys = make("div", { class: "keys" });
   const node = make(
     "section",
     { class: "editor", role: "dialog", hidden: true },
@@ -76,7 +73,7 @@ export function openEditor(
       "header",
       {},
       handle,
-      ...windowKeys,
+      windowKeys,
       quietKey({ words: "", icon: "close", name: word("editor.close") }, drafts.dismiss),
     ),
     answers,
@@ -237,7 +234,7 @@ export function openEditor(
     details.show();
     place();
   }
-  return { node, handle, show, place, focus: () => field.box.focus(), stop };
+  return { node, handle, windowKeys, show, place, focus: () => field.box.focus(), stop };
 }
 
 const sidesOf = ({ x, y, width, height }: Box) => ({

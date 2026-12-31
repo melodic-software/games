@@ -19,6 +19,7 @@ import { openDrafts } from "./drafts.ts";
 import { keepPageWhenFilesDrop, openFiles } from "./files.ts";
 import type { KeptFocus } from "./keep-focus.ts";
 import { openLateWords } from "./late-words.ts";
+import type { KeepPlacement } from "./own-window.ts";
 import { openPanel } from "./panel.ts";
 import type { Pictures } from "./pictures.ts";
 import { undoByKey } from "./undo-by-key.ts";
@@ -102,15 +103,15 @@ export function openDesk({
     fileLimits,
     ...(pictureGaps !== undefined && { pictureGaps }),
   };
-  const keepPlacement: Parameters<typeof openPanel>[1] = (window, change) =>
+  const keepPlacement: KeepPlacement = (window, change) =>
     void session.set(`windows.${window}`, change).catch(() => undefined);
   const panel = openPanel(
     slices.flatMap((slice) => slice(desk)),
     keepPlacement,
   );
   const editor = openConversation(desk, {
-    root,
-    panel,
+    home: { root, seat: panel.seat, at: panel.at, box: panel.box },
+    panel: panel.node,
     nodeOfCallout,
     keepPlacement,
     neighborsOf: (opened) => neighborsOf([{ comments: listed }], opened),

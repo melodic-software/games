@@ -1,0 +1,98 @@
+import type { OwnIcon } from "@melodic-software/design-system";
+
+import { corners, type Place } from "../../core/docking.ts";
+import type { WindowPlacement } from "../../core/generated/feedback-settings.ts";
+import type { Box } from "../../core/shapes.ts";
+import { openDock } from "../dock/dock.ts";
+import { placeKey } from "../dock/place-key.ts";
+import { quietKey } from "../keys.ts";
+import type { View } from "../slice.ts";
+import { word } from "../strings.ts";
+
+const out: OwnIcon = {
+  name: "own-window",
+  lines: "M9.5 2.5h4v4M13.5 2.5l-6 6M6.5 3.5h-4v10h10v-4",
+};
+const back: OwnIcon = { name: "in-panel", lines: "M11 9H7V5M7 9l6.5-6.5M6.5 3.5h-4v10h10v-4" };
+
+export interface Home {
+  readonly root: ShadowRoot;
+  readonly seat: HTMLElement;
+  at(): Place;
+  box(): Box;
+}
+export type KeepPlacement = (window: string, change: WindowPlacement) => void;
+interface Given {
+  readonly name: string;
+  readonly node: HTMLElement;
+  readonly handle: HTMLElement;
+  readonly home: Home;
+  readonly keepPlacement: KeepPlacement;
+  readonly standAtMark?: () => void;
+}
+
+export function ownWindow({ name, node, handle, home, keepPlacement, standAtMark }: Given) {
+  const { root } = home;
+  const offers = (): readonly Place[] => [
+    "panel",
+    ...(standAtMark ? (["mark"] as const) : []),
+    ...corners.filter((corner) => corner !== home.at()),
+    "loose",
+  ];
+  const place = placeKey({ at: () => dock.at(), goTo: (next) => dock.goTo(next), offers });
+  const pullOut = quietKey({ words: "", icon: out, name: word("dock.own"), class: "out" }, () =>
+    dock.goTo(offers()[1] ?? "loose"),
+  );
+  const putBack = quietKey({ words: "", icon: back, name: word("dock.panel") }, () =>
+    dock.goTo("panel"),
+  );
+  let homeWasAt = home.at();
+
+  function seat(isInside: boolean): void {
+    const parent = isInside ? home.seat : root;
+    if (node.isConnected && node.parentNode !== parent) {
+      const focused = root.activeElement;
+      parent.append(node);
+      if (focused instanceof HTMLElement && node.contains(focused)) {
+        focused.focus({ preventScroll: true });
+      }
+    }
+    for (const one of ["panel", "takes-hands"]) {
+      node.classList.toggle(one, !isInside);
+    }
+    pullOut.hidden = !isInside;
+    putBack.hidden = isInside;
+    place.key.hidden = isInside;
+  }
+  const dock = openDock({
+    node,
+    handle,
+    offers,
+    start: "panel",
+    panel: home.box,
+    ...(standAtMark && { standAtMark }),
+    keep: (change) => keepPlacement(name, change),
+    dressed({ place: at }) {
+      seat(at === "panel");
+      place.show(at);
+    },
+  });
+  const isInPanel = (): boolean => dock.at() === "panel";
+  return {
+    pullOut,
+    keys: [place.key, putBack],
+    isInPanel,
+    enter(): void {
+      (isInPanel() ? home.seat : root).append(node);
+      root.append(dock.signs);
+    },
+    show({ settings }: View): void {
+      dock.show(settings.windows[name]);
+      if (home.at() !== homeWasAt) {
+        homeWasAt = home.at();
+        dock.dress();
+      }
+    },
+    stop: dock.stop,
+  };
+}
