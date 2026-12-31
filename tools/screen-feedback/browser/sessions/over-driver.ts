@@ -5,7 +5,7 @@ import type { Around, SessionOfPage } from "../open-feedback.ts";
 import { sessionByAsking } from "./by-asking.ts";
 import { patienceFor } from "./patience.ts";
 
-const quietMilliseconds = 1500;
+const quietMilliseconds = 1000;
 
 interface Given extends Around {
   readonly version: number;
