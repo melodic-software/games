@@ -27,22 +27,31 @@ const site = "http://one.test";
 const lasting = "Max-Age=864000; Path=/; HttpOnly";
 const sitesWithToken = Array.from({ length: 24 }, (_, index) => `http://site${index}.test`);
 const lastSite = sitesWithToken.at(-1) ?? "";
-const cookiesAt: Record<string, (cookies: string) => string[]> = {
-  "/cookie/one": () => ["one=1; Path=/"],
-  "/cookie/two": () => ["two=1; Path=/"],
-  "/cookie/three": () => ["three=1; Path=/"],
-  "/sign-in": () => [`lasting=1; ${lasting}`, "session=1; Path=/; HttpOnly"],
-  // Why: many sites renew the cookie of whoever still has one.
-  "/renew": (cookies) => (cookies.includes("lasting") ? [`lasting=${Date.now()}; ${lasting}`] : []),
-  "/sign-out": () => ["lasting=; Max-Age=0; Path=/", "session=; Max-Age=0; Path=/"],
-};
-const answers = new Map(Object.entries(cookiesAt));
+function cookiesFor(url: string, cookies: string): string[] {
+  switch (url) {
+    case "/cookie/one":
+      return ["one=1; Path=/"];
+    case "/cookie/two":
+      return ["two=1; Path=/"];
+    case "/cookie/three":
+      return ["three=1; Path=/"];
+    case "/sign-in":
+      return [`lasting=1; ${lasting}`, "session=1; Path=/; HttpOnly"];
+    case "/renew":
+      // Why: many sites renew the cookie of whoever still has one.
+      return cookies.includes("lasting") ? [`lasting=${Date.now()}; ${lasting}`] : [];
+    case "/sign-out":
+      return ["lasting=; Max-Age=0; Path=/", "session=; Max-Age=0; Path=/"];
+    default:
+      return [];
+  }
+}
 const requests: string[] = [];
 const server = createServer(({ url = "", headers }, response) => {
   requests.push(`${headers.host}${url}`);
   const cookies = headers.cookie ?? "";
   response.setHeader("content-type", "text/html");
-  response.setHeader("set-cookie", answers.get(url)?.(cookies) ?? []);
+  response.setHeader("set-cookie", cookiesFor(url, cookies));
   if (url === "/to-last-site") {
     response.writeHead(302, { location: lastSite }).end();
     return;
