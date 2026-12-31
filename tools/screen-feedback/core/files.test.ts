@@ -25,6 +25,10 @@ test("a file that arrives is no longer missing, and the others still are", () =>
   for (const [missing, still] of [
     [["list.csv", "notes.txt"], ["notes.txt"]],
     [["list.csv"], undefined],
+    [
+      ["list.csv", "notes.txt", "list.csv"],
+      ["notes.txt", "list.csv"],
+    ],
   ] as const) {
     const waiting = comment(1, "Wider", { "sf:missing": [missing[0], ...missing.slice(1)] });
     const arrived = withAttachment(waiting, file);
