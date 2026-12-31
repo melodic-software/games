@@ -60,6 +60,8 @@ test("When sending failed, the words and pictures were gone.", inBrowser, async 
 
   await field.press("Enter");
   await page.getByText("The line is broken.").waitFor();
+  await page.evaluate("box.putPictures([...box.pictures])");
+  assert.ok(await page.getByText("The line is broken.").isVisible());
   assert.equal(await field.inputValue(), "Half a table");
   assert.equal(await pictures.count(), 1);
   await keyOf(page).click();

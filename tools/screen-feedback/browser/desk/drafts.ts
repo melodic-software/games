@@ -1,8 +1,15 @@
-import { hasMark, saysSomething, withMark, withoutLastMark } from "../../core/compose.ts";
+import {
+  hasMark,
+  isWorthKeeping,
+  saysSomething,
+  withMark,
+  withoutLastMark,
+} from "../../core/compose.ts";
 import type { FrameMark, MovedMark, Where } from "../../core/contracts.ts";
 import {
   attachmentsOf,
   filesOf,
+  type NoPicture,
   newAttachment,
   withAttachment,
   withMissing,
@@ -29,7 +36,7 @@ interface OwnDrafts extends Drafts {
   mark(made: FrameMark): void;
   moved(moved: MovedMark): boolean;
   adopt(left: LeftBehind): void;
-  latest(item: Comment | Reply): Comment | Reply;
+  pending(id: string): Promise<Blob> | undefined;
   bringBack(): void;
   leftBehind(): LeftBehind;
 }
@@ -38,7 +45,6 @@ export function openDrafts(given: Given): OwnDrafts {
   const { session, pictures, kept, isLost, explain, changed } = given;
   const unsaved = new Map<string, Comment | Reply>();
   const unstored = new Map<string, UnstoredFile>();
-  // Why: a large file or a picture takes a while, and the words must not wait for it.
   const filesWhenSaved = new WeakMap<Comment | Reply, number>();
   let draft: Draft | undefined;
   let lastClosed: Draft | undefined;
@@ -60,7 +66,7 @@ export function openDrafts(given: Given): OwnDrafts {
     changed();
   }
   function tellWriting(): void {
-    session.setWriting(draft && { item: withMissing(draft.item, unstored) });
+    session.setWriting(draft && { item: asStoredNow(draft.item) });
   }
   const items = (): (Comment | Reply)[] => [...unsaved.values(), ...(draft ? [draft.item] : [])];
   function dropUnnamed(): void {
@@ -70,9 +76,10 @@ export function openDrafts(given: Given): OwnDrafts {
     }
   }
 
+  const asStoredNow = <One extends Comment | Reply>(item: One): One =>
+    withMissing(item, unstored, "unfinished");
   async function saveWords(item: Comment | Reply): Promise<void> {
-    // Why: if the page goes away before a file arrives, this is what says so.
-    const saved = withMissing(item, unstored);
+    const saved = asStoredNow(item);
     await session.keep(saved);
     filesWhenSaved.set(item, filesOf(saved).length);
     if (saved === item && unsaved.get(item.id) === item) {
@@ -97,9 +104,9 @@ export function openDrafts(given: Given): OwnDrafts {
   function leaveOut(id: string, why: unknown): void {
     unstored.delete(id);
     const gone = { has: (one: string) => one === id };
-    const isPrivate = why instanceof Refused && why.about === "private";
+    const noPicture = reasonIn(why);
     const without = <One extends Comment | Reply>(item: One): One =>
-      withMissing(item, gone, isPrivate ? "private" : "late");
+      withMissing(item, gone, noPicture);
     for (const item of unsaved.values()) {
       unsaved.set(item.id, without(item));
     }
@@ -113,7 +120,6 @@ export function openDrafts(given: Given): OwnDrafts {
     }
   }
   const nextWords = (): Comment | Reply | undefined =>
-    // Why: a file can arrive while the words are being saved without it.
     [...unsaved.values()].find(
       (one) => filesWhenSaved.get(one) !== filesOf(withoutFiles(one, unstored)).length,
     );
@@ -140,7 +146,6 @@ export function openDrafts(given: Given): OwnDrafts {
     }
   }
   function save(): void {
-    // Why: whoever waits for all of it hears when this fails.
     savesWords().catch(() => undefined);
     saving ??= saveAll();
   }
@@ -180,12 +185,13 @@ export function openDrafts(given: Given): OwnDrafts {
   async function leave(last: Draft): Promise<boolean> {
     const { item } = last;
     lastClosed = last;
-    if (!saysSomething(item)) {
+    const isEmptied = !isWorthKeeping(item);
+    if (isEmptied) {
       unsaved.delete(item.id);
       dropUnnamed();
     }
     await saving;
-    if (!saysSomething(item) && kept(item.id)) {
+    if (isEmptied && kept(item.id)) {
       await session.drop(item.id);
     }
     return !unsaved.has(item.id);
@@ -196,7 +202,7 @@ export function openDrafts(given: Given): OwnDrafts {
       await saving;
       return unsaved.size === 0;
     }
-    if (isLost() && unsaved.has(last.item.id) && saysSomething(last.item)) {
+    if (isLost() && unsaved.has(last.item.id) && isWorthKeeping(last.item)) {
       return false;
     }
     set(undefined);
@@ -222,15 +228,14 @@ export function openDrafts(given: Given): OwnDrafts {
       ].join(" ");
     },
     hearKept() {
-      // Why: another window may have changed what stands open here. What the person changes here comes first.
       const now = draft && kept(draft.item.id);
       if (!draft || !now || now === lastKept) {
         return;
       }
       const isUntouched =
-        lastKept !== undefined && !unsaved.has(now.id) && isSame(draft.item, lastKept);
+        lastKept !== undefined && !unsaved.has(now.id) && isSameButForTime(draft.item, lastKept);
       lastKept = now;
-      if (isUntouched && !isSame(draft.item, now)) {
+      if (isUntouched && !isSameButForTime(draft.item, now)) {
         set({ ...draft, item: now });
       }
     },
@@ -251,11 +256,19 @@ export function openDrafts(given: Given): OwnDrafts {
       }
       change({ ...draft, item: withWords(draft.item, words) });
     },
-    attach(id, file) {
+    attach(id, { type, ...file }) {
       if (draft) {
-        unstored.set(id, { name: file.name, content: file });
-        change({ ...draft, item: withAttachment(draft.item, newAttachment(id, file)) });
+        unstored.set(id, file);
+        Promise.resolve(file.content).catch((why: unknown) => leaveOut(id, why));
+        change({
+          ...draft,
+          item: withAttachment(draft.item, newAttachment(id, { ...file, type })),
+        });
       }
+    },
+    pending(id) {
+      const file = unstored.get(id);
+      return file && Promise.resolve(file.content);
     },
     detach(id) {
       if (draft) {
@@ -274,7 +287,8 @@ export function openDrafts(given: Given): OwnDrafts {
       const item = withoutLastMark(draft.item);
       const last = item.target.at(-1);
       const where = last && lastWhere.get(last.id);
-      if (!hasMark(item) && !saysSomething(item)) {
+      if (!hasMark(item) && !isWorthKeeping(item)) {
+        draft = { ...draft, item };
         void close();
         return;
       }
@@ -317,7 +331,6 @@ export function openDrafts(given: Given): OwnDrafts {
       if (isLost()) {
         return undefined;
       }
-      // Why: the next words can come before these have arrived.
       lastClosed = last;
       set(undefined);
       await saving;
@@ -332,13 +345,12 @@ export function openDrafts(given: Given): OwnDrafts {
         }
         return explain(error);
       }
-      // Why: words that came while it was being sent have opened it again, and may have gone with it.
       if (draft?.item.id === item.id && !unsaved.has(item.id) && !kept(item.id)) {
         set(undefined);
       }
       return undefined;
     },
-    latest: (item) => unsaved.get(item.id) ?? item,
+    latest: <One extends Comment | Reply>(item: One) => (unsaved.get(item.id) as One) ?? item,
     adopt(left) {
       for (const [id, file] of left.unstored) {
         unstored.set(id, file);
@@ -356,14 +368,22 @@ export function openDrafts(given: Given): OwnDrafts {
   };
 }
 
-// Why: a folder can be dropped too, a file can be gone, and a picture can fail. Only reading it tells.
 async function readable(content: UnstoredFile["content"]): Promise<Blob> {
   const file = await content;
   await file.slice(0, 1).arrayBuffer();
   return file;
 }
-// Why: the time of a new version is given where it is kept.
-const isSame = (one: Comment | Reply, other: Comment | Reply): boolean =>
+const reasonsOfCamera: readonly NoPicture[] = [
+  "private",
+  "late-waiting",
+  "late-finding",
+  "late-hiding",
+  "late-capturing",
+  "late-showing",
+];
+const reasonIn = (why: unknown): NoPicture =>
+  reasonsOfCamera.find((one) => why instanceof Refused && why.about === one) ?? "failed";
+const isSameButForTime = (one: Comment | Reply, other: Comment | Reply): boolean =>
   JSON.stringify({ ...one, modified: undefined }) ===
   JSON.stringify({ ...other, modified: undefined });
 function isRefused(error: unknown): false {

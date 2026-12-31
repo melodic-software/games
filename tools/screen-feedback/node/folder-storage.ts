@@ -20,14 +20,12 @@ interface FolderStorage extends Storage, Disposable {
   pathOf(id: string): string | undefined;
 }
 
-// Why: Windows and Linux both open the folder, and an agent reads the kind of a file from the end of its name.
-const nameOnDisk = (name: string): string =>
+const portableName = (name: string): string =>
   name
     .replaceAll(/[\p{Cc}\\/:*?"<>|]/gu, "_")
     .slice(-mostLettersOfName)
     .replace(/^\.+/, "") || "file";
 
-/** Keeps all words in one file, and the files that belong to them beside it. The program that opened it has it alone until it ends, however it ends. */
 export function folderStorage(path: string): FolderStorage {
   const files = join(dirname(path), nameOfFiles);
   const folderOf = (id: string): string => join(files, basename(id.replace("urn:uuid:", "")));
@@ -98,13 +96,12 @@ export function folderStorage(path: string): FolderStorage {
     async giveNumber({ comment, page }) {
       number.run(comment, page);
     },
-    // Why: a program that ends halfway must not leave a part that looks like the whole file.
     async keepFile({ id, name, content }) {
       const folder = folderOf(id);
       const incoming = `${folder}.incoming`;
       await rm(incoming, { recursive: true, force: true });
       await mkdir(incoming, { recursive: true, mode: onlyOwnerFolder });
-      const to = createWriteStream(join(incoming, nameOnDisk(name)), {
+      const to = createWriteStream(join(incoming, portableName(name)), {
         mode: onlyOwner,
         flush: true,
       });

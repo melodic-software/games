@@ -1,51 +1,69 @@
 import { Refused } from "../core/refused.ts";
 import type { Protocol } from "./protocol.ts";
 
-// Why: what the person sends waits for its pictures.
 const patienceMilliseconds = 2500;
+const tooLate = Symbol("too late");
 
+type Step = "waiting" | "finding" | "hiding" | "capturing" | "showing";
 interface Hiding {
-  hide(withMarks: boolean, isTooLate: AbortSignal): Promise<boolean>;
+  findClosedRoots(): Promise<boolean>;
+  hide(withMarks: boolean): Promise<boolean>;
   show(): Promise<boolean>;
 }
 
-/**
- * Takes pictures of a window as the person sees it, without the tool and without secrets, in Base64.
- * It is given what hides them in every document and shows them again. Both say if all was hidden for sure.
- */
-export function openCamera({ hide, show }: Hiding) {
-  let last: Promise<unknown> = Promise.resolve();
+export function openCamera({ findClosedRoots, hide, show }: Hiding) {
+  let lastTaken: Promise<unknown> = Promise.resolve();
 
-  async function takeNow(protocol: Protocol, withMarks: boolean): Promise<string> {
+  async function takeAfter(
+    before: Promise<unknown>,
+    protocol: Protocol,
+    withMarks: boolean,
+  ): Promise<string> {
     const limit = AbortSignal.timeout(patienceMilliseconds);
-    const isTooLate = new Promise<undefined>((resolve) => {
-      limit.addEventListener("abort", () => resolve(undefined));
+    const isOver = new Promise<typeof tooLate>((resolve) => {
+      limit.addEventListener("abort", () => resolve(tooLate));
     });
-    const isHidden = await Promise.race([hide(withMarks, limit), isTooLate]);
-    // Why: the browser takes the whole window. A part of it would move the page in front of the person.
+    const waitedFor: Step[] = [];
+    async function inTime<Answer>(step: Step, asked: Promise<Answer>): Promise<Answer | undefined> {
+      const answer = await Promise.race([isOver, asked]);
+      if (answer !== tooLate) {
+        return answer;
+      }
+      waitedFor.push(step);
+      return undefined;
+    }
+
+    const isMyTurn = await inTime(
+      "waiting",
+      before.then(() => true),
+    );
+    const isFound = isMyTurn && (await inTime("finding", findClosedRoots()));
+    const isHidden = isFound && (await inTime("hiding", hide(withMarks)));
     const picture =
       isHidden &&
-      (await Promise.race([
+      (await inTime(
+        "capturing",
         protocol
           .send<{ data: string }>("Page.captureScreenshot", {
             format: "png",
             optimizeForSpeed: true,
           })
           .catch(() => undefined),
-        isTooLate,
-      ]));
-    const isStillHidden = await Promise.race([show(), isTooLate]);
-    if (!picture || !isStillHidden) {
-      const isUnproven = isHidden === false || isStillHidden === false;
-      throw new Refused("no-picture", isUnproven ? "private" : "late");
+      ));
+    const isStillHidden = await inTime("showing", show());
+    if (picture && isStillHidden) {
+      return picture.data;
     }
-    return picture.data;
+    const [late] = waitedFor;
+    if (late && isFound !== false && isHidden !== false) {
+      throw new Refused("no-picture", `late-${late}`);
+    }
+    throw new Refused("no-picture", isHidden && isStillHidden ? "failed" : "private");
   }
   return {
     take(protocol: Protocol, withMarks: boolean): Promise<string> {
-      // Why: what comes back after one picture would be in the next.
-      const taken = last.then(() => takeNow(protocol, withMarks));
-      last = taken.catch(() => undefined);
+      const taken = takeAfter(lastTaken, protocol, withMarks);
+      lastTaken = taken.catch(() => undefined);
       return taken;
     },
   };

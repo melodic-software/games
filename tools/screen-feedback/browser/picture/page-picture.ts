@@ -1,6 +1,7 @@
 import html2canvas from "html2canvas-pro";
 
-import { rootsIn, secret } from "../surface/private.ts";
+import type { NoPicture } from "../../core/files.ts";
+import { columns, rootsIn, secret, whatShows } from "../surface/private.ts";
 import type { WasPassword } from "../surface/shown-passwords.ts";
 import { drawMarks } from "./draw-marks.ts";
 
@@ -14,17 +15,23 @@ const patienceForImageMilliseconds = 3000;
 const alive = "iframe, frame, object, embed, audio, [autofocus]";
 const life = ["src", "srcdoc", "data", "autoplay", "autofocus"];
 
-export type NoPicture = "private" | "late";
 export async function takePicture(wanted: PictureWanted): Promise<Blob | NoPicture> {
+  const limit = AbortSignal.timeout(patienceMilliseconds);
   try {
-    return (await drawPage(wanted)) ?? "late";
+    return (await drawPage(wanted, limit)) ?? "failed";
   } catch (error) {
-    return error instanceof StillSeen ? "private" : "late";
+    if (error instanceof StillSeen) {
+      return "private";
+    }
+    return limit.aborted ? "late-capturing" : "failed";
   }
 }
 class StillSeen extends Error {}
 
-async function drawPage({ root, withMarks, wasPassword }: PictureWanted): Promise<Blob | null> {
+async function drawPage(
+  { root, withMarks, wasPassword }: PictureWanted,
+  limit: AbortSignal,
+): Promise<Blob | null> {
   const { innerWidth: width, innerHeight: height, devicePixelRatio: scale } = globalThis;
   const seen = visualViewport;
   const marks = withMarks ? drawMarks(root) : undefined;
@@ -40,7 +47,7 @@ async function drawPage({ root, withMarks, wasPassword }: PictureWanted): Promis
       useCORS: true,
       logging: false,
       imageTimeout: patienceForImageMilliseconds,
-      signal: AbortSignal.timeout(patienceMilliseconds),
+      signal: limit,
       ...nonceHere(),
       iframeContainer: root,
       ignoreElements: isLeftOut,
@@ -59,9 +66,9 @@ const isLeftOut = (one: Element): boolean =>
   one.matches(`[data-screen-feedback], meta, video:is(${secret})`);
 
 function hideSecrets(copy: Document): void {
-  const hidden = rootsIn(copy).flatMap((root) => [
-    ...root.querySelectorAll<HTMLElement | SVGElement>(secret),
-  ]);
+  const hidden = rootsIn(copy)
+    .flatMap((root) => [...root.querySelectorAll(secret)])
+    .flatMap((one) => whatShows(one, columns)) as (HTMLElement | SVGElement)[];
   for (const { style } of hidden) {
     style.setProperty("transition", "none", "important");
     style.setProperty("animation", "none", "important");

@@ -117,7 +117,6 @@ export function openEditor(desk: Desk, panel: HTMLElement) {
     tool = view.tool;
     const isHere = draft !== undefined && !isAboutPage(draft);
     node.hidden = !isHere;
-    // Why: what the person wants to mark next can be under the editor.
     node.toggleAttribute("data-aside", drafts.waitsFor() !== undefined);
     if (isHere) {
       node.dataset.enter = view.settings.now.enter;
@@ -157,4 +156,9 @@ const drawMessage =
         : undefined,
       wordsOf(message.item),
       filesOf(message),
+      message.by === "person" && message.item["sf:missing"]
+        ? make("p", { class: "told" }, missingIn(message.item["sf:missing"]))
+        : undefined,
     );
+const missingIn = (names: readonly string[]): string =>
+  word("thread.missing", { names: names.join(", ") });

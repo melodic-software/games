@@ -20,13 +20,11 @@ const closedIn = (node: NodeInPage, frame: string): ClosedRoot[] => [
   ...(node.contentDocument ? closedIn(node.contentDocument, node.frameId ?? frame) : []),
 ];
 
-/** Hands the tool in each document the shadow roots that the page keeps closed. No script finds them. */
 export async function handOverClosedRoots({ protocol, root, tools }: Part): Promise<void> {
   const { root: document } = await protocol.send<{ root: NodeInPage }>("DOM.getDocument", {
     depth: -1,
     pierce: true,
   });
-  // Why: otherwise the browser goes on telling every change of the page.
   await protocol.send("DOM.disable");
   await Promise.all(
     closedIn(document, root.id).map(async ({ id, frame }) => {

@@ -36,6 +36,7 @@ async function openHosted(kind: Kind, cleanUp: AsyncDisposableStack, tag = goodT
     const { page, person } = await load(path);
     await person.press("Feedback");
     await toolStands(page);
+    await page.waitForTimeout(longestDoubleTapMilliseconds);
     return { page, person };
   }
   return { ...site, profile, load, open };
@@ -227,8 +228,7 @@ for (const kind of kinds) {
       async () => {
         await using cleanUp = new AsyncDisposableStack();
         const { open } = await openHosted(kind, cleanUp);
-        const { page, person } = await open("/page");
-        await page.waitForTimeout(longestDoubleTapMilliseconds);
+        const { person } = await open("/page");
         await person.sees("the people who make this page");
         await person.seesNoLonger("example/app");
         await person.seesNoLonger("private parts");

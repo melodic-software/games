@@ -1,7 +1,7 @@
 import { aboutOf } from "./about.ts";
 import { isOrigin } from "./compose.ts";
 import type { AgentSession } from "./contracts.ts";
-import { attachmentsOf, snapshotsOf } from "./files.ts";
+import { attachmentsOf, type NoPicture, snapshotsOf } from "./files.ts";
 import type { Comment, Reply } from "./generated/feedback-log.ts";
 import { emptyState, merge, type Thread } from "./log.ts";
 import { namesOf } from "./names.ts";
@@ -19,10 +19,17 @@ const aboutPlace = {
   gone: "Its place is gone. What was marked is not on the page now.",
 };
 
-const whyNoPicture = {
+const late = "The page did not answer in time";
+export const whyNoPicture: Readonly<Record<NoPicture, string>> = {
   private: "Something private, or a frame, could not be hidden for sure.",
-  late: "The page did not answer in time.",
-} as const;
+  failed: "The browser could not take or draw it.",
+  unfinished: "The page closed or was reloaded before it was stored.",
+  "late-waiting": `${late} while the tool waited for an earlier picture.`,
+  "late-finding": `${late} while the tool looked for closed shadow roots.`,
+  "late-hiding": `${late} while the tool hid what is private.`,
+  "late-capturing": `${late} while the browser took the picture.`,
+  "late-showing": `${late} while the tool showed the page again.`,
+};
 
 export function forAgent(
   { facts, numberedComments, places }: Read,

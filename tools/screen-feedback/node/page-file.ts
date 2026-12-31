@@ -10,7 +10,6 @@ interface InPage {
   readonly bytes: number;
 }
 
-/** Reads a file out of the page. The browser hands it over by itself, so the page goes on meanwhile. */
 export async function* readFromPage(
   protocol: Protocol,
   { contextId, id, bytes }: InPage,
@@ -44,8 +43,8 @@ export async function* readFromPage(
       protocol.send("Runtime.releaseObject", { objectId }),
     ]);
   }
-  // Why: a file that was deleted or changed meanwhile ends early, and nothing else says so.
-  if (left !== 0) {
+  const hasEndedEarly = left !== 0;
+  if (hasEndedEarly) {
     throw new Refused("file-unreadable", id);
   }
 }

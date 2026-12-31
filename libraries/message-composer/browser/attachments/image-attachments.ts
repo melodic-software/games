@@ -45,7 +45,6 @@ function smallPicture(picture: Blob, isBroken: () => void = () => undefined): HT
   }, isBroken);
   return canvas;
 }
-/** Files keep their names, and one that can be drawn shows itself as well. */
 export function smallFile(file: Blob): readonly HTMLElement[] {
   const name = make(
     "span",
@@ -58,6 +57,9 @@ export function smallFile(file: Blob): readonly HTMLElement[] {
   const small = smallPicture(file, () => small.remove());
   return [small, name];
 }
+
+const isStillEmptyPicture = ({ type, size }: Blob): boolean =>
+  type.startsWith("image/") && size === 0;
 
 export function choosePictures(given: Given): ChosenPictures {
   const { box, field, limits, signs, pasteOn, tell, changed } = given;
@@ -79,6 +81,7 @@ export function choosePictures(given: Given): ChosenPictures {
         "aria-label": word(`${noun}.leaveOut`, { name }),
         onclick: () => leaveOut(picture),
       },
+      ...(areFiles && isStillEmptyPicture(picture) ? [make("canvas")] : []),
       ...(areFiles ? smallFile(picture) : [smallPicture(picture)]),
       signs.leaveOut === undefined
         ? icon("close")
@@ -99,7 +102,6 @@ export function choosePictures(given: Given): ChosenPictures {
     tell("");
     put(pictures().filter((one) => one !== picture));
     if (hadFocus) {
-      // Why: who presses with a pointer goes on with words, and may dictate them.
       (isByKey ? add : field).focus();
     }
   }

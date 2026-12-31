@@ -396,7 +396,6 @@ suite("marks", { concurrency: 4 }, () => {
       await comment(page, person, selector);
       await person.showsNumbers();
       await person.press("Send all");
-      // Why: "Sent" can still be there from the comment before.
       await person.seesNoLonger("Send all");
       assert.equal((await ask({ word: "comments" })).comments.at(-1).place, undefined);
     };

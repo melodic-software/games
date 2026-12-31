@@ -164,18 +164,16 @@ export async function putToolInto(
         run(part, contextId, `${nameOfTool}.${call}`, { awaitPromise: true }),
       ),
     );
-    // Why: a frame that has just come may show something already, and no tool stands in it yet. One without an address has loaded nothing.
-    const showing = page.frames().filter((frame) => frame.url() !== "");
-    const isEachReached = new Set(tools.map(({ frame }) => frame)).size >= showing.length;
+    const withContent = page.frames().filter((frame) => frame.url() !== "");
+    const isEachReached = new Set(tools.map(({ frame }) => frame)).size >= withContent.length;
     return isEachReached && answers.every(({ result }) => result?.value === true);
   }
   const camera = openCamera({
-    async hide(withMarks, isTooLate) {
+    async findClosedRoots() {
       const handedOver = await Promise.allSettled([...parts.values()].map(handOverClosedRoots));
-      // Why: a frame that hung can answer when the picture was given up long ago.
-      const isHidden = !isTooLate.aborted && (await inEachDocument(`hide(${withMarks})`));
-      return isHidden && handedOver.every(({ status }) => status === "fulfilled");
+      return handedOver.every(({ status }) => status === "fulfilled");
     },
+    hide: (withMarks) => inEachDocument(`hide(${withMarks})`),
     show: () => inEachDocument("show()"),
   });
   async function find(from: OpenDocument, asked: FromDocument): Promise<Found> {

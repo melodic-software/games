@@ -105,7 +105,6 @@ const introduce = (value: ToolInPage): unknown =>
 
 function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController): void {
   const { signal } = over;
-  // Why: it begins before the page, to know every field that ever holds a password.
   const hiding = openHiding(signal);
   const door = openDoor();
   const session = ways.session({ isLate: door.isLate, connected, framed });
@@ -212,7 +211,6 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
     }
   }
 
-  // Why: a file that misses its field must not take the place of the page.
   for (const type of ["dragover", "drop"]) {
     host.root.addEventListener(type, (event) => {
       if ((event as DragEvent).dataTransfer?.types.includes("Files")) {

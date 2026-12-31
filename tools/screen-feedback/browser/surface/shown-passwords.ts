@@ -1,16 +1,10 @@
 import { rootsIn } from "./private.ts";
 
-/** Whether a field once hid a password, or has taken the place of one that did. */
 export type WasPassword = (field: Element) => boolean;
 
 const namesOf = ({ id, attributes }: Element): readonly string[] =>
   [id, attributes.getNamedItem("name")?.value ?? ""].filter(Boolean);
 
-/**
- * A key that shows a password makes it a field like any other, or puts one in its place that has the
- * same name or the same value. So this looks at all fields before each press, while they still say
- * what they hold. It has to begin with the page.
- */
 export function watchPasswords(signal: AbortSignal): WasPassword {
   const fields = new Set<Element>();
   const names = new Set<string>();
@@ -20,7 +14,6 @@ export function watchPasswords(signal: AbortSignal): WasPassword {
       names.add(name);
     }
   }
-  // Why: a script can show it without a press.
   const changes = new MutationObserver((records) => {
     for (const { target, oldValue } of records) {
       if (oldValue?.toLowerCase() === "password") {
@@ -37,13 +30,12 @@ export function watchPasswords(signal: AbortSignal): WasPassword {
   }
   const whole = { capture: true, passive: true, signal };
   addEventListener("pointerdown", look, whole);
-  // Why: a screen reader presses without a pointer.
   addEventListener("click", look, whole);
   addEventListener(
     "keydown",
     ({ key }) => {
-      // Why: only these two press a key of the page, and people type many others.
-      if (key === "Enter" || key === " ") {
+      const pressesKeyOfPage = key === "Enter" || key === " ";
+      if (pressesKeyOfPage) {
         look();
       }
     },

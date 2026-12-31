@@ -25,9 +25,11 @@ export const isOrigin = (one: Comment["body"][number]): one is Origin =>
 export const originOf = ({ body }: Pick<Comment, "body">, target: Target): Origin | undefined =>
   body.filter(isOrigin).find((one) => one["sf:at"] === target.id);
 const hasWords = (item: Comment | Reply): boolean => wordsOf(item).trim() !== "";
-/** The person has put something into it that would be lost. A mark alone is quickly made again. */
 export const saysSomething = (item: Comment | Reply): boolean =>
   hasWords(item) || attachmentsOf(item).length > 0;
+export const isWorthKeeping = (item: Comment | Reply): boolean =>
+  saysSomething(item) ||
+  (item.motivation === "commenting" && hasMark(item) && item["sf:missing"] !== undefined);
 
 const isSamePlace = (one: Target, other: Target): boolean =>
   JSON.stringify([one.source, one.scope, one.selector]) ===

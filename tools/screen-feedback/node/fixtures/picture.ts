@@ -5,15 +5,12 @@ import type { Browser } from "playwright-core";
 export interface PictureSeen {
   readonly width: number;
   readonly height: number;
-  /** Four numbers for each pixel: red, green, blue and how much of it covers. */
   readonly pixels: Buffer;
-  /** How many pixels have this color, such as #ff0000. */
   count(color: string): number;
 }
 
 const bytesOfPixel = 4;
 
-/** Reads a picture as a browser shows it. */
 export async function seePicture(browser: Browser, file: string | Buffer): Promise<PictureSeen> {
   const page = await browser.newPage();
   const { width, height, drawn } = await page.evaluate(

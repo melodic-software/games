@@ -25,11 +25,9 @@ export interface Pictures {
     readonly snapshot: Snapshot;
     readonly files: ReadonlyMap<string, UnstoredFile>;
   };
-  /** What the person asks for: a part of the window, or all of it. */
   take(what: { readonly withMarks: boolean; readonly area?: Box }): Promise<Blob>;
 }
 
-/** Pictures of the window as the person sees it, and the parts of them that somebody asked for. */
 export function openPictures({ takePicture, isAutomatic, host, signal }: Given): Pictures {
   const over = Promise.withResolvers<never>();
   over.promise.catch(() => undefined);
@@ -83,7 +81,6 @@ export function openPictures({ takePicture, isAutomatic, host, signal }: Given):
     function file(name: string, part: Part): string {
       const id = newIdAlsoOnPlainHttp();
       const content = picture.then((one) => draw(one, part));
-      // Why: whoever stores it hears of it, and that can be later.
       content.catch(() => undefined);
       files.set(id, { name, content });
       return id;
@@ -122,7 +119,3 @@ export function openPictures({ takePicture, isAutomatic, host, signal }: Given):
     },
   };
 }
-
-/** What a picture is called that the person has asked for. */
-export const pictureFile = (content: Blob, kind: "mark" | "area" | "page"): File =>
-  new File([content], `${kind}.png`, { type: content.type });

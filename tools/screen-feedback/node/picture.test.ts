@@ -21,7 +21,11 @@ test("a mark that follows another at once has its picture too, and neither shows
     isHidden = next;
     return isHidden || wasHidden;
   };
-  const camera = openCamera({ hide: () => turn(true), show: () => turn(false) });
+  const camera = openCamera({
+    findClosedRoots: async () => true,
+    hide: () => turn(true),
+    show: () => turn(false),
+  });
   const protocol = windowThatShows(() => (isHidden ? "the page" : "the tool"));
   assert.deepEqual(await Promise.all([camera.take(protocol, true), camera.take(protocol, false)]), [
     "the page",
@@ -29,16 +33,79 @@ test("a mark that follows another at once has its picture too, and neither shows
   ]);
 });
 
-for (const unsure of ["hide", "show"]) {
+for (const unsure of ["find", "hide", "show"]) {
   test(`there is no picture when the page is not sure to ${unsure} what is private`, async () => {
     const asked: string[] = [];
     const answer = async (what: string): Promise<boolean> => {
       asked.push(what);
       return what !== unsure;
     };
-    const camera = openCamera({ hide: () => answer("hide"), show: () => answer("show") });
+    const camera = openCamera({
+      findClosedRoots: () => answer("find"),
+      hide: () => answer("hide"),
+      show: () => answer("show"),
+    });
     const protocol = windowThatShows(() => "a secret");
     await assert.rejects(camera.take(protocol, false), { reason: "no-picture", about: "private" });
     assert.equal(asked.at(-1), "show", "the page comes back");
   });
 }
+
+for (const step of ["finding", "hiding", "capturing", "showing"]) {
+  test(`a picture that comes too late says that ${step} was waited for`, async (t) => {
+    const limit = new AbortController();
+    t.mock.method(AbortSignal, "timeout", () => limit.signal);
+    const answer = <Answer>(asked: string, given: Answer): Promise<Answer> => {
+      if (asked !== step) {
+        return Promise.resolve(given);
+      }
+      limit.abort();
+      return new Promise(() => undefined);
+    };
+    const camera = openCamera({
+      findClosedRoots: () => answer("finding", true),
+      hide: () => answer("hiding", true),
+      show: () => answer("showing", true),
+    });
+    const protocol = { send: () => answer("capturing", { data: "" }) } as Partial<Protocol>;
+    await assert.rejects(camera.take(protocol as Protocol, false), {
+      reason: "no-picture",
+      about: `late-${step}`,
+    });
+  });
+}
+
+test("a picture that the browser refuses is no late one", async () => {
+  const camera = openCamera({
+    findClosedRoots: async () => true,
+    hide: async () => true,
+    show: async () => true,
+  });
+  const protocol = { send: () => Promise.reject(new Error("refused")) } as Partial<Protocol>;
+  await assert.rejects(camera.take(protocol as Protocol, false), {
+    reason: "no-picture",
+    about: "failed",
+  });
+});
+
+test("pictures that wait for each other share one time limit", async (t) => {
+  const limits: AbortController[] = [];
+  t.mock.method(AbortSignal, "timeout", () => {
+    const limit = new AbortController();
+    limits.push(limit);
+    return limit.signal;
+  });
+  const camera = openCamera({
+    findClosedRoots: () => new Promise(() => undefined),
+    hide: async () => true,
+    show: async () => true,
+  });
+  const protocol = windowThatShows(() => "the page");
+  const taken = Promise.allSettled([1, 2, 3].map(() => camera.take(protocol, false)));
+  await setImmediate();
+  for (const limit of limits) {
+    limit.abort();
+  }
+  const why = (await taken).map((one) => one.status === "rejected" && one.reason.about);
+  assert.deepEqual(why, ["late-finding", "late-waiting", "late-waiting"]);
+});

@@ -2,8 +2,7 @@ import type { ToolInPage } from "../../core/wire.ts";
 import { addClosedRoot, privateParts, rootsIn } from "./private.ts";
 import { watchPasswords } from "./shown-passwords.ts";
 
-const patienceMilliseconds = 2500;
-// Why: in a drawing the tool has nothing that could be seen, and so no style.
+const longestHiddenMilliseconds = 2500;
 const hostsHere = (): HTMLElement[] =>
   [...document.querySelectorAll<HTMLElement>("[data-screen-feedback]")].filter(
     (host) => host instanceof HTMLElement,
@@ -13,7 +12,6 @@ const inPicture = "--in-picture";
 type Styled = Element & ElementCSSInlineStyle;
 type Undo = () => void;
 
-// Why: hardly anything that a page writes in its styles wins over the element itself.
 function setStyle(element: Styled, name: string, value: string): Undo {
   const { style } = element;
   const [valueBefore, priorityBefore] = [
@@ -32,10 +30,13 @@ function setStyle(element: Styled, name: string, value: string): Undo {
   };
 }
 
+const applyStyleNow = (element: Element): void => void getComputedStyle(element).opacity;
+const showsPageFromBefore = (): boolean =>
+  document.querySelector(":root:active-view-transition") !== null;
+
 function isPainted(): Promise<void> {
   const { promise, resolve } = Promise.withResolvers<void>();
   requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
-  // Why: the browser draws no pictures of a frame that nobody sees.
   const sights = new IntersectionObserver((seen) => {
     if (window !== top && seen.every(({ isIntersecting }) => !isIntersecting)) {
       resolve();
@@ -49,11 +50,6 @@ function isPainted(): Promise<void> {
   return promise;
 }
 
-/**
- * Hides what no picture may show, and says if it is really hidden. Playwright's screenshot does not do
- * for this: a strict page refuses its style, its masks miss what scrolls or is zoomed, and in a zoomed
- * window it takes only a part.
- */
 export function openHiding(
   signal: AbortSignal,
 ): Pick<ToolInPage, "addClosedRoot" | "hide" | "show"> {
@@ -78,12 +74,10 @@ export function openHiding(
       });
     }
   }
-  // Why: this runs before the browser paints, so nobody sees what the page adds meanwhile.
   const changes = new MutationObserver(hideParts);
 
   const isAllHidden = (): boolean =>
-    // Why: such a transition shows a picture of the page from before.
-    !document.querySelector(":root:active-view-transition") &&
+    !showsPageFromBefore() &&
     [...privateParts(wasPassword)].every((part) => getComputedStyle(part).opacity === "0") &&
     hostsHere().every((host) => getComputedStyle(host).getPropertyValue(inPicture) === shownOfTool);
 
@@ -99,8 +93,7 @@ export function openHiding(
       show();
     }
     for (const [part, { move }] of hidden) {
-      // Why: the browser has to see the change before it may move again. Otherwise the part would fade in.
-      void getComputedStyle(part).opacity;
+      applyStyleNow(part);
       move();
     }
     hidden.clear();
@@ -113,8 +106,7 @@ export function openHiding(
       shownOfTool = withMarks ? "marks" : "nothing";
       tools = hostsHere().map((host) => setStyle(host, inPicture, shownOfTool));
       hideParts();
-      // Why: the program can end before it brings all of it back.
-      patience = setTimeout(show, patienceMilliseconds);
+      patience = setTimeout(show, longestHiddenMilliseconds);
       await isPainted();
       return isAllHidden();
     },

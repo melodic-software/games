@@ -8,7 +8,10 @@ import { after, mock, test } from "node:test";
 
 import { indexedDbStorage } from "../browser/storage/indexed-db.ts";
 import type { Storage } from "../core/contracts.ts";
+import { newAttachment, withAttachment } from "../core/files.ts";
 import { comment, id, sent } from "../core/fixtures/conversation.ts";
+import { openWithOneTab } from "../core/fixtures/window.ts";
+import type { Comment } from "../core/generated/feedback-log.ts";
 import { memoryStorage } from "../core/memory-storage.ts";
 import { randomRuns } from "./conformance/random-runs.ts";
 import { sessionSuite } from "./conformance/session.ts";
@@ -75,6 +78,24 @@ test("only the person can read the store", () => {
   const path = newPath();
   using _store = folderStorage(path);
   assert.equal(statSync(path).mode & 0o077, 0);
+});
+
+test("a new start keeps the files of what is sent and of what is not, and no others", async () => {
+  const storage = memoryStorage();
+  const withFile = (number: number): Comment => {
+    const file = newAttachment(id(number + 10), { name: "a.txt", type: "text/plain" });
+    return withAttachment(comment(number, "See the file"), file);
+  };
+  const { person } = await openWithOneTab(storage);
+  for (const file of [11, 12, 13].map(id)) {
+    await person.keepFile({ id: file, name: "a.txt", content: piecesOf("a") });
+  }
+  await person.keep(withFile(1));
+  await person.send([id(1)]);
+  await person.keep(withFile(2));
+  const { person: again } = await openWithOneTab(storage);
+  const found = await Promise.all([11, 12, 13].map((file) => again.readFile(id(file))));
+  assert.deepEqual(found.map(Boolean), [true, true, false]);
 });
 
 test("a write that cannot be finished stores nothing", async () => {

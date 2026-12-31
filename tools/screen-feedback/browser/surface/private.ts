@@ -9,8 +9,8 @@ export const secret = [
   '[autocomplete*="cc-" i]',
   markedPrivate,
 ].join();
-// Why: the tool stands in a dialog that is open, and hides itself.
-const aboveThePage = ":is(:modal, :popover-open, :fullscreen):not([data-screen-feedback])";
+const aboveThePage =
+  ":is(:modal, :popover-open, :fullscreen, select:open *):not([data-screen-feedback])";
 
 type Root = Document | ShadowRoot;
 const closedRoots = new WeakMap<Element, ShadowRoot>();
@@ -41,24 +41,30 @@ function isIn(element: Element, isIt: (one: Element) => boolean): boolean {
 export const isMarkedPrivate = (element: Element): boolean =>
   isIn(element, (one) => one.matches(markedPrivate));
 
-// Why: opacity does nothing to an element that has no box of its own.
-function withBox(element: Element): Element {
+export const columns = ["table-column", "table-column-group"];
+function nearestWithBox(element: Element, drawnByOthers: readonly string[]): Element {
   let at: Element | null = element;
-  while (at && getComputedStyle(at).display === "contents") {
+  while (at && drawnByOthers.includes(getComputedStyle(at).display)) {
     at = drawnIn(at);
   }
   return at ?? document.documentElement;
 }
 
-/** The elements that hide all that is private on the page when they are hidden. */
+export const whatShows = (
+  element: Element,
+  drawnByOthers: readonly string[] = ["contents", ...columns],
+): Element[] => [
+  nearestWithBox(element, drawnByOthers),
+  ...[element.closest("select")].filter((one) => one !== null),
+];
+
 export function privateParts(wasPassword: WasPassword): Set<Element> {
   const roots = rootsIn();
   const all = (selectors: string): Element[] =>
     roots.flatMap((root) => [...root.querySelectorAll(selectors)]);
   const isPrivate = (element: Element): boolean => element.matches(secret) || wasPassword(element);
   return new Set([
-    ...[...all(secret), ...all("input").filter(wasPassword)].map(withBox),
-    // Why: it is drawn above the page, and not with the private part that it belongs to.
+    ...[...all(secret), ...all("input").filter(wasPassword)].flatMap((one) => whatShows(one)),
     ...all(aboveThePage).filter((one) => isIn(one, isPrivate)),
   ]);
 }

@@ -23,7 +23,7 @@ import { openEditor } from "./editor.ts";
 import { openFiles } from "./files.ts";
 import { openLateWords } from "./late-words.ts";
 import { openPanel } from "./panel.ts";
-import { type Pictures, pictureFile } from "./pictures.ts";
+import type { Pictures } from "./pictures.ts";
 
 const besideMark = 24;
 
@@ -64,7 +64,7 @@ export function openDesk({
       return item && view?.comments.get(threadIdOf(item))?.number;
     });
   }
-  const files = openFiles(session);
+  const files = openFiles({ readFile: (id) => drafts.pending(id) ?? session.readFile(id) });
   const drafts = openDrafts({
     session,
     pictures,
@@ -138,13 +138,19 @@ export function openDesk({
   }
   async function addPicture(kind: PictureKind, withMarks: boolean): Promise<void> {
     const area = await areaFor(kind);
+    const asking = drafts.now()?.item.id;
     if (!area) {
       return;
     }
-    const file = pictureFile(await pictures.take({ withMarks, area }), kind);
-    const id = newIdAlsoOnPlainHttp();
-    files.remember(id, file);
-    drafts.attach(id, file);
+    const content = pictures.take({ withMarks, area });
+    drafts.attach(newIdAlsoOnPlainHttp(), { name: `${kind}.png`, type: "image/png", content });
+    try {
+      await content;
+    } catch (error) {
+      if (drafts.now()?.item.id === asking) {
+        throw error;
+      }
+    }
   }
   function openThread(id: string): void {
     const known = view?.comments.get(id);
@@ -158,13 +164,15 @@ export function openDesk({
     return at !== null && !(at.localName === "textarea" && panel.node.contains(at));
   }
   function draw(now: View): void {
+    if (choosing && drafts.waitsFor() !== "area") {
+      stopChoosing();
+    }
     const last = written;
     written = drafts.now();
     if (last && !written && wordsOf(last.item).trim() !== "" && hasLostItsField()) {
       late.waitFor(last);
     }
     panel.show(now);
-    // Why: what the person wants a picture of can be under the panel.
     panel.node.toggleAttribute("data-aside", drafts.waitsFor() === "area");
     editor.show(now);
   }
@@ -205,7 +213,6 @@ export function openDesk({
       drafts.begin({ ...writing, ...(item.motivation === "commenting" && placeOf(item)) });
     },
     mark(made: FrameMark): void {
-      // Why: any stroke can say which part of the page a picture is of, and so none has to wait for a tool.
       if (choosing) {
         stopChoosing(made.box);
       } else {

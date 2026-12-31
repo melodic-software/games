@@ -332,7 +332,7 @@ test("the service gets the words first, and then what they are about", async () 
     id: id(50),
     sourceDate: "2026-12-30T12:00:00.000Z",
     "sf:snapshot": { address: "https://example.org/", version: "3f2a91c", window },
-    "sf:noPicture": "late",
+    "sf:noPicture": "failed",
   } as const;
   const source = "https://example.org/bays/größe|1?sort=a b&off=50%&from=/../";
   const marked = comment(1, "Wider", { target: [{ ...target(31), source, state }] });

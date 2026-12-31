@@ -23,7 +23,7 @@ export function pictureFrom(
       camera = await loading;
     } catch {
       loading = undefined;
-      throw new Refused("no-picture", "late");
+      throw new Refused("no-picture", "failed");
     }
     const picture = await camera.takePicture({ ...wanted, wasPassword });
     if (typeof picture === "string") {
