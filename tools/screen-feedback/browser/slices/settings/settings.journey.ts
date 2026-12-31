@@ -51,10 +51,11 @@ export const settingsJourney: Journey = {
 
     await person.press("Light");
     await person.press("Adds");
+    await person.press("Off");
     await person.press("Put Text size back");
     await Promise.all([person, other].map((one) => grows(one, normal, 1)));
     const { textSize: _back, ...others } = example;
-    await keeps(personFile, { ...others, enter: "add", theme: "light" });
+    await keeps(personFile, { ...others, enter: "add", theme: "light", pause: false });
     await person.press("Reset all");
     await keeps(personFile, {});
     await page.keyboard.press("Escape");
