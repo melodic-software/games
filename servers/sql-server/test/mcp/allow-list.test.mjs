@@ -6,8 +6,8 @@ import { join } from "node:path";
 import { PassThrough } from "node:stream";
 import { after, describe, it } from "node:test";
 
-import { createFakeDriver } from "../../src/adapters/driver/fake.mjs";
-import { createTediousExecutor, main } from "../../src/main.mjs";
+import { createFakeDriver } from "../../src/adapters/driver/fake.ts";
+import { createTediousExecutor, main } from "../../src/main.ts";
 
 const projectDir = mkdtempSync(join(tmpdir(), "sql-server-project-"));
 const configDir = mkdtempSync(join(tmpdir(), "sql-server-config-"));

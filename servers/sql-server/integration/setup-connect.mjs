@@ -5,8 +5,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { AUDIT_HOME } from "../src/adapters/audit/jsonl.mjs";
-import { RELOAD_STATE_FILE } from "../src/adapters/config/file.mjs";
+import { AUDIT_HOME } from "../src/adapters/audit/jsonl.ts";
+import { RELOAD_STATE_FILE } from "../src/adapters/config/file.ts";
 import {
   batch,
   dockerAvailable,

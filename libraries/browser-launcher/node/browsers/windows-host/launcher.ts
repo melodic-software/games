@@ -18,7 +18,6 @@ const scriptsOfAll = [relayScript, "find-program.ps1", "restore-shortcuts.ps1", 
 export const convertPath = (direction: "-u" | "-w", file: string): string =>
   execFileSync("wslpath", [direction, file], { encoding: "utf8" }).trim();
 
-/** Where a browser of Windows finds what has this address in WSL. */
 export function addressOnWindows(address: string): string {
   const { protocol, search, hash } = new URL(address);
   if (protocol !== "file:") {

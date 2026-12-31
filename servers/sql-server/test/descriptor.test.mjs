@@ -3,13 +3,9 @@ import { describe, it } from "node:test";
 
 import { createRegistrar, USER_INTERACTION_META_KEY } from "@melodic-software/harness-registrar";
 
-import {
-  createSqlServerDescriptor,
-  DEFAULT_ENTRY_PATH,
-  forwardedEnvMap,
-} from "#src/descriptor.mjs";
-import { REQUIRES_USER_INTERACTION } from "#src/kernel/policy/tool-registry.mjs";
-import { parseRegistrationArgs } from "#src/mcp/launch-args.mjs";
+import { createSqlServerDescriptor, DEFAULT_ENTRY_PATH, forwardedEnvMap } from "#src/descriptor.ts";
+import { REQUIRES_USER_INTERACTION } from "#src/kernel/policy/tool-registry.ts";
+import { parseRegistrationArgs } from "#src/mcp/launch-args.ts";
 
 describe("createSqlServerDescriptor", () => {
   it("builds a read-only stdio descriptor with requiresInteractiveApproval false", () => {

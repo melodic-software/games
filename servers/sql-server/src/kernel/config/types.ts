@@ -12,7 +12,7 @@ interface EnvSecretRef {
   readonly env: string;
 }
 
-interface CommandSecretRef {
+export interface CommandSecretRef {
   readonly command: readonly string[];
   readonly timeoutMs?: number;
   readonly maxStdoutBytes?: number;

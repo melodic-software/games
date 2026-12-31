@@ -245,7 +245,7 @@ function writeRegistrations({ target, dir, configPath }) {
     type: "stdio",
     command: process.execPath,
     args: [
-      join(PACKAGE_ROOT, "src", "main.mjs"),
+      join(PACKAGE_ROOT, "dist", "main.js"),
       "--config",
       configPath,
       ...environments.flatMap((name) => ["--environment", name]),

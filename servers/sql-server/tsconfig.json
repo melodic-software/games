@@ -3,10 +3,8 @@
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
     "rootDir": "src",
-    "outDir": "dist",
-    "allowJs": true,
-    "checkJs": false
+    "outDir": "dist"
   },
-  "include": ["src/**/*.ts", "src/**/*.d.mts"],
+  "include": ["src/**/*.ts"],
   "exclude": ["src/**/*.test.ts", "src/test-support/**"]
 }

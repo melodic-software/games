@@ -5,15 +5,12 @@ import { join } from "node:path";
 import { after, describe, it } from "node:test";
 import { pathToFileURL } from "node:url";
 
-import { WRITE_TOOLS } from "#src/features/write/tools.mjs";
-import { bindRegistration } from "#src/kernel/config/registration.mjs";
-import { ToolInputError } from "#src/kernel/policy/refusals.mjs";
-import {
-  createToolRegistry,
-  REQUIRES_USER_INTERACTION,
-} from "#src/kernel/policy/tool-registry.mjs";
+import { WRITE_TOOLS } from "#src/features/write/tools.ts";
+import { bindRegistration } from "#src/kernel/config/registration.ts";
+import { ToolInputError } from "#src/kernel/policy/refusals.ts";
+import { createToolRegistry, REQUIRES_USER_INTERACTION } from "#src/kernel/policy/tool-registry.ts";
 
-const REGISTRY_MODULE = import.meta.resolve("#src/kernel/policy/tool-registry.mjs");
+const REGISTRY_MODULE = import.meta.resolve("#src/kernel/policy/tool-registry.ts");
 const schema = {
   type: "object",
   additionalProperties: false,

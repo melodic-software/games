@@ -17,7 +17,7 @@ interface ClosedEnvironment {
 }
 
 export interface ReloadPlan {
-  readonly config: SqlServerConfig;
+  readonly config: SqlServerConfig | undefined;
   readonly applied: readonly ConfigChange[];
   readonly widening: readonly ConfigChange[];
   readonly held: readonly ConfigChange[];
@@ -160,7 +160,7 @@ function applyNarrowingLoop(
 }
 
 export function planReload(
-  previous: SqlServerConfig,
+  previous: SqlServerConfig | undefined,
   next: SqlServerConfig,
   validate: (config: SqlServerConfig) => string | undefined,
 ): ReloadPlan {
@@ -187,7 +187,7 @@ export function planReload(
     ...diff.narrowing,
     ...diff.widening.filter(({ rule }) => TRIED_ALONE.has(rule)),
   ];
-  if (candidates.length === 0) {
+  if (previous === undefined || candidates.length === 0) {
     return holdAll();
   }
   let result: ReturnType<typeof applyNarrowingLoop>;

@@ -6,8 +6,8 @@ import { join } from "node:path";
 import { after, afterEach, beforeEach, describe, it } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-import { DriverError } from "../../src/kernel/session/driver-error.mjs";
-import { createTediousExecutor } from "../../src/main.mjs";
+import { DriverError } from "../../src/kernel/session/driver-error.ts";
+import { createTediousExecutor } from "../../src/main.ts";
 import { call, stack, until } from "./stack.mjs";
 
 const PACKAGE_ROOT = fileURLToPath(new URL("../../", import.meta.url));
@@ -199,7 +199,7 @@ describe("a fault no path handles", () => {
       [
         "--import",
         pathToFileURL(join(PACKAGE_ROOT, "test", "fixtures", "plant-unhandled-rejection.mjs")).href,
-        join(PACKAGE_ROOT, "src", "main.mjs"),
+        join(PACKAGE_ROOT, "src", "main.ts"),
         "--config",
         config,
         "--environment",
