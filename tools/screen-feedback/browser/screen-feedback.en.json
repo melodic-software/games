@@ -44,6 +44,8 @@
   "editor.comment": "Comment",
   "editor.hint": "Say what you want",
   "editor.reply": "Reply",
+  "editor.previous": "Previous comment",
+  "editor.next": "Next comment",
   "editor.close": "Close",
   "editor.late": "More words for this comment",
   "editor.add": "Add",

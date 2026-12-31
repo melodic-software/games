@@ -40,6 +40,7 @@ interface Section {
 
 export const thread: PanelSlice<"goTo" | "hide"> = ({
   openThread,
+  listed,
   session,
   drafts,
   hasReplies,
@@ -82,6 +83,7 @@ export const thread: PanelSlice<"goTo" | "hide"> = ({
     const known = [...view.comments.values()].filter(({ hasLeft }) => !hasLeft);
     const wanted = find.wanted();
     const sections = sectionsOf(known, wanted, rowOf(view, drafts));
+    listed(sections.flatMap(({ rows }) => rows.flatMap(({ id }) => view.comments.get(id) ?? [])));
     node.hidden = known.length === 0;
     none.hidden = sections.length > 0;
     say(none, word(wanted.search.trim() === "" ? `find.${wanted.filter}None` : "find.none"));

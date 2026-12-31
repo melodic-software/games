@@ -80,6 +80,7 @@ export interface Desk<Call extends keyof PanelCalls = keyof PanelCalls> {
   addPicture(kind: PictureKind, withMarks: boolean): Promise<void>;
   settings(): Values;
   openThread(comment: string): void;
+  listed(comments: readonly KnownComment[]): void;
   focusPanel(): void;
   letFocusGo(): void;
   openWindow(name?: string): void;

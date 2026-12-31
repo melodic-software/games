@@ -1,4 +1,5 @@
 import { newIdAlsoOnPlainHttp, newReply } from "../../core/annotation.ts";
+import { neighborsOf } from "../../core/comment-list.ts";
 import { originOf } from "../../core/compose.ts";
 import type { FrameMark, MovedMark, SessionState, WriteCalls } from "../../core/contracts.ts";
 import { contentOf } from "../../core/edit.ts";
@@ -78,6 +79,7 @@ export function openDesk({
     explain,
     changed: () => view && draw(view),
   });
+  let listed: Parameters<Desk["listed"]>[0] = [];
   const settings = (): Values => view?.settings.now ?? valuesAtStart;
   const desk: Desk = {
     screen,
@@ -87,6 +89,9 @@ export function openDesk({
     addPicture,
     settings,
     openThread,
+    listed(comments): void {
+      listed = comments;
+    },
     focusPanel: () => panel.focus(),
     letFocusGo: () => keptFocus().letGo(),
     openWindow: (name) => panel.openWindow(name),
@@ -103,7 +108,13 @@ export function openDesk({
     slices.flatMap((slice) => slice(desk)),
     keepPlacement,
   );
-  const editor = openConversation(desk, { root, panel, nodeOfCallout, keepPlacement });
+  const editor = openConversation(desk, {
+    root,
+    panel,
+    nodeOfCallout,
+    keepPlacement,
+    neighborsOf: (opened) => neighborsOf([{ comments: listed }], opened),
+  });
   const late = openLateWords((last, words) => {
     const isGone = view && contentOf(newestSent(view.state, last.item)) === contentOf(last.item);
     const item = isGone ? newReply(threadIdOf(last.item)) : last.item;

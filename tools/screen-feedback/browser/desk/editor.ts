@@ -62,7 +62,7 @@ export function openEditor(
     drafts.deleteUnsent();
     desk.focusPanel();
   });
-  const marksKeys = make("div", { class: "marks-keys" }, oneMore, undo, clear);
+  const marksKeys = make("div", { class: "keys" }, oneMore, undo, clear);
   const number = make("b", { class: "number unsent" });
   const title = make("h2", {});
   const answers = make("p", { class: "answers" });
@@ -76,7 +76,6 @@ export function openEditor(
       "header",
       {},
       handle,
-      drop,
       ...windowKeys,
       quietKey({ words: "", icon: "close", name: word("editor.close") }, drafts.dismiss),
     ),
@@ -89,7 +88,7 @@ export function openEditor(
     make(
       "footer",
       {},
-      marksKeys,
+      make("div", { class: "marks-keys" }, drop, marksKeys),
       cap(
         { words: word("editor.add"), shortcut: "↵", help: word("editor.addHelp") },
         () => void drafts.add(),
