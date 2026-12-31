@@ -5,7 +5,13 @@ import { setImmediate } from "node:timers/promises";
 import * as fc from "fast-check";
 
 import { newReply } from "../../core/annotation.ts";
-import type { PersonSession, Push, SessionState } from "../../core/contracts.ts";
+import type {
+  HostCalls,
+  PersonSession,
+  Push,
+  SessionState,
+  WriteCalls,
+} from "../../core/contracts.ts";
 import { contentOf } from "../../core/edit.ts";
 import { attachmentsOf, filesOf } from "../../core/files.ts";
 import { comment, id, target } from "../../core/fixtures/conversation.ts";
@@ -36,7 +42,7 @@ interface LateWindow {
   readMail(): Promise<number>;
   leave(): void;
 }
-function openLateWindow(tab: PersonSession): LateWindow {
+function openLateWindow(tab: WriteCalls & Pick<HostCalls, "open">): LateWindow {
   const end = new AbortController();
   let shown: SessionState | undefined;
   const mail: (() => void)[] = [];
@@ -66,7 +72,7 @@ function openLateWindow(tab: PersonSession): LateWindow {
         (error) => mail.push(() => reject(error)),
       );
     });
-  const session: Partial<DocumentSession> = {
+  const session: Pick<DocumentSession, keyof WriteCalls> = {
     keep: (edit) => overWire(() => tab.keep(edit)),
     drop: (edit) => overWire(() => tab.drop(edit)),
     keepFile: (id, { name, content }) =>
@@ -77,7 +83,7 @@ function openLateWindow(tab: PersonSession): LateWindow {
   };
   const unsent = (): readonly Item[] => shown?.unsent ?? [];
   const drafts = openDrafts({
-    session: session as DocumentSession,
+    session,
     pictures: picturesAtOnce,
     kept: (id) => unsent().find((item) => item.id === id),
     sent: (item) => newestSent(stateNow(), item),

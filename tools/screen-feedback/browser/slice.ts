@@ -2,7 +2,7 @@ import type { IconName, OwnIcon } from "@melodic-software/design-system";
 import type { FileLimits, PictureLimits } from "@melodic-software/message-composer";
 
 import { hasMark, type Mark } from "../core/compose.ts";
-import type { Places, SessionState, Where } from "../core/contracts.ts";
+import type { Places, RecordCalls, SessionState, ViewCalls, Where } from "../core/contracts.ts";
 import type { Comment, Reply } from "../core/generated/feedback-log.ts";
 import type { State } from "../core/log.ts";
 import type { KnownComment } from "../core/query.ts";
@@ -12,8 +12,11 @@ import type { DocumentSession, UnstoredFile } from "../core/wire.ts";
 import type { Files } from "./desk/files.ts";
 
 export interface Tool {
-  readonly name: "point" | "ellipse" | "arrow" | "pen" | "aboutTool";
+  readonly name: string;
   readonly icon: IconName | OwnIcon;
+  readonly title: string;
+  readonly help: string;
+  readonly hasKeyElsewhere?: true;
   readonly takesClick: boolean;
   readonly makesBox: boolean;
   readonly takesTool?: true;
@@ -62,9 +65,10 @@ export interface Drafts {
   latest<One extends Comment | Reply>(item: One): One;
 }
 export type PictureKind = "mark" | "area" | "page";
-export interface Desk {
+interface PanelCalls extends ViewCalls, RecordCalls, Pick<DocumentSession, "used"> {}
+export interface Desk<Call extends keyof PanelCalls = keyof PanelCalls> {
   readonly screen: { wear(address: string): void };
-  readonly session: DocumentSession;
+  readonly session: Pick<PanelCalls, Call>;
   readonly drafts: Drafts;
   readonly files: Files;
   addPicture(kind: PictureKind, withMarks: boolean): Promise<void>;
@@ -72,6 +76,7 @@ export interface Desk {
   openThread(comment: string): void;
   focusPanel(): void;
   openWindow(name?: string): void;
+  readonly firstTool: Tool["name"];
   explain(error: unknown): string;
   readonly isAnswered: boolean;
   readonly settingsOfNoUse: readonly SettingName[];
@@ -95,4 +100,7 @@ export interface PanelWindow extends Shown {
   opened?(): void;
 }
 export type Contribution = PanelPart | PanelWindow;
-export type PanelSlice = (desk: Desk) => Contribution | readonly Contribution[];
+export type PanelSlice<Call extends keyof PanelCalls = keyof PanelCalls> = (
+  desk: Desk<Call>,
+) => Contribution | readonly Contribution[];
+export type Slice = PanelSlice | Tool;

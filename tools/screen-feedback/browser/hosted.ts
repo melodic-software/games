@@ -11,7 +11,6 @@ import { hearPlace } from "./places/hear-place.ts";
 import type { Opening } from "./second-tap.ts";
 import { sessionInPage } from "./sessions/in-page.ts";
 import { delivery } from "./slices/delivery/delivery.ts";
-import { point } from "./slices/point/point.ts";
 import { slicesWith } from "./slices.ts";
 import { indexedDbStorage } from "./storage/indexed-db.ts";
 import { localSettings, onSettingsElsewhere } from "./storage/local-settings.ts";
@@ -21,6 +20,7 @@ import { withFallback } from "./storage/with-fallback.ts";
 import { word } from "./strings.ts";
 import type { WasPassword } from "./surface/private.ts";
 import type { Tag } from "./tag.ts";
+import { toolsIn } from "./tools-in.ts";
 
 interface Wish {
   readonly isPointing: boolean;
@@ -82,15 +82,16 @@ export function openHosted(tag: Tag, wish: Wish): void {
   );
   addEventListener("online", () => void delivering.then(({ deliver }) => deliver()));
 
+  const slices = slicesWith(reader.slice(() => void delivering.then(({ tryAgain }) => tryAgain())));
   const takePicture = pictureFrom(new URL(PICTURE, address).href, wasPassword);
   const tab = opened.then(({ openTab }) => openTab(untilThePageEnds));
   if (isPointing) {
-    void tab.then(({ useTool }) => useTool(point.name));
+    void tab.then(({ useTool }) => useTool(toolsIn(slices)[0].name));
   }
   openFeedback({
     session: () => ({ ...sessionInPage(tab), takePicture }),
     holdWorld: hearPlace(),
-    slices: slicesWith(reader.slice(() => void delivering.then(({ tryAgain }) => tryAgain()))),
+    slices,
     isAnswered: false,
     marksFrames: true,
     settingsOfNoUse: ["reload", "actions", "pageErrors", "failedRequests", "browser"],

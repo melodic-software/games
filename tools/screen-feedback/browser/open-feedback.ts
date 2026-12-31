@@ -30,11 +30,8 @@ import { type CalloutsOnPage, noOwnThings, type OwnThings, openOwnThings } from 
 import type { PictureWanted } from "./picture/page-picture.ts";
 import { ignoreSecondTap, type Opening } from "./second-tap.ts";
 import { isShortcut } from "./shortcut.ts";
-import type { PanelSlice, Tool, View } from "./slice.ts";
+import type { Slice, View } from "./slice.ts";
 import { openCallouts } from "./slices/callouts/callouts.ts";
-import { aboutTool } from "./slices/point/about-tool.ts";
-import { point } from "./slices/point/point.ts";
-import { drawingTools } from "./slices.ts";
 import { watchActions } from "./surface/actions.ts";
 import { browserNow } from "./surface/browser-now.ts";
 import { describeDrawing, describeFrame, elementAt } from "./surface/describe.ts";
@@ -47,6 +44,8 @@ import { openPointer } from "./surface/pointer.ts";
 import { openFinder } from "./surface/resolve.ts";
 import { watchTyped } from "./surface/typed-now.ts";
 import { untilAll } from "./surface/until-all.ts";
+import { toolKey } from "./tool-key.ts";
+import { panelSlicesIn, toolsIn } from "./tools-in.ts";
 
 export interface Around {
   readonly isLate: boolean;
@@ -61,7 +60,7 @@ export interface SessionOfPage extends DocumentSession {
 export interface Ways {
   session(around: Around): SessionOfPage;
   holdWorld(isHeld: boolean): void;
-  readonly slices: readonly PanelSlice[];
+  readonly slices: readonly Slice[];
   readonly isAnswered: boolean;
   readonly marksFrames: boolean;
   readonly settingsOfNoUse: readonly SettingName[];
@@ -79,7 +78,6 @@ const look = {
   parts: partStyles,
   own: new URL("./desk/desk.css", import.meta.url),
 } as const;
-const tools: readonly Tool[] = [...drawingTools, aboutTool];
 const isOutermost = window === top;
 const begunIn = document;
 const isHere = (): boolean => document === begunIn;
@@ -118,6 +116,8 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
   const door = openDoor();
   const session = ways.session({ isLate: door.isLate, connected, framed });
   const { holdWorld, marksFrames, settingsOfNoUse } = ways;
+  const tools = toolsIn(ways.slices);
+  const firstTool = tools[0].name;
   const host = openHost(look, signal, removed);
   let own: OwnThings = noOwnThings;
   const nodeOfCallout: CalloutsOnPage["nodeOf"] = (id) => callouts?.nodeOf(id);
@@ -132,7 +132,16 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
     signal,
   });
   const desk = isOutermost
-    ? openDesk({ ...ways, ...host, session, pictures, finder, nodeOfCallout })
+    ? openDesk({
+        ...ways,
+        ...host,
+        slices: panelSlicesIn(ways.slices, toolKey),
+        firstTool,
+        session,
+        pictures,
+        finder,
+        nodeOfCallout,
+      })
     : undefined;
   const callouts = desk && openCalloutsBeside(desk);
   if (desk && callouts) {
@@ -239,7 +248,7 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
       if (!isOn) {
         focus.letGo();
       }
-      session.useTool(isOn ? undefined : point.name);
+      session.useTool(isOn ? undefined : firstTool);
     }
     return true;
   }

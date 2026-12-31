@@ -6,7 +6,7 @@ import type { PanelSlice } from "../../slice.ts";
 import { bin } from "../../state-icons.ts";
 import { word } from "../../strings.ts";
 
-export const history: PanelSlice = ({ session, drafts, explain, focusPanel }) => {
+export const history: PanelSlice<"clear"> = ({ session, drafts, explain, focusPanel }) => {
   let inTheWay: readonly KnownComment[] = [];
   const about = make("p", { class: "told", id: "history-about" });
   const failed = make("p", { class: "told", role: "status" });

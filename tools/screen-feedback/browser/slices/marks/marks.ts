@@ -7,7 +7,7 @@ import type { PanelSlice } from "../../slice.ts";
 import { hidden, seen } from "../../state-icons.ts";
 import { word } from "../../strings.ts";
 
-export const marks: PanelSlice = ({ session }) => {
+export const marks: PanelSlice<"set"> = ({ session }) => {
   let now: Values["marks"] = "open";
   let before: Values["marks"] = "open";
   let known: number | undefined;
