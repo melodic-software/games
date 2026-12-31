@@ -139,8 +139,8 @@ if (repository && !values["files-only"]) {
     await testing;
   }
   const areServersWanted = isWanted("servers") && root === house;
-  // Why: the tests of the checks and those of the servers each take a place beside the workers.
-  const hasRoomForServers = availableParallelism() >= mostWorkers + 2;
+  const suitesBesideWorkers = [testChecks, testServers].length;
+  const hasRoomForServers = availableParallelism() >= mostWorkers + suitesBesideWorkers;
   const serving = areServersWanted && hasRoomForServers ? testServers() : undefined;
   if (isWanted("tools")) {
     const tested = await testTools(repository, report, toolShard);

@@ -30,14 +30,9 @@ test("knip does not run unless it is asked for", async () => {
   assert.deepEqual(await reportOf({ status: 1 }), { calls: [], problems: [], gaps: [] });
 });
 
-test("nothing unused is accepted", async () => {
+test("knip is asked without its stale cache, and nothing unused is accepted", async () => {
   assert.deepEqual(await reportOf({}, { enabled: true }), {
-    calls: [
-      [
-        process.execPath,
-        [join("node_modules", "knip", "bin", "knip.js"), "--no-progress", "--cache"],
-      ],
-    ],
+    calls: [[process.execPath, [join("node_modules", "knip", "bin", "knip.js"), "--no-progress"]]],
     problems: [],
     gaps: [],
   });

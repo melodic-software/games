@@ -9,7 +9,6 @@ import {
 } from "./git-scripts-posix.ts";
 import { shellSingleQuote } from "./remote-exec.ts";
 
-// Why: fflush keeps each line in one pipe write so parallel probes cannot interleave.
 function buildPosixStatusSummaryAwk(dirtyPathLimit: number | undefined): string {
   const countDirty =
     dirtyPathLimit === undefined

@@ -67,7 +67,7 @@ function serverFor({ serve, ...request }: VisitRequest, cleanUp: AsyncDisposable
   return async (work) => {
     await using server = await startServer({ ...request, serve }, cleanUp);
     const errors = (await server.waitUntilReady()) ? await work(server.url) : [];
-    return [server.describeProblem() ?? [], errors].flat().map(server.withoutPort);
+    return [(await server.describeProblem()) ?? [], errors].flat().map(server.withoutPort);
   };
 }
 

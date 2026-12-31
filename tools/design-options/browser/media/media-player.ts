@@ -62,7 +62,6 @@ export function openPlayer({ clicked }: Given) {
   let waveSize: ResizeObserver | undefined;
   let openings = 0;
 
-  // Why: peaks resolve asynchronously, so bumping openings ignores stale loads after reopen/dispose.
   function forgetWave(): void {
     openings += 1;
     waveSize?.disconnect();
