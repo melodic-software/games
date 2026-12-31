@@ -210,6 +210,7 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
   let isDisconnected = false;
   let left = before;
   let hasShown = false;
+  let areLettersThere = !isOutermost;
   let theme: ReturnType<typeof openTheme> | undefined;
   let style: PageStyle | undefined;
 
@@ -333,7 +334,7 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
   });
 
   function show(hasNewCallouts = false): void {
-    if (!known || signal.aborted) {
+    if (!known || !areLettersThere || signal.aborted) {
       return;
     }
     const { sessionState, state } = known;
@@ -344,7 +345,7 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
     view = { ...shown, ...(active !== undefined && !isDisconnected && { tool: active }) };
     const mayPause = view.settings.now.pause === "on";
     holdWorld(mayPause && isBusy(view));
-    holdMotion(mayPause && view.tool !== undefined, isFirst);
+    holdMotion(mayPause && isBusy(view), isFirst);
     theme?.set(view.settings.now);
     pointing.show(view);
     marks.node.classList.toggle("marking", view.tool !== undefined);
@@ -472,7 +473,10 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
       signal,
     });
     if (isOutermost) {
-      void loadLetters(({ href }) => bytesOf(href));
+      void loadLetters(({ href }) => bytesOf(href)).then(() => {
+        areLettersThere = true;
+        show();
+      });
     }
     session.open(hear, signal);
     if (isOutermost) {
