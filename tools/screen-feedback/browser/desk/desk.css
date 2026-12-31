@@ -679,7 +679,7 @@
 .desk .settings-foot {
   flex-wrap: wrap;
   position: sticky;
-  bottom: calc(-1 * var(--space));
+  bottom: calc(-1 * var(--space) - 1px);
   z-index: 1;
   justify-content: space-between;
   margin: 0 calc(-1 * var(--space)) calc(-1 * var(--space));
