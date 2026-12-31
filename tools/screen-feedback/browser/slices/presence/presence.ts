@@ -28,7 +28,7 @@ function ageOf(minutes: number): string {
 const lastActive = (minutes: number): string =>
   minutes === 0 ? word("presence.activeNow") : word("presence.lastActive", { age: ageOf(minutes) });
 
-export const presence: PanelSlice = ({ session, drafts }) => {
+export const presence: PanelSlice<"used"> = ({ session, drafts }) => {
   const warn = warnOfLoss();
   const picture = make("span", { class: "presence-icon" });
   const head = make("span", {});

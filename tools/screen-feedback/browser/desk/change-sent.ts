@@ -22,7 +22,7 @@ export const keyToChange = (drafts: Desk["drafts"], item: Comment | Reply): HTML
     drafts.begin({ ...drafts.now(), item }),
   );
 export function keysOfSent(
-  { drafts, session, explain, focusPanel }: Desk,
+  { drafts, session, explain, focusPanel }: Desk<"withdraw">,
   { comment, unsent }: KnownComment,
   { item, box }: Said,
 ): HTMLElement | undefined {

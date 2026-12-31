@@ -28,7 +28,12 @@ interface Row {
   readonly lacks: readonly string[];
 }
 
-export const thread: PanelSlice = ({ openThread, session, drafts, isAnswered }) => {
+export const thread: PanelSlice<"goTo" | "hide"> = ({
+  openThread,
+  session,
+  drafts,
+  isAnswered,
+}) => {
   let hiddenComments: readonly string[] = [];
   const list = make("ul", {
     class: "threads",

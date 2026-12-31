@@ -28,7 +28,7 @@ interface Given {
   readonly host: HTMLElement;
   readonly finder: Finder;
   readonly own: OwnThings;
-  readonly session: DocumentSession;
+  readonly session: Pick<DocumentSession, "openComment" | "passMark" | "useTool">;
   readonly tools: readonly Tool[];
   readonly marksFrames: boolean;
   readonly commentAt: (point: Point) => string | undefined;

@@ -1,6 +1,6 @@
 import { newIdAlsoOnPlainHttp, newReply } from "../../core/annotation.ts";
 import { originOf } from "../../core/compose.ts";
-import type { FrameMark, MovedMark, SessionState } from "../../core/contracts.ts";
+import type { FrameMark, MovedMark, SessionState, WriteCalls } from "../../core/contracts.ts";
 import { contentOf } from "../../core/edit.ts";
 import type { Comment } from "../../core/generated/feedback-log.ts";
 import { newestSent, threadIdOf } from "../../core/log.ts";
@@ -35,7 +35,7 @@ interface Given extends Pick<Desk, "screen" | "isAnswered" | "settingsOfNoUse" |
   readonly files: Desk["fileLimits"];
   readonly root: ShadowRoot;
   readonly pictures: Pictures;
-  readonly session: DocumentSession;
+  readonly session: Desk["session"] & Pick<DocumentSession, keyof WriteCalls | "readFile">;
   readonly finder: Finder;
   readonly slices: readonly PanelSlice[];
   readonly nodeOfCallout: CalloutsOnPage["nodeOf"];

@@ -40,7 +40,12 @@ function valuesOf({ now, without }: Settings, rules: typeof allRules): Values {
   };
 }
 
-export const settings: PanelSlice = ({ screen, session, settingsOfNoUse, openWindow }) => {
+export const settings: PanelSlice<"set" | "useTool"> = ({
+  screen,
+  session,
+  settingsOfNoUse,
+  openWindow,
+}) => {
   const rules = allRules.filter(([name]) => !settingsOfNoUse.includes(name));
   const list = make("div", { class: "settings-list" });
   const help = make("p", { class: "settings-help", role: "status" });

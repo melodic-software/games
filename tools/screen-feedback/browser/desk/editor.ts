@@ -35,7 +35,7 @@ interface Around {
   readonly nodeOfCallout: CalloutsOnPage["nodeOf"];
 }
 
-export function openEditor(desk: Desk, { panel, nodeOfCallout }: Around) {
+export function openEditor(desk: Desk<"useTool" | "withdraw">, { panel, nodeOfCallout }: Around) {
   const { drafts } = desk;
   const field = wordsField(desk, {
     name: word("editor.comment"),

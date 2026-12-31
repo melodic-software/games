@@ -12,7 +12,7 @@ import {
   withoutMarks,
   withoutStep,
 } from "../../core/compose.ts";
-import type { FrameMark, MovedMark, Where } from "../../core/contracts.ts";
+import type { FrameMark, MovedMark, Where, WriteCalls } from "../../core/contracts.ts";
 import { withDetailsBefore, withSameLeftOut } from "../../core/details.ts";
 import { contentOf, type Edit } from "../../core/edit.ts";
 import {
@@ -33,7 +33,7 @@ import { word } from "../strings.ts";
 import type { Pictures } from "./pictures.ts";
 
 interface Given {
-  readonly session: DocumentSession;
+  readonly session: Pick<DocumentSession, keyof WriteCalls>;
   readonly pictures: Pictures;
   readonly kept: (id: string) => Comment | Reply | undefined;
   readonly sent: (item: Comment | Reply) => Comment | Reply | undefined;
