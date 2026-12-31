@@ -1,6 +1,6 @@
 import { cap, countBadge, make, say } from "@melodic-software/design-system";
 
-import { newComment, newId } from "#core/annotation.ts";
+import { newComment, newIdAlsoOnPlainHttp } from "#core/annotation.ts";
 import type { Comment, Reply } from "#core/generated/feedback-log.ts";
 import { threadIdOf } from "#core/log.ts";
 import { Refused } from "#core/refused.ts";
@@ -61,7 +61,7 @@ export const send: PanelSlice = ({ drafts, explain, focusPanel }) => {
     }
     const thread = threadIdOf(reply);
     const source = pages.find(({ comment }) => comment === thread)?.page ?? addressHere();
-    const start = newComment({ type: "SpecificResource", id: newId(), source });
+    const start = newComment({ type: "SpecificResource", id: newIdAlsoOnPlainHttp(), source });
     const item = withWords(start, wordsOf(open?.id === reply.id ? open : reply));
     drafts.begin({ item });
     if (await drafts.areKept(item.id)) {

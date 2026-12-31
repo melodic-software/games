@@ -5,7 +5,7 @@ import { test } from "node:test";
 import { findNewestChromium } from "@melodic-software/browser-launcher/newest-chromium.ts";
 import type { Page } from "playwright-core";
 
-import { newId, newReply } from "../core/annotation.ts";
+import { newIdAlsoOnPlainHttp, newReply } from "../core/annotation.ts";
 import type { Fact } from "../core/generated/feedback-log.ts";
 import { limits } from "../core/limits.ts";
 import { withWords } from "../core/words.ts";
@@ -446,7 +446,9 @@ test(
   inBrowser,
   async () => {
     await using cleanUp = new AsyncDisposableStack();
-    const loop = await openLoop(cleanUp, [withWords(newReply(newId()), "Half a reply")]);
+    const loop = await openLoop(cleanUp, [
+      withWords(newReply(newIdAlsoOnPlainHttp()), "Half a reply"),
+    ]);
     const page = await loop.open("/page");
     const person = await personAt(page);
     await person.sees('"Half a reply"');
@@ -491,7 +493,10 @@ test("a comment that is withdrawn takes no reply", inBrowser, async () => {
   };
   writeLog(after, [
     ...facts,
-    { type: "sent", batch: { ...batch, id: newId(), created, first: withdrawal } } as Fact,
+    {
+      type: "sent",
+      batch: { ...batch, id: newIdAlsoOnPlainHttp(), created, first: withdrawal },
+    } as Fact,
   ]);
   await loop.ask({ word: "import", from: after });
 

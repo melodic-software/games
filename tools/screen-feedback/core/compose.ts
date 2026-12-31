@@ -1,4 +1,4 @@
-import { newComment, newId } from "./annotation.ts";
+import { newComment, newIdAlsoOnPlainHttp } from "./annotation.ts";
 import type {
   Comment,
   Goal,
@@ -63,7 +63,9 @@ export function withoutLastMark(comment: Comment): Comment {
   const { source } = comment.target[0];
   return {
     ...comment,
-    target: first ? [first, ...others] : [{ type: "SpecificResource", id: newId(), source }],
+    target: first
+      ? [first, ...others]
+      : [{ type: "SpecificResource", id: newIdAlsoOnPlainHttp(), source }],
     body: comment.body.filter((one) => !("sf:at" in one) || one["sf:at"] !== last?.id),
   };
 }

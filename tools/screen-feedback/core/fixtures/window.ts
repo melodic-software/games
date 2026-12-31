@@ -9,8 +9,9 @@ import { shownAfter } from "../session-state.ts";
 
 export async function openWithOneTab(storage: Storage) {
   const settings = openSettings(memorySettings());
-  const { openTab, agent } = await openSession(storage, settings);
-  return { openTab, agent, settings, person: whoSeesAll(openTab()) };
+  const session = await openSession(storage, settings);
+  const openTab = (closed = new AbortController().signal): PersonSession => session.openTab(closed);
+  return { openTab, agent: session.agent, settings, person: whoSeesAll(openTab()) };
 }
 
 function whoSeesAll(tab: PersonSession) {

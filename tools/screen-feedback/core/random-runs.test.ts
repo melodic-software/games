@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import test, { mock } from "node:test";
 
 import * as fc from "fast-check";
 
@@ -7,7 +7,7 @@ import type { AgentSession, SessionState, Storage, Stored } from "./contracts.ts
 import { comment, reply } from "./fixtures/conversation.ts";
 import { openWithOneTab, type Person, windowIn } from "./fixtures/window.ts";
 import type { Comment, Fact, Reply } from "./generated/feedback-log.ts";
-import { emptyState, isSent, merge, type State, statusOf, threadIdOf } from "./log.ts";
+import { emptyState, isSent, merge, newestOf, type State, statusOf, threadIdOf } from "./log.ts";
 import { memoryStorage } from "./memory-storage.ts";
 import type { WaitingBatch } from "./query.ts";
 import { Refused } from "./refused.ts";
@@ -66,6 +66,8 @@ const pictureOf = (state: State): unknown[] =>
     ])
     .toSorted(([one], [other]) => String(one).localeCompare(String(other)));
 
+const aSecondPasses = (): void => mock.timers.tick(1000);
+
 async function waitingFor(agent: AgentSession): Promise<readonly WaitingBatch[]> {
   const heard = await agent.listen(AbortSignal.abort());
   return heard.type === "batches" ? heard.batches : [];
@@ -76,6 +78,7 @@ class Run {
   readonly #random = (below: number): number => (this.#choices.shift() ?? 0) % below;
   readonly #storage = memoryStorage();
   readonly #inbox = new Map<string, Item>();
+  readonly #acknowledged = new Set<string>();
   #copies: (readonly Fact[])[] = [[]];
   readonly #possibleWords = new Map<string, readonly string[]>();
   #session: Session | undefined;
@@ -84,6 +87,7 @@ class Run {
 
   async play(turns: Turns): Promise<void> {
     for (const turn of turns) {
+      aSecondPasses();
       this.#choices = [...turn];
       try {
         if (!this.#session) {
@@ -160,6 +164,7 @@ class Run {
     for (const item of cleared) {
       this.#possibleWords.set(item.id, [wordsOf(item), ""]);
     }
+    this.#acknowledged.clear();
     await person.clear();
     for (const { id } of cleared) {
       this.#possibleWords.set(id, [""]);
@@ -167,6 +172,7 @@ class Run {
   }
 
   async #changedInACopy(facts: readonly Fact[]): Promise<readonly Fact[]> {
+    aSecondPasses();
     const { person, agent } = await openWithOneTab(memoryStorage());
     await agent.import(facts);
     for (const sent of threadsIn({ facts }).filter((one) => statusOf(one) !== "withdrawn")) {
@@ -174,6 +180,7 @@ class Run {
       await person.keep({ ...sent.comment, body: comment(0, `words ${this.#written}`).body });
       await person.send([sent.comment.id]);
     }
+    aSecondPasses();
     return (await agent.read()).facts;
   }
 
@@ -224,6 +231,15 @@ class Run {
     return thread ? { ...replied, target: [thread.comment.id] } : comment(this.#written, words);
   }
 
+  async #receive(agent: AgentSession) {
+    const batches = await waitingFor(agent);
+    for (const { id, items } of batches) {
+      assert.ok(!this.#acknowledged.has(id), `${id} arrives again`);
+      this.#take(id, items);
+    }
+    return batches;
+  }
+
   async #agentTurn({ agent }: Session): Promise<void> {
     const copying = this.#random(6);
     if (copying === 1) {
@@ -232,10 +248,10 @@ class Run {
     } else if (copying === 2) {
       await this.#readInCopy(agent);
     }
-    for (const { id, items } of await waitingFor(agent)) {
-      this.#take(id, items);
+    for (const { id } of await this.#receive(agent)) {
       if (this.#random(3) > 0) {
         await agent.acknowledge(id);
+        this.#acknowledged.add(id);
       }
     }
     const open = threadsIn(await agent.read()).find((thread) => statusOf(thread) === "read");
@@ -286,10 +302,13 @@ class Run {
     const [before, both] = [merge(emptyState, here), merge(emptyState, [...here, ...there])];
     assert.deepEqual(pictureOf(merge(emptyState, [...there, ...here])), pictureOf(both));
     assert.equal(merge(both, [...there, ...here]), both, "reading it again changes nothing");
-    const known = merge(emptyState, there).batches;
+    const sentAt = (one: State, batch: string): string => one.batches.get(batch)?.created ?? "";
+    const answered = merge(emptyState, there);
+    const lastAnswered = newestOf([...answered.batches.keys()].map((id) => sentAt(answered, id)));
     for (const [id, thread] of before.threads) {
       const isNewer = thread.messages.some(
-        (one) => one.by === "person" && !isWithdrawn(one.item) && !known.has(one.batch),
+        (one) =>
+          one.by === "person" && !isWithdrawn(one.item) && sentAt(before, one.batch) > lastAnswered,
       );
       if (isNewer && ["sent", "read"].includes(statusOf(thread))) {
         const status = statusOf(both.threads.get(id) ?? assert.fail());
@@ -317,9 +336,7 @@ class Run {
     const state = merge(emptyState, facts);
     assert.ok(!unsent.some((item) => isSent(state, item)), "what was sent is not shown as unsent");
     await this.#send(person, windowIn(person)());
-    for (const { id, items } of await waitingFor(agent)) {
-      this.#take(id, items);
-    }
+    await this.#receive(agent);
     const arrived = [...this.#inbox.values()];
     const versions = arrived.map(({ id, created, modified = created }) => `${id} ${modified}`);
     assert.equal(new Set(versions).size, versions.length, "nothing arrives twice");
@@ -331,7 +348,9 @@ class Run {
 const choices = fc.array(fc.nat(23), { minLength: 9, maxLength: 9 });
 const turns = fc.array(choices, { maxLength: 20, size: "max" });
 
-test("in random runs that end between any two steps, nothing is lost or arrives twice", async () => {
+test("in random runs that end between any two steps, nothing is lost or arrives twice", async (t) => {
+  mock.timers.enable({ apis: ["Date"], now: Date.now() });
+  t.after(() => mock.timers.reset());
   await fc.assert(
     fc.asyncProperty(turns, turns, async (first, later) => {
       const run = new Run();
