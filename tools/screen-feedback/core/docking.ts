@@ -19,10 +19,17 @@ const nearEndOfEdge = 130;
 const nearPlace = 56;
 const beginsAfter = 4;
 const leavesSideAfter = 24;
+const leavesPanelAfter = 12;
 const comesLooseBy = 48;
 
+const holdsUntil = (from: Place): number => {
+  if (from === "panel") {
+    return leavesPanelAfter;
+  }
+  return isSide(from) ? leavesSideAfter : beginsAfter;
+};
 export const beginsDrag = (from: Place, by: Point): boolean =>
-  Math.hypot(by.x, by.y) > (isSide(from) ? leavesSideAfter : beginsAfter);
+  Math.hypot(by.x, by.y) > holdsUntil(from);
 
 function distancesFromEdges({ x, y }: Point, room: Box) {
   return {
@@ -41,8 +48,14 @@ export interface Drag {
   readonly box: Box;
   readonly room: Box;
   readonly places: readonly Place[];
+  readonly panel?: Box | undefined;
 }
-export function landing({ hand, box, room, places }: Drag): Place {
+const holds = ({ x, y, width, height }: Box, hand: Point): boolean =>
+  hand.x >= x && hand.x <= x + width && hand.y >= y && hand.y <= y + height;
+export function landing({ hand, box, room, places, panel }: Drag): Place {
+  if (panel && holds(panel, hand)) {
+    return "panel";
+  }
   const away = distancesFromEdges(hand, room);
   const endAcross = Math.min(nearEndOfEdge, room.width / 4);
   const endDown = Math.min(nearEndOfEdge, room.height / 4);
@@ -88,6 +101,8 @@ export const keptInside = (at: Point, { width, height }: Box, room: Box): Point 
   x: Math.max(room.x, Math.min(at.x, room.x + room.width - width)),
   y: Math.max(room.y, Math.min(at.y, room.y + room.height - height)),
 });
+
+export const isBound = (place: Place): boolean => isSide(place) || place === "panel";
 
 export interface Edge {
   readonly across: -1 | 0 | 1;

@@ -16,6 +16,8 @@
   "dock.right": "Right side",
   "dock.bottom": "Bottom side",
   "dock.mark": "At the mark",
+  "dock.panel": "In the panel",
+  "dock.own": "In a window of its own",
   "dock.loose": "Loose",
   "launcher.loading": "Loading",
   "launcher.again": "Try again",

@@ -119,7 +119,7 @@ type Font = Own2 | Page3;
 type Own2 = "own";
 type Page3 = "page";
 /**
- * Docked in a corner or at a side, beside the mark, or loose.
+ * Docked in a corner or at a side, beside the mark, in the panel, or loose.
  */
 type Place =
   | BottomRight
@@ -129,6 +129,7 @@ type Place =
   | LeftSide
   | RightSide
   | BottomSide
+  | InThePanel
   | AtTheMark
   | Loose;
 type BottomRight = "bottom-right";
@@ -138,6 +139,7 @@ type TopLeft = "top-left";
 type LeftSide = "left";
 type RightSide = "right";
 type BottomSide = "bottom";
+type InThePanel = "panel";
 type AtTheMark = "mark";
 type Loose = "loose";
 /**
@@ -151,6 +153,7 @@ type LastPlace =
   | LeftSide1
   | RightSide1
   | BottomSide1
+  | InThePanel1
   | AtTheMark1;
 type BottomRight1 = "bottom-right";
 type BottomLeft1 = "bottom-left";
@@ -159,6 +162,7 @@ type TopLeft1 = "top-left";
 type LeftSide1 = "left";
 type RightSide1 = "right";
 type BottomSide1 = "bottom";
+type InThePanel1 = "panel";
 type AtTheMark1 = "mark";
 /**
  * Of a loose window.

@@ -21,8 +21,8 @@ import {
 } from "../slice.ts";
 import { lookAt, whereIs } from "../surface/look-at.ts";
 import type { Finder } from "../surface/resolve.ts";
+import { openConversation } from "./conversation.ts";
 import { openDrafts } from "./drafts.ts";
-import { openEditor } from "./editor.ts";
 import { keepPageWhenFilesDrop, openFiles } from "./files.ts";
 import type { KeptFocus } from "./keep-focus.ts";
 import { openLateWords } from "./late-words.ts";
@@ -105,11 +105,13 @@ export function openDesk({
     fileLimits,
     ...(pictureGaps !== undefined && { pictureGaps }),
   };
+  const keepPlacement: Parameters<typeof openPanel>[1] = (window, change) =>
+    void session.set(`windows.${window}`, change).catch(() => undefined);
   const panel = openPanel(
     slices.flatMap((slice) => slice(desk)),
-    (window, change) => void session.set(`windows.${window}`, change).catch(() => undefined),
+    keepPlacement,
   );
-  const editor = openEditor(desk, { panel: panel.node, nodeOfCallout });
+  const editor = openConversation(desk, { root, panel, nodeOfCallout, keepPlacement });
   const late = openLateWords((last, words) => {
     const isGone = view && contentOf(newestSent(view.state, last.item)) === contentOf(last.item);
     const item = isGone ? newReply(threadIdOf(last.item)) : last.item;
@@ -185,7 +187,8 @@ export function openDesk({
   }
   function hasLostItsField(): boolean {
     const { activeElement: at } = root;
-    return at !== null && !(at.localName === "textarea" && panel.node.contains(at));
+    const isElsewhere = at?.localName === "textarea" && !editor.node.contains(at);
+    return at !== null && !(isElsewhere && panel.node.contains(at));
   }
   function draw(now: View): void {
     if (choosing && drafts.waitsFor() !== "area") {
@@ -201,11 +204,18 @@ export function openDesk({
       late.waitFor(last);
     }
     panel.show(now, isMarkingBeside(now));
+    panel.holdOpen(isWritingInPanel() && !isJoining(now));
     panel.node.toggleAttribute("data-aside", drafts.waitsFor() === "area");
     editor.show(now);
   }
-  const isMarkingBeside = ({ tool, settings: { now } }: View): boolean =>
-    tool !== undefined && now.whileMarking === "aside" && !(written && isAboutPage(written));
+  const isJoining = ({ tool }: View): boolean => tool !== undefined && drafts.waitsFor() === "mark";
+  const isWritingInPanel = (): boolean =>
+    written !== undefined && !isAboutPage(written) && editor.isInPanel();
+  const isMarkingBeside = (now: View): boolean =>
+    now.tool !== undefined &&
+    now.settings.now.whileMarking === "aside" &&
+    !(written && isAboutPage(written)) &&
+    (isJoining(now) || !isWritingInPanel());
   function followChoice({ tool }: View): void {
     if (choosing?.isOn && tool === undefined) {
       stopChoosing();
@@ -216,7 +226,8 @@ export function openDesk({
   return {
     show(next: View): void {
       if (!view) {
-        root.append(panel.node, panel.signs, editor.node, late.node);
+        root.append(panel.node, panel.signs, late.node);
+        editor.enter();
       }
       const { isDisconnected: wasDisconnected, tool: toolBefore } = view ?? {};
       view = next;

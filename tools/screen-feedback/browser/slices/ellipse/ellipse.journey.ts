@@ -14,6 +14,7 @@ export const ellipseJourney: Journey = {
   async go({ page, person, place, run }) {
     const { mouse, keyboard } = page;
     const { x, y } = await place.thing(page);
+    await run(["set", "windows.conversation.place", "mark"]);
     const goTo = ([right, down]: Offset): Promise<void> => mouse.move(x + right, y + down);
     async function drag(from: Offset, to: Offset): Promise<void> {
       await goTo(from);

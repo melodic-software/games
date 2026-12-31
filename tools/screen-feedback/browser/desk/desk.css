@@ -166,8 +166,7 @@
   outline-offset: -1px;
 }
 .desk,
-.editor {
-  position: absolute;
+.editor.docked {
   z-index: 1;
   display: grid;
   gap: var(--space);
@@ -175,6 +174,15 @@
   border-radius: var(--round-panel, calc(0.5 * var(--u)));
   box-shadow: var(--afloat);
   overflow: hidden auto;
+}
+.editor {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space);
+  min-height: 0;
+}
+.editor > * {
+  flex: none;
 }
 .desk {
   display: flex;
@@ -563,9 +571,16 @@
   overflow: hidden;
   clip-path: inset(50%);
 }
-.editor {
+.editor.docked {
+  --first-width: 23;
   z-index: 2;
-  width: min(calc(23 * var(--u)), 100vw - 16px);
+}
+.foldable:has(> .editor:not([hidden])) {
+  display: flex;
+  flex-direction: column;
+}
+.foldable:has(> .editor:not([hidden])) > :not(.editor, .behind-key) {
+  display: none;
 }
 [data-aside],
 [data-aside] * {
@@ -585,8 +600,6 @@
   }
 }
 .editor h2 {
-  cursor: move;
-  touch-action: none;
   flex: 1;
   min-width: 0;
   overflow: hidden;
@@ -625,12 +638,15 @@
 .said {
   display: grid;
   gap: var(--space-near);
-  max-height: 30vh;
   padding: 0;
   list-style: none;
   font-size: var(--body);
   overflow: auto;
   overflow-wrap: anywhere;
+}
+.editor > .said {
+  flex: 0 1 auto;
+  min-height: 4.5em;
 }
 .said b {
   margin-right: var(--space-near);
@@ -662,17 +678,8 @@
     border-radius: var(--round-panel, calc(0.5 * var(--u))) var(--round-panel, calc(0.5 * var(--u)))
       0 0;
   }
-  .desk:has(~ .editor:not([hidden])) {
-    max-height: 42vh;
-  }
   .desk:has(.behind-key:not([hidden])) {
     max-height: calc(100vh - 24px);
-  }
-  .desk:has(.behind-key:not([hidden])) ~ .editor {
-    visibility: hidden;
-  }
-  .desk:has(~ .editor:not([hidden])) .writing-line button {
-    display: none;
   }
 }
 .settings {

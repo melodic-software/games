@@ -1,5 +1,6 @@
 import { make, setLatched } from "@melodic-software/design-system";
 
+import { corners, type Place, sides } from "../../core/docking.ts";
 import type { WindowPlacement } from "../../core/generated/feedback-settings.ts";
 import { openDock } from "../dock/dock.ts";
 import { placeKey } from "../dock/place-key.ts";
@@ -9,6 +10,8 @@ import { word } from "../strings.ts";
 import { toolRow } from "./tool-row.ts";
 
 const name = "panel";
+const places: readonly Place[] = [...corners, ...sides, "loose"];
+const offers = (): readonly Place[] => places;
 
 export function openPanel(
   parts: readonly Contribution[],
@@ -25,7 +28,7 @@ export function openPanel(
   const fold = quietKey({ words: "", icon: "down", name: word("panel.fold") }, () =>
     dock.fold(!dock.isFolded()),
   );
-  const place = placeKey({ at: () => dock.at(), goTo: (next) => dock.goTo(next) });
+  const place = placeKey({ at: () => dock.at(), goTo: (next) => dock.goTo(next), offers });
   const handle = make(
     "div",
     { class: "name grip", title: word("panel.move") },
@@ -85,6 +88,7 @@ export function openPanel(
       }
     }
   }
+  let isHeldOpen = false;
   function nameKeys(isFolded: boolean): void {
     fold.ariaExpanded = String(!isFolded);
     fold.ariaLabel = word(isFolded ? "panel.unfold" : "panel.fold");
@@ -93,6 +97,8 @@ export function openPanel(
   const dock = openDock({
     node,
     handle,
+    offers,
+    start: "bottom-right",
     keep: (change) => keepPlacement(name, change),
     dressed({ place: at, isFolded, isAtFoot }) {
       nameKeys(isFolded);
@@ -104,7 +110,18 @@ export function openPanel(
   });
   return {
     node,
+    seat: foldable,
     signs: dock.signs,
+    at: dock.at,
+    holdOpen(isHeld: boolean): void {
+      if (isHeld !== isHeldOpen) {
+        isHeldOpen = isHeld;
+        if (isHeld) {
+          openWindow();
+        }
+        dock.unfoldForNow(isHeld);
+      }
+    },
     openWindow,
     unfold: (): void => dock.unfoldForNow(true),
     startAt: dock.startAt,

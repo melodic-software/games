@@ -277,7 +277,7 @@
         "properties": {
           "place": {
             "title": "Place",
-            "description": "Docked in a corner or at a side, beside the mark, or loose.",
+            "description": "Docked in a corner or at a side, beside the mark, in the panel, or loose.",
             "oneOf": [
               {
                 "const": "bottom-right",
@@ -306,6 +306,10 @@
               {
                 "const": "bottom",
                 "title": "Bottom side"
+              },
+              {
+                "const": "panel",
+                "title": "In the panel"
               },
               {
                 "const": "mark",
@@ -348,6 +352,10 @@
               {
                 "const": "bottom",
                 "title": "Bottom side"
+              },
+              {
+                "const": "panel",
+                "title": "In the panel"
               },
               {
                 "const": "mark",

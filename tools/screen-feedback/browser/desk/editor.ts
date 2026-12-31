@@ -1,11 +1,4 @@
-import {
-  clamp,
-  followDrag,
-  make,
-  placeBeside,
-  say,
-  windowBox,
-} from "@melodic-software/design-system";
+import { make, placeBeside, say, windowBox } from "@melodic-software/design-system";
 import { smallFile } from "@melodic-software/message-composer";
 
 import { attachmentsOf } from "../../core/files.ts";
@@ -31,9 +24,13 @@ const roomBesidePin = 10;
 interface Around {
   readonly panel: HTMLElement;
   readonly nodeOfCallout: CalloutsOnPage["nodeOf"];
+  readonly windowKeys: readonly HTMLElement[];
 }
 
-export function openEditor(desk: Desk<"useTool" | "withdraw">, { panel, nodeOfCallout }: Around) {
+export function openEditor(
+  desk: Desk<"useTool" | "withdraw">,
+  { panel, nodeOfCallout, windowKeys }: Around,
+) {
   const { drafts } = desk;
   const field = wordsField(desk, {
     name: word("editor.comment"),
@@ -73,15 +70,17 @@ export function openEditor(desk: Desk<"useTool" | "withdraw">, { panel, nodeOfCa
   const title = make("h2", {});
   const answers = make("p", { class: "answers" });
   const said = make("ol", { class: "said" });
+  const handle = make("div", { class: "name grip" }, number, title);
+  handle.addEventListener("mousedown", (event) => event.preventDefault());
   const node = make(
     "section",
-    { class: "editor panel takes-hands", role: "dialog", hidden: true },
+    { class: "editor", role: "dialog", hidden: true },
     make(
       "header",
       {},
-      number,
-      title,
+      handle,
       drop,
+      ...windowKeys,
       quietKey({ words: "", icon: "close", name: word("editor.close") }, drafts.dismiss),
     ),
     answers,
@@ -112,23 +111,6 @@ export function openEditor(desk: Desk<"useTool" | "withdraw">, { panel, nodeOfCa
   let drawn = "";
   const newSize = new ResizeObserver(() => place());
   const newPlace = new MutationObserver(() => place());
-  let putByPerson: { left: number; top: number } | undefined;
-  let lastDown = 0;
-  followDrag(title, {
-    take(event) {
-      lastDown = event.clientY;
-      const { left, top } = node.getBoundingClientRect();
-      putByPerson = { left, top };
-    },
-    move(right, { clientY }) {
-      const { left, top } = node.getBoundingClientRect();
-      putByPerson = { left: left + right, top: top + clientY - lastDown };
-      lastDown = clientY;
-      place();
-    },
-    release: () => undefined,
-  });
-  title.addEventListener("mousedown", (event) => event.preventDefault());
 
   function answeredHere() {
     const { item } = drafts.now() ?? {};
@@ -139,21 +121,8 @@ export function openEditor(desk: Desk<"useTool" | "withdraw">, { panel, nodeOfCa
           .filter(({ width }) => width > 0)
       : [];
   }
-  function putAt({ left, top }: { readonly left: number; readonly top: number }): void {
-    const [mostLeft, mostTop] = [
-      innerWidth - node.offsetWidth - gap,
-      innerHeight - node.offsetHeight - gap,
-    ];
-    node.style.maxHeight = `${innerHeight - 2 * gap}px`;
-    node.style.left = `${Math.round(clamp(left, gap, Math.max(gap, mostLeft)))}px`;
-    node.style.top = `${Math.round(clamp(top, gap, Math.max(gap, mostTop)))}px`;
-  }
   function place(): void {
-    if (node.hidden) {
-      return;
-    }
-    if (putByPerson) {
-      putAt(putByPerson);
+    if (node.hidden || node.dataset.place !== "mark") {
       return;
     }
     const { box, arrow, number: pin } = drafts.now()?.where ?? {};
@@ -262,7 +231,6 @@ export function openEditor(desk: Desk<"useTool" | "withdraw">, { panel, nodeOfCa
       newPlace.observe(panel, { attributeFilter: ["style", "data-place"] });
       addEventListener("resize", place);
     } else {
-      putByPerson = undefined;
       stop();
     }
     field.show();
@@ -270,7 +238,7 @@ export function openEditor(desk: Desk<"useTool" | "withdraw">, { panel, nodeOfCa
     details.show();
     place();
   }
-  return { node, show, place, focus: () => field.box.focus(), stop };
+  return { node, handle, show, place, focus: () => field.box.focus(), stop };
 }
 
 const sidesOf = ({ x, y, width, height }: Box) => ({

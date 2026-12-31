@@ -50,6 +50,15 @@ test("a window that is near its corner falls into it, wherever the hand is", () 
   assert.equal(landsAt(hand, { ...nearTopRight, y: 12 + 50 }), "loose");
 });
 
+test("over the panel the hand means the panel, also where a corner is near", () => {
+  const panel = { x: 968, y: 488, ...size };
+  const lands = (hand: Point): Place => landing({ hand, box: middle, room, places: docks, panel });
+  assert.equal(lands({ x: 1275, y: 600 }), "panel");
+  assert.equal(lands({ x: 1275, y: 300 }), "right");
+  assert.equal(beginsDrag("panel", { x: 12, y: 0 }), false);
+  assert.equal(beginsDrag("panel", { x: 13, y: 0 }), true);
+});
+
 test("nothing lands at a place that is not offered", async () => {
   const point = fc.record({ x: fc.integer({ max: 1300 }), y: fc.integer({ max: 820 }) });
   await fc.assert(
