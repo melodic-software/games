@@ -90,10 +90,7 @@ export async function keepSignIns(given: Given, cleanUp: AsyncDisposableStack): 
       return;
     }
     const kept = readSnapshot(folder, place, tell) ?? nothing;
-    const next = withChanges(kept, before, now);
-    if (!isSame(next, kept)) {
-      writeSnapshot(folder, place, JSON.stringify(next));
-    }
+    writeSnapshot(folder, place, JSON.stringify(withChanges(kept, before, now)));
     known.set(place, now);
   }
 

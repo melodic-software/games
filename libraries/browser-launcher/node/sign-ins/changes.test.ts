@@ -24,8 +24,12 @@ const cookies = (...all: ReturnType<typeof cookie>[]): Snapshot => ({ cookies: a
 
 test("only what changed in a window reaches the kept cookies", () => {
   const kept = cookies(cookie("user", "someone"), cookie("visit", "1"), cookie("old", "1"));
-  const before = cookies(cookie("visit", "1"), cookie("old", "1"));
-  const now = cookies(cookie("visit", "2"), cookie("visit", "3", "/shop"));
+  const before = cookies(cookie("user", "nobody"), cookie("visit", "1"), cookie("old", "1"));
+  const now = cookies(
+    cookie("user", "nobody"),
+    cookie("visit", "2"),
+    cookie("visit", "3", "/shop"),
+  );
   assert.deepEqual(
     withChanges(kept, before, now),
     cookies(cookie("user", "someone"), cookie("visit", "2"), cookie("visit", "3", "/shop")),

@@ -24,7 +24,7 @@ mkdirSync(join(state, ".git"));
 const folder = folderOfPerson();
 const interrupted = "0b8f6c1e-6d0f-4c55-9a53-0f4a2f9a3c11";
 const above = ["a.test", "https://a.test"];
-const others = ["https://b.test:8443", "nota.www.test"];
+const others = ["https://b.test:8443", "notwww.a.test"];
 
 function keep(): void {
   const named = ["www.a.test", "https://www.a.test", "http://x.www.a.test:81"];

@@ -40,6 +40,17 @@ function cookiesFor(url: string): string[] {
       return [];
   }
 }
+function scriptFor(url: string): string {
+  switch (url) {
+    case "/popup":
+      return "localStorage.setItem('token', 'popup'); close();";
+    case "/database":
+      return `const opening = indexedDB.open("auth");
+        opening.onupgradeneeded = () => opening.result.createObjectStore("plain").put("popup", "id");`;
+    default:
+      return "";
+  }
+}
 const requests: string[] = [];
 const server = createServer(({ url = "", headers }, response) => {
   requests.push(`${headers.host}${url}`);
@@ -50,9 +61,9 @@ const server = createServer(({ url = "", headers }, response) => {
     return;
   }
   const seen = JSON.stringify(headers.cookie ?? "");
-  const closing = url === "/popup" ? "localStorage.setItem('token', 'popup'); close();" : "";
+  const atOnce = scriptFor(url);
   response.end(
-    `<script>atStart = { cookies: ${seen}, token: localStorage.getItem("token") }; ${closing}</script>`,
+    `<script>atStart = { cookies: ${seen}, token: localStorage.getItem("token") }; ${atOnce}</script>`,
   );
 });
 before(() => new Promise<void>((listening) => server.listen(0, "127.0.0.1", listening)));
@@ -68,7 +79,11 @@ interface Opened {
   readonly kill: () => Promise<void>;
 }
 
-async function openWindow(folder: string, cleanUp: AsyncDisposableStack): Promise<Opened> {
+async function openWindow(
+  folder: string,
+  cleanUp: AsyncDisposableStack,
+  prepare: (page: Page) => Promise<void> = async () => undefined,
+): Promise<Opened> {
   const { port } = server.address() as AddressInfo;
   const args = [
     `--host-resolver-rules=MAP *.test 127.0.0.1:${port}`,
@@ -77,6 +92,7 @@ async function openWindow(folder: string, cleanUp: AsyncDisposableStack): Promis
   const browser = await startLocalProfile({ args }, cleanUp);
   const context = browser.contexts()[0] as BrowserContext;
   const told: string[] = [];
+  await prepare(context.pages()[0] as Page);
   await keepSignIns({ context, folder, tell: (problem) => void told.push(problem) }, cleanUp);
   return { context, told, page: context.pages()[0] as Page, kill: () => browser.close() };
 }
@@ -379,13 +395,27 @@ test("a page waits for the storage of its site, also in a new tab or sent there 
   }
 });
 
-test("a popup that stores something and closes at once is kept", { skip }, async () => {
+test("what a page stored before anybody watched is kept too", { skip }, async () => {
+  await using cleanUp = new AsyncDisposableStack();
+  const folder = newFolder();
+  await openWindow(folder, cleanUp, async (page) => {
+    await page.goto(site);
+    await storeUser(page, "someone");
+  });
+  await until(() => keeps(folder, '"token"', '"id","someone"'));
+});
+
+test("what a popup stores at its very start is kept, also when it closes at once", {
+  skip,
+}, async () => {
   await using cleanUp = new AsyncDisposableStack();
   const folder = newFolder();
   const { page } = await openWindow(folder, cleanUp);
   await page.goto(site);
   await page.evaluate((address) => void window.open(address), `${other}/popup`);
-  await until(() => whatIsKept(folder).includes("popup"));
+  await until(() => keeps(folder, '"token"', "popup"));
+  await page.evaluate((address) => void window.open(address), "http://three.test/database");
+  await until(() => keeps(folder, "three.test", '"auth"'));
 });
 
 test("databases of more than 5 MB go, the rest of the site stays, and the person hears of it once", {
