@@ -104,9 +104,10 @@ export async function placedOnPage(
     scale: (outer.scale * (right - left)) / windowWidth,
   };
 }
-export const whereFrom = (place: Placed, { box, arrow }: Where): Where => ({
+export const whereFrom = (place: Placed, { box, arrow, number }: Where): Where => ({
   box: boxFrom(place, box),
   ...(arrow && { arrow: boxFrom(place, arrow) }),
+  ...(number && { number: boxFrom(place, number) }),
 });
 const boxFrom = ({ x, y, scale }: Placed, box: Box): Box => ({
   x: x + box.x * scale,

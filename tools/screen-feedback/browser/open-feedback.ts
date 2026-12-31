@@ -96,7 +96,14 @@ function stand(before: LeftBehind | undefined, over: AbortController): void {
   const holdWorld = pageWorld(NAMES.world);
   const host = openHost(signal, removed);
   const finder = openFinder();
-  const pointing = openPointer({ host: host.host, finder, session, tools, signal });
+  const pointing = openPointer({
+    host: host.host,
+    finder,
+    session,
+    tools,
+    commentAt: (point) => marks.commentAt(point),
+    signal,
+  });
   const marks = markLayer({
     host: host.host,
     finder,
@@ -109,6 +116,7 @@ function stand(before: LeftBehind | undefined, over: AbortController): void {
       ),
     moved: isOutermost ? moveEditor : latestOnly(passMoved),
     frameMoved: session.passFrameMoved,
+    opened: session.openComment,
   });
   const pictures = openPictures({ session, host: host.host, signal });
   let known: Known | undefined;
@@ -127,8 +135,7 @@ function stand(before: LeftBehind | undefined, over: AbortController): void {
     pointing.noteKey(event);
     return marks.handles.noteKey(event);
   }
-  const letsGo = (event: Event): boolean =>
-    pointing.isDrawing(event) || (desk?.letsGo(event) ?? false);
+  const letsGo = (event: Event): boolean => pointing.takes(event) || (desk?.letsGo(event) ?? false);
   const { isLeaving } = buildWall({
     ...host,
     door,
@@ -190,7 +197,7 @@ function stand(before: LeftBehind | undefined, over: AbortController): void {
     if (desk?.drafts.waitsFor()) {
       desk.stopWaiting();
     } else if (desk?.drafts.now()) {
-      void desk.drafts.close();
+      desk.drafts.dismiss();
     } else {
       session.useTool(undefined);
     }
@@ -227,6 +234,7 @@ function stand(before: LeftBehind | undefined, over: AbortController): void {
     }
     theme?.set(view.settings.now);
     pointing.show(view);
+    marks.node.classList.toggle("marking", view.tool !== undefined);
     desk?.show(view);
     if (isFirst) {
       desk?.resume(view, left);
@@ -285,6 +293,9 @@ function stand(before: LeftBehind | undefined, over: AbortController): void {
         return;
       case "go-to":
         goTo(push.target);
+        return;
+      case "open-comment":
+        desk?.openThread(push.comment);
         return;
       case "style":
         theme?.hearFrame(push.shown);

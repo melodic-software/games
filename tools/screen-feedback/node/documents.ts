@@ -241,6 +241,8 @@ export async function putToolInto(
         return person.passPlaces(asked.places);
       case "go-to":
         return person.goTo(asked.target);
+      case "open-comment":
+        return person.openComment(asked.comment);
       case "set":
         return person.set(asked.name, asked.value);
       case "keep":

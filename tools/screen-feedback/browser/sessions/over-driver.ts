@@ -123,6 +123,7 @@ export function sessionOverDriver(
     passStyle: (shown) => say({ type: "style", shown }),
     passPlaces: (places) => say({ type: "places", places }),
     goTo: (target) => say({ type: "go-to", target }),
+    openComment: (comment) => say({ type: "open-comment", comment }),
     set: async (name, value) => void (await request({ type: "set", name, value })),
     keep: async (edit) => void (await request({ type: "keep", edit })),
     drop: async (edit) => void (await request({ type: "drop", edit })),

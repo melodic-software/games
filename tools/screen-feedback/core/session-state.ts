@@ -41,6 +41,7 @@ export function shownAfter(
     case "style":
     case "places":
     case "go-to":
+    case "open-comment":
       return shown;
   }
 }

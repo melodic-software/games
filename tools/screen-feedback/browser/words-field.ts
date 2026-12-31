@@ -105,7 +105,7 @@ export function wordsField(desk: Desk, given: Given): WordsField {
       enter(event.ctrlKey || event.metaKey);
     } else if (event.key === "Escape" && !event.isComposing && mine() && !drafts.waitsFor()) {
       event.stopPropagation();
-      void drafts.close();
+      drafts.dismiss();
     }
   });
   function fill(draft: Draft | undefined): void {

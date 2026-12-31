@@ -80,6 +80,7 @@ export function openDrafts(given: Given): OwnDrafts {
   let told = 0;
   const lastWhere = new Map<string, Where>();
   const added = new Set<string>();
+  const begunByMark = new Set<string>();
   const deleted = new Set<string>();
   const deletions = new Map<string, Promise<void>>();
   let steps: readonly Step[] = [];
@@ -466,6 +467,17 @@ export function openDrafts(given: Given): OwnDrafts {
     return undefined;
   }
 
+  function deleteUnsent(): void {
+    if (draft) {
+      const { item } = draft;
+      noteStep(item);
+      deleted.add(item.id);
+      void close();
+    }
+  }
+  const isOnlyMarked = (item: Comment | Reply): boolean =>
+    begunByMark.has(item.id) && !saysSomething(item) && item["sf:missing"] === undefined;
+
   return {
     now: () => draft,
     trouble() {
@@ -541,14 +553,7 @@ export function openDrafts(given: Given): OwnDrafts {
         setMarks(withMarksOf(marked, undefined));
       }
     },
-    deleteUnsent() {
-      if (draft) {
-        const { item } = draft;
-        noteStep(item);
-        deleted.add(item.id);
-        void close();
-      }
-    },
+    deleteUnsent,
     mark({ mark, gesture, box, arrow, ...drawn }) {
       const where = { box, ...(arrow && { arrow }) };
       lastWhere.set(mark.target.id, where);
@@ -567,6 +572,9 @@ export function openDrafts(given: Given): OwnDrafts {
       if (comment !== editing) {
         noteStep(comment);
       }
+      if (comment.id !== editing?.id) {
+        begunByMark.add(comment.id);
+      }
       const last = draft;
       waitsFor = undefined;
       change({ item: comment, target: mark.target.id, where });
@@ -584,9 +592,17 @@ export function openDrafts(given: Given): OwnDrafts {
       return true;
     },
     close,
+    dismiss() {
+      if (draft && isOnlyMarked(draft.item)) {
+        deleteUnsent();
+      } else {
+        void close();
+      }
+    },
     add() {
       if (draft) {
         added.add(draft.item.id);
+        begunByMark.delete(draft.item.id);
       }
       return close();
     },

@@ -27,10 +27,11 @@ interface Given {
   readonly finder: Finder;
   readonly session: DocumentSession;
   readonly tools: readonly Tool[];
+  readonly commentAt: (point: Point) => string | undefined;
   readonly signal: AbortSignal;
 }
 
-export function openPointer({ host, finder, session, tools, signal }: Given) {
+export function openPointer({ host, finder, session, tools, commentAt, signal }: Given) {
   const aim = line("aim");
   const drawing = line("drawing");
   const cross = make("div", { class: "cross", hidden: true });
@@ -97,7 +98,8 @@ export function openPointer({ host, finder, session, tools, signal }: Given) {
       stroke = [...stroke, at];
       drawStroke();
     }
-    const thing = stroke && !isClick(stroke) ? undefined : thingAt(at, host);
+    const isAiming = (!stroke || isClick(stroke)) && commentAt(at) === undefined;
+    const thing = isAiming ? thingAt(at, host) : undefined;
     aim.draw(thing ? pathAround(thing) : "");
   }
   function pathAround(thing: Element): string {
@@ -125,6 +127,12 @@ export function openPointer({ host, finder, session, tools, signal }: Given) {
     keepOnThing();
     const [done, first] = [stroke, start?.thing];
     const isOnlyClick = done !== undefined && isClick(done);
+    const pressed = isOnlyClick && !isHeld && !isShiftHeld ? commentAt(at) : undefined;
+    if (pressed !== undefined) {
+      endStroke();
+      session.openComment(pressed);
+      return;
+    }
     if (tool && isOnlyClick && !tool.takesClick && !isHeld) {
       isHeld = true;
       return;
@@ -212,7 +220,10 @@ export function openPointer({ host, finder, session, tools, signal }: Given) {
       rest();
       pass(tool?.begin?.(), false);
     },
-    isDrawing: (event: Event): boolean => isPressed && event instanceof MouseEvent,
+    takes: (event: Event): boolean =>
+      tool !== undefined &&
+      event instanceof MouseEvent &&
+      (isPressed || commentAt({ x: event.clientX, y: event.clientY }) !== undefined),
     follow(event: Event): void {
       if (event instanceof PointerEvent && /^pointer/.test(event.type)) {
         followPointer(event);

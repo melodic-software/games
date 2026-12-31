@@ -13,8 +13,13 @@ const framesOf = ({ scope }: Target): FramesAround | readonly [] =>
 const nameOf = (frames: FramesAround | readonly []): string =>
   JSON.stringify(frames.map(({ source, selector }) => [pageAt(source), selector]));
 
-const marksOf = (comment: Comment, about: Omit<Mark, "target" | "from">): Mark[] =>
-  comment.target.map((target) => ({ target, from: originOf(comment, target), ...about }));
+const marksOf = (comment: Comment, about: Omit<Mark, "comment" | "target" | "from">): Mark[] =>
+  comment.target.map((target) => ({
+    comment: comment.id,
+    target,
+    from: originOf(comment, target),
+    ...about,
+  }));
 
 export function marksIn(
   frames: FramesAround | undefined,

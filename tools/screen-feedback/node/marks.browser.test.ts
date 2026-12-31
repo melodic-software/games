@@ -47,11 +47,11 @@ async function lastSent(person: Person, ask: Loop["ask"]): Promise<Told> {
 suite("marks", { concurrency: 4 }, () => {
   for (const { tool, about, ways } of [
     { tool: "Point", about: /^a rectangle in #bays/, ways: [byKeys, byMouse, byTouch] },
-    { tool: "Ellipse", about: /^an ellipse in #bays/, ways: [byKeys, byMouse, byClicks] },
+    { tool: "Ellipse", about: /^an ellipse in #bays/, ways: [byClicks, byKeys, byMouse] },
     {
       tool: "Arrow",
       about: /^an arrow from #north, "\[North\]" to #south, "\[South\]"$/,
-      ways: [byMouse, byTouch, byKeys, byClicks],
+      ways: [byClicks, byMouse, byTouch, byKeys],
     },
     { tool: "Pen", about: /^a drawing in #bays/, ways: [byMouse, byTouch, byKeys] },
   ]) {

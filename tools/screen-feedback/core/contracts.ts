@@ -53,6 +53,7 @@ export type Places = Readonly<Record<string, PlaceState>>;
 export interface Where {
   readonly box: Box;
   readonly arrow?: Box;
+  readonly number?: Box;
 }
 export interface Placed {
   readonly x: number;
@@ -85,6 +86,7 @@ export type Push =
   | { readonly type: "editor"; readonly writing?: Edit }
   | { readonly type: "places"; readonly places: Places }
   | { readonly type: "go-to"; readonly target: string }
+  | { readonly type: "open-comment"; readonly comment: string }
   | { readonly type: "tool"; readonly tool?: string }
   | { readonly type: "hidden"; readonly hiddenComments: readonly string[] }
   | { readonly type: "mark"; readonly made: FrameMark }
@@ -106,6 +108,7 @@ export interface PersonSession {
   passStyle(shown: FrameStyle): void;
   passPlaces(places: Places): void;
   goTo(target: string): void;
+  openComment(comment: string): void;
   set(name: string, value: unknown): Promise<void>;
   keep(edit: Edit): Promise<void>;
   drop(edit: Edit): Promise<void>;

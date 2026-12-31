@@ -86,7 +86,11 @@
   background: var(--ink);
   color: var(--on-ink);
   box-shadow: 0 0 0 2px var(--ink-edge);
-  pointer-events: none;
+  pointer-events: auto;
+  cursor: pointer;
+}
+.marking .pin {
+  touch-action: none;
 }
 .pin.number.done {
   background: var(--best);

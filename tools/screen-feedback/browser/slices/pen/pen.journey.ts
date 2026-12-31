@@ -39,6 +39,6 @@ export const penJourney: Journey = {
     await run(["ack", id]);
     await person.press("Send all");
     const { answer } = await run(["listen"]);
-    assert.equal(answer.batches[0].comments.length, 2, "neither drawing is lost");
+    assert.equal(answer.batches[0].comments.length, 1, "only the drawing that was added");
   },
 };

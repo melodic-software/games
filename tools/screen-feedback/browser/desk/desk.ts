@@ -223,6 +223,7 @@ export function openDesk({ root, screen, session, pictures, finder, slices }: Gi
         editor.place();
       }
     },
+    openThread,
     drafts,
     letsGo: late.letsGo,
     undoesByKey: undoByKey(root, drafts),

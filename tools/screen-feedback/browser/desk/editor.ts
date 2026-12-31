@@ -59,7 +59,7 @@ export function openEditor(desk: Desk, panel: HTMLElement) {
       number,
       title,
       drop,
-      quietKey({ words: "", icon: "close", name: word("editor.close") }, () => void drafts.close()),
+      quietKey({ words: "", icon: "close", name: word("editor.close") }, drafts.dismiss),
     ),
     said,
     field.box.node,
@@ -77,7 +77,7 @@ export function openEditor(desk: Desk, panel: HTMLElement) {
   const newSize = new ResizeObserver(() => place());
 
   function place(): void {
-    const { box, arrow } = drafts.now()?.where ?? {};
+    const { box, arrow, number: pin } = drafts.now()?.where ?? {};
     const { left, top, right, bottom } = panel.getBoundingClientRect();
     const beside = { left, top, right, bottom };
     if (!node.hidden) {
@@ -91,6 +91,7 @@ export function openEditor(desk: Desk, panel: HTMLElement) {
               bottom: box.y + box.height + gap,
             },
             ...(arrow ? [sidesOf(arrow)] : []),
+            ...(pin ? [sidesOf(pin)] : []),
             beside,
           ] as const)
         : ([beside] as const);

@@ -1,7 +1,8 @@
 import { make } from "@melodic-software/design-system";
 
+import { movedApart } from "../../core/apart.ts";
 import type { MovedMark, Places } from "../../core/contracts.ts";
-import { type Point, pathOfDrawing } from "../../core/shapes.ts";
+import { type Box, type Point, pathOfDrawing } from "../../core/shapes.ts";
 import { follow } from "./follow.ts";
 import { goTo } from "./go-to.ts";
 import { type Handled, openHandles } from "./handles.ts";
@@ -10,6 +11,7 @@ import { type Look, lookAt, type Marked, pinOf, rectAround, whereIs } from "./lo
 import type { Finder } from "./resolve.ts";
 
 export interface Mark extends Marked {
+  readonly comment: string;
   readonly number?: number;
   readonly status: string;
   readonly isInEditor: boolean;
@@ -23,6 +25,7 @@ interface Given {
   readonly changed: (next: Handled) => void;
   readonly moved: (marks: readonly MovedMark[]) => void;
   readonly frameMoved: () => void;
+  readonly opened: (comment: string) => void;
 }
 interface Drawn {
   readonly mark: Mark;
@@ -34,18 +37,27 @@ const pathShown = (now: Look, carried: Handled["drawing"] | undefined): string =
 const fromEdge = 2;
 const besideHandle = 6;
 const pinOutside = 0.6;
+const betweenPins = 2;
 const flash = { duration: 1200, iterations: 1 };
 
-function putPin(pin: HTMLElement, { x, y }: Point, isBesideHandle: boolean): void {
-  const { offsetWidth: size } = pin;
-  const aside = isBesideHandle ? size + besideHandle : size * pinOutside;
-  const inWindow = (at: number, room: number): number =>
+interface Pinned extends Box {
+  readonly one: Drawn;
+  readonly pin: HTMLElement;
+}
+function boxOfPin(pin: HTMLElement, { x, y }: Point, isBesideHandle: boolean): Box {
+  const { offsetWidth: width, offsetHeight: height } = pin;
+  const aside = isBesideHandle ? width + besideHandle : width * pinOutside;
+  const inWindow = (at: number, size: number, room: number): number =>
     Math.max(fromEdge, Math.min(at - aside, room - size - fromEdge));
-  pin.style.left = `${inWindow(x, innerWidth)}px`;
-  pin.style.top = `${inWindow(y, innerHeight)}px`;
+  return {
+    x: inWindow(x, width, innerWidth),
+    y: inWindow(y, height, innerHeight),
+    width,
+    height,
+  };
 }
 
-export function markLayer({ host, finder, tell, changed, moved, frameMoved }: Given) {
+export function markLayer({ host, finder, tell, changed, moved, frameMoved, opened }: Given) {
   const node = make("div", { class: "marks", "aria-hidden": "true" });
   let drawn: readonly Drawn[] = [];
   let shown = "";
@@ -60,7 +72,8 @@ export function markLayer({ host, finder, tell, changed, moved, frameMoved }: Gi
   });
   const handles = openHandles({ drawn: () => place(false), changed });
 
-  function draw({ mark, drawing, pin }: Drawn, now: Look | undefined): void {
+  function draw(one: Drawn, now: Look | undefined): readonly Pinned[] {
+    const { mark, drawing, pin } = one;
     const carried = now && handles.nowOf(mark.target.id);
     const pinned = carried ? pinOf(rectAround(carried.points)) : now?.pin;
     const isDrawn =
@@ -68,12 +81,22 @@ export function markLayer({ host, finder, tell, changed, moved, frameMoved }: Gi
       (now !== undefined && wanted === mark.target.id);
     drawing.draw(isDrawn ? pathShown(now, carried) : "");
     drawing.node.classList.toggle("words", now?.isWords ?? false);
-    if (pin) {
-      pin.hidden = !isDrawn;
-      if (pinned && isDrawn) {
-        putPin(pin, pinned, handles.has(mark.target.id));
-      }
-    }
+    pin?.toggleAttribute("hidden", !isDrawn);
+    return pin && pinned && isDrawn
+      ? [{ one, pin, ...boxOfPin(pin, pinned, handles.has(mark.target.id)) }]
+      : [];
+  }
+  function putPins(all: readonly Pinned[]): ReadonlyMap<Drawn, Box> {
+    const numberOf = ({ one }: Pinned): number => one.mark.number ?? 0;
+    const inOrder = all.toSorted((one, other) => numberOf(one) - numberOf(other));
+    const room = { width: innerWidth - fromEdge, height: innerHeight - fromEdge };
+    return new Map(
+      movedApart(inOrder, room, betweenPins).map(({ one, pin, x, y, width, height }) => {
+        pin.style.left = `${x}px`;
+        pin.style.top = `${y}px`;
+        return [one, { x, y, width, height }];
+      }),
+    );
   }
   function showHandles(looks: readonly (readonly [Drawn, Look | undefined])[]): void {
     handles.show(
@@ -93,10 +116,17 @@ export function markLayer({ host, finder, tell, changed, moved, frameMoved }: Gi
       ? { ...now, state: "hidden" }
       : now;
   }
-  function tellMoved(looks: readonly (readonly [Drawn, Look | undefined])[]): void {
-    const now = looks.flatMap(([{ mark }, look]) =>
-      mark.isInEditor && look?.path ? [{ target: mark.target.id, ...whereIs(look) }] : [],
-    );
+  function tellMoved(
+    looks: readonly (readonly [Drawn, Look | undefined])[],
+    numbers: ReadonlyMap<Drawn, Box>,
+  ): void {
+    const now = looks.flatMap(([one, look]) => {
+      const { target, isInEditor } = one.mark;
+      const number = numbers.get(one);
+      return isInEditor && look?.path
+        ? [{ target: target.id, ...whereIs(look), ...(number && { number }) }]
+        : [];
+    });
     const next = JSON.stringify(now);
     if (next !== toldMoved) {
       toldMoved = next;
@@ -114,10 +144,8 @@ export function markLayer({ host, finder, tell, changed, moved, frameMoved }: Gi
     }
     const looks = drawn.map((one) => [one, look(one)] as const);
     showHandles(looks);
-    for (const [one, now] of looks) {
-      draw(one, now);
-    }
-    tellMoved(looks);
+    const pinned = looks.flatMap(([one, now]) => draw(one, now));
+    tellMoved(looks, putPins(pinned));
     following.also([
       ...looks.flatMap(([, now]) => now?.things.flat() ?? []),
       ...(frame ? [frame] : []),
@@ -135,6 +163,13 @@ export function markLayer({ host, finder, tell, changed, moved, frameMoved }: Gi
   return {
     node,
     handles,
+    commentAt({ x, y }: Point): string | undefined {
+      const isAt = ({ pin }: Drawn): boolean => {
+        const { left, top, right, bottom } = pin?.getBoundingClientRect() ?? new DOMRect();
+        return x >= left && x < right && y >= top && y < bottom;
+      };
+      return drawn.findLast(isAt)?.mark.comment;
+    },
     show(marks: readonly Mark[], frameNow: Element | undefined): void {
       const next = JSON.stringify(marks);
       if (next === shown && frameNow === frame) {
@@ -147,7 +182,11 @@ export function markLayer({ host, finder, tell, changed, moved, frameMoved }: Gi
         mark,
         drawing: line(`mark ${mark.status}`),
         ...(mark.number !== undefined && {
-          pin: make("b", { class: `pin number ${mark.status}` }, String(mark.number)),
+          pin: make(
+            "b",
+            { class: `pin number ${mark.status}`, onclick: () => opened(mark.comment) },
+            String(mark.number),
+          ),
         }),
       }));
       node.replaceChildren(

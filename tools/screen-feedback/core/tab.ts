@@ -87,6 +87,7 @@ export function newTab() {
     },
     places: (): Places => (documents.size > 0 ? places : {}),
     goTo: (target: string): void => tell({ type: "go-to", target }),
+    openComment: (comment: string): void => tell({ type: "open-comment", comment }),
   };
 }
 

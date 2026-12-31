@@ -219,6 +219,7 @@ export async function openSession(
         passStyle: tab.passStyle,
         passPlaces: tab.passPlaces,
         goTo: tab.goTo,
+        openComment: tab.openComment,
         set: async (name, value) => settings.set("person", name, value),
         open: (hear, signal) =>
           tab.open(hear, signal, {

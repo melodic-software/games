@@ -169,19 +169,19 @@ export function buildWall({
     { capture: true, signal },
   );
 
-  let held: EventTarget | null = null;
+  let held: Element | null = null;
   for (const type of ["gotpointercapture", "lostpointercapture"]) {
     root.addEventListener(
       type,
       ({ target }) => {
-        held = type === "gotpointercapture" ? target : null;
+        held = type === "gotpointercapture" && target instanceof Element ? target : null;
       },
       { signal },
     );
   }
 
   function targetOf(event: Event): EventTarget | null {
-    if (held && event instanceof PointerEvent) {
+    if (held?.isConnected && event instanceof PointerEvent) {
       return held;
     }
     if (event instanceof MouseEvent && !(event.type === "click" && event.detail === 0)) {

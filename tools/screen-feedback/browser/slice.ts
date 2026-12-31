@@ -49,6 +49,7 @@ export interface Drafts {
   attach(id: string, file: UnstoredFile & { readonly type: string }): void;
   detach(id: string): void;
   close(): Promise<boolean>;
+  dismiss(): void;
   add(): Promise<boolean>;
   areKept(id?: string): Promise<boolean>;
   discard(id: string): Promise<void>;

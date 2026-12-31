@@ -288,6 +288,42 @@ function withWaitingPictures(deletion = Promise.resolve()) {
   return { drafts, stored, files, arrivals, markOn, pictureNow };
 }
 
+test("a mark that is dismissed without words goes, and Undo brings it back", async () => {
+  const { drafts, stored, arrivals, markOn, pictureNow } = withWaitingPictures();
+  markOn(2);
+  markOn(3);
+  for (const { resolve } of arrivals) {
+    resolve(new Blob(["a"]));
+  }
+  await settled();
+  drafts.dismiss();
+  await settled();
+  assert.deepEqual([drafts.now(), stored.size], [undefined, 0]);
+  await drafts.undo();
+  void drafts.add();
+  await settled();
+  assert.deepEqual([stored.size, pictureNow()], [1, [id(41), id(42)]]);
+});
+
+for (const [what, act] of [
+  ["was added", (drafts) => void drafts.add()],
+  ["has words", (drafts) => drafts.write("One")],
+  ["has a file", (drafts) => drafts.attach(id(9), aFile)],
+] as const satisfies [string, (drafts: ReturnType<typeof draftsOver>) => void][]) {
+  test(`a mark that ${what} stays when it is dismissed`, async () => {
+    const { drafts, stored, markOn } = withWaitingPictures();
+    markOn(2);
+    act(drafts);
+    await settled();
+    const [item] = stored.values();
+    assert.ok(item);
+    drafts.begin({ item });
+    drafts.dismiss();
+    await settled();
+    assert.ok(stored.has(item.id));
+  });
+}
+
 test("a mark that is undone while its screenshot is on the way leaves neither", async () => {
   const { drafts, stored, files, arrivals, markOn } = withWaitingPictures();
   markOn(2);
