@@ -11,8 +11,10 @@ import {
 
 import type { Box } from "../../core/contracts.ts";
 import { type Thread, threadIdOf } from "../../core/log.ts";
+import { calloutsIn } from "../../core/own-targets.ts";
 import { wordsOf } from "../../core/words.ts";
-import { nameOfMark } from "../name-of-mark.ts";
+import { nameOfMark, namesOfAnswered } from "../name-of-mark.ts";
+import type { CalloutsOnPage } from "../own-things.ts";
 import { type Desk, type Draft, isAboutPage, type View } from "../slice.ts";
 import { word } from "../strings.ts";
 import { wordsField } from "../words-field.ts";
@@ -20,7 +22,12 @@ import { wordsField } from "../words-field.ts";
 const gap = 8;
 const roomForPin = 18;
 
-export function openEditor(desk: Desk, panel: HTMLElement) {
+interface Around {
+  readonly panel: HTMLElement;
+  readonly nodeOfCallout: CalloutsOnPage["nodeOf"];
+}
+
+export function openEditor(desk: Desk, { panel, nodeOfCallout }: Around) {
   const { drafts } = desk;
   const field = wordsField(desk, {
     name: word("editor.comment"),
@@ -44,6 +51,7 @@ export function openEditor(desk: Desk, panel: HTMLElement) {
   );
   const number = make("b", { class: "number unsent" });
   const title = make("h2", {});
+  const answers = make("p", { class: "answers" });
   const said = make("ol", { class: "said" });
   const node = make(
     "section",
@@ -55,6 +63,7 @@ export function openEditor(desk: Desk, panel: HTMLElement) {
       title,
       quietKey({ words: "", icon: "close", name: word("editor.close") }, () => void drafts.close()),
     ),
+    answers,
     said,
     field.box.node,
     make(
@@ -85,6 +94,15 @@ export function openEditor(desk: Desk, panel: HTMLElement) {
   });
   title.addEventListener("mousedown", (event) => event.preventDefault());
 
+  function answeredHere() {
+    const { item } = drafts.now() ?? {};
+    return item?.motivation === "commenting"
+      ? calloutsIn(item)
+          .flatMap((id) => nodeOfCallout(id) ?? [])
+          .map((one) => one.getBoundingClientRect())
+          .filter(({ width }) => width > 0)
+      : [];
+  }
   function place(): void {
     const { box, arrow } = drafts.now()?.where ?? {};
     const { left, top, right, bottom } = panel.getBoundingClientRect();
@@ -106,6 +124,7 @@ export function openEditor(desk: Desk, panel: HTMLElement) {
               right: box.x + box.width + gap,
               bottom: box.y + box.height + gap,
             },
+            ...answeredHere(),
             ...(arrow ? [sidesOf(arrow)] : []),
             beside,
           ] as const)
@@ -114,7 +133,7 @@ export function openEditor(desk: Desk, panel: HTMLElement) {
     }
   }
 
-  function showComment({ comments }: View, item: Draft["item"]): void {
+  function showComment({ comments, state }: View, item: Draft["item"]): void {
     const known = comments.get(threadIdOf(item));
     const comment = item.motivation === "commenting" ? item : known?.comment;
     marksKeys.hidden = item.motivation !== "commenting";
@@ -124,6 +143,8 @@ export function openEditor(desk: Desk, panel: HTMLElement) {
       number.className = `number ${known.status}`;
     }
     say(title, comment ? nameOfMark(comment) : "");
+    say(answers, comment ? namesOfAnswered(comment, state) : "");
+    answers.hidden = answers.textContent === "";
     node.ariaLabel = known ? word("editor.about", { number: known.number }) : word("editor.new");
     field.box.rename(word(item.motivation === "commenting" ? "editor.comment" : "editor.reply"));
     said.hidden = !known?.thread;

@@ -1,6 +1,5 @@
 import type { MovedMark, Places, Push, SessionState } from "../core/contracts.ts";
 import { emptyState, merge, type State } from "../core/log.ts";
-import { aboutCallout } from "../core/own-targets.ts";
 import type { PageStyle } from "../core/page-colors.ts";
 import { knownComments } from "../core/query.ts";
 import type { Selectors } from "../core/selectors.ts";
@@ -20,7 +19,7 @@ import { keepFocus } from "./desk/keep-focus.ts";
 import { openTheme } from "./desk/theme.ts";
 import { buildWall, isStanding, openDoor } from "./desk/wall.ts";
 import { calloutsOf, frameOfEditor, frameTo, marksIn, placesOfCallouts } from "./marks-here.ts";
-import { noOwnThings, type OwnThings, openOwnThings } from "./own-things.ts";
+import { type CalloutsOnPage, noOwnThings, type OwnThings, openOwnThings } from "./own-things.ts";
 import { pageWorld } from "./places/page-world.ts";
 import { sessionOverDriver } from "./sessions/over-driver.ts";
 import type { PanelSlice, Tool, View } from "./slice.ts";
@@ -34,7 +33,7 @@ import { send } from "./slices/send/send.ts";
 import { settings } from "./slices/settings/settings.ts";
 import { thread } from "./slices/thread/thread.ts";
 import { write } from "./slices/write/write.ts";
-import { addressHere, describeFrame, elementAt } from "./surface/describe.ts";
+import { describeFrame, elementAt } from "./surface/describe.ts";
 import { markLayer } from "./surface/draw-marks.ts";
 import { openPointer } from "./surface/pointer.ts";
 import { openFinder } from "./surface/resolve.ts";
@@ -85,8 +84,11 @@ function stand(before: LeftBehind | undefined, over: AbortController): void {
   const holdWorld = pageWorld(NAMES.world);
   const host = openHost(signal, removed);
   let own: OwnThings = noOwnThings;
+  const nodeOfCallout: CalloutsOnPage["nodeOf"] = (id) => callouts?.nodeOf(id);
   const finder = openFinder((source, selectors) => own.find(source, selectors));
-  const desk = isOutermost ? openDesk({ ...host, session, finder, slices }) : undefined;
+  const desk = isOutermost
+    ? openDesk({ ...host, session, finder, slices, nodeOfCallout })
+    : undefined;
   const callouts = desk && openCalloutsBeside(desk);
   if (desk && callouts) {
     own = openOwnThings({ root: host.root, callouts, unfold: desk.unfold });
@@ -129,17 +131,19 @@ function stand(before: LeftBehind | undefined, over: AbortController): void {
     isWriting: () => desk?.drafts.now() !== undefined,
   });
 
-  function openCalloutsBeside({ panel, editor, mark }: ReturnType<typeof openDesk>) {
+  function openCalloutsBeside({ panel, editor, mark, placeEditor }: ReturnType<typeof openDesk>) {
     return openCallouts({
       host: host.host,
       panel,
       editor,
-      comment(callout, box) {
-        const target = aboutCallout(callout, addressHere());
-        mark({ mark: { target }, gesture: { isJoining: false }, box });
-      },
+      comment: ({ target, where }) =>
+        mark({ mark: { target }, gesture: { isJoining: false }, ...where }),
       goTo: session.goTo,
-      moved: () => queueMicrotask(() => marks.placeAgain()),
+      moved: () =>
+        queueMicrotask(() => {
+          marks.placeAgain();
+          placeEditor();
+        }),
     });
   }
   function takesShortcut(event: KeyboardEvent): boolean {

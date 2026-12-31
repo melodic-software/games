@@ -147,20 +147,20 @@ suite("callouts", { concurrency: 4 }, () => {
       await person.write("Why?");
       await page.keyboard.press("Enter");
       await person.sees("Not sent");
-      assert.deepEqual(await person.numbers(), ["1"], "its number stands on the card");
+      assert.deepEqual(await person.numbers(), ["1"], "its number stands at the thing");
       await person.press("Send all");
       await person.sees("Sent");
       const commentNow = async () => (await ask({ word: "comments" })).comments[0];
       const before = await commentNow();
-      assert.equal(before.about, 'your callout "[Too small\nChange it]"');
+      const said = '#save, "[Save]" and your callout "Too small\nChange it"';
+      assert.equal(before.about, said);
       assert.equal(before.place, undefined);
       await person.press("Make callout A small");
       await person.press("Callout A");
       await explain(about("h1", "Too large"));
       await person.sees("Too large");
-      await person.sees("Its place is gone");
-      assert.equal((await commentNow()).about, 'your callout "[Too small\nChange it]"');
-      assert.deepEqual(await person.numbers(), []);
+      assert.equal((await commentNow()).about, said);
+      assert.deepEqual(await person.numbers(), ["1"]);
     },
   );
 
@@ -536,7 +536,7 @@ suite("callouts", { concurrency: 4 }, () => {
       assert.equal(await valueAtLast(entryPointedAt, "Beta"), "Beta", "loaded again");
 
       await drawAnew("Alpha,Gamma");
-      await person.press("Callouts out of view: 1");
+      await person.press("Callouts without a place: 1");
       await person.sees("Its place is gone");
       await person.sees("This one is wrong");
 
@@ -544,7 +544,7 @@ suite("callouts", { concurrency: 4 }, () => {
       await explain(about(".entry:nth-child(2) button", "One of many"));
       await person.sees("One of many");
       await page.reload();
-      await person.press("Callouts out of view: 1");
+      await person.press("Callouts without a place: 1");
       await person.sees("Its place is not sure");
       await person.sees("One of many");
 
@@ -552,7 +552,7 @@ suite("callouts", { concurrency: 4 }, () => {
       await ask({ word: "open", address: `${site}/next` });
       await ask({ word: "explain", page: `${site}/list`, callouts: [position] });
       await ask({ word: "open", address: `${site}/list` });
-      await person.press("Callouts out of view: 1");
+      await person.press("Callouts without a place: 1");
       await person.sees("Its place is not sure");
       await person.sees("Set before");
     },
@@ -577,8 +577,8 @@ suite("callouts", { concurrency: 4 }, () => {
       person.look((root) => root.querySelectorAll('.callout-line path[d]:not([d=""])').length);
     await setTimeout(500);
     assert.equal(await drawn(), 0);
-    assert.equal((await seen(person)).count, "Callouts out of view: 3");
-    await person.press("Callouts out of view: 3");
+    assert.equal((await seen(person)).count, "Callouts without a place: 3");
+    await person.press("Callouts without a place: 3");
     await person.sees("Its place is gone");
   });
 
@@ -829,12 +829,12 @@ suite("callouts", { concurrency: 4 }, () => {
     await person.sees("Its place is gone");
     await person.sees("About #nowhere");
     await explain(about("#nowhere", "The only one"));
-    await person.press("Callouts out of view: 1");
+    await person.press("Callouts without a place: 1");
     await person.sees("The only one");
     assert.equal((await seen(person)).count, "", "what is read now is not counted");
     await person.press("Make callout A small");
     await person.seesNoLonger("The only one");
-    await person.sees("Callouts out of view: 1");
+    await person.sees("Callouts without a place: 1");
   });
 
   test("a long card ends above the panel, also in a smaller window", inBrowser, async () => {
@@ -893,6 +893,81 @@ suite("callouts", { concurrency: 4 }, () => {
       );
     },
   );
+
+  test(
+    "Escape makes the card small that was opened last, then the next one",
+    inBrowser,
+    async () => {
+      await using cleanUp = new AsyncDisposableStack();
+      const { page, person, explain } = await stageAt(cleanUp, "/next");
+      await person.press("Fold");
+      await explain(about("h1"), about("#save"), about("#nowhere"));
+      const cardsNow = async () => namesOf((await seen(person)).cards);
+      assert.equal(await valueAtLast(cardsNow, "AB"), "AB");
+      await person.press("Callouts without a place: 1");
+      assert.equal(await valueAtLast(cardsNow, "ABC"), "ABC");
+      await page.keyboard.press("Escape");
+      assert.equal(await valueAtLast(cardsNow, "AB"), "AB", "the one opened last");
+      await page.locator("#save").evaluate((save) => {
+        const third = document.createElement("button");
+        third.id = "third";
+        third.textContent = "Third";
+        third.style.cssText = "display: block; margin-top: 200px";
+        save.after(third);
+      });
+      await explain(about("h1"), about("#save"), about("#third"));
+      assert.equal(await valueAtLast(cardsNow, "ABC"), "ABC");
+      for (const name of "ABC") {
+        await person.press(`Make callout ${name} small`);
+      }
+      for (const name of "CAB") {
+        await person.press(`Callout ${name}`);
+        const isOpen = async () => (await cardsNow()).includes(name);
+        assert.ok(await valueAtLast(isOpen, true), name);
+      }
+      for (const left of ["AC", "C", ""]) {
+        await page.keyboard.press("Escape");
+        assert.equal(await valueAtLast(cardsNow, left), left);
+      }
+    },
+  );
+
+  test("a card without a place stays where it was opened", inBrowser, async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const { page, person, explain } = await stageAt(cleanUp, "/next");
+    await explain(about("#save"), about("#nowhere"));
+    await person.press("Callouts without a place: 1");
+    await person.sees("About #nowhere");
+    const cardNow = async () => (await seen(person)).cards.find(({ name }) => name === "B");
+    const before = await cardNow();
+    await page.locator("#save").evaluate((save) => save.remove());
+    await person.sees("Callouts without a place: 1");
+    await page.evaluate(() => document.body.append("More words"));
+    await setTimeout(600);
+    assert.deepEqual(await cardNow(), before);
+  });
+
+  test("a badge stays where it is when its card opens", inBrowser, async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const { page, person, explain } = await stageAt(cleanUp, "/next");
+    await person.press("Fold");
+    await page.evaluate(() => {
+      const words = "Kilograms and parcels in each bay of the hall ".repeat(3);
+      const row = `<tr>${`<td>${words}</td>`.repeat(4)}</tr>`;
+      document.body.innerHTML = `<table><tr><td></td><td><b id="save">Weight</b></td></tr>${row.repeat(12)}</table>`;
+    });
+    await explain(about("#save"));
+    await person.press("Callout A");
+    await person.sees("About #save");
+    await person.press("Make callout A small");
+    await person.seesNoLonger("About #save");
+    const badgeNow = async () => (await seen(person)).badges[0];
+    const before = await badgeNow();
+    await person.press("Callout A");
+    await person.sees("About #save");
+    await setTimeout(300);
+    assert.deepEqual(await badgeNow(), before);
+  });
 
   test("a note can name a page to read, which does not look like evidence", inBrowser, async () => {
     await using cleanUp = new AsyncDisposableStack();

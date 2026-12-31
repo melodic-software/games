@@ -13,7 +13,7 @@ import { claim, comment, page, savePath } from "./fixtures/conversation.ts";
 import { openWithOneTab } from "./fixtures/window.ts";
 import type { FeedbackLog } from "./generated/feedback-log.ts";
 import { memoryStorage } from "./memory-storage.ts";
-import { aboutCallout, aboutTool } from "./own-targets.ts";
+import { aboutCallout, aboutTool, answerTo } from "./own-targets.ts";
 
 const fits = new Ajv2020({ allowUnionTypes: true }).compile(schema);
 
@@ -107,7 +107,11 @@ test("what a session writes fits the schema", async () => {
   const notFound = { words: "Which one?" };
   const [callout] = await agent.explain(page, [claim("Small"), note, oneOfMany, notFound]);
   assert.ok(callout);
-  const about = [aboutCallout(callout, page), aboutTool('button "Send all"', page)];
+  const about = [
+    aboutCallout(callout, page),
+    answerTo(callout, { page, isThingThere: true }),
+    aboutTool('button "Send all"', page),
+  ];
   for (const target of about) {
     const another = { ...newComment(target), body: comment(2, "Why?").body };
     await person.keep(another);
@@ -119,7 +123,7 @@ test("what a session writes fits the schema", async () => {
     facts: [...(await agent.read()).facts],
   };
   assert.ok(fits(log), JSON.stringify(fits.errors));
-  assert.equal(log.facts.length, 7);
+  assert.equal(log.facts.length, 8);
 });
 
 const context = JSON.parse(

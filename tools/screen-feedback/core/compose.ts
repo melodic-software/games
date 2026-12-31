@@ -29,6 +29,20 @@ const isSamePlace = (one: Target, other: Target): boolean =>
   JSON.stringify([one.source, one.scope, one.selector]) ===
   JSON.stringify([other.source, other.scope, other.selector]);
 
+export const markIn = ({ target }: Comment, wanted: Target): Target | undefined =>
+  target.findLast((one) => isSamePlace(one, wanted));
+
+function withCovered(comment: Comment, at: Target, more: Target["sf:covers"]): Comment {
+  const [first, ...others] = new Set([...(at["sf:covers"] ?? []), ...(more ?? [])]);
+  const isNews = others.length + 1 > (at["sf:covers"]?.length ?? 0);
+  if (first === undefined || !isNews) {
+    return comment;
+  }
+  const covering = { ...at, "sf:covers": [first, ...others] } satisfies Target;
+  const [head, ...rest] = comment.target.map((one) => (one === at ? covering : one));
+  return head ? { ...comment, target: [head, ...rest] } : comment;
+}
+
 export function withMark(
   editing: Comment | undefined,
   mark: Mark,
@@ -43,8 +57,9 @@ export function withMark(
   if (!hasMark(editing)) {
     return { ...editing, target: [mark.target], body };
   }
-  return !mark.about && editing.target.some((one) => isSamePlace(one, mark.target))
-    ? editing
+  const same = mark.about ? undefined : markIn(editing, mark.target);
+  return same
+    ? withCovered(editing, same, mark.target["sf:covers"])
     : { ...editing, target: [...editing.target, withSnapshotOnce(mark.target, editing)], body };
 }
 

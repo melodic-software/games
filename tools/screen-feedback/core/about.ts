@@ -17,10 +17,10 @@ const ownKinds = { callout: "your callout", tool: "the feedback tool," };
 
 type ClaimsById = ReadonlyMap<string, string>;
 
-function claimedUnder(target: Target, claims: ClaimsById): string {
+function claimedBy(target: Target, isDrawn: boolean, claims: ClaimsById): string {
   const covered = target["sf:covers"]?.filter(isId) ?? [];
   const said = covered.map((id) => `${ownKinds.callout} "${claims.get(id) ?? id}"`);
-  return said.length > 0 ? ` over ${said.join(" and ")}` : "";
+  return said.length > 0 ? ` ${isDrawn ? "over" : "and"} ${said.join(" and ")}` : "";
 }
 
 function markedOn(target: Target): string {
@@ -45,7 +45,8 @@ function aboutTarget(comment: Comment, target: Target, claims: ClaimsById): stri
     : markedOn(target);
   const frames = typeof target.scope === "object" ? target.scope : [];
   const outside = frames.map(({ selector }) => `in the frame ${readSelectors(selector).path}`);
-  return [what + claimedUnder(target, claims), ...outside].join(", ");
+  const isDrawn = from !== undefined || readSelectors(target.selector).shape !== undefined;
+  return [what + claimedBy(target, isDrawn, claims), ...outside].join(", ");
 }
 
 export const aboutOf = (comment: Comment, claims: ClaimsById): string =>

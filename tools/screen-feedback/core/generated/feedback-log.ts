@@ -143,7 +143,7 @@ export interface Target {
    */
   state?: Snapshot | Iri;
   /**
-   * What else the mark means, because more than half of it lies in the mark: selectors of elements, or ids of callouts. A callout also counts when more than half of the mark lies on it.
+   * What else the mark means, because more than half of it lies in the mark: selectors of elements, or ids of callouts. A callout also counts when more than half of the mark lies on it, or when the comment answers it.
    *
    * @minItems 1
    */

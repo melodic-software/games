@@ -55,7 +55,7 @@ export function isClearlyOver(one: Box, other: Box): boolean {
   const [a, b] = [withArea(one), withArea(other)];
   return sharedBy(a, b) > Math.min(a.width * a.height, b.width * b.height) / 2;
 }
-const isAround = (outer: Box, inner: Box): boolean =>
+export const isAround = (outer: Box, inner: Box): boolean =>
   outer.x <= inner.x &&
   outer.y <= inner.y &&
   rightOf(outer) >= rightOf(inner) &&

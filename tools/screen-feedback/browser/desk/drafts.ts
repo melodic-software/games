@@ -1,4 +1,4 @@
-import { hasMark, withMark, withoutLastMark } from "../../core/compose.ts";
+import { hasMark, markIn, withMark, withoutLastMark } from "../../core/compose.ts";
 import type { FrameMark, MovedMark, Where } from "../../core/contracts.ts";
 import type { Comment, Reply } from "../../core/generated/feedback-log.ts";
 import type { DocumentSession, LeftBehind } from "../../core/wire.ts";
@@ -148,14 +148,15 @@ export function openDrafts({ session, kept, isLost, explain, changed }: Given): 
     },
     mark({ mark, gesture, box, arrow }) {
       const where = { box, ...(arrow && { arrow }) };
-      lastWhere.set(mark.target.id, where);
       const editing = draft?.item.motivation === "commenting" ? draft.item : undefined;
       const comment = withMark(editing, mark, {
         isJoining: gesture.isJoining || isJoiningNext,
       });
+      const { id: target } = markIn(comment, mark.target) ?? mark.target;
+      lastWhere.set(target, where);
       const last = draft;
       isJoiningNext = false;
-      set({ item: comment, target: mark.target.id, where });
+      set({ item: comment, target, where });
       if (last && last.item.id !== comment.id) {
         void leave(last);
       }

@@ -1,7 +1,7 @@
 import type { Mark } from "../core/compose.ts";
-import type { Box } from "../core/contracts.ts";
+import type { Box, Where } from "../core/contracts.ts";
 import type { Callout } from "../core/generated/feedback-log.ts";
-import { aboutCallout, aboutTool, toolSource } from "../core/own-targets.ts";
+import { aboutTool, toolSource } from "../core/own-targets.ts";
 import { readSelectors } from "../core/selectors.ts";
 import type { Point } from "../core/shapes.ts";
 import type { Stroke, Tool } from "./slice.ts";
@@ -9,7 +9,12 @@ import { addressHere } from "./surface/describe.ts";
 import { boxAround } from "./surface/look-at.ts";
 import type { FindOwn } from "./surface/resolve.ts";
 
+export interface Answering {
+  readonly target: Mark["target"];
+  readonly where?: Where;
+}
 export interface CalloutsOnPage {
+  answerTo(callout: Callout): Answering;
   calloutAt(element: Element): Callout | undefined;
   nodeOf(callout: string): HTMLElement | undefined;
   under(boxes: readonly Box[]): readonly string[];
@@ -22,7 +27,7 @@ interface Given {
 }
 export interface OwnThings {
   at(point: Point, tool: Tool | undefined): Element | undefined;
-  describe(element: Element): Mark["target"] | undefined;
+  describe(element: Element): Answering | undefined;
   withCovered(mark: Mark, stroke: Stroke): Mark;
   find: FindOwn;
 }
@@ -60,8 +65,8 @@ export function openOwnThings({ root, callouts, unfold }: Given): OwnThings {
       }
       const callout = callouts.calloutAt(element);
       return callout
-        ? aboutCallout(callout, addressHere())
-        : aboutTool(nameOf(element), addressHere());
+        ? callouts.answerTo(callout)
+        : { target: aboutTool(nameOf(element), addressHere()) };
     },
     withCovered(mark, stroke) {
       const ends = [stroke[0], stroke.at(-1) ?? stroke[0]];

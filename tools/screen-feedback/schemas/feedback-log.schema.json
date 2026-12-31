@@ -506,7 +506,7 @@
           "type": "array",
           "minItems": 1,
           "items": { "type": "string" },
-          "description": "What else the mark means, because more than half of it lies in the mark: selectors of elements, or ids of callouts. A callout also counts when more than half of the mark lies on it."
+          "description": "What else the mark means, because more than half of it lies in the mark: selectors of elements, or ids of callouts. A callout also counts when more than half of the mark lies on it, or when the comment answers it."
         },
         "sf:position": {
           "type": "array",

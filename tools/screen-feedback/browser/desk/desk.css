@@ -470,6 +470,7 @@
 .callout-said .verdict {
   font-weight: 640;
 }
+.answers,
 .callout-said .see-also,
 .callout-said .basis,
 .callout-trouble {
@@ -525,6 +526,9 @@
 .callouts-more {
   position: absolute;
   box-shadow: var(--afloat);
+}
+.callouts-more.panel:not([disabled]):hover {
+  background: linear-gradient(var(--on-paint-hover), var(--on-paint-hover)), var(--paint);
 }
 .callouts-more[hidden] {
   display: none;

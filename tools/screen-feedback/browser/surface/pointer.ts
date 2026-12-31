@@ -1,6 +1,7 @@
 import { make } from "@melodic-software/design-system";
 
 import type { Mark } from "../../core/compose.ts";
+import type { Where } from "../../core/contracts.ts";
 import type { Point } from "../../core/shapes.ts";
 import type { DocumentSession } from "../../core/wire.ts";
 import type { OwnThings } from "../own-things.ts";
@@ -103,29 +104,31 @@ export function openPointer({ host, finder, own, session, tools, signal }: Given
       thing.pause();
     }
   }
-  function pass(mark: Mark | undefined, isJoining: boolean): void {
-    const { target, about } = mark ?? {};
+  function whereNow({ target, about }: Mark): Where | undefined {
     const from =
       about?.type === "SpecificResource" && about.purpose === "linking" ? about : undefined;
     finder.forgetWords();
-    finder.learn(target?.selector);
+    finder.learn(target.selector);
     finder.learn(from?.selector);
-    const look = target && lookAt({ target, from }, finder, host);
-    if (!mark || !look) {
+    const look = lookAt({ target, from }, finder, host);
+    return look && whereIs(look);
+  }
+  function pass(mark: Mark | undefined, isJoining: boolean, known?: Where): void {
+    const where = known ?? (mark && whereNow(mark));
+    if (!mark || !where) {
       return;
     }
-    session.passMark({
-      mark,
-      gesture: { isJoining },
-      ...whereIs(look),
-      windowWidth: innerWidth,
-    });
+    session.passMark({ mark, gesture: { isJoining }, ...where, windowWidth: innerWidth });
     rest();
   }
   function passWith(used: Tool, done: Stroke, first: Element, isJoining: boolean): void {
-    const target = isClick(done) ? own.describe(first) : undefined;
-    const mark = target ? undefined : used.mark(done, first, host);
-    pass(target ? { target } : mark && own.withCovered(mark, done), isJoining);
+    const said = isClick(done) ? own.describe(first) : undefined;
+    const mark = said ? undefined : used.mark(done, first, host);
+    pass(
+      said ? { target: said.target } : mark && own.withCovered(mark, done),
+      isJoining,
+      said?.where,
+    );
     if (used.takesTool) {
       session.useTool(undefined);
     }

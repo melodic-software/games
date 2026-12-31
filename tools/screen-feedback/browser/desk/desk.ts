@@ -6,6 +6,7 @@ import { isSent, threadIdOf } from "../../core/log.ts";
 import { type Values, valuesAtStart } from "../../core/settings.ts";
 import type { DocumentSession, LeftBehind } from "../../core/wire.ts";
 import { withWords, wordsOf } from "../../core/words.ts";
+import type { CalloutsOnPage } from "../own-things.ts";
 import { wordsForPerson } from "../refused-words.ts";
 import { type Desk, type Draft, isAboutPage, type PanelSlice, type View } from "../slice.ts";
 import { lookAt, whereIs } from "../surface/look-at.ts";
@@ -20,9 +21,10 @@ interface Given extends Pick<Desk, "screen"> {
   readonly session: DocumentSession;
   readonly finder: Finder;
   readonly slices: readonly PanelSlice[];
+  readonly nodeOfCallout: CalloutsOnPage["nodeOf"];
 }
 
-export function openDesk({ root, screen, session, finder, slices }: Given) {
+export function openDesk({ root, screen, session, finder, slices, nodeOfCallout }: Given) {
   let view: View | undefined;
   const kept = (id: string): SessionState["unsent"][number] | undefined =>
     view?.unsent.find((item) => item.id === id);
@@ -43,7 +45,7 @@ export function openDesk({ root, screen, session, finder, slices }: Given) {
   const settings = (): Values => view?.settings.now ?? valuesAtStart;
   const desk: Desk = { screen, session, drafts, settings, openThread, explain };
   const panel = openPanel(slices.flatMap((slice) => slice(desk)));
-  const editor = openEditor(desk, panel.node);
+  const editor = openEditor(desk, { panel: panel.node, nodeOfCallout });
   const late = openLateWords((last, words) => {
     const isGone = view && isSent(view.state, last.item);
     const item = isGone ? newReply(threadIdOf(last.item)) : last.item;
@@ -118,6 +120,7 @@ export function openDesk({ root, screen, session, finder, slices }: Given) {
     drafts,
     panel: panel.node,
     editor: editor.node,
+    placeEditor: editor.place,
     unfold: panel.unfold,
     letsGo: late.letsGo,
     stop: editor.stop,

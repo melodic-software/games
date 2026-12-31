@@ -58,6 +58,16 @@ test("the same thing clicked twice is one mark", () => {
   assert.equal(withMark(two, again, next), two);
 });
 
+test("a comment on a callout adds the callout to the mark that the thing has already", () => {
+  const answering = (number: number): Mark => ({
+    target: { ...target(31), id: id(33), "sf:covers": [id(number)] },
+  });
+  const once = withMark(clicked, answering(7), next);
+  assert.deepEqual([targetsOf(once), once.target[0]["sf:covers"]], [[id(31)], [id(7)]]);
+  assert.equal(withMark(once, answering(7), next), once);
+  assert.deepEqual(withMark(once, answering(8), next).target[0]["sf:covers"], [id(7), id(8)]);
+});
+
 test("each arrow says which mark it points at, and goes with it", () => {
   const from = (number: number): Origin => ({
     type: "SpecificResource",
