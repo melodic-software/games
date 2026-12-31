@@ -259,6 +259,9 @@ export function openDesk({
       drafts.mark(made);
       if (!("isChange" in made.gesture)) {
         editor.focus();
+        if (!(made.gesture.isJoining || settings().toolLock)) {
+          session.useTool(undefined);
+        }
       }
     },
     stopWaiting: (): void => stopChoosing(),

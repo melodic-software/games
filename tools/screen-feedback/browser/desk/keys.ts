@@ -28,6 +28,8 @@ export function openKeys(given: Given) {
     }
     if (desk?.drafts.waitsFor()) {
       desk.stopWaiting();
+    } else if (isOn() && !settings().toolLock) {
+      useTool(undefined);
     } else if (desk?.drafts.now()) {
       desk.drafts.dismiss();
     } else {

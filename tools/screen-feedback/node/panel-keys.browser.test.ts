@@ -158,12 +158,12 @@ suite("keys of the panel", { concurrency: 3 }, () => {
     async () => {
       await using cleanUp = new AsyncDisposableStack();
       const { page, person } = await stageWith(cleanUp, cards);
-      await useTool(page, person, "Ellipse");
       for (const [x, y] of [
         [3, 3],
         [700, 300],
         [1100, 60],
       ] as const) {
+        await useTool(page, person, "Ellipse");
         await byMouse(
           page,
           [

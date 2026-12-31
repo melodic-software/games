@@ -156,7 +156,6 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
     tools,
     marksFrames,
     commentAt: (point) => marks.commentAt(point),
-    isToolLocked: () => settingsNow().toolLock,
     signal,
   });
   const marks = markLayer({

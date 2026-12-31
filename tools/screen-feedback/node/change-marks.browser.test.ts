@@ -90,6 +90,7 @@ suite("change marks", { concurrency: 3 }, () => {
       await keyboard.press("Escape");
       await mouse.up();
       assert.deepEqual(await sizesOfMarks(person), [wide]);
+      await useTool(page, person, "Point");
       await drag(below, true);
       await person.sees("and 1 more");
       await person.write("Too wide");

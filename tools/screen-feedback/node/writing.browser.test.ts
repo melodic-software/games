@@ -197,6 +197,7 @@ test("words that are dictated may come after the key", inBrowser, async () => {
   assert.equal(await person.words("Reply"), "Make it green");
   await page.keyboard.press("Enter");
   await person.seesNoLonger("Add");
+  await page.keyboard.press("Alt+Shift+KeyF");
   await page.keyboard.press("ArrowRight");
   await page.keyboard.press("Enter");
   await person.sees("Add");

@@ -10,6 +10,7 @@ export const sendJourney: Journey = {
     await person.press("Point");
     await person.mark(thing.x, thing.y);
     await person.write("Too small");
+    await person.press("Point");
     await person.mark(other.x, other.y);
     await person.isEmpty("Comment");
     await person.write("Too dark");
@@ -41,6 +42,7 @@ export const sendJourney: Journey = {
       ],
     );
 
+    await person.press("Point");
     await person.mark(thing.x, thing.y);
     await person.write("Still too small");
     await page.keyboard.press("Control+Enter");

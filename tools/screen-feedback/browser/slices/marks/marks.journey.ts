@@ -6,6 +6,7 @@ export const marksJourney: Journey = {
   async go({ page, person, place, run }) {
     const [thing, other] = [await place.thing(page), await place.other(page)];
     async function send(at: { x: number; y: number }, words: string): Promise<void> {
+      await person.press("Point");
       await person.mark(at.x, at.y);
       await person.write(words);
       await page.keyboard.press("Control+Enter");
@@ -13,7 +14,6 @@ export const marksJourney: Journey = {
       const { answer } = await run(["listen"]);
       await run(["ack", answer.batches[0].id]);
     }
-    await person.press("Point");
     await send(thing, "Too small");
     await run(["reply", "c1", "done"]);
     await send(other, "Too dark");
@@ -21,6 +21,7 @@ export const marksJourney: Journey = {
 
     await person.press("Hide marks");
     await person.shows([]);
+    await person.press("Point");
     await person.mark(thing.x, thing.y);
     await person.shows([]);
     await person.write("Still too small");
