@@ -2,33 +2,24 @@ import { readFile } from "node:fs/promises";
 import { parseArgs } from "node:util";
 
 import { FAILED_CONCLUSIONS } from "../core/github-mappers.ts";
+import { isValidRepoName, parsePositiveIntFlag } from "../core/inputs.ts";
 import { selectFailedLogEntries } from "../core/log-extractor.ts";
-import { type PrMonitorPolicy, parsePolicy } from "../core/policy.ts";
-import type {
-  EventStreamPort,
-  LogArchivePort,
-  MonitorClockPort,
-  ProcessRunnerPort,
-  PrReadPort,
-} from "../core/ports.ts";
-import { isValidRepoName, parsePositiveIntFlag } from "../core/settlement.ts";
+import { type FailedChecksPolicy, parsePolicy } from "../core/policy.ts";
+import type { ChecksReadPort, LogArchivePort, ProcessRunnerPort } from "../core/ports.ts";
 import {
   EXIT_PRECONDITION,
-  formatAdvisory,
   formatMissingGh,
+  probeFailedChecksCapabilities,
   probeGhCapability,
-  probePrMonitorCapabilities,
 } from "./preflight.ts";
 import { decodeLogArchive } from "./zip-logs.ts";
 
 export interface CliRuntime {
-  readonly policy: PrMonitorPolicy;
+  readonly policy: FailedChecksPolicy;
   readonly runner: ProcessRunnerPort;
   readonly env: Readonly<Record<string, string | undefined>>;
-  readonly prRead: PrReadPort;
-  readonly eventStream: EventStreamPort;
+  readonly checksRead: ChecksReadPort;
   readonly logArchive: LogArchivePort;
-  readonly clock: MonitorClockPort;
   readonly stdout: (chunk: string) => void;
   readonly stderr: (chunk: string) => void;
 }
@@ -38,7 +29,7 @@ export const emitJson = (rt: CliRuntime, payload: unknown): void => {
 };
 
 export const failUsage = (rt: CliRuntime, message: string): number => {
-  rt.stderr(`pr-monitor: ${message}\n`);
+  rt.stderr(`failed-checks: ${message}\n`);
   return EXIT_PRECONDITION;
 };
 
@@ -49,8 +40,8 @@ export const parseStrictFlags = <O extends NonNullable<Parameters<typeof parseAr
 
 export const loadPolicy = async (
   filePath: string | undefined,
-  fallback: PrMonitorPolicy,
-): Promise<PrMonitorPolicy> =>
+  fallback: FailedChecksPolicy,
+): Promise<FailedChecksPolicy> =>
   filePath === undefined ? fallback : parsePolicy(JSON.parse(await readFile(filePath, "utf8")));
 
 export async function requireGh(rt: CliRuntime, asJson: boolean): Promise<boolean> {
@@ -67,7 +58,7 @@ export async function requireGh(rt: CliRuntime, asJson: boolean): Promise<boolea
 
 export async function handlePreflight(args: readonly string[], rt: CliRuntime): Promise<number> {
   const flags = parseStrictFlags(args, { json: { type: "boolean", default: false } });
-  const report = await probePrMonitorCapabilities(rt.runner, rt.env);
+  const report = await probeFailedChecksCapabilities(rt.runner, rt.env);
   if (!report.ok) {
     if (flags.json) {
       emitJson(rt, report);
@@ -80,10 +71,8 @@ export async function handlePreflight(args: readonly string[], rt: CliRuntime): 
   if (flags.json) {
     emitJson(rt, report);
   } else {
-    rt.stdout(`preflight: ok (transport=${report.transport})\n`);
-  }
-  for (const advisory of report.advisories) {
-    rt.stderr(`${formatAdvisory(advisory)}\n`);
+    const version = report.gh.ok && report.gh.version ? ` (${report.gh.version})` : "";
+    rt.stdout(`preflight: ok${version}\n`);
   }
   return 0;
 }
@@ -177,12 +166,12 @@ export async function handleFailedLogs(args: readonly string[], rt: CliRuntime):
     return EXIT_PRECONDITION;
   }
   const runId =
-    req.runId ?? (await rt.prRead.findLatestFailedRunId(req.repo, req.prNumber as number));
+    req.runId ?? (await rt.checksRead.findLatestFailedRunId(req.repo, req.prNumber as number));
   if (runId === undefined) {
-    rt.stderr(`pr-monitor: no failed workflow runs found for PR #${req.prNumber}\n`);
+    rt.stderr(`failed-checks: no failed workflow runs found for PR #${req.prNumber}\n`);
     return 1;
   }
-  const jobs = await rt.prRead.listRunJobs(req.repo, runId);
+  const jobs = await rt.checksRead.listRunJobs(req.repo, runId);
   const targetJobs =
     req.jobId === undefined
       ? jobs.filter(
@@ -191,7 +180,7 @@ export async function handleFailedLogs(args: readonly string[], rt: CliRuntime):
         )
       : jobs.filter((item) => item.id === req.jobId);
   if (req.jobId !== undefined && targetJobs.length === 0) {
-    rt.stderr(`pr-monitor: job ${req.jobId} not found in run ${runId}\n`);
+    rt.stderr(`failed-checks: job ${req.jobId} not found in run ${runId}\n`);
     return 1;
   }
   if (targetJobs.length === 0) {

@@ -2,16 +2,9 @@ import rawDefaults from "./defaults.json" with { type: "json" };
 
 export type AnnotationLevel = "failure" | "warning" | "notice";
 
-export interface PrMonitorPolicy {
-  readonly format: "pr-monitor-policy";
+export interface FailedChecksPolicy {
+  readonly format: "failed-checks-policy";
   readonly version: 1;
-  readonly defaultTimeoutSeconds: number;
-  readonly polling: {
-    readonly minIntervalSeconds: number;
-    readonly defaultIntervalSeconds: number;
-    readonly maxIntervalSeconds: number;
-    readonly eventRecheckSeconds: number;
-  };
   readonly logs: {
     readonly maxArchiveBytes: number;
     readonly defaultTailLines: number;
@@ -63,58 +56,22 @@ function readLevels(
   return unique;
 }
 
-export const defaultPolicy = (): PrMonitorPolicy => parsePolicy(rawDefaults);
+export const defaultPolicy = (): FailedChecksPolicy => parsePolicy(rawDefaults);
 
-export function parsePolicy(raw: unknown): PrMonitorPolicy {
-  const doc = asRecord(raw, "pr-monitor policy");
-  const base = rawDefaults as PrMonitorPolicy;
-  const poll = doc.polling === undefined ? {} : asRecord(doc.polling, "polling");
+export function parsePolicy(raw: unknown): FailedChecksPolicy {
+  const doc = asRecord(raw, "failed-checks policy");
+  const base = rawDefaults as FailedChecksPolicy;
   const logs = doc.logs === undefined ? {} : asRecord(doc.logs, "logs");
   const ann = doc.annotations === undefined ? {} : asRecord(doc.annotations, "annotations");
 
-  const minIntervalSeconds = intIn(
-    poll.minIntervalSeconds,
-    base.polling.minIntervalSeconds,
-    [1, 3600],
-    "polling.minIntervalSeconds",
-  );
-  const maxIntervalSeconds = intIn(
-    poll.maxIntervalSeconds,
-    base.polling.maxIntervalSeconds,
-    [minIntervalSeconds, 3600],
-    "polling.maxIntervalSeconds",
-  );
-  const defaultIntervalSeconds = intIn(
-    poll.defaultIntervalSeconds,
-    base.polling.defaultIntervalSeconds,
-    [minIntervalSeconds, maxIntervalSeconds],
-    "polling.defaultIntervalSeconds",
-  );
   const stripAnsi = logs.stripAnsi === undefined ? base.logs.stripAnsi : logs.stripAnsi;
   if (typeof stripAnsi !== "boolean") {
     throw new Error("logs.stripAnsi must be a boolean");
   }
 
   return {
-    format: "pr-monitor-policy",
+    format: "failed-checks-policy",
     version: 1,
-    defaultTimeoutSeconds: intIn(
-      doc.defaultTimeoutSeconds,
-      base.defaultTimeoutSeconds,
-      [1, 86_400],
-      "defaultTimeoutSeconds",
-    ),
-    polling: {
-      minIntervalSeconds,
-      defaultIntervalSeconds,
-      maxIntervalSeconds,
-      eventRecheckSeconds: intIn(
-        poll.eventRecheckSeconds,
-        base.polling.eventRecheckSeconds,
-        [5, 600],
-        "polling.eventRecheckSeconds",
-      ),
-    },
     logs: {
       maxArchiveBytes: intIn(
         logs.maxArchiveBytes,

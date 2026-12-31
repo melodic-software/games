@@ -2,30 +2,23 @@ import { accessSync, constants as fsConstants, statSync } from "node:fs";
 import { delimiter, join } from "node:path";
 
 import {
-  type CapabilityAdvisory,
   type CapabilityMode,
   EXIT_PRECONDITION,
-  formatCapabilityAdvisory,
   formatMissingDependency,
   type ProbeResult,
   runPreflight,
 } from "@melodic-software/command-runtime/preflight";
-import { classifyEventListenFallback } from "@melodic-software/github-cli/src";
 
 import type { ProcessRunnerPort } from "../core/ports.ts";
 import { createNodeProcessRunner } from "./process-exec.ts";
 
-export { createNodeProcessRunner, EXIT_PRECONDITION, formatCapabilityAdvisory as formatAdvisory };
+export { createNodeProcessRunner, EXIT_PRECONDITION };
 
 const PROBE_TIMEOUT_MS = 8_000;
 const VERSION_PATTERN = /(\d+(?:\.\d+)+)/;
 const HAS_PATH_SEP = /[\\/]/;
-const GH_PURPOSE = "GitHub CLI pull request inspection and monitoring";
+const GH_PURPOSE = "GitHub CLI inspection of failed workflow logs and check-run annotations";
 const GH_INSTALL_HINT = "Install: https://cli.github.com/ (e.g. brew install gh or apt install gh)";
-const EVENT_LISTEN_TRADEOFF =
-  "Falls back to conditional ETag/304 polling at the configured interval, increasing change-detection latency.";
-const EVENT_LISTEN_FALLBACK_HINT =
-  "Install: upgrade GitHub CLI (`gh`) to a release supporting `gh event listen` and enroll in GitHub Event Streams.";
 
 export type GhCapabilityCheck =
   | {
@@ -44,21 +37,9 @@ export type GhCapabilityCheck =
       readonly installHint: string;
     };
 
-export type EventListenCapabilityCheck =
-  | { readonly ok: true; readonly mode: Extract<CapabilityMode, "preferred_graceful_degrade"> }
-  | {
-      readonly ok: false;
-      readonly mode: Extract<CapabilityMode, "preferred_graceful_degrade">;
-      readonly reason: string;
-      readonly advisory: CapabilityAdvisory;
-    };
-
 export interface PreflightReport {
   readonly ok: boolean;
-  readonly transport: "event-stream" | "etag-304-polling" | "unavailable";
   readonly gh: GhCapabilityCheck;
-  readonly eventListen?: EventListenCapabilityCheck | undefined;
-  readonly advisories: readonly CapabilityAdvisory[];
 }
 
 function canExecuteRegularFile(filePath: string): boolean {
@@ -144,66 +125,12 @@ export async function probeGhCapability(
       };
 }
 
-export async function probeEventListenCapability(
-  ghPath: string,
-  runner: ProcessRunnerPort = createNodeProcessRunner(),
-  env: Readonly<Record<string, string | undefined>> = process.env,
-): Promise<EventListenCapabilityCheck> {
-  let detail = "";
-  let exitCode = 1;
-  const outcome = await runPreflight([
-    {
-      id: "gh-event-listen",
-      name: "gh event listen",
-      purpose: "live GitHub Event Streams listener",
-      mode: "preferred_graceful_degrade",
-      fallback: "etag-304-polling",
-      tradeOff: EVENT_LISTEN_TRADEOFF,
-      installHint: EVENT_LISTEN_FALLBACK_HINT,
-      probe: async () => {
-        const res = await runner.run({
-          command: ghPath,
-          args: ["event", "listen", "--help"],
-          timeoutMs: PROBE_TIMEOUT_MS,
-          env,
-        });
-        if (!res.missingBinary && res.exitCode === 0) {
-          return { available: true };
-        }
-        exitCode = res.exitCode ?? 1;
-        detail = res.stderr.trim() || res.stdout.trim() || `exit ${exitCode}`;
-        return { available: false, detail: `gh event listen probe failed (${detail}).` };
-      },
-    },
-  ]);
-  if (outcome.checks[0]?.status === "available") {
-    return { ok: true, mode: "preferred_graceful_degrade" };
-  }
-  const classified = classifyEventListenFallback(detail, exitCode);
-  const advisory = classified.fallback
-    ? classified.advisory
-    : (outcome.advisories[0] as CapabilityAdvisory);
-  return { ok: false, mode: "preferred_graceful_degrade", reason: detail, advisory };
-}
-
-export async function probePrMonitorCapabilities(
+export async function probeFailedChecksCapabilities(
   runner: ProcessRunnerPort = createNodeProcessRunner(),
   env: Readonly<Record<string, string | undefined>> = process.env,
 ): Promise<PreflightReport> {
   const gh = await probeGhCapability(runner, env);
-  if (!gh.ok) {
-    return { ok: false, transport: "unavailable", gh, advisories: [] };
-  }
-  const eventListen = await probeEventListenCapability(gh.resolvedPath, runner, env);
-  return eventListen.ok
-    ? { ok: true, transport: "event-stream", gh, eventListen, advisories: [] }
-    : {
-        ok: true,
-        transport: "etag-304-polling",
-        gh,
-        eventListen,
-        advisories: [eventListen.advisory],
-      };
+  return { ok: gh.ok, gh };
 }
 
 export const formatMissingGh = (check: Extract<GhCapabilityCheck, { ok: false }>): string =>
