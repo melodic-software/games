@@ -2,7 +2,7 @@ import type { PersonSession } from "./contracts.ts";
 import { Refused } from "./refused.ts";
 import type { Asked, Done, Outcome } from "./wire.ts";
 
-type OfDocument = "check" | "mark" | "moved" | "open" | "used";
+type OfDocument = "check" | "mark" | "moved" | "open" | "typed" | "used";
 type OfFiles = "keep-file" | "read-file" | "picture" | "zoom";
 export type AskedOfPerson = Exclude<Asked, { readonly type: OfDocument | OfFiles }>;
 export type AskedOfPage = Exclude<Asked, { readonly type: OfFiles }>;
@@ -50,6 +50,7 @@ export async function actForPage(person: PersonSession, asked: AskedOfPage): Pro
     case "open":
     case "used":
     case "check":
+    case "typed":
       return;
     case "mark":
       return person.passMark({ ...asked.made, from: { x: 0, y: 0, scale: 1 } });

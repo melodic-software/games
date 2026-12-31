@@ -832,7 +832,10 @@
       "required": ["at", "message"],
       "properties": {
         "at": { "$ref": "#/$defs/time" },
-        "message": { "type": "string", "description": "Without what stood in quotes." }
+        "message": {
+          "type": "string",
+          "description": "Without what stood in quotes, and with what looks secret masked."
+        }
       }
     },
     "failedRequest": {
@@ -842,7 +845,10 @@
       "properties": {
         "at": { "$ref": "#/$defs/time" },
         "method": { "type": "string" },
-        "address": { "type": "string", "description": "Without its query." },
+        "address": {
+          "type": "string",
+          "description": "Without its query, and with random-looking parts of its path hidden."
+        },
         "status": { "type": "integer", "description": "Left out when no answer came." }
       }
     },

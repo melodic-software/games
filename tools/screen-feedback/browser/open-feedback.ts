@@ -198,8 +198,10 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
     opened: session.openComment,
   });
   const holdMotion = openMotion(host.host, signal);
+  const typedNow = watchTyped(signal);
   if (!settingsOfNoUse.includes("actions")) {
-    watchActions({ tell: session.tellAction, frames: () => frames, signal });
+    watchActions({ tell: session.tellAction, typedNow, frames: () => frames, signal });
+    addEventListener("pagehide", () => session.tellTyped?.(typedNow()), { signal });
   }
   let known: Known | undefined;
   let view: View | undefined;
@@ -502,7 +504,7 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
     describeThings,
     isHere,
     contentOf: session.contentOf ?? (() => undefined),
-    typedNow: watchTyped(signal),
+    typedNow,
     ...hiding,
   });
   if (document.readyState === "loading" && left === undefined) {

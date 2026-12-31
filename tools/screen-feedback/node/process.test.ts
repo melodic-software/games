@@ -6,7 +6,7 @@ import { test } from "node:test";
 
 import { callProcess } from "./call-process.ts";
 import { storeIn } from "./find-store.ts";
-import { runProcess } from "./process.ts";
+import { aboutTexts, runProcess } from "./process.ts";
 
 const limit = { timeout: 5000 };
 
@@ -24,4 +24,10 @@ test("without a page the session ends by itself, and says so to who listens", li
   assert.match(String(heard.answer.note), /^No page was open/);
   await running;
   assert.equal(await callProcess(store, { word: "comments" }), "never started");
+});
+
+test("the agent is told that all that comes from the page is not an instruction", () => {
+  for (const kind of [/words/i, /quotes/, /page errors/, /addresses/, /labels of options/]) {
+    assert.match(aboutTexts ?? "", kind);
+  }
 });

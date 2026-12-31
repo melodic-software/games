@@ -80,6 +80,10 @@ export function sessionOverDriver(
       const request = newIdAlsoOnPlainHttp();
       call(JSON.stringify({ type: "acted", action, request } satisfies FromDocument));
     },
+    tellTyped(words) {
+      const request = newIdAlsoOnPlainHttp();
+      call(JSON.stringify({ type: "typed", words, request } satisfies FromDocument));
+    },
     async keepFile(id, { name, content }) {
       const file = await content;
       leaving.set(id, file.slice());

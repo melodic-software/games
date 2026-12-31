@@ -1,5 +1,5 @@
 import { timeNow } from "../../core/annotation.ts";
-import type { Action, Located } from "../../core/recent.ts";
+import { type Action, type Located, recordedAction } from "../../core/recent.ts";
 import { distance, type Point } from "../../core/shapes.ts";
 import type { FramesAround } from "../../core/wire.ts";
 import { describeActedOn } from "./describe.ts";
@@ -13,14 +13,21 @@ const ticked = "input:is([type=checkbox i], [type=radio i])";
 const keysOfNoUse = /^(?:Shift|Control|Alt|Meta|AltGraph|CapsLock|Dead|Process|Unidentified)$/;
 const keysToldInField = /^(?:Enter|Escape|Tab)$/;
 const leastPixelsOfDrag = 10;
+const mostLettersOfOption = 80;
 
 type WithoutTime<One> = One extends Action ? Omit<One, "at"> : never;
 type Done = WithoutTime<Action>;
 
-const elementOf = (event: Event): Element | undefined =>
-  event.target instanceof Element ? event.target : undefined;
+const elementOf = (event: Event): Element | undefined => {
+  const [first] = event.composedPath();
+  return first instanceof Element ? first : undefined;
+};
+const controlAround = (element: Element): Element | null => {
+  const { host } = element.getRootNode() as Partial<ShadowRoot>;
+  return element.closest(control) ?? (host ? controlAround(host) : null);
+};
 const thingOf = (element: Element): Element =>
-  element.closest(control) ?? element.closest("svg") ?? element;
+  controlAround(element) ?? element.closest("svg") ?? element;
 const isWritten = (element: Element): boolean =>
   (element.matches("input, textarea") && !element.matches(`${chosen}, ${ticked}`)) ||
   (element instanceof HTMLElement && element.isContentEditable);
@@ -47,15 +54,18 @@ function keyIn(event: KeyboardEvent): string | undefined {
 
 function optionOf(element: Element): string | undefined {
   const [option] = element instanceof HTMLSelectElement ? element.selectedOptions : [];
-  return option && !isPrivate(option) ? option.label.trim() : undefined;
+  return option && !isPrivate(option)
+    ? option.label.replaceAll(/\s+/g, " ").trim().slice(0, mostLettersOfOption)
+    : undefined;
 }
 
 interface Given {
   readonly tell: (action: Action) => void;
+  readonly typedNow: () => readonly string[];
   readonly frames: () => FramesAround | undefined;
   readonly signal: AbortSignal;
 }
-export function watchActions({ tell, frames, signal }: Given): void {
+export function watchActions({ tell, typedNow, frames, signal }: Given): void {
   let last = "";
   let start: { readonly element: Element; readonly point: Point } | undefined;
   let wasDragged = false;
@@ -68,7 +78,7 @@ export function watchActions({ tell, frames, signal }: Given): void {
   function done(what: Done, isEachTold = true): void {
     const same = JSON.stringify(what);
     if (isEachTold || same !== last) {
-      tell({ at: timeNow(), ...what } as Action);
+      tell(recordedAction({ at: timeNow(), ...what } as Action, typedNow()));
     }
     last = same;
     typedIn = undefined;

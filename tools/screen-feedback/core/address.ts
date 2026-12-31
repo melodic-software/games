@@ -1,3 +1,5 @@
+import { masked, withoutTyped } from "./mask.ts";
+
 const secret =
   /token|secret|passw|pwd|auth|session|signature|credential|(?:^|[_-])(?:key|sig|code)$|apikey/i;
 const veil = "hidden";
@@ -19,6 +21,23 @@ export function pageAt(address: string): string {
   return url.href;
 }
 
+function decoded(part: string): string {
+  try {
+    return decodeURIComponent(part);
+  } catch {
+    return part;
+  }
+}
+const withoutSecretParts = (path: string, typed: readonly string[]): string =>
+  withoutTyped(path, typed, veil)
+    .split("/")
+    .map((part) => {
+      const read = decoded(part);
+      const shown = masked(read, veil);
+      return shown === read ? part : encodeURI(shown);
+    })
+    .join("/");
+
 export function withoutQuery(address: string): string {
   if (!URL.canParse(address)) {
     return "";
@@ -31,6 +50,17 @@ export function withoutQuery(address: string): string {
   url.password = "";
   url.search = "";
   url.hash = /^#[/!]/.test(url.hash) ? url.hash.replace(/\?.*/, "") : "";
+  return url.href;
+}
+
+export function recordedAddress(address: string, typed: readonly string[] = []): string {
+  const bare = withoutQuery(address);
+  if (!URL.canParse(bare)) {
+    return bare;
+  }
+  const url = new URL(bare);
+  url.pathname = withoutSecretParts(url.pathname, typed);
+  url.hash = withoutSecretParts(url.hash, typed);
   return url.href;
 }
 

@@ -23,6 +23,7 @@ export type Asked =
   | { readonly type: "unsaved"; readonly unsaved: readonly Edit[] }
   | { readonly type: "tool"; readonly tool?: string }
   | { readonly type: "acted"; readonly action: Action }
+  | { readonly type: "typed"; readonly words: readonly string[] }
   | { readonly type: "hide"; readonly comments: readonly string[] }
   | { readonly type: "mark"; readonly made: MadeHere }
   | { readonly type: "moved"; readonly moved: MovedHere }
@@ -86,6 +87,7 @@ export interface DocumentSession
     "tellHappened" | "passMark" | "passMoved" | "loaded" | "keepFile" | "readFile"
   > {
   tellAction(action: Action): void;
+  tellTyped?(words: readonly string[]): void;
   passMark(made: MadeHere): void;
   used(): void;
   passMoved(moved: MovedHere): Promise<void>;

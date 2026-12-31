@@ -322,7 +322,7 @@ interface Pressed {
 interface PageError {
   at: Time;
   /**
-   * Without what stood in quotes.
+   * Without what stood in quotes, and with what looks secret masked.
    */
   message: string;
 }
@@ -330,7 +330,7 @@ interface FailedRequest {
   at: Time;
   method: string;
   /**
-   * Without its query.
+   * Without its query, and with random-looking parts of its path hidden.
    */
   address: string;
   /**

@@ -55,10 +55,11 @@ export function describeActedOn(element: Element, point?: Point): Located {
   const exact = part && text.page.slice(part.start, part.end);
   const isShort = exact !== undefined && exact.length <= mostLettersOfName;
   const name = isShort ? undefined : nameOf(element, text);
+  const place = placeOf(element, refinedOn(element, drawing));
   return {
     ...here(),
     selector: [
-      placeOf(element, refinedOn(element, drawing)),
+      { ...place, value: pathThrough(element) },
       ...(isShort ? [{ type: "TextQuoteSelector" as const, exact }] : []),
       ...(name === undefined ? [] : [withName(kindOf(element, text))]),
     ],

@@ -1,27 +1,49 @@
 import assert from "node:assert/strict";
+import { readdirSync } from "node:fs";
+import { join } from "node:path";
 import { suite, test } from "node:test";
 
 import { findNewestChromium } from "@melodic-software/browser-launcher/newest-chromium.ts";
 import type { Page } from "playwright-core";
 
+import { snapshotsOf } from "../core/files.ts";
+import { storeIn } from "./find-store.ts";
 import { type Loop, openLoop } from "./fixtures/loop.ts";
 import { type Person, personAt } from "./fixtures/person.ts";
 import { byMouse, nowhere } from "./fixtures/ways.ts";
+import { folderStorage } from "./folder-storage.ts";
 
 const inBrowser = {
   skip: findNewestChromium() ? false : "Run: npx playwright-core install chromium",
   timeout: 30_000,
 };
 interface Stage {
+  readonly state: string;
   readonly page: Page;
   readonly person: Person;
   readonly ask: Loop["ask"];
   readonly run: Loop["run"];
 }
 async function stageAt(cleanUp: AsyncDisposableStack, path: string): Promise<Stage> {
-  const { open, ask, run } = await openLoop(cleanUp);
+  const { open, ask, run, state } = await openLoop(cleanUp);
   const page = await open(path);
-  return { page, person: await personAt(page), ask, run };
+  return { page, person: await personAt(page), ask, run, state };
+}
+async function actionsStored({ ask, state }: Stage): Promise<string> {
+  await ask({ word: "close" });
+  const all = join(state, "screen-feedback");
+  const [folder = ""] = readdirSync(all);
+  using storage = folderStorage(storeIn(join(all, folder)).facts);
+  const { facts } = await storage.load();
+  return JSON.stringify(
+    facts.flatMap((fact) =>
+      fact.type === "sent"
+        ? fact.batch.first.items.flatMap((item) =>
+            snapshotsOf(item).flatMap((one) => one["sf:snapshot"].actions ?? []),
+          )
+        : [],
+    ),
+  );
 }
 async function fill(page: Page, body: string): Promise<void> {
   await page.evaluate((html) => {
@@ -85,7 +107,7 @@ suite("technical details", { concurrency: 4 }, () => {
         'typed in #note, input "Note"',
         "pressed Enter",
         'page error: Error: No parcel …. {"…"}',
-        "failed request: POST http://site/lost/… 404",
+        "failed request: POST http://site/lost/hidden 404",
       ]);
       assert.equal(JSON.stringify(first).includes("Marzipan"), false);
 
@@ -102,6 +124,68 @@ suite("technical details", { concurrency: 4 }, () => {
         "colorScheme",
         "zoom",
       ]);
+    },
+  );
+
+  test(
+    "a field in a web component is told as typed in, and is found again",
+    inBrowser,
+    async () => {
+      await using cleanUp = new AsyncDisposableStack();
+      const stage = await stageAt(cleanUp, "/next");
+      const { page, person } = stage;
+      await page.evaluate(() => {
+        document.body.innerHTML = '<h1>Ship</h1><sign-in id="gate"></sign-in>';
+        const root = document.querySelector("#gate")?.attachShadow({ mode: "open" });
+        if (root) {
+          root.innerHTML = '<input id="word" type="password"><button id="go">Go</button>';
+        }
+      });
+      await page.locator("#word").pressSequentially("ab cd");
+      await page.keyboard.press("Backspace");
+      await page.click("#go");
+      await markThing(page, person, "h1");
+      const words = withoutTimes(await sent(stage)).slice(1);
+      assert.equal(words.length, 3, words.join("\n"));
+      const places = words.map((one) => /(#gate >>> #\w+)/.exec(one)?.[1] ?? "");
+      assert.deepEqual(places, ["#gate >>> #word", "#gate >>> #word", "#gate >>> #go"]);
+      assert.match(words.join("\n"), /^clicked .*\ntyped in .*\nclicked /);
+      assert.equal(await page.locator("#gate >>> #go").textContent(), "Go");
+    },
+  );
+
+  test(
+    "words that were typed are in no address, also when they open a page",
+    inBrowser,
+    async () => {
+      await using cleanUp = new AsyncDisposableStack();
+      const stage = await stageAt(cleanUp, "/next");
+      const { page, person } = stage;
+      await fill(
+        page,
+        `<h1>Ship</h1><input id="find"><div id="letter" contenteditable></div>
+      <select id="bay"><option>None<option>Granite</select>`,
+      );
+      await page.fill("#find", "Marzipan");
+      await page.click("#letter");
+      await page.keyboard.type("Kestrel");
+      await page.focus("#bay");
+      await page.keyboard.type("Granite");
+      await page.evaluate(() => history.pushState(null, "", "/lost/Marzipan/Kestrel/Granite"));
+      await page.click("h1");
+      await page.evaluate(() => {
+        location.href = "/lost/Kestrel";
+      });
+      await page.waitForURL("**/lost/Kestrel");
+      await fill(page, '<h1>Lost</h1><button id="back">Back</button>');
+      await page.click("#back");
+      await markThing(page, person, "h1");
+      const words = withoutTimes(await sent(stage)).join("\n");
+      assert.match(words, /opened http:\/\/site\/lost\/hidden\/hidden\/hidden\n/);
+      assert.match(words, /opened http:\/\/site\/lost\/hidden\n/);
+      const actions = await actionsStored(stage);
+      assert.match(actions, /"click".*\/lost\/hidden/);
+      assert.doesNotMatch(actions, /Marzipan|Kestrel|Granite\b(?!")/);
     },
   );
 

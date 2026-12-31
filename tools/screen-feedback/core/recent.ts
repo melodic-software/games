@@ -1,3 +1,4 @@
+import { recordedAddress } from "./address.ts";
 import type { Snapshot } from "./generated/feedback-log.ts";
 
 type Circumstances = Snapshot["sf:snapshot"];
@@ -15,6 +16,11 @@ export type RecentName = keyof Recent;
 export type Happened = {
   readonly [Name in RecentName]: { readonly name: Name; readonly event: Recent[Name][number] };
 }[RecentName];
+
+export const recordedAction = (action: Action, typed: readonly string[]): Action =>
+  JSON.parse(JSON.stringify(action), (name, value) =>
+    name === "source" || name === "address" ? recordedAddress(value, typed) : value,
+  );
 
 export const nothingRecent: Recent = { actions: [], pageErrors: [], failedRequests: [] };
 const most: Readonly<Record<RecentName, number>> = {

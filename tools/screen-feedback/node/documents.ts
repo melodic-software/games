@@ -233,6 +233,10 @@ export async function putToolInto(
         return;
       case "mark":
         return passMark(from, asked.made);
+      case "typed":
+        return events.typed(asked.words);
+      case "acted":
+        return person.tellHappened({ name: "actions", event: events.recorded(asked.action) });
       case "moved": {
         const { target, windowWidth } = asked.moved;
         const place = await placed(from, windowWidth);
@@ -266,7 +270,7 @@ export async function putToolInto(
     }
     protocol.on("Page.frameNavigated", ({ frame }) => {
       if (isOutermost(part, frame.id)) {
-        events.opened(frame.url);
+        void events.opened(frame.url);
         person.loaded();
       }
       void comeAlong(frame.id);

@@ -1,12 +1,17 @@
 import type { Page, Request, Response } from "playwright-core";
 
-import { withoutQuery } from "../core/address.ts";
+import { recordedAddress, withoutQuery } from "../core/address.ts";
 import { timeNow } from "../core/annotation.ts";
-import { messageWithoutContent, withoutTyped } from "../core/page-error.ts";
-import type { Happened } from "../core/recent.ts";
+import { withoutTyped } from "../core/mask.ts";
+import { messageWithoutContent } from "../core/page-error.ts";
+import { type Action, type Happened, recordedAction } from "../core/recent.ts";
 import type { Thrown } from "./protocol.ts";
 
 const givenUpByPage = "net::ERR_ABORTED";
+const mostTypedBefore = 50;
+
+const isElsewhere = (one: string, other: string): boolean =>
+  withoutQuery(one) !== withoutQuery(other);
 
 interface Given {
   readonly tell: (happened: Happened) => void;
@@ -14,17 +19,21 @@ interface Given {
 }
 export function watchPage(page: Page, { tell, typedNow }: Given) {
   let last: string | undefined;
+  let typedBefore: readonly string[] = [];
+  const typedSoFar = async (): Promise<string[]> => [...typedBefore, ...(await typedNow())];
 
-  function opened(address: string): void {
-    last = withoutQuery(address);
-    if (last !== "about:blank") {
-      tell({ name: "actions", event: { at: timeNow(), action: "open", address: last } });
+  async function opened(address: string): Promise<void> {
+    last = address;
+    const at = timeNow();
+    const shown = recordedAddress(address, await typedSoFar());
+    if (shown !== "about:blank") {
+      tell({ name: "actions", event: { at, action: "open", address: shown } });
     }
   }
   async function tellFailed(request: Request, status?: number): Promise<void> {
     if (/^https?:/.test(request.url())) {
       const [at, answer] = [timeNow(), status !== undefined && { status }];
-      const address = withoutTyped(withoutQuery(request.url()), await typedNow());
+      const address = recordedAddress(request.url(), await typedSoFar());
       const event = { at, method: request.method(), address, ...answer };
       tell({ name: "failedRequests", event });
     }
@@ -44,19 +53,23 @@ export function watchPage(page: Page, { tell, typedNow }: Given) {
 
   return {
     opened,
+    typed(words: readonly string[]): void {
+      typedBefore = [...new Set([...typedBefore, ...words])].slice(-mostTypedBefore);
+    },
+    recorded: (action: Action): Action => recordedAction(action, typedBefore),
     wasHere(): void {
       if (last === undefined) {
-        opened(page.url());
+        void opened(page.url());
       }
     },
     changedAddress(address: string): void {
-      if (withoutQuery(address) !== last) {
-        opened(address);
+      if (last === undefined || isElsewhere(address, last)) {
+        void opened(address);
       }
     },
     async threw(at: number, { exception, text }: Thrown): Promise<void> {
       const said = exception?.description ?? String(exception?.value ?? text);
-      const message = messageWithoutContent(withoutTyped(said, await typedNow()));
+      const message = messageWithoutContent(withoutTyped(said, await typedSoFar()));
       tell({ name: "pageErrors", event: { at: new Date(at).toISOString(), message } });
     },
     stop(): void {
