@@ -8,12 +8,7 @@ import { withoutTyped } from "./mask.ts";
 import { messageWithoutContent } from "./page-error.ts";
 
 const textOf = (letters: string, minLength: number, maxLength: number) =>
-  fc.string({
-    unit: fc.constantFrom(...letters),
-    minLength,
-    maxLength,
-    size: "max",
-  });
+  fc.string({ unit: fc.constantFrom(...letters), minLength, maxLength, size: "max" });
 const lower = "abcdefghijklmnopqrstuvwxyz";
 const upper = lower.toUpperCase();
 const digits = "0123456789";
@@ -136,6 +131,22 @@ const ordinary = [
   "TypeError: drawImage2x got 1280x800 at 2026-12-31T19:40:12.123Z, 31.12.2026 19:40, v1.24.0-rc.12",
   "Error: convertUtf8ToBase64 is no method of WebGL2RenderingContext in x86_64",
 ];
+
+test("an address with a part that begins with an at sign is unchanged", () => {
+  for (const path of [
+    "@vite/client",
+    "@fs/home/work/src/main.ts",
+    "@id/@scope/name",
+    "node_modules/@scope/name/index.js",
+    "node_modules/.vite/deps/@scope_name.js",
+    "node_modules/.pnpm/@scope+name@1.2.3/node_modules/@scope/name/index.js",
+  ]) {
+    const address = `http://localhost:5173/${path}`;
+    assert.equal(recordedAddress(address), address);
+    const said = `Error: cannot load ${address} or /${path}`;
+    assert.equal(messageWithoutContent(said), said);
+  }
+});
 
 test("ordinary texts are unchanged", async () => {
   for (const said of ordinary) {
