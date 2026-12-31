@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname } from "node:path";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 
 import { type Person, personAt } from "#node/fixtures/person.ts";
 import { heardBy } from "#node/fixtures/places.ts";
@@ -34,6 +34,7 @@ export const settingsJourney: Journey = {
     await person.write("Half");
     await person.sees("Not sent");
     await person.press("Settings");
+    await person.pressByKeyboard("Text");
     await person.sees("Text size");
     await page.mouse.click(5, 5);
     await page.evaluate(
@@ -52,14 +53,17 @@ export const settingsJourney: Journey = {
     await Promise.all([person, other].map((one) => grows(one, normal, 0.8)));
     assert.deepEqual(await heardBy(page), before);
 
-    await person.press("Light");
-    await person.press("Adds");
-    await person.press("Put Text size back");
+    await person.pressByKeyboard("Colors");
+    await person.pressByKeyboard("Light or dark");
+    await person.pressByKeyboard("Light");
+    await person.pressByKeyboard("Adds");
+    await person.pressByKeyboard("Put Text size back");
     await Promise.all([person, other].map((one) => grows(one, normal, 1)));
     const { textSize: _back, ...others } = example;
-    await keeps(personFile, { ...others, enter: "add", theme: "light" });
+    await keeps(personFile, { ...others, enter: "add", scheme: "light" });
     await person.press("Reset all");
     await keeps(personFile, {});
+    assert.equal(existsSync(join(dirname(personFile), "themes")), false);
     await page.keyboard.press("Escape");
     assert.equal(await person.words("About the whole page"), "Half");
     assert.deepEqual(await heardBy(page), before);

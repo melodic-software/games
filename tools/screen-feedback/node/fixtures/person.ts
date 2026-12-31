@@ -14,6 +14,7 @@ interface Node_ {
 export interface Person {
   press(name: string): Promise<void>;
   goToKey(name: string): Promise<void>;
+  pressByKeyboard(name: string): Promise<void>;
   focused(): Promise<string>;
   seesNoKey(name: string): Promise<void>;
   mayMark(): Promise<void>;
@@ -235,6 +236,10 @@ export async function personAt(page: Page, looksAt: Page | Frame = page): Promis
     async goToKey(name) {
       await settles(`A key ${name}`, (tool, wanted) => tool.hasKey(wanted), name);
       await ask((tool, wanted) => tool.key(wanted).focus(), name);
+    },
+    async pressByKeyboard(name) {
+      await person.goToKey(name);
+      await page.keyboard.press("Enter");
     },
     focused: () =>
       ask(({ root, read }) => {

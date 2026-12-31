@@ -1,12 +1,14 @@
 import { make, quietKey, say } from "@melodic-software/design-system";
 import {
   type Row,
+  rowStop,
   type Value,
   ValueBook,
   type Values,
   valueRow,
 } from "@melodic-software/tuning-panel";
 
+import type { Rule } from "#core/look-rules.ts";
 import { allRules, type SettingName, type Settings } from "#core/settings.ts";
 
 import type { PanelSlice, Tool } from "../../slice.ts";
@@ -15,17 +17,24 @@ import { word } from "../../strings.ts";
 const subject = "settings";
 const toolForTool: Tool["name"] = "aboutTool";
 
-function valuesOf({ now, without }: Settings, rules: typeof allRules): Values {
+function optionsOf(rule: Rule, { themes }: Settings) {
+  if ("oneOf" in rule) {
+    return {
+      options: rule.oneOf.map((one) => one.const),
+      optionWords: rule.oneOf.map((one) => one.title),
+    };
+  }
+  const names = themes.map(({ name }) => name);
+  return { options: names, optionWords: names };
+}
+
+function valuesOf(settings: Settings, rules: typeof allRules): Values {
+  const { now, without } = settings;
   const values = rules.map(([name, rule]): [string, Value] => {
     const { title: label, description: help, "x-group": group = "" } = rule;
     const about = { label, help, group };
-    if ("oneOf" in rule) {
-      const choice = {
-        options: rule.oneOf.map((one) => one.const),
-        optionWords: rule.oneOf.map((one) => one.title),
-        start: without[name],
-        now: now[name],
-      };
+    if (!("minimum" in rule)) {
+      const choice = { ...optionsOf(rule, settings), start: without[name], now: now[name] };
       return [name, { ...about, kind: "choice", ...choice } as Value];
     }
     const { minimum: min, maximum: max, multipleOf: step, "x-unit": unit } = rule;
@@ -41,13 +50,14 @@ function valuesOf({ now, without }: Settings, rules: typeof allRules): Values {
 }
 
 export const settings: PanelSlice = ({ screen, session, settingsOfNoUse, openWindow }) => {
-  const rules = allRules.filter(([name]) => !settingsOfNoUse.includes(name));
+  const isColorByHand = (rule: Rule): boolean => "anyOf" in rule;
+  const rules = allRules.filter(
+    ([name, rule]) => !settingsOfNoUse.includes(name) && !isColorByHand(rule),
+  );
   const list = make("div", { class: "settings-list" });
   const help = make("p", { class: "settings-help", role: "status" });
   const back = quietKey({ words: word("settings.reset"), icon: "undo" }, () => {
-    for (const [name] of allRules.filter(([one]) => shown?.from[one] === "person")) {
-      set(name, undefined);
-    }
+    void resetAll();
     openWindow(subject);
   });
   const about = quietKey({ words: word("tool.aboutTool"), icon: "comment" }, () => {
@@ -68,11 +78,18 @@ export const settings: PanelSlice = ({ screen, session, settingsOfNoUse, openWin
   let isHearing = false;
   const unfolded = new Set<string>();
 
-  function set(name: SettingName, value: unknown): void {
+  const set = (name: SettingName, value: unknown): Promise<void> =>
     session.set(name, value).catch(() => {
       say(help, word("settings.failed"));
       draw();
     });
+  async function resetAll(): Promise<void> {
+    const own = allRules.map(([name]) => name).filter((name) => shown?.from[name] === "person");
+    const valuesOnTheme = own.filter((name) => name !== "theme");
+    await Promise.all(valuesOnTheme.map((name) => set(name, undefined)));
+    if (own.includes("theme")) {
+      await set("theme", undefined);
+    }
   }
   function change(): void {
     for (const { spot, show } of rows) {
@@ -80,13 +97,13 @@ export const settings: PanelSlice = ({ screen, session, settingsOfNoUse, openWin
       const name = spot.id as SettingName;
       const next = book.now(spot);
       if (shown && !isHearing && next !== shown.now[name]) {
-        set(name, next);
+        void set(name, next);
       }
     }
   }
   function build(values: Values): void {
     book = new ValueBook([values]);
-    book.reset = ({ id }) => set(id as SettingName, undefined);
+    book.reset = ({ id }) => void set(id as SettingName, undefined);
     book.isDifferent = () => false;
     rows = rules.map(([id]) => valueRow(screen, { book, spot: { subject, id } }));
     const groups = Map.groupBy(rows, ({ spot }) => book.valueOf(spot).group);
@@ -120,10 +137,13 @@ export const settings: PanelSlice = ({ screen, session, settingsOfNoUse, openWin
     if (!shown || node.hidden) {
       return;
     }
-    const { now, without, from } = shown;
+    const { now, without, from, themes } = shown;
     isHearing = true;
-    if (start !== JSON.stringify(without)) {
-      start = JSON.stringify(without);
+    const begins = JSON.stringify([without, themes.map(({ name }) => name)]);
+    const held = rows.find((row) => row.node.matches(":focus-within"))?.spot.id;
+    const isStale = start !== begins;
+    if (isStale) {
+      start = begins;
       build(valuesOf(shown, rules));
     }
     for (const { spot } of rows) {
@@ -132,6 +152,10 @@ export const settings: PanelSlice = ({ screen, session, settingsOfNoUse, openWin
     }
     change();
     isHearing = false;
+    if (isStale && held) {
+      const { node: again } = rows.find(({ spot }) => spot.id === held) ?? {};
+      again?.querySelector<HTMLElement>(rowStop)?.focus({ preventScroll: true });
+    }
     back.disabled = !Object.values(from).includes("person");
   }
   return {

@@ -82,13 +82,34 @@ test("settings can be read and set before a page is open", () => {
   assert.deepEqual([back.settings.textSize.now, back.settings.textSize.from], [130, "repository"]);
 
   for (const [words, says] of [
-    [["set", "textSize", "95"], /80 to 160 in steps of 10/],
-    [["set", "size", "90"], /There are: textSize/],
+    [["set", "textSize", "96"], /80 to 160 in steps of 5/],
+    [["set", "size", "90"], /There are: theme, enter/],
   ] as const) {
     const { status, stdout } = run(words);
     assert.equal(status, 1);
     assert.match(JSON.parse(stdout).refused, says);
   }
+});
+
+test("a theme is set by its name, and what was changed before is kept and named", () => {
+  const more = { XDG_CONFIG_HOME: join(folder, "themes of its own") };
+  const set = (...words: string[]) => JSON.parse(run(["set", ...words], "", more).stdout);
+  set("corners", "9");
+  const { note, settings } = set("theme", "High contrast");
+  assert.match(note, /kept as the theme "Neutral changed"/);
+  assert.equal(settings.theme.now, "High contrast");
+  assert.match(settings.theme.allowed, /^Neutral, .*, Neutral changed$/);
+  assert.match(set("theme", "Neon").refused, /It can be: Neutral, .*, Neutral changed\./);
+  assert.equal(set("paint", "#102030").settings.paint.now, "#102030");
+  assert.match(set("paint", "navy").refused, /auto, or a color in small letters/);
+});
+
+test("the help names every look value and where own themes stand", () => {
+  const { stdout } = run(["--help"]);
+  for (const words of ["palette, scheme", "opacity\n", "screen-feedback-themes/*.json"]) {
+    assert.ok(stdout.includes(words), words);
+  }
+  assert.ok(stdout.includes(join(folder, "config", "screen-feedback", "themes")));
 });
 
 test("what another program is just setting is not lost", async () => {

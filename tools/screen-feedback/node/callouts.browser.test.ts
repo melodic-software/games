@@ -390,7 +390,7 @@ suite("callouts", { concurrency: 4 }, () => {
       await person.write("To all");
       await page.keyboard.press("Enter");
       await person.press("Settings");
-      await person.sees("Text size");
+      await person.sees("Shortcut");
       await person.press("Settings");
       await page.locator("dialog").evaluate(async (dialog) => {
         const hint = document.createElement("div");

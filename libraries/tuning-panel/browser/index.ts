@@ -15,4 +15,4 @@ export type { ShapedPart } from "./panel-types.ts";
 export { savedSets } from "./presets/preset-client.ts";
 export type { SavedSet, SetStore } from "./presets/preset-store.ts";
 export { openValuePanel, type ValuePanel } from "./tuning-panel.ts";
-export { type Row, valueRow } from "./value-editors/value-row.ts";
+export { type Row, rowStop, valueRow } from "./value-editors/value-row.ts";

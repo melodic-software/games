@@ -1,11 +1,12 @@
 import { existsSync, readFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { join, resolve } from "node:path";
 import { text } from "node:stream/consumers";
 import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 
 import { patienceMinutes } from "../core/agent-now.ts";
 import type { Some } from "../core/annotation.ts";
+import { isLook, lookNames } from "../core/look-rules.ts";
 import { openSettings } from "../core/open-settings.ts";
 import { allowedBy, allRules, layers, readWritten } from "../core/settings.ts";
 import { answerSettings } from "../node/answer-settings.ts";
@@ -26,12 +27,24 @@ import {
   readCallouts,
 } from "../node/read-callouts.ts";
 import { exitCodes, type Request, type Response, refusal, type Said } from "../node/requests.ts";
-import { settingsFiles } from "../node/settings-files.ts";
+import { folderOfPerson, settingsFiles, themesInRepository } from "../node/settings-files.ts";
 
 const statuses = ["in-progress", "done", "declined", "question"] as const;
 const example = '{"comment":"c1","status":"done","words":"Made it wider"}';
 const linesOfSettings = allRules
-  .map(([name, rule]) => `      ${name.padEnd(12)} ${rule.default}  (${allowedBy(rule)})`)
+  .filter(([name]) => !isLook(name))
+  .map(([name, rule]) => `      ${name.padEnd(14)} ${rule.default}  (${allowedBy(rule)})`)
+  .join("\n");
+const exampleOfTheme = '{"name":"Evening","values":{"palette":"complementary","textSize":115}}';
+const widest = 90;
+const linesOfLook = lookNames
+  .reduce<readonly string[]>((lines, name) => {
+    const [last = "", ...before] = lines;
+    const longer = last === "" ? name : `${last}, ${name}`;
+    return longer.length > widest ? [name, `${last},`, ...before] : [longer, ...before];
+  }, [])
+  .toReversed()
+  .map((line) => `      ${line}`)
   .join("\n");
 const help = `A person points at a running page and says what is wrong; you answer, and they see it there.
 
@@ -87,6 +100,12 @@ const help = `A person points at a running page and says what is wrong; you answ
       An open window shows it at once. The person's own choice wins over the repository. Without a
       value it is reset. The settings and their defaults:
 ${linesOfSettings}
+      The look begins with the theme, and these lie on top. "settings <name>" says what each can be:
+${linesOfLook}
+      Another theme takes them back; what was changed is kept as a theme, and "note" says its name.
+      Own themes are files: ${join(folderOfPerson(), "themes")}/*.json for the person,
+      ${themesInRepository}/*.json beside screen-feedback.json for everybody in the repository:
+      ${exampleOfTheme}
   screen-feedback changed
       The page has a newer version now. The person is asked to load it, or it loads by itself (setting
       "reload"), but never while they write. Needless when the page takes your changes over by itself.

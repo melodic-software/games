@@ -10,6 +10,9 @@
   "pieces": {
     "command": {
       "test": ["node", "--test"]
+    },
+    "themes": {
+      "notTested": "They are files without code. The tests in core/ read each of them and check its colors"
     }
   }
 }

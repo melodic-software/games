@@ -300,7 +300,7 @@ export async function openSession(
         passPlaces: tab.passPlaces,
         goTo: tab.goTo,
         openComment: tab.openComment,
-        set: async (name, value) => settings.set("person", name, value),
+        set: async (name, value) => void settings.set("person", name, value),
         open: (hear, signal) =>
           tab.open(hear, signal, {
             facts,

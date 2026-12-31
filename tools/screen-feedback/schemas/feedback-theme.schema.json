@@ -1,0 +1,346 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "FeedbackTheme",
+  "description": "A look of the tool with a name. The values are settings: what somebody sets lies on top of them. The rules of the values stand here once, for themes and for settings.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["name", "values"],
+  "properties": {
+    "$schema": {
+      "description": "Where an editor finds these rules. It sets nothing.",
+      "type": "string"
+    },
+    "name": { "$ref": "#/$defs/name" },
+    "values": {
+      "description": "What differs from the defaults.",
+      "$ref": "#/$defs/look",
+      "unevaluatedProperties": false
+    }
+  },
+  "$defs": {
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 40,
+      "pattern": "^(?!\\s)\\P{Cc}*(?<!\\s)$"
+    },
+    "color": {
+      "type": "string",
+      "pattern": "^#[0-9a-f]{6}$"
+    },
+    "look": {
+      "type": "object",
+      "properties": {
+        "palette": {
+          "title": "Palette",
+          "x-group": "Colors",
+          "description": "Complementary: colors across from those of the page.",
+          "default": "neutral",
+          "oneOf": [
+            { "const": "neutral", "title": "Neutral" },
+            { "const": "complementary", "title": "Complementary" },
+            { "const": "dark-green", "title": "Dark green" },
+            { "const": "light", "title": "Light" }
+          ]
+        },
+        "scheme": {
+          "title": "Light or dark",
+          "x-group": "Colors",
+          "description": "For Neutral and Complementary. Opposite: the tool stands out.",
+          "default": "page",
+          "oneOf": [
+            { "const": "page", "title": "As the page" },
+            { "const": "light", "title": "Light" },
+            { "const": "dark", "title": "Dark" },
+            { "const": "opposite", "title": "Opposite" }
+          ]
+        },
+        "pageColor": {
+          "title": "Page color",
+          "x-group": "Colors",
+          "description": "How much color of the page comes into the neutral panel. 0 is gray.",
+          "default": 0,
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100,
+          "multipleOf": 10,
+          "x-unit": "%"
+        },
+        "mainColor": {
+          "title": "Main color",
+          "x-group": "Colors",
+          "description": "Of the main button in Neutral. Opposite: across on the color wheel, marks too.",
+          "default": "page",
+          "oneOf": [
+            { "const": "page", "title": "Page" },
+            { "const": "opposite", "title": "Opposite" },
+            { "const": "own", "title": "Own" }
+          ]
+        },
+        "paint": {
+          "title": "Panel",
+          "x-group": "Colors",
+          "description": "The ground of the panel.",
+          "default": "auto",
+          "anyOf": [{ "const": "auto" }, { "$ref": "#/$defs/color" }]
+        },
+        "onPaint": {
+          "title": "Text",
+          "x-group": "Colors",
+          "description": "The words on the panel.",
+          "default": "auto",
+          "anyOf": [{ "const": "auto" }, { "$ref": "#/$defs/color" }]
+        },
+        "go": {
+          "title": "Main key",
+          "x-group": "Colors",
+          "description": "The key for the next step.",
+          "default": "auto",
+          "anyOf": [{ "const": "auto" }, { "$ref": "#/$defs/color" }]
+        },
+        "onPaintSoft": {
+          "title": "Soft text",
+          "x-group": "More colors",
+          "description": "Words on the panel that matter less.",
+          "default": "auto",
+          "anyOf": [{ "const": "auto" }, { "$ref": "#/$defs/color" }]
+        },
+        "paintDeep": {
+          "title": "Answers",
+          "x-group": "More colors",
+          "description": "The ground of what the agent answers.",
+          "default": "auto",
+          "anyOf": [{ "const": "auto" }, { "$ref": "#/$defs/color" }]
+        },
+        "slot": {
+          "title": "Slots",
+          "x-group": "More colors",
+          "description": "The ground that levers slide in.",
+          "default": "auto",
+          "anyOf": [{ "const": "auto" }, { "$ref": "#/$defs/color" }]
+        },
+        "paintEdge": {
+          "title": "Border",
+          "x-group": "More colors",
+          "description": "The line around the panel and its keys.",
+          "default": "auto",
+          "anyOf": [{ "const": "auto" }, { "$ref": "#/$defs/color" }]
+        },
+        "sheet": {
+          "title": "Fields",
+          "x-group": "More colors",
+          "description": "The ground of the fields that you write in.",
+          "default": "auto",
+          "anyOf": [{ "const": "auto" }, { "$ref": "#/$defs/color" }]
+        },
+        "onSheet": {
+          "title": "Text in fields and on keys",
+          "x-group": "More colors",
+          "description": "The words that you write, and those on keys.",
+          "default": "auto",
+          "anyOf": [{ "const": "auto" }, { "$ref": "#/$defs/color" }]
+        },
+        "sheetEdge": {
+          "title": "Border of fields",
+          "x-group": "More colors",
+          "description": "The line around the fields that you write in.",
+          "default": "auto",
+          "anyOf": [{ "const": "auto" }, { "$ref": "#/$defs/color" }]
+        },
+        "cap": {
+          "title": "Keys",
+          "x-group": "More colors",
+          "description": "The top of a key.",
+          "default": "auto",
+          "anyOf": [{ "const": "auto" }, { "$ref": "#/$defs/color" }]
+        },
+        "capSide": {
+          "title": "Side of keys",
+          "x-group": "More colors",
+          "description": "The side of a key, which makes it look raised.",
+          "default": "auto",
+          "anyOf": [{ "const": "auto" }, { "$ref": "#/$defs/color" }]
+        },
+        "onGo": {
+          "title": "Text on the main key",
+          "x-group": "More colors",
+          "description": "The words on the main key.",
+          "default": "auto",
+          "anyOf": [{ "const": "auto" }, { "$ref": "#/$defs/color" }]
+        },
+        "count": {
+          "title": "Badge",
+          "x-group": "More colors",
+          "description": "The ground of the number of a comment.",
+          "default": "auto",
+          "anyOf": [{ "const": "auto" }, { "$ref": "#/$defs/color" }]
+        },
+        "onCount": {
+          "title": "Text on a badge",
+          "x-group": "More colors",
+          "description": "The number on a badge.",
+          "default": "auto",
+          "anyOf": [{ "const": "auto" }, { "$ref": "#/$defs/color" }]
+        },
+        "best": {
+          "title": "Good",
+          "x-group": "More colors",
+          "description": "The sign that something is done.",
+          "default": "auto",
+          "anyOf": [{ "const": "auto" }, { "$ref": "#/$defs/color" }]
+        },
+        "usable": {
+          "title": "Warning",
+          "x-group": "More colors",
+          "description": "The sign that something needs care.",
+          "default": "auto",
+          "anyOf": [{ "const": "auto" }, { "$ref": "#/$defs/color" }]
+        },
+        "focus": {
+          "title": "Focus",
+          "x-group": "More colors",
+          "description": "The ring around what the keyboard is on.",
+          "default": "auto",
+          "anyOf": [{ "const": "auto" }, { "$ref": "#/$defs/color" }]
+        },
+        "ink": {
+          "title": "Marks",
+          "x-group": "More colors",
+          "description": "The lines and numbers that you put on the page.",
+          "default": "auto",
+          "anyOf": [{ "const": "auto" }, { "$ref": "#/$defs/color" }]
+        },
+        "textSize": {
+          "title": "Text size",
+          "x-group": "Text",
+          "description": "Everything in the tool grows with it.",
+          "default": 100,
+          "type": "integer",
+          "minimum": 80,
+          "maximum": 160,
+          "multipleOf": 5,
+          "x-unit": "%"
+        },
+        "font": {
+          "title": "Font",
+          "x-group": "Text",
+          "description": "Page: the font of the page.",
+          "default": "own",
+          "oneOf": [
+            { "const": "own", "title": "Own" },
+            { "const": "page", "title": "Page" },
+            { "const": "system", "title": "System" },
+            { "const": "serif", "title": "Serif" },
+            { "const": "mono", "title": "Mono" }
+          ]
+        },
+        "spacing": {
+          "title": "Spacing",
+          "x-group": "Space",
+          "description": "The room between things and around them.",
+          "default": 100,
+          "type": "integer",
+          "minimum": 50,
+          "maximum": 180,
+          "multipleOf": 5,
+          "x-unit": "%"
+        },
+        "keyHeight": {
+          "title": "Height of keys",
+          "x-group": "Space",
+          "description": "How tall keys and rows are.",
+          "default": 100,
+          "type": "integer",
+          "minimum": 80,
+          "maximum": 150,
+          "multipleOf": 5,
+          "x-unit": "%"
+        },
+        "targetSize": {
+          "title": "Smallest target",
+          "x-group": "Space",
+          "description": "No key is lower than this, so that a finger hits it.",
+          "default": 24,
+          "type": "integer",
+          "minimum": 18,
+          "maximum": 44,
+          "multipleOf": 1,
+          "x-unit": "px"
+        },
+        "cornersFrom": {
+          "title": "Corners from",
+          "x-group": "Edges",
+          "description": "Page: as round as the buttons of the page.",
+          "default": "own",
+          "oneOf": [{ "const": "own", "title": "Own" }, { "const": "page", "title": "Page" }]
+        },
+        "corners": {
+          "title": "Corners",
+          "x-group": "Edges",
+          "description": "Of keys and fields, when corners are the tool's own.",
+          "default": 5,
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 20,
+          "multipleOf": 1,
+          "x-unit": "px"
+        },
+        "panelCorners": {
+          "title": "Corners of the panel",
+          "x-group": "Edges",
+          "description": "When corners are the tool's own.",
+          "default": 8,
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 28,
+          "multipleOf": 1,
+          "x-unit": "px"
+        },
+        "border": {
+          "title": "Border",
+          "x-group": "Edges",
+          "description": "Of the panel. 0 is none.",
+          "default": 1,
+          "type": "number",
+          "minimum": 0,
+          "maximum": 5,
+          "multipleOf": 0.5,
+          "x-unit": "px"
+        },
+        "shadow": {
+          "title": "Shadow",
+          "x-group": "Depth",
+          "description": "Of the panel. 0 is none.",
+          "default": 100,
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 300,
+          "multipleOf": 10,
+          "x-unit": "%"
+        },
+        "keyDepth": {
+          "title": "Depth of keys",
+          "x-group": "Depth",
+          "description": "How far keys stand out. 0 is flat.",
+          "default": 100,
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 250,
+          "multipleOf": 10,
+          "x-unit": "%"
+        },
+        "opacity": {
+          "title": "Opacity",
+          "x-group": "Depth",
+          "description": "Of the panel. Below 100 the page shines through.",
+          "default": 100,
+          "type": "integer",
+          "minimum": 40,
+          "maximum": 100,
+          "multipleOf": 5,
+          "x-unit": "%"
+        }
+      }
+    }
+  }
+}

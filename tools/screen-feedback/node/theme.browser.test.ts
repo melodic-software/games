@@ -89,10 +89,10 @@ test("the tool follows the page, whatever way the page takes to change", inBrows
       () => page.evaluate(() => document.documentElement.classList.add("night")),
       isDark,
     ],
-    ["light is wanted", () => wish(personFile, { theme: "light" }), isLight],
+    ["light is wanted", () => wish(personFile, { scheme: "light" }), isLight],
     [
       "its letters are wanted, and not its light",
-      () => wish(personFile, { font: "page", theme: "opposite" }),
+      () => wish(personFile, { font: "page", scheme: "opposite" }),
       { ...isLight, font: pageFont },
     ],
     ["nothing is wanted any more", () => wish(personFile, {}), { ...isDark, font: ownFont }],
@@ -207,16 +207,16 @@ test(
 const mostOfPage: FeedbackSettings = {
   mainColor: "opposite",
   pageColor: 100,
-  border: 100,
+  border: 5,
   shadow: 300,
-  corners: "page",
+  cornersFrom: "page",
   font: "page",
 };
 const ends = [false, true].flatMap((isInMenu) =>
   [1280, 360].flatMap((width) =>
     [{}, mostOfPage].flatMap((look) =>
-      (["light", "dark"] as const).flatMap((theme) =>
-        [80, 160].map((textSize) => ({ isInMenu, width, ...look, theme, textSize })),
+      (["light", "dark"] as const).flatMap((scheme) =>
+        [80, 160].map((textSize) => ({ isInMenu, width, ...look, scheme, textSize })),
       ),
     ),
   ),
@@ -245,10 +245,12 @@ test("at every end of the settings all can be read and reached", inBrowser, asyn
     await page.setViewportSize({ width, height: 760 });
     if (isInMenu !== isMenuOpen) {
       await person.press("Settings");
-      await person.press("Look");
+      for (const group of ["Colors", "Text", "Space", "Edges", "Depth"]) {
+        await person.pressByKeyboard(group);
+      }
       isMenuOpen = isInMenu;
     }
-    const { theme: scheme, textSize } = settings;
+    const { scheme, textSize } = settings;
     wish(personFile, settings);
     const wanted = { scheme, isOwn: !("font" in settings), size: (size * textSize) / 100 };
     assert.deepEqual(await wornAtLast(person, wanted), wanted);
@@ -267,9 +269,11 @@ test("a lever follows the hand, and the tool shows each step at once", inBrowser
   const person = await personAt(page);
   const { size } = await wornBy(person);
   await person.press("Settings");
+  await person.pressByKeyboard("Text");
   const [start, end] = await person.look((root) => {
-    const { left, right, top, height } =
-      root.querySelector(".fader-run")?.getBoundingClientRect() ?? new DOMRect();
+    const run = [...root.querySelectorAll(".fader-run")].find((one) => one.checkVisibility());
+    run?.scrollIntoView({ block: "center" });
+    const { left, right, top, height } = run?.getBoundingClientRect() ?? new DOMRect();
     const y = top + height / 2;
     return [
       { x: left, y },
@@ -304,6 +308,7 @@ test("the editor makes room when the panel grows under it", inBrowser, async () 
   await person.mark(60, 315);
   await run(["settings"]);
   await person.press("Settings");
+  await person.pressByKeyboard("Text");
   await person.sees("Text size");
   assert.deepEqual(await valueAtLast(() => person.look(faultsIn), []), []);
 });

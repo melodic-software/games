@@ -1,0 +1,5 @@
+{
+  "$schema": "../schemas/feedback-theme.schema.json",
+  "name": "Dark green",
+  "values": { "palette": "dark-green", "border": 0, "shadow": 150 }
+}

@@ -428,7 +428,7 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
     theme = openTheme({
       ...host,
       sheet: host.theme,
-      levers: valuesAtStart,
+      look: valuesAtStart,
       read(next) {
         if (!isOutermost && JSON.stringify(next) !== JSON.stringify(style)) {
           style = next;

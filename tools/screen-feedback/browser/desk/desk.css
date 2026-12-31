@@ -167,14 +167,48 @@
 }
 .desk,
 .editor {
+  --writing-key: max(var(--target), calc(1.875 * var(--u) * var(--tall)));
   position: absolute;
   z-index: 1;
   display: grid;
   gap: var(--space);
   padding: var(--space);
   border-radius: var(--round-panel, calc(0.5 * var(--u)));
+  background: linear-gradient(
+    color-mix(in srgb, var(--paint-lit) var(--solid), transparent),
+    color-mix(in srgb, var(--paint) var(--solid), transparent) calc(3 * var(--u))
+  );
   box-shadow: var(--afloat);
   overflow: hidden auto;
+}
+.cap {
+  min-height: max(var(--target), calc(2.25 * var(--u) * var(--tall)));
+}
+.cap.square {
+  width: max(var(--target), calc(2.25 * var(--u)));
+}
+.quiet {
+  min-width: var(--target);
+}
+.quiet,
+.cap.small,
+.lever button {
+  min-height: max(var(--target), calc(1.875 * var(--u) * var(--tall)));
+}
+.lever.small button {
+  min-height: max(calc(var(--target) - 2 * var(--rim)), calc(1.5 * var(--u) * var(--tall)));
+}
+.row {
+  --around: calc(0.5625 * var(--u));
+  --row: max(calc(var(--target) - var(--around)), calc(1.625 * var(--u) * var(--tall)));
+  grid-template-rows: minmax(var(--row), auto) auto;
+}
+.row-back,
+.number-window {
+  height: var(--row);
+}
+.row .fader {
+  height: max(calc(var(--target) - var(--around)), calc(1.375 * var(--u) * var(--tall)));
 }
 .desk {
   right: 12px;
@@ -349,6 +383,7 @@
   overflow-wrap: anywhere;
 }
 .thread {
+  min-height: var(--target);
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   gap: var(--space-near);
@@ -461,7 +496,7 @@
   gap: var(--space-near);
 }
 .rewording {
-  --key: calc(1.875 * var(--u));
+  --key: var(--writing-key);
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: start;
@@ -695,7 +730,8 @@
   align-items: start;
 }
 .callout-head .quiet {
-  min-height: calc(1.5 * var(--u));
+  min-width: calc(var(--target) - 0.25 * var(--u));
+  min-height: max(calc(var(--target) - 0.25 * var(--u)), calc(1.5 * var(--u) * var(--tall)));
   padding: 0 var(--space-tight);
 }
 .callout-said {

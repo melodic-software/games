@@ -1,0 +1,5 @@
+{
+  "$schema": "../schemas/feedback-theme.schema.json",
+  "name": "Complementary colors",
+  "values": { "palette": "complementary" }
+}

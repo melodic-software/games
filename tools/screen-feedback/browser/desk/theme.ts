@@ -1,5 +1,6 @@
 import type { FrameStyle } from "../../core/contracts.ts";
-import { type Levers, type Lines, lookOn } from "../../core/look.ts";
+import { type Lines, lookOn } from "../../core/look.ts";
+import type { Look } from "../../core/look-rules.ts";
 import { type PageStyle, type Scheme, schemeOf } from "../../core/page-colors.ts";
 import { describeFrame } from "../surface/describe.ts";
 import { readPageStyle, watchPageStyle } from "../surface/page-style.ts";
@@ -23,7 +24,7 @@ interface Given {
   readonly host: HTMLElement;
   readonly root: ShadowRoot;
   readonly sheet: CSSStyleSheet;
-  readonly levers: Levers;
+  readonly look: Look;
   readonly read: (style: PageStyle) => void;
   readonly signal: AbortSignal;
 }
@@ -40,9 +41,9 @@ function zoomOf(element: Element): number {
 }
 const nameOf = ({ selector }: FrameStyle["frame"]): string => JSON.stringify(selector);
 
-export function openTheme({ host, root, sheet, levers: first, read, signal }: Given) {
+export function openTheme({ host, root, sheet, look: first, read, signal }: Given) {
   const inFrames = new Map<string, PageStyle>();
-  let levers = first;
+  let look = first;
   let worn = "";
 
   function dress(): void {
@@ -50,7 +51,7 @@ export function openTheme({ host, root, sheet, levers: first, read, signal }: Gi
     const inFrame = frame && !isDeclared ? inFrames.get(nameOf(describeFrame(frame))) : undefined;
     const zoomAround = zoomOf(host.parentElement ?? document.documentElement);
     const style = inFrame ?? here;
-    const lines = lookOn({ style, scheme: schemeSeen(style, isPicture), grounds }, levers);
+    const lines = lookOn({ style, scheme: schemeSeen(style, isPicture), grounds }, look);
     const ofHost = rule(":host", { ...lines, zoom: `${1 / zoomAround} !important` });
     const next = `${ofHost}\n${style.isFromRight ? onTheLeft : ""}`;
     if (next !== worn) {
@@ -62,9 +63,9 @@ export function openTheme({ host, root, sheet, levers: first, read, signal }: Gi
   watchPageStyle(dress, { tool: root, signal });
   dress();
   return {
-    set(next: Levers): void {
-      if (next !== levers) {
-        levers = next;
+    set(next: Look): void {
+      if (next !== look) {
+        look = next;
         dress();
       }
     },

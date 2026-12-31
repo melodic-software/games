@@ -1,0 +1,27 @@
+{
+  "$schema": "../schemas/feedback-theme.schema.json",
+  "name": "High contrast",
+  "values": {
+    "scheme": "dark",
+    "paint": "#000000",
+    "onPaint": "#ffffff",
+    "onPaintSoft": "#ffffff",
+    "go": "#ffe100",
+    "onGo": "#000000",
+    "paintDeep": "#1a1a1a",
+    "slot": "#262626",
+    "paintEdge": "#ffffff",
+    "sheet": "#000000",
+    "onSheet": "#ffffff",
+    "sheetEdge": "#ffffff",
+    "cap": "#1a1a1a",
+    "capSide": "#ffffff",
+    "count": "#ffe100",
+    "onCount": "#000000",
+    "best": "#5cff9d",
+    "usable": "#ffe100",
+    "focus": "#00e5ff",
+    "border": 2.5,
+    "shadow": 0
+  }
+}
