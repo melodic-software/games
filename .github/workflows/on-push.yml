@@ -4,6 +4,9 @@ on:
     branches: [trial/panel]
 permissions:
   contents: read
+concurrency:
+  group: trial-panel
+  cancel-in-progress: true
 jobs:
   test-panel:
     name: ${{ matrix.browsers }} ${{ matrix.part }}
