@@ -164,11 +164,9 @@ export function markLayer({ host, finder, tell, changed, moved, frameMoved, open
     node,
     handles,
     commentAt({ x, y }: Point): string | undefined {
-      const isAt = ({ pin }: Drawn): boolean => {
-        const { left, top, right, bottom } = pin?.getBoundingClientRect() ?? new DOMRect();
-        return x >= left && x < right && y >= top && y < bottom;
-      };
-      return drawn.findLast(isAt)?.mark.comment;
+      const root = node.getRootNode();
+      const first = root instanceof ShadowRoot ? root.elementFromPoint(x, y) : null;
+      return drawn.find(({ pin }) => pin && pin === first)?.mark.comment;
     },
     show(marks: readonly Mark[], frameNow: Element | undefined): void {
       const next = JSON.stringify(marks);

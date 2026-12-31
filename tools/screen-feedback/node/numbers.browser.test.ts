@@ -83,6 +83,22 @@ suite("numbers", { concurrency: 3 }, () => {
     });
   }
 
+  test("a number that the panel covers takes no press", inBrowser, async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const { page, person } = await stageWith(cleanUp, cards);
+    await useTool(page, person, "Ellipse");
+    await person.press("Fold");
+    await addEllipse(page, person, { x: 1000, y: 580 }, "Too wide");
+    const { x, y } = await person.pinAt("1");
+    await person.press("Unfold");
+    await person.sees("Not sent");
+    await page.mouse.click(x, y);
+    await page.keyboard.press("Escape");
+    await person.isOff("Ellipse");
+    const isOpen = await person.look((root) => root.querySelector(".editor")?.checkVisibility());
+    assert.equal(isOpen, false, "the comment stays closed");
+  });
+
   test("a press on a number in a frame opens its comment", inBrowser, async () => {
     await using cleanUp = new AsyncDisposableStack();
     const { open } = await openLoop(cleanUp);
