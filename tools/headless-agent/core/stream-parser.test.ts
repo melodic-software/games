@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
+import type { AgentEvent } from "./ports.ts";
 import { createStreamParser, extractFinalText, parseStreamText } from "./stream-parser.ts";
 
 test("stream-parser normalizes codex, claude, gemini, antigravity, and raw lines across arbitrary chunk splits", () => {
@@ -46,7 +47,7 @@ test("stream-parser normalizes codex, claude, gemini, antigravity, and raw lines
   );
 
   const parser = createStreamParser("jsonl");
-  const incremental = [];
+  const incremental: AgentEvent[] = [];
   for (let offset = 0; offset < payload.length; offset += 7) {
     incremental.push(...parser.push(payload.slice(offset, offset + 7)));
   }

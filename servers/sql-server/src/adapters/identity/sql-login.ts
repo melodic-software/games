@@ -38,10 +38,7 @@ interface SqlLoginInvalidateOptions {
 
 interface SqlLoginAuthentication {
   readonly type: "default";
-  readonly options: {
-    readonly userName: string;
-    readonly password: string;
-  };
+  readonly options: { readonly userName: string; readonly password: string };
 }
 
 export interface SqlLoginIdentity {

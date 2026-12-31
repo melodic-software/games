@@ -45,12 +45,11 @@ export interface CommandRefDescription {
 }
 
 interface CommandSecretCache {
-  read(key: string):
+  read(
+    key: string,
+  ):
     | Promise<{ readonly hit: boolean; readonly value?: string }>
-    | {
-        readonly hit: boolean;
-        readonly value?: string;
-      };
+    | { readonly hit: boolean; readonly value?: string };
   write(key: string, value: string): Promise<void> | void;
   remove(key: string): Promise<void> | void;
 }

@@ -84,10 +84,7 @@ describe("scripts/measure-read-safety.mjs", () => {
     const run = spawnSync(
       process.execPath,
       [script, "--old-ref", "HEAD", "--old-root", repository],
-      {
-        encoding: "utf8",
-        env: { ...process.env, PATH: `${bin}${delimiter}${process.env.PATH}` },
-      },
+      { encoding: "utf8", env: { ...process.env, PATH: `${bin}${delimiter}${process.env.PATH}` } },
     );
     assert.equal(run.status, 1);
     assert.match(run.stderr, /could not remove the container sql-server-measure-/);
