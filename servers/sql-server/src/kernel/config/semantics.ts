@@ -1,4 +1,4 @@
-import { allowListItemReason, compileAllowList } from "../policy/patterns.mjs";
+import { allowListItemReason, compileAllowList } from "../policy/patterns.ts";
 import { withDefaultLimits } from "./defaults.ts";
 import { mergeDefaults, separateLoginNote, sharesReadPrincipal } from "./merge.ts";
 import type {

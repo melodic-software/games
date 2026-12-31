@@ -1,5 +1,5 @@
-import { tokenize } from "../policy/statement.mjs";
-import { isPlainObject } from "../policy/values.mjs";
+import { tokenize } from "../policy/statement.ts";
+import { isPlainObject } from "../policy/values.ts";
 
 export interface ServerIdentity {
   readonly serverName?: string;

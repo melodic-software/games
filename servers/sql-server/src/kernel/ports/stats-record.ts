@@ -1,4 +1,4 @@
-import { isPlainObject } from "../policy/values.mjs";
+import { isPlainObject } from "../policy/values.ts";
 
 export type StatsFieldType = "name" | "number" | "boolean";
 

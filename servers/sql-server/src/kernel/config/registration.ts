@@ -1,5 +1,5 @@
-import { writeMustNameDatabase } from "../policy/access-decision.mjs";
-import { compileAllowList, resolvedDefault } from "../policy/patterns.mjs";
+import { writeMustNameDatabase } from "../policy/access-decision.ts";
+import { compileAllowList, resolvedDefault } from "../policy/patterns.ts";
 import { mergeDefaults, separateLoginNote, sharesReadPrincipal } from "./merge.ts";
 import { ConfigError } from "./model.ts";
 import type {
