@@ -15,15 +15,8 @@ test("stream-parser normalizes codex, claude, gemini, antigravity, and raw lines
       type: "item.completed",
       item: { type: "command_execution", command: "npm test" },
     }),
-    JSON.stringify({
-      type: "tool_use",
-      name: "read_file",
-      parameters: { path: "README.md" },
-    }),
-    JSON.stringify({
-      type: "assistant",
-      message: { content: [{ text: "Summary line" }] },
-    }),
+    JSON.stringify({ type: "tool_use", name: "read_file", parameters: { path: "README.md" } }),
+    JSON.stringify({ type: "assistant", message: { content: [{ text: "Summary line" }] } }),
     JSON.stringify({ status: "SUCCESS", response: "All checks passed" }),
     JSON.stringify({ type: "turn.failed", error: { message: "rate limited" } }),
     "plain non-json status line",
@@ -137,10 +130,7 @@ test("stream-parser leaves textless turn.completed empty so preceding answer is 
       type: "item.completed",
       item: { type: "agent_message", text: "Actual final answer" },
     }),
-    JSON.stringify({
-      type: "turn.completed",
-      usage: { input_tokens: 10, output_tokens: 5 },
-    }),
+    JSON.stringify({ type: "turn.completed", usage: { input_tokens: 10, output_tokens: 5 } }),
   ].join("\n");
   const events = parseStreamText(payload, "jsonl");
   assert.equal(events[0]?.kind, "message");
@@ -157,12 +147,7 @@ test("stream-parser labels Claude Write and Bash tools by name and short descrip
       type: "assistant",
       message: {
         content: [
-          {
-            type: "tool_use",
-            id: "toolu_1",
-            name: "Read",
-            input: { file_path: "README.md" },
-          },
+          { type: "tool_use", id: "toolu_1", name: "Read", input: { file_path: "README.md" } },
           {
             type: "tool_use",
             id: "toolu_2",

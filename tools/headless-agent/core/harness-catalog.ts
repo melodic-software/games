@@ -57,10 +57,7 @@ function requireText(value: unknown, label: string): string {
 function requireStringList(
   value: unknown,
   label: string,
-  options: {
-    readonly minItems?: number;
-    readonly nonEmptyItems?: boolean;
-  } = {},
+  options: { readonly minItems?: number; readonly nonEmptyItems?: boolean } = {},
 ): readonly string[] {
   const minItems = options.minItems ?? 0;
   if (!Array.isArray(value) || value.length < minItems) {
@@ -165,12 +162,7 @@ function validateIdentityFields(doc: Record<string, unknown>): {
   if (minVersion !== undefined && !SEMVER_RE.test(minVersion)) {
     throw new Error(`minVersion "${minVersion}" must be a major.minor.patch semver string`);
   }
-  return {
-    id,
-    binary,
-    installHint,
-    ...(minVersion === undefined ? {} : { minVersion }),
-  };
+  return { id, binary, installHint, ...(minVersion === undefined ? {} : { minVersion }) };
 }
 
 export function parseHarnessDescriptor(raw: unknown): HarnessDescriptor {
@@ -224,9 +216,7 @@ export function parseHarnessDescriptor(raw: unknown): HarnessDescriptor {
     ...(streamProbeArgs === undefined ? {} : { streamProbeArgs }),
     ...(doc.streamProbeToken === undefined
       ? {}
-      : {
-          streamProbeToken: requireText(doc.streamProbeToken, "streamProbeToken"),
-        }),
+      : { streamProbeToken: requireText(doc.streamProbeToken, "streamProbeToken") }),
     subscriptionAuthEnvVars: parseEnvVarList(
       doc.subscriptionAuthEnvVars,
       "subscriptionAuthEnvVars",
@@ -253,8 +243,5 @@ export function createBuiltinCatalog(
     byId.set(validated.id, validated);
   }
   const ordered = [...byId.values()];
-  return {
-    list: () => ordered,
-    get: (id) => byId.get(id),
-  };
+  return { list: () => ordered, get: (id) => byId.get(id) };
 }

@@ -18,7 +18,7 @@ import {
 } from "../core/wire.ts";
 import { handOverClosedRoots } from "./closed-roots.ts";
 import { type FrameTree, type Part, placedOnPage, scopeOf, whereFrom } from "./frames.ts";
-import { watchPage } from "./page-events.ts";
+import { type TypedWords, watchPage } from "./page-events.ts";
 import { readFromPage } from "./page-file.ts";
 import { openCamera } from "./picture.ts";
 import { protocolOf, type Thrown } from "./protocol.ts";
@@ -32,6 +32,7 @@ interface OpenDocument {
 }
 interface Given {
   readonly person: PersonSession;
+  readonly typed: TypedWords;
   readonly used: () => void;
   readonly shown: (isLate: boolean) => void;
 }
@@ -69,13 +70,13 @@ const isElsewhere = (about: About): about is Exclude<About, { type: "TextualBody
 export async function putToolInto(
   page: Page,
   scripts: Scripts,
-  { person, used, shown }: Given,
+  { person, typed, used, shown }: Given,
 ): Promise<TabOfPerson> {
   const { names } = scripts;
   const documents = new Set<OpenDocument>();
   const parts = new Map<Frame, Part>();
   const installed = new Map<Part, string>();
-  const events = watchPage(page, { tell: person.tellHappened, typedNow });
+  const events = watchPage(page, { tell: person.tellHappened, typed, typedNow });
   let arrival = Promise.withResolvers<void>();
   let hasLeft = false;
 
@@ -234,7 +235,7 @@ export async function putToolInto(
       case "mark":
         return passMark(from, asked.made);
       case "typed":
-        return events.typed(asked.words);
+        return typed.note(from, asked.words);
       case "acted":
         return person.tellHappened({ name: "actions", event: events.recorded(asked.action) });
       case "moved": {

@@ -28,16 +28,18 @@ const isToken = (text: string): boolean =>
     .filter(isRandom)
     .reduce((letters, part) => letters + part.length, 0) >= fewestRandomLetters;
 
-function maskedPiece(text: string, veil: string): string {
-  return [email, jsonWebToken, keyOfKnownMaker, amazonKey, uuid, longHex, cardNumber, longNumber]
-    .reduce((now, shape) => now.replaceAll(shape, veil), text)
-    .replaceAll(run, (one) => (isToken(one) ? veil : one));
-}
+const without = (text: string, shapes: readonly RegExp[], veil: string): string =>
+  shapes.reduce((now, shape) => now.replaceAll(shape, veil), text);
+const withoutRandom = (text: string, veil: string): string =>
+  without(text, [longHex, longNumber], veil).replaceAll(run, (one) => (isToken(one) ? veil : one));
+
 export function masked(text: string, veil = "…"): string {
-  const files = text.match(fileWithHash) ?? [];
-  return text
+  const known = [email, jsonWebToken, keyOfKnownMaker, amazonKey, uuid, cardNumber];
+  const rest = without(text, known, veil);
+  const files = rest.match(fileWithHash) ?? [];
+  return rest
     .split(fileWithHash)
-    .map((piece, at) => maskedPiece(piece, veil) + (files[at] ?? ""))
+    .map((between, at) => withoutRandom(between, veil) + (files[at] ?? ""))
     .join("");
 }
 export const withoutTyped = (text: string, typed: readonly string[], veil = "…"): string =>

@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "config_directory": "/srv/home/.claude",
+  "captured_at": "2026-12-28T05:00:00Z",
+  "session_id": "s1",
+  "account": {
+    "email": "user@example.test"
+  },
+  "rate_limits": {
+    "five_hour": {
+      "used_percentage": 42.5,
+      "resets_at": "2026-12-28T08:00:00Z"
+    },
+    "seven_day": {
+      "used_percentage": 71
+    }
+  }
+}

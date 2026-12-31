@@ -107,6 +107,11 @@ jobs:
         with:
           node-version-file: package.json
           cache: npm
+      - name: Set up Go
+        uses: actions/setup-go@v7.1.0
+        with:
+          go-version-file: tools/claude-statusline/go/go.mod
+          cache: false
       - name: Cache the Playwright browsers
         uses: actions/cache@v6
         with:
@@ -122,6 +127,26 @@ jobs:
         env:
           SHARD: ${{ matrix.shard }}
         run: node tools/repository-checks/commands/check.ts --skip-self-tests --only tools --tool-shard "$SHARD/4"
+      - name: Check the Go program for races and on Windows
+        if: ${{ matrix.shard == 1 }}
+        working-directory: tools/claude-statusline/go
+        run: |
+          go vet ./...
+          GOOS=windows go vet ./...
+          go test -race -count=1 ./...
+      - name: Scan the Go program for known vulnerabilities
+        id: govulncheck_scan
+        if: ${{ matrix.shard == 1 }}
+        uses: melodic-software/ci-workflows/.github/actions/run-govulncheck@main
+        with:
+          working-directory: tools/claude-statusline/go
+      - name: Judge the vulnerability scan
+        if: ${{ matrix.shard == 1 }}
+        uses: melodic-software/ci-workflows/.github/actions/govulncheck@main
+        with:
+          exit-code: ${{ steps.govulncheck_scan.outputs.exit-code }}
+          sarif: ${{ steps.govulncheck_scan.outputs.sarif }}
+          version: ${{ steps.govulncheck_scan.outputs.version }}
 
   check-browsers:
     name: Check Browsers

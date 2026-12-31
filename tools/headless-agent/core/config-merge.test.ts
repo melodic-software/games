@@ -227,10 +227,7 @@ function generatePromptCase(
 
 function* shrinkPromptCase(sample: PromptInjectionCase): Generator<PromptInjectionCase> {
   if (sample.prompt.length > 2) {
-    yield {
-      ...sample,
-      prompt: sample.prompt.slice(0, Math.ceil(sample.prompt.length / 2)),
-    };
+    yield { ...sample, prompt: sample.prompt.slice(0, Math.ceil(sample.prompt.length / 2)) };
     yield { ...sample, prompt: sample.prompt.slice(1) };
   }
 }
@@ -526,11 +523,7 @@ test("repo config only lowers sandbox privilege, blocks harness switches by defa
   });
   const allowed = mergeConfigs(
     optedIn,
-    {
-      defaultSandbox: "workspace-write",
-      defaultHarness: "claude",
-      defaultModel: "opus",
-    },
+    { defaultSandbox: "workspace-write", defaultHarness: "claude", defaultModel: "opus" },
     {},
   );
   assert.equal(allowed.effective.sandbox, "workspace-write");

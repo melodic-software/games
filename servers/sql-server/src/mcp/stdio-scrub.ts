@@ -83,10 +83,7 @@ export function scrubStrings(value: unknown, redactor: StdioRedactor): unknown {
   ) {
     return scrubbed;
   }
-  return {
-    ...scrubbed,
-    content: [{ ...scrubbed.content[0], text }, ...scrubbed.content.slice(1)],
-  };
+  return { ...scrubbed, content: [{ ...scrubbed.content[0], text }, ...scrubbed.content.slice(1)] };
 }
 
 export function handleCancelNotification(

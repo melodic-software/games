@@ -68,6 +68,11 @@ test("no planted token, address or number of a card is in the message of an erro
   );
 });
 
+test("an address of a person that ends like a file is no file", () => {
+  const said = messageWithoutContent("Error: ada@mail.example1.js is unknown");
+  assert.equal(said, "Error: … is unknown");
+});
+
 test("no planted secret is in a recorded address", async () => {
   const addresses = fc.constantFrom(
     (one: string) => `http://localhost/reset/${one}`,

@@ -4,11 +4,7 @@ export interface ResultSetView {
   readonly truncated: boolean;
 }
 
-const NO_ROWS: Readonly<ResultSetView> = Object.freeze({
-  columns: [],
-  rows: [],
-  truncated: false,
-});
+const NO_ROWS: Readonly<ResultSetView> = Object.freeze({ columns: [], rows: [], truncated: false });
 
 export const toObjects = ({
   columns,

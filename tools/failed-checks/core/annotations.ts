@@ -12,11 +12,7 @@ export interface CheckAnnotation {
   readonly rawDetails?: string | undefined;
 }
 
-const LEVEL_RANK: Readonly<Record<AnnotationLevel, number>> = {
-  failure: 0,
-  warning: 1,
-  notice: 2,
-};
+const LEVEL_RANK: Readonly<Record<AnnotationLevel, number>> = { failure: 0, warning: 1, notice: 2 };
 
 export function normalizeAnnotationLevel(raw: string): AnnotationLevel | undefined {
   switch (raw.trim().toLowerCase()) {

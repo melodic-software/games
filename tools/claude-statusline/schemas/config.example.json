@@ -1,0 +1,22 @@
+{
+  "$schema": "./config.schema.json",
+  "color": "auto",
+  "padding": 2,
+  "showCostPerLine": true,
+  "stateDirectory": "/srv/state/claude-statusline",
+  "contextBands": {
+    "yellow": 40,
+    "orange": 70,
+    "red": 85
+  },
+  "hiddenSegments": ["vim"],
+  "lines": [
+    {
+      "segments": ["model", "location"]
+    },
+    {
+      "prefix": "usage ",
+      "segments": ["five_hour", "seven_day"]
+    }
+  ]
+}

@@ -5,7 +5,8 @@ import { attach, Element, fakePage } from "./fixtures/fake-page.ts";
 
 const page = fakePage();
 const { watchTyped } = await import("./typed-now.ts");
-const typedNow = watchTyped(new AbortController().signal);
+const told: (readonly string[])[] = [];
+const typedNow = watchTyped(new AbortController().signal, (words) => told.push(words));
 
 function type(field: Element, value: string, path = [field]): void {
   field.value = value;
@@ -31,6 +32,15 @@ test("what stands in one field counts once, and stays after the field is emptied
     typedNow().filter((one) => one.startsWith("Gran")),
     ["Granite"],
   );
+});
+
+test("typed texts are told at once, before the page can open an address with them", () => {
+  const field = new Element("input");
+  type(field, "Quince");
+  assert.ok(told.at(-1)?.includes("Quince"));
+  type(field, "Quinces");
+  assert.ok(told.at(-1)?.includes("Quinces"));
+  assert.equal(told.at(-1)?.includes("Quince"), false);
 });
 
 test("fields in shadow roots, editable parts and choices count as typed", () => {

@@ -63,9 +63,7 @@ test("locateBinary ignores directories and non-executable files and forwards env
 });
 
 test("probeFailedChecksCapabilities fails fast exit 2 when gh is missing or returns non-zero", async () => {
-  const runnerUnused: ProcessRunnerPort = {
-    run: async () => makeOutcome({ exitCode: 1 }),
-  };
+  const runnerUnused: ProcessRunnerPort = { run: async () => makeOutcome({ exitCode: 1 }) };
   const missingReport = await probeFailedChecksCapabilities(runnerUnused, { PATH: "" });
   assert.equal(missingReport.ok, false);
   assert.equal(missingReport.gh.ok, false);

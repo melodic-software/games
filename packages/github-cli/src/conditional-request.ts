@@ -162,11 +162,7 @@ export async function prepareConditionalRequest(
     "-H",
     `${k}: ${v}`,
   ]);
-  return {
-    execArgs: ["api", "--include", ...extraHeaders, ...args.slice(1)],
-    cacheKey,
-    cached,
-  };
+  return { execArgs: ["api", "--include", ...extraHeaders, ...args.slice(1)], cacheKey, cached };
 }
 
 export async function settleGuardedResponse(context: {

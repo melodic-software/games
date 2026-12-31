@@ -26,13 +26,7 @@ function mockRestPayload(path: string, hasIfNoneMatch: boolean): string | undefi
   if (path === "/repos/acme/demo/pulls/42") {
     return hasIfNoneMatch
       ? httpNotModified('"pr-etag-1"')
-      : httpOk(
-          {
-            number: 42,
-            head: { sha: "abc1234567" },
-          },
-          '"pr-etag-1"',
-        );
+      : httpOk({ number: 42, head: { sha: "abc1234567" } }, '"pr-etag-1"');
   }
   if (path.includes("/commits/abc1234567/check-runs")) {
     return hasIfNoneMatch
@@ -70,9 +64,7 @@ function mockRestPayload(path: string, hasIfNoneMatch: boolean): string | undefi
     return hasIfNoneMatch
       ? httpNotModified('"jobs-etag-1"')
       : httpOk(
-          {
-            jobs: [{ id: 77, name: "unit-tests", status: "completed", conclusion: "failure" }],
-          },
+          { jobs: [{ id: 77, name: "unit-tests", status: "completed", conclusion: "failure" }] },
           '"jobs-etag-1"',
         );
   }
@@ -99,12 +91,7 @@ test("github-adapter: caches check GETs via disk ETag-304 cache and respects coo
       },
     };
 
-    const bundle = createGitHubAdapter({
-      exec,
-      etagCache,
-      cooldownLatch,
-      now: () => nowMs,
-    });
+    const bundle = createGitHubAdapter({ exec, etagCache, cooldownLatch, now: () => nowMs });
 
     assert.equal(await bundle.checksRead.readPrHeadSha("acme/demo", 42), "abc1234567");
     assert.equal(await bundle.checksRead.readPrHeadSha("acme/demo", 42), "abc1234567");

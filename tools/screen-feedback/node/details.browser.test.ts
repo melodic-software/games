@@ -10,6 +10,7 @@ import { snapshotsOf } from "../core/files.ts";
 import { storeIn } from "./find-store.ts";
 import { type Loop, openLoop } from "./fixtures/loop.ts";
 import { type Person, personAt } from "./fixtures/person.ts";
+import { valueAtLast } from "./fixtures/value-at-last.ts";
 import { byMouse, nowhere } from "./fixtures/ways.ts";
 import { folderStorage } from "./folder-storage.ts";
 
@@ -33,7 +34,17 @@ async function actionsStored({ ask, state }: Stage): Promise<string> {
   await ask({ word: "close" });
   const all = join(state, "screen-feedback");
   const [folder = ""] = readdirSync(all);
-  using storage = folderStorage(storeIn(join(all, folder)).facts);
+  const { facts: path } = storeIn(join(all, folder));
+  const isFree = async (): Promise<boolean> => {
+    try {
+      using _storage = folderStorage(path);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  assert.equal(await valueAtLast(isFree, true), true);
+  using storage = folderStorage(path);
   const { facts } = await storage.load();
   return JSON.stringify(
     facts.flatMap((fact) =>
@@ -146,11 +157,13 @@ suite("technical details", { concurrency: 4 }, () => {
       await page.click("#go");
       await markThing(page, person, "h1");
       const words = withoutTimes(await sent(stage)).slice(1);
-      assert.equal(words.length, 3, words.join("\n"));
-      const places = words.map((one) => /(#gate >>> #\w+)/.exec(one)?.[1] ?? "");
-      assert.deepEqual(places, ["#gate >>> #word", "#gate >>> #word", "#gate >>> #go"]);
-      assert.match(words.join("\n"), /^clicked .*\ntyped in .*\nclicked /);
-      assert.equal(await page.locator("#gate >>> #go").textContent(), "Go");
+      assert.deepEqual(words, ["typed in #gate >>> input", 'clicked #gate >>> button, "[Go]"']);
+      const [, outside = "", inside = ""] = /(#\w+) >>> (\w+),/.exec(words[1] ?? "") ?? [];
+      const found = await page.evaluate(
+        ([host, part]) => document.querySelector(host)?.shadowRoot?.querySelector(part)?.id,
+        [outside, inside] as const,
+      );
+      assert.equal(found, "go");
     },
   );
 
@@ -188,6 +201,21 @@ suite("technical details", { concurrency: 4 }, () => {
       assert.doesNotMatch(actions, /Marzipan|Kestrel|Granite\b(?!")/);
     },
   );
+
+  test("words that were typed are in no address of another tab", inBrowser, async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const stage = await stageAt(cleanUp, "/page");
+    await stage.page.click("#note");
+    await stage.page.keyboard.type("Marzipan");
+    const opens = stage.page.waitForEvent("popup");
+    await stage.page.evaluate(() => void window.open("/lost/Marzipan"));
+    const page = await opens;
+    await page.waitForSelector("[data-screen-feedback]");
+    await fill(page, "<h1>Lost</h1>");
+    const there = { ...stage, page, person: await personAt(page) };
+    await markThing(page, there.person, "h1");
+    assert.deepEqual(withoutTimes(await sent(there)), ["opened http://site/lost/hidden"]);
+  });
 
   test("nothing private and no written text is in the names of things", inBrowser, async () => {
     await using cleanUp = new AsyncDisposableStack();
