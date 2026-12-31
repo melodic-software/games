@@ -1,16 +1,24 @@
 import { accessSync, constants as fsConstants, statSync } from "node:fs";
 import { delimiter, join } from "node:path";
 
-import type {
-  BinaryProbePort,
-  CapabilityAdvisory,
-  ProbeResult,
-  ProcessRunnerPort,
-} from "../core/ports.ts";
+import {
+  type CapabilityAdvisory,
+  type CapabilityMode,
+  EXIT_PRECONDITION,
+  formatMissingDependency as formatSharedMissingDependency,
+  type DependencyCheck as PreflightCheck,
+  type DependencySpec as PreflightDependencySpec,
+  runPreflight,
+} from "@melodic-software/command-runtime/preflight";
+
+import type { BinaryProbePort, ProbeResult, ProcessRunnerPort } from "../core/ports.ts";
 import { createSubprocessRunner } from "./process-exec.ts";
 
-export const EXIT_MISSING_DEPENDENCY = 2;
-export type DependencyMode = "opt_in_fail_fast" | "preferred_graceful_degrade";
+export const EXIT_MISSING_DEPENDENCY = EXIT_PRECONDITION;
+export type DependencyMode = Extract<
+  CapabilityMode,
+  "opt_in_fail_fast" | "preferred_graceful_degrade"
+>;
 
 export interface DependencySpec {
   readonly id: string;
@@ -80,6 +88,7 @@ export const OCR_DEPS: readonly DependencySpec[] = [
 
 const SEMVER_RE = /(\d+(?:\.\d+)+)/;
 const PROBE_TIMEOUT_MS = 8_000;
+const PATH_SEP_RE = /[\\/]/;
 
 function canExecute(filePath: string): boolean {
   try {
@@ -93,17 +102,12 @@ function canExecute(filePath: string): boolean {
   }
 }
 
-const PATH_SEP_RE = /[\\/]/;
-
 function resolveExecutable(binary: string, pathVar: string): string | undefined {
   if (PATH_SEP_RE.test(binary)) {
     return canExecute(binary) ? binary : undefined;
   }
   const suffixes = process.platform === "win32" ? ["", ".exe", ".cmd", ".bat"] : [""];
-  for (const folder of pathVar.split(delimiter)) {
-    if (folder.length === 0) {
-      continue;
-    }
+  for (const folder of pathVar.split(delimiter).filter(Boolean)) {
     const found = suffixes.map((s) => join(folder, `${binary}${s}`)).find(canExecute);
     if (found) {
       return found;
@@ -123,22 +127,70 @@ export function createBinaryProbe(
       if (!resolvedPath) {
         return { found: false, detail: `${binary} not found on PATH` };
       }
-      const outcome = await runner.run({
+      const out = await runner.run({
         command: resolvedPath,
         args,
         timeoutMs: PROBE_TIMEOUT_MS,
         env,
       });
-      if (outcome.missingBinary || outcome.exitCode !== 0) {
+      if (out.missingBinary || out.exitCode !== 0) {
         return {
           found: false,
           resolvedPath,
-          detail: outcome.stderr.trim() || outcome.stdout.trim() || `exit ${outcome.exitCode}`,
+          detail: out.stderr.trim() || out.stdout.trim() || `exit ${out.exitCode}`,
         };
       }
-      const ver = pattern.exec(`${outcome.stdout}\n${outcome.stderr}`)?.[1];
+      const ver = pattern.exec(`${out.stdout}\n${out.stderr}`)?.[1];
       return ver ? { found: true, resolvedPath, version: ver } : { found: true, resolvedPath };
     },
+  };
+}
+
+function toRuntimeSpec(spec: DependencySpec, probePort: BinaryProbePort): PreflightDependencySpec {
+  const base = {
+    id: spec.id,
+    purpose: spec.purpose,
+    installHint: spec.installHint,
+    probe: async () => {
+      const hit = await probePort.checkVersion(spec.binary, spec.versionArgs);
+      return hit.found
+        ? { available: true, resolvedPath: hit.resolvedPath ?? spec.binary, version: hit.version }
+        : { available: false, detail: hit.detail ?? `missing binary "${spec.binary}"` };
+    },
+  };
+  return spec.mode === "preferred_graceful_degrade"
+    ? {
+        ...base,
+        name: "gitleaks CLI",
+        mode: "preferred_graceful_degrade",
+        fallback: "vendored gitleaks-rules.json catalog",
+        tradeOff: "skips native gitleaks RE2 heuristics and uses compiled JS catalog rules only",
+      }
+    : { ...base, name: spec.binary, mode: "opt_in_fail_fast", invoked: true };
+}
+
+function toToolCheck(spec: DependencySpec, check: PreflightCheck | undefined): DependencyCheck {
+  if (check?.status === "available") {
+    const resolvedPath = check.resolvedPath ?? spec.binary;
+    return check.version
+      ? { ok: true, id: spec.id, binary: spec.binary, resolvedPath, version: check.version }
+      : { ok: true, id: spec.id, binary: spec.binary, resolvedPath };
+  }
+  const reason =
+    check?.status === "missing"
+      ? check.failure.reason
+      : check?.status === "degraded"
+        ? check.reason
+        : `missing binary "${spec.binary}"`;
+  return {
+    ok: false,
+    id: spec.id,
+    binary: spec.binary,
+    mode: spec.mode,
+    exitCode: EXIT_MISSING_DEPENDENCY,
+    reason,
+    installHint: spec.installHint,
+    purpose: spec.purpose,
   };
 }
 
@@ -146,52 +198,39 @@ export async function probeDependency(
   spec: DependencySpec,
   probePort: BinaryProbePort = createBinaryProbe(),
 ): Promise<DependencyCheck> {
-  const probe = await probePort.checkVersion(spec.binary, spec.versionArgs);
-  if (probe.found) {
-    const resolvedPath = probe.resolvedPath ?? spec.binary;
-    const base = { ok: true as const, id: spec.id, binary: spec.binary, resolvedPath };
-    return probe.version ? { ...base, version: probe.version } : base;
-  }
-  return {
-    ok: false,
-    id: spec.id,
-    binary: spec.binary,
-    mode: spec.mode,
-    exitCode: EXIT_MISSING_DEPENDENCY,
-    reason: probe.detail ?? `missing binary "${spec.binary}"`,
-    installHint: spec.installHint,
-    purpose: spec.purpose,
-  };
+  return toToolCheck(spec, (await runPreflight([toRuntimeSpec(spec, probePort)])).checks[0]);
 }
 
 export async function probeScannerCapability(
   probePort: BinaryProbePort = createBinaryProbe(),
 ): Promise<ScannerProbeReport> {
-  const check = await probeDependency(GITLEAKS_DEP, probePort);
-  if (check.ok) {
-    return { mode: "gitleaks", check };
-  }
-  return {
-    mode: "vendored-catalog",
-    check,
-    advisory: {
-      code: "preferred_unavailable",
-      preferred: "gitleaks CLI",
-      fallback: "vendored gitleaks-rules.json catalog",
-      tradeOff: "skips native gitleaks RE2 heuristics and uses compiled JS catalog rules only",
-      installHint: GITLEAKS_DEP.installHint,
-      reason: check.reason,
-    },
-  };
+  const outcome = await runPreflight([toRuntimeSpec(GITLEAKS_DEP, probePort)]);
+  const check = toToolCheck(GITLEAKS_DEP, outcome.checks[0]);
+  return check.ok
+    ? { mode: "gitleaks", check }
+    : {
+        mode: "vendored-catalog",
+        check,
+        ...(outcome.advisories[0] === undefined ? {} : { advisory: outcome.advisories[0] }),
+      };
 }
 
 export async function probeOcrDependencies(
   probePort: BinaryProbePort = createBinaryProbe(),
 ): Promise<OcrProbeReport> {
-  const checks = await Promise.all(OCR_DEPS.map((spec) => probeDependency(spec, probePort)));
+  const outcome = await runPreflight(OCR_DEPS.map((spec) => toRuntimeSpec(spec, probePort)));
+  const checks = OCR_DEPS.map((spec, index) => toToolCheck(spec, outcome.checks[index]));
   const failures = checks.filter((item): item is DependencyFailure => !item.ok);
-  return { ok: failures.length === 0, checks, failures };
+  return { ok: outcome.ok, checks, failures };
 }
 
 export const formatMissingDependency = (failure: DependencyFailure): string =>
-  `Missing dependency "${failure.binary}" (${failure.purpose}): ${failure.reason}\nInstall: ${failure.installHint}`;
+  formatSharedMissingDependency({
+    id: failure.id,
+    name: failure.binary,
+    mode: failure.mode === "opt_in_fail_fast" ? "opt_in_fail_fast" : "required_fail_fast",
+    purpose: failure.purpose,
+    reason: failure.reason,
+    installHint: failure.installHint,
+    exitCode: failure.exitCode,
+  });

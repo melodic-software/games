@@ -4,11 +4,10 @@ import type {
   MovedMark,
   Places,
   Push,
-  Snapshot,
+  SessionState,
   Writing,
 } from "./contracts.ts";
 
-/** What belongs to one tab of the browser. It outlives the documents in the tab and is not stored. */
 export function newTab() {
   const documents = new Set<(push: Push) => void>();
   let writing: Writing | undefined;
@@ -29,14 +28,14 @@ export function newTab() {
     open(
       hear: (push: Push) => void,
       signal: AbortSignal,
-      shared: Omit<Snapshot, "writing" | "tool">,
+      shared: Omit<SessionState, "writing" | "tool">,
     ): void {
       documents.add(hear);
       const own = {
         ...(writing && { writing }),
         ...(tool !== undefined && { tool }),
       };
-      hear({ type: "snapshot", snapshot: { ...shared, ...own } });
+      hear({ type: "session-state", sessionState: { ...shared, ...own } });
       whenEnded(signal, () => documents.delete(hear));
     },
     setWriting(next: Writing | undefined): void {
@@ -59,11 +58,10 @@ export function newTab() {
       tell({ type: "places", places: told });
     },
     places: (): Places => (documents.size > 0 ? places : {}),
-    goTo: (spot: string): void => tell({ type: "go-to", spot }),
+    goTo: (target: string): void => tell({ type: "go-to", target }),
   };
 }
 
-// Why: a word that is typed changes nothing on the page, and every document would hear of it.
 const marksIn = (writing: Writing | undefined): string | undefined =>
   writing &&
   JSON.stringify([

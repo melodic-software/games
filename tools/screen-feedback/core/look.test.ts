@@ -96,7 +96,6 @@ const page = fc
       grounds: color.map((other) => [style.ground, other]),
     }),
   );
-// Why: the same values in each run, so that a check that passed does not fail without a change.
 const always = { seed: 7, numRuns: 1500 };
 
 test("on any page and with any levers the tool and its marks can be seen", async () => {

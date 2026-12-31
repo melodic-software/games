@@ -28,18 +28,14 @@ export const settingsJourney: Journey = {
     await second.waitForSelector("[data-screen-feedback]");
     const other = await personAt(second);
     await other.sees("No agent yet");
-    // Why: a browser paints a page behind another one only once in a second.
     await page.bringToFront();
     const normal = await person.textSize();
     await person.press("Say what you want");
     await person.write("Half");
-    // Why: the panel grows when the words are kept, and its keys move away from under the mouse.
     await person.sees("Not sent");
     await person.press("Settings");
     await person.sees("Text size");
-    // Why: a field of the tool that gets a new value is not to be heard by a page that has the focus.
     await page.mouse.click(5, 5);
-    // Why: the page hears of its own selection with the next picture.
     await page.evaluate(
       () => new Promise((seen) => requestAnimationFrame(() => requestAnimationFrame(seen))),
     );

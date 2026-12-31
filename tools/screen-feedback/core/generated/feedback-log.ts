@@ -5,7 +5,7 @@ export type Context = [
   "http://www.w3.org/ns/anno.jsonld",
   {
     sf: "urn:screen-feedback:";
-    "sf:moment": { "@id": "urn:screen-feedback:moment"; "@type": "@json" };
+    "sf:snapshot": { "@id": "urn:screen-feedback:snapshot"; "@type": "@json" };
     "sf:position": { "@id": "urn:screen-feedback:position"; "@type": "@json" };
     "sf:unmarked": { "@id": "urn:screen-feedback:unmarked"; "@type": "@id" };
     "sf:marked": { "@id": "urn:screen-feedback:marked"; "@type": "@id" };
@@ -97,16 +97,16 @@ export interface Comment {
   /**
    * @minItems 1
    */
-  target: [Spot, ...Spot[]];
+  target: [Target, ...Target[]];
   body: (Words | Choice | Suggestion | Attachment | Goal | Origin)[];
 }
 /**
  * One mark, or the whole document when it has no selector.
  */
-export interface Spot {
+export interface Target {
   type: "SpecificResource";
   /**
-   * Lets a body say which spot it is about.
+   * Lets a body say which target it is about.
    */
   id: string;
   /**
@@ -116,9 +116,9 @@ export interface Spot {
   scope?: Scope;
   selector?: Selectors;
   /**
-   * The first spot of a moment holds it, the others name it.
+   * The first target of a snapshot holds it, the others name it.
    */
-  state?: Moment | Iri;
+  state?: Snapshot | Iri;
   /**
    * What else the mark touches: selectors of elements, or ids of callouts.
    *
@@ -168,7 +168,7 @@ export interface TextQuoteSelector {
   prefix?: string;
   suffix?: string;
 }
-export interface Moment {
+export interface Snapshot {
   type: "TimeState";
   id: Iri;
   sourceDate: Time;
@@ -180,7 +180,7 @@ export interface Moment {
    * The picture with the marks.
    */
   "sf:marked"?: string;
-  "sf:moment": Circumstances;
+  "sf:snapshot": Circumstances;
 }
 /**
  * How the application was when the person marked something.
@@ -275,7 +275,7 @@ export interface Words {
   purpose: "commenting";
   value: string;
   /**
-   * The spot on which the words stand. Left out, they are about the whole comment.
+   * The target on which the words stand. Left out, they are about the whole comment.
    */
   "sf:at"?: string;
 }
@@ -306,7 +306,7 @@ interface Attachment {
   "sf:name"?: string;
 }
 /**
- * Where the spot named by sf:at should move.
+ * Where the target named by sf:at should move.
  */
 export interface Goal {
   type: "SpecificResource";
@@ -331,7 +331,7 @@ export interface Goal {
   "sf:distance"?: string;
 }
 /**
- * Where the arrow begins that points at the spot named by sf:at.
+ * Where the arrow begins that points at the target named by sf:at.
  */
 export interface Origin {
   type: "SpecificResource";
@@ -394,7 +394,7 @@ interface Progress {
   creator: { type: "Software" };
   created: Time;
   target: AboutComment;
-  "sf:status": "working" | "done";
+  "sf:status": "in-progress" | "done";
   /**
    * What was decided, for a record.
    */
@@ -429,7 +429,7 @@ interface Explained {
   callouts: Callout[];
 }
 /**
- * What the agent explains about one spot.
+ * What the agent explains about one target.
  */
 interface Callout {
   "@context": Context;
@@ -442,7 +442,7 @@ interface Callout {
    * @minItems 1
    * @maxItems 1
    */
-  target: [Spot];
+  target: [Target];
   /**
    * @minItems 1
    */

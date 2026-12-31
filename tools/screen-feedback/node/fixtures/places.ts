@@ -4,19 +4,13 @@ export interface Point {
   readonly x: number;
   readonly y: number;
 }
-/** Where a person points. All journeys go the same way in each of them. */
 export interface Place {
   readonly name: string;
   readonly path: string;
-  /** Something that a person would point at. */
   thing(page: Page): Promise<Point>;
-  /** Something else, so that a second mark is another one. */
   other(page: Page): Promise<Point>;
-  /** What the agent reads about the thing. */
   readonly about: RegExp;
-  /** What a script hears that listens on the window before all others. In a srcdoc frame the tool cannot come first. */
   readonly heardOfMark: readonly string[];
-  /** The document of the thing. */
   document(page: Page): Frame;
 }
 
@@ -53,13 +47,12 @@ export const places: readonly Place[] = [
     path: "/game",
     thing: async () => ({ x: 400, y: 300 }),
     other: async () => ({ x: 200, y: 560 }),
-    about: /^a spot in #game$/,
+    about: /^a target in #game$/,
     heardOfMark: [],
     document: (page) => page.mainFrame(),
   },
 ];
 
-/** All that the scripts of the page and of its frames heard since they started. */
 export async function heardBy(page: Page): Promise<string[]> {
   const all = await Promise.all(
     page
@@ -69,7 +62,6 @@ export async function heardBy(page: Page): Promise<string[]> {
   return all.flat();
 }
 
-/** A script of the page acts as if the person had pressed the keys that send. */
 export const forgeSend = (page: Page): Promise<void> =>
   page.evaluate(() => {
     const send = { key: "Enter", code: "Enter", ctrlKey: true, bubbles: true, composed: true };

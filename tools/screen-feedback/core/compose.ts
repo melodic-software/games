@@ -2,40 +2,33 @@ import { newComment, newId } from "./annotation.ts";
 import type {
   Comment,
   Goal,
-  Moment,
   Origin,
   Reply,
-  Spot,
+  Snapshot,
+  Target,
   Words,
 } from "./generated/feedback-log.ts";
 import { wordsOf } from "./words.ts";
 
-/** What one gesture leaves behind. The spot brings its whole moment. */
 export interface Mark {
-  readonly spot: Spot & { readonly state?: Moment };
+  readonly target: Target & { readonly state?: Snapshot };
   readonly about?: Goal | Origin | Words;
 }
 export interface Gesture {
-  /** Shift was held, or the person asked for one more mark. */
   readonly isJoining: boolean;
 }
 
 export const hasMark = ({ target: [first] }: Comment): boolean => first.selector !== undefined;
 export const isOrigin = (one: Comment["body"][number]): one is Origin =>
   one.type === "SpecificResource" && one.purpose === "linking";
-/** The arrow that points at a spot begins there. */
-export const originOf = ({ body }: Pick<Comment, "body">, spot: Spot): Origin | undefined =>
-  body.filter(isOrigin).find((one) => one["sf:at"] === spot.id);
+export const originOf = ({ body }: Pick<Comment, "body">, target: Target): Origin | undefined =>
+  body.filter(isOrigin).find((one) => one["sf:at"] === target.id);
 const hasWords = (comment: Comment): boolean => wordsOf(comment).trim() !== "";
 
-const isSamePlace = (one: Spot, other: Spot): boolean =>
+const isSamePlace = (one: Target, other: Target): boolean =>
   JSON.stringify([one.source, one.scope, one.selector]) ===
   JSON.stringify([other.source, other.scope, other.selector]);
 
-/**
- * A comment with a mark and words is complete, so the next mark begins another one. Until then every
- * mark joins and none is dropped, because dictated words can arrive after the next click.
- */
 export function withMark(
   editing: Comment | undefined,
   mark: Mark,
@@ -44,19 +37,17 @@ export function withMark(
   const about = mark.about ? [mark.about] : [];
   const isComplete = editing && hasMark(editing) && hasWords(editing);
   if (!editing || (isComplete && !isJoining)) {
-    return { ...newComment(mark.spot), body: about };
+    return { ...newComment(mark.target), body: about };
   }
   const body = [...editing.body, ...about];
   if (!hasMark(editing)) {
-    return { ...editing, target: [mark.spot], body };
+    return { ...editing, target: [mark.target], body };
   }
-  // Why: who clicks the same thing twice means it once.
-  return !mark.about && editing.target.some((one) => isSamePlace(one, mark.spot))
+  return !mark.about && editing.target.some((one) => isSamePlace(one, mark.target))
     ? editing
-    : { ...editing, target: [...editing.target, withMomentOnce(mark.spot, editing)], body };
+    : { ...editing, target: [...editing.target, withSnapshotOnce(mark.target, editing)], body };
 }
 
-/** Takes the newest mark away, with what was said about it. Without marks a comment is about the whole page. */
 export function withoutLastMark(comment: Comment): Comment {
   const last = comment.target.at(-1);
   const [first, ...others] = comment.target.slice(0, -1);
@@ -68,12 +59,13 @@ export function withoutLastMark(comment: Comment): Comment {
   };
 }
 
-function withMomentOnce({ state, ...spot }: Mark["spot"], { target }: Comment): Spot {
-  const isHeld = target.some((one) => typeof one.state === "object" && one.state.id === state?.id);
-  return state ? { ...spot, state: isHeld ? state.id : state } : spot;
+function withSnapshotOnce({ state, ...target }: Mark["target"], comment: Comment): Target {
+  const isHeld = comment.target.some(
+    (one) => typeof one.state === "object" && one.state.id === state?.id,
+  );
+  return state ? { ...target, state: isHeld ? state.id : state } : target;
 }
 
-/** A choice alone says nothing. */
 export const isWorthSending = (item: Comment | Reply): boolean =>
   item["sf:status"] === "withdrawn" ||
   (item.motivation === "commenting" && hasMark(item)) ||

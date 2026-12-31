@@ -15,7 +15,8 @@
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
-    }
+    },
+    "./src": "./src/index.ts"
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",

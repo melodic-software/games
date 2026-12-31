@@ -1,7 +1,7 @@
-import type { Spot } from "./generated/feedback-log.ts";
+import type { Target } from "./generated/feedback-log.ts";
 import { shapeOf } from "./shapes.ts";
 
-export type Selectors = NonNullable<Spot["selector"]>;
+export type Selectors = NonNullable<Target["selector"]>;
 type FragmentSelector = Extract<Selectors[number], { type: "FragmentSelector" }>;
 
 const filmTime = "http://www.w3.org/TR/media-frags/";
@@ -18,7 +18,6 @@ export const withName = (value: string): FragmentSelector => ({
   value,
 });
 
-/** What the selectors of a mark say, each at its place. */
 export function readSelectors(given: Selectors | undefined) {
   const selectors: readonly Selectors[number][] = given ?? [];
   const place = selectors.find((one) => one.type === "CssSelector");

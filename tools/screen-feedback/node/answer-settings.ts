@@ -4,7 +4,6 @@ import { exitCodes, type Request, type Response, refusal } from "./requests.ts";
 
 type AboutSettings = Extract<Request, { word: "settings" | "set" }>;
 
-/** What the commands say of the settings. */
 export function answerSettings(settings: OpenSettings, request: AboutSettings): Response {
   const wanted = allRules.filter(([name]) => (request.name ?? name) === name);
   if (request.name !== undefined && wanted.length === 0) {

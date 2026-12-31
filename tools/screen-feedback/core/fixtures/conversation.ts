@@ -1,7 +1,7 @@
 import { newAnswer, newBatch, newComment, type Some } from "../annotation.ts";
 import type { Mark } from "../compose.ts";
 import type { NumberedComment } from "../contracts.ts";
-import type { Comment, Fact, Reply, Spot } from "../generated/feedback-log.ts";
+import type { Comment, Fact, Reply, Target } from "../generated/feedback-log.ts";
 
 export const page = "https://example.org/parcels";
 export const id = (number: number): string =>
@@ -12,12 +12,12 @@ export const at = (minute: number): string =>
 export const numbered = (...numbers: readonly number[]): NumberedComment[] =>
   numbers.map((number) => ({ comment: id(number), page }));
 
-const wholePage: Spot = { type: "SpecificResource", id: id(1000), source: page };
-export const spot = (number: number): Mark["spot"] => ({
+const wholePage: Target = { type: "SpecificResource", id: id(1000), source: page };
+export const target = (number: number): Mark["target"] => ({
   type: "SpecificResource",
   source: page,
   id: id(number),
-  selector: [{ type: "CssSelector", value: `#spot-${number}` }],
+  selector: [{ type: "CssSelector", value: `#target-${number}` }],
 });
 
 export const comment = (number: number, words: string, more: Partial<Comment> = {}): Comment => ({
@@ -36,28 +36,27 @@ export const reply = (number: number, about: number, more: Partial<Reply> = {}):
   body: [{ type: "TextualBody", purpose: "replying", value: "Which one?" }],
   ...more,
 });
-export const takenBack = { modified: at(9), "sf:status": "withdrawn" } as const;
+export const withdrawn = { modified: at(9), "sf:status": "withdrawn" } as const;
 
-/** The number of a batch or an answer is also its minute. */
-export const sent = (number: number, ...items: Some<Comment | Reply>): Fact => ({
+export const sent = (minute: number, ...items: Some<Comment | Reply>): Fact => ({
   type: "sent",
-  batch: { ...newBatch(items, at(number)), id: id(number) },
+  batch: { ...newBatch(items, at(minute)), id: id(minute) },
 });
-export const acknowledged = (batch: number): Fact => ({
+export const acknowledged = (minute: number): Fact => ({
   type: "acknowledged",
-  batch: id(batch),
-  at: at(batch),
+  batch: id(minute),
+  at: at(minute),
 });
 export const answered = (
-  number: number,
+  minute: number,
   about: { readonly comment: number; readonly batch: number },
-  status: "working" | "done" | "question" | "declined",
+  status: "in-progress" | "done" | "question" | "declined",
   words = "Moved.",
 ): Fact => ({
   type: "answered",
   batch: id(about.batch),
   answer: {
-    ...newAnswer({ comment: id(about.comment), status, words }, at(number)),
-    id: id(number),
+    ...newAnswer({ comment: id(about.comment), status, words }, at(minute)),
+    id: id(minute),
   },
 });

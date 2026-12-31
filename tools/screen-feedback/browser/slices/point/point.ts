@@ -6,7 +6,6 @@ import { boxAround } from "../../surface/look-at.ts";
 
 const rectangle = ([first, ...others]: Stroke): Point[] => cornersOf(first, others.at(-1) ?? first);
 
-/** A click takes a thing, a drag a rectangle, and words that are selected already are taken at once. */
 export const point: Tool = {
   name: "point",
   icon: "spot",
@@ -14,21 +13,21 @@ export const point: Tool = {
   draw: (stroke) => (isClick(stroke) ? "" : pathOf(rectangle(stroke), true)),
   mark(stroke, first, host) {
     if (isClick(stroke)) {
-      return { spot: describe(first, stroke[0]) };
+      return { target: describe(first, stroke[0]) };
     }
     const points = rectangle(stroke);
     const drawing = { points, isClosed: true };
-    return { spot: describeDrawing(drawing, boxAround(points), host) };
+    return { target: describeDrawing(drawing, boxAround(points), host) };
   },
   begin() {
     const selection = getSelection();
     if (!selection || selection.isCollapsed || selection.rangeCount === 0) {
       return undefined;
     }
-    const spot = describeWords(selection.getRangeAt(0));
-    if (spot) {
+    const target = describeWords(selection.getRangeAt(0));
+    if (target) {
       selection.removeAllRanges();
     }
-    return spot && { spot };
+    return target && { target };
   },
 };

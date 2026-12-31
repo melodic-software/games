@@ -22,13 +22,8 @@ import { windowOfPerson } from "./window.ts";
 const minuteMilliseconds = 60_000;
 const secondMilliseconds = 1000;
 
-/** What the program tells the command that started it. */
 export type Started = "ready" | "taken";
 
-/**
- * Holds one session until it is closed, or until no page has been open for a while. Everything is on
- * the disk by then, so the next one goes on from there.
- */
 export async function runProcess(
   store: Store,
   { started, idle = minuteMilliseconds }: { started?: () => void; idle?: number } = {},
@@ -67,7 +62,6 @@ export async function runProcess(
     process.once(signal, end);
     cleanUp.defer(() => void process.off(signal, end));
   }
-  // Why: on a slow computer the tool can take longer to build than a session lives without a page.
   changed(0);
   started?.();
   if (!ended.signal.aborted) {
@@ -185,7 +179,12 @@ function handlerOf({ agent, settings, window, ended }: Parts): Handle {
     await agent.acknowledge(batch);
     const { tell } = await now();
     const [first = "", ...others] = tell.commentsOf(batch);
-    return done({ acknowledged: batch, comments: [first, ...others] }, "answer", first, "working");
+    return done(
+      { acknowledged: batch, comments: [first, ...others] },
+      "answer",
+      first,
+      "in-progress",
+    );
   }
 
   async function answer(said: Some<Said>): Promise<Response> {

@@ -19,9 +19,9 @@ const needed = new Set([
   ...["USERPROFILE", "USERNAME", "HOMEDRIVE", "HOMEPATH", "APPDATA", "LOCALAPPDATA"],
 ]);
 
-const onlyNeeded = (): NodeJS.ProcessEnv =>
+export const onlyNeeded = (source: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv =>
   Object.fromEntries(
-    Object.entries(process.env).filter(([name]) => {
+    Object.entries(source).filter(([name]) => {
       const word = name.toUpperCase();
       return needed.has(word) || /^(LC|XDG)_/.test(word);
     }),

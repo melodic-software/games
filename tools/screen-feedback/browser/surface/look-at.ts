@@ -1,30 +1,24 @@
 import type { Box, PlaceState, Where } from "../../core/contracts.ts";
-import type { Origin, Spot } from "../../core/generated/feedback-log.ts";
+import type { Origin, Target } from "../../core/generated/feedback-log.ts";
 import { cornersOf, type Point, pathOf } from "../../core/shapes.ts";
 import { isSeen } from "./is-seen.ts";
 import type { Finder, Place } from "./resolve.ts";
 
 export interface Marked {
-  readonly spot: Omit<Spot, "state">;
-  /** Where the arrow begins that points at the spot. */
+  readonly target: Omit<Target, "state">;
   readonly from?: Origin | undefined;
 }
-/** A mark as it is on the page now. */
 export interface Look {
   readonly state: PlaceState;
-  /** What to draw, in pixels of the window. */
   readonly path: string;
   readonly isWords: boolean;
   readonly box: DOMRect;
-  /** All that an arrow takes, from its beginning to its head. */
   readonly arrow?: DOMRect;
-  /** Where the number stands. It covers neither a spot nor the head of an arrow. */
   readonly pin: Point;
   readonly elements: readonly Element[];
 }
 
 const sizeOf = ({ x, y, width, height }: DOMRect): Box => ({ x, y, width, height });
-/** In plain numbers, for another document. */
 export const whereIs = ({ box, arrow }: Pick<Look, "box" | "arrow">): Where => ({
   box: sizeOf(box),
   ...(arrow && { arrow: sizeOf(arrow) }),
@@ -46,7 +40,6 @@ const around = ({ x, y, width, height }: DOMRect): string => {
 const ring = ({ x, y }: Point): string =>
   `M${x - spotSize} ${y}a${spotSize} ${spotSize} 0 1 0 ${2 * spotSize} 0a${spotSize} ${spotSize} 0 1 0 ${-2 * spotSize} 0z`;
 
-/** A line with a head at its end. */
 export function arrowPath(from: Point, to: Point): string {
   const angle = Math.atan2(to.y - from.y, to.x - from.x);
   const barb = (turn: number): Point => ({
@@ -118,23 +111,22 @@ function lookAtPlace(place: Place, host: Element): Look {
 const worstOf = (...states: readonly PlaceState[]): PlaceState =>
   (["unsure", "hidden"] as const).find((one) => states.includes(one)) ?? "shown";
 
-/** Undefined: it is gone, or was never in this document. */
-export function lookAt({ spot, from }: Marked, finder: Finder, host: Element): Look | undefined {
-  const to = finder.place(spot.source, spot.selector);
-  const target = to && lookAtPlace(to, host);
-  if (!from || !target) {
-    return target;
+export function lookAt({ target, from }: Marked, finder: Finder, host: Element): Look | undefined {
+  const to = finder.place(target.source, target.selector);
+  const end = to && lookAtPlace(to, host);
+  if (!from || !end) {
+    return end;
   }
   const start = finder.place(from.source, from.selector);
   const origin = start && lookAtPlace(start, host);
   return (
     origin && {
-      ...target,
+      ...end,
       pin: origin.box,
-      arrow: wholeOf([origin.box, target.box]),
-      state: worstOf(origin.state, target.state),
-      path: origin.path && target.path && arrowPath(origin.box, target.box),
-      elements: [...origin.elements, ...target.elements],
+      arrow: wholeOf([origin.box, end.box]),
+      state: worstOf(origin.state, end.state),
+      path: origin.path && end.path && arrowPath(origin.box, end.box),
+      elements: [...origin.elements, ...end.elements],
     }
   );
 }

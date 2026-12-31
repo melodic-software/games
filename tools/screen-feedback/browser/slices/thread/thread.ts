@@ -21,7 +21,6 @@ interface Row {
   readonly trouble?: "gone" | "unsure";
 }
 
-/** Every comment that still matters, with what the agent said last. */
 export const thread: PanelSlice = ({ openThread, session }) => {
   const list = make("ul", {
     class: "threads",
@@ -72,7 +71,7 @@ const aboutTrouble = {
 const draw = (
   { number, name, words, status, answer, spotToShow, trouble }: Row,
   open: () => void,
-  goTo: (spot: string) => void,
+  goTo: (target: string) => void,
 ): HTMLElement =>
   make(
     "li",

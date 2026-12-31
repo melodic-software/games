@@ -15,16 +15,12 @@ import {
 } from "./page-colors.ts";
 import type { Values } from "./settings.ts";
 
-/** The settings that say how the tool looks. */
 export type Levers = Omit<Values, "enter" | "shortcut">;
-/** What the look depends on besides the levers. */
 export interface PageSeen {
   readonly style: PageStyle;
   readonly scheme: Scheme;
-  /** What a mark can lie on. Missing: a picture, which can have any color. */
   readonly grounds?: readonly string[] | undefined;
 }
-/** Properties of the element that holds the tool. */
 export type Lines = Readonly<Record<string, string>>;
 
 const sets: Readonly<Record<Scheme, Colors>> = { dark, light };
@@ -51,7 +47,6 @@ function groundFor({ ground, text }: PageStyle, share: number, scheme: Scheme) {
   }
   const isAsPage = schemeOf(ground) === scheme;
   const { c, h } = oklchOf(ground);
-  // Why: a dark panel on a light page can still have its hue.
   const wished = isAsPage
     ? ground
     : hexOf({ mode: "oklch", l: oklchOf(gray.ground).l, c: Math.min(palest, c), h: h ?? 0 });
@@ -85,13 +80,11 @@ function hueAcross(style: PageStyle): number | undefined {
   });
   return gaps.sort((one, other) => other.size - one.size)[0]?.middle;
 }
-// Why: an orange is alive only when it is light, a blue also when it is dark.
 const isWarm = (h: number): boolean => h > 40 && h < 115;
 const vividAt = (scheme: Scheme, h: number): string => {
   const onLight = isWarm(h) ? 0.64 : 0.56;
   return hexOf({ mode: "oklch", l: scheme === "dark" ? 0.79 : onLight, c: 0.17, h });
 };
-// Why: on a key such a red says that something will be deleted.
 const isAlarm = (h: number): boolean => h > 5 && h < 40;
 const clearlyMore = 1.2;
 function opposite(style: PageStyle, scheme: Scheme): string | undefined {
@@ -103,7 +96,6 @@ function opposite(style: PageStyle, scheme: Scheme): string | undefined {
   const [neighbor = hue] = [turned(hue, -nearHue), turned(hue, nearHue)]
     .filter((one) => !isAlarm(one))
     .sort((one, other) => chromaOf(other) - chromaOf(one));
-  // Why: on a light panel the hue across from blue is a brown. The one beside it is an orange.
   const isBetter = scheme === "light" && chromaOf(neighbor) > clearlyMore * chromaOf(hue);
   return vividAt(scheme, isBetter ? neighbor : hue);
 }
@@ -126,7 +118,6 @@ function shadowFor(strength: number, scheme: Scheme): string {
   return `0 calc(${far / 4} * var(--u)) calc(${far} * var(--u)) rgb(0 0 0 / ${alpha})`;
 }
 
-// Why: rounder corners than this would cut the words of the tool.
 const roundest = 14;
 function fromPage({ font, corner }: PageStyle, levers: Levers): Lines {
   const round = Math.min(roundest, corner ?? 0);
@@ -145,7 +136,6 @@ function fromPage({ font, corner }: PageStyle, levers: Levers): Lines {
   };
 }
 
-/** Everything about the look of the tool, on any page and with any levers. */
 export function lookOn({ style, scheme: seen, grounds }: PageSeen, levers: Levers): Lines {
   const { mainColor, pageColor, shadow, border, textSize } = levers;
   const scheme = schemeFor(levers, seen);
@@ -160,7 +150,6 @@ export function lookOn({ style, scheme: seen, grounds }: PageSeen, levers: Lever
     },
     sets[scheme],
   );
-  // Why: a frame is drawn around the key that has the accent.
   const beneath = grounds && [...grounds, ...(style.accent ? [style.accent] : [])];
   const all = { ...colors, ...inkOn(main(seen), beneath) };
   return {
@@ -168,7 +157,6 @@ export function lookOn({ style, scheme: seen, grounds }: PageSeen, levers: Lever
     "--afloat": `inset 0 1px 0 var(--paint-shine), ${borderFor(border, colors)}, ${shadowFor(shadow, scheme)}`,
     "--larger": String(textSize / percent),
     ...fromPage(style, levers),
-    // Why: the parts take everything from the host that a page could have said, and this with it.
     "color-scheme": `${scheme} !important`,
   };
 }

@@ -13,7 +13,6 @@ const folder = mkdtempSync(join(tmpdir(), "command-"));
 after(() => rmSync(folder, { recursive: true, force: true }));
 
 type More = Readonly<Record<string, string>>;
-// Why: while a command waits for ever, no limit of the test itself can end it.
 const commandMilliseconds = 15_000;
 
 function howToRun(words: readonly string[], more: More = {}) {
@@ -36,8 +35,8 @@ function run(asked: readonly string[], input = "", more: More = {}) {
 
 test("a wrong request says what is right, before anything starts", () => {
   const wrong: readonly (readonly [readonly string[], RegExp, string?])[] = [
-    [["answer", "c1"], /working, done, declined, question/],
-    [["answer", "c1", "finished"], /working, done, declined, question/],
+    [["answer", "c1"], /in-progress, done, declined, question/],
+    [["answer", "c1", "finished"], /in-progress, done, declined, question/],
     [["answer", "2", "done"], /key, such as c1, not "2"/],
     [["answer", "c1", "done", "It", "is", "wider"], /in quotes/],
     [["answer", "-"], /\[\{"comment":"c1"/, '[{"comment":"c1","status":"done"},{"comment":"c2"}'],
@@ -97,7 +96,6 @@ test("what another program is just setting is not lost", async () => {
   const { words, given } = howToRun(["set", "textSize", "90", "--in", "repository"]);
   const second = spawn(process.execPath, words, given);
   const ended = once(second, "exit");
-  // Why: nothing tells that it waits. Were it slower than this, the test would only say less.
   await setTimeout(500);
   renameSync(`${path}.new`, path);
   assert.deepEqual(await ended, [0, null]);

@@ -31,7 +31,6 @@ const inBrowser = {
   timeout: 30_000,
 };
 
-// Why: a journey mostly waits, for a program that starts or for a page, so the places go side by side.
 suite("in every place", { concurrency: places.length }, () => {
   for (const place of places) {
     suite(place.name, () => {

@@ -4,17 +4,14 @@ import type { FeedbackSettings } from "./generated/feedback-settings.ts";
 export type Values = Readonly<Required<Omit<FeedbackSettings, "$schema">>>;
 export type SettingName = keyof Values;
 
-/** Who can say something. A later one wins over an earlier one. */
 export const layers = ["repository", "person"] as const;
 export type Layer = (typeof layers)[number];
-/** As somebody wrote it, with whatever is wrong in it. */
 export type Given = Readonly<Record<string, unknown>>;
 export type GivenBy = Readonly<Partial<Record<Layer, Given>>>;
 
 export interface Settings {
   readonly now: Values;
   readonly from: Readonly<Record<SettingName, Layer | "default">>;
-  /** What holds when the person puts theirs back. */
   readonly without: Values;
 }
 
@@ -35,7 +32,6 @@ interface Amount extends About {
   readonly "x-unit": string;
 }
 export type Rule = Choice | Amount;
-// Why: that line tells an editor where the rules are, and sets nothing.
 const { $schema: _forEditors, ...settable } = schema.properties;
 const rules: Readonly<Record<SettingName, Rule>> = settable;
 export const allRules = Object.entries(rules) as [SettingName, Rule][];
@@ -56,7 +52,6 @@ function fits(rule: Rule, value: unknown): boolean {
   );
 }
 
-/** Why something cannot be set, in words for whoever wrote it. */
 export function mistakeIn(name: string, value: unknown): string | undefined {
   if (!isKnown(name)) {
     return `There is no setting "${name}". There are: ${Object.keys(rules).join(", ")}.`;
@@ -74,7 +69,6 @@ export const mistakesIn = (given: GivenBy): string[] =>
     }),
   );
 
-/** Every setting from the last layer that says something useful about it. */
 export function resolve(given: GivenBy): Settings {
   const lastOf = (name: SettingName, asked: readonly Layer[]): Layer | undefined =>
     asked.findLast((layer) => fits(rules[name], given[layer]?.[name]));
@@ -99,10 +93,8 @@ export function resolve(given: GivenBy): Settings {
   };
 }
 
-/** What holds until somebody says something. */
 export const valuesAtStart: Values = resolve({}).now;
 
-/** A value as it stands on a command line. */
 export function readWritten(name: string, text: string): unknown {
   const isNumber = isKnown(name) && !("oneOf" in rules[name]) && text.trim() !== "";
   return isNumber && !Number.isNaN(Number(text)) ? Number(text) : text;
