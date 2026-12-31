@@ -1,29 +1,43 @@
-import { setTimeout } from "node:timers/promises";
-
 import { Refused } from "../core/refused.ts";
 import type { Protocol } from "./protocol.ts";
 
-const patienceMilliseconds = 2000;
+// Why: what the person sends waits for its pictures.
+const patienceMilliseconds = 2500;
+
+interface Hiding {
+  hide(withMarks: boolean, isTooLate: AbortSignal): Promise<boolean>;
+  show(): Promise<boolean>;
+}
 
 /**
  * Takes pictures of a window as the person sees it, without the tool and without secrets, in Base64.
- * It is given what makes a call to the tool in every document, and says if each of them answered yes.
+ * It is given what hides them in every document and shows them again. Both say if all was hidden for sure.
  */
-export function openCamera(inEachDocument: (call: string) => Promise<boolean>) {
+export function openCamera({ hide, show }: Hiding) {
   let last: Promise<unknown> = Promise.resolve();
 
   async function takeNow(protocol: Protocol, withMarks: boolean): Promise<string> {
-    const isHidden = await inEachDocument(`hide(${withMarks})`);
+    const limit = AbortSignal.timeout(patienceMilliseconds);
+    const isTooLate = new Promise<undefined>((resolve) => {
+      limit.addEventListener("abort", () => resolve(undefined));
+    });
+    const isHidden = await Promise.race([hide(withMarks, limit), isTooLate]);
     // Why: the browser takes the whole window. A part of it would move the page in front of the person.
-    const picture = await Promise.race([
-      protocol
-        .send<{ data: string }>("Page.captureScreenshot", { format: "png", optimizeForSpeed: true })
-        .catch(() => undefined),
-      setTimeout(patienceMilliseconds, undefined, { ref: false }),
-    ]);
-    const isStillHidden = await inEachDocument("show()");
-    if (!isHidden || !picture || !isStillHidden) {
-      throw new Refused("no-picture", "");
+    const picture =
+      isHidden &&
+      (await Promise.race([
+        protocol
+          .send<{ data: string }>("Page.captureScreenshot", {
+            format: "png",
+            optimizeForSpeed: true,
+          })
+          .catch(() => undefined),
+        isTooLate,
+      ]));
+    const isStillHidden = await Promise.race([show(), isTooLate]);
+    if (!picture || !isStillHidden) {
+      const isUnproven = isHidden === false || isStillHidden === false;
+      throw new Refused("no-picture", isUnproven ? "private" : "late");
     }
     return picture.data;
   }

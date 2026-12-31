@@ -6,9 +6,11 @@ import { test } from "node:test";
 import { findNewestChromium } from "@melodic-software/browser-launcher/newest-chromium.ts";
 import type { Page } from "playwright-core";
 
+import { nameOfTool } from "../core/wire.ts";
 import { openLoop } from "./fixtures/loop.ts";
-import { personAt } from "./fixtures/person.ts";
-import { seePicture } from "./fixtures/picture.ts";
+import { type Person, personAt } from "./fixtures/person.ts";
+import { type PictureSeen, seePicture } from "./fixtures/picture.ts";
+import { placesOfParts, sizeOfPart } from "./fixtures/private-parts.ts";
 import { valueAtLast } from "./fixtures/value-at-last.ts";
 
 const inBrowser = {
@@ -52,16 +54,61 @@ test("each mark brings the page as it was then, without the tool", inBrowser, as
   assert.ok(changed > 0 && changed < 4000, `only the mark is new: ${changed}`);
 });
 
+// Why: the panel has a key for pictures too.
+const foldPanel = (person: Person): Promise<void> =>
+  person.look((root) =>
+    root.querySelector<HTMLElement>(".desk .icon-down")?.closest("button")?.click(),
+  );
+
+async function showAllPrivate(page: Page): Promise<void> {
+  await page.waitForLoadState();
+  const press = (): void => {
+    const key = document.querySelector("#show");
+    key?.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+    key?.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    key?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+  };
+  await Promise.all(page.frames().map((frame) => frame.evaluate(press)));
+  const unfinished = async (): Promise<boolean> =>
+    page.frames().some((frame) => frame.url().endsWith("/unfinished"));
+  assert.equal(await valueAtLast(unfinished, true), true);
+  // Why: so many documents keep the browser busy, and a picture does not wait for long.
+  await page.evaluate(() => new Promise((isCalm) => requestIdleCallback(isCalm)));
+}
+function partsSeen({ width, pixels }: PictureSeen): string[] {
+  const isRed = (x: number, y: number): boolean =>
+    pixels.readUInt32BE((y * width + x) * 4) === 0xff0000ff;
+  return placesOfParts
+    .filter(({ x, y }) =>
+      Array.from({ length: sizeOfPart.width * sizeOfPart.height }).some((_, at) =>
+        isRed(x + (at % sizeOfPart.width), y + Math.floor(at / sizeOfPart.width)),
+      ),
+    )
+    .map(({ name }) => name);
+}
+
 test(
   "no picture shows what is typed in secret, or what a page calls private",
   inBrowser,
   async () => {
     await using cleanUp = new AsyncDisposableStack();
-    const { open, ask, browser } = await openLoop(cleanUp);
-    const page = await open("/secrets");
+    const { open, ask, browser, site } = await openLoop(cleanUp);
+    const withoutTool = await browser.newPage();
+    await withoutTool.goto(`${site}/private`);
+    await showAllPrivate(withoutTool);
+    const all = placesOfParts.map(({ name }) => name);
+    const seen = async (): Promise<string[]> =>
+      partsSeen(await seePicture(browser, await withoutTool.screenshot()));
+    assert.deepEqual(await valueAtLast(seen, all), all, "a person sees all of them");
+    await withoutTool.close();
+
+    const page = await open("/private");
     const person = await personAt(page);
+    await showAllPrivate(page);
     await person.press("Point");
-    await person.mark(60, 60);
+    await page.waitForFunction(() => getComputedStyle(document.body).cursor === "crosshair");
+    await page.mouse.click(60, 680);
+    await person.sees("Add");
     await person.write("Look");
     await person.press("Send now");
     await person.sees("Sent");
@@ -69,11 +116,106 @@ test(
       .pictures;
     for (const path of [marked, unmarked]) {
       const picture = await seePicture(browser, path);
-      assert.equal(picture.count("#ff0000"), 0);
-      assert.ok(picture.count("#0000ff") > 0, "the rest can be seen");
+      assert.deepEqual(partsSeen(picture), []);
+      assert.ok(picture.count("#0000ff") > 1000 * all.length, "the rest can be seen");
     }
+    const left = await Promise.all(
+      page
+        .frames()
+        .map((frame) =>
+          frame.evaluate(() =>
+            [...document.querySelectorAll("[style]")]
+              .map((one) => one.getAttribute("style") ?? "")
+              .filter((style) => /opacity: 0 |transition-property/.test(style)),
+          ),
+        ),
+    );
+    assert.deepEqual(left.flat(), [], "the page is as it was");
   },
 );
+
+test("a page is hidden for a moment only, and a doubt says so", inBrowser, async () => {
+  await using cleanUp = new AsyncDisposableStack();
+  const { open } = await openLoop(cleanUp);
+  const page = await open("/page");
+  const driver = await page.context().newCDPSession(page);
+  const worlds: { id: number; name: string }[] = [];
+  driver.on("Runtime.executionContextCreated", ({ context }) => worlds.push(context));
+  await driver.send("Runtime.enable");
+  const hide = async (): Promise<unknown> => {
+    const { result } = await driver.send("Runtime.evaluate", {
+      contextId: worlds.find(({ name }) => name === "screen-feedback")?.id ?? assert.fail(),
+      expression: `${nameOfTool}.hide(false)`,
+      awaitPromise: true,
+    });
+    return result.value;
+  };
+  await page.evaluate(() => {
+    document.body.insertAdjacentHTML(
+      "beforeend",
+      '<p id="ann" data-private style="transition: all 1s">Ann</p>',
+    );
+    document.querySelector("#ann")?.addEventListener("transitionrun", () => {
+      Reflect.set(globalThis, "hasMoved", true);
+    });
+  });
+  const isSeen = (): Promise<boolean> =>
+    page.evaluate(
+      () => getComputedStyle(document.querySelector("#ann") ?? document.body).opacity === "1",
+    );
+  assert.equal(await hide(), true);
+  assert.equal(await isSeen(), false);
+  assert.equal(await valueAtLast(isSeen, true), true, "without a word of the program");
+  assert.equal(await page.evaluate(() => Reflect.has(globalThis, "hasMoved")), false);
+
+  await page.evaluate(() => {
+    const host = document.createElement("div");
+    host.id = "stubborn";
+    host.toggleAttribute("data-private", true);
+    host.attachShadow({ mode: "open" }).innerHTML =
+      "<style>:host { opacity: 1 !important }</style>Ann";
+    document.body.append(host);
+  });
+  assert.equal(await hide(), false, "the component itself has the last word");
+  await page.evaluate(() => document.querySelector("#stubborn")?.remove());
+  await page.evaluate(() => document.startViewTransition(() => undefined).ready);
+  assert.equal(await hide(), false, "the browser shows a picture from before");
+});
+
+test("a frame that hangs costs the picture and not the comment", inBrowser, async () => {
+  await using cleanUp = new AsyncDisposableStack();
+  const { open, ask } = await openLoop(cleanUp);
+  const page = await open("/page");
+  await page.evaluate(async () => {
+    const frame = document.createElement("iframe");
+    frame.src = `http://localhost:${location.port}/stuck`;
+    const isThere = new Promise((there) => frame.addEventListener("load", there));
+    document.body.append(frame);
+    await isThere;
+  });
+  const person = await personAt(page);
+  await person.press("Point");
+  await person.mayMark();
+  await page.evaluate(() => {
+    const isHidden = new MutationObserver(() => Reflect.set(globalThis, "wasHidden", true));
+    for (const host of document.querySelectorAll("[data-screen-feedback]")) {
+      isHidden.observe(host, { attributeFilter: ["style"] });
+    }
+    window.frames[0]?.postMessage("", "*");
+  });
+  await page.mouse.click(60, 60);
+  await person.sees("Add");
+  await person.write("Look");
+  await person.press("Send now");
+  await person.sees("Sent · No screenshot: the page did not answer in time.");
+  const { words, pictures } = (await ask({ word: "comments", comment: "c1" })).comment;
+  assert.deepEqual([words, pictures[0].missing], ["Look", "The page did not answer in time."]);
+  await page.frames()[1]?.evaluate(() => undefined);
+  // Why: nothing tells that something will not happen.
+  await page.waitForTimeout(200);
+  const wasHidden = await page.evaluate(() => Reflect.has(globalThis, "wasHidden"));
+  assert.equal(wasHidden, false, "nothing is hidden for no picture");
+});
 
 test("a strict page that scrolls shows neither secrets nor the tool", inBrowser, async () => {
   await using cleanUp = new AsyncDisposableStack();
@@ -108,6 +250,58 @@ test("a strict page that scrolls shows neither secrets nor the tool", inBrowser,
   assert.equal(picture.count("#0000ff") + picture.count("#ffffff"), 1280 * 720);
 });
 
+test(
+  "an area is chosen with the keys too, and Escape gives up only the area",
+  inBrowser,
+  async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const { open, ask, browser } = await openLoop(cleanUp);
+    const page = await open("/page");
+    await page.evaluate(() => {
+      document.body.insertAdjacentHTML(
+        "beforeend",
+        '<div style="position: absolute; inset: 0 0 auto; height: 3000px"></div>',
+      );
+    });
+    const person = await personAt(page);
+    await person.press("Point");
+    await person.mark(60, 60);
+    await person.write("Look");
+    await foldPanel(person);
+    await person.press("Take a screenshot");
+    await person.press("Area");
+    await page.keyboard.press("Escape");
+    assert.equal(await person.words("Comment"), "Look");
+
+    await person.press("Take a screenshot");
+    for (let at = ""; at !== "Area"; ) {
+      await page.keyboard.press("Tab");
+      at = await person.look((root) => root.activeElement?.textContent ?? "");
+    }
+    await page.keyboard.press("Enter");
+    await person.mayMark();
+    for (const key of ["ArrowRight", "Space", "ArrowRight", "ArrowDown", "Space"]) {
+      await page.keyboard.press(key);
+    }
+    await person.sees("area.png");
+    assert.equal(await person.words("Comment"), "Look");
+
+    await person.press("Take a screenshot");
+    await person.press("Area");
+    await page.mouse.click(700, 500);
+    await person.sees("area.png\narea.png");
+    await page.evaluate(() => scrollTo(0, 2000));
+    await person.press("Take a screenshot");
+    await person.press("This mark");
+    await person.sees("The mark is outside of the window.");
+    await person.press("Send now");
+    await person.seesNoLonger("Not sent");
+    const { files } = (await ask({ word: "comments", comment: "c1" })).comment;
+    const { width, height } = await seePicture(browser, files[1].path);
+    assert.deepEqual([width, height], [1280, 720], "no more than the person sees");
+  },
+);
+
 test("a person adds a picture of a mark, of an area and of the page", inBrowser, async () => {
   await using cleanUp = new AsyncDisposableStack();
   const { open, ask, browser } = await openLoop(cleanUp);
@@ -134,9 +328,7 @@ test("a person adds a picture of a mark, of an area and of the page", inBrowser,
   await person.mayMark();
   await drag([300, 200], [500, 300]);
   await person.sees("Add");
-  await person.look((root) =>
-    root.querySelector<HTMLElement>(".desk .icon-down")?.closest("button")?.click(),
-  );
+  await foldPanel(person);
   await take("This mark");
   await person.sees("mark.png");
   await take("Area");

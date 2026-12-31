@@ -12,6 +12,7 @@ import {
   type Outcome,
   type ToDocument,
 } from "../core/wire.ts";
+import { handOverClosedRoots } from "./closed-roots.ts";
 import { type FrameTree, type Part, placedOnPage, scopeOf, whereFrom } from "./frames.ts";
 import { readFromPage } from "./page-file.ts";
 import { openCamera } from "./picture.ts";
@@ -181,13 +182,28 @@ export async function putToolInto(
     });
   }
 
-  const camera = openCamera(async (call) => {
+  async function inEachDocument(call: string): Promise<boolean> {
+    const tools = [...parts.values()].flatMap((part) =>
+      [...part.tools].map(([contextId, frame]) => ({ part, contextId, frame })),
+    );
     const answers = await Promise.all(
-      [...documents].map(({ part, contextId }) =>
+      tools.map(({ part, contextId }) =>
         run(part, contextId, `${nameOfTool}.${call}`, { awaitPromise: true }),
       ),
     );
-    return answers.every(({ result }) => result?.value === true);
+    // Why: a frame that has just come may show something already, and no tool stands in it yet. One without an address has loaded nothing.
+    const showing = page.frames().filter((frame) => frame.url() !== "");
+    const isEachReached = new Set(tools.map(({ frame }) => frame)).size >= showing.length;
+    return isEachReached && answers.every(({ result }) => result?.value === true);
+  }
+  const camera = openCamera({
+    async hide(withMarks, isTooLate) {
+      const handedOver = await Promise.allSettled([...parts.values()].map(handOverClosedRoots));
+      // Why: a frame that hung can answer when the picture was given up long ago.
+      const isHidden = !isTooLate.aborted && (await inEachDocument(`hide(${withMarks})`));
+      return isHidden && handedOver.every(({ status }) => status === "fulfilled");
+    },
+    show: () => inEachDocument("show()"),
   });
   async function find(from: OpenDocument, asked: FromDocument): Promise<Found> {
     switch (asked.type) {

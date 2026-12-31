@@ -7,6 +7,7 @@ import { type Point, svgOf } from "../../core/shapes.ts";
 import type { FrameHere } from "../../core/wire.ts";
 import { type PageText, type Part, readPage } from "./page-text.ts";
 import { pictureBox } from "./picture-box.ts";
+import { isMarkedPrivate } from "./private.ts";
 import { drawn, partAt, pressed, thingsIn } from "./things.ts";
 
 type TargetHere = Omit<Target, "state">;
@@ -183,7 +184,7 @@ function selectorOf(element: Element): string {
 }
 
 function nameOf(element: Element, text: PageText): string | undefined {
-  if (element.closest("[data-private]")) {
+  if (isMarkedPrivate(element)) {
     return undefined;
   }
   const said = ["aria-label", "alt", "title", "placeholder"].map((one) =>

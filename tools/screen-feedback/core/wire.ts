@@ -121,6 +121,8 @@ export interface ToolInPage {
   isHere(): boolean;
   /** A file on its way to the program, which reads it by itself. */
   contentOf(id: string): Blob | undefined;
+  /** No script finds a closed shadow root on its element. The driver does, and hands it over. */
+  addClosedRoot(root: ShadowRoot): void;
   /** For a picture: takes secrets out of sight, and the tool, whose marks can stay. True: it is painted. */
   hide(withMarks: boolean): Promise<boolean>;
   /** False: all came back before, because the picture took too long. */
