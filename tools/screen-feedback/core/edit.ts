@@ -12,7 +12,14 @@ export function contentOf(item: Item): string;
 export function contentOf(item: Item | undefined): string | undefined;
 export function contentOf(item: Item | undefined): string | undefined {
   return (
-    item && JSON.stringify([item["sf:status"], withWords(item, wordsOf(item)).body, marksOf(item)])
+    item &&
+    JSON.stringify([
+      item["sf:status"],
+      withWords(item, wordsOf(item)).body,
+      marksOf(item),
+      item.target.map((one) => typeof one === "object" && one.state),
+      item["sf:missing"],
+    ])
   );
 }
 export const marksOf = ({ target }: Item): readonly unknown[] =>

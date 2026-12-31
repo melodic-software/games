@@ -1,5 +1,4 @@
-/** Where a paste is heard: the whole page, or the root of the box when a paste does not leave it. */
-export type PasteTarget = Document | ShadowRoot;
+export type PasteTarget = Document | ShadowRoot | "box";
 interface Places {
   readonly box: HTMLElement;
   readonly field: HTMLElement;
@@ -14,7 +13,7 @@ const holdsFiles = ({ dataTransfer }: DragEvent): boolean =>
 export function hearFiles({ box, field, pasteOn = document, take }: Places): () => void {
   const over = new AbortController();
   const { signal } = over;
-  pasteOn.addEventListener(
+  (pasteOn === "box" ? box : pasteOn).addEventListener(
     "paste",
     (heard) => {
       const event = heard as ClipboardEvent;

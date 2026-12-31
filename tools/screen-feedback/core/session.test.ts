@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
+import { Readable } from "node:stream";
 import test from "node:test";
 
 import type { AgentSession, Storage } from "./contracts.ts";
 import { contentOf } from "./edit.ts";
+import { newAttachment, withAttachment } from "./files.ts";
 import {
   acknowledged,
   at,
@@ -86,6 +88,24 @@ test("a change that goes back to what was sent is none", async () => {
   await session.person.keep(comment(1, "Narrower"));
   await session.person.keep(comment(1, "Wider"));
   assert.equal((await session.agent.read()).unsentCount, 0);
+});
+
+test("a new start keeps the files of what is sent and of what is not, and no others", async () => {
+  const storage = memoryStorage();
+  const withFile = (number: number): Comment => {
+    const file = newAttachment(id(number + 10), { name: "a.txt", type: "text/plain" });
+    return withAttachment(comment(number, "See the file"), file);
+  };
+  const { person } = await openWithOneTab(storage);
+  for (const file of [11, 12, 13].map(id)) {
+    await person.keepFile({ id: file, name: "a.txt", content: Readable.from([Buffer.from("a")]) });
+  }
+  await person.keep(withFile(1));
+  await person.send([id(1)]);
+  await person.keep(withFile(2));
+  const { person: again } = await openWithOneTab(storage);
+  const found = await Promise.all([11, 12, 13].map((file) => again.readFile(id(file))));
+  assert.deepEqual(found.map(Boolean), [true, true, false]);
 });
 
 test("two windows that send the same comment send it once", async () => {
@@ -531,6 +551,8 @@ test("a mark from a frame reaches the documents of its own tab", async () => {
     mark: { target: target(31) },
     gesture: { isJoining: false },
     box: { x: 1, y: 2, width: 3, height: 4 },
+    path: "M1 2",
+    from: { x: 0, y: 0, scale: 1 },
   };
   person.passMark(made);
   assert.deepEqual(heard, [["own", made]]);

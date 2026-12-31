@@ -20,7 +20,7 @@ export const write: PanelSlice = (desk) => {
   });
   box.field.addEventListener("blur", () => {
     const draft = drafts.now();
-    if (draft && isAboutPage(draft) && box.isEmpty) {
+    if (draft && isAboutPage(draft) && box.isEmpty && !drafts.waitsFor()) {
       void drafts.close();
     }
   });

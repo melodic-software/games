@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync, statSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, statSync, utimesSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { type TestContext, test } from "node:test";
 
 import { comment, id, numbered, sent } from "../core/fixtures/conversation.ts";
@@ -31,6 +31,43 @@ test("the next session goes on where the last one ended", async (t) => {
   assert.deepEqual(after, before);
   assert.deepEqual(numberedComments, numbered(1, 2, 3));
   assert.equal(statSync(path).mode & 0o077, 0);
+});
+
+async function* piecesOf(...pieces: readonly string[]): AsyncGenerator<Uint8Array> {
+  for (const piece of pieces) {
+    if (piece === "the program ends") {
+      throw new Error(piece);
+    }
+    yield Buffer.from(piece);
+  }
+}
+
+test("a file is there as a whole or not at all, and only its owner reads it", async (t) => {
+  using storage = folderStorage(pathFor(t));
+  const name = "..\\a: plan?.txt";
+  const kept = storage.keepFile({ id: id(1), name, content: piecesOf("One", "the program ends") });
+  await assert.rejects(kept, /the program ends/);
+  assert.equal(storage.pathOf(id(1)), undefined);
+
+  await storage.keepFile({ id: id(1), name, content: piecesOf("One", "Two") });
+  const path = storage.pathOf(id(1)) ?? "";
+  assert.match(path, /\/files\/[^/]+\/_a_ plan_\.txt$/);
+  assert.equal(readFileSync(path, "utf8"), "OneTwo");
+  assert.equal(statSync(path).mode & 0o077, 0);
+});
+
+test("a file that belongs to nothing goes away, but not while a page may hold it", async (t) => {
+  using storage = folderStorage(pathFor(t));
+  for (const number of [1, 2, 3]) {
+    await storage.keepFile({ id: id(number), name: "a.txt", content: piecesOf("One") });
+  }
+  const longAgo = new Date(Date.now() - 2 * 86_400_000);
+  for (const number of [1, 2]) {
+    utimesSync(dirname(storage.pathOf(id(number)) ?? ""), longAgo, longAgo);
+  }
+  await storage.keepOnlyFiles(new Set([id(1)]));
+  const isThere = [1, 2, 3].map((number) => storage.pathOf(id(number)) !== undefined);
+  assert.deepEqual(isThere, [true, false, true]);
 });
 
 test("two programs never write to one store", (t) => {

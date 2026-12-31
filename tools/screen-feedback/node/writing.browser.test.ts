@@ -192,7 +192,7 @@ test("words that are dictated may come after the key", inBrowser, async () => {
   await page.keyboard.insertText("and too pale");
   assert.equal(await person.words("Comment"), "This is too small and too pale");
   await page.keyboard.press("Control+Enter");
-  await person.seesNoLonger("Add");
+  await person.sees("Sent");
   await page.keyboard.insertText("Make it green");
   assert.equal(await person.words("Reply"), "Make it green");
   await page.keyboard.press("Enter");
@@ -210,8 +210,8 @@ test("after the comment on the whole page the next one is typed at once", inBrow
   await person.press("Say what you want");
   await person.write("One");
   await page.keyboard.press("Control+Enter");
-  await person.sees("Sent");
   await person.write("Two");
+  await person.sees("Sent");
   assert.equal(await person.words(field), "Two");
 });
 
@@ -432,6 +432,7 @@ test(
     await other.press("Say what you want");
     await other.write("Slow");
     await popup.keyboard.press("Control+Enter");
+    await other.sees("Sent");
     await other.press("2");
     await other.press('Change "Slow"');
     assert.equal(await other.words(field), "Slow");
@@ -505,7 +506,7 @@ test("a comment that is withdrawn takes no reply", inBrowser, async () => {
   await person.sees("Withdrawn");
   await person.press("1");
   await person.press("Say what you want");
-  await person.seesNoKey("Add");
+  await person.seesNoKey("Send now");
   assert.equal((await loop.ask({ word: "comments" })).unsentCount, 0);
 });
 
@@ -536,7 +537,7 @@ test("with the keyboard alone, the focus never leaves the tool", inBrowser, asyn
   assert.equal(await person.focused(), 'Withdraw "Twice"');
   await enter('Withdraw "Twice', "Reply");
   await enter('Withdraw "Too small', "Feedback");
-  await person.seesNoKey("Add");
+  await person.seesNoKey("Send now");
 
   await enter("Clear history", "Keep");
   const about = await person.look((root) => {

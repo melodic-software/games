@@ -38,7 +38,8 @@ const withoutIds = ({ about, target, arrowsFrom = [] }: Told): unknown => ({
   target: target.map(({ id: _own, ...target }) => target),
   arrowsFrom: arrowsFrom.map(({ "sf:at": _at, ...from }) => from),
 });
-async function lastSent(ask: Loop["ask"]): Promise<Told> {
+async function lastSent(person: Person, ask: Loop["ask"]): Promise<Told> {
+  await person.seesNoLonger("Not sent");
   const { comments } = await ask({ word: "comments" });
   return (await ask({ word: "comments", comment: comments.at(-1).comment })).comment;
 }
@@ -104,8 +105,7 @@ suite("marks", { concurrency: 4 }, () => {
     await byMouse(page, [title, north], nowhere);
     await person.sees("South and 1 more");
     await person.press("Send now");
-    await person.seesNoLonger("Add");
-    const { target, arrowsFrom = [] } = await lastSent(ask);
+    const { target, arrowsFrom = [] } = await lastSent(person, ask);
     const pathOf = ({ selector }: Pick<Target, "selector">): string | undefined =>
       selector?.find((one) => one.type === "CssSelector")?.value;
     const pairs = target.map((target) => [
@@ -326,7 +326,7 @@ suite("marks", { concurrency: 4 }, () => {
       await comment(page, person, selector);
       await person.showsNumbers();
       await person.press("Send all");
-      await person.sees("Sent");
+      await person.seesNoLonger("Send all");
       assert.equal((await ask({ word: "comments" })).comments.at(-1).place, undefined);
     };
     const show = (html: string): Promise<void> =>
@@ -370,8 +370,7 @@ suite("marks", { concurrency: 4 }, () => {
     await page.mouse.move(to.x, to.y);
     await page.mouse.click(to.x, to.y);
     await person.press("Send now");
-    await person.seesNoLonger("Add");
-    const { about } = await lastSent(ask);
+    const { about } = await lastSent(person, ask);
     assert.match(about, /^an arrow from #row-2, .+ to #row-25, /);
   });
 
@@ -392,8 +391,7 @@ suite("marks", { concurrency: 4 }, () => {
       nowhere,
     );
     await person.press("Send now");
-    await person.seesNoLonger("Add");
-    const { about } = await lastSent(ask);
+    const { about } = await lastSent(person, ask);
     assert.equal(about, 'a rectangle around #second, "[Bay two is free]"');
   });
 
@@ -415,8 +413,7 @@ suite("marks", { concurrency: 4 }, () => {
       await person.sees("Add");
       await person.write("Here");
       await page.keyboard.press("Control+Enter");
-      await person.seesNoLonger("Add");
-      return (await lastSent(ask)).about;
+      return (await lastSent(person, ask)).about;
     };
     assert.match(await aboutRectangle(105), /^a rectangle around #bay-1, "\[Bay 1\]"$/);
     const barelyTheThird = 260;
@@ -707,7 +704,10 @@ suite("marks", { concurrency: 4 }, () => {
     await person.shows(["1"]);
     await person.press("Send all");
     await person.sees("Sent");
-    assert.equal((await lastSent(ask)).about, `a point in #film at ${Number(time.toFixed(2))} s`);
+    assert.equal(
+      (await lastSent(person, ask)).about,
+      `a point in #film at ${Number(time.toFixed(2))} s`,
+    );
   });
 
   test(
@@ -807,7 +807,7 @@ suite("marks", { concurrency: 4 }, () => {
     assert.ok((await person.pinAt("1")).y > before.y);
     await person.press("Send all");
     await person.sees("Sent");
-    const { about, target } = await lastSent(ask);
+    const { about, target } = await lastSent(person, ask);
     assert.equal(about, '"[parcels wait]"');
     assert.deepEqual(
       target[0]?.selector?.map(({ type }) => type),
@@ -846,8 +846,7 @@ suite("marks", { concurrency: 4 }, () => {
     await person.sees("North and 1 more");
     await person.shows(["1", "1"]);
     await person.press("Send now");
-    await person.seesNoLonger("Add");
-    assert.equal((await lastSent(ask)).about, '#north, "[North]"; #south, "[South]"');
+    assert.equal((await lastSent(person, ask)).about, '#north, "[North]"; #south, "[South]"');
   });
 
   test("words that come late find all that was clicked meanwhile", inBrowser, async () => {
@@ -872,7 +871,7 @@ suite("marks", { concurrency: 4 }, () => {
     await page.keyboard.insertText("Both are too narrow");
     assert.equal(await person.words("Comment"), "Both are too narrow");
     await person.press("Send now");
-    await person.seesNoLonger("Add");
+    await person.seesNoLonger("Not sent");
     const { comments } = await ask({ word: "comments" });
     assert.equal(comments.length, 1);
     assert.equal(comments[0].about, '#north, "[North]"; #south, "[South]"');

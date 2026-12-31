@@ -7,7 +7,8 @@ import type { State } from "../core/log.ts";
 import type { KnownComment } from "../core/query.ts";
 import type { Values } from "../core/settings.ts";
 import type { Stroke } from "../core/sides.ts";
-import type { DocumentSession } from "../core/wire.ts";
+import type { DocumentSession, UnstoredFile } from "../core/wire.ts";
+import type { Files } from "./desk/files.ts";
 
 export interface Tool {
   readonly name: "point" | "ellipse" | "arrow" | "pen";
@@ -37,25 +38,31 @@ export interface Drafts {
   trouble(): string;
   begin(draft: Draft): void;
   timesBegun(): number;
-  joinNext(isWanted: boolean): void;
-  isWaitingForMark(): boolean;
+  waitFor(what: "mark" | "area" | undefined): void;
+  waitsFor(): "mark" | "area" | undefined;
   hasUnsent(): boolean;
   canUndo(): boolean;
   undo(): Promise<void>;
   clearMarks(): void;
   deleteUnsent(): void;
   write(words: string): void;
+  attach(id: string, file: UnstoredFile & { readonly type: string }): void;
+  detach(id: string): void;
   close(): Promise<boolean>;
   add(): Promise<boolean>;
   areKept(id?: string): Promise<boolean>;
   discard(id: string): Promise<void>;
   send(): Promise<string | undefined>;
   sendAll(sendable: () => readonly string[]): Promise<void>;
+  latest<One extends Comment | Reply>(item: One): One;
 }
+export type PictureKind = "mark" | "area" | "page";
 export interface Desk {
   readonly screen: { wear(address: string): void };
   readonly session: DocumentSession;
   readonly drafts: Drafts;
+  readonly files: Files;
+  addPicture(kind: PictureKind, withMarks: boolean): Promise<void>;
   settings(): Values;
   openThread(comment: string): void;
   focusPanel(): void;

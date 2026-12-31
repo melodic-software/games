@@ -1,9 +1,12 @@
 import { isEnterToSend } from "@melodic-software/design-system";
 import { openWritingBox, type WritingBox } from "@melodic-software/message-composer";
 
+import { newIdAlsoOnPlainHttp } from "../core/annotation.ts";
+import { attachmentsOf } from "../core/files.ts";
 import type { Comment } from "../core/generated/feedback-log.ts";
 import { limits } from "../core/limits.ts";
 import { withWords, wordsOf } from "../core/words.ts";
+import { pictureKey } from "./picture-key.ts";
 import type { Desk, Draft } from "./slice.ts";
 
 interface Given {
@@ -18,8 +21,10 @@ export interface WordsField {
   send(): Promise<void>;
 }
 
-export function wordsField({ screen, session, drafts, settings }: Desk, given: Given): WordsField {
+export function wordsField(desk: Desk, given: Given): WordsField {
+  const { screen, session, drafts, files, settings } = desk;
   const { name, hint, takes, start } = given;
+  let inBox = new Map<string, Blob>();
   let shown: string | undefined;
   let inField = "";
   let trouble = "";
@@ -32,11 +37,19 @@ export function wordsField({ screen, session, drafts, settings }: Desk, given: G
       drafts.begin({ item: withWords(start(), words) });
     }
   }
+  const picture = pictureKey(desk, {
+    began: () => begin(""),
+    failed: (why) => box.tell(why),
+  });
   const box = openWritingBox({
     screen,
     name,
     ...(hint && { hint }),
     letters: limits.letters,
+    pictures: { most: limits.files, mostBytes: limits.fileBytes },
+    pasteOn: "box",
+    beside: [picture.key],
+    changed: takeFiles,
     draft: {
       read: () => "",
       keep(words) {
@@ -50,8 +63,25 @@ export function wordsField({ screen, session, drafts, settings }: Desk, given: G
     },
   });
   const { field } = box;
+  function takeFiles(): void {
+    const now = new Set(box.pictures);
+    const known = new Set(inBox.values());
+    for (const [id] of [...inBox].filter(([, file]) => !now.has(file))) {
+      inBox.delete(id);
+      drafts.detach(id);
+    }
+    for (const file of [...now].filter(
+      (one): one is File => !known.has(one) && one instanceof File,
+    )) {
+      const id = newIdAlsoOnPlainHttp();
+      inBox.set(id, file);
+      files.remember(id, file);
+      begin("");
+      drafts.attach(id, { name: file.name, type: file.type, content: file });
+    }
+  }
   async function send(): Promise<void> {
-    box.tell((await drafts.send()) ?? trouble);
+    box.tell((await drafts.send()) ?? "");
   }
   async function sendAtOnce(): Promise<void> {
     await send();
@@ -73,37 +103,51 @@ export function wordsField({ screen, session, drafts, settings }: Desk, given: G
     if (isEnterToSend(event)) {
       event.preventDefault();
       enter(event.ctrlKey || event.metaKey);
-    } else if (event.key === "Escape" && !event.isComposing && mine()) {
+    } else if (event.key === "Escape" && !event.isComposing && mine() && !drafts.waitsFor()) {
       event.stopPropagation();
       void drafts.close();
     }
   });
   function fill(draft: Draft | undefined): void {
     inField = draft ? wordsOf(draft.item) : "";
-    if (field.value !== inField) {
-      box.put({ words: inField, pictures: [] });
+    const pictures = filesNow(draft);
+    if (
+      field.value !== inField ||
+      pictures.length !== box.pictures.length ||
+      pictures.some((one, at) => one !== box.pictures[at])
+    ) {
+      box.put({ words: inField, pictures });
     }
+  }
+  function filesNow(draft: Draft | undefined): Blob[] {
+    const arrived = (): void => box.putPictures(filesNow(mine()));
+    const attached = draft ? attachmentsOf(draft.item) : [];
+    inBox = new Map(attached.map((one) => [one.id, files.get(one, arrived)]));
+    return [...inBox.values()];
   }
   return {
     box,
     send,
     show() {
       const draft = mine();
+      const ids = draft && attachmentsOf(draft.item).map(({ id }) => id);
       const next =
-        draft && JSON.stringify([draft.item.id, draft.item.target.length, drafts.timesBegun()]);
+        draft &&
+        JSON.stringify([draft.item.id, draft.item.target.length, drafts.timesBegun(), ids]);
       if (next !== shown) {
         shown = next;
         fill(draft);
-        if (draft) {
+        if (draft && !drafts.waitsFor()) {
           box.focus();
         }
       } else if (draft && wordsOf(draft.item) !== inField) {
         fill(draft);
       }
+      picture.show();
       const now = draft ? drafts.trouble() : "";
       if (now !== trouble) {
         trouble = now;
-        box.tell(trouble);
+        box.keepTelling(trouble);
       }
     },
   };

@@ -18,7 +18,13 @@ export function passMark({ host, finder, session }: Given, mark: Mark, gesture: 
   finder.learn(from);
   const look = lookAt({ target, from }, finder, host);
   if (look) {
-    session.passMark({ mark, gesture, ...whereIs(look), windowWidth: innerWidth });
+    session.passMark({
+      mark,
+      gesture,
+      ...whereIs(look),
+      path: look.path,
+      window: { width: innerWidth, height: innerHeight },
+    });
   }
   return look !== undefined;
 }

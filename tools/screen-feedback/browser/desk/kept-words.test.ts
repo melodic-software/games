@@ -12,6 +12,7 @@ import { type Point, svgOf } from "../../core/shapes.ts";
 import type { DocumentSession } from "../../core/wire.ts";
 import { wordsOf } from "../../core/words.ts";
 import { openDrafts } from "./drafts.ts";
+import { noPictures } from "./fixtures/pictures.ts";
 
 function draftsOver(
   keep: DocumentSession["keep"],
@@ -35,6 +36,7 @@ function draftsOver(
   };
   const drafts = openDrafts({
     session: session as DocumentSession,
+    pictures: noPictures,
     kept,
     sent: isSent,
     isLost: () => false,
@@ -104,7 +106,11 @@ const arrow: Mark = {
   about: { type: "SpecificResource", purpose: "linking", source: page, "sf:at": thing.id },
 };
 
-const box = { x: 0, y: 0, width: 9, height: 9 };
+const seen = {
+  box: { x: 0, y: 0, width: 9, height: 9 },
+  path: "",
+  from: { x: 0, y: 0, scale: 1 },
+};
 type OpenDrafts = ReturnType<typeof openDrafts>;
 const targetsNow = (drafts: OpenDrafts): Target[] => {
   const item = drafts.now()?.item;
@@ -121,7 +127,7 @@ function draftsWith(mark: Mark) {
     kept: (one) => store.get(one),
     forget: (one) => store.delete(one),
   });
-  drafts.mark({ mark, gesture: { isJoining: false }, box });
+  drafts.mark({ mark, gesture: { isJoining: false }, ...seen });
   return { drafts, dropped, store };
 }
 
@@ -168,7 +174,7 @@ test("all marks go at once and come back at once, and the words stay as they are
   const { drafts } = draftsWith(drawing);
   drafts.write("Wider");
   const second = { target: { ...drawing.target, id: id(32) } };
-  drafts.mark({ mark: second, gesture: { isJoining: true }, box });
+  drafts.mark({ mark: second, gesture: { isJoining: true }, ...seen });
   const both = targetsNow(drafts);
   drafts.clearMarks();
   assert.deepEqual(targetsNow(drafts), []);
@@ -214,10 +220,10 @@ test("what was sent is not undone", async () => {
     },
     { isSent: ({ id: one }) => (one === sent.id ? sent : undefined) },
   );
-  drafts.mark({ mark: drawing, gesture: { isJoining: false }, box });
+  drafts.mark({ mark: drawing, gesture: { isJoining: false }, ...seen });
   const [first] = targetsNow(drafts);
   assert.ok(first);
-  drafts.mark({ mark: drawnAt(7, first.id), gesture: { isChange: true }, box });
+  drafts.mark({ mark: drawnAt(7, first.id), gesture: { isChange: true }, ...seen });
   assert.ok(drafts.canUndo());
   await drafts.close();
   assert.equal(drafts.canUndo(), false);
@@ -232,12 +238,12 @@ const drawnAt = (step: number, one: string): Mark => ({
 const acts = {
   mark(drafts: OpenDrafts, step: number): void {
     const gesture = { isJoining: true };
-    drafts.mark({ mark: drawnAt(step, id(100 + step)), gesture, box });
+    drafts.mark({ mark: drawnAt(step, id(100 + step)), gesture, ...seen });
   },
   change(drafts: OpenDrafts, step: number): void {
     const [first] = targetsNow(drafts);
     if (first) {
-      drafts.mark({ mark: drawnAt(step, first.id), gesture: { isChange: true }, box });
+      drafts.mark({ mark: drawnAt(step, first.id), gesture: { isChange: true }, ...seen });
     }
   },
   clear: (drafts: OpenDrafts): void => drafts.clearMarks(),

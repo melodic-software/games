@@ -6,6 +6,8 @@ import * as fc from "fast-check";
 
 import { newReply } from "../../core/annotation.ts";
 import type { PersonSession, Push, SessionState } from "../../core/contracts.ts";
+import { contentOf } from "../../core/edit.ts";
+import { attachmentsOf, filesOf } from "../../core/files.ts";
 import { comment, id, target } from "../../core/fixtures/conversation.ts";
 import { openWithOneTab } from "../../core/fixtures/window.ts";
 import type { Comment, Reply } from "../../core/generated/feedback-log.ts";
@@ -17,10 +19,13 @@ import type { DocumentSession } from "../../core/wire.ts";
 import { withWords, wordsOf } from "../../core/words.ts";
 import { word } from "../strings.ts";
 import { openDrafts } from "./drafts.ts";
+import { fileAtOnce, picturesAtOnce } from "./fixtures/pictures.ts";
 
 type Item = Comment | Reply;
 
 const partsOf = (words: string): readonly string[] => words.split(" ").filter(Boolean);
+const saidIn = (item: Item): string =>
+  [wordsOf(item), ...attachmentsOf(item).map((one) => one["sf:name"])].filter(Boolean).join(" ");
 const quiet = (): Promise<void> => setImmediate();
 
 interface LateWindow {
@@ -28,7 +33,7 @@ interface LateWindow {
   unsent(): readonly Item[];
   sent(): readonly Comment[];
   sendAll(): Promise<void>;
-  readMail(): Promise<void>;
+  readMail(): Promise<number>;
   leave(): void;
 }
 function openLateWindow(tab: PersonSession): LateWindow {
@@ -46,9 +51,7 @@ function openLateWindow(tab: PersonSession): LateWindow {
     }
   }
   function goOnWith({ unsaved, writing }: SessionState): void {
-    for (const edit of unsaved) {
-      drafts.adopt(edit);
-    }
+    drafts.adopt({ unsaved, unstored: new Map() });
     const item = writing && drafts.resume(writing);
     if (item) {
       drafts.begin({ item });
@@ -66,6 +69,8 @@ function openLateWindow(tab: PersonSession): LateWindow {
   const session: Partial<DocumentSession> = {
     keep: (edit) => overWire(() => tab.keep(edit)),
     drop: (edit) => overWire(() => tab.drop(edit)),
+    keepFile: (id, { name, content }) =>
+      overWire(async () => tab.keepFile({ id, name, content: (await content).stream() })),
     send: (ids) => overWire(() => tab.send(ids)),
     setWriting: tab.setWriting,
     setUnsaved: tab.setUnsaved,
@@ -73,6 +78,7 @@ function openLateWindow(tab: PersonSession): LateWindow {
   const unsent = (): readonly Item[] => shown?.unsent ?? [];
   const drafts = openDrafts({
     session: session as DocumentSession,
+    pictures: picturesAtOnce,
     kept: (id) => unsent().find((item) => item.id === id),
     sent: (item) => newestSent(stateNow(), item),
     isLost: () => false,
@@ -91,16 +97,21 @@ function openLateWindow(tab: PersonSession): LateWindow {
           .filter((item) => !whyNotSent(item, stateNow(), unsent()))
           .map(({ id }) => id),
       ),
-    async readMail(): Promise<void> {
+    async readMail(): Promise<number> {
+      let read = 0;
       for (let next = mail.shift(); next; next = mail.shift()) {
         next();
+        read += 1;
         await quiet();
       }
+      return read;
     },
   };
 }
 class TwoWindows {
   readonly #typed = new Set<string>();
+  readonly #files = new Set<string>();
+  readonly #attached = new Set<string>();
   readonly #faults: string[] = [];
   #count = 0;
   readonly #everSent = new Set<string>();
@@ -131,6 +142,10 @@ class TwoWindows {
         await storage.keep(item);
       }),
       drop: unlessRefusing(storage.drop),
+      keepFile: unlessRefusing(async (file) => {
+        await storage.keepFile(file);
+        this.#files.add(file.id);
+      }),
     });
     this.#tab = openTab();
     this.#tab.open((push) => this.#watch(push), new AbortController().signal);
@@ -146,8 +161,8 @@ class TwoWindows {
     } else if (push.type === "fact" && push.fact.type === "sent") {
       for (const item of push.fact.batch.first.items) {
         this.#checkVersion(item);
-        this.#sent.set(item.id, wordsOf(item));
-        for (const part of partsOf(wordsOf(item))) {
+        this.#sent.set(item.id, contentOf(item));
+        for (const part of partsOf(saidIn(item))) {
           this.#everSent.add(part);
         }
       }
@@ -160,14 +175,17 @@ class TwoWindows {
     }
   }
   #checkVersion(item: Item): void {
-    const words = wordsOf(item);
+    const words = saidIn(item);
     const parts = new Set(partsOf(words));
+    for (const file of filesOf(item).filter((one) => !this.#files.has(one))) {
+      this.#faults.push(`${file} is named and not there`);
+    }
     for (const part of partsOf(this.#stored.get(item.id) ?? "")) {
       if (!parts.has(part) && this.#typed.has(part)) {
         this.#faults.push(`${part} was written over`);
       }
     }
-    if (words === this.#cleared.get(item.id)) {
+    if (contentOf(item) === this.#cleared.get(item.id)) {
       this.#faults.push(`${words} was cleared and came back`);
     }
     this.#stored.set(item.id, words);
@@ -210,25 +228,30 @@ class TwoWindows {
         this.isRefusing = choice % 2 === 0;
         break;
       case 9:
-        for (const part of partsOf(wordsOf(drafts.now()?.item ?? comment(0, "")))) {
-          this.#typed.delete(part);
-        }
-        drafts.write("");
+        this.#erase(window, choice);
         break;
       case 10:
         await this.loadAgain(which % 2);
         break;
       default:
-        this.#write(window);
+        if (choice % 2 === 0) {
+          this.#write(window);
+        } else {
+          this.#attach(window, choice % 4 === 1);
+        }
     }
     await quiet();
     if (choice % 3 > 0) {
-      await window.readMail();
+      await this.windows[which % 2]?.readMail();
     }
   }
   async loadAgain(which: number, meanwhile = quiet): Promise<LateWindow> {
     const tab = this.#tabs[which] ?? assert.fail();
     this.windows[which]?.leave();
+    const stored = new Set([...this.#stored.values()].flatMap(partsOf));
+    for (const file of [...this.#attached].filter((one) => !stored.has(one))) {
+      this.#typed.delete(file);
+    }
     await meanwhile();
     const window = openLateWindow(tab);
     this.windows[which] = window;
@@ -248,11 +271,44 @@ class TwoWindows {
     }
   }
 
+  #erase({ drafts }: LateWindow, choice: number): void {
+    const { item = comment(0, "") } = drafts.now() ?? {};
+    const erase = (words: string): void => {
+      for (const part of partsOf(words)) {
+        this.#typed.delete(part);
+      }
+    };
+    if (choice % 3 === 2) {
+      this.#cleared.clear();
+      void drafts.undo();
+    } else if (choice % 3 === 1) {
+      erase(saidIn(item));
+      drafts.deleteUnsent();
+    } else {
+      erase(wordsOf(item));
+      drafts.write("");
+    }
+  }
+  #attach({ drafts }: LateWindow, isReadable: boolean): void {
+    if (drafts.now()) {
+      this.#count += 1;
+      const name = `f${this.#count}`;
+      if (isReadable) {
+        this.#typed.add(name);
+        this.#attached.add(name);
+      }
+      const content = isReadable ? fileAtOnce : Promise.reject(new Error("It is gone."));
+      drafts.attach(id(5000 + this.#count), { name, type: "text/plain", content });
+    }
+  }
+
   async readAll(): Promise<void> {
-    for (let round = 0; round < 6; round += 1) {
+    for (let silent = 0; silent < 6; silent += 1) {
       for (const window of this.windows) {
         await quiet();
-        await window.readMail();
+        if ((await window.readMail()) > 0) {
+          silent = 0;
+        }
       }
     }
   }
@@ -270,7 +326,7 @@ class TwoWindows {
       "every editor can be closed",
     );
     const unsent = this.windows.flatMap((window) =>
-      window.unsent().flatMap((item) => partsOf(wordsOf(item))),
+      window.unsent().flatMap((item) => partsOf(saidIn(item))),
     );
     const there = new Set([...this.#everSent, ...unsent]);
     const lost = [...this.#typed].filter((part) => !there.has(part));
@@ -415,6 +471,16 @@ test("words that cannot be deleted stay open, and say so", async () => {
   assert.equal(here.drafts.trouble(), word("write.notKept"));
 });
 
+test("words that are erased while they are being saved are gone", async () => {
+  const { windows, here } = await twoWindows();
+  here.drafts.begin({ item: comment(1, "Wide") });
+  await quiet();
+  here.drafts.write("");
+  void here.drafts.close();
+  await windows.readAll();
+  assert.deepEqual([here.drafts.now(), here.unsent()], [undefined, []]);
+});
+
 test("a refused comment that was deleted is gone after the page is loaded again", async () => {
   const { windows, here } = await twoWindows();
   windows.isRefused = () => true;
@@ -470,6 +536,70 @@ const turns = fc.array(fc.array(fc.nat(60), { minLength: 3, maxLength: 3 }), {
 });
 
 const foundOnce: [number[][]][] = [
+  [
+    [
+      [0, 0, 0],
+      [3, 1, 28],
+      [15, 13, 0],
+      [0, 0, 25],
+      [45, 21, 0],
+      [3, 7, 1],
+      [21, 11, 39],
+      [33, 0, 0],
+    ],
+  ],
+  [
+    [
+      [0, 0, 0],
+      [0, 44, 0],
+      [21, 58, 0],
+      [7, 37, 0],
+      [3, 53, 0],
+      [21, 13, 0],
+      [3, 35, 0],
+      [13, 28, 0],
+    ],
+  ],
+  [
+    [
+      [0, 56, 0],
+      [0, 0, 0],
+      [0, 57, 34],
+      [0, 0, 0],
+      [0, 57, 44],
+    ],
+  ],
+  [
+    [
+      [13, 0, 0],
+      [0, 56, 0],
+      [31, 21, 0],
+      [21, 52, 4],
+      [15, 30, 0],
+      [9, 20, 17],
+      [7, 17, 0],
+    ],
+  ],
+  [
+    [
+      [0, 0, 0],
+      [9, 0, 1],
+      [21, 13, 0],
+      [0, 35, 4],
+      [3, 21, 0],
+      [3, 0, 0],
+      [3, 13, 0],
+    ],
+  ],
+  [
+    [
+      [0, 0, 0],
+      [0, 9, 0],
+      [0, 56, 0],
+      [0, 52, 1],
+      [0, 35, 0],
+    ],
+  ],
   [
     [
       [9, 0, 0],

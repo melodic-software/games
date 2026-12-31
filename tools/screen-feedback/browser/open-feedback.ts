@@ -14,6 +14,7 @@ import {
 import { openDesk } from "./desk/desk.ts";
 import { openHost } from "./desk/host.ts";
 import { keepFocus } from "./desk/keep-focus.ts";
+import { openPictures } from "./desk/pictures.ts";
 import { openTheme } from "./desk/theme.ts";
 import { buildWall, isStanding, openDoor } from "./desk/wall.ts";
 import { frameOfEditor, frameTo, marksIn } from "./marks-here.ts";
@@ -35,6 +36,7 @@ import { version } from "./slices/version/version.ts";
 import { write } from "./slices/write/write.ts";
 import { describeDrawing, describeFrame } from "./surface/describe.ts";
 import { markLayer } from "./surface/draw-marks.ts";
+import { openHiding } from "./surface/hide.ts";
 import { passMark } from "./surface/pass-mark.ts";
 import { openPointer } from "./surface/pointer.ts";
 import { openFinder } from "./surface/resolve.ts";
@@ -67,7 +69,13 @@ function start(before: LeftBehind | undefined): void {
   } catch (error) {
     if (!Reflect.has(globalThis, nameOfTool)) {
       over.abort();
-      introduce({ leave: () => before, describeFrame, isHere });
+      introduce({
+        leave: () => before,
+        describeFrame,
+        isHere,
+        contentOf: () => undefined,
+        ...openHiding(new AbortController().signal),
+      });
     }
     throw error;
   }
@@ -77,6 +85,7 @@ const introduce = (value: ToolInPage): unknown =>
 
 function stand(before: LeftBehind | undefined, over: AbortController): void {
   const { signal } = over;
+  const hiding = openHiding(signal);
   const door = openDoor();
   const session = sessionOverDriver(NAMES, {
     version: VERSION,
@@ -101,6 +110,7 @@ function stand(before: LeftBehind | undefined, over: AbortController): void {
     moved: isOutermost ? moveEditor : latestOnly(passMoved),
     frameMoved: session.passFrameMoved,
   });
+  const pictures = openPictures({ session, host: host.host, signal });
   let known: Known | undefined;
   let view: View | undefined;
   let places: Places = {};
@@ -111,7 +121,7 @@ function stand(before: LeftBehind | undefined, over: AbortController): void {
   let theme: ReturnType<typeof openTheme> | undefined;
   let style: PageStyle | undefined;
 
-  const desk = isOutermost ? openDesk({ ...host, session, finder, slices }) : undefined;
+  const desk = isOutermost ? openDesk({ ...host, session, pictures, finder, slices }) : undefined;
   host.root.append(marks.handles.node);
   function takesFirst(event: KeyboardEvent): boolean {
     pointing.noteKey(event);
@@ -177,8 +187,8 @@ function stand(before: LeftBehind | undefined, over: AbortController): void {
     if (pointing.giveUp()) {
       return;
     }
-    if (desk?.drafts.isWaitingForMark()) {
-      desk.drafts.joinNext(false);
+    if (desk?.drafts.waitsFor()) {
+      desk.stopWaiting();
     } else if (desk?.drafts.now()) {
       void desk.drafts.close();
     } else {
@@ -186,6 +196,13 @@ function stand(before: LeftBehind | undefined, over: AbortController): void {
     }
   }
 
+  for (const type of ["dragover", "drop"]) {
+    host.root.addEventListener(type, (event) => {
+      if ((event as DragEvent).dataTransfer?.types.includes("Files")) {
+        event.preventDefault();
+      }
+    });
+  }
   host.root.prepend(...pointing.nodes, marks.node);
   host.root.addEventListener("keydown", (event) => {
     const isOpen = view?.tool !== undefined || desk?.drafts.now() !== undefined;
@@ -295,7 +312,7 @@ function stand(before: LeftBehind | undefined, over: AbortController): void {
     }
   }
   function begin(): void {
-    left ??= { unsaved: [] };
+    left ??= { unsaved: [], unstored: new Map() };
     host.open();
     theme = openTheme({
       ...host,
@@ -329,7 +346,13 @@ function stand(before: LeftBehind | undefined, over: AbortController): void {
     return last;
   }
 
-  introduce({ leave, describeFrame, isHere });
+  introduce({
+    leave,
+    describeFrame,
+    isHere,
+    contentOf: session.contentOf,
+    ...hiding,
+  });
   if (document.readyState === "loading" && left === undefined) {
     addEventListener("DOMContentLoaded", begin, { once: true, signal });
   } else {

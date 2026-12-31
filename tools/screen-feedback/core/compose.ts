@@ -1,4 +1,5 @@
 import { newComment, newIdAlsoOnPlainHttp } from "./annotation.ts";
+import { attachmentsOf } from "./files.ts";
 import type {
   Comment,
   Goal,
@@ -23,13 +24,17 @@ export const isOrigin = (one: Comment["body"][number]): one is Origin =>
 export const originOf = ({ body }: Pick<Comment, "body">, target: Target): Origin | undefined =>
   body.filter(isOrigin).find((one) => one["sf:at"] === target.id);
 const hasWords = (item: Comment | Reply): boolean => wordsOf(item).trim() !== "";
+export const saysSomething = (item: Comment | Reply): boolean =>
+  hasWords(item) || attachmentsOf(item).length > 0;
 
 function isDrawn(comment: Comment): boolean {
   const shapes = comment.target.map(({ selector }) => readSelectors(selector).shape);
   return comment.body.some(isOrigin) || shapes.some((one) => one && one.kind !== "point");
 }
 export const isWorthKeeping = (item: Comment | Reply): boolean =>
-  hasWords(item) || (item.motivation === "commenting" && isDrawn(item));
+  saysSomething(item) ||
+  (item.motivation === "commenting" &&
+    (isDrawn(item) || (hasMark(item) && item["sf:missing"] !== undefined)));
 
 const isSamePlace = (one: Target, other: Target): boolean =>
   JSON.stringify([one.source, one.scope, one.selector]) ===
