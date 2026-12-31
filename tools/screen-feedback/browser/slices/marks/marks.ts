@@ -1,8 +1,9 @@
-import { icon, quietKey } from "@melodic-software/design-system";
+import { icon } from "@melodic-software/design-system";
 
 import { hasMark } from "#core/compose.ts";
 import type { Values } from "#core/settings.ts";
 
+import { quietKey } from "../../keys.ts";
 import type { PanelSlice } from "../../slice.ts";
 import { hidden, seen } from "../../state-icons.ts";
 import { word } from "../../strings.ts";
@@ -13,7 +14,9 @@ export const marks: PanelSlice<"set"> = ({ session }) => {
   let known: number | undefined;
   const set = (next: Values["marks"]): void =>
     void session.set("marks", next).catch(() => undefined);
-  const node = quietKey({ words: "" }, () => set(now === "none" ? before : "none"));
+  const node = quietKey({ words: "", icon: seen, name: word("marks.hide") }, () =>
+    set(now === "none" ? before : "none"),
+  );
 
   function draw(isHidden: boolean): void {
     const name = word(isHidden ? "marks.show" : "marks.hide");

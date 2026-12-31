@@ -1,4 +1,4 @@
-import { make, quietKey, say } from "@melodic-software/design-system";
+import { make, say } from "@melodic-software/design-system";
 import {
   type Row,
   type Value,
@@ -9,6 +9,7 @@ import {
 
 import { allRules, type SettingName, type Settings } from "#core/settings.ts";
 
+import { quietKey } from "../../keys.ts";
 import type { PanelSlice, Tool } from "../../slice.ts";
 import { word } from "../../strings.ts";
 
@@ -45,17 +46,22 @@ export const settings =
     const rules = allRules.filter(([name]) => !settingsOfNoUse.includes(name));
     const list = make("div", { class: "settings-list" });
     const help = make("p", { class: "settings-help", role: "status" });
-    const back = quietKey({ words: word("settings.reset"), icon: "undo" }, () => {
-      for (const [name] of allRules.filter(([one]) => shown?.from[one] === "person")) {
-        set(name, undefined);
-      }
-      openWindow(subject);
-    });
-    const about = quietKey({ words: aboutTool.title, icon: aboutTool.icon }, () => {
-      openWindow();
-      session.useTool(aboutTool.name);
-    });
-    about.title = aboutTool.help;
+    const back = quietKey(
+      { words: word("settings.reset"), icon: "undo", help: word("settings.resetHelp") },
+      () => {
+        for (const [name] of allRules.filter(([one]) => shown?.from[one] === "person")) {
+          set(name, undefined);
+        }
+        openWindow(subject);
+      },
+    );
+    const about = quietKey(
+      { words: aboutTool.title, icon: aboutTool.icon, help: aboutTool.help },
+      () => {
+        openWindow();
+        session.useTool(aboutTool.name);
+      },
+    );
     const node = make(
       "section",
       { class: "settings", "aria-label": word("settings.open") },
@@ -107,10 +113,13 @@ export const settings =
     }
     function folded(name: string, nodes: readonly HTMLElement[]): HTMLElement[] {
       const inside = make("div", { class: "settings-folded" }, ...nodes);
-      const fold = quietKey({ words: name, icon: "down", class: "fold settings-fold" }, () => {
-        unfolded[unfolded.has(name) ? "delete" : "add"](name);
-        show();
-      });
+      const fold = quietKey(
+        { words: name, icon: "down", class: "fold settings-fold", help: word("settings.foldHelp") },
+        () => {
+          unfolded[unfolded.has(name) ? "delete" : "add"](name);
+          show();
+        },
+      );
       function show(): void {
         inside.hidden = !unfolded.has(name);
         fold.ariaExpanded = String(!inside.hidden);

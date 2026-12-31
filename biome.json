@@ -69,7 +69,7 @@
       "includes": [
         "tools/screen-feedback/browser/**",
         "!tools/screen-feedback/browser/slices/**",
-        "!tools/screen-feedback/browser/{slices,driven,served,hosted,open-feedback}.ts"
+        "!tools/screen-feedback/browser/{keys,slices,driven,served,hosted,open-feedback}.ts"
       ],
       "linter": {
         "rules": {
@@ -77,6 +77,12 @@
             "noRestrictedImports": {
               "level": "error",
               "options": {
+                "paths": {
+                  "@melodic-software/design-system": {
+                    "importNames": ["cap", "quietKey"],
+                    "message": "Take cap and quietKey from browser/keys.ts. There a key without a tooltip does not compile."
+                  }
+                },
                 "patterns": [
                   {
                     "group": ["**/slices/**"],
@@ -97,6 +103,12 @@
             "noRestrictedImports": {
               "level": "error",
               "options": {
+                "paths": {
+                  "@melodic-software/design-system": {
+                    "importNames": ["cap", "quietKey"],
+                    "message": "Take cap and quietKey from browser/keys.ts. There a key without a tooltip does not compile."
+                  }
+                },
                 "patterns": [
                   {
                     "group": ["../*/**", "!../../**", "**/slices/**"],

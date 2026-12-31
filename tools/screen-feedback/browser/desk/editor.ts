@@ -1,10 +1,8 @@
 import {
-  cap,
   clamp,
   followDrag,
   make,
   placeBeside,
-  quietKey,
   say,
   windowBox,
 } from "@melodic-software/design-system";
@@ -16,6 +14,7 @@ import { calloutsIn } from "../../core/own-targets.ts";
 import type { KnownComment } from "../../core/query.ts";
 import type { Box } from "../../core/shapes.ts";
 import { wordsOf } from "../../core/words.ts";
+import { cap, quietKey } from "../keys.ts";
 import { nameOfMark, namesOfAnswered } from "../name-of-mark.ts";
 import type { CalloutsOnPage } from "../own-things.ts";
 import { saidIn } from "../said-in.ts";
@@ -46,17 +45,19 @@ export function openEditor(desk: Desk<"useTool" | "withdraw">, { panel, nodeOfCa
     takes: (draft) => !isAboutPage(draft),
     send: field.send,
   });
-  const oneMore = quietKey({ words: word("editor.oneMore"), icon: "spot" }, () => {
-    const isByKey = oneMore.matches(":focus-visible");
-    drafts.waitFor("mark");
-    desk.session.useTool(tool ?? desk.firstTool);
-    if (isByKey) {
-      oneMore.blur();
-    } else {
-      field.box.focus();
-    }
-  });
-  oneMore.title = word("editor.oneMoreHelp");
+  const oneMore = quietKey(
+    { words: word("editor.oneMore"), icon: "spot", help: word("editor.oneMoreHelp") },
+    () => {
+      const isByKey = oneMore.matches(":focus-visible");
+      drafts.waitFor("mark");
+      desk.session.useTool(tool ?? desk.firstTool);
+      if (isByKey) {
+        oneMore.blur();
+      } else {
+        field.box.focus();
+      }
+    },
+  );
   const undo = quietKey(
     { words: "", icon: "undo", name: word("marks.undo") },
     () => void drafts.undo(),
@@ -97,8 +98,17 @@ export function openEditor(desk: Desk<"useTool" | "withdraw">, { panel, nodeOfCa
       "footer",
       {},
       marksKeys,
-      cap({ words: word("editor.add"), shortcut: "↵" }, () => void drafts.add(), "small"),
-      cap({ words: word("editor.send"), shortcut: "↵" }, () => void field.send(), "small", "go"),
+      cap(
+        { words: word("editor.add"), shortcut: "↵", help: word("editor.addHelp") },
+        () => void drafts.add(),
+        "small",
+      ),
+      cap(
+        { words: word("editor.send"), shortcut: "↵", help: word("editor.sendHelp") },
+        () => void field.send(),
+        "small",
+        "go",
+      ),
     ),
   );
   let tool: string | undefined;

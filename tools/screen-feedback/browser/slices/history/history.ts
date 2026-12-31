@@ -1,7 +1,8 @@
-import { cap, make, quietKey, say } from "@melodic-software/design-system";
+import { make, say } from "@melodic-software/design-system";
 
 import { type KnownComment, waitingBatches } from "#core/query.ts";
 
+import { cap, quietKey } from "../../keys.ts";
 import type { PanelSlice } from "../../slice.ts";
 import { bin } from "../../state-icons.ts";
 import { word } from "../../strings.ts";
@@ -10,11 +11,18 @@ export const history: PanelSlice<"clear"> = ({ session, drafts, explain, focusPa
   let inTheWay: readonly KnownComment[] = [];
   const about = make("p", { class: "told", id: "history-about" });
   const failed = make("p", { class: "told", role: "status" });
-  const ask = quietKey({ words: word("history.clear"), icon: bin }, () => {
-    setAsking(true);
-    keep.focus();
-  });
-  const keep = cap({ words: word("history.keep") }, answered, "small");
+  const ask = quietKey(
+    { words: word("history.clear"), icon: bin, help: word("history.clearHelp") },
+    () => {
+      setAsking(true);
+      keep.focus();
+    },
+  );
+  const keep = cap(
+    { words: word("history.keep"), help: word("history.keepHelp") },
+    answered,
+    "small",
+  );
   const question = make(
     "div",
     {
@@ -36,7 +44,11 @@ export const history: PanelSlice<"clear"> = ({ session, drafts, explain, focusPa
       "div",
       { class: "send" },
       keep,
-      cap({ words: word("history.delete") }, () => void clear(), "small"),
+      cap(
+        { words: word("history.delete"), help: word("history.sure") },
+        () => void clear(),
+        "small",
+      ),
     ),
   );
   const node = make("div", { class: "history" }, ask, question);
