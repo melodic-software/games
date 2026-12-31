@@ -5,7 +5,7 @@ import {
   potentialServerTriggerEvents,
   SERVER_TRIGGER_EVENTS,
   validateServerTriggerEvents,
-} from "#src/features/scripts/server-trigger-events.mjs";
+} from "#src/features/scripts/server-trigger-events.ts";
 import {
   calledProcedures,
   checkScript,
@@ -14,7 +14,7 @@ import {
   moduleTransactionControl,
   SCRIPT_RULES,
   splitScript,
-} from "#src/features/scripts/statement.mjs";
+} from "#src/features/scripts/statement.ts";
 
 import { byCodeUnit } from "../../support/by-code-unit.mjs";
 import { MAX, refuseRows } from "./statement-refusal-rows.mjs";

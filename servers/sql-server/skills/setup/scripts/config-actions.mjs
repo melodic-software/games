@@ -2,11 +2,11 @@ import { randomBytes } from "node:crypto";
 import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { basename, dirname, isAbsolute, join, resolve } from "node:path";
 
-import { parseConfigBytes, replaceFile } from "#src/adapters/config/file.mjs";
-import { ConfigError } from "#src/kernel/config/model.mjs";
-import { classifyConfigDiff } from "#src/kernel/policy/config-diff.mjs";
-import { fileFingerprint } from "#src/kernel/session/config-fingerprint.mjs";
-import { isInside } from "#src/kernel/session/path-guard.mjs";
+import { parseConfigBytes, replaceFile } from "#dist/adapters/config/file.js";
+import { ConfigError } from "#dist/kernel/config/model.js";
+import { classifyConfigDiff } from "#dist/kernel/policy/config-diff.js";
+import { fileFingerprint } from "#dist/kernel/session/config-fingerprint.js";
+import { isInside } from "#dist/kernel/session/path-guard.js";
 
 export const previousConfigPath = (configPath) => `${configPath}.previous`;
 

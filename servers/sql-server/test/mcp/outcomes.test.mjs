@@ -2,16 +2,16 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 
-import { createFakeClock } from "../../src/adapters/clock/fake.mjs";
-import { createFakeConfigSource } from "../../src/adapters/config/fake.mjs";
-import { parseConfigBytes } from "../../src/adapters/config/file.mjs";
-import { GUARD_REFUSALS } from "../../src/features/write/sql.mjs";
-import { SCRIPT_TOKEN_LIFETIME_MS } from "../../src/kernel/config/defaults.mjs";
-import { CATALOG, OUTCOMES, PENDING } from "../../src/kernel/policy/outcomes.mjs";
-import { REFUSALS } from "../../src/kernel/policy/refusals.mjs";
-import { createConfigGenerations } from "../../src/kernel/session/config-generation.mjs";
-import { DriverError } from "../../src/kernel/session/driver-error.mjs";
-import { createServer } from "../../src/main.mjs";
+import { createFakeClock } from "../../src/adapters/clock/fake.ts";
+import { createFakeConfigSource } from "../../src/adapters/config/fake.ts";
+import { parseConfigBytes } from "../../src/adapters/config/file.ts";
+import { GUARD_REFUSALS } from "../../src/features/write/sql.ts";
+import { SCRIPT_TOKEN_LIFETIME_MS } from "../../src/kernel/config/defaults.ts";
+import { CATALOG, OUTCOMES, PENDING } from "../../src/kernel/policy/outcomes.ts";
+import { REFUSALS } from "../../src/kernel/policy/refusals.ts";
+import { createConfigGenerations } from "../../src/kernel/session/config-generation.ts";
+import { DriverError } from "../../src/kernel/session/driver-error.ts";
+import { createServer } from "../../src/main.ts";
 import { byCodeUnit } from "../support/by-code-unit.mjs";
 import { call, scriptStack, stack, until } from "./stack.mjs";
 

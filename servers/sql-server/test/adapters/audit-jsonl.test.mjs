@@ -9,19 +9,19 @@ import {
   AUDIT_HOME,
   BEFORE_IMAGES_DIR,
   createJsonlAuditSink,
-} from "../../src/adapters/audit/jsonl.mjs";
-import { createRedactor } from "../../src/kernel/policy/redactor.mjs";
+} from "../../src/adapters/audit/jsonl.ts";
+import { createRedactor } from "../../src/kernel/policy/redactor.ts";
 import {
   AuditUnavailableError,
   beforeImageRecord,
   outcomeRecord,
   pendingRecord,
-} from "../../src/kernel/ports/audit-record.mjs";
+} from "../../src/kernel/ports/audit-record.ts";
 import { byCodeUnit } from "../support/by-code-unit.mjs";
 import { linesOf, symlinkFs, trackedTempDirs } from "../support/jsonl-sink.mjs";
 
-const AUDIT_URL = new URL("../../src/adapters/audit/jsonl.mjs", import.meta.url).href;
-const RECORD_URL = new URL("../../src/kernel/ports/audit-record.mjs", import.meta.url).href;
+const AUDIT_URL = new URL("../../src/adapters/audit/jsonl.ts", import.meta.url).href;
+const RECORD_URL = new URL("../../src/kernel/ports/audit-record.ts", import.meta.url).href;
 const FIXED_NOW = Date.UTC(2026, 11, 1, 12, 0, 0);
 const SENTINELS = ["zq-sentinel-7731", "zq_sentinel_7731", "ZQ_SENTINEL"];
 const [SENTINEL] = SENTINELS;

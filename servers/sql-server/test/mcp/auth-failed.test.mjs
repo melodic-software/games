@@ -5,9 +5,9 @@ import { join } from "node:path";
 import { PassThrough } from "node:stream";
 import { after, describe, it } from "node:test";
 
-import { systemClock } from "../../src/adapters/clock/system.mjs";
-import { createFakeDriver } from "../../src/adapters/driver/fake.mjs";
-import { main } from "../../src/main.mjs";
+import { systemClock } from "../../src/adapters/clock/system.ts";
+import { createFakeDriver } from "../../src/adapters/driver/fake.ts";
+import { main } from "../../src/main.ts";
 import { call } from "./stack.mjs";
 
 const dir = mkdtempSync(join(tmpdir(), "sql-server-auth-config-"));

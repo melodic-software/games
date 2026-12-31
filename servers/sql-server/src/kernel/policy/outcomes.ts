@@ -72,7 +72,7 @@ export class OutcomeError extends Error {
   environment: string | undefined;
   readonly sent: boolean;
   declare readonly timedOut?: true;
-  declare readonly auditFailed?: true;
+  declare auditFailed?: boolean;
   declare statement?: number;
 
   constructor(

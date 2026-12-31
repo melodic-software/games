@@ -6,8 +6,8 @@ import {
   precheckBatch,
   SERVER_TRIGGER_REFUSAL,
   VIEW_DEFINITION_REFUSAL,
-} from "#src/features/scripts/runner.mjs";
-import { checkScript } from "#src/features/scripts/statement.mjs";
+} from "#src/features/scripts/runner.ts";
+import { checkScript } from "#src/features/scripts/statement.ts";
 
 describe("precheckBatch", () => {
   it("puts every guard ahead of the first catalog read, for an unapproved script", () => {

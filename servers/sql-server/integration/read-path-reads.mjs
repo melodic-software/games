@@ -1,7 +1,7 @@
 import { readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { checkStatement } from "../src/features/read/statement.mjs";
+import { checkStatement } from "../src/features/read/statement.ts";
 import { ATTEMPTS, LOCK_TIMEOUT_MS } from "./read-path-statements.mjs";
 import {
   batch,

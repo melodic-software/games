@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { ConfigError } from "#src/kernel/config/model.mjs";
-import { validateSemantics } from "#src/kernel/config/semantics.mjs";
+import { ConfigError } from "#src/kernel/config/model.ts";
+import { validateSemantics } from "#src/kernel/config/semantics.ts";
 
 import { parse } from "../../support/config-schema.mjs";
 import { READER, WRITER } from "../../support/logins.mjs";

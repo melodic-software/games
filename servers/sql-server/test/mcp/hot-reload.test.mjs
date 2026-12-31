@@ -3,7 +3,7 @@ import { existsSync, mkdtempSync, readFileSync, renameSync, writeFileSync } from
 import { join } from "node:path";
 import { describe, it } from "node:test";
 
-import { systemClock } from "../../src/adapters/clock/system.mjs";
+import { systemClock } from "../../src/adapters/clock/system.ts";
 import { flush } from "../kernel/session/harness.mjs";
 import { byCodeUnit } from "../support/by-code-unit.mjs";
 import {

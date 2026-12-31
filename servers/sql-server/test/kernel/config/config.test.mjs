@@ -20,9 +20,9 @@ import {
   loadConfig,
   RELOAD_STATE_FILE,
   writeReloadState,
-} from "#src/adapters/config/file.mjs";
-import { ConfigError } from "#src/kernel/config/model.mjs";
-import { compileSchema } from "#src/kernel/config/schema-validate.mjs";
+} from "#src/adapters/config/file.ts";
+import { ConfigError } from "#src/kernel/config/model.ts";
+import { compileSchema } from "#src/kernel/config/schema-validate.ts";
 
 import { schema } from "../../support/config-schema.mjs";
 

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { CONFIG_KEY_CLASSES } from "#src/kernel/policy/config-diff.mjs";
+import { CONFIG_KEY_CLASSES } from "#src/kernel/policy/config-diff.ts";
 
 import { byCodeUnit } from "../../support/by-code-unit.mjs";
 import { schema } from "../../support/config-schema.mjs";

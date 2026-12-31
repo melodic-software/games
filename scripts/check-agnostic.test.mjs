@@ -175,7 +175,7 @@ describe("check-agnostic scanner", () => {
 
     const serverLeak = scanText(
       "const dir = process.env.CLAUDE_CONFIG_DIR;",
-      "servers/sql-server/src/main.mjs",
+      "servers/sql-server/src/main.ts",
     );
     assert.deepEqual(
       serverLeak.map((violation) => violation.rule),
