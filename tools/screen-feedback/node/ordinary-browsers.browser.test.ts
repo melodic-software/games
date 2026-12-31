@@ -217,8 +217,7 @@ for (const kind of kinds) {
       await person.sees("Sent. Thank you.");
       assert.ok((await person.hears()).includes("Sent. Thank you."));
 
-      const other = (await page.locator("h1").boundingBox()) ?? assert.fail("There is no title.");
-      await person.mark(other.x + 5, other.y + 5);
+      await pointAt(page, person, "h1");
       await person.write("Too pale");
       await page.keyboard.press("Enter");
       await person.sees("Not sent yet: 1");
