@@ -8,12 +8,15 @@ import { batchToAnswer, emptyState, isSent, merge, type State, versionSent } fro
 import type { OpenSettings } from "./open-settings.ts";
 import { waitingBatches } from "./query.ts";
 import { Refused } from "./refused.ts";
-import { newTab } from "./tab.ts";
+import { newTab, whenEnded } from "./tab.ts";
 
 export async function openSession(
   storage: Storage,
   settings: OpenSettings,
-): Promise<{ readonly openTab: () => PersonSession; readonly agent: AgentSession }> {
+): Promise<{
+  readonly openTab: (closed: AbortSignal) => PersonSession;
+  readonly agent: AgentSession;
+}> {
   const stored = await storage.load();
   let facts = stored.facts;
   let state = merge(emptyState, facts);
@@ -131,9 +134,10 @@ export async function openSession(
   }
 
   return {
-    openTab() {
+    openTab(closed) {
       const tab = newTab();
       tabs.add(tab);
+      whenEnded(closed, () => tabs.delete(tab));
       return {
         setWriting: tab.setWriting,
         useTool: tab.useTool,

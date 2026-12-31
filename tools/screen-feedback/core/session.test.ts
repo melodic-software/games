@@ -300,6 +300,22 @@ test("a tool is active in the whole tab, also after a reload, and in no other", 
   assert.equal(windowIn(person)().tool, undefined);
 });
 
+test("a tab is forgotten when it is closed, and not when it loads again", async () => {
+  const { openTab, person } = await openWithOneTab(memoryStorage());
+  const closed = new AbortController();
+  const tab = openTab(closed.signal);
+  const loading = new AbortController();
+  windowIn(tab, loading.signal);
+  tab.useTool("point");
+  loading.abort();
+  const again = windowIn(tab);
+  await person.keep(comment(1, "Wider"));
+  assert.deepEqual([again().tool, again().unsent.length], ["point", 1]);
+  closed.abort();
+  await person.keep(comment(2, "Slow"));
+  assert.equal(again().unsent.length, 1);
+});
+
 test("what is being written stays open through a reload, and the agent knows only that", async () => {
   const { person, agent } = await openWithOneTab(memoryStorage());
   const isOpen = async (): Promise<boolean> => (await agent.read()).isEditorOpen;

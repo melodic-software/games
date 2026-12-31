@@ -1,5 +1,5 @@
 import { pageAt, withoutSecrets } from "../../core/address.ts";
-import { newId } from "../../core/annotation.ts";
+import { newIdAlsoOnPlainHttp } from "../../core/annotation.ts";
 import type { Origin, Target } from "../../core/generated/feedback-log.ts";
 import { quoteOf } from "../../core/quote.ts";
 import { atTime, type Selectors, withName } from "../../core/selectors.ts";
@@ -46,7 +46,7 @@ export function describe(element: Element, point: Point): TargetHere {
   const part = isSurface ? partAt(element, point) : undefined;
   return {
     ...here(),
-    id: newId(),
+    id: newIdAlsoOnPlainHttp(),
     selector: selectorsOf(element, isSurface ? { points: [point], isClosed: false } : undefined),
     ...(part && { "sf:covers": [pathThrough(part)] }),
   };
@@ -62,7 +62,7 @@ export function describeDrawing(drawing: Drawing, box: DOMRect, host: Element): 
   const [first, ...others] = covers.map(selectorOf);
   return {
     ...here(),
-    id: newId(),
+    id: newIdAlsoOnPlainHttp(),
     selector: selectorsOf(thing, drawing),
     ...(first !== undefined && { "sf:covers": [first, ...others] }),
   };
@@ -73,7 +73,7 @@ export function describeArrow(
 ): { target: TargetHere; about: Origin } {
   const at = ({ thing, point }: typeof from): Selectors =>
     selectorsOf(thing, { points: [point], isClosed: false });
-  const target = { ...here(), id: newId(), selector: at(to) };
+  const target = { ...here(), id: newIdAlsoOnPlainHttp(), selector: at(to) };
   return {
     target,
     about: { ...here(), purpose: "linking", selector: at(from), "sf:at": target.id },
@@ -90,7 +90,7 @@ export function describeWords(range: Range): TargetHere | undefined {
   const isLong = part.end - part.start > mostLettersOfSelection;
   return {
     ...here(),
-    id: newId(),
+    id: newIdAlsoOnPlainHttp(),
     selector: isLong && holder ? selectorsOf(holder) : [quoteOf(text.page, part)],
   };
 }

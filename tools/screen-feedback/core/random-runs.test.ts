@@ -75,6 +75,7 @@ class Run {
   readonly #random = (below: number): number => (this.#choices.shift() ?? 0) % below;
   readonly #storage = memoryStorage();
   readonly #inbox = new Map<string, readonly Item[]>();
+  readonly #acknowledged = new Set<string>();
   readonly #possibleWords = new Map<string, readonly string[]>();
   #session: Session | undefined;
   #windows: (() => SessionState)[] = [];
@@ -166,11 +167,20 @@ class Run {
     return thread ? { ...replied, target: [thread.comment.id] } : comment(this.#written, words);
   }
 
-  async #agentTurn({ agent }: Session): Promise<void> {
-    for (const { id, items } of await waitingFor(agent)) {
+  async #receive(agent: Session["agent"]) {
+    const batches = await waitingFor(agent);
+    for (const { id, items } of batches) {
+      assert.ok(!this.#acknowledged.has(id), `${id} arrives again`);
       this.#inbox.set(id, items);
+    }
+    return batches;
+  }
+
+  async #agentTurn({ agent }: Session): Promise<void> {
+    for (const { id } of await this.#receive(agent)) {
       if (this.#random(3) > 0) {
         await agent.acknowledge(id);
+        this.#acknowledged.add(id);
       }
     }
     const open = threadsIn(await agent.read()).find((thread) => statusOf(thread) === "read");
@@ -232,9 +242,7 @@ class Run {
     const state = merge(emptyState, facts);
     assert.ok(!unsent.some((item) => isSent(state, item)), "what was sent is not shown as unsent");
     await this.#send(person, windowIn(person)());
-    for (const { id, items } of await waitingFor(agent)) {
-      this.#inbox.set(id, items);
-    }
+    await this.#receive(agent);
     const arrived = [...this.#inbox.values()].flat();
     const versions = arrived.map(({ id, created, modified = created }) => `${id} ${modified}`);
     assert.equal(new Set(versions).size, versions.length, "nothing arrives twice");

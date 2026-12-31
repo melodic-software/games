@@ -13,7 +13,7 @@ import { makeScripts } from "./scripts.ts";
 const patienceMilliseconds = 5000;
 
 interface Given {
-  readonly openTab: () => PersonSession;
+  readonly openTab: (closed: AbortSignal) => PersonSession;
   readonly changed: (tabs: number) => void;
 }
 type AboutBrowser = Pick<WindowForPerson, "name" | "whyNotWindows">;
@@ -50,11 +50,13 @@ export function windowOfPerson({ openTab, changed }: Given) {
       lastUsed = page;
     };
     const shown = (isLate: boolean): void => void late[isLate ? "add" : "delete"](page);
-    const person = openTab();
+    const closed = new AbortController();
+    const person = openTab(closed.signal);
     const tab = scripts.then((ready) => putToolInto(page, ready, { person, used, shown }));
     tabs.set(page, tab);
     changed(tabs.size);
     page.once("close", () => {
+      closed.abort();
       tabs.delete(page);
       late.delete(page);
       lastUsed = lastUsed === page ? [...tabs.keys()].at(-1) : lastUsed;

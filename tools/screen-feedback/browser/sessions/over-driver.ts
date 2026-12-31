@@ -1,4 +1,4 @@
-import { newId } from "../../core/annotation.ts";
+import { newIdAlsoOnPlainHttp } from "../../core/annotation.ts";
 import type { Push } from "../../core/contracts.ts";
 import { Refused } from "../../core/refused.ts";
 import type {
@@ -32,7 +32,7 @@ export function sessionOverDriver(
   const listeners = new Set<(push: Push) => void>();
 
   function request(asked: Asked): Promise<void> {
-    const id = newId();
+    const id = newIdAlsoOnPlainHttp();
     const outcome = Promise.withResolvers<void>();
     const patience = setTimeout(() => connected(false), patienceMilliseconds);
     open.set(id, { ...outcome, patience });
