@@ -24,9 +24,9 @@ for (const [how, start] of Object.entries(starts)) {
       mkdirSync(dirname(path), { recursive: true });
       writeFileSync(path, `#!/bin/sh\nprintf '%s\\n' "$@" > "${options}"\n`, { mode: 0o755 });
     }
-    const script = `import { findNewestChromium } from ${JSON.stringify(import.meta.resolve("../newest-chromium.ts"))};
-import { startWindowForPerson } from ${JSON.stringify(import.meta.resolve("../window-for-person.ts"))};
-import { startLocalChromium } from ${JSON.stringify(import.meta.resolve("./local-chromium.ts"))};
+    const script = `import { findNewestChromium } from ${JSON.stringify(import.meta.resolve("./newest-chromium.ts"))};
+import { startWindowForPerson } from ${JSON.stringify(import.meta.resolve("./window-for-person.ts"))};
+import { startLocalChromium } from ${JSON.stringify(import.meta.resolve("./browsers/local-chromium.ts"))};
 if (!findNewestChromium()?.startsWith(${JSON.stringify(folder)})) {
   throw new Error("This would start a real browser");
 }
