@@ -26,7 +26,7 @@ export interface View extends SessionState {
   readonly state: State;
   readonly comments: ReadonlyMap<string, KnownComment>;
   readonly places: Places;
-  readonly isLost: boolean;
+  readonly isDisconnected: boolean;
 }
 export interface Draft {
   readonly item: Comment | Reply;

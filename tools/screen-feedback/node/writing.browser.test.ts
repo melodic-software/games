@@ -113,7 +113,7 @@ test("a page that writes itself anew keeps the tool and the words", inBrowser, a
   for (const isClosed of [true, false]) {
     await rewrite(page, isClosed);
     await page.waitForSelector("[data-screen-feedback]");
-    await (await personAt(page)).sees("No agent is listening");
+    await (await personAt(page)).sees("Agent: Offline");
     await page.keyboard.type(isClosed ? " two" : " three");
   }
   assert.equal(await (await personAt(page)).words(field), "One and two three");
@@ -310,7 +310,7 @@ test("what is written while nobody can keep it is not lost", inBrowser, async ()
   await person.write(" and after");
   await page.keyboard.press("Enter");
   await person.sees("Not saved yet");
-  await person.sees("Not connected");
+  await person.sees("Feedback tool: Disconnected");
   assert.equal(await person.words("Comment"), "Before and after");
   assert.equal(await isHeld(), false);
   await page.click("h1");

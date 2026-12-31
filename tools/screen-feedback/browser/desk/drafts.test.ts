@@ -30,7 +30,7 @@ const draftsOver = (
     pictures,
     kept,
     sent: () => undefined,
-    isLost: () => false,
+    isDisconnected: () => false,
     explain: String,
     changed: () => undefined,
   });

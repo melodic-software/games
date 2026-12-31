@@ -38,10 +38,10 @@ test("a program that is gone is noticed by itself", inBrowser, async () => {
   const page = await open("/page");
   const person = await personAt(page);
   void run(["listen"]);
-  await person.sees("Agent is listening");
+  await person.sees("Agent: Available");
   const begun = Date.now();
   await kill();
-  await person.sees("Not connected\nAsk the agent to open the page again");
+  await person.sees("Feedback tool: Disconnected\nAsk the agent to open the page again");
   assert.ok(Date.now() - begun < 5000, `It took ${Date.now() - begun} ms.`);
   assert.equal((await run(["comments"])).exitCode, 3);
 });
@@ -52,15 +52,15 @@ test("the page says itself how long ago something was", inBrowser, async () => {
   const page = await open("/page");
   const person = await personAt(page);
   await run(["working", "Running all tests"]);
-  await person.sees("Agent is working\nRunning all tests");
+  await person.sees("Agent: Working\nRunning all tests");
   await minutesPass(page, 3);
-  await person.sees("Agent is working · ");
-  assert.deepEqual(await person.hears(), ["Agent is working. Running all tests"]);
+  await person.sees("Agent: Working · ");
+  assert.deepEqual(await person.hears(), ["Agent: Working. Running all tests"]);
   await minutesPass(page, 4);
-  await person.sees("Agent is silent · ");
+  await person.sees("Agent: Not responding · ");
   await person.sees("Last: Running all tests");
   await minutesPass(page, 180);
-  await person.sees("Agent is silent · 3 hr");
+  await person.sees("Agent: Not responding · 3 hr");
 });
 
 test(
@@ -71,7 +71,7 @@ test(
     const { open, run, signal } = await openWholeLoop(cleanUp);
     const page = await open("/page");
     const person = await personAt(page);
-    await person.sees("No agent is listening");
+    await person.sees("Agent: Offline");
     signal("SIGSTOP");
     cleanUp.defer(() => signal("SIGCONT"));
     const { x, y } = await person.look((root) => {
@@ -79,9 +79,9 @@ test(
       return { x: box.x + 5, y: box.y + 5 };
     });
     await page.mouse.move(x, y);
-    await person.sees("Not connected");
+    await person.sees("Feedback tool: Disconnected");
     signal("SIGCONT");
-    await person.sees("No agent is listening");
+    await person.sees("Agent: Offline");
     assert.equal((await run(["comments"])).exitCode, 0);
   },
 );

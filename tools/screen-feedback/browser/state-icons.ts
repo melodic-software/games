@@ -22,32 +22,33 @@ export const eraser: OwnIcon = {
 const eye = "M1.8 8S4 3.8 8 3.8 14.2 8 14.2 8 12 12.2 8 12.2 1.8 8 1.8 8M8 6.2a1.8 1.8 0 1 0 0 3.6";
 export const seen: OwnIcon = { name: "seen", lines: `${eye} 1.8 1.8 0 0 0 0-3.6` };
 export const hidden: OwnIcon = { name: "hidden", lines: `${seen.lines}M3 13 13 3` };
-const works: OwnIcon = { name: "works", lines: "M8 2.5A5.5 5.5 0 1 1 2.5 8" };
-const lost: OwnIcon = { name: "lost", lines: "M8 2.3 14.2 13H1.8zM8 6.4v3.2M8 11.3v.1" };
+const working: OwnIcon = { name: "working", lines: "M8 2.5A5.5 5.5 0 1 1 2.5 8" };
+const warning: OwnIcon = { name: "warning", lines: "M8 2.3 14.2 13H1.8zM8 6.4v3.2M8 11.3v.1" };
+const available: OwnIcon = {
+  name: "available",
+  lines:
+    "M8 8h.1M5.6 10.4a3.4 3.4 0 0 1 0-4.8M10.4 5.6a3.4 3.4 0 0 1 0 4.8M3.4 12.6a6.5 6.5 0 0 1 0-9.2M12.6 3.4a6.5 6.5 0 0 1 0 9.2",
+};
 
 const ofComment: Readonly<Record<KnownComment["status"] | "waiting", IconName | OwnIcon>> = {
   unsent: { name: "unsent", lines: ring },
   waiting: "versions",
   sent,
   read,
-  "in-progress": works,
+  "in-progress": working,
   done: { name: "done", lines: `${ring}M5.4 8.2l1.9 1.9 3.4-3.9` },
   declined: "no",
   question: "help",
   withdrawn,
 };
-const ofAgent: Readonly<Record<AgentNow["is"] | "lost", IconName | OwnIcon>> = {
-  lost,
-  listens: {
-    name: "listens",
-    lines:
-      "M8 8h.1M5.6 10.4a3.4 3.4 0 0 1 0-4.8M10.4 5.6a3.4 3.4 0 0 1 0 4.8M3.4 12.6a6.5 6.5 0 0 1 0-9.2M12.6 3.4a6.5 6.5 0 0 1 0 9.2",
-  },
+const ofAgent: Readonly<Record<AgentNow["is"] | "disconnected", IconName | OwnIcon>> = {
+  disconnected: warning,
+  available,
   unread: sent,
   read,
-  works,
-  silent: "versions",
-  away: "versions",
+  working,
+  "not-responding": "versions",
+  offline: { name: "offline", lines: `${available.lines}M3 13 13 3` },
 };
 export type DeliveryNow =
   | Exclude<Arrival["is"], "taken">
@@ -58,11 +59,12 @@ export type DeliveryNow =
   | "leftOut"
   | "notKept";
 const ofDelivery: Readonly<Partial<Record<DeliveryNow, IconName | OwnIcon>>> = {
-  sending: works,
+  sending: working,
   unsent: ofComment.unsent,
   arrived: ofComment.done,
 };
-export const iconOfDelivery = (is: DeliveryNow): SVGSVGElement => icon(ofDelivery[is] ?? lost);
+export const iconOfDelivery = (is: DeliveryNow): SVGSVGElement => icon(ofDelivery[is] ?? warning);
 export const iconOfComment = (status: keyof typeof ofComment): SVGSVGElement =>
   icon(ofComment[status]);
-export const iconOfAgent = (is: AgentNow["is"] | "lost"): SVGSVGElement => icon(ofAgent[is]);
+export const iconOfAgent = (is: AgentNow["is"] | "disconnected"): SVGSVGElement =>
+  icon(ofAgent[is]);

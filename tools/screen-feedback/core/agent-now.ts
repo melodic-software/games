@@ -9,12 +9,12 @@ export interface Step {
   readonly comment?: string;
 }
 export type AgentNow =
-  | { readonly is: "listens" }
+  | { readonly is: "available" }
   | { readonly is: "unread"; readonly since: string; readonly lastActive: string }
   | { readonly is: "read"; readonly since: string }
-  | { readonly is: "works"; readonly since: string; readonly step: Step }
-  | { readonly is: "silent"; readonly since: string; readonly step?: Step }
-  | { readonly is: "away"; readonly lastActive: string };
+  | { readonly is: "working"; readonly since: string; readonly step: Step }
+  | { readonly is: "not-responding"; readonly since: string; readonly step?: Step }
+  | { readonly is: "offline"; readonly lastActive: string };
 
 interface Known {
   readonly presence: Presence;
@@ -74,7 +74,7 @@ export function agentNow(known: Known, now: number): AgentNow {
   const isFresh = now - Date.parse(lastSaid) < patienceMinutes * minuteMilliseconds;
   const busy = busyNow(known);
   if (busy?.step && isFresh) {
-    return { is: "works", since: busy.at, step: busy.step };
+    return { is: "working", since: busy.at, step: busy.step };
   }
   const [waiting] = waitingBatches(state);
   if (waiting && !isListening) {
@@ -84,9 +84,9 @@ export function agentNow(known: Known, now: number): AgentNow {
     return { is: "read", since: busy.at };
   }
   if (isListening) {
-    return { is: "listens" };
+    return { is: "available" };
   }
   return busy
-    ? { is: "silent", since: lastSaid, ...(busy.step && { step: busy.step }) }
-    : { is: "away", lastActive };
+    ? { is: "not-responding", since: lastSaid, ...(busy.step && { step: busy.step }) }
+    : { is: "offline", lastActive };
 }

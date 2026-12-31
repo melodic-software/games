@@ -75,7 +75,7 @@ const windows = [
   { width: 700, height: 390 },
 ];
 const schemes = ["light", "dark"] as const;
-type AgentState = AgentNow["is"] | "lost";
+type AgentState = AgentNow["is"] | "disconnected";
 type Step = (person: Person) => Promise<void>;
 
 async function openCallout(person: Person): Promise<void> {
@@ -131,9 +131,9 @@ async function assertNothingOverlaps(looks: readonly Look[]): Promise<void> {
   }));
   let batch = "";
   const states: Readonly<Record<AgentState, readonly [string, () => Promise<unknown>]>> = {
-    away: ["No agent is listening", () => ask({ word: "explain", callouts })],
-    listens: [
-      "Agent is listening",
+    offline: ["Agent: Offline", () => ask({ word: "explain", callouts })],
+    available: [
+      "Agent: Available",
       async () => {
         void ask({ word: "listen" }).then(({ batches }) => {
           batch = batches[0].id;
@@ -141,21 +141,21 @@ async function assertNothingOverlaps(looks: readonly Look[]): Promise<void> {
       },
     ],
     unread: [
-      "Not read yet",
+      "Comments: Unread",
       async () => {
         await person.press("Say what you want");
         await person.write("It is too slow");
         await page.keyboard.press("Control+Enter");
       },
     ],
-    read: ["Agent has read it", () => ask({ word: "ack", batch })],
-    works: [
-      "Agent is working",
+    read: ["Comments: Read", () => ask({ word: "ack", batch })],
+    working: [
+      "Agent: Working",
       () => ask({ word: "working", words: "Reading all the styles of this page and its parts" }),
     ],
-    silent: ["Agent is silent", () => minutesPass(page, 7)],
-    lost: [
-      "Not connected",
+    "not-responding": ["Agent: Not responding", () => minutesPass(page, 7)],
+    disconnected: [
+      "Feedback tool: Disconnected",
       async () => {
         await kill();
         await minutesPass(page, 2);

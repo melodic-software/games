@@ -11,8 +11,9 @@ import { warnOfLoss } from "../../warn-of-loss.ts";
 const minutesInHour = 60;
 const hoursInDay = 24;
 
-type Shown = AgentNow | { readonly is: "lost" };
-const isAnnounced = ({ is }: Shown): boolean => is === "read" || is === "works" || is === "lost";
+type Shown = AgentNow | { readonly is: "disconnected" };
+const isAnnounced = ({ is }: Shown): boolean =>
+  is === "read" || is === "working" || is === "disconnected";
 
 const inUnit = (count: number, unit: "minute" | "hour" | "day"): string =>
   new Intl.NumberFormat("en", { style: "unit", unit }).format(Math.floor(count));
@@ -57,11 +58,11 @@ export const presence: PanelSlice = ({ session, drafts }) => {
   }
   function aboutOf(shown: Shown): string {
     switch (shown.is) {
-      case "lost":
+      case "disconnected":
         return word("presence.openAgain");
-      case "works":
+      case "working":
         return nameOf(shown.step);
-      case "silent":
+      case "not-responding":
         return shown.step ? word("presence.lastStep", { step: nameOf(shown.step) }) : "";
       default:
         return "";
@@ -90,7 +91,7 @@ export const presence: PanelSlice = ({ session, drafts }) => {
     if (!view) {
       return;
     }
-    const shown: Shown = view.isLost ? { is: "lost" } : agentNow(view, Date.now());
+    const shown: Shown = view.isDisconnected ? { is: "disconnected" } : agentNow(view, Date.now());
     const words = word(`presence.${shown.is}`);
     const about = aboutOf(shown);
     if (node.dataset.is !== shown.is) {

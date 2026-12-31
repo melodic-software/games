@@ -688,8 +688,8 @@ for (const kind of kinds) {
       await pointAt(page, person, "#save");
       await person.write("Too small");
       await ask({ word: "close" });
-      await person.sees("Not connected");
-      await person.seesNoLonger("Not connected");
+      await person.sees("Feedback tool: Disconnected");
+      await person.seesNoLonger("Feedback tool: Disconnected");
       await page.keyboard.press("Control+Enter");
       const { batches } = await ask({ word: "listen" });
       const [{ id: batch }] = batches as [{ id: string }];
@@ -706,12 +706,12 @@ for (const kind of kinds) {
       const { address, signal } = await serveWithTool(cleanUp);
       await page.goto(`${address}page`);
       const person = await personAt(page);
-      await person.sees("No agent is listening");
+      await person.sees("Agent: Offline");
       const begun = Date.now();
       signal("SIGKILL");
-      await person.sees("Not connected");
+      await person.sees("Feedback tool: Disconnected");
       assert.ok(Date.now() - begun < 5000, `It took ${Date.now() - begun} ms.`);
-      await person.sees("No agent is listening");
+      await person.sees("Agent: Offline");
     });
 
     test("what is sent to a program that hangs stays here, and arrives once", here, async () => {
@@ -727,11 +727,11 @@ for (const kind of kinds) {
       cleanUp.defer(() => signal("SIGCONT"));
       await person.write(" small");
       await page.keyboard.press("Control+Enter");
-      await person.sees("Not connected");
+      await person.sees("Feedback tool: Disconnected");
       assert.equal(await person.words("Comment"), "Too small");
       assert.equal(await asksBeforeItCloses(page), true);
       signal("SIGCONT");
-      await person.seesNoLonger("Not connected");
+      await person.seesNoLonger("Feedback tool: Disconnected");
       const { batches } = await ask({ word: "listen" });
       const [{ comments }, ...others] = batches as [{ comments: { words: string }[] }];
       assert.deepEqual([comments.map(({ words }) => words), others], [["Too small"], []]);
@@ -764,7 +764,7 @@ for (const kind of kinds) {
       const { address } = await serveWithTool(cleanUp);
       await page.goto(`${address}page`);
       const person = await personAt(page);
-      await person.sees("No agent is listening");
+      await person.sees("Agent: Offline");
       await page.evaluate(() => {
         const frame = document.createElement("iframe");
         frame.src = `${location.href}?inside`;
@@ -791,7 +791,7 @@ for (const kind of kinds) {
       await other.addInitScript((values) => void Object.assign(sessionStorage, values), copied);
       await other.goto(page.url());
       const second = await personAt(other);
-      await second.sees("No agent is listening");
+      await second.sees("Agent: Offline");
       await pointAt(other, second, "h1");
       await second.write("Other");
       await second.sees("Not sent");

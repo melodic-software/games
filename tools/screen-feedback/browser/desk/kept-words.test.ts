@@ -41,7 +41,7 @@ function draftsOver(
     pictures: noPictures,
     kept,
     sent: isSent,
-    isLost: () => false,
+    isDisconnected: () => false,
     explain: String,
     changed: () => undefined,
   });

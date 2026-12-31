@@ -35,8 +35,8 @@ const finished = [
 ];
 
 test("before anything was sent, only the connection counts", () => {
-  assert.deepEqual(now(3, []), { is: "away", lastActive: at(0) });
-  assert.deepEqual(now(3, [], listening(0)), { is: "listens" });
+  assert.deepEqual(now(3, []), { is: "offline", lastActive: at(0) });
+  assert.deepEqual(now(3, [], listening(0)), { is: "available" });
 });
 
 test("what nobody has read says since when, and when an agent was last active", () => {
@@ -50,47 +50,47 @@ test("what nobody has read says since when, and when an agent was last active", 
 
 test("an agent works on what it said last, and only what it said counts as work", () => {
   assert.deepEqual(now(11, [first, acknowledged(10)]), { is: "read", since: at(10) });
-  const works = now(13, begun);
-  assert.deepEqual([works.is, "step" in works && works.step?.comment], ["works", id(1)]);
+  const working = now(13, begun);
+  assert.deepEqual([working.is, "step" in working && working.step?.comment], ["working", id(1)]);
   assert.deepEqual(now(15, begun, { isListening: false, lastHeard: at(14), step }), {
-    is: "works",
+    is: "working",
     since: at(14),
     step: { words: step.words },
   });
-  assert.equal(now(13, begun, listening(12)).is, "works", "it can listen beside its work");
-  assert.equal(now(13, [...begun, sent(13, comment(4, "Blue"))]).is, "works");
+  assert.equal(now(13, begun, listening(12)).is, "working", "it can listen beside its work");
+  assert.equal(now(13, [...begun, sent(13, comment(4, "Blue"))]).is, "working");
 });
 
 test("work without a sign for five minutes is no longer claimed", () => {
-  assert.equal(now(16, begun).is, "works");
-  const silent = now(17, begun);
-  assert.deepEqual([silent.is, "since" in silent && silent.since], ["silent", at(12)]);
-  assert.equal(now(20, begun, { isListening: false, lastHeard: at(19) }).is, "silent");
-  assert.deepEqual(now(20, begun, listening(19)), { is: "listens" }, "to listen is not to work");
+  assert.equal(now(16, begun).is, "working");
+  const late = now(17, begun);
+  assert.deepEqual([late.is, "since" in late && late.since], ["not-responding", at(12)]);
+  assert.equal(now(20, begun, { isListening: false, lastHeard: at(19) }).is, "not-responding");
+  assert.deepEqual(now(20, begun, listening(19)), { is: "available" }, "to listen is not to work");
 });
 
-test("who explains something is not silent", () => {
+test("who explains something is responding", () => {
   const read = [first, acknowledged(10)];
-  assert.equal(now(16, read).is, "silent");
+  assert.equal(now(16, read).is, "not-responding");
   assert.equal(now(16, [...read, explained(14, page, "Small")]).is, "read");
 });
 
 test("without anything to do, all that is known is when an agent was last active", () => {
   assert.deepEqual(now(59, finished, { isListening: false, lastHeard: at(14) }), {
-    is: "away",
+    is: "offline",
     lastActive: at(14),
   });
-  assert.equal(now(15, finished, { isListening: false, lastHeard: at(14), step }).is, "works");
+  assert.equal(now(15, finished, { isListening: false, lastHeard: at(14), step }).is, "working");
   const asked = [first, acknowledged(10), answered(11, { comment: 1, batch: 10 }, "question")];
   const isAlone = [...asked, sent(12, comment(2, "Slow", withdrawn)), acknowledged(12)];
-  assert.equal(now(12, isAlone).is, "away", "a question waits for the person");
+  assert.equal(now(12, isAlone).is, "offline", "a question waits for the person");
 });
 
 test("words that the person took back are not shown as a step of the agent", () => {
   const before = [...begun, sent(13, reply(3, 1)), acknowledged(13)];
   const facts = [...before, sent(14, reply(3, 1, withdrawn)), acknowledged(14)];
-  const works = now(15, facts);
-  assert.equal("step" in works && works.step?.words, "Moved.");
+  const working = now(15, facts);
+  assert.equal("step" in working && working.step?.words, "Moved.");
 });
 
 const minute = fc.integer({ min: 10, max: 59 });
@@ -122,11 +122,11 @@ test("the head never contradicts the rows, the connection or the clock", async (
       const isFresh = last - Math.max(said ?? 0, ...signs) < 5;
       const isAtWork = said !== undefined || rows.includes("in-progress");
       const isWaiting = !isListening && rows.includes("sent");
-      assert.equal(is === "works", isAtWork && isFresh);
-      assert.equal(is === "unread", is !== "works" && isWaiting);
+      assert.equal(is === "working", isAtWork && isFresh);
+      assert.equal(is === "unread", is !== "working" && isWaiting);
       assert.equal(is === "read", !isAtWork && isFresh && !isWaiting && rows.includes("read"));
-      assert.ok(!isListening || ["works", "read", "listens"].includes(is), is);
-      assert.ok(isListening || is !== "listens");
+      assert.ok(!isListening || ["working", "read", "available"].includes(is), is);
+      assert.ok(isListening || is !== "available");
     }),
   );
 });

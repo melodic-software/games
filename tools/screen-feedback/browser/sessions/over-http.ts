@@ -41,9 +41,9 @@ export function sessionOverHttp(address: string, { connected }: Around): Documen
       ready.resolve();
     };
     source.onmessage = ({ data }) => tell(JSON.parse(data));
-    source.onerror = lost;
+    source.onerror = disconnect;
   }
-  function lost(): void {
+  function disconnect(): void {
     if (nextTry === undefined && isOpen) {
       source?.close();
       ready = Promise.withResolvers();
@@ -59,7 +59,7 @@ export function sessionOverHttp(address: string, { connected }: Around): Documen
         heard();
         return outcome;
       }
-      lost();
+      disconnect();
     }
   }
   function ask(asked: AskedOverHttp): Promise<Done> {

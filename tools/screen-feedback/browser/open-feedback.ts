@@ -206,7 +206,7 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
   let places: Places = {};
   let frames: FramesAround | undefined;
   let zoom: number | undefined;
-  let isLost = false;
+  let isDisconnected = false;
   let left = before;
   let hasShown = false;
   let theme: ReturnType<typeof openTheme> | undefined;
@@ -339,8 +339,8 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
     const isFirst = view === undefined;
     const { tool: active, ...others } = sessionState;
     const comments = knownComments({ state, ...others });
-    const shown = { ...others, state, comments, places, isLost };
-    view = { ...shown, ...(active !== undefined && !isLost && { tool: active }) };
+    const shown = { ...others, state, comments, places, isDisconnected };
+    view = { ...shown, ...(active !== undefined && !isDisconnected && { tool: active }) };
     const mayPause = view.settings.now.pause === "on";
     holdWorld(mayPause && isBusy(view));
     holdMotion(mayPause && view.tool !== undefined, isFirst);
@@ -383,8 +383,8 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
     frame?.scrollIntoView({ block: "nearest", behavior: "instant" });
   }
   function connected(isConnected: boolean): void {
-    if (isConnected === isLost) {
-      isLost = !isConnected;
+    if (isConnected === isDisconnected) {
+      isDisconnected = !isConnected;
       show();
     }
   }
@@ -563,5 +563,5 @@ function latestOnly<Value>(pass: (value: Value) => Promise<void>): (value: Value
   };
 }
 
-const isBusy = ({ tool: active, writing, isLost }: View): boolean =>
-  !isLost && (active !== undefined || writing !== undefined);
+const isBusy = ({ tool: active, writing, isDisconnected }: View): boolean =>
+  !isDisconnected && (active !== undefined || writing !== undefined);

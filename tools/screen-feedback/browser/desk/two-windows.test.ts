@@ -81,7 +81,7 @@ function openLateWindow(tab: PersonSession): LateWindow {
     pictures: picturesAtOnce,
     kept: (id) => unsent().find((item) => item.id === id),
     sent: (item) => newestSent(stateNow(), item),
-    isLost: () => false,
+    isDisconnected: () => false,
     explain: String,
     changed: () => undefined,
   });

@@ -20,8 +20,8 @@ export const version: PanelSlice = ({ drafts }) => {
   return {
     node,
     place: "body",
-    show({ isOutdated, isLost, settings, tool }) {
-      node.hidden = !isOutdated || isLost;
+    show({ isOutdated, isDisconnected, settings, tool }) {
+      node.hidden = !isOutdated || isDisconnected;
       say(notice, node.hidden ? "" : word("version.ready"));
       const isBusy = drafts.now() !== undefined || tool !== undefined;
       if (!node.hidden && settings.now.reload === "auto" && !isBusy && !isLoading) {

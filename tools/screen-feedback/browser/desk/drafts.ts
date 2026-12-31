@@ -37,7 +37,7 @@ interface Given {
   readonly pictures: Pictures;
   readonly kept: (id: string) => Comment | Reply | undefined;
   readonly sent: (item: Comment | Reply) => Comment | Reply | undefined;
-  readonly isLost: () => boolean;
+  readonly isDisconnected: () => boolean;
   readonly explain: (error: unknown) => string;
   readonly changed: () => void;
 }
@@ -64,7 +64,7 @@ interface Step {
 }
 
 export function openDrafts(given: Given): OwnDrafts {
-  const { session, pictures, kept, sent, isLost, explain, changed } = given;
+  const { session, pictures, kept, sent, isDisconnected, explain, changed } = given;
   const unsaved = new Map<string, Comment | Reply>();
   const unstored = new Map<string, UnstoredFile>();
   const filesWhenSaved = new WeakMap<Comment | Reply, number>();
@@ -279,7 +279,7 @@ export function openDrafts(given: Given): OwnDrafts {
   }
   function bringBack(): void {
     tellUnsaved();
-    const isOnTheWay = saving !== undefined && !isLost();
+    const isOnTheWay = saving !== undefined && !isDisconnected();
     if (draft || isOnTheWay) {
       changed();
       return;
@@ -382,7 +382,7 @@ export function openDrafts(given: Given): OwnDrafts {
       bringBack();
       return unsaved.size === 0;
     }
-    if (isLost() && unsaved.has(last.item.id) && isWanted(last.item)) {
+    if (isDisconnected() && unsaved.has(last.item.id) && isWanted(last.item)) {
       return false;
     }
     set(undefined);
@@ -530,8 +530,8 @@ export function openDrafts(given: Given): OwnDrafts {
   return {
     now: () => draft,
     trouble() {
-      if (isLost() && (unsaved.size > 0 || isAttaching())) {
-        return word("write.notConnected");
+      if (isDisconnected() && (unsaved.size > 0 || isAttaching())) {
+        return word("write.disconnected");
       }
       return draft && failed.has(draft.item.id) ? word("write.notKept") : aboutDraft().join(" ");
     },
@@ -664,7 +664,7 @@ export function openDrafts(given: Given): OwnDrafts {
       if (isChanged(item)) {
         keep(item);
       }
-      if (isLost()) {
+      if (isDisconnected()) {
         return undefined;
       }
       lastClosed = last;

@@ -378,7 +378,7 @@ test(
     await person.press("This mark");
     await person.sees("The mark is outside of the window.");
     await person.press("Send now");
-    await person.sees("Not read yet");
+    await person.sees("Comments: Unread");
     const { files } = (await ask({ word: "comments", comment: "c1" })).comment;
     const { width, height } = await seePicture(browser, files[1].path);
     assert.deepEqual([width, height], [1280, 720], "no more than the person sees");
@@ -421,7 +421,7 @@ test("a person adds a picture of a mark, of an area and of the page", inBrowser,
   await person.press("Visible page");
   await person.sees("page.png");
   await person.press("Send now");
-  await person.sees("Not read yet");
+  await person.sees("Comments: Unread");
   const ink = await person.look((root) =>
     getComputedStyle(root.host).getPropertyValue("--ink").trim(),
   );

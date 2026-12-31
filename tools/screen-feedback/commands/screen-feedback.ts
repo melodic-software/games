@@ -102,7 +102,7 @@ ${linesOfSettings}
 
 The usual order: open, listen, ack, answer c1 in-progress "Reading the styles", change the page,
 changed, answer c1 done, listen again. The person sees each step, and after ${patienceMinutes} minutes without one that you
-are silent. When you neither work nor listen, they see that no agent is listening.
+are not responding. When you neither work nor listen, they see that you are offline.
 Each answer is one line of JSON. "next" in it is the command that is useful now, ready to run.
 The session belongs to the working copy that you stand in; --store <folder> names another one.
 It ends one minute after its last page was closed.

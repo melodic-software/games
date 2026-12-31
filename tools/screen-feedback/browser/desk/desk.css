@@ -307,23 +307,23 @@
 .presence-more:empty {
   display: none;
 }
-.presence[data-is="lost"] .presence-more {
+.presence[data-is="disconnected"] .presence-more {
   white-space: normal;
 }
-.icon-listens,
+.icon-available,
 .icon-done {
   color: var(--best);
 }
-.presence[data-is="works"] {
+.presence[data-is="working"] {
   color: inherit;
 }
-.icon-works {
+.icon-working {
   color: var(--count);
 }
 .icon-unsent path {
   stroke-dasharray: 2 2.3;
 }
-.presence .icon-works {
+.presence .icon-working {
   animation: turn 1.4s linear infinite;
 }
 @keyframes turn {

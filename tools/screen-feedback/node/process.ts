@@ -137,7 +137,7 @@ const aboutMissing =
   "Nothing on the page fits, or several things do. Name one thing with selector, quote or both, and give the whole list again.";
 const notOnWindows =
   "Programs of Windows, such as one for dictation, may not be able to write into it.";
-const aboutSteps = `The person sees what you do, so say each step in words: answer c1 in-progress "Reading the styles", or working "Running all tests" for what belongs to no single comment. After ${patienceMinutes} minutes without a sign they see that you are silent. When all is answered, listen again: until then they see that no agent is listening.`;
+const aboutSteps = `The person sees what you do, so say each step in words: answer c1 in-progress "Reading the styles", or working "Running all tests" for what belongs to no single comment. After ${patienceMinutes} minutes without a sign they see that you are not responding. When all is answered, listen again: until then they see that you are offline.`;
 
 function nextOf(tell: ReturnType<typeof forAgent>): readonly string[] {
   const mine = tell.unfinished().filter(({ status }) => status !== "question");
