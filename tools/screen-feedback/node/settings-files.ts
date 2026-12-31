@@ -1,10 +1,10 @@
-import { mkdirSync, watch } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, join } from "node:path";
 
 import { NotSet, type SettingsPlace } from "../core/open-settings.ts";
 import { type Given, isRecord, layers, withChanges } from "../core/settings.ts";
 import { themeFiles } from "./theme-files.ts";
+import { watchFolder } from "./watch-folder.ts";
 import { behindLinks, textIn, writeAside } from "./write-aside.ts";
 
 export const folderInRepository = ".screen-feedback";
@@ -73,13 +73,8 @@ export function settingsFiles(workingCopy: string): SettingsFiles {
     watch(changed, cleanUp) {
       for (const layer of layers) {
         const path = paths[layer];
-        mkdirSync(dirname(path), { recursive: true });
-        const watcher = watch(dirname(path), (_kind, name) => {
-          if (name === basename(path)) {
-            changed();
-          }
-        });
-        cleanUp.defer(() => watcher.close());
+        const isWanted = (name: string): boolean => name === basename(path);
+        watchFolder({ folder: dirname(path), isWanted, changed }, cleanUp);
         themes[layer].watch(changed, cleanUp);
       }
     },

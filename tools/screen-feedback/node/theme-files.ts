@@ -1,9 +1,10 @@
-import { existsSync, type FSWatcher, mkdirSync, readdirSync, rmSync, watch } from "node:fs";
-import { basename, dirname, join } from "node:path";
+import { existsSync, mkdirSync, readdirSync, rmSync } from "node:fs";
+import { basename, join } from "node:path";
 
 import { NotSet } from "../core/open-settings.ts";
 import type { Theme } from "../core/ready-made.ts";
 import { fileNameOf, readTheme, textOfTheme } from "../core/theme-file.ts";
+import { watchFolder } from "./watch-folder.ts";
 import { behindLinks, textIn, writeAside } from "./write-aside.ts";
 
 interface ThemeFile {
@@ -15,12 +16,11 @@ interface ThemeFile {
 }
 
 const ending = ".json";
+const isTheme = (name: string): boolean => name.endsWith(ending);
 
 function namesIn(folder: string): string[] {
   try {
-    return readdirSync(folder)
-      .filter((name) => name.endsWith(ending))
-      .sort();
+    return readdirSync(folder).filter(isTheme).sort();
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === "ENOENT") {
       return [];
@@ -123,28 +123,7 @@ export function themeFiles(folder: string) {
       }
     },
     watch(changed: () => void, cleanUp: AsyncDisposableStack): void {
-      let inside: FSWatcher | undefined;
-      function follow(): void {
-        inside?.close();
-        try {
-          inside = watch(folder, changed);
-          inside.on("error", () => inside?.close());
-        } catch {
-          inside = undefined;
-        }
-      }
-      mkdirSync(dirname(folder), { recursive: true });
-      const around = watch(dirname(folder), (_kind, name) => {
-        if (name === basename(folder)) {
-          follow();
-          changed();
-        }
-      });
-      follow();
-      cleanUp.defer(() => {
-        around.close();
-        inside?.close();
-      });
+      watchFolder({ folder, isWanted: isTheme, changed }, cleanUp);
     },
   };
 }

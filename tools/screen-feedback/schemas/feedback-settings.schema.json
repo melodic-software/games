@@ -126,7 +126,7 @@
     "failedRequests": {
       "title": "Failed requests",
       "x-group": "Technical details",
-      "description": "Address, method and status. Never the content.",
+      "description": "URL, method and status, also of errors such as 404. Never the content.",
       "default": true,
       "oneOf": [{ "const": true, "title": "On" }, { "const": false, "title": "Off" }]
     },

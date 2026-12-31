@@ -83,6 +83,28 @@ test("an edit by hand is told at once, also from an editor that puts a new file 
   }
 });
 
+test("a folder that comes, goes or comes again is followed, and none is made to watch it", async (t) => {
+  await using cleanUp = new AsyncDisposableStack();
+  const { files, settings, path } = openIn(t);
+  const folder = dirname(path);
+  rmSync(folder, { recursive: true });
+  const heard = new EventTarget();
+  settings.onChange(() => heard.dispatchEvent(new Event("change")));
+  files.watch(settings.readAgain, cleanUp);
+  assert.deepEqual(readdirSync(dirname(folder)), []);
+  for (const size of [120, 130]) {
+    const came = once(heard, "change", { signal: AbortSignal.timeout(5000) });
+    mkdirSync(folder);
+    writeFileSync(path, JSON.stringify({ textSize: size }));
+    await came;
+    assert.equal(settings.now().now.textSize, size);
+    const went = once(heard, "change", { signal: AbortSignal.timeout(5000) });
+    rmSync(folder, { recursive: true });
+    await went;
+    assert.equal(settings.now().now.textSize, 100);
+  }
+});
+
 test("the line that tells an editor where the rules are is no mistake, and stays", (t) => {
   const rules = "./feedback-settings.schema.json";
   const { settings, path } = openIn(t, (file) =>
@@ -206,8 +228,9 @@ test("themes are heard from folders that appear, go and come again, and none is 
   const { files, settings, write, ofUser, ofRepository } = openThemes(t);
   const heard = new EventTarget();
   settings.onChange(() => heard.dispatchEvent(new Event("change")));
+  rmSync(dirname(ofRepository), { recursive: true });
   files.watch(settings.readAgain, cleanUp);
-  assert.deepEqual([ofUser, ofRepository].map(existsSync), [false, false]);
+  assert.deepEqual([dirname(ofUser), dirname(ofRepository)].map(existsSync), [false, false]);
   const neon = { name: "Neon", values: {} };
   for (const [change, wanted] of [
     [() => write("neon.json", neon, ofRepository), ["Neon of repository"]],

@@ -187,7 +187,7 @@ const rowsOf = (
         ...(canHide && { mark: isHidden ? "hidden" : "shown" }),
         ...(unsure !== undefined && { trouble: "unsure" }),
         ...(isGone && { trouble: "gone" }),
-        lacks: lacking(saidByPerson(known).map(latest)),
+        lacks: lacking(saidByPerson(known).map(latest), known.unsent),
       };
     });
 
@@ -198,9 +198,14 @@ const saidByPerson = ({ comment, thread: sent, unsent }: KnownComment): (Comment
   ) ?? []),
   ...unsent.filter(({ motivation }) => motivation === "replying"),
 ];
-function lacking(items: readonly (Comment | Reply)[]): string[] {
+function lacking(items: readonly (Comment | Reply)[], unsent: KnownComment["unsent"]): string[] {
   const missing = [...new Set(items.flatMap((one) => one["sf:missingFiles"] ?? []))];
-  const [why] = items.flatMap(snapshotsOf).flatMap((one) => one["sf:noScreenshot"] ?? []);
+  const [why] = items.flatMap((item) => {
+    const mayStillCome = unsent.some(({ id }) => id === item.id);
+    return snapshotsOf(item)
+      .flatMap((one) => one["sf:noScreenshot"] ?? [])
+      .filter((one) => one !== "unfinished" || !mayStillCome);
+  });
   return [
     ...(missing.length > 0 ? [word("thread.missing", { names: missing.join(", ") })] : []),
     ...(why ? [word(`picture.none.${isLate(why) ? "late" : why}`)] : []),
