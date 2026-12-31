@@ -24,8 +24,13 @@ const isInstalled: Readonly<Record<Kind, boolean>> = {
 export const kinds = Object.keys(start) as Kind[];
 export const whyNot = (kind: Kind): string | false => {
   const { CI, NEEDS_ALL_BROWSERS } = process.env;
-  const isNeeded = NEEDS_ALL_BROWSERS !== undefined || (CI !== undefined && kind === "chromium");
-  return isInstalled[kind] || isNeeded ? false : `Run: npx playwright-core install ${kind}`;
+  if (NEEDS_ALL_BROWSERS !== undefined) {
+    return false;
+  }
+  if (CI !== undefined) {
+    return "The job Check Browsers runs it.";
+  }
+  return isInstalled[kind] ? false : `Run: npx playwright-core install ${kind}`;
 };
 
 const started = new Map<Kind, Promise<Browser>>();

@@ -126,7 +126,7 @@ jobs:
         run: node tools/repository-checks/commands/check.ts --skip-self-tests --only tools --tool-shard "$SHARD/4"
 
   check-browsers:
-    name: Check Firefox and WebKit
+    name: Check Browsers
     needs: [detect-changes]
     if: ${{ !cancelled() && !contains(needs.detect-changes.outputs.results, '"code":"false"') }}
     runs-on: ${{ vars.RUNNER_ROLE_BUILD || 'ubuntu-24.04' }}
@@ -145,13 +145,13 @@ jobs:
           cache: npm
       - name: Install packages
         run: npm ci --ignore-scripts
-      - name: Install Firefox and WebKit with their system libraries
-        run: npx playwright-core install --with-deps firefox webkit
+      - name: Install the browsers with their system libraries
+        run: npx playwright-core install --with-deps --no-shell chromium firefox webkit
       - name: Test pages in these browsers
         working-directory: tools/screen-feedback
         env:
           NEEDS_ALL_BROWSERS: "true"
-        run: node --test --test-name-pattern "in (firefox|webkit)" node/ordinary-browsers.browser.test.ts
+        run: node --test node/ordinary-browsers.browser.test.ts
 
   check-servers:
     name: Check Servers
