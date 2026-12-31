@@ -4,6 +4,8 @@ import { setImmediate } from "node:timers/promises";
 
 import * as fc from "fast-check";
 
+import { hasBody } from "../../core/annotation.ts";
+import type { Edit } from "../../core/edit.ts";
 import { filesOf, snapshotsOf } from "../../core/files.ts";
 import { comment, id, snapshot, target } from "../../core/fixtures/conversation.ts";
 import { openWithOneTab, windowIn } from "../../core/fixtures/window.ts";
@@ -18,8 +20,12 @@ import { noPictures } from "./fixtures/pictures.ts";
 const runsThatFoundLostFiles = 500;
 const aFile = { name: "a.txt", type: "text/plain", content: new Blob(["a"]) };
 
+interface SessionOfDrafts extends Omit<Partial<DocumentSession>, "keep" | "drop"> {
+  keep(edit: Edit): Promise<void>;
+  drop?(edit: Edit): Promise<void>;
+}
 const draftsOver = (
-  session: Pick<DocumentSession, "keep" | "keepFile" | "send"> & Partial<DocumentSession>,
+  session: SessionOfDrafts & Pick<DocumentSession, "keepFile" | "send">,
   kept: (id: string) => Comment | Reply | undefined = () => undefined,
   pictures = noPictures,
 ) =>
@@ -241,7 +247,10 @@ test("a tool that has handed over its comments saves nothing more, and two windo
   function openWindow() {
     const tab = openTab();
     const shown = windowIn(tab);
-    const kept = (one: string) => shown().unsent.find((item) => item.id === one);
+    const kept = (one: string) =>
+      shown()
+        .unsent.filter(hasBody)
+        .find((item) => item.id === one);
     const hold = (held: unknown): unknown => told.push(held);
     return draftsOver(
       {
@@ -341,7 +350,7 @@ function waitingPictures() {
 }
 function withWaitingPictures(deletion = Promise.resolve()) {
   const { stored, session, kept } = storeOf();
-  const drop: DocumentSession["drop"] = async (edit) => {
+  const drop = async (edit: Edit): Promise<void> => {
     await deletion;
     await session.drop?.(edit);
   };

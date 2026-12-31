@@ -1,9 +1,29 @@
-import { newAnswer, newBatch, newComment, type Some } from "../annotation.ts";
+import choose from "../../schemas/examples/feedback-request.choose.example.json" with {
+  type: "json",
+};
+import {
+  type Item,
+  newAnswer,
+  newBatch,
+  newComment,
+  newRequest,
+  newResponse,
+  type Some,
+} from "../annotation.ts";
 import { type NewCallout, newCallout } from "../callout.ts";
 import type { Mark } from "../compose.ts";
 import type { NumberedComment } from "../contracts.ts";
 import type { Details } from "../details.ts";
-import type { Comment, Fact, Reply, Snapshot, Target } from "../generated/feedback-log.ts";
+import type {
+  Comment,
+  Fact,
+  FeedbackRequest,
+  Reply,
+  Response,
+  Snapshot,
+  Target,
+} from "../generated/feedback-log.ts";
+import type { AnswerToRequest } from "../response.ts";
 import type { Selectors } from "../selectors.ts";
 
 export const page = "https://example.org/parcels";
@@ -50,9 +70,24 @@ export const reply = (number: number, about: number, more: Partial<Reply> = {}):
   body: [{ type: "TextualBody", purpose: "replying", value: "Which one?" }],
   ...more,
 });
+export const cards = choose as unknown as FeedbackRequest;
+export const requested = (minute: number, own = cards.id, where = page): Fact => ({
+  type: "requested",
+  request: { ...newRequest(where, { ...cards, id: own }, at(minute)), id: id(minute) },
+});
+export const response = (
+  number: number,
+  about: number,
+  answers: readonly AnswerToRequest[],
+  more: Partial<Response> & { readonly isFinished?: boolean } = {},
+): Response => {
+  const { isFinished = false, ...others } = more;
+  const start = newResponse(id(about), { isFinished, answers: [...answers] });
+  return { ...start, id: id(number), created: at(0), ...others };
+};
 export const withdrawn = { modified: at(9), "sf:status": "withdrawn" } as const;
 
-export const sent = (minute: number, ...items: Some<Comment | Reply>): Fact => ({
+export const sent = (minute: number, ...items: Some<Item>): Fact => ({
   type: "sent",
   batch: { ...newBatch(items, at(minute)), id: id(minute) },
 });

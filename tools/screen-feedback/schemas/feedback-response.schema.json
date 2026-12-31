@@ -1,0 +1,106 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "FeedbackResponse",
+  "description": "What a person answers to a feedback request.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["isFinished", "answers"],
+  "properties": {
+    "isFinished": {
+      "type": "boolean",
+      "description": "The person is through with the request. The newest response says it for all."
+    },
+    "answers": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/answerToRequest" },
+      "description": "Only what is new. For each question and each value the newest response wins."
+    }
+  },
+  "$defs": {
+    "answerToRequest": {
+      "oneOf": [
+        { "$ref": "#/$defs/answeredAsk" },
+        { "$ref": "#/$defs/skippedAsk" },
+        { "$ref": "#/$defs/tunedValues" },
+        { "$ref": "#/$defs/skippedValue" }
+      ]
+    },
+    "answeredAsk": {
+      "type": "object",
+      "description": "Has at least one of answer, words and comments.",
+      "additionalProperties": false,
+      "required": ["ask"],
+      "minProperties": 2,
+      "properties": {
+        "ask": { "$ref": "feedback-request.schema.json#/$defs/id" },
+        "answer": {
+          "oneOf": [
+            { "type": "string", "pattern": "\\S" },
+            { "type": "number" },
+            {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": { "type": "string", "pattern": "\\S" }
+            }
+          ],
+          "description": "Ids of options, a number, or what the person wrote."
+        },
+        "words": {
+          "type": "string",
+          "pattern": "\\S",
+          "description": "What the person adds in own words."
+        },
+        "comments": { "$ref": "#/$defs/commentsForAsk" }
+      }
+    },
+    "skippedAsk": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ask", "isSkipped"],
+      "properties": {
+        "ask": { "$ref": "feedback-request.schema.json#/$defs/id" },
+        "isSkipped": { "const": true },
+        "comments": { "$ref": "#/$defs/commentsForAsk" }
+      }
+    },
+    "commentsForAsk": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": { "$ref": "feedback-log.schema.json#/$defs/iri" },
+      "description": "Ids of the comments that were made for the question."
+    },
+    "tunedValues": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["tuned"],
+      "properties": {
+        "tuned": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/tunedValue" }
+        }
+      }
+    },
+    "tunedValue": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["value", "from", "to"],
+      "properties": {
+        "value": { "$ref": "feedback-request.schema.json#/$defs/valueId" },
+        "from": { "$ref": "feedback-request.schema.json#/$defs/setting" },
+        "to": { "$ref": "feedback-request.schema.json#/$defs/setting" }
+      }
+    },
+    "skippedValue": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["value", "isSkipped"],
+      "properties": {
+        "value": { "$ref": "feedback-request.schema.json#/$defs/valueId" },
+        "isSkipped": { "const": true }
+      }
+    }
+  }
+}

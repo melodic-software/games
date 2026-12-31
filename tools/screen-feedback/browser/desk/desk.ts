@@ -1,6 +1,6 @@
 import { newIdAlsoOnPlainHttp, newReply } from "../../core/annotation.ts";
 import { originOf } from "../../core/compose.ts";
-import type { FrameMark, MovedMark, SessionState } from "../../core/contracts.ts";
+import type { FrameMark, MovedMark } from "../../core/contracts.ts";
 import { contentOf } from "../../core/edit.ts";
 import type { Comment } from "../../core/generated/feedback-log.ts";
 import { newestSent, threadIdOf } from "../../core/log.ts";
@@ -62,7 +62,7 @@ export function openDesk({
         isOn: boolean;
       }
     | undefined;
-  const kept = (id: string): SessionState["unsent"][number] | undefined =>
+  const kept = (id: string): View["unsent"][number] | undefined =>
     view?.unsent.find((item) => item.id === id);
 
   function explain(error: unknown): string {
