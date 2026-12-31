@@ -522,6 +522,20 @@ describe("the command secret provider: a tree it cannot reach", () => {
     assert.equal(outcome.child.directKills.length, 1);
   });
 
+  it("CMD-UNCLEAN win32: a direct kill that throws still ends hard with the streams destroyed", async () => {
+    const h = harness({
+      platform: "win32",
+      behave: (child) => {
+        child.kill = () => {
+          throw Object.assign(new Error("kill EPERM"), { code: "EPERM" });
+        };
+      },
+      taskkillError: Object.assign(new Error("taskkill exited 128"), { code: 128 }),
+    });
+    assertUnclean(await timeOut(h));
+    assert.equal(h.execs.length, 1);
+  });
+
   it("CMD-UNCLEAN win32: with no SystemRoot to find taskkill, the call ends hard with the streams destroyed", async () => {
     const h = harness({
       platform: "win32",

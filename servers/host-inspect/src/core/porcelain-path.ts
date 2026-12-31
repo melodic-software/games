@@ -22,7 +22,7 @@ const OCTAL_RADIX = 8;
 const UTF8_ENCODER = new TextEncoder();
 const UTF8_DECODER = new TextDecoder("utf-8");
 
-// Why: Git C-quotes non-ASCII bytes as octal UTF-8 byte sequences, not UTF-16 code units.
+// https://git-scm.com/docs/git-config#Documentation/git-config.txt-corequotePath
 function unquoteGitPath(path: string): string {
   if (path.length < 2 || !path.startsWith('"') || !path.endsWith('"')) {
     return path;

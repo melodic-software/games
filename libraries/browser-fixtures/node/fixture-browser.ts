@@ -74,7 +74,6 @@ export async function onScreen(folder: string) {
     }
     const viewport = { width, height };
     const tab = await (await browser).newPage({ viewport, reducedMotion: "reduce" });
-    // Why: concurrent tests share a browser, so page errors must fail only the test that opened the tab.
     const errors: Error[] = [];
     tab.on("pageerror", (error) => errors.push(error));
     test.after(async () => {

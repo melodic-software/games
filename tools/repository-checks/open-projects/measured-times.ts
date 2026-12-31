@@ -7,7 +7,6 @@ import { askGit } from "../run.ts";
 /** How many milliseconds each part took when it last passed, by its folder. */
 export type Times = Readonly<Record<string, number>>;
 
-// Why: a new worktree is made for each change, so the times lie where all worktrees of a clone find them.
 const fileOf = (root: string): string =>
   join(
     askGit(root, "rev-parse", "--path-format=absolute", "--git-common-dir").trim(),
@@ -34,7 +33,7 @@ export function keepTimes(root: string, measured: Times): void {
     writeFileSync(next, JSON.stringify({ ...readTimes(root), ...measured }, undefined, 2));
     renameSync(next, path);
   } catch {
-    // Why: some sandboxes forbid writing into .git, and that says nothing about the code.
+    return;
   }
 }
 

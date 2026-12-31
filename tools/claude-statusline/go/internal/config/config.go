@@ -154,7 +154,6 @@ func Load(path string) Config {
 	return MergeJSON(cfg, raw)
 }
 
-// Why: settings that cannot be read may contain an opt-out.
 func withoutIdentity(cfg Config) Config {
 	cfg.Identity.Enabled = false
 	return cfg
@@ -166,7 +165,6 @@ func MergeJSON(base Config, raw []byte) Config {
 		return withoutIdentity(base)
 	}
 	var ov rawConfig
-	// Why: one setting of the wrong type must not discard the others.
 	for name, value := range settings {
 		one, err := json.Marshal(map[string]json.RawMessage{name: value})
 		if err != nil {
@@ -311,7 +309,6 @@ type rawIdentity struct {
 	ShowExtraUsage *consent `json:"showExtraUsage"`
 }
 
-// Why: a value of the wrong type must not show or store account data.
 type consent bool
 
 func (c *consent) UnmarshalJSON(raw []byte) error {
