@@ -19,7 +19,7 @@ import { onTheWayIn, partedIn } from "./storage/on-the-way.ts";
 import { placeOf } from "./storage/what-waits.ts";
 import { withFallback } from "./storage/with-fallback.ts";
 import { word } from "./strings.ts";
-import type { WasPassword } from "./surface/shown-passwords.ts";
+import type { WasPassword } from "./surface/private.ts";
 import type { Tag } from "./tag.ts";
 
 interface Wish {

@@ -9,7 +9,8 @@ import { isShortcut } from "./shortcut.ts";
 import { localSettings } from "./storage/local-settings.ts";
 import { doesAnyWait, placeOf } from "./storage/what-waits.ts";
 import { word } from "./strings.ts";
-import { type WasPassword, watchPasswords } from "./surface/shown-passwords.ts";
+import type { WasPassword } from "./surface/private.ts";
+import { watchPasswords } from "./surface/shown-passwords.ts";
 import { readTag, type Tag } from "./tag.ts";
 
 declare const TOOL: string;

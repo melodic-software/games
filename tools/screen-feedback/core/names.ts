@@ -1,4 +1,4 @@
-import type { NumberedComment } from "./contracts.ts";
+import type { NumberedComment } from "./stored.ts";
 
 export interface Name {
   readonly key: string;

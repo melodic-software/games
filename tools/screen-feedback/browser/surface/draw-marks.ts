@@ -8,9 +8,9 @@ import { follow } from "./follow.ts";
 import { goTo } from "./go-to.ts";
 import { type Handled, openHandles } from "./handles.ts";
 import { type Line, line } from "./line.ts";
-import { type Look, lookAt, type Marked, pinOf, rectAround, whereIs } from "./look-at.ts";
+import { type Look, lookAt, type Marked, pinOf, whereIs } from "./look-at.ts";
 import type { Finder } from "./resolve.ts";
-import { seenBoxOf } from "./things.ts";
+import { rectAround, seenBoxOf } from "./things.ts";
 
 export interface Mark extends Marked {
   readonly numbered?: { readonly number: number; readonly comment: string };

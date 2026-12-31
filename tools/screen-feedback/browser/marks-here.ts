@@ -1,10 +1,10 @@
 import { pageAt } from "../core/address.ts";
 import { originOf } from "../core/compose.ts";
+import type { FramesAround } from "../core/frames.ts";
 import type { Callout, Comment, Target } from "../core/generated/feedback-log.ts";
 import { threadIdOf } from "../core/log.ts";
 import { ownKindOf } from "../core/own-targets.ts";
 import { readSelectors } from "../core/selectors.ts";
-import type { FramesAround } from "../core/wire.ts";
 import type { View } from "./slice.ts";
 import { addressHere, isHere } from "./surface/describe.ts";
 import { calloutMark, type Mark } from "./surface/draw-marks.ts";

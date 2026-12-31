@@ -5,11 +5,10 @@ import { act as actForPerson, type Found, outcomeOf } from "../core/asked.ts";
 import type { NewCallout } from "../core/callout.ts";
 import type { Mark } from "../core/compose.ts";
 import type { PersonSession, Placed } from "../core/contracts.ts";
+import type { FrameHere, FramesAround } from "../core/frames.ts";
 import type { Selectors } from "../core/selectors.ts";
 import {
   type Described,
-  type FrameHere,
-  type FramesAround,
   type FromDocument,
   type MadeHere,
   nameOfTool,

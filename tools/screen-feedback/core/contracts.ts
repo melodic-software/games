@@ -2,23 +2,15 @@ import type { NewAnswer, Some } from "./annotation.ts";
 import type { NewCallout } from "./callout.ts";
 import type { Gesture, Mark } from "./compose.ts";
 import type { Edit } from "./edit.ts";
+import type { FrameHere } from "./frames.ts";
 import type { Callout, Comment, Fact, Reply } from "./generated/feedback-log.ts";
 import type { PageStyle } from "./page-colors.ts";
 import type { WaitingBatch } from "./query.ts";
 import type { Happened, Recent } from "./recent.ts";
 import type { Settings } from "./settings.ts";
 import type { Box, Size } from "./shapes.ts";
-import type { FrameHere } from "./wire.ts";
+import type { NumberedComment, Stored } from "./stored.ts";
 
-export interface NumberedComment {
-  readonly comment: string;
-  readonly page: string;
-}
-export interface Stored {
-  readonly facts: readonly Fact[];
-  readonly unsent: readonly (Comment | Reply)[];
-  readonly numberedComments: readonly NumberedComment[];
-}
 export interface Sharing {
   turn<Result>(act: (news: Stored | undefined) => Promise<Result>): Promise<Result>;
   onNews(hear: () => void): void;

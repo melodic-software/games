@@ -3,6 +3,7 @@ import type { FileLimits, PictureLimits } from "@melodic-software/message-compos
 
 import type { MovedMark, Places, Push, SessionState } from "../core/contracts.ts";
 import { type Details, detailsFor } from "../core/details.ts";
+import type { FramesAround } from "../core/frames.ts";
 import type { Comment } from "../core/generated/feedback-log.ts";
 import { emptyState, merge, type State } from "../core/log.ts";
 import type { PageStyle } from "../core/page-colors.ts";
@@ -14,7 +15,6 @@ import { type SettingName, type Values, valuesAtStart } from "../core/settings.t
 import {
   type Described,
   type DocumentSession,
-  type FramesAround,
   type LeftBehind,
   nameOfTool,
   type ToolInPage,

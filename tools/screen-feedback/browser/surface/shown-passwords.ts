@@ -1,6 +1,4 @@
-import { rootsIn } from "./private.ts";
-
-export type WasPassword = (field: Element) => boolean;
+import { rootsIn, type WasPassword } from "./private.ts";
 
 const namesOf = ({ id, attributes }: Element): readonly string[] =>
   [id, attributes.getNamedItem("name")?.value ?? ""].filter(Boolean);

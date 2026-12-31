@@ -1,8 +1,9 @@
 import { type DBSchema, type IDBPTransaction, openDB } from "idb";
 
-import type { NumberedComment, Storage, Stored } from "../../core/contracts.ts";
+import type { Storage } from "../../core/contracts.ts";
 import { wholeOf } from "../../core/files.ts";
 import type { Comment, Fact, Reply } from "../../core/generated/feedback-log.ts";
+import type { NumberedComment, Stored } from "../../core/stored.ts";
 
 interface Rows extends DBSchema {
   readonly facts: { readonly key: number; readonly value: Fact };
