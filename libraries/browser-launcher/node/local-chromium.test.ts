@@ -35,7 +35,7 @@ if (!findNewestChromium()?.startsWith(${JSON.stringify(folder)})) {
 }
 await using cleanUp = new AsyncDisposableStack();
 await ${start}.catch(() => undefined);`;
-    // Why: Playwright reads the folder of its browsers once, when it is loaded.
+    // https://github.com/microsoft/playwright/blob/v1.66.1/packages/playwright-core/src/server/registry/index.ts#L397-L400
     const { stderr } = spawnSync(process.execPath, ["--input-type=module", "--eval", script], {
       env: { ...environmentWithoutWindows, PLAYWRIGHT_BROWSERS_PATH: folder },
       encoding: "utf8",

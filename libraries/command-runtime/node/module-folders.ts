@@ -13,7 +13,6 @@ function manifestOf(root: string): Manifest {
   return existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : {};
 }
 
-// Why: a repository already tells npm where its modules lie, so it need not say it twice.
 export function moduleFolders(root: string): string {
   const { workspaces = [] } = manifestOf(root);
   const named = "packages" in workspaces ? (workspaces.packages ?? []) : workspaces;
@@ -21,7 +20,6 @@ export function moduleFolders(root: string): string {
   return `{${[...new Set([...usual, ...wanted])].join(",")}}`;
 }
 
-// Why: a schema may name another one by its web address, but the copy that is checked out counts.
 export function webAddressOf(root: string): string | undefined {
   const { repository = "" } = manifestOf(root);
   const place = typeof repository === "string" ? repository : (repository.url ?? "");

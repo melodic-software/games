@@ -166,6 +166,18 @@ func TestLoadReadsTheExampleOfTheSchema(t *testing.T) {
 	}
 }
 
+func TestSettingsThatCannotBeReadTurnIdentityOff(t *testing.T) {
+	tooLarge := filepath.Join(t.TempDir(), "config.json")
+	if err := os.WriteFile(tooLarge, make([]byte, maxConfigBytes+1), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range []string{t.TempDir(), tooLarge} {
+		if Load(path).Identity.Enabled {
+			t.Errorf("identity stayed on with the unreadable settings %s", path)
+		}
+	}
+}
+
 func TestOneWrongSettingKeepsTheOthers(t *testing.T) {
 	got := MergeJSON(Default(), []byte(`{"padding": "2", "barWidth": {"narrow": 1.5}, "stateDirectory": "/srv/state", "hiddenSegments": ["vim"]}`))
 	want := Default()
