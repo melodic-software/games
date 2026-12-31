@@ -87,6 +87,9 @@ export function folderStorage(path: string): FolderStorage {
         throw error;
       }
     },
+    async clearLog() {
+      database.exec("DELETE FROM facts");
+    },
     async keep(item) {
       keepItem.run(item.id, JSON.stringify(item));
     },

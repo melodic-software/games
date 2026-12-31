@@ -1,15 +1,9 @@
-import type {
-  FrameMark,
-  FrameStyle,
-  MovedMark,
-  PersonSession,
-  Places,
-  Push,
-  Writing,
-} from "./contracts.ts";
-import type { Comment, Reply, Target } from "./generated/feedback-log.ts";
+import type { FrameMark, FrameStyle, MovedMark, PersonSession, Places, Push } from "./contracts.ts";
+import type { Edit } from "./edit.ts";
+import type { Target } from "./generated/feedback-log.ts";
 import type { Action } from "./recent.ts";
 import type { Reason } from "./refused.ts";
+import type { Selectors } from "./selectors.ts";
 import type { Size } from "./shapes.ts";
 
 export type FramesAround = Exclude<NonNullable<Target["scope"]>, string>;
@@ -25,18 +19,21 @@ export type Asked =
   | { readonly type: "open"; readonly isLate: boolean }
   | { readonly type: "used" }
   | { readonly type: "check" }
-  | { readonly type: "writing"; readonly writing?: Writing }
+  | { readonly type: "writing"; readonly writing?: Edit }
+  | { readonly type: "unsaved"; readonly unsaved: readonly Edit[] }
   | { readonly type: "tool"; readonly tool?: string }
   | { readonly type: "acted"; readonly action: Action }
+  | { readonly type: "hide"; readonly comments: readonly string[] }
   | { readonly type: "mark"; readonly made: MadeHere }
   | { readonly type: "moved"; readonly moved: MovedHere }
   | { readonly type: "frame-moved" }
   | { readonly type: "style"; readonly shown: FrameStyle }
   | { readonly type: "places"; readonly places: Places }
   | { readonly type: "go-to"; readonly target: string }
+  | { readonly type: "open-comment"; readonly comment: string }
   | { readonly type: "set"; readonly name: string; readonly value?: unknown }
-  | { readonly type: "keep"; readonly item: Comment | Reply }
-  | { readonly type: "drop"; readonly id: string }
+  | { readonly type: "keep"; readonly edit: Edit }
+  | { readonly type: "drop"; readonly edit: Edit }
   | {
       readonly type: "keep-file";
       readonly id: string;
@@ -46,7 +43,9 @@ export type Asked =
   | { readonly type: "read-file"; readonly id: string }
   | { readonly type: "zoom" }
   | { readonly type: "picture"; readonly withMarks: boolean }
-  | { readonly type: "send"; readonly ids: readonly string[] };
+  | { readonly type: "send"; readonly ids: readonly string[] }
+  | { readonly type: "withdraw"; readonly id: string }
+  | { readonly type: "clear" };
 export type FromDocument = Asked & { readonly request: string };
 
 export type Outcome =
@@ -73,7 +72,10 @@ export interface Names {
   readonly world: string;
 }
 export interface DocumentSession
-  extends Omit<PersonSession, "tellHappened" | "passMark" | "passMoved" | "keepFile" | "readFile"> {
+  extends Omit<
+    PersonSession,
+    "tellHappened" | "passMark" | "passMoved" | "loaded" | "keepFile" | "readFile"
+  > {
   tellAction(action: Action): void;
   passMark(made: MadeHere): void;
   used(): void;
@@ -89,14 +91,18 @@ export interface UnstoredFile {
   readonly content: Blob | Promise<Blob>;
 }
 
+export type Described = readonly (Selectors | null)[];
+
 export interface LeftBehind {
-  readonly unsaved: readonly (Comment | Reply)[];
-  readonly writing?: Writing;
+  readonly unsaved: readonly Edit[];
+  readonly writing?: Edit;
   readonly unstored: ReadonlyMap<string, UnstoredFile>;
 }
 export interface ToolInPage {
   leave(): LeftBehind | undefined;
   describeFrame(element: Element): FrameHere;
+  elementAt(selector: string): Element | null;
+  describeThings(all: readonly Selectors[], patience: number): Promise<Described>;
   isHere(): boolean;
   contentOf(id: string): Blob | undefined;
   typedNow(): string[];

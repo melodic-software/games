@@ -27,10 +27,10 @@ test("what an older version asked for does not count for the newer one in the sa
       framed: () => undefined,
     });
 
-  void versionOf(1).keep(newReply("older"));
+  void versionOf(1).keep({ item: newReply("older") });
   let isKept = false;
   const kept = versionOf(2)
-    .keep(newReply("newer"))
+    .keep({ item: newReply("newer") })
     .then(() => {
       isKept = true;
     });

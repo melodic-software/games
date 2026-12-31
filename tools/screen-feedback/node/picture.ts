@@ -10,14 +10,22 @@ interface Hiding {
   hide(withMarks: boolean): Promise<boolean>;
   show(): Promise<boolean>;
 }
+interface Wanted {
+  readonly protocol: Protocol;
+  readonly withMarks: boolean;
+}
+interface Waiting extends Wanted {
+  readonly taken: Promise<string>;
+}
 
 export function openCamera({ findClosedRoots, hide, show }: Hiding) {
   let lastTaken: Promise<unknown> = Promise.resolve();
+  let waiting: Waiting | undefined;
 
   async function takeAfter(
     before: Promise<unknown>,
-    protocol: Protocol,
-    withMarks: boolean,
+    { protocol, withMarks }: Wanted,
+    begun: () => void,
   ): Promise<string> {
     const limit = AbortSignal.timeout(patienceMilliseconds);
     const isOver = new Promise<typeof tooLate>((resolve) => {
@@ -37,6 +45,7 @@ export function openCamera({ findClosedRoots, hide, show }: Hiding) {
       "waiting",
       before.then(() => true),
     );
+    begun();
     const isFound = isMyTurn && (await inTime("finding", findClosedRoots()));
     const isHidden = isFound && (await inTime("hiding", hide(withMarks)));
     const picture =
@@ -62,7 +71,14 @@ export function openCamera({ findClosedRoots, hide, show }: Hiding) {
   }
   return {
     take(protocol: Protocol, withMarks: boolean): Promise<string> {
-      const taken = takeAfter(lastTaken, protocol, withMarks);
+      if (waiting?.protocol === protocol && waiting.withMarks === withMarks) {
+        return waiting.taken;
+      }
+      const taken = takeAfter(lastTaken, { protocol, withMarks }, () => {
+        waiting = waiting === mine ? undefined : waiting;
+      });
+      const mine = { protocol, withMarks, taken };
+      waiting = mine;
       lastTaken = taken.catch(() => undefined);
       return taken;
     },

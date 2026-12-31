@@ -6,6 +6,7 @@ import type { Page } from "playwright-core";
 
 import { type Loop, openLoop } from "./fixtures/loop.ts";
 import { type Person, personAt } from "./fixtures/person.ts";
+import { byMouse, nowhere } from "./fixtures/ways.ts";
 
 const inBrowser = {
   skip: findNewestChromium() ? false : "Run: npx playwright-core install chromium",
@@ -156,8 +157,13 @@ suite("technical details", { concurrency: 4 }, () => {
     await add(
       page,
       `<label id="late"><input type="checkbox" id="is-late"> Late</label>
-      <p id="north">North</p><p id="south">South</p>`,
+      <p id="north">North</p><p id="south">South</p>
+      <div><button id="filter">Filter</button><ul><li id="order">Order 7 <button id="remove" aria-label="Remove">×</button></li></ul></div>
+      <button id="long" aria-label="All orders">${"Packed. ".repeat(12)}</button><div id="all">${"Packed. ".repeat(12)}</div>`,
     );
+    for (const selector of ["#filter", "#remove", "#order", "#long", "#all"]) {
+      await page.click(selector, { position: { x: 3, y: 3 } });
+    }
     await page.click("#late", { position: { x: 30, y: 8 } });
     const [from, to] = [
       await page.locator("#north").boundingBox(),
@@ -180,6 +186,11 @@ suite("technical details", { concurrency: 4 }, () => {
       'clicked #save, "[Save]", in the frame #design',
       'typed in #note, input "Note", in the frame #design',
       "page error: Error: No parcel …",
+      'clicked #filter, "[Filter]"',
+      'clicked #remove, "[×]"',
+      'clicked #order, "[Order 7 ×]"',
+      'clicked #long, button "All orders"',
+      "clicked #all",
       'clicked #is-late, input "Late"',
       'dragged #north, "[North]" to #south, "[South]"',
       "pressed ArrowRight",
@@ -243,6 +254,40 @@ suite("technical details", { concurrency: 4 }, () => {
       const told = await sent(stage);
       assert.deepEqual(withoutTimes(told), ["opened http://site/page", 'clicked #save, "[Save]"']);
       assert.deepEqual(told.details.leftOut, ["failedRequests"]);
+    },
+  );
+
+  test(
+    "a mark that is changed keeps its details, and Undo brings none back that was left out",
+    inBrowser,
+    async () => {
+      await using cleanUp = new AsyncDisposableStack();
+      const stage = await stageAt(cleanUp, "/page");
+      const { page, person } = stage;
+      await page.click("#save");
+      await person.press("Ellipse");
+      await person.mayMark();
+      await byMouse(
+        page,
+        [
+          { x: 300, y: 300 },
+          { x: 420, y: 380 },
+        ],
+        nowhere,
+      );
+      await person.sees("Add");
+      await person.write("Broken");
+      await person.goToKey("Resize the mark");
+      await page.keyboard.press("ArrowRight");
+      await person.press("Technical details");
+      await person.sees("Clicked Save");
+      await person.press("Leave out: Last actions");
+      await person.seesNoLonger("Clicked Save");
+      await person.press("Undo");
+      await person.goToKey("Comment");
+      const { details } = await sent(stage);
+      assert.deepEqual([details.before, details.leftOut], [[], ["actions"]]);
+      assert.ok(details.browser);
     },
   );
 });

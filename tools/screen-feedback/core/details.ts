@@ -33,8 +33,9 @@ export function detailsFor(joined: Comment | undefined, now: Now): Details {
   };
 }
 
-export function detailsOf(item: Comment | Reply): Details {
-  const all = snapshotsOf(item).map((one) => one["sf:snapshot"]);
+export const detailsOf = (item: Comment | Reply): Details =>
+  detailsIn(snapshotsOf(item).map((one) => one["sf:snapshot"]));
+function detailsIn(all: readonly Details[]): Details {
   const inAll = <Event>(pick: (one: Details) => Event[] | undefined): Event[] | undefined => {
     const found = all.flatMap((one) => pick(one) ?? []);
     return all.some((one) => pick(one)) ? found : undefined;
@@ -51,6 +52,20 @@ export function detailsOf(item: Comment | Reply): Details {
   };
 }
 
+export function withDetailsBefore<Changed extends { id: string; state: Snapshot }>(
+  changed: Changed,
+  { target }: Comment,
+): Changed {
+  const before = target.find(({ id }) => id === changed.id)?.state;
+  if (typeof before !== "object" || target.some(({ state }) => state === before.id)) {
+    return changed;
+  }
+  const { state } = changed;
+  const [was, now] = [before["sf:snapshot"], state["sf:snapshot"]];
+  const snapshot = { ...now, ...detailsIn([was, now]) };
+  return { ...changed, state: { ...state, "sf:snapshot": snapshot } };
+}
+
 function changeSnapshots<Item extends Comment | Reply>(
   item: Item,
   change: (details: Snapshot["sf:snapshot"], id: string) => Snapshot["sf:snapshot"],
@@ -65,7 +80,7 @@ function changeSnapshots<Item extends Comment | Reply>(
                 ...one,
                 state: {
                   ...one.state,
-                  "sf:snapshot": change(one.state["sf:snapshot"], one.state.id),
+                  "sf:snapshot": change(one.state["sf:snapshot"], one.id),
                 },
               }
             : one,
@@ -85,6 +100,12 @@ export function withoutDetail<Item extends Comment | Reply>(
     return others;
   });
   return { item: without, leftOut };
+}
+export function withSameLeftOut(item: Comment, as: Comment): Comment {
+  const known = detailsOf(as);
+  const isLeftOut = (name: DetailName): boolean =>
+    snapshotsOf(as).length > 0 && known[name] === undefined;
+  return detailNames.filter(isLeftOut).reduce((rest, name) => withoutDetail(rest, name).item, item);
 }
 export const withDetail = <Item extends Comment | Reply>(item: Item, leftOut: LeftOut): Item =>
   changeSnapshots(item, (details, id) => ({ ...details, ...leftOut.get(id) }));

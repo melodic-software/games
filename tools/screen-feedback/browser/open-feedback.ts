@@ -5,9 +5,11 @@ import { emptyState, merge, type State } from "../core/log.ts";
 import type { PageStyle } from "../core/page-colors.ts";
 import { knownComments } from "../core/query.ts";
 import { nothingRecent } from "../core/recent.ts";
+import type { Selectors } from "../core/selectors.ts";
 import { shownAfter } from "../core/session-state.ts";
 import { type Values, valuesAtStart } from "../core/settings.ts";
 import {
+  type Described,
   type FramesAround,
   type LeftBehind,
   type Names,
@@ -20,41 +22,57 @@ import { keepFocus } from "./desk/keep-focus.ts";
 import { openPictures } from "./desk/pictures.ts";
 import { openTheme } from "./desk/theme.ts";
 import { buildWall, isStanding, openDoor } from "./desk/wall.ts";
-import { frameOfEditor, frameTo, marksIn } from "./marks-here.ts";
+import { calloutsOf, frameOfEditor, frameTo, marksIn, placesOfCallouts } from "./marks-here.ts";
+import { type CalloutsOnPage, noOwnThings, type OwnThings, openOwnThings } from "./own-things.ts";
 import { pageWorld } from "./places/page-world.ts";
 import { sessionOverDriver } from "./sessions/over-driver.ts";
 import type { PanelSlice, Tool, View } from "./slice.ts";
 import { arrow } from "./slices/arrow/arrow.ts";
+import { openCallouts } from "./slices/callouts/callouts.ts";
+import { ellipse } from "./slices/ellipse/ellipse.ts";
+import { history } from "./slices/history/history.ts";
+import { marks as marksKey } from "./slices/marks/marks.ts";
 import { pause } from "./slices/pause/pause.ts";
 import { pen } from "./slices/pen/pen.ts";
+import { aboutTool } from "./slices/point/about-tool.ts";
 import { point } from "./slices/point/point.ts";
 import { presence } from "./slices/presence/presence.ts";
 import { send } from "./slices/send/send.ts";
 import { settings } from "./slices/settings/settings.ts";
+import { takeBack } from "./slices/take-back/take-back.ts";
 import { thread } from "./slices/thread/thread.ts";
+import { version } from "./slices/version/version.ts";
 import { write } from "./slices/write/write.ts";
 import { watchActions } from "./surface/actions.ts";
 import { browserNow } from "./surface/browser-now.ts";
-import { describeFrame } from "./surface/describe.ts";
+import { describeDrawing, describeFrame, elementAt } from "./surface/describe.ts";
 import { markLayer } from "./surface/draw-marks.ts";
 import { openHiding } from "./surface/hide.ts";
+import { lookAt } from "./surface/look-at.ts";
 import { openMotion } from "./surface/motion.ts";
+import { passMark } from "./surface/pass-mark.ts";
 import { openPointer } from "./surface/pointer.ts";
 import { openFinder } from "./surface/resolve.ts";
 import { watchTyped } from "./surface/typed-now.ts";
+import { untilAll } from "./surface/until-all.ts";
 import { toolKey } from "./tool-key.ts";
 
 declare const NAMES: Names;
 declare const VERSION: number;
 
-const tools: readonly Tool[] = [point, arrow, pen];
+const drawingTools: readonly Tool[] = [point, ellipse, arrow, pen];
+const tools: readonly Tool[] = [...drawingTools, aboutTool];
 const slices: readonly PanelSlice[] = [
   presence,
-  ...tools.map(toolKey),
+  ...drawingTools.map(toolKey),
   pause,
+  marksKey,
+  takeBack,
   settings,
+  version,
   write,
   thread,
+  history,
   send,
 ];
 const isOutermost = window === top;
@@ -68,9 +86,12 @@ function start(before: LeftBehind | undefined): void {
   } catch (error) {
     if (!Reflect.has(globalThis, nameOfTool)) {
       over.abort();
+      const describeThings: ToolInPage["describeThings"] = async (all) => all.map(() => null);
       introduce({
         leave: () => before,
         describeFrame,
+        elementAt,
+        describeThings,
         isHere,
         contentOf: () => undefined,
         typedNow: () => [],
@@ -95,16 +116,42 @@ function stand(before: LeftBehind | undefined, over: AbortController): void {
   });
   const holdWorld = pageWorld(NAMES.world);
   const host = openHost(signal, removed);
-  const finder = openFinder();
-  const pointing = openPointer({ host: host.host, finder, session, tools, signal });
+  let own: OwnThings = noOwnThings;
+  const nodeOfCallout: CalloutsOnPage["nodeOf"] = (id) => callouts?.nodeOf(id);
+  const finder = openFinder((source, selectors) => own.find(source, selectors));
+  const passing = { host: host.host, finder, session };
+  const pictures = openPictures({ session, host: host.host, details: detailsNow, signal });
+  const desk = isOutermost
+    ? openDesk({ ...host, session, pictures, finder, slices, nodeOfCallout })
+    : undefined;
+  const callouts = desk && openCalloutsBeside(desk);
+  if (desk && callouts) {
+    own = openOwnThings({ root: host.root, callouts, unfold: desk.unfold });
+  }
+  const pointing = openPointer({
+    ...passing,
+    own,
+    tools,
+    commentAt: (point) => marks.commentAt(point),
+    signal,
+  });
   const marks = markLayer({
     host: host.host,
     finder,
-    tell: session.passPlaces,
-    moved: isOutermost ? moveEditor : latestOnly(passMoved),
+    tell(told) {
+      callouts?.heard(told);
+      session.passPlaces(told);
+    },
+    changed: ({ id, drawing }) => {
+      const mark = { target: { ...describeDrawing(drawing, host.host), id } };
+      passMark(passing, own.withCovered(mark, drawing.points), { isChange: true });
+    },
+    moved: isOutermost ? movedHere : latestOnly(passMoved),
     frameMoved: session.passFrameMoved,
+    pageChanged: () => callouts?.changed(),
+    numbered: (numbers) => callouts?.numbered(numbers),
+    opened: session.openComment,
   });
-  const pictures = openPictures({ session, host: host.host, details: detailsNow, signal });
   const holdMotion = openMotion(host.host, signal);
   watchActions({ tell: session.tellAction, frames: () => frames, signal });
   let known: Known | undefined;
@@ -118,12 +165,16 @@ function stand(before: LeftBehind | undefined, over: AbortController): void {
   let theme: ReturnType<typeof openTheme> | undefined;
   let style: PageStyle | undefined;
 
-  const desk = isOutermost ? openDesk({ ...host, session, pictures, finder, slices }) : undefined;
-  const letsGo = (event: Event): boolean =>
-    pointing.isDrawing(event) || (desk?.letsGo(event) ?? false);
+  host.root.append(marks.handles.node);
+  function takesFirst(event: KeyboardEvent): boolean {
+    pointing.noteKey(event);
+    return marks.handles.noteKey(event);
+  }
+  const letsGo = (event: Event): boolean => pointing.takes(event) || (desk?.letsGo(event) ?? false);
   const { isLeaving } = buildWall({
     ...host,
     door,
+    takesFirst,
     takesShortcut,
     takesKey,
     takesPointer,
@@ -140,6 +191,27 @@ function stand(before: LeftBehind | undefined, over: AbortController): void {
   function detailsNow(joined: Comment | undefined): Details {
     const recent = known?.sessionState.recent ?? nothingRecent;
     return detailsFor(joined, { settings: settingsNow(), recent, browser: browserNow(zoom) });
+  }
+  function openCalloutsBeside({ panel, editor, mark, placeEditor }: ReturnType<typeof openDesk>) {
+    return openCallouts({
+      host: host.host,
+      panel,
+      editor,
+      comment: ({ target, where }) =>
+        mark({
+          mark: { target },
+          gesture: { isJoining: false },
+          ...where,
+          path: lookAt({ target }, finder, host.host)?.path ?? "",
+          from: { x: 0, y: 0, scale: 1 },
+        }),
+      goTo: session.goTo,
+      moved: () =>
+        queueMicrotask(() => {
+          marks.placeAgain();
+          placeEditor();
+        }),
+    });
   }
   function takesShortcut(event: KeyboardEvent): boolean {
     if (!isShortcut(event, settingsNow())) {
@@ -158,6 +230,9 @@ function stand(before: LeftBehind | undefined, over: AbortController): void {
   function takesKey(event: KeyboardEvent): boolean {
     const { ctrlKey, metaKey, altKey, key } = event;
     const isOn = view?.tool !== undefined;
+    if (isOn && desk?.undoesByKey(event)) {
+      return true;
+    }
     if (!isOn || ctrlKey || metaKey || altKey || key === "Tab" || /^F\d+$/.test(key)) {
       return false;
     }
@@ -183,7 +258,7 @@ function stand(before: LeftBehind | undefined, over: AbortController): void {
     if (desk?.drafts.waitsFor()) {
       desk.stopWaiting();
     } else if (desk?.drafts.now()) {
-      void desk.drafts.close();
+      desk.drafts.dismiss();
     } else {
       session.useTool(undefined);
     }
@@ -196,21 +271,22 @@ function stand(before: LeftBehind | undefined, over: AbortController): void {
       }
     });
   }
-  host.root.prepend(...pointing.nodes, marks.node);
+  host.root.prepend(...pointing.nodes, marks.node, ...(callouts ? [callouts.node] : []));
   host.root.addEventListener("keydown", (event) => {
-    if ((event as KeyboardEvent).key === "Escape" && view?.tool !== undefined) {
+    const isOpen = view?.tool !== undefined || desk?.drafts.now() !== undefined;
+    if ((event as KeyboardEvent).key === "Escape" && isOpen) {
       closeInnermost();
     }
   });
 
-  function show(): void {
+  function show(hasNewCallouts = false): void {
     if (!known || signal.aborted) {
       return;
     }
     const { sessionState, state } = known;
     const isFirst = view === undefined;
-    const { tool: active, numberedComments, ...others } = sessionState;
-    const comments = knownComments({ state, unsent: sessionState.unsent, numberedComments });
+    const { tool: active, ...others } = sessionState;
+    const comments = knownComments({ state, ...others });
     const shown = { ...others, state, comments, places, isLost };
     view = { ...shown, ...(active !== undefined && !isLost && { tool: active }) };
     const mayPause = view.settings.now.pause === "on";
@@ -218,19 +294,23 @@ function stand(before: LeftBehind | undefined, over: AbortController): void {
     holdMotion(mayPause && view.tool !== undefined, isFirst);
     theme?.set(view.settings.now);
     pointing.show(view);
+    marks.node.classList.toggle("marking", view.tool !== undefined);
     desk?.show(view);
     if (isFirst) {
       desk?.resume(view, left);
     }
-    drawMarks();
+    drawMarks(hasNewCallouts);
     hasShown = true;
   }
-  function drawMarks(): void {
+  function drawMarks(hasNewCallouts = false): void {
     if (view && (isOutermost || frames !== undefined)) {
-      marks.show(marksIn(frames, view), frameOfEditor(frames, view));
+      const pointed = placesOfCallouts(view, frames);
+      callouts?.show(calloutsOf(view, frames), hasNewCallouts);
+      marks.show([...marksIn(frames, view), ...pointed], frameOfEditor(frames, view));
     }
   }
-  function moveEditor(all: readonly MovedMark[]): void {
+  function movedHere(all: readonly MovedMark[]): void {
+    callouts?.moved(all);
     for (const one of all) {
       desk?.moved(one);
     }
@@ -241,7 +321,8 @@ function stand(before: LeftBehind | undefined, over: AbortController): void {
   function goTo(target: string): void {
     void marks.goTo(target);
     const targets = [...(view?.comments.values() ?? [])].flatMap(({ comment }) => comment.target);
-    const marked = targets.find(({ id }) => id === target);
+    const pointed = view ? calloutsOf(view, frames).map((one) => one.target[0]) : [];
+    const marked = [...targets, ...pointed].find(({ id }) => id === target);
     const frame = marked && frameTo(marked, frames);
     frame?.scrollIntoView({ block: "nearest", behavior: "instant" });
   }
@@ -269,7 +350,7 @@ function stand(before: LeftBehind | undefined, over: AbortController): void {
         desk?.mark(push.made);
         return;
       case "moved":
-        desk?.moved(push.moved);
+        movedHere([push.moved]);
         return;
       case "happened":
         known &&= knownAfter(known, push);
@@ -279,6 +360,9 @@ function stand(before: LeftBehind | undefined, over: AbortController): void {
         return;
       case "go-to":
         goTo(push.target);
+        return;
+      case "open-comment":
+        desk?.openThread(push.comment);
         return;
       case "style":
         theme?.hearFrame(push.shown);
@@ -291,13 +375,20 @@ function stand(before: LeftBehind | undefined, over: AbortController): void {
         break;
       case "places":
         places = { ...places, ...push.places };
+        callouts?.heard(push.places);
         break;
       default:
         known &&= knownAfter(known, push);
     }
-    show();
+    show(push.type === "fact" && push.fact.type === "explained");
   }
 
+  function describeThings(all: readonly Selectors[], patience: number): Promise<Described> {
+    return untilAll(() => {
+      finder.forgetWords();
+      return all.map((one) => finder.describe(one) ?? null);
+    }, patience);
+  }
   function removed(): void {
     if (isStanding(door)) {
       host.raise();
@@ -331,7 +422,7 @@ function stand(before: LeftBehind | undefined, over: AbortController): void {
       readZoom();
       addEventListener("resize", () => readZoom(), { signal });
     }
-    navigation.addEventListener("currententrychange", show, { signal });
+    navigation.addEventListener("currententrychange", () => show(), { signal });
   }
   function leave(): LeftBehind | undefined {
     const last = hasShown && desk ? desk.drafts.leftBehind() : left;
@@ -342,6 +433,7 @@ function stand(before: LeftBehind | undefined, over: AbortController): void {
     }
     marks.stop();
     desk?.stop();
+    callouts?.stop();
     host.close();
     over.abort();
     return last;
@@ -350,6 +442,8 @@ function stand(before: LeftBehind | undefined, over: AbortController): void {
   introduce({
     leave,
     describeFrame,
+    elementAt,
+    describeThings,
     isHere,
     contentOf: session.contentOf,
     typedNow: watchTyped(signal),
@@ -374,8 +468,18 @@ const knownAfter = (
   push: Exclude<Push, { type: "session-state" }>,
 ): Known => ({
   sessionState: shownAfter(sessionState, push),
-  state: push.type === "fact" ? merge(state, [push.fact]) : state,
+  state: stateAfter(state, push),
 });
+function stateAfter(state: State, push: Push): State {
+  switch (push.type) {
+    case "fact":
+      return merge(state, [push.fact]);
+    case "replaced":
+      return merge(emptyState, push.facts);
+    default:
+      return state;
+  }
+}
 
 function latestOnly<Value>(pass: (value: Value) => Promise<void>): (value: Value) => void {
   let next: { readonly value: Value } | undefined;

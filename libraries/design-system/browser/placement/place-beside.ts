@@ -73,11 +73,13 @@ export function besidePlace({ width, height }: Card, { things, room, gap }: Surr
     cards.reduce((least, card) => (cost(card) < cost(least) ? card : least));
   const beside = cheapest(places);
   const middle = (first.left + first.right - width) / 2;
-  const below = inside(middle, first.bottom + gap);
-  const above = inside(middle, first.top - gap - height);
+  const inItsColumn = things.flatMap(({ top, bottom }) => [
+    inside(middle, bottom + gap),
+    inside(middle, top - gap - height),
+  ]);
   const isAtItsSide = shared(beside.top, beside.bottom, [first.top, first.bottom]) > 0;
   const isFree = coveredBy(beside) === 0;
-  const best = isFree && isAtItsSide ? beside : cheapest([beside, below, above]);
+  const best = isFree && isAtItsSide ? beside : cheapest([beside, ...inItsColumn]);
   return {
     left: best.left,
     top: best.top,

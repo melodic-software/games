@@ -45,7 +45,8 @@
   stroke-width: 3px;
 }
 .mark.done,
-.mark.declined {
+.mark.declined,
+.mark.of-callout {
   display: none;
 }
 .cross {
@@ -83,15 +84,79 @@
 }
 .pin.number {
   position: absolute;
-  translate: -60% -60%;
   background: var(--ink);
   color: var(--on-ink);
   box-shadow: 0 0 0 2px var(--ink-edge);
-  pointer-events: none;
+  pointer-events: auto;
+  cursor: pointer;
+}
+.marking .pin {
+  touch-action: none;
 }
 .pin.number.done {
   background: var(--best);
   color: var(--on-mark);
+}
+.line.outline {
+  pointer-events: auto;
+}
+.outline path {
+  pointer-events: stroke;
+  touch-action: none;
+  cursor: move;
+}
+.line.outline .edge,
+.line.outline .ink {
+  stroke: transparent;
+  stroke-width: 14px;
+}
+.carrying {
+  position: fixed;
+  inset: 0;
+  z-index: 2;
+  touch-action: none;
+}
+.carrying:not([hidden]) ~ div :is(.handle, .outline) {
+  z-index: 3;
+}
+.handle {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  translate: -50% -50%;
+  color: var(--ink);
+  touch-action: none;
+}
+.handle::before {
+  content: "";
+  grid-area: 1 / 1;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  background: var(--ink-edge);
+  box-shadow: 0 0 0 2px var(--ink);
+}
+.handle > .icon {
+  grid-area: 1 / 1;
+  z-index: 1;
+}
+.handle.whole {
+  translate: -50% calc(-100% - 6px);
+  cursor: move;
+}
+.handle.whole::before {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+}
+.handle:is(.top-left, .bottom-right) {
+  cursor: nwse-resize;
+}
+.handle:is(.top-right, .bottom-left) {
+  cursor: nesw-resize;
 }
 .count-badge {
   color: var(--on-count);
@@ -103,6 +168,7 @@
 .desk,
 .editor {
   position: absolute;
+  z-index: 1;
   display: grid;
   gap: var(--space);
   padding: var(--space);
@@ -141,7 +207,8 @@
 .send {
   justify-content: flex-end;
 }
-.desk header {
+.desk header,
+.editor footer {
   flex-wrap: wrap;
 }
 .name {
@@ -217,7 +284,7 @@
 }
 .desk[data-folded] .presence {
   flex: none;
-  max-width: 17em;
+  max-width: min(17em, 100%);
 }
 .presence-says > * {
   text-overflow: ellipsis;
@@ -280,8 +347,15 @@
 }
 .thread-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 2.4em;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: start;
+}
+.thread-row .keys {
+  flex-wrap: nowrap;
+  gap: 0;
+}
+.take-back {
+  display: flex;
 }
 .marks-keys {
   display: flex;
@@ -292,6 +366,14 @@
 }
 .thread:hover {
   box-shadow: var(--edge-line);
+}
+.threads :focus-visible,
+.said :focus-visible {
+  outline-offset: calc(-0.1875 * var(--u));
+}
+.to-answer {
+  justify-self: start;
+  margin: 0 0 var(--space-near) 2.6em;
 }
 .thread-says {
   display: grid;
@@ -386,7 +468,8 @@
   clip-path: inset(50%);
 }
 .editor {
-  width: min(calc(21 * var(--u)), 100vw - 16px);
+  z-index: 2;
+  width: min(calc(23 * var(--u)), 100vw - 16px);
 }
 [data-aside],
 [data-aside] * {
@@ -406,6 +489,8 @@
   }
 }
 .editor h2 {
+  cursor: move;
+  touch-action: none;
   flex: 1;
   min-width: 0;
   overflow: hidden;
@@ -417,54 +502,10 @@
 .editor[data-enter="send"] footer .cap:not(.go) kbd {
   display: none;
 }
-.said {
-  display: grid;
-  gap: var(--space-near);
-  max-height: 30vh;
-  padding: 0;
-  list-style: none;
-  font-size: var(--body);
-  overflow: auto;
-  overflow-wrap: anywhere;
-}
-.said .agent b {
-  margin-right: var(--space-near);
-}
-.writing-field {
-  box-shadow: inset 0 0 0 1px var(--sheet-edge);
-}
-.rewording .writing-field {
-  grid-column: 1 / -1;
-}
-@media (width < 480px) {
-  .desk {
-    right: 0;
-    bottom: 0;
-    left: 0;
-    width: auto;
-    max-height: 60vh;
-    border-radius: var(--round-panel, calc(0.5 * var(--u))) var(--round-panel, calc(0.5 * var(--u)))
-      0 0;
-  }
-  .desk:has(.settings:not([hidden])) {
-    max-height: calc(100vh - 24px);
-  }
-  .desk:has(.settings:not([hidden])) ~ .editor {
-    visibility: hidden;
-  }
-  .desk:has(~ .editor:not([hidden])) :is(.writing-line button, .thread-list) {
-    display: none;
-  }
-  .editor footer {
-    flex-wrap: wrap;
-  }
-}
 .files {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-near);
-}
-.files {
   padding: var(--space-tight) 0 0;
   list-style: none;
 }
@@ -485,10 +526,84 @@
     max-height: 3.2em;
   }
 }
+.said {
+  display: grid;
+  gap: var(--space-near);
+  max-height: 30vh;
+  padding: 0;
+  list-style: none;
+  font-size: var(--body);
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.said b {
+  margin-right: var(--space-near);
+}
+.said li:has(> .keys) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+}
+.said .keys {
+  flex-wrap: nowrap;
+  gap: 0;
+  grid-area: 1 / 2;
+}
+.said .files,
+.said .told {
+  grid-column: 1;
+}
+.writing-field {
+  box-shadow: inset 0 0 0 1px var(--sheet-edge);
+}
+@media (width < 480px) {
+  .desk {
+    right: 0;
+    bottom: 0;
+    left: 0;
+    width: auto;
+    max-height: 60vh;
+    border-radius: var(--round-panel, calc(0.5 * var(--u))) var(--round-panel, calc(0.5 * var(--u)))
+      0 0;
+  }
+  .desk[data-folded] .name {
+    flex-basis: 100%;
+  }
+  .desk:has(~ .editor:not([hidden])) {
+    max-height: 42vh;
+  }
+  .desk:has(.settings:not([hidden])) {
+    max-height: calc(100vh - 24px);
+  }
+  .desk:has(.settings:not([hidden])) ~ .editor {
+    visibility: hidden;
+  }
+  .desk:has(~ .editor:not([hidden])) .writing-line button {
+    display: none;
+  }
+}
 .settings {
   display: grid;
   gap: var(--space-near);
   min-width: 0;
+}
+.version {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-near);
+  font-size: var(--body);
+}
+.version[hidden] {
+  display: none;
+}
+.sure {
+  display: grid;
+  gap: var(--space-near);
+}
+.sure[hidden] {
+  display: none;
 }
 .foldable:has(> .settings:not([hidden])) > :not(.settings) {
   display: none;
@@ -520,4 +635,112 @@
   color: var(--on-paint-soft);
   font-size: var(--small);
   line-height: 1.3;
+}
+.line.on-tool,
+.pin.on-tool {
+  z-index: 1;
+}
+.lines {
+  white-space: pre-line;
+  unicode-bidi: plaintext;
+  overflow-wrap: anywhere;
+}
+.callout {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: grid;
+  gap: var(--space-tight);
+  width: min(calc(17 * var(--u)), 100vw - 16px);
+  padding: var(--space-near) var(--space);
+  border-radius: var(--round-panel, calc(0.5 * var(--u)));
+  box-shadow: var(--afloat);
+  font-size: var(--body);
+  line-height: 1.35;
+  overflow: hidden auto;
+}
+.callout:not([data-shown]) {
+  visibility: hidden;
+}
+.callout-head {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: start;
+}
+.callout-head .quiet {
+  min-height: calc(1.5 * var(--u));
+  padding: 0 var(--space-tight);
+}
+.callout-said {
+  padding: 0 var(--space-tight) 0 var(--space-near);
+}
+.callout-said small {
+  color: var(--on-paint-soft);
+  font-size: var(--small);
+}
+.callout-said .verdict {
+  font-weight: 640;
+}
+.answers,
+.callout-said .see-also,
+.callout-said .basis,
+.callout-trouble {
+  color: var(--on-paint-soft);
+  font-size: var(--small);
+}
+.callout-letter,
+.callout-badge {
+  display: grid;
+  place-content: center;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 0.3em;
+  border-radius: var(--round);
+  background: var(--ink);
+  color: var(--on-ink);
+  font-size: var(--small);
+  font-weight: 760;
+  line-height: 1;
+}
+.callout-letter.is-note,
+.callout-badge.is-note {
+  background: var(--on-ink);
+  color: var(--ink);
+  box-shadow: inset 0 0 0 2px var(--ink);
+}
+.callout-badge {
+  position: absolute;
+  box-shadow: 0 0 0 2px var(--ink-edge);
+  pointer-events: auto;
+}
+.callout-badge[hidden] {
+  display: none;
+}
+.evidence summary {
+  color: var(--on-paint-soft);
+  font-size: var(--small);
+  font-weight: 640;
+  cursor: pointer;
+}
+.evidence ul {
+  display: grid;
+  gap: var(--space-tight);
+  padding: 0;
+  list-style: none;
+}
+.see-also a,
+.evidence a {
+  color: inherit;
+  text-decoration: underline;
+  overflow-wrap: anywhere;
+}
+.callouts-more {
+  position: absolute;
+  box-shadow: var(--afloat);
+}
+.callouts-more.panel:not([disabled]):hover {
+  background: linear-gradient(var(--on-paint-hover), var(--on-paint-hover)), var(--paint);
+}
+.callouts-more[hidden] {
+  display: none;
 }

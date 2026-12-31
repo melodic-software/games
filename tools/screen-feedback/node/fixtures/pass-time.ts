@@ -9,3 +9,5 @@ export async function passTime(page: Page, seconds: number): Promise<void> {
   await driver.send("Emulation.setVirtualTimePolicy", { policy: "advance", budget });
   await isOver;
 }
+export const minutesPass = (page: Page, minutes: number): Promise<void> =>
+  passTime(page, minutes * 60);

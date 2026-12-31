@@ -6,8 +6,11 @@ import {
 import { goOnceReached } from "@melodic-software/browser-launcher/go-once-reached.ts";
 import type { BrowserContext, Page } from "playwright-core";
 
+import type { NewCallout } from "../core/callout.ts";
 import type { PersonSession } from "../core/contracts.ts";
-import { putToolInto, type TabOfPerson } from "./documents.ts";
+import type { Selectors } from "../core/selectors.ts";
+import type { Described } from "../core/wire.ts";
+import { type Lookup, putToolInto, type TabOfPerson } from "./documents.ts";
 import { type Build, makeScripts } from "./scripts.ts";
 
 const patienceMilliseconds = 5000;
@@ -103,6 +106,10 @@ export function windowOfPerson({ build, openTab, changed }: Given) {
     problemOfTool: (): string | undefined => problemOfTool(),
     address: (): string | undefined => lastUsed?.url(),
     isAt: (address: string): boolean => lastUsed?.url() === addressOf(address),
+    frameAt: async (selector: string): Promise<NewCallout["within"]> =>
+      (await (lastUsed && tabs.get(lastUsed)))?.frameAt(selector),
+    thingsAt: async (all: readonly Selectors[], lookup: Lookup): Promise<Described> =>
+      (await (lastUsed && tabs.get(lastUsed)))?.thingsAt(all, lookup) ?? all.map(() => null),
     isLate: (): boolean => lastUsed !== undefined && late.has(lastUsed),
     canJoin: (join: string): boolean => opened === undefined || joined === join,
     async show(given: string, join?: string): Promise<Shown> {
