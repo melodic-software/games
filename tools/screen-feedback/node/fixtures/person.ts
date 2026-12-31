@@ -345,7 +345,7 @@ export async function personAt(page: Page, looksAt: Page | Frame = page): Promis
         `${name} is up`,
         ({ root, read }, wanted) =>
           [...root.querySelectorAll('[aria-pressed="false"]')].some((one) =>
-            read(one).includes(wanted),
+            (one.ariaLabel ?? read(one)).includes(wanted),
           ),
         name,
       ),

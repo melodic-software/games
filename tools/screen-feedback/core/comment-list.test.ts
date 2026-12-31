@@ -6,8 +6,9 @@ import * as fc from "fast-check";
 import type { Some } from "./annotation.ts";
 import {
   type CommentGroup,
-  commentList,
+  countsOf,
   type FilterName,
+  groupsOf,
   neighborsOf,
   type SortingName,
   type Wanted,
@@ -47,9 +48,9 @@ const numberOf = ({ comment: { id: own } }: KnownComment): number => Number(own.
 const shownIn = (groups: readonly CommentGroup[]): number[] =>
   groups.flatMap(({ comments }) => comments.map(numberOf));
 const listed = (all: readonly KnownComment[], wanted: Partial<Wanted>): number[] =>
-  shownIn(commentList(all, nameOf, { ...everything, ...wanted }).groups);
+  shownIn(groupsOf(all, nameOf, { ...everything, ...wanted }));
 const grouped = (all: readonly KnownComment[]) =>
-  commentList(all, nameOf, { ...everything, sorting: "agent" }).groups.map((group) => [
+  groupsOf(all, nameOf, { ...everything, sorting: "agent" }).map((group) => [
     group.name,
     shownIn([group]),
   ]);
@@ -122,12 +123,11 @@ const placesOf = (all: readonly Kind[], wanted: readonly Kind[]): number[] =>
 
 test("filter, sorting and groups lose no comment and show none twice", async () => {
   const kindsIn: Readonly<Record<FilterName, readonly Kind[]>> = {
-    question: ["question"],
     open: openKinds,
     done: finishedKinds,
     all: kinds,
   };
-  const filter = fc.constantFrom<FilterName[]>("question", "open", "done", "all");
+  const filter = fc.constantFrom<FilterName[]>("open", "done", "all");
   await fc.assert(
     fc.property(conversations, filter, sorting, ({ all, comments }, wanted, order) => {
       const shown = listed(comments, { filter: wanted, sorting: order });
@@ -137,14 +137,12 @@ test("filter, sorting and groups lose no comment and show none twice", async () 
   );
 });
 
-test("counts are over all comments, whatever is searched, filtered or sorted", async () => {
+test("counts are over all comments, and a search for nothing that is there leaves none", async () => {
   await fc.assert(
     fc.property(conversations, sorting, ({ all, comments }, order) => {
-      const wanted = { filter: "question", search: "nowhere", sorting: order } as const;
-      const { counts, groups } = commentList(comments, nameOf, wanted);
-      assert.deepEqual(shownIn(groups), []);
-      assert.deepEqual(counts, {
-        question: placesOf(all, ["question"]).length,
+      const wanted = { filter: "all", search: "nowhere", sorting: order } as const;
+      assert.deepEqual(shownIn(groupsOf(comments, nameOf, wanted)), []);
+      assert.deepEqual(countsOf(comments), {
         open: placesOf(all, openKinds).length,
         done: placesOf(all, finishedKinds).length,
         all: all.length,
@@ -187,7 +185,7 @@ test("a search finds names, everybody's words, unsent words and names of files",
 test("without groups there is one group without a name, also when nothing is found", () => {
   const all = conversationsOf(["sent", "read"]);
   const groupsFor = (wanted: Partial<Wanted>) =>
-    commentList(all, nameOf, { ...everything, ...wanted }).groups;
+    groupsOf(all, nameOf, { ...everything, ...wanted });
   assert.deepEqual(groupsFor({}), [{ comments: all }]);
   assert.deepEqual(groupsFor({ search: "nowhere", sorting: "newest" }), [{ comments: [] }]);
   assert.deepEqual(groupsFor({ search: "nowhere", sorting: "agent" }), []);
@@ -260,7 +258,7 @@ test("in a group comes first what the person sent something for the longest ago"
 });
 
 const besides = (all: readonly KnownComment[], opened: number, wanted: Partial<Wanted> = {}) => {
-  const { groups } = commentList(all, nameOf, { ...everything, ...wanted });
+  const groups = groupsOf(all, nameOf, { ...everything, ...wanted });
   const { next, previous } = neighborsOf(groups, id(opened));
   return [previous, next].map((one) => one && numberOf(one));
 };

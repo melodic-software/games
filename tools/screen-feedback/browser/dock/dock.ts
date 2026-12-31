@@ -44,11 +44,16 @@ const pointOf = ({ clientX, clientY }: PointerEvent): Point => ({ x: clientX, y:
 const between = (from: Point, to: Point): Point => ({ x: to.x - from.x, y: to.y - from.y });
 
 type DockedPlace = Exclude<Place, "loose">;
+interface Dressed {
+  readonly place: Place;
+  readonly isFolded: boolean;
+  readonly isAtFoot: boolean;
+}
 interface Dockable {
   readonly node: HTMLElement;
   readonly handle: HTMLElement;
   readonly keep: (change: WindowPlacement) => void;
-  readonly dressed: (now: { readonly place: Place; readonly isFolded: boolean }) => void;
+  readonly dressed: (now: Dressed) => void;
 }
 interface Hold {
   readonly hand: Point;
@@ -74,10 +79,17 @@ export function openDock({ node, handle, keep, dressed }: Dockable) {
   let passing: WindowPlacement = {};
   let given = "";
   let hold: Hold | undefined;
+  let isUnfoldedForNow = false;
 
   const now = (): WindowPlacement => ({ ...kept, ...passing });
   const placeNow = (): Place => now().place ?? start;
-  const isFolded = (): boolean => now().isFolded ?? isNarrowAtStart;
+  const isFolded = (): boolean => !isUnfoldedForNow && (now().isFolded ?? isNarrowAtStart);
+  function unfoldForNow(isWanted: boolean): void {
+    if (isWanted ? isFolded() : isUnfoldedForNow) {
+      isUnfoldedForNow = isWanted;
+      dress();
+    }
+  }
   const formNow = (): Form => (isSheet() ? "sheet" : placeNow());
   const roomNow = (): Box => boxOf(signs);
 
@@ -101,10 +113,13 @@ export function openDock({ node, handle, keep, dressed }: Dockable) {
     wear(node, now());
     node.toggleAttribute("data-folded", isFolded());
     node.style.setProperty("--own-height", `${node.offsetHeight}px`);
-    dressed({ place: placeNow(), isFolded: isFolded() });
+    const place = placeNow();
+    const isAtFoot = isSheet() || place.startsWith("bottom");
+    dressed({ place, isFolded: isFolded(), isAtFoot });
   }
   function put(change: WindowPlacement): void {
     kept = { ...kept, ...change };
+    isUnfoldedForNow &&= change.isFolded === undefined;
     passing = {};
     dress();
     keep(change);
@@ -273,12 +288,7 @@ export function openDock({ node, handle, keep, dressed }: Dockable) {
     goTo,
     stop: (): void => ownSize.disconnect(),
     fold: (folds: boolean): void => put({ isFolded: folds }),
-    unfoldForNow(): void {
-      if (isFolded()) {
-        passing = { ...passing, isFolded: false };
-        dress();
-      }
-    },
+    unfoldForNow,
     startAt(place: DockedPlace): void {
       if (place !== start) {
         start = place;

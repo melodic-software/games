@@ -20,7 +20,6 @@ const groupOf: Readonly<Record<KnownComment["status"], GroupName>> = {
 };
 
 const filters = {
-  question: ({ status }) => status === "question",
   open: ({ status }) => groupOf[status] !== "finished",
   done: ({ status }) => groupOf[status] === "finished",
   all: () => true,
@@ -28,7 +27,7 @@ const filters = {
 export type FilterName = keyof typeof filters;
 export type Counts = Readonly<Record<FilterName, number>>;
 
-const countsOf = (all: readonly KnownComment[]): Counts =>
+export const countsOf = (all: readonly KnownComment[]): Counts =>
   Object.fromEntries(
     Object.entries(filters).map(([name, fits]) => [name, all.filter(fits).length]),
   ) as Counts;
@@ -102,18 +101,12 @@ export interface Wanted {
   readonly search: string;
   readonly sorting: SortingName;
 }
-export interface CommentList {
-  readonly counts: Counts;
-  readonly groups: readonly CommentGroup[];
-}
-export function commentList(
+export const groupsOf = (
   all: readonly KnownComment[],
   nameOf: NameOf,
   { filter, search, sorting }: Wanted,
-): CommentList {
-  const found = all.filter(filters[filter]).filter(finderOf(search, nameOf));
-  return { counts: countsOf(all), groups: sortedBy[sorting](found) };
-}
+): CommentGroup[] =>
+  sortedBy[sorting](all.filter(filters[filter]).filter(finderOf(search, nameOf)));
 
 export interface Neighbors {
   readonly next: KnownComment | undefined;

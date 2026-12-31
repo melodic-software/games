@@ -32,6 +32,7 @@ export const threadJourney: Journey = {
 
     await run(["ack", replied.batches[0].id]);
     await run(["answer", "c1", "done", "It is round now"]);
+    await person.press("Done1");
     await person.sees("It is round now");
     await person.press("1");
     await person.sees("Add");

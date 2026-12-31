@@ -21,9 +21,6 @@ export function openPanel(
     parts.filter(({ place }) => places.includes(place));
   const nodesAt = (...places: readonly Contribution["place"][]): HTMLElement[] =>
     at(...places).map(({ node }) => node);
-  const keysOfPanel = at("tools", "window").flatMap((part) =>
-    part.place === "window" ? (keys.get(part) ?? []) : part.node,
-  );
   const fold = quietKey({ words: "", icon: "down", name: word("panel.fold") }, () =>
     dock.fold(!dock.isFolded()),
   );
@@ -31,8 +28,19 @@ export function openPanel(
   const handle = make(
     "div",
     { class: "name grip", title: word("panel.move") },
-    make("h2", { class: "title" }, word("panel.title")),
+    make("h2", { class: "title unseen" }, word("panel.title")),
     ...nodesAt("header"),
+  );
+  const foldable = make("div", { class: "foldable" }, ...nodesAt("body", "window"));
+  const tools = make(
+    "footer",
+    {},
+    make(
+      "div",
+      { class: "tools", role: "group", "aria-label": word("panel.tools") },
+      ...nodesAt("tools"),
+    ),
+    ...nodesAt("footer"),
   );
   const node = make(
     "section",
@@ -42,9 +50,9 @@ export function openPanel(
       "aria-label": word("panel.title"),
       "aria-description": word("panel.keys"),
     },
-    make("header", {}, handle, make("div", { class: "keys" }, ...keysOfPanel, place.key, fold)),
-    make("div", { class: "foldable" }, ...nodesAt("body", "window")),
-    make("footer", {}, ...nodesAt("footer")),
+    make("header", {}, handle, make("div", { class: "keys" }, ...keys.values(), place.key, fold)),
+    foldable,
+    tools,
   );
   function keyOf(one: PanelWindow): HTMLButtonElement {
     const { name, icon, title, help, node: inside } = one;
@@ -65,6 +73,7 @@ export function openPanel(
     return key;
   }
   function openWindow(name?: string): void {
+    dock.unfoldForNow(name !== undefined);
     for (const one of windows) {
       const key = keys.get(one);
       if (!key) {
@@ -92,16 +101,19 @@ export function openPanel(
     node,
     handle,
     keep: (change) => keepPlacement(name, change),
-    dressed({ place: at, isFolded }) {
+    dressed({ place: at, isFolded, isAtFoot }) {
       nameKeys(isFolded);
       place.show(at);
+      if (isAtFoot === (foldable.previousElementSibling === tools)) {
+        foldable[isAtFoot ? "after" : "before"](tools);
+      }
     },
   });
   return {
     node,
     signs: dock.signs,
     openWindow,
-    unfold: dock.unfoldForNow,
+    unfold: (): void => dock.unfoldForNow(true),
     startAt: dock.startAt,
     stop: dock.stop,
     focus: () => node.focus(),

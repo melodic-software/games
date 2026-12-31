@@ -1,9 +1,10 @@
-import { make } from "@melodic-software/design-system";
+import { type IconName, icon, make, say } from "@melodic-software/design-system";
 
+import { countsOf, groupsOf, type Wanted } from "#core/comment-list.ts";
 import type { PlaceState } from "#core/contracts.ts";
 import { attachmentsOf, type NoPicture, snapshotsOf } from "#core/files.ts";
 import type { Comment, Reply } from "#core/generated/feedback-log.ts";
-import { newestOf, type Status, type Thread } from "#core/log.ts";
+import { newestOf, type Status, type Thread, threadIdOf } from "#core/log.ts";
 import type { KnownComment } from "#core/query.ts";
 import { wordsOf } from "#core/words.ts";
 
@@ -14,10 +15,10 @@ import type { Drafts, PanelSlice, View } from "../../slice.ts";
 import { hidden, iconOfComment, seen } from "../../state-icons.ts";
 import { word } from "../../strings.ts";
 import { isHere } from "../../surface/describe.ts";
+import { openFind } from "./find.ts";
 
 interface Row {
   readonly id: string;
-  readonly otherPage?: string;
   readonly number: number;
   readonly name: string;
   readonly words: string;
@@ -27,6 +28,14 @@ interface Row {
   readonly mark?: "shown" | "hidden";
   readonly trouble?: "gone" | "unsure";
   readonly lacks: readonly string[];
+  readonly messages: number;
+  readonly files: number;
+  readonly isOpened: boolean;
+}
+interface Section {
+  readonly page?: string;
+  readonly group?: string;
+  readonly rows: readonly Row[];
 }
 
 export const thread: PanelSlice<"goTo" | "hide"> = ({
@@ -38,7 +47,10 @@ export const thread: PanelSlice<"goTo" | "hide"> = ({
   let hiddenComments: readonly string[] = [];
   const list = make("ul", { class: "threads", "aria-label": word("thread.list") });
   const news = make("p", { class: "unseen", role: "status" });
-  const node = make("div", { class: "thread-list" }, list, news);
+  const none = make("p", { class: "none", hidden: true });
+  const find = openFind({ isAnswered }, () => last && show(last));
+  const node = make("div", { class: "thread-list" }, find.node, list, none, news);
+  let last: View | undefined;
   let shown = "";
   let heard: string | undefined;
 
@@ -58,35 +70,62 @@ export const thread: PanelSlice<"goTo" | "hide"> = ({
     heard = newestOf([heard ?? "", newest?.created ?? ""]);
   }
 
+  const drawRow = (row: Row): HTMLElement =>
+    draw(isAnswered ? row : { ...row, status: statusWithoutAnswers(row.status) }, {
+      open: () => openThread(row.id),
+      goTo: session.goTo,
+      toggleMark: () => toggleMark(row),
+    });
+  function show(view: View): void {
+    last = view;
+    ({ hiddenComments } = view);
+    const known = [...view.comments.values()].filter(({ hasLeft }) => !hasLeft);
+    const wanted = find.wanted();
+    const sections = sectionsOf(known, wanted, rowOf(view, drafts));
+    node.hidden = known.length === 0;
+    none.hidden = sections.length > 0;
+    say(none, word(wanted.search.trim() === "" ? `find.${wanted.filter}None` : "find.none"));
+    find.show(countsOf(known));
+    const next = JSON.stringify(sections);
+    if (next !== shown) {
+      shown = next;
+      list.replaceChildren(
+        ...sections.flatMap(({ page, group, rows }) => [
+          ...(page ? [make("li", { class: "page" }, page)] : []),
+          ...(group ? [make("li", { class: "page" }, make("h3", {}, group))] : []),
+          ...rows.map(drawRow),
+        ]),
+      );
+    }
+  }
   return {
     node,
     place: "body",
     show(view) {
-      ({ hiddenComments } = view);
-      const rows = rowsOf(view, drafts).map((row) =>
-        isAnswered ? row : { ...row, status: statusWithoutAnswers(row.status) },
-      );
-      const next = JSON.stringify(rows);
-      node.hidden = rows.length === 0;
-      if (next !== shown) {
-        shown = next;
-        list.replaceChildren(
-          ...[...Map.groupBy(rows, ({ otherPage }) => otherPage)].flatMap(([other, onIt]) => [
-            ...(other ? [make("li", { class: "page" }, other)] : []),
-            ...onIt.map((row) =>
-              draw(row, {
-                open: () => openThread(row.id),
-                goTo: session.goTo,
-                toggleMark: () => toggleMark(row),
-              }),
-            ),
-          ]),
-        );
-      }
+      show(view);
       tellNews(view);
     },
   };
 };
+
+const sectionsOf = (
+  known: readonly KnownComment[],
+  wanted: Wanted,
+  rowOfComment: (known: KnownComment) => Row,
+): Section[] =>
+  [...Map.groupBy(known, ({ page }) => (isHere(page) ? undefined : nameOfPage(page)))]
+    .toSorted(([one], [other]) => Number(one !== undefined) - Number(other !== undefined))
+    .flatMap(([page, onPage]) =>
+      groupsOf(onPage, nameOfMark, wanted)
+        .filter(({ comments }) => comments.length > 0)
+        .map(
+          ({ name, comments }, at): Section => ({
+            ...(page !== undefined && at === 0 && { page }),
+            ...(name && { group: word(`find.group.${name}`) }),
+            rows: comments.map(rowOfComment),
+          }),
+        ),
+    );
 
 function statusWithoutAnswers(status: Row["status"]): Row["status"] {
   if (status === "sent") {
@@ -115,20 +154,30 @@ function keysBeside({ number, mark, targetToShow }: Row, { goTo, toggleMark }: A
     mark && quietKey({ words: "", icon: isHidden ? hidden : seen, name }, toggleMark),
   );
 }
+const fact = (picture: IconName, count: number, title: string): HTMLElement =>
+  make("span", { class: "fact", title }, icon(picture), String(count));
 const draw = (row: Row, acts: Acts): HTMLElement => {
-  const { number, name, words, status, answer, trouble, lacks } = row;
+  const { number, name, words, status, answer, trouble, lacks, messages, files, isOpened } = row;
   return make(
     "li",
     { class: "thread-row" },
     make(
       "button",
-      { type: "button", class: "thread", onclick: acts.open },
+      {
+        type: "button",
+        class: "thread",
+        title: word("thread.openHelp"),
+        "aria-current": isOpened,
+        onclick: acts.open,
+      },
       make("b", { class: `number ${status}` }, String(number)),
       make(
         "span",
         { class: "thread-says" },
         make("span", { class: "words" }, make("strong", {}, name), ` ${words}`),
-        answer ? make("span", { class: "answer" }, answer) : undefined,
+        answer
+          ? make("span", { class: "answer" }, make("span", { class: "excerpt" }, answer))
+          : undefined,
         make(
           "span",
           { class: "status" },
@@ -136,6 +185,8 @@ const draw = (row: Row, acts: Acts): HTMLElement => {
           [word(`status.${status}`), ...(trouble ? [aboutTrouble[trouble]()] : []), ...lacks].join(
             " · ",
           ),
+          messages > 1 ? fact("comment", messages, word("thread.messages")) : undefined,
+          files > 0 ? fact("clip", files, word("thread.files")) : undefined,
         ),
       ),
     ),
@@ -154,42 +205,44 @@ const draw = (row: Row, acts: Acts): HTMLElement => {
   );
 };
 
-const rowsOf = (
-  { comments, places, hiddenComments, settings }: View,
-  { latest }: Pick<Drafts, "latest">,
-): Row[] =>
-  [...comments.values()]
-    .filter(({ hasLeft }) => !hasLeft)
-    .toSorted((one, other) => Number(isHere(other.page)) - Number(isHere(one.page)))
-    .map((known): Row => {
-      const { number, page, comment, status, thread: sent } = known;
-      const answer = sent && lastAnswer(sent);
-      const targetThatIs = (state: PlaceState): string | undefined =>
-        comment.target.find(({ id }) => places[id] === state)?.id;
-      const unsure = targetThatIs("unsure");
-      const toShow = unsure ?? targetThatIs("hidden");
-      const isHidden = hiddenComments.includes(comment.id);
-      const canHide = settings.now.marks !== "none" && targetThatIs("shown") !== undefined;
-      const isGone = toShow === undefined && targetThatIs("gone") !== undefined;
-      return {
-        id: comment.id,
-        ...(!isHere(page) && { otherPage: nameOfPage(page) }),
-        number,
-        name: nameOfMark(comment),
-        words:
-          saidIn(comment) ||
-          attachmentsOf(comment)
-            .map(({ "sf:name": name }) => name)
-            .join(", "),
-        status,
-        ...(answer && { answer }),
-        ...(toShow !== undefined && { targetToShow: toShow }),
-        ...(canHide && { mark: isHidden ? "hidden" : "shown" }),
-        ...(unsure !== undefined && { trouble: "unsure" }),
-        ...(isGone && { trouble: "gone" }),
-        lacks: lacking(saidByPerson(known).map(latest)),
-      };
-    });
+const rowOf =
+  (
+    { places, hiddenComments, settings }: View,
+    { latest, now }: Pick<Drafts, "latest" | "now">,
+  ): ((known: KnownComment) => Row) =>
+  (known) => {
+    const { number, comment, status, thread: sent, unsent } = known;
+    const opened = now()?.item;
+    const items = [...(sent?.messages.map(({ item }) => item) ?? []), ...unsent];
+    const answer = sent && lastAnswer(sent);
+    const targetThatIs = (state: PlaceState): string | undefined =>
+      comment.target.find(({ id }) => places[id] === state)?.id;
+    const unsure = targetThatIs("unsure");
+    const toShow = unsure ?? targetThatIs("hidden");
+    const isHidden = hiddenComments.includes(comment.id);
+    const canHide = settings.now.marks !== "none" && targetThatIs("shown") !== undefined;
+    const isGone = toShow === undefined && targetThatIs("gone") !== undefined;
+    return {
+      id: comment.id,
+      number,
+      name: nameOfMark(comment),
+      words:
+        saidIn(comment) ||
+        attachmentsOf(comment)
+          .map(({ "sf:name": name }) => name)
+          .join(", "),
+      status,
+      ...(answer && { answer }),
+      ...(toShow !== undefined && { targetToShow: toShow }),
+      ...(canHide && { mark: isHidden ? "hidden" : "shown" }),
+      ...(unsure !== undefined && { trouble: "unsure" }),
+      ...(isGone && { trouble: "gone" }),
+      lacks: lacking(saidByPerson(known).map(latest)),
+      messages: items.length,
+      files: items.flatMap(attachmentsOf).length,
+      isOpened: opened !== undefined && threadIdOf(opened) === comment.id,
+    };
+  };
 
 const saidByPerson = ({ comment, thread: sent, unsent }: KnownComment): (Comment | Reply)[] => [
   comment,

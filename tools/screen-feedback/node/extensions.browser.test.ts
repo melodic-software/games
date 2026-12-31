@@ -35,7 +35,7 @@ suite("extensions", () => {
       const help = await person.look(
         (root) => root.querySelector<HTMLElement>('[aria-label="Sample"]')?.title,
       );
-      assert.equal(help, "A window that only a test adds");
+      assert.equal(help, "Sample\nA window that only a test adds");
 
       await person.press("Other window");
       await person.seesNoLonger("Comments: 0");
@@ -63,7 +63,7 @@ suite("extensions", () => {
           ({ textContent }) => textContent === "Sample tool",
         )?.title,
     );
-    assert.equal(help, "A tool that only a test adds");
+    assert.equal(help, "Sample tool\nA tool that only a test adds");
     await person.press("Sample tool");
     await person.mayMark();
     await byMouse(

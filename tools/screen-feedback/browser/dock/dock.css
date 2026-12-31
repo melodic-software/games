@@ -2,12 +2,13 @@
   --inset: 12px;
   --least-width: 20;
   --least-height: 10;
-  --wide: min(max(var(--least-width), var(--width, 25)) * var(--u), 100% - 2 * var(--inset));
+  --wide: min(max(var(--least-width), var(--width, 26.5)) * var(--u), 100% - 2 * var(--inset));
   --high: calc(max(var(--least-height), var(--height)) * var(--u));
+  --most-at-first: 31.5;
   position: absolute;
   width: var(--wide);
   height: var(--high, auto);
-  max-height: calc(100% - 2 * var(--inset));
+  max-height: min(100% - 2 * var(--inset), max(var(--most-at-first), var(--height, 0)) * var(--u));
 }
 .docked[data-place^="top-"] {
   top: var(--inset);
@@ -66,7 +67,7 @@
   position: absolute;
   z-index: 3;
   top: max(var(--space-near), var(--y) - 2.5em);
-  left: max(var(--space-near), var(--x));
+  left: max(var(--space-near), min(var(--x), 100% - 9em));
   padding: var(--space-tight) var(--space);
   border-radius: 99px;
   background: var(--focus);
@@ -177,7 +178,7 @@
   .docked[data-place] {
     inset: auto 0 0;
     width: auto;
-    height: calc(max(var(--least-height), var(--sheet-height)) * var(--u));
+    height: calc(max(var(--least-height), var(--sheet-height, 26)) * var(--u));
     max-height: 85%;
   }
   .docked[data-folded] {
