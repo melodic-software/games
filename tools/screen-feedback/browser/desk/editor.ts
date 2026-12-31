@@ -20,7 +20,10 @@ export function openEditor(desk: Desk, panel: HTMLElement) {
     name: word("editor.comment"),
     takes: (draft) => !isAboutPage(draft),
   });
-  const details = detailsList(drafts, (draft) => !isAboutPage(draft));
+  const details = detailsList(drafts, {
+    takes: (draft) => !isAboutPage(draft),
+    send: field.send,
+  });
   const oneMore = quietKey({ words: word("editor.oneMore"), icon: "spot" }, () => {
     const isByKey = oneMore.matches(":focus-visible");
     drafts.waitFor("mark");

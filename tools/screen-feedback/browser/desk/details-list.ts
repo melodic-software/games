@@ -1,4 +1,4 @@
-import { make, quietKey } from "@melodic-software/design-system";
+import { isEnterToSend, make, quietKey } from "@melodic-software/design-system";
 
 import {
   type DetailName,
@@ -20,8 +20,13 @@ interface Line {
   readonly words: string;
 }
 
-export function detailsList(drafts: Drafts, takes: (draft: Draft) => boolean) {
+interface Given {
+  readonly takes: (draft: Draft) => boolean;
+  readonly send: () => Promise<void>;
+}
+export function detailsList(drafts: Drafts, { takes, send }: Given) {
   const leftOut = new Map<string, LeftOut>();
+  const changes = new Map<DetailName, HTMLElement>();
   let isOpen = false;
   let shown = "";
   const node = make("div", { class: "details" });
@@ -30,6 +35,14 @@ export function detailsList(drafts: Drafts, takes: (draft: Draft) => boolean) {
     isOpen = !isOpen;
     show();
   });
+  function sendByKey(event: KeyboardEvent): void {
+    if (isEnterToSend(event) && (event.ctrlKey || event.metaKey)) {
+      event.preventDefault();
+      void send();
+    }
+  }
+  key.addEventListener("keydown", sendByKey);
+  node.addEventListener("keydown", sendByKey);
   const placeOf = (id: string, name: DetailName): string => `${id} ${name}`;
 
   function leaveOut(name: DetailName): void {
@@ -38,6 +51,7 @@ export function detailsList(drafts: Drafts, takes: (draft: Draft) => boolean) {
       const without = withoutDetail(item, name);
       leftOut.set(placeOf(item.id, name), without.leftOut);
       drafts.revise(without.item);
+      changes.get(name)?.focus();
     }
   }
   function putBack(name: DetailName): void {
@@ -46,6 +60,7 @@ export function detailsList(drafts: Drafts, takes: (draft: Draft) => boolean) {
     if (item && before) {
       leftOut.delete(placeOf(item.id, name));
       drafts.revise(withDetail(item, before));
+      changes.get(name)?.focus();
     }
   }
   function draw(name: DetailName, lines: readonly Line[], isOut: boolean): HTMLElement {
@@ -59,6 +74,7 @@ export function detailsList(drafts: Drafts, takes: (draft: Draft) => boolean) {
           { words: word("details.leaveOut"), name: word("details.leaveOutName", { title }) },
           () => leaveOut(name),
         );
+    changes.set(name, change);
     return make(
       "section",
       { class: isOut ? "detail out" : "detail" },
