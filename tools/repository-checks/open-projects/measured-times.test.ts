@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
@@ -42,5 +42,16 @@ test("all worktrees of a clone share the times, and a broken file is as good as 
     assert.deepEqual(readTimes(worktree), {});
   } finally {
     rmSync(folder, { recursive: true, force: true });
+  }
+});
+
+test("a place that refuses the times does not stop the checks", () => {
+  const clone = mkdtempSync(join(tmpdir(), "times-"));
+  try {
+    askGit(clone, "init", "--quiet");
+    mkdirSync(join(clone, ".git/check-times.json"));
+    assert.doesNotThrow(() => keepTimes(clone, { "tools/anchor": 5 }));
+  } finally {
+    rmSync(clone, { recursive: true, force: true });
   }
 });

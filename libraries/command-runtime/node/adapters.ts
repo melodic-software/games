@@ -10,7 +10,6 @@ export interface Adapters {
   readonly load: (name: string) => unknown;
 }
 
-// Why: a linked tool must resolve adapters from its own package, even in another repository.
 export function adaptersAt(folder: string, home: string): Adapters {
   const here = join(realpathSync(folder), "/");
   const require = createRequire(here);

@@ -46,6 +46,14 @@ test("an observer with its teardown passes", (t) => {
   );
 });
 
+test("a function may disconnect an observer that is declared after it", (t) => {
+  const code = `
+    const end = () => seen.disconnect();
+    const seen = new ResizeObserver(look);
+  `;
+  assert.equal(problemsIn(t, code), 0);
+});
+
 test("a private observer belongs to the class that declares it", (t) => {
   const good = `class Panel {
     #watch = new ResizeObserver(look);

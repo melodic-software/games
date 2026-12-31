@@ -4,6 +4,8 @@ import { once } from "node:events";
 import { createServer } from "node:net";
 import { constants } from "node:os";
 import { dirname } from "node:path";
+import { Readable } from "node:stream";
+import { finished } from "node:stream/promises";
 import { setTimeout as pause } from "node:timers/promises";
 import { stripVTControlCharacters } from "node:util";
 
@@ -17,6 +19,7 @@ import {
 export const secondMilliseconds = 1000;
 const askedEveryMilliseconds = 50;
 const rememberedCharacters = 1_000;
+const patienceForLastWordsMilliseconds = 2_000;
 
 const pathThatNoShellExecutes = /^[\p{L}\p{M}\p{N} _./@%+=:,-]+$/u;
 const piecesOfCommand = /\\.|"(?:\\.|[^"\\])*"|'[^']*'|\{data\}/gs;
@@ -86,8 +89,11 @@ export interface PageServer extends AsyncDisposable {
   /** The address with the port of this server. */
   readonly url: string;
   readonly waitUntilReady: () => Promise<boolean>;
-  /** Undefined if it answered, and then stayed or ended as planned. */
-  readonly describeProblem: () => string | undefined;
+  /**
+   * Undefined if it answered, and then stayed or ended as planned. Await it before the server is
+   * disposed of, because the last words of a server can arrive shortly after its end.
+   */
+  readonly describeProblem: () => Promise<string | undefined>;
   /** The port differs each time, and would make one error look like several. */
   readonly withoutPort: (error: string) => string;
 }
@@ -101,6 +107,11 @@ function describeEnd(code: number | null, signal: NodeJS.Signals | null): End {
   const signals = Object.keys(constants.signals) as NodeJS.Signals[];
   const by = signal ?? signals.find((one) => code === exitCodeAfter(one));
   return { how: by ? `by ${by}` : `with exit code ${code}`, planned: code === 0 };
+}
+
+async function waitForLastWords(streams: readonly Readable[]): Promise<void> {
+  const signal = AbortSignal.timeout(patienceForLastWordsMilliseconds);
+  await Promise.allSettled(streams.map((stream) => finished(stream, { signal })));
 }
 
 interface Given {
@@ -129,12 +140,14 @@ export async function startServer(
     stdio: ["ignore", "pipe", "pipe", "pipe"],
   });
   let output = "";
-  for (const stream of [child.stdout, child.stderr]) {
-    stream?.on("data", (text) => {
+  const streams = [child.stdout, child.stderr].filter((stream) => stream instanceof Readable);
+  for (const stream of streams) {
+    stream.on("data", (text) => {
       output = `${output}${text}`.slice(-rememberedCharacters);
     });
   }
   let end: End | undefined;
+  let lastWords: Promise<void> | undefined;
   const ended = new AbortController();
   const ending = once(child, "exit")
     .then(
@@ -143,10 +156,11 @@ export async function startServer(
     )
     .then((how) => {
       end = how;
+      lastWords = waitForLastWords(streams);
       ended.abort();
     });
   stop = async () => {
-    for (const pipe of child.stdio) {
+    for (const pipe of child.stdio ?? []) {
       pipe?.destroy();
     }
     await ending;
@@ -155,10 +169,11 @@ export async function startServer(
 
   const ownUrl = url.replaceAll("{port}", port);
   let isReady = false;
-  const describeProblem = () => {
+  const describeProblem = async () => {
     if (isReady && (!end || end.planned)) {
       return;
     }
+    await lastWords;
     const what = end
       ? `ended ${end.how} ${isReady ? "during the capture" : "before it answered"}`
       : `did not answer at ${url} within ${patienceMilliseconds / secondMilliseconds} seconds`;
