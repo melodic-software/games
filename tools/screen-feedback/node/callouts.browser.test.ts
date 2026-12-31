@@ -466,7 +466,7 @@ suite("callouts", { concurrency: 4 }, () => {
 
     // Why: it is smaller than the steps in which empty places are searched, and stands between two of them.
     const small =
-      '<small style="display: block; margin-left: 640px; font: 10px/12px sans-serif">Small print</small>';
+      '<small style="display: block; width: 60px; margin-left: 640px; font: 10px/12px sans-serif">Small print</small>';
     const next = '<button id="save" style="display: block; margin-left: 460px">Save</button>';
     const long = '<div style="height: 1900px"></div>';
     await show(
