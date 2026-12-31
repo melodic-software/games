@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
+import { Readable } from "node:stream";
 import test from "node:test";
 
 import type { AgentSession } from "./contracts.ts";
+import { newAttachment, withAttachment } from "./files.ts";
 import { comment, id, numbered, reply, sent, target, withdrawn } from "./fixtures/conversation.ts";
 import { openWithOneTab, windowIn } from "./fixtures/window.ts";
 import type { Comment, Reply } from "./generated/feedback-log.ts";
@@ -43,6 +45,24 @@ test("words that change while they are sent are a change after sending", async (
     batches.map(({ items }) => items.map(wordsOf)),
     [["Narrower"]],
   );
+});
+
+test("a new start keeps the files of what is sent and of what is not, and no others", async () => {
+  const storage = memoryStorage();
+  const withFile = (number: number): Comment => {
+    const file = newAttachment(id(number + 10), { name: "a.txt", type: "text/plain" });
+    return withAttachment(comment(number, "See the file"), file);
+  };
+  const { person } = await openWithOneTab(storage);
+  for (const file of [11, 12, 13].map(id)) {
+    await person.keepFile({ id: file, name: "a.txt", content: Readable.from([Buffer.from("a")]) });
+  }
+  await person.keep(withFile(1));
+  await person.send([id(1)]);
+  await person.keep(withFile(2));
+  const { person: again } = await openWithOneTab(storage);
+  const found = await Promise.all([11, 12, 13].map((file) => again.readFile(id(file))));
+  assert.deepEqual(found.map(Boolean), [true, true, false]);
 });
 
 test("two windows that send the same comment send it once", async () => {
