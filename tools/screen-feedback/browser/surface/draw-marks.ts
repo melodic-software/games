@@ -57,12 +57,7 @@ function boxOfPin(pin: HTMLElement, { x, y }: Point, isBesideHandle: boolean): B
   const aside = isBesideHandle ? width + besideHandle : width * pinOutside;
   const inWindow = (at: number, size: number, room: number): number =>
     Math.max(fromEdge, Math.min(at - aside, room - size - fromEdge));
-  return {
-    x: inWindow(x, width, innerWidth),
-    y: inWindow(y, height, innerHeight),
-    width,
-    height,
-  };
+  return { x: inWindow(x, width, innerWidth), y: inWindow(y, height, innerHeight), width, height };
 }
 
 export function markLayer({

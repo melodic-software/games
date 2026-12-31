@@ -530,10 +530,7 @@ interface Known {
 const knownAfter = (
   { sessionState, state }: Known,
   push: Exclude<Push, { type: "session-state" }>,
-): Known => ({
-  sessionState: shownAfter(sessionState, push),
-  state: stateAfter(state, push),
-});
+): Known => ({ sessionState: shownAfter(sessionState, push), state: stateAfter(state, push) });
 function stateAfter(state: State, push: Push): State {
   switch (push.type) {
     case "fact":

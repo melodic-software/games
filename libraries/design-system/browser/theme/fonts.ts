@@ -50,11 +50,7 @@ export function loadLetters(
 ): Promise<void> {
   loading ??= Promise.all(
     letters.map(({ font, file, weight, stretch }) => {
-      const face = new FontFace(font, sourceOf(file), {
-        weight,
-        stretch,
-        display: "block",
-      });
+      const face = new FontFace(font, sourceOf(file), { weight, stretch, display: "block" });
       document.fonts.add(face);
       return face.load().catch(reportError);
     }),

@@ -30,10 +30,7 @@ interface Row {
 
 export const thread: PanelSlice = ({ openThread, session, drafts, isAnswered }) => {
   let hiddenComments: readonly string[] = [];
-  const list = make("ul", {
-    class: "threads",
-    "aria-label": word("thread.list"),
-  });
+  const list = make("ul", { class: "threads", "aria-label": word("thread.list") });
   const news = make("p", { class: "unseen", role: "status" });
   const node = make("div", { class: "thread-list" }, list, news);
   let shown = "";
@@ -92,10 +89,7 @@ function statusWithoutAnswers(status: Row["status"]): Row["status"] {
   return status === "read" ? "sent" : status;
 }
 
-const aboutTrouble = {
-  gone: () => word("place.gone"),
-  unsure: () => word("place.unsure"),
-};
+const aboutTrouble = { gone: () => word("place.gone"), unsure: () => word("place.unsure") };
 interface Acts {
   readonly open: () => void;
   readonly goTo: (target: string) => void;

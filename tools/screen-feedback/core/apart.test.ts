@@ -9,11 +9,7 @@ import { type Box, commonArea } from "./shapes.ts";
 const room = { width: 360, height: 640 };
 const gap = 2;
 const near = (most: number) => fc.integer({ min: 0, max: most });
-const crowded = fc.record({
-  x: near(90),
-  y: near(60),
-  width: fc.integer({ min: 22, max: 40 }),
-});
+const crowded = fc.record({ x: near(90), y: near(60), width: fc.integer({ min: 22, max: 40 }) });
 const anywhere = fc.record({
   x: near(room.width - 40),
   y: near(room.height - 22),

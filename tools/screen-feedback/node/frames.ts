@@ -94,9 +94,9 @@ export async function placedOnPage(
     model: { content: [number, number, number, number, number, number, number, number] };
   }>("DOM.getBoxModel", await ownerOf(holder, frame));
   const [left, top, right] = model.content;
-  const { cssLayoutViewport } = await protocol.send<{
-    cssLayoutViewport: { clientWidth: number };
-  }>("Page.getLayoutMetrics");
+  const { cssLayoutViewport } = await protocol.send<{ cssLayoutViewport: { clientWidth: number } }>(
+    "Page.getLayoutMetrics",
+  );
   const outer = await placedOnPage(holder, holder.root.id, cssLayoutViewport.clientWidth);
   return {
     x: outer.x + left * outer.scale,

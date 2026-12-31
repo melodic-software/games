@@ -42,10 +42,7 @@ export function openEditor(desk: Desk, { panel, nodeOfCallout }: Around) {
     takes: (draft) => !isAboutPage(draft),
   });
   const rewordings = rewordingFields(drafts, field.enter);
-  const details = detailsList(drafts, {
-    takes: (draft) => !isAboutPage(draft),
-    send: field.send,
-  });
+  const details = detailsList(drafts, { takes: (draft) => !isAboutPage(draft), send: field.send });
   const oneMore = quietKey({ words: word("editor.oneMore"), icon: "spot" }, () => {
     const isByKey = oneMore.matches(":focus-visible");
     drafts.waitFor("mark");
@@ -261,13 +258,7 @@ export function openEditor(desk: Desk, { panel, nodeOfCallout }: Around) {
     details.show();
     place();
   }
-  return {
-    node,
-    show,
-    place,
-    focus: () => field.box.focus(),
-    stop,
-  };
+  return { node, show, place, focus: () => field.box.focus(), stop };
 }
 
 const sidesOf = ({ x, y, width, height }: Box) => ({

@@ -42,11 +42,7 @@ export function intake(
   let bytesOnTheWay = 0;
 
   const bodyOf = (entry: Entry): string =>
-    JSON.stringify({
-      repository,
-      ...(target !== undefined && { targetNumber: target }),
-      ...entry,
-    });
+    JSON.stringify({ repository, ...(target !== undefined && { targetNumber: target }), ...entry });
   const fits = (body: string): boolean => bytesOnTheWay + sizeOf(body) <= mostBytesToOutlive;
 
   async function post(entry: Entry, signal: AbortSignal): Promise<Arrival> {

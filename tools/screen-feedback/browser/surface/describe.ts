@@ -136,10 +136,7 @@ function isOnlySurface(element: Element, text = readPage()): boolean {
 }
 
 function refinedOn(element: Element, drawing?: Drawing): Refined {
-  const shape = drawing && {
-    type: "SvgSelector" as const,
-    value: shapeOn(element, drawing),
-  };
+  const shape = drawing && { type: "SvgSelector" as const, value: shapeOn(element, drawing) };
   const time =
     element instanceof HTMLVideoElement
       ? { ...atTime(element.currentTime), ...(shape && { refinedBy: shape }) }

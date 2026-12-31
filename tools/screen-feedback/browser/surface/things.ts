@@ -251,10 +251,7 @@ function touchedIn(element: Element, box: DOMRect, host: Element): Touched[] {
   if (element === host || (areaOf(own) > 0 && commonArea(own, box) === 0)) {
     return [];
   }
-  const parts = boxesOf(element).map((one) => ({
-    own: areaOf(one),
-    both: commonArea(one, box),
-  }));
+  const parts = boxesOf(element).map((one) => ({ own: areaOf(one), both: commonArea(one, box) }));
   const children = element.matches(drawn) ? [] : [...element.children];
   return [
     {

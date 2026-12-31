@@ -110,11 +110,7 @@ const arrow: Mark = {
   about: { type: "SpecificResource", purpose: "linking", source: page, "sf:at": thing.id },
 };
 
-const seen = {
-  box: { x: 0, y: 0, width: 9, height: 9 },
-  path: "",
-  from: { x: 0, y: 0, scale: 1 },
-};
+const seen = { box: { x: 0, y: 0, width: 9, height: 9 }, path: "", from: { x: 0, y: 0, scale: 1 } };
 type OpenDrafts = ReturnType<typeof openDrafts>;
 const targetsNow = (drafts: OpenDrafts): Target[] => {
   const item = drafts.now()?.item;
@@ -211,9 +207,8 @@ test("a detail that was left out stays out after the marks are cleared or taken 
 test("undo takes back only what this window did to the marks", async () => {
   const store = new Map<string, Comment | Reply>();
   const openWindow = () =>
-    draftsOver(async ({ item }) => void store.set(item.id, item), {
-      kept: (one) => store.get(one),
-    }).drafts;
+    draftsOver(async ({ item }) => void store.set(item.id, item), { kept: (one) => store.get(one) })
+      .drafts;
   const joining = { gesture: { isJoining: true }, ...seen };
   const changing = { gesture: { isChange: true as const }, ...seen };
   const [one, other] = [openWindow(), openWindow()];

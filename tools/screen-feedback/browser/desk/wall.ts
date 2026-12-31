@@ -86,11 +86,7 @@ const isOfPointer = ({ type }: Event): boolean =>
   (pointed as readonly string[]).includes(type) || scrolling.includes(type);
 
 function copyOf(event: Event): Event {
-  const about = {
-    bubbles: event.bubbles,
-    cancelable: event.cancelable,
-    composed: false,
-  };
+  const about = { bubbles: event.bubbles, cancelable: event.cancelable, composed: false };
   const kind = event.constructor as new (type: string, about: object) => Event;
   const given: Record<string, unknown> = {};
   for (
@@ -339,7 +335,5 @@ export function buildWall({
   signal.addEventListener("abort", () => {
     door.guard = undefined;
   });
-  return {
-    isLeaving: (): boolean => leaving.size > 0,
-  };
+  return { isLeaving: (): boolean => leaving.size > 0 };
 }

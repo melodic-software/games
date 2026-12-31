@@ -316,10 +316,7 @@ export async function putToolInto(
     await Promise.all([
       protocol.send("Runtime.enable"),
       protocol.send("Page.enable"),
-      protocol.send("Runtime.addBinding", {
-        name: names.ask,
-        executionContextName: nameOfWorld,
-      }),
+      protocol.send("Runtime.addBinding", { name: names.ask, executionContextName: nameOfWorld }),
       protocol.send("Page.addScriptToEvaluateOnNewDocument", {
         source: scripts.world,
         runImmediately: true,
@@ -440,9 +437,7 @@ export async function putToolInto(
           asked = tool.contextId;
           const given = `${JSON.stringify(all)}, ${Math.max(0, until - Date.now())}`;
           const question = `${nameOfTool}.describeThings(${given}).then(JSON.stringify)`;
-          const { result } = await run(tool.part, tool.contextId, question, {
-            awaitPromise: true,
-          });
+          const { result } = await run(tool.part, tool.contextId, question, { awaitPromise: true });
           const described = JSON.parse(String(result?.value ?? "[]")) as Described;
           described.forEach((one, index) => {
             found[index] = one;

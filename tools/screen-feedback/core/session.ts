@@ -363,11 +363,7 @@ export async function openSession(
       waiting: () => waitingBatches(state),
       acknowledge: (batch) =>
         inOrder(async () => {
-          await record({
-            type: "acknowledged",
-            batch,
-            at: timeAfter(state.latest),
-          });
+          await record({ type: "acknowledged", batch, at: timeAfter(state.latest) });
           agentWasHere();
         }),
       work: (words) => inOrder(async () => agentWasHere({ words, at: timeNow() })),

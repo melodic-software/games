@@ -32,12 +32,7 @@ function valuesOf({ now, without }: Settings, rules: typeof allRules): Values {
     const [start, chosen] = [Number(without[name]), Number(now[name])];
     return [name, { ...about, kind: "number", min, max, step, unit, start, now: chosen }];
   });
-  return {
-    format: "values",
-    version: 1,
-    subject,
-    values: Object.fromEntries(values),
-  };
+  return { format: "values", version: 1, subject, values: Object.fromEntries(values) };
 }
 
 export const settings: PanelSlice = ({ screen, session, settingsOfNoUse }) => {
