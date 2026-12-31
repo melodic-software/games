@@ -26,6 +26,7 @@ interface Given {
   readonly sheet: CSSStyleSheet;
   readonly look: Look;
   readonly read: (style: PageStyle) => void;
+  readonly pageChanged: () => void;
   readonly signal: AbortSignal;
 }
 function zoomOf(element: Element): number {
@@ -41,7 +42,7 @@ function zoomOf(element: Element): number {
 }
 const nameOf = ({ selector }: FrameStyle["frame"]): string => JSON.stringify(selector);
 
-export function openTheme({ host, root, sheet, look: first, read, signal }: Given) {
+export function openTheme({ host, root, sheet, look: first, read, pageChanged, signal }: Given) {
   const inFrames = new Map<string, PageStyle>();
   let look = first;
   let worn = "";
@@ -52,7 +53,11 @@ export function openTheme({ host, root, sheet, look: first, read, signal }: Give
     const inFrame = frame && !isDeclared ? inFrames.get(nameOf(describeFrame(frame))) : undefined;
     const zoomAround = zoomOf(host.parentElement ?? document.documentElement);
     const style = inFrame ?? here;
-    seen = { style, scheme: schemeSeen(style, isPicture), grounds };
+    const before = seen;
+    const now = { style, scheme: schemeSeen(style, isPicture), grounds };
+    if (JSON.stringify(now) !== JSON.stringify(before)) {
+      seen = now;
+    }
     const lines = lookOn(seen, look);
     const ofHost = rule(":host", { ...lines, zoom: `${1 / zoomAround} !important` });
     const next = `${ofHost}\n${style.isFromRight ? onTheLeft : ""}`;
@@ -61,6 +66,9 @@ export function openTheme({ host, root, sheet, look: first, read, signal }: Give
       sheet.replaceSync(next);
     }
     read(here);
+    if (seen !== before && before !== pageAtStart) {
+      pageChanged();
+    }
   }
   watchPageStyle(dress, { tool: root, signal });
   dress();

@@ -106,7 +106,7 @@ test("a name of the look that a part uses is there", () => {
 test("a page in a single file gets the whole look with it", () => {
   const text = lookText({ hasFigures: true });
   assert.match(text, /:root \{ --paint: #/);
-  assert.match(text, /:root \{\s+--words: "Screen Words"/);
+  assert.match(text, /:root,\s+\.wears-theme \{\s+--words: "Screen Words"/);
   assert.match(text, /\.cap \{/);
   assert.equal(text.match(/base64,/g)?.length, 3);
   assert.doesNotMatch(text, /url\((?!"data:)/, "nothing is loaded from elsewhere");

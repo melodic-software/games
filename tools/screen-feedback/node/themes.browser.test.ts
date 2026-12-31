@@ -5,6 +5,7 @@ import { setTimeout } from "node:timers/promises";
 import { openLoop } from "./fixtures/loop.ts";
 import { personAt } from "./fixtures/person.ts";
 import { inBrowser } from "./fixtures/stage.ts";
+import { valueAtLast } from "./fixtures/value-at-last.ts";
 
 test("a slow hand reaches what a theme offers, with all motion on", inBrowser, async () => {
   await using cleanUp = new AsyncDisposableStack();
@@ -58,4 +59,23 @@ test("each control of the window says what it does", inBrowser, async () => {
   });
   assert.ok(Number(all) > 15, String(all));
   assert.deepEqual(silent, []);
+});
+
+test("an open window follows the page from light to dark", inBrowser, async () => {
+  await using cleanUp = new AsyncDisposableStack();
+  const { open } = await openLoop(cleanUp);
+  const page = await open("/next");
+  const person = await personAt(page);
+  await person.press("Themes");
+  const groundsOfNeutral = () =>
+    person.look((root) => {
+      const parts = [root.querySelector(".theme-sample"), root.querySelector(".panel")];
+      return parts.map((part) => part && getComputedStyle(part).getPropertyValue("--paint"));
+    });
+  assert.deepEqual(await groundsOfNeutral(), ["#f4f4f5", "#f4f4f5"]);
+  await page.evaluate(() => {
+    document.body.style.background = "#101418";
+  });
+  const dark = ["#27272a", "#27272a"];
+  assert.deepEqual(await valueAtLast(groundsOfNeutral, dark), dark);
 });

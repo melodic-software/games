@@ -30,7 +30,14 @@ export function themeCard(theme: ThemeOnShelf, { page, choose, offer }: Given) {
   const use = word("themes.use", { name });
   const key = make(
     "button",
-    { type: "button", class: "theme-key", title: use, "aria-pressed": "false", onclick: choose },
+    {
+      type: "button",
+      class: "theme-key",
+      title: use,
+      "aria-label": use,
+      "aria-pressed": "false",
+      onclick: choose,
+    },
     sampleOf(theme, page),
     make("span", { class: "theme-name" }, name),
   );

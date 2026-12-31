@@ -38,6 +38,7 @@ type Actions = readonly { readonly words: string; readonly choose: () => void }[
 export const themes: PanelSlice<"set" | "changeThemes"> = (desk) => {
   const { session, explain, pageSeen, hasRepository } = desk;
   let shown: Settings | undefined;
+  let page = pageSeen();
   let cards: readonly ReturnType<typeof themeCard>[] = [];
   let drawn = "";
   let deleted: { readonly theme: ThemeOnShelf; readonly wasChosen: boolean } | undefined;
@@ -182,7 +183,6 @@ export const themes: PanelSlice<"set" | "changeThemes"> = (desk) => {
   }
 
   function drawCards({ themes: shelf, now }: Settings): void {
-    const page = pageSeen();
     const next = JSON.stringify([shelf, page]);
     if (next !== drawn) {
       drawn = next;
@@ -202,7 +202,7 @@ export const themes: PanelSlice<"set" | "changeThemes"> = (desk) => {
     }
   }
   function drawAbout({ now, from }: Settings): void {
-    const found = contrastFaults(pageSeen(), now);
+    const found = contrastFaults(page, now);
     const count = lookNames.filter((name) => from[name] === "person").length;
     const parts = [
       word(fromWhom[themeNamed(now.theme)?.from ?? "tool"], { name: now.theme }),
@@ -228,7 +228,7 @@ export const themes: PanelSlice<"set" | "changeThemes"> = (desk) => {
   }
   const node = make(
     "section",
-    { class: "settings", "aria-label": aboutThemes.title, onpointerenter: draw },
+    { class: "settings", "aria-label": aboutThemes.title },
     about,
     faults,
     list,
@@ -257,8 +257,9 @@ export const themes: PanelSlice<"set" | "changeThemes"> = (desk) => {
       draw();
     },
     show({ settings: next }) {
-      if (next !== shown) {
+      if (next !== shown || page !== pageSeen()) {
         shown = next;
+        page = pageSeen();
         draw();
       }
     },

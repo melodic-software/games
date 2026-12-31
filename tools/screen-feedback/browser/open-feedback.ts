@@ -385,6 +385,7 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
           passStyle();
         }
       },
+      pageChanged: () => show(),
       signal,
     });
     if (isOutermost) {
