@@ -183,10 +183,7 @@ test("rules-catalog loads vendored MIT gitleaks catalog and gracefully skips Go-
   assert.ok(matchedWhenZeroEntropy.findings.length >= 1);
 
   const tokenWithPlaceholderSubstr = ["ghp", "_", "xxxA1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p6Q"].join("");
-  const customPlaceholderPolicy = parsePolicy({
-    ...defaultPolicy(),
-    placeholderTemplate: "xxx",
-  });
+  const customPlaceholderPolicy = parsePolicy({ ...defaultPolicy(), placeholderTemplate: "xxx" });
   const redactedOverlap = redactText(`token=${tokenWithPlaceholderSubstr}`, {
     policy: customPlaceholderPolicy,
   });

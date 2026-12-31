@@ -62,10 +62,7 @@ export interface EnvironmentDescription extends DescribedSettings {
     readonly serverName: string | null;
     readonly engineEdition: number | null;
   } | null;
-  readonly read: {
-    readonly validate: boolean;
-    readonly reader?: string;
-  };
+  readonly read: { readonly validate: boolean; readonly reader?: string };
   readonly write: {
     readonly enabled: boolean;
     readonly mode: WriteMode | null;
