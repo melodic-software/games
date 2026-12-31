@@ -127,6 +127,21 @@ for (const [name, mark, isKept] of [
   });
 }
 
+test("a click without words is kept when the person adds it, and stays when it is only looked at", async () => {
+  const { drafts, store } = draftsWith({ target: thing });
+  assert.equal(await drafts.add(), true);
+  const [added] = store.values();
+  assert.ok(added);
+  drafts.begin({ item: added });
+  await drafts.close();
+  assert.deepEqual([...store.values()], [added]);
+
+  drafts.begin({ item: added });
+  drafts.undoMark();
+  await new Promise(setImmediate);
+  assert.equal(drafts.now(), undefined);
+});
+
 test("a drawing without words is gone when the person takes it back", async () => {
   const { drafts, dropped, store } = draftsWith(drawing);
   await drafts.areKept();

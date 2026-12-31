@@ -55,7 +55,7 @@ export function openEditor(desk: Desk, panel: HTMLElement) {
       "footer",
       {},
       marksKeys,
-      cap({ words: word("editor.add"), shortcut: "↵" }, () => void drafts.close(), "small"),
+      cap({ words: word("editor.add"), shortcut: "↵" }, () => void drafts.add(), "small"),
       cap({ words: word("editor.send"), shortcut: "↵" }, () => void field.send(), "small", "go"),
     ),
   );

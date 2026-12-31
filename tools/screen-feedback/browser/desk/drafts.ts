@@ -1,4 +1,10 @@
-import { hasMark, isWorthKeeping, withMark, withoutLastMark } from "../../core/compose.ts";
+import {
+  hasMark,
+  isWorthKeeping,
+  isWorthSending,
+  withMark,
+  withoutLastMark,
+} from "../../core/compose.ts";
 import type { FrameMark, MovedMark, Where } from "../../core/contracts.ts";
 import type { Comment, Reply } from "../../core/generated/feedback-log.ts";
 import type { DocumentSession, LeftBehind } from "../../core/wire.ts";
@@ -17,6 +23,7 @@ interface Given {
 interface OwnDrafts extends Drafts {
   mark(made: FrameMark): void;
   moved(moved: MovedMark): boolean;
+  isWanted(item: Comment | Reply): boolean;
   adopt(item: Comment | Reply): void;
   bringBack(): void;
   leftBehind(): LeftBehind;
@@ -30,7 +37,10 @@ export function openDrafts({ session, kept, sent, isLost, explain, changed }: Gi
   let failed: ReadonlySet<string> = new Set();
   let isJoiningNext = false;
   const lastWhere = new Map<string, Where>();
+  const added = new Set<string>();
 
+  const isWanted = (item: Comment | Reply): boolean =>
+    isWorthKeeping(item) || (added.has(item.id) && isWorthSending(item));
   function set(next: Draft | undefined): void {
     isJoiningNext &&= next?.item.id === draft?.item.id;
     draft = next;
@@ -72,7 +82,7 @@ export function openDrafts({ session, kept, sent, isLost, explain, changed }: Gi
   const whatItSays = (item: Comment | Reply | undefined): string | undefined =>
     item && JSON.stringify([item.target, item.body]);
   const isAsSent = (item: Comment | Reply): boolean => whatItSays(sent(item)) === whatItSays(item);
-  const isNew = (item: Comment | Reply): boolean => isWorthKeeping(item) && !isAsSent(item);
+  const isNew = (item: Comment | Reply): boolean => isWanted(item) && !isAsSent(item);
 
   async function leave(last: Draft): Promise<boolean> {
     const { item } = last;
@@ -95,7 +105,7 @@ export function openDrafts({ session, kept, sent, isLost, explain, changed }: Gi
       await saving;
       return unsaved.size === 0;
     }
-    if (isLost() && unsaved.has(last.item.id) && isWorthKeeping(last.item)) {
+    if (isLost() && unsaved.has(last.item.id) && isWanted(last.item)) {
       return false;
     }
     set(undefined);
@@ -116,6 +126,10 @@ export function openDrafts({ session, kept, sent, isLost, explain, changed }: Gi
         void close();
         set(next);
         const stored = kept(item.id);
+        if (stored && !isWorthKeeping(stored)) {
+          // Why: it was added without words, and whoever only looks at it takes nothing back.
+          added.add(item.id);
+        }
         if (isNew(item) && (!stored || wordsOf(stored) !== wordsOf(item))) {
           keep(item);
         }
@@ -143,13 +157,13 @@ export function openDrafts({ session, kept, sent, isLost, explain, changed }: Gi
       const item = withoutLastMark(draft.item);
       const last = item.target.at(-1);
       const where = last && lastWhere.get(last.id);
-      if (!hasMark(item) && !isWorthKeeping(item)) {
+      if (!hasMark(item) && !isWanted(item)) {
         set(undefined);
         void leave({ item });
         return;
       }
       set({ item, ...(last && { target: last.id }), ...(where && { where }) });
-      if (isWorthKeeping(item) || kept(item.id)) {
+      if (isWanted(item) || kept(item.id)) {
         keep(item);
       }
     },
@@ -166,7 +180,7 @@ export function openDrafts({ session, kept, sent, isLost, explain, changed }: Gi
       if (last && last.item.id !== comment.id) {
         void leave(last);
       }
-      if (isWorthKeeping(comment)) {
+      if (isWanted(comment)) {
         keep(comment);
       }
     },
@@ -179,6 +193,13 @@ export function openDrafts({ session, kept, sent, isLost, explain, changed }: Gi
       return true;
     },
     close,
+    add() {
+      if (draft) {
+        added.add(draft.item.id);
+      }
+      return close();
+    },
+    isWanted,
     async areKept() {
       await saving;
       return unsaved.size === 0;
