@@ -105,6 +105,7 @@ export interface PanelWindow extends Shown {
   readonly title: string;
   readonly help: string;
   readonly atFirst: "open" | "closed";
+  readonly head?: { readonly handle: HTMLElement; readonly keys: HTMLElement };
   opened?(): void;
 }
 export type Contribution = PanelPart | PanelWindow;

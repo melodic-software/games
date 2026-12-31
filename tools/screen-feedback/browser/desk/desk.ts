@@ -107,10 +107,10 @@ export function openDesk({
     void session.set(`windows.${window}`, change).catch(() => undefined);
   const panel = openPanel(
     slices.flatMap((slice) => slice(desk)),
-    keepPlacement,
+    { root, keepPlacement },
   );
   const editor = openConversation(desk, {
-    home: { root, seat: panel.seat, at: panel.at, box: panel.box },
+    home: panel.home,
     panel: panel.node,
     nodeOfCallout,
     keepPlacement,
@@ -219,7 +219,8 @@ export function openDesk({
   return {
     show(next: View): void {
       if (!view) {
-        root.append(panel.node, panel.signs, late.node);
+        panel.enter();
+        root.append(late.node);
         editor.enter();
       }
       const { isDisconnected: wasDisconnected, tool: toolBefore } = view ?? {};

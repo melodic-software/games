@@ -57,7 +57,7 @@ export function ownWindow({ name, node, handle, home, keepPlacement, standAtMark
         focused.focus({ preventScroll: true });
       }
     }
-    for (const one of ["panel", "takes-hands"]) {
+    for (const one of ["panel", "takes-hands", "own-window"]) {
       node.classList.toggle(one, !isInside);
     }
     pullOut.hidden = !isInside;

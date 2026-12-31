@@ -1,0 +1,93 @@
+import { lever, make, say } from "@melodic-software/design-system";
+import { smallFile } from "@melodic-software/message-composer";
+
+import { allFilesOf, type FileOfComment, type KindOfFiles, kindsOfFiles } from "#core/all-files.ts";
+import { hasMark } from "#core/compose.ts";
+
+import { quietKey } from "../../keys.ts";
+import type { PanelSlice, View } from "../../slice.ts";
+import { word } from "../../strings.ts";
+
+const kinds = Object.keys(kindsOfFiles) as KindOfFiles[];
+
+export const files: PanelSlice<"goTo"> = ({ files: contents, openThread, session }) => {
+  let kind: KindOfFiles = "all";
+  let last: View | undefined;
+  let drawn = "";
+  const which = lever({
+    name: word("files.which"),
+    options: kinds.map((value) => ({
+      value,
+      words: word(`files.${value}`),
+      help: word(`files.${value}Help`),
+    })),
+    now: kind,
+    look: "small",
+    choose(next) {
+      kind = next;
+      show();
+    },
+  });
+  const title = make("h2", {}, word("files.title"));
+  const handle = make("div", { class: "name grip" }, title);
+  const keys = make("div", { class: "keys" });
+  const none = make("p", { class: "none" }, word("files.none"));
+  const list = make("ul", { class: "all-files", "aria-label": word("files.title") });
+  const node = make(
+    "section",
+    { class: "files-window", "aria-label": word("files.title") },
+    make("header", {}, handle, keys),
+    which.node,
+    list,
+    none,
+  );
+
+  function draw({ attachment, known }: FileOfComment): HTMLElement {
+    const { number, comment } = known;
+    const [target] = comment.target;
+    const name = word("files.open", { number });
+    return make(
+      "li",
+      { class: "file" },
+      ...smallFile(contents.get(attachment, redraw)),
+      make(
+        "span",
+        { class: "keys" },
+        quietKey({ words: String(number), name, class: "file-of" }, () => openThread(comment.id)),
+        hasMark(comment)
+          ? quietKey({ words: "", icon: "spot", name: word("thread.showPlace") }, () =>
+              session.goTo(target.id),
+            )
+          : undefined,
+      ),
+    );
+  }
+  function redraw(): void {
+    drawn = "";
+    show();
+  }
+  function show(): void {
+    const all = allFilesOf(last?.comments.values() ?? [], kind);
+    const next = JSON.stringify(all.map(({ attachment, known }) => [attachment.id, known.number]));
+    say(title, word("files.count", { count: all.length }));
+    none.hidden = all.length > 0;
+    if (next !== drawn) {
+      drawn = next;
+      list.replaceChildren(...all.map(draw));
+    }
+  }
+  return {
+    node,
+    place: "window",
+    name: "files",
+    icon: "clip",
+    title: word("files.title"),
+    help: word("files.help"),
+    atFirst: "open",
+    head: { handle, keys },
+    show(view) {
+      last = view;
+      show();
+    },
+  };
+};

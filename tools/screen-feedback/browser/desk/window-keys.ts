@@ -9,7 +9,7 @@ interface Keyed {
 }
 
 export function windowKeys(windows: readonly PanelWindow[], opens: (isAnyOpen: boolean) => void) {
-  const all = windows.filter(({ atFirst }) => atFirst === "closed").map(withKey);
+  const all = windows.map(withKey);
 
   function withKey(window: PanelWindow): Keyed {
     const { name, icon, title, help, node } = window;

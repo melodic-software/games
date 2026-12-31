@@ -166,7 +166,7 @@
   outline-offset: -1px;
 }
 .desk,
-.editor.docked {
+.own-window {
   z-index: 1;
   display: grid;
   gap: var(--space);
@@ -175,13 +175,15 @@
   box-shadow: var(--afloat);
   overflow: hidden auto;
 }
-.editor {
+.editor,
+.files-window {
   display: flex;
   flex-direction: column;
   gap: var(--space);
   min-height: 0;
 }
-.editor > * {
+.editor > *,
+.files-window > * {
   flex: none;
 }
 .desk {
@@ -204,6 +206,8 @@
 }
 .desk header,
 .editor header,
+.files-window header,
+.lists,
 .desk footer,
 .editor footer,
 .send {
@@ -566,9 +570,12 @@
   overflow: hidden;
   clip-path: inset(50%);
 }
-.editor.docked {
+.own-window {
   --first-width: 23;
   z-index: 2;
+}
+.files-window:not(.own-window) > header {
+  display: none;
 }
 .foldable:has(> .editor:not([hidden])) {
   display: flex;
@@ -854,4 +861,40 @@
 }
 .callouts-more[hidden] {
   display: none;
+}
+.lists > .lever {
+  flex: 1;
+}
+.all-files {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-near);
+  padding: 0;
+  list-style: none;
+}
+.own-window > .all-files {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow: auto;
+}
+.file {
+  display: grid;
+  align-content: space-between;
+  gap: var(--space-tight);
+  width: calc(7 * var(--u));
+  padding: var(--space-tight);
+  border-radius: var(--round);
+  box-shadow: var(--edge-line);
+  font-size: var(--small);
+  overflow-wrap: anywhere;
+}
+.file canvas {
+  width: 100%;
+  height: calc(3.6 * var(--u));
+  border-radius: var(--round);
+  object-fit: cover;
+}
+.file .keys {
+  margin: 0;
+  justify-content: space-between;
 }

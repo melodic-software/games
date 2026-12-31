@@ -3,6 +3,7 @@ import { arrow } from "./slices/arrow/arrow.ts";
 import { callouts } from "./slices/callouts/callouts.ts";
 import { comments } from "./slices/comments/comments.ts";
 import { ellipse } from "./slices/ellipse/ellipse.ts";
+import { files } from "./slices/files/files.ts";
 import { history } from "./slices/history/history.ts";
 import { marks } from "./slices/marks/marks.ts";
 import { pause } from "./slices/pause/pause.ts";
@@ -34,6 +35,7 @@ export const slicesWith = (
   aboutTool,
   version,
   comments([thread, ...answered, send]),
+  files,
 ];
 
 export const slicesWithAgent: readonly Slice[] = [...slicesWith(presence, history), callouts];

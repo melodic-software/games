@@ -1,13 +1,13 @@
 import { make } from "@melodic-software/design-system";
 
 import { corners, type Place, sides } from "../../core/docking.ts";
-import type { Box } from "../../core/shapes.ts";
 import { openDock } from "../dock/dock.ts";
 import { placeKey } from "../dock/place-key.ts";
 import { quietKey } from "../keys.ts";
 import type { Contribution, View } from "../slice.ts";
 import { word } from "../strings.ts";
-import type { KeepPlacement } from "./own-window.ts";
+import { openLists } from "./lists.ts";
+import type { Home, KeepPlacement } from "./own-window.ts";
 import { toolRow } from "./tool-row.ts";
 import { windowKeys } from "./window-keys.ts";
 
@@ -15,10 +15,14 @@ const name = "panel";
 const places: readonly Place[] = [...corners, ...sides, "loose"];
 const offers = (): readonly Place[] => places;
 
-export function openPanel(parts: readonly Contribution[], keepPlacement: KeepPlacement) {
+export function openPanel(
+  parts: readonly Contribution[],
+  { root, keepPlacement }: { readonly root: ShadowRoot; readonly keepPlacement: KeepPlacement },
+) {
   let isHeldOpen = false;
+  const windows = parts.filter((part) => part.place === "window");
   const { keys, openWindow } = windowKeys(
-    parts.filter((part) => part.place === "window"),
+    windows.filter(({ atFirst }) => atFirst === "closed"),
     (isOpen) => dock.unfoldForNow(isHeldOpen || isOpen),
   );
   const at = (...places: readonly Contribution["place"][]): Contribution[] =>
@@ -69,14 +73,26 @@ export function openPanel(parts: readonly Contribution[], keepPlacement: KeepPla
       }
     },
   });
-  return {
-    node,
+  const home: Home = {
+    root,
     seat: foldable,
-    signs: dock.signs,
     at: dock.at,
-    box(): Box {
+    box() {
       const { x, y, width, height } = node.getBoundingClientRect();
       return { x, y, width, height };
+    },
+  };
+  const lists = openLists(
+    windows.filter(({ atFirst }) => atFirst === "open"),
+    { home, keepPlacement },
+  );
+  foldable.prepend(lists.node);
+  return {
+    node,
+    home,
+    enter(): void {
+      root.append(node, dock.signs);
+      lists.enter();
     },
     holdOpen(isHeld: boolean): void {
       if (isHeld !== isHeldOpen) {
@@ -90,7 +106,10 @@ export function openPanel(parts: readonly Contribution[], keepPlacement: KeepPla
     openWindow,
     unfold: (): void => dock.unfoldForNow(true),
     startAt: dock.startAt,
-    stop: dock.stop,
+    stop(): void {
+      lists.stop();
+      dock.stop();
+    },
     focus: () => node.focus(),
     show(view: View, isAside: boolean): void {
       dock.show(view.settings.windows[name]);
@@ -98,6 +117,7 @@ export function openPanel(parts: readonly Contribution[], keepPlacement: KeepPla
       for (const part of parts) {
         part.show(view);
       }
+      lists.show(view);
       row.show();
     },
   };
