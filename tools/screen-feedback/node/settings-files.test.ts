@@ -19,6 +19,8 @@ import { setTimeout } from "node:timers/promises";
 
 import { memorySettings } from "../core/memory-storage.ts";
 import { openSettings } from "../core/open-settings.ts";
+import type { Theme } from "../core/ready-made.ts";
+import { readTheme, textOfTheme } from "../core/theme-file.ts";
 import { settingsPlaceSuite } from "./conformance/settings-place.ts";
 import { settingsFiles } from "./settings-files.ts";
 
@@ -140,11 +142,12 @@ function openThemes(t: TestContext) {
     ...others,
     ofUser,
     ofRepository,
-    write(name: string, theme: unknown, folder = ofUser): void {
+    write(name: string, theme: Theme | string, folder = ofUser): void {
       mkdirSync(folder, { recursive: true });
-      writeFileSync(join(folder, name), typeof theme === "string" ? theme : JSON.stringify(theme));
+      writeFileSync(join(folder, name), typeof theme === "string" ? theme : textOfTheme(theme));
     },
-    read: (name: string): unknown => JSON.parse(readFileSync(join(ofUser, name), "utf8")),
+    read: (name: string): Theme | undefined =>
+      readTheme(readFileSync(join(ofUser, name), "utf8"), name).theme,
   };
 }
 const themesOf = ({ now }: Pick<ReturnType<typeof openSettings>, "now">): string[] =>
@@ -204,7 +207,7 @@ test("a theme in the middle of an edit keeps what it said, and is not written ov
   const { settings, write, ofUser } = openThemes(t);
   write("neon.json", { name: "Neon", values: { corners: 9 } });
   settings.set("user", "theme", "Neon");
-  const half = '{ "name": "Neon", "values": { "corners": 99 } }';
+  const half = textOfTheme({ name: "Neon", values: { corners: 99 } });
   write("neon.json", half);
   settings.readAgain();
   assert.equal(settings.now().now.corners, 9);

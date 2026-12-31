@@ -35,7 +35,8 @@ const linesOfSettings = allRules
   .filter(([name]) => !isLook(name))
   .map(([name, rule]) => `      ${name.padEnd(14)} ${rule.default}  (${allowedBy(rule)})`)
   .join("\n");
-const exampleOfTheme = '{"name":"Evening","values":{"palette":"complementary","textSize":115}}';
+const exampleOfTheme =
+  '{"format":"feedback-theme","version":1,"name":"Evening","values":{"palette":"complementary"}}';
 const widest = 90;
 const linesOfLook = lookNames
   .reduce<readonly string[]>((lines, name) => {

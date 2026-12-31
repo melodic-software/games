@@ -4,11 +4,16 @@
   "description": "A look of the tool with a name. The values are settings: what somebody sets lies on top of them. The rules of the values stand here once, for themes and for settings.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["name", "values"],
+  "required": ["format", "version", "name", "values"],
   "properties": {
     "$schema": {
       "description": "Where an editor finds these rules. It sets nothing.",
       "type": "string"
+    },
+    "format": { "const": "feedback-theme" },
+    "version": {
+      "description": "A file of another version is refused.",
+      "const": 1
     },
     "name": {
       "$ref": "#/$defs/name"

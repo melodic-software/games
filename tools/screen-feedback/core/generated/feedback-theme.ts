@@ -168,6 +168,11 @@ export interface FeedbackTheme {
    * Where an editor finds these rules. It sets nothing.
    */
   $schema?: string;
+  format: "feedback-theme";
+  /**
+   * A file of another version is refused.
+   */
+  version: 1;
   name: Name;
   values: Look;
 }

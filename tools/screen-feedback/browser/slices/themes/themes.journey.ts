@@ -29,6 +29,8 @@ function filesIn(personFile: string): Record<string, unknown> {
   );
 }
 
+const head = { format: "feedback-theme", version: 1 };
+
 export const themesJourney: Journey = {
   name: "a person chooses, changes, saves, renames, deletes and imports a theme",
   isSameEverywhere: true,
@@ -54,7 +56,7 @@ export const themesJourney: Journey = {
     const values = { palette: "own", colorScheme: "light", shadow: 110 };
     await keeps({
       "settings.json": { theme: "My light" },
-      "themes/my-light.json": { name: "My light", values },
+      "themes/my-light.json": { ...head, name: "My light", values },
     });
 
     await person.pressByKeyboard("More for My light");
@@ -64,7 +66,7 @@ export const themesJourney: Journey = {
     await person.sees("Night: yours");
     const saved = {
       "settings.json": { theme: "Night" },
-      "themes/night.json": { name: "Night", values },
+      "themes/night.json": { ...head, name: "Night", values },
     };
     await keeps(saved);
 
@@ -78,7 +80,9 @@ export const themesJourney: Journey = {
 
     const importFile = (name: string, text: string): Promise<void> =>
       pickFile(page, () => person.pressByKeyboard("Import"), name, text);
-    await importFile("broken.json", '{"name":"Neon","values":{"corners":99}}');
+    await importFile("later.json", JSON.stringify({ ...head, version: 2, name: "Neon" }));
+    await person.sees('later.json: "version" cannot be 2. This tool reads 1.');
+    await importFile("broken.json", textOfTheme({ name: "Neon", values: { corners: 99 } }));
     await person.sees('broken.json: "corners" cannot be 99. It can be: 0 to 20 in steps of 1.');
     await keeps(saved);
     const faint = { surface: "#ffffff", onSurface: "#eeeeee" } as const;

@@ -18,13 +18,16 @@ beforeEach(() => {
 settingsPlaceSuite("in this browser", () => () => localSettings({}));
 
 test("what cannot be read is told, holds nothing back, and is not lost to the next theme", () => {
-  const foreign = '{ "name": "Later", "values": { "glow": 3 } }';
+  const foreign = '{ "format": "feedback-theme", "version": 2, "glow": 3 }';
   kept.set("screen-feedback", "{");
   kept.set("screen-feedback-themes", JSON.stringify([foreign]));
   const settings = openSettings(localSettings({ textSize: 120 }));
   assert.equal(settings.now().now.textSize, 120);
   assert.match(settings.mistakes()[0] ?? "", /^"screen-feedback" in this browser: .*JSON/);
-  assert.match(settings.mistakes()[1] ?? "", /-themes" in this browser, number 1: .*"glow"/);
+  assert.match(
+    settings.mistakes()[1] ?? "",
+    /-themes" in this browser, number 1: "version" cannot be 2/,
+  );
   settings.keepTheme("user", { name: "Neon", values: {} });
   assert.equal(JSON.parse(kept.get("screen-feedback-themes") ?? "")[0], foreign);
   kept.set("screen-feedback-themes", "[1]");

@@ -11,6 +11,7 @@ import { readyMade } from "./ready-made.ts";
 import { freeName, readTheme, textOfTheme } from "./theme-file.ts";
 
 const place = "themes/neon.json";
+const head = { format: "feedback-theme", version: 1 };
 const mistakesOf = (file: unknown): readonly string[] =>
   readTheme(JSON.stringify(file), place).mistakes ?? [];
 
@@ -31,11 +32,12 @@ test("every ready-made theme is on the shelf, and its file has no mistake", () =
     files.flatMap(({ theme }) => theme ?? []).toSorted(byName),
     others.toSorted(byName),
   );
-  assert.deepEqual(readTheme(JSON.stringify(example), place).theme, example);
+  const { name, values } = example;
+  assert.deepEqual(readTheme(JSON.stringify(example), place).theme, { name, values });
 });
 
 test("a mistake names the place, the value and what is allowed", () => {
-  const right = { name: "Neon", values: {} };
+  const right = { ...head, name: "Neon", values: {} };
   const nameRule = "1 to 40 characters, no space at either end, no control character.";
   for (const [file, says] of [
     [
@@ -54,36 +56,46 @@ test("a mistake names the place, the value and what is allowed", () => {
       { ...right, values: { palette: "blue" } },
       '"palette" cannot be "blue". It can be: neutral, complementary, own.',
     ],
-    [{ values: {} }, '"name" is missing.'],
-    [{ name: "Neon" }, '"values" is missing.'],
+    [{ ...head, values: {} }, '"name" is missing.'],
+    [{ ...head, name: "Neon" }, '"values" is missing.'],
     [{ ...right, values: [] }, '"values" cannot be []. It can be: an object in JSON.'],
     [{ ...right, name: " Neon" }, `"name" cannot be " Neon". It can be: ${nameRule}`],
     [{ ...right, name: "Ne\ton" }, `"name" cannot be "Ne\\ton". It can be: ${nameRule}`],
     [{ ...right, name: "" }, `"name" cannot be "". It can be: ${nameRule}`],
     [
       { ...right, author: "me" },
-      'There is no "author" in a theme. There are: $schema, name, values.',
+      'There is no "author" in a theme. There are: $schema, format, version, name, values.',
     ],
     [[], "A theme is an object in JSON."],
   ] as const) {
     assert.deepEqual(mistakesOf(file), [`${place}: ${says}`]);
   }
   for (const name of ["textsize", "enter", "theme", "__proto__"]) {
-    const [says = ""] = mistakesOf({ name: "Neon", values: JSON.parse(`{"${name}": 1}`) });
+    const [says = ""] = mistakesOf({ ...head, name: "Neon", values: JSON.parse(`{"${name}": 1}`) });
     assert.ok(says.startsWith(`${place}: There is no value "${name}" in a theme.`), says);
   }
 });
 
 test("a name is counted in characters as people see them", () => {
   const most = "🎨".repeat(40);
-  assert.deepEqual(mistakesOf({ name: most, values: {} }), []);
-  assert.equal(mistakesOf({ name: `${most}🎨`, values: {} }).length, 1);
+  assert.deepEqual(mistakesOf({ ...head, name: most, values: {} }), []);
+  assert.equal(mistakesOf({ ...head, name: `${most}🎨`, values: {} }).length, 1);
 });
 
 test("a broken file is refused whole, and each of its mistakes is told", () => {
-  const file = { name: "Neon", values: { corners: 99, textSize: 120, font: "Comic" } };
+  const file = { ...head, name: "Neon", values: { corners: 99, textSize: 120, font: "Comic" } };
   const { theme, mistakes = [] } = readTheme(JSON.stringify(file), place);
   assert.deepEqual([theme, mistakes.length], [undefined, 2]);
+});
+
+test("a theme of another version is refused, and nothing else in it is judged", () => {
+  const later = { ...head, version: 2, name: "Neon", glow: {} };
+  assert.deepEqual(mistakesOf(later), [`${place}: "version" cannot be 2. This tool reads 1.`]);
+  const { version: _none, ...without } = { ...head, name: "Neon", values: {} };
+  assert.deepEqual(mistakesOf(without), [`${place}: "version" is missing. This tool reads 1.`]);
+  assert.deepEqual(mistakesOf({ ...later, format: "values" }), [
+    `${place}: "format" cannot be "values". This tool reads "feedback-theme".`,
+  ]);
 });
 
 test("a file that is not JSON is told in the words of the parser", () => {

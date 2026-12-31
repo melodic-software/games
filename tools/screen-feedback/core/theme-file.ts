@@ -3,6 +3,7 @@ import type { Theme } from "./ready-made.ts";
 import { isRecord, mistakeInLook } from "./settings.ts";
 
 const { minLength, maxLength, pattern } = schema.$defs.name;
+const head = { format: schema.properties.format.const, version: schema.properties.version.const };
 const formOfName = new RegExp(pattern, "u");
 const partsOfFile = Object.keys(schema.properties);
 const lettersOf = (name: string): string[] => [...name];
@@ -40,6 +41,27 @@ function mistakesInParts(found: Readonly<Record<string, unknown>>): string[] {
 export const mistakesInTheme = (found: unknown): string[] =>
   isRecord(found) ? mistakesInParts(found) : ["A theme is an object in JSON."];
 
+function mistakesInFile(found: unknown): readonly string[] {
+  if (!isRecord(found)) {
+    return mistakesInTheme(found);
+  }
+  const { format, version, ...theme } = found;
+  for (const [part, given, wanted] of [
+    ["format", format, head.format],
+    ["version", version, head.version],
+  ] as const) {
+    if (given === undefined) {
+      return [`"${part}" is missing. This tool reads ${JSON.stringify(wanted)}.`];
+    }
+    if (given !== wanted) {
+      return [
+        `"${part}" cannot be ${JSON.stringify(given)}. This tool reads ${JSON.stringify(wanted)}.`,
+      ];
+    }
+  }
+  return mistakesInTheme(theme);
+}
+
 export type ReadTheme =
   | { readonly theme: Theme; readonly mistakes?: never }
   | { readonly theme?: never; readonly mistakes: readonly string[] };
@@ -51,7 +73,7 @@ export function readTheme(text: string, place: string): ReadTheme {
   } catch (error) {
     return { mistakes: [`${place}: ${(error as Error).message}`] };
   }
-  const mistakes = mistakesInTheme(found);
+  const mistakes = mistakesInFile(found);
   if (mistakes.length > 0) {
     return { mistakes: mistakes.map((mistake) => `${place}: ${mistake}`) };
   }
@@ -60,7 +82,7 @@ export function readTheme(text: string, place: string): ReadTheme {
 }
 
 export const textOfTheme = ({ name, values }: Theme): string =>
-  `${JSON.stringify({ name, values }, undefined, 2)}\n`;
+  `${JSON.stringify({ ...head, name, values }, undefined, 2)}\n`;
 
 export const fileNameOf = (name: string): string =>
   name
