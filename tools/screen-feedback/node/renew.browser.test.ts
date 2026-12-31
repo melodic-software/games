@@ -2,13 +2,15 @@ import assert from "node:assert/strict";
 import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
+import { setTimeout } from "node:timers/promises";
 
 import { findNewestChromium } from "@melodic-software/browser-launcher/newest-chromium.ts";
 import type { Page } from "playwright-core";
 
-import { copyOfTool, type Loop, openLoop } from "./fixtures/loop.ts";
+import { copyOfTool, type Loop, openWholeLoop } from "./fixtures/loop.ts";
 import { type Person, personAt } from "./fixtures/person.ts";
 import { heardBy } from "./fixtures/places.ts";
+import { valueAtLast } from "./fixtures/value-at-last.ts";
 
 const inBrowser = {
   skip: findNewestChromium() ? false : "Run: npx playwright-core install chromium",
@@ -40,7 +42,7 @@ test(
   async () => {
     await using cleanUp = new AsyncDisposableStack();
     const tool = copyOfTool(cleanUp);
-    const { open, run, site } = await openLoop(cleanUp, tool);
+    const { open, run, site } = await openWholeLoop(cleanUp, tool);
     const page = await open("/page");
     const before = await personAt(page);
     await before.press("Say what you want");
@@ -86,17 +88,18 @@ test(
 test("a tool that does not build says where the mistake is", inBrowser, async () => {
   await using cleanUp = new AsyncDisposableStack();
   const tool = copyOfTool(cleanUp);
-  const { open } = await openLoop(cleanUp, tool);
+  const { open } = await openWholeLoop(cleanUp, tool);
   appendFileSync(join(tool, "browser", "words-field.ts"), "const ( = 1;\n");
   await assert.rejects(open("/page"), /did not start.*words-field\.ts:\d+/);
 });
 
-async function problemIs(run: Loop["run"], expected: RegExp): Promise<void> {
+async function problemIs(ask: Loop["ask"], expected: RegExp): Promise<void> {
   const signal = AbortSignal.timeout(5_000);
   let problem = "";
   while (!expected.test(problem)) {
     assert.equal(signal.aborted, false, `The agent reads "${problem}", not ${expected}.`);
-    problem = String((await run(["comments"])).answer.problem);
+    await setTimeout(20);
+    problem = String((await ask({ word: "comments" })).problem);
   }
 }
 
@@ -106,7 +109,7 @@ test(
   async () => {
     await using cleanUp = new AsyncDisposableStack();
     const tool = copyOfTool(cleanUp);
-    const { open, run } = await openLoop(cleanUp, tool);
+    const { open, run, ask } = await openWholeLoop(cleanUp, tool);
     const page = await open("/page");
     const first = await personAt(page);
     await first.press("Say what you want");
@@ -115,7 +118,7 @@ test(
     const desk = join(tool, "browser", "desk", "desk.ts");
     const good = readFileSync(desk, "utf8");
     writeFileSync(desk, `${good}const ( = 1;\n`);
-    await problemIs(run, /does not build.*version before it.*desk\.ts:\d+/);
+    await problemIs(ask, /does not build.*version before it.*desk\.ts:\d+/);
     const start = "browser/open-feedback.ts";
     const crashes: readonly (readonly [string, string, string])[] = [
       [start, "const slices:", 'throw new Error("at once");\nconst slices:'],
@@ -127,7 +130,7 @@ test(
       [start, "    desk?.show(view);", '    throw new Error("at the first look");'],
     ];
     writeFileSync(desk, good);
-    await problemIs(run, /^undefined$/);
+    await problemIs(ask, /^undefined$/);
     let words = "Half";
     for (const [path, old, broken] of crashes) {
       const file = join(tool, path);
@@ -135,10 +138,12 @@ test(
       assert.ok(before.includes(old));
       writeFileSync(file, before.replace(old, broken));
       await problemIs(
-        run,
+        ask,
         new RegExp(`fails when it starts.*version before it.*${broken.match(/"(.+)"/)?.[1]}`),
       );
       const person = await personAt(page);
+      const read = (): Promise<string> => person.words(field).catch(() => "");
+      assert.equal(await valueAtLast(read, words), words);
       await person.write(" more");
       words += " more";
       assert.equal(await person.words(field), words);
@@ -150,7 +155,7 @@ test(
         );
       }
       writeFileSync(file, before);
-      await problemIs(run, /^undefined$/);
+      await problemIs(ask, /^undefined$/);
     }
     const heard = await heardBy(page);
     assert.deepEqual(
@@ -180,7 +185,7 @@ test(
   async () => {
     await using cleanUp = new AsyncDisposableStack();
     const tool = copyOfTool(cleanUp);
-    const { open, run } = await openLoop(cleanUp, tool);
+    const { open, run } = await openWholeLoop(cleanUp, tool);
     const file = join(tool, "browser", "open-feedback.ts");
     const good = readFileSync(file, "utf8");
     writeFileSync(
@@ -204,7 +209,7 @@ for (const [old, broken] of crashesAtStart) {
     async () => {
       await using cleanUp = new AsyncDisposableStack();
       const tool = copyOfTool(cleanUp);
-      const { open, run, kill } = await openLoop(cleanUp, tool);
+      const { open, run, ask, kill } = await openWholeLoop(cleanUp, tool);
       const page = await open("/page");
       const before = await personAt(page);
       await before.sees("No agent yet");
@@ -219,9 +224,8 @@ for (const [old, broken] of crashesAtStart) {
       writeFileSync(file, good.replace(old, broken));
       await open("/page");
       assert.match((await run(["comments"])).answer.problem, /sees no tool.*Error: no$/);
-      writeFileSync(file, good);
-      await problemIs(run, /^undefined$/);
-      const after = await personAt(page);
+      const after = await save(page, file, good);
+      await problemIs(ask, /^undefined$/);
       await after.sees("Only on the page");
       assert.equal((await run(["comments"])).answer.unsentCount, 1);
     },
