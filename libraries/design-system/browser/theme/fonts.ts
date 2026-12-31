@@ -45,11 +45,6 @@ export const letterRules = (
 
 let loading: Promise<void> | undefined;
 
-/**
- * Gives the letters to the page, because inside a screen nobody would find them. Once is enough for
- * all screens. Without them the page goes on in the letters of the browser. A page that loads no
- * fonts from elsewhere still takes them as bytes.
- */
 export function loadLetters(
   sourceOf: (file: URL) => string | BufferSource = ({ href }) => `url("${href}")`,
 ): Promise<void> {

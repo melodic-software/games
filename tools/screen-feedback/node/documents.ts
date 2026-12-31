@@ -39,7 +39,6 @@ export interface Lookup {
   readonly patience: number;
 }
 export interface TabOfPerson {
-  /** Puts the newest tool in the place of the one that is there. */
   renew(): Promise<void>;
   /** Which frame of the page a selector means, as a mark in it says it. */
   frameAt(selector: string): Promise<NewCallout["within"]>;
@@ -67,10 +66,6 @@ type About = NonNullable<Mark["about"]>;
 const isElsewhere = (about: About): about is Exclude<About, { type: "TextualBody" }> =>
   about.type === "SpecificResource";
 
-/**
- * Puts the tool into every document of a tab, also into those that come later. It runs in a world of
- * its own, so the page finds neither its functions nor what the person writes.
- */
 export async function putToolInto(
   page: Page,
   scripts: Scripts,
@@ -111,7 +106,6 @@ export async function putToolInto(
   const isOutermost = (part: Part, frame: string | undefined): boolean =>
     part === parts.get(page.mainFrame()) && frame === part.root.id;
   function threw(part: Part, contextId: number | undefined, thrown: Thrown): void {
-    // Why: a page can break a tool in one of its frames. The version is judged where the panel is.
     if (contextId !== undefined && isOutermost(part, part.tools.get(contextId))) {
       const [what = ""] = (thrown.exception?.description ?? thrown.text).split("\n");
       scripts.threw(versionThatThrew(thrown), what);
@@ -136,7 +130,6 @@ export async function putToolInto(
     if (exceptionDetails) {
       threw(part, contextId, exceptionDetails);
     } else if (isFirstPush(told) && isOutermost(part, frame)) {
-      // Why: a newer version may stand there by now, so the one that heard it says which one it is.
       scripts.works(Number(result?.value));
     }
   }
@@ -165,7 +158,6 @@ export async function putToolInto(
     }
   }
   async function findFrame(of: OpenDocument): Promise<void> {
-    // Why: the frame may be gone meanwhile.
     tellFrame(of, await scopeOf(of.part, of.frame).catch(() => undefined));
   }
   async function whereOnPage(
@@ -238,7 +230,6 @@ export async function putToolInto(
   async function putInto(part: Part): Promise<void> {
     const { protocol, root, tools } = part;
     const worldsOfPages = new Map<string, number>();
-    // Why: such a document is no new one for the browser, so it runs none of the scripts for new documents.
     async function comeAlong(frame: string): Promise<void> {
       const [tool] = [...tools].find(([, place]) => place === frame) ?? [];
       const world = worldsOfPages.get(frame);
@@ -298,7 +289,6 @@ export async function putToolInto(
       "Page.addScriptToEvaluateOnNewDocument",
       { source: scripts.tool(), worldName: nameOfWorld, runImmediately: true },
     );
-    // Why: read only now, because another version may have been put there meanwhile.
     const before = installed.get(part);
     installed.set(part, identifier);
     if (before !== undefined) {
@@ -330,7 +320,6 @@ export async function putToolInto(
     });
     await putInto(part);
   }
-  // Why: a frame can change its process, and it can be gone meanwhile. One in the process of the page around it has no session: what is put into that page reaches it.
   function takeFrame(frame: Frame): void {
     if (!hasLeft && !frame.isDetached() && !parts.has(frame)) {
       page

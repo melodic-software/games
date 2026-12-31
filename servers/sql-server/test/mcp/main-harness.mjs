@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { PassThrough } from "node:stream";
 
-import { createFakeClock } from "../../src/adapters/clock/fake.mjs";
-import { createFakeConfigSource } from "../../src/adapters/config/fake.mjs";
-import { createFakeDriver } from "../../src/adapters/driver/fake.mjs";
-import { main } from "../../src/main.mjs";
+import { createFakeClock } from "../../src/adapters/clock/fake.ts";
+import { createFakeConfigSource } from "../../src/adapters/config/fake.ts";
+import { createFakeDriver } from "../../src/adapters/driver/fake.ts";
+import { main } from "../../src/main.ts";
 import { rpcClient } from "../support/json-rpc-client.mjs";
 
 export const ENV = {

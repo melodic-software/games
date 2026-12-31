@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 
-import { ConfigError, createConfigParser } from "#src/kernel/config/model.mjs";
+import { ConfigError, createConfigParser } from "#src/kernel/config/model.ts";
 
 const schema = JSON.parse(
   readFileSync(new URL(import.meta.resolve("#schemas/config.v1.schema.json")), "utf8"),

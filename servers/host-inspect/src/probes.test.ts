@@ -6,11 +6,11 @@ import { join } from "node:path";
 import { describe, it, type TestContext } from "node:test";
 import { inflateRawSync } from "node:zlib";
 
-import type { TargetConfig } from "./config.ts";
-import { type ExecPort, type ExecResult, nodeExecPort } from "./exec.ts";
-import { probeHostHealth } from "./probes/health.ts";
-import { probeActiveProcesses } from "./probes/processes.ts";
-import { probeGitWorkspaces } from "./probes/workspaces.ts";
+import type { TargetConfig } from "./core/config-types.ts";
+import { type ExecPort, type ExecResult, nodeExecPort } from "./node/exec.ts";
+import { probeHostHealth } from "./node/probe-health.ts";
+import { probeActiveProcesses } from "./node/probe-processes.ts";
+import { probeGitWorkspaces } from "./node/probe-workspaces.ts";
 
 interface RecordedCall {
   readonly file: string;

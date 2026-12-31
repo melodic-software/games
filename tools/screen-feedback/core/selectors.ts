@@ -18,7 +18,6 @@ export const withName = (value: string): FragmentSelector => ({
   value,
 });
 
-/** What the selectors of a mark say, each at its place. */
 export function readSelectors(given: Selectors | undefined) {
   const selectors: readonly Selectors[number][] = given ?? [];
   const place = selectors.find((one) => one.type === "CssSelector");

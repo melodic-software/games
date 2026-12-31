@@ -20,7 +20,6 @@ async function middleOf(thing: Locator): Promise<Point> {
   return { x: (box?.x ?? 0) + (box?.width ?? 0) / 2, y: (box?.y ?? 0) + (box?.height ?? 0) / 2 };
 }
 
-// Why: the driver leaves out that a page can show a frame smaller than it is.
 async function throughFrames(page: Page, selector: string): Promise<Point> {
   const [border, scale] = [5, 0.5];
   const placeOf = (frame: Frame, one: string): Promise<Point> =>

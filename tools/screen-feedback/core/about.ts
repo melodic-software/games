@@ -53,7 +53,6 @@ function aboutTarget(comment: Comment, target: Target, claims: ClaimsById): stri
 export const aboutOf = (comment: Comment, claims: ClaimsById): string =>
   comment.target.map((target) => aboutTarget(comment, target, claims)).join("; ");
 
-/** The page that the person sees in the browser, also for a mark in a frame. */
 export function pageOf({ target: [{ source, scope }] }: Comment): string {
   const around = typeof scope === "object" ? scope.at(-1)?.source : scope;
   return pageAt(around ?? source);

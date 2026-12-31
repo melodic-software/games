@@ -377,7 +377,7 @@
         "creator": { "type": "Software" },
         "created": "2026-12-30T12:07:00.000Z",
         "target": ["urn:uuid:00000000-0000-4000-8000-000000000001"],
-        "sf:status": "working",
+        "sf:status": "in-progress",
         "body": [
           { "type": "TextualBody", "purpose": "replying", "value": "Reading the list of bays." }
         ]

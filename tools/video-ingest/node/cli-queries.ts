@@ -1,6 +1,8 @@
 import { readFile } from "node:fs/promises";
 import { parseArgs } from "node:util";
 
+import { formatCapabilityAdvisory } from "@melodic-software/command-runtime/preflight";
+
 import { cleanCaptions } from "../core/caption-cleaner.ts";
 import { type AsrEngineId, type IngestPolicy, parsePolicy } from "../core/policy.ts";
 import type {
@@ -108,10 +110,7 @@ export async function handlePreflight(args: readonly string[], rt: CliRuntime): 
   } else if (ok) {
     rt.stdout(`preflight: ok (asr=${asr.ok ? asr.chosen.label : "none"})\n`);
     if (asr.ok && asr.advisory) {
-      const a = asr.advisory;
-      rt.stderr(
-        `advisory [${a.code}]: ${a.preferred} unavailable (${a.reason}); using ${a.fallback} (${a.tradeOff}). Install: ${a.installHint}\n`,
-      );
+      rt.stderr(`${formatCapabilityAdvisory(asr.advisory)}\n`);
     }
   } else {
     reportMissing(failures, false, rt);

@@ -26,11 +26,11 @@ import {
 
 import { domainProtectedPaths, runSetup } from "../../skills/setup/scripts/check-setup.mjs";
 import { registrationDescriptor } from "../../skills/setup/scripts/launch-command.mjs";
-import { createFakeClock } from "../../src/adapters/clock/fake.mjs";
-import { createFakeConfigSource } from "../../src/adapters/config/fake.mjs";
-import { loadConfig, parseConfigBytes, writeReloadState } from "../../src/adapters/config/file.mjs";
-import { DEFAULT_ENTRY_PATH } from "../../src/descriptor.mjs";
-import { createConfigGenerations } from "../../src/kernel/session/config-generation.mjs";
+import { createFakeClock } from "../../src/adapters/clock/fake.ts";
+import { createFakeConfigSource } from "../../src/adapters/config/fake.ts";
+import { loadConfig, parseConfigBytes, writeReloadState } from "../../src/adapters/config/file.ts";
+import { DEFAULT_ENTRY_PATH } from "../../src/descriptor.ts";
+import { createConfigGenerations } from "../../src/kernel/session/config-generation.ts";
 
 const PACKAGE_ROOT = fileURLToPath(new URL("../../", import.meta.url));
 const CHECK_SETUP = join(PACKAGE_ROOT, "skills", "setup", "scripts", "check-setup.mjs");
@@ -600,7 +600,7 @@ describe("widening protection and multi-harness register action", () => {
 
 async function serverVerdict(configPath, environmentName, { cwd, env, projectDir }) {
   const args = [
-    join(PACKAGE_ROOT, "src", "main.mjs"),
+    join(PACKAGE_ROOT, "src", "main.ts"),
     "--config",
     configPath,
     "--environment",

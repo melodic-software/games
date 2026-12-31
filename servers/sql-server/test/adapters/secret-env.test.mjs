@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { createFakeDriver } from "../../src/adapters/driver/fake.mjs";
-import { createEnvSecretProvider } from "../../src/adapters/secret/env.mjs";
-import { createTediousExecutor } from "../../src/main.mjs";
+import { createFakeDriver } from "../../src/adapters/driver/fake.ts";
+import { createEnvSecretProvider } from "../../src/adapters/secret/env.ts";
+import { createTediousExecutor } from "../../src/main.ts";
 
 const NOT_SET = { message: "variable SQL_READER_PASSWORD is not set in the server environment" };
 

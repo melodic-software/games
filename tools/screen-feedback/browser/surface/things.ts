@@ -1,7 +1,6 @@
 import type { Content } from "../../core/place-callouts.ts";
 import type { Point } from "../../core/shapes.ts";
 
-/** What a browser draws as one picture, so a place in it is only a point. */
 export const drawn = [
   "canvas",
   "img",
@@ -13,14 +12,12 @@ export const drawn = [
   "iframe",
 ].join();
 const key = "button, summary, [role=button]";
-/** What a person presses. A picture in it is only its sign. */
 export const pressed = `${key}, a[href]`;
 const clear = /^transparent$|[,/] 0\)$/;
 
 const hasOwnText = ({ childNodes }: Element): boolean =>
   [...childNodes].some((node) => node instanceof Text && node.data.trim() !== "");
 
-/** Something can lie over a thing and hide nothing of it. */
 export function showsNothing(element: Element): boolean {
   if (element.matches(drawn) || hasOwnText(element)) {
     return false;
@@ -32,29 +29,24 @@ export function showsNothing(element: Element): boolean {
   );
 }
 
-// Why: such a layer only takes the clicks, and the person does not see it.
 const isEmptyLayer = (element: Element): boolean =>
   element.childElementCount === 0 &&
   !element.matches("input, select, textarea") &&
   showsNothing(element);
 
-/** What a person means who points there. */
 export function thingAt({ x, y }: Point, host: Element): Element | undefined {
   const all = document.elementsFromPoint(x, y).filter((one) => one !== host);
   const seen = all.find((one) => !isEmptyLayer(one));
   const first = seen && all[0] && !seen.contains(all[0]) ? seen : all[0];
-  // Why: a film often lies beneath a layer that only takes the clicks.
   const film = all.find((one) => one instanceof HTMLVideoElement);
   if (!first || (film && all.slice(0, all.indexOf(film)).every(showsNothing))) {
     return film ?? first;
   }
-  // Why: a photo in a link is often what is meant itself, and then the place in it counts.
   const picture = first.closest("svg, img");
   const isPhoto = picture instanceof HTMLImageElement;
   return picture ? (picture.closest(isPhoto ? key : pressed) ?? picture) : first;
 }
 
-/** The part of a picture or of a web component that lies under a point. */
 export function partAt(thing: Element, { x, y }: Point): Element | undefined {
   if (thing.shadowRoot) {
     const inner = thing.shadowRoot.elementFromPoint(x, y);
@@ -277,10 +269,6 @@ function touchedIn(element: Element, box: DOMRect, host: Element): Touched[] {
   ];
 }
 
-/**
- * What a person means who draws around or across something: the thing that has more than half in
- * common with the drawing, else the smallest one that holds it. The others are what lies in it.
- */
 export function thingsIn(box: DOMRect, host: Element): { thing: Element; covers: Element[] } {
   const holder = holderOf(box, host);
   const touched = touchedIn(holder, box, host);

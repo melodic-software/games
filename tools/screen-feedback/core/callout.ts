@@ -1,4 +1,4 @@
-import { context, newId } from "./annotation.ts";
+import { context, newIdAlsoOnPlainHttp } from "./annotation.ts";
 import type { Callout, Target } from "./generated/feedback-log.ts";
 import type { Selectors } from "./selectors.ts";
 import type { FramesAround } from "./wire.ts";
@@ -53,7 +53,7 @@ function bodyOf({ words, recommendation, references = [] }: NewCallout): Callout
   }
   const { verdict, evidence } = recommendation;
   const folded = evidence.flatMap(({ label, words: shown, links }): Part[] => {
-    const id = newId();
+    const id = newIdAlsoOnPlainHttp();
     return [
       { type: "TextualBody", purpose: "describing", id, "sf:name": label, value: shown },
       ...links.map((link): Part => ({ ...linkTo(link), "sf:at": id })),
@@ -64,7 +64,7 @@ function bodyOf({ words, recommendation, references = [] }: NewCallout): Callout
 
 const targetOf = ({ selectors, within }: NewCallout, page: string): Target => ({
   type: "SpecificResource",
-  id: newId(),
+  id: newIdAlsoOnPlainHttp(),
   source: page,
   ...within,
   ...(selectors && { selector: selectors }),
@@ -72,7 +72,7 @@ const targetOf = ({ selectors, within }: NewCallout, page: string): Target => ({
 
 export const newCallout = (given: NewCallout, page: string, created: string): Callout => ({
   "@context": context,
-  id: newId(),
+  id: newIdAlsoOnPlainHttp(),
   type: "Annotation",
   motivation: "describing",
   creator: { type: "Software" },

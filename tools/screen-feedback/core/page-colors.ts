@@ -19,26 +19,20 @@ for (const mode of [modeRgb, modeLrgb, modeOklab, modeLab, modeLch, modeP3]) {
 }
 const oklch = useMode(modeOklch);
 
-/** What the tool read from a page. What the page does not say is missing. */
 export interface PageStyle {
-  /** The background that is really seen, not only that of the body. */
   readonly ground?: string;
   readonly text?: string;
   readonly accent?: string;
-  /** What the page itself writes with on its accent. */
   readonly onAccent?: string;
   readonly font?: string;
-  /** In pixels. */
   readonly corner?: number;
   readonly isFromRight?: boolean;
 }
-/** By the names of the design system. */
 export type Colors = Readonly<Record<string, string>>;
 export type Scheme = "light" | "dark";
 
 const white = "#ffffff";
 const black = "#000000";
-// Why: colors are rounded, so this is a little more than the 4.5 and 3 of WCAG.
 const forText = 4.6;
 export const forShapes = 3.1;
 const steps = 14;
@@ -93,12 +87,10 @@ export function mix(one: string, other: string, share: number): string {
     b: channel("b"),
   });
 }
-/** What is seen when a color that may be clear in part lies over another. */
 export function over(color: string, ground: string): string {
   const top = parse(color);
   return mix(ground, formatHex(top) ?? ground, top?.alpha ?? 1);
 }
-/** What a gradient looks like from afar. */
 export const meanOf = ([first = white, ...others]: readonly string[]): string =>
   others.reduce((mean, next, at) => mix(mean, over(next, white), 1 / (at + 2)), over(first, white));
 
@@ -132,16 +124,10 @@ interface Wanted {
   readonly onAccent?: string | undefined;
   readonly count?: string | undefined;
 }
-/**
- * All colors of the tool. Whatever is written gets lighter or darker until it can be read on
- * everything that lies behind it. The main key keeps its color: where it does not stand out by
- * itself, a line around it does. A yellow that gets darker until it stands out is a brown.
- */
 export function colorsFrom({ ground, text, accent, onAccent, count }: Wanted, own: Colors): Colors {
   const scheme = schemeOf(ground);
   const pole = scheme === "dark" ? white : black;
   const ownOf = (name: string): string => own[name] ?? pole;
-  // Why: on a middle gray only black or only white can be read, so every surface keeps away from it.
   const base = readable(ground, [pole], forText + 0.9);
   const on = Object.fromEntries(
     Object.entries(surfaces[scheme]).map(([name, by]) => [
@@ -224,21 +210,16 @@ interface Ink {
   readonly "on-ink": string;
 }
 const edges = [white, "#111113"];
-// Why: the color is taken as it is found here, so nothing is lost by rounding.
 const leastOfInk = 3;
+const leastOnAnyGroundBetween = leastOfInk ** 2;
 const shifts = Array.from({ length: 50 }, (_, at) => at / 50);
-/**
- * A mark lies on the page, where one color alone is lost sooner or later. So on every ground the
- * line or its edge has to be seen. Without grounds that holds for every color there is.
- */
 export function inkOn(wished: string, grounds?: readonly string[]): Ink {
   const start = oklchOf(wished);
   const isSeen = (ink: string, edge: string): boolean =>
     grounds
       ? contrast(ink, edge) >= leastOfInk &&
         grounds.every((one) => Math.max(contrast(ink, one), contrast(edge, one)) >= leastOfInk)
-      : // Why: the worst ground lies in the middle between the two.
-        contrast(ink, edge) >= leastOfInk ** 2;
+      : contrast(ink, edge) >= leastOnAnyGroundBetween;
   for (const by of shifts) {
     for (const l of [start.l - by, start.l + by].filter((one) => one >= 0 && one <= 1)) {
       const ink = by === 0 ? wished : hexOf({ ...start, l });

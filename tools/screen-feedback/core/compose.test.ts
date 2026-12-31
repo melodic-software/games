@@ -101,5 +101,5 @@ test("words, a mark, a file, a goal or a value is worth sending; a choice alone 
     holding({ type: "TextualBody", purpose: "editing", format: "application/json", value: "[]" }),
   );
   assert.ok(isWorthSending(reply(2, 1)));
-  assert.ok(isWorthSending(comment(1, "", withdrawn)), "taking back needs no words");
+  assert.ok(isWorthSending(comment(1, "", withdrawn)), "withdrawing needs no words");
 });

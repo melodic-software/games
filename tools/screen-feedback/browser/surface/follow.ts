@@ -8,7 +8,6 @@ const alsoMoving = ["scroll", "transitionend", "animationend", "load", "timeupda
  */
 export function follow(moved: (isNew: boolean) => void): {
   also(elements: readonly Element[]): void;
-  /** Also when only the page around this frame has scrolled it away. */
   isOutside(element: Element): boolean;
   stop(): void;
 } {
@@ -31,7 +30,6 @@ export function follow(moved: (isNew: boolean) => void): {
     for (const { target, isIntersecting } of entries) {
       outside[isIntersecting ? "delete" : "add"](target);
     }
-    // Why: the browser draws no pictures of a frame that nobody sees, so there will be no next one.
     tell();
   });
   const changes = new MutationObserver((records) => {

@@ -22,16 +22,11 @@ interface Found {
   readonly element: Element;
   // Why: what only its place or a part of what was stored leads to could be another thing by now.
   readonly isSure: boolean;
-  // Why: words can be a part of an element.
   readonly range?: Range;
 }
-/** A thing that is on the page now. */
 export interface Place extends Found {
-  /** What it takes in the window. Empty while it is not shown. */
   readonly boxes: readonly DOMRect[];
-  /** What was drawn on it, where it is now. */
   readonly drawing?: { readonly points: readonly Point[]; readonly isClosed: boolean };
-  /** The time in a film that the mark is about. */
   readonly seconds?: number;
   /** It belongs to the tool, not to the page, and this brings it into view. */
   readonly bringIntoView?: () => void;
@@ -50,7 +45,6 @@ function allAt(path: string): Element[] {
 const lastTag = (path: string): string | undefined =>
   /(?:^|> )([\w-]+)(?::nth-of-type\(\d+\))?$/.exec(path)?.[1];
 
-// Why: words in a web component have the element around it as their next one outside.
 const elementAround = (node: Node): Element | null => {
   const root = node.getRootNode();
   return node.parentElement ?? (root instanceof ShadowRoot ? root.host : null);
@@ -162,7 +156,6 @@ interface Known {
   readonly signNow: () => Sign;
   readonly sign: Sign;
 }
-// Why: a list can use the same picture or key for something else, and then only its attributes change.
 const attributesThatSay = ["aria-label", "alt", "title", "placeholder", "src", "value"];
 const mostLettersOfSign = 1000;
 function changeOf(one: Sign, other: Sign): "none" | "numbers" | "words" {
@@ -329,7 +322,6 @@ export function openFinder(findOwn: FindOwn = () => undefined) {
       isBehind = false;
       return wait;
     },
-    // Why: what was marked just now is what stands there, whatever else is like it.
     learn(selectors: Selectors | undefined): void {
       const found = selectors && meantBy(readSelectors(selectors), read);
       if (found) {
@@ -373,7 +365,6 @@ export function openFinder(findOwn: FindOwn = () => undefined) {
 }
 export type Finder = ReturnType<typeof openFinder>;
 
-// Why: a share of the element holds when the element has another size, and pixels do not.
 function drawnOn(
   element: Element,
   { points, isClosed, size }: NonNullable<Read["shape"]>,

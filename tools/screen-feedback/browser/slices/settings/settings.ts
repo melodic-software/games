@@ -40,7 +40,6 @@ function valuesOf({ now, without }: Settings): Values {
   };
 }
 
-/** A key in the head of the panel, and the rows that it opens in the place of everything else. */
 export const settings: PanelSlice = ({ screen, session }) => {
   const list = make("div", { class: "settings-list" });
   const help = make("p", { class: "settings-help", role: "status" });
@@ -48,7 +47,6 @@ export const settings: PanelSlice = ({ screen, session }) => {
     for (const [name] of allRules.filter(([one]) => shown?.from[one] === "person")) {
       set(name, undefined);
     }
-    // Why: this key is dead now, and the focus would go to the page with it.
     key.focus();
   });
   // Why: from here on everything in the panel takes a mark, so the menu gives way to the rest of it.
@@ -103,9 +101,7 @@ export const settings: PanelSlice = ({ screen, session }) => {
   }
   function build(values: Values): void {
     book = new ValueBook([values]);
-    // Why: who chooses what holds here anyway wants it in every repository. Only this key resets it.
     book.reset = ({ id }) => set(id as SettingName, undefined);
-    // Why: a second set to compare with is not offered here, so nothing is to point at it.
     book.isDifferent = () => false;
     rows = allRules.map(([id]) => valueRow(screen, { book, spot: { subject, id } }));
     const groups = Map.groupBy(rows, ({ spot }) => book.valueOf(spot).group);
@@ -141,7 +137,6 @@ export const settings: PanelSlice = ({ screen, session }) => {
     }
     const { now, without, from } = shown;
     isHearing = true;
-    // Why: new rows would take the slider out of the hand that moves it.
     if (start !== JSON.stringify(without)) {
       start = JSON.stringify(without);
       build(valuesOf(shown));

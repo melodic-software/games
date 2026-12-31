@@ -3,7 +3,7 @@ import { existsSync, mkdtempSync, readFileSync, renameSync, writeFileSync } from
 import { join } from "node:path";
 import { describe, it } from "node:test";
 
-import { systemClock } from "../../src/adapters/clock/system.mjs";
+import { systemClock } from "../../src/adapters/clock/system.ts";
 import { flush } from "../kernel/session/harness.mjs";
 import { byCodeUnit } from "../support/by-code-unit.mjs";
 import {
@@ -158,6 +158,34 @@ describe("apply_config writes only narrowing changes", () => {
       edited((c) => (c.environments.alpha.auth.password.env = "ALPHA_WRITE_PASSWORD")),
       fingerprint,
       [["/environments/alpha/auth/password/env", "auth-changed"]],
+    );
+    assert.equal((await s.describe()).fingerprint, fingerprint, "the config in force is unchanged");
+    await s.stop();
+  });
+
+  it("refuses a removal whose reorder moves the default database with config-widening and leaves the file unchanged", async () => {
+    const s = start();
+    const fingerprint = (await s.describe()).fingerprint;
+    await refusedAsWidening(
+      s,
+      edited((c) => (c.environments.alpha.databases = ["reporting", "app"])),
+      fingerprint,
+      [["/environments/alpha/databases", "default-database-changed"]],
+    );
+    assert.equal((await s.describe()).fingerprint, fingerprint, "the config in force is unchanged");
+    await s.stop();
+  });
+
+  it("refuses removing the name of a default a pattern still allows with config-widening and leaves the file unchanged", async () => {
+    const s = start({
+      config: edited((c) => (c.environments.alpha.databases = ["app", "reporting", "ap*"])),
+    });
+    const { fingerprint } = await s.describe();
+    await refusedAsWidening(
+      s,
+      edited((c) => (c.environments.alpha.databases = ["reporting", "ap*"])),
+      fingerprint,
+      [["/environments/alpha/databases", "default-database-changed"]],
     );
     assert.equal((await s.describe()).fingerprint, fingerprint, "the config in force is unchanged");
     await s.stop();

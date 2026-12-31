@@ -40,8 +40,6 @@ export function openPointer({ host, finder, own, session, tools, signal }: Given
   const drawing = line("drawing");
   const cross = make("div", { class: "cross", hidden: true });
   const sheet = new CSSStyleSheet();
-  // Why: a finger that draws must not move the page.
-  // Why: styles take a disabled key away from the pointer, and a click would mean what lies behind it.
   sheet.replaceSync(`
     * { cursor: crosshair !important; touch-action: none !important; }
     :disabled, [aria-disabled="true"] { pointer-events: auto !important; }
@@ -50,7 +48,6 @@ export function openPointer({ host, finder, own, session, tools, signal }: Given
   let stroke: Stroke | undefined;
   let start: { readonly thing: Element; readonly corner: Point } | undefined;
   let isPressed = false;
-  // Why: who cannot hold a button down begins with one click or key and ends with another.
   let isHeld = false;
   let at: Point = { x: innerWidth / 2, y: innerHeight / 2 };
 
@@ -66,7 +63,6 @@ export function openPointer({ host, finder, own, session, tools, signal }: Given
     isHeld = false;
     drawing.draw("");
   }
-  // Why: a page can scroll or change under a stroke, and what is drawn stays on its thing.
   function keepOnThing(): void {
     if (!stroke || !start) {
       return;
@@ -107,7 +103,6 @@ export function openPointer({ host, finder, own, session, tools, signal }: Given
     const { x, y } = thing.getBoundingClientRect();
     stroke = [at];
     start = { thing, corner: { x, y } };
-    // Why: the mark is about the picture that the person saw when they pressed.
     if (thing instanceof HTMLVideoElement) {
       thing.pause();
     }
@@ -182,7 +177,6 @@ export function openPointer({ host, finder, own, session, tools, signal }: Given
       }
     }
   }
-  // Why: a second press at the same place is a double click, and means nothing on the page.
   function dropSecondPress({ type, detail }: Event & { readonly detail?: unknown }): void {
     if (type === "mousedown" && Number(detail) > 1) {
       isPressed = false;
@@ -192,7 +186,6 @@ export function openPointer({ host, finder, own, session, tools, signal }: Given
     }
   }
 
-  // Why: Enter is a whole click, and Space presses the pointer down or lets it go.
   function pressByKey(isWholeClick: boolean, isJoining: boolean): void {
     if (stroke) {
       finish(isJoining);

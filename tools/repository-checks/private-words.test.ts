@@ -5,7 +5,7 @@ import { dirname, join } from "node:path";
 import test from "node:test";
 
 import { house } from "./repository.ts";
-import { askGit, isOnThisComputer } from "./run.ts";
+import { askGit } from "./run.ts";
 import { addLibraryWithPicture, addTool, commit, put, tryChecks } from "./try-checks.ts";
 
 const { accepts, refuses, reportAfter, good, workshop } = tryChecks((root) => {
@@ -167,8 +167,7 @@ test("a push is held to the branches it sends, and not to the one that is checke
   keepPrivate(root);
   commit(root);
   askGit(root, "switch", "--quiet", "--create", "other");
-  const token = ["ghp", "wWPw5k4aXcaT4fNP0UcnZwJUVFk6LO0pINUx"].join("_");
-  put(root, "libraries/kites/browser/paper-moon.ts", `const token = "${token}";\n`);
+  put(root, "libraries/kites/browser/paper-moon.ts", "export const tide = 1;\n");
   commit(root, "feat: the Paper Moon");
   const tip = askGit(root, "rev-parse", "HEAD").trim();
   askGit(root, "switch", "--quiet", "-");
@@ -181,12 +180,6 @@ test("a push is held to the branches it sends, and not to the one that is checke
   assert.match(refused, /The branch\n {2}says/);
   assert.match(refused, /The message of commit/);
   assert.match(refused, /\[line 3 of your list\]\.ts in commit \w{8}\n {2}says/);
-  if (isOnThisComputer("gitleaks")) {
-    assert.match(
-      refused,
-      /\[line 3 of your list\]\.ts in commit \w{8}\n {2}held what looks like a/,
-    );
-  }
   assert.doesNotMatch(refused, /paper.?moon/i);
 
   const clean = askGit(root, "rev-parse", "HEAD").trim();

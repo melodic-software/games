@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { DEFAULT_LIMITS } from "../../src/kernel/config/defaults.mjs";
-import { createServer } from "../../src/main.mjs";
+import { DEFAULT_LIMITS } from "../../src/kernel/config/defaults.ts";
+import { createServer } from "../../src/main.ts";
 import { defaultNumbers, defaultNumbersIn } from "../support/default-numbers.mjs";
 
 async function listedTools() {

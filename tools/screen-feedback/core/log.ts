@@ -15,7 +15,7 @@ interface Said {
   readonly by: "person";
   readonly item: Comment | Reply;
   readonly batch: string;
-  readonly receivedAt?: string;
+  readonly readAt?: string;
   readonly order: string;
 }
 interface AgentSaid {
@@ -26,14 +26,12 @@ interface AgentSaid {
 type Message = Said | AgentSaid;
 export interface Thread {
   readonly comment: Comment;
-  /** The comment itself, its replies and its answers, each in its newest version. An answer follows the batch that it is about, also when it was read in later. */
   readonly messages: readonly Message[];
 }
 interface SentBatch {
   readonly created: string;
   readonly comments: ReadonlySet<string>;
 }
-/** What follows from the facts. */
 export interface State {
   readonly threads: ReadonlyMap<string, Thread>;
   readonly batches: ReadonlyMap<string, SentBatch>;
@@ -47,7 +45,7 @@ interface Draft {
   readonly batches: Map<string, SentBatch>;
   readonly explained: Map<string, Explained>;
 }
-export type Status = "sent" | "received" | Answer["sf:status"] | "withdrawn";
+export type Status = "sent" | "read" | Answer["sf:status"] | "withdrawn";
 
 export const emptyState: State = {
   threads: new Map(),
@@ -56,7 +54,6 @@ export const emptyState: State = {
   latest: new Date(0).toISOString(),
 };
 
-/** Adds all facts or refuses all. A fact that is known, or older than what is known, changes nothing. */
 export function merge(state: State, facts: readonly Fact[]): State {
   const draft: Draft = {
     threads: new Map(state.threads),
@@ -101,19 +98,16 @@ function timesOf(fact: Fact): string[] {
   }
 }
 
-/** The comment that an item is, or that it replies to. */
 export const threadIdOf = (item: Comment | Reply): string =>
   item.motivation === "commenting" ? item.id : item.target[0];
 const versionOf = (item: Comment | Reply): string => item.modified ?? item.created;
 
 export const isUnread = (message: Message): message is Said =>
-  message.by === "person" && message.receivedAt === undefined;
+  message.by === "person" && message.readAt === undefined;
 
-/** What was said last and was not taken back. */
 export const newestIn = (messages: readonly Message[]): Message | undefined =>
   messages.findLast(({ by, item }) => by === "agent" || item["sf:status"] !== "withdrawn");
 
-/** Derived each time, so it cannot contradict the facts. */
 export function statusOf({ comment, messages }: Thread): Status {
   if (comment["sf:status"] === "withdrawn") {
     return "withdrawn";
@@ -122,10 +116,9 @@ export function statusOf({ comment, messages }: Thread): Status {
     return "sent";
   }
   const newest = newestIn(messages);
-  return newest?.by === "agent" ? newest.item["sf:status"] : "received";
+  return newest?.by === "agent" ? newest.item["sf:status"] : "read";
 }
 
-/** When the newest version that was sent was written. */
 export function versionSent(
   { threads }: Pick<State, "threads">,
   item: Comment | Reply,
@@ -138,7 +131,6 @@ export function versionSent(
 export const isSent = (state: Pick<State, "threads">, item: Comment | Reply): boolean =>
   (versionSent(state, item) ?? "") >= versionOf(item);
 
-/** The batch that an answer given now is about. Refuses an answer that would hide something unread. */
 export function batchToAnswer({ threads }: State, comment: string): string {
   const thread = threads.get(comment);
   const newest = thread?.messages.findLast((one): one is Said => one.by === "person");
@@ -198,7 +190,7 @@ function addReceipt(draft: Draft, { batch, at }: Acknowledged): boolean {
     return thread?.messages.some(isNew) ? [thread] : [];
   });
   for (const { comment, messages } of changed) {
-    const read = messages.map((one) => (isNew(one) ? { ...one, receivedAt: at } : one));
+    const read = messages.map((one) => (isNew(one) ? { ...one, readAt: at } : one));
     draft.threads.set(comment.id, { comment, messages: read });
   }
   return changed.length > 0;

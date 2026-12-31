@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import { connectRows } from "../../skills/setup/scripts/connect.mjs";
-import { createFakeDriver } from "../../src/adapters/driver/fake.mjs";
-import { DriverError } from "../../src/kernel/session/driver-error.mjs";
+import { createFakeDriver } from "../../src/adapters/driver/fake.ts";
+import { DriverError } from "../../src/kernel/session/driver-error.ts";
 
 const SENTINEL = "sentinel-password-7f3a";
 const auth = (prefix) => ({

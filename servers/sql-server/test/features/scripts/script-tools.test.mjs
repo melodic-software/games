@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { createFakeAuditSink } from "#src/adapters/audit/fake.mjs";
-import { createFakeClock } from "#src/adapters/clock/fake.mjs";
-import { SCRIPT_TOKEN_LIFETIME_MS } from "#src/kernel/config/defaults.mjs";
-import { REQUIRES_USER_INTERACTION } from "#src/kernel/policy/tool-registry.mjs";
-import { createServer, registryFor } from "#src/main.mjs";
+import { createFakeAuditSink } from "#src/adapters/audit/fake.ts";
+import { createFakeClock } from "#src/adapters/clock/fake.ts";
+import { SCRIPT_TOKEN_LIFETIME_MS } from "#src/kernel/config/defaults.ts";
+import { REQUIRES_USER_INTERACTION } from "#src/kernel/policy/tool-registry.ts";
+import { createServer, registryFor } from "#src/main.ts";
 
 import { call, SCRIPTS_ON, scriptStack } from "../../mcp/stack.mjs";
 import { byCodeUnit } from "../../support/by-code-unit.mjs";

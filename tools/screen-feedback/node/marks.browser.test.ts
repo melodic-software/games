@@ -688,7 +688,6 @@ suite("marks", { concurrency: 4 }, () => {
     });
     await person.press("Show the place");
     await page.waitForFunction(() => scrollY < 400);
-    // Why: the list hears a little later that the place is in view, and then draws its keys anew.
     await person.seesNoKey("Show the place");
     await frame.evaluate(() => {
       document.body.style.paddingBottom = "2000px";

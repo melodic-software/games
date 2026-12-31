@@ -4,17 +4,10 @@ import { newestIn, newestOf, type State, statusOf, type Thread } from "./log.ts"
 import { waitingBatches } from "./query.ts";
 import { wordsOf } from "./words.ts";
 
-/** What the agent said that it does. */
 export interface Step {
   readonly words: string;
-  /** The comment that it is about. A step of its own is about none. */
   readonly comment?: string;
 }
-/**
- * Only what is known. An agent that says nothing may be busy or gone, so nothing here tells which.
- * Unread: sent, and nobody has said that they read it. Silent: it had something to do, but has said
- * nothing for a while. Away: it has nothing to do and does not listen.
- */
 export type AgentNow =
   | { readonly is: "listens" }
   | { readonly is: "unread"; readonly since: string; readonly lastActive: string }
@@ -34,7 +27,6 @@ interface Busy {
 }
 
 export const minuteMilliseconds = 60_000;
-// Why: tests or a build can take this long, and after it nobody should trust that the work goes on.
 export const patienceMinutes = 5;
 
 const saidIn = (facts: readonly Fact[]): string[] =>
@@ -48,7 +40,7 @@ const saidIn = (facts: readonly Fact[]): string[] =>
 function busyWith({ comment, messages }: Thread): Busy[] {
   const newest = newestIn(messages);
   switch (statusOf({ comment, messages })) {
-    case "working":
+    case "in-progress":
       return newest
         ? [
             {
@@ -57,14 +49,13 @@ function busyWith({ comment, messages }: Thread): Busy[] {
             },
           ]
         : [];
-    case "received":
-      return newest?.by === "person" ? [{ at: newest.receivedAt ?? "" }] : [];
+    case "read":
+      return newest?.by === "person" ? [{ at: newest.readAt ?? "" }] : [];
     default:
       return [];
   }
 }
 
-// Why: the newest step counts, and something that was only read counts when there is no step.
 function busyNow({ presence: { step }, state }: Known): Busy | undefined {
   const all = [...state.threads.values()].flatMap(busyWith);
   if (step) {
@@ -76,11 +67,9 @@ function busyNow({ presence: { step }, state }: Known): Busy | undefined {
     .at(-1);
 }
 
-/** Derived each time, so the panel cannot say anything that contradicts the facts. */
 export function agentNow(known: Known, now: number): AgentNow {
   const { presence, facts, state } = known;
   const { isListening, lastHeard: lastActive } = presence;
-  // Why: who listens says nothing about the work, and it may even be another agent.
   const lastSaid = newestOf([...saidIn(facts), presence.step?.at ?? ""]);
   const isFresh = now - Date.parse(lastSaid) < patienceMinutes * minuteMilliseconds;
   const busy = busyNow(known);

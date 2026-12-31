@@ -4,8 +4,8 @@ import * as fsp from "node:fs/promises";
 import { join } from "node:path";
 import { after, describe, it } from "node:test";
 
-import { createFakeStatsSink } from "../../src/adapters/stats/fake.mjs";
-import { createJsonlStatsSink, STATS_HOME } from "../../src/adapters/stats/jsonl.mjs";
+import { createFakeStatsSink } from "../../src/adapters/stats/fake.ts";
+import { createJsonlStatsSink, STATS_HOME } from "../../src/adapters/stats/jsonl.ts";
 import { linesOf, symlinkFs, trackedTempDirs } from "../support/jsonl-sink.mjs";
 import { statsSinkContract } from "./stats-sink-contract.mjs";
 

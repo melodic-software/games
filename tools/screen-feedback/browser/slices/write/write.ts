@@ -1,11 +1,10 @@
-import { newComment, newId } from "#core/annotation.ts";
+import { newComment, newIdAlsoOnPlainHttp } from "#core/annotation.ts";
 
 import { isAboutPage, type PanelSlice } from "../../slice.ts";
 import { word } from "../../strings.ts";
 import { addressHere } from "../../surface/describe.ts";
 import { wordsField } from "../../words-field.ts";
 
-/** Say it first and point later, or say something about the whole page. */
 export const write: PanelSlice = (desk) => {
   const { drafts } = desk;
   const { box, show } = wordsField(desk, {
@@ -15,7 +14,7 @@ export const write: PanelSlice = (desk) => {
     start: () =>
       newComment({
         type: "SpecificResource",
-        id: newId(),
+        id: newIdAlsoOnPlainHttp(),
         source: addressHere(),
       }),
   });

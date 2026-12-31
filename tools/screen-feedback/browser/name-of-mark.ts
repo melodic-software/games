@@ -10,14 +10,12 @@ const mostLetters = 40;
 function shortened(text: string): string {
   return text.length > mostLetters ? `${text.slice(0, mostLetters).trimEnd()}…` : text;
 }
-// Why: the sign before an id says something to an agent, not to a person.
 const lastStep = (path: string): string =>
   path
     .split(/[ >]+/)
     .at(-1)
     ?.replace(/^#|:nth-of-type\(\d+\)/g, "") ?? "";
 
-/** What a comment is about, as the person would call it. */
 export function nameOfMark(comment: Comment): string {
   const [target, ...others] = comment.target;
   const { path, quote, name: said, shape } = readSelectors(target.selector);

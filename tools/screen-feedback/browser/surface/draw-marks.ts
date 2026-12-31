@@ -55,7 +55,6 @@ export function markLayer({ host, finder, tell, moved, frameMoved, changed }: Gi
   });
 
   function draw({ mark, drawing, pin }: Drawn, now: Look | undefined): void {
-    // Why: the person asked for this one, so it shows even through what covers it.
     const isDrawn = now?.state === "shown" || (now !== undefined && wanted === mark.target.id);
     drawing.draw(isDrawn ? now.path : "");
     drawing.node.classList.toggle("words", now?.isWords ?? false);

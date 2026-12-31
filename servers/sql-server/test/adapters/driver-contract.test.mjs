@@ -6,17 +6,17 @@ import { fileURLToPath } from "node:url";
 
 import pkg from "#package" with { type: "json" };
 
-import { createFakeClock } from "../../src/adapters/clock/fake.mjs";
-import { systemClock } from "../../src/adapters/clock/system.mjs";
-import { createFakeDriver } from "../../src/adapters/driver/fake.mjs";
+import { createFakeClock } from "../../src/adapters/clock/fake.ts";
+import { systemClock } from "../../src/adapters/clock/system.ts";
+import { createFakeDriver } from "../../src/adapters/driver/fake.ts";
 import {
   classifyConnectError,
   classifyRequestError,
   createTediousDriver,
   selectLoginErrorNumber,
   tediousConfig,
-} from "../../src/adapters/driver/tedious.mjs";
-import { DRIVER_CONNECTION, PORTS } from "../../src/kernel/ports/ports.mjs";
+} from "../../src/adapters/driver/tedious.ts";
+import { DRIVER_CONNECTION, PORTS } from "../../src/kernel/ports/ports.ts";
 
 const TEDIOUS_LOGIN_CAPTURE = JSON.parse(
   readFileSync(

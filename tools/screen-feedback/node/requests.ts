@@ -2,7 +2,6 @@ import type { NewAnswer, Some } from "../core/annotation.ts";
 import type { Layer } from "../core/settings.ts";
 import type { WrittenCallout } from "./read-callouts.ts";
 
-/** One line of what an agent answers. The comment is called by its key. */
 export type Said = NewAnswer;
 
 export type Request =
@@ -37,7 +36,6 @@ export const exitCodes = {
 export interface Response {
   readonly exitCode: number;
   readonly answer: Readonly<Record<string, unknown>>;
-  /** The words of the command that is useful now. */
   readonly next?: readonly string[];
 }
 export const refusal = (

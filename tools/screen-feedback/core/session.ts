@@ -17,14 +17,13 @@ import { batchToAnswer, emptyState, isSent, merge, type State, versionSent } fro
 import type { OpenSettings } from "./open-settings.ts";
 import { waitingBatches } from "./query.ts";
 import { Refused } from "./refused.ts";
-import { newTab } from "./tab.ts";
+import { newTab, whenEnded } from "./tab.ts";
 
-/** The one place that checks and orders what the person and the agent do. */
 export async function openSession(
   storage: Storage,
   settings: OpenSettings,
 ): Promise<{
-  readonly openTab: () => PersonSession;
+  readonly openTab: (closed: AbortSignal) => PersonSession;
   readonly agent: AgentSession;
 }> {
   const stored = await storage.load();
@@ -121,12 +120,13 @@ export async function openSession(
     }
   }
 
-  // Why: the program may have ended between the two steps of sending.
-  for (const item of [...unsent.values()].filter((one) => isSent(state, one))) {
-    await drop(item.id);
+  async function finishInterruptedSend(): Promise<void> {
+    for (const item of [...unsent.values()].filter((one) => isSent(state, one))) {
+      await drop(item.id);
+    }
   }
+  await finishInterruptedSend();
 
-  // Why: a store of an earlier version has comments without a page.
   for (const { comment } of state.threads.values()) {
     await giveNumber(comment);
   }
@@ -145,9 +145,10 @@ export async function openSession(
   const placesNow = (): Places => Object.assign({}, ...[...tabs].map((tab) => tab.places()));
 
   return {
-    openTab() {
+    openTab(closed) {
       const tab = newTab();
       tabs.add(tab);
+      whenEnded(closed, () => tabs.delete(tab));
       return {
         setWriting: tab.setWriting,
         useTool: tab.useTool,
@@ -211,11 +212,15 @@ export async function openSession(
       work: (words) => inOrder(async () => agentWasHere({ words, at: timeNow() })),
       answer: ([first, ...rest]) =>
         inOrder(async () => {
-          const answered = (given: typeof first): Fact => ({
-            type: "answered",
-            batch: batchToAnswer(state, given.comment),
-            answer: newAnswer(given, timeAfter(state.latest)),
-          });
+          let { latest } = state;
+          const answered = (given: typeof first): Fact => {
+            latest = timeAfter(latest);
+            return {
+              type: "answered",
+              batch: batchToAnswer(state, given.comment),
+              answer: newAnswer(given, latest),
+            };
+          };
           await record(answered(first), ...rest.map(answered));
           agentWasHere();
         }),
@@ -233,7 +238,6 @@ export async function openSession(
   };
 }
 
-// Why: facts can come within the same millisecond, or after the clock was set back.
 const timeAfter = (latest: string): string =>
   new Date(Math.max(Date.now(), Date.parse(latest) + 1)).toISOString();
 

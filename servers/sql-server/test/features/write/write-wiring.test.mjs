@@ -16,16 +16,16 @@ import { PassThrough } from "node:stream";
 import { after, describe, it } from "node:test";
 import { promisify } from "node:util";
 
-import { createFakeAuditSink } from "#src/adapters/audit/fake.mjs";
-import { AUDIT_HOME, createJsonlAuditSink } from "#src/adapters/audit/jsonl.mjs";
-import { createFakeDriver } from "#src/adapters/driver/fake.mjs";
-import { createWindowsAcl } from "#src/adapters/secret/windows-acl.mjs";
-import { createJsonlStatsSink, STATS_HOME } from "#src/adapters/stats/jsonl.mjs";
-import { approvalOptOutProblems } from "#src/kernel/config/registration.mjs";
-import { classifyConfigDiff } from "#src/kernel/policy/config-diff.mjs";
-import { REQUIRES_USER_INTERACTION } from "#src/kernel/policy/tool-registry.mjs";
-import { createTediousExecutor, main, registryFor } from "#src/main.mjs";
-import { PROTOCOL_VERSION } from "#src/mcp/server.mjs";
+import { createFakeAuditSink } from "#src/adapters/audit/fake.ts";
+import { AUDIT_HOME, createJsonlAuditSink } from "#src/adapters/audit/jsonl.ts";
+import { createFakeDriver } from "#src/adapters/driver/fake.ts";
+import { createWindowsAcl } from "#src/adapters/secret/windows-acl.ts";
+import { createJsonlStatsSink, STATS_HOME } from "#src/adapters/stats/jsonl.ts";
+import { approvalOptOutProblems } from "#src/kernel/config/registration.ts";
+import { classifyConfigDiff } from "#src/kernel/policy/config-diff.ts";
+import { REQUIRES_USER_INTERACTION } from "#src/kernel/policy/tool-registry.ts";
+import { createTediousExecutor, main, registryFor } from "#src/main.ts";
+import { PROTOCOL_VERSION } from "#src/mcp/server.ts";
 
 import { call, stack } from "../../mcp/stack.mjs";
 import { combinations } from "../../support/combinations.mjs";
