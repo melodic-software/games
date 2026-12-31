@@ -11,10 +11,10 @@ import { fileURLToPath } from "node:url";
 import type { Given } from "../commands/capture.ts";
 import {
   newRepository,
+  patiently,
   scratch,
   toolbox,
   tryPage,
-  waitUntil,
   withChromium,
   withNetwork,
 } from "./fixtures/try-page.ts";
@@ -163,10 +163,10 @@ describe("servers that each wait for something else", { concurrency: 2 }, () => 
       assert.match(problem ?? "", /did not answer at \S+{port}\/ within 3 .*Still drawing/s);
     });
 
-    test("a server that ends halfway is told, with its own words", async () => {
+    test("a server that ends halfway is told, with its own words", async (t) => {
       const problem = await describeAfter(serveWith("ends halfway"), async (server) => {
         await visit(server);
-        await waitUntil(() => server.describeProblem() !== undefined);
+        await t.waitFor(() => assert.ok(server.describeProblem()), patiently);
       });
       assert.match(problem ?? "", /ended with exit code 7 during the capture.*The map is gone/s);
     });
@@ -176,11 +176,11 @@ describe("servers that each wait for something else", { concurrency: 2 }, () => 
       assert.match(problem ?? "", /ended by SIGTERM before it answered/);
     });
 
-    test("a server that ends as planned is no problem", async () => {
+    test("a server that ends as planned is no problem", async (t) => {
       const problem = await describeAfter(serveWith("ends as planned"), async (server) => {
         await visit(server);
         const itself = `visit-counter.ts --port ${new URL(server.url).port} `;
-        await waitUntil(() => findProcesses(itself).length === 0);
+        await t.waitFor(() => assert.deepEqual(findProcesses(itself), []), patiently);
         await pause(100);
       });
       assert.equal(problem, undefined);
@@ -229,7 +229,7 @@ describe("servers that each wait for something else", { concurrency: 2 }, () => 
     });
 
     for (const signal of ["SIGTERM", "SIGKILL"] as const) {
-      test(`a capture that gets ${signal} takes the server with it`, async () => {
+      test(`a capture that gets ${signal} takes the server with it`, async (t) => {
         const own = newTemporaryFolder(signal);
         const words = ["--root", newRepository(), "capture", "--url", url, "--serve", serveWith()];
         const child = spawn(
@@ -238,11 +238,10 @@ describe("servers that each wait for something else", { concurrency: 2 }, () => 
           { stdio: "ignore", env: { ...process.env, TMPDIR: own } },
         );
         const ended = once(child, "close");
-        await waitUntil(() => findServers(own).length > 0);
+        await t.waitFor(() => assert.notDeepEqual(findServers(own), []), patiently);
         child.kill(signal);
         await ended;
-        await waitUntil(() => findServers(own).length === 0);
-        assert.deepEqual(findServers(own), []);
+        await t.waitFor(() => assert.deepEqual(findServers(own), []), patiently);
       });
     }
   });
