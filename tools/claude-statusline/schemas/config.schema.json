@@ -14,7 +14,7 @@
       "type": "string",
       "enum": ["auto", "always", "never"],
       "default": "auto",
-      "description": "ANSI color output mode. Non-empty NO_COLOR always disables color."
+      "description": "ANSI color output mode. auto turns color off for TERM=dumb. A non-empty NO_COLOR always disables color."
     },
     "hyperlinks": {
       "type": "boolean",
@@ -104,7 +104,7 @@
     "identity": {
       "type": "object",
       "additionalProperties": false,
-      "description": "Controls for the isolated ~/.claude.json oauthAccount metadata adapter.",
+      "description": "The account from ~/.claude.json. Unless enabled is false, the usage document contains its email address, also when showEmail is false or the segment is hidden.",
       "properties": {
         "enabled": { "type": "boolean", "default": true },
         "showPlan": { "type": "boolean", "default": true },

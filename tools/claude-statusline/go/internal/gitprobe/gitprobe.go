@@ -22,6 +22,7 @@ const (
 	cacheFilePrefix   = "claude-statusline-git-"
 	cachePruneMaxAge  = 24 * time.Hour
 	cachePruneMaxScan = 64
+	shortCommitLength = 7
 )
 
 type State struct {
@@ -229,11 +230,13 @@ func probeFresh(cwd string) (State, bool) {
 		GitDir:   strings.TrimSpace(lines[1]),
 	}
 	statusOut, err := runGit(ctx, cwd, "status", "--porcelain=v2", "--branch")
+	st.Stashes = countStashes(st.GitDir)
 	if err != nil {
-		return st, false
+		// Why: cached like a full answer, so that a slow repository does not delay every update.
+		st.Branch = branchOfHead(st.GitDir)
+		return st, true
 	}
 	parsePorcelainV2(statusOut, &st)
-	st.Stashes = countStashes(st.GitDir)
 	return st, true
 }
 
@@ -262,12 +265,24 @@ func parsePorcelainV2(out string, st *State) {
 		classifyStatusLine(line, st)
 	}
 	if (st.Branch == "" || st.Branch == "(detached)") && oid != "" {
-		short := oid
-		if len(short) > 7 {
-			short = short[:7]
-		}
-		st.Branch = "@" + short
+		st.Branch = shortCommit(oid)
 	}
+}
+
+func shortCommit(oid string) string {
+	return "@" + oid[:min(len(oid), shortCommitLength)]
+}
+
+func branchOfHead(gitDir string) string {
+	raw, err := os.ReadFile(filepath.Join(gitDir, "HEAD"))
+	if err != nil {
+		return ""
+	}
+	head := strings.TrimSpace(string(raw))
+	if ref, ok := strings.CutPrefix(head, "ref:"); ok {
+		return strings.TrimPrefix(strings.TrimSpace(ref), "refs/heads/")
+	}
+	return shortCommit(head)
 }
 
 func parseBranchHeader(line string, st *State, oid *string) {

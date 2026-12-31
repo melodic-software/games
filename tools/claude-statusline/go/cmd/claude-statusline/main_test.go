@@ -168,3 +168,53 @@ func TestRunKeepsRelativeConfigDirectoriesApart(t *testing.T) {
 		t.Fatalf("found %v, want one usage document for each directory", found)
 	}
 }
+
+func writeAll(t *testing.T, dir string, files map[string]string) {
+	t.Helper()
+	for name, content := range files {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+func usageDocument(t *testing.T, settings string) string {
+	t.Helper()
+	dir := t.TempDir()
+	writeAll(t, dir, map[string]string{
+		"settings.json": settings,
+		".claude.json":  `{"oauthAccount":{"emailAddress":"user@example.test"}}`,
+	})
+	env := map[string]string{"CLAUDE_CONFIG_DIR": dir, "CLAUDE_STATUSLINE_STATE_DIR": filepath.Join(dir, "state")}
+	run([]string{"--config", filepath.Join(dir, "settings.json")}, runtimeEnv{
+		stdin:    strings.NewReader(`{"session_id":"s","rate_limits":{"five_hour":{"used_percentage":5}}}`),
+		stdout:   &bytes.Buffer{},
+		getenv:   func(k string) string { return env[k] },
+		homeDir:  dir,
+		cacheDir: dir,
+		now:      time.Unix(1798422000, 0).UTC(),
+	})
+	found, err := filepath.Glob(filepath.Join(dir, "state", "instances", "*", "rate-limits.json"))
+	if err != nil || len(found) != 1 {
+		t.Fatalf("found %v (%v), want one usage document", found, err)
+	}
+	raw, err := os.ReadFile(found[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(raw)
+}
+
+func TestRunKeepsTheAccountOutWhenIdentityIsOff(t *testing.T) {
+	for settings, want := range map[string]bool{
+		`{"identity": {"enabled": false}}`:   false,
+		`{"identity": {"showEmail": false}}`: true,
+	} {
+		t.Run(settings, func(t *testing.T) {
+			document := usageDocument(t, settings)
+			if got := strings.Contains(document, "user@example.test"); got != want {
+				t.Fatalf("account in the document: %t, want %t: %s", got, want, document)
+			}
+		})
+	}
+}

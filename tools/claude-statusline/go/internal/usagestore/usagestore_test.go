@@ -28,11 +28,13 @@ func save(t *testing.T, dir string, r usage.Record) string {
 
 func TestSaveWritesOnlyChangedFiguresOfASession(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "instance")
+	const both, changed = `{"five_hour":1,"seven_day":2}`, `{"five_hour":3,"seven_day":2}`
 	for _, step := range []struct{ session, figures, document, want string }{
-		{"a", "42", "first", "first"},
-		{"b", "42", "second", "second"},
-		{"a", "42", "idle", "second"},
-		{"a", "43", "third", "third"},
+		{"a", both, "first", "first"},
+		{"b", both, "second", "second"},
+		{"a", both, "idle", "second"},
+		{"a", `{"seven_day":2}`, "idle after a reset", "second"},
+		{"a", changed, "third", "third"},
 	} {
 		if got := save(t, dir, record(step.session, step.figures, step.document)); got != step.want {
 			t.Fatalf("after %+v: got %q", step, got)
@@ -52,7 +54,7 @@ func TestSaveWritesOnlyChangedFiguresOfASession(t *testing.T) {
 func TestSaveBoundsSessionHistory(t *testing.T) {
 	dir := t.TempDir()
 	for i := range maxSessions + 1 {
-		save(t, dir, record(fmt.Sprintf("../session-%d", i), "42", "document"))
+		save(t, dir, record(fmt.Sprintf("../session-%d", i), "{}", "document"))
 	}
 	entries, err := os.ReadDir(filepath.Join(dir, sessionsName))
 	if err != nil {
@@ -69,7 +71,7 @@ func TestSaveRetriesAfterAFailure(t *testing.T) {
 	if err := os.Mkdir(blocked, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	r := record("retry", "17", "document")
+	r := record("retry", "{}", "document")
 	if err := Save(dir, r); err == nil {
 		t.Fatal("expected a failure while a directory is in the way")
 	}

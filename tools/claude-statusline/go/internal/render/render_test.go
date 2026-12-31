@@ -97,3 +97,21 @@ func TestFormatHelpers(t *testing.T) {
 		t.Errorf("FormatDuration(3665) = %q", got)
 	}
 }
+
+func TestColorModes(t *testing.T) {
+	for _, tc := range []struct {
+		mode          config.ColorMode
+		noColor, term string
+		want          bool
+	}{
+		{config.ColorAuto, "", "xterm", true},
+		{config.ColorAuto, "", "dumb", false},
+		{config.ColorAlways, "", "dumb", true},
+		{config.ColorAlways, "1", "xterm", false},
+		{config.ColorNever, "", "xterm", false},
+	} {
+		if got := NewPalette(tc.mode, false, tc.noColor, tc.term).Enabled; got != tc.want {
+			t.Errorf("%+v: got %t", tc, got)
+		}
+	}
+}

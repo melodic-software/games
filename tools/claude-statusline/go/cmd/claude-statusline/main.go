@@ -67,7 +67,7 @@ func run(args []string, rt runtimeEnv) int {
 	}
 
 	var idInfo identity.Info
-	if cfg.NeedsIdentity() || snap.RateLimits != nil {
+	if cfg.NeedsIdentity() || (cfg.Identity.Enabled && snap.RateLimits != nil) {
 		idPath := identity.ConfigPath(rt.getenv, rt.homeDir)
 		idInfo = identity.Load(idPath, rt.getenv("ANTHROPIC_API_KEY") != "")
 	}

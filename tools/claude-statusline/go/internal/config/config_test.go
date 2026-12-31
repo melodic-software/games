@@ -165,3 +165,13 @@ func TestLoadReadsTheExampleOfTheSchema(t *testing.T) {
 		t.Fatalf("got  %+v\nwant %+v", got, want)
 	}
 }
+
+func TestOneWrongSettingKeepsTheOthers(t *testing.T) {
+	got := MergeJSON(Default(), []byte(`{"padding": "2", "barWidth": {"narrow": 1.5}, "stateDirectory": "/srv/state", "hiddenSegments": ["vim"]}`))
+	want := Default()
+	want.StateDirectory = "/srv/state"
+	want.HiddenSegments = []string{"vim"}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("got  %+v\nwant %+v", got, want)
+	}
+}

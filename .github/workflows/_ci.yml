@@ -137,10 +137,18 @@ jobs:
           GOOS=windows go vet ./...
           go test -race -count=1 ./...
       - name: Scan the Go program for known vulnerabilities
+        id: govulncheck_scan
         if: ${{ matrix.shard == 1 }}
         uses: melodic-software/ci-workflows/.github/actions/run-govulncheck@main
         with:
           working-directory: tools/claude-statusline/go
+      - name: Judge the vulnerability scan
+        if: ${{ matrix.shard == 1 }}
+        uses: melodic-software/ci-workflows/.github/actions/govulncheck@main
+        with:
+          exit-code: ${{ steps.govulncheck_scan.outputs.exit-code }}
+          sarif: ${{ steps.govulncheck_scan.outputs.sarif }}
+          version: ${{ steps.govulncheck_scan.outputs.version }}
 
   check-servers:
     name: Check Servers

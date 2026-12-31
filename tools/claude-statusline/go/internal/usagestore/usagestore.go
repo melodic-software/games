@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -26,7 +27,7 @@ func Save(dir string, record usage.Record) error {
 		return err
 	}
 	// Why: an idle session must not replace the newer document of another one.
-	if bytes.Equal(previous, record.Figures) {
+	if !hasNews(previous, record.Figures) {
 		return nil
 	}
 	if err := replaceFile(filepath.Join(dir, documentName), record.Document); err != nil {
@@ -39,6 +40,20 @@ func Save(dir string, record usage.Record) error {
 		return pruneSessions(sessionPath)
 	}
 	return nil
+}
+
+func hasNews(previous, current []byte) bool {
+	var before, now map[string]json.RawMessage
+	if json.Unmarshal(previous, &before) != nil || json.Unmarshal(current, &now) != nil {
+		return true
+	}
+	// Why: Claude Code drops a window when it resets, and what is left can be old.
+	for window, figures := range now {
+		if !bytes.Equal(before[window], figures) {
+			return true
+		}
+	}
+	return false
 }
 
 func pruneSessions(keep string) error {

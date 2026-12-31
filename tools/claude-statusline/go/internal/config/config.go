@@ -150,9 +150,21 @@ func Load(path string) Config {
 }
 
 func MergeJSON(base Config, raw []byte) Config {
-	var ov rawConfig
-	if err := json.Unmarshal(raw, &ov); err != nil {
+	var settings map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &settings); err != nil {
 		return base
+	}
+	var ov rawConfig
+	// Why: one setting of the wrong type must not discard the others.
+	for name, value := range settings {
+		one, err := json.Marshal(map[string]json.RawMessage{name: value})
+		if err != nil {
+			continue
+		}
+		next := ov
+		if json.Unmarshal(one, &next) == nil {
+			ov = next
+		}
 	}
 	applyTopLevel(&base, &ov)
 	applyNested(&base, &ov)

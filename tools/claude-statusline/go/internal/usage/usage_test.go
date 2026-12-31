@@ -1,7 +1,11 @@
 package usage
 
 import (
+	"bytes"
+	"encoding/json"
 	"fmt"
+	"os"
+	"path/filepath"
 	"testing"
 	"time"
 
@@ -51,5 +55,26 @@ func TestNoRecordWithoutFigures(t *testing.T) {
 				t.Fatalf("got %s", got)
 			}
 		})
+	}
+}
+
+func TestDocumentEqualsTheExampleOfTheSchema(t *testing.T) {
+	raw, err := os.ReadFile(filepath.Join("..", "..", "../schemas/usage.example.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	record, _ := NewRecord(payload.Snapshot{SessionID: "s1", RateLimits: &payload.RateLimits{
+		FiveHour: &payload.RateWindow{UsedPercentage: ptr(42.5), ResetsAt: ptr(int64(1798444800))},
+		SevenDay: &payload.RateWindow{UsedPercentage: ptr(71.0)},
+	}}, "user@example.test", "/srv/home/.claude", time.Date(2026, 12, 28, 5, 0, 0, 0, time.UTC))
+	var want, got bytes.Buffer
+	if err := json.Compact(&want, raw); err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Compact(&got, record.Document); err != nil {
+		t.Fatal(err)
+	}
+	if got.String() != want.String() {
+		t.Fatalf("got  %s\nwant %s", got.String(), want.String())
 	}
 }

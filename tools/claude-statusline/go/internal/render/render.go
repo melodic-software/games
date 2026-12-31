@@ -32,7 +32,8 @@ type Palette struct {
 }
 
 func NewPalette(mode config.ColorMode, hyperlinks bool, noColor, term string) Palette {
-	colorOn := mode != config.ColorNever && noColor == "" && term != "dumb"
+	wanted := mode == config.ColorAlways || (mode == config.ColorAuto && term != "dumb")
+	colorOn := wanted && noColor == ""
 	linksOn := hyperlinks && term != "dumb"
 	if !colorOn {
 		return Palette{Enabled: false, Hyperlinks: linksOn}

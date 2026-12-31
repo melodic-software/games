@@ -171,3 +171,27 @@ func TestPruneStaleCacheBoundsEnumeration(t *testing.T) {
 		t.Errorf("remaining stale files = %d, want 12 (bounded by cachePruneMaxScan=%d)", len(remaining), cachePruneMaxScan)
 	}
 }
+
+func TestProbeKeepsAndCachesTheBranchWhenStatusFails(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git not installed")
+	}
+	repo := initRepo(t, "a.txt", "one\n")
+	writeFile(t, filepath.Join(repo, ".git", "index"), "damaged")
+	now := time.Unix(1700000000, 0)
+	opts := Options{CWD: repo, SessionID: "s", CacheDir: t.TempDir(), TTL: time.Minute, Now: now}
+	if got := Probe(opts); got.Branch != "main" || !got.InRepo {
+		t.Fatalf("got %+v, want the branch main", got)
+	}
+	if _, ok := readValidCache(cachePath(opts.CacheDir, opts.SessionID, repo), repo, opts.TTL, now); !ok {
+		t.Fatal("the partial answer was not cached")
+	}
+}
+
+func TestBranchOfADetachedHead(t *testing.T) {
+	dir := t.TempDir()
+	writeFile(t, filepath.Join(dir, "HEAD"), "0123456789abcdef0123456789abcdef01234567\n")
+	if got := branchOfHead(dir); got != "@0123456" {
+		t.Fatalf("got %q", got)
+	}
+}
