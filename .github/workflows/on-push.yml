@@ -56,3 +56,40 @@ jobs:
           name: pictures
           path: ${{ runner.temp }}/pictures
           retention-days: 3
+  stress:
+    name: stress ${{ matrix.ref }}
+    if: ${{ vars.WORKFLOWS_DISABLED != 'true' }}
+    runs-on: ${{ vars.RUNNER_ROLE_BUILD || 'ubuntu-24.04' }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        ref: [refactor/screen-feedback-kernel, feat/screen-feedback-panel, trial/panel]
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          ref: ${{ matrix.ref }}
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: package.json
+          cache: npm
+      - name: Install packages
+        run: npm ci --ignore-scripts
+      - name: Install the browser
+        run: npx playwright-core install --with-deps chromium
+      - name: Repeat
+        working-directory: tools/screen-feedback
+        run: |
+          bad=0
+          for round in $(seq 1 12); do
+            for lane in 1 2 3 4 5; do
+              node --test --test-name-pattern "a click into a frame leaves|a selected passage gets" node/writing.browser.test.ts node/rewording.browser.test.ts > "$RUNNER_TEMP/$round-$lane.txt" 2>&1 &
+            done
+            wait
+          done
+          bad=$(grep -l "^ℹ fail [1-9]" "$RUNNER_TEMP"/*.txt | wc -l)
+          echo "ROUNDS 60 BAD $bad"
+          grep -h -A16 "✖ failing" "$RUNNER_TEMP"/*.txt | head -80 || true
