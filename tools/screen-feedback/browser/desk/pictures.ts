@@ -30,10 +30,7 @@ export interface Pictures {
   begin(
     joined?: Comment,
     mark?: Joined,
-  ): {
-    readonly snapshot: Snapshot;
-    readonly files: ReadonlyMap<string, UnstoredFile>;
-  };
+  ): { readonly snapshot: Snapshot; readonly files: ReadonlyMap<string, UnstoredFile> };
   take(what: { readonly withMarks: boolean; readonly area?: Box }): Promise<Blob>;
 }
 

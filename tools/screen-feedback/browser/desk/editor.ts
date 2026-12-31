@@ -40,10 +40,7 @@ export function openEditor(desk: Desk<"useTool" | "withdraw">, { panel, nodeOfCa
     takes: (draft) => !isAboutPage(draft),
   });
   const rewordings = rewordingFields(drafts, field.enter);
-  const details = detailsList(drafts, {
-    takes: (draft) => !isAboutPage(draft),
-    send: field.send,
-  });
+  const details = detailsList(drafts, { takes: (draft) => !isAboutPage(draft), send: field.send });
   const oneMore = quietKey(
     { words: word("editor.oneMore"), icon: "spot", help: word("editor.oneMoreHelp") },
     () => {
@@ -270,13 +267,7 @@ export function openEditor(desk: Desk<"useTool" | "withdraw">, { panel, nodeOfCa
     details.show();
     place();
   }
-  return {
-    node,
-    show,
-    place,
-    focus: () => field.box.focus(),
-    stop,
-  };
+  return { node, show, place, focus: () => field.box.focus(), stop };
 }
 
 const sidesOf = ({ x, y, width, height }: Box) => ({

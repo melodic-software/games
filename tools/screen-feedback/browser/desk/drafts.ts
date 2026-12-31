@@ -102,11 +102,7 @@ export function openDrafts(given: Given): OwnDrafts {
   function basedOnStored(item: Comment | Reply): Edit {
     const basedOn = storedAs.get(item.id);
     const asked = unanswered.get(item.id);
-    return {
-      item,
-      ...(basedOn !== undefined && { basedOn }),
-      ...(asked && { unanswered: asked }),
-    };
+    return { item, ...(basedOn !== undefined && { basedOn }), ...(asked && { unanswered: asked }) };
   }
   function learnFrom({ item, basedOn, unanswered: asked }: Edit): void {
     if (basedOn !== undefined) {

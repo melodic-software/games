@@ -2,8 +2,10 @@ const fewestRandomLetters = 16;
 const longestRandomPiece = 3;
 const fewestRandomNumbers = 3;
 
-const email =
-  /[\p{L}\p{N}._%+-]{1,64}@(?!\d+x\.(?:png|jpe?g|gif|webp|avif|svg)\b)(?:[\p{L}\p{N}-]{1,63}\.){1,8}\p{L}{2,63}/gu;
+const mailAddress =
+  /(?<![^\s"<>(),;:=&?#/@])('?)([^\s"<>(),;:=&?#/@]+(?:@|%40)(?!https?:\/\/)[^\s"'<>(),;:=&?#/@]*[\p{L}\p{N}\]])/gu;
+const packageWithVersion = /^[\w.+-]+@\d{1,4}\.\d{1,4}\.\d{1,4}$/;
+const pictureForDenseScreen = /^[\w.-]+@\d{1,2}x\.(?:png|jpe?g|gif|webp|avif|svg)$/;
 const jsonWebToken = /\beyJ[\w-]+\.[\w-]+\.[\w-]*/g;
 const keyOfKnownMaker = /\b(?:sk|pk|rk|ghp|gho|ghu|ghs|github_pat|glpat|xox[abprs])[_-][\w-]{8,}/g;
 const amazonKey = /\b(?:AKIA|ASIA)[0-9A-Z]{16}\b/g;
@@ -33,9 +35,14 @@ const without = (text: string, shapes: readonly RegExp[], veil: string): string 
 const withoutRandom = (text: string, veil: string): string =>
   without(text, [longHex, longNumber], veil).replaceAll(run, (one) => (isToken(one) ? veil : one));
 
+const withoutPeople = (text: string, veil: string): string =>
+  text.replaceAll(mailAddress, (whole, quote: string, one: string) =>
+    packageWithVersion.test(one) || pictureForDenseScreen.test(one) ? whole : `${quote}${veil}`,
+  );
+
 export function masked(text: string, veil = "…"): string {
-  const known = [email, jsonWebToken, keyOfKnownMaker, amazonKey, uuid, cardNumber];
-  const rest = without(text, known, veil);
+  const known = [jsonWebToken, keyOfKnownMaker, amazonKey, uuid, cardNumber];
+  const rest = without(withoutPeople(text, veil), known, veil);
   const files = rest.match(fileWithHash) ?? [];
   return rest
     .split(fileWithHash)

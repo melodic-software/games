@@ -9,9 +9,7 @@ import { openTypedWords, watchPage } from "./page-events.ts";
 
 test("opened addresses and failed requests are told without secret parts of paths", async () => {
   const heard = new Map<string, (given: unknown) => void>();
-  const page = {
-    on: (name: string, hear: (given: unknown) => void) => heard.set(name, hear),
-  };
+  const page = { on: (name: string, hear: (given: unknown) => void) => heard.set(name, hear) };
   const told: string[] = [];
   const events = watchPage(page as unknown as Page, {
     tell: ({ event }: Happened) => told.push("address" in event ? (event.address ?? "") : ""),

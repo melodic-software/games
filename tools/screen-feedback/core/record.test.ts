@@ -8,12 +8,7 @@ import { withoutTyped } from "./mask.ts";
 import { messageWithoutContent } from "./page-error.ts";
 
 const textOf = (letters: string, minLength: number, maxLength: number) =>
-  fc.string({
-    unit: fc.constantFrom(...letters),
-    minLength,
-    maxLength,
-    size: "max",
-  });
+  fc.string({ unit: fc.constantFrom(...letters), minLength, maxLength, size: "max" });
 const lower = "abcdefghijklmnopqrstuvwxyz";
 const upper = lower.toUpperCase();
 const digits = "0123456789";
@@ -68,9 +63,23 @@ test("no planted token, address or number of a card is in the message of an erro
   );
 });
 
-test("an address of a person that ends like a file is no file", () => {
-  const said = messageWithoutContent("Error: ada@mail.example1.js is unknown");
-  assert.equal(said, "Error: … is unknown");
+test("whatever looks like an address of a person is hidden, also when it ends like a file", () => {
+  for (const address of [
+    "a@b.aaaaaaaa.js",
+    "ada@mail.example1.js",
+    "ada@example.chunk.css",
+    "ada@2.example.js",
+    "ada@localhost",
+    "ada@[127.0.0.1]",
+    "o'ada@example.com",
+    "ada%40example.com",
+    "react@18.2.0.example.com",
+  ]) {
+    const said = messageWithoutContent(`Error: ${address} or '${address}' is unknown`);
+    assert.equal(said, "Error: … or '…' is unknown");
+    const path = `http://localhost/users/${address}/edit`;
+    assert.equal(recordedAddress(path), "http://localhost/users/hidden/edit");
+  }
 });
 
 test("no planted secret is in a recorded address", async () => {
@@ -116,11 +125,28 @@ const ordinary = [
   "Error: chunk vendor-react-B7x9Kq2f.js and index-4e9a1c2b.css did not load",
   "Error: report-2026-12-31-final.json has 12345678 bytes, ratio 0.30000000000000004",
   "Error: react@18.2.0 and logo@2x.png at line 40012",
+  "Error: Cannot find module 'react@18.2.0' in node_modules/@scope/part@1.2.3/dist/a.js",
   "Error: ERR_HTTP2_PROTOCOL_ERROR in internationalizationConfiguration",
   "Error: main.3f2a9c1d8b7e6f5a4c3d.js, main-app-1a2b3c4d5e6f7a8b.js and a.4e9a1c2b7d.chunk.css are gone",
   "TypeError: drawImage2x got 1280x800 at 2026-12-31T19:40:12.123Z, 31.12.2026 19:40, v1.24.0-rc.12",
   "Error: convertUtf8ToBase64 is no method of WebGL2RenderingContext in x86_64",
 ];
+
+test("an address with a part that begins with an at sign is unchanged", () => {
+  for (const path of [
+    "@vite/client",
+    "@fs/home/work/src/main.ts",
+    "@id/@scope/name",
+    "node_modules/@scope/name/index.js",
+    "node_modules/.vite/deps/@scope_name.js",
+    "node_modules/.pnpm/@scope+name@1.2.3/node_modules/@scope/name/index.js",
+  ]) {
+    const address = `http://localhost:5173/${path}`;
+    assert.equal(recordedAddress(address), address);
+    const said = `Error: cannot load ${address} or /${path}`;
+    assert.equal(messageWithoutContent(said), said);
+  }
+});
 
 test("ordinary texts are unchanged", async () => {
   for (const said of ordinary) {

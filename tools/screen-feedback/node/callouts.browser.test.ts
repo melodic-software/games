@@ -660,10 +660,7 @@ suite("callouts", { concurrency: 4 }, () => {
         { x: 200, y: 300, width: 330, height: 300 },
       ];
       const evidence = [{ ...measured, words: "24 px high. ".repeat(12) }];
-      await explain({
-        ...about("#save"),
-        recommendation: { verdict: "Change it", evidence },
-      });
+      await explain({ ...about("#save"), recommendation: { verdict: "Change it", evidence } });
       await person.sees("About #save");
       const isFree = async () => {
         const { cards } = await seen(person);
@@ -715,11 +712,7 @@ suite("callouts", { concurrency: 4 }, () => {
         new MutationObserver(() => {
           const said = news?.textContent ? 1 : 0;
           news?.setAttribute("data-told", String(Number(news.dataset.told ?? 0) + said));
-        }).observe(news as Node, {
-          childList: true,
-          characterData: true,
-          subtree: true,
-        });
+        }).observe(news as Node, { childList: true, characterData: true, subtree: true });
       });
       const told = () =>
         person.look((root) =>

@@ -27,11 +27,7 @@ export const snapshot = (number: number, details: Details = {}): Snapshot => ({
   type: "TimeState",
   id: id(number),
   sourceDate: at(0),
-  "sf:snapshot": {
-    address: page,
-    window: { width: 1280, height: 800, pixelRatio: 1 },
-    ...details,
-  },
+  "sf:snapshot": { address: page, window: { width: 1280, height: 800, pixelRatio: 1 }, ...details },
 });
 
 export const comment = (number: number, words: string, more: Partial<Comment> = {}): Comment => ({

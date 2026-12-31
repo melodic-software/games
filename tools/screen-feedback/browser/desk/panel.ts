@@ -23,11 +23,7 @@ export function openPanel(parts: readonly Contribution[]) {
   );
   const node = make(
     "section",
-    {
-      class: "desk panel takes-hands",
-      role: "region",
-      "aria-label": word("panel.title"),
-    },
+    { class: "desk panel takes-hands", role: "region", "aria-label": word("panel.title") },
     make(
       "header",
       {},
