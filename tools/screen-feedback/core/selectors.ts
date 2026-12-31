@@ -30,19 +30,20 @@ export function readSelectors(given: Selectors | undefined) {
   const selectors: readonly Selectors[number][] = given ?? [];
   const place = selectors.find((one) => one.type === "CssSelector");
   const quote = selectors.find((one) => one.type === "TextQuoteSelector");
-  const name = selectors.find(
+  const role = selectors.find(
     (one): one is FragmentSelector =>
       one.type === "FragmentSelector" && one.conformsTo === roleName,
   );
+  const named = quote ?? role;
   const within = place?.refinedBy;
-  const time = within?.type === "FragmentSelector" ? within : undefined;
-  const drawn = within?.type === "SvgSelector" ? within : time?.refinedBy;
+  const [time, drawn] =
+    within?.type === "FragmentSelector" ? [within, within.refinedBy] : [undefined, within];
   return {
     path: place?.value,
     quote,
-    name: name?.value,
-    isAmbiguous: (quote ?? name)?.["sf:isAmbiguous"] ?? false,
-    isUniqueWithoutNumbers: (quote ?? name)?.["sf:isUniqueWithoutNumbers"] ?? false,
+    name: role?.value,
+    isAmbiguous: named?.["sf:isAmbiguous"] ?? false,
+    isUniqueWithoutNumbers: named?.["sf:isUniqueWithoutNumbers"] ?? false,
     seconds: time && Number(time.value.replace(/^t=/, "")),
     shape: drawn && shapeOf(drawn.value),
   };

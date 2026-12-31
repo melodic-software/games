@@ -135,3 +135,16 @@ test("a question and a refusal have words", () => {
     });
   }
 });
+
+test("words in any part of a question or a refusal are enough, and no part at all is none", () => {
+  const blank = { type: "TextualBody", purpose: "replying", value: " " } as const;
+  for (const status of ["question", "declined"] as const) {
+    const fact = answered(20, ofWider, status);
+    assert.ok(fact.type === "answered");
+    const saying = (body: (typeof fact.answer)["body"]): Fact =>
+      ({ ...fact, answer: { ...fact.answer, body } }) as Fact;
+    assert.throws(adding(after(...read), saying([])), { reason: "no-words" });
+    const both = saying([blank, ...fact.answer.body]);
+    assert.equal(statusIn(after(...read, both)), status);
+  }
+});

@@ -66,3 +66,20 @@ test("new words can be too long like others", () => {
   });
   assert.equal(whyNotSent(long, { threads: new Map() }, []), "too-long");
 });
+
+test("new words for one of several marks replace only the earlier ones for that mark", () => {
+  const second = { ...marked({ ...quote, exact: "Two" }), id: id(32) };
+  const both = { ...quoting(quote), target: [marked(quote), second] satisfies Comment["target"] };
+  const suggested = [
+    [id(31), "Four"],
+    [id(32), "Five"],
+    [id(31), "Six"],
+  ].reduce((all, [target = "", to]) => withRewording(all, { target, to }), both as Comment);
+  assert.deepEqual(
+    rewordingsOf(suggested).map(({ target, to }) => [target, to]),
+    [
+      [id(32), "Five"],
+      [id(31), "Six"],
+    ],
+  );
+});
