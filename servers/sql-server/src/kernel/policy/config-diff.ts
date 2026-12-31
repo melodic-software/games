@@ -138,11 +138,7 @@ function applyNarrowingLoop(
           change.rule === "environment-removed" ? ENVIRONMENTS_REPLACED : LIST_REPLACED,
         );
         applied.push(
-          Object.freeze({
-            pointer: change.pointer,
-            kind: change.kind,
-            rule: "environment-closed",
-          }),
+          Object.freeze({ pointer: change.pointer, kind: change.kind, rule: "environment-closed" }),
         );
         return false;
       }

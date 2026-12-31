@@ -195,10 +195,7 @@ describe("ETag cache properties", () => {
       await forAll(
         0x55aa1234,
         35,
-        (rng) => ({
-          key: `k-${rng.int(0, 15)}`,
-          bodyLen: rng.int(1, 260),
-        }),
+        (rng) => ({ key: `k-${rng.int(0, 15)}`, bodyLen: rng.int(1, 260) }),
         (s) => shrinkNumber(s.bodyLen).map((bodyLen) => ({ ...s, bodyLen: Math.max(1, bodyLen) })),
         async (sample) => {
           const body = "x".repeat(sample.bodyLen);

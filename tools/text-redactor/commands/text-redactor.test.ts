@@ -15,11 +15,7 @@ const CLI_SCRIPT = join(import.meta.dirname, "text-redactor.ts");
 function makeRuntime(options: {
   readonly binaries?: Readonly<Record<string, string>>;
   readonly stdinText?: string;
-}): {
-  readonly rt: CliRuntime;
-  readonly out: () => string;
-  readonly err: () => string;
-} {
+}): { readonly rt: CliRuntime; readonly out: () => string; readonly err: () => string } {
   const stdoutBuf: string[] = [];
   const stderrBuf: string[] = [];
   const binaries = options.binaries ?? {};
@@ -35,10 +31,7 @@ function makeRuntime(options: {
   const rt: CliRuntime = {
     policy: defaultPolicy(),
     probePort,
-    gitleaksPort: {
-      id: "gitleaks",
-      scanText: async () => [],
-    },
+    gitleaksPort: { id: "gitleaks", scanText: async () => [] },
     makeOcrPort: () => ({
       scanMedia: async (req) => ({
         inputPath: req.inputPath,

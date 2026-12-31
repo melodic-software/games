@@ -70,12 +70,7 @@ export function createOcrAdapter(
       TESSERACT_TIMEOUT_MS,
     );
     const report = redactText(extracted, { policy: options.policy, source: "ocr" });
-    return {
-      frameIndex,
-      timestampSec,
-      sourcePath: imagePath,
-      findings: report.findings,
-    };
+    return { frameIndex, timestampSec, sourcePath: imagePath, findings: report.findings };
   };
 
   const scanMedia = async (request: OcrScanRequest): Promise<OcrScanReport> => {
