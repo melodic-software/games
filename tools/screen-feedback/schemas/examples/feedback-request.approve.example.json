@@ -16,34 +16,20 @@
   "steps": [
     {
       "id": "look",
-      "at": {
-        "selector": "#start"
-      },
-      "words": "New: the title is larger, and the button has the color of the page.",
-      "before": {
-        "look": "before"
-      },
-      "asks": [
+      "target": { "selector": "#start" },
+      "text": "New: the title is larger, and the button has the color of the page.",
+      "before": { "look": "before" },
+      "questions": [
         {
           "id": "sign-off",
           "question": "Is it good to merge?",
           "about": "All checks pass.",
-          "kind": "one",
-          "of": [
-            {
-              "id": "approve",
-              "words": "Approve"
-            },
-            {
-              "id": "request-changes",
-              "words": "Request changes",
-              "needs": "words"
-            }
+          "kind": "single-select",
+          "options": [
+            { "id": "approve", "label": "Approve" },
+            { "id": "request-changes", "label": "Request changes", "needs": "text" }
           ],
-          "suggest": {
-            "answer": "approve",
-            "why": "Both points of the last round are done."
-          }
+          "suggestion": { "answer": "approve", "why": "Both points of the last round are done." }
         }
       ]
     }

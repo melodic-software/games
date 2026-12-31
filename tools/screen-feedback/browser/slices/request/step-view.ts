@@ -2,7 +2,7 @@ import { lever, make } from "@melodic-software/design-system";
 
 import type { Answers, Change, Missing, Settings } from "#core/answering.ts";
 import { saidTo } from "#core/answering.ts";
-import type { Ask, FeedbackRequest, Step } from "#core/generated/feedback-request.ts";
+import type { FeedbackRequest, Question, Step } from "#core/generated/feedback-request.ts";
 import type { Setting } from "#core/page-value.ts";
 import { pageAt } from "#core/url.ts";
 
@@ -12,7 +12,7 @@ import { viewOf } from "./kinds.ts";
 import { tunesOf } from "./tunes.ts";
 
 export interface StepActs {
-  say(ask: string, change: Change): void;
+  say(question: string, change: Change): void;
   tune(value: string, change: readonly [Setting, Setting]): void;
   tell(words: string): void;
   goOn(): void;
@@ -34,7 +34,7 @@ export interface StepView {
   readonly compares: boolean;
   show(answers: Answers, onPage: Settings, isBefore: boolean): void;
   pick(index: number): boolean;
-  fieldOf(ask: string): HTMLElement | undefined;
+  fieldOf(question: string): HTMLElement | undefined;
   hintFor(missing: Missing): string;
 }
 
@@ -51,11 +51,11 @@ function compareLever(compare: StepActs["compare"]) {
   });
 }
 function linkTo(page: string | undefined): HTMLElement[] {
-  const address = page === undefined ? undefined : new URL(page, location.href).href;
-  if (address === undefined || pageAt(address) === pageAt(location.href)) {
+  const url = page === undefined ? undefined : new URL(page, location.href).href;
+  if (url === undefined || pageAt(url) === pageAt(location.href)) {
     return [];
   }
-  const face = { class: "cap small", href: address, title: word("request.openPageHelp") };
+  const face = { class: "cap small", href: url, title: word("request.openPageHelp") };
   return [make("a", face, word("request.openPage"))];
 }
 const paragraphs = (...all: readonly (string | false | undefined)[]): HTMLElement[] =>
@@ -63,24 +63,24 @@ const paragraphs = (...all: readonly (string | false | undefined)[]): HTMLElemen
 
 function headOf(
   { title: onRequest }: FeedbackRequest,
-  { title, words }: Step,
-  asks: readonly Ask[],
+  { title, text }: Step,
+  questions: readonly Question[],
 ) {
-  const [only, ...others] = asks;
+  const [only, ...others] = questions;
   const question = others.length === 0 ? only?.question : undefined;
-  const head = title ?? question ?? words ?? onRequest;
-  const about = title === undefined ? only && others.length === 0 && only.about : words;
+  const head = title ?? question ?? text ?? onRequest;
+  const about = title === undefined ? only && others.length === 0 && only.about : text;
   return { title: head, about: about || "" };
 }
 
 export function stepView({ screen, request, step, isFirst, acts }: Given): StepView {
-  const asks: readonly Ask[] = step.asks ?? [];
-  const { title, about } = headOf(request, step, asks);
-  const views = asks.map((ask) => {
-    const view = viewOf(ask, { ...acts, say: (change) => acts.say(ask.id, change) });
-    const name = ask.question === title ? undefined : make("h3", {}, ask.question);
-    const node = make("div", { class: `ask ask-${ask.kind}` }, name, view.node);
-    return { ask, view, node };
+  const questions: readonly Question[] = step.questions ?? [];
+  const { title, about } = headOf(request, step, questions);
+  const views = questions.map((question) => {
+    const view = viewOf(question, { ...acts, say: (change) => acts.say(question.id, change) });
+    const name = question.question === title ? undefined : make("h3", {}, question.question);
+    const node = make("div", { class: `question question-${question.kind}` }, name, view.node);
+    return { question, view, node };
   });
   const tunes = tunesOf({ screen, values: request.values ?? {}, step, tune: acts.tune });
   const compare = step.before && compareLever(acts.compare);
@@ -100,14 +100,17 @@ export function stepView({ screen, request, step, isFirst, acts }: Given): StepV
       ...(isFirst && request.purpose
         ? [make("p", { class: "lines request-purpose" }, request.purpose)]
         : []),
-      ...paragraphs(isElsewhere(step.words), ...asks.map((ask) => isElsewhere(ask.about))),
+      ...paragraphs(
+        isElsewhere(step.text),
+        ...questions.map((question) => isElsewhere(question.about)),
+      ),
       ...views.flatMap(({ view }) => view.more),
     ],
     compares: compare !== undefined,
     show(answers, onPage, isBefore) {
       compare?.show(isBefore ? "before" : "now");
-      for (const { ask, view } of views) {
-        view.show(saidTo(answers, ask.id), onPage);
+      for (const { question, view } of views) {
+        view.show(saidTo(answers, question.id), onPage);
       }
       tunes.show(answers, onPage);
     },
@@ -116,15 +119,15 @@ export function stepView({ screen, request, step, isFirst, acts }: Given): StepV
       pick?.(index);
       return pick !== undefined;
     },
-    fieldOf: (wanted) => views.find(({ ask }) => ask.id === wanted)?.view.field,
+    fieldOf: (wanted) => views.find(({ question }) => question.id === wanted)?.view.field,
     hintFor(missing) {
       switch (missing.is) {
-        case "words":
-          return word("request.needsWords", { option: missing.option });
+        case "text":
+          return word("request.needsText", { option: missing.option });
         case "mark":
           return word("request.needsMark", { option: missing.option });
         case "options":
-          return word("request.atLeast", { count: missing.least });
+          return word("request.atLeast", { count: missing.minItems });
         default:
           return views[0]?.view.hint ?? tunes.hint;
       }

@@ -1,13 +1,13 @@
 import type { Change, Said, Settings } from "#core/answering.ts";
-import type { AskByKind, KindName } from "#core/request-kinds/kind.ts";
+import type { KindName, QuestionByKind } from "#core/request-kinds/kind.ts";
 
-export interface AskActs {
+export interface QuestionActs {
   say(change: Change): void;
   tell(words: string): void;
   goOn(): void;
   point(): void;
 }
-export interface AskView {
+export interface QuestionView {
   readonly node: HTMLElement;
   readonly more: readonly HTMLElement[];
   readonly field?: HTMLElement;
@@ -15,4 +15,7 @@ export interface AskView {
   show(said: Said, onPage: Settings): void;
   pick?(index: number): void;
 }
-export type ViewOfKind<Name extends KindName> = (ask: AskByKind[Name], acts: AskActs) => AskView;
+export type ViewOfKind<Name extends KindName> = (
+  question: QuestionByKind[Name],
+  acts: QuestionActs,
+) => QuestionView;

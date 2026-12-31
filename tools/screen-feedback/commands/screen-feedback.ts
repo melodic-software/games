@@ -75,19 +75,19 @@ const help = `A person points at a running page and says what is wrong; you answ
       Evidence without a verdict is refused.
       The answer gives each one its letter, which the person sees too, and its kind, and names those
       in "notFound" whose thing was not found. The person can comment on a callout.
-  screen-feedback ask <file or -> [--page <url>]
+  screen-feedback request <file or -> [--page <url>]
       Shows what you want from the person beside the page: what to look at, to try, to choose or to
       judge. It is a file of data without HTML and code, and takes the place of the request before.
-      It has steps. A step can say something ("words"), point at something ("at"), show the page in a
-      state ("sets", "page"), let values be tuned ("tunes") and ask ("asks"). Use only what the task
-      needs; one step with one question is normal. Kinds of question: one, some, number, words, and
-      mark, where the person points at the page.
+      It has steps. A step can say something ("text"), point at something ("target"), show the page in a
+      state ("sets", "page"), let values be tuned ("tunes") and ask ("questions"). Use only what the task
+      needs; one step with one question is normal. Kinds of question: single-select,
+      multi-select, number, text, and mark, where the person points at the page.
       "tunes" and "sets" use the names of "values", which you describe in the file. What was tuned
       comes back by itself, also without a question. When something has changed, "before" names the
       values that show the page as it was, and the person can switch.
-      An option can set values while it is chosen ("sets"), and can need words or a mark ("needs").
-      "suggest" shows what you would answer and why. It is never chosen beforehand.
-      Left out: "page" is the page that is open; "least" is 0 and "most" is all; "send" is
+      An option can set values while it is chosen ("sets"), and can need text or a mark ("needs").
+      "suggestion" shows what you would answer and why. It is never chosen beforehand.
+      Left out: "page" is the page that is open; "minItems" is 0 and "maxItems" is all; "send" is
       "together", at the end, while "at-once" sends each answer.
       The person can always comment on anything, answer in own words, skip, and ask you something, so
       do not ask for that. A question to you gets a reply like a comment: reply <request> done "...".
@@ -255,10 +255,10 @@ async function calloutsRequest(source: string | undefined, page?: string): Promi
     ...(page && { page: urlOf(page) }),
   };
 }
-async function askRequest(source: string | undefined, page?: string): Promise<Request> {
+async function feedbackRequest(source: string | undefined, page?: string): Promise<Request> {
   const from = required(source, `Say which file, or - for what you pipe in. ${whereExamplesAre}`);
   return {
-    word: "ask",
+    word: "request",
     request: readRequest(await readFrom(from)),
     ...(page && { page: urlOf(page) }),
   };
@@ -308,7 +308,7 @@ const commands: Readonly<Record<Request["word"], Command>> = {
         : { word: "reply", replies: [saidOf({ comment: first, status, text: said })] },
   },
   callouts: { most: 1, parse: ([source], { page }) => calloutsRequest(source, page) },
-  ask: { most: 1, parse: ([source], { page }) => askRequest(source, page) },
+  request: { most: 1, parse: ([source], { page }) => feedbackRequest(source, page) },
   comments: {
     most: 1,
     parse: ([comment]) => ({
@@ -412,7 +412,7 @@ async function main(): Promise<number> {
   const told = {
     ...answer,
     ...("batches" in answer && {
-      ask: commandOf(store, ["reply", "<comment>", "question", "What did you expect?"]),
+      askBack: commandOf(store, ["reply", "<comment>", "question", "What did you expect?"]),
     }),
     store: store.folder,
     ...(next && { next: commandOf(store, next) }),

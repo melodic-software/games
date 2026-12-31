@@ -24,7 +24,7 @@ import type { AnswerToRequest } from "./response.ts";
 
 const after = (...events: LogEvent[]): State => merge(emptyState, events);
 const asked = requested(1);
-const chosen = (answer: string): AnswerToRequest => ({ ask: "layout", answer });
+const chosen = (answer: string): AnswerToRequest => ({ question: "layout", answer });
 const tuned = (value: string, to: number): AnswerToRequest => ({
   tuned: [{ value, from: 12, to }],
 });
@@ -54,12 +54,12 @@ test("the newest request on a page takes the place of the one before, and both s
 test("for each question and each value the answer of the newest response wins", () => {
   const both = { tuned: ["gap", "size"].map((value) => ({ value, from: 12, to: 14 })) };
   const [first, second] = [
-    response(2, 1, [chosen("table"), { ask: "why", words: "Dense" }, both as AnswerToRequest]),
+    response(2, 1, [chosen("table"), { question: "why", text: "Dense" }, both as AnswerToRequest]),
     response(3, 1, [chosen("cards"), tuned("gap", 18)]),
   ];
   assert.deepEqual(answersAfter([first], [second]), [
     chosen("cards"),
-    { ask: "why", words: "Dense" },
+    { question: "why", text: "Dense" },
     {
       tuned: [
         { value: "gap", from: 12, to: 18 },
@@ -71,7 +71,7 @@ test("for each question and each value the answer of the newest response wins", 
 
 test("to skip a question or a value takes the place of its answer, and the other way round", () => {
   const skipped: AnswerToRequest[] = [
-    { ask: "layout", isSkipped: true },
+    { question: "layout", isSkipped: true },
     { value: "gap", isSkipped: true },
   ];
   const given = [chosen("cards"), tuned("gap", 18)];

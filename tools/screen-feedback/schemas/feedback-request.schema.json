@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "FeedbackRequest",
-  "description": "What an agent wants from a person beside a page: what to look at, what to do and what to answer. It is data only: every text is shown as text, and nothing in it runs. The person can always comment, answer in own words, skip and ask something first, so no field allows or forbids that. The names are provisional.",
+  "description": "What an agent wants from a person beside a page: what to look at, what to do and what to answer. It is data only: every text is shown as text, and nothing in it runs. The person can always comment, answer in own words, skip and ask something first, so no field allows or forbids that.",
   "type": "object",
   "additionalProperties": false,
   "required": ["format", "version", "id", "title", "steps"],
@@ -10,15 +10,9 @@
       "type": "string",
       "description": "Where an editor finds these rules. It sets nothing."
     },
-    "format": {
-      "const": "feedback-request"
-    },
-    "version": {
-      "const": 1
-    },
-    "id": {
-      "$ref": "#/$defs/requestId"
-    },
+    "format": { "const": "feedback-request" },
+    "version": { "const": 1 },
+    "id": { "$ref": "#/$defs/requestId" },
     "title": {
       "type": "string",
       "minLength": 1,
@@ -35,25 +29,21 @@
       "type": "array",
       "minItems": 1,
       "uniqueItems": true,
-      "items": {
-        "enum": ["point", "rectangle", "ellipse", "arrow", "pen"]
-      },
+      "items": { "enum": ["point", "rectangle", "ellipse", "arrow", "pen"] },
       "description": "The tools that stand in front, the first one ready when a question asks for a mark. All others stay within reach. Left out: point and rectangle."
     },
-    "types": {
+    "commentKinds": {
       "type": "object",
       "minProperties": 2,
       "maxProperties": 7,
-      "propertyNames": {
-        "$ref": "#/$defs/id"
-      },
+      "propertyNames": { "$ref": "#/$defs/id" },
       "additionalProperties": {
         "type": "string",
         "minLength": 1,
         "maxLength": 40,
         "pattern": "^[^\\r\\n]*\\S[^\\r\\n]*$"
       },
-      "description": "What a comment can be, each by its id with the words that the person reads."
+      "description": "What a comment can be, each kind by its id with the label that the person reads."
     },
     "send": {
       "enum": ["together", "at-once"],
@@ -62,50 +52,32 @@
     "values": {
       "type": "object",
       "minProperties": 1,
-      "propertyNames": {
-        "$ref": "#/$defs/valueId"
-      },
-      "additionalProperties": {
-        "$ref": "#/$defs/value"
-      },
+      "propertyNames": { "$ref": "#/$defs/valueId" },
+      "additionalProperties": { "$ref": "#/$defs/value" },
       "description": "What can be changed on the page while it runs, each value by its id."
     },
     "steps": {
       "type": "array",
       "minItems": 1,
       "maxItems": 20,
-      "items": {
-        "$ref": "#/$defs/step"
-      },
+      "items": { "$ref": "#/$defs/step" },
       "description": "Shown one after the other. With only one the person sees no steps."
     }
   },
   "$defs": {
-    "id": {
-      "type": "string",
-      "pattern": "^[a-z0-9][a-z0-9-]{0,39}$"
-    },
+    "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,39}$" },
     "requestId": {
       "type": "string",
       "pattern": "^(?!c[0-9]+$)[a-z][a-z0-9-]{0,39}$",
       "description": "The agent calls the request by it. c1, c2 and so on are the keys of comments."
     },
-    "valueId": {
-      "type": "string",
-      "pattern": "^[A-Za-z][A-Za-z0-9-]{0,39}$"
-    },
-    "setting": {
-      "type": ["number", "boolean", "string"]
-    },
+    "valueId": { "type": "string", "pattern": "^[A-Za-z][A-Za-z0-9-]{0,39}$" },
+    "setting": { "type": ["number", "boolean", "string"] },
     "sets": {
       "type": "object",
       "minProperties": 1,
-      "propertyNames": {
-        "$ref": "#/$defs/valueId"
-      },
-      "additionalProperties": {
-        "$ref": "#/$defs/setting"
-      },
+      "propertyNames": { "$ref": "#/$defs/valueId" },
+      "additionalProperties": { "$ref": "#/$defs/setting" },
       "description": "Settings that the page shows meanwhile, by the ids of the values."
     },
     "step": {
@@ -113,16 +85,14 @@
       "additionalProperties": false,
       "required": ["id"],
       "properties": {
-        "id": {
-          "$ref": "#/$defs/id"
-        },
+        "id": { "$ref": "#/$defs/id" },
         "title": {
           "type": "string",
           "minLength": 1,
           "maxLength": 60,
           "pattern": "^[^\\r\\n]*\\S[^\\r\\n]*$"
         },
-        "words": {
+        "text": {
           "type": "string",
           "maxLength": 600,
           "pattern": "\\S",
@@ -132,14 +102,10 @@
           "type": "string",
           "maxLength": 300,
           "pattern": "^(/(?![/\\\\])|[?#])\\S*$",
-          "description": "Address on the same site that this step is about. Left out: the page that is open."
+          "description": "URL on the same site that this step is about. Left out: the page that is open."
         },
-        "at": {
-          "$ref": "#/$defs/at"
-        },
-        "sets": {
-          "$ref": "#/$defs/sets"
-        },
+        "target": { "$ref": "#/$defs/target" },
+        "sets": { "$ref": "#/$defs/sets" },
         "before": {
           "$ref": "#/$defs/sets",
           "description": "Settings that show the page as it was, so that the person can switch between before and now."
@@ -149,48 +115,26 @@
           "minItems": 1,
           "maxItems": 12,
           "uniqueItems": true,
-          "items": {
-            "$ref": "#/$defs/valueId"
-          },
+          "items": { "$ref": "#/$defs/valueId" },
           "description": "Values that the person can change here. What was changed is an answer too."
         },
-        "asks": {
+        "questions": {
           "type": "array",
           "minItems": 1,
           "maxItems": 5,
-          "items": {
-            "$ref": "#/$defs/ask"
-          }
+          "items": { "$ref": "#/$defs/question" }
         }
       },
-      "anyOf": [
-        {
-          "required": ["words"]
-        },
-        {
-          "required": ["asks"]
-        },
-        {
-          "required": ["tunes"]
-        }
-      ]
+      "anyOf": [{ "required": ["text"] }, { "required": ["questions"] }, { "required": ["tunes"] }]
     },
-    "at": {
+    "target": {
       "type": "object",
       "description": "The thing on the page that the step is about, named as for a callout: by a selector, by words that stand there once, or by both.",
       "additionalProperties": false,
       "minProperties": 1,
       "properties": {
-        "selector": {
-          "type": "string",
-          "maxLength": 300,
-          "pattern": "\\S"
-        },
-        "quote": {
-          "type": "string",
-          "maxLength": 300,
-          "pattern": "\\S"
-        },
+        "selector": { "type": "string", "maxLength": 300, "pattern": "\\S" },
+        "quote": { "type": "string", "maxLength": 300, "pattern": "\\S" },
         "frame": {
           "type": "string",
           "maxLength": 300,
@@ -198,14 +142,7 @@
           "description": "Selector of the frame that it is in."
         }
       },
-      "anyOf": [
-        {
-          "required": ["selector"]
-        },
-        {
-          "required": ["quote"]
-        }
-      ]
+      "anyOf": [{ "required": ["selector"] }, { "required": ["quote"] }]
     },
     "value": {
       "description": "A value as in the format values, with only what a request needs, and with the place where it is written.",
@@ -215,37 +152,19 @@
           "additionalProperties": false,
           "required": ["kind", "label", "start", "min", "max", "step", "unit", "css"],
           "properties": {
-            "kind": {
-              "const": "number"
-            },
+            "kind": { "const": "number" },
             "label": {
               "type": "string",
               "minLength": 1,
               "maxLength": 40,
               "pattern": "^[^\\r\\n]*\\S[^\\r\\n]*$"
             },
-            "start": {
-              "type": "number"
-            },
-            "min": {
-              "type": "number"
-            },
-            "max": {
-              "type": "number"
-            },
-            "step": {
-              "type": "number",
-              "exclusiveMinimum": 0,
-              "description": "Counted from min."
-            },
-            "unit": {
-              "type": "string",
-              "maxLength": 12,
-              "description": "Empty when it has none."
-            },
-            "css": {
-              "$ref": "#/$defs/css"
-            }
+            "start": { "type": "number" },
+            "min": { "type": "number" },
+            "max": { "type": "number" },
+            "step": { "type": "number", "exclusiveMinimum": 0, "description": "Counted from min." },
+            "unit": { "type": "string", "maxLength": 12, "description": "Empty when it has none." },
+            "css": { "$ref": "#/$defs/css" }
           }
         },
         {
@@ -253,9 +172,7 @@
           "additionalProperties": false,
           "required": ["kind", "label", "start", "options", "css"],
           "properties": {
-            "kind": {
-              "const": "choice"
-            },
+            "kind": { "const": "choice" },
             "label": {
               "type": "string",
               "minLength": 1,
@@ -280,9 +197,7 @@
                 "pattern": "^[^\\r\\n]*\\S[^\\r\\n]*$"
               }
             },
-            "css": {
-              "$ref": "#/$defs/css"
-            }
+            "css": { "$ref": "#/$defs/css" }
           }
         },
         {
@@ -290,22 +205,15 @@
           "additionalProperties": false,
           "required": ["kind", "label", "start", "css"],
           "properties": {
-            "kind": {
-              "const": "color"
-            },
+            "kind": { "const": "color" },
             "label": {
               "type": "string",
               "minLength": 1,
               "maxLength": 40,
               "pattern": "^[^\\r\\n]*\\S[^\\r\\n]*$"
             },
-            "start": {
-              "type": "string",
-              "pattern": "^#[0-9a-f]{6}$"
-            },
-            "css": {
-              "$ref": "#/$defs/css"
-            }
+            "start": { "type": "string", "pattern": "^#[0-9a-f]{6}$" },
+            "css": { "$ref": "#/$defs/css" }
           }
         }
       ]
@@ -315,105 +223,67 @@
       "pattern": "^(--[a-z][a-z0-9-]{0,47}|data-control-[a-z0-9-]{1,40})$",
       "description": "A custom property or an attribute of the root element. Nothing else on the page can be written."
     },
-    "ask": {
+    "question": {
       "oneOf": [
-        {
-          "$ref": "#/$defs/one"
-        },
-        {
-          "$ref": "#/$defs/some"
-        },
-        {
-          "$ref": "#/$defs/number"
-        },
-        {
-          "$ref": "#/$defs/words"
-        },
-        {
-          "$ref": "#/$defs/mark"
-        }
+        { "$ref": "#/$defs/singleSelect" },
+        { "$ref": "#/$defs/multiSelect" },
+        { "$ref": "#/$defs/number" },
+        { "$ref": "#/$defs/text" },
+        { "$ref": "#/$defs/mark" }
       ]
     },
-    "one": {
+    "singleSelect": {
       "type": "object",
       "description": "The person chooses one option.",
       "additionalProperties": false,
-      "required": ["id", "question", "kind", "of"],
+      "required": ["id", "question", "kind", "options"],
       "properties": {
-        "id": {
-          "$ref": "#/$defs/id"
-        },
+        "id": { "$ref": "#/$defs/id" },
         "question": {
           "type": "string",
           "minLength": 1,
           "maxLength": 120,
           "pattern": "^[^\\r\\n]*\\S[^\\r\\n]*$"
         },
-        "about": {
-          "type": "string",
-          "maxLength": 400,
-          "pattern": "\\S"
-        },
-        "kind": {
-          "const": "one"
-        },
-        "of": {
+        "about": { "type": "string", "maxLength": 400, "pattern": "\\S" },
+        "kind": { "const": "single-select" },
+        "options": {
           "type": "array",
           "minItems": 2,
           "maxItems": 9,
-          "items": {
-            "$ref": "#/$defs/option"
-          }
+          "items": { "$ref": "#/$defs/option" }
         },
-        "suggest": {
-          "$ref": "#/$defs/suggestedOption"
-        }
+        "suggestion": { "$ref": "#/$defs/suggestedOption" }
       }
     },
-    "some": {
+    "multiSelect": {
       "type": "object",
       "description": "The person chooses any number of options.",
       "additionalProperties": false,
-      "required": ["id", "question", "kind", "of"],
+      "required": ["id", "question", "kind", "options"],
       "properties": {
-        "id": {
-          "$ref": "#/$defs/id"
-        },
+        "id": { "$ref": "#/$defs/id" },
         "question": {
           "type": "string",
           "minLength": 1,
           "maxLength": 120,
           "pattern": "^[^\\r\\n]*\\S[^\\r\\n]*$"
         },
-        "about": {
-          "type": "string",
-          "maxLength": 400,
-          "pattern": "\\S"
-        },
-        "kind": {
-          "const": "some"
-        },
-        "of": {
+        "about": { "type": "string", "maxLength": 400, "pattern": "\\S" },
+        "kind": { "const": "multi-select" },
+        "options": {
           "type": "array",
           "minItems": 2,
           "maxItems": 9,
-          "items": {
-            "$ref": "#/$defs/option"
-          }
+          "items": { "$ref": "#/$defs/option" }
         },
-        "least": {
+        "minItems": {
           "type": "integer",
           "minimum": 1,
           "description": "Left out: any number. To choose none is to skip."
         },
-        "most": {
-          "type": "integer",
-          "minimum": 1,
-          "description": "Left out: all."
-        },
-        "suggest": {
-          "$ref": "#/$defs/suggestedOptions"
-        }
+        "maxItems": { "type": "integer", "minimum": 1, "description": "Left out: all." },
+        "suggestion": { "$ref": "#/$defs/suggestedOptions" }
       }
     },
     "number": {
@@ -422,69 +292,38 @@
       "additionalProperties": false,
       "required": ["id", "question", "kind", "min", "max", "step"],
       "properties": {
-        "id": {
-          "$ref": "#/$defs/id"
-        },
+        "id": { "$ref": "#/$defs/id" },
         "question": {
           "type": "string",
           "minLength": 1,
           "maxLength": 120,
           "pattern": "^[^\\r\\n]*\\S[^\\r\\n]*$"
         },
-        "about": {
-          "type": "string",
-          "maxLength": 400,
-          "pattern": "\\S"
-        },
-        "kind": {
-          "const": "number"
-        },
-        "min": {
-          "type": "number"
-        },
-        "max": {
-          "type": "number"
-        },
-        "step": {
-          "type": "number",
-          "exclusiveMinimum": 0,
-          "description": "Counted from min."
-        },
-        "unit": {
-          "type": "string",
-          "maxLength": 12
-        },
-        "suggest": {
-          "$ref": "#/$defs/suggestedNumber"
-        }
+        "about": { "type": "string", "maxLength": 400, "pattern": "\\S" },
+        "kind": { "const": "number" },
+        "min": { "type": "number" },
+        "max": { "type": "number" },
+        "step": { "type": "number", "exclusiveMinimum": 0, "description": "Counted from min." },
+        "unit": { "type": "string", "maxLength": 12 },
+        "suggestion": { "$ref": "#/$defs/suggestedNumber" }
       }
     },
-    "words": {
+    "text": {
       "type": "object",
       "description": "The person writes.",
       "additionalProperties": false,
       "required": ["id", "question", "kind"],
       "properties": {
-        "id": {
-          "$ref": "#/$defs/id"
-        },
+        "id": { "$ref": "#/$defs/id" },
         "question": {
           "type": "string",
           "minLength": 1,
           "maxLength": 120,
           "pattern": "^[^\\r\\n]*\\S[^\\r\\n]*$"
         },
-        "about": {
-          "type": "string",
-          "maxLength": 400,
-          "pattern": "\\S"
-        },
-        "kind": {
-          "const": "words"
-        },
-        "suggest": {
-          "$ref": "#/$defs/suggestedWords"
-        }
+        "about": { "type": "string", "maxLength": 400, "pattern": "\\S" },
+        "kind": { "const": "text" },
+        "suggestion": { "$ref": "#/$defs/suggestedText" }
       }
     },
     "mark": {
@@ -493,53 +332,38 @@
       "additionalProperties": false,
       "required": ["id", "question", "kind"],
       "properties": {
-        "id": {
-          "$ref": "#/$defs/id"
-        },
+        "id": { "$ref": "#/$defs/id" },
         "question": {
           "type": "string",
           "minLength": 1,
           "maxLength": 120,
           "pattern": "^[^\\r\\n]*\\S[^\\r\\n]*$"
         },
-        "about": {
-          "type": "string",
-          "maxLength": 400,
-          "pattern": "\\S"
-        },
-        "kind": {
-          "const": "mark"
-        }
+        "about": { "type": "string", "maxLength": 400, "pattern": "\\S" },
+        "kind": { "const": "mark" }
       }
     },
     "option": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["id", "words"],
+      "required": ["id", "label"],
       "properties": {
-        "id": {
-          "$ref": "#/$defs/id"
-        },
-        "words": {
+        "id": { "$ref": "#/$defs/id" },
+        "label": {
           "type": "string",
           "minLength": 1,
           "maxLength": 40,
           "pattern": "^[^\\r\\n]*\\S[^\\r\\n]*$"
         },
-        "line": {
+        "description": {
           "type": "string",
           "minLength": 1,
           "maxLength": 160,
           "pattern": "^[^\\r\\n]*\\S[^\\r\\n]*$",
           "description": "What it means, in one line."
         },
-        "sets": {
-          "$ref": "#/$defs/sets"
-        },
-        "needs": {
-          "enum": ["words", "mark"],
-          "description": "What has to come with this answer."
-        }
+        "sets": { "$ref": "#/$defs/sets" },
+        "needs": { "enum": ["text", "mark"], "description": "What has to come with this answer." }
       }
     },
     "suggestedOption": {
@@ -547,14 +371,8 @@
       "additionalProperties": false,
       "required": ["answer", "why"],
       "properties": {
-        "answer": {
-          "$ref": "#/$defs/id"
-        },
-        "why": {
-          "type": "string",
-          "maxLength": 300,
-          "pattern": "\\S"
-        }
+        "answer": { "$ref": "#/$defs/id" },
+        "why": { "type": "string", "maxLength": 300, "pattern": "\\S" }
       },
       "description": "What the agent would answer, and why. It is shown as a suggestion and never chosen beforehand."
     },
@@ -567,15 +385,9 @@
           "type": "array",
           "minItems": 1,
           "uniqueItems": true,
-          "items": {
-            "$ref": "#/$defs/id"
-          }
+          "items": { "$ref": "#/$defs/id" }
         },
-        "why": {
-          "type": "string",
-          "maxLength": 300,
-          "pattern": "\\S"
-        }
+        "why": { "type": "string", "maxLength": 300, "pattern": "\\S" }
       },
       "description": "As for one option."
     },
@@ -584,32 +396,18 @@
       "additionalProperties": false,
       "required": ["answer", "why"],
       "properties": {
-        "answer": {
-          "type": "number"
-        },
-        "why": {
-          "type": "string",
-          "maxLength": 300,
-          "pattern": "\\S"
-        }
+        "answer": { "type": "number" },
+        "why": { "type": "string", "maxLength": 300, "pattern": "\\S" }
       },
       "description": "As for one option."
     },
-    "suggestedWords": {
+    "suggestedText": {
       "type": "object",
       "additionalProperties": false,
       "required": ["answer", "why"],
       "properties": {
-        "answer": {
-          "type": "string",
-          "maxLength": 400,
-          "pattern": "\\S"
-        },
-        "why": {
-          "type": "string",
-          "maxLength": 300,
-          "pattern": "\\S"
-        }
+        "answer": { "type": "string", "maxLength": 400, "pattern": "\\S" },
+        "why": { "type": "string", "maxLength": 300, "pattern": "\\S" }
       },
       "description": "As for one option."
     }

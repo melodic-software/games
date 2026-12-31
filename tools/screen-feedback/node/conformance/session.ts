@@ -50,13 +50,13 @@ async function heardBatches(agent: AgentSession) {
   return heard.type === "batches" ? heard.batches : [];
 }
 
-const choosing = (answer: string): AnswerToRequest[] => [{ ask: "layout", answer }];
+const choosing = (answer: string): AnswerToRequest[] => [{ question: "layout", answer }];
 async function requestNow({ agent }: Session) {
   const state = merge(emptyState, (await agent.read()).events);
   return requestOn(state, page) ?? assert.fail("Nothing was requested.");
 }
 async function askedIn(session: Session): Promise<string> {
-  return (await session.agent.ask(page, cards)).id;
+  return (await session.agent.request(page, cards)).id;
 }
 const about = (request: string) => ({ target: [request] as [string] });
 
@@ -580,7 +580,7 @@ export const sessionSuite = (place: string, newStorage: () => Promise<Storage>):
       const storage = await newStorage();
       const session = await openWithOneTab(storage);
       const shown = windowIn(session.person);
-      const request = await session.agent.ask(page, cards);
+      const request = await session.agent.request(page, cards);
       assert.deepEqual(shown().events, [{ type: "requested", request }]);
       assert.deepEqual(shown().numberedComments, []);
       const next = await openWithOneTab(storage);
@@ -630,10 +630,10 @@ export const sessionSuite = (place: string, newStorage: () => Promise<Storage>):
       const long = "x".repeat(limits.letters + 1);
       const refused: [Item, string][] = [
         [response(1, 0, [], about(request)), "nothing-said"],
-        [response(2, 0, [{ ask: "layout" }], about(request)), "nothing-said"],
-        [response(3, 0, [{ ask: "layout", words: " " }], about(request)), "nothing-said"],
-        [response(4, 0, [{ ask: "layout", words: long }], about(request)), "too-long"],
-        [response(5, 0, [{ ask: "layout", answer: long }], about(request)), "too-long"],
+        [response(2, 0, [{ question: "layout" }], about(request)), "nothing-said"],
+        [response(3, 0, [{ question: "layout", text: " " }], about(request)), "nothing-said"],
+        [response(4, 0, [{ question: "layout", text: long }], about(request)), "too-long"],
+        [response(5, 0, [{ question: "layout", answer: long }], about(request)), "too-long"],
         [response(6, 77, choosing("cards")), "comment-unknown"],
         [response(7, 9, choosing("cards")), "comment-unknown"],
       ];

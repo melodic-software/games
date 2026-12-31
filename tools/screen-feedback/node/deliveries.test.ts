@@ -134,7 +134,7 @@ async function openWindow(storage: Storage, name = "delivery") {
     tryAgain,
     sendBeforeLeaving,
     person,
-    ask: agent.ask,
+    request: agent.request,
     hearNews: agent.read,
     shown: windowIn(person),
     now: () => now,
@@ -386,9 +386,9 @@ test("the service gets the words first, and then what they are about", async () 
 });
 
 test("the service gets a response as the data that it is", async () => {
-  const { person, ask, shown, deliver } = await openWindow(memoryStorage());
-  const { id: request } = await ask(page, cards);
-  const answers = [{ ask: "layout", answer: "cards" }];
+  const { person, request: showRequest, shown, deliver } = await openWindow(memoryStorage());
+  const { id: request } = await showRequest(page, cards);
+  const answers = [{ question: "layout", answer: "cards" }];
   await person.keep(response(1, 0, answers, { target: [request] }));
   await sendAll(person, shown);
   await deliver();

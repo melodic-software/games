@@ -81,13 +81,16 @@ export const request: PanelSlice<Calls> = (desk: Desk<Calls>) => {
     { words: word("request.skip"), help: word("request.skipHelp") },
     () => void pass(({ step, answers }) => skipped(step, answers)),
   );
-  const question = quietKey({ words: word("request.ask"), help: word("request.askHelp") }, () => {
-    if (asked) {
-      const step = asked.request.steps[stepNow()]?.id;
-      const reply = newReply(asked.now.request.id);
-      drafts.begin({ item: step === undefined ? reply : { ...reply, "sf:step": step } });
-    }
-  });
+  const askBack = quietKey(
+    { words: word("request.askBack"), help: word("request.askBackHelp") },
+    () => {
+      if (asked) {
+        const step = asked.request.steps[stepNow()]?.id;
+        const reply = newReply(asked.now.request.id);
+        drafts.begin({ item: step === undefined ? reply : { ...reply, "sf:step": step } });
+      }
+    },
+  );
   const name = make("h3", { class: "request-name" });
   const rest = make(
     "div",
@@ -95,7 +98,7 @@ export const request: PanelSlice<Calls> = (desk: Desk<Calls>) => {
     name,
     more,
     talk.list,
-    make("div", { class: "request-keys" }, back, skip, question),
+    make("div", { class: "request-keys" }, back, skip, askBack),
   );
   const details = quietKey(
     {
@@ -141,7 +144,7 @@ export const request: PanelSlice<Calls> = (desk: Desk<Calls>) => {
     }
     return !isShort() && asked && asked.at > lastStep() ? "check" : "step";
   }
-  const wordsIn = (comment: string): string => {
+  const textIn = (comment: string): string => {
     const known = view?.comments.get(comment);
     return known ? textOf(known.comment) : "";
   };
@@ -162,7 +165,7 @@ export const request: PanelSlice<Calls> = (desk: Desk<Calls>) => {
     refresh();
   }
   const acts: StepActs = {
-    say: (ask, said) => change(withSaid(here()?.answers ?? [], ask, said)),
+    say: (question, said) => change(withSaid(here()?.answers ?? [], question, said)),
     tune: (value, settings) => change(withTuned(here()?.answers ?? [], value, settings)),
     tell(words) {
       trouble = words;
@@ -191,10 +194,10 @@ export const request: PanelSlice<Calls> = (desk: Desk<Calls>) => {
 
   function missingNow(): Missing | undefined {
     const now = here();
-    return phaseNow() === "step" && now ? missingIn(now.step, now.answers, wordsIn) : undefined;
+    return phaseNow() === "step" && now ? missingIn(now.step, now.answers, textIn) : undefined;
   }
   function demand(missing: Missing): void {
-    const field = missing.is === "words" ? shownStep?.fieldOf(missing.ask) : undefined;
+    const field = missing.is === "text" ? shownStep?.fieldOf(missing.question) : undefined;
     trouble = shownStep?.hintFor(missing) ?? "";
     if (field) {
       setOpen(true);
@@ -232,7 +235,7 @@ export const request: PanelSlice<Calls> = (desk: Desk<Calls>) => {
     if (missing) {
       demand(missing);
     } else {
-      await pass(({ step, answers }) => withRestSkipped(step, answers, wordsIn));
+      await pass(({ step, answers }) => withRestSkipped(step, answers, textIn));
     }
   }
   async function pass(finished: (now: Here) => Answers): Promise<void> {
@@ -277,7 +280,7 @@ export const request: PanelSlice<Calls> = (desk: Desk<Calls>) => {
       return;
     }
     if (phaseNow() === "step") {
-      asked?.kept.change(withRestSkipped(now.step, now.answers, wordsIn));
+      asked?.kept.change(withRestSkipped(now.step, now.answers, textIn));
     }
     await deliver(true);
   }
@@ -395,7 +398,7 @@ export const request: PanelSlice<Calls> = (desk: Desk<Calls>) => {
     if (isShort()) {
       return word("request.goesOut", { what: goesOut });
     }
-    const progress = progressIn(now.step, now.answers, wordsIn);
+    const progress = progressIn(now.step, now.answers, textIn);
     return progress.answered < progress.all ? word("request.partly", { ...progress }) : "";
   }
   function showSending(phase: Phase, answers: Answers): string {
@@ -413,11 +416,11 @@ export const request: PanelSlice<Calls> = (desk: Desk<Calls>) => {
     return goesOut;
   }
   function showPlace(now: Asked, step: Step | undefined): void {
-    const { at, before } = step ?? {};
+    const { target, before } = step ?? {};
     const label = before && word(now.isBefore ? "request.before" : "request.now");
-    const { selector, quote, frame } = at ?? {};
+    const { selector, quote, frame } = target ?? {};
     pointAt(
-      at && {
+      target && {
         ...(selector !== undefined && { selector }),
         ...(quote !== undefined && { quote }),
         ...(frame !== undefined && { frame }),
@@ -514,7 +517,7 @@ export const request: PanelSlice<Calls> = (desk: Desk<Calls>) => {
     });
     kept.follow(now.answers, stored);
     asked = begin(now, kept);
-    offerCommentKinds(asked.request.types);
+    offerCommentKinds(asked.request.commentKinds);
     if (!now.isFinished) {
       say(news, `${word("request.window")}: ${asked.request.title}`);
       unfold();

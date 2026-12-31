@@ -61,7 +61,7 @@
   flex: none;
   min-width: calc(8 * var(--u));
 }
-.ask {
+.question {
   flex: 1 1 auto;
   display: flex;
   flex-wrap: wrap;
@@ -69,21 +69,21 @@
   gap: var(--space-near) var(--space);
   min-width: 0;
 }
-.request-core > .ask:not(:only-child, .compare + .ask) {
+.request-core > .question:not(:only-child, .compare + .question) {
   flex-basis: 100%;
 }
-.ask h3 {
+.question h3 {
   min-width: 0;
   font-size: var(--body);
   font-weight: 640;
   line-height: 1.25;
   overflow-wrap: anywhere;
 }
-.ask > :is(.lever, .options, .slide) {
+.question > :is(.lever, .options, .slide) {
   flex: 1 1 14em;
   min-width: 0;
 }
-.ask-words h3 {
+.question-text h3 {
   flex-basis: 100%;
 }
 .choices {
@@ -91,8 +91,8 @@
   flex-wrap: wrap;
   gap: var(--space-near);
 }
-.ask h3 + :is(.choices, .cap),
-.compare + .ask .choices {
+.question h3 + :is(.choices, .cap),
+.compare + .question .choices {
   margin-left: auto;
 }
 .request label:has(:focus-visible) {

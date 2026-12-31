@@ -1,18 +1,18 @@
-import type { AskByKind, KindName, RequestKind } from "./request-kinds/kind.ts";
+import type { KindName, QuestionByKind, RequestKind } from "./request-kinds/kind.ts";
 import { mark } from "./request-kinds/mark.ts";
+import { multiSelect } from "./request-kinds/multi-select.ts";
 import { number } from "./request-kinds/number.ts";
-import { one } from "./request-kinds/one.ts";
-import { some } from "./request-kinds/some.ts";
-import { words } from "./request-kinds/words.ts";
+import { singleSelect } from "./request-kinds/single-select.ts";
+import { text } from "./request-kinds/text.ts";
 
 export const requestKinds: { readonly [Name in KindName]: RequestKind<Name> } = {
-  one,
-  some,
+  "single-select": singleSelect,
+  "multi-select": multiSelect,
   number,
-  words,
+  text,
   mark,
 };
 
 export const kindOf = <Name extends KindName>(
-  ask: AskByKind[Name] & { readonly kind: Name },
-): RequestKind<Name> => requestKinds[ask.kind];
+  question: QuestionByKind[Name] & { readonly kind: Name },
+): RequestKind<Name> => requestKinds[question.kind];

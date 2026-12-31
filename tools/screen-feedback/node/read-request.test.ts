@@ -24,8 +24,8 @@ function refuses(name: keyof typeof examples, changes: Changes, ...expected: Mis
 }
 const placesIn = ({ mistakes }: RequestNotReadable): string[] => mistakes.map(({ place }) => place);
 
-const ask = "steps[0].asks[0]";
-const kinds = "one, some, number, words, mark";
+const question = "steps[0].questions[0]";
+const kinds = "single-select, multi-select, number, text, mark";
 
 test("the examples are read as they are written", () => {
   for (const example of Object.values(examples)) {
@@ -34,11 +34,11 @@ test("the examples are read as they are written", () => {
 });
 
 test("two mistakes are both named, each in a line, and the text says that nothing was shown", () => {
-  const changes = { [`${ask}.suggest.answer`]: "grid", "steps[1].tunes": ["color"] };
+  const changes = { [`${question}.suggestion.answer`]: "grid", "steps[1].tunes": ["color"] };
   const { message } = refusalAfter("choose", changes);
   assert.deepEqual(message.split("\n"), [
     "Nothing was shown. Correct the feedback request first:",
-    `${ask}.suggest.answer: "grid" is no option of this question. Allowed: table, cards, board.`,
+    `${question}.suggestion.answer: "grid" is no option of this question. Allowed: table, cards, board.`,
     'steps[1].tunes[0]: There is no value "color". Allowed: layout, gap.',
   ]);
   const misshapen = refusalAfter("choose", { title: undefined, "steps[1].tunes": "gap" });
@@ -46,7 +46,7 @@ test("two mistakes are both named, each in a line, and the text says that nothin
 });
 
 test("what the schema cannot see is only looked for when the schema is satisfied", () => {
-  const changes = { title: 5, [`${ask}.suggest.answer`]: "grid" };
+  const changes = { title: 5, [`${question}.suggestion.answer`]: "grid" };
   assert.deepEqual(placesIn(refusalAfter("choose", changes)), ["title"]);
 });
 
@@ -69,29 +69,29 @@ test("a question is held to its own kind only, and an unknown kind names the all
   const markup = "<img src=x onerror=alert(1)>";
   refuses(
     "guide",
-    { [`${ask}.kind`]: markup },
-    { place: `${ask}.kind`, reason: `There is no kind "${markup}".`, allowed: kinds },
+    { [`${question}.kind`]: markup },
+    { place: `${question}.kind`, reason: `There is no kind "${markup}".`, allowed: kinds },
   );
   refuses(
     "guide",
-    { [`${ask}.kind`]: undefined },
-    { place: `${ask}.kind`, reason: "It is missing.", allowed: kinds },
+    { [`${question}.kind`]: undefined },
+    { place: `${question}.kind`, reason: "It is missing.", allowed: kinds },
   );
   refuses(
     "guide",
-    { [`${ask}.kind`]: "constructor" },
-    { place: `${ask}.kind`, reason: 'There is no kind "constructor".', allowed: kinds },
+    { [`${question}.kind`]: "constructor" },
+    { place: `${question}.kind`, reason: 'There is no kind "constructor".', allowed: kinds },
   );
-  const { mistakes } = refusalAfter("guide", { [`${ask}.kind`]: "mark" });
+  const { mistakes } = refusalAfter("guide", { [`${question}.kind`]: "mark" });
   assert.deepEqual(mistakes, [
     {
-      place: `${ask}.of`,
+      place: `${question}.options`,
       reason: "There is no such field here.",
       allowed: "id, question, about, kind",
     },
   ]);
   const number = { id: "a", question: "How much?", kind: "number", min: 0, max: 1 };
-  refuses("guide", { [ask]: number }, { place: `${ask}.step`, reason: "It is missing." });
+  refuses("guide", { [question]: number }, { place: `${question}.step`, reason: "It is missing." });
   assert.deepEqual(refusalAfter("choose", { "values.gap.kind": "switch" }).mistakes, [
     {
       place: "values.gap.kind",
@@ -101,7 +101,7 @@ test("a question is held to its own kind only, and an unknown kind names the all
   ]);
 });
 
-test("a page is an address on the same site", () => {
+test("a page is a URL on the same site", () => {
   const elsewhere = [
     "javascript:alert(1)",
     "https://other.example/",
@@ -112,7 +112,7 @@ test("a page is an address on the same site", () => {
   for (const page of elsewhere) {
     const refusal = refusalAfter("guide", { "steps[0].page": page });
     assert.deepEqual(placesIn(refusal), ["steps[0].page"]);
-    assert.match(refusal.mistakes[0]?.allowed ?? "", /an address on the same site/);
+    assert.match(refusal.mistakes[0]?.allowed ?? "", /a URL on the same site/);
   }
 });
 
@@ -138,10 +138,22 @@ test("a step has something to say, to ask or to tune, and points at something", 
   const reason = "It needs at least one more field.";
   refuses(
     "guide",
-    { "steps[1]": { id: "empty", at: { frame: "iframe" } } },
-    { place: "steps[1]", reason, allowed: "words, asks, tunes" },
-    { place: "steps[1].at", reason, allowed: "selector, quote" },
+    { "steps[1]": { id: "empty", target: { frame: "iframe" } } },
+    { place: "steps[1]", reason, allowed: "text, questions, tunes" },
+    { place: "steps[1].target", reason, allowed: "selector, quote" },
   );
+});
+
+test("a field with a name of before is refused where it stands", () => {
+  const before = {
+    "steps[0].at": { selector: "#start" },
+    [`${question}.suggest`]: { answer: "approve", why: "It is done." },
+    [`${question}.least`]: 1,
+    [`${question}.options[1].needs`]: "words",
+  };
+  for (const [place, value] of Object.entries(before)) {
+    assert.deepEqual(placesIn(refusalAfter("approve", { [place]: value })), [place]);
+  }
 });
 
 function patternsIn(part: unknown): string[] {

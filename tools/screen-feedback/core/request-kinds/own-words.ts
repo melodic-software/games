@@ -1,4 +1,4 @@
 import type { Given } from "./kind.ts";
 
-export const hasOwnWords = ({ words = "", comments = [] }: Given): boolean =>
-  [words, ...comments.map((comment) => comment.words)].some((text) => text.trim() !== "");
+export const hasOwnWords = ({ text = "", comments = [] }: Given): boolean =>
+  [text, ...comments.map((comment) => comment.text)].some((written) => written.trim() !== "");

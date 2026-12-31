@@ -3,10 +3,10 @@ import test from "node:test";
 
 import {
   type Answers,
-  askForComment,
   missingIn,
   onlyNew,
   progressIn,
+  questionForComment,
   settingsOnPage,
   skipped,
   stepToGoOn,
@@ -27,19 +27,19 @@ const words = (comment: string): string => (comment === "silent" ? "" : "Too sma
 test("nothing said in a step is missing, and one answer is enough to go on", () => {
   const last = stepOf(guide, 2);
   assert.deepEqual(missingIn(last, [], words), { is: "everything" });
-  const one = withSaid([], "again", { words: "A reminder" });
+  const one = withSaid([], "again", { text: "A reminder" });
   assert.equal(missingIn(last, one, words), undefined);
   assert.deepEqual(progressIn(last, one, words), { answered: 1, all: 2 });
   assert.deepEqual(withRestSkipped(last, one, words), [
-    { ask: "again", words: "A reminder" },
-    { ask: "where", isSkipped: true },
+    { question: "again", text: "A reminder" },
+    { question: "where", isSkipped: true },
   ]);
 });
 
 test("an option that needs words asks for them, and a comment brings them too", () => {
   const step = stepOf(approve, 0);
   const chosen = withSaid([], "sign-off", { answer: "request-changes" });
-  const needed = { is: "words", ask: "sign-off", option: "Request changes" };
+  const needed = { is: "text", question: "sign-off", option: "Request changes" };
   assert.deepEqual(missingIn(step, chosen, words), needed);
   const silent = withSaid(chosen, "sign-off", { comments: ["silent"] });
   assert.deepEqual(missingIn(step, silent, words), needed);
@@ -49,28 +49,28 @@ test("an option that needs words asks for them, and a comment brings them too", 
 
 test("too few options are told with the least number", () => {
   const some = changedRequest("choose", {
-    "steps[0].asks[0]": {
+    "steps[0].questions[0]": {
       id: "layout",
       question: "Which ones?",
-      kind: "some",
-      least: 2,
-      of: [
-        { id: "a", words: "A" },
-        { id: "b", words: "B" },
+      kind: "multi-select",
+      minItems: 2,
+      options: [
+        { id: "a", label: "A" },
+        { id: "b", label: "B" },
       ],
     },
   });
-  const missing = missingIn(stepOf(some, 0), [{ ask: "layout", answer: ["a"] }], words);
-  assert.deepEqual(missing, { is: "options", ask: "layout", least: 2 });
+  const missing = missingIn(stepOf(some, 0), [{ question: "layout", answer: ["a"] }], words);
+  assert.deepEqual(missing, { is: "options", question: "layout", minItems: 2 });
 });
 
 test("an answer that is emptied is gone, and a skipped one becomes an answer again", () => {
-  const written = withSaid([], "again", { words: "A reminder" });
-  assert.deepEqual(withSaid(written, "again", { words: " " }), []);
+  const written = withSaid([], "again", { text: "A reminder" });
+  assert.deepEqual(withSaid(written, "again", { text: " " }), []);
   const without = skipped(stepOf(choose, 0), withSaid([], "layout", { comments: ["spoken"] }));
-  assert.deepEqual(without, [{ ask: "layout", isSkipped: true, comments: ["spoken"] }]);
+  assert.deepEqual(without, [{ question: "layout", isSkipped: true, comments: ["spoken"] }]);
   assert.deepEqual(withSaid(without, "layout", { answer: "cards" }), [
-    { ask: "layout", answer: "cards", comments: ["spoken"] },
+    { question: "layout", answer: "cards", comments: ["spoken"] },
   ]);
 });
 
@@ -91,14 +91,14 @@ test("what a step sets shows from that step on", () => {
 
 test("a person goes on at the first step that is still open", () => {
   assert.equal(stepToGoOn(choose, []), 0);
-  const first: Answers = [{ ask: "layout", isSkipped: true }];
+  const first: Answers = [{ question: "layout", isSkipped: true }];
   assert.equal(stepToGoOn(choose, first), 1);
   assert.equal(stepToGoOn(choose, withTuned(first, "gap", [12, 12])), 2);
 });
 
 test("only what differs from the sent answers goes out again", () => {
   const sent: Answers = [
-    { ask: "layout", answer: "cards" },
+    { question: "layout", answer: "cards" },
     { tuned: [{ value: "gap", from: 12, to: 24 }] },
   ];
   assert.deepEqual(onlyNew(sent, sent), []);
@@ -106,14 +106,14 @@ test("only what differs from the sent answers goes out again", () => {
     { tuned: [{ value: "gap", from: 12, to: 30 }] },
   ]);
   assert.deepEqual(onlyNew(sent, []), [
-    { ask: "layout", isSkipped: true },
+    { question: "layout", isSkipped: true },
     { value: "gap", isSkipped: true },
   ]);
 });
 
 test("a comment belongs to the only question, or to the one that wants a mark", () => {
-  assert.equal(askForComment(stepOf(choose, 0), false), "layout");
-  assert.equal(askForComment(stepOf(choose, 1), true), undefined);
-  assert.equal(askForComment(stepOf(guide, 2), true), "where");
-  assert.equal(askForComment(stepOf(guide, 2), false), undefined);
+  assert.equal(questionForComment(stepOf(choose, 0), false), "layout");
+  assert.equal(questionForComment(stepOf(choose, 1), true), undefined);
+  assert.equal(questionForComment(stepOf(guide, 2), true), "where");
+  assert.equal(questionForComment(stepOf(guide, 2), false), undefined);
 });

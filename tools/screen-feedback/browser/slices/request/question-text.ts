@@ -1,22 +1,22 @@
 import { make } from "@melodic-software/design-system";
 
 import { word } from "../../strings.ts";
-import type { ViewOfKind } from "./ask-view.ts";
 import { ownWords } from "./own-words.ts";
+import type { ViewOfKind } from "./question-view.ts";
 
-export const words: ViewOfKind<"words"> = ({ question, suggest }, { say, goOn }) => {
+export const text: ViewOfKind<"text"> = ({ question, suggestion }, { say, goOn }) => {
   const { field, show } = ownWords({
     name: question,
     hint: word("request.ownWords"),
-    write: (written) => say({ words: written }),
+    write: (written) => say({ text: written }),
     goOn,
   });
-  const about = suggest && word("request.suggestedAnswer", { ...suggest });
+  const about = suggestion && word("request.suggestedAnswer", { ...suggestion });
   return {
     node: field,
     more: about ? [make("p", { class: "suggested" }, about)] : [],
     field,
     hint: word("request.writeWords"),
-    show: ({ words: written = "" }) => show(written),
+    show: ({ text: written = "" }) => show(written),
   };
 };

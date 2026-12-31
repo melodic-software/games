@@ -19,20 +19,20 @@
   "$defs": {
     "answerToRequest": {
       "oneOf": [
-        { "$ref": "#/$defs/answeredAsk" },
-        { "$ref": "#/$defs/skippedAsk" },
+        { "$ref": "#/$defs/answeredQuestion" },
+        { "$ref": "#/$defs/skippedQuestion" },
         { "$ref": "#/$defs/tunedValues" },
         { "$ref": "#/$defs/skippedValue" }
       ]
     },
-    "answeredAsk": {
+    "answeredQuestion": {
       "type": "object",
-      "description": "Has at least one of answer, words and comments.",
+      "description": "Has at least one of answer, text and comments.",
       "additionalProperties": false,
-      "required": ["ask"],
+      "required": ["question"],
       "minProperties": 2,
       "properties": {
-        "ask": { "$ref": "feedback-request.schema.json#/$defs/id" },
+        "question": { "$ref": "feedback-request.schema.json#/$defs/id" },
         "answer": {
           "oneOf": [
             { "type": "string", "pattern": "\\S" },
@@ -46,25 +46,25 @@
           ],
           "description": "Ids of options, a number, or what the person wrote."
         },
-        "words": {
+        "text": {
           "type": "string",
           "pattern": "\\S",
           "description": "What the person adds in own words."
         },
-        "comments": { "$ref": "#/$defs/commentsForAsk" }
+        "comments": { "$ref": "#/$defs/commentsForQuestion" }
       }
     },
-    "skippedAsk": {
+    "skippedQuestion": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["ask", "isSkipped"],
+      "required": ["question", "isSkipped"],
       "properties": {
-        "ask": { "$ref": "feedback-request.schema.json#/$defs/id" },
+        "question": { "$ref": "feedback-request.schema.json#/$defs/id" },
         "isSkipped": { "const": true },
-        "comments": { "$ref": "#/$defs/commentsForAsk" }
+        "comments": { "$ref": "#/$defs/commentsForQuestion" }
       }
     },
-    "commentsForAsk": {
+    "commentsForQuestion": {
       "type": "array",
       "minItems": 1,
       "uniqueItems": true,

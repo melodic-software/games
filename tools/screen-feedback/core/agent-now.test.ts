@@ -96,7 +96,7 @@ test("words that the person took back are not shown as a step of the agent", () 
 });
 
 const asked = requested(9);
-const responded = sent(10, response(2, 9, [{ ask: "layout", answer: "cards" }]));
+const responded = sent(10, response(2, 9, [{ question: "layout", answer: "cards" }]));
 const question = sent(10, reply(3, 9));
 
 test("who asks for feedback is responding, and then waits for the person", () => {

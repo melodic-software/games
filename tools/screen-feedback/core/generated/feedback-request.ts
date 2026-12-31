@@ -46,12 +46,12 @@ export type Step = Step1 & {
   /**
    * What to do or to know.
    */
-  words?: string;
+  text?: string;
   /**
-   * Address on the same site that this step is about. Left out: the page that is open.
+   * URL on the same site that this step is about. Left out: the page that is open.
    */
   page?: string;
-  at?: At;
+  target?: Target;
   sets?: Sets;
   before?: Sets1;
   /**
@@ -65,19 +65,19 @@ export type Step = Step1 & {
    * @minItems 1
    * @maxItems 5
    */
-  asks?: [Ask, ...Ask[]];
+  questions?: [Question, ...Question[]];
 } & Step1 & {
     id: Id;
     title?: string;
     /**
      * What to do or to know.
      */
-    words?: string;
+    text?: string;
     /**
-     * Address on the same site that this step is about. Left out: the page that is open.
+     * URL on the same site that this step is about. Left out: the page that is open.
      */
     page?: string;
-    at?: At;
+    target?: Target;
     sets?: Sets;
     before?: Sets1;
     /**
@@ -91,14 +91,14 @@ export type Step = Step1 & {
      * @minItems 1
      * @maxItems 5
      */
-    asks?: [Ask, ...Ask[]];
+    questions?: [Question, ...Question[]];
   };
 type Step1 = { [k: string]: unknown } | { [k: string]: unknown } | { [k: string]: unknown };
 type Id = string;
 /**
  * The thing on the page that the step is about, named as for a callout: by a selector, by words that stand there once, or by both.
  */
-type At = At1 & {
+type Target = Target1 & {
   selector?: string;
   quote?: string;
   /**
@@ -106,13 +106,13 @@ type At = At1 & {
    */
   frame?: string;
 };
-type At1 = { [k: string]: unknown } | { [k: string]: unknown };
+type Target1 = { [k: string]: unknown } | { [k: string]: unknown };
 type Setting = number | boolean | string;
 type ValueId = string;
-export type Ask = One | Some | Number | Words | Mark;
+export type Question = SingleSelect | MultiSelect | Number | Text | Mark;
 
 /**
- * What an agent wants from a person beside a page: what to look at, what to do and what to answer. It is data only: every text is shown as text, and nothing in it runs. The person can always comment, answer in own words, skip and ask something first, so no field allows or forbids that. The names are provisional.
+ * What an agent wants from a person beside a page: what to look at, what to do and what to answer. It is data only: every text is shown as text, and nothing in it runs. The person can always comment, answer in own words, skip and ask something first, so no field allows or forbids that.
  */
 export interface FeedbackRequest {
   /**
@@ -137,9 +137,9 @@ export interface FeedbackRequest {
     ...("point" | "rectangle" | "ellipse" | "arrow" | "pen")[],
   ];
   /**
-   * What a comment can be, each by its id with the words that the person reads.
+   * What a comment can be, each kind by its id with the label that the person reads.
    */
-  types?: { [k: string]: string };
+  commentKinds?: { [k: string]: string };
   /**
    * Together sends all answers at the end, at-once sends each step when it is answered. Left out: together.
    */
@@ -171,30 +171,30 @@ interface Sets1 {
 /**
  * The person chooses one option.
  */
-interface One {
+interface SingleSelect {
   id: Id;
   question: string;
   about?: string;
-  kind: "one";
+  kind: "single-select";
   /**
    * @minItems 2
    * @maxItems 9
    */
-  of: [Option, Option, ...Option[]];
-  suggest?: SuggestedOption;
+  options: [Option, Option, ...Option[]];
+  suggestion?: SuggestedOption;
 }
 interface Option {
   id: Id;
-  words: string;
+  label: string;
   /**
    * What it means, in one line.
    */
-  line?: string;
+  description?: string;
   sets?: Sets;
   /**
    * What has to come with this answer.
    */
-  needs?: "words" | "mark";
+  needs?: "text" | "mark";
 }
 /**
  * What the agent would answer, and why. It is shown as a suggestion and never chosen beforehand.
@@ -206,25 +206,25 @@ interface SuggestedOption {
 /**
  * The person chooses any number of options.
  */
-interface Some {
+interface MultiSelect {
   id: Id;
   question: string;
   about?: string;
-  kind: "some";
+  kind: "multi-select";
   /**
    * @minItems 2
    * @maxItems 9
    */
-  of: [Option, Option, ...Option[]];
+  options: [Option, Option, ...Option[]];
   /**
    * Left out: any number. To choose none is to skip.
    */
-  least?: number;
+  minItems?: number;
   /**
    * Left out: all.
    */
-  most?: number;
-  suggest?: SuggestedOptions;
+  maxItems?: number;
+  suggestion?: SuggestedOptions;
 }
 /**
  * As for one option.
@@ -251,7 +251,7 @@ interface Number {
    */
   step: number;
   unit?: string;
-  suggest?: SuggestedNumber;
+  suggestion?: SuggestedNumber;
 }
 /**
  * As for one option.
@@ -263,17 +263,17 @@ interface SuggestedNumber {
 /**
  * The person writes.
  */
-interface Words {
+interface Text {
   id: Id;
   question: string;
   about?: string;
-  kind: "words";
-  suggest?: SuggestedWords;
+  kind: "text";
+  suggestion?: SuggestedText;
 }
 /**
  * As for one option.
  */
-interface SuggestedWords {
+interface SuggestedText {
   answer: string;
   why: string;
 }

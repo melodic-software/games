@@ -1,7 +1,7 @@
 import { readSetting } from "@melodic-software/tuning-values/value.ts";
 
-import { type AnsweredAsk, type Answers, saidTo } from "#core/answering.ts";
-import type { Ask, FeedbackRequest, Step } from "#core/generated/feedback-request.ts";
+import { type AnsweredQuestion, type Answers, saidTo } from "#core/answering.ts";
+import type { FeedbackRequest, Question, Step } from "#core/generated/feedback-request.ts";
 import type { Setting } from "#core/page-value.ts";
 
 import { word } from "../../strings.ts";
@@ -13,26 +13,28 @@ export interface Line {
 }
 type NumberOf = (comment: string) => number | undefined;
 
-const answerIn = (ask: Ask, { answer }: Pick<AnsweredAsk, "answer">): string => {
+const answerIn = (question: Question, { answer }: Pick<AnsweredQuestion, "answer">): string => {
   const chosen = [answer ?? []].flat();
-  if (!("of" in ask)) {
-    const unit = "unit" in ask && ask.unit ? ` ${ask.unit}` : "";
+  if (!("options" in question)) {
+    const unit = "unit" in question && question.unit ? ` ${question.unit}` : "";
     return chosen.map((one) => `${one}${unit}`).join("");
   }
-  return ask.of
+  return question.options
     .filter(({ id }) => chosen.includes(id))
-    .map(({ words }) => words)
+    .map(({ label }) => label)
     .join(", ");
 };
 const beginLarge = (words: string): string => words.charAt(0).toUpperCase() + words.slice(1);
 
-function wordsFor(ask: Ask, answers: Answers, numberOf: NumberOf): string {
-  const isSkipped = answers.some((one) => "ask" in one && one.ask === ask.id && "isSkipped" in one);
-  const said = saidTo(answers, ask.id);
-  const { words, comments = [] } = said;
+function wordsFor(question: Question, answers: Answers, numberOf: NumberOf): string {
+  const isSkipped = answers.some(
+    (one) => "question" in one && one.question === question.id && "isSkipped" in one,
+  );
+  const said = saidTo(answers, question.id);
+  const { text: words, comments = [] } = said;
   const numbers = comments.flatMap((one) => numberOf(one) ?? []);
-  const isChoice = "of" in ask;
-  const chosen = answerIn(ask, said) || (isChoice ? word("request.noOption") : "");
+  const isChoice = "options" in question;
+  const chosen = answerIn(question, said) || (isChoice ? word("request.noOption") : "");
   const own = words && word(isChoice ? "request.inYourWords" : "request.quoted", { words });
   const parts = [
     isSkipped ? word("request.skipped") : chosen,
@@ -72,12 +74,12 @@ const changeInWords = (
 
 export const linesOf = (request: FeedbackRequest, answers: Answers, numberOf: NumberOf): Line[] =>
   request.steps.flatMap((step, index) => {
-    const asks: readonly Ask[] = step.asks ?? [];
-    const isAlone = asks.length === 1;
+    const questions: readonly Question[] = step.questions ?? [];
+    const isAlone = questions.length === 1;
     return [
-      ...asks.map((ask) => ({
-        name: (isAlone && step.title) || ask.question,
-        words: wordsFor(ask, answers, numberOf),
+      ...questions.map((question) => ({
+        name: (isAlone && step.title) || question.question,
+        words: wordsFor(question, answers, numberOf),
       })),
       ...linesForValues(request, step, answers),
     ].map((line) => ({ step: index, ...line }));
@@ -91,11 +93,12 @@ function answersInWords(request: FeedbackRequest, answers: Answers): string {
   if (!first || others.length > 0) {
     return said.length === 0 ? "" : word("request.answers", { count: said.length });
   }
-  const ask = request.steps
-    .flatMap(({ asks }): readonly Ask[] => asks ?? [])
-    .find(({ id }) => "ask" in first && id === first.ask);
-  const { words } = saidTo(answers, ask?.id ?? "");
-  const answer = ask && request.steps.length === 1 ? answerIn(ask, saidTo(answers, ask.id)) : "";
+  const question = request.steps
+    .flatMap(({ questions }): readonly Question[] => questions ?? [])
+    .find(({ id }) => "question" in first && id === first.question);
+  const { text: words } = saidTo(answers, question?.id ?? "");
+  const answer =
+    question && request.steps.length === 1 ? answerIn(question, saidTo(answers, question.id)) : "";
   const isShort = answer !== "" && answer.length <= mostLettersOfAnswer;
   const named = isShort ? word("request.quoted", { words: answer }) : word("request.oneAnswer");
   if (words && !answer && request.steps.length === 1) {

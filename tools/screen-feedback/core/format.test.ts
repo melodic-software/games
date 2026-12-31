@@ -88,13 +88,13 @@ const mistakes: [string, unknown][] = [
   ],
   ...(
     [
-      ["an answer that says nothing", { ask: "layout" }],
-      ["an answer in empty words", { ask: "layout", words: " " }],
-      ["an answer without a choice", { ask: "layout", answer: [] }],
-      ["an answer that is skipped too", { ask: "layout", answer: "cards", isSkipped: true }],
-      ["an answer that is not skipped", { ask: "layout", isSkipped: false }],
+      ["an answer that says nothing", { question: "layout" }],
+      ["an answer in empty words", { question: "layout", text: " " }],
+      ["an answer without a choice", { question: "layout", answer: [] }],
+      ["an answer that is skipped too", { question: "layout", answer: "cards", isSkipped: true }],
+      ["an answer that is not skipped", { question: "layout", isSkipped: false }],
       ["an answer to nothing", { answer: "cards" }],
-      ["a comment that is named by its key", { ask: "layout", comments: ["c4"] }],
+      ["a comment that is named by its key", { question: "layout", comments: ["c4"] }],
       ["a value that was not changed", { tuned: [] }],
       ["a change that does not say from where", { tuned: [{ value: "gap", to: 18 }] }],
       ["a skipped value with a change", { value: "gap", isSkipped: true, to: 18 }],
@@ -197,11 +197,11 @@ test("what a session writes fits the schema", async () => {
     await person.keep(another);
     await person.send([another.id]);
   }
-  const { id: asked } = await agent.ask(page, cards);
+  const { id: asked } = await agent.request(page, cards);
   const answers = [
-    { ask: "layout", answer: ["cards", "board"], comments: [item.id] },
-    { ask: "size", answer: 12, words: "About" },
-    { ask: "why", isSkipped: true, comments: [item.id] },
+    { question: "layout", answer: ["cards", "board"], comments: [item.id] },
+    { question: "size", answer: 12, text: "About" },
+    { question: "why", isSkipped: true, comments: [item.id] },
     { tuned: [{ value: "gap", from: 12, to: 18 }] },
     { value: "layout", isSkipped: true },
   ] satisfies Parameters<typeof newResponse>[1]["answers"];

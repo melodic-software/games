@@ -1,15 +1,15 @@
 import { type Fault, faultWithNames, type Mistake } from "../mistake.ts";
 import { repeatsIn } from "../repeats.ts";
-import type { AskByKind, Given } from "./kind.ts";
+import type { Given, QuestionByKind } from "./kind.ts";
 import { hasOwnWords } from "./own-words.ts";
 
-type Options = readonly AskByKind["one" | "some"]["of"][number][];
+type Options = readonly QuestionByKind["single-select" | "multi-select"]["options"][number][];
 
 const idsOf = (options: Options): string[] => options.map(({ id }) => id);
 
 export const repeatedOptions = (options: Options): Mistake[] =>
   repeatsIn(idsOf(options)).map(({ id, index }) => ({
-    place: `of[${index}].id`,
+    place: `options[${index}].id`,
     reason: `Another option of this question has the id "${id}".`,
   }));
 
@@ -22,10 +22,10 @@ export const nothingChosen = (options: Options): Fault =>
   faultWithNames("An option or own words are missing.", idsOf(options));
 
 const isMet = {
-  words: hasOwnWords,
+  text: hasOwnWords,
   mark: ({ comments = [] }: Given): boolean => comments.length > 0,
 };
-const missing = { words: "words or a comment with words", mark: "a comment on the page" };
+const missing = { text: "text or a comment with text", mark: "a comment on the page" };
 
 export const optionWithUnmetNeed = (
   options: Options,

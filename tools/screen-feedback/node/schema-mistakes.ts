@@ -19,7 +19,7 @@ export const wordsForPatterns: Readonly<Record<string, string>> = {
   [$defs.css.pattern]:
     "a custom property such as --card-gap, or an attribute that begins with data-control-, in small letters, digits and hyphens",
   [$defs.step.properties.page.pattern]:
-    "an address on the same site without spaces, which begins with one slash, a question mark or a number sign",
+    "a URL on the same site without spaces, which begins with one slash, a question mark or a number sign",
   [colorOfValue?.properties.start.pattern ?? ""]: colorInWords,
 };
 

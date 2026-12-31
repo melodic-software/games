@@ -24,12 +24,12 @@ export function changedRequest(name: keyof typeof examples, changes: Changes): F
   return JSON.parse(JSON.stringify(request)) as FeedbackRequest;
 }
 
-const options = ["fast", "calm", "loud"].map((id) => ({ id, words: id }));
-export const asks = {
-  one: { id: "a", question: "Which?", kind: "one", of: options },
-  some: { id: "a", question: "Which ones?", kind: "some", of: options },
+const options = ["fast", "calm", "loud"].map((id) => ({ id, label: id }));
+export const questions = {
+  "single-select": { id: "a", question: "Which?", kind: "single-select", options },
+  "multi-select": { id: "a", question: "Which ones?", kind: "multi-select", options },
   number: { id: "a", question: "How much?", kind: "number", min: 0, max: 1, step: 0.1 },
-  words: { id: "a", question: "Why?", kind: "words" },
+  text: { id: "a", question: "Why?", kind: "text" },
   mark: { id: "a", question: "Where?", kind: "mark" },
 } as const;
 export const suggesting = (answer: unknown) => ({ answer, why: "It is seen best." });

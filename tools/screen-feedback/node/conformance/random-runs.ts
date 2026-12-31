@@ -72,7 +72,7 @@ const itemsSeenIn = (stored: Stored): Map<string, Item> =>
   new Map([...sentIn(stored), ...stored.unsent].map((item) => [item.id, item]));
 const canBeWithdrawnIn = (stored: Stored): Item[] =>
   sentIn(stored).filter((item) => isResponse(item) || item.motivation === "commenting");
-const answering = (words: string) => [{ ask: "layout", words }];
+const answering = (words: string) => [{ question: "layout", text: words }];
 const isWithdrawn = (item: Item): boolean => item["sf:status"] === "withdrawn";
 const wordsOf = (item: Item): string => {
   if (isWithdrawn(item)) {
@@ -80,7 +80,7 @@ const wordsOf = (item: Item): string => {
   }
   const [first] = hasBody(item) ? item.body : item["sf:response"].answers;
   const words =
-    first && ("words" in first ? first.words : "value" in first && "type" in first && first.value);
+    first && ("text" in first ? first.text : "value" in first && "type" in first && first.value);
   return words || "";
 };
 const pictureOf = (state: State): unknown[] =>
@@ -288,7 +288,7 @@ class Run {
     } else if (copying === 2) {
       await this.#readInCopy(agent);
     } else if (copying === 3) {
-      await agent.ask(page, cards);
+      await agent.request(page, cards);
     }
     for (const { id } of await this.#receive(agent)) {
       if (this.#random(3) > 0) {

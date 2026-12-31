@@ -10,23 +10,16 @@
     {
       "id": "join",
       "title": "Join a table",
-      "words": "You got a link from a friend. Join their table.",
+      "text": "You got a link from a friend. Join their table.",
       "page": "/",
-      "asks": [
+      "questions": [
         {
           "id": "join",
           "question": "Did it work?",
-          "kind": "one",
-          "of": [
-            {
-              "id": "done",
-              "words": "Done"
-            },
-            {
-              "id": "could-not",
-              "words": "Could not",
-              "needs": "words"
-            }
+          "kind": "single-select",
+          "options": [
+            { "id": "done", "label": "Done" },
+            { "id": "could-not", "label": "Could not", "needs": "text" }
           ]
         }
       ]
@@ -34,22 +27,15 @@
     {
       "id": "color",
       "title": "Take another color",
-      "words": "Your color is hard to see. Take another one.",
-      "asks": [
+      "text": "Your color is hard to see. Take another one.",
+      "questions": [
         {
           "id": "color",
           "question": "Did it work?",
-          "kind": "one",
-          "of": [
-            {
-              "id": "done",
-              "words": "Done"
-            },
-            {
-              "id": "could-not",
-              "words": "Could not",
-              "needs": "words"
-            }
+          "kind": "single-select",
+          "options": [
+            { "id": "done", "label": "Done" },
+            { "id": "could-not", "label": "Could not", "needs": "text" }
           ]
         }
       ]
@@ -57,17 +43,9 @@
     {
       "id": "end",
       "title": "To finish",
-      "asks": [
-        {
-          "id": "where",
-          "question": "Where did you hesitate? Point at it.",
-          "kind": "mark"
-        },
-        {
-          "id": "again",
-          "question": "What would make you come back?",
-          "kind": "words"
-        }
+      "questions": [
+        { "id": "where", "question": "Where did you hesitate? Point at it.", "kind": "mark" },
+        { "id": "again", "question": "What would make you come back?", "kind": "text" }
       ]
     }
   ]

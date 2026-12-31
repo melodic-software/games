@@ -43,7 +43,12 @@ test("a history that is read in elsewhere gives the same requests and answers", 
       title: "Layout of the parcel page",
       isFinished: true,
       answers: [
-        { ask: "layout", answer: "cards", words: "With the late parcels first.", comments: ["c1"] },
+        {
+          question: "layout",
+          answer: "cards",
+          text: "With the late parcels first.",
+          comments: ["c1"],
+        },
         { value: "gap", isSkipped: true },
       ],
     },
@@ -58,8 +63,16 @@ test("a log with a request that breaks its own format is refused", (t) => {
   const file = join(folderFor(t), "log.json");
   const log = JSON.stringify(logOfRequest);
   for (const [right, wrong] of [
-    ['"kind":"one"', '"kind":"any"'],
+    ['"kind":"single-select"', '"kind":"any"'],
     ['"css":"--card-gap"', '"css":"color"'],
+    ['"commentKinds":', '"types":'],
+    ['"questions":', '"asks":'],
+    ['"kind":"single-select"', '"kind":"one"'],
+    ['"options":[{', '"of":[{'],
+    ['"label":"Cards"', '"words":"Cards"'],
+    ['"description":"Easiest', '"line":"Easiest'],
+    ['"question":"layout"', '"ask":"layout"'],
+    ['"text":"With the late', '"words":"With the late'],
   ] as const) {
     const changed = log.replace(right, wrong);
     assert.notEqual(changed, log);

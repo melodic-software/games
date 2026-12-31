@@ -32,7 +32,7 @@
           "title": "Layout of the parcel page",
           "purpose": "Three drafts of one page. Nothing is final, and parts can be mixed.",
           "tools": ["point", "rectangle"],
-          "types": { "keep": "Keep", "change": "Change" },
+          "commentKinds": { "keep": "Keep", "change": "Change" },
           "values": {
             "layout": {
               "kind": "choice",
@@ -55,29 +55,29 @@
           "steps": [
             {
               "id": "layout",
-              "asks": [
+              "questions": [
                 {
                   "id": "layout",
                   "question": "Which layout should this page use?",
-                  "kind": "one",
-                  "of": [
+                  "kind": "single-select",
+                  "options": [
                     {
                       "id": "table",
-                      "words": "Table",
-                      "line": "Most rows on one screen",
+                      "label": "Table",
+                      "description": "Most rows on one screen",
                       "sets": { "layout": "table" }
                     },
                     {
                       "id": "cards",
-                      "words": "Cards",
-                      "line": "Easiest on a phone",
+                      "label": "Cards",
+                      "description": "Easiest on a phone",
                       "sets": { "layout": "cards" }
                     }
                   ]
                 }
               ]
             },
-            { "id": "space", "words": "Set the space until it feels right.", "tunes": ["gap"] }
+            { "id": "space", "text": "Set the space until it feels right.", "tunes": ["gap"] }
           ]
         }
       }
@@ -296,9 +296,9 @@
                 "isFinished": false,
                 "answers": [
                   {
-                    "ask": "layout",
+                    "question": "layout",
                     "answer": "cards",
-                    "words": "With the late parcels first.",
+                    "text": "With the late parcels first.",
                     "comments": ["urn:uuid:00000000-0000-4000-8000-000000000006"]
                   }
                 ]

@@ -1,4 +1,4 @@
-import type { Ask, FeedbackRequest, Step } from "./generated/feedback-request.ts";
+import type { FeedbackRequest, Question, Step } from "./generated/feedback-request.ts";
 import type { Setting } from "./page-value.ts";
 import type { Given } from "./request-kinds/kind.ts";
 import { optionWithUnmetNeed } from "./request-kinds/options.ts";
@@ -6,43 +6,43 @@ import { kindOf } from "./request-kinds.ts";
 import { type AnswerToRequest, eachAlone, newestAnswers } from "./response.ts";
 
 export type Answers = readonly AnswerToRequest[];
-export type AnsweredAsk = Exclude<
-  Extract<AnswerToRequest, { readonly ask: string }>,
+export type AnsweredQuestion = Exclude<
+  Extract<AnswerToRequest, { readonly question: string }>,
   { readonly isSkipped: true }
 >;
-export type Said = Omit<AnsweredAsk, "ask">;
+export type Said = Omit<AnsweredQuestion, "question">;
 export type Change = { readonly [Name in keyof Said]?: Said[Name] | undefined };
 export type Settings = Readonly<Record<string, Setting>>;
-type WordsIn = (comment: string) => string;
+type TextIn = (comment: string) => string;
 
-const asksIn = ({ asks }: Step): readonly Ask[] => asks ?? [];
+const questionsIn = ({ questions }: Step): readonly Question[] => questions ?? [];
 const tunesIn = ({ tunes }: Step): readonly string[] => tunes ?? [];
 const alone = (answers: Answers): ReadonlyMap<string, AnswerToRequest> =>
   new Map(answers.flatMap(eachAlone));
 
-function commentsOfSkipped(answers: Answers, ask: string): Pick<AnsweredAsk, "comments"> {
-  const skipped = answers.find((one) => "ask" in one && one.ask === ask);
+function commentsOfSkipped(answers: Answers, question: string): Pick<AnsweredQuestion, "comments"> {
+  const skipped = answers.find((one) => "question" in one && one.question === question);
   return skipped && "comments" in skipped && skipped.comments ? { comments: skipped.comments } : {};
 }
-export function saidTo(answers: Answers, ask: string): Said {
-  const { ask: _, ...said }: AnsweredAsk = answers
-    .filter((one) => "ask" in one)
-    .find((one) => one.ask === ask && !("isSkipped" in one)) ?? {
-    ask,
-    ...commentsOfSkipped(answers, ask),
+export function saidTo(answers: Answers, question: string): Said {
+  const { question: _, ...said }: AnsweredQuestion = answers
+    .filter((one) => "question" in one)
+    .find((one) => one.question === question && !("isSkipped" in one)) ?? {
+    question,
+    ...commentsOfSkipped(answers, question),
   };
   return said;
 }
-export function withSaid(answers: Answers, ask: string, change: Change): AnswerToRequest[] {
-  const { answer, words = "", comments = [] } = { ...saidTo(answers, ask), ...change };
+export function withSaid(answers: Answers, question: string, change: Change): AnswerToRequest[] {
+  const { answer, text = "", comments = [] } = { ...saidTo(answers, question), ...change };
   const [first, ...rest] = comments;
   const said: Said = {
     ...(answer !== undefined && { answer }),
-    ...(words.trim() !== "" && { words }),
+    ...(text.trim() !== "" && { text }),
     ...(first !== undefined && { comments: [first, ...rest] }),
   };
-  const others = answers.filter((one) => !("ask" in one && one.ask === ask));
-  return Object.keys(said).length > 0 ? [...others, { ask, ...said }] : others;
+  const others = answers.filter((one) => !("question" in one && one.question === question));
+  return Object.keys(said).length > 0 ? [...others, { question, ...said }] : others;
 }
 export const withoutComments = (
   answers: Answers,
@@ -65,92 +65,88 @@ export const withTuned = (
   [from, to]: readonly [Setting, Setting],
 ): AnswerToRequest[] => newestAnswers([...answers, { tuned: [{ value, from, to }] }]);
 
-export function givenTo(answers: Answers, { id }: Ask, wordsIn: WordsIn): Given {
+export function givenTo(answers: Answers, { id }: Question, textIn: TextIn): Given {
   const { comments, ...said } = saidTo(answers, id);
   return {
-    ask: id,
+    question: id,
     ...said,
-    ...(comments && { comments: comments.map((one) => ({ words: wordsIn(one) })) }),
+    ...(comments && { comments: comments.map((one) => ({ text: textIn(one) })) }),
   };
 }
 const isTuned = (answers: Answers, value: string): boolean =>
   answers.some((one) => "tuned" in one && one.tuned.some((tuned) => tuned.value === value));
-const isAnswered = (answers: Answers, ask: Ask, wordsIn: WordsIn): boolean =>
-  kindOf(ask).whyNotAnswered(ask, givenTo(answers, ask, wordsIn)) === undefined;
+const isAnswered = (answers: Answers, question: Question, textIn: TextIn): boolean =>
+  kindOf(question).whyNotAnswered(question, givenTo(answers, question, textIn)) === undefined;
 
 export interface Progress {
   readonly answered: number;
   readonly all: number;
 }
-export function progressIn(step: Step, answers: Answers, wordsIn: WordsIn): Progress {
-  const [asks, tunes] = [asksIn(step), tunesIn(step)];
+export function progressIn(step: Step, answers: Answers, textIn: TextIn): Progress {
+  const [questions, tunes] = [questionsIn(step), tunesIn(step)];
   return {
     answered:
-      asks.filter((ask) => isAnswered(answers, ask, wordsIn)).length +
+      questions.filter((question) => isAnswered(answers, question, textIn)).length +
       tunes.filter((value) => isTuned(answers, value)).length,
-    all: asks.length + tunes.length,
+    all: questions.length + tunes.length,
   };
 }
 
 export type Missing =
-  | { readonly is: "words" | "mark"; readonly ask: string; readonly option: string }
-  | { readonly is: "options"; readonly ask: string; readonly least: number }
+  | { readonly is: "text" | "mark"; readonly question: string; readonly option: string }
+  | { readonly is: "options"; readonly question: string; readonly minItems: number }
   | { readonly is: "everything" };
 
-function halfAnswered(ask: Ask, given: Given): Missing | undefined {
-  if (!("of" in ask) || given.answer === undefined) {
+function halfAnswered(question: Question, given: Given): Missing | undefined {
+  if (!("options" in question) || given.answer === undefined) {
     return undefined;
   }
   const chosen = [given.answer].flat().map(String);
-  const option = optionWithUnmetNeed(ask.of, chosen, given);
+  const option = optionWithUnmetNeed(question.options, chosen, given);
   if (option?.needs) {
-    return { is: option.needs, ask: ask.id, option: option.words };
+    return { is: option.needs, question: question.id, option: option.label };
   }
-  const { least = 1 } = "least" in ask ? ask : {};
-  return { is: "options", ask: ask.id, least };
+  const { minItems = 1 } = "minItems" in question ? question : {};
+  return { is: "options", question: question.id, minItems };
 }
-export function missingIn(step: Step, answers: Answers, wordsIn: WordsIn): Missing | undefined {
-  for (const ask of asksIn(step)) {
-    const half = isAnswered(answers, ask, wordsIn)
+export function missingIn(step: Step, answers: Answers, textIn: TextIn): Missing | undefined {
+  for (const question of questionsIn(step)) {
+    const half = isAnswered(answers, question, textIn)
       ? undefined
-      : halfAnswered(ask, givenTo(answers, ask, wordsIn));
+      : halfAnswered(question, givenTo(answers, question, textIn));
     if (half) {
       return half;
     }
   }
-  const { answered, all } = progressIn(step, answers, wordsIn);
+  const { answered, all } = progressIn(step, answers, textIn);
   return all > 0 && answered === 0 ? { is: "everything" } : undefined;
 }
 
-const skippedAsk = (answers: Answers, { id }: Ask): AnswerToRequest => {
+const skippedQuestion = (answers: Answers, { id }: Question): AnswerToRequest => {
   const { comments } = saidTo(answers, id);
-  return { ask: id, isSkipped: true, ...(comments && { comments }) };
+  return { question: id, isSkipped: true, ...(comments && { comments }) };
 };
 const skipping = (
   answers: Answers,
-  asks: readonly Ask[],
+  questions: readonly Question[],
   tunes: readonly string[],
 ): AnswerToRequest[] =>
   newestAnswers([
     ...answers,
-    ...asks.map((ask) => skippedAsk(answers, ask)),
+    ...questions.map((question) => skippedQuestion(answers, question)),
     ...tunes.map((value): AnswerToRequest => ({ value, isSkipped: true })),
   ]);
 export const skipped = (step: Step, answers: Answers): AnswerToRequest[] =>
-  skipping(answers, asksIn(step), tunesIn(step));
-export const withRestSkipped = (
-  step: Step,
-  answers: Answers,
-  wordsIn: WordsIn,
-): AnswerToRequest[] =>
+  skipping(answers, questionsIn(step), tunesIn(step));
+export const withRestSkipped = (step: Step, answers: Answers, textIn: TextIn): AnswerToRequest[] =>
   skipping(
     answers,
-    asksIn(step).filter((ask) => !isAnswered(answers, ask, wordsIn)),
+    questionsIn(step).filter((question) => !isAnswered(answers, question, textIn)),
     tunesIn(step).filter((value) => !isTuned(answers, value)),
   );
 
 const placesIn = (step: Step): string[] => [
-  ...asksIn(step).map(({ id }) => `ask ${id}`),
+  ...questionsIn(step).map(({ id }) => `question ${id}`),
   ...tunesIn(step).map((value) => `value ${value}`),
 ];
 export function stepToGoOn({ steps }: FeedbackRequest, answers: Answers): number {
@@ -168,7 +164,7 @@ const takenBack = (one: AnswerToRequest): AnswerToRequest[] => {
   }
   return "tuned" in one
     ? one.tuned.map(({ value }) => ({ value, isSkipped: true }))
-    : [{ ask: one.ask, isSkipped: true }];
+    : [{ question: one.question, isSkipped: true }];
 };
 export function onlyNew(sent: Answers, now: Answers): AnswerToRequest[] {
   const [before, after] = [alone(sent), alone(now)];
@@ -182,13 +178,13 @@ export function onlyNew(sent: Answers, now: Answers): AnswerToRequest[] {
   ]);
 }
 
-export function askForComment(step: Step, isOnPage: boolean): string | undefined {
-  const asks = asksIn(step);
-  const [only, ...others] = asks;
+export function questionForComment(step: Step, isOnPage: boolean): string | undefined {
+  const questions = questionsIn(step);
+  const [only, ...others] = questions;
   if (only && others.length === 0) {
     return only.id;
   }
-  const [forMark, ...more] = asks.filter(({ kind }) => kind === "mark");
+  const [forMark, ...more] = questions.filter(({ kind }) => kind === "mark");
   return isOnPage && more.length === 0 ? forMark?.id : undefined;
 }
 
@@ -198,20 +194,20 @@ export const withComments = (
   fresh: readonly { readonly id: string; readonly isOnPage: boolean }[],
 ): Answers =>
   fresh.reduce<Answers>((now, { id, isOnPage }) => {
-    const ask = askForComment(step, isOnPage);
-    if (ask === undefined) {
+    const question = questionForComment(step, isOnPage);
+    if (question === undefined) {
       return now;
     }
-    const comments: readonly string[] = saidTo(now, ask).comments ?? [];
+    const comments: readonly string[] = saidTo(now, question).comments ?? [];
     const [first = id, ...rest] = comments.includes(id) ? comments : [...comments, id];
-    return withSaid(now, ask, { comments: [first, ...rest] });
+    return withSaid(now, question, { comments: [first, ...rest] });
   }, answers);
 
 function chosenIn(step: Step, answers: Answers): (Settings | undefined)[] {
-  return asksIn(step).flatMap((ask) => {
-    const chosen = [saidTo(answers, ask.id).answer ?? []].flat();
-    return "of" in ask
-      ? ask.of.filter(({ id }) => chosen.includes(id)).map(({ sets }) => sets)
+  return questionsIn(step).flatMap((question) => {
+    const chosen = [saidTo(answers, question.id).answer ?? []].flat();
+    return "options" in question
+      ? question.options.filter(({ id }) => chosen.includes(id)).map(({ sets }) => sets)
       : [];
   });
 }

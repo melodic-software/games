@@ -4,21 +4,24 @@ import type { RequestKind } from "./kind.ts";
 import { hasOwnWords } from "./own-words.ts";
 
 export const number: RequestKind<"number"> = {
-  mistakes(ask) {
-    const empty = whyEmpty(ask);
+  mistakes(question) {
+    const empty = whyEmpty(question);
     return empty
       ? placed("min", empty)
-      : placed("suggest.answer", ask.suggest && whyNotInRange(ask, ask.suggest.answer));
+      : placed(
+          "suggestion.answer",
+          question.suggestion && whyNotInRange(question, question.suggestion.answer),
+        );
   },
-  whyNotAnswered(ask, given) {
+  whyNotAnswered(question, given) {
     const { answer } = given;
     if (answer === undefined) {
       return hasOwnWords(given)
         ? undefined
-        : { reason: "A number or own words are missing.", allowed: rangeInWords(ask) };
+        : { reason: "A number or own words are missing.", allowed: rangeInWords(question) };
     }
     return typeof answer === "number"
-      ? whyNotInRange(ask, answer)
-      : { reason: `${JSON.stringify(answer)} is no number.`, allowed: rangeInWords(ask) };
+      ? whyNotInRange(question, answer)
+      : { reason: `${JSON.stringify(answer)} is no number.`, allowed: rangeInWords(question) };
   },
 };

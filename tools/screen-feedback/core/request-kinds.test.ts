@@ -1,119 +1,119 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { asks, changedRequest } from "./fixtures/changed-request.ts";
-import type { Ask } from "./generated/feedback-request.ts";
+import { changedRequest, questions } from "./fixtures/changed-request.ts";
+import type { Question } from "./generated/feedback-request.ts";
 import type { Given } from "./request-kinds/kind.ts";
 import { kindOf } from "./request-kinds.ts";
 
-type Said = Omit<Given, "ask">;
-const askWith = (kind: keyof typeof asks, changes: object = {}): Ask =>
-  ({ ...asks[kind], ...changes }) as unknown as Ask;
-const whyNot = (ask: Ask, given: Said) =>
-  kindOf(ask).whyNotAnswered(ask, { ask: ask.id, ...given });
-function answers(ask: Ask, given: Said): void {
-  assert.equal(whyNot(ask, given), undefined, JSON.stringify(given));
+type Said = Omit<Given, "question">;
+const questionWith = (kind: keyof typeof questions, changes: object = {}): Question =>
+  ({ ...questions[kind], ...changes }) as unknown as Question;
+const whyNot = (question: Question, given: Said) =>
+  kindOf(question).whyNotAnswered(question, { question: question.id, ...given });
+function answers(question: Question, given: Said): void {
+  assert.equal(whyNot(question, given), undefined, JSON.stringify(given));
 }
-function lacks(ask: Ask, given: Said, reason: RegExp, allowed?: string): void {
-  const fault = whyNot(ask, given);
+function lacks(question: Question, given: Said, reason: RegExp, allowed?: string): void {
+  const fault = whyNot(question, given);
   assert.match(fault?.reason ?? "answered", reason, JSON.stringify(given));
   assert.equal(fault?.allowed, allowed);
 }
 
-const comment = [{ words: "Here" }];
-const silentComment = [{ words: " " }];
+const comment = [{ text: "Here" }];
+const silentComment = [{ text: " " }];
 const ids = "fast, calm, loud";
 
 test("one option answers, and own words stand in its place", () => {
-  const ask = askWith("one");
-  answers(ask, { answer: "calm" });
-  answers(ask, { words: "Neither" });
-  answers(ask, { comments: comment });
-  lacks(ask, {}, /missing/, ids);
-  lacks(ask, { words: " ", comments: silentComment }, /missing/, ids);
-  lacks(ask, { answer: "slow" }, /"slow" is no option/, ids);
-  lacks(ask, { answer: "slow", words: "Slower" }, /"slow" is no option/, ids);
-  lacks(ask, { answer: ["calm"] }, /is no option/, ids);
+  const question = questionWith("single-select");
+  answers(question, { answer: "calm" });
+  answers(question, { text: "Neither" });
+  answers(question, { comments: comment });
+  lacks(question, {}, /missing/, ids);
+  lacks(question, { text: " ", comments: silentComment }, /missing/, ids);
+  lacks(question, { answer: "slow" }, /"slow" is no option/, ids);
+  lacks(question, { answer: "slow", text: "Slower" }, /"slow" is no option/, ids);
+  lacks(question, { answer: ["calm"] }, /is no option/, ids);
 });
 
 test("an option that needs words or a mark is no answer without them", () => {
-  const [fast, calm, loud] = asks.one.of;
-  const of = [{ ...fast, needs: "words" }, { ...calm, needs: "mark" }, loud];
-  for (const [ask, chosen] of [
-    [askWith("one", { of }), (id: string) => id],
-    [askWith("some", { of }), (id: string) => ["loud", id]],
+  const [fast, calm, loud] = questions["single-select"].options;
+  const options = [{ ...fast, needs: "text" }, { ...calm, needs: "mark" }, loud];
+  for (const [question, chosen] of [
+    [questionWith("single-select", { options }), (id: string) => id],
+    [questionWith("multi-select", { options }), (id: string) => ["loud", id]],
   ] as const) {
-    lacks(ask, { answer: chosen("fast") }, /"fast" needs words/);
-    lacks(ask, { answer: chosen("fast"), comments: silentComment }, /"fast" needs words/);
-    answers(ask, { answer: chosen("fast"), words: "Because" });
-    answers(ask, { answer: chosen("fast"), comments: comment });
-    lacks(ask, { answer: chosen("calm"), words: "There" }, /"calm" needs a comment/);
-    answers(ask, { answer: chosen("calm"), comments: silentComment });
+    lacks(question, { answer: chosen("fast") }, /"fast" needs text/);
+    lacks(question, { answer: chosen("fast"), comments: silentComment }, /"fast" needs text/);
+    answers(question, { answer: chosen("fast"), text: "Because" });
+    answers(question, { answer: chosen("fast"), comments: comment });
+    lacks(question, { answer: chosen("calm"), text: "There" }, /"calm" needs a comment/);
+    answers(question, { answer: chosen("calm"), comments: silentComment });
   }
 });
 
 test("a person can approve with a comment, and request changes with one", () => {
   const [step] = changedRequest("approve", {}).steps;
-  const [ask] = step.asks ?? [];
-  assert.ok(ask);
-  answers(ask, { answer: "approve" });
-  answers(ask, { answer: "approve", words: "The title can still grow" });
-  answers(ask, { answer: "approve", comments: comment });
-  lacks(ask, { answer: "request-changes" }, /"request-changes" needs words/);
-  answers(ask, { answer: "request-changes", words: "The button is too pale" });
-  answers(ask, { answer: "request-changes", comments: comment });
+  const [question] = step.questions ?? [];
+  assert.ok(question);
+  answers(question, { answer: "approve" });
+  answers(question, { answer: "approve", text: "The title can still grow" });
+  answers(question, { answer: "approve", comments: comment });
+  lacks(question, { answer: "request-changes" }, /"request-changes" needs text/);
+  answers(question, { answer: "request-changes", text: "The button is too pale" });
+  answers(question, { answer: "request-changes", comments: comment });
 });
 
 test("some options answer when they are as many as asked for", () => {
-  const ask = askWith("some", { least: 2, most: 2 });
-  answers(ask, { answer: ["fast", "loud"] });
-  answers(ask, { words: "None of them" });
-  answers(ask, { answer: [], comments: comment });
-  lacks(ask, {}, /missing/, ids);
-  lacks(ask, { answer: [] }, /missing/, ids);
-  lacks(ask, { answer: "fast" }, /no list/);
-  lacks(ask, { answer: ["fast", "slow"] }, /"slow" is no option/, ids);
-  lacks(ask, { answer: ["fast", "fast"] }, /"fast" is chosen twice/);
-  lacks(ask, { answer: ["fast"] }, /is 1/, "2 to 2");
-  lacks(ask, { answer: ["fast", "calm", "loud"] }, /is 3/, "2 to 2");
-  answers(askWith("some"), { answer: ["fast", "calm", "loud"] });
+  const question = questionWith("multi-select", { minItems: 2, maxItems: 2 });
+  answers(question, { answer: ["fast", "loud"] });
+  answers(question, { text: "None of them" });
+  answers(question, { answer: [], comments: comment });
+  lacks(question, {}, /missing/, ids);
+  lacks(question, { answer: [] }, /missing/, ids);
+  lacks(question, { answer: "fast" }, /no list/);
+  lacks(question, { answer: ["fast", "slow"] }, /"slow" is no option/, ids);
+  lacks(question, { answer: ["fast", "fast"] }, /"fast" is chosen twice/);
+  lacks(question, { answer: ["fast"] }, /is 1/, "2 to 2");
+  lacks(question, { answer: ["fast", "calm", "loud"] }, /is 3/, "2 to 2");
+  answers(questionWith("multi-select"), { answer: ["fast", "calm", "loud"] });
 });
 
 test("own words stand in place of a missing option, but never make room for one more", () => {
-  const ask = askWith("some", { least: 2, most: 2 });
-  answers(ask, { answer: ["fast"], words: "And a slow one" });
-  lacks(ask, { answer: ["fast", "calm", "loud"], words: "All" }, /is 3/, "1 to 2");
+  const question = questionWith("multi-select", { minItems: 2, maxItems: 2 });
+  answers(question, { answer: ["fast"], text: "And a slow one" });
+  lacks(question, { answer: ["fast", "calm", "loud"], text: "All" }, /is 3/, "1 to 2");
 });
 
 test("a number answers inside its range and on its steps, and own words stand in its place", () => {
-  const ask = askWith("number");
+  const question = questionWith("number");
   const range = "a number, at least 0, at most 1, in steps of 0.1 from 0";
   for (const answer of [0, 0.1, 0.3, 0.1 + 0.2, 0.7, 1]) {
-    answers(ask, { answer });
+    answers(question, { answer });
   }
-  answers(ask, { words: "As before" });
-  answers(ask, { comments: comment });
-  lacks(ask, {}, /missing/, range);
-  lacks(ask, { answer: 1.1 }, /outside/, range);
-  lacks(ask, { answer: -0.1 }, /outside/, range);
-  lacks(ask, { answer: Number.NaN }, /outside/, range);
-  lacks(ask, { answer: 0.35 }, /between two steps/, range);
-  lacks(ask, { answer: "0.3" }, /no number/, range);
+  answers(question, { text: "As before" });
+  answers(question, { comments: comment });
+  lacks(question, {}, /missing/, range);
+  lacks(question, { answer: 1.1 }, /outside/, range);
+  lacks(question, { answer: -0.1 }, /outside/, range);
+  lacks(question, { answer: Number.NaN }, /outside/, range);
+  lacks(question, { answer: 0.35 }, /between two steps/, range);
+  lacks(question, { answer: "0.3" }, /no number/, range);
 });
 
 test("words are answered with words, also with those of a comment", () => {
-  const ask = askWith("words");
-  answers(ask, { words: "It is calm" });
-  answers(ask, { comments: comment });
-  lacks(ask, {}, /missing/);
-  lacks(ask, { words: "\n", comments: silentComment }, /missing/);
-  lacks(ask, { answer: "calm", words: "Calm" }, /takes no "answer"/);
+  const question = questionWith("text");
+  answers(question, { text: "It is calm" });
+  answers(question, { comments: comment });
+  lacks(question, {}, /missing/);
+  lacks(question, { text: "\n", comments: silentComment }, /missing/);
+  lacks(question, { answer: "calm", text: "Calm" }, /takes no "answer"/);
 });
 
 test("a mark is answered with a comment, and words alone are none", () => {
-  const ask = askWith("mark");
-  answers(ask, { comments: silentComment });
-  lacks(ask, {}, /missing/);
-  lacks(ask, { words: "At the top", comments: [] }, /missing/);
-  lacks(ask, { answer: 1, comments: comment }, /takes no "answer"/);
+  const question = questionWith("mark");
+  answers(question, { comments: silentComment });
+  lacks(question, {}, /missing/);
+  lacks(question, { text: "At the top", comments: [] }, /missing/);
+  lacks(question, { answer: 1, comments: comment }, /takes no "answer"/);
 });

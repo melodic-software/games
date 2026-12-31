@@ -138,7 +138,7 @@ const notLookedFor =
   "The page is not open now, so nobody has looked for the places. The person sees the callouts when it is opened.";
 const notShownYet = "The page is not open now. The person sees the request when it is opened.";
 const aboutMissingSteps =
-  "Nothing on the page fits what these steps point at, or several things do. The person sees these steps without a frame. If the thing does not come later, name it with selector, quote or both and ask again: the newest request of a page takes the place of the one before.";
+  "Nothing on the page fits what these steps point at, or several things do. The person sees these steps without a frame. If the thing does not come later, name it with selector, quote or both and send the request again: the newest request of a page takes the place of the one before.";
 const aboutAsked =
   "The person sees the request beside the page. What they answer comes with listen, like comments.";
 const aboutNotFound =
@@ -157,11 +157,11 @@ function nextOf(tell: ReturnType<typeof forAgent>): readonly string[] {
   return ["reply", key, next.status === "in-progress" ? "done" : "in-progress"];
 }
 
-const placesNow = (steps: readonly Step[]): { step: string; at: WrittenPlace }[] => {
+const placesNow = (steps: readonly Step[]): { step: string; target: WrittenPlace }[] => {
   const elsewhere = steps.findIndex(({ page }) => page !== undefined);
   return steps
     .slice(0, elsewhere === -1 ? steps.length : elsewhere)
-    .flatMap(({ id, at }) => (at ? [{ step: id, at }] : []));
+    .flatMap(({ id, target }) => (target ? [{ step: id, target }] : []));
 };
 
 const whyEnded = {
@@ -312,16 +312,16 @@ function handlerOf({ agent, settings, window, urlNow, ended, pathOf }: Parts): H
     }
     return { page, isShown };
   }
-  async function ask(request: FeedbackRequest, wanted?: string): Promise<Response> {
+  async function showRequest(request: FeedbackRequest, wanted?: string): Promise<Response> {
     const { page, isShown } = pageFor(wanted);
-    await agent.ask(withoutSecrets(page), request);
+    await agent.request(withoutSecrets(page), request);
     const pointing = isShown ? placesNow(request.steps) : [];
-    const found = await thingsOf(pointing.map(({ at }) => at));
+    const found = await thingsOf(pointing.map(({ target }) => target));
     const notFound = pointing.filter((_, index) => found[index] === null);
     return done(
       {
         page: withoutSecrets(page),
-        asked: request.id,
+        request: request.id,
         ...(notFound.length > 0 && { notFound }),
         note: [
           isShown ? aboutAsked : notShownYet,
@@ -443,8 +443,8 @@ function handlerOf({ agent, settings, window, urlNow, ended, pathOf }: Parts): H
         return reply(request.replies);
       case "callouts":
         return calloutsOn(request.callouts, request.page);
-      case "ask":
-        return ask(request.request, request.page);
+      case "request":
+        return showRequest(request.request, request.page);
       case "comments":
         return comments(request.comment);
       case "settings":

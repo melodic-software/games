@@ -1,4 +1,4 @@
-import type { Ask, FeedbackRequest, Step } from "./generated/feedback-request.ts";
+import type { FeedbackRequest, Question, Step } from "./generated/feedback-request.ts";
 import { faultWithNames, type Mistake, placed } from "./mistake.ts";
 import { whyEmpty } from "./number-range.ts";
 import { type PageValue, type PageValues, type Setting, whyUnfit } from "./page-value.ts";
@@ -37,20 +37,23 @@ const mistakesInSettings = (
     );
   });
 
-function mistakesInAsk(ask: Placed<Ask>, offered: PageValues): Mistake[] {
-  const options = "of" in ask ? ask.of : [];
+function mistakesInQuestion(question: Placed<Question>, offered: PageValues): Mistake[] {
+  const options = "options" in question ? question.options : [];
   return [
-    ...kindOf(ask)
-      .mistakes(ask)
-      .map((mistake) => ({ ...mistake, place: `${ask.place}.${mistake.place}` })),
+    ...kindOf(question)
+      .mistakes(question)
+      .map((mistake) => ({ ...mistake, place: `${question.place}.${mistake.place}` })),
     ...options.flatMap(({ sets }, index) =>
-      mistakesInSettings(`${ask.place}.of[${index}].sets`, offered, sets),
+      mistakesInSettings(`${question.place}.options[${index}].sets`, offered, sets),
     ),
   ];
 }
 
-const asksOf = ({ asks, place }: Placed<Step>): Placed<Ask>[] =>
-  (asks ?? []).map((ask, index) => ({ ...ask, place: `${place}.asks[${index}]` }));
+const questionsOf = ({ questions, place }: Placed<Step>): Placed<Question>[] =>
+  (questions ?? []).map((question, index) => ({
+    ...question,
+    place: `${place}.questions[${index}]`,
+  }));
 
 function mistakesInStep(step: Placed<Step>, offered: PageValues): Mistake[] {
   const { place, sets, before, tunes } = step;
@@ -63,7 +66,7 @@ function mistakesInStep(step: Placed<Step>, offered: PageValues): Mistake[] {
         valueCalled(name, offered) ? undefined : unknownValue(name, offered),
       ),
     ),
-    ...asksOf(step).flatMap((ask) => mistakesInAsk(ask, offered)),
+    ...questionsOf(step).flatMap((question) => mistakesInQuestion(question, offered)),
   ];
 }
 
@@ -76,7 +79,7 @@ export function mistakesIn(
   return [
     ...Object.entries(values).flatMap(([id, value]) => mistakesInValue(`values.${id}`, value)),
     ...repeatedIds("step", placedSteps),
-    ...repeatedIds("question", placedSteps.flatMap(asksOf)),
+    ...repeatedIds("question", placedSteps.flatMap(questionsOf)),
     ...placedSteps.flatMap((step) => mistakesInStep(step, offered)),
   ];
 }

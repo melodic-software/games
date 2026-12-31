@@ -12,16 +12,16 @@ const requestWith = (name: keyof typeof examples, changes: Changes) =>
 test("the agent learns which steps point at nothing on the page", inBrowser, async () => {
   await using cleanUp = new AsyncDisposableStack();
   const { ask } = await stageAt(cleanUp, "/bays");
-  const lost = await ask({ word: "ask", request: requestWith("approve", {}) });
-  assert.deepEqual(lost.notFound, [{ step: "look", at: { selector: "#start" } }]);
+  const lost = await ask({ word: "request", request: requestWith("approve", {}) });
+  assert.deepEqual(lost.notFound, [{ step: "look", target: { selector: "#start" } }]);
   assert.match(lost.note, /ask again/);
 
   const pointed = requestWith("approve", {
-    "steps[0].at.selector": "#row-1",
+    "steps[0].target.selector": "#row-1",
     id: "start-screen-3",
   });
-  const found = await ask({ word: "ask", request: pointed });
-  assert.deepEqual([found.asked, found.notFound], ["start-screen-3", undefined]);
+  const found = await ask({ word: "request", request: pointed });
+  assert.deepEqual([found.request, found.notFound], ["start-screen-3", undefined]);
 
   const { requests } = await ask({ word: "comments" });
   assert.deepEqual(
@@ -41,11 +41,11 @@ test("the agent learns which steps point at nothing on the page", inBrowser, asy
 test("what stands on a page to come is not looked for on this one", inBrowser, async () => {
   await using cleanUp = new AsyncDisposableStack();
   const { ask, site } = await stageAt(cleanUp, "/bays");
-  const later = { "steps[1].page": "/next", "steps[2].at": { selector: "#later" } };
-  const { missing } = await ask({ word: "ask", request: requestWith("guide", later) });
-  assert.equal(missing, undefined);
+  const later = { "steps[1].page": "/next", "steps[2].target": { selector: "#later" } };
+  const { notFound } = await ask({ word: "request", request: requestWith("guide", later) });
+  assert.equal(notFound, undefined);
   const request = requestWith("approve", {});
-  const closed = await ask({ word: "ask", request, page: `${site}/next` });
+  const closed = await ask({ word: "request", request, page: `${site}/next` });
   assert.equal(closed.notFound, undefined);
   assert.match(closed.note, /not open now/);
 });

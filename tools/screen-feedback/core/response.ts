@@ -4,14 +4,16 @@ export type AnswerToRequest = Response["sf:response"]["answers"][number];
 
 export const textsIn = ({ "sf:response": { answers } }: Response): string[] =>
   answers
-    .flatMap((one) => ("ask" in one && !("isSkipped" in one) ? [one.words, one.answer].flat() : []))
+    .flatMap((one) =>
+      "question" in one && !("isSkipped" in one) ? [one.text, one.answer].flat() : [],
+    )
     .filter((one) => typeof one === "string");
 
 export function eachAlone(answer: AnswerToRequest): (readonly [string, AnswerToRequest])[] {
   if ("tuned" in answer) {
     return answer.tuned.map((one) => [`value ${one.value}`, { tuned: [one] }]);
   }
-  return [["ask" in answer ? `ask ${answer.ask}` : `value ${answer.value}`, answer]];
+  return [["question" in answer ? `question ${answer.question}` : `value ${answer.value}`, answer]];
 }
 export function newestAnswers(all: readonly AnswerToRequest[]): AnswerToRequest[] {
   const newest = [...new Map(all.flatMap(eachAlone)).values()];
@@ -21,9 +23,9 @@ export function newestAnswers(all: readonly AnswerToRequest[]): AnswerToRequest[
 }
 
 const saysSomething = (one: AnswerToRequest): boolean =>
-  !("ask" in one) ||
+  !("question" in one) ||
   "isSkipped" in one ||
-  [one.answer, one.words, one.comments].some((said) => said !== undefined);
+  [one.answer, one.text, one.comments].some((said) => said !== undefined);
 
 export function isResponseWorthSending(response: Response): boolean {
   const { isFinished, answers } = response["sf:response"];

@@ -388,7 +388,7 @@ export async function openSession(
           await record(answered(first), ...rest.map(answered));
           agentWasHere();
         }),
-      ask: (page, given) =>
+      request: (page, given) =>
         inOrder(async () => {
           const request = newRequest(page, given, timeAfter(state.latest));
           await record({ type: "requested", request });

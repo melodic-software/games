@@ -4,10 +4,10 @@ import test from "node:test";
 import schema from "../schemas/feedback-request.schema.json" with { type: "json" };
 import { mistakesIn } from "./check-request.ts";
 import {
-  asks,
   type Changes,
   changedRequest,
   type examples,
+  questions,
   suggesting,
 } from "./fixtures/changed-request.ts";
 import { type PageValues, whyUnfit } from "./page-value.ts";
@@ -25,7 +25,7 @@ function finds(
     Object.entries(expected),
   );
 }
-const ask = "steps[0].asks[0]";
+const question = "steps[0].questions[0]";
 
 test("the examples have no mistake", () => {
   for (const name of ["approve", "choose", "guide"] as const) {
@@ -35,11 +35,15 @@ test("the examples have no mistake", () => {
 
 test("an id is given once: to an option in its question, to a question and a step in the request", () => {
   finds("choose", { "steps[1].id": "layout" }, { "steps[1].id": undefined });
-  finds("guide", { "steps[2].asks[1].id": "where" }, { "steps[2].asks[1].id": undefined });
-  finds("guide", { "steps[2].asks[0].id": "join" }, { "steps[2].asks[0].id": undefined });
-  for (const kind of ["one", "some"] as const) {
-    const changes = { [ask]: asks[kind], [`${ask}.of[2].id`]: "fast" };
-    finds("guide", changes, { [`${ask}.of[2].id`]: undefined });
+  finds(
+    "guide",
+    { "steps[2].questions[1].id": "where" },
+    { "steps[2].questions[1].id": undefined },
+  );
+  finds("guide", { "steps[2].questions[0].id": "join" }, { "steps[2].questions[0].id": undefined });
+  for (const kind of ["single-select", "multi-select"] as const) {
+    const changes = { [question]: questions[kind], [`${question}.options[2].id`]: "fast" };
+    finds("guide", changes, { [`${question}.options[2].id`]: undefined });
   }
 });
 
@@ -47,33 +51,43 @@ test("a suggestion is an option of its question", () => {
   const ids = "fast, calm, loud";
   finds(
     "choose",
-    { [`${ask}.suggest.answer`]: "grid" },
-    { [`${ask}.suggest.answer`]: "table, cards, board" },
+    { [`${question}.suggestion.answer`]: "grid" },
+    { [`${question}.suggestion.answer`]: "table, cards, board" },
   );
-  const suggest = suggesting(["calm", "slow"]);
-  finds("choose", { [ask]: { ...asks.some, suggest } }, { [`${ask}.suggest.answer[1]`]: ids });
+  const suggestion = suggesting(["calm", "slow"]);
+  finds(
+    "choose",
+    { [question]: { ...questions["multi-select"], suggestion } },
+    { [`${question}.suggestion.answer[1]`]: ids },
+  );
 });
 
-test("least and most leave room for an answer, and a suggestion stays within them", () => {
-  const some = (more: object): Changes => ({ [ask]: { ...asks.some, ...more } });
-  const answer = `${ask}.suggest.answer`;
-  finds("choose", some({ least: 3, most: 2 }), { [`${ask}.least`]: "1 to 2" });
-  finds("choose", some({ least: 4 }), { [`${ask}.least`]: "1 to 3" });
-  finds("choose", some({ most: 4 }), { [`${ask}.most`]: "1 to 3" });
-  finds("choose", some({ least: 2, suggest: suggesting(["fast"]) }), { [answer]: "2 to 3" });
-  finds("choose", some({ most: 1, suggest: suggesting(["fast", "calm"]) }), { [answer]: "1 to 1" });
-  finds("choose", some({ least: 2, most: 2, suggest: suggesting(["fast", "calm"]) }), {});
+test("minItems and maxItems leave room for an answer, and a suggestion stays within them", () => {
+  const some = (more: object): Changes => ({
+    [question]: { ...questions["multi-select"], ...more },
+  });
+  const answer = `${question}.suggestion.answer`;
+  finds("choose", some({ minItems: 3, maxItems: 2 }), { [`${question}.minItems`]: "1 to 2" });
+  finds("choose", some({ minItems: 4 }), { [`${question}.minItems`]: "1 to 3" });
+  finds("choose", some({ maxItems: 4 }), { [`${question}.maxItems`]: "1 to 3" });
+  finds("choose", some({ minItems: 2, suggestion: suggesting(["fast"]) }), { [answer]: "2 to 3" });
+  finds("choose", some({ maxItems: 1, suggestion: suggesting(["fast", "calm"]) }), {
+    [answer]: "1 to 1",
+  });
+  finds("choose", some({ minItems: 2, maxItems: 2, suggestion: suggesting(["fast", "calm"]) }), {});
 });
 
 test("a number has a range, and its suggestion is a step in it", () => {
-  const number = (more: object): Changes => ({ [ask]: { ...asks.number, ...more } });
+  const number = (more: object): Changes => ({ [question]: { ...questions.number, ...more } });
   const range = "a number, at least 0, at most 1, in steps of 0.1 from 0";
-  const answer = `${ask}.suggest.answer`;
-  finds("choose", number({ min: 1 }), { [`${ask}.min`]: "less than 1" });
-  finds("choose", number({ min: 2, suggest: suggesting(5) }), { [`${ask}.min`]: "less than 1" });
-  finds("choose", number({ suggest: suggesting(1.1) }), { [answer]: range });
-  finds("choose", number({ suggest: suggesting(0.25) }), { [answer]: range });
-  finds("choose", number({ suggest: suggesting(0.3) }), {});
+  const answer = `${question}.suggestion.answer`;
+  finds("choose", number({ min: 1 }), { [`${question}.min`]: "less than 1" });
+  finds("choose", number({ min: 2, suggestion: suggesting(5) }), {
+    [`${question}.min`]: "less than 1",
+  });
+  finds("choose", number({ suggestion: suggesting(1.1) }), { [answer]: range });
+  finds("choose", number({ suggestion: suggesting(0.25) }), { [answer]: range });
+  finds("choose", number({ suggestion: suggesting(0.3) }), {});
 });
 
 test("a value has a range, and starts with a setting that it can have", () => {
@@ -91,7 +105,7 @@ test("a value has a range, and starts with a setting that it can have", () => {
 test("every setting and every tuned name belongs to a value, and fits it", () => {
   const names = "layout, gap";
   const range = "a number, at least 0, at most 40, in steps of 2 from 0";
-  for (const place of ["steps[1].sets", "steps[1].before", `${ask}.of[1].sets`]) {
+  for (const place of ["steps[1].sets", "steps[1].before", `${question}.options[1].sets`]) {
     finds("choose", { [place]: { color: "red" } }, { [`${place}.color`]: names });
     finds("choose", { [place]: { gap: 3 } }, { [`${place}.gap`]: range });
     finds("choose", { [place]: { gap: "4" } }, { [`${place}.gap`]: range });

@@ -11,7 +11,7 @@ import { readRequest } from "./read-request.ts";
 type Name = keyof typeof examples;
 const request = (name: Name, changes: Changes = {}) =>
   readRequest(JSON.stringify(changedRequest(name, changes)));
-const atRow = { "steps[0].at.selector": "#row-1" };
+const atRow = { "steps[0].target.selector": "#row-1" };
 
 async function asked(
   cleanUp: AsyncDisposableStack,
@@ -19,8 +19,8 @@ async function asked(
   changes: Changes = {},
 ): Promise<Stage> {
   const stage = await stageAt(cleanUp, "/bays");
-  await stage.ask({ word: "ask", request: request(name, changes) });
-  await stage.person.sees(request(name, changes).steps[0]?.asks?.[0]?.question ?? "");
+  await stage.ask({ word: "request", request: request(name, changes) });
+  await stage.person.sees(request(name, changes).steps[0]?.questions?.[0]?.question ?? "");
   return stage;
 }
 async function responsesTo({ ask }: Pick<Stage, "ask">): Promise<unknown[]> {
@@ -65,7 +65,7 @@ suite("answers to a request", { concurrency: 4 }, () => {
         {
           request: "start-screen-2",
           isFinished: true,
-          answers: [{ ask: "sign-off", answer: "approve" }],
+          answers: [{ question: "sign-off", answer: "approve" }],
         },
       ]);
       await person.sees("The agent has read it.");
@@ -90,7 +90,7 @@ suite("answers to a request", { concurrency: 4 }, () => {
       await person.press("Send");
       await person.sees("Sent. Thank you.");
       const answers = [
-        { ask: "sign-off", answer: "request-changes", words: "The title is too large" },
+        { question: "sign-off", answer: "request-changes", text: "The title is too large" },
       ];
       const heard = await responsesTo(stage);
       assert.deepEqual(heard.at(-1), { request: "start-screen-2", isFinished: true, answers });
@@ -127,7 +127,7 @@ suite("answers to a request", { concurrency: 4 }, () => {
           request: "cards-1",
           isFinished: true,
           answers: [
-            { ask: "layout", answer: "board" },
+            { question: "layout", answer: "board" },
             { tuned: [{ value: "gap", from: 12, to: 12 }] },
           ],
         },
@@ -157,7 +157,7 @@ suite("answers to a request", { concurrency: 4 }, () => {
     await person.sees("Sent. Thank you.");
     const [heard] = (await responsesTo(stage)) as { answers: unknown }[];
     assert.deepEqual(heard?.answers, [
-      { ask: "sign-off", answer: "request-changes", comments: ["c1"] },
+      { question: "sign-off", answer: "request-changes", comments: ["c1"] },
     ]);
   });
 
@@ -227,8 +227,8 @@ suite("answers to a request", { concurrency: 4 }, () => {
     assert.deepEqual(await silent(), []);
     for (const name of ["approve", "choose"] as const) {
       const next = request(name, { id: `next-${name}` });
-      await ask({ word: "ask", request: next });
-      await person.sees(next.steps[0]?.asks?.[0]?.question ?? "");
+      await ask({ word: "request", request: next });
+      await person.sees(next.steps[0]?.questions?.[0]?.question ?? "");
       await person.press("Details");
       assert.deepEqual(await silent(), []);
     }

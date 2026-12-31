@@ -28,7 +28,7 @@ const waitingIn = (...events: LogEvent[]) =>
   tell(...events).batches(waitingBatches(merge(emptyState, events)));
 
 const asked = requested(1);
-const layout: AnswerToRequest = { ask: "layout", answer: "cards", comments: [id(24)] };
+const layout: AnswerToRequest = { question: "layout", answer: "cards", comments: [id(24)] };
 const gap: AnswerToRequest = { tuned: [{ value: "gap", from: 12, to: 18 }] };
 const finished = response(2, 1, [layout, gap], { isFinished: true });
 
@@ -43,20 +43,24 @@ test("the agent reads the answers beside the comments of the same batch", () => 
     {
       request: "cards-1",
       isFinished: true,
-      answers: [{ ask: "layout", answer: "cards", comments: ["c4"] }, gap],
+      answers: [{ question: "layout", answer: "cards", comments: ["c4"] }, gap],
     },
   ]);
 });
 
 test("only what is new is told", () => {
-  const news = response(3, 1, [{ ask: "layout", isSkipped: true }]);
+  const news = response(3, 1, [{ question: "layout", isSkipped: true }]);
   const events = [asked, sent(10, finished), acknowledged(10), sent(11, news)];
   assert.deepEqual(waitingIn(...events), [
     {
       id: id(11),
       comments: [],
       responses: [
-        { request: "cards-1", isFinished: false, answers: [{ ask: "layout", isSkipped: true }] },
+        {
+          request: "cards-1",
+          isFinished: false,
+          answers: [{ question: "layout", isSkipped: true }],
+        },
       ],
     },
   ]);
@@ -83,7 +87,7 @@ test("a question names the request, and its step when it has one", () => {
 });
 
 test("the agent sees each request with the answers that count now", () => {
-  const later = response(3, 1, [{ ask: "layout", answer: "board" }]);
+  const later = response(3, 1, [{ question: "layout", answer: "board" }]);
   const events = [
     asked,
     sent(10, comment(24, "This row"), finished),
@@ -98,7 +102,7 @@ test("the agent sees each request with the answers that count now", () => {
       title,
       isReplaced: true,
       isFinished: false,
-      answers: [{ ask: "layout", answer: "board" }, gap],
+      answers: [{ question: "layout", answer: "board" }, gap],
     },
     { id: "cards-2", page, title, isFinished: false, answers: [] },
   ]);
@@ -158,15 +162,15 @@ test("a person can approve with a comment, and request changes with one", () => 
   const signOff = { ...cards, id: "start-screen-2" };
   const events = [requested(1, signOff.id)];
   const approval: AnswerToRequest = {
-    ask: "sign-off",
+    question: "sign-off",
     answer: "approve",
-    words: "The title can still grow.",
+    text: "The title can still grow.",
     comments: [id(24)],
   };
   const changes: AnswerToRequest = {
-    ask: "sign-off",
+    question: "sign-off",
     answer: "request-changes",
-    words: "The button is too pale.",
+    text: "The button is too pale.",
   };
   for (const answer of [approval, changes]) {
     const said = sent(10, comment(24, "Here"), response(2, 1, [answer], { isFinished: true }));

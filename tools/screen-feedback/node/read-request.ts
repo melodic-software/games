@@ -43,7 +43,11 @@ const { $defs } = schema;
 const byItsKind = { type: "object", discriminator: { propertyName: "kind" } };
 const schemaThatReadsTheKindFirst = {
   ...schema,
-  $defs: { ...$defs, ask: { ...$defs.ask, ...byItsKind }, value: { ...$defs.value, ...byItsKind } },
+  $defs: {
+    ...$defs,
+    question: { ...$defs.question, ...byItsKind },
+    value: { ...$defs.value, ...byItsKind },
+  },
 };
 
 export function readRequest(json: string, handedOver?: PageValues): FeedbackRequest {

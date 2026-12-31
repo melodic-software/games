@@ -1,8 +1,8 @@
 import { cap } from "../../keys.ts";
 import { word } from "../../strings.ts";
-import type { ViewOfKind } from "./ask-view.ts";
+import type { ViewOfKind } from "./question-view.ts";
 
-export const mark: ViewOfKind<"mark"> = (_ask, { point }) => ({
+export const mark: ViewOfKind<"mark"> = (_question, { point }) => ({
   node: cap(
     { words: word("request.point"), icon: "spot", help: word("request.pointHelp") },
     point,

@@ -16,7 +16,7 @@ export type Request =
       readonly callouts: readonly WrittenCallout[];
       readonly page?: string;
     }
-  | { readonly word: "ask"; readonly request: FeedbackRequest; readonly page?: string }
+  | { readonly word: "request"; readonly request: FeedbackRequest; readonly page?: string }
   | { readonly word: "comments"; readonly comment?: string }
   | { readonly word: "settings"; readonly name?: string }
   | { readonly word: "set"; readonly name: string; readonly value?: unknown; readonly scope: Layer }
