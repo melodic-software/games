@@ -28,7 +28,8 @@ test(
     await person.press("Point");
     await person.press("Reword");
     assert.equal(await person.words("New words"), "Three parcels");
-    const old = await person.look((root) => {
+    const old = await person.look(async (root) => {
+      await new Promise((seen) => requestAnimationFrame(() => requestAnimationFrame(seen)));
       const { x = 0, y = 0 } = root.querySelector(".rewording s")?.getBoundingClientRect() ?? {};
       return { x, y };
     });
