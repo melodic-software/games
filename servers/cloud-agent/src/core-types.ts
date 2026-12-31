@@ -25,8 +25,6 @@ export interface StartCloudRunInput {
   readonly repository: string;
   readonly task: string;
   readonly contextRepos?: readonly string[] | undefined;
-  readonly runTests?: boolean | undefined;
-  /** Read-only runs only. */
   readonly branch?: string | undefined;
 }
 

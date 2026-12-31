@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { runCli } from "./cli.ts";
 import { parseCloudAgentConfig, type ResolvedCloudAgentConfig } from "./config.ts";
 import { createHttpConsolePort } from "./console-port.ts";
 import { CloudAgentError, createCloudAgentService } from "./core.ts";
@@ -19,7 +18,6 @@ import {
 } from "./test-support/config.ts";
 import { createFactsExec, PUBLIC_FACTS } from "./test-support/facts-command.ts";
 import { createFakeGitHub } from "./test-support/github-port.ts";
-import { connectCloudAgent, parseToolJson } from "./test-support/mcp-client.ts";
 
 const OTHER_REPOSITORY = "acme/other-app";
 
@@ -436,7 +434,7 @@ describe("Problem 5: wait refusal wording, activeRunIds, per-mode counting, and 
   });
 });
 
-describe("Problem 2: readonlyRun verifyMode and runTests option", () => {
+describe("readonlyRun verifyMode", () => {
   it("validates readonlyRun.verifyMode against a closed allowlist and rejects verifyMode on draftPrRun", () => {
     for (const verifyMode of ["verify", "readonly-verify"]) {
       const valid = parseCloudAgentConfig(
@@ -470,99 +468,6 @@ describe("Problem 2: readonlyRun verifyMode and runTests option", () => {
           }),
         ),
       (err: unknown) => err instanceof CloudAgentError && err.code === "CONFIG_INVALID",
-    );
-  });
-
-  it("refuses runTests with NOT_ENABLED when verifyMode is unset, and dispatches verifyMode when configured", async () => {
-    const optOutConfig: ResolvedCloudAgentConfig = {
-      ...TEST_CONFIG,
-      factsCommand: ["facts"],
-      readonlyRun: { workflow: TEST_WORKFLOW, capability: "custom", maxActivePerRepository: 5 },
-    };
-    const optOutGitHub = createFakeGitHub();
-    const optOutService = createCloudAgentService({
-      config: optOutConfig,
-      github: optOutGitHub.port,
-      exec: createFactsExec().exec,
-    });
-    await assert.rejects(
-      () =>
-        optOutService.startBoundedRun("readonlyRun", {
-          repository: TEST_REPOSITORY,
-          task: "Run tests",
-          runTests: true,
-        }),
-      (err: unknown) =>
-        err instanceof CloudAgentError &&
-        err.code === "POLICY_DENIED" &&
-        err.reasons?.[0]?.code === "NOT_ENABLED",
-    );
-    assert.deepEqual(optOutGitHub.calls, []);
-
-    const config: ResolvedCloudAgentConfig = {
-      ...optOutConfig,
-      readonlyRun: {
-        workflow: TEST_WORKFLOW,
-        capability: "custom",
-        maxActivePerRepository: 5,
-        verifyMode: "verify",
-      },
-    };
-
-    const mcpGitHub = createFakeGitHub();
-    const { client, close } = await connectCloudAgent({
-      config,
-      github: mcpGitHub.port,
-      exec: createFactsExec().exec,
-    });
-    try {
-      const verifyRes = await client.callTool({
-        name: "start_readonly_cloud_run",
-        arguments: { repository: TEST_REPOSITORY, task: "Run tests", runTests: true },
-      });
-      assert.equal(Boolean(verifyRes.isError), false);
-      assert.equal(parseToolJson<{ runId: number }>(verifyRes).runId, TEST_RUN_ID);
-      assert.equal(
-        mcpGitHub.calls.at(-1),
-        `gh.dispatch:${TEST_REPOSITORY}:${TEST_WORKFLOW}@${TEST_REF}:{"task_instructions":"Run tests","capability":"custom","mode":"verify"}`,
-      );
-
-      const readonlyRes = await client.callTool({
-        name: "start_readonly_cloud_run",
-        arguments: { repository: TEST_REPOSITORY, task: "Inspect only" },
-      });
-      assert.equal(Boolean(readonlyRes.isError), false);
-      assert.equal(
-        mcpGitHub.calls.at(-1),
-        `gh.dispatch:${TEST_REPOSITORY}:${TEST_WORKFLOW}@${TEST_REF}:{"task_instructions":"Inspect only","capability":"custom","mode":"readonly"}`,
-      );
-    } finally {
-      await close();
-    }
-
-    const cliGitHub = createFakeGitHub();
-    const customConfig: ResolvedCloudAgentConfig = {
-      ...config,
-      readonlyRun: {
-        workflow: TEST_WORKFLOW,
-        capability: "custom",
-        maxActivePerRepository: 5,
-        verifyMode: "readonly-verify",
-      },
-    };
-    const exitCode = await runCli(
-      ["start-readonly", "--repo", TEST_REPOSITORY, "--task", "Run tests", "--run-tests"],
-      {
-        config: customConfig,
-        github: cliGitHub.port,
-        exec: createFactsExec().exec,
-        io: { stdout: () => {}, stderr: () => {} },
-      },
-    );
-    assert.equal(exitCode, 0);
-    assert.equal(
-      cliGitHub.calls.at(-1),
-      `gh.dispatch:${TEST_REPOSITORY}:${TEST_WORKFLOW}@${TEST_REF}:{"task_instructions":"Run tests","capability":"custom","mode":"readonly-verify"}`,
     );
   });
 });

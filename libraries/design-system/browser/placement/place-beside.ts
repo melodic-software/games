@@ -75,7 +75,6 @@ export function besidePlace({ width, height }: Card, { things, room, gap }: Surr
   const middle = (first.left + first.right - width) / 2;
   const below = inside(middle, first.bottom + gap);
   const above = inside(middle, first.top - gap - height);
-  // Why: in a narrow window no side has room, and the edges may be taken. A free place beside stays the first choice.
   const best = coveredBy(beside) === 0 ? beside : cheapest([beside, below, above]);
   return {
     left: best.left,

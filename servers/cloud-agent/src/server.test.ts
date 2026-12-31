@@ -43,6 +43,7 @@ const BRANCH_CONFIG: ResolvedCloudAgentConfig = {
   ...TEST_CONFIG,
   factsCommand: ["facts"],
   readonlyRun: { workflow: TEST_WORKFLOW, maxActivePerRepository: 2 },
+  draftPrRun: { workflow: TEST_WORKFLOW, maxActivePerRepository: 2 },
 };
 
 const READONLY_TOOL = "start_readonly_cloud_run";
@@ -168,14 +169,38 @@ describe("createCloudAgentServer", () => {
           names,
         );
         for (const tool of startTools) {
-          const expectedKeys =
-            tool.name === READONLY_TOOL
-              ? ["repository", "task", "contextRepos", "runTests", "branch"]
-              : ["repository", "task", "contextRepos"];
-          assert.deepEqual(Object.keys(tool.inputSchema.properties ?? {}), expectedKeys);
+          assert.deepEqual(Object.keys(tool.inputSchema.properties ?? {}), [
+            "repository",
+            "task",
+            "contextRepos",
+            "branch",
+          ]);
           assert.equal(tool.annotations?.readOnlyHint, false);
           assert.equal(tool._meta?.[REQUIRES_USER_INTERACTION_KEY], undefined);
         }
+      } finally {
+        await close();
+      }
+    }
+  });
+
+  it("says in the read-only tool description whether the run gets a shell", async () => {
+    for (const [verifyMode, expected] of [
+      ["verify", /sandboxed shell/],
+      [undefined, /no shell/],
+    ] as const) {
+      const { client, close } = await connectServer({
+        config: {
+          ...BRANCH_CONFIG,
+          readonlyRun: { workflow: TEST_WORKFLOW, maxActivePerRepository: 1, verifyMode },
+        },
+      });
+      try {
+        const { tools } = await client.listTools();
+        assert.match(
+          tools.find((tool) => tool.name === READONLY_TOOL)?.description ?? "",
+          expected,
+        );
       } finally {
         await close();
       }
@@ -190,11 +215,13 @@ describe("createCloudAgentServer", () => {
       exec: createFactsExec().exec,
     });
     try {
-      for (const branch of ["feature/review-me", undefined]) {
-        await client.callTool({
-          name: READONLY_TOOL,
-          arguments: { repository: TEST_REPOSITORY, task: "Review", branch },
-        });
+      for (const name of [READONLY_TOOL, DRAFT_PR_TOOL]) {
+        for (const branch of ["feature/review-me", undefined]) {
+          await client.callTool({
+            name,
+            arguments: { repository: TEST_REPOSITORY, task: "Review", branch },
+          });
+        }
       }
       const prefix = `gh.dispatch:${TEST_REPOSITORY}:${TEST_WORKFLOW}@${TEST_REF}:`;
       assert.deepEqual(
@@ -202,6 +229,8 @@ describe("createCloudAgentServer", () => {
         [
           `${prefix}{"task_instructions":"Review","base_branch":"feature/review-me","mode":"readonly"}`,
           `${prefix}{"task_instructions":"Review","mode":"readonly"}`,
+          `${prefix}{"task_instructions":"Review","base_branch":"feature/review-me","mode":"draft-pr"}`,
+          `${prefix}{"task_instructions":"Review","mode":"draft-pr"}`,
         ],
       );
     } finally {
@@ -231,13 +260,15 @@ describe("createCloudAgentServer", () => {
         "a".repeat(40),
         "-upload-pack",
       ];
-      for (const branch of invalid) {
-        const result = await client.callTool({
-          name: READONLY_TOOL,
-          arguments: { repository: TEST_REPOSITORY, task: "Review", branch },
-        });
-        assert.equal(result.isError, true, JSON.stringify(branch));
-        assert.match(JSON.stringify(result.content), /Invalid branch .*Only letters, digits/);
+      for (const name of [READONLY_TOOL, DRAFT_PR_TOOL]) {
+        for (const branch of invalid) {
+          const result = await client.callTool({
+            name,
+            arguments: { repository: TEST_REPOSITORY, task: "Review", branch },
+          });
+          assert.equal(result.isError, true, JSON.stringify(branch));
+          assert.match(JSON.stringify(result.content), /Invalid branch .*Only letters, digits/);
+        }
       }
       assert.deepEqual(calls, []);
       assert.deepEqual(facts.calls, []);
