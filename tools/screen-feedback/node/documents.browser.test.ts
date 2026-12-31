@@ -234,7 +234,7 @@ test("the tool also works above an open dialog, and stays when it closes", inBro
   await page.keyboard.press("Enter");
   await person.sees("Not sent");
   await person.isOff("Point");
-  await person.press("Say what you want");
+  await person.press("Whole page");
   await page.keyboard.press("Escape");
   const isOpen = await page.locator("dialog").evaluate((one: HTMLDialogElement) => one.open);
   assert.equal(isOpen, true, "Escape was meant for the tool");

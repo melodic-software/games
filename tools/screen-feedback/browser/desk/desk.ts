@@ -10,15 +10,7 @@ import type { Box } from "../../core/shapes.ts";
 import { textOf } from "../../core/text.ts";
 import type { DocumentSession, LeftBehind } from "../../core/wire.ts";
 import { wordsForPerson } from "../refused-words.ts";
-import {
-  type CalloutsOnPage,
-  type Desk,
-  type Draft,
-  isAboutPage,
-  type PanelSlice,
-  type PictureKind,
-  type View,
-} from "../slice.ts";
+import type { CalloutsOnPage, Desk, Draft, PanelSlice, PictureKind, View } from "../slice.ts";
 import { lookAt, whereIs } from "../surface/look-at.ts";
 import type { Finder } from "../surface/resolve.ts";
 import { openConversation } from "./conversation.ts";
@@ -185,22 +177,13 @@ export function openDesk({
       drafts.begin({ item: known.unsent.at(-1) ?? newReply(id), ...placeOf(known.comment) });
     }
   }
-  function hasLostItsField(): boolean {
-    const { activeElement: at } = root;
-    const isElsewhere = at?.localName === "textarea" && !editor.node.contains(at);
-    return at !== null && !(isElsewhere && panel.node.contains(at));
-  }
   function draw(now: View): void {
     if (choosing && drafts.waitsFor() !== "area") {
       stopChoosing();
     }
     const last = written;
     written = drafts.now();
-    const isSame = last !== undefined && last.item.id === written?.item.id;
-    if (isSame && written && isAboutPage(written) && !isAboutPage(last)) {
-      panel.unfold();
-    }
-    if (last && !written && drafts.isWanted(last.item) && hasLostItsField()) {
+    if (last && !written && drafts.isWanted(last.item) && root.activeElement) {
       late.waitFor(last);
     }
     panel.show(now, isMarkingBeside(now));
@@ -209,12 +192,10 @@ export function openDesk({
     editor.show(now);
   }
   const isJoining = ({ tool }: View): boolean => tool !== undefined && drafts.waitsFor() === "mark";
-  const isWritingInPanel = (): boolean =>
-    written !== undefined && !isAboutPage(written) && editor.isInPanel();
+  const isWritingInPanel = (): boolean => written !== undefined && editor.isInPanel();
   const isMarkingBeside = (now: View): boolean =>
     now.tool !== undefined &&
     now.settings.now.whileMarking === "aside" &&
-    !(written && isAboutPage(written)) &&
     (isJoining(now) || !isWritingInPanel());
   function followChoice({ tool }: View): void {
     if (choosing?.isOn && tool === undefined) {
@@ -256,9 +237,6 @@ export function openDesk({
       if (!item) {
         session.setWriting(undefined);
         return;
-      }
-      if (isAboutPage({ item })) {
-        panel.unfold();
       }
       drafts.begin({ item, ...(item.motivation === "commenting" && placeOf(item)) });
     },

@@ -151,7 +151,7 @@ suite("change marks", { concurrency: 3 }, () => {
 
         await use("Clear marks", "Shift+Tab");
         await marksAre();
-        assert.equal(await person.words("About the whole page"), "Too wide");
+        assert.equal(await person.words("Comment"), "Too wide");
         await use("Undo");
         await person.sees("An ellipse on");
         await marksAre([129, 64]);

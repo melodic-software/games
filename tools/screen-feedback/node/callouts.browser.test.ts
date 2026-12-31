@@ -251,7 +251,7 @@ suite("callouts", { concurrency: 4 }, () => {
   test("the next page shows its callouts and the answers in the same tab", inBrowser, async () => {
     await using cleanUp = new AsyncDisposableStack();
     const { page, person, ask, showCallouts, site } = await stageAt(cleanUp, "/page");
-    await person.press("Say what you want");
+    await person.press("Whole page");
     await person.write("Larger");
     await page.keyboard.press("Control+Enter");
     await person.sees("Sent");
