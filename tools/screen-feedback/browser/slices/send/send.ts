@@ -13,7 +13,6 @@ import { addressHere } from "../../surface/describe.ts";
 
 type Item = Comment | Reply;
 
-/** Sends all that can go. What cannot is named, and holds nothing up. */
 export const send: PanelSlice = ({ drafts, explain, focusPanel }) => {
   let waiting: readonly { readonly item: Item; readonly reason: ReturnType<typeof whyNotSent> }[] =
     [];

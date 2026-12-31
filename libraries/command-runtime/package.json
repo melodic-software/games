@@ -8,6 +8,7 @@
     ".": "./node/index.ts",
     "./format-names.ts": "./node/format-names.ts",
     "./mcp-server.ts": "./node/mcp-server.ts",
+    "./preflight": "./core/preflight.ts",
     "./tool.schema.json": "./schemas/tool.schema.json",
     "./settings.example.json": "./schemas/examples/settings.example.json",
     "./tool-event.example.json": "./schemas/examples/tool-event.example.json",

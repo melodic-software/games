@@ -242,7 +242,7 @@ test("of several answers all are stored or none", inBrowser, async () => {
   const refused = async (input: string): Promise<string> => {
     const { exitCode, answer } = await run(["answer", "-"], { input });
     assert.equal(exitCode, 1);
-    assert.equal((await run(["comments"])).answer.comments[0].status, "received");
+    assert.equal((await run(["comments"])).answer.comments[0].status, "read");
     return answer.refused;
   };
   assert.match(await refused(said(1, 2).input), /There is no comment c2/);

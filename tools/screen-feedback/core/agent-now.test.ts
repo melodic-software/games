@@ -25,7 +25,7 @@ const listening = (minute: number): Presence => ({ isListening: true, lastHeard:
 const step = { words: "Running all tests", at: at(14) };
 
 const first = sent(10, comment(1, "Wider"), comment(2, "Slow"));
-const begun = [first, acknowledged(10), answered(12, { comment: 1, batch: 10 }, "working")];
+const begun = [first, acknowledged(10), answered(12, { comment: 1, batch: 10 }, "in-progress")];
 const finished = [
   ...begun,
   answered(13, { comment: 1, batch: 10 }, "done"),
@@ -86,8 +86,7 @@ test("words that the person took back are not shown as a step of the agent", () 
 });
 
 const minute = fc.integer({ min: 10, max: 59 });
-const answers = ["working", "done", "question", "declined"] as const;
-// Why: each comment is only sent, or also read, or also answered, all within its own minute.
+const answers = ["in-progress", "done", "question", "declined"] as const;
 const conversation = fc.uniqueArray(
   fc.record({ minute, came: fc.constantFrom("sent", "read", ...answers) }),
   { maxLength: 5, selector: (one) => one.minute },
@@ -113,7 +112,7 @@ test("the head never contradicts the rows, the connection or the clock", async (
       const rows = comments.map(({ came }) => came);
       const signs = comments.filter(({ came }) => came !== "sent").map((one) => one.minute);
       const isFresh = last - Math.max(said ?? 0, ...signs) < 5;
-      const isAtWork = said !== undefined || rows.includes("working");
+      const isAtWork = said !== undefined || rows.includes("in-progress");
       const isWaiting = !isListening && rows.includes("sent");
       assert.equal(is === "works", isAtWork && isFresh);
       assert.equal(is === "unread", is !== "works" && isWaiting);

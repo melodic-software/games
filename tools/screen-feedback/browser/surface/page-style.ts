@@ -13,7 +13,6 @@ const mostElements = 60;
 const restMilliseconds = 200;
 const keys =
   "button, [role=button], input[type=submit], input[type=button], a[class*=btn], a[class*=button]";
-// Why: a pale key still has a color of its own when it stands out from the ground.
 const paleKey = { chroma: 0.02, contrast: 1.2 };
 const fullKey = 2000;
 const fontOfBrowser = /^"?Times/;
@@ -36,7 +35,6 @@ interface Ground {
   readonly color: string;
   readonly owner: Element;
 }
-// Why: a root without a background gives the whole window that of the body, however short the body is.
 function painterOfWindow({ documentElement: root, body }: Document): Element {
   const { backgroundColor, backgroundImage } = getComputedStyle(root);
   const isClear = backgroundImage === "none" && backgroundColor === "rgba(0, 0, 0, 0)";
@@ -87,7 +85,6 @@ function lookAround(host: Element): Seen {
   const [frame] = [...frames.values()].find(({ length }) => isMost(length)) ?? [];
   const found = elements.filter((one) => one.localName !== "iframe").map(groundBehind);
   const grounds = found.filter((one) => one !== undefined);
-  // Why: a large header can have more points than any other color, and the page is light all the same.
   const { dark = [], light = [] } = Object.groupBy(grounds, ({ color }) => schemeOf(color));
   const byColor = Map.groupBy(dark.length > light.length ? dark : light, ({ color }) => color);
   const [most] = [...byColor.values()].sort((one, other) => other.length - one.length);
@@ -136,7 +133,6 @@ function firstKey(ground: string): Key | undefined {
   const [first] = found.sort((one, other) => other.weight - one.weight);
   return first;
 }
-// Why: a key in a row of joined keys has no corners of its own: the row cuts them.
 function cornerOf(
   { parentElement }: Element,
   { borderTopLeftRadius }: CSSStyleDeclaration,
@@ -190,10 +186,8 @@ function styleOn({ ground, isPlain, painter }: Canvas, declared: Declared): Page
 
 export interface Reading extends Seen {
   readonly style: PageStyle;
-  /** The page wrote down for the tool how it looks. */
   readonly isDeclared: boolean;
 }
-/** How the page looks now. It only reads, so the page cannot notice. */
 export function readPageStyle(host: Element): Reading {
   const seen = lookAround(host);
   const { documentElement: root, body } = document;
@@ -219,11 +213,9 @@ const colorOfLinks = (): string | undefined =>
     .find((color) => isColored(color) && !linksOfBrowser.includes(color));
 
 interface Watched {
-  // Why: a style that a script changes in its sheet tells nobody. It is read when the person comes here.
   readonly tool: ShadowRoot;
   readonly signal: AbortSignal;
 }
-/** Calls when the page may look different from before. On a page that stands still nothing runs. */
 export function watchPageStyle(changed: () => void, { tool, signal }: Watched): void {
   let frame: number | undefined;
   let rest: ReturnType<typeof setTimeout> | undefined;
@@ -234,7 +226,6 @@ export function watchPageStyle(changed: () => void, { tool, signal }: Watched): 
     last = performance.now();
     changed();
   }
-  // Why: some pages write to their root in every frame. They are read a few times in a second, not sixty.
   function soon(): void {
     if (frame === undefined && rest === undefined) {
       const wait = Math.max(0, last + restMilliseconds - performance.now());
@@ -244,7 +235,6 @@ export function watchPageStyle(changed: () => void, { tool, signal }: Watched): 
       }, wait);
     }
   }
-  // Why: an app can draw itself long after the page has loaded, and any element in it can carry the theme.
   const changes = new MutationObserver(soon);
   changes.observe(document, {
     subtree: true,
@@ -258,7 +248,6 @@ export function watchPageStyle(changed: () => void, { tool, signal }: Watched): 
   for (const type of ["transitionend", "change", "resize"]) {
     addEventListener(type, soon, { capture: true, passive: true, signal });
   }
-  // Why: that a style sheet has come is told to the document, not to the window.
   document.addEventListener("load", soon, { capture: true, signal });
   tool.addEventListener("pointermove", soon, { signal });
   signal.addEventListener("abort", () => {

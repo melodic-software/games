@@ -8,7 +8,6 @@ export class StoreInUse extends Error {}
 const onlyOwner = 0o600;
 const databaseIsLocked = 5;
 
-/** Keeps everything in one file. The program that opened it has it alone until it ends, however it ends. */
 export function folderStorage(path: string): Storage & Disposable {
   closeSync(openSync(path, "a", onlyOwner));
   const database = new DatabaseSync(path, { timeout: 0 });

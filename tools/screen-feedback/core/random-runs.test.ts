@@ -13,7 +13,6 @@ import type { WaitingBatch } from "./query.ts";
 import { Refused } from "./refused.ts";
 
 type Item = Comment | Reply;
-// Why: each turn has its own choices, so that a failing run gets short. A missing choice is the first.
 type Turns = readonly (readonly number[])[];
 type Session = Awaited<ReturnType<typeof openWithOneTab>>;
 
@@ -76,7 +75,6 @@ class Run {
   #choices: number[] = [];
   readonly #random = (below: number): number => (this.#choices.shift() ?? 0) % below;
   readonly #storage = memoryStorage();
-  // Why: by version, because a batch that is read in after the history was cleared comes again.
   readonly #inbox = new Map<string, Item>();
   #copies: (readonly Fact[])[] = [[]];
   readonly #possibleWords = new Map<string, readonly string[]>();
@@ -184,7 +182,6 @@ class Run {
     const { unsent } = await this.#storage.load();
     const mine = new Set(unsent.map(({ id }) => id));
     for (const item of itemsSeenIn({ facts: copy, unsent: [], numberedComments: [] }).values()) {
-      // Why: this is what an import must never do: change words that are not sent.
       if (!mine.has(item.id)) {
         const words = this.#possibleWords.get(item.id) ?? [""];
         this.#possibleWords.set(item.id, [...words, wordsOf(item)]);
@@ -241,7 +238,7 @@ class Run {
         await agent.acknowledge(id);
       }
     }
-    const open = threadsIn(await agent.read()).find((thread) => statusOf(thread) === "received");
+    const open = threadsIn(await agent.read()).find((thread) => statusOf(thread) === "read");
     if (open) {
       await agent.answer([{ comment: open.comment.id, status: "done" }]);
     }
@@ -294,9 +291,9 @@ class Run {
       const isNewer = thread.messages.some(
         (one) => one.by === "person" && !isWithdrawn(one.item) && !known.has(one.batch),
       );
-      if (isNewer && ["sent", "received"].includes(statusOf(thread))) {
+      if (isNewer && ["sent", "read"].includes(statusOf(thread))) {
         const status = statusOf(both.threads.get(id) ?? assert.fail());
-        assert.ok(["sent", "received"].includes(status), `${id} is ${status}`);
+        assert.ok(["sent", "read"].includes(status), `${id} is ${status}`);
       }
     }
   }
@@ -323,11 +320,11 @@ class Run {
     for (const { id, items } of await waitingFor(agent)) {
       this.#take(id, items);
     }
-    const received = [...this.#inbox.values()];
-    const versions = received.map(({ id, created, modified = created }) => `${id} ${modified}`);
+    const arrived = [...this.#inbox.values()];
+    const versions = arrived.map(({ id, created, modified = created }) => `${id} ${modified}`);
     assert.equal(new Set(versions).size, versions.length, "nothing arrives twice");
     const stored = [...this.#possibleWords.values()].flatMap(([words]) => words || []);
-    return stored.filter((words) => !received.some((item) => wordsOf(item) === words));
+    return stored.filter((words) => !arrived.some((item) => wordsOf(item) === words));
   }
 }
 
@@ -343,7 +340,6 @@ test("in random runs that end between any two steps, nothing is lost or arrives 
       assert.deepEqual(await run.neverArrived(), []);
       await run.checkRestored();
     }),
-    // Why: the same runs each time, so that a check that passed does not fail without a change.
     { seed: 7, numRuns: 500 },
   );
 });

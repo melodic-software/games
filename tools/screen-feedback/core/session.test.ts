@@ -125,7 +125,7 @@ test("values that the tool wrote have no limit", async () => {
   assert.equal((await agent.read()).facts.length, 1);
 });
 
-test("a reply to a comment that is withdrawn is not sent", async () => {
+test("a reply to a withdrawn comment is not sent", async () => {
   const session = await openWithOneTab(memoryStorage());
   const { person, agent } = session;
   await sentBatch(session, comment(1, "Wider"));
@@ -145,7 +145,7 @@ test("a reply can be withdrawn after its comment was", async () => {
   assert.equal((await session.agent.read()).unsentCount, 0);
 });
 
-test("a reply is taken back alone, at once, and the agent can still answer", async () => {
+test("a reply is withdrawn alone, at once, and the agent can still answer", async () => {
   const session = await openWithOneTab(memoryStorage());
   const { person, agent } = session;
   await agent.acknowledge(await sentBatch(session, comment(1, "Wider"), reply(2, 1)));
@@ -308,7 +308,7 @@ test("each fact is newer than all before it, also after the clock was set back",
   assert.ok(second?.type === "sent" && (second.batch.first.items[0].modified ?? "") >= began);
   const future = "2099-01-01T00:00:00.000Z";
   await agent.acknowledge(await sentBatch(session, comment(2, "Slow", { created: future })));
-  await agent.answer([{ comment: id(2), status: "working" }]);
+  await agent.answer([{ comment: id(2), status: "in-progress" }]);
   await sentBatch(session, comment(2, "Slower"));
   const times = (await agent.read()).facts.slice(2).map((fact) => {
     switch (fact.type) {
@@ -328,7 +328,15 @@ test("each fact is newer than all before it, also after the clock was set back",
 });
 
 test("several answers are stored together or not at all", async () => {
-  const session = await openWithOneTab(memoryStorage());
+  const storage = memoryStorage();
+  const written: number[] = [];
+  const session = await openWithOneTab({
+    ...storage,
+    append: async (facts) => {
+      written.push(facts.length);
+      await storage.append(facts);
+    },
+  });
   const { agent } = session;
   await agent.acknowledge(await sentBatch(session, comment(1, "Wider"), comment(2, "Slow")));
   const before = (await agent.read()).facts;
@@ -339,8 +347,22 @@ test("several answers are stored together or not at all", async () => {
   assert.equal((await agent.read()).facts, before);
   assert.equal(before[0]?.type === "sent" && before[0].batch.total, 2);
   await agent.answer([done, { comment: id(2), status: "declined", words: "It is not." }]);
+  assert.deepEqual(written, [1, 1, 2], "one step is one write");
   const { threads } = merge(emptyState, (await agent.read()).facts);
   assert.deepEqual([...threads.values()].map(statusOf), ["done", "declined"]);
+});
+
+test("the last of several answers about one comment counts", async () => {
+  for (let run = 0; run < 20; run += 1) {
+    const session = await openWithOneTab(memoryStorage());
+    await session.agent.acknowledge(await sentBatch(session, comment(1, "Wider")));
+    await session.agent.answer([
+      { comment: id(1), status: "in-progress" },
+      { comment: id(1), status: "done" },
+    ]);
+    const { threads } = merge(emptyState, (await session.agent.read()).facts);
+    assert.deepEqual([...threads.values()].map(statusOf), ["done"]);
+  }
 });
 
 test("the agent never gets unsent words", async () => {

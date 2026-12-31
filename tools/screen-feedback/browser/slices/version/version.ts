@@ -3,11 +3,9 @@ import { cap, make, say } from "@melodic-software/design-system";
 import type { PanelSlice } from "../../slice.ts";
 import { word } from "../../strings.ts";
 
-/** Says that the agent has a newer version of the page, and loads it. What is being written comes back with it. */
 export const version: PanelSlice = ({ drafts }) => {
   let isLoading = false;
   const key = cap({ words: word("version.load") }, () => void load(), "small");
-  // Why: a screen reader says what is written into it, so it stays empty until there is something to say.
   const notice = make("p", { role: "status" });
   const node = make("div", { class: "version" }, notice, key);
 

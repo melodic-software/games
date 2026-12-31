@@ -1,7 +1,6 @@
 import type { FrameMark, FrameStyle, MovedMark, Places, Push, SessionState } from "./contracts.ts";
 import { contentOf, type Edit } from "./edit.ts";
 
-/** What belongs to one tab of the browser. It outlives the documents in the tab and is not stored. */
 export function newTab() {
   const documents = new Set<(push: Push) => void>();
   let writing: Edit | undefined;
@@ -85,7 +84,6 @@ export function newTab() {
   };
 }
 
-// Why: a word that is typed changes nothing on the page, and every document would hear of it.
 const marksIn = (writing: Edit | undefined): string | undefined =>
   writing &&
   JSON.stringify([

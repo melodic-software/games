@@ -19,12 +19,9 @@ import type { Request } from "../requests.ts";
 import { servePages } from "./pages.ts";
 
 const patienceMilliseconds = 8000;
-// Why: a test that waits for ever keeps its browser, and then nobody hears which test it was.
 const commandMilliseconds = 15_000;
 const ownFolder = join(import.meta.dirname, "..", "..");
-// Why: while a browser starts, the folder for temporary files is one that goes away with it.
 const temporary = tmpdir();
-// Why: each command is a program of its own, and would compile the same files again. Node keeps them here by default.
 const compiled = join(temporary, "node-compile-cache");
 
 export interface Told {
@@ -37,19 +34,12 @@ export interface Loop {
   readonly folder: string;
   readonly browser: Browser;
   readonly state: string;
-  /** Where the settings of this person are. */
   readonly personFile: string;
-  /** Runs the command as an agent would, in a program of its own. */
   run(words: readonly string[], given?: { input?: string; from?: string }): Promise<Told>;
-  /** Asks the program itself. For a test that wants to know something, and is not about the command. */
   ask(request: Request): Promise<Told["answer"]>;
-  /** Ends the program that holds the session, as a crash would. */
   kill(): Promise<void>;
-  /** Stops it for a while, as a computer that sleeps does. */
   signal(name: "SIGSTOP" | "SIGCONT"): void;
-  /** Opens a page in the window of the person, and gives back the tab. */
   open(path: string): Promise<Page>;
-  /** Joins a page that the person has open already. */
   openedBefore(path: string): Promise<{ readonly page: Page; readonly answer: Told["answer"] }>;
 }
 
@@ -61,7 +51,6 @@ const allWindows = new AsyncDisposableStack();
 const freeWindows: Window[] = [];
 after(() => allWindows.disposeAsync());
 
-// Why: a browser takes longer to start than a test to clear, and each still begins without pages or storage.
 async function borrowWindow(cleanUp: AsyncDisposableStack): Promise<Window> {
   let window = freeWindows.pop();
   if (!window) {
@@ -78,7 +67,6 @@ async function borrowWindow(cleanUp: AsyncDisposableStack): Promise<Window> {
   return borrowed;
 }
 
-// Why: the program loads for longer than most tests take, and only some tests are about its start and end.
 async function startProgramHere(store: Store, cleanUp: AsyncDisposableStack): Promise<void> {
   const started = Promise.withResolvers<void>();
   const running = runProcess(store, { started: started.resolve });
@@ -96,14 +84,12 @@ async function keepIn({ facts }: Store, unsent: readonly Reply[]): Promise<void>
   }
 }
 
-/** An agent with a folder, and a person with a browser. The program that holds the session runs in the test. */
 export async function openLoop(
   cleanUp: AsyncDisposableStack,
   unsent: readonly Reply[] = [],
 ): Promise<Loop> {
   return openLoopWith(cleanUp, { tool: ownFolder, isWhole: false, unsent });
 }
-/** The same, and the first command starts the program, as in earnest. A test can stop it, or change the tool. */
 export async function openWholeLoop(
   cleanUp: AsyncDisposableStack,
   tool = ownFolder,
@@ -125,7 +111,6 @@ async function openLoopWith(
   cleanUp.defer(() => rmSync(folder, { recursive: true, force: true }));
   const [state, config] = [join(folder, "state"), join(folder, "config")];
   const { browser, endpoint } = await borrowWindow(cleanUp);
-  // Why: the program here reads both before it waits for anything, so tests side by side do not mix them up.
   Object.assign(process.env, { XDG_STATE_HOME: state, XDG_CONFIG_HOME: config });
   const store = findStore(folder);
   if (isWhole) {
@@ -224,7 +209,6 @@ async function openLoopWith(
   };
 }
 
-/** A copy of the tool that a test may change. */
 export function copyOfTool(cleanUp: AsyncDisposableStack): string {
   const home = mkdtempSync(join(temporary, "tool-"));
   cleanUp.defer(() => rmSync(home, { recursive: true, force: true }));

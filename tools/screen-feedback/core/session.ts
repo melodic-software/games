@@ -27,14 +27,10 @@ import { Refused } from "./refused.ts";
 import { whyNotSent } from "./sendable.ts";
 import { newTab } from "./tab.ts";
 
-/** The one place that checks and orders what the person and the agent do. */
 export async function openSession(
   storage: Storage,
   settings: OpenSettings,
-): Promise<{
-  readonly openTab: () => PersonSession;
-  readonly agent: AgentSession;
-}> {
+): Promise<{ readonly openTab: () => PersonSession; readonly agent: AgentSession }> {
   const stored = await storage.load();
   let facts = stored.facts;
   let state = merge(emptyState, facts);
@@ -145,7 +141,6 @@ export async function openSession(
     }
   }
 
-  // Why: words that are not sent must not go with what they belong to.
   function refuseUnsent(isMeant: (item: Comment | Reply) => boolean): void {
     const [first, ...others] = new Set([...unsent.values()].filter(isMeant).map(threadIdOf));
     if (first !== undefined) {
@@ -175,7 +170,6 @@ export async function openSession(
   }
   const tellReplaced = (): void => tell({ type: "replaced", facts, numberedComments });
 
-  // Why: a store of an earlier version, and a log from elsewhere, have comments without a page.
   async function numberSent(): Promise<void> {
     for (const { comment } of state.threads.values()) {
       await giveNumber(comment);
@@ -183,7 +177,6 @@ export async function openSession(
   }
   async function followLog(): Promise<void> {
     for (const item of [...unsent.values()].filter((one) => isSent(state, one))) {
-      // Why: the program may have ended between the two steps of sending. Anything else was said since, and only looks older.
       const isSame = JSON.stringify(newestSent(state, item)) === JSON.stringify(item);
       await (isSame ? drop(item.id) : store(item));
     }
@@ -284,11 +277,15 @@ export async function openSession(
       work: (words) => inOrder(async () => agentWasHere({ words, at: timeNow() })),
       answer: ([first, ...rest]) =>
         inOrder(async () => {
-          const answered = (given: typeof first): Fact => ({
-            type: "answered",
-            batch: batchToAnswer(state, given.comment),
-            answer: newAnswer(given, timeAfter(state.latest)),
-          });
+          let { latest } = state;
+          const answered = (given: typeof first): Fact => {
+            latest = timeAfter(latest);
+            return {
+              type: "answered",
+              batch: batchToAnswer(state, given.comment),
+              answer: newAnswer(given, latest),
+            };
+          };
           await record(answered(first), ...rest.map(answered));
           agentWasHere();
         }),
@@ -323,6 +320,5 @@ export async function openSession(
   };
 }
 
-// Why: facts can come within the same millisecond, or after the clock was set back.
 const timeAfter = (latest: string): string =>
   new Date(Math.max(Date.now(), Date.parse(latest) + 1)).toISOString();

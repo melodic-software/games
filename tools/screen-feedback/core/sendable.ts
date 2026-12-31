@@ -4,7 +4,6 @@ import { limits } from "./limits.ts";
 import type { State } from "./log.ts";
 import type { Reason } from "./refused.ts";
 
-/** Why an item cannot be sent together with these. Undefined: it can. */
 export function whyNotSent(
   item: Comment | Reply,
   { threads }: Pick<State, "threads">,
@@ -28,6 +27,5 @@ export function whyNotSent(
   const isLive = item["sf:status"] !== "withdrawn";
   return isLive && comment["sf:status"] === "withdrawn" ? "comment-withdrawn" : undefined;
 }
-/** A reply that has lost its comment, because that was withdrawn or cleared. It cannot be sent as it is. */
 export const hasLostItsComment = (reason: Reason | undefined): boolean =>
   reason === "comment-unknown" || reason === "comment-withdrawn";

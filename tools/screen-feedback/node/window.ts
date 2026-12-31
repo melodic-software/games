@@ -22,16 +22,13 @@ interface OpenWindow extends AboutBrowser {
   readonly cleanUp: AsyncDisposableStack;
 }
 export interface Shown extends AboutBrowser {
-  /** The page was there before, and was not loaded again. */
   readonly wasOpen: boolean;
 }
 
-/** The browser that the person works in: one of its own, or one that is already there. */
 export function windowOfPerson({ openTab, changed }: Given) {
   const building = new AsyncDisposableStack();
   const scripts = makeScripts(renew, building);
   const tabs = new Map<Page, Promise<TabOfPerson>>();
-  // Why: the scripts of a page that was there before the tool hear the keys first, and the agent is told so.
   const late = new Set<Page>();
   let opened: Promise<OpenWindow> | undefined;
   let joined: string | undefined;
@@ -151,7 +148,6 @@ const joinWindow = async (
   addressOf: (address) => address,
 });
 
-// Why: a browser of Windows begins with one, and it would stay beside the page.
 const emptyPageIn = (context: BrowserContext): Page | undefined =>
   context.pages().find((page) => page.url() === "about:blank");
 

@@ -9,7 +9,6 @@ const eye = "M1.8 8S4 3.8 8 3.8 14.2 8 14.2 8 12 12.2 8 12.2 1.8 8 1.8 8M8 6.2a1
 const seen: OwnIcon = { name: "seen", lines: `${eye} 1.8 1.8 0 0 0 0-3.6` };
 const hidden: OwnIcon = { name: "hidden", lines: `${seen.lines}M3 13 13 3` };
 
-/** One key that hides all marks, and shows again what was there before. */
 export const marks: PanelSlice = ({ session }) => {
   let now: Values["marks"] = "open";
   let before: Values["marks"] = "open";
@@ -35,7 +34,6 @@ export const marks: PanelSlice = ({ session }) => {
       if (now !== "none") {
         before = now;
       } else if (count !== undefined && ownCount > count) {
-        // Why: a person who has just made a mark wants to see it, with the others around it.
         set(before);
       }
       count = ownCount;

@@ -10,9 +10,7 @@ import type { Finder } from "./resolve.ts";
 export interface Mark extends Marked {
   readonly number?: number;
   readonly status: string;
-  /** The editor stands beside it. */
   readonly isInEditor: boolean;
-  /** It is not drawn, but its place is still known, for the list and the agent. */
   readonly isHidden: boolean;
 }
 interface Given {
@@ -30,7 +28,6 @@ interface Drawn {
 const fromEdge = 8;
 const flash = { duration: 1200, iterations: 1 };
 
-/** Shows all marks of this document, and keeps them at their places. */
 export function markLayer({ host, finder, tell, moved, frameMoved }: Given) {
   const node = make("div", { class: "marks", "aria-hidden": "true" });
   let drawn: readonly Drawn[] = [];
@@ -43,7 +40,6 @@ export function markLayer({ host, finder, tell, moved, frameMoved }: Given) {
   const following = follow(place);
 
   function draw({ mark, drawing, pin }: Drawn, now: Look | undefined): void {
-    // Why: the person asked for this one, so it shows even through what covers it.
     const isDrawn =
       (now?.state === "shown" && !mark.isHidden) ||
       (now !== undefined && wanted === mark.target.id);

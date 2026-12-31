@@ -10,14 +10,12 @@ import type { Mark } from "./surface/draw-marks.ts";
 
 const framesOf = ({ scope }: Target): FramesAround | readonly [] =>
   typeof scope === "object" ? scope : [];
-// Why: a link to a place on the page around a frame does not make it another frame.
 const nameOf = (frames: FramesAround | readonly []): string =>
   JSON.stringify(frames.map(({ source, selector }) => [pageAt(source), selector]));
 
 const marksOf = (comment: Comment, about: Omit<Mark, "target" | "from">): Mark[] =>
   comment.target.map((target) => ({ target, from: originOf(comment, target), ...about }));
 
-/** The marks of all comments that still matter, and of the one in the editor, as far as they are in this document. */
 export function marksIn(
   frames: FramesAround | undefined,
   { comments, writing, settings }: Pick<View, "comments" | "writing" | "settings">,
@@ -46,7 +44,6 @@ export function marksIn(
   );
 }
 
-/** The frame in this document that shows a target, or shows the frame that does. */
 export function frameTo(target: Target, frames: FramesAround | undefined): Element | undefined {
   const around = framesOf(target);
   const depth = frames?.length ?? 0;
@@ -57,7 +54,6 @@ export function frameTo(target: Target, frames: FramesAround | undefined): Eleme
   return (isBelow && path && document.querySelector(path)) || undefined;
 }
 
-/** The frame in this document through which the person sees a mark of the comment in the editor. */
 export function frameOfEditor(
   frames: FramesAround | undefined,
   { comments, writing }: Pick<View, "comments" | "writing">,

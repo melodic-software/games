@@ -39,7 +39,6 @@ async function useTool(page: Page, person: Person, name: string): Promise<void> 
   await page.waitForFunction(() => getComputedStyle(document.body).cursor === "crosshair");
 }
 
-// Why: marks follow a change of the page in the next picture that is drawn.
 const nextPicture = (page: Page): Promise<unknown> =>
   page.evaluate(
     () => new Promise((seen) => requestAnimationFrame(() => requestAnimationFrame(seen))),
@@ -741,7 +740,6 @@ suite("marks", { concurrency: 4 }, () => {
     });
     await person.press("Show the place");
     await page.waitForFunction(() => scrollY < 400);
-    // Why: the list hears a little later that the place is in view, and then draws its keys anew.
     await person.seesNoKey("Show the place");
     await frame.evaluate(() => {
       document.body.style.paddingBottom = "2000px";

@@ -394,7 +394,7 @@ interface Progress {
   creator: { type: "Software" };
   created: Time;
   target: AboutComment;
-  "sf:status": "working" | "done";
+  "sf:status": "in-progress" | "done";
   /**
    * What was decided, for a record.
    */

@@ -23,7 +23,6 @@ interface Given extends Pick<Desk, "screen"> {
   readonly slices: readonly PanelSlice[];
 }
 
-/** Panel and editor. They stand in the outermost document only, so there is one draft in a tab. */
 export function openDesk({ root, screen, session, finder, slices }: Given) {
   let view: View | undefined;
   const kept = (id: string): SessionState["unsent"][number] | undefined =>
@@ -79,7 +78,6 @@ export function openDesk({ root, screen, session, finder, slices }: Given) {
       drafts.begin({ item: known.unsent.at(-1) ?? newReply(id), ...placeOf(known.comment) });
     }
   }
-  // Why: a key of the panel, such as the one that sends all, takes the focus from the field. The field for the whole page keeps it, and hears late words itself.
   function hasLostItsField(): boolean {
     const { activeElement: at } = root;
     return at !== null && !(at.localName === "textarea" && panel.node.contains(at));
@@ -105,7 +103,6 @@ export function openDesk({ root, screen, session, finder, slices }: Given) {
       const item = drafts.now()?.item;
       const { status = "withdrawn" } = (item && next.comments.get(threadIdOf(item))) ?? {};
       if (item?.motivation === "replying" && status === "withdrawn") {
-        // Why: the comment was withdrawn, or the history cleared, here or elsewhere. Without words there is nothing left to answer.
         void (wordsOf(item).trim() === "" && drafts.close());
       }
     },

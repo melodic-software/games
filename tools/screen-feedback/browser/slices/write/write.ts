@@ -5,7 +5,6 @@ import { word } from "../../strings.ts";
 import { addressHere } from "../../surface/describe.ts";
 import { wordsField } from "../../words-field.ts";
 
-/** Say it first and point later, or say something about the whole page. */
 export const write: PanelSlice = (desk) => {
   const { drafts } = desk;
   const { box, show } = wordsField(desk, {

@@ -10,7 +10,6 @@ const bin: OwnIcon = {
   lines: "M3 4.5h10M6.3 4.5V3h3.4v1.5M4.4 4.5 5 13h6l.6-8.5",
 };
 
-/** Deletes what was sent and answered, after it has said what goes with it. */
 export const history: PanelSlice = ({ session, drafts, explain, focusPanel }) => {
   let inTheWay: readonly KnownComment[] = [];
   const about = make("p", { class: "told", id: "history-about" });
@@ -77,7 +76,6 @@ export const history: PanelSlice = ({ session, drafts, explain, focusPanel }) =>
       inTheWay = [...comments.values()].filter(({ thread, unsent }) => thread && unsent.length > 0);
       node.hidden = state.threads.size === 0;
       if (node.hidden) {
-        // Why: another window can have cleared it, and the next history gets a question of its own.
         setAsking(false);
       }
       const numbers = inTheWay.map(({ number }) => number).join(", ");

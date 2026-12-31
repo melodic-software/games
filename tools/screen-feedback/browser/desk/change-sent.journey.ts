@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import type { Journey } from "#node/journey.ts";
 
 export const changeSentJourney: Journey = {
-  name: "what was sent can be changed, and one reply taken back without the rest",
+  name: "what was sent can be changed, and one reply withdrawn without the rest",
   isSameEverywhere: true,
   async go({ page, person, place, run }) {
     const heard = async () => {

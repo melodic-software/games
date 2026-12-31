@@ -4,13 +4,11 @@ const masked = "input, textarea, select, script, style, noscript, template, [dat
 
 interface TextHere {
   readonly node: Text;
-  // Why: to the page around it, words in a web component belong to the element that holds it.
   readonly holders: readonly Element[];
 }
 interface Piece extends TextHere {
   readonly start: number;
   readonly end: number;
-  // Why: of two spaces in a row only the first one counts.
   readonly isAfterSpace: boolean;
 }
 export interface Part {
@@ -87,7 +85,6 @@ function offsetIn({ node, start, isAfterSpace }: Piece, position: number): numbe
   return low;
 }
 
-/** The words of a page with single spaces, without fields and masked parts, and where they stand. */
 export function readPage() {
   const { page, pieces } = readPieces();
 
@@ -122,7 +119,6 @@ export function readPage() {
       )
     );
   }
-  // Why: of words that stand there twice nobody could say which ones are meant.
   function find({ prefix = "", exact, suffix = "" }: TextQuoteSelector): Part | undefined {
     const whole = prefix + exact + suffix;
     const at = page.indexOf(whole);

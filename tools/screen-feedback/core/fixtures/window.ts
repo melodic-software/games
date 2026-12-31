@@ -38,7 +38,6 @@ function whoSeesAll(tab: PersonSession) {
 }
 export type Person = ReturnType<typeof whoSeesAll>;
 
-/** What a window shows that knows only what it was told. */
 export function windowIn(
   tab: Pick<PersonSession, "open">,
   signal = new AbortController().signal,

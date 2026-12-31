@@ -6,7 +6,6 @@ export interface Size {
   readonly width: number;
   readonly height: number;
 }
-/** Points in pixels of the thing that they are drawn on, which had this size then. */
 export interface Shape {
   readonly points: readonly Point[];
   readonly isClosed: boolean;
@@ -15,7 +14,6 @@ export interface Shape {
 
 const whole = ({ x, y }: Point): string => `${Math.round(x)} ${Math.round(y)}`;
 
-/** The way of a line as SVG writes it. A single point is a line without a length. */
 export function pathOf(points: readonly Point[], isClosed = false): string {
   const [first, ...others] = points.map(whole);
   const line = others.length === 0 ? "h0" : others.map((point) => `L${point}`).join("");
@@ -25,7 +23,6 @@ export function pathOf(points: readonly Point[], isClosed = false): string {
 export const svgOf = ({ points, isClosed, size }: Shape): string =>
   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${Math.round(size.width)} ${Math.round(size.height)}"><path d="${pathOf(points, isClosed)}"/></svg>`;
 
-/** Reads what `svgOf` wrote. */
 export function shapeOf(svg: string): Shape | undefined {
   const [, width, height] = /viewBox="0 0 (\d+) (\d+)"/.exec(svg) ?? [];
   const path = / d="([^"]+)"/.exec(svg)?.[1] ?? "";
@@ -73,7 +70,6 @@ function distanceFromLine(point: Point, from: Point, to: Point): number {
   });
 }
 
-/** Leaves out the points that nobody would miss (Ramer, Douglas and Peucker). An agent has to read the others. */
 export function simplified(points: readonly Point[], tolerance = 2): readonly Point[] {
   const [from, to] = [points[0], points.at(-1)];
   if (!from || !to || points.length < 3) {

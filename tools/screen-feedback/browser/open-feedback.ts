@@ -127,7 +127,6 @@ function stand(before: LeftBehind | undefined, over: AbortController): void {
     if (!event.repeat) {
       const isOn = view?.tool !== undefined;
       if (!isOn) {
-        // Why: from here on the arrows move the mark, so they must not stay with the field.
         focus.letGo();
       }
       session.useTool(isOn ? undefined : point.name);
@@ -176,7 +175,6 @@ function stand(before: LeftBehind | undefined, over: AbortController): void {
   });
 
   function show(): void {
-    // Why: a request of a tool that has left can still run out of time.
     if (!known || signal.aborted) {
       return;
     }
@@ -295,11 +293,9 @@ function stand(before: LeftBehind | undefined, over: AbortController): void {
       void host.loadLetters();
     }
     session.open(hear, signal);
-    // Why: an application can go to another of its pages without loading one.
     navigation.addEventListener("currententrychange", show, { signal });
   }
   function leave(): LeftBehind | undefined {
-    // Why: a tool that has shown nothing yet still holds what the one before it left.
     const last = hasShown && desk ? desk.drafts.leftBehind() : left;
     Reflect.deleteProperty(globalThis, nameOfTool);
     holdWorld(false);
@@ -309,13 +305,11 @@ function stand(before: LeftBehind | undefined, over: AbortController): void {
     marks.stop();
     desk?.stop();
     host.close();
-    // Why: the focus leaves with the panel, and the wall has to be there for that.
     over.abort();
     return last;
   }
 
   introduce({ leave, describeFrame, isHere });
-  // Why: a page that writes itself anew may never say that it is loaded.
   if (document.readyState === "loading" && left === undefined) {
     addEventListener("DOMContentLoaded", begin, { once: true, signal });
   } else {
@@ -355,7 +349,6 @@ function latestOnly<Value>(pass: (value: Value) => Promise<void>): (value: Value
     isPassing = true;
     for (let now = next; now; now = next) {
       next = undefined;
-      // Why: a mark that did not arrive is told again when it moves.
       await pass(now.value).catch(() => undefined);
     }
     isPassing = false;
@@ -371,5 +364,4 @@ function latestOnly<Value>(pass: (value: Value) => Promise<void>): (value: Value
 const isBusy = ({ tool: active, writing, isLost }: View): boolean =>
   !isLost && (active !== undefined || writing !== undefined);
 
-// Why: a program that was stopped could not take its tool with it, nor get what was written last.
 start((Reflect.get(globalThis, nameOfTool) as ToolInPage | undefined)?.leave());

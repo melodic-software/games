@@ -6,13 +6,10 @@ import { Ajv2020 } from "ajv/dist/2020.js";
 import type { Fact, FeedbackLog } from "../core/generated/feedback-log.ts";
 import schema from "../schemas/feedback-log.schema.json" with { type: "json" };
 
-// Why: a folder and not a file alone, because the files of the comments will stand beside it.
 const nameOfLog = "feedback-log.json";
 
-/** Nothing was read or written. The message says why, for whoever gave the path. */
 export class NotUsable extends Error {}
 
-/** Writes a new folder, so nothing that is there is mixed with it or lost. */
 export function writeLog(folder: string, facts: readonly Fact[]): void {
   if (existsSync(folder) && !(statSync(folder).isDirectory() && readdirSync(folder).length === 0)) {
     throw new NotUsable(`"${folder}" is there already. Name a new folder.`);
@@ -36,18 +33,15 @@ const schemaWithPossibleTimes = {
   $defs: { ...$defs, time: { ...$defs.time, format: "possible" } },
 };
 const dayMilliseconds = 24 * 3_600_000;
-// Why: each new fact gets a time after the newest one. No time comes after the last that there is, and nothing could be sent any more.
 function isPossible(time: string): boolean {
   const read = new Date(time);
   return (
     !Number.isNaN(read.getTime()) &&
     read.toISOString() === time &&
-    // Why: the clock of another computer can be a little ahead.
     read.getTime() <= Date.now() + dayMilliseconds
   );
 }
 
-/** The facts in a folder that was exported, or in the file that is in it. */
 export function readLog(path: string): readonly Fact[] {
   const isFolder = statSync(path, { throwIfNoEntry: false })?.isDirectory();
   const file = isFolder ? join(path, nameOfLog) : path;

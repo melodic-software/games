@@ -21,7 +21,6 @@ export const keyToChange = (drafts: Desk["drafts"], item: Comment | Reply): HTML
   quietKey({ words: "", icon: pencil, name: word("said.change", { words: wordsOf(item) }) }, () =>
     drafts.begin({ ...drafts.now(), item }),
   );
-/** The keys beside something that the person has sent. While more is written about it, that comes first. */
 export function keysOfSent(
   { drafts, session, explain, focusPanel }: Desk,
   { comment, unsent }: KnownComment,
@@ -42,7 +41,6 @@ export function keysOfSent(
   if (unsent.length > 0) {
     return undefined;
   }
-  // Why: a screen reader reads the keys without the words beside them.
   const words = wordsOf(item);
   return make(
     "span",

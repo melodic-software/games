@@ -31,16 +31,16 @@ const narrower = sent(30, comment(1, "Narrower", { modified: at(5) }));
 
 test("the newest thing that was said decides the status", () => {
   assert.equal(statusIn(after(wider)), "sent");
-  assert.equal(statusIn(after(...read)), "received");
+  assert.equal(statusIn(after(...read)), "read");
   assert.equal(statusIn(after(...done)), "done");
   assert.equal(statusIn(after(...done, narrower)), "sent");
-  assert.equal(statusIn(after(...done, narrower, acknowledged(30))), "received");
+  assert.equal(statusIn(after(...done, narrower, acknowledged(30))), "read");
   assert.equal(statusIn(after(wider, narrower, acknowledged(10))), "sent", "the old version");
 });
 
 test("a reply that is withdrawn leaves the conversation as it was before", () => {
   const talk = [...done, sent(30, reply(2, 1)), acknowledged(30)];
-  assert.equal(statusIn(after(...talk)), "received");
+  assert.equal(statusIn(after(...talk)), "read");
   const back = after(...talk, sent(40, reply(2, 1, withdrawn)), acknowledged(40));
   assert.equal(statusIn(back), "done");
 });
@@ -50,7 +50,7 @@ test("a log can be read again, whole or in part and in any order", () => {
     sent(10, comment(1, "Wider"), comment(3, "Slow")),
     acknowledged(10),
     answered(20, ofWider, "done"),
-    answered(21, { comment: 3, batch: 10 }, "working"),
+    answered(21, { comment: 3, batch: 10 }, "in-progress"),
     narrower,
   ];
   const all = after(...facts);
@@ -58,11 +58,11 @@ test("a log can be read again, whole or in part and in any order", () => {
   const ofThird = [
     sent(10, comment(3, "Slow")),
     acknowledged(10),
-    answered(21, { comment: 3, batch: 10 }, "working"),
+    answered(21, { comment: 3, batch: 10 }, "in-progress"),
   ];
   assert.equal(merge(all, ofThird), all);
   const both = merge(after(...ofThird), facts);
-  assert.deepEqual([statusIn(both), statusIn(both, 3)], ["sent", "working"]);
+  assert.deepEqual([statusIn(both), statusIn(both, 3)], ["sent", "in-progress"]);
 });
 
 test("an answer from a copy of the log closes nothing that was said since", () => {
@@ -70,11 +70,11 @@ test("an answer from a copy of the log closes nothing that was said since", () =
     const elsewhere = [...read, answered(minute, ofWider, "done")];
     assert.equal(statusIn(merge(after(...read, narrower), elsewhere)), "sent");
     const again = after(...read, narrower, acknowledged(30));
-    assert.equal(statusIn(merge(again, elsewhere)), "received");
+    assert.equal(statusIn(merge(again, elsewhere)), "read");
     const back = after(...read, sent(30, comment(1, "Wider", withdrawn)));
     assert.equal(statusIn(merge(back, elsewhere)), "withdrawn");
   }
-  const late = [...read, answered(15, ofWider, "working"), answered(20, ofWider, "done")];
+  const late = [...read, answered(15, ofWider, "in-progress"), answered(20, ofWider, "done")];
   assert.equal(statusIn(merge(after(...done), late)), "done");
 });
 

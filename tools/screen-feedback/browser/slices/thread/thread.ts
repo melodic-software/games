@@ -22,7 +22,6 @@ interface Row {
   readonly trouble?: "gone" | "unsure";
 }
 
-/** Every comment that still matters, with what the agent said last. */
 export const thread: PanelSlice = ({ openThread, session }) => {
   const list = make("ul", {
     class: "threads",
@@ -36,9 +35,7 @@ export const thread: PanelSlice = ({ openThread, session }) => {
   function tellNews({ facts, comments }: View): void {
     const newest = facts.findLast((fact) => fact.type === "answered")?.answer;
     const about = newest && comments.get(newest.target[0]);
-    // Why: the head of the panel says each step already.
-    const isStep = newest?.["sf:status"] === "working";
-    // Why: a log that is read in again, after the history was cleared, brings no news.
+    const isStep = newest?.["sf:status"] === "in-progress";
     if (about && !isStep && heard !== undefined && newest.created > heard) {
       const { number } = about;
       const words = wordsOf(newest) || word(`status.${newest["sf:status"]}`);

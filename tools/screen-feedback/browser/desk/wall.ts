@@ -53,7 +53,6 @@ export interface Door {
   guard?: ((event: Event) => void) | undefined;
 }
 
-/** Whether the listeners are still there. `document.open` takes them all away and tells nobody. */
 export function isStanding(door: Door): boolean {
   const { guard } = door;
   let isHeard = false;
@@ -65,13 +64,8 @@ export function isStanding(door: Door): boolean {
   return isHeard;
 }
 
-/**
- * The listeners stay in the world of the tool when a tool leaves, so the next one in the same
- * document takes their place before the listeners of the page.
- */
 export function openDoor(): Door {
   const known = Reflect.get(globalThis, nameOfDoor) as Door | undefined;
-  // Why: an empty page has no scripts, and every new tab begins with one.
   const isLate = document.documentElement !== null && location.href !== "about:blank";
   const door = known && isStanding(known) ? known : { isLate, types: new Set<string>() };
   Reflect.set(globalThis, nameOfDoor, door);
@@ -98,7 +92,6 @@ function copyOf(event: Event): Event {
   };
   const kind = event.constructor as new (type: string, about: object) => Event;
   const given: Record<string, unknown> = {};
-  // Why: what an event says stands in getters of its class, and its class takes the same names.
   for (
     let at = Object.getPrototypeOf(event);
     at !== Event.prototype;
@@ -137,11 +130,6 @@ interface Given {
   readonly signal: AbortSignal;
 }
 
-/**
- * Nothing that a person does in the tool reaches the page. This listener comes before all others,
- * because the tool starts before the page. It stops the event and gives a copy to the tool, whose
- * root is closed.
- */
 export function buildWall({
   door,
   host,
@@ -157,7 +145,6 @@ export function buildWall({
   let hadFocus: Element | null = null;
   let selected = selectionNow();
 
-  // Why: a key belongs to where it was pressed, also when the focus moves before it is let go.
   function belongsToTool(event: KeyboardEvent, isInside: boolean): boolean {
     const { type, code, repeat } = event;
     if (type === "keyup") {
@@ -172,7 +159,6 @@ export function buildWall({
     return pressedInTool.has(code) || isInside;
   }
 
-  // Why: a lever that is held follows the hand, wherever the hand goes.
   let held: EventTarget | null = null;
   for (const type of ["gotpointercapture", "lostpointercapture"]) {
     root.addEventListener(
@@ -194,7 +180,6 @@ export function buildWall({
     return event.type === "focusout" || event.type === "blur" ? hadFocus : root.activeElement;
   }
 
-  // Why: the event names the document. It comes also for a field of the tool that gets a new value, and then the page still has what it had.
   function isOwnSelection({ target }: Event): boolean {
     const before = selected;
     selected = selectionNow();
@@ -209,7 +194,6 @@ export function buildWall({
     if (isInside) {
       return true;
     }
-    // Why: a page that keeps the focus in a dialog would take it back from the tool.
     if (event instanceof FocusEvent) {
       return event.type !== "focusin" && event.type !== "focus" && event.relatedTarget === host;
     }
@@ -224,7 +208,6 @@ export function buildWall({
       hadFocus = root.activeElement;
     }
     const isKept = target.dispatchEvent(copyOf(event));
-    // Why: Escape in the tool must not close a dialog of the page.
     if (!isKept || (event instanceof KeyboardEvent && event.key === "Escape")) {
       event.preventDefault();
     }

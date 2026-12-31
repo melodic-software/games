@@ -17,7 +17,6 @@ function markedOn({ selector, "sf:covers": covers }: Target): string {
   const isPoint = shape && kindOf(shape) === "point";
   const around = covers ? ` ${isPoint ? "on" : "around"} ${covers.join(" and ")}` : "";
   const time = seconds === undefined ? "" : ` at ${seconds} s`;
-  // Why: only what lies in the drawing is meant then, and the words are of all that is around it.
   return `${drawn}${thingOf(selector, covers === undefined)}${around}${time}`;
 }
 
@@ -31,11 +30,9 @@ function aboutTarget(comment: Comment, target: Target): string {
   return [what, ...outside].join(", ");
 }
 
-/** What the marks are about, for a reader who does not see the page. Brackets show what of a longer text is meant. */
 export const aboutOf = (comment: Comment): string =>
   comment.target.map((target) => aboutTarget(comment, target)).join("; ");
 
-/** The page that the person sees in the browser, also for a mark in a frame. */
 export function pageOf({ target: [{ source, scope }] }: Comment): string {
   const around = typeof scope === "object" ? scope.at(-1)?.source : scope;
   return pageAt(around ?? source);

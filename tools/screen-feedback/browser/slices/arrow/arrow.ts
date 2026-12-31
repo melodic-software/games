@@ -3,7 +3,6 @@ import { describeArrow } from "../../surface/describe.ts";
 import { arrowPath } from "../../surface/look-at.ts";
 import { thingAt } from "../../surface/things.ts";
 
-/** Leads from one thing to another. The mark is on what it points at. */
 export const arrow: Tool = {
   name: "arrow",
   icon: { name: "arrow", lines: "M3 13 13 3M6.6 3H13v6.4" },

@@ -33,12 +33,12 @@ export const presenceJourney: Journey = {
     const { batches } = (await run(["listen"])).answer;
     const { answer: read } = await run(["ack", batches[0].id]);
     assert.match(read.note, /say each step/);
-    assert.match(read.next, / answer c1 working /);
+    assert.match(read.next, / answer c1 in-progress /);
     await person.sees("Agent has read it");
     assert.equal((await iconIn(person)).name, "icon-read");
     assert.deepEqual(await person.hears(), ["Agent has read it"]);
 
-    const { answer: begun } = await run(["answer", "c1", "working", "Reading the styles"]);
+    const { answer: begun } = await run(["answer", "c1", "in-progress", "Reading the styles"]);
     assert.match(begun.next, / answer c1 done /, "listening now would leave the work undone");
     await person.sees("Agent is working\n1 · Reading the styles");
     assert.deepEqual(await iconIn(person), { name: "icon-works", isMoving: true });

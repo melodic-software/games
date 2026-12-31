@@ -2,13 +2,8 @@ import { autoUpdate } from "@floating-ui/dom";
 
 const alsoMoving = ["transitionend", "animationend", "load", "timeupdate"];
 
-/**
- * Calls when something on the page may have moved, at most once for each picture that is drawn. On a
- * page that stands still nothing runs.
- */
 export function follow(moved: (hasNewWords: boolean) => void): {
   also(elements: readonly Element[]): void;
-  /** Also when only the page around this frame has scrolled it away. */
   isOutside(element: Element): boolean;
   stop(): void;
 } {
@@ -31,7 +26,6 @@ export function follow(moved: (hasNewWords: boolean) => void): {
     for (const { target, isIntersecting } of entries) {
       outside[isIntersecting ? "delete" : "add"](target);
     }
-    // Why: the browser draws no pictures of a frame that nobody sees, so there will be no next one.
     tell();
   });
   const changes = new MutationObserver((records) => {

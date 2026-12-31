@@ -3,7 +3,6 @@ import { make } from "@melodic-software/design-system";
 import type { Draft } from "../slice.ts";
 import { word } from "../strings.ts";
 
-// Why: a program that dictates sends its shortcut, the one for pasting, or keys without a name.
 const keysOfDictation: readonly string[] = [
   "Control",
   "Shift",
@@ -15,11 +14,6 @@ const keysOfDictation: readonly string[] = [
 const isPaste = ({ ctrlKey, metaKey, shiftKey, code }: KeyboardEvent): boolean =>
   ((ctrlKey || metaKey) && code === "KeyV") || (shiftKey && code === "Insert");
 
-/**
- * Dictated words can arrive seconds after the key that closed their comment, and without a field
- * they would be lost. This one, which nobody sees, has the focus until the person does something else.
- * Then their first key belongs to the page, or to the active tool, again.
- */
 export function openLateWords(arrived: (last: Draft, words: string) => void) {
   const node = make("textarea", { class: "unseen", tabIndex: -1, ariaLabel: word("editor.late") });
   let last: Draft | undefined;
