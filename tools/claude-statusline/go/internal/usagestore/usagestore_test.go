@@ -83,23 +83,48 @@ func TestSaveRetriesAfterAFailure(t *testing.T) {
 	}
 }
 
-func TestForgetAccountRemovesOnlyADocumentWithAnAccount(t *testing.T) {
-	dir := filepath.Join(t.TempDir(), "instance")
+func TestForgetAccountKeepsTheRestAndTheSessions(t *testing.T) {
+	dir := t.TempDir()
 	if err := ForgetAccount(dir); err != nil {
 		t.Fatalf("without a document: %v", err)
 	}
-	for document, kept := range map[string]bool{
-		`{"rate_limits":{}}`: true,
-		`{"account":{"email":"user@example.test"},"rate_limits":{}}`: false,
-		`{"account":`: false,
-	} {
-		save(t, dir, record(document, "{}", document))
-		if err := ForgetAccount(dir); err != nil {
-			t.Fatal(err)
-		}
-		_, err := os.Stat(dir)
-		if got := err == nil; got != kept {
-			t.Errorf("%s: kept %t, want %t", document, got, kept)
-		}
+	const idle, active = `{"seven_day":1}`, `{"seven_day":2}`
+	save(t, dir, record("idle", idle, "older"))
+	save(t, dir, record("active", active, `{"account":{"email":"user@example.test"},"captured_at":"then","rate_limits":{"seven_day":2}}`))
+	if err := ForgetAccount(dir); err != nil {
+		t.Fatal(err)
+	}
+	const want = `{"captured_at":"then","rate_limits":{"seven_day":2}}` + "\n"
+	if got := save(t, dir, record("idle", idle, "older again")); got != want {
+		t.Fatalf("got %s, want %s", got, want)
+	}
+}
+
+func TestSaveReplacesADocumentThatCannotBeRead(t *testing.T) {
+	dir := t.TempDir()
+	r := record("a", "{}", `{"account":`)
+	save(t, dir, r)
+	if err := ForgetAccount(dir); err != nil {
+		t.Fatal(err)
+	}
+	if got := save(t, dir, record("a", "{}", "new")); got != "new" {
+		t.Fatalf("got %q", got)
+	}
+}
+
+func TestReplaceFileKeepsAFileThatChanged(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "file")
+	if err := replaceFile(path, []byte("newer"), always); err != nil {
+		t.Fatal(err)
+	}
+	if err := replaceFile(path, []byte("stale"), func() bool { return false }); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(path)
+	if err != nil || string(raw) != "newer" {
+		t.Fatalf("got %q (%v)", raw, err)
+	}
+	if entries, _ := os.ReadDir(filepath.Dir(path)); len(entries) != 1 {
+		t.Fatalf("a temporary file stayed: %v", entries)
 	}
 }

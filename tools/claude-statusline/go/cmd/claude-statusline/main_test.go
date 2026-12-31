@@ -233,7 +233,7 @@ func TestRunKeepsTheAccountOutWhenIdentityIsOff(t *testing.T) {
 }
 
 func TestTurningIdentityOffRemovesTheStoredAccount(t *testing.T) {
-	for payload, figures := range map[string]bool{withLimits: true, `{"session_id":"s"}`: false} {
+	for _, payload := range []string{withLimits, `{"session_id":"s"}`} {
 		t.Run(payload, func(t *testing.T) {
 			dir := t.TempDir()
 			if on := usageDocuments(t, dir, "{}", withLimits); !strings.Contains(on, "user@example.test") {
@@ -243,8 +243,8 @@ func TestTurningIdentityOffRemovesTheStoredAccount(t *testing.T) {
 			if strings.Contains(off, "user@example.test") {
 				t.Fatalf("the account stayed: %s", off)
 			}
-			if got := strings.Contains(off, "used_percentage"); got != figures {
-				t.Fatalf("figures present: %t, want %t", got, figures)
+			if !strings.Contains(off, "used_percentage") {
+				t.Fatalf("the figures are gone: %s", off)
 			}
 		})
 	}
