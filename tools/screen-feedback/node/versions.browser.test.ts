@@ -8,6 +8,7 @@ import type { Page } from "playwright-core";
 import type { PersonSession, Push } from "../core/contracts.ts";
 import { putToolInto } from "./documents.ts";
 import { valueAtLast } from "./fixtures/value-at-last.ts";
+import { openTypedWords } from "./page-events.ts";
 import { keepVersions } from "./versions.ts";
 
 const inBrowser = {
@@ -50,7 +51,7 @@ async function openWindow(cleanUp: AsyncDisposableStack, first: string): Promise
   const tab = await putToolInto(
     page,
     { ...versions, names, world: "" },
-    { person, used: () => undefined, shown: () => undefined },
+    { person, typed: openTypedWords(), used: () => undefined, shown: () => undefined },
   );
   return {
     page,

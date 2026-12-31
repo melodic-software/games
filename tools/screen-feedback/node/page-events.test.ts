@@ -5,7 +5,7 @@ import { setImmediate } from "node:timers/promises";
 import type { Page } from "playwright-core";
 
 import type { Action, Happened } from "../core/recent.ts";
-import { watchPage } from "./page-events.ts";
+import { openTypedWords, watchPage } from "./page-events.ts";
 
 test("opened addresses and failed requests are told without secret parts of paths", async () => {
   const heard = new Map<string, (given: unknown) => void>();
@@ -15,6 +15,7 @@ test("opened addresses and failed requests are told without secret parts of path
   const told: string[] = [];
   const events = watchPage(page as unknown as Page, {
     tell: ({ event }: Happened) => told.push("address" in event ? (event.address ?? "") : ""),
+    typed: openTypedWords(),
     typedNow: async () => [],
   });
   events.changedAddress("http://localhost/reset/9fQ2xLr7TbW4kZp8Nc3V");
@@ -35,11 +36,15 @@ test("opened addresses and failed requests are told without secret parts of path
 test("words that were typed are in no address that is told, also after their page is gone", async () => {
   const told: Happened[] = [];
   const page = { on: () => undefined };
+  const typed = openTypedWords();
   const events = watchPage(page as unknown as Page, {
     tell: (happened) => told.push(happened),
+    typed,
     typedNow: async () => ["Granite"],
   });
-  events.typed(["ada berg"]);
+  const search = {};
+  typed.note(search, ["ada be"]);
+  typed.note(search, ["ada berg"]);
   events.changedAddress("http://localhost/search/ada%20berg/Granite");
   await setImmediate();
   assert.deepEqual(
