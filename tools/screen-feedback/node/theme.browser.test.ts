@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname } from "node:path";
 import { test } from "node:test";
 import { setTimeout } from "node:timers/promises";
 
@@ -53,8 +54,10 @@ const writeStyle = (page: Page, style: string): Promise<void> =>
     sheet.textContent = text;
     document.head.append(sheet);
   }, style);
-const wish = (personFile: string, settings: FeedbackSettings): void =>
+function wish(personFile: string, settings: FeedbackSettings): void {
+  mkdirSync(dirname(personFile), { recursive: true });
   writeFileSync(personFile, JSON.stringify(settings));
+}
 
 const [isLight, isDark] = [{ scheme: "light" }, { scheme: "dark" }];
 const night = "body { background: #101418; color: #e8eaf0; font-family: Verdana, sans-serif }";

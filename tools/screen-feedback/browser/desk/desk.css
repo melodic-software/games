@@ -430,7 +430,7 @@
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
 }
-.fact {
+.amount {
   display: inline-flex;
   align-items: center;
   gap: 0.2em;
