@@ -30,11 +30,17 @@ const whereAll = (page: Page): Promise<number[]> =>
       document.querySelector("svg")?.getCurrentTime() ?? 0,
     ];
   });
-const shortly = (page: Page): Promise<unknown> =>
-  page.evaluate(() => new Promise((over) => setTimeout(over, 150)));
+const framesLater = (page: Page): Promise<unknown> =>
+  page.evaluate(async () => {
+    const frame = (): Promise<unknown> => new Promise(requestAnimationFrame);
+    await frame();
+    await new Promise((over) => setTimeout(over, 150));
+    await frame();
+    await frame();
+  });
 async function whatMoves(page: Page): Promise<boolean[]> {
   const before = await whereAll(page);
-  await shortly(page);
+  await framesLater(page);
   const after = await whereAll(page);
   return before.map((one, at) => one !== after[at]);
 }
@@ -71,7 +77,7 @@ test("what moves stands still while somebody points, and then goes on", inBrowse
   await page.evaluate(() => {
     document.querySelector("#later")?.classList.add("goes", "endless");
   });
-  await shortly(page);
+  await framesLater(page);
   assert.deepEqual(await whatMoves(page), none);
 
   await person.press("Pause motion");
