@@ -190,10 +190,6 @@ interface Option {
    * What it means, in one line.
    */
   line?: string;
-  /**
-   * Path from the folder of the file.
-   */
-  picture?: string;
   sets?: Sets;
   /**
    * What has to come with this answer.

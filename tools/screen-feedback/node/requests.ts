@@ -1,4 +1,5 @@
 import type { NewAnswer, Some } from "../core/annotation.ts";
+import type { FeedbackRequest } from "../core/generated/feedback-request.ts";
 import type { Layer } from "../core/settings.ts";
 import type { WrittenCallout } from "./read-callouts.ts";
 
@@ -15,6 +16,7 @@ export type Request =
       readonly callouts: readonly WrittenCallout[];
       readonly page?: string;
     }
+  | { readonly word: "ask"; readonly request: FeedbackRequest; readonly page?: string }
   | { readonly word: "comments"; readonly comment?: string }
   | { readonly word: "settings"; readonly name?: string }
   | {

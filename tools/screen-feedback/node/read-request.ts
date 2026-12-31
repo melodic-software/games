@@ -24,6 +24,10 @@ export class RequestNotReadable extends NotReadable {
   }
 }
 
+const idOfRequest = new RegExp(schema.$defs.requestId.pattern);
+export const isIdOfRequest = (given: unknown): given is string =>
+  typeof given === "string" && idOfRequest.test(given);
+
 function parsed(json: string): unknown {
   try {
     return JSON.parse(json);

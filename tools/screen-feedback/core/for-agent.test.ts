@@ -113,12 +113,72 @@ test("the agent calls the newest request by its own id", () => {
 test("a request is no comment", () => {
   const facts = [asked, sent(10, reply(2, 1), comment(21, "Wider")), acknowledged(10)];
   const told = tell(...facts);
-  const keys = (all: readonly { readonly comment: string | undefined }[]) =>
-    all.map((one) => one.comment);
-  assert.deepEqual(keys(told.comments()), ["c1"]);
-  assert.deepEqual(keys(told.unfinished()), ["c1"]);
+  assert.deepEqual(
+    told.comments().map((one) => one.comment),
+    ["c1"],
+  );
   assert.deepEqual(told.commentsOf(id(10)), ["c1"]);
   assert.equal(told.comment("cards-1"), undefined);
+});
+
+test("an agent that comes later finds a question that waits for its answer", () => {
+  const question = reply(2, 1, { "sf:step": "layout" });
+  const facts = [asked, sent(10, question), acknowledged(10)];
+  const open = { request: "cards-1", step: "layout", question: "Which one?" };
+  assert.deepEqual(tell(...facts).unfinished(), [{ ...open, status: "read" }]);
+  const begun = [...facts, answered(11, { comment: 1, batch: 10 }, "in-progress")];
+  assert.deepEqual(tell(...begun).unfinished(), [{ ...open, status: "in-progress" }]);
+  for (const isOver of [
+    [answered(12, { comment: 1, batch: 10 }, "done")],
+    [sent(12, { ...question, ...withdrawn }), acknowledged(12)],
+  ]) {
+    assert.deepEqual(tell(...facts, ...isOver).unfinished(), []);
+  }
+  assert.deepEqual(tell(asked, sent(10, finished), acknowledged(10)).unfinished(), []);
+});
+
+test("everything said about a request stands under its id", () => {
+  const facts = [
+    asked,
+    sent(10, reply(3, 1)),
+    acknowledged(10),
+    answered(11, { comment: 1, batch: 10 }, "done", "The first."),
+    sent(12, finished),
+  ];
+  const { messages, ...now } = tell(...facts).request("cards-1") || assert.fail();
+  assert.deepEqual(now, tell(...facts).requests()[0]);
+  assert.deepEqual(
+    messages.map((one) => ("words" in one ? one.words : "question" in one || "answers" in one)),
+    [true, "The first.", true],
+  );
+  assert.equal(tell(...facts).request("c1"), undefined);
+});
+
+test("a person can approve with a comment, and request changes with one", () => {
+  const signOff = { ...cards, id: "start-screen-2" };
+  const facts = [requested(1, signOff.id)];
+  const approval: AnswerToRequest = {
+    ask: "sign-off",
+    answer: "approve",
+    words: "The title can still grow.",
+    comments: [id(24)],
+  };
+  const changes: AnswerToRequest = {
+    ask: "sign-off",
+    answer: "request-changes",
+    words: "The button is too pale.",
+  };
+  for (const answer of [approval, changes]) {
+    const said = sent(10, comment(24, "Here"), response(2, 1, [answer], { isFinished: true }));
+    const [batch] = waitingIn(...facts, said);
+    assert.deepEqual(batch?.responses, [
+      {
+        request: signOff.id,
+        isFinished: true,
+        answers: [{ ...answer, ...(answer.comments && { comments: ["c4"] }) }],
+      },
+    ]);
+  }
 });
 
 test("a log without a request is told as before", () => {

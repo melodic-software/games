@@ -70,5 +70,5 @@ export function knownComments(known: Known): ReadonlyMap<string, KnownComment> {
   );
 }
 
-export const isUnfinished = ({ status }: KnownComment): boolean =>
+export const isUnfinished = ({ status }: Pick<KnownComment, "status">): boolean =>
   ["read", "in-progress", "question"].includes(status);

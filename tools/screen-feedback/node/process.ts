@@ -10,6 +10,7 @@ import type { NewAnswer, Some } from "../core/annotation.ts";
 import { letterOf, type NewCallout } from "../core/callout.ts";
 import type { AgentSession } from "../core/contracts.ts";
 import { forAgent } from "../core/for-agent.ts";
+import type { FeedbackRequest, Step } from "../core/generated/feedback-request.ts";
 import { type OpenSettings, openSettings } from "../core/open-settings.ts";
 import { Refused } from "../core/refused.ts";
 import type { Selectors } from "../core/selectors.ts";
@@ -21,7 +22,7 @@ import { folderStorage, StoreInUse } from "./folder-storage.ts";
 import { NotUsable, readLog, writeLog } from "./log-file.ts";
 import { ordinaryTabs, pathOfTabs } from "./ordinary-tabs.ts";
 import { programHasChanged } from "./program.ts";
-import { selectorsIn, type WrittenCallout } from "./read-callouts.ts";
+import { selectorsIn, type WrittenCallout, type WrittenPlace } from "./read-callouts.ts";
 import { exitCodes, type Request, type Response, refusal, type Said } from "./requests.ts";
 import { type Build, buildAtEachSave } from "./scripts.ts";
 import { settingsFiles } from "./settings-files.ts";
@@ -96,6 +97,8 @@ export async function runProcess(
   }
 }
 
+class NoPage extends Error {}
+
 type Handle = (request: Request, gone: AbortSignal) => Promise<Response>;
 
 async function serve(
@@ -133,6 +136,11 @@ export const aboutTexts =
 const noPage = "No page is open, so the person sees nothing new until one is opened again.";
 const notLookedFor =
   "The page is not open now, so nobody has looked for the places. The person sees the callouts when it is opened.";
+const notShownYet = "The page is not open now. The person sees the request when it is opened.";
+const aboutMissingSteps =
+  "Nothing on the page fits what these steps point at, or several things do. The person sees these steps without a frame. If the thing does not come later, name it with selector, quote or both and ask again: the newest request of a page takes the place of the one before.";
+const aboutAsked =
+  "The person sees the request beside the page. What they answer comes with listen, like comments.";
 const aboutMissing =
   "Nothing on the page fits, or several things do. Name one thing with selector, quote or both, and give the whole list again.";
 const notOnWindows =
@@ -141,13 +149,20 @@ const aboutSteps = `The person sees what you do, so say each step in words: answ
 
 function nextOf(tell: ReturnType<typeof forAgent>): readonly string[] {
   const mine = tell.unfinished().filter(({ status }) => status !== "question");
-  const begun = mine.find(({ status }) => status === "in-progress");
-  const [first] = mine;
-  if (begun) {
-    return ["answer", begun.comment ?? "", "done"];
+  const next = mine.find(({ status }) => status === "in-progress") ?? mine[0];
+  if (!next) {
+    return ["listen"];
   }
-  return first ? ["answer", first.comment ?? "", "in-progress"] : ["listen"];
+  const key = "request" in next ? next.request : (next.comment ?? "");
+  return ["answer", key, next.status === "in-progress" ? "done" : "in-progress"];
 }
+
+const placesNow = (steps: readonly Step[]): { step: string; at: WrittenPlace }[] => {
+  const elsewhere = steps.findIndex(({ page }) => page !== undefined);
+  return steps
+    .slice(0, elsewhere === -1 ? steps.length : elsewhere)
+    .flatMap(({ id, at }) => (at ? [{ step: id, at }] : []));
+};
 
 const whyEnded = {
   noPage: "No page was open any more.",
@@ -240,7 +255,9 @@ function handlerOf({ agent, settings, window, addressNow, ended, pathOf }: Parts
     const { idOf } = (await now()).tell;
     const unknown = said.find(({ comment }) => idOf(comment) === undefined);
     if (unknown) {
-      return refusal(`There is no comment ${unknown.comment}. Nothing was stored.`, ["comments"]);
+      return refusal(`There is no comment or request ${unknown.comment}. Nothing was stored.`, [
+        "comments",
+      ]);
     }
     const answers = said.map(
       (given): NewAnswer => ({ ...given, comment: idOf(given.comment) ?? "" }),
@@ -272,7 +289,7 @@ function handlerOf({ agent, settings, window, addressNow, ended, pathOf }: Parts
     }
     return { frames };
   }
-  async function thingsOf(written: readonly WrittenCallout[]): Promise<Described> {
+  async function thingsOf(written: readonly WrittenPlace[]): Promise<Described> {
     const found: (Selectors | null)[] = written.map(() => null);
     const inFrames = Map.groupBy(written.entries(), ([, { frame }]) => frame);
     await Promise.all(
@@ -287,12 +304,36 @@ function handlerOf({ agent, settings, window, addressNow, ended, pathOf }: Parts
     );
     return found;
   }
-  async function explainOn(written: readonly WrittenCallout[], wanted?: string): Promise<Response> {
+  function pageFor(wanted: string | undefined): { page: string; isShown: boolean } {
     const isShown = wanted === undefined || window.isAt(wanted);
     const page = isShown ? window.address() : wanted;
     if (page === undefined) {
-      return refusal("No page is open. Open it first, or name it with --page.", ["comments"]);
+      throw new NoPage();
     }
+    return { page, isShown };
+  }
+  async function ask(request: FeedbackRequest, wanted?: string): Promise<Response> {
+    const { page, isShown } = pageFor(wanted);
+    await agent.ask(withoutSecrets(page), request);
+    const pointing = isShown ? placesNow(request.steps) : [];
+    const found = await thingsOf(pointing.map(({ at }) => at));
+    const missing = pointing.filter((_, index) => found[index] === null);
+    return done(
+      {
+        page: withoutSecrets(page),
+        asked: request.id,
+        ...(missing.length > 0 && { missing }),
+        note: [
+          isShown ? aboutAsked : notShownYet,
+          ...(missing.length > 0 ? [aboutMissingSteps] : []),
+        ].join(" "),
+        ...toolNow(),
+      },
+      "listen",
+    );
+  }
+  async function explainOn(written: readonly WrittenCallout[], wanted?: string): Promise<Response> {
+    const { page, isShown } = pageFor(wanted);
     const framed = await framesOf(written, isShown);
     if ("unknownFrame" in framed) {
       return refusal(
@@ -332,19 +373,23 @@ function handlerOf({ agent, settings, window, addressNow, ended, pathOf }: Parts
     const { unsentCount, isEditorOpen, tell } = await now();
     if (key === undefined) {
       const page = addressNow();
+      const requests = tell.requests();
       return done({
         page: page === undefined ? null : withoutSecrets(page),
         unsentCount,
         isEditorOpen,
         comments: tell.comments(),
+        ...(requests.length > 0 && { requests }),
         note: page === undefined ? `${noPage} ${aboutTexts}` : aboutTexts,
         ...toolNow(),
       });
     }
     const comment = tell.comment(key);
-    return comment
-      ? done({ comment, note: aboutTexts })
-      : refusal(`No comment ${key} was sent.`, ["comments"]);
+    const request = tell.request(key);
+    if (!comment && !request) {
+      return refusal(`There is no comment or request ${key}.`, ["comments"]);
+    }
+    return done({ ...(comment ? { comment } : { request }), note: aboutTexts });
   }
 
   async function tellChanged(): Promise<Response> {
@@ -395,6 +440,8 @@ function handlerOf({ agent, settings, window, addressNow, ended, pathOf }: Parts
         return answer(request.answers);
       case "explain":
         return explainOn(request.callouts, request.page);
+      case "ask":
+        return ask(request.request, request.page);
       case "comments":
         return comments(request.comment);
       case "settings":
@@ -422,6 +469,9 @@ function handlerOf({ agent, settings, window, addressNow, ended, pathOf }: Parts
     } catch (error) {
       if (error instanceof Refused) {
         return explain(error, (await now()).tell.keyOf);
+      }
+      if (error instanceof NoPage) {
+        return refusal("No page is open. Open it first, or name it with --page.", ["comments"]);
       }
       if (error instanceof NotUsable) {
         return refusal(error.message);
@@ -464,6 +514,10 @@ function explain({ reason, about, others }: Refused, keyOf: (comment: string) =>
         ["listen"],
       );
     case "nothing-said":
+      return refusal(
+        `The person has said nothing about ${keyOf(about)} yet, so there is nothing to answer. Nothing was stored.`,
+        ["listen"],
+      );
     case "too-long":
     case "changed-elsewhere":
     case "file-unreadable":

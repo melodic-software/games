@@ -87,7 +87,7 @@
     },
     "requestId": {
       "type": "string",
-      "pattern": "^(?!c[0-9]+$)[a-z0-9][a-z0-9-]{0,39}$",
+      "pattern": "^(?!c[0-9]+$)[a-z][a-z0-9-]{0,39}$",
       "description": "The agent calls the request by it. c1, c2 and so on are the keys of comments."
     },
     "valueId": {
@@ -532,12 +532,6 @@
           "maxLength": 160,
           "pattern": "^[^\\r\\n]*\\S[^\\r\\n]*$",
           "description": "What it means, in one line."
-        },
-        "picture": {
-          "type": "string",
-          "maxLength": 200,
-          "pattern": "^(?!/)(?!.*(^|/)\\.{1,2}(/|$))[A-Za-z0-9_./-]+\\.(png|jpe?g|webp)$",
-          "description": "Path from the folder of the file."
         },
         "sets": {
           "$ref": "#/$defs/sets"

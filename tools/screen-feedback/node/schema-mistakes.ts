@@ -13,15 +13,13 @@ export const wordsForPatterns: Readonly<Record<string, string>> = {
   [$defs.id.pattern]:
     "1 to 40 small letters from a to z, digits and hyphens, with no hyphen in front",
   [$defs.requestId.pattern]:
-    "1 to 40 small letters from a to z, digits and hyphens, with no hyphen in front, and not c with a number, which is the key of a comment",
+    "1 to 40 small letters from a to z, digits and hyphens, with a letter in front, and not c with a number, which is the key of a comment",
   [$defs.valueId.pattern]:
     "1 to 40 letters from a to z, small or large, digits and hyphens, with a letter in front",
   [$defs.css.pattern]:
     "a custom property such as --card-gap, or an attribute that begins with data-control-, in small letters, digits and hyphens",
   [$defs.step.properties.page.pattern]:
     "an address on the same site without spaces, which begins with one slash, a question mark or a number sign",
-  [$defs.option.properties.picture.pattern]:
-    "a path to a png, jpg, jpeg or webp file below the folder of the request, in letters from a to z, digits, dots, hyphens, underscores and slashes",
   [colorOfValue?.properties.start.pattern ?? ""]: colorInWords,
 };
 

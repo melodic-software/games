@@ -7,12 +7,13 @@ import {
 } from "../core/callout.ts";
 import type { Selectors } from "../core/selectors.ts";
 
-export interface WrittenCallout extends Omit<NewCallout, "selectors" | "within"> {
+export interface WrittenPlace {
   readonly selector?: string;
   readonly quote?: string;
   readonly frame?: string;
 }
-export function selectorsIn({ selector, quote }: WrittenCallout): Selectors {
+export interface WrittenCallout extends WrittenPlace, Omit<NewCallout, "selectors" | "within"> {}
+export function selectorsIn({ selector, quote }: WrittenPlace): Selectors {
   const words = { type: "TextQuoteSelector", exact: quote ?? "" } as const;
   if (selector === undefined) {
     return [words];

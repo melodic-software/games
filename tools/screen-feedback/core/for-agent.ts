@@ -6,10 +6,18 @@ import type { AgentSession } from "./contracts.ts";
 import { detailsOf } from "./details.ts";
 import { attachmentsOf, type NoPicture, snapshotsOf } from "./files.ts";
 import type { Comment, Reply, Response } from "./generated/feedback-log.ts";
-import { emptyState, merge, type Thread, threadIdOf } from "./log.ts";
+import {
+  emptyState,
+  isAboutRequest,
+  merge,
+  type RequestThread,
+  statusOf,
+  type Thread,
+  threadIdOf,
+} from "./log.ts";
 import { namesOf } from "./names.ts";
 import { isUnfinished, type KnownComment, knownComments, type WaitingBatch } from "./query.ts";
-import { requestsNow, requestsOldestFirst } from "./request-now.ts";
+import { type RequestNow, requestsNow, requestsOldestFirst } from "./request-now.ts";
 import type { AnswerToRequest } from "./response.ts";
 import { rewordingsOf } from "./rewording.ts";
 import { tellDetails } from "./tell-details.ts";
@@ -143,23 +151,46 @@ export function forAgent(
     "comments" in answer && answer.comments
       ? { ...answer, comments: answer.comments.map(keyOf) }
       : answer;
-  function tellToRequest(item: Reply | Response) {
-    const request = keyOf(item.target[0]);
-    const isWithdrawn = item["sf:status"] === "withdrawn" && { withdrawn: true };
-    if (isResponse(item)) {
-      const { isFinished, answers } = item["sf:response"];
-      return isWithdrawn
-        ? { request, ...isWithdrawn }
-        : { request, isFinished, answers: answers.map(tellAnswer) };
-    }
-    const { "sf:step": step } = item;
+  function tellResponse({ target, "sf:status": status, "sf:response": response }: Response) {
+    const request = keyOf(target[0]);
+    return status === "withdrawn"
+      ? { request, withdrawn: true }
+      : {
+          request,
+          isFinished: response.isFinished,
+          answers: response.answers.map(tellAnswer),
+        };
+  }
+  function tellQuestion(item: Reply) {
+    const { target, "sf:step": step, "sf:status": status } = item;
     return {
-      request,
+      request: keyOf(target[0]),
       ...(step !== undefined && { step }),
       question: wordsOf(item),
       ...tellFiles(item),
-      ...isWithdrawn,
+      ...(status === "withdrawn" && { withdrawn: true }),
     };
+  }
+  const tellToRequest = (item: Reply | Response) =>
+    isResponse(item) ? tellResponse(item) : tellQuestion(item);
+  const tellRequest = ({ request, page, isReplaced, isFinished, answers }: RequestNow) => ({
+    id: request["sf:request"].id,
+    page,
+    title: request["sf:request"].title,
+    ...(isReplaced && { isReplaced }),
+    isFinished,
+    answers: answers.map(tellAnswer),
+  });
+  const tellInRequest = ({ by, item }: RequestThread["messages"][number]) =>
+    by === "agent"
+      ? { by, words: wordsOf(item), at: item.created, status: item["sf:status"] }
+      : { by, ...tellToRequest(item), at: item.created };
+  function openQuestionIn(thread: RequestThread) {
+    const status = statusOf(thread);
+    const question = thread.messages
+      .flatMap((one) => (one.by === "person" && !isResponse(one.item) ? [one.item] : []))
+      .findLast((item) => item["sf:status"] !== "withdrawn");
+    return question && isUnfinished({ status }) ? [{ ...tellQuestion(question), status }] : [];
   }
   function tellBatch({ id, items }: WaitingBatch) {
     const responses = items.filter(isToRequest).map(tellToRequest);
@@ -184,16 +215,23 @@ export function forAgent(
       );
     },
     batches: (batches: readonly WaitingBatch[]) => batches.map(tellBatch),
-    requests: () =>
-      requestsNow(state).map(({ request, page, isReplaced, isFinished, answers }) => ({
-        id: request["sf:request"].id,
-        page,
-        title: request["sf:request"].title,
-        ...(isReplaced && { isReplaced }),
-        isFinished,
-        answers: answers.map(tellAnswer),
-      })),
-    unfinished: () => [...known.values()].filter(isUnfinished).map(tellShortly),
+    requests: () => requestsNow(state).map(tellRequest),
+    request(key: string) {
+      const now = requestsNow(state).findLast(({ request }) => request["sf:request"].id === key);
+      const thread = state.threads.get(now?.request.id ?? "");
+      return (
+        now &&
+        thread &&
+        isAboutRequest(thread) && {
+          ...tellRequest(now),
+          messages: thread.messages.map(tellInRequest),
+        }
+      );
+    },
+    unfinished: () => [
+      ...[...known.values()].filter(isUnfinished).map(tellShortly),
+      ...requestsOldestFirst(state).flatMap(openQuestionIn),
+    ],
     commentsOf: (batch: string) =>
       [...(state.batches.get(batch)?.threads ?? [])].filter((id) => !requests.has(id)).map(keyOf),
     idOf,
