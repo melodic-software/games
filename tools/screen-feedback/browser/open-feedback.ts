@@ -139,6 +139,7 @@ function stand(before: LeftBehind | undefined, over: AbortController): void {
     moved: isOutermost ? movedHere : latestOnly(passMoved),
     frameMoved: session.passFrameMoved,
     pageChanged: () => callouts?.changed(),
+    numbered: (numbers) => callouts?.numbered(numbers),
     opened: session.openComment,
   });
   let known: Known | undefined;

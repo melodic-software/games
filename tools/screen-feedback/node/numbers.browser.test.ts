@@ -3,6 +3,7 @@ import { suite, test } from "node:test";
 
 import type { Frame, Page } from "playwright-core";
 
+import { about, isApart, seen, stageAt } from "./fixtures/callouts.ts";
 import { openLoop } from "./fixtures/loop.ts";
 import { type Person, personAt } from "./fixtures/person.ts";
 import type { Point } from "./fixtures/places.ts";
@@ -28,6 +29,12 @@ async function addEllipse(page: Page, person: Person, at: Point, words: string):
   await person.press("Add");
   await person.seesNoLonger("Send now");
 }
+const fromTheEnd: Way = (page, points, before) => byMouse(page, points.toReversed(), before);
+const placesNow = async (person: Person) => {
+  const [card] = (await seen(person)).cards;
+  const [number] = await boxesOfNumbers(person);
+  return { card, number };
+};
 const boxesOfNumbers = (person: Person) =>
   person.look((root) =>
     [...root.querySelectorAll(".pin")]
@@ -102,6 +109,25 @@ suite("numbers", { concurrency: 3 }, () => {
     await page.mouse.move(x + 200, y + 100);
     assert.deepEqual(await boxOfMark(), before);
     assert.deepEqual(await person.numbers(), ["1"]);
+  });
+
+  test("the card of a callout leaves a number free", inBrowser, async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const { page, person, explain } = await stageAt(cleanUp, "/bays");
+    await explain(about("#row-3"));
+    await person.sees("About #row-3");
+    const first = await placesNow(person);
+    assert.ok(first.card);
+    const { x, y } = first.card;
+    await useTool(page, person, "Ellipse");
+    await drawEllipse(page, person, { x: x + 100, y: y + 40 }, fromTheEnd);
+    await person.write("Too wide");
+    await person.press("Add");
+    const isFree = async (): Promise<boolean> => {
+      const { card, number } = await placesNow(person);
+      return card !== undefined && number !== undefined && isApart(card, number);
+    };
+    assert.equal(await valueAtLast(isFree, true), true);
   });
 
   test("a number that the panel covers takes no press", inBrowser, async () => {

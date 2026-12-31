@@ -137,6 +137,7 @@ export function openCallouts({ host, panel, editor, comment, goTo, moved }: Give
   let layout = "";
   let away: readonly Shown[] = [];
   let content: readonly Content[] = [];
+  let numbers: readonly Box[] = [];
   let atRest: {
     readonly now: ReadonlyMap<string, CalloutPlace>;
     readonly targets: ReadonlyMap<string, Box>;
@@ -324,7 +325,7 @@ export function openCallouts({ host, panel, editor, comment, goTo, moved }: Give
       return;
     }
     const room = windowBox();
-    const things = [sidesOf(beside), ...[...panels, ...badges].map(sidesOf)] as const;
+    const things = [sidesOf(beside), ...[...panels, ...badges, ...numbers].map(sidesOf)] as const;
     placeBeside(card, { things, room, gap });
     const under = panels.find((panelBox) => isTouching(panelBox, boxOf(card)));
     if (under) {
@@ -496,7 +497,7 @@ export function openCallouts({ host, panel, editor, comment, goTo, moved }: Give
   }
   function putAround(panels: readonly Box[], isAtRest: boolean): void {
     if (isAtRest) {
-      content = contentInWindow(host);
+      content = [...contentInWindow(host), ...numbers];
     }
     const reading = opened && shownWith(opened.id);
     const open = reading && putOpened(reading, panels);
@@ -545,6 +546,12 @@ export function openCallouts({ host, panel, editor, comment, goTo, moved }: Give
         movingSince + Math.max(longestWaitWhileSomethingMoves, pause) - now,
       ),
     );
+  }
+  function placeSoon(): void {
+    if (shown.length > 0) {
+      const wait = Math.max(changeMilliseconds, mayPlaceAt - performance.now());
+      rest ??= setTimeout(settle, wait);
+    }
   }
   function moveAlong(): void {
     put(false);
@@ -630,11 +637,10 @@ export function openCallouts({ host, panel, editor, comment, goTo, moved }: Give
         moveAlong();
       }
     },
-    changed(): void {
-      if (shown.length > 0) {
-        const wait = Math.max(changeMilliseconds, mayPlaceAt - performance.now());
-        rest ??= setTimeout(settle, wait);
-      }
+    changed: placeSoon,
+    numbered(next: readonly Box[]): void {
+      numbers = next;
+      placeSoon();
     },
     heard(told: Places): void {
       const own = Object.entries(told).filter(([id]) => shown.some(({ target }) => target === id));

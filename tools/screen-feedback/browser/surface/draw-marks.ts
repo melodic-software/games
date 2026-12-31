@@ -28,6 +28,7 @@ interface Given {
   readonly moved: (marks: readonly MovedMark[]) => void;
   readonly frameMoved: () => void;
   readonly pageChanged: () => void;
+  readonly numbered: (numbers: readonly Box[]) => void;
   readonly opened: (comment: string) => void;
 }
 interface Drawn {
@@ -72,12 +73,14 @@ export function markLayer({
   moved,
   frameMoved,
   pageChanged,
+  numbered,
   opened,
 }: Given) {
   const node = make("div", { class: "marks", "aria-hidden": "true" });
   let drawn: readonly Drawn[] = [];
   let shown = "";
   let told = "";
+  let toldNumbers = "[]";
   let toldMoved = "[]";
   let frame: Element | undefined;
   let frameWas = "";
@@ -162,6 +165,14 @@ export function markLayer({
       frameMoved();
     }
   }
+  function tellNumbers(all: ReadonlyMap<Drawn, Box>): void {
+    const onPage = [...all].filter(([{ mark }]) => !ownKindOf(mark.target)).map(([, box]) => box);
+    const next = JSON.stringify(onPage);
+    if (next !== toldNumbers) {
+      toldNumbers = next;
+      numbered(onPage);
+    }
+  }
   function placeAnew(): void {
     finder.pageChanged();
     place();
@@ -178,7 +189,9 @@ export function markLayer({
       clearTimeout(later);
       later = setTimeout(place, wait);
     }
-    tellMoved(looks, putPins(pinned));
+    const numbers = putPins(pinned);
+    tellMoved(looks, numbers);
+    tellNumbers(numbers);
     following.also([
       ...looks.flatMap(([, now]) => now?.things.flat() ?? []),
       ...(frame ? [frame] : []),
