@@ -12,6 +12,7 @@ import { wordsOf } from "../../core/words.ts";
 import { wordsForPerson } from "../refused-words.ts";
 import {
   type CalloutsOnPage,
+  type CommentKinds,
   type Desk,
   type Draft,
   isAboutPage,
@@ -88,6 +89,7 @@ export function openDesk({
     changed: () => view && draw(view),
   });
   const settings = (): Values => view?.settings.now ?? valuesAtStart;
+  let commentKinds: CommentKinds | undefined;
   const desk: Desk = {
     screen,
     session,
@@ -100,6 +102,9 @@ export function openDesk({
     openWindow: (name) => panel.openWindow(name),
     unfold: () => panel.unfold(),
     pointAt,
+    offerCommentKinds(kinds) {
+      commentKinds = kinds;
+    },
     explain,
     firstTool,
     isAnswered,
@@ -108,7 +113,11 @@ export function openDesk({
     ...(pictureGaps !== undefined && { pictureGaps }),
   };
   const panel = openPanel(slices.flatMap((slice) => slice(desk)));
-  const editor = openEditor(desk, { panel: panel.node, nodeOfCallout });
+  const editor = openEditor(desk, {
+    panel: panel.node,
+    nodeOfCallout,
+    kindsNow: () => commentKinds,
+  });
   const late = openLateWords((last, words) => {
     const isGone = view && contentOf(newestSent(view.state, last.item)) === contentOf(last.item);
     const item = isGone ? newReply(threadIdOf(last.item)) : last.item;

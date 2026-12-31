@@ -1,6 +1,7 @@
 import { aboutOf } from "./about.ts";
 import { hasBody, type Item, isResponse } from "./annotation.ts";
 import { claimOf } from "./callout.ts";
+import { kindOf } from "./comment-kind.ts";
 import { isOrigin } from "./compose.ts";
 import type { AgentSession } from "./contracts.ts";
 import { detailsOf } from "./details.ts";
@@ -107,8 +108,13 @@ export function forAgent(
     const worst = (["unsure", "gone"] as const).find((one) => states.includes(one));
     return worst && { place: aboutPlace[worst] };
   }
+  function tellKind(comment: Comment) {
+    const kind = kindOf(comment);
+    return kind !== undefined && { kind };
+  }
   const tellComment = (comment: Comment) => ({
     ...tellName(comment.id),
+    ...tellKind(comment),
     words: wordsOf(comment),
     ...tellRewordings(comment),
     about: aboutOf(comment, claims),
@@ -121,6 +127,7 @@ export function forAgent(
   const tellShortly = ({ status, comment }: KnownComment) => ({
     ...tellName(comment.id),
     status,
+    ...tellKind(comment),
     words: wordsOf(comment),
     ...tellRewordings(comment),
     about: aboutOf(comment, claims),

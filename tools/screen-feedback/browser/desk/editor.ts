@@ -17,12 +17,20 @@ import { wordsOf } from "../../core/words.ts";
 import { cap, quietKey } from "../keys.ts";
 import { nameOfMark, namesOfAnswered } from "../name-of-mark.ts";
 import { saidIn } from "../said-in.ts";
-import { type CalloutsOnPage, type Desk, type Draft, isAboutPage, type View } from "../slice.ts";
+import {
+  type CalloutsOnPage,
+  type CommentKinds,
+  type Desk,
+  type Draft,
+  isAboutPage,
+  type View,
+} from "../slice.ts";
 import { bin, eraser } from "../state-icons.ts";
 import { word } from "../strings.ts";
 import { wordsField } from "../words-field.ts";
 import { keysOfSent, keyToChange } from "./change-sent.ts";
 import { detailsList } from "./details-list.ts";
+import { kindField } from "./kind-field.ts";
 import { rewordingFields } from "./rewording-fields.ts";
 
 const gap = 8;
@@ -31,14 +39,19 @@ const roomBesidePin = 10;
 interface Around {
   readonly panel: HTMLElement;
   readonly nodeOfCallout: CalloutsOnPage["nodeOf"];
+  readonly kindsNow: () => CommentKinds | undefined;
 }
 
-export function openEditor(desk: Desk<"useTool" | "withdraw">, { panel, nodeOfCallout }: Around) {
+export function openEditor(
+  desk: Desk<"useTool" | "withdraw">,
+  { panel, nodeOfCallout, kindsNow }: Around,
+) {
   const { drafts } = desk;
   const field = wordsField(desk, {
     name: word("editor.comment"),
     takes: (draft) => !isAboutPage(draft),
   });
+  const kind = kindField({ drafts, kindsNow });
   const rewordings = rewordingFields(drafts, field.enter);
   const details = detailsList(drafts, { takes: (draft) => !isAboutPage(draft), send: field.send });
   const oneMore = quietKey(
@@ -86,6 +99,7 @@ export function openEditor(desk: Desk<"useTool" | "withdraw">, { panel, nodeOfCa
     ),
     answers,
     said,
+    kind.node,
     field.box.node,
     rewordings.node,
     make("div", { class: "extras" }, rewordings.key, details.key),
@@ -268,6 +282,7 @@ export function openEditor(desk: Desk<"useTool" | "withdraw">, { panel, nodeOfCa
       putByPerson = undefined;
       stop();
     }
+    kind.show();
     field.show();
     rewordings.show();
     details.show();

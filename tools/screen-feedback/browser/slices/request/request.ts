@@ -56,6 +56,7 @@ const threadOf = ({ state }: View, id: string): RequestThread | undefined => {
 
 export const request: PanelSlice<Calls> = (desk: Desk<Calls>) => {
   const { screen, session, drafts, explain, pointAt, unfold, focusPanel, firstTool } = desk;
+  const { offerCommentKinds } = desk;
   screen.wear(new URL("./request.css", import.meta.url).href);
   let view: View | undefined;
   let asked: Asked | undefined;
@@ -513,6 +514,7 @@ export const request: PanelSlice<Calls> = (desk: Desk<Calls>) => {
     });
     kept.follow(now.answers, stored);
     asked = begin(now, kept);
+    offerCommentKinds(asked.request.types);
     if (!now.isFinished) {
       say(news, `${word("request.window")}: ${asked.request.title}`);
       unfold();
@@ -524,6 +526,7 @@ export const request: PanelSlice<Calls> = (desk: Desk<Calls>) => {
       asked = undefined;
       drawn = "";
       pointAt(undefined);
+      offerCommentKinds(undefined);
       if (node.contains((node.getRootNode() as ShadowRoot).activeElement)) {
         focusPanel();
       }

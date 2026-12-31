@@ -30,6 +30,16 @@ async function responsesTo({ ask }: Pick<Stage, "ask">): Promise<unknown[]> {
   }
   return batches.flatMap(({ responses = [] }: { responses?: unknown[] }) => responses);
 }
+async function commentOnRow(
+  { person, page }: Pick<Stage, "person" | "page">,
+  words: string,
+): Promise<void> {
+  await person.press("Point");
+  const box = await page.locator("#row-1").boundingBox();
+  assert.ok(box);
+  await person.mark(box.x + 10, box.y + box.height / 2);
+  await person.write(words);
+}
 const attribute = (page: Page, name: string): Promise<string | null> =>
   page.evaluate((wanted) => document.documentElement.getAttribute(wanted), name);
 
@@ -139,13 +149,9 @@ suite("answers to a request", { concurrency: 4 }, () => {
   test("a comment made in a step answers its question", inBrowser, async () => {
     await using cleanUp = new AsyncDisposableStack();
     const stage = await asked(cleanUp, "approve", atRow);
-    const { person, page } = stage;
+    const { person } = stage;
     await person.press("Request changes");
-    await person.press("Point");
-    const box = await page.locator("#row-1").boundingBox();
-    assert.ok(box);
-    await person.mark(box.x + 10, box.y + box.height / 2);
-    await person.write("Too dark");
+    await commentOnRow(stage, "Too dark");
     await person.sees('Goes out with "Send": "Request changes" and 1 comment.');
     await person.press("Send");
     await person.sees("Sent. Thank you.");
@@ -153,6 +159,17 @@ suite("answers to a request", { concurrency: 4 }, () => {
     assert.deepEqual(heard?.answers, [
       { ask: "sign-off", answer: "request-changes", comments: ["c1"] },
     ]);
+  });
+
+  test("a comment says of which kind it is", inBrowser, async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const stage = await asked(cleanUp, "choose");
+    const { person, ask } = stage;
+    await commentOnRow(stage, "Too dark");
+    await person.press("Change");
+    await person.press("Send now");
+    const [{ comments }] = (await ask({ word: "listen" })).batches;
+    assert.deepEqual([comments[0].kind, comments[0].words], ["change", "Too dark"]);
   });
 
   test(

@@ -80,6 +80,7 @@ interface PanelCalls
   extends ViewCalls,
     RecordCalls,
     Pick<DocumentSession, "used" | "keep" | "drop"> {}
+export type CommentKinds = Readonly<Record<string, string>>;
 export interface Pointed extends WrittenPlace {
   readonly label?: string;
 }
@@ -95,6 +96,7 @@ export interface Desk<Call extends keyof PanelCalls = keyof PanelCalls> {
   openWindow(name?: string): void;
   unfold(): void;
   pointAt(place: Pointed | undefined): void;
+  offerCommentKinds(kinds: CommentKinds | undefined): void;
   readonly firstTool: Tool["name"];
   explain(error: unknown): string;
   readonly isAnswered: boolean;

@@ -194,6 +194,8 @@
   "delivery.againHelp": "Send again what has not arrived",
   "editor.about": "Comment {$number}",
   "editor.question": "Your question",
+  "editor.kind": "Kind of comment",
+  "editor.kindHelp": "Tells the agent what this comment is: \"{$kind}\"",
   "request.window": "What the agent asks",
   "request.windowHelp": "Answer what the agent asks about this page",
   "request.place": "{$step}/{$all}",
