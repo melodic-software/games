@@ -10,7 +10,7 @@ import { wordsField } from "../../words-field.ts";
 
 export const write: PanelSlice = (desk) => {
   const { drafts } = desk;
-  const { box, show } = wordsField(desk, {
+  const { box, show, send } = wordsField(desk, {
     name: word("write.name"),
     hint: word("write.hint"),
     takes: isAboutPage,
@@ -27,7 +27,7 @@ export const write: PanelSlice = (desk) => {
       void drafts.close();
     }
   });
-  const details = detailsList(drafts, isAboutPage);
+  const details = detailsList(drafts, { takes: isAboutPage, send });
   const extras = make("div", { class: "extras" }, details.key);
   return [
     { node: box.node, place: "body", show },

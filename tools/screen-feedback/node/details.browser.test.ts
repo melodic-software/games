@@ -202,9 +202,9 @@ suite("technical details", { concurrency: 4 }, () => {
       await person.sees("Clicked Save");
       await person.press("Leave out: Last actions");
       await person.seesNoLonger("Clicked Save");
-      await person.press("Put back: Last actions");
+      await page.keyboard.press("Enter");
       await person.sees("Clicked Save");
-      await person.press("Leave out: Last actions");
+      await page.keyboard.press("Enter");
       await person.seesNoLonger("Clicked Save");
       await page.keyboard.press("Escape");
       await person.seesNoLonger("Add");
@@ -214,8 +214,9 @@ suite("technical details", { concurrency: 4 }, () => {
       await person.press("1");
       await person.press("Mark");
       await markThing(page, person, "#save");
+      await person.press("Leave out: Browser");
       const { details } = await sent(stage);
-      assert.deepEqual([details.before, details.leftOut], [[], ["actions"]]);
+      assert.deepEqual([details.before, details.leftOut], [[], ["actions", "browser"]]);
     },
   );
 
