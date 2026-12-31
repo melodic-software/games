@@ -4,7 +4,10 @@
   "private": true,
   "type": "module",
   "license": "MIT",
-  "exports": "./node/index.ts",
+  "exports": {
+    ".": "./node/index.ts",
+    "./opening-cases.ts": "./node/fixtures/opening-cases.ts"
+  },
   "scripts": {
     "test": "node --test --test-concurrency=4"
   },

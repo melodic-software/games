@@ -34,6 +34,11 @@
       "pattern": "^[a-z][a-z0-9 -]*$",
       "default": "owner",
       "description": "Whose answers these are, as a role. Never a name."
+    },
+    "openPage": {
+      "type": "boolean",
+      "description": "Open the page in your own browser, except in CI and tests; the address is printed either way.",
+      "default": true
     }
   },
   "writes": "tool-event/1"

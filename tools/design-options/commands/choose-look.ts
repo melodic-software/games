@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 
 import { openPictureCopies } from "@melodic-software/image-resizing";
+import { openForPerson } from "@melodic-software/local-web-server";
 
 import { answerTo } from "../core/answer.ts";
 import type { DesignAnswer } from "../core/generated/design-answer.ts";
@@ -21,6 +22,8 @@ interface Given {
   readonly beginWith?: DesignAnswer;
   readonly by: string;
   readonly port: number;
+  /** False leaves the browser alone. */
+  readonly openPage?: boolean;
 }
 interface Doors {
   readonly tell: (event: ToolEvent) => void;
@@ -45,7 +48,7 @@ function withFilesSeenFrom(folder: string, answer: DesignAnswer): DesignAnswer {
 }
 
 export async function run(given: Given, { tell }: Doors): Promise<ToolEvent> {
-  const { practice: isPractice, beginWith, by, port } = given;
+  const { practice: isPractice, beginWith, by, port, openPage = true } = given;
   const round = inNewWords(given.round);
   if (beginWith && !isPractice) {
     throw Object.assign(
@@ -78,6 +81,7 @@ export async function run(given: Given, { tell }: Doors): Promise<ToolEvent> {
     await using server = await serveRound({ plan, shows, answers, copies, game, port });
     const kind = isPractice ? "Practice, the real answers are not touched" : plan.title;
     console.error(`Open ${server.address} (${kind}). Ctrl+C ends it.`);
+    await openForPerson(server, console.error, openPage);
     await stopped;
   }
   return events.close();
