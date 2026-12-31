@@ -1,9 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { letterOf, type NewCallout, type NewEvidence, newCallout, readCallout } from "./callout.ts";
-import { at, page } from "./fixtures/conversation.ts";
-import { isProven } from "./proof.ts";
+import { letterOf, type NewCallout, newCallout, readCallout, sourcesIn } from "./callout.ts";
+import { at, page, savePath } from "./fixtures/conversation.ts";
 
 const link = (address: string) => ({ name: address, address });
 const evidence = (label: string, words: string, ...addresses: readonly string[]) => ({
@@ -12,28 +11,18 @@ const evidence = (label: string, words: string, ...addresses: readonly string[])
   links: addresses.map(link),
 });
 
-test("a verdict rests on a measurement or on three sites", () => {
-  const [one, other, third] = [
-    "https://one.example/a",
-    "https://two.example",
-    "https://three.example",
-  ];
-  const isVerdictProven = (...given: NewEvidence[]): boolean =>
-    isProven({ recommendation: { verdict: "Make it larger.", evidence: given } });
-  assert.ok(isVerdictProven(evidence("Measurement", "24 px")));
-  assert.ok(isVerdictProven(evidence("For", "", one, other), evidence("Against", "", third)));
-  assert.ok(!isVerdictProven());
-  assert.ok(!isVerdictProven(evidence("Measurement", "")));
-  assert.ok(!isVerdictProven(evidence("Doubt", "It may differ on a phone.")));
-  const samePlace = evidence("Sources", "", one, "https://one.example/b", other);
-  assert.ok(!isVerdictProven(samePlace), "two pages of one site are one source");
-  assert.ok(isProven({}), "a note claims nothing");
+test("several pages of one site are one source", () => {
+  const [one, other] = ["https://one.example/a", "https://two.example"];
+  assert.equal(sourcesIn([one, other, "https://one.example/b"].map(link)), 2);
+  assert.equal(sourcesIn([]), 0);
 });
 
 test("a callout says the same after it was stored, each part under its label", () => {
   const given: NewCallout = {
-    selector: "#save",
-    quote: "Save",
+    selectors: [
+      { type: "CssSelector", value: "#save" },
+      { type: "TextQuoteSelector", exact: "Save" },
+    ],
     words: "Too small.\nA finger needs more.",
     recommendation: {
       verdict: "Make it 44 px high.\nLeave its width.",
@@ -51,15 +40,16 @@ test("a callout says the same after it was stored, each part under its label", (
     read.map(({ id: _own, ...part }) => part),
     given.recommendation?.evidence,
   );
-  assert.deepEqual(callout.target[0].selector, [
-    { type: "CssSelector", value: "#save" },
-    { type: "TextQuoteSelector", exact: "Save" },
-  ]);
+  assert.deepEqual(callout.target[0].selector, given.selectors);
 });
 
-test("a note has no verdict and no evidence", () => {
-  const note = newCallout({ selector: "#save", words: "Is this still needed?" }, page, at(1));
-  assert.deepEqual(readCallout(note), { words: "Is this still needed?", evidence: [] });
+test("a note has no verdict and no evidence, and its links stay apart from both", () => {
+  const given = { selectors: savePath, words: "Is this still needed?" };
+  const note = newCallout(given, page, at(1));
+  assert.deepEqual(readCallout(note), { words: given.words, evidence: [], references: [] });
+  const references = [link("https://one.example/guide")];
+  const withLink = readCallout(newCallout({ ...given, references }, page, at(1)));
+  assert.deepEqual(withLink, { words: given.words, evidence: [], references });
 });
 
 test("callouts have letters, also after Z", () => {

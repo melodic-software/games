@@ -23,6 +23,8 @@ interface Given {
   readonly tell: (places: Places) => void;
   readonly moved: (marks: readonly MovedMark[]) => void;
   readonly frameMoved: () => void;
+  // Why: what lies beneath a card can change while its thing stays where it is.
+  readonly changed: () => void;
 }
 interface Drawn {
   readonly mark: Mark;
@@ -37,7 +39,7 @@ const seenOf = ({ isWords, box, elements: [element] }: Look): Pick<Look, "box"> 
 const flash = { duration: 1200, iterations: 1 };
 
 /** Shows all marks of this document, and keeps them at their places. */
-export function markLayer({ host, finder, tell, moved, frameMoved }: Given) {
+export function markLayer({ host, finder, tell, moved, frameMoved, changed }: Given) {
   const node = make("div", { class: "marks", "aria-hidden": "true" });
   let drawn: readonly Drawn[] = [];
   let shown = "";
@@ -46,8 +48,10 @@ export function markLayer({ host, finder, tell, moved, frameMoved }: Given) {
   let frame: Element | undefined;
   let frameWas = "";
   let wanted: string | undefined;
-  const learned = new Set<string>();
-  const following = follow(place);
+  const following = follow((hasNewWords) => {
+    place(hasNewWords);
+    changed();
+  });
 
   function draw({ mark, drawing, pin }: Drawn, now: Look | undefined): void {
     // Why: the person asked for this one, so it shows even through what covers it.
@@ -60,12 +64,6 @@ export function markLayer({ host, finder, tell, moved, frameMoved }: Given) {
         pin.style.left = `${Math.max(now.pin.x, fromEdge)}px`;
         pin.style.top = `${Math.max(now.pin.y, fromEdge)}px`;
       }
-    }
-  }
-  // Why: an agent names a thing that is there now, so what is found first is what it means.
-  function learn({ mark: { target, status } }: Drawn): void {
-    if (status === calloutMark && !learned.has(target.id) && finder.learn(target.selector)) {
-      learned.add(target.id);
     }
   }
   function look({ mark }: Drawn): Look | undefined {
@@ -99,7 +97,6 @@ export function markLayer({ host, finder, tell, moved, frameMoved }: Given) {
   function place(hasNewWords: boolean): void {
     if (hasNewWords) {
       finder.forgetWords();
-      drawn.forEach(learn);
     }
     const looks = drawn.map((one) => [one, look(one)] as const);
     for (const [one, now] of looks) {

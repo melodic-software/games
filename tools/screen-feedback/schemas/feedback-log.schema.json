@@ -286,9 +286,24 @@
     },
     "note": {
       "type": "array",
-      "description": "Only explains or asks, so it has no evidence that would make it look like a checked claim.",
+      "description": "Only explains or asks, so it has no evidence that would make it look like a checked claim. Its links are for whoever wants to read more.",
       "minItems": 1,
-      "items": { "$ref": "#/$defs/explanation" }
+      "items": {
+        "oneOf": [{ "$ref": "#/$defs/explanation" }, { "$ref": "#/$defs/reference" }]
+      },
+      "contains": { "$ref": "#/$defs/explanation" }
+    },
+    "reference": {
+      "type": "object",
+      "description": "A page that a note names. It belongs to no evidence.",
+      "additionalProperties": false,
+      "required": ["type", "purpose", "source", "sf:name"],
+      "properties": {
+        "type": { "const": "SpecificResource" },
+        "purpose": { "const": "linking" },
+        "source": { "type": "string" },
+        "sf:name": { "type": "string" }
+      }
     },
     "recommendation": {
       "type": "array",
@@ -491,7 +506,7 @@
           "type": "array",
           "minItems": 1,
           "items": { "type": "string" },
-          "description": "What else the mark touches: selectors of elements, or ids of callouts."
+          "description": "What else the mark means, because more than half of it lies in the mark: selectors of elements, or ids of callouts. A callout also counts when more than half of the mark lies on it."
         },
         "sf:position": {
           "type": "array",

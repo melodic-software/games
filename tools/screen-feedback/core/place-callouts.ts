@@ -42,6 +42,21 @@ export const isTouching = (one: Box, other: Box, room = 0): boolean =>
   other.x < rightOf(one) + room &&
   one.y < bottomOf(other) + room &&
   other.y < bottomOf(one) + room;
+const sharedBy = (one: Box, other: Box): number =>
+  Math.max(0, Math.min(rightOf(one), rightOf(other)) - Math.max(one.x, other.x)) *
+  Math.max(0, Math.min(bottomOf(one), bottomOf(other)) - Math.max(one.y, other.y));
+// Why: a straight stroke has no area of its own, and is drawn over something all the same.
+const withArea = (box: Box): Box => ({
+  x: box.x,
+  y: box.y,
+  width: Math.max(box.width, 1),
+  height: Math.max(box.height, 1),
+});
+/** More than half of one of them lies on the other. A mark that only reaches a callout does not mean it. */
+export function isClearlyOver(one: Box, other: Box): boolean {
+  const [a, b] = [withArea(one), withArea(other)];
+  return sharedBy(a, b) > Math.min(a.width * a.height, b.width * b.height) / 2;
+}
 const isAround = (outer: Box, inner: Box): boolean =>
   outer.x <= inner.x &&
   outer.y <= inner.y &&
@@ -65,6 +80,9 @@ export function areCrossing(one: Line, other: Line): boolean {
   );
 }
 export function isLineOver(line: Line, box: Box): boolean {
+  if (!isTouching(boxOf(line), box, 0.01)) {
+    return false;
+  }
   const [left, top, right, bottom] = [box.x, box.y, rightOf(box), bottomOf(box)];
   const isInside = ({ x, y }: Point): boolean => x > left && x < right && y > top && y < bottom;
   const corner = (x: number, y: number): Point => ({ x, y });
@@ -277,4 +295,43 @@ export function placeCallouts(given: Surroundings): ReadonlyMap<string, CalloutP
     }
   }
   return places;
+}
+
+interface Moved {
+  readonly window: Size;
+  readonly taken: readonly Box[];
+  readonly was: ReadonlyMap<string, Box>;
+  readonly now: ReadonlyMap<string, Box>;
+}
+/**
+ * The same places, each moved as far as what it points to: from where that was to where the person sees
+ * it now. This costs next to nothing, so it is for as
+ * long as the page moves. What would leave the window or come under a panel is only counted.
+ */
+export function moveCallouts(
+  places: ReadonlyMap<string, CalloutPlace>,
+  { window, taken, was, now }: Moved,
+): ReadonlyMap<string, CalloutPlace> {
+  const inside = { x: 0, y: 0, ...window };
+  const mayStand = (box: Box): boolean =>
+    isAround(inside, box) && !taken.some((one) => isTouching(one, box));
+  function moved(id: string, place: CalloutPlace): CalloutPlace {
+    const [before, after] = [was.get(id), now.get(id)];
+    if (place.is === "away" || !before || !after) {
+      return { is: "away" };
+    }
+    const move = ({ x, y }: Point): Point => ({
+      x: x + after.x - before.x,
+      y: y + after.y - before.y,
+    });
+    if (place.is === "badge") {
+      const at = move(place.at);
+      const box = { ...at, width: badgeSize, height: badgeSize };
+      return mayStand(box) ? { is: "badge", at } : { is: "away" };
+    }
+    const box = { ...place.box, ...move(place.box) };
+    const [from, to] = place.line;
+    return mayStand(box) ? { is: "card", box, line: [move(from), move(to)] } : { is: "away" };
+  }
+  return new Map([...places].map(([id, place]) => [id, moved(id, place)]));
 }

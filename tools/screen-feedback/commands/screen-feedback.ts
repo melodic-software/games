@@ -63,10 +63,12 @@ const help = `A person points at a running page and says what is wrong; you answ
       They take the place of all callouts that the page had; [] takes them away. Each points to one
       thing: by a CSS "selector" that fits nothing else, by a "quote" of words that stand there
       once, or by both when the quote is all that the thing says. "frame" is the selector of the
-      frame that it is in. "words" can have several lines. The evidence is folded under its labels
-      and can have "links": [{"name":"WCAG 2.2","address":"https://…"}].
+      frame that it is in. The page is asked what stands there, so the callout stays with that thing
+      when the page changes. On a page that is not open yet nobody can ask, and there a thing without
+      an id needs a quote. "words" can have several lines. The evidence is folded under its labels
+      and can have "links": [{"name":"WCAG 2.2","address":"https://…"}], like a note.
       ${aboutVerdict.join("\n      ")}
-      Evidence without a verdict, and a verdict without proof, are refused.
+      Evidence without a verdict is refused.
       The answer gives each one its letter, which the person sees too, and its kind, and names those
       in "missing" whose thing was not found. The person can comment on a callout.
   screen-feedback comments [<comment>]

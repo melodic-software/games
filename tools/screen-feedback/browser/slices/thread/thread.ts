@@ -69,8 +69,8 @@ export const thread: PanelSlice = ({ openThread, session }) => {
 };
 
 const aboutTrouble = {
-  gone: () => word("thread.placeGone"),
-  unsure: () => word("thread.placeUnsure"),
+  gone: () => word("place.gone"),
+  unsure: () => word("place.unsure"),
 };
 const draw = (
   { number, name, words, status, answer, targetToShow, trouble }: Row,

@@ -8,6 +8,8 @@ import {
   badgeSize,
   type CalloutPlace,
   type CalloutToPlace,
+  isClearlyOver,
+  moveCallouts,
   placeCallouts,
 } from "./place-callouts.ts";
 import type { Point } from "./shapes.ts";
@@ -54,10 +56,96 @@ test("where a card would hide a key, or its line would run across one, there is 
 });
 
 test("a badge is better than a line across the page", () => {
-  const callouts = at({ x: 8, y: 300, width: 500, height: 30 });
-  const things = [{ x: 520, y: 0, width: 420, height: 800 }];
-  const places = placeCallouts({ window, callouts, taken: [], content: things });
-  assert.deepEqual(kindsOf(places), ["badge"]);
+  // Why: only far away there is room, and nothing lies under the line that would lead there.
+  const wall = (x: number, y: number, height: number): Box => ({ x, y, width: 230, height });
+  const kindsBetween = (space: number): string[] => {
+    const callouts = at({ x: 8, y: 400, width: 100, height: 30 });
+    const content = Array.from({ length: space }, (_, index) => [
+      wall(116 + index * 230, 0, 390),
+      wall(116 + index * 230, 440, 360),
+    ]);
+    return kindsOf(placeCallouts({ window, callouts, taken: [], content: content.flat() }));
+  };
+  assert.deepEqual(kindsBetween(0), ["card"]);
+  assert.deepEqual(kindsBetween(5), ["badge"]);
+});
+
+test("in a narrow place a card stands at the edge, below others or not at all", () => {
+  const placesIn = (width: number, ...targets: readonly Box[]) => [
+    ...placeCallouts({
+      window: { width, height: 800 },
+      callouts: at(...targets),
+      ...none,
+    }).values(),
+  ];
+  const [atEdge] = placesIn(560, button(230, 300));
+  assert.ok(
+    atEdge?.is === "card" && atEdge.box.x === 560 - 8 - card.width,
+    "less than its usual gap",
+  );
+  const [upper, lower] = placesIn(700, button(20, 300), button(20, 310));
+  assert.ok(upper?.is === "card" && lower?.is === "card");
+  assert.equal(lower.box.y, upper.box.y + card.height + 8);
+});
+
+test("a badge stands beside its thing when that hides nothing, else on its corner", () => {
+  const target = button(600, 400);
+  const keys = [
+    { x: 380, y: 0, width: 190, height: 800 },
+    { x: 722, y: 0, width: 190, height: 800 },
+  ];
+  const badgeWith = (...more: readonly Box[]): Point | undefined => {
+    const content = [...keys, ...more];
+    const [place] = placeCallouts({ window, callouts: at(target), taken: [], content }).values();
+    return place?.is === "badge" ? place.at : undefined;
+  };
+  assert.deepEqual(badgeWith(), { x: 694, y: 403 });
+  const both = [button(692, 400), button(508, 400)];
+  assert.deepEqual(badgeWith(...both), { x: 678, y: 388 });
+});
+
+test("while the page moves, callouts go along, and those that would leave are counted", () => {
+  const targets = [button(600, 300), button(600, 700), button(300, 40)];
+  const small = at(...targets).map((one, index) =>
+    index === 1 ? { ...one, card: undefined } : one,
+  );
+  const places = placeCallouts({ window, callouts: small, ...none });
+  assert.deepEqual(kindsOf(places), ["card", "badge", "card"]);
+  const mapOf = (boxes: readonly Box[]) =>
+    new Map(boxes.map((box, index) => [String(index), box] as const));
+  const movedBy = (down: number, taken: readonly Box[] = []) => {
+    const now = mapOf(targets.map((box) => ({ ...box, y: box.y - down })));
+    return moveCallouts(places, { window, taken, was: mapOf(targets), now });
+  };
+  assert.deepEqual(movedBy(0), places);
+  const up = movedBy(50);
+  assert.deepEqual(kindsOf(up), ["card", "badge", "away"]);
+  const [before, after] = [places.get("0"), up.get("0")];
+  assert.ok(before?.is === "card" && after?.is === "card");
+  assert.deepEqual(after.box, { ...before.box, y: before.box.y - 50 });
+  assert.deepEqual(
+    after.line.map(({ y }) => y),
+    before.line.map(({ y }) => y - 50),
+  );
+  assert.deepEqual(kindsOf(movedBy(50, [after.box])), ["away", "badge", "away"], "under a panel");
+  const seen = new Map([...mapOf(targets)].slice(0, 1));
+  const onlyFirst = moveCallouts(places, { window, taken: [], was: mapOf(targets), now: seen });
+  assert.deepEqual(kindsOf(onlyFirst), ["card", "away", "away"], "not in view any more");
+});
+
+test("a mark means a callout only when it clearly lies on it", () => {
+  const box: Box = { x: 617, y: 187, width: 238, height: 68 };
+  const over = (x: number, y: number, width: number, height: number): boolean =>
+    isClearlyOver({ x, y, width, height }, box);
+  assert.ok(over(610, 180, 250, 80), "around it");
+  assert.ok(over(610, 180, 140, 80), "around more than half of it");
+  assert.ok(over(700, 200, 40, 20), "around some of its words");
+  assert.ok(over(600, 220, 260, 0), "a straight stroke through it");
+  assert.ok(over(700, 200, 0, 0), "the end of an arrow");
+  assert.ok(!over(494, 190, 125, 58), "it reaches 2 px into it");
+  assert.ok(!over(480, 150, 157, 112), "only the box around a stroke touches it");
+  assert.ok(!over(500, 180, 230, 80), "around less than half of it");
+  assert.ok(!over(494, 190, 120, 58), "beside it");
 });
 
 test("what is under the panel or out of the window is only counted", () => {

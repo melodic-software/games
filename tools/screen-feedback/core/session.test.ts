@@ -181,34 +181,6 @@ test("several answers are stored together or not at all", async () => {
   assert.deepEqual([...threads.values()].map(statusOf), ["done", "declined"]);
 });
 
-test("a verdict without proof is refused with all that came with it, and a note needs none", async () => {
-  const { agent } = await openWithOneTab(memoryStorage());
-  const unproven = { words: "I think so", recommendation: { verdict: "Move it.", evidence: [] } };
-  await assert.rejects(agent.explain(page, [claim("Small"), unproven]), {
-    reason: "not-proven",
-    about: "B",
-  });
-  assert.deepEqual((await agent.read()).facts, []);
-  const note = { selector: "#save", words: "Is this still needed?" };
-  assert.equal((await agent.explain(page, [claim("Small"), note])).length, 2);
-});
-
-test("the agent hears where its callouts are when the page has found all of them", async () => {
-  const { person, agent } = await openWithOneTab(memoryStorage());
-  windowIn(person);
-  const callouts = await agent.explain(page, [claim("Small"), claim("Wide")]);
-  const [one = "", other = ""] = callouts.map(({ target: [first] }) => first.id);
-  const heard = agent.placesOf([one, other], always);
-  person.passPlaces({ [one]: "shown" });
-  person.passPlaces({ [other]: "gone" });
-  const patience = new AbortController();
-  const heardLate = agent.placesOf([other], patience.signal);
-  person.passPlaces({ [other]: "hidden" });
-  assert.deepEqual(await heard, { [one]: "shown", [other]: "hidden" }, "it came a little later");
-  assert.deepEqual(await heardLate, await heard);
-  assert.deepEqual(await agent.placesOf([id(9)], now), await heard, "nobody waits for ever");
-});
-
 test("the agent never gets unsent words", async () => {
   const session = await openWithOneTab(memoryStorage());
   const { person, agent } = session;

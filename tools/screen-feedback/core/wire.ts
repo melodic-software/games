@@ -9,6 +9,7 @@ import type {
 } from "./contracts.ts";
 import type { Comment, Reply, Target } from "./generated/feedback-log.ts";
 import type { Reason } from "./refused.ts";
+import type { Selectors } from "./selectors.ts";
 
 /** The elements that show a document in a frame, the nearest first. */
 export type FramesAround = Exclude<NonNullable<Target["scope"]>, string>;
@@ -77,6 +78,9 @@ export interface DocumentSession extends Omit<PersonSession, "passMark" | "passM
   passMoved(moved: MovedHere): Promise<void>;
 }
 
+/** Null: nothing fits, or several things do. */
+export type Described = readonly (Selectors | null)[];
+
 /** What a tool did not get rid of before it left. */
 export interface LeftBehind {
   readonly unsaved: readonly (Comment | Reply)[];
@@ -90,7 +94,12 @@ export interface ToolInPage {
   /** Takes it off the page. The next tool goes on with what is left. Nothing comes back from one that had not begun. */
   leave(): LeftBehind | undefined;
   describeFrame(element: Element): FrameHere;
-  describeFrameAt(selector: string): FrameHere | undefined;
+  elementAt(selector: string): Element | null;
+  /**
+   * What the selectors of an agent find, described as for a comment of the person. Waits as many
+   * milliseconds for a page that still builds it.
+   */
+  describeThings(all: readonly Selectors[], patience: number): Promise<Described>;
   /**
    * False: the window has got another document since. A script that touches a frame before its page
    * has come makes that happen, and the browser takes away every listener.

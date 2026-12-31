@@ -44,11 +44,11 @@ type Setting = number | boolean | string;
 type AboutComment = [Iri];
 export type Answer = Progress | Objection;
 /**
- * Only explains or asks, so it has no evidence that would make it look like a checked claim.
+ * Only explains or asks, so it has no evidence that would make it look like a checked claim. Its links are for whoever wants to read more.
  *
  * @minItems 1
  */
-type Note = [Explanation, ...Explanation[]];
+type Note = [Explanation | Reference, ...(Explanation | Reference)[]];
 /**
  * Has one verdict, and the evidence for it.
  *
@@ -135,7 +135,7 @@ export interface Target {
    */
   state?: Snapshot | Iri;
   /**
-   * What else the mark touches: selectors of elements, or ids of callouts.
+   * What else the mark means, because more than half of it lies in the mark: selectors of elements, or ids of callouts. A callout also counts when more than half of the mark lies on it.
    *
    * @minItems 1
    */
@@ -467,6 +467,15 @@ interface Explanation {
    * May have several lines.
    */
   value: string;
+}
+/**
+ * A page that a note names. It belongs to no evidence.
+ */
+interface Reference {
+  type: "SpecificResource";
+  purpose: "linking";
+  source: string;
+  "sf:name": string;
 }
 /**
  * The judgment of the agent: something is wrong, right as it is, better otherwise, or should change.

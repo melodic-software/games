@@ -34,3 +34,23 @@ test("a mark says which things and which callouts lie under it", () => {
   assert.equal(drawnOver("#bay-1", id(7)), '#bays around #bay-1 over your callout "Too small."');
   assert.equal(drawnOver(id(7)), '#bays over your callout "Too small."');
 });
+
+test("a callout under a mark does not make its target a part of a text", () => {
+  const drawnOver = (...covers: [string, ...string[]]): string =>
+    aboutOf(
+      newComment({
+        ...target(1),
+        selector: [
+          { type: "CssSelector", value: "#save" },
+          { type: "TextQuoteSelector", exact: "Save" },
+        ],
+        "sf:covers": covers,
+      }),
+      new Map([[id(7), "Too small."]]),
+    );
+  assert.equal(drawnOver(id(7)), '#save, "[Save]" over your callout "Too small."');
+  assert.equal(
+    drawnOver("#icon", id(7)),
+    '#save, "Save" around #icon over your callout "Too small."',
+  );
+});

@@ -7,10 +7,16 @@ import {
   windowBox,
 } from "@melodic-software/design-system";
 
-import { claimOf, letterOf, readCallout } from "#core/callout.ts";
-import type { Box, MovedMark, Places } from "#core/contracts.ts";
+import { claimOf, letterOf, readCallout, sourcesIn } from "#core/callout.ts";
+import type { Box, MovedMark, PlaceState, Places } from "#core/contracts.ts";
 import type { Callout } from "#core/generated/feedback-log.ts";
-import { type CalloutPlace, isTouching, placeCallouts } from "#core/place-callouts.ts";
+import {
+  type CalloutPlace,
+  isClearlyOver,
+  isTouching,
+  moveCallouts,
+  placeCallouts,
+} from "#core/place-callouts.ts";
 import { pathOf } from "#core/shapes.ts";
 
 import type { CalloutsOnPage } from "../../own-things.ts";
@@ -29,6 +35,7 @@ interface Shown {
   readonly callout: Callout;
   readonly target: string;
   readonly card: HTMLElement;
+  readonly trouble: HTMLElement;
   readonly badge: HTMLElement;
   readonly line: Line;
 }
@@ -36,10 +43,18 @@ interface Opened {
   readonly id: string;
   readonly right?: number;
   readonly down?: number;
+  readonly search?: "going" | "failed";
 }
 
 const gap = 8;
 const fromEdge = 12;
+const restMilliseconds = 100;
+const changeMilliseconds = 250;
+const troubles: Readonly<Record<Exclude<PlaceState, "shown">, () => string>> = {
+  gone: () => word("place.gone"),
+  unsure: () => word("place.unsure"),
+  hidden: () => word("place.hidden"),
+};
 
 const boxOf = (element: Element): Box => {
   const { x, y, width, height } = element.getBoundingClientRect();
@@ -51,9 +66,24 @@ const sidesOf = ({ x, y, width, height }: Box) => ({
   right: x + width,
   bottom: y + height,
 });
+const isSeen = (element: Element): boolean => element.checkVisibility({ visibilityProperty: true });
+const sizeNow = () => ({ width: innerWidth, height: innerHeight });
+const corner = (): Box => ({ x: 0, y: innerHeight, width: 0, height: 0 });
 const isInWindow = (box: Box): boolean =>
   box.width > 0 && isTouching(box, { x: 0, y: 0, width: innerWidth, height: innerHeight });
 
+const drawLink = ({ name, address }: ReturnType<typeof readCallout>["references"][number]) =>
+  make("a", { href: address, target: "_blank", rel: "noreferrer" }, name);
+// Why: the tool does not judge what is enough, so the person has to see how much there is.
+function drawVerdict({ verdict, evidence }: ReturnType<typeof readCallout>): HTMLElement[] {
+  const count = sourcesIn(evidence.flatMap(({ links }) => links));
+  const isBare = evidence.length === 0;
+  const basis = isBare ? word("callout.noEvidence") : word("callout.sources", { count });
+  return [
+    make("p", { class: "lines verdict" }, verdict),
+    ...(isBare || count > 0 ? [make("p", { class: "basis" }, basis)] : []),
+  ];
+}
 function drawEvidence({ evidence }: ReturnType<typeof readCallout>): HTMLDetailsElement[] {
   return evidence.map(({ label, words, links }) =>
     make(
@@ -63,17 +93,7 @@ function drawEvidence({ evidence }: ReturnType<typeof readCallout>): HTMLDetails
       words ? make("p", { class: "lines" }, words) : undefined,
       links.length === 0
         ? undefined
-        : make(
-            "ul",
-            {},
-            ...links.map(({ name, address }) =>
-              make(
-                "li",
-                {},
-                make("a", { href: address, target: "_blank", rel: "noreferrer" }, name),
-              ),
-            ),
-          ),
+        : make("ul", {}, ...links.map((link) => make("li", {}, drawLink(link)))),
     ),
   );
 }
@@ -97,6 +117,12 @@ export function openCallouts({ host, panel, comment, goTo, moved }: Given) {
   let opened: Opened | undefined;
   let layout = "";
   let away: readonly Shown[] = [];
+  let content: readonly Box[] = [];
+  let atRest: {
+    readonly now: ReadonlyMap<string, CalloutPlace>;
+    readonly targets: ReadonlyMap<string, Box>;
+  } = { now: new Map(), targets: new Map() };
+  let rest: ReturnType<typeof setTimeout> | undefined;
   const small = new Set<string>();
   const places = new Map<string, Places[string]>();
   const boxes = new Map<string, Box>();
@@ -110,6 +136,8 @@ export function openCallouts({ host, panel, comment, goTo, moved }: Given) {
     const kind = isNote ? " is-note" : "";
     const name = word(isNote ? "callout.note" : "callout.name", { letter });
     const evidence = drawEvidence(said);
+    const trouble = make("p", { class: "callout-trouble" });
+    trouble.hidden = true;
     const card = make(
       "section",
       { class: "callout panel takes-hands", role: "note", "aria-label": name },
@@ -122,7 +150,16 @@ export function openCallouts({ host, panel, comment, goTo, moved }: Given) {
           { class: "callout-said" },
           isNote ? make("small", {}, word("callout.isNote")) : undefined,
           make("p", { class: "lines" }, said.words),
-          isNote ? undefined : make("p", { class: "lines verdict" }, said.verdict),
+          ...(isNote ? [] : drawVerdict(said)),
+          said.references.length === 0
+            ? undefined
+            : make(
+                "p",
+                { class: "see-also" },
+                word("callout.seeAlso"),
+                ...said.references.flatMap((link) => [" ", drawLink(link)]),
+              ),
+          trouble,
         ),
         quietKey({ words: "", icon: "comment", name: word("callout.comment", { letter }) }, () =>
           comment(callout, boxOf(card)),
@@ -133,6 +170,13 @@ export function openCallouts({ host, panel, comment, goTo, moved }: Given) {
       ),
       ...evidence,
     );
+    card.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        event.stopPropagation();
+        close(id);
+      }
+    });
     for (const part of evidence) {
       // Why: the card grows, and would lose its place to a badge just when the person reads it.
       part.addEventListener("toggle", () => part.open && opened?.id !== id && keepOpen(id));
@@ -148,17 +192,33 @@ export function openCallouts({ host, panel, comment, goTo, moved }: Given) {
       letter,
     );
     badge.addEventListener("click", () => toggle(id));
-    return { callout, target: callout.target[0].id, card, badge, line: line("callout-line") };
+    const target = callout.target[0].id;
+    return { callout, target, card, trouble, badge, line: line("callout-line") };
   }
   const shownWith = (id: string): Shown | undefined =>
     shown.find(({ callout }) => callout.id === id);
   const boxOfTarget = ({ target }: Shown): Box | undefined =>
     places.get(target) === "shown" ? boxes.get(target) : undefined;
 
+  // Why: the focus would fall to the page, and the person would have to find the way back.
+  function keepFocusNear(one: Shown | undefined): void {
+    const keysOf = ({ card, badge }: Shown): (HTMLElement | null)[] => [
+      card.querySelector("button"),
+      badge,
+    ];
+    const next = [...(one ? keysOf(one) : []), more, ...shown.flatMap(keysOf)];
+    next.find((key) => key && isSeen(key))?.focus();
+  }
+  function focusedNow(): Element | undefined {
+    const { activeElement } = node.getRootNode() as ShadowRoot;
+    return activeElement && node.contains(activeElement) ? activeElement : undefined;
+  }
+
   function open(id: string): void {
     small.delete(id);
-    opened = { id };
+    opened = { id, search: "going" };
     place();
+    restSoon();
   }
   function keepOpen(id: string): void {
     const one = shownWith(id);
@@ -171,43 +231,74 @@ export function openCallouts({ host, panel, comment, goTo, moved }: Given) {
     small.add(id);
     opened = opened?.id === id ? undefined : opened;
     place();
-    shownWith(id)?.badge.focus();
   }
   function toggle(id: string): void {
     if (opened?.id === id) {
       close(id);
     } else {
       open(id);
-      shownWith(id)?.card.querySelector("button")?.focus();
+      keepFocusNear(shownWith(id));
     }
   }
   function showNext(): void {
-    const at = away.findIndex(({ callout }) => callout.id === opened?.id);
-    const next = away[(at + 1) % away.length];
+    const at = shown.findIndex(({ callout }) => callout.id === opened?.id) + 1;
+    const next = [...shown.slice(at), ...shown.slice(0, at)].find((one) => away.includes(one));
     if (next) {
       open(next.callout.id);
       goTo(next.target);
     }
   }
 
-  function putOpened(one: Shown, target: Box, taken: readonly Box[]): Box {
-    const { card } = one;
+  function placeFreely(card: HTMLElement, beside: Box, panels: readonly Box[]): void {
+    const room = windowBox();
+    const things = [sidesOf(beside), ...panels.map(sidesOf)] as const;
+    placeBeside(card, { things, room, gap });
+    const under = panels.find((panelBox) => isTouching(panelBox, boxOf(card)));
+    if (under) {
+      placeBeside(card, { things, room: { ...room, bottom: under.y }, gap });
+    }
+  }
+  function putBesideThing({ callout, card }: Shown, target: Box, panels: readonly Box[]): void {
     const { right, down } = opened ?? {};
     if (right !== undefined && down !== undefined) {
       const most = Math.max(gap, innerWidth - card.offsetWidth - gap);
+      card.style.maxHeight = `${innerHeight - 2 * gap}px`;
       card.style.left = `${Math.round(Math.min(Math.max(gap, target.x + right), most))}px`;
       card.style.top = `${Math.round(target.y + down)}px`;
       keepInside(card, { room: windowBox(), gap });
     }
-    if (right === undefined || taken.some((panelBox) => isTouching(panelBox, boxOf(card)))) {
-      const things = [sidesOf(target), ...taken.map(sidesOf)] as const;
-      placeBeside(card, { things, room: windowBox(), gap });
+    if (right === undefined || panels.some((panelBox) => isTouching(panelBox, boxOf(card)))) {
+      placeFreely(card, target, panels);
       const { x, y } = boxOf(card);
-      opened = { id: one.callout.id, right: x - target.x, down: y - target.y };
+      opened = { id: callout.id, right: x - target.x, down: y - target.y };
+    }
+  }
+  function troubleOf(one: Shown): string | undefined {
+    const state = places.get(one.target) ?? "gone";
+    // Why: a card goes out of view with its thing, but not when the way there led to nothing.
+    const isOnlyAway = state === "hidden" && opened?.search !== "failed";
+    return state === "shown" || isOnlyAway ? undefined : troubles[state]();
+  }
+  function putOpened(one: Shown, panels: readonly Box[]): Box | undefined {
+    const { card, trouble } = one;
+    const target = boxOfTarget(one);
+    const said = troubleOf(one);
+    trouble.hidden = said === undefined;
+    if (target) {
+      putBesideThing(one, target, panels);
+    } else if (said === undefined) {
+      return undefined;
+    } else {
+      trouble.textContent = said;
+      placeFreely(card, more.hidden ? corner() : boxOf(more), panels);
     }
     return boxOf(card);
   }
-  function put({ card, badge, line: toThing }: Shown, at: CalloutPlace, isOpened: boolean): void {
+  function putOne(
+    { card, badge, line: toThing }: Shown,
+    at: CalloutPlace,
+    isOpened: boolean,
+  ): void {
     const isCard = at.is === "card";
     if (isCard) {
       card.style.left = `${Math.round(at.box.x)}px`;
@@ -246,42 +337,81 @@ export function openCallouts({ host, panel, comment, goTo, moved }: Given) {
     more.style.top = `${spot?.y}px`;
   }
 
-  function place(): void {
+  function targetsNow(): ReadonlyMap<string, Box> {
+    const pairs = shown.flatMap((one) => {
+      const box = boxOfTarget(one);
+      return box ? [[one.callout.id, box] as const] : [];
+    });
+    return new Map(pairs);
+  }
+  function placeAnew(taken: readonly Box[], reading: Shown | undefined): void {
+    const targets = targetsNow();
+    content = contentInWindow(host);
+    const isBadge = (one: Shown): boolean => one === reading || small.has(one.callout.id);
+    const callouts = shown.map((one) => ({
+      id: one.callout.id,
+      target: targets.get(one.callout.id),
+      card: isBadge(one)
+        ? undefined
+        : { width: one.card.offsetWidth, height: one.card.offsetHeight },
+    }));
+    atRest = { targets, now: placeCallouts({ window: sizeNow(), callouts, taken, content }) };
+  }
+  function placesNow(taken: readonly Box[]): ReadonlyMap<string, CalloutPlace> {
+    const { now, targets } = atRest;
+    return moveCallouts(now, { window: sizeNow(), taken, was: targets, now: targetsNow() });
+  }
+  function put(isAtRest: boolean): void {
     if (shown.length === 0) {
       more.hidden = true;
       return;
     }
-    const panels = [boxOf(panel)].filter(isInWindow);
-    const reading = opened && shownWith(opened.id);
-    const target = reading && boxOfTarget(reading);
-    const open = reading && target && putOpened(reading, target, panels);
-    const taken = [...panels, ...(open ? [open] : [])];
-    const content = contentInWindow(host);
-    const now = placeCallouts({
-      window: { width: innerWidth, height: innerHeight },
-      callouts: shown.map((one) => ({
-        id: one.callout.id,
-        target: boxOfTarget(one),
-        card:
-          one === reading || small.has(one.callout.id)
-            ? undefined
-            : { width: one.card.offsetWidth, height: one.card.offsetHeight },
-      })),
-      taken,
-      content,
-    });
-    const next = JSON.stringify([open, [...now]]);
-    away = shown.filter(({ callout }) => now.get(callout.id)?.is === "away");
-    for (const one of shown) {
-      const isOpened = one === reading && open !== undefined;
-      put(one, now.get(one.callout.id) ?? { is: "away" }, isOpened);
+    const focused = focusedNow();
+    putAround([boxOf(panel)].filter(isInWindow), isAtRest);
+    if (focused && !isSeen(focused)) {
+      keepFocusNear(shown.find(({ card, badge }) => badge === focused || card.contains(focused)));
     }
+  }
+  function putAround(panels: readonly Box[], isAtRest: boolean): void {
+    const reading = opened && shownWith(opened.id);
+    const open = reading && putOpened(reading, panels);
+    const taken = [...panels, ...(open ? [open] : [])];
+    if (isAtRest) {
+      placeAnew(taken, reading);
+    }
+    const now = isAtRest ? atRest.now : placesNow(taken);
+    putAll(now, open && reading);
     const standing = [...now.values()].flatMap((at) => (at.is === "card" ? [at.box] : []));
     putCount([...taken, ...standing, ...content], panels);
+    const next = JSON.stringify([open, [...now]]);
     if (next !== layout) {
       layout = next;
       moved();
     }
+  }
+  function putAll(now: ReadonlyMap<string, CalloutPlace>, read: Shown | undefined): void {
+    for (const one of shown) {
+      putOne(one, now.get(one.callout.id) ?? { is: "away" }, one === read);
+    }
+    away = shown.filter((one) => one !== read && now.get(one.callout.id)?.is === "away");
+  }
+  function place(): void {
+    clearTimeout(rest);
+    rest = undefined;
+    put(true);
+  }
+  function settle(): void {
+    opened = opened?.search === "going" ? { ...opened, search: "failed" } : opened;
+    place();
+  }
+  function restSoon(): void {
+    clearTimeout(rest);
+    rest = setTimeout(settle, restMilliseconds);
+  }
+  // Why: reading a long page takes longer than one picture, so while it moves the callouts only move along.
+  function moveAlong(): void {
+    put(false);
+    restSoon();
   }
 
   const callouts: CalloutsOnPage = {
@@ -297,9 +427,7 @@ export function openCallouts({ host, panel, comment, goTo, moved }: Given) {
       shown
         .filter(({ card, badge }) =>
           [card, badge].some(
-            (one) =>
-              one.checkVisibility({ visibilityProperty: true }) &&
-              areas.some((area) => isTouching(area, boxOf(one))),
+            (one) => isSeen(one) && areas.some((area) => isClearlyOver(area, boxOf(one))),
           ),
         )
         .map(({ callout }) => callout.id),
@@ -322,6 +450,7 @@ export function openCallouts({ host, panel, comment, goTo, moved }: Given) {
       const isFirst = given === "";
       given = next;
       newSize.disconnect();
+      const hadFocus = focusedNow() !== undefined;
       shown = all.map(draw);
       cards.replaceChildren(
         ...shown.map(({ line: toThing }) => toThing.node),
@@ -340,6 +469,9 @@ export function openCallouts({ host, panel, comment, goTo, moved }: Given) {
         say(news, word("callout.news", { count: shown.length }));
       }
       place();
+      if (hadFocus) {
+        keepFocusNear(shown[0]);
+      }
     },
     moved(all: readonly MovedMark[]): void {
       const own = all.filter(({ target }) => shown.some((one) => one.target === target));
@@ -347,19 +479,28 @@ export function openCallouts({ host, panel, comment, goTo, moved }: Given) {
         boxes.set(target, box);
       }
       if (own.length > 0) {
-        place();
+        moveAlong();
+      }
+    },
+    changed(): void {
+      if (shown.length > 0) {
+        rest ??= setTimeout(settle, changeMilliseconds);
       }
     },
     heard(told: Places): void {
       const own = Object.entries(told).filter(([id]) => shown.some(({ target }) => target === id));
+      const isNews = own.some(([id]) => !places.has(id));
       for (const [id, state] of own) {
         places.set(id, state);
       }
-      if (own.length > 0) {
+      if (isNews) {
         place();
+      } else if (own.length > 0) {
+        moveAlong();
       }
     },
     stop(): void {
+      clearTimeout(rest);
       newSize.disconnect();
       removeEventListener("resize", place);
     },

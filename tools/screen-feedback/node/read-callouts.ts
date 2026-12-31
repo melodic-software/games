@@ -5,10 +5,23 @@ import {
   type NewLink,
   type NewRecommendation,
 } from "../core/callout.ts";
+import type { Selectors } from "../core/selectors.ts";
 
-/** A callout as an agent writes it. The frame is still a selector on the page. */
-export interface WrittenCallout extends Omit<NewCallout, "within"> {
+/** A callout as an agent writes it. The page has not said yet what it points to. */
+export interface WrittenCallout extends Omit<NewCallout, "selectors" | "within"> {
+  readonly selector?: string;
+  /** Words of the page: they say which of several things is meant, or are meant themselves. */
+  readonly quote?: string;
+  /** The selector of the frame that the thing is in. */
   readonly frame?: string;
+}
+export function selectorsIn({ selector, quote }: WrittenCallout): Selectors {
+  const words = { type: "TextQuoteSelector", exact: quote ?? "" } as const;
+  if (selector === undefined) {
+    return [words];
+  }
+  const path = { type: "CssSelector", value: selector } as const;
+  return quote === undefined ? [path] : [path, words];
 }
 export const exampleOfCallout =
   '{"selector":"#save","words":"Too small for a finger","verdict":"Make it 44 px high","evidence":[{"label":"Measurement","words":"24 px high"}]}';
@@ -16,9 +29,10 @@ export const exampleOfNote = '{"selector":"#import","words":"This is where the i
 /** For whoever writes callouts, in the help and in a refusal. */
 export const aboutVerdict = [
   "A verdict is every judgment: that something is wrong, is right as it is, would be better",
-  'otherwise, or should change. It stands in "verdict" and needs a part of the evidence with the',
-  "label Measurement, or links to three different sites. A callout without a verdict is a note: it",
-  "only explains or asks, and the person sees that it is one.",
+  'otherwise, or should change. It stands in "verdict", and the person sees its evidence and the',
+  "number of its sources; several pages of one site are one. A callout without a verdict is a note:",
+  'it only explains or asks, and the person sees that it is one. Its "links" stand under it as pages',
+  "to read, not as evidence.",
 ];
 
 type Fields = Readonly<Record<string, unknown>>;
@@ -93,11 +107,19 @@ function recommendationIn(fields: Fields, what: string): NewRecommendation | und
   }
   return verdict === "" ? undefined : { verdict, evidence };
 }
+function referencesIn(fields: Fields, what: string): NewLink[] {
+  const links = listIn(fields, "links", what).map(linkOf);
+  if (links.length > 0 && textIn(fields, "verdict", what) !== "") {
+    throw new NotReadable(`${what} has a "verdict", so its links stand in a part of its evidence.`);
+  }
+  return links;
+}
 function calloutOf(given: unknown, index: number): WrittenCallout {
   const what = `Callout ${letterOf(index)}`;
-  const names = ["selector", "quote", "frame", "words", "verdict", "evidence"];
+  const names = ["selector", "quote", "frame", "words", "links", "verdict", "evidence"];
   const fields = fieldsOf(given, what, names);
   const recommendation = recommendationIn(fields, what);
+  const references = referencesIn(fields, what);
   const [selector, quote, frame] = ["selector", "quote", "frame"].map((name) =>
     textIn(fields, name, what),
   );
@@ -111,6 +133,7 @@ function calloutOf(given: unknown, index: number): WrittenCallout {
     ...(frame && { frame }),
     words: neededIn(fields, "words", what),
     ...(recommendation && { recommendation }),
+    ...(references.length > 0 && { references }),
   };
 }
 

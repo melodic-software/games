@@ -36,7 +36,7 @@ function markedOn(target: Target): string {
   const around = things.length > 0 ? ` ${isPoint ? "on" : "around"} ${things.join(" and ")}` : "";
   const time = seconds === undefined ? "" : ` at ${seconds} s`;
   // Why: only what lies in the drawing is meant then, and the words are of all that is around it.
-  return `${drawn}${thingOf(selector, covers === undefined)}${around}${time}`;
+  return `${drawn}${thingOf(selector, things.length === 0)}${around}${time}`;
 }
 
 function aboutTarget(comment: Comment, target: Target, claims: ClaimsById): string {

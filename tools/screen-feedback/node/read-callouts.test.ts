@@ -24,6 +24,11 @@ test("callouts are read as they are written, and none is a list too", () => {
     },
     { selector: "#import", words: "This is where the import starts" },
   ]);
+  const guide =
+    '{"selector":"p","words":"As in our guide","links":[{"address":"https://one.example/a"}]}';
+  assert.deepEqual(readCallouts(`[${guide}]`)[0]?.references, [
+    { address: "https://one.example/a", name: "one.example" },
+  ]);
   const [read] = readCallouts(
     JSON.stringify(evidence({ label: "Sources", links: [{ address: "https://one.example/a" }] })),
   );
@@ -41,6 +46,9 @@ test("a mistake in a callout is named, and nothing is guessed", () => {
   refuses([{ selector: "p", words: ["Long"] }], /"words" of Callout A is a text/);
   const claim = { selector: "p", words: "Long", evidence: [{ label: "S", words: "24 px" }] };
   refuses([{ selector: "p", words: "Long" }, claim], /Callout B has evidence, but no "verdict"/);
+  const [verdict] = evidence({ label: "S", words: "24 px" });
+  const links = [{ address: "https://one.example/a" }];
+  refuses([{ ...verdict, links }], /Callout A has a "verdict", so its links stand in .* evidence/);
   refuses(evidence({ label: "Doubt" }), /"Doubt" needs words or links/);
   refuses(evidence({ label: "S", links: [{ address: "javascript:alert(1)" }] }), /https:/);
 });

@@ -3,9 +3,11 @@ import { emptyState, merge, type State } from "../core/log.ts";
 import { aboutCallout } from "../core/own-targets.ts";
 import type { PageStyle } from "../core/page-colors.ts";
 import { knownComments } from "../core/query.ts";
+import type { Selectors } from "../core/selectors.ts";
 import { shownAfter } from "../core/session-state.ts";
 import { type Values, valuesAtStart } from "../core/settings.ts";
 import {
+  type Described,
   type FramesAround,
   type LeftBehind,
   type Names,
@@ -32,10 +34,11 @@ import { send } from "./slices/send/send.ts";
 import { settings } from "./slices/settings/settings.ts";
 import { thread } from "./slices/thread/thread.ts";
 import { write } from "./slices/write/write.ts";
-import { addressHere, describeFrame, describeFrameAt } from "./surface/describe.ts";
+import { addressHere, describeFrame, elementAt } from "./surface/describe.ts";
 import { markLayer } from "./surface/draw-marks.ts";
 import { openPointer } from "./surface/pointer.ts";
 import { openFinder } from "./surface/resolve.ts";
+import { untilAll } from "./surface/until-all.ts";
 import { toolKey } from "./tool-key.ts";
 
 declare const NAMES: Names;
@@ -61,7 +64,8 @@ function start(before: LeftBehind | undefined): void {
   } catch (error) {
     if (!Reflect.has(globalThis, nameOfTool)) {
       over.abort();
-      introduce({ leave: () => before, describeFrame, describeFrameAt, isHere });
+      const describeThings: ToolInPage["describeThings"] = async (all) => all.map(() => null);
+      introduce({ leave: () => before, describeFrame, elementAt, describeThings, isHere });
     }
     throw error;
   }
@@ -97,6 +101,7 @@ function stand(before: LeftBehind | undefined, over: AbortController): void {
     },
     moved: isOutermost ? movedHere : latestOnly(passMoved),
     frameMoved: session.passFrameMoved,
+    changed: () => callouts?.changed(),
   });
   let known: Known | undefined;
   let view: View | undefined;
@@ -292,6 +297,12 @@ function stand(before: LeftBehind | undefined, over: AbortController): void {
     show();
   }
 
+  function describeThings(all: readonly Selectors[], patience: number): Promise<Described> {
+    return untilAll(() => {
+      finder.forgetWords();
+      return all.map((one) => finder.describe(one) ?? null);
+    }, patience);
+  }
   function removed(): void {
     if (isStanding(door)) {
       host.raise();
@@ -338,7 +349,13 @@ function stand(before: LeftBehind | undefined, over: AbortController): void {
     return last;
   }
 
-  introduce({ leave, describeFrame, describeFrameAt, isHere });
+  introduce({
+    leave,
+    describeFrame,
+    elementAt,
+    describeThings,
+    isHere,
+  });
   // Why: a page that writes itself anew may never say that it is loaded.
   if (document.readyState === "loading" && left === undefined) {
     addEventListener("DOMContentLoaded", begin, { once: true, signal });

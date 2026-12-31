@@ -1,6 +1,6 @@
 import { pageOf } from "./about.ts";
 import { newAnswer, newBatch, type Some, timeNow } from "./annotation.ts";
-import { letterOf, newCallout } from "./callout.ts";
+import { newCallout } from "./callout.ts";
 import { isWorthSending } from "./compose.ts";
 import type {
   AgentSession,
@@ -15,7 +15,6 @@ import type { Callout, Comment, Fact, Reply } from "./generated/feedback-log.ts"
 import { limits } from "./limits.ts";
 import { batchToAnswer, emptyState, isSent, merge, type State, versionSent } from "./log.ts";
 import type { OpenSettings } from "./open-settings.ts";
-import { isProven } from "./proof.ts";
 import { waitingBatches } from "./query.ts";
 import { Refused } from "./refused.ts";
 import { newTab } from "./tab.ts";
@@ -35,7 +34,6 @@ export async function openSession(
   const unsent = new Map(stored.unsent.map((item) => [item.id, item]));
   let presence: Presence = { isListening: false, lastHeard: timeNow() };
   const tabs = new Set<ReturnType<typeof newTab>>();
-  const lookedFor = new EventTarget();
   let listener: PromiseWithResolvers<Heard> | undefined;
   let last: Promise<unknown> = Promise.resolve();
 
@@ -157,10 +155,7 @@ export async function openSession(
         passMoved: tab.passMoved,
         passFrameMoved: tab.passFrameMoved,
         passStyle: tab.passStyle,
-        passPlaces(places) {
-          tab.passPlaces(places);
-          lookedFor.dispatchEvent(new Event("looked"));
-        },
+        passPlaces: tab.passPlaces,
         goTo: tab.goTo,
         set: async (name, value) => settings.set("person", name, value),
         open: (hear, signal) =>
@@ -225,10 +220,6 @@ export async function openSession(
           agentWasHere();
         }),
       async explain(page, given) {
-        const unproven = given.findIndex((one) => !isProven(one));
-        if (unproven >= 0) {
-          throw new Refused("not-proven", letterOf(unproven));
-        }
         let callouts: Callout[] = [];
         await inOrder(async () => {
           const at = timeAfter(state.latest);
@@ -238,20 +229,6 @@ export async function openSession(
         });
         return callouts;
       },
-      placesOf: (targets, signal) =>
-        new Promise((resolve) => {
-          const over = new AbortController();
-          function look(): void {
-            const places = placesNow();
-            if (signal.aborted || targets.every((id) => (places[id] ?? "gone") !== "gone")) {
-              over.abort();
-              resolve(places);
-            }
-          }
-          lookedFor.addEventListener("looked", look, { signal: over.signal });
-          signal.addEventListener("abort", look, { signal: over.signal });
-          look();
-        }),
     },
   };
 }

@@ -481,6 +481,12 @@
 .callout-said .verdict {
   font-weight: 640;
 }
+.callout-said .see-also,
+.callout-said .basis,
+.callout-trouble {
+  color: var(--on-paint-soft);
+  font-size: var(--small);
+}
 .callout-letter,
 .callout-badge {
   display: grid;
@@ -521,6 +527,7 @@
   padding: 0;
   list-style: none;
 }
+.see-also a,
 .evidence a {
   color: inherit;
   text-decoration: underline;

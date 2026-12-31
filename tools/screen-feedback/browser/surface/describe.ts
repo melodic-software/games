@@ -87,8 +87,7 @@ export function describeArrow(
   };
 }
 /** Undefined: there are no words in it that may be read. */
-export function describeWords(range: Range): TargetHere | undefined {
-  const text = readPage();
+export function describeWords(range: Range, text: PageText = readPage()): TargetHere | undefined {
   const part = text.partIn(range);
   if (!part) {
     return undefined;
@@ -108,11 +107,7 @@ export const describeFrame = (element: Element): FrameHere => ({
   ...here(),
   selector: [{ type: "CssSelector", value: selectorOf(element) }],
 });
-/** The same for the thing that a selector finds. */
-export function describeFrameAt(selector: string): FrameHere | undefined {
-  const found = document.querySelector(selector);
-  return found ? describeFrame(found) : undefined;
-}
+export const elementAt = (selector: string): Element | null => document.querySelector(selector);
 
 function isOnlySurface(element: Element): boolean {
   const text = readPage();
@@ -128,7 +123,6 @@ function isOnlySurface(element: Element): boolean {
 }
 
 function selectorsOf(element: Element, drawing?: Drawing): Selectors {
-  const path = selectorOf(element);
   const shape = drawing && {
     type: "SvgSelector" as const,
     value: shapeOn(element, drawing),
@@ -137,8 +131,16 @@ function selectorsOf(element: Element, drawing?: Drawing): Selectors {
     element instanceof HTMLVideoElement
       ? { ...atTime(element.currentTime), ...(shape && { refinedBy: shape }) }
       : undefined;
-  const refinedBy = time ?? shape;
-  const text = readPage();
+  return selectorsFor(element, time ?? shape);
+}
+type Refined = Extract<Selectors[number], { type: "CssSelector" }>["refinedBy"];
+/** The whole of an element. For a film that is the one at any time. */
+export function selectorsFor(
+  element: Element,
+  refinedBy?: Refined,
+  text: PageText = readPage(),
+): Selectors {
+  const path = selectorOf(element);
   const quote = quoteFrom(element, text, path.includes(":nth-of-type("));
   const name = quote ? undefined : nameInRow(element, text);
   return [

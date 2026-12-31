@@ -12,12 +12,14 @@ import type { AgentSession } from "../core/contracts.ts";
 import { forAgent } from "../core/for-agent.ts";
 import { type OpenSettings, openSettings } from "../core/open-settings.ts";
 import { Refused } from "../core/refused.ts";
+import type { Selectors } from "../core/selectors.ts";
 import { openSession } from "../core/session.ts";
+import type { Described } from "../core/wire.ts";
 import { answerSettings } from "./answer-settings.ts";
 import { type Store, storeIn, workingCopyOf } from "./find-store.ts";
 import { folderStorage, StoreInUse } from "./folder-storage.ts";
 import { programHasChanged } from "./program.ts";
-import { aboutVerdict, type WrittenCallout } from "./read-callouts.ts";
+import { selectorsIn, type WrittenCallout } from "./read-callouts.ts";
 import { exitCodes, type Request, type Response, refusal, type Said } from "./requests.ts";
 import { settingsFiles } from "./settings-files.ts";
 import { windowOfPerson } from "./window.ts";
@@ -238,19 +240,35 @@ function handlerOf({ agent, settings, window, ended }: Parts): Handle {
     );
   }
 
-  async function withFrames(
+  async function framesOf(
     written: readonly WrittenCallout[],
     isShown: boolean,
-  ): Promise<{ given: NewCallout[] } | { unknownFrame: string }> {
-    const given: NewCallout[] = [];
-    for (const { frame, ...callout } of written) {
+  ): Promise<{ frames: NewCallout["within"][] } | { unknownFrame: string }> {
+    const frames: NewCallout["within"][] = [];
+    for (const { frame } of written) {
       const within = frame !== undefined && isShown ? await window.frameAt(frame) : undefined;
       if (frame !== undefined && !within) {
         return { unknownFrame: frame };
       }
-      given.push({ ...callout, ...(within && { within }) });
+      frames.push(within);
     }
-    return { given };
+    return { frames };
+  }
+  // Why: the page reads all of its words for this, so those in one document are asked for together.
+  async function thingsOf(written: readonly WrittenCallout[]): Promise<Described> {
+    const found: (Selectors | null)[] = written.map(() => null);
+    const inFrames = Map.groupBy(written.entries(), ([, { frame }]) => frame);
+    await Promise.all(
+      [...inFrames].map(async ([frame, all]) => {
+        const selectors = all.map(([, one]) => selectorsIn(one));
+        const lookup = { frame, patience: patienceMilliseconds };
+        const described = await window.thingsAt(selectors, lookup);
+        all.forEach(([index], place) => {
+          found[index] = described[place] ?? null;
+        });
+      }),
+    );
+    return found;
   }
   async function explainOn(written: readonly WrittenCallout[], wanted?: string): Promise<Response> {
     const isShown = wanted === undefined || window.isAt(wanted);
@@ -259,27 +277,28 @@ function handlerOf({ agent, settings, window, ended }: Parts): Handle {
     if (page === undefined) {
       return refusal("No page is open. Open it first, or name it with --page.", ["comments"]);
     }
-    const framed = await withFrames(written, isShown);
+    const framed = await framesOf(written, isShown);
     if ("unknownFrame" in framed) {
       return refusal(
         `The page that is shown has no frame "${framed.unknownFrame}". A callout in a frame needs its page open. Nothing was stored.`,
         ["open", withoutSecrets(page)],
       );
     }
-    const callouts = await agent.explain(withoutSecrets(page), framed.given);
-    const targets = callouts.map(({ target: [{ id }] }) => id);
-    const patience = AbortSignal.timeout(isShown ? patienceMilliseconds : 0);
-    const places = await agent.placesOf(targets, patience);
+    const found = isShown ? await thingsOf(written) : [];
+    const given = written.map((one, index): NewCallout => {
+      const { selector: _path, quote: _quote, frame: _frame, ...said } = one;
+      const within = framed.frames[index];
+      // Why: the page can change before the person looks, and then only its own description still fits.
+      return { ...said, selectors: found[index] ?? selectorsIn(one), ...(within && { within }) };
+    });
+    await agent.explain(withoutSecrets(page), given);
     const told = written.map(({ selector, quote, recommendation }, index) => ({
       callout: letterOf(index),
       kind: recommendation ? "recommendation" : "note",
       ...(selector !== undefined && { selector }),
       ...(quote !== undefined && { quote }),
     }));
-    const missing = told.filter((_, index) => {
-      const place = places[targets[index] ?? ""];
-      return isShown && (place === undefined || place === "gone");
-    });
+    const missing = isShown ? told.filter((_, index) => found[index] === null) : [];
     const { tell } = await now();
     return done(
       {
@@ -375,10 +394,6 @@ function explain({ reason, about }: Refused, keyOf: (comment: string) => string)
       return refusal(`Say why for comment ${keyOf(about)}. Nothing was stored.`);
     case "comment-unknown":
       return refusal(`Comment ${keyOf(about)} was not sent yet. Nothing was stored.`, ["listen"]);
-    case "not-proven":
-      return refusal(
-        `Callout ${about} has a verdict without proof. ${aboutVerdict.join(" ")} Leaving out the verdict of a judgment does not make it a note. Nothing was stored.`,
-      );
     case "nothing-said":
     case "too-long":
       return refusal(`${reason}: ${about}`);

@@ -44,9 +44,10 @@ export const sent = (number: number, ...items: Some<Comment | Reply>): Fact => (
   type: "sent",
   batch: { ...newBatch(items, at(number)), id: id(number) },
 });
+export const savePath: NewCallout["selectors"] = [{ type: "CssSelector", value: "#save" }];
 /** With a measurement, so that it may be shown. */
 export const claim = (words: string, more: Partial<NewCallout> = {}): NewCallout => ({
-  selector: "#save",
+  selectors: savePath,
   words,
   recommendation: {
     verdict: "Make it larger.",

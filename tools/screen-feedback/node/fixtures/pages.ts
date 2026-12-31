@@ -90,6 +90,18 @@ const rows = Array.from(
 const bays = `<!doctype html><title>Bays</title>${look}<h1>Bays</h1>
 <div id="list" style="width: 300px; height: 420px; overflow: auto; margin-left: 260px; border: 1px solid"><table style="width: 100%">${rows.join("")}</table></div>`;
 
+// Why: a list that a script draws has new elements each time, and an entry says only by its words which one it is.
+const list = `<!doctype html><title>List</title>${look}<style>.entry { width: 300px; margin: 20px }</style><main></main>
+<script>
+  function draw() {
+    const names = (sessionStorage.getItem("names") ?? "Alpha,Beta,Gamma").split(",");
+    document.querySelector("main").innerHTML =
+      names.map((name) => '<div class="entry">' + name + " <button>Open</button></div>").join("");
+  }
+  draw();
+  addEventListener("names", draw);
+</script>`;
+
 const pages: Readonly<Record<string, string>> = {
   "/page": page,
   "/prototype": prototype,
@@ -98,6 +110,7 @@ const pages: Readonly<Record<string, string>> = {
   "/dialog": dialog,
   "/designs": designs,
   "/bays": bays,
+  "/list": list,
   "/long": long,
   "/touched": touched,
   "/trap": trap,

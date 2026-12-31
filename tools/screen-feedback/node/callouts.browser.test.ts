@@ -1,82 +1,17 @@
 import assert from "node:assert/strict";
 import { suite, test } from "node:test";
 
-import { findNewestChromium } from "@melodic-software/browser-launcher/newest-chromium.ts";
-import type { Page } from "playwright-core";
-
-import type { NewEvidence } from "../core/callout.ts";
 import type { Box } from "../core/contracts.ts";
-import { type Loop, openLoop } from "./fixtures/loop.ts";
-import { type Person, personAt } from "./fixtures/person.ts";
+import {
+  about,
+  inBrowser,
+  isApart,
+  measured,
+  namesOf,
+  seen,
+  stageAt,
+} from "./fixtures/callouts.ts";
 import { valueAtLast } from "./fixtures/value-at-last.ts";
-import type { WrittenCallout } from "./read-callouts.ts";
-
-const inBrowser = {
-  skip: findNewestChromium() ? false : "Run: npx playwright-core install chromium",
-  timeout: 30_000,
-};
-const measured: NewEvidence = { label: "Measurement", words: "24 px high", links: [] };
-const about = (selector: string, words = `About ${selector}`): WrittenCallout => ({
-  selector,
-  words,
-  recommendation: { verdict: "Change it", evidence: [measured] },
-});
-
-interface Seen {
-  readonly cards: readonly (Box & { readonly name: string })[];
-  readonly badges: readonly (Box & { readonly name: string })[];
-  readonly panel: Box;
-  readonly count: string;
-}
-const seen = (person: Person): Promise<Seen> =>
-  person.look((root) => {
-    const boxOf = (element: Element | null) => {
-      const { x, y, width, height } = element?.getBoundingClientRect() ?? new DOMRect();
-      return { x, y, width, height };
-    };
-    const shown = (selector: string) =>
-      [...root.querySelectorAll(selector)]
-        .filter((one) => one.checkVisibility({ visibilityProperty: true }))
-        .map((one) => ({
-          name: (one.querySelector(".callout-letter") ?? one).textContent ?? "",
-          ...boxOf(one),
-        }));
-    const more = root.querySelector<HTMLElement>(".callouts-more");
-    return {
-      cards: shown(".callout"),
-      badges: shown(".callout-badge"),
-      panel: boxOf(root.querySelector(".desk")),
-      count: more?.checkVisibility() ? (more.textContent ?? "") : "",
-    };
-  });
-const namesOf = (all: readonly { readonly name: string }[]): string =>
-  all
-    .map(({ name }) => name)
-    .toSorted()
-    .join("");
-const isApart = (one: Box, other: Box): boolean =>
-  one.x + one.width <= other.x ||
-  other.x + other.width <= one.x ||
-  one.y + one.height <= other.y ||
-  other.y + other.height <= one.y;
-
-interface Stage extends Loop {
-  readonly page: Page;
-  readonly person: Person;
-  explain(...callouts: readonly WrittenCallout[]): Promise<Awaited<ReturnType<Loop["ask"]>>>;
-}
-async function stageAt(
-  cleanUp: AsyncDisposableStack,
-  path: string,
-  size = { width: 1280, height: 720 },
-): Promise<Stage> {
-  const loop = await openLoop(cleanUp);
-  const page = await loop.open(path);
-  await page.setViewportSize(size);
-  const explain = (...callouts: readonly WrittenCallout[]) =>
-    loop.ask({ word: "explain", callouts });
-  return { ...loop, page, person: await personAt(page), explain };
-}
 
 suite("callouts", { concurrency: 4 }, () => {
   test(
@@ -132,7 +67,7 @@ suite("callouts", { concurrency: 4 }, () => {
   );
 
   test(
-    "the answer names kinds and what is missing, in a frame too, and a verdict without proof is refused",
+    "the answer names kinds and what is missing, in a frame too, and nothing is stored of a list with a mistake",
     inBrowser,
     async () => {
       await using cleanUp = new AsyncDisposableStack();
@@ -149,10 +84,10 @@ suite("callouts", { concurrency: 4 }, () => {
       assert.deepEqual(explained[3], { callout: "D", kind: "note", quote: "Two designs" });
       await person.sees("Too small\n\nChange it");
       await person.sees("Note\n\nWhich one?");
-      const unproven = JSON.stringify([{ selector: "h1", words: "Long", verdict: "Shorten it" }]);
-      const refused = await run(["explain", "-"], { input: unproven });
-      assert.equal(refused.exitCode, 1);
-      assert.match(refused.answer.refused, /Callout A has a verdict without proof/);
+      const mistaken = JSON.stringify([{ selector: "h1", words: "Long", evidence: [measured] }]);
+      const refused = await run(["explain", "-"], { input: mistaken });
+      assert.equal(refused.exitCode, 2);
+      assert.match(refused.answer.refused, /Callout A has evidence, but no "verdict"/);
       const noFrame = JSON.stringify([{ selector: "h1", words: "Which one?", frame: "#none" }]);
       assert.match(
         (await run(["explain", "-"], { input: noFrame })).answer.refused,
@@ -174,7 +109,7 @@ suite("callouts", { concurrency: 4 }, () => {
         evidence: [measured, { label: "Sources", words: "Both say 44 px.", links }],
       },
     });
-    await person.sees("Too small.\nA finger needs more.\n\nMake it 44 px high.");
+    await person.sees("Too small.\nA finger needs more.\n\nMake it 44 px high.\n\nSources: 2");
     await person.seesNoLonger("24 px high");
     const pressLabel = async (label: string): Promise<void> => {
       const at = await person.look(
@@ -195,6 +130,9 @@ suite("callouts", { concurrency: 4 }, () => {
     assert.deepEqual(found, ["https://one.example/", "https://two.example/"]);
     await pressLabel("Sources");
     await person.seesNoLonger("Both say 44 px.");
+    const bare = { verdict: "Move it.", evidence: [] };
+    await explain({ selector: "#save", words: "Too low", recommendation: bare });
+    await person.sees("Too low\n\nMove it.\n\nNo evidence given");
   });
 
   test(
@@ -449,4 +387,265 @@ suite("callouts", { concurrency: 4 }, () => {
       assert.equal((await ask({ word: "comments" })).comments[0].words, "To all");
     },
   );
+
+  test("no card lies on what can be read or used, whatever it is", inBrowser, async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const { page, person, explain } = await stageAt(cleanUp, "/next");
+    await person.press("Fold");
+    const near: Box = { x: 620, y: 120, width: 260, height: 190 };
+    const at = "position: absolute; left: 620px; top: 120px; width: 260px; height: 190px";
+    const key = `<button style="${at}">Delete</button>`;
+    const things = {
+      nothing: "",
+      image: `<img alt="" style="${at}" src="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg'/>">`,
+      canvas: `<canvas style="${at}"></canvas>`,
+      frame: `<iframe style="${at}"></iframe>`,
+      slider: `<div role="slider" style="${at}"></div>`,
+      field: `<div contenteditable style="${at}"></div>`,
+      focusable: `<div tabindex="0" style="${at}"></div>`,
+      component: `<div><template shadowrootmode="open">${key}</template></div>`,
+      "closed component": `<my-key style="${at}"><template shadowrootmode="closed">${key}</template></my-key>`,
+      "words in a main part that a script can focus": `<main tabindex="-1"><p style="${at}">${"Words to read. ".repeat(20)}</p></main>`,
+      "a text that goes on below the window": `<p style="${at}; height: auto">${"Words to read. ".repeat(400)}</p>`,
+    };
+    for (const [name, html] of Object.entries(things)) {
+      await page.evaluate((inside) => {
+        document.querySelector<HTMLElement>("#save")?.style.setProperty("translate", "460px 90px");
+        const holder = document.querySelector("#near") ?? document.createElement("div");
+        holder.id = "near";
+        holder.setHTMLUnsafe(inside);
+        document.body.append(holder);
+      }, html);
+      await explain(about("#save", `Beside ${name}`));
+      await person.sees(`Beside ${name}`);
+      const isFree = async () => (await seen(person)).cards.every((card) => isApart(card, near));
+      const wanted = name !== "nothing";
+      assert.equal(await valueAtLast(isFree, wanted), wanted, name);
+    }
+  });
+
+  test("the keys of a page stay free however it has scrolled or changed", inBrowser, async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const { page, person, explain } = await stageAt(cleanUp, "/next");
+    await person.press("Fold");
+    const coveredKeys = () =>
+      page.evaluate(() =>
+        [...document.querySelectorAll("button")]
+          .filter((key) => {
+            const { x, y, width, height } = key.getBoundingClientRect();
+            const top = document.elementFromPoint(x + width / 2, y + height / 2);
+            return top?.matches("[data-screen-feedback]");
+          })
+          .map(({ textContent }) => textContent),
+      );
+    const show = (html: string) =>
+      page.evaluate((inside) => {
+        document.querySelector("#content")?.remove();
+        const content = document.createElement("div");
+        content.id = "content";
+        content.innerHTML = inside;
+        document.body.replaceChildren(content);
+        scrollTo(0, 0);
+      }, html);
+    const shownNames = async () => {
+      const { cards, badges } = await seen(person);
+      return namesOf([...cards, ...badges]);
+    };
+    const rows = Array.from({ length: 60 }, (_, row) => {
+      const keys = ["First", "Second", "Third", "Fourth", "Fifth", "Sixth"];
+      const ones = keys.map((name) => `<button id="${name}${row}">${name} ${row}</button>`);
+      return `<p style="margin: 6px 0; white-space: nowrap">${ones.join(" ")}</p>`;
+    }).join("");
+    await show(`<style>html, body { height: 100%; margin: 0 }</style>${rows}`);
+    await explain(about("#First40"), about("#Second44"));
+    await page.evaluate(() => scrollTo(0, 1700));
+    assert.equal(await valueAtLast(shownNames, "AB"), "AB");
+    assert.deepEqual(await valueAtLast(coveredKeys, []), []);
+
+    const bar = "position: fixed; left: 620px; top: 120px; width: 260px; height: 190px";
+    const save = '<button id="save" style="margin-left: 460px">Save</button>';
+    const space = '<div style="height: 1000px"></div>';
+    await show(`<style>html, body { height: auto; margin: 40px }</style>
+      <section style="height: 300px">Top <nav style="${bar}"><button style="width: 100%; height: 100%">Fixed</button></nav></section>
+      <div style="height: 600px"></div>${save}${space}${space}`);
+    await explain(about("#save", "Beside a bar"));
+    await page.evaluate(() => scrollTo(0, 760));
+    await person.sees("Beside a bar");
+    assert.deepEqual(await valueAtLast(coveredKeys, []), []);
+
+    await show(`${save}${space}`);
+    await explain(about("#save", "Before a menu opens"));
+    await person.sees("Before a menu opens");
+    const [card] = (await seen(person)).cards;
+    assert.ok(card);
+    await page.evaluate(({ x, y }) => {
+      const entry = document.createElement("button");
+      entry.textContent = "Entry";
+      entry.style.cssText = `position: absolute; left: ${x + 40}px; top: ${y + 10}px`;
+      document.body.append(entry);
+    }, card);
+    assert.deepEqual(await valueAtLast(coveredKeys, []), []);
+    await person.sees("Before a menu opens");
+  });
+
+  test(
+    "a callout stays with its thing when the page is drawn anew, and says when that is not sure",
+    inBrowser,
+    async () => {
+      await using cleanUp = new AsyncDisposableStack();
+      const { page, person, explain, ask, site } = await stageAt(cleanUp, "/list");
+      const entryPointedAt = async () => {
+        const height = await person.look((root) => {
+          const drawn = root.querySelector(".callout-line path")?.getAttribute("d") ?? "";
+          return Number(/[\d.]+$/.exec(drawn)?.[0]);
+        });
+        return page.evaluate((y) => {
+          const entries = [...document.querySelectorAll(".entry")];
+          const entry = entries.find((one) => {
+            const { top, bottom } = one.getBoundingClientRect();
+            return y >= top && y <= bottom;
+          });
+          return entry?.firstChild?.textContent?.trim();
+        }, height);
+      };
+      const drawAnew = (names: string) =>
+        page.evaluate((given) => {
+          sessionStorage.setItem("names", given);
+          dispatchEvent(new Event("names"));
+        }, names);
+      await explain(about(".entry:nth-child(2) button", "This one is wrong"));
+      assert.equal(await valueAtLast(entryPointedAt, "Beta"), "Beta");
+      await drawAnew("New,Alpha,Beta,Gamma");
+      await page.waitForFunction(() => document.querySelectorAll(".entry").length === 4);
+      assert.equal(await valueAtLast(entryPointedAt, "Beta"), "Beta", "drawn anew");
+      await drawAnew("Newer,New,Alpha,Beta,Gamma");
+      await page.reload();
+      assert.equal(await valueAtLast(entryPointedAt, "Beta"), "Beta", "loaded again");
+
+      await drawAnew("Alpha,Gamma");
+      await person.press("Callouts out of view: 1");
+      await person.sees("Its place is gone");
+      await person.sees("This one is wrong");
+
+      await drawAnew(Array.from({ length: 40 }, () => "Same").join());
+      await explain(about(".entry:nth-child(2) button", "One of many"));
+      await person.sees("One of many");
+      await page.reload();
+      await person.press("Callouts out of view: 1");
+      await person.sees("Its place is not sure");
+      await person.sees("One of many");
+
+      const position = about(".entry:nth-child(2) button", "Set before");
+      await ask({ word: "open", address: `${site}/next` });
+      await ask({ word: "explain", page: `${site}/list`, callouts: [position] });
+      await ask({ word: "open", address: `${site}/list` });
+      await person.press("Callouts out of view: 1");
+      await person.sees("Its place is not sure");
+      await person.sees("Set before");
+    },
+  );
+
+  test("each callout can be reached and read, also one without a place", inBrowser, async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const { page, person, explain } = await stageAt(cleanUp, "/next");
+    await person.press("Fold");
+    await page.evaluate(() => {
+      const space = '<div style="height: 1800px"></div>';
+      document.body.innerHTML = ["one", "two", "three", "four"]
+        .map((name) => `<button id="${name}">${name}</button>${space}`)
+        .join("");
+    });
+    const { missing } = await explain(
+      ...["#one", "#two", "#three", "#four", "#nowhere"].map((selector) => about(selector)),
+    );
+    assert.deepEqual(missing, [{ callout: "E", kind: "recommendation", selector: "#nowhere" }]);
+    const cardNow = async () => namesOf((await seen(person)).cards);
+    assert.equal(await valueAtLast(cardNow, "A"), "A");
+    let order = "";
+    for (const name of "BCDEABCDE") {
+      await person.press("Callouts out of view");
+      order += (await valueAtLast(async () => (await cardNow()).includes(name), true)) ? name : "-";
+    }
+    assert.equal(order, "BCDEABCDE");
+    await person.sees("Its place is gone");
+    await person.sees("About #nowhere");
+    await explain(about("#nowhere", "The only one"));
+    await person.press("Callouts out of view: 1");
+    await person.sees("The only one");
+    assert.equal((await seen(person)).count, "", "what is read now is not counted");
+    await person.press("Make callout A small");
+    await person.seesNoLonger("The only one");
+    await person.sees("Callouts out of view: 1");
+  });
+
+  test("a long card ends above the panel, also in a smaller window", inBrowser, async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const { page, person, explain } = await stageAt(cleanUp, "/next", { width: 360, height: 740 });
+    await explain(about("#save", "A long sentence that says what is wrong here. ".repeat(40)));
+    await person.press("Callout A");
+    const isWhole = async () => {
+      const { cards, panel } = await seen(person);
+      const height = page.viewportSize()?.height ?? 0;
+      return (
+        cards.length === 1 &&
+        cards.every((card) => {
+          const isInWindow = card.y >= 0 && card.y + card.height <= height;
+          return isInWindow && isApart(card, panel);
+        })
+      );
+    };
+    assert.ok(await valueAtLast(isWhole, true), "at first");
+    await person.press("Fold");
+    assert.ok(await valueAtLast(isWhole, true), "when the panel is small");
+    await page.setViewportSize({ width: 360, height: 440 });
+    assert.ok(await valueAtLast(isWhole, true), "when the window is smaller");
+  });
+
+  test(
+    "the focus stays in the tool when a card goes, and Escape folds one",
+    inBrowser,
+    async () => {
+      await using cleanUp = new AsyncDisposableStack();
+      const { page, person, explain } = await stageAt(cleanUp, "/long");
+      await person.press("Fold");
+      const focused = () =>
+        person.look((root) => {
+          const { activeElement: one } = root;
+          return one?.ariaLabel ?? one?.textContent ?? "the page";
+        });
+      await explain(about("#save"));
+      await person.sees("About #save");
+      await person.press("Make callout A small");
+      await page.keyboard.press("Enter");
+      assert.equal(await valueAtLast(focused, "Comment on callout A"), "Comment on callout A");
+      await page.keyboard.press("Escape");
+      await person.seesNoLonger("About #save");
+      assert.match(await focused(), /^Callout A: About #save/);
+      await page.keyboard.press("Enter");
+      await person.sees("About #save");
+      await explain(about("#save", "Another"));
+      await person.sees("Another");
+      assert.equal(await valueAtLast(focused, "Comment on callout A"), "Comment on callout A");
+      await page.evaluate(() => scrollTo(0, 2000));
+      await person.seesNoLonger("Another");
+      assert.equal(
+        await valueAtLast(focused, "Callouts out of view: 1"),
+        "Callouts out of view: 1",
+      );
+    },
+  );
+
+  test("a note can name a page to read, which does not look like evidence", inBrowser, async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const { person, run } = await stageAt(cleanUp, "/next");
+    const links = [{ name: "Our guide", address: "https://guide.example/keys" }];
+    const note = { selector: "#save", words: "This follows our guide.", links };
+    assert.equal((await run(["explain", "-"], { input: JSON.stringify([note]) })).exitCode, 0);
+    await person.sees("Note\n\nThis follows our guide.\n\nSee also Our guide");
+    const drawn = await person.look((root) => ({
+      evidence: root.querySelectorAll(".evidence").length,
+      address: root.querySelector(".callout a")?.getAttribute("href"),
+    }));
+    assert.deepEqual(drawn, { evidence: 0, address: "https://guide.example/keys" });
+  });
 });

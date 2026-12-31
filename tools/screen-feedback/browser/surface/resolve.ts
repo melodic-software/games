@@ -1,12 +1,14 @@
 import { readSelectors, type Selectors } from "../../core/selectors.ts";
 import type { Point } from "../../core/shapes.ts";
 import {
+  describeWords,
   isHere,
   isInRow,
   mostLettersOfQuote,
   nameInRow,
   picturesOn,
   rowAround,
+  selectorsFor,
 } from "./describe.ts";
 import { type PageText, readPage } from "./page-text.ts";
 import { pictureBox } from "./picture-box.ts";
@@ -35,6 +37,8 @@ export interface Place extends Found {
 export type FindOwn = (source: string, selectors: Selectors) => Place | undefined;
 
 const ownName = /^(?:#|\[data-testid=)[^ >]+$/;
+// Why: such a path names a place, where another thing can stand later. An agent has more ways to write one.
+const byPosition = /:(?:nth|first|last|only)-/;
 // Why: an agent can write a selector that is none.
 function allAt(path: string): Element[] {
   try {
@@ -110,7 +114,7 @@ function findElement({ path = "", quote, name }: Read, read: () => PageText): Fo
       ? found(only, named === only)
       : found(named, true);
   }
-  return found(only, !path.includes(":nth-of-type(") && !(only && isInRow(only)));
+  return found(only, !byPosition.test(path) && !(only && isInRow(only)));
 }
 
 const search = (said: Read, read: () => PageText): Found | undefined =>
@@ -180,12 +184,22 @@ export function openFinder(findOwn: FindOwn = () => undefined) {
       text = undefined;
     },
     // Why: what was marked just now is what stands there, whatever else is like it.
-    learn(selectors: Selectors | undefined): boolean {
+    learn(selectors: Selectors | undefined): void {
       const found = selectors && search(readSelectors(selectors), read);
       if (found) {
         remember(selectors, { ...found, isSure: true });
       }
-      return found !== undefined;
+    },
+    // Why: an agent names what stands there now, and only the page can say how to find that again.
+    describe(selectors: Selectors): Selectors | undefined {
+      const found = search(readSelectors(selectors), read);
+      const described = found?.range
+        ? describeWords(found.range, read())?.selector
+        : found && selectorsFor(found.element, undefined, read());
+      if (found && described) {
+        remember(described, { ...found, isSure: true });
+      }
+      return described;
     },
     // Why: undefined says that it is not in this document, or gone.
     place(source: string, selectors: Selectors | undefined): Place | undefined {
