@@ -1,39 +1,28 @@
-import { type Fault, faultWithNames } from "./mistake.ts";
-import { type NumberRange, rangeInWords, whyEmpty, whyNotInRange } from "./number-range.ts";
+import { fitting, type Setting, type Value } from "@melodic-software/tuning-values/value.ts";
 
-export type Setting = number | boolean | string;
+import type { Fault } from "./mistake.ts";
+import { rangeInWords, whyEmpty, whyNotInRange } from "./number-range.ts";
 
-export interface PageValue extends NumberRange {
-  readonly kind: "number" | "switch" | "choice" | "color";
-  readonly options?: readonly string[];
-}
+export type { Setting };
+export type PageValue = Pick<Value, "kind" | "min" | "max" | "step" | "options">;
 export type PageValues = Readonly<Record<string, PageValue>>;
 
-type Rule = (value: PageValue, setting: Setting) => Fault | undefined;
-
 export const colorInWords = "# and six digits, each 0 to 9 or a to f";
-const isColor = (setting: Setting): boolean => /^#[0-9a-f]{6}$/.test(String(setting));
-const written = (setting: Setting): string => JSON.stringify(setting);
-
-const rules: Readonly<Record<PageValue["kind"], Rule>> = {
-  number(range, setting) {
-    if (typeof setting !== "number") {
-      return { reason: `${written(setting)} is no number.`, allowed: rangeInWords(range) };
-    }
-    return whyEmpty(range) ? undefined : whyNotInRange(range, setting);
-  },
-  switch: (_value, setting) =>
-    typeof setting === "boolean"
-      ? undefined
-      : faultWithNames(`${written(setting)} is neither on nor off.`, ["true", "false"]),
-  choice: ({ options = [] }, setting) =>
-    options.some((option) => option === setting)
-      ? undefined
-      : faultWithNames(`${written(setting)} is no option of this value.`, options),
-  color: (_value, setting) =>
-    isColor(setting)
-      ? undefined
-      : { reason: `${written(setting)} is no color.`, allowed: colorInWords },
+const allowedIn: Readonly<Record<PageValue["kind"], (value: PageValue) => string>> = {
+  number: rangeInWords,
+  switch: () => "true, false",
+  choice: ({ options = [] }) => options.join(", "),
+  color: () => colorInWords,
 };
 
-export const whyUnfit: Rule = (value, setting) => rules[value.kind](value, setting);
+export function whyUnfit(value: PageValue, setting: Setting): Fault | undefined {
+  if (value.kind === "number" && typeof setting === "number") {
+    return whyEmpty(value) ? undefined : whyNotInRange(value, setting);
+  }
+  return fitting(value, setting) === setting
+    ? undefined
+    : {
+        reason: `${JSON.stringify(setting)} does not fit this value.`,
+        allowed: allowedIn[value.kind](value),
+      };
+}
