@@ -93,7 +93,7 @@ ${linesOfSettings}
       The page has a newer version now. The person is asked to load it, or it loads by itself (setting
       "reload"), but never while they write. Needless when the page takes your changes over by itself.
   screen-feedback export --output <new folder>
-      Writes the history, all that was sent and answered. What is not sent yet is not in it.
+      Writes the history, all that was sent and all replies. What is not sent yet is not in it.
   screen-feedback import <folder>
       Adds an exported history to this one. What is known already is not added again.
   screen-feedback clear

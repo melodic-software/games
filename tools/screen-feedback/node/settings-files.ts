@@ -1,5 +1,6 @@
 import {
   existsSync,
+  type FSWatcher,
   mkdirSync,
   readFileSync,
   realpathSync,
@@ -44,6 +45,32 @@ function objectIn(text: string): Given | undefined {
 }
 
 const behindLinks = (path: string): string => (existsSync(path) ? realpathSync(path) : path);
+
+function nearestFolder(path: string): string {
+  const folder = dirname(path);
+  return existsSync(folder) ? folder : nearestFolder(folder);
+}
+function watchFile(path: string, changed: () => void, cleanUp: AsyncDisposableStack): void {
+  let watcher: FSWatcher | undefined;
+  function follow(): void {
+    watcher?.close();
+    const folder = nearestFolder(path);
+    watcher = watch(folder, (_kind, name) => {
+      const isElsewhere = nearestFolder(path) !== folder || name === basename(folder);
+      if (isElsewhere) {
+        follow();
+      }
+      if (isElsewhere || name === basename(path)) {
+        changed();
+      }
+    });
+    if (nearestFolder(path) !== folder) {
+      follow();
+    }
+  }
+  follow();
+  cleanUp.defer(() => watcher?.close());
+}
 
 const waitMilliseconds = 10;
 const mostWaits = 200;
@@ -114,13 +141,7 @@ export function settingsFiles(workingCopy: string): SettingsFiles {
     },
     watch(changed, cleanUp) {
       for (const path of Object.values(paths)) {
-        mkdirSync(dirname(path), { recursive: true });
-        const watcher = watch(dirname(path), (_kind, name) => {
-          if (name === basename(path)) {
-            changed();
-          }
-        });
-        cleanUp.defer(() => watcher.close());
+        watchFile(path, changed, cleanUp);
       }
     },
   };
