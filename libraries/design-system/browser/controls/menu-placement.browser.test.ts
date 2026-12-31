@@ -1,0 +1,246 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+
+import type { Page } from "@melodic-software/browser-fixtures";
+import { inBrowser, openExample } from "#open-example.ts";
+
+interface Opening {
+  readonly larger: number;
+  readonly rows: number;
+  readonly at: readonly [number, number];
+  readonly direction: string;
+  readonly word: string;
+}
+
+/** Opens each menu in turn, and says which openings broke which promise. */
+function faultsOf(page: Page, openings: readonly Opening[]): Promise<string[]> {
+  return page.evaluate(async (all) => {
+    const { cap, make, openMenu, openScreen }: typeof import("../index.ts") = Reflect.get(
+      globalThis,
+      "parts",
+    );
+    const screen = openScreen({ name: "test" });
+    await screen.ready;
+    const faults: string[] = [];
+    const scroller = document.scrollingElement as Element;
+    for (const { larger, rows, at, direction, word } of all) {
+      document.documentElement.dir = direction;
+      screen.host.style.setProperty("--larger", String(larger));
+      const list = Array.from({ length: rows }, (_, place) => ({
+        words: `${word} ${place + 1}`,
+        choose: () => undefined,
+      }));
+      const key = cap({ words: "Place" }, () => openMenu(key, "Places", list));
+      const [x, y] = at;
+      const style = `position: absolute; left: ${x}%; top: ${y}%; translate: ${-x}% ${-y}%`;
+      const place = make("div", { style }, key);
+      screen.add(place);
+      key.click();
+      const menu = screen.root.querySelector(".menu") as HTMLElement;
+      const box = menu.getBoundingClientRect();
+      const free = Math.min(
+        box.left,
+        box.top,
+        scroller.clientWidth - box.right,
+        scroller.clientHeight - box.bottom,
+      );
+      const about = key.getBoundingClientRect();
+      const middle = [about.x + about.width / 2, about.y + about.height / 2] as const;
+      const row = (menu.firstElementChild as HTMLElement).getBoundingClientRect();
+      const half = Math.min(menu.scrollHeight, row.top - box.top + 1.5 * row.height);
+      const broken = [
+        free < 7.99 && `${free} px to an edge`,
+        !key.contains(screen.root.elementFromPoint(...middle)) && "the key is covered",
+        menu.scrollWidth > menu.clientWidth && "the menu scrolls sideways",
+        scroller.scrollWidth > scroller.clientWidth && "the page scrolls sideways",
+        menu.clientHeight < half - 1 && `only ${menu.clientHeight} of ${half} px show`,
+      ].filter(Boolean);
+      if (broken.length > 0) {
+        const about = `text ${larger}, ${rows} rows, key ${x}/${y}, ${direction}, ${word.length}`;
+        faults.push(`${about}: ${broken.join("; ")}`);
+      }
+      key.click();
+      place.remove();
+    }
+    screen.remove();
+    return faults;
+  }, openings);
+}
+
+const places = [
+  [0, 0],
+  [100, 0],
+  [0, 100],
+  [100, 100],
+  [50, 50],
+] as const;
+const openings: readonly Opening[] = [1, 1.6, 2].flatMap((larger) =>
+  [1, 12, 60].flatMap((rows) =>
+    places.flatMap((at) =>
+      ["ltr", "rtl"].flatMap((direction) =>
+        ["Place", "Llanfairpwllgwyngyllgogerychwyrndrobwllllantysiliogogogoch"].map((word) => ({
+          larger,
+          rows,
+          at,
+          direction,
+          word,
+        })),
+      ),
+    ),
+  ),
+);
+
+test(
+  "A menu stays in the window, clear of its key, and never scrolls sideways.",
+  inBrowser,
+  async (t) => {
+    const page = await openExample(t);
+    const faults: string[] = [];
+    for (const [width, height] of [
+      [320, 568],
+      [390, 844],
+      [700, 400],
+      [700, 700],
+      [1280, 800],
+      // Too low for a row and a half above or below a key in the middle.
+      [700, 200],
+    ] as const) {
+      await page.setViewportSize({ width, height });
+      // Why: in so low a window, one row that wraps is taller than the window at large text.
+      const tried = height > 200 ? openings : openings.filter(({ word }) => word === "Place");
+      const found = await faultsOf(page, tried);
+      faults.push(...found.map((fault) => `${width} x ${height}, ${fault}`));
+    }
+    assert.equal(faults.length, 0, `${faults.length} faults:\n${faults.slice(0, 20).join("\n")}`);
+  },
+);
+
+/** A long menu beside a key in the middle of a box that can scroll. */
+async function openInABox(t: Parameters<typeof openExample>[0]): Promise<Page> {
+  const page = await openExample(t);
+  await page.setViewportSize({ width: 700, height: 700 });
+  await page.evaluate(async () => {
+    const { cap, make, openMenu, openScreen }: typeof import("../index.ts") = Reflect.get(
+      globalThis,
+      "parts",
+    );
+    const screen = openScreen({ name: "test" });
+    await screen.ready;
+    const chosen: string[] = [];
+    Object.assign(globalThis, { chosen });
+    const rows = Array.from({ length: 60 }, (_, at) => ({
+      words: `Place ${at + 1}`,
+      choose: () => chosen.push(`Place ${at + 1}`),
+    }));
+    const key = cap({ words: "Open places" }, () => openMenu(key, "Places", rows));
+    const tall = make("div", { style: "height: 900px; padding: 320px 300px" }, key);
+    const style = "height: 700px; overflow: auto; pointer-events: auto";
+    screen.add(make("div", { class: "box", style }, tall));
+  });
+  return page;
+}
+
+const chosenOn = (page: Page): Promise<string[]> =>
+  page.evaluate(() => Reflect.get(globalThis, "chosen"));
+
+test(
+  "A second click, a double click and a double tap on the key choose nothing.",
+  inBrowser,
+  async (t) => {
+    const page = await openInABox(t);
+    const key = page.getByRole("button", { name: "Open places" });
+    const menu = page.getByRole("menu");
+    const box = await key.boundingBox();
+    assert.ok(box);
+    const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+
+    await page.mouse.click(x, y);
+    await menu.waitFor();
+    await page.mouse.click(x, y);
+    await menu.waitFor({ state: "detached" });
+
+    await page.mouse.dblclick(x, y);
+    await menu.waitFor({ state: "detached" });
+
+    const session = await page.context().newCDPSession(page);
+    await session.send("Emulation.setTouchEmulationEnabled", { enabled: true });
+    for (let tap = 0; tap < 2; tap += 1) {
+      await session.send("Input.dispatchTouchEvent", {
+        type: "touchStart",
+        touchPoints: [{ x, y }],
+      });
+      await session.send("Input.dispatchTouchEvent", {
+        type: "touchEnd",
+        touchPoints: [],
+      });
+    }
+    await menu.waitFor({ state: "detached" });
+
+    assert.deepEqual(await chosenOn(page), []);
+  },
+);
+
+test("A menu closes when its key moves or the window changes size.", inBrowser, async (t) => {
+  const page = await openInABox(t);
+  const key = page.getByRole("button", { name: "Open places" });
+  const menu = page.getByRole("menu");
+  const focused = (): Promise<string | null | undefined> =>
+    page.evaluate(
+      () => document.querySelector('[data-screen="test"]')?.shadowRoot?.activeElement?.textContent,
+    );
+
+  await key.click();
+  // The list itself scrolls, also past its end, and the key stays where it is.
+  await menu.evaluate((node) => node.scrollTo(0, node.scrollHeight));
+  await menu.hover();
+  await page.mouse.wheel(0, 500);
+  await page.waitForTimeout(100);
+  assert.equal(await menu.count(), 1);
+
+  await page.locator(".box").evaluate((node) => node.scrollBy(0, 100));
+  await menu.waitFor({ state: "detached" });
+  assert.equal(await focused(), "Open places");
+
+  await key.click();
+  // A resize that changes nothing leaves the menu open.
+  await page.evaluate(() => dispatchEvent(new Event("resize")));
+  assert.equal(await menu.count(), 1);
+  await page.setViewportSize({ width: 600, height: 700 });
+  await menu.waitFor({ state: "detached" });
+  assert.equal(await key.getAttribute("aria-expanded"), "false");
+});
+
+test("The keyboard walks a long menu, and sees the row it is on.", inBrowser, async (t) => {
+  const page = await openInABox(t);
+  const key = page.getByRole("button", { name: "Open places" });
+  const menu = page.getByRole("menu");
+  const onRow = (): Promise<readonly [string, boolean]> =>
+    menu.evaluate((node) => {
+      const row = (node.getRootNode() as ShadowRoot).activeElement as HTMLElement;
+      const [outer, inner] = [node.getBoundingClientRect(), row.getBoundingClientRect()];
+      const isSeen = inner.top >= outer.top - 1 && inner.bottom <= outer.bottom + 1;
+      return [row.textContent ?? "", isSeen] as const;
+    });
+
+  await key.press("Enter");
+  assert.deepEqual(await onRow(), ["Place 1", true]);
+  await page.keyboard.press("ArrowUp");
+  assert.deepEqual(await onRow(), ["Place 60", true]);
+  await page.keyboard.press("ArrowDown");
+  assert.deepEqual(await onRow(), ["Place 1", true]);
+  // Home and End move the list, as the browser does, and leave the keyboard on its row.
+  await page.keyboard.press("End");
+  await page.waitForFunction(() => {
+    const list = document.querySelector('[data-screen="test"]')?.shadowRoot?.querySelector(".menu");
+    return list && list.scrollTop + list.clientHeight >= list.scrollHeight - 1;
+  });
+  await page.keyboard.press("Home");
+  await page.waitForFunction(
+    () =>
+      document.querySelector('[data-screen="test"]')?.shadowRoot?.querySelector(".menu")
+        ?.scrollTop === 0,
+  );
+  await page.keyboard.press("Escape");
+  await menu.waitFor({ state: "detached" });
+  assert.equal(await key.evaluate((node) => node.matches(":focus")), true);
+});

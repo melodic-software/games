@@ -302,10 +302,10 @@ kbd {
 .menu {
   position: fixed;
   z-index: 40;
-  min-width: min(calc(16 * var(--u)), 100vw - 16px);
-  max-width: calc(100vw - 16px);
-  max-height: 60vh;
+  min-width: min(calc(16 * var(--u)), 100% - 16px);
+  max-width: calc(100% - 16px);
   overflow: auto;
+  overscroll-behavior: contain;
   padding: var(--space-near);
 }
 .menu-row {
@@ -318,6 +318,9 @@ kbd {
   padding: 0 var(--space);
   border-radius: var(--round);
   font-weight: 620;
+  /* Why: a row that wraps stays low enough for a row and a half to show on a phone. */
+  line-height: 1.2;
+  overflow-wrap: anywhere;
 }
 .menu-row:hover,
 .menu-row:focus-visible {
