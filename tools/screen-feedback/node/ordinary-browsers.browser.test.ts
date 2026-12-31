@@ -700,12 +700,12 @@ for (const kind of kinds) {
 
     test("a mistake in the tag is an error on the page, and no tool", here, async () => {
       await using cleanUp = new AsyncDisposableStack();
-      const wrong = goodTag.replace("data-issue-number", "data-number");
+      const wrong = goodTag.replace("data-issue-number", "data-target");
       const { url } = await serveHosted(cleanUp, wrong);
       const page = await (await newProfile(kind, cleanUp)).newPage();
       const error = page.waitForEvent("pageerror");
       await page.goto(`${url}/page`);
-      assert.match((await error).message, /no setting "issue"/);
+      assert.match((await error).message, /no setting "target"/);
       assert.equal(await page.locator("[data-screen-feedback]").count(), 0);
     });
   });
