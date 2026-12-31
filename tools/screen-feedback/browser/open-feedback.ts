@@ -261,7 +261,8 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
     const comments = knownComments({ state, ...others });
     const shown = { ...others, state, comments, places, isDisconnected };
     view = { ...shown, ...(active !== undefined && !isDisconnected && { tool: active }) };
-    const isPaused = view.settings.now.pause && isBusy(view);
+    const isWritingHere = desk?.drafts.now() !== undefined;
+    const isPaused = view.settings.now.pause && isBusy(view, isWritingHere);
     adapter.pause(isPaused);
     holdMotion(isPaused, isFirst);
     theme?.set(view.settings.now);
@@ -433,5 +434,5 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
   }
 }
 
-const isBusy = ({ tool: active, writing, isDisconnected }: View): boolean =>
-  !isDisconnected && (active !== undefined || writing !== undefined);
+const isBusy = ({ tool: active, writing, isDisconnected }: View, isWritingHere: boolean): boolean =>
+  !isDisconnected && (active !== undefined || writing !== undefined || isWritingHere);
