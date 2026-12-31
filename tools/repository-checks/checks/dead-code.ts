@@ -42,7 +42,7 @@ export async function checkDeadCode(
     report.refuse(
       "Dead code",
       `is what knip found:\n${output.trim()}`,
-      "Delete what nothing uses. If something does use it, name that entry in knip.json. If it names files that a build makes, build first",
+      "Delete what nothing uses. If something does use it, name that entry in knip.json.",
     );
   } else if (status !== 0) {
     report.refuse(
