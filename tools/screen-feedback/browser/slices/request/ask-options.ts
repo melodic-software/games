@@ -63,16 +63,20 @@ function asInputs({ ask, choose, help }: GroupGiven, look: Look): Group {
     make("input", {
       type: ask.kind === "one" ? "radio" : "checkbox",
       name: `request-${ask.id}`,
+      class: "unseen",
       onchange: () => choose(option),
     }),
   );
+  const focusWithoutRing = (index: number) => () =>
+    inputs[index]?.focus({ preventScroll: true, focusVisible: false });
   const drawn = ask.of.map((option, index) => {
     const why = whyOf(ask, option);
+    const face = { title: help(option, index), onpointerup: focusWithoutRing(index) };
     const star = why ? icon("best") : undefined;
     return look === "list"
       ? make(
           "label",
-          { class: "option", title: help(option, index) },
+          { class: "option", ...face },
           inputs[index],
           make("kbd", {}, String(index + 1)),
           make(
@@ -85,7 +89,7 @@ function asInputs({ ask, choose, help }: GroupGiven, look: Look): Group {
         )
       : make(
           "label",
-          { class: "cap small", title: help(option, index) },
+          { class: "cap small", ...face },
           inputs[index],
           star,
           make("span", { class: "cap-words" }, option.words),

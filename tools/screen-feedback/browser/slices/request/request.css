@@ -169,18 +169,6 @@
 .suggested .icon-best {
   margin-right: 0.35em;
 }
-.request :is(.choices, .options) label {
-  position: relative;
-}
-.request :is(.choices, .options) input {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  margin: 0;
-  opacity: 0;
-  cursor: pointer;
-}
 .request-foot {
   position: sticky;
   bottom: calc(-1 * var(--space));
