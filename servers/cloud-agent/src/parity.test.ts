@@ -222,16 +222,23 @@ describe("refusals over MCP and the CLI", () => {
 
 describe("accepted starts over MCP and the CLI", () => {
   const starts = [
-    { tool: "start_readonly_cloud_run", command: "start-readonly", mode: "readonly" },
-    { tool: "start_draft_pr_cloud_run", command: "start-draft-pr", mode: "draft-pr" },
+    { tool: "start_readonly_cloud_run", argv: ["start-readonly"], mode: "readonly" },
+    {
+      tool: "start_readonly_cloud_run",
+      argv: ["start-readonly", "--branch", "feature/review-me"],
+      mode: "readonly",
+      branch: "feature/review-me",
+    },
+    { tool: "start_draft_pr_cloud_run", argv: ["start-draft-pr"], mode: "draft-pr" },
   ];
-  for (const { tool, command, mode } of starts) {
-    it(`sends the same inputs and returns the run for ${command}`, async () => {
+  for (const { tool, argv, mode, branch } of starts) {
+    const name = argv.join(" ");
+    it(`sends the same inputs and returns the run for ${name}`, async () => {
       const scenario: Scenario = {
-        name: command,
+        name,
         tool,
-        input: { ...START_INPUT, contextRepos: [TEST_CONTEXT_REPOSITORY] },
-        argv: [command, ...START_ARGV, "--context-repo", TEST_CONTEXT_REPOSITORY],
+        input: { ...START_INPUT, contextRepos: [TEST_CONTEXT_REPOSITORY], branch },
+        argv: [...argv, ...START_ARGV, "--context-repo", TEST_CONTEXT_REPOSITORY],
         expected: [],
       };
       const overMcp = await callOverMcp(scenario);
@@ -239,10 +246,31 @@ describe("accepted starts over MCP and the CLI", () => {
       assert.deepEqual(overCli, overMcp);
       assert.equal(overCli.failed, false);
       assert.deepEqual(overCli.answer, STARTED_RUN);
+      const branchInput = branch === undefined ? "" : `"base_branch":"${branch}",`;
       assert.equal(
         overCli.calls.at(-1),
-        `gh.dispatch:${TEST_REPOSITORY}:${TEST_WORKFLOW}@${TEST_REF}:{"task_instructions":"${START_INPUT.task}","context_repos":"${TEST_CONTEXT_REPOSITORY}","context_repo_ids":"1001","mode":"${mode}"}`,
+        `gh.dispatch:${TEST_REPOSITORY}:${TEST_WORKFLOW}@${TEST_REF}:{"task_instructions":"${START_INPUT.task}",${branchInput}"context_repos":"${TEST_CONTEXT_REPOSITORY}","context_repo_ids":"1001","mode":"${mode}"}`,
       );
     });
   }
+
+  it("refuses --branch for start-draft-pr before any request", async () => {
+    const github = createFakeGitHub();
+    const facts = createFactsExec();
+    let stderr = "";
+    const exitCode = await runCli(["start-draft-pr", ...START_ARGV, "--branch", "feature/x"], {
+      config: CONFIG,
+      github: github.port,
+      exec: facts.exec,
+      io: {
+        stdout: () => {},
+        stderr: (text) => {
+          stderr += text;
+        },
+      },
+    });
+    assert.equal(exitCode, 2);
+    assert.match(JSON.parse(stderr).error, /Unknown flag "--branch"/);
+    assert.deepEqual([github.calls, facts.calls], [[], []]);
+  });
 });

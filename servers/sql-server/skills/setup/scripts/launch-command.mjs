@@ -1,6 +1,6 @@
 import { isAbsolute } from "node:path";
 
-import { createSqlServerDescriptor, DEFAULT_ENTRY_PATH } from "#src/descriptor.mjs";
+import { createSqlServerDescriptor, DEFAULT_ENTRY_PATH } from "#dist/descriptor.js";
 
 const ENV_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
 const BASH_BARE = /^[A-Za-z0-9_@%+=:,./-]+$/;

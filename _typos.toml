@@ -13,7 +13,7 @@ extend-ignore-re = ['\bBA\b']
 # Windows ACL helper passes whoami its /fo output-format flag:
 # https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/whoami
 [type.windows-acl-whoami]
-extend-glob = ["windows-acl.mjs"]
+extend-glob = ["windows-acl.ts"]
 extend-ignore-re = ['"/fo"', "'/fo'"]
 
 [files]

@@ -3,13 +3,13 @@ import { EventEmitter } from "node:events";
 import { PassThrough } from "node:stream";
 import { describe, it } from "node:test";
 
-import { createFakeClock } from "#src/adapters/clock/fake.mjs";
+import { createFakeClock } from "#src/adapters/clock/fake.ts";
 import {
   createCommandSecretProvider,
   SECRET_COMMAND_CODES,
   SecretCommandError,
   SOFT_EXIT_CODE,
-} from "#src/adapters/secret/command.mjs";
+} from "#src/adapters/secret/command.ts";
 
 const SENTINEL = 'sentinel-7c-9f31d2a8"\\e';
 const ARG_SENTINEL = "sentinel-7c-argv-55e0";

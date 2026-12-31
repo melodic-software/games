@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { writeBatch, writeBatchWithBeforeImage } from "#src/features/write/sql.mjs";
+import { writeBatch, writeBatchWithBeforeImage } from "#src/features/write/sql.ts";
 
 const LINKED_SERVER_GUARD = [
   "IF EXISTS (SELECT 1 FROM sys.servers WHERE server_id <> 0)",

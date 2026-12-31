@@ -7,9 +7,9 @@ import { parseArgs } from "node:util";
 
 import { createRegistrar, RegistrarError } from "@melodic-software/harness-registrar";
 
-import { loadConfig, projectDirOf, resolveStateDir } from "#src/adapters/config/file.mjs";
-import { ConfigError } from "#src/kernel/config/model.mjs";
-import { approvalOptOutProblems } from "#src/kernel/config/registration.mjs";
+import { loadConfig, projectDirOf, resolveStateDir } from "#dist/adapters/config/file.js";
+import { ConfigError } from "#dist/kernel/config/model.js";
+import { approvalOptOutProblems } from "#dist/kernel/config/registration.js";
 
 import { formatRegistrationPlan, registrationDescriptor } from "./launch-command.mjs";
 

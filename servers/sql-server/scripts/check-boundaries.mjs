@@ -8,7 +8,7 @@ import vm from "node:vm";
 const root = resolve(process.argv[2] ?? fileURLToPath(new URL("../src/", import.meta.url)));
 const packageRoot = resolve(root, "..");
 const srcPrefix = `${basename(root)}/`;
-const SETUP_IMPORTS = new Set(["mcp/launch-args.mjs", "launch.mjs", "descriptor.mjs"]);
+const SETUP_IMPORTS = new Set(["mcp/launch-args.ts", "launch.ts", "descriptor.ts"]);
 const WORKSPACE_PACKAGE = /^@melodic-software\//;
 
 if (typeof vm.SourceTextModule !== "function") {
@@ -18,15 +18,21 @@ if (typeof vm.SourceTextModule !== "function") {
   process.exit(2);
 }
 
-const PURE = [/^kernel\/(policy|config|ports)\//, /^features\/[^/]+\/(statement|signature)\.mjs$/];
+const PURE = [
+  /^kernel\/(policy|config|ports)\//,
+  /^features\/[^/]+\/(statement|signature)(?:-[^/]+)?\.ts$/,
+];
 const isPure = (file) => PURE.some((pattern) => pattern.test(file));
 
 function layerOf(file) {
   if (/^skills\/[^/]+\/scripts\/[^/]+\.mjs$/.test(file)) {
     return "setup";
   }
-  if (file === "main.mjs" || file === "launch.mjs" || file === "descriptor.mjs") {
-    return file.slice(0, -4);
+  if (file === "main.ts" || file.startsWith("main/")) {
+    return "main";
+  }
+  if (file === "launch.ts" || file === "descriptor.ts") {
+    return file.slice(0, -3);
   }
   const [top, slice] = file.split("/");
   if (top === "features") {
@@ -60,13 +66,13 @@ const ENTRY_RULES = {
   main: { allows: () => true },
   descriptor: {
     allows: (target) => ["kernel", "mcp"].includes(target),
-    reason: "descriptor.mjs imports only kernel, mcp or workspace packages",
+    reason: "descriptor.ts imports only kernel, mcp or workspace packages",
   },
   setup: {
     allows: (target, to) =>
       ["setup", "kernel", "adapters"].includes(target) || SETUP_IMPORTS.has(to),
     reason:
-      "a setup script imports only the kernel, the adapters, mcp/launch-args.mjs, descriptor.mjs and launch.mjs",
+      "a setup script imports only the kernel, the adapters, mcp/launch-args.ts, descriptor.ts and launch.ts",
   },
 };
 
@@ -81,12 +87,12 @@ function edgeViolation(from, to) {
     return "only a setup script imports a setup script";
   }
   if (source === "launch") {
-    return target === "main" ? undefined : "launch.mjs imports only main.mjs";
+    return target === "main" ? undefined : "launch.ts imports only main.ts";
   }
   if (target === "adapters") {
     return source === "adapters" && portOf(from) === portOf(to)
       ? undefined
-      : "only main.mjs imports an adapter";
+      : "only main.ts imports an adapter";
   }
   return innerLayerViolation(source, target);
 }
@@ -142,6 +148,9 @@ for (const file of files) {
     ([, , specifier]) => ({ specifier }),
   );
   const imports = [...moduleRequests, ...dynamic].map(({ specifier }) => {
+    if (specifier.startsWith("#dist/")) {
+      return { specifier, file: specifier.slice("#dist/".length).replace(/\.js$/, ".ts") };
+    }
     if (specifier.startsWith("#src/")) {
       return { specifier, file: specifier.slice("#src/".length) };
     }
@@ -153,10 +162,16 @@ for (const file of files) {
   modules.set(file, { text, imports });
   if (layerOf(file) === "unplaced") {
     violations.push(
-      `${file}: sits outside main.mjs, launch.mjs, descriptor.mjs, mcp/, kernel/, features/ and adapters/`,
+      `${file}: sits outside main.ts, main/, launch.ts, descriptor.ts, mcp/, kernel/, features/ and adapters/`,
     );
   }
   for (const { specifier, file: target, kind } of imports) {
+    if (layerOf(file) === "setup" && specifier.startsWith("#src/")) {
+      violations.push(
+        `${file} imports ${specifier}: a setup script imports compiled #dist/*.js, not #src/*`,
+      );
+      continue;
+    }
     const reason = target
       ? edgeViolation(file, target)
       : kind === "package"

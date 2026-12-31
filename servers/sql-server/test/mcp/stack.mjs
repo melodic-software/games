@@ -1,14 +1,14 @@
 import { PassThrough } from "node:stream";
 
-import { createFakeAuditSink } from "../../src/adapters/audit/fake.mjs";
-import { systemClock } from "../../src/adapters/clock/system.mjs";
-import { createFakeDriver } from "../../src/adapters/driver/fake.mjs";
-import { principalKey } from "../../src/kernel/config/merge.mjs";
-import { bindRegistration } from "../../src/kernel/config/registration.mjs";
-import { createPoolRegistry, poolKey } from "../../src/kernel/session/pool-registry.mjs";
-import { formatEvent } from "../../src/kernel/session/session.mjs";
-import { createServer, createTediousExecutor } from "../../src/main.mjs";
-import { serveStdio } from "../../src/mcp/server.mjs";
+import { createFakeAuditSink } from "../../src/adapters/audit/fake.ts";
+import { systemClock } from "../../src/adapters/clock/system.ts";
+import { createFakeDriver } from "../../src/adapters/driver/fake.ts";
+import { principalKey } from "../../src/kernel/config/merge.ts";
+import { bindRegistration } from "../../src/kernel/config/registration.ts";
+import { createPoolRegistry, poolKey } from "../../src/kernel/session/pool-registry.ts";
+import { formatEvent } from "../../src/kernel/session/session.ts";
+import { createServer, createTediousExecutor } from "../../src/main.ts";
+import { serveStdio } from "../../src/mcp/server.ts";
 
 export const ENV = {
   ALPHA_USER: "reader",

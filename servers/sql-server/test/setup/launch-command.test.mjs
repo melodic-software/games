@@ -4,8 +4,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, describe, it } from "node:test";
 
-import { DEFAULT_ENTRY_PATH } from "#src/descriptor.mjs";
-import { parseRegistrationArgs } from "#src/mcp/launch-args.mjs";
+import { DEFAULT_ENTRY_PATH } from "#src/descriptor.ts";
+import { parseRegistrationArgs } from "#src/mcp/launch-args.ts";
 
 import {
   formatRegistrationPlan,

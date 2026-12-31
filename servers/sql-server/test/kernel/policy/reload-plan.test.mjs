@@ -2,12 +2,12 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { isDeepStrictEqual } from "node:util";
 
-import { effectiveSettings } from "#src/kernel/config/defaults.mjs";
-import { mergeDefaults } from "#src/kernel/config/merge.mjs";
-import { bindRegistration, bindReload } from "#src/kernel/config/registration.mjs";
-import { writeMustNameDatabase } from "#src/kernel/policy/access-decision.mjs";
-import { classifyConfigDiff, planReload } from "#src/kernel/policy/config-diff.mjs";
-import { compileAllowList, isPattern } from "#src/kernel/policy/patterns.mjs";
+import { effectiveSettings } from "#src/kernel/config/defaults.ts";
+import { mergeDefaults } from "#src/kernel/config/merge.ts";
+import { bindRegistration, bindReload } from "#src/kernel/config/registration.ts";
+import { writeMustNameDatabase } from "#src/kernel/policy/access-decision.ts";
+import { classifyConfigDiff, planReload } from "#src/kernel/policy/config-diff.ts";
+import { compileAllowList, isPattern } from "#src/kernel/policy/patterns.ts";
 
 import { problemOf as validate } from "../../support/config-schema.mjs";
 import { READER, WRITER } from "../../support/logins.mjs";

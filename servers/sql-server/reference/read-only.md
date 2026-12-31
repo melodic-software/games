@@ -96,7 +96,7 @@ with a tool error saying so. The workspace lockfile pins their dependency tree.
 
 ## The reject list
 
-`checkStatement(sql)` (see `src/features/read/statement.mjs`) is an early single-`SELECT` heuristic, never the read-only guarantee. Because it reads only query text and not database metadata, it refuses syntactic four-part names (`db.schema.table.column` included) yet accepts `SELECT * FROM dbo.Orders` even when `dbo.Orders` is a view or synonym over a linked server. That remote read runs under the linked server's login mapping, which can be more privileged than your read-only principal, so that principal bounds it only when no linked server maps it to a remote login.
+`checkStatement(sql)` (see `src/features/read/statement.ts`) is an early single-`SELECT` heuristic, never the read-only guarantee. Because it reads only query text and not database metadata, it refuses syntactic four-part names (`db.schema.table.column` included) yet accepts `SELECT * FROM dbo.Orders` even when `dbo.Orders` is a view or synonym over a linked server. That remote read runs under the linked server's login mapping, which can be more privileged than your read-only principal, so that principal bounds it only when no linked server maps it to a remote login.
 
 ## Limits of the guarantees
 

@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { createServer } from "node:net";
 
-import { APP_NAME } from "../src/kernel/session/session.mjs";
+import { APP_NAME } from "../src/kernel/session/session.ts";
 
 export const DB = "measure";
 export const ROWS = 200_000;
