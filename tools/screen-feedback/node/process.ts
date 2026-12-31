@@ -365,6 +365,7 @@ function explain({ reason, about, others }: Refused, keyOf: (comment: string) =>
       );
     case "nothing-said":
     case "too-long":
+    case "changed-elsewhere":
       return refusal(`${reason}: ${about}`);
   }
 }

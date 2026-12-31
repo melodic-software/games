@@ -45,6 +45,11 @@ export const newReply = (comment: string): Reply => ({
   body: [{ type: "TextualBody", purpose: "replying", value: "" }],
 });
 
+export function asNew<Item extends Comment | Reply>(item: Item): Item {
+  const { modified: _modified, "sf:status": _status, ...others } = item;
+  return { ...others, id: newId(), created: timeNow() } as Item;
+}
+
 export const newBatch = (items: Some<Comment | Reply>, created: string): Batch => ({
   "@context": context,
   id: newId(),

@@ -1,7 +1,8 @@
 import type { IconName, OwnIcon } from "@melodic-software/design-system";
 
 import { hasMark, type Mark } from "../core/compose.ts";
-import type { Places, SessionState, Where, Writing } from "../core/contracts.ts";
+import type { Places, SessionState, Where } from "../core/contracts.ts";
+import type { Comment, Reply } from "../core/generated/feedback-log.ts";
 import type { State } from "../core/log.ts";
 import type { KnownComment } from "../core/query.ts";
 import type { Values } from "../core/settings.ts";
@@ -37,7 +38,8 @@ export interface View extends SessionState {
   readonly isLost: boolean;
 }
 /** What the person is writing. There is at most one in a tab. */
-export interface Draft extends Writing {
+export interface Draft {
+  readonly item: Comment | Reply;
   /** The mark that the editor stands beside, once it has one. */
   readonly target?: string;
   readonly where?: Where;
@@ -61,9 +63,11 @@ export interface Drafts {
   /** The same, but the person asks for it, so a click alone is kept too. */
   add(): Promise<boolean>;
   /** Waits for what is on its way. False: some words are only here. */
-  areKept(): Promise<boolean>;
+  areKept(id?: string): Promise<boolean>;
+  discard(id: string): Promise<void>;
   /** Sends it now. The result says why it could not be. */
   send(): Promise<string | undefined>;
+  sendAll(sendable: () => readonly string[]): Promise<void>;
 }
 /** What a slice in the panel may use. */
 export interface Desk {

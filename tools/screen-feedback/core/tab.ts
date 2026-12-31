@@ -1,22 +1,23 @@
-import type {
-  FrameMark,
-  FrameStyle,
-  MovedMark,
-  Places,
-  Push,
-  SessionState,
-  Writing,
-} from "./contracts.ts";
+import type { FrameMark, FrameStyle, MovedMark, Places, Push, SessionState } from "./contracts.ts";
+import { contentOf, type Edit } from "./edit.ts";
 
 /** What belongs to one tab of the browser. It outlives the documents in the tab and is not stored. */
 export function newTab() {
   const documents = new Set<(push: Push) => void>();
-  let writing: Writing | undefined;
+  let writing: Edit | undefined;
+  let unsaved: readonly Edit[] = [];
+  const lastKept = new Map<string, Edit>();
   let tool: string | undefined;
   let places: Places = {};
   let isOutdated = false;
 
   const isEditorOpen = (): boolean => writing !== undefined && documents.size > 0;
+
+  function withOutcome(edit: Edit): Edit {
+    const last = lastKept.get(edit.item.id);
+    const isNotHeard = last && last.basedOn === edit.basedOn;
+    return isNotHeard ? { ...edit, basedOn: contentOf(last.item) } : edit;
+  }
 
   function tell(push: Push): void {
     for (const hear of documents) {
@@ -39,20 +40,30 @@ export function newTab() {
     open(
       hear: (push: Push) => void,
       signal: AbortSignal,
-      shared: Omit<SessionState, "writing" | "tool" | "isOutdated">,
+      shared: Omit<SessionState, "writing" | "unsaved" | "tool" | "isOutdated">,
     ): void {
       documents.add(hear);
       const own = {
         isOutdated,
+        unsaved,
         ...(writing && { writing }),
         ...(tool !== undefined && { tool }),
       };
       hear({ type: "session-state", sessionState: { ...shared, ...own } });
       whenEnded(signal, () => documents.delete(hear));
     },
-    setWriting(next: Writing | undefined): void {
+    kept(edit: Edit): void {
+      lastKept.set(edit.item.id, edit);
+      writing &&= withOutcome(writing);
+      unsaved = unsaved.map(withOutcome);
+    },
+    dropped: (id: string): void => void lastKept.delete(id),
+    setUnsaved(next: readonly Edit[]): void {
+      unsaved = next.map(withOutcome);
+    },
+    setWriting(next: Edit | undefined): void {
       const before = marksIn(writing);
-      writing = next;
+      writing = next && withOutcome(next);
       if (marksIn(writing) !== before) {
         tell({ type: "editor", ...(writing && { writing }) });
       }
@@ -75,7 +86,7 @@ export function newTab() {
 }
 
 // Why: a word that is typed changes nothing on the page, and every document would hear of it.
-const marksIn = (writing: Writing | undefined): string | undefined =>
+const marksIn = (writing: Edit | undefined): string | undefined =>
   writing &&
   JSON.stringify([
     writing.item.id,

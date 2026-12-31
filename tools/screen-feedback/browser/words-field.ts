@@ -22,6 +22,7 @@ export interface WordsField {
 export function wordsField({ screen, session, drafts, settings }: Desk, given: Given): WordsField {
   const { name, hint, takes, start } = given;
   let shown: string | undefined;
+  let inField = "";
   let trouble = "";
   const mine = (): Draft | undefined => {
     const draft = drafts.now();
@@ -40,6 +41,7 @@ export function wordsField({ screen, session, drafts, settings }: Desk, given: G
     draft: {
       read: () => "",
       keep(words) {
+        inField = words;
         if (mine()) {
           drafts.write(words);
         } else if (words !== "") {
@@ -80,12 +82,9 @@ export function wordsField({ screen, session, drafts, settings }: Desk, given: G
     }
   });
   function fill(draft: Draft | undefined): void {
-    const words = draft ? wordsOf(draft.item) : "";
-    if (field.value !== words) {
-      box.put({ words, pictures: [] });
-    }
-    if (draft) {
-      box.focus();
+    inField = draft ? wordsOf(draft.item) : "";
+    if (field.value !== inField) {
+      box.put({ words: inField, pictures: [] });
     }
   }
   return {
@@ -96,6 +95,11 @@ export function wordsField({ screen, session, drafts, settings }: Desk, given: G
       const next = draft && JSON.stringify([draft.item.id, draft.item.target.length]);
       if (next !== shown) {
         shown = next;
+        fill(draft);
+        if (draft) {
+          box.focus();
+        }
+      } else if (draft && wordsOf(draft.item) !== inField) {
         fill(draft);
       }
       const now = draft ? drafts.trouble() : "";

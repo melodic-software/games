@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import type { AgentSession, Storage } from "./contracts.ts";
+import { contentOf } from "./edit.ts";
 import {
   acknowledged,
   at,
@@ -57,6 +58,34 @@ test("words that change while they are sent are a change after sending", async (
     batches.map(({ items }) => items.map(wordsOf)),
     [["Narrower"]],
   );
+});
+
+test("a page that is loaded again learns which of its words were stored meanwhile", async () => {
+  const { openTab } = await openWithOneTab(memoryStorage());
+  const tab = openTab();
+  const [wide, slow] = [comment(1, "Wide"), comment(2, "Slow")];
+  tab.setWriting({ item: wide });
+  tab.setUnsaved([{ item: slow }]);
+  await Promise.all([tab.keep({ item: wide }), tab.keep({ item: slow })]);
+  const { writing, unsaved } = windowIn(tab)();
+  assert.deepEqual(
+    [writing, ...unsaved],
+    [wide, slow].map((item) => ({ item, basedOn: contentOf(item) })),
+  );
+
+  const erased = { item: comment(1, ""), basedOn: contentOf(wide) };
+  await tab.keep(erased);
+  await tab.drop(erased);
+  tab.setWriting({ item: wide, basedOn: contentOf(wide) });
+  assert.equal(windowIn(tab)().writing?.basedOn, contentOf(wide));
+});
+
+test("a change that goes back to what was sent is none", async () => {
+  const session = await openWithOneTab(memoryStorage());
+  await sentBatch(session, comment(1, "Wider"));
+  await session.person.keep(comment(1, "Narrower"));
+  await session.person.keep(comment(1, "Wider"));
+  assert.equal((await session.agent.read()).unsentCount, 0);
 });
 
 test("two windows that send the same comment send it once", async () => {

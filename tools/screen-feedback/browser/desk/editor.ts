@@ -7,7 +7,7 @@ import { nameOfMark } from "../name-of-mark.ts";
 import { type Desk, type Draft, isAboutPage, type View } from "../slice.ts";
 import { word } from "../strings.ts";
 import { wordsField } from "../words-field.ts";
-import { keysOfSent } from "./change-sent.ts";
+import { keysOfSent, keyToChange } from "./change-sent.ts";
 
 const gap = 8;
 const roomForPin = 18;
@@ -96,16 +96,19 @@ export function openEditor(desk: Desk, panel: HTMLElement) {
     say(title, comment ? nameOfMark(comment) : "");
     node.ariaLabel = known ? word("editor.about", { number: known.number }) : word("editor.new");
     field.box.rename(word(item.motivation === "commenting" ? "editor.comment" : "editor.reply"));
+    const unsent = known?.unsent ?? [];
+    const others = unsent.filter(({ id }) => id !== item.id);
+    const isElsewhere = new Set([item.id, ...unsent.map(({ id }) => id)]);
     const messages = (known?.thread?.messages ?? []).filter(
-      (one) => one.item["sf:status"] !== "withdrawn" && one.item.id !== item.id,
+      (one) => one.item["sf:status"] !== "withdrawn" && !isElsewhere.has(one.item.id),
     );
-    const next = JSON.stringify([threadIdOf(item), messages, known?.unsent !== undefined]);
+    const next = JSON.stringify([threadIdOf(item), messages, others, unsent.length > 0]);
     if (next === shown) {
       return;
     }
     // Why: a key that is drawn anew loses the focus.
     shown = next;
-    said.hidden = messages.length === 0;
+    said.hidden = messages.length + others.length === 0;
     said.replaceChildren(
       ...messages.map((one) => {
         const row = drawMessage(one);
@@ -114,6 +117,14 @@ export function openEditor(desk: Desk, panel: HTMLElement) {
         row.append(...(keys ? [keys] : []));
         return row;
       }),
+      ...others.map((one) =>
+        make(
+          "li",
+          { class: "unsent" },
+          make("span", {}, make("b", {}, word("status.unsent")), wordsOf(one)),
+          make("span", { class: "keys" }, keyToChange(drafts, one)),
+        ),
+      ),
     );
   }
 

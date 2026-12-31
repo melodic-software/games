@@ -1,13 +1,6 @@
-import type {
-  FrameMark,
-  FrameStyle,
-  MovedMark,
-  PersonSession,
-  Places,
-  Push,
-  Writing,
-} from "./contracts.ts";
-import type { Comment, Reply, Target } from "./generated/feedback-log.ts";
+import type { FrameMark, FrameStyle, MovedMark, PersonSession, Places, Push } from "./contracts.ts";
+import type { Edit } from "./edit.ts";
+import type { Target } from "./generated/feedback-log.ts";
 import type { Reason } from "./refused.ts";
 
 /** The elements that show a document in a frame, the nearest first. */
@@ -26,7 +19,8 @@ export type Asked =
   | { readonly type: "open"; readonly isLate: boolean }
   | { readonly type: "used" }
   | { readonly type: "check" }
-  | { readonly type: "writing"; readonly writing?: Writing }
+  | { readonly type: "writing"; readonly writing?: Edit }
+  | { readonly type: "unsaved"; readonly unsaved: readonly Edit[] }
   | { readonly type: "tool"; readonly tool?: string }
   | { readonly type: "mark"; readonly made: MadeHere }
   | { readonly type: "moved"; readonly moved: MovedHere }
@@ -35,8 +29,8 @@ export type Asked =
   | { readonly type: "places"; readonly places: Places }
   | { readonly type: "go-to"; readonly target: string }
   | { readonly type: "set"; readonly name: string; readonly value?: unknown }
-  | { readonly type: "keep"; readonly item: Comment | Reply }
-  | { readonly type: "drop"; readonly id: string }
+  | { readonly type: "keep"; readonly edit: Edit }
+  | { readonly type: "drop"; readonly edit: Edit }
   | { readonly type: "send"; readonly ids: readonly string[] }
   | { readonly type: "withdraw"; readonly id: string }
   | { readonly type: "clear" };
@@ -81,8 +75,8 @@ export interface DocumentSession extends Omit<PersonSession, "passMark" | "passM
 
 /** What a tool did not get rid of before it left. */
 export interface LeftBehind {
-  readonly unsaved: readonly (Comment | Reply)[];
-  readonly writing?: Writing;
+  readonly unsaved: readonly Edit[];
+  readonly writing?: Edit;
 }
 /**
  * Stands in the world of the tool under one name that never changes. The page does not see that

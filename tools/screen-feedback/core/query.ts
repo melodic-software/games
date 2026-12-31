@@ -46,8 +46,7 @@ export interface KnownComment extends Name {
   readonly status: Status | "unsent";
   /** What was said about it. Without it, it was never sent. */
   readonly thread?: Thread;
-  /** What the person has not sent yet: the comment itself, or a reply. */
-  readonly unsent?: Comment | Reply;
+  readonly unsent: readonly (Comment | Reply)[];
   /** The page shows it no longer. */
   readonly hasLeft: boolean;
 }
@@ -58,15 +57,15 @@ interface Known extends Pick<Stored, "unsent" | "numberedComments"> {
 export function knownComments(known: Known): ReadonlyMap<string, KnownComment> {
   const { state, unsent, numberedComments } = known;
   const left = new Set(threadsThatLeft(state).map(({ comment }) => comment.id));
-  const started = new Map(unsent.map((item) => [threadIdOf(item), item]));
+  const started = Map.groupBy(unsent, threadIdOf);
   return new Map(
     [...namesOf(numberedComments)].flatMap(([id, name]): [string, KnownComment][] => {
       const thread = state.threads.get(id);
-      const own = started.get(id);
-      const comment = own?.motivation === "commenting" ? own : thread?.comment;
-      const status = own || !thread ? "unsent" : statusOf(thread);
-      const said = { ...(thread && { thread }), ...(own && { unsent: own }) };
-      const hasLeft = left.has(id) && !own;
+      const own = started.get(id) ?? [];
+      const comment = own.find((item) => item.motivation === "commenting") ?? thread?.comment;
+      const status = own.length > 0 || !thread ? "unsent" : statusOf(thread);
+      const said = { ...(thread && { thread }), unsent: own };
+      const hasLeft = left.has(id) && own.length === 0;
       return comment ? [[id, { ...name, comment, status, ...said, hasLeft }]] : [];
     }),
   );

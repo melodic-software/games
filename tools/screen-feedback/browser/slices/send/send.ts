@@ -14,7 +14,7 @@ import { addressHere } from "../../surface/describe.ts";
 type Item = Comment | Reply;
 
 /** Sends all that can go. What cannot is named, and holds nothing up. */
-export const send: PanelSlice = ({ session, drafts, explain, focusPanel }) => {
+export const send: PanelSlice = ({ drafts, explain, focusPanel }) => {
   let waiting: readonly { readonly item: Item; readonly reason: ReturnType<typeof whyNotSent> }[] =
     [];
   let pages: View["numberedComments"] = [];
@@ -24,10 +24,12 @@ export const send: PanelSlice = ({ session, drafts, explain, focusPanel }) => {
   const key = cap({ words: word("send.all") }, () => void sendAll(), "small", "go");
   const row = make("div", { class: "send" }, told, count.node, key);
   const about = make("p", { class: "told", id: "lost-about" });
+  const failed = make("p", { class: "told", role: "status" });
   const wayOut = make(
     "div",
     { class: "sure", role: "group", "aria-labelledby": about.id, hidden: true },
     about,
+    failed,
     make(
       "div",
       { class: "send" },
@@ -37,32 +39,50 @@ export const send: PanelSlice = ({ session, drafts, explain, focusPanel }) => {
   );
 
   async function sendAll(): Promise<void> {
+    const isByKey = key.matches(":focus-visible");
     try {
-      await drafts.close();
+      await drafts.sendAll(() => waiting.flatMap(({ item, reason }) => (reason ? [] : [item.id])));
       const stays = waiting.find(({ reason }) => reason === "too-long");
-      await session.send(waiting.flatMap(({ item, reason }) => (reason ? [] : [item.id])));
       say(told, stays?.reason ? explain(new Refused(stays.reason, stays.item.id)) : "");
+      if (isByKey && row.hidden && !hasFocus()) {
+        focusPanel();
+      }
     } catch (error) {
       say(told, explain(error));
     }
   }
+  function hasFocus(): boolean {
+    const { activeElement } = row.getRootNode() as ShadowRoot;
+    return activeElement !== null && activeElement !== key;
+  }
   async function keepAsComment(): Promise<void> {
-    // Why: while its editor is open, the newest words are there.
     const [open, reply] = [drafts.now()?.item, lost];
-    if (!reply || !(await drafts.close())) {
+    if (!reply) {
       return;
     }
     const thread = threadIdOf(reply);
     const source = pages.find(({ comment }) => comment === thread)?.page ?? addressHere();
     const start = newComment({ type: "SpecificResource", id: newId(), source });
-    drafts.begin({ item: withWords(start, wordsOf(open?.id === reply.id ? open : reply)) });
-    if (await drafts.areKept()) {
-      await session.drop(reply.id);
+    const item = withWords(start, wordsOf(open?.id === reply.id ? open : reply));
+    drafts.begin({ item });
+    if (await drafts.areKept(item.id)) {
+      await discard(reply);
+    } else {
+      await discard(item);
+      say(failed, word("send.failed"));
+    }
+  }
+  async function discard({ id }: Item): Promise<void> {
+    try {
+      await drafts.discard(id);
+      say(failed, "");
+    } catch (error) {
+      say(failed, explain(error));
     }
   }
   async function drop(): Promise<void> {
-    if (lost && (await drafts.close())) {
-      await session.drop(lost.id);
+    if (lost) {
+      await discard(lost);
       focusPanel();
     }
   }

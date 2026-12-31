@@ -1,11 +1,12 @@
 import { newReply } from "../../core/annotation.ts";
 import { originOf } from "../../core/compose.ts";
 import type { FrameMark, MovedMark, SessionState } from "../../core/contracts.ts";
+import { contentOf } from "../../core/edit.ts";
 import type { Comment } from "../../core/generated/feedback-log.ts";
-import { isSent, newestSent, threadIdOf } from "../../core/log.ts";
+import { newestSent, threadIdOf } from "../../core/log.ts";
 import { type Values, valuesAtStart } from "../../core/settings.ts";
 import type { DocumentSession, LeftBehind } from "../../core/wire.ts";
-import { withWords, wordsOf } from "../../core/words.ts";
+import { wordsOf } from "../../core/words.ts";
 import { wordsForPerson } from "../refused-words.ts";
 import { type Desk, type Draft, isAboutPage, type PanelSlice, type View } from "../slice.ts";
 import { lookAt, whereIs } from "../surface/look-at.ts";
@@ -55,9 +56,10 @@ export function openDesk({ root, screen, session, finder, slices }: Given) {
   const panel = openPanel(slices.flatMap((slice) => slice(desk)));
   const editor = openEditor(desk, panel.node);
   const late = openLateWords((last, words) => {
-    const isGone = view && isSent(view.state, last.item);
+    const isGone = view && contentOf(newestSent(view.state, last.item)) === contentOf(last.item);
     const item = isGone ? newReply(threadIdOf(last.item)) : last.item;
-    drafts.begin({ ...last, item: withWords(item, `${wordsOf(item)} ${words}`.trim()) });
+    drafts.begin({ ...last, item });
+    drafts.write(`${wordsOf(drafts.now()?.item ?? item)} ${words}`.trim());
   });
   root.append(panel.node, editor.node, late.node);
   let written: Draft | undefined;
@@ -74,8 +76,7 @@ export function openDesk({ root, screen, session, finder, slices }: Given) {
     if (known?.status === "withdrawn") {
       void session.goTo(known.comment.target[0].id);
     } else if (known) {
-      const { unsent: item = newReply(id), comment } = known;
-      drafts.begin({ item, ...placeOf(comment) });
+      drafts.begin({ item: known.unsent.at(-1) ?? newReply(id), ...placeOf(known.comment) });
     }
   }
   // Why: a key of the panel, such as the one that sends all, takes the focus from the field. The field for the whole page keeps it, and hears late words itself.
@@ -99,6 +100,7 @@ export function openDesk({ root, screen, session, finder, slices }: Given) {
       if (next.isLost && !wasLost) {
         drafts.bringBack();
       }
+      drafts.follow();
       draw(next);
       const item = drafts.now()?.item;
       const { status = "withdrawn" } = (item && next.comments.get(threadIdOf(item))) ?? {};
@@ -107,23 +109,23 @@ export function openDesk({ root, screen, session, finder, slices }: Given) {
         void (wordsOf(item).trim() === "" && drafts.close());
       }
     },
-    resume({ state, writing: before }: View, left: LeftBehind | undefined): void {
-      for (const item of left?.unsaved ?? []) {
-        drafts.adopt(item);
+    resume(now: View, left: LeftBehind | undefined): void {
+      for (const edit of left?.unsaved ?? now.unsaved) {
+        drafts.adopt(edit);
       }
-      const writing = left?.writing ?? before;
+      const writing = left?.writing ?? now.writing;
       if (!writing) {
         return;
       }
-      const { item } = writing;
-      if (!kept(item.id) && isSent(state, item)) {
+      const item = drafts.resume(writing);
+      if (!item) {
         session.setWriting(undefined);
         return;
       }
-      if (isAboutPage(writing)) {
+      if (isAboutPage({ item })) {
         panel.unfold();
       }
-      drafts.begin({ ...writing, ...(item.motivation === "commenting" && placeOf(item)) });
+      drafts.begin({ item, ...(item.motivation === "commenting" && placeOf(item)) });
     },
     mark: (made: FrameMark): void => drafts.mark(made),
     moved(moved: MovedMark): void {

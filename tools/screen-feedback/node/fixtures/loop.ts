@@ -10,8 +10,10 @@ import { browserNamed } from "@melodic-software/browser-launcher";
 import { environmentWithoutScreen } from "@melodic-software/browser-launcher/without-screen.ts";
 import type { Browser, BrowserContext, Page } from "playwright-core";
 
+import type { Reply } from "../../core/generated/feedback-log.ts";
 import { callProcess } from "../call-process.ts";
 import { findStore, makeStore, type Store } from "../find-store.ts";
+import { folderStorage } from "../folder-storage.ts";
 import { runProcess } from "../process.ts";
 import type { Request } from "../requests.ts";
 import { servePages } from "./pages.ts";
@@ -87,21 +89,35 @@ async function startProgramHere(store: Store, cleanUp: AsyncDisposableStack): Pr
   });
 }
 
+async function keepIn({ facts }: Store, unsent: readonly Reply[]): Promise<void> {
+  using storage = folderStorage(facts);
+  for (const item of unsent) {
+    await storage.keep(item);
+  }
+}
+
 /** An agent with a folder, and a person with a browser. The program that holds the session runs in the test. */
-export async function openLoop(cleanUp: AsyncDisposableStack): Promise<Loop> {
-  return openLoopWith(cleanUp, { tool: ownFolder, isWhole: false });
+export async function openLoop(
+  cleanUp: AsyncDisposableStack,
+  unsent: readonly Reply[] = [],
+): Promise<Loop> {
+  return openLoopWith(cleanUp, { tool: ownFolder, isWhole: false, unsent });
 }
 /** The same, and the first command starts the program, as in earnest. A test can stop it, or change the tool. */
 export async function openWholeLoop(
   cleanUp: AsyncDisposableStack,
   tool = ownFolder,
 ): Promise<Loop> {
-  return openLoopWith(cleanUp, { tool, isWhole: true });
+  return openLoopWith(cleanUp, { tool, isWhole: true, unsent: [] });
 }
 
 async function openLoopWith(
   cleanUp: AsyncDisposableStack,
-  { tool, isWhole }: { readonly tool: string; readonly isWhole: boolean },
+  {
+    tool,
+    isWhole,
+    unsent,
+  }: { readonly tool: string; readonly isWhole: boolean; readonly unsent: readonly Reply[] },
 ): Promise<Loop> {
   const command = join(tool, "commands", "screen-feedback.ts");
   const site = await servePages(cleanUp);
@@ -116,6 +132,7 @@ async function openLoopWith(
     cleanUp.defer(async () => void (await run(["close"])));
   } else {
     makeStore(store, folder);
+    await keepIn(store, unsent);
     await startProgramHere(store, cleanUp);
   }
 

@@ -9,6 +9,7 @@ import type {
   Push,
   Storage,
 } from "./contracts.ts";
+import { contentOf, type Edit, isKnownTo, whatIsNewer } from "./edit.ts";
 import type { Comment, Fact, Reply } from "./generated/feedback-log.ts";
 import {
   batchToAnswer,
@@ -104,7 +105,18 @@ export async function openSession(
     return numbered;
   }
 
-  async function keep(given: Comment | Reply): Promise<void> {
+  async function keep(edit: Edit): Promise<void> {
+    const { item } = edit;
+    const sent = newestSent(state, item);
+    const newer = whatIsNewer(edit, unsent.get(item.id) ?? sent);
+    if (newer === "both") {
+      throw new Refused("changed-elsewhere", item.id);
+    }
+    if (newer === "edit") {
+      await (contentOf(sent) === contentOf(item) ? drop(item.id) : store(item));
+    }
+  }
+  async function store(given: Comment | Reply): Promise<void> {
     const isChange = newestSent(state, given) !== undefined;
     const item = isChange ? { ...given, modified: timeAfter(state.latest) } : given;
     const numbered = item.motivation === "commenting" ? await giveNumber(item) : undefined;
@@ -173,7 +185,7 @@ export async function openSession(
     for (const item of [...unsent.values()].filter((one) => isSent(state, one))) {
       // Why: the program may have ended between the two steps of sending. Anything else was said since, and only looks older.
       const isSame = JSON.stringify(newestSent(state, item)) === JSON.stringify(item);
-      await (isSame ? drop(item.id) : keep(item));
+      await (isSame ? drop(item.id) : store(item));
     }
   }
   await numberSent();
@@ -196,6 +208,7 @@ export async function openSession(
       tabs.add(tab);
       return {
         setWriting: tab.setWriting,
+        setUnsaved: tab.setUnsaved,
         useTool: tab.useTool,
         passMark: tab.passMark,
         passMoved: tab.passMoved,
@@ -212,8 +225,19 @@ export async function openSession(
             presence,
             settings: settings.now(),
           }),
-        keep: (item) => inOrder(() => keep(item)),
-        drop: (id) => inOrder(() => drop(id)),
+        keep: (edit) =>
+          inOrder(async () => {
+            await keep(edit);
+            tab.kept(edit);
+          }),
+        drop: (edit) =>
+          inOrder(async () => {
+            const stored = unsent.get(edit.item.id);
+            if (stored && isKnownTo(edit, stored)) {
+              await drop(stored.id);
+              tab.dropped(stored.id);
+            }
+          }),
         send: (ids) => inOrder(() => send(ids)),
         loaded: tab.loaded,
         withdraw: (id) => inOrder(() => withdraw(id)),

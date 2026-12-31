@@ -1,6 +1,5 @@
 import { cap, make, type OwnIcon, quietKey, say } from "@melodic-software/design-system";
 
-import type { Comment, Reply } from "#core/generated/feedback-log.ts";
 import { type KnownComment, waitingBatches } from "#core/query.ts";
 
 import type { PanelSlice } from "../../slice.ts";
@@ -11,13 +10,9 @@ const bin: OwnIcon = {
   lines: "M3 4.5h10M6.3 4.5V3h3.4v1.5M4.4 4.5 5 13h6l.6-8.5",
 };
 
-type Unsent = KnownComment & { readonly unsent: Comment | Reply };
-const isInTheWay = (one: KnownComment): one is Unsent =>
-  one.thread !== undefined && one.unsent !== undefined;
-
 /** Deletes what was sent and answered, after it has said what goes with it. */
 export const history: PanelSlice = ({ session, drafts, explain, focusPanel }) => {
-  let unsent: readonly Unsent[] = [];
+  let inTheWay: readonly KnownComment[] = [];
   const about = make("p", { class: "told", id: "history-about" });
   const failed = make("p", { class: "told", role: "status" });
   const ask = quietKey({ words: word("history.clear"), icon: bin }, () => {
@@ -63,10 +58,11 @@ export const history: PanelSlice = ({ session, drafts, explain, focusPanel }) =>
   async function clear(): Promise<void> {
     try {
       if (!(await drafts.close())) {
+        say(failed, drafts.trouble());
         return;
       }
-      for (const one of unsent) {
-        await session.drop(one.unsent.id);
+      for (const { id } of inTheWay.flatMap(({ unsent }) => unsent)) {
+        await drafts.discard(id);
       }
       await session.clear();
       focusPanel();
@@ -78,14 +74,13 @@ export const history: PanelSlice = ({ session, drafts, explain, focusPanel }) =>
     node,
     place: "body",
     show({ state, comments }) {
-      const all = [...comments.values()];
-      unsent = all.filter(isInTheWay);
+      inTheWay = [...comments.values()].filter(({ thread, unsent }) => thread && unsent.length > 0);
       node.hidden = state.threads.size === 0;
       if (node.hidden) {
         // Why: another window can have cleared it, and the next history gets a question of its own.
         setAsking(false);
       }
-      const numbers = unsent.map(({ number }) => number).join(", ");
+      const numbers = inTheWay.map(({ number }) => number).join(", ");
       const parts = [
         word("history.sure"),
         ...(waitingBatches(state).length > 0 ? [word("history.unread")] : []),

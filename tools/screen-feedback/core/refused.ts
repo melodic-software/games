@@ -6,7 +6,8 @@ export type Reason =
   | "comment-withdrawn"
   | "batch-unknown"
   | "batch-not-acknowledged"
-  | "not-sent-yet";
+  | "not-sent-yet"
+  | "changed-elsewhere";
 
 /** Nothing was stored. The reason is a code, because the window and the command say it in different words. */
 export class Refused extends Error {

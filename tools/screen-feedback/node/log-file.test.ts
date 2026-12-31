@@ -28,6 +28,18 @@ test("an export goes into no folder that has something in it", (t) => {
   assert.deepEqual(readdirSync(folder), ["mine"]);
 });
 
+test("the application may have times of its own kind in its state", (t) => {
+  const file = join(folderFor(t), "log.json");
+  const order = { created: "yesterday", at: "9999-99-99T99:99:99.999Z" };
+  const log = JSON.stringify(example).replace(
+    '"now":{',
+    `"now":{"order":${JSON.stringify(order)},`,
+  );
+  assert.notEqual(log, JSON.stringify(example));
+  writeFileSync(file, log);
+  assert.equal(readLog(file).length, example.facts.length);
+});
+
 test("a log with a time that cannot be is refused as a whole, and the message names the time", (t) => {
   const file = join(folderFor(t), "log.json");
   const tomorrow = new Date(Date.now() + 25 * 3_600_000).toISOString();

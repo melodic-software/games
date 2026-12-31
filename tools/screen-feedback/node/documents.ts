@@ -187,6 +187,8 @@ export async function putToolInto(
         return;
       case "writing":
         return person.setWriting(asked.writing);
+      case "unsaved":
+        return person.setUnsaved(asked.unsaved);
       case "tool":
         return person.useTool(asked.tool);
       case "mark":
@@ -206,9 +208,9 @@ export async function putToolInto(
       case "set":
         return person.set(asked.name, asked.value);
       case "keep":
-        return person.keep(asked.item);
+        return person.keep(asked.edit);
       case "drop":
-        return person.drop(asked.id);
+        return person.drop(asked.edit);
       case "send":
         return person.send(asked.ids);
       case "withdraw":

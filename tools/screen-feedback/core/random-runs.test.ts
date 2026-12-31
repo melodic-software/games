@@ -3,9 +3,9 @@ import test from "node:test";
 
 import * as fc from "fast-check";
 
-import type { AgentSession, PersonSession, SessionState, Storage, Stored } from "./contracts.ts";
+import type { AgentSession, SessionState, Storage, Stored } from "./contracts.ts";
 import { comment, reply } from "./fixtures/conversation.ts";
-import { openWithOneTab, windowIn } from "./fixtures/window.ts";
+import { openWithOneTab, type Person, windowIn } from "./fixtures/window.ts";
 import type { Comment, Fact, Reply } from "./generated/feedback-log.ts";
 import { emptyState, isSent, merge, type State, statusOf, threadIdOf } from "./log.ts";
 import { memoryStorage } from "./memory-storage.ts";
@@ -138,12 +138,12 @@ class Run {
     this.#possibleWords.set(id, [words]);
   }
 
-  async #drop(person: PersonSession, stored: Stored, id: string): Promise<void> {
+  async #drop(person: Person, stored: Stored, id: string): Promise<void> {
     const sent = itemsSeenIn({ ...stored, unsent: [] }).get(id);
     await this.#expect(id, sent ? wordsOf(sent) : "", () => person.drop(id));
   }
 
-  async #withdraw(person: PersonSession, shown: SessionState, sent: Comment): Promise<void> {
+  async #withdraw(person: Person, shown: SessionState, sent: Comment): Promise<void> {
     const isInTheWay = shown.unsent.some((item) => threadIdOf(item) === sent.id);
     const act = (): Promise<void> => person.withdraw(sent.id);
     await (isInTheWay
@@ -151,7 +151,7 @@ class Run {
       : this.#expect(sent.id, wordsOf({ ...sent, "sf:status": "withdrawn" }), act));
   }
 
-  async #clear(person: PersonSession, shown: SessionState): Promise<void> {
+  async #clear(person: Person, shown: SessionState): Promise<void> {
     const { facts, unsent } = shown;
     const { threads } = merge(emptyState, facts);
     if (unsent.some((item) => threads.has(threadIdOf(item)))) {
@@ -196,7 +196,7 @@ class Run {
     assert.equal(await agent.import(copy), 0, "reading it in again changes nothing");
   }
 
-  async #send(person: PersonSession, stored: Stored): Promise<void> {
+  async #send(person: Person, stored: Stored): Promise<void> {
     try {
       await person.send(stored.unsent.map(({ id }) => id));
     } catch (error) {

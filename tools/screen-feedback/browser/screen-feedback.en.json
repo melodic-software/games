@@ -8,6 +8,7 @@
   "write.hint": "Say what you want",
   "write.name": "About the whole page",
   "write.notKept": "Not kept. It is only in this field until you type again.",
+  "write.changedElsewhere": "Another window changed this too. Both are kept, and this one is yours.",
   "write.notConnected": "Not saved yet. Leave this page open until the agent opens it again.",
   "editor.new": "New comment",
   "editor.comment": "Comment",

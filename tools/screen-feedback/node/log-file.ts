@@ -30,13 +30,6 @@ function parsed(file: string): unknown {
   }
 }
 
-const namesOfTimes = ["created", "modified", "at"];
-const timesIn = (value: unknown): string[] =>
-  typeof value === "object" && value !== null
-    ? Object.entries(value).flatMap(([name, one]) =>
-        typeof one === "string" && namesOfTimes.includes(name) ? [one] : timesIn(one),
-      )
-    : [];
 const dayMilliseconds = 24 * 3_600_000;
 // Why: each new fact gets a time after the newest one. No time comes after the last that there is, and nothing could be sent any more.
 function isPossible(time: string): boolean {
@@ -54,17 +47,21 @@ export function readLog(path: string): readonly Fact[] {
   const isFolder = statSync(path, { throwIfNoEntry: false })?.isDirectory();
   const file = isFolder ? join(path, nameOfLog) : path;
   const log = parsed(file);
-  const checker = new Ajv2020({ allowUnionTypes: true });
+  const checker = new Ajv2020({
+    allowUnionTypes: true,
+    verbose: true,
+    formats: { "date-time": isPossible },
+  });
   if (!checker.validate<FeedbackLog>(schema, log)) {
+    const wrongTime = checker.errors?.find(({ keyword }) => keyword === "format");
+    if (wrongTime) {
+      throw new NotUsable(
+        `"${file}" has a time that does not exist or is still to come: ${wrongTime.data}. Nothing was read in.`,
+      );
+    }
     const { instancePath, message } = checker.errors?.[0] ?? {};
     throw new NotUsable(
       `"${file}" is no feedback log of version 1: ${instancePath || "it"} ${message}.`,
-    );
-  }
-  const wrong = timesIn(log).find((time) => !isPossible(time));
-  if (wrong !== undefined) {
-    throw new NotUsable(
-      `"${file}" has a time that does not exist or is still to come: ${wrong}. Nothing was read in.`,
     );
   }
   return log.facts;

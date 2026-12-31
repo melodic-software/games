@@ -91,5 +91,5 @@ test("everybody knows a comment by the same number, in its newest words", () => 
       [7, "New", "unsent", false],
     ],
   );
-  assert.deepEqual(known[0]?.unsent, reply(8, 1));
+  assert.deepEqual(known[0]?.unsent, [reply(8, 1)]);
 });

@@ -1,5 +1,6 @@
 import type { NewAnswer, Some } from "./annotation.ts";
 import type { Gesture, Mark } from "./compose.ts";
+import type { Edit } from "./edit.ts";
 import type { Comment, Fact, Reply } from "./generated/feedback-log.ts";
 import type { PageStyle } from "./page-colors.ts";
 import type { WaitingBatch } from "./query.ts";
@@ -36,14 +37,11 @@ export interface Presence {
   /** What the agent does now, when it belongs to no single comment. It ends when the agent says something else or begins to listen. */
   readonly step?: { readonly words: string; readonly at: string };
 }
-/** What the person is writing. */
-export interface Writing {
-  readonly item: Comment | Reply;
-}
 export interface SessionState extends Stored {
   readonly presence: Presence;
   /** What is in the editor of this tab, with the words that it had when its marks last changed. */
-  readonly writing?: Writing;
+  readonly writing?: Edit;
+  readonly unsaved: readonly Edit[];
   /** The tool that is active in every document of the tab. */
   readonly tool?: string;
   /** The agent has a newer version of the page than the one in this tab. */
@@ -93,7 +91,7 @@ export type Push =
   | { readonly type: "dropped"; readonly id: string }
   | { readonly type: "numbered"; readonly numbered: NumberedComment }
   | { readonly type: "presence"; readonly presence: Presence }
-  | { readonly type: "editor"; readonly writing?: Writing }
+  | { readonly type: "editor"; readonly writing?: Edit }
   | { readonly type: "places"; readonly places: Places }
   | { readonly type: "go-to"; readonly target: string }
   | { readonly type: "tool"; readonly tool?: string }
@@ -108,7 +106,8 @@ export interface PersonSession {
   /** Tells what is there now and everything after it, until the signal ends it. */
   open(hear: (push: Push) => void, signal: AbortSignal): void;
   /** Undefined: the editor is closed. The tab remembers it, so the next document can go on with it. */
-  setWriting(writing: Writing | undefined): void;
+  setWriting(writing: Edit | undefined): void;
+  setUnsaved(unsaved: readonly Edit[]): void;
   /** The tab got another document, so what it shows is not outdated. */
   loaded(): void;
   /** Starts the tool in every document of the tab, or ends it. */
@@ -127,8 +126,8 @@ export interface PersonSession {
   /** Sets something for this person on every page. Undefined puts it back. */
   set(name: string, value: unknown): Promise<void>;
   /** Also how something that was sent is changed or withdrawn: keep it, then send it. */
-  keep(item: Comment | Reply): Promise<void>;
-  drop(id: string): Promise<void>;
+  keep(edit: Edit): Promise<void>;
+  drop(edit: Edit): Promise<void>;
   /** What another window has sent or dropped meanwhile is left out. */
   send(ids: readonly string[]): Promise<void>;
   /** Takes back what was sent, a comment or one reply, and tells the agent at once. */

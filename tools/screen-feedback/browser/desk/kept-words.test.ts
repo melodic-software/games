@@ -13,14 +13,15 @@ function draftsOver(
   keep: DocumentSession["keep"],
   {
     sent = comment(1, "Wider"),
-    kept = (_id: string): Comment | Reply | undefined => comment(1, "Narrower"),
+    kept = (_id: string): Comment | Reply | undefined => undefined,
   } = {},
 ) {
   const dropped: string[] = [];
   const session: Partial<DocumentSession> = {
     keep,
-    drop: async (one) => void dropped.push(one),
+    drop: async ({ item }) => void dropped.push(item.id),
     setWriting: () => undefined,
+    setUnsaved: () => undefined,
   };
   const drafts = openDrafts({
     session: session as DocumentSession,
@@ -52,20 +53,17 @@ test("a page may be loaded again when all words are kept, and not before", async
   assert.equal(await failing.areKept(), false);
 });
 
-test("words that are again as they were sent are no change", async () => {
+test("whoever only looks at what was sent changes nothing", async () => {
   const kept: string[] = [];
-  const { drafts, dropped } = draftsOver(async (item) => void kept.push(wordsOf(item)));
+  const { drafts, dropped } = draftsOver(async ({ item }) => void kept.push(wordsOf(item)));
   drafts.begin({ item: comment(1, "Wider") });
-  assert.deepEqual(kept, []);
-  drafts.write("Narrower");
-  drafts.write("Wider");
   await drafts.close();
-  assert.deepEqual(dropped, [id(1)]);
+  assert.deepEqual([kept, dropped], [[], []]);
 });
 
 test("words that cannot be kept hold up no others, and come back to their field", async () => {
   const kept: string[] = [];
-  const { drafts } = draftsOver(async (item) => {
+  const { drafts } = draftsOver(async ({ item }) => {
     if (item.id === id(2)) {
       throw new Error("The disk is full.");
     }
@@ -78,18 +76,6 @@ test("words that cannot be kept hold up no others, and come back to their field"
   assert.ok(kept.includes("Blue"));
   assert.equal(drafts.now()?.item.id, id(2));
   assert.notEqual(drafts.trouble(), "");
-});
-
-test("words that another window deleted are kept again when the person leaves the field", async () => {
-  const kept: string[] = [];
-  const keep = async (item: Parameters<DocumentSession["keep"]>[0]): Promise<void> =>
-    void kept.push(wordsOf(item));
-  const { drafts } = draftsOver(keep, { kept: () => undefined });
-  drafts.begin({ item: comment(2, "Slow") });
-  await drafts.areKept();
-  kept.length = 0;
-  assert.equal(await drafts.close(), true);
-  assert.deepEqual(kept, ["Slow"]);
 });
 
 const thing = target(31);
@@ -106,7 +92,7 @@ const arrow: Mark = {
 
 function draftsWith(mark: Mark) {
   const store = new Map<string, Comment | Reply>();
-  const { drafts, dropped } = draftsOver(async (item) => void store.set(item.id, item), {
+  const { drafts, dropped } = draftsOver(async ({ item }) => void store.set(item.id, item), {
     kept: (one) => store.get(one),
   });
   const box = { x: 0, y: 0, width: 9, height: 9 };

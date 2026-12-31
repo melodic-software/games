@@ -1,4 +1,7 @@
 import type { PersonSession, SessionState, Storage } from "../contracts.ts";
+import { contentOf } from "../edit.ts";
+import type { Comment, Reply } from "../generated/feedback-log.ts";
+import { emptyState, merge, newestSent } from "../log.ts";
 import { memorySettings } from "../memory-storage.ts";
 import { openSettings } from "../open-settings.ts";
 import { openSession } from "../session.ts";
@@ -7,12 +10,37 @@ import { shownAfter } from "../session-state.ts";
 export async function openWithOneTab(storage: Storage) {
   const settings = openSettings(memorySettings());
   const { openTab, agent } = await openSession(storage, settings);
-  return { openTab, agent, settings, person: openTab() };
+  return { openTab, agent, settings, person: whoSeesAll(openTab()) };
 }
+
+function whoSeesAll(tab: PersonSession) {
+  function shown(): SessionState {
+    const end = new AbortController();
+    const now = windowIn(tab, end.signal);
+    end.abort();
+    return now();
+  }
+  const stored = (item: Comment | Reply): Comment | Reply | undefined => {
+    const { unsent, facts } = shown();
+    return unsent.find(({ id }) => id === item.id) ?? newestSent(merge(emptyState, facts), item);
+  };
+  return {
+    ...tab,
+    keep(item: Comment | Reply): Promise<void> {
+      const basedOn = contentOf(stored(item));
+      return tab.keep({ item, ...(basedOn !== undefined && { basedOn }) });
+    },
+    async drop(id: string): Promise<void> {
+      const item = shown().unsent.find((one) => one.id === id);
+      await (item && tab.drop({ item }));
+    },
+  };
+}
+export type Person = ReturnType<typeof whoSeesAll>;
 
 /** What a window shows that knows only what it was told. */
 export function windowIn(
-  tab: PersonSession,
+  tab: Pick<PersonSession, "open">,
   signal = new AbortController().signal,
 ): () => SessionState {
   let shown: SessionState | undefined;

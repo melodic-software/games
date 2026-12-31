@@ -362,7 +362,7 @@
   overflow: auto;
   overflow-wrap: anywhere;
 }
-.said .agent b {
+.said b {
   margin-right: var(--space-near);
 }
 .said li:has(> .keys) {
