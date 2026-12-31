@@ -1,8 +1,8 @@
-import type { NewAnswer, Some } from "./annotation.ts";
+import type { Item, NewAnswer, Some } from "./annotation.ts";
 import type { NewCallout } from "./callout.ts";
 import type { Gesture, Mark } from "./compose.ts";
 import type { Edit } from "./edit.ts";
-import type { Callout, Comment, Fact, Reply } from "./generated/feedback-log.ts";
+import type { Callout, Fact, FeedbackRequest, Request } from "./generated/feedback-log.ts";
 import type { PageStyle } from "./page-colors.ts";
 import type { WaitingBatch } from "./query.ts";
 import type { Happened, Recent } from "./recent.ts";
@@ -16,7 +16,7 @@ export interface NumberedComment {
 }
 export interface Stored {
   readonly facts: readonly Fact[];
-  readonly unsent: readonly (Comment | Reply)[];
+  readonly unsent: readonly Item[];
   readonly numberedComments: readonly NumberedComment[];
 }
 export interface Sharing {
@@ -28,7 +28,7 @@ export interface Storage {
   load(): Promise<Stored>;
   append(facts: readonly Fact[]): Promise<void>;
   clearLog(): Promise<void>;
-  keep(item: Comment | Reply): Promise<void>;
+  keep(item: Item): Promise<void>;
   drop(id: string): Promise<void>;
   giveNumber(given: NumberedComment): Promise<void>;
   keepFile(file: FileToKeep): Promise<void>;
@@ -87,7 +87,7 @@ export type Push =
   | { readonly type: "fact"; readonly fact: Fact }
   | ({ readonly type: "replaced" } & Omit<Stored, "unsent">)
   | { readonly type: "version"; readonly isOutdated: boolean }
-  | { readonly type: "kept"; readonly item: Comment | Reply }
+  | { readonly type: "kept"; readonly item: Item }
   | { readonly type: "dropped"; readonly id: string }
   | { readonly type: "numbered"; readonly numbered: NumberedComment }
   | { readonly type: "presence"; readonly presence: Presence }
@@ -120,8 +120,8 @@ export interface PersonSession {
   goTo(target: string): void;
   openComment(comment: string): void;
   set(name: string, value: unknown): Promise<void>;
-  keep(edit: Edit): Promise<void>;
-  drop(edit: Edit): Promise<void>;
+  keep(edit: Edit<Item>): Promise<void>;
+  drop(edit: Edit<Item>): Promise<void>;
   keepFile(file: FileToKeep): Promise<void>;
   readFile(id: string): Promise<Uint8Array | undefined>;
   send(ids: readonly string[]): Promise<void>;
@@ -147,6 +147,7 @@ export interface AgentSession {
   acknowledge(batch: string): Promise<void>;
   work(words: string): Promise<void>;
   answer(answers: Some<NewAnswer>): Promise<void>;
+  ask(page: string, request: FeedbackRequest): Promise<Request>;
   explain(page: string, callouts: readonly NewCallout[]): Promise<readonly Callout[]>;
   changed(): void;
   import(facts: readonly Fact[]): Promise<number>;

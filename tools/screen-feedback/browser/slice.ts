@@ -22,7 +22,8 @@ export interface Tool {
   begin?(): Mark | undefined;
 }
 
-export interface View extends SessionState {
+export interface View extends Omit<SessionState, "unsent"> {
+  readonly unsent: readonly (Comment | Reply)[];
   readonly state: State;
   readonly comments: ReadonlyMap<string, KnownComment>;
   readonly places: Places;

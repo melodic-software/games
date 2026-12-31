@@ -39,7 +39,7 @@ export function delivery({ notice, goal }: Given) {
   let again: HTMLElement | undefined;
 
   function numbersOf(batches: readonly string[]): string {
-    const comments = batches.flatMap((id) => [...(view?.state.batches.get(id)?.comments ?? [])]);
+    const comments = batches.flatMap((id) => [...(view?.state.batches.get(id)?.threads ?? [])]);
     return comments.flatMap((id) => view?.comments.get(id)?.number ?? []).join(", ");
   }
   const unsentNow = (): string[] => (view?.unsent ?? []).filter(isWorthSending).map(({ id }) => id);

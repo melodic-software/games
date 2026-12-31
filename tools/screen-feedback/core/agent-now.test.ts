@@ -14,6 +14,8 @@ import {
   id,
   page,
   reply,
+  requested,
+  response,
   sent,
   withdrawn,
 } from "./fixtures/conversation.ts";
@@ -91,6 +93,47 @@ test("words that the person took back are not shown as a step of the agent", () 
   const facts = [...before, sent(14, reply(3, 1, withdrawn)), acknowledged(14)];
   const working = now(15, facts);
   assert.equal("step" in working && working.step?.words, "Moved.");
+});
+
+const asked = requested(9);
+const responded = sent(10, response(2, 9, [{ ask: "layout", answer: "cards" }]));
+const question = sent(10, reply(3, 9));
+
+test("who asks for feedback is responding, and then waits for the person", () => {
+  const read = [first, acknowledged(10)];
+  assert.equal(now(16, [...read, requested(14)]).is, "read");
+  assert.equal(now(10, [asked]).is, "offline");
+  assert.equal(now(10, [asked], listening(9)).is, "available");
+});
+
+test("a response is unread until the agent has it, and then asks for nothing", () => {
+  assert.deepEqual(now(11, [asked, responded], { isListening: false, lastHeard: at(9) }), {
+    is: "unread",
+    since: at(10),
+    lastActive: at(9),
+  });
+  assert.equal(now(11, [asked, responded, acknowledged(10)]).is, "offline");
+});
+
+test("a question about a request is work until it is answered, whatever else was sent", () => {
+  const read = [asked, question, acknowledged(10)];
+  assert.deepEqual(now(11, read), { is: "read", since: at(10) });
+  assert.equal(now(16, read).is, "not-responding");
+  const later = sent(11, response(2, 9, [], { isFinished: true }));
+  assert.equal(now(12, [...read, later, acknowledged(11)]).is, "read");
+  assert.equal(now(12, [...read, answered(11, { comment: 9, batch: 10 }, "done")]).is, "offline");
+  const back = [sent(11, reply(3, 9, withdrawn)), acknowledged(11)];
+  assert.equal(now(12, [...read, ...back]).is, "offline");
+});
+
+test("a step about a request has words, and names no comment", () => {
+  const facts = [asked, responded, acknowledged(10)];
+  const step = answered(11, { comment: 9, batch: 10 }, "in-progress", "Building the cards");
+  assert.deepEqual(now(12, [...facts, step]), {
+    is: "working",
+    since: at(11),
+    step: { words: "Building the cards" },
+  });
 });
 
 const minute = fc.integer({ min: 10, max: 59 });

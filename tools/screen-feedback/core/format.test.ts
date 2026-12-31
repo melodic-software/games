@@ -6,16 +6,29 @@ import { Ajv2020 } from "ajv/dist/2020.js";
 import jsonld from "jsonld";
 
 import example from "../schemas/examples/feedback-log.example.json" with { type: "json" };
+import responseExample from "../schemas/examples/feedback-response.example.json" with {
+  type: "json",
+};
 import schema from "../schemas/feedback-log.schema.json" with { type: "json" };
-import { newComment } from "./annotation.ts";
+import requestSchema from "../schemas/feedback-request.schema.json" with { type: "json" };
+import responseSchema from "../schemas/feedback-response.schema.json" with { type: "json" };
+import { newComment, newReply, newResponse } from "./annotation.ts";
 import type { NewCallout } from "./callout.ts";
-import { claim, comment, page, savePath } from "./fixtures/conversation.ts";
+import { cards, claim, comment, page, reply, savePath } from "./fixtures/conversation.ts";
 import { openWithOneTab } from "./fixtures/window.ts";
 import type { FeedbackLog } from "./generated/feedback-log.ts";
 import { memoryStorage } from "./memory-storage.ts";
 import { aboutCallout, aboutTool, answerTo } from "./own-targets.ts";
 
-const fits = new Ajv2020({ allowUnionTypes: true }).compile(schema);
+const ajv = new Ajv2020({
+  allowUnionTypes: true,
+  schemas: {
+    "feedback-log.schema.json": schema,
+    "feedback-request.schema.json": requestSchema,
+    "feedback-response.schema.json": responseSchema,
+  },
+});
+const fits = ajv.getSchema("feedback-log.schema.json") ?? assert.fail("There is no schema.");
 
 function exampleWith(path: string, change: (part: Record<string, unknown>) => void): unknown {
   const copy = structuredClone(example);
@@ -27,7 +40,64 @@ function exampleWith(path: string, change: (part: Record<string, unknown>) => vo
 
 const first = "facts.1.batch.first.items.0";
 const action = `${first}.target.0.state.sf:snapshot.actions`;
+const response = "facts.13.batch.first.items.1.sf:response";
 const mistakes: [string, unknown][] = [
+  [
+    "a request that breaks its own format",
+    exampleWith("facts.9.request.sf:request", (request) => {
+      delete request.title;
+    }),
+  ],
+  [
+    "a request of a person",
+    exampleWith("facts.9.request", (request) => {
+      request.creator = { type: "Person" };
+    }),
+  ],
+  [
+    "a request about two pages",
+    exampleWith("facts.9.request", (request) => {
+      assert.ok(Array.isArray(request.target));
+      request.target = [...request.target, ...request.target];
+    }),
+  ],
+  [
+    "a request with the context of a comment",
+    exampleWith("facts.9.request", (request) => {
+      request["@context"] = comment(1, "Wider")["@context"];
+    }),
+  ],
+  [
+    "a response that does not say whether the person is through",
+    exampleWith(response, (said) => {
+      delete said.isFinished;
+    }),
+  ],
+  [
+    "a response that is a reply too",
+    exampleWith("facts.13.batch.first.items.1", (item) => {
+      item.body = [{ type: "TextualBody", purpose: "replying", value: "Cards" }];
+    }),
+  ],
+  ...(
+    [
+      ["an answer that says nothing", { ask: "layout" }],
+      ["an answer in empty words", { ask: "layout", words: " " }],
+      ["an answer without a choice", { ask: "layout", answer: [] }],
+      ["an answer that is skipped too", { ask: "layout", answer: "cards", isSkipped: true }],
+      ["an answer that is not skipped", { ask: "layout", isSkipped: false }],
+      ["an answer to nothing", { answer: "cards" }],
+      ["a comment that is named by its key", { ask: "layout", comments: ["c4"] }],
+      ["a value that was not changed", { tuned: [] }],
+      ["a change that does not say from where", { tuned: [{ value: "gap", to: 18 }] }],
+      ["a skipped value with a change", { value: "gap", isSkipped: true, to: 18 }],
+    ] as const
+  ).map(([what, answer]): [string, unknown] => [
+    what,
+    exampleWith(response, (said) => {
+      said.answers = [answer];
+    }),
+  ]),
   [
     "a goal that names no mark",
     exampleWith(`${first}.body.7`, (goal) => {
@@ -84,6 +154,8 @@ const mistakes: [string, unknown][] = [
 
 test("the schema refuses what the types refuse, also in a file that somebody else wrote", () => {
   assert.ok(fits(example), JSON.stringify(fits.errors));
+  const other = exampleWith(response, (said) => Object.assign(said, responseExample));
+  assert.ok(fits(other), JSON.stringify(fits.errors));
   for (const [what, log] of mistakes) {
     assert.equal(fits(log), false, what);
   }
@@ -117,13 +189,27 @@ test("what a session writes fits the schema", async () => {
     await person.keep(another);
     await person.send([another.id]);
   }
+  const { id: asked } = await agent.ask(page, cards);
+  const answers = [
+    { ask: "layout", answer: ["cards", "board"], comments: [item.id] },
+    { ask: "size", answer: 12, words: "About" },
+    { ask: "why", isSkipped: true, comments: [item.id] },
+    { tuned: [{ value: "gap", from: 12, to: 18 }] },
+    { value: "layout", isSkipped: true },
+  ] satisfies Parameters<typeof newResponse>[1]["answers"];
+  const said = newResponse(asked, { isFinished: true, answers });
+  const question = { ...newReply(asked), body: reply(1, 1).body, "sf:step": "layout" };
+  for (const one of [question, said, { ...said, "sf:status": "withdrawn" as const }]) {
+    await person.keep(one);
+    await person.send([one.id]);
+  }
   const log: FeedbackLog = {
     format: "feedback-log",
     version: 1,
     facts: [...(await agent.read()).facts],
   };
   assert.ok(fits(log), JSON.stringify(fits.errors));
-  assert.equal(log.facts.length, 8);
+  assert.equal(log.facts.length, 12);
 });
 
 const context = JSON.parse(
@@ -153,7 +239,7 @@ const value = "http://www.w3.org/1999/02/22-rdf-syntax-ns#value";
 test("a reader of Web Annotations who does not know this tool understands every term", async () => {
   const parts = example.facts.flatMap((fact) => Object.values(fact).flat());
   const documents = parts.filter((part) => typeof part === "object");
-  assert.equal(documents.length, 7);
+  assert.equal(documents.length, 14);
   const expanded = await Promise.all(documents.map(expand));
   for (const term of ["at", "marked", "unmarked"]) {
     const names = valuesOf(documents, `sf:${term}`);
@@ -162,6 +248,15 @@ test("a reader of Web Annotations who does not know this tool understands every 
       valuesOf(expanded, `urn:screen-feedback:${term}`),
       names.map((id) => [{ "@id": id }]),
       "a link, not a text",
+    );
+  }
+  for (const term of ["request", "response"]) {
+    const whole = valuesOf(documents, `sf:${term}`);
+    assert.ok(whole.length > 0);
+    assert.deepEqual(
+      valuesOf(expanded, `urn:screen-feedback:${term}`),
+      whole.map((one) => [{ "@type": "@json", "@value": one }]),
+      "data as it was written",
     );
   }
   const [frames] = valuesOf(expanded, scope);

@@ -1,7 +1,12 @@
 import { aboutOf, pageOf } from "../../core/about.ts";
+import { type Item, isResponse } from "../../core/annotation.ts";
 import type { Arrival, Delivery } from "../../core/deliver.ts";
 import { lostPicturesIn, picturesOf } from "../../core/files.ts";
-import type { Comment, Reply } from "../../core/generated/feedback-log.ts";
+import type {
+  Comment,
+  Reply,
+  Response as SentResponse,
+} from "../../core/generated/feedback-log.ts";
 import { threadIdOf } from "../../core/log.ts";
 import type { WaitingBatch } from "../../core/query.ts";
 import { rewordingsOf } from "../../core/rewording.ts";
@@ -159,7 +164,15 @@ function timeToGoOn(said: string | null): string | undefined {
 const snapshotOf = ({ target: [{ state }] }: Comment) =>
   typeof state === "object" ? state["sf:snapshot"] : undefined;
 
-function tell(item: Comment | Reply, notes: readonly string[]) {
+function tell(item: Item, notes: readonly string[]) {
+  return isResponse(item) ? tellResponse(item, notes) : tellWords(item, notes);
+}
+function tellResponse(item: SentResponse, notes: readonly string[]) {
+  const name = `Response ${shortId(item.id)} to request ${shortId(threadIdOf(item))}`;
+  const context = [name, ...changeOf(item), ...notes].join("\n");
+  return { message: [JSON.stringify(item["sf:response"]), context].join("\n\n") };
+}
+function tellWords(item: Comment | Reply, notes: readonly string[]) {
   const rewordings = rewordingsOf(item).map(({ from, to }) =>
     to === "" ? `Remove "${from}"` : `Reword "${from}" to "${to}"`,
   );
@@ -179,19 +192,22 @@ function tell(item: Comment | Reply, notes: readonly string[]) {
 const noCallouts: ReadonlyMap<string, string> = new Map();
 const shortId = (id: string): string => id.slice(-12);
 
-const nameOf = (item: Comment | Reply): string =>
+const nameOf = (item: Item): string =>
   item.motivation === "replying"
     ? `reply ${shortId(item.id)}`
     : `comment ${shortId(threadIdOf(item))}`;
 
+function changeOf(item: Item): string[] {
+  if (item["sf:status"] === "withdrawn") {
+    return ["The person has withdrawn this."];
+  }
+  return item.modified === undefined
+    ? []
+    : ["This replaces what was sent before under the same name."];
+}
 function contextOf(item: Comment | Reply): string[] {
   const name = shortId(threadIdOf(item));
-  const isWithdrawn = item["sf:status"] === "withdrawn";
-  const isChange = item.modified !== undefined && !isWithdrawn;
-  const change = [
-    ...(isWithdrawn ? ["The person has withdrawn this."] : []),
-    ...(isChange ? ["This replaces what was sent before under the same name."] : []),
-  ];
+  const change = changeOf(item);
   if (item.motivation === "replying") {
     return [`Reply ${shortId(item.id)} to comment ${name}`, ...change];
   }

@@ -1,6 +1,6 @@
 import type { Presence } from "./contracts.ts";
 import type { Fact } from "./generated/feedback-log.ts";
-import { newestIn, newestOf, type State, statusOf, type Thread } from "./log.ts";
+import { type AnyThread, isAboutRequest, newestIn, newestOf, type State, statusOf } from "./log.ts";
 import { waitingBatches } from "./query.ts";
 import { wordsOf } from "./words.ts";
 
@@ -34,20 +34,19 @@ const saidIn = (facts: readonly Fact[]): string[] =>
     if (fact.type === "answered") {
       return [fact.answer.created];
     }
+    if (fact.type === "requested") {
+      return [fact.request.created];
+    }
     return fact.type === "sent" ? [] : [fact.at];
   });
 
-function busyWith({ comment, messages }: Thread): Busy[] {
-  const newest = newestIn(messages);
-  switch (statusOf({ comment, messages })) {
+function busyWith(thread: AnyThread): Busy[] {
+  const newest = newestIn(thread.messages);
+  const about = isAboutRequest(thread) ? {} : { comment: thread.comment.id };
+  switch (statusOf(thread)) {
     case "in-progress":
-      return newest
-        ? [
-            {
-              at: newest.item.created,
-              step: { words: wordsOf(newest.item), comment: comment.id },
-            },
-          ]
+      return newest?.by === "agent"
+        ? [{ at: newest.item.created, step: { words: wordsOf(newest.item), ...about } }]
         : [];
     case "read":
       return newest?.by === "person" ? [{ at: newest.readAt ?? "" }] : [];

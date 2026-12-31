@@ -1,4 +1,4 @@
-import { newComment, newIdAlsoOnPlainHttp } from "./annotation.ts";
+import { type Item, isResponse, newComment, newIdAlsoOnPlainHttp } from "./annotation.ts";
 import { attachmentsOf } from "./files.ts";
 import type {
   Comment,
@@ -9,6 +9,7 @@ import type {
   Target,
   Words,
 } from "./generated/feedback-log.ts";
+import { isResponseWorthSending } from "./response.ts";
 import { isRewording, rewordingsOf } from "./rewording.ts";
 import { readSelectors } from "./selectors.ts";
 import { wordsOf } from "./words.ts";
@@ -163,8 +164,10 @@ function withSnapshotsOnce(targets: readonly [Target, ...Target[]], ...known: Co
   return [held(first), ...others.map(held)] satisfies Comment["target"];
 }
 
-export const isWorthSending = (item: Comment | Reply): boolean =>
+export const isWorthSending = (item: Item): boolean =>
   item["sf:status"] === "withdrawn" ||
+  (isResponse(item) ? isResponseWorthSending(item) : hasPartWorthSending(item));
+const hasPartWorthSending = (item: Comment | Reply): boolean =>
   (item.motivation === "commenting" && hasMark(item)) ||
   item.body.some(
     (one) =>

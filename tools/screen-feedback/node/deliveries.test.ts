@@ -13,7 +13,16 @@ import { onTheWayIn, partedIn } from "../browser/storage/on-the-way.ts";
 import type { PersonSession, Storage } from "../core/contracts.ts";
 import { type Deliveries, type OnTheWay, openDeliveries } from "../core/deliver.ts";
 import { picturesOf } from "../core/files.ts";
-import { comment, id, reply, target, withdrawn } from "../core/fixtures/conversation.ts";
+import {
+  cards,
+  comment,
+  id,
+  page,
+  reply,
+  response,
+  target,
+  withdrawn,
+} from "../core/fixtures/conversation.ts";
 import { openWithOneTab, windowIn } from "../core/fixtures/window.ts";
 import type { Comment } from "../core/generated/feedback-log.ts";
 import { memoryStorage } from "../core/memory-storage.ts";
@@ -115,6 +124,7 @@ async function openWindow(storage: Storage, name = "delivery") {
     tryAgain,
     sendBeforeLeaving,
     person,
+    ask: agent.ask,
     hearNews: agent.read,
     shown: windowIn(person),
     now: () => now,
@@ -360,6 +370,21 @@ test("the service gets the words first, and then what they are about", async () 
   );
   const ids = service.entries.map((entry) => entry.id);
   assert.ok(ids.every((one) => /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(one)));
+});
+
+test("the service gets a response as the data that it is", async () => {
+  const { person, ask, shown, deliver } = await openWindow(memoryStorage());
+  const { id: request } = await ask(page, cards);
+  const answers = [{ ask: "layout", answer: "cards" }];
+  await person.keep(response(1, 0, answers, { target: [request] }));
+  await sendAll(person, shown);
+  await deliver();
+  assert.deepEqual(
+    service.entries.map(({ message }) => message),
+    [
+      `${JSON.stringify({ isFinished: false, answers })}\n\nResponse 000000000001 to request ${request.slice(-12)}`,
+    ],
+  );
 });
 
 test("the service gets the new words that a person suggests, also when they say nothing else", async () => {

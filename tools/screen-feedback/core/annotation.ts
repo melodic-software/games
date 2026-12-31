@@ -1,6 +1,21 @@
-import type { Answer, Batch, Comment, Context, Reply, Target } from "./generated/feedback-log.ts";
+import type {
+  Answer,
+  Batch,
+  Comment,
+  Context,
+  ContextOfRequests,
+  FeedbackRequest,
+  Reply,
+  Request,
+  Response,
+  Target,
+} from "./generated/feedback-log.ts";
 
 export type Some<One> = [One, ...One[]];
+
+export type Item = Comment | Reply | Response;
+export const isResponse = (item: Item | Answer): item is Response => "sf:response" in item;
+export const hasBody = (item: Item): item is Comment | Reply => !isResponse(item);
 
 export const context: Context = [
   "http://www.w3.org/ns/anno.jsonld",
@@ -11,6 +26,15 @@ export const context: Context = [
     "sf:unmarked": { "@id": "urn:screen-feedback:unmarked", "@type": "@id" },
     "sf:marked": { "@id": "urn:screen-feedback:marked", "@type": "@id" },
     "sf:at": { "@id": "urn:screen-feedback:at", "@type": "@id" },
+  },
+];
+
+const contextOfRequests: ContextOfRequests = [
+  "http://www.w3.org/ns/anno.jsonld",
+  {
+    sf: "urn:screen-feedback:",
+    "sf:request": { "@id": "urn:screen-feedback:request", "@type": "@json" },
+    "sf:response": { "@id": "urn:screen-feedback:response", "@type": "@json" },
   },
 ];
 
@@ -46,12 +70,34 @@ export const newReply = (comment: string): Reply => ({
   body: [{ type: "TextualBody", purpose: "replying", value: "" }],
 });
 
+export const newRequest = (page: string, request: FeedbackRequest, created: string): Request => ({
+  "@context": contextOfRequests,
+  id: newIdAlsoOnPlainHttp(),
+  type: "Annotation",
+  motivation: "questioning",
+  creator: { type: "Software" },
+  created,
+  target: [{ type: "SpecificResource", source: page }],
+  "sf:request": request,
+});
+
+export const newResponse = (request: string, response: Response["sf:response"]): Response => ({
+  "@context": contextOfRequests,
+  id: newIdAlsoOnPlainHttp(),
+  type: "Annotation",
+  motivation: "replying",
+  creator: { type: "Person" },
+  created: timeNow(),
+  target: [request],
+  "sf:response": response,
+});
+
 export function asNew<Item extends Comment | Reply>(item: Item): Item {
   const { modified: _modified, "sf:status": _status, ...others } = item;
   return { ...others, id: newIdAlsoOnPlainHttp(), created: timeNow() } as Item;
 }
 
-export const newBatch = (items: Some<Comment | Reply>, created: string): Batch => ({
+export const newBatch = (items: Some<Item>, created: string): Batch => ({
   "@context": context,
   id: newIdAlsoOnPlainHttp(),
   type: "AnnotationCollection",

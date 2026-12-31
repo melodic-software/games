@@ -6,7 +6,7 @@ import * as fc from "fast-check";
 
 import type { Mark } from "../../core/compose.ts";
 import { detailsOf, withoutDetail } from "../../core/details.ts";
-import { contentOf } from "../../core/edit.ts";
+import { contentOf, type Edit } from "../../core/edit.ts";
 import { at, comment, id, page, snapshot, target } from "../../core/fixtures/conversation.ts";
 import { openWithOneTab } from "../../core/fixtures/window.ts";
 import type { Comment, Reply, Target } from "../../core/generated/feedback-log.ts";
@@ -18,7 +18,7 @@ import { openDrafts } from "./drafts.ts";
 import { noPictures } from "./fixtures/pictures.ts";
 
 function draftsOver(
-  keep: DocumentSession["keep"],
+  keep: (edit: Edit) => Promise<void>,
   {
     sent = comment(1, "Wider"),
     kept = (_id: string): Comment | Reply | undefined => undefined,

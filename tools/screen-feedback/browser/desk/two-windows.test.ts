@@ -4,14 +4,14 @@ import { setImmediate } from "node:timers/promises";
 
 import * as fc from "fast-check";
 
-import { newReply } from "../../core/annotation.ts";
+import { hasBody, type Item, newReply } from "../../core/annotation.ts";
 import type { PersonSession, Push, SessionState } from "../../core/contracts.ts";
 import { contentOf } from "../../core/edit.ts";
 import { attachmentsOf, filesOf } from "../../core/files.ts";
 import { comment, id, target } from "../../core/fixtures/conversation.ts";
 import { openWithOneTab } from "../../core/fixtures/window.ts";
 import type { Comment, Reply } from "../../core/generated/feedback-log.ts";
-import { emptyState, merge, newestSent, threadIdOf } from "../../core/log.ts";
+import { commentThreads, emptyState, merge, newestSent, threadIdOf } from "../../core/log.ts";
 import { memoryStorage } from "../../core/memory-storage.ts";
 import { whyNotSent } from "../../core/sendable.ts";
 import { shownAfter } from "../../core/session-state.ts";
@@ -21,16 +21,17 @@ import { word } from "../strings.ts";
 import { openDrafts } from "./drafts.ts";
 import { fileAtOnce, picturesAtOnce } from "./fixtures/pictures.ts";
 
-type Item = Comment | Reply;
-
 const partsOf = (words: string): readonly string[] => words.split(" ").filter(Boolean);
 const saidIn = (item: Item): string =>
-  [wordsOf(item), ...attachmentsOf(item).map((one) => one["sf:name"])].filter(Boolean).join(" ");
+  hasBody(item)
+    ? [wordsOf(item), ...attachmentsOf(item).map((one) => one["sf:name"])].filter(Boolean).join(" ")
+    : "";
 const quiet = (): Promise<void> => setImmediate();
 
+type Written = Comment | Reply;
 interface LateWindow {
   readonly drafts: ReturnType<typeof openDrafts>;
-  unsent(): readonly Item[];
+  unsent(): readonly Written[];
   sent(): readonly Comment[];
   sendAll(): Promise<void>;
   readMail(): Promise<number>;
@@ -75,7 +76,7 @@ function openLateWindow(tab: PersonSession): LateWindow {
     setWriting: tab.setWriting,
     setUnsaved: tab.setUnsaved,
   };
-  const unsent = (): readonly Item[] => shown?.unsent ?? [];
+  const unsent = (): readonly Written[] => (shown?.unsent ?? []).filter(hasBody);
   const drafts = openDrafts({
     session: session as DocumentSession,
     pictures: picturesAtOnce,
@@ -90,7 +91,7 @@ function openLateWindow(tab: PersonSession): LateWindow {
     leave: () => end.abort(),
     drafts,
     unsent,
-    sent: (): readonly Comment[] => [...stateNow().threads.values()].map(({ comment: one }) => one),
+    sent: (): readonly Comment[] => commentThreads(stateNow()).map(({ comment: one }) => one),
     sendAll: () =>
       drafts.sendAll(() =>
         unsent()
@@ -258,7 +259,7 @@ class TwoWindows {
     await window.readMail();
     return window;
   }
-  #write({ drafts }: LateWindow, start?: Item): void {
+  #write({ drafts }: LateWindow, start?: Written): void {
     if (start) {
       drafts.begin({ item: start });
     }

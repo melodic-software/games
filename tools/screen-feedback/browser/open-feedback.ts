@@ -1,6 +1,7 @@
 import { loadLetters, partStyles } from "@melodic-software/design-system";
 import type { FileLimits, PictureLimits } from "@melodic-software/message-composer";
 
+import { hasBody } from "../core/annotation.ts";
 import type { MovedMark, Places, Push, SessionState } from "../core/contracts.ts";
 import { type Details, detailsFor } from "../core/details.ts";
 import type { Comment } from "../core/generated/feedback-log.ts";
@@ -341,7 +342,8 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
     const isFirst = view === undefined;
     const { tool: active, ...others } = sessionState;
     const comments = knownComments({ state, ...others });
-    const shown = { ...others, state, comments, places, isDisconnected };
+    const unsent = others.unsent.filter(hasBody);
+    const shown = { ...others, unsent, state, comments, places, isDisconnected };
     view = { ...shown, ...(active !== undefined && !isDisconnected && { tool: active }) };
     const mayPause = view.settings.now.pause === "on";
     holdWorld(mayPause && isBusy(view));

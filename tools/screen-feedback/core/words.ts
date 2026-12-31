@@ -1,3 +1,4 @@
+import type { Item } from "./annotation.ts";
 import type { Answer, Comment, Reply } from "./generated/feedback-log.ts";
 
 type Part = (Answer | Comment | Reply)["body"][number];
@@ -7,8 +8,9 @@ const isWords = (part: Part): boolean =>
   (part.purpose === "commenting" || part.purpose === "replying") &&
   !("sf:at" in part);
 
-export function wordsOf({ body }: Answer | Comment | Reply): string {
-  const words = (body as readonly Part[]).find(isWords);
+export function wordsOf(item: Answer | Item): string {
+  const body: readonly Part[] = "body" in item ? item.body : [];
+  const words = body.find(isWords);
   return words && "value" in words ? words.value : "";
 }
 

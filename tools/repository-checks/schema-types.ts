@@ -5,6 +5,7 @@ import { compileFromFile } from "json-schema-to-typescript";
 import { filesIn, matches, packageFolderOf, type Repository, readText } from "./repository.ts";
 
 const marker = "// @generated from";
+const mostTuplesInUnion = 10;
 const importedType = /\{([^{}]*)\}\s*from "(\.\.?\/(?:[^"/]+\/)*generated\/([^"/]+)\.ts)"/g;
 const exportedName = /^export (?=(?:type|interface) (\w+))/gm;
 
@@ -63,6 +64,7 @@ export async function contractTypes(repository: Repository): Promise<Map<string,
             bannerComment: `${marker} ${contract} by npm run generate`,
             cwd: join(repository.root, dirname(contract)),
             $refOptions: { resolve: { http: false } },
+            maxItems: mostTuplesInUnion,
             style: {
               bracketSpacing: true,
               objectWrap: "collapse",

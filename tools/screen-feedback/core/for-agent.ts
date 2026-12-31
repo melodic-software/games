@@ -1,13 +1,16 @@
 import { aboutOf } from "./about.ts";
+import { hasBody, type Item, isResponse } from "./annotation.ts";
 import { claimOf } from "./callout.ts";
 import { isOrigin } from "./compose.ts";
 import type { AgentSession } from "./contracts.ts";
 import { detailsOf } from "./details.ts";
 import { attachmentsOf, type NoPicture, snapshotsOf } from "./files.ts";
-import type { Comment, Reply } from "./generated/feedback-log.ts";
-import { emptyState, merge, type Thread } from "./log.ts";
+import type { Comment, Reply, Response } from "./generated/feedback-log.ts";
+import { emptyState, merge, type Thread, threadIdOf } from "./log.ts";
 import { namesOf } from "./names.ts";
 import { isUnfinished, type KnownComment, knownComments, type WaitingBatch } from "./query.ts";
+import { requestsNow, requestsOldestFirst } from "./request-now.ts";
+import type { AnswerToRequest } from "./response.ts";
 import { rewordingsOf } from "./rewording.ts";
 import { tellDetails } from "./tell-details.ts";
 import { wordsOf } from "./words.ts";
@@ -42,14 +45,18 @@ export function forAgent(
   const state = merge(emptyState, facts);
   const known = knownComments({ state, unsent: [], numberedComments });
   const names = namesOf(numberedComments);
-  const ids = new Map([...names].map(([id, { key }]) => [key, id]));
+  const requests = new Map(
+    requestsOldestFirst(state).map(({ request }) => [request.id, request["sf:request"].id]),
+  );
+  const keys = new Map([...[...names].map(([id, { key }]) => [id, key] as const), ...requests]);
+  const ids = new Map([...keys].map(([id, key]) => [key, id]));
   const claims = new Map(
     facts.flatMap((fact) =>
       fact.type === "explained" ? fact.callouts.map((one) => [one.id, claimOf(one)] as const) : [],
     ),
   );
   const idOf = (key: string): string | undefined => ids.get(key);
-  const keyOf = (comment: string): string => names.get(comment)?.key ?? comment;
+  const keyOf = (comment: string): string => keys.get(comment) ?? comment;
 
   function tellName(comment: string) {
     const { key, number, page } = names.get(comment) ?? {};
@@ -131,6 +138,38 @@ export function forAgent(
     at: item.created,
     ...(item["sf:status"] && { status: item["sf:status"] }),
   });
+  const isToRequest = (item: Item): item is Reply | Response => requests.has(threadIdOf(item));
+  const tellAnswer = (answer: AnswerToRequest) =>
+    "comments" in answer && answer.comments
+      ? { ...answer, comments: answer.comments.map(keyOf) }
+      : answer;
+  function tellToRequest(item: Reply | Response) {
+    const request = keyOf(item.target[0]);
+    const isWithdrawn = item["sf:status"] === "withdrawn" && { withdrawn: true };
+    if (isResponse(item)) {
+      const { isFinished, answers } = item["sf:response"];
+      return isWithdrawn
+        ? { request, ...isWithdrawn }
+        : { request, isFinished, answers: answers.map(tellAnswer) };
+    }
+    const { "sf:step": step } = item;
+    return {
+      request,
+      ...(step !== undefined && { step }),
+      question: wordsOf(item),
+      ...tellFiles(item),
+      ...isWithdrawn,
+    };
+  }
+  function tellBatch({ id, items }: WaitingBatch) {
+    const responses = items.filter(isToRequest).map(tellToRequest);
+    const comments = items.filter(hasBody).filter((item) => !isToRequest(item));
+    return {
+      id,
+      comments: comments.map(tellItem),
+      ...(responses.length > 0 && { responses }),
+    };
+  }
 
   return {
     comments: () => [...known.values()].map(tellShortly),
@@ -144,10 +183,19 @@ export function forAgent(
         }
       );
     },
-    batches: (batches: readonly WaitingBatch[]) =>
-      batches.map(({ id, items }) => ({ id, comments: items.map(tellItem) })),
+    batches: (batches: readonly WaitingBatch[]) => batches.map(tellBatch),
+    requests: () =>
+      requestsNow(state).map(({ request, page, isReplaced, isFinished, answers }) => ({
+        id: request["sf:request"].id,
+        page,
+        title: request["sf:request"].title,
+        ...(isReplaced && { isReplaced }),
+        isFinished,
+        answers: answers.map(tellAnswer),
+      })),
     unfinished: () => [...known.values()].filter(isUnfinished).map(tellShortly),
-    commentsOf: (batch: string) => [...(state.batches.get(batch)?.comments ?? [])].map(keyOf),
+    commentsOf: (batch: string) =>
+      [...(state.batches.get(batch)?.threads ?? [])].filter((id) => !requests.has(id)).map(keyOf),
     idOf,
     keyOf,
   };
