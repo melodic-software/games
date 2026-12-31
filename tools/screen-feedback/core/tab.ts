@@ -3,7 +3,6 @@ import type { FrameMark, Push, Snapshot } from "./contracts.ts";
 import type { Action } from "./generated/feedback-log.ts";
 import { limits } from "./limits.ts";
 
-/** What belongs to one tab of the browser. It outlives the documents in the tab and is not stored. */
 export function newTab() {
   const documents = new Set<(push: Push) => void>();
   let editor: AbortSignal | undefined;

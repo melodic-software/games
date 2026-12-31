@@ -6,7 +6,6 @@ export async function openWithOneTab(storage: Storage) {
   return { openTab, agent, person: openTab() };
 }
 
-/** What a window shows that knows only what it was told. */
 export function windowIn(
   tab: PersonSession,
   signal = new AbortController().signal,

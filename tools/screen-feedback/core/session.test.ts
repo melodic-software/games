@@ -145,7 +145,15 @@ test("each fact is newer than all before it, also after the clock was set back",
 });
 
 test("several answers are stored together or not at all", async () => {
-  const session = await openWithOneTab(memoryStorage());
+  const storage = memoryStorage();
+  const written: number[] = [];
+  const session = await openWithOneTab({
+    ...storage,
+    append: async (facts) => {
+      written.push(facts.length);
+      await storage.append(facts);
+    },
+  });
   const { agent } = session;
   await agent.acknowledge(await sentBatch(session, comment(1, "Wider"), comment(2, "Slow")));
   const before = (await agent.read()).facts;
@@ -159,6 +167,7 @@ test("several answers are stored together or not at all", async () => {
     { ...done, decision: "Wider" },
     { comment: id(2), status: "declined", words: "It is not." },
   ]);
+  assert.deepEqual(written, [1, 1, 2], "one step is one write");
   const { threads } = merge(emptyState, (await agent.read()).facts);
   assert.deepEqual([...threads.values()].map(statusOf), ["done", "declined"]);
   assert.equal(threads.get(id(1))?.messages.at(-1)?.item["sf:decision" as "id"], "Wider");

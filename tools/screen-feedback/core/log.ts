@@ -24,18 +24,15 @@ interface AgentSaid {
 type Message = Said | AgentSaid;
 export interface Thread {
   readonly comment: Comment;
-  /** The comment itself, its replies and its answers, each in its newest version. An answer follows the batch that it is about, also when it was read in later. */
   readonly messages: readonly Message[];
 }
 interface SentBatch {
   readonly created: string;
   readonly comments: ReadonlySet<string>;
 }
-/** What follows from the facts. */
 export interface State {
   readonly threads: ReadonlyMap<string, Thread>;
   readonly batches: ReadonlyMap<string, SentBatch>;
-  /** The newest time in the facts. */
   readonly latest: string;
 }
 interface Draft {
@@ -50,7 +47,6 @@ export const emptyState: State = {
   latest: new Date(0).toISOString(),
 };
 
-/** Adds all facts or refuses all. A fact that is known, or older than what is known, changes nothing. */
 export function merge(state: State, facts: readonly Fact[]): State {
   const draft: Draft = { threads: new Map(state.threads), batches: new Map(state.batches) };
   let { latest } = state;
@@ -73,7 +69,6 @@ function add(draft: Draft, fact: Fact): boolean {
     case "answered":
       return addAnswer(draft, fact);
     case "explained":
-      // Why: nothing shows callouts yet.
       return false;
   }
 }
@@ -99,7 +94,6 @@ const versionOf = (item: Comment | Reply): string => item.modified ?? item.creat
 export const isUnread = (message: Message): message is Said =>
   message.by === "person" && message.receivedAt === undefined;
 
-/** Derived each time, so it cannot contradict the facts. */
 export function statusOf({ comment, messages }: Thread): Status {
   if (comment["sf:status"] === "withdrawn") {
     return "withdrawn";
@@ -113,7 +107,6 @@ export function statusOf({ comment, messages }: Thread): Status {
   return newest?.by === "agent" ? newest.item["sf:status"] : "received";
 }
 
-/** When the newest version that was sent was written. */
 export function versionSent(
   { threads }: Pick<State, "threads">,
   item: Comment | Reply,
@@ -126,7 +119,6 @@ export function versionSent(
 export const isSent = (state: Pick<State, "threads">, item: Comment | Reply): boolean =>
   (versionSent(state, item) ?? "") >= versionOf(item);
 
-/** The batch that an answer given now is about. Refuses an answer that would hide something unread. */
 export function batchToAnswer({ threads }: State, comment: string): string {
   const thread = threads.get(comment);
   const newest = thread?.messages.findLast((one): one is Said => one.by === "person");

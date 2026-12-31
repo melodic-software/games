@@ -14,7 +14,7 @@ const context: Context = [
   },
 ];
 
-// Why: a page without a secure context has no crypto.randomUUID.
+// https://w3c.github.io/webcrypto/#Crypto-method-randomUUID: only in a secure context
 function newId(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(16));
   const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
@@ -44,7 +44,6 @@ export const newBatch = (items: Some<Comment | Reply>, created: string): Batch =
   first: { type: "AnnotationPage", id: newId(), startIndex: 0, items },
 });
 
-/** A question and a refusal say why. */
 export type NewAnswer = { readonly comment: string; readonly decision?: string } & (
   | { readonly status: "working" | "done"; readonly words?: string }
   | { readonly status: "question" | "declined"; readonly words: string }

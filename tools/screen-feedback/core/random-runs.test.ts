@@ -35,8 +35,7 @@ function endingAfter(storage: Storage, steps: number): Storage {
   };
 }
 
-/** Always the same numbers for a seed: https://en.wikipedia.org/wiki/Lehmer_random_number_generator */
-function randomFrom(seed: number): (below: number) => number {
+function lehmerRandomFrom(seed: number): (below: number) => number {
   let last = seed;
   return (below) => {
     last = (last * 48_271) % 2_147_483_647;
@@ -83,7 +82,7 @@ class Run {
   #written = 0;
 
   constructor(seed: number) {
-    this.#random = randomFrom(seed);
+    this.#random = lehmerRandomFrom(seed);
   }
 
   async play(turns: number): Promise<void> {

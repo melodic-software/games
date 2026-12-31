@@ -8,7 +8,6 @@ import { waitingBatches } from "./query.ts";
 import { Refused } from "./refused.ts";
 import { newTab } from "./tab.ts";
 
-/** The one place that checks and orders what the person and the agent do. */
 export async function openSession(
   storage: Storage,
 ): Promise<{ readonly openTab: () => PersonSession; readonly agent: AgentSession }> {
@@ -103,10 +102,12 @@ export async function openSession(
     }
   }
 
-  // Why: the program may have ended between the two steps of sending.
-  for (const item of [...unsent.values()].filter((one) => isSent(state, one))) {
-    await drop(item.id);
+  async function finishInterruptedSend(): Promise<void> {
+    for (const item of [...unsent.values()].filter((one) => isSent(state, one))) {
+      await drop(item.id);
+    }
   }
+  await finishInterruptedSend();
 
   function agentWasHere(): void {
     if (!listener) {
@@ -183,7 +184,6 @@ export async function openSession(
   };
 }
 
-// Why: facts can come within the same millisecond, or after the clock was set back.
 const timeAfter = (latest: string): string =>
   new Date(Math.max(Date.now(), Date.parse(latest) + 1)).toISOString();
 

@@ -9,20 +9,16 @@ import type {
   Words,
 } from "./generated/feedback-log.ts";
 
-/** What one gesture leaves behind. The spot brings its whole moment. */
 export interface Mark {
   readonly spot: Spot & { readonly state?: Moment };
   readonly about?: Goal | Origin | Words;
 }
 export interface Gesture {
   readonly isClick: boolean;
-  /** Shift was held, or the person asked for one more mark. */
   readonly isJoining: boolean;
 }
-/** The comment in the editor. */
 export interface Editing {
   readonly comment: Comment;
-  /** All its marks are one click, which the next click may correct. */
   readonly isOneClick: boolean;
 }
 
@@ -36,7 +32,6 @@ const hasWords = ({ body }: Comment): boolean =>
       one.value.trim() !== "",
   );
 
-/** A comment with a mark and words is complete, so the next mark begins another one. Until then it joins. */
 export function withMark(editing: Editing | undefined, mark: Mark, gesture: Gesture): Editing {
   const { isClick, isJoining } = gesture;
   const about = mark.about ? [mark.about] : [];
@@ -59,7 +54,6 @@ function withMomentOnce({ state, ...spot }: Mark["spot"], { target }: Comment): 
   return state ? { ...spot, state: isHeld ? state.id : state } : spot;
 }
 
-/** A choice alone says nothing. */
 export const isWorthSending = (item: Comment | Reply): boolean =>
   item["sf:status"] === "withdrawn" ||
   (item.motivation === "commenting" && hasMark(item)) ||
