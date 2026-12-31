@@ -1,11 +1,11 @@
-import { createFakeClock } from "#src/adapters/clock/fake.mjs";
-import { createFakeDriver } from "#src/adapters/driver/fake.mjs";
-import { createFakeIdentity } from "#src/adapters/identity/fake.mjs";
-import { effectiveSettings } from "#src/kernel/config/defaults.mjs";
-import { principalKey } from "#src/kernel/config/merge.mjs";
-import { bindRegistration } from "#src/kernel/config/registration.mjs";
-import { createPoolRegistry, poolKey } from "#src/kernel/session/pool-registry.mjs";
-import { createSession, formatEvent } from "#src/kernel/session/session.mjs";
+import { createFakeClock } from "#src/adapters/clock/fake.ts";
+import { createFakeDriver } from "#src/adapters/driver/fake.ts";
+import { createFakeIdentity } from "#src/adapters/identity/fake.ts";
+import { effectiveSettings } from "#src/kernel/config/defaults.ts";
+import { principalKey } from "#src/kernel/config/merge.ts";
+import { bindRegistration } from "#src/kernel/config/registration.ts";
+import { createPoolRegistry, poolKey } from "#src/kernel/session/pool-registry.ts";
+import { createSession, formatEvent } from "#src/kernel/session/session.ts";
 
 export const poolOf = (environment, auth) => poolKey(environment, principalKey(auth));
 

@@ -9,20 +9,11 @@ import { addressOnWindows } from "./browsers/windows-host/launcher.ts";
 
 export interface WindowForPerson {
   readonly browser: Browser;
-  /** As a person calls it. */
   readonly name: string;
-  /** Why it is not one of Windows, although this is WSL. */
   readonly whyNotWindows?: string;
-  /** Under which address this browser finds what has the given one here. */
   readonly addressOf: (address: string) => string;
 }
 
-/**
- * A visible browser that a person works in: its pages can take the real mouse. Its profile is
- * temporary and goes away even after `kill -9`. On WSL it is Chrome or Edge of Windows, because the
- * other programs of the person run there too, such as one for dictation. A program that drives a page
- * by itself uses browserNamed.
- */
 export async function startWindowForPerson(
   cleanUp: AsyncDisposableStack,
 ): Promise<WindowForPerson> {
@@ -53,18 +44,12 @@ export async function startWindowForPerson(
 
 const isInWsl = (): boolean => process.platform === "linux" && /microsoft/i.test(release());
 
-// Why: a program that opens a window for a person has no --browser.
 const withoutOtherBrowsers = (message: string): string =>
   message
     .split(/(?<=\.)\s+/)
     .filter((sentence) => !sentence.includes("--browser"))
     .join(" ");
 
-/**
- * A browser that is already open. It keeps its settings, and the clean-up only lets go of it.
- * Its address is that of its debugging port, or the endpoint of the Playwright session that opened
- * it. Playwright promises such an endpoint only to its own version.
- */
 export async function joinWindowOfPerson(
   address: string,
   cleanUp: AsyncDisposableStack,

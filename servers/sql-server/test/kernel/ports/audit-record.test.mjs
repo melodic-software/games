@@ -7,7 +7,7 @@ import {
   outcomeRecord,
   pendingRecord,
   textDroppedRecord,
-} from "#src/kernel/ports/audit-record.mjs";
+} from "#src/kernel/ports/audit-record.ts";
 
 describe("text-dropped record", () => {
   const FINGERPRINT = `sha256:${"a".repeat(64)}`;

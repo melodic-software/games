@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { DESCRIBE_ENVIRONMENTS } from "#src/features/discovery/tools.mjs";
-import { effectiveSettings, writeSettings } from "#src/kernel/config/defaults.mjs";
-import { bindRegistration } from "#src/kernel/config/registration.mjs";
-import { classifyConfigDiff } from "#src/kernel/policy/config-diff.mjs";
+import { DESCRIBE_ENVIRONMENTS } from "#src/features/discovery/tools.ts";
+import { effectiveSettings, writeSettings } from "#src/kernel/config/defaults.ts";
+import { bindRegistration } from "#src/kernel/config/registration.ts";
+import { classifyConfigDiff } from "#src/kernel/policy/config-diff.ts";
 
 import { parse, problemOf } from "../../support/config-schema.mjs";
 import { READER, WRITER } from "../../support/logins.mjs";

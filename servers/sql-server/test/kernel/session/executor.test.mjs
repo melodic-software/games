@@ -2,10 +2,10 @@ import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
 import { describe, it } from "node:test";
 
-import { COMMIT_BATCH, writeBatch } from "#src/features/write/sql.mjs";
-import { WRITE_MAX_ROWS_CEILING } from "#src/kernel/config/semantics.mjs";
-import { APP_NAME, TRANCOUNT_CHECK } from "#src/kernel/session/session.mjs";
-import { createTediousExecutor } from "#src/main.mjs";
+import { COMMIT_BATCH, writeBatch } from "#src/features/write/sql.ts";
+import { WRITE_MAX_ROWS_CEILING } from "#src/kernel/config/semantics.ts";
+import { APP_NAME, TRANCOUNT_CHECK } from "#src/kernel/session/session.ts";
+import { createTediousExecutor } from "#src/main.ts";
 
 const tick = () => new Promise((resolve) => setImmediate(resolve));
 

@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { createFakeClock } from "#src/adapters/clock/fake.mjs";
-import { createTokenStore, scriptDigest } from "#src/features/scripts/token-store.mjs";
+import { createFakeClock } from "#src/adapters/clock/fake.ts";
+import { createTokenStore, scriptDigest } from "#src/features/scripts/token-store.ts";
 
 const LIFETIME_MS = 1000;
 

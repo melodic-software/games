@@ -5,9 +5,9 @@ import { join } from "node:path";
 import { PassThrough } from "node:stream";
 import { after, describe, it } from "node:test";
 
-import { createFakeDriver } from "../../src/adapters/driver/fake.mjs";
-import { DriverError } from "../../src/kernel/session/driver-error.mjs";
-import { createServer, main } from "../../src/main.mjs";
+import { createFakeDriver } from "../../src/adapters/driver/fake.ts";
+import { DriverError } from "../../src/kernel/session/driver-error.ts";
+import { createServer, main } from "../../src/main.ts";
 import { call, cancel, stack, until } from "./stack.mjs";
 
 const SQL_SENTINEL = "Zq9sqltext9qZ";
