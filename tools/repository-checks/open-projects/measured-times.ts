@@ -32,7 +32,9 @@ export function keepTimes(root: string, measured: Times): void {
   try {
     writeFileSync(next, JSON.stringify({ ...readTimes(root), ...measured }, undefined, 2));
     renameSync(next, path);
-  } catch {}
+  } catch {
+    return;
+  }
 }
 
 /** A long part that starts last keeps everybody waiting. One without a time may be long, so it goes first. */

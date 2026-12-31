@@ -28,7 +28,11 @@ async function waitForPidDead(pid: number, timeoutMs = 2_000): Promise<boolean> 
 function killIfRunning(pid: number): void {
   try {
     process.kill(pid, "SIGKILL");
-  } catch {}
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "ESRCH") {
+      throw error;
+    }
+  }
 }
 
 test("process-exec terminates stalled process-group child on timeout without hanging", async () => {
