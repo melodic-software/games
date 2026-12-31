@@ -167,11 +167,15 @@ export async function openSession(
         }),
       answer: ([first, ...rest]) =>
         inOrder(async () => {
-          const answered = (given: typeof first): Fact => ({
-            type: "answered",
-            batch: batchToAnswer(state, given.comment),
-            answer: newAnswer(given, timeAfter(state.latest)),
-          });
+          let { latest } = state;
+          const answered = (given: typeof first): Fact => {
+            latest = timeAfter(latest);
+            return {
+              type: "answered",
+              batch: batchToAnswer(state, given.comment),
+              answer: newAnswer(given, latest),
+            };
+          };
           await record(answered(first), ...rest.map(answered));
           agentWasHere();
         }),

@@ -164,6 +164,19 @@ test("several answers are stored together or not at all", async () => {
   assert.equal(threads.get(id(1))?.messages.at(-1)?.item["sf:decision" as "id"], "Wider");
 });
 
+test("the last of several answers about one comment counts", async () => {
+  for (let run = 0; run < 20; run += 1) {
+    const session = await openWithOneTab(memoryStorage());
+    await session.agent.acknowledge(await sentBatch(session, comment(1, "Wider")));
+    await session.agent.answer([
+      { comment: id(1), status: "working" },
+      { comment: id(1), status: "done" },
+    ]);
+    const { threads } = merge(emptyState, (await session.agent.read()).facts);
+    assert.deepEqual([...threads.values()].map(statusOf), ["done"]);
+  }
+});
+
 test("the agent never gets unsent words or actions", async () => {
   const session = await openWithOneTab(memoryStorage());
   const { person, agent } = session;
