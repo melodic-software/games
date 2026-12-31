@@ -9,7 +9,8 @@ const secret = [
   '[autocomplete*="cc-" i]',
   markedPrivate,
 ].join();
-const aboveThePage = ":is(:modal, :popover-open, :fullscreen):not([data-screen-feedback])";
+const aboveThePage =
+  ":is(:modal, :popover-open, :fullscreen, select:open *):not([data-screen-feedback])";
 
 type Root = Document | ShadowRoot;
 const closedRoots = new WeakMap<Element, ShadowRoot>();
@@ -40,13 +41,19 @@ function isIn(element: Element, isIt: (one: Element) => boolean): boolean {
 export const isMarkedPrivate = (element: Element): boolean =>
   isIn(element, (one) => one.matches(markedPrivate));
 
+const drawnByOthers = ["contents", "table-column", "table-column-group"];
 function nearestWithBox(element: Element): Element {
   let at: Element | null = element;
-  while (at && getComputedStyle(at).display === "contents") {
+  while (at && drawnByOthers.includes(getComputedStyle(at).display)) {
     at = drawnIn(at);
   }
   return at ?? document.documentElement;
 }
+
+const whatShows = (element: Element): Element[] => [
+  nearestWithBox(element),
+  ...[element.closest("select")].filter((one) => one !== null),
+];
 
 export function privateParts(wasPassword: WasPassword): Set<Element> {
   const roots = rootsIn();
@@ -54,7 +61,7 @@ export function privateParts(wasPassword: WasPassword): Set<Element> {
     roots.flatMap((root) => [...root.querySelectorAll(selectors)]);
   const isPrivate = (element: Element): boolean => element.matches(secret) || wasPassword(element);
   return new Set([
-    ...[...all(secret), ...all("input").filter(wasPassword)].map(nearestWithBox),
+    ...[...all(secret), ...all("input").filter(wasPassword)].flatMap(whatShows),
     ...all(aboveThePage).filter((one) => isIn(one, isPrivate)),
   ]);
 }
