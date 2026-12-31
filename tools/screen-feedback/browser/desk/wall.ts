@@ -172,6 +172,15 @@ export function buildWall({
     return pressedInTool.has(code) || isInside;
   }
 
+  // Why: when the focus goes from one key of the tool to another, no event leaves the root.
+  root.addEventListener(
+    "focus",
+    () => {
+      hadFocus = root.activeElement;
+    },
+    { capture: true, signal },
+  );
+
   // Why: a lever that is held follows the hand, wherever the hand goes.
   let held: EventTarget | null = null;
   for (const type of ["gotpointercapture", "lostpointercapture"]) {
@@ -220,9 +229,6 @@ export function buildWall({
 
   function passOn(event: Event): void {
     const target = targetOf(event) ?? root;
-    if (event.type === "focusin" || event.type === "focus") {
-      hadFocus = root.activeElement;
-    }
     const isKept = target.dispatchEvent(copyOf(event));
     // Why: Escape in the tool must not close a dialog of the page.
     if (!isKept || (event instanceof KeyboardEvent && event.key === "Escape")) {
