@@ -1,0 +1,58 @@
+import { newAnswer, newBatch, newComment, type Some } from "../annotation.ts";
+import type { Mark } from "../compose.ts";
+import type { Comment, Fact, Reply, Target } from "../generated/feedback-log.ts";
+
+export const page = "https://example.org/parcels";
+export const id = (number: number): string =>
+  `urn:uuid:00000000-0000-4000-8000-${String(number).padStart(12, "0")}`;
+export const at = (minute: number): string =>
+  `2026-12-30T12:${String(minute).padStart(2, "0")}:00.000Z`;
+
+const wholePage: Target = { type: "SpecificResource", id: id(1000), source: page };
+export const target = (number: number): Mark["target"] => ({
+  type: "SpecificResource",
+  source: page,
+  id: id(number),
+  selector: [{ type: "CssSelector", value: `#target-${number}` }],
+});
+
+export const comment = (number: number, words: string, more: Partial<Comment> = {}): Comment => ({
+  ...newComment(wholePage),
+  id: id(number),
+  created: at(0),
+  body: [{ type: "TextualBody", purpose: "commenting", value: words }],
+  ...more,
+});
+export const reply = (number: number, about: number, more: Partial<Reply> = {}): Reply => ({
+  ...newComment(wholePage),
+  id: id(number),
+  created: at(0),
+  motivation: "replying",
+  target: [id(about)],
+  body: [{ type: "TextualBody", purpose: "replying", value: "Which one?" }],
+  ...more,
+});
+export const withdrawn = { modified: at(9), "sf:status": "withdrawn" } as const;
+
+export const sent = (minute: number, ...items: Some<Comment | Reply>): Fact => ({
+  type: "sent",
+  batch: { ...newBatch(items, at(minute)), id: id(minute) },
+});
+export const acknowledged = (minute: number): Fact => ({
+  type: "acknowledged",
+  batch: id(minute),
+  at: at(minute),
+});
+export const answered = (
+  minute: number,
+  about: { readonly comment: number; readonly batch: number },
+  status: "in-progress" | "done" | "question" | "declined",
+  words = "Moved.",
+): Fact => ({
+  type: "answered",
+  batch: id(about.batch),
+  answer: {
+    ...newAnswer({ comment: id(about.comment), status, words }, at(minute)),
+    id: id(minute),
+  },
+});

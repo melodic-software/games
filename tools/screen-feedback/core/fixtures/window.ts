@@ -1,0 +1,47 @@
+import type { PersonSession, Push, SessionState, Storage } from "../contracts.ts";
+import { openSession } from "../session.ts";
+
+export async function openWithOneTab(storage: Storage) {
+  const { openTab, agent } = await openSession(storage);
+  return { openTab, agent, person: openTab() };
+}
+
+export function windowIn(
+  tab: PersonSession,
+  signal = new AbortController().signal,
+): () => SessionState {
+  let shown: SessionState | undefined;
+  tab.open((push) => {
+    shown = push.type === "session-state" ? push.sessionState : shown && shownAfter(shown, push);
+  }, signal);
+  return () => {
+    if (!shown) {
+      throw new Error("The window was told nothing.");
+    }
+    return shown;
+  };
+}
+function shownAfter(
+  shown: SessionState,
+  push: Exclude<Push, { type: "session-state" }>,
+): SessionState {
+  const without = (dropped: string) => shown.unsent.filter(({ id }) => id !== dropped);
+  switch (push.type) {
+    case "fact":
+      return { ...shown, facts: [...shown.facts, push.fact] };
+    case "kept":
+      return { ...shown, unsent: [...without(push.item.id), push.item] };
+    case "dropped":
+      return { ...shown, unsent: without(push.id) };
+    case "numbered":
+      return { ...shown, numberedComments: [...shown.numberedComments, push.comment] };
+    case "presence":
+      return { ...shown, presence: push.presence };
+    case "editor":
+      return { ...shown, isEditorOpen: push.isOpen };
+    case "actions":
+      return { ...shown, actions: push.actions };
+    case "mark":
+      return shown;
+  }
+}
