@@ -1,0 +1,74 @@
+{
+  "format": "feedback-request",
+  "version": 1,
+  "id": "first-visit-1",
+  "title": "Try the first visit",
+  "purpose": "Three small tasks. We test the page, not you.",
+  "tools": ["point"],
+  "send": "together",
+  "steps": [
+    {
+      "id": "join",
+      "title": "Join a table",
+      "words": "You got a link from a friend. Join their table.",
+      "page": "/",
+      "asks": [
+        {
+          "id": "join",
+          "question": "Did it work?",
+          "kind": "one",
+          "of": [
+            {
+              "id": "done",
+              "words": "Done"
+            },
+            {
+              "id": "could-not",
+              "words": "Could not",
+              "needs": "words"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "color",
+      "title": "Take another color",
+      "words": "Your color is hard to see. Take another one.",
+      "asks": [
+        {
+          "id": "color",
+          "question": "Did it work?",
+          "kind": "one",
+          "of": [
+            {
+              "id": "done",
+              "words": "Done"
+            },
+            {
+              "id": "could-not",
+              "words": "Could not",
+              "needs": "words"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "end",
+      "title": "To finish",
+      "asks": [
+        {
+          "id": "where",
+          "question": "Where did you hesitate? Point at it.",
+          "kind": "mark"
+        },
+        {
+          "id": "again",
+          "question": "What would make you come back?",
+          "kind": "words"
+        }
+      ]
+    }
+  ]
+}
