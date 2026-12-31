@@ -163,12 +163,11 @@ test(
       [],
     );
 
-    const file = join(tool, start);
-    const shortcut = "    if (!event.repeat) {";
-    const failsLater = readFileSync(file, "utf8").replace(
-      shortcut,
-      `throw new Error("x");${shortcut}`,
-    );
+    const file = join(tool, "browser", "desk", "keys.ts");
+    const shortcut = "if (!event.repeat) {";
+    const works = readFileSync(file, "utf8");
+    assert.ok(works.includes(shortcut));
+    const failsLater = works.replace(shortcut, `throw new Error("x");${shortcut}`);
     await (await save(page, file, failsLater)).sees("Not sent");
     await page.keyboard.press("Alt+Shift+F");
     assert.equal((await run(["comments"])).answer.problem, undefined);
