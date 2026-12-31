@@ -1,11 +1,16 @@
-import { cap, make, say } from "@melodic-software/design-system";
+import { make, say } from "@melodic-software/design-system";
 
+import { cap } from "../../keys.ts";
 import type { PanelSlice } from "../../slice.ts";
 import { word } from "../../strings.ts";
 
 export const version: PanelSlice = ({ drafts }) => {
   let isLoading = false;
-  const key = cap({ words: word("version.load") }, () => void load(), "small");
+  const key = cap(
+    { words: word("version.load"), help: word("version.loadHelp") },
+    () => void load(),
+    "small",
+  );
   const notice = make("p", { role: "status" });
   const node = make("div", { class: "version" }, notice, key);
 

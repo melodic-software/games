@@ -1,9 +1,8 @@
 import { pageAt } from "./address.ts";
-import { isId } from "./annotation.ts";
 import { isAround } from "./around.ts";
 import { originOf } from "./compose.ts";
 import type { Comment, Target } from "./generated/feedback-log.ts";
-import { coveredCallouts, ownKindOf } from "./own-targets.ts";
+import { coveredCallouts, coveredParts, ownKindOf } from "./own-targets.ts";
 import { readSelectors, type Selectors, thingsOf } from "./selectors.ts";
 
 type Place = Pick<Target, "source" | "selector" | "scope" | "sf:covers">;
@@ -26,7 +25,7 @@ function claimedBy(target: Target, isDrawn: boolean, claims: ClaimsById): string
 }
 
 function markedOn(target: Place): string {
-  const { selector, "sf:covers": covers = [] } = target;
+  const { selector } = target;
   const own = ownKindOf(target);
   if (own) {
     return `${ownKinds[own]} ${thingOf(selector)}`;
@@ -39,7 +38,7 @@ function markedOn(target: Place): string {
     const container = things.length > 1 ? `, in ${path}` : "";
     return `${drawn} around ${things.map((one) => thingOf(one)).join(" and ")}${container}${time}`;
   }
-  const parts = covers.filter((one) => typeof one === "string" && !isId(one));
+  const parts = coveredParts(target);
   const part = parts.length > 0 ? ` on ${parts.join(" and ")}` : "";
   return `${drawn && `${drawn} in `}${thingOf(selector, parts.length === 0)}${part}${time}`;
 }

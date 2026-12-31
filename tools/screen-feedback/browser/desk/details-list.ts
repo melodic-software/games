@@ -1,4 +1,4 @@
-import { isEnterToSend, make, quietKey } from "@melodic-software/design-system";
+import { isEnterToSend, make } from "@melodic-software/design-system";
 
 import {
   type DetailName,
@@ -11,6 +11,7 @@ import {
 } from "../../core/details.ts";
 import type { Action } from "../../core/recent.ts";
 import schema from "../../schemas/feedback-settings.schema.json" with { type: "json" };
+import { quietKey } from "../keys.ts";
 import { nameOfPage, nameOfThing } from "../name-of-mark.ts";
 import type { Draft, Drafts } from "../slice.ts";
 import { word } from "../strings.ts";

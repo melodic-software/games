@@ -8,18 +8,14 @@ import { word } from "../../strings.ts";
 import { addressHere } from "../../surface/describe.ts";
 import { wordsField } from "../../words-field.ts";
 
-export const write: PanelSlice = (desk) => {
+export const write: PanelSlice<"useTool"> = (desk) => {
   const { drafts } = desk;
   const { box, show, send } = wordsField(desk, {
     name: word("write.name"),
     hint: word("write.hint"),
     takes: isAboutPage,
     start: () =>
-      newComment({
-        type: "SpecificResource",
-        id: newIdAlsoOnPlainHttp(),
-        source: addressHere(),
-      }),
+      newComment({ type: "SpecificResource", id: newIdAlsoOnPlainHttp(), source: addressHere() }),
   });
   box.field.addEventListener("blur", () => {
     const draft = drafts.now();

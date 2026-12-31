@@ -1,4 +1,4 @@
-import { cap, countBadge, make, say } from "@melodic-software/design-system";
+import { countBadge, make, say } from "@melodic-software/design-system";
 
 import { newComment, newIdAlsoOnPlainHttp } from "#core/annotation.ts";
 import type { Comment, Reply } from "#core/generated/feedback-log.ts";
@@ -7,6 +7,7 @@ import { Refused } from "#core/refused.ts";
 import { hasLostItsComment, whyNotSent } from "#core/sendable.ts";
 import { withWords, wordsOf } from "#core/words.ts";
 
+import { cap } from "../../keys.ts";
 import type { PanelSlice, View } from "../../slice.ts";
 import { word } from "../../strings.ts";
 import { addressHere } from "../../surface/describe.ts";
@@ -20,7 +21,12 @@ export const send: PanelSlice = ({ drafts, explain, focusPanel }) => {
   let lost: Item | undefined;
   const count = countBadge();
   const told = make("p", { class: "told", role: "status" });
-  const key = cap({ words: word("send.all") }, () => void sendAll(), "small", "go");
+  const key = cap(
+    { words: word("send.all"), help: word("send.allHelp") },
+    () => void sendAll(),
+    "small",
+    "go",
+  );
   const row = make("div", { class: "send" }, told, count.node, key);
   const about = make("p", { class: "told", id: "lost-about" });
   const failed = make("p", { class: "told", role: "status" });
@@ -32,8 +38,16 @@ export const send: PanelSlice = ({ drafts, explain, focusPanel }) => {
     make(
       "div",
       { class: "send" },
-      cap({ words: word("lost.keep") }, () => void keepAsComment(), "small"),
-      cap({ words: word("lost.delete") }, () => void drop(), "small"),
+      cap(
+        { words: word("lost.keep"), help: word("lost.keepHelp") },
+        () => void keepAsComment(),
+        "small",
+      ),
+      cap(
+        { words: word("lost.delete"), help: word("lost.deleteHelp") },
+        () => void drop(),
+        "small",
+      ),
     ),
   );
 

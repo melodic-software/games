@@ -1,4 +1,4 @@
-import type { PersonSession } from "./contracts.ts";
+import type { HostCalls, PersonSession } from "./contracts.ts";
 import { Refused } from "./refused.ts";
 import type { Asked, Done, Outcome } from "./wire.ts";
 
@@ -6,9 +6,10 @@ type OfDocument = "check" | "mark" | "moved" | "open" | "typed" | "used";
 type OfFiles = "keep-file" | "read-file" | "picture" | "zoom";
 export type AskedOfPerson = Exclude<Asked, { readonly type: OfDocument | OfFiles }>;
 export type AskedOfPage = Exclude<Asked, { readonly type: OfFiles }>;
+type AllButHost = Omit<PersonSession, keyof HostCalls>;
 export type Found = Omit<Done, "isDone">;
 
-export async function act(person: PersonSession, asked: AskedOfPerson): Promise<void> {
+export async function act(person: AllButHost, asked: AskedOfPerson): Promise<void> {
   switch (asked.type) {
     case "writing":
       return person.setWriting(asked.writing);
@@ -45,7 +46,7 @@ export async function act(person: PersonSession, asked: AskedOfPerson): Promise<
   }
 }
 
-export async function actForPage(person: PersonSession, asked: AskedOfPage): Promise<void> {
+export async function actForPage(person: AllButHost, asked: AskedOfPage): Promise<void> {
   switch (asked.type) {
     case "open":
     case "used":

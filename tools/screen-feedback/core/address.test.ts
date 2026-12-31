@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { pageAt, withoutSecrets } from "./address.ts";
+import { pageAt, withoutSecrets, withoutValues } from "./address.ts";
 
 test("an address keeps what names the page, and loses what opens it", () => {
   const cases = {
@@ -13,6 +13,20 @@ test("an address keeps what names the page, and loses what opens it", () => {
   };
   for (const [address, shown] of Object.entries(cases)) {
     assert.equal(withoutSecrets(address), shown);
+  }
+});
+
+test("the values of an address can all be hidden, and the names stay", () => {
+  const cases = {
+    "http://localhost/find/a?q=marzipan&tab=2": "http://localhost/find/a?q=hidden&tab=hidden",
+    "http://localhost/?marzipan&q=a=b": "http://localhost/?hidden&q=hidden",
+    "http://localhost/#/find/marzipan?q=a": "http://localhost/#hidden?q=hidden",
+    "http://localhost/#q=a%26b&tab=": "http://localhost/#q=hidden&tab=hidden",
+    "http://localhost/find": "http://localhost/find",
+    "about:srcdoc": "about:srcdoc",
+  };
+  for (const [address, shown] of Object.entries(cases)) {
+    assert.equal(withoutValues(address), shown);
   }
 });
 

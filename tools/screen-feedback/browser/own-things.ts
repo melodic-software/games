@@ -1,27 +1,14 @@
 import type { Mark } from "../core/compose.ts";
-import type { Where } from "../core/contracts.ts";
-import type { Callout } from "../core/generated/feedback-log.ts";
 import { aboutTool, toolSource } from "../core/own-targets.ts";
 import { readSelectors } from "../core/selectors.ts";
-import { type Box, boxAround, type Point } from "../core/shapes.ts";
-import type { Tool } from "./slice.ts";
+import { boxAround, type Point } from "../core/shapes.ts";
+import type { Answering, CalloutsOnPage, Tool } from "./slice.ts";
 import { addressHere } from "./surface/describe.ts";
 import type { FindOwn } from "./surface/resolve.ts";
 
-export interface Answering {
-  readonly target: Mark["target"];
-  readonly where?: Where;
-}
-export interface CalloutsOnPage {
-  answerTo(callout: Callout): Answering;
-  calloutAt(element: Element): Callout | undefined;
-  nodeOf(callout: string): HTMLElement | undefined;
-  under(boxes: readonly Box[]): readonly string[];
-  open(callout: string): void;
-}
 interface Given {
   readonly root: ShadowRoot;
-  readonly callouts: CalloutsOnPage;
+  readonly callouts: CalloutsOnPage | undefined;
   readonly unfold: () => void;
 }
 export interface OwnThings {
@@ -54,16 +41,16 @@ export function openOwnThings({ root, callouts, unfold }: Given): OwnThings {
       if (!element || element === root.host) {
         return undefined;
       }
-      const callout = callouts.calloutAt(element);
+      const callout = callouts?.calloutAt(element);
       const part = tool?.takesTool ? element.closest(parts) : null;
-      return (callout && callouts.nodeOf(callout.id)) ?? part ?? undefined;
+      return (callout && callouts?.nodeOf(callout.id)) ?? part ?? undefined;
     },
     describe(element) {
       if (element.getRootNode() !== root) {
         return undefined;
       }
-      const callout = callouts.calloutAt(element);
-      return callout
+      const callout = callouts?.calloutAt(element);
+      return callout && callouts
         ? callouts.answerTo(callout)
         : { target: aboutTool(nameOf(element), addressHere()) };
     },
@@ -72,7 +59,10 @@ export function openOwnThings({ root, callouts, unfold }: Given): OwnThings {
       const boxes = mark.about
         ? ends.map((point) => ({ ...point, width: 0, height: 0 }))
         : [boxAround(drawn)];
-      const [first, ...others] = [...(mark.target["sf:covers"] ?? []), ...callouts.under(boxes)];
+      const [first, ...others] = [
+        ...(mark.target["sf:covers"] ?? []),
+        ...(callouts?.under(boxes) ?? []),
+      ];
       return first === undefined
         ? mark
         : { ...mark, target: { ...mark.target, "sf:covers": [first, ...others] } };
@@ -82,7 +72,7 @@ export function openOwnThings({ root, callouts, unfold }: Given): OwnThings {
       const { name } = readSelectors(selectors);
       const element = isTool
         ? [...root.querySelectorAll(parts)].find((one) => nameOf(one) === name)
-        : callouts.nodeOf(source);
+        : callouts?.nodeOf(source);
       return (
         element && {
           isSure: true,
@@ -93,7 +83,7 @@ export function openOwnThings({ root, callouts, unfold }: Given): OwnThings {
               boxes: isShown(element) ? [element.getBoundingClientRect()] : [],
             },
           ],
-          bringIntoView: isTool ? unfold : () => callouts.open(source),
+          bringIntoView: isTool ? unfold : () => callouts?.open(source),
         }
       );
     },

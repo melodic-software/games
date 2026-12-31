@@ -1,6 +1,7 @@
-import { icon, openMenu, quietKey } from "@melodic-software/design-system";
+import { icon, openMenu } from "@melodic-software/design-system";
 
 import type { Place } from "../../core/docking.ts";
+import { quietKey } from "../keys.ts";
 import { word } from "../strings.ts";
 import { type Dock, places } from "./dock.ts";
 

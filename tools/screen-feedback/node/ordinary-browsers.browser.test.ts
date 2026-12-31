@@ -6,6 +6,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import type { BrowserContext, Page } from "playwright-core";
 
 import { longestDoubleTapMilliseconds } from "../browser/second-tap.ts";
+import { patienceMilliseconds } from "../core/deliver.ts";
 import type { Asked } from "../core/wire.ts";
 import { wordsOf } from "../core/words.ts";
 import { goodTag, serveHosted } from "./fixtures/hosted-site.ts";
@@ -14,6 +15,7 @@ import { type Person, personAt } from "./fixtures/person.ts";
 import { seePicture } from "./fixtures/picture.ts";
 import { heardBy } from "./fixtures/places.ts";
 import { groupsOfParts } from "./fixtures/private-parts.ts";
+import { handOverPicture } from "./fixtures/sample-place.ts";
 import { serveWithTool } from "./fixtures/served-site.ts";
 import type { SmallService } from "./fixtures/small-service.ts";
 import { valueAtLast } from "./fixtures/value-at-last.ts";
@@ -30,8 +32,11 @@ const automatic = goodTag.replace("data-target", 'data-screenshots="automatic" d
 async function openHosted(kind: Kind, cleanUp: AsyncDisposableStack, tag = goodTag) {
   const site = await serveHosted(cleanUp, tag);
   const profile = await newProfile(kind, cleanUp);
-  async function load(path: string): Promise<{ page: Page; person: Person }> {
+  async function load(path: string, later = 0): Promise<{ page: Page; person: Person }> {
     const page = await profile.newPage();
+    if (later > 0) {
+      await page.clock.install({ time: Date.now() + later });
+    }
     await page.goto(site.address + path);
     return { page, person: await personAt(page) };
   }
@@ -453,7 +458,7 @@ for (const kind of kinds) {
     );
 
     test(
-      "all that waits arrives when the tab is closed, and the next visit does not count it again",
+      "what waits goes out when the tab is closed, and a later visit brings the rest, each once",
       here,
       async () => {
         await using cleanUp = new AsyncDisposableStack();
@@ -470,11 +475,23 @@ for (const kind of kinds) {
         await person.press("Send all");
         await person.sees("Waiting to go out");
         await page.close();
-        assert.equal(await valueAtLast(async () => taken.length, all.length), all.length);
-        const { page: next } = await load("/page");
+        const cutOffInFirefox = 1;
+        const arrived = await valueAtLast(async () => taken.length, all.length);
+        assert.ok(arrived >= all.length - (kind === "firefox" ? cutOffInFirefox : 0));
+
+        const { page: next, person: soon } = await load("/page");
         await toolStands(next);
-        assert.equal(await valueAtLast(async () => service.entries.length, all.length), all.length);
-        assert.equal(taken.length, all.length);
+        const before = taken.length;
+        await soon.sees("Sending");
+        await soon.sees("Waiting to go out");
+        assert.equal(taken.length, before);
+        await next.close();
+
+        pace.milliseconds = 0;
+        const { page: last, person: later } = await load("/page", patienceMilliseconds);
+        await toolStands(last);
+        await later.sees("Sent. Thank you.");
+        assert.equal(service.entries.length, all.length);
       },
     );
 
@@ -554,6 +571,29 @@ for (const kind of kinds) {
         entry?.attachments?.map(({ filename }) => filename),
         ["picture-1.png"],
       );
+    });
+
+    test("a page that draws its own picture is not drawn by the tool", here, async () => {
+      await using cleanUp = new AsyncDisposableStack();
+      const { open, service, profile } = await openHosted(kind, cleanUp);
+      const { page, person } = await open("/game");
+      async function takePicture(): Promise<void> {
+        await person.press("Take a screenshot");
+        await person.sees("can be missing");
+        await person.press("Visible page");
+      }
+      await handOverPicture(page, undefined);
+      await person.press("Say what you want");
+      await person.write("Look");
+      await takePicture();
+      await person.sees("Screenshot failed");
+      await handOverPicture(page, "#663399");
+      await takePicture();
+      await person.seesNoLonger("Saving file");
+      await person.press("Send all");
+      await person.sees("Sent");
+      const { width, height, count } = await pictureThatCame(service, profile);
+      assert.ok(count("#663399") > 0.98 * width * height);
     });
 
     test("only pictures can be added, and the tool says so", here, async () => {

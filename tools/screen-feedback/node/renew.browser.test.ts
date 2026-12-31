@@ -121,7 +121,7 @@ test(
     await problemIs(ask, /does not build.*version before it.*desk\.ts:\d+/);
     const start = "browser/open-feedback.ts";
     const crashes: readonly (readonly [string, string, string])[] = [
-      [start, "const tools:", 'throw new Error("at once");\nconst tools:'],
+      [start, "const isOutermost =", 'throw new Error("at once");\nconst isOutermost ='],
       [
         start,
         "  const focus = ",
@@ -163,12 +163,11 @@ test(
       [],
     );
 
-    const file = join(tool, start);
-    const shortcut = "    if (!event.repeat) {";
-    const failsLater = readFileSync(file, "utf8").replace(
-      shortcut,
-      `throw new Error("x");${shortcut}`,
-    );
+    const file = join(tool, "browser", "desk", "keys.ts");
+    const shortcut = "if (!event.repeat) {";
+    const works = readFileSync(file, "utf8");
+    assert.ok(works.includes(shortcut));
+    const failsLater = works.replace(shortcut, `throw new Error("x");${shortcut}`);
     await (await save(page, file, failsLater)).sees("Not sent");
     await page.keyboard.press("Alt+Shift+F");
     assert.equal((await run(["comments"])).answer.problem, undefined);

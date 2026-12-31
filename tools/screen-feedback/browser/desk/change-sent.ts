@@ -1,8 +1,9 @@
-import { make, type OwnIcon, quietKey } from "@melodic-software/design-system";
+import { make, type OwnIcon } from "@melodic-software/design-system";
 import type { WritingBox } from "@melodic-software/message-composer";
 
 import type { Comment, Reply } from "../../core/generated/feedback-log.ts";
 import type { KnownComment } from "../../core/query.ts";
+import { quietKey } from "../keys.ts";
 import { saidIn } from "../said-in.ts";
 import type { Desk } from "../slice.ts";
 import { withdrawn } from "../state-icons.ts";
@@ -22,7 +23,7 @@ export const keyToChange = (drafts: Desk["drafts"], item: Comment | Reply): HTML
     drafts.begin({ ...drafts.now(), item }),
   );
 export function keysOfSent(
-  { drafts, session, explain, focusPanel }: Desk,
+  { drafts, session, explain, focusPanel }: Desk<"withdraw">,
   { comment, unsent }: KnownComment,
   { item, box }: Said,
 ): HTMLElement | undefined {

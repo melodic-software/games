@@ -1,10 +1,8 @@
 import {
-  cap,
   clamp,
   followDrag,
   make,
   placeBeside,
-  quietKey,
   say,
   windowBox,
 } from "@melodic-software/design-system";
@@ -16,10 +14,10 @@ import { calloutsIn } from "../../core/own-targets.ts";
 import type { KnownComment } from "../../core/query.ts";
 import type { Box } from "../../core/shapes.ts";
 import { wordsOf } from "../../core/words.ts";
+import { cap, quietKey } from "../keys.ts";
 import { nameOfMark, namesOfAnswered } from "../name-of-mark.ts";
-import type { CalloutsOnPage } from "../own-things.ts";
 import { saidIn } from "../said-in.ts";
-import { type Desk, type Draft, isAboutPage, type View } from "../slice.ts";
+import { type CalloutsOnPage, type Desk, type Draft, isAboutPage, type View } from "../slice.ts";
 import { bin, eraser } from "../state-icons.ts";
 import { word } from "../strings.ts";
 import { wordsField } from "../words-field.ts";
@@ -35,28 +33,27 @@ interface Around {
   readonly nodeOfCallout: CalloutsOnPage["nodeOf"];
 }
 
-export function openEditor(desk: Desk, { panel, nodeOfCallout }: Around) {
+export function openEditor(desk: Desk<"useTool" | "withdraw">, { panel, nodeOfCallout }: Around) {
   const { drafts } = desk;
   const field = wordsField(desk, {
     name: word("editor.comment"),
     takes: (draft) => !isAboutPage(draft),
   });
   const rewordings = rewordingFields(drafts, field.enter);
-  const details = detailsList(drafts, {
-    takes: (draft) => !isAboutPage(draft),
-    send: field.send,
-  });
-  const oneMore = quietKey({ words: word("editor.oneMore"), icon: "spot" }, () => {
-    const isByKey = oneMore.matches(":focus-visible");
-    drafts.waitFor("mark");
-    desk.session.useTool(tool ?? "point");
-    if (isByKey) {
-      oneMore.blur();
-    } else {
-      field.box.focus();
-    }
-  });
-  oneMore.title = word("editor.oneMoreHelp");
+  const details = detailsList(drafts, { takes: (draft) => !isAboutPage(draft), send: field.send });
+  const oneMore = quietKey(
+    { words: word("editor.oneMore"), icon: "spot", help: word("editor.oneMoreHelp") },
+    () => {
+      const isByKey = oneMore.matches(":focus-visible");
+      drafts.waitFor("mark");
+      desk.session.useTool(tool ?? desk.firstTool);
+      if (isByKey) {
+        oneMore.blur();
+      } else {
+        field.box.focus();
+      }
+    },
+  );
   const undo = quietKey(
     { words: "", icon: "undo", name: word("marks.undo") },
     () => void drafts.undo(),
@@ -97,8 +94,17 @@ export function openEditor(desk: Desk, { panel, nodeOfCallout }: Around) {
       "footer",
       {},
       marksKeys,
-      cap({ words: word("editor.add"), shortcut: "↵" }, () => void drafts.add(), "small"),
-      cap({ words: word("editor.send"), shortcut: "↵" }, () => void field.send(), "small", "go"),
+      cap(
+        { words: word("editor.add"), shortcut: "↵", help: word("editor.addHelp") },
+        () => void drafts.add(),
+        "small",
+      ),
+      cap(
+        { words: word("editor.send"), shortcut: "↵", help: word("editor.sendHelp") },
+        () => void field.send(),
+        "small",
+        "go",
+      ),
     ),
   );
   let tool: string | undefined;
@@ -264,13 +270,7 @@ export function openEditor(desk: Desk, { panel, nodeOfCallout }: Around) {
     details.show();
     place();
   }
-  return {
-    node,
-    show,
-    place,
-    focus: () => field.box.focus(),
-    stop,
-  };
+  return { node, show, place, focus: () => field.box.focus(), stop };
 }
 
 const sidesOf = ({ x, y, width, height }: Box) => ({

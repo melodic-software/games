@@ -1,19 +1,16 @@
-import { quietKey, setLatched } from "@melodic-software/design-system";
+import { setLatched } from "@melodic-software/design-system";
 
+import { quietKey } from "./keys.ts";
 import type { PanelSlice, Tool } from "./slice.ts";
-import { word } from "./strings.ts";
 
 export const toolKey =
-  ({ name, icon, makesBox }: Tool): PanelSlice =>
+  ({ name, icon, title, help }: Tool): PanelSlice<"useTool"> =>
   ({ session }) => {
     let isOn = false;
-    const key = quietKey({ words: word(`tool.${name}`), icon }, () => {
+    const key = quietKey({ words: title, icon, help }, () => {
       key.blur();
       session.useTool(isOn ? undefined : name);
     });
-    if (makesBox) {
-      key.title = word(name === "ellipse" ? "tool.ellipseHelp" : "tool.pointHelp");
-    }
     return {
       node: key,
       place: "tools",

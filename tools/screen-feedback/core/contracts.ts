@@ -96,30 +96,39 @@ export type Push =
   | { readonly type: "settings"; readonly settings: Settings }
   | { readonly type: "style"; readonly shown: FrameStyle };
 
-export interface PersonSession {
-  open(hear: (push: Push) => void, signal: AbortSignal): void;
-  setWriting(writing: Edit | undefined): void;
-  setUnsaved(unsaved: readonly Edit[]): void;
-  loaded(): void;
-  useTool(tool: string | undefined): void;
-  tellHappened(happened: Happened): void;
-  hide(comments: readonly string[]): void;
+export interface PageCalls {
   passMark(made: FrameMark): void;
   passMoved(moved: MovedMark): void;
   passFrameMoved(): void;
   passStyle(shown: FrameStyle): void;
   passPlaces(places: Places): void;
-  goTo(target: string): void;
   openComment(comment: string): void;
-  set(name: string, value: unknown): Promise<void>;
+  tellHappened(happened: Happened): void;
+}
+export interface WriteCalls {
+  setWriting(writing: Edit | undefined): void;
+  setUnsaved(unsaved: readonly Edit[]): void;
   keep(edit: Edit): Promise<void>;
   drop(edit: Edit): Promise<void>;
   keepFile(file: FileToKeep): Promise<void>;
-  readFile(id: string): Promise<Uint8Array | undefined>;
   send(ids: readonly string[]): Promise<void>;
+}
+export interface ViewCalls {
+  useTool(tool: string | undefined): void;
+  goTo(target: string): void;
+  hide(comments: readonly string[]): void;
+  set(name: string, value: unknown): Promise<void>;
+}
+export interface RecordCalls {
   withdraw(id: string): Promise<void>;
   clear(): Promise<void>;
 }
+export interface HostCalls {
+  open(hear: (push: Push) => void, signal: AbortSignal): void;
+  loaded(): void;
+  readFile(id: string): Promise<Uint8Array | undefined>;
+}
+export interface PersonSession extends PageCalls, WriteCalls, ViewCalls, RecordCalls, HostCalls {}
 
 export type Heard =
   | { readonly type: "batches"; readonly batches: Some<WaitingBatch> }
