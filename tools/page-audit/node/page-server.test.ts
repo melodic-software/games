@@ -49,6 +49,13 @@ test("a server starts in the folder that it was given", withNetwork, async () =>
   assert.ok((await server.describeProblem())?.endsWith(`It said: ${folder}`));
 });
 
+test("a server that cannot start for want of free files is told", withNetwork, () => {
+  const starter = fileURLToPath(import.meta.resolve("./fixtures/start-without-free-files.ts"));
+  const limited = `ulimit -n 80; exec "${process.execPath}" "${starter}"`;
+  const { stdout, stderr } = spawnSync("sh", ["-c", limited], { encoding: "utf8" });
+  assert.match(stdout, /before it began: spawn sh EMFILE/, stderr);
+});
+
 test("no other program gets the port of a server by chance", withNetwork, async () => {
   await using cleanUp = new AsyncDisposableStack();
   const findPort = async () => {

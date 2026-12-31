@@ -4,7 +4,7 @@ import { once } from "node:events";
 import { createServer } from "node:net";
 import { constants } from "node:os";
 import { dirname } from "node:path";
-import type { Readable } from "node:stream";
+import { Readable } from "node:stream";
 import { finished } from "node:stream/promises";
 import { setTimeout as pause } from "node:timers/promises";
 import { stripVTControlCharacters } from "node:util";
@@ -149,7 +149,7 @@ export async function startServer(
     stdio: ["ignore", "pipe", "pipe", "pipe"],
   });
   let output = "";
-  const streams = [child.stdout, child.stderr].filter((stream) => stream !== null);
+  const streams = [child.stdout, child.stderr].filter((stream) => stream instanceof Readable);
   for (const stream of streams) {
     stream.on("data", (text) => {
       output = `${output}${text}`.slice(-rememberedCharacters);
@@ -169,7 +169,7 @@ export async function startServer(
       ended.abort();
     });
   stop = async () => {
-    for (const pipe of child.stdio) {
+    for (const pipe of child.stdio ?? []) {
       pipe?.destroy();
     }
     await ending;
