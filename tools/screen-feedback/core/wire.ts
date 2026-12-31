@@ -1,13 +1,10 @@
 import type { FrameMark, FrameStyle, MovedMark, PersonSession, Places, Push } from "./contracts.ts";
 import type { Edit } from "./edit.ts";
-import type { Target } from "./generated/feedback-log.ts";
+import type { FrameHere, FramesAround } from "./frames.ts";
 import type { Action } from "./recent.ts";
 import type { Reason } from "./refused.ts";
 import type { Selectors } from "./selectors.ts";
 import type { Size } from "./shapes.ts";
-
-export type FramesAround = Exclude<NonNullable<Target["scope"]>, string>;
-export type FrameHere = FramesAround[number];
 
 export interface MadeHere extends Omit<FrameMark, "from" | "frame"> {
   readonly window: Size;

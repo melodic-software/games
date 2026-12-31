@@ -2,7 +2,6 @@ import type { PlaceState, Where } from "../../core/contracts.ts";
 import type { Origin, Target } from "../../core/generated/feedback-log.ts";
 import {
   type Box,
-  boxAround,
   cornersOf,
   type Drawing,
   type Point,
@@ -11,6 +10,7 @@ import {
 } from "../../core/shapes.ts";
 import { isSeen } from "./is-seen.ts";
 import type { Finder, Place } from "./resolve.ts";
+import { rectAround } from "./things.ts";
 
 export interface Marked {
   readonly target: Omit<Target, "state">;
@@ -58,8 +58,6 @@ export function arrowPath(from: Point, to: Point): string {
   return pathOf([from, to]) + pathOf([barb(headAngle), to, barb(-headAngle)]);
 }
 
-export const rectAround = (points: readonly Point[]): DOMRect =>
-  DOMRect.fromRect(boxAround(points));
 const cornersOfBox = ({ left, top, right, bottom }: DOMRect): Point[] => [
   { x: left, y: top },
   { x: right, y: bottom },

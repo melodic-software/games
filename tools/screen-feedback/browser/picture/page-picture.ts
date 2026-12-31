@@ -1,8 +1,7 @@
 import html2canvas from "html2canvas-pro";
 
 import type { NoPicture } from "../../core/files.ts";
-import { columns, rootsIn, secret, whatShows } from "../surface/private.ts";
-import type { WasPassword } from "../surface/shown-passwords.ts";
+import { columns, rootsIn, secret, type WasPassword, whatShows } from "../surface/private.ts";
 import { drawMarks } from "./draw-marks.ts";
 
 export interface PictureWanted {

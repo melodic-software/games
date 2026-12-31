@@ -1,16 +1,15 @@
 import { pageAt, withoutSecrets } from "../../core/address.ts";
 import { type Fit, hasNumber, isAlike } from "../../core/alike.ts";
 import { newIdAlsoOnPlainHttp } from "../../core/annotation.ts";
+import type { FrameHere } from "../../core/frames.ts";
 import type { Origin, Target, TextQuoteSelector } from "../../core/generated/feedback-log.ts";
 import { quoteOf } from "../../core/quote.ts";
 import type { Located } from "../../core/recent.ts";
 import { atTime, type Selectors, withName } from "../../core/selectors.ts";
 import { type Drawing, type Point, svgOf } from "../../core/shapes.ts";
-import type { FrameHere } from "../../core/wire.ts";
-import { rectAround } from "./look-at.ts";
 import { alsoTyped, type PageText, type Part, readPage } from "./page-text.ts";
 import { isMarkedPrivate } from "./private.ts";
-import { drawn, partAt, pressed, seenBoxOf, thingsIn } from "./things.ts";
+import { drawn, partAt, pressed, rectAround, seenBoxOf, thingsIn } from "./things.ts";
 
 type TargetHere = Omit<Target, "state">;
 type CssSelector = Extract<Selectors[number], { type: "CssSelector" }>;

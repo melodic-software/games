@@ -1,5 +1,5 @@
 import { Refused } from "../../core/refused.ts";
-import type { WasPassword } from "../surface/shown-passwords.ts";
+import type { WasPassword } from "../surface/private.ts";
 import type { PictureWanted, takePicture } from "./page-picture.ts";
 
 type Camera = { readonly takePicture: typeof takePicture };

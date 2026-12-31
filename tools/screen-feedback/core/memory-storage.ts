@@ -1,8 +1,9 @@
-import type { NumberedComment, Storage, Stored } from "./contracts.ts";
+import type { Storage } from "./contracts.ts";
 import { wholeOf } from "./files.ts";
 import type { Comment, Fact, Reply } from "./generated/feedback-log.ts";
 import type { SettingsPlace } from "./open-settings.ts";
 import type { Given } from "./settings.ts";
+import type { NumberedComment, Stored } from "./stored.ts";
 
 export function memoryStorage(): Storage {
   const facts: Fact[] = [];

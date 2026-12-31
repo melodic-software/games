@@ -1,5 +1,4 @@
 import type { Some } from "./annotation.ts";
-import type { Stored } from "./contracts.ts";
 import type { Comment, Reply } from "./generated/feedback-log.ts";
 import {
   isUnread,
@@ -11,6 +10,7 @@ import {
   threadIdOf,
 } from "./log.ts";
 import { type Name, namesOf } from "./names.ts";
+import type { Stored } from "./stored.ts";
 
 export interface WaitingBatch {
   readonly id: string;

@@ -3,7 +3,7 @@ import { mock, test } from "node:test";
 
 import * as fc from "fast-check";
 
-import type { AgentSession, SessionState, Storage, Stored } from "../../core/contracts.ts";
+import type { AgentSession, SessionState, Storage } from "../../core/contracts.ts";
 import { comment, reply } from "../../core/fixtures/conversation.ts";
 import { openWithOneTab, type Person, windowIn } from "../../core/fixtures/window.ts";
 import type { Comment, Fact, Reply } from "../../core/generated/feedback-log.ts";
@@ -19,6 +19,7 @@ import {
 import { memoryStorage } from "../../core/memory-storage.ts";
 import type { WaitingBatch } from "../../core/query.ts";
 import { Refused } from "../../core/refused.ts";
+import type { Stored } from "../../core/stored.ts";
 
 type Item = Comment | Reply;
 type Turns = readonly (readonly number[])[];
