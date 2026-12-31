@@ -45,7 +45,7 @@ type WhyNoPicture =
 /**
  * What the person did on the page. Typed text has no field.
  */
-type Action = Opened | Used | Dragged | Chose | Pressed | Failed;
+type Action = Opened | Used | Dragged | Chose | Pressed;
 type Setting = number | boolean | string;
 /**
  * Id of the comment that began the thread.
@@ -212,9 +212,18 @@ interface Circumstances {
    */
   frame?: { address: string; width: number; height: number };
   /**
-   * The last ones in this tab, the oldest first. A reload and another page are one more open. The list begins with open when none was dropped.
+   * The last ones in this tab, the oldest first. A reload and another page are one more open. A later mark of the same comment has only what is new. Empty: there were none. Left out: they were not recorded, or the person left them out.
    */
   actions?: Action[];
+  /**
+   * What the page reported, as for actions.
+   */
+  pageErrors?: PageError[];
+  /**
+   * What the page asked for and did not get, as for actions.
+   */
+  failedRequests?: FailedRequest[];
+  browser?: Browser;
   application?: {
     /**
      * What the names and units in it mean, and who acts when it is not the person.
@@ -270,15 +279,39 @@ interface Chose {
 interface Pressed {
   at: Time;
   action: "key";
+  /**
+   * Such as Enter or Ctrl+S. A letter alone is told as character, because it can be a part of typed text.
+   */
   key: string;
 }
-/**
- * The page reported an error.
- */
-interface Failed {
+interface PageError {
   at: Time;
-  action: "error";
+  /**
+   * Without what stood in quotes.
+   */
   message: string;
+}
+interface FailedRequest {
+  at: Time;
+  method: string;
+  /**
+   * Without its query.
+   */
+  address: string;
+  /**
+   * Left out when no answer came.
+   */
+  status?: number;
+}
+interface Browser {
+  name: string;
+  platform: string;
+  language: string;
+  colorScheme: "light" | "dark";
+  /**
+   * In percent.
+   */
+  zoom?: number;
 }
 interface ValueChange {
   /**

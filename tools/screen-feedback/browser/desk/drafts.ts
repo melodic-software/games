@@ -1,6 +1,7 @@
 import {
   hasMark,
   isWorthKeeping,
+  joinedBy,
   saysSomething,
   withMark,
   withoutLastMark,
@@ -174,8 +175,8 @@ export function openDrafts(given: Given): OwnDrafts {
       keep(item);
     }
   }
-  function beginSnapshot(mark?: Parameters<Pictures["begin"]>[0]): Snapshot {
-    const { snapshot, files } = pictures.begin(mark);
+  function beginSnapshot(...about: Parameters<Pictures["begin"]>): Snapshot {
+    const { snapshot, files } = pictures.begin(...about);
     for (const [id, file] of files) {
       unstored.set(id, file);
     }
@@ -256,6 +257,11 @@ export function openDrafts(given: Given): OwnDrafts {
       }
       change({ ...draft, item: withWords(draft.item, words) });
     },
+    revise(item) {
+      if (draft?.item.id === item.id) {
+        change({ ...draft, item });
+      }
+    },
     attach(id, { type, ...file }) {
       if (draft) {
         unstored.set(id, file);
@@ -298,12 +304,9 @@ export function openDrafts(given: Given): OwnDrafts {
       const where = { box, ...(arrow && { arrow }) };
       lastWhere.set(mark.target.id, where);
       const editing = draft?.item.motivation === "commenting" ? draft.item : undefined;
-      const target = { ...mark.target, state: beginSnapshot({ mark, ...drawn }) };
-      const comment = withMark(
-        editing,
-        { ...mark, target },
-        { isJoining: gesture.isJoining || waitsFor === "mark" },
-      );
+      const how = { isJoining: gesture.isJoining || waitsFor === "mark" };
+      const state = beginSnapshot(joinedBy(editing, how), { mark, ...drawn });
+      const comment = withMark(editing, { ...mark, target: { ...mark.target, state } }, how);
       const last = draft;
       waitsFor = undefined;
       change({ item: comment, target: mark.target.id, where });

@@ -7,7 +7,7 @@ import type { Status, Thread } from "#core/log.ts";
 import type { KnownComment } from "#core/query.ts";
 import { wordsOf } from "#core/words.ts";
 
-import { nameOfMark } from "../../name-of-mark.ts";
+import { nameOfMark, nameOfPage } from "../../name-of-mark.ts";
 import type { Drafts, PanelSlice, View } from "../../slice.ts";
 import { iconOfComment } from "../../state-icons.ts";
 import { word } from "../../strings.ts";
@@ -156,8 +156,6 @@ function lacking(items: readonly (Comment | Reply)[]): string[] {
 }
 const isLate = (why: NoPicture): why is Extract<NoPicture, `late-${string}`> =>
   why.startsWith("late-");
-const nameOfPage = (page: string): string =>
-  page.startsWith(`${location.origin}/`) ? page.slice(location.origin.length) : page;
 
 function lastAnswer({ messages }: Thread): string | undefined {
   const last = messages.findLast(({ by }) => by === "agent");

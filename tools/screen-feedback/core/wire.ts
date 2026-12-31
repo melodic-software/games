@@ -8,6 +8,7 @@ import type {
   Writing,
 } from "./contracts.ts";
 import type { Comment, Reply, Target } from "./generated/feedback-log.ts";
+import type { Action } from "./recent.ts";
 import type { Reason } from "./refused.ts";
 import type { Size } from "./shapes.ts";
 
@@ -26,6 +27,7 @@ export type Asked =
   | { readonly type: "check" }
   | { readonly type: "writing"; readonly writing?: Writing }
   | { readonly type: "tool"; readonly tool?: string }
+  | { readonly type: "acted"; readonly action: Action }
   | { readonly type: "mark"; readonly made: MadeHere }
   | { readonly type: "moved"; readonly moved: MovedHere }
   | { readonly type: "frame-moved" }
@@ -42,6 +44,7 @@ export type Asked =
       readonly bytes: number;
     }
   | { readonly type: "read-file"; readonly id: string }
+  | { readonly type: "zoom" }
   | { readonly type: "picture"; readonly withMarks: boolean }
   | { readonly type: "send"; readonly ids: readonly string[] };
 export type FromDocument = Asked & { readonly request: string };
@@ -70,13 +73,15 @@ export interface Names {
   readonly world: string;
 }
 export interface DocumentSession
-  extends Omit<PersonSession, "passMark" | "passMoved" | "keepFile" | "readFile"> {
+  extends Omit<PersonSession, "tellHappened" | "passMark" | "passMoved" | "keepFile" | "readFile"> {
+  tellAction(action: Action): void;
   passMark(made: MadeHere): void;
   used(): void;
   check(): void;
   passMoved(moved: MovedHere): Promise<void>;
   keepFile(id: string, file: UnstoredFile): Promise<void>;
   readFile(id: string): Promise<Blob | undefined>;
+  readZoom(): Promise<number | undefined>;
   takePicture(withMarks: boolean): Promise<Blob>;
 }
 export interface UnstoredFile {
@@ -94,6 +99,7 @@ export interface ToolInPage {
   describeFrame(element: Element): FrameHere;
   isHere(): boolean;
   contentOf(id: string): Blob | undefined;
+  typedNow(): string[];
   addClosedRoot(root: ShadowRoot): void;
   hide(withMarks: boolean): Promise<boolean>;
   show(): boolean;

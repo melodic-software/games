@@ -55,7 +55,9 @@ const help = `A person points at a running page and says what is wrong; you answ
       made: "marked" and "unmarked" are paths, "window" is the viewport. Password, payment and
       one-time-code fields and [data-private] are blank. "missing" says why there is
       no picture. "files" are the attachments, each with its "path". "missingFiles" could not be
-      kept: ask for one if you need it.
+      kept: ask for one if you need it. "details" is what went before the comment: in "before" the
+      last actions, page errors and failed requests, in "browser" the browser. "leftOut" names what
+      is off or what the person removed.
   screen-feedback settings [<name>]
       What can be set: the value now, who set it, what else is allowed, and mistakes in the files.
   screen-feedback set <name> [<value>] [--in person|repository]

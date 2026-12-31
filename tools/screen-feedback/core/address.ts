@@ -19,6 +19,21 @@ export function pageAt(address: string): string {
   return url.href;
 }
 
+export function withoutQuery(address: string): string {
+  if (!URL.canParse(address)) {
+    return "";
+  }
+  const url = new URL(address);
+  if (url.protocol === "data:") {
+    return url.protocol;
+  }
+  url.username = "";
+  url.password = "";
+  url.search = "";
+  url.hash = /^#[/!]/.test(url.hash) ? url.hash.replace(/\?.*/, "") : "";
+  return url.href;
+}
+
 export function withoutSecrets(address: string): string {
   if (!URL.canParse(address)) {
     return address;

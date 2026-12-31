@@ -9,6 +9,7 @@ import { nameOfMark } from "../name-of-mark.ts";
 import { type Desk, type Draft, isAboutPage, type View } from "../slice.ts";
 import { word } from "../strings.ts";
 import { wordsField } from "../words-field.ts";
+import { detailsList } from "./details-list.ts";
 
 const gap = 8;
 const roomForPin = 18;
@@ -19,6 +20,7 @@ export function openEditor(desk: Desk, panel: HTMLElement) {
     name: word("editor.comment"),
     takes: (draft) => !isAboutPage(draft),
   });
+  const details = detailsList(drafts, (draft) => !isAboutPage(draft));
   const oneMore = quietKey({ words: word("editor.oneMore"), icon: "spot" }, () => {
     const isByKey = oneMore.matches(":focus-visible");
     drafts.waitFor("mark");
@@ -50,6 +52,8 @@ export function openEditor(desk: Desk, panel: HTMLElement) {
     ),
     said,
     field.box.node,
+    make("div", { class: "extras" }, details.key),
+    details.node,
     make(
       "footer",
       {},
@@ -128,6 +132,7 @@ export function openEditor(desk: Desk, panel: HTMLElement) {
       stop();
     }
     field.show();
+    details.show();
     place();
   }
   return {

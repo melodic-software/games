@@ -113,7 +113,7 @@ export const settings: PanelSlice = ({ screen, session }) => {
   }
   function folded(name: string, nodes: readonly HTMLElement[]): HTMLElement[] {
     const inside = make("div", { class: "settings-folded" }, ...nodes);
-    const fold = quietKey({ words: name, icon: "down", class: "settings-fold" }, () => {
+    const fold = quietKey({ words: name, icon: "down", class: "fold settings-fold" }, () => {
       unfolded[unfolded.has(name) ? "delete" : "add"](name);
       show();
     });

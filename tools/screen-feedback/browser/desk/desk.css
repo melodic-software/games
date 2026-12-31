@@ -314,6 +314,50 @@
   align-items: center;
   gap: 0.35em;
 }
+.extras {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-near);
+  margin-left: calc(-1 * var(--space-near));
+}
+.extras:not(:has(> :not([hidden]))) {
+  display: none;
+}
+.fold[aria-expanded="true"] .icon {
+  rotate: 180deg;
+}
+.details {
+  display: grid;
+  gap: var(--space-near);
+  font-size: var(--small);
+}
+.details[hidden] {
+  display: none;
+}
+.detail-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.detail h3 {
+  font-size: inherit;
+}
+.detail.out h3 {
+  color: var(--on-paint-soft);
+  text-decoration: line-through;
+}
+.detail ul {
+  display: grid;
+  gap: var(--space-tight);
+  padding: 0;
+  list-style: none;
+  overflow-wrap: anywhere;
+}
+.detail time {
+  margin-right: var(--space-near);
+  color: var(--on-paint-soft);
+  font-variant-numeric: tabular-nums;
+}
 .unseen {
   position: absolute;
   width: 1px;
@@ -385,8 +429,11 @@
   .desk:has(.settings:not([hidden])) ~ .editor {
     visibility: hidden;
   }
-  .desk:has(~ .editor:not([hidden])) .writing-line button {
+  .desk:has(~ .editor:not([hidden])) :is(.writing-line button, .thread-list) {
     display: none;
+  }
+  .editor footer {
+    flex-wrap: wrap;
   }
 }
 .files {
@@ -428,9 +475,6 @@
 }
 .settings-fold {
   margin-left: calc(-1 * var(--space-near));
-}
-.settings-fold[aria-expanded="true"] .icon {
-  rotate: 180deg;
 }
 .desk .settings-foot {
   flex-wrap: wrap;

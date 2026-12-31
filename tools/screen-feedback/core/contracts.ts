@@ -3,6 +3,7 @@ import type { Gesture, Mark } from "./compose.ts";
 import type { Comment, Fact, Reply } from "./generated/feedback-log.ts";
 import type { PageStyle } from "./page-colors.ts";
 import type { WaitingBatch } from "./query.ts";
+import type { Happened, Recent } from "./recent.ts";
 import type { Settings } from "./settings.ts";
 import type { Size } from "./shapes.ts";
 import type { FrameHere } from "./wire.ts";
@@ -44,6 +45,7 @@ export interface SessionState extends Stored {
   readonly presence: Presence;
   readonly writing?: Writing;
   readonly tool?: string;
+  readonly recent: Recent;
   readonly settings: Settings;
 }
 export interface Box {
@@ -88,6 +90,7 @@ export type Push =
   | { readonly type: "places"; readonly places: Places }
   | { readonly type: "go-to"; readonly target: string }
   | { readonly type: "tool"; readonly tool?: string }
+  | { readonly type: "happened"; readonly happened: Happened }
   | { readonly type: "mark"; readonly made: FrameMark }
   | { readonly type: "moved"; readonly moved: MovedMark }
   | { readonly type: "frame-moved" }
@@ -98,6 +101,7 @@ export interface PersonSession {
   open(hear: (push: Push) => void, signal: AbortSignal): void;
   setWriting(writing: Writing | undefined): void;
   useTool(tool: string | undefined): void;
+  tellHappened(happened: Happened): void;
   passMark(made: FrameMark): void;
   passMoved(moved: MovedMark): void;
   passFrameMoved(): void;

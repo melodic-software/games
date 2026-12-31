@@ -1,7 +1,10 @@
 import type { MovedMark, Places, Push, SessionState } from "../core/contracts.ts";
+import { type Details, detailsFor } from "../core/details.ts";
+import type { Comment } from "../core/generated/feedback-log.ts";
 import { emptyState, merge, type State } from "../core/log.ts";
 import type { PageStyle } from "../core/page-colors.ts";
 import { knownComments } from "../core/query.ts";
+import { nothingRecent } from "../core/recent.ts";
 import { shownAfter } from "../core/session-state.ts";
 import { type Values, valuesAtStart } from "../core/settings.ts";
 import {
@@ -30,12 +33,15 @@ import { send } from "./slices/send/send.ts";
 import { settings } from "./slices/settings/settings.ts";
 import { thread } from "./slices/thread/thread.ts";
 import { write } from "./slices/write/write.ts";
+import { watchActions } from "./surface/actions.ts";
+import { browserNow } from "./surface/browser-now.ts";
 import { describeFrame } from "./surface/describe.ts";
 import { markLayer } from "./surface/draw-marks.ts";
 import { openHiding } from "./surface/hide.ts";
 import { openMotion } from "./surface/motion.ts";
 import { openPointer } from "./surface/pointer.ts";
 import { openFinder } from "./surface/resolve.ts";
+import { watchTyped } from "./surface/typed-now.ts";
 import { toolKey } from "./tool-key.ts";
 
 declare const NAMES: Names;
@@ -67,6 +73,7 @@ function start(before: LeftBehind | undefined): void {
         describeFrame,
         isHere,
         contentOf: () => undefined,
+        typedNow: () => [],
         ...openHiding(new AbortController().signal),
       });
     }
@@ -97,12 +104,14 @@ function stand(before: LeftBehind | undefined, over: AbortController): void {
     moved: isOutermost ? moveEditor : latestOnly(passMoved),
     frameMoved: session.passFrameMoved,
   });
-  const pictures = openPictures({ session, host: host.host, signal });
+  const pictures = openPictures({ session, host: host.host, details: detailsNow, signal });
   const holdMotion = openMotion(host.host, signal);
+  watchActions({ tell: session.tellAction, frames: () => frames, signal });
   let known: Known | undefined;
   let view: View | undefined;
   let places: Places = {};
   let frames: FramesAround | undefined;
+  let zoom: number | undefined;
   let isLost = false;
   let left = before;
   let hasShown = false;
@@ -127,8 +136,13 @@ function stand(before: LeftBehind | undefined, over: AbortController): void {
     isWriting: () => desk?.drafts.now() !== undefined,
   });
 
+  const settingsNow = (): Values => view?.settings.now ?? valuesAtStart;
+  function detailsNow(joined: Comment | undefined): Details {
+    const recent = known?.sessionState.recent ?? nothingRecent;
+    return detailsFor(joined, { settings: settingsNow(), recent, browser: browserNow(zoom) });
+  }
   function takesShortcut(event: KeyboardEvent): boolean {
-    if (!isShortcut(event, view?.settings.now ?? valuesAtStart)) {
+    if (!isShortcut(event, settingsNow())) {
       return false;
     }
     event.preventDefault();
@@ -257,6 +271,9 @@ function stand(before: LeftBehind | undefined, over: AbortController): void {
       case "moved":
         desk?.moved(push.moved);
         return;
+      case "happened":
+        known &&= knownAfter(known, push);
+        return;
       case "frame-moved":
         marks.tellMovedAgain();
         return;
@@ -288,6 +305,9 @@ function stand(before: LeftBehind | undefined, over: AbortController): void {
       start(leave());
     }
   }
+  const readZoom = latestOnly<void>(async () => {
+    zoom = await session.readZoom();
+  });
   function begin(): void {
     left ??= { unsaved: [], unstored: new Map() };
     host.open();
@@ -307,6 +327,10 @@ function stand(before: LeftBehind | undefined, over: AbortController): void {
       void host.loadLetters();
     }
     session.open(hear, signal);
+    if (isOutermost) {
+      readZoom();
+      addEventListener("resize", () => readZoom(), { signal });
+    }
     navigation.addEventListener("currententrychange", show, { signal });
   }
   function leave(): LeftBehind | undefined {
@@ -328,6 +352,7 @@ function stand(before: LeftBehind | undefined, over: AbortController): void {
     describeFrame,
     isHere,
     contentOf: session.contentOf,
+    typedNow: watchTyped(signal),
     ...hiding,
   });
   if (document.readyState === "loading" && left === undefined) {

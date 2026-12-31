@@ -626,8 +626,19 @@
         "actions": {
           "type": "array",
           "items": { "$ref": "#/$defs/action" },
-          "description": "The last ones in this tab, the oldest first. A reload and another page are one more open. The list begins with open when none was dropped."
+          "description": "The last ones in this tab, the oldest first. A reload and another page are one more open. A later mark of the same comment has only what is new. Empty: there were none. Left out: they were not recorded, or the person left them out."
         },
+        "pageErrors": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/pageError" },
+          "description": "What the page reported, as for actions."
+        },
+        "failedRequests": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/failedRequest" },
+          "description": "What the page asked for and did not get, as for actions."
+        },
+        "browser": { "$ref": "#/$defs/browser" },
         "application": {
           "type": "object",
           "additionalProperties": false,
@@ -668,8 +679,7 @@
         { "$ref": "#/$defs/used" },
         { "$ref": "#/$defs/dragged" },
         { "$ref": "#/$defs/chose" },
-        { "$ref": "#/$defs/pressed" },
-        { "$ref": "#/$defs/failed" }
+        { "$ref": "#/$defs/pressed" }
       ],
       "description": "What the person did on the page. Typed text has no field."
     },
@@ -723,18 +733,42 @@
       "properties": {
         "at": { "$ref": "#/$defs/time" },
         "action": { "const": "key" },
-        "key": { "type": "string" }
+        "key": {
+          "type": "string",
+          "description": "Such as Enter or Ctrl+S. A letter alone is told as character, because it can be a part of typed text."
+        }
       }
     },
-    "failed": {
+    "pageError": {
       "type": "object",
-      "description": "The page reported an error.",
       "additionalProperties": false,
-      "required": ["at", "action", "message"],
+      "required": ["at", "message"],
       "properties": {
         "at": { "$ref": "#/$defs/time" },
-        "action": { "const": "error" },
-        "message": { "type": "string" }
+        "message": { "type": "string", "description": "Without what stood in quotes." }
+      }
+    },
+    "failedRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["at", "method", "address"],
+      "properties": {
+        "at": { "$ref": "#/$defs/time" },
+        "method": { "type": "string" },
+        "address": { "type": "string", "description": "Without its query." },
+        "status": { "type": "integer", "description": "Left out when no answer came." }
+      }
+    },
+    "browser": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "platform", "language", "colorScheme"],
+      "properties": {
+        "name": { "type": "string" },
+        "platform": { "type": "string" },
+        "language": { "type": "string" },
+        "colorScheme": { "enum": ["light", "dark"] },
+        "zoom": { "type": "integer", "description": "In percent." }
       }
     }
   }

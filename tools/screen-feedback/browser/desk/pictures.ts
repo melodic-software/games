@@ -1,6 +1,7 @@
 import { newIdAlsoOnPlainHttp, timeNow } from "../../core/annotation.ts";
 import type { Box, FrameMark } from "../../core/contracts.ts";
-import type { Snapshot } from "../../core/generated/feedback-log.ts";
+import type { Details } from "../../core/details.ts";
+import type { Comment, Snapshot } from "../../core/generated/feedback-log.ts";
 import { Refused } from "../../core/refused.ts";
 import type { DocumentSession, UnstoredFile } from "../../core/wire.ts";
 import { addressHere } from "../surface/describe.ts";
@@ -8,6 +9,7 @@ import { addressHere } from "../surface/describe.ts";
 interface Given {
   readonly session: DocumentSession;
   readonly host: HTMLElement;
+  readonly details: (joined: Comment | undefined) => Details;
   readonly signal: AbortSignal;
 }
 interface Picture {
@@ -20,14 +22,17 @@ interface Part {
   readonly mark?: Drawn | undefined;
 }
 export interface Pictures {
-  begin(mark?: Omit<FrameMark, "gesture" | "box">): {
+  begin(
+    joined?: Comment,
+    mark?: Omit<FrameMark, "gesture" | "box">,
+  ): {
     readonly snapshot: Snapshot;
     readonly files: ReadonlyMap<string, UnstoredFile>;
   };
   take(what: { readonly withMarks: boolean; readonly area?: Box }): Promise<Blob>;
 }
 
-export function openPictures({ session, host, signal }: Given): Pictures {
+export function openPictures({ session, host, details, signal }: Given): Pictures {
   const over = Promise.withResolvers<never>();
   over.promise.catch(() => undefined);
   signal.addEventListener("abort", () => over.reject(new Refused("no-picture", "")));
@@ -75,7 +80,7 @@ export function openPictures({ session, host, signal }: Given): Pictures {
   }
 
   return {
-    begin(mark) {
+    begin(joined, mark) {
       const picture = takeNow(false);
       const files = new Map<string, UnstoredFile>();
       function file(name: string, part: Part): string {
@@ -95,6 +100,7 @@ export function openPictures({ session, host, signal }: Given): Pictures {
           address: addressHere(),
           window: { width: innerWidth, height: innerHeight, pixelRatio: devicePixelRatio },
           ...(mark?.frame && { frame: { address: mark.mark.target.source, ...mark.frame } }),
+          ...details(joined),
         },
       };
       void Promise.allSettled([...files.values()].map(({ content }) => content)).then(async () =>

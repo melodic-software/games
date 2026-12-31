@@ -1,11 +1,13 @@
 import { aboutOf } from "./about.ts";
 import { isOrigin } from "./compose.ts";
 import type { AgentSession } from "./contracts.ts";
+import { detailsOf } from "./details.ts";
 import { attachmentsOf, type NoPicture, snapshotsOf } from "./files.ts";
 import type { Comment, Reply } from "./generated/feedback-log.ts";
 import { emptyState, merge, type Thread } from "./log.ts";
 import { namesOf } from "./names.ts";
 import { isUnfinished, type KnownComment, knownComments, type WaitingBatch } from "./query.ts";
+import { tellDetails } from "./tell-details.ts";
 import { wordsOf } from "./words.ts";
 
 type Read = Pick<
@@ -71,7 +73,7 @@ export function forAgent(
         ...(snapshot.frame && { frame: snapshot.frame }),
       }),
     );
-    return pictures.length > 0 && { pictures };
+    return pictures.length > 0 && { pictures, details: tellDetails(detailsOf(comment)) };
   }
   function tellPlace({ target }: Comment) {
     const states = target.map(({ id }) => places[id]);

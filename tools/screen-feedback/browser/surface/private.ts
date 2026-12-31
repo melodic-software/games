@@ -40,6 +40,7 @@ function isIn(element: Element, isIt: (one: Element) => boolean): boolean {
 }
 export const isMarkedPrivate = (element: Element): boolean =>
   isIn(element, (one) => one.matches(markedPrivate));
+export const isPrivate = (element: Element): boolean => isIn(element, (one) => one.matches(secret));
 
 const drawnByOthers = ["contents", "table-column", "table-column-group"];
 function nearestWithBox(element: Element): Element {

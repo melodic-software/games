@@ -42,7 +42,7 @@ A set of options or briefs evaluated together: design questions answered beside 
 
 ### Snapshot
 
-The state of a page when the person marked a target: address, window, and the last actions.
+The state of a page when the person marked a target: address, window, browser, and what went before: the last actions, page errors and failed requests.
 
 ### Spot
 

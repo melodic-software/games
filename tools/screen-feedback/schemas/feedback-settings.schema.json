@@ -86,6 +86,34 @@
       "default": "on",
       "oneOf": [{ "const": "on", "title": "On" }, { "const": "off", "title": "Off" }]
     },
+    "actions": {
+      "title": "Last actions",
+      "x-group": "Technical details",
+      "description": "What you clicked and opened. Never what you typed.",
+      "default": "on",
+      "oneOf": [{ "const": "on", "title": "On" }, { "const": "off", "title": "Off" }]
+    },
+    "pageErrors": {
+      "title": "Page errors",
+      "x-group": "Technical details",
+      "description": "Errors that the page reported.",
+      "default": "on",
+      "oneOf": [{ "const": "on", "title": "On" }, { "const": "off", "title": "Off" }]
+    },
+    "failedRequests": {
+      "title": "Failed requests",
+      "x-group": "Technical details",
+      "description": "Address, method and status. Never the content.",
+      "default": "on",
+      "oneOf": [{ "const": "on", "title": "On" }, { "const": "off", "title": "Off" }]
+    },
+    "browser": {
+      "title": "Browser",
+      "x-group": "Technical details",
+      "description": "Its name, language, colors and zoom.",
+      "default": "on",
+      "oneOf": [{ "const": "on", "title": "On" }, { "const": "off", "title": "Off" }]
+    },
     "mainColor": {
       "title": "Main color",
       "x-group": "Look",

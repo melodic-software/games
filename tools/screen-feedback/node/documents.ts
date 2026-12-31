@@ -14,6 +14,7 @@ import {
 } from "../core/wire.ts";
 import { handOverClosedRoots } from "./closed-roots.ts";
 import { type FrameTree, type Part, placedOnPage, scopeOf, whereFrom } from "./frames.ts";
+import { watchPage } from "./page-events.ts";
 import { readFromPage } from "./page-file.ts";
 import { openCamera } from "./picture.ts";
 import { protocolOf, type Thrown } from "./protocol.ts";
@@ -41,7 +42,7 @@ interface Evaluated {
 }
 
 type Found = Omit<Extract<Outcome, { isDone: true }>, "isDone">;
-type Fetching = Extract<FromDocument, { type: "read-file" | "picture" }>;
+type Fetching = Extract<FromDocument, { type: "read-file" | "picture" | "zoom" }>;
 
 const nameOfWorld = "screen-feedback";
 const addressOfVersion = new RegExp(`${nameOfVersion}(\\d+)`);
@@ -65,6 +66,7 @@ export async function putToolInto(
   const documents = new Set<OpenDocument>();
   const parts = new Map<Frame, Part>();
   const installed = new Map<Part, string>();
+  const events = watchPage(page, { tell: person.tellHappened, typedNow });
   let hasLeft = false;
 
   const documentIn = (part: Part, contextId: number): OpenDocument | undefined =>
@@ -109,6 +111,14 @@ export async function putToolInto(
     return protocol
       .send<Evaluated>("Runtime.evaluate", { expression, contextId, ...answer })
       .catch(() => ({}));
+  }
+  async function typedNow(): Promise<string[]> {
+    const asked = [...parts.values()].flatMap((part) =>
+      [...part.tools.keys()].map((contextId) =>
+        run(part, contextId, `${nameOfTool}.typedNow()`, { returnByValue: true }),
+      ),
+    );
+    return (await Promise.all(asked)).flatMap(({ result }) => (result?.value ?? []) as string[]);
   }
   async function tell({ part, contextId, frame }: OpenDocument, told: ToDocument): Promise<void> {
     const words = JSON.stringify(JSON.stringify(told));
@@ -195,6 +205,12 @@ export async function putToolInto(
     switch (asked.type) {
       case "picture":
         return { content: await camera.take(from.part.protocol, asked.withMarks) };
+      case "zoom": {
+        const { cssVisualViewport: seen } = await from.part.protocol.send<{
+          cssVisualViewport: { zoom?: number };
+        }>("Page.getLayoutMetrics");
+        return seen.zoom === undefined ? {} : { content: String(Math.round(seen.zoom * 100)) };
+      }
       case "read-file": {
         const content = await person.readFile(asked.id);
         return content ? { content: Buffer.from(content).toString("base64") } : {};
@@ -222,6 +238,8 @@ export async function putToolInto(
         return person.setWriting(asked.writing);
       case "tool":
         return person.useTool(asked.tool);
+      case "acted":
+        return person.tellHappened({ name: "actions", event: asked.action });
       case "mark":
         return passMark(from, asked.made);
       case "moved": {
@@ -269,7 +287,17 @@ export async function putToolInto(
         await run(part, tool, scripts.tool());
       }
     }
-    protocol.on("Page.frameNavigated", ({ frame }) => void comeAlong(frame.id));
+    protocol.on("Page.frameNavigated", ({ frame }) => {
+      if (isOutermost(part, frame.id)) {
+        events.opened(frame.url);
+      }
+      void comeAlong(frame.id);
+    });
+    protocol.on("Page.navigatedWithinDocument", ({ frameId, url }) => {
+      if (isOutermost(part, frameId)) {
+        events.changedAddress(url);
+      }
+    });
     protocol.on("Runtime.executionContextCreated", ({ context: { id, name, auxData } }) => {
       const frame = auxData?.frameId ?? root.id;
       if (name === nameOfWorld) {
@@ -282,9 +310,14 @@ export async function putToolInto(
       endDocument(part, id),
     );
     protocol.on("Runtime.executionContextsCleared", () => endAll(part));
-    protocol.on("Runtime.exceptionThrown", ({ exceptionDetails: thrown }) =>
-      threw(part, thrown.executionContextId, thrown),
-    );
+    protocol.on("Runtime.exceptionThrown", ({ timestamp, exceptionDetails: thrown }) => {
+      const { executionContextId: id } = thrown;
+      if ([...worldsOfPages.values()].some((world) => world === id)) {
+        void events.threw(timestamp, thrown);
+      } else {
+        threw(part, id, thrown);
+      }
+    });
     protocol.on("Runtime.bindingCalled", ({ name, payload, executionContextId: id }) => {
       if (name === names.ask) {
         const asked: FromDocument = JSON.parse(payload);
@@ -356,6 +389,7 @@ export async function putToolInto(
   }
 
   await takeProcess(page.mainFrame(), await page.context().newCDPSession(page));
+  events.wasHere();
   page.frames().forEach(takeFrame);
   page.on("framenavigated", takeFrame);
   return {
@@ -364,6 +398,7 @@ export async function putToolInto(
     },
     async leave() {
       hasLeft = true;
+      events.stop();
       const all = [...parts.values()].map((part) => {
         for (const contextId of part.tools.keys()) {
           void run(part, contextId, `${nameOfTool}.leave()`);

@@ -1,4 +1,5 @@
 import type { Push, SessionState } from "./contracts.ts";
+import { withEvent } from "./recent.ts";
 
 export function shownAfter(
   shown: SessionState,
@@ -27,6 +28,8 @@ export function shownAfter(
       const { tool: _before, ...others } = shown;
       return push.tool === undefined ? others : { ...others, tool: push.tool };
     }
+    case "happened":
+      return { ...shown, recent: withEvent(shown.recent, push.happened) };
     case "settings":
       return { ...shown, settings: push.settings };
     case "mark":

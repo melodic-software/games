@@ -7,12 +7,14 @@ import type {
   SessionState,
   Writing,
 } from "./contracts.ts";
+import { type Happened, nothingRecent, withEvent } from "./recent.ts";
 
 export function newTab() {
   const documents = new Set<(push: Push) => void>();
   let writing: Writing | undefined;
   let tool: string | undefined;
   let places: Places = {};
+  let recent = nothingRecent;
 
   const isEditorOpen = (): boolean => writing !== undefined && documents.size > 0;
 
@@ -28,10 +30,11 @@ export function newTab() {
     open(
       hear: (push: Push) => void,
       signal: AbortSignal,
-      shared: Omit<SessionState, "writing" | "tool">,
+      shared: Omit<SessionState, "writing" | "tool" | "recent">,
     ): void {
       documents.add(hear);
       const own = {
+        recent,
         ...(writing && { writing }),
         ...(tool !== undefined && { tool }),
       };
@@ -48,6 +51,10 @@ export function newTab() {
     useTool(next: string | undefined): void {
       tool = next;
       tell({ type: "tool", ...(tool !== undefined && { tool }) });
+    },
+    tellHappened(happened: Happened): void {
+      recent = withEvent(recent, happened);
+      tell({ type: "happened", happened });
     },
     passMark: (made: FrameMark): void => tell({ type: "mark", made }),
     passMoved: (moved: MovedMark): void => tell({ type: "moved", moved }),

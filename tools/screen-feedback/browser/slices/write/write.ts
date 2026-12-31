@@ -1,5 +1,8 @@
+import { make } from "@melodic-software/design-system";
+
 import { newComment, newIdAlsoOnPlainHttp } from "#core/annotation.ts";
 
+import { detailsList } from "../../desk/details-list.ts";
 import { isAboutPage, type PanelSlice } from "../../slice.ts";
 import { word } from "../../strings.ts";
 import { addressHere } from "../../surface/describe.ts";
@@ -24,5 +27,11 @@ export const write: PanelSlice = (desk) => {
       void drafts.close();
     }
   });
-  return { node: box.node, place: "body", show };
+  const details = detailsList(drafts, isAboutPage);
+  const extras = make("div", { class: "extras" }, details.key);
+  return [
+    { node: box.node, place: "body", show },
+    { node: extras, place: "body", show: details.show },
+    { node: details.node, place: "body", show: () => undefined },
+  ];
 };

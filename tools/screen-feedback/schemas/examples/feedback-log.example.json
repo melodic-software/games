@@ -209,13 +209,26 @@
                             "selector": [{ "type": "CssSelector", "value": "#bay-c" }]
                           }
                         },
-                        { "at": "2026-12-30T12:00:50.000Z", "action": "key", "key": "Control+S" },
+                        { "at": "2026-12-30T12:00:50.000Z", "action": "key", "key": "Ctrl+S" }
+                      ],
+                      "pageErrors": [
+                        { "at": "2026-12-30T12:00:51.000Z", "message": "The parcel was not saved." }
+                      ],
+                      "failedRequests": [
                         {
                           "at": "2026-12-30T12:00:51.000Z",
-                          "action": "error",
-                          "message": "The parcel was not saved."
+                          "method": "POST",
+                          "address": "https://example.org/parcels/save",
+                          "status": 500
                         }
                       ],
+                      "browser": {
+                        "name": "Chromium 160",
+                        "platform": "Linux",
+                        "language": "en",
+                        "colorScheme": "light",
+                        "zoom": 100
+                      },
                       "application": {
                         "about": "weight: kilograms. A demonstration moves the parcels by itself.",
                         "now": { "weight": 0.8 },

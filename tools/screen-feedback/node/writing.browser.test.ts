@@ -306,10 +306,10 @@ test("what is written while nobody can keep it is not lost", inBrowser, async ()
   await person.sees("Not connected");
   assert.equal(await person.words("Comment"), "Before and after");
   assert.equal(await isHeld(), false);
-  await page.click("li button");
+  await page.click("h1");
   await page.keyboard.press("s");
   const heard = await heardBy(page);
-  assert.ok(heard.includes("click button") && heard.includes("keydown s"), "the page is free");
+  assert.ok(heard.includes("click h1") && heard.includes("keydown s"), "the page is free");
 
   await open("/page");
   await person.seesNoLonger("Not saved yet");

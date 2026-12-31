@@ -35,14 +35,16 @@ const isSamePlace = (one: Target, other: Target): boolean =>
   JSON.stringify([one.source, one.scope, one.selector]) ===
   JSON.stringify([other.source, other.scope, other.selector]);
 
-export function withMark(
+export const joinedBy = (
   editing: Comment | undefined,
-  mark: Mark,
   { isJoining }: Gesture,
-): Comment {
+): Comment | undefined =>
+  editing && hasMark(editing) && hasWords(editing) && !isJoining ? undefined : editing;
+
+export function withMark(before: Comment | undefined, mark: Mark, gesture: Gesture): Comment {
   const about = mark.about ? [mark.about] : [];
-  const isComplete = editing && hasMark(editing) && hasWords(editing);
-  if (!editing || (isComplete && !isJoining)) {
+  const editing = joinedBy(before, gesture);
+  if (!editing) {
     return { ...newComment(mark.target), body: about };
   }
   const body = [...editing.body, ...about];

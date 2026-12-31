@@ -2,10 +2,11 @@ import { pageAt, withoutSecrets } from "../../core/address.ts";
 import { newIdAlsoOnPlainHttp } from "../../core/annotation.ts";
 import type { Origin, Target } from "../../core/generated/feedback-log.ts";
 import { quoteOf } from "../../core/quote.ts";
+import type { Located } from "../../core/recent.ts";
 import { atTime, type Selectors, withName } from "../../core/selectors.ts";
 import { type Point, svgOf } from "../../core/shapes.ts";
 import type { FrameHere } from "../../core/wire.ts";
-import { type PageText, type Part, readPage } from "./page-text.ts";
+import { alsoTyped, type PageText, type Part, readPage } from "./page-text.ts";
 import { pictureBox } from "./picture-box.ts";
 import { isMarkedPrivate } from "./private.ts";
 import { drawn, partAt, pressed, thingsIn } from "./things.ts";
@@ -42,6 +43,11 @@ export const addressHere = (): string => withoutSecrets(location.href);
 export const isHere = (address: string): boolean => pageAt(address) === pageAt(addressHere());
 const here = () => ({ type: "SpecificResource", source: addressHere() }) as const;
 
+export function describeActedOn(element: Element, point?: Point): Located {
+  const text = readPage(alsoTyped);
+  const drawing = point && isOnlySurface(element, text) && { points: [point], isClosed: false };
+  return { ...here(), selector: selectorsOf(element, drawing || undefined, text) };
+}
 export function describe(element: Element, point: Point): TargetHere {
   const isSurface = isOnlySurface(element);
   const part = isSurface ? partAt(element, point) : undefined;
@@ -101,8 +107,7 @@ export const describeFrame = (element: Element): FrameHere => ({
   selector: [{ type: "CssSelector", value: selectorOf(element) }],
 });
 
-function isOnlySurface(element: Element): boolean {
-  const text = readPage();
+function isOnlySurface(element: Element, text = readPage()): boolean {
   const part = text.partOf(element);
   const isLong = !part || part.end - part.start > mostLettersOfQuote;
   return (
@@ -113,7 +118,7 @@ function isOnlySurface(element: Element): boolean {
   );
 }
 
-function selectorsOf(element: Element, drawing?: Drawing): Selectors {
+function selectorsOf(element: Element, drawing?: Drawing, text = readPage()): Selectors {
   const path = selectorOf(element);
   const shape = drawing && {
     type: "SvgSelector" as const,
@@ -124,7 +129,6 @@ function selectorsOf(element: Element, drawing?: Drawing): Selectors {
       ? { ...atTime(element.currentTime), ...(shape && { refinedBy: shape }) }
       : undefined;
   const refinedBy = time ?? shape;
-  const text = readPage();
   const quote = quoteFrom(element, text, path.includes(":nth-of-type("));
   const name = quote ? undefined : nameInRow(element, text);
   return [

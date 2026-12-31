@@ -42,6 +42,7 @@ export interface Drafts {
   waitsFor(): "mark" | "area" | undefined;
   undoMark(): void;
   write(words: string): void;
+  revise(item: Comment | Reply): void;
   attach(id: string, file: UnstoredFile & { readonly type: string }): void;
   detach(id: string): void;
   close(): Promise<boolean>;

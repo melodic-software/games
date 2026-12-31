@@ -145,6 +145,11 @@ export async function openSession(
       return {
         setWriting: tab.setWriting,
         useTool: tab.useTool,
+        tellHappened(happened) {
+          if (settings.now().now[happened.name] === "on") {
+            tab.tellHappened(happened);
+          }
+        },
         passMark: tab.passMark,
         passMoved: tab.passMoved,
         passFrameMoved: tab.passFrameMoved,

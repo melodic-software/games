@@ -115,6 +115,10 @@ export function sessionOverDriver(
     check: () => say({ type: "check" }),
     setWriting: (writing) => say({ type: "writing", ...(writing && { writing }) }),
     useTool: (tool) => void useTool(tool),
+    tellAction(action) {
+      const request = newIdAlsoOnPlainHttp();
+      call(JSON.stringify({ type: "acted", action, request } satisfies FromDocument));
+    },
     passMark: (made) => say({ type: "mark", made }),
     passMoved: async (moved) => void (await request({ type: "moved", moved })),
     passFrameMoved: () => say({ type: "frame-moved" }),
@@ -136,6 +140,10 @@ export function sessionOverDriver(
       }
     },
     contentOf: (id) => leaving.get(id),
+    async readZoom() {
+      const { content } = await request({ type: "zoom" });
+      return content === undefined ? undefined : Number(content);
+    },
     async readFile(id) {
       const { content } = await request({ type: "read-file", id });
       return content === undefined ? undefined : new Blob([Uint8Array.fromBase64(content)]);

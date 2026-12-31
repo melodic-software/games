@@ -1,6 +1,7 @@
 import type { TextQuoteSelector } from "../../core/generated/feedback-log.ts";
 
 const masked = "input, textarea, select, script, style, noscript, template, [data-private]";
+export const alsoTyped = `${masked}, [contenteditable]:not([contenteditable="false" i])`;
 
 interface TextHere {
   readonly node: Text;
@@ -23,7 +24,11 @@ const withSingleSpaces = (text: string, isAfterSpace: boolean): string => {
 const isInline = ({ parentElement }: Text): boolean =>
   parentElement !== null && getComputedStyle(parentElement).display.startsWith("inline");
 
-function* textsIn(root: Node, holders: readonly Element[] = []): Generator<TextHere> {
+function* textsIn(
+  root: Node,
+  hidden: string,
+  holders: readonly Element[] = [],
+): Generator<TextHere> {
   const reader = document.createTreeWalker(
     root,
     NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT,
@@ -32,7 +37,7 @@ function* textsIn(root: Node, holders: readonly Element[] = []): Generator<TextH
         return NodeFilter.FILTER_ACCEPT;
       }
       const element = node as Element;
-      if (element.matches(masked)) {
+      if (element.matches(hidden)) {
         return NodeFilter.FILTER_REJECT;
       }
       return element.shadowRoot ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP;
@@ -43,20 +48,21 @@ function* textsIn(root: Node, holders: readonly Element[] = []): Generator<TextH
     if (node instanceof Text) {
       yield { node, holders };
     } else if (node instanceof Element && node.shadowRoot) {
-      yield* textsIn(node.shadowRoot, [...holders, node]);
+      yield* textsIn(node.shadowRoot, hidden, [...holders, node]);
     }
   }
 }
 
-function readPieces(): { readonly page: string; readonly pieces: readonly Piece[] } {
+function readPieces(hidden: string): { readonly page: string; readonly pieces: readonly Piece[] } {
   const pieces: Piece[] = [];
   let page = "";
+  let isAfterSpace = true;
   let before: Text | undefined;
-  for (const { node, holders } of textsIn(document.body)) {
-    const isAfterSpace = page === "" || page.endsWith(" ");
+  for (const { node, holders } of textsIn(document.body, hidden)) {
     const text = withSingleSpaces(node.data, isAfterSpace);
-    const isApart = !isAfterSpace && before && !text.startsWith(" ");
-    page += isApart && !(isInline(before as Text) && isInline(node)) ? " " : "";
+    const isApart: boolean = !isAfterSpace && before !== undefined && !text.startsWith(" ");
+    const gap: string = isApart && !(isInline(before as Text) && isInline(node)) ? " " : "";
+    page += gap;
     pieces.push({
       node,
       holders,
@@ -65,6 +71,7 @@ function readPieces(): { readonly page: string; readonly pieces: readonly Piece[
       isAfterSpace,
     });
     page += text;
+    isAfterSpace = gap + text === "" ? isAfterSpace : (gap + text).endsWith(" ");
     before = node;
   }
   return { page, pieces };
@@ -85,8 +92,8 @@ function offsetIn({ node, start, isAfterSpace }: Piece, position: number): numbe
   return low;
 }
 
-export function readPage() {
-  const { page, pieces } = readPieces();
+export function readPage(hidden = masked) {
+  const { page, pieces } = readPieces(hidden);
 
   function trimmed(start: number, end: number): Part | undefined {
     const text = page.slice(start, end);
