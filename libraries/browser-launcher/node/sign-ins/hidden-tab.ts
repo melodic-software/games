@@ -21,16 +21,13 @@ interface Message {
   readonly sessionId?: string;
 }
 
-// Why: Playwright reads and writes the storage of a site in a tab, which would flash up in the window
-// of a person. On this connection each new tab is hidden, and the tabs of the person do not exist.
-function hiddenTabsOf(root: CDPSession): ConnectOverCDPTransport {
+const showsTabsOfPerson = "Target.setAutoAttach";
+const deletesCookiesOfPerson = "Storage.clearCookies";
+
+function connectOnlyToHiddenTabs(root: CDPSession): ConnectOverCDPTransport {
   const send = (method: string, params?: object): Promise<object> =>
     root.send(method as "Browser.getVersion", params as undefined);
-  const leaveOut = new Set([
-    "Target.setAutoAttach",
-    // Why: Playwright empties the browser before it writes. The person already has cookies in it.
-    "Storage.clearCookies",
-  ]);
+  const leaveOut = new Set([showsTabsOfPerson, deletesCookiesOfPerson]);
   async function answer({ method = "", params }: Message): Promise<object> {
     if (leaveOut.has(method)) {
       return {};
@@ -71,9 +68,8 @@ function hiddenTabsOf(root: CDPSession): ConnectOverCDPTransport {
       transport.onmessage?.({ ...JSON.parse(message), sessionId });
     } else if (method === "Target.attachedToTarget") {
       const { targetInfo, ...rest } = params as { targetInfo: object };
-      // Why: Chromium calls a hidden tab "other", and Playwright leaves such targets alone.
-      const page = { ...targetInfo, type: "page" };
-      transport.onmessage?.({ method, params: { ...rest, targetInfo: page } });
+      const visibleToPlaywright = { ...targetInfo, type: "page" };
+      transport.onmessage?.({ method, params: { ...rest, targetInfo: visibleToPlaywright } });
     } else {
       transport.onmessage?.({ method, params: params ?? {} });
     }
@@ -86,7 +82,7 @@ async function inHiddenTabs<Result>(
   work: (context: BrowserContext) => Promise<Result>,
 ): Promise<Result> {
   const root = await browser.newBrowserCDPSession();
-  const hidden = await chromium.connectOverCDP(hiddenTabsOf(root), {
+  const hidden = await chromium.connectOverCDP(connectOnlyToHiddenTabs(root), {
     noDefaults: true,
   });
   const ended = new AbortController();
@@ -129,16 +125,16 @@ export const readStorage = (
 ): Promise<Pick<StorageOfSite, "localStorage"> & { readonly indexedDB?: readonly object[] }> =>
   inHiddenTabs(browser, async (context) => {
     const page = await openWithoutAskingTheSite(context, origin);
-    const bytes = await page.evaluate(async () => {
+    const compressedBytes = await page.evaluate(async () => {
       const used: StorageEstimate & { usageDetails?: { indexedDB?: number } } =
         await navigator.storage?.estimate();
       return used?.usageDetails?.indexedDB ?? 0;
     });
-    const isSmall = bytes <= mostDatabaseBytes;
+    const isSmall = compressedBytes <= mostDatabaseBytes;
     const { origins } = await context.storageState({ indexedDB: isSmall });
     const state = origins.find((one) => one.origin === origin) as StorageOfSite | undefined;
     const { localStorage = [], indexedDB = [] } = state ?? {};
-    // Why: the browser counts compressed bytes, and the snapshot is not compressed.
-    const fits = isSmall && JSON.stringify(indexedDB).length <= mostDatabaseBytes;
+    const uncompressedBytes = JSON.stringify(indexedDB).length;
+    const fits = isSmall && uncompressedBytes <= mostDatabaseBytes;
     return { localStorage, ...(fits && { indexedDB }) };
   });

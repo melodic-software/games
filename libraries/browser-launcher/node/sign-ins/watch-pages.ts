@@ -15,8 +15,13 @@ export interface Listeners {
   readonly storedInDatabase: (site: string) => void;
 }
 
-// Why: inside a page of another site, a site has a storage of its own, which no tab of it sees.
-function siteOf({ securityOrigin, storageKey, isLocalStorage }: Storage): string | undefined {
+export const ignoreClosedPage = (): void => undefined;
+
+function siteUnlessEmbedded({
+  securityOrigin,
+  storageKey,
+  isLocalStorage,
+}: Storage): string | undefined {
   const isWholeSite = storageKey === undefined || storageKey === `${securityOrigin}/`;
   return isLocalStorage && isWholeSite && securityOrigin ? siteAt(securityOrigin) : undefined;
 }
@@ -46,11 +51,12 @@ export function watchPages(context: BrowserContext, listeners: Listeners): void 
 
   async function follow(page: Page): Promise<void> {
     const session = await context.newCDPSession(page);
+    const stopListeningUntilTheNextRead = (): void =>
+      void session.send("DOMStorage.disable").catch(ignoreClosedPage);
     const changeLocal = ({ storageId }: { readonly storageId: Storage }): void => {
-      const site = siteOf(storageId);
+      const site = siteUnlessEmbedded(storageId);
       if (site) {
-        // Why: a page can store without a pause, and each time would be told. Reading listens again.
-        session.send("DOMStorage.disable").catch(() => undefined);
+        stopListeningUntilTheNextRead();
         storedLocally(site, session);
       }
     };
@@ -69,8 +75,7 @@ export function watchPages(context: BrowserContext, listeners: Listeners): void 
     const arrive = (): void => {
       const site = siteAt(page.url());
       if (site) {
-        // Why: a page that is already elsewhere has no answer, and its next one arrives here again.
-        arriveAt(session, site).catch(() => undefined);
+        arriveAt(session, site).catch(ignoreClosedPage);
       }
     };
     page.on("framenavigated", (frame) => {
@@ -88,8 +93,7 @@ export function watchPages(context: BrowserContext, listeners: Listeners): void 
         storedInDatabase(site);
       }
     });
-    // Why: a page can close while it is being followed, and then there is nothing to follow.
-    follow(page).catch(() => undefined);
+    follow(page).catch(ignoreClosedPage);
   }
   context.on("page", followIfOpen);
   context.on("response", answered);

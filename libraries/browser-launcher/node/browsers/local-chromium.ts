@@ -46,8 +46,8 @@ export const startLocalProfile = (
 ): Promise<Browser> => start(launchProfile, options, cleanUp);
 
 async function launchProfile(options: LaunchOptions): Promise<Browser> {
-  // Why: the folder for temporary files is itself one that goes away. See launchSwept.
-  const profile = mkdtempSync(join(tmpdir(), "profile-"));
+  const folderOfLaunchSwept = tmpdir();
+  const profile = mkdtempSync(join(folderOfLaunchSwept, "profile-"));
   const context = await chromium.launchPersistentContext(profile, { ...options, viewport: null });
   if (options.headless !== false) {
     await context.addInitScript(pretendPointerLock);

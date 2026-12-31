@@ -71,10 +71,11 @@ export async function startWindowForPerson(
   return { browser, context, ...about };
 }
 
+const makesPlaywrightLog = (debug = ""): boolean => /\*|pw/.test(debug);
+
 async function giveSignIns(context: BrowserContext, cleanUp: AsyncDisposableStack): Promise<void> {
   const tell = (problem: string): void => process.emitWarning(problem);
-  // Why: Playwright then writes down everything that it sends to the browser. So does p* or *.
-  if (/\*|pw/.test(process.env["DEBUG"] ?? "")) {
+  if (makesPlaywrightLog(process.env["DEBUG"])) {
     tell("DEBUG makes Playwright write down what it does, so this window has no kept sign-ins.");
     return;
   }

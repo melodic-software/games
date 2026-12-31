@@ -69,11 +69,12 @@ export function readSnapshot(
   return snapshot;
 }
 
+const keepOutOfGit = (folder: string): void => writeFileSync(join(folder, ".gitignore"), "*\n");
+
 /** The newest one counts. Whoever is interrupted leaves the one before it. */
 export function writeSnapshot(folder: string, place: Place, text: string): void {
   if (mkdirSync(folder, { recursive: true, mode: ownerOnly.folder })) {
-    // Why: some people keep their home folder in Git.
-    writeFileSync(join(folder, ".gitignore"), "*\n");
+    keepOutOfGit(folder);
   }
   const file = fileOf(folder, place);
   const half = `${file}.${randomUUID()}`;

@@ -15,7 +15,7 @@ import {
   type StorageOfSite,
   writeSnapshot,
 } from "./snapshots.ts";
-import { readLocalStorage, watchPages } from "./watch-pages.ts";
+import { ignoreClosedPage, readLocalStorage, watchPages } from "./watch-pages.ts";
 
 const settleMilliseconds = 200;
 const restsPerWork = 9;
@@ -136,20 +136,20 @@ export async function keepSignIns(given: Given, cleanUp: AsyncDisposableStack): 
   }
 
   await giveCookies(placesIn(folder).filter((place) => !isSite(place)));
-  await holdBackPages(browser, (site) =>
+  await holdBackEveryHop(browser, (site) =>
     attempt(() => giveSite(site), "The browser refused a kept sign-in"),
   );
 
   const problem = "Sign-ins are not kept at the moment";
   const pages = new Map<string, CDPSession>();
   const sites = new Set<string>();
-  // Why: three kinds of turns, since a busy page answers late, and a database is read slowly.
   const cookies = turnsOf(() => attempt(keepCookies, problem));
   const local = turnsOf(async () => {
     const changed = [...pages];
     pages.clear();
-    // Why: a page can be gone by now, and then its site is read in a hidden tab.
-    await Promise.all(changed.map(([site, page]) => keepLocalStorage(site, page).catch(() => {})));
+    await Promise.all(
+      changed.map(([site, page]) => keepLocalStorage(site, page).catch(ignoreClosedPage)),
+    );
   });
   const databases = turnsOf(async () => {
     const changed = [...sites];
@@ -182,8 +182,7 @@ async function cookiesByDomain(context: BrowserContext): Promise<Map<Place, Cook
   return new Map([...byDomain].filter(([domain]) => !isThisComputer(domain)));
 }
 
-// Why: a route of Playwright never hears of the address that a server sends a page on to.
-async function holdBackPages(
+async function holdBackEveryHop(
   browser: Browser,
   giveSite: (site: string) => Promise<void>,
 ): Promise<void> {
@@ -196,8 +195,7 @@ async function holdBackPages(
       visited.set(site, given);
       await given;
     }
-    // Why: a page can close while it waits.
-    await session.send("Fetch.continueRequest", { requestId }).catch(() => undefined);
+    await session.send("Fetch.continueRequest", { requestId }).catch(ignoreClosedPage);
   });
   const patterns = webPages.map((urlPattern) => ({
     urlPattern,

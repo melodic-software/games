@@ -18,8 +18,8 @@ after(() => {
   }
   rmSync(state, { recursive: true, force: true });
 });
-// Why: some people keep their home folder in Git, and theirs has to be forgotten too.
-mkdirSync(join(state, ".git"));
+const repositoryAroundTheFolder = join(state, ".git");
+mkdirSync(repositoryAroundTheFolder);
 
 const folder = folderOfPerson();
 const interrupted = "0b8f6c1e-6d0f-4c55-9a53-0f4a2f9a3c11";
