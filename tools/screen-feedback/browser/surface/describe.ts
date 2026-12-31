@@ -12,6 +12,7 @@ import { isMarkedPrivate } from "./private.ts";
 import { drawn, partAt, pressed, thingsIn } from "./things.ts";
 
 type TargetHere = Omit<Target, "state">;
+type CssSelector = Extract<Selectors[number], { type: "CssSelector" }>;
 interface Drawing {
   readonly points: readonly Point[];
   readonly isClosed: boolean;
@@ -46,7 +47,18 @@ const here = () => ({ type: "SpecificResource", source: addressHere() }) as cons
 export function describeActedOn(element: Element, point?: Point): Located {
   const text = readPage(alsoTyped);
   const drawing = point && isOnlySurface(element, text) && { points: [point], isClosed: false };
-  return { ...here(), selector: selectorsOf(element, drawing || undefined, text) };
+  const part = text.partOf(element);
+  const exact = part && text.page.slice(part.start, part.end);
+  const isShort = exact !== undefined && exact.length <= mostLettersOfName;
+  const name = isShort ? undefined : nameOf(element, text);
+  return {
+    ...here(),
+    selector: [
+      placeOf(element, drawing || undefined),
+      ...(isShort ? [{ type: "TextQuoteSelector" as const, exact }] : []),
+      ...(name === undefined ? [] : [withName(`${kindOf(element)} "${name}"`)]),
+    ],
+  };
 }
 export function describe(element: Element, point: Point): TargetHere {
   const isSurface = isOnlySurface(element);
@@ -118,8 +130,9 @@ function isOnlySurface(element: Element, text = readPage()): boolean {
   );
 }
 
-function selectorsOf(element: Element, drawing?: Drawing, text = readPage()): Selectors {
-  const path = selectorOf(element);
+const kindOf = ({ role, localName }: Element): string => role ?? localName;
+
+function placeOf(element: Element, drawing?: Drawing): CssSelector {
   const shape = drawing && {
     type: "SvgSelector" as const,
     value: shapeOn(element, drawing),
@@ -129,13 +142,14 @@ function selectorsOf(element: Element, drawing?: Drawing, text = readPage()): Se
       ? { ...atTime(element.currentTime), ...(shape && { refinedBy: shape }) }
       : undefined;
   const refinedBy = time ?? shape;
-  const quote = quoteFrom(element, text, path.includes(":nth-of-type("));
+  return { type: "CssSelector", value: selectorOf(element), ...(refinedBy && { refinedBy }) };
+}
+function selectorsOf(element: Element, drawing?: Drawing): Selectors {
+  const text = readPage();
+  const place = placeOf(element, drawing);
+  const quote = quoteFrom(element, text, place.value.includes(":nth-of-type("));
   const name = quote ? undefined : nameInRow(element, text);
-  return [
-    { type: "CssSelector", value: path, ...(refinedBy && { refinedBy }) },
-    ...(quote ? [quote] : []),
-    ...(name === undefined ? [] : [withName(name)]),
-  ];
+  return [place, ...(quote ? [quote] : []), ...(name === undefined ? [] : [withName(name)])];
 }
 
 function shapeOn(element: Element, { points, isClosed }: Drawing): string {
@@ -212,9 +226,7 @@ export function nameInRow(element: Element, text: PageText): string | undefined 
   const words = isShort ? text.page.slice(part.start, part.end) : undefined;
   return name === undefined && words === undefined
     ? undefined
-    : [element.role ?? element.localName, name && `"${name}"`, words && `in "${words}"`]
-        .filter(Boolean)
-        .join(" ");
+    : [kindOf(element), name && `"${name}"`, words && `in "${words}"`].filter(Boolean).join(" ");
 }
 
 function quoteFrom(element: Element, { page, partOf }: PageText, isNumbered: boolean) {
