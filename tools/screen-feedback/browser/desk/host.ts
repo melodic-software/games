@@ -4,7 +4,6 @@ const own = new URL("./desk.css", import.meta.url);
 const sign = "data-screen-feedback";
 const nameOfLight = "(prefers-color-scheme: light)";
 
-/** The element that holds the tool. It lies above everything else on the page, and the page cannot look inside. */
 export function openHost(signal: AbortSignal, removed: () => void) {
   const host = make("div", { [sign]: "", popover: "manual" });
   const root = host.attachShadow({ mode: "closed" });
@@ -24,7 +23,6 @@ export function openHost(signal: AbortSignal, removed: () => void) {
   takeColors();
   root.adoptedStyleSheets = [colors, ...parts, ownStyle];
 
-  // Why: an open dialog makes everything outside of it dead, and what is opened later lies above.
   function raise(): void {
     const dialogs = document.querySelectorAll("dialog:modal");
     const holder: Element | null = [...dialogs].at(-1) ?? document.documentElement;
@@ -80,7 +78,6 @@ function sheetOf(text: string): CSSStyleSheet {
   return sheet;
 }
 
-// Why: a strict page loads nothing from elsewhere, so styles and letters come with the script.
 const bytesOf = (address: string): Uint8Array<ArrayBuffer> =>
   Uint8Array.fromBase64(address.slice(address.indexOf(",") + 1));
 const textOf = (address: string): string =>

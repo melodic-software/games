@@ -24,19 +24,13 @@ export interface Loop {
   readonly folder: string;
   readonly browser: Browser;
   readonly state: string;
-  /** Runs the command as an agent would, in a program of its own. */
   run(words: readonly string[], given?: { input?: string; from?: string }): Promise<Told>;
-  /** Ends the program that holds the session, as a crash would. */
   kill(): Promise<void>;
-  /** Stops it for a while, as a computer that sleeps does. */
   signal(name: "SIGSTOP" | "SIGCONT"): void;
-  /** Opens a page in the window of the person, and gives back the tab. */
   open(path: string): Promise<Page>;
-  /** Joins a page that the person has open already. */
   openedBefore(path: string): Promise<{ readonly page: Page; readonly answer: Told["answer"] }>;
 }
 
-/** An agent with a folder, and a person with a browser. Both use what they would use in earnest. */
 export async function openLoop(cleanUp: AsyncDisposableStack, tool = ownFolder): Promise<Loop> {
   const command = join(tool, "commands", "screen-feedback.ts");
   const site = await servePages(cleanUp);
@@ -113,7 +107,6 @@ export async function openLoop(cleanUp: AsyncDisposableStack, tool = ownFolder):
   };
 }
 
-/** A copy of the tool that a test may change. */
 export function copyOfTool(cleanUp: AsyncDisposableStack): string {
   const home = mkdtempSync(join(tmpdir(), "tool-"));
   cleanUp.defer(() => rmSync(home, { recursive: true, force: true }));

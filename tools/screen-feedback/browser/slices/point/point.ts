@@ -15,11 +15,9 @@ const arrows: Readonly<Record<string, readonly [number, number]>> = {
   ArrowDown: [0, 1],
 };
 
-/** The key in the panel that begins and ends it. */
 export const pointKey: PanelSlice = ({ session }) => {
   let isOn = false;
   const key = quietKey({ words: word("tool.point"), icon: "spot" }, () => {
-    // Why: from here on the arrows move the mark, so they must not stay with the key.
     key.blur();
     session.useTool(isOn ? undefined : tool);
   });
@@ -33,10 +31,6 @@ export const pointKey: PanelSlice = ({ session }) => {
   };
 };
 
-/**
- * Shows in one document what a click would mark. Nothing lies over the page, so a frame gets its own
- * events, and marks in itself.
- */
 export function pointer(host: HTMLElement, session: DocumentSession, signal: AbortSignal) {
   const around = make("div", { class: "outline aim", hidden: true });
   const cross = make("div", { class: "cross", hidden: true });
@@ -68,18 +62,17 @@ export function pointer(host: HTMLElement, session: DocumentSession, signal: Abo
     if (!element) {
       return;
     }
-    const spot = describe(element, at);
-    const isSpot = spot.selector?.some((one) => one.type === "CssSelector" && one.refinedBy);
+    const target = describe(element, at);
+    const isSpot = target.selector?.some((one) => one.type === "CssSelector" && one.refinedBy);
     const { x, y, width, height } = element.getBoundingClientRect();
     session.passMark({
-      mark: { spot },
+      mark: { target },
       gesture: { isClick: true, isJoining: false },
       box: isSpot ? { ...at, width: 0, height: 0 } : { x, y, width, height },
       windowWidth: innerWidth,
     });
     rest();
   }
-  // Why: a press that began in the tool, or the second one of a double click, means nothing on the page.
   function notePress(event: Event): void {
     if (event.type === "pointerdown") {
       isPressed = true;
@@ -119,7 +112,6 @@ export function pointer(host: HTMLElement, session: DocumentSession, signal: Abo
       document.adoptedStyleSheets = isOn ? [...others, cursor] : others;
       rest();
     },
-    // Why: a key that is switched off gets a pointer, but no click.
     follow(event: Event): void {
       notePress(event);
       if (event instanceof PointerEvent && ["pointermove", "pointerup"].includes(event.type)) {

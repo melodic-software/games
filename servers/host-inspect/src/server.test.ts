@@ -6,8 +6,8 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { z } from "zod";
 
-import type { ResolvedHostInspectConfig } from "./config.ts";
-import type { ExecPort, ExecResult } from "./exec.ts";
+import type { ResolvedHostInspectConfig } from "./core/config-types.ts";
+import type { ExecPort, ExecResult } from "./node/exec.ts";
 import { createHostInspectDescriptor, createHostInspectServer } from "./server.ts";
 
 const SkillsListResultSchema = z.object({

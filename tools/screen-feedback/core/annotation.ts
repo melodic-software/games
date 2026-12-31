@@ -1,4 +1,4 @@
-import type { Answer, Batch, Comment, Context, Reply, Spot } from "./generated/feedback-log.ts";
+import type { Answer, Batch, Comment, Context, Reply, Target } from "./generated/feedback-log.ts";
 
 export type Some<One> = [One, ...One[]];
 
@@ -6,7 +6,7 @@ const context: Context = [
   "http://www.w3.org/ns/anno.jsonld",
   {
     sf: "urn:screen-feedback:",
-    "sf:moment": { "@id": "urn:screen-feedback:moment", "@type": "@json" },
+    "sf:snapshot": { "@id": "urn:screen-feedback:snapshot", "@type": "@json" },
     "sf:position": { "@id": "urn:screen-feedback:position", "@type": "@json" },
     "sf:unmarked": { "@id": "urn:screen-feedback:unmarked", "@type": "@id" },
     "sf:marked": { "@id": "urn:screen-feedback:marked", "@type": "@id" },
@@ -14,7 +14,7 @@ const context: Context = [
   },
 ];
 
-// Why: a page without a secure context has no crypto.randomUUID.
+// https://w3c.github.io/webcrypto/#Crypto-method-randomUUID: only in a secure context
 export function newId(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(16));
   const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
@@ -23,14 +23,14 @@ export function newId(): string {
 
 export const timeNow = (): string => new Date().toISOString();
 
-export const newComment = (spot: Spot): Comment => ({
+export const newComment = (target: Target): Comment => ({
   "@context": context,
   id: newId(),
   type: "Annotation",
   motivation: "commenting",
   creator: { type: "Person" },
   created: timeNow(),
-  target: [spot],
+  target: [target],
   body: [],
 });
 
@@ -55,9 +55,8 @@ export const newBatch = (items: Some<Comment | Reply>, created: string): Batch =
   first: { type: "AnnotationPage", id: newId(), startIndex: 0, items },
 });
 
-/** A question and a refusal say why. */
 export type NewAnswer = { readonly comment: string } & (
-  | { readonly status: "working" | "done"; readonly words?: string }
+  | { readonly status: "in-progress" | "done"; readonly words?: string }
   | { readonly status: "question" | "declined"; readonly words: string }
 );
 

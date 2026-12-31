@@ -18,7 +18,6 @@ export interface WordsField {
   send(): Promise<void>;
 }
 
-/** Enter keeps, Ctrl+Enter sends at once, Shift+Enter begins a line, Escape closes. */
 export function wordsField({ screen, drafts }: Desk, given: Given): WordsField {
   const { name, hint, takes, start } = given;
   let shown: string | undefined;
@@ -59,7 +58,6 @@ export function wordsField({ screen, drafts }: Desk, given: Given): WordsField {
       if (event.ctrlKey || event.metaKey) {
         void send();
       } else if (!box.isEmpty) {
-        // Why: words that are dictated can come after the key.
         void drafts.close();
       }
     } else if (event.key === "Escape" && !event.isComposing && mine()) {

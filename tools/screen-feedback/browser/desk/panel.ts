@@ -5,7 +5,6 @@ import { word } from "../strings.ts";
 
 const narrow = "(width < 480px)";
 
-/** Holds what the slices add, in the order in which they are given. */
 export function openPanel(parts: readonly Contribution[]) {
   const at = (place: Contribution["place"]): HTMLElement[] =>
     parts.filter((part) => part.place === place).map(({ node }) => node);

@@ -7,11 +7,9 @@ import { wordsOf } from "./words.ts";
 
 type Read = Pick<Awaited<ReturnType<AgentSession["read"]>>, "facts" | "numberedComments">;
 
-/** What the commands say of the log. An agent knows a comment by its number. */
 export function forAgent({ facts, numberedComments }: Read) {
   const state = merge(emptyState, facts);
   const known = knownComments({ state, unsent: [], numberedComments });
-  // Why: an agent can name a comment that was not sent yet, and has to be told so.
   const idOf = (number: number): string | undefined => numberedComments[number - 1];
   const numberOf = (comment: string): number => numberedComments.indexOf(comment) + 1;
 
@@ -33,7 +31,6 @@ export function forAgent({ facts, numberedComments }: Read) {
       return tellComment(item);
     }
     const about = known.get(item.target[0]);
-    // Why: an agent that starts now has not read what the reply is about.
     return { ...(about && tellShortly(about)), reply: wordsOf(item) };
   }
   const tellMessage = ({ by, item }: Thread["messages"][number]) => ({

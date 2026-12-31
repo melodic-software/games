@@ -19,13 +19,8 @@ import { windowOfPerson } from "./window.ts";
 const minuteMilliseconds = 60_000;
 const secondMilliseconds = 1000;
 
-/** What the program tells the command that started it. */
 export type Started = "ready" | "taken";
 
-/**
- * Holds one session until it is closed, or until no page has been open for a while. Everything is on
- * the disk by then, so the next one goes on from there.
- */
 export async function runProcess(
   { facts, socket }: Pick<Store, "facts" | "socket">,
   { started, idle = minuteMilliseconds }: { started?: () => void; idle?: number } = {},
@@ -180,7 +175,7 @@ function handlerOf({ agent, window, ended }: Parts): Handle {
       { acknowledged: batch, comments: numbers },
       "answer",
       String(numbers[0]),
-      "working",
+      "in-progress",
     );
   }
 

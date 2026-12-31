@@ -7,17 +7,12 @@ import { programHasChanged } from "./program.ts";
 export interface Scripts {
   readonly names: Names;
   readonly world: string;
-  /** The newest version that can be used. */
   tool(): string;
-  /** That version has shown itself to the person. */
   works(): void;
-  /** That version threw. If it had not shown itself, the one before it comes back. */
   threw(error: string): void;
-  /** Why the person does not have what was saved last. */
   problem(): string | undefined;
 }
 
-/** Hears of each new version of the tool, until the clean-up ends that. */
 export async function makeScripts(
   renewed: () => void,
   cleanUp: AsyncDisposableStack,
@@ -34,7 +29,6 @@ export async function makeScripts(
   function built(script: string): void {
     mistake = undefined;
     const isFirst = saved === "";
-    // Why: two saves that follow at once can give the same version twice.
     if (script === saved || (!isFirst && programHasChanged())) {
       return;
     }
@@ -66,7 +60,6 @@ export async function makeScripts(
       crash = error;
       if (working) {
         current = working;
-        // Why: it has to show itself again, and it is not tried twice.
         working = undefined;
         renewed();
       }

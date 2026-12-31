@@ -12,7 +12,7 @@
             "http://www.w3.org/ns/anno.jsonld",
             {
               "sf": "urn:screen-feedback:",
-              "sf:moment": { "@id": "urn:screen-feedback:moment", "@type": "@json" },
+              "sf:snapshot": { "@id": "urn:screen-feedback:snapshot", "@type": "@json" },
               "sf:position": { "@id": "urn:screen-feedback:position", "@type": "@json" },
               "sf:unmarked": { "@id": "urn:screen-feedback:unmarked", "@type": "@id" },
               "sf:marked": { "@id": "urn:screen-feedback:marked", "@type": "@id" },
@@ -63,7 +63,7 @@
           "http://www.w3.org/ns/anno.jsonld",
           {
             "sf": "urn:screen-feedback:",
-            "sf:moment": { "@id": "urn:screen-feedback:moment", "@type": "@json" },
+            "sf:snapshot": { "@id": "urn:screen-feedback:snapshot", "@type": "@json" },
             "sf:position": { "@id": "urn:screen-feedback:position", "@type": "@json" },
             "sf:unmarked": { "@id": "urn:screen-feedback:unmarked", "@type": "@id" },
             "sf:marked": { "@id": "urn:screen-feedback:marked", "@type": "@id" },
@@ -85,7 +85,7 @@
                 "http://www.w3.org/ns/anno.jsonld",
                 {
                   "sf": "urn:screen-feedback:",
-                  "sf:moment": { "@id": "urn:screen-feedback:moment", "@type": "@json" },
+                  "sf:snapshot": { "@id": "urn:screen-feedback:snapshot", "@type": "@json" },
                   "sf:position": { "@id": "urn:screen-feedback:position", "@type": "@json" },
                   "sf:unmarked": { "@id": "urn:screen-feedback:unmarked", "@type": "@id" },
                   "sf:marked": { "@id": "urn:screen-feedback:marked", "@type": "@id" },
@@ -141,7 +141,7 @@
                     "sourceDate": "2026-12-30T12:01:00.000Z",
                     "sf:unmarked": "urn:uuid:00000000-0000-4000-8000-000000000071",
                     "sf:marked": "urn:uuid:00000000-0000-4000-8000-000000000072",
-                    "sf:moment": {
+                    "sf:snapshot": {
                       "address": "https://example.org/parcels",
                       "window": { "width": 1280, "height": 800, "pixelRatio": 1 },
                       "frame": {
@@ -319,7 +319,7 @@
                 "http://www.w3.org/ns/anno.jsonld",
                 {
                   "sf": "urn:screen-feedback:",
-                  "sf:moment": { "@id": "urn:screen-feedback:moment", "@type": "@json" },
+                  "sf:snapshot": { "@id": "urn:screen-feedback:snapshot", "@type": "@json" },
                   "sf:position": { "@id": "urn:screen-feedback:position", "@type": "@json" },
                   "sf:unmarked": { "@id": "urn:screen-feedback:unmarked", "@type": "@id" },
                   "sf:marked": { "@id": "urn:screen-feedback:marked", "@type": "@id" },
@@ -359,7 +359,7 @@
           "http://www.w3.org/ns/anno.jsonld",
           {
             "sf": "urn:screen-feedback:",
-            "sf:moment": { "@id": "urn:screen-feedback:moment", "@type": "@json" },
+            "sf:snapshot": { "@id": "urn:screen-feedback:snapshot", "@type": "@json" },
             "sf:position": { "@id": "urn:screen-feedback:position", "@type": "@json" },
             "sf:unmarked": { "@id": "urn:screen-feedback:unmarked", "@type": "@id" },
             "sf:marked": { "@id": "urn:screen-feedback:marked", "@type": "@id" },
@@ -372,7 +372,7 @@
         "creator": { "type": "Software" },
         "created": "2026-12-30T12:07:00.000Z",
         "target": ["urn:uuid:00000000-0000-4000-8000-000000000001"],
-        "sf:status": "working",
+        "sf:status": "in-progress",
         "body": [
           { "type": "TextualBody", "purpose": "replying", "value": "Reading the list of bays." }
         ]
@@ -386,7 +386,7 @@
           "http://www.w3.org/ns/anno.jsonld",
           {
             "sf": "urn:screen-feedback:",
-            "sf:moment": { "@id": "urn:screen-feedback:moment", "@type": "@json" },
+            "sf:snapshot": { "@id": "urn:screen-feedback:snapshot", "@type": "@json" },
             "sf:position": { "@id": "urn:screen-feedback:position", "@type": "@json" },
             "sf:unmarked": { "@id": "urn:screen-feedback:unmarked", "@type": "@id" },
             "sf:marked": { "@id": "urn:screen-feedback:marked", "@type": "@id" },
@@ -412,7 +412,7 @@
           "http://www.w3.org/ns/anno.jsonld",
           {
             "sf": "urn:screen-feedback:",
-            "sf:moment": { "@id": "urn:screen-feedback:moment", "@type": "@json" },
+            "sf:snapshot": { "@id": "urn:screen-feedback:snapshot", "@type": "@json" },
             "sf:position": { "@id": "urn:screen-feedback:position", "@type": "@json" },
             "sf:unmarked": { "@id": "urn:screen-feedback:unmarked", "@type": "@id" },
             "sf:marked": { "@id": "urn:screen-feedback:marked", "@type": "@id" },
@@ -434,7 +434,7 @@
                 "http://www.w3.org/ns/anno.jsonld",
                 {
                   "sf": "urn:screen-feedback:",
-                  "sf:moment": { "@id": "urn:screen-feedback:moment", "@type": "@json" },
+                  "sf:snapshot": { "@id": "urn:screen-feedback:snapshot", "@type": "@json" },
                   "sf:position": { "@id": "urn:screen-feedback:position", "@type": "@json" },
                   "sf:unmarked": { "@id": "urn:screen-feedback:unmarked", "@type": "@id" },
                   "sf:marked": { "@id": "urn:screen-feedback:marked", "@type": "@id" },
@@ -461,7 +461,7 @@
                 "http://www.w3.org/ns/anno.jsonld",
                 {
                   "sf": "urn:screen-feedback:",
-                  "sf:moment": { "@id": "urn:screen-feedback:moment", "@type": "@json" },
+                  "sf:snapshot": { "@id": "urn:screen-feedback:snapshot", "@type": "@json" },
                   "sf:position": { "@id": "urn:screen-feedback:position", "@type": "@json" },
                   "sf:unmarked": { "@id": "urn:screen-feedback:unmarked", "@type": "@id" },
                   "sf:marked": { "@id": "urn:screen-feedback:marked", "@type": "@id" },
@@ -507,7 +507,7 @@
           "http://www.w3.org/ns/anno.jsonld",
           {
             "sf": "urn:screen-feedback:",
-            "sf:moment": { "@id": "urn:screen-feedback:moment", "@type": "@json" },
+            "sf:snapshot": { "@id": "urn:screen-feedback:snapshot", "@type": "@json" },
             "sf:position": { "@id": "urn:screen-feedback:position", "@type": "@json" },
             "sf:unmarked": { "@id": "urn:screen-feedback:unmarked", "@type": "@id" },
             "sf:marked": { "@id": "urn:screen-feedback:marked", "@type": "@id" },
@@ -533,7 +533,7 @@
           "http://www.w3.org/ns/anno.jsonld",
           {
             "sf": "urn:screen-feedback:",
-            "sf:moment": { "@id": "urn:screen-feedback:moment", "@type": "@json" },
+            "sf:snapshot": { "@id": "urn:screen-feedback:snapshot", "@type": "@json" },
             "sf:position": { "@id": "urn:screen-feedback:position", "@type": "@json" },
             "sf:unmarked": { "@id": "urn:screen-feedback:unmarked", "@type": "@id" },
             "sf:marked": { "@id": "urn:screen-feedback:marked", "@type": "@id" },

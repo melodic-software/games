@@ -1,7 +1,7 @@
-import type { Push, Snapshot } from "../core/contracts.ts";
+import type { Push, SessionState } from "../core/contracts.ts";
 import { emptyState, merge, type State } from "../core/log.ts";
 import { knownComments } from "../core/query.ts";
-import { shownAfter } from "../core/snapshot.ts";
+import { shownAfter } from "../core/session-state.ts";
 import {
   type FramesAround,
   type LeftBehind,
@@ -54,7 +54,7 @@ function stand(before: LeftBehind | undefined, over: AbortController): void {
   const marks = markLayer();
   let known: Known | undefined;
   let view: View | undefined;
-  let marked: Mark["spot"] | undefined;
+  let marked: Mark["target"] | undefined;
   let frames: FramesAround | undefined;
   let isLost = false;
   let left = before;
@@ -85,7 +85,6 @@ function stand(before: LeftBehind | undefined, over: AbortController): void {
     if (!event.repeat) {
       const isOn = view?.tool !== undefined;
       if (!isOn) {
-        // Why: from here on the arrows move the mark, so they must not stay with the field.
         focus.letGo();
       }
       session.useTool(isOn ? undefined : tool);
@@ -129,15 +128,14 @@ function stand(before: LeftBehind | undefined, over: AbortController): void {
   });
 
   function show(): void {
-    // Why: a request of a tool that has left can still run out of time.
     if (!known || signal.aborted) {
       return;
     }
-    const { snapshot, state } = known;
+    const { sessionState, state } = known;
     const isFirst = view === undefined;
     const isHeld = view !== undefined && isBusy(view);
-    const { tool: active, numberedComments, ...others } = snapshot;
-    const comments = knownComments({ state, unsent: snapshot.unsent, numberedComments });
+    const { tool: active, numberedComments, ...others } = sessionState;
+    const comments = knownComments({ state, unsent: sessionState.unsent, numberedComments });
     const shown = { ...others, state, comments, isLost };
     view = { ...shown, ...(active !== undefined && !isLost && { tool: active }) };
     if (isBusy(view) !== isHeld) {
@@ -168,12 +166,12 @@ function stand(before: LeftBehind | undefined, over: AbortController): void {
   }
 
   function hear(push: Push): void {
-    if (push.type === "snapshot") {
-      const { snapshot } = push;
-      known = { snapshot, state: merge(emptyState, snapshot.facts) };
-      marked = lastMarkOf(snapshot);
+    if (push.type === "session-state") {
+      const { sessionState } = push;
+      known = { sessionState, state: merge(emptyState, sessionState.facts) };
+      marked = lastMarkOf(sessionState);
     } else if (push.type === "mark") {
-      marked = push.made.mark.spot;
+      marked = push.made.mark.target;
       desk?.mark(push.made);
     } else if (known) {
       known = knownAfter(known, push);
@@ -200,7 +198,6 @@ function stand(before: LeftBehind | undefined, over: AbortController): void {
     session.open(hear, signal);
   }
   function leave(): LeftBehind | undefined {
-    // Why: a tool that has shown nothing yet still holds what the one before it left.
     const last = hasShown && desk ? desk.drafts.leftBehind() : left;
     Reflect.deleteProperty(globalThis, nameOfTool);
     holdWorld(false);
@@ -211,13 +208,11 @@ function stand(before: LeftBehind | undefined, over: AbortController): void {
     marks.stop();
     desk?.stop();
     host.close();
-    // Why: the focus leaves with the panel, and the wall has to be there for that.
     over.abort();
     return last;
   }
 
   introduce({ leave, describeFrame });
-  // Why: a page that writes itself anew may never say that it is loaded.
   if (document.readyState === "loading" && left === undefined) {
     addEventListener("DOMContentLoaded", begin, { once: true, signal });
   } else {
@@ -229,17 +224,17 @@ const isShortcut = ({ altKey, shiftKey, code }: KeyboardEvent): boolean =>
   altKey && shiftKey && code === "KeyF";
 
 interface Known {
-  readonly snapshot: Snapshot;
+  readonly sessionState: SessionState;
   readonly state: State;
 }
 const knownAfter = (
-  { snapshot, state }: Known,
-  push: Exclude<Push, { type: "snapshot" }>,
+  { sessionState, state }: Known,
+  push: Exclude<Push, { type: "session-state" }>,
 ): Known => ({
-  snapshot: shownAfter(snapshot, push),
+  sessionState: shownAfter(sessionState, push),
   state: push.type === "fact" ? merge(state, [push.fact]) : state,
 });
-function lastMarkOf({ writing }: Snapshot): Mark["spot"] | undefined {
+function lastMarkOf({ writing }: SessionState): Mark["target"] | undefined {
   return writing?.item.motivation === "commenting" ? writing.item.target.at(-1) : undefined;
 }
 
@@ -249,23 +244,22 @@ const isBusy = ({ tool: active, isEditorOpen, isLost }: View): boolean =>
 function marksIn(
   frames: FramesAround | undefined,
   { comments }: View,
-  marked: Mark["spot"] | undefined,
+  marked: Mark["target"] | undefined,
 ): Mark[] {
   const known = [...comments.values()]
     .filter(({ hasLeft }) => !hasLeft)
     .flatMap(({ comment, status, number }) =>
-      comment.target.map((spot) => ({ spot, status, number })),
+      comment.target.map((target) => ({ target, status, number })),
     );
-  const isKnown = known.some(({ spot }) => spot.id === marked?.id);
-  const all: Mark[] = marked && !isKnown ? [...known, { spot: marked, status: "unsent" }] : known;
+  const isKnown = known.some(({ target }) => target.id === marked?.id);
+  const all: Mark[] = marked && !isKnown ? [...known, { target: marked, status: "unsent" }] : known;
   const here = JSON.stringify(frames);
   return all.filter(
-    ({ spot }) =>
-      spot.selector !== undefined &&
-      spot.source === addressHere() &&
-      JSON.stringify(spot.scope) === here,
+    ({ target }) =>
+      target.selector !== undefined &&
+      target.source === addressHere() &&
+      JSON.stringify(target.scope) === here,
   );
 }
 
-// Why: a program that was stopped could not take its tool with it, nor get what was written last.
 start((Reflect.get(globalThis, nameOfTool) as ToolInPage | undefined)?.leave());

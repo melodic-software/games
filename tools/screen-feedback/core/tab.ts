@@ -1,6 +1,5 @@
-import type { FrameMark, Push, Snapshot, Writing } from "./contracts.ts";
+import type { FrameMark, Push, SessionState, Writing } from "./contracts.ts";
 
-/** What belongs to one tab of the browser. It outlives the documents in the tab and is not stored. */
 export function newTab() {
   const documents = new Set<(push: Push) => void>();
   let writing: Writing | undefined;
@@ -20,7 +19,7 @@ export function newTab() {
     open(
       hear: (push: Push) => void,
       signal: AbortSignal,
-      shared: Omit<Snapshot, "isEditorOpen" | "writing" | "tool">,
+      shared: Omit<SessionState, "isEditorOpen" | "writing" | "tool">,
     ): void {
       documents.add(hear);
       const own = {
@@ -28,7 +27,7 @@ export function newTab() {
         ...(writing && { writing }),
         ...(tool !== undefined && { tool }),
       };
-      hear({ type: "snapshot", snapshot: { ...shared, ...own } });
+      hear({ type: "session-state", sessionState: { ...shared, ...own } });
       whenEnded(signal, () => documents.delete(hear));
     },
     setWriting(next: Writing | undefined): void {

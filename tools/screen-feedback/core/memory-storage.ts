@@ -1,7 +1,6 @@
 import type { Storage, Stored } from "./contracts.ts";
 import type { Comment, Fact, Reply } from "./generated/feedback-log.ts";
 
-/** For a page that cannot store anything, and for tests. */
 export function memoryStorage(): Storage {
   const facts: Fact[] = [];
   const unsent = new Map<string, Comment | Reply>();

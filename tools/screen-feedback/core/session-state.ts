@@ -1,0 +1,31 @@
+import type { Push, SessionState } from "./contracts.ts";
+
+export function shownAfter(
+  shown: SessionState,
+  push: Exclude<Push, { type: "session-state" }>,
+): SessionState {
+  const without = (dropped: string) => shown.unsent.filter(({ id }) => id !== dropped);
+  switch (push.type) {
+    case "fact":
+      return { ...shown, facts: [...shown.facts, push.fact] };
+    case "kept":
+      return { ...shown, unsent: [...without(push.item.id), push.item] };
+    case "dropped":
+      return { ...shown, unsent: without(push.id) };
+    case "numbered":
+      return {
+        ...shown,
+        numberedComments: [...shown.numberedComments, push.comment],
+      };
+    case "presence":
+      return { ...shown, presence: push.presence };
+    case "editor":
+      return { ...shown, isEditorOpen: push.isOpen };
+    case "tool": {
+      const { tool: _before, ...others } = shown;
+      return push.tool === undefined ? others : { ...others, tool: push.tool };
+    }
+    case "mark":
+      return shown;
+  }
+}
