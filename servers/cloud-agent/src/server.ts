@@ -169,7 +169,7 @@ export function createCloudAgentServer(options: CreateCloudAgentServerOptions): 
         "describe_cloud_target",
         {
           description:
-            "Says whether a repository can take a read-only run or a draft pull request run right now, with every reason if not, and whether a run may read other repositories. Null means unknown. Starts nothing.",
+            "Says whether a repository can take a read-only run or a draft pull request run right now, with every reason if not, and whether a run may read other repositories. A read-only run reads the default branch unless a branch is given. Null means unknown. Starts nothing.",
           inputSchema: { repository: RepositorySchema },
           annotations: READ_ONLY_ANNOTATIONS,
         },
@@ -200,12 +200,24 @@ export function createCloudAgentServer(options: CreateCloudAgentServerOptions): 
                   .describe(
                     "When true, starts in verify mode so the cloud agent can run repository tests inside the sandbox and return a report without opening a pull request.",
                   ),
+                branch: z
+                  .string()
+                  .optional()
+                  .describe(
+                    "Branch of the same repository for the agent to read, for example the head branch of an open pull request. A branch of a fork does not work. Without it, the run reads the default branch.",
+                  ),
               },
               annotations: DISPATCH_ANNOTATIONS,
             },
-            ({ repository, task, contextRepos, runTests }) =>
+            ({ repository, task, contextRepos, runTests, branch }) =>
               runTool((service) =>
-                service.startBoundedRun(kind, { repository, task, contextRepos, runTests }),
+                service.startBoundedRun(kind, {
+                  repository,
+                  task,
+                  contextRepos,
+                  runTests,
+                  branch,
+                }),
               ),
           );
           continue;

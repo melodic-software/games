@@ -208,10 +208,14 @@ export function createCloudAgentService(
 
     async startBoundedRun(kind, input) {
       const repository = assertRepositoryAllowed(config, input.repository);
+      const branch =
+        kind === "readonlyRun" && input.branch !== undefined
+          ? assertValidRef(input.branch)
+          : undefined;
       const context = planContextDispatch({
         targetRepository: repository,
         contextRepos: input.contextRepos,
-        baseInputs: sanitizeInputs(buildTaskInputs(input.task)),
+        baseInputs: sanitizeInputs(buildTaskInputs(input.task, branch)),
       });
       for (const contextRepository of context.contextRepositories) {
         assertRepositoryAllowed(config, contextRepository);

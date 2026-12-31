@@ -47,6 +47,7 @@ export function matchesBoundedRunMode(options: {
 
 const WORKFLOW_INPUT = Object.freeze({
   task: "task_instructions",
+  branch: "base_branch",
   mode: "mode",
   capability: "capability",
   contextRepositories: "context_repos",
@@ -244,14 +245,17 @@ export function assertNoWorkflowOptions(request: {
   }
 }
 
-export function buildTaskInputs(task: string): Record<string, string> {
+export function buildTaskInputs(task: string, branch?: string): Record<string, string> {
   if (task.trim() === "" || task.length > MAX_PROMPT_CHARS) {
     throw new CloudAgentError(
       "USAGE",
       `Invalid task (${task.length} characters): expected 1 to ${MAX_PROMPT_CHARS} characters of text.`,
     );
   }
-  return { [WORKFLOW_INPUT.task]: task };
+  return {
+    [WORKFLOW_INPUT.task]: task,
+    ...(branch === undefined ? {} : { [WORKFLOW_INPUT.branch]: branch }),
+  };
 }
 
 export function applyBoundedRunMode(options: {
