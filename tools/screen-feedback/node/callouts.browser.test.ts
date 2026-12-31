@@ -561,6 +561,189 @@ suite("callouts", { concurrency: 4 }, () => {
     },
   );
 
+  test("what was missing or not clear does not become a target later", inBrowser, async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const { page, person, explain } = await stageAt(cleanUp, "/next");
+    const show = (names: readonly string[]) =>
+      page.evaluate((all) => {
+        document.body.innerHTML = all.map((one) => `<li>${one} <b>Delete</b></li>`).join("");
+      }, names);
+    await show(["Alpha", "Beta"]);
+    const { missing } = await explain(
+      { quote: "Delete", words: "Which one?" },
+      about("b", "Two of them"),
+      { selector: "li:first-child b", quote: "Remove", words: "Other words" },
+    );
+    assert.equal(missing.length, 3);
+    await show(["Beta"]);
+    const drawn = () =>
+      person.look((root) => root.querySelectorAll('.callout-line path[d]:not([d=""])').length);
+    await setTimeout(500);
+    assert.equal(await drawn(), 0);
+    assert.equal((await seen(person)).count, "Callouts out of view: 3");
+    await person.press("Callouts out of view: 3");
+    await person.sees("Its place is gone");
+  });
+
+  test("a card leaves what comes to lie under it by any movement", inBrowser, async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const { page, person, explain } = await stageAt(cleanUp, "/next");
+    await person.press("Fold");
+    const isCovered = () =>
+      page.evaluate(() =>
+        [...document.querySelectorAll("#list button, #entry")].some((key) => {
+          const { x, y, width, height } = key.getBoundingClientRect();
+          const top = document.elementFromPoint(x + width / 2, y + height / 2);
+          return top?.matches("[data-screen-feedback]");
+        }),
+      );
+    const entries = Array.from({ length: 12 }, (_, at) => `<p><button>Entry ${at}</button></p>`);
+    const list = `<div id="list" style="position: absolute; left: 600px; top: 40px; width: 400px; height: 400px; overflow: auto"><div style="height: 500px"></div>${entries.join("")}</div>`;
+    const save =
+      '<button id="save" style="position: absolute; left: 460px; top: 200px">Save</button>';
+    await page.evaluate((html) => {
+      document.body.innerHTML = html;
+    }, save + list);
+    await explain(about("#save", "Beside a list"));
+    await person.sees("Beside a list");
+    await setTimeout(500);
+    assert.equal((await seen(person)).cards.length, 1);
+    await page.locator("#list").evaluate((one) => one.scrollTo(0, 450));
+    await setTimeout(50);
+    assert.equal(await valueAtLast(isCovered, false), false, "a list without a target scrolls");
+
+    await page.evaluate((html) => {
+      document.body.innerHTML = `${html}<button id="moves" style="position: absolute; left: 100px; top: 600px">Moves</button>`;
+      const moves = document.querySelector<HTMLElement>("#moves");
+      const move = (now: number): void => {
+        moves?.style.setProperty("left", `${100 + (now % 50)}px`);
+        requestAnimationFrame(move);
+      };
+      move(0);
+    }, save);
+    await explain(about("#save", "Before a menu"), about("#moves", "Never rests"));
+    await person.sees("Before a menu");
+    await setTimeout(500);
+    const card = (await seen(person)).cards.find(({ name }) => name === "A");
+    assert.ok(card);
+    await page.evaluate(({ x, y }) => {
+      const entry = document.createElement("button");
+      entry.id = "entry";
+      entry.textContent = "Entry";
+      entry.style.cssText = `position: absolute; left: ${x + 40}px; top: ${y + 10}px`;
+      document.body.append(entry);
+    }, card);
+    assert.ok(await isCovered());
+    assert.equal(await valueAtLast(isCovered, false), false, "while a target moves");
+  });
+
+  test(
+    "a card that is opened takes free space, and the count leaves badges free",
+    inBrowser,
+    async () => {
+      await using cleanUp = new AsyncDisposableStack();
+      const { page, person, explain } = await stageAt(cleanUp, "/next");
+      await person.press("Fold");
+      const at = "position: absolute; left: 640px; top: 100px; width: 600px; height: 300px";
+      const low = "position: absolute; left: 200px; top: 300px; width: 330px; height: 300px";
+      const more = "Words to read. ".repeat(100);
+      const save =
+        '<button id="save" style="position: absolute; left: 540px; top: 200px">Save</button>';
+      await page.evaluate((html) => {
+        document.body.innerHTML = html;
+      }, `${save}<p style="${at}">${more}</p><p style="${low}">${more}</p>`);
+      const words: readonly Box[] = [
+        { x: 640, y: 100, width: 600, height: 300 },
+        { x: 200, y: 300, width: 330, height: 300 },
+      ];
+      const evidence = [{ ...measured, words: "24 px high. ".repeat(12) }];
+      await explain({
+        ...about("#save"),
+        recommendation: { verdict: "Change it", evidence },
+      });
+      await person.sees("About #save");
+      const isFree = async () => {
+        const { cards } = await seen(person);
+        return (
+          cards.length === 1 && cards.every((card) => words.every((one) => isApart(card, one)))
+        );
+      };
+      await person.press("Make callout A small");
+      await person.press("Callout A");
+      assert.equal(await valueAtLast(isFree, true), true, "from its badge");
+      await person.look((root) => root.querySelector<HTMLElement>("summary")?.click());
+      await person.sees("24 px high");
+      assert.equal(await valueAtLast(isFree, true), true, "with its evidence");
+
+      // Why: the count stands first at the left of the bottom, which is where this badge is.
+      await page.evaluate(() => {
+        const wall = "position: absolute; top: 0; height: 640px; width: 1200px; left: 0";
+        const low =
+          "position: absolute; left: 20px; bottom: 20px; width: 40px; height: 24px; padding: 0";
+        const far = '<button id="far" style="position: absolute; top: 3000px">Far</button>';
+        document.body.innerHTML = `<canvas style="${wall}"></canvas><button id="low" style="${low}">Low</button>${far}`;
+      });
+      await explain(about("#low"), about("#far"));
+      await person.press("Make callout A small");
+      const isBadgeFree = () =>
+        person.look((root) => {
+          const badge = [...root.querySelectorAll<HTMLElement>(".callout-badge")].find(
+            (one) => !one.hidden,
+          );
+          const { x, y, width, height } = badge?.getBoundingClientRect() ?? new DOMRect();
+          const count =
+            root.querySelector(".callouts-more")?.getBoundingClientRect() ?? new DOMRect();
+          const isOver =
+            x < count.right && x + width > count.x && y < count.bottom && y + height > count.y;
+          return badge !== undefined && count.width > 0 && !isOver;
+        });
+      assert.equal(await valueAtLast(isBadgeFree, true), true);
+    },
+  );
+
+  test(
+    "a screen reader hears each new set once, and the focus outlives the last one",
+    inBrowser,
+    async () => {
+      await using cleanUp = new AsyncDisposableStack();
+      const { page, person, explain } = await stageAt(cleanUp, "/next");
+      await person.press("Fold");
+      await person.look((root) => {
+        const news = root.querySelector<HTMLElement>('p.unseen[role="status"]');
+        new MutationObserver(() => {
+          const said = news?.textContent ? 1 : 0;
+          news?.setAttribute("data-told", String(Number(news.dataset.told ?? 0) + said));
+        }).observe(news as Node, {
+          childList: true,
+          characterData: true,
+          subtree: true,
+        });
+      });
+      const told = () =>
+        person.look((root) =>
+          Number(root.querySelector<HTMLElement>("[data-told]")?.dataset.told ?? 0),
+        );
+      await explain(about("#save", "The first"));
+      assert.equal(await valueAtLast(told, 1), 1);
+      await explain(about("h1", "The second"));
+      assert.equal(await valueAtLast(told, 2), 2, "as many as before, but others");
+      for (const path of ["/other", "/next"]) {
+        await page.evaluate((next) => history.pushState({}, "", next), path);
+        await (path === "/next" ? person.sees("The second") : person.seesNoLonger("The second"));
+      }
+      await setTimeout(300);
+      assert.equal(await told(), 2, "these are not new");
+
+      await person.press("Make callout A small");
+      await page.keyboard.press("Enter");
+      await person.sees("The second");
+      await explain();
+      await person.seesNoLonger("The second");
+      const isFocusInTool = () => person.look((root) => root.activeElement !== null);
+      assert.equal(await valueAtLast(isFocusInTool, true), true);
+    },
+  );
+
   test("each callout can be reached and read, also one without a place", inBrowser, async () => {
     await using cleanUp = new AsyncDisposableStack();
     const { page, person, explain } = await stageAt(cleanUp, "/next");

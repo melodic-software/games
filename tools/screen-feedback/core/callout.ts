@@ -20,8 +20,11 @@ export interface NewRecommendation {
 }
 /** What an agent says about one thing on a page. */
 export interface NewCallout {
-  /** As the page describes it, so that it is found again after a change like the thing of a comment. */
-  readonly selectors: Selectors;
+  /**
+   * As the page describes it, so that it is found again after a change like the thing of a comment.
+   * Missing: nothing fitted what the agent named, or several things did.
+   */
+  readonly selectors?: Selectors;
   /** The frame that the thing is in, and the address of the document there. */
   readonly within?: { readonly source: string; readonly scope: FramesAround };
   /** Can have several lines. */
@@ -64,7 +67,7 @@ const targetOf = ({ selectors, within }: NewCallout, page: string): Target => ({
   id: newId(),
   source: page,
   ...within,
-  selector: selectors,
+  ...(selectors && { selector: selectors }),
 });
 
 export const newCallout = (given: NewCallout, page: string, created: string): Callout => ({

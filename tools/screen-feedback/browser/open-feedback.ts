@@ -198,7 +198,7 @@ function stand(before: LeftBehind | undefined, over: AbortController): void {
     }
   });
 
-  function show(): void {
+  function show(hasNewCallouts = false): void {
     // Why: a request of a tool that has left can still run out of time.
     if (!known || signal.aborted) {
       return;
@@ -219,13 +219,13 @@ function stand(before: LeftBehind | undefined, over: AbortController): void {
     if (isFirst) {
       desk?.resume(view, left);
     }
-    drawMarks();
+    drawMarks(hasNewCallouts);
     hasShown = true;
   }
-  function drawMarks(): void {
+  function drawMarks(hasNewCallouts = false): void {
     if (view && (isOutermost || frames !== undefined)) {
       const pointed = placesOfCallouts(view, frames);
-      callouts?.show(calloutsOf(view, frames));
+      callouts?.show(calloutsOf(view, frames), hasNewCallouts);
       marks.show([...marksIn(frames, view), ...pointed], frameOfEditor(frames, view));
     }
   }
@@ -294,7 +294,7 @@ function stand(before: LeftBehind | undefined, over: AbortController): void {
       default:
         known &&= knownAfter(known, push);
     }
-    show();
+    show(push.type === "fact" && push.fact.type === "explained");
   }
 
   function describeThings(all: readonly Selectors[], patience: number): Promise<Described> {
@@ -330,7 +330,7 @@ function stand(before: LeftBehind | undefined, over: AbortController): void {
     }
     session.open(hear, signal);
     // Why: an application can go to another of its pages without loading one.
-    navigation.addEventListener("currententrychange", show, { signal });
+    navigation.addEventListener("currententrychange", () => show(), { signal });
   }
   function leave(): LeftBehind | undefined {
     // Why: a tool that has shown nothing yet still holds what the one before it left.

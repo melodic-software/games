@@ -54,11 +54,14 @@ function readPieces(): { readonly page: string; readonly pieces: readonly Piece[
   const pieces: Piece[] = [];
   let page = "";
   let before: Text | undefined;
+  // Why: to ask the growing text itself how it ends costs more with each piece.
+  let last = " ";
   for (const { node, holders } of textsIn(document.body)) {
-    const isAfterSpace = page === "" || page.endsWith(" ");
+    const isAfterSpace = last === " ";
     const text = withSingleSpaces(node.data, isAfterSpace);
     const isApart = !isAfterSpace && before && !text.startsWith(" ");
-    page += isApart && !(isInline(before as Text) && isInline(node)) ? " " : "";
+    const space = isApart && !(isInline(before as Text) && isInline(node)) ? " " : "";
+    page += space;
     pieces.push({
       node,
       holders,
@@ -67,6 +70,7 @@ function readPieces(): { readonly page: string; readonly pieces: readonly Piece[
       isAfterSpace,
     });
     page += text;
+    last = (last + space + text).slice(-1);
     before = node;
   }
   return { page, pieces };
@@ -96,18 +100,29 @@ export function readPage() {
     const from = start + text.length - text.trimStart().length;
     return text.trim() === "" ? undefined : { start: from, end: from + text.trim().length };
   }
+  // Why: to look through the whole page for each of many rows takes seconds on a long one.
+  const wordsAt = new Map<Node, Part>();
+  for (const { node, holders, start, end } of pieces) {
+    for (const at of [node, ...holders]) {
+      wordsAt.set(at, { start: wordsAt.get(at)?.start ?? start, end });
+    }
+  }
   const parts = new Map<Element, Part | undefined>();
   function partOf(element: Element): Part | undefined {
     if (!parts.has(element)) {
-      const own = pieces.filter(
-        ({ node, holders }) =>
-          element.contains(node) || holders.some((holder) => element.contains(holder)),
-      );
-      const [first, last] = [own[0], own.at(-1)];
-      parts.set(element, first && last && trimmed(first.start, last.end));
+      const reader = document.createTreeWalker(element);
+      let [start, end] = [Number.POSITIVE_INFINITY, 0];
+      for (let node: Node | null = element; node; node = reader.nextNode()) {
+        const own = wordsAt.get(node);
+        start = Math.min(start, own?.start ?? start);
+        end = Math.max(end, own?.end ?? end);
+      }
+      parts.set(element, start < end ? trimmed(start, end) : undefined);
     }
     return parts.get(element);
   }
+  const nodesIn = ({ start, end }: Part): Text[] =>
+    pieces.filter((piece) => piece.end > start && piece.start < end).map(({ node }) => node);
   function partIn(range: Range): Part | undefined {
     const own = pieces.filter(({ node }) => range.intersectsNode(node));
     const [first, last] = [own[0], own.at(-1)];
@@ -142,6 +157,6 @@ export function readPage() {
     range.setEnd(last.node, offsetIn(last, end - 1) + 1);
     return range;
   }
-  return { page, partOf, partIn, find, rangeOf };
+  return { page, partOf, partIn, nodesIn, find, rangeOf };
 }
 export type PageText = ReturnType<typeof readPage>;

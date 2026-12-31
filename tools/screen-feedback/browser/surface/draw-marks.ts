@@ -48,8 +48,9 @@ export function markLayer({ host, finder, tell, moved, frameMoved, changed }: Gi
   let frame: Element | undefined;
   let frameWas = "";
   let wanted: string | undefined;
-  const following = follow((hasNewWords) => {
-    place(hasNewWords);
+  let later: ReturnType<typeof setTimeout> | undefined;
+  const following = follow((isNew) => {
+    place(isNew);
     changed();
   });
 
@@ -94,13 +95,18 @@ export function markLayer({ host, finder, tell, moved, frameMoved, changed }: Gi
       frameMoved();
     }
   }
-  function place(hasNewWords: boolean): void {
-    if (hasNewWords) {
-      finder.forgetWords();
+  function place(isNew: boolean): void {
+    if (isNew) {
+      finder.pageChanged();
     }
     const looks = drawn.map((one) => [one, look(one)] as const);
     for (const [one, now] of looks) {
       draw(one, now);
+    }
+    const wait = finder.waits();
+    if (wait !== undefined) {
+      clearTimeout(later);
+      later = setTimeout(() => place(false), wait);
     }
     tellMoved(looks);
     following.also([...looks.flatMap(([, now]) => now?.elements ?? []), ...(frame ? [frame] : [])]);
@@ -159,6 +165,9 @@ export function markLayer({ host, finder, tell, moved, frameMoved, changed }: Gi
         place(true);
       }
     },
-    stop: following.stop,
+    stop(): void {
+      clearTimeout(later);
+      following.stop();
+    },
   };
 }

@@ -1,0 +1,48 @@
+import assert from "node:assert/strict";
+
+import { findNewestChromium } from "@melodic-software/browser-launcher/newest-chromium.ts";
+import type { Page } from "playwright-core";
+
+import { type Loop, openLoop } from "./loop.ts";
+import { type Person, personAt } from "./person.ts";
+import type { Point } from "./places.ts";
+
+export const inBrowser = {
+  skip: findNewestChromium() ? false : "Run: npx playwright-core install chromium",
+  timeout: 30_000,
+};
+export interface Stage {
+  readonly page: Page;
+  readonly person: Person;
+  readonly ask: Loop["ask"];
+}
+/** A page of the test with this in its body. */
+export async function stageWith(cleanUp: AsyncDisposableStack, body: string): Promise<Stage> {
+  const { open, ask } = await openLoop(cleanUp);
+  const page = await open("/next");
+  await page.evaluate((html) => {
+    document.body.innerHTML = html;
+  }, body);
+  return { page, person: await personAt(page), ask };
+}
+
+export async function middle(page: Page, selector: string): Promise<Point> {
+  const box = await page.locator(selector).boundingBox();
+  assert.ok(box, selector);
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+}
+export async function useTool(page: Page, person: Person, name: string): Promise<void> {
+  await person.press(name);
+  await page.waitForFunction(() => getComputedStyle(document.body).cursor === "crosshair");
+}
+
+export async function comment(page: Page, person: Person, selector: string): Promise<void> {
+  await useTool(page, person, "Point");
+  const { x, y } = await middle(page, selector);
+  await person.mark(x, y);
+  await person.write("Here");
+  await page.keyboard.press("Enter");
+  await person.seesNoLonger("Send now");
+  await page.keyboard.press("Escape");
+  await person.isOff("Point");
+}

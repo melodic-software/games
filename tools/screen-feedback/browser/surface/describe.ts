@@ -1,6 +1,6 @@
 import { pageAt, withoutSecrets } from "../../core/address.ts";
 import { newId } from "../../core/annotation.ts";
-import type { Origin, Target } from "../../core/generated/feedback-log.ts";
+import type { Origin, Target, TextQuoteSelector } from "../../core/generated/feedback-log.ts";
 import { quoteOf } from "../../core/quote.ts";
 import { atTime, type Selectors, withName } from "../../core/selectors.ts";
 import { type Point, svgOf } from "../../core/shapes.ts";
@@ -16,8 +16,8 @@ interface Drawing {
 }
 
 const row = "tr, li, [role=row], [role=listitem], [role=option]";
-/** The same words can stand in every row, so a row says which of them are meant. */
-export function rowAround(element: Element): Element {
+// Why: the same words can stand in every row, so a row says which of them are meant.
+function rowAround(element: Element): Element {
   const known = element.closest(row);
   for (let at = element.parentElement; !known && at; at = at.parentElement) {
     // Why: many lists are only things of the same kind side by side.
@@ -31,7 +31,15 @@ export function rowAround(element: Element): Element {
   }
   return known ?? element;
 }
-export const isInRow = (element: Element): boolean => element.closest(row) !== null;
+const isInRow = (element: Element): boolean => element.closest(row) !== null;
+const ownNameAlone = /^(?:#|\[data-testid=)[^ >]+$/;
+/** The page itself gives it a name. In a list that can belong to the place, not to the thing. */
+export const isNamedByPage = (path: string, element: Element | undefined): boolean =>
+  ownNameAlone.test(path) && !(element && isInRow(element));
+/** Only its place says which one it is. */
+export const isOnlyPlaced = (path: string, element: Element): boolean =>
+  // Why: an agent has more ways than the tool to name a place.
+  /:(?:nth|first|last|only)-/.test(path) || isInRow(element);
 const testId = "data-testid";
 // Why: an id that a framework counts up is another one after the next start.
 const countedId = /\d{3,}|^[:_]|^(?:radix|headlessui|react)/i;
@@ -98,7 +106,7 @@ export function describeWords(range: Range, text: PageText = readPage()): Target
   return {
     ...here(),
     id: newId(),
-    selector: isLong && holder ? selectorsOf(holder) : [quoteOf(text.page, part)],
+    selector: isLong && holder ? selectorsOf(holder) : [marked(quoteOf(text.page, part), text)],
   };
 }
 
@@ -141,14 +149,21 @@ export function selectorsFor(
   text: PageText = readPage(),
 ): Selectors {
   const path = selectorOf(element);
-  const quote = quoteFrom(element, text, path.includes(":nth-of-type("));
-  const name = quote ? undefined : nameInRow(element, text);
+  const quote = quoteFrom(element, text, path);
+  const name = quote ? undefined : nameFrom(element, text, path);
   return [
     { type: "CssSelector", value: path, ...(refinedBy && { refinedBy }) },
-    ...(quote ? [quote] : []),
-    ...(name === undefined ? [] : [withName(name)]),
+    ...(quote ? [marked(quote, text)] : []),
+    ...(name === undefined
+      ? []
+      : [{ ...withName(name), ...(!isCalledAlone(name, element, text) && ambiguous) }]),
   ];
 }
+const ambiguous = { "sf:isAmbiguous": true } as const;
+const marked = (quote: TextQuoteSelector, text: PageText): TextQuoteSelector => ({
+  ...quote,
+  ...(!text.find(quote) && ambiguous),
+});
 
 function shapeOn(element: Element, { points, isClosed }: Drawing): string {
   const { x, y, width, height } = pictureBox(element);
@@ -218,26 +233,60 @@ const wordsIn = (elements: readonly Element[], { page, partOf }: PageText): stri
     .flatMap((element) => partOf(element) ?? [])
     .map(({ start, end }) => page.slice(start, end))
     .join(" ");
-/** A thing without words, with the words of its row, because each row can have one like it. */
-export function nameInRow(element: Element, text: PageText): string | undefined {
-  const name = nameOf(element, text);
+const isLongPart = ({ start, end }: Part): boolean => end - start > mostLettersOfQuote;
+/** The words of its row that tell a thing without words from those like it in other rows. */
+export function partOfRow(element: Element, text: PageText): Part | undefined {
   const row = rowAround(element);
   const part = row === element || text.partOf(element) ? undefined : text.partOf(row);
-  const isShort = part && part.end - part.start <= mostLettersOfQuote;
-  const words = isShort ? text.page.slice(part.start, part.end) : undefined;
-  return name === undefined && words === undefined
-    ? undefined
-    : [element.role ?? element.localName, name && `"${name}"`, words && `in "${words}"`]
-        .filter(Boolean)
-        .join(" ");
+  return part && isLongPart(part) ? beginningOf(text.page, part) : part;
+}
+const between = ' in "';
+/** Whether a name says more than what the thing itself is called. */
+export const hasRow = (name: string): boolean => name.includes(between);
+function kindOf(element: Element, text: PageText): string {
+  const name = nameOf(element, text);
+  const kind = element.role ?? element.localName;
+  return name === undefined ? kind : `${kind} "${name}"`;
+}
+function withRow(element: Element, text: PageText): string {
+  const part = partOfRow(element, text);
+  const kind = kindOf(element, text);
+  return part ? `${kind}${between}${text.page.slice(part.start, part.end)}"` : kind;
+}
+/** Whether a thing without words is still what it was called. */
+export const isCalled = (name: string, element: Element, text: PageText): boolean =>
+  name.startsWith(kindOf(element, text)) &&
+  name === (hasRow(name) ? withRow : kindOf)(element, text);
+const isCalledAlone = (name: string, element: Element, text: PageText): boolean =>
+  [...document.querySelectorAll(element.localName)].every(
+    (one) => one === element || !isCalled(name, one, text),
+  );
+
+// Why: more words of a row than are needed would make the thing unsure when one of them changes.
+function nameFrom(element: Element, text: PageText, path: string): string | undefined {
+  const row = text.partOf(rowAround(element));
+  const kind = kindOf(element, text);
+  const own = nameOf(element, text) === undefined ? undefined : kind;
+  const isAlone = isCalledAlone(kind, element, text);
+  if (isAlone && (isNamedByPage(path, element) || !row || isLongPart(row))) {
+    return own;
+  }
+  const isTold = row && (!isLongPart(row) || own !== undefined || isInRow(element));
+  const name = isTold ? withRow(element, text) : kind;
+  return hasRow(name) ? name : own;
 }
 
 // Why: only the beginning of a long text is quoted. It says which of several things is meant.
-function quoteFrom(element: Element, { page, partOf }: PageText, isNumbered: boolean) {
+function quoteFrom(element: Element, { page, partOf }: PageText, path: string) {
   const part = partOf(element);
-  const isLong = part && part.end - part.start > mostLettersOfQuote;
-  if (!part || (isLong && !isNumbered)) {
+  const isLong = part && isLongPart(part);
+  if (!part || (isLong && !path.includes(":nth-of-type("))) {
     return undefined;
+  }
+  const alone = quoteOf(page, part);
+  // Why: what stands around it can change, and says nothing more about a thing that is known by itself.
+  if (isNamedByPage(path, element) && alone.prefix === undefined && alone.suffix === undefined) {
+    return alone;
   }
   const around = partOf(rowAround(element));
   const isRow = around && around.end - around.start <= 2 * mostLettersOfQuote;

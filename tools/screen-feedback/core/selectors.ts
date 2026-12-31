@@ -34,6 +34,7 @@ export function readSelectors(given: Selectors | undefined) {
     path: place?.value,
     quote,
     name: name?.value,
+    isAmbiguous: (quote ?? name)?.["sf:isAmbiguous"] ?? false,
     seconds: time && Number(time.value.replace(/^t=/, "")),
     shape: drawn && shapeOf(drawn.value),
   };

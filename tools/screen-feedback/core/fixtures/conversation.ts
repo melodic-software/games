@@ -3,6 +3,7 @@ import { type NewCallout, newCallout } from "../callout.ts";
 import type { Mark } from "../compose.ts";
 import type { NumberedComment } from "../contracts.ts";
 import type { Comment, Fact, Reply, Target } from "../generated/feedback-log.ts";
+import type { Selectors } from "../selectors.ts";
 
 export const page = "https://example.org/parcels";
 export const id = (number: number): string =>
@@ -44,8 +45,8 @@ export const sent = (number: number, ...items: Some<Comment | Reply>): Fact => (
   type: "sent",
   batch: { ...newBatch(items, at(number)), id: id(number) },
 });
-export const savePath: NewCallout["selectors"] = [{ type: "CssSelector", value: "#save" }];
-/** With a measurement, so that it may be shown. */
+export const savePath: Selectors = [{ type: "CssSelector", value: "#save" }];
+/** A recommendation with a measurement. */
 export const claim = (words: string, more: Partial<NewCallout> = {}): NewCallout => ({
   selectors: savePath,
   words,

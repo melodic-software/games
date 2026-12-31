@@ -1,43 +1,15 @@
 import assert from "node:assert/strict";
 import { suite, test } from "node:test";
 
-import { findNewestChromium } from "@melodic-software/browser-launcher/newest-chromium.ts";
 import type { Page } from "playwright-core";
 
 import type { Origin, Target } from "../core/generated/feedback-log.ts";
 import { type Loop, openLoop } from "./fixtures/loop.ts";
-import { type Person, personAt } from "./fixtures/person.ts";
+import { comment, inBrowser, middle, stageWith, useTool } from "./fixtures/marks.ts";
+import { personAt } from "./fixtures/person.ts";
 import type { Point } from "./fixtures/places.ts";
 import { silentFilm } from "./fixtures/silent-film.ts";
 import { valueAtLast } from "./fixtures/value-at-last.ts";
-
-const inBrowser = {
-  skip: findNewestChromium() ? false : "Run: npx playwright-core install chromium",
-  timeout: 30_000,
-};
-interface Stage {
-  readonly page: Page;
-  readonly person: Person;
-  readonly ask: Loop["ask"];
-}
-async function stageWith(cleanUp: AsyncDisposableStack, body: string): Promise<Stage> {
-  const { open, ask } = await openLoop(cleanUp);
-  const page = await open("/next");
-  await page.evaluate((html) => {
-    document.body.innerHTML = html;
-  }, body);
-  return { page, person: await personAt(page), ask };
-}
-
-async function middle(page: Page, selector: string): Promise<Point> {
-  const box = await page.locator(selector).boundingBox();
-  assert.ok(box, selector);
-  return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
-}
-async function useTool(page: Page, person: Person, name: string): Promise<void> {
-  await person.press(name);
-  await page.waitForFunction(() => getComputedStyle(document.body).cursor === "crosshair");
-}
 
 // Why: marks follow a change of the page in the next picture that is drawn.
 const nextPicture = (page: Page): Promise<unknown> =>
@@ -87,17 +59,6 @@ const byClicks: Way = async ({ mouse }, points) => {
     await mouse.click(x, y);
   }
 };
-
-async function comment(page: Page, person: Person, selector: string): Promise<void> {
-  await useTool(page, person, "Point");
-  const { x, y } = await middle(page, selector);
-  await person.mark(x, y);
-  await person.write("Here");
-  await page.keyboard.press("Enter");
-  await person.seesNoLonger("Send now");
-  await page.keyboard.press("Escape");
-  await person.isOff("Point");
-}
 
 const cards = `<h1>Bays</h1><section id="bays"><p id="north">North</p><p id="south">South</p></section>`;
 interface Told {

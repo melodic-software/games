@@ -11,6 +11,7 @@ import { claimOf, letterOf, readCallout, sourcesIn } from "#core/callout.ts";
 import type { Box, MovedMark, PlaceState, Places } from "#core/contracts.ts";
 import type { Callout } from "#core/generated/feedback-log.ts";
 import {
+  badgeSize,
   type CalloutPlace,
   isClearlyOver,
   isTouching,
@@ -50,6 +51,10 @@ const gap = 8;
 const fromEdge = 12;
 const restMilliseconds = 100;
 const changeMilliseconds = 250;
+// Why: something on a page can move without end, and the cards of all others must not wait for it.
+const longestWait = 1000;
+// Why: on a long page that changes all the time, reading it may take a tenth of the time.
+const restPerPlacing = 9;
 const troubles: Readonly<Record<Exclude<PlaceState, "shown">, () => string>> = {
   gone: () => word("place.gone"),
   unsure: () => word("place.unsure"),
@@ -68,6 +73,12 @@ const sidesOf = ({ x, y, width, height }: Box) => ({
 });
 const isSeen = (element: Element): boolean => element.checkVisibility({ visibilityProperty: true });
 const sizeNow = () => ({ width: innerWidth, height: innerHeight });
+const boxesOf = (at: CalloutPlace): Box[] => {
+  if (at.is === "away") {
+    return [];
+  }
+  return [at.is === "card" ? at.box : { ...at.at, width: badgeSize, height: badgeSize }];
+};
 const corner = (): Box => ({ x: 0, y: innerHeight, width: 0, height: 0 });
 const isInWindow = (box: Box): boolean =>
   box.width > 0 && isTouching(box, { x: 0, y: 0, width: innerWidth, height: innerHeight });
@@ -123,6 +134,10 @@ export function openCallouts({ host, panel, comment, goTo, moved }: Given) {
     readonly targets: ReadonlyMap<string, Box>;
   } = { now: new Map(), targets: new Map() };
   let rest: ReturnType<typeof setTimeout> | undefined;
+  let movingSince: number | undefined;
+  let pause = 0;
+  let mayPlaceAt = 0;
+  let telling: ReturnType<typeof setTimeout> | undefined;
   const small = new Set<string>();
   const places = new Map<string, Places[string]>();
   const boxes = new Map<string, Box>();
@@ -206,7 +221,8 @@ export function openCallouts({ host, panel, comment, goTo, moved }: Given) {
       card.querySelector("button"),
       badge,
     ];
-    const next = [...(one ? keysOf(one) : []), more, ...shown.flatMap(keysOf)];
+    const ofPanel = panel.querySelectorAll("button");
+    const next = [...(one ? keysOf(one) : []), more, ...shown.flatMap(keysOf), ...ofPanel];
     next.find((key) => key && isSeen(key))?.focus();
   }
   function focusedNow(): Element | undefined {
@@ -249,7 +265,23 @@ export function openCallouts({ host, panel, comment, goTo, moved }: Given) {
     }
   }
 
+  function freePlace(card: HTMLElement, target: Box, taken: readonly Box[]): Box | undefined {
+    card.style.maxHeight = `${innerHeight - 2 * gap}px`;
+    const size = { width: card.offsetWidth, height: card.offsetHeight };
+    const callouts = [{ id: "", target, card: size }];
+    const place = placeCallouts({ window: sizeNow(), callouts, taken, content }).get("");
+    return place?.is === "card" ? place.box : undefined;
+  }
+  function putAt(card: HTMLElement, { x, y }: Pick<Box, "x" | "y">): void {
+    card.style.left = `${Math.round(x)}px`;
+    card.style.top = `${Math.round(y)}px`;
+  }
   function placeFreely(card: HTMLElement, beside: Box, panels: readonly Box[]): void {
+    const free = freePlace(card, beside, panels);
+    if (free) {
+      putAt(card, free);
+      return;
+    }
     const room = windowBox();
     const things = [sidesOf(beside), ...panels.map(sidesOf)] as const;
     placeBeside(card, { things, room, gap });
@@ -263,11 +295,16 @@ export function openCallouts({ host, panel, comment, goTo, moved }: Given) {
     if (right !== undefined && down !== undefined) {
       const most = Math.max(gap, innerWidth - card.offsetWidth - gap);
       card.style.maxHeight = `${innerHeight - 2 * gap}px`;
-      card.style.left = `${Math.round(Math.min(Math.max(gap, target.x + right), most))}px`;
-      card.style.top = `${Math.round(target.y + down)}px`;
+      putAt(card, { x: Math.min(Math.max(gap, target.x + right), most), y: target.y + down });
       keepInside(card, { room: windowBox(), gap });
     }
-    if (right === undefined || panels.some((panelBox) => isTouching(panelBox, boxOf(card)))) {
+    const isOver = (all: readonly Box[]): boolean =>
+      all.some((one) => isTouching(one, boxOf(card)));
+    if (
+      right === undefined ||
+      isOver(panels) ||
+      (isOver(content) && freePlace(card, target, panels))
+    ) {
       placeFreely(card, target, panels);
       const { x, y } = boxOf(card);
       opened = { id: callout.id, right: x - target.x, down: y - target.y };
@@ -301,8 +338,7 @@ export function openCallouts({ host, panel, comment, goTo, moved }: Given) {
   ): void {
     const isCard = at.is === "card";
     if (isCard) {
-      card.style.left = `${Math.round(at.box.x)}px`;
-      card.style.top = `${Math.round(at.box.y)}px`;
+      putAt(card, at.box);
     }
     card.toggleAttribute("data-shown", isCard || isOpened);
     toThing.draw(isCard ? pathOf(at.line) : "");
@@ -313,6 +349,7 @@ export function openCallouts({ host, panel, comment, goTo, moved }: Given) {
       badge.style.top = `${Math.round(at.at.y)}px`;
     }
   }
+  // Why: the count can be pressed, and so can what it would cover.
   function putCount(used: readonly Box[], panels: readonly Box[]): void {
     more.hidden = away.length === 0;
     if (more.hidden) {
@@ -330,11 +367,23 @@ export function openCallouts({ host, panel, comment, goTo, moved }: Given) {
       [fromEdge, fromEdge],
       [right, fromEdge],
     ].map(([x = 0, y = 0]) => ({ x, y, width, height }));
-    const freeOf = (all: readonly Box[]): Box | undefined =>
-      spots.find((spot) => !all.some((one) => isTouching(one, spot)));
-    const spot = freeOf(used) ?? freeOf(panels) ?? spots[0];
-    more.style.left = `${spot?.x}px`;
-    more.style.top = `${spot?.y}px`;
+    const steps = (from: number, to: number, step: number): number[] =>
+      Array.from(
+        { length: Math.max(0, Math.ceil((to - from) / step)) },
+        (_, at) => from + at * step,
+      );
+    const anywhere = steps(fromEdge, bottom, height + gap).flatMap((y) =>
+      steps(fromEdge, right, badgeSize).map((x) => ({ x, y, width, height })),
+    );
+    const isFree = (spot: Box, all: readonly Box[]): boolean =>
+      !all.some((one) => isTouching(one, spot));
+    const spot =
+      spots.find((one) => isFree(one, [...used, ...content])) ??
+      [...spots, ...anywhere].find((one) => isFree(one, used)) ??
+      spots[0];
+    if (spot) {
+      putAt(more, spot);
+    }
   }
 
   function targetsNow(): ReadonlyMap<string, Box> {
@@ -346,7 +395,6 @@ export function openCallouts({ host, panel, comment, goTo, moved }: Given) {
   }
   function placeAnew(taken: readonly Box[], reading: Shown | undefined): void {
     const targets = targetsNow();
-    content = contentInWindow(host);
     const isBadge = (one: Shown): boolean => one === reading || small.has(one.callout.id);
     const callouts = shown.map((one) => ({
       id: one.callout.id,
@@ -373,6 +421,9 @@ export function openCallouts({ host, panel, comment, goTo, moved }: Given) {
     }
   }
   function putAround(panels: readonly Box[], isAtRest: boolean): void {
+    if (isAtRest) {
+      content = contentInWindow(host);
+    }
     const reading = opened && shownWith(opened.id);
     const open = reading && putOpened(reading, panels);
     const taken = [...panels, ...(open ? [open] : [])];
@@ -381,8 +432,7 @@ export function openCallouts({ host, panel, comment, goTo, moved }: Given) {
     }
     const now = isAtRest ? atRest.now : placesNow(taken);
     putAll(now, open && reading);
-    const standing = [...now.values()].flatMap((at) => (at.is === "card" ? [at.box] : []));
-    putCount([...taken, ...standing, ...content], panels);
+    putCount([...taken, ...[...now.values()].flatMap(boxesOf)], panels);
     const next = JSON.stringify([open, [...now]]);
     if (next !== layout) {
       layout = next;
@@ -398,20 +448,37 @@ export function openCallouts({ host, panel, comment, goTo, moved }: Given) {
   function place(): void {
     clearTimeout(rest);
     rest = undefined;
+    movingSince = undefined;
+    const began = performance.now();
     put(true);
+    const now = performance.now();
+    pause = restPerPlacing * (now - began);
+    mayPlaceAt = now + pause;
   }
   function settle(): void {
     opened = opened?.search === "going" ? { ...opened, search: "failed" } : opened;
     place();
   }
   function restSoon(): void {
+    const now = performance.now();
+    movingSince ??= now;
     clearTimeout(rest);
-    rest = setTimeout(settle, restMilliseconds);
+    rest = setTimeout(
+      settle,
+      Math.min(restMilliseconds, movingSince + Math.max(longestWait, pause) - now),
+    );
   }
   // Why: reading a long page takes longer than one picture, so while it moves the callouts only move along.
   function moveAlong(): void {
     put(false);
     restSoon();
+  }
+
+  // Why: a screen reader says only what is new, and the next set can be as large as the last one.
+  function announce(words: string): void {
+    clearTimeout(telling);
+    say(news, "");
+    telling = setTimeout(() => say(news, words), restMilliseconds);
   }
 
   const callouts: CalloutsOnPage = {
@@ -442,12 +509,12 @@ export function openCallouts({ host, panel, comment, goTo, moved }: Given) {
   return {
     ...callouts,
     node,
-    show(all: readonly Callout[]): void {
+    // Why: who comes back to a page has heard already what stands there.
+    show(all: readonly Callout[], isNews: boolean): void {
       const next = JSON.stringify(all.map(({ id }) => id));
       if (next === given) {
         return;
       }
-      const isFirst = given === "";
       given = next;
       newSize.disconnect();
       const hadFocus = focusedNow() !== undefined;
@@ -465,8 +532,8 @@ export function openCallouts({ host, panel, comment, goTo, moved }: Given) {
       } else {
         removeEventListener("resize", place);
       }
-      if (!isFirst && shown.length > 0) {
-        say(news, word("callout.news", { count: shown.length }));
+      if (isNews && shown.length > 0) {
+        announce(word("callout.news", { count: shown.length }));
       }
       place();
       if (hadFocus) {
@@ -484,7 +551,8 @@ export function openCallouts({ host, panel, comment, goTo, moved }: Given) {
     },
     changed(): void {
       if (shown.length > 0) {
-        rest ??= setTimeout(settle, changeMilliseconds);
+        const wait = Math.max(changeMilliseconds, mayPlaceAt - performance.now());
+        rest ??= setTimeout(settle, wait);
       }
     },
     heard(told: Places): void {
@@ -501,6 +569,7 @@ export function openCallouts({ host, panel, comment, goTo, moved }: Given) {
     },
     stop(): void {
       clearTimeout(rest);
+      clearTimeout(telling);
       newSize.disconnect();
       removeEventListener("resize", place);
     },

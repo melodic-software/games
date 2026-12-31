@@ -8,6 +8,7 @@ import jsonld from "jsonld";
 import example from "../schemas/examples/feedback-log.example.json" with { type: "json" };
 import schema from "../schemas/feedback-log.schema.json" with { type: "json" };
 import { newComment } from "./annotation.ts";
+import type { NewCallout } from "./callout.ts";
 import { claim, comment, page, savePath } from "./fixtures/conversation.ts";
 import { openWithOneTab } from "./fixtures/window.ts";
 import type { FeedbackLog } from "./generated/feedback-log.ts";
@@ -101,7 +102,10 @@ test("what a session writes fits the schema", async () => {
   await person.send([item.id]);
   const references = [{ name: "Our guide", address: "https://guide.example/keys" }];
   const note = { selectors: savePath, words: "Is this still needed?", references };
-  const [callout] = await agent.explain(page, [claim("Small"), note]);
+  const quote = { type: "TextQuoteSelector", exact: "Save", "sf:isAmbiguous": true } as const;
+  const oneOfMany = { selectors: [...savePath, quote], words: "One of many" } satisfies NewCallout;
+  const notFound = { words: "Which one?" };
+  const [callout] = await agent.explain(page, [claim("Small"), note, oneOfMany, notFound]);
   assert.ok(callout);
   const about = [aboutCallout(callout, page), aboutTool('button "Send all"', page)];
   for (const target of about) {

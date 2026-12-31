@@ -31,6 +31,10 @@ type Selectors = [
   ...(CssSelector | TextQuoteSelector | FragmentSelector | SvgSelector)[],
 ];
 /**
+ * Several things fitted when this was stored, so to fit alone later does not say which one was meant.
+ */
+type IsAmbiguous = true;
+/**
  * What the person did on the page. Typed text has no field.
  */
 type Action = Opened | Used | Dragged | Chose | Pressed | Failed;
@@ -116,7 +120,7 @@ export interface Comment {
   body: (Words | Choice | Suggestion | Attachment | Goal | Origin)[];
 }
 /**
- * One mark, or the whole document when it has no selector.
+ * One mark, or the whole document when it has no selector. That of a callout has none when nothing fitted what the agent named, or several things did.
  */
 export interface Target {
   type: "SpecificResource";
@@ -176,12 +180,14 @@ interface FragmentSelector {
   value: string;
   refinedBy?: SvgSelector;
   "sf:name"?: string;
+  "sf:isAmbiguous"?: IsAmbiguous;
 }
 export interface TextQuoteSelector {
   type: "TextQuoteSelector";
   exact: string;
   prefix?: string;
   suffix?: string;
+  "sf:isAmbiguous"?: IsAmbiguous;
 }
 export interface Snapshot {
   type: "TimeState";

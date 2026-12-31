@@ -1,12 +1,12 @@
 import { autoUpdate } from "@floating-ui/dom";
 
-const alsoMoving = ["transitionend", "animationend", "load", "timeupdate"];
+const alsoMoving = ["scroll", "transitionend", "animationend", "load", "timeupdate"];
 
 /**
  * Calls when something on the page may have moved, at most once for each picture that is drawn. On a
  * page that stands still nothing runs.
  */
-export function follow(moved: (hasNewWords: boolean) => void): {
+export function follow(moved: (isNew: boolean) => void): {
   also(elements: readonly Element[]): void;
   /** Also when only the page around this frame has scrolled it away. */
   isOutside(element: Element): boolean;
@@ -14,11 +14,11 @@ export function follow(moved: (hasNewWords: boolean) => void): {
 } {
   const over = new AbortController();
   let frame: number | undefined;
-  let hasNewWords = false;
+  let isNew = false;
   const tell = (): void => {
-    const isNew = hasNewWords;
-    hasNewWords = false;
-    moved(isNew);
+    const wasNew = isNew;
+    isNew = false;
+    moved(wasNew);
   };
   const soon = (): void => {
     frame ??= requestAnimationFrame(() => {
@@ -35,7 +35,7 @@ export function follow(moved: (hasNewWords: boolean) => void): {
     tell();
   });
   const changes = new MutationObserver((records) => {
-    hasNewWords ||= records.some(({ type }) => type !== "attributes");
+    isNew ||= records.some(({ attributeName }) => attributeName !== "style");
     soon();
   });
   const everything = { subtree: true, childList: true, attributes: true, characterData: true };

@@ -486,7 +486,7 @@
     },
     "target": {
       "type": "object",
-      "description": "One mark, or the whole document when it has no selector.",
+      "description": "One mark, or the whole document when it has no selector. That of a callout has none when nothing fitted what the agent named, or several things did.",
       "additionalProperties": false,
       "required": ["type", "id", "source"],
       "properties": {
@@ -564,7 +564,8 @@
         "type": { "const": "TextQuoteSelector" },
         "exact": { "type": "string" },
         "prefix": { "type": "string" },
-        "suffix": { "type": "string" }
+        "suffix": { "type": "string" },
+        "sf:isAmbiguous": { "$ref": "#/$defs/isAmbiguous" }
       }
     },
     "fragmentSelector": {
@@ -579,8 +580,13 @@
         },
         "value": { "type": "string" },
         "refinedBy": { "$ref": "#/$defs/svgSelector" },
-        "sf:name": { "type": "string" }
+        "sf:name": { "type": "string" },
+        "sf:isAmbiguous": { "$ref": "#/$defs/isAmbiguous" }
       }
+    },
+    "isAmbiguous": {
+      "const": true,
+      "description": "Several things fitted when this was stored, so to fit alone later does not say which one was meant."
     },
     "cssSelector": {
       "type": "object",

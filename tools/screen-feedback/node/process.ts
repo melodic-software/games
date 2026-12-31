@@ -288,8 +288,9 @@ function handlerOf({ agent, settings, window, ended }: Parts): Handle {
     const given = written.map((one, index): NewCallout => {
       const { selector: _path, quote: _quote, frame: _frame, ...said } = one;
       const within = framed.frames[index];
-      // Why: the page can change before the person looks, and then only its own description still fits.
-      return { ...said, selectors: found[index] ?? selectorsIn(one), ...(within && { within }) };
+      // Why: only the page can say what was meant. What fits nothing now could fit another thing later.
+      const selectors = isShown ? found[index] : selectorsIn(one);
+      return { ...said, ...(selectors && { selectors }), ...(within && { within }) };
     });
     await agent.explain(withoutSecrets(page), given);
     const told = written.map(({ selector, quote, recommendation }, index) => ({
