@@ -1,5 +1,5 @@
 import { execFileSync, spawn } from "node:child_process";
-import { cpSync, mkdtempSync, rmSync, symlinkSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { text } from "node:stream/consumers";
@@ -14,6 +14,7 @@ import { callProcess } from "../call-process.ts";
 import { findStore, makeStore, type Store } from "../find-store.ts";
 import { runProcess } from "../process.ts";
 import type { Request } from "../requests.ts";
+import { buildOnce } from "./build-once.ts";
 import { servePages } from "./pages.ts";
 
 const patienceMilliseconds = 8000;
@@ -67,7 +68,7 @@ async function borrowWindow(cleanUp: AsyncDisposableStack): Promise<Window> {
 
 async function startProgramHere(store: Store, cleanUp: AsyncDisposableStack): Promise<void> {
   const started = Promise.withResolvers<void>();
-  const running = runProcess(store, { started: started.resolve });
+  const running = runProcess(store, { started: started.resolve, build: buildOnce });
   await Promise.race([started.promise, running]);
   cleanUp.defer(async () => {
     await callProcess(store, { word: "close" });
@@ -93,6 +94,7 @@ async function openLoopWith(
   const site = await servePages(cleanUp);
   const folder = mkdtempSync(join(temporary, "feedback-"));
   cleanUp.defer(() => rmSync(folder, { recursive: true, force: true }));
+  mkdirSync(join(folder, ".git"));
   const [state, config] = [join(folder, "state"), join(folder, "config")];
   const { browser, endpoint } = await borrowWindow(cleanUp);
   Object.assign(process.env, { XDG_STATE_HOME: state, XDG_CONFIG_HOME: config });

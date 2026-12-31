@@ -6,7 +6,8 @@ import { newReply } from "../../core/annotation.ts";
 import type { FromDocument, ToDocument } from "../../core/wire.ts";
 import { sessionOverDriver } from "./over-driver.ts";
 
-test("what an older version asked for does not count for the newer one in the same document", async () => {
+test("what an older version asked for does not count for the newer one in the same document", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
   const names = { ask: "askInTest", hear: "hearInTest", world: "" };
   const asked: FromDocument[] = [];
   Object.assign(globalThis, {
@@ -40,7 +41,8 @@ test("what an older version asked for does not count for the newer one in the sa
   await kept;
 });
 
-test("a tool counts from the click on, and no older answer brings another back", async () => {
+test("a tool counts from the click on, and no older answer brings another back", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
   const names = { ask: "askInTest", hear: "hearInTest", world: "" };
   const asked: FromDocument[] = [];
   Object.assign(globalThis, {

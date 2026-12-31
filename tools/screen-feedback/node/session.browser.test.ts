@@ -14,6 +14,7 @@ import { callProcess } from "./call-process.ts";
 import { storeIn } from "./find-store.ts";
 import { openLoop, openWholeLoop } from "./fixtures/loop.ts";
 import { servePages } from "./fixtures/pages.ts";
+import { passTime } from "./fixtures/pass-time.ts";
 import { type Person, personAt } from "./fixtures/person.ts";
 import { runProcess } from "./process.ts";
 
@@ -26,15 +27,7 @@ async function say(person: Person, words: string): Promise<void> {
   await person.press("Say what you want");
   await person.write(words);
 }
-async function minutesPass(page: Page, minutes: number): Promise<void> {
-  const browser = await page.context().newCDPSession(page);
-  const isOver = new Promise((resolve) => {
-    browser.once("Emulation.virtualTimeBudgetExpired", resolve);
-  });
-  const budget = minutes * 60_000;
-  await browser.send("Emulation.setVirtualTimePolicy", { policy: "advance", budget });
-  await isOver;
-}
+const minutesPass = (page: Page, minutes: number): Promise<void> => passTime(page, minutes * 60);
 async function sendAll(person: Person): Promise<void> {
   await person.sees("Send all");
   await person.press("Send all");
@@ -236,11 +229,11 @@ test("of several answers all are stored or none", inBrowser, async () => {
 test("the session ends some time after its last page was closed", inBrowser, async () => {
   await using cleanUp = new AsyncDisposableStack();
   const site = await servePages(cleanUp);
-  const browser = await (await browserNamed("local-chromium")).open(cleanUp);
-  const { endpoint } = await browser.bind("person");
   const folder = mkdtempSync(join(tmpdir(), "process-"));
   cleanUp.defer(() => rmSync(folder, { recursive: true, force: true }));
   process.env.XDG_CONFIG_HOME = join(folder, "config");
+  const browser = await (await browserNamed("local-chromium")).open(cleanUp);
+  const { endpoint } = await browser.bind("person");
   const store = storeIn(folder);
   const started = Promise.withResolvers<void>();
   const running = runProcess(store, { started: started.resolve, idle: 2000 });

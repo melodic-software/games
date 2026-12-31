@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 
 import type { Names } from "../core/wire.ts";
-import { bundle, keepBundling } from "./bundle.ts";
+import { bundle, type Hears, keepBundling } from "./bundle.ts";
 import { programHasChanged } from "./program.ts";
 import { keepVersions, type Versions } from "./versions.ts";
 
@@ -10,13 +10,30 @@ export interface Scripts extends Omit<Versions, "saved"> {
   readonly world: string;
 }
 
+export type Build = (
+  hears: Hears,
+  cleanUp: AsyncDisposableStack,
+) => Promise<Pick<Scripts, "names" | "world">>;
+
+export function secretNames(): Names {
+  const name = (): string => `f${randomUUID().replaceAll("-", "")}`;
+  return { ask: name(), hear: name(), world: name() };
+}
+
+export const buildAtEachSave: Build = async (hears, cleanUp) => {
+  const names = secretNames();
+  const [world] = await Promise.all([
+    bundle("world-in-page.ts", names),
+    keepBundling("open-feedback.ts", names, hears, cleanUp),
+  ]);
+  return { names, world };
+};
+
 export async function makeScripts(
+  build: Build,
   renewed: () => void,
   cleanUp: AsyncDisposableStack,
 ): Promise<Scripts> {
-  const name = (): string => `f${randomUUID().replaceAll("-", "")}`;
-  const names: Names = { ask: name(), hear: name(), world: name() };
-
   let saved = "";
   let mistake: string | undefined;
   const { saved: take, ...versions } = keepVersions(renewed);
@@ -33,13 +50,8 @@ export async function makeScripts(
   function failed(said: string): void {
     mistake = `What was saved last does not build, so the person has the version before it. ${said}`;
   }
-  const [world] = await Promise.all([
-    bundle("world-in-page.ts", names),
-    keepBundling("open-feedback.ts", names, { built, failed }, cleanUp),
-  ]);
   return {
-    names,
-    world,
+    ...(await build({ built, failed }, cleanUp)),
     ...versions,
     problem: () => mistake ?? versions.problem(),
   };

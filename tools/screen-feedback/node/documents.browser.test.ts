@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { setTimeout } from "node:timers/promises";
 
 import { findNewestChromium } from "@melodic-software/browser-launcher/newest-chromium.ts";
 import type { Frame, Locator, Page } from "playwright-core";
 
 import { openLoop } from "./fixtures/loop.ts";
+import { passTime } from "./fixtures/pass-time.ts";
 import { personAt } from "./fixtures/person.ts";
 import type { Point } from "./fixtures/places.ts";
 
@@ -260,9 +260,9 @@ test("on a page that stands still nothing runs", inBrowser, async () => {
     const of = (name: string): number => metrics.find((one) => one.name === name)?.value ?? 0;
     return of("ScriptDuration") + of("LayoutCount") + of("RecalcStyleCount");
   };
-  await setTimeout(500);
+  await passTime(page, 1);
   const before = await spent();
-  await setTimeout(2000);
+  await passTime(page, 10);
   assert.equal(await spent(), before);
 });
 

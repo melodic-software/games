@@ -298,6 +298,7 @@ test("what is written while nobody can keep it is not lost", inBrowser, async ()
   await markIn(page, person, "#save");
   await person.write("Before");
   await person.sees("Not sent");
+  assert.equal(await isHeld(), true);
 
   await kill();
   await person.write(" and after");

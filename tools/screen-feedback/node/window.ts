@@ -8,11 +8,12 @@ import type { BrowserContext, Page } from "playwright-core";
 
 import type { PersonSession } from "../core/contracts.ts";
 import { putToolInto, type TabOfPerson } from "./documents.ts";
-import { makeScripts } from "./scripts.ts";
+import { type Build, makeScripts } from "./scripts.ts";
 
 const patienceMilliseconds = 5000;
 
 interface Given {
+  readonly build: Build;
   readonly openTab: (closed: AbortSignal) => PersonSession;
   readonly changed: (tabs: number) => void;
 }
@@ -25,9 +26,9 @@ export interface Shown extends AboutBrowser {
   readonly wasOpen: boolean;
 }
 
-export function windowOfPerson({ openTab, changed }: Given) {
+export function windowOfPerson({ build, openTab, changed }: Given) {
   const building = new AsyncDisposableStack();
-  const scripts = makeScripts(renew, building);
+  const scripts = makeScripts(build, renew, building);
   const tabs = new Map<Page, Promise<TabOfPerson>>();
   const late = new Set<Page>();
   let opened: Promise<OpenWindow> | undefined;

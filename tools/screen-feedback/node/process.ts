@@ -17,6 +17,7 @@ import { type Store, storeIn, workingCopyOf } from "./find-store.ts";
 import { folderStorage, StoreInUse } from "./folder-storage.ts";
 import { programHasChanged } from "./program.ts";
 import { exitCodes, type Request, type Response, refusal, type Said } from "./requests.ts";
+import { type Build, buildAtEachSave } from "./scripts.ts";
 import { settingsFiles } from "./settings-files.ts";
 import { windowOfPerson } from "./window.ts";
 
@@ -26,7 +27,11 @@ export type Started = "ready" | "taken";
 
 export async function runProcess(
   store: Store,
-  { started, idle = minuteMilliseconds }: { started?: () => void; idle?: number } = {},
+  {
+    started,
+    idle = minuteMilliseconds,
+    build = buildAtEachSave,
+  }: { started?: () => void; idle?: number; build?: Build } = {},
 ): Promise<void> {
   const ended = new AbortController();
   await using cleanUp = new AsyncDisposableStack();
@@ -43,7 +48,7 @@ export async function runProcess(
     timer = tabs === 0 ? setTimeout(() => ended.abort(whyEnded.noPage), idle) : undefined;
   }
   cleanUp.defer(() => clearTimeout(timer));
-  const window = windowOfPerson({ openTab, changed });
+  const window = windowOfPerson({ build, openTab, changed });
   cleanUp.defer(() => window.close());
   await window.ready;
 

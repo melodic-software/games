@@ -34,7 +34,7 @@ const inBrowser = {
 suite("in every place", { concurrency: places.length }, () => {
   for (const [index, place] of places.entries()) {
     const here = journeys.filter(({ isSameEverywhere }) => index === 0 || !isSameEverywhere);
-    suite(place.name, () => {
+    suite(place.name, { concurrency: 1 }, () => {
       for (const { name, go } of here) {
         test(name, inBrowser, async () => {
           await using cleanUp = new AsyncDisposableStack();
