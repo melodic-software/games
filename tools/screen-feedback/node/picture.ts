@@ -4,7 +4,7 @@ import type { Protocol } from "./protocol.ts";
 const patienceMilliseconds = 2500;
 const tooLate = Symbol("too late");
 
-type Step = "finding" | "hiding" | "capturing" | "showing";
+type Step = "waiting" | "finding" | "hiding" | "capturing" | "showing";
 interface Hiding {
   findClosedRoots(): Promise<boolean>;
   hide(withMarks: boolean): Promise<boolean>;
@@ -14,14 +14,18 @@ interface Hiding {
 export function openCamera({ findClosedRoots, hide, show }: Hiding) {
   let lastTaken: Promise<unknown> = Promise.resolve();
 
-  async function takeNow(protocol: Protocol, withMarks: boolean): Promise<string> {
+  async function takeAfter(
+    before: Promise<unknown>,
+    protocol: Protocol,
+    withMarks: boolean,
+  ): Promise<string> {
     const limit = AbortSignal.timeout(patienceMilliseconds);
     const isOver = new Promise<typeof tooLate>((resolve) => {
       limit.addEventListener("abort", () => resolve(tooLate));
     });
     const waitedFor: Step[] = [];
     async function inTime<Answer>(step: Step, asked: Promise<Answer>): Promise<Answer | undefined> {
-      const answer = await Promise.race([asked, isOver]);
+      const answer = await Promise.race([isOver, asked]);
       if (answer !== tooLate) {
         return answer;
       }
@@ -29,7 +33,11 @@ export function openCamera({ findClosedRoots, hide, show }: Hiding) {
       return undefined;
     }
 
-    const isFound = await inTime("finding", findClosedRoots());
+    const isMyTurn = await inTime(
+      "waiting",
+      before.then(() => true),
+    );
+    const isFound = isMyTurn && (await inTime("finding", findClosedRoots()));
     const isHidden = isFound && (await inTime("hiding", hide(withMarks)));
     const picture =
       isHidden &&
@@ -54,7 +62,7 @@ export function openCamera({ findClosedRoots, hide, show }: Hiding) {
   }
   return {
     take(protocol: Protocol, withMarks: boolean): Promise<string> {
-      const taken = lastTaken.then(() => takeNow(protocol, withMarks));
+      const taken = takeAfter(lastTaken, protocol, withMarks);
       lastTaken = taken.catch(() => undefined);
       return taken;
     },

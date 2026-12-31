@@ -87,3 +87,25 @@ test("a picture that the browser refuses is no late one", async () => {
     about: "failed",
   });
 });
+
+test("pictures that wait for each other share one time limit", async (t) => {
+  const limits: AbortController[] = [];
+  t.mock.method(AbortSignal, "timeout", () => {
+    const limit = new AbortController();
+    limits.push(limit);
+    return limit.signal;
+  });
+  const camera = openCamera({
+    findClosedRoots: () => new Promise(() => undefined),
+    hide: async () => true,
+    show: async () => true,
+  });
+  const protocol = windowThatShows(() => "the page");
+  const taken = Promise.allSettled([1, 2, 3].map(() => camera.take(protocol, false)));
+  await setImmediate();
+  for (const limit of limits) {
+    limit.abort();
+  }
+  const why = (await taken).map((one) => one.status === "rejected" && one.reason.about);
+  assert.deepEqual(why, ["late-finding", "late-waiting", "late-waiting"]);
+});
