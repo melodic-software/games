@@ -3,19 +3,22 @@ import type { PictureWanted, takePicture } from "./page-picture.ts";
 
 type OfPage = "wasPassword" | "ofPlace";
 type Camera = { readonly takePicture: typeof takePicture };
+export type LoadCamera = () => Promise<Camera>;
 
-export function pictureFrom(
-  address: string,
-  ofPage: Pick<PictureWanted, OfPage>,
-): (wanted: Omit<PictureWanted, OfPage>) => Promise<Blob> {
+export function cameraAt(address: string): LoadCamera {
   let tries = 0;
-  let loading: Promise<Camera> | undefined;
-
-  function load(): Promise<Camera> {
+  return () => {
     const again = tries > 0 ? `?${tries}` : "";
     tries += 1;
     return import(`${address}${again}`);
-  }
+  };
+}
+
+export function pictureFrom(
+  load: LoadCamera,
+  ofPage: Pick<PictureWanted, OfPage>,
+): (wanted: Omit<PictureWanted, OfPage>) => Promise<Blob> {
+  let loading: Promise<Camera> | undefined;
   return async (wanted) => {
     loading ??= load();
     let camera: Camera;

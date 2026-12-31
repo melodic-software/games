@@ -10,7 +10,8 @@
     "#schemas/*": "./schemas/*"
   },
   "exports": {
-    "./http-handler.ts": "./node/http-handler.ts"
+    "./http-handler.ts": "./node/http-handler.ts",
+    "./in-page.ts": "./browser/in-page.ts"
   },
   "scripts": {
     "build:hosted": "node node/build-hosted.ts",

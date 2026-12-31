@@ -69,7 +69,7 @@
       "includes": [
         "tools/screen-feedback/browser/**",
         "!tools/screen-feedback/browser/slices/**",
-        "!tools/screen-feedback/browser/{keys,slices,driven,served,hosted,open-feedback}.ts"
+        "!tools/screen-feedback/browser/{keys,slices,driven,served,with-delivery,open-feedback}.ts"
       ],
       "linter": {
         "rules": {

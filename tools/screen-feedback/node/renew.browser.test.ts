@@ -121,7 +121,7 @@ test(
     await problemIs(ask, /does not build.*version before it.*desk\.ts:\d+/);
     const start = "browser/open-feedback.ts";
     const crashes: readonly (readonly [string, string, string])[] = [
-      [start, "const tools:", 'throw new Error("at once");\nconst tools:'],
+      [start, "const isOutermost =", 'throw new Error("at once");\nconst isOutermost ='],
       [
         start,
         "  const focus = ",

@@ -7,11 +7,16 @@ import { setImmediate } from "node:timers/promises";
 import * as fc from "fast-check";
 
 import type { Attach } from "../browser/deliveries/attach.ts";
-import { intake, patienceMilliseconds } from "../browser/deliveries/intake.ts";
+import { intake } from "../browser/deliveries/intake.ts";
 import { indexedDbStorage } from "../browser/storage/indexed-db.ts";
 import { onTheWayIn, partedIn } from "../browser/storage/on-the-way.ts";
 import type { PersonSession, Storage } from "../core/contracts.ts";
-import { type Deliveries, type OnTheWay, openDeliveries } from "../core/deliver.ts";
+import {
+  type Deliveries,
+  type OnTheWay,
+  openDeliveries,
+  patienceMilliseconds,
+} from "../core/deliver.ts";
 import { picturesOf } from "../core/files.ts";
 import { comment, id, reply, target, withdrawn } from "../core/fixtures/conversation.ts";
 import { openWithOneTab, windowIn } from "../core/fixtures/window.ts";
