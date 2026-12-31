@@ -15,8 +15,10 @@ import { valueAtLast } from "./fixtures/value-at-last.ts";
 const toolStands = (page: Page): Promise<unknown> =>
   page.waitForSelector('[data-screen-feedback="tool"]', { state: "attached" });
 
-async function openHosted(kind: Kind, cleanUp: AsyncDisposableStack) {
-  const site = await serveHosted(cleanUp);
+const automatic = goodTag.replace("data-target", 'data-screenshots="automatic" data-target');
+
+async function openHosted(kind: Kind, cleanUp: AsyncDisposableStack, tag = goodTag) {
+  const site = await serveHosted(cleanUp, tag);
   const profile = await newProfile(kind, cleanUp);
   async function load(path: string): Promise<{ page: Page; person: Person }> {
     const page = await profile.newPage();
@@ -83,9 +85,10 @@ for (const kind of kinds) {
   suite(`on a hosted page in ${kind}`, () => {
     test("a comment arrives once, also when the answer is lost", here, async () => {
       await using cleanUp = new AsyncDisposableStack();
-      const { open, service } = await openHosted(kind, cleanUp);
+      const { open, service, loaded } = await openHosted(kind, cleanUp);
       const { page, person } = await open("/page");
       await person.sees("Comments go to example/app #12");
+      await person.sees("only when you take one");
       await pointAt(page, person, "#save");
       await person.write("Too small");
       await person.sees("↵");
@@ -107,6 +110,7 @@ for (const kind of kinds) {
         first?.message ?? "",
         /^Too small\n\nComment [0-9a-f]{12}\nAbout: #save, "\[Save\]"\nVersion: 3f2a91c$/,
       );
+      assert.deepEqual([first?.attachments, loaded.length], [undefined, 2], "no picture was taken");
     });
 
     test("in a narrow window the notice hides no key, and there is a way out", here, async () => {
@@ -167,7 +171,7 @@ for (const kind of kinds) {
 
     test("a page loads a small launcher, and the tool when somebody wants it", here, async () => {
       await using cleanUp = new AsyncDisposableStack();
-      const { load, loaded } = await openHosted(kind, cleanUp);
+      const { load, loaded } = await openHosted(kind, cleanUp, automatic);
       const { page, person } = await load("/page");
       await person.sees("Feedback");
       await page.waitForLoadState("networkidle");
@@ -271,7 +275,7 @@ for (const kind of kinds) {
         here,
         async () => {
           await using cleanUp = new AsyncDisposableStack();
-          const { open, service, profile } = await openHosted(kind, cleanUp);
+          const { open, service, profile } = await openHosted(kind, cleanUp, automatic);
           const { page, person } = await open(path);
           if (path === "/hidden") {
             await page.locator("#show").click();
@@ -305,7 +309,7 @@ for (const kind of kinds) {
 
     test("a page that shows a private part in spite of all gets no picture", here, async () => {
       await using cleanUp = new AsyncDisposableStack();
-      const { open, service } = await openHosted(kind, cleanUp);
+      const { open, service } = await openHosted(kind, cleanUp, automatic);
       const { page, person } = await open("/stubborn");
       await pointOn(page, person, 500, 300);
       await person.write("Look");
@@ -340,13 +344,13 @@ for (const kind of kinds) {
       assert.equal(others.length, 0);
       assert.deepEqual(
         entry?.attachments?.map(({ filename }) => filename),
-        ["picture-1.png", "picture-2.png"],
+        ["picture-1.png"],
       );
     });
 
     test("only pictures can be added, and the tool says so", here, async () => {
       await using cleanUp = new AsyncDisposableStack();
-      const { open, service } = await openHosted(kind, cleanUp);
+      const { open, service } = await openHosted(kind, cleanUp, automatic);
       service.takes.pictures = false;
       const { page, person } = await open("/page");
       await pointAt(page, person, "#save");

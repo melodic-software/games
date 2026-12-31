@@ -77,9 +77,13 @@ export function delivery(notice: string) {
           word("delivery.leftOut.more"),
         ];
       default:
-        return [notice, isKept ? word("delivery.picture") : word("delivery.notKept")];
+        return [notice, isKept ? aboutPictures() : word("delivery.notKept")];
     }
   }
+  const aboutPictures = (): string =>
+    view?.settings.now.screenshots === "automatic"
+      ? word("delivery.picture")
+      : word("delivery.pictureOnRequest");
   function isAtRisk(): boolean {
     const isUnsent = view && (view.unsent.length > 0 || waitingBatches(view.state).length > 0);
     return (drafts !== undefined && drafts.trouble() !== "") || (!isKept && isUnsent === true);

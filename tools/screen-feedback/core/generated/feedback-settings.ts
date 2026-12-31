@@ -27,6 +27,12 @@ type AltShiftC = "Alt+Shift+C";
 type AltShiftP = "Alt+Shift+P";
 type AltShiftK = "Alt+Shift+K";
 /**
+ * Automatic: with each comment. On request: only the ones you take.
+ */
+type Screenshots = Automatic | OnRequest;
+type Automatic = "automatic";
+type OnRequest = "on-request";
+/**
  * Of the main button. Opposite: across on the color wheel, marks too.
  */
 type MainColor = Page1 | Opposite1 | Own;
@@ -70,6 +76,7 @@ export interface FeedbackSettings {
   theme?: Theme;
   enter?: Enter;
   shortcut?: Shortcut;
+  screenshots?: Screenshots;
   mainColor?: MainColor;
   pageColor?: PageColor;
   border?: Border;

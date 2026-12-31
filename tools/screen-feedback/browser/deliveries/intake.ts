@@ -28,6 +28,7 @@ const sizeOf = (body: string): number => new TextEncoder().encode(body).length;
 interface Pictures {
   readonly attach: Attach;
   readonly parted: Parted;
+  readonly isAutomatic: () => boolean;
 }
 interface Entry {
   readonly id: string;
@@ -38,7 +39,7 @@ interface Entry {
 /** The service that writes each comment into an issue. It takes one for each request, so a failure repeats only that one. */
 export function intake(
   { endpoint, repository, target }: Intake,
-  { attach, parted }: Pictures,
+  { attach, parted, isAutomatic }: Pictures,
 ): Delivery {
   let bytesOnTheWay = 0;
 
@@ -111,8 +112,8 @@ export function intake(
       const signal = AbortSignal.timeout(patienceMilliseconds);
       const [item] = batch.items;
       if (picturesOf(item).length === 0) {
-        // Why: each snapshot has a picture, unless the page could not be drawn.
-        const hasLeftOut = snapshotsOf(item).length > 0;
+        // Why: each snapshot then has a picture, unless the page could not be drawn.
+        const hasLeftOut = isAutomatic() && snapshotsOf(item).length > 0;
         const arrival = await post(wordsIn(batch, hasLeftOut ? noPicture : []), signal);
         return arrival.is === "taken" ? { ...arrival, hasLeftOut } : arrival;
       }

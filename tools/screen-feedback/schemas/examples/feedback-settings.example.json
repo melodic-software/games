@@ -3,6 +3,7 @@
   "theme": "dark",
   "enter": "send",
   "shortcut": "Alt+Shift+K",
+  "screenshots": "on-request",
   "mainColor": "opposite",
   "pageColor": 60,
   "border": 100,

@@ -140,6 +140,7 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
   });
   const pictures = openPictures({
     takePicture: (withMarks) => session.takePicture({ root: host.root, withMarks }),
+    isAutomatic: () => (view?.settings.now ?? valuesAtStart).screenshots === "automatic",
     host: host.host,
     signal,
   });

@@ -103,6 +103,7 @@ async function openWindow(storage: Storage, name = "delivery") {
           return attached;
         },
         parted: partedIn(name),
+        isAutomatic: () => true,
       },
     ),
     onTheWay,
@@ -248,7 +249,7 @@ test("the service can name the time in seconds or as a date, also when it is onl
   const date = new Date(soon.replace(/\.\d+/, ""));
   const { send } = intake(
     { endpoint: "http://service/", repository: "example/app" },
-    { attach, parted: partedIn("times") },
+    { attach, parted: partedIn("times"), isAutomatic: () => true },
   );
   for (const [status, said, arrival] of [
     [429, "90", { is: "full", until: soon }],

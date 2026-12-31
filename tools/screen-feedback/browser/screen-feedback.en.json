@@ -85,6 +85,7 @@
   "delivery.refused": "Not taken: comment {$numbers}",
   "delivery.refused.more": "Change its words and send it again.",
   "delivery.picture": "With a picture of the page. Passwords and private parts are blank.",
+  "delivery.pictureOnRequest": "Pictures of the page only when you take one. Passwords and private parts are blank.",
   "delivery.leftOut": "Sent, but not all pictures: comment {$numbers}",
   "delivery.leftOut.more": "Three small pictures fit with one comment. Some services and some pages allow none.",
   "delivery.notKept": "This browser keeps nothing. What is not sent is lost when you close this page.",

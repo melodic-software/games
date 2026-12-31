@@ -7,6 +7,7 @@ import { addressHere } from "../surface/describe.ts";
 
 interface Given {
   readonly takePicture: (withMarks: boolean) => Promise<Blob>;
+  readonly isAutomatic: () => boolean;
   readonly host: HTMLElement;
   readonly signal: AbortSignal;
 }
@@ -20,7 +21,7 @@ interface Part {
   readonly mark?: Drawn | undefined;
 }
 export interface Pictures {
-  /** The snapshot itself is there at once, its pictures come after it. */
+  /** The snapshot itself is there at once. Its pictures come after it, unless the person wants to ask for each. */
   begin(mark?: Omit<FrameMark, "gesture" | "box">): {
     readonly snapshot: Snapshot;
     readonly files: ReadonlyMap<string, UnstoredFile>;
@@ -30,7 +31,7 @@ export interface Pictures {
 }
 
 /** Pictures of the window as the person sees it, and the parts of them that somebody asked for. */
-export function openPictures({ takePicture, host, signal }: Given): Pictures {
+export function openPictures({ takePicture, isAutomatic, host, signal }: Given): Pictures {
   const over = Promise.withResolvers<never>();
   over.promise.catch(() => undefined);
   signal.addEventListener("abort", () => over.reject(new Refused("no-picture", "")));
@@ -77,33 +78,41 @@ export function openPictures({ takePicture, host, signal }: Given): Pictures {
     }
   }
 
+  function takePages(mark: Drawn | undefined) {
+    const picture = takeNow(false);
+    const files = new Map<string, UnstoredFile>();
+    function file(name: string, part: Part): string {
+      const id = newId();
+      const content = picture.then((one) => draw(one, part));
+      // Why: whoever stores it hears of it, and that can be later.
+      content.catch(() => undefined);
+      files.set(id, { name, content });
+      return id;
+    }
+    const ids = {
+      "sf:unmarked": file("page.png", {}),
+      ...(mark && { "sf:marked": file("page-with-mark.png", { mark }) }),
+    };
+    void Promise.allSettled([...files.values()].map(({ content }) => content)).then(async () =>
+      (await picture.catch(() => undefined))?.image.close(),
+    );
+    return { ids, files };
+  }
+
   return {
     begin(mark) {
-      const picture = takeNow(false);
-      const files = new Map<string, UnstoredFile>();
-      function file(name: string, part: Part): string {
-        const id = newId();
-        const content = picture.then((one) => draw(one, part));
-        // Why: whoever stores it hears of it, and that can be later.
-        content.catch(() => undefined);
-        files.set(id, { name, content });
-        return id;
-      }
+      const { ids, files } = isAutomatic() ? takePages(mark) : { ids: {}, files: new Map() };
       const snapshot: Snapshot = {
         type: "TimeState",
         id: newId(),
         sourceDate: timeNow(),
-        "sf:unmarked": file("page.png", {}),
-        ...(mark && { "sf:marked": file("page-with-mark.png", { mark }) }),
+        ...ids,
         "sf:snapshot": {
           address: addressHere(),
           window: { width: innerWidth, height: innerHeight, pixelRatio: devicePixelRatio },
           ...(mark?.frame && { frame: { address: mark.mark.target.source, ...mark.frame } }),
         },
       };
-      void Promise.allSettled([...files.values()].map(({ content }) => content)).then(async () =>
-        (await picture.catch(() => undefined))?.image.close(),
-      );
       return { snapshot, files };
     },
     async take({ withMarks, area }) {

@@ -80,6 +80,21 @@
         }
       ]
     },
+    "screenshots": {
+      "title": "Screenshots",
+      "description": "Automatic: with each comment. On request: only the ones you take.",
+      "default": "automatic",
+      "oneOf": [
+        {
+          "const": "automatic",
+          "title": "Automatic"
+        },
+        {
+          "const": "on-request",
+          "title": "On request"
+        }
+      ]
+    },
     "mainColor": {
       "title": "Main color",
       "x-group": "Look",

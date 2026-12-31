@@ -34,7 +34,9 @@ const ownPictures = pictureLimits.most - 1;
 export function openHosted(tag: Tag, { isPointing, isAsked, address, wasPassword }: Wish): void {
   const { repository, target } = tag.intake;
   const place = placeOf(tag.intake);
-  const settings = openSettings(localSettings(tag.settings));
+  // Why: no agent asks for these pictures here, so the person decides on each, unless the page says otherwise.
+  const settings = openSettings(localSettings({ screenshots: "on-request", ...tag.settings }));
+  const isAutomatic = (): boolean => settings.now().now.screenshots === "automatic";
   onSettingsElsewhere(settings.readAgain);
 
   const goal = target === undefined ? repository : `${repository} #${target}`;
@@ -53,6 +55,7 @@ export function openHosted(tag: Tag, { isPointing, isAsked, address, wasPassword
         delivery: intake(tag.intake, {
           attach: attachFrom((id) => readFile(id, limits.fileBytes)),
           parted: partedIn(place),
+          isAutomatic,
         }),
         onTheWay: onTheWayIn(place, patienceMilliseconds),
         // Why: a browser that stores nothing refuses locks as well, and no other window has these comments.
