@@ -229,18 +229,10 @@ test("The keyboard walks a long menu, and sees the row it is on.", inBrowser, as
   assert.deepEqual(await onRow(), ["Place 60", true]);
   await page.keyboard.press("ArrowDown");
   assert.deepEqual(await onRow(), ["Place 1", true]);
-  // Home and End move the list, as the browser does, and leave the keyboard on its row.
   await page.keyboard.press("End");
-  await page.waitForFunction(() => {
-    const list = document.querySelector('[data-screen="test"]')?.shadowRoot?.querySelector(".menu");
-    return list && list.scrollTop + list.clientHeight >= list.scrollHeight - 1;
-  });
+  assert.deepEqual(await onRow(), ["Place 60", true]);
   await page.keyboard.press("Home");
-  await page.waitForFunction(
-    () =>
-      document.querySelector('[data-screen="test"]')?.shadowRoot?.querySelector(".menu")
-        ?.scrollTop === 0,
-  );
+  assert.deepEqual(await onRow(), ["Place 1", true]);
   await page.keyboard.press("Escape");
   await menu.waitFor({ state: "detached" });
   assert.equal(await key.evaluate((node) => node.matches(":focus")), true);

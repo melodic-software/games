@@ -107,11 +107,11 @@ export function openMenu(beside: HTMLElement, name: string, rows: readonly MenuR
   const node = make("div", { class: "menu sheet", role: "menu", "aria-label": name }, ...keys);
   node.addEventListener("keydown", (event) => {
     event.stopPropagation();
-    const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
-    const place = keys.indexOf(focusedIn(node) as HTMLButtonElement);
-    if (step) {
+    const row = keys.indexOf(focusedIn(node) as HTMLButtonElement);
+    const next = { ArrowDown: row + 1, ArrowUp: row - 1, Home: 0, End: -1 }[event.key];
+    if (next !== undefined) {
       event.preventDefault();
-      keys[(place + step + keys.length) % keys.length]?.focus();
+      keys[(next + keys.length) % keys.length]?.focus();
     } else if (event.key === "Escape" || event.key === "Tab") {
       event.preventDefault();
       goBack();
