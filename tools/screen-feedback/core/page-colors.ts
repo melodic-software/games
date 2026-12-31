@@ -37,10 +37,7 @@ const forText = 4.6;
 export const forShapes = 3.1;
 const steps = 14;
 
-export const oklchOf = (color: string): Oklch => ({
-  h: 0,
-  ...(oklch(color) as Oklch),
-});
+export const oklchOf = (color: string): Oklch => ({ h: 0, ...(oklch(color) as Oklch) });
 export const hexOf = (color: Oklch): string => formatHex(clampChroma(color, "oklch")) ?? white;
 export const contrast = wcagContrast;
 const isDark = (color: string): boolean => contrast(white, color) >= contrast(black, color);
@@ -80,12 +77,7 @@ export function mix(one: string, other: string, share: number): string {
   });
   const channel = (name: "r" | "g" | "b"): number =>
     (a?.[name] ?? 0) * (1 - share) + (b?.[name] ?? 0) * share;
-  return formatHex({
-    mode: "rgb",
-    r: channel("r"),
-    g: channel("g"),
-    b: channel("b"),
-  });
+  return formatHex({ mode: "rgb", r: channel("r"), g: channel("g"), b: channel("b") });
 }
 export function over(color: string, ground: string): string {
   const top = parse(color);

@@ -110,11 +110,7 @@ async function openLoopWith(
     tool,
     build,
     unsent,
-  }: {
-    readonly tool: string;
-    readonly build?: Build;
-    readonly unsent: readonly Reply[];
-  },
+  }: { readonly tool: string; readonly build?: Build; readonly unsent: readonly Reply[] },
 ): Promise<Loop> {
   const isWhole = build === undefined;
   const command = join(tool, "commands", "screen-feedback.ts");
@@ -141,12 +137,7 @@ async function openLoopWith(
     const { INIT_CWD: _own, ...env } = environmentWithoutScreen;
     const child = spawn(process.execPath, [command, ...words], {
       cwd: from,
-      env: {
-        ...env,
-        XDG_STATE_HOME: state,
-        XDG_CONFIG_HOME: config,
-        NODE_COMPILE_CACHE: compiled,
-      },
+      env: { ...env, XDG_STATE_HOME: state, XDG_CONFIG_HOME: config, NODE_COMPILE_CACHE: compiled },
       stdio: ["pipe", "pipe", "inherit"],
       timeout: commandMilliseconds,
     });

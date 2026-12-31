@@ -42,10 +42,7 @@ export function wordsField(desk: Desk<"useTool">, given: Given): WordsField {
       drafts.begin({ item: withWords(start(), words) });
     }
   }
-  const picture = pictureKey(desk, {
-    began: () => begin(""),
-    failed: (why) => box.tell(why),
-  });
+  const picture = pictureKey(desk, { began: () => begin(""), failed: (why) => box.tell(why) });
   const box = openWritingBox({
     screen,
     name,

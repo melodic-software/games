@@ -77,12 +77,7 @@ export function resolve(given: GivenBy): Settings {
       layer ? given[layer]?.[name] : rule.default;
     const from = lastOf(name, layers);
     const without = lastOf(name, ["repository"]);
-    return {
-      name,
-      now: saidBy(from),
-      from: from ?? "default",
-      without: saidBy(without),
-    };
+    return { name, now: saidBy(from), from: from ?? "default", without: saidBy(without) };
   });
   const each = (pick: (one: (typeof all)[number]) => unknown): unknown =>
     Object.fromEntries(all.map((one) => [one.name, pick(one)]));

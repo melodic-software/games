@@ -78,10 +78,7 @@ function changeSnapshots<Item extends Comment | Reply>(
           typeof one.state === "object"
             ? {
                 ...one,
-                state: {
-                  ...one.state,
-                  "sf:snapshot": change(one.state["sf:snapshot"], one.id),
-                },
+                state: { ...one.state, "sf:snapshot": change(one.state["sf:snapshot"], one.id) },
               }
             : one,
         ),
