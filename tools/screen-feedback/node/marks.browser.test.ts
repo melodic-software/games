@@ -45,26 +45,26 @@ async function lastSent(person: Person, ask: Loop["ask"]): Promise<Told> {
 }
 
 suite("marks", { concurrency: 4 }, () => {
-  test("each tool makes the same mark by mouse, touch, keys and clicks", inBrowser, async () => {
-    await using cleanUp = new AsyncDisposableStack();
-    const { page, person, ask } = await stageWith(cleanUp, cards);
-    const from = await middle(page, "#north");
-    const to = await middle(page, "#south");
-    const start = { x: Math.round(from.x) - 200, y: Math.round(from.y) };
-    const end = { x: start.x + 120, y: Math.round(to.y) };
-    const bend = { x: end.x, y: start.y };
-    const cases = [
-      { tool: "Point", about: /^a rectangle in #bays/, ways: [byKeys, byMouse, byTouch] },
-      { tool: "Ellipse", about: /^an ellipse in #bays/, ways: [byKeys, byMouse, byClicks] },
-      {
-        tool: "Arrow",
-        about: /^an arrow from #north, "\[North\]" to #south, "\[South\]"$/,
-        ways: [byMouse, byTouch, byKeys, byClicks],
-      },
-      { tool: "Pen", about: /^a drawing in #bays/, ways: [byMouse, byTouch, byKeys] },
-    ];
-    let before = await page.evaluate(() => ({ x: innerWidth / 2, y: innerHeight / 2 }));
-    for (const { tool, ways } of cases) {
+  for (const { tool, about, ways } of [
+    { tool: "Point", about: /^a rectangle in #bays/, ways: [byKeys, byMouse, byTouch] },
+    { tool: "Ellipse", about: /^an ellipse in #bays/, ways: [byKeys, byMouse, byClicks] },
+    {
+      tool: "Arrow",
+      about: /^an arrow from #north, "\[North\]" to #south, "\[South\]"$/,
+      ways: [byMouse, byTouch, byKeys, byClicks],
+    },
+    { tool: "Pen", about: /^a drawing in #bays/, ways: [byMouse, byTouch, byKeys] },
+  ]) {
+    const names = ways.map((way) => way.name.slice(2).toLowerCase()).join(", ");
+    test(`${tool} makes the same mark by ${names}`, inBrowser, async () => {
+      await using cleanUp = new AsyncDisposableStack();
+      const { page, person, ask } = await stageWith(cleanUp, cards);
+      const from = await middle(page, "#north");
+      const to = await middle(page, "#south");
+      const start = { x: Math.round(from.x) - 200, y: Math.round(from.y) };
+      const end = { x: start.x + 120, y: Math.round(to.y) };
+      const bend = { x: end.x, y: start.y };
+      let before = await page.evaluate(() => ({ x: innerWidth / 2, y: innerHeight / 2 }));
       for (const way of ways) {
         await useTool(page, person, tool);
         await way(page, [start, bend, end], before);
@@ -76,20 +76,17 @@ suite("marks", { concurrency: 4 }, () => {
         await page.keyboard.press("Escape");
         await person.isOff(tool);
       }
-    }
-    await person.press("Send all");
-    const [{ comments }] = (await ask({ word: "listen" })).batches;
-    const made: Told[] = [...comments];
-    for (const { about, ways } of cases) {
-      const [first, ...others] = made.splice(0, ways.length);
+      await person.press("Send all");
+      const [{ comments }] = (await ask({ word: "listen" })).batches;
+      const [first, ...others]: Told[] = comments;
       assert.ok(first);
       assert.match(first.about, about);
+      assert.equal(others.length, ways.length - 1);
       for (const other of others) {
         assert.deepEqual(withoutIds(other), withoutIds(first));
       }
-    }
-    assert.equal(made.length, 0);
-  });
+    });
+  }
 
   test("an agent that reads only the ids knows which arrow is which", inBrowser, async () => {
     await using cleanUp = new AsyncDisposableStack();
