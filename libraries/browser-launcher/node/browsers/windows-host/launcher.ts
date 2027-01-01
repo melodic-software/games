@@ -8,6 +8,7 @@ import { pipeline } from "node:stream";
 import { setTimeout as pause } from "node:timers/promises";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
+import type { Command } from "../../browser-adapter.ts";
 import { blockedBySandbox, Failure, missingHere } from "../../command-error.ts";
 
 const askedEveryMilliseconds = 50;
@@ -86,12 +87,15 @@ interface Script {
   readonly given: readonly string[];
 }
 
-export function startScript(
-  { powershell, home, folder }: Run,
-  { file, given }: Script,
-): ChildProcessWithoutNullStreams {
-  const words = ["-NoProfile", "-File", convertPath("-w", join(folder, file)), ...given];
-  return spawn(powershell, words, { cwd: home, detached: true, windowsHide: true });
+export const commandOf = ({ powershell, home, folder }: Run, { file, given }: Script): Command => ({
+  program: powershell,
+  given: ["-NoProfile", "-File", convertPath("-w", join(folder, file)), ...given],
+  cwd: home,
+});
+
+function startScript(run: Run, script: Script): ChildProcessWithoutNullStreams {
+  const { program, given, cwd } = commandOf(run, script);
+  return spawn(program, given, { cwd, detached: true, windowsHide: true });
 }
 
 /** The script on the Windows side that a browser lives and ends with. */

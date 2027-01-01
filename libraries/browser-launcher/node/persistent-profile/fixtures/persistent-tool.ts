@@ -15,8 +15,7 @@ export async function profileWithoutScreen(
   const forTests = ["--ozone-platform=headless", "--no-sandbox"];
   return {
     ...profile,
-    holdWindow: ({ url, words }, cleanUp) =>
-      profile.holdWindow({ url, words: [...words, ...forTests] }, cleanUp),
+    reachBrowser: (words, cleanUp) => profile.reachBrowser([...forTests, ...words], cleanUp),
   };
 }
 

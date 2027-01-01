@@ -187,26 +187,19 @@ test("in WSL a person gets a browser of Windows or a reason, never one of Linux"
   skip: noStandIn,
 }, () => {
   const { message, exitCode, started } = openInWslWithBrokenBrowsers();
-  assert.deepEqual(started, ["chrome.exe", "msedge.exe"]);
+  assert.deepEqual(started, ["chrome.exe"]);
   assert.equal(exitCode, 3);
-  assert.match(message, /Tried: Chrome on Windows, Edge on Windows\./);
+  assert.match(message, /Tried: Chrome on Windows\./);
   assert.match(message, /Chrome on Windows closed before it was ready\. It is broken/);
-  assert.match(message, /Edge on Windows closed before it was ready\. It is broken/);
   assert.match(message, /browsersForPerson/);
-});
-
-test("the settings say which browser comes first", { skip: noStandIn }, () => {
-  const { started } = openInWslWithBrokenBrowsers({
-    browsersForPerson: ["windows-edge", "windows-chrome"],
-  });
-  assert.deepEqual(started, ["msedge.exe", "chrome.exe"]);
 });
 
 test("a wrong setting is refused before anything starts", { skip: noStandIn }, () => {
   for (const [settings, reason] of [
-    [{ browsersForPerson: ["local-chromium"] }, /local-chromium.*windows-chrome, windows-edge\./],
+    [{ browsersForPerson: ["local-chromium"] }, /local-chromium.*Choose from: windows-chrome\./],
+    [{ browsersForPerson: ["windows-edge"] }, /windows-edge.*Choose from: windows-chrome\./],
     [{ browsersForPerson: [] }, /has to list browsers/],
-    [{ browsersForPerson: "windows-edge" }, /has to list browsers/],
+    [{ browsersForPerson: "windows-chrome" }, /has to list browsers/],
     [{ keepSignIns: "no" }, /true or false/],
     [{ browserUserDataDir: "browsers" }, /full path, such as "D:/],
     [{ browserUserDataDir: "/home/me/browsers" }, /full path, such as "D:/],

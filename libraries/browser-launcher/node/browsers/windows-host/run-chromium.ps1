@@ -18,6 +18,7 @@ function Get-BrowserWord {
     '--no-first-run'
     '--disable-component-update'
     '--disable-background-networking'
+    '--disable-sync'
     if ($Visible) { '--no-default-browser-check' } else { '--headless=new', '--mute-audio' }
     'about:blank'
 }

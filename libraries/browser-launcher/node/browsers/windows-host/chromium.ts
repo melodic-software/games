@@ -1,4 +1,3 @@
-import type { ChildProcessWithoutNullStreams } from "node:child_process";
 import { join, win32 } from "node:path";
 
 import { type Browser, chromium } from "playwright-core";
@@ -6,23 +5,23 @@ import { type Browser, chromium } from "playwright-core";
 import type {
   BrowserAdapter,
   BrowserForPerson,
-  HeldWindow,
+  Command,
   PersistentProfile,
 } from "../../browser-adapter.ts";
 import { findGraphicsCard } from "../../graphics-card.ts";
 import {
+  commandOf,
   convertPath,
   findWindows,
   openRelay,
   openRun,
   startOwner,
-  startScript,
   waitForAddress,
 } from "./launcher.ts";
 import { readProcessMegabytes } from "./process-memory.ts";
 
 const ownerScript = "run-chromium.ps1";
-const holderScript = "hold-window.ps1";
+const reachScript = "reach-browser.ps1";
 const startLimitSeconds = 20;
 
 interface Installed {
@@ -74,18 +73,23 @@ export function windowsChromium({ name, brand, file }: Installed): WindowsChromi
       parent ?? win32.join(findWindows().localFolder, "toolbox", "browser-user-data"),
       name,
     );
-    function holdWindow(
-      { url, words }: HeldWindow,
-      cleanUp: AsyncDisposableStack,
-    ): ChildProcessWithoutNullStreams {
-      const run = openRun([holderScript, "firefox/hidden-desktop.cs"], cleanUp);
-      const given = ["-File", file, "-Title", brand, "-Folder", folder, "-Url", url];
-      given.push("-Words", words.join(" "), ...(hiddenDesktop ? ["-Desktop", hiddenDesktop] : []));
-      return startScript(run, { file: holderScript, given });
+    function reachBrowser(words: readonly string[], cleanUp: AsyncDisposableStack): Command {
+      const run = openRun([reachScript, "firefox/hidden-desktop.cs"], cleanUp);
+      const given = [
+        "-File",
+        file,
+        "-Title",
+        brand,
+        "-Folder",
+        folder,
+        `-Words:${words.join(" ")}`,
+      ];
+      given.push(...(hiddenDesktop ? ["-Desktop", hiddenDesktop] : []));
+      return commandOf(run, { file: reachScript, given });
     }
     return {
       folder: convertPath("-u", folder),
-      holdWindow,
+      reachBrowser,
       reachPort: (port, cleanUp) => openRelay(openRun([], cleanUp), { browserPort: port }, cleanUp),
     };
   }

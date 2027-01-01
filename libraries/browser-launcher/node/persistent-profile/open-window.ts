@@ -1,5 +1,7 @@
+import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { once } from "node:events";
+import { fileURLToPath } from "node:url";
 
 import type { Browser, Page } from "playwright-core";
 
@@ -7,11 +9,13 @@ import type { PersistentProfile } from "../browser-adapter.ts";
 import { missingHere } from "../command-error.ts";
 import { connectToOwnPages } from "./own-pages.ts";
 
+const holderScript = fileURLToPath(import.meta.resolve("./hold-window.ts"));
 const attempts = 3;
 const words = [
   "--profile-directory=Toolbox",
   "--no-first-run",
   "--no-default-browser-check",
+  "--disable-sync",
   "--new-window",
 ];
 
@@ -30,13 +34,15 @@ export async function openPersistentWindow(
 }
 
 async function openWindow(
-  { holdWindow }: PersistentProfile,
+  { reachBrowser }: PersistentProfile,
   cleanUp: AsyncDisposableStack,
 ): Promise<Browser> {
   for (let attempt = 1; ; attempt += 1) {
     const url = `data:,${randomUUID()}`;
     const own = new AsyncDisposableStack();
-    const holder = holdWindow({ url, words }, own);
+    const { program, given, cwd } = reachBrowser([...words, url], own);
+    const all = [holderScript, url, program, ...given];
+    const holder = spawn(process.execPath, all, { cwd, detached: true, windowsHide: true });
     const ended = once(holder, "close");
     let complaint = "";
     holder.stderr.on("data", (text) => {

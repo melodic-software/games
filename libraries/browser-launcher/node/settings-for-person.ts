@@ -15,10 +15,7 @@ export interface SettingsForPerson {
   readonly keepSignIns: boolean;
 }
 
-const usual: SettingsForPerson = {
-  browsersForPerson: ["windows-chrome", "windows-edge"],
-  keepSignIns: true,
-};
+const usual: SettingsForPerson = { browsersForPerson: ["windows-chrome"], keepSignIns: true };
 
 function read(path: string): unknown {
   try {

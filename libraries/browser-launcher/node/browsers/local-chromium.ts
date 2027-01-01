@@ -1,4 +1,3 @@
-import { spawn } from "node:child_process";
 import { mkdtempSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { isAbsolute, join } from "node:path";
@@ -52,7 +51,7 @@ function stateFolder(): string {
   return isAbsolute(given) ? given : join(homedir(), ".local", "state");
 }
 
-const holder = fileURLToPath(import.meta.resolve("../persistent-profile/hold-window.ts"));
+const reachScript = fileURLToPath(import.meta.resolve("../persistent-profile/reach-browser.ts"));
 
 /** `parent` is a folder that the person chose for the profiles of all browsers. */
 export function persistentProfile(
@@ -61,10 +60,12 @@ export function persistentProfile(
   const folder = join(parent, name);
   return {
     folder,
-    holdWindow({ url, words }) {
-      const all = [...words, "--password-store=basic", drawInSoftware];
-      const given = [holder, installedChromium(), folder, url, ...all];
-      return spawn(process.execPath, given, { detached: true });
+    reachBrowser(words) {
+      const all = ["--password-store=basic", drawInSoftware, ...words];
+      return {
+        program: process.execPath,
+        given: [reachScript, installedChromium(), folder, ...all],
+      };
     },
     reachPort: (port) => Promise.resolve(Number(port)),
   };

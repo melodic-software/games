@@ -7,7 +7,7 @@
       "site": {
         "type": "string",
         "minLength": 1,
-        "description": "The name of the site, such as example.com. The names below it, such as accounts.example.com, go with it, and names above it stay: a sign-in at accounts.example.com can count for all of example.com. Windows stay open, and one more opens for a moment. Edge does not tell which sites it keeps, so it can only forget all."
+        "description": "The name of the site, such as example.com. The names below it, such as accounts.example.com, go with it, and names above it stay: a sign-in at accounts.example.com can count for all of example.com. Windows stay open, and one more opens for a moment."
       },
       "all": {
         "type": "boolean",

@@ -13,10 +13,7 @@ export const environmentWithoutWindows: NodeJS.ProcessEnv = {
   DISPLAY: ":none",
 };
 
-const releases = {
-  "a Linux desktop": "6.18.0-generic",
-  WSL: "6.18.0-microsoft-standard-WSL2",
-};
+const releases = { "a Linux desktop": "6.18.0-generic", WSL: "6.18.0-microsoft-standard-WSL2" };
 
 /** The beginning of a program that believes it runs there. Import the module that is tested after it, with import(). */
 export const pretendToBeOn = (computer: keyof typeof releases): string => `

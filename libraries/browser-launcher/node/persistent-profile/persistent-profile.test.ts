@@ -22,6 +22,7 @@ const browser = process.env["PERSISTENT_BROWSER"] ?? "local-chromium";
 const isLocal = browser === "local-chromium";
 const starts = Number(process.env["PERSISTENT_STARTS"] ?? 3);
 const patienceMs = 15_000;
+const accountWaitMs = Number(process.env["PERSISTENT_ACCOUNT_WAIT_MS"] ?? 0);
 
 const scratch = mkdtempSync(
   join(isLocal ? tmpdir() : findWindows().temporaryFolder, "persistent-"),
@@ -187,6 +188,19 @@ describe(`the persistent profile of ${browser}`, { skip: noBrowser }, () => {
     await untilEnded(profile);
   });
 
+  test("A window that the browser opened twice kept it running.", async () => {
+    const profile = await newProfile();
+    const twice: PersistentProfile = {
+      ...profile,
+      reachBrowser: (words, cleanUp) =>
+        profile.reachBrowser([...words, String(words.at(-1))], cleanUp),
+    };
+    const { context, end } = await open(twice);
+    assert.equal(context.pages().length, 1);
+    await end();
+    await untilEnded(profile);
+  });
+
   test("A damaged file kept the browser from starting.", async () => {
     const profile = await newProfile();
     const first = await open(profile);
@@ -209,6 +223,27 @@ describe(`the persistent profile of ${browser}`, { skip: noBrowser }, () => {
     }
   });
 
+  test("A browser signed its profile in to an account by itself, and synced it.", async () => {
+    const profile = await newProfile();
+    const { page, end } = await open(profile);
+    await signIn(page);
+    await page.goto("chrome://settings/people");
+    await pause(accountWaitMs);
+    const [status, accounts] = await page.evaluate(async () => {
+      const script = "chrome://resources/js/cr.js";
+      const { sendWithPromise } = await import(script);
+      return [
+        await sendWithPromise("SyncSetupGetSyncStatus"),
+        await sendWithPromise("SyncSetupGetStoredAccounts"),
+      ];
+    });
+    assert.equal(status.signedInUsername, "");
+    assert.equal(status.syncSystemEnabled, false);
+    assert.deepEqual(accounts, []);
+    await end();
+    await untilEnded(profile);
+  });
+
   test("one site is forgotten with the names below it, while a window is open", async () => {
     const profile = await newProfile();
     const { page, end } = await open(profile);
@@ -220,16 +255,11 @@ describe(`the persistent profile of ${browser}`, { skip: noBrowser }, () => {
     for (const one of [host, below, other]) {
       await signIn(page, one);
     }
-    const forgetting = forgetSite(profile, host);
-    if (browser === "windows-edge") {
-      await assert.rejects(forgetting, { exitCode: 3 });
-    } else {
-      await forgetting;
-      assert.deepEqual(
-        [await keptAt(page, host), await keptAt(page, below), await keptAt(page, other)],
-        [nothing, nothing, all],
-      );
-    }
+    await forgetSite(profile, host);
+    assert.deepEqual(
+      [await keptAt(page, host), await keptAt(page, below), await keptAt(page, other)],
+      [nothing, nothing, all],
+    );
     await end();
     await untilEnded(profile);
   });

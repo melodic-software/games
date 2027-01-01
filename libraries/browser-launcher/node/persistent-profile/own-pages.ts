@@ -28,6 +28,7 @@ export async function connectToOwnPages(
   const own = new Set<string>();
   const waiting = new Map<number, (answer: Message) => void>();
   const window = Promise.withResolvers<string>();
+  let shown: string | undefined;
   let lastId = 0;
 
   const send = (message: object): boolean => stdin.write(`${JSON.stringify(message)}\n`);
@@ -65,20 +66,27 @@ export async function connectToOwnPages(
     close: () => void stdin.end(),
   };
 
+  function noteTarget({ targetId, type, url: address, openerId = "" }: Target): void {
+    if (address === url) {
+      shown ??= targetId;
+      window.resolve(shown);
+      if (targetId !== shown) {
+        void ask("Target.closeTarget", { targetId });
+      }
+    }
+    if (type === "page" && own.has(openerId) && !own.has(targetId)) {
+      void take(targetId);
+    }
+  }
   function receive(message: Message): void {
-    const answered = waiting.get(message.id ?? 0);
-    if (answered) {
-      waiting.delete(message.id ?? 0);
-      answered(message);
+    const { id = 1, params } = message;
+    if (id <= 0) {
+      waiting.get(id)?.(message);
+      waiting.delete(id);
       return;
     }
-    const target = message.params?.targetInfo;
-    if (target?.url === url) {
-      window.resolve(target.targetId);
-    }
-    const isOpenedByOwn = target?.type === "page" && own.has(target.openerId ?? "");
-    if (isOpenedByOwn && !own.has(target.targetId)) {
-      void take(target.targetId);
+    if (params?.targetInfo) {
+      noteTarget(params.targetInfo);
     }
     transport.onmessage?.(message);
   }
@@ -91,7 +99,6 @@ export async function connectToOwnPages(
   }
 
   void receiveAll();
-  void ask("Target.setDiscoverTargets", { discover: true });
   await window.promise;
   return chromium.connectOverCDP(transport, { noDefaults: true });
 }

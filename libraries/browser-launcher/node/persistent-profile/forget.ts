@@ -14,8 +14,10 @@ const CLOSING_LIMIT_MS = 10_000;
 const ASKED_EVERY_MS = 50;
 const locks = ["SingletonLock", "lockfile"];
 
-async function closeWindows({ folder, reachPort }: PersistentProfile): Promise<boolean> {
-  await using cleanUp = new AsyncDisposableStack();
+async function findWindows(
+  { folder, reachPort }: PersistentProfile,
+  cleanUp: AsyncDisposableStack,
+): Promise<{ close(): Promise<Response> }[]> {
   try {
     const [port = "", path] = readFileSync(join(folder, "DevToolsActivePort"), "utf8").split("\n");
     const address = `http://127.0.0.1:${await reachPort(port, cleanUp)}/json`;
@@ -24,34 +26,35 @@ async function closeWindows({ folder, reachPort }: PersistentProfile): Promise<b
     const { webSocketDebuggerUrl } = (await (await ask("version")).json()) as {
       webSocketDebuggerUrl: string;
     };
-    if (!webSocketDebuggerUrl.endsWith(`${path}`)) {
-      return false;
-    }
-    for (const { id } of (await (await ask("list")).json()) as { id: string }[]) {
-      await ask(`close/${id}`);
-    }
-    return true;
+    const windows = (await (await ask("list")).json()) as { id: string }[];
+    return webSocketDebuggerUrl.endsWith(`${path}`)
+      ? windows.map(({ id }) => ({ close: () => ask(`close/${id}`) }))
+      : [];
   } catch {
-    return false;
+    return [];
   }
 }
 
 const isLocked = (folder: string): boolean =>
   locks.some((lock) => lstatSync(join(folder, lock), { throwIfNoEntry: false }));
 
+async function closeBrowser(profile: PersistentProfile): Promise<void> {
+  await using cleanUp = new AsyncDisposableStack();
+  const windows = await findWindows(profile, cleanUp);
+  void Promise.allSettled(windows.map((window) => window.close()));
+  const deadline = Date.now() + CLOSING_LIMIT_MS;
+  while (windows.length > 0 && isLocked(profile.folder)) {
+    if (Date.now() > deadline) {
+      throw new Failure(1, `A browser still uses ${profile.folder}. Close it, and try again.`);
+    }
+    await pause(ASKED_EVERY_MS);
+  }
+}
+
 /** Closes every window of the profile, and deletes all that the browser has kept there. */
 export async function forgetEverything(profile: PersistentProfile): Promise<void> {
-  const { folder } = profile;
-  if (await closeWindows(profile)) {
-    const deadline = Date.now() + CLOSING_LIMIT_MS;
-    while (isLocked(folder)) {
-      if (Date.now() > deadline) {
-        throw new Failure(1, `A browser still uses ${folder}. Close it, and try again.`);
-      }
-      await pause(ASKED_EVERY_MS);
-    }
-  }
-  await rm(folder, { recursive: true, force: true, maxRetries: 10 });
+  await closeBrowser(profile);
+  await rm(profile.folder, { recursive: true, force: true, maxRetries: 10 });
 }
 
 interface SiteGroup {

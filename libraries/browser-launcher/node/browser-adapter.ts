@@ -1,11 +1,9 @@
-import type { ChildProcessWithoutNullStreams } from "node:child_process";
-
 import type { Browser } from "playwright-core";
 
-export interface HeldWindow {
-  readonly url: string;
-  /** For the command line of the browser. */
-  readonly words: readonly string[];
+export interface Command {
+  readonly program: string;
+  readonly given: readonly string[];
+  readonly cwd?: string;
 }
 
 /** One profile that stays, for all programs that ask for it. */
@@ -13,15 +11,11 @@ export interface PersistentProfile {
   /** The user data directory, as this program reaches it. The browser makes it when it is not there. */
   readonly folder: string;
   /**
-   * Starts a process that opens the window, or has a browser that runs on this folder open it. The
-   * process passes on the messages of the Chrome DevTools Protocol, each in a line. When its input
-   * ends, it closes the window, and every target that it was told in a line "+<target>". It ends
-   * with 0 before the window is there where another try is no use, and says why on stderr.
+   * The command starts the browser with these words, or hands them to the one that runs on this
+   * folder. It then passes on the messages of the Chrome DevTools Protocol, each in a line, until its
+   * input ends. It ends with 0 before that where another try is no use, and says why on stderr.
    */
-  readonly holdWindow: (
-    window: HeldWindow,
-    cleanUp: AsyncDisposableStack,
-  ) => ChildProcessWithoutNullStreams;
+  readonly reachBrowser: (words: readonly string[], cleanUp: AsyncDisposableStack) => Command;
   /** The port of this computer behind which the port of the browser is. */
   readonly reachPort: (port: string, cleanUp: AsyncDisposableStack) => Promise<number>;
 }
