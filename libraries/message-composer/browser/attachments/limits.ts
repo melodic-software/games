@@ -10,6 +10,8 @@ export interface PictureLimits {
   readonly mostBytes: number;
   /** Longer pictures are made smaller. In pixels. */
   readonly longestSide: number;
-  /** Other kinds of file, such as `application/pdf`. They stay as they are, and count towards `most`. */
-  readonly otherFiles?: { readonly kinds: readonly string[]; readonly mostBytes: number };
+}
+export interface FileLimits {
+  readonly most: number;
+  readonly mostBytes: number;
 }

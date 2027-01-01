@@ -1,18 +1,8 @@
 {
   "$schema": "https://biomejs.dev/schemas/latest/schema.json",
   "root": true,
-  "vcs": {
-    "enabled": true,
-    "clientKind": "git",
-    "useIgnoreFile": true
-  },
-  "linter": {
-    "rules": {
-      "style": {
-        "useBlockStatements": "error"
-      }
-    }
-  },
+  "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
+  "linter": { "rules": { "style": { "useBlockStatements": "error" } } },
   "overrides": [
     {
       "includes": [
@@ -27,9 +17,15 @@
         "scripts/**"
       ],
       "linter": {
+        "rules": { "suspicious": { "noConsole": { "level": "error", "options": { "allow": [] } } } }
+      }
+    },
+    {
+      "includes": ["tools/screen-feedback/**"],
+      "linter": {
         "rules": {
           "suspicious": {
-            "noConsole": { "level": "error", "options": { "allow": [] } }
+            "noImportCycles": { "level": "error", "options": { "ignoreTypes": false } }
           }
         }
       }
@@ -45,8 +41,38 @@
               "options": {
                 "patterns": [
                   {
-                    "group": ["../**/{browser,commands,node}/**"],
+                    "group": ["../**/{browser,commands,node}/**", "#{browser,node}/**"],
                     "message": "Code in core/ runs anywhere, so it imports nothing from browser/, commands/ or node/. Move the shared part into core/, or let the caller pass in what only a browser or a computer has."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": [
+        "tools/screen-feedback/browser/**",
+        "!tools/screen-feedback/browser/slices/**",
+        "!tools/screen-feedback/browser/{keys,slices,driven,served,with-delivery,open-feedback}.ts"
+      ],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "@melodic-software/design-system": {
+                    "importNames": ["cap", "quietKey"],
+                    "message": "Take cap and quietKey from browser/keys.ts. There a key without a tooltip does not compile."
+                  }
+                },
+                "patterns": [
+                  {
+                    "group": ["**/slices/**"],
+                    "message": "Only the lists of slices and the ways into the tool import a slice, so that each can change or go alone. Take what a slice gives from the caller, or move the shared part beside slices/."
                   }
                 ]
               }
@@ -63,6 +89,12 @@
             "noRestrictedImports": {
               "level": "error",
               "options": {
+                "paths": {
+                  "@melodic-software/design-system": {
+                    "importNames": ["cap", "quietKey"],
+                    "message": "Take cap and quietKey from browser/keys.ts. There a key without a tooltip does not compile."
+                  }
+                },
                 "patterns": [
                   {
                     "group": ["../*/**", "!../../**", "**/slices/**"],

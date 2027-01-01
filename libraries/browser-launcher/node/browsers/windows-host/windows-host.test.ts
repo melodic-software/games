@@ -15,6 +15,8 @@ import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import test, { type TestContext } from "node:test";
 
+import { addressOnWindows } from "./launcher.ts";
+
 const folder = import.meta.dirname;
 const chromium = readFileSync(join(folder, "run-chromium.ps1"), "utf8");
 const shortcuts = readFileSync(join(folder, "restore-shortcuts.ps1"), "utf8");
@@ -25,7 +27,6 @@ test("Chromium uses its run's profile for launch and registry cleanup", () => {
   assert.match(chromium, /function Get-ProfileName[^}]*Split-Path \$RunFolder -Leaf/);
   assert.match(chromium, /"\$profilePrefix-\$safe"/);
   assert.match(chromium, /\$profileName\s*=\s*Get-ProfileName \$PSScriptRoot/);
-  assert.match(chromium, /--profile-directory=\$profileName/);
   assert.match(chromium, /PreferenceMACs\\\$profileName/);
 });
 
@@ -104,6 +105,29 @@ test("PowerShell parses both Windows host scripts", requiresPowerShell, () => {
     `),
   );
 });
+
+test(
+  "only a person's browser is visible, and each has a profile of its run",
+  requiresPowerShell,
+  () => {
+    const wordsWith = (mode: string): string[] =>
+      output(run(`${loadChromium()}\nGet-BrowserWord 'runs/capture-42-first' ${mode}`)).split(
+        /\r?\n/,
+      );
+    const forProgram = wordsWith("");
+    const forPerson = wordsWith("-Visible");
+    assert.ok(forProgram.includes("--headless=new"));
+    assert.ok(!forPerson.some((word) => /headless|mute/.test(word)));
+    for (const words of [forProgram, forPerson]) {
+      assert.ok(words.includes("--profile-directory=Agents-capture-42-first"));
+      assert.ok(
+        words.some((word) =>
+          /^--user-data-dir="runs[\\/]capture-42-first[\\/]profile"$/.test(word),
+        ),
+      );
+    }
+  },
+);
 
 test("the sanitized leaf keeps distinct registry names", requiresPowerShell, () => {
   const names = output(
@@ -342,4 +366,15 @@ test("overlapping Edge owners leave each other's marks alone", requiresPowerShel
     Restore-EdgeMark
   `);
   assert.deepEqual(removed.split(/\r?\n/), ["first", "second"]);
+});
+
+test("Windows finds a file of WSL, and a page stays where it is", {
+  skip: !(process.env.WSL_DISTRO_NAME && existsSync("/usr/bin/wslpath")) && "This is not WSL",
+}, () => {
+  const file = "file:///srv/a%20page%20%231.html?tab=2#top";
+  assert.match(
+    addressOnWindows(file),
+    /^file:\/\/wsl[^/]*\/[^/]+\/srv\/a%20page%20%231\.html\?tab=2#top$/,
+  );
+  assert.equal(addressOnWindows("http://localhost:5173/a#b"), "http://localhost:5173/a#b");
 });

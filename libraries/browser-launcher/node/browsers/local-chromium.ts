@@ -8,7 +8,7 @@ import { launchSwept } from "../temporary-folder.ts";
 
 export const name = "local-chromium";
 export const needsGraphicsCard = false;
-export const drawInSoftware = "--use-angle=swiftshader";
+export const drawInSoftware = ["--disable-gpu", "--use-angle=swiftshader"];
 export { findGraphicsCard };
 
 export function explainFailedStart(log: string): Failure {
@@ -39,7 +39,7 @@ export async function startLocalChromium(
       channel: "chromium",
       executablePath,
       ...options,
-      args: [...(options.args ?? []), drawInSoftware],
+      args: [...(options.args ?? []), ...drawInSoftware],
     },
     cleanUp,
   );

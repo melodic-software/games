@@ -5,6 +5,8 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import test from "node:test";
 
+import { environmentWithoutScreen } from "./without-screen.ts";
+
 const starts = {
   "beside other options": `startLocalChromium({ args: ["--mute-audio"] }, cleanUp)`,
   "in a window": "startWindowForPerson(cleanUp)",
@@ -24,7 +26,11 @@ for (const [how, start] of Object.entries(starts)) {
       mkdirSync(dirname(path), { recursive: true });
       writeFileSync(path, `#!/bin/sh\nprintf '%s\\n' "$@" > "${options}"\n`, { mode: 0o755 });
     }
-    const script = `import { findNewestChromium } from ${JSON.stringify(import.meta.resolve("./newest-chromium.ts"))};
+    const script = `import { syncBuiltinESMExports } from "node:module";
+import os from "node:os";
+os.release = () => "6.18.0-generic";
+syncBuiltinESMExports();
+import { findNewestChromium } from ${JSON.stringify(import.meta.resolve("./newest-chromium.ts"))};
 import { startWindowForPerson } from ${JSON.stringify(import.meta.resolve("./window-for-person.ts"))};
 import { startLocalChromium } from ${JSON.stringify(import.meta.resolve("./browsers/local-chromium.ts"))};
 if (!findNewestChromium()?.startsWith(${JSON.stringify(folder)})) {
@@ -34,11 +40,13 @@ await using cleanUp = new AsyncDisposableStack();
 await ${start}.catch(() => undefined);`;
     // https://github.com/microsoft/playwright/blob/v1.66.1/packages/playwright-core/src/server/registry/index.ts#L397-L400
     const { stderr } = spawnSync(process.execPath, ["--input-type=module", "--eval", script], {
-      env: { ...process.env, DISPLAY: ":none", PLAYWRIGHT_BROWSERS_PATH: folder },
+      env: { ...environmentWithoutScreen, DISPLAY: ":none", PLAYWRIGHT_BROWSERS_PATH: folder },
       encoding: "utf8",
     });
     assert.ok(existsSync(options), stderr);
     const given = readFileSync(options, "utf8").split("\n");
-    assert.ok(given.includes("--use-angle=swiftshader"), given.join(" "));
+    for (const option of ["--disable-gpu", "--use-angle=swiftshader"]) {
+      assert.ok(given.includes(option), given.join(" "));
+    }
   });
 }
