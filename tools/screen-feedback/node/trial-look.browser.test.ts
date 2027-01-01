@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { writeFileSync } from "node:fs";
 import { test } from "node:test";
 
 import type { Page } from "playwright-core";
@@ -516,12 +517,38 @@ for (const width of [1280, 390]) {
     await (await chooser).setFiles([{ name: "page.png", mimeType: "image/png", buffer }]);
     await person.seesKey("Open page.png");
     await shoot(page, `found-${width}-with-picture`);
+    await person.look((root) => {
+      const desk = root.querySelector<HTMLElement>(".desk");
+      const told: string[] = [];
+      Reflect.set(globalThis, "told", told);
+      if (desk) {
+        desk.toggleAttribute = (name: string, isOn?: boolean): boolean => {
+          if (name === "data-folded") {
+            const from = (new Error().stack ?? "").split("\n").slice(2, 8).join(" | ");
+            told.push(`${Math.round(performance.now())} ${name} ${isOn} ${from}`);
+          }
+          return Element.prototype.toggleAttribute.call(desk, name, isOn);
+        };
+      }
+      for (const type of ["pointerdown", "pointerup", "click"]) {
+        root.addEventListener(
+          type,
+          ({ target }) =>
+            told.push(
+              `${Math.round(performance.now())} ${type} ${(target as HTMLElement).ariaLabel ?? (target as HTMLElement).className}`,
+            ),
+          true,
+        );
+      }
+    });
     await person.press("Send now");
     await person.seesNoLonger("Send now");
     const [{ id }] = (await ask({ word: "listen" })).batches;
     await ask({ word: "ack", batch: id });
     await person.press("Settings");
     await shoot(page, `found-${width}-settings`);
+    const told = await person.look(() => Reflect.get(globalThis, "told"));
+    writeFileSync(`${folder}/told-${width}.json`, JSON.stringify(told, undefined, 1));
     await person.press("Clear history");
     await shoot(page, `found-${width}-question`);
     await page.keyboard.press("Escape");
