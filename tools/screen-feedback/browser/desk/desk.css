@@ -383,6 +383,7 @@
 .marks-keys {
   display: flex;
 }
+.behind-key:focus-visible,
 .said :focus-visible {
   outline-offset: calc(-0.1875 * var(--u));
 }
@@ -411,8 +412,12 @@
   margin-left: calc(-1 * var(--space-near));
 }
 [data-control][aria-disabled="true"] {
-  opacity: 0.5;
   cursor: default;
+}
+@media (forced-colors: none) {
+  [data-control][aria-disabled="true"] {
+    opacity: 0.5;
+  }
 }
 .extras:not(:has(> :not([hidden]))) {
   display: none;
@@ -588,8 +593,16 @@
 .sure[hidden] {
   display: none;
 }
-.foldable:has(> .behind-key:not([hidden])) > :not(.behind-key) {
+.foldable:has(> .behind-key:not([hidden])) > :not(.behind-key, .small-header) {
   display: none;
+}
+.suggested-values {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-near);
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .line.on-tool,
 .pin.on-tool {

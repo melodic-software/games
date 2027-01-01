@@ -3,11 +3,13 @@ import { join } from "node:path";
 import { settingsInUse } from "../../browser/settings-in-use.ts";
 import type { Slice } from "../../browser/slice.ts";
 import { patienceMinutes } from "../../core/agent-now.ts";
+import { exampleOfKinds } from "../../core/comment-kinds.ts";
 import { isLook, lookNames } from "../../core/look-rules.ts";
 import { allowedBy, allRules } from "../../core/settings.ts";
 import { allowedPlaces } from "../../core/window-placements.ts";
 import { folderInRepository, folderOfUser } from "../settings-files.ts";
 import { commandsWith } from "../slices.ts";
+import { waysIntoPage } from "./ways-into-a-page.ts";
 
 function linesOfSettings(slices: readonly Slice[]): string {
   const inUse = settingsInUse(slices);
@@ -30,9 +32,24 @@ const linesOfLook = lookNames
   .map((line) => `      ${line}`)
   .join("\n");
 
+const command = join(import.meta.dirname, "..", "..", "commands", "screen-feedback.ts");
+const exampleOfAnswer =
+  '{"batches":[{"id":"urn:uuid:...","comments":[{"comment":"c1","number":1,"text":"Wider","about":"#buy"}]}],"next":"..."}';
+
 export const helpWith = (
   slices: readonly Slice[],
 ): string => `A person points at a running page and says what is wrong; you answer, and they see it there.
+"screen-feedback" stands for: node ${command}
+
+The usual order: open, listen, ack, reply c1 in-progress "Reading the styles", change the page,
+reply c1 done, listen again. The person sees each step, and after ${patienceMinutes} minutes without one that you
+are not responding. When you show no progress and do not listen, they see that you are offline.
+Each answer is one line of JSON. "next" in it is the command that is useful now, ready to run.
+The session belongs to the working copy that you stand in; --store <folder> names another one.
+It ends one minute after its last page was closed.
+
+"listen" answers with what was sent, such as (shortened):
+  ${exampleOfAnswer}
 
   screen-feedback open <url or file> [--attach <browser>]
       Shows the page with the tool in a window for the person. The next page opens in the same tab.
@@ -67,8 +84,11 @@ export const helpWith = (
       Password, payment and one-time-code fields and [data-private] are blank. "noScreenshot" says why
       there is none. "files" are the attachments, each with its "path". "missingFiles" could not be
       kept: ask for one if you need it. "details" is what went before the comment: "breadcrumbs" are
-      the last actions, page errors and failed requests, "browser" is the browser. "leftOut" names
-      what is off or what the person removed. "rewordings" are words to put in place of others.
+      the last actions, page errors and failed requests, "browser" is the browser, and "pageState" the
+      state that the page itself handed over. "values" are values of the page that the person wants
+      changed. "leftOut" names what is off, what the person removed, and page errors and failed
+      requests when the page brings the tool along: only "open" hears those. "rewordings" are words
+      to put in place of others.
   screen-feedback settings [<name>]
       What can be set: the value now, who set it, what else is allowed, and mistakes in the files.
   screen-feedback set <name> [<value>] [--scope user|repository]
@@ -76,6 +96,7 @@ export const helpWith = (
       .screen-feedback/settings.json. An open window shows it at once. What the user has set wins
       over the repository. Without a value it is reset. The settings and their defaults:
 ${linesOfSettings(slices)}
+      What a comment can be: set commentKinds "${exampleOfKinds}"
       Where a window stands: set windows.panel.place left  (${allowedPlaces})
       The look begins with the theme, and these lie on top. "settings <name>" says what each can be:
 ${linesOfLook}
@@ -96,10 +117,6 @@ ${[...commandsWith(slices).values()].map(({ help }) => help).join("\n")}
   screen-feedback close
       Ends the session and its window. What was said stays.
 
-The usual order: open, listen, ack, reply c1 in-progress "Reading the styles", change the page,
-reply c1 done, listen again. The person sees each step, and after ${patienceMinutes} minutes without one that you
-are not responding. When you show no progress and do not listen, they see that you are offline.
-Each answer is one line of JSON. "next" in it is the command that is useful now, ready to run.
-The session belongs to the working copy that you stand in; --store <folder> names another one.
-It ends one minute after its last page was closed.
+${waysIntoPage}
+
 Exit codes: 0 done, 1 refused, 2 wrong request, 3 something is missing on this computer.`;

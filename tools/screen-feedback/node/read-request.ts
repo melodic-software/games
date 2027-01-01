@@ -2,6 +2,7 @@ import { resolve } from "node:path";
 import { parseArgs } from "node:util";
 
 import { slicesWithAgent } from "../browser/slices.ts";
+import { toolNamesIn } from "../browser/tools-in.ts";
 import type { Some } from "../core/annotation.ts";
 import { layers, readWritten } from "../core/settings.ts";
 import { callerFolder } from "./caller-folder.ts";
@@ -24,7 +25,7 @@ export function readArguments() {
         scope: { type: "string" },
         page: { type: "string" },
         output: { type: "string" },
-        picture: { type: "string" },
+        screenshot: { type: "string" },
         help: { type: "boolean", short: "h" },
       },
     });
@@ -188,5 +189,5 @@ export async function requestOf(
       `"${given[command.most]}" is too much for "${word}". Put words in quotes.`,
     );
   }
-  return command.parse(given, options);
+  return command.parse(given, options, { tools: toolNamesIn(slicesWithAgent) });
 }

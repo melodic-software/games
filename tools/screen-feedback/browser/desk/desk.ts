@@ -1,4 +1,5 @@
 import { newIdAlsoOnPlainHttp, newReply } from "../../core/annotation.ts";
+import type { CommentKinds } from "../../core/comment-kinds.ts";
 import { neighborsOf } from "../../core/comment-list.ts";
 import { originOf } from "../../core/compose.ts";
 import type { FrameMark, MovedMark, WriteCalls } from "../../core/contracts.ts";
@@ -13,15 +14,7 @@ import { scrollThatUncovers } from "../../core/uncover.ts";
 import type { DocumentSession, LeftBehind } from "../../core/wire.ts";
 import { openFileView } from "../file-view/file-view.ts";
 import { wordsForPerson } from "../refused-words.ts";
-import type {
-  CalloutsOnPage,
-  CommentKinds,
-  Desk,
-  Draft,
-  PanelSlice,
-  PictureKind,
-  View,
-} from "../slice.ts";
+import type { CalloutsOnPage, Desk, Draft, PanelSlice, PictureKind, View } from "../slice.ts";
 import { commentOnPage } from "../surface/describe.ts";
 import { lookAt, whereIs } from "../surface/look-at.ts";
 import type { Finder } from "../surface/resolve.ts";
@@ -44,6 +37,7 @@ interface Given
   extends Pick<
     Desk,
     | "screen"
+    | "page"
     | "toolsToMarkWith"
     | "pointAt"
     | "pageSeen"
@@ -67,6 +61,7 @@ interface Given
 export function openDesk({
   root,
   screen,
+  page,
   session,
   pictures,
   finder,
@@ -130,6 +125,7 @@ export function openDesk({
   let commentKinds: CommentKinds | undefined;
   const desk: Desk = {
     screen,
+    page,
     session,
     drafts,
     responses,
@@ -180,7 +176,7 @@ export function openDesk({
     panel: panel.node,
     nodeOfCallout,
     keepPlacement,
-    kindsNow: () => commentKinds,
+    kindsNow: () => commentKinds ?? view?.settings.commentKinds,
     neighborsOf: (opened) => neighborsOf([{ comments: listed }], opened),
   });
   const wayBack = openWayBack(root);
@@ -389,6 +385,7 @@ export function openDesk({
     focus: panel.focus,
     panel: panel.node,
     startPanelAt: panel.startAt,
+    foldForNow: panel.foldForNow,
     editor: editor.node,
     placeEditor: editor.place,
     unfold: panel.unfold,

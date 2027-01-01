@@ -38,7 +38,7 @@
 }
 .desk[data-small] > .foldable {
   flex: 0 1000 auto;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-near);
   min-height: calc(5 * var(--u));
 }
@@ -49,11 +49,21 @@
 .desk[data-small][data-folded] > .foldable {
   display: grid;
 }
-.desk[data-small] > .foldable > * {
-  grid-column: 1 / -1;
+.small-header {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-near);
+  min-width: 0;
 }
-.desk[data-small] > .foldable > .keys {
-  grid-area: 1 / 2;
+.small-header > .keys {
+  flex: none;
+}
+.foldable:has(> .behind-key:not([hidden])) > .small-header {
+  position: sticky;
+  top: calc(-1 * var(--ring));
+  z-index: 2;
+  background: var(--paint);
 }
 .desk[data-small="closed"] > .foldable:not(:has(.zone > .editor:not([hidden]))),
 .desk[data-small="closed"] > .foldable > :not(.zones),

@@ -7,6 +7,8 @@ import { files } from "./slices/files/files.ts";
 import { history } from "./slices/history/history.ts";
 import { layout } from "./slices/layout/layout.ts";
 import { marks } from "./slices/marks/marks.ts";
+import { pageLists } from "./slices/page-lists/page-lists.ts";
+import { pageValues } from "./slices/page-values/page-values.ts";
 import { pen } from "./slices/pen/pen.ts";
 import { aboutTool, aboutToolKey } from "./slices/point/about-tool.ts";
 import { point } from "./slices/point/point.ts";
@@ -33,16 +35,15 @@ export const slicesWith = (
   pen,
   wholePage,
   marks,
+  pageValues,
+  pageLists,
   themes,
   settings([themesKey, layout, copy, aboutToolKey, undo, ...inMenu]),
   aboutTool,
   comments([thread, send]),
   files,
-];
-
-export const slicesWithAgent: readonly Slice[] = [
-  ...slicesWith(presence, history),
-  version,
   request,
   callouts,
 ];
+
+export const slicesWithAgent: readonly Slice[] = [version, ...slicesWith(presence, history)];

@@ -1,6 +1,10 @@
 import { make, say } from "@melodic-software/design-system";
 
+import { gap } from "../core/docking.ts";
+import { freeCorner } from "../core/free-corner.ts";
 import { resolve } from "../core/settings.ts";
+import type { Box } from "../core/shapes.ts";
+import { handedOver } from "./adapters/handed-over.ts";
 import { openHost } from "./desk/host.ts";
 import { buildWall, isStanding, openDoor } from "./desk/wall.ts";
 import type { openHosted } from "./hosted.ts";
@@ -19,6 +23,7 @@ type Tool = { readonly openHosted: typeof openHosted };
 interface Asked {
   readonly isPointing?: boolean;
   readonly isAsked?: boolean;
+  readonly isUnfolded?: boolean;
   readonly opening?: Opening;
 }
 
@@ -39,7 +44,10 @@ function launch(tag: Tag, url: string, wasPassword: WasPassword): void {
     word("panel.title"),
   );
   const trouble = make("p", { role: "status" });
-  host.root.append(make("div", { class: "launcher" }, trouble, key));
+  const around = make("div", { class: "launcher" }, trouble, key);
+  let clear: Box | undefined;
+  const adapterNow = handedOver(connect);
+  host.root.append(around);
   buildWall({
     door,
     host: host.host,
@@ -51,6 +59,26 @@ function launch(tag: Tag, url: string, wasPassword: WasPassword): void {
     letsGo: () => false,
     signal,
   });
+  function stand(): void {
+    const { innerWidth: width, innerHeight: height } = globalThis;
+    const size = { width: key.offsetWidth + gap, height: key.offsetHeight + gap };
+    const start = host.host.matches(":dir(rtl)") ? "bottom-left" : "bottom-right";
+    around.dataset.corner = freeCorner(start, clear, { size, room: { width, height } });
+  }
+  function connect(): void {
+    try {
+      adapterNow()?.connected?.({
+        open: () => void open({ isUnfolded: true }),
+        close: () => undefined,
+        keepClear(box) {
+          clear = box;
+          stand();
+        },
+      });
+    } catch (error) {
+      reportError(error);
+    }
+  }
   let tries = 0;
   let isLoading = false;
   let wish: Asked = {};
@@ -79,9 +107,10 @@ function launch(tag: Tag, url: string, wasPassword: WasPassword): void {
       const tool: Tool = await import(`${url}${again}`);
       key.blur();
       over.abort();
-      const { isPointing = false, opening } = wish;
+      const { isPointing = false, isUnfolded = false, opening } = wish;
       tool.openHosted(tag, {
         isPointing,
+        isUnfolded,
         isAsked: wish.isAsked === true,
         url,
         wasPassword,
@@ -107,15 +136,21 @@ function launch(tag: Tag, url: string, wasPassword: WasPassword): void {
       launch(tag, url, wasPassword);
     }
   }
+  function enter(): void {
+    host.open();
+    stand();
+    connect();
+  }
   async function openIfAnyWaits(): Promise<void> {
-    if (await doesAnyWait(storageNameOf(tag.intake)).catch(() => false)) {
+    const hasFiles = Object.keys(tag.files).length > 0;
+    if (hasFiles || (await doesAnyWait(storageNameOf(tag.intake)).catch(() => false))) {
       await open({ isAsked: false });
     }
   }
   if (document.readyState === "loading") {
-    addEventListener("DOMContentLoaded", host.open, { once: true, signal });
+    addEventListener("DOMContentLoaded", enter, { once: true, signal });
   } else {
-    host.open();
+    enter();
   }
   if (document.readyState === "complete") {
     void openIfAnyWaits();

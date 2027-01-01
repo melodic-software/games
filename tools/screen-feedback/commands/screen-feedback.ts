@@ -49,7 +49,11 @@ async function run(store: Store, request: Request): Promise<Response> {
   const elsewhere = await openSessions();
   return {
     exitCode: exitCodes.refused,
-    answer: { refused: "No session is open here. Open a page first.", openElsewhere: elsewhere },
+    answer: {
+      refused:
+        "No session is open here. Open a page first, or load one that brings the tool along: --help says how.",
+      openElsewhere: elsewhere,
+    },
   };
 }
 

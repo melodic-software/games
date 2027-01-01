@@ -5,10 +5,6 @@
   "linter": { "rules": { "style": { "useBlockStatements": "error" } } },
   "overrides": [
     {
-      "includes": ["**/generated/**"],
-      "formatter": { "enabled": false }
-    },
-    {
       "includes": [
         "{libraries,tools}/*/{browser,core,threejs}/**",
         "libraries/*/node/**",
@@ -59,7 +55,7 @@
       "includes": [
         "tools/screen-feedback/browser/**",
         "!tools/screen-feedback/browser/slices/**",
-        "!tools/screen-feedback/browser/{keys,slices,driven,served,with-delivery,open-feedback}.ts"
+        "!tools/screen-feedback/browser/{keys,slices,driven,served,with-delivery,open-feedback,files-of-author}.ts"
       ],
       "linter": {
         "rules": {
@@ -79,6 +75,27 @@
                     "message": "Only the lists of slices and the ways into the tool import a slice, so that each can change or go alone. Take what a slice gives from the caller, or move the shared part beside slices/."
                   }
                 ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": [
+        "tools/repository-checks/checks/**",
+        "tools/repository-checks/{imports,schema-types}.ts",
+        "!**/*.test.ts"
+      ],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "node:path": "On Windows it returns backslashes, and the file list of Git has none. Import from node:path/posix."
+                }
               }
             }
           }

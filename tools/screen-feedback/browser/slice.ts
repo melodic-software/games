@@ -1,6 +1,7 @@
 import type { IconName, OwnIcon } from "@melodic-software/design-system";
 import type { FileLimits, PictureLimits } from "@melodic-software/message-composer";
 
+import type { CommentKinds } from "../core/comment-kinds.ts";
 import type { Mark } from "../core/compose.ts";
 import type {
   MovedMark,
@@ -24,6 +25,7 @@ import type { Box } from "../core/shapes.ts";
 import type { Stroke } from "../core/sides.ts";
 import type { PageSeen } from "../core/theme-colors.ts";
 import type { DocumentSession, UnstoredFile } from "../core/wire.ts";
+import type { AdapterHere } from "./adapters/hear-adapter.ts";
 import type { Files } from "./desk/files.ts";
 import type { Mark as MarkOnPage } from "./surface/draw-marks.ts";
 
@@ -97,13 +99,17 @@ interface PanelCalls
   extends ViewCalls,
     RecordCalls,
     Pick<DocumentSession, "used" | "keep" | "drop"> {}
-export type CommentKinds = Readonly<Record<string, string>>;
 export interface Pointed extends WrittenPlace {
   readonly label?: string;
 }
+type PageHere = Omit<
+  AdapterHere,
+  "pause" | "objects" | "readState" | "screenshot" | "onChange" | "connect"
+>;
 export interface Desk<Call extends keyof PanelCalls = keyof PanelCalls> {
   readonly screen: { wear(url: string): void };
   readonly session: Pick<PanelCalls, Call>;
+  readonly page: PageHere;
   readonly drafts: Drafts;
   readonly responses: ResponsesHere;
   areWordsAtRisk(): boolean;
@@ -139,7 +145,7 @@ interface Shown {
   show(view: View): void;
 }
 export interface PanelPart extends Shown {
-  readonly place: "header" | "front" | "tools" | "first" | "body" | "footer";
+  readonly place: "header" | "front" | "tools" | "title" | "first" | "body" | "footer";
   readonly tools?: readonly Tool["name"][];
   prefer?(tools: readonly Tool["name"][]): void;
 }
@@ -155,6 +161,7 @@ export interface PanelWindow extends Shown {
   readonly share?: number;
   readonly atHead?: readonly HTMLElement[];
   readonly head?: { readonly handle: HTMLElement; readonly keys: HTMLElement };
+  isOffered?(): boolean;
   count?(): number;
   opened?(): void;
 }

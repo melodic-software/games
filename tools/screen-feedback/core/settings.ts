@@ -1,5 +1,12 @@
 import schema from "../schemas/feedback-settings.schema.json" with { type: "json" };
 import { isAllowed, saysAllowed } from "./allowed.ts";
+import {
+  type CommentKinds,
+  kindsIn,
+  mistakeInKinds,
+  nameOfKinds,
+  readKinds,
+} from "./comment-kinds.ts";
 import { controlIn, namedControls, rulesOfControls, withControl } from "./control-rules.ts";
 import type { ControlValues } from "./controls.ts";
 import type { FeedbackSettings } from "./generated/feedback-settings.ts";
@@ -31,7 +38,9 @@ import { readAs } from "./written-value.ts";
 
 export type { Given };
 
-type OwnValues = Required<Omit<OnlyNamed<FeedbackSettings>, "$schema" | "controls" | "windows">>;
+type OwnValues = Required<
+  Omit<OnlyNamed<FeedbackSettings>, "$schema" | "commentKinds" | "controls" | "windows">
+>;
 export type Values = Readonly<OwnValues & ControlValues>;
 export type SettingName = keyof Values;
 
@@ -56,6 +65,7 @@ export interface Settings {
   readonly themes: readonly ThemeOnShelf[];
   readonly windows: Placements;
   readonly windowsOfUser: readonly string[];
+  readonly commentKinds?: CommentKinds;
 }
 
 type Named = Pick<Theme, "name">;
@@ -64,6 +74,7 @@ const {
   $schema: _forEditors,
   controls: _states,
   windows: _placements,
+  commentKinds: _kinds,
   ...ofTool
 } = schema.properties;
 const rules: Readonly<Record<SettingName, Rule>> = {
@@ -124,9 +135,12 @@ export function mistakeIn(
   if (windowIn(name)) {
     return mistakeInPlacement(name, value);
   }
+  if (name === nameOfKinds) {
+    return mistakeInKinds(value);
+  }
   return isKnown(name)
     ? mistakeUnder(rules[name], { name, value, shelf })
-    : `There is no setting "${name}". There are: ${Object.keys(rules).join(", ")}.`;
+    : `There is no setting "${name}". There are: ${Object.keys(rules).join(", ")}, ${nameOfKinds}.`;
 }
 
 export const mistakeInLook = (name: string, value: unknown): string | undefined =>
@@ -201,14 +215,31 @@ export function resolve({ given, themes }: Said): Settings {
     ) as unknown;
   const said = ({ says }: Level, name: string): unknown => says[name];
   const withoutUser = levels.filter(({ from }) => from !== "user");
+  const ofLayers = layers.map((layer) => given[layer]);
+  const commentKinds = kindsIn(ofLayers);
   return {
+    ...(commentKinds && { commentKinds }),
     now: each(levels, said) as Values,
     from: each(levels, ({ from }) => from) as Settings["from"],
     without: each(withoutUser, said) as Values,
     themes: shelf,
-    windows: placementsIn(layers.map((layer) => given[layer])),
+    windows: placementsIn(ofLayers),
     windowsOfUser: windowsNamedIn(given.user),
   };
+}
+
+export function withSetting(settings: Settings, name: string, value: unknown): Settings {
+  const { now, from, windows, themes } = settings;
+  if (value === undefined || name === "theme" || mistakeIn(name, value, themes) !== undefined) {
+    return settings;
+  }
+  const window = windowIn(name);
+  if (window !== undefined) {
+    return { ...settings, windows: placementsIn([withPlacement({ windows }, window, value)]) };
+  }
+  return isKnown(name)
+    ? { ...settings, now: { ...now, [name]: value }, from: { ...from, [name]: "user" } }
+    : settings;
 }
 
 export const valuesAtStart: Values = resolve({ given: {}, themes: [] }).now;
@@ -219,7 +250,9 @@ export const differing = (now: Look): LookValues =>
   );
 
 export const readWritten = (name: string, text: string): { name: string; value: unknown } =>
-  readPlacement(name, text) ?? {
-    name,
-    value: readAs(isKnown(name) ? rules[name] : undefined, text),
-  };
+  name === nameOfKinds
+    ? { name, value: readKinds(text) }
+    : (readPlacement(name, text) ?? {
+        name,
+        value: readAs(isKnown(name) ? rules[name] : undefined, text),
+      });

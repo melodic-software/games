@@ -13,6 +13,7 @@ import { isResponseWorthSending } from "./response.ts";
 import { isRewording, rewordingsOf } from "./rewording.ts";
 import { readSelectors } from "./selectors.ts";
 import { textOf } from "./text.ts";
+import { valueChangesOf } from "./value-changes.ts";
 
 export interface Mark {
   readonly target: Target & { readonly state?: Snapshot };
@@ -31,7 +32,7 @@ export const originOf = ({ body }: Pick<Comment, "body">, target: Target): Origi
 const hasWords = (item: Comment | Reply): boolean =>
   textOf(item).trim() !== "" || rewordingsOf(item).length > 0;
 export const saysSomething = (item: Comment | Reply): boolean =>
-  hasWords(item) || attachmentsOf(item).length > 0;
+  hasWords(item) || attachmentsOf(item).length > 0 || valueChangesOf(item).length > 0;
 
 function isDrawn(comment: Comment): boolean {
   const shapes = comment.target.map(({ selector }) => readSelectors(selector).shape);

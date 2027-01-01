@@ -1,4 +1,4 @@
-import { type ControlValues, stateOfControl } from "../core/controls.ts";
+import { type ControlValues, isControl, stateOfControl } from "../core/controls.ts";
 import { word } from "./strings.ts";
 
 export const isUsable = (now: ControlValues, name: string): boolean =>
@@ -8,18 +8,29 @@ export const isHidden = (now: ControlValues, name: string): boolean =>
 export const isAway = (node: HTMLElement): boolean => node.style.display === "none";
 
 export function asControl<One extends HTMLElement>(name: string, node: One): One {
-  node.dataset.control = name;
+  if (isControl(name)) {
+    node.dataset.control = name;
+  }
   return node;
 }
+
+const helpBefore = new WeakMap<
+  HTMLElement,
+  { readonly usual: string; readonly whileOff: string }
+>();
+const asSentence = (words: string): string =>
+  words === "" || /[.!?]$/.test(words) ? words : `${words}.`;
 
 function setOff(key: HTMLElement, isOff: boolean): void {
   if (!(isOff || key.ariaDisabled)) {
     return;
   }
-  const reason = word("controls.off");
   const help = key.title || (key.ariaDescription ?? "");
-  const usual = help.replace(reason, "").trim();
-  const next = isOff ? `${usual} ${reason}`.trim() : usual;
+  const before = helpBefore.get(key);
+  const usual = before?.whileOff === help ? before.usual : help;
+  const whileOff = `${asSentence(usual)} ${word("controls.off")}`.trim();
+  helpBefore.set(key, { usual, whileOff });
+  const next = isOff ? whileOff : usual;
   if (next !== help) {
     key.title = next;
   }

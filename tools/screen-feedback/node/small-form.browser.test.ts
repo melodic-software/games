@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { suite, test } from "node:test";
 
-import { longestDoubleTapMilliseconds } from "../browser/second-tap.ts";
-import { asked, atRow, commentOnRow, request } from "./fixtures/asked.ts";
+import { asked, atRow, commentOnRow, request, responsesTo } from "./fixtures/asked.ts";
 import { inBrowser, type Stage } from "./fixtures/callouts.ts";
+import { valueAtLast } from "./fixtures/value-at-last.ts";
 
 type Person = Pick<Stage, "person">;
 
@@ -69,7 +69,6 @@ suite("the panel while a request is open", { concurrency: 3 }, () => {
     assert.deepEqual(await unseen(stage, ["Sent. Thank you.", "Withdraw my answers"]), []);
     await person.seesNoKey("Send all");
 
-    await page.waitForTimeout(longestDoubleTapMilliseconds);
     await person.pressSlowly("Details");
     assert.deepEqual(await unseen(stage, ["The new start screen", "Ask a question"]), []);
     await person.seesNoKey("Skip");
@@ -141,5 +140,161 @@ suite("the panel while a request is open", { concurrency: 3 }, () => {
     const stage = await asked(cleanUp, "approve", atRow);
     await commentOnRow(stage, "Too dark");
     assert.deepEqual(await unseen(stage, ["Is it good", "Approve", "Comment", "Send"]), []);
+  });
+
+  test("it says that a comment is not sent, and leads to it", inBrowser, async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const stage = await asked(cleanUp, "approve", atRow);
+    const { person, page } = stage;
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await person.seesNoKey("Not sent yet: 0");
+    await commentOnRow(stage, "Too dark");
+    await person.pressSlowly("Add");
+    await person.seesNoKey("Send now");
+    await person.seesKey("Not sent yet: 1");
+    const small = await boxes(stage);
+    assert.ok(small.panel.height < 190, `${small.panel.height} pixels high`);
+    await person.seesNoKey("Send all");
+    assert.deepEqual(await unseen(stage, ["Not sent yet: 1", "Send", "Approve"]), []);
+    await person.pressSlowly("Not sent yet: 1");
+    await person.seesKey("Send now");
+    assert.equal(await person.words("Comment"), "Too dark");
+    assert.deepEqual(await unseen(stage, ["Approve"]), []);
+  });
+
+  for (const size of [
+    { width: 1280, height: 800 },
+    { width: 390, height: 844 },
+  ]) {
+    test(
+      `at ${size.width} px each window leaves its key and the way back in view`,
+      inBrowser,
+      async () => {
+        await using cleanUp = new AsyncDisposableStack();
+        const stage = await asked(cleanUp, "approve", atRow, size);
+        const { person, page } = stage;
+        await page.emulateMedia({ reducedMotion: "no-preference" });
+        await person.pressSlowly("Details");
+        for (const [name, part] of [
+          ["Settings", "Tool lock"],
+          ["Themes", "Edit look"],
+        ] as const) {
+          await person.pressSlowly(name);
+          await person.sees(part);
+          assert.deepEqual(await unseen(stage, ["Settings", "Themes", "Details"]), [], name);
+          assert.equal(await person.focused(), name);
+          await page.keyboard.press("Escape");
+          await person.seesNoLonger(part);
+          await person.sees("Ask a question");
+          await person.pressSlowly(name);
+          await person.sees(part);
+          await person.pressSlowly("Details");
+          await person.seesNoLonger(part);
+          await person.pressSlowly("Details");
+          await person.sees("Ask a question");
+        }
+      },
+    );
+  }
+
+  test("after Close by key, the first press shows the answers again", inBrowser, async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const { person, page } = await asked(cleanUp, "approve", atRow);
+    const thanks = "Sent. Thank you.";
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await person.pressSlowly("Approve");
+    await person.pressSlowly("Send");
+    await person.sees(thanks);
+    await person.pressByKeyboard("Close");
+    await person.seesNoLonger(thanks);
+    await person.seesKey("Show my answers");
+    await page.waitForTimeout(600);
+    await person.pressSlowly("Show my answers");
+    const shown = (): Promise<boolean> =>
+      person.look((root) => root.querySelector(".desk")?.hasAttribute("data-small") === true);
+    assert.equal(await valueAtLast(shown, true), true, "the answers stand there again");
+  });
+
+  test("what was sent is put away, found again, and back with a reply", inBrowser, async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const stage = await asked(cleanUp, "approve", atRow);
+    const { person, page, ask } = stage;
+    const thanks = "Sent. Thank you.";
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await person.pressSlowly("Approve");
+    await person.pressSlowly("Send");
+    await person.sees(thanks);
+    await person.pressSlowly("Close");
+    await person.seesNoLonger(thanks);
+    await person.seesKey("Fold");
+    const isSmall = (root: ShadowRoot) => root.querySelector(".desk")?.hasAttribute("data-small");
+    assert.equal(await person.look(isSmall), false);
+
+    await page.reload();
+    await person.seesKey("Show my answers");
+    await person.seesNoLonger(thanks);
+    await person.pressSlowly("Show my answers");
+    await person.sees(thanks);
+    await person.pressSlowly("Close");
+    await person.seesNoLonger(thanks);
+
+    const answers = [{ question: "sign-off", answer: "approve" }];
+    assert.deepEqual(await responsesTo(stage), [
+      { request: "start-screen-2", isFinished: true, answers },
+    ]);
+    const text = "It goes out today";
+    await ask({ word: "reply", replies: [{ comment: "start-screen-2", status: "done", text }] });
+    await person.sees(text);
+    await person.sees(thanks);
+  });
+
+  test("the details keep their width and the place of their title", inBrowser, async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const stage = await asked(cleanUp, "approve", atRow);
+    const { person } = stage;
+    await commentOnRow(stage, "Too dark");
+    await person.press("Add");
+    await person.press("Details");
+    const placesOf = (...selectors: string[]) =>
+      person.look(
+        (root, all) =>
+          all.map((one) => {
+            const { left, right, top, height } =
+              root.querySelector(one)?.getBoundingClientRect() ?? new DOMRect();
+            return { left, right, middle: top + height / 2 };
+          }),
+        selectors,
+      );
+    const [details, filters] = await placesOf(".request-rest", ".filters");
+    assert.ok(Math.abs(Number(details?.right) - Number(filters?.right)) < 1, "one right edge");
+    await person.press("Not sent yet: 1");
+    await person.seesKey("Send now");
+    const [title, name, keys] = await placesOf(".request-title", ".request-name", ".desk .keys");
+    assert.equal(name?.left, title?.left);
+    assert.ok(Math.abs(Number(name?.middle) - Number(keys?.middle)) < 4, "one row");
+  });
+
+  test("Details never comes to the place of a key that was pressed", inBrowser, async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const stage = await asked(cleanUp, "choose");
+    const { person, ask } = stage;
+    const details = async () => (await boxes(stage)).keys.at(-1);
+    await person.press("Cards");
+    await person.press("Next");
+    await person.press("Keep 12 px");
+    const before = await details();
+    await person.press("Next");
+    await person.sees("Check before you send");
+    assert.deepEqual(await details(), before);
+    await person.press("Send 2 answers");
+    await person.sees("Sent. Thank you.");
+    assert.deepEqual(await details(), before);
+
+    await ask({ word: "request", request: request("approve", atRow) });
+    await person.press("Approve");
+    const beforeSending = await details();
+    await person.press("Send");
+    await person.sees("Sent. Thank you.");
+    assert.deepEqual(await details(), beforeSending);
   });
 });

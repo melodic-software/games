@@ -3,8 +3,9 @@ import type { FileLimits, PictureLimits } from "@melodic-software/message-compos
 
 import { hasBody, isResponse } from "../core/annotation.ts";
 import type { MovedMark, Places, Push } from "../core/contracts.ts";
-import { type DetailName, type Details, detailNames, detailsFor } from "../core/details.ts";
+import { type Details, detailsFor, namesOfRecorded, type RecordedName } from "../core/details.ts";
 import { type FramesAround, outermost } from "../core/frames.ts";
+import type { Corner } from "../core/free-corner.ts";
 import type { Comment } from "../core/generated/feedback-log.ts";
 import type { PageStyle } from "../core/page-colors.ts";
 import { knownComments } from "../core/query.ts";
@@ -35,6 +36,7 @@ import { latestOnly } from "./latest-only.ts";
 import { frameOfEditor, frameTo, isIn, markAsked, marksIn } from "./marks-here.ts";
 import { noOwnThings, type OwnThings, openOwnThings } from "./own-things.ts";
 import type { PictureWanted } from "./picture/page-picture.ts";
+import { pictureOfPage } from "./picture/picture-of-page.ts";
 import { ignoreSecondTap, type Opening } from "./second-tap.ts";
 import { settingsInUse } from "./settings-in-use.ts";
 import type { CalloutsOnPage, Connection, Pointed, Slice, View } from "./slice.ts";
@@ -71,12 +73,13 @@ export interface Ways {
   readonly hasReplies: boolean;
   readonly hasRepository: boolean;
   readonly marksFrames: boolean;
-  readonly details: readonly DetailName[];
+  readonly details: readonly RecordedName[];
   readonly version?: string;
   readonly files: FileLimits | PictureLimits;
   readonly pictureGaps?: string;
   readonly takesOnePicture?: boolean;
   readonly takesFocus?: boolean;
+  readonly isUnfolded?: boolean;
   readonly shown?: () => void;
   readonly opening?: Opening;
 }
@@ -142,7 +145,12 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
   const finder = openFinder((source, selectors) => own.find(source, selectors), adapter.objects);
   const pictures = openPictures({
     ...ways,
-    takePicture: (withMarks) => session.takePicture({ root: host.root, withMarks }),
+    takePicture(withMarks) {
+      const wanted = { root: host.root, withMarks };
+      return adapter.offers("screenshot")
+        ? pictureOfPage(adapter.screenshot, wanted)
+        : session.takePicture(wanted);
+    },
     isAutomatic: () => settingsNow().screenshots === "auto",
     host: host.host,
     details: detailsNow,
@@ -155,6 +163,7 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
         settingsInUse: settingsInUse(ways.slices, details),
         slices: panelSlicesIn(ways.slices, { ofTool: toolKey, ofGroup: toolGroupKey }),
         toolsToMarkWith,
+        page: adapter,
         pageSeen: () => theme?.pageSeen() ?? pageAtStart,
         tryOn(look) {
           triedOn = look;
@@ -225,6 +234,8 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
   let left = before;
   let hasShown = false;
   let areLettersThere = !isOutermost;
+  let corner: Corner = "bottom-right";
+  let clear: Box | undefined;
   let theme: ReturnType<typeof openTheme> | undefined;
   let style: PageStyle | undefined;
   let triedOn: LookValues | undefined;
@@ -260,10 +271,11 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
   const settingsNow = (): Values => view?.settings.now ?? valuesAtStart;
   function detailsNow(joined: Comment | undefined): Details {
     const recent = known?.sessionState.recent ?? nothingRecent;
-    const unheard = detailNames.filter((name) => !details.includes(name));
+    const unheard = namesOfRecorded.filter((name) => !details.includes(name));
     const noUse = Object.fromEntries(unheard.map((name) => [name, false]));
     const settings = { ...settingsNow(), ...noUse };
-    return detailsFor(joined, { settings, recent, browser: browserNow(zoom) });
+    const pageState = adapter.readState();
+    return detailsFor(joined, { settings, recent, browser: browserNow(zoom), pageState });
   }
   function openCalloutsBeside({ panel, editor, mark, placeEditor }: ReturnType<typeof openDesk>) {
     return calloutSlice?.openCallouts({
@@ -317,14 +329,20 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
       session.useTool(firstTool());
     }
     if (isFirst) {
-      ways.shown?.();
-      desk?.resume(view, left);
-      if (ways.takesFocus && before === undefined) {
-        desk?.focus();
-      }
+      showFirst(view);
     }
     drawMarks(hasNewCallouts);
     hasShown = true;
+  }
+  function showFirst(first: View): void {
+    ways.shown?.();
+    desk?.resume(first, left);
+    if (ways.takesFocus && before === undefined) {
+      desk?.focus();
+    }
+    if (ways.isUnfolded) {
+      desk?.unfold();
+    }
   }
   const marksOfCallouts = () => (view && calloutSlice?.marksOf(view, frames)) ?? [];
   function dress(): void {
@@ -447,7 +465,8 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
       sheet: host.theme,
       look: valuesAtStart,
       read(next) {
-        desk?.startPanelAt(next.isFromRight ? "bottom-left" : "bottom-right");
+        corner = next.isFromRight ? "bottom-left" : "bottom-right";
+        desk?.startPanelAt(corner, clear);
         if (!isOutermost && JSON.stringify(next) !== JSON.stringify(style)) {
           style = next;
           passStyle();
@@ -468,11 +487,23 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
       addEventListener("resize", () => readZoom(), { signal });
     }
     hearOtherPage(() => show(), signal);
+    adapter.onChange(() => show());
+    if (desk) {
+      adapter.connect({
+        open: desk.unfold,
+        close: desk.foldForNow,
+        keepClear(box) {
+          clear = box;
+          desk.startPanelAt(corner, clear);
+        },
+      });
+    }
   }
   function leave(): LeftBehind | undefined {
     const last = hasShown && desk ? desk.leftBehind() : left;
     Reflect.deleteProperty(globalThis, nameOfTool);
     adapter.pause(false);
+    adapter.onChange(() => undefined);
     if (view) {
       pointing.show({});
     }

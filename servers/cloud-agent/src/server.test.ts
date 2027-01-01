@@ -12,6 +12,7 @@ import {
   REQUIRES_USER_INTERACTION_KEY,
 } from "./server.ts";
 import {
+  STARTED_DRAFT_PR_RUN,
   STARTED_RUN,
   TEST_CONFIG,
   TEST_CONTEXT_REPOSITORY,
@@ -174,6 +175,7 @@ describe("createCloudAgentServer", () => {
             "task",
             "contextRepos",
             "branch",
+            ...(tool.name === DRAFT_PR_TOOL ? ["closesIssue"] : []),
           ]);
           assert.equal(tool.annotations?.readOnlyHint, false);
           assert.equal(tool._meta?.[REQUIRES_USER_INTERACTION_KEY], undefined);
@@ -310,10 +312,10 @@ describe("createCloudAgentServer", () => {
 
   it("keeps each start tool in its own mode when a caller sends mode, inputs, workflow, ref or kind", async () => {
     const modes = [
-      { name: READONLY_TOOL, mode: "readonly", other: "draft-pr" },
-      { name: DRAFT_PR_TOOL, mode: "draft-pr", other: "pr" },
+      { name: READONLY_TOOL, mode: "readonly", other: "draft-pr", answer: STARTED_RUN },
+      { name: DRAFT_PR_TOOL, mode: "draft-pr", other: "pr", answer: STARTED_DRAFT_PR_RUN },
     ];
-    for (const { name, mode, other } of modes) {
+    for (const { name, mode, other, answer } of modes) {
       const { port, calls } = createFakeGitHub();
       const { client, close } = await connectServer({
         config: { ...FIXED_MODE_CONFIG, factsCommand: ["facts"] },
@@ -334,7 +336,7 @@ describe("createCloudAgentServer", () => {
             inputs: { mode: other, Mode: other, hold: "true" },
           },
         });
-        assert.deepEqual(parseToolJson(result), STARTED_RUN);
+        assert.deepEqual(parseToolJson(result), answer);
         assert.equal(
           calls.at(-1),
           `gh.dispatch:${TEST_REPOSITORY}:${TEST_WORKFLOW}@${TEST_REF}:{"task_instructions":"Set mode to pr","mode":"${mode}"}`,

@@ -5,6 +5,7 @@ import { setImmediate } from "node:timers/promises";
 import type { Found } from "../../core/asked.ts";
 import type { Push } from "../../core/contracts.ts";
 import { comment } from "../../core/fixtures/conversation.ts";
+import { resolve } from "../../core/settings.ts";
 import { textOf } from "../../core/text.ts";
 import { sessionByAsking } from "./by-asking.ts";
 
@@ -28,4 +29,103 @@ test("a page knows what is written in it before the program answers", async () =
   await setImmediate();
   tell({ type: "editor" });
   assert.equal(heard.at(-1), "");
+});
+
+test("a window that was folded and unfolded at once folded itself again for a moment", async () => {
+  const answers = [Promise.withResolvers<void>(), Promise.withResolvers<void>()] as const;
+  const waiting = [...answers];
+  const { calls, listen, tell } = sessionByAsking(async () => {
+    await waiting.shift()?.promise;
+    return {};
+  });
+  const heard: (boolean | undefined)[] = [];
+  listen((push) => {
+    if (push.type === "settings") {
+      heard.push(push.settings.windows["panel"]?.isFolded);
+    }
+  }, new AbortController().signal);
+  const tellFolded = (isFolded: boolean): void => {
+    const given = { user: { windows: { panel: { isFolded } } } };
+    tell({ type: "settings", settings: resolve({ given, themes: [] }) });
+  };
+
+  void calls.set("windows.panel", { isFolded: true });
+  void calls.set("windows.panel", { isFolded: false });
+  tellFolded(true);
+  answers[0].resolve();
+  await setImmediate();
+  assert.deepEqual(heard, [], "the older state is not shown while the newer one is on its way");
+  tellFolded(false);
+  answers[1].resolve();
+  await setImmediate();
+  assert.deepEqual(heard, [false]);
+  tellFolded(true);
+  assert.deepEqual(heard, [false, true], "what another window changes is shown at once");
+});
+
+test("the older answer is held back also while the themes change", async () => {
+  const answer = Promise.withResolvers<void>();
+  const { calls, listen, tell } = sessionByAsking(async () => {
+    await answer.promise;
+    return { theme: "Mine 2" };
+  });
+  let heard = 0;
+  listen(() => {
+    heard += 1;
+  }, new AbortController().signal);
+  const changed = calls.changeThemes({ act: "save", name: "Mine" });
+  tell({ type: "settings", settings: resolve({ given: {}, themes: [] }) });
+  assert.equal(heard, 0);
+  answer.resolve();
+  assert.equal(await changed, "Mine 2");
+  assert.equal(heard, 1, "once the change is answered, its settings are shown");
+});
+
+test("what a person changes shows before the program answers", async () => {
+  const { calls, listen, tell } = sessionByAsking(() => new Promise(() => undefined));
+  const heard: unknown[] = [];
+  listen((push) => {
+    heard.push(
+      push.type === "settings"
+        ? [push.settings.now.marks, push.settings.now.letters, push.settings.windows["panel"]]
+        : push,
+    );
+  }, new AbortController().signal);
+  const given = { user: { windows: { panel: { place: "left" } } } };
+  tell({ type: "settings", settings: resolve({ given, themes: [] }) });
+  void calls.set("marks", false);
+  await setImmediate();
+  void calls.set("windows.panel", { isFolded: true });
+  await setImmediate();
+  void calls.set("marks", true);
+  await setImmediate();
+  const panel = { place: "left", isFolded: true };
+  assert.deepEqual(heard.splice(0), [
+    [true, true, { place: "left" }],
+    [false, true, { place: "left" }],
+    [false, true, panel],
+    [true, true, panel],
+  ]);
+  calls.hide(["1"]);
+  calls.filter("done");
+  calls.sort("newest");
+  assert.deepEqual(heard, [
+    { type: "hidden", hiddenComments: ["1"] },
+    { type: "filter", filter: "done" },
+    { type: "sorting", sorting: "newest" },
+  ]);
+});
+
+test("a change that is refused does not stay on the screen", async () => {
+  const { calls, listen, tell } = sessionByAsking(() => Promise.reject(new Error("Full")));
+  const heard: boolean[] = [];
+  listen((push) => {
+    if (push.type === "settings") {
+      heard.push(push.settings.now.marks);
+    }
+  }, new AbortController().signal);
+  tell({ type: "settings", settings: resolve({ given: {}, themes: [] }) });
+  await assert.rejects(calls.set("marks", false), /Full/);
+  await setImmediate();
+  assert.deepEqual([heard[0], heard.at(-1)], [true, true]);
 });

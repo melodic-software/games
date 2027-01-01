@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
+import { allRules } from "../core/settings.ts";
 import { asked, commentOnRow } from "./fixtures/asked.ts";
 import { inBrowser } from "./fixtures/callouts.ts";
 import { stageWith, useTool } from "./fixtures/stage.ts";
+import { valueAtLast } from "./fixtures/value-at-last.ts";
 
 test("with the colors of the system, edges and states are still seen", inBrowser, async () => {
   await using cleanUp = new AsyncDisposableStack();
@@ -23,16 +25,10 @@ test("with the colors of the system, edges and states are still seen", inBrowser
       edges: [".desk", ".request .cap", ".request .lever"].map(
         (selector) => styleOf(selector).borderTopStyle,
       ),
-      areLit: [".request .lever-cap", ".desk .quiet[aria-pressed='true']"].map(
-        (selector) => styleOf(selector).backgroundColor === highlight,
-      ),
+      isLit: styleOf(".request .lever-cap").backgroundColor === highlight,
     };
   });
-  assert.deepEqual(seen, {
-    panelIsFilled: true,
-    edges: ["solid", "solid", "solid"],
-    areLit: [true, true],
-  });
+  assert.deepEqual(seen, { panelIsFilled: true, edges: ["solid", "solid", "solid"], isLit: true });
   await commentOnRow(stage, "Too dark");
   const field = await person.look(
     (root) => root.activeElement && getComputedStyle(root.activeElement).borderTopStyle,
@@ -71,5 +67,49 @@ test(
       };
     });
     assert.deepEqual(seen, { row: "solid", handle: "solid", isEdgeSeen: true });
+  },
+);
+
+test(
+  "with the colors of the system, each key that is off has the same color",
+  inBrowser,
+  async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const { person, page, ask } = await stageWith(cleanUp, "<h1>Orders</h1>");
+    await person.press("Settings");
+    const canBeOff = allRules.filter(
+      ([name, rule]) =>
+        name.startsWith("controls.") &&
+        "oneOf" in rule &&
+        rule.oneOf.some((one) => one.const === "off"),
+    );
+    for (const [name] of canBeOff) {
+      await ask({ word: "set", scope: "user", name, value: "off" });
+    }
+    await page.emulateMedia({ forcedColors: "active" });
+    const look = () =>
+      person.look((root) => {
+        const probe = root.appendChild(document.createElement("i"));
+        probe.style.cssText = "forced-color-adjust: none; color: GrayText; background: Highlight";
+        const { color: gray, backgroundColor: highlight } = getComputedStyle(probe);
+        probe.remove();
+        const keys = [...root.querySelectorAll("button")].filter((one) => one.checkVisibility());
+        const isGray = (one: HTMLElement): boolean => {
+          const { color, backgroundColor, opacity } = getComputedStyle(one);
+          const shown = one.ariaPressed === "true" ? backgroundColor : color;
+          return shown === gray && opacity === "1";
+        };
+        const switched = keys.filter((one) => one.ariaDisabled === "true");
+        const disabled = keys.filter((one) => one.disabled);
+        const isOff = (one: HTMLElement): boolean => one.matches(":disabled, [aria-disabled=true]");
+        const lit = keys.filter((one) => one.ariaPressed === "true" && !isOff(one));
+        return {
+          lit: [...new Set(lit.map((one) => getComputedStyle(one).backgroundColor === highlight))],
+          kinds: [switched.length > 5, disabled.length > 0],
+          others: [...switched, ...disabled].filter((one) => !isGray(one)).map((one) => one.title),
+        };
+      });
+    const wanted = { lit: [true], kinds: [true, true], others: [] };
+    assert.deepEqual(await valueAtLast(look, wanted), wanted);
   },
 );

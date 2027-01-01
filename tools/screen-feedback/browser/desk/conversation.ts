@@ -1,8 +1,9 @@
+import type { CommentKinds } from "../../core/comment-kinds.ts";
 import type { Neighbors } from "../../core/comment-list.ts";
 import { threadIdOf } from "../../core/log.ts";
 import { timeOfLastReply } from "../../core/new-reply.ts";
 import { quietKey } from "../keys.ts";
-import type { CalloutsOnPage, CommentKinds, Desk, View } from "../slice.ts";
+import type { CalloutsOnPage, Desk, View } from "../slice.ts";
 import { word } from "../strings.ts";
 import { hasPlaceHere } from "../surface/describe.ts";
 import type { ZoneOffer } from "../zones/zones.ts";
