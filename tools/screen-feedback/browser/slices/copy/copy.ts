@@ -107,7 +107,7 @@ export const copy: PanelSlice<never> = ({ drafts, files, explain }) => {
     ),
   ];
   return {
-    node: make("div", { class: "copy" }, ...keys, told),
+    node: make("div", { class: "extras copy" }, ...keys, told),
     place: "body",
     show(view) {
       last = view;

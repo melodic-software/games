@@ -72,10 +72,9 @@
 }
 .fader.held .fader-cap {
   cursor: grabbing;
-  transform: translateY(1px);
   box-shadow:
+    inset 0 -1px 0 var(--cap-side),
     var(--edge-line),
-    0 1px 0 var(--cap-side),
     0 1px calc(0.25 * var(--u)) var(--shade-deep);
   background-color: var(--cap-lit);
 }

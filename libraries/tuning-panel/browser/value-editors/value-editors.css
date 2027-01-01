@@ -139,17 +139,16 @@
   background: var(--cap);
   color: var(--on-cap);
   box-shadow:
-    var(--edge-line),
-    0 calc(0.125 * var(--u)) 0 var(--cap-side);
+    inset 0 calc(-0.125 * var(--u)) 0 var(--cap-side),
+    var(--edge-line);
 }
 .swatch:hover {
   background: var(--cap-lit);
 }
 .swatch:active {
-  transform: translateY(1px);
   box-shadow:
-    var(--edge-line),
-    0 1px 0 var(--cap-side);
+    inset 0 -1px 0 var(--cap-side),
+    var(--edge-line);
 }
 .swatch .icon {
   align-self: center;

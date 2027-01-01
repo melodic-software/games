@@ -6,6 +6,7 @@ import type { Page } from "playwright-core";
 
 import { textOfTheme } from "#core/theme-file.ts";
 import { keptSettings } from "#node/fixtures/kept-settings.ts";
+import { pressInSettings } from "#node/fixtures/stage.ts";
 import { valueAtLast } from "#node/fixtures/value-at-last.ts";
 import type { Journey } from "#node/journey.ts";
 
@@ -34,7 +35,7 @@ export const themesJourney: Journey = {
     const keeps = async (wanted: Record<string, unknown>): Promise<void> => {
       assert.deepEqual(await valueAtLast(async () => filesIn(personFile), wanted), wanted);
     };
-    await person.press("Themes");
+    await pressInSettings(person, "Themes");
     await person.sees("Neutral: built-in · Contrast: AA");
     await person.pressByKeyboard("Use the theme Light");
     await person.sees("Light: built-in");
