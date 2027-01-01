@@ -6,21 +6,21 @@ permissions:
   contents: read
 jobs:
   test-panel:
-    name: ${{ matrix.repair }} Repair
+    name: ${{ matrix.part }}
     if: ${{ vars.WORKFLOWS_DISABLED != 'true' }}
     runs-on: ${{ vars.RUNNER_ROLE_BUILD || 'ubuntu-24.04' }}
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        repair: [with, without]
+        part: [without, with, old-data, fit]
     steps:
       - name: Check out Repair
         uses: actions/checkout@v7
         with:
           persist-credentials: false
           fetch-depth: 0
-          ref: 29c69ffce63411b3dabf2c37150971746854cf87
+          ref: 9d5aae23b4c71c13bf609497c69d9c023299b20e
       - name: Set up Node
         uses: actions/setup-node@v7
         with:
@@ -29,51 +29,183 @@ jobs:
       - name: Install packages
         run: npm ci --ignore-scripts
       - name: Install the browsers
-        run: npx playwright-core install --with-deps chromium firefox webkit
+        run: npx playwright-core install --with-deps chromium
       - name: Test
         working-directory: tools/screen-feedback
         env:
-          REPAIR: ${{ matrix.repair }}
-          NEEDS_ALL_BROWSERS: "true"
+          PART: ${{ matrix.part }}
         run: |
           mkdir -p "$RUNNER_TEMP/pictures"
-          if [ "$REPAIR" = without ]; then
-            for one in browser/desk/desk.css browser/desk/small-form.css browser/dock/dock.css browser/desk/details-list.ts browser/desk/editor.ts; do
-              git show "c6ebf27b:tools/screen-feedback/$one" > "$one"
-            done
-            git diff --stat
+          if [ "$PART" = without ]; then
+            git checkout -q 2be9f04a -- browser
+            git checkout -q 9d5aae23b4c71c13bf609497c69d9c023299b20e -- browser/sessions/by-asking.test.ts
+            git status --short
           fi
-          node - <<'EOF'
-          const { readFileSync, writeFileSync } = require("node:fs");
-          const path = "node/opened-details.browser.test.ts";
-          const change = (text, [from, to]) => {
-            if (!text.includes(from)) throw new Error("not found: " + from);
-            return text.replace(from, () => to);
-          };
-          const parts = '[".foldable", ".editor-body", ".writing", ".extras", ".details"]';
-          const text = [
-            ["const rooms = [", `const rooms: { room: string; options: object; inSightWithFile: string[] }[] = [
-              { room: "on a desktop", options: { viewport: { width: 1280, height: 800 } }, inSightWithFile: alwaysInSight },
-              { room: "on a phone in forced colors", options: { viewport: { width: 390, height: 844 }, hasTouch: true, forcedColors: "active" }, inSightWithFile: inSightWithField },
-              { room: "on a dark phone", options: { viewport: { width: 390, height: 844 }, hasTouch: true, colorScheme: "dark" }, inSightWithFile: inSightWithField },`],
-            ["for (const content of contents) {", `const problems: string[] = [];
-              const shot = (name: string) => page.screenshot({ path: process.env.RUNNER_TEMP + "/pictures/" + [room, name, kind].join("-").replaceAll(/[ %]+/g, "_") + ".png" });
-              for (const content of contents) {`],
-            ["await person.press(details);", 'await shot(content + "-closed"); await person.press(details);'],
-            ["assert.deepEqual(await shareSeen(person, inSight), whole, content);", `await shot(content + "-open");
-              const shares = await shareSeen(person, inSightWithField);
-              console.log("SEEN", kind, "|", room, "|", content, JSON.stringify(Object.values(shares)), heightBefore, await person.look((root) => JSON.stringify(${parts}.map((one) => { const box = root.querySelector<HTMLElement>(".desk " + one); return box && [box.clientHeight, box.scrollHeight]; }))));
-              if (inSight.some((one) => shares[one] !== 100)) problems.push(content + JSON.stringify(shares)); void whole;`],
-            ["assert.equal(await isBarInsideAnother(person), false, content);", 'if (await isBarInsideAnother(person)) problems.push(content + " bar in bar");'],
-            ["assert.equal(await heightOfPanel(person), heightBefore, content);\n      }", "assert.equal(await heightOfPanel(person), heightBefore, content);\n      }\n      assert.deepEqual(problems, []);"],
-          ].reduce(change, readFileSync(path, "utf8"));
-          writeFileSync(path, text);
+          case "$PART" in
+            with*) node --test browser/sessions/by-asking.test.ts node/refused-settings.browser.test.ts node/answer-request.browser.test.ts node/tooltips.browser.test.ts ;;
+            fit)
+              cat > node/fit.browser.test.ts <<'EOF'
+          import { suite, test } from "node:test";
+          import { openLoop } from "./fixtures/loop.ts";
+          import { type Person, personAt } from "./fixtures/person.ts";
+          import { pointAt } from "./fixtures/work-on-page.ts";
+          const themes = ["Neutral", "Complementary colors", "Dark green", "High contrast", "Light", "Page colors"];
+          const rooms = [
+            { room: "phone", width: 390, windows: {} },
+            { room: "small-corner", width: 1280, windows: { position: "bottom-right", width: 1 } },
+            { room: "small-side", width: 1280, windows: { position: "left", sideWidth: 1 } },
+          ];
+          const fits = (person: Person, label: string) =>
+            person.look((root, wanted) => {
+              const walker = document.createTreeWalker(root.querySelector(".desk.panel") ?? root, NodeFilter.SHOW_TEXT);
+              const found: unknown[] = [];
+              for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+                const holder = node.parentElement;
+                if (node.textContent?.trim() !== wanted || !holder?.checkVisibility({ visibilityProperty: true, opacityProperty: true })) continue;
+                holder.scrollIntoView({ block: "center" });
+                const range = document.createRange();
+                range.selectNodeContents(node);
+                const box = range.getBoundingClientRect();
+                const lines = new Set([...range.getClientRects()].map(({ top }) => Math.round(top))).size;
+                const cut: string[] = [];
+                for (let at: Element | null = holder; at && !at.matches(".desk.panel"); at = at.parentElement) {
+                  const { left, right } = at.getBoundingClientRect();
+                  const { overflowX } = getComputedStyle(at);
+                  if (getComputedStyle(at).display !== "inline" && (box.left < left - 0.5 || box.right > right + 0.5)) cut.push(at.localName + "." + at.className + ":" + overflowX);
+                }
+                const panel = root.querySelector(".desk.panel")?.getBoundingClientRect() ?? new DOMRect();
+                if (box.right > panel.right || box.left < panel.left) cut.push("panel");
+                found.push({ width: Math.round(box.width), lines, cut, panel: Math.round(panel.width), in: holder.localName + "." + holder.className });
+              }
+              return JSON.stringify(found);
+            }, label);
+          suite("fit", () => {
+            for (const { room, width, windows } of rooms) {
+              test(room, { timeout: 300000 }, async () => {
+                await using cleanUp = new AsyncDisposableStack();
+                const { open, ask } = await openLoop(cleanUp);
+                const page = await open("/page");
+                await page.setViewportSize({ width, height: 844 });
+                await ask({ word: "set", scope: "user", name: "windows.panel", value: { ...windows, isCollapsed: false } });
+                for (const theme of themes) {
+                  await ask({ word: "set", scope: "user", name: "theme", value: theme });
+                  const measure = async (person: Person, label: string) => {
+                    await new Promise((resolve) => setTimeout(resolve, 300));
+                    console.log("FIT", room, "|", theme, "|", label, "|", await fits(person, label));
+                    await page.screenshot({ path: [process.env.RUNNER_TEMP + "/pictures/" + room, theme, label].join("-").replaceAll(" ", "_") + ".png" });
+                  };
+                  await page.reload();
+                  const person = await personAt(page);
+                  await person.seesKey("Point");
+                  await measure(person, "Group by status");
+                  await pointAt(page, person, "#save");
+                  await person.sees("Add");
+                  await measure(person, "Suggest edit");
+                  await page.reload();
+                  const again = await personAt(page);
+                  await again.press("Settings");
+                  await measure(again, "Single-key shortcuts");
+                  await again.press("Themes");
+                  await measure(again, "Set as repository default");
+                }
+              });
+            }
+          });
+
           EOF
-          node --test node/opened-details.browser.test.ts
+              node --test node/fit.browser.test.ts ;;
+            old-data)
+              git worktree add -q --detach "$RUNNER_TEMP/old" 7a15b9ee
+              cat > "$RUNNER_TEMP/old/tools/screen-feedback/node/make-old.browser.test.ts" <<'EOF'
+          import { cpSync, writeFileSync } from "node:fs";
+          import { test } from "node:test";
+          import { openWholeLoop } from "./fixtures/loop.ts";
+          import { personAt } from "./fixtures/person.ts";
+          import { pointAt, sendAll } from "./fixtures/work-on-page.ts";
+          test("make old data", { timeout: 60000 }, async () => {
+            await using cleanUp = new AsyncDisposableStack();
+            const { open, run, folder, personFile } = await openWholeLoop(cleanUp);
+            const own = { letters: false, actions: false, mainColor: "opposite", marks: true, windows: { panel: { isFolded: false, place: "left", lastPlace: "bottom-right" } } };
+            writeFileSync(personFile, JSON.stringify(own, undefined, 2) + "\n");
+            const page = await open("/page");
+            const person = await personAt(page);
+            await pointAt(page, person, "#save");
+            await person.write("Too small");
+            await page.keyboard.press("Enter");
+            await person.seesNoLonger("Send now");
+            await sendAll(person);
+            const { answer } = await run(["listen"]);
+            await run(["ack", answer.batches[0].id]);
+            await run(["reply", "c1", "question", "How large?"]);
+            await person.sees("How large?");
+            await person.press("Whole page");
+            await person.write("Not sent yet");
+            await page.keyboard.press("Enter");
+            await person.sees("Not sent");
+            console.log("OLD comments", JSON.stringify((await run(["comments"])).answer).slice(0, 1500));
+            await run(["close"]);
+            cpSync(folder, "/tmp/old-data", { recursive: true, filter: (path) => !path.endsWith("/socket") });
+            writeFileSync("/tmp/old-path", folder);
+          });
+
+          EOF
+              cat > node/meet-old.browser.test.ts <<'EOF'
+          import { execFileSync, spawnSync } from "node:child_process";
+          import { cpSync, readFileSync, renameSync, rmSync } from "node:fs";
+          import { join } from "node:path";
+          import { test } from "node:test";
+          import { browserNamed } from "@melodic-software/browser-launcher";
+          import { servePages } from "./fixtures/pages.ts";
+          import { personAt } from "./fixtures/person.ts";
+          const sums = (folder: string) => execFileSync("sh", ["-c", "cd " + folder + " && find . -type f | sort | xargs sha256sum"], { encoding: "utf8" });
+          test("meet old data", { timeout: 120000 }, async () => {
+            await using cleanUp = new AsyncDisposableStack();
+            const folder = readFileSync("/tmp/old-path", "utf8");
+            cleanUp.defer(() => rmSync(folder, { recursive: true, force: true }));
+            cpSync("/tmp/old-data", folder, { recursive: true });
+            const [state, config] = [join(folder, "state"), join(folder, "config")];
+            const run = (...words: string[]) => {
+              const { INIT_CWD: _own, ...env } = process.env;
+              const { status, stdout, stderr } = spawnSync(process.execPath, [join(import.meta.dirname, "..", "commands", "screen-feedback.ts"), ...words], { cwd: folder, encoding: "utf8", timeout: 30000, env: { ...env, XDG_STATE_HOME: state, XDG_CONFIG_HOME: config } });
+              console.log("RUN", words.join(" ").slice(0, 60), "| exit", status, "|", stdout.slice(0, 2500), "|", stderr.slice(0, 600));
+            };
+            const site = await servePages(cleanUp);
+            const browser = await (await browserNamed("local-chromium")).open(cleanUp);
+            const { endpoint } = await browser.bind("person");
+            const before = sums(folder);
+            console.log("BEFORE\n" + before);
+            run("comments");
+            run("open", site + "/page", "--attach", endpoint);
+            run("listen", "--timeout", "1");
+            console.log("UNCHANGED", sums(join(folder, "config")) === (renameless(before, "config")), "\n" + sums(folder));
+            renameSync(state, join(folder, "state-old"));
+            run("open", site + "/page", "--attach", endpoint);
+            run("settings", "windows");
+            run("settings", "singleKeyShortcuts");
+            const page = browser.contexts().flatMap((one) => one.pages()).find((one) => one.url().endsWith("/page"));
+            if (!page) throw new Error("no page");
+            const person = await personAt(page);
+            await person.seesKey("Point");
+            console.log("PANEL", await person.look((root) => JSON.stringify([root.querySelector(".desk.panel")?.getAttribute("data-position"), root.querySelector(".desk.panel")?.hasAttribute("data-collapsed")])));
+            await page.screenshot({ path: process.env.RUNNER_TEMP + "/pictures/old-settings.png" });
+            for (const name of ["Expand"]) await person.press(name);
+            await person.seesKey("Collapse");
+            await person.press("Show marks");
+            await person.seesNoLonger("nothing like this");
+            await new Promise((resolve) => setTimeout(resolve, 500));
+            console.log("SETTINGS AFTER", readFileSync(join(config, "screen-feedback", "settings.json"), "utf8"));
+            run("close");
+          });
+          const renameless = (all: string, folder: string) => all.split("\n").filter((line) => line.includes("./" + folder + "/")).map((line) => line.replace("./" + folder + "/", "./")).join("\n") + "\n";
+
+          EOF
+              (cd "$RUNNER_TEMP/old" && npm ci --ignore-scripts > /dev/null && cd tools/screen-feedback && node --test node/make-old.browser.test.ts)
+              node --test node/meet-old.browser.test.ts ;;
+          esac
       - name: Keep the pictures
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7.0.2
         with:
-          name: pictures-${{ matrix.repair }}
+          name: pictures-${{ matrix.part }}
           path: ${{ runner.temp }}/pictures
           retention-days: 3
