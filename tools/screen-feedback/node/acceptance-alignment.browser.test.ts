@@ -1,12 +1,13 @@
 import assert from "node:assert/strict";
-import { appendFileSync, mkdirSync, readFileSync } from "node:fs";
+import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 
 import type { BrowserContextOptions } from "playwright-core";
 
 import { agentWith, dropNoise, expanded, marked, type Run, runOn } from "./fixtures/acceptance.ts";
-import { readRows } from "./fixtures/acceptance-rows.ts";
+import { type Item, type Row, readRows } from "./fixtures/acceptance-rows.ts";
+import { largePanel } from "./fixtures/loop.ts";
 import { type Kind, kinds, newProfile } from "./fixtures/ordinary-browsers.ts";
 import { serveWithTool } from "./fixtures/served-site.ts";
 
@@ -53,6 +54,82 @@ async function cropOf({ page, person }: Run, id: string, path: string): Promise<
     await page.screenshot({ path, clip, animations: "disabled" });
   }
 }
+interface Place {
+  readonly across: number;
+  readonly top: number;
+  readonly bottom: number;
+}
+type Ends = readonly [upper: number | null, lower: number | null];
+async function findEnds({
+  png,
+  places,
+}: {
+  png: string;
+  places: readonly Place[];
+}): Promise<Ends[]> {
+  const bytes = Uint8Array.from(atob(png), (one) => one.charCodeAt(0));
+  const picture = await createImageBitmap(new Blob([bytes], { type: "image/png" }));
+  const pen = new OffscreenCanvas(picture.width, picture.height).getContext("2d");
+  pen?.drawImage(picture, 0, 0);
+  const scale = picture.width / innerWidth;
+  const colorAt = (x: number, y: number): number[] => [
+    ...(pen?.getImageData(Math.round(x), Math.round(y), 1, 1).data ?? []),
+  ];
+  const endFrom = (x: number, start: number, step: 1 | -1, far: number): number | null => {
+    const ground = colorAt(x, start);
+    for (let gone = 1; gone < far; gone += 1) {
+      const color = colorAt(x, start + gone * step);
+      if (color.some((part, at) => Math.abs(part - (ground[at] ?? 0)) > 40)) {
+        return (start + gone * step + (step === 1 ? 0 : 1)) / scale;
+      }
+    }
+    return null;
+  };
+  return places.map(({ across, top, bottom }) => {
+    const far = ((bottom - top) / 2 + 3) * scale;
+    const [above, below] = [(top - 3) * scale, (bottom + 3) * scale].map(Math.round);
+    return [
+      endFrom(across * scale, above ?? 0, 1, far),
+      endFrom(across * scale, below ?? 0, -1, far),
+    ];
+  });
+}
+const placesIn = (items: readonly Item[], height: number): Place[] =>
+  items.flatMap(({ edge, across, isFree }) =>
+    edge && across !== undefined && isFree && edge.top > 4 && edge.bottom < height - 4
+      ? [{ across, top: edge.top, bottom: edge.bottom }]
+      : [],
+  );
+function farApart(kind: string, all: readonly (number | null)[]): string[] {
+  const found = all.filter((one) => one !== null);
+  const size = Math.max(...found) - Math.min(...found);
+  return found.length > 1 && size > 0.5
+    ? [`${kind} ${size.toFixed(1)} (${all.map((one) => one?.toFixed(1) ?? "-").join(" | ")})`]
+    : [];
+}
+async function withPicture({ page }: Run, rows: readonly Row[]): Promise<Row[]> {
+  const height = page.viewportSize()?.height ?? 800;
+  const wanted = rows.map(({ items }) => (items.length > 1 ? placesIn(items, height) : []));
+  const png = (await page.screenshot({ animations: "disabled" })).toString("base64");
+  const ends = await page.evaluate(findEnds, { png, places: wanted.flat() });
+  let first = 0;
+  return rows.map((row, at) => {
+    const own = ends.slice(first, first + (wanted[at]?.length ?? 0));
+    first += own.length;
+    const more = [
+      ...farApart(
+        "PICTURE, UPPER EDGE",
+        own.map(([upper]) => upper),
+      ),
+      ...farApart(
+        "PICTURE, LOWER EDGE",
+        own.map(([, lower]) => lower),
+      ),
+    ];
+    const kinds = more.map((words) => words.split(" (")[0]?.replaceAll(/[\d.]+/g, "#"));
+    return { ...row, key: [row.key, ...kinds].join(), says: [...row.says, ...more] };
+  });
+}
 function measuring(run: Run, group: string): Walk["part"] {
   const place = join(folder, group, "rows");
   mkdirSync(place, { recursive: true });
@@ -61,7 +138,8 @@ function measuring(run: Run, group: string): Walk["part"] {
     appendFileSync(join(folder, group, name), `${words}\n`);
   return async (name, act) => {
     await run.step(name, act);
-    const rows = await run.person.look(readRows).catch((error: Error) => {
+    const measured = async (): Promise<Row[]> => withPicture(run, await run.person.look(readRows));
+    const rows = await measured().catch((error: Error) => {
       say("rows.txt", `NOT MEASURED ${name}: ${error.message.slice(0, 400)}`);
       return [];
     });
@@ -173,6 +251,8 @@ async function conversationOf({ part, press, write, page, has, isNarrow }: Walk)
   await part("reply", () => write("Two beds wide"));
   await part("words are changed", async () => {
     await press("Send now");
+    await page.waitForTimeout(1500);
+    await toList({ page, has } as Walk);
     await press("1");
     await press("Edit");
   });
@@ -228,23 +308,27 @@ async function askedOf({ part, press, page, person, agent, has }: Walk): Promise
   await part("request to guide", () => request("guide", "Did it work?"));
   await part("request to guide, could not", () => press("Could not"));
 }
-async function placesOf({ part, press, page, person, has }: Walk): Promise<void> {
+async function historyOf({ part, press, page, person, has }: Walk): Promise<void> {
+  await page.keyboard.press("Escape");
   await toList({ page, has } as Walk);
   await part("question before the history goes", async () => {
     await press("Settings");
     await press("Clear history");
     await person.sees("Cancel");
   });
+  await press("Cancel");
   await page.keyboard.press("Escape");
   await toList({ page, has } as Walk);
+}
+async function placesOf({ part, press, page, person, has }: Walk): Promise<void> {
   await part("position menu", () => press("Position"));
   const places = await person.look((root) =>
-    [...root.querySelectorAll<HTMLElement>("[role=menuitemradio]")]
+    [...root.querySelectorAll<HTMLElement>("[role^=menuitem]")]
       .filter((one) => one.checkVisibility())
-      .map((one) => one.textContent.trim()),
+      .map((one) => one.textContent.replace("Here now", "").trim()),
   );
   await page.keyboard.press("Escape");
-  for (const place of places) {
+  for (const place of [...places, "Bottom right"]) {
     await part(`position ${place}`, async () => {
       await press("Position");
       await press(place);
@@ -256,7 +340,10 @@ async function walkWith(cleanUp: AsyncDisposableStack, kind: Kind, look: string)
   const { isMobile, ...options } = looks[look] ?? {};
   const { url, ask } = await serveWithTool(cleanUp);
   if (look === "large-text") {
-    await ask({ word: "set", scope: "user", name: "textSize", value: 160 });
+    writeFileSync(
+      join(String(process.env.XDG_CONFIG_HOME), "screen-feedback", "settings.json"),
+      JSON.stringify({ ...largePanel, textSize: 160 }),
+    );
   }
   const profile = await newProfile(kind, cleanUp, {
     ...options,
@@ -280,8 +367,18 @@ async function walkWith(cleanUp: AsyncDisposableStack, kind: Kind, look: string)
   });
   await walk.part("empty files", () => walk.press("Files"));
   await walk.press("Comments");
-  const ways = [settingsOf, themesOf, pageOf, commentsOf, conversationOf, askedOf];
-  for (const way of walk.isNarrow ? ways : [...ways, placesOf]) {
+  const places = walk.isNarrow ? [] : [placesOf];
+  const ways = [
+    settingsOf,
+    themesOf,
+    pageOf,
+    commentsOf,
+    historyOf,
+    ...places,
+    conversationOf,
+    askedOf,
+  ];
+  for (const way of ways) {
     await way(walk).catch((error: Error) =>
       walk.note(`WAY ENDED ${way.name}: ${error.message.slice(0, 300)}`),
     );

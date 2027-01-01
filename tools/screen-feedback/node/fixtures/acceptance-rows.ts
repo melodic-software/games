@@ -1,11 +1,13 @@
-interface Box {
+export interface Box {
   readonly left: number;
   readonly top: number;
   readonly right: number;
   readonly bottom: number;
 }
-interface Item {
+export interface Item {
   readonly name: string;
+  readonly isFree: boolean;
+  readonly across?: number;
   readonly box: Box;
   readonly edge?: Box;
   readonly ink?: Box;
@@ -81,6 +83,19 @@ const edgeOf = (one: Element): Box | undefined => {
   }
   return around([...one.children].filter(isSeen).flatMap((each) => edgeOf(each) ?? []));
 };
+const paintedIn = (one: Element): Element | undefined =>
+  hasBody(one) || shadowsOf(one).length > 0
+    ? one
+    : [...one.children]
+        .filter(isSeen)
+        .map(paintedIn)
+        .find((found) => found);
+const isInFront = (one: Element): boolean => {
+  const { left, top, width, height } = one.getBoundingClientRect();
+  const root = one.getRootNode() as ShadowRoot;
+  const front = root.elementFromPoint(left + width / 2, top + height / 2);
+  return front !== null && (one.contains(front) || front.contains(one));
+};
 const isRead = (node: Node): boolean =>
   node.textContent?.trim() !== "" &&
   node.parentElement !== null &&
@@ -123,8 +138,11 @@ const itemOf = (one: Element): Item => {
   const edge = edgeOf(one);
   const ink = around([...icons, ...words.map(({ box }) => box)]);
   const [first] = words;
+  const painted = paintedIn(one)?.getBoundingClientRect();
   return {
     name: nameOf(one),
+    isFree: isInFront(one),
+    ...(painted && { across: painted.left + painted.width / 2 }),
     box: plain(one.getBoundingClientRect()),
     ...(edge && { edge }),
     ...(ink && { ink }),
@@ -140,23 +158,24 @@ const childrenOf = (one: Element): Element[] =>
     return isSeen(each) && !["absolute", "fixed"].includes(position) ? [each] : [];
   });
 const keys = "button, a[href], input, textarea, select, summary, [role=slider], [role=radiogroup]";
+const isBeside = (one: Element, other: Element): boolean => {
+  const [a, b] = [one.getBoundingClientRect(), other.getBoundingClientRect()];
+  const shared = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+  const isApart = a.left >= b.right - 2 || b.left >= a.right - 2;
+  return isApart && shared > Math.min(a.height, b.height) / 2;
+};
 const linesOf = (all: readonly Element[]): Element[][] => {
   const lines: Element[][] = [];
   for (const one of all) {
-    const own = one.getBoundingClientRect();
-    const line = lines.at(-1);
-    const isBeside = line?.every((other) => {
-      const box = other.getBoundingClientRect();
-      const shared = Math.min(own.bottom, box.bottom) - Math.max(own.top, box.top);
-      return shared > Math.min(own.height, box.height) / 2 && own.left >= box.right - 2;
-    });
-    if (line && isBeside) {
+    const line = lines.find((others) => others.every((other) => isBeside(one, other)));
+    if (line) {
       line.push(one);
     } else {
       lines.push([one]);
     }
   }
-  return lines;
+  const leftOf = (one: Element): number => one.getBoundingClientRect().left;
+  return lines.map((line) => line.sort((one, other) => leftOf(one) - leftOf(other)));
 };
 const spread = (all: readonly number[]): number =>
   all.length < 2 ? 0 : Math.max(...all) - Math.min(...all);
@@ -197,7 +216,7 @@ const faultsOf = (items: readonly Item[]): string[] => {
     ],
   ];
   return found
-    .filter(([, size]) => size >= 0.95)
+    .filter(([, size]) => size > 0.5)
     .map(([kind, size, all]) => `${kind} ${size.toFixed(1)}${all && ` (${all})`}`);
 };
 const faultsInside = (one: Element): string[] => {
@@ -213,7 +232,7 @@ const faultsInside = (one: Element): string[] => {
     ["INK IN KEY, RIGHT", edge ? (ink.left + ink.right - box.left - box.right) / 2 : 0],
   ];
   return found
-    .filter(([, size]) => Math.abs(size) >= 0.95)
+    .filter(([, size]) => Math.abs(size) > 0.5)
     .map(([kind, size]) => `${kind} ${size.toFixed(1)}`);
 };
 const pathOf = (one: Element): string =>
@@ -294,10 +313,7 @@ const rowsIn = (root: ShadowRoot): Row[] => {
   );
   const rows = parents.flatMap((one) =>
     linesOf(childrenOf(one))
-      .filter(
-        (line) =>
-          line.length > 1 && line.some((each) => each.matches(keys) || each.querySelector(keys)),
-      )
+      .filter((line) => line.length > 1)
       .map((line) => rowOf(one, marksOf(one, marked), line, faultsOf(line.map(itemOf)))),
   );
   const inside = [...root.querySelectorAll<HTMLElement>("button")]
@@ -314,6 +330,9 @@ const rowsIn = (root: ShadowRoot): Row[] => {
   return [...rows, ...inside, ...frames];
 };
 const parts = {
+  paintedIn,
+  isInFront,
+  isBeside,
   around,
   plain,
   isClear,
