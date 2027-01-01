@@ -5,6 +5,7 @@ import type { FrameMark, MovedMark, SessionState, WriteCalls } from "../../core/
 import { contentOf } from "../../core/edit.ts";
 import type { Comment } from "../../core/generated/feedback-log.ts";
 import { newestSent, threadIdOf } from "../../core/log.ts";
+import { isTouching } from "../../core/place-callouts.ts";
 import { Refused } from "../../core/refused.ts";
 import { type Values, valuesAtStart } from "../../core/settings.ts";
 import type { Box } from "../../core/shapes.ts";
@@ -14,11 +15,12 @@ import type { DocumentSession, LeftBehind } from "../../core/wire.ts";
 import { openFileView } from "../file-view/file-view.ts";
 import { wordsForPerson } from "../refused-words.ts";
 import type { CalloutsOnPage, Desk, Draft, PanelSlice, PictureKind, View } from "../slice.ts";
+import { commentOnPage } from "../surface/describe.ts";
 import { lookAt, whereIs } from "../surface/look-at.ts";
 import type { Finder } from "../surface/resolve.ts";
 import { openConversation } from "./conversation.ts";
 import { openDrafts } from "./drafts.ts";
-import { keepPageWhenFilesDrop, openFiles } from "./files.ts";
+import { openFiles, takeFilesOn } from "./files.ts";
 import type { KeptFocus } from "./keep-focus.ts";
 import { openLateWords } from "./late-words.ts";
 import type { KeepPlacement } from "./own-window.ts";
@@ -101,6 +103,8 @@ export function openDesk({
     focusPanel: () => panel.focus(),
     letFocusGo: () => keptFocus().letGo(),
     openWindow: (name) => panel.openWindow(name),
+    panelForm: () => panel.form(),
+    resizePanel: (across, down) => panel.resizeBy(across, down),
     explain,
     firstTool,
     hasReplies: isAnswered,
@@ -112,7 +116,7 @@ export function openDesk({
     void session.set(`windows.${window}`, change).catch(() => undefined);
   const panel = openPanel(
     slices.flatMap((slice) => slice(desk)),
-    { root, keepPlacement },
+    { root, keepPlacement, closeConversation: () => drafts.dismiss() },
   );
   const editor = openConversation(desk, {
     home: panel.home,
@@ -129,7 +133,12 @@ export function openDesk({
   });
   let written: Draft | undefined;
   let opened = "";
-  keepPageWhenFilesDrop(root);
+  takeFilesOn(root, (given) => {
+    if (!drafts.now()) {
+      drafts.begin({ item: commentOnPage() });
+    }
+    editor.takeFiles(given);
+  });
 
   function placeOf(comment: Comment): Pick<Draft, "target" | "where"> {
     const [target] = comment.target;
@@ -222,6 +231,15 @@ export function openDesk({
       scrollBy({ top: by, behavior: "instant" });
     }
   }
+  function letSee(mark: Box | undefined): void {
+    const before = scrollY;
+    uncover(mark);
+    const seen = mark && { ...mark, y: mark.y - (scrollY - before) };
+    for (const one of [panel.node, editor.node]) {
+      const isOver = seen !== undefined && isTouching(one.getBoundingClientRect(), seen);
+      one.toggleAttribute("data-see-through", isOver);
+    }
+  }
   const isJoining = ({ tool }: View): boolean => tool !== undefined && drafts.waitsFor() === "mark";
   const isWritingInPanel = (): boolean => written !== undefined && editor.isInPanel();
   const isMarkingBeside = (now: View): boolean =>
@@ -292,6 +310,7 @@ export function openDesk({
       }
     },
     openThread,
+    letSee,
     drafts,
     focus: panel.focus,
     panel: panel.node,

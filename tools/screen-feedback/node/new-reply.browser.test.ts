@@ -62,6 +62,16 @@ test("a new reply has a dot in every tab until its conversation was seen", inBro
     await dotsAre(one, { list: true, page: true, fold: false });
   }
   await page.bringToFront();
+  const before = page.viewportSize() ?? { width: 1280, height: 720 };
+  await page.setViewportSize({ width: 3840, height: 2160 });
+  const width = (): Promise<string> =>
+    person.look((root) => {
+      const dot = root.querySelector(".thread .has-news") ?? root.host;
+      return getComputedStyle(dot, "::before").width;
+    });
+  const isLarger = async (): Promise<boolean> => Number.parseFloat(await width()) > 15;
+  assert.equal(await valueAtLast(isLarger, true), true, "the dot grows with the text");
+  await page.setViewportSize(before);
   await person.press("1");
   await person.sees("Send now");
   for (const one of [person, other]) {

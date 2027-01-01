@@ -85,7 +85,7 @@ function toolIn(root: ShadowRoot): Tool {
     hasKey: (name) => find(name) !== undefined,
     words() {
       const unseen = new CSSStyleSheet();
-      unseen.replaceSync("p.unseen { display: none !important }");
+      unseen.replaceSync("p.unseen, .tip { display: none !important }");
       const sheets = root.adoptedStyleSheets;
       root.adoptedStyleSheets = [...sheets, unseen];
       const seen = [...root.children]

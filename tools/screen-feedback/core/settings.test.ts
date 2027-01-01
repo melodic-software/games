@@ -40,6 +40,7 @@ test("where a window stands is merged field by field, and a field that cannot be
     files: { place: "top-left" },
     comments: {},
   });
+  assert.deepEqual(resolve(given).windowsOfUser, ["panel", "comments"]);
   const [ofPanel = "", ofComments = "", ...others] = mistakesIn(given);
   assert.match(ofPanel, /user: "windows\.panel\.y" cannot be -1.*0 to 100000/);
   assert.match(ofComments, /"windows\.comments" is an object with any of: place, /);
@@ -64,6 +65,12 @@ test("setting a part of a window keeps the rest of it, and all other windows", (
 test("what is written in a command is read as the value that the rule wants", () => {
   assert.deepEqual(readWritten("windows.panel.isFolded", "true").value, { isFolded: true });
   assert.deepEqual(readWritten("windows.panel.x", "20.5").value, { x: 20.5 });
+  const { name, value } = readWritten("windows.panel.zones", "files, comments");
+  assert.deepEqual([value, mistakeIn(name, value)], [{ zones: ["files", "comments"] }, undefined]);
+  for (const wrong of ["files,files", "", "files,1"]) {
+    const written = readWritten("windows.panel.zones", wrong);
+    assert.match(mistakeIn(name, written.value) ?? "", /different names, with commas/);
+  }
   assert.deepEqual(readWritten("windows.panel.place", "7"), {
     name: "windows.panel",
     value: { place: "7" },

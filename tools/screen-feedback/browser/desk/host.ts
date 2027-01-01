@@ -1,4 +1,4 @@
-import { make } from "@melodic-software/design-system";
+import { endsAboveKeyboard, make } from "@melodic-software/design-system";
 
 import { fromBase64 } from "../base64.ts";
 
@@ -17,6 +17,7 @@ export function openHost({ name, parts, own }: Look, signal: AbortSignal, remove
   const ownStyle = sheetOf(textOf(own.href));
   const partSheets = parts.map(({ href }) => sheetOf(textOf(href)));
   const worn = new Map<string, CSSStyleSheet>();
+  const lieAgain = endsAboveKeyboard(host);
 
   function wear(url: string): void {
     if (!worn.has(url)) {
@@ -75,6 +76,7 @@ export function openHost({ name, parts, own }: Look, signal: AbortSignal, remove
       addEventListener("fullscreenchange", raise, { capture: true, signal });
     },
     close(): void {
+      lieAgain();
       removals.disconnect();
       host.remove();
     },

@@ -123,6 +123,45 @@ suite("the zones of a whole side", () => {
     assert.ok(near((await edge(again)).middle.y, moved.middle.y), "the edge is where it was");
   });
 
+  test("a zone moves up by mouse and by key, and stays there", inBrowser, async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const { loop, page, person } = await openAt(cleanUp, "left");
+    const heads = (one: Person): Promise<string[]> =>
+      one.look((root) =>
+        [...root.querySelectorAll<HTMLElement>(".zone")].map(
+          (zone) => zone.querySelector(".zone-fold")?.ariaLabel?.split(" ").at(-1) ?? "",
+        ),
+      );
+    const standAs = async (one: Person, ...wanted: string[]): Promise<void> =>
+      assert.deepEqual(await valueAtLast(() => heads(one), wanted), wanted);
+    await standAs(person, "Comments", "Conversation", "Files");
+    await person.seesNoKey("Move Comments up");
+    await person.press("Move Files up");
+    await standAs(person, "Comments", "Files", "Conversation");
+    await person.press("1");
+    await shows(person, "comments", "conversation", "files");
+    await person.write("Wider");
+    await person.goToKey("Move Files up");
+    await page.keyboard.press("Enter");
+    await standAs(person, "Files", "Comments", "Conversation");
+    assert.equal(await person.focused(), "Fold Files", "its own key is gone at the top");
+    assert.match(await person.words("Comment"), /Wider/);
+    await person.goToKey("Move Conversation up");
+    await page.keyboard.press("Enter");
+    await standAs(person, "Files", "Conversation", "Comments");
+    assert.equal(await person.focused(), "Move Conversation up");
+    const before = await edge(person, 1);
+    await person.look((root) =>
+      [...root.querySelectorAll<HTMLElement>(".zone-edge")].at(1)?.focus(),
+    );
+    await page.keyboard.press("ArrowUp");
+    assert.ok(near((await edge(person, 1)).middle.y, before.middle.y - 24));
+    const kept = ["files", "conversation", "comments"];
+    assert.deepEqual(await valueAtLast(async () => keptIn(loop).panel.zones, kept), kept);
+    await page.reload();
+    await standAs(await personAt(page), "Files", "Conversation", "Comments");
+  });
+
   test("at the bottom the zones stand beside each other", inBrowser, async () => {
     await using cleanUp = new AsyncDisposableStack();
     const { page, person } = await openAt(cleanUp, "bottom");

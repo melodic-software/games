@@ -12,12 +12,19 @@ const thisComputer = /^(?:::ffff:)?127\.|^::1$/;
 export const isReading = ({ method }: Pick<Request, "method">): boolean =>
   method === "GET" || method === "HEAD";
 
+const isForSocket = ({ headers }: Pick<Request, "headers">): boolean =>
+  headers.upgrade !== undefined;
+
 /** The one place that decides who gets an answer. */
 export function refuseStrangers(request: Request, isOpenToAll: boolean): void {
   if (!isFromHere(request) || !isUnderOurName(request)) {
     throw new Refusal(words.notOurPage, http.HTTP_STATUS_FORBIDDEN);
   }
-  if (isReading(request)) {
+  if (isReading(request) && isForSocket(request)) {
+    if (!mayAct(request)) {
+      throw new Refusal(words.notAllowed, http.HTTP_STATUS_FORBIDDEN);
+    }
+  } else if (isReading(request)) {
     if (!isOpenToAll && !mayRead(request)) {
       throw new Refusal(words.notOurPage, http.HTTP_STATUS_FORBIDDEN);
     }

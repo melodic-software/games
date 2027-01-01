@@ -278,7 +278,16 @@ export function openEditor(
     details.show();
     place();
   }
-  return { node, handle, windowKeys, show, place, focus: () => field.box.focus(), stop };
+  return {
+    node,
+    handle,
+    windowKeys,
+    show,
+    place,
+    focus: () => field.box.focus(),
+    takeFiles: field.box.takeFiles,
+    stop,
+  };
 }
 
 const sidesOf = ({ x, y, width, height }: Box) => ({

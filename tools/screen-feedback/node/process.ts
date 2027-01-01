@@ -1,5 +1,5 @@
 import { once } from "node:events";
-import { rmSync } from "node:fs";
+import { createReadStream, rmSync } from "node:fs";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { json } from "node:stream/consumers";
 
@@ -19,8 +19,8 @@ import { folderStorage, StoreInUse } from "./folder-storage.ts";
 import { explain, type Failed, whyNotOpen } from "./for-agent/explain.ts";
 import { forAgent } from "./for-agent/for-agent.ts";
 import { hints, nextOf } from "./for-agent/hints.ts";
-import { NotUsable, readLog, writeLog } from "./log-file.ts";
-import { ordinaryTabs, pathOfTabs } from "./ordinary-tabs.ts";
+import { filesOfLog, NotUsable, readLog, writeLog } from "./log-file.ts";
+import { ordinaryTabs } from "./ordinary-tabs.ts";
 import { programHasChanged } from "./program.ts";
 import { selectorsIn, type WrittenCallout } from "./read-callouts.ts";
 import { exitCodes, type Request, type Response, refusal, type Said } from "./requests.ts";
@@ -70,12 +70,9 @@ export async function runProcess(
   cleanUp.defer(() => window.close());
   await window.ready;
 
-  const urlNow = (): string | undefined => window.url() ?? ordinary.url();
-  const handle = handlerOf({ agent, settings, window, urlNow, ended, pathOf: storage.pathOf });
-  const server = createServer((request, response) => {
-    const isFromPerson = request.url?.startsWith(pathOfTabs);
-    void (isFromPerson ? ordinary.serve(request, response) : serve(handle, request, response));
-  });
+  const handle = handlerOf({ agent, settings, window, ordinary, ended, storage });
+  const server = createServer((request, response) => void serve(handle, request, response));
+  server.on("upgrade", ordinary.join);
   rmSync(socket, { force: true });
   server.listen(socket);
   await once(server, "listening");
@@ -120,9 +117,14 @@ interface Parts {
   readonly agent: AgentSession;
   readonly settings: OpenSettings;
   readonly window: ReturnType<typeof windowOfPerson>;
-  readonly urlNow: () => string | undefined;
+  readonly ordinary: Pick<ReturnType<typeof ordinaryTabs>, "url" | "isAt">;
   readonly ended: AbortController;
-  readonly pathOf: (file: string) => string | undefined;
+  readonly storage: Pick<ReturnType<typeof folderStorage>, "keepFile" | "pathOf">;
+}
+interface PageFor {
+  readonly url: string;
+  readonly isOpen: boolean;
+  readonly canLookIn: boolean;
 }
 const done = (answer: Response["answer"], ...next: readonly string[]): Response => ({
   exitCode: exitCodes.done,
@@ -135,7 +137,9 @@ const whyEnded = {
   stopped: "The session was stopped from outside.",
 } as const;
 
-function handlerOf({ agent, settings, window, urlNow, ended, pathOf }: Parts): Handle {
+function handlerOf({ agent, settings, window, ordinary, ended, storage }: Parts): Handle {
+  const { pathOf } = storage;
+  const urlNow = (): string | undefined => window.url() ?? ordinary.url();
   const now = async () => {
     const read = await agent.read();
     const { unsentCount, unsentSince } = read;
@@ -231,13 +235,21 @@ function handlerOf({ agent, settings, window, urlNow, ended, pathOf }: Parts): H
     );
   }
 
+  function pageFor(wanted = urlNow()): PageFor | undefined {
+    if (wanted === undefined) {
+      return undefined;
+    }
+    const canLookIn = wanted === window.url() || window.isAt(wanted);
+    const url = canLookIn ? (window.url() ?? wanted) : wanted;
+    return { url, canLookIn, isOpen: canLookIn || ordinary.isAt(wanted) };
+  }
   async function framesOf(
     written: readonly WrittenCallout[],
-    isShown: boolean,
+    canLookIn: boolean,
   ): Promise<{ frames: NewCallout["within"][] } | { unknownFrame: string }> {
     const frames: NewCallout["within"][] = [];
     for (const { frame } of written) {
-      const within = frame !== undefined && isShown ? await window.frameAt(frame) : undefined;
+      const within = frame !== undefined && canLookIn ? await window.frameAt(frame) : undefined;
       if (frame !== undefined && !within) {
         return { unknownFrame: frame };
       }
@@ -264,40 +276,40 @@ function handlerOf({ agent, settings, window, urlNow, ended, pathOf }: Parts): H
     written: readonly WrittenCallout[],
     wanted?: string,
   ): Promise<Response> {
-    const isShown = wanted === undefined || window.isAt(wanted);
-    const page = isShown ? window.url() : wanted;
+    const page = pageFor(wanted);
     if (page === undefined) {
       return refusal("No page is open. Open it first, or name it with --page.", ["comments"]);
     }
-    const framed = await framesOf(written, isShown);
+    const { url, canLookIn, isOpen } = page;
+    const framed = await framesOf(written, canLookIn);
     if ("unknownFrame" in framed) {
       return refusal(
-        `The page that is shown has no frame "${framed.unknownFrame}". A callout in a frame needs its page open. Nothing was stored.`,
-        ["open", withoutSecrets(page)],
+        `The page that is shown has no frame "${framed.unknownFrame}". A callout in a frame needs its page open in the window of this tool. Nothing was stored.`,
+        ["open", withoutSecrets(url)],
       );
     }
-    const found = isShown ? await thingsOf(written) : [];
+    const found = canLookIn ? await thingsOf(written) : [];
     const given = written.map((one, index): NewCallout => {
       const { selector: _path, quote: _quote, frame: _frame, ...said } = one;
       const within = framed.frames[index];
-      const selectors = isShown ? found[index] : selectorsIn(one);
+      const selectors = canLookIn ? found[index] : selectorsIn(one);
       return { ...said, ...(selectors && { selectors }), ...(within && { within }) };
     });
-    await agent.showCallouts(withoutSecrets(page), given);
+    await agent.showCallouts(withoutSecrets(url), given);
     const told = written.map(({ selector, quote, recommendation }, index) => ({
       callout: letterOf(index),
       kind: recommendation ? "recommendation" : "note",
       ...(selector !== undefined && { selector }),
       ...(quote !== undefined && { quote }),
     }));
-    const notFound = isShown ? told.filter((_, index) => found[index] === null) : [];
+    const notFound = canLookIn ? told.filter((_, index) => found[index] === null) : [];
     const { tell } = await now();
     return done(
       {
-        page: withoutSecrets(page),
+        page: withoutSecrets(url),
         callouts: told,
         ...(notFound.length > 0 && { notFound, note: hints.notFound }),
-        ...(!isShown && { note: hints.notLookedFor }),
+        ...(!canLookIn && { note: isOpen ? hints.cannotLook : hints.notLookedFor }),
         ...toolNow(),
       },
       ...nextOf(tell),
@@ -336,11 +348,16 @@ function handlerOf({ agent, settings, window, urlNow, ended, pathOf }: Parts): H
 
   async function exportTo(folder: string): Promise<Response> {
     const { events, tell } = await now();
-    writeLog(folder, events);
+    writeLog(folder, events, pathOf);
     return done({ exported: folder, comments: tell.comments().length }, ...nextOf(tell));
   }
   async function importFrom(path: string): Promise<Response> {
     const events = readLog(path);
+    for (const { id, name, path: from } of filesOfLog(path, events)) {
+      if (pathOf(id) === undefined) {
+        await storage.keepFile({ id, name, content: createReadStream(from) });
+      }
+    }
     const added = await agent.import(events);
     const { tell } = await now();
     const known = events.length - added;

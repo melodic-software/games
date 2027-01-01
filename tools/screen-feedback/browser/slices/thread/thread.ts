@@ -39,7 +39,7 @@ interface Section {
   readonly rows: readonly Row[];
 }
 
-export const thread: PanelSlice<"filter" | "goTo" | "tellSeen"> = ({
+export const thread: PanelSlice<"filter" | "sort" | "goTo" | "tellSeen"> = ({
   openThread,
   listed,
   session,
@@ -53,6 +53,7 @@ export const thread: PanelSlice<"filter" | "goTo" | "tellSeen"> = ({
   const find = openFind({
     changed: () => last && show(last),
     filter: session.filter,
+    sort: session.sort,
     markAllSeen() {
       const { comments, seen } = last ?? {};
       for (const one of comments?.values() ?? []) {
@@ -247,15 +248,19 @@ const saidByPerson = ({ comment, thread: sent, unsent }: KnownComment): (Comment
   ...unsent.filter(({ motivation }) => motivation === "replying"),
 ];
 function lacking(items: readonly (Comment | Reply)[], unsent: KnownComment["unsent"]): string[] {
-  const missing = [...new Set(items.flatMap((one) => one["sf:missingFiles"] ?? []))];
-  const [why] = items.flatMap((item) => {
-    const mayStillCome = unsent.some(({ id }) => id === item.id);
-    return snapshotsOf(item)
+  const mayStillCome = ({ id }: Comment | Reply): boolean => unsent.some((one) => one.id === id);
+  const missingIn = (some: readonly (Comment | Reply)[]): string =>
+    [...new Set(some.flatMap((one) => one["sf:missingFiles"] ?? []))].join(", ");
+  const missing = missingIn(items.filter((item) => !mayStillCome(item)));
+  const notYet = missingIn(items.filter(mayStillCome));
+  const [why] = items.flatMap((item) =>
+    snapshotsOf(item)
       .flatMap((one) => one["sf:noScreenshot"] ?? [])
-      .filter((one) => one !== "unfinished" || !mayStillCome);
-  });
+      .filter((one) => one !== "unfinished" || !mayStillCome(item)),
+  );
   return [
-    ...(missing.length > 0 ? [word("thread.missing", { names: missing.join(", ") })] : []),
+    ...(missing ? [word("thread.missing", { names: missing })] : []),
+    ...(notYet ? [word("thread.missingYet", { names: notYet })] : []),
     ...(why ? [word(`picture.none.${isLate(why) ? "late" : why}`)] : []),
   ];
 }

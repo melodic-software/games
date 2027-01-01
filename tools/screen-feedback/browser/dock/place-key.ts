@@ -54,7 +54,7 @@ export function placeKey({ at, goTo, offers }: Placed) {
         shown = place;
         const picture = { name: `place-${place}`, lines: screen + windowIn[place] };
         key.querySelector(".icon")?.replaceWith(icon(picture));
-        key.title = word("dock.placeNow", { place: word(`dock.${place}`) });
+        key.title = word(`dock.${place}`);
       }
     },
   };

@@ -32,15 +32,14 @@ const pointed = [
   "dragleave",
   "drop",
 ] as const;
+const toTooltips: readonly string[] = ["pointerover", "pointerleave"];
 const scrolling: readonly string[] = ["wheel", "touchstart", "touchmove", "touchend"];
 const onlyStopped: readonly string[] = [
   ...scrolling,
   "textInput",
   "selectionchange",
-  "pointerover",
   "pointerout",
   "pointerenter",
-  "pointerleave",
   "mouseover",
   "mouseout",
   "mouseenter",
@@ -70,7 +69,7 @@ export function openDoor(): Door {
   const isLate = document.documentElement !== null && location.href !== "about:blank";
   const door = known && isStanding(known) ? known : { isLate, types: new Set<string>() };
   Reflect.set(globalThis, nameOfDoor, door);
-  for (const type of [...typed, ...pointed, ...onlyStopped, nameOfDoor].filter(
+  for (const type of [...typed, ...pointed, ...toTooltips, ...onlyStopped, nameOfDoor].filter(
     (one) => !door.types.has(one),
   )) {
     door.types.add(type);
@@ -205,6 +204,9 @@ export function buildWall({
   );
 
   function targetOf(event: Event): EventTarget | null {
+    if (event.type === "pointerleave") {
+      return root;
+    }
     if (held?.isConnected && event instanceof PointerEvent) {
       return held;
     }

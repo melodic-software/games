@@ -1,6 +1,5 @@
 import { countBadge, make, say } from "@melodic-software/design-system";
 
-import { newComment, newIdAlsoOnPlainHttp } from "#core/annotation.ts";
 import type { Comment, Reply } from "#core/generated/feedback-log.ts";
 import { threadIdOf } from "#core/log.ts";
 import { Refused } from "#core/refused.ts";
@@ -10,7 +9,7 @@ import { textOf, withText } from "#core/text.ts";
 import { cap, quietKey } from "../../keys.ts";
 import type { PanelSlice, View } from "../../slice.ts";
 import { word } from "../../strings.ts";
-import { urlHere } from "../../surface/describe.ts";
+import { commentOnPage } from "../../surface/describe.ts";
 
 type Item = Comment | Reply;
 
@@ -83,8 +82,7 @@ export const send: PanelSlice = ({ drafts, explain, focusPanel, openThread }) =>
       return;
     }
     const thread = threadIdOf(reply);
-    const source = pages.find(({ comment }) => comment === thread)?.page ?? urlHere();
-    const start = newComment({ type: "SpecificResource", id: newIdAlsoOnPlainHttp(), source });
+    const start = commentOnPage(pages.find(({ comment }) => comment === thread)?.page);
     const item = withText(start, textOf(open?.id === reply.id ? open : reply));
     drafts.begin({ item });
     if (await drafts.areKept(item.id)) {
@@ -134,6 +132,7 @@ export const send: PanelSlice = ({ drafts, explain, focusPanel, openThread }) =>
         openNext.title = openNext.ariaLabel;
         openNext.disabled = length === 0;
         key.disabled = length === 0;
+        key.title = word(length === 0 ? "send.allNone" : "send.allHelp");
       },
     },
   ];

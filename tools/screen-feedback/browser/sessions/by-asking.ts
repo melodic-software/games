@@ -63,6 +63,7 @@ export function sessionByAsking(
       tellAction: (action) => say({ type: "acted", action }),
       hide: (comments) => say({ type: "hide", comments }),
       filter: (filter) => say({ type: "filter", filter }),
+      sort: (sorting) => say({ type: "sorting", sorting }),
       tellSeen: (comment, time) => act({ type: "seen", comment, time }),
       passMark: (made) => say({ type: "mark", made }),
       passMoved: (moved) => act({ type: "moved", moved }),

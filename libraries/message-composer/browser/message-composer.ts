@@ -40,6 +40,8 @@ export interface WritingBox {
   readonly isBusy: boolean;
   put(written: Written): void;
   putPictures(pictures: readonly Blob[]): void;
+  /** As if they had been dropped on the box, with its limits. */
+  takeFiles(files: readonly File[]): void;
   /** Whether it arrived. What was written stays until then. */
   send(deliver: Deliver): Promise<boolean>;
   tell(words: string): void;
@@ -193,6 +195,7 @@ export function openWritingBox(given: Given): WritingBox {
       tell("");
     },
     putPictures: (pictures) => chosen?.put(pictures),
+    takeFiles: (files) => chosen?.take(files),
     send,
     tell,
     keepTelling: (words) => say(lasting, words),
