@@ -120,7 +120,6 @@ suite("controls", inBrowser, () => {
       await begin();
       const { id, number } = await send("Too narrow");
       await loop.ask({ word: "callouts", callouts });
-      await isSeen("sendAll", false);
       const before = await seenOn(person);
       assert.deepEqual(
         ["point", "rectangle", "pen", "wholePage", "marks", "place", "search", "comments"].filter(

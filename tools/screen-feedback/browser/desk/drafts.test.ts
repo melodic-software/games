@@ -54,6 +54,22 @@ test("words are safe while a file is still on its way", async () => {
   assert.equal(kept.at(-1), "One and two");
 });
 
+test("a file is called saved only when the words that name it are stored too", async () => {
+  const named = Promise.withResolvers<void>();
+  const drafts = draftsOver({
+    keep: ({ item }) => (filesOf(item).length > 0 ? named.promise : Promise.resolve()),
+    keepFile: async () => undefined,
+    send: async () => undefined,
+  });
+  drafts.begin({ item: comment(1, "One") });
+  drafts.attach(id(2), aFile);
+  await settled();
+  assert.equal(drafts.trouble(), "Saving file…");
+  named.resolve();
+  await settled();
+  assert.equal(drafts.trouble(), "");
+});
+
 test("what is sent is whole, in whatever order words and files arrive", async () => {
   const steps = fc.array(fc.constantFrom("write", "attach"), { minLength: 1, maxLength: 5 });
   await fc.assert(
