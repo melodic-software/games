@@ -16,7 +16,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        target: [ea893b5b9ea71910e266cf3ebc066b32bceb688a]
+        target: [9284e41b6f4c59df05d005f3dc076c5b030e597c]
         part:
           - alignment-chromium
           - alignment-firefox

@@ -92,6 +92,14 @@ const isInFront = (one: Element): boolean => {
   const front = root.elementFromPoint(left + width / 2, top + height / 2);
   return front !== null && (one.contains(front) || front.contains(one));
 };
+const isNearMenu = (one: Element): boolean => {
+  const { left, bottom, width } = one.getBoundingClientRect();
+  const root = one.getRootNode() as ShadowRoot;
+  return [6, 14].some((far) => {
+    const menu = root.elementFromPoint(left + width / 2, bottom + far)?.closest("[role=menu]");
+    return menu !== undefined && menu !== null && !menu.contains(one);
+  });
+};
 const isRead = (node: Node): boolean =>
   node.textContent?.trim() !== "" &&
   node.parentElement !== null &&
@@ -136,7 +144,10 @@ const itemOf = (one: Element): Item => {
   const [first] = words;
   const faces = facesIn(one).filter(
     (face) =>
-      face.matches("button, a, input, .number") && !face.matches(":focus") && isInFront(face),
+      face.matches("button, a, input, .number") &&
+      !face.matches(":focus") &&
+      isInFront(face) &&
+      !isNearMenu(face),
   );
   return {
     name: nameOf(one),
@@ -329,6 +340,7 @@ const rowsIn = (root: ShadowRoot): Row[] => {
 };
 const parts = {
   facesIn,
+  isNearMenu,
   isInFront,
   isBeside,
   around,

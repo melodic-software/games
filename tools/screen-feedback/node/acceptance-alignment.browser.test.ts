@@ -159,8 +159,20 @@ const reasons: readonly Reason[] = [
     why: "The knob of the slider is smaller than a button and stands in its middle.",
   },
   {
+    row: /^(div > row|row > number-window|tune > slide|request-core > tune);/,
+    kinds: /^SEEN MIDDLE/,
+    most: 1.4,
+    why: "The unit of a number has smaller letters and stands on the same line.",
+  },
+  {
+    row: /^thread-row > thread;/,
+    kinds: /^ICON BESIDE WORDS/,
+    most: 99,
+    why: "The icon belongs to the line of the status, not to the first line.",
+  },
+  {
     row: /themes-list|> panes/,
-    kinds: /^(UPPER|LOWER) EDGE/,
+    kinds: /^(UPPER EDGE|LOWER EDGE|FACE)/,
     most: 99,
     why: "Two boxes of different content, not a row of controls.",
   },
@@ -228,6 +240,9 @@ async function settingsOf({ part, press, page, person }: Walk): Promise<void> {
 async function themesOf({ part, press, page, person, has }: Walk): Promise<void> {
   await part("themes", async () => {
     await expanded({ has, press });
+    if (!(await has("Themes"))) {
+      await press("Settings");
+    }
     await press("Themes");
   });
   await part("more for a theme", () => press("More for Dark green"));
