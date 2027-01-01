@@ -8,7 +8,7 @@
 .page-lists ul {
   display: grid;
   gap: var(--space-near);
-  margin: 0;
+  margin: var(--ring) 0 0;
   padding: 0;
   list-style: none;
 }
@@ -23,6 +23,9 @@
   display: block;
   order: 2;
   margin: 0;
+}
+.page-lists li > .answer:not(:empty, .above) {
+  padding-bottom: var(--space-near);
 }
 .page-lists li > .above {
   order: 0;
