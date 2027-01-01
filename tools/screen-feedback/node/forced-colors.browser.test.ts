@@ -77,8 +77,13 @@ test(
     await using cleanUp = new AsyncDisposableStack();
     const { person, page, ask } = await stageWith(cleanUp, "<h1>Orders</h1>");
     await person.press("Settings");
-    const settings = allRules.map(([name]) => name);
-    for (const name of settings.filter((one) => one.startsWith("controls."))) {
+    const canBeOff = allRules.filter(
+      ([name, rule]) =>
+        name.startsWith("controls.") &&
+        "oneOf" in rule &&
+        rule.oneOf.some((one) => one.const === "off"),
+    );
+    for (const [name] of canBeOff) {
       await ask({ word: "set", scope: "user", name, value: "off" });
     }
     await page.emulateMedia({ forcedColors: "active" });
