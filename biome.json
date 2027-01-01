@@ -56,6 +56,27 @@
       }
     },
     {
+      "includes": [
+        "tools/repository-checks/checks/**",
+        "tools/repository-checks/{imports,schema-types}.ts",
+        "!**/*.test.ts"
+      ],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "node:path": "On Windows it returns backslashes, and the file list of Git has none. Import from node:path/posix."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
       "includes": ["**/slices/*/*"],
       "linter": {
         "rules": {

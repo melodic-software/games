@@ -1,4 +1,4 @@
-import { basename, dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path/posix";
 
 import { compileFromFile } from "json-schema-to-typescript";
 
