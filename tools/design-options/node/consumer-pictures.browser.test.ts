@@ -48,7 +48,7 @@ async function openPretended(
   openPage: Awaited<ReturnType<typeof onScreen>>["openPage"],
   answers: Readonly<Record<string, unknown>>,
 ): Promise<Page> {
-  const page = await openPage(t, { ...size, page: "nothing-here.json" });
+  const page = await openPage(t, { ...size, page: "page.css" });
   await page.route(/\/(?:visits|rankings|finish|result|rounds|picks\/.*)$/, (route) => {
     const { pathname } = new URL(route.request().url());
     return route.fulfill({ json: answers[pathname] ?? {} });
@@ -158,7 +158,7 @@ test("picture of a design round", patience, async (t) => {
   await page.keyboard.press("2");
   await page.waitForTimeout(600);
   await shoot(page, "round-question");
-  await page.getByRole("button", { name: "2. Which frog?" }).click();
+  await page.keyboard.press("PageDown");
   await page.keyboard.press("2");
   await page.waitForTimeout(600);
   await shoot(page, "round-answer");
