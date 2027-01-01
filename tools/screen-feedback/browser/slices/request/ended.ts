@@ -10,18 +10,13 @@ import { cap } from "../../keys.ts";
 import type { Desk, PanelPart, View } from "../../slice.ts";
 import { word } from "../../strings.ts";
 import { urlHere } from "../../surface/describe.ts";
-import { type Line, linesOf } from "./in-words.ts";
+import { linesOf } from "./in-words.ts";
 import { lineList } from "./line-list.ts";
 
 interface Ended {
   readonly now: RequestNow;
   readonly unsent: Response | undefined;
-  readonly lines: readonly Line[];
 }
-const wordsAbout = ({ now }: Ended): string =>
-  word(now.isWithdrawn ? "request.withdrawn" : "request.replaced", {
-    title: now.request["sf:request"].title,
-  });
 
 export function endedRequests({
   session,
@@ -32,7 +27,6 @@ export function endedRequests({
   let view: View | undefined;
   let ended: Ended | undefined;
   let lastOpen: string | undefined;
-  let isAside = false;
   const news = make("p", { class: "unseen", role: "status" });
   const answers = make("div", {});
   const send = cap(
@@ -87,60 +81,55 @@ export function endedRequests({
     ]);
   }
 
-  function endedIn({ state, unsentResponses, comments }: View): Ended | undefined {
-    const all = requestsOverOn(state, urlHere()).map((now): Ended => {
-      const { id, "sf:request": asked } = now.request;
-      const response = unsentResponses.find(({ target }) => target[0] === id);
-      const answers = response?.["sf:response"].answers ?? [];
-      const lines = linesOf(asked, answers, (comment) => comments.get(comment)?.number).filter(
-        ({ isAnswered }) => isAnswered,
-      );
-      return { now, lines, unsent: lines.length > 0 ? response : undefined };
-    });
+  function endedIn({ state, unsentResponses }: View): Ended | undefined {
+    const all = requestsOverOn(state, urlHere()).map((now) => ({
+      now,
+      unsent: unsentResponses.find(({ target }) => target[0] === now.request.id),
+    }));
     return (
       all.findLast(({ unsent }) => unsent !== undefined) ??
       all.findLast(({ now }) => now.isWithdrawn && now.request.id === lastOpen)
     );
   }
+  function wordsAbout({ now, unsent }: Ended): string {
+    const { title } = now.request["sf:request"];
+    const what = word(now.isWithdrawn ? "request.withdrawn" : "request.replaced", { title });
+    return unsent ? word("request.notSent", { what }) : what;
+  }
   function redraw(): void {
     ended = view && endedIn(view);
-    const { unsent, lines = [] } = ended ?? {};
-    const what = ended ? wordsAbout(ended) : "";
-    const said = unsent ? word("request.notSent", { what }) : what;
+    const { now, unsent } = ended ?? {};
+    const said = ended ? wordsAbout(ended) : "";
     say(about, said);
-    say(news, isAside ? "" : said);
+    say(news, said);
     node.hidden = !ended;
     for (const key of [send, drop]) {
       key.hidden = !unsent;
     }
     close.hidden = unsent !== undefined;
-    answers.replaceChildren(lineList(lines));
+    const lines =
+      now && unsent
+        ? linesOf(
+            now.request["sf:request"],
+            unsent["sf:response"].answers,
+            (id) => view?.comments.get(id)?.number,
+          )
+        : [];
+    answers.replaceChildren(lineList(lines.filter(({ isAnswered }) => isAnswered)));
     answers.hidden = lines.length === 0;
   }
 
-  const nothing = (): void => undefined;
-  const seats = {
-    front: make("div", { class: "request-ended" }, news, node),
-    aside: make("div", { class: "request-ended request-aside" }),
-  };
-  const front: PanelPart = { node: seats.front, place: "front", show: nothing };
-  const aside: PanelPart = { node: seats.aside, place: "first", show: nothing };
-  return {
-    front,
-    aside,
-    waitingIn(next: View): string {
-      const now = endedIn(next);
-      return now?.unsent ? word("request.keptInDetails", { what: wordsAbout(now) }) : "";
-    },
-    show(next: View, isOtherAsked: boolean): void {
+  const part: PanelPart = {
+    node: make("div", { class: "request-ended" }, news, node),
+    place: "front",
+    show(next) {
       view = next;
       lastOpen = requestOn(next.state, urlHere())?.request.id ?? lastOpen;
-      if (isAside !== isOtherAsked) {
-        isAside = isOtherAsked;
-        seats[isAside ? "aside" : "front"].append(node);
-      }
       redraw();
     },
+  };
+  return {
+    part,
     focus(): boolean {
       node.focus();
       return !node.hidden;

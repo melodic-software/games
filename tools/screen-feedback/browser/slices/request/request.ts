@@ -553,7 +553,6 @@ export const request: PanelSlice<Calls> = (desk: Desk<Calls>) => {
     });
     kept.follow(now.answers, stored);
     asked = begin(now, kept);
-    trouble = now.isFinished ? "" : ended.waitingIn(next);
     offerCommentKinds(asked.request.commentKinds);
     if (!now.isFinished) {
       say(news, `${word("request.window")}: ${asked.request.title}`);
@@ -579,12 +578,11 @@ export const request: PanelSlice<Calls> = (desk: Desk<Calls>) => {
   }
 
   return [
-    ended.front,
+    ended.part,
     ...seats.parts((next) => {
       view = next;
       const now = requestOn(next.state, urlHere());
       if (!now) {
-        ended.show(next, false);
         leave();
         return;
       }
@@ -593,8 +591,6 @@ export const request: PanelSlice<Calls> = (desk: Desk<Calls>) => {
         takeComments(asked);
       }
       draw();
-      ended.show(next, phaseNow() !== "sent");
     }),
-    ended.aside,
   ];
 };
