@@ -17,8 +17,10 @@ import { hints } from "./for-agent/hints.ts";
 
 const limit = { timeout: 20_000 };
 
-async function* toldBy(socket: WebSocket): AsyncGenerator<ToDocument> {
-  for await (const [text] of on(socket, "message", { close: ["close"] })) {
+const toldBy = (socket: WebSocket): AsyncGenerator<ToDocument> =>
+  readAll(on(socket, "message", { close: ["close"] }));
+async function* readAll(messages: AsyncIterable<unknown[]>): AsyncGenerator<ToDocument> {
+  for await (const [text] of messages) {
     yield JSON.parse(String(text));
   }
 }
@@ -27,6 +29,7 @@ async function openTab(url: string, tab: string, more = "") {
   const session = `${url}screen-feedback/session?tab=${tab}&page=${url}page${more}`;
   const socket = new WebSocket(session, { origin: new URL(url).origin });
   const all = toldBy(socket);
+  await once(socket, "open");
   let requests = 0;
   return {
     socket,
@@ -44,14 +47,10 @@ async function openTab(url: string, tab: string, more = "") {
       requests += 1;
       const request = String(requests);
       const answers = toldBy(socket);
-      if (socket.readyState === WebSocket.CONNECTING) {
-        await once(socket, "open");
-      }
-      const answer = answers.next();
       socket.send(JSON.stringify({ ...asked, request }));
-      for (let { value, done } = await answer; !done; { value, done } = await answers.next()) {
-        if (value.type === "outcome" && value.request === request) {
-          return value.outcome;
+      for await (const told of answers) {
+        if (told.type === "outcome" && told.request === request) {
+          return told.outcome;
         }
       }
       return assert.fail("The stream ended before the answer.");
@@ -96,9 +95,8 @@ test("what a page asked for is answered after all that it changed", limit, async
   const tab = await openTab(url, "one");
   await tab.nextPush("session-state");
   const told = toldBy(tab.socket);
-  const first = told.next();
   await tab.ask({ type: "keep", edit: { item: comment(1, "Wider") } });
-  const all = [await first, await told.next(), await told.next()].map(({ value }) =>
+  const all = [await told.next(), await told.next(), await told.next()].map(({ value }) =>
     value.type === "push" ? value.push.type : value.type,
   );
   assert.deepEqual(all, ["numbered", "kept", "outcome"]);

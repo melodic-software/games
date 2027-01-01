@@ -56,28 +56,31 @@ export function openWithDelivery(given: Destination, around: Around): void {
   const opened = storing.then((storage) =>
     openSession(storage, settings, { itemsInBatch: 1, keepsFiles: "until-taken" }),
   );
-  const delivering = Promise.all([storing, opened]).then(([{ readFile }, { openTab, agent }]) => {
-    const { locks } = navigator as { readonly locks?: LockManager };
-    const deliveries = openDeliveries({
-      agent,
-      delivery: given.delivery((id) => readFile(id, limits.fileBytes)),
-      onTheWay: onTheWayIn(storageName, patienceMilliseconds),
-      alone: async (act) => (locks ? locks.request(`${storageName} delivery`, act) : act()),
-      changed: shownDelivery.tell,
-    });
-    openTab(untilThePageEnds).open((push) => {
-      if (push.type === "session-state" || push.type === "event") {
-        void deliveries.deliver();
-      }
-    }, untilThePageEnds);
-    addEventListener("pagehide", deliveries.sendBeforeLeaving);
-    document.addEventListener("visibilitychange", () => {
-      if (document.visibilityState === "hidden") {
-        deliveries.sendBeforeLeaving();
-      }
-    });
-    return deliveries;
-  });
+  const delivering = Promise.all([storing, opened]).then(
+    ([{ sharing, readFile }, { openTab, agent }]) => {
+      const { locks } = navigator as { readonly locks?: LockManager };
+      const deliveries = openDeliveries({
+        agent,
+        delivery: given.delivery((id) => readFile(id, limits.fileBytes)),
+        onTheWay: onTheWayIn(storageName, patienceMilliseconds),
+        alone: async (act) =>
+          sharing && locks ? locks.request(`${storageName} delivery`, act) : act(),
+        changed: shownDelivery.tell,
+      });
+      openTab(untilThePageEnds).open((push) => {
+        if (push.type === "session-state" || push.type === "event") {
+          void deliveries.deliver();
+        }
+      }, untilThePageEnds);
+      addEventListener("pagehide", deliveries.sendBeforeLeaving);
+      document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState === "hidden") {
+          deliveries.sendBeforeLeaving();
+        }
+      });
+      return deliveries;
+    },
+  );
   addEventListener("online", () => void delivering.then(({ deliver }) => deliver()));
 
   const slices = slicesWith(
