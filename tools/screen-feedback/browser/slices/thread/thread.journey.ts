@@ -19,7 +19,7 @@ export const threadJourney: Journey = {
     await run(["reply", "c1", "question", "What did you expect?"]);
     await person.sees("What did you expect?");
     await person.press("1");
-    await person.sees("Question 1");
+    await person.sees("Question\nYou");
     await person.write("A round one");
     await page.keyboard.press("Control+Enter");
     const { answer: replied } = await run(["listen"]);
