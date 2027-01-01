@@ -2,7 +2,7 @@ import { cap, make, say, setLatched, setWords } from "@melodic-software/design-s
 
 import { type AnsweredOption, type Verdict, verdicts } from "../../core/answer.ts";
 import { markOf, pageKey } from "../../core/marks.ts";
-import { type PlannedOption, type PlannedQuestion, wordsAt } from "../../core/plan.ts";
+import { isPage, type PlannedOption, type PlannedQuestion, wordsAt } from "../../core/plan.ts";
 import { openMoments } from "../options/moment-picker.ts";
 import { word } from "../strings.ts";
 import { putWords, wordsField } from "./text-area.ts";
@@ -23,8 +23,9 @@ interface PanelState {
 }
 
 function clickHint({ shows }: PlannedOption): string {
-  const kinds = new Set(shows.map(({ kind }) => kind));
-  const [only = "mixed"] = kinds;
+  const marked = shows.filter((show) => !isPage(show));
+  const kinds = new Set(marked.map(({ kind }) => kind));
+  const [only = "page"] = kinds;
   return word(`answer.click.${kinds.size > 1 ? "mixed" : only}`);
 }
 

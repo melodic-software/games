@@ -50,6 +50,7 @@
   "answer.click.picture": "Click a spot in a picture to speak about it.",
   "answer.click.film": "Click a spot in a film to speak about it.",
   "answer.click.sound": "Click a spot in a sound to speak about it.",
+  "answer.click.page": "Press the page to enlarge it. Then you can use it.",
   "answer.click.mixed": "Click a spot in a picture or sound to speak about it.",
   "answer.keep": "Keep from this one",
   "answer.keep.hint": "Any part that you want to see again.",
@@ -72,6 +73,10 @@
   "spot.noMeaning": "Your words are enough. You can also say whether it should stay.",
   "spot.remove": "Remove this spot",
   "spot.done": "Done",
+
+  "page.enlarge": "Enlarge",
+  "page.back": "Back",
+  "page.hasKeys": "The page has your keys now. Tab leads out of it.",
 
   "player.place": "Place in time",
   "player.sound": "Sound",
@@ -148,6 +153,7 @@
   "keys.undo": "Undo the last choice",
   "keys.moment": "Another moment",
   "keys.closer": "Come closer, or see the whole",
+  "keys.enlarge": "Enlarge the page, to scroll and use it",
   "keys.list": "This list",
   "keys.click": "Say something about that spot",
   "keys.wheel": "Come closer. Drag to move",

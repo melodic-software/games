@@ -8,6 +8,7 @@ import { LocalFile, pour, sendFile } from "./file-at.ts";
 import { Refusal } from "./http-error.ts";
 import words from "./local-web-server.en.json" with { type: "json" };
 import { isReading, refuseStrangers } from "./same-origin.ts";
+import { ShutInPage } from "./shut-in-page.ts";
 
 export interface Asked {
   /**
@@ -20,7 +21,7 @@ export interface Asked {
   readonly sent: unknown;
 }
 
-/** Gives a Response, a file from fileAt(), or anything else, which is sent as JSON. Undefined says that nothing is there. */
+/** Gives a Response, a file from fileAt(), a page from shutInPage(), or anything else, which is sent as JSON. Undefined says that nothing is there. */
 export type Answer = (asked: Asked) => unknown;
 
 export const methods = ["GET", "POST", "PUT"] as const;
@@ -131,10 +132,11 @@ async function readSent(request: IncomingMessage, largestBytes: number): Promise
 }
 
 async function send(
-  answered: unknown,
+  given: unknown,
   request: IncomingMessage,
   response: ServerResponse,
 ): Promise<void> {
+  const answered = given instanceof ShutInPage ? given.answerTo(request) : given;
   if (answered === undefined) {
     throw new Refusal(words.nothingHere, http.HTTP_STATUS_NOT_FOUND);
   }

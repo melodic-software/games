@@ -59,7 +59,7 @@ export interface DesignRound {
   notes?: Notes;
 }
 /**
- * The part of every picture that the page shows, when the rest must not be judged. A picture can have a part of its own.
+ * The part of every picture that the page shows, when the rest must not be judged. A picture can have a part of its own. Not for a round with a page among its shows.
  */
 export interface Piece {
   left: Share;
@@ -168,7 +168,7 @@ export interface Question {
   notes?: Notes;
 }
 /**
- * The part of the pictures that the question is about. Small pictures show only this, and one key comes closer to it.
+ * The part of the pictures that the question is about. Small pictures show only this, and one key comes closer to it. Not for a question with a page among its shows.
  */
 interface Piece1 {
   left: Share;
@@ -227,7 +227,7 @@ export interface Show {
    */
   name: string;
   /**
-   * A picture, a film or a sound.
+   * A picture, a film, a sound, or a whole page. A page is one .html file with everything inside it: styles, scripts, and pictures, fonts and sounds as data. Its scripts run, but it reaches neither this tool nor an outside file, and it can keep nothing in the browser. One way out stays open, WebRTC: with it a page can look up a name and send to any address. In a round with a game, it can also open the address of the game in its frame. So show only pages whose scripts you trust that far.
    */
   file: string;
   /**

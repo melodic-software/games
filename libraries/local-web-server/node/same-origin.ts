@@ -12,9 +12,9 @@ const thisComputer = /^(?:::ffff:)?127\.|^::1$/;
 export const isReading = ({ method }: Pick<Request, "method">): boolean =>
   method === "GET" || method === "HEAD";
 
-/** The one place that decides who gets an answer. */
+/** The one place that decides who gets an answer. A sandboxed page has no origin, and gets not even what is open to all. */
 export function refuseStrangers(request: Request, isOpenToAll: boolean): void {
-  if (!isFromHere(request) || !isUnderOurName(request)) {
+  if (!isFromHere(request) || !isUnderOurName(request) || hasNoOrigin(request)) {
     throw new Refusal(words.notOurPage, http.HTTP_STATUS_FORBIDDEN);
   }
   if (isReading(request)) {
@@ -32,6 +32,8 @@ const isFromHere = ({ socket }: Request): boolean => thisComputer.test(socket.re
 
 const isUnderOurName = ({ headers, socket }: Request): boolean =>
   ownNames.some((name) => headers.host === `${name}:${socket.localPort}`);
+
+const hasNoOrigin = ({ headers }: Request): boolean => headers.origin === "null";
 
 function mayRead({ headers }: Request): boolean {
   const from = headers["sec-fetch-site"] ?? "none";

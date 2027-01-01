@@ -3,10 +3,10 @@ import type { Game, Piece } from "./generated/design-round.ts";
 
 export type { Piece };
 
-/** One picture, film or sound as the page gets it. */
+/** One picture, film, sound or whole page as the page of the round gets it. */
 export interface PlannedShow {
   readonly name: string;
-  readonly kind: "picture" | "film" | "sound";
+  readonly kind: "picture" | "film" | "sound" | "page";
   /** As the answers name it. */
   readonly file: string;
   readonly address: string;
@@ -74,6 +74,8 @@ export interface Sent {
   readonly knows: readonly number[];
   readonly answer: DesignAnswer;
 }
+/** Where a show is fetched, by its number in the round. */
+export const showsAddress = "/shows/";
 export const inGameAddress = "/in-game.ts";
 /** How it goes with the server of the game. */
 export interface GameState {
@@ -121,6 +123,7 @@ export function liveFaceOf(option: PlannedOption, moment?: string): PlannedShow 
 /** What is said about an option, in the words for this moment when it has its own. */
 export const wordsAt = ({ about, aboutAt }: PlannedOption, moment: string | undefined): string =>
   (moment === undefined ? undefined : aboutAt?.[moment]) ?? about;
+export const isPage = ({ kind }: PlannedShow): boolean => kind === "page";
 /** Whether an option changes with the moment at all. */
 export const hasMoments = ({ shows }: PlannedOption): boolean =>
   shows.some(({ moment }) => moment !== undefined);

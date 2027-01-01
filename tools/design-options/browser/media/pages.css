@@ -1,0 +1,78 @@
+.page-frame {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: Canvas;
+  color-scheme: light dark;
+}
+.small-page {
+  --window-wide: 1280px;
+  --window-high: 720px;
+  position: relative;
+  container-type: size;
+  overflow: clip;
+}
+.small-page .page-frame {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: var(--window-wide);
+  height: var(--window-high);
+  translate: -50% -50%;
+  scale: min(tan(atan2(100cqw, var(--window-wide))), tan(atan2(100cqh, var(--window-high))));
+  pointer-events: none;
+}
+.page-view {
+  min-height: 0;
+  cursor: zoom-in;
+}
+.page-view .small-page {
+  background: var(--key);
+}
+.under-picture .cap.small {
+  flex: none;
+  margin-left: auto;
+}
+.enlarged {
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  color: var(--on-paint);
+}
+.enlarged[open] {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+}
+.enlarged header {
+  display: flex;
+  align-items: center;
+  gap: calc(0.875 * var(--u));
+  padding: calc(0.5 * var(--u)) calc(0.875 * var(--u)) calc(0.6875 * var(--u));
+}
+.enlarged .cap {
+  flex: none;
+}
+.enlarged-hint {
+  margin-left: auto;
+  color: var(--on-paint-soft);
+  line-height: 1.2;
+  text-align: right;
+  text-wrap: balance;
+}
+
+@container frame (max-width: 56em) {
+  .enlarged header {
+    flex-wrap: wrap;
+    row-gap: calc(0.5 * var(--u));
+  }
+  .enlarged-hint {
+    flex: 1 0 100%;
+    min-height: 1.2em;
+    text-align: left;
+  }
+}

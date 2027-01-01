@@ -9,10 +9,16 @@ import {
 import { Looking, PictureTable } from "@melodic-software/image-comparison";
 
 import { pageKey } from "../../core/marks.ts";
-import type { PlannedOption, PlannedQuestion, PlannedShow } from "../../core/plan.ts";
+import {
+  isPage,
+  type PlannedOption,
+  type PlannedQuestion,
+  type PlannedShow,
+} from "../../core/plan.ts";
 import { word } from "../strings.ts";
 import { type Hanging, hangingOf, isToday, mostSeen } from "./image-layout.ts";
 import { openPlayer } from "./media-player.ts";
+import { openPageView } from "./page-view.ts";
 import { closerTo, copiesOf, percentOf, shareOf } from "./piece.ts";
 
 export interface Clicked {
@@ -26,15 +32,21 @@ interface Given {
   readonly play: () => void;
   readonly clicked: (spot: Clicked) => void;
   readonly moved: () => void;
+  readonly enlarge: (show: PlannedShow) => void;
 }
 export type Wall = ReturnType<typeof openWall>;
 
 const high = 1000;
 
 const isPicture = ({ kind }: PlannedShow): boolean => kind === "picture";
+const isPlayed = (show: PlannedShow): boolean => !(isPicture(show) || isPage(show));
+const only = (
+  show: PlannedShow | undefined,
+  isWanted: (show: PlannedShow) => boolean,
+): PlannedShow | undefined => (show && isWanted(show) ? show : undefined);
 
 /** Up to three large pictures of one option. All are looked at in the same place at once. */
-export function openWall({ screen, play, clicked, moved }: Given) {
+export function openWall({ screen, play, clicked, moved, enlarge }: Given) {
   let hung: Hanging = [];
   let question: PlannedQuestion | undefined;
   let isTodayHeld = false;
@@ -55,11 +67,19 @@ export function openWall({ screen, play, clicked, moved }: Given) {
       clicked: ({ show, at, seconds }) =>
         clicked({ show, point: percentOf(at, show.piece), seconds }),
     });
+    const page = openPageView(enlarge);
     const name = make("b", { class: "picture-name" });
-    const under = make("div", { class: "under-picture takes-hands" }, name);
-    const cell = make("div", { class: `cell cell-${place + 1}` }, table.node, player.node, under);
+    const under = make("div", { class: "under-picture takes-hands" }, name, page.key);
+    const cell = make(
+      "div",
+      { class: `cell cell-${place + 1}` },
+      table.node,
+      player.node,
+      page.node,
+      under,
+    );
     cell.addEventListener("dblclick", (event) => event.stopPropagation(), { capture: true });
-    return { table, player, name, under, cell };
+    return { table, player, page, name, under, cell };
   });
   const cells = places.map(({ cell }) => cell);
 
@@ -89,20 +109,23 @@ export function openWall({ screen, play, clicked, moved }: Given) {
     return isTodayHeld && today ? today : own;
   }
   function lay(): void {
-    places.forEach(({ table, player, name }, place) => {
+    places.forEach(({ table, player, page, name }, place) => {
       const show = showAt(place);
-      const picture = show && isPicture(show) ? show : undefined;
+      const picture = only(show, isPicture);
       table.node.hidden = !picture;
       if (picture) {
         table.show({ names: [picture.name], marks: new Map() });
       }
-      player.show(picture ? undefined : show);
+      player.show(only(show, isPlayed));
+      page.show(only(show, isPage));
       say(name, show?.name ?? "");
     });
     moved();
   }
   function hangPictures(set: string): void {
-    places.forEach(({ table }, place) => {
+    const first = hung.findIndex((shows) => shows.some(isPage));
+    places.forEach(({ table, page }, place) => {
+      page.hang((hung[place] ?? []).filter(isPage), place === first);
       const shows = (hung[place] ?? []).filter(isPicture);
       table.hang(
         set,
@@ -166,6 +189,10 @@ export function openWall({ screen, play, clicked, moved }: Given) {
     get hasPictures(): boolean {
       return hung.some((shows) => shows.some(isPicture));
     },
+    get hasPages(): boolean {
+      return hung.some((shows) => shows.some(isPage));
+    },
+    enlarge: (): void => places.find(({ page }) => page.isShown)?.page.enlarge(),
     toggleCloser(): void {
       const shown = hung.flat().find(isPicture);
       if (looking.isWhole && shown) {
@@ -175,8 +202,9 @@ export function openWall({ screen, play, clicked, moved }: Given) {
       }
     },
     silence(): void {
-      for (const { player } of places) {
+      for (const { player, page } of places) {
         player.silence();
+        page.hang([], false);
       }
     },
     goTo(file: string, seconds: number): void {

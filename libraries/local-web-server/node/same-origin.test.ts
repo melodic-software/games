@@ -103,6 +103,8 @@ describe("somebody else in the same browser", withNetwork, () => {
       [{ "sec-fetch-site": "same-site", "sec-fetch-mode": "no-cors" }, 403],
       [{ "sec-fetch-site": "cross-site", "sec-fetch-mode": "cors" }, 403],
       [{ origin: "http://elsewhere.example" }, 403],
+      [{ origin: "null" }, 403],
+      [{ origin: "null", "sec-fetch-site": "none", ...link }, 403],
     ];
     for (const [headers, expected] of reads) {
       const { status, text } = await ask(address, "/secret", { headers });
