@@ -2,12 +2,10 @@ import { setLatched } from "@melodic-software/design-system";
 
 import { quietKey } from "../keys.ts";
 import type { PanelWindow } from "../slice.ts";
-import { holdFocus } from "./hold-focus.ts";
 
 interface Keyed {
   readonly window: PanelWindow;
   readonly key: HTMLButtonElement;
-  readonly focus: ReturnType<typeof holdFocus>;
 }
 
 export function windowKeys(windows: readonly PanelWindow[], opens: (isAnyOpen: boolean) => void) {
@@ -29,14 +27,13 @@ export function windowKeys(windows: readonly PanelWindow[], opens: (isAnyOpen: b
         }
       });
     }
-    return { window, key, focus: holdFocus(node) };
+    return { window, key };
   }
-  function set({ window, key, focus }: Keyed, isOpen: boolean): void {
+  function set({ window, key }: Keyed, isOpen: boolean): void {
     const wasOpen = !window.node.hidden;
     window.node.hidden = !isOpen;
     if (isOpen !== wasOpen) {
       setLatched(key, isOpen);
-      focus[isOpen ? "begin" : "end"]();
     }
     if (isOpen && !wasOpen) {
       const { node } = window;
