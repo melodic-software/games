@@ -1,5 +1,5 @@
 {
-  "$schema": "../repository-checks/schemas/module.schema.json",
+  "$schema": "../repository-linter/schemas/module.schema.json",
   "summary": "Redact secrets and PII from text, logs, and optional OCR frames",
   "useWhen": [
     "You need to redact secrets, tokens, private keys, or URL credentials before sharing text",

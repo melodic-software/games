@@ -861,24 +861,28 @@ function addProgram(
   name: string,
   { start, code = "" }: { start: unknown; code?: string },
 ) {
-  const home = join(root, "tools", name);
-  mkdirSync(join(home, "commands"), { recursive: true });
+  const module = join(root, "tools", name);
+  mkdirSync(join(module, "commands"), { recursive: true });
   const card = { summary: `Cook ${name}`, prevents: ["Burnt fruit."], start };
-  writeFileSync(join(home, "module.json"), JSON.stringify(card));
-  writeFileSync(join(home, "commands/cook.mjs"), code);
-  return home;
+  writeFileSync(join(module, "module.json"), JSON.stringify(card));
+  writeFileSync(join(module, "commands/cook.mjs"), code);
+  return module;
 }
 const startCook = [process.execPath, "commands/cook.mjs", "commands"];
 
-test("a program of a capability gets its words as they are, and its exit code comes back", async () => {
+test("a program of a module gets its words as they are, and its exit code comes back", async () => {
   const root = newRepository("program");
   const code = `console.log(JSON.stringify([process.cwd(), ...process.argv.slice(1)]));
     process.exitCode = 7;`;
-  const home = addProgram(root, "jam", { start: startCook, code });
+  const module = addProgram(root, "jam", { start: startCook, code });
   assert.match(shell(root).stdout, /^jam +Cook jam$/m);
   const { stdout, status } = shell(root, "jam", "--help", "a b", "commands/pot", "--json");
   const words = ["commands", "--help", "a b", "commands/pot", "--json"];
-  assert.deepEqual(JSON.parse(stdout), [process.cwd(), join(home, "commands/cook.mjs"), ...words]);
+  assert.deepEqual(JSON.parse(stdout), [
+    process.cwd(),
+    join(module, "commands/cook.mjs"),
+    ...words,
+  ]);
   assert.equal(status, 7);
   await overMcp(root, async (client) => {
     const { tools } = await client.listTools();

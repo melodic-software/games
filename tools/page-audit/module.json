@@ -1,5 +1,5 @@
 {
-  "$schema": "../repository-checks/schemas/module.schema.json",
+  "$schema": "../repository-linter/schemas/module.schema.json",
   "summary": "See a web page in a real browser: pictures, speed, errors, faulty text, links",
   "useWhen": [
     "You want a screenshot of a page, an app, a game or a localhost site, to look at it yourself",

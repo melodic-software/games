@@ -3,7 +3,6 @@ name: On Pull Request Unblock
 on:
   workflow_run:
     workflows: [On Pull Request Review, PR Require Checks]
-    branches-ignore: ["gh-readonly-queue/**"]
     types: [completed]
   workflow_dispatch:
     inputs:
@@ -30,7 +29,7 @@ jobs:
       run-when-disabled: false
 
   unblock-pull-request:
-    name: Unblock Pull Request
+    name: Unblock
     strategy:
       matrix:
         group: [""]

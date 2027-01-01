@@ -1,5 +1,5 @@
 {
-  "$schema": "../repository-checks/schemas/module.schema.json",
+  "$schema": "../repository-linter/schemas/module.schema.json",
   "summary": "Pull and decrypt sealed CI lane transcripts on demand",
   "useWhen": [
     "You need to list sealed lane transcript artifacts for a repository or workflow run",

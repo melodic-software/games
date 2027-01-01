@@ -120,6 +120,15 @@ function isRefusedOrUnsent(result: Awaited<ReturnType<ExecPort["execFile"]>>): b
   );
 }
 
+function describeFailedCall(
+  result: Awaited<ReturnType<ExecPort["execFile"]>>,
+  timeoutMs: number,
+): string {
+  return result.timedOut
+    ? `no answer within ${timeoutMs} ms`
+    : result.stderr.trim() || result.stdout.trim() || `exit code ${result.exitCode}`;
+}
+
 export interface GhRunnerOptions {
   readonly exec?: ExecPort | undefined;
   readonly ghCommand?: string | undefined;
@@ -170,7 +179,7 @@ export function createGhRunner(options: GhRunnerOptions = {}): GhRunner {
         return settled;
       }
       if (res.exitCode !== 0) {
-        const detail = res.stderr.trim() || res.stdout.trim() || `exit code ${res.exitCode}`;
+        const detail = describeFailedCall(res, opts?.timeoutMs ?? timeoutMs);
         throw formatGhFailure(args, detail, isRefusedOrUnsent(res));
       }
       return res.stdout;

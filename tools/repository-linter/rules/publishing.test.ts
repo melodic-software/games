@@ -1,0 +1,36 @@
+import { addLibraryWithPicture, put, tryRules } from "../try-rules.ts";
+
+const { accepts, refuses } = tryRules((root) => {
+  addLibraryWithPicture(root, "kites");
+});
+
+const personal = ["", "home", "ada", "kites"].join("/");
+const refusal = /names a folder that exists on one computer only/;
+refuses("a path of one computer inside a binary file", refusal, (root) =>
+  put(root, "libraries/kites/browser/kite.uasset", Buffer.from(`\0\x01${personal}\0`)),
+);
+refuses("a path of one computer behind the name of a field in a picture", refusal, (root) =>
+  put(root, "libraries/kites/browser/kite.png", Buffer.from(`\x89PNG\0tEXtSource\0${personal}`)),
+);
+for (const [system, folder] of [
+  ["a Linux folder seen from Windows", ["", "", "wsl", "home", "ada"].join("\\")],
+  ["a Windows folder", ["C:", "Users", "ada"].join("\\")],
+  ["a Windows folder seen from Linux", ["", "mnt", "c", "Users", "ada"].join("/")],
+]) {
+  refuses(`${system} inside a binary file`, refusal, (root) =>
+    put(root, "libraries/kites/browser/kite.uasset", Buffer.from(`\0\x01${folder}\0`)),
+  );
+}
+refuses("a path of one computer in two-byte text", refusal, (root) =>
+  put(root, "libraries/kites/browser/Default.ini", Buffer.from(`Folder=${personal}`, "utf16le")),
+);
+accepts("a full path that names no person", (root) =>
+  put(
+    root,
+    "libraries/kites/browser/wind.ts",
+    'export const examples = ["C:/Program Files/Kite/kite.exe", "D:/work/kites", "/mnt/d/work"];\n',
+  ),
+);
+accepts("a path in text, which the shared rule refuses", (root) =>
+  put(root, "libraries/kites/browser/wind.ts", `export const folder = "${personal}";\n`),
+);

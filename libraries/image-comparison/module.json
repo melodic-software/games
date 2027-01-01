@@ -1,5 +1,5 @@
 {
-  "$schema": "../../tools/repository-checks/schemas/module.schema.json",
+  "$schema": "../../tools/repository-linter/schemas/module.schema.json",
   "summary": "Look at several pictures in the same place at once, and judge them",
   "useWhen": [
     "A person chooses between versions of one picture, and has to come closer to all of them",
