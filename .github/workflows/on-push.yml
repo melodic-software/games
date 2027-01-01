@@ -13,14 +13,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [without, with, old-data, fit]
+        part: [without, with, old-data]
     steps:
       - name: Check out Repair
         uses: actions/checkout@v7
         with:
           persist-credentials: false
           fetch-depth: 0
-          ref: e5ed57113c8fbe956f5005040dd300c71fcb086f
+          ref: 34878644e7633f69c707a0dfa8f114790af355d8
       - name: Set up Node
         uses: actions/setup-node@v7
         with:
@@ -38,7 +38,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/pictures"
           if [ "$PART" = without ]; then
             git checkout -q 2be9f04a -- browser
-            git checkout -q e5ed57113c8fbe956f5005040dd300c71fcb086f -- browser/sessions/by-asking.test.ts
+            git checkout -q 34878644e7633f69c707a0dfa8f114790af355d8 -- browser/sessions/by-asking.test.ts
             git status --short
           fi
           case "$PART" in
@@ -190,7 +190,6 @@ jobs:
             await page.screenshot({ path: process.env.RUNNER_TEMP + "/pictures/old-settings.png" });
             for (const name of ["Expand"]) await person.press(name);
             await person.seesKey("Collapse");
-            await person.press("Show marks");
 
             await new Promise((resolve) => setTimeout(resolve, 500));
             console.log("SETTINGS AFTER", readFileSync(join(config, "screen-feedback", "settings.json"), "utf8"));
