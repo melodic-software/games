@@ -56,6 +56,47 @@ export function testThemes(
     assert.deepEqual(states, ["true", "false", "true", "false", "true", "110"]);
   });
 
+  test("the keyboard stays in the window when the pressed key goes away", here, async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const { open } = await openHosted(cleanUp);
+    const { page, person } = await open("/page");
+    const staysAfter: Record<string, boolean> = {};
+    const note = async (what: string): Promise<void> => {
+      staysAfter[what] = await person.look(
+        (root) => root.activeElement?.closest(".settings")?.checkVisibility() === true,
+      );
+    };
+    await person.press("Themes");
+    await person.pressByKeyboard("Save as");
+    await page.keyboard.press("Enter");
+    await person.pressByKeyboard("More for My neutral");
+    await person.pressByKeyboard("Delete");
+    await person.seesNoKey("More for My neutral");
+    await note("Delete");
+    await person.press("Undo");
+    await person.seesKey("More for My neutral");
+    await person.seesNoKey("Undo");
+    await note("Undo");
+    await person.pressByKeyboard("Edit look");
+    await person.pressByKeyboard("Compare");
+    await person.goToKey("Shadow");
+    await page.keyboard.press("ArrowRight");
+    await person.pressByKeyboard("Copy to B");
+    await person.sees("Both are the same");
+    await note("Copy to B");
+    await person.pressByKeyboard("Forget mine");
+    await person.seesNoKey("Forget mine");
+    await note("Forget mine");
+    assert.deepEqual(staysAfter, {
+      Delete: true,
+      Undo: true,
+      "Copy to B": true,
+      "Forget mine": true,
+    });
+    await page.keyboard.press("Escape");
+    await person.seesNoLonger("Contrast: AA");
+  });
+
   test("a look is compared with another one for as long as X is down", here, async () => {
     await using cleanUp = new AsyncDisposableStack();
     const { open } = await openHosted(cleanUp);

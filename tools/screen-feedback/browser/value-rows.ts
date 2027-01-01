@@ -66,7 +66,7 @@ interface Sets {
 interface About {
   readonly subject: string;
   readonly rules: Rules;
-  readonly desk: Pick<Desk<"set">, "screen" | "session" | "explain" | "pageSeen" | "openWindow">;
+  readonly desk: Pick<Desk<"set">, "screen" | "session" | "explain" | "pageSeen">;
   readonly takeBack: Parameters<typeof quietKey>[0];
   readonly takenBack: readonly SettingName[];
   readonly startsOpen: boolean;
@@ -75,7 +75,7 @@ interface About {
 
 export function valueRows(about: About) {
   const { subject, rules, desk, takeBack, takenBack, startsOpen, sets } = about;
-  const { screen, session, explain, pageSeen, openWindow } = desk;
+  const { screen, session, explain, pageSeen } = desk;
   screen.wear(new URL("./value-rows.css", import.meta.url).href);
   let shown: Settings | undefined;
   let given = listOf(subject, rules, { start: {}, now: {} });
@@ -94,10 +94,7 @@ export function valueRows(about: About) {
     ...(sets && { store: { list: async () => sets.all().map(asSet) }, peeked: tryOn }),
   });
   const { book } = editor.state;
-  const back = quietKey(takeBack, () => {
-    openWindow(subject);
-    void takeAllBack();
-  });
+  const back = quietKey(takeBack, () => void takeAllBack());
   const trouble = make("p", { class: "settings-trouble", role: "alert" });
   const list = make("div", { class: "settings-list" }, sets && editor.find.node, editor.list.node);
   const foot = make(

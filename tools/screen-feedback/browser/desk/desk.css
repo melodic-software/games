@@ -383,6 +383,7 @@
 .marks-keys {
   display: flex;
 }
+.behind-key:focus-visible,
 .said :focus-visible {
   outline-offset: calc(-0.1875 * var(--u));
 }
