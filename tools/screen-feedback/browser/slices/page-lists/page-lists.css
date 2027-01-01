@@ -1,5 +1,5 @@
 .page-lists,
-.foldable:has(> .settings > .page-lists) {
+.collapsible:has(> .settings > .page-lists) {
   overflow-anchor: none;
 }
 .settings > .page-lists {

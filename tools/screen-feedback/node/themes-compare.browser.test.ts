@@ -50,14 +50,14 @@ test(
   async () => {
     await using cleanUp = new AsyncDisposableStack();
     const { page, person, keeps } = await openThemes(cleanUp);
-    await person.pressByKeyboard("Edit look");
+    await person.pressByKeyboard("Customize theme");
     await person.goToKey("Shadow");
     await page.keyboard.press("ArrowRight");
     await page.keyboard.press("ArrowLeft");
     await keeps({ shadow: 100 });
     await page.keyboard.press("/");
     await person.write("depth");
-    await lists(person, ["Shadow", "Depth of keys", "Opacity"]);
+    await lists(person, ["Shadow", "Button depth", "Opacity"]);
     await page.keyboard.press("Enter");
     await page.keyboard.press("ArrowRight");
     await keeps({ shadow: 110 });
@@ -78,8 +78,8 @@ test("two looks are compared, and each is worn whole", inBrowser, async () => {
   await using cleanUp = new AsyncDisposableStack();
   const { page, person, wears, keeps } = await openThemes(cleanUp);
   await person.pressByKeyboard("Use the theme Light");
-  await person.sees("Light: ready-made");
-  await person.pressByKeyboard("Edit look");
+  await person.sees("Light: built-in");
+  await person.pressByKeyboard("Customize theme");
   await person.goToKey("Shadow");
   await page.keyboard.press("ArrowRight");
   await keeps({ theme: "Light", shadow: 110 });
@@ -97,7 +97,7 @@ test("two looks are compared, and each is worn whole", inBrowser, async () => {
   await person.look((root) => root.querySelector<HTMLElement>(".set-b")?.focus());
   await page.keyboard.press("Enter");
   await wears(neutral);
-  await person.sees("Neutral: ready-made");
+  await person.sees("Neutral: built-in");
   await keeps({});
   await person.look((root) => root.querySelector<HTMLElement>(".set-a")?.focus());
   await page.keyboard.press("Enter");

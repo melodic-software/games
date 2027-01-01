@@ -9,7 +9,7 @@ export type Placements = Readonly<Record<string, WindowPlacement>>;
 const { properties } = schema.properties.windows.additionalProperties;
 const rules: Readonly<Record<string, Allowed>> = properties;
 const fields = Object.keys(rules).join(", ");
-export const allowedPlaces = saysAllowed(properties.place);
+export const allowedPositions = saysAllowed(properties.position);
 
 export const isRecord = (found: unknown): found is Given =>
   typeof found === "object" && found !== null && !Array.isArray(found);

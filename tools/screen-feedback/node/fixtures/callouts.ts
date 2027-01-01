@@ -13,7 +13,7 @@ export const measured: NewEvidence = { label: "Measurement", text: "24 px high",
 export const about = (selector: string, words = `About ${selector}`): WrittenCallout => ({
   selector,
   text: words,
-  recommendation: { verdict: "Change it", evidence: [measured] },
+  finding: { text: "Change it", evidence: [measured] },
 });
 
 export interface Seen {

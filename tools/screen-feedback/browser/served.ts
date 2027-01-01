@@ -20,7 +20,7 @@ openFeedback({
   hasReplies: true,
   hasRepository: true,
   marksFrames: true,
-  details: ["actions", "browser"],
+  details: ["breadcrumbs", "browser"],
   files: { most: limits.files, mostBytes: limits.fileBytes },
   pictureGaps: word("picture.gaps"),
 });

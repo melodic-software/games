@@ -51,7 +51,7 @@ async function openHosted(kind: Kind, cleanUp: AsyncDisposableStack, tag = goodT
       const now = performance.now.bind(performance);
       performance.now = () => now() + milliseconds;
     }, longestDoubleTapMilliseconds);
-    await person.press("Unfold");
+    await person.press("Expand");
     return { page, person };
   }
   return { ...site, profile, load, open };
@@ -178,13 +178,13 @@ for (const kind of kinds) {
       await person.write("Too small");
       await person.press("Add");
       await page.setViewportSize({ width: 1280, height: 170 });
-      for (const key of ["Fold", "Settings"]) {
+      for (const key of ["Collapse", "Settings"]) {
         if (key === "Settings") {
           await person.press(key);
         }
         const scrolling = await person.look(
           (root) =>
-            [...root.querySelectorAll(".foldable, .settings-body")].filter(
+            [...root.querySelectorAll(".collapsible, .settings-body")].filter(
               (one) => one.scrollHeight > one.clientHeight,
             ).length,
         );
@@ -193,7 +193,7 @@ for (const kind of kinds) {
         for (let left = 6; left > 0; left -= 1) {
           await page.keyboard.press("Tab");
           const isStop = await person.look(
-            (root) => root.activeElement?.matches(".foldable, .settings-body") ?? false,
+            (root) => root.activeElement?.matches(".collapsible, .settings-body") ?? false,
           );
           assert.equal(isStop, false, `${6 - left + 1} after ${key}`);
         }
@@ -210,11 +210,11 @@ for (const kind of kinds) {
       await person.sees("↵");
       service.faults.push(...lostAtEachTry);
       await page.keyboard.press("Control+Enter");
-      await person.sees("Not arrived yet");
-      await person.sees("Waiting to go out");
+      await person.sees("Not delivered");
+      await person.sees("Sending");
       service.faults.length = 0;
       await person.press("Try again");
-      await person.seesNoLonger("Waiting to go out");
+      await person.seesNoLonger("Sending");
       await person.sees("Sent");
       const [first, ...others] = service.entries;
       assert.equal(others.length, 0);
@@ -240,7 +240,7 @@ for (const kind of kinds) {
       await person.write("Too small");
       service.faults.push(...lostAtEachTry);
       await page.keyboard.press("Control+Enter");
-      await person.sees("Not arrived yet");
+      await person.sees("Not delivered");
       const covered = await person.look((root) => {
         const says = root.querySelector(".presence-says")?.getBoundingClientRect() ?? new DOMRect();
         const keys = [...root.querySelectorAll(".desk header button")];
@@ -255,7 +255,7 @@ for (const kind of kinds) {
       assert.deepEqual(covered, []);
       service.faults.length = 0;
       await person.press("Try again");
-      await person.seesNoLonger("Not arrived yet");
+      await person.seesNoLonger("Not delivered");
       assert.equal(service.entries.length, 1);
     });
 
@@ -284,7 +284,7 @@ for (const kind of kinds) {
       }
     });
 
-    test("a folded panel says how a comment stands, and sends what is left", here, async () => {
+    test("a collapsed panel says how a comment stands, and sends what is left", here, async () => {
       await using cleanUp = new AsyncDisposableStack();
       const { load, service, pace } = await openHosted(kind, cleanUp);
       const { page, person } = await load("/page");
@@ -302,7 +302,7 @@ for (const kind of kinds) {
       await pointAt(page, person, "h1");
       await person.write("Too pale");
       await page.keyboard.press("Enter");
-      await person.sees("Not sent yet: 1");
+      await person.sees("Drafts: 1");
       await person.seesNoKey("Sort");
       await person.press("Send all");
       await person.sees("Sent. Thank you.");
@@ -335,7 +335,7 @@ for (const kind of kinds) {
         await page.mouse.click(x, tap.y);
       }
       assert.deepEqual([await latched(), await heardBy(page)], [latchedBefore, heardBefore]);
-      await person.seesNoKey("Fold");
+      await person.seesNoKey("Collapse");
       await person.press("Point");
       assert.deepEqual(await latched(), ["Point", ...latchedBefore]);
     });
@@ -448,7 +448,7 @@ for (const kind of kinds) {
       await pointAt(page, person, "#save");
       await person.write("Too small");
       await page.keyboard.press("Enter");
-      await person.sees("Not sent");
+      await person.sees("Draft");
       const { page: other, person: there } = await load("/page");
       await toolStands(other);
       await there.sees("Too small");
@@ -575,7 +575,7 @@ for (const kind of kinds) {
         }
         pace.milliseconds = 500;
         await person.press("Send all");
-        await person.sees("Waiting to go out");
+        await person.sees("Sending");
         await page.close();
         const cutOffInFirefox = 1;
         const arrived = await lastValue(async () => taken.length, all.length);
@@ -585,7 +585,7 @@ for (const kind of kinds) {
         await toolStands(next);
         const before = taken.length;
         await soon.sees("Sending");
-        await soon.sees("Waiting to go out");
+        await soon.sees("Sending");
         assert.equal(taken.length, before);
         await next.close();
 
@@ -664,7 +664,7 @@ for (const kind of kinds) {
       await toolStands(page);
       await profile.route("**/v1/intake", (route) => route.abort());
       await person.press("Send all");
-      await person.sees("Not arrived yet");
+      await person.sees("Not delivered");
       await profile.unroute("**/v1/intake");
       await person.press("Try again");
       await person.sees("Sent");
@@ -920,7 +920,7 @@ test("a browser from before the newest features has the whole tool", {
   await pointAt(page, person, "#save");
   await person.write("Too small");
   await page.keyboard.press("Enter");
-  await person.sees("Not sent");
+  await person.sees("Draft");
   await page.reload();
   await toolStands(page);
   await person.press("Send all");

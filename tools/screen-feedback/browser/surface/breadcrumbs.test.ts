@@ -1,16 +1,16 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import type { Action, Located } from "../../core/recent.ts";
+import type { Breadcrumb, Located } from "../../core/recent.ts";
 import { attach, Element, fakePage } from "./fixtures/fake-page.ts";
 
 const page = fakePage(
   "http://localhost/reset/9fQ2xLr7TbW4kZp8Nc3V/ada%20berg?email=ada@example.com#t=1",
 );
-const { watchActions } = await import("./actions.ts");
-const told: Action[] = [];
-watchActions({
-  tell: (action) => told.push(action),
+const { watchBreadcrumbs } = await import("./breadcrumbs.ts");
+const told: Breadcrumb[] = [];
+watchBreadcrumbs({
+  tell: (breadcrumb) => told.push(breadcrumb),
   typedNow: () => ["ada berg"],
   frames: () => [
     {
@@ -34,7 +34,7 @@ test("a password in a shadow root leaves no trace of its length", () => {
   assert.deepEqual(told, []);
 });
 
-test("the source of an action and of its frame has no query, no secret part and no typed words", () => {
+test("the source of a breadcrumb and of its frame has no query, no secret part and no typed words", () => {
   const button = new Element("button");
   told.length = 0;
   page.fire("click", [button], { detail: 0 });

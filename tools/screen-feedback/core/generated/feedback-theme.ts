@@ -21,11 +21,11 @@ type Opposite = "opposite";
  */
 type PageColor = number;
 /**
- * In Neutral. Opposite: across the color wheel, for marks too.
+ * In Neutral. Complementary: across the color wheel, for marks too.
  */
-type MainColor = Page | Opposite1 | Own1;
+type AccentColor = Page | Complementary | Own1;
 type Page = "page";
-type Opposite1 = "opposite";
+type Complementary = "complementary";
 type Own1 = "own";
 /**
  * The ground of the panel.
@@ -37,23 +37,23 @@ type Color = string;
  */
 type Text = "auto" | Color;
 /**
- * The key for the next step.
+ * The button for the next step.
  */
-type MainKey = "auto" | Color;
+type PrimaryButton = "auto" | Color;
 /**
  * Words on the panel that matter less.
  */
 type SoftText = "auto" | Color;
 /**
- * The ground of what the agent answers.
+ * The ground of what the agent replies.
  */
-type Answers = "auto" | Color;
+type Replies = "auto" | Color;
 /**
- * The ground that levers slide in.
+ * The ground that sliders move in.
  */
-type Slots = "auto" | Color;
+type SliderTrack = "auto" | Color;
 /**
- * The line around the panel and its keys.
+ * The line around the panel and its buttons.
  */
 type Border = "auto" | Color;
 /**
@@ -61,25 +61,25 @@ type Border = "auto" | Color;
  */
 type Fields = "auto" | Color;
 /**
- * The words that you write, and those on keys.
+ * The words that you write, and those on buttons.
  */
-type TextInFieldsAndOnKeys = "auto" | Color;
+type TextInFieldsAndOnButtons = "auto" | Color;
 /**
  * The line around the fields that you write in.
  */
 type BorderOfFields = "auto" | Color;
 /**
- * The top of a key.
+ * The top of a button.
  */
-type Keys = "auto" | Color;
+type Buttons = "auto" | Color;
 /**
- * The side of a key, which makes it look raised.
+ * The side of a button, which makes it look raised.
  */
-type SideOfKeys = "auto" | Color;
+type ButtonSide = "auto" | Color;
 /**
- * The words on the main key.
+ * The words on the primary button.
  */
-type TextOnTheMainKey = "auto" | Color;
+type TextOnPrimaryButton = "auto" | Color;
 /**
  * The ground of the number of a comment.
  */
@@ -91,7 +91,7 @@ type TextOnABadge = "auto" | Color;
 /**
  * The sign that something is done.
  */
-type Good = "auto" | Color;
+type Success = "auto" | Color;
 /**
  * The sign that something needs care.
  */
@@ -122,27 +122,27 @@ type Mono = "mono";
  */
 type Spacing = number;
 /**
- * How tall keys and rows are.
+ * How tall buttons and rows are.
  */
-type HeightOfKeys = number;
+type ButtonHeight = number;
 /**
- * No key is lower than this, so that a finger hits it.
+ * No button is lower than this, so that a finger hits it.
  */
-type SmallestTarget = number;
+type TargetSize = number;
 /**
  * Page: as round as the buttons of the page.
  */
-type CornersFrom = Own3 | Page2;
+type CornerRadiusFrom = Own3 | Page2;
 type Own3 = "own";
 type Page2 = "page";
 /**
- * Of keys and fields, when corners are the tool's own.
+ * Of buttons and fields, when the radius is the tool's own.
  */
-type Corners = number;
+type CornerRadius = number;
 /**
- * When corners are the tool's own.
+ * When the radius is the tool's own.
  */
-type CornersOfPanels = number;
+type PanelCornerRadius = number;
 /**
  * Of the panel. 0 is none.
  */
@@ -152,16 +152,16 @@ type Border1 = number;
  */
 type Shadow = number;
 /**
- * How far keys stand out. 0 is flat.
+ * How far buttons stand out. 0 is flat.
  */
-type DepthOfKeys = number;
+type ButtonDepth = number;
 /**
  * Of the panel. Below 100 the page shines through.
  */
 type Opacity = number;
 
 /**
- * A look of the tool with a name. The values are settings: what somebody sets lies on top of them. The rules of the values stand here once, for themes and for settings.
+ * Values with a name. They are settings: what somebody sets lies on top of them. The rules of the values stand here once, for themes and for settings.
  */
 export interface FeedbackTheme {
   /**
@@ -183,37 +183,37 @@ interface Look {
   palette?: ColorsFrom;
   colorScheme?: LightOrDark;
   pageColor?: PageColor;
-  mainColor?: MainColor;
+  accentColor?: AccentColor;
   surface?: Panel;
   onSurface?: Text;
-  primary?: MainKey;
+  primary?: PrimaryButton;
   onSurfaceVariant?: SoftText;
-  surfaceContainer?: Answers;
-  sliderTrack?: Slots;
+  surfaceContainer?: Replies;
+  sliderTrack?: SliderTrack;
   outline?: Border;
   input?: Fields;
-  onInput?: TextInFieldsAndOnKeys;
+  onInput?: TextInFieldsAndOnButtons;
   inputBorder?: BorderOfFields;
-  button?: Keys;
-  buttonSide?: SideOfKeys;
-  onPrimary?: TextOnTheMainKey;
+  button?: Buttons;
+  buttonSide?: ButtonSide;
+  onPrimary?: TextOnPrimaryButton;
   badge?: Badge;
   onBadge?: TextOnABadge;
-  success?: Good;
+  success?: Success;
   warning?: Warning;
   focusBorder?: Focus;
   mark?: Marks;
   textSize?: TextSize;
   font?: Font;
   spacing?: Spacing;
-  keyHeight?: HeightOfKeys;
-  targetSize?: SmallestTarget;
-  cornersFrom?: CornersFrom;
-  corners?: Corners;
-  panelCorners?: CornersOfPanels;
+  buttonHeight?: ButtonHeight;
+  targetSize?: TargetSize;
+  radiusFrom?: CornerRadiusFrom;
+  radius?: CornerRadius;
+  panelRadius?: PanelCornerRadius;
   border?: Border1;
   shadow?: Shadow;
-  keyDepth?: DepthOfKeys;
+  buttonDepth?: ButtonDepth;
   opacity?: Opacity;
   [k: string]: unknown;
 }

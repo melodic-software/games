@@ -6,7 +6,7 @@ import {
   valueEditor,
 } from "@melodic-software/tuning-panel";
 
-import type { LookValues, Theme } from "../core/ready-made.ts";
+import type { LookValues, Theme } from "../core/built-in.ts";
 import type { allRules, SettingName, Settings } from "../core/settings.ts";
 import {
   type ColorName,

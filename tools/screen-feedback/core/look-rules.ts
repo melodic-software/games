@@ -1,6 +1,6 @@
 import schema from "../schemas/feedback-theme.schema.json" with { type: "json" };
 import type { OneOf, Range } from "./allowed.ts";
-import type { LookValues } from "./ready-made.ts";
+import type { LookValues } from "./built-in.ts";
 
 export type Look = Required<LookValues>;
 export type LookName = keyof Look;

@@ -1,38 +1,38 @@
 import { aboutPlace } from "../../core/about.ts";
 import { type Details, namesOfRecorded, type PageState } from "../../core/details.ts";
-import type { Action } from "../../core/recent.ts";
+import type { Breadcrumb } from "../../core/recent.ts";
 
-function actionInText(action: Action): string {
-  switch (action.action) {
+function breadcrumbInText(breadcrumb: Breadcrumb): string {
+  switch (breadcrumb.action) {
     case "open":
-      return `opened ${action.url}`;
+      return `opened ${breadcrumb.url}`;
     case "click":
-      return `clicked ${aboutPlace(action.on)}`;
+      return `clicked ${aboutPlace(breadcrumb.on)}`;
     case "type":
-      return `typed in ${aboutPlace(action.on)}`;
+      return `typed in ${aboutPlace(breadcrumb.on)}`;
     case "choose": {
-      const what = action.option === undefined ? "a value" : `"${action.option}"`;
-      return `chose ${what} in ${aboutPlace(action.on)}`;
+      const what = breadcrumb.option === undefined ? "a value" : `"${breadcrumb.option}"`;
+      return `chose ${what} in ${aboutPlace(breadcrumb.on)}`;
     }
     case "drag":
-      return `dragged ${aboutPlace(action.on)} to ${aboutPlace(action.to)}`;
+      return `dragged ${aboutPlace(breadcrumb.on)} to ${aboutPlace(breadcrumb.to)}`;
     case "key":
-      return `pressed ${action.key}`;
+      return `pressed ${breadcrumb.key}`;
   }
 }
 
 const mostLettersToTell = 2000;
-function tellPageState({ about, now }: PageState) {
+function tellPageState({ description, now }: PageState) {
   return {
-    about,
+    description,
     now: now.length > mostLettersToTell ? `${now.length} letters. "export" writes them.` : now,
   };
 }
 
 export function tellDetails(details: Details) {
-  const { actions = [], pageErrors = [], failedRequests = [], browser, pageState } = details;
+  const { breadcrumbs = [], pageErrors = [], failedRequests = [], browser, pageState } = details;
   const events = [
-    ...actions.map((one) => ({ at: one.at, text: actionInText(one) })),
+    ...breadcrumbs.map((one) => ({ at: one.at, text: breadcrumbInText(one) })),
     ...pageErrors.map(({ at, message }) => ({ at, text: `page error: ${message}` })),
     ...failedRequests.map(({ at, method, url, status = "without an answer" }) => ({
       at,

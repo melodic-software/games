@@ -1,7 +1,7 @@
 import { followDrag, make, type OwnIcon, say, unitOf } from "@melodic-software/design-system";
 
 import type { WindowPlacement } from "../../core/generated/feedback-settings.ts";
-import { sharesAfterPull, type Way } from "../../core/zones.ts";
+import { sizesAfterPull, type Way } from "../../core/panes.ts";
 import { isAway } from "../controls.ts";
 import { quietKey } from "../keys.ts";
 import { word } from "../strings.ts";
@@ -15,104 +15,107 @@ const steps: Readonly<Partial<Record<string, number>>> = {
   ArrowDown: step,
 };
 
-const earlier: OwnIcon = { name: "zone-earlier", lines: "M8 13.2V3M3.8 7.2 8 3l4.2 4.2" };
+const earlier: OwnIcon = { name: "pane-earlier", lines: "M8 13.2V3M3.8 7.2 8 3l4.2 4.2" };
 
-export interface ZoneOffer {
+export interface PaneOffer {
   readonly name: string;
   readonly title: string;
-  readonly share: number;
-  readonly unfoldsWithContent?: boolean;
+  readonly size: number;
+  readonly expandsWithContent?: boolean;
 }
 interface Around {
   readonly changed: () => void;
   readonly moveEarlier: () => void;
   readonly keep: (change: WindowPlacement) => void;
 }
-export type Zone = ReturnType<typeof openZone>;
+export type Pane = ReturnType<typeof openPane>;
 
-function openZone(
-  { name, title, share: shareAtFirst, unfoldsWithContent = false }: ZoneOffer,
+function openPane(
+  { name, title, size: sizeAtFirst, expandsWithContent = false }: PaneOffer,
   { changed, moveEarlier, keep }: Around,
 ) {
-  let share = shareAtFirst;
-  let isFolded = false;
+  let size = sizeAtFirst;
+  let isCollapsed = false;
   let given = "";
   let content: string | undefined = name;
-  const fold = quietKey({ words: "", icon: "down", name: title, class: "fold zone-fold" }, () => {
-    setFolded(!isFolded);
-    if (!unfoldsWithContent) {
-      keep({ isFolded });
-    }
-  });
+  const collapse = quietKey(
+    { words: "", icon: "down", name: title, class: "collapse pane-collapse" },
+    () => {
+      setCollapsed(!isCollapsed);
+      if (!expandsWithContent) {
+        keep({ isCollapsed });
+      }
+    },
+  );
   const move = quietKey(
-    { words: "", icon: earlier, name: word("zones.earlier", { title }), class: "zone-earlier" },
+    { words: "", icon: earlier, name: word("panes.earlier", { title }), class: "pane-earlier" },
     moveEarlier,
   );
-  const heading = make("h2", { class: "zone-title" }, title);
-  const node = make("div", { class: "zone" });
+  const heading = make("h2", { class: "pane-title" }, title);
+  const node = make("div", { class: "pane" });
 
-  function drawFold(): void {
-    fold.ariaExpanded = String(!isFolded);
-    fold.ariaLabel = word(isFolded ? "zones.unfold" : "zones.fold", { title });
-    fold.title = fold.ariaLabel;
-    node.toggleAttribute("data-folded", isFolded);
+  function drawCollapse(): void {
+    collapse.ariaExpanded = String(!isCollapsed);
+    collapse.ariaLabel = word(isCollapsed ? "panes.expand" : "panes.collapse", { title });
+    collapse.title = collapse.ariaLabel;
+    node.toggleAttribute("data-collapsed", isCollapsed);
   }
-  function setFolded(folds: boolean): void {
-    isFolded = folds;
-    drawFold();
+  function setCollapsed(next: boolean): void {
+    isCollapsed = next;
+    drawCollapse();
     changed();
   }
-  function setShare(next: number): void {
-    share = next;
-    node.style.setProperty("--share", String(next));
+  function setSize(next: number): void {
+    size = next;
+    node.style.setProperty("--size", String(next));
   }
-  setShare(share);
-  drawFold();
+  setSize(size);
+  drawCollapse();
   return {
     name,
     title,
     node,
-    keys: [fold, move],
+    keys: [collapse, move],
     heading,
     keep,
-    setShare,
-    share: (): number => share,
-    isOpen: (): boolean => content !== undefined && !(node.hidden || isAway(node) || isFolded),
-    count: (count: number): void => say(heading, word("zones.count", { title, count })),
-    setFolded,
+    setSize,
+    size: (): number => size,
+    isOpen: (): boolean => content !== undefined && !(node.hidden || isAway(node) || isCollapsed),
+    count: (count: number): void => say(heading, word("panes.count", { title, count })),
+    setCollapsed,
     showMove(isFirst: boolean, way: Way | undefined): void {
       const isFocused = move.matches(":focus");
       move.hidden = isFirst;
-      move.ariaLabel = word(way === "across" ? "zones.earlierAcross" : "zones.earlier", { title });
+      move.ariaLabel = word(way === "across" ? "panes.earlierAcross" : "panes.earlier", { title });
       move.title = move.ariaLabel;
       if (isFocused && isFirst) {
-        fold.focus();
+        collapse.focus();
       }
     },
     fill(next: string | undefined): void {
       if (next !== content) {
         content = next;
         node.toggleAttribute("data-empty", next === undefined);
-        setFolded(false);
+        setCollapsed(false);
       }
     },
-    show({ share: kept = shareAtFirst, isFolded: folds = false }: WindowPlacement): void {
-      const next = JSON.stringify([kept, folds]);
-      if (next === given) {
+    show({ size: kept = sizeAtFirst, isCollapsed: next = false }: WindowPlacement): void {
+      const shown = JSON.stringify([kept, next]);
+      if (shown === given) {
         return;
       }
-      given = next;
-      setShare(kept);
-      if (!unfoldsWithContent && folds !== isFolded) {
-        setFolded(folds);
+      given = shown;
+      setSize(kept);
+      if (!expandsWithContent && next !== isCollapsed) {
+        setCollapsed(next);
       }
     },
   };
 }
 
-function openEdge(around: () => readonly [Zone, Zone] | undefined, way: () => Way | undefined) {
+function openEdge(around: () => readonly [Pane, Pane] | undefined, way: () => Way | undefined) {
   let hand: { readonly from: number; readonly pull: (by: number) => void } | undefined;
-  const sizeOf = ({ node }: Zone): number =>
+  const pixelsOf = ({ node }: Pane): number =>
     way() === "across" ? node.offsetWidth : node.offsetHeight;
   const placeOf = ({ clientX, clientY }: PointerEvent): number =>
     way() === "across" ? clientX : clientY;
@@ -124,28 +127,28 @@ function openEdge(around: () => readonly [Zone, Zone] | undefined, way: () => Wa
     }
     const [before, after] = pair;
     const from = {
-      sizes: [sizeOf(before), sizeOf(after)],
-      shares: [before.share(), after.share()],
+      pixels: [pixelsOf(before), pixelsOf(after)],
+      sizes: [before.size(), after.size()],
       least: leastTexts * unitOf(node),
     } as const;
     return (by) => {
-      const [first, second] = sharesAfterPull({ ...from, by });
-      before.setShare(first);
-      after.setShare(second);
+      const [first, second] = sizesAfterPull({ ...from, by });
+      before.setSize(first);
+      after.setSize(second);
       draw();
     };
   }
   function keep(): void {
-    for (const zone of around() ?? []) {
-      zone.keep({ share: zone.share() });
+    for (const pane of around() ?? []) {
+      pane.keep({ size: pane.size() });
     }
   }
   const node = make("div", {
-    class: "zone-edge",
+    class: "pane-edge",
     role: "separator",
     tabindex: 0,
-    "aria-label": word("zones.edge"),
-    title: word("zones.edge"),
+    "aria-label": word("panes.edge"),
+    title: word("panes.edge"),
     onkeydown(event: KeyboardEvent) {
       const by = steps[event.key];
       if (by !== undefined) {
@@ -172,7 +175,7 @@ function openEdge(around: () => readonly [Zone, Zone] | undefined, way: () => Wa
     const pair = around();
     node.hidden = !pair;
     if (pair) {
-      const [before, after] = [pair[0].share(), pair[1].share()];
+      const [before, after] = [pair[0].size(), pair[1].size()];
       node.ariaOrientation = way() === "across" ? "vertical" : "horizontal";
       node.ariaValueNow = String(Math.round((100 * before) / (before + after)));
     }
@@ -184,42 +187,42 @@ interface Keeping {
   readonly keepPlacement: (window: string, change: WindowPlacement) => void;
   readonly keepOrder: (names: readonly [string, ...string[]]) => void;
 }
-export function openZones(offers: readonly ZoneOffer[], { keepPlacement, keepOrder }: Keeping) {
+export function openPanes(offers: readonly PaneOffer[], { keepPlacement, keepOrder }: Keeping) {
   let way: Way | undefined;
   let givenOrder = "";
-  const usual = offers.map((offer): Zone => {
-    const zone: Zone = openZone(offer, {
+  const usual = offers.map((offer): Pane => {
+    const pane: Pane = openPane(offer, {
       changed: draw,
-      moveEarlier: () => moveEarlier(zone),
+      moveEarlier: () => moveEarlier(pane),
       keep: (change) => keepPlacement(offer.name, change),
     });
-    return zone;
+    return pane;
   });
-  let zones: readonly Zone[] = usual;
+  let panes: readonly Pane[] = usual;
   const edges = usual.slice(1).map((_, at) =>
     openEdge(
       () => {
-        const after = zones[at + 1];
-        const before = zones.slice(0, at + 1).findLast((zone) => zone.isOpen());
+        const after = panes[at + 1];
+        const before = panes.slice(0, at + 1).findLast((pane) => pane.isOpen());
         return before && after?.isOpen() ? [before, after] : undefined;
       },
       () => way,
     ),
   );
-  const shownBefore = (zone: Zone): Zone | undefined =>
-    zones.slice(0, zones.indexOf(zone)).findLast((one) => !one.node.hidden);
+  const shownBefore = (pane: Pane): Pane | undefined =>
+    panes.slice(0, panes.indexOf(pane)).findLast((one) => !one.node.hidden);
   function draw(): void {
     for (const edge of edges) {
       edge.draw();
     }
-    for (const zone of zones) {
-      zone.showMove(shownBefore(zone) === undefined, way);
+    for (const pane of panes) {
+      pane.showMove(shownBefore(pane) === undefined, way);
     }
   }
-  const node = make("div", { class: "zones" });
+  const node = make("div", { class: "panes" });
   function seat(): void {
     const { activeElement } = node.getRootNode() as Document | ShadowRoot;
-    const all = zones.flatMap((zone, at) => [edges[at - 1]?.node ?? [], zone.node].flat());
+    const all = panes.flatMap((pane, at) => [edges[at - 1]?.node ?? [], pane.node].flat());
     for (const [at, one] of all.entries()) {
       if (node.children[at] !== one) {
         node.insertBefore(one, node.children[at] ?? null);
@@ -229,11 +232,11 @@ export function openZones(offers: readonly ZoneOffer[], { keepPlacement, keepOrd
       activeElement.focus({ preventScroll: true });
     }
   }
-  function moveEarlier(zone: Zone): void {
-    const before = shownBefore(zone);
-    const [first, ...others] = zones
-      .filter((one) => one !== zone)
-      .flatMap((one) => (one === before ? [zone, one] : [one]))
+  function moveEarlier(pane: Pane): void {
+    const before = shownBefore(pane);
+    const [first, ...others] = panes
+      .filter((one) => one !== pane)
+      .flatMap((one) => (one === before ? [pane, one] : [one]))
       .map(({ name }) => name);
     if (before && first !== undefined) {
       orderBy([first, ...others]);
@@ -241,21 +244,21 @@ export function openZones(offers: readonly ZoneOffer[], { keepPlacement, keepOrd
     }
   }
   function orderBy(names: readonly string[]): void {
-    const placeOf = ({ name }: Zone): number =>
+    const placeOf = ({ name }: Pane): number =>
       names.includes(name) ? names.indexOf(name) : names.length;
-    zones = usual.toSorted((one, other) => placeOf(one) - placeOf(other));
+    panes = usual.toSorted((one, other) => placeOf(one) - placeOf(other));
     seat();
     draw();
   }
   seat();
   return {
     node,
-    zoneOf(name: string): Zone {
-      const zone = zones.find((one) => one.name === name);
-      if (!zone) {
+    paneOf(name: string): Pane {
+      const pane = panes.find((one) => one.name === name);
+      if (!pane) {
         throw new RangeError(name);
       }
-      return zone;
+      return pane;
     },
     arrange(next: Way | undefined): void {
       way = next;
@@ -269,8 +272,8 @@ export function openZones(offers: readonly ZoneOffer[], { keepPlacement, keepOrd
         givenOrder = order.join();
         orderBy(order);
       }
-      for (const zone of zones) {
-        zone.show(placements[zone.name] ?? {});
+      for (const pane of panes) {
+        pane.show(placements[pane.name] ?? {});
       }
       draw();
     },

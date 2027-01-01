@@ -3,7 +3,7 @@ import type { Page, Request, Response } from "playwright-core";
 import { timeNow } from "../core/annotation.ts";
 import { withoutTyped } from "../core/mask.ts";
 import { messageWithoutContent } from "../core/page-error.ts";
-import { type Action, type Happened, recordedAction } from "../core/recent.ts";
+import { type Breadcrumb, type Happened, recordedBreadcrumb } from "../core/recent.ts";
 import { recordedUrl, withoutQuery } from "../core/url.ts";
 import type { Thrown } from "./protocol.ts";
 
@@ -43,13 +43,13 @@ export function watchPage(page: Page, { tell, isRecorded, typed, typedNow }: Giv
 
   async function opened(url: string): Promise<void> {
     last = url;
-    if (!isRecorded("actions")) {
+    if (!isRecorded("breadcrumbs")) {
       return;
     }
     const at = timeNow();
     const shown = recordedUrl(url, await typedSoFar());
     if (shown !== "about:blank") {
-      tell({ name: "actions", event: { at, action: "open", url: shown } });
+      tell({ name: "breadcrumbs", event: { at, action: "open", url: shown } });
     }
   }
   async function tellFailed(request: Request, status?: number): Promise<void> {
@@ -75,7 +75,7 @@ export function watchPage(page: Page, { tell, isRecorded, typed, typedNow }: Giv
 
   return {
     opened,
-    recorded: (action: Action): Action => recordedAction(action, typed.all()),
+    recorded: (breadcrumb: Breadcrumb): Breadcrumb => recordedBreadcrumb(breadcrumb, typed.all()),
     wasHere(): void {
       if (last === undefined) {
         void opened(page.url());

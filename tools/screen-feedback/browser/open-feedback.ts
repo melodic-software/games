@@ -2,6 +2,7 @@ import { loadLetters, openTips, partStyles } from "@melodic-software/design-syst
 import type { FileLimits, PictureLimits } from "@melodic-software/message-composer";
 
 import { hasBody, isResponse } from "../core/annotation.ts";
+import type { LookValues } from "../core/built-in.ts";
 import type { MovedMark, Places, Push } from "../core/contracts.ts";
 import { type Details, detailsFor, namesOfRecorded, type RecordedName } from "../core/details.ts";
 import { type FramesAround, outermost } from "../core/frames.ts";
@@ -9,7 +10,6 @@ import type { Corner } from "../core/free-corner.ts";
 import type { Comment } from "../core/generated/feedback-log.ts";
 import type { PageStyle } from "../core/page-colors.ts";
 import { knownComments } from "../core/query.ts";
-import type { LookValues } from "../core/ready-made.ts";
 import { nothingRecent } from "../core/recent.ts";
 import type { Selectors } from "../core/selectors.ts";
 import { type Values, valuesAtStart } from "../core/settings.ts";
@@ -40,7 +40,7 @@ import { pictureOfPage } from "./picture/picture-of-page.ts";
 import { ignoreSecondTap, type Opening } from "./second-tap.ts";
 import { settingsInUse } from "./settings-in-use.ts";
 import type { CalloutsOnPage, Connection, Pointed, Slice, View } from "./slice.ts";
-import { watchActions } from "./surface/actions.ts";
+import { watchBreadcrumbs } from "./surface/breadcrumbs.ts";
 import { browserNow } from "./surface/browser-now.ts";
 import { describeDrawing, describeFrame, elementAt } from "./surface/describe.ts";
 import { type Mark, markLayer } from "./surface/draw-marks.ts";
@@ -79,7 +79,7 @@ export interface Ways {
   readonly pictureGaps?: string;
   readonly takesOnePicture?: boolean;
   readonly takesFocus?: boolean;
-  readonly isUnfolded?: boolean;
+  readonly isExpanded?: boolean;
   readonly shown?: () => void;
   readonly opening?: Opening;
 }
@@ -90,7 +90,7 @@ const look = {
     ...partStyles,
     new URL("./dock/dock.css", import.meta.url),
     new URL("./file-view/file-view.css", import.meta.url),
-    new URL("./zones/zones.css", import.meta.url),
+    new URL("./panes/panes.css", import.meta.url),
     new URL("./desk/small-form.css", import.meta.url),
   ],
   own: new URL("./desk/desk.css", import.meta.url),
@@ -180,7 +180,7 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
     : undefined;
   const callouts = desk && openCalloutsBeside(desk);
   if (desk) {
-    own = openOwnThings({ root: host.root, callouts, unfold: desk.unfold });
+    own = openOwnThings({ root: host.root, callouts, expand: desk.expand });
   }
   const passing = {
     host: host.host,
@@ -222,8 +222,8 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
   });
   const holdMotion = openMotion(host.host, signal);
   const typedNow = watchTyped(signal, session.tellTyped);
-  if (details.includes("actions")) {
-    watchActions({ tell: session.tellAction, typedNow, frames: () => frames, signal });
+  if (details.includes("breadcrumbs")) {
+    watchBreadcrumbs({ tell: session.tellBreadcrumb, typedNow, frames: () => frames, signal });
   }
   let known: Known | undefined;
   let view: View | undefined;
@@ -311,11 +311,11 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
     const isFirst = view === undefined;
     const { tool: active, ...others } = sessionState;
     const comments = knownComments({ state, ...others });
-    const unsent = others.unsent.filter(hasBody);
-    const unsentResponses = others.unsent.filter(isResponse);
-    const shown = { ...others, unsent, unsentResponses, state, comments, places, connection };
+    const drafts = others.drafts.filter(hasBody);
+    const draftResponses = others.drafts.filter(isResponse);
+    const shown = { ...others, drafts, draftResponses, state, comments, places, connection };
     const isInHand =
-      active !== undefined && connection !== "lost" && isUsable(shown.settings.now, active);
+      active !== undefined && connection !== "disconnected" && isUsable(shown.settings.now, active);
     view = { ...shown, ...(isInHand && { tool: active }) };
     const isWritingHere = desk?.drafts.now() !== undefined;
     const isPaused = view.settings.now.pause && isBusy(view, isWritingHere);
@@ -341,8 +341,8 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
     if (ways.takesFocus && before === undefined) {
       desk?.focus();
     }
-    if (ways.isUnfolded) {
-      desk?.unfold();
+    if (ways.isExpanded) {
+      desk?.expand();
     }
   }
   const marksOfCallouts = () => (view && calloutSlice?.marksOf(view, frames)) ?? [];
@@ -491,8 +491,8 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
     adapter.onChange(() => show());
     if (desk) {
       adapter.connect({
-        open: desk.unfold,
-        close: desk.foldForNow,
+        open: desk.expand,
+        close: desk.collapseForNow,
         keepClear(box) {
           clear = box;
           desk.startPanelAt(corner, clear);

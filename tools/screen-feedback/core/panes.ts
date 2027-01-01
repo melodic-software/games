@@ -4,7 +4,7 @@ const leastTexts = { high: 34, wide: 64 };
 
 export type Way = "down" | "across";
 
-export function wayOfZones(
+export function wayOfPanes(
   form: Form,
   { width, height }: { readonly width: number; readonly height: number },
   unit: number,
@@ -18,16 +18,16 @@ export function wayOfZones(
 }
 
 interface Pull {
+  readonly pixels: readonly [number, number];
   readonly sizes: readonly [number, number];
-  readonly shares: readonly [number, number];
   readonly by: number;
   readonly least: number;
 }
-export function sharesAfterPull({ sizes, shares, by, least }: Pull): [number, number] {
+export function sizesAfterPull({ pixels, sizes, by, least }: Pull): [number, number] {
+  const room = pixels[0] + pixels[1];
   const size = sizes[0] + sizes[1];
-  const share = shares[0] + shares[1];
-  const smallest = Math.min(least, size / 2);
-  const first = Math.max(smallest, Math.min(sizes[0] + by, size - smallest));
-  const next = Math.round((10 * share * first) / size) / 10;
-  return [next, Math.round(10 * (share - next)) / 10];
+  const smallest = Math.min(least, room / 2);
+  const first = Math.max(smallest, Math.min(pixels[0] + by, room - smallest));
+  const next = Math.round((10 * size * first) / room) / 10;
+  return [next, Math.round(10 * (size - next)) / 10];
 }

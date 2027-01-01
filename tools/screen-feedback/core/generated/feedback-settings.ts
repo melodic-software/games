@@ -11,14 +11,14 @@ export type FeedbackSettings = Look & {
   theme?: Theme;
   enter?: Enter;
   shortcut?: Shortcut;
-  letters?: ShortcutLetters;
+  singleKeyShortcuts?: SingleKeyShortcuts;
   screenshots?: Screenshots;
   marks?: Marks1;
   reload?: NewVersion;
   pause?: PauseMotion;
   toolLock?: ToolLock;
   whileMarking?: WhileMarking;
-  actions?: LastActions;
+  breadcrumbs?: LastActions;
   pageErrors?: PageErrors;
   failedRequests?: FailedRequests;
   browser?: Browser;
@@ -47,11 +47,11 @@ type Opposite = "opposite";
  */
 type PageColor = number;
 /**
- * In Neutral. Opposite: across the color wheel, for marks too.
+ * In Neutral. Complementary: across the color wheel, for marks too.
  */
-type MainColor = Page | Opposite1 | Own1;
+type AccentColor = Page | Complementary | Own1;
 type Page = "page";
-type Opposite1 = "opposite";
+type Complementary = "complementary";
 type Own1 = "own";
 /**
  * The ground of the panel.
@@ -62,23 +62,23 @@ type Panel = "auto" | string;
  */
 type Text = "auto" | string;
 /**
- * The key for the next step.
+ * The button for the next step.
  */
-type MainKey = "auto" | string;
+type PrimaryButton = "auto" | string;
 /**
  * Words on the panel that matter less.
  */
 type SoftText = "auto" | string;
 /**
- * The ground of what the agent answers.
+ * The ground of what the agent replies.
  */
-type Answers = "auto" | string;
+type Replies = "auto" | string;
 /**
- * The ground that levers slide in.
+ * The ground that sliders move in.
  */
-type Slots = "auto" | string;
+type SliderTrack = "auto" | string;
 /**
- * The line around the panel and its keys.
+ * The line around the panel and its buttons.
  */
 type Border = "auto" | string;
 /**
@@ -86,25 +86,25 @@ type Border = "auto" | string;
  */
 type Fields = "auto" | string;
 /**
- * The words that you write, and those on keys.
+ * The words that you write, and those on buttons.
  */
-type TextInFieldsAndOnKeys = "auto" | string;
+type TextInFieldsAndOnButtons = "auto" | string;
 /**
  * The line around the fields that you write in.
  */
 type BorderOfFields = "auto" | string;
 /**
- * The top of a key.
+ * The top of a button.
  */
-type Keys = "auto" | string;
+type Buttons = "auto" | string;
 /**
- * The side of a key, which makes it look raised.
+ * The side of a button, which makes it look raised.
  */
-type SideOfKeys = "auto" | string;
+type ButtonSide = "auto" | string;
 /**
- * The words on the main key.
+ * The words on the primary button.
  */
-type TextOnTheMainKey = "auto" | string;
+type TextOnPrimaryButton = "auto" | string;
 /**
  * The ground of the number of a comment.
  */
@@ -116,7 +116,7 @@ type TextOnABadge = "auto" | string;
 /**
  * The sign that something is done.
  */
-type Good = "auto" | string;
+type Success = "auto" | string;
 /**
  * The sign that something needs care.
  */
@@ -147,27 +147,27 @@ type Mono = "mono";
  */
 type Spacing = number;
 /**
- * How tall keys and rows are.
+ * How tall buttons and rows are.
  */
-type HeightOfKeys = number;
+type ButtonHeight = number;
 /**
- * No key is lower than this, so that a finger hits it.
+ * No button is lower than this, so that a finger hits it.
  */
-type SmallestTarget = number;
+type TargetSize = number;
 /**
  * Page: as round as the buttons of the page.
  */
-type CornersFrom = Own3 | Page2;
+type CornerRadiusFrom = Own3 | Page2;
 type Own3 = "own";
 type Page2 = "page";
 /**
- * Of keys and fields, when corners are the tool's own.
+ * Of buttons and fields, when the radius is the tool's own.
  */
-type Corners = number;
+type CornerRadius = number;
 /**
- * When corners are the tool's own.
+ * When the radius is the tool's own.
  */
-type CornersOfPanels = number;
+type PanelCornerRadius = number;
 /**
  * Of the panel. 0 is none.
  */
@@ -177,19 +177,19 @@ type Border1 = number;
  */
 type Shadow = number;
 /**
- * How far keys stand out. 0 is flat.
+ * How far buttons stand out. 0 is flat.
  */
-type DepthOfKeys = number;
+type ButtonDepth = number;
 /**
  * Of the panel. Below 100 the page shines through.
  */
 type Opacity = number;
 /**
- * A look with a name. What you set below lies on top of it.
+ * Values with a name. What you set below lies on top of them.
  */
 type Theme = string;
 /**
- * What Enter does with a comment. Ctrl+Enter always sends it.
+ * Adds or sends a comment. Ctrl+Enter always sends it.
  */
 type Enter = Adds | Sends;
 type Adds = "add";
@@ -205,7 +205,7 @@ type AltShiftK = "Alt+Shift+K";
 /**
  * They act only while you are in the tool, never while you are in the page.
  */
-type ShortcutLetters = On | Off;
+type SingleKeyShortcuts = On | Off;
 type On = true;
 type Off = false;
 /**
@@ -215,7 +215,7 @@ type Screenshots = Automatic | OnRequest;
 type Automatic = "auto";
 type OnRequest = "on-request";
 /**
- * Marks of the listed comments. A new comment shows hidden ones again.
+ * Of the listed comments. A new comment shows hidden ones again.
  */
 type Marks1 = Shown | Hidden;
 type Shown = true;
@@ -310,7 +310,7 @@ type SendAll = Shown1 | Off7 | Hidden1;
 /**
  * Off: it stays where it is, but cannot be used. Hidden: it is away.
  */
-type Place = Shown1 | Off7 | Hidden1;
+type Position = Shown1 | Off7 | Hidden1;
 /**
  * Hidden: it is away.
  */
@@ -338,9 +338,9 @@ type Callouts = Shown2 | Hidden2;
  */
 type Themes = Shown1 | Off7 | Hidden1;
 /**
- * Docked in a corner or at a side, beside the mark, in the panel, or loose.
+ * Docked in a corner or at a side, beside the mark, in the panel, or floating.
  */
-type Place1 =
+type Position1 =
   | BottomRight
   | BottomLeft
   | TopRight
@@ -350,7 +350,7 @@ type Place1 =
   | BottomSide
   | InThePanel
   | AtTheMark
-  | Loose;
+  | Floating;
 type BottomRight = "bottom-right";
 type BottomLeft = "bottom-left";
 type TopRight = "top-right";
@@ -360,11 +360,11 @@ type RightSide = "right";
 type BottomSide = "bottom";
 type InThePanel = "panel";
 type AtTheMark = "mark";
-type Loose = "loose";
+type Floating = "floating";
 /**
- * Where a loose window docks again.
+ * Where a floating window docks again.
  */
-type LastPlace =
+type LastDockPosition =
   | BottomRight1
   | BottomLeft1
   | TopRight1
@@ -384,19 +384,19 @@ type BottomSide1 = "bottom";
 type InThePanel1 = "panel";
 type AtTheMark1 = "mark";
 /**
- * Of a loose window.
+ * Of a floating window.
  */
 type Left = number;
 /**
- * Of a loose window.
+ * Of a floating window.
  */
 type Top = number;
 /**
- * In a corner or loose.
+ * In a corner or floating.
  */
 type Width = number;
 /**
- * In a corner or loose. 0 is as high as its content.
+ * In a corner or floating. 0 is as high as its content.
  */
 type Height = number;
 /**
@@ -414,15 +414,15 @@ type HeightOfTheSheet = number;
 /**
  * Of the panel at a whole side, the first one first. What is not named comes last.
  */
-type OrderOfTheZones = string[];
+type PaneOrder = string[];
 /**
- * Of the room that the zones of the panel have together at a whole side.
+ * Of the room that the panes of the panel have together at a whole side.
  */
-type ShareOfTheSide = number;
+type PaneSize = number;
 /**
  * Only its title shows.
  */
-type Folded = Yes | No;
+type Collapsed = Yes | No;
 type Yes = true;
 type No = false;
 
@@ -430,37 +430,37 @@ interface Look {
   palette?: ColorsFrom;
   colorScheme?: LightOrDark;
   pageColor?: PageColor;
-  mainColor?: MainColor;
+  accentColor?: AccentColor;
   surface?: Panel;
   onSurface?: Text;
-  primary?: MainKey;
+  primary?: PrimaryButton;
   onSurfaceVariant?: SoftText;
-  surfaceContainer?: Answers;
-  sliderTrack?: Slots;
+  surfaceContainer?: Replies;
+  sliderTrack?: SliderTrack;
   outline?: Border;
   input?: Fields;
-  onInput?: TextInFieldsAndOnKeys;
+  onInput?: TextInFieldsAndOnButtons;
   inputBorder?: BorderOfFields;
-  button?: Keys;
-  buttonSide?: SideOfKeys;
-  onPrimary?: TextOnTheMainKey;
+  button?: Buttons;
+  buttonSide?: ButtonSide;
+  onPrimary?: TextOnPrimaryButton;
   badge?: Badge;
   onBadge?: TextOnABadge;
-  success?: Good;
+  success?: Success;
   warning?: Warning;
   focusBorder?: Focus;
   mark?: Marks;
   textSize?: TextSize;
   font?: Font;
   spacing?: Spacing;
-  keyHeight?: HeightOfKeys;
-  targetSize?: SmallestTarget;
-  cornersFrom?: CornersFrom;
-  corners?: Corners;
-  panelCorners?: CornersOfPanels;
+  buttonHeight?: ButtonHeight;
+  targetSize?: TargetSize;
+  radiusFrom?: CornerRadiusFrom;
+  radius?: CornerRadius;
+  panelRadius?: PanelCornerRadius;
   border?: Border1;
   shadow?: Shadow;
-  keyDepth?: DepthOfKeys;
+  buttonDepth?: ButtonDepth;
   opacity?: Opacity;
   [k: string]: unknown;
 }
@@ -477,7 +477,7 @@ interface Controls {
   marks?: Marks2;
   screenshot?: Screenshot;
   sendAll?: SendAll;
-  place?: Place;
+  position?: Position;
   search?: Search;
   comments?: ListOfComments;
   files?: Files;
@@ -498,8 +498,8 @@ interface Windows {
   [k: string]: WindowPlacement;
 }
 export interface WindowPlacement {
-  place?: Place1;
-  lastPlace?: LastPlace;
+  position?: Position1;
+  lastDockPosition?: LastDockPosition;
   x?: Left;
   y?: Top;
   width?: Width;
@@ -507,7 +507,7 @@ export interface WindowPlacement {
   sideWidth?: WidthAtASide;
   bottomHeight?: HeightAtTheBottom;
   sheetHeight?: HeightOfTheSheet;
-  zones?: OrderOfTheZones;
-  share?: ShareOfTheSide;
-  isFolded?: Folded;
+  panes?: PaneOrder;
+  size?: PaneSize;
+  isCollapsed?: Collapsed;
 }

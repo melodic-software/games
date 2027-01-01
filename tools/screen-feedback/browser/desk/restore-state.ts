@@ -38,7 +38,7 @@ export function restoreState({ page }: Pick<Desk, "page">) {
       if (pageState?.now !== state?.now) {
         state = pageState;
         tell("");
-        key.title = word("state.restoreHelp", { about: state?.about ?? "" });
+        key.title = word("state.restoreHelp", { description: state?.description ?? "" });
       }
       key.hidden = !(state && page.offers("state"));
     },

@@ -28,12 +28,12 @@ export interface Asked {
 export type Answer = (asked: Asked) => unknown;
 
 export const methods = ["GET", "POST", "PUT"] as const;
-export const forSockets = "SOCKET";
+export const forSockets = "WEBSOCKET";
 
 /**
  * An address that ends in a slash takes all that lies below it, and the longest one wins. A GET must
- * change nothing, because a link on any site can ask for it. It answers HEAD as well. "SOCKET /…" is for
- * the web sockets that a page opens.
+ * change nothing, because a link on any site can ask for it. It answers HEAD as well. "WEBSOCKET /…"
+ * is for the WebSocket connections that a page opens.
  */
 export type Answers = Readonly<
   Record<`${(typeof methods)[number] | typeof forSockets} /${string}`, Answer>
@@ -76,7 +76,7 @@ export async function sendAnswer(
   }
 }
 
-/** One web socket of a page, joined under the same rules to the program that answers it. */
+/** One WebSocket connection of a page, joined under the same rules to the program that answers it. */
 export async function joinSocket(
   given: Given,
   request: IncomingMessage,

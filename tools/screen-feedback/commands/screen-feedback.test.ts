@@ -114,7 +114,7 @@ test("settings can be read and set before a page is open", () => {
 test("a theme is set by its name, and what was changed before is kept and named", () => {
   const more = { XDG_CONFIG_HOME: join(folder, "themes of its own") };
   const set = (...words: string[]) => JSON.parse(run(["set", ...words], "", more).stdout);
-  set("corners", "9");
+  set("radius", "9");
   const { note, settings } = set("theme", "High contrast");
   assert.match(note, /kept as the theme "Neutral changed"/);
   assert.equal(settings.theme.now, "High contrast");
@@ -133,10 +133,10 @@ test("the help names every look value and where own themes stand", () => {
 });
 
 test("where a window stands can be set before a page is open", () => {
-  run(["set", "windows.panel.place", "left"]);
+  run(["set", "windows.panel.position", "left"]);
   const set = JSON.parse(run(["set", "windows.panel.sideWidth", "30.5"]).stdout);
-  assert.deepEqual(set.windows, { panel: { place: "left", sideWidth: 30.5 } });
-  const { status, stdout } = run(["set", "windows.panel.place", "middle"]);
+  assert.deepEqual(set.windows, { panel: { position: "left", sideWidth: 30.5 } });
+  const { status, stdout } = run(["set", "windows.panel.position", "middle"]);
   assert.equal(status, 1);
   assert.match(JSON.parse(stdout).refused, /bottom-right, bottom-left/);
   assert.deepEqual(JSON.parse(run(["set", "windows.panel"]).stdout).windows, {});

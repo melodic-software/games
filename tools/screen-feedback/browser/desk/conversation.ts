@@ -1,20 +1,20 @@
 import type { CommentKinds } from "../../core/comment-kinds.ts";
 import type { Neighbors } from "../../core/comment-list.ts";
 import { threadIdOf } from "../../core/log.ts";
-import { timeOfLastReply } from "../../core/new-reply.ts";
+import { timeOfLastReply } from "../../core/unread-reply.ts";
 import { quietKey } from "../keys.ts";
+import type { PaneOffer } from "../panes/panes.ts";
 import type { CalloutsOnPage, Desk, View } from "../slice.ts";
 import { word } from "../strings.ts";
 import { hasPlaceHere } from "../surface/describe.ts";
-import type { ZoneOffer } from "../zones/zones.ts";
 import { openEditor } from "./editor.ts";
 import { type Home, type KeepPlacement, ownWindow } from "./own-window.ts";
 
-export const conversation: ZoneOffer = {
+export const conversation: PaneOffer = {
   name: "conversation",
-  title: word("zones.conversation"),
-  share: 52,
-  unfoldsWithContent: true,
+  title: word("panes.conversation"),
+  size: 52,
+  expandsWithContent: true,
 };
 
 interface Around {
@@ -63,24 +63,28 @@ function keysBetween(
   };
 }
 
-function tellSeen({ drafts, session }: Desk<"tellSeen">, { comments, seen }: View): void {
+function markRead({ drafts, session }: Desk<"markRead">, { comments, lastRead }: View): void {
   const { item } = drafts.now() ?? {};
   const known = item && comments.get(threadIdOf(item));
   const time = known ? timeOfLastReply(known) : "";
-  if (known && document.visibilityState === "visible" && time > (seen[known.comment.id] ?? "")) {
-    session.tellSeen(known.comment.id, time).catch(() => undefined);
+  if (
+    known &&
+    document.visibilityState === "visible" &&
+    time > (lastRead[known.comment.id] ?? "")
+  ) {
+    session.markRead(known.comment.id, time).catch(() => undefined);
   }
 }
 
 export function openConversation(
-  desk: Desk<"useTool" | "withdraw" | "pass" | "hide" | "tellSeen">,
+  desk: Desk<"useTool" | "withdraw" | "pass" | "hide" | "markRead">,
   { home, panel, nodeOfCallout, keepPlacement, neighborsOf, kindsNow }: Around,
 ) {
   const between = keysBetween(desk, neighborsOf);
   const editor = openEditor(desk, { panel, nodeOfCallout, kindsNow });
   const { node, handle, place: standAtMark } = editor;
-  const zone = home.zoneOf(conversation.name);
-  zone.node.append(zone.heading);
+  const pane = home.paneOf(conversation.name);
+  pane.node.append(pane.heading);
   const own = ownWindow({
     name: conversation.name,
     node,
@@ -91,7 +95,7 @@ export function openConversation(
     focus: editor.focus,
   });
   let shown: View | undefined;
-  const seeAgain = (): void => shown && tellSeen(desk, shown);
+  const seeAgain = (): void => shown && markRead(desk, shown);
   editor.windowKeys.append(...between.keys, own.pullOut, ...own.keys);
   return {
     ...editor,
@@ -103,7 +107,7 @@ export function openConversation(
     show(view: View): void {
       shown = view;
       const draft = desk.drafts.now();
-      zone.fill(draft && JSON.stringify([draft.item.id, desk.drafts.timesBegun()]));
+      pane.fill(draft && JSON.stringify([draft.item.id, desk.drafts.timesBegun()]));
       own.show(view);
       between.show(view);
       editor.show(view);

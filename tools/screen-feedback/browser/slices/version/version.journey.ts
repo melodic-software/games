@@ -39,6 +39,6 @@ export const versionJourney: Journey = {
     await again;
     await person.sees("Too small on a phone, and dark");
     await person.seesNoLonger(notice);
-    assert.equal((await run(["comments"])).answer.unsentCount, 1);
+    assert.equal((await run(["comments"])).answer.draftCount, 1);
   },
 };

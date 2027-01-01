@@ -18,7 +18,7 @@ suite("other shapes", () => {
     const { page, person, ask } = await stageWith(cleanUp, cards);
     await page.emulateMedia({ reducedMotion: "no-preference" });
     assert.deepEqual(await shapesInRow(person), ["Rectangle"]);
-    await person.press("Other shapes");
+    await person.press("More shapes");
     await page.waitForTimeout(400);
     await person.press("Ellipse");
     await person.seesNoKey("Rectangle");
@@ -39,12 +39,12 @@ suite("other shapes", () => {
   test("a shape is chosen with the keyboard, and Escape chooses none", inBrowser, async () => {
     await using cleanUp = new AsyncDisposableStack();
     const { page, person } = await stageWith(cleanUp, cards);
-    await person.goToKey("Other shapes");
+    await person.goToKey("More shapes");
     await page.keyboard.press("Enter");
     await person.seesKey("Ellipse");
     await page.keyboard.press("Escape");
     await person.seesNoKey("Ellipse");
-    assert.equal(await person.focused(), "Other shapes");
+    assert.equal(await person.focused(), "More shapes");
     await page.keyboard.press("Enter");
     await page.keyboard.press("ArrowDown");
     await page.keyboard.press("Enter");

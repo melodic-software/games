@@ -1,5 +1,5 @@
+import type { Theme } from "./built-in.ts";
 import type { OpenSettings } from "./open-settings.ts";
-import type { Theme } from "./ready-made.ts";
 
 export type ThemeChange =
   | { readonly act: "save"; readonly name: string }

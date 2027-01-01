@@ -39,7 +39,7 @@ test("the keys stand in the order of the list, without those that stand elsewher
 });
 
 test("the tools of a group have one key, where the first of them stands", () => {
-  const group = { title: "Shapes", others: "Other shapes" };
+  const group = { title: "Shapes", others: "More shapes" };
   const [spot, line] = [toolNamed("spot"), toolNamed("line")];
   const [box, round] = [
     { ...toolNamed("box"), group },

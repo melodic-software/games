@@ -2,7 +2,7 @@ import { make } from "@melodic-software/design-system";
 
 import type { Draft } from "../slice.ts";
 import { word } from "../strings.ts";
-import type { WayBack } from "./way-back.ts";
+import type { ReturnFocus } from "./return-focus.ts";
 
 const keysOfDictation: readonly string[] = [
   "Control",
@@ -17,7 +17,7 @@ const isPaste = ({ ctrlKey, metaKey, shiftKey, code }: KeyboardEvent): boolean =
 
 export function openLateWords(
   arrived: (last: Draft, words: string) => void,
-  { go: goBack }: Pick<WayBack, "go">,
+  { go: goBack }: Pick<ReturnFocus, "go">,
 ) {
   const node = make("textarea", {
     class: "unseen",

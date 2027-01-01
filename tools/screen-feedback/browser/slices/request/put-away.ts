@@ -8,7 +8,7 @@ import type { Desk, PanelPart, View } from "../../slice.ts";
 import { word } from "../../strings.ts";
 
 export function requestsPutAway(
-  session: Pick<Desk<"tellSeen">["session"], "tellSeen">,
+  session: Pick<Desk<"markRead">["session"], "markRead">,
   redraw: () => void,
 ) {
   let opened: string | undefined;
@@ -28,17 +28,20 @@ export function requestsPutAway(
       opened = request;
     },
     async putAway(thread: RequestThread): Promise<void> {
-      await session.tellSeen(thread.request.id, timeOfLastMessage(thread));
+      await session.markRead(thread.request.id, timeOfLastMessage(thread));
       opened = undefined;
       redraw();
     },
-    isAway(now: RequestNow | undefined, { state, seen }: Pick<View, "state" | "seen">): boolean {
+    isAway(
+      now: RequestNow | undefined,
+      { state, lastRead }: Pick<View, "state" | "lastRead">,
+    ): boolean {
       const id = now?.isFinished && now.request.id !== opened ? now.request.id : "";
       const thread = state.threads.get(id);
       const isAway =
         thread !== undefined &&
         isAboutRequest(thread) &&
-        timeOfLastMessage(thread) <= (seen[id] ?? "");
+        timeOfLastMessage(thread) <= (lastRead[id] ?? "");
       away = isAway ? id : undefined;
       node.hidden = !isAway;
       return isAway;

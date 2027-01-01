@@ -159,7 +159,7 @@ for (const isLoadedAnew of [true, false]) {
       page.evaluate((next) => {
         document.body.innerHTML = next;
       }, html);
-    const placeNow = async (): Promise<string> => {
+    const positionNow = async (): Promise<string> => {
       const { comments } = await ask({ word: "comments" });
       const { place = "" } = comments.at(-1);
       const [said = "sure"] = /not sure|gone/.exec(place) ?? [];
@@ -170,13 +170,13 @@ for (const isLoadedAnew of [true, false]) {
         await show(body);
         await comment(page, person, selector);
         await person.press("Send all");
-        await person.seesNoLonger("Not sent");
-        assert.equal(await placeNow(), "sure");
+        await person.seesNoLonger("Draft");
+        assert.equal(await positionNow(), "sure");
         if (isLoadedAnew) {
           await page.reload();
         }
         await show(next);
-        assert.equal(await valueAtLast(placeNow, found), found);
+        assert.equal(await valueAtLast(positionNow, found), found);
         if (at) {
           const { x, y } = (await page.locator(at).boundingBox()) ?? assert.fail();
           const isThere = async (): Promise<boolean> => {

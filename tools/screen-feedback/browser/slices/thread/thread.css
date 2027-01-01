@@ -5,7 +5,7 @@
 .words strong {
   unicode-bidi: isolate;
 }
-.thread > .has-news::before {
+.thread > .has-unread::before {
   top: calc(100% + 6px);
   right: calc(50% - var(--dot) / 2);
 }

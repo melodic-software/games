@@ -46,7 +46,7 @@ export async function pressTool(person: Person, name: string): Promise<void> {
       .map((key) => key.ariaLabel),
   );
   if (shapes.includes(name) && !inRow.includes(name)) {
-    await person.press("Other shapes");
+    await person.press("More shapes");
   }
   await person.press(name);
 }
@@ -63,7 +63,7 @@ export const lockTool = (ask: Loop["ask"]): Promise<unknown> =>
   ask({ word: "set", scope: "user", name: "toolLock", value: true });
 
 export const standAtMark = (ask: Loop["ask"]): Promise<unknown> =>
-  ask({ word: "set", scope: "user", name: "windows.conversation", value: { place: "mark" } });
+  ask({ word: "set", scope: "user", name: "windows.conversation", value: { position: "mark" } });
 
 export async function comment(page: Page, person: Person, selector: string): Promise<void> {
   await useTool(page, person, "Point");

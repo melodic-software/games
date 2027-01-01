@@ -6,8 +6,8 @@ import test from "node:test";
 import * as fc from "fast-check";
 
 import example from "../schemas/examples/feedback-theme.example.json" with { type: "json" };
+import { builtIn } from "./built-in.ts";
 import { always, anyTheme } from "./fixtures/looks.ts";
-import { readyMade } from "./ready-made.ts";
 import { freeName, readTheme, textOfTheme } from "./theme-file.ts";
 
 const place = "themes/neon.json";
@@ -15,7 +15,7 @@ const head = { format: "feedback-theme", version: 1 };
 const mistakesOf = (file: unknown): readonly string[] =>
   readTheme(JSON.stringify(file), place).mistakes ?? [];
 
-test("every ready-made theme is on the shelf, and its file has no mistake", () => {
+test("every built-in theme is on the shelf, and its file has no mistake", () => {
   const folder = join(import.meta.dirname, "../themes");
   const files = readdirSync(folder).map((name) =>
     readTheme(readFileSync(join(folder, name), "utf8"), name),
@@ -26,7 +26,7 @@ test("every ready-made theme is on the shelf, and its file has no mistake", () =
   );
   const byName = (one: { name: string }, other: { name: string }): number =>
     one.name.localeCompare(other.name);
-  const [first, ...others] = readyMade;
+  const [first, ...others] = builtIn;
   assert.deepEqual(first, { name: "Neutral", values: {} });
   assert.deepEqual(
     files.flatMap(({ theme }) => theme ?? []).toSorted(byName),
@@ -41,8 +41,8 @@ test("a mistake names the place, the value and what is allowed", () => {
   const nameRule = "1 to 40 characters, no space at either end, no control character.";
   for (const [file, says] of [
     [
-      { ...right, values: { corners: 99 } },
-      '"corners" cannot be 99. It can be: 0 to 20 in steps of 1.',
+      { ...right, values: { radius: 99 } },
+      '"radius" cannot be 99. It can be: 0 to 20 in steps of 1.',
     ],
     [
       { ...right, values: { border: 0.7 } },
@@ -83,7 +83,7 @@ test("a name is counted in characters as people see them", () => {
 });
 
 test("a broken file is refused whole, and each of its mistakes is told", () => {
-  const file = { ...head, name: "Neon", values: { corners: 99, textSize: 120, font: "Comic" } };
+  const file = { ...head, name: "Neon", values: { radius: 99, textSize: 120, font: "Comic" } };
   const { theme, mistakes = [] } = readTheme(JSON.stringify(file), place);
   assert.deepEqual([theme, mistakes.length], [undefined, 2]);
 });

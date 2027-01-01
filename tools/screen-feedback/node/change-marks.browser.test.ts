@@ -130,7 +130,7 @@ suite("change marks", { concurrency: 3 }, () => {
           const wanted = sizes.map(([across, down]) => ({ width: across, height: down }));
           assert.deepEqual(await valueAtLast(() => sizesOfMarks(person), wanted), wanted);
         };
-        await use("Other shapes");
+        await use("More shapes");
         await use("Ellipse", "ArrowDown");
         await person.mayMark();
         const middleOfWindow = { x: width / 2, y: 400 };
@@ -170,7 +170,7 @@ suite("change marks", { concurrency: 3 }, () => {
         await person.seesNoLonger("Send now");
 
         if (width < 480) {
-          await use("Unfold");
+          await use("Expand");
         }
         await use("1");
         await use("Hide this mark", "Shift+Tab");

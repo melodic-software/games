@@ -18,7 +18,11 @@ const snapshot: Snapshot = {
   type: "TimeState",
   id: id(40),
   sourceDate: at(1),
-  "sf:snapshot": { url: page, viewport: { width: 1280, height: 800, pixelRatio: 1 }, actions: [] },
+  "sf:snapshot": {
+    url: page,
+    viewport: { width: 1280, height: 800, pixelRatio: 1 },
+    breadcrumbs: [],
+  },
 };
 const mark = (number: number): Mark => ({ target: { ...target(number), state: snapshot } });
 const saying = (marked: Comment): Comment => ({

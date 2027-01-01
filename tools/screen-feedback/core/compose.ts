@@ -10,8 +10,8 @@ import type {
   Target,
 } from "./generated/feedback-log.ts";
 import { isResponseWorthSending } from "./response.ts";
-import { isRewording, rewordingsOf } from "./rewording.ts";
 import { readSelectors } from "./selectors.ts";
+import { isSuggestedEdit, suggestedEditsOf } from "./suggested-edit.ts";
 import { textOf } from "./text.ts";
 import { valueChangesOf } from "./value-changes.ts";
 
@@ -30,7 +30,7 @@ export const isOrigin = (one: Comment["body"][number]): one is Origin =>
 export const originOf = ({ body }: Pick<Comment, "body">, target: Target): Origin | undefined =>
   body.filter(isOrigin).find((one) => one["sf:target"] === target.id);
 const hasWords = (item: Comment | Reply): boolean =>
-  textOf(item).trim() !== "" || rewordingsOf(item).length > 0;
+  textOf(item).trim() !== "" || suggestedEditsOf(item).length > 0;
 export const saysSomething = (item: Comment | Reply): boolean =>
   hasWords(item) || attachmentsOf(item).length > 0 || valueChangesOf(item).length > 0;
 
@@ -138,7 +138,7 @@ export function withoutStep(now: Comment, { before, after }: MarkStep): Comment 
   }
   const isBack = (one: Comment["body"][number]): boolean =>
     "sf:target" in one &&
-    (isRemoved(one["sf:target"]) || (isChanged(one["sf:target"]) && !isRewording(one)));
+    (isRemoved(one["sf:target"]) || (isChanged(one["sf:target"]) && !isSuggestedEdit(one)));
   return {
     ...now,
     target: withSnapshotsOnce([first, ...others], ...(before ? [before] : []), now),

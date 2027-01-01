@@ -29,14 +29,14 @@ import {
 } from "../../responses.ts";
 import type { SessionForCommand, SliceCommand } from "../../slice-command.ts";
 import type { SignIn } from "../../window.ts";
-import { openHiddenPage } from "./hidden-page.ts";
+import { openHeadlessPage } from "./headless-page.ts";
 
 export interface FindRequest {
   readonly word: "find";
   readonly comment: string;
   readonly screenshot?: string;
 }
-type HiddenPage = Awaited<ReturnType<typeof openHiddenPage>>;
+type HeadlessPage = Awaited<ReturnType<typeof openHeadlessPage>>;
 type Seen = Partial<Snapshot["sf:snapshot"]>;
 type Marked = Pick<Target, "source" | "selector" | "scope" | "sf:covers">;
 
@@ -45,7 +45,7 @@ function whatIsMissing(url: string, { viewport, browser }: Seen, signIn: SignIn 
   return [
     "State of the application: what the person had opened, chosen or typed since the page was loaded. The breadcrumbs of the comment say how they came there.",
     "Scroll position: not recorded.",
-    ...(isMotionKnown ? [] : ["Whether the person wants less motion: not recorded."]),
+    ...(isMotionKnown ? [] : ["Whether the person wants reduced motion: not recorded."]),
     "Forced colors, such as a contrast theme of the system: not recorded. If the person uses them, the page looked different there.",
     ...(browser
       ? [
@@ -74,7 +74,7 @@ function movedTo<What>(what: What, from: string, to: string): What {
   return JSON.parse(JSON.stringify(what).replaceAll(inText(from), () => inText(to)));
 }
 
-async function thingsNow(page: HiddenPage, marked: Marked) {
+async function thingsNow(page: HeadlessPage, marked: Marked) {
   const { source, scope } = marked;
   const [frame, ...more] = typeof scope === "object" ? scope.toReversed() : [];
   const all = ownKindOf(marked) || more.length > 0 ? [] : thingsOf(marked);
@@ -82,7 +82,7 @@ async function thingsNow(page: HiddenPage, marked: Marked) {
   const was = (selector: Selectors): string => aboutPlace({ source, selector });
   return all.map((selector, at) => ({ was: was(selector), now: now[at] ?? null }));
 }
-async function placesNow(page: HiddenPage, comment: Comment) {
+async function placesNow(page: HeadlessPage, comment: Comment) {
   const marked = comment.target.filter(({ selector }) => selector !== undefined);
   async function lookAt(target: Target) {
     const from = originOf(comment, target);
@@ -102,7 +102,7 @@ async function placesNow(page: HiddenPage, comment: Comment) {
   const [states, looks] = await Promise.all([goToEach(), Promise.all(marked.map(lookAt))]);
   return looks.map((look, at) => ({ state: states.get(marked[at]?.id ?? ""), ...look }));
 }
-async function keepScreenshot(page: HiddenPage, path: string) {
+async function keepScreenshot(page: HeadlessPage, path: string) {
   try {
     writeFileSync(path, await page.picture(true), { flag: "wx" });
     return { screenshot: path };
@@ -134,7 +134,7 @@ async function find(
   try {
     const given = movedTo(eventsFor(comment, events), original, url);
     const wanted = { url, seen, signIn, events: given, numberedComments };
-    const page = await openHiddenPage(await window.scripts, wanted, cleanUp);
+    const page = await openHeadlessPage(await window.scripts, wanted, cleanUp);
     const places = await placesNow(page, movedTo(comment, original, url));
     return done(
       {
@@ -171,7 +171,7 @@ export const findCommand: SliceCommand<FindRequest> = {
   word: "find",
   most: 1,
   help: `  screen-feedback find <comment> [--screenshot <new file>]
-      Opens the page of a comment again, in a hidden browser of its own, and looks for the marks.
+      Opens the page of a comment again, in a headless browser of its own, and looks for the marks.
       Nothing happens in the window of the person. Use it after a change, or when "place" says that
       a place is gone or not sure. It takes the size of the window, colors and language from the
       comment, and a copy of the sign-in from the window of the person. "notRestored" says what

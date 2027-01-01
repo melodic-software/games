@@ -30,9 +30,9 @@ const available: OwnIcon = {
     "M8 8h.1M5.6 10.4a3.4 3.4 0 0 1 0-4.8M10.4 5.6a3.4 3.4 0 0 1 0 4.8M3.4 12.6a6.5 6.5 0 0 1 0-9.2M12.6 3.4a6.5 6.5 0 0 1 0 9.2",
 };
 
-const ofComment: Readonly<Record<KnownComment["status"] | "waiting", IconName | OwnIcon>> = {
-  unsent: { name: "unsent", lines: ring },
-  waiting: "versions",
+const ofComment: Readonly<Record<KnownComment["status"] | "sending", IconName | OwnIcon>> = {
+  draft: { name: "draft", lines: ring },
+  sending: "versions",
   sent,
   read,
   "in-progress": working,
@@ -44,7 +44,7 @@ const ofComment: Readonly<Record<KnownComment["status"] | "waiting", IconName | 
 const ofAgent: Readonly<Record<AgentNow["is"] | "disconnected", IconName | OwnIcon>> = {
   disconnected: warning,
   available,
-  unread: sent,
+  sent,
   read,
   working,
   "not-responding": "versions",
@@ -54,13 +54,13 @@ export type DeliveryNow =
   | Exclude<Arrival["status"], "accepted">
   | "ready"
   | "sending"
-  | "unsent"
+  | "drafts"
   | "arrived"
   | "leftOut"
   | "notKept";
 const ofDelivery: Readonly<Partial<Record<DeliveryNow, IconName | OwnIcon>>> = {
   sending: working,
-  unsent: ofComment.unsent,
+  drafts: ofComment.draft,
   arrived: ofComment.done,
 };
 export const iconOfDelivery = (is: DeliveryNow): SVGSVGElement => icon(ofDelivery[is] ?? warning);

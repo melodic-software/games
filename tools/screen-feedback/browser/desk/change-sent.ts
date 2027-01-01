@@ -18,19 +18,19 @@ interface Said {
   readonly item: Comment | Reply;
   readonly box: Pick<WritingBox, "tell" | "focus">;
 }
-export const keyToChange = (drafts: Desk["drafts"], item: Comment | Reply): HTMLElement =>
-  quietKey({ words: "", icon: pencil, name: word("said.change", { words: saidIn(item) }) }, () =>
+export const keyToEdit = (drafts: Desk["drafts"], item: Comment | Reply): HTMLElement =>
+  quietKey({ words: "", icon: pencil, name: word("said.edit", { words: saidIn(item) }) }, () =>
     drafts.begin({ ...drafts.now(), item }),
   );
 export function keysOfSent(
   { drafts, session, explain, focusPanel }: Desk<"withdraw">,
-  { comment, unsent }: KnownComment,
+  known: KnownComment,
   { item, box }: Said,
 ): HTMLElement | undefined {
   async function withdraw(): Promise<void> {
     try {
       await session.withdraw(item.id);
-      if (item.id === comment.id) {
+      if (item.id === known.comment.id) {
         focusPanel();
       } else {
         box.focus();
@@ -39,14 +39,14 @@ export function keysOfSent(
       box.tell(explain(error));
     }
   }
-  if (unsent.length > 0) {
+  if (known.drafts.length > 0) {
     return undefined;
   }
   const words = saidIn(item);
   return make(
     "span",
     { class: "keys" },
-    keyToChange(drafts, item),
+    keyToEdit(drafts, item),
     quietKey(
       { words: "", icon: withdrawn, name: word("said.withdraw", { words }) },
       () => void withdraw(),

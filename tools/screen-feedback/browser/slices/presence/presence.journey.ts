@@ -29,7 +29,7 @@ export const presenceJourney: Journey = {
     await person.press("Whole page");
     await person.write("It is too slow");
     await page.keyboard.press("Control+Enter");
-    await person.sees("Unread");
+    await person.sees("Sent");
     const { batches } = (await run(["listen"])).answer;
     const { answer: read } = await run(["ack", batches[0].id]);
     assert.match(read.note, /say each step/);

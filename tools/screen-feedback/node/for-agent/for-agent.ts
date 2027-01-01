@@ -25,7 +25,7 @@ import {
 } from "../../core/query.ts";
 import { type RequestNow, requestsNow, requestsOldestFirst } from "../../core/request-now.ts";
 import type { AnswerToRequest } from "../../core/response.ts";
-import { rewordingsOf } from "../../core/rewording.ts";
+import { suggestedEditsOf } from "../../core/suggested-edit.ts";
 import { textOf } from "../../core/text.ts";
 import { valueChangesOf } from "../../core/value-changes.ts";
 import { tellDetails } from "./tell-details.ts";
@@ -58,7 +58,7 @@ export function forAgent(
   pathOf: (file: string) => string | undefined,
 ) {
   const state = merge(emptyState, events);
-  const known = knownComments({ state, unsent: [], numberedComments });
+  const known = knownComments({ state, drafts: [], numberedComments });
   const names = namesOf(numberedComments);
   const requests = new Map(
     requestsOldestFirst(state).map(({ request }) => [request.id, request["sf:request"].id]),
@@ -109,9 +109,9 @@ export function forAgent(
     );
     return screenshots.length > 0 && { screenshots, details: tellDetails(detailsOf(comment)) };
   }
-  function tellRewordings(item: Comment | Reply) {
-    const rewordings = rewordingsOf(item).map(({ from, to }) => ({ from, to }));
-    return rewordings.length > 0 && { rewordings };
+  function tellSuggestedEdits(item: Comment | Reply) {
+    const suggestedEdits = suggestedEditsOf(item).map(({ from, to }) => ({ from, to }));
+    return suggestedEdits.length > 0 && { suggestedEdits };
   }
   function tellValues(item: Comment | Reply) {
     const values = valueChangesOf(item);
@@ -130,7 +130,7 @@ export function forAgent(
     ...tellName(comment.id),
     ...tellKind(comment),
     text: textOf(comment),
-    ...tellRewordings(comment),
+    ...tellSuggestedEdits(comment),
     ...tellValues(comment),
     about: aboutOf(comment, claims),
     ...tellPlace(comment),
@@ -144,7 +144,7 @@ export function forAgent(
     status,
     ...tellKind(comment),
     text: textOf(comment),
-    ...tellRewordings(comment),
+    ...tellSuggestedEdits(comment),
     ...tellValues(comment),
     about: aboutOf(comment, claims),
     ...tellPlace(comment),

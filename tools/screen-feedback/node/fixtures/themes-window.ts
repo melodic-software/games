@@ -16,7 +16,7 @@ export async function openThemes(cleanUp: AsyncDisposableStack) {
   const page = await open("/next");
   const person = await personAt(page);
   await person.press("Themes");
-  await person.sees("Neutral: ready-made");
+  await person.sees("Neutral: built-in");
   const file = async (): Promise<unknown> => keptSettings(personFile);
   return {
     page,

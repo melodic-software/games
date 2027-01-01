@@ -23,9 +23,9 @@ const sentRow = (message: Messages[number]): HTMLElement[] => {
 export function conversation({ drafts }: Pick<Desk, "drafts">) {
   const list = make("ul", { class: "said" });
   const newest = make("p", { class: "answer", role: "status", hidden: true });
-  const unsentRow = (item: Reply): HTMLElement =>
+  const draftRow = (item: Reply): HTMLElement =>
     row(
-      word("status.unsent"),
+      word("status.draft"),
       textOf(item),
       quietKey({ words: word("request.change"), help: word("request.reopenHelp") }, () =>
         drafts.begin({ item }),
@@ -34,8 +34,8 @@ export function conversation({ drafts }: Pick<Desk, "drafts">) {
   return {
     list,
     newest,
-    show(messages: Messages, unsent: readonly Reply[]): void {
-      list.replaceChildren(...messages.flatMap(sentRow), ...unsent.map(unsentRow));
+    show(messages: Messages, drafts: readonly Reply[]): void {
+      list.replaceChildren(...messages.flatMap(sentRow), ...drafts.map(draftRow));
       list.hidden = list.childElementCount === 0;
       const last = messages.at(-1);
       say(newest, last?.by === "agent" ? textOf(last.item) : "");

@@ -41,7 +41,7 @@ suite("parts", { skip: inBrowser.skip }, () => {
       async () => {
         const page = await loop.open(`/next?without=${at}`);
         const person = await personAt(page);
-        await person.seesKey("Fold");
+        await person.seesKey("Collapse");
         await page.keyboard.press("Alt+Shift+F");
         await person.mayMark();
         const corners = [

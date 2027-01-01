@@ -8,13 +8,13 @@ import type { NumberedComment, Stored } from "../../core/stored.ts";
 
 interface Rows extends DBSchema {
   readonly events: { readonly key: number; readonly value: LogEvent };
-  readonly unsent: {
+  readonly drafts: {
     readonly key: number;
     readonly value: Item;
     readonly indexes: { readonly id: string };
   };
   readonly comments: { readonly key: number; readonly value: NumberedComment };
-  readonly seen: { readonly key: string; readonly value: string };
+  readonly lastRead: { readonly key: string; readonly value: string };
   readonly counters: { readonly key: "writes"; readonly value: number };
   readonly files: {
     readonly key: string;
@@ -27,9 +27,9 @@ interface KeptFile {
   readonly since: number;
 }
 const dayMilliseconds = 86_400_000;
-type Table = "events" | "unsent" | "comments" | "seen" | "counters";
+type Table = "events" | "drafts" | "comments" | "lastRead" | "counters";
 type Writing = IDBPTransaction<Rows, Table[], "readwrite">;
-const tables: Table[] = ["events", "unsent", "comments", "seen", "counters"];
+const tables: Table[] = ["events", "drafts", "comments", "lastRead", "counters"];
 
 export async function indexedDbStorage(
   name: string,
@@ -39,10 +39,10 @@ export async function indexedDbStorage(
     upgrade(created) {
       created.createObjectStore("events", { autoIncrement: true });
       created
-        .createObjectStore("unsent", { autoIncrement: true })
+        .createObjectStore("drafts", { autoIncrement: true })
         .createIndex("id", "id", { unique: true });
       created.createObjectStore("comments", { autoIncrement: true });
-      created.createObjectStore("seen");
+      created.createObjectStore("lastRead");
       created.createObjectStore("counters");
       created.createObjectStore("files").createIndex("since", "since");
     },
@@ -58,17 +58,17 @@ export async function indexedDbStorage(
 
   async function load(): Promise<Stored> {
     const reading = database.transaction(tables);
-    const [events, unsent, numberedComments, comments, times, writes = 0] = await Promise.all([
+    const [events, drafts, numberedComments, comments, times, writes = 0] = await Promise.all([
       reading.objectStore("events").getAll(),
-      reading.objectStore("unsent").getAll(),
+      reading.objectStore("drafts").getAll(),
       reading.objectStore("comments").getAll(),
-      reading.objectStore("seen").getAllKeys(),
-      reading.objectStore("seen").getAll(),
+      reading.objectStore("lastRead").getAllKeys(),
+      reading.objectStore("lastRead").getAll(),
       reading.objectStore("counters").get("writes"),
     ]);
     knownWrites = writes;
-    const seen = Object.fromEntries(comments.map((comment, at) => [comment, times[at] ?? ""]));
-    return { events, unsent, numberedComments, seen };
+    const lastRead = Object.fromEntries(comments.map((comment, at) => [comment, times[at] ?? ""]));
+    return { events, drafts, numberedComments, lastRead };
   }
   async function withNews<Result>(
     act: (news: Stored | undefined) => Promise<Result>,
@@ -97,21 +97,25 @@ export async function indexedDbStorage(
       ),
     clearLog: () =>
       write((writing) =>
-        Promise.all([writing.objectStore("events").clear(), writing.objectStore("seen").clear()]),
+        Promise.all([
+          writing.objectStore("events").clear(),
+          writing.objectStore("lastRead").clear(),
+        ]),
       ),
     keep: (item) =>
       write(async (writing) => {
-        const unsent = writing.objectStore("unsent");
-        await unsent.put(item, await unsent.index("id").getKey(item.id));
+        const drafts = writing.objectStore("drafts");
+        await drafts.put(item, await drafts.index("id").getKey(item.id));
       }),
     drop: (id) =>
       write(async (writing) => {
-        const unsent = writing.objectStore("unsent");
-        const key = await unsent.index("id").getKey(id);
-        await (key !== undefined && unsent.delete(key));
+        const drafts = writing.objectStore("drafts");
+        const key = await drafts.index("id").getKey(id);
+        await (key !== undefined && drafts.delete(key));
       }),
     giveNumber: (numbered) => write((writing) => writing.objectStore("comments").add(numbered)),
-    keepSeen: (comment, time) => write((writing) => writing.objectStore("seen").put(time, comment)),
+    keepLastRead: (comment, time) =>
+      write((writing) => writing.objectStore("lastRead").put(time, comment)),
     async keepFile({ id, content }) {
       const file = { content: await wholeOf(content), since: Date.now() };
       const writing = database.transaction("files", "readwrite", { durability: "strict" });

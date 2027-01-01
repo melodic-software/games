@@ -398,12 +398,12 @@ test("a comment that is too long says which one it is", inBrowser, async () => {
     await person.press("Whole page");
     await page.keyboard.insertText(words);
     await page.keyboard.press("Enter");
-    await person.sees("Not sent");
+    await person.sees("Draft");
   }
   await person.press("Send all");
   await person.sees("Comment 2 is too long.");
   const { answer } = await run(["comments"]);
-  assert.deepEqual([answer.comments.length, answer.unsentCount], [1, 1], "the other one is sent");
+  assert.deepEqual([answer.comments.length, answer.draftCount], [1, 1], "the other one is sent");
 });
 
 async function sendFirst(loop: Loop, page: Page): Promise<Person> {
@@ -453,18 +453,18 @@ test(
     await page.keyboard.press("Escape");
     await clear();
     await other.seesNoLonger("Add");
-    assert.equal((await loop.ask({ word: "comments" })).unsentCount, 0);
+    assert.equal((await loop.ask({ word: "comments" })).draftCount, 0);
 
     await other.press("Whole page");
     await other.write("Slow");
     await popup.keyboard.press("Control+Enter");
     await other.sees("Sent");
     await other.press("2");
-    await other.press('Change "Slow"');
+    await other.press('Edit "Slow"');
     assert.equal(await other.words(field), "Slow");
     await clear();
     await other.isEmpty(field);
-    assert.equal((await loop.ask({ word: "comments" })).unsentCount, 0);
+    assert.equal((await loop.ask({ word: "comments" })).draftCount, 0);
   },
 );
 
@@ -504,7 +504,7 @@ test("a comment that is withdrawn takes no reply", inBrowser, async () => {
   await person.press("1");
   await person.write("Twice");
   await page.keyboard.press("Escape");
-  await person.sees("Not sent");
+  await person.sees("Draft");
   const [before, after] = ["before", "after"].map((name) => join(loop.folder, name));
   assert.ok(before && after);
   await loop.ask({ word: "export", output: before });
@@ -529,11 +529,11 @@ test("a comment that is withdrawn takes no reply", inBrowser, async () => {
 
   await person.press("Delete");
   await person.seesNoLonger("Twice");
-  await person.press("Done");
+  await person.press("Resolved");
   await person.sees("Withdrawn");
   await person.press("1");
   await person.seesNoKey("Send now");
-  assert.equal((await loop.ask({ word: "comments" })).unsentCount, 0);
+  assert.equal((await loop.ask({ word: "comments" })).draftCount, 0);
 });
 
 test("with the keyboard alone, the focus never leaves the tool", inBrowser, async () => {
@@ -572,7 +572,7 @@ test("with the keyboard alone, the focus never leaves the tool", inBrowser, asyn
   await person.seesNoKey("Send now");
 
   await enter("Settings", "Settings");
-  await enter("Clear history", "Keep");
+  await enter("Clear history", "Cancel");
   const about = await person.look((root) => {
     const id = root.activeElement?.closest("[aria-describedby]")?.getAttribute("aria-describedby");
     return root.getElementById(id ?? "")?.textContent;
@@ -580,7 +580,7 @@ test("with the keyboard alone, the focus never leaves the tool", inBrowser, asyn
   assert.match(about ?? "", /for good.* not read/);
   await page.keyboard.press("Escape");
   assert.equal(await person.focused(), "Clear history");
-  await enter("Clear history", "Keep");
+  await enter("Clear history", "Cancel");
   await enter("Delete", "Point");
   await person.seesNoLonger("Withdrawn");
 });

@@ -15,7 +15,7 @@ test("each part of the script tag arrives in its field", () => {
     commentKinds: "fix=Fix, idea=Good idea",
     theme: "High contrast",
     surface: "#000000",
-    "windows.panel.place": "left",
+    "windows.panel.position": "left",
   };
   assert.deepEqual(readTag(written), {
     intake: { endpoint: "/v1/intake", repository: "example/app", kind: "issue", issueNumber: 12 },
@@ -27,7 +27,7 @@ test("each part of the script tag arrives in its field", () => {
       commentKinds: { fix: "Fix", idea: "Good idea" },
       theme: "High contrast",
       surface: "#000000",
-      windows: { panel: { place: "left" } },
+      windows: { panel: { position: "left" } },
     },
   });
   const { intake } = readTag({ repository: "example/app", endpoint: "https://example.org/in" });

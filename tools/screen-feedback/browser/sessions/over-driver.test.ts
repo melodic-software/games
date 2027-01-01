@@ -94,7 +94,7 @@ test("a program that is gone is noticed in time, and a hidden page asks nothing"
   answerLast();
   t.mock.timers.tick(1500);
   t.mock.timers.tick(3000);
-  assert.deepEqual([asked.length, connections.at(-1)], [4, "lost"]);
+  assert.deepEqual([asked.length, connections.at(-1)], [4, "disconnected"]);
   over.abort();
 });
 

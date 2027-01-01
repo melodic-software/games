@@ -84,7 +84,7 @@ export const sessionSuite = (place: string, newStorage: () => Promise<Storage>):
       const { person, agent } = session;
       await person.keep(comment(1, "Wider"));
       await Promise.all([person.send([id(1)]), person.keep(comment(1, "Narrower"))]);
-      assert.equal((await agent.read()).unsentCount, 1);
+      assert.equal((await agent.read()).draftCount, 1);
       await person.send([id(1)]);
       const batches = await heardBatches(agent);
       assert.deepEqual(
@@ -118,7 +118,7 @@ export const sessionSuite = (place: string, newStorage: () => Promise<Storage>):
       await sentBatch(session, comment(1, "Wider"));
       await session.person.keep(comment(1, "Narrower"));
       await session.person.keep(comment(1, "Wider"));
-      assert.equal((await session.agent.read()).unsentCount, 0);
+      assert.equal((await session.agent.read()).draftCount, 0);
     });
 
     test("two windows that send the same comment send it once", async () => {
@@ -145,7 +145,7 @@ export const sessionSuite = (place: string, newStorage: () => Promise<Storage>):
         about: id(4),
       });
       assert.deepEqual(
-        [(await agent.read()).events.length, (await agent.read()).unsentCount],
+        [(await agent.read()).events.length, (await agent.read()).draftCount],
         [0, 5],
       );
     });
@@ -176,7 +176,7 @@ export const sessionSuite = (place: string, newStorage: () => Promise<Storage>):
       });
       await person.send([id(1)]);
       await assert.rejects(person.send([id(2)]), { reason: "comment-withdrawn", about: id(2) });
-      assert.equal((await agent.read()).unsentCount, 1);
+      assert.equal((await agent.read()).draftCount, 1);
     });
 
     test("a reply can be withdrawn after its comment was", async () => {
@@ -184,7 +184,7 @@ export const sessionSuite = (place: string, newStorage: () => Promise<Storage>):
       await sentBatch(session, comment(1, "Wider"), reply(2, 1));
       await sentBatch(session, comment(1, "Wider", withdrawn));
       await sentBatch(session, reply(2, 1, withdrawn));
-      assert.equal((await session.agent.read()).unsentCount, 0);
+      assert.equal((await session.agent.read()).draftCount, 0);
     });
 
     test("a reply is withdrawn alone, at once, and the agent can still answer", async () => {
@@ -207,7 +207,7 @@ export const sessionSuite = (place: string, newStorage: () => Promise<Storage>):
       assert.equal(await statusNow(session), "done");
     });
 
-    test("what is not sent stands in the way of what would take it along", async () => {
+    test("a draft stands in the way of what would take it along", async () => {
       const session = await openWithOneTab(await newStorage());
       const { person, agent } = session;
       const shown = windowIn(person);
@@ -215,20 +215,20 @@ export const sessionSuite = (place: string, newStorage: () => Promise<Storage>):
       for (const item of [reply(4, 1), comment(2, "Slower"), comment(5, "New")]) {
         await person.keep(item);
       }
-      await assert.rejects(person.withdraw(id(1)), { reason: "not-sent-yet", about: id(1) });
-      const names = { reason: "not-sent-yet", about: id(1), others: [id(2)] };
+      await assert.rejects(person.withdraw(id(1)), { reason: "has-draft", about: id(1) });
+      const names = { reason: "has-draft", about: id(1), others: [id(2)] };
       await assert.rejects(person.clear(), names);
       assert.equal(shown().events.length, 1);
 
       await person.drop(id(4));
       await person.drop(id(2));
       await person.clear();
-      const { events, unsent } = shown();
-      assert.deepEqual([events, unsent.map((item) => item.id)], [[], [id(5)]]);
+      const { events, drafts } = shown();
+      assert.deepEqual([events, drafts.map((item) => item.id)], [[], [id(5)]]);
       await person.keep(reply(6, 1));
       await assert.rejects(person.send([id(6)]), { reason: "comment-unknown", about: id(6) });
       assert.deepEqual(
-        shown().unsent.map((item) => item.id),
+        shown().drafts.map((item) => item.id),
         [id(5), id(6)],
         "a reply that came too late is kept, although it cannot be sent",
       );
@@ -256,7 +256,7 @@ export const sessionSuite = (place: string, newStorage: () => Promise<Storage>):
         await storage.append([batch]);
         await storage.keep(comment(1, "Wider", { modified: at(12) }));
         const { person, agent } = await arrive(await openWithOneTab(storage), storage);
-        assert.deepEqual(windowIn(person)().unsent.map(wordsOf), ["Wider"]);
+        assert.deepEqual(windowIn(person)().drafts.map(wordsOf), ["Wider"]);
         await person.send([id(1)]);
         const batches = await heardBatches(agent);
         assert.deepEqual(
@@ -273,24 +273,27 @@ export const sessionSuite = (place: string, newStorage: () => Promise<Storage>):
       assert.deepEqual((await agent.read()).events, []);
     });
 
-    test("what a person has seen moves only forward, for every window of theirs and for nobody else", async () => {
+    test("what a person has read moves only forward, for every window of theirs and for nobody else", async () => {
       const storage = await newStorage();
       const { openTab, person, agent } = await openWithOneTab(storage);
       const [here, there] = [windowIn(person), windowIn(openTab())];
       await person.keep(comment(1, "Wider"));
       await person.send([id(1)]);
       for (const time of [at(3), at(5), at(4)]) {
-        await person.tellSeen(id(1), time);
+        await person.markRead(id(1), time);
       }
-      await person.tellSeen(id(2), at(5));
-      const seen = { [id(1)]: at(5) };
-      assert.deepEqual([here().seen, there().seen], [seen, seen]);
-      assert.equal("seen" in (await agent.read()), false);
+      await person.markRead(id(2), at(5));
+      const lastRead = { [id(1)]: at(5) };
+      assert.deepEqual([here().lastRead, there().lastRead], [lastRead, lastRead]);
+      assert.equal("lastRead" in (await agent.read()), false);
       const again = windowIn((await openWithOneTab(storage)).person);
-      assert.deepEqual(again().seen, seen);
+      assert.deepEqual(again().lastRead, lastRead);
 
       await person.clear();
-      assert.deepEqual([here().seen, there().seen, (await storage.load()).seen], [{}, {}, {}]);
+      assert.deepEqual(
+        [here().lastRead, there().lastRead, (await storage.load()).lastRead],
+        [{}, {}, {}],
+      );
     });
 
     test("a history is read in with one message to each window, however long it is", async () => {
@@ -339,9 +342,9 @@ export const sessionSuite = (place: string, newStorage: () => Promise<Storage>):
         const { person, agent } = await openWithOneTab({ ...storage, [broken]: failingOnce });
         await person.keep(comment(1, "Wider"));
         await assert.rejects(person.send([id(1)]), /disk/);
-        assert.equal((await agent.read()).unsentCount, 1);
+        assert.equal((await agent.read()).draftCount, 1);
         await person.send([id(1)]);
-        assert.equal((await agent.read()).unsentCount, 0);
+        assert.equal((await agent.read()).draftCount, 0);
         assert.equal((await storage.load()).events.length, 1, broken);
       }
     });
@@ -417,21 +420,21 @@ export const sessionSuite = (place: string, newStorage: () => Promise<Storage>):
       }
     });
 
-    test("the agent never gets unsent words", async () => {
+    test("the agent never gets the words of a draft", async () => {
       const session = await openWithOneTab(await newStorage());
       const { person, agent } = session;
       await agent.acknowledge(await sentBatch(session, comment(1, "Wider")));
-      await person.keep(comment(1, "unsent-words"));
-      await person.keep(comment(2, "unsent-words"));
+      await person.keep(comment(1, "words-of-a-draft"));
+      await person.keep(comment(2, "words-of-a-draft"));
       await person.keep(
         reply(3, 1, {
-          body: [{ type: "TextualBody", purpose: "replying", value: "unsent-words" }],
+          body: [{ type: "TextualBody", purpose: "replying", value: "words-of-a-draft" }],
         }),
       );
       const heard = [await agent.read(), await agent.listen(now)];
-      assert.doesNotMatch(JSON.stringify(heard), /unsent-words/);
-      const { unsentCount, unsentSince } = await agent.read();
-      assert.deepEqual([unsentCount, unsentSince], [3, at(0)]);
+      assert.doesNotMatch(JSON.stringify(heard), /words-of-a-draft/);
+      const { draftCount, draftsSince } = await agent.read();
+      assert.deepEqual([draftCount, draftsSince], [3, at(0)]);
     });
 
     test("a comment keeps its number, and each page begins with 1", async () => {
@@ -543,10 +546,10 @@ export const sessionSuite = (place: string, newStorage: () => Promise<Storage>):
       loading.abort();
       const again = windowIn(tab);
       await person.keep(comment(1, "Wider"));
-      assert.deepEqual([again().tool, again().unsent.length], ["point", 1]);
+      assert.deepEqual([again().tool, again().drafts.length], ["point", 1]);
       closed.abort();
       await person.keep(comment(2, "Slow"));
-      assert.equal(again().unsent.length, 1);
+      assert.equal(again().drafts.length, 1);
     });
 
     test("what is being written stays open through a reload, and the agent knows only that", async () => {
@@ -616,18 +619,18 @@ export const sessionSuite = (place: string, newStorage: () => Promise<Storage>):
       const request = await askedIn(session);
       const table = response(1, 0, choosing("table"), about(request));
       await person.keep(table);
-      assert.deepEqual((await storage.load()).unsent, [table]);
-      assert.equal((await agent.read()).unsentCount, 1);
+      assert.deepEqual((await storage.load()).drafts, [table]);
+      assert.equal((await agent.read()).draftCount, 1);
       assert.deepEqual(await heardBatches(agent), []);
       await person.drop(id(1));
-      assert.equal((await agent.read()).unsentCount, 0);
+      assert.equal((await agent.read()).draftCount, 0);
 
       await agent.acknowledge(await sentBatch(session, table));
       assert.deepEqual((await requestNow(session)).answers, choosing("table"));
       const next = { ...table, "sf:response": { isFinished: true, answers: choosing("cards") } };
       await person.keep(next);
       await person.keep(table);
-      assert.equal((await agent.read()).unsentCount, 0, "it is again what was sent");
+      assert.equal((await agent.read()).draftCount, 0, "it is again what was sent");
       await agent.acknowledge(await sentBatch(session, next));
       assert.deepEqual((await requestNow(session)).answers, choosing("cards"));
 
@@ -716,7 +719,7 @@ export const sessionSuite = (place: string, newStorage: () => Promise<Storage>):
       const { events } = await agent.read();
       const before = await requestNow(session);
       await person.keep(response(2, 0, choosing("table"), about(request)));
-      await assert.rejects(person.clear(), { reason: "not-sent-yet", about: request });
+      await assert.rejects(person.clear(), { reason: "has-draft", about: request });
       await person.drop(id(2));
       await person.clear();
       assert.deepEqual((await agent.read()).events, []);

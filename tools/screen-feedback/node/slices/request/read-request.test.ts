@@ -92,7 +92,7 @@ test("a question is held to its own kind only, and an unknown kind names the all
     {
       place: `${question}.options`,
       reason: "There is no such field here.",
-      allowed: "id, question, about, kind",
+      allowed: "id, question, description, kind",
     },
   ]);
   const number = { id: "a", question: "How much?", kind: "number", min: 0, max: 1 };

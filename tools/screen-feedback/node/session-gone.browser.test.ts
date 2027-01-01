@@ -90,7 +90,7 @@ test("choices made while the session is gone outlive the next open", inBrowser, 
   await sendAll(before);
   await kill();
   await before.sees("Disconnected");
-  await before.press("Done");
+  await before.press("Resolved");
   await before.press("Show marks");
 
   await open("/page");
@@ -101,7 +101,7 @@ test("choices made while the session is gone outlive the next open", inBrowser, 
       root.querySelector('.filters [aria-checked="true"]')?.textContent.trim(),
       root.querySelector('[aria-label="Show marks"]')?.ariaPressed,
     ]);
-  assert.deepEqual(await valueAtLast(shown, ["Done", "false"]), ["Done", "false"]);
+  assert.deepEqual(await valueAtLast(shown, ["Resolved", "false"]), ["Resolved", "false"]);
   const areMarksKept = async (): Promise<unknown> =>
     JSON.parse(readFileSync(personFile, "utf8")).marks;
   assert.equal(await valueAtLast(areMarksKept, false), false);

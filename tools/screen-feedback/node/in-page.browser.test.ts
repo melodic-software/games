@@ -34,14 +34,14 @@ test(
     }
 
     const before = await open(true);
-    await before.press("Unfold");
+    await before.press("Expand");
     await before.press("Whole page");
     await before.write("Wider");
     await before.press("Take a screenshot");
     await before.press("Visible page");
     await before.seesNoLonger("Saving file");
     await before.press("Send all");
-    await before.sees("Not arrived yet");
+    await before.sees("Not delivered");
     assert.equal(came.length, 0);
 
     const after = await open(false);

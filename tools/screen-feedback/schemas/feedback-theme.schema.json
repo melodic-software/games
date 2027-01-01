@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "FeedbackTheme",
-  "description": "A look of the tool with a name. The values are settings: what somebody sets lies on top of them. The rules of the values stand here once, for themes and for settings.",
+  "description": "Values with a name. They are settings: what somebody sets lies on top of them. The rules of the values stand here once, for themes and for settings.",
   "type": "object",
   "additionalProperties": false,
   "required": ["format", "version", "name", "values"],
@@ -93,10 +93,10 @@
           "multipleOf": 10,
           "x-unit": "%"
         },
-        "mainColor": {
-          "title": "Main color",
+        "accentColor": {
+          "title": "Accent color",
           "x-group": "Colors",
-          "description": "In Neutral. Opposite: across the color wheel, for marks too.",
+          "description": "In Neutral. Complementary: across the color wheel, for marks too.",
           "default": "page",
           "oneOf": [
             {
@@ -104,8 +104,8 @@
               "title": "Page"
             },
             {
-              "const": "opposite",
-              "title": "Opposite"
+              "const": "complementary",
+              "title": "Complementary"
             },
             {
               "const": "own",
@@ -142,9 +142,9 @@
           ]
         },
         "primary": {
-          "title": "Main key",
+          "title": "Primary button",
           "x-group": "Colors",
-          "description": "The key for the next step.",
+          "description": "The button for the next step.",
           "default": "auto",
           "anyOf": [
             {
@@ -170,9 +170,9 @@
           ]
         },
         "surfaceContainer": {
-          "title": "Answers",
+          "title": "Replies",
           "x-group": "More colors",
-          "description": "The ground of what the agent answers.",
+          "description": "The ground of what the agent replies.",
           "default": "auto",
           "anyOf": [
             {
@@ -184,9 +184,9 @@
           ]
         },
         "sliderTrack": {
-          "title": "Slots",
+          "title": "Slider track",
           "x-group": "More colors",
-          "description": "The ground that levers slide in.",
+          "description": "The ground that sliders move in.",
           "default": "auto",
           "anyOf": [
             {
@@ -200,7 +200,7 @@
         "outline": {
           "title": "Border",
           "x-group": "More colors",
-          "description": "The line around the panel and its keys.",
+          "description": "The line around the panel and its buttons.",
           "default": "auto",
           "anyOf": [
             {
@@ -226,9 +226,9 @@
           ]
         },
         "onInput": {
-          "title": "Text in fields and on keys",
+          "title": "Text in fields and on buttons",
           "x-group": "More colors",
-          "description": "The words that you write, and those on keys.",
+          "description": "The words that you write, and those on buttons.",
           "default": "auto",
           "anyOf": [
             {
@@ -254,9 +254,9 @@
           ]
         },
         "button": {
-          "title": "Keys",
+          "title": "Buttons",
           "x-group": "More colors",
-          "description": "The top of a key.",
+          "description": "The top of a button.",
           "default": "auto",
           "anyOf": [
             {
@@ -268,9 +268,9 @@
           ]
         },
         "buttonSide": {
-          "title": "Side of keys",
+          "title": "Button side",
           "x-group": "More colors",
-          "description": "The side of a key, which makes it look raised.",
+          "description": "The side of a button, which makes it look raised.",
           "default": "auto",
           "anyOf": [
             {
@@ -282,9 +282,9 @@
           ]
         },
         "onPrimary": {
-          "title": "Text on the main key",
+          "title": "Text on primary button",
           "x-group": "More colors",
-          "description": "The words on the main key.",
+          "description": "The words on the primary button.",
           "default": "auto",
           "anyOf": [
             {
@@ -324,7 +324,7 @@
           ]
         },
         "success": {
-          "title": "Good",
+          "title": "Success",
           "x-group": "More colors",
           "description": "The sign that something is done.",
           "default": "auto",
@@ -429,10 +429,10 @@
           "multipleOf": 5,
           "x-unit": "%"
         },
-        "keyHeight": {
-          "title": "Height of keys",
+        "buttonHeight": {
+          "title": "Button height",
           "x-group": "Space",
-          "description": "How tall keys and rows are.",
+          "description": "How tall buttons and rows are.",
           "default": 100,
           "type": "integer",
           "minimum": 80,
@@ -441,9 +441,9 @@
           "x-unit": "%"
         },
         "targetSize": {
-          "title": "Smallest target",
+          "title": "Target size",
           "x-group": "Space",
-          "description": "No key is lower than this, so that a finger hits it.",
+          "description": "No button is lower than this, so that a finger hits it.",
           "default": 24,
           "type": "integer",
           "minimum": 18,
@@ -451,8 +451,8 @@
           "multipleOf": 1,
           "x-unit": "px"
         },
-        "cornersFrom": {
-          "title": "Corners from",
+        "radiusFrom": {
+          "title": "Corner radius from",
           "x-group": "Edges",
           "description": "Page: as round as the buttons of the page.",
           "default": "own",
@@ -467,10 +467,10 @@
             }
           ]
         },
-        "corners": {
-          "title": "Corners",
+        "radius": {
+          "title": "Corner radius",
           "x-group": "Edges",
-          "description": "Of keys and fields, when corners are the tool's own.",
+          "description": "Of buttons and fields, when the radius is the tool's own.",
           "default": 5,
           "type": "integer",
           "minimum": 0,
@@ -478,10 +478,10 @@
           "multipleOf": 1,
           "x-unit": "px"
         },
-        "panelCorners": {
-          "title": "Corners of panels",
+        "panelRadius": {
+          "title": "Panel corner radius",
           "x-group": "Edges",
-          "description": "When corners are the tool's own.",
+          "description": "When the radius is the tool's own.",
           "default": 8,
           "type": "integer",
           "minimum": 0,
@@ -511,10 +511,10 @@
           "multipleOf": 10,
           "x-unit": "%"
         },
-        "keyDepth": {
-          "title": "Depth of keys",
+        "buttonDepth": {
+          "title": "Button depth",
           "x-group": "Depth",
-          "description": "How far keys stand out. 0 is flat.",
+          "description": "How far buttons stand out. 0 is flat.",
           "default": 100,
           "type": "integer",
           "minimum": 0,

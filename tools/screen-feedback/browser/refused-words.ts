@@ -23,12 +23,12 @@ export function wordsForPerson(error: unknown, { numberOf, titleOf }: Names): st
     case "comment-withdrawn":
     case "request-withdrawn":
       return word("refused.gone");
-    case "not-sent-yet": {
+    case "has-draft": {
       const [number, title] = [numberOf(error.about), titleOf(error.about)];
       if (title !== undefined) {
-        return word("refused.unsentAnswers", { title });
+        return word("refused.draftAnswers", { title });
       }
-      return number === undefined ? word("send.failed") : word("refused.unsent", { number });
+      return number === undefined ? word("send.failed") : word("refused.draft", { number });
     }
     default:
       return word("send.failed");

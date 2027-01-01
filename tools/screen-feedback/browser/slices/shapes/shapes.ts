@@ -5,7 +5,7 @@ import type { Tool, ToolGroup } from "../../slice.ts";
 import { word } from "../../strings.ts";
 import { describeDrawing } from "../../surface/describe.ts";
 
-const shapes: ToolGroup = { title: word("tool.shapes"), others: word("tool.otherShapes") };
+const shapes: ToolGroup = { title: word("tool.shapes"), others: word("tool.moreShapes") };
 
 const shape = (
   kind: "rectangle" | "ellipse",

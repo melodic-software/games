@@ -132,7 +132,7 @@ export function sessionByAsking(
       setWriting,
       setUnsaved: (unsaved) => say({ type: "unsaved", unsaved }),
       useTool: (tool) => choose({ type: "tool", ...(tool !== undefined && { tool }) }),
-      tellAction: (action) => say({ type: "acted", action }),
+      tellBreadcrumb: (breadcrumb) => say({ type: "breadcrumb", breadcrumb }),
       hide: (comments) => choose({ type: "hide", comments }),
       filter: (filter) => choose({ type: "filter", filter }),
       sort: (sorting) => choose({ type: "sorting", sorting }),
@@ -146,7 +146,7 @@ export function sessionByAsking(
           }
         }
       },
-      tellSeen: (comment, time) => act({ type: "seen", comment, time }),
+      markRead: (comment, time) => act({ type: "read", comment, time }),
       passMark: (made) => say({ type: "mark", made }),
       passMoved: (moved) => act({ type: "moved", moved }),
       passPlaces: (places) => say({ type: "places", places }),

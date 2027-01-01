@@ -5,7 +5,7 @@ export function shownAfter(
   shown: SessionState,
   push: Exclude<Push, { type: "session-state" }>,
 ): SessionState {
-  const without = (dropped: string) => shown.unsent.filter(({ id }) => id !== dropped);
+  const without = (dropped: string) => shown.drafts.filter(({ id }) => id !== dropped);
   switch (push.type) {
     case "event":
       return { ...shown, events: [...shown.events, push.event] };
@@ -16,13 +16,13 @@ export function shownAfter(
     case "version":
       return { ...shown, isOutdated: push.isOutdated };
     case "kept":
-      return { ...shown, unsent: [...without(push.item.id), push.item] };
+      return { ...shown, drafts: [...without(push.item.id), push.item] };
     case "dropped":
-      return { ...shown, unsent: without(push.id) };
+      return { ...shown, drafts: without(push.id) };
     case "numbered":
       return { ...shown, numberedComments: [...shown.numberedComments, push.numbered] };
-    case "seen":
-      return { ...shown, seen: { ...shown.seen, [push.comment]: push.time } };
+    case "read":
+      return { ...shown, lastRead: { ...shown.lastRead, [push.comment]: push.time } };
     case "presence":
       return { ...shown, presence: push.presence };
     case "editor": {

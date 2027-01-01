@@ -48,7 +48,7 @@ test(
   async () => {
     await using cleanUp = new AsyncDisposableStack();
     const { page, person, keeps } = await openThemes(cleanUp);
-    await person.pressByKeyboard("Edit look");
+    await person.pressByKeyboard("Customize theme");
     await person.goToKey("Shadow");
     const groundsOfNeutral = () =>
       person.look((root) => {
@@ -71,9 +71,9 @@ test("a person gives the look to the repository", inBrowser, async () => {
   await using cleanUp = new AsyncDisposableStack();
   const { person, folder } = await openThemes(cleanUp);
   await person.pressByKeyboard("Use the theme Light");
-  await person.sees("Light: ready-made");
-  await person.pressByKeyboard("Give to the repository");
-  await person.sees("The repository has this look now.");
+  await person.sees("Light: built-in");
+  await person.pressByKeyboard("Set as repository default");
+  await person.sees("This theme is the repository default now.");
   const given = JSON.parse(readFileSync(join(folder, ".screen-feedback", "settings.json"), "utf8"));
   assert.deepEqual(given, { theme: "Light" });
 });
@@ -81,20 +81,20 @@ test("a person gives the look to the repository", inBrowser, async () => {
 test("the main color stays while the page scrolls", inBrowser, async () => {
   await using cleanUp = new AsyncDisposableStack();
   const { page, person } = await openThemes(cleanUp);
-  const mainColor = (): Promise<string> =>
+  const accentColor = (): Promise<string> =>
     person.look((root) =>
       getComputedStyle(root.querySelector(".panel") ?? root.host).getPropertyValue("--go"),
     );
-  const before = await mainColor();
+  const before = await accentColor();
   await page.evaluate(() => {
     const green = "background: #2c7a4b; color: #fff; border: 0; padding: 12px 24px";
     document.body.innerHTML = `<button style="${green}">Lend</button><div style="height: 5000px"></div>`;
   });
-  const isGreen = async (): Promise<boolean> => (await mainColor()) !== before;
+  const isGreen = async (): Promise<boolean> => (await accentColor()) !== before;
   assert.equal(await valueAtLast(isGreen, true), true);
-  const green = await mainColor();
+  const green = await accentColor();
   await page.evaluate(() => scrollTo(0, 3000));
   await page.evaluate(() => void document.body.append("The page changes here."));
   await setTimeout(600);
-  assert.equal(await mainColor(), green);
+  assert.equal(await accentColor(), green);
 });

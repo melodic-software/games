@@ -23,7 +23,7 @@
         {
           "id": "sign-off",
           "question": "Is it good to merge?",
-          "about": "All checks pass.",
+          "description": "All checks pass.",
           "kind": "single-select",
           "options": [
             { "id": "approve", "label": "Approve" },

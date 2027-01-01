@@ -1,6 +1,6 @@
-export type WayBack = ReturnType<typeof openWayBack>;
+export type ReturnFocus = ReturnType<typeof openReturnFocus>;
 
-export function openWayBack(root: ShadowRoot) {
+export function openReturnFocus(root: ShadowRoot) {
   let opener: HTMLElement | undefined;
   let row = "";
   return {

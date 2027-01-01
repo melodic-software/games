@@ -12,7 +12,7 @@ const name = "screen-feedback";
  * A plugin for Vite that brings the tool into every page of the dev server, and into nothing that is
  * built. An agent in the same working copy hears what is said.
  */
-export const screenFeedbackForVite = () => ({
+export const screenFeedbackVitePlugin = () => ({
   name,
   apply: "serve" as const,
   configureServer: (server: Server): void =>

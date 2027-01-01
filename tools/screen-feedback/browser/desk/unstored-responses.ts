@@ -41,10 +41,10 @@ export function unstoredResponses({ session, left, changed }: Given) {
     all: (): readonly Edit<Response>[] => [...held.values()],
     storeAll: (): void => void Promise.all([...held.values()].map(storeAgain)),
     shownIn(view: View): View {
-      const stored = view.unsentResponses.filter(({ id }) => !held.has(id));
+      const stored = view.draftResponses.filter(({ id }) => !held.has(id));
       const here = [...held.values()].map(({ item }) => item);
-      const unsentResponses = [...stored, ...here.filter((item) => !isEmptyResponse(item))];
-      return held.size === 0 ? view : { ...view, unsentResponses };
+      const draftResponses = [...stored, ...here.filter((item) => !isEmptyResponse(item))];
+      return held.size === 0 ? view : { ...view, draftResponses };
     },
   };
 }

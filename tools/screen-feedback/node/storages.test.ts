@@ -164,8 +164,8 @@ test("a file that does not fit leaves the words in the store, and nothing is sen
   await person.send([id(1)]);
   assert.equal(Buffer.from((await person.readFile(id(11))) ?? []).toString(), "One");
   using again = await open();
-  const { events, unsent } = await again.load();
-  assert.deepEqual([events.length, unsent, told], [1, [], ["file"]]);
+  const { events, drafts } = await again.load();
+  assert.deepEqual([events.length, drafts, told], [1, [], ["file"]]);
 });
 
 test("a comment stays in a store that fails until it has arrived, and not longer", async () => {
@@ -181,12 +181,12 @@ test("a comment stays in a store that fails until it has arrived, and not longer
   isFull = true;
   await person.send([id(1)]);
   using again = await open();
-  const unsentThere = async (): Promise<string[]> =>
-    (await again.load()).unsent.map((item) => item.id);
-  assert.deepEqual(await unsentThere(), [id(1)], "it has not arrived yet");
+  const draftsThere = async (): Promise<string[]> =>
+    (await again.load()).drafts.map((item) => item.id);
+  assert.deepEqual(await draftsThere(), [id(1)], "it has not arrived yet");
   const [batch = assert.fail("Nothing was sent.")] = agent.waiting();
   await agent.acknowledge(batch.id);
-  assert.deepEqual(await unsentThere(), []);
+  assert.deepEqual(await draftsThere(), []);
 });
 
 test("over plain HTTP, where a browser has no locks, two windows lose and repeat nothing", async () => {
@@ -223,16 +223,16 @@ test("a window learns that another one has cleared the history", async () => {
     await person.keep(comment(number, "Wider"));
     await person.send([id(number)]);
   }
-  await person.tellSeen(id(1), at(5));
+  await person.markRead(id(1), at(5));
   await agent.read();
   assert.equal(shown().events.length, 2);
-  assert.deepEqual(shown().seen, { [id(1)]: at(5) });
+  assert.deepEqual(shown().lastRead, { [id(1)]: at(5) });
   await person.clear();
   await person.keep(comment(3, "Slow"));
   await person.send([id(3)]);
   const { events } = await agent.read();
   assert.deepEqual(events, shown().events);
-  assert.deepEqual(shown().seen, {});
+  assert.deepEqual(shown().lastRead, {});
   assert.equal(agent.waiting().length, 1);
 });
 
@@ -274,7 +274,8 @@ test("two programs never write to one store", () => {
 test("a store of a version that this tool does not know is refused by name, and stays as it is", () => {
   for (const [version, table] of [
     [0, "CREATE TABLE facts (fact TEXT NOT NULL) STRICT"],
-    [2, "CREATE TABLE events (event TEXT NOT NULL, page TEXT) STRICT"],
+    [1, "CREATE TABLE events (event TEXT NOT NULL) STRICT"],
+    [3, "CREATE TABLE events (event TEXT NOT NULL, page TEXT) STRICT"],
   ] as const) {
     const path = newPath();
     const database = new DatabaseSync(path);
@@ -285,7 +286,7 @@ test("a store of a version that this tool does not know is refused by name, and 
       () => folderStorage(path),
       (error: Error) =>
         error instanceof UnknownVersion &&
-        error.message.includes(`a store of version ${version}. This tool knows version 1.`),
+        error.message.includes(`a store of version ${version}. This tool knows version 2.`),
     );
     assert.deepEqual(readFileSync(path), written);
   }

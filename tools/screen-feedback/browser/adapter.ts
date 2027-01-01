@@ -7,15 +7,15 @@ export interface DrawnObjects {
   hitTest(point: Point): { readonly name: string; readonly box: Box } | undefined;
   getByName(name: string): { readonly name: string; readonly box: Box } | undefined;
 }
-/** "about" says the state in one sentence of plain words. "now" is what "restore" needs. */
+/** "description" says the state in one sentence of plain words. "now" is what "restore" needs. */
 export interface StateNow {
-  readonly about: string;
+  readonly description: string;
   readonly now: Json;
 }
 export interface ActionInList {
   readonly id: string;
   readonly title: string;
-  readonly refusedBecause?: string;
+  readonly disabledReason?: string;
 }
 export interface ListOfPage {
   readonly id: string;
@@ -23,7 +23,7 @@ export interface ListOfPage {
   readonly entries: readonly {
     readonly id: string;
     readonly title: string;
-    readonly about?: string;
+    readonly description?: string;
     readonly actions: readonly ActionInList[];
   }[];
 }
@@ -42,7 +42,7 @@ export interface Feedback {
  * window. The tool takes copies, made of JSON text. "restore" and "act" refuse by throwing an Error,
  * and the person reads its message. "objects" are those that the application draws on a canvas.
  * "screenshot" is the whole window as it is now, without what is private. "subscribe" says when
- * values or lists are no longer what they were. "connected" comes again with another Feedback when
+ * values or lists are no longer what they were. "onReady" comes again with another Feedback when
  * the tool takes the place of its button: keep only the newest.
  */
 export interface Adapter {
@@ -56,5 +56,5 @@ export interface Adapter {
   };
   screenshot?(): Promise<Blob>;
   subscribe?(changed: () => void): () => void;
-  connected?(feedback: Feedback): void;
+  onReady?(feedback: Feedback): void;
 }

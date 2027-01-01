@@ -17,8 +17,8 @@ import test from "node:test";
 import { setTimeout as wait } from "node:timers/promises";
 
 import { startLocalChromium } from "./browsers/local-chromium.ts";
+import { joinHeadedBrowser } from "./headed-browser.ts";
 import { findNewestChromium, whyNoChromium } from "./newest-chromium.ts";
-import { joinWindowOfPerson } from "./window-for-person.ts";
 import { environmentWithoutScreen } from "./without-screen.ts";
 
 const POLL_MS = 100;
@@ -66,9 +66,9 @@ const openOn = (release: string): string => `import { syncBuiltinESMExports } fr
 import os from "node:os";
 os.release = () => "${release}";
 syncBuiltinESMExports();
-const { startWindowForPerson } = await import(${JSON.stringify(import.meta.resolve("./window-for-person.ts"))});
+const { startHeadedBrowser } = await import(${JSON.stringify(import.meta.resolve("./headed-browser.ts"))});
 await using cleanUp = new AsyncDisposableStack();
-const { browser, name } = await startWindowForPerson(cleanUp).catch(({ message }) => {
+const { browser, name } = await startHeadedBrowser(cleanUp).catch(({ message }) => {
   console.log("No window. " + message);
   process.exit();
 });
@@ -180,7 +180,7 @@ test("a browser that was joined keeps its settings and stays open", {
   await session.send("Target.createTarget", { url: "about:blank" });
 
   const cleanUp = new AsyncDisposableStack();
-  const joined = await joinWindowOfPerson(`http://127.0.0.1:${port}`, cleanUp);
+  const joined = await joinHeadedBrowser(`http://127.0.0.1:${port}`, cleanUp);
   const page = joined.contexts()[0]?.pages()[0];
   assert.ok(await page?.evaluate(() => matchMedia("(prefers-reduced-motion: reduce)").matches));
   await cleanUp.disposeAsync();

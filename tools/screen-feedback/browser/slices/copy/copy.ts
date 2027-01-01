@@ -9,7 +9,7 @@ import {
   nameOfLog,
   portableName,
   textOfLog,
-  withUnsent,
+  withDrafts,
 } from "#core/copy-of-log.ts";
 import { attachmentsOf } from "#core/files.ts";
 import type { LogEvent } from "#core/generated/feedback-log.ts";
@@ -61,11 +61,11 @@ export const copy: PanelSlice<never> = ({ drafts, files, explain }) => {
       return;
     }
     const at = timeNow();
-    const { events, state, unsent, unsaved } = last;
+    const { events, state, drafts: written, unsaved } = last;
     const items = new Map(
-      [...unsent, ...unsaved.map(({ item }) => item)].map((one) => [one.id, one]),
+      [...written, ...unsaved.map(({ item }) => item)].map((one) => [one.id, one]),
     );
-    const all = withUnsent(events, { items: [...items.values()], state, at });
+    const all = withDrafts(events, { items: [...items.values()], state, at });
     const contents = await contentsOf(all.events);
     const stored = contents.flatMap(({ path, bytes }) =>
       bytes ? [[path, [bytes, { level: 0 }]] as const] : [],
@@ -97,7 +97,10 @@ export const copy: PanelSlice<never> = ({ drafts, files, explain }) => {
     act().catch((error: unknown) => say(told, explain(error)));
   };
   const keys = [
-    quietKey({ words: word("copy.save"), icon: saving, help: word("copy.saveHelp") }, run(save)),
+    quietKey(
+      { words: word("copy.export"), icon: saving, help: word("copy.exportHelp") },
+      run(save),
+    ),
     quietKey(
       { words: word("copy.text"), icon: sheets, help: word("copy.textHelp") },
       run(copyText),

@@ -62,7 +62,7 @@ const places = {
     const person = await personAt(page);
     await person.press("Feedback");
     await toolStands(page);
-    await person.press("Unfold");
+    await person.press("Expand");
     return page;
   },
 };

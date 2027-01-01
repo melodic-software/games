@@ -13,7 +13,7 @@ const darkPage = "#121212";
 
 suite("find", { concurrency: 2 }, () => {
   test(
-    "a hidden page brings back the view of a comment, and the window of the person stays",
+    "a headless page brings back the view of a comment, and the window of the person stays",
     inBrowser,
     async () => {
       await using cleanUp = new AsyncDisposableStack();
@@ -48,7 +48,7 @@ suite("find", { concurrency: 2 }, () => {
       assert.equal(things[0].now[0].value, "#line");
       const notRestored = found.notRestored.join(" ");
       assert.match(notRestored, /State of the application.* Forced colors/);
-      assert.doesNotMatch(notRestored, /less motion/);
+      assert.doesNotMatch(notRestored, /reduced motion/);
       const seen = await seePicture(browser, found.screenshot);
       assert.deepEqual([seen.width, seen.height], [390, 700]);
       assert.ok(seen.count(darkPage) > (390 * 700) / 2, "the page is dark");

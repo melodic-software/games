@@ -49,11 +49,11 @@ test("a browser that refuses its storage leaves the settings of the page", () =>
 
 test("what counts for everybody is not changed from a browser", () => {
   const settings = openSettings(localSettings({ theme: "Light" }));
-  settings.set("user", "corners", 9);
+  settings.set("user", "radius", 9);
   assert.throws(() => settings.giveLook(), NotSet);
   assert.deepEqual(
     [...kept.values()].map((text) => JSON.parse(text)),
-    [{ corners: 9 }],
+    [{ radius: 9 }],
   );
 });
 

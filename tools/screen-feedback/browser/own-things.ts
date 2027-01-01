@@ -9,7 +9,7 @@ import type { FindOwn } from "./surface/resolve.ts";
 interface Given {
   readonly root: ShadowRoot;
   readonly callouts: CalloutsOnPage | undefined;
-  readonly unfold: () => void;
+  readonly expand: () => void;
 }
 export interface OwnThings {
   at(point: Point, tool: Tool | undefined): Element | undefined;
@@ -32,7 +32,7 @@ function nameOf(part: Element): string {
   return `${part.role ?? part.localName} "${words}"`;
 }
 
-export function openOwnThings({ root, callouts, unfold }: Given): OwnThings {
+export function openOwnThings({ root, callouts, expand }: Given): OwnThings {
   const isShown = (element: Element): boolean =>
     element.checkVisibility({ visibilityProperty: true });
   return {
@@ -83,7 +83,7 @@ export function openOwnThings({ root, callouts, unfold }: Given): OwnThings {
               boxes: isShown(element) ? [element.getBoundingClientRect()] : [],
             },
           ],
-          bringIntoView: isTool ? unfold : () => callouts?.open(source),
+          bringIntoView: isTool ? expand : () => callouts?.open(source),
         }
       );
     },

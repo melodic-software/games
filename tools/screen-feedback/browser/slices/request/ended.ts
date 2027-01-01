@@ -15,7 +15,7 @@ import { lineList } from "./line-list.ts";
 
 interface Ended {
   readonly now: RequestNow;
-  readonly unsent: Response | undefined;
+  readonly draft: Response | undefined;
   readonly lines: readonly Line[];
 }
 
@@ -60,12 +60,12 @@ export function endedRequests({
     keys: [send, drop, close],
   });
 
-  async function act(how: (unsent: Response) => Promise<void>): Promise<void> {
-    if (!ended?.unsent) {
+  async function act(how: (draft: Response) => Promise<void>): Promise<void> {
+    if (!ended?.draft) {
       return;
     }
     try {
-      await how(ended.unsent);
+      await how(ended.draft);
       lastOpen = undefined;
       redraw();
       focusPanel();
@@ -77,11 +77,11 @@ export function endedRequests({
     const named = new Set(
       response.answers.flatMap((one) => ("comments" in one && one.comments) || []),
     );
-    const isReady = (item: View["unsent"][number]): boolean =>
-      view !== undefined && !whyNotSent(item, view.state, view.unsent);
+    const isReady = (item: View["drafts"][number]): boolean =>
+      view !== undefined && !whyNotSent(item, view.state, view.drafts);
     return drafts.sendAll(() => [
       id,
-      ...(view?.unsent ?? [])
+      ...(view?.drafts ?? [])
         .filter((one) => named.has(one.id) && isReady(one))
         .map((one) => one.id),
     ]);
@@ -92,33 +92,33 @@ export function endedRequests({
     const withdrawn = hasReplies ? "request.withdrawn" : "request.withdrawnByMakers";
     return word(now.isWithdrawn ? withdrawn : "request.replaced", { title });
   }
-  function endedIn({ state, unsentResponses, comments }: View): Ended | undefined {
+  function endedIn({ state, draftResponses, comments }: View): Ended | undefined {
     const all = requestsOverOn(state, urlHere()).map((now): Ended => {
       const { id, "sf:request": asked } = now.request;
-      const response = unsentResponses.find(({ target }) => target[0] === id);
+      const response = draftResponses.find(({ target }) => target[0] === id);
       const answers = response?.["sf:response"].answers ?? [];
       const lines = linesOf(asked, answers, (comment) => comments.get(comment)?.number).filter(
         ({ isAnswered }) => isAnswered,
       );
-      return { now, lines, unsent: lines.length > 0 ? response : undefined };
+      return { now, lines, draft: lines.length > 0 ? response : undefined };
     });
     return (
-      all.findLast(({ unsent }) => unsent !== undefined) ??
+      all.findLast(({ draft }) => draft !== undefined) ??
       all.findLast(({ now }) => now.isWithdrawn && now.request.id === lastOpen)
     );
   }
   function redraw(): void {
     ended = view && endedIn(view);
-    const { unsent, lines = [] } = ended ?? {};
+    const { draft, lines = [] } = ended ?? {};
     const what = ended ? wordsAbout(ended) : "";
-    const said = unsent ? word("request.notSent", { what }) : what;
+    const said = draft ? word("request.notSent", { what }) : what;
     say(about, said);
     say(news, isAside ? "" : said);
     node.hidden = !ended;
     for (const key of [send, drop]) {
-      key.hidden = !unsent;
+      key.hidden = !draft;
     }
-    close.hidden = unsent !== undefined;
+    close.hidden = draft !== undefined;
     answers.replaceChildren(lineList(lines));
     answers.hidden = lines.length === 0;
   }
@@ -135,7 +135,7 @@ export function endedRequests({
     aside,
     waitingIn(next: View): string {
       const now = endedIn(next);
-      return now?.unsent ? word("request.keptInDetails", { what: wordsAbout(now) }) : "";
+      return now?.draft ? word("request.keptInDetails", { what: wordsAbout(now) }) : "";
     },
     show(next: View, isOtherAsked: boolean): void {
       view = next;

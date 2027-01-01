@@ -6,7 +6,7 @@ import type { Page } from "playwright-core";
 
 import { openLoop } from "./fixtures/loop.ts";
 import { personAt } from "./fixtures/person.ts";
-import { silentFilm } from "./fixtures/silent-film.ts";
+import { silentVideo } from "./fixtures/silent-video.ts";
 import { valueAtLast } from "./fixtures/value-at-last.ts";
 
 const inBrowser = { skip: whyNoChromium(), timeout: 30_000 };
@@ -48,7 +48,7 @@ test("what moves stands still while somebody points, and then goes on", inBrowse
   const page = await open("/next");
   const person = await personAt(page);
   await page.evaluate(
-    async ({ html, film }) => {
+    async ({ html, source }) => {
       document.body.innerHTML = html;
       const go = [{ translate: "0" }, { translate: "9000px" }];
       document.querySelector("#js")?.animate(go, { duration: 60_000, playbackRate: 2 } as object);
@@ -59,11 +59,11 @@ test("what moves stands still while somebody points, and then goes on", inBrowse
       }
       const video = document.querySelector("video");
       if (video) {
-        video.src = film;
+        video.src = source;
         await video.play();
       }
     },
-    { html: moving, film: silentFilm() },
+    { html: moving, source: silentVideo() },
   );
   const all = [true, true, false, true, true, true];
   const none = all.map(() => false);
@@ -104,30 +104,30 @@ test("a page that loads while somebody points still comes into view", inBrowser,
   await (await personAt(page)).mayMark();
 });
 
-test("a mark on a film stops it, and belongs to its time", inBrowser, async () => {
+test("a mark on a video stops it, and belongs to its time", inBrowser, async () => {
   await using cleanUp = new AsyncDisposableStack();
   const { open, ask } = await openLoop(cleanUp);
   const page = await open("/next");
   const person = await personAt(page);
   await page.evaluate((html) => {
     document.body.innerHTML = html;
-  }, `<h1>Film</h1><div style="position: relative; width: 320px"><video id="film" muted src="${silentFilm()}" style="display: block; width: 320px; height: 180px; background: #345"></video><div style="position: absolute; inset: 0"></div></div>`);
-  const film = page.locator("#film");
+  }, `<h1>Video</h1><div style="position: relative; width: 320px"><video id="video" muted src="${silentVideo()}" style="display: block; width: 320px; height: 180px; background: #345"></video><div style="position: absolute; inset: 0"></div></div>`);
+  const video = page.locator("#video");
   const isAt = (seconds: number): Promise<unknown> =>
     page.waitForFunction(
       (wanted) => Math.abs((document.querySelector("video")?.currentTime ?? 0) - wanted) < 0.02,
       seconds,
     );
-  await film.evaluate(async (one: HTMLVideoElement) => {
+  await video.evaluate(async (one: HTMLVideoElement) => {
     one.currentTime = 2;
     await one.play();
   });
-  const isStopped = (): Promise<boolean> => film.evaluate((one: HTMLVideoElement) => one.paused);
+  const isStopped = (): Promise<boolean> => video.evaluate((one: HTMLVideoElement) => one.paused);
   await person.press("Point");
-  const { x = 0, y = 0 } = (await film.boundingBox()) ?? {};
+  const { x = 0, y = 0 } = (await video.boundingBox()) ?? {};
   await person.mark(x + 160, y + 90);
   assert.equal(await isStopped(), true);
-  const time = await film.evaluate((one: HTMLVideoElement) => one.currentTime);
+  const time = await video.evaluate((one: HTMLVideoElement) => one.currentTime);
   await person.write("Here");
   await page.keyboard.press("Enter");
   await person.seesNoLonger("Send now");
@@ -135,7 +135,7 @@ test("a mark on a film stops it, and belongs to its time", inBrowser, async () =
   await page.keyboard.press("Escape");
   await person.isOff("Point");
   assert.equal(await isStopped(), false, "it goes on");
-  await film.evaluate((one: HTMLVideoElement) => {
+  await video.evaluate((one: HTMLVideoElement) => {
     one.pause();
     one.currentTime = 5;
   });
@@ -145,7 +145,7 @@ test("a mark on a film stops it, and belongs to its time", inBrowser, async () =
   await person.shows(["1"]);
   await person.press("Send all");
   await person.sees("Sent");
-  await person.seesNoLonger("Not sent");
+  await person.seesNoLonger("Draft");
   const { comments } = await ask({ word: "comments" });
-  assert.equal(comments[0].about, `a point in #film at ${Number(time.toFixed(2))} s`);
+  assert.equal(comments[0].about, `a point in #video at ${Number(time.toFixed(2))} s`);
 });

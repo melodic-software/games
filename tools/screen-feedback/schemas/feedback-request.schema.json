@@ -245,7 +245,7 @@
           "maxLength": 120,
           "pattern": "^[^\\r\\n]*\\S[^\\r\\n]*$"
         },
-        "about": { "type": "string", "maxLength": 400, "pattern": "\\S" },
+        "description": { "type": "string", "maxLength": 400, "pattern": "\\S" },
         "kind": { "const": "single-select" },
         "options": {
           "type": "array",
@@ -269,7 +269,7 @@
           "maxLength": 120,
           "pattern": "^[^\\r\\n]*\\S[^\\r\\n]*$"
         },
-        "about": { "type": "string", "maxLength": 400, "pattern": "\\S" },
+        "description": { "type": "string", "maxLength": 400, "pattern": "\\S" },
         "kind": { "const": "multi-select" },
         "options": {
           "type": "array",
@@ -299,7 +299,7 @@
           "maxLength": 120,
           "pattern": "^[^\\r\\n]*\\S[^\\r\\n]*$"
         },
-        "about": { "type": "string", "maxLength": 400, "pattern": "\\S" },
+        "description": { "type": "string", "maxLength": 400, "pattern": "\\S" },
         "kind": { "const": "number" },
         "min": { "type": "number" },
         "max": { "type": "number" },
@@ -321,7 +321,7 @@
           "maxLength": 120,
           "pattern": "^[^\\r\\n]*\\S[^\\r\\n]*$"
         },
-        "about": { "type": "string", "maxLength": 400, "pattern": "\\S" },
+        "description": { "type": "string", "maxLength": 400, "pattern": "\\S" },
         "kind": { "const": "text" },
         "suggestion": { "$ref": "#/$defs/suggestedText" }
       }
@@ -339,7 +339,7 @@
           "maxLength": 120,
           "pattern": "^[^\\r\\n]*\\S[^\\r\\n]*$"
         },
-        "about": { "type": "string", "maxLength": 400, "pattern": "\\S" },
+        "description": { "type": "string", "maxLength": 400, "pattern": "\\S" },
         "kind": { "const": "mark" }
       }
     },

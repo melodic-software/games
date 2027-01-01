@@ -20,7 +20,7 @@ function subjectOf({ is }: Shown): "ofAgent" | "ofComments" | "ofTool" {
   if (is === "disconnected") {
     return "ofTool";
   }
-  return is === "unread" || is === "read" ? "ofComments" : "ofAgent";
+  return is === "sent" || is === "read" ? "ofComments" : "ofAgent";
 }
 
 const inUnit = (count: number, unit: "minute" | "hour" | "day"): string =>
@@ -67,7 +67,9 @@ export const presence: PanelSlice<"used"> = ({ screen, session, areWordsAtRisk, 
   function aboutOf(shown: Shown): string {
     switch (shown.is) {
       case "disconnected":
-        return word(`presence.${shown.connection}`);
+        return word(
+          shown.connection === "reconnecting" ? "presence.reconnecting" : "presence.openAgain",
+        );
       case "working":
         return nameOf(shown.step);
       case "not-responding":

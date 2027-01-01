@@ -39,6 +39,6 @@ export const writeJourney: Journey = {
       [0, 1, 0, 1, 1],
     );
     assert.equal(JSON.stringify(answers).includes(secret), false);
-    assert.equal(answers[0]?.answer.unsentCount, 1);
+    assert.equal(answers[0]?.answer.draftCount, 1);
   },
 };

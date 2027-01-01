@@ -1,4 +1,4 @@
-import { heardPassively } from "../heard-passively.ts";
+import { passiveEvents } from "../passive-events.ts";
 import { longestDoubleTapMilliseconds } from "../second-tap.ts";
 
 const typed = [
@@ -36,7 +36,7 @@ const pointed = [
   "drop",
 ] as const;
 const onlyStopped: readonly string[] = [
-  ...heardPassively,
+  ...passiveEvents,
   "textInput",
   "selectionchange",
   "pointerover",
@@ -78,14 +78,14 @@ export function openDoor(): Door {
     door.types.add(type);
     addEventListener(type, (event) => door.guard?.(event), {
       capture: true,
-      passive: heardPassively.includes(type),
+      passive: passiveEvents.includes(type),
     });
   }
   return door;
 }
 
 const isOfPointer = ({ type }: Event): boolean =>
-  (pointed as readonly string[]).includes(type) || heardPassively.includes(type);
+  (pointed as readonly string[]).includes(type) || passiveEvents.includes(type);
 
 const makesWebKitAct: readonly string[] = ["charCode", "keyIdentifier"];
 const leftOut: readonly string[] = ["view", "relatedTarget", ...makesWebKitAct];

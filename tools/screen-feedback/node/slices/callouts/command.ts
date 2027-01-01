@@ -9,7 +9,7 @@ import { type PageFor, pageFor, thingsOf } from "../../places-on-page.ts";
 import { done, type Response, refusal } from "../../responses.ts";
 import type { SessionForCommand, SliceCommand } from "../../slice-command.ts";
 import {
-  aboutVerdict,
+  aboutFinding,
   exampleOfCallout,
   exampleOfNote,
   readCallouts,
@@ -67,9 +67,9 @@ async function show(
     return { ...said, ...(selectors && { selectors }), ...(within && { within }) };
   });
   await session.agent.showCallouts(withoutSecrets(url), given);
-  const told = written.map(({ selector, quote, recommendation }, index) => ({
+  const told = written.map(({ selector, quote, finding }, index) => ({
     callout: letterOf(index),
-    kind: recommendation ? "recommendation" : "note",
+    kind: finding ? "finding" : "note",
     ...(selector !== undefined && { selector }),
     ...(quote !== undefined && { quote }),
   }));
@@ -97,7 +97,7 @@ export const calloutsCommand: SliceCommand<CalloutsRequest> = {
   word: "callouts",
   most: 1,
   help: `  screen-feedback callouts <file or -> [--page <url>]
-      Shows callouts beside things on the page, recommendations and notes. To list what the person
+      Shows callouts beside things on the page, findings and notes. To list what the person
       said, use "comments".
       [${exampleOfCallout},
        ${exampleOfNote}]
@@ -106,10 +106,10 @@ export const calloutsCommand: SliceCommand<CalloutsRequest> = {
       once, or by both when the quote is all that the thing says. "frame" is the selector of the
       frame that it is in. The page is asked what stands there, so the callout stays with that thing
       when the page changes. On a page that is not open yet nobody can ask, and there a thing without
-      an id needs a quote. "text" can have several lines. The evidence is folded under its labels
+      an id needs a quote. "text" can have several lines. The evidence is collapsed under its labels
       and can have "links": [{"name":"WCAG 2.2","url":"https://…"}], like a note.
-      ${aboutVerdict.join("\n      ")}
-      Evidence without a verdict is refused.
+      ${aboutFinding.join("\n      ")}
+      Evidence without a finding is refused.
       The answer gives each one its letter, which the person sees too, and its kind, and names those
       in "notFound" whose thing was not found. The person can comment on a callout.`,
   async parse([source], { page }) {

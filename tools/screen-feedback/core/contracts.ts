@@ -25,7 +25,7 @@ export interface Storage {
   keep(item: Item): Promise<void>;
   drop(id: string): Promise<void>;
   giveNumber(given: NumberedComment): Promise<void>;
-  keepSeen(comment: string, time: string): Promise<void>;
+  keepLastRead(comment: string, time: string): Promise<void>;
   keepFile(file: FileToKeep): Promise<void>;
   readFile(id: string, mostBytes: number): Promise<Uint8Array | undefined>;
   keepOnlyFiles(named: ReadonlySet<string>): Promise<void>;
@@ -83,12 +83,12 @@ export type Push =
   | Passed
   | { readonly type: "session-state"; readonly sessionState: SessionState }
   | { readonly type: "event"; readonly event: LogEvent }
-  | ({ readonly type: "replaced" } & Omit<Stored, "unsent">)
+  | ({ readonly type: "replaced" } & Omit<Stored, "drafts">)
   | { readonly type: "version"; readonly isOutdated: boolean }
   | { readonly type: "kept"; readonly item: Item }
   | { readonly type: "dropped"; readonly id: string }
   | { readonly type: "numbered"; readonly numbered: NumberedComment }
-  | { readonly type: "seen"; readonly comment: string; readonly time: string }
+  | { readonly type: "read"; readonly comment: string; readonly time: string }
   | { readonly type: "presence"; readonly presence: Presence }
   | { readonly type: "editor"; readonly writing?: Edit }
   | { readonly type: "places"; readonly places: Places }
@@ -122,7 +122,7 @@ export interface ViewCalls {
   hide(comments: readonly string[]): void;
   filter(filter: FilterName): void;
   sort(sorting: SortingName): void;
-  tellSeen(comment: string, time: string): Promise<void>;
+  markRead(comment: string, time: string): Promise<void>;
   set(name: string, value: unknown): Promise<string | undefined>;
   changeThemes(change: ThemeChange): Promise<string | undefined>;
 }
@@ -144,9 +144,9 @@ export type Heard =
 export interface AgentSession {
   opens(): void;
   read(): Promise<
-    Omit<Stored, "unsent" | "seen"> & {
-      readonly unsentCount: number;
-      readonly unsentSince?: string;
+    Omit<Stored, "drafts" | "lastRead"> & {
+      readonly draftCount: number;
+      readonly draftsSince?: string;
       readonly isEditorOpen: boolean;
       readonly places: Places;
     }

@@ -1,7 +1,7 @@
 import { isEnterToSend, make } from "@melodic-software/design-system";
 
 import type { Comment } from "../../core/generated/feedback-log.ts";
-import { rewordingsOf, withRewording, wordsToReplace } from "../../core/rewording.ts";
+import { suggestedEditsOf, withSuggestedEdit, wordsToReplace } from "../../core/suggested-edit.ts";
 import { quietKey } from "../keys.ts";
 import type { Drafts } from "../slice.ts";
 import { word } from "../strings.ts";
@@ -15,19 +15,22 @@ interface Row {
   readonly node: HTMLElement;
   readonly field: HTMLTextAreaElement;
 }
-const pencil = { name: "rewording", lines: "M3 13l.7-2.9L10.8 3l2.2 2.2-7.1 7.1zM9.4 4.4l2.2 2.2" };
+const pencil = {
+  name: "suggested-edit",
+  lines: "M3 13l.7-2.9L10.8 3l2.2 2.2-7.1 7.1zM9.4 4.4l2.2 2.2",
+};
 
-export function rewordingFields(drafts: Drafts, enter: (isToSend: boolean) => void) {
+export function suggestedEditFields(drafts: Drafts, enter: (isToSend: boolean) => void) {
   const rows = new Map<string, Row>();
   let opened: string | undefined;
-  const node = make("div", { class: "rewordings" });
+  const node = make("div", { class: "suggested-edits" });
   node.addEventListener("mousedown", (event) => {
     if (event.target instanceof Element && !event.target.closest("button, textarea")) {
       event.preventDefault();
     }
   });
   const key = quietKey(
-    { words: word("rewording.suggest"), name: word("rewording.name"), icon: pencil },
+    { words: word("suggestedEdit.suggest"), name: word("suggestedEdit.name"), icon: pencil },
     () => {
       opened = current();
       show();
@@ -50,12 +53,12 @@ export function rewordingFields(drafts: Drafts, enter: (isToSend: boolean) => vo
   function change(target: string, to: string | undefined): void {
     const item = comment();
     if (item) {
-      drafts.revise(withRewording(item, { target, to }));
+      drafts.revise(withSuggestedEdit(item, { target, to }));
     }
   }
   function build(target: string, from: string): Row {
     const field = make("textarea", { class: "writing-field", rows: 1 });
-    field.ariaLabel = word("rewording.new");
+    field.ariaLabel = word("suggestedEdit.new");
     field.value = from;
     field.addEventListener("input", () => {
       opened = target;
@@ -67,18 +70,18 @@ export function rewordingFields(drafts: Drafts, enter: (isToSend: boolean) => vo
         enter(event.ctrlKey || event.metaKey);
       }
     });
-    const drop = quietKey({ words: "", icon: "close", name: word("rewording.drop") }, () => {
+    const drop = quietKey({ words: "", icon: "close", name: word("suggestedEdit.remove") }, () => {
       opened = undefined;
       change(target, undefined);
       show();
     });
     const old = make("s", {}, from);
-    return { field, node: make("div", { class: "rewording" }, old, drop, field) };
+    return { field, node: make("div", { class: "suggested-edit" }, old, drop, field) };
   }
 
   function wanted(): Wanted[] {
     const item = comment();
-    const known = new Map(item ? rewordingsOf(item).map(({ target, to }) => [target, to]) : []);
+    const known = new Map(item ? suggestedEditsOf(item).map(({ target, to }) => [target, to]) : []);
     return (item?.target ?? []).flatMap((target) => {
       const from = wordsToReplace(target);
       const isShown = known.has(target.id) || target.id === opened;
