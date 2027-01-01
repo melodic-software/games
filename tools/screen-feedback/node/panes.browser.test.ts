@@ -45,7 +45,7 @@ async function edge(person: Person, at = 0) {
 const near = (one: number, other: number): boolean => Math.abs(one - other) < 2;
 const keptIn = ({ personFile }: Loop) => JSON.parse(readFileSync(personFile, "utf8")).windows;
 
-async function openAt(cleanUp: AsyncDisposableStack, position: "left" | "bottom") {
+async function openAt(cleanUp: AsyncDisposableStack, position: "left" | "right" | "bottom") {
   const loop = await openLoop(cleanUp);
   const page = await loop.open("/page");
   await page.emulateMedia({ reducedMotion: "no-preference" });
@@ -65,7 +65,40 @@ async function openAt(cleanUp: AsyncDisposableStack, position: "left" | "bottom"
   return { loop, page, person };
 }
 
+const inkBeforeTitles = (person: Person): Promise<number[]> =>
+  person.look((root) =>
+    [...root.querySelectorAll<HTMLElement>(".pane")]
+      .filter((pane) => pane.querySelector(".pane-collapse")?.checkVisibility())
+      .map((pane) => {
+        const line = pane.querySelector(".pane-collapse path");
+        const half = line
+          ? (Number.parseFloat(getComputedStyle(line).strokeWidth) *
+              (line.closest("svg")?.clientWidth ?? 0)) /
+            32
+          : Number.NaN;
+        const ink = (line?.getBoundingClientRect().left ?? Number.NaN) - half;
+        return Math.round(ink - pane.getBoundingClientRect().left);
+      }),
+  );
+
 suite("the panes of a whole side", () => {
+  for (const position of ["left", "right", "bottom"] as const) {
+    test(`the arrows before the titles begin at the edge, ${position}`, inBrowser, async () => {
+      await using cleanUp = new AsyncDisposableStack();
+      const { loop, person } = await openAt(cleanUp, position);
+      await person.press("1");
+      await shows(person, "comments", "conversation", "files");
+      for (const value of [100, 160]) {
+        await loop.ask({ word: "set", scope: "user", name: "textSize", value });
+        const atEdge = [0, 0, 0];
+        assert.deepEqual(
+          await valueAtLast(() => inkBeforeTitles(person), atEdge),
+          atEdge,
+          `${value} %`,
+        );
+      }
+    });
+  }
   test("list, conversation and files stand together where there is room", inBrowser, async () => {
     await using cleanUp = new AsyncDisposableStack();
     const { page, person } = await openAt(cleanUp, "left");
