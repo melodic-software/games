@@ -8,7 +8,7 @@ import { runAsync } from "../run.ts";
 const foundSomething = 1;
 const knipMissing = "Whether a file, an export or a dependency is unused. Run: npm install";
 
-/** Off unless asked for: another repository may have no knip settings of its own. */
+/** A repository without knip settings of its own leaves this check out. */
 export async function checkDeadCode(
   { root }: Pick<Repository, "root">,
   report: Report,

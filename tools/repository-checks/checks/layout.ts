@@ -1,20 +1,17 @@
 import { lstatSync } from "node:fs";
 import { basename, join } from "node:path";
 
-import layout from "../layout.json" with { type: "json" };
 import type { Report } from "../report.ts";
 import {
   type CodeFiles,
-  isOthersCode,
+  folderOfTheChecks,
   matches,
-  packageDepth,
   type Repository,
-  sharedFolder,
   wordsOf,
 } from "../repository.ts";
+import { foldersNamedIn, homesOf, isFromOthers, isInHome, settingsFile } from "../settings.ts";
 
-const manifests: Record<string, string> = { libraries: "module.json", tools: "module.json" };
-const folderOfTheChecks = "tools/repository-checks";
+const manifest = "module.json";
 
 export function checkLayout(repository: Repository, report: Report): void {
   checkRoot(repository, report);
@@ -36,20 +33,22 @@ function checkLinks({ root, files }: CodeFiles, report: Report): void {
   }
 }
 
-function checkRoot({ files }: Repository, report: Report): void {
+function checkRoot({ files, settings }: Repository, report: Report): void {
+  const named = foldersNamedIn(settings).map((folder) => folder.split("/")[0] ?? "");
+  const known = [...new Set(named)].sort();
   const top = new Set(
     files.filter((path) => path.includes("/")).map((path) => path.split("/")[0] ?? ""),
   );
   for (const folder of top) {
-    if (!layout.rootFolders.includes(folder)) {
+    if (!known.includes(folder)) {
       report.refuse(
         `${folder}/`,
-        `is not a folder this repository knows. Known: ${layout.rootFolders.join(", ")}`,
-        "Move it into a library or a tool. A game, an experiment or the code of one project lives in its own repository. A new top folder needs a line in tools/repository-checks/layout.json",
+        `is not a folder this repository knows. Known: ${known.join(", ")}`,
+        `Move it into a library or a tool. A game, an experiment or the code of one project lives in its own repository. A new top folder needs a line in ${settingsFile}`,
       );
     }
   }
-  const loose = files.filter((path) => !path.includes("/") && !matches(path, layout.rootFiles));
+  const loose = files.filter((path) => !path.includes("/") && !matches(path, settings.rootFiles));
   for (const path of loose) {
     report.refuse(
       path,
@@ -59,13 +58,13 @@ function checkRoot({ files }: Repository, report: Report): void {
   }
 }
 
-function checkFolders({ files }: Repository, report: Report): void {
-  for (const [home, manifest] of Object.entries(manifests)) {
+function checkFolders({ files, settings }: Repository, report: Report): void {
+  for (const home of homesOf(settings)) {
     const inside = files
       .filter((path) => path.startsWith(`${home}/`))
-      .map((path) => path.split("/"));
+      .map((path) => path.slice(home.length + 1).split("/"));
     for (const folder of new Set(
-      inside.filter((parts) => parts.length > packageDepth).map((parts) => parts[1]),
+      inside.filter((parts) => parts.length > 1).map(([name]) => name),
     )) {
       const isPickedFromList = `${home}/${folder}` !== folderOfTheChecks;
       if (isPickedFromList && !files.includes(`${home}/${folder}/${manifest}`)) {
@@ -76,7 +75,7 @@ function checkFolders({ files }: Repository, report: Report): void {
         );
       }
     }
-    for (const [, name = ""] of inside.filter((parts) => parts.length === packageDepth)) {
+    for (const [name = ""] of inside.filter((parts) => parts.length === 1)) {
       if (!name.endsWith(".schema.json")) {
         report.refuse(
           `${home}/${name}`,
@@ -103,21 +102,19 @@ function checkCapitals({ files }: Repository, report: Report): void {
   }
 }
 
-export const bannedWord = (
-  name: string,
-  banned: readonly string[] = layout.wordsBannedInNames,
-): string | undefined => wordsOf(name).find((word) => banned.includes(word));
+export const bannedWord = (name: string, banned: readonly string[]): string | undefined =>
+  wordsOf(name).find((word) => banned.includes(word));
 
 /** Shared folders answer to everybody. */
-function checkNames({ files }: Repository, report: Report): void {
+function checkNames({ files, settings }: Repository, report: Report): void {
   const names = files.flatMap((path) => {
     const parts = path.split("/");
-    return sharedFolder.test(path) && !isOthersCode(path)
+    return isInHome(settings, path) && !isFromOthers(settings, path)
       ? parts.map((_part, index) => parts.slice(0, index + 1).join("/"))
       : [];
   });
   for (const path of new Set(names)) {
-    const word = bannedWord(basename(path));
+    const word = bannedWord(basename(path), settings.wordsBannedInNames);
     if (word) {
       report.refuse(
         path,

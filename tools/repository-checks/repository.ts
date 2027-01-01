@@ -12,9 +12,9 @@ import {
 } from "node:fs";
 import { basename, isAbsolute, join, matchesGlob, relative } from "node:path";
 
-import layout from "./layout.json" with { type: "json" };
 import { type Outgoing, whatIsCheckedOut } from "./outgoing-commits.ts";
 import { askGit } from "./run.ts";
+import { isFromOthers, partOf, readSettings, type Settings } from "./settings.ts";
 
 export const house = realpathSync(join(import.meta.dirname, "../.."));
 export const scope = "@melodic-software/";
@@ -47,6 +47,7 @@ export interface Package {
 
 export interface Repository {
   readonly root: string;
+  readonly settings: Settings;
   /** Every file Git holds or would add. */
   readonly files: string[];
   /** Each library and each tool, by its folder, such as libraries/words. */
@@ -57,6 +58,8 @@ export interface Repository {
 }
 
 export type CodeFiles = Pick<Repository, "root" | "files">;
+/** The files of a repository, and what it holds them to. */
+export type HeldFiles = CodeFiles & Pick<Repository, "settings">;
 
 export const readText = (root: string, path: string): string =>
   readFileSync(join(root, path), "utf8");
@@ -89,13 +92,10 @@ export function matches(path: string, patterns: readonly string[] = []): boolean
   return patterns.some((pattern) => matchesGlob(shown, showHidden(pattern.toLowerCase())));
 }
 
-export const isOthersCode = (path: string): boolean =>
-  path.split("/").some((part) => layout.foldersForCodeOthersWrote.includes(part));
-
 export const testFiles = ["**/*.{spec,test}.*", "**/{fixtures,test,test-support}/**"];
 const outsideSource = [...testFiles, "**/fixture-*", "**/generated/**"];
-export const isHandwritten = (path: string): boolean =>
-  !isOthersCode(path) && !matches(path, outsideSource);
+export const isHandwritten = (settings: Settings, path: string): boolean =>
+  !isFromOthers(settings, path) && !matches(path, outsideSource);
 
 export const wordsOf = (name: string): string[] =>
   name
@@ -124,8 +124,6 @@ export function makeScratchFolder(root: string, prefix: string): string {
   return mkdtempSync(join(scratch, prefix));
 }
 
-export const sharedFolder = /^(?:libraries|tools)\//;
-
 export function listFiles(
   root: string,
   statOf: (file: string) => Pick<Stats, "isCharacterDevice"> | undefined = (file) =>
@@ -144,20 +142,32 @@ export function listFiles(
     .sort();
 }
 
-const capabilityFolder = /^(?:libraries|tools)\/(?!repository-checks\/)[^/]+(?=\/)/;
-const formatsFolder = "schemas";
+/** The checks are no part: they look at the parts. */
+export const folderOfTheChecks = "tools/repository-checks";
 
-export const packageDepth = 2;
-export const packageFolderOf = (path: string): string =>
-  path.split("/").slice(0, packageDepth).join("/");
-export const isWholeCapability = (folder: string): boolean =>
-  folder.split("/").length === packageDepth;
-export const isOfFormats = (path: string): boolean =>
-  path.split("/")[packageDepth] === formatsFolder;
+export const isOfFormats = (capability: string, path: string): boolean =>
+  path.startsWith(`${capability}/schemas/`);
 
-function hostOf(root: string, folder: string): string {
+let ownSettings: Settings | undefined;
+const settingsOfHouse = (): Settings => {
+  ownSettings ??= readSettings(house);
+  return ownSettings;
+};
+/**
+ * These two are for checks/style-variables.ts and schema-types.ts alone, which know only the folders
+ * of this repository. Everything else asks with the settings of the repository that it looks at.
+ */
+export const isOthersCode = (path: string): boolean => isFromOthers(settingsOfHouse(), path);
+export const packageFolderOf = (path: string): string => partOf(settingsOfHouse(), path) ?? path;
+
+function capabilityOf(settings: Settings, path: string): string | undefined {
+  const part = partOf(settings, path);
+  return part === path || part === folderOfTheChecks ? undefined : part;
+}
+
+function hostOf(root: string, folder: string, capability: string): string {
   const name = basename(folder);
-  if (!isWholeCapability(folder)) {
+  if (folder !== capability) {
     return name;
   }
   const isLibrary =
@@ -166,36 +176,36 @@ function hostOf(root: string, folder: string): string {
   return isLibrary ? "typescript" : "command";
 }
 
-function pieceFolderOf(files: ReadonlySet<string>, path: string): string[] {
-  const [capability] = capabilityFolder.exec(path) ?? [];
-  if (capability === undefined || isOfFormats(path)) {
+function pieceFolderOf({ settings }: HeldFiles, known: ReadonlySet<string>, path: string) {
+  const capability = capabilityOf(settings, path);
+  if (capability === undefined || isOfFormats(capability, path)) {
     return [];
   }
   const [first = "", ...rest] = path.slice(capability.length + 1).split("/");
-  const isOfWhole = rest.length === 0 || layout.foldersOfPackages.includes(first);
-  if (isOfWhole && files.has(`${capability}/package.json`)) {
+  const isOfWhole = rest.length === 0 || settings.foldersOfPackages.includes(first);
+  if (isOfWhole && known.has(`${capability}/package.json`)) {
     return [capability];
   }
   return rest.length === 0 ? [] : [`${capability}/${first}`];
 }
 
-function readPieces(root: string, files: string[]): Piece[] {
+function readPieces(held: HeldFiles): Piece[] {
+  const { root, files, settings } = held;
   const known = new Set(files);
-  const folders = new Set(files.flatMap((path) => pieceFolderOf(known, path)));
-  return [...folders].map((folder) => ({
-    folder,
-    capability: packageFolderOf(folder),
-    host: hostOf(root, folder),
-  }));
+  const folders = new Set(files.flatMap((path) => pieceFolderOf(held, known, path)));
+  return [...folders].map((folder) => {
+    const capability = partOf(settings, folder) ?? folder;
+    return { folder, capability, host: hostOf(root, folder, capability) };
+  });
 }
 
-const foldersThatMatch = (files: string[], pattern: RegExp): string[] => [
-  ...new Set(files.flatMap((path) => pattern.exec(path)?.[0] ?? [])),
-];
-
-export function openRepository(root: string, outgoing = whatIsCheckedOut(root)): Repository {
+export function openRepository(
+  root: string,
+  outgoing = whatIsCheckedOut(root),
+  settings = readSettings(root),
+): Repository {
   const files = listFiles(root);
-  const pieces = readPieces(root, files);
+  const pieces = readPieces({ root, files, settings });
   const packages = pieces
     .filter(({ folder }) => files.includes(`${folder}/package.json`))
     .map(({ folder }) => {
@@ -204,10 +214,11 @@ export function openRepository(root: string, outgoing = whatIsCheckedOut(root)):
     });
   return {
     root,
+    settings,
     files,
     pieces,
     packages,
-    capabilities: foldersThatMatch(files, capabilityFolder),
+    capabilities: [...new Set(files.flatMap((path) => capabilityOf(settings, path) ?? []))],
     outgoing,
   };
 }

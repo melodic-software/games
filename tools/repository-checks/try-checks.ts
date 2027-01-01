@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import test, { after, before } from "node:test";
 
@@ -16,8 +16,17 @@ import {
   readText,
 } from "./repository.ts";
 import { askGit } from "./run.ts";
+import { foldersNamedIn, readSettings, settingsFile } from "./settings.ts";
 
 type Change = (root: string) => void | Promise<void>;
+
+/** Lays a repository out as this one, and holds it to the same. */
+export function useOwnSettings(root: string): void {
+  cpSync(join(house, settingsFile), join(root, settingsFile));
+  for (const folder of foldersNamedIn(readSettings(house))) {
+    mkdirSync(join(root, folder), { recursive: true });
+  }
+}
 
 /** Makes one good repository, and for each test a copy of it that is changed first. */
 export function tryChecks(
@@ -31,6 +40,9 @@ export function tryChecks(
     mkdirSync(good);
     askGit(good, "init", "--quiet");
     await makeGood(good);
+    if (!existsSync(join(good, settingsFile))) {
+      useOwnSettings(good);
+    }
     await generate(good);
     writeLockFile(good);
   });

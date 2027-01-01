@@ -7,6 +7,7 @@ import test, { after } from "node:test";
 import { generate } from "../generate.ts";
 import { house, openRepository } from "../repository.ts";
 import { askGit, run } from "../run.ts";
+import { useOwnSettings } from "../try-checks.ts";
 
 const check = "tools/repository-checks/commands/check.ts";
 const list = "tools/repository-checks/commands/list.ts";
@@ -16,6 +17,7 @@ const wrongRequest = 2;
 const empty = mkdtempSync(join(tmpdir(), "quiet-"));
 after(() => rmSync(empty, { recursive: true, force: true }));
 askGit(empty, "init", "--quiet");
+useOwnSettings(empty);
 await generate(empty);
 
 const say = (...words: string[]) => run(process.execPath, words, { cwd: house });

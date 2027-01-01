@@ -1,8 +1,8 @@
 import type { Report } from "../report.ts";
-import { isOthersCode, lineOf, matches, type Repository, readText } from "../repository.ts";
+import { type HeldFiles, lineOf, matches, readText } from "../repository.ts";
+import { homesOf, isFromOthers } from "../settings.ts";
 import { type Node, nameOf, nodesIn, type Place } from "../syntax-tree.ts";
 
-const productionFiles = ["{libraries,tools}/**/*.ts"];
 const testFiles = ["**/*.test.ts", "**/fixtures/**", "**/generated/**"];
 const watchers = new Set(["MutationObserver", "ResizeObserver", "IntersectionObserver"]);
 const functions = new Set(["FunctionDeclaration", "FunctionExpression", "ArrowFunctionExpression"]);
@@ -123,13 +123,11 @@ function missingTeardowns(path: string, text: string) {
   });
 }
 
-export function checkObservers(
-  repository: Pick<Repository, "root" | "files">,
-  report: Report,
-): void {
-  const { files, root } = repository;
+export function checkObservers({ files, root, settings }: HeldFiles, report: Report): void {
+  const productionFiles = homesOf(settings).map((home) => `${home}/**/*.ts`);
   const production = files.filter(
-    (path) => matches(path, productionFiles) && !matches(path, testFiles) && !isOthersCode(path),
+    (path) =>
+      matches(path, productionFiles) && !matches(path, testFiles) && !isFromOthers(settings, path),
   );
   for (const path of production) {
     const text = readText(root, path);

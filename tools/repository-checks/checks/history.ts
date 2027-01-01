@@ -1,4 +1,3 @@
-import layout from "../layout.json" with { type: "json" };
 import { howToTakeOutOfHistory, notPushed, placeInHistory } from "../outgoing-commits.ts";
 import type { Report } from "../report.ts";
 import type { Repository } from "../repository.ts";
@@ -29,7 +28,7 @@ export function checkHistory(repository: Repository, report: Report): void {
 
 function whatIsWrong(repository: Repository, file: OldFile): string | undefined {
   const { path, id, megabytes } = file;
-  const limit = layout.largestFileMegabytes;
+  const limit = repository.settings.largestFileMegabytes;
   if (megabytes > limit) {
     return `is ${megabytes.toFixed(1)} MB, and the limit is ${limit} MB`;
   }

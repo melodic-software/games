@@ -6,12 +6,14 @@ import type { Report } from "../report.ts";
 import {
   filesIn,
   lineOf,
+  matches,
   type Package,
   type Repository,
   readJson,
   readText,
   scope,
 } from "../repository.ts";
+import { homesOf } from "../settings.ts";
 
 const kinds = ["dependencies", "devDependencies", "peerDependencies", "optionalDependencies"];
 const runOnInstall = ["preinstall", "install", "postinstall", "prepare"];
@@ -60,8 +62,9 @@ const askedBy = ({ manifest }: Package): Map<string, string> =>
 
 function workspacePackageNames(repository: Repository): ReadonlySet<string> {
   const names = new Set(repository.packages.map((pkg) => pkg.name));
+  const manifests = repository.settings.otherPackages.map((pattern) => `${pattern}/package.json`);
   for (const file of repository.files) {
-    if (/^packages\/[^/]+\/package\.json$/.test(file)) {
+    if (matches(file, manifests)) {
       const manifest = readJson(repository.root, file) as { readonly name?: unknown };
       if (typeof manifest.name === "string") {
         names.add(manifest.name);
@@ -74,11 +77,12 @@ function workspacePackageNames(repository: Repository): ReadonlySet<string> {
 function checkAsked(repository: Repository, one: Package, report: Report): void {
   const path = `${one.folder}/package.json`;
   const knownPackages = workspacePackageNames(repository);
+  const homes = homesOf(repository.settings).map((home) => `${home}/`);
   for (const [name, version] of askedBy(one)) {
     if (!knownPackages.has(name) && name.startsWith(scope) && !version.startsWith("https://")) {
       report.refuse(
         path,
-        `asks for ${name}, which is no tool in libraries/ or tools/. npm would look for a stranger's package of that name`,
+        `asks for ${name}, which is no tool in ${homes.join(" or ")}. npm would look for a stranger's package of that name`,
         "Correct the name",
       );
     }

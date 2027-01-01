@@ -5,13 +5,13 @@ import { isCode, linksBetween } from "../imports.ts";
 import type { Report } from "../report.ts";
 import {
   filesIn,
-  isOthersCode,
   matches,
   type Piece,
   type Repository,
   readText,
   testFiles,
 } from "../repository.ts";
+import { isFromOthers } from "../settings.ts";
 
 const usesPage =
   /\b(?:textContent|innerHTML|innerText|createElement|querySelector|getElementById|HTML\w*Element)\b/;
@@ -37,7 +37,7 @@ export function checkWords(repository: Repository, report: Report): void {
 
 function looseWords(repository: Repository, { folder, host }: Piece) {
   const files = filesIn(repository, folder).filter(
-    (path) => !matches(path, notShown) && !isOthersCode(path),
+    (path) => !matches(path, notShown) && !isFromOthers(repository.settings, path),
   );
   const code = files.filter(isCode);
   const read = (path: string): string => readText(repository.root, path);

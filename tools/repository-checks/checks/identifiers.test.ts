@@ -5,6 +5,8 @@ import { join } from "node:path";
 import test, { after } from "node:test";
 
 import { Report } from "../report.ts";
+import { house } from "../repository.ts";
+import { readSettings } from "../settings.ts";
 import { checkNamesInCode } from "./identifiers.ts";
 
 const root = mkdtempSync(join(tmpdir(), "names-"));
@@ -24,19 +26,19 @@ const information = 1;
 `,
 );
 
-function namesRefused(options?: Parameters<typeof checkNamesInCode>[2]): string[] {
+function namesRefused(roleSuffixesBannedInNames: readonly string[]): string[] {
+  const settings = { ...readSettings(house), roleSuffixesBannedInNames };
   const report = new Report();
-  checkNamesInCode({ root, files: [path] }, report, options);
+  checkNamesInCode({ root, files: [path], settings }, report);
   return report.problems.map(({ what }) => /calls something (\w+)/.exec(what)?.[1] ?? what);
 }
 
-test("role suffixes are ignored by default", () => {
-  assert.deepEqual(namesRefused(), []);
-  assert.deepEqual(namesRefused({ banRoleSuffixes: false }), []);
+test("role suffixes are ignored where the settings ban none", () => {
+  assert.deepEqual(namesRefused([]), []);
 });
 
-test("role suffixes are refused when asked for, only at the end of a name", () => {
-  assert.deepEqual(namesRefused({ banRoleSuffixes: true }), [
+test("role suffixes that the settings ban are refused, only at the end of a name", () => {
+  assert.deepEqual(namesRefused(readSettings(house).roleSuffixesBannedInNames), [
     "TaskManager",
     "UserInfo",
     "RowData",

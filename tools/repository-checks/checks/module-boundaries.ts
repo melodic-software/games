@@ -1,4 +1,4 @@
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 
 import type { Report } from "../report.ts";
 import {
@@ -9,17 +9,15 @@ import {
   scope,
   textFilesIn,
 } from "../repository.ts";
-
-const shareThroughLibrary =
-  "Move the part both need to libraries/ and import it by its package name";
+import { homesOf, partOf, type Settings } from "../settings.ts";
 
 /** Libraries and tools stay apart: they meet only by the names of their packages. */
 export function checkBorrowing(repository: Repository, report: Report): void {
   for (const owner of repository.pieces) {
     const paths = textFilesIn(repository, owner.folder);
-    for (const path of paths.filter((one) => !isOfFormats(one))) {
+    for (const path of paths.filter((one) => !isOfFormats(owner.capability, one))) {
       const text = readText(repository.root, path);
-      checkPaths({ owner, path, text }, report);
+      checkPaths(repository.settings, { owner, path, text }, report);
       checkCardsAskForPackages(repository, { owner, path, text }, report);
     }
   }
@@ -54,7 +52,7 @@ function checkCardsAskForPackages(
   }
 }
 
-function checkPaths(file: File, report: Report): void {
+function checkPaths(settings: Settings, file: File, report: Report): void {
   const { owner, path, text } = file;
   for (const [, target = ""] of text.matchAll(/["'`(:=\s]((?:\.\/)?\.\.\/[^"'`)\s,]*)/g)) {
     const reached = join(dirname(path), target);
@@ -63,14 +61,14 @@ function checkPaths(file: File, report: Report): void {
       reached.endsWith(".schema.json") ||
       reached.startsWith(join(dirname(owner.folder), "schemas"));
     if (!allowed) {
-      report.refuse(path, `reaches outside its own folder: ${target}`, instead(reached));
+      report.refuse(path, `reaches outside its own folder: ${target}`, instead(settings, reached));
     }
   }
 }
 
-function instead(reached: string): string {
-  const [, part] = /^(?:libraries|tools)\/([^/]+)/.exec(reached) ?? [];
+function instead(settings: Settings, reached: string): string {
+  const part = partOf(settings, reached);
   return part
-    ? `Ask for the tool by its name in package.json, such as "${scope}${part}": "*"`
-    : shareThroughLibrary;
+    ? `Ask for the tool by its name in package.json, such as "${scope}${basename(part)}": "*"`
+    : `Move the part both need to ${homesOf(settings)[0]}/ and import it by its package name`;
 }

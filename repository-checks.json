@@ -1,16 +1,8 @@
 {
-  "rootFolders": [
-    ".github",
-    ".lefthook",
-    "docs",
-    "libraries",
-    "packages",
-    "scripts",
-    "servers",
-    "tools"
-  ],
-
-  "foldersOfPackages": ["browser", "commands", "core", "node"],
+  "$schema": "./tools/repository-checks/schemas/settings.schema.json",
+  "parts": ["libraries/*", "tools/*"],
+  "otherPackages": ["packages/*"],
+  "rootFolders": [".github", ".lefthook", "docs", "scripts", "servers"],
   "rootFiles": [
     ".*",
     "*.{json,jsonc,toml,yaml,yml}",
@@ -18,6 +10,8 @@
     "{CHANGELOG,CODE_OF_CONDUCT,CONTRIBUTING,REVIEW,SECURITY}.md",
     "{LICENSE,NOTICE}*"
   ],
+  "foldersOfPackages": ["browser", "commands", "core", "node"],
+  "circlesIncludeDevDependencies": true,
   "wordsBannedInNames": [
     "and",
     "common",
@@ -30,6 +24,6 @@
     "utils"
   ],
   "roleSuffixesBannedInNames": ["coordinator", "data", "info", "manager", "object", "processor"],
-  "largestFileMegabytes": 10,
-  "foldersForCodeOthersWrote": ["vendor"]
+  "foldersForCodeOthersWrote": ["vendor"],
+  "largestFileMegabytes": 10
 }

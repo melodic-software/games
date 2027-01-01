@@ -4,7 +4,6 @@ import { text } from "node:stream/consumers";
 
 import { checkTypes } from "../check-types.ts";
 import { checkDeadCode } from "../checks/dead-code.ts";
-import { checkPorts } from "../checks/ports.ts";
 import { exitCodes, readCommandLine } from "../command-line.ts";
 import { inspect } from "../inspect.ts";
 import { mostWorkers, testTools } from "../open-projects/open-projects.ts";
@@ -13,6 +12,7 @@ import { hiderFor } from "../private-words.ts";
 import { Report } from "../report.ts";
 import { house } from "../repository.ts";
 import { isHookInstalled, millisecondsPerSecond, runBeside } from "../run.ts";
+import { readSettings, runs, type Settings, WrongSettings } from "../settings.ts";
 
 const help = `Looks at every file, checks types and runs every test.
 
@@ -23,7 +23,7 @@ const help = `Looks at every file, checks types and runs every test.
   npm run check -- --only servers                  only checks types, and builds and tests the servers
   npm run check -- --tool-shard 1/2                runs one shard of shared tool/library tests: a
                                                    share of each large one, and some small ones whole
-  npm run check -- --root <folder>                 checks another folder with this layout, as the tests do
+  npm run check -- --root <folder>                 checks another folder by its own repository-checks.json
   npm run check -- --files-only --before-commit    for the commit hook
   npm run check -- --files-only --before-push      for the hook: Git tells it which branches will be pushed
 `;
@@ -115,13 +115,25 @@ function namePlainGaps(): void {
   }
 }
 
+function requireSettings(): Settings {
+  try {
+    return readSettings(root);
+  } catch (error) {
+    if (!(error instanceof WrongSettings)) {
+      throw error;
+    }
+    process.stderr.write(`${hide(error.message)}\n`);
+    process.exit(exitCodes.wrongRequest);
+  }
+}
+
+const settings = requireSettings();
 const told = values["before-push"] ? await text(process.stdin) : "";
 const outgoing = told ? readPush(told) : whatIsCheckedOut(root);
-const deadCode = checkDeadCode({ root }, report, { enabled: root === house });
-const repository = await inspect(root, report, outgoing);
+const deadCode = checkDeadCode({ root }, report, { enabled: runs(settings, "dead-code") });
+const repository = await inspect(root, report, outgoing, settings);
 if (repository) {
   namePlainGaps();
-  checkPorts(repository, report);
   say(`${repository.files.length} files looked at`);
 } else {
   report.cannotCheck(

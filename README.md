@@ -16,6 +16,8 @@ The third command fetches the [shared files](https://github.com/melodic-software
 
 Unrunnable checks are printed as `NOT CHECKED`.
 
+[`repository-checks.json`](repository-checks.json) says which folders hold parts, which checks run, and their limits. Its schema explains each setting.
+
 ## History of the MCP servers
 
 `servers/`, `packages/` and `scripts/` came from [mcp-servers](https://github.com/melodic-software/mcp-servers) at commit `605d3c8`. Use `git log` and `git blame` in a clone of that repository for earlier history.

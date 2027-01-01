@@ -523,7 +523,7 @@ test("the real command ends with an error when it refuses something", async () =
   assert.equal(run("node", command, { cwd: house }).status, 0);
   put(root, "brief.txt", "Call Ada");
   const { status, output } = run("node", command, { cwd: house });
-  assert.match(output, /NOT CHECKED\n {2}What the other checks would find/);
+  assert.match(output, /NOT CHECKED\n[\s\S]*^ {2}What the other checks would find/m);
   assert.match(output, /REFUSED: 1 to correct/);
   assert.equal(status, 1);
 });

@@ -11,6 +11,7 @@ import {
   type Repository,
   readCapability,
 } from "../repository.ts";
+import { isInHome } from "../settings.ts";
 import { linkPackages } from "./link-packages.ts";
 import { keepTimes, longestFirst, readTimes } from "./measured-times.ts";
 import { tryCommand } from "./try-command.ts";
@@ -19,9 +20,6 @@ export interface ToolShard {
   readonly index: number;
   readonly total: number;
 }
-
-/** What a clean copy holds, so a change here can break the tests of any part. */
-export const foldersInEveryCopy = ["libraries", "tools"];
 
 /** One part of the pieces, by the names of their folders. All parts together are all pieces. */
 export const piecesOfShard = <Tested extends Pick<Piece, "folder">>(
@@ -54,11 +52,9 @@ async function inCleanCopy<Result>(
   }
 }
 
-function copyFiles({ root, files }: Repository, copy: string): void {
-  const wanted = files.filter(
-    (path) =>
-      !path.includes("/") || foldersInEveryCopy.some((copied) => path.startsWith(`${copied}/`)),
-  );
+/** A change in any of these files can break the tests of any part. */
+function copyFiles({ root, files, settings }: Repository, copy: string): void {
+  const wanted = files.filter((path) => !path.includes("/") || isInHome(settings, path));
   for (const path of wanted) {
     cpSync(join(root, path), join(copy, path), { recursive: true });
   }
@@ -66,7 +62,7 @@ function copyFiles({ root, files }: Repository, copy: string): void {
 
 const testFilesIn = (repository: Repository, folder: string): string[] =>
   filesIn(repository, folder).filter((path) =>
-    matches(path, ["{libraries,tools}/**/*.test.{cjs,mjs,js,cts,mts,ts}"]),
+    matches(path, ["**/*.test.{cjs,mjs,js,cts,mts,ts}"]),
   );
 
 function isDivisible(

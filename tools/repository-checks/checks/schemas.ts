@@ -4,14 +4,10 @@ import { pathToFileURL } from "node:url";
 import { Ajv2020, type ErrorObject } from "ajv/dist/2020.js";
 
 import type { Report } from "../report.ts";
-import { house, matches, readJson } from "../repository.ts";
+import { folderOfTheChecks, type HeldFiles, house, matches, readJson } from "../repository.ts";
+import { isInHome } from "../settings.ts";
 
-const formats = [
-  {
-    files: ["{libraries,tools}/*/module.json"],
-    schema: "tools/repository-checks/schemas/module.schema.json",
-  },
-];
+const schemaOfModules = `${folderOfTheChecks}/schemas/module.schema.json`;
 
 function explain(error: ErrorObject): string {
   const place = error.instancePath === "" ? "It" : `"${error.instancePath.slice(1)}"`;
@@ -86,26 +82,27 @@ function checkFormatName(root: string, schema: string, report: Report): void {
 }
 
 /** Runs before the repository is read, because every other check trusts these files. */
-export function checkFormats(files: string[], root: string, report: Report): void {
+export function checkFormats(held: HeldFiles, report: Report): void {
+  const { files, root, settings } = held;
   const readable = files
-    .filter((path) => /^(libraries|tools)\/.*\.json$/.test(path))
+    .filter((path) => path.endsWith(".json") && isInHome(settings, path))
     .filter((path) => parses(root, report, path));
   const ajv = new Ajv2020({ allErrors: true, verbose: true, strict: false });
   const place = { ajv, root };
-  for (const { files: patterns, schema: name } of formats) {
-    const schema = readJson(house, name);
-    for (const path of readable.filter((file) => matches(file, patterns))) {
-      refuseMisfits(place, { path, schema, name }, report);
-    }
+  const schema = readJson(house, schemaOfModules);
+  const modules = settings.parts.map((part) => `${part}/module.json`);
+  for (const path of readable.filter((file) => matches(file, modules))) {
+    refuseMisfits(place, { path, schema, name: schemaOfModules }, report);
   }
-  checkContracts(place, readable, report);
+  checkContracts(place, { ...held, files: readable }, report);
 }
 
-function checkContracts(place: Place, files: string[], report: Report): void {
+function checkContracts(place: Place, { files, settings }: HeldFiles, report: Report): void {
   const { ajv, root } = place;
   const address = (path: string): string => pathToFileURL(join(root, path)).href;
-  const schemas = files.filter((path) =>
-    matches(path, ["{libraries,tools}/!(repository-checks)/schemas/*.schema.json"]),
+  const contracts = settings.parts.map((part) => `${part}/schemas/*.schema.json`);
+  const schemas = files.filter(
+    (path) => matches(path, contracts) && !path.startsWith(`${folderOfTheChecks}/`),
   );
   for (const path of schemas) {
     ajv.addSchema({ ...readJson(root, path), $id: address(path) });

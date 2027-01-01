@@ -1,7 +1,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import layout from "../layout.json" with { type: "json" };
 import forbidden from "../never-publish.json" with { type: "json" };
 import type { Report } from "../report.ts";
 import { filesIn, isBinary, matches, type Repository } from "../repository.ts";
@@ -126,7 +125,9 @@ function whatIsHidden({ files }: Repository, path: string, content: string): Rea
 
 /** Code that somebody else wrote needs its license as much as a picture does. */
 function checkOthersCode(repository: Repository, report: Report): void {
-  const inside = new RegExp(`^(.*/(?:${layout.foldersForCodeOthersWrote.join("|")}))/([^/]+)`);
+  const inside = new RegExp(
+    `^(.*/(?:${repository.settings.foldersForCodeOthersWrote.join("|")}))/([^/]+)`,
+  );
   for (const { folder } of repository.pieces) {
     const files = filesIn(repository, folder);
     const licenses = files.filter((path) => /\/(licen[cs]e|copying)[^/]*$/i.test(path));

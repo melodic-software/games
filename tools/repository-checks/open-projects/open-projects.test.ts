@@ -7,9 +7,10 @@ import { checkTypes } from "../check-types.ts";
 import { Report } from "../report.ts";
 import { house, openRepository } from "../repository.ts";
 import { askGit } from "../run.ts";
-import { addLibraryWithPicture, merge, put } from "../try-checks.ts";
+import { homesOf, readSettings } from "../settings.ts";
+import { addLibraryWithPicture, merge, put, useOwnSettings } from "../try-checks.ts";
 import { readTimes } from "./measured-times.ts";
-import { foldersInEveryCopy, piecesOfShard, testTools } from "./open-projects.ts";
+import { piecesOfShard, testTools } from "./open-projects.ts";
 
 mkdirSync(join(house, ".work"), { recursive: true });
 
@@ -22,6 +23,7 @@ async function testAfter(
   const root = mkdtempSync(join(house, ".work", "open-test-"));
   try {
     askGit(root, "init", "--quiet");
+    useOwnSettings(root);
     put(root, "tsconfig.json", {
       extends: join(house, "tsconfig.json"),
       compilerOptions: { typeRoots: [join(house, "node_modules/@types")] },
@@ -223,6 +225,7 @@ test("each shard runs a share of the test files of a large part, and each file r
   const root = mkdtempSync(join(house, ".work", "open-test-"));
   try {
     askGit(root, "init", "--quiet");
+    useOwnSettings(root);
     const test = ["node", "--test"];
     const ran = join(root, "ran");
     const tests: string[] = [];
@@ -281,7 +284,7 @@ function pathsOfFilter(name: string): string[] {
 
 test("a change in anything that a clean copy holds tests the parts again", () => {
   const paths = pathsOfFilter("code");
-  for (const folder of foldersInEveryCopy) {
+  for (const folder of homesOf(readSettings(house))) {
     assert.ok(paths.includes(`${folder}/**`), `${folder}/** is not in: ${paths.join(" ")}`);
   }
 });

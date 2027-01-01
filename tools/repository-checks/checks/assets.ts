@@ -3,7 +3,6 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 import { extname, join } from "node:path";
 
 import records from "../asset-policy.json" with { type: "json" };
-import layout from "../layout.json" with { type: "json" };
 import type { Report } from "../report.ts";
 import { isText, type Repository, readText } from "../repository.ts";
 
@@ -70,8 +69,8 @@ export function checkAssets(repository: Repository, report: Report): void {
   }
 }
 
-function checkSize({ root }: Repository, path: string, report: Report): void {
-  const limit = layout.largestFileMegabytes;
+function checkSize({ root, settings }: Repository, path: string, report: Report): void {
+  const limit = settings.largestFileMegabytes;
   const size = statSync(join(root, path)).size / megabyte;
   if (size > limit) {
     report.refuse(

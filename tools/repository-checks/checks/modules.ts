@@ -81,7 +81,9 @@ function checkPiece(
   const hasContract = filesIn(repository, `${capability}/schemas`).length > 0;
   const readsContract = filesIn(repository, folder).some(
     (path) =>
-      !isOfFormats(path) && isText(root, path) && readText(root, path).includes("../schemas/"),
+      !isOfFormats(capability, path) &&
+      isText(root, path) &&
+      readText(root, path).includes("../schemas/"),
   );
   if (hasContract && !readsContract) {
     report.refuse(
