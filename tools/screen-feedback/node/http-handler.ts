@@ -7,10 +7,12 @@ import { bundle, type Kind } from "./bundle.ts";
 import { startProcess } from "./call-process.ts";
 import { findStore, makeStore, type Store } from "./find-store.ts";
 
+export const scriptOfTool = "/screen-feedback/tool.js";
+
 /**
  * Brings the tool to the pages of a server on this computer, in whichever browser the person uses. Give
- * them to forVite() or serveLocally(), and load /screen-feedback/tool.js with a script tag. The
- * session is that of the working copy, so an agent there hears what is said.
+ * them to serveLocally(), and load /screen-feedback/tool.js with a script tag. For Vite there is
+ * vite-plugin.ts. The session is that of the working copy, so an agent there hears what is said.
  */
 export function screenFeedback(folder: string): Answers {
   const store = findStore(folder);
@@ -35,7 +37,7 @@ export function screenFeedback(folder: string): Answers {
     return new Response(await script, { headers: { "content-type": "text/javascript" } });
   }
   return {
-    "GET /screen-feedback/tool.js": () => scriptOf("served.ts"),
+    [`GET ${scriptOfTool}`]: () => scriptOf("served.ts"),
     "GET /screen-feedback/screenshot.js": () =>
       scriptOf("picture/page-picture.ts", { isModule: true }),
     "SOCKET /screen-feedback/session": reach,

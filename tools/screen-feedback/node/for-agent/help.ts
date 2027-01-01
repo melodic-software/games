@@ -8,6 +8,7 @@ import { allowedBy, allRules } from "../../core/settings.ts";
 import { allowedPlaces } from "../../core/window-placements.ts";
 import { folderInRepository, folderOfUser } from "../settings-files.ts";
 import { commandsWith } from "../slices.ts";
+import { waysIntoPage } from "./ways-into-a-page.ts";
 
 function linesOfSettings(slices: readonly Slice[]): string {
   const inUse = settingsInUse(slices);
@@ -95,6 +96,8 @@ ${[...commandsWith(slices).values()].map(({ help }) => help).join("\n")}
       for it that are not sent, or you have not read all.
   screen-feedback close
       Ends the session and its window. What was said stays.
+
+${waysIntoPage}
 
 The usual order: open, listen, ack, reply c1 in-progress "Reading the styles", change the page,
 reply c1 done, listen again. The person sees each step, and after ${patienceMinutes} minutes without one that you
