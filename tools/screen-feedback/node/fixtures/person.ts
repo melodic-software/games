@@ -251,8 +251,8 @@ export async function personAt(page: Page, looksAt: Page | Frame = page): Promis
       settles(`No ${words}`, (tool, unwanted) => !tool.words().includes(unwanted), words),
     async press(name) {
       await person.seesKey(name);
-      const middle = (): Promise<Point> =>
-        ask((tool, wanted) => tool.middleOf(tool.key(wanted)), name);
+      const middle = async (): Promise<Point> =>
+        await ask((tool, wanted) => tool.middleOf(tool.key(wanted)), name);
       await beNoDoubleTap(name, await middle());
       const { x, y } = await middle();
       await page.mouse.click(x, y);
