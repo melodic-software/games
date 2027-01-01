@@ -415,6 +415,20 @@ test("The tooltip went when the finger left a field that was in use.", inBrowser
   assert.ok(await page.locator("#field").evaluate((field) => field.matches(":focus")));
 });
 
+test("what comes under a mouse that rests opens no tooltip", inBrowser, async (t) => {
+  const page = await openWithMouse(t);
+  await moveTo(page, nowhere);
+  await page.locator("#save").evaluate((control, { x, y }) => {
+    control.style.left = `${x - 20}px`;
+    control.style.top = `${y - 20}px`;
+  }, nowhere);
+  await page.screenshot();
+  await page.clock.runFor(longAfter);
+  assert.equal(await isOpen(page), false);
+  await restOn(page, { x: nowhere.x + 1, y: nowhere.y });
+  assert.deepEqual(await seenIn(page), [howItSaves]);
+});
+
 test("a mouse can go onto the tooltip and read on", inBrowser, async (t) => {
   const page = await openWithMouse(t);
   await moveTo(page, save);

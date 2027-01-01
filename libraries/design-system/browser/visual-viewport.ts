@@ -38,7 +38,7 @@ export function endsAboveKeyboard(layer: HTMLElement): () => void {
   }
   const place = (): void => {
     const covered = isWhole(seen.scale) ? innerHeight - seen.height - seen.offsetTop : 0;
-    layer.style.bottom = covered > 0 ? `${covered}px` : "";
+    layer.style.setProperty("--screen-inset", covered > 0 ? `0 0 ${covered}px` : null);
   };
   seen.addEventListener("resize", place);
   seen.addEventListener("scroll", place);

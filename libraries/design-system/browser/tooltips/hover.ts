@@ -48,7 +48,7 @@ export function followMouse({ root, tooltip, signal }: Hover) {
   }
   function hear(
     node: EventTarget,
-    kind: "pointerover" | "pointerleave" | "pointerdown",
+    kind: "pointermove" | "pointerleave" | "pointerdown",
     act: (event: PointerEvent) => void,
   ): void {
     const actForMouse = (event: Event): void => {
@@ -58,7 +58,7 @@ export function followMouse({ root, tooltip, signal }: Hover) {
     };
     node.addEventListener(kind, actForMouse, { signal, capture: kind === "pointerdown" });
   }
-  hear(root, "pointerover", ({ target }) => moveTo(target instanceof Element ? target : undefined));
+  hear(root, "pointermove", ({ target }) => moveTo(target instanceof Element ? target : undefined));
   for (const edge of [root.host, root]) {
     hear(edge, "pointerleave", () => moveTo(undefined));
   }
