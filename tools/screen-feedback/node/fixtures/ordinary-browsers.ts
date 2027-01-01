@@ -28,10 +28,12 @@ const isInstalled: Readonly<Record<Kind, boolean>> = {
   firefox: existsSync(firefox.executablePath()),
   webkit: existsSync(webkit.executablePath()),
 };
-export const kinds = Object.keys(start) as Kind[];
+const { CI, ONLY_BROWSER } = process.env;
+export const kinds = (Object.keys(start) as Kind[]).filter(
+  (kind) => ONLY_BROWSER === undefined || kind === ONLY_BROWSER,
+);
 export const whyNot = (kind: Kind): string | false => {
-  const { CI, NEEDS_ALL_BROWSERS } = process.env;
-  if (NEEDS_ALL_BROWSERS !== undefined) {
+  if (ONLY_BROWSER !== undefined) {
     return false;
   }
   if (CI !== undefined) {
