@@ -22,7 +22,11 @@ const label = /^[a-z](?:[a-z\d-]{0,61}[a-z\d])?$/;
 
 const codeOf = (error: unknown): string | undefined => (error as NodeJS.ErrnoException).code;
 
-async function listen(given: Given, port: number, host: string) {
+interface Listening extends AsyncDisposable {
+  readonly port: number;
+}
+
+async function listen(given: Given, port: number, host: string): Promise<Listening> {
   const open = new Set<ServerResponse>();
   const server = createServer((request, response) => {
     open.add(response);
@@ -51,16 +55,21 @@ function ignoreMissingHost(error: unknown): null {
   throw error;
 }
 
-async function listenEverywhere(given: Given, port: number) {
+async function listenEverywhere(given: Given, port: number): Promise<Listening> {
   await using starting = new AsyncDisposableStack();
-  const { port: taken } = starting.use(await listen(given, port, ipv4));
-  if (given.name) {
-    starting.use(await listen(given, taken, ipv6).catch(ignoreMissingHost));
-  }
-  return { port: taken, running: starting.move() };
+  const first = starting.use(await listen(given, port, ipv4));
+  const second = given.name ? await listen(given, first.port, ipv6).catch(ignoreMissingHost) : null;
+  const servers = second ? [first, second] : [first];
+  starting.move();
+  return {
+    port: first.port,
+    async [Symbol.asyncDispose]() {
+      await Promise.all(servers.map((server) => server[Symbol.asyncDispose]()));
+    },
+  };
 }
 
-async function listenSomewhere(given: Given, port: number, attempts: number) {
+async function listenSomewhere(given: Given, port: number, attempts: number): Promise<Listening> {
   try {
     return await listenEverywhere(given, port);
   } catch (error) {
@@ -83,9 +92,9 @@ export async function serveLocally({
   if (name !== undefined && !label.test(name)) {
     throw new RangeError(words.badAddress.replace("{name}", name));
   }
-  const { port: taken, running } = await listenSomewhere(given, port, freePortAttempts);
+  const running = await listenSomewhere(given, port, freePortAttempts);
   return {
-    address: `http://${name ? `${name}.localhost` : ipv4}:${taken}/`,
-    [Symbol.asyncDispose]: () => running.disposeAsync(),
+    address: `http://${name ? `${name}.localhost` : ipv4}:${running.port}/`,
+    [Symbol.asyncDispose]: () => running[Symbol.asyncDispose](),
   };
 }

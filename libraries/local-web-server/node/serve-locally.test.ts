@@ -201,7 +201,7 @@ describe("beginning and end", withNetwork, () => {
       ({ code }) => code,
     );
     other.close();
-    if (reason === "EADDRNOTAVAIL") {
+    if (reason === "EADDRNOTAVAIL" || reason === "EAFNOSUPPORT") {
       context.skip("This computer has no [::1]");
       return;
     }
@@ -228,6 +228,28 @@ describe("beginning and end", withNetwork, () => {
     const { address } = await serve({ "GET /": () => "ours" }, { name: "kites" });
     assert.notEqual(new URL(address).port, String(port));
     assert.equal((await ask(address, "/")).text, '"ours"');
+  });
+
+  test("A page that was ending at [::1] still answered at 127.0.0.1.", async (context) => {
+    const { news } = openNews({ start: (news) => news.enqueue(Buffer.from("data: first\n\n")) });
+    const server = await serveLocally({
+      port: 0,
+      name: "kites",
+      answers: {
+        "GET /news": () => new Response(news, { headers: { "content-type": "text/event-stream" } }),
+        "GET /": () => "ours",
+      },
+    });
+    const { port } = new URL(server.address);
+    const open = await fetch(`http://[::1]:${port}/news`).catch(() => undefined);
+    const ended = server[Symbol.asyncDispose]();
+    if (!open) {
+      context.skip("This computer has no [::1]");
+      return ended;
+    }
+    await assert.rejects(fetch(`http://127.0.0.1:${port}/`));
+    await open.body?.cancel();
+    return ended;
   });
 
   test("only a word can be the name of a page", async () => {
