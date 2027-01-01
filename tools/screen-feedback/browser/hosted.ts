@@ -1,0 +1,33 @@
+import { attachFrom } from "./deliveries/attach.ts";
+import { intake } from "./deliveries/intake.ts";
+import { cameraAt } from "./picture/load-picture.ts";
+import type { Opening } from "./second-tap.ts";
+import { partedIn } from "./storage/on-the-way.ts";
+import { storageNameOf } from "./storage/what-waits.ts";
+import type { WasPassword } from "./surface/private.ts";
+import type { Tag } from "./tag.ts";
+import { openWithDelivery } from "./with-delivery.ts";
+
+interface Wish {
+  readonly isPointing: boolean;
+  readonly isAsked: boolean;
+  readonly opening?: Opening;
+  readonly shown: () => void;
+  readonly url: string;
+  readonly wasPassword: WasPassword;
+}
+declare const PICTURE: string;
+
+export function openHosted({ intake: given, ...tag }: Tag, { url, ...wish }: Wish): void {
+  const storageName = storageNameOf(given);
+  openWithDelivery(
+    {
+      ...tag,
+      destination:
+        given.kind === "issue" ? `${given.repository} #${given.issueNumber}` : given.repository,
+      delivery: (readFile) =>
+        intake(given, { attach: attachFrom(readFile), parted: partedIn(storageName) }),
+    },
+    { ...wish, storageName, loadCamera: cameraAt(new URL(PICTURE, url).href) },
+  );
+}

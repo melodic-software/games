@@ -1,0 +1,443 @@
+import { loadLetters, partStyles } from "@melodic-software/design-system";
+import type { FileLimits, PictureLimits } from "@melodic-software/message-composer";
+
+import type { MovedMark, Places, Push } from "../core/contracts.ts";
+import { type Details, detailsFor } from "../core/details.ts";
+import type { FramesAround } from "../core/frames.ts";
+import type { Comment } from "../core/generated/feedback-log.ts";
+import type { PageStyle } from "../core/page-colors.ts";
+import { knownComments } from "../core/query.ts";
+import { nothingRecent } from "../core/recent.ts";
+import type { Selectors } from "../core/selectors.ts";
+import { type SettingName, type Values, valuesAtStart } from "../core/settings.ts";
+import {
+  type Described,
+  type DocumentSession,
+  type LeftBehind,
+  nameOfTool,
+  type ToolInPage,
+} from "../core/wire.ts";
+import type { AdapterHere } from "./adapters/hear-adapter.ts";
+import { openDesk } from "./desk/desk.ts";
+import { bytesOf, openHost } from "./desk/host.ts";
+import { keepFocus } from "./desk/keep-focus.ts";
+import { openKeys } from "./desk/keys.ts";
+import { openPictures } from "./desk/pictures.ts";
+import { openTheme } from "./desk/theme.ts";
+import { buildWall, isStanding, openDoor } from "./desk/wall.ts";
+import { type Known, knownAfter, knownFrom } from "./known.ts";
+import { latestOnly } from "./latest-only.ts";
+import { calloutsOf, frameOfEditor, frameTo, marksIn, placesOfCallouts } from "./marks-here.ts";
+import { noOwnThings, type OwnThings, openOwnThings } from "./own-things.ts";
+import type { PictureWanted } from "./picture/page-picture.ts";
+import { ignoreSecondTap, type Opening } from "./second-tap.ts";
+import type { CalloutsOnPage, Slice, View } from "./slice.ts";
+import { watchActions } from "./surface/actions.ts";
+import { browserNow } from "./surface/browser-now.ts";
+import { describeDrawing, describeFrame, elementAt } from "./surface/describe.ts";
+import { markLayer } from "./surface/draw-marks.ts";
+import { openHiding } from "./surface/hide.ts";
+import { lookAt } from "./surface/look-at.ts";
+import { openMotion } from "./surface/motion.ts";
+import { hearOtherPage } from "./surface/other-page.ts";
+import { passMark } from "./surface/pass-mark.ts";
+import { openPointer } from "./surface/pointer.ts";
+import { openFinder } from "./surface/resolve.ts";
+import { watchTyped } from "./surface/typed-now.ts";
+import { untilAll } from "./surface/until-all.ts";
+import { toolGroupKey, toolKey } from "./tool-key.ts";
+import { calloutSliceIn, panelSlicesIn, toolsIn } from "./tools-in.ts";
+
+export interface Around {
+  readonly isLate: boolean;
+  readonly connected: (isConnected: boolean) => void;
+  readonly framed: (scope: FramesAround) => void;
+}
+export interface SessionOfPage extends DocumentSession {
+  takePicture(wanted: Pick<PictureWanted, "root" | "withMarks">): Promise<Blob>;
+  readonly contentOf?: ToolInPage["contentOf"];
+  readonly readZoom?: () => Promise<number | undefined>;
+}
+export interface Ways {
+  session(around: Around): SessionOfPage;
+  readonly adapter: AdapterHere;
+  readonly slices: readonly Slice[];
+  readonly hasReplies: boolean;
+  readonly marksFrames: boolean;
+  readonly settingsOfNoUse: readonly SettingName[];
+  readonly version?: string;
+  readonly files: FileLimits | PictureLimits;
+  readonly pictureGaps?: string;
+  readonly takesOnePicture?: boolean;
+  readonly takesFocus?: boolean;
+  readonly shown?: () => void;
+  readonly opening?: Opening;
+}
+
+const look = {
+  name: "tool",
+  parts: [
+    ...partStyles,
+    new URL("./dock/dock.css", import.meta.url),
+    new URL("./file-view/file-view.css", import.meta.url),
+    new URL("./zones/zones.css", import.meta.url),
+  ],
+  own: new URL("./desk/desk.css", import.meta.url),
+} as const;
+const isOutermost = window === top;
+const begunIn = document;
+const isHere = (): boolean => document === begunIn;
+
+export function openFeedback(ways: Ways): void {
+  start(ways, (Reflect.get(globalThis, nameOfTool) as ToolInPage | undefined)?.leave());
+}
+function start(ways: Ways, before: LeftBehind | undefined): void {
+  const over = new AbortController();
+  try {
+    stand(ways, before, over);
+  } catch (error) {
+    if (!Reflect.has(globalThis, nameOfTool)) {
+      over.abort();
+      const describeThings: ToolInPage["describeThings"] = async (all) => all.map(() => null);
+      introduce({
+        leave: () => before,
+        describeFrame,
+        elementAt,
+        describeThings,
+        isHere,
+        contentOf: () => undefined,
+        typedNow: () => [],
+        ...openHiding(new AbortController().signal),
+      });
+    }
+    throw error;
+  }
+}
+const introduce = (value: ToolInPage): unknown =>
+  Object.defineProperty(globalThis, nameOfTool, { configurable: true, value });
+
+function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController): void {
+  const { signal } = over;
+  const hiding = openHiding(signal);
+  const door = openDoor();
+  const session = ways.session({ isLate: door.isLate, connected, framed });
+  const { adapter, marksFrames, settingsOfNoUse } = ways;
+  const tools = toolsIn(ways.slices);
+  const firstTool = tools[0].name;
+  const host = openHost(look, signal, removed);
+  let own: OwnThings = noOwnThings;
+  const nodeOfCallout: CalloutsOnPage["nodeOf"] = (id) => callouts?.nodeOf(id);
+  const finder = openFinder((source, selectors) => own.find(source, selectors), adapter.objects);
+  const passing = { host: host.host, finder, session };
+  const pictures = openPictures({
+    ...ways,
+    takePicture: (withMarks) => session.takePicture({ root: host.root, withMarks }),
+    isAutomatic: () => settingsNow().screenshots === "auto",
+    host: host.host,
+    details: detailsNow,
+    signal,
+  });
+  const desk = isOutermost
+    ? openDesk({
+        ...ways,
+        ...host,
+        slices: panelSlicesIn(ways.slices, { ofTool: toolKey, ofGroup: toolGroupKey }),
+        firstTool,
+        session,
+        pictures,
+        finder,
+        nodeOfCallout,
+        keptFocus: () => focus,
+      })
+    : undefined;
+  const callouts = desk && openCalloutsBeside(desk);
+  if (desk) {
+    own = openOwnThings({ root: host.root, callouts, unfold: desk.unfold });
+  }
+  const pointing = openPointer({
+    ...passing,
+    own,
+    things: adapter.objects,
+    tools,
+    marksFrames,
+    commentAt: (point) => marks.commentAt(point),
+    signal,
+  });
+  const marks = markLayer({
+    host: host.host,
+    finder,
+    tell(told) {
+      callouts?.heard(told);
+      session.passPlaces(told);
+    },
+    changed: ({ id, drawing }) => {
+      const mark = { target: { ...describeDrawing(drawing, host.host), id } };
+      passMark(passing, own.withCovered(mark, drawing.points), { isChange: true });
+    },
+    moved: isOutermost ? movedHere : latestOnly(passMoved),
+    frameMoved: session.passFrameMoved,
+    pageChanged: () => callouts?.changed(),
+    numbered: (numbers) => callouts?.numbered(numbers),
+    opened: session.openComment,
+  });
+  const holdMotion = openMotion(host.host, signal);
+  const typedNow = watchTyped(signal, session.tellTyped);
+  if (!settingsOfNoUse.includes("actions")) {
+    watchActions({ tell: session.tellAction, typedNow, frames: () => frames, signal });
+  }
+  let known: Known | undefined;
+  let view: View | undefined;
+  let places: Places = {};
+  let frames: FramesAround | undefined;
+  let zoom: number | undefined;
+  let isDisconnected = false;
+  let left = before;
+  let hasShown = false;
+  let areLettersThere = !isOutermost;
+  let theme: ReturnType<typeof openTheme> | undefined;
+  let style: PageStyle | undefined;
+
+  host.root.append(marks.handles.node);
+  const keys = openKeys({
+    root: host.root,
+    desk,
+    pointing,
+    handles: marks.handles,
+    view: () => view,
+    settings: () => settingsNow(),
+    firstTool,
+    useTool: session.useTool,
+    letFocusGo: () => focus.letGo(),
+  });
+  const letsGo = (event: Event): boolean => pointing.takes(event) || (desk?.letsGo(event) ?? false);
+  const { isLeaving } = buildWall({
+    ...host,
+    door,
+    ...keys,
+    takesPointer: pointing.takesPointer,
+    letsGo,
+    signal,
+  });
+  const focus = keepFocus({
+    root: host.root,
+    isLeaving,
+    isWriting: () => desk?.drafts.now() !== undefined,
+  });
+
+  const settingsNow = (): Values => view?.settings.now ?? valuesAtStart;
+  function detailsNow(joined: Comment | undefined): Details {
+    const recent = known?.sessionState.recent ?? nothingRecent;
+    const noUse = Object.fromEntries(settingsOfNoUse.map((name) => [name, false]));
+    const settings = { ...settingsNow(), ...noUse };
+    return detailsFor(joined, { settings, recent, browser: browserNow(zoom) });
+  }
+  function openCalloutsBeside({ panel, editor, mark, placeEditor }: ReturnType<typeof openDesk>) {
+    return calloutSliceIn(ways.slices)?.openCallouts({
+      host: host.host,
+      panel,
+      editor,
+      comment: ({ target, where }) =>
+        mark({
+          mark: { target },
+          gesture: { isJoining: false },
+          ...where,
+          path: lookAt({ target }, finder, host.host)?.path ?? "",
+          from: { x: 0, y: 0, scale: 1 },
+        }),
+      goTo: session.goTo,
+      moved: () =>
+        queueMicrotask(() => {
+          marks.placeAgain();
+          placeEditor();
+        }),
+    });
+  }
+  if (ways.opening) {
+    ignoreSecondTap(host.root, ways.opening, signal);
+  }
+  host.root.prepend(...pointing.nodes, marks.node, ...(callouts ? [callouts.node] : []));
+  function show(hasNewCallouts = false): void {
+    if (!known || !areLettersThere || signal.aborted) {
+      return;
+    }
+    const { sessionState, state } = known;
+    const isFirst = view === undefined;
+    const { tool: active, ...others } = sessionState;
+    const comments = knownComments({ state, ...others });
+    const shown = { ...others, state, comments, places, isDisconnected };
+    view = { ...shown, ...(active !== undefined && !isDisconnected && { tool: active }) };
+    const isWritingHere = desk?.drafts.now() !== undefined;
+    const isPaused = view.settings.now.pause && isBusy(view, isWritingHere);
+    adapter.pause(isPaused);
+    holdMotion(isPaused, isFirst);
+    theme?.set(view.settings.now);
+    pointing.show(view);
+    marks.node.classList.toggle("marking", view.tool !== undefined);
+    desk?.show(view);
+    if (isFirst) {
+      ways.shown?.();
+      desk?.resume(view, left);
+      if (ways.takesFocus && before === undefined) {
+        desk?.focus();
+      }
+    }
+    drawMarks(hasNewCallouts);
+    hasShown = true;
+  }
+  function drawMarks(hasNewCallouts = false): void {
+    if (view && (isOutermost || frames !== undefined)) {
+      const pointed = placesOfCallouts(view, frames);
+      callouts?.show(calloutsOf(view, frames), hasNewCallouts);
+      marks.show([...marksIn(frames, view), ...pointed], frameOfEditor(frames, view));
+    }
+  }
+  function movedHere(all: readonly MovedMark[]): void {
+    callouts?.moved(all);
+    for (const one of all) {
+      desk?.moved(one);
+    }
+  }
+  async function passMoved(all: readonly MovedMark[]): Promise<void> {
+    await Promise.all(all.map((one) => session.passMoved({ ...one, viewportWidth: innerWidth })));
+  }
+  function goTo(target: string): void {
+    void marks.goTo(target);
+    const targets = [...(view?.comments.values() ?? [])].flatMap(({ comment }) => comment.target);
+    const pointed = view ? calloutsOf(view, frames).map((one) => one.target[0]) : [];
+    const marked = [...targets, ...pointed].find(({ id }) => id === target);
+    const frame = marked && frameTo(marked, frames);
+    frame?.scrollIntoView({ block: "nearest", behavior: "instant" });
+  }
+  function connected(isConnected: boolean): void {
+    if (isConnected === isDisconnected) {
+      isDisconnected = !isConnected;
+      show();
+    }
+  }
+  function framed(scope: FramesAround): void {
+    frames = scope;
+    drawMarks();
+    passStyle();
+  }
+  function passStyle(): void {
+    const [frame, ...others] = frames ?? [];
+    if (style && frame && others.length === 0) {
+      session.passStyle({ frame, style });
+    }
+  }
+
+  function hear(push: Push): void {
+    switch (push.type) {
+      case "mark":
+        desk?.mark(push.made);
+        return;
+      case "moved":
+        movedHere([push.moved]);
+        return;
+      case "happened":
+        known &&= knownAfter(known, push);
+        return;
+      case "frame-moved":
+        marks.tellMovedAgain();
+        return;
+      case "go-to":
+        goTo(push.target);
+        return;
+      case "open-comment":
+        desk?.openThread(push.comment);
+        return;
+      case "style":
+        theme?.hearFrame(push.shown);
+        return;
+      case "session-state":
+        known = knownFrom(push.sessionState);
+        break;
+      case "places":
+        places = { ...places, ...push.places };
+        callouts?.heard(push.places);
+        break;
+      default:
+        known &&= knownAfter(known, push);
+    }
+    show(push.type === "event" && push.event.type === "callouts-replaced");
+  }
+
+  function describeThings(all: readonly Selectors[], patience: number): Promise<Described> {
+    return untilAll(() => {
+      finder.forgetWords();
+      return all.map((one) => finder.describe(one) ?? null);
+    }, patience);
+  }
+  function removed(): void {
+    if (isStanding(door)) {
+      host.raise();
+    } else {
+      start(ways, leave());
+    }
+  }
+  const readZoom = latestOnly<void>(async () => {
+    zoom = await session.readZoom?.();
+  });
+  function begin(): void {
+    left ??= { unsaved: [], unstored: new Map() };
+    host.open();
+    theme = openTheme({
+      ...host,
+      sheet: host.theme,
+      levers: valuesAtStart,
+      read(next) {
+        desk?.startPanelAt(next.isFromRight ? "bottom-left" : "bottom-right");
+        if (!isOutermost && JSON.stringify(next) !== JSON.stringify(style)) {
+          style = next;
+          passStyle();
+        }
+      },
+      signal,
+    });
+    if (isOutermost) {
+      void loadLetters(({ href }) => bytesOf(href)).then(() => {
+        areLettersThere = true;
+        show();
+      });
+    }
+    session.open(hear, signal);
+    if (isOutermost) {
+      readZoom();
+      addEventListener("resize", () => readZoom(), { signal });
+    }
+    hearOtherPage(() => show(), signal);
+  }
+  function leave(): LeftBehind | undefined {
+    const last = hasShown && desk ? desk.drafts.leftBehind() : left;
+    Reflect.deleteProperty(globalThis, nameOfTool);
+    adapter.pause(false);
+    if (view) {
+      pointing.show({});
+    }
+    marks.stop();
+    desk?.stop();
+    callouts?.stop();
+    host.close();
+    over.abort();
+    return last;
+  }
+
+  introduce({
+    leave,
+    describeFrame,
+    elementAt,
+    describeThings,
+    isHere,
+    contentOf: session.contentOf ?? (() => undefined),
+    typedNow,
+    ...hiding,
+  });
+  if (document.readyState === "loading" && left === undefined) {
+    addEventListener("DOMContentLoaded", begin, { once: true, signal });
+  } else {
+    begin();
+  }
+}
+
+const isBusy = ({ tool: active, writing, isDisconnected }: View, isWritingHere: boolean): boolean =>
+  !isDisconnected && (active !== undefined || writing !== undefined || isWritingHere);

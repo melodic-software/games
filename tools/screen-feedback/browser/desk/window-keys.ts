@@ -1,0 +1,52 @@
+import { setLatched } from "@melodic-software/design-system";
+
+import { quietKey } from "../keys.ts";
+import type { PanelWindow } from "../slice.ts";
+
+interface Keyed {
+  readonly window: PanelWindow;
+  readonly key: HTMLButtonElement;
+}
+
+export function windowKeys(windows: readonly PanelWindow[], opens: (isAnyOpen: boolean) => void) {
+  const all = windows.map(withKey);
+
+  function withKey(window: PanelWindow): Keyed {
+    const { name, icon, title, help, node } = window;
+    const key = quietKey({ words: "", icon, name: title, help, class: "opens-window" }, () =>
+      openWindow(node.hidden ? name : undefined),
+    );
+    node.hidden = true;
+    node.classList.add("behind-key");
+    for (const part of [key, node]) {
+      part.addEventListener("keydown", (event) => {
+        if (event.key === "Escape" && !event.defaultPrevented && !node.hidden) {
+          event.stopPropagation();
+          openWindow();
+          key.focus();
+        }
+      });
+    }
+    return { window, key };
+  }
+  function set({ window, key }: Keyed, isOpen: boolean): void {
+    const wasOpen = !window.node.hidden;
+    window.node.hidden = !isOpen;
+    if (isOpen !== wasOpen) {
+      setLatched(key, isOpen);
+    }
+    if (isOpen && !wasOpen) {
+      window.opened?.();
+    }
+    if (isOpen) {
+      key.focus();
+    }
+  }
+  function openWindow(name?: string): void {
+    opens(name !== undefined);
+    for (const one of all) {
+      set(one, one.window.name === name);
+    }
+  }
+  return { keys: all.map(({ key }) => key), openWindow };
+}
