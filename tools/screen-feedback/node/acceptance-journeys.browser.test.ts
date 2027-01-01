@@ -260,7 +260,7 @@ test("reload, close and a second window with an agent", { timeout: 400_000 }, as
   });
   const other = await loop.open("/acceptance/views");
   const second = await runOn(other, "come-back-second");
-  await second.step("another page beside it", () => second.person.sees("Offline"));
+  await second.step("another page beside it", () => second.person.sees("Comments"));
   await second.step("a comment on the other page", async () => {
     await second.press("Point");
     await second.person.mayMark();
