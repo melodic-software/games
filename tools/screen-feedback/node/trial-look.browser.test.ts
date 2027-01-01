@@ -54,6 +54,7 @@ const shootFile = async (page: Page, person: Person): Promise<void> => {
   await page.setViewportSize({ width: 390, height: 844 });
   await shoot(page, "390-file-text");
   await page.keyboard.press("Escape");
+  await person.goToKey("Comment");
   await person.write("See these");
   await person.seesNoLonger("Saving file");
   await page.keyboard.press("Enter");
