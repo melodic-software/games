@@ -27,5 +27,5 @@ jobs:
         run: |
           npm ci --ignore-scripts
           npx playwright-core install --with-deps --no-shell chromium firefox webkit
-      - name: Press twice
-        run: bash scripts/measure/presses.sh 5ce0fb810aa57fce338bd377290cdb9f57d70b46 d8be863cdf867d9637e8a0f44d566c64b1b76c1e
+      - name: Run the new tests without the repair
+        run: bash scripts/measure/before.sh 5ce0fb810aa57fce338bd377290cdb9f57d70b46 af32d1df470158e821016175031db8bf47c8edcc
