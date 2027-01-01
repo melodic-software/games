@@ -62,6 +62,7 @@ jobs:
         if: ${{ !cancelled() }}
         working-directory: tools/screen-feedback
         run: |
+          git fetch -q --depth=1 origin 9ef4c23524d3f3a71286cfbcaea2a2c39c230992
           git checkout -q 9ef4c23524d3f3a71286cfbcaea2a2c39c230992 -- browser
           if node --test --test-name-pattern="chosen row" node/forced-colors.browser.test.ts; then
             echo "The test passes without the styles: it proves nothing."
@@ -74,12 +75,12 @@ jobs:
         working-directory: tools/screen-feedback
         run: |
           cp node/ordinary-browsers.browser.test.ts node/late.browser.test.ts
-          sed 's/^      assert.equal(await valueAtLast(() => asksBeforeItCloses(page), false), false);$/      console.log("ASKS", kind, await asksBeforeItCloses(page));/' node/late.browser.test.ts > node/early.browser.test.ts
+          sed 's/^ *assert.equal(await valueAtLast(() => asksBeforeItCloses(page), false), false);$/      process.stdout.write(`ASKS ${kind} ${await asksBeforeItCloses(page)}\\n`);/' node/late.browser.test.ts > node/early.browser.test.ts
+          diff node/late.browser.test.ts node/early.browser.test.ts || true
           for which in early late; do
-            for round in $(seq 1 25); do
-              node --test --test-reporter=tap --test-name-pattern="a picture waits through" "node/$which.browser.test.ts" > out.txt || true
-              grep -oE "ASKS .*|not ok .*a picture waits.*" out.txt | sed "s/^/$which /" >> all.txt || true
-              echo "$which runs $(grep -cE '^ *ok .*a picture waits' out.txt)" >> all.txt
+            for round in $(seq 1 40); do
+              node --test --test-reporter=spec --test-name-pattern="a picture waits through" "node/$which.browser.test.ts" > out.txt 2>&1 || true
+              { grep -oE "ASKS [a-z]+ [a-z]+" out.txt; grep -oE "ℹ (pass|fail) [0-9]+" out.txt; } | sed "s/^/RESULT $which /" >> all.txt || true
             done
           done
           sort all.txt | uniq -c
