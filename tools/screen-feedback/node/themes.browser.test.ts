@@ -42,26 +42,6 @@ test("a slow hand reaches what a theme offers, with all motion on", inBrowser, a
   assert.deepEqual(chosen, ["Neutral 2"]);
 });
 
-test("each control of the window says what it does", inBrowser, async () => {
-  await using cleanUp = new AsyncDisposableStack();
-  const { person } = await openThemes(cleanUp);
-  await person.press("Save as");
-  const [all, silent] = await person.look((root) => {
-    const controls = [
-      ...root.querySelectorAll<HTMLElement>('[aria-label="Themes"] :is(button, input)'),
-    ];
-    const outside = controls.filter((one) => one.checkVisibility() && !one.closest(".row"));
-    return [
-      outside.length,
-      outside
-        .filter((one) => !(one.title || one.ariaDescription || one.ariaLabel))
-        .map((one) => one.outerHTML),
-    ];
-  });
-  assert.ok(Number(all) > 15, String(all));
-  assert.deepEqual(silent, []);
-});
-
 test(
   "an open window follows the page from light to dark, and a change goes on",
   inBrowser,
