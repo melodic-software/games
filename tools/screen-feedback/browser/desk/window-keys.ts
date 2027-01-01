@@ -30,7 +30,7 @@ export function windowKeys(windows: readonly PanelWindow[], opens: (isAnyOpen: b
         }
       });
     }
-    return { window, key, focus: holdFocus(node) };
+    return { window, key, focus: holdFocus(node, key) };
   }
   function set({ window, key, focus }: Keyed, isOpen: boolean): void {
     const wasOpen = !window.node.hidden;

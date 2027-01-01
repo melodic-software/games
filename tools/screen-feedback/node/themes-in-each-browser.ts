@@ -60,10 +60,10 @@ export function testThemes(
     await using cleanUp = new AsyncDisposableStack();
     const { open } = await openHosted(cleanUp);
     const { page, person } = await open("/page");
-    const staysAfter: Record<string, boolean> = {};
+    const staysAfter: Record<string, string | null> = {};
     const note = async (what: string): Promise<void> => {
-      staysAfter[what] = await person.look(
-        (root) => root.activeElement?.closest(".settings")?.checkVisibility() === true,
+      staysAfter[what] = await person.look(({ activeElement }) =>
+        activeElement === null ? "" : activeElement.ariaLabel,
       );
     };
     await person.press("Themes");
@@ -88,10 +88,10 @@ export function testThemes(
     await person.seesNoKey("Forget mine");
     await note("Forget mine");
     assert.deepEqual(staysAfter, {
-      Delete: true,
-      Undo: true,
-      "Copy to B": true,
-      "Forget mine": true,
+      Delete: "Themes",
+      Undo: "Themes",
+      "Copy to B": "Themes",
+      "Forget mine": "Themes",
     });
     await page.keyboard.press("Escape");
     await person.seesNoLonger("Contrast: AA");
