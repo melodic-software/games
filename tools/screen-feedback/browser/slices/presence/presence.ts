@@ -118,7 +118,7 @@ export const presence: PanelSlice<"used"> = ({ screen, session, areWordsAtRisk, 
     say(head, state);
     drawTimes(shown, about);
     node.ariaLabel = words;
-    node.title = [`${words}${age.textContent}`, more.textContent, helpOf(shown)]
+    node.title = [`${words}${age.textContent}`, helpOf(shown), more.textContent]
       .filter(Boolean)
       .join("\n");
   }

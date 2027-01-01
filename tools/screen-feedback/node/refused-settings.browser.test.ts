@@ -3,6 +3,8 @@ import { chmodSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { test } from "node:test";
 
+import type { Page } from "playwright-core";
+
 import { openLoop } from "./fixtures/loop.ts";
 import { type Person, personAt } from "./fixtures/person.ts";
 import { inBrowser } from "./fixtures/stage.ts";
@@ -15,15 +17,19 @@ const troubleIn = (person: Person, place = ".desk"): Promise<string> =>
     return said?.checkVisibility() ? said.textContent : "";
   }, place);
 
+async function addComment(page: Page, person: Person): Promise<void> {
+  await pointAt(page, person, "#save");
+  await person.write("Too small");
+  await page.keyboard.press("Enter");
+  await person.seesNoLonger("Send now");
+}
+
 test("a key that cannot be kept says why, until a change is kept again", inBrowser, async () => {
   await using cleanUp = new AsyncDisposableStack();
   const { open, personFile } = await openLoop(cleanUp);
   const page = await open("/page");
   const person = await personAt(page);
-  await pointAt(page, person, "#save");
-  await person.write("Too small");
-  await page.keyboard.press("Enter");
-  await person.seesNoLonger("Send now");
+  await addComment(page, person);
   const good = readFileSync(personFile, "utf8");
   const reason = `${personFile} is not an object in JSON. Correct it first.`;
   const says = async (words: string): Promise<void> =>
@@ -77,7 +83,9 @@ test(
 test("a full disk asks for another try, in the panel and in the settings", inBrowser, async () => {
   await using cleanUp = new AsyncDisposableStack();
   const { open, personFile } = await openLoop(cleanUp);
-  const person = await personAt(await open("/page"));
+  const page = await open("/page");
+  const person = await personAt(page);
+  await addComment(page, person);
   const areMarksKept = async (): Promise<unknown> =>
     JSON.parse(readFileSync(personFile, "utf8")).marks;
   await person.press("Show marks");

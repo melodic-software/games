@@ -111,15 +111,18 @@ test("while a person writes, no help stands over the page", inBrowser, async () 
 test("what is sent says that the agent has not read it yet", inBrowser, async () => {
   await using cleanUp = new AsyncDisposableStack();
   const { page, person, ask } = await stageWith(cleanUp, cards);
-  const tooltip = (): Promise<string | undefined> =>
-    person.look((root) => root.querySelector<HTMLElement>(".presence")?.title);
+  const tooltip = (): Promise<string[] | undefined> =>
+    person.look((root) =>
+      root.querySelector<HTMLElement>(".presence")?.title.split("\n").slice(0, 2),
+    );
   await comment(page, person, "#north");
   await person.press("Send all");
-  const sent = "Comments: Sent\nThe agent has not read it yet.";
-  assert.equal(await valueAtLast(tooltip, sent), sent);
+  const sent = ["Comments: Sent", "The agent has not read it yet."];
+  assert.deepEqual(await valueAtLast(tooltip, sent), sent);
   const [{ id }] = (await ask({ word: "listen" })).batches;
   await ask({ word: "ack", batch: id });
-  assert.equal(await valueAtLast(tooltip, "Comments: Read"), "Comments: Read");
+  const state = async (): Promise<string | undefined> => (await tooltip())?.[0];
+  assert.equal(await valueAtLast(state, "Comments: Read"), "Comments: Read");
 });
 
 test("every control of every window says what it does", inBrowser, async () => {
