@@ -4,6 +4,7 @@ import { setImmediate } from "node:timers/promises";
 
 import type { Push } from "../../core/contracts.ts";
 import { comment } from "../../core/fixtures/conversation.ts";
+import { resolve } from "../../core/settings.ts";
 import { textOf } from "../../core/text.ts";
 import { sessionByAsking } from "./by-asking.ts";
 
@@ -27,4 +28,33 @@ test("a page knows what is written in it before the program answers", async () =
   await setImmediate();
   tell({ type: "editor" });
   assert.equal(heard.at(-1), "");
+});
+
+test("a window that was folded and unfolded at once folded itself again for a moment", async () => {
+  const answers = [Promise.withResolvers<void>(), Promise.withResolvers<void>()] as const;
+  const waiting = [...answers];
+  const { calls, listen, tell } = sessionByAsking(
+    () => waiting.shift()?.promise ?? Promise.resolve(),
+  );
+  const heard: (boolean | undefined)[] = [];
+  listen((push) => {
+    if (push.type === "settings") {
+      heard.push(push.settings.windows["panel"]?.isFolded);
+    }
+  }, new AbortController().signal);
+  const tellFolded = (isFolded: boolean): void =>
+    tell({ type: "settings", settings: resolve({ user: { windows: { panel: { isFolded } } } }) });
+
+  void calls.set("windows.panel", { isFolded: true });
+  void calls.set("windows.panel", { isFolded: false });
+  tellFolded(true);
+  answers[0].resolve();
+  await setImmediate();
+  assert.deepEqual(heard, [], "the older state is not shown while the newer one is on its way");
+  tellFolded(false);
+  answers[1].resolve();
+  await setImmediate();
+  assert.deepEqual(heard, [false]);
+  tellFolded(true);
+  assert.deepEqual(heard, [false, true], "what another window changes is shown at once");
 });
