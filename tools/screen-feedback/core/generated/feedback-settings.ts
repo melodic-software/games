@@ -193,6 +193,10 @@ type HeightAtTheBottom = number;
  */
 type HeightOfTheSheet = number;
 /**
+ * Of the room that the zones of the panel have together at a whole side.
+ */
+type ShareOfTheSide = number;
+/**
  * Only its title shows.
  */
 type Folded = Yes | No;
@@ -245,5 +249,6 @@ export interface WindowPlacement {
   sideWidth?: WidthAtASide;
   bottomHeight?: HeightAtTheBottom;
   sheetHeight?: HeightOfTheSheet;
+  share?: ShareOfTheSide;
   isFolded?: Folded;
 }

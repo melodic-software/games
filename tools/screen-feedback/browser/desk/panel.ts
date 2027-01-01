@@ -1,12 +1,14 @@
-import { make } from "@melodic-software/design-system";
+import { make, unitOf } from "@melodic-software/design-system";
 
 import { corners, type Place, sides } from "../../core/docking.ts";
 import { hasNewReply } from "../../core/new-reply.ts";
+import { type Way, wayOfZones } from "../../core/zones.ts";
 import { openDock } from "../dock/dock.ts";
 import { placeKey } from "../dock/place-key.ts";
 import { quietKey } from "../keys.ts";
 import type { Contribution, View } from "../slice.ts";
 import { word } from "../strings.ts";
+import { openZones } from "../zones/zones.ts";
 import { openLists } from "./lists.ts";
 import type { Home, KeepPlacement } from "./own-window.ts";
 import { toolRow } from "./tool-row.ts";
@@ -15,6 +17,12 @@ import { windowKeys } from "./window-keys.ts";
 const name = "panel";
 const places: readonly Place[] = [...corners, ...sides, "loose"];
 const offers = (): readonly Place[] => places;
+const conversation = {
+  name: "conversation",
+  title: word("zones.conversation"),
+  share: 52,
+  unfoldsWithContent: true,
+};
 
 export function openPanel(
   parts: readonly Contribution[],
@@ -85,9 +93,14 @@ export function openPanel(
       }
     },
   });
+  const [first, ...others] = windows
+    .filter(({ atFirst }) => atFirst === "open")
+    .map(({ name, title, share = 16 }) => ({ name, title, share }));
+  const zones = openZones([...(first ? [first] : []), conversation, ...others], keepPlacement);
+  let way: Way | undefined;
   const home: Home = {
     root,
-    seat: foldable,
+    zoneOf: zones.zoneOf,
     at: dock.at,
     box() {
       const { x, y, width, height } = node.getBoundingClientRect();
@@ -98,13 +111,29 @@ export function openPanel(
     windows.filter(({ atFirst }) => atFirst === "open"),
     { home, keepPlacement },
   );
-  foldable.prepend(lists.node);
+  foldable.prepend(lists.node, zones.node);
+  function arrange(): void {
+    const room = { width: node.offsetWidth, height: node.offsetHeight };
+    const next = dock.isFolded() ? way : wayOfZones(dock.form(), room, unitOf(node));
+    if (next !== way) {
+      way = next;
+      if (next) {
+        foldable.dataset.way = next;
+      } else {
+        delete foldable.dataset.way;
+      }
+      zones.arrange(next);
+      lists.arrange(next);
+    }
+  }
+  const newSize = new ResizeObserver(arrange);
   return {
     node,
     home,
     enter(): void {
       root.append(node, dock.signs);
       lists.enter();
+      newSize.observe(node);
     },
     holdOpen(isHeld: boolean): void {
       if (isHeld !== isHeldOpen) {
@@ -118,7 +147,9 @@ export function openPanel(
     openWindow,
     unfold: (): void => dock.unfoldForNow(true),
     startAt: dock.startAt,
+    countComments: (count: number): void => zones.zoneOf("comments").count(count),
     stop(): void {
+      newSize.disconnect();
       lists.stop();
       dock.stop();
     },
@@ -131,6 +162,8 @@ export function openPanel(
       }
       countReplies(view);
       lists.show(view);
+      zones.show(view.settings.windows);
+      arrange();
       row.show();
     },
   };

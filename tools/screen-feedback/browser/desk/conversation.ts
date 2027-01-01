@@ -69,6 +69,8 @@ export function openConversation(
   const between = keysBetween(desk, neighborsOf);
   const editor = openEditor(desk, { panel, nodeOfCallout });
   const { node, handle, place: standAtMark } = editor;
+  const zone = home.zoneOf("conversation");
+  zone.node.append(zone.heading);
   const own = ownWindow({ name: "conversation", node, handle, home, keepPlacement, standAtMark });
   let shown: View | undefined;
   const seeAgain = (): void => shown && tellSeen(desk, shown);
@@ -82,6 +84,8 @@ export function openConversation(
     },
     show(view: View): void {
       shown = view;
+      const draft = desk.drafts.now();
+      zone.fill(draft && JSON.stringify([draft.item.id, desk.drafts.timesBegun()]));
       own.show(view);
       between.show(view);
       editor.show(view);

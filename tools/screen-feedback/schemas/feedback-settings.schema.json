@@ -419,6 +419,14 @@
             "maximum": 500,
             "x-unit": "text sizes"
           },
+          "share": {
+            "title": "Share of the side",
+            "description": "Of the room that the zones of the panel have together at a whole side.",
+            "type": "number",
+            "minimum": 1,
+            "maximum": 100,
+            "x-unit": "parts"
+          },
           "isFolded": {
             "title": "Folded",
             "description": "Only its title shows.",

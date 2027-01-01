@@ -8,6 +8,7 @@ import { placeKey } from "../dock/place-key.ts";
 import { quietKey } from "../keys.ts";
 import type { View } from "../slice.ts";
 import { word } from "../strings.ts";
+import type { Zone } from "../zones/zones.ts";
 
 const out: OwnIcon = {
   name: "own-window",
@@ -17,7 +18,7 @@ const back: OwnIcon = { name: "in-panel", lines: "M11 9H7V5M7 9l6.5-6.5M6.5 3.5h
 
 export interface Home {
   readonly root: ShadowRoot;
-  readonly seat: HTMLElement;
+  zoneOf(name: string): Zone;
   at(): Place;
   box(): Box;
 }
@@ -33,6 +34,8 @@ interface Given {
 
 export function ownWindow({ name, node, handle, home, keepPlacement, standAtMark }: Given) {
   const { root } = home;
+  const zone = home.zoneOf(name);
+  handle.before(zone.fold);
   const offers = (): readonly Place[] => [
     "panel",
     ...(standAtMark ? (["mark"] as const) : []),
@@ -49,7 +52,8 @@ export function ownWindow({ name, node, handle, home, keepPlacement, standAtMark
   let homeWasAt = home.at();
 
   function seat(isInside: boolean): void {
-    const parent = isInside ? home.seat : root;
+    const parent = isInside ? zone.node : root;
+    zone.node.hidden = !isInside;
     if (node.isConnected && node.parentNode !== parent) {
       const focused = root.activeElement;
       parent.append(node);
@@ -83,7 +87,7 @@ export function ownWindow({ name, node, handle, home, keepPlacement, standAtMark
     keys: [place.key, putBack],
     isInPanel,
     enter(): void {
-      (isInPanel() ? home.seat : root).append(node);
+      (isInPanel() ? zone.node : root).append(node);
       root.append(dock.signs);
     },
     show({ settings }: View): void {
