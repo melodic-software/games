@@ -67,6 +67,7 @@ export const settingsJourney: Journey = {
     await keeps(personFile, { enter: "add", shortcut, screenshots, pause: false });
     await person.press("Reset all");
     await keeps(personFile, {});
+    assert.match(await person.focused(), /^Settings/);
     assert.equal(existsSync(join(dirname(personFile), "themes")), false);
     await page.keyboard.press("Escape");
     assert.equal(await person.words("Comment"), "Half");
