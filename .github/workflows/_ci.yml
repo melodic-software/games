@@ -127,9 +127,6 @@ jobs:
         env:
           SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
         run: node tools/repository-checks/commands/check.ts --skip-self-tests --only tools --tool-shard "$SHARD"
-      - name: Show what each test file took
-        if: ${{ always() }}
-        run: cat /tmp/weights-feedback.txt
       - name: Check the Go program for races and on Windows
         if: ${{ matrix.shard == 1 }}
         working-directory: tools/claude-statusline/go

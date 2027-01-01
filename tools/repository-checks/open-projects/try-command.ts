@@ -83,7 +83,10 @@ function recordOutcome(
 /** Runs one command of a part, beside those of other parts. False when it failed or could not run. */
 export async function tryCommand(command: Command, place: Place, report: Report): Promise<boolean> {
   const { first, parameters, env } = commandSpec(command, place);
+  const started = Date.now();
   const outcome = await runAsync(first, parameters, { cwd: place.cwd, seconds: patience, env });
+  const seconds = ((Date.now() - started) / 1000).toFixed(1);
+  process.stderr.write(`TOOK ${seconds} ${place.owner}: ${command.words.join(" ")}\n`);
   return recordOutcome(outcome, { command, place, first }, report);
 }
 

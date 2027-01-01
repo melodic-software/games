@@ -15,7 +15,7 @@
   },
   "scripts": {
     "build:hosted": "node node/build-hosted.ts",
-    "test": "node --test --test-concurrency=4 --test-reporter=spec --test-reporter-destination=stdout --test-reporter=./node/weigh.ts --test-reporter-destination=stderr"
+    "test": "node --test --test-concurrency=4"
   },
   "dependencies": {
     "@floating-ui/dom": "1.8.1",
