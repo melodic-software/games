@@ -491,6 +491,9 @@
   "request.deleteAnswersHelp": "Delete these answers for good",
   "request.close": "Close",
   "request.closeHelp": "Take this message away",
+  "request.closeSentHelp": "Take this message away. Your answers stay.",
+  "request.showAgain": "Show my answers",
+  "request.showAgainHelp": "What you sent, and the way to withdraw it",
   "request.notKept": "Not kept yet. Leave this page open.",
   "request.changedElsewhere": "Another window changed these answers. This one shows them now."
 }

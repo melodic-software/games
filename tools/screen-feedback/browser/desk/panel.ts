@@ -65,6 +65,7 @@ export function openPanel(
   const tools = make("footer", {}, row.node, ...nodesAt("footer"));
   const windowKeysRow = make("div", { class: "keys" }, ...keys, place.key, fold);
   const header = make("header", {}, handle, windowKeysRow);
+  const smallHeader = make("div", { class: "small-header" }, ...nodesAt("title"));
   const node = make(
     "section",
     {
@@ -189,10 +190,15 @@ export function openPanel(
     if (next === undefined) {
       delete node.dataset.small;
       header.append(windowKeysRow);
+      smallHeader.remove();
     } else {
       node.dataset.small = next;
-      if (windowKeysRow.parentNode !== foldable) {
-        foldable.prepend(windowKeysRow);
+      if (smallHeader.parentNode !== foldable) {
+        smallHeader.append(windowKeysRow);
+        foldable.prepend(smallHeader);
+      }
+      if (next === "closed" && isWindowOpen()) {
+        openWindow();
       }
     }
     arrange();
