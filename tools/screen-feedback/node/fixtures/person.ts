@@ -267,6 +267,10 @@ export async function personAt(page: Page, looksAt: Page | Frame = page): Promis
     }
   }
 
+  async function placeToPress(name: string): Promise<Point> {
+    await beNoDoubleTap(name, await placeOf(name));
+    return placeOf(name);
+  }
   const person: Person = {
     look: async <Result, Given>(find: (root: ShadowRoot, given: Given) => Result, given?: Given) =>
       (await call(
@@ -277,8 +281,7 @@ export async function personAt(page: Page, looksAt: Page | Frame = page): Promis
     seesNoLonger: (words) =>
       settles(`No ${words}`, (tool, unwanted) => !tool.words().includes(unwanted), words),
     async press(name) {
-      await beNoDoubleTap(name, await placeOf(name));
-      const { x, y } = await placeOf(name);
+      const { x, y } = await placeToPress(name);
       await page.mouse.click(x, y);
       lastPress = { name, x, y, at: performance.now() };
     },
@@ -293,11 +296,12 @@ export async function personAt(page: Page, looksAt: Page | Frame = page): Promis
       await page.mouse.click(x, y);
     },
     async pressSlowly(name) {
-      const { x, y } = await placeOf(name);
+      const { x, y } = await placeToPress(name);
       await page.mouse.move(x, y);
       await page.mouse.down();
       await page.waitForTimeout(150);
       await page.mouse.up();
+      lastPress = { name, x, y, at: performance.now() };
       await page.waitForTimeout(200);
     },
     async goToKey(name) {
