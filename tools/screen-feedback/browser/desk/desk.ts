@@ -188,6 +188,7 @@ export function openDesk({
       keepPlacement,
       conversation,
       closeConversation: () => drafts.dismiss(),
+      canCollapse: hasReceiver,
       isSending: () => view?.drafts.some(({ id }) => drafts.isBeingSent(id)) ?? false,
     },
   );
