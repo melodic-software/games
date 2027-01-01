@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { join } from "node:path";
-import test, { type TestContext } from "node:test";
+import test from "node:test";
 import { fileURLToPath } from "node:url";
 
 import { onScreen, type Page } from "@melodic-software/browser-fixtures";
@@ -20,8 +20,8 @@ const feedbackCommand = fileURLToPath(
 const area = { x: 930, y: 170, width: 60, height: 60 };
 const smallWindow = { width: 1280, height: 720 };
 
-async function openReview(t: TestContext, { width, height } = smallWindow) {
-  const { folder, ...folders } = makeFolders(t);
+async function openReview(cleanUp: AsyncDisposableStack, { width, height } = smallWindow) {
+  const { folder, ...folders } = makeFolders(cleanUp);
   process.env["XDG_STATE_HOME"] = join(folder, "state");
   process.env["XDG_CONFIG_HOME"] = join(folder, "config");
   const { server } = await serveReview({
@@ -31,11 +31,16 @@ async function openReview(t: TestContext, { width, height } = smallWindow) {
     port: 0,
     feedback: screenFeedback(folder),
   });
-  t.after(async () => {
-    execFileSync(process.execPath, [feedbackCommand, "close"], { cwd: folder, stdio: "ignore" });
-    await server[Symbol.asyncDispose]();
-  });
-  const page = await openPage(t, { width, height, page: server.address });
+  cleanUp.use(server);
+  cleanUp.defer(
+    () =>
+      void execFileSync(process.execPath, [feedbackCommand, "close"], {
+        cwd: folder,
+        stdio: "ignore",
+      }),
+  );
+  const ends = { after: (tidy: () => Promise<void>): void => cleanUp.defer(tidy) };
+  const page = await openPage(ends, { width, height, page: server.address });
   await showsPair(page, "Front door", 2);
   return { page, size: folders.size };
 }
@@ -60,8 +65,9 @@ async function reaches(page: Page, width: number): Promise<void> {
 test(
   "both pictures are whole and alike, and a click shows both dot for dot",
   inBrowser,
-  async (t) => {
-    const { page, size } = await openReview(t);
+  async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const { page, size } = await openReview(cleanUp);
     const [before, after] = await boxes(page, ".pane img");
     assert.ok(before && after);
     assert.deepEqual([before.width, before.top], [after.width, after.top]);
@@ -77,8 +83,9 @@ test(
   },
 );
 
-test("the wheel and the way to the change move both pictures alike", inBrowser, async (t) => {
-  const { page, size } = await openReview(t);
+test("the wheel and the way to the change move both pictures alike", inBrowser, async () => {
+  await using cleanUp = new AsyncDisposableStack();
+  const { page, size } = await openReview(cleanUp);
   const [whole] = await boxes(page, ".pane img");
   await page.locator(".pane").first().hover();
   await page.mouse.wheel(0, -200);
@@ -105,8 +112,9 @@ test("the wheel and the way to the change move both pictures alike", inBrowser, 
 test(
   "the colors of the computer choose the picture, and a new one stands alone",
   inBrowser,
-  async (t) => {
-    const { page } = await openReview(t);
+  async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const { page } = await openReview(cleanUp);
     await page.emulateMedia({ colorScheme: "dark" });
     await page.getByRole("button", { name: "Next" }).click();
     await showsPair(page, "lamp", 2);
@@ -128,8 +136,9 @@ for (const view of [smallWindow, { width: 1920, height: 1000 }, { width: 800, he
   test(
     `the feedback tool stands on the page and covers no picture, ${size}`,
     inBrowser,
-    async (t) => {
-      const { page } = await openReview(t, view);
+    async () => {
+      await using cleanUp = new AsyncDisposableStack();
+      const { page } = await openReview(cleanUp, view);
       await page.waitForFunction(({ width, height }) => {
         const corner = document.elementFromPoint(width - 40, height - 40);
         return corner?.closest("[data-screen-feedback]");

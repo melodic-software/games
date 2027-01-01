@@ -5,7 +5,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { text } from "node:stream/consumers";
-import test, { type TestContext } from "node:test";
+import test from "node:test";
 import { fileURLToPath } from "node:url";
 
 import { searchForWorkspaceRoot } from "vite";
@@ -23,8 +23,11 @@ const example: PictureCaptions = JSON.parse(
   ),
 );
 
-function start(t: TestContext, { changes }: Pick<PictureCaptions, "changes"> = example) {
-  const { folder, before, after } = makeFolders(t);
+function start(
+  cleanUp: AsyncDisposableStack,
+  { changes }: Pick<PictureCaptions, "changes"> = example,
+) {
+  const { folder, before, after } = makeFolders(cleanUp);
   const captions = join(folder, "captions.json");
   writeFileSync(captions, JSON.stringify({ ...example, changes }));
   const words = ["--before", before, "--after", after, "--captions", captions, "--port", "4661"];
@@ -33,12 +36,13 @@ function start(t: TestContext, { changes }: Pick<PictureCaptions, "changes"> = e
     [toolbox, "--root", repository, "review-pictures", ...words, "--json"],
     { cwd: folder, env: { ...process.env, XDG_CONFIG_HOME: join(folder, "config") } },
   );
-  t.after(() => program.kill());
+  cleanUp.defer(() => void program.kill());
   return { program, folder };
 }
 
-test("one command serves the page and says where the words of the person are heard", async (t) => {
-  const { program, folder } = start(t);
+test("one command serves the page and says where the words of the person are heard", async () => {
+  await using cleanUp = new AsyncDisposableStack();
+  const { program, folder } = start(cleanUp);
   const lines = createInterface({ input: program.stdout })[Symbol.asyncIterator]();
   const opened = JSON.parse((await lines.next()).value ?? "{}");
   assert.equal(opened.name, "review.opened");
@@ -55,8 +59,9 @@ test("one command serves the page and says where the words of the person are hea
   assert.equal(closed.name, "review.closed");
 });
 
-test("words for a picture that is not there end the command before a page opens", async (t) => {
-  const { program } = start(t, { changes: [{ picture: "dor" }] });
+test("words for a picture that is not there end the command before a page opens", async () => {
+  await using cleanUp = new AsyncDisposableStack();
+  const { program } = start(cleanUp, { changes: [{ picture: "dor" }] });
   const [errors, [code]] = await Promise.all([text(program.stderr), once(program, "exit")]);
   assert.match(errors, /Neither folder has a picture dor\./);
   assert.equal(code, 2);

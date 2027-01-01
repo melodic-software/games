@@ -1,16 +1,15 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import type { TestContext } from "node:test";
 
 const size = { width: 1280, height: 800 };
 const drawing = (color: string): string =>
   `<svg xmlns="http://www.w3.org/2000/svg" width="${size.width}" height="${size.height}"><rect width="100%" height="100%" fill="${color}"/><circle cx="960" cy="200" r="20" fill="white"/></svg>`;
 
-/** A folder with pictures before and after a change. Gone after the test. */
-export function makeFolders(t: TestContext) {
+/** A folder with pictures before and after a change. Gone when it is cleaned up. */
+export function makeFolders(cleanUp: AsyncDisposableStack) {
   const folder = mkdtempSync(join(tmpdir(), "visual-review-"));
-  t.after(() => rmSync(folder, { recursive: true, force: true }));
+  cleanUp.defer(() => rmSync(folder, { recursive: true, force: true }));
   for (const [name, color] of Object.entries({
     "before/door.svg": "teal",
     "after/door.svg": "peru",
