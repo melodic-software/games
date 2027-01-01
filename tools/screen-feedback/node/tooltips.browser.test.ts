@@ -42,6 +42,7 @@ test("a tooltip comes for a mouse from the page, and goes with it", inBrowser, a
   const tooltip = (): Promise<string> =>
     person.look((root) =>
       [...root.querySelectorAll(".tip:popover-open :is(.tip-name span, .tip-description)")]
+        .filter((one) => one.checkVisibility())
         .map(({ textContent }) => textContent)
         .filter(Boolean)
         .join(": "),
@@ -72,6 +73,15 @@ test("a tooltip comes for a mouse from the page, and goes with it", inBrowser, a
   await page.mouse.up();
   await person.sees("Theme");
   assert.equal(await valueAtLast(tooltip, ""), "", "a press closes it");
+  await page.keyboard.press("Escape");
+  await person.press("Place");
+  const row = await person.look((root) => {
+    const { x = 0, y = 0 } = root.querySelector(".menu-row")?.getBoundingClientRect() ?? {};
+    return { x: x + 20, y: y + 10 };
+  });
+  await page.mouse.move(row.x, row.y);
+  const explains = "Docks in this corner";
+  assert.equal(await valueAtLast(tooltip, explains), explains);
 });
 
 test("every control of every window says what it does", inBrowser, async () => {
