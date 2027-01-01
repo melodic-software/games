@@ -177,7 +177,13 @@ export function openDesk({
   const keepPlacement: KeepPlacement = (window, change) => keepSetting(`windows.${window}`, change);
   const panel = openPanel(
     slices.flatMap((slice) => slice(desk)),
-    { root, keepPlacement, conversation, closeConversation: () => drafts.dismiss() },
+    {
+      root,
+      keepPlacement,
+      conversation,
+      closeConversation: () => drafts.dismiss(),
+      isSending: () => view?.drafts.some(({ id }) => drafts.isBeingSent(id)) ?? false,
+    },
   );
   const editor = openConversation(desk, {
     home: panel.home,

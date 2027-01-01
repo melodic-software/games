@@ -13,10 +13,11 @@ const manifest = "module.json";
 const besidePackage = [manifest, "package.json"];
 
 export function checkModules(repository: Repository, report: Report): void {
-  for (const name of repository.modules) {
+  const isSelected = (module: string): boolean => repository.selection.includesPartOf(module);
+  for (const name of repository.modules.filter(isSelected)) {
     checkContents(repository, name, report);
   }
-  for (const piece of repository.pieces) {
+  for (const piece of repository.pieces.filter(({ module }) => isSelected(module))) {
     checkPiece(repository, piece, report);
   }
 }
