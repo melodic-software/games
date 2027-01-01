@@ -12,5 +12,6 @@
   "noError": "An answer threw something that is no error.",
   "noRefusal": "A refusal has a status from 400 to 599, not {status}.",
   "startBelow": "The start page has to lie directly in the folder of the page, not at {start}.",
+  "badAddress": "The name of a local page has small letters, digits and hyphens, not {name}.",
   "portTaken": "Something runs at port {port} already. Open it, or choose another port."
 }

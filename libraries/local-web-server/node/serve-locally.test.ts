@@ -190,6 +190,26 @@ describe("beginning and end", withNetwork, () => {
     assert.equal(new URL(address).hostname, "127.0.0.1");
   });
 
+  test("Another program at [::1] got the visitors of a page that has a name.", async (context) => {
+    const { address } = await serve({ "GET /": () => "ours" }, { name: "kites" });
+    const { hostname, port } = new URL(address);
+    assert.equal(hostname, "kites.localhost");
+    assert.equal((await ask(address, "/")).text, '"ours"');
+    const other = createServer().listen(Number(port), "::1");
+    const [error] = await once(other, "error");
+    if (error.code === "EADDRNOTAVAIL") {
+      context.skip("This computer has no [::1]");
+      return;
+    }
+    assert.equal(error.code, "EADDRINUSE");
+  });
+
+  test("only a word can be the name of a page", async () => {
+    for (const name of ["", "Kites", "two words", "a.b", "-kites", "kites/"]) {
+      await assert.rejects(serveLocally({ port: 0, name, answers: {} }), RangeError, name);
+    }
+  });
+
   test("A second program at the same port ended without a reason.", async () => {
     const { address } = await serve({});
     const port = Number(new URL(address).port);
@@ -225,12 +245,13 @@ describe("beginning and end", withNetwork, () => {
     });
     const server = await serveLocally({
       port: 0,
+      name: "kites",
       answers: {
         "GET /news": () =>
           new Response(endless, { headers: { "content-type": "text/event-stream" } }),
       },
     });
-    const news = await fetch(`${server.address}news`);
+    const news = await fetch(`http://127.0.0.1:${new URL(server.address).port}/news`);
     const reader = news.body?.getReader();
     assert.match(new TextDecoder().decode((await reader?.read())?.value), /first/);
     await server[Symbol.asyncDispose]();
