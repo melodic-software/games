@@ -115,6 +115,8 @@ suite("parts of a page that do not know each other", () => {
       await person.sees("List of Boats");
       await person.press("Start: Birds");
       await happens("Boats is heard", "Birds is heard", "Birds started");
+      await person.press("Page actions");
+      await person.seesNoKey("Start: Birds");
       await person.press("Point");
       await happens("Boats held", "Birds held");
       await person.mark(100, 350);
@@ -127,9 +129,12 @@ suite("parts of a page that do not know each other", () => {
       await person.press("Point");
       await happens("Boats held", "Birds held");
       await removePart(page, "Birds");
-      await person.seesNoKey("Start: Birds");
-      await person.seesKey("Start: Boats");
       await happens("Birds went on");
+      await page.keyboard.press("Escape");
+      await happens("Boats went on");
+      await person.press("Page actions");
+      await person.seesKey("Start: Boats");
+      await person.seesNoKey("Start: Birds");
     },
   );
 
