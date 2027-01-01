@@ -172,6 +172,12 @@ test("what is no height field or no ray is refused", () => {
   assert.throws(() => level.heightAt(96), /no cell 96/);
   assert.throws(() => gradientAt(level, 0, 5, 0), RangeError);
   assert.throws(() => raycast(level, { origin: [0, 1, 5], direction: [0, 0, 0] }, 9), RangeError);
+  for (const origin of [
+    [Number.NaN, 1, 5],
+    [0, Number.NEGATIVE_INFINITY, 5],
+  ] as const) {
+    assert.throws(() => raycast(level, { origin, direction: [0, -1, 0] }, 9), RangeError);
+  }
   assert.throws(
     () => raycast(level, { origin: [0, 1, 5], direction: [0, -1, 0] }, Number.POSITIVE_INFINITY),
     RangeError,

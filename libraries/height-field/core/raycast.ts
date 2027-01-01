@@ -85,10 +85,11 @@ export function raycast(
   const [x, y, z] = origin;
   const [alongX, alongY, alongZ] = direction;
   const length = Math.sqrt(alongX * alongX + alongY * alongY + alongZ * alongZ);
-  if (
-    !(length > 0 && Number.isFinite(length) && maxDistance >= 0 && Number.isFinite(maxDistance))
-  ) {
-    throw new RangeError("A ray needs a direction, and a finite maximum distance.");
+  const isRay = length > 0 && [...origin, length].every(Number.isFinite);
+  if (!(isRay && maxDistance >= 0 && Number.isFinite(maxDistance))) {
+    throw new RangeError(
+      "A ray needs a finite origin, a direction, and a finite maximum distance.",
+    );
   }
   const { columns, rows, cellSize, minX, minZ } = field;
   const [unitX, unitY, unitZ] = [alongX / length, alongY / length, alongZ / length];
