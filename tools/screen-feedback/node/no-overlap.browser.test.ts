@@ -173,10 +173,10 @@ async function assertNothingOverlaps(
     for (const size of sizes) {
       const found: string[] = [];
       await page.setViewportSize(size);
-      for (const colorScheme of schemes) {
-        await page.emulateMedia({ colorScheme });
-        for (const [look, open, close] of looksIn(state)) {
-          await open(person);
+      for (const [look, open, close] of looksIn(state)) {
+        await open(person);
+        for (const colorScheme of schemes) {
+          await page.emulateMedia({ colorScheme });
           const now = await lastValue(() => textsOnOtherControls(person), []);
           if (await isStateCut(person)) {
             now.push(`"${words}" is cut`);
@@ -184,8 +184,8 @@ async function assertNothingOverlaps(
           found.push(
             ...now.map((one) => `${state}, ${size.width}, ${colorScheme}, ${look}: ${one}`),
           );
-          await close?.(person);
         }
+        await close?.(person);
       }
       assert.deepEqual(found, []);
     }
