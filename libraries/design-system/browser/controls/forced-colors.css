@@ -15,6 +15,12 @@
     background: Highlight;
     color: HighlightText;
   }
+  .cap.latch::before {
+    border: 1px solid currentColor;
+  }
+  .cap.latch[aria-pressed="true"]::before {
+    background: currentColor;
+  }
   .lever-cap {
     forced-color-adjust: none;
     background: Highlight;

@@ -1,5 +1,6 @@
 import { make } from "../dom/element.ts";
 import { focusedIn, rootOf } from "../dom/shadow-root.ts";
+import { placeBesideKey } from "../placement/place-beside.ts";
 
 export interface MenuRow {
   readonly words: string;
@@ -8,57 +9,12 @@ export interface MenuRow {
   readonly choose: () => void;
 }
 
-const pixelsFromTheKey = 6;
-const pixelsFromTheEdge = 8;
-const shareOfTheWindow = 0.6;
 const closings = new WeakMap<HTMLElement, () => void>();
-
-function sizeWithAllRoom(node: HTMLElement): DOMRect {
-  node.style.left = "0px";
-  node.style.top = "0px";
-  return node.getBoundingClientRect();
-}
 
 function whereUnpressed(key: HTMLElement): readonly number[] {
   const { x, y } = key.getBoundingClientRect();
   const pressedBy = new DOMMatrixReadOnly(getComputedStyle(key).transform);
   return [x - pressedBy.e, y - pressedBy.f, innerWidth, innerHeight];
-}
-
-function placeClearOfKey(node: HTMLElement, beside: HTMLElement, firstRow: HTMLElement): void {
-  const isWithoutDoctype = document.compatMode === "BackCompat";
-  const windowWithoutScrollbars = isWithoutDoctype ? document.body : document.documentElement;
-  const { clientWidth, clientHeight } = windowWithoutScrollbars;
-  const key = beside.getBoundingClientRect();
-  const whole = sizeWithAllRoom(node);
-  const row = firstRow.getBoundingClientRect();
-  const fewestReadablePixels = row.top - whole.top + 1.5 * row.height;
-  const least = Math.min(whole.height, fewestReadablePixels);
-  const below = clientHeight - pixelsFromTheEdge - key.bottom - pixelsFromTheKey;
-  const above = key.top - pixelsFromTheKey - pixelsFromTheEdge;
-  const left = key.left - pixelsFromTheKey - pixelsFromTheEdge;
-  const right = clientWidth - pixelsFromTheEdge - key.right - pixelsFromTheKey;
-  const isAside = Math.max(below, above) < least && Math.max(left, right) >= least;
-  const isBelow = whole.height <= below || below >= above;
-  let room = isBelow ? below : above;
-  if (isAside) {
-    room = clientHeight - 2 * pixelsFromTheEdge;
-    node.style.minWidth = "0";
-    node.style.maxWidth = `${Math.max(left, right)}px`;
-  }
-  const most = isAside ? room : Math.max(shareOfTheWindow * clientHeight, least);
-  node.style.maxHeight = `${Math.min(room, most)}px`;
-  const { width, height } = node.getBoundingClientRect();
-  let x = key.left;
-  let y = isBelow ? key.bottom + pixelsFromTheKey : key.top - pixelsFromTheKey - height;
-  if (isAside) {
-    x = right >= left ? key.right + pixelsFromTheKey : key.left - pixelsFromTheKey - width;
-    y = key.top;
-  }
-  const inWindow = (start: number, size: number, all: number): number =>
-    Math.max(pixelsFromTheEdge, Math.min(start, all - size - pixelsFromTheEdge));
-  node.style.left = `${inWindow(x, width, clientWidth)}px`;
-  node.style.top = `${inWindow(y, height, clientHeight)}px`;
 }
 
 /**
@@ -146,8 +102,7 @@ export function openMenu(
   const root = rootOf(beside);
   root.append(node);
   closings.set(beside, close);
-  const [firstRow = node] = keys;
-  placeClearOfKey(node, beside, firstRow);
+  placeBesideKey(node, beside, { firstRow: keys[0] });
   const before = whereUnpressed(beside);
   const closeIfKeyMoved = (): void => {
     const now = whereUnpressed(beside);

@@ -11,12 +11,19 @@
   box-shadow: 0 calc(0.125 * var(--u)) calc(0.75 * var(--u)) var(--shade);
   font: 600 var(--small) / 1.3 var(--words);
   text-wrap: pretty;
-  pointer-events: none;
+  pointer-events: auto;
 }
 .tip:popover-open {
+  display: grid;
+  gap: var(--space-hair);
+}
+.tip-name {
   display: flex;
   align-items: baseline;
   gap: var(--space-near);
+}
+.tip-description {
+  font-weight: 500;
 }
 .tip kbd {
   background: none;
