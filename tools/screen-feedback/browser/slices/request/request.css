@@ -318,6 +318,9 @@
   rotate: 180deg;
 }
 @media (forced-colors: active) {
+  [data-small] .told:not(:empty) {
+    border: 1px solid CanvasText;
+  }
   .options {
     border: 1px solid ButtonBorder;
   }
