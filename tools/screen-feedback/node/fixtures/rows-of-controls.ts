@@ -1,133 +1,286 @@
-import type { Person } from "./person.ts";
+export interface Box {
+  readonly left: number;
+  readonly top: number;
+  readonly right: number;
+  readonly bottom: number;
+}
+export interface Item {
+  readonly name: string;
+  readonly isFree: boolean;
+  readonly isControl: boolean;
+  readonly across?: number;
+  readonly box: Box;
+  readonly edge?: Box;
+  readonly ink?: Box;
+  readonly line?: number;
+  readonly middle?: number;
+  readonly size?: number;
+}
+export interface Row {
+  readonly id: string;
+  readonly key: string;
+  readonly says: readonly string[];
+  readonly items: readonly Item[];
+}
 
-export const faultsOfRows = (person: Person): Promise<string[]> =>
-  person.look((root) => {
-    const controls = ".cap, .quiet, .lever, .field";
-    const near = 0.5;
-    const pen = new OffscreenCanvas(1, 1).getContext("2d");
-    const isSeen = (one: Element): boolean =>
-      one.checkVisibility({ visibilityProperty: true, opacityProperty: true });
-    const nameOf = (one: Element): string =>
-      one.ariaLabel ?? (one.textContent.trim().slice(0, 24) || one.className);
-
-    function below(one: Element): number {
-      const edges = getComputedStyle(one).boxShadow.split(/,(?![^(]*\))/);
-      const hard = edges.map((edge) => {
-        const [, down = "0", blur = "0"] = edge.match(/-?[\d.]+px/g) ?? [];
-        return edge.includes("inset") || Number.parseFloat(blur) > 0 ? 0 : Number.parseFloat(down);
-      });
-      return Math.max(0, ...hard);
-    }
-    function drawn(one: Element): DOMRect {
-      const { x, y, width, height } = one.getBoundingClientRect();
-      return new DOMRect(x, y, width, height + below(one));
-    }
-    function baselineOf(one: Element): number | undefined {
-      const reader = document.createTreeWalker(one, NodeFilter.SHOW_TEXT);
-      while (pen && reader.nextNode()) {
-        const text = reader.currentNode as Text;
-        const holder = text.parentElement;
-        if (holder && isSeen(holder) && text.data.trim() && !holder.closest("kbd, .count-badge")) {
-          const range = new Range();
-          range.selectNodeContents(text);
-          const { bottom } = range.getBoundingClientRect();
-          const { fontStyle, fontWeight, fontSize, fontFamily } = getComputedStyle(holder);
-          pen.font = `${fontStyle} ${fontWeight} ${fontSize} ${fontFamily}`;
-          return bottom - pen.measureText(text.data).fontBoundingBoxDescent;
-        }
+const around = (boxes: readonly Box[]): Box | undefined =>
+  boxes.length === 0
+    ? undefined
+    : {
+        left: Math.min(...boxes.map(({ left }) => left)),
+        top: Math.min(...boxes.map(({ top }) => top)),
+        right: Math.max(...boxes.map(({ right }) => right)),
+        bottom: Math.max(...boxes.map(({ bottom }) => bottom)),
+      };
+const plain = ({ left, top, right, bottom }: Box): Box => ({ left, top, right, bottom });
+const isClear = (color: string): boolean =>
+  color === "transparent" || /(,\s*0|\/\s*0%?)\)$/.test(color);
+const isSeen = (one: Element): boolean => {
+  const { width, height } = one.getBoundingClientRect();
+  return (
+    Math.min(width, height) >= 1 &&
+    !one.closest(".unseen") &&
+    one.checkVisibility({ opacityProperty: true, visibilityProperty: true })
+  );
+};
+const shadowsOf = (one: Element): Box[] =>
+  getComputedStyle(one)
+    .boxShadow.split(/,(?![^(]*\))/)
+    .filter((each) => each.includes("px"))
+    .flatMap((each) => {
+      const [x = 0, y = 0, blur = 0, spread = 0] = [
+        ...each.replace(/\w+\(.*\)/, "").matchAll(/(-?[\d.]+)px/g),
+      ].map(([, size]) => Number(size));
+      const color = /\w+\(.*\)/.exec(each)?.[0] ?? "";
+      if (isClear(color) || blur > 1) {
+        return [];
       }
-      return undefined;
+      const { left, top, right, bottom } = one.getBoundingClientRect();
+      return each.includes("inset")
+        ? [{ left, top, right, bottom }]
+        : [
+            {
+              left: left + x - spread,
+              top: top + y - spread,
+              right: right + x + spread,
+              bottom: bottom + y + spread,
+            },
+          ];
+    });
+const hasBody = (one: Element): boolean => {
+  const { backgroundColor, backgroundImage, borderTopWidth, borderTopStyle, outlineStyle } =
+    getComputedStyle(one);
+  return (
+    !isClear(backgroundColor) ||
+    backgroundImage !== "none" ||
+    (borderTopStyle !== "none" && Number.parseFloat(borderTopWidth) > 0) ||
+    outlineStyle === "solid"
+  );
+};
+const edgeOf = (one: Element): Box | undefined => {
+  const shadows = shadowsOf(one);
+  if (hasBody(one) || shadows.length > 0) {
+    return around([plain(one.getBoundingClientRect()), ...shadows]);
+  }
+  return around([...one.children].filter(isSeen).flatMap((each) => edgeOf(each) ?? []));
+};
+const paintedIn = (one: Element): Element | undefined =>
+  hasBody(one) || shadowsOf(one).length > 0
+    ? one
+    : [...one.children]
+        .filter(isSeen)
+        .map(paintedIn)
+        .find((found) => found);
+const isInFront = (one: Element): boolean => {
+  const { left, top, width, height } = one.getBoundingClientRect();
+  const root = one.getRootNode() as ShadowRoot;
+  const front = root.elementFromPoint(left + width / 2, top + height / 2);
+  return front !== null && (one.contains(front) || front.contains(one));
+};
+const isRead = (node: Node): boolean =>
+  node.textContent?.trim() !== "" &&
+  node.parentElement !== null &&
+  isSeen(node.parentElement) &&
+  !node.parentElement.closest("svg, style");
+const textsOf = (one: Element): Node[] => {
+  const walk = document.createTreeWalker(one, NodeFilter.SHOW_TEXT);
+  const all: Node[] = [];
+  while (walk.nextNode()) {
+    all.push(walk.currentNode);
+  }
+  return all.filter(isRead);
+};
+const wordsOf = (node: Node): { box: Box; line: number; middle: number; size: number } => {
+  const range = document.createRange();
+  range.selectNodeContents(node);
+  const box = plain(range.getClientRects()[0] ?? range.getBoundingClientRect());
+  const style = getComputedStyle(node.parentElement as Element);
+  const pen = document.createElement("canvas").getContext("2d") as CanvasRenderingContext2D;
+  pen.font = [style.fontWeight, style.fontSize, style.fontFamily].join(" ");
+  const { fontBoundingBoxDescent, actualBoundingBoxAscent } = pen.measureText("H");
+  const line = box.bottom - fontBoundingBoxDescent;
+  return {
+    box,
+    line,
+    middle: line - actualBoundingBoxAscent / 2,
+    size: Number.parseFloat(style.fontSize),
+  };
+};
+const nameOf = (one: Element): string =>
+  (one.getAttribute("aria-label") || one.textContent || one.getAttribute("class") || one.localName)
+    .trim()
+    .replaceAll(/\s+/g, " ")
+    .slice(0, 28);
+const itemOf = (one: Element): Item => {
+  const words = textsOf(one).map(wordsOf);
+  const icons = [one, ...one.querySelectorAll("svg, canvas, img")]
+    .filter((each) => each.matches("svg, canvas, img") && isSeen(each))
+    .map((each) => plain(each.getBoundingClientRect()));
+  const edge = edgeOf(one);
+  const ink = around([...icons, ...words.map(({ box }) => box)]);
+  const [first] = words;
+  const painted = paintedIn(one)?.getBoundingClientRect();
+  return {
+    name: nameOf(one),
+    isFree: isInFront(one),
+    isControl: paintedIn(one)?.matches(".cap, .quiet, .lever, .search, .field, .glass") === true,
+    ...(painted && { across: painted.left + painted.width / 2 }),
+    box: plain(one.getBoundingClientRect()),
+    ...(edge && { edge }),
+    ...(ink && { ink }),
+    ...(first && { line: first.line, middle: first.middle, size: first.size }),
+  };
+};
+const childrenOf = (one: Element): Element[] =>
+  [...one.children].flatMap((each) => {
+    const { display, position } = getComputedStyle(each);
+    if (display === "contents") {
+      return childrenOf(each);
     }
-    const middle = (box: DOMRect): number => box.y + box.height / 2;
-    const isRow = (one: Element): boolean => {
-      const { display, flexDirection } = getComputedStyle(one);
-      return display.endsWith("grid") || (display.endsWith("flex") && flexDirection === "row");
-    };
-    const inRow = (one: Element): Element[] => {
-      if (one.matches(controls)) {
-        return [one];
-      }
-      return isRow(one) ? [...one.children].filter(isSeen).flatMap(inRow) : [];
-    };
-    function linesIn(holder: Element): Element[][] {
-      const lines: Element[][] = [];
-      for (const one of inRow(holder)) {
-        const box = drawn(one);
-        const line = lines.find(([first]) => {
-          const other = first ? drawn(first) : box;
-          const shared = Math.min(box.bottom, other.bottom) - Math.max(box.y, other.y);
-          return shared > Math.min(box.height, other.height) / 2;
-        });
-        if (line) {
-          line.push(one);
-        } else {
-          lines.push([one]);
-        }
-      }
-      return lines.filter(({ length }) => length > 1);
-    }
-
-    function differences(one: Element, other: Element): string[] {
-      const [a, b] = [drawn(one), drawn(other)];
-      const [words, otherWords] = [baselineOf(one), baselineOf(other)];
-      const found: [string, number][] = [
-        ["middle", middle(b) - middle(a)],
-        ["baseline", words && otherWords ? otherWords - words : 0],
-      ];
-      if (one.matches(".cap") && other.matches(".cap")) {
-        found.push(["upper edge", b.y - a.y], ["lower edge", b.bottom - a.bottom]);
-      }
-      return found
-        .filter(([, by]) => Math.abs(by) > near)
-        .map(
-          ([what, by]) => `${what} of "${nameOf(other)}" ${by.toFixed(2)} from "${nameOf(one)}"`,
-        );
-    }
-    function gapsIn(holder: Element): string[] {
-      const wanted = Number.parseFloat(getComputedStyle(holder).columnGap) || 0;
-      const boxes = [...holder.children].filter(isSeen).map((one) => ({ one, box: drawn(one) }));
-      return boxes.flatMap(({ one, box }, at) => {
-        const before = boxes[at - 1];
-        if (
-          !before ||
-          before.box.bottom <= box.y ||
-          !(one.matches(controls) && before.one.matches(controls))
-        ) {
-          return [];
-        }
-        const gap = box.x - before.box.right;
-        const isSpread = gap > 3 * Math.max(wanted, 8);
-        return Math.abs(gap - wanted) > near && !isSpread
-          ? [`gap ${gap.toFixed(2)} for ${wanted.toFixed(2)} before "${nameOf(one)}"`]
-          : [];
-      });
-    }
-    function marginsIn(window: Element): string[] {
-      const { paddingLeft, paddingRight } = getComputedStyle(window);
-      const box = window.getBoundingClientRect();
-      const left = box.x + Number.parseFloat(paddingLeft);
-      const right = box.right - Number.parseFloat(paddingRight);
-      return [...window.querySelectorAll(controls)].filter(isSeen).flatMap((one) => {
-        const own = drawn(one);
-        const over = Math.max(left - own.x, own.right - right);
-        return over > near ? [`"${nameOf(one)}" ${over.toFixed(2)} in the margin`] : [];
-      });
-    }
-    const windows = [...root.querySelectorAll(".desk, .editor, .own-window, .sheet")].filter(
-      isSeen,
-    );
-    const holders = [...new Set(windows.flatMap((one) => [...one.querySelectorAll("*")]))].filter(
-      (one) => isSeen(one) && isRow(one) && !one.matches(controls) && !one.closest(controls),
-    );
-    return [
-      ...new Set([
-        ...holders
-          .flatMap(linesIn)
-          .flatMap(([first, ...others]) =>
-            others.flatMap((other) => (first ? differences(first, other) : [])),
-          ),
-        ...holders.flatMap(gapsIn),
-        ...windows.flatMap(marginsIn),
-      ]),
-    ];
+    return isSeen(each) && !["absolute", "fixed"].includes(position) ? [each] : [];
   });
+const keys = "button, a[href], input, textarea, select, summary, [role=slider], [role=radiogroup]";
+const isBeside = (one: Element, other: Element): boolean => {
+  const [a, b] = [one.getBoundingClientRect(), other.getBoundingClientRect()];
+  const shared = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+  const isApart = a.left >= b.right - 2 || b.left >= a.right - 2;
+  return isApart && shared > Math.min(a.height, b.height) / 2;
+};
+const linesOf = (all: readonly Element[]): Element[][] => {
+  const lines: Element[][] = [];
+  for (const one of all) {
+    const line = lines.find((others) => others.every((other) => isBeside(one, other)));
+    if (line) {
+      line.push(one);
+    } else {
+      lines.push([one]);
+    }
+  }
+  const leftOf = (one: Element): number => one.getBoundingClientRect().left;
+  return lines.map((line) => line.sort((one, other) => leftOf(one) - leftOf(other)));
+};
+const spread = (all: readonly number[]): number =>
+  all.length < 2 ? 0 : Math.max(...all) - Math.min(...all);
+const each = (items: readonly Item[], read: (item: Item) => number | undefined): string =>
+  items.map((item) => `${item.name} ${read(item)?.toFixed(1) ?? "-"}`).join(" | ");
+const middleOf = ({ edge, box, ink, middle }: Item): number => {
+  const seen = edge ?? ink ?? box;
+  return edge || middle === undefined ? (seen.top + seen.bottom) / 2 : middle;
+};
+const gapsOf = (items: readonly Item[]): number[] =>
+  items.slice(1).map((item, at) => {
+    const before = items[at] as Item;
+    return (item.edge ?? item.box).left - (before.edge ?? before.box).right;
+  });
+const faultsOf = (items: readonly Item[]): string[] => {
+  const painted = items.filter(({ edge }) => edge);
+  const lines = items.flatMap(({ line }) => line ?? []);
+  const found: [string, number, string][] = [
+    ["BOX MIDDLE", spread(items.map(({ box }) => (box.top + box.bottom) / 2)), ""],
+    ["SEEN MIDDLE", spread(items.map(middleOf)), each(items, middleOf)],
+    [
+      "UPPER EDGE",
+      spread(painted.map(({ edge }) => edge?.top ?? 0)),
+      each(painted, (one) => one.edge?.top),
+    ],
+    [
+      "LOWER EDGE",
+      spread(painted.map(({ edge }) => edge?.bottom ?? 0)),
+      each(painted, (one) => one.edge?.bottom),
+    ],
+    ["BASELINE", spread(lines), each(items, ({ line }) => line)],
+    [
+      "GAPS",
+      spread(gapsOf(items)),
+      gapsOf(items)
+        .map((gap) => gap.toFixed(1))
+        .join(", "),
+    ],
+  ];
+  return found
+    .filter(([, size]) => size > 0.5)
+    .map(([kind, size, all]) => `${kind} ${size.toFixed(1)}${all && ` (${all})`}`);
+};
+const pathOf = (one: Element): string =>
+  [one.parentElement, one]
+    .map((at) => at?.getAttribute("class")?.split(" ")[0] || at?.localName)
+    .join(" > ");
+const rowOf = (one: Element, id: string, line: readonly Element[], says: string[]): Row => {
+  const items = line.map(itemOf);
+  const kinds = says.map((words) => words.replaceAll(/[\d.-]+/g, "#").split(" (")[0]);
+  const names = items.map(({ name }) => name.replaceAll(/\d+/g, "#")).slice(0, 4);
+  return { id, key: [pathOf(one), names, kinds].join("; "), says, items };
+};
+const marksOf = (one: HTMLElement, all: Map<string, Element>): string => {
+  one.dataset.row ??= String(Math.random()).slice(2, 10);
+  all.set(one.dataset.row, one);
+  return one.dataset.row;
+};
+const rowsIn = (root: ShadowRoot): Row[] => {
+  const marked = new Map<string, Element>();
+  const parents = [...root.querySelectorAll<HTMLElement>("*")].filter(
+    (one) => isSeen(one) && !one.closest("button, svg") && one.children.length > 1,
+  );
+  const rows = parents.flatMap((one) =>
+    linesOf(childrenOf(one))
+      .filter((line) => line.length > 1)
+      .map((line) => rowOf(one, marksOf(one, marked), line, faultsOf(line.map(itemOf)))),
+  );
+  return rows;
+};
+const parts = {
+  paintedIn,
+  isInFront,
+  isBeside,
+  around,
+  plain,
+  isClear,
+  isSeen,
+  shadowsOf,
+  hasBody,
+  edgeOf,
+  isRead,
+  textsOf,
+  wordsOf,
+  nameOf,
+  itemOf,
+  childrenOf,
+  linesOf,
+  spread,
+  each,
+  middleOf,
+  gapsOf,
+  faultsOf,
+  pathOf,
+  rowOf,
+  marksOf,
+  rowsIn,
+};
+const source = [
+  `const keys = ${JSON.stringify(keys)}`,
+  ...Object.entries(parts).map(([name, part]) => `const ${name} = ${part.toString()}`),
+  "return rowsIn(root);",
+].join(";\n");
+export const readRows = { toString: () => `(root) => {${source}}` } as unknown as (
+  root: ShadowRoot,
+) => Row[];

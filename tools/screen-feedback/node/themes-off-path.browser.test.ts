@@ -75,14 +75,6 @@ test(
     await person.press("Settings");
     await person.press("Settings");
     assert.equal(await scrolledDown(), 0);
-    const startsOfActs = await person.look((root) => {
-      const acts = [...root.querySelectorAll(".settings-acts > *")];
-      return acts
-        .filter((act) => act.checkVisibility())
-        .map((act) => act.getBoundingClientRect().x);
-    });
-    assert.ok(startsOfActs.length > 2);
-    assert.equal(new Set(startsOfActs).size, 1, startsOfActs.join());
     await person.press("Themes");
     assert.equal(await scrolledDown(), 0, "a window starts at its top again");
     await person.pressByKeyboard("Customize theme");

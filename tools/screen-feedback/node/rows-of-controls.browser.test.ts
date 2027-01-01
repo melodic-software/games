@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { examples } from "../core/fixtures/changed-request.ts";
 import { asked } from "./fixtures/asked.ts";
 import type { Person } from "./fixtures/person.ts";
-import { faultsOfRows } from "./fixtures/rows-of-controls.ts";
+import { type Item, readRows } from "./fixtures/rows-of-controls.ts";
 import {
   cards,
   comment,
@@ -29,6 +29,7 @@ const setups: Readonly<Record<string, Setup>> = {
   "large text": { size: wide, textSize: 160 },
 };
 const requests = Object.keys(examples) as (keyof typeof examples)[];
+const longest = { ...inBrowser, timeout: 90_000 };
 
 async function prepare({ page, ask }: Stage, { colorScheme = "light", textSize }: Setup) {
   await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
@@ -36,17 +37,29 @@ async function prepare({ page, ask }: Stage, { colorScheme = "light", textSize }
     await ask({ word: "set", scope: "user", name: "textSize", value: textSize });
   }
 }
+const spread = (all: readonly number[]): number => Math.max(...all) - Math.min(...all);
+function differenceIn(items: readonly Item[]): string[] {
+  const controls = items.flatMap(({ name, isControl, edge }) =>
+    isControl && edge ? [{ name, ...edge }] : [],
+  );
+  const isApart =
+    controls.length > 1 &&
+    (["top", "bottom"] as const).some((side) => spread(controls.map((one) => one[side])) > 0.5);
+  const placeOf = ({ name, top, bottom }: (typeof controls)[number]): string =>
+    `${name} ${top.toFixed(1)}-${bottom.toFixed(1)}`;
+  return isApart ? [controls.map(placeOf).join(" | ")] : [];
+}
 async function measure(person: Person, place: string): Promise<string[]> {
-  const faults = await lastValue(() => faultsOfRows(person), []);
-  return faults.map((fault) => `${place}: ${fault}`);
+  const read = async (): Promise<string[]> => {
+    const rows = await person.look(readRows);
+    return rows.flatMap(({ items }) => differenceIn(items));
+  };
+  return (await lastValue(read, [])).map((difference) => `${place}: ${difference}`);
 }
 
 for (const [name, setup] of Object.entries(setups)) {
   const { size } = setup;
-  test(`every row of controls stands in line, ${name}`, {
-    ...inBrowser,
-    timeout: 90_000,
-  }, async () => {
+  test(`controls in one row end on one line, ${name}`, longest, async () => {
     await using cleanUp = new AsyncDisposableStack();
     const stage = await stageWith(cleanUp, cards, size.width);
     const { page, person, ask } = stage;
@@ -65,18 +78,15 @@ for (const [name, setup] of Object.entries(setups)) {
     found.push(...(await measure(person, "settings")));
     await person.press("Settings");
     await pressInSettings(person, "Themes");
+    await person.pressByKeyboard("Save as");
+    found.push(...(await measure(person, "name of a theme")));
+    await page.keyboard.press("Escape");
     await person.pressByKeyboard("Customize theme");
-    await person.goToKey("Shadow");
-    await page.keyboard.press("ArrowRight");
-    await person.pressByKeyboard("Compare");
-    found.push(...(await measure(person, "themes")));
+    found.push(...(await measure(person, "customize")));
     assert.deepEqual(found, []);
   });
 
-  test(`every row of a request stands in line, ${name}`, {
-    ...inBrowser,
-    timeout: 90_000,
-  }, async () => {
+  test(`controls of a request in one row end on one line, ${name}`, longest, async () => {
     const found: string[] = [];
     for (const one of requests) {
       await using cleanUp = new AsyncDisposableStack();
@@ -89,3 +99,27 @@ for (const [name, setup] of Object.entries(setups)) {
     assert.deepEqual(found, []);
   });
 }
+
+test("what has no ground starts on the line of the words above it", inBrowser, async () => {
+  await using cleanUp = new AsyncDisposableStack();
+  const { person } = await stageWith(cleanUp, cards);
+  await person.press("Settings");
+  const startsOf = (selector: string, first: string): Promise<number[]> =>
+    person.look(
+      (root, [all, inside]) =>
+        [...root.querySelectorAll(all)]
+          .filter((one) => one.checkVisibility())
+          .map((one) => (one.querySelector(inside) ?? one).getBoundingClientRect().x),
+      [selector, first] as const,
+    );
+  const [line = 0] = await startsOf(".settings-list", ".row-name");
+  const starts = await startsOf(
+    ".settings-body > .quiet, .settings-acts > *, .tools",
+    ".icon, span",
+  );
+  assert.ok(starts.length > 3);
+  assert.deepEqual(
+    starts.filter((start) => Math.abs(start - line) > 0.5),
+    [],
+  );
+});

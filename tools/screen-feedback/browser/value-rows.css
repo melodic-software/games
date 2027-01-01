@@ -16,12 +16,13 @@
   gap: var(--space-near);
   min-height: 0;
   margin: calc(-1 * var(--ring)) calc(-1 * var(--space)) 0;
-  padding: var(--ring) var(--space);
+  padding: var(--ring) var(--space) var(--space);
   scroll-padding-block: var(--space-near);
   overflow: hidden auto;
 }
-.settings-body > .quiet {
+:is(.settings-body, .settings-acts, .layout, .history) > .quiet {
   justify-self: start;
+  margin-left: calc(-1 * var(--space-near));
 }
 .desk .settings-foot {
   flex: none;
@@ -34,9 +35,11 @@
 .settings-list {
   isolation: isolate;
 }
+.settings-list > .finder {
+  margin-bottom: var(--space);
+}
 .settings-acts {
   display: grid;
-  justify-items: start;
   gap: var(--space-tight);
 }
 @media (height < 32em) {

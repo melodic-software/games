@@ -27,7 +27,7 @@
 }
 .request-head {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: var(--space-near);
 }
 .request-head > div {
@@ -57,7 +57,6 @@
   font-size: var(--small);
 }
 .request-place {
-  padding-top: 0.25em;
   font-weight: 640;
 }
 .request-core {

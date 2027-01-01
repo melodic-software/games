@@ -4,7 +4,7 @@
 .desk[data-small] {
   --room-for-hint: calc(4 * var(--u));
   gap: var(--space-near);
-  padding-block: var(--space-near);
+  padding-top: var(--space-near);
   overflow: visible;
 }
 .docked[data-small][data-position] {

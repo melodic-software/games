@@ -259,7 +259,7 @@ const themesWindow: PanelSlice<"set" | "changeThemes"> = (desk) => {
       list,
       make(
         "div",
-        { class: "themes-keys" },
+        { class: "extras themes-keys" },
         edit,
         saveAs,
         importOne,
