@@ -217,11 +217,10 @@ for (const kind of kinds) {
         await person.write("The button is easy to miss. Make it wider, and keep the green.");
         await person.press("Technical details that go along");
         await person.sees("Last actions");
-        assert.deepEqual(await shareSeen(person, [".writing-field", ".fold", ".details li"]), {
-          ".writing-field": 100,
-          ".fold": 100,
-          ".details li": 100,
-        });
+        assert.deepEqual(
+          await shareSeen(person, [".writing-field", ".extras .fold", ".details li"]),
+          { ".writing-field": 100, ".extras .fold": 100, ".details li": 100 },
+        );
       });
     }
 
