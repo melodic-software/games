@@ -50,7 +50,7 @@ export interface ServerGenerationsState {
   notes(): object;
 }
 
-export interface ServerStatsRecorder {
+interface ServerStatsRecorder {
   record(fields: Readonly<Record<string, unknown>>): void;
 }
 

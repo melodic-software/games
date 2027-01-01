@@ -15,16 +15,16 @@
   "scripts": {
     "prepare": "lefthook install",
     "build": "npm run build --workspace=packages --if-present && npm run build --workspace=servers --if-present",
-    "check": "node tools/repository-checks/commands/check.ts",
+    "check": "node tools/repository-linter/commands/check.ts",
     "check:agnostic": "node scripts/check-agnostic.mjs",
     "check:servers": "npm run build && npm run typecheck --workspace=packages --workspace=servers --if-present && npm run test:servers && npm run check:agnostic",
-    "generate": "node tools/repository-checks/generate.ts",
-    "list": "node tools/repository-checks/commands/list.ts",
-    "record": "node tools/repository-checks/commands/record-asset.ts",
+    "generate": "node tools/repository-linter/generate.ts",
+    "list": "node tools/repository-linter/commands/list.ts",
+    "record": "node tools/repository-linter/commands/record-asset.ts",
     "shared-files": "node \"${STANDARDS_DIR:-$(git rev-parse --git-path info/lefthook-remotes/standards-main)}/components/shared-files/fetch-shared-files.mjs\"",
     "toolbox": "node tools/command-runner/commands/toolbox.ts",
     "test:servers": "node --test --test-reporter=dot \"packages/*/src/**/*.test.ts\" \"servers/*/src/**/*.test.ts\" \"servers/*/test/**/*.test.mjs\" \"scripts/*.test.mjs\"",
-    "tests": "node tools/repository-checks/commands/run-tests.ts --test --test-reporter=dot \"tools/repository-checks/**/*.test.ts\""
+    "tests": "node tools/repository-linter/commands/run-tests.ts --test --test-reporter=dot \"tools/repository-linter/**/*.test.ts\""
   },
   "devDependencies": {
     "@types/node": "24.19.5",

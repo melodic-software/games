@@ -1,5 +1,5 @@
 {
-  "$schema": "../../tools/repository-checks/schemas/module.schema.json",
+  "$schema": "../../tools/repository-linter/schemas/module.schema.json",
   "summary": "Signal a program together with the processes it started",
   "useWhen": ["A command or browser must leave no child processes running when it stops"],
   "pieces": {

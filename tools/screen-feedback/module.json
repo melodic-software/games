@@ -1,5 +1,5 @@
 {
-  "$schema": "../repository-checks/schemas/module.schema.json",
+  "$schema": "../repository-linter/schemas/module.schema.json",
   "summary": "Let a person point at a running page and an agent answer beside it",
   "useWhen": [
     "A person should say what is wrong with a page, a prototype or a game by pointing at it",

@@ -91,7 +91,7 @@ function manifestOf(specifier: string, from: string): string {
   return realpathSync(path);
 }
 
-function partsOfThisTool(): { top: string; parts: ReadonlySet<string> } {
+function modulesOfThisTool(): { top: string; modules: ReadonlySet<string> } {
   const manifest = manifestOf(".", import.meta.url);
   const top = dirname(manifestOf("..", pathToFileURL(manifest).href));
   const { name, dependencies } = JSON.parse(readFileSync(manifest, "utf8"));
@@ -99,20 +99,16 @@ function partsOfThisTool(): { top: string; parts: ReadonlySet<string> } {
   const ours = Object.keys(dependencies)
     .filter((one) => one.startsWith(scope))
     .map((one) => manifestOf(one, import.meta.url));
-  const partOf = (path: string): string => relative(top, path).split(sep).slice(0, 2).join(sep);
-  return { top, parts: new Set([manifest, ...ours].map(partOf)) };
+  const moduleOf = (path: string): string => relative(top, path).split(sep).slice(0, 2).join(sep);
+  return { top, modules: new Set([manifest, ...ours].map(moduleOf)) };
 }
 
-/**
- * A repository that has only this tool and the parts of ours that it asks for, each at its real
- * place, so that a test can ask for the tool as everybody else does.
- */
 export function newRepository(): string {
   const root = mkdtempSync(join(scratch, "repository-"));
-  const { top, parts } = partsOfThisTool();
-  for (const part of parts) {
-    mkdirSync(join(root, dirname(part)), { recursive: true });
-    symlinkSync(join(top, part), join(root, part), "junction");
+  const { top, modules } = modulesOfThisTool();
+  for (const module of modules) {
+    mkdirSync(join(root, dirname(module)), { recursive: true });
+    symlinkSync(join(top, module), join(root, module), "junction");
   }
   return root;
 }
