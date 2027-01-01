@@ -504,13 +504,7 @@
 }
 .own-window {
   --first-width: 23;
-}
-.own-window.docked:is([data-position^="top-"], [data-position^="bottom-"]) {
-  --wide: min(
-    max(var(--least-width), var(--width, var(--first-width))) *
-    var(--u),
-    max(var(--least-beside-panel, 20) * var(--u), 100% - var(--panel-beside) - 3 * var(--inset))
-  );
+  --least-beside-panel: 20;
 }
 :is(.desk, .own-window)[data-in-front] {
   z-index: 2;

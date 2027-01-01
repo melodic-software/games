@@ -3,6 +3,8 @@ import { suite, test } from "node:test";
 
 import type { Page } from "playwright-core";
 
+import type { Position } from "../core/docking.ts";
+import { type Box, isTouching } from "../core/shapes.ts";
 import { stageAt } from "./fixtures/callouts.ts";
 import type { Loop } from "./fixtures/loop.ts";
 import { type Person, personAt } from "./fixtures/person.ts";
@@ -10,6 +12,7 @@ import { inBrowser, stageWith } from "./fixtures/stage.ts";
 import { valueAtLast } from "./fixtures/value-at-last.ts";
 import { pointAt } from "./fixtures/work-on-page.ts";
 
+const largeRoom = { width: 1280, height: 800 };
 const smallRoom = { width: 640, height: 400 };
 const longName = "Water the lavender in the long bed by the door before noon";
 
@@ -59,6 +62,30 @@ const headOf = (person: Person): Promise<Head> =>
         .map((key) => key.ariaLabel ?? ""),
     };
   });
+type Name = "panel" | "files" | "conversation";
+const selectors: Readonly<Record<Name, string>> = {
+  panel: ".desk",
+  files: ".files-window",
+  conversation: ".editor",
+};
+const boxOf = (person: Person, name: Name | "landing"): Promise<Box> =>
+  person.look(
+    (root, selector) => {
+      const {
+        x = 0,
+        y = 0,
+        width = 0,
+        height = 0,
+      } = root.querySelector(selector)?.getBoundingClientRect() ?? {};
+      return { x, y, width, height };
+    },
+    name === "landing" ? ".files-window ~ .docking-signs .landing:not([hidden])" : selectors[name],
+  );
+const positionOf = (person: Person, name: Name): Promise<string> =>
+  person.look(
+    (root, selector) => root.querySelector<HTMLElement>(selector)?.dataset.position ?? "",
+    selectors[name],
+  );
 const placeOf = (person: Person): Promise<string> =>
   person.look((root) => {
     const window = root.querySelector(".editor.own-window");
@@ -66,15 +93,13 @@ const placeOf = (person: Person): Promise<string> =>
     return `${Math.round(x)},${Math.round(y)}`;
   });
 
-type Name = "panel" | "files" | "conversation";
 interface Reach {
   readonly covered: readonly string[];
   readonly gripAt?: { readonly x: number; readonly y: number };
 }
 const reachOf = (person: Person, name: Name): Promise<Reach> =>
-  person.look((root, wanted) => {
-    const selectors = { panel: ".desk", files: ".files-window", conversation: ".editor" };
-    const window = root.querySelector(selectors[wanted]);
+  person.look((root, selector) => {
+    const window = root.querySelector(selector);
     const isHit = (one: Element, x: number, y: number): boolean => {
       const front = root.elementFromPoint(x, y);
       return front !== null && (one.contains(front) || front.contains(one));
@@ -100,7 +125,7 @@ const reachOf = (person: Person, name: Name): Promise<Reach> =>
         .map((key) => key.ariaLabel ?? key.textContent),
       ...(middle !== undefined && free.length >= 24 && { gripAt: { x: middle, y } }),
     };
-  }, name);
+  }, selectors[name]);
 async function bringToFront(page: Page, person: Person, name: Name): Promise<void> {
   const { gripAt } = await reachOf(person, name);
   assert.ok(gripAt, `the head of ${name} can be pressed`);
@@ -109,7 +134,181 @@ async function bringToFront(page: Page, person: Person, name: Name): Promise<voi
   assert.deepEqual(covered, [], `${name} comes to the front`);
 }
 
+const placeWindow = (ask: Loop["ask"], name: Name, position: Position): Promise<unknown> =>
+  ask({
+    word: "set",
+    scope: "user",
+    name: `windows.${name}`,
+    value: { position, ...(name === "panel" && { isCollapsed: false }) },
+  });
+async function openThree(cleanUp: AsyncDisposableStack, size = largeRoom) {
+  const stage = await stageAt(cleanUp, "/page", size);
+  const { page, person, ask } = stage;
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await sendOne(page, person, "#save");
+  await reply(ask, "question");
+  await person.sees("How wide?");
+  await person.press("1");
+  await person.seesKey("Detach Conversation");
+  return stage;
+}
+const openPositions = (person: Person, name: Name): Promise<void> =>
+  person.click(`${selectors[name]} .position-key`);
+const offRows = (person: Person): Promise<string[]> =>
+  person.look((root) =>
+    [...root.querySelectorAll(".menu-row[aria-disabled=true]")].map((row) =>
+      [...row.childNodes].map(({ textContent }) => textContent).join(" "),
+    ),
+  );
+async function pull(page: Page, person: Person, name: Name, to: Pick<Box, "x" | "y">) {
+  const { gripAt } = await reachOf(person, name);
+  assert.ok(gripAt, `the head of ${name} can be pressed`);
+  await page.mouse.move(gripAt.x, gripAt.y);
+  await page.mouse.down();
+  await page.mouse.move(to.x + 40, to.y - 40, { steps: 4 });
+  await page.mouse.move(to.x, to.y, { steps: 4 });
+}
+
 suite("windows of their own", { concurrency: 4 }, () => {
+  for (const [size, panelPositions] of [
+    [largeRoom, ["right", "left", "bottom"]],
+    [smallRoom, ["right", "left"]],
+  ] as const) {
+    test(
+      `beside a panel at a whole side, never on top of it, at ${size.width} px`,
+      inBrowser,
+      async () => {
+        await using cleanUp = new AsyncDisposableStack();
+        const { person, ask } = await openThree(cleanUp, size);
+        const stands = async (name: Name, position: Position) => {
+          const [panel, own] = [await boxOf(person, "panel"), await boxOf(person, name)];
+          const isInRoom =
+            own.x >= 0 &&
+            own.y >= 0 &&
+            own.x + own.width <= size.width &&
+            own.y + own.height <= size.height;
+          const isThere = (await positionOf(person, name)) === position && own.width > 100;
+          return { isThere, isInRoom, isOnPanel: isTouching(panel, own) };
+        };
+        const beside = { isThere: true, isInRoom: true, isOnPanel: false };
+        for (const panelAt of panelPositions) {
+          await placeWindow(ask, "panel", panelAt);
+          for (const [files, conversation] of [
+            ["bottom-right", "top-left"],
+            ["bottom-left", "top-right"],
+          ] as const) {
+            await placeWindow(ask, "files", files);
+            await placeWindow(ask, "conversation", conversation);
+            for (const [name, position] of [
+              ["files", files],
+              ["conversation", conversation],
+            ] as const) {
+              const now = await valueAtLast(() => stands(name, position), beside);
+              assert.deepEqual(now, beside, `${name} ${position}, panel ${panelAt}`);
+            }
+          }
+        }
+      },
+    );
+  }
+
+  test("a drag shows where beside the panel it lands, and there it lands", inBrowser, async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const { page, person, ask } = await openThree(cleanUp);
+    await placeWindow(ask, "panel", "right");
+    await person.press("Detach Files");
+    await person.seesKey("In the panel");
+    const edge = (await boxOf(person, "panel")).x;
+    for (const isAtRight of [false, true]) {
+      const { width } = await boxOf(person, "files");
+      const handAt = isAtRight ? edge - width / 2 - 20 : width / 2 + 20;
+      await pull(page, person, "files", { x: handAt, y: 40 });
+      await page.waitForTimeout(300);
+      const landing = await boxOf(person, "landing");
+      await page.mouse.up();
+      const wanted = isAtRight ? "top-right" : "top-left";
+      await valueAtLast(() => positionOf(person, "files"), wanted);
+      assert.deepEqual(await valueAtLast(() => boxOf(person, "files"), landing), landing);
+    }
+  });
+
+  test("its head has no arrow that does nothing", inBrowser, async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const { person, ask } = await openThree(cleanUp);
+    await placeWindow(ask, "panel", "right");
+    const arrows = (): Promise<string[]> =>
+      person.look((root) =>
+        [...root.querySelectorAll<HTMLElement>(".pane-collapse")]
+          .filter((key) => key.checkVisibility())
+          .map((key) => key.ariaLabel ?? ""),
+      );
+    const inPanel = ["Collapse Comments", "Collapse Conversation", "Collapse Files"];
+    assert.deepEqual(await valueAtLast(arrows, inPanel), inPanel);
+    await person.press("Detach Files");
+    await person.press("Detach Conversation");
+    const outside = ["Collapse Comments"];
+    assert.deepEqual(await valueAtLast(arrows, outside), outside);
+    await person.click(".files-window [aria-label='In the panel']");
+    await person.click(".editor [aria-label='In the panel']");
+    assert.deepEqual(await valueAtLast(arrows, inPanel), inPanel);
+  });
+
+  test("a corner that is taken cannot be chosen, and says by whom", inBrowser, async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const { page, person } = await openThree(cleanUp);
+    await person.press("Detach Conversation");
+    await person.seesKey("In the panel");
+    await openPositions(person, "conversation");
+    await person.press("Top right");
+    await valueAtLast(() => positionOf(person, "conversation"), "top-right");
+    await person.press("Files");
+    await person.press("Detach Files");
+    await valueAtLast(() => positionOf(person, "files"), "bottom-left");
+
+    for (const [name, off] of [
+      ["files", ["Bottom right Taken: Panel", "Top right Taken: Conversation"]],
+      ["conversation", ["Bottom right Taken: Panel", "Bottom left Taken: Files"]],
+      ["panel", ["Bottom left Taken: Files", "Top right Taken: Conversation"]],
+    ] as const) {
+      const before = await positionOf(person, name);
+      await openPositions(person, name);
+      assert.deepEqual(await valueAtLast(() => offRows(person), [...off]), off, name);
+      await person.press(off[0].split(" Taken")[0] ?? "");
+      assert.deepEqual(await offRows(person), off, `${name}: the list stays`);
+      assert.equal(await positionOf(person, name), before, name);
+      await page.keyboard.press("Escape");
+    }
+
+    await pull(page, person, "files", { x: 1270, y: 30 });
+    await person.sees("Taken: Conversation");
+    await page.waitForTimeout(300);
+    await page.mouse.up();
+    assert.equal(await valueAtLast(() => positionOf(person, "files"), "floating"), "floating");
+    assert.equal(await positionOf(person, "conversation"), "top-right");
+  });
+
+  test("settings that place all in one corner hide none of them", inBrowser, async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const { page, person, ask } = await openThree(cleanUp);
+    for (const name of ["files", "conversation", "panel"] as const) {
+      await placeWindow(ask, name, "top-right");
+    }
+    const apart = { panel: "top-right", conversation: "bottom-right", files: "bottom-left" };
+    const positions = (by: Person) => async () => ({
+      panel: await positionOf(by, "panel"),
+      conversation: await positionOf(by, "conversation"),
+      files: await positionOf(by, "files"),
+    });
+    assert.deepEqual(await valueAtLast(positions(person), apart), apart);
+    await page.reload();
+    const again = await personAt(page);
+    await again.seesKey("Close");
+    assert.deepEqual(await valueAtLast(positions(again), apart), apart);
+    for (const name of ["panel", "conversation", "files"] as const) {
+      assert.deepEqual((await reachOf(again, name)).covered, [], `nothing covers ${name}`);
+    }
+  });
+
   test("the whole title and the state stand beside the keys", inBrowser, async () => {
     await using cleanUp = new AsyncDisposableStack();
     const body = `<h1>Beds</h1><button id="bed">${longName}</button>`;
