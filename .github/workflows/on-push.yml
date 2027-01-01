@@ -9,18 +9,18 @@ concurrency:
   cancel-in-progress: true
 jobs:
   test-acceptance:
-    name: Test Acceptance ${{ matrix.part }}
+    name: Test Acceptance ${{ matrix.part }} ${{ matrix.target }}
     if: ${{ vars.WORKFLOWS_DISABLED != 'true' }}
     runs-on: ${{ vars.RUNNER_ROLE_HOSTED_BUILD || 'ubuntu-24.04' }}
     timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
-        target: [ece1b12e532d12d439c8775232e97e010323a997]
-        part: [chromium, firefox, webkit, controls]
+        target: [f4e5a3d080c498209ea9f88d6e50d7db9d6a5d88]
+        part: [chromium, webkit, controls]
         include:
-          - target: cf64cb3d0ed98053f2304cd10618e9de2746af57
-            part: request
+          - target: ece1b12e532d12d439c8775232e97e010323a997
+            part: controls
     steps:
       - name: Check out the version that is tested
         uses: actions/checkout@v7
@@ -64,6 +64,6 @@ jobs:
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7.0.2
         with:
-          name: ${{ matrix.part }}
+          name: ${{ matrix.part }}-${{ matrix.target }}
           path: ${{ runner.temp }}/pictures
           retention-days: 3

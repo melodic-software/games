@@ -91,7 +91,7 @@ for (const kind of kinds) {
         return root.activeElement === one;
       });
       const seen = [await scrolled(page)];
-      for (const letter of "abc") {
+      for (const letter of "ab c") {
         await page.keyboard.type(letter);
         await page.waitForTimeout(150);
         seen.push(await scrolled(page));
@@ -137,10 +137,10 @@ for (const kind of kinds) {
       await note("start");
       await marked(run, "#new");
       await note("marked");
-      for (const letter of "abc") {
+      for (const letter of "ab c") {
         await page.keyboard.type(letter);
         await page.waitForTimeout(250);
-        await note(letter);
+        await note(letter === " " ? "space" : letter);
       }
       await run.shot("typed");
       await page.evaluate(() => scrollTo(0, 0));
@@ -157,6 +157,7 @@ for (const kind of kinds) {
       await run.press("Add");
       await page.evaluate(() => scrollTo(0, 0));
       for (const key of ["Tab", "Shift+Tab"]) {
+        await page.mouse.click(4, 400);
         const stops: string[] = [];
         for (let at = 0; at < 30; at += 1) {
           await page.keyboard.press(key);
