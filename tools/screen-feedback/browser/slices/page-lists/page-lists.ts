@@ -23,7 +23,6 @@ export const pageLists: PanelSlice = ({ page, screen }) => {
 
   function tell(words: string): void {
     say(told, words);
-    told.scrollIntoView({ block: "nearest" });
   }
   async function act(list: string, entry: Entry, action: ActionInList): Promise<void> {
     say(told, "");

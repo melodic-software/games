@@ -78,7 +78,9 @@ const mistakesInTools = (names: readonly string[], offered: readonly string[]): 
   names.flatMap((name, index) =>
     placed(
       `tools[${index}]`,
-      offered.includes(name) ? undefined : faultWithNames(`There is no tool "${name}".`, offered),
+      offered.includes(name) || name !== ""
+        ? undefined
+        : faultWithNames(`There is no tool "${name}".`, offered),
     ),
   );
 

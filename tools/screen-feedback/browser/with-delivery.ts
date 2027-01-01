@@ -99,7 +99,7 @@ export function openWithDelivery(given: Destination, around: Around): void {
   );
   void Promise.all([storing, opened, around.fromAuthor({ tools: toolNamesIn(slices) })])
     .then(([{ sharing }, { agent }, given]) =>
-      inOneTab("author", sharing, () => showFromAuthor(agent, urlHere(), given)),
+      sharing ? showFromAuthor(agent, urlHere(), given) : showFromAuthor(agent, urlHere(), given),
     )
     .catch(reportError);
   const takePicture = pictureFrom(loadCamera, { wasPassword });

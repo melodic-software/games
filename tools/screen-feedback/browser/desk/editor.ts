@@ -278,7 +278,6 @@ export function openEditor(
     node.hidden = draft === undefined;
     node.toggleAttribute("data-aside", drafts.waitsFor() !== undefined);
     if (draft) {
-      focus.begin();
       const { enter } = view.settings.now;
       node.dataset.enter = enter;
       say(sendNow.querySelector("kbd") ?? sendNow, word(`editor.sendWith.${enter}`));
