@@ -8,8 +8,8 @@
   color: var(--on-sheet);
   box-shadow:
     var(--edge-line),
-    inset 0 calc(0.125 * var(--u)) calc(0.1875 * var(--u)) var(--shade),
-    0 1px 0 var(--groove-lit);
+    inset 0 -1px 0 var(--groove-lit),
+    inset 0 calc(0.125 * var(--u)) calc(0.1875 * var(--u)) var(--shade);
   font-size: calc(1 * var(--u));
   line-height: 1.35;
   font-weight: 500;

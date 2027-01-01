@@ -223,11 +223,9 @@
 }
 .quiet,
 .cap.small,
-.lever button {
+.lever.small,
+.lever:not(.small) button {
   min-height: max(var(--target), calc(1.875 * var(--u) * var(--tall)));
-}
-.lever.small button {
-  min-height: max(var(--target), calc(1.5 * var(--u) * var(--tall)));
 }
 .row {
   --around: calc(0.5625 * var(--u));
@@ -391,6 +389,11 @@
 .marks-keys {
   display: flex;
 }
+.extras,
+.marks-keys,
+.tools {
+  margin-left: calc(-1 * var(--space-near));
+}
 .behind-key:focus-visible,
 .said :focus-visible {
   outline-offset: calc(-0.1875 * var(--u));
@@ -417,7 +420,6 @@
   display: flex;
   flex-wrap: wrap;
   gap: 0 var(--space-near);
-  margin-left: calc(-1 * var(--space-near));
 }
 [data-control][aria-disabled="true"] {
   cursor: default;
@@ -589,7 +591,7 @@
 .said li:has(> .keys) {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  align-items: start;
+  align-items: center;
 }
 .said .keys {
   flex-wrap: nowrap;
@@ -646,6 +648,9 @@
 .answers {
   color: var(--on-paint-soft);
   font-size: var(--small);
+}
+.lists {
+  align-items: stretch;
 }
 .lists > .lever {
   flex: 1;

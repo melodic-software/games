@@ -29,6 +29,7 @@
 .file > .number {
   top: var(--from-frame);
   left: var(--from-frame);
+  min-width: max(var(--key), 1.7em);
 }
 .file > .quiet {
   right: var(--from-frame);

@@ -28,6 +28,7 @@ test("a slow hand reaches what a theme offers, with all motion on", inBrowser, a
     await setTimeout(300);
     await page.mouse.up();
   }
+  await pressSlowly("Settings");
   await pressSlowly("Themes");
   await pressSlowly("More for Neutral");
   await pressSlowly("Duplicate");

@@ -7,6 +7,7 @@ import type { AgentNow } from "../core/agent-now.ts";
 import { openWholeLoop } from "./fixtures/loop.ts";
 import { minutesPass } from "./fixtures/pass-time.ts";
 import { type Person, personAt } from "./fixtures/person.ts";
+import { pressInSettings } from "./fixtures/stage.ts";
 import { lastValue } from "./fixtures/value-at-last.ts";
 
 const isStateCut = (person: Person): Promise<boolean> =>
@@ -93,8 +94,8 @@ const looksOfPanel: readonly Look[] = [
 ];
 const themes: Look = [
   "themes",
-  (person) => person.press("Themes"),
-  (person) => person.press("Themes"),
+  (person) => pressInSettings(person, "Themes"),
+  (person) => person.press("Settings"),
 ];
 async function openEditor(person: Person): Promise<void> {
   await openCallout(person);

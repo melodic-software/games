@@ -26,7 +26,7 @@
 .find {
   flex: 1;
   display: flex;
-  align-items: center;
+  align-items: stretch;
   gap: var(--space-near);
   min-width: 0;
 }
@@ -59,7 +59,7 @@
 .search {
   flex: 1 1 7em;
   min-width: 0;
-  height: calc(1.75 * var(--u));
+  min-height: 0;
   padding: 0 var(--space-near);
   border: 0;
   border-radius: var(--round);

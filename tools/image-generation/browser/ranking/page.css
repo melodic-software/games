@@ -192,7 +192,7 @@
   width: calc(var(--number) * 0.72);
   height: calc(var(--number) * 0.68);
   min-height: 0;
-  padding: 0;
+  padding: 0 0 var(--lift);
   border-radius: calc(var(--number) * 0.11);
   font-size: calc(var(--number) * 0.46);
   font-weight: 820;
@@ -327,7 +327,7 @@ button.key-row:hover {
   padding: 0 calc(0.5 * var(--u));
   border-radius: calc(0.25 * var(--u));
   background: var(--key);
-  box-shadow: 0 calc(0.125 * var(--u)) 0 var(--key-side);
+  box-shadow: inset 0 calc(-0.125 * var(--u)) 0 var(--key-side);
   color: var(--on-ground);
   font-size: var(--u);
   font-weight: 680;
