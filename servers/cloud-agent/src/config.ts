@@ -34,6 +34,8 @@ const DEFAULT_MAX_ACTIVE_RUNS = 1;
 const MIN_MAX_ACTIVE_TOTAL = 1;
 const MAX_ACTIVE_TOTAL_LIMIT = 100;
 export const MAX_COUNTED_RUNS = 30;
+export const MAX_COMPARED_PULL_REQUESTS = 100;
+export const MAX_COMPARED_FILES = 100;
 export const DEFAULT_ALLOWED_WORKFLOWS: readonly string[] = Object.freeze([]);
 
 function isEnabledFlag(value: string | undefined): boolean {

@@ -1,4 +1,4 @@
-import { dirname } from "node:path";
+import { dirname } from "node:path/posix";
 
 import type { Report } from "../report.ts";
 import { isText, matches, type Repository, readText } from "../repository.ts";
