@@ -1,31 +1,34 @@
-import type { Adapter, DrawnObjects, ObjectOnCanvas } from "../adapter.ts";
+import type { Setting, Values } from "@melodic-software/tuning-panel";
 
+import type { Adapter, DrawnObjects, Json, ListOfPage, StateNow } from "../adapter.ts";
+import { checkedDrawing, checkedLists, checkedState, checkedValues } from "./check-handed-over.ts";
+
+type OfferedPart = "state" | "values" | "lists" | "screenshot";
 export interface AdapterHere {
   pause(isHeld: boolean): void;
   readonly objects: DrawnObjects;
-}
-interface AdapterInPage extends AdapterHere {
+  offers(part: OfferedPart): boolean;
+  readState(): StateNow | undefined;
+  restoreState(now: Json): Promise<void>;
+  values(): Values | undefined;
+  setValue(id: string, to: Setting): void;
+  lists(): readonly ListOfPage[];
+  act(list: string, entry: string, action: string): Promise<void>;
   screenshot(): Promise<Blob | undefined>;
+  onChange(hear: () => void): void;
 }
+type AskedOften = "objects" | "values" | "lists";
 const name = "screenFeedback";
 
-function checked(thing: ObjectOnCanvas | undefined): ObjectOnCanvas | undefined {
-  if (!thing) {
-    return undefined;
-  }
-  const { x, y, width, height } = thing.box;
-  if (typeof thing.name !== "string" || ![x, y, width, height].every(Number.isFinite)) {
-    throw new TypeError("An object of screenFeedback.objects needs a name and a box in pixels.");
-  }
-  return { name: thing.name, box: { x, y, width, height } };
-}
-
-export function hearAdapter(): AdapterInPage {
+export function hearAdapter(): AdapterHere {
   const { reportError } = globalThis;
   let adapter = Reflect.get(globalThis, name) as Adapter | undefined;
   let isHeld = false;
   let letGo: (() => void) | undefined;
-  let faulty: Adapter | undefined;
+  let hear = (): void => undefined;
+  const changed = (): void => hear();
+  let unsubscribe = attempt(() => adapter?.subscribe?.(changed));
+  const faulty = new Set<AskedOften>();
 
   function attempt<Result>(act: () => Result): Result | undefined {
     try {
@@ -43,16 +46,14 @@ export function hearAdapter(): AdapterInPage {
     letGo = undefined;
     attempt(() => act?.());
   }
-  function ask(
-    find: (things: DrawnObjects) => ObjectOnCanvas | undefined,
-  ): ObjectOnCanvas | undefined {
-    if (adapter === faulty) {
+  function askUntilFaulty<Result>(part: AskedOften, act: () => Result): Result | undefined {
+    if (faulty.has(part)) {
       return undefined;
     }
     try {
-      return adapter?.objects && checked(find(adapter.objects));
+      return act();
     } catch (error) {
-      faulty = adapter;
+      faulty.add(part);
       reportError(error);
       return undefined;
     }
@@ -66,10 +67,14 @@ export function hearAdapter(): AdapterInPage {
       if (isHeld) {
         goOn();
       }
+      attempt(() => unsubscribe?.());
       adapter = next;
+      faulty.clear();
+      unsubscribe = attempt(() => adapter?.subscribe?.(changed));
       if (isHeld) {
         pause();
       }
+      changed();
     },
   });
   return {
@@ -80,8 +85,23 @@ export function hearAdapter(): AdapterInPage {
       }
     },
     objects: {
-      hitTest: (point) => ask((things) => things.hitTest(point)),
-      getByName: (wanted) => ask((things) => things.getByName(wanted)),
+      hitTest: (point) =>
+        askUntilFaulty("objects", () => checkedDrawing(adapter?.objects?.hitTest(point))),
+      getByName: (wanted) =>
+        askUntilFaulty("objects", () => checkedDrawing(adapter?.objects?.getByName(wanted))),
+    },
+    offers: (part) => adapter?.[part] !== undefined,
+    readState: () => attempt(() => adapter?.state && checkedState(adapter.state.read())),
+    async restoreState(now) {
+      await adapter?.state?.restore(now);
+    },
+    values: () =>
+      askUntilFaulty("values", () => adapter?.values && checkedValues(adapter.values.read())),
+    setValue: (id, to) => void attempt(() => adapter?.values?.set(id, to)),
+    lists: () =>
+      askUntilFaulty("lists", () => adapter?.lists && checkedLists(adapter.lists.read())) ?? [],
+    async act(list, entry, action) {
+      await adapter?.lists?.act(list, entry, action);
     },
     async screenshot() {
       try {
@@ -90,6 +110,9 @@ export function hearAdapter(): AdapterInPage {
         reportError(error);
         throw error;
       }
+    },
+    onChange(next) {
+      hear = next;
     },
   };
 }

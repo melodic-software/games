@@ -1,7 +1,9 @@
 export { changesOf } from "@melodic-software/tuning-values/changes-file.ts";
 export {
   digits,
+  fitting,
   readShort,
+  type Setting,
   shortUnit,
   type Value,
   type Values,

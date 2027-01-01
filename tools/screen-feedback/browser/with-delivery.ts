@@ -86,15 +86,14 @@ export function openWithDelivery(given: Destination, around: Around): void {
   const slices = slicesWith(
     shownDelivery.slice(() => void delivering.then(({ tryAgain }) => tryAgain())),
   );
-  const adapter = hearAdapter();
-  const takePicture = pictureFrom(loadCamera, { wasPassword, fromPage: adapter.screenshot });
+  const takePicture = pictureFrom(loadCamera, { wasPassword });
   const tab = opened.then(({ openTab }) => openTab(untilThePageEnds));
   if (isPointing) {
     void tab.then(({ useTool }) => useTool(toolsIn(slices)[0].name));
   }
   openFeedback({
     session: () => ({ ...sessionInPage(tab), takePicture }),
-    adapter,
+    adapter: hearAdapter(),
     slices,
     hasReplies: false,
     marksFrames: true,

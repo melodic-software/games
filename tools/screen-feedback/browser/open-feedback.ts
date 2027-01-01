@@ -38,6 +38,7 @@ import {
 } from "./marks-here.ts";
 import { noOwnThings, type OwnThings, openOwnThings } from "./own-things.ts";
 import type { PictureWanted } from "./picture/page-picture.ts";
+import { pictureOfPage } from "./picture/picture-of-page.ts";
 import { ignoreSecondTap, type Opening } from "./second-tap.ts";
 import type { CalloutsOnPage, Pointed, Slice, View } from "./slice.ts";
 import { watchActions } from "./surface/actions.ts";
@@ -141,7 +142,12 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
   const passing = { host: host.host, finder, session };
   const pictures = openPictures({
     ...ways,
-    takePicture: (withMarks) => session.takePicture({ root: host.root, withMarks }),
+    takePicture(withMarks) {
+      const wanted = { root: host.root, withMarks };
+      return adapter.offers("screenshot")
+        ? pictureOfPage(adapter.screenshot, wanted)
+        : session.takePicture(wanted);
+    },
     isAutomatic: () => settingsNow().screenshots === "auto",
     host: host.host,
     details: detailsNow,
