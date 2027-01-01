@@ -32,6 +32,16 @@ function around(page: Page, prefix: string) {
     },
   };
 }
+async function unfold(person: Person): Promise<void> {
+  const isFolded = await person.look((root) =>
+    [...root.querySelectorAll("button")].some(
+      (one) => one.ariaLabel === "Unfold" && one.checkVisibility(),
+    ),
+  );
+  if (isFolded) {
+    await person.press("Unfold");
+  }
+}
 async function write(page: Page, person: Person, selector: string, words: string, key: string) {
   await useTool(page, person, "Point");
   const box = await page.locator(selector).first().boundingBox();
@@ -60,12 +70,14 @@ for (const kind of kinds) {
           word: "reply",
           replies: [{ comment: "c1", status: "question", text: "How large? It has 36 px now." }],
         });
+        await unfold(person);
         await person.sees("How large");
       });
       await step("03-waiting", () =>
         write(page, person, "tbody tr:nth-child(2) .tag", "Hard to read.", "Enter"),
       );
       await step("04-comment-open", async () => {
+        await unfold(person);
         await person.press("1");
         await person.write("44 px, please");
       });
@@ -89,7 +101,7 @@ for (const kind of kinds) {
             { selector: "thead th:nth-child(3)", text: "Weights are in kg now." },
           ],
         });
-        await person.sees("Make it larger");
+        await person.sees(width < 480 ? "Callouts out of view" : "Make it larger");
       });
       await step("09-settings", () => person.press("Settings"));
       await step("10-settings-end", () =>
@@ -109,7 +121,10 @@ for (const kind of kinds) {
         await person.pressByKeyboard("Edit look");
         await page.keyboard.press("Escape");
       });
-      await step("15-files", () => person.press("Files"));
+      await step("15-files", async () => {
+        await unfold(person);
+        await person.press("Files");
+      });
       await step("16-comments", () => person.press("Comments"));
       await step("17-clear-history", async () => {
         await person.press("Settings");
@@ -120,6 +135,11 @@ for (const kind of kinds) {
         await page.keyboard.press("Escape");
         await ask({ word: "set", scope: "user", name: "windows.panel", value: { place: "right" } });
       });
+      if (width > 480) {
+        await step("19-side-with-comment", () => person.press("1"));
+        await step("20-side-with-settings", () => person.press("Settings"));
+        await step("21-side-with-themes", () => person.press("Themes"));
+      }
       assert.deepEqual(notShown, []);
     });
   }
@@ -127,9 +147,9 @@ for (const kind of kinds) {
 
 for (const kind of kinds) {
   for (const [name, answers] of [
-    ["choose", ["Cards", "Next", "Next"]],
+    ["choose", ["Cards", "Next", "Keep 12 px", "Next", "Details"]],
     ["approve", ["Details", "Approve", "Send"]],
-    ["guide", ["Next", "Next", "Next"]],
+    ["guide", ["Done", "Next", "Details"]],
   ] as const satisfies readonly (readonly [Name, readonly string[]])[]) {
     for (const width of [1280, 390]) {
       const prefix = `${kind}-${width}-request-${name}`;
@@ -143,7 +163,9 @@ for (const kind of kinds) {
         const { step, notShown } = around(page, prefix);
         await step("0", async () => undefined);
         for (const [at, key] of answers.entries()) {
-          await step(`${at + 1}-${key.toLowerCase()}`, () => person.press(key));
+          await step(`${at + 1}-${key.toLowerCase().replaceAll(" ", "-")}`, () =>
+            person.press(key),
+          );
         }
         assert.deepEqual(notShown, []);
       });

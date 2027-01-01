@@ -39,20 +39,15 @@ jobs:
           name: pictures
           path: ${{ runner.temp }}/pictures
           retention-days: 3
-  time-files:
-    name: Time Files ${{ matrix.shard }}
+  check-control:
+    name: Check Control
     if: ${{ vars.WORKFLOWS_DISABLED != 'true' }}
     runs-on: ${{ vars.RUNNER_ROLE_BUILD || 'ubuntu-24.04' }}
-    timeout-minutes: 12
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8]
+    timeout-minutes: 10
     steps:
       - name: Check out repository
         uses: actions/checkout@v7
         with:
-          ref: f4e5a3d080c498209ea9f88d6e50d7db9d6a5d88
           persist-credentials: false
       - name: Set up Node
         uses: actions/setup-node@v7
@@ -63,15 +58,13 @@ jobs:
         run: npm ci --ignore-scripts
       - name: Install the browser
         run: npx playwright-core install --no-shell chromium
-      - name: Time each file
+      - name: Run the test of the dot without its style
         working-directory: tools/screen-feedback
-        env:
-          SHARD: ${{ matrix.shard }}
         run: |
-          nproc
-          git ls-files '*.test.ts' | LC_ALL=C sort | awk -v s="$SHARD" '(NR-1)%8==s-1' | while read -r file; do
-            start=$(date +%s%N)
-            timeout 150 node --test --test-reporter=dot "$file" > /dev/null 2>&1 < /dev/null
-            echo "TIME $(( ($(date +%s%N) - start) / 1000000 )) exit $? $file"
-          done
-          time node --test --test-shard="$SHARD/8" | tail -60
+          node --test node/new-reply.browser.test.ts
+          sed -i '/forced-color-adjust: none;/,/0 0 0 2px Canvas;/d' browser/desk/desk.css
+          git diff --stat
+          if node --test --test-name-pattern="colors of the system" node/new-reply.browser.test.ts; then
+            echo "The test passes without the style: it proves nothing."
+            exit 1
+          fi
