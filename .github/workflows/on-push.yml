@@ -16,14 +16,15 @@ jobs:
         part:
           [
             hang,
+            ring,
             without,
             with,
             errors-with,
-            errors-without,
             errors-editor,
+            errors-dock,
             errors-callouts,
-            errors-own,
-            errors-panel,
+            pictures-without,
+            pictures-with,
           ]
     steps:
       - name: Check out Repair
@@ -31,7 +32,7 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-          ref: 05956cee8fddc22c0c416b1a907a375a718352cd
+          ref: 7d22f0a04568c0218e0e258f1727015672226855
       - name: Set up Node
         uses: actions/setup-node@v7
         with:
@@ -48,9 +49,10 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/pictures"
           case "$PART" in
-            hang|*without) git checkout -q 5fc9fc6729ccc82e2d48eb02ad1acfe25a42f39a -- browser/desk/conversation.ts browser/desk/desk.ts browser/desk/editor.ts browser/desk/own-window.ts browser/desk/panel.ts browser/desk/desk.css browser/open-feedback.ts browser/panes/panes.css browser/slice.ts browser/slices/callouts/callouts.ts node/documents.ts ../../libraries/design-system/browser/placement/place-beside.ts ../../libraries/design-system/browser/controls/zoom-view.ts ../../libraries/design-system/browser/index.ts ;;
+            hang|*without) git checkout -q 5fc9fc6729ccc82e2d48eb02ad1acfe25a42f39a -- browser/desk/conversation.ts browser/desk/desk.ts browser/desk/editor.ts browser/desk/own-window.ts browser/desk/panel.ts browser/desk/desk.css browser/open-feedback.ts browser/panes/panes.css browser/slice.ts browser/slices/callouts/callouts.ts node/documents.ts ../../libraries/design-system/browser/placement/place-beside.ts ../../libraries/design-system/browser/controls/zoom-view.ts ../../libraries/design-system/browser/index.ts node/picture.ts browser/dock/dock.ts ;;
             errors-editor) sed -i 's/watchSizes(() =>/new ResizeObserver(() =>/' browser/desk/editor.ts ;;
             errors-callouts) sed -i 's/watchSizes(follow)/new ResizeObserver((all) => follow(all.map(({ target }) => target)))/' browser/slices/callouts/callouts.ts ;;
+            errors-dock) sed -i 's/watchSizes(() =>/new ResizeObserver(() =>/' browser/dock/dock.ts ;;
             errors-own) sed -i 's/watchSizes(() =>/new ResizeObserver(() =>/' browser/desk/own-window.ts ;;
             errors-panel) sed -i 's/watchSizes(arrange/new ResizeObserver(arrange/' browser/desk/panel.ts ;;
           esac
@@ -140,6 +142,29 @@ jobs:
             }
           });
           EOF
+          cat > node/ring.browser.test.ts <<'EOF'
+          import { test } from "node:test";
+          import { stageAt } from "./fixtures/callouts.ts";
+          import { pointAt } from "./fixtures/work-on-page.ts";
+          test("ring", { timeout: 200000 }, async () => {
+            await using cleanUp = new AsyncDisposableStack();
+            const { page, person, ask } = await stageAt(cleanUp, "/page", { width: 640, height: 400 });
+            await page.emulateMedia({ reducedMotion: "no-preference" });
+            await pointAt(page, person, "#save"); await person.write("Wider"); await page.keyboard.press("Control+Enter"); await person.seesNoLonger("Send now");
+            for (const { id } of (await ask({ word: "listen" })).batches) await ask({ word: "ack", batch: id });
+            await ask({ word: "reply", replies: [{ comment: "c1", status: "question", text: "How wide?" }] });
+            await person.sees("How wide?"); await person.press("Files"); await person.press("Detach Files"); await person.seesKey("In the panel"); await person.press("1");
+            const look = async (when) => { await page.waitForTimeout(1000);
+              console.log("RING", when, JSON.stringify(await person.look((root) => {
+                const field = root.activeElement; const box = field.getBoundingClientRect(); const all = [];
+                for (let one = field.parentElement; one; one = one.parentElement) { const e = one.getBoundingClientRect(); const x = e.left + one.clientLeft, y = e.top + one.clientTop;
+                  all.push([one.className, getComputedStyle(one).overflowY, ...[x - box.left, y - box.top, box.right - x - one.clientWidth, box.bottom - y - one.clientHeight].map((n) => Math.round(n * 100) / 100), one.scrollTop, one.scrollHeight - one.clientHeight]); }
+                return { name: field.tagName, style: root.querySelector(".editor").style.cssText, all };
+              }))); await page.screenshot({ path: process.env.RUNNER_TEMP + "/pictures/" + when + ".png" }); };
+            await look("in-panel"); await person.press("Detach Conversation"); await look("detached");
+            await person.press("In the panel").catch(() => undefined);
+          });
+          EOF
           cat > node/shots.browser.test.ts <<'EOF'
           import { test } from "node:test";
           import { about, stageAt } from "./fixtures/callouts.ts";
@@ -170,6 +195,7 @@ jobs:
           });
           EOF
           case "$PART" in
+            ring) node --test node/ring.browser.test.ts ;;
             hang) node --test "node/hang.browser.test.ts" ;;
             errors*) node --test node/errors.browser.test.ts ;;
             pictures*) node --test node/shots.browser.test.ts ;;
