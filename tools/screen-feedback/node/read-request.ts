@@ -25,7 +25,7 @@ export function readArguments() {
         scope: { type: "string" },
         page: { type: "string" },
         output: { type: "string" },
-        picture: { type: "string" },
+        screenshot: { type: "string" },
         help: { type: "boolean", short: "h" },
       },
     });

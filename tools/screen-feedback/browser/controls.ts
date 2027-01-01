@@ -14,14 +14,23 @@ export function asControl<One extends HTMLElement>(name: string, node: One): One
   return node;
 }
 
+const helpBefore = new WeakMap<
+  HTMLElement,
+  { readonly usual: string; readonly whileOff: string }
+>();
+const asSentence = (words: string): string =>
+  words === "" || /[.!?]$/.test(words) ? words : `${words}.`;
+
 function setOff(key: HTMLElement, isOff: boolean): void {
   if (!(isOff || key.ariaDisabled)) {
     return;
   }
-  const reason = word("controls.off");
   const help = key.title || (key.ariaDescription ?? "");
-  const usual = help.replace(reason, "").trim();
-  const next = isOff ? `${usual} ${reason}`.trim() : usual;
+  const before = helpBefore.get(key);
+  const usual = before?.whileOff === help ? before.usual : help;
+  const whileOff = `${asSentence(usual)} ${word("controls.off")}`.trim();
+  helpBefore.set(key, { usual, whileOff });
+  const next = isOff ? whileOff : usual;
   if (next !== help) {
     key.title = next;
   }
