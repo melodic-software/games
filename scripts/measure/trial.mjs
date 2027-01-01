@@ -37,7 +37,7 @@ for (let tries = 0; tries < 50; tries += 1) {
   }
   await setTimeout(200);
 }
-const browser = await chromium.launch({ args: ["--use-angle=swiftshader"] });
+const browser = await chromium.launch({ channel: "chromium", args: ["--use-angle=swiftshader"] });
 const context = await browser.newContext();
 await context.addInitScript(() => {
   Element.prototype.requestPointerLock = () => Promise.resolve();
