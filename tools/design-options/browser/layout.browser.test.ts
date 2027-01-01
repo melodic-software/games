@@ -187,3 +187,19 @@ test("The last page cut off the edges of what was chosen.", inBrowser, async (t)
   const [name] = await boxesOf(page, ".ending-pictures figcaption");
   assert.ok(seen && name && !doMeet(seen, name));
 });
+
+test("The hint of a key in a head or a row had only a line below.", inBrowser, async (t) => {
+  const { page } = await openRoundPage(t);
+  const framesOf = (place: string): Promise<boolean[]> =>
+    page
+      .locator(place)
+      .evaluateAll((hints) =>
+        hints.map((hint) => / 0px 0px 0px 1px inset$/.test(getComputedStyle(hint).boxShadow)),
+      );
+  assert.deepEqual(await framesOf(".quiet:visible kbd"), [true]);
+  await page.getByRole("button", { name: "2. Which frog?" }).click();
+  await page.keyboard.press("2");
+  await page.locator('.option:nth-child(2)[aria-current="true"]').waitFor();
+  const inRows = await framesOf(".quiet:visible kbd");
+  assert.ok(inRows.length > 1 && !inRows.includes(false), String(inRows));
+});

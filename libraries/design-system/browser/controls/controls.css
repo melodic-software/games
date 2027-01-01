@@ -11,12 +11,9 @@ kbd {
   letter-spacing: 0;
   white-space: nowrap;
 }
-:where(.quiet, .key-help dt) kbd {
-  background: var(--cap);
-  box-shadow: inset 0 -0.1667em 0 var(--cap-side);
-  color: var(--on-cap);
-}
 :where(.key-help dt) kbd {
+  background: var(--cap);
+  color: var(--on-cap);
   box-shadow:
     inset 0 0 0 1px var(--sheet-edge),
     inset 0 -0.1667em 0 var(--sheet-edge);
