@@ -6,7 +6,7 @@ import { newProfile } from "./fixtures/ordinary-browsers.ts";
 import { noteRoots, personAt } from "./fixtures/person.ts";
 
 for (const kind of ["chromium", "webkit"] as const) {
-  for (const y of [250, 640]) {
+  for (const y of [490, 520, 560]) {
     test(`${kind} ${y}`, { timeout: 90_000 }, async (t) => {
       await using cleanUp = new AsyncDisposableStack();
       const { url } = await serveHosted(cleanUp);
@@ -89,6 +89,9 @@ for (const kind of ["chromium", "webkit"] as const) {
       const seen = await person.look((root) => ({
         notes: Reflect.get(globalThis, "touchNotes") as string[],
         wide: innerWidth,
+        under: [490, 520, 560, 640].map((at) =>
+          root.elementFromPoint(195, at)?.outerHTML.slice(0, 50),
+        ),
         words: [...root.querySelectorAll("textarea")].map(({ value }) => value),
         active: root.activeElement?.getAttribute("class"),
       }));

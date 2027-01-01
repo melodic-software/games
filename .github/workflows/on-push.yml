@@ -77,8 +77,8 @@ jobs:
           - { name: before, ref: ece1b12e532d12d439c8775232e97e010323a997 }
           - { name: panel, ref: 238afb2d }
           - { name: joined, ref: 0689ce3e }
-          - { name: repaired, ref: 213eed2b00aad3ec900bd38a43e5afb61c482f2b }
-          - { name: unrepaired, ref: 213eed2b00aad3ec900bd38a43e5afb61c482f2b }
+          - { name: repaired, ref: origin/feat/screen-feedback-panel-rest }
+          - { name: unrepaired, ref: origin/feat/screen-feedback-panel-rest }
     steps:
       - name: Check out the trial
         uses: actions/checkout@v7
