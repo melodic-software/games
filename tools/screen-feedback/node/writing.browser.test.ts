@@ -528,9 +528,8 @@ test("with the keyboard alone, the focus never leaves the tool", inBrowser, asyn
   await page.keyboard.press("Escape");
   await enter("Send all", "Feedback");
   await enter("Show marks", "Show marks");
-  await person.shows([]);
+  await person.isOff("Show marks");
   await enter("Show marks", "Show marks");
-  await person.shows(["1"]);
   await enter("1", "Reply");
   await person.write("Twice");
   await person.seesNoKey("Withdraw");

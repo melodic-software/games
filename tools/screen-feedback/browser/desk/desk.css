@@ -262,9 +262,9 @@
   flex-wrap: wrap;
   margin-left: auto;
 }
-.send > .count-badge[hidden] {
-  display: inline-block;
-  visibility: hidden;
+.room-for-count {
+  display: grid;
+  min-width: calc(1.6 * max(11px, 0.75 * var(--u)));
 }
 .desk[data-folded] > header .icon-down,
 .previous .icon {

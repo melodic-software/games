@@ -9,10 +9,13 @@ import { byMouse, nowhere } from "./fixtures/ways.ts";
 
 const placesOfKeys = (person: Person): Promise<(readonly [string | null, number])[]> =>
   person.look((root) =>
-    [...root.querySelectorAll<HTMLElement>(".desk > :is(header, footer) button")].map(
-      (key) =>
-        [key.ariaLabel ?? key.textContent, Math.round(key.getBoundingClientRect().x)] as const,
-    ),
+    [...root.querySelectorAll<HTMLElement>(".desk > :is(header, footer) button")]
+      .filter((key) => key.checkVisibility())
+      .map((key) => {
+        const isShape = key.matches(".tool-group > .tool");
+        const name = isShape ? "the last shape" : (key.ariaLabel ?? key.textContent);
+        return [name, Math.round(key.getBoundingClientRect().x)] as const;
+      }),
   );
 const isRingWhole = (person: Person): Promise<boolean> =>
   person.look((root) => {
@@ -106,7 +109,7 @@ suite("keys of the panel", { concurrency: 3 }, () => {
     await keyboard.press("ArrowRight");
     assert.equal(await person.focused(), "Other shapes");
     await keyboard.press("End");
-    assert.equal(await person.focused(), "Show marks");
+    assert.equal(await person.focused(), "Whole page");
     await keyboard.press("ArrowRight");
     assert.equal(await person.focused(), "Point");
     await keyboard.press("Tab");

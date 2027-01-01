@@ -223,6 +223,7 @@
   "thread.files": "Files",
   "thread.list": "Comments",
   "thread.showPlace": "Show the place",
+  "thread.showPlaceOf": "Show the place of comment {$number}",
   "thread.missing": "Not kept: {$names}",
   "thread.agent": "Agent",
   "thread.answered": "Reply to comment {$number}: {$words}",

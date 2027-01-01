@@ -81,6 +81,9 @@ suite("a busy page gets no click", { concurrency: 3 }, () => {
       const { page, person } = await stageWithKey(cleanUp);
       const save = await middle(page, "#save");
       const to = { x: Math.round(save.x), y: Math.round(save.y) };
+      await useTool(page, person, "Ellipse");
+      await person.press("Ellipse");
+      await person.isOff("Ellipse");
       await clickWhileBusy(page, [
         await keyOf(person, ".icon-ellipse"),
         { x: to.x - 100, y: to.y - 40 },

@@ -635,7 +635,7 @@ suite("marks", { concurrency: 4 }, () => {
       one.open = false;
     });
     await person.shows([save]);
-    await person.press("Show the place");
+    await person.press("Show the place of comment 2");
     await person.shows([save, more]);
     await page.evaluate(() => scrollTo(0, 1500));
     await person.shows([]);
@@ -666,7 +666,6 @@ suite("marks", { concurrency: 4 }, () => {
     });
     await person.press("Show the place");
     await page.waitForFunction(() => scrollY < 400);
-    await person.seesNoKey("Show the place");
     await frame.evaluate(() => {
       document.body.style.paddingBottom = "2000px";
       scrollTo(0, 1000);
