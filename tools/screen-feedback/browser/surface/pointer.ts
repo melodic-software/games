@@ -6,6 +6,7 @@ import type { Point } from "../../core/shapes.ts";
 import { isClick, type Stroke, withShift } from "../../core/sides.ts";
 import type { DocumentSession } from "../../core/wire.ts";
 import type { DrawnObjects } from "../adapter.ts";
+import { stopDefault } from "../heard-passively.ts";
 import type { OwnThings } from "../own-things.ts";
 import type { Tool, View } from "../slice.ts";
 import { line } from "./line.ts";
@@ -229,17 +230,11 @@ export function openPointer({
     }
   }
 
-  function pressByKey(isWholeClick: boolean): void {
-    if (stroke) {
-      finish();
-      return;
+  function pressByKey(): void {
+    if (!stroke) {
+      begin();
     }
-    begin();
-    if (isWholeClick) {
-      finish();
-    } else {
-      isHeld = true;
-    }
+    finish();
   }
 
   const isFrame = (target: EventTarget | null): boolean => target instanceof HTMLIFrameElement;
@@ -276,7 +271,7 @@ export function openPointer({
       if (!tool) {
         const isTaken = isPressEnding && restOfPress.includes(event.type);
         if (isTaken) {
-          event.preventDefault();
+          stopDefault(event);
         }
         return isTaken;
       }
@@ -284,8 +279,8 @@ export function openPointer({
         followPointer(event);
       }
       dropSecondPress(event);
-      if (event.type !== "pointerdown" && event.cancelable) {
-        event.preventDefault();
+      if (event.type !== "pointerdown") {
+        stopDefault(event);
       }
       return true;
     },
@@ -296,7 +291,7 @@ export function openPointer({
     press({ key, shiftKey }: KeyboardEvent): void {
       const [right, down] = arrows[key] ?? [0, 0];
       if (key === "Enter" || key === " ") {
-        pressByKey(key === "Enter");
+        pressByKey();
       } else if (right !== 0 || down !== 0) {
         const far = shiftKey ? 1 : step;
         moveTo({ x: at.x + right * far, y: at.y + down * far });

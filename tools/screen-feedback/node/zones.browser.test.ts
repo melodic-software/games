@@ -14,7 +14,7 @@ const partsNow = (person: Person): Promise<Part[]> =>
     (
       [
         ["comments", ".thread-list"],
-        ["conversation", ".editor > .writing"],
+        ["conversation", ".editor .writing"],
         ["files", ".all-files"],
       ] as const
     )

@@ -526,10 +526,15 @@ test("with the keyboard alone, the focus never leaves the tool", inBrowser, asyn
   await enter("Whole page", field);
   await person.write("Slow");
   await page.keyboard.press("Escape");
-  await enter("Send all", "Feedback");
+  await enter("Send all", "Whole page");
   await enter("Show marks", "Show marks");
   await person.isOff("Show marks");
   await enter("Show marks", "Show marks");
+  await enter("1", "Reply");
+  await page.keyboard.press("Escape");
+  const row = (): Promise<string | undefined> =>
+    person.look((root) => root.activeElement?.getAttribute("class") ?? undefined);
+  assert.equal(await valueAtLast(row, "thread"), "thread", "back where it came from");
   await enter("1", "Reply");
   await person.write("Twice");
   await person.seesNoKey("Withdraw");
@@ -540,7 +545,7 @@ test("with the keyboard alone, the focus never leaves the tool", inBrowser, asyn
   await person.sees("Reading");
   assert.equal(await person.focused(), 'Withdraw "Twice"');
   await enter('Withdraw "Twice', "Reply");
-  await enter('Withdraw "Too small', "Feedback");
+  await enter('Withdraw "Too small', "Show marks");
   await person.seesNoKey("Send now");
 
   await enter("Settings", "Settings");
@@ -553,7 +558,7 @@ test("with the keyboard alone, the focus never leaves the tool", inBrowser, asyn
   await page.keyboard.press("Escape");
   assert.equal(await person.focused(), "Clear history");
   await enter("Clear history", "Keep");
-  await enter("Delete", "Feedback");
+  await enter("Delete", "Show marks");
   await person.seesNoLonger("Withdrawn");
 });
 

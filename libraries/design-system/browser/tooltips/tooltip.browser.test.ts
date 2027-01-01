@@ -341,6 +341,7 @@ test("a finger that moves on shows nothing, and one that trembles does", inBrows
           bubbles: true,
           composed: true,
           pointerId,
+          pointerType: "touch",
           clientX,
           clientY: 220,
         }),

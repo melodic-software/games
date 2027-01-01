@@ -43,15 +43,21 @@ test("a tooltip comes for a mouse from the page, and goes with it", inBrowser, a
     person.look((root) =>
       [...root.querySelectorAll(".tip:popover-open :is(.tip-name span, .tip-description)")]
         .map(({ textContent }) => textContent)
+        .filter(Boolean)
         .join(": "),
     );
-  const says = "Settings: Saved for you, on every page.";
+  const says = "Settings";
   for (const _ of ["first", "again"]) {
     await page.mouse.move(5, 5);
     assert.equal(await valueAtLast(tooltip, ""), "");
     await page.mouse.move(key.x, key.y);
     assert.equal(await valueAtLast(tooltip, says), says);
   }
+  await page.mouse.move(key.x - 60, key.y);
+  assert.equal(await valueAtLast(tooltip, ""), "");
+  await page.waitForTimeout(600);
+  assert.equal(await tooltip(), "", "where nothing is, the panel does not explain itself");
+  await page.mouse.move(key.x, key.y);
   await page.mouse.down();
   await page.mouse.up();
   await person.sees("Theme");

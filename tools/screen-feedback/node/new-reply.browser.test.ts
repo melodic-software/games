@@ -160,4 +160,9 @@ test("a long conversation opens at its newest message and follows it", inBrowser
   assert.equal(await isAtEnd("Second"), true);
   await answer(loop, "question", long("Third"));
   assert.equal(await isAtEnd("Third"), true);
+
+  await person.look((root) => root.querySelector(".said > li")?.scrollIntoView());
+  await person.press("Change");
+  await person.seesKey("Comment");
+  assert.equal(await isAtEnd("Third"), true, "also while the first message is changed");
 });

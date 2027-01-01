@@ -1,5 +1,5 @@
 import { hearFirst } from "./hear-first.ts";
-import { controlAt } from "./tooltip-text.ts";
+import { controlUnder } from "./tooltip-text.ts";
 
 interface LongPress {
   readonly root: ShadowRoot;
@@ -60,7 +60,7 @@ export function openOnLongPress({ root, signal, hasTooltip, open }: LongPress): 
     "pointerdown",
     (event) => {
       if (event instanceof PointerEvent && event.isPrimary && event.pointerType === "touch") {
-        const control = controlAt(event.target);
+        const control = controlUnder(event.target);
         if (control && hasTooltip(control)) {
           rest(event, control);
         }

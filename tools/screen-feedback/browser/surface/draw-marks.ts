@@ -256,7 +256,8 @@ export function markLayer({
       await goTo(found);
       wanted = id;
       placeAnew();
-      letSee(look(one)?.box);
+      const now = look(one);
+      letSee(now && whereIs(now).box);
       const { finished } = one.drawing.node.animate({ opacity: [1, 0.2, 1, 0.2, 1] }, flash);
       await finished.catch(() => undefined);
       if (wanted === id) {

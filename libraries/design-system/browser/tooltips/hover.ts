@@ -1,4 +1,4 @@
-import { controlAt } from "./tooltip-text.ts";
+import { controlUnder } from "./tooltip-text.ts";
 
 interface HoveredTooltip {
   readonly node: HTMLElement;
@@ -35,7 +35,7 @@ export function followMouse({ root, tooltip, signal }: Hover) {
   }
   function moveTo(target: Element | undefined): void {
     const heldOpen = holdsOpen();
-    const control = controlAt(target);
+    const control = controlUnder(target);
     place = target;
     if (control !== under) {
       arriveAt(control);
