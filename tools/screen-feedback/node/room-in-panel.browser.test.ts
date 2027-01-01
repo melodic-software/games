@@ -164,12 +164,18 @@ suite("the room in the panel", () => {
           ),
       );
       assert.deepEqual(small, []);
-      const ends = await person.look((root) =>
-        [".settings-list", ".layout-row > :last-child"].map((one) =>
-          Math.round(root.querySelector(one)?.getBoundingClientRect().right ?? 0),
-        ),
-      );
-      assert.equal(ends[1], ends[0], "the keys for the size end where the other settings end");
+      const ends = await person.look((root) => {
+        const body = root.querySelector(".settings-body");
+        if (!body) {
+          throw new Error("The settings are not open.");
+        }
+        const edge = body.getBoundingClientRect().left + body.clientWidth;
+        const last = root.querySelector(".layout-row > :last-child")?.getBoundingClientRect();
+        return [last?.right, edge - Number.parseFloat(getComputedStyle(body).paddingRight)].map(
+          (one = 0) => Math.round(one),
+        );
+      });
+      assert.equal(ends[0], ends[1], "the keys for the size end where the other settings end");
     },
   );
 });
