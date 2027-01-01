@@ -36,10 +36,7 @@ export function windowKeys(windows: readonly PanelWindow[], opens: (isAnyOpen: b
       setLatched(key, isOpen);
     }
     if (isOpen && !wasOpen) {
-      const { node } = window;
-      for (const holder of [node.parentElement, ...node.children]) {
-        holder?.scrollTo({ top: 0, behavior: "instant" });
-      }
+      window.node.parentElement?.scrollTo({ top: 0, behavior: "instant" });
       window.opened?.();
     }
     if (isOpen) {
