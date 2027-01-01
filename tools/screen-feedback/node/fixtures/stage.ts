@@ -38,8 +38,24 @@ export async function middle(page: Page, selector: string): Promise<Point> {
   assert.ok(box, selector);
   return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
 }
-export async function useTool(page: Page, person: Person, name: string): Promise<void> {
+const shapes = ["Rectangle", "Ellipse"];
+export async function pressTool(person: Person, name: string): Promise<void> {
+  const inRow = await person.look((root) =>
+    [...root.querySelectorAll<HTMLElement>(".tool-group > .tool")]
+      .filter((key) => key.checkVisibility())
+      .map((key) => key.ariaLabel),
+  );
+  if (shapes.includes(name) && !inRow.includes(name)) {
+    await person.press("Other shapes");
+  }
   await person.press(name);
+}
+export async function pressInSettings(person: Person, name: string): Promise<void> {
+  await person.press("Settings");
+  await person.press(name);
+}
+export async function useTool(page: Page, person: Person, name: string): Promise<void> {
+  await pressTool(person, name);
   await page.waitForFunction(() => getComputedStyle(document.body).cursor === "crosshair");
 }
 

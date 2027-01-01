@@ -64,7 +64,7 @@ export function marksIn(
         number,
         isFollowed,
         isBeingWritten: false,
-        isHidden: (wanted === "none" || hiddenComments.includes(comment.id)) && !isFollowed,
+        isHidden: hiddenComments.includes(comment.id) || (wanted === "none" && !isFollowed),
       });
     });
   const number = written && comments.get(written.id)?.number;
@@ -72,7 +72,7 @@ export function marksIn(
     status: "unsent",
     isFollowed: true,
     isBeingWritten: true,
-    isHidden: false,
+    isHidden: written !== undefined && hiddenComments.includes(written.id),
     ...(number && { number }),
   };
   const all = written ? [...known, ...marksOf(written, own)] : known;

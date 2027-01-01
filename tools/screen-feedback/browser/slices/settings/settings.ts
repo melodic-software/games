@@ -10,7 +10,8 @@ import {
 import { allRules, readWritten, type SettingName, type Settings } from "#core/settings.ts";
 
 import { quietKey } from "../../keys.ts";
-import type { PanelSlice, Tool } from "../../slice.ts";
+import { partsInside } from "../../parts-inside.ts";
+import type { PanelSlice, PanelWindow } from "../../slice.ts";
 import { word } from "../../strings.ts";
 
 const subject = "settings";
@@ -39,8 +40,10 @@ function valuesOf({ now, without }: Settings, rules: typeof allRules): Values {
 }
 
 export const settings =
-  (aboutTool: Tool): PanelSlice<"set" | "useTool"> =>
-  ({ screen, session, settingsOfNoUse, openWindow }) => {
+  (slices: readonly PanelSlice[]): PanelSlice =>
+  (desk) => {
+    const { screen, session, settingsOfNoUse, openWindow } = desk;
+    const inside = partsInside(slices, desk);
     const rules = allRules.filter(([name]) => !settingsOfNoUse.includes(name));
     const list = make("div", { class: "settings-list" });
     const help = make("p", { class: "settings-help", role: "status" });
@@ -53,18 +56,11 @@ export const settings =
         openWindow(subject);
       },
     );
-    const about = quietKey(
-      { words: aboutTool.title, icon: aboutTool.icon, help: aboutTool.help },
-      () => {
-        openWindow();
-        session.useTool(aboutTool.name);
-      },
-    );
     const node = make(
       "section",
       { class: "settings", "aria-label": word("settings.open") },
       list,
-      make("div", {}, about),
+      make("div", { class: "settings-acts" }, ...inside.nodes),
       make("footer", { class: "settings-foot" }, help, back),
     );
     let shown: Settings | undefined;
@@ -143,7 +139,7 @@ export const settings =
       isHearing = false;
       back.disabled = !Object.values(from).includes("user");
     }
-    return {
+    const window: PanelWindow = {
       node,
       place: "window",
       name: subject,
@@ -155,11 +151,13 @@ export const settings =
         say(help, word("settings.help"));
         draw();
       },
-      show({ settings: next }) {
-        if (next !== shown) {
-          shown = next;
+      show(view) {
+        inside.show(view);
+        if (view.settings !== shown) {
+          shown = view.settings;
           draw();
         }
       },
     };
+    return [window, ...inside.others];
   };

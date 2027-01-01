@@ -19,11 +19,16 @@ import type { Stroke } from "../core/sides.ts";
 import type { DocumentSession, UnstoredFile } from "../core/wire.ts";
 import type { Files } from "./desk/files.ts";
 
+export interface ToolGroup {
+  readonly title: string;
+  readonly others: string;
+}
 export interface Tool {
   readonly name: string;
   readonly icon: IconName | OwnIcon;
   readonly title: string;
   readonly help: string;
+  readonly group?: ToolGroup;
   readonly hasKeyElsewhere?: true;
   readonly takesClick: boolean;
   readonly makesBox: boolean;

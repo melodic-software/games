@@ -45,7 +45,7 @@ import { openPointer } from "./surface/pointer.ts";
 import { openFinder } from "./surface/resolve.ts";
 import { watchTyped } from "./surface/typed-now.ts";
 import { untilAll } from "./surface/until-all.ts";
-import { toolKey } from "./tool-key.ts";
+import { toolGroupKey, toolKey } from "./tool-key.ts";
 import { calloutSliceIn, panelSlicesIn, toolsIn } from "./tools-in.ts";
 
 export interface Around {
@@ -136,7 +136,7 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
     ? openDesk({
         ...ways,
         ...host,
-        slices: panelSlicesIn(ways.slices, toolKey),
+        slices: panelSlicesIn(ways.slices, { ofTool: toolKey, ofGroup: toolGroupKey }),
         firstTool,
         session,
         pictures,

@@ -11,11 +11,13 @@ import { cap, quietKey } from "../keys.ts";
 import { nameOfMark, namesOfCovered } from "../name-of-mark.ts";
 import { saidIn } from "../said-in.ts";
 import type { CalloutsOnPage, Desk, Draft, View } from "../slice.ts";
-import { bin, eraser } from "../state-icons.ts";
+import { bin, eraser, iconOfComment } from "../state-icons.ts";
 import { word } from "../strings.ts";
+import { momentOf } from "../time.ts";
 import { wordsField } from "../words-field.ts";
 import { keysOfSent, keyToChange } from "./change-sent.ts";
 import { detailsList } from "./details-list.ts";
+import { hideMark } from "./hide-mark.ts";
 import { rewordingFields } from "./rewording-fields.ts";
 
 const gap = 8;
@@ -26,11 +28,15 @@ interface Around {
   readonly nodeOfCallout: CalloutsOnPage["nodeOf"];
 }
 
-export function openEditor(desk: Desk<"useTool" | "withdraw">, { panel, nodeOfCallout }: Around) {
+export function openEditor(
+  desk: Desk<"useTool" | "withdraw" | "hide">,
+  { panel, nodeOfCallout }: Around,
+) {
   const { drafts } = desk;
   const field = wordsField(desk, word("editor.comment"));
   const rewordings = rewordingFields(drafts, field.enter);
   const details = detailsList(drafts, field.send);
+  const hiding = hideMark(desk);
   const oneMore = quietKey(
     { words: word("editor.oneMore"), icon: "spot", help: word("editor.oneMoreHelp") },
     () => {
@@ -54,18 +60,32 @@ export function openEditor(desk: Desk<"useTool" | "withdraw">, { panel, nodeOfCa
       desk.focusPanel();
     }
   });
-  const drop = quietKey({ words: "", icon: bin, name: word("write.delete") }, () => {
-    drafts.deleteUnsent();
-    desk.focusPanel();
-  });
-  const marksKeys = make("div", { class: "keys" }, oneMore, undo, clear);
+  const drop = quietKey(
+    { words: "", icon: bin, name: word("write.delete"), help: word("write.deleteHelp") },
+    () => {
+      drafts.deleteUnsent();
+      desk.focusPanel();
+    },
+  );
+  const marksKeys = make("div", { class: "marks-keys" }, oneMore, undo, clear);
   const number = make("b", { class: "number unsent" });
   const title = make("h2", {});
+  const status = make("span", { class: "status" });
   const answers = make("p", { class: "answers" });
   const said = make("ol", { class: "said" });
-  const handle = make("div", { class: "name grip" }, number, title);
+  const handle = make("div", { class: "name grip" }, number, make("div", {}, title, status));
   handle.addEventListener("mousedown", (event) => event.preventDefault());
   const windowKeys = make("div", { class: "keys" });
+  const sendNow = cap(
+    {
+      words: word("editor.send"),
+      shortcut: word("editor.sendWith.add"),
+      help: word("editor.sendHelp"),
+    },
+    () => void field.send(),
+    "small",
+    "go",
+  );
   const node = make(
     "section",
     { class: "editor", role: "dialog", hidden: true },
@@ -73,6 +93,7 @@ export function openEditor(desk: Desk<"useTool" | "withdraw">, { panel, nodeOfCa
       "header",
       {},
       handle,
+      drop,
       windowKeys,
       quietKey({ words: "", icon: "close", name: word("editor.close") }, drafts.dismiss),
     ),
@@ -80,23 +101,18 @@ export function openEditor(desk: Desk<"useTool" | "withdraw">, { panel, nodeOfCa
     said,
     field.box.node,
     rewordings.node,
-    make("div", { class: "extras" }, rewordings.key, details.key),
+    make("div", { class: "extras" }, rewordings.key, details.key, ...hiding.keys),
     details.node,
     make(
       "footer",
       {},
-      make("div", { class: "marks-keys" }, drop, marksKeys),
+      marksKeys,
       cap(
         { words: word("editor.add"), shortcut: "↵", help: word("editor.addHelp") },
         () => void drafts.add(),
         "small",
       ),
-      cap(
-        { words: word("editor.send"), shortcut: "↵", help: word("editor.sendHelp") },
-        () => void field.send(),
-        "small",
-        "go",
-      ),
+      sendNow,
     ),
   );
   let tool: string | undefined;
@@ -149,6 +165,7 @@ export function openEditor(desk: Desk<"useTool" | "withdraw">, { panel, nodeOfCa
       number.className = `number ${known.status}`;
     }
     say(title, comment ? nameOfMark(comment) : "");
+    status.replaceChildren(...(item.motivation === "replying" ? statusOf(known) : []));
     say(answers, comment ? namesOfCovered(comment, state) : "");
     answers.hidden = answers.textContent === "";
     node.ariaLabel = known ? word("editor.about", { number: known.number }) : word("editor.new");
@@ -184,7 +201,8 @@ export function openEditor(desk: Desk<"useTool" | "withdraw">, { panel, nodeOfCa
         make(
           "li",
           { class: "unsent" },
-          make("span", {}, make("b", {}, word("status.unsent")), saidIn(one)),
+          make("small", {}, `${word("said.you")} · ${word("status.unsent")}`),
+          make("p", {}, saidIn(one)),
           showFiles({ item: one }),
           make("span", { class: "keys" }, keyToChange(drafts, one)),
         ),
@@ -218,10 +236,14 @@ export function openEditor(desk: Desk<"useTool" | "withdraw">, { panel, nodeOfCa
     node.hidden = draft === undefined;
     node.toggleAttribute("data-aside", drafts.waitsFor() !== undefined);
     if (draft) {
-      node.dataset.enter = view.settings.now.enter;
+      const { enter } = view.settings.now;
+      node.dataset.enter = enter;
+      say(sendNow.querySelector("kbd") ?? sendNow, word(`editor.sendWith.${enter}`));
       undo.disabled = !drafts.canUndo();
       drop.disabled = !drafts.hasUnsent();
+      drop.hidden = drop.disabled && draft.item.motivation === "replying";
       showComment(view, draft.item);
+      hiding.show(view, draft.item);
       newSize.observe(node);
       newSize.observe(panel);
       newPlace.observe(panel, { attributeFilter: ["style", "data-place"] });
@@ -250,14 +272,20 @@ const drawMessage =
     make(
       "li",
       { class: message.by },
-      message.by === "agent"
-        ? make("b", {}, word(`status.${message.item["sf:status"]}`))
-        : undefined,
-      message.by === "user" ? saidIn(message.item) : textOf(message.item),
+      make(
+        "small",
+        {},
+        `${word(message.by === "agent" ? "thread.agent" : "said.you")} · ${momentOf(message.item.created)}`,
+      ),
+      make("p", {}, wordsOf(message)),
       filesOf(message),
       message.by === "user" && message.item["sf:missingFiles"]
         ? make("p", { class: "told" }, missingIn(message.item["sf:missingFiles"]))
         : undefined,
     );
+const statusOf = (known: KnownComment | undefined): (Element | string)[] =>
+  known ? [iconOfComment(known.status), word(`status.${known.status}`)] : [];
+const wordsOf = ({ by, item }: Message): string =>
+  by === "user" ? saidIn(item) : textOf(item) || word(`status.${item["sf:status"]}`);
 const missingIn = (names: readonly string[]): string =>
   word("thread.missing", { names: names.join(", ") });

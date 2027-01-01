@@ -62,7 +62,8 @@ test("a comment opens in the panel, in the place of the list", inBrowser, async 
   assert.equal((await seen(person)).seesList, true);
 
   await person.press("Fold");
-  await person.press("1");
+  const pin = await person.pinAt("1");
+  await page.mouse.click(pin.x, pin.y);
   await person.sees("Send now");
   assert.deepEqual(await seen(person), inPanel, "a small panel opens for it");
   assert.equal(await person.words("Comment"), "Wider");

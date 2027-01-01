@@ -120,7 +120,7 @@ export function markLayer({
         const { state, drawing } = now ?? {};
         const isBox = drawing?.kind === "rectangle" || drawing?.kind === "ellipse";
         const { id } = mark.target;
-        return now && mark.isBeingWritten && state === "shown" && isBox
+        return now && mark.isBeingWritten && !mark.isHidden && state === "shown" && isBox
           ? [{ id, drawing, path: pathShown(now, handles.nowOf(id)) }]
           : [];
       }),

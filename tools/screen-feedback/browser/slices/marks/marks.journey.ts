@@ -19,7 +19,7 @@ export const marksJourney: Journey = {
     await send(other, "Too dark");
     await person.shows(["2"]);
 
-    await person.press("Hide marks");
+    await person.press("Show marks");
     await person.shows([]);
     await person.press("Point");
     await person.mark(thing.x, thing.y);
@@ -29,7 +29,7 @@ export const marksJourney: Journey = {
 
     await run(["set", "marks", "all"]);
     await person.shows(["1", "2", "3"]);
-    await person.press("Hide marks");
+    await person.press("Show marks");
     await person.shows(["3"]);
     await person.press("Show marks");
     await person.shows(["1", "2", "3"]);

@@ -6,7 +6,7 @@ export const threadJourney: Journey = {
   name: "what the agent answers is on the page at once, a question gets a reply, and what is finished stays so",
   async go({ page, person, place, run }) {
     const heard = run(["listen"]);
-    await person.sees("Agent: Available");
+    await person.sees("Available");
     const thing = await place.thing(page);
     await person.press("Point");
     await person.mark(thing.x, thing.y);
@@ -32,7 +32,7 @@ export const threadJourney: Journey = {
 
     await run(["ack", replied.batches[0].id]);
     await run(["reply", "c1", "done", "It is round now"]);
-    await person.press("Done1");
+    await person.press("Done");
     await person.sees("It is round now");
     await person.press("1");
     await person.sees("Add");

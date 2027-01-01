@@ -7,7 +7,7 @@ import { about, isApart, seen, stageAt } from "./fixtures/callouts.ts";
 import { openLoop } from "./fixtures/loop.ts";
 import { type Person, personAt } from "./fixtures/person.ts";
 import type { Point } from "./fixtures/places.ts";
-import { cards, inBrowser, middle, stageWith, useTool } from "./fixtures/stage.ts";
+import { cards, inBrowser, middle, pressInSettings, stageWith, useTool } from "./fixtures/stage.ts";
 import { valueAtLast } from "./fixtures/value-at-last.ts";
 import { byMouse, byTouch, nowhere, type Way } from "./fixtures/ways.ts";
 
@@ -226,7 +226,7 @@ suite("numbers", { concurrency: 3 }, () => {
       await leave(page, person);
       await person.seesNoLonger("Not sent");
       await person.shows([]);
-      await person.press("Undo");
+      await pressInSettings(person, "Undo");
       await person.sees("Send now");
       await person.press("Add");
       await person.seesNoLonger("Send now");

@@ -133,9 +133,9 @@ async function assertNothingOverlaps(looks: readonly Look[]): Promise<void> {
   }));
   let batch = "";
   const states: Readonly<Record<AgentState, readonly [string, () => Promise<unknown>]>> = {
-    offline: ["Agent: Offline", () => ask({ word: "callouts", callouts })],
+    offline: ["Offline", () => ask({ word: "callouts", callouts })],
     available: [
-      "Agent: Available",
+      "Available",
       async () => {
         void ask({ word: "listen" }).then(({ batches }) => {
           batch = batches[0].id;
@@ -143,21 +143,21 @@ async function assertNothingOverlaps(looks: readonly Look[]): Promise<void> {
       },
     ],
     unread: [
-      "Comments: Unread",
+      "Unread",
       async () => {
         await person.press("Whole page");
         await person.write("It is too slow");
         await page.keyboard.press("Control+Enter");
       },
     ],
-    read: ["Comments: Read", () => ask({ word: "ack", batch })],
+    read: ["Read", () => ask({ word: "ack", batch })],
     working: [
-      "Agent: Working",
+      "Working",
       () => ask({ word: "progress", text: "Reading all the styles of this page and its parts" }),
     ],
-    "not-responding": ["Agent: Not responding", () => minutesPass(page, 7)],
+    "not-responding": ["Not responding", () => minutesPass(page, 7)],
     disconnected: [
-      "Feedback tool: Disconnected",
+      "Disconnected",
       async () => {
         await kill();
         await minutesPass(page, 2);

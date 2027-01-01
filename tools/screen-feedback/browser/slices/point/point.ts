@@ -1,14 +1,9 @@
-import { cornersOf, type Drawing, pathOfDrawing } from "#core/shapes.ts";
-import { isClick, type Stroke } from "#core/sides.ts";
+import { pathOfDrawing } from "#core/shapes.ts";
+import { drawingAcross, isClick } from "#core/sides.ts";
 
 import type { Tool } from "../../slice.ts";
 import { word } from "../../strings.ts";
 import { describe, describeDrawing, describeWords } from "../../surface/describe.ts";
-
-const rectangle = ([first, ...others]: Stroke): Drawing => ({
-  kind: "rectangle",
-  points: cornersOf(first, others.at(-1) ?? first),
-});
 
 export const point: Tool = {
   name: "point",
@@ -17,12 +12,12 @@ export const point: Tool = {
   help: word("tool.pointHelp"),
   takesClick: true,
   makesBox: true,
-  draw: (stroke) => (isClick(stroke) ? "" : pathOfDrawing(rectangle(stroke))),
+  draw: (stroke) => (isClick(stroke) ? "" : pathOfDrawing(drawingAcross("rectangle", stroke))),
   mark(stroke, first, host) {
     return {
       target: isClick(stroke)
         ? describe(first, stroke[0])
-        : describeDrawing(rectangle(stroke), host),
+        : describeDrawing(drawingAcross("rectangle", stroke), host),
     };
   },
   begin() {

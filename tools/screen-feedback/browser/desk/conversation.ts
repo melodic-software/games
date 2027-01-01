@@ -53,7 +53,7 @@ function keysBetween(
 }
 
 export function openConversation(
-  desk: Desk<"useTool" | "withdraw" | "goTo">,
+  desk: Desk<"useTool" | "withdraw" | "goTo" | "hide">,
   { home, panel, nodeOfCallout, keepPlacement, neighborsOf }: Around,
 ) {
   const between = keysBetween(desk, neighborsOf);
