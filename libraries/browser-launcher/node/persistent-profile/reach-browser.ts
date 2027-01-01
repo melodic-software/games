@@ -3,6 +3,7 @@ import { mkdirSync, openSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as pause } from "node:timers/promises";
 
+import { connectTo, portFile } from "./connect.ts";
 import { linesOf } from "./lines-of.ts";
 
 const ASKED_EVERY_MS = 20;
@@ -17,12 +18,8 @@ function startBrowser(): ChildProcess {
 }
 
 function connect(): Promise<WebSocket> {
-  const [port, path] = readFileSync(join(folder, "DevToolsActivePort"), "utf8").split("\n");
-  const socket = new WebSocket(`ws://127.0.0.1:${port}${path}`);
-  return new Promise((resolve, reject) => {
-    socket.onopen = () => resolve(socket);
-    socket.onerror = reject;
-  });
+  const [port = "", path = ""] = readFileSync(join(folder, portFile), "utf8").split("\n");
+  return connectTo(port, path);
 }
 
 async function reachBrowser(): Promise<WebSocket> {

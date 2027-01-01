@@ -1,3 +1,4 @@
+import { once } from "node:events";
 import { existsSync, lstatSync, readFileSync } from "node:fs";
 import { rm } from "node:fs/promises";
 import { join } from "node:path";
@@ -7,6 +8,7 @@ import type { CDPSession, Page } from "playwright-core";
 
 import type { PersistentProfile } from "../browser-adapter.ts";
 import { Failure, missingHere } from "../command-error.ts";
+import { connectTo, portFile } from "./connect.ts";
 import { openPersistentWindow } from "./open-window.ts";
 
 const ANSWER_LIMIT_MS = 5000;
@@ -14,36 +16,30 @@ const CLOSING_LIMIT_MS = 10_000;
 const ASKED_EVERY_MS = 50;
 const locks = ["SingletonLock", "lockfile"];
 
-async function findWindows(
-  { folder, reachPort }: PersistentProfile,
-  cleanUp: AsyncDisposableStack,
-): Promise<{ close(): Promise<Response> }[]> {
-  try {
-    const [port = "", path] = readFileSync(join(folder, "DevToolsActivePort"), "utf8").split("\n");
-    const address = `http://127.0.0.1:${await reachPort(port, cleanUp)}/json`;
-    const ask = (what: string): Promise<Response> =>
-      fetch(`${address}/${what}`, { signal: AbortSignal.timeout(ANSWER_LIMIT_MS) });
-    const { webSocketDebuggerUrl } = (await (await ask("version")).json()) as {
-      webSocketDebuggerUrl: string;
-    };
-    const windows = (await (await ask("list")).json()) as { id: string }[];
-    return webSocketDebuggerUrl.endsWith(`${path}`)
-      ? windows.map(({ id }) => ({ close: () => ask(`close/${id}`) }))
-      : [];
-  } catch {
-    return [];
-  }
-}
-
 const isLocked = (folder: string): boolean =>
   locks.some((lock) => lstatSync(join(folder, lock), { throwIfNoEntry: false }));
 
+async function askToClose(
+  { folder, reachPort }: PersistentProfile,
+  cleanUp: AsyncDisposableStack,
+): Promise<void> {
+  const [port = "", path = ""] = readFileSync(join(folder, portFile), "utf8").split("\n");
+  const socket = await connectTo(await reachPort(port, cleanUp), path);
+  socket.send(JSON.stringify({ id: 1, method: "Browser.close" }));
+  await once(socket, "close");
+}
+
 async function closeBrowser(profile: PersistentProfile): Promise<void> {
   await using cleanUp = new AsyncDisposableStack();
-  const windows = await findWindows(profile, cleanUp);
-  void Promise.allSettled(windows.map((window) => window.close()));
+  const isClosing = await Promise.race([
+    askToClose(profile, cleanUp).then(
+      () => true,
+      () => false,
+    ),
+    pause(ANSWER_LIMIT_MS, true, { ref: false }),
+  ]);
   const deadline = Date.now() + CLOSING_LIMIT_MS;
-  while (windows.length > 0 && isLocked(profile.folder)) {
+  while (isClosing && isLocked(profile.folder)) {
     if (Date.now() > deadline) {
       throw new Failure(1, `A browser still uses ${profile.folder}. Close it, and try again.`);
     }
