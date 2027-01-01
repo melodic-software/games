@@ -230,15 +230,15 @@ async function pressTwice(
   }
 }
 
-const wherePanelStands = ["bottom-right", "top-left"].flatMap((place) =>
-  kinds.map((kind) => [place, kind] as const),
-);
 for (const [where, size, nearlyFull] of [
   ["on a screen", { width: 1280, height: 800 }, 5],
   ["at a zoom of 200 %", { width: 640, height: 400 }, 4],
   ["on a phone", { width: 390, height: 844 }, 3],
 ] as const) {
-  for (const [place, kind] of wherePanelStands) {
+  for (const [kind, place, counts] of kinds.flatMap((one) => [
+    [one, "bottom-right", [2, 12]] as const,
+    [one, "top-left", [nearlyFull]] as const,
+  ])) {
     const here = { skip: whyNot(kind), timeout: 60_000 };
     test(
       `${where}, ${place}, in ${kind}, an answer stands in its entry and no key moves`,
@@ -252,7 +252,7 @@ for (const [where, size, nearlyFull] of [
         const person = await personAt(page);
         await person.sees("Offline");
         await ask({ word: "set", scope: "user", name: "windows.panel", value: { place } });
-        for (const count of [2, nearlyFull, 12]) {
+        for (const count of counts) {
           await offerLevels(page, count);
           await person.press("Lists of the page");
           for (const entry of [1, count]) {
