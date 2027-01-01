@@ -432,29 +432,29 @@ suite("windows of their own", { concurrency: 4 }, () => {
     assert.deepEqual(await valueAtLast(covered, []), [], "the conversation at the top left");
   });
 
-  test("a conversation that grows gives the page no error", inBrowser, async () => {
-    await using cleanUp = new AsyncDisposableStack();
-    const { page, person, ask, showCallouts } = await openThree(cleanUp);
-    await ask({ word: "set", scope: "user", name: "textSize", value: 160 });
-    await person.press("Detach Conversation");
-    await person.seesKey("In the panel");
-    await showCallouts(about("#save", "This button is wider now"));
-    await person.sees("This button is wider now");
-    await page.evaluate(() => {
-      const errors: string[] = [];
-      Reflect.set(globalThis, "errors", errors);
-      addEventListener("error", ({ message }) => errors.push(message));
+  for (const height of [800, 700]) {
+    test(`windows that change size give the page no error, ${height} px`, inBrowser, async () => {
+      await using cleanUp = new AsyncDisposableStack();
+      const { page, person, ask } = await openThree(cleanUp, { width: 1280, height });
+      await ask({ word: "set", scope: "user", name: "textSize", value: 160 });
+      await page.evaluate(() => {
+        const errors: string[] = [];
+        Reflect.set(globalThis, "errors", errors);
+        addEventListener("error", ({ message }) => errors.push(message));
+      });
+      await placeWindow(ask, "conversation", "mark");
+      await person.seesKey("In the panel");
+      await placeWindow(ask, "files", "bottom-left");
+      await valueAtLast(() => positionOf(person, "files"), "bottom-left");
+      await person.click(".editor textarea");
+      for (const line of ["One", "Two", "Three", "Four"]) {
+        await page.keyboard.type(line);
+        await page.keyboard.press("Shift+Enter");
+        await page.waitForTimeout(200);
+      }
+      assert.deepEqual(await page.evaluate(() => Reflect.get(globalThis, "errors")), []);
     });
-    for (const words of ["Wider", "As wide as the field beside it"]) {
-      const text = `${words}. ${longName.repeat(4)}`;
-      await ask({ word: "reply", replies: [{ comment: "c1", status: "question", text }] });
-      await person.sees(text);
-      await page.waitForTimeout(300);
-    }
-    await person.write(longName.repeat(6));
-    await page.waitForTimeout(300);
-    assert.deepEqual(await page.evaluate(() => Reflect.get(globalThis, "errors")), []);
-  });
+  }
 
   test("a corner that is taken cannot be chosen, and says by whom", inBrowser, async () => {
     await using cleanUp = new AsyncDisposableStack();

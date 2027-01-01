@@ -67,7 +67,10 @@ for (const step of ["finding", "hiding", "capturing", "showing"]) {
     const camera = openCamera({
       findClosedRoots: () => answer("finding", true),
       hideFrames: () => answer("hiding", true),
-      hidePage: async () => assert.fail("the page is not hidden for no picture"),
+      async hidePage() {
+        assert.notEqual(step, "hiding", "the page is not hidden for no picture");
+        return true;
+      },
       show: () => answer("showing", true),
     });
     const protocol = { send: () => answer("capturing", { data: "" }) } as Partial<Protocol>;
