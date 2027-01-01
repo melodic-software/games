@@ -124,11 +124,18 @@ interface Parts {
   readonly ended: AbortController;
   readonly pathOf: (file: string) => string | undefined;
 }
-const done = (answer: Response["answer"], ...next: readonly string[]): Response => ({
-  exitCode: exitCodes.done,
-  answer,
-  ...(next.length > 0 && { next }),
-});
+const isFromOutside = (told: unknown): boolean => typeof told === "object" && told !== null;
+function done(answer: Response["answer"], ...next: readonly string[]): Response {
+  const { note, ...told } = answer;
+  const notes = [note, Object.values(told).flat().some(isFromOutside) && hints.texts].filter(
+    Boolean,
+  );
+  return {
+    exitCode: exitCodes.done,
+    answer: { ...told, ...(notes.length > 0 && { note: notes.join(" ") }) },
+    ...(next.length > 0 && { next }),
+  };
+}
 const whyEnded = {
   noPage: "No page was open any more.",
   closed: "The session was closed.",
@@ -185,13 +192,8 @@ function handlerOf({ agent, settings, window, urlNow, ended, pathOf }: Parts): H
       return done({ waiting: true, unfinished, ...toolNow() }, ...nextOf(tell));
     }
     const batches = tell.batches(heard.batches);
-    return {
-      ...done(
-        { batches, unfinished: tell.unfinished(), note: hints.texts, ...toolNow() },
-        "ack",
-        heard.batches[0].id,
-      ),
-    };
+    const unfinished = tell.unfinished();
+    return done({ batches, unfinished, ...toolNow() }, "ack", heard.batches[0].id);
   }
 
   async function acknowledge(batch: string): Promise<Response> {
@@ -311,14 +313,12 @@ function handlerOf({ agent, settings, window, urlNow, ended, pathOf }: Parts): H
         unsentCount,
         isEditorOpen,
         comments: tell.comments(),
-        note: page === undefined ? `${hints.noPage} ${hints.texts}` : hints.texts,
+        ...(page === undefined && { note: hints.noPage }),
         ...toolNow(),
       });
     }
     const comment = tell.comment(key);
-    return comment
-      ? done({ comment, note: hints.texts })
-      : refusal(`No comment ${key} was sent.`, ["comments"]);
+    return comment ? done({ comment }) : refusal(`No comment ${key} was sent.`, ["comments"]);
   }
 
   async function reload(): Promise<Response> {
