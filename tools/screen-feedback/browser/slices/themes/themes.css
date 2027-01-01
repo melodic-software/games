@@ -141,3 +141,6 @@
 .themes-keys .quiet {
   scroll-margin-top: var(--ring);
 }
+.desk:has(.settings:not([hidden]) > .themes-keys > [aria-expanded="true"]) {
+  --first-height: 60;
+}

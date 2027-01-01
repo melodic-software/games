@@ -9,9 +9,6 @@
   background: var(--paint);
   box-shadow: 0 -1px 0 var(--slot);
 }
-.desk:has(.settings:not([hidden]) > .settings-foot > .sets:not([hidden])) {
-  --first-sheet: 60;
-}
 .settings-list {
   isolation: isolate;
 }
