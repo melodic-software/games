@@ -121,7 +121,7 @@ const pressing: readonly string[] = [
   "click",
   "dblclick",
 ];
-const mostMillisecondsBetweenClicks = 500;
+export const mostMillisecondsBetweenClicks = 500;
 const mostPixelsBetweenClicks = 5;
 const noPress = {
   at: Number.NEGATIVE_INFINITY,
