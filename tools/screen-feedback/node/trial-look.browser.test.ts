@@ -154,6 +154,12 @@ test("look", { timeout: 200_000 }, async () => {
   await person.press("Settings");
   await shoot(page, "settings");
   await page.keyboard.press("Escape");
+  await person.goToKey("Point");
+  await page.keyboard.press("ArrowRight");
+  await page.waitForTimeout(700);
+  await shoot(page, "tooltip-by-key");
+  await person.press("Sort");
+  await page.keyboard.press("Escape");
   for (const place of ["Left side", "Bottom side", "Top left", "Loose", "Bottom right"]) {
     await person.press("Place");
     await person.press(place);
@@ -460,6 +466,15 @@ test("the accepted page with its comments", { timeout: 300_000 }, async () => {
     await shoot(page, `owner-${width}-open`);
     await person.press("New");
     await shoot(page, `owner-${width}-new`);
+    await person.press("Settings");
+    await person.sees("Width");
+    await shoot(page, `owner-${width}-settings`);
+    await person.press("Settings");
+    await person.press("Fold");
+    await page.mouse.move(5, 5);
+    await page.waitForTimeout(600);
+    await shoot(page, `owner-${width}-small`);
+    await person.press("Unfold");
     await person.press("Open");
     await person.press("2");
     await shoot(page, `owner-${width}-conversation`);

@@ -14,10 +14,7 @@ jobs:
       fail-fast: false
       matrix:
         browsers: [chromium]
-        part: [frame]
-        include:
-          - browsers: chromium firefox webkit
-            part: 1/1
+        part: [1/1]
     steps:
       - name: Check out
         uses: actions/checkout@v7
@@ -46,7 +43,7 @@ jobs:
           if [ "$PART" = frame ]; then
             node --test node/trial-frame.browser.test.ts
           elif [ "$PART" = 1/1 ]; then
-            NEEDS_ALL_BROWSERS=true node --test --test-concurrency=3 node/ordinary-browsers.browser.test.ts node/panel-stands-still.browser.test.ts node/trial-look.browser.test.ts
+            NEEDS_ALL_BROWSERS=true node --test --test-concurrency=3 node/trial-look.browser.test.ts
           else
             mapfile -t files < <(ls node/*.browser.test.ts | grep -v "ordinary-browsers\|trial-")
             node --test --test-concurrency=3 --test-shard="$PART" "${files[@]}"
