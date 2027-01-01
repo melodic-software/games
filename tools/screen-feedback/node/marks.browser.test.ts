@@ -5,7 +5,7 @@ import type { Page } from "playwright-core";
 
 import type { Origin, Target } from "../core/generated/feedback-log.ts";
 import { type Loop, openLoop } from "./fixtures/loop.ts";
-import { type Person, personAt } from "./fixtures/person.ts";
+import { personAt } from "./fixtures/person.ts";
 import type { Point } from "./fixtures/places.ts";
 import {
   cards,
@@ -35,8 +35,9 @@ const withoutIds = ({ about, target, arrowsFrom = [] }: Told): unknown => ({
   target: target.map(({ id: _own, ...target }) => target),
   arrowsFrom: arrowsFrom.map(({ "sf:target": _at, ...from }) => from),
 });
-async function lastSent(person: Person, ask: Loop["ask"]): Promise<Told> {
-  await person.sees("Unread");
+async function lastSent(ask: Loop["ask"], count = 1): Promise<Told> {
+  const countNow = async (): Promise<number> => (await ask({ word: "comments" })).comments.length;
+  assert.equal(await valueAtLast(countNow, count), count);
   const { comments } = await ask({ word: "comments" });
   return (await ask({ word: "comments", comment: comments.at(-1).comment })).comment;
 }
@@ -100,7 +101,7 @@ suite("marks", { concurrency: 4 }, () => {
     await byMouse(page, [title, north], nowhere);
     await person.sees("South and 1 more");
     await person.press("Send now");
-    const { target, arrowsFrom = [] } = await lastSent(person, ask);
+    const { target, arrowsFrom = [] } = await lastSent(ask);
     const pathOf = ({ selector }: Pick<Target, "selector">): string | undefined =>
       selector?.find((one) => one.type === "CssSelector")?.value;
     const pairs = target.map((target) => [
@@ -365,7 +366,7 @@ suite("marks", { concurrency: 4 }, () => {
     await page.mouse.move(to.x, to.y);
     await page.mouse.click(to.x, to.y);
     await person.press("Send now");
-    const { about } = await lastSent(person, ask);
+    const { about } = await lastSent(ask);
     assert.match(about, /^an arrow from #row-2, .+ to #row-25, /);
   });
 
@@ -386,7 +387,7 @@ suite("marks", { concurrency: 4 }, () => {
       nowhere,
     );
     await person.press("Send now");
-    const { about } = await lastSent(person, ask);
+    const { about } = await lastSent(ask);
     assert.equal(about, 'a rectangle around #second, "[Bay two is free]"');
   });
 
@@ -398,7 +399,7 @@ suite("marks", { concurrency: 4 }, () => {
       <div id="bays">${[1, 2, 3, 4].map((bay) => `<p id="bay-${bay}">Bay ${bay}</p>`).join("")}</div>`,
     );
     const { x, y } = (await page.locator("#bay-1").boundingBox()) ?? assert.fail();
-    const aboutRectangle = async (right: number): Promise<string> => {
+    const aboutRectangle = async (right: number, count: number): Promise<string> => {
       await useTool(page, person, "Point");
       const corners = [
         { x: x - 5, y: y - 5 },
@@ -408,12 +409,12 @@ suite("marks", { concurrency: 4 }, () => {
       await person.sees("Add");
       await person.write("Here");
       await page.keyboard.press("Control+Enter");
-      return (await lastSent(person, ask)).about;
+      return (await lastSent(ask, count)).about;
     };
-    assert.match(await aboutRectangle(105), /^a rectangle around #bay-1, "\[Bay 1\]"$/);
+    assert.match(await aboutRectangle(105, 1), /^a rectangle around #bay-1, "\[Bay 1\]"$/);
     const barelyTheThird = 260;
     assert.match(
-      await aboutRectangle(barelyTheThird),
+      await aboutRectangle(barelyTheThird, 2),
       /^a rectangle around #bay-1, "\[Bay 1\]" and #bay-2, "\[Bay 2\]", in .+$/,
     );
   });
@@ -771,7 +772,7 @@ suite("marks", { concurrency: 4 }, () => {
     assert.ok((await person.pinAt("1")).y > before.y);
     await person.press("Send all");
     await person.sees("Sent");
-    const { about, target } = await lastSent(person, ask);
+    const { about, target } = await lastSent(ask);
     assert.equal(about, '"[parcels wait]"');
     assert.deepEqual(
       target[0]?.selector?.map(({ type }) => type),
@@ -811,7 +812,7 @@ suite("marks", { concurrency: 4 }, () => {
     await person.sees("North and 1 more");
     await person.shows(["1", "1"]);
     await person.press("Send now");
-    assert.equal((await lastSent(person, ask)).about, '#north, "[North]"; #south, "[South]"');
+    assert.equal((await lastSent(ask)).about, '#north, "[North]"; #south, "[South]"');
   });
 
   test("words that come late find all that was clicked meanwhile", inBrowser, async () => {
