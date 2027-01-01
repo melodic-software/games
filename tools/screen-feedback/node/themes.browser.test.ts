@@ -55,7 +55,9 @@ test("each control of the window says what it does", inBrowser, async () => {
     const outside = controls.filter((one) => one.checkVisibility() && !one.closest(".row"));
     return [
       outside.length,
-      outside.filter(({ title }) => title === "").map((one) => one.outerHTML),
+      outside
+        .filter((one) => !(one.title || one.ariaDescription || one.ariaLabel))
+        .map((one) => one.outerHTML),
     ];
   });
   assert.ok(Number(all) > 15, String(all));
