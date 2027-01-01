@@ -130,6 +130,28 @@ test("a folder that comes, goes or comes again is followed, and none is made to 
   }
 });
 
+test("names that this version does not know are told, and everything else holds and stays", (t) => {
+  const given = {
+    letters: false,
+    marks: false,
+    mainColor: "opposite",
+    windows: { panel: { place: "loose", isFolded: false, sideWidth: 30 } },
+  };
+  const { settings, path } = openIn(t, (file) => writeFileSync(file, JSON.stringify(given)));
+  const { now, windows } = settings.now();
+  assert.equal(now.marks, false);
+  assert.deepEqual(windows["panel"], { sideWidth: 30 });
+  const mistakes = settings.mistakes().join("\n");
+  for (const name of ["letters", "mainColor", "windows.panel"]) {
+    assert.match(mistakes, new RegExp(name));
+  }
+  settings.set("repository", "windows.panel", { isCollapsed: false });
+  assert.deepEqual(JSON.parse(readFileSync(path, "utf8")), {
+    ...given,
+    windows: { panel: { ...given.windows.panel, isCollapsed: false } },
+  });
+});
+
 test("the line that tells an editor where the rules are is no mistake, and stays", (t) => {
   const rules = "./feedback-settings.schema.json";
   const { settings, path } = openIn(t, (file) =>
