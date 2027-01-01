@@ -3,6 +3,7 @@ import { test } from "node:test";
 
 import { openLoop } from "./fixtures/loop.ts";
 import { personAt } from "./fixtures/person.ts";
+import { comment } from "./fixtures/stage.ts";
 
 test("measure what removes the box of the tooltip", async (t) => {
   await using cleanUp = new AsyncDisposableStack();
@@ -53,19 +54,44 @@ test("measure what removes the box of the tooltip", async (t) => {
     });
     await page.mouse.move(at.x, at.y, { steps: 3 });
   };
-  await over("Settings");
-  await tell("mouse over Settings");
-  await page.mouse.move(5, 5);
-  await page.waitForTimeout(700);
-  await person.goToKey("Point");
-  await page.keyboard.press("ArrowRight");
-  await tell("key on Rectangle");
-  await over("Fold");
-  await tell("mouse over Fold");
-  await person.press("Settings");
+  const row = async (name: string, isPressed: boolean): Promise<void> => {
+    if (isPressed) {
+      await person.press(name);
+    }
+    const at = await person.look((root) => {
+      const one = root.querySelector(".menu-row, .open-not-sent")?.getBoundingClientRect();
+      const { x, y, width, height } = one ?? new DOMRect();
+      return { x: x + width / 2, y: y + height / 2 };
+    });
+    await page.mouse.move(at.x, at.y, { steps: 3 });
+  };
+  await row("Place", true);
+  await tell("row without a comment");
   await page.keyboard.press("Escape");
+  await comment(page, person, "#save");
   await over("Fold");
-  await tell("mouse over Fold after the settings");
+  await tell("Fold with a comment");
+  await row("Place", true);
+  await tell("row with a comment");
+  const rules = await person.look((root) => {
+    const tip = root.querySelector(".tip");
+    const found: string[] = [];
+    const walk = (list: CSSRuleList): void => {
+      for (const rule of list) {
+        if (rule instanceof CSSStyleRule && tip?.matches(rule.selectorText)) {
+          found.push(rule.cssText.replaceAll(/\s+/g, " "));
+        }
+        if ("cssRules" in rule) {
+          walk(rule.cssRules as CSSRuleList);
+        }
+      }
+    };
+    for (const sheet of root.adoptedStyleSheets) {
+      walk(sheet.cssRules);
+    }
+    return found;
+  });
+  all.push(...rules.map((rule) => `row rule: ${rule}`));
   t.diagnostic(all.join("\n"));
   assert.ok(all.length > 0);
 });

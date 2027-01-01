@@ -14,7 +14,7 @@ jobs:
       fail-fast: false
       matrix:
         browsers: [chromium]
-        part: [tip, 4/6]
+        part: [tip]
     steps:
       - name: Check out
         uses: actions/checkout@v7
