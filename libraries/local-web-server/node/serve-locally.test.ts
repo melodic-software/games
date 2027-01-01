@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { EventEmitter, once } from "node:events";
 import { createServer } from "node:http";
-import type { AddressInfo } from "node:net";
+import { type AddressInfo, Server } from "node:net";
 import { join } from "node:path";
 import test, { describe } from "node:test";
 import { setTimeout } from "node:timers/promises";
@@ -196,12 +196,38 @@ describe("beginning and end", withNetwork, () => {
     assert.equal(hostname, "kites.localhost");
     assert.equal((await ask(address, "/")).text, '"ours"');
     const other = createServer().listen(Number(port), "::1");
-    const [error] = await once(other, "error");
-    if (error.code === "EADDRNOTAVAIL") {
+    const reason = await once(other, "listening").then(
+      () => "it listens",
+      ({ code }) => code,
+    );
+    other.close();
+    if (reason === "EADDRNOTAVAIL") {
       context.skip("This computer has no [::1]");
       return;
     }
-    assert.equal(error.code, "EADDRINUSE");
+    assert.equal(reason, "EADDRINUSE");
+  });
+
+  test("A free port was refused, because another program had it at [::1].", async (context) => {
+    const other = createServer().listen(0, "::1");
+    context.after(() => other.close());
+    const isListening = await once(other, "listening").then(
+      () => true,
+      () => false,
+    );
+    if (!isListening) {
+      context.skip("This computer has no [::1]");
+      return;
+    }
+    const { port } = other.address() as AddressInfo;
+    const { listen } = Server.prototype;
+    const listenThere = function (this: Server, _: number, host: string) {
+      return Reflect.apply(listen, this, [port, host]);
+    };
+    context.mock.method(Server.prototype, "listen", listenThere as typeof listen, { times: 1 });
+    const { address } = await serve({ "GET /": () => "ours" }, { name: "kites" });
+    assert.notEqual(new URL(address).port, String(port));
+    assert.equal((await ask(address, "/")).text, '"ours"');
   });
 
   test("only a word can be the name of a page", async () => {

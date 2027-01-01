@@ -17,6 +17,7 @@ export interface LocalServer extends AsyncDisposable {
 
 const patienceMilliseconds = 1_000;
 const [ipv4, ipv6] = ["127.0.0.1", "::1"];
+const freePortAttempts = 5;
 const label = /^[a-z](?:[a-z\d-]{0,61}[a-z\d])?$/;
 
 const codeOf = (error: unknown): string | undefined => (error as NodeJS.ErrnoException).code;
@@ -28,13 +29,7 @@ async function listen(given: Given, port: number, host: string) {
     response.once("close", () => open.delete(response));
     void sendAnswer(given, request, response);
   }).listen(port, host);
-  try {
-    await once(server, "listening");
-  } catch (error) {
-    throw codeOf(error) === "EADDRINUSE"
-      ? new Error(words.portTaken.replace("{port}", String(port)))
-      : error;
-  }
+  await once(server, "listening");
   return {
     port: (server.address() as AddressInfo).port,
     async [Symbol.asyncDispose]() {
@@ -56,6 +51,29 @@ function ignoreMissingHost(error: unknown): null {
   throw error;
 }
 
+async function listenEverywhere(given: Given, port: number) {
+  await using starting = new AsyncDisposableStack();
+  const { port: taken } = starting.use(await listen(given, port, ipv4));
+  if (given.name) {
+    starting.use(await listen(given, taken, ipv6).catch(ignoreMissingHost));
+  }
+  return { port: taken, running: starting.move() };
+}
+
+async function listenSomewhere(given: Given, port: number, attempts: number) {
+  try {
+    return await listenEverywhere(given, port);
+  } catch (error) {
+    if (codeOf(error) !== "EADDRINUSE") {
+      throw error;
+    }
+    if (port === 0 && attempts > 1) {
+      return listenSomewhere(given, port, attempts - 1);
+    }
+    throw new Error(words.portTaken.replace("{port}", String(port)));
+  }
+}
+
 /** Serves this computer and nobody else, until it is disposed of. Port 0 takes any free one. */
 export async function serveLocally({
   port,
@@ -65,12 +83,7 @@ export async function serveLocally({
   if (name !== undefined && !label.test(name)) {
     throw new RangeError(words.badAddress.replace("{name}", name));
   }
-  await using starting = new AsyncDisposableStack();
-  const { port: taken } = starting.use(await listen(given, port, ipv4));
-  if (name) {
-    starting.use(await listen(given, taken, ipv6).catch(ignoreMissingHost));
-  }
-  const running = starting.move();
+  const { port: taken, running } = await listenSomewhere(given, port, freePortAttempts);
   return {
     address: `http://${name ? `${name}.localhost` : ipv4}:${taken}/`,
     [Symbol.asyncDispose]: () => running.disposeAsync(),

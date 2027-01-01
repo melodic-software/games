@@ -80,7 +80,9 @@ describe("in a real browser", withNetwork, () => {
     assert.deepEqual(did, []);
   });
 
-  test("Two local pages shared their cookies, because a port does not part them.", async (context) => {
+  test("Two local pages shared their cookies, because a port does not part them.", {
+    timeout: 60_000,
+  }, async (context) => {
     async function cookieAtSecond(own: { name?: string }, other: { name?: string }) {
       const seen = Promise.withResolvers<unknown>();
       const page = (script: string) => () =>
@@ -92,7 +94,10 @@ describe("in a real browser", withNetwork, () => {
           "GET /": page(
             "fetch('/seen', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify([isSecureContext, document.cookie]) })",
           ),
-          "POST /seen": ({ sent }) => seen.resolve(sent),
+          "POST /seen": ({ sent }) => {
+            seen.resolve(sent);
+            return {};
+          },
         },
         other,
       );
@@ -100,7 +105,12 @@ describe("in a real browser", withNetwork, () => {
         { "GET /": page(`document.cookie = "by=first"; location.href = "${second.address}"`) },
         own,
       );
-      return (await errorsInBrowser(first.address)) && seen.promise;
+      const errors = await errorsInBrowser(first.address);
+      if (!errors) {
+        return undefined;
+      }
+      assert.deepEqual(errors, []);
+      return seen.promise;
     }
     const withoutNames = await cookieAtSecond({}, {});
     if (!withoutNames) {
