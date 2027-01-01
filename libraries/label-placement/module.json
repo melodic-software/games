@@ -1,0 +1,13 @@
+{
+  "$schema": "../../tools/repository-checks/schemas/module.schema.json",
+  "summary": "Move labels off each other and off a protected area",
+  "useWhen": [
+    "Labels on a map, a chart, a picture or a scene cover each other",
+    "Labels must never cover the one thing that a person is looking at"
+  ],
+  "pieces": {
+    "typescript": {
+      "test": ["node", "--test"]
+    }
+  }
+}
