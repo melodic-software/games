@@ -40,6 +40,7 @@ jobs:
         working-directory: tools/screen-feedback
         env:
           PART: ${{ matrix.part }}
+          NEEDS_ALL_BROWSERS: ${{ matrix.part == '1/1' && 'true' || '' }}
           TRIAL_PICTURES: ${{ runner.temp }}/pictures
         run: |
           mkdir -p "$TRIAL_PICTURES"

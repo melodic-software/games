@@ -364,8 +364,11 @@ test("the accepted page with its comments", { timeout: 300_000 }, async () => {
     const [batch] = (await ask({ word: "listen" })).batches;
     await ask({ word: "ack", batch: batch.id });
   };
-  const reply = (comment: string, status: string, text: string) =>
-    ask({ word: "reply", replies: [{ comment, status, text }] });
+  const reply = (
+    comment: string,
+    status: "declined" | "done" | "in-progress" | "question",
+    text: string,
+  ) => ask({ word: "reply", replies: [{ comment, status, text }] });
   const make = async ({ tool, at, path, words, files, isSent }: Made): Promise<void> => {
     const box = await page.locator(at).first().boundingBox();
     assert.ok(box, at);
