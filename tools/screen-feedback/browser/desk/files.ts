@@ -3,6 +3,7 @@ import type { DocumentSession } from "../../core/wire.ts";
 
 export function openFiles({ readFile }: Pick<DocumentSession, "readFile">) {
   const known = new Map<string, File>();
+  const waitingFor = new Map<string, Set<() => void>>();
 
   const fileOf = ({ format, label = "" }: Attachment, content: readonly BlobPart[]): File =>
     new File([...content], label, { type: format });
@@ -14,11 +15,16 @@ export function openFiles({ readFile }: Pick<DocumentSession, "readFile">) {
     const content = await readFile(attachment.id);
     return content && fileOf(attachment, [content]);
   }
-  async function load(attachment: Attachment, arrived: () => void): Promise<void> {
-    const file = await whole(attachment);
+  async function load(attachment: Attachment): Promise<void> {
+    const { id } = attachment;
+    const file = await whole(attachment).catch(() => undefined);
+    const waiting = waitingFor.get(id) ?? [];
+    waitingFor.delete(id);
     if (file) {
-      known.set(attachment.id, file);
-      arrived();
+      known.set(id, file);
+      for (const arrived of waiting) {
+        arrived();
+      }
     }
   }
   return {
@@ -30,9 +36,11 @@ export function openFiles({ readFile }: Pick<DocumentSession, "readFile">) {
       if (!known.has(id)) {
         known.set(id, file);
         if (type === "Image") {
-          load(attachment, arrived).catch(() => undefined);
+          waitingFor.set(id, new Set());
+          void load(attachment);
         }
       }
+      waitingFor.get(id)?.add(arrived);
       return file;
     },
   };

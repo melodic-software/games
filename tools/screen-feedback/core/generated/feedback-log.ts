@@ -98,6 +98,10 @@ export type AgentReply = Progress | Objection;
  */
 type Note = [Explanation | Reference, ...(Explanation | Reference)[]];
 /**
+ * The person presses it. A URL of another kind, in a log from elsewhere, could run a script.
+ */
+type LinkedPage = string;
+/**
  * Has one verdict, and the evidence for it.
  *
  * @minItems 1
@@ -106,9 +110,7 @@ type Recommendation = [
   Explanation | Verdict | Evidence | Link,
   ...(Explanation | Verdict | Evidence | Link)[],
 ];
-type Step = (
-  { [k: string]: unknown } | { [k: string]: unknown } | { [k: string]: unknown }
-) & {
+type Step = ({ [k: string]: unknown } | { [k: string]: unknown } | { [k: string]: unknown }) & {
   id: string;
   title?: string;
   /**
@@ -337,6 +339,14 @@ interface Circumstances {
   version?: string;
   viewport: { width: number; height: number; pixelRatio: number };
   /**
+   * The title of the page.
+   */
+  title?: string;
+  /**
+   * How far the page was scrolled, in pixels.
+   */
+  scroll?: { x: number; y: number };
+  /**
    * The document of the mark, when it is a frame.
    */
   frame?: { url: string; width: number; height: number };
@@ -353,6 +363,7 @@ interface Circumstances {
    */
   failedRequests?: FailedRequest[];
   browser?: Browser;
+  pageState?: PageState;
 }
 interface Opened {
   at: Time;
@@ -427,6 +438,27 @@ interface Browser {
    * In percent.
    */
   zoom?: number;
+  /**
+   * Whether the person asked the system for less motion.
+   */
+  reducedMotion?: boolean;
+  /**
+   * The graphics processor, as the browser names it. Left out: it names none.
+   */
+  graphics?: string;
+}
+/**
+ * The state of the application, as the page itself handed it over.
+ */
+interface PageState {
+  /**
+   * One sentence in plain words.
+   */
+  about: string;
+  /**
+   * JSON text: what the page needs to stand there again.
+   */
+  now: string;
 }
 export interface CommentText {
   type: "TextualBody";
@@ -450,7 +482,7 @@ interface ValueChanges {
   purpose: "editing";
   format: "application/json";
   /**
-   * JSON text: a list of value, from and to, as in the format changes.
+   * JSON text: a list of value, label, from and to. Value, from and to are as in the format changes.
    */
   value: string;
 }
@@ -696,7 +728,7 @@ interface Explanation {
 interface Reference {
   type: "SpecificResource";
   purpose: "linking";
-  source: string;
+  source: LinkedPage;
   label: string;
 }
 /**
@@ -726,10 +758,7 @@ interface Evidence {
 interface Link {
   type: "SpecificResource";
   purpose: "linking";
-  /**
-   * The person presses it. A URL of another kind, in a log from elsewhere, could run a script.
-   */
-  source: string;
+  source: LinkedPage;
   label: string;
   /**
    * The evidence that it belongs to.
@@ -787,7 +816,7 @@ export interface FeedbackRequest {
    */
   purpose?: string;
   /**
-   * The tools that the person sees first, in this order: point, rectangle, ellipse, arrow, pen. The first one starts when a question asks for a mark. The others stay one press away. A name that no tool on the page has counts as left out. Left out: all, in their usual order.
+   * The tools that the person sees first, in this order: point, rectangle, ellipse, arrow, pen. The first one starts when a question asks for a mark. The others stay one press away. Left out: all, in their usual order.
    *
    * @minItems 1
    */

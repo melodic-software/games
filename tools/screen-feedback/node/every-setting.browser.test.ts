@@ -4,6 +4,7 @@ import { test } from "node:test";
 
 import type { Page } from "playwright-core";
 
+import { namedControls } from "../core/control-rules.ts";
 import { isLook } from "../core/look-rules.ts";
 import { allRules } from "../core/settings.ts";
 import { openLoop } from "./fixtures/loop.ts";
@@ -70,7 +71,7 @@ async function pressIn(page: Page, person: Person, rule: Rule, { option, keys }:
 for (const [window, way, isInside] of [
   [
     "Settings",
-    ["Settings", "Technical details"],
+    ["Settings", "Technical details", "Controls"],
     (name: string) => !isLook(name) && name !== "theme",
   ],
   ["Themes", ["Themes", "Edit look"], isLook],
@@ -86,8 +87,10 @@ for (const [window, way, isInside] of [
     }
     assert.notDeepEqual(rules, []);
     for (const [name, rule] of rules) {
-      const read = async (): Promise<unknown> =>
-        existsSync(personFile) ? JSON.parse(readFileSync(personFile, "utf8"))[name] : undefined;
+      async function read(): Promise<unknown> {
+        const given = existsSync(personFile) ? JSON.parse(readFileSync(personFile, "utf8")) : {};
+        return { ...given, ...Object.fromEntries(namedControls(given)) }[name];
+      }
       for (const press of defaultLast(rule)) {
         await pressIn(page, person, rule, press);
         const kept = await valueAtLast(read, press.value);

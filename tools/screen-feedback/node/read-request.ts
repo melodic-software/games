@@ -2,11 +2,11 @@ import { resolve } from "node:path";
 import { parseArgs } from "node:util";
 
 import { slicesWithAgent } from "../browser/slices.ts";
+import { toolNamesIn } from "../browser/tools-in.ts";
 import type { Some } from "../core/annotation.ts";
 import { layers, readWritten } from "../core/settings.ts";
 import { callerFolder } from "./caller-folder.ts";
-import { readFrom, required, urlOf } from "./from-caller.ts";
-import { isIdOfRequest } from "./request-id.ts";
+import { isKey, keyOf, readFrom, required, urlOf } from "./from-caller.ts";
 import type { Request, Said, SessionRequest } from "./requests.ts";
 import { WrongRequest } from "./responses.ts";
 import { commandsWith } from "./slices.ts";
@@ -25,6 +25,7 @@ export function readArguments() {
         scope: { type: "string" },
         page: { type: "string" },
         output: { type: "string" },
+        screenshot: { type: "string" },
         help: { type: "boolean", short: "h" },
       },
     });
@@ -40,17 +41,6 @@ function secondsOf(given: string): number {
     throw new WrongRequest(`--timeout is a whole number from 1, not "${given}".`);
   }
   return seconds;
-}
-
-const isKey = (given: unknown): given is string =>
-  typeof given === "string" && /^c[1-9]\d*$/.test(given);
-function keyOf(given: unknown): string {
-  if (isKey(given) || isIdOfRequest(given)) {
-    return given;
-  }
-  throw new WrongRequest(
-    `A comment is called by its key, such as c1, not "${String(given)}". It is "comment" in the answers of listen and comments. A request is called by its id.`,
-  );
 }
 
 function saidOf(given: Readonly<Record<string, unknown>>): Said {
@@ -199,5 +189,5 @@ export async function requestOf(
       `"${given[command.most]}" is too much for "${word}". Put words in quotes.`,
     );
   }
-  return command.parse(given, options);
+  return command.parse(given, options, { tools: toolNamesIn(slicesWithAgent) });
 }

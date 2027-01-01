@@ -1,3 +1,4 @@
+import type { Offered } from "../core/check-request.ts";
 import type { AgentSession } from "../core/contracts.ts";
 import type { OpenSettings } from "../core/open-settings.ts";
 import type { forAgent } from "./for-agent/for-agent.ts";
@@ -21,6 +22,10 @@ export interface SliceCommand<Asked extends { readonly word: string }> {
   readonly word: Asked["word"];
   readonly most: number;
   readonly help: string;
-  parse(given: readonly string[], options: { readonly page?: string }): Asked | Promise<Asked>;
+  parse(
+    given: readonly string[],
+    options: { readonly page?: string; readonly screenshot?: string },
+    offered: Offered,
+  ): Asked | Promise<Asked>;
   run(asked: Asked, session: SessionForCommand): Promise<Response>;
 }

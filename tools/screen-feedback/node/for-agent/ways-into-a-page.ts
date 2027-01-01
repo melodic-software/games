@@ -1,0 +1,49 @@
+import { pictureLimits } from "../../browser/deliveries/attach.ts";
+import { scriptOfTool } from "../http-handler.ts";
+
+export const waysIntoPage = `How the tool gets into a page:
+  "open" brings it into any page, and neither the page nor its repository has to change.
+  A dev server can bring it along, in whichever browser the person uses. Nobody runs "open" then: the
+      session begins when a page is loaded, and you listen in the same working copy. With Vite:
+        // vite.config.js
+        import { screenFeedbackForVite } from "./.shared-files/tools/tools/screen-feedback/node/vite-plugin.ts";
+        export default { plugins: [screenFeedbackForVite()] };
+      What lies in a frame is a point in that frame; only "open" names the thing itself. A build holds
+      nothing of it. Another server in Node gives the answers of node/http-handler.ts to
+      serveLocally(), and its pages load ${scriptOfTool} with the first script tag, only while
+      developing. It works on this computer, over http: no other device reaches it.
+      .shared-files/tools is a part of https://github.com/melodic-software/tools that shared-files.json
+      fetches: "package.json", "package-lock.json", "libraries" and "tools/screen-feedback" are its
+      "paths". A whole checkout does as well. It needs Node 24, and its packages once:
+        npm ci --prefix .shared-files/tools --workspace tools/screen-feedback --omit=dev --ignore-scripts
+      What is said is kept in the folder of this user, not in the repository.
+  A page that is online loads one script, and a service gets what is sent. No agent hears it, and the
+      person sees no answer in the page:
+        node .shared-files/tools/tools/screen-feedback/node/build-hosted.ts public/screen-feedback.js
+        <script src="/screen-feedback.js" data-repository="example/app"></script>
+      The other files that it writes belong beside that one. Each comment is one POST in JSON to
+      /v1/intake, or to the address in data-endpoint. On another site, that address has to allow this
+      one, with cookies and the header content-type (CORS).
+        {"id":"<uuid>","repository":"example/app","message":"Wider","pagePath":"/","viewport":"1280x720",
+         "targetNumber":12,"attachments":[{"filename":"picture-1.png","mimeType":"image/png","bytesBase64":"..."}]}
+      "id", "repository" and "message" are always there, "targetNumber" with data-issue-number="12",
+      and at most ${pictureLimits.most} pictures of ${pictureLimits.mostBytes / 1000} kB each. The same "id" can come again: store it once. Any JSON with
+      a status of 200 to 299 accepts it; 400, 413 or 422 refuses it, and everything else is tried again.
+      The person should know who can read it: data-notice="Everybody can read this."
+      data-request="/visit.json" and data-callouts="/hints.json" name files of the same site, written as
+      for the commands request and callouts. build-hosted.ts checks them with --request and --callouts.
+      An answer comes as a message too: JSON with the ids of its questions, and a line such as
+        Response 0c9e5b7d21aa to request 5f1e02c7b9d4
+      These are the ends of ids that the tool gives when it records them. The id in your file is not
+      there, so give each question an id that no other request has.
+  A page that draws on a canvas is one thing to the tool, until it says what it draws and how it stops.
+      Each part may be left out, points and boxes are in pixels of the window:
+        globalThis.screenFeedback = {
+          objects: {
+            hitTest: ({ x, y }) => ({ name: "Ship", box: { x: 200, y: 150, width: 120, height: 60 } }),
+            getByName: (name) => undefined, // the same, or undefined when there is none
+          },
+          pause: () => { stop(); return () => goOn(); },
+          screenshot: async () => pngBlob, // the whole window, without what is private
+        };
+      A page can also hand over its state, its values and its lists: browser/adapter.ts says how.`;

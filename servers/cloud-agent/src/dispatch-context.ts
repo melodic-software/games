@@ -48,6 +48,7 @@ export function matchesBoundedRunMode(options: {
 const WORKFLOW_INPUT = Object.freeze({
   task: "task_instructions",
   branch: "base_branch",
+  closesIssue: "closes_issue",
   mode: "mode",
   capability: "capability",
   contextRepositories: "context_repos",
@@ -245,7 +246,11 @@ export function assertNoWorkflowOptions(request: {
   }
 }
 
-export function buildTaskInputs(task: string, branch?: string): Record<string, string> {
+export function buildTaskInputs(
+  task: string,
+  branch?: string,
+  closesIssue?: number,
+): Record<string, string> {
   if (task.trim() === "" || task.length > MAX_PROMPT_CHARS) {
     throw new CloudAgentError(
       "USAGE",
@@ -255,6 +260,7 @@ export function buildTaskInputs(task: string, branch?: string): Record<string, s
   return {
     [WORKFLOW_INPUT.task]: task,
     ...(branch === undefined ? {} : { [WORKFLOW_INPUT.branch]: branch }),
+    ...(closesIssue === undefined ? {} : { [WORKFLOW_INPUT.closesIssue]: String(closesIssue) }),
   };
 }
 

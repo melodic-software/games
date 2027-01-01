@@ -18,17 +18,14 @@ interface Ended {
   readonly unsent: Response | undefined;
   readonly lines: readonly Line[];
 }
-const wordsAbout = ({ now }: Ended): string =>
-  word(now.isWithdrawn ? "request.withdrawn" : "request.replaced", {
-    title: now.request["sf:request"].title,
-  });
 
 export function endedRequests({
   session,
   drafts,
   explain,
   focusPanel,
-}: Pick<Desk<"drop">, "session" | "drafts" | "explain" | "focusPanel">) {
+  hasReplies,
+}: Pick<Desk<"drop">, "session" | "drafts" | "explain" | "focusPanel" | "hasReplies">) {
   let view: View | undefined;
   let ended: Ended | undefined;
   let lastOpen: string | undefined;
@@ -36,7 +33,10 @@ export function endedRequests({
   const news = make("p", { class: "unseen", role: "status" });
   const answers = make("div", {});
   const send = cap(
-    { words: word("request.sendAnswers"), help: word("request.sendAnswersHelp") },
+    {
+      words: word("request.sendAnswers"),
+      help: word(hasReplies ? "request.sendAnswersHelp" : "request.forMakers"),
+    },
     () => void act(sendAnswers),
     "small",
   );
@@ -87,6 +87,11 @@ export function endedRequests({
     ]);
   }
 
+  function wordsAbout({ now }: Ended): string {
+    const { title } = now.request["sf:request"];
+    const withdrawn = hasReplies ? "request.withdrawn" : "request.withdrawnByMakers";
+    return word(now.isWithdrawn ? withdrawn : "request.replaced", { title });
+  }
   function endedIn({ state, unsentResponses, comments }: View): Ended | undefined {
     const all = requestsOverOn(state, urlHere()).map((now): Ended => {
       const { id, "sf:request": asked } = now.request;

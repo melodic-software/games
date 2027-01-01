@@ -1,5 +1,6 @@
 import { make, placeBeside, say, windowBox } from "@melodic-software/design-system";
 
+import type { CommentKinds } from "../../core/comment-kinds.ts";
 import { type Attachment, attachmentsOf } from "../../core/files.ts";
 import { isAboutRequest, type Thread, threadIdOf } from "../../core/log.ts";
 import { calloutsIn } from "../../core/own-targets.ts";
@@ -10,7 +11,7 @@ import { keyToFile } from "../file-view/key-to-file.ts";
 import { cap, quietKey } from "../keys.ts";
 import { nameOfMark, namesOfCovered } from "../name-of-mark.ts";
 import { saidIn } from "../said-in.ts";
-import type { CalloutsOnPage, CommentKinds, Desk, Draft, View } from "../slice.ts";
+import type { CalloutsOnPage, Desk, Draft, View } from "../slice.ts";
 import { bin, eraser, iconOfComment } from "../state-icons.ts";
 import { word } from "../strings.ts";
 import { momentOf } from "../time.ts";
@@ -18,8 +19,11 @@ import { wordsField } from "../words-field.ts";
 import { keysOfSent, keyToChange } from "./change-sent.ts";
 import { detailsList } from "./details-list.ts";
 import { hideMark } from "./hide-mark.ts";
+import { holdFocus } from "./hold-focus.ts";
 import { kindField } from "./kind-field.ts";
+import { restoreState } from "./restore-state.ts";
 import { rewordingFields } from "./rewording-fields.ts";
+import { suggestedValues } from "./suggested-values.ts";
 
 const gap = 8;
 const roomBesidePin = 10;
@@ -38,14 +42,16 @@ export function openEditor(
   const field = wordsField(desk, word("editor.comment"));
   const kind = kindField({ drafts, kindsNow });
   const rewordings = rewordingFields(drafts, field.enter);
+  const values = suggestedValues(drafts);
   const details = detailsList(drafts, field.send);
   const hiding = hideMark(desk);
+  const restoring = restoreState(desk);
   const oneMore = quietKey(
     { words: word("editor.oneMore"), icon: "spot", help: word("editor.oneMoreHelp") },
     () => {
       const isByKey = oneMore.matches(":focus-visible");
       drafts.waitFor("mark");
-      desk.session.useTool(tool ?? desk.toolsToMarkWith[0].name);
+      desk.session.useTool(tool ?? desk.toolsToMarkWith()[0]?.name);
       if (isByKey) {
         oneMore.blur();
       } else {
@@ -78,7 +84,7 @@ export function openEditor(
   const status = make("span", { class: "status" });
   const answers = make("p", { class: "answers" });
   const said = make("ol", { class: "said" });
-  const extras = make("div", { class: "extras" }, rewordings.key, details.key);
+  const extras = make("div", { class: "extras" }, rewordings.key, restoring.key, details.key);
   const afterSaid = make("div", { class: "extras" });
   const talk = make(
     "div",
@@ -118,8 +124,8 @@ export function openEditor(
       kind.node,
       field.box.node,
       rewordings.node,
-      extras,
-      details.node,
+      values.node,
+      make("div", { class: "with-details", tabindex: -1 }, extras, restoring.told, details.node),
     ),
     make(
       "footer",
@@ -133,6 +139,7 @@ export function openEditor(
       sendNow,
     ),
   );
+  const focus = holdFocus(node, field.box.field);
   let tool: string | undefined;
   let shown: View | undefined;
   let drawn = "";
@@ -256,6 +263,7 @@ export function openEditor(
   }
 
   function stop(): void {
+    focus.end();
     newSize.disconnect();
     newPlace.disconnect();
     removeEventListener("resize", place);
@@ -268,9 +276,11 @@ export function openEditor(
     node.hidden = draft === undefined;
     node.toggleAttribute("data-aside", drafts.waitsFor() !== undefined);
     if (draft) {
+      focus.begin();
       const { enter } = view.settings.now;
       node.dataset.enter = enter;
       say(sendNow.querySelector("kbd") ?? sendNow, word(`editor.sendWith.${enter}`));
+      oneMore.hidden = desk.toolsToMarkWith().length === 0;
       undo.disabled = !drafts.canUndo();
       redo.disabled = !drafts.canRedo();
       drop.disabled = !drafts.hasUnsent();
@@ -278,8 +288,9 @@ export function openEditor(
       showComment(view, draft.item);
       hiding.show(view, draft.item);
       const row = draft.item.motivation === "replying" ? afterSaid : extras;
+      restoring.show(view, draft.item);
       if (hiding.keys.some(({ parentNode }) => parentNode !== row)) {
-        row.append(...hiding.keys);
+        row.append(restoring.key, ...hiding.keys);
       }
       talk.hidden = said.hidden;
       newSize.observe(node);
@@ -292,6 +303,7 @@ export function openEditor(
     kind.show();
     field.show();
     rewordings.show();
+    values.show();
     details.show();
     place();
   }

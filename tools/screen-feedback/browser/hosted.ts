@@ -1,5 +1,6 @@
 import { attachFrom } from "./deliveries/attach.ts";
 import { intake } from "./deliveries/intake.ts";
+import type { readFiles } from "./files-of-author.ts";
 import { cameraAt } from "./picture/load-picture.ts";
 import type { Opening } from "./second-tap.ts";
 import { partedIn } from "./storage/on-the-way.ts";
@@ -11,14 +12,17 @@ import { openWithDelivery } from "./with-delivery.ts";
 interface Wish {
   readonly isPointing: boolean;
   readonly isAsked: boolean;
+  readonly isUnfolded: boolean;
   readonly opening?: Opening;
   readonly shown: () => void;
   readonly url: string;
   readonly wasPassword: WasPassword;
 }
 declare const PICTURE: string;
+declare const FILES: string;
+type Reader = { readonly readFiles: typeof readFiles };
 
-export function openHosted({ intake: given, ...tag }: Tag, { url, ...wish }: Wish): void {
+export function openHosted({ intake: given, files, ...tag }: Tag, { url, ...wish }: Wish): void {
   const storageName = storageNameOf(given);
   openWithDelivery(
     {
@@ -28,6 +32,17 @@ export function openHosted({ intake: given, ...tag }: Tag, { url, ...wish }: Wis
       delivery: (readFile) =>
         intake(given, { attach: attachFrom(readFile), parted: partedIn(storageName) }),
     },
-    { ...wish, storageName, loadCamera: cameraAt(new URL(PICTURE, url).href) },
+    {
+      ...wish,
+      storageName,
+      loadCamera: cameraAt(new URL(PICTURE, url).href),
+      async fromAuthor(offered) {
+        if (Object.keys(files).length === 0) {
+          return {};
+        }
+        const reader: Reader = await import(new URL(FILES, url).href);
+        return reader.readFiles(files, offered);
+      },
+    },
   );
 }

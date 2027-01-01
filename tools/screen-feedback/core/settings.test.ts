@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
+import { stateOfControl } from "./controls.ts";
 import { openWithOneTab, windowIn } from "./fixtures/window.ts";
 import { memoryStorage } from "./memory-storage.ts";
 import { NotSet } from "./open-settings.ts";
@@ -34,6 +35,19 @@ test("a value that cannot be is passed over and named, and what lies below it ho
   assert.equal(mistakes.length, 3);
   assert.match(mistakes[0] ?? "", /user: "textSize" cannot be 122.*80 to 160 in steps of 5/);
   assert.match(mistakes[1] ?? "", /"theme" cannot be "blue".*Neutral, Dark green, .*, Neon\.$/);
+});
+
+test("the kinds of comments of the person win over those of the repository, as a whole", () => {
+  const repository = { commentKinds: { fix: "Fix", idea: "Idea" } };
+  const user = { commentKinds: { good: "Good", bad: "Bad" } };
+  assert.deepEqual(resolve(said({ repository, user })).commentKinds, user.commentKinds);
+  const faulty = { commentKinds: { Fix: "Fix", idea: "" } };
+  assert.deepEqual(
+    resolve(said({ repository, user: faulty })).commentKinds,
+    repository.commentKinds,
+  );
+  assert.equal(mistakesIn(said({ user: faulty })).length, 1);
+  assert.equal("commentKinds" in resolve(said({})), false);
 });
 
 test("a number can be its smallest and its largest value, and none beyond them", () => {
@@ -130,6 +144,32 @@ test("setting a part of a window keeps the rest of it, and all other windows", (
   assert.deepEqual(withChanges(next, { "windows.panel": undefined }), {
     font: "page",
     windows: { files: { place: "top-left" } },
+  });
+});
+
+test("a control is shown until the repository or the person says otherwise, and the person wins", () => {
+  const repository = { controls: { point: "hidden", pen: "off", search: "off", ruler: "off" } };
+  const user = withChanges({ font: "page" }, { "controls.point": "shown" });
+  assert.deepEqual(user, { font: "page", controls: { point: "shown" } });
+  const { now, from, without } = resolve(said({ repository, user }));
+  const names = ["point", "pen", "arrow"] as const;
+  assert.deepEqual(
+    names.map((name) => stateOfControl(now, name)),
+    ["shown", "off", "shown"],
+  );
+  assert.deepEqual(
+    names.map((name) => from[`controls.${name}`]),
+    ["user", "repository", "default"],
+  );
+  assert.equal(stateOfControl(without, "point"), "hidden");
+  const [ofPart = "", ofUnknown = "", ...others] = mistakesIn(said({ repository, user }));
+  assert.match(ofPart, /"controls\.search" cannot be "off"\. It can be: shown, hidden/);
+  assert.match(ofUnknown, /no setting "controls\.ruler"/);
+  assert.deepEqual(others, []);
+  assert.match(mistakesIn(said({ user: { controls: "off" } }))[0] ?? "", /no setting "controls"/);
+  assert.deepEqual(withChanges(user, { "controls.point": undefined }), {
+    font: "page",
+    controls: {},
   });
 });
 

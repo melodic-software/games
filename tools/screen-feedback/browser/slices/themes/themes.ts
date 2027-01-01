@@ -8,6 +8,7 @@ import { differing, type Settings, type ThemeOnShelf } from "#core/settings.ts";
 import type { PageSeen } from "#core/theme-colors.ts";
 import { fileNameOf, textOfTheme } from "#core/theme-file.ts";
 
+import { asControl } from "../../controls.ts";
 import { quietKey } from "../../keys.ts";
 import { saveFile } from "../../save-file.ts";
 import type { PanelSlice } from "../../slice.ts";
@@ -35,17 +36,15 @@ const fromWhom = {
 const titleOf = (name: ContrastFault["front"]): string => rulesOfLook[name].title;
 const roundedDown = (ratio: number): string => (Math.floor(ratio * 10) / 10).toFixed(1);
 
-export const themesKey: PanelSlice = ({ openWindow }) => ({
-  node: quietKey({ words: aboutThemes.title, icon: aboutThemes.icon, help: aboutThemes.help }, () =>
-    openWindow(aboutThemes.name),
-  ),
-  place: "body",
-  show: () => undefined,
-});
+export const themesKey: PanelSlice = ({ openWindow }) => {
+  const { name, title, icon, help } = aboutThemes;
+  const key = quietKey({ words: title, icon, help }, () => openWindow(name));
+  return { node: asControl(name, key), place: "body", show: () => undefined };
+};
 
 type Actions = readonly { readonly words: string; readonly choose: () => void }[];
 
-export const themes: PanelSlice<"set" | "changeThemes"> = (desk) => {
+const themesWindow: PanelSlice<"set" | "changeThemes"> = (desk) => {
   const { session, explain, pageSeen, hasRepository } = desk;
   desk.screen.wear(new URL("./themes.css", import.meta.url).href);
   let shown: Settings | undefined;
@@ -311,3 +310,7 @@ export const themes: PanelSlice<"set" | "changeThemes"> = (desk) => {
     },
   };
 };
+
+export const themes: PanelSlice<"set" | "changeThemes"> = Object.assign(themesWindow, {
+  settings: ["controls.themes"] as const,
+});

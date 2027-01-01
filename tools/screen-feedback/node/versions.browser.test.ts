@@ -40,6 +40,7 @@ async function openWindow(cleanUp: AsyncDisposableStack, first: string): Promise
       came.resolve();
     },
     loaded: () => undefined,
+    isRecorded: () => false,
   } as Partial<PersonSession> as PersonSession;
   const versions = keepVersions(() => void tab.renew());
   versions.saved(first);

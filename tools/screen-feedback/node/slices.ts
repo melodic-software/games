@@ -4,6 +4,7 @@ import { request } from "../browser/slices/request/request.ts";
 import { version } from "../browser/slices/version/version.ts";
 import type { SliceCommand } from "./slice-command.ts";
 import { type CalloutsRequest, calloutsCommand } from "./slices/callouts/command.ts";
+import { type FindRequest, findCommand } from "./slices/find/command.ts";
 import {
   requestCommand,
   type ShowRequest,
@@ -12,18 +13,23 @@ import {
 } from "./slices/request/command.ts";
 import { type ReloadRequest, reloadCommand } from "./slices/version/command.ts";
 
-export type SliceRequest = CalloutsRequest | ReloadRequest | ShowRequest | WithdrawRequest;
+export type SliceRequest =
+  CalloutsRequest | FindRequest | ReloadRequest | ShowRequest | WithdrawRequest;
 
-const all: readonly (readonly [Slice, SliceCommand<SliceRequest>])[] = [
-  [request, requestCommand],
-  [request, withdrawCommand],
-  [callouts, calloutsCommand],
-  [version, reloadCommand],
-];
+const all: readonly { readonly command: SliceCommand<SliceRequest>; readonly onlyWith?: Slice }[] =
+  [
+    { command: requestCommand, onlyWith: request },
+    { command: withdrawCommand, onlyWith: request },
+    { command: findCommand },
+    { command: calloutsCommand, onlyWith: callouts },
+    { command: reloadCommand, onlyWith: version },
+  ];
 
 export const commandsWith = (
   slices: readonly Slice[],
 ): ReadonlyMap<string, SliceCommand<SliceRequest>> =>
   new Map(
-    all.filter(([slice]) => slices.includes(slice)).map(([, command]) => [command.word, command]),
+    all
+      .filter(({ onlyWith }) => onlyWith === undefined || slices.includes(onlyWith))
+      .map(({ command }) => [command.word, command]),
   );

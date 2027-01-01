@@ -1,6 +1,7 @@
-import { basename, dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path/posix";
 
 import { compileFromFile } from "json-schema-to-typescript";
+import { format } from "prettier";
 
 import { filesIn, matches, packageFolderOf, type Repository, readText } from "./repository.ts";
 
@@ -36,6 +37,15 @@ const namesIn = (list: string): string[] =>
 const exportOnly = (code: string, names: Set<string>): string =>
   code.replace(exportedName, (found, name: string) => (names.has(name) ? found : ""));
 
+const layOut = (code: string): Promise<string> =>
+  format(code, {
+    filepath: "schema.d.ts",
+    bracketSpacing: true,
+    objectWrap: "collapse",
+    printWidth: 100,
+    trailingComma: "all",
+  });
+
 /** A tool gets the type of a format by importing it from ./generated/<format>.ts. */
 export async function contractTypes(repository: Repository): Promise<Map<string, string>> {
   const wanted = new Map<string, { contract: string; names: Set<string> }>();
@@ -54,27 +64,16 @@ export async function contractTypes(repository: Repository): Promise<Map<string,
       }
     }
   }
-  const types = [...wanted].map(
-    async ([path, { contract, names }]) =>
-      [
-        path,
-        exportOnly(
-          await compileFromFile(join(repository.root, contract), {
-            bannerComment: `${marker} ${contract} by npm run generate`,
-            cwd: join(repository.root, dirname(contract)),
-            $refOptions: { resolve: { http: false } },
-            maxItems: 1,
-            style: {
-              bracketSpacing: true,
-              objectWrap: "collapse",
-              printWidth: 100,
-              trailingComma: "all",
-            },
-          }),
-          names,
-        ),
-      ] as const,
-  );
+  const types = [...wanted].map(async ([path, { contract, names }]) => {
+    const code = await compileFromFile(join(repository.root, contract), {
+      bannerComment: `${marker} ${contract} by npm run generate`,
+      cwd: join(repository.root, dirname(contract)),
+      $refOptions: { resolve: { http: false } },
+      format: false,
+      maxItems: 1,
+    });
+    return [path, await layOut(exportOnly(code, names))] as const;
+  });
   return new Map(await Promise.all(types));
 }
 

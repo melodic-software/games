@@ -6,6 +6,9 @@ export interface Mistake extends Fault {
   readonly place: string;
 }
 
+export const lineFor = ({ place, reason, allowed }: Mistake): string =>
+  `${place}: ${reason}${allowed === undefined ? "" : ` Allowed: ${allowed}.`}`;
+
 export const placed = (place: string, fault: Fault | undefined): Mistake[] =>
   fault ? [{ place, ...fault }] : [];
 

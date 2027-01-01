@@ -5,6 +5,7 @@ import { whyNoChromium } from "@melodic-software/browser-launcher/newest-chromiu
 
 import { openLoop } from "./fixtures/loop.ts";
 import { personAt } from "./fixtures/person.ts";
+import { valueAtLast } from "./fixtures/value-at-last.ts";
 
 const inBrowser = { skip: whyNoChromium(), timeout: 30_000 };
 
@@ -54,6 +55,7 @@ test("a dropped suggestion is gone, and an empty one takes the words away", inBr
   await person.write("Store");
   await person.press("Drop the suggestion");
   await person.seesNoKey("New words");
+  await valueAtLast(person.focused, "Comment");
   await person.press("Reword");
   await page.keyboard.press("Delete");
   await page.keyboard.press("Enter");

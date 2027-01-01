@@ -7,6 +7,10 @@ import { kindOf } from "./request-kinds.ts";
 
 type Placed<Thing> = Thing & { readonly place: string };
 type Settings = Readonly<Record<string, Setting>>;
+export interface Offered {
+  readonly tools: readonly string[];
+  readonly values?: PageValues;
+}
 
 const mistakesInValue = (place: string, value: PageValue & { start: Setting }): Mistake[] => [
   ...placed(`${place}.min`, whyEmpty(value)),
@@ -70,13 +74,22 @@ function mistakesInStep(step: Placed<Step>, offered: PageValues): Mistake[] {
   ];
 }
 
+const mistakesInTools = (names: readonly string[], offered: readonly string[]): Mistake[] =>
+  names.flatMap((name, index) =>
+    placed(
+      `tools[${index}]`,
+      offered.includes(name) ? undefined : faultWithNames(`There is no tool "${name}".`, offered),
+    ),
+  );
+
 export function mistakesIn(
-  { values = {}, steps }: FeedbackRequest,
-  handedOver: PageValues = {},
+  { tools, values = {}, steps }: FeedbackRequest,
+  known: Offered,
 ): Mistake[] {
-  const offered = { ...handedOver, ...values };
+  const offered = { ...known.values, ...values };
   const placedSteps = steps.map((step, index) => ({ ...step, place: `steps[${index}]` }));
   return [
+    ...mistakesInTools(tools ?? [], known.tools),
     ...Object.entries(values).flatMap(([id, value]) => mistakesInValue(`values.${id}`, value)),
     ...repeatedIds("step", placedSteps),
     ...repeatedIds("question", placedSteps.flatMap(questionsOf)),

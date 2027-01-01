@@ -2,7 +2,6 @@
   display: contents;
 }
 [data-small] .request-aside > .sure {
-  grid-column: 1 / -1;
   padding-top: var(--space-near);
   border-top: 1px solid var(--groove-dark);
 }
@@ -188,10 +187,15 @@
   min-width: calc(5 * var(--u));
   margin-left: auto;
 }
+.request-foot > .cap[disabled] {
+  visibility: hidden;
+}
 .request-core.is-list > .cap {
   justify-self: end;
 }
-.choices .cap:has(:checked) {
+.choices .cap:has(:checked),
+.tune > .cap[aria-pressed="true"],
+.tune > .cap[aria-pressed="true"]:not([disabled]):hover {
   background: var(--on-paint);
   color: var(--paint);
 }
@@ -306,19 +310,11 @@
 [data-small]:has(> .foldable + footer) :is(.request-in-front, footer) .told {
   inset: auto 0 calc(100% + 6px);
 }
-[data-small] > footer:has(.request-foot:not([data-sent])) > .send {
+[data-small] > footer:has(.request-foot:not([data-sent])) > .send > .cap {
   display: none;
 }
-[data-small] .request-in-first,
-[data-small] .request-rest:not([hidden]) {
-  display: contents;
-}
-[data-small] .request-rest > * {
-  grid-column: 1 / -1;
-}
-[data-small] .request-name {
-  grid-area: 1 / 1;
-  align-self: center;
+.request-in-title {
+  flex: 1;
 }
 [data-small]:has(> footer + .foldable) .request .fold .icon-down {
   rotate: 0deg;
@@ -334,7 +330,9 @@
     border: 1px solid ButtonBorder;
   }
   .option:has(:checked),
-  .choices .cap:has(:checked) {
+  .choices .cap:has(:checked),
+  .tune > .cap[aria-pressed="true"],
+  .tune > .cap[aria-pressed="true"]:not([disabled]):hover {
     forced-color-adjust: none;
     background: Highlight;
     color: HighlightText;

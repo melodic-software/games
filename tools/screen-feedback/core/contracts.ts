@@ -75,7 +75,7 @@ export interface FrameStyle {
   readonly style: PageStyle;
 }
 export type Passed =
-  | { readonly type: "go-to"; readonly target: string }
+  | { readonly type: "go-to"; readonly target: string; readonly withoutFlash?: true }
   | { readonly type: "open-comment"; readonly comment: string }
   | { readonly type: "frame-moved" }
   | { readonly type: "style"; readonly shown: FrameStyle };
@@ -105,6 +105,7 @@ interface PageCalls {
   passMark(made: FrameMark): void;
   passMoved(moved: MovedMark): void;
   passPlaces(places: Places): void;
+  isRecorded(name: Happened["name"]): boolean;
   tellHappened(happened: Happened): void;
 }
 export interface WriteCalls {

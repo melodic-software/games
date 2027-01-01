@@ -33,15 +33,19 @@ export function openTypedWords(): TypedWords {
 
 interface Given {
   readonly tell: (happened: Happened) => void;
+  readonly isRecorded: (name: Happened["name"]) => boolean;
   readonly typed: TypedWords;
   readonly typedNow: () => Promise<string[]>;
 }
-export function watchPage(page: Page, { tell, typed, typedNow }: Given) {
+export function watchPage(page: Page, { tell, isRecorded, typed, typedNow }: Given) {
   let last: string | undefined;
   const typedSoFar = async (): Promise<string[]> => [...(await typedNow()), ...typed.all()];
 
   async function opened(url: string): Promise<void> {
     last = url;
+    if (!isRecorded("actions")) {
+      return;
+    }
     const at = timeNow();
     const shown = recordedUrl(url, await typedSoFar());
     if (shown !== "about:blank") {
@@ -49,7 +53,7 @@ export function watchPage(page: Page, { tell, typed, typedNow }: Given) {
     }
   }
   async function tellFailed(request: Request, status?: number): Promise<void> {
-    if (/^https?:/.test(request.url())) {
+    if (isRecorded("failedRequests") && /^https?:/.test(request.url())) {
       const [at, answer] = [timeNow(), status !== undefined && { status }];
       const url = recordedUrl(request.url(), await typedSoFar());
       const event = { at, method: request.method(), url, ...answer };
@@ -83,6 +87,9 @@ export function watchPage(page: Page, { tell, typed, typedNow }: Given) {
       }
     },
     async threw(at: number, { exception, text }: Thrown): Promise<void> {
+      if (!isRecorded("pageErrors")) {
+        return;
+      }
       const said = exception?.description ?? String(exception?.value ?? text);
       const message = messageWithoutContent(withoutTyped(said, await typedSoFar()));
       tell({ name: "pageErrors", event: { at: new Date(at).toISOString(), message } });

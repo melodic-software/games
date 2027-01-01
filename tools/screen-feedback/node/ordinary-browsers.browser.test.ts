@@ -5,7 +5,7 @@ import type { BrowserContext, Page } from "playwright-core";
 
 import { longestDoubleTapMilliseconds } from "../browser/second-tap.ts";
 import { patienceMilliseconds } from "../core/deliver.ts";
-import { goodTag, serveHosted } from "./fixtures/hosted-site.ts";
+import { goodTag, serveHosted, toolStands } from "./fixtures/hosted-site.ts";
 import { type Kind, kinds, newProfile, whyNot } from "./fixtures/ordinary-browsers.ts";
 import { type Person, personAt } from "./fixtures/person.ts";
 import { seePicture } from "./fixtures/picture.ts";
@@ -25,11 +25,6 @@ import {
 } from "./fixtures/work-on-page.ts";
 import { testThemes } from "./themes-in-each-browser.ts";
 
-const toolStands = (page: Page): Promise<unknown> =>
-  page.waitForFunction(() => {
-    const [host, ...others] = document.querySelectorAll<HTMLElement>("[data-screen-feedback]");
-    return host?.dataset.screenFeedback === "tool" && others.length === 0;
-  });
 const phone = { width: 390, height: 844 };
 const mostTriesOfABrowser = 20;
 const lostAtEachTry = Array.from({ length: mostTriesOfABrowser }, () => "lost-answer" as const);
@@ -116,6 +111,24 @@ async function pictureThatCame(service: SmallService, profile: BrowserContext) {
   const browser = profile.browser() ?? assert.fail("The browser is gone.");
   return seePicture(browser, Buffer.from(bytesBase64, "base64"));
 }
+async function shareSeen(
+  person: Person,
+  selectors: readonly string[],
+): Promise<Record<string, number>> {
+  return await person.look(async (root, wanted) => {
+    const shares = wanted.map(
+      (selector) =>
+        new Promise<[string, number]>((done) => {
+          const one = root.querySelector(`.editor ${selector}`) ?? root.host;
+          new IntersectionObserver(([entry], watch) => {
+            watch.disconnect();
+            done([selector, Math.round(100 * (entry?.intersectionRatio ?? 0))]);
+          }).observe(one);
+        }),
+    );
+    return Object.fromEntries(await Promise.all(shares));
+  }, selectors);
+}
 const partsUnderTheTool = groupsOfParts
   .flatMap(({ places }) => places.map(({ name }) => name))
   .filter((name) => name !== "dialogInRoot");
@@ -185,6 +198,33 @@ for (const kind of kinds) {
       assert.doesNotMatch(said, /Mozilla/);
     });
 
+    for (const [room, size] of Object.entries({
+      "on a phone": phone,
+      "at zoom 200 %": { width: 640, height: 400 },
+    })) {
+      test(`opened details and the words above them are seen ${room}`, here, async () => {
+        await using cleanUp = new AsyncDisposableStack();
+        const { url } = await serveWithTool(cleanUp);
+        const page = await (await newProfile(kind, cleanUp)).newPage();
+        await page.setViewportSize(size);
+        await page.emulateMedia({ reducedMotion: "no-preference" });
+        await page.goto(`${url}page`);
+        const person = await personAt(page);
+        for (const thing of ["li:first-child button", "li:last-child button", "#note", "#save"]) {
+          await page.click(thing);
+        }
+        await pointAt(page, person, "#save");
+        await person.write("The button is easy to miss. Make it wider, and keep the green.");
+        await person.press("Technical details that go along");
+        await person.sees("Last actions");
+        assert.deepEqual(await shareSeen(person, [".writing-field", ".fold", ".details li"]), {
+          ".writing-field": 100,
+          ".fold": 100,
+          ".details li": 100,
+        });
+      });
+    }
+
     test("no part that scrolls is a stop for Tab", here, async () => {
       await using cleanUp = new AsyncDisposableStack();
       const { open } = await openHosted(kind, cleanUp);
@@ -238,7 +278,7 @@ for (const kind of kinds) {
       assert.equal(viewport, "1280x800");
       assert.match(
         first?.message ?? "",
-        /^Too small\n\nComment [0-9a-f]{12}\nAbout: #save, "\[Save\]"\nVersion: 3f2a91c$/,
+        /^Too small\n\nComment [0-9a-f]{12}\nAbout: #save, "\[Save\]"\nVersion: 3f2a91c\nBrowser: .+, light[^\n]*$/,
       );
       assert.deepEqual([first?.attachments, loaded.length], [undefined, 2], "no picture was taken");
     });
@@ -479,6 +519,26 @@ for (const kind of kinds) {
       await there.sees("Sent");
       await there.seesNoLonger("You are not signed in");
       assert.equal(service.entries.length, 1);
+    });
+
+    test("the service gets the kind, and the browser in which it was seen", here, async () => {
+      await using cleanUp = new AsyncDisposableStack();
+      const tag = goodTag.replace(
+        "data-version",
+        'data-comment-kinds="fix=Fix, idea=Idea" data-version',
+      );
+      const { open, service } = await openHosted(kind, cleanUp, tag);
+      const { page, person } = await open("/page");
+      await pointAt(page, person, "#save");
+      await person.press("Idea");
+      await person.goToKey("Comment");
+      await person.write("A bell");
+      await page.keyboard.press("Control+Enter");
+      await person.sees("Sent");
+      const { message = "" } = service.entries[0] ?? {};
+      assert.match(message, /^A bell\n/);
+      assert.match(message, /\nKind: idea\n/);
+      assert.match(message, /\nBrowser: .+, light/);
     });
 
     test("a page loads a small launcher, and the tool when somebody wants it", here, async () => {

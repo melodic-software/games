@@ -657,6 +657,7 @@ function openCallouts(around: AroundCallouts) {
 }
 
 export const callouts: CalloutSlice = {
+  settings: ["controls.callouts"],
   openCallouts,
   marksOf: (view, frames) =>
     calloutsHere(view, frames).map(({ target: [target] }) => ({

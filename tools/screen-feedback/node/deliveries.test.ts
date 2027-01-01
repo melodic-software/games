@@ -10,6 +10,7 @@ import type { Attach } from "../browser/deliveries/attach.ts";
 import { intake } from "../browser/deliveries/intake.ts";
 import { indexedDbStorage } from "../browser/storage/indexed-db.ts";
 import { onTheWayIn, partedIn } from "../browser/storage/on-the-way.ts";
+import { withKind } from "../core/comment-kind.ts";
 import type { PersonSession, Storage } from "../core/contracts.ts";
 import {
   type Deliveries,
@@ -33,6 +34,7 @@ import { openWithOneTab, windowIn } from "../core/fixtures/window.ts";
 import type { Comment } from "../core/generated/feedback-log.ts";
 import { memoryStorage } from "../core/memory-storage.ts";
 import { withRewording } from "../core/rewording.ts";
+import { withValueChanges } from "../core/value-changes.ts";
 import { type Fault, faults, type SmallService, smallService } from "./fixtures/small-service.ts";
 import { valueAtLast } from "./fixtures/value-at-last.ts";
 
@@ -51,12 +53,20 @@ globalThis.localStorage = {
 } as Storage & typeof localStorage;
 let meetings = 0;
 let requests = 0;
+let endpoint = "";
+let testsBegun = 0;
 beforeEach(() => {
   mock.timers.enable({ apis: ["setTimeout", "Date"], now: Date.now() });
   requests = 0;
   kept.clear();
   service = smallService();
-  globalThis.fetch = async (_url, init) => {
+  testsBegun += 1;
+  endpoint = `http://service-${testsBegun}/v1/intake`;
+  globalThis.fetch = async (url, init) => {
+    if (url !== endpoint) {
+      throw new TypeError("The service of an earlier test is gone.");
+    }
+    const { answer: answerNow } = service;
     const body = String(init?.body);
     const { id: name } = JSON.parse(body) as { id: string };
     requests += 1;
@@ -64,7 +74,7 @@ beforeEach(() => {
     meetings += Number(onTheirWay.has(name));
     onTheirWay.add(name);
     await setImmediate();
-    const answer = service.answer(body);
+    const answer = answerNow(body);
     await setImmediate();
     onTheirWay.delete(name);
     if (!answer) {
@@ -110,12 +120,7 @@ async function openWindow(storage: Storage, name = "delivery") {
   const { deliver, tryAgain, sendBeforeLeaving } = openDeliveries({
     agent,
     delivery: intake(
-      {
-        endpoint: "http://service/v1/intake",
-        repository: "example/app",
-        kind: "issue",
-        issueNumber: 12,
-      },
+      { endpoint, repository: "example/app", kind: "issue", issueNumber: 12 },
       {
         attach: async (item) => {
           const attached = await attach(item);
@@ -511,6 +516,45 @@ test("the service gets the words first, and then what they are about", async () 
   );
   const ids = service.entries.map((entry) => entry.id);
   assert.ok(ids.every((one) => /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(one)));
+});
+
+test("the service gets what the page and the browser say about themselves", async () => {
+  const { person, shown, deliver } = await openWindow(memoryStorage());
+  const state = {
+    type: "TimeState",
+    id: id(50),
+    sourceDate: "2026-12-30T12:00:00.000Z",
+    "sf:snapshot": {
+      url: "https://example.org/",
+      viewport: { width: 1280, height: 800, pixelRatio: 1 },
+      title: "Parcels of Ann",
+      scroll: { x: 0, y: 300 },
+      pageState: { about: "Step 2 of 3", now: '{"step":2}' },
+      browser: {
+        name: "Browser 1",
+        platform: "Linux",
+        language: "en",
+        colorScheme: "dark",
+        reducedMotion: true,
+        graphics: "Card 2",
+      },
+    },
+  } as const;
+  const changes = [{ value: "gap", label: "Gap", from: 4, to: 8 }];
+  const marked = comment(1, "Wider", { target: [{ ...target(31), state }] });
+  await person.keep(withValueChanges(withKind(marked, "fix"), changes));
+  await sendAll(person, shown);
+  await deliver();
+  const { message = "" } = service.entries[0] ?? {};
+  assert.equal(
+    message,
+    [
+      'Wider\nChange "Gap" from 4 to 8\n\nComment 000000000001\nKind: fix\nAbout: #target-31',
+      "Scrolled: 0, 300",
+      "State: Step 2 of 3",
+      "Browser: Browser 1, Linux, en, dark, reduced motion, Card 2",
+    ].join("\n"),
+  );
 });
 
 test("the service gets a response as the data that it is, and a question with its step", async () => {

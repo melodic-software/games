@@ -10,8 +10,10 @@ import { readRequest } from "../slices/request/read-request.ts";
 import { type Stage, stageAt } from "./callouts.ts";
 
 export type Name = keyof typeof examples;
-export const request = (name: Name, changes: Changes = {}): FeedbackRequest =>
-  readRequest(JSON.stringify(changedRequest(name, changes)));
+export const request = (name: Name, changes: Changes = {}): FeedbackRequest => {
+  const changed = changedRequest(name, changes);
+  return readRequest(JSON.stringify(changed), { tools: changed.tools ?? [] });
+};
 export const atRow = { "steps[0].target.selector": "#row-1" };
 
 export const firstQuestion = ({ steps: [step] }: FeedbackRequest): string =>

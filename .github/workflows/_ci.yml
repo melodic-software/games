@@ -95,7 +95,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]
     steps:
       - name: Check out repository
         uses: actions/checkout@v7
@@ -108,7 +108,7 @@ jobs:
           node-version-file: package.json
           cache: npm
       - name: Set up Go
-        uses: actions/setup-go@v7.1.0
+        uses: actions/setup-go@v7
         with:
           go-version-file: tools/claude-statusline/go/go.mod
           cache: false

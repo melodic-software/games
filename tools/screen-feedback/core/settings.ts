@@ -1,5 +1,14 @@
 import schema from "../schemas/feedback-settings.schema.json" with { type: "json" };
 import { isAllowed, saysAllowed } from "./allowed.ts";
+import {
+  type CommentKinds,
+  kindsIn,
+  mistakeInKinds,
+  nameOfKinds,
+  readKinds,
+} from "./comment-kinds.ts";
+import { controlIn, namedControls, rulesOfControls, withControl } from "./control-rules.ts";
+import type { ControlValues } from "./controls.ts";
 import type { FeedbackSettings } from "./generated/feedback-settings.ts";
 import {
   isColor,
@@ -29,7 +38,10 @@ import { readAs } from "./written-value.ts";
 
 export type { Given };
 
-export type Values = Readonly<Required<Omit<OnlyNamed<FeedbackSettings>, "$schema" | "windows">>>;
+type OwnValues = Required<
+  Omit<OnlyNamed<FeedbackSettings>, "$schema" | "commentKinds" | "controls" | "windows">
+>;
+export type Values = Readonly<OwnValues & ControlValues>;
 export type SettingName = keyof Values;
 
 export const layers = ["repository", "user"] as const;
@@ -53,12 +65,23 @@ export interface Settings {
   readonly themes: readonly ThemeOnShelf[];
   readonly windows: Placements;
   readonly windowsOfUser: readonly string[];
+  readonly commentKinds?: CommentKinds;
 }
 
 type Named = Pick<Theme, "name">;
 
-const { $schema: _forEditors, windows: _placements, ...ofTool } = schema.properties;
-const rules: Readonly<Record<SettingName, Rule>> = { ...ofTool, ...rulesOfLook };
+const {
+  $schema: _forEditors,
+  controls: _states,
+  windows: _placements,
+  commentKinds: _kinds,
+  ...ofTool
+} = schema.properties;
+const rules: Readonly<Record<SettingName, Rule>> = {
+  ...ofTool,
+  ...rulesOfControls,
+  ...rulesOfLook,
+};
 export const allRules = Object.entries(rules) as [SettingName, Rule][];
 
 const isKnown = (name: string): name is SettingName => Object.hasOwn(rules, name);
@@ -66,8 +89,14 @@ const isKnown = (name: string): name is SettingName => Object.hasOwn(rules, name
 export function withChanges(given: Given, changes: Given): Given {
   let next = given;
   for (const [name, value] of Object.entries(changes)) {
-    const window = windowIn(name);
-    next = window ? withPlacement(next, window, value) : { ...next, [name]: value };
+    const [window, control] = [windowIn(name), controlIn(name)];
+    if (window !== undefined) {
+      next = withPlacement(next, window, value);
+    } else if (control === undefined) {
+      next = { ...next, [name]: value };
+    } else {
+      next = withControl(next, control, value);
+    }
   }
   return Object.fromEntries(Object.entries(next).filter(([, value]) => value !== undefined));
 }
@@ -106,9 +135,12 @@ export function mistakeIn(
   if (windowIn(name)) {
     return mistakeInPlacement(name, value);
   }
+  if (name === nameOfKinds) {
+    return mistakeInKinds(value);
+  }
   return isKnown(name)
     ? mistakeUnder(rules[name], { name, value, shelf })
-    : `There is no setting "${name}". There are: ${Object.keys(rules).join(", ")}.`;
+    : `There is no setting "${name}". There are: ${Object.keys(rules).join(", ")}, ${nameOfKinds}.`;
 }
 
 export const mistakeInLook = (name: string, value: unknown): string | undefined =>
@@ -116,8 +148,9 @@ export const mistakeInLook = (name: string, value: unknown): string | undefined 
     ? mistakeUnder(rulesOfLook[name], { name, value, shelf: [] })
     : `There is no value "${name}" in a theme. There are: ${lookNames.join(", ")}.`;
 
-function namedValues({ $schema: _forEditors, windows, ...others }: Given): [string, unknown][] {
-  return [...Object.entries(others), ...namedPlacements({ windows })];
+function namedValues(given: Given): [string, unknown][] {
+  const { $schema: _forEditors, controls: _states, windows: _placements, ...others } = given;
+  return [...Object.entries(others), ...namedControls(given), ...namedPlacements(given)];
 }
 export function mistakesIn({ given, themes }: Said): string[] {
   const shelf = shelfOf(themes);
@@ -156,7 +189,7 @@ function levelsOf(given: GivenBy, shelf: readonly ThemeOnShelf[]): Level[] {
   const levels: Level[] = [{ from: "default", says: atStart }, ...beginWith(holds)];
   for (const layer of layers) {
     const says = Object.fromEntries(
-      Object.entries(given[layer] ?? {}).filter(
+      namedValues(given[layer] ?? {}).filter(
         ([name, value]) => isKnown(name) && fits(rules[name], value, shelf),
       ),
     );
@@ -182,12 +215,15 @@ export function resolve({ given, themes }: Said): Settings {
     ) as unknown;
   const said = ({ says }: Level, name: string): unknown => says[name];
   const withoutUser = levels.filter(({ from }) => from !== "user");
+  const ofLayers = layers.map((layer) => given[layer]);
+  const commentKinds = kindsIn(ofLayers);
   return {
+    ...(commentKinds && { commentKinds }),
     now: each(levels, said) as Values,
     from: each(levels, ({ from }) => from) as Settings["from"],
     without: each(withoutUser, said) as Values,
     themes: shelf,
-    windows: placementsIn(layers.map((layer) => given[layer])),
+    windows: placementsIn(ofLayers),
     windowsOfUser: windowsNamedIn(given.user),
   };
 }
@@ -200,7 +236,9 @@ export const differing = (now: Look): LookValues =>
   );
 
 export const readWritten = (name: string, text: string): { name: string; value: unknown } =>
-  readPlacement(name, text) ?? {
-    name,
-    value: readAs(isKnown(name) ? rules[name] : undefined, text),
-  };
+  name === nameOfKinds
+    ? { name, value: readKinds(text) }
+    : (readPlacement(name, text) ?? {
+        name,
+        value: readAs(isKnown(name) ? rules[name] : undefined, text),
+      });

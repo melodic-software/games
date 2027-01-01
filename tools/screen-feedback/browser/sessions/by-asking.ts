@@ -23,6 +23,8 @@ export function sessionByAsking(
   const listeners = new Set<Hear>();
   let heard = (): void => undefined;
   const toldHere = new Map<Push["type"], ToldHere>();
+  let changesAsked = 0;
+  let heldSettings: Push | undefined;
   const act = async (asked: AskedOfPage): Promise<void> => void (await ask(asked));
   const say = (asked: AskedOfPage): void => void act(asked).catch(() => undefined);
 
@@ -36,6 +38,18 @@ export function sessionByAsking(
     await act(asked).catch(() => undefined);
     if (toldHere.get(push.type) === push) {
       toldHere.delete(push.type);
+    }
+  }
+  async function change(asked: AskedOfPage): Promise<Found["theme"]> {
+    changesAsked += 1;
+    try {
+      return (await ask(asked)).theme;
+    } finally {
+      changesAsked -= 1;
+      if (changesAsked === 0 && heldSettings) {
+        tellAll(heldSettings);
+        heldSettings = undefined;
+      }
     }
   }
   function useTool(tool: string | undefined): void {
@@ -62,7 +76,10 @@ export function sessionByAsking(
     tell(push) {
       if (push.type === "session-state") {
         const sessionState = [...toldHere.values()].reduce(shownAfter, push.sessionState);
+        heldSettings = undefined;
         tellAll({ ...push, sessionState });
+      } else if (push.type === "settings" && changesAsked > 0) {
+        heldSettings = push;
       } else if (!toldHere.has(push.type)) {
         tellAll(push);
       }
@@ -81,8 +98,8 @@ export function sessionByAsking(
       passMoved: (moved) => act({ type: "moved", moved }),
       passPlaces: (places) => say({ type: "places", places }),
       pass: (push) => say({ type: "pass", push }),
-      set: async (name, value) => (await ask({ type: "set", name, value })).theme,
-      changeThemes: async (change) => (await ask({ type: "themes", change })).theme,
+      set: (name, value) => change({ type: "set", name, value }),
+      changeThemes: (one) => change({ type: "themes", change: one }),
       keep: (edit) => act({ type: "keep", edit }),
       drop: (edit) => act({ type: "drop", edit }),
       send: (ids) => act({ type: "send", ids }),

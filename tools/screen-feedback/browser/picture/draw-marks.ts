@@ -1,4 +1,4 @@
-type Pen = CanvasRenderingContext2D;
+type Pen = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 
 export function drawMarks(root: ShadowRoot): (pen: Pen) => void {
   const lines = [...root.querySelectorAll<SVGPathElement>(".marks .line path")].map((path) => {
