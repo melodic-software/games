@@ -55,6 +55,34 @@ for (const kind of kinds) {
       assert.equal(comments.length, 1);
     });
 
+    test("a file of 60 MB arrives whole", here, async () => {
+      await using cleanUp = new AsyncDisposableStack();
+      const page = await (await newProfile(kind, cleanUp)).newPage();
+      const { url, ask } = await serveWithTool(cleanUp);
+      await page.goto(`${url}page`);
+      const person = await personAt(page);
+      await pointAt(page, person, "#save");
+      await person.look((root) => {
+        const piece = Uint8Array.from({ length: 1_000_003 }, (_, at) => at % 251);
+        const dataTransfer = new DataTransfer();
+        dataTransfer.items.add(new File(Array<BlobPart>(60).fill(piece), "film.bin"));
+        const options = { dataTransfer, bubbles: true, composed: true, cancelable: true };
+        root.activeElement?.dispatchEvent(new DragEvent("drop", options));
+      });
+      await person.sees("film.bin");
+      await person.sees("Saving file");
+      await person.seesNoLonger("Saving file");
+      await page.keyboard.press("Control+Enter");
+      await person.sees("Sent");
+      const { comment } = (await ask({ word: "comments", comment: "c1" })) as {
+        comment: { files: readonly { path: string }[] };
+      };
+      const content = readFileSync(comment.files[0]?.path ?? "");
+      assert.equal(content.length, 60 * 1_000_003);
+      const isWrong = content.findIndex((byte, at) => byte !== (at % 1_000_003) % 251);
+      assert.equal(isWrong, -1);
+    });
+
     test("a program that was killed is noticed within five seconds", here, async () => {
       await using cleanUp = new AsyncDisposableStack();
       const page = await (await newProfile(kind, cleanUp)).newPage();

@@ -1,5 +1,5 @@
 import type { IncomingMessage } from "node:http";
-import { type Duplex, Readable } from "node:stream";
+import { type Duplex, PassThrough } from "node:stream";
 
 import { type WebSocket, WebSocketServer } from "ws";
 
@@ -21,7 +21,9 @@ type AskedOverSocket =
   Exclude<Asked, { readonly type: "keep-file" | "picture" | "zoom" }> | FilePiece;
 interface ComingFile {
   readonly id: string;
-  readonly pieces: readonly Buffer[];
+  readonly content: PassThrough;
+  readonly kept: Promise<void>;
+  readonly bytes: number;
 }
 interface OpenPage {
   readonly url: string;
@@ -71,17 +73,32 @@ export function ordinaryTabs({ openTab, changed }: Given) {
 
   async function takePiece(person: Pick<WriteCalls, "keepFile">, piece: FilePiece): Promise<void> {
     const { id, name, from, bytes } = piece;
+    if (from === 0) {
+      await giveUp(person);
+      const content = new PassThrough();
+      const kept = person.keepFile({ id, name, content });
+      kept.catch(() => content.destroy());
+      coming.set(person, { id, content, kept, bytes: 0 });
+    }
     const known = coming.get(person);
-    const before = known?.id === id && from > 0 ? known.pieces : [];
-    if (lengthOf(before) !== from) {
+    if (known?.id !== id || known.bytes !== from) {
       throw new Error("A piece of a file is missing before this one.");
     }
-    const pieces = [...before, Buffer.from(piece.content, "base64")];
-    coming.set(person, { id, pieces });
-    if (lengthOf(pieces) >= bytes) {
-      await person.keepFile({ id, name, content: Readable.from(pieces) });
+    const { content, kept } = known;
+    const next = Buffer.from(piece.content, "base64");
+    await Promise.race([written(content, next), kept]);
+    coming.set(person, { ...known, bytes: from + next.length });
+    if (from + next.length >= bytes) {
+      content.end();
+      await kept;
       coming.delete(person);
     }
+  }
+  async function giveUp(person: Pick<WriteCalls, "keepFile">): Promise<void> {
+    const { content, kept } = coming.get(person) ?? {};
+    coming.delete(person);
+    content?.destroy();
+    await kept?.catch(() => undefined);
   }
   async function find(person: PersonSession, asked: AskedOverSocket): Promise<Found> {
     switch (asked.type) {
@@ -113,6 +130,6 @@ export function ordinaryTabs({ openTab, changed }: Given) {
   };
 }
 
-const lengthOf = (pieces: readonly Buffer[]): number =>
-  pieces.reduce((sum, { length }) => sum + length, 0);
+const written = (content: PassThrough, piece: Buffer): Promise<void> =>
+  new Promise((resolve) => void content.write(piece, () => resolve()));
 const tellProblem = (error: unknown): void => void process.stderr.write(`${String(error)}\n`);

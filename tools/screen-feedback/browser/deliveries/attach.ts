@@ -1,10 +1,14 @@
-import { drawSmall } from "@melodic-software/message-composer";
+import { decodePicture, drawSmall } from "@melodic-software/message-composer";
 
 import type { Item } from "../../core/annotation.ts";
 import { picturesOf } from "../../core/files.ts";
 import { toBase64 } from "../base64.ts";
 
-export const pictureLimits = { most: 3, mostBytes: 500_000, longestSide: 1600 } as const;
+// https://github.com/melodic-software/ci-workflows/blob/main/packages/automation-core/src/capabilities/feedback-ingress/feedback-contract.ts
+const ofReceiver = { most: 3, mostBytes: 2 * 1024 * 1024 } as const;
+// https://github.com/WebKit/WebKit/blob/main/Source/WebCore/html/CanvasBase.cpp
+const largestCanvasOfPhones = { longestSide: 8192 } as const;
+export const pictureLimits = { ...ofReceiver, ...largestCanvasOfPhones } as const;
 
 interface Attachment {
   readonly filename: string;
@@ -23,7 +27,7 @@ export function attachFrom(readFile: (id: string) => Promise<Uint8Array | undefi
     if (!content || content.length <= pictureLimits.mostBytes) {
       return content && new Blob([new Uint8Array(content)], { type: format });
     }
-    const picture = await createImageBitmap(new Blob([new Uint8Array(content)]));
+    const picture = await decodePicture(new Blob([new Uint8Array(content)], { type: format }));
     const drawn = await drawSmall(picture, pictureLimits);
     picture.close();
     return drawn;
@@ -35,7 +39,7 @@ export function attachFrom(readFile: (id: string) => Promise<Uint8Array | undefi
       const picture = await readSmall(id, format).catch(() => undefined);
       if (picture) {
         const { type: mimeType } = picture;
-        const filename = `picture-${index + 1}.${mimeType.replace("image/", "")}`;
+        const filename = `picture-${index + 1}.${/^image\/([\w-]+)/.exec(mimeType)?.[1]}`;
         attachments.push({ filename, mimeType, bytesBase64: await toBase64(picture) });
       }
     }

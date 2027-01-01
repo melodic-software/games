@@ -28,7 +28,9 @@ export const waysIntoPage = `How the tool gets into a page:
         {"id":"<uuid>","repository":"example/app","message":"Wider","pagePath":"/","viewport":"1280x720",
          "targetNumber":12,"attachments":[{"filename":"picture-1.png","mimeType":"image/png","bytesBase64":"..."}]}
       "id", "repository" and "message" are always there, "targetNumber" with data-issue-number="12",
-      and at most ${pictureLimits.most} pictures of ${pictureLimits.mostBytes / 1000} kB each. The same "id" can come again: store it once. Any JSON with
+      and at most ${pictureLimits.most} pictures of ${pictureLimits.mostBytes / 1024 / 1024} MB each. They are PNG or WebP, or any format that the browser of the
+      person cannot read, such as HEIC. When you refuse these, the others come again without them.
+      The same "id" can come again: store it once. Any JSON with
       a status of 200 to 299 accepts it; 400, 413 or 422 refuses it, and everything else is tried again.
       The person should know who can read it: data-notice="Everybody can read this."
       data-request="/visit.json" and data-callouts="/hints.json" name files of the same site, written as
