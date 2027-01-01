@@ -142,6 +142,7 @@ export function openDesk({
     addPicture,
     settings,
     keepSetting,
+    tellTrouble: (words, at) => panel.tellTrouble(words, at),
     openThread,
     listed(comments): void {
       listed = comments;
