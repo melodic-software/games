@@ -1,3 +1,4 @@
+import { collapsedHere } from "../core/collapsed-here.ts";
 import { Refused } from "../core/refused.ts";
 import { word } from "./strings.ts";
 
@@ -17,8 +18,6 @@ export function wordsForPerson(error: unknown, { numberOf, titleOf }: Names): st
       const number = numberOf(error.about);
       return number === undefined ? word("send.failed") : word("refused.long", { number });
     }
-    case "not-set":
-      return word("settings.notSet", { why: error.about });
     case "comment-unknown":
     case "comment-withdrawn":
     case "request-withdrawn":
@@ -33,4 +32,15 @@ export function wordsForPerson(error: unknown, { numberOf, titleOf }: Names): st
     default:
       return word("send.failed");
   }
+}
+
+export function whyNotSaved(error: unknown, value?: unknown): string {
+  if (!(error instanceof Refused && error.reason === "not-set")) {
+    return word("settings.notSaved");
+  }
+  const isCollapsed = collapsedHere(value, error);
+  if (isCollapsed === undefined) {
+    return word("settings.notSet", { why: error.about });
+  }
+  return word(isCollapsed ? "panel.collapsedHere" : "panel.expandedHere", { why: error.about });
 }

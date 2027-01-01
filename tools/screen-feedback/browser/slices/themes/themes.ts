@@ -10,6 +10,7 @@ import { fileNameOf, textOfTheme } from "#core/theme-file.ts";
 
 import { asControl } from "../../controls.ts";
 import { quietKey } from "../../keys.ts";
+import { whyNotSaved } from "../../refused-words.ts";
 import { saveFile } from "../../save-file.ts";
 import type { PanelSlice } from "../../slice.ts";
 import { word } from "../../strings.ts";
@@ -45,7 +46,7 @@ export const themesKey: PanelSlice = ({ openWindow }) => {
 type Actions = readonly { readonly words: string; readonly choose: () => void }[];
 
 const themesWindow: PanelSlice<"set" | "changeThemes"> = (desk) => {
-  const { session, explain, pageSeen, hasRepository } = desk;
+  const { session, pageSeen, hasRepository } = desk;
   desk.screen.wear(new URL("./themes.css", import.meta.url).href);
   let shown: Settings | undefined;
   let page: PageSeen | undefined;
@@ -73,7 +74,7 @@ const themesWindow: PanelSlice<"set" | "changeThemes"> = (desk) => {
     try {
       tell(await act());
     } catch (error) {
-      tell(explain(error));
+      tell(whyNotSaved(error));
     }
   }
   const change = async (one: ThemeChange): Promise<string> =>
@@ -170,7 +171,7 @@ const themesWindow: PanelSlice<"set" | "changeThemes"> = (desk) => {
       const keptAs = kept(await session.changeThemes({ act: "drop", name }));
       tell(`${word("themes.deleted", { name })}. ${keptAs}`.trim(), { theme, wasChosen });
     } catch (error) {
-      tell(explain(error));
+      tell(whyNotSaved(error));
     }
   }
   function actionsOn(theme: ThemeOnShelf, beside: HTMLElement): Actions {

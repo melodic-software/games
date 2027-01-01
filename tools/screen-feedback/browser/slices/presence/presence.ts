@@ -23,6 +23,8 @@ function subjectOf({ is }: Shown): "ofAgent" | "ofComments" | "ofTool" {
   return is === "sent" || is === "read" ? "ofComments" : "ofAgent";
 }
 
+const helpOf = ({ is }: Shown): string => (is === "sent" ? word("presence.sentHelp") : "");
+
 const inUnit = (count: number, unit: "minute" | "hour" | "day"): string =>
   new Intl.NumberFormat("en", { style: "unit", unit }).format(Math.floor(count));
 function ageOf(minutes: number): string {
@@ -116,7 +118,9 @@ export const presence: PanelSlice<"used"> = ({ screen, session, areWordsAtRisk, 
     say(head, state);
     drawTimes(shown, about);
     node.ariaLabel = words;
-    node.title = `${words}${age.textContent}\n${more.textContent}`.trim();
+    node.title = [`${words}${age.textContent}`, helpOf(shown), more.textContent]
+      .filter(Boolean)
+      .join("\n");
   }
   return {
     node,

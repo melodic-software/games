@@ -17,6 +17,7 @@ import {
 } from "../core/theme-colors.ts";
 import { optionCalled } from "../core/written-value.ts";
 import { quietKey } from "./keys.ts";
+import { whyNotSaved } from "./refused-words.ts";
 import type { Desk } from "./slice.ts";
 import { word } from "./strings.ts";
 
@@ -66,7 +67,7 @@ interface Sets {
 interface About {
   readonly subject: string;
   readonly rules: Rules;
-  readonly desk: Pick<Desk<"set">, "screen" | "session" | "explain" | "pageSeen">;
+  readonly desk: Pick<Desk<"set">, "screen" | "session" | "pageSeen">;
   readonly takeBack: Parameters<typeof quietKey>[0];
   readonly takenBack: readonly SettingName[];
   readonly startsOpen: boolean;
@@ -75,7 +76,7 @@ interface About {
 
 export function valueRows(about: About) {
   const { subject, rules, desk, takeBack, takenBack, startsOpen, sets } = about;
-  const { screen, session, explain, pageSeen } = desk;
+  const { screen, session, pageSeen } = desk;
   screen.wear(new URL("./value-rows.css", import.meta.url).href);
   let shown: Settings | undefined;
   let given = listOf(subject, rules, { start: {}, now: {} });
@@ -134,7 +135,7 @@ export function valueRows(about: About) {
     try {
       await act();
     } catch (error) {
-      say(trouble, explain(error));
+      say(trouble, whyNotSaved(error));
       isBehind = true;
     }
     waitsFor -= 1;

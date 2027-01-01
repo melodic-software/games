@@ -13,7 +13,7 @@ import { textOf } from "../../core/text.ts";
 import { scrollThatUncovers } from "../../core/uncover.ts";
 import type { DocumentSession, LeftBehind } from "../../core/wire.ts";
 import { openFileView } from "../file-view/file-view.ts";
-import { wordsForPerson } from "../refused-words.ts";
+import { whyNotSaved, wordsForPerson } from "../refused-words.ts";
 import type { CalloutsOnPage, Desk, Draft, PanelSlice, PictureKind, View } from "../slice.ts";
 import { commentOnPage } from "../surface/describe.ts";
 import { lookAt, whereIs } from "../surface/look-at.ts";
@@ -124,7 +124,9 @@ export function openDesk({
   const settings = (): Values => view?.settings.now ?? valuesAtStart;
   function keepSetting(name: string, value: unknown): void {
     panel.tellTrouble("");
-    session.set(name, value).catch((error: unknown) => panel.tellTrouble(explain(error)));
+    session
+      .set(name, value)
+      .catch((error: unknown) => panel.tellTrouble(whyNotSaved(error, value)));
   }
   let commentKinds: CommentKinds | undefined;
   const desk: Desk = {
