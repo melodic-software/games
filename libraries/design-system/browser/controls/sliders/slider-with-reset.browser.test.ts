@@ -16,3 +16,16 @@ test("After going back to the usual value, the keyboard was nowhere.", inBrowser
   assert.ok(await run.evaluate((one) => one.matches(":focus")));
   assert.ok(await back.isHidden(), "nothing is left to put back");
 });
+
+test("The grip stood above the middle of its track.", inBrowser, async (t) => {
+  const page = await openExample(t);
+  const run = page.getByRole("slider", { name: "Strength of the light" });
+  const offMiddle = await run.evaluate((one) => {
+    const [track, grip] = [".fader-run", ".fader-cap"].map((part) => {
+      const { top, bottom } = one.querySelector(part)?.getBoundingClientRect() ?? new DOMRect();
+      return (top + bottom) / 2;
+    });
+    return Math.abs(Number(grip) - Number(track));
+  });
+  assert.ok(offMiddle < 0.1, `${offMiddle} px off the middle`);
+});
