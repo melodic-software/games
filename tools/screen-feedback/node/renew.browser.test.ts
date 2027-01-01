@@ -152,6 +152,7 @@ test(
         await page.waitForFunction(
           (wanted) => (getComputedStyle(document.body).cursor === "crosshair") === wanted,
           isOn,
+          { timeout: 5_000 },
         );
       }
       writeFileSync(file, before);
