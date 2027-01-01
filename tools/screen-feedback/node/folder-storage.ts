@@ -67,6 +67,18 @@ export function folderStorage(path: string): FolderStorage {
       ? new StoreInUse("Another session has this store.")
       : error;
   }
+  function asOne(write: () => void): void {
+    database.exec("BEGIN");
+    try {
+      write();
+      database.exec("COMMIT");
+    } catch (error) {
+      if (database.isTransaction) {
+        database.exec("ROLLBACK");
+      }
+      throw error;
+    }
+  }
   const texts = (query: string): string[] =>
     database
       .prepare(query)
@@ -99,19 +111,14 @@ export function folderStorage(path: string): FolderStorage {
       ),
     }),
     async append(events) {
-      database.exec("BEGIN");
-      try {
+      asOne(() => {
         for (const event of events) {
           addEvent.run(JSON.stringify(event));
         }
-        database.exec("COMMIT");
-      } catch (error) {
-        database.exec("ROLLBACK");
-        throw error;
-      }
+      });
     },
     async clearLog() {
-      database.exec("BEGIN; DELETE FROM events; DELETE FROM seen; COMMIT");
+      asOne(() => database.exec("DELETE FROM events; DELETE FROM seen"));
     },
     async keep(item) {
       keepItem.run(item.id, JSON.stringify(item));

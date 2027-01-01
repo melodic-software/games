@@ -4,37 +4,106 @@ import test from "node:test";
 import { openWithOneTab, windowIn } from "./fixtures/window.ts";
 import { memoryStorage } from "./memory-storage.ts";
 import { NotSet } from "./open-settings.ts";
-import { mistakeIn, mistakesIn, readWritten, resolve, withValue } from "./settings.ts";
+import {
+  type GivenBy,
+  type Layer,
+  mistakeIn,
+  mistakesIn,
+  type OwnTheme,
+  readWritten,
+  resolve,
+  type Said,
+  withChanges,
+} from "./settings.ts";
+
+const said = (given: GivenBy, themes: readonly OwnTheme[] = []): Said => ({ given, themes });
+const own = (from: Layer, name: string, values: OwnTheme["values"]): OwnTheme => ({
+  name,
+  values,
+  from,
+});
 
 test("a value that cannot be is passed over and named, and what lies below it holds", () => {
   const given = {
     repository: { textSize: 120 },
-    user: { textSize: 125, theme: "blue", color: "red" },
+    user: { textSize: 122, theme: "blue", color: "red" },
   };
-  const { now, from } = resolve(given);
+  const { now, from } = resolve(said(given));
   assert.deepEqual([now.textSize, from.textSize, from.theme], [120, "repository", "default"]);
-  const mistakes = mistakesIn(given);
+  const mistakes = mistakesIn(said(given, [own("user", "Neon", {})]));
   assert.equal(mistakes.length, 3);
-  assert.match(mistakes[0] ?? "", /user: "textSize" cannot be 125.*80 to 160 in steps of 10/);
+  assert.match(mistakes[0] ?? "", /user: "textSize" cannot be 122.*80 to 160 in steps of 5/);
+  assert.match(mistakes[1] ?? "", /"theme" cannot be "blue".*Neutral, Dark green, .*, Neon\.$/);
 });
 
 test("a number can be its smallest and its largest value, and none beyond them", () => {
   const isAllowed = (value: number): boolean => mistakeIn("textSize", value) === undefined;
-  assert.deepEqual([70, 80, 160, 170].map(isAllowed), [false, true, true, false]);
+  assert.deepEqual([75, 80, 160, 165].map(isAllowed), [false, true, true, false]);
 });
 
-test("without the value of the person, that of the repository holds", () => {
-  const { without } = resolve({ repository: { textSize: 120 }, user: { textSize: 80 } });
-  assert.equal(without.textSize, 120);
+test("what is set lies on the theme, and the theme on the defaults", () => {
+  const { now, from } = resolve(
+    said({ repository: { theme: "Dark green", shadow: 200 }, user: { textSize: 120 } }),
+  );
+  assert.deepEqual(
+    [now.colorScheme, now.border, now.shadow, now.textSize, now.corners],
+    ["dark", 0, 200, 120, 5],
+  );
+  assert.deepEqual(
+    [from.theme, from.colorScheme, from.shadow, from.textSize, from.corners],
+    ["repository", "theme", "repository", "user", "default"],
+  );
+});
+
+test("another theme of the person begins anew, and leaves what is no look alone", () => {
+  const repository = { theme: "Light", corners: 12, enter: "send" };
+  const other = resolve(said({ repository, user: { theme: "Dark green" } }));
+  assert.deepEqual(
+    [other.now.corners, other.from.corners, other.now.shadow, other.now.enter],
+    [5, "default", 150, "send"],
+  );
+  const same = resolve(said({ repository, user: { theme: "Light" } }));
+  assert.deepEqual([same.now.corners, same.from.theme], [12, "user"]);
+  const unknown = resolve(said({ repository, user: { theme: "Gone", border: 3 } }));
+  assert.deepEqual([unknown.now.theme, unknown.now.corners, unknown.now.border], ["Light", 12, 3]);
+});
+
+test("without one setting of the person, all others still count", () => {
+  const { without } = resolve(
+    said({
+      repository: { textSize: 120, theme: "Light", corners: 12 },
+      user: { textSize: 80, theme: "Dark green", border: 3 },
+    }),
+  );
+  assert.deepEqual(
+    [without.textSize, without.theme, without.border, without.corners, without.colorScheme],
+    [100, "Light", 0, 5, "dark"],
+  );
+});
+
+test("a later theme covers an earlier one with the same name, also the default one", () => {
+  const themes = [
+    own("user", "Light", { corners: 3 }),
+    own("user", "Neutral", { border: 4 }),
+    own("repository", "Light", { corners: 9 }),
+    own("repository", "Ours", {}),
+  ];
+  const { now, themes: shelf } = resolve(said({}, themes));
+  assert.equal(now.border, 4);
+  assert.deepEqual(
+    shelf.filter(({ from }) => from !== "tool").map(({ name, from }) => `${name} of ${from}`),
+    ["Neutral of user", "Light of user", "Ours of repository"],
+  );
+  assert.equal(resolve(said({ user: { theme: "Light" } }, themes)).now.corners, 3);
 });
 
 test("where a window stands is merged field by field, and a field that cannot be is passed over", () => {
-  const given = {
+  const given = said({
     repository: {
       windows: { panel: { place: "left", sideWidth: 30 }, files: { place: "top-left" } },
     },
     user: { windows: { panel: { place: "loose", x: 20.5, y: -1 }, comments: "left" } },
-  };
+  });
   assert.deepEqual(resolve(given).windows, {
     panel: { place: "loose", x: 20.5, sideWidth: 30 },
     files: { place: "top-left" },
@@ -49,14 +118,16 @@ test("where a window stands is merged field by field, and a field that cannot be
 });
 
 test("setting a part of a window keeps the rest of it, and all other windows", () => {
-  const before = withValue({ font: "page" }, "windows.panel", { place: "left", isFolded: true });
-  const both = withValue(before, "windows.files", { place: "top-left" });
-  const next = withValue(both, "windows.panel", { place: "right" });
+  const both = withChanges(
+    { font: "page" },
+    { "windows.panel": { place: "left", isFolded: true }, "windows.files": { place: "top-left" } },
+  );
+  const next = withChanges(both, { "windows.panel": { place: "right" } });
   assert.deepEqual(next, {
     font: "page",
     windows: { panel: { place: "right", isFolded: true }, files: { place: "top-left" } },
   });
-  assert.deepEqual(withValue(next, "windows.panel", undefined), {
+  assert.deepEqual(withChanges(next, { "windows.panel": undefined }), {
     font: "page",
     windows: { files: { place: "top-left" } },
   });

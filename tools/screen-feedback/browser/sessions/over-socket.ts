@@ -11,7 +11,8 @@ import type { Around } from "../open-feedback.ts";
 import { sessionByAsking } from "./by-asking.ts";
 import { openRequests } from "./requests.ts";
 
-const nextTryMilliseconds = 1000;
+const firstPause = 1000;
+const longestPause = 10_000;
 const quietMilliseconds = 60_000;
 const nameOfTab = "screen-feedback tab";
 const pieceBytes = 1_000_000;
@@ -29,14 +30,16 @@ export function sessionOverSocket(
   const { calls, listen, tell, heard } = sessionByAsking(ask, quietMilliseconds);
   let socket: WebSocket | undefined;
   let nextTry: ReturnType<typeof setTimeout> | undefined;
+  let pause = firstPause;
 
   function connect(): void {
+    nextTry = undefined;
     address.searchParams.set("page", location.href);
     const next = new WebSocket(address);
     socket = next;
     next.onopen = () => {
       address.searchParams.delete(nameOfLoaded);
-      connected(true);
+      connected("connected");
       heard();
       requests.sendBy((text) => next.send(text));
     };
@@ -44,6 +47,7 @@ export function sessionOverSocket(
     next.onclose = breakOff;
   }
   function take(told: ToDocument): void {
+    pause = firstPause;
     heard();
     if (told.type === "push") {
       tell(told.push);
@@ -53,6 +57,7 @@ export function sessionOverSocket(
   }
   function letGo(): void {
     clearTimeout(nextTry);
+    nextTry = undefined;
     requests.sendBy(undefined);
     if (socket) {
       Object.assign(socket, { onopen: null, onmessage: null, onclose: null });
@@ -61,8 +66,16 @@ export function sessionOverSocket(
   }
   function breakOff(): void {
     letGo();
-    connected(false);
-    nextTry = setTimeout(connect, nextTryMilliseconds);
+    connected("connecting");
+    nextTry = setTimeout(connect, pause);
+    pause = Math.min(2 * pause, longestPause);
+  }
+  function tryNow(): void {
+    if (nextTry !== undefined && document.visibilityState === "visible") {
+      pause = firstPause;
+      letGo();
+      connect();
+    }
   }
   async function keepInPieces(id: string, { name, content }: UnstoredFile): Promise<void> {
     const file = await content;
@@ -94,6 +107,13 @@ export function sessionOverSocket(
     open(hear, signal) {
       listen(hear, signal);
       connect();
+      for (const [from, sign] of [
+        [document, "visibilitychange"],
+        [globalThis, "online"],
+        [globalThis, "focus"],
+      ] as const) {
+        from.addEventListener(sign, tryNow, { signal });
+      }
       signal.addEventListener("abort", letGo, { once: true });
     },
   };

@@ -2,8 +2,8 @@ import { make, setLatched } from "@melodic-software/design-system";
 
 import { hasMark } from "#core/compose.ts";
 
+import { calloutsHere } from "../../callouts-here.ts";
 import { quietKey } from "../../keys.ts";
-import { calloutsOf } from "../../marks-here.ts";
 import type { PanelSlice } from "../../slice.ts";
 import { seen } from "../../state-icons.ts";
 import { word } from "../../strings.ts";
@@ -30,7 +30,7 @@ export const marks: PanelSlice<"set"> = ({ session }) => {
     show(view) {
       const { comments, settings } = view;
       areShown = settings.now.marks;
-      const pointed = calloutsOf(view, undefined);
+      const pointed = calloutsHere(view);
       const callouts = pointed.map(({ id }) => id).join();
       const marked = [...comments.values()].filter(
         ({ thread, comment }) => !thread && hasMark(comment),

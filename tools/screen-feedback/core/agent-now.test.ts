@@ -14,11 +14,15 @@ import {
   page,
   replied,
   reply,
+  requested,
+  response,
   sent,
   withdrawn,
 } from "./fixtures/conversation.ts";
+import { openWithOneTab, windowIn } from "./fixtures/window.ts";
 import type { LogEvent } from "./generated/feedback-log.ts";
 import { emptyState, merge } from "./log.ts";
+import { memoryStorage } from "./memory-storage.ts";
 
 const nobody: Presence = { isListening: false, lastHeard: at(0) };
 const now = (minute: number, events: readonly LogEvent[], presence: Presence = nobody): AgentNow =>
@@ -37,6 +41,14 @@ const finished = [
 test("before anything was sent, only the connection counts", () => {
   assert.deepEqual(now(3, []), { is: "offline", lastActive: at(0) });
   assert.deepEqual(now(3, [], listening(0)), { is: "available" });
+});
+
+test("where no agent was yet, no time of one is told", async () => {
+  const { openTab } = await openWithOneTab(memoryStorage());
+  const { presence } = windowIn(openTab())();
+  assert.deepEqual(now(3, [], presence), { is: "offline" });
+  assert.deepEqual(now(11, [first], presence), { is: "unread", since: at(10) });
+  assert.deepEqual(now(59, finished, presence), { is: "offline", lastActive: at(14) });
 });
 
 test("what nobody has read says since when, and when an agent was last active", () => {
@@ -91,6 +103,47 @@ test("words that the person took back are not shown as a step of the agent", () 
   const events = [...before, sent(14, reply(3, 1, withdrawn)), acknowledged(14)];
   const working = now(15, events);
   assert.equal("step" in working && working.step?.text, "Moved.");
+});
+
+const asked = requested(9);
+const responded = sent(10, response(2, 9, [{ question: "layout", answer: "cards" }]));
+const question = sent(10, reply(3, 9));
+
+test("who asks for feedback is responding, and then waits for the person", () => {
+  const read = [first, acknowledged(10)];
+  assert.equal(now(16, [...read, requested(14)]).is, "read");
+  assert.equal(now(10, [asked]).is, "offline");
+  assert.equal(now(10, [asked], listening(9)).is, "available");
+});
+
+test("a response is unread until the agent has it, and then asks for nothing", () => {
+  assert.deepEqual(now(11, [asked, responded], { isListening: false, lastHeard: at(9) }), {
+    is: "unread",
+    since: at(10),
+    lastActive: at(9),
+  });
+  assert.equal(now(11, [asked, responded, acknowledged(10)]).is, "offline");
+});
+
+test("a question about a request is work until it is answered, whatever else was sent", () => {
+  const read = [asked, question, acknowledged(10)];
+  assert.deepEqual(now(11, read), { is: "read", since: at(10) });
+  assert.equal(now(16, read).is, "not-responding");
+  const later = sent(11, response(2, 9, [], { isFinished: true }));
+  assert.equal(now(12, [...read, later, acknowledged(11)]).is, "read");
+  assert.equal(now(12, [...read, replied(11, { comment: 9, batch: 10 }, "done")]).is, "offline");
+  const back = [sent(11, reply(3, 9, withdrawn)), acknowledged(11)];
+  assert.equal(now(12, [...read, ...back]).is, "offline");
+});
+
+test("a step about a request has words, and names no comment", () => {
+  const events = [asked, responded, acknowledged(10)];
+  const step = replied(11, { comment: 9, batch: 10 }, "in-progress", "Building the cards");
+  assert.deepEqual(now(12, [...events, step]), {
+    is: "working",
+    since: at(11),
+    step: { text: "Building the cards" },
+  });
 });
 
 const minute = fc.integer({ min: 10, max: 59 });

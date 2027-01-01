@@ -16,13 +16,13 @@ export function sessionOverDriver(
 ): SessionOfPage {
   const call = Reflect.get(globalThis, ask) as (text: string) => void;
   const leaving = new Map<string, Blob>();
-  const requests = openRequests(() => connected(false));
+  const requests = openRequests(() => connected("lost"));
   requests.sendBy(call);
   const { ask: request } = requests;
   const { calls, listen, tell, heard } = sessionByAsking(request, quietMilliseconds);
 
   function take(told: ToDocument): void {
-    connected(true);
+    connected("connected");
     heard();
     switch (told.type) {
       case "push":

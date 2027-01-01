@@ -7,6 +7,7 @@ import { isClick, type Stroke, withShift } from "../../core/sides.ts";
 import type { DocumentSession } from "../../core/wire.ts";
 import type { DrawnObjects } from "../adapter.ts";
 import { stopDefault } from "../heard-passively.ts";
+import { arrows } from "../keys.ts";
 import type { OwnThings } from "../own-things.ts";
 import type { Tool, View } from "../slice.ts";
 import { line } from "./line.ts";
@@ -16,12 +17,6 @@ import { thingAt } from "./things.ts";
 import { thingDrawnAt, withThing } from "./things-drawn.ts";
 
 const step = 16;
-export const arrows: Readonly<Record<string, readonly [number, number]>> = {
-  ArrowLeft: [-1, 0],
-  ArrowRight: [1, 0],
-  ArrowUp: [0, -1],
-  ArrowDown: [0, 1],
-};
 const restOfPress: readonly string[] = [
   "mousedown",
   "mouseup",
@@ -40,7 +35,7 @@ interface Given {
   readonly finder: Finder;
   readonly own: OwnThings;
   readonly things: DrawnObjects;
-  readonly session: Pick<DocumentSession, "openComment" | "passMark" | "useTool">;
+  readonly session: Pick<DocumentSession, "pass" | "passMark" | "useTool">;
   readonly tools: readonly Tool[];
   readonly marksFrames: boolean;
   readonly commentAt: (point: Point) => string | undefined;
@@ -177,7 +172,7 @@ export function openPointer({
     const pressed = isOnlyClick && !isHeld && !isShiftHeld ? commentAt(at) : undefined;
     if (pressed !== undefined) {
       endStroke();
-      session.openComment(pressed);
+      session.pass({ type: "open-comment", comment: pressed });
       return;
     }
     if (tool && isOnlyClick && !tool.takesClick && !isHeld) {

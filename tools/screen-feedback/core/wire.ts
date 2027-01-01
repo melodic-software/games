@@ -1,7 +1,10 @@
+import type { Item } from "./annotation.ts";
+import type { ThemeChange } from "./change-themes.ts";
 import type { FilterName, SortingName } from "./comment-list.ts";
-import type { FrameMark, FrameStyle, MovedMark, PersonSession, Places, Push } from "./contracts.ts";
+import type { FrameMark, MovedMark, Passed, PersonSession, Places, Push } from "./contracts.ts";
 import type { Edit } from "./edit.ts";
 import type { FrameHere, FramesAround } from "./frames.ts";
+import type { Response } from "./generated/feedback-log.ts";
 import type { Action } from "./recent.ts";
 import type { Reason } from "./refused.ts";
 import type { Selectors } from "./selectors.ts";
@@ -10,7 +13,7 @@ import type { Size } from "./shapes.ts";
 export interface MadeHere extends Omit<FrameMark, "from" | "frame"> {
   readonly viewport: Size;
 }
-export interface MovedHere extends MovedMark {
+interface MovedHere extends MovedMark {
   readonly viewportWidth: number;
 }
 export type Asked =
@@ -28,14 +31,12 @@ export type Asked =
   | { readonly type: "seen"; readonly comment: string; readonly time: string }
   | { readonly type: "mark"; readonly made: MadeHere }
   | { readonly type: "moved"; readonly moved: MovedHere }
-  | { readonly type: "frame-moved" }
-  | { readonly type: "style"; readonly shown: FrameStyle }
+  | { readonly type: "pass"; readonly push: Passed }
   | { readonly type: "places"; readonly places: Places }
-  | { readonly type: "go-to"; readonly target: string }
-  | { readonly type: "open-comment"; readonly comment: string }
   | { readonly type: "set"; readonly name: string; readonly value?: unknown }
-  | { readonly type: "keep"; readonly edit: Edit }
-  | { readonly type: "drop"; readonly edit: Edit }
+  | { readonly type: "themes"; readonly change: ThemeChange }
+  | { readonly type: "keep"; readonly edit: Edit<Item> }
+  | { readonly type: "drop"; readonly edit: Edit<Item> }
   | {
       readonly type: "keep-file";
       readonly id: string;
@@ -61,6 +62,7 @@ export type FromDocument = Asked & { readonly request: string };
 export interface Done {
   readonly isDone: true;
   readonly content?: string;
+  readonly theme?: string;
 }
 export type Outcome =
   | Done
@@ -100,6 +102,7 @@ export type Described = readonly (Selectors | null)[];
 
 export interface LeftBehind {
   readonly unsaved: readonly Edit[];
+  readonly responses?: readonly Edit<Response>[];
   readonly writing?: Edit;
   readonly unstored: ReadonlyMap<string, UnstoredFile>;
   readonly toSend?: readonly string[];

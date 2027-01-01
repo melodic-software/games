@@ -9,7 +9,7 @@ import { serveLocally } from "./index.ts";
 
 async function openPage(cleanUp: AsyncDisposableStack) {
   const program = await openEcho(cleanUp);
-  const answers = { "GET /talk": program.reach, "GET /value": () => 1 };
+  const answers = { "SOCKET /talk": program.reach, "GET /value": () => 1 };
   const server = await serveLocally({ port: 0, answers });
   return { program, server, address: server.address };
 }
@@ -52,6 +52,6 @@ describe("a web socket", withNetwork, () => {
     cleanUp.use(server);
     assert.equal(await askForSocket(address, "/value"), 404);
     assert.equal(await askForSocket(address, "/lamp"), 404);
-    assert.equal((await ask(address, "/talk")).status, 426);
+    assert.equal((await ask(address, "/talk")).status, 404);
   });
 });

@@ -1,4 +1,12 @@
-import type { Box, Point, Size } from "./shapes.ts";
+import {
+  type Box,
+  boxAround,
+  commonArea,
+  distance,
+  isTouching,
+  type Point,
+  type Size,
+} from "#core/shapes.ts";
 
 export interface CalloutToPlace {
   readonly id: string;
@@ -36,14 +44,6 @@ const middleOf = ({ y, height }: Box): number => y + height / 2;
 const within = (value: number, least: number, most: number): number =>
   Math.max(least, Math.min(value, most));
 
-export const isTouching = (one: Box, other: Box, room = 0): boolean =>
-  one.x < rightOf(other) + room &&
-  other.x < rightOf(one) + room &&
-  one.y < bottomOf(other) + room &&
-  other.y < bottomOf(one) + room;
-const sharedBy = (one: Box, other: Box): number =>
-  Math.max(0, Math.min(rightOf(one), rightOf(other)) - Math.max(one.x, other.x)) *
-  Math.max(0, Math.min(bottomOf(one), bottomOf(other)) - Math.max(one.y, other.y));
 const withArea = (box: Box): Box => ({
   x: box.x,
   y: box.y,
@@ -52,7 +52,7 @@ const withArea = (box: Box): Box => ({
 });
 export function isClearlyOver(one: Box, other: Box): boolean {
   const [a, b] = [withArea(one), withArea(other)];
-  return sharedBy(a, b) > Math.min(a.width * a.height, b.width * b.height) / 2;
+  return commonArea(a, b) > Math.min(a.width * a.height, b.width * b.height) / 2;
 }
 export const isAround = (outer: Box, inner: Box): boolean =>
   outer.x <= inner.x &&
@@ -62,22 +62,16 @@ export const isAround = (outer: Box, inner: Box): boolean =>
 
 const sideOfLine = (from: Point, to: Point, { x, y }: Point): number =>
   Math.sign((to.x - from.x) * (y - from.y) - (to.y - from.y) * (x - from.x));
-const boxOf = ([one, other]: Line): Box => ({
-  x: Math.min(one.x, other.x),
-  y: Math.min(one.y, other.y),
-  width: Math.abs(one.x - other.x),
-  height: Math.abs(one.y - other.y),
-});
-export function areCrossing(one: Line, other: Line): boolean {
+function areCrossing(one: Line, other: Line): boolean {
   const [[a, b], [c, d]] = [one, other];
   return (
-    isTouching(boxOf(one), boxOf(other), 0.01) &&
+    isTouching(boxAround(one), boxAround(other), 0.01) &&
     sideOfLine(a, b, c) * sideOfLine(a, b, d) <= 0 &&
     sideOfLine(c, d, a) * sideOfLine(c, d, b) <= 0
   );
 }
-export function isLineOver(line: Line, box: Box): boolean {
-  if (!isTouching(boxOf(line), box, 0.01)) {
+function isLineOver(line: Line, box: Box): boolean {
+  if (!isTouching(boxAround(line), box, 0.01)) {
     return false;
   }
   const [left, top, right, bottom] = [box.x, box.y, rightOf(box), bottomOf(box)];
@@ -101,7 +95,7 @@ function lineTo(target: Box, card: Box): Line {
     },
   ];
 }
-const lengthOf = ([from, to]: Line): number => Math.hypot(from.x - to.x, from.y - to.y);
+const lengthOf = ([from, to]: Line): number => distance(from, to);
 
 interface Visible extends CalloutToPlace {
   readonly target: Box;
@@ -251,7 +245,7 @@ function placesAround(target: Box, corner: Point): Point[] {
         { x: right - far, y },
       ]),
     ),
-  ].toSorted((one, other) => lengthOf([one, corner]) - lengthOf([other, corner]));
+  ].toSorted((one, other) => distance(one, corner) - distance(other, corner));
 }
 function badgeAt(target: Box, window: Size, { used, content, targets }: Taken): Point | undefined {
   const [mostAcross, mostDown] = [window.width - badgeSize, window.height - badgeSize];
@@ -283,7 +277,7 @@ function badgeAt(target: Box, window: Size, { used, content, targets }: Taken): 
   const allButOwnEdge = close.filter((one) => !(one.isFrame && isOwn(one)));
   const pointedAt = readable.filter((one) => targets.some((other) => isTouching(one, other)));
   const shareHidden = (at: Point, boxes: readonly Box[]): number =>
-    boxes.reduce((sum, one) => sum + sharedBy(boxOfBadge(at), one) / (one.width * one.height), 0);
+    boxes.reduce((sum, one) => sum + commonArea(boxOfBadge(at), one) / (one.width * one.height), 0);
   const leastHiding = (): Point | undefined =>
     near.toSorted(
       (one, other) =>

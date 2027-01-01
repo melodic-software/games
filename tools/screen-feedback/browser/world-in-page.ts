@@ -1,5 +1,4 @@
 import type { Names } from "../core/wire.ts";
-import type { ObjectOnCanvas } from "./adapter.ts";
 import { hearAdapter } from "./adapters/hear-adapter.ts";
 import { type AskedOfWorld, answerOf } from "./adapters/page-world.ts";
 
@@ -11,7 +10,7 @@ const { apply } = Reflect;
 const detailOf = Object.getOwnPropertyDescriptor(CustomEvent.prototype, "detail")?.get;
 const { pause: hold, objects: things } = hearAdapter();
 
-function answer(asked: AskedOfWorld): ObjectOnCanvas | undefined {
+function answer(asked: AskedOfWorld) {
   if ("pause" in asked) {
     hold(asked.pause);
     return undefined;

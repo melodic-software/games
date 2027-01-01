@@ -6,10 +6,12 @@ export type Reason =
   | "no-picture"
   | "comment-unknown"
   | "comment-withdrawn"
+  | "request-withdrawn"
   | "batch-unknown"
   | "batch-not-acknowledged"
   | "not-sent-yet"
-  | "changed-elsewhere";
+  | "changed-elsewhere"
+  | "not-set";
 
 export class Refused extends Error {
   readonly reason: Reason;

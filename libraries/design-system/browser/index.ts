@@ -17,6 +17,7 @@ export { hasStopped, reasonOf } from "./error-message.ts";
 export { hasTouchKeys, isEnterToSend } from "./keyboard-shortcuts/enter-to-send.ts";
 export type { KeyAction } from "./keyboard-shortcuts/key-actions.ts";
 export { type HelpRow, keyHelp } from "./keyboard-shortcuts/key-help.ts";
+export { listenWithin } from "./keyboard-shortcuts/listen-for-keys.ts";
 export { openScreen, type PartsScreen } from "./overlay/overlay.ts";
 export { partStyles } from "./overlay/styles.ts";
 export { bestOf, equalPart, oneUpTo, withoutGaps } from "./placement/packing.ts";

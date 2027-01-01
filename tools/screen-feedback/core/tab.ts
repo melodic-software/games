@@ -1,10 +1,11 @@
+import type { Item } from "./annotation.ts";
 import {
   type FilterName,
   filterAtStart,
   type SortingName,
   sortingAtStart,
 } from "./comment-list.ts";
-import type { FrameMark, FrameStyle, MovedMark, Places, Push, SessionState } from "./contracts.ts";
+import type { FrameMark, MovedMark, Passed, Places, Push, SessionState } from "./contracts.ts";
 import { contentOf, type Edit, marksOf } from "./edit.ts";
 import { type Happened, nothingRecent, withEvent } from "./recent.ts";
 
@@ -12,7 +13,7 @@ export function newTab() {
   const documents = new Set<(push: Push) => void>();
   let writing: Edit | undefined;
   let unsaved: readonly Edit[] = [];
-  const lastKept = new Map<string, Edit>();
+  const lastKept = new Map<string, Edit<Item>>();
   let tool: string | undefined;
   let hiddenComments: readonly string[] = [];
   let filter = filterAtStart;
@@ -76,7 +77,7 @@ export function newTab() {
       hear({ type: "session-state", sessionState: { ...shared, ...own } });
       whenEnded(signal, () => documents.delete(hear));
     },
-    kept(edit: Edit): void {
+    kept(edit: Edit<Item>): void {
       lastKept.set(edit.item.id, edit);
       writing &&= withOutcome(writing);
       unsaved = unsaved.map(withOutcome);
@@ -114,15 +115,12 @@ export function newTab() {
     },
     passMark: (made: FrameMark): void => tell({ type: "mark", made }),
     passMoved: (moved: MovedMark): void => tell({ type: "moved", moved }),
-    passFrameMoved: (): void => tell({ type: "frame-moved" }),
-    passStyle: (shown: FrameStyle): void => tell({ type: "style", shown }),
     passPlaces(told: Places): void {
       places = { ...places, ...told };
       tell({ type: "places", places: told });
     },
     places: (): Places => (documents.size > 0 ? places : {}),
-    goTo: (target: string): void => tell({ type: "go-to", target }),
-    openComment: (comment: string): void => tell({ type: "open-comment", comment }),
+    pass: (push: Passed): void => tell(push),
   };
 }
 

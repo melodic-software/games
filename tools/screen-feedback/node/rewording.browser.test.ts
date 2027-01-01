@@ -1,15 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { findNewestChromium } from "@melodic-software/browser-launcher/newest-chromium.ts";
+import { whyNoChromium } from "@melodic-software/browser-launcher/newest-chromium.ts";
 
 import { openLoop } from "./fixtures/loop.ts";
 import { personAt } from "./fixtures/person.ts";
 
-const inBrowser = {
-  skip: findNewestChromium() ? false : "Run: npx playwright-core install chromium",
-  timeout: 30_000,
-};
+const inBrowser = { skip: whyNoChromium(), timeout: 30_000 };
 
 test(
   "a selected passage gets other words, and the agent hears the old and the new",
@@ -79,10 +76,11 @@ test("a thing that is quoted only in part has no words to replace", inBrowser, a
   await person.press("Point");
   await person.mark(60, 60);
   await person.sees("One word.");
+  await person.seesKey("Hide this mark");
   const offered = await person.look((root) =>
     [...root.querySelectorAll<HTMLElement>(".editor .extras button")]
       .filter((one) => one.checkVisibility())
       .map((one) => one.textContent),
   );
-  assert.deepEqual(offered, ["Details"]);
+  assert.deepEqual(offered, ["Details", "Hide this mark"]);
 });

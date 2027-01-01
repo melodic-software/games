@@ -12,6 +12,7 @@ import {
   parse,
   useMode,
   wcagContrast,
+  wcagLuminance,
 } from "culori/fn";
 
 for (const mode of [modeRgb, modeLrgb, modeOklab, modeLab, modeLch, modeP3]) {
@@ -33,18 +34,19 @@ export type Scheme = "light" | "dark";
 
 const white = "#ffffff";
 const black = "#000000";
-const forText = 4.6;
+export const forText = 4.6;
 export const forShapes = 3.1;
 const steps = 14;
 
 export const oklchOf = (color: string): Oklch => ({ h: 0, ...(oklch(color) as Oklch) });
 export const hexOf = (color: Oklch): string => formatHex(clampChroma(color, "oklch")) ?? white;
 export const contrast = wcagContrast;
+export const luminance = wcagLuminance;
 const isDark = (color: string): boolean => contrast(white, color) >= contrast(black, color);
 export const schemeOf = (ground: string): Scheme => (isDark(ground) ? "dark" : "light");
 export const isColored = (color: string, least = 0.04): boolean => (oklch(color)?.c ?? 0) > least;
 
-const worst = (color: string, grounds: readonly string[]): number =>
+export const worst = (color: string, grounds: readonly string[]): number =>
   Math.min(...grounds.map((ground) => contrast(color, ground)));
 
 export function readable(color: string, grounds: readonly string[], least = forText): string {
@@ -86,8 +88,7 @@ export function over(color: string, ground: string): string {
 export const meanOf = ([first = white, ...others]: readonly string[]): string =>
   others.reduce((mean, next, at) => mix(mean, over(next, white), 1 / (at + 2)), over(first, white));
 
-type Surface = "paint" | "lit" | "deep" | "slot" | "cap" | "capLit" | "capDown" | "field";
-const surfaces: Readonly<Record<Scheme, Readonly<Record<Surface, number>>>> = {
+const surfaces = {
   dark: {
     paint: 0.035,
     lit: 0.055,
@@ -109,8 +110,13 @@ const surfaces: Readonly<Record<Scheme, Readonly<Record<Surface, number>>>> = {
     field: 0.03,
   },
 };
+type Surface = keyof (typeof surfaces)[Scheme];
+export function nextTo(color: string, own: Surface, wanted: Surface): string {
+  const { [schemeOf(color)]: shifts } = surfaces;
+  return lighter(color, shifts[wanted] - shifts[own]);
+}
 
-interface Wanted {
+export interface Wanted {
   readonly ground: string;
   readonly text?: string | undefined;
   readonly accent?: string | undefined;
@@ -193,7 +199,7 @@ export function colorsFrom({ ground, text, accent, onAccent, count }: Wanted, ow
   };
 }
 
-const wordsOn = (fill: string, wished?: string): string =>
+export const wordsOn = (fill: string, wished?: string): string =>
   wished && contrast(wished, fill) >= forText ? wished : isDark(fill) ? white : black;
 
 interface Ink {

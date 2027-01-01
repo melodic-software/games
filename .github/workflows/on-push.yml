@@ -14,7 +14,7 @@ jobs:
       fail-fast: false
       matrix:
         browsers: [chromium]
-        part: [1/1]
+        part: [1/1, proof]
     steps:
       - name: Check out
         uses: actions/checkout@v7
@@ -41,7 +41,10 @@ jobs:
         run: |
           mkdir -p "$TRIAL_PICTURES"
           if [ "$PART" = proof ]; then
-            NEEDS_ALL_BROWSERS=true node --test --test-name-pattern="a finger marks|a long name|a long word" node/room-in-panel.browser.test.ts node/ordinary-browsers.browser.test.ts
+            sed -i '/x >= 0 \&\& y >= 0/s/x >= 0 \&\& y >= 0/x === x \&\& y === y/' browser/slices/callouts/callouts.ts
+            sed -i '/justify-self: stretch/d' browser/slices/settings/settings.css
+            git diff --stat
+            node --test --test-name-pattern="number of callouts|ends at the same edge" node/room-in-panel.browser.test.ts node/callouts.browser.test.ts
           elif [ "$PART" = tip ]; then
             node --test node/trial-tip.browser.test.ts
           elif [ "$PART" = 4/6 ]; then

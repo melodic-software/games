@@ -7,6 +7,17 @@ export interface Size {
   readonly height: number;
 }
 export interface Box extends Point, Size {}
+export const sidesOf = ({ x, y, width, height }: Box) => ({
+  left: x,
+  top: y,
+  right: x + width,
+  bottom: y + height,
+});
+export const isTouching = (one: Box, other: Box, room = 0): boolean =>
+  one.x < other.x + other.width + room &&
+  other.x < one.x + one.width + room &&
+  one.y < other.y + other.height + room &&
+  other.y < one.y + one.height + room;
 export function commonArea(one: Box, other: Box): number {
   const across = Math.min(one.x + one.width, other.x + other.width) - Math.max(one.x, other.x);
   const down = Math.min(one.y + one.height, other.y + other.height) - Math.max(one.y, other.y);

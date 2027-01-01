@@ -1,10 +1,11 @@
-import type { NewAgentReply, Some } from "./annotation.ts";
+import type { Item, NewAgentReply, Some } from "./annotation.ts";
 import type { NewCallout } from "./callout.ts";
+import type { ThemeChange } from "./change-themes.ts";
 import type { FilterName, SortingName } from "./comment-list.ts";
 import type { Gesture, Mark } from "./compose.ts";
 import type { Edit } from "./edit.ts";
-import type { FrameHere } from "./frames.ts";
-import type { Callout, Comment, LogEvent, Reply } from "./generated/feedback-log.ts";
+import type { FrameHere, Placed } from "./frames.ts";
+import type { Callout, FeedbackRequest, LogEvent, Request } from "./generated/feedback-log.ts";
 import type { PageStyle } from "./page-colors.ts";
 import type { WaitingBatch } from "./query.ts";
 import type { Happened, Recent } from "./recent.ts";
@@ -21,7 +22,7 @@ export interface Storage {
   load(): Promise<Stored>;
   append(events: readonly LogEvent[]): Promise<void>;
   clearLog(): Promise<void>;
-  keep(item: Comment | Reply): Promise<void>;
+  keep(item: Item): Promise<void>;
   drop(id: string): Promise<void>;
   giveNumber(given: NumberedComment): Promise<void>;
   keepSeen(comment: string, time: string): Promise<void>;
@@ -37,7 +38,7 @@ export interface FileToKeep {
 
 export interface Presence {
   readonly isListening: boolean;
-  readonly lastHeard: string;
+  readonly lastHeard?: string;
   readonly step?: { readonly text: string; readonly at: string };
 }
 export interface SessionState extends Stored {
@@ -59,11 +60,6 @@ export interface Where {
   readonly arrow?: Box;
   readonly number?: Box;
 }
-export interface Placed {
-  readonly x: number;
-  readonly y: number;
-  readonly scale: number;
-}
 export interface FrameMark extends Where {
   readonly mark: Mark;
   readonly gesture: Gesture;
@@ -78,20 +74,24 @@ export interface FrameStyle {
   readonly frame: FrameHere;
   readonly style: PageStyle;
 }
+export type Passed =
+  | { readonly type: "go-to"; readonly target: string }
+  | { readonly type: "open-comment"; readonly comment: string }
+  | { readonly type: "frame-moved" }
+  | { readonly type: "style"; readonly shown: FrameStyle };
 export type Push =
+  | Passed
   | { readonly type: "session-state"; readonly sessionState: SessionState }
   | { readonly type: "event"; readonly event: LogEvent }
   | ({ readonly type: "replaced" } & Omit<Stored, "unsent">)
   | { readonly type: "version"; readonly isOutdated: boolean }
-  | { readonly type: "kept"; readonly item: Comment | Reply }
+  | { readonly type: "kept"; readonly item: Item }
   | { readonly type: "dropped"; readonly id: string }
   | { readonly type: "numbered"; readonly numbered: NumberedComment }
   | { readonly type: "seen"; readonly comment: string; readonly time: string }
   | { readonly type: "presence"; readonly presence: Presence }
   | { readonly type: "editor"; readonly writing?: Edit }
   | { readonly type: "places"; readonly places: Places }
-  | { readonly type: "go-to"; readonly target: string }
-  | { readonly type: "open-comment"; readonly comment: string }
   | { readonly type: "tool"; readonly tool?: string }
   | { readonly type: "happened"; readonly happened: Happened }
   | { readonly type: "hidden"; readonly hiddenComments: readonly string[] }
@@ -99,35 +99,31 @@ export type Push =
   | { readonly type: "sorting"; readonly sorting: SortingName }
   | { readonly type: "mark"; readonly made: FrameMark }
   | { readonly type: "moved"; readonly moved: MovedMark }
-  | { readonly type: "frame-moved" }
-  | { readonly type: "settings"; readonly settings: Settings }
-  | { readonly type: "style"; readonly shown: FrameStyle };
+  | { readonly type: "settings"; readonly settings: Settings };
 
-export interface PageCalls {
+interface PageCalls {
   passMark(made: FrameMark): void;
   passMoved(moved: MovedMark): void;
-  passFrameMoved(): void;
-  passStyle(shown: FrameStyle): void;
   passPlaces(places: Places): void;
-  openComment(comment: string): void;
   tellHappened(happened: Happened): void;
 }
 export interface WriteCalls {
   setWriting(writing: Edit | undefined): void;
   setUnsaved(unsaved: readonly Edit[]): void;
-  keep(edit: Edit): Promise<void>;
-  drop(edit: Edit): Promise<void>;
+  keep(edit: Edit<Item>): Promise<void>;
+  drop(edit: Edit<Item>): Promise<void>;
   keepFile(file: FileToKeep): Promise<void>;
   send(ids: readonly string[]): Promise<void>;
 }
 export interface ViewCalls {
   useTool(tool: string | undefined): void;
-  goTo(target: string): void;
+  pass(push: Passed): void;
   hide(comments: readonly string[]): void;
   filter(filter: FilterName): void;
   sort(sorting: SortingName): void;
   tellSeen(comment: string, time: string): Promise<void>;
-  set(name: string, value: unknown): Promise<void>;
+  set(name: string, value: unknown): Promise<string | undefined>;
+  changeThemes(change: ThemeChange): Promise<string | undefined>;
 }
 export interface RecordCalls {
   withdraw(id: string): Promise<void>;
@@ -159,6 +155,8 @@ export interface AgentSession {
   acknowledge(batch: string): Promise<void>;
   tellProgress(text: string): Promise<void>;
   reply(replies: Some<NewAgentReply>): Promise<void>;
+  request(page: string, request: FeedbackRequest): Promise<Request>;
+  withdraw(request: string): Promise<void>;
   showCallouts(page: string, callouts: readonly NewCallout[]): Promise<readonly Callout[]>;
   tellNewVersion(): void;
   import(events: readonly LogEvent[]): Promise<number>;

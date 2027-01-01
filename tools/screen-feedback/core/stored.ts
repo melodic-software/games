@@ -1,4 +1,5 @@
-import type { Comment, LogEvent, Reply } from "./generated/feedback-log.ts";
+import type { Item } from "./annotation.ts";
+import type { LogEvent } from "./generated/feedback-log.ts";
 
 export interface NumberedComment {
   readonly comment: string;
@@ -7,7 +8,7 @@ export interface NumberedComment {
 export type Seen = Readonly<Record<string, string>>;
 export interface Stored {
   readonly events: readonly LogEvent[];
-  readonly unsent: readonly (Comment | Reply)[];
+  readonly unsent: readonly Item[];
   readonly numberedComments: readonly NumberedComment[];
   readonly seen: Seen;
 }

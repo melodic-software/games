@@ -1,3 +1,4 @@
+import { detailNames } from "../core/details.ts";
 import { limits } from "../core/limits.ts";
 import type { Names } from "../core/wire.ts";
 import { pageWorld } from "./adapters/page-world.ts";
@@ -11,7 +12,8 @@ export const drivenWays: Omit<Ways, "slices"> = {
   session: (around) => sessionOverDriver(NAMES, { ...around, version: VERSION }),
   adapter: pageWorld(NAMES.world),
   hasReplies: true,
+  hasRepository: true,
   marksFrames: false,
-  settingsOfNoUse: [],
+  details: detailNames,
   files: { most: limits.files, mostBytes: limits.fileBytes },
 };

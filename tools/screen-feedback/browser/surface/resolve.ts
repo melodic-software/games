@@ -222,6 +222,7 @@ export function openFinder(findOwn: FindOwn, things: DrawnObjects) {
   const known = new Map<string, Known>();
   const unsure = new Map<string, Found | undefined>();
   let text: PageText | undefined;
+  let allText: PageText | undefined;
   let isStale = false;
   let mayReadAt = 0;
   let isBehind = false;
@@ -229,8 +230,18 @@ export function openFinder(findOwn: FindOwn, things: DrawnObjects) {
     text ??= readPage();
     return text;
   };
+  const readAll = (): PageText => {
+    allText ??= readPage({ isSeenOnly: false });
+    return allText;
+  };
+  function alsoUnseen(look: (from: () => PageText) => Found | undefined): Found | undefined {
+    const seen = look(read);
+    const unseen = seen?.isSure ? undefined : look(readAll);
+    return unseen?.isSure ? unseen : seen;
+  }
   function forgetWords(): void {
     text = undefined;
+    allText = undefined;
     unsure.clear();
     isStale = false;
   }
@@ -252,7 +263,7 @@ export function openFinder(findOwn: FindOwn, things: DrawnObjects) {
       forgetWords();
       mayReadAt = began;
     }
-    const found = search(said, read);
+    const found = alsoUnseen((from) => search(said, from));
     const isTorn = there !== undefined && found?.element !== there.element && !tellsRow(said);
     const isSure = found?.isSure === true && !isTorn;
     if (isSure) {
@@ -328,14 +339,14 @@ export function openFinder(findOwn: FindOwn, things: DrawnObjects) {
     },
     learn(marked: Marked | undefined): void {
       for (const selectors of marked ? thingsOf(marked) : []) {
-        const found = meantBy(readSelectors(selectors), read);
+        const found = alsoUnseen((from) => meantBy(readSelectors(selectors), from));
         if (found) {
           learn(selectors, found);
         }
       }
     },
     describe(selectors: Selectors): Selectors | undefined {
-      const found = meantBy(readSelectors(selectors), read);
+      const found = alsoUnseen((from) => meantBy(readSelectors(selectors), from));
       const described = found?.range
         ? describeWords(found.range, read())?.selector
         : found && selectorsFor(found.element, undefined, read());

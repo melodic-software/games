@@ -1,6 +1,14 @@
 import { pageOf } from "./about.ts";
-import { newAgentReply, newBatch, type Some, timeNow } from "./annotation.ts";
+import {
+  type Item,
+  newAgentReply,
+  newBatch,
+  newRequest,
+  type Some,
+  timeNow,
+} from "./annotation.ts";
 import { newCallout } from "./callout.ts";
+import { changeThemes } from "./change-themes.ts";
 import type {
   AgentSession,
   Heard,
@@ -12,10 +20,11 @@ import type {
 } from "./contracts.ts";
 import { contentOf, type Edit, isKnownTo, whatIsNewer } from "./edit.ts";
 import { filesOf } from "./files.ts";
-import type { Callout, Comment, LogEvent, Reply } from "./generated/feedback-log.ts";
+import type { Callout, Comment, LogEvent } from "./generated/feedback-log.ts";
 import { limits } from "./limits.ts";
 import {
   batchToReplyTo,
+  commentThreads,
   emptyState,
   isSent,
   merge,
@@ -49,7 +58,7 @@ export async function openSession(
   let state = merge(emptyState, events);
   let { numberedComments, seen } = stored;
   const unsent = new Map(stored.unsent.map((item) => [item.id, item]));
-  let presence: Presence = { isListening: false, lastHeard: timeNow() };
+  let presence: Presence = { isListening: false };
   const tabs = new Set<ReturnType<typeof newTab>>();
   let listener: PromiseWithResolvers<Heard> | undefined;
   let last: Promise<unknown> = Promise.resolve();
@@ -107,7 +116,7 @@ export async function openSession(
     }
   }
 
-  function takeInUnsent(items: readonly (Comment | Reply)[]): void {
+  function takeInUnsent(items: readonly Item[]): void {
     for (const item of items) {
       if (!isSame(item, unsent.get(item.id))) {
         unsent.set(item.id, item);
@@ -164,7 +173,7 @@ export async function openSession(
     return numbered;
   }
 
-  async function keep(edit: Edit): Promise<void> {
+  async function keep(edit: Edit<Item>): Promise<void> {
     const { item } = edit;
     const sent = newestSent(state, item);
     const newer = whatIsNewer(edit, unsent.get(item.id) ?? sent);
@@ -175,7 +184,7 @@ export async function openSession(
       await (contentOf(sent) === contentOf(item) ? drop(item.id) : store(item));
     }
   }
-  async function store(given: Comment | Reply): Promise<void> {
+  async function store(given: Item): Promise<void> {
     const isChange = newestSent(state, given) !== undefined;
     const item = isChange ? { ...given, modified: timeAfter(state.latest) } : given;
     const numbered = item.motivation === "commenting" ? await giveNumber(item) : undefined;
@@ -204,9 +213,9 @@ export async function openSession(
     }
   }
 
-  function batchesOf([first, ...rest]: Some<Comment | Reply>): Some<LogEvent> {
+  function batchesOf([first, ...rest]: Some<Item>): Some<LogEvent> {
     const begun = Date.parse(timeAfter(state.latest));
-    const sent = (items: Some<Comment | Reply>, after: number): LogEvent => ({
+    const sent = (items: Some<Item>, after: number): LogEvent => ({
       type: "sent",
       batch: newBatch(items, new Date(begun + after).toISOString()),
     });
@@ -216,7 +225,7 @@ export async function openSession(
     }
     return batches;
   }
-  function refuseUnsent(isMeant: (item: Comment | Reply) => boolean): void {
+  function refuseUnsent(isMeant: (item: Item) => boolean): void {
     const [first, ...others] = new Set([...unsent.values()].filter(isMeant).map(threadIdOf));
     if (first !== undefined) {
       throw new Refused("not-sent-yet", first, others);
@@ -256,7 +265,7 @@ export async function openSession(
   }
 
   async function numberSent(): Promise<void> {
-    for (const { comment } of state.threads.values()) {
+    for (const { comment } of commentThreads(state)) {
       await giveNumber(comment);
     }
   }
@@ -310,12 +319,10 @@ export async function openSession(
         tellSeen: (comment, time) => inOrder(() => noteSeen(comment, time)),
         passMark: tab.passMark,
         passMoved: tab.passMoved,
-        passFrameMoved: tab.passFrameMoved,
-        passStyle: tab.passStyle,
         passPlaces: tab.passPlaces,
-        goTo: tab.goTo,
-        openComment: tab.openComment,
+        pass: tab.pass,
         set: async (name, value) => settings.set("user", name, value),
+        changeThemes: async (change) => changeThemes(settings, change),
         open: (hear, signal) =>
           tab.open(hear, signal, {
             events: events,
@@ -397,6 +404,18 @@ export async function openSession(
           await record(answered(first), ...rest.map(answered));
           agentWasHere();
         }),
+      request: (page, given) =>
+        inOrder(async () => {
+          const request = newRequest(page, given, timeAfter(state.latest));
+          await record({ type: "requested", request });
+          agentWasHere(presence.step);
+          return request;
+        }),
+      withdraw: (request) =>
+        inOrder(async () => {
+          await record({ type: "request-withdrawn", request, at: timeAfter(state.latest) });
+          agentWasHere(presence.step);
+        }),
       async showCallouts(page, given) {
         let callouts: Callout[] = [];
         await inOrder(async () => {
@@ -438,7 +457,7 @@ export async function openSession(
   };
 }
 
-function sinceWhen(items: Iterable<Comment | Reply>): { readonly unsentSince?: string } {
+function sinceWhen(items: Iterable<Item>): { readonly unsentSince?: string } {
   const times = [...items].map(({ created, modified }) => Date.parse(modified ?? created));
   return times.length === 0 ? {} : { unsentSince: new Date(Math.min(...times)).toISOString() };
 }

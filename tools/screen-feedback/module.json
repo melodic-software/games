@@ -7,5 +7,12 @@
     "People should comment on a page that is online, or on one of a dev server, in their own browser"
   ],
   "start": ["node", "commands/screen-feedback.ts"],
-  "pieces": { "command": { "test": ["node", "--test"] } }
+  "pieces": {
+    "command": {
+      "test": ["node", "--test"]
+    },
+    "themes": {
+      "notTested": "They are files without code. The tests in core/ read each of them and check its colors"
+    }
+  }
 }

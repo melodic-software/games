@@ -1,8 +1,11 @@
 import assert from "node:assert/strict";
+import { once } from "node:events";
+import { createServer as createSite } from "node:http";
+import type { AddressInfo } from "node:net";
 import { join } from "node:path";
 import test from "node:test";
 
-import { build, createServer, type InlineConfig, preview } from "vite";
+import { build, createLogger, createServer, type InlineConfig, preview } from "vite";
 
 import { ask, newFolder, ownPage, withNetwork } from "./fixtures/ask.ts";
 import { putSmallPage } from "./fixtures/small-page.ts";
@@ -16,7 +19,7 @@ test("A game in Vite saved what any other page sent.", withNetwork, async (conte
   const keepsSets = forVite("keeps-sets", {
     answers: {
       "GET /only-read": () => "read",
-      "GET /talk": program.reach,
+      "SOCKET /talk": program.reach,
       "PUT /only-kept": () => "kept",
       "GET /sets/": () => sets.names(),
       "POST /sets/": async ({ rest, sent }) => {
@@ -73,3 +76,44 @@ test("A game in Vite saved what any other page sent.", withNetwork, async (conte
     assert.equal(headers["content-security-policy"], undefined);
   }
 });
+
+test(
+  "in middleware mode sockets reach the server that Vite knows, or Vite says what is missing",
+  withNetwork,
+  async (context) => {
+    await using cleanUp = new AsyncDisposableStack();
+    const program = await openEcho(cleanUp);
+    const site = createSite();
+    const told: string[] = [];
+    const open = async (middlewareMode: true | { server: typeof site }) => {
+      const vite = await createServer({
+        configFile: false,
+        root: newFolder(),
+        cacheDir: newFolder(),
+        customLogger: { ...createLogger("silent"), warn: (words) => told.push(words) },
+        plugins: [
+          forVite("talks", { answers: { "SOCKET /talk": program.reach } }),
+          forVite("only-reads", { answers: { "GET /only-read": () => "read" } }),
+        ],
+        optimizeDeps: { noDiscovery: true },
+        server: { middlewareMode, ws: false, watch: null },
+      });
+      context.after(() => vite.close());
+      return vite;
+    };
+    await open(true);
+    assert.match(
+      told.join("\n"),
+      /^"talks" cannot open web sockets, .*server: { middlewareMode: { server } }\.$/,
+    );
+    const { middlewares } = await open({ server: site });
+    assert.equal(told.length, 1);
+    site.on("request", middlewares).listen(0, "127.0.0.1");
+    context.after(() => site.close());
+    await once(site, "listening");
+    const address = `http://127.0.0.1:${(site.address() as AddressInfo).port}/`;
+    const socket = await askForSocket(address, "/talk");
+    assert.ok(typeof socket === "object", "a socket");
+    socket.destroy();
+  },
+);

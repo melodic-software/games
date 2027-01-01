@@ -11,15 +11,21 @@ import type {
   Where,
 } from "../core/contracts.ts";
 import type { Form } from "../core/docking.ts";
+import type { Edit } from "../core/edit.ts";
 import type { Attachment } from "../core/files.ts";
-import type { Callout, Comment, Reply } from "../core/generated/feedback-log.ts";
+import type { FramesAround } from "../core/frames.ts";
+import type { Callout, Comment, Reply, Response } from "../core/generated/feedback-log.ts";
 import type { State } from "../core/log.ts";
 import type { KnownComment } from "../core/query.ts";
+import type { LookValues } from "../core/ready-made.ts";
+import type { WrittenPlace } from "../core/selectors.ts";
 import type { SettingName, Values } from "../core/settings.ts";
 import type { Box } from "../core/shapes.ts";
 import type { Stroke } from "../core/sides.ts";
+import type { PageSeen } from "../core/theme-colors.ts";
 import type { DocumentSession, UnstoredFile } from "../core/wire.ts";
 import type { Files } from "./desk/files.ts";
+import type { Mark as MarkOnPage } from "./surface/draw-marks.ts";
 
 export interface ToolGroup {
   readonly title: string;
@@ -41,11 +47,14 @@ export interface Tool {
   begin?(): Mark | undefined;
 }
 
-export interface View extends SessionState {
+export type Connection = "connected" | "connecting" | "lost";
+export interface View extends Omit<SessionState, "unsent"> {
+  readonly unsent: readonly (Comment | Reply)[];
+  readonly unsentResponses: readonly Response[];
   readonly state: State;
   readonly comments: ReadonlyMap<string, KnownComment>;
   readonly places: Places;
-  readonly isDisconnected: boolean;
+  readonly connection: Connection;
 }
 export interface Draft {
   readonly item: Comment | Reply;
@@ -55,7 +64,6 @@ export interface Draft {
 export interface Drafts {
   now(): Draft | undefined;
   trouble(): string;
-  areAtRisk(): boolean;
   begin(draft: Draft): void;
   timesBegun(): number;
   waitFor(what: "mark" | "area" | undefined): void;
@@ -80,12 +88,26 @@ export interface Drafts {
   sendAll(sendable: () => readonly string[]): Promise<void>;
   latest<One extends Comment | Reply>(item: One): One;
 }
+interface ResponsesHere {
+  hold(edit: Edit<Response>): void;
+  release(id: string): void;
+}
 export type PictureKind = "mark" | "area" | "page";
-interface PanelCalls extends ViewCalls, RecordCalls, Pick<DocumentSession, "used"> {}
+interface PanelCalls
+  extends ViewCalls,
+    RecordCalls,
+    Pick<DocumentSession, "used" | "keep" | "drop"> {}
+export type CommentKinds = Readonly<Record<string, string>>;
+export interface Pointed extends WrittenPlace {
+  readonly label?: string;
+}
 export interface Desk<Call extends keyof PanelCalls = keyof PanelCalls> {
   readonly screen: { wear(url: string): void };
   readonly session: Pick<PanelCalls, Call>;
   readonly drafts: Drafts;
+  readonly responses: ResponsesHere;
+  areWordsAtRisk(): boolean;
+  warnOfLoss(isAtRisk: boolean): void;
   readonly files: Files;
   viewFiles(files: readonly Attachment[], first: number): void;
   addPicture(kind: PictureKind, withMarks: boolean): Promise<void>;
@@ -97,10 +119,18 @@ export interface Desk<Call extends keyof PanelCalls = keyof PanelCalls> {
   openWindow(name?: string): void;
   panelForm(): Form;
   resizePanel(across: number, down: number): void;
-  readonly firstTool: Tool["name"];
+  unfold(): void;
+  standSmall(form: SmallForm | undefined): void;
+  pointAt(place: Pointed | undefined): void;
+  offerCommentKinds(kinds: CommentKinds | undefined): void;
+  offerTools(names: readonly Tool["name"][] | undefined): void;
+  readonly toolsToMarkWith: readonly [Tool, ...Tool[]];
   explain(error: unknown): string;
+  pageSeen(): PageSeen;
+  tryOn(look: LookValues | undefined): void;
   readonly hasReplies: boolean;
-  readonly settingsOfNoUse: readonly SettingName[];
+  readonly hasRepository: boolean;
+  readonly settingsInUse: readonly SettingName[];
   readonly fileLimits: FileLimits | PictureLimits;
   readonly pictureGaps?: string;
 }
@@ -109,8 +139,11 @@ interface Shown {
   show(view: View): void;
 }
 export interface PanelPart extends Shown {
-  readonly place: "header" | "tools" | "body" | "footer";
+  readonly place: "header" | "front" | "tools" | "first" | "body" | "footer";
+  readonly tools?: readonly Tool["name"][];
+  prefer?(tools: readonly Tool["name"][]): void;
 }
+export type SmallForm = "closed" | "open";
 export interface PanelWindow extends Shown {
   readonly place: "window";
   readonly name: string;
@@ -122,12 +155,15 @@ export interface PanelWindow extends Shown {
   readonly share?: number;
   readonly atHead?: readonly HTMLElement[];
   readonly head?: { readonly handle: HTMLElement; readonly keys: HTMLElement };
+  count?(): number;
   opened?(): void;
 }
 export type Contribution = PanelPart | PanelWindow;
-export type PanelSlice<Call extends keyof PanelCalls = keyof PanelCalls> = (
-  desk: Desk<Call>,
-) => Contribution | readonly Contribution[];
+export interface PanelSlice<Call extends keyof PanelCalls = keyof PanelCalls> {
+  (desk: Desk<Call>): Contribution | readonly Contribution[];
+  readonly settings?: readonly SettingName[];
+  readonly inside?: readonly PanelSlice[];
+}
 
 export interface Answering {
   readonly target: Mark["target"];
@@ -142,14 +178,14 @@ export interface CalloutsOnPage {
 }
 interface ShownCallouts extends CalloutsOnPage {
   readonly node: HTMLElement;
-  show(all: readonly Callout[], isNews: boolean): void;
+  show(view: View, isNews: boolean): void;
   heard(places: Places): void;
   moved(all: readonly MovedMark[]): void;
   numbered(numbers: readonly Box[]): void;
   changed(): void;
   stop(): void;
 }
-export interface AroundCallouts {
+export interface AroundCallouts extends Pick<Desk, "screen"> {
   readonly host: HTMLElement;
   readonly panel: HTMLElement;
   readonly editor: HTMLElement;
@@ -158,6 +194,7 @@ export interface AroundCallouts {
   readonly moved: () => void;
 }
 export interface CalloutSlice {
+  marksOf(view: View, frames: FramesAround | undefined): readonly MarkOnPage[];
   openCallouts(around: AroundCallouts): ShownCallouts;
 }
 export type Slice = PanelSlice | Tool | CalloutSlice;

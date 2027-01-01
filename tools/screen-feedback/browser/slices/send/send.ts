@@ -3,9 +3,10 @@ import { countBadge, make, say } from "@melodic-software/design-system";
 import type { Comment, Reply } from "#core/generated/feedback-log.ts";
 import { threadIdOf } from "#core/log.ts";
 import { Refused } from "#core/refused.ts";
-import { hasLostItsComment, whyNotSent } from "#core/sendable.ts";
+import { hasLostItsThread, whyNotSent } from "#core/sendable.ts";
 import { textOf, withText } from "#core/text.ts";
 
+import { decision } from "../../decision.ts";
 import { cap, quietKey } from "../../keys.ts";
 import type { PanelSlice, View } from "../../slice.ts";
 import { word } from "../../strings.ts";
@@ -13,7 +14,10 @@ import { commentOnPage } from "../../surface/describe.ts";
 
 type Item = Comment | Reply;
 
-export const send: PanelSlice = ({ drafts, explain, focusPanel, openThread }) => {
+const styles = new URL("./send.css", import.meta.url).href;
+
+export const send: PanelSlice = ({ screen, drafts, explain, focusPanel, openThread }) => {
+  screen.wear(styles);
   let waiting: readonly { readonly item: Item; readonly reason: ReturnType<typeof whyNotSent> }[] =
     [];
   let pages: View["numberedComments"] = [];
@@ -36,16 +40,13 @@ export const send: PanelSlice = ({ drafts, explain, focusPanel, openThread }) =>
   });
   openNext.append(count.node);
   const row = make("div", { class: "send" }, told, openNext, key);
-  const about = make("p", { class: "told", id: "lost-about" });
-  const failed = make("p", { class: "told", role: "status" });
-  const wayOut = make(
-    "div",
-    { class: "sure", role: "group", "aria-labelledby": about.id, hidden: true },
+  const {
+    node: wayOut,
     about,
     failed,
-    make(
-      "div",
-      { class: "send" },
+  } = decision({
+    id: "lost-about",
+    keys: [
       cap(
         { words: word("lost.keep"), help: word("lost.keepHelp") },
         () => void keepAsComment(),
@@ -56,8 +57,8 @@ export const send: PanelSlice = ({ drafts, explain, focusPanel, openThread }) =>
         () => void drop(),
         "small",
       ),
-    ),
-  );
+    ],
+  });
 
   async function sendAll(): Promise<void> {
     const isByKey = key.matches(":focus-visible");
@@ -113,9 +114,11 @@ export const send: PanelSlice = ({ drafts, explain, focusPanel, openThread }) =>
       show({ state, unsent, numberedComments }) {
         pages = numberedComments;
         waiting = unsent.map((item) => ({ item, reason: whyNotSent(item, state, unsent) }));
-        lost = waiting.find(({ reason }) => hasLostItsComment(reason))?.item;
+        const { item, reason } = waiting.find((one) => hasLostItsThread(one.reason)) ?? {};
+        lost = item;
+        const why = reason === "request-withdrawn" ? "lost.aboutRequest" : "lost.about";
         wayOut.hidden = lost === undefined;
-        say(about, lost ? word("lost.about", { words: textOf(lost) }) : "");
+        say(about, lost ? word(why, { words: textOf(lost) }) : "");
       },
     },
     {

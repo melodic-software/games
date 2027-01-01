@@ -9,7 +9,7 @@ import { pictureLimits } from "./deliveries/attach.ts";
 import { openFeedback, type Ways } from "./open-feedback.ts";
 import { type LoadCamera, pictureFrom } from "./picture/load-picture.ts";
 import { sessionInPage } from "./sessions/in-page.ts";
-import { delivery } from "./slices/delivery/delivery.ts";
+import { delivery, destinationOf } from "./slices/delivery/delivery.ts";
 import { slicesWith } from "./slices.ts";
 import { indexedDbStorage } from "./storage/indexed-db.ts";
 import { localSettings, onSettingsElsewhere } from "./storage/local-settings.ts";
@@ -44,7 +44,7 @@ export function openWithDelivery(given: Destination, around: Around): void {
   const settings = openSettings(localSettings({ screenshots: "on-request", ...given.settings }));
   onSettingsElsewhere(settings.readAgain);
 
-  const shownDelivery = delivery({ notice, destination });
+  const shownDelivery = delivery(notice);
   const keepsNothing = (): void => shownDelivery.tellNotKept("anything");
   const storing = indexedDbStorage(storageName, keepsNothing).then(
     (storage) => withFallback(storage, shownDelivery.tellNotKept),
@@ -85,6 +85,7 @@ export function openWithDelivery(given: Destination, around: Around): void {
 
   const slices = slicesWith(
     shownDelivery.slice(() => void delivering.then(({ tryAgain }) => tryAgain())),
+    destinationOf(destination),
   );
   const adapter = hearAdapter();
   const takePicture = pictureFrom(loadCamera, { wasPassword, fromPage: adapter.screenshot });
@@ -97,8 +98,9 @@ export function openWithDelivery(given: Destination, around: Around): void {
     adapter,
     slices,
     hasReplies: false,
+    hasRepository: false,
     marksFrames: true,
-    settingsOfNoUse: ["reload", "actions", "pageErrors", "failedRequests", "browser"],
+    details: [],
     ...(version !== undefined && { version }),
     files: { ...pictureLimits, most: ownPictures },
     takesOnePicture: true,

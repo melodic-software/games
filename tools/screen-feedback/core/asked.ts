@@ -1,4 +1,5 @@
 import type { HostCalls, PersonSession } from "./contracts.ts";
+import { outermost } from "./frames.ts";
 import { Refused } from "./refused.ts";
 import type { Asked, Done, Outcome } from "./wire.ts";
 
@@ -9,7 +10,22 @@ export type AskedOfPage = Exclude<Asked, { readonly type: OfFiles }>;
 type AllButHost = Omit<PersonSession, keyof HostCalls>;
 export type Found = Omit<Done, "isDone">;
 
-export async function act(person: AllButHost, asked: AskedOfPerson): Promise<void> {
+const named = (theme: string | undefined): Found => (theme === undefined ? {} : { theme });
+
+export async function act(person: AllButHost, asked: AskedOfPerson): Promise<Found> {
+  switch (asked.type) {
+    case "set":
+      return named(await person.set(asked.name, asked.value));
+    case "themes":
+      return named(await person.changeThemes(asked.change));
+    default:
+      await actSilently(person, asked);
+      return {};
+  }
+}
+
+type AskedSilently = Exclude<AskedOfPerson, { readonly type: "set" | "themes" }>;
+async function actSilently(person: AllButHost, asked: AskedSilently): Promise<void> {
   switch (asked.type) {
     case "writing":
       return person.setWriting(asked.writing);
@@ -27,18 +43,10 @@ export async function act(person: AllButHost, asked: AskedOfPerson): Promise<voi
       return person.sort(asked.sorting);
     case "seen":
       return person.tellSeen(asked.comment, asked.time);
-    case "frame-moved":
-      return person.passFrameMoved();
-    case "style":
-      return person.passStyle(asked.shown);
+    case "pass":
+      return person.pass(asked.push);
     case "places":
       return person.passPlaces(asked.places);
-    case "go-to":
-      return person.goTo(asked.target);
-    case "open-comment":
-      return person.openComment(asked.comment);
-    case "set":
-      return person.set(asked.name, asked.value);
     case "keep":
       return person.keep(asked.edit);
     case "drop":
@@ -52,17 +60,19 @@ export async function act(person: AllButHost, asked: AskedOfPerson): Promise<voi
   }
 }
 
-export async function actForPage(person: AllButHost, asked: AskedOfPage): Promise<void> {
+export async function actForPage(person: AllButHost, asked: AskedOfPage): Promise<Found> {
   switch (asked.type) {
     case "open":
     case "used":
     case "check":
     case "typed":
-      return;
+      return {};
     case "mark":
-      return person.passMark({ ...asked.made, from: { x: 0, y: 0, scale: 1 } });
+      person.passMark({ ...asked.made, from: outermost });
+      return {};
     case "moved":
-      return person.passMoved(asked.moved);
+      person.passMoved(asked.moved);
+      return {};
     default:
       return act(person, asked);
   }

@@ -4,22 +4,12 @@ import {
   type NewEvidence,
   type NewLink,
   type NewRecommendation,
-} from "../core/callout.ts";
-import type { Selectors } from "../core/selectors.ts";
+} from "#core/callout.ts";
+import type { WrittenPlace } from "#core/selectors.ts";
 
-export interface WrittenCallout extends Omit<NewCallout, "selectors" | "within"> {
-  readonly selector?: string;
-  readonly quote?: string;
-  readonly frame?: string;
-}
-export function selectorsIn({ selector, quote }: WrittenCallout): Selectors {
-  const text = { type: "TextQuoteSelector", exact: quote ?? "" } as const;
-  if (selector === undefined) {
-    return [text];
-  }
-  const path = { type: "CssSelector", value: selector } as const;
-  return quote === undefined ? [path] : [path, text];
-}
+import { WrongRequest } from "../../responses.ts";
+
+export interface WrittenCallout extends WrittenPlace, Omit<NewCallout, "selectors" | "within"> {}
 export const exampleOfCallout =
   '{"selector":"#save","text":"Too small for a finger","verdict":"Make it 44 px high","evidence":[{"label":"Measurement","text":"24 px high"}]}';
 export const exampleOfNote = '{"selector":"#import","text":"This is where the import starts"}';
@@ -33,36 +23,34 @@ export const aboutVerdict = [
 
 type Fields = Readonly<Record<string, unknown>>;
 
-export class NotReadable extends Error {}
-
 function fieldsOf(given: unknown, what: string, names: readonly string[]): Fields {
   if (typeof given !== "object" || given === null || Array.isArray(given)) {
-    throw new NotReadable(`${what} is an object with ${names.join(", ")}.`);
+    throw new WrongRequest(`${what} is an object with ${names.join(", ")}.`);
   }
   const unknown = Object.keys(given).find((name) => !names.includes(name));
   if (unknown !== undefined) {
-    throw new NotReadable(`${what} has no "${unknown}". It has ${names.join(", ")}.`);
+    throw new WrongRequest(`${what} has no "${unknown}". It has ${names.join(", ")}.`);
   }
   return given as Fields;
 }
 function textIn(fields: Fields, name: string, what: string): string {
   const { [name]: text = "" } = fields;
   if (typeof text !== "string") {
-    throw new NotReadable(`"${name}" of ${what} is a text.`);
+    throw new WrongRequest(`"${name}" of ${what} is a text.`);
   }
   return text.trim();
 }
 function neededIn(fields: Fields, name: string, what: string): string {
   const text = textIn(fields, name, what);
   if (text === "") {
-    throw new NotReadable(`${what} needs "${name}".`);
+    throw new WrongRequest(`${what} needs "${name}".`);
   }
   return text;
 }
 function listIn(fields: Fields, name: string, what: string): readonly unknown[] {
   const { [name]: list = [] } = fields;
   if (!Array.isArray(list)) {
-    throw new NotReadable(`"${name}" of ${what} is a list.`);
+    throw new WrongRequest(`"${name}" of ${what} is a list.`);
   }
   return list;
 }
@@ -73,7 +61,7 @@ function linkOf(given: unknown): NewLink {
   const url = neededIn(fields, "url", what);
   const canRunNoScript = URL.canParse(url) && /^https?:$/.test(new URL(url).protocol);
   if (!canRunNoScript) {
-    throw new NotReadable(`"${url}" is no URL that begins with https:// or http://.`);
+    throw new WrongRequest(`"${url}" is no URL that begins with https:// or http://.`);
   }
   return { url, name: textIn(fields, "name", what) || new URL(url).host };
 }
@@ -86,7 +74,7 @@ function evidenceOf(given: unknown): NewEvidence {
     links: listIn(fields, "links", what).map(linkOf),
   };
   if (part.text === "" && part.links.length === 0) {
-    throw new NotReadable(`"${part.label}" needs text or links.`);
+    throw new WrongRequest(`"${part.label}" needs text or links.`);
   }
   return part;
 }
@@ -94,7 +82,7 @@ function recommendationIn(fields: Fields, what: string): NewRecommendation | und
   const verdict = textIn(fields, "verdict", what);
   const evidence = listIn(fields, "evidence", what).map(evidenceOf);
   if (verdict === "" && evidence.length > 0) {
-    throw new NotReadable(
+    throw new WrongRequest(
       `${what} has evidence, but no "verdict" that it is for. ${aboutVerdict.join(" ")}`,
     );
   }
@@ -103,7 +91,9 @@ function recommendationIn(fields: Fields, what: string): NewRecommendation | und
 function referencesIn(fields: Fields, what: string): NewLink[] {
   const links = listIn(fields, "links", what).map(linkOf);
   if (links.length > 0 && textIn(fields, "verdict", what) !== "") {
-    throw new NotReadable(`${what} has a "verdict", so its links stand in a part of its evidence.`);
+    throw new WrongRequest(
+      `${what} has a "verdict", so its links stand in a part of its evidence.`,
+    );
   }
   return links;
 }
@@ -117,7 +107,7 @@ function calloutOf(given: unknown, index: number): WrittenCallout {
     textIn(fields, name, what),
   );
   if (!(selector || quote)) {
-    throw new NotReadable(`${what} needs "selector" or "quote", to say what it points to.`);
+    throw new WrongRequest(`${what} needs "selector" or "quote", to say what it points to.`);
   }
   return {
     ...(selector && { selector }),
@@ -137,7 +127,7 @@ export function readCallouts(json: string): WrittenCallout[] {
     list = undefined;
   }
   if (!Array.isArray(list)) {
-    throw new NotReadable(`The callouts are a list in JSON: [${exampleOfCallout}].`);
+    throw new WrongRequest(`The callouts are a list in JSON: [${exampleOfCallout}].`);
   }
   return list.map(calloutOf);
 }

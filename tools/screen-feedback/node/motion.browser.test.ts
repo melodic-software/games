@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { findNewestChromium } from "@melodic-software/browser-launcher/newest-chromium.ts";
+import { whyNoChromium } from "@melodic-software/browser-launcher/newest-chromium.ts";
 import type { Page } from "playwright-core";
 
 import { openLoop } from "./fixtures/loop.ts";
@@ -9,10 +9,7 @@ import { personAt } from "./fixtures/person.ts";
 import { silentFilm } from "./fixtures/silent-film.ts";
 import { valueAtLast } from "./fixtures/value-at-last.ts";
 
-const inBrowser = {
-  skip: findNewestChromium() ? false : "Run: npx playwright-core install chromium",
-  timeout: 30_000,
-};
+const inBrowser = { skip: whyNoChromium(), timeout: 30_000 };
 
 const moving = `<style>@keyframes go { to { translate: 9000px } }
   .goes { animation: go 60s linear; width: 9px; height: 9px } .endless { animation-iteration-count: infinite }</style>

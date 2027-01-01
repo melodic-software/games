@@ -41,12 +41,31 @@
         }
       ]
     },
+    "contextOfRequests": {
+      "const": [
+        "http://www.w3.org/ns/anno.jsonld",
+        {
+          "sf": "https://melodicsoftware.com/ns/screen-feedback#",
+          "sf:request": {
+            "@id": "https://melodicsoftware.com/ns/screen-feedback#request",
+            "@type": "@json"
+          },
+          "sf:response": {
+            "@id": "https://melodicsoftware.com/ns/screen-feedback#response",
+            "@type": "@json"
+          }
+        }
+      ],
+      "description": "For a request and its responses alone, so that the context of all other annotations stays as it was."
+    },
     "logEvent": {
       "oneOf": [
         { "$ref": "#/$defs/sent" },
         { "$ref": "#/$defs/acknowledged" },
         { "$ref": "#/$defs/replied" },
-        { "$ref": "#/$defs/calloutsReplaced" }
+        { "$ref": "#/$defs/calloutsReplaced" },
+        { "$ref": "#/$defs/requested" },
+        { "$ref": "#/$defs/requestWithdrawn" }
       ]
     },
     "sent": {
@@ -91,6 +110,27 @@
         "callouts": { "type": "array", "items": { "$ref": "#/$defs/callout" } }
       }
     },
+    "requested": {
+      "type": "object",
+      "description": "The newest request about a page takes the place of the one before.",
+      "additionalProperties": false,
+      "required": ["type", "request"],
+      "properties": {
+        "type": { "const": "requested" },
+        "request": { "$ref": "#/$defs/request" }
+      }
+    },
+    "requestWithdrawn": {
+      "type": "object",
+      "description": "The agent no longer needs an answer to a request. What was said to it stays.",
+      "additionalProperties": false,
+      "required": ["type", "request", "at"],
+      "properties": {
+        "type": { "const": "request-withdrawn" },
+        "request": { "$ref": "#/$defs/iri" },
+        "at": { "$ref": "#/$defs/time" }
+      }
+    },
     "batch": {
       "type": "object",
       "description": "What was sent in one go.",
@@ -114,7 +154,13 @@
             "items": {
               "type": "array",
               "minItems": 1,
-              "items": { "oneOf": [{ "$ref": "#/$defs/comment" }, { "$ref": "#/$defs/reply" }] }
+              "items": {
+                "oneOf": [
+                  { "$ref": "#/$defs/comment" },
+                  { "$ref": "#/$defs/reply" },
+                  { "$ref": "#/$defs/response" }
+                ]
+              }
             }
           }
         }
@@ -170,7 +216,7 @@
       "minItems": 1,
       "maxItems": 1,
       "items": { "$ref": "#/$defs/iri" },
-      "description": "Id of the comment that began the thread."
+      "description": "Id of the comment or the request that began the thread."
     },
     "reply": {
       "type": "object",
@@ -199,12 +245,104 @@
           "items": { "type": "string" },
           "description": "Names of files that the person added and that could not be kept."
         },
+        "sf:step": {
+          "$ref": "feedback-request.schema.json#/$defs/id",
+          "description": "The step of the request that the person asks about before answering."
+        },
         "target": { "$ref": "#/$defs/aboutComment" },
         "body": {
           "type": "array",
           "minItems": 1,
           "items": { "oneOf": [{ "$ref": "#/$defs/message" }, { "$ref": "#/$defs/attachment" }] }
         }
+      }
+    },
+    "request": {
+      "type": "object",
+      "description": "What the agent wants from the person beside a page. Begins a thread, as a comment does.",
+      "additionalProperties": false,
+      "required": [
+        "@context",
+        "id",
+        "type",
+        "motivation",
+        "creator",
+        "created",
+        "target",
+        "sf:request"
+      ],
+      "properties": {
+        "@context": { "$ref": "#/$defs/contextOfRequests" },
+        "id": { "$ref": "#/$defs/iri" },
+        "type": { "const": "Annotation" },
+        "motivation": { "const": "questioning" },
+        "creator": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type"],
+          "properties": { "type": { "const": "Software" } }
+        },
+        "created": { "$ref": "#/$defs/time" },
+        "target": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 1,
+          "items": { "$ref": "#/$defs/wholePage" }
+        },
+        "sf:request": { "$ref": "feedback-request.schema.json" }
+      }
+    },
+    "wholePage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "source"],
+      "properties": {
+        "type": { "const": "SpecificResource" },
+        "source": { "type": "string", "description": "URL of the page." }
+      }
+    },
+    "response": {
+      "type": "object",
+      "description": "What the person answers to a request.",
+      "additionalProperties": false,
+      "required": [
+        "@context",
+        "id",
+        "type",
+        "motivation",
+        "creator",
+        "created",
+        "target",
+        "sf:response"
+      ],
+      "properties": {
+        "@context": { "$ref": "#/$defs/contextOfRequests" },
+        "id": { "$ref": "#/$defs/iri" },
+        "type": { "const": "Annotation" },
+        "motivation": { "const": "replying" },
+        "creator": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type"],
+          "properties": { "type": { "const": "Person" } }
+        },
+        "created": { "$ref": "#/$defs/time" },
+        "modified": {
+          "$ref": "#/$defs/time",
+          "description": "Newer than each version that was sent before."
+        },
+        "sf:status": {
+          "const": "withdrawn",
+          "description": "The person took it back, so it counts for nothing."
+        },
+        "target": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 1,
+          "items": { "$ref": "#/$defs/iri" },
+          "description": "Id of the request."
+        },
+        "sf:response": { "$ref": "feedback-response.schema.json" }
       }
     },
     "agentReply": { "oneOf": [{ "$ref": "#/$defs/progress" }, { "$ref": "#/$defs/objection" }] },

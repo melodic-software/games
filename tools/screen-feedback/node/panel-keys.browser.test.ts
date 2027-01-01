@@ -140,7 +140,7 @@ suite("keys of the panel", { concurrency: 3 }, () => {
     await page.mouse.move(fold.x, fold.y);
     await page.mouse.up();
     await person.press("Settings");
-    await person.sees("Text size");
+    await person.sees("Shortcut");
   });
 
   test("the keys keep their places, whatever can be done", inBrowser, async () => {

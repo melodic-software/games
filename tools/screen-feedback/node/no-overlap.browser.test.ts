@@ -1,13 +1,13 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { suite, test } from "node:test";
 
-import { findNewestChromium } from "@melodic-software/browser-launcher/newest-chromium.ts";
+import { whyNoChromium } from "@melodic-software/browser-launcher/newest-chromium.ts";
 
 import type { AgentNow } from "../core/agent-now.ts";
 import { openWholeLoop } from "./fixtures/loop.ts";
 import { minutesPass } from "./fixtures/pass-time.ts";
 import { type Person, personAt } from "./fixtures/person.ts";
-import { valueAtLast } from "./fixtures/value-at-last.ts";
+import { lastValue } from "./fixtures/value-at-last.ts";
 
 const isStateCut = (person: Person): Promise<boolean> =>
   person.look((root) => {
@@ -68,10 +68,10 @@ const textsOnOtherControls = (person: Person): Promise<string[]> =>
     return found;
   });
 
-const windows = [
-  ...[360, 390, 500, 768, 1280].map((width) => ({ width, height: 740 })),
-  { width: 700, height: 390 },
-];
+const windows = {
+  narrow: [360, 390, 500].map((width) => ({ width, height: 740 })),
+  wide: [...[768, 1280].map((width) => ({ width, height: 740 })), { width: 700, height: 390 }],
+};
 const schemes = ["light", "dark"] as const;
 type AgentState = AgentNow["is"] | "disconnected";
 type Step = (person: Person) => Promise<void>;
@@ -91,6 +91,11 @@ const looksOfPanel: readonly Look[] = [
   ["large", (person) => person.press("Unfold")],
   ["settings", (person) => person.press("Settings"), (person) => person.press("Settings")],
 ];
+const themes: Look = [
+  "themes",
+  (person) => person.press("Themes"),
+  (person) => person.press("Themes"),
+];
 async function openEditor(person: Person): Promise<void> {
   await openCallout(person);
   await person.press("Comment on callout A");
@@ -109,12 +114,12 @@ const looksOfEditor: readonly Look[] = (["Fold", "Unfold"] as const).map((step) 
   closeEditor,
 ]);
 
-const inBrowser = {
-  skip: findNewestChromium() ? false : "Run: npx playwright-core install chromium",
-  timeout: 90_000,
-};
+const inBrowser = { skip: whyNoChromium(), timeout: 90_000 };
 
-async function assertNothingOverlaps(looks: readonly Look[]): Promise<void> {
+async function assertNothingOverlaps(
+  sizes: (typeof windows)[keyof typeof windows],
+  looksIn: (state: string) => readonly Look[],
+): Promise<void> {
   await using cleanUp = new AsyncDisposableStack();
   const { open, ask, kill } = await openWholeLoop(cleanUp);
   const page = await open("/page");
@@ -165,14 +170,14 @@ async function assertNothingOverlaps(looks: readonly Look[]): Promise<void> {
   for (const [state, [words, begin]] of Object.entries(states)) {
     await begin();
     await person.sees(words);
-    for (const size of windows) {
+    for (const size of sizes) {
       const found: string[] = [];
       await page.setViewportSize(size);
-      for (const [look, open, close] of looks) {
+      for (const [look, open, close] of looksIn(state)) {
         await open(person);
         for (const colorScheme of schemes) {
           await page.emulateMedia({ colorScheme });
-          const now = await valueAtLast(() => textsOnOtherControls(person), []);
+          const now = await lastValue(() => textsOnOtherControls(person), []);
           if (await isStateCut(person)) {
             now.push(`"${words}" is cut`);
           }
@@ -187,9 +192,17 @@ async function assertNothingOverlaps(looks: readonly Look[]): Promise<void> {
   }
 }
 
-test("no text of the tool lies on another control, whatever the agent does", inBrowser, () =>
-  assertNothingOverlaps(looksOfPanel),
-);
-test("the open editor leaves all controls beside the callouts in view", inBrowser, () =>
-  assertNothingOverlaps(looksOfEditor),
-);
+suite("nothing of the tool lies on another control", { concurrency: 4 }, () => {
+  for (const [name, sizes] of Object.entries(windows)) {
+    test(`no text does in ${name} windows, whatever the agent does`, inBrowser, () =>
+      assertNothingOverlaps(sizes, (state) =>
+        state === "offline" ? [...looksOfPanel, themes] : looksOfPanel,
+      ),
+    );
+    test(
+      `the open editor leaves the controls beside the callouts in view in ${name} windows`,
+      inBrowser,
+      () => assertNothingOverlaps(sizes, () => looksOfEditor),
+    );
+  }
+});

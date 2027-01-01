@@ -1,6 +1,7 @@
 // @generated from tools/screen-feedback/schemas/feedback-log.schema.json by npm run generate
 
-export type LogEvent = Sent | Acknowledged | Replied | CalloutsReplaced;
+export type LogEvent =
+  Sent | Acknowledged | Replied | CalloutsReplaced | Requested | RequestWithdrawn;
 export type Context = [
   "http://www.w3.org/ns/anno.jsonld",
   {
@@ -60,12 +61,35 @@ type WhyNoScreenshot =
  */
 type Action = Opened | Used | Dragged | Chose | Pressed;
 /**
- * Id of the comment that began the thread.
+ * Id of the comment or the request that began the thread.
  *
  * @minItems 1
  * @maxItems 1
  */
 type AboutComment = [Iri];
+/**
+ * For a request and its responses alone, so that the context of all other annotations stays as it was.
+ */
+export type ContextOfRequests = [
+  "http://www.w3.org/ns/anno.jsonld",
+  {
+    sf: "https://melodicsoftware.com/ns/screen-feedback#";
+    "sf:request": {
+      "@id": "https://melodicsoftware.com/ns/screen-feedback#request";
+      "@type": "@json";
+    };
+    "sf:response": {
+      "@id": "https://melodicsoftware.com/ns/screen-feedback#response";
+      "@type": "@json";
+    };
+  },
+];
+/**
+ * Ids of the comments that were made for the question.
+ *
+ * @minItems 1
+ */
+type CommentsForQuestion = [string, ...string[]];
 export type AgentReply = Progress | Objection;
 /**
  * Only explains or asks, so it has no evidence that would make it look like a checked claim. Its links are for whoever wants to read more.
@@ -82,6 +106,78 @@ type Recommendation = [
   Explanation | Verdict | Evidence | Link,
   ...(Explanation | Verdict | Evidence | Link)[],
 ];
+type Step = (
+  { [k: string]: unknown } | { [k: string]: unknown } | { [k: string]: unknown }
+) & {
+  id: string;
+  title?: string;
+  /**
+   * What to do or to know.
+   */
+  text?: string;
+  /**
+   * URL on the same site that this step is about. Left out: the page that is open.
+   */
+  page?: string;
+  target?: Target1;
+  sets?: Sets;
+  before?: Sets1;
+  /**
+   * Values that the person can change here. What was changed is an answer too.
+   *
+   * @minItems 1
+   * @maxItems 12
+   */
+  tunes?: [string, ...string[]];
+  /**
+   * @minItems 1
+   * @maxItems 5
+   */
+  questions?: [
+    SingleSelect | MultiSelect | Number | Text | Mark,
+    ...(SingleSelect | MultiSelect | Number | Text | Mark)[],
+  ];
+} & ({ [k: string]: unknown } | { [k: string]: unknown } | { [k: string]: unknown }) & {
+    id: string;
+    title?: string;
+    /**
+     * What to do or to know.
+     */
+    text?: string;
+    /**
+     * URL on the same site that this step is about. Left out: the page that is open.
+     */
+    page?: string;
+    target?: Target1;
+    sets?: Sets;
+    before?: Sets1;
+    /**
+     * Values that the person can change here. What was changed is an answer too.
+     *
+     * @minItems 1
+     * @maxItems 12
+     */
+    tunes?: [string, ...string[]];
+    /**
+     * @minItems 1
+     * @maxItems 5
+     */
+    questions?: [
+      SingleSelect | MultiSelect | Number | Text | Mark,
+      ...(SingleSelect | MultiSelect | Number | Text | Mark)[],
+    ];
+  };
+/**
+ * The thing on the page that the step is about, named as for a callout: by a selector, by words that stand there once, or by both.
+ */
+type Target1 = ({ [k: string]: unknown } | { [k: string]: unknown }) & {
+  selector?: string;
+  quote?: string;
+  /**
+   * Selector of the frame that it is in.
+   */
+  frame?: string;
+};
 
 /**
  * What a person said about a page and what an agent replied. Events are only added, never changed. Each annotation in it is a W3C Web Annotation that can stand alone.
@@ -112,7 +208,7 @@ export interface Batch {
     /**
      * @minItems 1
      */
-    items: [Comment | Reply, ...(Comment | Reply)[]];
+    items: [Comment | Reply | Response, ...(Comment | Reply | Response)[]];
   };
 }
 /**
@@ -429,6 +525,10 @@ export interface Reply {
    * @minItems 1
    */
   "sf:missingFiles"?: [string, ...string[]];
+  /**
+   * The step of the request that the person asks about before answering.
+   */
+  "sf:step"?: string;
   target: AboutComment;
   /**
    * @minItems 1
@@ -439,6 +539,81 @@ interface Message {
   type: "TextualBody";
   purpose: "replying";
   value: string;
+}
+/**
+ * What the person answers to a request.
+ */
+export interface Response {
+  "@context": ContextOfRequests;
+  id: Iri;
+  type: "Annotation";
+  motivation: "replying";
+  creator: { type: "Person" };
+  created: Time;
+  /**
+   * UTC with milliseconds, always in this form, so that the order of the letters is the order in time.
+   */
+  modified?: string;
+  /**
+   * The person took it back, so it counts for nothing.
+   */
+  "sf:status"?: "withdrawn";
+  /**
+   * Id of the request.
+   *
+   * @minItems 1
+   * @maxItems 1
+   */
+  target: [Iri];
+  "sf:response": FeedbackResponse;
+}
+/**
+ * What a person answers to a feedback request.
+ */
+interface FeedbackResponse {
+  /**
+   * The person is through with the request. The newest response says it for all.
+   */
+  isFinished: boolean;
+  /**
+   * Only what is new. For each question and each value the newest response wins.
+   */
+  answers: (AnsweredQuestion | SkippedQuestion | TunedValues | SkippedValue)[];
+}
+/**
+ * Has at least one of answer, text and comments.
+ */
+interface AnsweredQuestion {
+  question: string;
+  /**
+   * Ids of options, a number, or what the person wrote.
+   */
+  answer?: string | number | [string, ...string[]];
+  /**
+   * What the person adds in own words.
+   */
+  text?: string;
+  comments?: CommentsForQuestion;
+}
+interface SkippedQuestion {
+  question: string;
+  isSkipped: true;
+  comments?: CommentsForQuestion;
+}
+interface TunedValues {
+  /**
+   * @minItems 1
+   */
+  tuned: [TunedValue, ...TunedValue[]];
+}
+interface TunedValue {
+  value: string;
+  from: number | boolean | string;
+  to: number | boolean | string;
+}
+interface SkippedValue {
+  value: string;
+  isSkipped: true;
 }
 /**
  * The agent has stored the batch on its side.
@@ -560,4 +735,265 @@ interface Link {
    * The evidence that it belongs to.
    */
   "sf:target"?: string;
+}
+/**
+ * The newest request about a page takes the place of the one before.
+ */
+export interface Requested {
+  type: "requested";
+  request: Request;
+}
+/**
+ * What the agent wants from the person beside a page. Begins a thread, as a comment does.
+ */
+export interface Request {
+  "@context": ContextOfRequests;
+  id: Iri;
+  type: "Annotation";
+  motivation: "questioning";
+  creator: { type: "Software" };
+  created: Time;
+  /**
+   * @minItems 1
+   * @maxItems 1
+   */
+  target: [WholePage];
+  "sf:request": FeedbackRequest;
+}
+interface WholePage {
+  type: "SpecificResource";
+  /**
+   * URL of the page.
+   */
+  source: string;
+}
+/**
+ * What an agent wants from a person beside a page: what to look at, what to do and what to answer. It is data only: every text is shown as text, and nothing in it runs. The person can always comment, answer in own words, skip and ask something first, so no field allows or forbids that.
+ */
+export interface FeedbackRequest {
+  /**
+   * Where an editor finds these rules. It sets nothing.
+   */
+  $schema?: string;
+  format: "feedback-request";
+  version: 1;
+  /**
+   * The agent calls the request by it. c1, c2 and so on are the keys of comments.
+   */
+  id: string;
+  title: string;
+  /**
+   * Why the person is asked, and what happens with the answers.
+   */
+  purpose?: string;
+  /**
+   * The tools that the person sees first, in this order: point, rectangle, ellipse, arrow, pen. The first one starts when a question asks for a mark. The others stay one press away. A name that no tool on the page has counts as left out. Left out: all, in their usual order.
+   *
+   * @minItems 1
+   */
+  tools?: [string, ...string[]];
+  /**
+   * What a comment can be, each kind by its id with the label that the person reads.
+   */
+  commentKinds?: { [k: string]: string };
+  /**
+   * Together sends all answers at the end, at-once sends each step when it is answered. Left out: together.
+   */
+  send?: "together" | "at-once";
+  /**
+   * What can be changed on the page while it runs, each value by its id.
+   */
+  values?: {
+    /**
+     * A value as in the format values, with only what a request needs, and with the place where it is written.
+     */
+    [k: string]:
+      | {
+          kind: "number";
+          label: string;
+          start: number;
+          min: number;
+          max: number;
+          /**
+           * Counted from min.
+           */
+          step: number;
+          /**
+           * Empty when it has none.
+           */
+          unit: string;
+          /**
+           * A custom property or an attribute of the root element. Nothing else on the page can be written.
+           */
+          css: string;
+        }
+      | {
+          kind: "choice";
+          label: string;
+          start: string;
+          /**
+           * @minItems 2
+           * @maxItems 24
+           */
+          options: [string, string, ...string[]];
+          /**
+           * A custom property or an attribute of the root element. Nothing else on the page can be written.
+           */
+          css: string;
+        }
+      | {
+          kind: "color";
+          label: string;
+          start: string;
+          /**
+           * A custom property or an attribute of the root element. Nothing else on the page can be written.
+           */
+          css: string;
+        };
+  };
+  /**
+   * Shown one after the other. With only one the person sees no steps.
+   *
+   * @minItems 1
+   * @maxItems 20
+   */
+  steps: [Step, ...Step[]];
+}
+/**
+ * Settings that the page shows meanwhile, by the ids of the values.
+ */
+interface Sets {
+  [k: string]: number | boolean | string;
+}
+/**
+ * Settings that the page shows meanwhile, by the ids of the values.
+ */
+interface Sets1 {
+  [k: string]: number | boolean | string;
+}
+/**
+ * The person chooses one option.
+ */
+interface SingleSelect {
+  id: string;
+  question: string;
+  about?: string;
+  kind: "single-select";
+  /**
+   * @minItems 2
+   * @maxItems 9
+   */
+  options: [Option, Option, ...Option[]];
+  suggestion?: SuggestedOption;
+}
+interface Option {
+  id: string;
+  label: string;
+  /**
+   * What it means, in one line.
+   */
+  description?: string;
+  sets?: Sets;
+  /**
+   * What has to come with this answer.
+   */
+  needs?: "text" | "mark";
+}
+/**
+ * What the agent would answer, and why. It is shown as a suggestion and never chosen beforehand.
+ */
+interface SuggestedOption {
+  answer: string;
+  why: string;
+}
+/**
+ * The person chooses any number of options.
+ */
+interface MultiSelect {
+  id: string;
+  question: string;
+  about?: string;
+  kind: "multi-select";
+  /**
+   * @minItems 2
+   * @maxItems 9
+   */
+  options: [Option, Option, ...Option[]];
+  /**
+   * Left out: any number. To choose none is to skip.
+   */
+  minItems?: number;
+  /**
+   * Left out: all.
+   */
+  maxItems?: number;
+  suggestion?: SuggestedOptions;
+}
+/**
+ * As for one option.
+ */
+interface SuggestedOptions {
+  /**
+   * @minItems 1
+   */
+  answer: [string, ...string[]];
+  why: string;
+}
+/**
+ * The person sets a number.
+ */
+interface Number {
+  id: string;
+  question: string;
+  about?: string;
+  kind: "number";
+  min: number;
+  max: number;
+  /**
+   * Counted from min.
+   */
+  step: number;
+  unit?: string;
+  suggestion?: SuggestedNumber;
+}
+/**
+ * As for one option.
+ */
+interface SuggestedNumber {
+  answer: number;
+  why: string;
+}
+/**
+ * The person writes.
+ */
+interface Text {
+  id: string;
+  question: string;
+  about?: string;
+  kind: "text";
+  suggestion?: SuggestedText;
+}
+/**
+ * As for one option.
+ */
+interface SuggestedText {
+  answer: string;
+  why: string;
+}
+/**
+ * The person marks something on the page. The answer is the comments made for it.
+ */
+interface Mark {
+  id: string;
+  question: string;
+  about?: string;
+  kind: "mark";
+}
+/**
+ * The agent no longer needs an answer to a request. What was said to it stays.
+ */
+export interface RequestWithdrawn {
+  type: "request-withdrawn";
+  request: Iri;
+  at: Time;
 }

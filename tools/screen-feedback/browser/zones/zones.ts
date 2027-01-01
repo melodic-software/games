@@ -16,7 +16,7 @@ const steps: Readonly<Partial<Record<string, number>>> = {
 
 const earlier: OwnIcon = { name: "zone-earlier", lines: "M8 13.2V3M3.8 7.2 8 3l4.2 4.2" };
 
-interface ZoneOffer {
+export interface ZoneOffer {
   readonly name: string;
   readonly title: string;
   readonly share: number;

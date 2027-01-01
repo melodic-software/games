@@ -3,7 +3,7 @@ import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { type TestContext, test } from "node:test";
 
-import { findNewestChromium } from "@melodic-software/browser-launcher/newest-chromium.ts";
+import { whyNoChromium } from "@melodic-software/browser-launcher/newest-chromium.ts";
 import type { BrowserContext, CDPSession, Frame, Page } from "playwright-core";
 
 import { nameOfTool } from "../core/wire.ts";
@@ -14,10 +14,7 @@ import { groupsOfParts, sizeOfPart } from "./fixtures/private-parts.ts";
 import { valueAtLast } from "./fixtures/value-at-last.ts";
 import { whyNoScreenshot } from "./for-agent/for-agent.ts";
 
-const inBrowser = {
-  skip: findNewestChromium() ? false : "Run: npx playwright-core install chromium",
-  timeout: 30_000,
-};
+const inBrowser = { skip: whyNoChromium(), timeout: 30_000 };
 
 const showMessage = (page: Page): Promise<void> =>
   page.evaluate(() => {

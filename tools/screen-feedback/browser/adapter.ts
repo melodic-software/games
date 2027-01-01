@@ -1,12 +1,8 @@
 import type { Box, Point } from "../core/shapes.ts";
 
-export interface ObjectOnCanvas {
-  readonly name: string;
-  readonly box: Box;
-}
 export interface DrawnObjects {
-  hitTest(point: Point): ObjectOnCanvas | undefined;
-  getByName(name: string): ObjectOnCanvas | undefined;
+  hitTest(point: Point): { readonly name: string; readonly box: Box } | undefined;
+  getByName(name: string): { readonly name: string; readonly box: Box } | undefined;
 }
 /**
  * What an application may hand over as globalThis.screenFeedback, before or after the tool starts.

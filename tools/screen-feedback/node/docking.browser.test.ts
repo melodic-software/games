@@ -256,7 +256,9 @@ suite("the places of the panel", () => {
     await person.press("Send all");
     await person.seesNoKey("Send all");
     const areSettingsSeen = (): Promise<boolean | undefined> =>
-      person.look((root) => root.querySelector(".settings")?.checkVisibility());
+      person.look(
+        (root) => root.querySelector(".settings:not([hidden])")?.checkVisibility() === true,
+      );
     assert.equal(await areSettingsSeen(), true);
     await person.press("Fold");
     assert.equal(await valueAtLast(areSettingsSeen, false), false);

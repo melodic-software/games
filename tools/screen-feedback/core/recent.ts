@@ -4,15 +4,15 @@ import { recordedUrl } from "./url.ts";
 type Circumstances = Snapshot["sf:snapshot"];
 export type Action = NonNullable<Circumstances["actions"]>[number];
 export type Located = Extract<Action, { action: "click" | "type" }>["on"];
-export type PageError = NonNullable<Circumstances["pageErrors"]>[number];
-export type FailedRequest = NonNullable<Circumstances["failedRequests"]>[number];
+type PageError = NonNullable<Circumstances["pageErrors"]>[number];
+type FailedRequest = NonNullable<Circumstances["failedRequests"]>[number];
 
 export interface Recent {
   readonly actions: readonly Action[];
   readonly pageErrors: readonly PageError[];
   readonly failedRequests: readonly FailedRequest[];
 }
-export type RecentName = keyof Recent;
+type RecentName = keyof Recent;
 export type Happened = {
   readonly [Name in RecentName]: { readonly name: Name; readonly event: Recent[Name][number] };
 }[RecentName];

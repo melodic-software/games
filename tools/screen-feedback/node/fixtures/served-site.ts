@@ -8,7 +8,8 @@ import { serveLocally } from "@melodic-software/local-web-server";
 import { callProcess } from "../call-process.ts";
 import { findStore } from "../find-store.ts";
 import { screenFeedback } from "../http-handler.ts";
-import type { Request, Response } from "../requests.ts";
+import type { Request } from "../requests.ts";
+import type { Response } from "../responses.ts";
 import { largePanel } from "./loop.ts";
 import { pages } from "./pages.ts";
 

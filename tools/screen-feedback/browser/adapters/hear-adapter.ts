@@ -1,4 +1,4 @@
-import type { Adapter, DrawnObjects, ObjectOnCanvas } from "../adapter.ts";
+import type { Adapter, DrawnObjects } from "../adapter.ts";
 
 export interface AdapterHere {
   pause(isHeld: boolean): void;
@@ -9,7 +9,7 @@ interface AdapterInPage extends AdapterHere {
 }
 const name = "screenFeedback";
 
-function checked(thing: ObjectOnCanvas | undefined): ObjectOnCanvas | undefined {
+function checked(thing: ReturnType<DrawnObjects["hitTest"]>): typeof thing {
   if (!thing) {
     return undefined;
   }
@@ -43,9 +43,7 @@ export function hearAdapter(): AdapterInPage {
     letGo = undefined;
     attempt(() => act?.());
   }
-  function ask(
-    find: (things: DrawnObjects) => ObjectOnCanvas | undefined,
-  ): ObjectOnCanvas | undefined {
+  function ask(find: (things: DrawnObjects) => ReturnType<DrawnObjects["hitTest"]>) {
     if (adapter === faulty) {
       return undefined;
     }

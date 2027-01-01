@@ -12,13 +12,14 @@ import { word } from "./strings.ts";
 
 interface Given {
   readonly state: PanelState;
-  readonly store: SetStore | undefined;
+  readonly store: Pick<SetStore, "list"> | undefined;
   readonly keys: { readonly other: string; readonly both: string };
   readonly showBoth: ((subject: string, isOn: boolean) => void) | undefined;
 }
 export interface CompareTray extends PanelPiece {
   /** Shows the other set for as long as this is on. */
   peek(isHeld: boolean): void;
+  readonly isPeeking: boolean;
   toggleBoth(): void;
   endBoth(): void;
 }
@@ -96,6 +97,7 @@ export function compareTray({ state, store, keys, showBoth }: Given): CompareTra
     () => undefined,
     "small",
   );
+  look.title = word("press.other");
   look.addEventListener("pointerdown", () => {
     peek(true);
     const letGo = (): void => {
@@ -119,6 +121,7 @@ export function compareTray({ state, store, keys, showBoth }: Given): CompareTra
     () => book.copyToOther(state.subject),
     "small",
   );
+  copy.title = word("sets.copyHelp");
   const both = cap(
     { words: word("sets.sideBySide"), shortcut: keys.both.toUpperCase() },
     toggleBoth,
@@ -154,6 +157,9 @@ export function compareTray({ state, store, keys, showBoth }: Given): CompareTra
       make("div", { class: "set-keys" }, look, showBoth ? both : undefined, copy),
     ),
     peek,
+    get isPeeking() {
+      return beforePeek !== undefined;
+    },
     toggleBoth,
     endBoth,
     show(): void {

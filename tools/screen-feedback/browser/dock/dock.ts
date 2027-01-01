@@ -18,28 +18,20 @@ import {
 } from "../../core/docking.ts";
 import type { WindowPlacement } from "../../core/generated/feedback-settings.ts";
 import type { Box, Point } from "../../core/shapes.ts";
+import { arrows } from "../keys.ts";
 import { word } from "../strings.ts";
+import { boxOf } from "../surface/box-of.ts";
 
 const narrow = "(width < 480px)";
 const sheetEdge: Edge = { across: 0, down: -1 };
 const edges: readonly Edge[] = ([-1, 0, 1] as const).flatMap((across) =>
   ([-1, 0, 1] as const).flatMap((down) => (across === 0 && down === 0 ? [] : [{ across, down }])),
 );
-const steps: Partial<Record<string, readonly [number, number]>> = {
-  ArrowLeft: [-1, 0],
-  ArrowRight: [1, 0],
-  ArrowUp: [0, -1],
-  ArrowDown: [0, 1],
-};
 const nearStep = 12;
 const farStep = 48;
 const foldsBelow = 0.8;
 const leastSheet = 13.5;
 
-const boxOf = (node: Element): Box => {
-  const { x, y, width, height } = node.getBoundingClientRect();
-  return { x, y, width, height };
-};
 const pointOf = ({ clientX, clientY }: PointerEvent): Point => ({ x: clientX, y: clientY });
 const between = (from: Point, to: Point): Point => ({ x: to.x - from.x, y: to.y - from.y });
 
@@ -323,7 +315,7 @@ export function openDock({
     put(sizeOf(edge, boxOf(node)));
   }
   node.addEventListener("keydown", (event) => {
-    const step = steps[event.key];
+    const step = arrows[event.key];
     if (!step || event.target !== node) {
       return;
     }

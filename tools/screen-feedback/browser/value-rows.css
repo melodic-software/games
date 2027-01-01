@@ -1,0 +1,78 @@
+.foldable:has(> .settings:not([hidden])) {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.foldable > .settings {
+  flex: 0 1 auto;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.settings-body {
+  display: grid;
+  align-content: start;
+  gap: var(--space-near);
+  min-height: 0;
+  margin: calc(-1 * var(--ring)) calc(-1 * var(--space)) 0;
+  padding: var(--ring) var(--space);
+  scroll-padding-block: var(--space-near);
+  overflow: hidden auto;
+}
+.desk .settings-foot {
+  flex: none;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  margin: 0 calc(-1 * var(--space)) calc(-1 * var(--ring));
+  padding: var(--space-near) var(--space) 0;
+  box-shadow: 0 -1px 0 var(--slot);
+}
+.settings-list {
+  isolation: isolate;
+}
+.settings-acts {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-tight);
+}
+@media (height < 32em) {
+  .foldable:has(> .settings:not([hidden])) {
+    overflow: hidden auto;
+  }
+  .foldable > .settings {
+    flex: none;
+  }
+  .settings-body {
+    overflow: visible;
+  }
+}
+.settings-foot > .quiet {
+  margin-left: auto;
+}
+.settings-foot > .sets {
+  flex: 1 1 100%;
+  border: 0;
+  box-shadow: none;
+}
+.settings-foot > .value-help {
+  flex: 1 1 15em;
+  height: 3.9em;
+  min-height: 0;
+  padding: 0;
+  align-content: center;
+  overflow: hidden;
+  background: none;
+  color: var(--on-paint-soft);
+  font-size: var(--small);
+  line-height: 1.3;
+}
+.settings-trouble {
+  flex: 1 1 100%;
+  margin: 0;
+  font-size: var(--small);
+  font-weight: 700;
+}
+.settings-trouble:empty {
+  display: none;
+}
