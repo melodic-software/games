@@ -82,25 +82,24 @@ suite("the room in the panel", () => {
 
     test(`a long name ends before the keys, ${at}`, inBrowser, async () => {
       await using cleanUp = new AsyncDisposableStack();
-      const title = "Width ".repeat(20);
-      const { page, person } = await stageWith(cleanUp, `<h1>${title}</h1>`, width);
-      const { y } = await middle(page, "h1");
+      const rows = ["Harbor", "Northgate", "Quarry", "Foundry"]
+        .map((one) => `<tr><td id="${one}">${one}</td><td>2.1 kg</td><td>Late</td></tr>`)
+        .join("");
+      const table = `<style>td { padding: 8px 40px }</style><table>${rows}</table>`;
+      const { page, person } = await stageWith(cleanUp, table, width);
+      const [from, to] = [await middle(page, "#Harbor"), await middle(page, "#Foundry")];
       await useTool(page, person, "Pen");
-      await byMouse(
-        page,
-        [
-          { x: 30, y },
-          { x: 180, y: y + 6 },
-        ],
-        nowhere,
-      );
+      await byMouse(page, [from, { x: from.x + 180, y: from.y + 50 }, to], nowhere);
       await person.sees("Add");
       const room = await person.look((root) => {
         const name = root.querySelector(".editor h2");
+        if (!name || name.textContent.length < 30) {
+          throw new Error(`"${name?.textContent}" is not a long name.`);
+        }
         const keys = [...root.querySelectorAll(".editor > header button")]
           .filter((key) => key.checkVisibility())
           .map((key) => key.getBoundingClientRect().left);
-        return Math.min(...keys) - (name?.getBoundingClientRect().right ?? 0);
+        return Math.min(...keys) - name.getBoundingClientRect().right;
       });
       assert.ok(room >= 0, `${room} px`);
     });
