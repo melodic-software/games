@@ -5,13 +5,15 @@ import type { Page } from "playwright-core";
 
 import type { Position } from "../core/docking.ts";
 import { type Box, isTouching } from "../core/shapes.ts";
-import { stageAt } from "./fixtures/callouts.ts";
+import { firstQuestion, request } from "./fixtures/asked.ts";
+import { about, stageAt } from "./fixtures/callouts.ts";
 import type { Loop } from "./fixtures/loop.ts";
 import { type Person, personAt } from "./fixtures/person.ts";
 import { inBrowser, stageWith } from "./fixtures/stage.ts";
 import { valueAtLast } from "./fixtures/value-at-last.ts";
 import { pointAt } from "./fixtures/work-on-page.ts";
 
+const atSave = { "steps[0].target.selector": "#save" };
 const largeRoom = { width: 1280, height: 800 };
 const smallRoom = { width: 640, height: 400 };
 const longName = "Water the lavender in the long bed by the door before noon";
@@ -258,6 +260,84 @@ suite("windows of their own", { concurrency: 4 }, () => {
     await person.click(".editor [aria-label='In the panel']");
     assert.deepEqual(await valueAtLast(arrows, inPanel), inPanel);
   });
+
+  for (const position of ["left", "right"] as const) {
+    test(
+      `the titles of all parts begin at one line, panel at the ${position}`,
+      inBrowser,
+      async () => {
+        await using cleanUp = new AsyncDisposableStack();
+        const { page, person, ask } = await stageAt(cleanUp, "/page", largeRoom);
+        await sendOne(page, person, "#save");
+        await placeWindow(ask, "panel", position);
+        await person.seesKey("Collapse Files");
+        const lines = (): Promise<[string, number][]> =>
+          person.look((root) =>
+            [...root.querySelectorAll(".pane h2")]
+              .filter((title) => title.checkVisibility())
+              .map((title) => {
+                const words = document.createRange();
+                words.selectNodeContents(title);
+                const { left = 0 } = title.closest(".desk")?.getBoundingClientRect() ?? {};
+                return [title.textContent, Math.round(words.getBoundingClientRect().left - left)];
+              }),
+          );
+        const [[, line] = ["", 0]] = await lines();
+        const wanted: [string, number][] = [
+          ["Comments (1)", line],
+          ["Conversation", line],
+          ["Files", line],
+        ];
+        assert.deepEqual(await valueAtLast(lines, wanted), wanted);
+      },
+    );
+  }
+
+  test(
+    "with large text it leaves a request, a callout and the files clear",
+    inBrowser,
+    async () => {
+      await using cleanUp = new AsyncDisposableStack();
+      const stage = await stageAt(cleanUp, "/page", largeRoom);
+      const { page, person, ask, showCallouts } = stage;
+      await page.emulateMedia({ reducedMotion: "no-preference" });
+      await ask({ word: "set", scope: "user", name: "textSize", value: 160 });
+      await sendOne(page, person, "#save");
+      await reply(ask, "question");
+      await person.sees("How wide?");
+      await placeWindow(ask, "files", "bottom-left");
+      await detachConversation(person);
+      const covered = (): Promise<string[]> =>
+        person.look((root) => {
+          const own = root.querySelector(".editor")?.getBoundingClientRect() ?? new DOMRect();
+          return [".desk", ".files-window", ".callout"].filter((selector) => {
+            const box = root.querySelector(selector)?.getBoundingClientRect();
+            return (
+              box &&
+              box.left < own.right &&
+              box.right > own.left &&
+              box.top < own.bottom &&
+              box.bottom > own.top
+            );
+          });
+        });
+      const isReadable = async (): Promise<boolean> => {
+        const { x, y, width, height } = await boxOf(person, "conversation");
+        return x >= 0 && y >= 0 && x + width <= 1280 && y + height <= 800 && height > 280;
+      };
+      assert.deepEqual(await valueAtLast(covered, []), [], "the panel");
+      await showCallouts(about("#save", "This button is wider now"));
+      await person.sees("This button is wider now");
+      assert.deepEqual(await valueAtLast(covered, []), [], "the panel and a callout");
+      assert.equal(await isReadable(), true);
+      await ask({ word: "request", request: request("approve", atSave) });
+      await person.sees(firstQuestion(request("approve")));
+      await person.seesKey("Approve");
+      assert.deepEqual(await valueAtLast(covered, []), [], "a request and a callout");
+      assert.equal(await isReadable(), true);
+      assert.deepEqual((await reachOf(person, "panel")).covered, []);
+    },
+  );
 
   test("a corner that is taken cannot be chosen, and says by whom", inBrowser, async () => {
     await using cleanUp = new AsyncDisposableStack();

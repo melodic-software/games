@@ -1,9 +1,15 @@
-import { type Box, make, placeBeside, say, windowBox } from "@melodic-software/design-system";
+import {
+  type Box,
+  make,
+  placeBeside,
+  say,
+  unitOf,
+  windowBox,
+} from "@melodic-software/design-system";
 
 import type { CommentKinds } from "../../core/comment-kinds.ts";
 import { type Attachment, attachmentsOf } from "../../core/files.ts";
 import { isAboutRequest, type Thread, threadIdOf } from "../../core/log.ts";
-import { calloutsIn } from "../../core/own-targets.ts";
 import type { KnownComment } from "../../core/query.ts";
 import { sidesOf } from "../../core/shapes.ts";
 import { textOf } from "../../core/text.ts";
@@ -27,16 +33,17 @@ import { suggestedValues } from "./suggested-values.ts";
 
 const gap = 8;
 const roomBesidePin = 10;
+const leastUnits = { width: 16, height: 13 };
 
 interface Around {
   readonly windowsIn: ShadowRoot;
-  readonly nodeOfCallout: CalloutsOnPage["nodeOf"];
+  readonly boxesOfCallouts: CalloutsOnPage["boxes"];
   readonly kindsNow: () => CommentKinds | undefined;
 }
 
 export function openEditor(
   desk: Desk<"useTool" | "withdraw" | "hide">,
-  { windowsIn, nodeOfCallout, kindsNow }: Around,
+  { windowsIn, boxesOfCallouts, kindsNow }: Around,
 ) {
   const { drafts } = desk;
   const field = wordsField(desk, word("editor.comment"));
@@ -142,15 +149,6 @@ export function openEditor(
   const newSize = new ResizeObserver(() => place());
   const newPlace = new MutationObserver(() => place());
 
-  function answeredHere() {
-    const { item } = drafts.now() ?? {};
-    return item?.motivation === "commenting"
-      ? calloutsIn(item)
-          .flatMap((id) => nodeOfCallout(id) ?? [])
-          .map((one) => one.getBoundingClientRect())
-          .filter(({ width }) => width > 0)
-      : [];
-  }
   const otherWindows = (): HTMLElement[] =>
     [...windowsIn.querySelectorAll<HTMLElement>(".desk, .own-window")].filter(
       (one) => one !== node && one.checkVisibility(),
@@ -162,6 +160,7 @@ export function openEditor(
     const { box, arrow, number: pin } = drafts.now()?.where ?? {};
     const others = otherWindows();
     const [panel = windowBox(), ...windows] = others.map(placeOf);
+    const callouts = boxesOfCallouts().map(sidesOf);
     const grips = others
       .flatMap((one) => [...one.querySelectorAll(".grip")])
       .filter((one) => one.checkVisibility())
@@ -175,14 +174,22 @@ export function openEditor(
             right: box.x + box.width + gap,
             bottom: box.y + box.height + gap,
           },
-          ...answeredHere(),
+          ...callouts,
           ...(arrow ? [sidesOf(arrow)] : []),
           ...(pin ? [sidesOf(pin)] : []),
           panel,
           ...windows,
         ] as const)
-      : ([panel, ...windows] as const);
-    placeBeside(node, { things, room: windowBox(), gap, grips });
+      : ([panel, ...windows, ...callouts] as const);
+    const unit = unitOf(node);
+    placeBeside(node, {
+      things,
+      room: windowBox(),
+      gap,
+      grips,
+      clear: [panel, ...windows, ...callouts],
+      least: { width: leastUnits.width * unit, height: leastUnits.height * unit },
+    });
   }
 
   function showComment({ comments, state }: View, item: Draft["item"]): void {

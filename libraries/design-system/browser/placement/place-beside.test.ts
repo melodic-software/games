@@ -73,6 +73,48 @@ test("where windows have no room beside each other, each keeps an end to take it
   assert.ok(Math.min(...freeEnds(placed)) >= 44, String(freeEnds(placed)));
 });
 
+test("with large text a card gets lower to leave the other windows and a note clear", () => {
+  const wide = { left: 0, top: 0, right: 1280, bottom: 800 };
+  const mark = { left: 28, right: 160, top: 130, bottom: 185 };
+  const note = { left: 186, right: 567, top: 126, bottom: 205 };
+  const files = { left: 12, right: 527, top: 525, bottom: 788 };
+  const panel = { left: 644, right: 1268, top: 185, bottom: 788 };
+  const card = { width: 515, height: 700 };
+  const least = { width: 358, height: 291 };
+  const around = (clear: readonly [typeof mark, ...(typeof mark)[]]) =>
+    ({ things: [mark, ...clear], room: wide, gap: 8, clear, least }) as const;
+  const covers = (all: readonly (typeof mark)[], place: ReturnType<typeof besidePlace>) =>
+    all.filter(
+      ({ left, right, top, bottom }) =>
+        !isApart([left, right], [place.left, place.left + place.width]) &&
+        !isApart([top, bottom], [place.top, place.top + place.height]),
+    );
+  const withoutNote = besidePlace(card, around([panel, files]));
+  assert.deepEqual(covers([panel, files], withoutNote), []);
+  assert.deepEqual([withoutNote.width, withoutNote.height], [515, 509]);
+  const between = besidePlace(card, around([panel, files, note]));
+  assert.deepEqual(covers([panel, files, note], between), []);
+  assert.deepEqual([between.width, between.height], [515, 304]);
+
+  const lowQuestion = { ...panel, top: 587 };
+  const above = besidePlace(card, around([lowQuestion, files, note]));
+  assert.deepEqual(covers([lowQuestion, files, note], above), []);
+  assert.deepEqual([above.width, above.height], [515, 571]);
+});
+
+test("where not all can stay clear, the first does", () => {
+  const thing = { left: 0, right: 10, top: 0, bottom: 10 };
+  const first = { left: 500, right: 1000, top: 0, bottom: 600 };
+  const second = { left: 0, right: 500, top: 200, bottom: 600 };
+  const clear = [first, second];
+  const { left, width, height } = besidePlace(
+    { width: 400, height: 400 },
+    { things: [thing, ...clear], room: window, gap: 0, clear, least: { width: 300, height: 300 } },
+  );
+  assert.ok(left + width <= first.left);
+  assert.equal(height, 400);
+});
+
 test("a card says so when it cannot help hiding a thing", () => {
   const filled = { left: 0, right: 1000, top: 0, bottom: 600 };
   const card = { width: 400, height: 600 };
