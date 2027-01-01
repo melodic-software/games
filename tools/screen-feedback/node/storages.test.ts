@@ -13,7 +13,7 @@ import { indexedDbStorage } from "../browser/storage/indexed-db.ts";
 import { withFallback } from "../browser/storage/with-fallback.ts";
 import type { Storage } from "../core/contracts.ts";
 import { newAttachment, withAttachment } from "../core/files.ts";
-import { comment, id, sent } from "../core/fixtures/conversation.ts";
+import { at, comment, id, sent } from "../core/fixtures/conversation.ts";
 import { openWithOneTab, windowIn } from "../core/fixtures/window.ts";
 import type { Comment } from "../core/generated/feedback-log.ts";
 import { memoryStorage } from "../core/memory-storage.ts";
@@ -149,13 +149,16 @@ test("a window learns that another one has cleared the history", async () => {
     await person.keep(comment(number, "Wider"));
     await person.send([id(number)]);
   }
+  await person.tellSeen(id(1), at(5));
   await agent.read();
   assert.equal(shown().events.length, 2);
+  assert.deepEqual(shown().seen, { [id(1)]: at(5) });
   await person.clear();
   await person.keep(comment(3, "Slow"));
   await person.send([id(3)]);
   const { events } = await agent.read();
   assert.deepEqual(events, shown().events);
+  assert.deepEqual(shown().seen, {});
   assert.equal(agent.waiting().length, 1);
 });
 

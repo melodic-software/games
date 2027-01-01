@@ -1,16 +1,21 @@
-import { aboutOf } from "./about.ts";
-import { claimOf } from "./callout.ts";
-import { isOrigin } from "./compose.ts";
-import type { AgentSession } from "./contracts.ts";
-import { detailsOf } from "./details.ts";
-import { attachmentsOf, type NoScreenshot, snapshotsOf } from "./files.ts";
-import type { Comment, Reply } from "./generated/feedback-log.ts";
-import { emptyState, merge, type Thread } from "./log.ts";
-import { namesOf } from "./names.ts";
-import { isUnfinished, type KnownComment, knownComments, type WaitingBatch } from "./query.ts";
-import { rewordingsOf } from "./rewording.ts";
+import { aboutOf } from "../../core/about.ts";
+import { claimOf } from "../../core/callout.ts";
+import { isOrigin } from "../../core/compose.ts";
+import type { AgentSession } from "../../core/contracts.ts";
+import { detailsOf } from "../../core/details.ts";
+import { attachmentsOf, type NoScreenshot, snapshotsOf } from "../../core/files.ts";
+import type { Comment, Reply } from "../../core/generated/feedback-log.ts";
+import { emptyState, merge, type Thread } from "../../core/log.ts";
+import { namesOf } from "../../core/names.ts";
+import {
+  isUnfinished,
+  type KnownComment,
+  knownComments,
+  type WaitingBatch,
+} from "../../core/query.ts";
+import { rewordingsOf } from "../../core/rewording.ts";
+import { textOf } from "../../core/text.ts";
 import { tellDetails } from "./tell-details.ts";
-import { textOf } from "./text.ts";
 
 type Read = Pick<
   Awaited<ReturnType<AgentSession["read"]>>,

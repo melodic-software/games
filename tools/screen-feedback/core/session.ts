@@ -47,7 +47,7 @@ export async function openSession(
   const stored = await storage.load();
   let events = stored.events;
   let state = merge(emptyState, events);
-  let { numberedComments } = stored;
+  let { numberedComments, seen } = stored;
   const unsent = new Map(stored.unsent.map((item) => [item.id, item]));
   let presence: Presence = { isListening: false, lastHeard: timeNow() };
   const tabs = new Set<ReturnType<typeof newTab>>();
@@ -120,7 +120,8 @@ export async function openSession(
     const isCleared = first !== undefined && !isSame(first, news.events[0]);
     const added = isCleared ? [] : news.events.slice(events.length);
     const named = isCleared ? [] : news.numberedComments.slice(numberedComments.length);
-    ({ events, numberedComments } = news);
+    const seenElsewhere = Object.entries(news.seen).filter(([id, time]) => seen[id] !== time);
+    ({ events, numberedComments, seen } = news);
     if (isCleared) {
       state = merge(emptyState, events);
       tellReplaced();
@@ -138,6 +139,9 @@ export async function openSession(
     for (const id of [...unsent.keys()].filter((one) => !kept.has(one))) {
       unsent.delete(id);
       tell({ type: "dropped", id });
+    }
+    for (const [comment, time] of isCleared ? [] : seenElsewhere) {
+      tell({ type: "seen", comment, time });
     }
     offerBatches();
   }
@@ -237,10 +241,18 @@ export async function openSession(
     await storage.clearLog();
     state = emptyState;
     events = [];
+    seen = {};
     tellReplaced();
   }
   function tellReplaced(): void {
-    tell({ type: "replaced", events, numberedComments });
+    tell({ type: "replaced", events, numberedComments, seen });
+  }
+  async function noteSeen(comment: string, time: string): Promise<void> {
+    if (state.threads.has(comment) && time > (seen[comment] ?? "")) {
+      await storage.keepSeen(comment, time);
+      seen = { ...seen, [comment]: time };
+      tell({ type: "seen", comment, time });
+    }
   }
 
   async function numberSent(): Promise<void> {
@@ -293,6 +305,7 @@ export async function openSession(
           }
         },
         hide: tab.hide,
+        tellSeen: (comment, time) => inOrder(() => noteSeen(comment, time)),
         passMark: tab.passMark,
         passMoved: tab.passMoved,
         passFrameMoved: tab.passFrameMoved,
@@ -306,6 +319,7 @@ export async function openSession(
             events: events,
             unsent: [...unsent.values()],
             numberedComments,
+            seen,
             presence,
             settings: settings.now(),
           }),

@@ -9,18 +9,21 @@ export function memoryStorage(): Storage {
   const events: LogEvent[] = [];
   const unsent = new Map<string, Comment | Reply>();
   const numberedComments: NumberedComment[] = [];
+  const seen = new Map<string, string>();
   const files = new Map<string, Uint8Array>();
   return {
     load: async (): Promise<Stored> => ({
       events: [...events],
       unsent: [...unsent.values()],
       numberedComments: [...numberedComments],
+      seen: Object.fromEntries(seen),
     }),
     async append(more) {
       events.push(...more);
     },
     async clearLog() {
       events.length = 0;
+      seen.clear();
     },
     async keep(item) {
       unsent.set(item.id, item);
@@ -30,6 +33,9 @@ export function memoryStorage(): Storage {
     },
     async giveNumber(given) {
       numberedComments.push(given);
+    },
+    async keepSeen(comment, time) {
+      seen.set(comment, time);
     },
     async keepFile({ id, content }) {
       files.set(id, await wholeOf(content));

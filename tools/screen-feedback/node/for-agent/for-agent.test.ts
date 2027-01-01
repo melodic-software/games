@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { comment, id, numbered, sent, target } from "./fixtures/conversation.ts";
+import { comment, id, numbered, sent, target } from "../../core/fixtures/conversation.ts";
 import { forAgent } from "./for-agent.ts";
 
 test("an agent on this computer gets the URL with its values", () => {

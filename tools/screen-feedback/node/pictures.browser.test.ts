@@ -6,13 +6,13 @@ import { type TestContext, test } from "node:test";
 import { findNewestChromium } from "@melodic-software/browser-launcher/newest-chromium.ts";
 import type { BrowserContext, CDPSession, Frame, Page } from "playwright-core";
 
-import { whyNoScreenshot } from "../core/for-agent.ts";
 import { nameOfTool } from "../core/wire.ts";
 import { openLoop } from "./fixtures/loop.ts";
 import { type Person, personAt } from "./fixtures/person.ts";
 import { type PictureSeen, seePicture } from "./fixtures/picture.ts";
 import { groupsOfParts, sizeOfPart } from "./fixtures/private-parts.ts";
 import { valueAtLast } from "./fixtures/value-at-last.ts";
+import { whyNoScreenshot } from "./for-agent/for-agent.ts";
 
 const inBrowser = {
   skip: findNewestChromium() ? false : "Run: npx playwright-core install chromium",

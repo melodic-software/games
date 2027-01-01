@@ -15,6 +15,7 @@ import { checkPackages } from "./checks/packages.ts";
 import { checkPrivateWords } from "./checks/private-words.ts";
 import { checkPublishing } from "./checks/publishing.ts";
 import { checkFormats } from "./checks/schemas.ts";
+import { checkStyleVariables } from "./checks/style-variables.ts";
 import { checkUses } from "./checks/uses.ts";
 import type { Outgoing } from "./outgoing-commits.ts";
 import type { Report } from "./report.ts";
@@ -44,6 +45,7 @@ export async function inspect(
   checkCircles(repository, report, { includeDevDependencies: root === house });
   checkDoors(repository, report);
   checkNamesInCode(repository, report, { banRoleSuffixes: root === house });
+  checkStyleVariables(repository, report);
   checkUses(repository, report);
   checkWords(repository, report);
   checkPublishing(repository, report);

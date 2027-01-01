@@ -26,6 +26,8 @@ const toolStands = (page: Page): Promise<unknown> =>
     return host?.dataset.screenFeedback === "tool" && others.length === 0;
   });
 const phone = { width: 390, height: 844 };
+const mostTriesOfABrowser = 20;
+const lostAtEachTry = Array.from({ length: mostTriesOfABrowser }, () => "lost-answer" as const);
 
 const automatic = goodTag.replace("data-issue-number", 'data-screenshots="auto" data-issue-number');
 
@@ -151,7 +153,7 @@ for (const kind of kinds) {
       await pointAt(page, person, "#save");
       await person.write("Too small");
       await person.sees("↵");
-      service.faults.push("lost-answer", "lost-answer");
+      service.faults.push(...lostAtEachTry);
       await page.keyboard.press("Control+Enter");
       await person.sees("Not arrived yet");
       await person.sees("Waiting to go out");
@@ -181,7 +183,7 @@ for (const kind of kinds) {
       await toolStands(page);
       await pointAt(page, person, "#save");
       await person.write("Too small");
-      service.faults.push("lost-answer", "lost-answer");
+      service.faults.push(...lostAtEachTry);
       await page.keyboard.press("Control+Enter");
       await person.sees("Not arrived yet");
       const covered = await person.look((root) => {
