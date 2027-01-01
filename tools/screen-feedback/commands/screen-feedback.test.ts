@@ -138,7 +138,7 @@ test("without a browser the agent learns that something is missing here", () => 
   });
   run(["close"], "", { XDG_STATE_HOME: join(folder, "without") });
   assert.equal(status, 3);
-  assert.match(JSON.parse(stdout).refused, /not installed/);
+  assert.match(JSON.parse(stdout).refused, /not (?:installed|on PATH).* --attach /);
 });
 
 test("a question leaves nothing behind", () => {

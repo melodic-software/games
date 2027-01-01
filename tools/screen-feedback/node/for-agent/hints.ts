@@ -12,7 +12,8 @@ export const hints = {
     "This page was there before the tool, so its scripts hear what the person types into the tool. A reload of the page ends that.",
   toolHasChanged:
     "This tool was changed while it runs. When the person has sent what they write, close the session and open the page again to get the new version.",
-  notOnWindows: "Programs of Windows, such as one for dictation, may not be able to write into it.",
+  inOpenBrowser:
+    "To use a browser that is open already, say: open <url or file> --attach <browser>.",
   listensElsewhere: "Another listen has taken over. Do not listen again.",
   ended: "What was said stays. Open a page to go on.",
   notLookedFor:
