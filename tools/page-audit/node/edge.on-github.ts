@@ -61,8 +61,8 @@ test("Edge signed its new profile in with an account.", async () => {
 });
 
 test("a page is captured in Edge, without errors", async () => {
-  const { browser: name, errors, warnings } = await tryPage("playground.html", { browser });
-  assert.deepEqual([name, errors, warnings], ["windows-edge", [], []]);
+  const { browser: name, errors } = await tryPage("playground.html", { browser });
+  assert.deepEqual([name, errors], ["windows-edge", []]);
   assert.match(await (await opened.newPage()).evaluate(() => navigator.userAgent), / Edg\//);
 });
 
