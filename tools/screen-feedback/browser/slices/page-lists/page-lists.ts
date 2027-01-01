@@ -1,16 +1,11 @@
 import { make, say } from "@melodic-software/design-system";
 
-import { isTouching } from "#core/shapes.ts";
-
 import type { ActionInList, ListOfPage } from "../../adapter.ts";
 import { quietKey } from "../../keys.ts";
 import type { PanelSlice } from "../../slice.ts";
 import { word } from "../../strings.ts";
 
 type Entry = ListOfPage["entries"][number];
-
-const nameOf = (list: string, entry: Entry, action: ActionInList): string =>
-  JSON.stringify([list, entry.id, action.id]);
 
 export const pageLists: PanelSlice = ({ page, screen }) => {
   screen.wear(new URL("../../value-rows.css", import.meta.url).href);
@@ -26,13 +21,6 @@ export const pageLists: PanelSlice = ({ page, screen }) => {
   let drawn = "";
   let keys = new Map<string, HTMLButtonElement>();
 
-  function answer(action: string, words: string): void {
-    told.classList.remove("at-top");
-    say(told, words);
-    const key = keys.get(action)?.getBoundingClientRect();
-    const isOverKey = key !== undefined && isTouching(told.getBoundingClientRect(), key);
-    told.classList.toggle("at-top", isOverKey);
-  }
   async function act(list: string, entry: Entry, action: ActionInList): Promise<void> {
     say(told, "");
     let refusal = "";
@@ -42,19 +30,18 @@ export const pageLists: PanelSlice = ({ page, screen }) => {
       refusal = error instanceof Error ? error.message : String(error);
     }
     show();
-    answer(nameOf(list, entry, action), refusal);
+    say(told, refusal);
   }
   function drawAction(list: string, entry: Entry, action: ActionInList): HTMLElement {
     const { title, refusedBecause } = action;
-    const name = nameOf(list, entry, action);
     const key = quietKey({ words: title, name: `${title}: ${entry.title}` }, () =>
-      refusedBecause === undefined ? void act(list, entry, action) : answer(name, refusedBecause),
+      refusedBecause === undefined ? void act(list, entry, action) : say(told, refusedBecause),
     );
     if (refusedBecause !== undefined) {
       key.ariaDisabled = "true";
       key.title = refusedBecause;
     }
-    keys.set(name, key);
+    keys.set(JSON.stringify([list, entry.id, action.id]), key);
     return key;
   }
   const drawEntry = (list: string, entry: Entry): HTMLElement =>

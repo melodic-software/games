@@ -23,9 +23,6 @@
   color: var(--on-glass);
   pointer-events: none;
 }
-.page-lists + .at-top {
-  align-self: start;
-}
 .page-lists ul {
   display: grid;
   gap: var(--space-near);
