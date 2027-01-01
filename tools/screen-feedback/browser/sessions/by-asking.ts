@@ -1,8 +1,9 @@
 import type { AskedOfPage, Found } from "../../core/asked.ts";
+import { collapsedHere } from "../../core/collapsed-here.ts";
 import type { Push } from "../../core/contracts.ts";
 import type { Edit } from "../../core/edit.ts";
 import { shownAfter } from "../../core/session-state.ts";
-import { type Settings, withSetting } from "../../core/settings.ts";
+import { isRecord, type Settings, withSetting } from "../../core/settings.ts";
 import type { Choice, DocumentSession } from "../../core/wire.ts";
 import { watchSilence } from "./watch-silence.ts";
 
@@ -10,6 +11,9 @@ type OfFiles = "keepFile" | "readFile" | "takePicture";
 type Hear = (push: Push) => void;
 type Shown = Exclude<Choice, { type: "set" }> | Extract<AskedOfPage, { type: "tool" }>;
 type ToldHere = Extract<Push, { type: "editor" | "filter" | "hidden" | "sorting" | "tool" }>;
+
+const saysCollapsed = (value: unknown): boolean =>
+  value === undefined || (isRecord(value) && "isCollapsed" in value);
 
 interface Asking {
   readonly calls: Omit<DocumentSession, "open" | OfFiles>;
@@ -26,6 +30,7 @@ export function sessionByAsking(
   let heard = (): void => undefined;
   const toldHere = new Map<Push["type"], ToldHere>();
   let settingsAsked: readonly (readonly [name: string, value: unknown])[] = [];
+  const onlyHere = new Map<string, unknown>();
   let settingsStored: Settings | undefined;
   let changesAsked = 0;
   const unanswered = new Set<Choice>();
@@ -46,7 +51,10 @@ export function sessionByAsking(
     }
   }
   const withAsked = (stored: Settings): Settings =>
-    settingsAsked.reduce((now, [name, value]) => withSetting(now, name, value), stored);
+    [...onlyHere, ...settingsAsked].reduce(
+      (now, [name, value]) => withSetting(now, name, value),
+      stored,
+    );
   function showSettings(): void {
     if (settingsStored) {
       tellAll({ type: "settings", settings: withAsked(settingsStored) });
@@ -64,9 +72,16 @@ export function sessionByAsking(
   async function change(asked: AskedOfPage): Promise<Found["theme"]> {
     changesAsked += 1;
     try {
-      return (await ask(asked)).theme;
+      const { theme } = await ask(asked);
+      if (asked.type === "set" && saysCollapsed(asked.value)) {
+        onlyHere.delete(asked.name);
+      }
+      return theme;
     } catch (error) {
       areSettingsOld = true;
+      if (asked.type === "set" && collapsedHere(asked.value, error) !== undefined) {
+        onlyHere.set(asked.name, asked.value);
+      }
       throw error;
     } finally {
       changesAsked -= 1;

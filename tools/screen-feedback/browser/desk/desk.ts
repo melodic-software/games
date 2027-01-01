@@ -124,7 +124,9 @@ export function openDesk({
   const settings = (): Values => view?.settings.now ?? valuesAtStart;
   function keepSetting(name: string, value: unknown): void {
     panel.tellTrouble("");
-    session.set(name, value).catch((error: unknown) => panel.tellTrouble(whyNotSaved(error)));
+    session
+      .set(name, value)
+      .catch((error: unknown) => panel.tellTrouble(whyNotSaved(error, value)));
   }
   let commentKinds: CommentKinds | undefined;
   const desk: Desk = {

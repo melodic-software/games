@@ -2,6 +2,8 @@
   "panel.title": "Feedback",
   "panel.collapse": "Collapse",
   "panel.expand": "Expand",
+  "panel.collapsedHere": "Collapsed on this page only. {$why}",
+  "panel.expandedHere": "Expanded on this page only. {$why}",
   "panel.unread": "Unread: {$count}",
   "panel.tools": "Tools",
   "panel.lists": "List",

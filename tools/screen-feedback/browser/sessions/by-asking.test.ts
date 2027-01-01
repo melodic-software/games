@@ -5,6 +5,7 @@ import { setImmediate } from "node:timers/promises";
 import type { Found } from "../../core/asked.ts";
 import type { Push } from "../../core/contracts.ts";
 import { comment } from "../../core/fixtures/conversation.ts";
+import { Refused } from "../../core/refused.ts";
 import { resolve } from "../../core/settings.ts";
 import { textOf } from "../../core/text.ts";
 import { sessionByAsking } from "./by-asking.ts";
@@ -142,6 +143,43 @@ test("a change that is refused does not stay on the screen", async () => {
   await assert.rejects(calls.set("marks", false), /Full/);
   await setImmediate();
   assert.deepEqual([heard[0], heard.at(-1)], [true, true]);
+});
+
+test("a window collapsed on this page only stays so, until a change of it is stored", async () => {
+  const answers = [new Refused("not-set", "Broken."), new Refused("not-set", "Broken."), undefined];
+  const { calls, listen, tell } = sessionByAsking(async () => {
+    const error = answers.shift();
+    if (error) {
+      throw error;
+    }
+    return {};
+  });
+  const heard: unknown[] = [];
+  listen((push) => {
+    if (push.type === "settings") {
+      const { windows, now } = push.settings;
+      heard.push([windows["panel"]?.isCollapsed, now.marks]);
+    }
+  }, new AbortController().signal);
+  const tellCollapsed = (isCollapsed: boolean): void => {
+    const given = { user: { windows: { panel: { isCollapsed } } } };
+    tell({ type: "settings", settings: resolve({ given, themes: [] }) });
+  };
+  tellCollapsed(false);
+  await assert.rejects(calls.set("windows.panel", { isCollapsed: true }), /Broken/);
+  await assert.rejects(calls.set("marks", false), /Broken/);
+  await setImmediate();
+  tellCollapsed(false);
+  assert.deepEqual(heard.at(-1), [true, true], "only the window stays as the person left it");
+
+  const stored = calls.set("windows.panel", { isCollapsed: false });
+  tellCollapsed(false);
+  await stored;
+  assert.deepEqual(heard.at(-1), [false, true]);
+  tellCollapsed(true);
+  assert.deepEqual(heard.at(-1), [true, true]);
+  tellCollapsed(false);
+  assert.deepEqual(heard.at(-1), [false, true], "nothing is held any longer");
 });
 
 test("choices that nobody answered are asked again in the next session", async () => {
