@@ -3,8 +3,8 @@ import type { CDPSession, Frame, Page } from "playwright-core";
 import { act as actForPerson, type Found, outcomeOf } from "../core/asked.ts";
 import type { NewCallout } from "../core/callout.ts";
 import type { Mark } from "../core/compose.ts";
-import type { PersonSession, Placed } from "../core/contracts.ts";
-import type { FrameHere, FramesAround } from "../core/frames.ts";
+import type { PersonSession } from "../core/contracts.ts";
+import { type FrameHere, type FramesAround, outermost, type Placed } from "../core/frames.ts";
 import type { Selectors } from "../core/selectors.ts";
 import { withoutSecrets } from "../core/url.ts";
 import {
@@ -154,7 +154,7 @@ export async function putToolInto(
     tellFrame(of, await scopeOf(of.part, of.frame).catch(() => undefined));
   }
   const placed = ({ part, frame }: OpenDocument, windowWidth: number): Promise<Placed> =>
-    placedOnPage(part, frame, windowWidth).catch(() => ({ x: 0, y: 0, scale: 1 }));
+    placedOnPage(part, frame, windowWidth).catch(() => outermost);
   async function passMark(from: OpenDocument, made: MadeHere): Promise<void> {
     const { mark, gesture, path, viewport: window } = made;
     const [scope, place] = await Promise.all([

@@ -149,7 +149,10 @@ for (const kind of kinds) {
       await person.seesKey("Point");
       signal("SIGSTOP");
       cleanUp.defer(() => signal("SIGCONT"));
+      await person.sees("Connecting again");
       await pointAt(page, person, "#save");
+      await person.write("Too small");
+      await person.seesKey("Hide this mark");
       const isDrawn = (): Promise<boolean> =>
         person.look((root) =>
           [...root.querySelectorAll(".marks .ink")].some((ink) => ink.checkVisibility()),

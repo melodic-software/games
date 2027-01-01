@@ -3,7 +3,7 @@ import type { FileLimits, PictureLimits } from "@melodic-software/message-compos
 
 import type { MovedMark, Places, Push } from "../core/contracts.ts";
 import { type DetailName, type Details, detailNames, detailsFor } from "../core/details.ts";
-import type { FramesAround } from "../core/frames.ts";
+import { type FramesAround, outermost } from "../core/frames.ts";
 import type { Comment } from "../core/generated/feedback-log.ts";
 import type { PageStyle } from "../core/page-colors.ts";
 import { knownComments } from "../core/query.ts";
@@ -14,6 +14,7 @@ import {
   type Described,
   type DocumentSession,
   type LeftBehind,
+  type MadeHere,
   nameOfTool,
   type ToolInPage,
 } from "../core/wire.ts";
@@ -130,7 +131,6 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
   let own: OwnThings = noOwnThings;
   const nodeOfCallout: CalloutsOnPage["nodeOf"] = (id) => callouts?.nodeOf(id);
   const finder = openFinder((source, selectors) => own.find(source, selectors), adapter.objects);
-  const passing = { host: host.host, finder, session };
   const pictures = openPictures({
     ...ways,
     takePicture: (withMarks) => session.takePicture({ root: host.root, withMarks }),
@@ -157,6 +157,16 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
   if (desk) {
     own = openOwnThings({ root: host.root, callouts, unfold: desk.unfold });
   }
+  const passing = {
+    host: host.host,
+    finder,
+    session: {
+      ...session,
+      passMark: desk
+        ? (made: MadeHere) => queueMicrotask(() => desk.mark({ ...made, from: outermost }))
+        : session.passMark,
+    },
+  };
   const pointing = openPointer({
     ...passing,
     own,
@@ -170,7 +180,9 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
     host: host.host,
     finder,
     tell(told) {
-      callouts?.heard(told);
+      if (isOutermost) {
+        queueMicrotask(() => hear({ type: "places", places: told }));
+      }
       session.passPlaces(told);
     },
     changed: ({ id, drawing }) => {
@@ -247,7 +259,7 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
           gesture: { isJoining: false },
           ...where,
           path: lookAt({ target }, finder, host.host)?.path ?? "",
-          from: { x: 0, y: 0, scale: 1 },
+          from: outermost,
         }),
       goTo: (target) => session.pass({ type: "go-to", target }),
       moved: () =>
@@ -270,10 +282,7 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
     const { tool: active, ...others } = sessionState;
     const comments = knownComments({ state, ...others });
     const shown = { ...others, state, comments, places, connection };
-    view = {
-      ...shown,
-      ...(active !== undefined && connection === "connected" && { tool: active }),
-    };
+    view = { ...shown, ...(active !== undefined && connection !== "lost" && { tool: active }) };
     const isWritingHere = desk?.drafts.now() !== undefined;
     const isPaused = view.settings.now.pause && isBusy(view, isWritingHere);
     adapter.pause(isPaused);

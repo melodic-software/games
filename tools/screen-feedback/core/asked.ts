@@ -1,4 +1,5 @@
 import type { HostCalls, PersonSession } from "./contracts.ts";
+import { outermost } from "./frames.ts";
 import { Refused } from "./refused.ts";
 import type { Asked, Done, Outcome } from "./wire.ts";
 
@@ -52,7 +53,7 @@ export async function actForPage(person: AllButHost, asked: AskedOfPage): Promis
     case "typed":
       return;
     case "mark":
-      return person.passMark({ ...asked.made, from: { x: 0, y: 0, scale: 1 } });
+      return person.passMark({ ...asked.made, from: outermost });
     case "moved":
       return person.passMoved(asked.moved);
     default:

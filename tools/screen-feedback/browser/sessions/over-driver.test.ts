@@ -80,7 +80,7 @@ test("a program that is gone is noticed in time, and a hidden page asks nothing"
     [asked.map(({ type }) => type), connections],
     [
       ["open", "check"],
-      [true, true],
+      ["connected", "connected"],
     ],
   );
 
@@ -94,7 +94,7 @@ test("a program that is gone is noticed in time, and a hidden page asks nothing"
   answerLast();
   t.mock.timers.tick(1500);
   t.mock.timers.tick(3000);
-  assert.deepEqual([asked.length, connections.at(-1)], [4, false]);
+  assert.deepEqual([asked.length, connections.at(-1)], [4, "lost"]);
   over.abort();
 });
 

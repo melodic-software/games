@@ -1,5 +1,5 @@
-import type { Placed, Where } from "../core/contracts.ts";
-import type { FrameHere, FramesAround } from "../core/frames.ts";
+import type { Where } from "../core/contracts.ts";
+import { type FrameHere, type FramesAround, outermost, type Placed } from "../core/frames.ts";
 import type { Box } from "../core/shapes.ts";
 import { nameOfTool } from "../core/wire.ts";
 import type { Protocol } from "./protocol.ts";
@@ -88,7 +88,7 @@ export async function placedOnPage(
 ): Promise<Placed> {
   const holder = frame === part.root.id ? part.around() : part;
   if (!holder) {
-    return { x: 0, y: 0, scale: 1 };
+    return outermost;
   }
   const { protocol } = holder;
   const { model } = await protocol.send<{

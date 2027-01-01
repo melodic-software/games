@@ -3,7 +3,7 @@ import type { NewCallout } from "./callout.ts";
 import type { FilterName } from "./comment-list.ts";
 import type { Gesture, Mark } from "./compose.ts";
 import type { Edit } from "./edit.ts";
-import type { FrameHere } from "./frames.ts";
+import type { FrameHere, Placed } from "./frames.ts";
 import type { Callout, Comment, LogEvent, Reply } from "./generated/feedback-log.ts";
 import type { PageStyle } from "./page-colors.ts";
 import type { WaitingBatch } from "./query.ts";
@@ -57,11 +57,6 @@ export interface Where {
   readonly box: Box;
   readonly arrow?: Box;
   readonly number?: Box;
-}
-export interface Placed {
-  readonly x: number;
-  readonly y: number;
-  readonly scale: number;
 }
 export interface FrameMark extends Where {
   readonly mark: Mark;
