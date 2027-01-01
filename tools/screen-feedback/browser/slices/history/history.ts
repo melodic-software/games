@@ -31,6 +31,7 @@ export const history: PanelSlice<"clear" | "drop"> = ({ session, drafts, explain
     failed,
   } = decision({
     id: "history-about",
+    name: word("history.clear"),
     keys: [
       keep,
       cap(

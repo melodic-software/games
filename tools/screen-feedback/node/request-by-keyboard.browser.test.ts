@@ -3,6 +3,7 @@ import { suite, test } from "node:test";
 
 import { asked, atRow, responsesTo } from "./fixtures/asked.ts";
 import { inBrowser, type Stage } from "./fixtures/callouts.ts";
+import { valueAtLast } from "./fixtures/value-at-last.ts";
 
 const focusInWindow = ({ person }: Pick<Stage, "person">) =>
   person.look((root) => {
@@ -84,7 +85,8 @@ suite("a request with the keyboard alone", { concurrency: 3 }, () => {
     await person.write("Here");
     await page.keyboard.press("Enter");
     await person.sees('Goes out with "Send": 1 answer and 1 comment.');
-    assert.equal((await ask({ word: "comments" })).unsentCount, 1);
+    const unsent = async () => (await ask({ word: "comments" })).unsentCount;
+    assert.equal(await valueAtLast(unsent, 2), 2, "the comment and the answer");
   });
 
   for (const name of ["choose", "approve", "guide"] as const) {
