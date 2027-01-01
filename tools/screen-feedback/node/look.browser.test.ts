@@ -349,6 +349,11 @@ for (const kind of kinds) {
       await step("7-working-described", () => person.press("Describe: Level 2"));
       await step("8-working-deleted", () => person.press("Delete: Level 2"));
       await step("9-working-last", () => person.press("Delete: Level 12"));
+      await step("10-working-by-keyboard", async () => {
+        await person.goToKey("Delete: Level 4");
+        await page.keyboard.press("Enter");
+      });
+      await step("11-working-next-key", () => page.keyboard.press("Tab"));
       assert.deepEqual(notShown, []);
     });
   }
