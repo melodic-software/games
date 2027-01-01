@@ -87,7 +87,9 @@ test("words that are cut off in Edge are found, and words that are still arrivin
       patience: 10,
       browser,
     });
-  const { faults } = await check("text-faults.html");
+  const { faults, errors } = await check("text-faults.html");
+  assert.deepEqual(errors, []);
   assert.ok(faults.some(({ kind, text }) => kind === "cut" && text === "Cut from below"));
-  assert.deepEqual((await check("moving-text.html")).faults, []);
+  const arriving = await check("moving-text.html");
+  assert.deepEqual([arriving.faults, arriving.errors], [[], []]);
 });
