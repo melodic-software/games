@@ -56,31 +56,21 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: frame-busy-1
+          - name: picture-1
             folder: tools/screen-feedback
-            file: node/frame-click.browser.test.ts
-            pattern: "."
-            copies: 4
-          - name: frame-busy-2
+            file: node/ordinary-browsers.browser.test.ts
+            pattern: "a picture waits through a lost connection and a reload"
+            copies: 3
+          - name: picture-2
             folder: tools/screen-feedback
-            file: node/frame-click.browser.test.ts
-            pattern: "."
+            file: node/ordinary-browsers.browser.test.ts
+            pattern: "a picture waits through a lost connection and a reload"
             copies: 5
-          - name: frame-busy-3
+          - name: picture-3
             folder: tools/screen-feedback
-            file: node/frame-click.browser.test.ts
-            pattern: "."
-            copies: 6
-          - name: frame
-            folder: tools/screen-feedback
-            file: node/writing.browser.test.ts
-            pattern: "a click into a frame leaves the tool"
-            copies: 6
-          - name: shard-4
-            folder: tools/screen-feedback
-            file: --test-shard=4/6
-            pattern: "."
-            copies: 2
+            file: node/ordinary-browsers.browser.test.ts
+            pattern: "a picture waits through a lost connection and a reload"
+            copies: 8
     steps:
       - name: Check out repository
         uses: actions/checkout@v7
