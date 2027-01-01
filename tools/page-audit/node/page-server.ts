@@ -62,17 +62,21 @@ function placesOf(url: string): string[] {
 }
 
 export async function answers(url: string, signal: AbortSignal): Promise<boolean> {
-  const all = await Promise.all(placesOf(url).map((place) => answersAt(place, signal)));
-  return all.includes(true);
-}
-
-async function answersAt(url: string, signal: AbortSignal): Promise<boolean> {
-  try {
-    const { body } = await fetch(url, { signal, redirect: "manual" });
+  const found = new AbortController();
+  const ask = async (place: string): Promise<void> => {
+    const { body } = await fetch(place, {
+      signal: AbortSignal.any([signal, found.signal]),
+      redirect: "manual",
+    });
     await body?.cancel();
+  };
+  try {
+    await Promise.any(placesOf(url).map(ask));
     return true;
   } catch {
     return false;
+  } finally {
+    found.abort();
   }
 }
 

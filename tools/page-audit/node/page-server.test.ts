@@ -106,11 +106,21 @@ const visit = (server: PageServer) => fetch(server.url).then((response) => respo
 test(
   "A page with a name of its own was waited for until the patience ended.",
   withNetwork,
-  async () => {
+  async ({ mock }) => {
     await using server = createWebServer((_, response) => response.end("ours"));
     await once(server.listen(0, "127.0.0.1"), "listening");
     const { port } = server.address() as AddressInfo;
-    assert.ok(await answers(`http://kites.localhost:${port}/`, AbortSignal.timeout(5000)));
+    const realFetch = globalThis.fetch;
+    const patience = AbortSignal.timeout(5000);
+    mock.method(globalThis, "fetch", async (place: string, options: RequestInit) => {
+      if (place.includes("kites")) {
+        await once(options.signal as AbortSignal, "abort");
+        throw new Error("No answer about this name");
+      }
+      return realFetch(place, options);
+    });
+    assert.ok(await answers(`http://kites.localhost:${port}/`, patience));
+    assert.equal(patience.aborted, false);
   },
 );
 
