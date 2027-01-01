@@ -16,16 +16,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        target: [commit-to-be-named]
+        target: [ea893b5b9ea71910e266cf3ebc066b32bceb688a]
         part:
-          - windows
-          - redrawn
-          - list-entries
-          - list-answers
-          - open-points
-          - request
-          - trouble
-          - second-press
+          - alignment-chromium
+          - alignment-firefox
+          - alignment-webkit
     steps:
       - name: Check out the version that is tested
         uses: actions/checkout@v7
@@ -41,7 +36,7 @@ jobs:
       - name: Put the scripts beside the tool
         run: |
           cp scripts-of-acceptance/tools/screen-feedback/node/acceptance-*.ts tools/screen-feedback/node/
-          cp scripts-of-acceptance/tools/screen-feedback/node/fixtures/acceptance.ts tools/screen-feedback/node/fixtures/
+          cp scripts-of-acceptance/tools/screen-feedback/node/fixtures/acceptance*.ts tools/screen-feedback/node/fixtures/
           rm -rf scripts-of-acceptance
           git log -1 --format='%H %s'
       - name: Set up Node
@@ -69,6 +64,7 @@ jobs:
             looks-1) node --test --test-name-pattern="1280|390" node/acceptance-looks.browser.test.ts ;;
             looks-2) node --test --test-name-pattern="2560|3840|zoom|forced" node/acceptance-looks.browser.test.ts ;;
             chromium | firefox | webkit) node --test --test-name-pattern="^$PART" node/acceptance-browsers.browser.test.ts ;;
+            alignment-*) node --test --test-name-pattern="^${PART#alignment-}" node/acceptance-alignment.browser.test.ts ;;
             *) node --test "node/acceptance-$PART.browser.test.ts" ;;
           esac
       - name: Keep the pictures

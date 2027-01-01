@@ -1,0 +1,299 @@
+import assert from "node:assert/strict";
+import { appendFileSync, mkdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { test } from "node:test";
+
+import type { BrowserContextOptions } from "playwright-core";
+
+import { agentWith, dropNoise, expanded, marked, type Run, runOn } from "./fixtures/acceptance.ts";
+import { readRows } from "./fixtures/acceptance-rows.ts";
+import { type Kind, kinds, newProfile } from "./fixtures/ordinary-browsers.ts";
+import { serveWithTool } from "./fixtures/served-site.ts";
+
+const folder = process.env.ACCEPTANCE_PICTURES ?? "/tmp/acceptance-pictures";
+const examples = join(import.meta.dirname, "..", "schemas", "examples");
+const wide = { viewport: { width: 1280, height: 800 }, deviceScaleFactor: 2 };
+const looks: Readonly<Record<string, BrowserContextOptions>> = {
+  "1280-light": wide,
+  "1280-dark": { ...wide, colorScheme: "dark" },
+  "1280-whole-pixels": { ...wide, deviceScaleFactor: 1 },
+  "390-light": {
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+    isMobile: true,
+    deviceScaleFactor: 2,
+  },
+  "zoom-200": { viewport: { width: 640, height: 400 }, deviceScaleFactor: 2 },
+  "large-text": wide,
+  forced: { ...wide, forcedColors: "active", colorScheme: "dark" },
+};
+type Agent = ReturnType<typeof agentWith>;
+interface Walk extends Run {
+  readonly agent: Agent;
+  readonly isNarrow: boolean;
+  part(name: string, act: () => Promise<unknown>): Promise<void>;
+}
+
+async function cropOf({ page, person }: Run, id: string, path: string): Promise<void> {
+  const box = await person.look((root, given: string) => {
+    const one = root.querySelector(`[data-row="${given}"]`);
+    one?.scrollIntoView({ block: "nearest" });
+    const { left = 0, top = 0, width = 0, height = 0 } = one?.getBoundingClientRect() ?? {};
+    return { left, top, width, height };
+  }, id);
+  const [x, y] = [Math.max(0, box.left - 14), Math.max(0, box.top - 14)];
+  const size = page.viewportSize() ?? { width: 1280, height: 800 };
+  const clip = {
+    x,
+    y,
+    width: Math.min(box.width + 28, size.width - x),
+    height: Math.min(box.height + 28, size.height - y),
+  };
+  if (clip.width > 1 && clip.height > 1) {
+    await page.screenshot({ path, clip, animations: "disabled" });
+  }
+}
+function measuring(run: Run, group: string): Walk["part"] {
+  const place = join(folder, group, "rows");
+  mkdirSync(place, { recursive: true });
+  const known = new Set<string>();
+  const say = (name: string, words: string): void =>
+    appendFileSync(join(folder, group, name), `${words}\n`);
+  return async (name, act) => {
+    await run.step(name, act);
+    const rows = await run.person.look(readRows).catch((error: Error) => {
+      say("rows.txt", `NOT MEASURED ${name}: ${error.message.slice(0, 400)}`);
+      return [];
+    });
+    say("rows.jsonl", JSON.stringify({ part: name, rows }));
+    for (const { id, key, says } of rows) {
+      if (says.length > 0 && !known.has(key)) {
+        known.add(key);
+        const picture = `${String(known.size).padStart(3, "0")}.png`;
+        say("rows.txt", [picture, name, key, ...says].join(" ;; "));
+        await cropOf(run, id, join(place, picture)).catch(() =>
+          say("rows.txt", `NO PICTURE ${picture}`),
+        );
+      }
+    }
+  };
+}
+
+async function settingsOf({ part, press, page, person }: Walk): Promise<void> {
+  await part("settings", () => press("Settings"));
+  const groups = await person.look((root) =>
+    [...root.querySelectorAll<HTMLElement>(".group-head")]
+      .filter((one) => one.checkVisibility())
+      .map((one) => one.textContent.trim()),
+  );
+  for (const group of groups) {
+    await part(`settings ${group}`, () => press(group));
+  }
+  await part("keyboard help", async () => {
+    await page.keyboard.press("Escape");
+    await page.mouse.click(5, 300);
+    await page.keyboard.press("?");
+  });
+  await page.keyboard.press("Escape");
+}
+async function themesOf({ part, press, page, person, has }: Walk): Promise<void> {
+  await part("themes", async () => {
+    await expanded({ has, press });
+    await press("Themes");
+  });
+  await part("more for a theme", () => press("More for Dark green"));
+  await part("a theme is customized", async () => {
+    await page.keyboard.press("Escape");
+    await press("Customize theme");
+  });
+  await part("a theme gets a name", () => press("Save as"));
+  await part("a theme is saved", async () => {
+    await page.keyboard.press("Enter");
+    await person.sees("yours");
+  });
+  await toList({ page, has } as Walk);
+}
+async function toList({ page, has }: Walk): Promise<void> {
+  for (let tries = 0; tries < 5 && !(await has("Files")); tries += 1) {
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(300);
+  }
+}
+async function pageOf({ part, press, page }: Walk): Promise<void> {
+  await part("page values", () => press("Page values"));
+  await part("page actions", async () => {
+    await page.keyboard.press("Escape");
+    await press("Page actions");
+  });
+  await part("a page action is refused", () => press("Play: Storm"));
+  await page.keyboard.press("Escape");
+}
+async function commentsOf(walk: Walk): Promise<void> {
+  const { part, press, write, page, person, agent, has } = walk;
+  await part("composer", () => marked(walk, "#open"));
+  await part("composer with words and a file", async () => {
+    await write("Wider, please. It is hard to hit with gloves on.");
+    await person.look(dropNoise).catch(() => undefined);
+    await page.waitForTimeout(1200);
+  });
+  await part("details", () => press("Details"));
+  await part("menu of pictures", async () => {
+    await press("Details");
+    if (await has("Take a screenshot")) {
+      await press("Take a screenshot");
+    }
+  });
+  await part("drafts", async () => {
+    await page.keyboard.press("Escape");
+    await press("Add");
+    await marked(walk, "#title");
+    await write("Say for which week");
+    await press("Add");
+    await expanded(walk);
+  });
+  await part("sent", async () => {
+    await press("Send all");
+    await person.seesNoLonger("Draft");
+  });
+  await part("replied", async () => {
+    await agent.hears();
+    await agent.replies(["c1", "question", "How wide?"], ["c2", "done", "It names the week now."]);
+    await person.sees("How wide?");
+  });
+  await part("resolved", () => press("Resolved"));
+  await part("sort menu", async () => {
+    await press("All");
+    await press("Sort");
+  });
+  await part("grouped", () => press("Group by status"));
+}
+async function conversationOf({ part, press, write, page, has, isNarrow }: Walk): Promise<void> {
+  await page.keyboard.press("Escape");
+  await part("conversation", () => press("1"));
+  await part("reply", () => write("Two beds wide"));
+  await part("words are changed", async () => {
+    await press("Send now");
+    await press("1");
+    await press("Edit");
+  });
+  await page.keyboard.press("Escape");
+  await toList({ page, has } as Walk);
+  await part("files", () => press("Files"));
+  await part("a file", () => press("Open "));
+  await part("files again", () => press("Close the file"));
+  if (isNarrow) {
+    return;
+  }
+  await part("files in an own window", () => press("Detach Files"));
+  await part("conversation in an own window", async () => {
+    await expanded({ has, press });
+    await press("1");
+    await press("Detach Conversation");
+  });
+}
+async function askedOf({ part, press, page, person, agent, has }: Walk): Promise<void> {
+  await part("callouts", async () => {
+    await page.reload();
+    await page.waitForTimeout(1500);
+    const evidence = [{ label: "Measurement", text: "144 px wide", links: [] }];
+    await agent.ask({
+      word: "callouts",
+      callouts: [
+        {
+          selector: "#open",
+          text: "This button is wider now.",
+          recommendation: { verdict: "Keep it", evidence },
+        },
+        { selector: "#nowhere", text: "This one has no place." },
+      ],
+    } as never);
+  });
+  const request = async (name: string, words: string): Promise<void> => {
+    const given = JSON.parse(
+      readFileSync(join(examples, `feedback-request.${name}.example.json`), "utf8"),
+    );
+    await agent.ask({ word: "request", request: given } as never);
+    await person.sees(words);
+  };
+  await part("request to approve", () => request("approve", "Is it good to merge?"));
+  await part("request to approve, changes", () => press("Request changes"));
+  await part("request to choose", () => request("choose", "Which layout"));
+  await part("request, a value", async () => {
+    await press("Board");
+    if (!(await has("Keep"))) {
+      await press("Next");
+    }
+  });
+  await part("request, the check", () => press("Next"));
+  await part("request to guide", () => request("guide", "Did it work?"));
+  await part("request to guide, could not", () => press("Could not"));
+}
+async function placesOf({ part, press, page, person, has }: Walk): Promise<void> {
+  await toList({ page, has } as Walk);
+  await part("question before the history goes", async () => {
+    await press("Settings");
+    await press("Clear history");
+    await person.sees("Cancel");
+  });
+  await page.keyboard.press("Escape");
+  await toList({ page, has } as Walk);
+  await part("position menu", () => press("Position"));
+  const places = await person.look((root) =>
+    [...root.querySelectorAll<HTMLElement>("[role=menuitemradio]")]
+      .filter((one) => one.checkVisibility())
+      .map((one) => one.textContent.trim()),
+  );
+  await page.keyboard.press("Escape");
+  for (const place of places) {
+    await part(`position ${place}`, async () => {
+      await press("Position");
+      await press(place);
+      await expanded({ has, press });
+    });
+  }
+}
+async function walkWith(cleanUp: AsyncDisposableStack, kind: Kind, look: string): Promise<Run> {
+  const { isMobile, ...options } = looks[look] ?? {};
+  const { url, ask } = await serveWithTool(cleanUp);
+  if (look === "large-text") {
+    await ask({ word: "set", scope: "user", name: "textSize", value: 160 });
+  }
+  const profile = await newProfile(kind, cleanUp, {
+    ...options,
+    ...(isMobile && kind !== "firefox" && { isMobile }),
+  });
+  const page = await profile.newPage();
+  await page.goto(`${url}acceptance/house`);
+  const group = `alignment-${kind}-${look}`;
+  const run = await runOn(page, group, { isTouch: options.hasTouch === true });
+  const walk: Walk = {
+    ...run,
+    agent: agentWith(ask as never),
+    isNarrow: options.viewport?.width === 390,
+    part: measuring(run, group),
+  };
+  await walk.part("start", () => page.waitForTimeout(1200));
+  await walk.part("other shapes", () => walk.press("More shapes"));
+  await walk.part("empty list", async () => {
+    await page.keyboard.press("Escape");
+    await expanded(walk);
+  });
+  await walk.part("empty files", () => walk.press("Files"));
+  await walk.press("Comments");
+  const ways = [settingsOf, themesOf, pageOf, commentsOf, conversationOf, askedOf];
+  for (const way of walk.isNarrow ? ways : [...ways, placesOf]) {
+    await way(walk).catch((error: Error) =>
+      walk.note(`WAY ENDED ${way.name}: ${error.message.slice(0, 300)}`),
+    );
+  }
+  return run;
+}
+for (const kind of kinds) {
+  for (const look of Object.keys(looks)) {
+    test(`${kind}: rows at ${look}`, { timeout: 900_000 }, async () => {
+      await using cleanUp = new AsyncDisposableStack();
+      const run = await walkWith(cleanUp, kind, look);
+      assert.deepEqual(run.failed(), []);
+    });
+  }
+}
