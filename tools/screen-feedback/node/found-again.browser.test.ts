@@ -150,51 +150,33 @@ const cases: readonly {
 ];
 for (const isLoadedAnew of [true, false]) {
   const when = isLoadedAnew ? "after a reload" : "on the same page";
-  test(
-    `a mark is sure only while all that was stored of its thing fits, ${when}`,
-    inBrowser,
-    async () => {
-      await using cleanUp = new AsyncDisposableStack();
-      const { page, person, ask } = await stageWith(cleanUp, "");
-      const show = (html: string): Promise<void> =>
-        page.evaluate((next) => {
-          document.body.innerHTML = next;
-        }, html);
-      const placeNow = async (): Promise<string> => {
-        const { comments } = await ask({ word: "comments" });
-        const { place = "" } = comments.at(-1);
-        const [said = "sure"] = /not sure|gone/.exec(place) ?? [];
-        return said;
-      };
-      const spent = new Map<string, number>();
-      let since = performance.now();
-      const note = (name: string): void => {
-        const now = performance.now();
-        spent.set(name, (spent.get(name) ?? 0) + now - since);
-        since = now;
-      };
-      cleanUp.defer(() => {
-        const all = [...spent].map(([name, time]) => `${name} ${(time / 1000).toFixed(1)}`);
-        process.stderr.write(`SEEN load ${when}: ${all.join(", ")}\n`);
-      });
-      for (const { what, selector, body, next, found, at } of cases) {
-        note("mark");
+  test(`a mark is sure only while all that was stored of its thing fits, ${when}`, {
+    skip: inBrowser.skip,
+  }, async (all) => {
+    await using cleanUp = new AsyncDisposableStack();
+    const { page, person, ask } = await stageWith(cleanUp, "");
+    const show = (html: string): Promise<void> =>
+      page.evaluate((next) => {
+        document.body.innerHTML = next;
+      }, html);
+    const placeNow = async (): Promise<string> => {
+      const { comments } = await ask({ word: "comments" });
+      const { place = "" } = comments.at(-1);
+      const [said = "sure"] = /not sure|gone/.exec(place) ?? [];
+      return said;
+    };
+    for (const { what, selector, body, next, found, at } of cases) {
+      await all.test(what, inBrowser, async () => {
         await show(body);
-        note("show");
         await comment(page, person, selector);
-        note("comment");
         await person.press("Send all");
         await person.seesNoLonger("Not sent");
-        note("send");
-        assert.equal(await placeNow(), "sure", what);
-        note("place");
+        assert.equal(await placeNow(), "sure");
         if (isLoadedAnew) {
           await page.reload();
         }
-        note("reload");
         await show(next);
-        assert.equal(await valueAtLast(placeNow, found), found, what);
-        note("found");
+        assert.equal(await valueAtLast(placeNow, found), found);
         if (at) {
           const { x, y } = (await page.locator(at).boundingBox()) ?? assert.fail();
           const isThere = async (): Promise<boolean> => {
@@ -205,11 +187,11 @@ for (const isLoadedAnew of [true, false]) {
             });
             return Math.hypot(mark.x + outside - x, mark.y + outside - y) < 2;
           };
-          assert.equal(await valueAtLast(isThere, true), true, what);
+          assert.equal(await valueAtLast(isThere, true), true);
         }
-      }
-    },
-  );
+      });
+    }
+  });
 }
 
 test(
