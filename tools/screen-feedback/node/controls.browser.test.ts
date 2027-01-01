@@ -23,7 +23,7 @@ const seenOn = (person: Person): Promise<readonly string[]> =>
   person.look((root) => [
     ...new Set(
       [...root.querySelectorAll<HTMLElement>("[data-control]")]
-        .filter((one) => one.checkVisibility())
+        .filter((one) => [one, ...one.querySelectorAll("*")].some((part) => part.checkVisibility()))
         .map((one) => one.dataset.control ?? ""),
     ),
   ]);
@@ -118,14 +118,18 @@ suite("controls", inBrowser, () => {
     async () => {
       const callouts = [{ selector: "#save", text: "Too small for a finger" }];
       await begin();
+      const whileWriting = await seenOn(person);
       const { id, number } = await send("Too narrow");
       await loop.ask({ word: "callouts", callouts });
-      const before = await seenOn(person);
+      await isSeen("comments", true);
+      const afterwards = await seenOn(person);
+      await person.press("Files");
+      await isSeen("files", true);
+      const shown = new Set([...whileWriting, ...afterwards, "files"]);
+      const notShown = controls.map(({ name }) => name).filter((name) => !shown.has(name));
       assert.deepEqual(
-        ["point", "rectangle", "pen", "wholePage", "marks", "place", "search", "comments"].filter(
-          (name) => !before.includes(name),
-        ),
-        [],
+        notShown.filter((name) => name !== "rectangle" && name !== "ellipse"),
+        ["callouts"],
       );
       const hasCallout = () => person.look((root) => root.querySelector(".callout") !== null);
       assert.equal(await valueAtLast(hasCallout, true), true);

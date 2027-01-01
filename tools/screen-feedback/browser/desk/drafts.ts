@@ -73,6 +73,7 @@ export function openDrafts(given: Given): OwnDrafts {
   const isDisconnected = (): boolean => connection() !== "connected";
   const unsaved = new Map<string, Comment | Reply>();
   const unstored = new Map<string, UnstoredFile>();
+  const unnamed = new Set<string>();
   const filesWhenSaved = new WeakMap<Comment | Reply, number>();
   const storedAs = new Map<string, string>();
   const unanswered = new Map<string, readonly string[]>();
@@ -180,7 +181,11 @@ export function openDrafts(given: Given): OwnDrafts {
     }
     storedAs.set(item.id, contentOf(edit.item));
     unanswered.delete(item.id);
-    filesWhenSaved.set(item, filesOf(edit.item).length);
+    const named = filesOf(edit.item);
+    for (const id of named) {
+      unnamed.delete(id);
+    }
+    filesWhenSaved.set(item, named.length);
     if (edit.item === item && unsaved.get(item.id) === item) {
       unsaved.delete(item.id);
     }
@@ -203,6 +208,7 @@ export function openDrafts(given: Given): OwnDrafts {
       return;
     }
     if (unstored.delete(id)) {
+      unnamed.add(id);
       tellHeld();
     }
   }
@@ -507,7 +513,8 @@ export function openDrafts(given: Given): OwnDrafts {
     }
   }
   const isAttaching = (): boolean =>
-    draft !== undefined && attachmentsOf(draft.item).some(({ id }) => unstored.has(id));
+    draft !== undefined &&
+    attachmentsOf(draft.item).some(({ id }) => unstored.has(id) || unnamed.has(id));
   function aboutDraft(): readonly string[] {
     const missing = draft?.item["sf:missingFiles"] ?? [];
     return [
