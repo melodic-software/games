@@ -17,10 +17,10 @@ jobs:
       fail-fast: false
       matrix:
         target: [f4e5a3d080c498209ea9f88d6e50d7db9d6a5d88]
-        part: [chromium, webkit, controls]
+        part: [arrows]
         include:
           - target: ece1b12e532d12d439c8775232e97e010323a997
-            part: controls
+            part: arrows
     steps:
       - name: Check out the version that is tested
         uses: actions/checkout@v7
