@@ -41,7 +41,7 @@ const goToControl = (person: Person, rule: Rule, option = ""): Promise<string | 
       const row = [...root.querySelectorAll(".row")].find(
         (one) =>
           one.querySelector(".row-name")?.textContent === title &&
-          (one.closest(".settings-folded")?.previousElementSibling?.textContent ?? "") === group,
+          (one.closest(".group")?.querySelector(".group-name")?.textContent ?? "") === group,
       );
       const all = [
         ...(row?.querySelectorAll<HTMLElement>("button:not(.row-back), [role=slider]") ?? []),
@@ -68,7 +68,11 @@ async function pressIn(page: Page, person: Person, rule: Rule, { option, keys }:
 }
 
 for (const [window, way, isInside] of [
-  ["Settings", ["Settings"], (name: string) => !isLook(name) && name !== "theme"],
+  [
+    "Settings",
+    ["Settings", "Technical details"],
+    (name: string) => !isLook(name) && name !== "theme",
+  ],
   ["Themes", ["Themes", "Edit look"], isLook],
 ] as const) {
   test(`each choice in the window ${window} is kept as the schema has it`, inBrowser, async () => {
@@ -77,8 +81,7 @@ for (const [window, way, isInside] of [
     const page = await open("/next");
     const person = await personAt(page);
     const rules = allRules.filter(([name]) => isInside(name));
-    const groups = new Set(rules.map(([, rule]) => rule["x-group"] ?? ""));
-    for (const key of [...way, ...groups].filter(Boolean)) {
+    for (const key of way) {
       await person.pressByKeyboard(key);
     }
     assert.notDeepEqual(rules, []);

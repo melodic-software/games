@@ -13,6 +13,7 @@ import type {
 import type { Callout, Comment, Reply } from "../core/generated/feedback-log.ts";
 import type { State } from "../core/log.ts";
 import type { KnownComment } from "../core/query.ts";
+import type { LookValues } from "../core/ready-made.ts";
 import type { SettingName, Values } from "../core/settings.ts";
 import type { Box } from "../core/shapes.ts";
 import type { Stroke } from "../core/sides.ts";
@@ -88,6 +89,7 @@ export interface Desk<Call extends keyof PanelCalls = keyof PanelCalls> {
   readonly firstTool: Tool["name"];
   explain(error: unknown): string;
   pageSeen(): PageSeen;
+  tryOn(look: LookValues | undefined): void;
   readonly hasReplies: boolean;
   readonly hasRepository: boolean;
   readonly settingsOfNoUse: readonly SettingName[];

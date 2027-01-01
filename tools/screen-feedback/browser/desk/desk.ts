@@ -37,6 +37,7 @@ interface Given
     | "screen"
     | "firstTool"
     | "pageSeen"
+    | "tryOn"
     | "hasReplies"
     | "hasRepository"
     | "settingsOfNoUse"
@@ -61,6 +62,7 @@ export function openDesk({
   nodeOfCallout,
   firstTool,
   pageSeen,
+  tryOn,
   hasReplies,
   hasRepository,
   settingsOfNoUse,
@@ -108,6 +110,7 @@ export function openDesk({
     explain,
     firstTool,
     pageSeen,
+    tryOn,
     hasReplies,
     hasRepository,
     settingsOfNoUse,

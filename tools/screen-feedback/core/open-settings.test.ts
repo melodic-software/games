@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
+import * as fc from "fast-check";
+
+import { always, anyTheme } from "./fixtures/looks.ts";
+import { lookRules } from "./look-rules.ts";
 import { memorySettings } from "./memory-storage.ts";
 import { NotSet, openSettings } from "./open-settings.ts";
 import type { Layer, OwnTheme, Said } from "./settings.ts";
@@ -31,6 +35,9 @@ function openWith({ given = {}, themes = [] }: Partial<Said> = {}) {
         .map(({ name, from, values }) => ({ name, from, values })),
   };
 }
+const valuesAtStartOfLook = Object.fromEntries(
+  lookRules.map(([name, rule]) => [name, rule.default]),
+);
 const neon: OwnTheme = { name: "Neon", from: "user", values: { corners: 9 } };
 
 test("another theme keeps what was changed on the one before, as one change", () => {
@@ -176,6 +183,39 @@ test("a deleted theme that covered another one of its name leaves that one chose
   assert.equal(dropTheme("user", "Light"), undefined);
   assert.deepEqual(saidBy("user"), { theme: "Light", border: 3 });
   assert.deepEqual([now().now.colorScheme, now().now.border], ["light", 3]);
+});
+
+test("a whole look is worn as one change, with as little said as it takes", () => {
+  const user = { theme: "Neon", border: 3, enter: "send" };
+  const { wearLook, now, saidBy, own, changes } = openWith({ given: { user }, themes: [neon] });
+  const { now: before } = now();
+  const light = { palette: "own", colorScheme: "light" } as const;
+  wearLook("user", { name: "Light", values: { ...light, corners: 9 } });
+  assert.deepEqual(saidBy("user"), { enter: "send", theme: "Light", corners: 9 });
+  wearLook("user", { name: "Neutral", values: {} });
+  assert.deepEqual(saidBy("user"), { enter: "send" });
+  wearLook("user", { name: "Neon", values: { corners: 9, border: 3 } });
+  assert.deepEqual([saidBy("user"), now().now], [user, before]);
+  assert.deepEqual([own(), changes()], [[neon], 3]);
+  wearLook("user", { name: "Gone", values: {} });
+  assert.deepEqual(saidBy("user"), { enter: "send", theme: "Neon", corners: 5 });
+});
+
+test("whatever was set before, exactly the look that is worn is seen", async () => {
+  await fc.assert(
+    fc.property(anyTheme, anyTheme, anyTheme, (ofRepository, ofUser, values) => {
+      const { wearLook, now } = openWith({
+        given: { repository: { theme: "Light", ...ofRepository }, user: ofUser },
+        themes: [neon],
+      });
+      for (const name of ["Neon", "Light"]) {
+        wearLook("user", { name, values });
+        const { theme, ...look } = now().now;
+        assert.deepEqual([theme, look], [name, { ...look, ...valuesAtStartOfLook, ...values }]);
+      }
+    }),
+    always,
+  );
 });
 
 test("the repository gets the look of the person, with the file of their theme", () => {

@@ -673,9 +673,6 @@
 .desk[data-folded] .keys > .opens-window {
   display: none;
 }
-.settings-fold {
-  margin-left: calc(-1 * var(--space-near));
-}
 .desk .settings-foot {
   flex-wrap: wrap;
   position: sticky;
@@ -690,13 +687,31 @@
 .settings-foot > .quiet {
   margin-left: auto;
 }
-.settings-help {
+.settings-foot > .sets {
+  flex: 1 1 100%;
+  border: 0;
+  box-shadow: none;
+}
+.settings-foot > .value-help {
   flex: 1 1 15em;
-  height: 2.6em;
+  height: 3.9em;
+  min-height: 0;
+  padding: 0;
   align-content: center;
+  overflow: hidden;
+  background: none;
   color: var(--on-paint-soft);
   font-size: var(--small);
   line-height: 1.3;
+}
+.settings-trouble {
+  flex: 1 1 100%;
+  margin: 0;
+  font-size: var(--small);
+  font-weight: 700;
+}
+.settings-trouble:empty {
+  display: none;
 }
 .themes-about,
 .themes-faults {

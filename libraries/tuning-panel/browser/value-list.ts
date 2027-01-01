@@ -8,7 +8,7 @@ import { type Row, rowStop } from "./value-editors/value-row.ts";
 import { type Group, groupsOf } from "./value-group.ts";
 
 interface Around {
-  readonly screen: PartsScreen;
+  readonly screen: Pick<PartsScreen, "wear">;
   readonly state: PanelState;
   readonly find: Finder;
 }
@@ -16,6 +16,7 @@ interface Given {
   readonly pointedAt: (spot: Spot) => void;
   readonly goTo: (spot: Spot) => void;
   readonly first: HTMLElement | undefined;
+  readonly startsOpen: (group: string) => boolean;
 }
 interface Found {
   readonly subject: string;
@@ -23,7 +24,7 @@ interface Found {
   readonly name: HTMLElement;
   readonly none: HTMLElement;
 }
-interface ValueList extends PanelPiece {
+export interface ValueList extends PanelPiece {
   dispose(): void;
   seek(): void;
   goToFirst(): void;
@@ -36,7 +37,7 @@ interface ValueList extends PanelPiece {
 /** Every value of one subject in its groups, or only those that were asked for. */
 export function valueList(
   { screen, state, find }: Around,
-  { pointedAt, goTo, first }: Given,
+  { pointedAt, goTo, first, startsOpen }: Given,
 ): ValueList {
   const { book } = state;
   const known = new Map<string, readonly Group[]>();
@@ -83,7 +84,7 @@ export function valueList(
   let laidOut = "";
 
   function groups(subject: string): readonly Group[] {
-    const ready = known.get(subject) ?? groupsOf(screen, book, subject);
+    const ready = known.get(subject) ?? groupsOf({ screen, book, startsOpen }, subject);
     known.set(subject, ready);
     return ready;
   }

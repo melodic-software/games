@@ -14,6 +14,7 @@ import {
   type Said,
   type Settings,
   type Values,
+  valuesAtStart,
 } from "./settings.ts";
 import { freeName, mistakeInName, mistakesInTheme, readTheme } from "./theme-file.ts";
 
@@ -61,9 +62,18 @@ const lookTakenBack = (said: Said, layer: Layer): Given => {
   );
 };
 
-function toShow(said: Said, layer: Layer, { theme, look }: { theme: Theme; look: Values }): Given {
+interface Wanted {
+  readonly theme: Theme;
+  readonly look: Values;
+  readonly choice?: string | undefined;
+}
+function toShow(said: Said, layer: Layer, wanted: Wanted): Given {
+  const { theme, look } = wanted;
   const { name } = theme;
-  const changes = { ...lookTakenBack(said, layer), theme: name };
+  const changes = {
+    ...lookTakenBack(said, layer),
+    theme: "choice" in wanted ? wanted.choice : name,
+  };
   const { now } = seenBy(layer, {
     given: givenAfter(said, layer, changes),
     themes: [...themesWithout(said, layer, name), { ...theme, from: layer }],
@@ -204,6 +214,24 @@ export function openSettings(place: SettingsPlace) {
         const kept = isChosen && !isLeft ? chooseTheme(layer, undefined, themes) : undefined;
         place.dropTheme(layer, name);
         return kept;
+      }),
+    wearLook: (layer: Layer, { name, values }: Theme): void =>
+      asOneChange(() => {
+        refuse(mistakesInTheme({ name, values }).join(" "));
+        const { now, themes } = seenBy(layer, said);
+        const named = (wished: string): Theme | undefined =>
+          themes.find((one) => one.name === wished);
+        const theme = named(name) ?? named(now.theme);
+        if (!theme) {
+          throw new NotSet(`There is no theme "${name}".`);
+        }
+        const given = givenAfter(said, layer, { ...lookTakenBack(said, layer), theme: undefined });
+        const isThereAnyway = seenBy(layer, { ...said, given }).now.theme === theme.name;
+        const choice = isThereAnyway ? undefined : theme.name;
+        place.keep(
+          layer,
+          toShow(said, layer, { theme, look: { ...valuesAtStart, ...values }, choice }),
+        );
       }),
     giveLook: (): void =>
       asOneChange(() => {

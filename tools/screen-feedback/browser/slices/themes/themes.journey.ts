@@ -45,7 +45,6 @@ export const themesJourney: Journey = {
     await keeps({ "settings.json": { theme: "Light" } });
 
     await person.pressByKeyboard("Edit look");
-    await person.pressByKeyboard("Depth");
     await person.goToKey("Shadow");
     await page.keyboard.press("ArrowRight");
     await person.sees("changed by you: 1");

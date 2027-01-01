@@ -1,9 +1,10 @@
-import { make, openMenu, say } from "@melodic-software/design-system";
+import { hasTouchKeys, listenWithin, make, openMenu, say } from "@melodic-software/design-system";
 
 import type { ThemeChange } from "#core/change-themes.ts";
 import { type ContrastFault, contrastFaults } from "#core/contrast-faults.ts";
 import { lookNames, lookRules, rulesOfLook } from "#core/look-rules.ts";
-import type { Settings, ThemeOnShelf } from "#core/settings.ts";
+import type { Theme } from "#core/ready-made.ts";
+import { differing, type Settings, type ThemeOnShelf } from "#core/settings.ts";
 import type { PageSeen } from "#core/theme-colors.ts";
 import { fileNameOf, textOfTheme } from "#core/theme-file.ts";
 
@@ -77,16 +78,25 @@ export const themes: PanelSlice<"set" | "changeThemes"> = (desk) => {
     desk,
     takeBack: { words: word("themes.forget"), icon: "undo", help: word("themes.forgetHelp") },
     takenBack: [...lookNames, "theme"],
+    startsOpen: true,
+    sets: {
+      all: () => shown?.themes ?? [],
+      wear: (theme) => change({ act: "wear", theme }),
+      tryOn: (theme) => desk.tryOn(theme?.values),
+    },
   });
-  rows.list.hidden = true;
+  const isEditing = (): boolean => !rows.list.hidden;
   const edit = quietKey(
     { words: word("themes.edit"), icon: "sliders", help: word("themes.editHelp") },
     () => {
-      rows.list.hidden = !rows.list.hidden;
-      edit.ariaExpanded = String(!rows.list.hidden);
+      rows.edit(!isEditing());
+      edit.ariaExpanded = String(isEditing());
+      draw();
     },
   );
+  rows.edit(false);
   edit.ariaExpanded = "false";
+  let last: Theme | undefined;
 
   const saveAs = quietKey({ words: word("themes.saveAs"), help: word("themes.saveAsHelp") }, () => {
     const { theme = "" } = shown?.now ?? {};
@@ -204,12 +214,14 @@ export const themes: PanelSlice<"set" | "changeThemes"> = (desk) => {
   function drawAbout({ now, from }: Settings, page: PageSeen): void {
     const found = contrastFaults(page, now);
     const count = lookNames.filter((name) => from[name] === "user").length;
+    const canPeek = last !== undefined && !isEditing() && !hasTouchKeys();
     const parts = [
       word(fromWhom[themeNamed(now.theme)?.from ?? "tool"], { name: now.theme }),
       ...(count > 0 ? [word("themes.changes", { count })] : []),
       found.length > 0
         ? word("themes.contrastLow", { count: found.length })
         : word("themes.contrast"),
+      ...(canPeek ? [word("themes.hold", { name: last?.name ?? "" })] : []),
     ];
     say(about, parts.join(" · "));
     faults.replaceChildren(
@@ -246,6 +258,25 @@ export const themes: PanelSlice<"set" | "changeThemes"> = (desk) => {
     rows.list,
     rows.foot,
   );
+  rows.hearKeysIn(node);
+  listenWithin(node, [
+    {
+      keys: ["x"],
+      shown: "X",
+      does: word("themes.holdHelp"),
+      group: aboutThemes.title,
+      isReady: () => last !== undefined && !isEditing(),
+      press: () => desk.tryOn(last?.values),
+      letGo: () => desk.tryOn(undefined),
+    },
+  ]);
+  const lookOf = ({ now }: Settings): Theme => ({ name: now.theme, values: differing(now) });
+  function noteLast(before: Settings | undefined, next: Settings): void {
+    if (before && before.now.theme !== next.now.theme) {
+      const [was, is] = [lookOf(before), lookOf(next)];
+      last = JSON.stringify(was.values) === JSON.stringify(is.values) ? last : was;
+    }
+  }
   return {
     ...aboutThemes,
     node,
@@ -253,11 +284,12 @@ export const themes: PanelSlice<"set" | "changeThemes"> = (desk) => {
     atFirst: "closed",
     opened() {
       tell("");
-      rows.say(word("settings.help"));
+      rows.opened();
       draw();
     },
     show({ settings: next }) {
       if (next !== shown || page !== pageSeen()) {
+        noteLast(shown, next);
         shown = next;
         page = pageSeen();
         draw();

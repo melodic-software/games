@@ -238,7 +238,7 @@ export class ValueBook {
   }
 
   /** Takes over the same values as they are elsewhere now. Their history begins anew. */
-  follow(list: Values): void {
+  follow(list: Values, name = startName): void {
     const { subject } = list;
     const pages = this.#pagesOf(subject);
     const isOther = (change: Change): boolean => change.subject !== subject;
@@ -247,8 +247,8 @@ export class ValueBook {
     this.#changes.splice(0, Number.POSITIVE_INFINITY, ...left);
     this.#open = undefined;
     pages.list = list;
-    pages.kept.set(startName, startOf(list));
-    pages.sets[pages.active] = { name: startName, settings: settingsIn(list) };
+    pages.kept.set(name, startOf(list));
+    pages.sets[pages.active] = { name, settings: settingsIn(list) };
     this.#touched.delete(subject);
     this.#tell(subject);
   }

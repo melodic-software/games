@@ -23,6 +23,7 @@ export const settings =
       desk,
       takeBack: { words: word("settings.reset"), icon: "undo", help: word("settings.resetHelp") },
       takenBack: inWindow.map(([name]) => name),
+      startsOpen: false,
     });
     const node = make(
       "section",
@@ -41,6 +42,7 @@ export const settings =
       ),
       rows.foot,
     );
+    rows.hearKeysIn(node);
     let shown: Settings | undefined;
     const draw = (): void => {
       if (shown && !node.hidden) {
@@ -56,7 +58,7 @@ export const settings =
       help: word("settings.open"),
       atFirst: "closed",
       opened() {
-        rows.say(word("settings.help"));
+        rows.opened();
         draw();
       },
       show({ settings: next }) {

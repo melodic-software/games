@@ -7,6 +7,7 @@ import type { FramesAround } from "../core/frames.ts";
 import type { Comment } from "../core/generated/feedback-log.ts";
 import type { PageStyle } from "../core/page-colors.ts";
 import { knownComments } from "../core/query.ts";
+import type { LookValues } from "../core/ready-made.ts";
 import { nothingRecent } from "../core/recent.ts";
 import type { Selectors } from "../core/selectors.ts";
 import { type SettingName, type Values, valuesAtStart } from "../core/settings.ts";
@@ -140,6 +141,10 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
         slices: panelSlicesIn(ways.slices, toolKey),
         firstTool,
         pageSeen: () => theme?.pageSeen() ?? pageAtStart,
+        tryOn(look) {
+          triedOn = look;
+          dress();
+        },
         session,
         pictures,
         finder,
@@ -192,6 +197,7 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
   let areLettersThere = !isOutermost;
   let theme: ReturnType<typeof openTheme> | undefined;
   let style: PageStyle | undefined;
+  let triedOn: LookValues | undefined;
 
   host.root.append(marks.handles.node);
   const keys = openKeys({
@@ -265,7 +271,7 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
     const isPaused = view.settings.now.pause && isBusy(view);
     adapter.pause(isPaused);
     holdMotion(isPaused, isFirst);
-    theme?.set(view.settings.now);
+    dress();
     pointing.show(view);
     marks.node.classList.toggle("marking", view.tool !== undefined);
     desk?.show(view);
@@ -278,6 +284,9 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
     }
     drawMarks(hasNewCallouts);
     hasShown = true;
+  }
+  function dress(): void {
+    theme?.set(triedOn ? { ...valuesAtStart, ...triedOn } : settingsNow());
   }
   function drawMarks(hasNewCallouts = false): void {
     if (view && (isOutermost || frames !== undefined)) {

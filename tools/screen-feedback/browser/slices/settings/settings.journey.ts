@@ -36,7 +36,6 @@ export const settingsJourney: Journey = {
     await person.press("Settings");
     await person.press("Themes");
     await person.pressByKeyboard("Edit look");
-    await person.pressByKeyboard("Text");
     await person.sees("Text size");
     await page.mouse.click(5, 5);
     await page.evaluate(
@@ -52,7 +51,6 @@ export const settingsJourney: Journey = {
     await Promise.all([person, other].map((one) => grows(one, normal, 0.8)));
     assert.deepEqual(await heardBy(page), before);
 
-    await person.pressByKeyboard("Colors");
     await person.pressByKeyboard("Light or dark");
     await person.pressByKeyboard("Light");
     await person.pressByKeyboard("Put Text size back");

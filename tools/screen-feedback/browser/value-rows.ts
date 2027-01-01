@@ -1,13 +1,13 @@
-import { make, say } from "@melodic-software/design-system";
+import { listenWithin, make, say } from "@melodic-software/design-system";
 import {
-  type Row,
+  type SavedSet,
   type Value,
-  ValueBook,
   type Values,
-  valueRow,
+  valueEditor,
 } from "@melodic-software/tuning-panel";
 
 import { optionCalled } from "../core/look-rules.ts";
+import type { LookValues, Theme } from "../core/ready-made.ts";
 import type { allRules, SettingName, Settings } from "../core/settings.ts";
 import {
   type ColorName,
@@ -21,24 +21,17 @@ import type { Desk } from "./slice.ts";
 import { word } from "./strings.ts";
 
 type Rules = typeof allRules;
+type Given = Readonly<Partial<Record<SettingName, unknown>>>;
 
-function colorShown(name: ColorName, page: PageSeen, { now }: Settings): string {
-  const { colors } = colorsOn(page, { ...now, [name]: "auto" });
-  return colors[tokenOf(name)] ?? "";
-}
-
-function asValue([name, rule]: Rules[number], settings: Settings, page: PageSeen): Value {
+function asValue([name, rule]: Rules[number], start: unknown, now: unknown): Value {
   const { title: label, description: help, "x-group": group = "" } = rule;
-  const [start, now] = [settings.without[name], settings.now[name]];
   const about = { label, help, group, start, now };
   if ("minimum" in rule) {
     const { minimum: min, maximum: max, multipleOf: step, "x-unit": unit } = rule;
     return { ...about, kind: "number", min, max, step, unit } as Value;
   }
   if (isColorName(name)) {
-    const following = colorShown(name, page, settings);
-    const shown = (color: unknown): unknown => (color === "auto" ? following : color);
-    return { ...about, kind: "color", start: shown(start), now: shown(now) } as Value;
+    return { ...about, kind: "color" } as Value;
   }
   const all = "oneOf" in rule ? rule.oneOf : [];
   const options = all.map((one) => String(one.const));
@@ -46,40 +39,108 @@ function asValue([name, rule]: Rules[number], settings: Settings, page: PageSeen
   const texts = { start: String(start), now: String(now) };
   return { ...about, ...texts, kind: "choice", options, optionWords } as Value;
 }
+function listOf(
+  subject: string,
+  rules: Rules,
+  { start, now }: { start: Given; now: Given },
+): Values {
+  const values = rules.map((one) => {
+    const [name, { default: fallback }] = one;
+    const begin = start[name] ?? fallback;
+    return [name, asValue(one, begin, now[name] ?? begin)];
+  });
+  return { format: "values", version: 1, subject, values: Object.fromEntries(values) };
+}
+function colorFollowed(name: ColorName, page: PageSeen, { now }: Settings): string {
+  const { colors } = colorsOn(page, { ...now, [name]: "auto" });
+  return colors[tokenOf(name)] ?? "";
+}
 
-interface Given {
+export interface Sets {
+  readonly all: () => readonly Theme[];
+  readonly wear: (theme: Theme) => Promise<unknown>;
+  readonly tryOn: (theme: Theme | undefined) => void;
+}
+interface About {
   readonly subject: string;
   readonly rules: Rules;
   readonly desk: Pick<Desk<"set">, "screen" | "session" | "explain" | "pageSeen">;
   readonly takeBack: Parameters<typeof quietKey>[0];
   readonly takenBack: readonly SettingName[];
+  readonly startsOpen: boolean;
+  readonly sets?: Sets;
 }
 
-export function valueRows({ subject, rules, desk, takeBack, takenBack }: Given) {
+export function valueRows(about: About) {
+  const { subject, rules, desk, takeBack, takenBack, startsOpen, sets } = about;
   const { screen, session, explain, pageSeen } = desk;
-  const list = make("div", { class: "settings-list" });
-  const help = make("p", { class: "settings-help", role: "status" });
-  const back = quietKey(takeBack, () => void takeAllBack());
-  const foot = make("footer", { class: "settings-foot" }, help, back);
   let shown: Settings | undefined;
-  let given: Values | undefined;
-  let book: ValueBook | undefined;
-  let rows: readonly Row[] = [];
+  let given = listOf(subject, rules, { start: {}, now: {} });
+  let waitsFor = 0;
+  let worn: string | undefined;
   let isHearing = false;
 
-  function optionOf(id: string, next: unknown): unknown {
-    const [, rule] = rules.find(([name]) => name === id) ?? [];
-    return (rule && optionCalled(String(next), rule)) ?? next;
+  const editor = valueEditor(screen, {
+    lists: [given],
+    changed,
+    wish: () => editor.show(),
+    startsOpen: () => startsOpen,
+    advice: word("settings.help"),
+    ...(sets && { store: { list: async () => sets.all().map(asSet) }, peeked: tryOn }),
+  });
+  const { book } = editor.state;
+  const back = quietKey(takeBack, () => void takeAllBack());
+  const trouble = make("p", { class: "settings-trouble", role: "alert" });
+  const list = make("div", { class: "settings-list" }, sets && editor.find.node, editor.list.node);
+  const foot = make(
+    "footer",
+    { class: "settings-foot" },
+    sets && editor.tray.node,
+    trouble,
+    editor.help,
+    sets && editor.compare,
+    back,
+  );
+
+  const asSet = ({ name, values }: Theme): SavedSet => ({
+    name,
+    values: listOf(subject, rules, { start: {}, now: values }),
+  });
+  function lookIn({ values }: Values): LookValues {
+    const own = rules.flatMap(([name, rule]) => {
+      const now = values[name]?.now;
+      const setting = optionCalled(String(now), rule) ?? now;
+      return setting === rule.default ? [] : [[name, setting]];
+    });
+    return Object.fromEntries(own);
   }
+  const themeOf = (values: Values): Theme => ({
+    name: book.nameOf(subject, book.activeOf(subject)) || (shown?.now.theme ?? ""),
+    values: lookIn(values),
+  });
+  function tryOn(values: Values | undefined): void {
+    sets?.tryOn(values && themeOf(values));
+  }
+
   const isMine = (name: SettingName): boolean => shown?.from[name] === "user";
-  const set = async (name: SettingName, value: unknown): Promise<void> => {
+  async function attempt(act: () => Promise<unknown>): Promise<void> {
     try {
-      await session.set(name, value);
+      say(trouble, "");
+      await act();
     } catch (error) {
-      say(help, explain(error));
+      say(trouble, explain(error));
       draw();
     }
-  };
+  }
+  const set = (name: SettingName, value: unknown): Promise<void> =>
+    attempt(() => session.set(name, value));
+  async function wear(theme: Theme): Promise<void> {
+    waitsFor += 1;
+    worn = theme.name;
+    await attempt(async () => sets?.wear(theme));
+    waitsFor -= 1;
+    draw();
+  }
   async function takeAllBack(): Promise<void> {
     const mine = takenBack.filter(isMine);
     await Promise.all(mine.filter((name) => name !== "theme").map((name) => set(name, undefined)));
@@ -87,68 +148,87 @@ export function valueRows({ subject, rules, desk, takeBack, takenBack }: Given) 
       await set("theme", undefined);
     }
   }
-  function changed(from: ValueBook): void {
-    for (const { spot, show } of rows) {
-      show();
-      const next = from.now(spot);
-      if (!isHearing && next !== given?.values[spot.id]?.now) {
-        void set(spot.id as SettingName, optionOf(spot.id, next));
-      }
+  function changed(values: Values): void {
+    if (isHearing) {
+      return;
+    }
+    const moved = rules.filter(([name]) => values.values[name]?.now !== given.values[name]?.now);
+    const [first, ...others] = moved;
+    if (!first) {
+      return;
+    }
+    const [name, rule] = first;
+    const now = values.values[name]?.now;
+    const theme = themeOf(values);
+    if (sets && (others.length > 0 || theme.name !== shown?.now.theme)) {
+      void wear(theme);
+    } else {
+      void set(name, optionCalled(String(now), rule) ?? now);
     }
   }
-  function build(values: Values): ValueBook {
-    const own = new ValueBook([values]);
-    own.reset = ({ id }) => void set(id as SettingName, undefined);
-    own.isDifferent = () => false;
-    rows = rules.map(([id]) => valueRow(screen, { book: own, spot: { subject, id } }));
-    const groups = Map.groupBy(rows, ({ spot }) => own.valueOf(spot).group);
-    list.replaceChildren(
-      ...[...groups].flatMap(([group, ofGroup]) => {
-        const nodes = ofGroup.map((row) => row.node);
-        return group ? folded(group, nodes) : nodes;
-      }),
-    );
-    for (const { node, spot } of rows) {
-      const tell = (): void => say(help, own.valueOf(spot).help ?? "");
-      node.addEventListener("pointermove", tell);
-      node.addEventListener("focusin", tell);
-    }
-    own.onChange(() => changed(own));
-    return own;
+  book.reset = ({ id }) => void set(id as SettingName, undefined);
+
+  function quietly(act: () => void): void {
+    isHearing = true;
+    act();
+    isHearing = false;
   }
+  const beginCompare = (): void =>
+    quietly(() => {
+      book.copyToOther(subject);
+      book.follow(given, worn);
+    });
   function draw(): void {
-    if (!shown) {
+    if (!shown || waitsFor > 0) {
       return;
     }
     const settings = shown;
-    const values = rules.map((rule) => [rule[0], asValue(rule, settings, pageSeen())]);
-    given = { format: "values", version: 1, subject, values: Object.fromEntries(values) };
-    isHearing = true;
-    book ??= build(given);
-    book.follow(given);
-    isHearing = false;
+    const page = pageSeen();
+    const plain = listOf(subject, rules, { start: settings.without, now: settings.now });
+    const values = Object.entries(plain.values).map(([name, value]) => [
+      name,
+      isColorName(name) ? { ...value, auto: colorFollowed(name, page, settings) } : value,
+    ]);
+    given = { ...given, values: Object.fromEntries(values) };
+    const { theme } = settings.now;
+    const isNewTheme = theme !== worn;
+    worn = theme;
+    quietly(() => {
+      editor.tray.peek(false);
+      book.follow(given, sets ? theme : undefined);
+    });
+    if (sets && isNewTheme) {
+      beginCompare();
+    }
+    editor.show();
     back.disabled = !takenBack.some(isMine);
   }
   return {
     list,
     foot,
-    say: (words: string): void => say(help, words),
+    opened: (): void => say(trouble, ""),
+    hearKeysIn(node: HTMLElement): void {
+      listenWithin(node, editor.keys);
+      node.addEventListener("keydown", (event) => {
+        if (event.key === "Escape" && editor.stepBack()) {
+          event.preventDefault();
+        }
+      });
+    },
+    edit(isOpen: boolean): void {
+      list.hidden = !isOpen;
+      editor.compare.hidden = !isOpen;
+      if (isOpen) {
+        beginCompare();
+      } else {
+        editor.find.clear();
+        editor.endCompare();
+      }
+      editor.show();
+    },
     show(settings: Settings): void {
       shown = settings;
       draw();
     },
   };
-}
-
-function folded(name: string, nodes: readonly HTMLElement[]): HTMLElement[] {
-  const inside = make("div", { class: "settings-folded", hidden: true }, ...nodes);
-  const fold = quietKey(
-    { words: name, icon: "down", class: "fold settings-fold", help: word("settings.foldHelp") },
-    () => {
-      inside.hidden = !inside.hidden;
-      fold.ariaExpanded = String(!inside.hidden);
-    },
-  );
-  fold.ariaExpanded = "false";
-  return [fold, inside];
 }
