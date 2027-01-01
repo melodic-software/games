@@ -1,6 +1,6 @@
 import { type IncomingMessage, type ServerResponse, STATUS_CODES } from "node:http";
 import { constants as http } from "node:http2";
-import { Duplex, Readable } from "node:stream";
+import { Duplex, finished, Readable } from "node:stream";
 import type { ReadableStream } from "node:stream/web";
 import { inspect } from "node:util";
 
@@ -83,7 +83,6 @@ export async function sendAnswer(
   }
 }
 
-/** One WebSocket connection of a page, joined under the same rules to the program that answers it. */
 export async function joinSocket(
   given: Given,
   request: IncomingMessage,
@@ -97,7 +96,13 @@ export async function joinSocket(
       throw new Refusal(words.nothingHere, http.HTTP_STATUS_NOT_FOUND);
     }
     program.on("error", () => page.destroy());
-    program.once("close", () => page.destroy());
+    program.once("close", () => {
+      if (program.readableEnded) {
+        finished(page, { readable: false }, () => page.destroy());
+      } else {
+        page.destroy();
+      }
+    });
     page.once("close", () => program.destroy());
     if (page.destroyed) {
       program.destroy();

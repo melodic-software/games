@@ -49,7 +49,10 @@ export function askForSocket(
   const at = hostname.endsWith(".localhost") ? "127.0.0.1" : hostname;
   return new Promise((resolve, reject) => {
     request({ hostname: at, port, path, headers })
-      .once("upgrade", (_response, socket) => resolve(socket))
+      .once("upgrade", (_response, socket, head) => {
+        socket.unshift(head);
+        resolve(socket);
+      })
       .once("response", ({ statusCode }) => resolve(statusCode))
       .once("error", reject)
       .end();

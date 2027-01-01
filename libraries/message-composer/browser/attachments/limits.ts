@@ -11,6 +11,7 @@ export interface PictureLimits {
   /** Longer pictures are made smaller. In pixels. */
   readonly longestSide: number;
 }
+/** Files stay as they are. A photo also keeps what the camera wrote into it, such as the place. */
 export interface FileLimits {
   readonly most: number;
   readonly mostBytes: number;

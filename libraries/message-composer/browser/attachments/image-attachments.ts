@@ -4,6 +4,7 @@ import { word } from "../strings.ts";
 import { hearFiles, type PasteTarget } from "./arriving-files.ts";
 import type { FileLimits, PictureLimits, PictureSigns } from "./limits.ts";
 import { chosenKinds, pictureFrom } from "./resize-image.ts";
+import { writtenSize } from "./written-size.ts";
 
 interface Given {
   readonly box: HTMLElement;
@@ -29,7 +30,6 @@ export interface ChosenPictures {
   drop(pictures: readonly Blob[]): void;
   dispose(): void;
 }
-const bytesOfMegabyte = 1024 * 1024;
 interface Shown {
   readonly picture: Blob;
   readonly key: HTMLElement;
@@ -135,7 +135,7 @@ export function choosePictures(given: Given): ChosenPictures {
       return word("pictures.kinds");
     }
     if (areFiles && size > limits.mostBytes) {
-      return word("files.tooLarge", { name, most: Math.floor(limits.mostBytes / bytesOfMegabyte) });
+      return word("files.tooLarge", { name, most: writtenSize(limits.mostBytes) });
     }
     if (chosen.length >= limits.most) {
       return word(`${noun}.most`, { most: limits.most });

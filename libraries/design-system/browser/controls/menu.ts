@@ -47,12 +47,6 @@ export function openMenu(
     close();
     beside.focus({ preventScroll: true });
   };
-  const leave = (event: Event): void => {
-    const path = event.composedPath();
-    if (!path.includes(node) && !path.includes(beside)) {
-      close();
-    }
-  };
   const keys = rows.map(({ words, help, note, isOn, isOff = false, choose }) => {
     const key = make(
       "button",
@@ -126,11 +120,24 @@ export function openMenu(
       close();
     }
   };
+  const closeUnlessAt = (event: Event, ...kept: readonly EventTarget[]): void => {
+    const path = event.composedPath();
+    if (!kept.some((one) => path.includes(one))) {
+      close();
+    }
+  };
   const { signal } = listening;
   for (const scrollsIn of [root, window]) {
     scrollsIn.addEventListener("scroll", closeIfKeyMoved, { capture: true, passive: true, signal });
-    scrollsIn.addEventListener("pointerdown", leave, { capture: true, signal });
   }
+  root.addEventListener("pointerdown", (event) => closeUnlessAt(event, node, beside), {
+    capture: true,
+    signal,
+  });
+  addEventListener("pointerdown", (event) => closeUnlessAt(event, root.host), {
+    capture: true,
+    signal,
+  });
   addEventListener("resize", closeIfKeyMoved, { signal });
   addEventListener("blur", close, { signal });
   beside.setAttribute("aria-expanded", "true");
