@@ -43,6 +43,7 @@ interface Given
     | "pointAt"
     | "pageSeen"
     | "tryOn"
+    | "hasAgent"
     | "hasReplies"
     | "hasRepository"
     | "settingsInUse"
@@ -72,6 +73,7 @@ export function openDesk({
   toolsToMarkWith,
   pageSeen,
   tryOn,
+  hasAgent,
   hasReplies: isAnswered,
   hasRepository,
   settingsInUse,
@@ -168,6 +170,7 @@ export function openDesk({
     toolsToMarkWith,
     pageSeen,
     tryOn,
+    hasAgent,
     hasReplies: isAnswered,
     hasRepository,
     settingsInUse,

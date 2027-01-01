@@ -4,7 +4,7 @@ import { groupsOf, passes, type Wanted } from "#core/comment-list.ts";
 import type { PlaceState } from "#core/contracts.ts";
 import { attachmentsOf, type NoScreenshot, snapshotsOf } from "#core/files.ts";
 import type { Comment, Reply } from "#core/generated/feedback-log.ts";
-import { newestOf, type Status, threadIdOf } from "#core/log.ts";
+import { newestOf, threadIdOf } from "#core/log.ts";
 import type { KnownComment } from "#core/query.ts";
 import { textOf } from "#core/text.ts";
 import { hasUnreadReply, isStep, timeOfLastReply } from "#core/unread-reply.ts";
@@ -13,6 +13,7 @@ import { quietKey } from "../../keys.ts";
 import { nameOfMark, nameOfPage } from "../../name-of-mark.ts";
 import { openRows } from "../../rows.ts";
 import { saidIn } from "../../said-in.ts";
+import { type ShownStatus, statusShown } from "../../shown-status.ts";
 import type { Drafts, PanelSlice, View } from "../../slice.ts";
 import { iconOfComment } from "../../state-icons.ts";
 import { word } from "../../strings.ts";
@@ -26,7 +27,7 @@ interface Row {
   readonly number: number;
   readonly name: string;
   readonly text: string;
-  readonly status: Status | "draft" | "sending";
+  readonly status: ShownStatus;
   readonly reply?: NewestReply;
   readonly targetToShow?: string;
   readonly trouble?: "gone" | "unsure";
@@ -52,6 +53,7 @@ const threadList: PanelSlice<"filter" | "sort" | "pass" | "markRead"> = ({
   listed,
   session,
   drafts,
+  hasAgent,
   hasReplies,
 }) => {
   screen.wear(styles);
@@ -95,10 +97,10 @@ const threadList: PanelSlice<"filter" | "sort" | "pass" | "markRead"> = ({
   }
 
   const drawRow = (row: Row): HTMLElement =>
-    draw(hasReplies ? row : { ...row, status: statusWithoutAnswers(row.status) }, {
-      open: () => openThread(row.id),
-      goTo: (target) => session.pass({ type: "go-to", target }),
-    });
+    draw(
+      { ...row, status: statusShown(row.status, { hasAgent }) },
+      { open: () => openThread(row.id), goTo: (target) => session.pass({ type: "go-to", target }) },
+    );
   function show(view: View): void {
     last = view;
     const known = [...view.comments.values()];
@@ -159,13 +161,6 @@ const sectionsOf = (
           }),
         ),
     );
-
-function statusWithoutAnswers(status: Row["status"]): Row["status"] {
-  if (status === "sent") {
-    return "sending";
-  }
-  return status === "read" ? "sent" : status;
-}
 
 const aboutTrouble = { gone: () => word("place.gone"), unsure: () => word("place.unsure") };
 interface Acts {

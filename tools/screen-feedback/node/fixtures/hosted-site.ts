@@ -7,6 +7,7 @@ import type { Page } from "playwright-core";
 
 import { hostedFiles } from "../hosted-files.ts";
 import { pages } from "./pages.ts";
+import { type RepliesByPerson, repliesByPerson } from "./replies-by-person.ts";
 import { type SmallService, smallService } from "./small-service.ts";
 
 const building = hostedFiles("screen-feedback");
@@ -18,12 +19,18 @@ export const toolStands = (page: Page): Promise<unknown> =>
     const [host, ...others] = document.querySelectorAll<HTMLElement>("[data-screen-feedback]");
     return host?.dataset.screenFeedback === "tool" && others.length === 0;
   });
-const signedIn = "person=signed-in";
+const signedIn = /person=signed-in-\d+/;
+const addressOfReplies = "/v1/replies";
+export const tagWithReplies = goodTag.replace(
+  "data-version",
+  `data-replies="${addressOfReplies}" data-version`,
+);
 const notSignedIn = { status: 401, headers: {}, body: "{}" };
 
 export interface HostedSite {
   readonly url: string;
   readonly service: SmallService;
+  readonly replies: RepliesByPerson;
   readonly loaded: readonly string[];
   readonly taken: readonly string[];
   readonly pace: { milliseconds: number };
@@ -34,6 +41,9 @@ export async function serveHosted(
   beside: Readonly<Record<string, string>> = {},
 ): Promise<HostedSite> {
   const service = smallService();
+  const replies = repliesByPerson();
+  let people = 0;
+  const personIn = ({ headers }: IncomingMessage) => headers.cookie?.match(signedIn)?.[0];
   const loaded: string[] = [];
   const taken: string[] = [];
   const pace = { milliseconds: 0 };
@@ -45,8 +55,11 @@ export async function serveHosted(
     if (request.socket.destroyed) {
       return;
     }
-    const isSignedIn = request.headers.cookie?.includes(signedIn);
-    const answer = isSignedIn ? service.answer(sent) : notSignedIn;
+    const person = personIn(request);
+    if (person !== undefined) {
+      replies.sentBy(person, JSON.parse(sent).id);
+    }
+    const answer = person === undefined ? notSignedIn : service.answer(sent);
     if (answer) {
       response.writeHead(answer.status, answer.headers).end(answer.body);
     } else {
@@ -59,6 +72,15 @@ export async function serveHosted(
       return;
     }
     const { pathname } = new URL(request.url ?? "/", "http://site");
+    const reader = personIn(request);
+    if (pathname === addressOfReplies) {
+      if (reader === undefined) {
+        response.writeHead(401).end();
+      } else {
+        replies.open(reader, request, response);
+      }
+      return;
+    }
     const script = files.get(pathname.slice(1));
     if (script !== undefined) {
       loaded.push(pathname);
@@ -71,11 +93,12 @@ export async function serveHosted(
       return;
     }
     const page = pages[request.url ?? ""];
+    people += Number(reader === undefined);
     response
       .writeHead(page ? 200 : 404, {
         "content-type": "text/html",
         "content-security-policy": "script-src 'self' 'unsafe-inline'",
-        "set-cookie": `${signedIn}; Path=/`,
+        "set-cookie": `${reader ?? `person=signed-in-${people}`}; Path=/`,
       })
       .end(page?.replace("<title>", `${tag}<title>`));
   });
@@ -85,5 +108,5 @@ export async function serveHosted(
     server.closeAllConnections();
   });
   const { port } = server.address() as AddressInfo;
-  return { url: `http://127.0.0.1:${port}`, service, loaded, taken, pace };
+  return { url: `http://127.0.0.1:${port}`, service, replies, loaded, taken, pace };
 }
