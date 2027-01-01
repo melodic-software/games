@@ -86,9 +86,9 @@ jobs:
         env:
           REF: ${{ matrix.state.ref }}
         run: |
-          cp tools/screen-feedback/node/trial-touch.browser.test.ts "$RUNNER_TEMP/"
+          cp tools/screen-feedback/node/trial-arrow.browser.test.ts "$RUNNER_TEMP/"
           git switch --detach "$REF"
-          cp "$RUNNER_TEMP/trial-touch.browser.test.ts" tools/screen-feedback/node/
+          cp "$RUNNER_TEMP/trial-arrow.browser.test.ts" tools/screen-feedback/node/
       - name: Set up Node
         uses: actions/setup-node@v7
         with:
@@ -108,4 +108,5 @@ jobs:
             git checkout bc5c22f4 -- browser
           fi
           node --test --test-name-pattern="edge of a cell|not its whole line|stop for Tab" node/ordinary-browsers.browser.test.ts || true
+          node --test node/trial-arrow.browser.test.ts || true
           node --test --test-name-pattern="newest reply" node/comment-list.browser.test.ts
