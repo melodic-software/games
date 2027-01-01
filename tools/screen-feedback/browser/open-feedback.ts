@@ -22,6 +22,8 @@ import {
   nameOfTool,
   type ToolInPage,
 } from "../core/wire.ts";
+import type { ObjectHere } from "./adapter.ts";
+import { checkedDrawing } from "./adapters/check-handed-over.ts";
 import type { AdapterHere } from "./adapters/hear-adapter.ts";
 import { atMostEvery } from "./at-most-every.ts";
 import { isUsable } from "./controls.ts";
@@ -74,6 +76,7 @@ export interface Ways {
   readonly slices: readonly Slice[];
   readonly hasAgent: boolean;
   readonly hasReplies: boolean;
+  readonly hasReceiver: boolean;
   readonly hasRepository: boolean;
   readonly marksFrames: boolean;
   readonly details: readonly RecordedName[];
@@ -85,6 +88,7 @@ export interface Ways {
   readonly isExpanded?: boolean;
   readonly shown?: () => void;
   readonly opening?: Opening;
+  readonly startsOn?: ObjectHere;
 }
 
 const look = {
@@ -348,6 +352,18 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
     if (ways.isExpanded) {
       desk?.expand();
     }
+    if (ways.startsOn) {
+      startComment(ways.startsOn);
+    }
+  }
+  function startComment(on: ObjectHere): void {
+    const drawn = checkedDrawing(on);
+    if (desk?.drafts.now()) {
+      void desk.drafts.close();
+    }
+    if (drawn) {
+      pointing.startComment(drawn);
+    }
   }
   const marksOfCallouts = () => (view && calloutSlice?.marksOf(view, frames)) ?? [];
   function dress(): void {
@@ -509,6 +525,7 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
           clear = box;
           desk.startPanelAt(corner, clear);
         },
+        startComment,
       });
     }
   }

@@ -24,9 +24,10 @@ const calls: CallsOfWorld = {
   },
   connect: () =>
     connect({
-      open: () => tell({ feedback: "open" }),
-      close: () => tell({ feedback: "close" }),
-      keepClear: (box) => tell({ feedback: "keepClear", box }),
+      open: () => tell({ feedback: "open", given: [] }),
+      close: () => tell({ feedback: "close", given: [] }),
+      keepClear: (box) => tell({ feedback: "keepClear", given: box ? [box] : [] }),
+      startComment: (on) => tell({ feedback: "startComment", given: [on] }),
     }),
 };
 

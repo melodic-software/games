@@ -23,11 +23,10 @@ import { undo } from "./slices/undo/undo.ts";
 import { version } from "./slices/version/version.ts";
 import { wholePage } from "./slices/whole-page/whole-page.ts";
 
-export const slicesWith = (
-  reader: PanelSlice,
-  ...inMenu: readonly PanelSlice[]
-): readonly Slice[] => [
-  reader,
+const slicesAround = ({
+  inList,
+  inMenu,
+}: Readonly<Record<"inList" | "inMenu", readonly PanelSlice[]>>): readonly Slice[] => [
   point,
   rectangle,
   ellipse,
@@ -40,10 +39,16 @@ export const slicesWith = (
   themes,
   settings([themesKey, layout, copy, aboutToolKey, undo, ...inMenu]),
   aboutTool,
-  comments([thread, send]),
+  comments([thread, ...inList]),
   files,
   request,
   callouts,
 ];
+export const slicesWith = (
+  reader: PanelSlice,
+  ...inMenu: readonly PanelSlice[]
+): readonly Slice[] => [reader, ...slicesAround({ inList: [send], inMenu })];
+
+export const slicesWithoutReader = slicesAround({ inList: [], inMenu: [] });
 
 export const slicesWithAgent: readonly Slice[] = [version, ...slicesWith(presence, history)];

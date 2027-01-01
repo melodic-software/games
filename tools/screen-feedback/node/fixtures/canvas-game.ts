@@ -160,6 +160,11 @@ export const moveBallTo = (page: Page, x: number): Promise<void> =>
   );
 export const tellTool = (page: Page, call: "open" | "close"): Promise<void> =>
   page.evaluate((name) => (globalThis as unknown as World).game.feedback?.[name](), call);
+export const beginOnBall = (page: Page): Promise<void> =>
+  page.evaluate(({ x, y }) => {
+    const box = { x: x - 60, y: y - 60, width: 120, height: 120 };
+    (globalThis as unknown as World).game.feedback?.startComment({ name: "Ball", box });
+  }, ballAtFirst);
 export const keepCornerClear = (page: Page): Promise<void> =>
   page.evaluate(() => {
     const { game } = globalThis as unknown as World;

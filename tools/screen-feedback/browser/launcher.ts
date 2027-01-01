@@ -4,7 +4,7 @@ import { gap } from "../core/docking.ts";
 import { freeCorner } from "../core/free-corner.ts";
 import { resolve } from "../core/settings.ts";
 import type { Box } from "../core/shapes.ts";
-import type { Adapter } from "./adapter.ts";
+import type { Adapter, ObjectHere } from "./adapter.ts";
 import { handedOver } from "./adapters/handed-over.ts";
 import { openHost } from "./desk/host.ts";
 import { buildWall, isStanding, openDoor } from "./desk/wall.ts";
@@ -26,6 +26,7 @@ interface Asked {
   readonly isAsked?: boolean;
   readonly isExpanded?: boolean;
   readonly opening?: Opening;
+  readonly startsOn?: ObjectHere;
 }
 
 const look = {
@@ -79,6 +80,7 @@ function launch(tag: Tag, url: string, wasPassword: WasPassword): void {
           clear = box;
           stand();
         },
+        startComment: (on) => void open({ startsOn: on }),
       });
     } catch (error) {
       reportError(error);
@@ -112,7 +114,7 @@ function launch(tag: Tag, url: string, wasPassword: WasPassword): void {
       const tool: Tool = await import(`${url}${again}`);
       key.blur();
       over.abort();
-      const { isPointing = false, isExpanded = false, opening } = wish;
+      const { isPointing = false, isExpanded = false, opening, startsOn } = wish;
       tool.openHosted(tag, {
         isPointing,
         isExpanded,
@@ -121,6 +123,7 @@ function launch(tag: Tag, url: string, wasPassword: WasPassword): void {
         wasPassword,
         shown: host.close,
         ...(opening && { opening }),
+        ...(startsOn && { startsOn }),
       });
     } catch (error) {
       reportError(error);

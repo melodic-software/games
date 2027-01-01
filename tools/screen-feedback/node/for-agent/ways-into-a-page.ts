@@ -66,6 +66,10 @@ export const waysIntoPage = `How the tool gets into a page:
           pause: () => { stop(); return () => goOn(); },
           screenshot: async () => pngBlob, // the whole window, without what is private
         };
+      A page can also begin a comment itself, such as with a button "Comment on this" in a game:
+          onReady: (feedback) => { begin = () => feedback.startComment({ name: "Ship", box }); },
+      A page that is built with a bundler can keep the comments itself, such as with an answer that it
+      has anyway. Nothing is sent then: browser/in-page.ts says how, at openInPage({ comments }).
       A page can also hand over its state, its values and its lists: browser/adapter.ts says how.
       The last one who writes globalThis.screenFeedback replaces the one before. A part that does not
       know the rest of the page sends itself instead, and goes away with its signal:

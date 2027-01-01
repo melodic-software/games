@@ -19,6 +19,7 @@ openFeedback({
   slices: slicesWithAgent,
   hasAgent: true,
   hasReplies: true,
+  hasReceiver: true,
   hasRepository: true,
   marksFrames: true,
   details: ["breadcrumbs", "browser"],

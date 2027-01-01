@@ -7,12 +7,7 @@ import { memoryStorage } from "../core/memory-storage.ts";
 import { openSettings } from "../core/open-settings.ts";
 import { openSession } from "../core/session.ts";
 import type { Given } from "../core/settings.ts";
-import { hearAdapter } from "./adapters/hear-adapter.ts";
-import { pictureLimits } from "./deliveries/attach.ts";
 import { type FromAuthor, showFromAuthor } from "./from-author.ts";
-import { openFeedback, type Ways } from "./open-feedback.ts";
-import { type LoadCamera, pictureFrom } from "./picture/load-picture.ts";
-import { sessionInPage } from "./sessions/in-page.ts";
 import { delivery, destinationOf } from "./slices/delivery/delivery.ts";
 import { slicesWith } from "./slices.ts";
 import { indexedDbStorage } from "./storage/indexed-db.ts";
@@ -21,8 +16,8 @@ import { onTheWayIn } from "./storage/on-the-way.ts";
 import { withFallback } from "./storage/with-fallback.ts";
 import { word } from "./strings.ts";
 import { urlHere } from "./surface/describe.ts";
-import type { WasPassword } from "./surface/private.ts";
-import { toolNamesIn, toolsIn } from "./tools-in.ts";
+import { toolNamesIn } from "./tools-in.ts";
+import { type AroundSession, openWithSession, untilThePageEnds } from "./with-session.ts";
 
 export type ReadFile = (id: string) => Promise<Uint8Array | undefined>;
 export interface Destination {
@@ -32,21 +27,13 @@ export interface Destination {
   readonly settings?: Given;
   delivery(readFile: ReadFile): Delivery;
 }
-interface Around extends Pick<Ways, "shown" | "opening" | "isExpanded"> {
+interface Around extends AroundSession {
   readonly storageName: string;
-  readonly loadCamera: LoadCamera;
-  readonly wasPassword: WasPassword;
-  readonly isPointing: boolean;
-  readonly isAsked: boolean;
   fromAuthor(offered: Offered): Promise<FromAuthor>;
 }
 
-const ownPictures = pictureLimits.most - 1;
-const untilThePageEnds = new AbortController().signal;
-
 export function openWithDelivery(given: Destination, around: Around): void {
-  const { storageName, loadCamera, wasPassword, isPointing, isAsked, shown, opening } = around;
-  const { isExpanded = false } = around;
+  const { storageName } = around;
   const { destination, notice = word("delivery.ready"), version } = given;
   const settings = openSettings(localSettings({ screenshots: "on-request", ...given.settings }));
   onSettingsElsewhere(settings.readAgain);
@@ -108,27 +95,14 @@ export function openWithDelivery(given: Destination, around: Around): void {
       inOneTab("author", sharing, () => showFromAuthor(agent, urlHere(), given)),
     )
     .catch(reportError);
-  const takePicture = pictureFrom(loadCamera, { wasPassword });
-  const tab = opened.then(({ openTab }) => openTab(untilThePageEnds));
-  if (isPointing) {
-    void tab.then(({ useTool }) => useTool(toolsIn(slices)[0].name));
-  }
-  openFeedback({
-    session: () => ({ ...sessionInPage(tab), takePicture }),
-    adapter: hearAdapter(),
-    slices,
-    hasAgent: false,
-    hasReplies: ownDelivery.onReply !== undefined,
-    hasRepository: false,
-    marksFrames: true,
-    details: ["browser"],
-    ...(version !== undefined && { version }),
-    files: { ...pictureLimits, most: ownPictures },
-    takesOnePicture: true,
-    pictureGaps: word("picture.gaps"),
-    takesFocus: isAsked && !isPointing,
-    isExpanded,
-    ...(shown && { shown }),
-    ...(opening && { opening }),
-  });
+  openWithSession(
+    opened,
+    {
+      slices,
+      hasReplies: ownDelivery.onReply !== undefined,
+      hasReceiver: true,
+      ...(version !== undefined && { version }),
+    },
+    around,
+  );
 }

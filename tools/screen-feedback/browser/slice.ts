@@ -139,6 +139,7 @@ export interface Desk<Call extends keyof PanelCalls = keyof PanelCalls> {
   tryOn(look: LookValues | undefined): void;
   readonly hasAgent: boolean;
   readonly hasReplies: boolean;
+  readonly hasReceiver: boolean;
   readonly hasRepository: boolean;
   readonly settingsInUse: readonly SettingName[];
   readonly fileLimits: FileLimits | PictureLimits;

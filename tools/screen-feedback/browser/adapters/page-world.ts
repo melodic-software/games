@@ -1,5 +1,4 @@
 import { newIdAlsoOnPlainHttp } from "../../core/annotation.ts";
-import type { Box } from "../../core/shapes.ts";
 import type { Feedback } from "../adapter.ts";
 import { fromBase64 } from "../base64.ts";
 import type { AdapterHere, ObjectsHere } from "./hear-adapter.ts";
@@ -19,7 +18,13 @@ export type ToldByWorld =
   | { readonly id: string; readonly value?: unknown }
   | { readonly id: string; readonly refused: string }
   | { readonly isChanged: true }
-  | { readonly feedback: keyof Feedback; readonly box?: Box | undefined };
+  | FeedbackTold;
+type FeedbackTold = {
+  [Call in keyof Feedback]: {
+    readonly feedback: Call;
+    readonly given: Partial<Parameters<Feedback[Call]>>;
+  };
+}[keyof Feedback];
 export const answerOf = (name: string): string => `${name}-answer`;
 
 export function pageWorld(name: string): AdapterHere {
@@ -35,7 +40,9 @@ export function pageWorld(name: string): AdapterHere {
       return;
     }
     if ("feedback" in told) {
-      feedback?.[told.feedback](told.box);
+      if (feedback) {
+        Reflect.apply(feedback[told.feedback], feedback, told.given);
+      }
       return;
     }
     const asked = waiting.get(told.id);

@@ -3,6 +3,7 @@ import test from "node:test";
 
 import {
   hasMark,
+  isWorthKeeping,
   isWorthSending,
   type Mark,
   withMark,
@@ -108,6 +109,12 @@ test("a mark that is changed keeps its place in the comment, and the others keep
   const later = { ...snapshot, id: id(41) };
   const [first, second] = [{ ...target(35), id: id(31), state: later }, two.target[1]];
   assert.deepEqual(withMarkChanged(two, first).target, [first, { ...second, state: snapshot }]);
+});
+
+test("a mark with a choice and no words is kept, and a mark that says nothing is not", () => {
+  const kind = { type: "TextualBody", purpose: "classifying", value: "keep" } as const;
+  assert.equal(isWorthKeeping(clicked), false);
+  assert.equal(isWorthKeeping({ ...clicked, body: [kind] }), true);
 });
 
 test("words, a mark, a file or a value is worth sending; a choice alone is not", () => {

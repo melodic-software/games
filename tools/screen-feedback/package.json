@@ -11,8 +11,10 @@
   },
   "exports": {
     "./adapter.ts": "./browser/adapter.ts",
+    "./fixtures/person.ts": "./node/fixtures/person.ts",
     "./http-handler.ts": "./node/http-handler.ts",
     "./in-page.ts": "./browser/in-page.ts",
+    "./in-page-script.ts": "./node/in-page-script.ts",
     "./vite-plugin.ts": "./node/vite-plugin.ts"
   },
   "scripts": {

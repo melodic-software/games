@@ -45,6 +45,7 @@ interface Given
     | "tryOn"
     | "hasAgent"
     | "hasReplies"
+    | "hasReceiver"
     | "hasRepository"
     | "settingsInUse"
     | "pictureGaps"
@@ -75,6 +76,7 @@ export function openDesk({
   tryOn,
   hasAgent,
   hasReplies: isAnswered,
+  hasReceiver,
   hasRepository,
   settingsInUse,
   files: fileLimits,
@@ -172,6 +174,7 @@ export function openDesk({
     tryOn,
     hasAgent,
     hasReplies: isAnswered,
+    hasReceiver,
     hasRepository,
     settingsInUse,
     fileLimits,

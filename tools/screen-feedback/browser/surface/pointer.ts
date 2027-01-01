@@ -5,6 +5,7 @@ import type { Where } from "../../core/contracts.ts";
 import type { Point } from "../../core/shapes.ts";
 import { isClick, type Stroke, withShift } from "../../core/sides.ts";
 import type { DocumentSession } from "../../core/wire.ts";
+import type { DrawnThing } from "../adapters/check-handed-over.ts";
 import type { ObjectsHere } from "../adapters/hear-adapter.ts";
 import { arrows } from "../keys.ts";
 import type { OwnThings } from "../own-things.ts";
@@ -238,6 +239,14 @@ export function openPointer({
     }
   }
 
+  function startComment(on: DrawnThing): void {
+    const { x, y, width, height } = on.box;
+    const middle = inWindow({ x: x + width / 2, y: y + height / 2 });
+    const around = thingAt(middle, host);
+    const mark = around && tools[0]?.mark([middle], around, host);
+    pass(mark && withThing(mark, on), false);
+  }
+
   const isFrame = (target: EventTarget | null): boolean => target instanceof HTMLIFrameElement;
   addEventListener(
     "pointerout",
@@ -251,6 +260,7 @@ export function openPointer({
 
   return {
     nodes: [aim.node, drawing.node, cross],
+    startComment,
     show({ tool: active }: Pick<View, "tool">): void {
       const next = tools.find(({ name }) => name === active);
       if (next === tool) {

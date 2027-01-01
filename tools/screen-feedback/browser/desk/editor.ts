@@ -115,6 +115,7 @@ export function openEditor(
     "small",
     "go",
   );
+  sendNow.hidden = !desk.hasReceiver;
   const node = make(
     "section",
     { class: "editor", role: "dialog", hidden: true },
@@ -137,7 +138,11 @@ export function openEditor(
       {},
       marksKeys,
       cap(
-        { words: word("editor.add"), shortcut: "↵", help: word("editor.addHelp") },
+        {
+          words: word("editor.add"),
+          shortcut: "↵",
+          help: word(desk.hasReceiver ? "editor.addHelp" : "editor.keepHelp"),
+        },
         () => void drafts.add(),
         "small",
       ),
