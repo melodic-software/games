@@ -7,18 +7,13 @@ import { setTimeout as pause } from "node:timers/promises";
 
 import words from "../local-web-server.en.json" with { type: "json" };
 
-/** A tool that was started and serves its page. */
 export interface Started {
-  /** Each line that the tool has said so far. */
   readonly said: () => readonly string[];
-  /** Ends the tool, as the person or their Ctrl+C would. */
   readonly finish: () => Promise<void>;
 }
 
 export interface ToolWithPage {
-  /** Starts the tool. It may answer before the address is said. `openBrowser` left out is not given. */
   readonly start: (context: TestContext, openBrowser?: boolean) => Started | Promise<Started>;
-  /** True lets a test skip the wait for a hanging opener by mocking the timers. */
   readonly runsInThisProcess: boolean;
 }
 
@@ -88,7 +83,6 @@ async function until(isSo: () => boolean, areTimersMocked = false): Promise<void
 const addressIn = (said: readonly string[]): string | undefined =>
   /http:\/\/[\w.:-]+\//.exec(said.join("\n"))?.[0];
 
-/** The page as a program reaches it: not every program finds a name below .localhost. */
 export function reachableIn(said: readonly string[]): URL {
   const address = new URL(addressIn(said) ?? "");
   address.hostname = "127.0.0.1";
@@ -98,7 +92,6 @@ export function reachableIn(said: readonly string[]): URL {
 const isToldByHand = (said: readonly string[]): boolean =>
   said.some((line) => line.includes(words.openByHand));
 
-/** The tests of how a tool shows its page to a person. Call it once in a test file of the tool. */
 export function testOpeningThePage({ start, runsInThisProcess }: ToolWithPage): void {
   const onLinux = {
     skip: process.platform !== "linux" && "The stand-in takes the place of xdg-open",
