@@ -33,6 +33,7 @@ const settingsWith =
       make(
         "div",
         { class: "settings-body", tabindex: -1 },
+        ...inside.first,
         rows.list,
         make("div", { class: "settings-acts" }, ...inside.nodes),
       ),

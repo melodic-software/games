@@ -10,15 +10,30 @@ interface Keyed {
   readonly key: HTMLButtonElement;
   readonly focus: ReturnType<typeof holdFocus>;
 }
+const isShown = ({ window }: Keyed): boolean => !window.node.hidden;
 
 export function windowKeys(windows: readonly PanelWindow[], opens: (isAnyOpen: boolean) => void) {
-  const all = windows.map(withKey);
+  const keys = new Map(
+    windows
+      .filter(({ hasKeyElsewhere }) => hasKeyElsewhere === undefined)
+      .map((window) => [window.name, keyFor(window)]),
+  );
+  const all = windows.flatMap((window) => {
+    const key = keys.get(window.hasKeyElsewhere ?? window.name);
+    return key ? [withKey(window, key)] : [];
+  });
 
-  function withKey(window: PanelWindow): Keyed {
-    const { name, icon, title, help, node } = window;
+  function keyFor({ name, icon, title, help }: PanelWindow): HTMLButtonElement {
     const face = { words: "", icon, name: title, help, class: "opens-window" };
-    const press = (): void => openWindow(node.checkVisibility() ? undefined : name);
-    const key = asControl(name, quietKey(face, press));
+    const press = (): void => {
+      const isOpen = all.some((one) => one.key === key && one.window.node.checkVisibility());
+      openWindow(isOpen ? undefined : name);
+    };
+    const key: HTMLButtonElement = asControl(name, quietKey(face, press));
+    return key;
+  }
+  function withKey(window: PanelWindow, key: HTMLButtonElement): Keyed {
+    const { node } = window;
     node.hidden = true;
     node.classList.add("behind-key");
     for (const part of [key, node]) {
@@ -36,7 +51,6 @@ export function windowKeys(windows: readonly PanelWindow[], opens: (isAnyOpen: b
     const wasOpen = !window.node.hidden;
     window.node.hidden = !isOpen;
     if (isOpen !== wasOpen) {
-      setLatched(key, isOpen);
       focus[isOpen ? "begin" : "end"]();
     }
     if (isOpen && !wasOpen) {
@@ -55,14 +69,22 @@ export function windowKeys(windows: readonly PanelWindow[], opens: (isAnyOpen: b
     for (const one of all) {
       set(one, one.window.name === name);
     }
+    for (const key of keys.values()) {
+      const isLatched = all.some((one) => one.key === key && isShown(one));
+      if (isLatched !== (key.ariaPressed === "true")) {
+        setLatched(key, isLatched);
+      }
+    }
   }
   function showOffered(): void {
     for (const { window, key } of all) {
-      key.hidden = window.isOffered?.() === false;
+      if (window.hasKeyElsewhere === undefined) {
+        key.hidden = window.isOffered?.() === false;
+      }
       if (key.hidden && !window.node.hidden) {
         openWindow();
       }
     }
   }
-  return { keys: all.map(({ key }) => key), openWindow, showOffered };
+  return { keys: [...keys.values()], openWindow, showOffered };
 }

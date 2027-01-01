@@ -30,6 +30,7 @@
 .file > .number {
   top: 2px;
   left: 2px;
+  min-width: max(24px, 1.7em);
 }
 .file > .quiet {
   right: 0;

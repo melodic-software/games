@@ -5,6 +5,7 @@ import { type TestOptions, test } from "node:test";
 import type { BrowserContext, Page } from "playwright-core";
 
 import type { Person } from "./fixtures/person.ts";
+import { pressInSettings } from "./fixtures/stage.ts";
 import { groundOf } from "./fixtures/themes-window.ts";
 import { valueAtLast } from "./fixtures/value-at-last.ts";
 
@@ -22,7 +23,7 @@ export function testThemes(
     const { open, profile } = await openHosted(cleanUp);
     await profile.addInitScript(() => void Reflect.deleteProperty(window, "showSaveFilePicker"));
     const { page, person } = await open("/page");
-    await person.press("Themes");
+    await pressInSettings(person, "Themes");
     await person.pressByKeyboard("More for Light");
     await person.pressByKeyboard("Duplicate");
     await person.sees("Saved: Light 2");
@@ -41,7 +42,7 @@ export function testThemes(
     await using cleanUp = new AsyncDisposableStack();
     const { open } = await openHosted(cleanUp);
     const { page, person } = await open("/page");
-    await person.press("Themes");
+    await pressInSettings(person, "Themes");
     const isOpen = (): Promise<string | null | undefined> =>
       person.look((root) => root.activeElement?.ariaExpanded);
     await person.goToKey("Customize theme");
@@ -66,7 +67,7 @@ export function testThemes(
         activeElement === null ? "" : activeElement.ariaLabel,
       );
     };
-    await person.press("Themes");
+    await pressInSettings(person, "Themes");
     await person.pressByKeyboard("Save as");
     await page.keyboard.press("Enter");
     await person.pressByKeyboard("More for My neutral");
@@ -88,10 +89,10 @@ export function testThemes(
     await person.seesNoKey("Reset theme");
     await note("Reset theme");
     assert.deepEqual(staysAfter, {
-      Delete: "Themes",
-      Undo: "Themes",
-      "Copy to B": "Themes",
-      "Reset theme": "Themes",
+      Delete: "Settings",
+      Undo: "Settings",
+      "Copy to B": "Settings",
+      "Reset theme": "Settings",
     });
     await page.keyboard.press("Escape");
     await person.seesNoLonger("Contrast: AA");
@@ -101,7 +102,7 @@ export function testThemes(
     await using cleanUp = new AsyncDisposableStack();
     const { open } = await openHosted(cleanUp);
     const { page, person } = await open("/page");
-    await person.press("Themes");
+    await pressInSettings(person, "Themes");
     const neutral = await groundOf(person);
     const light = "#f3f5ee";
     const wears = async (wanted: string): Promise<void> =>

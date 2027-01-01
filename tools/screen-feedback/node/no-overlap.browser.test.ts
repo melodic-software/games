@@ -6,6 +6,7 @@ import {
   type Look,
   windows,
 } from "./fixtures/nothing-overlaps.ts";
+import { pressInSettings } from "./fixtures/stage.ts";
 
 const looksOfPanel: readonly Look[] = [
   ["small", (person) => person.press("Collapse")],
@@ -14,8 +15,8 @@ const looksOfPanel: readonly Look[] = [
 ];
 const themes: Look = [
   "themes",
-  (person) => person.press("Themes"),
-  (person) => person.press("Themes"),
+  (person) => pressInSettings(person, "Themes"),
+  (person) => person.press("Settings"),
 ];
 
 suite("nothing of the tool lies on another control", { concurrency: 2 }, () => {
