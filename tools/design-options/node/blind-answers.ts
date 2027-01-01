@@ -46,6 +46,10 @@ export const forPage = (answer: DrawnAnswer): BlindAnswer => ({
   })),
 });
 
+/** Whether a page of a blind round could have sent this, also one with an order that is not known. */
+export const isFromPage = (drawId: unknown, sent: unknown): boolean =>
+  typeof drawId === "string" && Array.isArray(Object(sent).replies);
+
 export function fromPage(sent: unknown, kept: DrawnAnswer): DrawnAnswer {
   const { changedAt, isFinished, words: aboutAll, replies } = Object(sent);
   const replyTo = (id: string): { preference?: unknown; words?: unknown } =>
@@ -60,7 +64,7 @@ export function fromPage(sent: unknown, kept: DrawnAnswer): DrawnAnswer {
 const choicesIn = ({ isFinished, comparisons = [] }: DesignAnswer): string =>
   JSON.stringify([isFinished, comparisons.map(({ id, preference }) => [id, preference])]);
 
-export function refuseLateChoice(answer: DesignAnswer, before: DesignAnswer | null): void {
+export function refuseLateChoice(answer: DesignAnswer, before: DesignAnswer | undefined): void {
   if (before?.isFinished && choicesIn(answer) !== choicesIn(before)) {
     throw new Refusal(words.choicesAreFixed, forbidden);
   }

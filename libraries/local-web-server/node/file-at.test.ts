@@ -80,6 +80,24 @@ describe("one file", withNetwork, async () => {
     }
   });
 
+  test("An anonymous film told its date, or nobody could jump to a place in it.", async () => {
+    const path = put("old.webm", "0123456789");
+    const own = await serve({ "GET /": () => fileAt(path, { isAnonymous: true }) });
+    const headers = { range: "bytes=2-5", "if-none-match": "x" };
+    const part = await ask(own.address, "/", { headers });
+    assert.deepEqual(
+      [part.status, part.text, part.headers["content-range"]],
+      [206, "2345", "bytes 2-5/10"],
+    );
+    for (const given of [{}, { method: "HEAD" }, { headers }]) {
+      const names = Object.keys((await ask(own.address, "/", given)).headers);
+      assert.deepEqual(
+        names.filter((name) => /etag|modified/.test(name)),
+        [],
+      );
+    }
+  });
+
   test("A page inside somebody's folder ran as if it were ours.", async () => {
     const types = {
       "page.html": plain,

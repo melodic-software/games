@@ -9,6 +9,7 @@ import {
   openBeside,
   openRoundPage,
   press,
+  viewOf,
 } from "../../node/fixtures/open-round.ts";
 import { blindRound, hiddenWords, variedRound } from "../../node/fixtures/small-round.ts";
 import type { PracticeRound } from "../../node/fixtures/temporary-round.ts";
@@ -183,6 +184,12 @@ test(
     await page.getByRole("alert").getByText("The letters were given out anew").waitFor();
     assert.deepEqual(preferencesIn(round), [null]);
     assert.equal(round.history().at(-1).sent.replies[0].preference.letter, "A");
+    await press(page, "Enter 0 Enter Enter");
+    assert.equal(await viewOf(page), "question", "a page that is over does not go on");
+    await assert.rejects(
+      page.getByRole("button", { name: "Next question" }).click({ timeout: 300 }),
+      /Timeout/,
+    );
     await page.getByRole("button", { name: "Go on here" }).click();
     await page.getByText("0 of 1 answered").waitFor();
   },
@@ -203,9 +210,6 @@ test(
     await page.getByRole("button", { name: "Begin" }).click();
     await page.getByRole("button", { name: "Prefer C" }).click();
     await page.getByRole("button", { name: "Next question" }).click();
-    assert.ok(await headingIsSeen("Which sky do you like more?"));
-    await page.getByRole("button", { name: "Look closer at C" }).click();
-    await page.getByRole("button", { name: "Back to the question" }).click();
     assert.ok(await headingIsSeen("Which sky do you like more?"));
   },
 );
@@ -305,5 +309,85 @@ test(
     await page.getByRole("button", { name: "Look closer at B" }).click();
     await page.getByRole("main", { name: "Look closer at B" }).waitFor();
     assert.ok((await isPaused()).slice(-2).every(Boolean));
+  },
+);
+
+test("On a narrow page the closer view lost the place in the question.", inBrowser, async (t) => {
+  const { page } = await openRoundPage(t, variedRound());
+  await page.setViewportSize({ width: 390, height: 600 });
+  await page.keyboard.press("Enter");
+  const look = page.getByRole("button", { name: "Look closer at C" });
+  await look.waitFor();
+  const question = page.locator(".blind-question");
+  const place = (): Promise<number> => question.evaluate(({ scrollTop }) => scrollTop);
+  await question.evaluate((node) => node.scrollTo(0, 250));
+  assert.equal(await place(), 250);
+  await press(page, "z Escape");
+  assert.equal(await place(), 250, "after a key");
+  await look.click();
+  await page.getByRole("button", { name: "Back to the question" }).click();
+  assert.ok((await place()) >= 250, "after a click");
+  await page.getByRole("button", { name: "Prefer C" }).click();
+  await page.getByRole("button", { name: "Next question" }).click();
+  await page.getByRole("heading", { name: "Which sky do you like more?" }).waitFor();
+  assert.equal(await place(), 0, "another question begins at its top");
+});
+
+test("A screen reader could not tell which sound is A, and which is B.", inBrowser, async (t) => {
+  const { page } = await openRoundPage(t, variedRound());
+  await press(page, "Enter PageUp");
+  for (const letter of ["A", "B"]) {
+    const own = page.getByRole("group", { name: letter, exact: true });
+    await own.getByRole("button", { name: `Prefer ${letter}` }).waitFor();
+    assert.equal(await own.getByRole("button", { name: "Play", exact: true }).count(), 1);
+    assert.equal(await own.getByRole("slider", { name: "Place in time" }).count(), 1);
+  }
+});
+
+test("The page stayed empty until every film and sound was loaded.", inBrowser, async (t) => {
+  const { page } = await openRoundPage(t, variedRound());
+  await page.route("**/shows/**", () => undefined);
+  await page.reload();
+  await page.getByRole("button", { name: "Begin" }).click();
+  assert.equal(await viewOf(page), "question");
+  await page.unrouteAll({ behavior: "ignoreErrors" });
+});
+
+test("Each opening kept another copy of every film and sound.", inBrowser, async (t) => {
+  const { page } = await openRoundPage(t, variedRound());
+  await page.addInitScript(() => {
+    const make = URL.createObjectURL;
+    URL.createObjectURL = (thing) => {
+      document.documentElement.dataset["copies"] = "some";
+      return make.call(URL, thing);
+    };
+  });
+  await page.reload();
+  await page.getByRole("button", { name: "Begin" }).waitFor();
+  await press(page, "Enter PageUp");
+  await page.getByRole("heading", { name: "Which call do you like more?" }).waitFor();
+  const sources = await page
+    .locator("audio")
+    .evaluateAll((all) => all.map((one) => new URL((one as HTMLAudioElement).src).protocol));
+  assert.deepEqual(sources, ["http:", "http:"]);
+  assert.equal(await page.locator("html").getAttribute("data-copies"), null);
+});
+
+test(
+  "A page that was over went on playing a sound that nobody could stop.",
+  inBrowser,
+  async (t) => {
+    const { page } = await openRoundPage(t, variedRound());
+    await press(page, "Enter PageUp");
+    await page.getByRole("button", { name: "Play", exact: true }).first().click();
+    await page.getByRole("button", { name: "Pause", exact: true }).waitFor();
+    const newer = await openBeside(page);
+    await newer.getByRole("button", { name: "Begin" }).waitFor();
+    await page.keyboard.press("1");
+    await page.getByText("What you choose here is not saved.").waitFor();
+    const isPaused = await page
+      .locator("audio")
+      .evaluateAll((all) => all.map((one) => (one as HTMLAudioElement).paused));
+    assert.deepEqual(isPaused, [true, true]);
   },
 );

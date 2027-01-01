@@ -32,6 +32,10 @@ export interface DesignAnswer {
    */
   drawId?: string;
   /**
+   * Only in a blind round: a SHA-256 digest of all that was compared, which is the questions, their options and the content of their files. If it changes after something was answered, the round needs another id.
+   */
+  fingerprint?: string;
+  /**
    * What was said in a blind round, one for each question. It is here from the first opening, because it holds the order that was drawn. Until isFinished, do not tell the person which letter is which option.
    */
   comparisons?: Comparison[];

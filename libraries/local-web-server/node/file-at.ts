@@ -1,5 +1,5 @@
 import { once } from "node:events";
-import { createReadStream, type ReadStream } from "node:fs";
+import { createReadStream, type ReadStream, type Stats } from "node:fs";
 import { stat } from "node:fs/promises";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { constants as http } from "node:http2";
@@ -72,7 +72,8 @@ export class LocalFile {
  * runs, or it could act as our own page. A hidden file and a link are shown like any other, so take
  * the path from a list of your own, films.get(rest), and never from the address. Without a path,
  * nothing is there. An anonymous file is for people who must not know which file it is: no header
- * says its size or its date. So it is always sent whole, and a browser cannot jump in a film of it.
+ * says its date, or its size. Only a film or a sound tells its size, because a browser cannot jump
+ * in it otherwise.
  */
 export function fileAt(
   path: string | undefined,
@@ -86,26 +87,43 @@ export function fileAt(
   return new LocalFile(path, headers, isAnonymous);
 }
 
+const isPlayed = ({ headers }: LocalFile): boolean =>
+  /^(audio|video)\//.test(headers["content-type"] ?? "");
+
 export async function sendFile(
-  { path, headers, isAnonymous }: LocalFile,
+  file: LocalFile,
   request: IncomingMessage,
   response: ServerResponse,
 ): Promise<void> {
+  const { path, headers, isAnonymous } = file;
   const found = await stat(path).catch(() => undefined);
   if (!found?.isFile()) {
     throw new Refusal(words.nothingHere, http.HTTP_STATUS_NOT_FOUND);
   }
-  const isHead = request.method === "HEAD";
-  if (isAnonymous) {
+  if (isAnonymous && !isPlayed(file)) {
+    const content = request.method === "HEAD" ? undefined : createReadStream(path);
     response.setHeaders(new Map(Object.entries({ ...headers, "cache-control": askAgain })));
-    await sendContent(isHead ? undefined : createReadStream(path), response);
+    await sendContent(content, response);
     return;
   }
-  const { size, mtimeMs } = found;
-  const mark = `"${size}-${mtimeMs}"`;
-  const known = { "accept-ranges": "bytes", "cache-control": askAgain, etag: mark };
+  await sendPart(file, found, request, response);
+}
+
+async function sendPart(
+  { path, headers, isAnonymous }: LocalFile,
+  { size, mtimeMs }: Stats,
+  request: IncomingMessage,
+  response: ServerResponse,
+): Promise<void> {
+  const isHead = request.method === "HEAD";
+  const mark = isAnonymous ? undefined : `"${size}-${mtimeMs}"`;
+  const known = {
+    "accept-ranges": "bytes",
+    "cache-control": askAgain,
+    ...(mark && { etag: mark }),
+  };
   response.setHeaders(new Map(Object.entries({ ...headers, ...known })));
-  if (request.headers["if-none-match"] === mark) {
+  if (mark && request.headers["if-none-match"] === mark) {
     response.writeHead(http.HTTP_STATUS_NOT_MODIFIED).end();
     return;
   }

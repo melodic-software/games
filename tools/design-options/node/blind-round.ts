@@ -4,8 +4,8 @@ import type { BlindOpening, BlindReceipt } from "../core/blind-round.ts";
 import { drawnAnew } from "../core/conflict-status.ts";
 import type { DesignAnswer } from "../core/generated/design-answer.ts";
 import { keepAnswers } from "./answer-files.ts";
-import { forPage, fromPage, refuseLateChoice } from "./blind-answers.ts";
-import { type DrawnAnswer, obstacleIn, withDraw } from "./blind-draw.ts";
+import { forPage, fromPage, isFromPage, refuseLateChoice } from "./blind-answers.ts";
+import { type DrawnAnswer, fingerprintOf, obstacleIn, withDraw } from "./blind-draw.ts";
 import { openBlindEvents } from "./blind-events.ts";
 import { drawnFiles, hiddenPlan, revealOf } from "./blind-plan.ts";
 import words from "./design-options.en.json" with { type: "json" };
@@ -16,25 +16,30 @@ export async function openBlindRound(given: RoundGiven): Promise<OpenedRound> {
   const draws = new Map<string, DrawnAnswer>();
   const events = openBlindEvents({ plan, file, tell });
 
-  function prepared(before: DesignAnswer | null): DrawnAnswer {
-    const obstacle = before && obstacleIn(plan, before);
+  async function prepared(before: DesignAnswer | null): Promise<DrawnAnswer> {
+    const fingerprint = await fingerprintOf(plan, shows);
+    const obstacle = before && obstacleIn(fingerprint, before);
     if (obstacle) {
       const all = `This round cannot be shown. ${obstacle} Give the round another id. The answer: ${file}`;
       throw Object.assign(new Refusal(all), { exitCode: 2 });
     }
-    return withDraw(plan, before);
+    return withDraw(plan, fingerprint, before);
+  }
+  function remember(answer: DesignAnswer | null): DrawnAnswer {
+    const drawn = answer as DrawnAnswer;
+    draws.set(drawn.drawId, drawn);
+    return drawn;
   }
   const answers = keepAnswers({
     folder,
     round: plan.id,
     ...(plan.isPractice && { everyOpeningStartsWith: null }),
     prepared,
-    checked: refuseLateChoice,
-    saved: events.hear,
+    checked: (answer) => refuseLateChoice(answer, draws.get(answer.drawId ?? "")),
+    saved: (answer) => events.hear(remember(answer)),
   });
   function begin(answer: DesignAnswer | null): DrawnAnswer {
-    const drawn = withDraw(plan, answer);
-    draws.set(drawn.drawId, drawn);
+    const drawn = remember(answer);
     events.begin(drawn);
     return drawn;
   }
@@ -61,9 +66,15 @@ export async function openBlindRound(given: RoundGiven): Promise<OpenedRound> {
       };
     },
     async save(sent): Promise<BlindReceipt> {
-      const { visit, drawId, knows, answer: said } = Object(sent);
+      const { visit, round, drawId, knows, answer: said } = Object(sent);
+      if (!isFromPage(drawId, said)) {
+        throw new Refusal(words.noAnswer);
+      }
+      if (round !== plan.id) {
+        throw new Refusal(words.anotherRound);
+      }
       const drawn = draws.get(drawId);
-      if (!drawn) {
+      if (drawn?.fingerprint !== (await fingerprintOf(plan, shows))) {
         await answers.noteRefused({ drawId, sent: said });
         throw new Refusal(words.drawnAnew, drawnAnew);
       }

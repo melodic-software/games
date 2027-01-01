@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync, rmSync } from "node:fs";
+import { existsSync, readFileSync, renameSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 
@@ -9,8 +9,14 @@ import { answerTo } from "../core/answer.ts";
 import type { BlindOpening, LetterPreference } from "../core/blind-round.ts";
 import type { DesignAnswer } from "../core/generated/design-answer.ts";
 import { openBlind, post, sendBlind } from "./fixtures/fake-page.ts";
-import { blindRound, hiddenWords, manyOptions, smallRound } from "./fixtures/small-round.ts";
-import { openPracticeRound } from "./fixtures/temporary-round.ts";
+import {
+  blindRound,
+  hiddenWords,
+  manyOptions,
+  smallRound,
+  variedRound,
+} from "./fixtures/small-round.ts";
+import { openPracticeRound, type PracticeRound } from "./fixtures/temporary-round.ts";
 
 const tie: LetterPreference = { says: "no-difference" };
 const prefer = (letter: string): LetterPreference => ({ says: "prefers", letter });
@@ -18,7 +24,7 @@ const schema = JSON.parse(
   readFileSync(join(import.meta.dirname, "../schemas/design-answer.schema.json"), "utf8"),
 );
 
-function pageOf(home: string, { visit, drawId, answer }: BlindOpening) {
+function pageOf(home: string, { visit, drawId, plan, answer }: BlindOpening) {
   const knows = [answer.changedAt];
   let now = answer;
   return async (different: object, ...preferences: readonly (LetterPreference | null)[]) => {
@@ -27,7 +33,7 @@ function pageOf(home: string, { visit, drawId, answer }: BlindOpening) {
       preference: preferences[index] ?? one.preference,
     }));
     const next = { ...now, replies, ...different, changedAt: now.changedAt + 1 };
-    const response = await sendBlind(home, { visit, drawId, knows, answer: next });
+    const response = await sendBlind(home, { visit, round: plan.id, drawId, knows, answer: next });
     if (response.ok) {
       now = next;
       knows.push(next.changedAt);
@@ -396,4 +402,100 @@ test("A round with names lost what was said while it was blind.", async () => {
   await pageOf(home, await openBlind(home))({}, tie);
   const kept = round.answer() ?? null;
   assert.deepEqual(answerTo(smallRound(), "owner", kept).comparisons, kept?.comparisons);
+});
+
+function swapPictures({ folder }: PracticeRound): void {
+  const [one, other, aside] = ["thundercloud.png", "gingerbread.png", "aside"].map((name) =>
+    join(folder, "pictures", name),
+  ) as [string, string, string];
+  renameSync(one, aside);
+  renameSync(other, one);
+  renameSync(aside, other);
+}
+
+test("Pictures were swapped after an answer, and the result named the wrong option.", async () => {
+  const round = openPracticeRound(blindRound());
+  const home = await round.start();
+  await pageOf(home, await openBlind(home))({}, prefer("A"));
+  const kept = round.answer();
+  await round.stop();
+  swapPictures(round);
+  await assert.rejects(round.start(), /changed after that\. Give the round another id/);
+  assert.deepEqual(round.answer(), kept);
+  swapPictures(round);
+  await round.start();
+  assert.deepEqual((await openBlind(home)).answer.replies[0]?.preference, prefer("A"));
+});
+
+test("Pictures were swapped while the page was open, and its choice was taken.", async () => {
+  const round = openPracticeRound(blindRound());
+  const home = await round.start();
+  const old = await openBlind(home);
+  swapPictures(round);
+  assert.equal((await pageOf(home, old)({}, prefer("A"))).status, 410);
+  const fresh = await openBlind(home);
+  assert.notEqual(fresh.drawId, old.drawId);
+  const say = pageOf(home, fresh);
+  assert.equal((await say({}, prefer("A"))).status, 200);
+  swapPictures(round);
+  assert.equal((await say({}, prefer("B"))).status, 410);
+  assert.match(await (await post(`${home}opening`, {})).text(), /Give the round another id/);
+});
+
+test("What no page of this round sent was told of new letters, and was written down.", async () => {
+  const round = openPracticeRound(blindRound());
+  const home = await round.start();
+  const { visit, drawId, answer } = await openBlind(home);
+  const before = round.history().length;
+  const unknown = { visit, drawId: "unknown", knows: [0], answer };
+  for (const [sent, reason] of [
+    [{}, /no answer to a round/],
+    [{ ...unknown, round: "blind-1", drawId: 7 }, /no answer to a round/],
+    [{ ...unknown, round: "blind-1", answer: "B" }, /no answer to a round/],
+    [{ ...unknown, round: "blind-2" }, /belongs to another round/],
+    [{ ...unknown, drawId, round: "blind-2" }, /belongs to another round/],
+  ] as const) {
+    const response = await post(`${home}answer`, sent);
+    assert.equal(response.status, 400);
+    assert.match(await response.text(), reason);
+  }
+  assert.equal(round.history().length, before);
+});
+
+test("After the end a choice could change once the file of the answer was gone.", async () => {
+  const round = openPracticeRound(blindRound());
+  const home = await round.start();
+  const say = pageOf(home, await openBlind(home));
+  await say({ isFinished: true }, prefer("A"), tie);
+  const kept = round.answer();
+  rmSync(round.answerFile);
+  assert.equal((await say({}, prefer("B"))).status, 403);
+  assert.equal(existsSync(round.answerFile), false);
+  assert.equal((await say({ words: "Said later." })).status, 200);
+  assert.deepEqual(round.answer()?.comparisons, kept?.comparisons);
+});
+
+test("A new title of the round never reached the kept answer.", async () => {
+  const round = openPracticeRound(blindRound());
+  const home = await round.start();
+  await pageOf(home, await openBlind(home))({}, prefer("A"));
+  await round.stop();
+  const kept = round.answer();
+  round.change(blindRound({ title: "Frog Hop, the second round" }));
+  await round.start();
+  assert.deepEqual(round.answer(), { ...kept, title: "Frog Hop, the second round" });
+});
+
+test("A film or a sound told its date, or a browser could not jump in it.", async () => {
+  const round = openPracticeRound(variedRound());
+  const home = await round.start();
+  const opening = await openBlind(home);
+  const address = addressesIn(opening).at(-1) ?? "";
+  const part = await fetch(new URL(address, home), { headers: { range: "bytes=2-5" } });
+  assert.deepEqual([part.status, (await part.arrayBuffer()).byteLength], [206, 4]);
+  const headers = [...part.headers.keys()];
+  assert.deepEqual(
+    headers.filter((name) => /etag|modified|disposition/.test(name)),
+    [],
+  );
 });

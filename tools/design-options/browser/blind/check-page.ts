@@ -25,9 +25,6 @@ export function openCheckPage({ plan, session, goToQuestion, finish }: Given) {
   );
   return {
     node,
-    wait(): void {
-      node.inert = true;
-    },
     show(): void {
       rows.replaceChildren(
         ...plan.questions.map((question) =>

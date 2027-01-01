@@ -5,7 +5,6 @@ import type { Opening } from "../core/plan.ts";
 import { openAnswerSaving } from "./answer/save-answer.ts";
 import { post, refuseTrouble, type Trouble } from "./answer/send-answers.ts";
 import { openBlindRound } from "./blind/blind-round.ts";
-import { withMediaInside } from "./blind/media-inside.ts";
 import { openRound } from "./open-round.ts";
 import { openTroubleLine } from "./save-error-banner.ts";
 import { word } from "./strings.ts";
@@ -35,8 +34,7 @@ async function open(): Promise<void> {
   if ("isBlind" in opening) {
     const tell = (problem: Trouble | undefined): void =>
       trouble.show(problem, { isPractice, isBlind: true });
-    const plan = await withMediaInside(opening.plan);
-    await openBlindRound({ screen, opening: { ...opening, plan }, trouble: trouble.node, tell });
+    await openBlindRound({ screen, opening, trouble: trouble.node, tell });
     return;
   }
   const saver = await openAnswerSaving(opening, (problem) => trouble.show(problem, { isPractice }));

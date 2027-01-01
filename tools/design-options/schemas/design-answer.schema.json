@@ -35,6 +35,10 @@
       "type": "string",
       "description": "Only in a blind round: names the order that was drawn. What a page with another order sent is only in the history."
     },
+    "fingerprint": {
+      "type": "string",
+      "description": "Only in a blind round: a SHA-256 digest of all that was compared, which is the questions, their options and the content of their files. If it changes after something was answered, the round needs another id."
+    },
     "comparisons": {
       "type": "array",
       "items": { "$ref": "#/$defs/comparison" },

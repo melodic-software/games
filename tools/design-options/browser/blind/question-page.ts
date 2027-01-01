@@ -105,7 +105,12 @@ export function openQuestionPage({ prefer, write, lookCloser, showMoment, next }
             ),
           ];
     const seen = make("div", { class: "blind-seen" }, ...look, shown && make("small", {}, shown));
-    const tile = make("section", { class: "blind-tile" }, seen, key);
+    const tile = make(
+      "div",
+      { class: "blind-tile", role: "group", "aria-label": letter },
+      seen,
+      key,
+    );
     return { letter, tile, key };
   }
   function hang(question: PlannedQuestion, moment: string | undefined): void {

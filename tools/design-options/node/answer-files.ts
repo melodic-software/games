@@ -15,8 +15,8 @@ interface Given {
   readonly folder: string;
   readonly round: string;
   readonly everyOpeningStartsWith?: DesignAnswer | null;
-  readonly prepared?: (before: DesignAnswer | null) => DesignAnswer;
-  readonly checked?: (answer: DesignAnswer, before: DesignAnswer | null) => void;
+  readonly prepared?: (before: DesignAnswer | null) => Promise<DesignAnswer>;
+  readonly checked?: (answer: DesignAnswer) => void;
   readonly opened?: (answer: DesignAnswer | null) => void;
   readonly saved?: (answer: DesignAnswer) => void;
 }
@@ -89,7 +89,7 @@ export function keepAnswers({
 
   async function prepare(): Promise<DesignAnswer | null> {
     const before = await read();
-    const answer = prepared?.(before) ?? before;
+    const answer = (await prepared?.(before)) ?? before;
     if (answer && answer !== before) {
       await write(answer);
     }
@@ -123,7 +123,7 @@ export function keepAnswers({
           await note({ refused: true, answer });
           throw new Refusal(words.openedElsewhere, takenOver);
         }
-        checked?.(answer, before);
+        checked?.(answer);
         await write(answer);
         visit = Math.max(visit, from);
         saved?.(answer);

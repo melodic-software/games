@@ -49,9 +49,14 @@ export async function openBlindRound({ screen, opening, trouble, tell }: Given):
   const { questions } = plan;
   const { visit, drawId } = opening;
   const sending = openSending<BlindAnswer>({
-    opening: { visit, drawId },
+    opening: { visit, drawId, round: plan.id },
     start: opening.answer,
-    tell,
+    tell(problem) {
+      if (problem && problem.kind !== "unreachable") {
+        stop();
+      }
+      tell(problem);
+    },
     async arrived(_answer, response) {
       const { reveal }: BlindReceipt = await response.json();
       if (reveal) {
@@ -68,6 +73,8 @@ export async function openBlindRound({ screen, opening, trouble, tell }: Given):
   const at = openWhereabouts(places);
   let view: BlindView = "start";
   let isRevealed = false;
+  let isStopped = false;
+  let leftAt = 0;
 
   const before = wordsBefore(plan);
   const beginKey = cap({ words: word("overview.begin"), shortcut: word("key.enter") }, goOn, "go");
@@ -156,7 +163,10 @@ export async function openBlindRound({ screen, opening, trouble, tell }: Given):
       check.show();
     }
   }
-  function show(next: BlindView): void {
+  function show(next: BlindView, top = 0): void {
+    if (view === "question") {
+      leftAt = asked.node.scrollTop;
+    }
     view = next;
     page.dataset["view"] = view;
     for (const [name, node] of Object.entries(pages)) {
@@ -169,7 +179,7 @@ export async function openBlindRound({ screen, opening, trouble, tell }: Given):
       closer.wall.silence();
     }
     draw();
-    pages[view]?.scrollTo(0, 0);
+    pages[view]?.scrollTo(0, top);
     pages[view]?.focus({ preventScroll: true });
   }
   function goToQuestion(question: string): void {
@@ -210,14 +220,21 @@ export async function openBlindRound({ screen, opening, trouble, tell }: Given):
     }
   }
   function goBack(): void {
-    show("question");
+    show("question", leftAt);
+  }
+  function stop(): void {
+    isStopped = true;
+    asked.sounds.silence();
+    closer.wall.silence();
+    for (const node of [steps.node, ...Object.values(pages)]) {
+      node.inert = true;
+    }
   }
   function finish(): void {
     if (session.now.isFinished) {
       return;
     }
-    steps.node.inert = true;
-    check.wait();
+    stop();
     session.finish();
   }
   function showReveal(reveal: Reveal): void {
@@ -240,7 +257,6 @@ export async function openBlindRound({ screen, opening, trouble, tell }: Given):
     ending.node.focus({ preventScroll: true });
   }
 
-  const isWaiting = (): boolean => session.now.isFinished && !isRevealed;
   const actions = blindKeys(
     plan,
     {
@@ -251,12 +267,12 @@ export async function openBlindRound({ screen, opening, trouble, tell }: Given):
       stepQuestion: (by) => goToQuestion(places.questionBeside(at.place, by)),
       stepOption,
       changeMoment,
-      toggleCloser: () => show(view === "closer" ? "question" : "closer"),
+      toggleCloser: () => (view === "closer" ? goBack() : show("closer")),
       goBack,
       showStart: () => show("start"),
       help: () => help.open(),
     },
-    () => (isWaiting() ? "reveal" : view),
+    () => (isStopped ? "reveal" : view),
   );
   const help = keyHelp({ actions, comfort: screen.comfort });
   followLight(screen);

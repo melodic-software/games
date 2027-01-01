@@ -33,6 +33,7 @@ export interface BlindOpening {
 }
 export interface BlindSent {
   readonly visit: number;
+  readonly round: string;
   readonly drawId: string;
   readonly knows: readonly number[];
   readonly answer: BlindAnswer;

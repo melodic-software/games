@@ -116,7 +116,7 @@
   "trouble.notSaved": "Not saved yet. {$reason}",
   "trouble.takenOver": "This page is open in a newer window. What you say here is kept in this browser, but not saved.",
   "trouble.takenOver.blind": "This page is open in a newer window. What you choose here is not saved.",
-  "trouble.drawnAnew": "The letters were given out anew after this page was opened. What you choose here does not count.",
+  "trouble.drawnAnew": "The letters were given out anew, or a file was changed, after this page was opened. What you choose here does not count.",
   "trouble.goOnHere": "Go on here",
   "trouble.takenOver.practice": "This page is open in a newer window. In practice, what you say here is lost.",
   "trouble.goOnHere.practice": "Practice anew here",
