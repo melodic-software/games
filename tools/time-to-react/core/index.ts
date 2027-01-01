@@ -63,6 +63,24 @@ function outcomeOf<State, Input>(
   return "avoided";
 }
 
+function outcomeAgainstControl<State, Input>(
+  simulation: Simulation<State, Input>,
+  hazard: Hazard<State, Input>,
+  seed: number,
+  { reactionTicks, maxTicks }: Settings,
+): Outcome {
+  const outcome = outcomeOf(simulation, hazard, seed, { reactionTicks, maxTicks });
+  if (outcome !== "avoided") {
+    return outcome;
+  }
+  const withoutResponse = { reactionTicks: Number.POSITIVE_INFINITY, maxTicks };
+  const control = outcomeOf(simulation, hazard, seed, withoutResponse);
+  if (control === "avoided") {
+    return "avoidedWithoutResponse";
+  }
+  return control === "tooLate" ? "avoided" : control;
+}
+
 function verdictOn(seeds: Result["seeds"], trials: number): Result["verdict"] {
   if (seeds.tooLate.length > 0) {
     return "fail";
@@ -75,7 +93,6 @@ export function checkTimeToReact<State, Input>(
   hazard: Hazard<State, Input>,
   settings: Settings,
 ): Result {
-  const { maxTicks } = settings;
   const seeds: Record<Outcome, number[]> = {
     avoided: [],
     tooLate: [],
@@ -83,12 +100,8 @@ export function checkTimeToReact<State, Input>(
     avoidedWithoutResponse: [],
     unresolved: [],
   };
-  const withoutResponse = { reactionTicks: Number.POSITIVE_INFINITY, maxTicks };
   for (const seed of settings.seeds) {
-    const outcome = outcomeOf(simulation, hazard, seed, settings);
-    const isHarmless =
-      outcome === "avoided" && outcomeOf(simulation, hazard, seed, withoutResponse) === "avoided";
-    seeds[isHarmless ? "avoidedWithoutResponse" : outcome].push(seed);
+    seeds[outcomeAgainstControl(simulation, hazard, seed, settings)].push(seed);
   }
   return { verdict: verdictOn(seeds, settings.seeds.length), seeds };
 }

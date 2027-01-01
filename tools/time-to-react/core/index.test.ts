@@ -141,3 +141,15 @@ test("a run that is cut off before the door shuts is no proof of a late chime", 
     seeds: seedsOf({ unresolved: [1] }),
   });
 });
+
+test("an answer proves nothing when the run ends before the door would have shut without it", () => {
+  const lift = liftWith(() => 30);
+  const { chimesAt, shutsAt } = lift.start(1);
+  const outcomesWith = (maxTicks: number) =>
+    checkTimeToReact(lift, closingDoor, { ...settings, seeds: [1], maxTicks });
+  assert.deepEqual(outcomesWith(chimesAt + 20), {
+    verdict: "inconclusive",
+    seeds: seedsOf({ unresolved: [1] }),
+  });
+  assert.equal(outcomesWith(shutsAt).verdict, "pass");
+});
