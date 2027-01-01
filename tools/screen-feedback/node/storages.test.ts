@@ -153,9 +153,10 @@ function failingAt(database: Storage, fails: (name: keyof Storage) => boolean): 
 test("a file that does not fit leaves the words in the store, and nothing is sent twice", async () => {
   const open = inBrowser();
   using database = await open();
+  const told: string[] = [];
   const storage = withFallback(
     failingAt(database, (name) => name === "keepFile"),
-    () => undefined,
+    (what) => told.push(what),
   );
   const { person } = await openWithOneTab(storage);
   await person.keepFile({ id: id(11), name: "a.txt", content: piecesOf("One") });
@@ -164,7 +165,7 @@ test("a file that does not fit leaves the words in the store, and nothing is sen
   assert.equal(Buffer.from((await person.readFile(id(11))) ?? []).toString(), "One");
   using again = await open();
   const { events, unsent } = await again.load();
-  assert.deepEqual([events.length, unsent], [1, []]);
+  assert.deepEqual([events.length, unsent, told], [1, [], ["file"]]);
 });
 
 test("a comment stays in a store that fails until it has arrived, and not longer", async () => {

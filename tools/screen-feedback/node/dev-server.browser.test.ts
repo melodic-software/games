@@ -3,8 +3,10 @@ import { readFileSync } from "node:fs";
 import { suite, test } from "node:test";
 import { setTimeout as sleep } from "node:timers/promises";
 
+import type { Page, WebSocketRoute } from "playwright-core";
+
 import { textOf } from "../core/text.ts";
-import type { Asked } from "../core/wire.ts";
+import type { Asked, FromDocument, ToDocument } from "../core/wire.ts";
 import { kinds, newProfile, whyNot } from "./fixtures/ordinary-browsers.ts";
 import { personAt } from "./fixtures/person.ts";
 import { seePicture } from "./fixtures/picture.ts";
@@ -18,6 +20,12 @@ import {
   pointOn,
 } from "./fixtures/work-on-page.ts";
 
+type Pass = (asked: Asked, pass: () => void, page: WebSocketRoute) => void;
+const watchMessages = (page: Page, act: Pass): Promise<void> =>
+  page.routeWebSocket(/session/, (ofPage) => {
+    const ofSession = ofPage.connectToServer();
+    ofPage.onMessage((text) => act(JSON.parse(String(text)), () => ofSession.send(text), ofPage));
+  });
 const timeForTwoTries = 2500;
 const morePagesThanConnections = 8;
 
@@ -132,18 +140,18 @@ for (const kind of kinds) {
       await using cleanUp = new AsyncDisposableStack();
       const page = await (await newProfile(kind, cleanUp)).newPage();
       const { url } = await serveWithTool(cleanUp);
+      let isCut = false;
+      await watchMessages(page, (_asked, pass, ofPage) => (isCut ? void ofPage.close() : pass()));
       await page.goto(`${url}page`);
       const person = await personAt(page);
       await pointAt(page, person, "#save");
       await person.write("Too");
       await valueAtLast(() => asksBeforeItCloses(page), false);
-      await page.route(/session/, (route, request) =>
-        request.method() === "POST" ? route.abort() : route.continue(),
-      );
+      isCut = true;
       await person.write(" small");
       await person.sees("Not saved yet");
       assert.equal(await asksBeforeItCloses(page), true);
-      await page.unroute(/session/);
+      isCut = false;
       assert.equal(await valueAtLast(() => asksBeforeItCloses(page), false), false);
     });
 
@@ -224,6 +232,10 @@ for (const kind of kinds) {
       await using cleanUp = new AsyncDisposableStack();
       const page = await (await newProfile(kind, cleanUp)).newPage();
       const { url } = await serveWithTool(cleanUp);
+      let isSlow = false;
+      await watchMessages(page, (_asked, pass) => {
+        void (isSlow ? sleep(500).then(pass) : pass());
+      });
       await page.goto(`${url}page`);
       const person = await personAt(page);
       await person.seesKey("Point");
@@ -231,10 +243,7 @@ for (const kind of kinds) {
       await save.evaluate((key) =>
         key.addEventListener("click", () => key.setAttribute("data-pressed", "")),
       );
-      await page.route(/session/, async (route) => {
-        await sleep(500);
-        await route.continue();
-      });
+      isSlow = true;
       const { x, y } = (await save.boundingBox()) ?? assert.fail("It is not shown.");
       await person.press("Point");
       await page.mouse.click(x + 5, y + 5);
@@ -246,16 +255,20 @@ for (const kind of kinds) {
       await using cleanUp = new AsyncDisposableStack();
       const page = await (await newProfile(kind, cleanUp)).newPage();
       const { url, ask } = await serveWithTool(cleanUp);
+      const isTooMuch = (asked: Asked): boolean =>
+        asked.type === "keep" && textOf(asked.edit.item) === "Far too many words";
+      await watchMessages(page, (asked, pass, ofPage) => {
+        if (isTooMuch(asked)) {
+          const { request } = asked as FromDocument;
+          const told: ToDocument = { type: "outcome", request, outcome: { isDone: false } };
+          ofPage.send(JSON.stringify(told));
+        } else {
+          pass();
+        }
+      });
       await page.goto(`${url}page`);
       const person = await personAt(page);
       await pointAt(page, person, "#save");
-      const isTooMuch = (asked: Asked | undefined): boolean =>
-        asked?.type === "keep" && textOf(asked.edit.item) === "Far too many words";
-      await page.route(/session/, (route, request) =>
-        isTooMuch(JSON.parse(request.postData() ?? "{}"))
-          ? route.fulfill({ status: 413 })
-          : route.continue(),
-      );
       await page.keyboard.insertText("Far too many words");
       await person.sees("Not kept");
       await page.keyboard.press("Control+A");

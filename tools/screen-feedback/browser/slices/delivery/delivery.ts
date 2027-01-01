@@ -30,6 +30,7 @@ export function delivery({ notice, destination }: Given) {
   let now: Deliveries = { isSending: false, refused: [], incomplete: [] };
   const warn = warnOfLoss();
   let isKept = true;
+  let areFilesKept = true;
   let hasArrived = false;
   let drafts: Drafts | undefined;
   let view: View | undefined;
@@ -99,13 +100,18 @@ export function delivery({ notice, destination }: Given) {
         return [notice, aboutKeeping() || aboutPictures()];
     }
   }
-  const aboutKeeping = (): string => (isKept ? "" : word("delivery.notKept"));
+  const isAnythingHere = (): boolean =>
+    view !== undefined && (view.unsent.length > 0 || waitingBatches(view.state).length > 0);
+  function aboutKeeping(): string {
+    if (!isKept) {
+      return word("delivery.notKept");
+    }
+    return !areFilesKept && isAnythingHere() ? word("delivery.fileNotKept") : "";
+  }
   const aboutPictures = (): string =>
     view?.settings.now.screenshots === "auto" ? word("delivery.picture") : "";
-  function isAtRisk(): boolean {
-    const isUnsent = view && (view.unsent.length > 0 || waitingBatches(view.state).length > 0);
-    return drafts?.areAtRisk() === true || (!isKept && isUnsent === true);
-  }
+  const isAtRisk = (): boolean =>
+    drafts?.areAtRisk() === true || (!(isKept && areFilesKept) && isAnythingHere());
   function draw(): void {
     warn(isAtRisk());
     const shown = shownNow();
@@ -128,8 +134,9 @@ export function delivery({ notice, destination }: Given) {
       now = next;
       draw();
     },
-    keepsNothing(): void {
-      isKept = false;
+    tellNotKept(what: "anything" | "file"): void {
+      areFilesKept = false;
+      isKept &&= what === "file";
       draw();
     },
     slice:
