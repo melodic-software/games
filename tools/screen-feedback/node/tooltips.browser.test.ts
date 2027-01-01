@@ -3,7 +3,7 @@ import { test } from "node:test";
 
 import { openLoop } from "./fixtures/loop.ts";
 import { type Person, personAt } from "./fixtures/person.ts";
-import { inBrowser, middle, useTool } from "./fixtures/stage.ts";
+import { cards, comment, inBrowser, middle, stageWith, useTool } from "./fixtures/stage.ts";
 import { valueAtLast } from "./fixtures/value-at-last.ts";
 
 const unexplained = (person: Person): Promise<string[]> =>
@@ -106,6 +106,20 @@ test("while a person writes, no help stands over the page", inBrowser, async () 
   await person.sees("Add");
   await page.waitForTimeout(600);
   assert.equal(await helpOverPage(), undefined, "after a reload");
+});
+
+test("what is sent says that the agent has not read it yet", inBrowser, async () => {
+  await using cleanUp = new AsyncDisposableStack();
+  const { page, person, ask } = await stageWith(cleanUp, cards);
+  const tooltip = (): Promise<string | undefined> =>
+    person.look((root) => root.querySelector<HTMLElement>(".presence")?.title);
+  await comment(page, person, "#north");
+  await person.press("Send all");
+  const sent = "Comments: Sent\nThe agent has not read it yet.";
+  assert.equal(await valueAtLast(tooltip, sent), sent);
+  const [{ id }] = (await ask({ word: "listen" })).batches;
+  await ask({ word: "ack", batch: id });
+  assert.equal(await valueAtLast(tooltip, "Comments: Read"), "Comments: Read");
 });
 
 test("every control of every window says what it does", inBrowser, async () => {

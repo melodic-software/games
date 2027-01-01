@@ -3,7 +3,14 @@ import { suite, test } from "node:test";
 
 import { asked, atRow, attribute, commentOnRow, request, responsesTo } from "./fixtures/asked.ts";
 import { inBrowser, stageAt } from "./fixtures/callouts.ts";
+import type { Person } from "./fixtures/person.ts";
 import { valueAtLast } from "./fixtures/value-at-last.ts";
+
+const receipt = (person: Person): Promise<(string | null | undefined)[]> =>
+  person.look((root) => {
+    const line = root.querySelector<HTMLElement>(".request-about");
+    return [line?.textContent, line?.title];
+  });
 
 suite("answers to a request", { concurrency: 4 }, () => {
   test(
@@ -23,6 +30,7 @@ suite("answers to a request", { concurrency: 4 }, () => {
       assert.equal(await attribute(page, "data-control-look"), "now");
       await person.press("Send");
       await person.sees("Sent. Thank you.");
+      assert.deepEqual(await receipt(person), ["", ""], "nobody has read it yet");
       assert.deepEqual(await responsesTo(stage), [
         {
           request: "start-screen-2",
@@ -30,7 +38,8 @@ suite("answers to a request", { concurrency: 4 }, () => {
           answers: [{ question: "sign-off", answer: "approve" }],
         },
       ]);
-      await person.sees("What you sent: Read. The agent has it.");
+      const read = ["Read", "The agent has read it."];
+      assert.deepEqual(await valueAtLast(() => receipt(person), read), read);
     },
   );
 

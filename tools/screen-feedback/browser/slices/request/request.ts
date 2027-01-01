@@ -524,6 +524,7 @@ export const request: PanelSlice<Calls> = (desk: Desk<Calls>) => {
       more.replaceChildren(lineList(lines(asked)));
       say(about, aboutSent(asked));
     }
+    about.title = phase === "sent" && hasReplies && isRead(asked) ? word("request.readHelp") : "";
     const canGoOn = missingNow() === undefined;
     nextKey.classList.toggle("go", canGoOn);
     sendKey.classList.toggle("go", canGoOn);
@@ -537,7 +538,7 @@ export const request: PanelSlice<Calls> = (desk: Desk<Calls>) => {
     if (!hasReplies) {
       return word("request.forMakers");
     }
-    return word(isRead(now) ? "request.read" : "request.onItsWay");
+    return isRead(now) ? word("request.read") : "";
   }
   const isRead = ({ now }: Asked): boolean => {
     const messages = (view && threadOf(view, now.request.id)?.messages) ?? [];
