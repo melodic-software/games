@@ -115,3 +115,8 @@ for (const kind of kinds) {
     });
   });
 }
+
+await import("./every-setting.browser.test.ts");
+await import("./themes.browser.test.ts");
+await import("./themes-compare.browser.test.ts");
+await import("./themes-off-path.browser.test.ts");
