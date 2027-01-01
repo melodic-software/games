@@ -36,12 +36,12 @@ export function openHosted({ intake: given, files, ...tag }: Tag, { url, ...wish
       ...wish,
       storageName,
       loadCamera: cameraAt(new URL(PICTURE, url).href),
-      async fromAuthor() {
+      async fromAuthor(offered) {
         if (Object.keys(files).length === 0) {
           return {};
         }
         const reader: Reader = await import(new URL(FILES, url).href);
-        return reader.readFiles(files);
+        return reader.readFiles(files, offered);
       },
     },
   );

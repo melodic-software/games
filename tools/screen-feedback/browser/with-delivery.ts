@@ -1,3 +1,5 @@
+import type { Offered } from "../core/check-request.ts";
+import type { Sharing } from "../core/contracts.ts";
 import { type Delivery, openDeliveries, patienceMilliseconds } from "../core/deliver.ts";
 import { limits } from "../core/limits.ts";
 import { memoryStorage } from "../core/memory-storage.ts";
@@ -19,7 +21,7 @@ import { withFallback } from "./storage/with-fallback.ts";
 import { word } from "./strings.ts";
 import { urlHere } from "./surface/describe.ts";
 import type { WasPassword } from "./surface/private.ts";
-import { toolsIn } from "./tools-in.ts";
+import { toolNamesIn, toolsIn } from "./tools-in.ts";
 
 export type ReadFile = (id: string) => Promise<Uint8Array | undefined>;
 export interface Destination {
@@ -35,7 +37,7 @@ interface Around extends Pick<Ways, "shown" | "opening" | "isUnfolded"> {
   readonly wasPassword: WasPassword;
   readonly isPointing: boolean;
   readonly isAsked: boolean;
-  fromAuthor(): Promise<FromAuthor>;
+  fromAuthor(offered: Offered): Promise<FromAuthor>;
 }
 
 const ownPictures = pictureLimits.most - 1;
@@ -60,18 +62,19 @@ export function openWithDelivery(given: Destination, around: Around): void {
   const opened = storing.then((storage) =>
     openSession(storage, settings, { itemsInBatch: 1, keepsFiles: "until-taken" }),
   );
-  void Promise.all([opened, around.fromAuthor()])
-    .then(([{ agent }, given]) => showFromAuthor(agent, urlHere(), given))
-    .catch(reportError);
+  const { locks } = navigator as { readonly locks?: LockManager };
+  const inOneTab = async <Result>(
+    what: string,
+    sharing: Sharing | undefined,
+    act: () => Promise<Result>,
+  ): Promise<Result> => (sharing && locks ? locks.request(`${storageName} ${what}`, act) : act());
   const delivering = Promise.all([storing, opened]).then(
     ([{ sharing, readFile }, { openTab, agent }]) => {
-      const { locks } = navigator as { readonly locks?: LockManager };
       const deliveries = openDeliveries({
         agent,
         delivery: given.delivery((id) => readFile(id, limits.fileBytes)),
         onTheWay: onTheWayIn(storageName, patienceMilliseconds),
-        alone: async (act) =>
-          sharing && locks ? locks.request(`${storageName} delivery`, act) : act(),
+        alone: (act) => inOneTab("delivery", sharing, act),
         changed: shownDelivery.tell,
       });
       openTab(untilThePageEnds).open((push) => {
@@ -94,6 +97,11 @@ export function openWithDelivery(given: Destination, around: Around): void {
     shownDelivery.slice(() => void delivering.then(({ tryAgain }) => tryAgain())),
     destinationOf(destination),
   );
+  void Promise.all([storing, opened, around.fromAuthor({ tools: toolNamesIn(slices) })])
+    .then(([{ sharing }, { agent }, given]) =>
+      inOneTab("author", sharing, () => showFromAuthor(agent, urlHere(), given)),
+    )
+    .catch(reportError);
   const takePicture = pictureFrom(loadCamera, { wasPassword });
   const tab = opened.then(({ openTab }) => openTab(untilThePageEnds));
   if (isPointing) {
