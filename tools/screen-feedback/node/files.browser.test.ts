@@ -221,6 +221,32 @@ test("a folder cannot come along, and the person is told", inBrowser, async () =
   await person.sees("Not kept: photos");
 });
 
+test("another window does not give a file up while it is still coming", inBrowser, async () => {
+  await using cleanUp = new AsyncDisposableStack();
+  const { open, ask, folder, site } = await openLoop(cleanUp);
+  const page = await open("/page");
+  const person = await personAt(page);
+  const [popup] = await Promise.all([
+    page.waitForEvent("popup"),
+    page.evaluate((url) => void window.open(url), `${site}/page`),
+  ]);
+  await popup.waitForSelector("[data-screen-feedback]");
+  const other = await personAt(popup);
+  await page.bringToFront();
+  const large = join(folder, "large.bin");
+  writeFileSync(large, randomBytes(limits.fileBytes));
+  await person.press("Whole page");
+  await person.write("See the file");
+  await drop(page, person, field, large);
+  await person.sees("Saving file");
+  await page.close();
+  await other.sees("Not kept yet: large.bin");
+  await other.press("Send all");
+  await other.sees("Sent · Not kept: large.bin");
+  const { missingFiles } = (await ask({ word: "comments", comment: "c1" })).comment;
+  assert.deepEqual(missingFiles, ["large.bin"]);
+});
+
 test(
   "the person is told of each file that did not come along, until they do something",
   inBrowser,
