@@ -62,6 +62,7 @@ export const settingsJourney: Journey = {
     const { enter, shortcut, screenshots } = example;
     await keeps(personFile, { enter, shortcut, screenshots });
     await person.pressByKeyboard("Settings");
+    await person.pressByKeyboard("Settings");
     await person.pressByKeyboard("Adds");
     await person.pressByKeyboard("Off");
     await keeps(personFile, { enter: "add", shortcut, screenshots, singleKeyShortcuts: false });

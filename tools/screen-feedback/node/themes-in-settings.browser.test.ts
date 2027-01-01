@@ -41,7 +41,7 @@ test("the themes stand first in the settings, and Settings closes them", inBrows
   await person.pressByKeyboard("Themes");
   await person.sees("Contrast: AA");
   const isLatched = (): Promise<string | null | undefined> =>
-    person.look((root) => root.querySelector(".opens-window")?.ariaPressed);
+    person.look((root) => root.querySelector('.opens-window[aria-label="Settings"]')?.ariaPressed);
   assert.equal(await isLatched(), "true");
   await person.press("Settings");
   await person.seesNoLonger("Contrast: AA");
