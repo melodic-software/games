@@ -167,7 +167,7 @@ suite("the room in the panel", () => {
       const ends = await person.look((root) => {
         const last = root.querySelector(".layout-row > :last-child");
         const body = last?.closest(".settings-body");
-        if (!body) {
+        if (!last || !body) {
           throw new Error("The settings are not open.");
         }
         const edge = body.getBoundingClientRect().left + body.clientWidth;
