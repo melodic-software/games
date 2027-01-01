@@ -52,7 +52,7 @@ suite("a request that ends before its answers are sent", { concurrency: 4 }, () 
     await person.write("Both of them");
     await ask({ word: "request", request: request("choose", { id: "cards-2", title: "Again" }) });
     await person.sees(`A newer request has taken the place of "${title}".`);
-    await person.write("2");
+    await stage.page.keyboard.type("2");
     await person.sees('"Both of them"');
     const chosen = await person.look((root) => root.querySelectorAll(".request :checked").length);
     assert.equal(chosen, 0, "what was typed for the old request chooses nothing in the new one");

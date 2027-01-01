@@ -246,6 +246,13 @@ export async function personAt(page: Page, looksAt: Page | Frame = page): Promis
     }, name);
   }
 
+  const fieldHears = (): Promise<void> =>
+    settles(
+      "A field that hears the keys",
+      ({ root }) => root.activeElement?.matches("textarea, input") === true,
+      undefined,
+    );
+
   const person: Person = {
     look: async <Result>(find: (root: ShadowRoot) => Result) =>
       (await call(`function () { return (${find.toString()})(this); }`)) as Result,
@@ -305,11 +312,7 @@ export async function personAt(page: Page, looksAt: Page | Frame = page): Promis
       await page.mouse.move(x, y);
       await page.mouse.click(x, y);
       await person.sees("Add");
-      await settles(
-        "A field that hears the keys",
-        ({ root }) => root.activeElement?.matches("textarea") === true,
-        undefined,
-      );
+      await fieldHears();
     },
     hears: () =>
       person.look((root) =>
@@ -317,7 +320,10 @@ export async function personAt(page: Page, looksAt: Page | Frame = page): Promis
           .map(({ textContent }) => textContent)
           .filter(Boolean),
       ),
-    write: (words) => page.keyboard.type(words),
+    async write(words) {
+      await fieldHears();
+      await page.keyboard.type(words);
+    },
     words: (field) => ask((tool, name) => tool.key(name).value, field),
     isEmpty: (field) =>
       settles(`${field} is empty`, (tool, name) => tool.key(name).value === "", field),
