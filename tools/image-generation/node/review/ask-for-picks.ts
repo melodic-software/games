@@ -30,7 +30,6 @@ interface Wanted {
   readonly by: string;
   readonly port: number;
   readonly lenses?: OwnLenses;
-  /** False leaves the browser alone. */
   readonly openBrowser?: boolean;
 }
 

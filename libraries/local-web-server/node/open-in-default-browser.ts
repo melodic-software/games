@@ -5,13 +5,9 @@ import words from "./local-web-server.en.json" with { type: "json" };
 import type { LocalServer } from "./serve-locally.ts";
 
 const patienceMilliseconds = 10_000;
+const livesOnAlone = { detached: true, stdio: "ignore" } as const;
 const ownAddress = /^http:\/\/(?:127\.0\.0\.1|[a-z](?:[a-z\d-]{0,61}[a-z\d])?\.localhost):\d+\/$/;
 
-/**
- * xdg-open also reaches the browser of Windows from WSL. Each gets the address without a shell.
- * Why rundll32: Microsoft documents ShellExecute, which Node cannot call without a native addon or a
- * script shell, so rundll32 stays, although its failures go unnoticed.
- */
 function openerFor(address: string): readonly [string, readonly string[]] {
   switch (process.platform) {
     case "darwin":
@@ -36,8 +32,8 @@ export async function openInDefaultBrowser(
   if (!ownAddress.test(address)) {
     throw new Error(words.notOwnAddress.replace("{address}", address));
   }
-  // Why: node's test runner sets NODE_TEST_WORKER_ID for test files, so no test can forget to say no.
-  if (!isWanted || process.env["CI"] || process.env["NODE_TEST_WORKER_ID"]) {
+  const { CI: isInCi, NODE_TEST_WORKER_ID: isInTest } = process.env;
+  if (!isWanted || isInCi || isInTest) {
     return;
   }
   if (!(await hasOpened(address))) {
@@ -47,8 +43,7 @@ export async function openInDefaultBrowser(
 
 async function hasOpened(address: string): Promise<boolean> {
   const [program, args] = openerFor(address);
-  // Why: an opener can stay as long as the browser it started, so it gets a group of its own and is never stopped.
-  const opener = spawn(program, args, { detached: true, stdio: "ignore" });
+  const opener = spawn(program, args, livesOnAlone);
   const waiting = new AbortController();
   const impatient = setTimeout(() => waiting.abort(), patienceMilliseconds);
   try {

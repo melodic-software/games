@@ -19,7 +19,6 @@ interface Given {
   readonly rankings: string;
   readonly by: string;
   readonly port: number;
-  /** False leaves the browser alone. */
   readonly openBrowser?: boolean;
 }
 

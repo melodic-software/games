@@ -125,7 +125,6 @@ export function openPracticeRound(round: DesignRound = smallRound()) {
     answerFile,
     start,
     stop,
-    /** What the command has said beside its events. */
     said: (): string => trouble,
     events,
     answer,

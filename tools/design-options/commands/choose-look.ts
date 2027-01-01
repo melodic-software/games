@@ -22,7 +22,6 @@ interface Given {
   readonly beginWith?: DesignAnswer;
   readonly by: string;
   readonly port: number;
-  /** False leaves the browser alone. */
   readonly openBrowser?: boolean;
 }
 interface Doors {

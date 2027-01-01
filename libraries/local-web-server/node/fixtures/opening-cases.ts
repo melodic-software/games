@@ -22,8 +22,7 @@ export interface ToolWithPage {
   readonly runsInThisProcess: boolean;
 }
 
-/** For one test, sets each variable, or removes it where the value is undefined. */
-function changeEnvironment(
+function changeEnvironmentForOneTest(
   context: TestContext,
   changes: Readonly<Record<string, string | undefined>>,
 ): void {
@@ -41,7 +40,6 @@ function changeEnvironment(
   }
 }
 
-/** For one test, as far as the opener can tell, this is neither CI nor a test. */
 const forAPerson = { CI: undefined, NODE_TEST_WORKER_ID: undefined };
 
 const openers = {
@@ -51,7 +49,6 @@ const openers = {
   missing: undefined,
 };
 
-/** For one test, the only program on this computer is this stand-in for xdg-open, or none. */
 function standInOpener(context: TestContext, behavior: keyof typeof openers) {
   const folder = mkdtempSync(join(tmpdir(), "stand-in-opener-"));
   const log = join(folder, "asked.jsonl");
@@ -78,14 +75,13 @@ ${body}
 `;
     writeFileSync(join(folder, "xdg-open"), code, { mode: 0o755 });
   }
-  changeEnvironment(context, { PATH: folder });
+  changeEnvironmentForOneTest(context, { PATH: folder });
   return asked;
 }
 
-// Why: the timers of a test may be mocked, so this then waits on turns of the event loop instead.
-async function until(isSo: () => boolean, isMocked = false): Promise<void> {
+async function until(isSo: () => boolean, areTimersMocked = false): Promise<void> {
   while (!isSo()) {
-    await (isMocked ? new Promise(setImmediate) : pause(10));
+    await (areTimersMocked ? new Promise(setImmediate) : pause(10));
   }
 }
 
@@ -113,7 +109,7 @@ export function testOpeningThePage({ start, runsInThisProcess }: ToolWithPage): 
     onLinux,
     async (context) => {
       const asked = standInOpener(context, "opens");
-      changeEnvironment(context, forAPerson);
+      changeEnvironmentForOneTest(context, forAPerson);
       const { said, finish } = await start(context);
       await until(() => asked().length > 0 && addressIn(said()) !== undefined);
       await finish();
@@ -131,7 +127,7 @@ export function testOpeningThePage({ start, runsInThisProcess }: ToolWithPage): 
       onLinux,
       async (context) => {
         standInOpener(context, behavior);
-        changeEnvironment(context, forAPerson);
+        changeEnvironmentForOneTest(context, forAPerson);
         const { said, finish } = await start(context);
         await until(() => isToldByHand(said()));
         assert.ok(addressIn(said()));
@@ -142,7 +138,7 @@ export function testOpeningThePage({ start, runsInThisProcess }: ToolWithPage): 
 
   test("an opener that hangs is not waited for, and not stopped", onLinux, async (context) => {
     const asked = standInOpener(context, "hangs");
-    changeEnvironment(context, forAPerson);
+    changeEnvironmentForOneTest(context, forAPerson);
     if (runsInThisProcess) {
       context.mock.timers.enable({ apis: ["setTimeout"] });
     }
@@ -167,7 +163,7 @@ export function testOpeningThePage({ start, runsInThisProcess }: ToolWithPage): 
   ] as const) {
     test(`no window opens when ${why}`, onLinux, async (context) => {
       const asked = standInOpener(context, "opens");
-      changeEnvironment(context, environment);
+      changeEnvironmentForOneTest(context, environment);
       const { said, finish } = await start(context, openBrowser);
       await until(() => addressIn(said()) !== undefined);
       await finish();
