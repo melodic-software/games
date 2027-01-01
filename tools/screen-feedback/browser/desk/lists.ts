@@ -12,14 +12,15 @@ interface Around {
 
 export function openLists(windows: readonly PanelWindow[], { home, keepPlacement }: Around) {
   const all = windows.map((window) => {
-    const { name, node, head } = window;
+    const { name, node, head, atHead = [] } = window;
     const own = head && ownWindow({ name, node, handle: head.handle, home, keepPlacement });
     head?.keys.append(...(own?.keys ?? []));
+    const zone = home.zoneOf(name);
+    const keysOfZone = head?.keys ?? make("header", {}, zone.fold, zone.heading);
     if (!head) {
-      const zone = home.zoneOf(name);
-      zone.node.append(make("header", {}, zone.fold, zone.heading), node);
+      zone.node.append(keysOfZone, node);
     }
-    return { window, own };
+    return { window, own, keysOfZone, keys: [...atHead, ...(own ? [own.pullOut] : [])] };
   });
   let way: Way | undefined;
   let chosen = all[0]?.window.name ?? "";
@@ -41,21 +42,23 @@ export function openLists(windows: readonly PanelWindow[], { home, keepPlacement
       chosen = inside[0]?.window.name ?? "";
     }
     which.show(chosen);
-    node.hidden = way !== undefined || inside.length < 2;
+    which.node.hidden = inside.length < 2;
+    node.hidden = way !== undefined;
     for (const one of all) {
       const isInside = inside.includes(one);
       const isShown = way !== undefined || one.window.name === chosen;
       one.window.node.hidden = isInside && !isShown;
-    }
-  }
-  function seatPullOuts(): void {
-    for (const { window, own } of all) {
-      if (own && window.head) {
-        (way ? window.head.keys : node).append(own.pullOut);
+      for (const key of one.window.atHead ?? []) {
+        key.hidden = !isShown;
       }
     }
   }
-  seatPullOuts();
+  function seatKeys(): void {
+    for (const { keysOfZone, keys } of all) {
+      (way ? keysOfZone : node).append(...keys);
+    }
+  }
+  seatKeys();
   return {
     node,
     enter(): void {
@@ -65,7 +68,7 @@ export function openLists(windows: readonly PanelWindow[], { home, keepPlacement
     },
     arrange(next: Way | undefined): void {
       way = next;
-      seatPullOuts();
+      seatKeys();
       showChosen();
     },
     show(view: View): void {

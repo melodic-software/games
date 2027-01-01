@@ -1,7 +1,7 @@
 import type { Journey } from "#node/journey.ts";
 
 export const marksJourney: Journey = {
-  name: "all marks hide with one key, a new comment shows them again, and finished ones stay away",
+  name: "all marks hide with one key, a new comment shows them again, and they follow the filter",
   isSameEverywhere: true,
   async go({ page, person, place, run }) {
     const [thing, other] = [await place.thing(page), await place.other(page)];
@@ -27,10 +27,14 @@ export const marksJourney: Journey = {
     await person.write("Still too small");
     await person.shows(["2", "3"]);
 
-    await run(["set", "marks", "all"]);
+    await page.keyboard.press("Escape");
+    await person.seesNoLonger("Send now");
+    await person.press("Done");
+    await person.shows(["1"]);
+    await person.press("All");
     await person.shows(["1", "2", "3"]);
     await person.press("Show marks");
-    await person.shows(["3"]);
+    await person.shows([]);
     await person.press("Show marks");
     await person.shows(["1", "2", "3"]);
   },

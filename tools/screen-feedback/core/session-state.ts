@@ -37,6 +37,8 @@ export function shownAfter(
       return { ...shown, recent: withEvent(shown.recent, push.happened) };
     case "hidden":
       return { ...shown, hiddenComments: push.hiddenComments };
+    case "filter":
+      return { ...shown, filter: push.filter };
     case "settings":
       return { ...shown, settings: push.settings };
     case "mark":

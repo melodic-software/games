@@ -1,11 +1,11 @@
 import { type IconName, icon, make, say } from "@melodic-software/design-system";
 
-import { groupsOf, type Wanted } from "#core/comment-list.ts";
+import { groupsOf, passes, type Wanted } from "#core/comment-list.ts";
 import type { PlaceState } from "#core/contracts.ts";
 import { attachmentsOf, type NoScreenshot, snapshotsOf } from "#core/files.ts";
 import type { Comment, Reply } from "#core/generated/feedback-log.ts";
 import { newestOf, type Status, type Thread, threadIdOf } from "#core/log.ts";
-import { hasNewReply, isStep } from "#core/new-reply.ts";
+import { hasNewReply, isStep, timeOfLastReply } from "#core/new-reply.ts";
 import type { KnownComment } from "#core/query.ts";
 import { textOf } from "#core/text.ts";
 
@@ -39,13 +39,37 @@ interface Section {
   readonly rows: readonly Row[];
 }
 
-export const thread: PanelSlice<"goTo"> = ({ openThread, listed, session, drafts, hasReplies }) => {
+export const thread: PanelSlice<"filter" | "goTo" | "tellSeen"> = ({
+  openThread,
+  listed,
+  session,
+  drafts,
+  hasReplies,
+}) => {
   const list = make("ul", { class: "threads", "aria-label": word("thread.list") });
   const news = make("p", { class: "unseen", role: "status" });
   const none = make("p", { class: "none", hidden: true });
-  const find = openFind({ hasReplies }, () => last && show(last));
-  const node = make("div", { class: "thread-list" }, find.node, list, none, news);
   let last: View | undefined;
+  const find = openFind({
+    changed: () => last && show(last),
+    filter: session.filter,
+    markAllRead() {
+      const { comments, seen } = last ?? {};
+      for (const one of comments?.values() ?? []) {
+        if (seen && passes("unread", one, seen)) {
+          void session.tellSeen(one.comment.id, timeOfLastReply(one)).catch(() => undefined);
+        }
+      }
+    },
+  });
+  const node = make(
+    "div",
+    { class: "thread-list" },
+    hasReplies ? find.filters : undefined,
+    list,
+    none,
+    news,
+  );
   let shown = "";
   let heard: string | undefined;
 
@@ -67,14 +91,15 @@ export const thread: PanelSlice<"goTo"> = ({ openThread, listed, session, drafts
     });
   function show(view: View): void {
     last = view;
-    const known = [...view.comments.values()].filter(({ hasLeft }) => !hasLeft);
-    const wanted = find.wanted();
+    const known = [...view.comments.values()];
+    const opened = drafts.now()?.item;
+    const wanted = find.wanted(view, opened && threadIdOf(opened));
     const sections = sectionsOf(known, wanted, rowOf(view, drafts));
     listed(sections.flatMap(({ rows }) => rows.flatMap(({ id }) => view.comments.get(id) ?? [])));
     node.hidden = known.length === 0;
     none.hidden = sections.length > 0;
     say(none, word(wanted.search.trim() === "" ? `find.${wanted.filter}None` : "find.none"));
-    find.show();
+    find.show(view, known);
     const next = JSON.stringify(sections);
     if (next !== shown) {
       shown = next;
@@ -87,14 +112,17 @@ export const thread: PanelSlice<"goTo"> = ({ openThread, listed, session, drafts
       );
     }
   }
-  return {
-    node,
-    place: "body",
-    show(view) {
-      show(view);
-      tellNews(view);
+  return [
+    { node: find.keys, place: "header", show: () => undefined },
+    {
+      node,
+      place: "body",
+      show(view) {
+        show(view);
+        tellNews(view);
+      },
     },
-  };
+  ];
 };
 
 const sectionsOf = (

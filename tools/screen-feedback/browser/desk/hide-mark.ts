@@ -21,8 +21,7 @@ export function hideMark({ session }: Desk<"hide">) {
       others = hiddenComments.filter((id) => id !== about);
       const isHidden = others.length < hiddenComments.length;
       const targets = comments.get(about)?.comment.target ?? [];
-      const canHide =
-        settings.now.marks !== "none" && targets.some(({ id }) => places[id] === "shown");
+      const canHide = settings.now.marks && targets.some(({ id }) => places[id] === "shown");
       hide.hidden = !canHide || isHidden;
       show.hidden = !canHide || !isHidden;
     },
