@@ -1,11 +1,19 @@
 import assert from "node:assert/strict";
-import { mkdirSync } from "node:fs";
+import { appendFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 
 import type { BrowserContextOptions } from "playwright-core";
 
 import { type Driven, drivenAt } from "./fixtures/acceptance.ts";
+import {
+  type Box,
+  differenceIn,
+  faultsOfRing,
+  type Picture,
+  ringOf,
+} from "./fixtures/acceptance-pixels.ts";
+import { pictureIn } from "./fixtures/acceptance-png.ts";
 import { faultsIn } from "./fixtures/faults.ts";
 
 const folder = join(process.env.ACCEPTANCE_PICTURES ?? "/tmp/acceptance-pictures", "states");
@@ -80,6 +88,45 @@ async function leave(state: State, { page }: Driven): Promise<void> {
     await page.waitForTimeout(120);
   }
 }
+function measure(
+  { note }: Driven,
+  { name, x, y, width, height, isOff }: Control,
+  { rest, hover, pressed, focus }: Partial<Record<State, Picture>>,
+  clip: { readonly x: number; readonly y: number; readonly width: number },
+): void {
+  if (!rest || !hover || !pressed || !focus) {
+    note(`NOT MEASURED ${name}`);
+    return;
+  }
+  const scale = rest.width / clip.width;
+  const box: Box = {
+    left: x - clip.x,
+    top: y - clip.y,
+    right: x - clip.x + width,
+    bottom: y - clip.y + height,
+  };
+  const ring = ringOf(rest, focus, box, scale);
+  const changes = { hover, pressed, focus };
+  const change = Object.fromEntries(
+    Object.entries(changes).map(([state, now]) => {
+      const { count, contrast } = differenceIn(now, rest, box, scale);
+      const share = count / (width * height * scale ** 2);
+      return [state, { share: Number(share.toFixed(3)), contrast: Number(contrast.toFixed(2)) }];
+    }),
+  );
+  appendFileSync(
+    join(folder, "measured.jsonl"),
+    `${JSON.stringify({ name, isOff, width, height, ring, change })}\n`,
+  );
+  const faults = [
+    ...faultsOfRing(ring),
+    ...(change["hover"]?.share === 0 ? ["the pointer on it changes nothing"] : []),
+    ...(change["pressed"]?.share === 0 ? ["a press on it changes nothing"] : []),
+  ];
+  for (const fault of isOff ? [] : faults) {
+    note(`STATE ${name}: ${fault}`);
+  }
+}
 async function rowOf(
   run: Driven,
   control: Control,
@@ -88,17 +135,19 @@ async function rowOf(
   const { page, person } = run;
   const { name, x, y, width, height, isOff } = control;
   const clip = {
-    x: Math.max(0, x - 12),
-    y: Math.max(0, y - 12),
-    width: Math.min(width + 24, 420),
-    height: height + 24,
+    x: Math.max(0, Math.floor(x - 14)),
+    y: Math.max(0, Math.floor(y - 14)),
+    width: Math.ceil(width + 28),
+    height: Math.ceil(height + 28),
   };
   const cells: string[] = [];
+  const pictures: Partial<Record<State, Picture>> = {};
   for (const state of states) {
     await enter(state, run, control);
-    const shot = (await page.screenshot({ clip })).toString("base64");
+    const shot = await page.screenshot({ clip });
+    pictures[state] = pictureIn(shot);
     cells.push(
-      `<td><img src="data:image/png;base64,${shot}" style="width: ${clip.width * 1.25}px"></td>`,
+      `<td><img src="data:image/png;base64,${shot.toString("base64")}" style="width: ${clip.width * 1.25}px"></td>`,
     );
     if (state === "hover") {
       await noteFaults(`hover on ${name}`);
@@ -106,6 +155,7 @@ async function rowOf(
     await leave(state, run);
   }
   await person.look((root) => (root.activeElement as HTMLElement | null)?.blur());
+  measure(run, control, pictures, clip);
   return `<tr><th>${name.replaceAll("<", "&lt;")}${isOff ? " (off)" : ""}</th>${cells.join("")}</tr>`;
 }
 async function sheet(run: Driven, name: string): Promise<void> {

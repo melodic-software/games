@@ -6,6 +6,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 
 import type { BrowserContextOptions, Page } from "playwright-core";
 
+import { faultsSeen } from "./acceptance-seen.ts";
 import { faultsIn } from "./faults.ts";
 import { type Loop, openLoop } from "./loop.ts";
 import { pages } from "./pages.ts";
@@ -429,6 +430,12 @@ export async function runOn(
     });
     if (!looks) {
       return;
+    }
+    const seen = await faultsSeen(page, person).catch((error: Error) => [
+      `NOT MEASURED ${error.message.slice(0, 200)}`,
+    ]);
+    for (const fault of seen) {
+      noteOnce(fault.replaceAll(/[\d.]+/g, "#"), `${count} ${name}: ${fault}`);
     }
     for (const find of [layoutFaults, faultsIn.toString()]) {
       const faults = await lookWith<string[]>(find).catch((error: Error) => [

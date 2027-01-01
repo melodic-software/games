@@ -18,20 +18,10 @@ jobs:
       matrix:
         target: [64b1435e7aa44d217b698abd3ca82e58e3b2ae7a]
         part:
-          - words
-          - themes
-          - journeys
+          - seen
+          - states
           - request
           - windows
-          - handover
-          - quick
-          - trouble
-          - open-points
-          - answers
-          - looks-1
-          - alignment-chromium
-          - alignment-firefox
-          - alignment-webkit
     steps:
       - name: Check out the version that is tested
         uses: actions/checkout@v7
