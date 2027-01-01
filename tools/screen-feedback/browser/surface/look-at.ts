@@ -119,7 +119,8 @@ function lookAtPlace(place: Place, host: Element): Look {
     isAtItsTime(place) &&
     parts.some((part) => {
       const [first] = part.boxes;
-      return isSeen(part.element, drawing && first ? [within(box, first)] : part.boxes, host);
+      const whole = first && wholeOf([first, part.element.getBoundingClientRect()]);
+      return isSeen(part.element, drawing && whole ? [within(box, whole)] : part.boxes, host);
     });
   const isShown = place.bringIntoView ? boxes.length > 0 : isOnPageSeen();
   return {

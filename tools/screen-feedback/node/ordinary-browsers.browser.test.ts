@@ -12,6 +12,7 @@ import { seePicture } from "./fixtures/picture.ts";
 import { heardBy } from "./fixtures/places.ts";
 import { groupsOfParts } from "./fixtures/private-parts.ts";
 import { handOverPicture } from "./fixtures/sample-adapter.ts";
+import { serveWithTool } from "./fixtures/served-site.ts";
 import type { SmallService } from "./fixtures/small-service.ts";
 import { valueAtLast } from "./fixtures/value-at-last.ts";
 import { byMouse, byTouch, nowhere } from "./fixtures/ways.ts";
@@ -162,8 +163,10 @@ for (const kind of kinds) {
 
     test("the details name the browser, not its whole line", here, async () => {
       await using cleanUp = new AsyncDisposableStack();
-      const { open } = await openHosted(kind, cleanUp);
-      const { page, person } = await open("/page");
+      const { url } = await serveWithTool(cleanUp);
+      const page = await (await newProfile(kind, cleanUp)).newPage();
+      await page.goto(`${url}page`);
+      const person = await personAt(page);
       await pointAt(page, person, "#save");
       await person.press("Technical details that go along");
       const names = { chromium: /Chrom\w+ \d+/, firefox: /Firefox \d+/, webkit: /Safari \d+/ };
@@ -179,7 +182,7 @@ for (const kind of kinds) {
       await pointAt(page, person, "#save");
       await person.write("Too small");
       await person.press("Add");
-      await page.setViewportSize({ width: 1280, height: 230 });
+      await page.setViewportSize({ width: 1280, height: 170 });
       for (const key of ["Fold", "Settings"]) {
         if (key === "Settings") {
           await person.press(key);
