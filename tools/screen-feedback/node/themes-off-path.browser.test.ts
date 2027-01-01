@@ -68,7 +68,9 @@ test(
     }
     await person.goToKey("More for High contrast");
     const scrolledDown = (): Promise<number | undefined> =>
-      person.look((root) => root.querySelector(".foldable")?.scrollTop);
+      person.look(
+        (root) => root.querySelector(".settings:not([hidden]) > .settings-body")?.scrollTop,
+      );
     assert.notEqual(await scrolledDown(), 0);
     await person.press("Settings");
     assert.equal(await scrolledDown(), 0);
@@ -191,7 +193,7 @@ test(
       await page.setViewportSize(size);
       assert.deepEqual(await unseenStops({ page, person }), [], String(size.width));
       const isTooWide = await person.look((root) =>
-        [...root.querySelectorAll(".desk, .foldable")].some(
+        [...root.querySelectorAll(".desk, .foldable, .settings-body")].some(
           (one) =>
             getComputedStyle(one).overflowY === "auto" && one.scrollWidth > one.clientWidth + 1,
         ),
