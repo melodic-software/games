@@ -38,6 +38,7 @@ export interface RoundGiven {
   readonly tell: (event: ToolEvent) => void;
 }
 export interface OpenedRound {
+  readonly isBlind: boolean;
   open(): Promise<Opening | BlindOpening>;
   save(sent: unknown): Promise<BlindReceipt>;
   showAt(rest: string): Promise<ShowFile | undefined>;

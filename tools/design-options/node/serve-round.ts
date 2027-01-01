@@ -22,6 +22,8 @@ interface Given {
 
 const core = fileURLToPath(new URL(".", import.meta.resolve("../core/plan.ts")));
 
+const mediaInside = { "media-src": ["blob:"], "connect-src": ["blob:"] };
+
 function originsOf({ address }: RunningGame): readonly string[] {
   const { port } = new URL(address);
   return [`http://localhost:${port}`, `http://127.0.0.1:${port}`];
@@ -54,10 +56,10 @@ export function serveRound({ round, copies, game, port }: Given): Promise<LocalS
           "@melodic-software/design-system": import.meta.resolve("@melodic-software/design-system"),
           "@melodic-software/localization": import.meta.resolve("@melodic-software/localization"),
         },
-        allows: { "frame-src": origins, "connect-src": origins },
+        allows: round.isBlind ? mediaInside : { "frame-src": origins, "connect-src": origins },
       }),
       "GET /shows/": async ({ rest, query }) =>
-        fileAt(await fileOf(await round.showAt(rest), query)),
+        fileAt(await fileOf(await round.showAt(rest), query), { isAnonymous: round.isBlind }),
       "GET /game": () => game?.state(),
       "POST /opening": () => round.open(),
       "POST /answer": ({ sent }) => round.save(sent),

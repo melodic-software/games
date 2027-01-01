@@ -31,6 +31,10 @@
       "items": { "$ref": "#/$defs/question" },
       "description": "Empty in a blind round, which has comparisons."
     },
+    "drawId": {
+      "type": "string",
+      "description": "Only in a blind round: names the order that was drawn. What a page with another order sent is only in the history."
+    },
     "comparisons": {
       "type": "array",
       "items": { "$ref": "#/$defs/comparison" },

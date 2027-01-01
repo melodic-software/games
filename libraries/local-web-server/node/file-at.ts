@@ -1,5 +1,5 @@
 import { once } from "node:events";
-import { createReadStream } from "node:fs";
+import { createReadStream, type ReadStream } from "node:fs";
 import { stat } from "node:fs/promises";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { constants as http } from "node:http2";
@@ -11,6 +11,7 @@ import { Refusal } from "./http-error.ts";
 import words from "./local-web-server.en.json" with { type: "json" };
 
 const text = "text/plain; charset=utf-8";
+const askAgain = "private, no-cache";
 const typeOf: Readonly<Record<string, string>> = {
   ".avif": "image/avif",
   ".css": "text/css; charset=utf-8",
@@ -57,10 +58,12 @@ export const typeOfFile = (path: string): string =>
 export class LocalFile {
   readonly path: string;
   readonly headers: Readonly<Record<string, string>>;
+  readonly isAnonymous: boolean;
 
-  constructor(path: string, headers: Readonly<Record<string, string>>) {
+  constructor(path: string, headers: Readonly<Record<string, string>>, isAnonymous = false) {
     this.path = path;
     this.headers = headers;
+    this.isAnonymous = isAnonymous;
   }
 }
 
@@ -68,18 +71,23 @@ export class LocalFile {
  * Any file of this computer, to look at or listen to. A page or a program is shown as text and never
  * runs, or it could act as our own page. A hidden file and a link are shown like any other, so take
  * the path from a list of your own, films.get(rest), and never from the address. Without a path,
- * nothing is there.
+ * nothing is there. An anonymous file is for people who must not know which file it is: no header
+ * says its size or its date. So it is always sent whole, and a browser cannot jump in a film of it.
  */
-export function fileAt(path: string | undefined): LocalFile | undefined {
+export function fileAt(
+  path: string | undefined,
+  { isAnonymous = false }: { readonly isAnonymous?: boolean } = {},
+): LocalFile | undefined {
   if (path === undefined) {
     return undefined;
   }
   const type = typeOfFile(path);
-  return new LocalFile(path, { "content-type": /^text|json$/.test(type) ? text : type });
+  const headers = { "content-type": /^text|json$/.test(type) ? text : type };
+  return new LocalFile(path, headers, isAnonymous);
 }
 
 export async function sendFile(
-  { path, headers }: LocalFile,
+  { path, headers, isAnonymous }: LocalFile,
   request: IncomingMessage,
   response: ServerResponse,
 ): Promise<void> {
@@ -87,15 +95,20 @@ export async function sendFile(
   if (!found?.isFile()) {
     throw new Refusal(words.nothingHere, http.HTTP_STATUS_NOT_FOUND);
   }
+  const isHead = request.method === "HEAD";
+  if (isAnonymous) {
+    response.setHeaders(new Map(Object.entries({ ...headers, "cache-control": askAgain })));
+    await sendContent(isHead ? undefined : createReadStream(path), response);
+    return;
+  }
   const { size, mtimeMs } = found;
   const mark = `"${size}-${mtimeMs}"`;
-  const known = { "accept-ranges": "bytes", "cache-control": "private, no-cache", etag: mark };
+  const known = { "accept-ranges": "bytes", "cache-control": askAgain, etag: mark };
   response.setHeaders(new Map(Object.entries({ ...headers, ...known })));
   if (request.headers["if-none-match"] === mark) {
     response.writeHead(http.HTTP_STATUS_NOT_MODIFIED).end();
     return;
   }
-  const isHead = request.method === "HEAD";
   const hasChanged = (request.headers["if-range"] ?? mark) !== mark;
   const part = isHead || hasChanged ? undefined : partOf(request.headers.range, size);
   const { start, end } = part ?? { start: 0, end: size - 1 };
@@ -110,11 +123,18 @@ export async function sendFile(
     response.statusCode = http.HTTP_STATUS_PARTIAL_CONTENT;
     response.setHeader("content-range", `bytes ${start}-${end}/${size}`);
   }
-  if (isHead || size === 0) {
+  const isEmpty = isHead || size === 0;
+  await sendContent(isEmpty ? undefined : createReadStream(path, { start, end }), response);
+}
+
+async function sendContent(
+  content: ReadStream | undefined,
+  response: ServerResponse,
+): Promise<void> {
+  if (!content) {
     response.end();
     return;
   }
-  const content = createReadStream(path, { start, end });
   await once(content, "open");
   await pour(content, response);
 }

@@ -43,7 +43,7 @@ function openedSent(sent: unknown): Sent {
 /**
  * Keeps the answer to a round in two files. `<round>.json` is how it stands now.
  * `<round>.history.jsonl` has every state that was ever sent, so nothing said is lost. What an
- * older window sent is only there, marked as refused.
+ * older window sent is only there, marked as refused. So is what fits no order that is kept.
  */
 export function keepAnswers({
   folder,
@@ -71,14 +71,13 @@ export function keepAnswers({
     const file = join(folder, `${round}.json`);
     throw new Refusal(words.unreadable.replace("{file}", file), ownFault);
   }
-  async function note(answer: DesignAnswer, isRefused: boolean): Promise<void> {
+  async function note(what: object): Promise<void> {
     await mkdir(folder, { recursive: true });
-    const savedAt = new Date().toISOString();
-    const state = { savedAt, ...(isRefused && { refused: true }), answer };
+    const state = { savedAt: new Date().toISOString(), ...what };
     await appendFile(join(folder, `${round}.history.jsonl`), `${JSON.stringify(state)}\n`);
   }
   async function write(answer: DesignAnswer): Promise<void> {
-    await note(answer, false);
+    await note({ answer });
     await kept.write(round, answer);
   }
   async function startAnew(): Promise<void> {
@@ -99,6 +98,8 @@ export function keepAnswers({
 
   return {
     now: () => inTurn(read),
+    prepare: () => inTurn(prepare),
+    noteRefused: (what: object) => inTurn(() => note({ refused: true, ...what })),
 
     open: () =>
       inTurn(async () => {
@@ -119,7 +120,7 @@ export function keepAnswers({
         }
         const before = await read();
         if (from < visit || (before && !knows.includes(before.changedAt))) {
-          await note(answer, true);
+          await note({ refused: true, answer });
           throw new Refusal(words.openedElsewhere, takenOver);
         }
         checked?.(answer, before);

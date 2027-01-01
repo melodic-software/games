@@ -16,6 +16,7 @@ import type { DesignRoundEvent } from "../../core/generated/design-round-event.t
 import type { ToolEvent } from "../../core/generated/tool-event.ts";
 import { type Color, paintPicture } from "./paint-image.ts";
 import { smallRound } from "./small-round.ts";
+import { toneOf } from "./tone.ts";
 
 const repository = searchForWorkspaceRoot(import.meta.dirname);
 const toolbox = fileURLToPath(import.meta.resolve("@melodic-software/command-runner/toolbox.ts"));
@@ -32,6 +33,8 @@ const colors: Readonly<Record<string, Color>> = {
   lighthouse: [250, 250, 240],
   buttercup: [250, 220, 30],
 };
+
+const tones = { marimba: 220, didgeridoo: 110 };
 
 export type HeardEvent = ToolEvent & { readonly data: DesignRoundEvent };
 
@@ -68,6 +71,9 @@ export function openPracticeRound(round: DesignRound = smallRound()) {
       file,
       paintPicture({ width: 64, height: 36 }, () => color),
     );
+  }
+  for (const [name, hertz] of Object.entries(tones)) {
+    writeFileSync(join(folder, "pictures", `${name}.wav`), toneOf({ hertz, seconds: 4 }));
   }
   writeFileSync(roundFile, JSON.stringify(round));
 
@@ -114,9 +120,10 @@ export function openPracticeRound(round: DesignRound = smallRound()) {
   });
   const events = (): HeardEvent[] =>
     said
-      .split("\n")
+      .trim()
+      .split(/\n(?=\{)/)
       .filter(Boolean)
-      .map((line) => JSON.parse(line));
+      .map((event) => JSON.parse(event));
   const answer = (): DesignAnswer | undefined => {
     try {
       return JSON.parse(readFileSync(answerFile, "utf8"));
@@ -127,6 +134,12 @@ export function openPracticeRound(round: DesignRound = smallRound()) {
   return {
     folder,
     answerFile,
+    change: (next: DesignRound) => writeFileSync(roundFile, JSON.stringify(next)),
+    history: () =>
+      readFileSync(answerFile.replace(/json$/, "history.jsonl"), "utf8")
+        .trim()
+        .split("\n")
+        .map((line) => JSON.parse(line)),
     start,
     stop,
     events,

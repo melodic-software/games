@@ -1,6 +1,6 @@
 import { cap, make, reasonOf, say, setWords } from "@melodic-software/design-system";
 
-import type { Trouble } from "./answer/save-answer.ts";
+import type { Trouble } from "./answer/send-answers.ts";
 import { word } from "./strings.ts";
 
 interface Kind {
@@ -22,11 +22,13 @@ export function openTroubleLine() {
     node,
     show(trouble: Trouble | undefined, { isPractice, isBlind = false }: Kind): void {
       node.hidden = trouble === undefined;
-      goOn.hidden = trouble?.kind !== "taken over";
+      goOn.hidden = trouble === undefined || trouble.kind === "unreachable";
+      setWords(goOn, word(isPractice ? "trouble.goOnHere.practice" : "trouble.goOnHere"));
       if (trouble?.kind === "taken over") {
         const real = isBlind ? "trouble.takenOver.blind" : "trouble.takenOver";
         say(words, word(isPractice ? "trouble.takenOver.practice" : real));
-        setWords(goOn, word(isPractice ? "trouble.goOnHere.practice" : "trouble.goOnHere"));
+      } else if (trouble?.kind === "drawn anew") {
+        say(words, word("trouble.drawnAnew"));
       } else if (trouble) {
         say(words, word("trouble.notSaved", { reason: reasonOf(trouble.error) }));
       }

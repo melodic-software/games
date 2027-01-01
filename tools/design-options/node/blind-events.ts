@@ -2,14 +2,8 @@ import type { DesignAnswer } from "../core/answer.ts";
 import { answeredIn } from "../core/blind-round.ts";
 import type { Comparison } from "../core/generated/design-answer.ts";
 import type { DesignRoundEvent } from "../core/generated/design-round-event.ts";
-import type { ToolEvent } from "../core/generated/tool-event.ts";
-import {
-  countIn,
-  type EventsGiven,
-  lookEvent,
-  quoted,
-  usualPauseMilliseconds,
-} from "./answer-events.ts";
+import { quoted } from "./answer-events.ts";
+import { countIn, type EventsGiven, lookEvent, openEventFrame } from "./event-frame.ts";
 
 const listOf = new Intl.ListFormat("en", { type: "conjunction" });
 
@@ -24,72 +18,47 @@ function sentenceOf({ question, options, preference, words }: Comparison): strin
   return [question, choice, ...(words.trim() ? [quoted(words)] : [])].join(" ");
 }
 
-export function openBlindEvents({
-  plan,
-  file,
-  tell,
-  pauseMilliseconds = usualPauseMilliseconds,
-}: EventsGiven) {
-  let told: DesignAnswer | undefined;
-  let now: DesignAnswer | undefined;
-  let timer: NodeJS.Timeout | undefined;
+const answeredNow = (answer: DesignAnswer | undefined): number =>
+  answeredIn(answer?.comparisons ?? []);
+const wordsIn = (answer: DesignAnswer): string =>
+  JSON.stringify([answer.words, answer.comparisons?.map(({ words }) => words)]);
 
-  const answeredNow = (answer: DesignAnswer | undefined): number =>
-    answeredIn(answer?.comparisons ?? []);
-  const dataNow = (): DesignRoundEvent => ({
+/** Until the end only the count is told, because the person may see the terminal. */
+export function openBlindEvents({ file, ...given }: EventsGiven) {
+  const { plan } = given;
+  const dataOf = (answer: DesignAnswer | undefined): DesignRoundEvent => ({
     round: plan.id,
-    answered: answeredNow(now),
+    answered: answeredNow(answer),
     of: plan.questions.length,
-    isFinished: now?.isFinished ?? false,
-    ...(now?.isFinished && { comparisons: now.comparisons ?? [] }),
+    isFinished: answer?.isFinished ?? false,
+    ...(answer?.isFinished && { comparisons: answer.comparisons ?? [] }),
     file,
   });
-  const wordsIn = (answer: DesignAnswer | undefined): string =>
-    JSON.stringify([answer?.words, answer?.comparisons?.map(({ words }) => words)]);
-  const all = (): string =>
+  const allOf = ({ comparisons = [], words }: DesignAnswer): string =>
     [
-      ...(now?.comparisons ?? []).map(sentenceOf),
-      ...(now?.words.trim() ? [`About the whole round: ${quoted(now.words)}`] : []),
+      ...comparisons.map(sentenceOf),
+      ...(words.trim() ? [`About the whole round: ${quoted(words)}`] : []),
       `All of it: ${file}`,
     ].join(" ");
 
-  function tellChanges(): void {
-    clearTimeout(timer);
-    const round = dataNow();
-    if (now?.isFinished && !told?.isFinished) {
-      tell(lookEvent("finished", `${plan.title} is finished, ${countIn(round)}. ${all()}`, round));
-    } else if (now?.isFinished && wordsIn(now) !== wordsIn(told)) {
-      tell(lookEvent("answered", `${plan.title} has other words now. ${all()}`, round));
-    } else if (!now?.isFinished && answeredNow(now) !== answeredNow(told)) {
-      tell(lookEvent("answered", `${plan.title}: ${countIn(round)}.`, round));
-    }
-    told = now;
-  }
-  return {
-    begin(answer: DesignAnswer): void {
-      if (now) {
-        tellChanges();
+  return openEventFrame({
+    ...given,
+    dataOf,
+    eventsFor({ now, told }) {
+      const round = dataOf(now);
+      const count = countIn(round);
+      if (!now.isFinished) {
+        return answeredNow(now) === answeredNow(told)
+          ? []
+          : [lookEvent("answered", `${plan.title}: ${count}.`, round)];
       }
-      told = answer;
-      now = answer;
-    },
-    hear(answer: DesignAnswer): void {
-      const isWordsOnly = Boolean(now?.isFinished);
-      now = answer;
-      clearTimeout(timer);
-      if (isWordsOnly) {
-        timer = setTimeout(tellChanges, pauseMilliseconds);
-      } else {
-        tellChanges();
+      if (!told?.isFinished) {
+        return [lookEvent("finished", `${plan.title} is finished, ${count}. ${allOf(now)}`, round)];
       }
+      return wordsIn(now) === wordsIn(told)
+        ? []
+        : [lookEvent("answered", `${plan.title} has other words now. ${allOf(now)}`, round)];
     },
-    close(): ToolEvent {
-      if (now) {
-        tellChanges();
-      }
-      const round = dataNow();
-      const state = round.isFinished ? "finished" : "not finished";
-      return lookEvent("closed", `${plan.title} is closed, ${state}, ${countIn(round)}.`, round);
-    },
-  };
+    isToldAtOnce: ({ told }) => !told?.isFinished,
+  });
 }

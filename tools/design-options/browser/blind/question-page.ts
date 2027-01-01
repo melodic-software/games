@@ -1,12 +1,13 @@
-import { cap, make, say, setLatched, setWords } from "@melodic-software/design-system";
+import { cap, make, quietKey, say, setLatched, setWords } from "@melodic-software/design-system";
 
 import type { BlindReply, LetterPreference } from "../../core/blind-round.ts";
-import { faceOf, type PlannedOption, type PlannedQuestion } from "../../core/plan.ts";
+import { faceOf, type PlannedOption, type PlannedQuestion, showsAt } from "../../core/plan.ts";
 import { putWords, wordsField } from "../answer/text-area.ts";
 import { fitTiles } from "../options/fit-tiles.ts";
 import { openMoments } from "../options/moment-picker.ts";
 import { smallPicture } from "../options/thumbnail.ts";
 import { word } from "../strings.ts";
+import { openSounds } from "./sounds.ts";
 
 interface Given {
   readonly prefer: (preference: LetterPreference) => void;
@@ -28,10 +29,10 @@ export const noDifferenceKey = "0";
 export const isPreferred = (reply: BlindReply | undefined, letter: string): boolean =>
   reply?.preference?.says === "prefers" && reply.preference.letter === letter;
 
-export function choiceWords(reply: BlindReply | undefined): string {
+export function choiceWords({ options }: PlannedQuestion, reply: BlindReply | undefined): string {
   const { preference = null } = reply ?? {};
   if (preference === null) {
-    return word("blind.ask");
+    return word(options.length > 2 ? "blind.ask.many" : "blind.ask.two");
   }
   return preference.says === "prefers"
     ? word("blind.says.prefers", { letter: preference.letter })
@@ -69,6 +70,7 @@ export function openQuestionPage({ prefer, write, lookCloser, showMoment, next }
     ),
   );
   const fitting = fitTiles({ place: tiles, tiles, underInUnits: capInUnits });
+  const sounds = openSounds(tiles);
   let hung = "";
   let caps: { readonly letter: string; readonly tile: HTMLElement; readonly key: HTMLElement }[] =
     [];
@@ -80,27 +82,37 @@ export function openQuestionPage({ prefer, write, lookCloser, showMoment, next }
       () => prefer({ says: "prefers", letter }),
       "latch",
     );
-    const tile = make(
-      "section",
-      { class: "blind-tile" },
-      make(
-        "button",
-        {
-          type: "button",
-          class: "blind-look",
-          "aria-label": word("blind.closer", { letter }),
-          onclick: () => lookCloser(letter),
-        },
-        smallPicture(faceOf(option, moment), { wide: "50vw" }),
-      ),
-      key,
-    );
+    const face = faceOf(option, moment);
+    const count = showsAt(option, moment).length;
+    const shown = count > 1 ? word("blind.shown", { count }) : "";
+    const closer = word("blind.closer", { letter });
+    const look =
+      face?.kind === "sound"
+        ? [
+            sounds.playerFor(face),
+            quietKey({ words: closer, class: "blind-sound-look" }, () => lookCloser(letter)),
+          ]
+        : [
+            make(
+              "button",
+              {
+                type: "button",
+                class: "blind-look",
+                "aria-label": shown ? `${closer}. ${shown}` : closer,
+                onclick: () => lookCloser(letter),
+              },
+              smallPicture(face, { wide: "50vw" }),
+            ),
+          ];
+    const seen = make("div", { class: "blind-seen" }, ...look, shown && make("small", {}, shown));
+    const tile = make("section", { class: "blind-tile" }, seen, key);
     return { letter, tile, key };
   }
   function hang(question: PlannedQuestion, moment: string | undefined): void {
     const set = `${question.id}/${moment}`;
     if (hung !== set) {
       hung = set;
+      sounds.dispose();
       caps = question.options.map((option, index) => tileOf(option, index, moment));
       tiles.replaceChildren(...caps.map(({ tile }) => tile));
     }
@@ -108,7 +120,11 @@ export function openQuestionPage({ prefer, write, lookCloser, showMoment, next }
   }
   return {
     node,
-    dispose: fitting.dispose,
+    sounds,
+    dispose(): void {
+      fitting.dispose();
+      sounds.dispose();
+    },
     write: () => field.focus({ preventScroll: true }),
     show({ question, reply, moment, nextWords }: Shown): void {
       say(title, question.question);
@@ -122,7 +138,7 @@ export function openQuestionPage({ prefer, write, lookCloser, showMoment, next }
       }
       setLatched(sameKey, reply?.preference?.says === "no-difference");
       const isOpen = (reply?.preference ?? null) === null;
-      say(told, `${choiceWords(reply)}${isOpen ? "" : ` ${word("blind.untilTheEnd")}`}`);
+      say(told, `${choiceWords(question, reply)}${isOpen ? "" : ` ${word("blind.untilTheEnd")}`}`);
       putWords(field, reply?.words ?? "");
       nextKey.hidden = nextWords === undefined;
       setWords(nextKey, nextWords ?? "");

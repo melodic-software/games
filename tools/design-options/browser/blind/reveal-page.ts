@@ -1,12 +1,13 @@
 import { icon, make, softEnd } from "@melodic-software/design-system";
 
 import type { BlindReply, Reveal, RevealedOption } from "../../core/blind-round.ts";
-import { faceOf, type Plan, type PlannedQuestion } from "../../core/plan.ts";
+import { faceOf, type Plan, type PlannedQuestion, type PlannedShow } from "../../core/plan.ts";
 import { wordsField } from "../answer/text-area.ts";
 import { smallPicture } from "../options/thumbnail.ts";
 import { word } from "../strings.ts";
 import type { BlindSession } from "./blind-session.ts";
 import { isPreferred } from "./question-page.ts";
+import { openSounds } from "./sounds.ts";
 
 interface Given {
   readonly plan: Plan;
@@ -14,17 +15,26 @@ interface Given {
   readonly reveal: Reveal;
 }
 
-function cardOf(
-  { options }: PlannedQuestion,
-  { letter, name, about }: RevealedOption,
-  reply: BlindReply | undefined,
-): HTMLElement {
-  const option = options.find(({ id }) => id === letter);
+interface Card {
+  readonly question: PlannedQuestion;
+  readonly revealed: RevealedOption;
+  readonly reply: BlindReply | undefined;
+  readonly playerFor: (sound: PlannedShow) => HTMLElement;
+}
+
+function cardOf({ question, revealed, reply, playerFor }: Card): HTMLElement {
+  const { letter, name, about, aboutAt = {}, doubt } = revealed;
+  const option = question.options.find(({ id }) => id === letter);
+  const face = option && faceOf(option);
+  const atMoments = question.moments.flatMap((moment) => {
+    const words = aboutAt[moment.id];
+    return words ? [make("dt", {}, moment.name), make("dd", {}, words)] : [];
+  });
   const isChosen = isPreferred(reply, letter);
   return make(
     "figure",
     { class: "blind-card", "data-chosen": isChosen },
-    smallPicture(option && faceOf(option), { wide: "40vw" }),
+    face?.kind === "sound" ? playerFor(face) : smallPicture(face, { wide: "40vw" }),
     make(
       "figcaption",
       {},
@@ -33,6 +43,8 @@ function cardOf(
         ? make("p", { class: "blind-chosen" }, icon("best"), word("blind.yourChoice"))
         : undefined,
       make("p", {}, about),
+      atMoments.length > 0 ? make("dl", {}, ...atMoments) : undefined,
+      doubt ? make("p", {}, make("strong", {}, word("answer.risk", { doubt }))) : undefined,
     ),
   );
 }
@@ -43,6 +55,8 @@ function outcomeOf(reply: BlindReply | undefined, options: readonly RevealedOpti
 }
 
 export function openRevealPage({ plan, session, reveal }: Given) {
+  const node = make("main", { class: "blind-reveal takes-hands", tabindex: "-1" });
+  const { playerFor, dispose: disposeSounds } = openSounds(node);
   const sectionOf = (question: PlannedQuestion): HTMLElement => {
     const { id, question: words } = question;
     const reply = session.replyTo(id);
@@ -57,7 +71,11 @@ export function openRevealPage({ plan, session, reveal }: Given) {
       { class: "blind-revealed" },
       make("h2", {}, words),
       make("p", { class: "blind-outcome" }, outcomeOf(reply, options)),
-      make("div", { class: "blind-cards" }, ...options.map((one) => cardOf(question, one, reply))),
+      make(
+        "div",
+        { class: "blind-cards" },
+        ...options.map((revealed) => cardOf({ question, revealed, reply, playerFor })),
+      ),
       field,
     );
   };
@@ -67,9 +85,7 @@ export function openRevealPage({ plan, session, reveal }: Given) {
   );
   aboutAll.value = session.now.words;
   const saved = word(plan.isPractice ? "ending.practice" : "ending.saved");
-  const node = make(
-    "main",
-    { class: "blind-reveal takes-hands", tabindex: "-1" },
+  node.append(
     make(
       "header",
       {},
@@ -79,5 +95,12 @@ export function openRevealPage({ plan, session, reveal }: Given) {
     ...plan.questions.map(sectionOf),
     make("section", { class: "blind-revealed" }, make("h2", {}, word("result.else")), aboutAll),
   );
-  return { node, dispose: softEnd(node) };
+  const disposeEnd = softEnd(node);
+  return {
+    node,
+    dispose(): void {
+      disposeEnd();
+      disposeSounds();
+    },
+  };
 }

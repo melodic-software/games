@@ -1,7 +1,7 @@
 import { keyHelp, make, type PartsScreen } from "@melodic-software/design-system";
 
 import { isSamePlace, type Place } from "../core/answer.ts";
-import { openPlaces } from "../core/navigation.ts";
+import { hasVerdict, openPlaces } from "../core/navigation.ts";
 import { hasMoments } from "../core/plan.ts";
 import { openAnswering } from "./answer/answer-actions.ts";
 import type { AnswerSaving } from "./answer/save-answer.ts";
@@ -22,7 +22,7 @@ interface Given {
 export async function openRound({ screen, saver, trouble }: Given): Promise<void> {
   const { plan } = saver;
   const session = openSession(saver.start, saver.save);
-  const places = openPlaces(plan, () => session.now);
+  const places = openPlaces(plan, (place) => hasVerdict(session.now, place));
   const at = openWhereabouts(places);
   const answering = openAnswering({ session, now: () => at.now, changed: () => views.draw() });
   const views = openViews({

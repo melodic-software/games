@@ -28,6 +28,10 @@ export interface DesignAnswer {
    */
   questions: Question[];
   /**
+   * Only in a blind round: names the order that was drawn. What a page with another order sent is only in the history.
+   */
+  drawId?: string;
+  /**
    * What was said in a blind round, one for each question. It is here from the first opening, because it holds the order that was drawn. Until isFinished, do not tell the person which letter is which option.
    */
   comparisons?: Comparison[];

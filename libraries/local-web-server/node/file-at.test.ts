@@ -63,6 +63,23 @@ describe("one file", withNetwork, async () => {
     assert.equal((await ask(address, "/map.png", { headers: goesOn })).text, "new");
   });
 
+  test("An anonymous file told its size or its date, and so which of two it is.", async () => {
+    const content = "0123456789";
+    const path = put("old.png", content);
+    const own = await serve({ "GET /": () => fileAt(path, { isAnonymous: true }) });
+    const asks = [{}, { method: "HEAD" }, { headers: { range: "bytes=2-5" } }];
+    for (const given of asks) {
+      const { status, text, headers } = await ask(own.address, "/", given);
+      assert.deepEqual([status, text], [200, "method" in given ? "" : content]);
+      assert.equal(headers["content-type"], "image/png");
+      const { date: _now, ...others } = headers;
+      assert.deepEqual(
+        Object.keys(others).filter((name) => /etag|modified|length|range/.test(name)),
+        [],
+      );
+    }
+  });
+
   test("A page inside somebody's folder ran as if it were ours.", async () => {
     const types = {
       "page.html": plain,

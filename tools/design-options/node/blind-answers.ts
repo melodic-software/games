@@ -5,6 +5,7 @@ import { Refusal } from "@melodic-software/local-web-server";
 import type { DesignAnswer } from "../core/answer.ts";
 import { answeredIn, type BlindAnswer, type LetterPreference } from "../core/blind-round.ts";
 import type { Comparison } from "../core/generated/design-answer.ts";
+import type { DrawnAnswer } from "./blind-draw.ts";
 import words from "./design-options.en.json" with { type: "json" };
 
 type Preference = Comparison["preference"];
@@ -34,22 +35,22 @@ function inIds(said: unknown, { options }: Comparison): Preference {
   return { says, option: own.id };
 }
 
-export const forPage = (answer: DesignAnswer): BlindAnswer => ({
+export const forPage = (answer: DrawnAnswer): BlindAnswer => ({
   changedAt: answer.changedAt,
   isFinished: answer.isFinished,
   words: answer.words,
-  replies: (answer.comparisons ?? []).map((one) => ({
+  replies: answer.comparisons.map((one) => ({
     id: one.id,
     preference: inLetters(one),
     words: one.words,
   })),
 });
 
-export function fromPage(sent: unknown, kept: DesignAnswer): DesignAnswer {
+export function fromPage(sent: unknown, kept: DrawnAnswer): DrawnAnswer {
   const { changedAt, isFinished, words: aboutAll, replies } = Object(sent);
   const replyTo = (id: string): { preference?: unknown; words?: unknown } =>
     Object(Array.isArray(replies) && replies.find((one) => Object(one).id === id));
-  const comparisons = (kept.comparisons ?? []).map((one) => {
+  const comparisons = kept.comparisons.map((one) => {
     const own = replyTo(one.id);
     return { ...one, preference: inIds(own.preference, one), words: own.words as string };
   });

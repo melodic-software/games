@@ -59,7 +59,7 @@ export async function run(given: Given, { tell }: Doors): Promise<ToolEvent> {
   const parts = { plan, shows, folder, file: join(folder, `${round.id}.json`), tell };
   const opened = round.isBlind
     ? await openBlindRound(parts)
-    : openNamedRound({ ...parts, game, beginWith });
+    : await openNamedRound({ ...parts, game, beginWith });
   {
     await using server = await serveRound({ round: opened, copies, game, port });
     const kind = isPractice ? "Practice, the real answers are not touched" : plan.title;

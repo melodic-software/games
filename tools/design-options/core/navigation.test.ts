@@ -3,7 +3,7 @@ import { test } from "node:test";
 
 import { plannedOption, plannedQuestion, planWith } from "../node/fixtures/prepared-round.ts";
 import { answerTo, optionsOf, type Verdict } from "./answer.ts";
-import { openPlaces } from "./navigation.ts";
+import { hasVerdict, openPlaces } from "./navigation.ts";
 import { wordsAt } from "./plan.ts";
 
 const today = plannedOption("today", { isToday: true });
@@ -20,7 +20,7 @@ function placesWith(verdicts: Readonly<Record<string, Verdict>>, plan = round) {
   for (const own of optionsOf(answer)) {
     own.verdict = verdicts[own.id] ?? null;
   }
-  return openPlaces(plan, () => answer);
+  return openPlaces(plan, (place) => hasVerdict(answer, place));
 }
 const atWater = (option: string) => ({ question: "water", option });
 

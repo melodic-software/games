@@ -22,20 +22,27 @@ function withFilesSeenFrom(folder: string, answer: DesignAnswer): DesignAnswer {
   return moved;
 }
 
-export function openNamedRound(given: Given): OpenedRound {
+export async function openNamedRound(given: Given): Promise<OpenedRound> {
   const { plan, shows, folder, file, tell, game, beginWith } = given;
   const itsPlan: Plan =
     plan.game && game ? { ...plan, game: { ...plan.game, address: game.address } } : plan;
   const start = beginWith ? withFilesSeenFrom(folder, beginWith) : null;
   const events = openEvents({ plan, file, tell });
+  const begin = (answer: DesignAnswer | null): void =>
+    events.begin(answerTo(plan, plan.by, answer));
   const answers = keepAnswers({
     folder,
     round: plan.id,
     ...(plan.isPractice && { everyOpeningStartsWith: start }),
-    opened: (answer) => events.begin(answerTo(plan, plan.by, answer)),
+    opened: begin,
     saved: events.hear,
   });
+  const before = plan.isPractice ? null : await answers.now().catch(() => null);
+  if (before) {
+    begin(before);
+  }
   return {
+    isBlind: false,
     open: async (): Promise<Opening> => ({ ...(await answers.open()), plan: itsPlan }),
     async save(sent) {
       await answers.save(sent);

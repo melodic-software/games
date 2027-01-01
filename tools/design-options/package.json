@@ -20,6 +20,7 @@
     "@melodic-software/image-comparison": "*",
     "@melodic-software/design-system": "*",
     "@melodic-software/localization": "*",
+    "@melodic-software/random-order": "*",
     "ajv": "8.20.0"
   },
   "devDependencies": {

@@ -1,4 +1,4 @@
-import { existsSync } from "node:fs";
+import { closeSync, existsSync, openSync, readSync, statSync } from "node:fs";
 
 import type { DesignRound, Option, Question } from "../core/generated/design-round.ts";
 
@@ -58,6 +58,9 @@ function mistakesInOption({ id, moments }: Question, option: Option): string[] {
     ...shows
       .filter(({ file }) => !existsSync(file))
       .map(({ file }) => `${file} is not there. It is named ${where}.`),
+    ...shows
+      .filter(({ file }) => existsSync(file) && !canBeRead(file))
+      .map(({ file }) => `${file} cannot be read. It is named ${where}.`),
     ...Object.keys(aboutAt)
       .filter(isUnknown)
       .map((moment) => `The question has no moment “${moment}”, but words ${where} name it.`),
@@ -71,6 +74,23 @@ function mistakesInOption({ id, moments }: Question, option: Option): string[] {
         : [`Nothing is seen at the moment “${moment}” ${where}.`];
     }),
   ];
+}
+
+function canBeRead(file: string): boolean {
+  if (!statSync(file).isFile()) {
+    return false;
+  }
+  try {
+    const opened = openSync(file, "r");
+    try {
+      readSync(opened, Buffer.alloc(1));
+      return true;
+    } finally {
+      closeSync(opened);
+    }
+  } catch {
+    return false;
+  }
 }
 
 function twiceIn(all: readonly { readonly id: string }[], where: string): string[] {

@@ -30,13 +30,13 @@ export function openCheckPage({ plan, session, goToQuestion, finish }: Given) {
     },
     show(): void {
       rows.replaceChildren(
-        ...plan.questions.map(({ id, question }) =>
+        ...plan.questions.map((question) =>
           make(
             "button",
-            { type: "button", class: "blind-row", onclick: () => goToQuestion(id) },
-            make("span", {}, question),
+            { type: "button", class: "blind-row", onclick: () => goToQuestion(question.id) },
+            make("span", {}, question.question),
             " ",
-            make("b", {}, choiceWords(session.replyTo(id))),
+            make("b", {}, choiceWords(question, session.replyTo(question.id))),
           ),
         ),
       );

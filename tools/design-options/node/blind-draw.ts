@@ -1,46 +1,67 @@
-import { randomInt } from "node:crypto";
+import { randomUUID } from "node:crypto";
+
+import { inRandomOrder } from "@melodic-software/random-order";
 
 import type { DesignAnswer } from "../core/answer.ts";
-import { letterAt } from "../core/blind-round.ts";
 import type { ComparedOption, Comparison } from "../core/generated/design-answer.ts";
 import type { Plan, PlannedQuestion } from "../core/plan.ts";
 
-function shuffled<One>(all: readonly One[]): One[] {
-  const order = [...all];
-  for (let last = order.length - 1; last > 0; last -= 1) {
-    const other = randomInt(last + 1);
-    [order[last], order[other]] = [order[other] as One, order[last] as One];
-  }
-  return order;
+/** The answer to a blind round. It always has the order that was drawn. */
+export type DrawnAnswer = DesignAnswer & Required<Pick<DesignAnswer, "drawId" | "comparisons">>;
+
+interface Asked {
+  readonly id: string;
+  readonly question: string;
+  readonly options: readonly { readonly id: string }[];
 }
 
-const drawn = ({ options }: PlannedQuestion): ComparedOption[] =>
-  shuffled(options).map(({ id, name }, index) => ({ letter: letterAt(index), id, name }));
+const firstLetter = "A".charCodeAt(0);
 
-const idsIn = (options: readonly { readonly id: string }[]): string =>
-  JSON.stringify(options.map(({ id }) => id).toSorted());
-
-function comparisonFor(question: PlannedQuestion, before: Comparison | undefined): Comparison {
-  const { id, question: asked, options } = question;
-  if (!before || idsIn(before.options) !== idsIn(options)) {
-    const words = before?.words ?? "";
-    return { id, question: asked, options: drawn(question), preference: null, words };
-  }
-  const nameOf = (own: ComparedOption): string =>
-    options.find((option) => option.id === own.id)?.name ?? own.name;
-  const named = before.options.map((own) => ({ ...own, name: nameOf(own) }));
-  return { ...before, question: asked, options: named };
-}
-
-export function withDraw(plan: Plan, before: DesignAnswer | null): DesignAnswer {
-  const comparisons = plan.questions.map((question) =>
-    comparisonFor(
+const askedIn = (questions: readonly Asked[]): string =>
+  JSON.stringify(
+    questions.map(({ id, question, options }) => [
+      id,
       question,
-      before?.comparisons?.find(({ id }) => id === question.id),
-    ),
+      options.map((option) => option.id).toSorted(),
+    ]),
   );
-  if (before && JSON.stringify(comparisons) === JSON.stringify(before.comparisons)) {
-    return before;
+const isDrawnFor = (plan: Plan, answer: DesignAnswer): answer is DrawnAnswer =>
+  answer.drawId !== undefined && askedIn(answer.comparisons ?? []) === askedIn(plan.questions);
+
+const isAnswered = ({ isFinished, words, comparisons = [] }: DesignAnswer): boolean =>
+  isFinished ||
+  words.trim() !== "" ||
+  comparisons.some((one) => one.preference !== null || one.words.trim() !== "");
+
+const drawFor = ({ id, question, options }: PlannedQuestion): Comparison => ({
+  id,
+  question,
+  options: inRandomOrder(options).map((option, index) => ({
+    letter: String.fromCharCode(firstLetter + index),
+    id: option.id,
+    name: option.name,
+  })),
+  preference: null,
+  words: "",
+});
+
+function withNamesOf({ questions }: Plan, answer: DrawnAnswer): DrawnAnswer {
+  const named = (question: string, own: ComparedOption): ComparedOption => {
+    const { options = [] } = questions.find(({ id }) => id === question) ?? {};
+    return { ...own, name: options.find(({ id }) => id === own.id)?.name ?? own.name };
+  };
+  const comparisons = answer.comparisons.map((one) => ({
+    ...one,
+    options: one.options.map((own) => named(one.id, own)),
+  }));
+  const isSame = JSON.stringify(comparisons) === JSON.stringify(answer.comparisons);
+  return isSame ? answer : { ...answer, comparisons };
+}
+
+/** The kept order with the names of today. If none fits the round, a new one is drawn. */
+export function withDraw(plan: Plan, before: DesignAnswer | null): DrawnAnswer {
+  if (before && isDrawnFor(plan, before)) {
+    return withNamesOf(plan, before);
   }
   return {
     format: "design-answer",
@@ -49,23 +70,21 @@ export function withDraw(plan: Plan, before: DesignAnswer | null): DesignAnswer 
     title: plan.title,
     by: plan.by,
     changedAt: before?.changedAt ?? 0,
-    isFinished: before?.isFinished ?? false,
+    isFinished: false,
     questions: [],
-    comparisons,
-    words: before?.words ?? "",
+    drawId: randomUUID(),
+    comparisons: plan.questions.map(drawFor),
+    words: "",
     ...(before?.notes !== undefined && { notes: before.notes }),
   };
 }
 
+/** A blind round is fixed once something was answered, or a letter could come to mean another option. */
 export function obstacleIn(plan: Plan, before: DesignAnswer): string | undefined {
   if (before.questions.length > 0) {
     return "It was answered before with the names in sight, so it cannot be blind any more.";
   }
-  const asked = ({ id, options }: Pick<PlannedQuestion, "id"> & Pick<Comparison, "options">) =>
-    `${id} ${idsIn(options)}`;
-  const now = plan.questions.map(({ id, options }) => `${id} ${idsIn(options)}`);
-  const isSame = JSON.stringify(now) === JSON.stringify(before.comparisons?.map(asked));
-  return before.isFinished && !isSame
-    ? "It is finished, and its questions or options were changed after that."
+  return isAnswered(before) && !isDrawnFor(plan, before)
+    ? "Something was answered, and its questions or options were changed after that."
     : undefined;
 }

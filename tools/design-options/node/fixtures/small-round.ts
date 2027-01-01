@@ -140,6 +140,63 @@ export function manyOptions(more: object = {}): DesignRound {
   return blindRound({ questions: [question], ...more });
 }
 
+const withShows = (option: Option, shows: readonly object[]): Option =>
+  ({ ...option, shows }) as unknown as Option;
+
+/** Three options with two pictures each, then three that change with the moment, then two sounds. */
+export function variedRound(): DesignRound {
+  const picture = (file: string, name: string, moment?: string) => ({
+    name,
+    file: `pictures/${file}`,
+    moment,
+  });
+  const option = (id: string, name: string) =>
+    secretOption([id, name, `About ${name}.`, `${name} may be too much.`, id], "today");
+  const files = ["thundercloud", "gingerbread", "lighthouse"];
+  const ids = [
+    ["zebrafish", "Quokka"],
+    ["hedgehog", "Walrus"],
+    ["armadillo", "Platypus"],
+  ] as const;
+  const optionsWith = (showsOf: (file: string) => readonly object[]) =>
+    ids.map(([id, name], index) => withShows(option(id, name), showsOf(files[index] ?? "")));
+  const [water] = blindRound().questions;
+  return blindRound({
+    questions: [
+      {
+        ...water,
+        moments: undefined,
+        options: optionsWith((file) => [
+          picture(`${file}.png`, "Near"),
+          picture("buttercup.png", "Far"),
+        ]).map(({ aboutAt: _none, ...one }) => one),
+      },
+      {
+        ...water,
+        id: "sky",
+        question: "Which sky do you like more?",
+        options: optionsWith((file) => [
+          picture(`${file}.png`, "Sky", "noon"),
+          picture("today.png", "Sky", "dusk"),
+        ]),
+      },
+      {
+        id: "call",
+        question: "Which call do you like more?",
+        asks: "This?",
+        options: [
+          withShows({ ...option("owl", "Owl"), aboutAt: undefined } as never, [
+            picture("marimba.wav", "Call"),
+          ]),
+          withShows({ ...option("loon", "Loon"), aboutAt: undefined } as never, [
+            picture("didgeridoo.wav", "Call"),
+          ]),
+        ],
+      },
+    ],
+  });
+}
+
 export const gameProgram = fileURLToPath(new URL("./small-game.ts", import.meta.url));
 
 export const withGame = {

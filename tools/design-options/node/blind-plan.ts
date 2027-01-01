@@ -1,27 +1,38 @@
-import { letterAt, type Reveal } from "../core/blind-round.ts";
+import type { Reveal } from "../core/blind-round.ts";
 import type { Comparison } from "../core/generated/design-answer.ts";
 import type { Plan, PlannedOption, PlannedQuestion, PlannedShow } from "../core/plan.ts";
 import { type ShowFile, showAddress } from "./plan-round.ts";
 
+type Comparisons = readonly Comparison[];
 interface Given {
   readonly plan: Plan;
   readonly shows: readonly ShowFile[];
-  readonly comparisons: readonly Comparison[];
+  readonly comparisons: Comparisons;
+}
+interface Lettered {
+  readonly letter: string;
+  readonly option: PlannedOption;
 }
 
-const inDrawnOrder = (question: PlannedQuestion, { comparisons }: Given): PlannedOption[] => {
+function inDrawnOrder(question: PlannedQuestion, comparisons: Comparisons): Lettered[] {
   const drawn = comparisons.find(({ id }) => id === question.id)?.options ?? [];
-  return drawn.flatMap(({ id }) => question.options.filter((option) => option.id === id));
-};
-
-export function drawnFiles(given: Given): ShowFile[] {
-  const fileAt = new Map(given.shows.map((file, index) => [showAddress(index), file]));
-  return given.plan.questions
-    .flatMap((question) => inDrawnOrder(question, given))
-    .flatMap(({ shows }) => shows.flatMap(({ address }) => fileAt.get(address) ?? []));
+  return drawn.flatMap(({ id, letter }) =>
+    question.options.filter((option) => option.id === id).map((option) => ({ letter, option })),
+  );
 }
 
-export function hiddenPlan(given: Given, addressOf: (index: number) => string): Plan {
+export function drawnFiles({ plan, shows, comparisons }: Given): ShowFile[] {
+  const fileAt = new Map(shows.map((file, index) => [showAddress(index), file]));
+  return plan.questions
+    .flatMap((question) => inDrawnOrder(question, comparisons))
+    .flatMap(({ option }) => option.shows.flatMap(({ address }) => fileAt.get(address) ?? []));
+}
+
+export function hiddenPlan(
+  plan: Plan,
+  comparisons: Comparisons,
+  addressOf: (index: number) => string,
+): Plan {
   let shown = 0;
 
   function hideShow(show: PlannedShow, name: string): PlannedShow {
@@ -41,8 +52,7 @@ export function hiddenPlan(given: Given, addressOf: (index: number) => string): 
       hasSound,
     };
   }
-  function hideOption({ shows }: PlannedOption, index: number): PlannedOption {
-    const letter = letterAt(index);
+  function hideOption({ letter, option: { shows } }: Lettered): PlannedOption {
     return {
       id: letter,
       name: letter,
@@ -65,10 +75,10 @@ export function hiddenPlan(given: Given, addressOf: (index: number) => string): 
       moment,
       ...(closeUp && { closeUp }),
       moments,
-      options: inDrawnOrder(question, given).map(hideOption),
+      options: inDrawnOrder(question, comparisons).map(hideOption),
     };
   };
-  const { id, title, by, purpose, before, more, isPractice, questions } = given.plan;
+  const { id, title, by, purpose, before, more, isPractice, questions } = plan;
   return {
     id,
     title,
@@ -81,14 +91,13 @@ export function hiddenPlan(given: Given, addressOf: (index: number) => string): 
   };
 }
 
-export const revealOf = ({ plan, comparisons }: Omit<Given, "shows">): Reveal =>
+export const revealOf = ({ questions }: Plan, comparisons: Comparisons): Reveal =>
   Object.fromEntries(
-    plan.questions.map((question) => [
+    questions.map((question) => [
       question.id,
-      inDrawnOrder(question, { plan, comparisons, shows: [] }).map(({ name, about }, index) => ({
-        letter: letterAt(index),
-        name,
-        about,
-      })),
+      inDrawnOrder(question, comparisons).map(({ letter, option }) => {
+        const { name, about, aboutAt, doubt } = option;
+        return { letter, name, about, ...(aboutAt && { aboutAt }), doubt };
+      }),
     ]),
   );

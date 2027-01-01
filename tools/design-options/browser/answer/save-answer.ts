@@ -1,29 +1,9 @@
-import { type Saving, saving } from "@melodic-software/design-system";
-
 import { answerTo, type DesignAnswer } from "../../core/answer.ts";
-import { takenOver } from "../../core/conflict-status.ts";
-import type { Opening, Plan, Sent } from "../../core/plan.ts";
+import type { Opening, Plan } from "../../core/plan.ts";
 import { type KeptDraft, openDrafts, passingShelf, sortDrafts } from "./drafts.ts";
+import { openSending, type Trouble } from "./send-answers.ts";
 
 const pauseMilliseconds = 300;
-
-export type Trouble =
-  { readonly kind: "unreachable"; readonly error: unknown } | { readonly kind: "taken over" };
-
-export const post = (address: string, content: unknown, signal?: AbortSignal): Promise<Response> =>
-  fetch(address, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify(content),
-    ...(signal && { signal }),
-  });
-
-export async function refuseTrouble(response: Response): Promise<Response> {
-  if (!response.ok) {
-    throw new Error(await response.text());
-  }
-  return response;
-}
 
 export interface AnswerSaving {
   readonly node: HTMLElement;
@@ -47,43 +27,26 @@ export async function openAnswerSaving(
   const answer = answerTo(plan, plan.by, found);
   const drafts = openDrafts(plan.isPractice ? passingShelf() : localStorage, plan.id);
   const place = drafts.placeOf(visit);
-  const knows = new Set([answer.changedAt]);
   let newest = answer.changedAt;
-  let isTakenOver = false;
   let unsaved: PromiseWithResolvers<void> | undefined;
 
-  const saver: Saving<DesignAnswer> = saving({
-    async send(content, signal) {
-      knows.add(content.changedAt);
-      const sent: Sent = { visit, knows: [...knows], answer: content };
-      try {
-        const response = await post("/answer", sent, signal);
-        if (response.status === takenOver) {
-          isTakenOver = true;
-          saver.node.hidden = true;
-          tell({ kind: "taken over" });
-          return;
-        }
-        await refuseTrouble(response);
-      } catch (error) {
-        tell({ kind: "unreachable", error });
-        throw error;
-      }
-      if (newest === content.changedAt) {
+  const sending = openSending<DesignAnswer>({
+    opening: { visit },
+    start: answer,
+    tell,
+    arrived({ changedAt }) {
+      if (newest === changedAt) {
         drafts.drop(place);
         unsaved?.resolve();
         unsaved = undefined;
       }
-      tell(undefined);
     },
   });
   const save = (content: DesignAnswer): void => {
     newest = content.changedAt;
     unsaved ??= Promise.withResolvers();
-    drafts.keep(place, { knows: [...knows], answer: content });
-    if (!isTakenOver) {
-      saver.give(content, content.isFinished ? 0 : pauseMilliseconds);
-    }
+    drafts.keep(place, { knows: sending.knows(), answer: content });
+    sending.give(content, content.isFinished ? 0 : pauseMilliseconds);
   };
 
   const { goesOn, toAsk, done } = sortDrafts(drafts.all(), answer);
@@ -94,7 +57,7 @@ export async function openAnswerSaving(
     drafts.drop(old.place);
   }
   return {
-    node: saver.node,
+    node: sending.node,
     plan,
     start: goesOn?.answer ?? answer,
     toAsk,

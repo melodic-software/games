@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { readFileSync, rmSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { test } from "node:test";
 
 import { Ajv2020 } from "ajv/dist/2020.js";
@@ -18,7 +18,7 @@ const schema = JSON.parse(
   readFileSync(join(import.meta.dirname, "../schemas/design-answer.schema.json"), "utf8"),
 );
 
-function pageOf(home: string, { visit, answer }: BlindOpening) {
+function pageOf(home: string, { visit, drawId, answer }: BlindOpening) {
   const knows = [answer.changedAt];
   let now = answer;
   return async (different: object, ...preferences: readonly (LetterPreference | null)[]) => {
@@ -27,7 +27,7 @@ function pageOf(home: string, { visit, answer }: BlindOpening) {
       preference: preferences[index] ?? one.preference,
     }));
     const next = { ...now, replies, ...different, changedAt: now.changedAt + 1 };
-    const response = await sendBlind(home, { visit, knows, answer: next });
+    const response = await sendBlind(home, { visit, drawId, knows, answer: next });
     if (response.ok) {
       now = next;
       knows.push(next.changedAt);
@@ -154,6 +154,11 @@ test("A choice that came after the names were seen was taken.", async () => {
   const { reveal, answer } = await openBlind(home);
   assert.equal(answer.isFinished, true);
   assert.deepEqual(reveal?.["frog"]?.map(({ name }) => name).toSorted(), ["Narwhal", "Platypus"]);
+  const narwhal = reveal?.["frog"]?.find(({ name }) => name === "Narwhal");
+  assert.deepEqual(
+    [narwhal?.doubt, narwhal?.aboutAt],
+    ["Stegosaurus.", { noon: "Silken pumpernickel. At noon." }],
+  );
 });
 
 test("An option with the id no-difference was taken for a tie.", async () => {
@@ -242,38 +247,138 @@ test("A round that showed its names before, or that was changed after its end, w
   await say({ isFinished: true }, tie, tie);
   await round.stop();
   const { questions } = blindRound();
-  round.put(
-    join(round.folder, "round.json"),
-    JSON.stringify(blindRound({ questions: questions.slice(1) })),
-  );
+  round.change(blindRound({ questions: questions.slice(1) }));
   await assert.rejects(round.start(), /changed after that/);
 });
 
-test("A question whose options changed kept a choice that no longer fits, or lost its words.", async () => {
+const [water, frog] = blindRound().questions;
+const badger = { ...frog?.options[0], id: "badger" };
+const withThird = blindRound({
+  questions: [{ ...water, options: [...water.options, badger] }, frog],
+});
+
+test("A page from before a change of the options named the wrong option at its end.", async () => {
+  const round = openPracticeRound(withThird);
+  const home = await round.start();
+  const old = await openBlind(home);
+  await round.stop();
+  round.change(blindRound());
+  await round.start();
+  const replies = old.answer.replies.map((one) => ({ ...one, words: "Mine.", preference: tie }));
+  const late = await pageOf(home, old)({ isFinished: true, replies });
+  assert.deepEqual([late.status, /letters were given out anew/.test(late.text)], [410, true]);
+  const { refused, drawId, sent } = round.history().at(-1);
+  assert.deepEqual([refused, drawId, sent.replies], [true, old.drawId, replies]);
+
+  const fresh = await openBlind(home);
+  assert.notEqual(fresh.drawId, old.drawId);
+  const [asked] = fresh.plan.questions;
+  assert.deepEqual(
+    asked?.options.map(({ id }) => id),
+    ["A", "B"],
+  );
+  assert.deepEqual(
+    fresh.answer.replies.map(({ preference }) => preference),
+    [null, null],
+  );
+  const [address = ""] = addressesIn(old);
+  assert.equal((await fetch(new URL(address, home))).status, 404);
+});
+
+test("A page from before a new question finished the round with that question open.", async () => {
+  const round = openPracticeRound(blindRound({ questions: [water] }));
+  const home = await round.start();
+  const old = await openBlind(home);
+  await round.stop();
+  round.change(blindRound());
+  await round.start();
+  assert.equal((await pageOf(home, old)({ isFinished: true }, tie)).status, 410);
+  assert.equal(round.answer()?.isFinished, false);
+  assert.equal(round.answer()?.comparisons?.length, 2);
+});
+
+test("A change of a question that was answered lost the choice and the words.", async () => {
+  const changes: Readonly<Record<string, object>> = {
+    "a question is gone": blindRound({ questions: [frog] }),
+    "an option is new": withThird,
+    "it asks something else": blindRound({
+      questions: [{ ...water, question: "Which water is worse?" }, frog],
+    }),
+  };
+  const said = [
+    { preference: tie, words: "" },
+    { preference: null, words: "Too loud." },
+  ];
+  for (const own of said) {
+    const round = openPracticeRound(blindRound());
+    const home = await round.start();
+    const opening = await openBlind(home);
+    const replies = opening.answer.replies.map((one, index) =>
+      index === 0 ? { ...one, ...own } : one,
+    );
+    assert.equal((await pageOf(home, opening)({ replies })).status, 200);
+    await round.stop();
+    const kept = round.answer();
+    for (const [what, next] of Object.entries(changes)) {
+      round.change(next as ReturnType<typeof blindRound>);
+      await assert.rejects(round.start(), /changed after that\. Give the round another id/, what);
+      assert.deepEqual(round.answer(), kept, what);
+    }
+  }
+});
+
+test("Another name for an option changed its letter, or stayed unknown.", async () => {
   const round = openPracticeRound(blindRound());
   const home = await round.start();
-  const opening = await openBlind(home);
-  const replies = opening.answer.replies.map((one) => ({
-    ...one,
-    words: "Mine.",
-    preference: tie,
-  }));
-  await pageOf(home, opening)({ replies });
+  await pageOf(home, await openBlind(home))({}, prefer("A"));
   await round.stop();
-  const [water, frog] = blindRound().questions;
-  const options = [...(water?.options ?? []), { ...frog?.options[0], id: "badger" }];
-  round.put(
-    join(round.folder, "round.json"),
-    JSON.stringify(blindRound({ questions: [{ ...water, options }, frog] })),
-  );
-  const { answer } = await openBlind(await round.start());
-  assert.deepEqual(
-    answer.replies.map(({ preference, words }) => [preference, words]),
-    [
-      [null, "Mine."],
-      [tie, "Mine."],
-    ],
-  );
+  const order = orderIn(round.answer());
+  const options = water.options.map((one) => ({ ...one, name: `New ${one.name}`, about: "New." }));
+  round.change(blindRound({ questions: [{ ...water, options }, frog] }));
+  await round.start();
+  const { answer } = await openBlind(home);
+  assert.deepEqual(answer.replies[0]?.preference, prefer("A"));
+  assert.equal(orderIn(round.answer()), order);
+  assert.match(round.answer()?.comparisons?.[0]?.options[0]?.name ?? "", /^New /);
+});
+
+test("Words vanished when the answers were deleted before a restart.", async () => {
+  const round = openPracticeRound(blindRound());
+  const home = await round.start();
+  const old = await openBlind(home);
+  await round.stop();
+  rmSync(dirname(round.answerFile), { recursive: true });
+  await round.start();
+  const { status, text } = await pageOf(home, old)({ words: "Keep this." });
+  assert.equal(status, 410);
+  assert.doesNotMatch(text, /another window/);
+  const { refused, sent } = round.history().at(-1);
+  assert.deepEqual([refused, sent.words], [true, "Keep this."]);
+});
+
+test("A header told the size or the date of a picture, and so which one is older.", async () => {
+  const round = openPracticeRound(blindRound());
+  const home = await round.start();
+  const [address = ""] = addressesIn(await openBlind(home));
+  for (const given of [{}, { method: "HEAD" }, { headers: { range: "bytes=1-2" } }]) {
+    const response = await fetch(new URL(address, home), given);
+    assert.equal(response.status, 200);
+    for (const name of ["etag", "last-modified", "content-length", "content-range"]) {
+      assert.equal(response.headers.get(name), null, name);
+    }
+  }
+});
+
+test("The terminal said that a finished round is not finished when nobody opened its page.", async () => {
+  const round = openPracticeRound(blindRound());
+  const home = await round.start();
+  await pageOf(home, await openBlind(home))({ isFinished: true }, tie, tie);
+  await round.stop();
+  await round.start();
+  await round.stop();
+  const last = round.events().at(-1);
+  assert.equal(last?.text, "Frog Hop, round 2 is closed, finished, 2 of 2 answered.");
+  assert.deepEqual(last?.data.comparisons, round.answer()?.comparisons);
 });
 
 test("A blind round began with an answer that had the names in it.", async () => {

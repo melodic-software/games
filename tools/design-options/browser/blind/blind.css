@@ -108,6 +108,38 @@
   gap: calc(0.625 * var(--u));
   min-width: 0;
 }
+.blind-seen {
+  position: relative;
+  min-width: 0;
+}
+.blind-seen > small {
+  position: absolute;
+  left: 0;
+  top: 0;
+  padding: calc(0.125 * var(--u)) calc(0.5 * var(--u));
+  border-radius: var(--round) 0;
+  background: var(--glass);
+  color: var(--on-glass);
+  font-size: max(12px, calc(0.8125 * var(--u)));
+  font-weight: 700;
+  line-height: 1.4;
+  pointer-events: none;
+}
+.blind-seen .player,
+.blind-card .player {
+  aspect-ratio: 16 / 9;
+  margin: 0;
+  overflow: hidden;
+  border-radius: var(--round);
+}
+.blind-seen > .blind-sound-look {
+  position: absolute;
+  top: 0;
+  right: 0;
+  border-radius: 0 var(--round);
+  background: var(--glass);
+  color: var(--on-glass);
+}
 .blind-look {
   display: block;
   width: 100%;
@@ -221,7 +253,8 @@
   background: var(--key);
   object-fit: contain;
 }
-.blind-tile[data-chosen] .blind-look,
+.blind-tile[data-chosen] :is(.blind-look, .player),
+.blind-card[data-chosen] .player,
 .blind-card[data-chosen] .small-picture {
   outline: calc(0.25 * var(--u)) solid var(--best);
   outline-offset: 0;
@@ -230,6 +263,18 @@
   display: grid;
   gap: calc(0.25 * var(--u));
   line-height: 1.4;
+}
+.blind-card dl {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: calc(0.125 * var(--u)) calc(0.75 * var(--u));
+}
+.blind-card dt {
+  font-weight: 700;
+}
+.blind-card strong {
+  color: var(--changed);
+  font-weight: 640;
 }
 .blind-name {
   display: flex;

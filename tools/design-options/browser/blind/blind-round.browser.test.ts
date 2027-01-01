@@ -10,7 +10,7 @@ import {
   openRoundPage,
   press,
 } from "../../node/fixtures/open-round.ts";
-import { blindRound, hiddenWords } from "../../node/fixtures/small-round.ts";
+import { blindRound, hiddenWords, variedRound } from "../../node/fixtures/small-round.ts";
 import type { PracticeRound } from "../../node/fixtures/temporary-round.ts";
 
 const preferencesIn = (round: PracticeRound) =>
@@ -62,15 +62,18 @@ test("The page named an option before the end, or did not name it after.", inBro
   const cards = await page.locator(".blind-card").allInnerTexts();
   assert.equal(cards.length, 4);
   const abouts = new Map([
-    ["Quokka", "Velvet marmalade."],
-    ["Walrus", "Crimson origami."],
+    ["Quokka", ["Velvet marmalade.", "Brontosaurus."]],
+    ["Walrus", ["Crimson origami.", "Triceratops."]],
   ]);
+  const [about, doubt] = abouts.get(other?.name ?? "") ?? [];
   assert.match(
     cards[0] ?? "",
-    new RegExp(`^A\\s+${other?.name}\\s+${abouts.get(other?.name ?? "")}$`),
+    new RegExp(
+      `^A\\s+${other?.name}\\s+${about}\\s+Noon\\s+${about} At noon.\\s+The risk: ${doubt}$`,
+    ),
   );
   assert.match(cards[1] ?? "", new RegExp(`^B\\s+${chosen?.name}\\s+Your choice\\s+`));
-  assert.ok(cards[1]?.includes(abouts.get(chosen?.name ?? "") ?? "missing"));
+  assert.ok(cards[1]?.includes(abouts.get(chosen?.name ?? "")?.[0] ?? "missing"));
 
   await round.heard(({ name }) => name === "look.finished");
   const finished = round.events().find(({ name }) => name === "look.finished");
@@ -166,3 +169,141 @@ test("An older window of a blind round said that its choices are kept.", inBrows
   await page.getByText("What you choose here is not saved.").waitFor();
   assert.deepEqual(preferencesIn(round), [null, null]);
 });
+
+test(
+  "A page from before a change of the options said that its choices are kept.",
+  inBrowser,
+  async (t) => {
+    const { round, page } = await openRoundPage(t, blindRound());
+    await page.keyboard.press("Enter");
+    await round.stop();
+    round.change(blindRound({ questions: blindRound().questions.slice(1) }));
+    await round.start();
+    await page.keyboard.press("1");
+    await page.getByRole("alert").getByText("The letters were given out anew").waitFor();
+    assert.deepEqual(preferencesIn(round), [null]);
+    assert.equal(round.history().at(-1).sent.replies[0].preference.letter, "A");
+    await page.getByRole("button", { name: "Go on here" }).click();
+    await page.getByText("0 of 1 answered").waitFor();
+  },
+);
+
+test(
+  "On a narrow page the next question opened scrolled down, with its heading off screen.",
+  inBrowser,
+  async (t) => {
+    const { page } = await openRoundPage(t, variedRound());
+    await page.setViewportSize({ width: 390, height: 844 });
+    const headingIsSeen = async (name: string): Promise<boolean> => {
+      await page.getByRole("heading", { name }).waitFor();
+      const [strip] = await boxesOf(page, ".strip");
+      const [heading] = await boxesOf(page, ".round > main:not([hidden]) h1");
+      return heading !== undefined && strip !== undefined && heading.top >= strip.bottom;
+    };
+    await page.getByRole("button", { name: "Begin" }).click();
+    await page.getByRole("button", { name: "Prefer C" }).click();
+    await page.getByRole("button", { name: "Next question" }).click();
+    assert.ok(await headingIsSeen("Which sky do you like more?"));
+    await page.getByRole("button", { name: "Look closer at C" }).click();
+    await page.getByRole("button", { name: "Back to the question" }).click();
+    assert.ok(await headingIsSeen("Which sky do you like more?"));
+  },
+);
+
+test("In the closer view only a key could change the moment.", inBrowser, async (t) => {
+  const { page } = await openRoundPage(t, variedRound());
+  await press(page, "Enter PageDown z");
+  const closer = page.locator(".blind-closer");
+  const dusk = closer.getByRole("radio", { name: "Dusk" });
+  await dusk.click();
+  await page.keyboard.press("ArrowRight");
+  await closer.getByRole("heading", { name: "B", exact: true }).waitFor();
+  assert.ok(await dusk.isChecked());
+  await page.keyboard.press("s");
+  assert.ok(await closer.getByRole("radio", { name: "Noon" }).isChecked());
+});
+
+test(
+  "In the closer view nothing told a screen reader which option is seen.",
+  inBrowser,
+  async (t) => {
+    const { page } = await openRoundPage(t, blindRound());
+    await press(page, "Enter z");
+    const closer = page.locator(".blind-closer");
+    await closer.getByRole("heading", { name: "A", exact: true }).waitFor();
+    const told = (): Promise<string[]> => closer.locator("[aria-live=polite]").allInnerTexts();
+    assert.deepEqual(await told(), ["A"]);
+    await page.keyboard.press("ArrowRight");
+    await closer.getByRole("heading", { name: "B", exact: true }).waitFor();
+    assert.deepEqual(await told(), ["B"]);
+    await page.getByRole("main", { name: "Look closer at B" }).waitFor();
+  },
+);
+
+test(
+  "Nobody saw that an option has more pictures than the one beside its question.",
+  inBrowser,
+  async (t) => {
+    const { page } = await openRoundPage(t, variedRound());
+    await page.keyboard.press("Enter");
+    await page.getByRole("button", { name: "Prefer C" }).waitFor();
+    assert.equal(await page.getByText("Shown: 1 of 2").count(), 3);
+    assert.equal(
+      await page.getByRole("button", { name: /^Look closer at [ABC]\. Shown: 1 of 2$/ }).count(),
+      3,
+    );
+    await page.keyboard.press("PageDown");
+    await page.getByRole("heading", { name: "Which sky do you like more?" }).waitFor();
+    assert.equal(await page.getByText("Shown: 1 of").count(), 0);
+  },
+);
+
+test("Of three options, the page asked for the one that is liked more.", inBrowser, async (t) => {
+  const { page } = await openRoundPage(t, variedRound());
+  await page.keyboard.press("Enter");
+  await page.getByRole("button", { name: "Prefer C" }).waitFor();
+  const asked = page.getByText(/^Choose the one/).filter({ visible: true });
+  assert.equal(await asked.innerText(), "Choose the one you like most.");
+  await page.keyboard.press("PageUp");
+  await page.getByRole("heading", { name: "Which call do you like more?" }).waitFor();
+  assert.equal(await asked.innerText(), "Choose the one you like more.");
+});
+
+test(
+  "A sound could not be played beside its question, or two were heard at once.",
+  inBrowser,
+  async (t) => {
+    const { page } = await openRoundPage(t, variedRound());
+    await press(page, "Enter PageUp");
+    await page.getByRole("heading", { name: "Which call do you like more?" }).waitFor();
+    const sounds = (): Promise<{ isPaused: boolean; now: number }[]> =>
+      page
+        .locator("audio")
+        .evaluateAll((all) =>
+          all.map((one) => ({
+            isPaused: (one as HTMLAudioElement).paused,
+            now: (one as HTMLAudioElement).currentTime,
+          })),
+        );
+    const isPaused = (): Promise<boolean[]> =>
+      sounds().then((all) => all.map((one) => one.isPaused));
+    assert.deepEqual(await isPaused(), [true, true]);
+    const play = page.getByRole("button", { name: "Play", exact: true });
+    await play.first().click();
+    await page.getByRole("button", { name: "Pause", exact: true }).waitFor();
+    assert.deepEqual(await isPaused(), [false, true]);
+    const places = page.getByRole("slider", { name: "Place in time" });
+    await places.first().fill("0.5");
+    const [first] = await sounds();
+    assert.ok((first?.now ?? 0) >= 2, `It jumped to ${first?.now} of 4 seconds.`);
+    await play.last().click();
+    await page.waitForFunction(() => {
+      const root = document.querySelector("[data-screen]")?.shadowRoot;
+      const [one, other] = root?.querySelectorAll("audio") ?? [];
+      return one?.paused && other?.paused === false;
+    });
+    await page.getByRole("button", { name: "Look closer at B" }).click();
+    await page.getByRole("main", { name: "Look closer at B" }).waitFor();
+    assert.ok((await isPaused()).slice(-2).every(Boolean));
+  },
+);

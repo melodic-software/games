@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
@@ -40,6 +40,26 @@ test("A round with a missing picture or a name given twice opened all the same."
     /ripples\.png is not there\. It is named in option ripples of question water/,
   );
   await assert.rejects(planOf(twice, given), /This round cannot be shown yet/);
+});
+
+test("A picture that cannot be read was found only on the page, as a letter with nothing to see.", async () => {
+  const locked = join(folder, "locked.png");
+  const noFile = join(folder, "folder.png");
+  writeFileSync(locked, "secret");
+  chmodSync(locked, 0);
+  mkdirSync(noFile);
+  const canReadAll = process.getuid?.() === 0;
+  const broken = canReadAll ? [noFile] : [noFile, locked];
+  for (const roundWith of [smallRound, blindRound]) {
+    for (const own of broken) {
+      const option = { id: "a", name: "A", about: "One.", shows: [{ name: "Drawn", file: own }] };
+      const options = [option, { ...option, id: "b", shows: [{ name: "Drawn", file }] }];
+      const round = roundWith({ questions: [{ id: "q", question: "Which?", asks: "?", options }] });
+      const expected = `${own} cannot be read. It is named in option a of question q.`;
+      assert.deepEqual(mistakesIn(round), [expected]);
+      await assert.rejects(planOf(round, given), /This round cannot be shown yet/);
+    }
+  }
 });
 
 test("Words for a moment that the question does not have are a mistake", () => {
