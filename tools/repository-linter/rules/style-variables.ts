@@ -6,12 +6,16 @@ import { type KnownVariables, type StyleSource, undeclaredVariables } from "../s
 const designSystem = "libraries/design-system";
 const colorFile = `${designSystem}/browser/theme/colors.json`;
 
-export function readStyles({ root, files, settings }: HeldFiles): {
+export function readStyles({ root, files, selection, settings }: HeldFiles): {
   readonly sources: readonly StyleSource[];
   readonly known: KnownVariables;
 } {
   const styleFiles = settings.modules.map((module) => `${module}/**/*.{css,html,ts}`);
+  const isSharedSelected = selection.includesPartOf(designSystem);
+  const isSelected = (module: string): boolean =>
+    isSharedSelected || module === designSystem || selection.includesPartOf(module);
   const sources = files
+    .filter((path) => isSelected(moduleOf(settings, path) ?? path))
     .filter(
       (path) =>
         matches(path, styleFiles) && !matches(path, testFiles) && !isVendored(settings, path),
