@@ -20,6 +20,7 @@ import {
   filesOf,
   type NoScreenshot,
   newAttachment,
+  screenshotsOf,
   withAttachment,
   withMissing,
   withoutFiles,
@@ -64,6 +65,7 @@ const isReply = (item: Comment | Reply | undefined): item is Reply =>
 
 type Drawn = Mark["target"] & { readonly state: Snapshot };
 type Wish = () => readonly string[];
+const patienceWhenSent = 4000;
 interface Step {
   readonly item: Comment | Reply;
   readonly before: Comment | Reply | undefined;
@@ -87,6 +89,7 @@ export function openDrafts(given: Given): OwnDrafts {
   let sentBefore: string | undefined;
   let saving: Promise<void> | undefined;
   let savingWords: Promise<void> | undefined;
+  let step = Promise.withResolvers<void>();
   let onItsWay: Comment | Reply | undefined;
   const mayReturn = new Set<Comment | Reply>();
   const lost = new Map<string, NoScreenshot>();
@@ -112,6 +115,8 @@ export function openDrafts(given: Given): OwnDrafts {
     const wish = wishOf.get(id);
     return wish !== undefined && wishesToSend.has(wish);
   }
+  const isBeingSent = (id: string): boolean =>
+    !isDisconnected() && [...wishesToSend].some((wish) => wish().includes(id));
   const isChanged = (item: Comment | Reply): boolean => contentOf(item) !== storedAs.get(item.id);
   const asStoredNow = <One extends Comment | Reply>(item: One): One =>
     withMissing(item, unstored, "unfinished");
@@ -253,6 +258,7 @@ export function openDrafts(given: Given): OwnDrafts {
     failed = new Set([...refused].map(({ id }) => id));
     savingWords = undefined;
     onItsWay = undefined;
+    stepOn();
     changed();
   }
   async function savesWords(): Promise<void> {
@@ -262,22 +268,58 @@ export function openDrafts(given: Given): OwnDrafts {
     }
     await savingWords;
   }
+  function stepOn(): void {
+    step.resolve();
+    step = Promise.withResolvers();
+  }
+  const firstReady = (): Promise<[string, UnstoredFile] | undefined> =>
+    Promise.race([
+      step.promise.then(() => undefined),
+      ...[...unstored].map(async (file) => {
+        await Promise.resolve(file[1].content).catch(() => undefined);
+        return file;
+      }),
+    ]);
   async function saveAll(): Promise<void> {
     try {
       await savesWords();
-      for (let [file] = unstored; file ?? savingWords; [file] = unstored) {
-        await (file && saveFile(...file));
+      while (unstored.size > 0 || savingWords !== undefined) {
+        stepOn();
+        const [id = "", file] = (unstored.size > 0 && (await firstReady())) || [];
+        await (file && unstored.get(id) === file && saveFile(id, file));
         await savesWords();
       }
     } catch {
       failed = new Set(unsaved.keys());
     }
     saving = undefined;
+    stepOn();
     bringBack();
   }
   function save(): void {
     void savesWords();
     saving ??= saveAll();
+    stepOn();
+  }
+  async function untilSaved(ids: readonly string[]): Promise<void> {
+    while (saving !== undefined && ids.some((id) => unsaved.has(id))) {
+      await step.promise;
+    }
+  }
+  function leaveOutLate(ids: readonly string[]): void {
+    const items = ids.flatMap((id) => unsaved.get(id) ?? []);
+    const late = items.flatMap(screenshotsOf).filter((id) => unstored.has(id));
+    if (late.length > 0 && !isDisconnected()) {
+      for (const id of late) {
+        leaveOut(id, new Refused("no-picture", "late-capturing"));
+      }
+      save();
+    }
+  }
+  async function untilMaySend(ids: readonly string[]): Promise<void> {
+    const timer = setTimeout(() => leaveOutLate(ids), patienceWhenSent);
+    await untilSaved(ids);
+    clearTimeout(timer);
   }
   function keepBoth(mine: Comment | Reply | undefined): void {
     unsaved.delete(mine?.id ?? "");
@@ -395,7 +437,7 @@ export function openDrafts(given: Given): OwnDrafts {
       if (isChanged(item) || unsaved.has(item.id)) {
         keep(item);
       }
-      await saving;
+      await untilSaved([item.id]);
     } else {
       try {
         await drop(item);
@@ -566,12 +608,13 @@ export function openDrafts(given: Given): OwnDrafts {
     wishesToSend.add(wish);
     const copiesBefore = copies.size;
     try {
-      await saving;
+      await untilMaySend(ids);
       const isWanted = wishesToSend.has(wish) && copies.size === copiesBefore;
       const saved = ids.filter((id) => !(unsaved.has(id) || deleted.has(id)));
       return isWanted && saved.length > 0 ? await act(saved) : undefined;
     } finally {
       wishesToSend.delete(wish);
+      changed();
     }
   }
   async function sendForOther(ids: readonly string[]): Promise<void> {
@@ -647,6 +690,7 @@ export function openDrafts(given: Given): OwnDrafts {
     draft = undefined;
     toShow = undefined;
     told = 0;
+    stepOn();
     return left;
   }
   const isOnlyMarked = (item: Comment | Reply): boolean =>
@@ -788,6 +832,7 @@ export function openDrafts(given: Given): OwnDrafts {
       return close();
     },
     isWanted,
+    isBeingSent,
     async areKept(id) {
       await saving;
       return id === undefined ? unsaved.size === 0 : !unsaved.has(id);
@@ -803,12 +848,20 @@ export function openDrafts(given: Given): OwnDrafts {
     send: sendDraft,
     async sendAll(sendable) {
       const all = (): readonly string[] => [...sendable(), ...unsaved.keys()];
-      const closing = close();
+      const closing = draft && close();
+      const isOpen = draft !== undefined;
+      const ids = all();
       wishesToSend.add(all);
-      await closing;
-      if (wishesToSend.delete(all)) {
-        const isOnlyHere = (id: string): boolean => unsaved.has(id) || draft?.item.id === id;
-        await session.send(sendable().filter((id) => !isOnlyHere(id)));
+      changed();
+      try {
+        await Promise.all([closing, isOpen || untilMaySend(ids)]);
+        if (wishesToSend.has(all)) {
+          const isOnlyHere = (id: string): boolean => unsaved.has(id) || draft?.item.id === id;
+          await session.send(sendable().filter((id) => !isOnlyHere(id)));
+        }
+      } finally {
+        wishesToSend.delete(all);
+        changed();
       }
     },
     latest: <One extends Comment | Reply>(item: One) => (unsaved.get(item.id) as One) ?? item,

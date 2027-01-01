@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { type TestContext, test } from "node:test";
 import { setImmediate } from "node:timers/promises";
 
 import * as fc from "fast-check";
 
 import { hasBody } from "../../core/annotation.ts";
+import type { FrameMark } from "../../core/contracts.ts";
 import type { Edit } from "../../core/edit.ts";
 import { filesOf, type NoScreenshot, snapshotsOf } from "../../core/files.ts";
 import { comment, id, snapshot, target } from "../../core/fixtures/conversation.ts";
@@ -444,6 +445,13 @@ test("a mark whose file was lost goes with its mark, and not when it is closed",
   assert.equal(stored.size, 0);
 });
 
+const markAt = (number: number, isJoining = false): FrameMark => ({
+  mark: { target: target(number) },
+  gesture: { isJoining },
+  box: { x: 0, y: 0, width: 9, height: 9 },
+  path: "",
+  from: { x: 0, y: 0, scale: 1 },
+});
 function waitingPictures() {
   const arrivals: PromiseWithResolvers<Blob>[] = [];
   const pictures: typeof noPictures = {
@@ -470,14 +478,7 @@ function withWaitingPictures(deletion = Promise.resolve()) {
   const files: string[] = [];
   const keepFile = async (file: string): Promise<void> => void files.push(file);
   const drafts = draftsOver({ ...session, drop, keepFile }, kept, pictures);
-  const markOn = (number: number): void =>
-    drafts.mark({
-      mark: { target: target(number) },
-      gesture: { isJoining: true },
-      box: { x: 0, y: 0, width: 9, height: 9 },
-      path: "",
-      from: { x: 0, y: 0, scale: 1 },
-    });
+  const markOn = (number: number): void => drafts.mark(markAt(number, true));
   const pictureNow = () =>
     [...stored.values()]
       .flatMap(snapshotsOf)
@@ -595,4 +596,90 @@ test("marks that come back while their deletion is on the way keep their screens
   drafts.write("One");
   await settled();
   assert.deepEqual([pictureNow(), files], [[id(41)], [id(41)]]);
+});
+
+const isBeforeItsTime = async (context: TestContext, done: Promise<unknown>, limit: number) => {
+  let isDone = false;
+  void done.then(() => {
+    isDone = true;
+  });
+  await settled();
+  const isDoneAtOnce = isDone;
+  context.mock.timers.tick(limit);
+  await settled();
+  return { isDoneAtOnce, isDone };
+};
+
+for (const what of ["taken", "stored"] as const) {
+  test(`a comment that is sent leaves out a screenshot that is not ${what} soon`, async (context) => {
+    context.mock.timers.enable({ apis: ["setTimeout"] });
+    const { stored, sent, session, kept } = storeOf();
+    const { pictures, arrivals } = waitingPictures();
+    const keepFile = (): Promise<void> => new Promise(() => undefined);
+    const drafts = draftsOver({ ...session, keepFile }, kept, pictures);
+    drafts.mark(markAt(2));
+    drafts.write("Wider");
+    if (what === "stored") {
+      arrivals[0]?.resolve(new Blob(["a"]));
+    }
+    await settled();
+    const { item } = drafts.now() ?? {};
+    const sending = drafts.send();
+    assert.equal(drafts.isBeingSent(item?.id ?? ""), true);
+    const seen = await isBeforeItsTime(context, sending, 4000);
+    assert.deepEqual(seen, { isDoneAtOnce: false, isDone: true });
+    assert.equal(drafts.isBeingSent(item?.id ?? ""), false);
+    assert.deepEqual(
+      sent.map((one) => one && [textOf(one), snapshotsOf(one)[0]?.["sf:noScreenshot"]]),
+      [["Wider", "late-capturing"]],
+    );
+    assert.equal(stored.size, 1);
+  });
+}
+
+for (const way of ["send", "sendAll"] as const) {
+  test(`a file that the person adds is waited for, however long it takes, after "${way}"`, async (context) => {
+    context.mock.timers.enable({ apis: ["setTimeout"] });
+    const { stored, sent, session, kept } = storeOf();
+    const arrives = Promise.withResolvers<Blob>();
+    const drafts = draftsOver(session, kept);
+    drafts.begin({ item: comment(1, "One") });
+    drafts.attach(id(3), { ...aFile, content: arrives.promise });
+    const sending = way === "send" ? drafts.send() : drafts.sendAll(() => [...stored.keys()]);
+    const seen = await isBeforeItsTime(context, sending, 60_000);
+    assert.deepEqual([seen.isDone, drafts.isBeingSent(id(1)), sent], [false, true, []]);
+    arrives.resolve(new Blob(["a"]));
+    await sending;
+    assert.deepEqual(
+      sent.map((one) => one && filesOf(one)),
+      [[id(3)]],
+    );
+  });
+}
+
+test("a screenshot of another comment does not hold up the one that is sent", async () => {
+  const { sent, session, kept } = storeOf();
+  const { pictures, arrivals } = waitingPictures();
+  const drafts = draftsOver(session, kept, pictures);
+  drafts.mark(markAt(2));
+  drafts.write("Slow");
+  void drafts.close();
+  drafts.mark(markAt(3));
+  drafts.write("Quick");
+  arrivals[1]?.resolve(new Blob(["a"]));
+  await drafts.send();
+  assert.deepEqual(
+    sent.map((one) => one && [textOf(one), filesOf(one)]),
+    [["Quick", [id(42)]]],
+  );
+});
+
+test("without a connection nothing is called being sent", async () => {
+  const { session, kept } = storeOf();
+  const keep: typeof session.keep = () => new Promise(() => undefined);
+  const drafts = draftsOver({ ...session, keep }, kept, noPictures, () => true);
+  drafts.begin({ item: comment(1, "") });
+  drafts.write("One");
+  void drafts.send();
+  assert.equal(drafts.isBeingSent(id(1)), false);
 });

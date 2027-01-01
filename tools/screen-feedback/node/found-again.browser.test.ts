@@ -170,7 +170,7 @@ for (const isLoadedAnew of [true, false]) {
         await show(body);
         await comment(page, person, selector);
         await person.press("Send all");
-        await person.seesNoLonger("Draft");
+        await person.seesAllSent();
         assert.equal(await positionNow(), "sure");
         if (isLoadedAnew) {
           await page.reload();

@@ -267,11 +267,11 @@ export interface Target {
    */
   state?: Snapshot | Iri;
   /**
-   * What the mark is around when that is more than one thing: each with the shape as drawn on it. A string is a part of the element, or the id of a callout. A callout is here when more than half of it lies in the mark, when more than half of the mark lies on it, or when the comment replies to it.
+   * What the mark is around or on, apart from the element in the selector. An element with the shape as drawn on it is one of several things that the mark is around. An element without a shape is the part of the element that was clicked. A FragmentSelector for https://melodicsoftware.com/ns/screen-feedback#object is an object that the application draws there. A string is the id of a callout. A callout is here when more than half of it lies in the mark, when more than half of the mark lies on it, or when the comment replies to it.
    *
    * @minItems 1
    */
-  "sf:covers"?: [string | { selector: Selectors }, ...(string | { selector: Selectors })[]];
+  "sf:covers"?: [Iri | { selector: Selectors }, ...(Iri | { selector: Selectors })[]];
 }
 /**
  * The element that shows a document in another one. Two frames can show the same URL, or none.
@@ -296,12 +296,11 @@ interface SvgSelector {
 interface FragmentSelector {
   type: "FragmentSelector";
   /**
-   * What the value is: http://www.w3.org/TR/media-frags/ for a time in a video, https://melodicsoftware.com/ns/screen-feedback#role for a role with a name, https://melodicsoftware.com/ns/screen-feedback#object for an object of the application.
+   * What the value is: http://www.w3.org/TR/media-frags/ for a time in a video, https://melodicsoftware.com/ns/screen-feedback#role for a role with a name, https://melodicsoftware.com/ns/screen-feedback#object for the name that the application gives to an object that it draws, in sf:covers.
    */
   conformsTo: string;
   value: string;
   refinedBy?: SvgSelector;
-  label?: string;
   "sf:isAmbiguous"?: IsAmbiguous;
   "sf:isUniqueWithoutNumbers"?: IsUniqueWithoutNumbers;
 }

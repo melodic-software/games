@@ -71,6 +71,7 @@ export interface Drafts {
   waitFor(what: "mark" | "area" | undefined): void;
   waitsFor(): "mark" | "area" | undefined;
   isDraft(): boolean;
+  isBeingSent(id: string): boolean;
   canUndo(): boolean;
   undo(): Promise<void>;
   canRedo(): boolean;

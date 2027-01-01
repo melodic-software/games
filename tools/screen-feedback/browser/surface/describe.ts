@@ -86,7 +86,9 @@ export function describe(element: Element, point: Point): TargetHere {
     ...here(),
     id: newIdAlsoOnPlainHttp(),
     selector: selectorsOf(element, isSurface ? { kind: "point", points: [point] } : undefined),
-    ...(part && { "sf:covers": [pathThrough(part)] }),
+    ...(part && {
+      "sf:covers": [{ selector: [{ type: "CssSelector", value: pathThrough(part) }] }],
+    }),
   };
 }
 function pathThrough(element: Element): string {
